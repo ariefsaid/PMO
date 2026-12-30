@@ -51,3 +51,15 @@ export async function earliestPickableDay(user: UserEvent, field: HTMLElement): 
   await user.keyboard('{Escape}');
   return pickable.length ? pickable[0].dataset.day ?? null : null;
 }
+
+/** Open a MonthField's popover, page forward to the last year it allows, and return the last month a person can pick. Closes it again. */
+export async function latestPickableMonth(user: UserEvent, field: HTMLElement): Promise<{ year: string; month: string }> {
+  await user.click(calendarButton(field));
+  const next = await screen.findByRole('button', { name: 'Next year' });
+  for (let i = 0; i < 20 && !(next as HTMLButtonElement).disabled; i += 1) await user.click(next);
+  const grid = document.querySelector<HTMLElement>('[data-slot="popover-content"] [role="group"]')!;
+  const last = [...grid.querySelectorAll('button')].filter((b) => !b.disabled).pop()!;
+  const found = { year: grid.getAttribute('aria-label')!, month: last.textContent! };
+  await user.keyboard('{Escape}');
+  return found;
+}

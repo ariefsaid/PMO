@@ -4,7 +4,7 @@ import { fetchAllByIds, fetchAllRowsByKeyset } from '@/src/lib/pagedRead';
 import { likeAny, likeContains } from '@/src/lib/postgrestLike';
 import type { Database, Tables, TablesInsert, TablesUpdate } from '@/src/lib/supabase/database.types';
 import type { ApprovalRoute } from '@/src/lib/procurement/approvalRoute';
-import { instantMicros } from '@/src/lib/instantMicros';
+import { compareInstants, compareText } from '@/src/lib/sortOrder';
 
 /**
  * Expense claims + cash advances DAL (#775, migration 0247, ADR-0078).
@@ -200,23 +200,13 @@ export async function getExpenseClaim(id: string): Promise<ExpenseClaimWithRefs 
   return data ? normalizeDecision(data as ExpenseClaimWithRefs) : null;
 }
 
-/** Byte-wise string compare — `localeCompare` would order ids and dates by locale, not by the value. */
-function compareText(a: string, b: string): number {
-  return a < b ? -1 : a > b ? 1 : 0;
-}
-
 /**
  * The claim line order the detail view reads in: EXPENSE DATE ascending (an ISO `date`, so the string
  * compares as the date), then the actual instant of `created_at` ascending (never a textual timestamp
  * compare — offsets and microseconds both matter), then `id` ascending so equal rows are stable.
  */
 function compareClaimLines(a: ExpenseClaimLineRow, b: ExpenseClaimLineRow): number {
-  const byDate = compareText(a.expense_date, b.expense_date);
-  if (byDate !== 0) return byDate;
-  const aAt = instantMicros(a.created_at);
-  const bAt = instantMicros(b.created_at);
-  if (aAt !== bAt) return aAt < bAt ? -1 : 1;
-  return compareText(a.id, b.id);
+  return compareText(a.expense_date, b.expense_date) || compareInstants(a.created_at, b.created_at) || compareText(a.id, b.id);
 }
 
 /**

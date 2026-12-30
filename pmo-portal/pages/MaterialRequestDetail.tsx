@@ -8,7 +8,10 @@ import { cn } from '@/src/lib/ui/cn';
 import { RecordHeader } from '@/src/components/templates/RecordHeader';
 import { RecordHolderLine, type RecordHolderLineProps } from '@/src/components/templates/RecordHolderLine';
 import { RecordShell } from '@/src/components/templates/RecordShell';
-import { ConfirmDialog, ReasonDialog } from '@/src/components/blocks/dialogs';
+import { ConfirmDialog } from '@/src/components/blocks/dialogs';
+import { DecisionPopover } from '@/src/components/blocks/DecisionPopover';
+import { recordMenuOpener } from '@/src/lib/ui/recordMenuOpener';
+import { MaterialRequestChain } from './materialRequests/MaterialRequestChain';
 import { RecordSection, RecordStack } from '@/src/components/blocks/RecordSection';
 import { WarehouseField } from '@/src/components/stock/WarehouseField';
 import { Button } from '@/src/components/blocks/ActionButton';
@@ -45,13 +48,13 @@ function openStepOf(steps: Array<{ round: number; position: number; status: stri
   return open && { position: open.position, isLast: open.position === live.reduce((n, s) => Math.max(n, s.position), 0) };
 }
 
-type Dialog = null | { kind: 'return' | 'reject' } | { kind: 'approve' } | { kind: 'withdraw' } | { kind: 'retry' };
+type Dialog = null | { kind: 'return' | 'reject' | 'approve'; anchor: HTMLElement | null } | { kind: 'withdraw' } | { kind: 'retry' };
 
 /** One request: the chain and who acted, the lines against plan, the decision controls, and the link to the transfer draft. */
 const MaterialRequestDetailPage: React.FC = () => {
   // Both catalogues load before first paint: the approve dialog and the stock pickers render `stock` text, and a namespace that is
   // still loading when the dialog opens suspends the route and re-mounts this page, losing the open dialog (#2685, SPA arrival).
-  const { t } = useTranslation(['materialRequests', 'stock']);
+  const { t } = useTranslation(['materialRequests', 'stock', 'approvalInbox']);
   const { t: tc } = useTranslation('common');
   const { t: tt } = useTranslation('materialTrace');
   const { requestId } = useParams();
@@ -96,8 +99,9 @@ const MaterialRequestDetailPage: React.FC = () => {
   const req = q.data;
   if (q.isError || !req) return (
     <div>
-      <ListState variant="error" title={q.isError ? t('detail.error', 'This request could not be loaded.') : t('detail.notFound', 'Request not found')}
-        retryLabel={t('detail.retryLoad', 'Try again')} onRetry={() => void q.refetch()} />
+      {q.isError
+        ? <ListState variant="error" title={t('detail.error', 'This request could not be loaded.')} retryLabel={t('detail.retryLoad', 'Try again')} onRetry={() => void q.refetch()} />
+        : <ListState variant="empty" icon="reports" title={t('detail.notFound', 'Request not found')} />}
       <Link to={fromQueue ? '/approvals' : '/material-requests'} onClick={(event) => {
         if (fromQueue && event.button === 0 && !event.ctrlKey && !event.metaKey && !event.shiftKey && !event.altKey) { event.preventDefault(); back(); }
       }} className="mt-4 inline-flex min-h-11 items-center text-sm font-medium text-primary-text hover:underline">{fromQueue ? t('detail.backToApprovals', 'Back to approvals') : t('detail.backToList', 'Back to material requests')}</Link>
@@ -197,10 +201,11 @@ const MaterialRequestDetailPage: React.FC = () => {
     () => m.decide.mutateAsync({ id: req.id, position: open!.position, decision, reason, sourceWarehouseId: decision === 'approve' && needsSource && source ? source : null }),
     decision === 'approve' ? t('detail.approved', 'Step approved') : decision === 'return' ? t('detail.returned', 'Sent back to the requester') : t('detail.rejected', 'Request rejected'));
 
+  const menuLabel = t('detail.moreActions', 'More actions');
   const menuItems = [
     ...(canDecide ? [
-      { key: 'return', label: t('detail.return', 'Send back'), onSelect: () => { safeTrack(() => { trackJobStarted('CF-AP-2'); trackJobStarted('PM-3'); }); setDialog({ kind: 'return' } as const); } },
-      { key: 'reject', label: t('detail.reject', 'Reject'), onSelect: () => { safeTrack(() => trackJobStarted('PM-3')); setDialog({ kind: 'reject' } as const); } }] : []),
+      { key: 'return', label: t('detail.return', 'Send back'), onSelect: () => { safeTrack(() => { trackJobStarted('CF-AP-2'); trackJobStarted('PM-3'); }); setDialog({ kind: 'return', anchor: recordMenuOpener(menuLabel) }); } },
+      { key: 'reject', label: t('detail.reject', 'Reject'), onSelect: () => { safeTrack(() => trackJobStarted('PM-3')); setDialog({ kind: 'reject', anchor: recordMenuOpener(menuLabel) }); } }] : []),
     ...(canWithdraw ? [{ key: 'withdraw', label: t('detail.withdraw', 'Withdraw request'), onSelect: () => setDialog({ kind: 'withdraw' } as const) }] : []),
     ...(canPrintDeliveryNote && (canDecide || canEdit) ? [{ key: 'printDeliveryNote', label: t('detail.printDeliveryNote', 'Print delivery note'), onSelect: () => navigate(`/material-requests/${req.id}/delivery-note`) }] : []),
   ];
@@ -217,13 +222,14 @@ const MaterialRequestDetailPage: React.FC = () => {
           { label: t('form.neededBy', 'Needed by'), value: formatDay(req.neededBy) },
           { label: t('list.columns.workOrder', 'Work order'), value: <RequestWorkOrder linkProject workOrderId={req.workOrderId} projectId={req.projectId} workOrder={req.workOrder ?? null} project={req.project ?? null} /> },
         ]}
-        primaryAction={canDecide ? <Button variant="primary" onClick={() => setDialog({ kind: 'approve' })}><Icon name="check" />{t('detail.approve', 'Approve')}</Button>
+        primaryAction={canDecide ? <Button variant="primary" onClick={(event) => setDialog({ kind: 'approve', anchor: event.currentTarget })}><Icon name="check" />{t('detail.approve', 'Approve')}</Button>
           : canEdit ? <Button variant="primary" onClick={() => navigate(`/material-requests/${req.id}/edit`)}><Icon name="pencil" />{t('detail.edit', 'Edit and send')}</Button>
           : canPrintDeliveryNote ? <Button variant="primary" onClick={() => navigate(`/material-requests/${req.id}/delivery-note`)}><Icon name="doc" />{t('detail.printDeliveryNote', 'Print delivery note')}</Button> : undefined}
-        menuItems={menuItems} menuLabel={t('detail.moreActions', 'More actions')}>
+        menuItems={menuItems} menuLabel={menuLabel}>
         {req.note && <p>{req.note}</p>}
         <div><FollowUpTaskButton type="material_request" recordId={req.id} projectId={req.projectId} defaultName={req.number} finished={['fulfilled', 'rejected', 'cancelled'].includes(req.status)} /></div>
       </RecordHeader>}
+      afterHeader={<div className="px-4 pb-4 empty:hidden"><MaterialRequestChain request={req} pins={pins.data} /></div>}
       items={[{ value: 'request', label: t('detail.chain', 'Approval') }]}
       value="request"
       onChange={() => {}}
@@ -286,17 +292,17 @@ const MaterialRequestDetailPage: React.FC = () => {
         </RecordSection>
       </RecordStack>
 
-      <ConfirmDialog open={dialog?.kind === 'approve'} title={t('detail.approveTitle', 'Approve this step')} confirmLabel={t('detail.approve', 'Approve')}
-        description={needsSource
-          ? (retrySourceOptions.length > 0
-            ? <WarehouseField label={t('detail.sourceOptional', 'Warehouse the material leaves from (optional)')} value={source} onChange={setSource} warehouses={retrySourceOptions}
-                clearable placeholder={t('detail.leaveToKeeper', 'Leave it to the stock keeper')} helper={t('detail.sourceHelp', 'Leave this empty and the stock keeper chooses the warehouse and sends the stock. If you choose one, the transfer is created as a draft.')} />
-            : t('detail.finalBody', 'Approving records your decision. The stock keeper chooses the warehouse and sends the stock.'))
-          : t('detail.approveBody', 'Approve step {{n}} of {{number}}.', { n: open?.position, number: req.number })}
-        loading={m.decide.isPending} error={dialogError} onCancel={close} onConfirm={() => void decide('approve')} />
-      <ReasonDialog open={dialog?.kind === 'return' || dialog?.kind === 'reject'} kind={dialog?.kind === 'reject' ? 'reject' : 'return'}
-        subject={t('detail.subject', 'material request')} loading={m.decide.isPending} error={dialogError} onCancel={close}
-        onConfirm={(reason) => void decide(dialog?.kind === 'reject' ? 'reject' : 'return', reason)} />
+      {dialog?.kind === 'approve' && <DecisionPopover open anchor={dialog.anchor} kind="approve" title={t('approvalInbox:popover.approveTitle', 'Approve {{name}}?', { name: req.number })}
+        line={!needsSource ? t('detail.approveBody', 'Approve step {{n}} of {{number}}.', { n: open?.position, number: req.number })
+          : retrySourceOptions.length > 0 ? undefined : t('detail.finalBody', 'Approving records your decision. The stock keeper chooses the warehouse and sends the stock.')}
+        noteReader={name(req.createdBy)} loading={m.decide.isPending} error={dialogError} onCancel={close} onConfirm={(text) => void decide('approve', text || undefined)}>
+        {needsSource && retrySourceOptions.length > 0 && <WarehouseField label={t('detail.sourceOptional', 'Warehouse the material leaves from (optional)')} value={source} onChange={setSource} warehouses={retrySourceOptions}
+          clearable placeholder={t('detail.leaveToKeeper', 'Leave it to the stock keeper')} helper={t('detail.sourceHelp', 'Leave this empty and the stock keeper chooses the warehouse and sends the stock. If you choose one, the transfer is created as a draft.')} />}
+      </DecisionPopover>}
+      {(dialog?.kind === 'return' || dialog?.kind === 'reject') && <DecisionPopover key={dialog.kind} open anchor={dialog.anchor} kind={dialog.kind}
+        title={dialog.kind === 'reject' ? t('approvalInbox:reason.rejectTitle', 'Reject {{name}}', { name: req.number }) : t('approvalInbox:reason.returnTitle', 'Return {{name}}', { name: req.number })}
+        line={dialog.kind === 'reject' ? t('approvalInbox:reason.placeholder', 'The requester will read this reason.') : t('approvalInbox:popover.returnLineNoAmount', 'The person who gets it back sees the reason.')}
+        loading={m.decide.isPending} error={dialogError} onCancel={close} onConfirm={(reason) => void decide(dialog.kind, reason)} />}
       <ConfirmDialog open={dialog?.kind === 'withdraw'} tone="destructive" title={t('detail.withdrawTitle', 'Withdraw this request')} confirmLabel={t('detail.withdraw', 'Withdraw request')}
         description={t('detail.withdrawBody', 'The request is cancelled and its approvers are no longer asked.')} loading={m.cancel.isPending} error={dialogError}
         onCancel={close} onConfirm={() => void run(() => m.cancel.mutateAsync({ id: req.id }), t('detail.withdrawn', 'Request withdrawn'))} />

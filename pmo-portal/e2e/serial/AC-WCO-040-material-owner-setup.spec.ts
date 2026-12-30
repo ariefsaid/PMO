@@ -28,7 +28,7 @@ test('AC-WCO-040 Admin assigns material close-out and the Material Coordinator a
     await expect(editor.getByText('Without an owner job role, only an Admin, Finance, or the project manager can complete this item.')).toBeVisible();
     await editor.getByLabel('Owner job role').selectOption('material_coordinator');
     await page.getByRole('button', { name: 'Save changes', exact: true }).click();
-    await expect(page.getByRole('button', { name: 'Save changes', exact: true })).toHaveCount(0);
+    await expect(page.getByRole('button', { name: /^(Save changes|Saving…)$/ })).toHaveCount(0);
     await page.reload();
     await expect(editor.getByLabel('Owner job role')).toHaveValue('material_coordinator');
     projectId = await ownProject(svc, run, need('manager', await svc.from('profiles').select('id').eq('email', 'pm@acme.test').single()).id);

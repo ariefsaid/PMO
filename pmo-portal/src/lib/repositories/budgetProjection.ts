@@ -12,6 +12,7 @@
  * directly by its consumers, the same seam-over-the-DAL shape as `revenueDisplay.ts`).
  */
 import { supabase } from '@/src/lib/supabase/client';
+import { compareText } from '@/src/lib/sortOrder';
 import { nullableArg } from '@/src/lib/db/nullableArg';
 import { AppError, assertWriteLanded, toAppError } from '@/src/lib/appError';
 import { fetchAllRowsByKeyset, type PageResult } from '@/src/lib/pagedRead';
@@ -540,8 +541,6 @@ export async function releaseActiveBudgetPushHold(projectId: string, fiscalYear:
  * Postgres collation sort — no such claim is made here.
  */
 const budgetCategoryRank = new Map<string, number>(Constants.public.Enums.budget_category.map((category, index) => [category, index]));
-
-const compareText = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);
 
 const byCategoryThenAccountThenId = (a: MapDbRow, b: MapDbRow) =>
   (budgetCategoryRank.get(a.category) ?? Constants.public.Enums.budget_category.length)

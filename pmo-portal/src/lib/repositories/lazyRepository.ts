@@ -1,3 +1,5 @@
+import { importWithRetry } from '../chunkReload';
+
 /** An enumerable, typed repository object whose implementation loads on first call. */
 export type RepositoryShape<T> = {
   [K in keyof T]: T[K] extends (...args: never[]) => unknown ? true : RepositoryShape<T[K]>;
@@ -12,7 +14,8 @@ export function lazyRepository<T extends object>(load: () => Promise<T>, shape: 
   let pending: Promise<T> | undefined;
   const implementation = () => {
     if (!pending) {
-      pending = load().catch((error: unknown) => {
+      // Pages do not wait for this file (#3289), so it gets the same repeats here as a page file.
+      pending = importWithRetry(load).catch((error: unknown) => {
         pending = undefined;
         throw error;
       });

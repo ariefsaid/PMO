@@ -165,6 +165,7 @@ until their move lands.
 | `ReturnedBanner` | Block | A decision banner showing who returned or rejected a record, when, why and an optional follow-up action | A timesheet, expense, equipment usage or imprest record was returned or rejected | `pages/ExpenseClaimDetail.tsx` |
 | `LateText` | Block | An overdue label in default foreground text, switching to emphasised destructive text only when marked | A list or dashboard shows how many days a record is overdue | `src/components/dashboard/hub/company/CompanyDashboard.tsx` |
 | `LifecycleStepper` | Block | A stage progression strip (`inline` pips or scrollable `bar` steps) and detailed step cards (`LifecycleStepCard`) | A screen shows where a project, budget or procurement case sits in its lifecycle | `pages/ProcurementDetails.tsx` |
+| `ApprovalChainStrip` | Block | Who approved a record, who it waits on and since when: one bar of steps, one folded line once everyone approved, and one line with “All steps” on a phone | A record or a queue preview shows an approval chain | `pages/MaterialRequestDetail.tsx` |
 | `Funnel` | Block | A horizontally scrollable stage summary band with amounts, weighted figures and a shared-scale bar | A pipeline or dashboard summarizes totals across ordered stages | `pages/SalesPipeline.tsx` |
 | `Kanban` | Block | A horizontal-scroll board wrapper with sticky-header `KanbanColumn` and activatable `KanbanCard` | A screen lets the user scan or move records across stage columns | `pages/SalesPipeline.tsx` |
 | `KanbanStageIndicator` | Block | A mobile-only stage progress bar that highlights the visible column and jumps to any column on tap | A kanban board is shown on a phone viewport | `pages/SalesPipeline.tsx` |
@@ -176,6 +177,7 @@ until their move lands.
 | `ReadState` | Block | A query-state wrapper that renders loading, retryable error (keeping loaded data), empty or loaded content | A screen renders data from a read query and must never treat failure as empty | `pages/MyHome.tsx` |
 | `ApprovalRow` | Block | A single approval queue row with optional disclosure, avatar, title, subtitle, status and action controls | An approvals list shows submitted timesheets or requests awaiting a decision | `pages/ApprovalsQueue.tsx` |
 | `DecisionBar` | Block | Places a selected item’s decision controls in a shared queue bar | A queue presents decisions for one selected item | `pages/Approvals.tsx` |
+| `DecisionPopover` | Block | The small box a decision button opens, anchored to that button: an optional note for Approve, a required reason for Return and Reject | A single decision takes a note or a reason | `pages/approvals/ProcurementApprovalRow.tsx` |
 | `IndividualDecisionNotice` | Block | Explains that decisions or purchase requests must be handled individually | A list does not offer a bulk decision | `pages/MaterialRequests.tsx` |
 | `SelectionActionBar` | Block | Shows a selection summary and its actions in a shared bar | A list offers actions for selected records | `pages/Approvals.tsx` |
 | `DecisionContextSummary` | Block | A bordered summary card showing record identity, formatted amount and optional consequence note | A confirmation or decision dialog needs the authoritative amount beside the action | `pages/ApprovalsQueue.tsx` |
@@ -194,3 +196,5 @@ until their move lands.
 | `SelectField` | Block | A labelled native select with validation | A form offers a short fixed list | `pages/Companies.tsx` |
 | `Combobox` | Block | A searchable picker with asynchronously loaded options. The chosen record keeps its distinguishing line in the field. Its intent and states are in [`record-selection.md`](ux/record-selection.md) | A form selects a record | `pages/MaterialRequestNew.tsx` |
 | `DateField` | Block | A locale-aware date entry with a calendar | A form collects a date | `pages/Companies.tsx` |
+| `TimeField` | Block | A locale-aware 24-hour time entry with a clock | A form collects a time | `pages/safetyDays/PermitsPart.tsx` |
+| `MonthField` | Block | A locale-aware month entry with a month grid | A form collects a month | `pages/subcontractCertificates/SubcontractCertificates.tsx` |

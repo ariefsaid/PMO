@@ -1,4 +1,5 @@
 import type { SalesInvoiceRow } from '@/src/lib/db/revenue';
+import { monthInputToIso, shiftMonth } from '@/src/lib/reports/months';
 
 /**
  * #1461 drill-through parity: the window a dashboard period figure drills with, and the rule
@@ -11,22 +12,19 @@ import type { SalesInvoiceRow } from '@/src/lib/db/revenue';
  * the records behind the figure.
  */
 
-const MONTH_PATTERN = /^\d{4}-(0[1-9]|1[0-2])$/u;
-
 /** Validated inclusive month window from URL month tokens, or null when either is absent/invalid. */
 export function monthWindowFromParams(
   from: string | null,
   to: string | null,
 ): { from: string; to: string } | null {
-  if (from === null || to === null || !MONTH_PATTERN.test(from) || !MONTH_PATTERN.test(to)) return null;
+  if (from === null || to === null || !monthInputToIso(from) || !monthInputToIso(to)) return null;
   if (Number(from.slice(0, 4)) < 1900 || Number(to.slice(0, 4)) < 1900) return null;
   return { from, to };
 }
 
 /** Exclusive upper bound (first day after the `to` month) as a YYYY-MM-DD date string. */
 export function monthWindowExclusiveEnd(to: string): string {
-  const [year, month] = to.split('-').map(Number);
-  return month === 12 ? `${year + 1}-01-01` : `${year}-${String(month + 1).padStart(2, '0')}-01`;
+  return shiftMonth(to, 1);
 }
 
 /** The management-pack invoiced rule at invoice granularity (0323 §counted, minus line-level splits). */

@@ -1,12 +1,14 @@
 #!/usr/bin/env node
 /**
  * Guard: screens are assembled from the library (src/components/shadcn, src/components/reui), and
- * what is written by hand only shrinks. Two per-file counts, held in scripts/ui-library-baseline.json:
+ * what is written by hand only shrinks. Three per-file counts, held in scripts/ui-library-baseline.json:
  *   hand-built-import  an import of the hand-built set (src/components/ui) from outside it
  *   raw-table          a hand-written <table> (src/components/ui, the table template, print and the library folders exempt)
+ *   raw-date-input     a browser date, time, month, week or datetime-local input outside the shared fields
+ *                      (src/components/blocks/fields) and the library folders. It is at zero, so any new one fails.
  * A count above its baseline fails. A count below it fails as stale until the baseline is lowered
- * (--update), so a gain is kept. A file not in the baseline must be at zero for hand-built-import and
- * raw-table, so new work starts on the library. Against origin/dev no count may rise and no file may
+ * (--update), so a gain is kept. A file not in the baseline must be at zero for every rule,
+ * so new work starts on the library. Against origin/dev no count may rise and no file may
  * be added. A library file that imports the hand-built set always fails.
  *
  * Spacing in page files is not counted. That count failed on every screen redesign, up or down.
@@ -20,10 +22,11 @@ import { fileURLToPath } from 'node:url';
 
 const REPO = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const BASELINE_FILE = 'scripts/ui-library-baseline.json';
-const RULES = ['hand-built-import', 'raw-table'];
+const RULES = ['hand-built-import', 'raw-table', 'raw-date-input'];
 const REMEDY = {
   'hand-built-import': 'build from src/components/shadcn and src/components/reui (scripts/ui-add.sh adds a part)',
   'raw-table': 'use the library data grid (src/components/reui/data-grid)',
+  'raw-date-input': 'use DateField, TimeField or MonthField (src/components/blocks/fields)',
 };
 const SKIP = /node_modules|\.test\.|\/e2e\/|\/__tests__\//;
 const LIBRARY = /^pmo-portal\/src\/components\/(shadcn|reui)\//;
@@ -37,6 +40,9 @@ const IMPORT = /from\s+['"][^'"]*components\/ui(\/[^'"]*)?['"]/g;
 const TEMPLATE_FILES = /components\/ui\/(KPITile|StatTiles)['"]$/;
 // ponytail: a text match, not a parse; a "<table" inside a comment or string counts too. Parse if that ever misfires.
 const TABLE = /<table[\s>]/g;
+const DATE_FIELDS = /^pmo-portal\/src\/components\/(blocks\/fields|shadcn|reui)\//;
+// A literal type, and one chosen in braces (`type={x ? 'date' : 'text'}`).
+const DATE_INPUT = /\btype\s*=\s*(?:\{[^}]*?)?["'`](?:date|time|month|week|datetime-local)["'`]/g;
 
 /** { rule -> count } for one file. Paths are repo-relative. */
 export function countFile(path, text) {
@@ -45,6 +51,7 @@ export function countFile(path, text) {
   const add = (rule, n) => { if (n > 0) counts[rule] = n; };
   if (!HAND_BUILT.test(path)) add('hand-built-import', (text.match(IMPORT) ?? []).filter((m) => !TEMPLATE_FILES.test(m)).length);
   if (/\.tsx$/.test(path) && !TABLE_EXEMPT.test(path)) add('raw-table', (text.match(TABLE) ?? []).length);
+  if (/\.tsx$/.test(path) && !DATE_FIELDS.test(path)) add('raw-date-input', (text.match(DATE_INPUT) ?? []).length);
   return counts;
 }
 
@@ -79,7 +86,7 @@ export function nextBaseline(existing, counts) {
   return next;
 }
 
-/** Against the base branch: hand-built-import and raw-table may not rise or appear in a new file. */
+/** Against the base branch: no count may rise or appear in a new file. */
 export function compareWithBase(base, head) {
   const errors = [];
   for (const [path, rules] of Object.entries(head)) {
@@ -111,6 +118,11 @@ if (process.argv.includes('--self-test')) {
   eq(countFile('pmo-portal/src/components/ui/A.tsx', "import B from '@/src/components/ui/B'; const t = <table />;"), {}, 'inside the hand-built set');
   eq(countFile(page, 'const t = <table className="w-full"><tbody /></table>;'), { 'raw-table': 1 }, 'raw table');
   eq(countFile('pmo-portal/src/components/reui/T.tsx', '<table />'), {}, 'library table');
+  eq(countFile(page, '<TextField type="time" />\n<input\n  type="month"\n/>\n<Input type={"date"} /><Input type="datetime-local" />'), { 'raw-date-input': 4 }, 'raw date, time and month inputs');
+  eq(countFile(page, "<Input type={isDate ? 'date' : 'number'} />"), { 'raw-date-input': 1 }, 'a raw date input chosen in braces');
+  eq(countFile(page, '<TimeField label="From" /><input type="file" /><input type="number" /><XAxis scale="time" />'), {}, 'the shared time field and other inputs');
+  eq(countFile('pmo-portal/src/components/blocks/fields/PickerField.tsx', '<input type="time" />'), {}, 'inside the shared fields');
+  eq(evaluate({ [page]: { 'raw-date-input': 1 } }, {}).length, 1, 'a new raw date input');
   eq(countFile('pmo-portal/pages/Demo.test.tsx', "import X from '@/src/components/ui'; <table />"), {}, 'tests');
   eq(evaluate({ [page]: { 'hand-built-import': 1 } }, {}).length, 1, 'new file importing the hand-built set');
   eq(evaluate({ [page]: { 'raw-table': 1 } }, { [page]: { 'raw-table': 2 } }).length, 1, 'stale baseline');

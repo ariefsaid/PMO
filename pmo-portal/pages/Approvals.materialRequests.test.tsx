@@ -17,6 +17,7 @@ const h = vi.hoisted(() => ({
 const idle = { data: [] as unknown[], isPending: false, isError: false, refetch: vi.fn() };
 
 vi.mock('@/src/hooks/useMaterialRequests', () => ({
+  useMaterialRequest: () => ({ data: undefined, isPending: true, isError: false, refetch: () => {} }), useStepPins: () => ({ data: [] }), 
   useWaitingForMe: () => h.waiting,
   useMaterialRequestHeaders: (ids: string[]) => ({
     data: ids
@@ -84,7 +85,7 @@ describe('AC-MRI-012 /approvals lists material-request steps awaiting the viewer
     h.waiting.data = [step('r1', 1, '2026-11-18T08:00:00Z'), step('r2', 2, '2026-11-19T08:00:00Z')];
     renderPage('all');
     const queue = screen.getByTestId('approvals-queue-list');
-    const queueButtons = within(queue).getAllByRole('button');
+    const queueButtons = [...queue.querySelectorAll<HTMLElement>('button[data-queue-key]')];
     expect(queueButtons.map((btn) => btn.getAttribute('data-queue-key'))).toEqual(['material:r1', 'material:r2']);
     expect(within(queueButtons[0]).getByText('MR-r1')).toBeInTheDocument();
     expect(within(queueButtons[0]).getByText('Step 1: Stock check')).toBeInTheDocument();

@@ -23,6 +23,7 @@ import {
   trackSaveFailed,
   trackBulkImportFailed,
   trackEmptyStateSeen,
+  trackReadRepeatHeld,
   trackSearchUsed,
   trackProjectDetailOpened,
   trackProcurementDetailOpened,
@@ -121,6 +122,11 @@ describe('analytics facade helpers', () => {
       failure_class: 'duplicate',
       failed_count: 21,
     });
+  });
+
+  it('trackReadRepeatHeld names the read only (#3314)', () => {
+    trackReadRepeatHeld('org-lifecycle-state');
+    expect(mockCapture).toHaveBeenCalledWith('read_repeat_held', { read_name: 'org-lifecycle-state' });
   });
 
   it('trackEmptyStateSeen captures the same safe props the builder produces', () => {

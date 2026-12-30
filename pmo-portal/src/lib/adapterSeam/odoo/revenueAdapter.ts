@@ -12,6 +12,7 @@
 import { AdapterError, type Adapter, type AdapterCommand, type CommandResult, type PmoRecord } from '../contract.ts';
 import type { OdooCall } from './client.ts';
 import { ODOO_TIER, toAdapterError } from './connectAdapter.ts';
+import { dayOf, holdOnOtherLedgerDate, paymentLedgerDate } from './ledgerDate.ts';
 import { odooExternalRef, parseOdooExternalRef } from './purchase/anchors.ts';
 import { externalIdentifier, ODOO_REVENUE_ANCHORS } from './revenue/anchors.ts';
 import { buildInvoiceBody, type InvoiceMaps, type PmoInvoice } from './revenue/invoiceBody.ts';
@@ -45,9 +46,9 @@ export const invoiceKey = (record: PmoRecord): string => `si:${record.id}`;
 
 interface MoveRow {
   name: unknown; state: string; move_type: string; partner_id?: unknown; amount_untaxed?: number | string; amount_tax?: number | string; amount_total?: number | string; amount_residual?: number | string;
-  ref?: unknown; invoice_date?: unknown; currency_id?: unknown; write_date: string;
+  ref?: unknown; invoice_date?: unknown; date?: unknown; currency_id?: unknown; write_date: string;
 }
-const MOVE_FIELDS = ['name', 'state', 'move_type', 'partner_id', 'amount_untaxed', 'amount_tax', 'amount_total', 'amount_residual', 'ref', 'invoice_date', 'currency_id', 'write_date'];
+const MOVE_FIELDS = ['name', 'state', 'move_type', 'partner_id', 'amount_untaxed', 'amount_tax', 'amount_total', 'amount_residual', 'ref', 'invoice_date', 'date', 'currency_id', 'write_date'];
 const PAYMENT_FIELDS = ['name', 'state', 'payment_type', 'partner_type', 'partner_id', 'amount', 'date', 'memo', 'move_id', 'reconciled_invoice_ids', 'is_reconciled', 'is_matched', 'write_date'];
 
 const readMove = async (call: OdooCall, id: number): Promise<MoveRow> =>
@@ -63,8 +64,11 @@ async function anchorInvoice(call: OdooCall, key: string, id: number): Promise<v
   await call(ODOO_REVENUE_ANCHORS['sales-invoice'].model, 'create', { vals_list: [{ module, name, model: MOVE, res_id: id }] });
 }
 
-/** Post a draft, adopt a posted one, reject anything else; then read the invoice's money and lines back (FR-OCI-012/014/022a/024). */
-async function settleInvoice(call: OdooCall, id: number, record: PmoRecord, expect: InvoiceExpect): Promise<CommandResult> {
+/**
+ * Post a draft, adopt a posted one, reject anything else; then read the invoice's money and lines back (FR-OCI-012/014/022a/024). A ledger date
+ * other than the one sent holds the command (#2290), unless `dateAccepted`: a person has named this very document in Odoo.
+ */
+async function settleInvoice(call: OdooCall, id: number, record: PmoRecord, expect: InvoiceExpect, dateAccepted = false): Promise<CommandResult> {
   let move = await readMove(call, id);
   if (move.move_type !== 'out_invoice') return refuse('invoice-not-a-customer-invoice');
   let step = nextStep('sales-invoice', observe(move.state), 'none');
@@ -74,6 +78,7 @@ async function settleInvoice(call: OdooCall, id: number, record: PmoRecord, expe
     step = nextStep('sales-invoice', observe(move.state), 'none');
   }
   if (step !== 'adopt') return refuse(`invoice-${move.state}`);
+  if (!dateAccepted) holdOnOtherLedgerDate(expect.date ?? dayOf(move.invoice_date), dayOf(move.date));
   const productLines = await call<Array<{
     id: number; display_type?: string; analytic_distribution?: Record<string, number> | false | null;
     product_id?: unknown; account_id?: unknown;
@@ -107,7 +112,7 @@ export async function recoverInvoice(
   if (!hit) return null;
   const id = parseOdooExternalRef(MOVE, hit.externalRecordId) ?? refuse('ambiguous-anchor');
   await anchorInvoice(call, key, id);
-  return settleInvoice(call, id, record, expect);
+  return settleInvoice(call, id, record, expect, adoptedRef !== undefined);
 }
 
 /** Create, anchor, post. Reached only when dispatch ruled the absence acceptable (a first attempt, or a definite failure), so this never mints on doubt. */
@@ -160,7 +165,7 @@ async function anchorReceipt(call: OdooCall, key: string, id: number): Promise<v
 }
 
 async function settleReceipt(call: OdooCall, id: number, record: PmoRecord, facts: {
-  expected: ReceiptComposite & { recordedBy?: string }; input: ReceiptInput;
+  expected: ReceiptComposite & { recordedBy?: string }; input: ReceiptInput; dateAccepted?: boolean;
 }): Promise<CommandResult> {
   const invoiceId = facts.expected.invoiceId;
   let payment = await readPayment(call, id);
@@ -193,6 +198,9 @@ async function settleReceipt(call: OdooCall, id: number, record: PmoRecord, fact
   }
   if (!paymentMatches(payment, facts.expected)) return refuse('receipt-does-not-match-command');
   if (step !== 'adopt') return refuse(`receipt-${payment.state}`);
+  // Judged once the receipt is whole in Odoo, so a held one leaves nothing half done and a person can adopt it (#2290).
+  const ledgerDate = await paymentLedgerDate(call, payment);
+  if (!facts.dateAccepted) holdOnOtherLedgerDate(facts.expected.date, ledgerDate);
   const move = await readMove(call, invoiceId);
   if (move.move_type !== 'out_invoice' || move.state !== 'posted' || numeric(move.partner_id) !== facts.expected.partnerId) return refuse('receipt-invoice-not-posted');
   const settled = Number(facts.input.settled);
@@ -209,7 +217,7 @@ async function settleReceipt(call: OdooCall, id: number, record: PmoRecord, fact
     canonical: {
       id: String(record.id), ip_number: typeof payment.name === 'string' ? payment.name : null,
       reference_number: typeof facts.input.slipNumber === 'string' ? facts.input.slipNumber : null,
-      date: facts.input.date, amount: settled, received_amount: cash, withheld_amount: withheld,
+      date: ledgerDate ?? facts.input.date, ...(ledgerDate ? { odoo_ledger_date: ledgerDate } : {}), amount: settled, received_amount: cash, withheld_amount: withheld,
       withholding_slip_number: facts.input.slipNumber ?? null, erp_docstatus: 1,
       erp_modified: payment.write_date ?? move.write_date, erp_amended_from: null, erp_cancelled_at: null,
       odoo_matched_payment_refs: [odooExternalRef('account.payment', id)],
@@ -253,7 +261,7 @@ export async function recoverReceipt(rawCall: OdooCall, record: PmoRecord, compo
   if (!isReceiptMoney(paidAmount) || !isReceiptMoney(receivedAmount) || !isReceiptMoney(withheldAmount)) return refuse('receipt-does-not-match-command');
   await anchorReceipt(call, key, id);
   return settleReceipt(call, id, record, {
-    expected: composite, input: recoveryInput ?? {
+    expected: composite, dateAccepted: resolution?.adoptedRef !== undefined, input: recoveryInput ?? {
       id: String(record.id), orgId: '', date: composite.date, currency: '', settled: paidAmount ?? composite.amount,
       cash: receivedAmount ?? composite.amount, withheld: withheldAmount,
       slipNumber: typeof record.withholding_slip_number === 'string' ? record.withholding_slip_number : null,

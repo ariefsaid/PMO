@@ -90,7 +90,7 @@ test('AC-TTPL-004 a planner finds the valve handover template and creates the ri
     await planner.signIn(page);
     await page.getByRole('link', { name: 'Projects', exact: true }).click();
     await page.getByTestId('projects-table-container').getByRole('link', { name: projectName, exact: true }).click();
-    await page.getByRole('tab', { name: 'Tasks', exact: true }).click();
+    await page.getByRole('tab', { name: /^Tasks\b/ }).click();
     await page.getByRole('button', { name: 'Create options' }).click();
     await page.getByRole('menuitem', { name: 'Create from template' }).click();
 

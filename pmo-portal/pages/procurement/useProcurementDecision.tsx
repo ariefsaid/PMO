@@ -277,7 +277,7 @@ export function useProcurementDecision(
     try {
       // A rejection's notes are the required comment from its confirm, not the approval-note box.
       const rejectionNotes = (overrideNotes ?? rejectionComment).trim();
-      const notes = to === 'Rejected' ? rejectionNotes : notesInput;
+      const notes = to === 'Rejected' ? rejectionNotes : overrideNotes ?? notesInput;
       await mutations.transition.mutateAsync({ to, notes: notes || undefined });
       setNotesInput('');
       setRejectionComment('');

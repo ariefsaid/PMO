@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { optionNames, pickOption } from '@/src/test/pickCombobox';
-import { render, screen, waitFor, within } from '@testing-library/react';
+import { render, screen, waitFor, within, fireEvent } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { resetActiveLocale, setActiveLocale } from '@/src/lib/locale/activeLocale';
 import { MemoryRouter } from 'react-router';
@@ -184,7 +184,9 @@ describe('subcontract certificate list', () => {
     renderPage('/subcontract-certificates?view=rates');
     await userEvent.click(screen.getAllByRole('button', { name: 'Set a rate' })[0]);
     expect(await screen.findByRole('dialog', { name: 'Set a rate' })).toBeInTheDocument();
-    expect(screen.getByLabelText(/From month/)).toHaveAttribute('type', 'month');
+    fireEvent.change(screen.getByLabelText(/From month/), { target: { value: '2026-03' } });
+    fireEvent.blur(screen.getByLabelText(/From month/));
+    expect(screen.getByLabelText(/From month/)).toHaveValue('March 2026');
   });
 
   it('FR-SPC-001 RateModal offers all subcontract POs and takes the vendor and currency from the chosen PO row', async () => {

@@ -35,6 +35,7 @@ import type { SubcontractRepository } from './contracts/subcontracts';
 import type { SubcontractCertificateRepository } from './contracts/subcontractCertificates';
 import type { ProjectMoneyRepository } from './contracts/projectMoney';
 import type { ProjectOverviewRepository } from './contracts/projectOverview';
+import type { ProjectTabsRepository } from './contracts/projectTabs';
 import type { DashboardRepository } from './contracts/dashboard';
 import type { AgentRunRepository } from './contracts/agentRuns';
 import type { NotificationRepository } from './contracts/notifications';
@@ -211,6 +212,7 @@ export interface Repositories {
   reports: ReportsRepository;
   projectMoney: ProjectMoneyRepository;
   projectOverview: ProjectOverviewRepository;
+  projectTabs: ProjectTabsRepository;
   dashboard: DashboardRepository;
   agentRun: AgentRunRepository;
   notification: NotificationRepository;
@@ -230,6 +232,7 @@ export type { AgentAttachmentRepository, DocumentRegisterPage, DocumentRegisterP
 export type { ProcurementFileRepository, ProcurementListOptions, ProcurementListRow, ProcurementRepository } from './contracts/procurement';
 export type { ProjectMoneyRepository } from './contracts/projectMoney';
 export type { ProjectOverviewRepository } from './contracts/projectOverview';
+export type { ProjectTabsRepository } from './contracts/projectTabs';
 export type { DashboardRepository } from './contracts/dashboard';
 export type { AgentRunRepository } from './contracts/agentRuns';
 export type { NotificationRepository } from './contracts/notifications';

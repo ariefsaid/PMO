@@ -1,19 +1,18 @@
 /**
- * OE-04 — the individual timesheet approve/return flow, pinned end-to-end from BOTH entry
- * points (queue row and TimesheetApprovalPreview, panel + inline surfaces).
- *
- * The approval controller and its confirm dialog are shared by the queue and the preview
- * (one flow, two placements), so these tests bind the behavior the dedupe must preserve:
- * the confirm-gated write (nothing fires on a single click), the exact success toast per
- * action, and the separation-of-duties notices — the queue header and panel preview carry
- * the policy line; the inline (expanded) preview does not repeat it; the approve confirm
- * always states the SoD rule in its description.
+ * OE-04 — the individual timesheet approve/return flow, pinned end-to-end from the
+ * TimesheetApprovalPreview (panel + inline surfaces): the confirm-gated write (nothing fires on
+ * a single click), the exact success toast per action, and the separation-of-duties rule, which
+ * the approve confirm always states in its description.
  */
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import React from 'react';
 import { MemoryRouter } from 'react-router';
+import i18next from 'i18next';
+import { I18nextProvider } from 'react-i18next';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { ToastProvider } from '@/src/components/blocks/Toast';
 import { ImpersonationProvider } from '@/src/auth/impersonation';
 import { findToastAnnouncement } from '@/src/components/ui/__tests__/toastTestQueries';
@@ -32,16 +31,12 @@ const { queue, approveMutate, rejectMutate } = vi.hoisted(() => ({
         ],
       },
     ] as Array<Record<string, unknown>>,
-    isPending: false,
-    isError: false,
-    refetch: vi.fn(),
   },
   approveMutate: vi.fn(),
   rejectMutate: vi.fn(),
 }));
 
 vi.mock('@/src/hooks/useTimesheetApproval', () => ({
-  useTimesheetsAwaitingApproval: () => queue,
   useTimesheetMutations: () => ({
     approve: { mutateAsync: approveMutate, isPending: false },
     reject: { mutateAsync: rejectMutate, isPending: false },
@@ -49,20 +44,9 @@ vi.mock('@/src/hooks/useTimesheetApproval', () => ({
 }));
 
 import { DecisionBarProvider } from '@/src/components/blocks/DecisionBar';
-import { ApprovalsQueue, TimesheetApprovalPreview } from '../ApprovalsQueue';
+import { TimesheetApprovalPreview } from '../ApprovalsQueue';
 
 const sheet = queue.data[0] as unknown as Parameters<typeof TimesheetApprovalPreview>[0]['sheet'];
-
-const renderQueue = (role: Parameters<typeof ImpersonationProvider>[0]['realRole'] = 'Project Manager') =>
-  render(
-    <MemoryRouter>
-      <ImpersonationProvider realRole={role}>
-        <ToastProvider>
-          <ApprovalsQueue />
-        </ToastProvider>
-      </ImpersonationProvider>
-    </MemoryRouter>,
-  );
 
 const renderPreview = (
   surface: 'panel' | 'inline',
@@ -79,194 +63,36 @@ const renderPreview = (
   );
 
 beforeEach(() => {
-  queue.isPending = false;
-  queue.isError = false;
   approveMutate.mockReset();
   rejectMutate.mockReset();
   approveMutate.mockResolvedValue(undefined);
   rejectMutate.mockResolvedValue(undefined);
 });
 
-it('blocks queue decisions and retries when inline hours evidence is missing', async () => {
-  const original = queue.data;
-  queue.data = [{ ...original[0], entries: undefined }];
-  queue.refetch.mockReset();
-  try {
-    renderQueue();
-    expect(screen.getByRole('button', { name: /^approve$/i })).toBeDisabled();
-    expect(screen.getByRole('button', { name: /^return$/i })).toBeDisabled();
-    expect(screen.queryByRole('checkbox', { name: /select all approvable/i })).not.toBeInTheDocument();
-    await userEvent.click(screen.getByRole('button', { name: /show hours for Dana Report/i }));
-    const preview = within(document.querySelector('#ts-breakdown-s1') as HTMLElement);
-    expect(preview.getByRole('button', { name: /^approve$/i })).toBeDisabled();
-    expect(preview.getByRole('button', { name: /^return$/i })).toBeDisabled();
-    await userEvent.click(preview.getByRole('button', { name: /retry/i }));
-    expect(queue.refetch).toHaveBeenCalledOnce();
-    expect(approveMutate).not.toHaveBeenCalled();
-    expect(rejectMutate).not.toHaveBeenCalled();
-  } finally {
-    queue.data = original;
-  }
-});
-
-it('selects only weeks with loaded evidence for bulk approval', async () => {
-  const original = queue.data;
-  queue.data = [original[0], { ...original[0], id: 's2', owner: { full_name: 'Alex Missing' }, entries: undefined }];
-  try {
-    renderQueue();
-    await userEvent.click(screen.getByRole('checkbox', { name: /select all approvable weeks/i }));
-    await userEvent.click(screen.getByRole('button', { name: /approve 1/i }));
-    const dialog = screen.getByRole('dialog');
-    expect(within(dialog).getByText(/Dana Report/)).toBeInTheDocument();
-    expect(within(dialog).queryByText(/Alex Missing/)).not.toBeInTheDocument();
-    await userEvent.click(within(dialog).getByRole('button', { name: /approve 1/i }));
-    await waitFor(() => expect(approveMutate).toHaveBeenCalledWith({ id: 's1', batch: true }));
-    expect(approveMutate).toHaveBeenCalledTimes(1);
-  } finally {
-    queue.data = original;
-  }
-});
-
-it('closes a pending row decision when its evidence disappears and offers retry', async () => {
-  const original = queue.data;
-  queue.refetch.mockReset();
-  try {
-    const view = renderQueue();
-    await userEvent.click(screen.getByRole('button', { name: /^approve$/i }));
-    expect(screen.getByRole('dialog')).toBeInTheDocument();
-    queue.data = [{ ...original[0], entries: undefined }];
-    view.rerender(<MemoryRouter><ImpersonationProvider realRole="Project Manager"><ToastProvider><ApprovalsQueue /></ToastProvider></ImpersonationProvider></MemoryRouter>);
-    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
-    expect(approveMutate).not.toHaveBeenCalled();
-    await userEvent.click(screen.getByRole('button', { name: /show hours for Dana Report/i }));
-    await userEvent.click(screen.getByRole('button', { name: /retry/i }));
-    expect(queue.refetch).toHaveBeenCalledOnce();
-  } finally {
-    queue.data = original;
-  }
-});
-
-it('discards a pending decision after a failed refresh retains cached evidence', async () => {
-  const view = renderQueue();
-  const rerender = () => view.rerender(<MemoryRouter><ImpersonationProvider realRole="Project Manager"><ToastProvider><ApprovalsQueue /></ToastProvider></ImpersonationProvider></MemoryRouter>);
+it('closes a pending decision when its evidence disappears, and it stays closed when the evidence returns', async () => {
+  const tree = (current: typeof sheet) => <MemoryRouter><ImpersonationProvider realRole="Project Manager"><ToastProvider>
+    <TimesheetApprovalPreview sheet={current} onRetryEvidence={() => undefined} />
+  </ToastProvider></ImpersonationProvider></MemoryRouter>;
+  const view = render(tree(sheet));
   await userEvent.click(screen.getByRole('button', { name: /^approve$/i }));
   expect(screen.getByRole('dialog')).toBeInTheDocument();
-  queue.isError = true;
-  rerender();
+  view.rerender(tree({ ...sheet, entries: undefined as never }));
+  await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+  view.rerender(tree(sheet));
   expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   expect(approveMutate).not.toHaveBeenCalled();
   expect(rejectMutate).not.toHaveBeenCalled();
-  queue.refetch.mockReset();
-  await userEvent.click(screen.getByRole('button', { name: /retry/i }));
-  expect(queue.refetch).toHaveBeenCalledOnce();
-  queue.isError = false;
-  rerender();
-  expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
-  expect(approveMutate).not.toHaveBeenCalled();
-  await userEvent.click(screen.getByRole('button', { name: /^approve$/i }));
-  expect(screen.getByRole('dialog')).toBeInTheDocument();
 });
 
-it('clears bulk selection after a failed refresh retains cached evidence', async () => {
-  const view = renderQueue();
-  const rerender = () => view.rerender(<MemoryRouter><ImpersonationProvider realRole="Project Manager"><ToastProvider><ApprovalsQueue /></ToastProvider></ImpersonationProvider></MemoryRouter>);
-  await userEvent.click(screen.getByRole('checkbox', { name: /select all approvable weeks/i }));
-  await userEvent.click(screen.getByRole('button', { name: /approve 1/i }));
-  expect(screen.getByRole('dialog')).toBeInTheDocument();
-  queue.isError = true;
-  rerender();
-  expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
-  queue.isError = false;
-  rerender();
-  expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
-  expect(screen.getByRole('checkbox', { name: /select all approvable weeks/i })).not.toBeChecked();
-  expect(approveMutate).not.toHaveBeenCalled();
-});
-
-it('discards a pending decision when the queue source becomes unavailable', async () => {
-  const original = queue.data;
-  try {
-    const view = renderQueue();
-    const rerender = () => view.rerender(<MemoryRouter><ImpersonationProvider realRole="Project Manager"><ToastProvider><ApprovalsQueue /></ToastProvider></ImpersonationProvider></MemoryRouter>);
-    await userEvent.click(screen.getByRole('button', { name: /^approve$/i }));
-    queue.data = undefined as unknown as typeof queue.data;
-    rerender();
-    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
-    queue.data = original;
-    rerender();
-    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
-    expect(approveMutate).not.toHaveBeenCalled();
-  } finally {
-    queue.data = original;
-  }
-});
-
-describe('OE-04 — approve/return from the queue rows', () => {
-  it('approve: confirm-gated, then the mutation and the success toast carry the decision', async () => {
-    const user = userEvent.setup();
-    renderQueue();
-
-    await user.click(screen.getByRole('button', { name: /approve/i }));
-    // Nothing writes on a single click — the confirm stands between the button and the RPC.
-    expect(approveMutate).not.toHaveBeenCalled();
-
-    const dialog = await screen.findByRole('dialog');
-    expect(within(dialog).getByText(/Approve Dana Report's week\?/)).toBeInTheDocument();
-    // The separation-of-duties rule is stated in the confirm itself.
-    expect(within(dialog).getByText(/separation of duties is enforced/i)).toBeInTheDocument();
-
-    await user.click(within(dialog).getByRole('button', { name: 'Approve' }));
-    await waitFor(() => expect(approveMutate).toHaveBeenCalledWith({ id: 's1' }));
-    expect(await findToastAnnouncement('status', /timesheet approved/i)).toBeInTheDocument();
-    expect(await findToastAnnouncement('status', /Dana Report's week approved/i)).toBeInTheDocument();
-  });
-
-  it('return: asks for a reason, then the rejection mutation carries it and the returned toast shows', async () => {
-    const user = userEvent.setup();
-    renderQueue();
-
-    await user.click(screen.getByRole('button', { name: /return/i }));
-    const dialog = await screen.findByRole('dialog');
-    expect(within(dialog).getByText(/Return Dana Report's timesheet/)).toBeInTheDocument();
-
-    await user.type(within(dialog).getByLabelText(/Reason for returning/), 'Friday hours are missing');
-    await user.click(within(dialog).getByRole('button', { name: 'Return' }));
-    await waitFor(() => expect(rejectMutate).toHaveBeenCalledWith({ id: 's1', notes: 'Friday hours are missing' }));
-    expect(await findToastAnnouncement('status', 'Returned')).toBeInTheDocument();
-    expect(await findToastAnnouncement('status', /Sent back to Dana Report for changes/i)).toBeInTheDocument();
-  });
-
-  it('cancelling the confirm writes nothing', async () => {
-    const user = userEvent.setup();
-    renderQueue();
-
-    await user.click(screen.getByRole('button', { name: /approve/i }));
-    const dialog = await screen.findByRole('dialog');
-    await user.click(within(dialog).getByRole('button', { name: /cancel/i }));
-
-    expect(approveMutate).not.toHaveBeenCalled();
-    expect(rejectMutate).not.toHaveBeenCalled();
-    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
-  });
-
-  it('expanding a row previews inline: same decisions, and no policy paragraph is added', async () => {
-    const user = userEvent.setup();
-    renderQueue();
-
-    await user.click(screen.getByRole('button', { name: /show hours for Dana Report/i }));
-    // The separation-of-duties policy is stated in the approve confirm, not as a paragraph on the page.
-    expect(screen.queryByText('Policy: a different person approves each timesheet.')).not.toBeInTheDocument();
-
-    const inlinePreview = document.querySelector('#ts-breakdown-s1') as HTMLElement;
-    expect(inlinePreview).toBeInTheDocument();
-    const inlineApprove = within(inlinePreview).getByRole('button', { name: /approve/i });
-    await user.click(inlineApprove);
-
-    const dialog = await screen.findByRole('dialog');
-    await user.click(within(dialog).getByRole('button', { name: 'Approve' }));
-    await waitFor(() => expect(approveMutate).toHaveBeenCalledWith({ id: 's1' }));
-    expect(await findToastAnnouncement('status', /timesheet approved/i)).toBeInTheDocument();
-  });
+it('localizes the decision and its confirmation with the owner name', async () => {
+  const i18n = i18next.createInstance();
+  const resources = Object.fromEntries(['en', 'id'].map((lng) => [lng, Object.fromEntries(['common', 'timesheets'].map((ns) => [ns, JSON.parse(readFileSync(join(process.cwd(), `public/locales/${lng}/${ns}.json`), 'utf8'))]))]));
+  await i18n.init({ lng: 'id', fallbackLng: 'en', defaultNS: 'common', fallbackNS: 'common', resources });
+  render(<I18nextProvider i18n={i18n}><MemoryRouter><ImpersonationProvider realRole="Project Manager"><ToastProvider>
+    <TimesheetApprovalPreview sheet={sheet} onRetryEvidence={() => undefined} />
+  </ToastProvider></ImpersonationProvider></MemoryRouter></I18nextProvider>);
+  await userEvent.click(screen.getByRole('button', { name: 'Setujui' }));
+  expect(screen.getByRole('dialog')).toHaveTextContent('Setujui minggu Dana Report?');
 });
 
 describe('OE-04 — approve/return from the TimesheetApprovalPreview', () => {
@@ -279,10 +105,27 @@ describe('OE-04 — approve/return from the TimesheetApprovalPreview', () => {
     await user.click(screen.getByRole('button', { name: /approve/i }));
     expect(approveMutate).not.toHaveBeenCalled();
     const dialog = await screen.findByRole('dialog');
+    expect(within(dialog).getByText(/Approve Dana Report's week\?/)).toBeInTheDocument();
+    // The separation-of-duties rule is stated in the confirm itself.
+    expect(within(dialog).getByText(/separation of duties is enforced/i)).toBeInTheDocument();
     await user.click(within(dialog).getByRole('button', { name: 'Approve' }));
 
     await waitFor(() => expect(approveMutate).toHaveBeenCalledWith({ id: 's1' }));
     expect(await findToastAnnouncement('status', /timesheet approved/i)).toBeInTheDocument();
+    expect(await findToastAnnouncement('status', /Dana Report's week approved/i)).toBeInTheDocument();
+  });
+
+  it('cancelling the confirm writes nothing', async () => {
+    const user = userEvent.setup();
+    renderPreview('panel');
+
+    await user.click(screen.getByRole('button', { name: /approve/i }));
+    const dialog = await screen.findByRole('dialog');
+    await user.click(within(dialog).getByRole('button', { name: /cancel/i }));
+
+    expect(approveMutate).not.toHaveBeenCalled();
+    expect(rejectMutate).not.toHaveBeenCalled();
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   });
 
   it('panel: return asks for a reason and fires the reject mutation with it', async () => {
@@ -297,6 +140,7 @@ describe('OE-04 — approve/return from the TimesheetApprovalPreview', () => {
     await user.click(within(dialog).getByRole('button', { name: 'Return' }));
     await waitFor(() => expect(rejectMutate).toHaveBeenCalledWith({ id: 's1', notes: 'Wrong project on Monday' }));
     expect(await findToastAnnouncement('status', 'Returned')).toBeInTheDocument();
+    expect(await findToastAnnouncement('status', /Sent back to Dana Report for changes/i)).toBeInTheDocument();
   });
 
   it('inline surface keeps the decisions and shows no policy paragraph', async () => {
@@ -314,13 +158,7 @@ describe('OE-04 — approve/return from the TimesheetApprovalPreview', () => {
     expect(await findToastAnnouncement('status', /timesheet approved/i)).toBeInTheDocument();
   });
 
-  it('a non-approver sees the queue and preview without approve/return buttons', () => {
-    const queueView = renderQueue('Finance');
-    expect(screen.getByText('Dana Report')).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: /approve/i })).not.toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: /return/i })).not.toBeInTheDocument();
-    queueView.unmount();
-
+  it('a non-approver sees the preview without approve/return buttons', () => {
     // The panel preview infers the approver gate from the real role (no eligibleFromQueue).
     renderPreview('panel', 'Finance');
     expect(screen.queryByRole('button', { name: /approve/i })).not.toBeInTheDocument();
@@ -333,7 +171,7 @@ describe('OE-04 — approve/return from the TimesheetApprovalPreview', () => {
       code: '42501',
     });
     approveMutate.mockRejectedValueOnce(pgPermissionError);
-    renderQueue();
+    renderPreview('panel');
 
     await user.click(screen.getByRole('button', { name: /approve/i }));
     const dialog = await screen.findByRole('dialog');

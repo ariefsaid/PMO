@@ -56,8 +56,10 @@ const SubcontractCertificateDetail: React.FC = () => {
   const goBack = () => navigate('/subcontract-certificates');
   const back = <div className="hidden max-[920px]:block"><BackBar label={backLabel} onBack={goBack} /></div>;
   if (query.isPending) return (<>{back}<ListState variant="loading" rows={6} /></>);
-  if (query.isError) return (<>{back}<ListState variant="error" title={t('subcontractCertificates:detail.error', 'This certificate could not be loaded.')} onRetry={() => void query.refetch()} /></>);
-  if (!query.data?.certificate) return (<>{back}<ListState variant="empty" icon="reports" title={t('subcontractCertificates:detail.notFound', 'Certificate not found')} /></>);
+  // The database answers P0002 for a certificate that does not exist: that is "not found", not a failed read.
+  const missing = (query.error as { code?: string } | null)?.code === 'P0002';
+  if (query.isError && !missing) return (<>{back}<ListState variant="error" title={t('subcontractCertificates:detail.error', 'This certificate could not be loaded.')} onRetry={() => void query.refetch()} /></>);
+  if (missing || !query.data?.certificate) return (<>{back}<ListState variant="empty" icon="reports" title={t('subcontractCertificates:detail.notFound', 'Certificate not found')} /></>);
   return <CertificateRecord key={query.data.certificate.id} view={query.data} backLabel={backLabel} onBack={goBack} />;
 };
 

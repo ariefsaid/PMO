@@ -28,6 +28,9 @@ vi.mock('react-router', async (importOriginal) => ({
   ...await importOriginal(),
   useNavigate: () => state.navigate,
 }));
+vi.mock('@/src/hooks/useDeliveryRecordSearch', () => ({
+  useDeliveryRecordSearch: () => ({ items: [], isFetching: false, isError: false, hasMore: false, refetch: vi.fn() }),
+}));
 vi.mock('@/src/hooks/useReferenceRecordSearch', () => ({
   useReferenceRecordSearch: state.searchHook,
 }));

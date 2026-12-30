@@ -4,12 +4,12 @@ import { projectOverviewFlags } from '@/src/auth/projectOverviewAccess';
 import type { EarlyIdentity } from './earlyPrimaryRead';
 import { INCIDENTS_PAGE_SIZE } from './db/incidentsPageSize';
 import { isPriceVisibilityResolved } from './priceReadPath';
-import { projectBudgetPositionsQuery, projectOverviewQuery, projectTasksQuery } from './projectRouteQueries';
+import { projectBudgetPositionsQuery, projectOverviewQuery, projectTabCountsQuery, projectTasksQuery } from './projectRouteQueries';
 import { areaFromParam, type Area } from './projectDetailAreas';
 import { workOrderBillingQuery } from './routeQueries/useWorkOrderBilling';
-import { billingReconciliationPageQuery } from './routeQueries/useBillingStages';
+import { billingReconciliationPageQuery, claimBillingTraceQuery } from './routeQueries/useBillingStages';
 import { projectClaimsQuery } from './routeQueries/useProgressBilling';
-import { budgetVersionsQuery, erpPurchasesQuery, milestonesQuery, moneyScopeQuery, projectAcceptancesQuery, projectDrawdownQuery, projectOrdersTableQuery, projectWorkOrderLinesQuery, projectTasksTabQuery, incidentsCountQuery, incidentsPageQuery, projectProcurementsQuery, salesInvoicesQuery } from './routeQueries/projectArea';
+import { budgetVersionsQuery, erpPurchasesQuery, milestonesQuery, moneyScopeQuery, projectAcceptancesQuery, projectDocumentsQuery, projectDrawdownQuery, projectOrdersTableQuery, projectWorkOrderLinesQuery, projectWorkOrdersQuery, projectTasksTabQuery, incidentsCountQuery, incidentsPageQuery, projectProcurementsQuery, salesInvoicesQuery } from './routeQueries/projectArea';
 
 interface AreaRead {
   queryKey: readonly unknown[];
@@ -27,6 +27,9 @@ const deliveryOverviewReads = (orgId: string, projectId: string): AreaRead[] => 
 /** The sections a person without the project's money does not have (`useVisibleAreas`): their address shows the Overview. */
 const MONEY_SECTIONS = ['budget', 'contract', 'procurement'];
 
+/** The record kinds of an address that opens a claim drawer on the Contract section. */
+const CLAIM_RECORDS = ['billingClaim', 'workOrderClaim'];
+
 /** The address parameters that make the Issues tab read a different page. */
 const ISSUE_PARAMS = ['status', 'q', 'due', 'page', 'pageSize'];
 
@@ -42,6 +45,13 @@ export function projectAreaReads(client: QueryClient, identity: EarlyIdentity, p
   const outside = scope.length && MONEY_SECTIONS.includes(area)
     ? deliveryOverviewReads(identity.orgId, projectId).map((read) => ({ ...read, outsideMoneyScope: true })) : [];
   return [...scope, ...sectionReads(client, identity, projectId, area, params), ...outside];
+}
+
+/** The tab counts, on every section. Purchases are counted only for a person who has that tab, so a Project Manager's read waits for the scope answer. */
+export function projectTabCountReads({ orgId, profileRole, builtInRoleKey = null }: EarlyIdentity, projectId: string): AreaRead[] {
+  const counts = projectTabCountsQuery(orgId, projectId, true);
+  if (!moneyScoped(profileRole, builtInRoleKey)) return [counts];
+  return [{ ...counts, afterMoneyScope: true }, { ...projectTabCountsQuery(orgId, projectId, false), outsideMoneyScope: true }];
 }
 
 function sectionReads(client: QueryClient, identity: EarlyIdentity, projectId: string, area: Area, params: URLSearchParams): AreaRead[] {
@@ -67,16 +77,20 @@ function sectionReads(client: QueryClient, identity: EarlyIdentity, projectId: s
     // The section draws its figures only after the invoices and the billing per order, so they start with the summary.
     const billing = workOrderBillingQuery(orgId, projectId);
     const startOnly = ({ queryKey, queryFn }: { queryKey: readonly unknown[]; queryFn: () => Promise<unknown> }) => ({ queryKey, queryFn });
+    const claimId = CLAIM_RECORDS.includes(params.get('openType') ?? '') && may('view', 'progressClaim') ? params.get('open') : null;
     return [
       projectOverviewQuery(client, orgId, projectId, { money: true, commitments: false, budget: false }),
       salesInvoicesQuery(orgId, projectId),
       startOnly(billing),
+      startOnly(projectWorkOrdersQuery({ org_id: orgId, id: identity.userId, role: profileRole, manager_id: identity.managerId ?? null }, projectId)),
       // The parts below the figures. They are drawn after the top, but waiting to ask made each part arrive on its own (#3757).
       projectDrawdownQuery(orgId, projectId),
       projectWorkOrderLinesQuery(orgId, projectId),
       projectAcceptancesQuery(orgId, projectId),
       ...(may('view', 'progressClaim') ? [startOnly(projectClaimsQuery(orgId, projectId))] : []),
       startOnly(billingReconciliationPageQuery(orgId, projectId, 0)),
+      // The address opens a claim: its stages and documents start here, not after the page is drawn (#3512).
+      ...(claimId ? [startOnly(claimBillingTraceQuery(orgId, claimId, projectId)), projectDocumentsQuery(orgId, projectId)] : []),
     ].map((read) => ({ ...read, afterMoneyScope: moneyScoped(profileRole, builtInRoleKey) }));
   }
   if (area === 'orders') {

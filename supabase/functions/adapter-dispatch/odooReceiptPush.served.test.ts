@@ -114,6 +114,31 @@ describe('FR-OCI-070 / FR-OCI-075 a same-key receipt replay is the same intent a
     assertEquals(mirror.recorded_by_id, APPROVER_ID, 'the original JWT actor persisted on the outbox command remains the receipt recorder');
   });
 
+  it('#2290 a receipt Odoo books outside its closed period is held with both dates; a retry pays nothing more; an accepted one shows the ledger date', async () => {
+    const world: World = { odoo: receiptOdooWorld(), writes: [], outbox: new Map() };
+    const fake = world.odoo as ReturnType<typeof receiptOdooWorld>;
+    fake.rows('res.company')[0].fiscalyear_lock_date = '2026-11-30';
+    const record = { date: '2026-11-03', paid_amount: 111000, received_amount: 111000 };
+    const once = () => assertEquals(['create', 'action_post'].map((method) => fake.calls.filter((c) => c.model === 'account.payment' && c.method === method).length), [1, 1]);
+    const first = await dispatch(record, world);
+    assertEquals([first.status, JSON.parse(first.body)], [409, { error: 'command-held', message: 'posted in the ledger on 2026-12-01, not 2026-11-03' }]);
+    const row = [...world.outbox!.values()][0];
+    for (const state of ['held', 'failed']) {
+      row.state = state;
+      assertEquals((await dispatch(record, world)).status, 409);
+      assertEquals(row.state, 'held');
+      once();
+    }
+    const mirrored = () => world.writes!.filter((w) => w.table === 'incoming_payments' && w.method === 'POST').map((w) => w.body as Record<string, unknown>);
+    assertEquals(mirrored(), []);
+    row.state = 'failed';
+    row.payload = { ...(row.payload as Record<string, unknown>), odoo_adopted_ref: `account.payment:${fake.rows('account.payment')[0].id}` };
+    const accepted = await dispatch(record, world);
+    assertEquals(accepted.status, 200, accepted.body);
+    assertEquals(mirrored().map((r) => [r.date, r.amount]), [['2026-12-01', 111000]]);
+    once();
+  });
+
   it('returns the confirmed receipt without rejecting its now-zero invoice residual or posting a second payment', async () => {
     const idempotencyKey = 'cccccccc-cccc-4ccc-8ccc-000000001507';
     const world: World = { odoo: receiptOdooWorld(), writes: [], outbox: new Map() };

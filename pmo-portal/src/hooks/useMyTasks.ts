@@ -1,9 +1,9 @@
 import { invalidateTaskProjections } from './taskQueryKeys';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useAuth } from '@/src/auth/useAuth';
-import type { MyTask, TaskStatus } from '@/src/lib/db/tasks';
+import type { MyTask, MyTasksPage, MyTasksPageInput, TaskStatus } from '@/src/lib/db/tasks';
 import { repositories } from '@/src/lib/repositories';
-import { myTasksQuery } from '@/src/lib/routeQueries/useMyTasks';
+import { myTasksPageQuery, myTasksQuery } from '@/src/lib/routeQueries/useMyTasks';
 import { toAppError } from '@/src/lib/appError';
 import { safeTrack, trackJobDone } from '@/src/lib/analytics';
 export type { MyTask } from '@/src/lib/db/tasks';
@@ -20,6 +20,19 @@ export function useMyTasks(enabled = true) {
   return useQuery<MyTask[]>({
     ...myTasksQuery(orgId, userId),
     enabled: enabled && Boolean(userId) && Boolean(orgId),
+  });
+}
+
+/** One page of the person's own tasks, filtered and counted by the database, however long their history is (#2970). */
+export function useMyTasksPage(input: MyTasksPageInput) {
+  const { currentUser } = useAuth();
+  const userId = currentUser?.id;
+  const orgId = currentUser?.org_id;
+  return useQuery<MyTasksPage>({
+    ...myTasksPageQuery(orgId, userId, input),
+    enabled: Boolean(userId) && Boolean(orgId),
+    // The last page stays on screen while the next one loads.
+    placeholderData: keepPreviousData,
   });
 }
 

@@ -53,6 +53,8 @@ vi.mock('@/src/auth/useAuth', () => ({
   }),
 }));
 
+// The email switch has its own test; here its read simply answers.
+vi.mock('@/src/lib/repositories/emailNotifications', () => ({ emailNotificationsRepository: { getMyOptOut: vi.fn(async () => false), setMyOptOut: vi.fn(async () => undefined) } }));
 vi.mock('@/src/lib/repositories/profilePreferences', () => ({
   profilePreferencesRepository: { setLocalePreferences },
 }));

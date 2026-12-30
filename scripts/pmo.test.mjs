@@ -1042,7 +1042,7 @@ test('AC-CLI-014: profiles cannot be created or updated from the CLI', async () 
 // ── AC-CLI-007: no delete ────────────────────────────────────────────────────────────────────────
 
 test('AC-CLI-007: the CLI offers no delete — no verb, no DELETE request, a clear refusal', async () => {
-  assert.deepEqual([...COMMANDS].sort(), ['accounts', 'attribution', 'bid', 'budgets', 'connect', 'correct', 'create', 'documents', 'equipment', 'erp', 'get', 'load', 'login', 'logout', 'm365', 'material', 'org', 'purchases', 'rpc', 'stage-date', 'stages', 'tm', 'update', 'whoami']);
+  assert.deepEqual([...COMMANDS].sort(), ['accounts', 'archive', 'attribution', 'bid', 'budgets', 'connect', 'correct', 'create', 'documents', 'equipment', 'erp', 'get', 'load', 'login', 'logout', 'm365', 'material', 'org', 'purchases', 'rpc', 'stage-date', 'stages', 'tm', 'update', 'whoami']);
   const fake = await fakeSupabase();
   const configDir = tmpDir();
   try {
@@ -2405,13 +2405,108 @@ test('pmo load sends budget lines through the transactional RPC with the resolve
   }
 });
 
+// ── #1794: archive a project ─────────────────────────────────────────────────────────────────────
+
+/** Run `pmo` against one project; `role` is the signed-in member's, `patched` is what the database returns for the update. */
+async function withArchiveCli({ role = 'Admin', status = 'active', project = {}, patch }, fn) {
+  const id = '11111111-1111-4111-8111-111111111111';
+  const row = { id, name: 'Wrong bid', code: null, status: 'Leads', archived_at: null, ...project };
+  const fake = await fakeSupabase({
+    handler: ({ req, url, body, send }) => {
+      if (url.pathname === '/rest/v1/profiles') return send(200, [{ full_name: 'U', role, status }]) ?? true;
+      if (url.pathname !== '/rest/v1/projects') return false;
+      if (url.searchParams.get('id') !== `eq.${id}`) return send(200, []) ?? true;
+      if (req.method === 'GET') return send(200, [row]) ?? true;
+      if (patch) return patch(send) ?? true;
+      Object.assign(row, JSON.parse(body));
+      return send(200, [row]) ?? true;
+    },
+  });
+  const configDir = tmpDir();
+  try {
+    seedCredentials(configDir, fake.url);
+    await fn({
+      id, row, writes: () => fake.requests.filter((r) => r.path.startsWith('/rest/') && r.method !== 'GET'), requests: fake.requests,
+      cli: (...argv) => runCli([...argv, '--url', fake.url], { configDir, now: () => Date.parse('2026-12-29T10:00:00Z') }),
+    });
+  } finally {
+    await fake.close();
+    fs.rmSync(configDir, { recursive: true, force: true });
+  }
+}
+
+test('#1794: archive project previews by default and with --dry-run, and writes nothing', async () => {
+  await withArchiveCli({}, async ({ id, cli, writes }) => {
+    for (const flags of [[], ['--dry-run'], ['--confirm', '--dry-run']]) {
+      const r = await cli('archive', 'project', id, ...flags);
+      assert.equal(r.code, 0, r.err);
+      assert.equal(r.json.applied, false);
+      assert.equal(r.json.name, 'Wrong bid');
+      assert.match(r.json.next, /--confirm/);
+    }
+    assert.deepEqual(writes(), []);
+  });
+});
+
+test('#1794: archive project --confirm makes the one update the app makes, for an Admin and an Executive', async () => {
+  for (const role of ['Admin', 'Executive']) {
+    await withArchiveCli({ role }, async ({ id, cli, writes }) => {
+      const r = await cli('archive', 'project', id, '--confirm');
+      assert.equal(r.code, 0, r.err);
+      assert.equal(r.json.applied, true);
+      assert.equal(writes().length, 1);
+      const [w] = writes();
+      assert.deepEqual([w.method, w.path, w.search], ['PATCH', '/rest/v1/projects', `?id=eq.${id}`]);
+      assert.deepEqual(JSON.parse(w.body), { archived_at: '2026-12-29T10:00:00.000Z' });
+      const again = await cli('archive', 'project', id, '--confirm');
+      assert.equal(again.json.applied, false, 'an archived project keeps its first archive date');
+      assert.equal(writes().length, 1);
+    });
+  }
+});
+
+test('#1794: archive project refuses other roles, an unknown project and a wrong command before any write', async () => {
+  for (const who of [{ role: 'Project Manager' }, { role: 'Finance' }, { role: 'Admin', status: 'disabled' }]) {
+    await withArchiveCli(who, async ({ id, cli, writes }) => {
+      const r = await cli('archive', 'project', id, '--confirm');
+      assert.equal(r.code, 2);
+      assert.match(r.errJson.error.message, /active Admin or Executive/);
+      assert.deepEqual(writes(), []);
+    });
+  }
+  await withArchiveCli({}, async ({ id, cli, writes, requests }) => {
+    for (const argv of [['archive'], ['archive', 'project'], ['archive', 'project', 'nope'], ['archive', 'company', id], ['archive', 'project', id, 'x']]) {
+      assert.equal((await cli(...argv, '--confirm')).code, 2, argv.join(' '));
+    }
+    assert.deepEqual(requests, []);
+    const missing = await cli('archive', 'project', '22222222-2222-4222-8222-222222222222', '--confirm');
+    assert.equal(missing.code, 2);
+    assert.match(missing.errJson.error.message, /No project/);
+    assert.deepEqual(writes(), []);
+  });
+});
+
+test('#1794: archive project reports the database refusal, and an update that changed no row', async () => {
+  const refused = (send) => send(403, { code: '42501', message: 'Archiving is limited to Admin and Executive.' });
+  await withArchiveCli({ patch: refused }, async ({ id, cli }) => {
+    const r = await cli('archive', 'project', id, '--confirm');
+    assert.equal(r.code, 1);
+    assert.match(r.errJson.error.message, /limited to Admin and Executive/);
+  });
+  await withArchiveCli({ patch: (send) => send(200, []) }, async ({ id, cli }) => {
+    const r = await cli('archive', 'project', id, '--confirm');
+    assert.equal(r.code, 1);
+    assert.equal(r.errJson.error.code, 'no_rows');
+  });
+});
+
 // ── AC-CLI-018: no budget archive path from the CLI (#1462) ──────────────────────────────────────
 
 /**
  * Archiving a budget version is `archive_budget_version_with_cancel_intent` (0387) — the ONE transaction
  * that also records the ERPNext cancellation intent the sweep later drives. If the CLI could archive a
  * version by any route, it would archive WITHOUT that intent and leave the ERP Budget enforcing a
- * budget PMO calls archived. So the CLI must have no archive route at all: not the RPC, not a bare
+ * budget PMO calls archived. So the CLI must have no archive route for a budget at all: not the RPC, not a bare
  * `budget_versions.status` write, and not a `pmo budgets` subcommand. Archiving stays in the app
  * (DD-API-3), which is why the CLI needs no archive-cancellation behaviour of its own to stay in step.
  */
@@ -2424,18 +2519,19 @@ test('AC-CLI-018: a budget version cannot be archived from the CLI, so the app a
       ['rpc', 'archive_budget_version_with_cancel_intent', '{"p_version_id":"11111111-1111-1111-1111-111111111111","p_cancel_erp":true}'],
       ['update', 'budget_versions', '{"status":"Archived"}', '--filter', 'id=eq.11111111-1111-1111-1111-111111111111'],
       ['budgets', 'archive', '11111111-1111-1111-1111-111111111111'],
+      // #1794 added `pmo archive`: it takes a project only.
+      ...['budget', 'budgets', 'budget_versions'].map((kind) => ['archive', kind, '11111111-1111-1111-1111-111111111111', '--confirm']),
     ];
     for (const argv of refusals) {
       const r = await runCli([...argv, '--url', fake.url], { configDir });
       assert.equal(r.code, 2, argv.join(' '));
     }
     assert.deepEqual(fake.requests, [], 'every refusal happens before a request is sent');
-    // The lists themselves are the contract: the archive RPC is in NO RPC tier, and the CLI has no archive verb.
+    // The lists themselves are the contract: the archive RPC is in NO RPC tier.
     assert.equal(ALLOWED_RPCS.includes('archive_budget_version_with_cancel_intent'), false);
     assert.equal(ADMIN_RPCS.includes('archive_budget_version_with_cancel_intent'), false);
     assert.equal(OPERATOR_READ_RPCS.includes('archive_budget_version_with_cancel_intent'), false);
     assert.equal(LOAD_RPCS.includes('archive_budget_version_with_cancel_intent'), false);
-    assert.equal(COMMANDS.includes('archive'), false);
   } finally {
     await fake.close();
     fs.rmSync(configDir, { recursive: true, force: true });

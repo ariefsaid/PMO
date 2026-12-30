@@ -29,6 +29,7 @@ const state = vi.hoisted(() => ({
   medical: { data: [] as unknown[], isPending: false, isError: false, refetch: vi.fn() },
   invoiceProjects: [{ value: 'proj-1', label: 'Alpha', contractualName: 'Contractual Alpha Programme' }],
   invoiceProjectsPending: false,
+  materialRequest: { data: undefined as unknown, isPending: true, isError: false, refetch: vi.fn() },
   materialHeadersPending: false,
   materialHeadersError: false,
   materialHeadersRefetch: vi.fn(),
@@ -99,6 +100,8 @@ vi.mock('@/pages/approvals/SalesInvoiceApprovalSection', () => ({
 }));
 vi.mock('@/src/hooks/useMaterialRequests', () => ({
   useWaitingForMe: () => state.material,
+  useMaterialRequest: () => state.materialRequest,
+  useStepPins: () => ({ data: [], isPending: false, isError: false }),
   useMaterialRequestHeaders: (ids: string[]) => ({
     data: state.materialHeadersPending || state.materialHeadersError
       ? undefined
@@ -240,7 +243,7 @@ describe('Story 6.1 — Unified decision queue with kind chips and numbered page
     renderApprovals('/approvals');
 
     const queue = screen.getByTestId('approvals-queue-region');
-    const rows = within(screen.getByTestId('approvals-queue-list')).getAllByRole('button');
+    const rows = [...screen.getByTestId('approvals-queue-list').querySelectorAll('button[data-queue-key]')];
     expect(rows).toHaveLength(3);
 
     // Every kind appears inside the single unified queue (no stacked duplicate sections outside)
@@ -369,7 +372,7 @@ describe('Story 6.1 — Unified decision queue with kind chips and numbered page
 
     renderApprovals('/approvals', 1440);
     const list = screen.getByTestId('approvals-queue-list');
-    const rowButtons = within(list).getAllByRole('button');
+    const rowButtons = [...list.querySelectorAll('button[data-queue-key]')];
     expect(rowButtons.map((btn) => btn.getAttribute('data-queue-key'))).toEqual([
       ...order,
       'procurement:p-young-huge', // younger day even with larger amount
@@ -399,7 +402,7 @@ describe('Story 6.1 — Unified decision queue with kind chips and numbered page
 
     const view = renderApprovals('/approvals?scope=procurement', 1440);
     expect(screen.getByTestId('approvals-queue-pagination-summary')).toHaveTextContent('Showing 1 to 25 of 27');
-    expect(within(screen.getByTestId('approvals-queue-list')).getAllByRole('button')).toHaveLength(25);
+    expect([...screen.getByTestId('approvals-queue-list').querySelectorAll('button[data-queue-key]')]).toHaveLength(25);
     expect(screen.getByRole('button', { name: 'Previous' })).toBeDisabled();
     expect(screen.getByRole('button', { name: 'Next' })).toBeEnabled();
 
@@ -408,7 +411,7 @@ describe('Story 6.1 — Unified decision queue with kind chips and numbered page
     await userEvent.click(screen.getByRole('button', { name: 'Next' }));
     expect(screen.getByTestId('dq-location')).toHaveTextContent('page=2');
     expect(screen.getByTestId('approvals-queue-pagination-summary')).toHaveTextContent('Showing 26 to 27 of 27');
-    expect(within(screen.getByTestId('approvals-queue-list')).getAllByRole('button')).toHaveLength(2);
+    expect([...screen.getByTestId('approvals-queue-list').querySelectorAll('button[data-queue-key]')]).toHaveLength(2);
     expect(screen.getByTestId('approvals-queue-pagination-position')).toHaveTextContent('2 / 2');
     expect(screen.getByRole('button', { name: 'Next' })).toBeDisabled();
     expect(screen.getByRole('button', { name: 'Previous' })).toBeEnabled();
@@ -424,7 +427,7 @@ describe('Story 6.1 — Unified decision queue with kind chips and numbered page
     expect(screen.getByTestId('dq-location')).toHaveTextContent('page=2');
     await userEvent.type(screen.getByRole('searchbox', { name: 'Search approvals' }), 'Order 1');
     expect(screen.getByTestId('dq-location')).not.toHaveTextContent('page=2');
-    expect(within(screen.getByTestId('approvals-queue-list')).getAllByRole('button')).toHaveLength(11);
+    expect([...screen.getByTestId('approvals-queue-list').querySelectorAll('button[data-queue-key]')]).toHaveLength(11);
 
     view.unmount();
 
@@ -659,7 +662,7 @@ describe('Story 6.1 — Unified decision queue with kind chips and numbered page
     const invRow = within(screen.getByTestId('approvals-queue-list')).getByRole('button', { name: /Acme Energy/i });
     expect(within(invRow).getByTestId('queue-row-requester')).toHaveTextContent('Contractual Alpha Programme');
     await userEvent.type(screen.getByRole('searchbox', { name: 'Search approvals' }), 'Contractual Alpha');
-    expect(within(screen.getByTestId('approvals-queue-list')).getAllByRole('button')).toHaveLength(1);
+    expect([...screen.getByTestId('approvals-queue-list').querySelectorAll('button[data-queue-key]')]).toHaveLength(1);
     expect(within(screen.getByTestId('approvals-queue-list')).getByRole('button', { name: /Acme Energy/i })).toBeInTheDocument();
   });
 
@@ -838,7 +841,7 @@ describe('Story 6.1 — Unified decision queue with kind chips and numbered page
     const view = render(tree());
     // Commit 1 while material headers are pending must keep ?page=2 and show loading, never empty-filter
     expect(screen.getByTestId('dq-location')).toHaveTextContent('page=2');
-    expect(screen.queryByText(/No approvals match your current filter/i)).toBeNull();
+    expect(screen.queryByText('No approvals match')).toBeNull();
 
     // Once headers settle, ?page=2 stays intact and renders the 6th matching row (MR-m6)
     state.materialHeadersPending = false;
@@ -1078,7 +1081,7 @@ describe('empty queue', () => {
   it('drops the ERPNext sentence for an organisation with no accounting connection, and keeps it where one exists', () => {
     state.ownership = { data: [] };
     const view = renderApprovals('/approvals', 1440);
-    expect(screen.getByTestId('approvals-caught-up')).toHaveTextContent('Nothing is waiting on you.');
+    expect(screen.getByTestId('approvals-caught-up')).toHaveTextContent('Nothing waits for you');
     expect(screen.getByTestId('approvals-caught-up')).not.toHaveTextContent('ERPNext');
     view.unmount();
     state.ownership = { data: [{ domain: 'procurement' }] };
@@ -1194,7 +1197,7 @@ describe('#3863 — after a decision nothing is selected and the next item is on
     const line = await screen.findByTestId('decision-outcome');
     expect(line).toHaveTextContent('Cement has been approved');
     expect(within(line).queryByRole('button', { name: /Open next/ })).toBeNull();
-    expect(screen.getByText('Nothing is waiting on you.')).toBeInTheDocument();
+    expect(screen.getByText('Nothing waits for you')).toBeInTheDocument();
   });
 
   it('opens a next item that sits on another page', async () => {
@@ -1290,6 +1293,101 @@ describe('#3863 — an invoice names its work order and the person', () => {
     state.invoice.rows = [invoice()];
     state.orderNumbers = { data: undefined, isPending: true, isError: false };
     renderApprovals('/approvals?scope=invoice&q=WO-0042', 1440);
-    expect(screen.queryByText('No approvals match your current filter.')).toBeNull();
+    expect(screen.queryByText('No approvals match')).toBeNull();
+  });
+});
+
+describe('#2058 — group lines, the approval chain and the empty states', () => {
+  const ago = (days: number) => new Date(Date.now() - days * 86_400_000 - 60_000).toISOString();
+  const five = () => [makeProc('p1', 'Rebar', ago(5), 100), makeProc('p2', 'Cement', ago(4), 100), makeProc('p3', 'Paint', ago(2), 100), makeProc('p4', 'Nails', ago(0), 100)];
+  const list = () => screen.getByTestId('approvals-queue-list');
+  const rows = () => [...list().querySelectorAll('button[data-queue-key]')].map((row) => row.getAttribute('data-queue-key')!.replace('procurement:', ''));
+  const line = (name: RegExp) => within(list()).getByRole('button', { name });
+
+  it('draws one line at each change of urgency and reds only the oldest age', () => {
+    state.proc.data = five();
+    renderApprovals();
+    expect(rows()).toEqual(['p1', 'p2', 'p3', 'p4']);
+    expect(line(/^Overdue/)).toHaveTextContent('OverdueWaited 3 days or more2 overdue2');
+    expect(line(/^Today/)).toHaveTextContent('TodayWaited 1 or 2 days1');
+    expect(line(/^Later/)).toHaveTextContent('LaterWaited under 1 day1');
+    const ages = within(list()).getAllByTestId('queue-row-age');
+    expect(ages.map((age) => age.textContent)).toEqual(['5 days', '4 days', '2 days', 'Under 1 day']);
+    expect(ages.map((age) => /destructive/.test(age.className))).toEqual([true, false, false, false]);
+  });
+
+  it('counts the overdue items beside the waiting count', () => {
+    state.proc.data = five();
+    renderApprovals();
+    expect(screen.getByText('4 approvals waiting · 2 overdue')).toBeInTheDocument();
+  });
+
+  it('forms the groups inside the filtered list and draws no empty group', () => {
+    state.proc.data = five();
+    renderApprovals('/approvals?q=Paint');
+    expect(within(list()).queryByRole('button', { name: /^Overdue/ })).toBeNull();
+    expect(line(/^Today/)).toBeInTheDocument();
+  });
+
+  it('says when a page starts inside a group, with the count of the whole group', () => {
+    state.proc.data = Array.from({ length: 27 }, (_, i) => makeProc(`p${i}`, `Order ${i}`, ago(40 - i), 100));
+    renderApprovals('/approvals?page=2');
+    expect(line(/^Overdue/)).toHaveTextContent('Overdue (continued)Waited 3 days or more27 overdue27 in all');
+  });
+
+  it('folds a group with its line, and opens the first group only on a phone', async () => {
+    state.proc.data = five();
+    renderApprovals('/approvals', 390);
+    expect(rows()).toEqual(['p1', 'p2']);
+    expect(line(/^Today/)).toHaveAttribute('aria-expanded', 'false');
+    expect(line(/^Today/)).toHaveTextContent('1 to 2 days');
+    await userEvent.click(line(/^Today/));
+    expect(rows()).toEqual(['p1', 'p2', 'p3']);
+    await userEvent.click(line(/^Overdue/));
+    expect(rows()).toEqual(['p3']);
+  });
+
+  it('opens the group that holds the next item', async () => {
+    state.proc.data = [makeProc('p1', 'Rebar', ago(5), 100), makeProc('p3', 'Paint', ago(2), 100)];
+    renderApprovals('/approvals', 390);
+    await userEvent.click(within(list()).getByRole('button', { name: /Rebar/ }));
+    await userEvent.click(within(screen.getByTestId('decision-bar')).getByRole('button', { name: 'Approve' }));
+    await userEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Approve' }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Open next: Paint' }));
+    const next = await within(list()).findByRole('button', { name: /Paint/ });
+    expect(next).toHaveAttribute('aria-pressed', 'true');
+    await waitFor(() => expect(next).toHaveFocus());
+  });
+
+  it('shows the chain of a material request in its preview, and a retry when only the chain failed', () => {
+    state.role = 'Admin';
+    state.material.data = [{ requestId: 'm1', stepPosition: 2, role: 'Finance', label: 'Finance check', actingFor: null, submittedAt: ago(3) }];
+    const step = (position: number, status: string, extra = {}) => ({ id: `s${position}`, round: 1, position, role: 'Finance', jobRole: null, label: `Check ${position}`, status, decidedBy: null, actedFor: null, decidedAt: null, reason: null, ...extra });
+    state.materialRequest = { data: { id: 'm1', status: 'pending', round: 1, submittedAt: ago(3), steps: [step(1, 'approved', { decidedAt: ago(2) }), step(2, 'open')] }, isPending: false, isError: false, refetch: vi.fn() };
+    const view = renderApprovals('/approvals?scope=material');
+    const preview = screen.getByTestId('approvals-preview-region');
+    expect(within(preview).getByRole('region', { name: 'Approval chain' })).toHaveTextContent(/Total waiting 3 days.*Waiting 2 days/);
+    view.unmount();
+    state.materialRequest = { data: undefined, isPending: false, isError: true, refetch: vi.fn() };
+    renderApprovals('/approvals?scope=material');
+    expect(screen.getByText('The approval steps could not be loaded.')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Open material request' })).toBeInTheDocument();
+  });
+
+  it('keeps the kinds and the search on the empty queue', () => {
+    renderApprovals();
+    expect(screen.getByTestId('approvals-caught-up')).toHaveTextContent('New requests that need your decision appear here.');
+    expect(screen.getByRole('searchbox', { name: 'Search approvals' })).toBeInTheDocument();
+    expect(screen.getByRole('group', { name: 'Approvals scope' })).toBeInTheDocument();
+  });
+
+  it('names the filter that hides everything and clears it', async () => {
+    state.proc.data = five();
+    renderApprovals('/approvals?scope=timesheets&q=besi');
+    expect(screen.getByText('No approvals match')).toBeInTheDocument();
+    expect(screen.getByText('Search “besi” with the kind “Timesheets”.')).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Clear filters' }));
+    expect(screen.getByTestId('dq-location')).toHaveTextContent(/^\/approvals$/);
+    expect(rows()).toHaveLength(4);
   });
 });

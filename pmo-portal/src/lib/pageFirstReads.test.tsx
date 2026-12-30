@@ -10,7 +10,7 @@ const r = vi.hoisted(() => ({
   projects: vi.fn(), health: vi.fn(), delivery: vi.fn(), money: vi.fn(), wip: vi.fn(),
   totals: vi.fn(), usage: vi.fn(), costing: vi.fn(), allocations: vi.fn(), papers: vi.fn(), company: vi.fn(), companyNames: vi.fn(), contact: vi.fn(), companyContacts: vi.fn(), contactMeetings: vi.fn(), contactActivities: vi.fn(), companyActivities: vi.fn(),
   calendar: vi.fn(), phases: vi.fn(), expense: vi.fn(), expenseLines: vi.fn(), float: vi.fn(), floatPart: vi.fn(), pack: vi.fn(), terms: vi.fn(), view: vi.fn(), closingSettings: vi.fn(), closing: vi.fn(), register: vi.fn(),
-  purchases: vi.fn(), erpPurchases: vi.fn(), invoices: vi.fn(), payments: vi.fn(), pipeline: vi.fn(), expiring: vi.fn(), bindings: vi.fn(), connectionHealth: vi.fn(), accountingSetup: vi.fn(), consumption: vi.fn(),
+  purchases: vi.fn(), erpPurchases: vi.fn(), invoices: vi.fn(), payments: vi.fn(), pipeline: vi.fn(), expiring: vi.fn(), bindings: vi.fn(), connectionHealth: vi.fn(), accountingSetup: vi.fn(), consumption: vi.fn(), taxDefault: vi.fn(), channelsOn: vi.fn(), channels: vi.fn(),
 }));
 vi.mock('@/src/auth/useAuth', () => ({ useAuth: () => ({ currentUser: { id: 'user-1', org_id: 'org-1', role: 'Admin', built_in_role: null } }) }));
 vi.mock('@/src/lib/repositories', () => ({ repositories: {
@@ -23,6 +23,7 @@ vi.mock('@/src/lib/repositories', () => ({ repositories: {
   documentExpiry: { listForSubject: r.papers, listExpiring: r.expiring }, company: { get: r.company, listOptions: r.companyNames }, contact: { get: r.contact, listByCompany: r.companyContacts, listActivitiesPage: r.contactActivities, listActivitiesForCompanyPage: r.companyActivities }, meeting: { get: r.meeting, listForContact: r.contactMeetings },
   expenseClaim: { get: r.expense, lines: r.expenseLines }, reports: { managementPack: r.pack },
   imprest: { getFloat: r.float, listFloatChanges: r.floatPart, listPlans: r.floatPart, getPosition: r.floatPart, listReplenishments: r.floatPart, listCounts: r.floatPart, listFloatClaims: r.floatPart, listPostingStates: r.floatPart },
+  orgSettings: { getTaxDefault: r.taxDefault },
   milestone: { deliverySummaryForProjects: r.delivery, listCalendarPhases: r.phases }, task: { get: r.oneTask, listCalendar: r.calendar },
   projectMoney: { collection: r.money }, workInHand: { get: r.wip },
 } }));
@@ -30,6 +31,7 @@ vi.mock('@/src/lib/repositories/materialRequests', () => ({ materialRequestRepos
 vi.mock('@/src/lib/repositories/crews', () => ({ crewRepository: { list: r.crews }, attendanceRateRepository: { target: r.target }, attendanceRepository: {} }));
 vi.mock('@/src/lib/repositories/phoneCheckIn', () => ({ phoneCheckInRepository: { requests: r.requests } }));
 vi.mock('@/src/lib/repositories/stockTransfers', () => ({ stockTransfersRepository: { get: r.transfer } }));
+vi.mock('@/src/lib/repositories/paymentChannels', () => ({ paymentChannelRepository: { enabled: r.channelsOn, list: r.channels } }));
 vi.mock('@/src/lib/repositories/orgSwitches', () => ({ orgSwitchRepository: { read: r.switchRead } }));
 vi.mock('@/src/lib/repositories/projectMoney', () => ({ listProjectHealth: r.health }));
 vi.mock('@/src/lib/repositories/projects', () => ({ sessionProjectReads: { list: () => r.projects() } }));
@@ -43,6 +45,7 @@ import { useErpPurchases } from '@/src/hooks/useErpPurchases';
 import { useIncomingPayments, useSalesInvoices } from '@/src/hooks/useRevenue';
 import { useSalesPipeline } from '@/src/hooks/useDashboard';
 import { useIntegrations } from '@/src/hooks/useIntegrations';
+import { useOrgTaxDefaultQuery } from '@/src/hooks/useOrgTaxDefault';
 import { useIntegrationsHealth } from '@/src/components/integrations/useIntegrationsHealth';
 import { useActiveAdminCounts, useUsersPage } from '@/src/hooks/useUsers';
 import { useMaterialRequestHeaders, useMaterialRequestPages, useWaitingForMe } from '@/src/hooks/useMaterialRequests';
@@ -391,10 +394,45 @@ it('integrations: the page finds the connections, and the checks of the ones tha
   expect(client.getQueryState(['integrations', 'setup', 'org-1'])?.status).toBe('success');
 });
 
+it.each([
+  ['/administration/integrations', ['integrations', 'bindings', 'org-1']],
+  ['/administration/accounting', ['org-tax-default', 'org-1']],
+])('%s: the first read starts with the route, before the page draws (#3392)', async (path, key) => {
+  r.taxDefault.mockResolvedValue('exclusive');
+  const client = fresh();
+  prefetchPrimaryRoute(client, path, identity);
+  await waitFor(() => expect(client.getQueryState(key)).toBeDefined());
+});
+
 it('integrations: with no connection on, no check starts', async () => {
   expect(await lateKeys('/administration/integrations', 1, () => { useIntegrations({ loadCompanies: false }); })).toEqual([]);
   expect(r.connectionHealth).not.toHaveBeenCalled();
   expect(r.accountingSetup).not.toHaveBeenCalled();
+});
+
+it('accounting setup: the page finds its tax default already read, and the payment channels only where their part is open (#3392)', async () => {
+  r.taxDefault.mockResolvedValue('exclusive'); r.channelsOn.mockResolvedValue(true); r.channels.mockResolvedValue([]);
+  expect(await lateKeys('/administration/accounting', 1, () => { useOrgTaxDefaultQuery(); })).toEqual([]);
+  expect(r.channels).not.toHaveBeenCalled();
+  const client = fresh();
+  expect(await lateKeys('/administration/accounting#payment-channels-heading', 3, () => { useOrgTaxDefaultQuery(); }, client)).toEqual([]);
+  expect(client.getQueryData(['payment-channels', 'enabled', 'org-1'])).toBe(true);
+  expect(client.getQueryData(['payment-channels', 'list', 'org-1'])).toEqual([]);
+});
+
+it('accounting setup: payment channels do not start where the purchasing extras are off', async () => {
+  r.taxDefault.mockResolvedValue('exclusive');
+  const client = fresh();
+  client.setQueryData(orgSwitchKey('org-1', 'modulePurchasingExtras'), false);
+  prefetchPrimaryRoute(client, '/administration/accounting#payment-channels-heading', identity);
+  await waitFor(() => expect(r.taxDefault).toHaveBeenCalled());
+  expect(r.channelsOn).not.toHaveBeenCalled(); expect(r.channels).not.toHaveBeenCalled();
+});
+
+it('accounting setup: a role that may not open it starts nothing', async () => {
+  for (const role of ['Finance', 'Engineer', 'Project Manager'] as const) prefetchPrimaryRoute(fresh(), '/administration/accounting#payment-channels-heading', { ...identity, role, profileRole: role });
+  await new Promise((done) => setTimeout(done, 50));
+  for (const read of [r.taxDefault, r.channelsOn, r.channels]) expect(read).not.toHaveBeenCalled();
 });
 
 it('the money pages start nothing for a role without them, for a feature that is off, or before the price answer is known', async () => {

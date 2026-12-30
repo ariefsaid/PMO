@@ -1,7 +1,7 @@
 import { SettingsSaveProvider, SettingsSaveAction } from '@/src/components/admin/SettingsSave';
 /** AC-TX-008 (#2712): Administration › Terminology › Role names. */
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen, waitFor, within } from '@testing-library/react';
+import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { ToastProvider } from '@/src/components/blocks/Toast';
@@ -122,4 +122,20 @@ it('marks a staged role name and clears the mark on the section Reset without wr
   expect(within(row).queryByText('Changed')).not.toBeInTheDocument();
   expect(input).toHaveValue('Yard Lead');
   expect(save).not.toHaveBeenCalled();
+});
+
+it.each([[true, 'Typed'], [false, 'Remote']])('#2989 a refetch under a typed role name, Administration %s: the field reads %s', async (administration, expected) => {
+  const { MemoryRouter } = await import('react-router');
+  permissions.write = true;
+  vi.mocked(listOrgRoleNames).mockResolvedValue({ en: { storekeeper: 'Yard Lead' }, id: { storekeeper: 'Kepala' } });
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  render(<MemoryRouter><QueryClientProvider client={client}><ToastProvider><SettingsSaveProvider administration={administration}><SettingsSaveAction /><AdministrationRoleNames /></SettingsSaveProvider></ToastProvider></QueryClientProvider></MemoryRouter>);
+  await screen.findByTestId('role-name-row-storekeeper-en');
+  const field = (locale: string) => within(screen.getByTestId(`role-name-row-storekeeper-${locale}`)).getByRole('textbox', { name: 'Name' });
+  await userEvent.clear(field('en'));
+  await userEvent.type(field('en'), 'Typed');
+  vi.mocked(listOrgRoleNames).mockResolvedValue({ en: { storekeeper: 'Remote' }, id: { storekeeper: 'Baru' } });
+  await act(() => client.invalidateQueries());
+  await waitFor(() => expect(field('id')).toHaveValue('Baru'));
+  expect(field('en')).toHaveValue(expected);
 });

@@ -104,3 +104,64 @@ describe('unitCostFieldText puts a stored cost in the viewer convention and keep
   it('id', () => { setActiveLocale({ locale: 'id', numberLocale: 'id-ID', timezone: 'UTC' }); try { expect(unitCostFieldText('70.0000')).toBe('70,0000'); expect(parseUnitCost(unitCostFieldText('1250.5000'))).toBe('1250.5'); } finally { resetActiveLocale(); } });
   it('en', () => { expect(unitCostFieldText('70.0000')).toBe('70.0000'); expect(unitCostFieldText('abc')).toBe('abc'); });
 });
+
+/** #2748: what the stock decimals accept, refuse and show, pinned before they moved to the one decimal module. */
+describe('stock decimals (characterisation)', () => {
+  // [text, at the 3-decimal quantity scale, at the 4-decimal value scale]
+  it.each([
+    ['', '0', '0'], ['  ', '0', '0'], ['-', '0', '0'], ['-0.000', '0', '0'], ['0', '0', '0'],
+    [' 1.5 ', '1.5', '1.5'], ['007.10', '7.1', '7.1'], ['.5', '0.5', '0.5'], ['-.5', '-0.5', '-0.5'], ['5.', '5', '5'], ['+5', '5', '5'],
+    ['1000', '1000', '1000'], ['1.000', '1', '1'], ['-1000.000', '-1000', '-1000'],
+    // finer digits are cut, not rounded and not refused
+    ['1.9999', '1.999', '1.9999'], ['-1.99999', '-1.999', '-1.9999'], ['-0.0009', '0', '-0.0009'], [`2.5${'0'.repeat(60)}9`, '2.5', '2.5'],
+    ['1.2.3', '1.2', '1.2'], ['1.0000,5', '1', '1'], // whatever follows the last kept digit is never read
+    ['9007199254740993.123', '9007199254740993.123', '9007199254740993.123'],
+    ['-99999999999999999999.9999', '-99999999999999999999.999', '-99999999999999999999.9999'],
+  ])('reads %j as %s for a quantity and %s for a value', (raw, quantity, value) => {
+    expect(subtractDecimal(raw, '0')).toBe(quantity);
+    expect(sumDecimal([raw])).toBe(value);
+  });
+
+  it.each(['abc', '1,5', '1,000', '1 000', '1e3', 'NaN', '1.x'])('throws on %j instead of showing a figure', (raw) => {
+    expect(() => subtractDecimal(raw, '0')).toThrow(SyntaxError);
+    expect(() => subtractDecimal('0', raw)).toThrow(SyntaxError);
+    expect(() => sumDecimal(['1', raw])).toThrow(SyntaxError);
+    expect(() => stockValuePreview(raw, { unitCost: '1' })).toThrow(SyntaxError);
+    expect(() => stockValuePreview('1', { unitCost: raw })).toThrow(SyntaxError);
+    expect(() => stockValuePreview('1', { valueOnHand: raw, qtyOnHand: '1' })).toThrow(SyntaxError);
+    expect(() => stockValuePreview('1', { valueOnHand: '1', qtyOnHand: raw })).toThrow(SyntaxError);
+  });
+
+  it('reads "1.000,5" as 1 at the quantity scale and throws at the value scale', () => {
+    expect(subtractDecimal('1.000,5', '0')).toBe('1');
+    expect(() => sumDecimal(['1.000,5'])).toThrow(SyntaxError);
+  });
+
+  it('cuts each value before it sums them', () => {
+    expect(sumDecimal(['0.00009', '0.00009'])).toBe('0');
+    expect(sumDecimal(['-1.5', '0.5', '1'])).toBe('0');
+    expect(sumDecimal(['9007199254740993.0001', '0.0001'])).toBe('9007199254740993.0002');
+  });
+
+  it.each([
+    ['1', '0.005', '0.01'], ['-1', '0.005', '-0.01'], ['1', '0.0049', '0.00'], ['-1', '0.0049', '0.00'],
+    ['0.0009', '1000', '0.00'], ['1', '0.00499', '0.00'], ['', '5', '0.00'], ['2', '-1.5', '-3.00'],
+    ['99999999999.999', '9999999999.9999', '999999999999980000000.00'],
+  ])('values %j at a unit cost of %j as %s', (qty, unitCost, shown) => expect(stockValuePreview(qty, { unitCost })).toBe(shown));
+
+  it.each([
+    ['1', '0.01', '2', '0.01'], ['-1', '0.01', '2', '-0.01'], ['1', '-0.01', '2', '-0.01'], ['1', '0.01', '3', '0.00'],
+    ['1', '10.009', '1', '10.00'], ['3', '9007199254740993.99', '3', '9007199254740993.99'],
+    ['1', '5', '-1', undefined], ['1', '5', '0.0009', undefined], ['1', '5', '', undefined],
+  ])('values %j at the average of %j over %j as %s', (qty, valueOnHand, qtyOnHand, shown) =>
+    expect(stockValuePreview(qty, { valueOnHand, qtyOnHand })).toBe(shown));
+
+  it.each([
+    ['id-ID', '1.234.567,5', '1234567.5', '1.234.567,5'], ['en-US', '1,234,567.5', '1234567.5', '1,234,567.5'],
+    ['id-ID', '-1.000,125', '-1000.125', '-1.000,125'], ['en-US', '-1,000.125', '-1000.125', '-1,000.125'],
+    ['id-ID', '9.007.199.254.740.993,001', '9007199254740993.001', '9.007.199.254.740.993,001'],
+  ])('%s reads the typed %j as %s and shows a difference as %s', (locale, typed, plain, shown) => {
+    expect(parseQuantity(typed, locale)).toBe(plain);
+    expect(formatQuantity(subtractDecimal(parseQuantity(typed, locale)!, '0'), locale)).toBe(shown);
+  });
+});

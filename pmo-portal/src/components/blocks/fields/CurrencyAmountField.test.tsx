@@ -17,6 +17,10 @@ describe('CurrencyAmountField', () => {
     expect(screen.getByText('IDR')).toBeInTheDocument();
     expect(screen.queryByLabelText('Currency')).not.toBeInTheDocument();
   });
+  it('writes the unit the way the form writes its other amounts', () => {
+    render(<CurrencyAmountField label="Rate" value="" onChange={vi.fn()} governing={{ status: 'ready', currency: 'USD', source: 'org' }} text={text} formatUnit={() => '$'} />);
+    expect(screen.getByText('$')).toBeInTheDocument();
+  });
   it('keeps the typed amount while the source loads, and says why a save waits', async () => {
     render(<Harness g={{ status: 'loading' }} />);
     await userEvent.type(screen.getByRole('textbox', { name: 'Rate' }), '1500');

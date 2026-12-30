@@ -15,6 +15,7 @@ import { SelectField, TextField } from '@/src/components/blocks/fields';
 import { Button } from '@/src/components/blocks/ActionButton';
 import { useToast } from '@/src/components/blocks/Toast';
 import { ListState } from '@/src/components/blocks/ListState';
+import { ReadState } from '@/src/components/blocks/ReadState';
 import { usePermission } from '@/src/auth/usePermission';
 import { useEffectiveRole } from '@/src/auth/impersonation';
 import { useEquipmentAssetPages } from '@/src/hooks/useEquipment';
@@ -200,11 +201,14 @@ const EquipmentAvailabilityScreen: React.FC = () => {
                 {rows.map((a) => <Checkbox key={a.id} label={`${a.code} ${a.name}`} checked={metricAssets.includes(a.id)} onChange={(checked) => setMetricAssets((selected) => checked ? [...selected, a.id] : selected.filter((id) => id !== a.id))}>{a.code} {a.name}</Checkbox>)}
             </DisclosurePicker>
           </div>
-          {metrics.isError && <p role="alert" className="px-[var(--space-content-inset)] pb-3">{t('equipment:availability.metricsError', 'Metrics for this period could not be loaded.')}</p>}
+          {/* No answer yet (or none at all) is never an empty table. A new period is a new read. */}
+          {metrics.data === undefined ? <ReadState key={[metricFrom, metricTo, grain, ...metricAssets].join()} query={metrics}
+            errorTitle={t('equipment:availability.metricsError', 'Metrics for this period could not be loaded.')} loading={{ shape: 'table', rows: 4 }}>{() => null}</ReadState> : <>
+          {metrics.isError && <ListState quiet variant="error" title={t('equipment:availability.metricsError', 'Metrics for this period could not be loaded.')} retrying={metrics.isFetching} onRetry={() => void metrics.refetch()} />}
           <DataTable<MetricRow> embedded rows={metricRows} columns={metricColumns} rowKey={(m) => `${m.asset_id}-${m.bucket_start}`} tableId="equipment-metrics"
             accessibleName={t('equipment:availability.metricsHeading', 'This month')}
-            state={metricRows.length === 0 && !metrics.isPending && !metrics.isError ? 'empty' : undefined}
-            emptyTitle={t('equipment:availability.metricsEmpty', 'No figures for this period')} />
+            state={metricRows.length === 0 ? 'empty' : undefined}
+            emptyTitle={t('equipment:availability.metricsEmpty', 'No figures for this period')} /></>}
         </RecordSection>
       )}
 

@@ -14,6 +14,21 @@
     "workItem": "work item",
     "workOrder": "work order"
   },
+  "timeField": {
+    "open": "Open clock",
+    "panel": "Clock",
+    "hour": "Hour",
+    "minute": "Minute",
+    "invalid": "Enter a time like {{time}}"
+  },
+  "monthField": {
+    "panel": "Months",
+    "previousYear": "Previous year",
+    "nextYear": "Next year",
+    "invalid": "Enter a month like {{month}}",
+    "beforeMin": "Choose {{month}} or a later month",
+    "afterMax": "Choose {{month}} or an earlier month"
+  },
   "back": "Back",
   "filters": "Filters",
   "tabs": {

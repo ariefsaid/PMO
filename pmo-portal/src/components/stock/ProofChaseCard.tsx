@@ -1,6 +1,7 @@
 import React from 'react';
 import { Link } from 'react-router';
 import { useTranslation } from 'react-i18next';
+import { ReadState } from '@/src/components/blocks/ReadState';
 import { Button } from '@/src/components/blocks/ActionButton';
 import { useEffectiveRole } from '@/src/auth/impersonation';
 import { useMyStockLocations } from '@/src/hooks/useStock';
@@ -15,8 +16,9 @@ const hrefOf = (r: ProofStatusRow): string => (r.mode === 'two_step' ? `/stock/t
 
 /**
  * #2689: movements whose required proof has not arrived, on the stock home. Shown only while the organisation lets proof follow
- * (`may_follow`), to the people who can attach it (Admin: all; a keeper: movements at a location they keep). Anything else, a loading or
- * failed read, or an empty list renders nothing, so the stock home is unchanged for every other organisation.
+ * (`may_follow`), to the people who can attach it (Admin: all; a keeper: movements at a location they keep). Anything else, or
+ * an empty list, renders nothing, so the stock home is unchanged for every other organisation. A setting that has not answered, or whose
+ * read failed, keeps the card's place and says so (#3546).
  */
 export const ProofChaseCard: React.FC = () => {
   const { t } = useTranslation('stock');
@@ -28,6 +30,7 @@ export const ProofChaseCard: React.FC = () => {
   const isAdmin = realRole === 'Admin';
   const canAttach = isAdmin || mine.keepsAny;
   const proof = useProofStatus('outstanding', mayFollow && canAttach);
+  if (canAttach && settings.data === undefined) return <ReadState quiet query={settings} errorTitle={t('transferSettings.loadError')} loading={{ rows: 1 }}>{() => null}</ReadState>;
   if (!mayFollow || !canAttach || !proof.data) return null;
   const rows = proof.data
     .filter((r) => r.proofStatus === 'outstanding' && (isAdmin || mine.keeps(r.fromWarehouseId) || mine.keeps(r.toWarehouseId)))

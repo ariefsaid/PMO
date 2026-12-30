@@ -2,6 +2,7 @@ import { repositories, type ProcurementWithRefs } from '@/src/lib/repositories';
 import { MONEY_QUERY_OPTIONS } from '@/src/lib/queryPolicies';
 import type { SalesInvoiceRow } from '@/src/lib/db/revenue';
 import type { IncidentStatus } from '@/src/lib/db/incidents';
+import type { ProjectOrdersViewer } from './useWorkOrders';
 
 /**
  * The keys and reads the project page's sections share with the early route read (`projectAreaReads`), so a read
@@ -88,6 +89,19 @@ export const projectOrdersTableQuery = (user: { orgId: string | undefined; id: s
 });
 
 /** The lower parts of the Contract section: the drawdown card and the customer orders' lines and acceptances. */
+/** The project's customer orders (the page's `useProjectWorkOrders`). */
+export const projectWorkOrdersQuery = (user: ProjectOrdersViewer | null | undefined, projectId: string) => ({
+  queryKey: ['work-orders', user?.org_id, projectId, user?.id, user?.role, user?.manager_id],
+  queryFn: () => repositories.workOrder.list(projectId),
+  enabled: Boolean(user?.org_id) && Boolean(projectId),
+});
+
+/** The project's document register (the page's `useDocuments`). */
+export const projectDocumentsQuery = (orgId: string | undefined, projectId: string) => ({
+  queryKey: ['project-documents', orgId, projectId],
+  queryFn: () => repositories.document.list(projectId),
+});
+
 export const projectDrawdownQuery = (orgId: string | undefined, projectId: string) => ({
   queryKey: ['project-drawdown', orgId, projectId] as const,
   queryFn: () => repositories.workOrder.drawdown(projectId),

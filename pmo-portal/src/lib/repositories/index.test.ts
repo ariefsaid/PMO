@@ -262,7 +262,7 @@ describe('repositories object shape (ADR-0017 API seam)', () => {
       // 'projectStage' from stage history (#1638).
       // 'timeAndMaterials' from time-and-materials claims (#1514 T7): rate card, assembly, sign-off and the reads.
       // 'stockOpening' from the opening-stock history load (ADR-0017): preview and load over the movement history.
-      ['agentAttachment', 'agentRun', 'billingStages', 'budget', 'closeoutChecklist', 'comment', 'company', 'companyCollections', 'contact', 'credits', 'dailySiteReport', 'dashboard', 'document', 'documentCategory', 'documentExpiry', 'equipment', 'equipmentAvailability', 'erpJournalLines', 'erpPurchases', 'erpSnapshots', 'expenseClaim', 'expensePostings', 'expenseReceipts', 'externalDomainOwnership', 'financialStatements', 'fxRates', 'imprest', 'incident', 'incidentType', 'integrations', 'issueClosingReport', 'journal', 'm365DocumentSettings', 'm365RecordFolders', 'meeting', 'milestone', 'notification', 'odoo', 'odooLedger', 'openingBalances', 'operator', 'orgDefaults', 'orgFeature', 'orgSettings', 'people', 'procurement', 'procurementFiles', 'profile', 'progressBilling', 'project', 'projectMoney', 'projectOverview', 'projectStage', 'quantityChange', 'rateCatalogue', 'recordHistory', 'reports', 'revenue', 'safetyDay', 'savedListView', 'stock', 'stockOpening', 'subcontractCertificates', 'subcontracts', 'supplyRisk', 'surveyRecord', 'task', 'taskProof', 'taskTemplate', 'thirdPartyInspection', 'timeAndMaterials', 'timesheet', 'usage', 'userView', 'vendorWithholdingSlips', 'workInHand', 'workOrder', 'workOrderAcceptance'].sort(),
+      ['agentAttachment', 'agentRun', 'billingStages', 'budget', 'closeoutChecklist', 'comment', 'company', 'companyCollections', 'contact', 'credits', 'dailySiteReport', 'dashboard', 'document', 'documentCategory', 'documentExpiry', 'equipment', 'equipmentAvailability', 'erpJournalLines', 'erpPurchases', 'erpSnapshots', 'expenseClaim', 'expensePostings', 'expenseReceipts', 'externalDomainOwnership', 'financialStatements', 'fxRates', 'imprest', 'incident', 'incidentType', 'integrations', 'issueClosingReport', 'journal', 'm365DocumentSettings', 'm365RecordFolders', 'meeting', 'milestone', 'notification', 'odoo', 'odooLedger', 'openingBalances', 'operator', 'orgDefaults', 'orgFeature', 'orgSettings', 'people', 'procurement', 'procurementFiles', 'profile', 'progressBilling', 'project', 'projectMoney', 'projectOverview', 'projectStage', 'projectTabs', 'quantityChange', 'rateCatalogue', 'recordHistory', 'reports', 'revenue', 'safetyDay', 'savedListView', 'stock', 'stockOpening', 'subcontractCertificates', 'subcontracts', 'supplyRisk', 'surveyRecord', 'task', 'taskProof', 'taskTemplate', 'thirdPartyInspection', 'timeAndMaterials', 'timesheet', 'usage', 'userView', 'vendorWithholdingSlips', 'workInHand', 'workOrder', 'workOrderAcceptance'].sort(),
     );
   });
 
@@ -368,14 +368,14 @@ describe('repositories object shape (ADR-0017 API seam)', () => {
       // 'archive'/'unarchive' added deliberately with the PMO task-archive affordance (ADR-0018
       // soft-archive). 'listByMeeting' added deliberately with #526 (the /action seam, migration
       // 0206 — the meeting detail lists its minuted tasks). 'listByAssignee' added with 2d97e91d5
-      // (My Tasks projection). 'listDueRows' added with #1741 (one batched read for the PM dashboard
+      // (My Tasks projection). 'listMyPage' added with #2970 (one page of My Tasks). 'listDueRows' added with #1741 (one batched read for the PM dashboard
       // overdue count). 'listByIds' added with #2106 (the minutes' action items in one read instead of
       // one per block). 'findOpenForRecord' and 'linkedRecords' added deliberately with #2587 (record-linked tasks:
       // create-from-record opens the open task, and one batched read gives a page its linked status).
       // 'sourceIssues' added deliberately with JOB-F17 (a task made from an issue links back to it:
       // one batched read of the incident_tasks join gives a page its source-issue links). This list is an exhaustive API-seam contract (ADR-0017) — extending
       // the repository surface must be an explicit change here, never an accident.
-      ['addDependency', 'archive', 'create', 'createTree', 'delete', 'findOpenForRecord', 'get', 'linkedRecords', 'list', 'listByIds', 'listByAssignee', 'listByMeeting', 'listCalendar', 'countByWorkOrder', 'listDueRows', 'listOpenByWorkOrder', 'listTab', 'removeDependency', 'sourceIssues', 'unarchive', 'update', 'reorder', 'moveBranch', 'setBaseline', 'clearBaseline', 'updateStatus'].sort(),
+      ['addDependency', 'archive', 'create', 'createTree', 'delete', 'findOpenForRecord', 'get', 'linkedRecords', 'list', 'listByIds', 'listByAssignee', 'listMyPage', 'listByMeeting', 'listCalendar', 'countByWorkOrder', 'listDueRows', 'listOpenByWorkOrder', 'listTab', 'removeDependency', 'sourceIssues', 'unarchive', 'update', 'reorder', 'moveBranch', 'setBaseline', 'clearBaseline', 'updateStatus'].sort(),
     );
     expect(Object.keys(repositories.meeting).sort()).toEqual(
       // #526 (OD-MTG-1/2): grants are add/revoke ONLY — no update method on purpose (a grant is
@@ -425,6 +425,7 @@ describe('repositories object shape (ADR-0017 API seam)', () => {
         'purchaseOrderSettings',
         'scopedPage',
         'scopedRemainder',
+        'scopedRest',
         'selectQuote',
         'setEfaktur',
         'setNeededBy',

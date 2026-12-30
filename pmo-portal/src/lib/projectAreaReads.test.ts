@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { QueryClient } from '@tanstack/react-query';
-import { projectAreaReads } from './projectAreaReads';
+import { projectAreaReads, projectTabCountReads } from './projectAreaReads';
 import { setHidePricesActive, setPricesHidden } from './priceReadPath';
 import type { EarlyIdentity } from './earlyPrimaryRead';
 import type { Role } from '@/src/auth/AuthContext';
@@ -77,18 +77,39 @@ describe('the reads a project section needs start with the navigation', () => {
   });
   it('(P) Contract starts the money scope and then the contract summary for a Project Manager, after the price answer', () => {
     pricesKnown();
-    expect(keys('Project Manager', 'contract', '', 'inScope').map((key) => key[0])).toEqual(['money-projects', 'project-overview-read', 'salesInvoices', 'work-order-billing', 'project-drawdown', 'work-order-lines', 'work-order-acceptances', 'progress-claims', 'billing-reconciliation']);
+    expect(keys('Project Manager', 'contract', '', 'inScope').map((key) => key[0])).toEqual(['money-projects', 'project-overview-read', 'salesInvoices', 'work-order-billing', 'work-orders', 'project-drawdown', 'work-order-lines', 'work-order-acceptances', 'progress-claims', 'billing-reconciliation']);
     setHidePricesActive(null);
     expect(keys('Project Manager', 'contract', '', 'inScope').map((key) => key[0])).toEqual(['money-projects']);
   });
   it('(P) Contract starts the contract summary, invoices and order billing at once for the roles that see every project\'s money', () => {
     pricesKnown();
     for (const role of ['Admin', 'Executive', 'Finance'] as const) {
-      const reads = projectAreaReads(new QueryClient(), identity(role), 'p1', 'contract', new URLSearchParams());
+      const reads = projectAreaReads(new QueryClient(), { ...identity(role), managerId: 'm1' }, 'p1', 'contract', new URLSearchParams());
       expect(reads.map((read) => [read.queryKey, Boolean(read.afterMoneyScope)])).toEqual([[['project-overview-read', 'o1', 'p1', { money: true, commitments: false, budget: false }], false], [['salesInvoices', 'o1', 'p1'], false], [['work-order-billing', 'o1', 'p1'], false],
+        // The contract value waits for the orders too: they used to start only once the section had been drawn (#3512).
+        [['work-orders', 'o1', 'p1', 'u1', role, 'm1'], false],
         // The parts lower on the section ask for these keys; they used to start only after the top was drawn (#3757).
         [['project-drawdown', 'o1', 'p1'], false], [['work-order-lines', 'o1', 'project', 'p1'], false], [['work-order-acceptances', 'o1', 'p1'], false], [['progress-claims', 'o1', 'p1'], false], [['billing-reconciliation', 'o1', 'p1', null, 'page', 0], false]]);
     }
+  });
+  it('(P) an address that names a claim starts the drawer reads with the first reads of the page (#3512)', () => {
+    pricesKnown();
+    const drawer = [['claim-billing-trace', 'o1', 'c1', 'p1'], ['project-documents', 'o1', 'p1']];
+    for (const type of ['billingClaim', 'workOrderClaim']) {
+      for (const tab of ['contract', 'billing', 'work-orders']) expect(keys('Finance', tab, `open=c1&openType=${type}`)).toEqual(expect.arrayContaining(drawer));
+      const manager = projectAreaReads(new QueryClient(), identity('Project Manager'), 'p1', 'contract', new URLSearchParams(`open=c1&openType=${type}`));
+      expect(manager.filter((read) => ['claim-billing-trace', 'project-documents'].includes(String(read.queryKey[0]))).map((read) => read.afterMoneyScope)).toEqual([true, true]);
+    }
+  });
+  it('(N) an address that names no claim starts no drawer read', () => {
+    pricesKnown();
+    for (const search of ['', 'openType=billingClaim', 'open=c1', 'open=c1&openType=contractBoq']) {
+      const heads = keys('Finance', 'contract', search).map((key) => key[0]);
+      expect(heads).not.toContain('claim-billing-trace');
+      expect(heads).not.toContain('project-documents');
+    }
+    setHidePricesActive(null);
+    expect(keys('Finance', 'contract', 'open=c1&openType=billingClaim')).toEqual([]);
   });
   it('(N) Contract starts nothing before the price answer', () => {
     setHidePricesActive(null);
@@ -139,5 +160,18 @@ describe('the reads a project section needs start with the navigation', () => {
     ]);
     // The page looks for the summary under one key, whatever its scope.
     expect(reads.at(-1)?.queryKey).toEqual(reads[2].queryKey);
+  });
+});
+
+describe('the tab counts start with the navigation (#2133)', () => {
+  it('(P) one read for a role that sees purchases on every project', () => {
+    for (const role of ['Admin', 'Executive', 'Finance', 'Engineer'] as const) {
+      expect(projectTabCountReads(identity(role), 'p1').map((read) => [read.queryKey, Boolean(read.afterMoneyScope), Boolean(read.outsideMoneyScope)]))
+        .toEqual([[['project-tab-counts', 'o1', 'p1', true], false, false]]);
+    }
+  });
+  it('(N) a Project Manager outside the project does not ask for its purchases, so each answer to the scope starts one read', () => {
+    expect(projectTabCountReads(identity('Project Manager'), 'p1').map((read) => [read.queryKey, Boolean(read.afterMoneyScope), Boolean(read.outsideMoneyScope)]))
+      .toEqual([[['project-tab-counts', 'o1', 'p1', true], true, false], [['project-tab-counts', 'o1', 'p1', false], false, true]]);
   });
 });

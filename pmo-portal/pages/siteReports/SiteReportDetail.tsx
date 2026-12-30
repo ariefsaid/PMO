@@ -11,7 +11,7 @@ import { RecordHeader } from '@/src/components/templates/RecordHeader';
 import { RecordShell } from '@/src/components/templates/RecordShell';
 import { ConfirmDialog, ReasonDialog } from '@/src/components/blocks/dialogs';
 import { RecordSection, RecordStack } from '@/src/components/blocks/RecordSection';
-import { Combobox, SelectField, TextArea, TextField } from '@/src/components/blocks/fields';
+import { Combobox, SelectField, TextArea, TextField, TimeField } from '@/src/components/blocks/fields';
 import { MaterialItemCombobox } from '@/src/components/stock/MaterialItemCombobox';
 import { Button } from '@/src/components/blocks/ActionButton';
 import { Icon, type IconName } from '@/src/components/blocks/Icon';
@@ -33,7 +33,7 @@ import { useDailyReportValidateRoles } from '@/src/hooks/useDailyReportValidateR
 import { useBuiltInRoleName } from '@/src/hooks/useOrgRoleNames';
 import { repositories } from '@/src/lib/repositories';
 import { classifyMutationError, joinSentences } from '@/src/lib/classifyMutationError';
-import { formatCurrency, formatDay } from '@/src/lib/format';
+import { formatCurrency, formatDay, formatWallTime } from '@/src/lib/format';
 import { dsrReportRevenue } from '@/src/lib/dsrRevenue';
 import { waitingRoleLabel } from '@/src/lib/approvals/waitingFor';
 import { dsrWaitingForText, useDsrValidationRoute } from '@/src/hooks/useDsrValidationRoute';
@@ -179,10 +179,7 @@ const SiteReportScope: React.FC<{ detail: DsrReportDetail }> = ({ detail }) => {
   return <SiteReportRecord key={`${currentUser?.org_id ?? ''}:${currentUser?.id ?? ''}:${detail.report.id}`} detail={detail} />;
 };
 
-const isStaleRefusal = (err: unknown) => {
-  const e = err as { code?: unknown; message?: unknown } | null;
-  return e?.code === 'DS002' || (typeof e?.message === 'string' && e.message.includes('DSR_STALE'));
-};
+const isStaleRefusal = (err: unknown) => (err as { code?: unknown } | null)?.code === 'DS002';
 
 const SiteReportRecord: React.FC<{ detail: DsrReportDetail }> = ({ detail }) => {
   const { t } = useTranslation(['siteReport', 'status', 'waitingList']);
@@ -567,7 +564,7 @@ const SiteReportRecord: React.FC<{ detail: DsrReportDetail }> = ({ detail }) => 
     }] : []),
   ];
   const timeFacts = [
-    { label: t('hours.workTime', 'Work time'), value: form.startTime && form.endTime ? `${form.startTime} – ${form.endTime}` : '—' },
+    { label: t('hours.workTime', 'Work time'), value: form.startTime && form.endTime ? `${formatWallTime(form.startTime)} – ${formatWallTime(form.endTime)}` : '—' },
     { label: t('hours.total', 'Total'), value: hours(workingMinutes(form.startTime, form.endTime)) },
     ...(form.idle.length > 0 ? [{
       label: t('hours.idle', 'Idle time'),
@@ -800,8 +797,8 @@ const SiteReportRecord: React.FC<{ detail: DsrReportDetail }> = ({ detail }) => 
         {editable && (<>
         <RecordSection title={t('hours.workTime', 'Work time')}>
           <div className="grid gap-3 sm:grid-cols-3">
-            <TextField label={t('hours.start', 'Start')} type="time" value={form.startTime} disabled={!editable} onChange={(v) => update({ startTime: v })} />
-            <TextField label={t('hours.end', 'End')} type="time" value={form.endTime} disabled={!editable} onChange={(v) => update({ endTime: v })} />
+            <TimeField label={t('hours.start', 'Start')} value={form.startTime} disabled={!editable} onChange={(v) => update({ startTime: v })} />
+            <TimeField label={t('hours.end', 'End')} value={form.endTime} disabled={!editable} onChange={(v) => update({ endTime: v })} />
             <p className="self-end text-foreground"><span className="text-muted-foreground">{t('hours.total', 'Total')}</span> <span className="tabular-nums">{hours(total)}</span></p>
           </div>
           {form.idle.length > 0 && <ul className="mt-3 space-y-3">

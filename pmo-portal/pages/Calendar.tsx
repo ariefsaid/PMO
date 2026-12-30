@@ -1,5 +1,5 @@
-import React, { useCallback, useMemo } from 'react';
-import { Link, useNavigate, useSearchParams } from 'react-router';
+import React, { useCallback, useMemo, useState } from 'react';
+import { Link, useLocation, useNavigate, useSearchParams } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import { PageHeader } from '@/src/components/templates/PageHeader';
 import { Button } from '@/src/components/blocks/ActionButton';
@@ -47,6 +47,16 @@ const DATE_MOVE_JOB = 'PM-9' as const;
 /** A project id from the address: plain id characters only, anything else is no filter. */
 const PROJECT_PARAM = /^[\w-]{1,64}$/;
 
+/** The item opened from this page, kept in its own history entry, so Back can return the focus to it (#3592). */
+const OPENED_ITEM_KEY = 'pmoCalendarOpenedItem';
+function openedItemFor(locationKey: string): string | undefined {
+  const opened = (window.history.state as Record<string, { locationKey?: string; id?: string } | undefined> | null)?.[OPENED_ITEM_KEY];
+  return opened?.locationKey === locationKey ? opened.id : undefined;
+}
+function saveOpenedItem(opened?: { locationKey: string; id: string }): void {
+  window.history.replaceState({ ...window.history.state, [OPENED_ITEM_KEY]: opened }, '');
+}
+
 /**
  * Calendar (#1982): what is due this week/month across every project the viewer can read. Tasks sit
  * on their due date, milestones on their target date. Dragging a task moves its due date through the
@@ -56,6 +66,9 @@ const PROJECT_PARAM = /^[\w-]{1,64}$/;
 const CalendarPage: React.FC = () => {
   const { t } = useTranslation('calendar');
   const navigate = useNavigate();
+  const { key: locationKey } = useLocation();
+  const [returnTo] = useState(() => openedItemFor(locationKey));
+  const onReturned = useCallback(() => saveOpenedItem(), []);
   const { toast } = useToast();
   const { currentUser } = useAuth();
   const noConnection = useOfflineFrame();
@@ -66,7 +79,7 @@ const CalendarPage: React.FC = () => {
   const [searchParams, setSearchParams] = useSearchParams();
   const phone = useIsNarrow();
   const locale = getDateFnsLocale();
-  const updateAddress = useCallback((patch: Record<string, string | null>) => {
+  const updateAddress = useCallback((patch: Record<string, string | null>, options?: { replace: boolean }) => {
     setSearchParams((previous) => {
       const next = new URLSearchParams(previous);
       for (const [key, value] of Object.entries(patch)) {
@@ -74,13 +87,17 @@ const CalendarPage: React.FC = () => {
         else next.set(key, value);
       }
       return next;
-    });
+    }, options);
   }, [setSearchParams]);
 
   // C13 (DS calendar #4): the org day, so a chip can say a task is past its due date.
   const today = useOrgToday();
   const view = parseWorkView(searchParams.get('view'), phone ? 'agenda' : 'month');
   const date = useMemo(() => parseWorkDate(searchParams.get('date')) ?? parseLocalDate(today), [searchParams, today]);
+  // The day chosen on a phone. It replaces the entry: a tap on a day is not a step for Back.
+  const dayParam = searchParams.get('day');
+  const day = parseWorkDate(dayParam) && dayParam ? dayParam : undefined;
+  const onDayChange = useCallback((iso: string) => updateAddress({ day: iso }, { replace: true }), [updateAddress]);
   // The month grid of the shown day, worked out before the first draw: waiting for the grid to report it drew the page twice (#3785).
   const window = useMemo(() => loadWindowFor(date, localeWeekStart(locale)), [date, locale]);
   const scope: 'all' | 'mine' = searchParams.get('scope') === 'mine' ? 'mine' : 'all';
@@ -235,10 +252,12 @@ const CalendarPage: React.FC = () => {
 
   const onOpenItem = useCallback((item: WorkItem) => {
     if (!item.projectId) return;
-    navigate(item.kind === 'task'
-      ? `/projects/${item.projectId}/tasks?open=${encodeURIComponent(item.id)}`
-      : `/projects/${item.projectId}/tasks?view=timeline`);
-  }, [navigate]);
+    saveOpenedItem({ locationKey, id: item.id });
+    const open = `open=${encodeURIComponent(item.id)}`;
+    // The timeline needs a wider screen: on a phone a phase is read, and its date changed, on the project's Overview.
+    navigate(item.kind === 'task' ? `/projects/${item.projectId}/tasks?${open}`
+      : phone ? `/projects/${item.projectId}?${open}` : `/projects/${item.projectId}/tasks?view=timeline&${open}`);
+  }, [navigate, locationKey, phone]);
 
   return (
     <div>
@@ -291,9 +310,13 @@ const CalendarPage: React.FC = () => {
           withProject
           projectName={projectName}
           view={view}
-          onViewChange={(next: WorkViewName) => updateAddress({ view: next })}
+          onViewChange={(next: WorkViewName) => updateAddress({ view: next, day: null })}
           date={date}
-          onDateChange={(next) => updateAddress({ date: toIso(next) })}
+          onDateChange={(next) => updateAddress({ date: toIso(next), day: null })}
+          day={day}
+          onDayChange={onDayChange}
+          returnTo={returnTo}
+          onReturned={onReturned}
           today={today}
           filters={filters}
           noMatch={noMatch}

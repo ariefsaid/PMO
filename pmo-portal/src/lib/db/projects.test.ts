@@ -364,6 +364,26 @@ describe('AC-PRJ-003 createProject (create a Leads / Internal opportunity)', () 
   });
 });
 
+describe('#1794 createProject currency', () => {
+  const input = { name: 'Overseas bid', status: 'Leads' as const, client_id: 'co1', project_manager_id: null, contract_value: 0 as const, start_date: null, end_date: null };
+
+  it('sends the stated currency, and omits it when none is stated so the database applies the organisation default', async () => {
+    const insert = vi.fn(() => ({ select: () => ({ single: () => Promise.resolve({ data: { id: 'p1' }, error: null }) }) }));
+    mockFrom.mockReturnValue({ insert });
+    await createProject({ ...input, currency: 'USD' });
+    await createProject(input);
+    const rows = insert.mock.calls as unknown[][];
+    expect(rows[0][0]).toMatchObject({ currency: 'USD' });
+    expect(rows[1][0]).not.toHaveProperty('currency');
+  });
+
+  it('refuses a code that is not a currency before any request', async () => {
+    mockFrom.mockClear();
+    await expect(createProject({ ...input, currency: 'XXZ' })).rejects.toMatchObject({ details: 'currency-unsupported' });
+    expect(mockFrom).not.toHaveBeenCalled();
+  });
+});
+
 describe('AC-CODE-002 project identifier DAL contract', () => {
   it('AC-CODE-002 proposes only through the client-scoped RPC', async () => {
     mockRpc.mockResolvedValue({ data: 'PMO-26-0001', error: null });

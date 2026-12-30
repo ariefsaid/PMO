@@ -163,6 +163,7 @@
   "workOrderNoun": "work order",
   "workOrderNounPlural": "work orders",
   "loans": {
+    "settingError": "The crew loans setting could not be loaded.",
     "chooseCrew": "Choose a crew",
     "choosePerson": "Choose a person",
     "crewsError": "Crews could not be loaded.",

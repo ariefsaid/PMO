@@ -17,7 +17,7 @@ test('an Admin saves and reads back a checklist item and quantity limit', async 
   try {
     await limit.fill(next);
     await page.getByRole('button', { name: 'Save changes' }).click();
-    await expect(page.getByRole('button', { name: 'Save changes' })).toHaveCount(0);
+    await expect(page.getByRole('button', { name: /^(Save changes|Saving…)$/ })).toHaveCount(0);
     await page.reload();
     await expect(limit).toHaveValue(next);
     must('enable clearance', await db.from('organizations').update({ clearance_checklist_enabled: true }).eq('id', ORG_ID).select('id').single());
@@ -26,7 +26,7 @@ test('an Admin saves and reads back a checklist item and quantity limit', async 
     await page.getByLabel('Item name').last().fill(item);
     await page.getByRole('button', { name: 'Add item' }).click();
     await page.getByRole('button', { name: 'Save changes' }).click();
-    await expect(page.getByRole('button', { name: 'Save changes' })).toHaveCount(0);
+    await expect(page.getByRole('button', { name: /^(Save changes|Saving…)$/ })).toHaveCount(0);
     await page.reload();
     await expect.poll(async () => page.getByRole('textbox', { name: 'Item name' }).evaluateAll((nodes) => nodes.map((node) => (node as HTMLInputElement).value))).toContain(item);
   } finally {

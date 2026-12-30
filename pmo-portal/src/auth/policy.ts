@@ -331,6 +331,8 @@ const ADMIN: Role[] = ['Admin'];
 const ALL: Role[] = [...ALL_ROLES];
 const DELIVERY: Role[] = ['Admin', 'Executive', 'Project Manager']; // delivery write roles
 const MASTER_DATA: Role[] = [...MASTER_DATA_ROLES]; // incl. Finance
+/** #1072: who may approve spend and has the Approvals entry by role: `holds_spend_approval_authority`, rank ≥ Project Manager (ADR-0070). */
+export const APPROVER_ROLES: readonly Role[] = ['Admin', 'Executive', 'Finance', 'Project Manager'];
 const ARCHIVE_ROLES: Role[] = ['Admin', 'Executive'];
 const MONEY_AUTHORITY: Role[] = ['Admin', 'Executive', 'Finance']; // contract_value-on-won SoD
 const CONFIRM_BAST: Role[] = ['Admin', 'Finance']; // BAST confirmation / any-draft withdrawal (DD-CQ-8)

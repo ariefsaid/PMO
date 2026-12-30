@@ -66,6 +66,33 @@ describe('the Crews page and the rate view (#2706)', () => {
     expect(screen.getByText('crew master')).toBeInTheDocument();
   });
 
+  it('#3546 keeps the Rate tab when the target could not be read, and the tab offers Retry', async () => {
+    h.target = undefined;
+    h.isError = h.isFetched = true;
+    renderPage();
+    expect(screen.getByText('crew master')).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('tab', { name: 'Attendance rate' }));
+    expect(screen.getByText('The attendance rate could not be loaded.')).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Retry' }));
+    expect(h.refetch).toHaveBeenCalledTimes(1);
+  });
+
+  it('#3546 a direct rate link keeps its tab selected while the target is read', () => {
+    h.target = undefined;
+    h.isPending = h.isFetching = true;
+    renderPage('/crews?view=rate');
+    expect(screen.getByRole('tab', { name: 'Attendance rate' })).toHaveAttribute('aria-selected', 'true');
+    expect(screen.getByTestId('liststate-loading')).toBeInTheDocument();
+  });
+
+  it('#3546 shows no Rate tab after a failed read to a role that cannot read the report', () => {
+    h.target = undefined;
+    h.isError = true;
+    h.canRate = false;
+    renderPage();
+    expect(screen.queryByRole('tab', { name: 'Attendance rate' })).toBeNull();
+  });
+
   it('offers no Rate tab to a role that cannot read the report', () => {
     h.target = 90;
     h.canRate = false;

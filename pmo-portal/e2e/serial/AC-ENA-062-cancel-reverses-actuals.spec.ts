@@ -127,12 +127,13 @@ test('AC-ENA-062: cancelling a Purchase Invoice in ERPNext brings the project ac
     expect(posted.errors.filter((e) => e.startsWith('ledger:'))).toEqual([]);
     expect(await projectActuals(admin, orgId, projectId)).toEqual({ net: AMOUNT, debit: AMOUNT });
 
-    // A further tick with nothing new still succeeds: the `modified >=` cursor re-sends the row it stopped
-    // on, which must update in place (it used to 23505 on the mirror's (org_id, erp_name) key and freeze
-    // the cursor, so nothing after the first tick ever arrived).
+    // A further tick with nothing new still succeeds: the overlap read re-sends the rows around the cursor, and
+    // the feed leaves out the ones the mirror already holds (#3805). They must not be rejected either: a re-sent
+    // row used to 23505 on the mirror's (org_id, erp_name) key and freeze the cursor, so nothing after the first
+    // tick ever arrived. The cancel below proves the cursor still moves.
     const idle = await sweep(orgId);
     expect(idle.errors.filter((e) => e.startsWith('ledger:'))).toEqual([]);
-    expect(idle.ledger?.gl, 'the boundary row was re-applied, not rejected').toBeGreaterThanOrEqual(1);
+    expect(idle.ledger?.gl, 'an idle tick writes no ledger row the mirror already holds').toBe(0);
     expect(await projectActuals(admin, orgId, projectId)).toEqual({ net: AMOUNT, debit: AMOUNT });
 
     // Cancel in ERPNext → the next tick brings the project's actuals back to where they started.

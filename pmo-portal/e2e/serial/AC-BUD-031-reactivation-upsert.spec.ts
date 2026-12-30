@@ -24,7 +24,7 @@
  * Run: scripts/with-db-lock.sh scripts/with-erpnext-lock.sh scripts/serve-functions.sh -- \
  *        npx playwright test e2e/serial/AC-BUD-031
  */
-import { test, expect, type Page } from '@playwright/test';
+import { test, expect } from '@playwright/test';
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import { login } from '../helpers';
 import {
@@ -33,10 +33,10 @@ import {
   SECOND_ACTIVATOR_EMAIL,
   LABOR_ACCOUNT,
   accountAmount,
-  activateSelectedVersion,
+  activateDraftVersion,
   cleanupBud,
-  cloneSelectedVersion,
-  editLineItemAmount,
+  cloneVersion,
+  editDraftLineAmount,
   fiscalYearContaining,
   listAllErpBudgets,
   listLiveErpBudgets,
@@ -44,7 +44,6 @@ import {
   readErpBudget,
   seedBud,
   seedDraftVersion,
-  selectVersion,
   type BudSeed,
 } from './_budHelpers';
 
@@ -76,27 +75,13 @@ async function describePushState(admin: SupabaseClient): Promise<string> {
 
 /** The run's ONE Draft version right now — the clone waiting for its second-person activation
  *  (OD-BUDGET-6). Asserting "exactly one" keeps a flow drift loud instead of activating the wrong row. */
-async function theOneDraft(admin: SupabaseClient, seeded: BudSeed): Promise<{ id: string; name: string }> {
+async function theOneDraft(admin: SupabaseClient, seeded: BudSeed): Promise<{ version: number; name: string }> {
   const { data, error } = await admin
-    .from('budget_versions').select('id, name')
+    .from('budget_versions').select('version, name')
     .eq('org_id', ORG_ID).eq('project_id', seeded.projectId).eq('status', 'Draft');
   if (error) throw new Error(`draft-version read failed: ${error.message}`);
   expect(data, 'exactly ONE Draft version waits for its second-person activation').toHaveLength(1);
-  return (data as Array<{ id: string; name: string }>)[0];
-}
-
-/** Select a version by its row id — the <option> value, never the display text: once the roll-back
- *  clone exists, TWO versions share the name `Budget v1 <suffix> (copy)`, and text matching would
- *  resolve the wrong (Archived) one. Mirrors AC-732's by-value selection. */
-async function selectVersionById(page: Page, versionId: string, name: string): Promise<void> {
-  const versionSelect = page.getByLabel('Version', { exact: true });
-  await expect(versionSelect).toBeVisible({ timeout: 20_000 });
-  await expect(
-    page.locator(`option[value="${versionId}"]`),
-    `version "${name}" (${versionId}) is not offered in the version select`,
-  ).toBeAttached({ timeout: 20_000 });
-  await versionSelect.selectOption(versionId);
-  await expect(page.getByTestId('version-card')).toContainText(name, { timeout: 20_000 });
+  return (data as Array<{ version: number; name: string }>)[0];
 }
 
 /** THE invariant, asserted after EVERY activation: one live Budget, carrying the CURRENT figure. */
@@ -153,20 +138,18 @@ test.describe('AC-BUD-031: revising a budget never leaves two budgets on the cli
       await openBudgetTab(page, seeded.projectId);
 
       // ── 1. The first activation CREATES. ──
-      await selectVersion(page, v1Name);
-      await activateSelectedVersion(page, () => describePushState(admin));
+      await activateDraftVersion(page, { version: 1, name: v1Name }, () => describePushState(admin));
       const firstName = await expectSingleLiveBudgetAt(admin, seeded, 50000, fiscalYear, 'after the first activation');
 
       // ── 2. A revision: clone the Active version, raise Labor to 60,000, activate. ──
       // OD-BUDGET-6: the clone's drafter is its CLONER (Finance), and the drafter cannot activate
       // their own version — so the second person (Admin) activates in their own signed-in session.
-      await cloneSelectedVersion(page);
-      await editLineItemAmount(page, 'Labor', '60000');
+      await cloneVersion(page, 1);
+      await editDraftLineAmount(page, 'Labor', '60000');
       const revision = await theOneDraft(admin, seeded);
       await login(page, SECOND_ACTIVATOR_EMAIL);
       await openBudgetTab(page, seeded.projectId);
-      await selectVersionById(page, revision.id, revision.name);
-      await activateSelectedVersion(page, () => describePushState(admin));
+      await activateDraftVersion(page, revision, () => describePushState(admin));
       const revisedName = await expectSingleLiveBudgetAt(admin, seeded, 60000, fiscalYear, 'after the revision');
 
       // ⚑ Whether the upsert is a PUT or a cancel+amend (spike-frozen mechanism), the LIVE object must
@@ -185,13 +168,11 @@ test.describe('AC-BUD-031: revising a budget never leaves two budgets on the cli
       // The drafter (Finance) clones; the second person (Admin) activates — OD-BUDGET-6 again.
       await login(page, ACTIVATOR_EMAIL);
       await openBudgetTab(page, seeded.projectId);
-      await selectVersion(page, v1Name);
-      await cloneSelectedVersion(page);
+      await cloneVersion(page, 1);
       const rollBack = await theOneDraft(admin, seeded);
       await login(page, SECOND_ACTIVATOR_EMAIL);
       await openBudgetTab(page, seeded.projectId);
-      await selectVersionById(page, rollBack.id, rollBack.name);
-      await activateSelectedVersion(page, () => describePushState(admin));
+      await activateDraftVersion(page, rollBack, () => describePushState(admin));
 
       // ⚑ NOT silently suppressed: the roll-back is its own command and ERP really goes back to 50,000.
       const rolledBackName = await expectSingleLiveBudgetAt(admin, seeded, 50000, fiscalYear, 'after the roll-back re-activation');

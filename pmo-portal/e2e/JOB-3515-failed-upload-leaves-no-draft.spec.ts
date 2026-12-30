@@ -62,7 +62,7 @@ for (const surface of SURFACES) {
         await openWorkOrderArea(page, 'documents');
       } else {
         await page.goto(`/projects/${project.id}`);
-        await page.getByRole('tab', { name: 'Documents', exact: true }).click();
+        await page.getByRole('tab', { name: /^Documents\b/ }).click();
       }
       const emptyRegister = page.getByText(workOrder
         ? 'No visible documents are linked to this work order yet.'

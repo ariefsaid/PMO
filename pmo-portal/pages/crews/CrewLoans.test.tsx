@@ -12,7 +12,7 @@ import crewsId from '@/public/locales/id/crews.json';
 
 /** AC-LOAN-010 — the loans card: off means nothing renders; on shows loans; only a crew manager lends. */
 const h = vi.hoisted(() => ({
-  enabled: false, canManage: true, lend: vi.fn().mockResolvedValue(undefined), endLoan: vi.fn().mockResolvedValue(undefined),
+  enabled: false, read: null as null | Record<string, unknown>, canManage: true, lend: vi.fn().mockResolvedValue(undefined), endLoan: vi.fn().mockResolvedValue(undefined),
   loans: [{ id: 'l1', worker_id: 'w1', home_crew_id: 'a', host_crew_id: 'b', valid_from: '2999-01-01', valid_to: '2999-01-05', version: 1 }] as unknown[],
   schedule: [] as unknown[],
   q: {} as Record<string, Record<string, unknown>>, refetch: vi.fn().mockResolvedValue(undefined),
@@ -26,7 +26,7 @@ vi.mock('@/src/hooks/useCrews', () => ({
   useCrewWorkersByIds: () => ({ data: [{ id: 'w1', display_name: 'Lent Worker' }], refetch: h.refetch, ...h.q.workers }),
   useCrewMembers: (crewId: string | null) => ({ data: crewId === 'a' ? [{ id: 'm1', crew_id: 'a', worker_id: 'w1', valid_from: '2000-01-01', valid_to: null }] : [], refetch: h.refetch, ...h.q.members }),
 }));
-vi.mock('@/src/hooks/useOrgSwitch', () => ({ useOrgSwitch: () => ({ data: h.enabled }) }));
+vi.mock('@/src/hooks/useOrgSwitch', () => ({ useOrgSwitch: () => h.read ?? { data: h.enabled } }));
 vi.mock('@/src/hooks/useCrewLoans', () => ({
   useSupervisorLoanCrews: () => ({ data: [] }),
   useCrewLoans: () => ({ data: h.loans, isPending: false, isError: false }),
@@ -62,13 +62,35 @@ beforeAll(() => {
 
 describe('AC-LOAN-010 crew loans card', () => {
   beforeEach(() => { h.enabled = true; h.canManage = true; h.lend.mockClear(); h.endLoan.mockClear(); });
-  afterEach(async () => { await i18next.changeLanguage('en'); h.schedule = []; h.q = {}; });
+  afterEach(async () => { await i18next.changeLanguage('en'); h.schedule = []; h.q = {}; h.read = null; });
 
   it('renders nothing while the setting is off (the Crews page is as it was)', () => {
     h.enabled = false;
     view();
     expect(screen.queryByText('Crew loans')).not.toBeInTheDocument();
     expect(screen.queryByTestId('crew-loans')).not.toBeInTheDocument();
+  });
+
+  it('#3546 keeps its place and shows loading while the setting is read', () => {
+    h.read = { data: undefined, isPending: true, isError: false, isFetching: true, refetch: vi.fn() };
+    view();
+    const card = within(screen.getByTestId('crew-loans'));
+    expect(card.getByText('Crew loans')).toBeInTheDocument();
+    expect(card.getByTestId('liststate-loading')).toBeInTheDocument();
+    expect(card.queryByText('No crew loans yet')).not.toBeInTheDocument();
+    expect(card.queryByRole('button', { name: 'Lend worker' })).not.toBeInTheDocument();
+  });
+
+  it('#3546 a failed setting keeps the card, names it, and Retry reads the setting only', async () => {
+    const refetch = vi.fn();
+    h.refetch.mockClear();
+    h.read = { data: undefined, isPending: false, isError: true, isFetching: false, refetch };
+    view();
+    const card = within(screen.getByTestId('crew-loans'));
+    expect(card.getByText('The crew loans setting could not be loaded.')).toBeInTheDocument();
+    await userEvent.click(card.getByRole('button', { name: 'Retry' }));
+    expect(refetch).toHaveBeenCalledOnce();
+    expect(h.refetch).not.toHaveBeenCalled();
   });
 
   it('lists the loans when on, and a non-manager sees no Lend action', () => {

@@ -26,7 +26,11 @@ import { RecordHolderLine, type RecordHolderLineProps } from '@/src/components/t
 import { metaLine } from '@/src/lib/ui/metaLine';
 import { RecordShell } from '@/src/components/templates/RecordShell';
 import type { RecordMenuItem } from '@/src/components/templates/RecordMenu';
-import { ConfirmDialog, ReasonDialog } from '@/src/components/blocks/dialogs';
+import { ConfirmDialog } from '@/src/components/blocks/dialogs';
+import { DecisionPopover } from '@/src/components/blocks/DecisionPopover';
+import { recordMenuOpener } from '@/src/lib/ui/recordMenuOpener';
+import { PurchaseApprovalChain } from '@/src/components/procurement/PurchaseApprovalChain';
+import { usePurchaseTierReads } from '@/src/hooks/usePurchaseTier';
 import { RecordSection, RecordStack } from '@/src/components/blocks/RecordSection';
 import { Dialog, DialogPopup, DialogPortal } from '@/src/components/shadcn/dialog';
 import { Combobox, TextArea } from '@/src/components/blocks/fields';
@@ -94,6 +98,7 @@ import { RecordHistoryLink } from '@/src/components/history/RecordHistoryLink';
 import { RecordHistory } from '@/src/components/history/RecordHistory';
 import { ProcurementOverview } from './procurement/ProcurementOverview';
 import { PanelCard } from '@/src/components/blocks/PanelCard';
+import { handleInlineRowKeys } from '@/src/components/blocks/form/inlineRow';
 import { RecordCaptureForm, type CreateRecordInput, type RecordKind } from './procurement/RecordCaptureForm';
 import { DecisionSupportPanel } from '@/src/components/procurement/DecisionSupportPanel';
 import { PANEL_VISIBLE_STATUSES } from '@/src/lib/procurement/computeBudgetSignal';
@@ -188,7 +193,7 @@ const ItemsTabWithStock: React.FC<Omit<ItemsTabProps, 'stockItems'>> = (props) =
 };
 
 const ProcurementDetails: React.FC = () => {
-  const { t } = useTranslation(['common', 'waitingList', 'walkMoney', 'procurement']);
+  const { t } = useTranslation(['common', 'waitingList', 'walkMoney', 'procurement', 'approvalInbox']);
   const { procurementId, tab: tabParam } = useParams<{ procurementId: string; tab?: string }>();
   // Active tab from the URL :tab param (deep-linkable, role-invariant default Overview).
   const tab = tabFromParam(tabParam);
@@ -216,6 +221,8 @@ const ProcurementDetails: React.FC = () => {
   const ownership = useDomainOwnershipMode('procurement', { orgBinding: tab === 'files' && may('void', 'procurementInvoice') });
   const itemEligibility = useProcurementItemEligibility(procurementId, ownership.mode === 'external');
   const detailQuery = useProcurementDetail(procurementId);
+  // The approval chain's amount tiers need nothing of the record, so they are asked beside it, not after it.
+  usePurchaseTierReads(!detailQuery.data || detailQuery.data.status === 'Requested');
   // #3864: with the three-way match on, a bill with no lines (or held for another reason) turns the pay buttons off and says why.
   const payGate = usePayBlock(detailQuery.data, mayOrderByRole);
   const [payDialog, setPayDialog] = useState<{ kind: 'lines' | 'match'; billId: string; label: string } | null>(null);
@@ -261,6 +268,8 @@ const ProcurementDetails: React.FC = () => {
   const [headerDirty, setHeaderDirty] = useState(false);
   const [pendingCaptureLeave, setPendingCaptureLeave] = useState<(() => void) | null>(null);
   const [notesInput, setNotesInput] = useState('');
+  // The button the approval popover sits on.
+  const [decisionAnchor, setDecisionAnchor] = useState<HTMLElement | null>(null);
   const [showCreateGR, setShowCreateGR] = useState(false);
   const [showCreateVI, setShowCreateVI] = useState(false);
   const [captureKind, setCaptureKind] = useState<RecordKind | null>(null);
@@ -283,6 +292,7 @@ const ProcurementDetails: React.FC = () => {
     [vendorOptions],
   );
   const [selectedVendorId, setSelectedVendorId] = useState<string | null>(null);
+  const savingVendor = useRef(false);
   // O3 (AC-W3-O3): "Mark Vendor Invoiced" inline capture — open when the user
   // clicks the action so invoice details are captured BEFORE the transition fires.
   const [showVICapture, setShowVICapture] = useState(false);
@@ -641,6 +651,29 @@ const ProcurementDetails: React.FC = () => {
     const { headline, detail } = classifyMutationError(err);
     toast(headline, detail, 'warning');
   };
+  const saveVendor = async () => {
+    if (!selectedVendorId || !vendorReferencesReady || savingVendor.current) return;
+    savingVendor.current = true;
+    try {
+      await crud.updateVendor.mutateAsync(canSetVendorAsBuyer ? { vendorId: selectedVendorId, byBuyer: true } : selectedVendorId);
+      setVendorPickerOpen(false);
+      toast(t('bupot.vendorSet', 'Supplier set'), undefined, 'success');
+    } catch (err) {
+      if ((err as { code?: string })?.code === 'VENDOR_ALREADY_SET') {
+        setVendorPickerOpen(false);
+        toast(
+          t('bupot.vendorAlreadySet', 'A supplier was already set. Refresh to see it.'),
+          undefined,
+          'warning',
+        );
+        await detailQuery.refetch();
+        return;
+      }
+      onMutationError(err);
+    } finally {
+      savingVendor.current = false;
+    }
+  };
   // 0349: where payment is blocked because the billed amount exceeds the approved amount, an eligible
   // approver (the Approve role set, never the requester) may approve the higher amount. UX only — the
   // server decides eligibility from the approval route and refuses the quote selector / bill recorder.
@@ -826,6 +859,7 @@ const ProcurementDetails: React.FC = () => {
     ...(canLinkAccounting ? [{ key: 'link-accounting', label: t('procurementRecord:linkAccounting', 'Link from accounting system'), onSelect: () => setLinkDialogOpen(true) }] : []),
   ];
   const cancelAction = actionFor('Cancelled');
+  const menuLabel = t('procurementRecord:moreActions', 'More procurement actions');
   const moreMenuItems: RecordMenuItem[] = [
     ...recordMenuItems,
     ...(mainAction && poPrintEnabled && primaryPo ? [{ key: 'print-po', label: t('procurement:purchaseOrderPrint.printAction', 'Print purchase order'), onSelect: () => navigate(`/procurement/${p.id}/purchase-orders/${primaryPo.id}/print`), testId: 'print-purchase-order' }] : []),
@@ -833,7 +867,7 @@ const ProcurementDetails: React.FC = () => {
     { key: 'history', label: t('procurementRecord:timeline.fullHistory', 'Full history'), onSelect: () => { setHistoryOpen(true); setTab('overview'); } },
     ...secondaryTransitionActions.map((action) => ({ key: `to-${action.to}`, label: action.label, onSelect: () => onActionClick(action) })),
     { key: 'export', label: t('procurementRecord:export', 'Export'), onSelect: exportCurrentProcurement },
-    ...(returnAction ? [{ key: 'reject', label: t('procurementRecord:action.return', 'Return'), onSelect: () => onActionClick(returnAction), danger: true }] : []),
+    ...(returnAction ? [{ key: 'reject', label: t('procurementRecord:action.return', 'Return'), onSelect: () => { setDecisionAnchor(recordMenuOpener(menuLabel)); onActionClick(returnAction); }, danger: true }] : []),
     ...(cancelAction ? [{ key: 'cancel', label: t('procurementRecord:cancelProcurement', 'Cancel procurement'), onSelect: () => onActionClick(cancelAction), danger: true }] : []),
   ];
 
@@ -977,10 +1011,10 @@ const ProcurementDetails: React.FC = () => {
         name={p.title}
         status={<span data-testid="procurement-status-badge" data-status={p.status}><ProcurementStatusPill status={p.status} /></span>}
         meta={metaLine([p.code && <span className="record-id">{p.code}</span>, ...meta], 'record-meta')}
-        primaryAction={mainAction ? <Button variant="primary" size="sm" disabled={(mainAction.to === 'Requested' && p.items.length === 0) || (mainAction.to === 'Paid' && payGate.block !== null)} onClick={clickMainAction}><Icon name={mainActionIcon(mainAction.to)} />{mainAction.label}</Button>
+        primaryAction={mainAction ? <Button variant="primary" size="sm" disabled={(mainAction.to === 'Requested' && p.items.length === 0) || (mainAction.to === 'Paid' && payGate.block !== null)} onClick={(event) => { setDecisionAnchor(event.currentTarget); clickMainAction(); }}><Icon name={mainActionIcon(mainAction.to)} />{mainAction.label}</Button>
           : poPrintEnabled && primaryPo ? <Button variant="primary" size="sm" data-testid="print-purchase-order-inline" onClick={() => navigate(`/procurement/${p.id}/purchase-orders/${primaryPo.id}/print`)}>{t('procurement:purchaseOrderPrint.printAction', 'Print purchase order')}</Button> : undefined}
         menuItems={[...moreMenuItems.filter((item) => !item.danger), ...(followUp ? [{ key: 'follow-up', ...followUp }] : []), ...moreMenuItems.filter((item) => item.danger)]}
-        menuLabel={t('procurementRecord:moreActions', 'More procurement actions')}
+        menuLabel={menuLabel}
       >
         {primaryPo && !poPrintEnabled && <p data-testid="procurement-po-print"><span data-testid="po-print-off">{t('procurement:purchaseOrderPrint.off', 'Printing the purchase order is off. An Admin turns it on in Administration, Purchasing rules, Purchase order printing.')}</span></p>}
       </RecordHeader>}
@@ -1038,7 +1072,7 @@ const ProcurementDetails: React.FC = () => {
       onChange={setTab}
       ariaLabel={t('procurementDetail.tabsLabel', 'Procurement sections')}
       idBase="procurement-detail"
-      afterHeader={stageRow}
+      afterHeader={<>{stageRow}<div className="px-4 pb-4 empty:hidden"><PurchaseApprovalChain purchase={p} /></div></>}
       sideTop={evidenceColumn}
       sidePanel={timelineColumn}
       beforeTabs={(
@@ -1157,7 +1191,12 @@ const ProcurementDetails: React.FC = () => {
             <Dialog open={vendorPickerOpen && canSetVendor} onOpenChange={setVendorPickerOpen} modal={false} disablePointerDismissal>
               <DialogPortal container={vendorDialogHost}>
               <DialogPopup aria-label={t('bupot.setVendor', 'Set supplier')}>
-              <PanelCard><div className="flex flex-wrap items-end gap-3">
+              <PanelCard><div className="flex flex-wrap items-end gap-3" data-line-row="supplier" onKeyDown={(event) => handleInlineRowKeys(event, {
+                pickerSaves: Boolean(selectedVendorId),
+                busy: () => crud.updateVendor.isPending || savingVendor.current,
+                onSave: () => void saveVendor(),
+                onCancel: () => setVendorPickerOpen(false),
+              })}>
                 <Combobox searchSurface="vendor-picker" module="procurement"
                   label={t('bupot.vendor', 'Supplier')}
                   noun={t('bupot.vendor', 'Supplier').toLowerCase()}
@@ -1168,31 +1207,14 @@ const ProcurementDetails: React.FC = () => {
                   placeholder={t('bupot.selectVendor', 'Select a supplier…')}
                   compact
                 />
-                {!vendorReferencesReady && <div role="status">{vendorQuery.isPending ? t('procurementCreate:references.loadingSuppliers', 'Loading suppliers…') : <>{t('procurementCreate:references.suppliersError', 'Suppliers could not be loaded.')} <Button type="button" variant="outline" onClick={() => void vendorQuery.refetch()}>{t('procurementCreate:references.retrySuppliers', 'Retry suppliers')}</Button></>}</div>}
+                {!vendorReferencesReady && <div id="set-supplier-reason" role="status">{vendorQuery.isPending ? t('procurementCreate:references.loadingSuppliers', 'Loading suppliers…') : <>{t('procurementCreate:references.suppliersError', 'Suppliers could not be loaded.')} <Button type="button" variant="outline" onClick={() => void vendorQuery.refetch()}>{t('procurementCreate:references.retrySuppliers', 'Retry suppliers')}</Button></>}</div>}
+                {vendorReferencesReady && !selectedVendorId && <span id="set-supplier-reason" className="self-center text-control text-muted-foreground">{t('procurement:vendorQuotes.supplierFirst', 'Choose a supplier first')}</span>}
                 <Button
                   variant="primary"
                   size="sm"
                   disabled={!vendorReferencesReady || !selectedVendorId || crud.updateVendor.isPending}
-                  onClick={async () => {
-                    if (!selectedVendorId) return;
-                    try {
-                      await crud.updateVendor.mutateAsync(canSetVendorAsBuyer ? { vendorId: selectedVendorId, byBuyer: true } : selectedVendorId);
-                      setVendorPickerOpen(false);
-                      toast(t('bupot.vendorSet', 'Supplier set'), undefined, 'success');
-                    } catch (err) {
-                      if ((err as { code?: string })?.code === 'VENDOR_ALREADY_SET') {
-                        setVendorPickerOpen(false);
-                        toast(
-                          t('bupot.vendorAlreadySet', 'A supplier was already set. Refresh to see it.'),
-                          undefined,
-                          'warning',
-                        );
-                        await detailQuery.refetch();
-                        return;
-                      }
-                      onMutationError(err);
-                    }
-                  }}
+                  aria-describedby={!vendorReferencesReady || !selectedVendorId ? 'set-supplier-reason' : undefined}
+                  onClick={() => void saveVendor()}
                 >{t('bupot.saveVendor', 'Save supplier')}</Button>
                 <Button variant="outline" size="sm" onClick={() => setVendorPickerOpen(false)}>{t('bupot.cancelSetVendor', 'Cancel')}</Button>
               </div></PanelCard>
@@ -1294,16 +1316,25 @@ const ProcurementDetails: React.FC = () => {
         }}
       />}
 
-      <ReasonDialog
-        open={pendingConfirm?.kind === 'transition' && pendingConfirm.to === 'Rejected'}
-        kind="return"
-        subject={`${p.code} · ${p.title}`}
-        context={pendingConfirm?.kind === 'transition' ? pendingConfirm.description : undefined}
+      {pendingConfirm?.kind === 'transition' && (pendingConfirm.to === 'Approved' || pendingConfirm.to === 'Rejected') && <DecisionPopover
+        key={pendingConfirm.to}
+        open
+        anchor={decisionAnchor}
+        kind={pendingConfirm.to === 'Approved' ? 'approve' : 'return'}
+        title={pendingConfirm.to === 'Approved'
+          ? t('procurement:approvalRow.approveTitle', 'Approve {{title}}?', { title: p.title })
+          : t('approvalInbox:reason.returnTitle', 'Return {{name}}', { name: p.title })}
+        line={<><p>{[p.code, pendingConfirm.to === 'Approved'
+          ? t('approvalInbox:popover.approveLine', '{{amount}} · moves the purchase to ordering', { amount: formatCurrency(Number(p.total_value), p.currency) })
+          : t('approvalInbox:popover.returnLine', '{{amount}} · the person who gets it back sees the reason', { amount: formatCurrency(Number(p.total_value), p.currency) })].filter(Boolean).join(' · ')}</p>{pendingConfirm.to === 'Approved' && <p>{pendingConfirm.description}</p>}</>}
+        noteReader={p.requested_by?.full_name}
+        initialNote={pendingConfirm.to === 'Approved' ? notesInput : undefined}
+        confirmLabel={pendingConfirm.confirmLabel}
         loading={confirmInFlight}
         error={mutationError}
         onCancel={() => setPendingConfirm(null)}
-        onConfirm={(reason) => { void commitConfirm(reason); }}
-      />
+        onConfirm={(text) => { void commitConfirm(text); }}
+      />}
 
       {pendingConfirm?.kind === 'transition' && pendingConfirm.to === 'Ordered' && <RecordOrderDialog
         procurement={p}
@@ -1321,7 +1352,7 @@ const ProcurementDetails: React.FC = () => {
       {/* P1-P4 — confirm-before-write. One dialog drives every staged mutation;
           forward steps + GR/VI are default-tone, Cancel is destructive. */}
       <ConfirmDialog
-        open={pendingConfirm !== null && (pendingConfirm.kind !== 'transition' || !['Rejected', 'Ordered'].includes(pendingConfirm.to))}
+        open={pendingConfirm !== null && (pendingConfirm.kind !== 'transition' || !['Approved', 'Rejected', 'Ordered'].includes(pendingConfirm.to))}
         tone={pendingConfirm?.kind === 'transition' ? pendingConfirm.tone : 'default'}
         title={
           pendingConfirm?.kind === 'transition'

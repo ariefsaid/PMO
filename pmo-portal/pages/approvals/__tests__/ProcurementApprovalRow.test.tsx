@@ -17,7 +17,7 @@ import type { Role } from '@/src/auth/AuthContext';
 
 // ── vi.hoisted mocks (must be hoisted before module imports) ─────────────────
 
-const { transitionMutate, navigateMock, detailData, detailState, budgetState } = vi.hoisted(() => {
+const { transitionMutate, navigateMock, detailData, detailState, budgetState, tierState } = vi.hoisted(() => {
   const transitionMutate = vi.fn();
   const navigateMock = vi.fn();
   const detailData = {
@@ -41,13 +41,17 @@ const { transitionMutate, navigateMock, detailData, detailState, budgetState } =
     refetch: vi.fn(),
   };
   const budgetState = { value: 'ready' as 'ready' | 'loading' | 'error' };
-  return { transitionMutate, navigateMock, detailData, detailState, budgetState };
+  const tierState = { error: false };
+  return { transitionMutate, navigateMock, detailData, detailState, budgetState, tierState };
 });
 
 // FR-L10N-020: this tree reads useOrgCurrency (org-denominated aggregates). Pinned here rather
 // than left to a real query. ⚑ At LINE-START — inside a neighbouring vi.mock it parses as a
 // syntax error and hides every real error beneath it.
 vi.mock('@/src/hooks/useOrgCurrency', () => ({ useOrgCurrency: () => 'USD' }));
+vi.mock('@/src/hooks/usePurchaseTier', () => ({
+  usePurchaseTierReads: () => ({ tiersOn: false, approvers: [], pending: false, error: tierState.error, refetch: vi.fn() }),
+}));
 vi.mock('@/src/auth/useAuth', () => ({
   useAuth: () => ({ currentUser: { id: 'u-pm', org_id: 'org-1' } }),
 }));
@@ -197,7 +201,7 @@ describe('AC-IFW-PROC-01: expanded panel — loading + error states', () => {
     detailState.isError = true;
     detailState.data = undefined as never;
     renderAs();
-    expect(screen.getByText(/couldn't load|could not be loaded/i)).toBeInTheDocument();
+    expect(screen.getByText('Procurement details could not be loaded.')).toBeInTheDocument();
   });
 });
 
@@ -296,7 +300,7 @@ it('explains and disables approval for a request submitted by the viewer', () =>
     <ProcurementApprovalPreview row={{ ...ROW, requested_by_id: 'u-pm' } as never} surface="inline" />
   </ToastProvider></ImpersonationProvider></MemoryRouter>);
   expect(screen.getByRole('button', { name: /^Approve$/i })).toBeDisabled();
-  expect(screen.getByText(/another user must approve/i)).toBeInTheDocument();
+  expect(screen.getByRole('group', { name: /decision for/i })).toHaveTextContent('You cannot approve your own request.');
 });
 
 it('disables decisions when evidence is absent without a reported error', () => {
@@ -385,4 +389,47 @@ it('blocks decisions when the attachment evidence for a purchase record is missi
   expect(screen.getByRole('button', { name: /^Return$/i })).toBeDisabled();
   expect(screen.getByText(/evidence has not loaded/i)).toBeInTheDocument();
   expect(screen.getByRole('button', { name: /retry/i })).toBeInTheDocument();
+});
+
+describe('#2058: the note popover and the approval chain', () => {
+  it('sends the approval note with the approval, and names the item and the amount', async () => {
+    renderAs();
+    await userEvent.click(screen.getByRole('button', { name: /^Approve$/i }));
+    const dialog = screen.getByRole('dialog', { name: 'Approve Inverter Units?' });
+    expect(dialog).toHaveTextContent('$50,000 · moves the purchase to ordering');
+    expect(dialog).toHaveTextContent('Shown to Diego Ramirez and in the history.');
+    await userEvent.type(within(dialog).getByRole('textbox', { name: 'Note (optional)' }), 'Within the plan.');
+    await userEvent.click(within(dialog).getByRole('button', { name: /^Approve$/i }));
+    expect(transitionMutate).toHaveBeenCalledWith({ to: 'Approved', notes: 'Within the plan.' });
+  });
+
+  it('keeps the popover and the typed reason when the return fails', async () => {
+    transitionMutate.mockRejectedValueOnce(new Error('Refused'));
+    renderAs();
+    await userEvent.click(screen.getByRole('button', { name: /^Return$/i }));
+    const dialog = screen.getByRole('dialog', { name: 'Return Inverter Units' });
+    expect(dialog).toHaveTextContent('$50,000 · the person who gets it back sees the reason');
+    await userEvent.type(within(dialog).getByRole('textbox'), 'Split it.');
+    await userEvent.click(within(dialog).getByRole('button', { name: /^Return$/i }));
+    expect(await within(dialog).findByRole('alert')).toBeInTheDocument();
+    expect(within(dialog).getByRole('textbox')).toHaveValue('Split it.');
+  });
+
+  it('shows who asked and who can decide above the evidence', () => {
+    detailState.data = { ...detailData, created_at: ROW.created_at, statusEvents: [] } as never;
+    renderAs();
+    const strip = screen.getByRole('region', { name: 'Approval chain' });
+    expect(strip).toHaveTextContent(/Diego Ramirez.*Requested/);
+    expect(strip).toHaveTextContent(/Waiting 2 days/);
+    expect(strip.compareDocumentPosition(screen.getByTestId('decision-support')) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it('never holds the decision when the chain could not be read', () => {
+    tierState.error = true;
+    try {
+      renderAs();
+      expect(screen.getByText('The approval steps could not be loaded.')).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: /^Approve$/i })).toBeEnabled();
+    } finally { tierState.error = false; }
+  });
 });

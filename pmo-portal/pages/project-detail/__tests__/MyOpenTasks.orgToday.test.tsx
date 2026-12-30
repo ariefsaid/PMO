@@ -26,7 +26,7 @@ vi.mock('@/src/hooks/useTasks', () => ({
  * (`useOrgToday`), never the UTC day: between 00:00 and 07:00 in UTC+7 the UTC day is still
  * yesterday, so a task due today would wrongly not count (and one due yesterday would hide).
  */
-import { MyOpenTasks } from '../ProjectActivity';
+import { MyOpenTasks } from '../MyOpenTasks';
 
 describe('#2088 MyOpenTasks — overdue is decided by the organization day', () => {
   beforeEach(() => {

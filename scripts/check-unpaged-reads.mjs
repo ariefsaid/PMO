@@ -181,7 +181,7 @@ const BOUNDED_FUNCTIONS = {
   ],
   'one row, or a few totals (per currency, status or role)': [
     'billing_entry_links', 'count_daily_reports_by_status', 'fx_rate_on', 'get_expense_advance_aging_totals', 'get_imprest_position',
-    'get_org_fiscal_year_setting', 'get_project_drawdown', 'get_project_overview_read', 'get_supplier_payables_totals', 'operator_usage_summary',
+    'get_org_fiscal_year_setting', 'get_project_drawdown', 'get_project_overview_read', 'get_project_tab_counts', 'get_supplier_payables_totals', 'operator_usage_summary',
     'org_usage_summary', 'org_agent_run_stats', 'operator_agent_run_stats', 'po_variation_route', 'procurement_payment_within_ceiling',
     'project_discipline_revenue', 'project_reserved_position', 'project_subcontract_exposure', 'qcr_approval_state', 'qcr_work_order_budget',
     'resolved_org_plan', 'm365_org_app_resolve', 'm365_org_app_status', 'get_budget_push_status', 'connect_open_purchase_statuses',

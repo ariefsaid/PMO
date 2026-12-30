@@ -372,7 +372,6 @@
     "nextItem": "Next: {{title}}",
     "attachments": "Attachments",
     "decisionFor": "Decision for {{title}}",
-    "ownRequest": "You submitted this request. Another user must approve it.",
     "evidenceNotLoaded": "Evidence has not loaded. Reload it before you decide.",
     "approve": "Approve",
     "unknownRequester": "Unknown requester",
@@ -383,10 +382,8 @@
     "open": "Open procurement",
     "loadError": "Procurement details could not be loaded.",
     "approved": "Procurement approved",
-    "approveDescription": "Approve {{title}} ({{amount}})? This will advance the procurement to the ordering stage.",
     "rejectionComment": "Rejection comment",
     "rejectionCommentHelp": "Add a comment for the requester before rejecting this purchase.",
-    "rejectSubject": "purchase request",
     "returnShort": "Return",
     "returned": "Procurement returned",
     "returnedDetail": "{{title}} has been returned",
@@ -664,19 +661,11 @@
   },
   "procurementBulk": {
     "approveN": "Approve {{count}}",
-    "clear": "Clear",
     "confirmDescription": "Each purchase is approved separately. If one cannot be approved, the others can still be completed.",
     "confirmMore": "{{count}} more selected",
     "confirmTitleMany": "Approve {{count}} purchase requests?",
     "confirmTitleOne": "Approve 1 purchase request?",
-    "groupLabel": "Bulk approve purchases",
     "rowSelect": "Select {{title}}",
-    "scopeAll": "All {{count}} purchase requests in this queue can be approved.",
-    "scopeOne": "The 1 purchase request in this queue can be approved.",
-    "scopeSome": "{{eligible}} of {{total}} purchase requests in this queue can be approved.",
-    "select": "Select purchases",
-    "selectAll": "Select all purchase requests",
-    "selectedCount": "{{count}} selected",
     "toast": {
       "allOk": {
         "detail": "{{count}} approved",
@@ -707,11 +696,13 @@
         "po_has_submitted_bill": "This purchase order has a submitted bill in the ERP.",
         "revision_not_issued": "This purchase order revision has not been issued yet.",
         "po_not_found": "The purchase order could not be found.",
-        "below-received": "Quantity cannot be reduced below the quantity already received or billed."
+        "below-received": "Quantity cannot be reduced below the quantity already received or billed.",
+        "ledger-date": "Posted in the ledger on {{ledger}}, not {{sent}}."
       },
       "next": {
         "pending": "Odoo has not confirmed it yet. PMO checks again by itself; there is nothing to do.",
         "held": "PMO cannot tell whether Odoo already made it. An Admin or Finance user checks Odoo and decides.",
+        "ledger-date": "Odoo already has it, so do not record it again. An Admin or Finance user checks the date in Odoo and decides.",
         "attention": "Odoo shows a different total than PMO sent. Check the bill in Odoo before paying it.",
         "approval": "An approver in Odoo has to approve the order. Nothing to do in PMO.",
         "refused": "Check what you entered, then record it again."
@@ -1206,6 +1197,10 @@
     "error": "Linked accounting documents could not be loaded."
   },
   "viTaxRequiredHint": "State the tax treatment and the tax amount to record this invoice — enter 0 if there is no tax. Whether the amount already includes tax cannot be worked out afterwards.",
+  "viDateFirst": "Enter the invoice date first",
+  "viAmountFirst": "Enter a valid invoice amount first",
+  "viWithheldFirst": "Enter the invoice amount and the tax withheld first",
+  "viLinesFirst": "Enter a quantity to bill first",
   "quoteTotalInvalid": "Quoted total must be greater than 0 with no more than 2 decimal places.",
   "stageCountContext_one": "of {{count}} procurement",
   "stageCountContext_other": "of {{count}} procurements"

@@ -987,7 +987,8 @@ const WorkOrdersTabInner: React.FC<WorkOrdersTabProps & { onNeedLists: () => voi
       </section>}
 
 
-      {canViewBilling && (orderlessInvoices.length > 0 || ((!customerOrders.length && !draftOrders.length) && !invoiceReadReady)) && <WorkOrdersOrderlessInvoices
+      {/* While the read runs on a project with orders, nothing is drawn: most such projects have none of these, and a card that comes and goes moves the page. */}
+      {canViewBilling && (orderlessInvoices.length > 0 || invoicesQuery.isError || (!customerOrders.length && !draftOrders.length && !invoiceReadReady)) && <WorkOrdersOrderlessInvoices
         orderlessInvoices={orderlessInvoices}
         currency={currency}
         invoicesRead={invoicesQuery}

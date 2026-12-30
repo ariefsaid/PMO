@@ -97,3 +97,11 @@ it('uses a narrower side padding on a phone so the whole sort caption fits', () 
   render(<DecisionQueueHeader count={11} eligible={0} selected={0} onSelectAll={vi.fn()} showSort />);
   expect(screen.getByTestId('approvals-waiting-summary').className).toMatch(/max-sm:px-1/);
 });
+
+it('writes the unit on every age, and reds only the age it is told to', () => {
+  const { rerender } = render(<DecisionQueueRow item={{ ...row, ageDays: 0 }} selected={false} onSelect={vi.fn()} emphasizeWait={false} />);
+  expect(screen.getByTestId('queue-row-age')).toHaveTextContent(/^Under 1 day$/);
+  expect(screen.getByTestId('queue-row-age').className).not.toMatch(/destructive/);
+  rerender(<DecisionQueueRow item={row} selected={false} onSelect={vi.fn()} emphasizeWait />);
+  expect(screen.getByTestId('queue-row-age').className).toMatch(/destructive/);
+});

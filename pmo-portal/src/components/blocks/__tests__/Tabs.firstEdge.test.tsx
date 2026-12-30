@@ -1,5 +1,7 @@
 import { describe, it, expect, vi } from 'vitest';
 import { useState } from 'react';
+import { flushSync } from 'react-dom';
+import { createRoot } from 'react-dom/client';
 import userEvent from '@testing-library/user-event';
 import { act, render, screen } from '@testing-library/react';
 import { Tabs } from '../Tabs';
@@ -29,6 +31,40 @@ describe('Tabs first-tab left edge', () => {
       expect(screen.getByRole('tab', { name: 'Attendance rate' })).toHaveAttribute('aria-selected', 'true');
       expect(scrollBy).toHaveBeenCalledWith({ left: 90, behavior: expect.any(String) });
     } finally {
+      rect.mockRestore();
+      HTMLElement.prototype.scrollBy = previous;
+    }
+  });
+
+  it('puts a linked off-screen tab in place before the first paint, and glides only when the tab changes (#3495)', async () => {
+    const scrollBy = vi.fn();
+    const rect = vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (this: HTMLElement) {
+      return { left: 0, right: this.getAttribute('role') === 'tab' ? 480 : 390 } as DOMRect;
+    });
+    const previous = HTMLElement.prototype.scrollBy;
+    HTMLElement.prototype.scrollBy = scrollBy;
+    function Harness() {
+      const [value, setValue] = useState('b');
+      return <Tabs items={items} value={value} onChange={setValue} ariaLabel="Views" idBase="linked" />;
+    }
+    const host = document.body.appendChild(document.createElement('div'));
+    const root = createRoot(host);
+    const env = globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean };
+    try {
+      // Without act: what is done when one synchronous draw returns is all that the first paint can show.
+      env.IS_REACT_ACT_ENVIRONMENT = false;
+      flushSync(() => root.render(<Harness />));
+      const beforePaint = scrollBy.mock.calls.length;
+      env.IS_REACT_ACT_ENVIRONMENT = true;
+      expect(beforePaint).toBeGreaterThan(0);
+      for (const [move] of scrollBy.mock.calls) expect(move.behavior).toBe('instant');
+      scrollBy.mockClear();
+      await userEvent.click(screen.getByRole('tab', { name: 'Alpha' }));
+      expect(scrollBy).toHaveBeenCalledWith({ left: 90, behavior: 'smooth' });
+    } finally {
+      env.IS_REACT_ACT_ENVIRONMENT = true;
+      act(() => root.unmount());
+      host.remove();
       rect.mockRestore();
       HTMLElement.prototype.scrollBy = previous;
     }

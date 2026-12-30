@@ -29,6 +29,15 @@ export function Opens({ s, children }: { s: Sample; children: (open: boolean, cl
   </>;
 }
 
+/** The same for a box that sits on the button that opened it. */
+export function OpensOn({ s, children }: { s: Sample; children: (anchor: HTMLElement | null, close: () => void) => ReactNode }) {
+  const [anchor, setAnchor] = useState<HTMLElement | null>(null);
+  return <>
+    <Button variant="outline" data-gallery-opens onClick={(event) => setAnchor(event.currentTarget)}>{s.w.open}</Button>
+    {children(anchor, () => setAnchor(null))}
+  </>;
+}
+
 export const Row = ({ children }: { children: ReactNode }) => <div className="flex min-w-0 flex-wrap items-center gap-2">{children}</div>;
 export const Stack = ({ children }: { children: ReactNode }) => <div className="flex min-w-0 flex-col gap-3">{children}</div>;
 /** Half a phone wide: the place where long words and amounts break a layout. */

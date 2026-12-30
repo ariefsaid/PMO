@@ -320,6 +320,12 @@ describe('list frame', () => {
     expect(screen.queryByRole('option', { name: '100' })).not.toBeInTheDocument();
   });
 
+  it('shows arrows alone on a phone, and each control keeps its name', () => {
+    render(<PaginationFooter total={100} shown={25} pagination={{ page: 2, pageSize: 25, onPageChange: vi.fn() }} />);
+    expect(within(screen.getByRole('button', { name: 'Previous page' })).getByText('Previous')).toHaveClass('max-sm:hidden');
+    expect(within(screen.getByRole('button', { name: 'Next page' })).getByText('Next')).toHaveClass('max-sm:hidden');
+  });
+
   it('does not invent a total for a server window with more pages', () => {
     render(<WindowPaginationFooter page={2} pageSize={50} shown={50} hasMore onPageChange={vi.fn()} />);
     expect(screen.getByRole('status')).toHaveTextContent('Showing 51 to 100');

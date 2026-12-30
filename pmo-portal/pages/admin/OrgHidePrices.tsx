@@ -1,7 +1,6 @@
 import { useSettingDraft } from '@/src/components/admin/useSettingDraft';
-import React, { useState } from 'react';
+import React from 'react';
 import { AdminOnlyNotice } from '@/src/components/admin/AdminReadOnlyScope';
-import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { FieldError } from '@/src/components/blocks/form';
 import { Button } from '@/src/components/blocks/ActionButton';
@@ -9,8 +8,7 @@ import { useToast } from '@/src/components/blocks/Toast';
 import { ListState } from '@/src/components/blocks/ListState';
 import { usePermission } from '@/src/auth/usePermission';
 import { classifyMutationError } from '@/src/lib/classifyMutationError';
-import { hidePricesRepository } from '@/src/lib/repositories/hidePrices';
-import { HIDE_PRICES_ENABLED_KEY, useHidePricesEnabled } from '@/src/hooks/useHidePrices';
+import { useOrgSwitch, useSetOrgSwitch } from '@/src/hooks/useOrgSwitch';
 
 /**
  * Administration › Accounting › Hide prices from requesters (#2699). One organization setting, off by default: while off, every screen is
@@ -21,25 +19,14 @@ const OrgHidePrices: React.FC = () => {
   const may = usePermission();
   const canManage = may('manage', 'orgAccounting');
   const { toast } = useToast();
-  const qc = useQueryClient();
-  const query = useHidePricesEnabled();
-  const [error, setError] = useState<string>();
-
-
-  const mutation = useMutation({
-    mutationFn: (next: boolean) => hidePricesRepository.setEnabled(next),
-    onSuccess: async () => {
-      await qc.invalidateQueries({ queryKey: [HIDE_PRICES_ENABLED_KEY] });
-    },
-    onError: (err) => {
-      const { headline, detail } = classifyMutationError(err);
-      setError(detail || headline);
-    },
-  });
+  const query = useOrgSwitch('hidePrices');
+  const mutation = useSetOrgSwitch('hidePrices');
+  const failure = mutation.isError ? classifyMutationError(mutation.error) : null;
+  const error = failure && (failure.detail || failure.headline);
 
   const setting = useSettingDraft<boolean>({
     value: query.data, editable: canManage, readFailed: query.isError, busy: mutation.isPending,
-    clearError: () => { setError(undefined); mutation.reset(); }, save: (next) => mutation.mutateAsync(next),
+    clearError: mutation.reset, save: (next) => mutation.mutateAsync(next),
   });
   const enabled = setting.value === true;
 
@@ -80,10 +67,7 @@ const OrgHidePrices: React.FC = () => {
                 disabled={setting.disabled}
                 onClick={() => {
                   if (setting.shared) setting.stage(!enabled);
-                  else {
-                    setError(undefined);
-                    mutation.mutate(!enabled, { onSuccess: () => toast(t('admin.hidePrices.saved', 'Hide prices setting saved'), undefined, 'success') });
-                  }
+                  else mutation.mutate(!enabled, { onSuccess: () => toast(t('admin.hidePrices.saved', 'Hide prices setting saved'), undefined, 'success') });
                 }}
               >
                 {enabled ? t('admin.hidePrices.turnOff', 'Show prices to requesters again') : t('admin.hidePrices.turnOn', 'Hide prices from requesters')}

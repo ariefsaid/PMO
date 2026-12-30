@@ -9,6 +9,7 @@ import { useTranslation } from 'react-i18next';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { ConfirmDialog } from '@/src/components/blocks/dialogs';
 import { Button } from '@/src/components/blocks/ActionButton';
+import { StatusPill } from '@/src/components/blocks/StatusPill';
 import { useToast } from '@/src/components/blocks/Toast';
 import { AdministrationActions, AdministrationTitleAddon } from '@/src/components/admin/AdministrationActions';
 import { ListPage } from '@/src/components/templates/ListPage';
@@ -20,10 +21,12 @@ import { formatDay } from '@/src/lib/format';
 import {
   endCostAttributionRule,
   listCostAttributionRules,
+  listRuleAccounts,
   saveCostAttributionRule,
   type CostAttributionRule,
 } from '@/src/lib/repositories/costAttribution';
 import CostAttributionRuleForm from './CostAttributionRuleForm';
+import { findRuleTies, mayTie, possibleTieKeys } from './costAttributionTies';
 import { useRuleErrorCopy } from './useRuleErrorCopy';
 
 import { type Column } from '@/src/components/templates/table';
@@ -53,6 +56,11 @@ const CostAttribution: React.FC = () => {
   const projects = useProjectOptions({ enabled: form !== null }); // only the rule form lists projects
 
   const rules = useQuery({ queryKey: QUERY_KEY, queryFn: () => listCostAttributionRules() });
+  // The save refuses a tie, but a later change of the ERP account tree can create one (#1362).
+  const needsTree = mayTie(rules.data ?? []);
+  const accounts = useQuery({ queryKey: ['cost-attribution-accounts'], queryFn: listRuleAccounts, enabled: needsTree });
+  const ties = needsTree && !accounts.data ? [] : findRuleTies(rules.data ?? [], accounts.data ?? []);
+  const unchecked = needsTree && accounts.isError ? possibleTieKeys(rules.data ?? []) : null;
   const reload = () => qc.invalidateQueries({ queryKey: QUERY_KEY });
   const end = useMutation({
     mutationFn: (rule: CostAttributionRule) => endCostAttributionRule(rule.rule_key, todayIso(), rule.version),
@@ -138,11 +146,26 @@ const CostAttribution: React.FC = () => {
     r.match_party && t('costAttribution:list.party', 'party {{name}}', { name: r.match_party }),
   ].filter(Boolean).join(' · ');
 
+  const matchCell = (r: CostAttributionRule) => (
+    <>
+      {matchText(r)}
+      {ties.filter((tie) => tie.rules.includes(r)).map(({ rules: [a, b], account }) => (
+        <p key={`${a.rule_key}-${b.rule_key}`} className="mt-1 whitespace-normal">
+          <StatusPill variant="warn">{t('costAttribution:list.tieMark', 'Overlaps')}</StatusPill>{' '}
+          {t('costAttribution:list.tie', '"{{first}}" and "{{second}}" match the same account ({{account}}) with an equal score. Only one of them applies there. Narrow one of them by cost centre or party, or change the dates.', { first: a.name, second: b.name, account })}
+        </p>
+      ))}
+      {unchecked?.has(r.rule_key) && (
+        <p className="mt-1 whitespace-normal text-muted-foreground">{t('costAttribution:list.tieUnchecked', 'This rule could not be checked for overlap with other rules.')}</p>
+      )}
+    </>
+  );
+
   const hasEnded = (r: CostAttributionRule) => !!r.effective_to && r.effective_to < todayIso();
 
   const columns: Column<CostAttributionRule>[] = [
     { key: 'name', header: t('costAttribution:list.name', 'Rule'), kind: 'primary', size: 180, rowHeader: true, cell: (r) => r.name },
-    { key: 'match', header: t('costAttribution:list.match', 'Match'), kind: 'text', size: 150, cell: matchText },
+    { key: 'match', header: t('costAttribution:list.match', 'Match'), kind: 'text', size: 150, cell: matchCell },
     {
       key: 'targets',
       header: t('costAttribution:list.targets', 'Goes to'),

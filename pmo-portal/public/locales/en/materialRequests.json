@@ -1,4 +1,5 @@
 {
+  "recordName": "Material request",
   "holder": {
     "stockKeeper": "the stock keeper",
     "nextStep": "decide step {{n}} of {{of}}.",
@@ -13,7 +14,6 @@
     "actedFor": "{{who}} for {{for}}, {{date}}",
     "approve": "Approve",
     "approveBody": "Approve step {{n}} of {{number}}.",
-    "approveTitle": "Approve this step",
     "approved": "Step approved",
     "chain": "Approval",
     "chooseAndSend": "Choose warehouse and send",

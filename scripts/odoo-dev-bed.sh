@@ -192,7 +192,7 @@ case "$cmd" in
   reset)
     ensure_env; load_env
     "${COMPOSE[@]}" down -v --remove-orphans
-    sed -i '' '/^ODOO_API_KEY=/d' "$SHARED_ENV"
+    sed -i.bak '/^ODOO_API_KEY=/d' "$SHARED_ENV" && rm -f "$SHARED_ENV.bak"
     exec "$0" up
     ;;
   status)

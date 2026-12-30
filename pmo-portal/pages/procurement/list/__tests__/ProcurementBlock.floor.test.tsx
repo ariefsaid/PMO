@@ -171,10 +171,11 @@ describe('ProcurementBlock floor controls', () => {
     expect((exportSpy.mock.calls[0]![0] as Array<{ id: string }>).map((row) => row.id)).toEqual(['p-1']);
   });
 
-  it('floor: phone next-step button opens the matching procurement record', async () => {
+  it('floor: a phone row opens its drawer, which reaches the matching procurement record', async () => {
     window.matchMedia = ((query: string) => ({ matches: query.includes('max-width: 639px'), media: query, onchange: null, addEventListener: () => {}, removeEventListener: () => {}, addListener: () => {}, removeListener: () => {}, dispatchEvent: () => false })) as unknown as typeof window.matchMedia;
     renderBlock();
-    await userEvent.click(screen.getByRole('button', { name: 'Pay' }));
+    await userEvent.click(within(screen.getByTestId('dt-card-branch')).getByRole('button', { name: 'Open Inverters' }));
+    await userEvent.click(within(await screen.findByRole('dialog')).getByRole('link', { name: 'Open full page' }));
     expect(screen.getByTestId('route-probe')).toHaveTextContent('/procurement/p-1');
   });
 

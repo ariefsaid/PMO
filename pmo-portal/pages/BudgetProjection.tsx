@@ -589,7 +589,7 @@ export default function BudgetProjection({ projectId, orgId, budgetVersionId, pr
               [t('projectDetail.budget.costToFinish', 'Cost to finish'), formatCurrency(selectedYearRow.pmoEtc, currency), t('projectDetail.budget.etcSource', 'PM estimate to complete, saved for this fiscal year.')],
               [t('projectDetail.budget.forecastFinal', 'Forecast final'), moneyText(selectedYearRow.projectedFinalCost, currency), t('projectDetail.budget.forecastFinalFormula', 'Calculated as ERP spending to date plus cost to finish.')],
               [t('projectDetail.budget.forecastRemaining', 'Forecast remaining'), moneyText(selectedYearRow.projectedVariance, currency), t('projectDetail.budget.forecastRemainingFormula', 'Calculated as fiscal-year budget minus forecast final. Negative values are an overrun.')],
-            ].map(([label, value, source]) => <div key={label}><dt className="text-muted-foreground">{label}</dt><dd className="mt-1 font-semibold tabular-nums"><Tooltip content={source}><span tabIndex={0}>{value}</span></Tooltip></dd></div>)}
+            ].map(([label, value, source]) => <div key={label}><dt className="text-muted-foreground">{label}</dt><dd className="mt-1 font-semibold tabular-nums"><ExplainedFigure content={source}>{value}</ExplainedFigure></dd></div>)}
           </dl>
           <section aria-labelledby="forecast-records-heading" className="space-y-2">
             <h3 id="forecast-records-heading" className="text-sm font-semibold">{t('projectDetail.budget.recordsBehindSpending', 'Records behind the spending')}</h3>
@@ -611,7 +611,7 @@ export default function BudgetProjection({ projectId, orgId, budgetVersionId, pr
                 : unavailableRecordedText(selectedComparisonRow, t, pmoBasis)],
               [t('projectDetail.budget.remainingShort', 'Remaining'), moneyText(compatibleBasis ? selectedComparisonRow.remaining : null, currency), t('projectDetail.budget.wholeRemainingFormula', 'Calculated as approved project budget minus recorded project spending. This does not include a forecast.')],
               [t('projectDetail.budget.percentRecordedShort', '% recorded'), compatibleBasis && selectedComparisonRow.percentUsed !== null ? formatPercent(selectedComparisonRow.percentUsed, 0) : t('projectDetail.budget.unavailable', 'Unavailable'), t('projectDetail.budget.wholePercentFormula', 'Recorded spending divided by the approved project budget.')],
-            ].map(([label, value, source]) => <div key={label}><dt className="text-muted-foreground">{label}</dt><dd className="mt-1 font-semibold tabular-nums"><Tooltip content={source}><span tabIndex={0}>{value}</span></Tooltip></dd></div>)}
+            ].map(([label, value, source]) => <div key={label}><dt className="text-muted-foreground">{label}</dt><dd className="mt-1 font-semibold tabular-nums"><ExplainedFigure content={source}>{value}</ExplainedFigure></dd></div>)}
           </dl>
           <p className="text-sm text-muted-foreground">{selectedComparisonRow.recorded === null
             ? unavailableRecordedText(selectedComparisonRow, t, pmoBasis)

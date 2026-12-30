@@ -142,3 +142,50 @@ describe('#2750 a background refetch never discards typed checkpoints', () => {
     expect(add).toBeDisabled();
   });
 });
+
+describe('#3546 the keyboard keeps its place in the list, and the limit is said', () => {
+  const rows = (n: number) => Array.from({ length: n }, (_, i) => ({ name: `Point ${i + 1}`, due_time: '08:00', grace_minutes: 5, photo_required: true, marks_work_start: false }));
+  let previous: typeof h.data;
+  beforeEach(() => { h.allowed = true; h.failed = false; previous = h.data; });
+  afterEach(() => { h.data = previous; });
+  const removeIn = (row: number) => within(screen.getByTestId(`checkpoint-item-${row}`)).getByRole('button', { name: 'Remove' });
+  const press = async (row: number) => { act(() => removeIn(row).focus()); await userEvent.keyboard('{Enter}'); };
+
+  it('moves to the row that takes the place of a removed one, then to the row before the end, then to Add', async () => {
+    h.data = rows(3);
+    render(view());
+    await press(1);
+    expect(screen.getAllByLabelText('Name').map((e) => (e as HTMLInputElement).value)).toEqual(['Point 1', 'Point 3']);
+    expect(removeIn(1)).toHaveFocus();
+    await userEvent.keyboard('{Enter}');
+    expect(removeIn(0)).toHaveFocus();
+    await userEvent.keyboard('{Enter}');
+    expect(screen.queryByLabelText('Name')).toBeNull();
+    expect(screen.getByRole('button', { name: 'Add checkpoint' })).toHaveFocus();
+  });
+
+  it('moves to the new row when it is the last one allowed, and says the limit', async () => {
+    h.data = rows(11);
+    render(view());
+    expect(screen.queryByText('At most 12 checkpoints.')).not.toBeInTheDocument();
+    act(() => screen.getByRole('button', { name: 'Add checkpoint' }).focus());
+    await userEvent.keyboard('{Enter}');
+    expect(screen.getByRole('button', { name: 'Add checkpoint' })).toBeDisabled();
+    expect(within(screen.getByTestId('checkpoint-item-11')).getByLabelText('Name')).toHaveFocus();
+    expect(screen.getByText('At most 12 checkpoints.')).toBeInTheDocument();
+  });
+
+  it('leaves the focus on Add while more rows are allowed, and elsewhere when the list is reset', async () => {
+    h.data = rows(2);
+    render(view());
+    const add = screen.getByRole('button', { name: 'Add checkpoint' });
+    act(() => add.focus());
+    await userEvent.keyboard('{Enter}');
+    expect(add).toHaveFocus();
+    act(() => removeIn(0).focus());
+    await userEvent.click(screen.getByRole('button', { name: 'Reset' }));
+    expect(screen.getAllByLabelText('Name')).toHaveLength(2);
+    expect(removeIn(0)).not.toHaveFocus();
+    expect(removeIn(1)).not.toHaveFocus();
+  });
+});

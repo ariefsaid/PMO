@@ -7,6 +7,8 @@ import { useTranslation } from 'react-i18next';
 import { isMostUrgentLateRow } from '@/src/lib/ui/lateTextRows';
 import { LateText } from '@/src/components/blocks/LateText';
 import { ListState } from '@/src/components/blocks/ListState';
+import { loadingCopy } from '@/src/lib/i18n/loading';
+import { useHeldFailure } from '@/src/lib/ui/useHeldFailure';
 import type { FinancePosition } from '@/src/lib/finance/financePosition';
 import { deriveArDueDate } from '@/src/lib/repositories/revenueDisplay';
 import { formatCurrency, formatDayYear, formatShortMoney, formatTileMoney } from '@/src/lib/format';
@@ -25,6 +27,8 @@ export interface FinanceAttentionProps {
   orgCurrency?: string | null;
   showOverdueUnknownCount?: boolean;
   projects?: Map<string, { name?: string | null; short_name?: string | null; pm?: { full_name?: string | null } | null }>;
+  /** The read behind `projects`: a project is called unavailable only once this read has answered. */
+  projectsRead?: { isPending: boolean; isError: boolean; refetch: () => void };
 }
 
 interface WaitingItem {
@@ -37,9 +41,11 @@ interface WaitingItem {
 }
 
 export const FinanceAttention: React.FC<FinanceAttentionProps> = ({
-  position, scope, canAct, isPending, isError, onRetry, withLayout, orgCurrency, showOverdueUnknownCount = true, projects = new Map(),
+  position, scope, canAct, isPending, isError, onRetry, withLayout, orgCurrency, showOverdueUnknownCount = true, projects = new Map(), projectsRead,
 }) => {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
+  const projectsHold = useHeldFailure(projectsRead?.isError ?? false, projectsRead?.isPending ?? false);
+  const copy = loadingCopy(i18n.language);
   const navigate = useNavigate();
   const draftsToApprove = canAct ? position.drafts.canApprove.length : position.drafts.all.length;
   const oldestAge = position.payables.find((payable) => payable.ageDays != null)?.ageDays;
@@ -93,7 +99,10 @@ export const FinanceAttention: React.FC<FinanceAttentionProps> = ({
   const clientOf = (entry: typeof overdueRows[number]) => entry.invoice.customer_name ?? t('finance:area.unknownClient', 'Unknown client');
   const projectOf = (entry: typeof overdueRows[number]) => {
     const project = entry.invoice.project_id ? projects.get(entry.invoice.project_id) : undefined;
-    return project ? projectDisplayName(project) : t('financeHub:hub.fix.overdue.unknownProject', 'Project unavailable');
+    if (project) return projectDisplayName(project);
+    if (entry.invoice.project_id && projectsHold.pending) return copy.loading;
+    if (entry.invoice.project_id && projectsHold.failed) return copy.valueFailed;
+    return t('financeHub:hub.fix.overdue.unknownProject', 'Project unavailable');
   };
   const dueDateOf = (entry: typeof overdueRows[number]) => deriveArDueDate(entry.invoice.invoice_date, entry.invoice.erp_payment_terms_days, entry.invoice.erp_due_date, entry.invoice.received_date);
   const dueOf = (entry: typeof overdueRows[number]) => t('financeHub:hub.fix.overdue.due', { defaultValue: 'Due {{date}}', date: dueDateOf(entry) ? formatDayYear(dueDateOf(entry) as string) : '—' });
@@ -172,6 +181,7 @@ export const FinanceAttention: React.FC<FinanceAttentionProps> = ({
             embedded
             sortable={false}
           /></div>
+          {projectsRead && projectsHold.failed && <ListState variant="error" quiet section={t('shell.nav.projects', 'Projects')} retrying={projectsHold.retrying} onRetry={projectsRead.refetch} />}
           {overdueCount > 5 && (
             <Link className="mt-2 inline-flex min-h-11 items-center text-sm font-medium text-primary-text underline-offset-2 hover:underline" to={withLayout('/finance/receivables?overdue=true')}>
               {t('finance:area.showAllOverdue', 'Show all {{count}} overdue', { count: overdueCount })}

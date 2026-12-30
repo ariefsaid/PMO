@@ -16,13 +16,15 @@ You can never approve a request you raised, and you can decide only one step of 
    **Open material request** there to decide on the request's own page.
 2. Open a request. Read its **Items** against the plan. Each line shows **Requested**, **Plan**,
    **Requested before** and **New total**, plus the author's reason for anything over plan.
-3. The **Approval** section lists the steps, for example "Step 1: ⟨what it checks⟩", with who
+3. Under the header, the **Approval chain** shows who approved, who the request waits on and for how
+   long. The **Approval** section lists the steps, for example "Step 1: ⟨what it checks⟩", with who
    decided and when. At the top of the page choose **Approve**, or open **More actions** and choose:
    - **Send back** with a reason. The request returns to the author as a draft and, after they
      amend it, starts again at step 1.
    - **Reject** with a reason. The request ends as **Rejected**.
-4. **Approve** opens **Approve this step**. Choose **Approve** to confirm.
-5. If the step you approve is the last one and you keep a warehouse, the dialog also offers
+4. **Approve** opens a small box that names the request. Write a **Note (optional)** if you want to,
+   then choose **Approve** to confirm. The author reads the note, and it stays in the history.
+5. If the step you approve is the last one and you keep a warehouse, the box also offers
    **Warehouse the material leaves from (optional)**. Leave it as **Leave it to the stock
    keeper**, or pick a warehouse you keep. A warehouse you pick creates the transfer draft at once.
    Without it, the stock keeper chooses the warehouse and sends the stock next.
@@ -83,14 +85,17 @@ boleh memutuskan satu langkah untuk satu permintaan.
 2. Buka sebuah permintaan. Baca **Barang**-nya dibanding rencana. Setiap baris menampilkan
    **Diminta**, **Rencana**, **Sudah diminta**, dan **Total baru**, beserta alasan pemohon untuk
    yang melebihi rencana.
-3. Bagian **Persetujuan** mendaftar langkahnya, misalnya "Langkah 1: ⟨yang diperiksa⟩", beserta
+3. Di bawah kepala halaman, **Rantai persetujuan** menunjukkan siapa yang menyetujui, siapa yang
+   ditunggu, dan sudah berapa lama. Bagian **Persetujuan** mendaftar langkahnya, misalnya "Langkah 1: ⟨yang diperiksa⟩", beserta
    siapa yang memutuskan dan kapan. Di bagian atas halaman pilih **Setujui**, atau buka **Tindakan
    lainnya** dan pilih:
    - **Kembalikan** dengan alasan. Permintaan kembali ke pemohon sebagai draf dan, setelah
      diperbaiki, mulai lagi dari langkah 1.
    - **Tolak** dengan alasan. Permintaan berakhir sebagai **Ditolak**.
-4. **Setujui** membuka **Setujui langkah ini**. Pilih **Setujui** untuk mengonfirmasi.
-5. Bila langkah yang Anda setujui adalah yang terakhir dan Anda memegang sebuah gudang, dialog juga
+4. **Setujui** membuka kotak kecil yang menyebut permintaannya. Tulis **Catatan (opsional)** bila
+   perlu, lalu pilih **Setujui** untuk mengonfirmasi. Pemohon membaca catatan itu, dan catatan itu
+   tersimpan di riwayat.
+5. Bila langkah yang Anda setujui adalah yang terakhir dan Anda memegang sebuah gudang, kotak itu juga
    menawarkan **Gudang asal material (boleh dikosongkan)**. Biarkan **Serahkan ke penjaga gudang**,
    atau pilih gudang yang Anda pegang. Gudang yang Anda pilih langsung membuat draf transfer. Tanpa
    itu, penjaga gudang yang memilih gudang dan mengirim stok berikutnya.

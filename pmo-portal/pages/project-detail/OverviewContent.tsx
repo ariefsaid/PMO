@@ -7,6 +7,7 @@ import { useProjectFinances } from '@/src/hooks/useProjectFinances';
 import { WhenNearViewport } from '@/src/components/blocks/WhenNearViewport';
 import { ListState } from '@/src/components/blocks/ListState';
 import { firstContentState } from '@/src/components/shell/firstContentState';
+import { useAfterFirstData } from '@/src/components/shell/afterFirstDataContext';
 import type { ProjectWithRefs } from '@/src/lib/db/projects';
 import type { Area } from '@/src/lib/projectDetailAreas';
 import { DocumentsTab, ProjectSCurve } from './lazyProjectChunks';
@@ -15,7 +16,7 @@ import { CostBlock, DeliveryBlock, MoneyBlock, type PhasePlannerRequest } from '
 import { BillingMilestonesBlock } from './BillingMilestonesBlock';
 import { ProjectPerformance } from './ProjectPerformance';
 import { ProjectFinancesSection } from './ProjectFinancesSection';
-import { MyOpenTasks } from './ProjectActivity';
+import { MyOpenTasks } from './MyOpenTasks';
 
 /** Below the first screen: the browser skips layout and paint until the block nears the viewport (find-in-page, anchors and print still reach it). */
 const BELOW_FOLD = '[content-visibility:auto] [contain-intrinsic-size:auto_480px]';
@@ -47,14 +48,16 @@ const OverviewContent: React.FC<{ project: ProjectWithRefs; isPipeline: boolean;
   const showDeliveryAttention = lens === 'delivery'
     && (attention.isPending || Boolean(attention.error) || visibleDeliveryAttention.length > 0);
   // F8: the curve is gated on data only (ProjectSCurve draws nothing without dated phases), never on role.
-  // Mount after Overview commits so a warm prefetched overview never blocks first paint on the chart chunk.
+  // Mount after Overview commits so a warm prefetched overview never blocks first paint on the chart chunk. The chart library is
+  // the largest file of the page (#2972), so it also waits for the first content, and on a phone until the curve is near.
   const [chartMounted, setChartMounted] = useState(false);
   useEffect(() => { setChartMounted(true); }, []);
+  const showChart = useAfterFirstData() && chartMounted;
   const curve = useMemo(() => !isPipeline
-    ? chartMounted
-      ? <React.Suspense fallback={<div className="h-72" />}><ProjectSCurve projectId={project.id} /></React.Suspense>
+    ? showChart
+      ? <WhenNearViewport minHeight={288}><React.Suspense fallback={<div className="h-72" />}><ProjectSCurve projectId={project.id} /></React.Suspense></WhenNearViewport>
       : <div className="h-72" />
-    : null, [isPipeline, project.id, chartMounted]);
+    : null, [isPipeline, project.id, showChart]);
   const openBudget = useCallback(() => onOpen('budget'), [onOpen]);
   const canSeeMoney = useMayViewProjectMoney();
   // Phase actions and progress must exist before scrolling; defer their paint, not their mount.

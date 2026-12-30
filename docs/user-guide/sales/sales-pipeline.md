@@ -138,7 +138,7 @@ menangnya.
 
 Buka **Pipeline Penjualan** dari menu. Setiap kesempatan **adalah** proyek. Di komputer,
 mengeklik satu kesempatan membuka panel samping berisi **Nilai**, **Tertimbang**, **% Go**,
-**% Get**, **Pemilik**, **Pembaruan terakhir**, dan perjalanannya. Pilih **Buka halaman penuh**
+**% Get**, **Pemilik**, **Pembaruan terakhir**, dan perjalanannya. Pilih **Buka halaman lengkap**
 untuk ke halaman proyeknya. Di ponsel, halaman proyek langsung terbuka. Halamannya punya tautan
 kembali, **← Kembali ke Pipeline Penjualan**. Tautan seperti `/sales/…` selalu berlabuh di
 halaman proyek itu.

@@ -1,6 +1,6 @@
 import { UserRole } from '@/types';
 import type { ModuleDef } from './routeMatch';
-import type { Action, Entity } from '@/src/auth/policy';
+import { APPROVER_ROLES, type Action, type Entity } from '@/src/auth/policy';
 import type { OrgFeatureKey } from '@/src/lib/features';
 import type { NavigationGroup } from './navigationOrder';
 
@@ -48,6 +48,7 @@ export interface NavEntry {
 
 const ALL_ROLES: readonly UserRole[] = [UserRole.Executive, UserRole.ProjectManager, UserRole.Finance, UserRole.Engineer, UserRole.Admin];
 const MASTER_DATA: readonly UserRole[] = [UserRole.Executive, UserRole.ProjectManager, UserRole.Finance, UserRole.Admin];
+const APPROVERS = APPROVER_ROLES as readonly UserRole[];
 const MONEY: readonly UserRole[] = [UserRole.Executive, UserRole.Finance, UserRole.Admin];
 
 export const audienceRoles = (audience: NavAudience): readonly UserRole[] => (audience === 'everyone' ? ALL_ROLES : audience);
@@ -151,7 +152,7 @@ export const PLACEHOLDER_ROUTES = [
 
 export const NAV_REGISTRY: readonly NavEntry[] = [
   // Exec·PM·Finance·Admin always; any other role when it can decide something (`useApprovalsEntryOffered`).
-  { path: '/approvals', module: 'approvals', icon: 'approvals', label: 'Approvals', labelKey: 'shell.nav.approvals', placement: 'top', audience: MASTER_DATA },
+  { path: '/approvals', module: 'approvals', icon: 'approvals', label: 'Approvals', labelKey: 'shell.nav.approvals', placement: 'top', audience: APPROVERS },
   { path: '/', module: 'dashboard', icon: 'dashboard', label: 'Dashboard', labelKey: 'shell.nav.dashboard', placement: 'top', audience: 'everyone' },
   // Engineer has no Sales or CRM navigation (rbac-visibility §C, §D).
   { path: '/sales', module: 'sales', icon: 'funnel', label: 'Sales Pipeline', labelKey: 'shell.nav.sales', placement: 'Sales', feature: 'sales_pipeline', audience: MASTER_DATA,
