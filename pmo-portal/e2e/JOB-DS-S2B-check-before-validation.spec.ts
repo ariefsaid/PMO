@@ -656,7 +656,7 @@ test('JOB-DS-S2B offline draft: a draft stored before line ids existed, of a rep
   } finally { await w.cleanup(); }
 });
 
-test('JOB-DS-S2B an added line changed while its save runs is stored once: the newer quantity stands, one added line, revenue counts it once', async ({ page }) => {
+test('JOB-DS-S2B an added line whose save landed without a reply or a re-read, then changed to 6, is stored once: one added line with 6, revenue counts it once, and the lines are read-only while a save is held', async ({ page }) => {
   const svc = serviceClient('JOB-DS-S2B-addonce');
   const w = await seedWaitingReport(svc, page, 's2bao');
   try {
@@ -668,21 +668,33 @@ test('JOB-DS-S2B an added line changed while its save runs is stored once: the n
     await page.getByRole('option', { name: /Weld joints/ }).first().click();
     await page.getByTestId('dsr-check-quantity-1').fill('5');
     await page.getByTestId('dsr-check-reason').fill('One more weld run seen on the paper form');
-    // The save is held on its way out. While it is held, the checker changes the new line to 6.
+    // The save is held on its way out, then goes through, and its reply is lost. The re-read of the report is blocked too.
     let release: () => void = () => undefined;
     const gate = new Promise<void>((resolve) => { release = resolve; });
-    let calls = 0;
-    await page.route('**/rest/v1/rpc/dsr_save_check', async (route) => { calls += 1; if (calls === 1) await gate; await route.continue(); });
+    let saves = 0;
+    let readsBlocked = true;
+    await page.route('**/rest/v1/rpc/dsr_save_check', async (route) => {
+      saves += 1;
+      if (saves > 1) return route.continue();
+      await gate;
+      await route.fetch();
+      return route.abort('connectionreset');
+    });
+    await page.route('**/rest/v1/daily_site_reports?*', async (route) => (readsBlocked ? route.abort('connectionreset') : route.continue()));
     await page.getByRole('button', { name: 'Mark as checked' }).click();
-    await expect.poll(() => calls, { timeout: 15_000 }).toBe(1);
-    await page.getByTestId('dsr-check-quantity-1').fill('6');
+    await expect.poll(() => saves, { timeout: 15_000 }).toBe(1);
+    // While the save is held nothing can be typed.
+    await expect(page.getByTestId('dsr-check-quantity-1')).toBeDisabled();
+    await expect(page.getByTestId('dsr-check-reason')).toBeDisabled();
     release();
-    // The mark does not go on without the newer typing. The report still waits, and the typed 6 stays.
-    await expect(page.getByTestId('dsr-check-quantity-1')).toHaveValue('6', { timeout: 15_000 });
-    await expect(page.getByTestId('dsr-status')).toHaveAttribute('data-status', 'waiting_check');
+    await expect(page.getByTestId('dsr-check-quantity-1')).toBeEnabled({ timeout: 20_000 });
+    // The save landed (the database holds the line), the page knows nothing. The checker changes 5 to 6, the connection returns, and the button is pressed again.
+    expect(need('lines', await svc.from('dsr_progress_lines').select('id').eq('report_id', w.reportId)).length).toBe(2);
+    await page.getByTestId('dsr-check-quantity-1').fill('6');
+    readsBlocked = false;
     await page.getByRole('button', { name: 'Mark as checked' }).click();
-    await expect(page.getByTestId('dsr-status')).toHaveAttribute('data-status', 'submitted', { timeout: 20_000 });
-    const rows = need('lines', await svc.from('dsr_progress_lines').select('work_order_line_id, quantity, reported_quantity').eq('report_id', w.reportId).order('position')) as unknown as Array<{ quantity: number; reported_quantity: number | null }>;
+    await expect(page.getByTestId('dsr-status')).toHaveAttribute('data-status', 'submitted', { timeout: 25_000 });
+    const rows = need('lines', await svc.from('dsr_progress_lines').select('quantity, reported_quantity').eq('report_id', w.reportId).order('position')) as unknown as Array<{ quantity: number; reported_quantity: number | null }>;
     expect(rows).toHaveLength(2);
     expect(rows.filter((r) => r.reported_quantity === null)).toHaveLength(1);
     expect(Number(rows.find((r) => r.reported_quantity === null)!.quantity)).toBe(6);

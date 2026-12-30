@@ -85,8 +85,9 @@ export const SiteReportCheckLines: React.FC<SiteReportCheckLinesProps> = ({
     const l = lines[i];
     setSheet(null);
     window.setTimeout(() => listRef.current?.focus(), 0);
-    if (!l.id) { onChange(lines.filter((_, j) => j !== i)); return; }
-    before.current.set(l.id, l.quantity);
+    // A line that was never sent goes away. A line whose send may have landed (it carries the marker) stays as removed, so the next save removes the stored one.
+    if (!l.id && !l.sent) { onChange(lines.filter((_, j) => j !== i)); return; }
+    if (l.id) before.current.set(l.id, l.quantity);
     patch(i, { removed: true, quantity: l.quantity === '' ? '' : '0' });
   };
   const restore = (i: number) => {

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { adoptStored, badCheckQuantities, blankNewLines, checkDiff, checkerNotice, linesWithoutItem, lostCause } from './siteReportCheck';
+import { adoptStored, badCheckQuantities, blankNewLines, checkDiff, checkerNotice, linesWithoutItem, lostCause, unexplainedStored } from './siteReportCheck';
 import type { FormLine } from './siteReportForm';
 import type { DsrEvent, DsrLineChange } from '@/src/lib/db/dailySiteReports';
 
@@ -148,5 +148,41 @@ describe('N4 the cause in the lost-check notice comes from the status and the ch
     expect(lostCause('draft', null)).toBe('withdrawn');
     expect(lostCause('returned', null)).toBe('other');
     expect(lostCause('validated', 'u2')).toBe('other');
+  });
+});
+
+describe('B a line removed after a lost reply is still removed on the server', () => {
+  const stored = line({ id: 'n1', workOrderLineId: 'w9', quantity: '5', origin: 'checker', reportedQuantity: undefined });
+  const removedTyped: FormLine = { workOrderLineId: 'w9', subStage: '', quantity: '0', origin: 'checker', removed: true, sent: { item: 'w9', description: '', quantity: '5', before: ['l1'] } };
+  it('the stored line holds it: the removed line takes the id and the next save removes the stored line', () => {
+    const adopted = adoptStored([line(), stored], [line(), removedTyped]);
+    expect(adopted[1]).toMatchObject({ id: 'n1', removed: true });
+    expect(checkDiff([line(), stored], adopted).lines).toEqual([{ id: 'n1', removed: true }]);
+  });
+  it('the stored lines do not hold it: it stays without an id and nothing is sent for it', () => {
+    const adopted = adoptStored([line()], [line(), removedTyped]);
+    expect(adopted[1].id).toBeUndefined();
+    expect(checkDiff([line()], adopted).lines).toEqual([]);
+  });
+});
+
+describe('C every stored line is explained before a re-read is trusted', () => {
+  const a = line({ id: 'l1' });
+  const b = line({ id: 'l2', workOrderLineId: 'w2', quantity: '12', reportedQuantity: '12' });
+  const added = line({ id: 'n1', workOrderLineId: 'w9', quantity: '5', origin: 'checker', reportedQuantity: undefined });
+  it('the lines the form started from, and the line this form added, are explained', () => {
+    expect(unexplainedStored([a, b], [a, b, { ...added, quantity: '6' }], [a, b, added])).toEqual([]);
+  });
+  it('a line the form holds as typed now is explained', () => {
+    const typed = { ...a, quantity: '34' };
+    expect(unexplainedStored([a, b], [typed, b], [typed, b])).toEqual([]);
+  });
+  it('a second checker changed another line: that stored line is not explained', () => {
+    const theirs = { ...b, quantity: '9' };
+    expect(unexplainedStored([a, b], [a, b, added], [a, theirs, added]).map((l) => l.id)).toEqual(['l2']);
+  });
+  it('a line a second checker added is not explained', () => {
+    const other = line({ id: 'z1', workOrderLineId: 'w7', quantity: '1', origin: 'checker', reportedQuantity: undefined });
+    expect(unexplainedStored([a, b], [a, b], [a, b, other]).map((l) => l.id)).toEqual(['z1']);
   });
 });

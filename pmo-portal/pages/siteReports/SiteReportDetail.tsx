@@ -53,7 +53,7 @@ import { SiteReportPhotos } from './SiteReportPhotos';
 import { SiteReportLines } from './SiteReportLines';
 import { PaperFormLink, SiteReportPaperForm } from './SiteReportPaperForm';
 import type { FormLine } from './siteReportForm';
-import { adoptStored, badCheckQuantities, blankNewLines, checkDiff, checkerNotice, linesWithoutItem, lostCause, sentMark } from './siteReportCheck';
+import { adoptStored, badCheckQuantities, blankNewLines, checkDiff, checkerNotice, linesWithoutItem, lostCause, sentMark, unexplainedStored } from './siteReportCheck';
 import { buildHistory } from './siteReportHistory';
 import { SiteReportCheckLines } from './SiteReportCheckLines';
 import { SiteReportReadLines } from './SiteReportReadLines';
@@ -635,6 +635,9 @@ const SiteReportRecord: React.FC<{ detail: DsrReportDetail }> = ({ detail }) => 
   const reasonMissing = mayCheck && showChecks && changeCount > 0 && reasonText.trim() === '';
   /** One press at a time: a second press between the save and the mark does nothing. */
   const checking = useRef(false);
+  /** True while a mark or return runs (save, re-read, closing call): the check lines and the reason are read-only then, so nothing typed can be overwritten. */
+  const [checkBusy, setCheckBusy] = useState(false);
+  const endCheck = (ok: boolean) => { checking.current = false; setCheckBusy(false); if (!ok) window.setTimeout(() => document.querySelector<HTMLElement>('[data-testid="dsr-check-reason"]')?.focus(), 0); };
   /** Everything the typed changes need is already stored, so a lost reply or a repeat press adds nothing twice. What the database holds decides, not a missing id. */
   const storedHolds = (fresh: DsrReportDetail, typed: FormLine[]) => {
     const stored = siteReportFormFromDetail(fresh).progress;
@@ -658,6 +661,12 @@ const SiteReportRecord: React.FC<{ detail: DsrReportDetail }> = ({ detail }) => 
       if (!fresh) throw Object.assign(new Error('The report could not be read'), { code: 'DSR_RECONCILE_STOP' });
       serverLines = siteReportFormFromDetail(fresh).progress;
       typedLines = adoptStored(serverLines, typedLines);
+      // A report that moved under us (another checker's change) is not overwritten: every stored line must be explained, or the conflict question comes and nothing is sent.
+      // After "Keep mine" the form is rebased on this very revision, so the person's choice stands.
+      if (fresh.report.updated_at !== revision && unexplainedStored(serverProgress, typedLines, serverLines).length > 0) {
+        lastFresh.current = fresh;
+        throw Object.assign(new Error('The report changed'), { code: 'DS002' });
+      }
       changes = checkDiff(serverLines, typedLines);
       rev = fresh.report.updated_at ?? rev;
       update({ progress: typedLines });
@@ -681,7 +690,7 @@ const SiteReportRecord: React.FC<{ detail: DsrReportDetail }> = ({ detail }) => 
         if (!fresh) throw err;
         if (!storedHolds(fresh, marked)) {
           // A real refusal: nothing was stored, so the markers go and the next save adds the lines once.
-          update({ progress: marked.map((l) => { const { sent: _s, ...rest } = l; return rest; }) });
+          update({ progress: formRef.current.progress.map((l) => { if (l.id || !l.sent) return l; const { sent: _s, ...rest } = l; return rest; }) });
           throw err;
         }
       }
@@ -731,27 +740,33 @@ const SiteReportRecord: React.FC<{ detail: DsrReportDetail }> = ({ detail }) => 
     setOffline(navigator.onLine === false);
     if (!revision) { toast(t('detail.revisionUnknown', 'Not saved. This screen could not check the report for changes. Your changes are kept on this device. Try again.'), '', 'warning'); return false; }
     checking.current = true;
+    setCheckBusy(true);
+    let done = false;
     try {
       const ok = await run(() => checkWrite(
         (rev) => m.markChecked.mutateAsync({ id: report.id, revision: rev, reason: reasonText.trim() || null }),
         (fresh) => fresh.report.status === 'submitted' && iAmChecker(fresh),
       ), t('toast.checked', 'Report marked as checked'));
       if (ok) markSaved();
+      done = ok;
       return ok;
-    } finally { checking.current = false; }
+    } finally { endCheck(done); }
   };
   /** The checker returns the report to the author with a reason. Their unsaved changes go in first, so the author sees them. */
   const returnFromCheck = async (reason: string) => {
     if (checking.current || !revision) return false;
     checking.current = true;
+    setCheckBusy(true);
+    let done = false;
     try {
       const ok = await run(() => checkWrite(
         () => m.returnReport.mutateAsync({ id: report.id, reason }),
         (fresh) => fresh.report.status === 'returned',
       ), t('toast.returned', 'Report returned'));
       if (ok) markSaved();
+      done = ok;
       return ok;
-    } finally { checking.current = false; }
+    } finally { endCheck(done); }
   };
 
   // What a checker typed stays on the screen when the report moves on under them (the step is switched off, the author takes the report back,
@@ -781,8 +796,8 @@ const SiteReportRecord: React.FC<{ detail: DsrReportDetail }> = ({ detail }) => 
     ] : []),
     ...(mayWithdraw ? [{ key: 'withdraw', label: t('actions.withdraw', 'Withdraw'), variant: 'outline' as const, onSelect: () => void withdraw(), loading: m.withdraw.isPending }] : []),
     ...(mayCheck ? [
-      { key: 'return', label: t('actions.return', 'Return'), variant: 'outline' as const, onSelect: () => { setDialogError(null); setDialog('return'); } },
-      { key: 'check', label: t('actions.markChecked', 'Mark as checked'), onSelect: () => void markChecked(), loading: m.markChecked.isPending || m.saveCheck.isPending },
+      { key: 'return', label: t('actions.return', 'Return'), variant: 'outline' as const, loading: checkBusy, onSelect: () => { setDialogError(null); setDialog('return'); } },
+      { key: 'check', label: t('actions.markChecked', 'Mark as checked'), onSelect: () => void markChecked(), loading: checkBusy || m.markChecked.isPending || m.saveCheck.isPending },
     ] : []),
     ...(mayValidate ? [
       { key: 'return', label: t('actions.return', 'Return'), variant: 'outline' as const, onSelect: () => { setDialogError(null); setDialog('return'); } },
@@ -1093,6 +1108,7 @@ const SiteReportRecord: React.FC<{ detail: DsrReportDetail }> = ({ detail }) => 
             />
           )}
           {mayCheck && diff && (
+            <fieldset disabled={checkBusy} className="m-0 min-w-0 border-0 p-0" data-testid="dsr-check-fieldset">
             <SiteReportCheckLines
               lines={form.progress}
               onChange={(progress) => update({ progress })}
@@ -1114,6 +1130,7 @@ const SiteReportRecord: React.FC<{ detail: DsrReportDetail }> = ({ detail }) => 
               onStageNeed={needStages}
               sectionName={(l) => (l.sectionId ? (sections.data?.find((sec) => sec.sectionId === l.sectionId)?.name ?? t('progress.section', 'Section')) : null)}
             />
+            </fieldset>
           )}
           {!lineEditing && form.progress.length > 0 && (
             <SiteReportReadLines

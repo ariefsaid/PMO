@@ -1744,7 +1744,7 @@ describe('the check step on the site report', () => {
     await waitFor(() => expect(h.m.returnReport.mutateAsync).toHaveBeenCalledTimes(1));
   });
 
-  it('N1 typing while the save runs is kept, and the mark does not go on without it', async () => {
+  it('A while a save runs the check lines and the reason are read-only, and they are editable again after it', async () => {
     asChecker(); h.detail = checkable();
     let release: (rev: string) => void = () => undefined;
     h.m.saveCheck.mutateAsync.mockImplementation(() => new Promise<string>((resolve) => { release = resolve; }));
@@ -1755,15 +1755,33 @@ describe('the check step on the site report', () => {
     await userEvent.type(await quantity('Weld'), '34');
     await userEvent.type(screen.getByRole('textbox', { name: /Reason for 1 change/ }), 'Seen on the paper form');
     await userEvent.click(screen.getByRole('button', { name: 'Mark as checked' }));
-    // The save is running. The checker changes the other line.
-    const other = await quantity('Unpriced');
-    await userEvent.clear(other);
-    await userEvent.type(other, '10');
+    await waitFor(() => expect(screen.getByTestId('dsr-check-fieldset')).toBeDisabled());
+    expect(screen.getByRole('textbox', { name: 'Checked quantity, Unpriced' })).toBeDisabled();
+    expect(screen.getByRole('textbox', { name: /Reason for 1 change/ })).toBeDisabled();
     release('2026-03-10T11:00:00.5Z');
-    await waitFor(() => expect(h.getReport).toHaveBeenCalled());
-    await waitFor(() => expect(screen.getByRole('textbox', { name: 'Checked quantity, Unpriced' })).toHaveValue('10'));
+    await waitFor(() => expect(h.m.markChecked.mutateAsync).toHaveBeenCalledTimes(1));
+    await waitFor(() => expect(screen.getByTestId('dsr-check-fieldset')).not.toBeDisabled());
+  });
+
+  it('C the report changed under us after a lost reply: the conflict question shows and no save goes out', async () => {
+    asChecker(); h.detail = checkable();
+    // First press: the save lands but its reply is lost and the report cannot be read.
+    h.m.saveCheck.mutateAsync.mockRejectedValueOnce(new Error('network'));
+    h.getReport.mockResolvedValueOnce(null);
+    renderPage();
+    await userEvent.click(await screen.findByTestId('dsr-check-add-free'));
+    await userEvent.type(screen.getByTestId('dsr-check-work-2'), 'Help unload material');
+    await userEvent.type(screen.getByRole('textbox', { name: /Reason for 1 change/ }), 'Seen on the paper form');
+    await userEvent.click(screen.getByRole('button', { name: 'Mark as checked' }));
+    await waitFor(() => expect(h.m.saveCheck.mutateAsync).toHaveBeenCalledTimes(1));
+    await waitFor(() => expect(screen.getByTestId('dsr-check-fieldset')).not.toBeDisabled());
+    // Now the report can be read: our line is stored, and a second checker changed the other line.
+    const theirs = stored({ pl2: 9 }, '2026-03-10T11:05:00Z', [reportedLine('n1', { position: 3, work_order_line_id: null, description: 'Help unload material', quantity: null, origin: 'checker', reported_at: null })]);
+    h.getReport.mockResolvedValue(theirs);
+    await userEvent.click(screen.getByRole('button', { name: 'Mark as checked' }));
+    expect(await screen.findByTestId('dsr-conflict')).toBeInTheDocument();
+    expect(h.m.saveCheck.mutateAsync).toHaveBeenCalledTimes(1);
     expect(h.m.markChecked.mutateAsync).not.toHaveBeenCalled();
-    expect(screen.getByRole('button', { name: 'Mark as checked' })).toBeInTheDocument();
   });
 
   it('N2 when the check settings fail to load, the record says so and offers a retry', async () => {

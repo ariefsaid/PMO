@@ -25,7 +25,8 @@ export function adoptStored(server: FormLine[], typed: FormLine[]): FormLine[] {
   const claimed = new Set(typed.filter((l) => l.id).map((l) => l.id as string));
   const free = server.filter((l) => l.id && !claimed.has(l.id as string) && l.origin === 'checker' && !l.removed);
   return typed.map((l) => {
-    if (l.id || l.removed || !l.sent) return l;
+    // A removed line that carries the marker is looked for too: the stored line it stands for must be removed by the next save.
+    if (l.id || !l.sent) return l;
     const sent = l.sent;
     const at = free.findIndex((s) => !sent.before.includes(s.id as string) && s.workOrderLineId === sent.item
       && (sent.item ? true : (s.description ?? '').trim() === sent.description)
@@ -35,6 +36,20 @@ export function adoptStored(server: FormLine[], typed: FormLine[]): FormLine[] {
     const { sent: _sent, ...rest } = l;
     return { ...rest, id: hit.id };
   });
+}
+
+const sameStored = (a: FormLine, b: FormLine) => a.id === b.id && a.workOrderLineId === b.workOrderLineId && a.subStage.trim() === b.subStage.trim()
+  && same(a.quantity, b.quantity) && Boolean(a.removed) === Boolean(b.removed) && (a.description ?? '').trim() === (b.description ?? '').trim();
+
+/**
+ * The stored lines nobody here can explain after a re-read: not equal to the line this form started from, not equal to what this form holds now,
+ * and not one of the lines this form added (they carry an id after adoption and `typed` holds them). Another checker's change shows up here.
+ * `typed` is the form after adoption. Any line returned means the report moved under us: ask the conflict question, send nothing.
+ */
+export function unexplainedStored(start: FormLine[], typed: FormLine[], stored: FormLine[]): FormLine[] {
+  const adoptedIds = new Set(typed.filter((l) => l.id && !start.some((b) => b.id === l.id)).map((l) => l.id as string));
+  return stored.filter((s) => s.id && !adoptedIds.has(s.id as string)
+    && !start.some((b) => sameStored(b, s)) && !typed.some((t) => sameStored(t, s)));
 }
 
 /**
