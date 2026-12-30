@@ -4624,6 +4624,46 @@
       "total": 1,
       "expectedOutcome": "content",
       "status": "measured"
+    },
+    {
+      "route": "/daily-sales",
+      "role": "admin",
+      "first": 3,
+      "total": 6,
+      "expectedOutcome": "content",
+      "status": "measured"
+    },
+    {
+      "route": "/daily-sales",
+      "role": "executive",
+      "first": 3,
+      "total": 6,
+      "expectedOutcome": "content",
+      "status": "measured"
+    },
+    {
+      "route": "/daily-sales",
+      "role": "finance",
+      "first": 3,
+      "total": 6,
+      "expectedOutcome": "content",
+      "status": "measured"
+    },
+    {
+      "route": "/daily-sales",
+      "role": "pm",
+      "first": 3,
+      "total": 6,
+      "expectedOutcome": "content",
+      "status": "measured"
+    },
+    {
+      "route": "/daily-sales",
+      "role": "engineer",
+      "first": 3,
+      "total": 8,
+      "expectedOutcome": "content",
+      "status": "measured"
     }
   ],
   "measurementSource": "2026-12-29 complete local capture: all 563 pairs, large test organisation. A row with a reason is above its 13 December limit"
