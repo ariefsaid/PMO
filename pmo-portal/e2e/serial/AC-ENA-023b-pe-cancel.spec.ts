@@ -21,6 +21,7 @@
  */
 import { test, expect } from '@playwright/test';
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
+import { orgToday } from '../support/jobJourney';
 import { assertLocalBenchUrl } from './_benchGuard';
 import { SAR_CURRENCY, signInAdmin, signInApprover } from './_sarHelpers';
 import { captureErpLink, restoreErpLink, type ErpLinkState } from './_erpLinkState';
@@ -158,7 +159,7 @@ test.describe('AC-ENA-023b: PE cancel through the real served adapter-dispatch b
             vendorId: seeded.companyId,
             invoiceId: seeded.piRecordId,
             erp_doc_kind: 'payment',
-            paid_amount: AMOUNT,
+            paid_amount: AMOUNT, date: orgToday(),
             references: [{ reference_doctype: 'Purchase Invoice', reference_name: piName, allocated_amount: AMOUNT }],
           },
           idempotencyKey: crypto.randomUUID(),

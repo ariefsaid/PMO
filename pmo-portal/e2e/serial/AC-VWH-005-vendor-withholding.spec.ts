@@ -24,6 +24,7 @@ import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import { SAR_CURRENCY, signInAdmin, signInApprover } from './_sarHelpers';
 import { captureErpLink, restoreErpLink, type ErpLinkState } from './_erpLinkState';
 import { runFullSweep } from './_sweepHelpers';
+import { orgToday } from '../support/jobJourney';
 import { assertLocalBenchUrl } from './_benchGuard';
 import { laneIncomplete } from './_laneSettings';
 
@@ -206,7 +207,7 @@ test('AC-VWH-005 a bill with PPh withheld is recorded gross with VAT and withhol
     // 4. Pay the vendor the NET.
     const pe = await dispatch(payerToken, {
       id: s.peRecordId, procurementId: s.procurementId, vendorId: s.companyId, invoiceId: s.piRecordId,
-      erp_doc_kind: 'payment', paid_amount: 1090000,
+      erp_doc_kind: 'payment', paid_amount: 1090000, date: orgToday(),
       references: [{ reference_doctype: 'Purchase Invoice', reference_name: piName, allocated_amount: 1090000 }],
     });
     expect(pe.status, `PE dispatch failed: ${pe.body.message}`).toBe(200);

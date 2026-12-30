@@ -18,6 +18,7 @@ import { test, expect } from '@playwright/test';
 import { createClient } from '@supabase/supabase-js';
 import { SAR_CURRENCY, signInAdmin, signInApprover, dispatchCreateRevenue, dispatchTransitionRevenue } from './_sarHelpers';
 import { assertLocalBenchUrl } from './_benchGuard';
+import { benchDelete, benchGet, benchPost } from './_budHelpers';
 import { captureErpLink, restoreErpLink } from './_erpLinkState';
 
 const FUNCTIONS_URL = process.env.SUPABASE_FUNCTIONS_URL ?? '';
@@ -100,7 +101,18 @@ test.describe('AC-SAR-071: require_project_on_si=false allows null projectId -> 
     const { error: currencyErr } = await admin.from('organizations').update({ default_currency: SAR_CURRENCY }).eq('id', ORG_ID);
     if (currencyErr) throw new Error(`seed org currency failed: ${currencyErr.message}`);
 
+    let ownTaxTemplate: string | null = null;
     try {
+      // An invoice without a project is taxable (OD-TAX-4: default on), so ERPNext needs a default sales tax template.
+      const templateFilter = encodeURIComponent(JSON.stringify([['company', '=', 'PMO Smoke Co'], ['is_default', '=', 1], ['disabled', '=', 0]]));
+      const defaults = await benchGet<Array<{ name: string }>>(`/api/resource/Sales%20Taxes%20and%20Charges%20Template?filters=${templateFilter}`);
+      if (!defaults.length) {
+        ownTaxTemplate = (await benchPost<{ name: string }>('Sales Taxes and Charges Template', {
+          title: `SAR071 ${suffix}`, company: 'PMO Smoke Co', is_default: 1,
+          taxes: [{ charge_type: 'On Net Total', account_head: 'Progress Billing VAT - PSC', description: 'PPN 12%', rate: 12 }],
+        })).name;
+      }
+
       const siRecordId = crypto.randomUUID();
       const idempotencyKey = crypto.randomUUID();
 
@@ -180,7 +192,8 @@ test.describe('AC-SAR-071: require_project_on_si=false allows null projectId -> 
         .maybeSingle();
       expect(siRowErr).toBeNull();
       expect(siRow).toMatchObject({ si_number: siName, project_id: null, amount: 75000, status: 'Unpaid', erp_docstatus: 1 });
-      expect(siRow?.erp_outstanding_amount).toBe(75000);
+      expect(Number(siRow?.tax_amount), 'the invoice carries VAT').toBeGreaterThan(0);
+      expect(Number(siRow?.erp_outstanding_amount), 'the client owes the net amount and the VAT').toBe(75000 + Number(siRow?.tax_amount));
 
       // 2) ERP-side SI has no project field set (or null)
       if (ERPNEXT_ADMIN_KEY && ERPNEXT_ADMIN_SECRET) {
@@ -218,6 +231,7 @@ test.describe('AC-SAR-071: require_project_on_si=false allows null projectId -> 
       await admin.from('companies').delete().eq('id', companyId);
       await admin.from('external_command_outbox').delete().eq('org_id', ORG_ID).eq('domain', 'revenue');
       await restoreErpLink(admin, priorLink);
+      if (ownTaxTemplate) await benchDelete('Sales Taxes and Charges Template', ownTaxTemplate);
     }
   });
 });
