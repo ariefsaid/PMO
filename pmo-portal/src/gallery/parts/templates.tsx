@@ -24,6 +24,7 @@ import { RecordActionZone } from '@/src/components/templates/RecordActionZone';
 import { RecordHeader, RecordHeaderIcon } from '@/src/components/templates/RecordHeader';
 import { RecordHolderLine } from '@/src/components/templates/RecordHolderLine';
 import { RecordMenu } from '@/src/components/templates/RecordMenu';
+import { RecordPageState } from '@/src/components/templates/RecordPageState';
 import { RecordSectionPicker } from '@/src/components/templates/RecordSectionPicker';
 import { RecordShell, RecordShellSkeleton } from '@/src/components/templates/RecordShell';
 import { SettingsContentFrame } from '@/src/components/templates/SettingsContentFrame';
@@ -111,6 +112,11 @@ export const templateParts: GalleryPart[] = [
     { state: 'long', draw: (s) => <RecordHolderLine holder={s.w.person} next={s.long} whoCanAct={s.long} /> },
   ] },
   { id: 'templates/RecordMenu', states: [{ state: 'opens', draw: (s) => <Row><RecordMenu items={menuItems(s)} ariaLabel={s.w.open} /><RecordMenu items={menuItems(s)} ariaLabel={s.w.view} label={s.w.view} side="top" /></Row> }] },
+  { id: 'templates/RecordPageState', states: [
+    { state: 'loading', draw: (s) => <RecordPageState read={{ isPending: true, isError: false, refetch: s.noop }} backLabel={s.w.item} onBack={s.noop} error={{ title: s.long }} /> },
+    { state: 'error', draw: (s) => <RecordPageState read={{ isPending: false, isError: true, refetch: s.noop }} backLabel={s.w.item} onBack={s.noop} error={{ title: s.long, sub: s.long }} /> },
+    { state: 'empty', draw: (s) => <RecordPageState read={{ isPending: false, isError: false, refetch: s.noop }} backLabel={s.w.item} onBack={s.noop} error={{ title: s.long }} notFound={{ icon: 'folder', title: s.w.emptyTitle, sub: s.long }} /> },
+  ] },
   { id: 'templates/RecordSectionPicker', states: [{ state: 'opens', draw: (s) => <Hold<string> start="c">{(value, set) => <RecordSectionPicker items={tabItems(s)} value={value} onChange={set} title={s.w.item} position={(index, total) => `${index} / ${total}`} />}</Hold> }] },
   { id: 'templates/RecordShell', states: [
     { state: 'long', draw: (s) => <Hold<string> start="a">{(value, set) => <RecordShell trail={[{ label: s.w.item, href: '/component-gallery' }, { label: s.w.itemA }]} header={(variant) => header(s, variant)} items={tabItems(s)} value={value} onChange={set} ariaLabel={s.w.view} idBase="gallery-record" sidePanel={<Card><CardPad>{s.w.note}</CardPad></Card>}><Card><CardPad>{s.long}</CardPad></Card></RecordShell>}</Hold> },
