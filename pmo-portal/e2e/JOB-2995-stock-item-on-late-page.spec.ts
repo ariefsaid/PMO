@@ -2,19 +2,29 @@
 // #2995: a storekeeper finds an item that stands on a late page of the stock list by its tag, opens it, goes Back and stands on the same page.
 // The below-level view, which is also one server page now, still lists a material that was never stocked.
 import { test, expect } from '@playwright/test';
+import { createClient } from '@supabase/supabase-js';
 import { need, ok, serviceClient, uniq } from './support/jobFixtures';
-import { createJobRoleUser, removeJobOrganization } from './support/jobRoleUser';
+import { jobRoleUser } from './support/jobRole';
+import { removeJobOrganization } from './support/jobRoleUser';
 import { addBuilderFilter } from './support/filter-builder';
 
 test.setTimeout(150_000);
 
 const db = serviceClient('JOB-2995');
 let orgId = '';
-let keeper: Awaited<ReturnType<typeof createJobRoleUser>> | undefined;
+let keeper: Awaited<ReturnType<typeof jobRoleUser>> | undefined;
+let manager: Awaited<ReturnType<typeof jobRoleUser>> | undefined;
+
+const sessionOf = async (user: { email: string; password: string }) => {
+  const session = createClient(process.env.SUPABASE_URL as string, process.env.VITE_SUPABASE_ANON_KEY as string, { auth: { persistSession: false } });
+  ok('sign in', await session.auth.signInWithPassword({ email: user.email, password: user.password }));
+  return session;
+};
 
 test.beforeAll(async () => {
   orgId = need('organisation', await db.from('organizations').insert({ name: `Late page ${uniq()}`, default_currency: 'IDR', default_timezone: 'Asia/Jakarta', built_in_roles_enabled: true }).select('id').single()).id;
-  keeper = await createJobRoleUser(db, orgId, 'storekeeper');
+  keeper = await jobRoleUser({ service: db, org: orgId, jobRole: 'storekeeper' });
+  manager = await jobRoleUser({ service: db, org: orgId, jobRole: 'project_manager' });
   const own = { org_id: orgId };
   const unit = need('unit', await db.from('stock_units').insert({ ...own, code: 'pc', name: 'Piece', whole_only: true }).select('id').single());
   const tag = need('tag', await db.from('stock_tags').insert({ ...own, name: 'Client supplied' }).select('id').single());
@@ -24,12 +34,17 @@ test.beforeAll(async () => {
   const items = need('items', await db.from('stock_items').insert(Array.from({ length: 61 }, (_, i) => ({
     ...own, code: `VALVE-${i + 1}`, name: `Valve number ${i + 1}`, unit_id: unit.id, tag_id: i >= 30 && i < 60 ? tag.id : null,
   }))).select('id, code')) as { id: string; code: string }[];
-  ok('balances', await db.from('stock_balances').insert(items.filter((x) => x.code !== 'VALVE-61').map((x) => ({ ...own, item_id: x.id, warehouse_id: store.id, qty_on_hand: 5, value_on_hand: 50 }))));
-  ok('level', await db.from('stock_reorder_levels').insert({ ...own, item_id: items.find((x) => x.code === 'VALVE-61')!.id, warehouse_id: store.id, reorder_level: 4, set_by: keeper.id }));
+  // Balances and levels are written only by the stock functions: the storekeeper receives the goods, a project manager sets the level.
+  ok('receive', await (await sessionOf(keeper)).rpc('create_stock_document', {
+    p_header: { kind: 'receive', warehouse_id: store.id }, p_post: true, p_client_request_id: crypto.randomUUID(),
+    p_lines: items.filter((x) => x.code !== 'VALVE-61').map((x) => ({ item_id: x.id, quantity: '5', unit_cost: '10' })),
+  }));
+  ok('level', await (await sessionOf(manager)).rpc('set_stock_reorder_level', { p_warehouse_id: store.id, p_item_id: items.find((x) => x.code === 'VALVE-61')!.id, p_level: 4, p_quantity: null }));
 });
 
 test.afterAll(async () => {
-  await keeper?.remove();
+  await keeper?.cleanup();
+  await manager?.cleanup();
   if (orgId) removeJobOrganization(orgId);
 });
 
