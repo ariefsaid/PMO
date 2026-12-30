@@ -685,7 +685,6 @@ export async function recordBudgetPushFailure(args: {
         org_id: orgId,
         budget_version_id: versionId,
         fiscal_year: fiscalYear,
-        to_fiscal_year: (command.record as { to_fiscal_year?: unknown }).to_fiscal_year ?? null,
         push_state: outcome.pushState,
         push_error: pushError,
         ...(typeof witnessActivatedAt === 'string' && witnessActivatedAt !== ''
@@ -698,6 +697,8 @@ export async function recordBudgetPushFailure(args: {
             }
           : {}),
       };
+      // Only the account table has a range column (0578). The per-year table refuses a row that names one.
+      const toFiscalYear = (command.record as { to_fiscal_year?: unknown }).to_fiscal_year ?? null;
       const accountRecord = command.record as { outbox_identity?: unknown; erp_account?: unknown; budget_intent?: unknown };
       const accountIdentity = typeof accountRecord.outbox_identity === 'string'
         ? parseBudgetIdentity(accountRecord.outbox_identity)
@@ -705,13 +706,14 @@ export async function recordBudgetPushFailure(args: {
       if (accountIdentity?.erpAccount) {
         const { error } = await serviceClient.from('budget_version_account_erp_mirror').upsert({
           ...failureRow,
+          to_fiscal_year: toFiscalYear,
           erp_account: accountIdentity.erpAccount,
           budget_intent: accountRecord.budget_intent === 'remove' ? 'remove' : 'ensure',
         }, { onConflict: 'org_id,budget_version_id,fiscal_year,to_fiscal_year,erp_account' });
         if (error) throw error;
       } else if (budgetVersionMajor === 16) {
         const { error } = await serviceClient.from('budget_version_account_erp_mirror').upsert({
-          ...failureRow, erp_account: '', budget_intent: 'ensure', created_at: new Date().toISOString(),
+          ...failureRow, to_fiscal_year: toFiscalYear, erp_account: '', budget_intent: 'ensure', created_at: new Date().toISOString(),
         }, { onConflict: 'org_id,budget_version_id,fiscal_year,to_fiscal_year,erp_account' });
         if (error) throw error;
       } else {
