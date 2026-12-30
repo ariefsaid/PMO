@@ -56,6 +56,12 @@ for marker, value, expected in [
     if text.count(marker) != expected:
         raise SystemExit('unexpected marker count: ' + marker)
     text = text.replace(marker, value)
+# The down files refuse at once when anything holds their tables. In this proof the holder is PostgreSQL's own table cleanup
+# after the big test run, so wait for it, at most a minute.
+text, waits = re.subn(r'(?im)^(lock table .*?) nowait;', r'\1;', text)
+if not waits:
+    raise SystemExit('no lock statement found')
+text = text.replace('begin;\n', "begin;\nset local lock_timeout = '60s';\n", 1)
 Path(sys.argv[1]).write_text(text)
 PY
 supabase test db "$test_file"
