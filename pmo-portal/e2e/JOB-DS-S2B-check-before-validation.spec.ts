@@ -498,7 +498,7 @@ for (const how of ['stepOff', 'withdrawn'] as const) {
       await page.evaluate(() => { window.dispatchEvent(new Event('focus')); document.dispatchEvent(new Event('visibilitychange')); });
       const notice = page.getByTestId('dsr-lost-check');
       // The page learns of it when it reads the report again. If it has not by itself, the checker's next press does.
-      if (!(await notice.isVisible({ timeout: 5_000 }).catch(() => false))) await page.getByRole('button', { name: 'Mark as checked' }).click();
+      if (!(await expect(notice).toBeVisible({ timeout: 5_000 }).then(() => true, () => false))) await page.getByRole('button', { name: 'Mark as checked' }).click();
       await expect(notice).toBeVisible({ timeout: 20_000 });
       await expect(notice).toContainText('The paper form says 34 m');
       await notice.getByRole('button', { name: 'Copy' }).click();
