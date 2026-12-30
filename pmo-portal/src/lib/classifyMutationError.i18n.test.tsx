@@ -41,6 +41,24 @@ describe('classifyMutationError in Indonesian (#3878)', () => {
     expect(classify(err)).toMatchObject({ classification, headline, detail });
   });
 
+  it.each([
+    ['a purchase rule', new AppError('server text', '23514', 'gate_request_before_order'), 'Organisasi Anda mewajibkan permintaan pembelian sebelum pesanan.'],
+    ['a purchase with journal lines', new AppError('server text', '23514', 'purchase-move-has-journal-lines'), id.mutationError.purchaseHasJournalLines],
+    ['a stale record', new AppError('timesheet entry changed; reload the week', '40001'), id.mutationError.staleDetail],
+    ['the Billing Officer limit', new AppError('server text', '42501', 'billing-officer-steps-only'), id.mutationError.billingOfficerSteps],
+    ['a receipt amount', new AppError('server text', 'receipt-amount-invalid', 'receipt-amount-invalid'), id.mutationError.receiptAmount],
+  ])('#2745 %s reads by its code, whatever the database says', (_name, err, detail) => {
+    expect(classify(err).detail).toBe(detail);
+    expect(classify(err).rawDetail).not.toBe(detail);
+  });
+
+  it('#2745 a headline that already states the named refusal stands alone', () => {
+    const overrides = { 'invoice-has-receipts': 'Batalkan pembayaran faktur ini dulu' };
+    expect(classifyMutationError(new AppError('server text', 'invoice-has-receipts', 'invoice-has-receipts'), overrides, { suppressCapture: true }))
+      .toMatchObject({ headline: overrides['invoice-has-receipts'], detail: '' });
+    expect(classifyMutationError(new AppError('ERP text', 'commit-rejected'), { 'commit-rejected': 'Ditolak' }, { suppressCapture: true }).detail).toBe('ERP text');
+  });
+
   it('callers still recognise the general headline, and a known reason stands alone', () => {
     expect(isGenericHeadline(classify({ message: 'x' }).headline)).toBe(true);
     expect(isGenericHeadline(classify(new AppError('x', 'P0001')).headline)).toBe(false);

@@ -10,6 +10,7 @@ import { findToastAnnouncement } from '@/src/components/ui/__tests__/toastTestQu
 import { findPageAnnouncement } from '@/src/components/ui/__tests__/announcementTestQueries';
 import { optionNames, pickOption } from '@/src/test/pickCombobox';
 import { ImpersonationProvider } from '@/src/auth/impersonation';
+import { AppError } from '@/src/lib/appError';
 import Timesheets from './Timesheets';
 
 // ── Clock-pin (date-drift fix) ───────────────────────────────────────────────
@@ -749,6 +750,17 @@ describe('timesheet-entry: delete row confirm (Task 18)', () => {
     expect(arg.entryIds).toContain('ed1');
     // Row removed from the grid.
     expect(screen.queryByLabelText('Innovate Corp HQ Fit-Out, Mon hours')).toBeNull();
+  });
+
+  it('#2745: a refused delete says why in the words of the app, not of the database', async () => {
+    tsState.data = currentDraftSheet() as unknown as TimesheetWithEntries[];
+    tsState.isPending = false; tsState.isError = false;
+    renderPage();
+    await userEvent.click(screen.getByRole('button', { name: /delete .* row/i }));
+    await userEvent.click(within(screen.getByRole('alertdialog')).getByRole('button', { name: /delete row/i }));
+    act(() => deleteRowMutate.mock.calls[0][1].onError(new AppError('server text', '40001')));
+    expect(await screen.findByText(/changed since you opened it/)).toBeInTheDocument();
+    expect(screen.queryByText('server text')).toBeNull();
   });
 
   it('AC-TSE-015: cancelling delete keeps the row and issues no delete write', async () => {

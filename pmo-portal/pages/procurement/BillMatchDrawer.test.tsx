@@ -94,6 +94,20 @@ describe('BillMatchDrawer (#2622)', () => {
     expect(await within(confirm).findByText(/A different Admin or Finance user approves its exception/)).toBeVisible();
   });
 
+  it.each([
+    ['three-way-match-own-purchase', 'You raised this purchase. A different Admin or Finance user approves its bill exception.'],
+    ['three-way-match-not-rental', 'An equipment manager approves exceptions on rental purchases only. Ask an Admin or Finance user.'],
+  ])('#2745 the %s refusal is said in the words of the app', async (code, words) => {
+    const { AppError } = await import('@/src/lib/appError');
+    h.approve.mockRejectedValue(new AppError('server text', code));
+    const user = setup();
+    await user.click(screen.getByRole('button', { name: 'Approve exception' }));
+    const confirm = screen.getByRole('dialog', { name: /Approve an exception/ });
+    await user.type(within(confirm).getByLabelText(/Reason/), 'ok');
+    await user.click(within(confirm).getByRole('button', { name: 'Approve exception' }));
+    expect(await within(confirm).findByText(words)).toBeVisible();
+  });
+
   it('AC-TWM-015 a Project Manager or an Executive reads the match but is offered no approval', () => {
     for (const role of ['Project Manager', 'Executive']) {
       h.role = role;

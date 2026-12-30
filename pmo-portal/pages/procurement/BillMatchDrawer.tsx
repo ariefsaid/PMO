@@ -62,6 +62,8 @@ export const BillMatchDrawer: React.FC<BillMatchDrawerProps> = ({ invoiceId, bil
   const refusals: Record<string, string> = {
     'three-way-match-own-bill': t('procurement:threeWayMatch.refusal.ownBill', 'You recorded this bill or its lines. A different Admin or Finance user approves its exception.'),
     'three-way-match-author-unknown': t('procurement:threeWayMatch.refusal.authorUnknown', "This bill's author is not recorded, so no exception can be approved."),
+    'three-way-match-own-purchase': t('procurement:threeWayMatch.refusal.ownPurchase', 'You raised this purchase. A different Admin or Finance user approves its bill exception.'),
+    'three-way-match-not-rental': t('procurement:threeWayMatch.refusal.notRental', 'An equipment manager approves exceptions on rental purchases only. Ask an Admin or Finance user.'),
     '23505': t('procurement:threeWayMatch.refusal.alreadyApproved', 'An exception was already approved for this bill.'),
     MH002: t('procurement:threeWayMatch.refusal.notHeld', 'This bill is not held, so there is nothing to approve.'),
     '22023': t('procurement:threeWayMatch.refusal.reason', 'Give a reason of up to 1,000 characters.'),
