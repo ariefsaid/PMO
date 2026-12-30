@@ -173,8 +173,8 @@ select is(left(pg_temp.err('a7', $$select get_management_pack()$$), 5), '42501',
 -- scope: the new gate is called by exactly three functions and by no row policy; the old gate has no new arm
 select is((select array_agg(p.proname::text order by p.proname) from pg_proc p
             where p.pronamespace = 'public'::regnamespace and p.prosrc like '%dsr_may_see_daily_revenue%'),
-  array['dsr_report_revenue', 'dsr_validation_queue', 'work_order_validated_revenue'],
-  'REQ-25 only the report revenue, the queue mask and the work order figure ask the new gate');
+  array['daily_sales_page', 'daily_sales_totals', 'dsr_report_revenue', 'dsr_validation_queue', 'work_order_validated_revenue'],
+  'REQ-25 only the report revenue, the queue mask, the work order figure and the two daily sales reads (3189) ask the new gate');
 select is((select count(*)::int from pg_policies where qual like '%dsr_may_see_daily_revenue%' or with_check like '%dsr_may_see_daily_revenue%'), 0,
   'REQ-25 no row policy asks the new gate');
 select is((select prosrc like '%operational_manager%' from pg_proc where oid = 'public.dsr_may_see_revenue(uuid)'::regprocedure), false,
