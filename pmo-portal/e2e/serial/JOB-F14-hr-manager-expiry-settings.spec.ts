@@ -58,9 +58,11 @@ test('JOB-F14 HR manager configures expiry recipients and warning days and the d
     const daysInput = section.locator('#document-warning-days');
     await daysInput.fill(nextDaysText);
     daysTouched = true;
+    // The "Changes saved" of step 1 can still be on screen, so wait for this save's own answer.
+    const daysSaved = page.waitForResponse((r) => r.url().includes('/rest/v1/rpc/set_document_warning_days') && r.request().method() === 'POST');
     await page.getByRole('button', { name: 'Save changes' }).click();
+    expect((await daysSaved).ok(), 'the warning days are saved').toBe(true);
     await expect(visibleToast(page, 'Changes saved')).toBeVisible({ timeout: 15_000 });
-    daysTouched = true;
 
     // 3. Seed a worker managed by the Construction Manager with that document expiring in targetDay days, then run warnings.
     typeId = need('created type', await svc.from('document_types').select('id').eq('org_id', ORG_ID).eq('name', typeName).single()).id;
