@@ -1,0 +1,12 @@
+{
+  "definer_functions": [
+    "dsr_may_check(uuid)",
+    "dsr_check_possible(uuid)",
+    "dsr_item_label(uuid)",
+    "dsr_check_step_on(uuid)",
+    "dsr_save_check(uuid,timestamp with time zone,jsonb)",
+    "dsr_mark_checked(uuid,timestamp with time zone,text)",
+    "get_daily_report_steps()",
+    "set_daily_report_steps(boolean,text[],text[],boolean)"
+  ]
+}
