@@ -1,6 +1,6 @@
 // @e2e-isolation: self-isolated — unique invite email (Date.now()), admin invites Engineer, edge fn called + profiles row created; skips unless SUPABASE_FUNCTIONS_URL is set (edge runtime is disabled in config.toml).
 import { test, expect, type Page } from '@playwright/test';
-import { signIn } from './helpers';
+import { pickComboboxOption, signIn } from './helpers';
 
 /**
  * AC-INV-001  Administration › Users › Invite — real cross-stack journey (ops-admin-surface S7
@@ -82,7 +82,10 @@ const EDGE_RUNTIME_SERVED = Boolean(process.env.SUPABASE_FUNCTIONS_URL);
     // Fill the fresh email + pick the Engineer role, then arm the network oracle BEFORE submit.
     await inviteDialog.getByLabel(/full name/i).fill('E2E Invited Engineer');
     await inviteDialog.getByLabel(/email/i).fill(email);
-    await inviteDialog.getByLabel(/role/i).selectOption('Engineer');
+    // The seed org has the built-in role set on, so the invite asks the job role; the access level follows from it.
+    const jobRole = inviteDialog.getByRole('combobox', { name: /job role/i });
+    if (await jobRole.count()) await pickComboboxOption(inviteDialog, page, /job role/i, /^Engineer/, 'Engineer');
+    else await inviteDialog.getByLabel(/access level/i).selectOption('Engineer');
 
     // GOAL ORACLE 1 — the admin-invite-user edge fn is invoked with the email (OBSERVED, not stubbed:
     // the route handler lets the real call continue so the profiles row is actually created). We

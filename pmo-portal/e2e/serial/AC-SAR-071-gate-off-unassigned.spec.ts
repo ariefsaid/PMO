@@ -16,8 +16,9 @@
  */
 import { test, expect } from '@playwright/test';
 import { createClient } from '@supabase/supabase-js';
-import { signInAdmin, signInApprover, dispatchCreateRevenue, dispatchTransitionRevenue } from './_sarHelpers';
+import { SAR_CURRENCY, signInAdmin, signInApprover, dispatchCreateRevenue, dispatchTransitionRevenue } from './_sarHelpers';
 import { assertLocalBenchUrl } from './_benchGuard';
+import { captureErpLink, restoreErpLink } from './_erpLinkState';
 
 const FUNCTIONS_URL = process.env.SUPABASE_FUNCTIONS_URL ?? '';
 const AUTH_URL = process.env.SUPABASE_URL ?? process.env.VITE_SUPABASE_URL ?? FUNCTIONS_URL;
@@ -43,6 +44,8 @@ test.describe('AC-SAR-071: require_project_on_si=false allows null projectId -> 
     const authorToken = await signInAdmin(AUTH_URL, ANON_KEY);
     const approverToken = await signInApprover(AUTH_URL, ANON_KEY);
     const suffix = `sar071-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+
+    const priorLink = await captureErpLink(admin);
 
     // Seed a Client company + external_refs + binding WITH project_map EMPTY + gate OFF
     // We don't use seedSAR because that seeds a project and sets gate ON.
@@ -92,6 +95,10 @@ test.describe('AC-SAR-071: require_project_on_si=false allows null projectId -> 
       .from('external_domain_ownership')
       .upsert({ org_id: ORG_ID, external_tier: 'erpnext', domain: 'revenue' }, { onConflict: 'org_id,external_tier,domain' });
     if (flipErr) throw new Error(`seed ownership failed: ${flipErr.message}`);
+
+    // The invoice states no project, so it takes the org's main currency; the bench company bills in IDR.
+    const { error: currencyErr } = await admin.from('organizations').update({ default_currency: SAR_CURRENCY }).eq('id', ORG_ID);
+    if (currencyErr) throw new Error(`seed org currency failed: ${currencyErr.message}`);
 
     try {
       const siRecordId = crypto.randomUUID();
@@ -203,15 +210,14 @@ test.describe('AC-SAR-071: require_project_on_si=false allows null projectId -> 
         .reduce((sum, r) => sum + Number(r.amount), 0) ?? 0;
       expect(ownUnassignedTotal).toBe(75000);
     } finally {
-      // Cleanup: un-flip + delete binding + companies + refs
-      await admin.from('external_domain_ownership').delete().eq('org_id', ORG_ID).eq('external_tier', 'erpnext').eq('domain', 'revenue');
-      await admin.from('external_org_bindings').delete().eq('org_id', ORG_ID).eq('external_tier', 'erpnext');
+      // Cleanup: this journey's records, then the org's link and currency as found
       await admin.from('sales_invoices').delete().eq('org_id', ORG_ID);
       await admin.from('incoming_payments').delete().eq('org_id', ORG_ID);
       await admin.from('external_refs').delete().eq('org_id', ORG_ID).eq('domain', 'revenue');
       await admin.from('external_refs').delete().eq('org_id', ORG_ID).eq('domain', 'companies').eq('pmo_record_id', companyId);
       await admin.from('companies').delete().eq('id', companyId);
       await admin.from('external_command_outbox').delete().eq('org_id', ORG_ID).eq('domain', 'revenue');
+      await restoreErpLink(admin, priorLink);
     }
   });
 });
