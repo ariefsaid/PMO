@@ -161,7 +161,11 @@ test.describe('AC-SAR-071: require_project_on_si=false allows null projectId -> 
         .eq('id', siRecordId)
         .maybeSingle();
       expect(siRowErr1).toBeNull();
-      expect(siRowAfterCreate).toMatchObject({ si_number: siName, project_id: null, amount: 75000, status: 'Draft', erp_docstatus: 0 });
+      expect(siRowAfterCreate).toMatchObject({ si_number: siName, project_id: null, status: 'Draft', erp_docstatus: 0 });
+      const tax = Number(siRowAfterCreate?.tax_amount);
+      const gross = Number(siRowAfterCreate?.amount);
+      expect(tax, 'the invoice carries VAT').toBeGreaterThan(0);
+      expect(gross, 'PMO records the net amount and the VAT').toBe(75000 + tax);
 
       // ── SUBMIT the SI (approver submits — SoD: approver ≠ author) ──
       const submitRes = await dispatchTransitionRevenue(
@@ -191,9 +195,8 @@ test.describe('AC-SAR-071: require_project_on_si=false allows null projectId -> 
         .eq('id', siRecordId)
         .maybeSingle();
       expect(siRowErr).toBeNull();
-      expect(siRow).toMatchObject({ si_number: siName, project_id: null, amount: 75000, status: 'Unpaid', erp_docstatus: 1 });
-      expect(Number(siRow?.tax_amount), 'the invoice carries VAT').toBeGreaterThan(0);
-      expect(Number(siRow?.erp_outstanding_amount), 'the client owes the net amount and the VAT').toBe(75000 + Number(siRow?.tax_amount));
+      expect(siRow).toMatchObject({ si_number: siName, project_id: null, amount: gross, status: 'Unpaid', erp_docstatus: 1 });
+      expect(Number(siRow?.erp_outstanding_amount), 'the client owes the net amount and the VAT').toBe(gross);
 
       // 2) ERP-side SI has no project field set (or null)
       if (ERPNEXT_ADMIN_KEY && ERPNEXT_ADMIN_SECRET) {
@@ -212,7 +215,7 @@ test.describe('AC-SAR-071: require_project_on_si=false allows null projectId -> 
       // broad org-wide project_id-null sum) hardens against a sibling serial spec leaking a
       // project_id-null mirror row into the shared org (e.g. AC-SAR-043 if its cleanup never ran),
       // which would otherwise inflate the Unassigned total. The goal-oracle stays intact: this null-
-      // project SI rolls up under Unassigned (project_id=NULL, amount 75000).
+      // project SI rolls up under Unassigned (project_id=NULL, its full amount).
       const { data: ownRows } = await admin
         .from('sales_invoices')
         .select('project_id, amount')
@@ -221,7 +224,7 @@ test.describe('AC-SAR-071: require_project_on_si=false allows null projectId -> 
       const ownUnassignedTotal = ownRows
         ?.filter(r => r.project_id === null)
         .reduce((sum, r) => sum + Number(r.amount), 0) ?? 0;
-      expect(ownUnassignedTotal).toBe(75000);
+      expect(ownUnassignedTotal).toBe(gross);
     } finally {
       // Cleanup: this journey's records, then the org's link and currency as found
       await admin.from('sales_invoices').delete().eq('org_id', ORG_ID);

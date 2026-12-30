@@ -176,7 +176,7 @@ test.describe('AC-ENA-023b: PE cancel through the real served adapter-dispatch b
         body: JSON.stringify({
           domain: 'procurement',
           operation: 'transition',
-          record: { id: seeded.peRecordId, erp_doc_kind: 'payment', externalRecordId: peName, verb: 'cancel' },
+          record: { id: seeded.peRecordId, procurementId: seeded.procurementId, erp_doc_kind: 'payment', externalRecordId: peName, verb: 'cancel' },
           idempotencyKey: crypto.randomUUID(),
         }),
       });
