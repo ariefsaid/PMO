@@ -44,7 +44,7 @@ vi.mock('@/src/hooks/useTimesheetApproval', () => ({
 vi.mock('@/src/hooks/useProcurements', () => ({
   useProcurements: () => state.procurements,
 }));
-vi.mock('@/src/hooks/useMyTasks', () => ({ useMyTasks: () => state.myTasks }));
+vi.mock('@/src/hooks/useMyTasks', async () => { const { mockHomeTasks } = await import('@/src/test/homeTasks'); return { useHomeTasks: () => mockHomeTasks(state.myTasks, '2026-11-08', state.projectTasks.data) }; });
 vi.mock('@/src/hooks/useOrgToday', () => ({ useOrgToday: () => '2026-11-08' }));
 vi.mock('@/src/hooks/useFxOrgDay', () => ({ useFxOrgDay: () => state.orgDay }));
 vi.mock('@/src/components/dashboard/restructure/useNeedsYou', () => ({

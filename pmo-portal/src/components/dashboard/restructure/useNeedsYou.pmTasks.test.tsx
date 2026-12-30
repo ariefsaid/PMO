@@ -1,5 +1,5 @@
 /**
- * #1741 N+1: the PM dashboard counts overdue tasks with ONE batched read across the PM's projects,
+ * #1741, #2970: the PM dashboard takes the overdue tasks of the PM's projects from ONE read that the database counts,
  * not one task-list read per project. Counts per project stay identical.
  */
 import React from 'react';
@@ -10,13 +10,10 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 const h = vi.hoisted(() => ({
   readHomeNeeds: vi.fn(),
   list: vi.fn(() => Promise.resolve([])),
-  listDueRows: vi.fn((_ids: readonly string[]) => Promise.resolve([
-    { project_id: 'p1', status: 'In Progress', end_date: '2026-10-01' },
-    { project_id: 'p1', status: 'Done', end_date: '2026-10-01' },
-    { project_id: 'p1', status: 'To Do', end_date: '2026-12-01' },
-    { project_id: 'p2', status: 'To Do', end_date: '2026-10-26' },
-    { project_id: 'p2', status: 'To Do', end_date: null },
-  ])),
+  listDueRows: vi.fn(() => Promise.resolve([])),
+  listByAssignee: vi.fn(() => Promise.resolve([])),
+  // What my_home_tasks answers: p1 and p2 have one late task each. p3 has none, and p9 is not in this person's project list.
+  myHome: vi.fn(() => Promise.resolve({ today: '2026-10-27', late: 0, dueToday: 0, rows: [], next: [], lateByProject: { p1: 1, p2: 1, p9: 4 } })),
 }));
 
 vi.mock('@/src/auth/useAuth', () => ({ useAuth: () => ({ currentUser: { id: 'pm-1', org_id: 'org-1' }, role: 'Project Manager' }) }));
@@ -28,8 +25,8 @@ vi.mock('@/src/hooks/useWorkOrderBilling', () => ({
 vi.mock('@/src/hooks/useInvoicesAwaitingViewer', () => ({
   useInvoicesAwaitingViewer: () => ({ rows: [], isPending: false, isError: false, refetch: vi.fn() }),
 }));
-vi.mock('@/src/hooks/useMyTasks', () => ({ useMyTasks: () => ({ data: [], isPending: false, isError: false, refetch: vi.fn() }) }));
 vi.mock('@/src/hooks/useTimesheets', () => ({ useTimesheets: () => ({ data: [], isPending: false, isError: false, refetch: vi.fn() }) }));
+vi.mock('@/src/hooks/useOrgToday', () => ({ useOrgToday: () => '2026-10-27', orgDayNow: () => '2026-10-27' }));
 vi.mock('@/src/hooks/useFxOrgDay', () => ({ useFxOrgDay: () => ({ day: '2026-10-27', isPending: false, isError: false, retry: vi.fn() }) }));
 vi.mock('@/src/hooks/useProjectBudgetPositions', () => ({
   useProjectBudgetPositions: (ids: string[]) => ({ data: {}, isPending: ids.length === 0, isError: false, fetchStatus: 'idle', refetch: vi.fn() }),
@@ -47,7 +44,7 @@ vi.mock('@/src/lib/repositories', () => ({
     fxRates: { context: () => Promise.resolve({ currency: 'USD', timezone: 'UTC' }) },
     revenue: { listInvoices: () => Promise.resolve([]), listOverdueInvoiceFacts: () => Promise.resolve([]) },
     expenseClaim: { list: () => Promise.resolve({ rows: [] }), routes: () => Promise.resolve([]) },
-    task: { list: h.list, listDueRows: h.listDueRows },
+    task: { list: h.list, listDueRows: h.listDueRows, listByAssignee: h.listByAssignee, myHome: h.myHome },
   },
 }));
 
@@ -56,16 +53,9 @@ import { homeNeedsSnapshot } from "@/src/test/homeNeedsSnapshot";
 import { useNeedsYou } from './useNeedsYou';
 
 describe('PM overdue-task counts (#1741)', () => {
-  it('reads every project\'s tasks in one batched call and keeps the per-project counts', async () => {
+  it('takes every project\'s late count from the one task read of the home', async () => {
     h.readHomeNeeds.mockResolvedValue(homeNeedsSnapshot({
       pmProjects: ["p1", "p2", "p3"].map((id) => ({ id, status: "In Progress" })),
-      projectTasks: [
-        { project_id: "p1", status: "In Progress", end_date: "2026-10-01" },
-        { project_id: "p1", status: "Done", end_date: "2026-10-01" },
-        { project_id: "p1", status: "To Do", end_date: "2026-12-01" },
-        { project_id: "p2", status: "To Do", end_date: "2026-10-26" },
-        { project_id: "p2", status: "To Do", end_date: null },
-      ],
     }));
     const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
     const wrapper = ({ children }: { children: React.ReactNode }) => React.createElement(QueryClientProvider, { client }, children);
@@ -75,6 +65,9 @@ describe('PM overdue-task counts (#1741)', () => {
     await waitFor(() => expect(result.current.isPending).toBe(false));
     expect(h.list).not.toHaveBeenCalled();
     expect(h.listDueRows).not.toHaveBeenCalled();
+    expect(h.listByAssignee).not.toHaveBeenCalled();
+    expect(h.myHome).toHaveBeenCalledTimes(1);
+    expect(result.current.areaItems.find((item) => item.id === 'overdue-project-tasks')?.count).toBe(2);
     expect(h.readHomeNeeds.mock.calls).toEqual([['Project Manager']]);
   });
 });
