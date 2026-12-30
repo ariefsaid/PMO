@@ -94,7 +94,7 @@ describe('#3284 the Quantity Surveyor finds, filters and exports on /site-report
     const [rows, columns, entity] = h.exportXlsx.mock.calls[0] as [unknown[], Array<{ key: string; exportValue?: (r: unknown) => unknown }>, string];
     expect(rows).toHaveLength(3); // the two on screen and the one on the next page
     expect(entity).toBe('Site reports');
-    expect(columns.map((c) => c.key)).toEqual(['workOrder', 'date', 'crew', 'author', 'status', 'waiting']);
+    expect(columns.map((c) => c.key)).toEqual(['workOrder', 'date', 'crew', 'foreman', 'author', 'status', 'waiting']);
     expect(columns[0].exportValue?.(row('a', 'submitted'))).toBe('WO a');
   });
 });

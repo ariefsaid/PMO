@@ -5,6 +5,7 @@ import { optionNames, pickOption } from '@/src/test/pickCombobox';
 import userEvent from '@testing-library/user-event';
 import { jobTap, resetJobTap } from '@/src/test/jobTap';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { MemoryRouter } from 'react-router';
 
 /** AC-SRC-007: a foreman's new report defaults to the crew they lead; any crew or none can be chosen (docs/specs/site-report-crew-link.spec.md). */
 const h = vi.hoisted(() => ({
@@ -23,6 +24,7 @@ vi.mock('@/src/lib/repositories', () => ({ repositories: {
   workOrder: { list: (id: string) => h.wo(id) },
   dailySiteReport: {
     listLinkPeople: async () => h.people,
+    listForemanChoices: async () => (h.people as Array<{ id: string; name: string }>).map((p) => ({ id: p.id, name: p.name })),
     searchWorkOrders: async ({ projectId, query, offset }: { projectId: string; query: string; offset: number }) => {
       const rows: typeof ISSUED = await h.wo(projectId, query, offset);
       const matches = rows.filter((r) => !['Closed', 'Cancelled'].includes(r.status)
@@ -52,7 +54,7 @@ const clearField = async (user: ReturnType<typeof userEvent.setup>, noun: RegExp
 const open = async () => {
   const user = userEvent.setup();
   const onCreated = vi.fn();
-  const view = render(<QueryClientProvider client={new QueryClient()}><NewSiteReportDialog onClose={vi.fn()} onCreated={onCreated} /></QueryClientProvider>);
+  const view = render(<MemoryRouter><QueryClientProvider client={new QueryClient()}><NewSiteReportDialog onClose={vi.fn()} onCreated={onCreated} /></QueryClientProvider></MemoryRouter>);
   await pickProject(user, 'p1');
   await pickOption(await readyOrder(), /WO-1/);
   return { user, onCreated, view };
@@ -117,7 +119,7 @@ describe('NewSiteReportDialog crew', () => {
 const mount = () => render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><NewSiteReportDialog onClose={vi.fn()} onCreated={vi.fn()} /></QueryClientProvider>);
 
 describe('NewSiteReportDialog crew read states', () => {
-  const view = () => render(<QueryClientProvider client={new QueryClient()}><NewSiteReportDialog onClose={vi.fn()} onCreated={vi.fn()} /></QueryClientProvider>);
+  const view = () => render(<MemoryRouter><QueryClientProvider client={new QueryClient()}><NewSiteReportDialog onClose={vi.fn()} onCreated={vi.fn()} /></QueryClientProvider></MemoryRouter>);
 
   it('while crews load the Crew picker stays and says loading', async () => {
     h.crewRead = { ...h.crewRead, data: undefined, isPending: true, isFetched: false };
@@ -154,7 +156,7 @@ describe('NewSiteReportDialog crew read states', () => {
     const v = view();
     expect(screen.getByRole('combobox', { name: /Crew/ })).not.toHaveTextContent('Own crew');
     h.crewRead = { data: h.crews, isPending: false, isError: false, isFetching: false, isFetched: true, refetch: vi.fn() };
-    v.rerender(<QueryClientProvider client={new QueryClient()}><NewSiteReportDialog onClose={vi.fn()} onCreated={vi.fn()} /></QueryClientProvider>);
+    v.rerender(<MemoryRouter><QueryClientProvider client={new QueryClient()}><NewSiteReportDialog onClose={vi.fn()} onCreated={vi.fn()} /></QueryClientProvider></MemoryRouter>);
     expect(await screen.findByRole('combobox', { name: /Crew/ })).toHaveTextContent('Own crew');
   });
 });
@@ -297,14 +299,34 @@ describe('#3570 a lost reply to Start report', () => {
     h.save = vi.fn().mockRejectedValue(Object.assign(new Error('A report exists for this date'), { code: '23505' }));
     const { user } = await open();
     await user.click(screen.getByRole('button', { name: 'Start report' }));
-    await screen.findByText('A report exists for this date');
+    await screen.findByText(/A report without a foreman already exists for/);
     expect(Object.keys(window.localStorage).filter((k) => k.includes(':new:'))).toEqual([]);
+  });
+
+  it('F2 a foreman is picked from the people list, sent with the create, and the retry id is kept apart for each foreman', async () => {
+    const { user } = await open();
+    await pickFrom(user, /Foreman/, /Roster person/);
+    await user.click(screen.getByRole('button', { name: 'Start report' }));
+    await waitFor(() => expect(h.save).toHaveBeenCalledTimes(1));
+    expect(h.save.mock.calls[0][0]).toMatchObject({ foremanPersonId: 'p1' });
+  });
+
+  it('F2 the refusal for a taken foreman names the foreman and the day and links to the first report', async () => {
+    h.save = vi.fn().mockRejectedValue(Object.assign(new Error('A report exists for this date'), { code: '23505', details: '11111111-1111-4111-8111-111111111111' }));
+    const { user } = await open();
+    await pickFrom(user, /Foreman/, /Roster person/);
+    await user.click(screen.getByRole('button', { name: 'Start report' }));
+    await screen.findByText(/Roster person already has a report for/);
+    expect(screen.getByTestId('dsr-new-existing-link')).toHaveAttribute('href', '/site-reports/11111111-1111-4111-8111-111111111111');
+    // The foreman field takes the error border, and the link has the normal link style.
+    expect(screen.getByRole('combobox', { name: /Foreman/ })).toHaveAttribute('aria-invalid', 'true');
+    expect(screen.getByTestId('dsr-new-existing-link')).not.toHaveClass('underline');
   });
 });
 
 describe('NewSiteReportDialog interruption (#3570)', () => {
   const choiceKeys = () => Object.keys(window.localStorage).filter((k) => k.includes('new-choices'));
-  const again = () => render(<QueryClientProvider client={new QueryClient()}><NewSiteReportDialog onClose={vi.fn()} onCreated={vi.fn()} /></QueryClientProvider>);
+  const again = () => render(<MemoryRouter><QueryClientProvider client={new QueryClient()}><NewSiteReportDialog onClose={vi.fn()} onCreated={vi.fn()} /></QueryClientProvider></MemoryRouter>);
   const seed = (over: Record<string, unknown> = {}, key = 'o1:u1') => window.localStorage.setItem(`pmo:dsr:v1:new-choices:${key}`, JSON.stringify({
     projectId: 'p1', project: { id: 'p1', name: 'Pipeline', short_name: null, code: null }, workOrderId: 'w1', workDate: '2026-01-01', crewId: 'c1', personId: '', savedAt: Date.now(), ...over,
   }));
@@ -380,7 +402,7 @@ describe('E13 CF-FC-1 start at the new report dialog', () => {
   beforeEach(() => resetJobTap());
 
   it('starts once when the dialog opens, and the dialog itself sends no done (the report form does)', async () => {
-    render(<QueryClientProvider client={new QueryClient()}><NewSiteReportDialog onClose={vi.fn()} onCreated={vi.fn()} /></QueryClientProvider>);
+    render(<MemoryRouter><QueryClientProvider client={new QueryClient()}><NewSiteReportDialog onClose={vi.fn()} onCreated={vi.fn()} /></QueryClientProvider></MemoryRouter>);
     expect(jobTap()).toEqual(['started:CF-FC-1']);
   });
 });

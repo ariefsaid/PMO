@@ -54,6 +54,13 @@ describe('site report form', () => {
     });
   });
 
+  it('F2 a report with a foreman sends the foreman back, clearing the picker sends null, and a form from before sends nothing', () => {
+    const named = siteReportFormFromDetail({ ...detail, report: { ...detail.report, foreman_person_id: 'f1' } });
+    expect(siteReportDraftInput(named, { id: 'r1', workOrderId: 'w1', workDate: '2026-03-10' }).foremanPersonId).toBe('f1');
+    expect(siteReportDraftInput({ ...named, foremanPersonId: '' }, { id: 'r1', workOrderId: 'w1', workDate: '2026-03-10' }).foremanPersonId).toBeNull();
+    expect('foremanPersonId' in siteReportDraftInput(siteReportFormFromDetail(detail), { id: 'r1', workOrderId: 'w1', workDate: '2026-03-10' })).toBe(false);
+  });
+
   it('flags a missing item, a non-positive quantity, out-of-range minutes and an unknown reason', () => {
     const errors = validateSiteReportForm({
       ...EMPTY_SITE_REPORT_FORM,

@@ -36,6 +36,7 @@ function makeI18n(lng: 'en' | 'id') {
 /** #1522 site report record page: what each role is offered, and what the day shows (AC-DSR-004/005/008/011/013). */
 const h = vi.hoisted(() => ({
   detail: null as unknown,
+  sameDay: [] as unknown[],
   detailPending: false,
   detailError: false,
   settingsStrict: [] as boolean[],
@@ -129,6 +130,7 @@ vi.mock('@/src/lib/repositories', () => ({ repositories: { stock: { master: {
   listUnits: async () => [{ id: 'u1', code: 'm' }],
 } }, dailySiteReport: {
   photoUrl: vi.fn(), get: (id: string) => h.getReport(id),
+  list: async () => ({ rows: h.sameDay, hasMore: false }),
   searchContractItems: (input: { workOrderId: string; query: string; offset: number }) => h.searchItems(input),
   getContractItems: (workOrderId: string, ids: readonly string[]) => h.getItems(workOrderId, ids),
 } } }));
@@ -191,7 +193,7 @@ const chooseReportAction = async (label: string) => {
 beforeEach(() => {
   h.observeDetailCache = false;
   h.detailPending = false; h.detailError = false; h.settingsStrict = []; h.pageReads.clear(); h.hoursReads = []; h.dayHoursReads = [];
-  h.revenuePending = false; h.revenueError = false; h.builtInRoleKey = null; h.supervisedWos = []; h.qsRevenue = true;
+  h.sameDay = []; h.revenuePending = false; h.revenueError = false; h.builtInRoleKey = null; h.supervisedWos = []; h.qsRevenue = true;
   h.userId = 'eng'; h.realRole = 'Engineer'; h.pm = 'pm'; h.pmName = 'Rina Wati'; h.noItems = false; h.equipment = []; h.peopleHours = '8';
   h.route = { routeKind: 'finance_admin', approvers: [] };
   h.routeError = false;
@@ -614,6 +616,43 @@ describe('site report record', () => {
     h.supervisedWos = ['w2'];
     renderPage();
     expect(screen.queryByRole('button', { name: 'Validate' })).toBeNull();
+  });
+
+  it('F2 the header names the foreman and the person who typed the report, and links to the other reports of the day', async () => {
+    h.detail = { ...make('submitted'), report: { ...(make('submitted') as DsrReportDetail).report, foreman_person_id: 'fm1' } };
+    h.userId = 'fin'; h.realRole = 'Finance';
+    h.sameDay = [
+      { id: 'r1', foreman_name: 'Budi Foreman', superseded_at: null },
+      { id: 'r9', foreman_name: 'Sari Foreman', superseded_at: null, status: 'submitted' },
+      { id: 'r8', foreman_name: null, superseded_at: null, status: 'draft' },
+      // the correction of this report and the report this one replaces are versions of this report, not other reports
+      { id: 'r2', foreman_name: 'Budi Foreman', superseded_at: null, supersedes_id: 'r1', status: 'validated' },
+    ];
+    renderPage();
+    await waitFor(() => expect(screen.getByTestId('dsr-foreman')).toHaveTextContent('Foreman Budi Foreman'));
+    expect(screen.getByTestId('dsr-typed-by')).toHaveTextContent('Typed by');
+    const others = screen.getByTestId('dsr-other-reports');
+    expect(within(others).getByRole('link', { name: 'Sari Foreman' })).toHaveAttribute('href', '/site-reports/r9');
+    expect(within(others).getByRole('link', { name: 'No foreman' })).toHaveAttribute('href', '/site-reports/r8');
+    expect(within(others).queryByRole('link', { name: 'Budi Foreman' })).toBeNull();
+    expect(others).toHaveTextContent('Sari Foreman · Waiting to validate');
+    expect(within(screen.getByTestId('record-header')).getByText("This report's revenue")).toBeInTheDocument();
+  });
+
+  it('F2 a correction lists no other reports when the only other row is the report it replaces', async () => {
+    h.detail = { ...make('validated'), report: { ...(make('validated') as DsrReportDetail).report, id: 'r2', supersedes_id: 'r1', foreman_person_id: 'fm1' } };
+    h.userId = 'fin'; h.realRole = 'Finance';
+    h.sameDay = [{ id: 'r1', foreman_name: 'Budi Foreman', superseded_at: null, status: 'validated' }, { id: 'r2', foreman_name: 'Budi Foreman', superseded_at: null, supersedes_id: 'r1', status: 'validated' }];
+    renderPage();
+    await waitFor(() => expect(screen.getByTestId('dsr-foreman')).toHaveTextContent('Budi Foreman'));
+    expect(screen.queryByTestId('dsr-other-reports')).toBeNull();
+  });
+
+  it('F2 a day with one report shows no other-reports line and no foreman line when none is named', () => {
+    h.detail = make('submitted'); h.userId = 'fin'; h.realRole = 'Finance'; h.sameDay = [{ id: 'r1', foreman_name: null, superseded_at: null }];
+    renderPage();
+    expect(screen.queryByTestId('dsr-other-reports')).toBeNull();
+    expect(screen.queryByTestId('dsr-foreman')).toBeNull();
   });
 
   it('INV-3 the named foreman who holds the validate right is offered no Validate and is told why', async () => {
@@ -1325,19 +1364,19 @@ describe('SiteReportDetail record header', () => {
   it('keeps day revenue as loading or failed in its place, never as a number', () => {
     h.detail = make('submitted'); h.userId = 'fin'; h.realRole = 'Finance'; h.revenuePending = true;
     const first = renderPage();
-    const fact = within(screen.getByTestId('record-header')).getByText('Day revenue').parentElement!;
+    const fact = within(screen.getByTestId('record-header')).getByText("This report's revenue").parentElement!;
     expect(within(fact).getByRole('status')).toHaveTextContent('Loading');
     first.unmount();
     h.revenuePending = false; h.revenueError = true;
     renderPage();
-    const failed = within(screen.getByTestId('record-header')).getByText('Day revenue').parentElement!;
+    const failed = within(screen.getByTestId('record-header')).getByText("This report's revenue").parentElement!;
     expect(within(failed).getByText('Could not load')).toBeVisible();
   });
 
   it('names the hidden day revenue once, with the fix, for a role that cannot see it', () => {
     h.detail = make('draft');
     renderPage();
-    expect(within(screen.getByTestId('record-header')).getByTestId('record-header-hidden-line')).toHaveTextContent('figures hidden for your role: Day revenue, Validated to date · Ask an administrator for access');
+    expect(within(screen.getByTestId('record-header')).getByTestId('record-header-hidden-line')).toHaveTextContent("figures hidden for your role: This report's revenue, Validated to date · Ask an administrator for access");
   });
 
   it('draws no hidden-figure line for a role that sees the revenue', () => {

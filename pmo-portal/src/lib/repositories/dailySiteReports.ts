@@ -20,7 +20,7 @@ export const dailySiteReportRepository: DailySiteReportRepository = {
   getContractItems: dal.getContractItems,
   listContractItems: dal.listContractItems,
   listLinkPeople: dal.listLinkPeople,
-  personName: dal.personName,
+  listForemanChoices: dal.listForemanChoices,
   reportHours: dal.reportHours,
   saveDraft: dal.saveDraft,
   submit: dal.submitReport,
