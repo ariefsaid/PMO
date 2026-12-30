@@ -14,12 +14,12 @@ it('shows who asks, how much and how long the item has waited at the top of the 
   expect(screen.getByTestId('decision-evidence-age')).toHaveTextContent(/21 days · since 27 Nov/);
 });
 
-it('leaves out a missing requester or amount and says Today for a same-day item', () => {
+it('leaves out a missing requester or amount and says Under 1 day for a same-day item', () => {
   render(<DecisionEvidenceFacts item={{ requester: null, amountLabel: null, ageDays: 0, createdAt: '2026-12-21T08:00:00Z' }} />);
   const facts = screen.getByRole('list', { name: 'Decision facts' });
   expect(within(facts).queryByText('Requested by')).toBeNull();
   expect(within(facts).queryByText('Amount')).toBeNull();
-  expect(screen.getByTestId('decision-evidence-age')).toHaveTextContent(/^Today/);
+  expect(screen.getByTestId('decision-evidence-age')).toHaveTextContent(/^Under 1 day/);
 });
 
 it('keeps the decision bar in view at the bottom of the screen and names the open item', () => {

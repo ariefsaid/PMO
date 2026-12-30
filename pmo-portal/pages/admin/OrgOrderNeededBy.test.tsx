@@ -11,9 +11,10 @@ const h = vi.hoisted(() => ({ on: false, can: true, set: vi.fn(async () => true)
 vi.mock('@/src/auth/useAuth', () => ({ useAuth: () => ({ currentUser: { org_id: 'o1' } }) }));
 vi.mock('@/src/auth/usePermission', () => ({ usePermission: () => () => h.can }));
 vi.mock('@/src/lib/repositories', () => ({ repositories: { procurement: {
-  getPoNeededByRequired: async () => h.on,
   setPoNeededByRequired: h.set,
 } } }));
+vi.mock('@/src/lib/db/orgSettingsBatch', async (original) => ({ ...(await original<typeof import('@/src/lib/db/orgSettingsBatch')>()),
+  readOrgColumnsStrict: async () => ({ data: { po_needed_by_required_from: h.on ? '2026-12-01T00:00:00Z' : null }, error: null }) }));
 import OrgOrderNeededBy from './OrgOrderNeededBy';
 
 beforeEach(() => { h.on = false; h.can = true; h.set.mockClear(); });

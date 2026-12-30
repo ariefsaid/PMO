@@ -4,8 +4,6 @@ import { cn } from "@/src/lib/ui/cn";
 import { Icon } from "@/src/components/blocks/Icon";
 import { FieldShell, formControlInvalid } from "@/src/components/blocks/form/FieldShell";
 import { formControlShell } from "@/src/components/shadcn/input";
-import { getDateLocale } from "@/src/lib/locale/activeLocale";
-import { formatMonthYear } from "@/src/lib/format";
 
 // ---- Shared input attributes (#2092) --------------------------------------
 //
@@ -85,8 +83,6 @@ export const TextField: React.FC<TextFieldProps> = ({
   const shownError = error || (wrongFormat && (type === 'email'
     ? t('admin.users.inviteForm.emailInvalid', 'Enter a valid email address.')
     : t('administration:urlInvalid', 'Enter a full web address, for example https://example.com.')));
-  const monthParts = type === 'month' && /^(\d{4})-(0[1-9]|1[0-2])$/.exec(value);
-  const monthDisplay = monthParts ? formatMonthYear(new Date(Number(monthParts[1]), Number(monthParts[2]) - 1, 1)) : null;
 
   return (
     <FieldShell
@@ -107,7 +103,6 @@ export const TextField: React.FC<TextFieldProps> = ({
             aria-invalid={ctl['aria-invalid'] ?? rest['aria-invalid']}
             name={rest.name ?? ctl.id}
             type={effectiveType}
-            lang={rest.lang ?? (type === 'time' || type === 'month' || type === 'week' || type === 'datetime-local' || type === 'date' ? getDateLocale() : undefined)}
             autoComplete={defaultAutoComplete(type, rest.autoComplete)}
             spellCheck={defaultSpellCheck({ code, type, explicit: rest.spellCheck })}
             autoCorrect={rest.autoCorrect ?? (code ? 'off' : undefined)}
@@ -128,11 +123,9 @@ export const TextField: React.FC<TextFieldProps> = ({
               shownError && formControlInvalid,
               isSecret && 'pr-8',
               titleField && 'h-auto border-transparent bg-transparent px-0 py-1 text-page font-semibold hover:enabled:border-transparent',
-              monthDisplay && 'peer text-transparent [&::-webkit-datetime-edit]:text-transparent focus:text-foreground focus:[&::-webkit-datetime-edit]:text-foreground',
               className,
             )}
           />
-          {monthDisplay && <span aria-hidden="true" className="pointer-events-none absolute inset-y-0 left-3 right-10 flex items-center truncate text-control text-foreground peer-focus:hidden">{monthDisplay}</span>}
           {isSecret && (
             <button
               type="button"

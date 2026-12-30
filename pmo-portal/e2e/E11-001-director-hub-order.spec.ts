@@ -41,6 +41,9 @@ test.describe('story 11.1 — the director dashboard order', () => {
     await expect(waits).toBeVisible({ timeout: 20_000 });
     await expect(waits.getByRole('listitem').first()).toBeVisible({ timeout: 20_000 });
 
+    // Project health loads apart from the waiting block, so the order is read when both are drawn.
+    await expect(page.getByTestId('project-health')).toBeVisible({ timeout: 20_000 });
+
     // Order (E11-REQ-01, amended 21 Dec 2026): the figures first, then project health beside what waits, on one row.
     expect(await precedesInDom(page, '[aria-label="Company figures"]', '[data-testid="project-health"]')).toBe(true);
     expect(await precedesInDom(page, '[data-testid="project-health"]', '[data-testid="waits-on-you"]')).toBe(true);

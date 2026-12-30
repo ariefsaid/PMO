@@ -4,19 +4,23 @@ import { SelectableTile } from '@/src/components/blocks/SelectableTile';
 import { Checkbox } from '@/src/components/blocks/Checkbox';
 import { Tooltip } from '@/src/components/blocks/Tooltip';
 import { Button } from '@/src/components/blocks/ActionButton';
+import { GroupHeader } from '@/src/components/blocks/GroupHeader';
+import { StatusPill } from '@/src/components/blocks/StatusPill';
 import { cn } from '@/src/components/shadcn/cn';
+import { useIsDesktop } from '@/src/hooks/useIsDesktop';
 import { formatNumberWhole } from '@/src/lib/format';
 import { NativeSelect } from '@/src/components/shadcn/native-select';
 import { PAGE_SIZE_CHOICES } from '@/src/hooks/usePageSize';
 import { weekLabel, type BulkController } from '../timesheets/TimesheetBulkApprove';
 import type { ProcurementBulkController } from './useProcurementBulkApprove';
-import type { DecisionQueueItem, DecisionQueueKind } from './decisionQueueItems';
+import type { DecisionQueueGroup, DecisionQueueItem, DecisionQueueKind } from './decisionQueueItems';
 import { isBulkKind } from './isBulkKind';
 
 export interface DecisionQueueRowProps {
   item: DecisionQueueItem;
   selected: boolean;
   onSelect: () => void;
+  /** The single most urgent row: its age is red. */
   emphasizeWait: boolean;
   bulk?: BulkController;
   procurementBulk?: ProcurementBulkController;
@@ -34,6 +38,7 @@ export const DecisionQueueRow: React.FC<DecisionQueueRowProps> = ({
   item,
   selected,
   onSelect,
+  emphasizeWait,
   bulk,
   procurementBulk,
   ruleId: sharedRuleId,
@@ -43,7 +48,7 @@ export const DecisionQueueRow: React.FC<DecisionQueueRowProps> = ({
   const ageText = item.ageDays === null
     ? '—'
     : item.ageDays === 0
-      ? t('approvalInbox:row.today', 'Today')
+      ? t('approvalInbox:row.underDay', 'Under 1 day')
       : t('approvalInbox:row.waitingDays', {
           count: item.ageDays,
           defaultValue_one: '{{count}} day',
@@ -52,6 +57,12 @@ export const DecisionQueueRow: React.FC<DecisionQueueRowProps> = ({
 
   const requesterText = item.own ? t('approvalInbox:row.ownClaim', 'You submitted this claim') : item.requester
     ?? (item.kind === 'procurement' ? t('approvalInbox:row.unknownRequester', 'Unknown requester') : null);
+
+  const budgetText = item.budget && [
+    item.budget.known ? t('approvalInbox:row.budget', 'Budget: {{name}}', { name: item.budget.label }) : item.budget.label,
+    item.projectName,
+  ].filter(Boolean).join(' · ');
+  const recipient = item.next?.state === 'goesTo' ? item.next.name : null;
 
   const rowButton = (
     <SelectableTile
@@ -77,10 +88,16 @@ export const DecisionQueueRow: React.FC<DecisionQueueRowProps> = ({
           {item.code && !item.own && <><span data-testid="queue-row-code" className="record-id text-xs">{item.code}</span>{' · '}</>}
           <span data-testid="queue-row-kind">{item.kindLabel}</span>
         </span>
-        <span data-testid="queue-row-age" className="shrink-0 tabular-nums">
+        <span data-testid="queue-row-age" className={cn('shrink-0 text-control tabular-nums', emphasizeWait && 'font-medium text-destructive-text')}>
           {ageText}
         </span>
       </div>
+      {(budgetText || recipient) && (
+        <div data-testid="queue-row-next" className="mt-0.5 flex min-w-0 flex-wrap justify-between gap-x-3 text-xs text-muted-foreground">
+          {budgetText && <span data-testid="queue-row-budget" className="min-w-0 truncate" title={budgetText}>{budgetText}</span>}
+          {recipient && <span data-testid="queue-row-goes-to" className="min-w-0 break-words">{t('approvalInbox:row.goesTo', 'Goes to {{name}}', { name: recipient })}</span>}
+        </div>
+      )}
     </SelectableTile>
   );
 
@@ -136,6 +153,38 @@ export const DecisionQueueRow: React.FC<DecisionQueueRowProps> = ({
       {!sharedRuleId && <span id={ruleId} className="sr-only">{rule}</span>}
       <div className="min-w-0 flex-1">{rowButton}</div>
     </div>
+  );
+};
+
+/**
+ * The line that opens a group of rows. It names the group and folds it. It is not a row: it carries no box, no selection and
+ * no queue key.
+ */
+export const DecisionQueueGroupLine: React.FC<{ group: DecisionQueueGroup; open: boolean; onToggle: () => void }> = ({ group, open, onToggle }) => {
+  const { t } = useTranslation('approvalInbox');
+  const wide = useIsDesktop(640);
+  const { urgency, total, continued } = group;
+  if (urgency === null) return null;
+  const words = {
+    overdue: { name: t('group.overdue', 'Overdue'), hint: t('group.overdueHint', 'Waited 3 days or more'), short: t('group.overdueShort', '3+ days'), tone: 'danger' },
+    today: { name: t('group.today', 'Today'), hint: t('group.todayHint', 'Waited 1 or 2 days'), short: t('group.todayShort', '1 to 2 days'), tone: 'warning' },
+    later: { name: t('group.later', 'Later'), hint: t('group.laterHint', 'Waited under 1 day'), short: t('group.laterShort', 'Under 1 day'), tone: 'neutral' },
+  } as const;
+  const { name, hint, short, tone } = words[urgency];
+  const n = formatNumberWhole(total);
+  return (
+    <button type="button" aria-expanded={open} onClick={onToggle} data-testid="queue-group-line"
+      className="flex min-h-9 w-full items-center px-2 text-left text-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-ring max-sm:min-h-11">
+      <GroupHeader
+        className="w-full"
+        tone={tone}
+        label={continued ? t('group.continued', '{{name}} (continued)', { name }) : name}
+        hint={wide ? hint : short}
+        hintOnPhone
+        badge={urgency === 'overdue' ? <StatusPill variant="overdue" className="ml-auto shrink-0">{wide ? t('group.overdueCount', { count: total, n, defaultValue_one: '{{n}} overdue', defaultValue_other: '{{n}} overdue' }) : n}</StatusPill> : <span aria-hidden="true" className="ml-auto" />}
+        count={continued ? t('group.inAll', '{{n}} in all', { n }) : n}
+      />
+    </button>
   );
 };
 

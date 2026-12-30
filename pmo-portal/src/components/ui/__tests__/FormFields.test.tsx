@@ -6,17 +6,16 @@ import { resetActiveLocale, setActiveLocale } from '@/src/lib/locale/activeLocal
 import { formatMoneyInputDraft } from '@/src/lib/format';
 import { NumberField, FileInput, FormActions } from '../FormFields';
 import { FieldError, FormErrorStrip, FormGrid, FormSection } from '@/src/components/blocks/form';
-import { TextField, TextArea, SelectField } from '@/src/components/blocks/fields';
+import { MonthField, TextField, TextArea, SelectField } from '@/src/components/blocks/fields';
 
 afterEach(() => resetActiveLocale());
 
-it('shows month names in the app language while retaining the native month value and editing', () => {
+it('shows month names in the app language and hands the form the neutral month value', () => {
   setActiveLocale({ locale: 'id', numberLocale: 'id-ID', timezone: 'Asia/Jakarta' });
   const onChange = vi.fn();
-  render(<TextField label="Month" type="month" value="2026-01" onChange={onChange} />);
-  expect(screen.getByText('Januari 2026')).toBeInTheDocument();
+  render(<MonthField label="Month" value="2026-01" onChange={onChange} />);
   const input = screen.getByLabelText('Month');
-  expect(input).toHaveValue('2026-01');
+  expect(input).toHaveValue('Januari 2026');
   fireEvent.change(input, { target: { value: '2026-02' } });
   expect(onChange).toHaveBeenCalledWith('2026-02');
 });
@@ -307,10 +306,6 @@ describe('FileInput: the app draws the words, not the browser (fix/walk-people i
     expect(screen.queryByText('No file chosen')).toBeNull();
   });
 
-  it('puts the app language on native date and time controls so the browser names their parts in it', () => {
-    render(<TextField label="Send time" type="time" value="08:00" onChange={() => {}} />);
-    expect((screen.getByLabelText('Send time') as HTMLInputElement).lang).not.toBe('');
-  });
 });
 
 describe('TextArea: ref forwarding', () => {

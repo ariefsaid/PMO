@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { EntityFormModal } from '@/src/components/templates/EntityFormModal';
 import { FormGrid, FormSection, type SubmitError } from '@/src/components/blocks/form';
-import { NumberField, TextArea, TextField } from '@/src/components/blocks/fields';
+import { NumberField, TextArea, MonthField } from '@/src/components/blocks/fields';
 import { classifyMutationError } from '@/src/lib/classifyMutationError';
 import { formatMoneyInputValue, parseMoneyInputAtScale } from '@/src/lib/format';
 import type { BoqItemRow, ProgressAssessmentInput } from '@/src/lib/db/progressBilling';
@@ -103,7 +103,7 @@ const ProgressAssessmentModal: React.FC<ProgressAssessmentModalProps> = ({
     >
       <FormSection legend={t('projectDetail.billing.assessment.title', 'Record progress')}>
         <FormGrid>
-          <TextField id="assessment-month" type="month" label={t('projectDetail.billing.assessment.month', 'Month')} required
+          <MonthField id="assessment-month" label={t('projectDetail.billing.assessment.month', 'Month')} required
             value={month} onChange={setMonth} error={errors.month} />
           {boqItems.map((line) => (
             <NumberField key={line.id} id={`assessment-qty-${line.id}`}

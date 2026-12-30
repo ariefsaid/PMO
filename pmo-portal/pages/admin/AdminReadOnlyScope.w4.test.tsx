@@ -8,7 +8,9 @@ import { SettingsSection } from '@/src/components/blocks/SettingsSection';
 
 vi.mock('@/src/auth/useAuth', () => ({ useAuth: () => ({ currentUser: { org_id: 'o1' } }) }));
 vi.mock('@/src/auth/usePermission', () => ({ usePermission: () => () => false }));
-vi.mock('@/src/lib/repositories', () => ({ repositories: { procurement: { getPoNeededByRequired: async () => false, setPoNeededByRequired: vi.fn() } } }));
+vi.mock('@/src/lib/repositories', () => ({ repositories: { procurement: { setPoNeededByRequired: vi.fn() } } }));
+vi.mock('@/src/lib/db/orgSettingsBatch', async (original) => ({ ...(await original<typeof import('@/src/lib/db/orgSettingsBatch')>()),
+  readOrgColumnsStrict: async () => ({ data: { po_needed_by_required_from: null }, error: null }) }));
 
 describe('read-only settings page', () => {
   it('places the shared note at the top of the first settings card', async () => {

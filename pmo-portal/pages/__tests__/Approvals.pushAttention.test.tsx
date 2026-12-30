@@ -23,6 +23,7 @@ import { RAW_ADAPTER_TOKEN } from '@/src/lib/testing/rawAdapterToken';
 
 const { retryMutate } = vi.hoisted(() => ({ retryMutate: vi.fn() }));
 
+vi.mock('@/src/hooks/useOrderRoleNames', () => ({ useOrderRoleNames: () => undefined }));
 vi.mock('react-router', async () => {
   const actual = await vi.importActual<typeof import('react-router')>('react-router');
   return { ...actual, useNavigate: () => vi.fn() };

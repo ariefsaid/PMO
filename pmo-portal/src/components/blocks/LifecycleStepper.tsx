@@ -2,13 +2,19 @@ import React from 'react';
 import { useTranslation } from 'react-i18next';
 import { cn } from '@/src/components/shadcn/cn';
 
-export type StepState = 'done' | 'current' | 'upcoming' | 'skipped' | 'paid';
+export type StepState = 'done' | 'current' | 'upcoming' | 'skipped' | 'paid' | 'waiting' | 'returned';
 
 export interface LifecycleStep {
   label: string;
   state: StepState;
   /** Optional doc reference (e.g. a PO number) shown under a bar step as a record-id. */
   ref?: string;
+  /** Bar only: replaces the plain label (the approval chain draws a mark, an avatar and the name). */
+  heading?: React.ReactNode;
+  /** Bar only: facts under the label. */
+  detail?: React.ReactNode;
+  /** The state in the caller's own words, for the step's accessible name. */
+  stateText?: string;
 }
 
 export interface LifecycleStepperProps {
@@ -38,6 +44,8 @@ const PIP_CLASS: Record<StepState, string> = {
   upcoming: 'bg-secondary',
   skipped: 'bg-secondary',
   paid: 'bg-success',
+  waiting: 'bg-warning',
+  returned: 'bg-destructive',
 };
 
 /**
@@ -50,6 +58,8 @@ const BAR_FILL_CLASS: Record<StepState, string> = {
   upcoming: 'bg-transparent',
   skipped: 'bg-transparent',
   paid: 'bg-success',
+  waiting: 'bg-warning',
+  returned: 'bg-destructive',
 };
 
 /**
@@ -80,6 +90,9 @@ export const LifecycleStepper: React.FC<LifecycleStepperProps> = ({
     upcoming: t('ui.stepState.upcoming', 'upcoming'),
     skipped: t('ui.stepState.skipped', 'skipped'),
     paid: t('ui.stepState.paid', 'paid'),
+    // The two approval states always come with `stateText`; the step still reads as the current one without it.
+    waiting: t('ui.stepState.current', 'current'),
+    returned: t('ui.stepState.current', 'current'),
   };
   if (variant === 'inline') {
     return (
@@ -99,7 +112,7 @@ export const LifecycleStepper: React.FC<LifecycleStepperProps> = ({
             )}
             <span
               role="listitem"
-              aria-label={`${s.label}: ${stateLabel[s.state]}`}
+              aria-label={`${s.label}: ${s.stateText ?? stateLabel[s.state]}`}
               className={cn('size-[9px] shrink-0 rounded-full', PIP_CLASS[s.state])}
             />
           </React.Fragment>
@@ -142,10 +155,11 @@ export const LifecycleStepper: React.FC<LifecycleStepperProps> = ({
             <div
               key={i}
               role="listitem"
-              aria-label={`${s.label}: ${stateLabel[s.state]}`}
-              aria-current={s.state === 'current' ? 'step' : undefined}
+              aria-label={`${s.label}: ${s.stateText ?? stateLabel[s.state]}`}
+              aria-current={s.state === 'current' || s.state === 'waiting' ? 'step' : undefined}
               className={cn(
-                'jstep flex min-w-[88px] flex-1 flex-col gap-1.5',
+                'jstep flex flex-1 flex-col gap-1.5',
+                s.detail ? 'min-w-40' : 'min-w-[88px]',
                 s.state,
               )}
             >
@@ -161,8 +175,9 @@ export const LifecycleStepper: React.FC<LifecycleStepperProps> = ({
                     : 'text-foreground',
                 )}
               >
-                {s.label}
+                {s.heading ?? s.label}
               </span>
+              {s.detail}
               {s.ref && (
                 <span className="record-id">{s.ref}</span>
               )}

@@ -143,6 +143,9 @@ const Caption: React.FC<{ children: string; wrap?: boolean; note?: string; actio
 /** Inside a row: 'tile' (its own 16px inset) or 'panel' (the panels' inset, figures on shared rows). */
 const KPIRowContext = React.createContext<false | 'tile' | 'panel' | 'band'>(false);
 const StackCaptionsContext = React.createContext(false);
+/** True in a dashboard row of two or more tiles: on a phone they share one line for labels, one for figures, one for captions. */
+const SharedLinesContext = React.createContext(false);
+const PHONE_SHARED_LINES = 'max-[639px]:row-span-3 max-[639px]:grid max-[639px]:grid-rows-subgrid';
 /** A tile in a panel-inset row lays label, figure and caption on the row's shared lines from 900px up. */
 export const PANEL_TILE_LINES = 'min-[900px]:row-span-3 min-[900px]:grid min-[900px]:grid-rows-subgrid min-[900px]:gap-y-1.5';
 
@@ -183,7 +186,7 @@ export const KPIRow: React.FC<KPIRowProps> = ({ children, className, 'aria-label
       className,
     )}
   >
-    <KPIRowContext.Provider value={band ? 'band' : panelInset ? 'panel' : 'tile'}><StackCaptionsContext.Provider value={stackCaptions}>{children}</StackCaptionsContext.Provider></KPIRowContext.Provider>
+    <KPIRowContext.Provider value={band ? 'band' : panelInset ? 'panel' : 'tile'}><StackCaptionsContext.Provider value={stackCaptions}><SharedLinesContext.Provider value={panelInset && (dashboardCount ?? 0) > 1}>{children}</SharedLinesContext.Provider></StackCaptionsContext.Provider></KPIRowContext.Provider>
   </section>
 );
 
@@ -231,6 +234,7 @@ export function KPITile({
   const slowLoading = useSlowAfter(loading && !error);
   const row = React.useContext(KPIRowContext);
   const stackCaptions = React.useContext(StackCaptionsContext);
+  const sharedLines = React.useContext(SharedLinesContext);
   const inRow = row !== false;
   const unknownRaw = !loading && !error && (unavailableReason != null || value == null);
   const kept = unknownRaw && keepWhenUnknown;
@@ -256,6 +260,7 @@ export function KPITile({
       'h-full gap-2 rounded-card border p-4',
       tint ? cn(FIGURE_TONE[TONE_ROLE[tone]], TINT_LINE[TONE_ROLE[tone]]) : 'border-border bg-card',
     ),
+    sharedLines && PHONE_SHARED_LINES,
     // Hover-lift is an interaction affordance — only a drillable (link) tile gets it,
     // so a plain tile reads as a static surface and never promises a click it can't honor
     // (design-review I1: shared hover lift was a false affordance on plain tiles).
@@ -266,7 +271,7 @@ export function KPITile({
 
   const head = (
     // In a panel-inset row a one-line label starts level with a wrapped neighbour's first line.
-    <div className={cn('flex items-center gap-2', icon && row !== 'band' && 'min-h-8 items-start min-[900px]:min-h-10', row === 'panel' && 'min-[900px]:self-start')}>
+    <div className={cn('flex items-center gap-2', icon && row !== 'band' && 'min-h-8 items-start min-[900px]:min-h-10', icon && sharedLines && 'min-[640px]:min-h-9', row === 'panel' && 'min-[900px]:self-start')}>
       {icon && <span aria-hidden
         className={cn(
           'grid shrink-0 place-items-center rounded-md text-card [&_svg]:size-4',
@@ -326,7 +331,7 @@ export function KPITile({
           aria-label={linkLabel ?? label}
           className={cn('absolute inset-0 z-0 focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring', inRow ? 'focus-visible:-outline-offset-2' : 'rounded-lg focus-visible:outline-offset-2')}
         />
-        <div className="relative z-10 flex min-w-0 flex-1 flex-col gap-2 pointer-events-none">
+        <div className={cn('relative z-10 flex min-w-0 flex-1 flex-col gap-2 pointer-events-none', sharedLines && PHONE_SHARED_LINES)}>
           {head}
           {valueLine}
           {footer}
@@ -369,6 +374,7 @@ export function KPITileError({ icon, tone = 'blue', label, sublabel, caption, on
   const { t, ready, i18n } = useTranslation(undefined, { useSuspense: false });
   const copy = loadingCopy(ready ? i18n.language : undefined);
   const row = React.useContext(KPIRowContext);
+  const sharedLines = React.useContext(SharedLinesContext);
   const failure = cause === 'timeout' ? fillCopy(copy.valueTimeout, { seconds: timeoutSeconds ?? READ_TIMEOUT_MS / 1000 }) : copy.valueFailed;
   const retryLabel = ready ? t('ui.listState.retry', 'Retry') : 'Retry';
   return (
@@ -376,9 +382,9 @@ export function KPITileError({ icon, tone = 'blue', label, sublabel, caption, on
       data-kpi-tile
       data-testid={testId}
       role={retrying ? 'status' : 'alert'}
-      className={cn('flex h-full min-w-0 flex-col gap-3 rounded-card border border-border bg-card p-4', row === 'panel' && 'min-[900px]:row-span-3', className)}
+      className={cn('flex h-full min-w-0 flex-col gap-3 rounded-card border border-border bg-card p-4', row === 'panel' && 'min-[900px]:row-span-3', sharedLines && PHONE_SHARED_LINES, className)}
     >
-      <div className="flex items-center gap-2">
+      <div className={cn('flex items-center gap-2', icon && sharedLines && 'min-h-9 max-[639px]:items-start')}>
         {icon && (
           <span aria-hidden className={cn('grid size-8 shrink-0 place-items-center rounded-md text-card [&_svg]:size-4', ICON_TONE[TONE_ROLE[tone]])}>
             <Icon name={icon} />

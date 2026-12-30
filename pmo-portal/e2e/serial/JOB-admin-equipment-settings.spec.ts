@@ -12,7 +12,7 @@ test('an admin saves and reads back equipment targets and the plan approval step
   try {
     await target.fill(nextTarget);
     await page.getByRole('button', { name: 'Save changes' }).click();
-    await expect(page.getByRole('button', { name: 'Save changes' })).toHaveCount(0);
+    await expect(page.getByRole('button', { name: /^(Save changes|Saving…)$/ })).toHaveCount(0);
     await page.reload();
     await expect(target).toHaveValue(nextTarget);
   } finally {
@@ -30,7 +30,7 @@ test('an admin saves and reads back equipment targets and the plan approval step
   try {
     await step.selectOption(nextStep);
     await page.getByRole('button', { name: 'Save changes' }).click();
-    await expect(page.getByRole('button', { name: 'Save changes' })).toHaveCount(0);
+    await expect(page.getByRole('button', { name: /^(Save changes|Saving…)$/ })).toHaveCount(0);
     await page.reload();
     await expect(step).toHaveValue(nextStep);
   } finally {

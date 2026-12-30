@@ -1,12 +1,13 @@
 import { safeTrack, trackJobStarted, trackJobDone } from '@/src/lib/analytics';
-import { SettingsSaveContext, useSettingsSaveEntry } from './settingsSaveContext';
+import { useSettingDraft } from './useSettingDraft';
 import { AdminOnlyNotice } from './AdminReadOnlyScope';
-import React, { type ReactNode } from 'react';
+import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { usePermission } from '@/src/auth/usePermission';
 import { classifyMutationError } from '@/src/lib/classifyMutationError';
 import { orgSwitch, type OrgSwitchKey } from '@/src/lib/repositories/orgSwitches';
 import { useOrgSwitch, useSetOrgSwitch } from '@/src/hooks/useOrgSwitch';
+import { Button } from '@/src/components/blocks/ActionButton';
 import { FieldError } from '@/src/components/blocks/form';
 import { ListState } from '@/src/components/blocks/ListState';
 import { SettingSwitch } from './SettingSwitch';
@@ -23,44 +24,58 @@ interface Props {
   /** With a title the card is its own Administration section and keeps its existing anchor id. */
   title?: string;
   id?: string;
+  /** The setting's own words for a failed read; the shared sentence when absent. */
+  loadError?: string;
+  /** Runs after a change that saved at once (not one the page Save bar held). */
+  onSaved?: () => void;
   /** Shown only while the switch is on (for example the built-in roles seat report). */
   children?: ReactNode;
 }
 
 /** One organisation switch (#2746, ADR-0121). UX only: the switch's own server write decides (ADR-0016). */
-export function OrgSwitchSetting({ setting, label, helper, title, id, children, deferSave = false, controlPosition, showReadOnlyNotice = true }: Props) {
+export function OrgSwitchSetting({ setting, label, helper, title, id, children, deferSave = false, controlPosition, showReadOnlyNotice = true, loadError, onSaved }: Props) {
   const { t } = useTranslation('administration');
-  const pageSaving = React.useContext(SettingsSaveContext)?.saving ?? false;
   const canManage = usePermission()('manage', orgSwitch(setting).manage);
   const q = useOrgSwitch(setting);
   const m = useSetOrgSwitch(setting);
-  const [draft, setDraft] = React.useState<boolean | null>(null);
   const isModule = setting.startsWith('module') || setting === 'managementViews';
   const reportSaved = () => { if (isModule) safeTrack(() => trackJobDone('ADM-6')); };
-  const pageSave = useSettingsSaveEntry(deferSave && canManage ? { dirty: draft !== null && draft !== q.data, busy: m.isPending, reset: () => { setDraft(null); m.reset(); }, save: async () => { if (draft !== null) { await m.mutateAsync(draft); reportSaved(); setDraft(null); } } } : null);
+  const draft = useSettingDraft<boolean>({
+    value: q.data, editable: canManage, readFailed: q.isError, busy: m.isPending, clearError: m.reset,
+    save: async (next) => { await m.mutateAsync(next); reportSaved(); },
+  });
+  const staged = deferSave && draft.shared;
+  const notice = !staged ? null : draft.held ? (
+    <p role="status" className="mb-3 text-control text-muted-foreground">{t('pageSave.draftHeld', 'Your unsaved change is kept. Reset it or resume editing when access returns.')}</p>
+  ) : draft.remoteChanged ? (
+    <div role="status" className="mb-3 space-y-2 text-control text-muted-foreground">
+      <p>{t('pageSave.remoteChanged', 'The saved setting changed. Your edit is kept; reset to load the saved value.')}</p>
+      <Button variant="outline" size="sm" onClick={draft.reset}>{t('pageSave.reset', 'Reset')}</Button>
+    </div>
+  ) : null;
   const err = m.isError ? classifyMutationError(m.error) : null;
-  const body = q.isError ? <ListState variant="error" title={t('orgSwitch.loadError', 'This setting could not be loaded.')} onRetry={() => void q.refetch()} />
+  const body = q.isError ? <ListState variant="error" title={loadError ?? t('orgSwitch.loadError', 'This setting could not be loaded.')} onRetry={() => void q.refetch()} />
     : q.data === undefined ? <ListState variant="loading" rows={1} />
     : (
       <>
-        <SettingSwitch label={label} consequence={helper} controlPosition={controlPosition} mark={deferSave && pageSave ? <SettingsChangedMark changed={draft !== null && draft !== q.data} /> : undefined} checked={draft ?? q.data} onChange={(next) => {
+        <SettingSwitch label={label} consequence={helper} controlPosition={controlPosition} mark={staged ? <SettingsChangedMark changed={draft.dirty && canManage} /> : undefined} checked={draft.value ?? q.data} onChange={(next) => {
           if (isModule) safeTrack(() => trackJobStarted('ADM-6'));
+          if (staged) { draft.stage(next); return; }
           m.reset();
-          if (deferSave && pageSave) setDraft(next);
-          else if (isModule) m.mutate(next, { onSuccess: reportSaved });
+          if (isModule || onSaved) m.mutate(next, { onSuccess: () => { reportSaved(); onSaved?.(); } });
           else m.mutate(next);
         }}
-          disabled={!canManage || m.isPending || (deferSave && pageSaving)} />
+          disabled={draft.disabled} />
         {!canManage && showReadOnlyNotice && <AdminOnlyNotice className="mt-2 text-control text-muted-foreground">{t('orgSwitch.adminOnly', 'Only an Admin can change this.')}</AdminOnlyNotice>}
-        {err && <FieldError>{deferSave && pageSave && <>{t('pageSave.rowFailed', 'This setting was not saved. Try again.')} </>}{err.detail || err.headline}</FieldError>}
+        {err && <FieldError>{staged && <>{t('pageSave.rowFailed', 'This setting was not saved. Try again.')} </>}{err.detail || err.headline}</FieldError>}
         {q.data && children}
       </>
     );
-  if (!title) return <div className={controlPosition === 'end' ? '' : 'max-w-xl'}>{body}</div>;
+  if (!title) return <div className={controlPosition === 'end' ? '' : 'max-w-xl'}>{notice}{body}</div>;
   return (
     <section id={id} tabIndex={-1} className="scroll-mt-4 mt-6" aria-labelledby={`${id}-heading`}>
       <h2 id={`${id}-heading`} className="text-group font-semibold tracking-[-0.01em]">{title}</h2>
-      <div className="mt-3 max-w-xl">{body}</div>
+      <div className="mt-3 max-w-xl">{notice}{body}</div>
     </section>
   );
 }

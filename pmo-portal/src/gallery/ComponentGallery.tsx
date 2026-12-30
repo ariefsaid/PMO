@@ -40,7 +40,7 @@ const PartCard = ({ part, s, text }: { part: GalleryPart; s: Sample; text: Galle
       {part.states.map(({ state, draw }) => (
         <div key={state} className="min-w-0 space-y-2">
           <p className="text-control text-muted-foreground">{text.states[state]}</p>
-          <PartBoundary message={text.failed}><div className="min-w-0">{draw(s)}</div></PartBoundary>
+          <PartBoundary message={text.failed}><div data-gallery-sample className="-m-2 min-w-0 overflow-x-auto p-2">{draw(s)}</div></PartBoundary>
         </div>
       ))}
     </CardPad>

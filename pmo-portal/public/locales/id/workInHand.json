@@ -17,7 +17,7 @@
     "backlog": "Bulan backlog",
     "billed": "Sudah ditagih",
     "item": "Kontrak atau $t(common:terms.clientWorkOrder)",
-    "left": "Sisa tagihan",
+    "left": "Sisa ditagih",
     "months": "Bulan",
     "rate": "Laju penagihan per bulan",
     "value": "Nilai"
@@ -31,12 +31,12 @@
     "title": "Pekerjaan dalam tangan tidak dapat dimuat."
   },
   "help": {
-    "backlog": "Bulan backlog per baris adalah Sisa tagihan dibagi laju penagihan baris tersebut. Bulan pekerjaan dalam tangan membagi pekerjaan dalam tangan dalam mata uang organisasi dengan kapasitas bulanan dari Admin; mata uang lain tidak dikonversi atau dimasukkan.",
-    "leftToBill": "Sisa tagihan adalah nilai yang belum ditagih: nilai kontrak atau $t(common:terms.clientWorkOrder) dikurangi pekerjaan yang sudah ditagih, sebelum pajak. Invoice draf dan invoice batal tidak dihitung.",
+    "backlog": "Bulan backlog per baris adalah Sisa yang harus ditagih dibagi laju penagihan baris tersebut. Bulan pekerjaan dalam tangan membagi pekerjaan dalam tangan dalam mata uang organisasi dengan kapasitas bulanan dari Admin; mata uang lain tidak dikonversi atau dimasukkan.",
+    "leftToBill": "Sisa yang harus ditagih adalah nilai yang belum ditagih: nilai kontrak atau $t(common:terms.clientWorkOrder) dikurangi pekerjaan yang sudah ditagih, sebelum pajak. Invoice draf dan invoice batal tidak dihitung.",
     "rate": "Laju penagihan per bulan adalah pekerjaan yang ditagih dalam 6 bulan penuh terakhir, dibagi jumlah bulan sejak penagihan dimulai (paling banyak 6)."
   },
   "hidden": {
-    "incomplete": "Sisa tagihan",
+    "incomplete": "Sisa yang harus ditagih",
     "incompleteReason_one": "{{count}} baris memiliki invoice yang tidak dapat dijumlahkan",
     "incompleteReason_other": "{{count}} baris memiliki invoice yang tidak dapat dijumlahkan",
     "noValue": "Kontrak tanpa nilai",
@@ -78,7 +78,7 @@
   "sort": {
     "backlog": "Bulan backlog",
     "label": "Urutkan menurut",
-    "leftToBill": "Sisa tagihan"
+    "leftToBill": "Sisa yang harus ditagih"
   },
   "status": {
     "Close Out": "Penutupan",
@@ -91,7 +91,7 @@
     "backlog": "Bulan backlog",
     "backlogCaption_one": "{{count}} baris belum punya laju",
     "backlogCaption_other": "{{count}} baris belum punya laju",
-    "left": "Sisa tagihan",
+    "left": "Sisa yang harus ditagih",
     "rate": "Laju penagihan per bulan",
     "rateUnknown": "belum ada baris dengan laju penagihan",
     "acrossContracts_one": "Dari {{count}} kontrak",

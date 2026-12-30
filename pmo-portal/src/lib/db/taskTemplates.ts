@@ -2,6 +2,7 @@ import { supabase } from '@/src/lib/supabase/client';
 import { fetchAllPages } from '@/src/lib/pagedRead';
 import { toAppError } from '@/src/lib/appError';
 import { likeAny, likeContains } from '@/src/lib/postgrestLike';
+import { priceSource } from '@/src/lib/priceReadPath';
 import { nullableArg } from './nullableArg';
 
 /**
@@ -250,7 +251,7 @@ export async function searchTemplateRecords(
     })));
   }
   if (input.recordType === 'purchase') {
-    let q = client.from('procurements').select('id, code, title, requested_by_id').eq('project_id', input.projectId);
+    let q = client.from(priceSource('procurements') as 'procurements').select('id, code, title, requested_by_id').eq('project_id', input.projectId);
     if (term) {
       const pattern = likeAny(term);
       q = q.or(`code.ilike.${pattern},title.ilike.${pattern}`);

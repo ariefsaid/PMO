@@ -221,6 +221,9 @@ const ProjectDetailBody: React.FC = () => {
   const [dealMenuItems, setDealMenuItems] = useState<RecordMenuItem[]>([]);
   const [plannerRequested, setPlannerRequested] = useState(false);
   const plannerOpened = useCallback(() => setPlannerRequested(false), []);
+  /** Counts the closings of the phase form: the header then takes the focus back to its "Update phases". */
+  const [plannerClosings, setPlannerClosings] = useState(0);
+  const plannerClosed = useCallback(() => setPlannerClosings((count) => count + 1), []);
   const editRequestConsumed = useRef(false);
   useEffect(() => {
     if (searchParams.get('edit') !== 'contract-value' || editRequestConsumed.current) return;
@@ -285,7 +288,7 @@ const ProjectDetailBody: React.FC = () => {
     else returnToList('projects');
   };
 
-  const planner = useMemo(() => ({ requested: plannerRequested, onOpened: plannerOpened }), [plannerRequested, plannerOpened]);
+  const planner = useMemo(() => ({ requested: plannerRequested, onOpened: plannerOpened, onClosed: plannerClosed }), [plannerRequested, plannerOpened, plannerClosed]);
 
   const openEditProject = () => setEditOpen(true);
   const closeEditProject = () => setEditOpen(false);
@@ -373,7 +376,7 @@ const ProjectDetailBody: React.FC = () => {
   const openHistory = () => { setHistoryAsked(true); setActivityOpen(true); };
   const header = (
     <>
-      <ProjectDetailHeader project={project} holder={brief || !(awaiting || holderName) ? undefined : <div className="[&>div]:max-sm:flex-row">{awaiting ? <AwaitingHolderLine viewer={awaiting} onHistory={openHistory} /> : <RecordHolderLine holder={holderName} role={t('projectDetail.header.holderRole', 'project manager')} onHistory={openHistory} />}</div>} incidentsHref={isPipelineRecord || !incidentsOn ? undefined : `/incidents?project=${encodeURIComponent(project.id)}`} onEditProject={openEditProject} editIsPrimary={area === 'overview'} compact editValueRequest={editValueRequest} onUpdatePhases={updatePhases}
+      <ProjectDetailHeader project={project} holder={brief || !(awaiting || holderName) ? undefined : <div className="[&>div]:max-sm:flex-row">{awaiting ? <AwaitingHolderLine viewer={awaiting} onHistory={openHistory} /> : <RecordHolderLine holder={holderName} role={t('projectDetail.header.holderRole', 'project manager')} onHistory={openHistory} />}</div>} incidentsHref={isPipelineRecord || !incidentsOn ? undefined : `/incidents?project=${encodeURIComponent(project.id)}`} onEditProject={openEditProject} editIsPrimary={area === 'overview'} compact editValueRequest={editValueRequest} onUpdatePhases={updatePhases} phasesFocusRequest={plannerClosings}
         // Overview reads every fact of the health pill, so one it does not hold yet is on its way. Another tab reads only some.
         healthReads={showsOverview || !afterFirstData || !budgetContentReady || contractBatchPending ? 'opening' : 'settled'}
         notice={awaiting && !brief ? <AwaitingNotice project={project} viewer={awaiting} /> : undefined}

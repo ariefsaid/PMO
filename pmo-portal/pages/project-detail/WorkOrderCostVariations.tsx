@@ -5,6 +5,8 @@ import { RecordSection } from '@/src/components/blocks/RecordSection';
 import { Button } from '@/src/components/blocks/ActionButton';
 import { Icon } from '@/src/components/blocks/Icon';
 import { ListState } from '@/src/components/blocks/ListState';
+import { WithheldPrice } from '@/src/components/blocks/figures';
+import { useMaySeePrices } from '@/src/hooks/useHidePrices';
 import { useWorkOrderCostVariations } from '@/src/hooks/useSubcontract';
 import { useContractOrderReads } from '@/src/components/contract/ContractOrderReads';
 import { formatCurrency } from '@/src/lib/format';
@@ -13,6 +15,7 @@ import { formatCurrency } from '@/src/lib/format';
 export const WorkOrderCostVariations: React.FC<{ workOrderId: string; currency: string; card?: boolean }> = ({ workOrderId, currency, card = false }) => {
   const [open, setOpen] = React.useState(false);
   const { t } = useTranslation('procurement');
+  const maySeePrices = useMaySeePrices();
   const shared = useContractOrderReads();
   const individual = useWorkOrderCostVariations(workOrderId, !shared);
   const query = shared ? { ...shared.variations, data: shared.variations.data?.filter((row) => row.work_order_id === workOrderId) } : individual;
@@ -23,6 +26,7 @@ export const WorkOrderCostVariations: React.FC<{ workOrderId: string; currency: 
       {query.isPending ? <ListState variant="loading" rows={1} />
         : query.isError ? <ListState variant="error" title={t('subcontract.variations.workOrderLoadError', 'Cost variations could not be loaded.')}
           onRetry={() => void query.refetch()} retryLabel={t('subcontract.lines.retry', 'Retry')} />
+          : (query.data ?? []).length === 0 && !maySeePrices ? <WithheldPrice />
           : (query.data ?? []).length === 0 ? <span className="text-muted-foreground">{t('subcontract.variations.workOrderEmpty', 'No linked cost variations')}</span>
             : <ul className="flex flex-wrap items-center gap-2" data-testid={`work-order-cost-variations-${workOrderId}`}>
               {(query.data ?? []).map((variation) => (

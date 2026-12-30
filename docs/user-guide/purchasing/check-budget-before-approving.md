@@ -39,6 +39,7 @@ tell you how much room is left, and they never block an approval by themselves.
 4. If the panel says **Over budget**, read the line below it: it names the amount over. Approval
    is still allowed; the figure is there so the decision is deliberate.
 5. Optionally write an **Approval note (optional)** for the person who raised it.
+   You can also write or change it in the box that **Approve** opens.
 6. Choose **Approve** at the top right, or **Return** in the ⋯ menu (**More procurement actions**) to
    send it back. A return needs a reason, which the requester sees on their request.
 
@@ -113,7 +114,8 @@ sendirinya.
    - **Sisa setelah pembelian ini** — yang tersisa setelah semua di atas.
 4. Bila panel menyebut **Melebihi anggaran**, baca baris di bawahnya: jumlah lebihnya disebutkan.
    Persetujuan tetap diperbolehkan; angka itu ada agar keputusan diambil dengan sadar.
-5. Bila perlu, tulis **Catatan persetujuan (opsional)** untuk pengaju.
+5. Bila perlu, tulis **Catatan persetujuan (opsional)** untuk pengaju. Catatan itu juga dapat
+   ditulis atau diubah di kotak yang dibuka **Setujui**.
 6. Pilih **Setujui** di kanan atas, atau **Kembalikan** di menu ⋯ (**Tindakan pengadaan lainnya**)
    untuk mengembalikannya. Pengembalian memerlukan alasan, yang dilihat pengaju pada permintaannya.
 

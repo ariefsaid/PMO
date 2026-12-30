@@ -665,7 +665,7 @@
     "group": {
       "label": "Kelompokkan menurut"
     },
-    "openFullPage": "Buka halaman penuh"
+    "openFullPage": "Buka halaman lengkap"
   },
   "pageIndex": {
     "label": "Bagian $t(common:terms.clientWorkOrder) ini",
