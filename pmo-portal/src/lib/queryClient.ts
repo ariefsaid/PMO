@@ -5,7 +5,7 @@ import { invalidateOrgReads } from '@/src/lib/db/orgSettingsBatch';
 import { viewOnlyGate } from '@/src/auth/viewOnlyGate';
 import { safeTrack } from '@/src/lib/analytics/safeTrack';
 import { isChunkLoadError, isMissedPageFile, reloadOnceForChunkError } from './chunkReload';
-import { guardedRead, releaseHeldReads } from './readRepeatGuard';
+import { guardedRead, releaseHeldReads as releaseRepeatGuard } from './readRepeatGuard';
 
 // A read the database refused (permission denied, expired/invalid token, 401/403) answers the same again: ask once.
 // PGRST116 (a single-row read found no row) is the final not-found/no-access answer, not a transient failure.
@@ -20,6 +20,35 @@ export function retryUnlessRefused(failureCount: number, error: unknown): boolea
   if (isChunkLoadError(error)) return false;
   return failureCount < 1;
 }
+
+/**
+ * #3733: a page whose parts each ask for the same record sent a refused read once per part, because a read with no data
+ * is asked again by every part that opens. A refusal that says "no such record or no right to it" is final, so the answer
+ * is kept for one list stale time and handed to the parts that open later. Sign-in expiry is not kept: a new token answers it.
+ * A click (the Retry button), a save, a failed save and an emptied cache (another account) end the hold.
+ */
+const HELD_REFUSALS = new Set(['PGRST116', 'P0002', '42501']);
+const heldRefusals = new Map<string, { error: unknown; at: number }>();
+const isHeldRefusal = (error: unknown): boolean => {
+  const e = error as { code?: unknown; status?: unknown } | null;
+  return (typeof e?.code === 'string' && HELD_REFUSALS.has(e.code)) || e?.status === 403;
+};
+function releaseHeldReads(): void {
+  heldRefusals.clear();
+  releaseRepeatGuard();
+}
+// A Retry button, by mouse, touch or keyboard, is a click. Capture runs before the button's own handler starts the read.
+if (typeof window !== 'undefined') window.addEventListener('click', () => heldRefusals.clear(), { capture: true, passive: true });
+const answeredRead: typeof guardedRead = async (read, context, query) => {
+  const held = heldRefusals.get(query.queryHash);
+  if (held && performance.now() - held.at < LIST_STALE_TIME) throw held.error;
+  try {
+    return await guardedRead(read, context, query);
+  } catch (error) {
+    if (isHeldRefusal(error)) heldRefusals.set(query.queryHash, { error, at: performance.now() });
+    throw error;
+  }
+};
 
 /**
  * #3289: a page part shows without its repository files, so a file that does not download fails the first read that needs it.
@@ -45,7 +74,7 @@ export const queryClient = new QueryClient({
     queries: {
       staleTime: LIST_STALE_TIME, gcTime: 300_000, retry: retryUnlessRefused, throwOnError: missesItsFile, refetchOnWindowFocus: false,
       // #3314: no single read may repeat without end. A `persister` alone would change the offline default, so it is stated.
-      persister: guardedRead, networkMode: 'online',
+      persister: answeredRead, networkMode: 'online',
     },
   },
 });

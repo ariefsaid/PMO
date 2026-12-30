@@ -1,4 +1,6 @@
-import { describe, expect, it } from 'vitest';
+// @vitest-environment jsdom
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { QueryObserver } from '@tanstack/react-query';
 import { queryClient, retryUnlessRefused } from './queryClient';
 import {
   LIST_STALE_TIME,
@@ -50,5 +52,63 @@ describe('retry policy', () => {
     expect(retryUnlessRefused(0, network)).toBe(true);
     expect(retryUnlessRefused(1, network)).toBe(false);
     expect(queryClient.getDefaultOptions().queries?.retry).toBe(retryUnlessRefused);
+  });
+});
+
+// #3733: a read the database refused is an answer. A page whose parts each ask for the same record sent it once per part.
+describe('a refused read is asked once', () => {
+  const refused = { code: 'PGRST116', message: 'no rows' };
+  const askThreeParts = async (read: () => Promise<unknown>, key: string[]) => {
+    for (let part = 0; part < 3; part += 1) {
+      const observer = new QueryObserver(queryClient, { queryKey: key, queryFn: read });
+      const stop = observer.subscribe(() => undefined);
+      await new Promise((resolve) => setTimeout(resolve, 20));
+      stop();
+    }
+  };
+  afterEach(() => { queryClient.clear(); });
+
+  it('does not send the same refused read again for a part that opens later', async () => {
+    const read = vi.fn(async () => { throw refused; });
+    await askThreeParts(read, ['refused-once']);
+    expect(read).toHaveBeenCalledTimes(1);
+  });
+
+  it('asks again after a click, such as the Retry button', async () => {
+    const read = vi.fn(async () => { throw refused; });
+    await askThreeParts(read, ['refused-retry']);
+    document.dispatchEvent(new Event('click'));
+    await askThreeParts(read, ['refused-retry']);
+    expect(read).toHaveBeenCalledTimes(2);
+  });
+
+  it('asks again after a save of this person succeeded', async () => {
+    const read = vi.fn(async () => { throw refused; });
+    await askThreeParts(read, ['refused-save']);
+    await queryClient.getMutationCache().build(queryClient, { mutationFn: async () => 'saved' }).execute(undefined);
+    await askThreeParts(read, ['refused-save']);
+    expect(read).toHaveBeenCalledTimes(2);
+  });
+
+  it('asks again after the account changed and the cache was emptied', async () => {
+    const read = vi.fn(async () => { throw refused; });
+    await askThreeParts(read, ['refused-account']);
+    queryClient.clear();
+    await askThreeParts(read, ['refused-account']);
+    expect(read).toHaveBeenCalledTimes(2);
+  });
+
+  it('still retries a lost connection once', async () => {
+    const read = vi.fn(async () => { throw new TypeError('Failed to fetch'); });
+    const stop = new QueryObserver(queryClient, { queryKey: ['lost-connection'], queryFn: read }).subscribe(() => undefined);
+    await new Promise((resolve) => setTimeout(resolve, 1_300));
+    stop();
+    expect(read).toHaveBeenCalledTimes(2);
+  });
+
+  it('asks again for an expired sign-in, which a new token answers', async () => {
+    const read = vi.fn(async () => { throw { code: 'PGRST301' }; });
+    await askThreeParts(read, ['expired-token']);
+    expect(read).toHaveBeenCalledTimes(3);
   });
 });
