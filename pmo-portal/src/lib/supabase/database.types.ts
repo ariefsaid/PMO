@@ -35434,10 +35434,14 @@ export type Database = {
       }
       get_stock_on_hand_page: {
         Args: {
+          p_below?: boolean
           p_include_zero?: boolean
+          p_kind?: string
           p_page?: number
           p_page_size?: number
           p_search?: string
+          p_sort?: string
+          p_sort_dir?: string
           p_tag?: string
           p_warehouse_id?: string
         }
