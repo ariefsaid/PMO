@@ -5377,6 +5377,80 @@ export type Database = {
           },
         ]
       }
+      dsr_line_changes: {
+        Row: {
+          changed_at: string
+          changed_by: string | null
+          field: string
+          id: string
+          line_id: string
+          new_value: Json | null
+          old_value: Json | null
+          org_id: string
+          party: string
+          position: number
+          report_id: string
+          round: number
+        }
+        Insert: {
+          changed_at?: string
+          changed_by?: string | null
+          field: string
+          id?: string
+          line_id: string
+          new_value?: Json | null
+          old_value?: Json | null
+          org_id: string
+          party: string
+          position: number
+          report_id: string
+          round: number
+        }
+        Update: {
+          changed_at?: string
+          changed_by?: string | null
+          field?: string
+          id?: string
+          line_id?: string
+          new_value?: Json | null
+          old_value?: Json | null
+          org_id?: string
+          party?: string
+          position?: number
+          report_id?: string
+          round?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "dsr_line_changes_changed_by_fkey"
+            columns: ["changed_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "dsr_line_changes_line_id_fkey"
+            columns: ["line_id"]
+            isOneToOne: false
+            referencedRelation: "dsr_progress_lines"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "dsr_line_changes_org_id_fkey"
+            columns: ["org_id"]
+            isOneToOne: false
+            referencedRelation: "organizations"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "dsr_line_changes_report_id_fkey"
+            columns: ["report_id"]
+            isOneToOne: false
+            referencedRelation: "daily_site_reports"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       dsr_photos: {
         Row: {
           created_at: string
@@ -5432,6 +5506,7 @@ export type Database = {
       dsr_progress_lines: {
         Row: {
           crew_id: string | null
+          description: string | null
           frozen_amount: number | null
           frozen_at: string | null
           frozen_rate: number | null
@@ -5439,17 +5514,23 @@ export type Database = {
           frozen_rate_source: string | null
           id: string
           org_id: string
+          origin: string
           position: number
-          quantity: number
+          quantity: number | null
+          removed: boolean
+          reported_at: string | null
+          reported_quantity: number | null
+          reported_unit: string | null
           report_id: string
           section_id: string | null
           sub_stage: string | null
-          unit: string
+          unit: string | null
           work_order_id: string
-          work_order_line_id: string
+          work_order_line_id: string | null
         }
         Insert: {
           crew_id?: string | null
+          description?: string | null
           frozen_amount?: number | null
           frozen_at?: string | null
           frozen_rate?: number | null
@@ -5457,17 +5538,23 @@ export type Database = {
           frozen_rate_source?: string | null
           id?: string
           org_id: string
+          origin?: string
           position: number
-          quantity: number
+          quantity?: number | null
+          removed?: boolean
+          reported_at?: string | null
+          reported_quantity?: number | null
+          reported_unit?: string | null
           report_id: string
           section_id?: string | null
           sub_stage?: string | null
-          unit: string
+          unit?: string | null
           work_order_id: string
-          work_order_line_id: string
+          work_order_line_id?: string | null
         }
         Update: {
           crew_id?: string | null
+          description?: string | null
           frozen_amount?: number | null
           frozen_at?: string | null
           frozen_rate?: number | null
@@ -5475,14 +5562,19 @@ export type Database = {
           frozen_rate_source?: string | null
           id?: string
           org_id?: string
+          origin?: string
           position?: number
-          quantity?: number
+          quantity?: number | null
+          removed?: boolean
+          reported_at?: string | null
+          reported_quantity?: number | null
+          reported_unit?: string | null
           report_id?: string
           section_id?: string | null
           sub_stage?: string | null
-          unit?: string
+          unit?: string | null
           work_order_id?: string
-          work_order_line_id?: string
+          work_order_line_id?: string | null
         }
         Relationships: [
           {
@@ -34291,6 +34383,11 @@ export type Database = {
           source: string
         }[]
       }
+      dsr_check_progress_description: {
+        Args: { p_has_item: boolean; p_line: Json; p_position: number }
+        Returns: string
+      }
+      dsr_check_step_on: { Args: { p_org: string }; Returns: boolean }
       dsr_log: {
         Args: {
           p_action: string
@@ -34298,6 +34395,10 @@ export type Database = {
           p_reason: string
           p_report: string
         }
+        Returns: undefined
+      }
+      dsr_record_line_change: {
+        Args: { p_field: string; p_line: string; p_new: Json; p_old: Json; p_party: string }
         Returns: undefined
       }
       dsr_may_enter: { Args: { p_project: string }; Returns: boolean }

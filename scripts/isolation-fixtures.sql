@@ -257,6 +257,9 @@ update public.daily_site_reports set foreman_person_id = 'a6120000-0000-4000-800
 -- work_order_id is NOT NULL since #2576 (a trigger stamps it from the report, but triggers are off in replica mode).
 insert into public.dsr_progress_lines (id, org_id, report_id, work_order_id, position, work_order_line_id, quantity, unit)
 values ('a6120000-0000-4000-8000-0000000000c4', 'a6120000-0000-4000-8000-00000000000a', 'a6120000-0000-4000-8000-0000000000c3', 'a6120000-0000-4000-8000-0000000000d2', 1, 'a6120000-0000-4000-8000-0000000000d4', 1, 'each');
+-- A change row for the progress line above, so the isolation proof has a history row of the organisation to judge.
+insert into public.dsr_line_changes (id, org_id, report_id, line_id, position, field, party, round, old_value, new_value)
+values ('a6120000-0000-4000-8000-0000000000c9', 'a6120000-0000-4000-8000-00000000000a', 'a6120000-0000-4000-8000-0000000000c3', 'a6120000-0000-4000-8000-0000000000c4', 1, 'quantity', 'author', 1, '1'::jsonb, '2'::jsonb);
 insert into public.dsr_idle_periods (id, org_id, report_id, position, minutes, reason_id)
 values ('a6120000-0000-4000-8000-0000000000c5', 'a6120000-0000-4000-8000-00000000000a', 'a6120000-0000-4000-8000-0000000000c3', 1, 10, 'a6120000-0000-4000-8000-0000000000c1');
 insert into public.dsr_consumables (id, org_id, report_id, position, stock_item_id, quantity, unit)
