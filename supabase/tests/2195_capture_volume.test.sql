@@ -60,6 +60,10 @@ select set_config('capture.census_cursor',(select id::text from erp_purchase_doc
 -- as it is when the served function calls them.
 select set_config('capture.cursors',(select string_agg(id::text,',' order by id) from (select id,row_number() over (order by id) rn
   from erp_gl_entry_mirror where org_id='21950650-0000-0000-0000-000000000001' and not is_cancelled) t where rn % 500 = 0),true);
+-- Statistics, as production has them after autovacuum. Without them the planner expects about 20 ledger rows, gets 15,370,
+-- and sometimes picks a nested loop that takes 2.6 s instead of 0.03 s, which fails the 8 s limit on a busy machine (#2797).
+analyze erp_gl_entry_mirror; analyze erp_purchase_documents; analyze erp_account_mirror; analyze erp_journal_line_links;
+analyze procurement_erp_links; analyze external_org_bindings; analyze external_refs; analyze erp_actuals_snapshot;
 select is((select count(*)::int from erp_purchase_documents where org_id='21950650-0000-0000-0000-000000000001'),970,'AC-ROP-065 the fixture holds ten times the purchase documents');
 select is((select count(*)::int from erp_gl_entry_mirror where org_id='21950650-0000-0000-0000-000000000001'),15370,'AC-ROP-065 the fixture holds ten times the ledger lines');
 
