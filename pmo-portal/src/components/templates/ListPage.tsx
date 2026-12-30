@@ -268,6 +268,8 @@ export interface ListPageProps {
   mobileToolbar?: React.ReactNode;
   /** A primary phone filter that must stay visible outside the Options menu. */
   mobilePrimaryFilter?: React.ReactNode;
+  /** On a phone, this is the whole control row: it replaces the views, the filter builder and Options. Wider screens ignore it. */
+  phoneControls?: React.ReactNode;
   /** Viewport width at which the canonical desktop toolbar replaces `mobileToolbar` (default 768px). */
   mobileToolbarBreakpoint?: number;
   /** Page-specific desktop toolbar layout refinements. */
@@ -375,6 +377,7 @@ export const ListPage: React.FC<ListPageProps> = ({
   view,
   mobileToolbar,
   mobilePrimaryFilter,
+  phoneControls,
   mobileToolbarBreakpoint = 768,
   desktopToolbarClassName,
   mobileToolbarClassName,
@@ -534,6 +537,7 @@ export const ListPage: React.FC<ListPageProps> = ({
   const localExport = hideHeader && parentExportTarget ? undefined : exportImport;
   const hasAssembledToolbar = Boolean(
     (searchConfig && !searchInHeader) || viewsConfig || filterBuilder || filterBuilderPending || showGroup || showColumns || toolbarCount != null
+    || (phone && phoneControls)
     || (isWideAssembled && ((layoutSwitch && !layoutInHeader) || (hideHeader && !parentExportTarget && exportImportMenu)))
     || (!isWideAssembled && (layoutSwitch || headerSecondaryActions || localExport || embeddedExportToOptions)),
   );
@@ -639,6 +643,14 @@ export const ListPage: React.FC<ListPageProps> = ({
   const busyToolbar = toolbarCount != null && activeFilterCount >= 2 && !viewsConfig;
   const renderAssembledToolbar = () => {
     if (!hasAssembledToolbar) return null;
+
+    if (phone && phoneControls) {
+      return (
+        <div data-testid="list-page-toolbar" className={mobileToolbarClassName}>
+          <div data-testid={mobileToolbarTestId} className="flex w-full min-w-0 flex-col px-3 py-2">{phoneControls}</div>
+        </div>
+      );
+    }
 
     if (!isWideAssembled) {
       // The group-by select is a secondary control: on a phone it lives in Options, not on a row of its own.

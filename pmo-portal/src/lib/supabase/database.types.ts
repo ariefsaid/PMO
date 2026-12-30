@@ -34354,6 +34354,8 @@ export type Database = {
         }[]
       }
       daily_report_may_decide: { Args: { p_record: string }; Returns: boolean }
+      daily_sales_page: { Args: { p: Json }; Returns: Json }
+      daily_sales_totals: { Args: { p: Json }; Returns: Json }
       deactivate_external_binding: {
         Args: { p_actor_id: string; p_external_tier: string; p_org_id: string }
         Returns: number
@@ -34595,6 +34597,26 @@ export type Database = {
       }
       dsr_reverse_stock: { Args: { p_report: string }; Returns: string }
       discard_own_empty_draft_document: { Args: { p_doc_id: string }; Returns: undefined }
+      dsr_sales_date: { Args: { k: string; p: Json }; Returns: string }
+      dsr_sales_filter: {
+        Args: { p: Json; p_page: boolean }
+        Returns: {
+          f_cdate: string
+          f_cpos: number
+          f_creport: string
+          f_crew: string
+          f_foreman: string
+          f_from: string
+          f_limit: number
+          f_money_only: boolean
+          f_no_rate: boolean
+          f_projects: string[]
+          f_status: string
+          f_to: string
+          f_work_order: string
+        }[]
+      }
+      dsr_sales_uuid: { Args: { k: string; p: Json }; Returns: string }
       dsr_save_check: {
         Args: { p_expected_revision: string; p_lines: Json; p_report: string }
         Returns: string

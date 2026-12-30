@@ -35,11 +35,15 @@ export interface ProjectSearchFieldProps {
   hideLabel?: boolean;
   /** On a phone, open the list in the page flow so the field below stays in view. */
   inlineOnPhone?: boolean;
+  /** The 30px control, to sit beside other compact controls. */
+  compact?: boolean;
+  /** The chosen project's name as the closed field draws it ("Project: Name"). The open list keeps the bare names. */
+  selectedLabel?: (name: string) => string;
   error?: React.ReactNode;
 }
 
 /** Searchable project picker for a growing list (#3553): the binding other forms copy. Optional "no project" via clear. */
-export const ProjectSearchField: React.FC<ProjectSearchFieldProps> = ({ label, id, value, selected, onChange, noneLabel, disabled, required, statuses, anyStage, hideLabel, inlineOnPhone, error }) => {
+export const ProjectSearchField: React.FC<ProjectSearchFieldProps> = ({ label, id, value, selected, onChange, noneLabel, disabled, required, statuses, anyStage, hideLabel, inlineOnPhone, compact, selectedLabel, error }) => {
   const { t } = useTranslation('meetingCreate');
   const orgId = useAuth().currentUser?.org_id;
   const search = useProjectSearch({ statuses, anyStage });
@@ -54,7 +58,7 @@ export const ProjectSearchField: React.FC<ProjectSearchFieldProps> = ({ label, i
   const lookup = useProjectIdentityById(value || undefined, Boolean(value) && !known);
   const named = known ?? lookup.data ?? null;
   const lookupState = !value || named ? null : lookup.isError ? 'error' : lookup.data === null ? 'missing' : 'pending';
-  const selectedOption: ComboboxOption | null = named ? toOption(named)
+  const selectedOption: ComboboxOption | null = named ? (selectedLabel ? { ...toOption(named), label: selectedLabel(projectDisplayName(named)) } : toOption(named))
     : lookupState ? { value, label: lookupState === 'pending' ? t('projectSearch.loadingName', 'Loading project…') : lookupState === 'missing' ? t('projectSearch.missing', 'Project not available') : t('projectSearch.nameError', 'Project name not loaded') }
     : null;
   const retry = lookupState === 'error'
@@ -71,6 +75,7 @@ export const ProjectSearchField: React.FC<ProjectSearchFieldProps> = ({ label, i
       required={required}
       hideLabel={hideLabel}
       inlineOnPhone={inlineOnPhone}
+      compact={compact}
       clearable={!required}
       onClear={() => { setRemembered(null); onChange('', null); }}
       disabled={disabled}

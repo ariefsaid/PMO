@@ -73,6 +73,8 @@ export interface Column<Row> {
   hideable?: boolean;
   /** Hide this column by default until the user turns it on in the column chooser. */
   defaultHidden?: boolean;
+  /** The group heading this column is listed under in the column chooser. Columns of one group follow each other. */
+  group?: string;
   /**
    * Extra Tailwind classes applied to both the `<th>` and each `<td>` in this column.
    * Use for responsive hiding, e.g. `"hidden xl:table-cell"`.

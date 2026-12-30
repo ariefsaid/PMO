@@ -38,6 +38,7 @@ Each guide page lists the roles that can do the job, and describes only what you
 |---|---|
 | [Enter a daily site report](site-reports/enter-daily-site-report.md) | Record a day's progress, hours, weather and photos on a work order and send it for validation |
 | [Validate daily site reports](site-reports/validate-daily-site-reports.md) | Check submitted site reports, validate or return them |
+| [See daily sales and export them](site-reports/daily-sales.md) | List the progress lines of a period with their quantity, rate and revenue, and export the same list |
 | [File and close site issues](site-issues/file-and-close-site-issues.md) | Raise a problem from your phone with a photo, name who must fix it and by when, close it with proof |
 | [Set up crews and rosters](crews/set-up-crews-and-roster.md) | Create crews, place people in them, and roster crews onto work orders |
 | [Record daily attendance](crews/record-daily-attendance.md) | Tick the crew's day on a work order, send the week, approve it |

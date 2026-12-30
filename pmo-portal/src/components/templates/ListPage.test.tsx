@@ -271,6 +271,17 @@ describe('ListPage template', () => {
     const phoneOn = () => vi.stubGlobal('matchMedia', vi.fn().mockImplementation(() => ({ matches: false, addEventListener: vi.fn(), removeEventListener: vi.fn() })));
     afterEach(() => vi.unstubAllGlobals());
 
+    it('phoneControls is the whole control row on a phone, and is ignored on a wide screen', () => {
+      phoneOn();
+      const { unmount } = renderPage({ phoneControls: <button type="button">Phone filter</button>, viewsConfig: { semantics: 'menu', ariaLabel: 'Views', value: 'all', onChange: () => {}, options: [{ value: 'all', label: 'All' }] } });
+      expect(within(screen.getByTestId('list-page-toolbar')).getByRole('button', { name: 'Phone filter' })).toBeInTheDocument();
+      expect(screen.queryByRole('combobox', { name: 'Views' })).toBeNull();
+      unmount();
+      vi.unstubAllGlobals();
+      renderPage({ phoneControls: <button type="button">Phone filter</button> });
+      expect(screen.queryByRole('button', { name: 'Phone filter' })).toBeNull();
+    });
+
     it('keeps the group select as narrow as its label, not as wide as its longest option', () => {
       renderPage({ groupConfig: { label: 'Group by', value: 'none', onChange: () => {}, options: [{ value: 'none', label: 'None' }, { value: 'next', label: 'Group by: Next step in the flow' }] } });
       expect(screen.getByRole('combobox', { name: 'Group by' }).parentElement).toHaveClass('max-w-80');

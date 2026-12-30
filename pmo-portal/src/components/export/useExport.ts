@@ -35,14 +35,17 @@ export function useExport() {
   );
 
   const exportXlsx = useCallback(
-    async <Row,>(rows: Row[], columns: Column<Row>[], entity: string) => {
+    /** Writes the workbook. Resolves `true` when the file was handed to the browser and `false` when it was not (the person has been told). Callers that ignore the result behave as before. */
+    async <Row,>(rows: Row[], columns: Column<Row>[], entity: string): Promise<boolean> => {
       setBusy(true);
       try {
         const { header, body, types } = buildExportRows(rows, columns);
         const buf = await toWorkbookBuffer({ sheetName: entity, header, body, types });
         triggerBlobDownload(new Blob([buf], { type: XLSX_MIME }), exportFilename(entity));
+        return true;
       } catch (err) {
         reportFailure(err);
+        return false;
       } finally {
         setBusy(false);
       }

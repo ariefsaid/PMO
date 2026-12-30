@@ -253,6 +253,13 @@ export async function listForemanChoices(): Promise<DsrForemanChoice[]> {
   const rows = await fetchAllPages((f, t) => supabase.from('people_directory').select('id, name').is('archived_at', null).order('name').order('id').range(f, t));
   return rows as DsrForemanChoice[];
 }
+/** One person's name for a screen that holds the person's id (the directory keeps archived people too). */
+export async function personName(id: string): Promise<string | null> {
+  const { data, error } = await supabase.from('people_directory').select('name').eq('id', id).maybeSingle();
+  if (error) fail(error);
+  return (data as { name: string } | null)?.name ?? null;
+}
+
 const DSR_PICKER_PAGE_SIZE = 25;
 const WORK_ORDER_CHOICE_COLUMNS = 'id, wo_number, title, status';
 
@@ -282,9 +289,10 @@ export async function searchWorkOrders(input: { projectId: string; query: string
 }
 
 /** A restored order is named even when it has since closed. The dialog still checks eligibility. */
-export async function getWorkOrderChoice(projectId: string, id: string): Promise<DsrWorkOrderChoice | null> {
-  const { data, error } = await supabase.from('work_orders').select(WORK_ORDER_CHOICE_COLUMNS)
-    .eq('project_id', projectId).eq('id', id).maybeSingle();
+export async function getWorkOrderChoice(projectId: string | null, id: string): Promise<DsrWorkOrderChoice | null> {
+  // No project: the order is named by its id alone (an address with a work order and no project). Row security still scopes the read.
+  const named = supabase.from('work_orders').select(WORK_ORDER_CHOICE_COLUMNS).eq('id', id);
+  const { data, error } = await (projectId ? named.eq('project_id', projectId) : named).maybeSingle();
   if (error) fail(error);
   return data;
 }

@@ -46948,6 +46948,24 @@
     },
     {
       "schema": "public",
+      "name": "daily_sales_page",
+      "arguments": "p jsonb",
+      "argumentNames": [
+        "p"
+      ],
+      "execute": true
+    },
+    {
+      "schema": "public",
+      "name": "daily_sales_totals",
+      "arguments": "p jsonb",
+      "argumentNames": [
+        "p"
+      ],
+      "execute": true
+    },
+    {
+      "schema": "public",
       "name": "deactivate_external_binding",
       "arguments": "p_org_id uuid, p_external_tier text, p_actor_id uuid",
       "argumentNames": [
@@ -47602,6 +47620,49 @@
       "arguments": "p_report uuid",
       "argumentNames": [
         "p_report"
+      ],
+      "execute": false
+    },
+    {
+      "schema": "public",
+      "name": "dsr_sales_date",
+      "arguments": "p jsonb, k text",
+      "argumentNames": [
+        "p",
+        "k"
+      ],
+      "execute": false
+    },
+    {
+      "schema": "public",
+      "name": "dsr_sales_filter",
+      "arguments": "p jsonb, p_page boolean",
+      "argumentNames": [
+        "p",
+        "p_page",
+        "f_from",
+        "f_to",
+        "f_projects",
+        "f_work_order",
+        "f_foreman",
+        "f_crew",
+        "f_status",
+        "f_no_rate",
+        "f_money_only",
+        "f_cdate",
+        "f_creport",
+        "f_cpos",
+        "f_limit"
+      ],
+      "execute": false
+    },
+    {
+      "schema": "public",
+      "name": "dsr_sales_uuid",
+      "arguments": "p jsonb, k text",
+      "argumentNames": [
+        "p",
+        "k"
       ],
       "execute": false
     },
