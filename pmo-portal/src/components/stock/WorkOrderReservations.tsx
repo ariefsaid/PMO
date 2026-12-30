@@ -1,6 +1,7 @@
 import React from 'react';
 import { useTranslation } from 'react-i18next';
-import { useReservationsEnabled, useWorkOrderReservations } from '@/src/hooks/useStockReservations';
+import { ReadState } from '@/src/components/blocks/ReadState';
+import { useReservationsRead, useWorkOrderReservations } from '@/src/hooks/useStockReservations';
 import { useStockItems, useStockWarehouses } from '@/src/hooks/useStock';
 import { formatQuantity } from '@/src/lib/stockFormat';
 import { getNumberLocale } from '@/src/lib/locale/activeLocale';
@@ -8,11 +9,15 @@ import { getNumberLocale } from '@/src/lib/locale/activeLocale';
 /** On a work order's stock balance: what the work order holds in reserve (#2693). Renders nothing while reservations are off or it holds none. */
 export const WorkOrderReservations: React.FC<{ workOrderId: string }> = ({ workOrderId }) => {
   const { t } = useTranslation('stock');
-  const on = useReservationsEnabled();
+  const { settings, applies, on } = useReservationsRead();
   const q = useWorkOrderReservations(workOrderId, on);
   const items = useStockItems(false);
   const warehouses = useStockWarehouses(false);
   const rows = (q.data ?? []).filter((r) => Number(r.remainingQty) > 0);
+  // The section waits on the reservation setting: say so while it is read, and offer Retry when that read fails.
+  if (applies && settings.data === undefined) {
+    return <ReadState query={settings} quiet errorTitle={t('reservations.settingErrorHere')} loading={{ rows: 1 }}>{() => null}</ReadState>;
+  }
   if (!on || rows.length === 0) return null;
   const loc = getNumberLocale();
   const itemName = (id: string) => (items.data ?? []).find((i) => i.id === id)?.name ?? id;

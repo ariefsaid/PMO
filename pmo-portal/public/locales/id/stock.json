@@ -1200,6 +1200,7 @@
     "addAction": "Catat bukti",
     "chase": {
       "title": "Menunggu bukti ({{count}})",
+      "loadError": "Pergerakan yang menunggu bukti tidak dapat dimuat.",
       "updated": "Diperbarui {{time}}",
       "waiting_one": "menunggu {{count}} hari",
       "waiting_other": "menunggu {{count}} hari",
@@ -1311,6 +1312,7 @@
   },
   "reservations": {
     "settingError": "Pengaturan pencadangan tidak dapat dimuat, jadi jumlah bebas dan dicadangkan tidak ditampilkan.",
+    "settingErrorHere": "Pengaturan pencadangan tidak dapat dimuat.",
     "column": "Bebas dan dicadangkan",
     "freePlusReserved": "{{free}} bebas + {{reserved}} dicadangkan",
     "shortBy": "Dicadangkan, kurang {{n}}",

@@ -1,6 +1,7 @@
 import React from 'react';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { render, screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router';
 import { FigureHiddenLine, FigureScope } from '@/src/components/blocks/figures';
 import { InvoicedCollectedCard } from './OverviewCards';
@@ -54,5 +55,27 @@ describe('InvoicedCollectedCard', () => {
     expect(screen.getByTestId('chart-invoiced-collected')).toBeInTheDocument();
     expect(screen.getByRole('img', { name: /collected/i })).toBeInTheDocument();
     expect(screen.getByTestId('invoiced-collected-gap')).toHaveTextContent('Invoiced is incomplete; collected amounts are shown.');
+  });
+
+  it('offers Retry for the collected figures when only their read failed', async () => {
+    const retryCollected = vi.fn();
+    render(
+      <MemoryRouter>
+        <FigureScope>
+          <InvoicedCollectedCard
+            months={[
+              { month: '2026-01-01', amount: 100 }, { month: '2026-02-01', amount: 200 },
+              { month: '2026-03-01', amount: 300 }, { month: '2026-04-01', amount: 400 },
+            ]}
+            collectedByMonth={undefined} collectedUnsynced={false}
+            pending={false} error={false} retry={() => {}} collectedError collectedRetry={retryCollected} currency="USD"
+          />
+        </FigureScope>
+      </MemoryRouter>,
+    );
+    expect(screen.getByTestId('chart-invoiced-collected')).toBeInTheDocument();
+    expect(screen.getByText('The collected amounts could not be loaded; invoiced amounts are shown.')).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Retry' }));
+    expect(retryCollected).toHaveBeenCalledTimes(1);
   });
 });

@@ -1200,6 +1200,7 @@
     "addAction": "Record proof",
     "chase": {
       "title": "Waiting for proof ({{count}})",
+      "loadError": "Movements waiting for proof could not be loaded.",
       "updated": "Updated {{time}}",
       "waiting_one": "waiting {{count}} day",
       "waiting_other": "waiting {{count}} days",
@@ -1311,6 +1312,7 @@
   },
   "reservations": {
     "settingError": "The reservation setting could not be loaded, so free and reserved quantities are not shown.",
+    "settingErrorHere": "The reservation setting could not be loaded.",
     "column": "Free and reserved",
     "freePlusReserved": "{{free}} free + {{reserved}} reserved",
     "shortBy": "Reserved, short by {{n}}",

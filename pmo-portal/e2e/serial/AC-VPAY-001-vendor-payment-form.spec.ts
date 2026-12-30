@@ -1,4 +1,4 @@
-// @e2e-isolation: serial — flips the shared org's external_domain_ownership + org bindings (org-global state, the AC-ENA-053/AC-VWH-005 class); both rows are deleted in cleanup.
+// @e2e-isolation: serial — flips the shared org's external_domain_ownership + org bindings (org-global state, the AC-ENA-053/AC-VWH-005 class); the link is captured first and put back in cleanup.
 /**
  * AC-VPAY-001 — pay a vendor bill from PMO (#910) THROUGH THE FORM: the one curated cross-stack
  * journey of docs/specs/vendor-payment-from-pmo.spec.md. The #876 e2e paid through the dispatch
@@ -32,6 +32,7 @@ import { login } from '../helpers';
 import { SAR_CURRENCY } from './_sarHelpers';
 import { runFullSweep } from './_sweepHelpers';
 import { assertLocalBenchUrl } from './_benchGuard';
+import { captureErpLink, restoreErpLink, type ErpLinkState } from './_erpLinkState';
 import { KIND_DOMAIN, sweepKindsForOrg } from '../../src/lib/adapterSeam/erpnext/feedKinds';
 import { primeProcurementSweepBaseline } from './_sweepBaseline';
 import { laneIncomplete } from './_laneSettings';
@@ -115,12 +116,15 @@ interface Seed {
   piRecordId: string;
   /** The org's main currency before the journey; restored in cleanup. */
   priorCurrency?: string;
+  /** The org's ERP link before the journey; put back in cleanup. */
+  priorLink?: ErpLinkState;
 }
 /** Seeds the seed org exactly like AC-ENA-053 (company + Supplier mapping + binding + flip) plus the
  *  SoD shape the #910 gate reads: the case sits at `Vendor Invoiced` approved by the ADMIN profile. */
 async function seed(admin: SupabaseClient, s: Seed): Promise<void> {
   // The served adapter writes to this destination; refuse a remote site before changing org state.
   assertLocalBenchUrl(SITE_URL);
+  s.priorLink = await captureErpLink(admin);
   const suffix = `${Date.now()}-${crypto.randomUUID().slice(0, 8)}`;
   const approverId = await profileId(admin, ADMIN_EMAIL);
   // #939 currency rule stays: a bill is payable from PMO only in the org's main currency. The seed
@@ -166,14 +170,13 @@ async function seed(admin: SupabaseClient, s: Seed): Promise<void> {
 
 async function cleanup(admin: SupabaseClient, s: Seed): Promise<void> {
   if (s.priorCurrency && s.priorCurrency !== SAR_CURRENCY) await admin.from('organizations').update({ default_currency: s.priorCurrency }).eq('id', ORG_ID);
-  await admin.from('external_domain_ownership').delete().eq('org_id', ORG_ID).eq('external_tier', 'erpnext').eq('domain', 'procurement');
-  await admin.from('external_org_bindings').delete().eq('org_id', ORG_ID).eq('external_tier', 'erpnext');
   await admin.from('payments').delete().eq('procurement_id', s.procurementId);
   await admin.from('procurement_invoices').delete().eq('procurement_id', s.procurementId);
   await admin.from('procurements').delete().eq('id', s.procurementId);
   await admin.from('external_refs').delete().eq('org_id', ORG_ID).eq('domain', 'procurement').eq('pmo_record_id', s.piRecordId);
   await admin.from('external_refs').delete().eq('org_id', ORG_ID).eq('domain', 'companies').eq('pmo_record_id', s.companyId);
   await admin.from('companies').delete().eq('id', s.companyId);
+  if (s.priorLink) await restoreErpLink(admin, s.priorLink);
 }
 
 async function primeExistingProcurementSweepCursor(admin: SupabaseClient): Promise<void> {
