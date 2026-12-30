@@ -1,4 +1,5 @@
 import { supabase } from '@/src/lib/supabase/client';
+import { DEFAULT_PROJECT_NUMBER_PATTERN } from '@/src/lib/projectNumberPattern';
 import { readOrgColumns } from '@/src/lib/db/orgSettingsBatch';
 import { getVisibleOrganizationId } from '@/src/lib/db/organizations';
 import { nullableArg } from './nullableArg';
@@ -196,7 +197,7 @@ export async function getOrgProjectNumberPattern(): Promise<string | null> {
 export async function setOrgProjectNumberPattern(value: string | null): Promise<void> {
   const orgId = await getVisibleOrganizationId('You do not have permission to update this organization setting.');
 
-  const normalized = value === 'PRJ-{YY}-{SEQ4}' ? null : value;
+  const normalized = value === DEFAULT_PROJECT_NUMBER_PATTERN ? null : value;
   const { data: changed, error: updateError } = await supabase
     .from('organizations')
     .update({ project_number_pattern: normalized })
