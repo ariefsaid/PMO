@@ -275,15 +275,26 @@ if [ -f "$REPO/scripts/affected-e2e.mjs" ]; then
 else
   echo "[e2e-local] WARNING: $REPO/scripts/affected-e2e.mjs is absent — using the playwright.config.ts default artifact root ($results_root). If the config moves outputDir, this fallback will not follow it." >&2
 fi
+# A skipped test proves nothing: after each lane, every skip needs a reason in scripts/check-e2e-skips.mjs (owner, 30 Dec 2026).
+# CI makes the same check over all lanes together. A caller with its own --reporter writes no report here, so it is not checked.
+play() {
+  local report rc=0; report="$(mktemp "${TMPDIR:-/tmp}/e2e-skips.XXXXXX")"
+  E2E_SKIP_REPORT="$report" npx playwright test "$@" || rc=$?
+  if [ -s "$report" ] && [ -f "$REPO/scripts/check-e2e-skips.mjs" ]; then
+    node "$REPO/scripts/check-e2e-skips.mjs" --partial "$report" || { [ "$rc" != 0 ] || rc=1; }
+  fi
+  rm -f "$report"; return "$rc"
+}
 if [ "$#" -gt 0 ]; then
   # Pass-through workers honour E2E_WORKERS (default 2) so a caller — e.g. affected-e2e.mjs --run's
   # serial phase — can pick the worker count per invocation without stacking a second --workers
   # flag (playwright's last-flag-wins would bury which value actually ran).
   workers="${E2E_WORKERS:-2}"
   case " $* " in
-    *" --project"*|*" --list"*)
+    *" --list"*) exec npx playwright test "--workers=$workers" "$@" ;;
+    *" --project"*)
       echo "[e2e-local] playwright --workers=$workers $* (consent lane: $E2E_CONSENT_LANE)"
-      exec npx playwright test "--workers=$workers" "$@" ;;
+      play "--workers=$workers" "$@"; exit $? ;;
   esac
   # No --project: playwright would run the chromium and serial projects AT THE SAME TIME, so a serial
   # spec's org-wide setting (a configured senior approver set) bleeds into a parallel journey (1 Dec: AC-IMP-090 +
@@ -292,14 +303,14 @@ if [ "$#" -gt 0 ]; then
   _n="$(npx playwright test --project=chromium --project=serial --list "$@" 2>/dev/null | sed -n 's/^Total: \([0-9]*\) test.*/\1/p')"
   [ "${_n:-0}" -gt 0 ] || { echo "[e2e-local] no tests match: $* (chromium + serial)" >&2; exit 1; }
   echo "[e2e-local] playwright $* — chromium (--workers=$workers), then serial (--workers=1)$([ "$E2E_CONSENT_LANE" = 1 ] && echo ', then consent') (consent lane: $E2E_CONSENT_LANE)"
-  npx playwright test --project=chromium "--workers=$workers" --pass-with-no-tests --output="$results_root/chromium" "$@"
-  npx playwright test --project=serial --workers=1 --pass-with-no-tests --output="$results_root/serial" "$@"
-  [ "$E2E_CONSENT_LANE" = 1 ] && npx playwright test --project=consent --workers=1 --pass-with-no-tests --output="$results_root/consent" "$@"
+  play --project=chromium "--workers=$workers" --pass-with-no-tests --output="$results_root/chromium" "$@"
+  play --project=serial --workers=1 --pass-with-no-tests --output="$results_root/serial" "$@"
+  [ "$E2E_CONSENT_LANE" = 1 ] && play --project=consent --workers=1 --pass-with-no-tests --output="$results_root/consent" "$@"
   exit 0
 fi
 
 echo "[e2e-local] phase 1: chromium (--workers=2) — failure artifacts: $results_root/chromium"
-npx playwright test --project=chromium --workers=2 --output="$results_root/chromium"
+play --project=chromium --workers=2 --output="$results_root/chromium"
 echo "[e2e-local] phase 2: serial (--workers=1) — failure artifacts: $results_root/serial"
-npx playwright test --project=serial --workers=1 --output="$results_root/serial"
+play --project=serial --workers=1 --output="$results_root/serial"
 echo "[e2e-local] failure artifacts (trace, video, error-context): chromium → $results_root/chromium | serial → $results_root/serial"

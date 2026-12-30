@@ -136,7 +136,7 @@ else
     run "CI support test AC-1869" node --test pmo-portal/e2e/support/AC-1869-*.test.mjs
     run "CI slow journey test" node --test pmo-portal/e2e/support/slowJourney.test.mjs
     run "CI captured session test" node --test pmo-portal/e2e/support/capturedSession.test.mjs
-    for script in check-e2e-skips check-browser-shard-inventory check-e2e-time-budget check-slow-journey-files check-redirect-targets ci-test-scope ci-tree-proof shard-plan; do
+    for script in ci-reds check-e2e-skips check-browser-shard-inventory check-e2e-time-budget check-slow-journey-files check-redirect-targets ci-test-scope ci-tree-proof shard-plan; do
       run "$script self-test" node "scripts/$script.mjs" --self-test
     done
     for script in check-e2e-isolation check-e2e-org-day check-nul-bytes ci-round ci-e2e e2e-local renumber-migration; do

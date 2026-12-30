@@ -94,7 +94,11 @@ case "${1:-}" in
     hotfix=""
     case "$branch" in hotfix/*) hotfix="${HOTFIX_OK:-}" ;; esac
     verdict="$(decide "$gated" "$(level_of "$sha")" "$rounds" "${CI_ROUND_OK:-}" "$other" "$has_pr" "$auth" "$hotfix")"
-    [ "$gated" = 0 ] || echo "$(date -u +%FT%TZ) $branch $sha rounds=$rounds ok='${CI_ROUND_OK:-}' hotfix='${hotfix}' -> $verdict" >> "${CI_ROUND_LOG:-$HOME/.ci-round.log}"
+    # After a red round, every red step needs a written cause, evidence and fix (owner, 30 Dec 2026). CI_ROUND_OK does not waive it.
+    if [ "$verdict" = ok ] && [ "$gated" = 1 ] && [ -z "$hotfix" ] && [ "$rounds" -gt 0 ]; then
+      reds="$(node "$root/scripts/ci-reds.mjs" check "$branch" 2>&1)" || verdict="$reds"
+    fi
+    [ "$gated" = 0 ] || echo "$(date -u +%FT%TZ) $branch $sha rounds=$rounds ok='${CI_ROUND_OK:-}' hotfix='${hotfix}' -> $(printf '%s' "$verdict" | head -1)" >> "${CI_ROUND_LOG:-$HOME/.ci-round.log}"
     [ "$verdict" = ok ] || { echo "pre-push refused ($branch): $verdict" >&2; exit 1; } ;;
   *) echo "usage: scripts/ci-round.sh check <branch> <sha> | pr-check | --self-test" >&2; exit 2 ;;
 esac
