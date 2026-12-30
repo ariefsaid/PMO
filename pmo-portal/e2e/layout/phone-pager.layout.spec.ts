@@ -23,8 +23,12 @@ for (const { locale, previous, next } of [
     const pager = page.getByRole('main').getByRole('navigation').filter({ has: page.getByRole('button', { name: next }) });
     await expect(pager).toBeVisible({ timeout: 20_000 });
     await waitForFonts(page);
-    // The page numbers end the list, below the first screen.
-    await pager.evaluate((element) => element.scrollIntoView({ block: 'center', behavior: 'instant' }));
+    // The page numbers end the list, below the first screen. The list adds its rows in steps, so scroll until they stay in view.
+    await expect(async () => {
+      await pager.evaluate((element) => element.scrollIntoView({ block: 'center', behavior: 'instant' }));
+      await page.waitForTimeout(300);
+      await expect(pager).toBeInViewport({ ratio: 1, timeout: 100 });
+    }).toPass({ timeout: 20_000 });
     for (const name of [previous, next]) {
       const arrow = pager.getByRole('button', { name, exact: true });
       await expect(arrow.locator('svg')).toBeInViewport({ ratio: 1 });
