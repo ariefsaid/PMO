@@ -13,7 +13,9 @@ work order.
 2. In the **New report** window, pick the **Project**, the **Work order**, and the **Work date**
    (today or an earlier day). Optionally pick a **Crew (optional)**, or a **Person (when no crew
    applies)**: a report names a crew or a person, not both. A foreman's report starts with the crew
-   they lead. There can be only one report per work order per day.
+   they lead. Pick the **Foreman** from the people of your organisation, with or without a login.
+   Each foreman has one report per work order per day, so two foremen on the same work order each
+   start their own report. You can also start one report with no foreman for a day.
 3. Choose **Start report**. The draft opens.
 4. Fill the sections you have:
    - **Progress** — for each contract item on the work order, choose **Add progress**, then the
@@ -21,7 +23,8 @@ work order.
      decimals). The unit comes from the contract item. Where the work order has sections, each line
      also has a **Section**. Each line shows its day revenue; a line without a rate shows "No rate"
      and adds nothing.
-   - **Crew and area** — the crew or person, and the **Rate area** that prices the report.
+   - **Crew and area** — the **Foreman**, the crew or person, and the **Rate area** that prices the report.
+     You can change the foreman while the report is a draft or returned, not after it is submitted.
    - **Work time** — **Start**, **End** and **Total** hours, plus **Add idle time**: the **Idle
      minutes** and a **Reason** from your organisation's list.
    - **Weather** — pick the day's weather and add an optional **Weather note**.
@@ -46,7 +49,8 @@ work order.
 
 ## What the result looks like
 
-- The report shows **Day revenue** (the sum of the progress lines) and, next to the work order's
+- The report header names the **Foreman** and the person who typed the report, and links to **Other
+  reports that day**. It shows **This report's revenue** (the sum of this report's progress lines) and, next to the work order's
   order value, the **Validated to date** figure. Only validated reports count toward it.
 - After validation the rate used for each line is frozen, so later price changes never change a
   validated day.
@@ -55,8 +59,13 @@ work order.
 
 ## Common errors and what to do
 
-- **"A report exists for this date"** — someone already started a report for this work order and
-  day. Open it from the list instead of creating a new one.
+- **"<Foreman> already has a report for this work order on <date>"** — that foreman's report for the
+  day exists. Choose **Open that report** in the window instead of creating a new one. A second report with no
+  foreman for the same day is refused the same way.
+- **Hours and idle time of a day with several reports** — the work order adds the work time and the idle
+  time of the day's reports together, so two foremen who report the same stop add up in the idle time.
+  People hours and equipment hours are counted once for the work order and day, whatever the number of
+  reports.
 - **"No rate" on a progress line** — the rate catalogue has no price for that contract item (or
   sub-stage) on that date. The line is counted in the report header as a line without a rate. Ask
   the person who maintains rates to add one; a validated report keeps the rate it was validated
@@ -88,7 +97,10 @@ perintah kerja.
 2. Di jendela **Laporan baru**, pilih **Proyek**, **Perintah kerja**, dan **Tanggal kerja** (hari ini
    atau hari sebelumnya). Bila perlu pilih **Regu (opsional)**, atau **Orang (jika tanpa regu)**:
    laporan menyebut satu regu atau satu orang, tidak keduanya. Laporan seorang mandor dimulai dengan
-   regu yang ia pimpin. Hanya ada satu laporan untuk satu perintah kerja per tanggal.
+   regu yang ia pimpin. Pilih **Mandor** dari daftar orang di organisasi Anda, dengan atau tanpa akun
+   masuk. Setiap mandor punya satu laporan per perintah kerja per tanggal, jadi dua mandor pada perintah
+   kerja yang sama masing-masing memulai laporannya sendiri. Anda juga dapat memulai satu laporan tanpa
+   mandor untuk satu hari.
 3. Pilih **Mulai laporan**. Draf terbuka.
 4. Isi bagian yang tersedia:
    - **Progres** — untuk setiap item kontrak pada perintah kerja, pilih **Tambah progres**, lalu
@@ -96,7 +108,8 @@ perintah kerja.
      paling banyak 3 desimal). Satuan mengikuti item kontrak. Bila perintah kerja punya bagian, setiap
      baris juga punya **Bagian**. Setiap baris menampilkan pendapatannya; baris tanpa tarif
      menampilkan "Tanpa tarif" dan tidak menambah apa pun.
-   - **Regu dan wilayah** — regu atau orangnya, dan **Wilayah tarif** yang menentukan harga laporan.
+   - **Regu dan wilayah** — **Mandor**, regu atau orangnya, dan **Wilayah tarif** yang menentukan harga laporan.
+     Mandor dapat diganti selama laporan masih draf atau dikembalikan, tidak setelah dikirim.
    - **Waktu kerja** — jam **Mulai**, **Selesai**, dan **Total**, ditambah **Tambah waktu menganggur**:
      **Menit menganggur** dan **Alasan** dari daftar organisasi Anda.
    - **Cuaca** — pilih cuaca hari itu dan tambahkan **Catatan cuaca** bila perlu.
@@ -122,7 +135,8 @@ perintah kerja.
 
 ## Hasilnya seperti apa
 
-- Laporan menampilkan **Pendapatan hari itu** (jumlah seluruh baris progres) dan, di samping nilai
+- Kepala laporan menyebut **Mandor** dan orang yang mengetik laporan, serta tautan ke **Laporan lain pada
+  hari itu**. Laporan menampilkan **Pendapatan laporan ini** (jumlah baris progres laporan ini) dan, di samping nilai
   pesanan perintah kerja, angka **Tervalidasi sampai kini**. Hanya laporan tervalidasi yang
   dihitung.
 - Setelah validasi, tarif setiap baris dibekukan, sehingga perubahan harga kemudian tidak pernah
@@ -132,8 +146,13 @@ perintah kerja.
 
 ## Kesalahan umum dan cara mengatasinya
 
-- **"Sudah ada laporan untuk tanggal ini"** — seseorang sudah memulai laporan untuk perintah kerja
-  dan tanggal ini. Buka laporan itu dari daftar, jangan membuat baru.
+- **"<Mandor> sudah memiliki laporan untuk perintah kerja ini pada <tanggal>"** — laporan mandor itu
+  untuk hari tersebut sudah ada. Pilih **Buka laporan itu** di jendela, jangan membuat baru. Laporan kedua
+  tanpa mandor untuk hari yang sama ditolak dengan cara yang sama.
+- **Jam dan waktu menganggur pada hari dengan beberapa laporan** — perintah kerja menjumlahkan waktu
+  kerja dan waktu menganggur dari laporan hari itu, jadi dua mandor yang melaporkan penghentian yang sama
+  menambah waktu menganggur. Jam orang dan jam alat dihitung sekali untuk perintah kerja dan hari itu,
+  berapa pun jumlah laporannya.
 - **"Tanpa tarif" pada baris progres** — katalog tarif belum punya harga untuk item kontrak (atau
   sub-tahap) itu pada tanggal itu. Barisnya dihitung di kepala laporan sebagai baris tanpa tarif.
   Minta pengelola tarif menambahkannya; laporan tervalidasi memakai tarif saat divalidasi.

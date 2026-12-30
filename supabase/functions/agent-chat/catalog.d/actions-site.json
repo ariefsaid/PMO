@@ -282,6 +282,15 @@
           }
         },
         {
+          "name": "foreman",
+          "type": "uuid",
+          "required": false,
+          "description": {
+            "en": "foreman",
+            "id": "foreman"
+          }
+        },
+        {
           "name": "area",
           "type": "uuid",
           "required": false,
@@ -433,6 +442,7 @@
             "note",
             "crew",
             "person",
+            "foreman",
             "area",
             "progress",
             "idle",

@@ -51,6 +51,13 @@ Deno.test('AC-ACG-030 site report uses the app draft payload', () => {
   });
 });
 
+Deno.test('F2 the site report draft carries the foreman only when given', () => {
+  const given = buildSitePayload('save_site_report_draft', { workOrder: 'wo', workDate: '2026-01-01', foreman: 'person', progress: [], idle: [], consumables: [] }, 'req') as { p: Record<string, unknown> };
+  assertEquals(given.p.foreman_person_id, 'person');
+  const absent = buildSitePayload('save_site_report_draft', { workOrder: 'wo', workDate: '2026-01-01', progress: [], idle: [], consumables: [] }, 'req') as { p: Record<string, unknown> };
+  assertEquals('foreman_person_id' in absent.p, false);
+});
+
 Deno.test('AC-ACG-030 quantity change maps the app lines and approval id', () => {
   assertEquals(buildSitePayload('raise_quantity_change', { workOrder: 'wo', lines: [{ boqItemId: 'line', requestedQuantity: '2', reason: 'change' }] }, 'request-id'), {
     p_work_order_id: 'wo', p_client_request_id: 'request-id', p_lines: [{ boq_item_id: 'line', requested_quantity: '2', reason: 'change' }], p_note: null,
