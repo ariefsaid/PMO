@@ -34488,6 +34488,7 @@ export type Database = {
         Returns: undefined
       }
       dsr_may_enter: { Args: { p_project: string }; Returns: boolean }
+      dsr_may_see_daily_revenue: { Args: { p_project: string }; Returns: boolean }
       dsr_may_see_revenue: { Args: { p_project: string }; Returns: boolean }
       dsr_may_validate: { Args: { p_project: string }; Returns: boolean }
       dsr_may_write_revenue: { Args: { p_project: string }; Returns: boolean }

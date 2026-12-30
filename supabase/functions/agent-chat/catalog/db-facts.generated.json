@@ -47273,6 +47273,15 @@
     },
     {
       "schema": "public",
+      "name": "dsr_may_see_daily_revenue",
+      "arguments": "p_project uuid",
+      "argumentNames": [
+        "p_project"
+      ],
+      "execute": true
+    },
+    {
+      "schema": "public",
       "name": "dsr_may_see_revenue",
       "arguments": "p_project uuid",
       "argumentNames": [
