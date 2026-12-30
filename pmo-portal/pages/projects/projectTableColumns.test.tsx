@@ -4,7 +4,8 @@ import { MemoryRouter } from 'react-router';
 import type { TFunction } from 'i18next';
 import type { ProjectWithRefs } from '@/src/lib/db/projects';
 import { figureAgreementFixture } from '@/src/test/fixtures/figureAgreement';
-import { DataTable } from '@/src/components/templates/table';
+import { DataTable, type CardLines } from '@/src/components/templates/table';
+import { formatCurrency } from '@/src/lib/format';
 import en from '@/public/locales/en/projects.json';
 import id from '@/public/locales/id/projects.json';
 import { projectTableColumns } from './projectTableColumns';
@@ -86,23 +87,39 @@ describe('Projects list columns', () => {
     });
   });
 
-  it('gives both phone identifiers room to wrap, including a long code with no spaces', () => {
-    const entry = { ...project, code: 'SPK20261216PROJECTREFERENCE1234567890' };
-    const { mobileCardTitle } = columnsFor([entry]);
-    render(<MemoryRouter>{mobileCardTitle(entry)}</MemoryRouter>);
-    const reference = screen.getByText(`${entry.pmo_project_number} · ${entry.code}`);
-    expect(reference).toHaveClass('record-id', 'whitespace-normal', 'wrap-anywhere', 'overflow-visible', 'text-clip');
-    expect(reference).not.toHaveClass('whitespace-nowrap');
+  const drawLines = (lines: CardLines) => render(<MemoryRouter>{lines.name}{lines.status}{lines.customer?.content}<p>{lines.value?.content}</p><p>{lines.progress?.content}</p></MemoryRouter>);
+
+  it('#2061 the phone row names the project, its status, client, contract and progress, and leaves the rest to the record', () => {
+    const { cardLines } = projectTableColumns({
+      filtered: [project], deliverySummary: { [project.id]: { deliveryPct: 47.4, committedSpend: 0, budget: 100 } }, deliveryPending: false, deliveryError: false,
+      projectMoney: {}, moneyPending: false, moneyError: false, canViewMoney: true, isOverBudget: () => true, lateDays: () => 12,
+      isAtRiskActual: () => false, onOpen: vi.fn(), t,
+    });
+    drawLines(cardLines(project));
+    expect(screen.getByRole('link', { name: project.name })).toBeInTheDocument();
+    expect(screen.getByText('Over budget')).toBeInTheDocument();
+    expect(screen.getByText('Cascade Foods Processing')).toBeInTheDocument();
+    expect(screen.getByText(formatCurrency(project.contract_value, project.currency))).toBeInTheDocument();
+    expect(screen.getByText('47% done')).toBeInTheDocument();
+    expect(screen.queryByText(/past end date|PRJ-26-0002|Harbour Authority/u)).not.toBeInTheDocument();
   });
 
-  it('keeps pending health and money visible in the phone row', () => {
-    const { mobileCardDetails } = projectTableColumns({
+  it('#2061 the phone row of a role without the money view carries no value at all', () => {
+    const { cardLines } = projectTableColumns({
+      filtered: [project], deliverySummary: {}, deliveryPending: false, deliveryError: false,
+      projectMoney: {}, moneyPending: false, moneyError: false, canViewMoney: false, isAtRiskActual: () => false, onOpen: vi.fn(), t,
+    });
+    expect(cardLines(project).value).toBeUndefined();
+  });
+
+  it('keeps pending health and progress visible in the phone row', () => {
+    const { cardLines } = projectTableColumns({
       filtered: [project], healthPending: true, deliverySummary: {}, deliveryPending: true, deliveryError: false,
       projectMoney: {}, moneyPending: true, moneyError: false, canViewMoney: true,
       isAtRiskActual: () => false, onOpen: vi.fn(), t,
     });
-    render(<MemoryRouter>{mobileCardDetails(project)}</MemoryRouter>);
-    expect(screen.getAllByLabelText(/loading/i)).toHaveLength(4);
+    drawLines(cardLines(project));
+    expect(screen.getAllByLabelText(/loading/i)).toHaveLength(2);
   });
   it('keeps columns and the spending explanation when only an off-page project has data', () => {
     const other = { ...project, id: 'project-other', currency: 'IDR' } as ProjectWithRefs;
@@ -169,10 +186,10 @@ describe('Projects list columns', () => {
     const mixed = columnsFor([project, inclusive]);
     expect(mixed.contractBasisNote).toBeNull();
     // A phone card names its own basis only when no note above the list does.
-    const card = render(<MemoryRouter>{mixed.mobileCardDetails(project)}</MemoryRouter>);
+    const card = drawLines(mixed.cardLines(project));
     expect(card.getByText(/excl\. (PPN|tax)/i)).toBeInTheDocument();
     card.unmount();
-    render(<MemoryRouter>{columnsFor([project]).mobileCardDetails(project)}</MemoryRouter>);
+    drawLines(columnsFor([project]).cardLines(project));
     expect(screen.queryByText(/excl\. (PPN|tax)/i)).not.toBeInTheDocument();
     expect(projectTableColumns({
       filtered: [project], deliverySummary: {}, deliveryPending: false, deliveryError: false,

@@ -392,7 +392,10 @@ export async function readBudgetRefs(
 }
 
 export async function cleanupBud(admin: SupabaseClient, seed: BudSeed): Promise<void> {
-  for (const versionId of seed.versionIds) {
+  // The project's versions include the ones the UI cloned, which the run did not register: they push to ERPNext too.
+  const { data: versions } = await admin.from('budget_versions').select('id').eq('project_id', seed.projectId);
+  const versionIds = new Set([...seed.versionIds, ...((versions ?? []) as Array<{ id: string }>).map(({ id }) => id)]);
+  for (const versionId of versionIds) {
     // ⚑ BFY: `pmo_record_id` is now `<versionId>:<encoded_fy>` — one row PER YEAR. An `.eq(versionId)`
     // delete (what this used to do) matches NOTHING from this release on, silently leaking a mapping
     // and an outbox row per run; the next run's create-guard then resolves a stale pointer. `like`
@@ -404,8 +407,6 @@ export async function cleanupBud(admin: SupabaseClient, seed: BudSeed): Promise<
     await admin.from('budget_line_items').delete().eq('budget_version_id', versionId);
     await admin.from('budget_versions').delete().eq('id', versionId);
   }
-  // Any version the UI created (a clone) that the run did not register explicitly.
-  await admin.from('budget_versions').delete().eq('project_id', seed.projectId);
   await admin.from('notifications').delete().eq('org_id', ORG_ID).contains('metadata', { action_required: 'budget-push-failed' });
   await admin.from('projects').delete().eq('id', seed.projectId);
 
@@ -452,85 +453,58 @@ export async function openBudgetTab(page: Page, projectId: string): Promise<void
   await expect(page.getByTestId('budget-loading')).not.toBeVisible({ timeout: 20_000 });
 }
 
-/**
- * The page shows ONE version card at a time — pick the version by its name in the version select.
- *
- * ⚑ ONE definition of "the option for this version", used for BOTH the wait and the selection. A
- * separate `locator('option', { hasText })` wait explodes on Playwright strict mode once a CLONE of the
- * same version exists (`"<name> (copy)"` contains `"<name>"`), which is the normal state after a
- * revision — while the selection itself resolved the FIRST match. The dropdown lists versions in
- * ascending version order, so the first match is the original, which is the one the user is picking.
- */
-export async function selectVersion(page: Page, versionName: string): Promise<void> {
-  const versionSelect = page.getByLabel('Version', { exact: true });
-  // SUB-D: the Version bar renders only when there is more than one version; with a single version the
-  // one card on screen already IS the requested version.
-  await expect(page.getByTestId('version-card')).toBeVisible({ timeout: 20_000 });
-  if ((await versionSelect.count()) === 0) {
-    await expect(page.getByTestId('version-card')).toContainText(versionName, { timeout: 20_000 });
-    return;
-  }
-  await expect(versionSelect).toBeVisible({ timeout: 20_000 });
-  const optionValue = async (): Promise<string | null> =>
-    page.evaluate((name: string) => {
-      const sel = document.getElementById('budget-version-select') as HTMLSelectElement | null;
-      return sel ? (Array.from(sel.options).find((o) => o.text.includes(name))?.value ?? null) : null;
-    }, versionName);
-  await expect
-    .poll(optionValue, { timeout: 20_000, message: `version "${versionName}" is not offered in the version select` })
-    .not.toBeNull();
-  await versionSelect.selectOption((await optionValue())!);
-  await expect(page.getByTestId('version-card')).toContainText(versionName, { timeout: 20_000 });
-}
+/** The version's row in the "Budget versions" table, by its version number: a clone's name contains its source's name. */
+const versionRow = (page: Page, version: number) => page.getByRole('region', { name: 'Budget versions' })
+  .getByRole('row').filter({ has: page.getByText(`v${version}`, { exact: true }) });
 
 /**
- * Activate the selected version through the confirm-gated UI and assert the user is told it LANDED.
+ * Activate the project's waiting Draft through the confirm-gated banner, then wait until the user is told ERPNext enforces it.
  *
- * ⚑ The success toast is a real oracle, not decoration: ADR-0059 §3.2 makes the ERP push a consequence
- * of activation, so PMO reports success either way — and the app deliberately says
- * "Version activated — but ERPNext was not updated" when the push did not land. Accepting any toast
- * would make this journey pass while the client's ERP kept enforcing the previous budget.
+ * ⚑ The accounting cell is a real oracle, not decoration: ADR-0062 made the ERP push asynchronous, so the
+ * "Version activated" toast speaks for PMO only. The version's accounting cell says whether the push landed, one
+ * pill per fiscal year. Stopping at the toast would make this journey pass while the client's ERP kept enforcing
+ * the previous budget.
  */
-export async function activateSelectedVersion(page: Page, diagnose?: () => Promise<string>): Promise<void> {
-  const card = page.getByTestId('version-card');
-  await card.getByRole('button', { name: 'Activate' }).click();
+export async function activateDraftVersion(page: Page, draft: { version: number; name: string }, diagnose?: () => Promise<string>): Promise<void> {
+  const banner = page.getByRole('region', { name: 'Draft waiting for approval' });
+  await expect(banner).toContainText(draft.name, { timeout: 20_000 });
+  await banner.getByRole('button', { name: `Activate v${draft.version}`, exact: true }).click();
   const dialog = page.getByRole('dialog');
   await expect(dialog).toBeVisible({ timeout: 10_000 });
   await dialog.getByRole('button', { name: 'Activate version', exact: true }).click();
   await expect(dialog).not.toBeVisible({ timeout: 60_000 });
+  await expect(page.getByText('Version activated', { exact: true })).toBeVisible({ timeout: 60_000 });
 
-  // PMO's transition always succeeds (ADR-0059 §3.2), so the app distinguishes the two outcomes in the
-  // TOAST: 'Version activated' vs 'Version activated — but ERPNext was not updated'. Wait for whichever
-  // arrives, then insist on the first — the second means the client's ERP is still enforcing the
-  // previous budget, which is exactly the failure this journey exists to catch.
-  const outcome = page.getByText(/^Version activated/);
-  await expect(outcome.first()).toBeVisible({ timeout: 60_000 });
-  const heading = (await outcome.first().innerText()).trim();
-  if (heading !== 'Version activated') {
+  const row = versionRow(page, draft.version);
+  await expect(row.getByRole('cell', { name: 'Active', exact: true })).toBeVisible({ timeout: 20_000 });
+  try {
+    // Every pill in the cell must say it: a second year still queued or refused fails here.
+    await expect(row.getByRole('cell', { name: /^(Enforced by ERPNext · \S+\s*)+$/ })).toBeVisible({ timeout: 90_000 });
+  } catch (error) {
     const detail = diagnose ? await diagnose() : '(no push diagnostics available)';
-    throw new Error(`the activation's ERP push did NOT land — the app reported "${heading}". Push state: ${detail}`);
+    throw new Error(`the activation's ERP push did NOT land: the version row reads "${await row.innerText()}". Push state: ${detail}`, { cause: error });
   }
-  await expect(page.getByTestId('version-card').getByTestId('version-status-active')).toBeVisible({ timeout: 20_000 });
 }
 
-/** "Clone to revise" the selected version; returns once the new Draft is the selected card. */
-export async function cloneSelectedVersion(page: Page): Promise<void> {
-  await page.getByTestId('version-card').getByRole('button', { name: 'Clone to revise' }).click();
+/** "Clone to revise" one version from its row menu; returns once the new Draft waits for its approval. */
+export async function cloneVersion(page: Page, version: number): Promise<void> {
+  await versionRow(page, version).getByRole('button', { name: 'Row actions', exact: true }).click();
+  await page.getByRole('menuitem', { name: 'Clone to revise', exact: true }).click();
   const dialog = page.getByRole('dialog');
   await expect(dialog).toBeVisible({ timeout: 10_000 });
   await dialog.getByRole('button', { name: 'Clone version', exact: true }).click();
   await expect(dialog).not.toBeVisible({ timeout: 30_000 });
-  await expect(page.getByTestId('version-card').getByTestId('version-status-draft')).toBeVisible({ timeout: 20_000 });
+  await expect(page.getByRole('region', { name: 'Draft waiting for approval' })).toBeVisible({ timeout: 20_000 });
 }
 
-/** Revise one line item's budgeted amount on the selected Draft card. */
-export async function editLineItemAmount(page: Page, category: string, amount: string): Promise<void> {
-  const card = page.getByTestId('version-card');
-  await card.getByRole('button', { name: `Edit line item ${category}` }).click();
-  const input = card.getByLabel('Amount', { exact: true });
-  await input.fill(amount);
-  await card.getByRole('button', { name: 'Save', exact: true }).click();
-  await expect(card.getByRole('button', { name: `Edit line item ${category}` })).toBeVisible({ timeout: 20_000 });
+/** Revise one line item's budgeted amount in the waiting Draft's editor. */
+export async function editDraftLineAmount(page: Page, category: string, amount: string): Promise<void> {
+  await page.getByRole('region', { name: 'Draft waiting for approval' }).getByRole('button', { name: 'Edit draft', exact: true }).click();
+  const editor = page.getByRole('region', { name: 'Draft budget editor' });
+  await editor.getByRole('button', { name: `Edit line item ${category}` }).click();
+  await editor.getByLabel('Amount', { exact: true }).fill(amount);
+  await editor.getByRole('button', { name: 'Save', exact: true }).click();
+  await expect(editor.getByRole('button', { name: `Edit line item ${category}` })).toBeVisible({ timeout: 20_000 });
 }
 
 /** Sign in and return the access token (the served `adapter-dispatch` needs a REAL caller JWT). */

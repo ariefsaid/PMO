@@ -9,7 +9,7 @@ import type { BillingKind } from '@/src/lib/billingKind';
 import { REVENUE_STATUSES } from '@/src/lib/projectInvoicing';
 import type { ReceiptAllocation } from '@/src/lib/revenue/receiptAllocation';
 import { OPEN_CLIENT_INVOICE_STATUSES } from '@/src/lib/revenue/clientInvoiceStatus';
-import { fetchAllPages, fetchAllRowsByKeyset, type PageResult } from '@/src/lib/pagedRead';
+import { fetchAllPages, fetchAllRowsByKeyset, fetchAllRowsByKeysetRanges, type PageResult } from '@/src/lib/pagedRead';
 
 /** Row shapes matching the DB schema (snake_case) from migration 0104. */
 export interface SalesInvoiceRow {
@@ -222,13 +222,26 @@ export function toSalesInvoiceRow(row: Record<string, unknown>): SalesInvoiceRow
   } as SalesInvoiceRow;
 }
 
+/** Descending with the empty value on top, as Postgres sorts it. PostgREST dates and timestamps compare as text. */
+const newestFirst = (a: unknown, b: unknown): number => {
+  if (a == null || b == null) return Number(b == null) - Number(a == null);
+  return a === b ? 0 : String(a) < String(b) ? 1 : -1;
+};
+
+/**
+ * #2480: page 1 brings the total, then the other pages are read together, four at most. The pages are ranges of `id`, not of
+ * the shown order: an invoice added between two pages would move every later row by one place and double or lose a row.
+ * The list order (newest invoice date, newest created, id) is made here, on the whole set.
+ */
 export async function listSalesInvoices(
   params?: { projectId?: string; status?: SalesInvoiceStatus; unsettled?: boolean; nativeOnly?: boolean; includePaired?: boolean },
 ): Promise<SalesInvoiceRow[]> {
-  const build = (from: number, to: number) => {
+  type Row = Record<string, unknown> & { id: string };
+  const build = (columns: string, withCount = false) => {
     let query = supabase
       .from('sales_invoices')
-      .select(SALES_INVOICE_SELECT);
+      // The computed `retention_held` is in no generated type, so the row shape is stated here, as in `getSalesInvoice`.
+      .select<string, Row>(columns, withCount ? { count: 'exact' } : undefined);
     if (params?.projectId) query = query.eq('project_id', params.projectId);
     if (params?.status) query = query.eq('status', params.status);
     // The finance figures count drafts and open invoices only; settled history would grow this read forever.
@@ -237,18 +250,22 @@ export async function listSalesInvoices(
     // ECA-5 (PD-ECA-11): a PMO copy paired to an ERP invoice counts through the ERP invoice only, so it leaves every list
     // that feeds a figure. Only the pairing screen asks for it back.
     if (!params?.includePaired) query = query.is('paired_erp_invoice_id', null);
-    return query
-      .order('invoice_date', { ascending: false })
-      .order('created_at', { ascending: false })
-      // Total, stable ordering — the tiebreaker that makes the paged scan repeatable.
-      .order('id', { ascending: true })
-      .range(from, to);
+    return query.order('id', { ascending: true });
   };
 
-  const data = await fetchAllPages<Record<string, unknown>>((from, to) =>
-    build(from, to) as PromiseLike<PageResult<Record<string, unknown>>>,
+  const data = await fetchAllRowsByKeysetRanges<Row>(
+    (afterId, limit, upToId, withCount) => {
+      let query = build(SALES_INVOICE_SELECT, withCount);
+      if (afterId !== null) query = query.gt('id', afterId);
+      if (upToId !== null) query = query.lte('id', upToId);
+      return query.range(0, limit - 1);
+    },
+    (offset) => build('id').range(offset, offset),
+    undefined, undefined, 4,
   );
-  return data.map(toSalesInvoiceRow);
+  return data
+    .sort((a, b) => newestFirst(a.invoice_date, b.invoice_date) || newestFirst(a.created_at, b.created_at) || (a.id < b.id ? -1 : 1))
+    .map(toSalesInvoiceRow);
 }
 
 /** What the dashboard's overdue tile reads from an open client invoice; nothing else leaves the database. */

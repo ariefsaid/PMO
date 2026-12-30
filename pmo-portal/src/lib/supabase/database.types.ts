@@ -35310,6 +35310,16 @@ export type Database = {
           survey_figures: Json
         }[]
       }
+      get_project_tab_counts: {
+        Args: { p_include_procurement?: boolean; p_project_id: string }
+        Returns: {
+          documents: number
+          issues: number
+          procurement: number
+          project_id: string
+          tasks: number
+        }[]
+      }
       get_project_vat_editability: { Args: { p_id: string }; Returns: Json }
       get_projects_delivery: {
         Args: { p_ids: string[] }
@@ -37344,6 +37354,21 @@ export type Database = {
           wo_label: string
           work_order_id: string
         }[]
+      }
+      my_tasks_page: {
+        Args: {
+          p_due_by?: string
+          p_page?: number
+          p_priority?: string
+          p_project?: string
+          p_queue?: string
+          p_search?: string
+          p_size?: number
+          p_status?: string
+          p_today?: string
+          p_work_order?: string
+        }
+        Returns: Json
       }
       my_waiting_billing_steps: {
         Args: never

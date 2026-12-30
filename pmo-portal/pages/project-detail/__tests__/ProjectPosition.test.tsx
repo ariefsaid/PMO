@@ -105,7 +105,7 @@ import { buildBudgetSummaryRows } from '@/src/lib/budget/budgetModel';
 import { CostBlock, DeliveryBlock, MoneyBlock } from '../ProjectBlocks';
 import { PrimaryProjectAction } from '../ProjectSections';
 import { ProjectAttention } from '../ProjectAttention';
-import { MyOpenTasks } from '../ProjectActivity';
+import { MyOpenTasks } from '../MyOpenTasks';
 
 const project = (overrides: Omit<Partial<ProjectWithRefs>, 'contract_value'> & { contract_value?: number | null } = {}) => ({
   id: 'p1', status: 'Ongoing Project', currency: 'USD', contract_value: 1_000,

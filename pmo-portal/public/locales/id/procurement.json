@@ -1197,6 +1197,10 @@
     "error": "Dokumen akuntansi terkait tidak dapat dimuat."
   },
   "viTaxRequiredHint": "Tentukan perlakuan pajak dan jumlah pajak untuk mencatat invoice ini — isi 0 jika tidak ada pajak. Apakah jumlah sudah termasuk pajak tidak dapat ditentukan kemudian.",
+  "viDateFirst": "Isi tanggal invoice dulu",
+  "viAmountFirst": "Isi jumlah invoice yang benar dulu",
+  "viWithheldFirst": "Isi jumlah invoice dan pajak dipotong dulu",
+  "viLinesFirst": "Isi kuantitas yang ditagih dulu",
   "quoteTotalInvalid": "Total penawaran harus lebih dari 0 dengan maksimal 2 angka desimal.",
   "stageCountContext_one": "dari {{count}} pengadaan",
   "stageCountContext_other": "dari {{count}} pengadaan"

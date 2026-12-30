@@ -67,7 +67,7 @@ vi.mock('@/src/lib/db/workInHand', async (importOriginal) => ({
   getWorkInHandMonthlyCapacity: vi.fn(),
   setWorkInHandMonthlyCapacity: vi.fn(),
 }));
-vi.mock('@/src/lib/db/billingStages', async (importOriginal) => ({ ...(await importOriginal<object>()), getClaimBillingTrace: vi.fn(), setProjectBillingTerms: vi.fn() }));
+vi.mock('@/src/lib/db/claimBilling', async (importOriginal) => ({ ...(await importOriginal<object>()), getClaimBillingTrace: vi.fn(), setProjectBillingTerms: vi.fn() }));
 vi.mock('@/src/lib/db/workOrderAcceptances', async (importOriginal) => ({ ...(await importOriginal<object>()), listProjectAcceptances: vi.fn(), listAcceptancesAwaitingConfirmation: vi.fn() }));
 vi.mock('@/src/lib/db/procurementFiles', async (importOriginal) => ({ ...(await importOriginal<object>()), listProcurementFiles: vi.fn() }));
 vi.mock('@/src/lib/db/expenseClaims', async (importOriginal) => ({ ...(await importOriginal<object>()), listExpenseClaims: vi.fn() }));
@@ -127,12 +127,12 @@ const ROWS: Row[] = [
   { member: 'milestone', method: 'list', mod: '@/src/lib/db/milestones', fn: 'listMilestones', args: ['p1'] },
   { member: 'workOrder', method: 'list', mod: '@/src/lib/db/workOrders', fn: 'listProjectWorkOrders', args: ['p1'] },
   { member: 'progressBilling', method: 'listBoq', mod: '@/src/lib/db/progressBilling', fn: 'listBoqItems', args: ['p1'] },
-  { member: 'billingStages', method: 'setTerms', mod: '@/src/lib/db/billingStages', fn: 'setProjectBillingTerms', args: ['p1', [], 25, 5, 2.5] },
+  { member: 'billingStages', method: 'setTerms', mod: '@/src/lib/db/claimBilling', fn: 'setProjectBillingTerms', args: ['p1', [], 25, 5, 2.5] },
   { member: 'openingBalances', method: 'list', mod: '@/src/lib/db/openingBalances', fn: 'listOpeningBalances', args: [] },
   { member: 'workInHand', method: 'get', mod: '@/src/lib/db/workInHand', fn: 'getWorkInHand', args: ['2026-12-10'] },
   { member: 'workInHand', method: 'getCapacity', mod: '@/src/lib/db/workInHand', fn: 'getWorkInHandMonthlyCapacity', args: [] },
   { member: 'workInHand', method: 'setCapacity', mod: '@/src/lib/db/workInHand', fn: 'setWorkInHandMonthlyCapacity', args: [2500000] },
-  { member: 'billingStages', method: 'trace', mod: '@/src/lib/db/billingStages', fn: 'getClaimBillingTrace', args: ['c1', 'p1'] },
+  { member: 'billingStages', method: 'trace', mod: '@/src/lib/db/claimBilling', fn: 'getClaimBillingTrace', args: ['c1', 'p1'] },
   { member: 'workOrderAcceptance', method: 'listByProject', mod: '@/src/lib/db/workOrderAcceptances', fn: 'listProjectAcceptances', args: ['p1'] },
   { member: 'workOrderAcceptance', method: 'listAwaitingConfirmation', mod: '@/src/lib/db/workOrderAcceptances', fn: 'listAcceptancesAwaitingConfirmation', args: [] },
   { member: 'procurementFiles', method: 'list', mod: '@/src/lib/db/procurementFiles', fn: 'listProcurementFiles', args: ['quotation', 'p1'] },

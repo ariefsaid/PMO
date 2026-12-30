@@ -9,7 +9,7 @@ import { SectionName } from '@/src/components/admin/SectionName';
 import { AdminReadOnlyScope } from '@/src/components/admin/AdminReadOnlyScope';
 import { usePermission } from '@/src/auth/usePermission';
 import { useOrgTaxDefaultQuery } from '@/src/hooks/useOrgTaxDefault';
-import { settingsGroupForHash, settingsGroupLabel } from '../settingsGroups';
+import { settingsGroupForHash, settingsGroupLabel } from '@/src/lib/admin/settingsGroups';
 import OrgTaxDefault from '../OrgTaxDefault';
 import OrgFiscalYearStart from '../OrgFiscalYearStart';
 import OrgWithholdingAccount from '../OrgWithholdingAccount';

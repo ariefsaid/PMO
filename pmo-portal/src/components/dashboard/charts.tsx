@@ -262,7 +262,7 @@ export const ChartCard: React.FC<{
   known?: boolean;
   hiddenReason?: string;
   pending?: boolean;
-  error?: { title: string; retry: () => void };
+  error?: { title: string; retry: () => void; retrying?: boolean };
   className?: string;
   testId?: string;
   /** Inside another card: a titled section with no frame of its own. */
@@ -278,7 +278,7 @@ export const ChartCard: React.FC<{
   if (hide && !keepWhenUnknown) return null;
   const shape: SkeletonSpec = { shape: 'chart', rows: 2, ...skeleton, minHeight: skeleton?.minHeight ?? pendingHeight };
   const loadingBody = <ListState variant="loading" shape={shape.shape} rows={shape.rows} minHeight={shape.minHeight} />;
-  const errorBody = error ? <ListState variant="error" title={error.title} onRetry={error.retry} quiet /> : null;
+  const errorBody = error ? <ListState variant="error" title={error.title} onRetry={error.retry} retrying={error.retrying} quiet /> : null;
   const body = pending ? loadingBody : error ? errorBody : hide ? null : children;
   if (embedded) {
     return (

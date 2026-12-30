@@ -5,6 +5,8 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import React from 'react';
 import { ImpersonationProvider } from '@/src/auth/impersonation';
 import { ToastProvider } from '@/src/components/blocks/Toast';
+import type { MyTasksPageInput } from '@/src/lib/db/tasks';
+import { mockMyTasksPage } from '@/pages/__tests__/myTasksPage';
 
 /**
  * Judging my-tasks #2 (Order: off track, worst first) with the Director's B6 ruling: the queue
@@ -30,7 +32,7 @@ const { tasksState } = vi.hoisted(() => ({
 }));
 
 vi.mock('@/src/hooks/useMyTasks', () => ({
-  useMyTasks: () => tasksState,
+  useMyTasksPage: (input: MyTasksPageInput) => mockMyTasksPage(tasksState, input),
   useMyTaskMutations: () => ({
     updateStatus: { mutate: vi.fn(), isPending: false },
   }),

@@ -43,7 +43,8 @@ describe('Clearance people search (#3851)', () => {
     await user.type(box, 'wanderer');
     expect(seen.page.some((c) => c.search === 'wanderer')).toBe(false); // not before the pause
     await waitFor(() => expect(seen.page.at(-1)).toMatchObject({ search: 'wanderer', page: 1 }));
-    expect(screen.getByTestId('where').textContent).toContain('q=wanderer');
+    // The read is recorded while React draws; the address shows once that draw is on the page.
+    await waitFor(() => expect(screen.getByTestId('where').textContent).toContain('q=wanderer'));
     expect(screen.getByTestId('where').textContent).not.toContain('page=');
     expect(await screen.findByRole('link', { name: /Sample Wanderer/ })).toBeInTheDocument();
     expect(screen.getAllByRole('link', { name: /P-\d+/ })).toHaveLength(1);

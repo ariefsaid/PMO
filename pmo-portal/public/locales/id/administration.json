@@ -853,6 +853,7 @@
       "down": "Turunkan",
       "remove": "Hapus",
       "add": "Tambah titik pemeriksaan",
+      "limit": "Paling banyak 12 titik pemeriksaan.",
       "save": "Simpan titik pemeriksaan",
       "saved": "Titik pemeriksaan disimpan",
       "invalid": {

@@ -31,11 +31,13 @@ import { getNumberLocale } from '@/src/lib/locale/activeLocale';
 import { parseRefusal } from '@/src/lib/refusals';
 import { searchWords } from '@/src/lib/searchWords';
 import type { StockOnHandRow } from '@/src/lib/db/stockReports';
-import { useOrgSwitch } from '@/src/hooks/useOrgSwitch';
 import { FreeFigure, ReserveAction, ReservedFigure } from '@/src/components/stock/ReservedCell';
 import { StockItemTag } from '@/src/components/stock/StockItemTag';
 import { ReservationForm } from '@/src/components/stock/ReservationForm';
-import { mayReserve, useFreeReserved, useReservationsEnabled } from '@/src/hooks/useStockReservations';
+import { useStockOwnedByErp } from '@/src/hooks/useStockOwnedByErp';
+import { useWoTransferEntry } from '@/src/components/stock/useWoTransferEntry';
+import { ReadState } from '@/src/components/blocks/ReadState';
+import { mayReserve, useFreeReserved, useReservationSettings, useReservationsEnabled } from '@/src/hooks/useStockReservations';
 import { withUnreservedFigures } from '@/src/lib/reservedFigures';
 import type { FreeReservedRow } from '@/src/lib/repositories/stockReservations';
 
@@ -64,7 +66,7 @@ const StockOnHand: React.FC = () => {
   const { t } = useTranslation('stock');
   const maySeePrices = useMaySeePrices();
   const may = usePermission();
-  const woTransfers = useOrgSwitch('stockWoTransfers').data === true;   // the move between work orders starts here too, not only under Documents
+  const woTransferEntry = useWoTransferEntry();   // the move between work orders starts here too, not only under Documents
   const { realRole, effectiveRole } = useEffectiveRole();
   const currency = useStockCurrency();
   const loc = getNumberLocale();
@@ -109,6 +111,8 @@ const StockOnHand: React.FC = () => {
 
   // Reservations (#2693): off until an Admin turns them on; while off nothing below renders or loads.
   const rsvOn = useReservationsEnabled();
+  const rsvSetting = useReservationSettings();
+  const erpOwnsStock = useStockOwnedByErp();
   const figures = useFreeReserved(rsvOn);
   const [reserving, setReserving] = useState<StockOnHandRow | null>(null);
   const [overflowing, setOverflowing] = useState(false);
@@ -384,13 +388,18 @@ const StockOnHand: React.FC = () => {
             label={t('onHand.moreMovements')}
             ariaLabel={t('onHand.moreMovements')}
             items={[...MORE_KINDS.map((k) => ({ key: k, label: t(`kinds.${k}`), onSelect: () => navigate(`/stock/new/${k}`) })),
-              ...(woTransfers ? [{ key: 'wo-transfer', label: t('workOrderTransfer.entry'), onSelect: () => navigate('/stock/work-order-transfer') }] : [])]}
+              ...woTransferEntry]}
           />
         </div>
       )}
     >
       <ProofChaseCard />
       {!maySeePrices && onHand.isSuccess && <p><WithheldPrice /></p>}
+      {/* Unknown is not off: while the setting has no answer the missing free and reserved figures say why (#3546). */}
+      {state === undefined && !erpOwnsStock && rsvSetting.data === undefined && (
+        <ReadState quiet query={rsvSetting} loading={{ rows: 1 }}
+          errorTitle={t('reservations.settingError', 'The reservation setting could not be loaded, so free and reserved quantities are not shown.')}>{() => null}</ReadState>
+      )}
       <div className="flex flex-col">
       {state === 'loading' && <ListState variant="loading" rows={6} />}
       {state === 'error' && (

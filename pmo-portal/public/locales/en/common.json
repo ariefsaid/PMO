@@ -3354,7 +3354,7 @@
     "direct": "Direct award",
     "alone": "Alone",
     "consortium": "Consortium",
-    "unavailable": "Options could not be loaded. Reopen this form to retry.",
+    "unavailable": "Options could not be loaded.",
     "loadError": "Classification options could not be loaded.",
     "saved": "Classification options saved",
     "retained": "Existing project classifications stay recorded.",

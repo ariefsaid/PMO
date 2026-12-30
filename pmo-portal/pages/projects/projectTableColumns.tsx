@@ -2,7 +2,7 @@ import { Fragment } from 'react';
 import type { TFunction } from 'i18next';
 import { Link } from 'react-router';
 import { INTERNAL_STATUSES } from '@/src/lib/db/projectTransitions';
-import { ProgressBar, TaxBasisLabel, type ProgressTone } from '@/src/components/blocks/figures';
+import { ProgressBar, TaxBasisLabel } from '@/src/components/blocks/figures';
 import { CompanyNameLink } from '@/src/components/blocks/CompanyNameLink';
 import { withCurrencyColumn } from '@/src/components/export/withCurrencyColumn';
 import { companyDisplayName } from '@/src/lib/companyDisplayName';
@@ -17,7 +17,7 @@ import { projectIconColor } from '../../components/projects';
 import { ProjectStatusCell } from './ProjectStatusCell';
 import { projectManagerLabel } from '@/src/lib/projects/projectManagerLabel';
 
-import { type Column } from '@/src/components/templates/table';
+import { type CardLines, type Column } from '@/src/components/templates/table';
 interface ProjectTableColumnInputs {
   filtered: ProjectWithRefs[];
   healthPending?: boolean;
@@ -448,60 +448,29 @@ export function projectTableColumns({ filtered, availability, healthPending = fa
     : reasons[0];
   const absenceNote = reasonWords ? t('projects:absence.note', '— means {{reasons}}', { reasons: reasonWords }) : null;
 
-  // Phone cards: name; client · reference; status and progress; money. No repeated field labels.
-  const cellOf = (key: string, p: ProjectWithRefs) => visibleColumns.find((column) => column.key === key)?.cell(p);
-  const mobileCardTitle = (p: ProjectWithRefs) => {
-    const ids = [p.pmo_project_number, p.code].filter(Boolean).join(' · ');
-    return (
-      <div className="min-w-0">
-        {cellOf('project', p)}
-        {(p.client || ids || p.end_client) && (
-          <div className="mt-1 flex min-w-0 flex-wrap gap-x-3 break-words text-sm font-normal text-muted-foreground" onClick={(event) => event.stopPropagation()}>
-            {p.client && <CompanyNameLink companyId={p.client_id} name={companyDisplayName(p.client)} className="inline font-normal text-muted-foreground" />}
-            {ids && <span className="record-id whitespace-normal wrap-anywhere overflow-visible text-clip" title={ids}>{ids}</span>}
-            {p.end_client && <span>{companyDisplayName(p.end_client)}</span>}
-          </div>
-        )}
-      </div>
-    );
+  // Phone cards (#2061): name and status, then client, contract value and progress. The rest is on the project record.
+  const cardLines = (p: ProjectWithRefs): CardLines => {
+    const deliveryPct = deliveryPending || deliveryError ? null : deliverySummary?.[p.id]?.deliveryPct;
+    return {
+      name: visibleColumns.find((column) => column.key === 'project')!.cell(p),
+      status: <ProjectStatusCell compact state={p.status as string} healthPending={healthPending}
+        exception={isOverBudget(p) ? 'overBudget' : isAtRiskActual(p) ? 'atRisk' : null} lateDays={null} />,
+      customer: { label: t('projects:filterBuilder.customer', 'Customer'), content: p.client ? companyDisplayName(p.client) : null },
+      value: canViewMoney ? {
+        label: t('projects.columns.contract', 'Contract'),
+        content: contractAbsent(p) ? null : <span className="flex flex-col items-end">
+          <span className="whitespace-nowrap">{formatCurrency(p.contract_value, p.currency)}</span>
+          {p.contract_value_awaiting && <span className="text-xs text-warning-foreground">{awaitingLabel}</span>}
+          {!contractBasisNote && <TaxBasisLabel treatment={p.tax_treatment} showDetails={false} className="leading-tight" />}
+        </span>,
+      } : undefined,
+      progress: {
+        label: t('projects.columns.progress', 'Progress'),
+        content: deliveryPending ? <span aria-label={t('common:ui.listState.loading', 'Loading…')}>…</span>
+          : deliveryPct == null ? null : t('projects:card.progressShare', '{{percent}}% done', { percent: Math.round(deliveryPct) }),
+      },
+    };
   };
-  const mobileCardDetails = (p: ProjectWithRefs) => {
-    const deliveryPct = visibleColumns.some((column) => column.key === 'progress') && !deliveryPending && !deliveryError ? deliverySummary?.[p.id]?.deliveryPct : null;
-    const progress = deliveryPct == null ? null : Math.round(deliveryPct);
-    const actual = visibleColumns.some((column) => column.key === 'actual') ? actualPosition(p).text : null;
-    const used = visibleColumns.some((column) => column.key === 'budget-used') && !moneyPending ? budgetExport(p) : null;
-    const budgetUsed = typeof used === 'number' ? used : null;
-    // Phone: each percentage names what it is a share of, and the bars share one fixed width so the figures sit in one column.
-    const share = (value: number, label: string, tone: ProgressTone | undefined, aria: string, title?: string) => (
-      <span className="flex items-center gap-2" title={title}>
-        <ProgressBar value={value} tone={tone} widthless className="w-16 shrink-0" aria-label={aria} />
-        <span className="whitespace-nowrap tabular-nums text-control">{label}</span>
-      </span>
-    );
-    return (
-      <div className="flex min-w-0 flex-col gap-1.5">
-        {!pmIsViewer && !sharedManager && <div>{t('projects.columns.pm', 'PM')}: {pmOf(p)}</div>}
-        <div>{cellOf('status', p)}</div>
-        {(progress !== null || budgetUsed !== null || deliveryPending || moneyPending) && (
-          <div className="flex flex-col gap-1">
-            {progress !== null && share(progress, t('projects:card.progressShare', '{{percent}}% done', { percent: progress }), progress >= 100 ? 'success' : 'primary', t('projects.card.deliveryPercent', 'Delivery {{percent}}%', { percent: progress }))}
-            {deliveryPending && <span aria-label={t('common:ui.listState.loading', 'Loading…')} className="text-control text-muted-foreground">…</span>}
-            {budgetUsed !== null && share(budgetUsed, t('projects:card.budgetShare', '{{percent}}% of budget', { percent: budgetUsed }), isAtRiskActual(p) ? 'destructive' : budgetUsed >= 70 ? 'warning' : undefined, t('uxs02.budgetUsed', '{{percent}}% of Active budget before tax', { percent: budgetUsed }), budgetTitle(p))}
-            {moneyPending && <span aria-label={t('common:ui.listState.loading', 'Loading…')} className="text-control text-muted-foreground">…</span>}
-          </div>
-        )}
-        {canViewMoney && (
-          <div className="flex min-w-0 flex-wrap items-baseline gap-x-2">
-            <span className="whitespace-nowrap tabular-nums">{contractAbsent(p) ? '—' : t('projects:card.contractInline', '{{amount}} contract', { amount: formatCurrency(p.contract_value, p.currency) })}</span>
-            {p.contract_value_awaiting && <span className="text-warning-foreground">{awaitingLabel}</span>}
-            {!contractAbsent(p) && !contractBasisNote && <TaxBasisLabel treatment={p.tax_treatment} showDetails={false} className="leading-tight" />}
-            {actual && <span className="whitespace-nowrap tabular-nums text-muted-foreground">{t('projects:card.spentInline', '{{amount}} spent', { amount: actual })}</span>}
-            {moneyPending && <span aria-label={t('common:ui.listState.loading', 'Loading…')} className="text-muted-foreground">…</span>}
-          </div>
-        )}
-      </div>
-    );
-  };
-  return { visibleColumns, tableColumns, exportColumns, actualHiddenReason, absenceNote, contractBasisNote, sharedManager, mobileCardTitle, mobileCardDetails };
+  return { visibleColumns, tableColumns, exportColumns, actualHiddenReason, absenceNote, contractBasisNote, sharedManager, cardLines };
 
 }

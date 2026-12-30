@@ -7,11 +7,11 @@
 
 ### What the CLI can and cannot do
 
-`node scripts/pmo.mjs --help` is the command reference. The CLI supports bounded reads, selected record writes, a starting-data loader, previewed corrections of loaded records, stage-date correction, recording a bid's win, loss or decline, ERP checks, purchase-document linking, document-reference linking, document register entries and uploads, goods-receipt recording, account maps, cost-attribution rules, T&M rate cards, assignments, claim assembly and sign-off preparation, and adding an organisation as the platform Operator (`org add`). It is not a general database console: there is no delete command, no arbitrary RPC, and some writes remain app-only, including every change to an existing organisation. Do not invent flags or call database tables directly.
+`node scripts/pmo.mjs --help` is the command reference. The CLI supports bounded reads, selected record writes, a starting-data loader, previewed corrections of loaded records, stage-date correction, recording a bid's win, loss or decline, archiving a project, ERP checks, purchase-document linking, document-reference linking, document register entries and uploads, goods-receipt recording, account maps, cost-attribution rules, T&M rate cards, assignments, claim assembly and sign-off preparation, and adding an organisation as the platform Operator (`org add`). It is not a general database console: there is no delete command, no arbitrary RPC, and some writes remain app-only, including every change to an existing organisation. Do not invent flags or call database tables directly.
 
 Use Node 22 or newer. Sign in with `node scripts/pmo.mjs login`, then confirm the identity and role with `node scripts/pmo.mjs whoami`. The CLI stores an ordinary owner session and applies the same row-level permissions as the app. Use a real, active Admin account for loading client data and other Admin-only commands.
 
-`pmo load`, `pmo correct`, `pmo stages`, `pmo stage-date`, `pmo bid`, `pmo accounts map set`, and ERP setup checks require an active Admin. Purchase reads/links and `pmo purchases receive` (a procurement money write) are for active Admin, Executive, Project Manager, or Finance members; the `--include-set-aside` read and setting documents aside are Admin/Finance only. Attribution preview/set/end are Admin/Finance; `pmo attribution list` also serves Executive and Project Manager. T&M reads are for Admin, Finance, Executive, or the project's Project Manager. T&M writes (rates, assignments, claims, sign-off preparation) are for an active Admin or Finance member; a Project Manager uses the app for the same steps. Other writes remain subject to the signed-in member's normal app permissions.
+`pmo load`, `pmo correct`, `pmo stages`, `pmo stage-date`, `pmo bid`, `pmo accounts map set`, and ERP setup checks require an active Admin. `pmo archive project` is for an active Admin or Executive, as in the app. Purchase reads/links and `pmo purchases receive` (a procurement money write) are for active Admin, Executive, Project Manager, or Finance members; the `--include-set-aside` read and setting documents aside are Admin/Finance only. Attribution preview/set/end are Admin/Finance; `pmo attribution list` also serves Executive and Project Manager. T&M reads are for Admin, Finance, Executive, or the project's Project Manager. T&M writes (rates, assignments, claims, sign-off preparation) are for an active Admin or Finance member; a Project Manager uses the app for the same steps. Other writes remain subject to the signed-in member's normal app permissions.
 
 ### Data ownership when an ERP is connected
 
@@ -49,7 +49,7 @@ Read the complete JSON error on stderr and its `details`; exit `2` means the CLI
 | Login asks for a registered client id or consent is unavailable | Ask the owner to complete the approved CLI setup; do not use a service key or copy credentials into a file or issue. If the public client id was provided through the approved setup, `node scripts/pmo.mjs login --client-id <registered-client-id>` is supported. |
 | `pmo … is for an active Admin` | Sign in as the active Admin for the target organization. Do not work around the role check. |
 | `… is read-only from the CLI` / `only pmo load writes it` | Use the app screen named in the recipe and file the enhancement issue linked there. |
-| `contract_value cannot be set`, project status cannot change, or `archived_at cannot be set` | Use the project or record workflow in the app; these fields are deliberately not generic CLI writes. |
+| `contract_value cannot be set`, project status cannot change, or `archived_at cannot be set` | Archive a project with `pmo archive project` (recipe 3b). Otherwise use the project or record workflow in the app; these fields are deliberately not generic CLI writes. |
 | ERP-owned company creation is refused or the command loses its connection during the write | Inspect **Companies** and the ERP party list before retrying; the request may have completed. If the party is absent, correct the cause and use the app's **Companies → New** flow for an approved Client. Never create a duplicate directly in ERPNext. |
 | Company is ambiguous or archived | Resolve the duplicate or restore the company in **Companies**; rerun the same load after checking the dry-run. |
 | Project / contract-line / budget conflict, or `short_name_conflict` | Compare the source with the existing record. Correct it with `pmo correct` (recipe 11) or in the app, or choose a unique alias; rerun the unchanged source first to confirm the skip/conflict. |
@@ -261,6 +261,25 @@ Reasons: `price`, `competitor`, `scope_fit`, `timing`, `capacity`, `relationship
 **How to verify:** the `--apply` output says `"applied": true` with the old and new stage. Read the project again with `get projects` and check `status`, `customer_contract_ref` and `contract_date` (or `lost_reason`). If ERPNext is connected, open the project page to link its ERP project; the CLI does not do that step.
 
 **Common errors:** a missing order number, date or value, a date in the future, or a value that differs from the project's is refused before anything is sent. A project that is already won, lost or declined is refused; change it in the app. A refusal from the database (for example a stage that cannot move straight to won) is printed as it is and nothing changes.
+
+### 3b. Archive a project
+
+**Goal:** take a project that was created by mistake off the active lists. An archived project keeps its records.
+
+The command makes the same update as the Archive action in the app. It is for an active Admin or Executive. The database refuses every other role. Restore a project in the app.
+
+```bash
+# Find the project id.
+node scripts/pmo.mjs get projects --select id,name,status --filter "name=eq.<name>"
+# Preview. Nothing is written without --confirm, and --dry-run always previews.
+node scripts/pmo.mjs archive project <project-uuid>
+# Archive it.
+node scripts/pmo.mjs archive project <project-uuid> --confirm
+```
+
+The result shows the project and `applied`. A project that is already archived is reported with its archive date and is not changed.
+
+**How to verify:** run `pmo get projects --select id,name,archived_at --filter id=eq.<project-uuid>`. The `archived_at` value is set.
 
 ### 4. Budgets and account maps
 

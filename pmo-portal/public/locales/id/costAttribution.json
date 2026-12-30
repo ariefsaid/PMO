@@ -55,6 +55,7 @@
     "required": "Wajib diisi.",
     "ruleLegend": "Aturan",
     "save": "Simpan aturan",
+    "splitRestates": "Perubahan ini juga berlaku untuk bulan-bulan yang sudah lewat, sejak tanggal mulai berlakunya aturan. Untuk mengubah biaya mendatang saja, biarkan pembagian ini, pilih Akhiri aturan, lalu tambah aturan baru yang mulai sehari setelahnya.",
     "targetsLegend": "Dialokasikan ke",
     "to": "Berlaku sampai (opsional)",
     "total": "Persentase harus berjumlah 100.",
@@ -78,6 +79,9 @@
     "party": "pihak {{name}}",
     "range": "{{from}} sampai {{to}}",
     "targets": "Dialokasikan ke",
+    "tie": "\"{{first}}\" dan \"{{second}}\" cocok dengan akun yang sama ({{account}}) dengan skor yang sama. Hanya salah satunya yang berlaku di sana. Persempit salah satunya dengan pusat biaya atau pihak, atau ubah tanggalnya.",
+    "tieMark": "Tumpang tindih",
+    "tieUnchecked": "Aturan ini tidak dapat diperiksa apakah tumpang tindih dengan aturan lain.",
     "version": "Versi"
   },
   "preview": {

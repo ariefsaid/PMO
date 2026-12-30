@@ -17,13 +17,56 @@ function runtimeImport(node: ts.ImportDeclaration | ts.ExportDeclaration): boole
   return !node.isTypeOnly && (!node.exportClause || !ts.isNamedExports(node.exportClause) || node.exportClause.elements.some((item) => !item.isTypeOnly));
 }
 
+/** The module of a domain, or of each method when the domain is one namespace over several modules (#2993). */
+type DomainModules = { lazy: Map<string, string | Map<string, string>>; eager: Set<string> };
+
+const lazyImport = (node: ts.Node): string | undefined => {
+  let found: string | undefined;
+  visit(node, (child) => {
+    if (ts.isCallExpression(child) && child.expression.kind === ts.SyntaxKind.ImportKeyword && child.arguments[0] && ts.isStringLiteral(child.arguments[0])) found = child.arguments[0].text;
+  });
+  return found;
+};
+
+/** The names a top-level statement declares. A statement without a name runs on import, so it always counts as used. */
+function declaredNames(statement: ts.Statement): string[] {
+  if (ts.isVariableStatement(statement)) {
+    const names: string[] = [];
+    for (const declaration of statement.declarationList.declarations) visit(declaration.name, (node) => { if (ts.isIdentifier(node)) names.push(node.text); });
+    return names;
+  }
+  if (ts.isExportAssignment(statement)) return ['default'];
+  if (!ts.isFunctionDeclaration(statement) && !ts.isClassDeclaration(statement)) return [];
+  const isDefault = statement.modifiers?.some((modifier) => modifier.kind === ts.SyntaxKind.DefaultKeyword);
+  return [...(statement.name ? [statement.name.text] : []), ...(isDefault ? ['default'] : [])];
+}
+
+/** The top-level statements that the wanted exports reach inside their own file. */
+function usedStatements(source: ts.SourceFile, wanted: readonly string[]): ts.Statement[] {
+  const names = new Set(wanted);
+  const used = new Set<ts.Statement>();
+  for (let size = -1; size !== used.size;) {
+    size = used.size;
+    for (const statement of source.statements) {
+      if (used.has(statement) || ts.isImportDeclaration(statement)) continue;
+      const declared = declaredNames(statement);
+      if (declared.length && !declared.some((name) => names.has(name))) continue;
+      used.add(statement);
+      if (ts.isExportDeclaration(statement)) {
+        for (const item of statement.exportClause && ts.isNamedExports(statement.exportClause) ? statement.exportClause.elements : []) if (names.has(item.name.text)) names.add((item.propertyName ?? item.name).text);
+      } else visit(statement, (node) => { if (ts.isIdentifier(node)) names.add(node.text); });
+    }
+  }
+  return [...used];
+}
+
 /** The runtime source graph, excluding other lazy destinations and type-only imports. */
 export class RouteRepositoryGraph {
   private readonly options: ts.CompilerOptions;
   private readonly index: string;
   private readonly files = new Map<string, { imports: { file: string; names?: string[] }[]; domains: string[] }>();
   private readonly trees = new Map<string, ts.SourceFile>();
-  private domains: { lazy: Map<string, string>; eager: Set<string> } | undefined;
+  private domains: DomainModules | undefined;
 
   constructor(readonly root: string) {
     this.index = path.join(root, 'src/lib/repositories/index.ts');
@@ -50,9 +93,9 @@ export class RouteRepositoryGraph {
     return source;
   }
 
-  private domainModules(): { lazy: Map<string, string>; eager: Set<string> } {
+  private domainModules(): DomainModules {
     if (this.domains) return this.domains;
-    const lazy = new Map<string, string>();
+    const lazy: DomainModules['lazy'] = new Map();
     const eager = new Set<string>();
     const source = this.source(this.index);
     const staticImports = new Set<string>();
@@ -72,12 +115,24 @@ export class RouteRepositoryGraph {
           eager.add(domainName);
           continue;
         }
-        visit(property.initializer, (child) => {
-          if (ts.isCallExpression(child) && child.expression.kind === ts.SyntaxKind.ImportKeyword && child.arguments[0] && ts.isStringLiteral(child.arguments[0])) {
-            const file = this.resolve(child.arguments[0].text, this.index);
-            if (file) lazy.set(domainName, '/' + path.relative(this.root, file).split(path.sep).join('/'));
+        const moduleOf = (node: ts.Node) => {
+          const specifier = lazyImport(node);
+          const file = specifier && this.resolve(specifier, this.index);
+          return file ? '/' + path.relative(this.root, file).split(path.sep).join('/') : undefined;
+        };
+        if (ts.isObjectLiteralExpression(property.initializer)) {
+          const methods = new Map<string, string>();
+          for (const part of property.initializer.properties) {
+            if (!ts.isSpreadAssignment(part) || !ts.isCallExpression(part.expression)) continue;
+            const module = moduleOf(part.expression);
+            const shape = part.expression.arguments[1];
+            if (module && shape && ts.isObjectLiteralExpression(shape)) for (const method of shape.properties) if (method.name) methods.set(method.name.getText().replaceAll(/['"]/g, ''), module);
           }
-        });
+          lazy.set(domainName, methods);
+          continue;
+        }
+        const module = moduleOf(property.initializer);
+        if (module) lazy.set(domainName, module);
       }
     });
     this.domains = { lazy, eager };
@@ -115,11 +170,22 @@ export class RouteRepositoryGraph {
       } else if (target) imports.push({ file: target, names });
     }
     const domains = new Set<string>();
+    let used: ts.Statement[] | undefined;
+    /** A domain of several modules is named with its method, and only where the wanted exports reach it. */
+    const add = (domain: string, node: ts.Expression) => {
+      if (typeof this.domainModules().lazy.get(domain) !== 'object') { domains.add(domain); return; }
+      if (wanted) {
+        used ??= usedStatements(source, wanted);
+        if (!used.some((statement) => node.pos >= statement.pos && node.end <= statement.end)) return;
+      }
+      const call = node.parent;
+      domains.add(ts.isPropertyAccessExpression(call) && call.expression === node ? domain + '.' + call.name.text : domain);
+    };
     visit(source, (node) => {
-      if (ts.isPropertyAccessExpression(node) && ts.isIdentifier(node.expression) && aliases.has(node.expression.text)) domains.add(node.name.text);
+      if (ts.isPropertyAccessExpression(node) && ts.isIdentifier(node.expression) && aliases.has(node.expression.text)) add(node.name.text, node);
       if (ts.isElementAccessExpression(node) && ts.isIdentifier(node.expression) && aliases.has(node.expression.text)) {
         if (!ts.isStringLiteral(node.argumentExpression)) throw new Error('Name the repository domain used by ' + path.relative(this.root, file));
-        domains.add(node.argumentExpression.text);
+        add(node.argumentExpression.text, node);
       }
     });
     const result = { imports, domains: [...domains] };
@@ -141,16 +207,25 @@ export class RouteRepositoryGraph {
       const { lazy, eager } = this.domainModules();
       for (const domain of source.domains) {
         if (eager.has(domain)) continue;
-        const module = lazy.get(domain);
-        if (!module) throw new Error('No implementation module for repository ' + domain);
-        modules.add(module);
+        const [name, method] = domain.split('.');
+        const found = lazy.get(name);
+        const wanted = typeof found !== 'object' ? [found] : method ? [found.get(method)] : [...found.values()];
+        for (const module of wanted) {
+          if (!module) throw new Error('No implementation module for repository ' + domain);
+          modules.add(module);
+        }
       }
     }
     return [...modules].sort();
   }
 }
 
-/** Route/section code and its implementation modules download in the SAME wave. */
+/**
+ * Route/section code and its implementation modules download in the SAME wave, and the route shows as soon as its own code
+ * is here (#3289). A repository file that is late keeps only the reads that need it in their loading state. One that fails
+ * is noted here: `lazyRepository` asks for it again, and `queryClient` takes a read that still misses it to the reload message.
+ * The shell's own extras (menu, search, notices) are never noted: they must not take the page away.
+ */
 export function transformRouteImports(code: string, file: string, graph: RouteRepositoryGraph): string | null {
   if (file.includes('/src/lib/repositories/') || file.includes('/src/lib/build/')) return null;
   // These two entry boundaries load code. Bulk implementation warming here queues unrelated
@@ -185,15 +260,17 @@ export function transformRouteImports(code: string, file: string, graph: RouteRe
       if (!loaders.has(module)) loaders.set(module, loaders.size);
       return loaders.get(module)!;
     });
-    edits.push({ from: node.getStart(source), to: node.getEnd(), code: 'Promise.all([' + node.getText(source) + ', ' + prefix + '(' + JSON.stringify(indices) + ')]).then(([module]) => module)' });
+    edits.push({ from: node.getStart(source), to: node.getEnd(), code: prefix + '(' + node.getText(source) + ', ' + JSON.stringify(indices) + ')' });
   });
   if (!edits.length) return null;
   for (const edit of edits.sort((a, b) => b.from - a.from)) code = code.slice(0, edit.from) + edit.code + code.slice(edit.to);
   // Each implementation import is emitted once per source module, even when many
   // routes share it. Repeating Vite's preload dependency arrays would inflate first load.
   const factories = [...loaders.keys()].map((module) => '() => import(' + JSON.stringify(module) + ')');
+  const optional = file === path.join(graph.root, 'App.tsx') || (/\/src\/(lib|components\/(shell|panel|blocks))\//.test(file.replaceAll('\\', '/')) && !file.endsWith('lightPages.ts'));
+  const missed = optional ? '() => undefined' : '(error) => { globalThis.__pmoMissedPageFiles?.add(error?.message); }';
   return 'const ' + prefix + 'Loaders = [' + factories.join(',') + '];\n'
-    + 'const ' + prefix + ' = (ids) => Promise.all(ids.map((id) => ' + prefix + 'Loaders[id]()));\n' + code;
+    + 'const ' + prefix + ' = (route, ids) => { for (const id of ids) ' + prefix + 'Loaders[id]().catch(' + missed + '); return route; };\n' + code;
 }
 
 export function routeRepositoryPreload(root: string): Plugin {

@@ -639,6 +639,7 @@
     "costBudget": "Anggaran {{amount}}",
     "cannotTotal": "Tidak dapat dijumlah",
     "ofOrder": "dari {{amount}}",
+    "progressShare": "{{percent}}% selesai",
     "openSteps": "{{count}} terbuka",
     "late": "{{count}} terlambat",
     "tile": {

@@ -1197,6 +1197,10 @@
     "error": "Linked accounting documents could not be loaded."
   },
   "viTaxRequiredHint": "State the tax treatment and the tax amount to record this invoice — enter 0 if there is no tax. Whether the amount already includes tax cannot be worked out afterwards.",
+  "viDateFirst": "Enter the invoice date first",
+  "viAmountFirst": "Enter a valid invoice amount first",
+  "viWithheldFirst": "Enter the invoice amount and the tax withheld first",
+  "viLinesFirst": "Enter a quantity to bill first",
   "quoteTotalInvalid": "Quoted total must be greater than 0 with no more than 2 decimal places.",
   "stageCountContext_one": "of {{count}} procurement",
   "stageCountContext_other": "of {{count}} procurements"

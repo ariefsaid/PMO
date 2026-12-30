@@ -163,6 +163,7 @@
   "workOrderNoun": "$t(common:terms.clientWorkOrder)",
   "workOrderNounPlural": "$t(common:terms.clientWorkOrder)",
   "loans": {
+    "settingError": "Pengaturan pinjaman kru tidak dapat dimuat.",
     "chooseCrew": "Pilih kru",
     "choosePerson": "Pilih orang",
     "crewsError": "Kru tidak dapat dimuat.",

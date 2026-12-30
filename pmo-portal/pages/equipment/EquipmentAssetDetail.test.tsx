@@ -46,6 +46,10 @@ vi.mock('@/src/hooks/useEquipmentAvailability', () => ({
   useEquipmentOwnership: () => ({ mutateAsync: vi.fn() }), useChangeRentalRate: () => ({ mutateAsync: vi.fn() }),
 }));
 vi.mock('@/src/hooks/useOrgCurrency', () => ({ useOrgCurrency: () => 'IDR' }));
+vi.mock('@/src/hooks/useErpnextBinding', () => ({ useErpnextBinding: () => ({ data: { status: 'active' }, isPending: false, isError: false }) }));
+vi.mock('@/src/hooks/useAccountCatalogue', () => ({ useAccountCatalogue: () => ({ isSuccess: true, isError: false, data: { source: 'mirror', accounts: [
+  ['Depreciation', false], ['Fixed Assets', true],
+].map(([account, isGroup]) => ({ account, accountName: account, accountNumber: null, parentAccount: null, rootType: 'Expense', isGroup, disabled: false })) } }) }));
 
 import EquipmentAssetDetail from './EquipmentAssetDetail';
 
@@ -298,8 +302,8 @@ describe('/equipment/assets/:assetId (AC-EQU-001 FE reference, FR-EQU-044/071)',
     await user.click(screen.getByRole('button', { name: 'Change costing' }));
     const dialog = await screen.findByRole('dialog');
     await user.click(within(dialog).getByRole('radio', { name: 'Actual cost by usage' }));
-    await user.clear(within(dialog).getByRole('textbox', { name: /Ledger account$/ }));
-    await user.type(within(dialog).getByRole('textbox', { name: /Ledger account$/ }), 'Depreciation');
+    await user.click(within(dialog).getByRole('combobox', { name: 'Ledger account' }));
+    await user.click(within(await screen.findByRole('listbox')).getByRole('option', { name: 'Depreciation' }));
     await user.click(within(dialog).getByRole('button', { name: 'Preview' }));
     const draftSent = h.preview.mock.calls[0][0];
     expect(draftSent).toMatchObject({ asset_id: 'a1', basis: 'actual_cost', driver: 'units', rate_unit: 'hours', account: 'Depreciation', setting_key: 'sk1', expected_version: 2 });

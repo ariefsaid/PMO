@@ -130,6 +130,10 @@ const BillingPlan: React.FC = () => {
   const [offset, setOffset] = useState(0);
   const month = today ? addMonths(monthOf(today), offset) : null;
   const settings = settingsQuery.data ?? null;
+  const settingsHold = useHeldFailure(settingsQuery.isError, settingsQuery.isPending, { fetching: settingsQuery.isFetching });
+  // A kept answer still serves the button and the target when only its refresh failed.
+  const settingsRetry = !settings && settingsHold.failed ? { retrying: settingsHold.retrying, onRetry: () => { void settingsQuery.refetch(); } } : null;
+  const settingsPending = !settings && settingsHold.pending;
   const target = month && settings ? resolveTarget(settings, settings.monthTargets, month) : null;
   const alertOn = settings?.reminderOn === true;
   const limit = settings?.doneNotClaimedAfterDays ?? null;
@@ -166,9 +170,9 @@ const BillingPlan: React.FC = () => {
       title={t('billingPlan.title', 'Billing plan')}
       count={query.isSuccess ? rows.length : undefined}
       countLine={query.isSuccess ? t('billingPlan.countLine', { count: rows.length, defaultValue_one: '{{count}} line to claim', defaultValue_other: '{{count}} lines to claim' }) : undefined}
-      primaryAction={may('edit', 'billingStage') && settings
-        ? <Button variant="outline" onClick={() => setEditing(true)} data-testid="billing-plan-settings-button"><Icon name="admin" />{t('billingPlan.settings.open', 'Plan settings')}</Button>
-        : undefined}
+      primaryAction={!may('edit', 'billingStage') ? undefined : settingsRetry
+        ? <ListState variant="error" quiet section={t('billingPlan.settings.open', 'Plan settings')} {...settingsRetry} />
+        : <Button variant="outline" loading={settingsPending} onClick={() => setEditing(true)} data-testid="billing-plan-settings-button"><Icon name="admin" />{t('billingPlan.settings.open', 'Plan settings')}</Button>}
       banner={(
         <p data-testid="billing-plan-statement" className="text-control text-muted-foreground">
           {t('billingPlan.statement', 'Candidates only. Nothing here raises a claim or an invoice.')} {t('billingPlan.ticksNote', 'Your picks are not saved; they reset when you leave this page.')}
@@ -186,9 +190,9 @@ const BillingPlan: React.FC = () => {
           <Button variant="ghost" size="sm" onClick={() => setPicked(new Set())} disabled={picked.size === 0}>{t('billingPlan.clear', 'Clear picks')}</Button>
         </div>
         <ListFigureBand className="mt-2" items={[
-          { key: 'target', label: t('billingPlan.target', 'Target'), ...(target ? card(target.amount, target.currency) : { value: <span className="block min-w-0 whitespace-normal break-words text-base">{t('billingPlan.noTarget', 'No target set')}</span> }), valueTestId: 'billing-plan-target' },
+          { key: 'target', label: t('billingPlan.target', 'Target'), ...(target ? card(target.amount, target.currency) : { value: <span className="block min-w-0 whitespace-normal break-words text-base">{t('billingPlan.noTarget', 'No target set')}</span> }), valueTestId: 'billing-plan-target', loading: settingsPending, ...(settingsRetry ? { error: true, ...settingsRetry } : {}) },
           { key: 'picked', label: t('billingPlan.pickedTotal', { defaultValue: 'Picked ({{count}})', count: totals.pickedCount }), ...card(totals.counted, totals.countedCurrency), valueTestId: 'billing-plan-picked' },
-          { key: 'remaining', label: totals.aboveTarget ? t('billingPlan.aboveTarget', 'Above target by') : t('billingPlan.leftToTarget', 'Left to target'), ...(totals.remaining === null ? { value: '—' } : card(Math.abs(totals.remaining), totals.countedCurrency)), valueTestId: 'billing-plan-remaining' },
+          { key: 'remaining', label: totals.aboveTarget ? t('billingPlan.aboveTarget', 'Above target by') : t('billingPlan.leftToTarget', 'Left to target'), ...(totals.remaining === null ? { value: '—' } : card(Math.abs(totals.remaining), totals.countedCurrency)), valueTestId: 'billing-plan-remaining', loading: settingsPending },
         ]} />
         {overCount > 0 && (
           <p data-testid="billing-plan-over-count" className="mt-2 text-control text-muted-foreground">

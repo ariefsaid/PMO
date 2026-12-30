@@ -325,7 +325,9 @@ it('keeps the company waits placeholder quiet while the shell gate disables its 
 it('marks a failed first dashboard read as an error, not as ready content', () => {
   h.reads.dashboard = failed;
   renderAdmin();
-  expect(document.querySelector('[data-first-content]')).toHaveAttribute('data-first-content', 'error');
+  // #3630: no marker at all, as on every other screen, so the sections beside the failure still load.
+  expect(document.querySelector('[data-company-role]')).toBeInTheDocument();
+  expect(document.querySelector('[data-first-content]')).toBeNull();
 });
 
 it('shows the admin company figures while the waiting snapshot is pending, then fills the waiting panel', () => {

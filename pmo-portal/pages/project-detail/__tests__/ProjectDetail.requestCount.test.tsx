@@ -421,7 +421,7 @@ afterEach(() => {
 const endpointLabels = (): string[] => stub.endpoints.map((e) => e.label);
 
 describe('ProjectDetail mount request count (AC-PERF-009 harness, plan T0.2)', () => {
-  it('fires exactly the measured endpoint set on Overview mount, total 8 (including the statement binding read at mount)', async () => {
+  it('fires exactly the measured endpoint set on Overview mount, total 9 (including the statement binding read at mount and the tab counts, #2133)', async () => {
     vi.stubGlobal('IntersectionObserver', stub.IO);
     renderProjectDetail();
     await settleRequests();
@@ -447,6 +447,7 @@ describe('ProjectDetail mount request count (AC-PERF-009 harness, plan T0.2)', (
         'read:projects', // useProject
         'read:external_org_bindings', // Statement ledger mode starts with its host, independent of money projections.
         'rpc:get_project_overview_read', // finances, billing, BoQ, budget, committed spend, ownership, ledger, milestones, comment count, fx
+        'rpc:get_project_tab_counts', // #2133: the counts on the section tabs
         'read:sales_invoices',
         'read:procurements',
         'read:tasks', // Phase progress and its actions must be available on open.
@@ -459,7 +460,7 @@ describe('ProjectDetail mount request count (AC-PERF-009 harness, plan T0.2)', (
         'read:organizations',
       ].sort(),
     );
-    expect(endpointLabels()).toHaveLength(8);
+    expect(endpointLabels()).toHaveLength(9);
     for (const endpoint of ['read:sales_invoices', 'read:procurements', 'read:tasks', 'read:organizations']) {
       expect(endpointLabels().filter((label) => label === endpoint)).toHaveLength(1);
     }

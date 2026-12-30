@@ -9,6 +9,7 @@ import { usePermission } from '@/src/auth/usePermission';
 import { useFeature } from '@/src/auth/useFeature';
 import { useProjectMutations } from '@/src/hooks/useProjects';
 import { useListReturn } from '@/src/hooks/useListReturn';
+import { readListReturnContext } from '@/src/lib/listReturnContext';
 import { useUnsavedChangesGuard } from '@/src/hooks/useUnsavedChangesGuard';
 import { refusalLine, useRefusalText } from '@/src/lib/refusals';
 import { classifyMutationError, joinSentences } from '@/src/lib/classifyMutationError';
@@ -27,6 +28,8 @@ const ProjectNew: React.FC = () => {
   const { create } = useProjectMutations();
   const refusalText = useRefusalText();
   const { returnToList } = useListReturn({ list: 'projects' });
+  // Opened from Sales Pipeline, the form goes back there; from anywhere else, to Projects.
+  const fromSales = Boolean(readListReturnContext(location.state, 'sales'));
   const leadsInPipeline = useFeature('sales_pipeline');
   const [dirty, setDirty] = useState(false);
   const [pendingLeave, setPendingLeave] = useState<(() => void) | null>(null);
@@ -47,10 +50,10 @@ const ProjectNew: React.FC = () => {
     <>
       <ProjectFormModal
         variant="page"
-        backLabel={t('projectDetail.backToProjects', 'Projects')}
+        backLabel={fromSales ? t('shell.nav.sales', 'Sales Pipeline') : t('projectDetail.backToProjects', 'Projects')}
         leadsInPipeline={leadsInPipeline}
         onDirtyChange={setDirty}
-        onClose={() => guardLeave(() => returnToList())}
+        onClose={() => guardLeave(() => (fromSales ? returnToList('sales') : returnToList()))}
         onSubmit={async (input) => {
           const row = await create.mutateAsync(input);
           toast(

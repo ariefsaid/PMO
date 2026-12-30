@@ -853,6 +853,7 @@
       "down": "Move down",
       "remove": "Remove",
       "add": "Add checkpoint",
+      "limit": "At most 12 checkpoints.",
       "save": "Save checkpoints",
       "saved": "Checkpoints saved",
       "invalid": {

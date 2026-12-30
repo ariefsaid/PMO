@@ -25,6 +25,7 @@ import { useListReturn } from '@/src/hooks/useListReturn';
 import { trackProjectTabViewed } from '@/src/lib/analytics';
 import { useMilestones } from '@/src/hooks/useMilestones';
 import { useProjectOverviewRead } from '@/src/hooks/useProjectOverviewRead';
+import { useProjectTabCounts } from '@/src/hooks/useProjectTabCounts';
 import { useTasks } from '@/src/hooks/useTasks';
 import { useProjectBudgetPositions } from '@/src/hooks/useProjectBudgetPositions';
 import { useProjectOrdersTable } from '@/src/hooks/useProjectOrdersTable';
@@ -238,6 +239,7 @@ const ProjectDetailBody: React.FC = () => {
   const showsOverview = area === 'overview' || area === 'activity';
   const overview = useProjectOverviewRead(projectId, showsOverview && readsReady);
   const moneyInScope = useProjectMoneyInScope(project ?? { id: projectId });
+  const tabCounts = useProjectTabCounts(projectId, moneyInScope, readsReady);
   // #3708: while the contract value waits, the header carries the contract, who confirms it and the confirm action.
   const awaiting = useAwaitingViewer(project);
   const contractBatchEnabled = area === 'contract' && Boolean(project) && moneyInScope && may('view', 'salesInvoice');
@@ -413,6 +415,7 @@ const ProjectDetailBody: React.FC = () => {
           back={{ label: isPipelineRecord ? t('common:shell.nav.sales', 'Sales Pipeline') : t('projectDetail.backToProjects', 'Projects'), onBack: goBack }}
           overviewPending={overview.isLoading}
           planner={planner}
+          tabCounts={tabCounts}
         /></ContractBatchProvider>
       </ProjectStatementCatalogueProvider>
       {editOpen && (

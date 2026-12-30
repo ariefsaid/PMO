@@ -3354,7 +3354,7 @@
     "direct": "Penunjukan langsung",
     "alone": "Sendiri",
     "consortium": "Konsorsium",
-    "unavailable": "Pilihan tidak dapat dimuat. Buka kembali formulir untuk mencoba lagi.",
+    "unavailable": "Pilihan tidak dapat dimuat.",
     "loadError": "Pilihan klasifikasi tidak dapat dimuat.",
     "saved": "Pilihan klasifikasi disimpan",
     "retained": "Klasifikasi proyek yang ada tetap tersimpan.",

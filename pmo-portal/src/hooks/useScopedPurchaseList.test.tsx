@@ -3,14 +3,14 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { renderHook, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-const h = vi.hoisted(() => ({ scopedPage: vi.fn(), scopedRemainder: vi.fn() }));
+const h = vi.hoisted(() => ({ scopedPage: vi.fn(), scopedRemainder: vi.fn(), scopedRest: vi.fn() }));
 vi.mock('@/src/auth/useAuth', () => ({ useAuth: () => ({ currentUser: { id: 'user', org_id: 'org' } }) }));
 vi.mock('@/src/lib/repositories', () => ({ repositories: { procurement: h } }));
 import { useScopedPurchaseList } from './useScopedPurchaseList';
 const rows = (start: number, end: number) => Array.from({ length: end - start }, (_, i) => ({ id: `id-${start + i}`, created_at: '2026-01-01T00:00:00Z' }));
 const first = { setRevision: 'original', rows: rows(0, 50), total: 52, filteredTotal: 52, needsYouTotal: 0, mayOrder: false, mayReadAllCases: false, totals: [], filteredTotals: [], needsYouTotals: [] };
 const wrapper = ({ children }: React.PropsWithChildren) => <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>{children}</QueryClientProvider>;
-beforeEach(() => { h.scopedPage.mockReset(); h.scopedRemainder.mockReset(); });
+beforeEach(() => { h.scopedPage.mockReset(); h.scopedRemainder.mockReset(); h.scopedRest.mockReset(); });
 
 describe('scoped purchase list', () => {
   it('exposes the first page before the rest and publishes the full set only when complete', async () => {
@@ -141,4 +141,27 @@ it('passes each query cancel signal into the scoped page calls', async () => {
   const { result } = renderHook(() => useScopedPurchaseList(true, 1, false), { wrapper });
   await waitFor(() => expect(result.current.first).toEqual(first));
   expect(h.scopedPage).toHaveBeenCalledWith(undefined, expect.any(AbortSignal));
+});
+
+it('#2480 reads the rest of a list of three batches or more in one step, from the last loaded row', async () => {
+  const start = { ...first, total: 5024, filteredTotal: 5024 };
+  h.scopedPage.mockResolvedValueOnce(start);
+  h.scopedRest.mockResolvedValueOnce({ ...start, rows: rows(50, 5024) });
+  const { result } = renderHook(() => useScopedPurchaseList(true), { wrapper });
+  await waitFor(() => expect(result.current.data).toHaveLength(5024));
+  expect(result.current.data?.map((row) => row.id)).toEqual(rows(0, 5024).map((row) => row.id));
+  expect(h.scopedPage).toHaveBeenCalledTimes(1);
+  expect(h.scopedRest).toHaveBeenCalledExactlyOnceWith(start, { id: 'id-49', createdAt: '2026-01-01T00:00:00Z' }, 50, expect.any(AbortSignal));
+});
+
+it('#2480 starts again at page one, without an error, when a purchase is added while the rest is read', async () => {
+  const start = { ...first, total: 5024, filteredTotal: 5024 };
+  const newer = { ...start, setRevision: 'one more', total: 5025, filteredTotal: 5025 };
+  h.scopedPage.mockResolvedValueOnce(start).mockResolvedValueOnce({ ...newer, rows: rows(-1, 49) });
+  h.scopedRest.mockResolvedValueOnce({ ...newer, rows: rows(50, 1050) }).mockResolvedValueOnce({ ...newer, rows: rows(49, 5024) });
+  const errors: boolean[] = [];
+  const { result } = renderHook(() => { const list = useScopedPurchaseList(true); errors.push(list.isError); return list; }, { wrapper });
+  await waitFor(() => expect(result.current.data).toHaveLength(5025));
+  expect(new Set(result.current.data?.map((row) => row.id)).size).toBe(5025);
+  expect(errors).not.toContain(true);
 });

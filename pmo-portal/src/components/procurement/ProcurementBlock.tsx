@@ -52,7 +52,6 @@ import { ProcurementStatusPill } from './ProcurementStatusPill';
 import { procurementTone } from './procurementTone';
 import { StatusBadge } from '@/src/components/blocks/StatusBadge';
 import { TwoLineCell } from '@/src/components/blocks/TwoLineCell';
-import { OwnerCell } from '@/src/components/blocks/OwnerCell';
 import { nextStepText } from './nextStepText';
 import { useProcurementStatusName } from './useProcurementStatusName';
 import { pendingProcurementApprovals } from '@/src/lib/selectors/approvals';
@@ -1075,36 +1074,13 @@ export const ProcurementBlock: React.FC<ProcurementBlockProps> = React.memo(func
         groupHeaderSpan={Boolean(groupBy)}
         groupHeader={groupBy ? groupHeader : undefined}
         hiddenColumns={shownHidden}
-        // The phone card names the requester in its details, so its title carries no context line.
-        mobileCardTitle={(row) => (
-          <TwoLineCell
-            titleLines={2}
-            title={<button type="button" aria-label={t('table.openRow', 'Open {{name}}', { name: row.title })} onClick={() => setSelected(row)} className="max-w-full text-left font-medium text-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring">{row.title}</button>}
-            subtitle={purchaseSubtitle(row, false)}
-          />
-        )}
-        mobileCardDetails={(row) => {
-          // L3: a phone row reads title · stage · one amount · next step; age and raiser ride along unlabelled.
-          const next = TERMINAL_STATUSES.includes(row.status) ? null : nextStepText(row.status, canDecideRow(row), t);
-          const owner = row.requested_by?.full_name ?? t('projectDetail.procurement.unassigned', 'Unassigned');
-          const days = derivationFor(row).age;
-          return (
-            <div className="space-y-1.5">
-              <div className="flex min-w-0 flex-wrap items-center justify-between gap-x-3 gap-y-1">
-                <StatusBadge tone={procurementTone(row.status)}>{statusName(row.status)}</StatusBadge>
-                {canSeeMoney && rowAmount(row, true)}
-              </div>
-              {next && (
-                <div className="flex min-w-0">
-                  <Button variant="outline" size="sm" onClick={() => navigate(`/procurement/${row.id}`)}>{next}</Button>
-                </div>
-              )}
-              {/* #2434: the owner takes its own line under the action, so a long Bahasa label never cuts the name. */}
-              <span className="sr-only">{t('procurement.raisedBy', 'Raised by')}</span>
-              <OwnerCell name={row.requested_by?.full_name} empty={owner} detail={TERMINAL_STATUSES.includes(row.status) ? undefined : ageText(days)} detailClassName={waitingLong(row, days) ? 'font-medium text-hl-badge-warning-ink' : undefined} />
-            </div>
-          );
-        }}
+        // Phone cards (#2061): title and stage, then number · supplier and the amount. The drawer that a row opens has the rest.
+        cardLines={(row) => ({
+          name: <button type="button" aria-label={t('table.openRow', 'Open {{name}}', { name: row.title })} onClick={() => setSelected(row)} className="touch-target-overlay block w-full text-left focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring"><span className="line-clamp-2">{row.title}</span></button>,
+          status: <StatusBadge tone={procurementTone(row.status)}>{statusName(row.status)}</StatusBadge>,
+          customer: { label: t('projectDetail.procurement.table.procurement', 'Procurement'), content: purchaseSubtitle(row, false) },
+          value: canSeeMoney ? { label: t('projectDetail.procurement.table.value', 'Value'), content: rowAmount(row, true) } : undefined,
+        })}
         selectedKey={selected?.id}
         selection={{ selectedIds, onChange: onSelectionChange, rowLabel: (row) => t('projectDetail.procurement.selection.selectRow', 'Select {{name}}', { name: row.title }) }}
         sort={sort}
@@ -1253,7 +1229,7 @@ export const ProcurementBlock: React.FC<ProcurementBlockProps> = React.memo(func
                 <div className="text-sm text-muted-foreground">{t('projectDetail.procurement.detail.owner', 'Owner')}</div>
                 <div className="inline-flex min-w-0 items-center gap-2 font-medium">
                   <Avatar name={selected.requested_by?.full_name} decorative />
-                  <span className="truncate">{selected.requested_by?.full_name ?? t('projectDetail.procurement.unassigned', 'Unassigned')}</span>
+                  <span className="min-w-0 break-words">{selected.requested_by?.full_name ?? t('projectDetail.procurement.unassigned', 'Unassigned')}</span>
                 </div>
               </div>
               <div className="space-y-1">

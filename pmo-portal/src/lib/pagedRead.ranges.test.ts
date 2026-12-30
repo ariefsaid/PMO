@@ -39,6 +39,14 @@ describe('fetchAllRowsByKeysetRanges (PERF-1129)', () => {
     expect(f.maxLive()).toBeGreaterThanOrEqual(5);
   });
 
+  it('#2480 sends at most the asked number of requests at once', async () => {
+    const rows = table(9500);
+    const f = fake(rows, 9500);
+    const got = await fetchAllRowsByKeysetRanges(f.page, f.boundaryAt, undefined, undefined, 4);
+    expect(got.map((r) => r.id)).toEqual(rows.map((r) => r.id));
+    expect(f.maxLive()).toBe(4);
+  });
+
   it('a list of one page is one request', async () => {
     const f = fake(table(40), 40);
     expect(await fetchAllRowsByKeysetRanges(f.page, f.boundaryAt)).toHaveLength(40);

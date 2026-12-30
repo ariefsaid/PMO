@@ -62,6 +62,7 @@ import { healthOrder, overBudget, overdueTaskCount } from './homeHealth';
 import { WorkOrdersTile } from '@/src/components/dashboard/WorkOrdersTile';
 import { WorkInHandSummary } from '@/src/components/workInHand/WorkInHandSummary';
 import { useAfterFirstData } from '@/src/components/shell/afterFirstDataContext';
+import { firstContentState } from '@/src/components/shell/firstContentState';
 
 // #3526: the data-grid tables are their own chunks. The overdue card and the portfolio load as they near the screen; the
 // wide project table loads beside the first reads, and a phone (which shows the card list) never loads it.
@@ -127,7 +128,8 @@ export function CompanyDashboard({ role }: { role: Extract<Role, 'Executive' | '
   // First show the dashboard, then reuse the waiting snapshot's facts in the later figures.
   const firstDashboard = useDashboard();
   // The shell gate is sticky across navigation, so also wait for this Home's own first read.
-  const needsEnabled = afterFirstData && !firstDashboard.isPending;
+  // Once that read has answered or failed, a Retry of it must not switch the other reads off and on again (#3630).
+  const needsEnabled = afterFirstData && (firstDashboard.isFetched || !firstDashboard.isPending);
   const needs = useNeedsYou(role, needsEnabled);
   // Each section enables the reads its own figures need when it comes near (the portfolio's contract value and billed come from the pack).
   const figures = useCompanyFigures(periodState.period, { figures: near(bandNear || billingNear || portfolioNear), trend: near(billingNear), sales: near(salesNear) }, needs.sourceRead, firstDashboard);
@@ -155,7 +157,8 @@ export function CompanyDashboard({ role }: { role: Extract<Role, 'Executive' | '
   const budgetReview = needs.sourceRead ? needs.sourceRead<BudgetReviewRow[]>('budgetReview') : standaloneBudgetReview;
   const orgCurrency = useOrgCurrency();
   const data = figures.dashboard;
-  const firstContentState = figures.dashboardPending ? 'pending' : figures.dashboardError ? 'error' : 'ready';
+  // A failed summary carries no marker, so the page's other reads start on the settle rule instead of waiting for good (#3630).
+  const firstContent = firstContentState({ isPending: figures.dashboardPending, isError: figures.dashboardError });
   // Finance's billing chart grows to the ageing list beside it on a wide screen; on a phone it is the usual chart height.
   const wide = useIsDesktop(900);
   const atLeast1100 = useIsDesktop(1100);
@@ -619,7 +622,7 @@ export function CompanyDashboard({ role }: { role: Extract<Role, 'Executive' | '
       <FigureScope>
         <UncheckedReport count={unchecked} />
         {!finance && <PipelineCurrencyReport mixed={pipelineMixed} margin={marginMismatch} />}
-        <div data-company-role={role} data-home-layout="overview" data-first-content={firstContentState}>
+        <div data-company-role={role} data-home-layout="overview" data-first-content={firstContent}>
           {/* Every card ends at its own content in every state: a column may end higher than its neighbour, never a blank band inside a card. */}
           {/* Hub order (epic-ux-hub-order): the figures, project health beside what waits on you, the cards, then the list links. */}
           <DashboardPage
@@ -669,7 +672,7 @@ export function CompanyDashboard({ role }: { role: Extract<Role, 'Executive' | '
     <FigureScope>
       <UncheckedReport count={unchecked} />
         {!finance && <PipelineCurrencyReport mixed={pipelineMixed} margin={marginMismatch} />}
-      <div className="space-y-[var(--space-panel-gap)]" data-company-role={role} data-home-layout="focused" data-first-content={firstContentState}>
+      <div className="space-y-[var(--space-panel-gap)]" data-company-role={role} data-home-layout="focused" data-first-content={firstContent}>
         {/* Hub order here too: what waits, what is off track, the figures and cards, then the list links. */}
         <DashboardPage header={header} figuresLabel={t('dashboard:hub.company.keyFigures', 'Company figures')} tiles={[]}>
         {waitsEl}

@@ -10,6 +10,7 @@ import type { Role } from '@/src/auth/AuthContext';
 import { ToastProvider } from '@/src/components/blocks/Toast';
 
 const h = vi.hoisted(() => ({
+  metrics: null as null | Record<string, unknown>,
   role: 'Engineer' as string,
   bulk: vi.fn(),
   saveTerm: vi.fn(),
@@ -48,7 +49,7 @@ vi.mock('@/src/hooks/useEquipmentAvailability', () => ({
   useLatestStatusDays: (_ids: string[], asOf: string) => { h.statusRange = [asOf]; return { data: [...h.latestRows, ...h.statusRows], isError: h.statusError }; },
   useEquipmentProofs: () => ({ data: h.provenRows }),
   useDowntimeFlags: () => ({ data: h.flagRows }),
-  useEquipmentMetrics: (ids: string[]) => { h.metricIds = ids; return { data: [] }; },
+  useEquipmentMetrics: (ids: string[]) => { h.metricIds = ids; return h.metrics ?? { data: [] }; },
   useSetStatusBulk: () => ({ mutateAsync: h.bulk, isPending: false }),
   useAttachProof: () => ({ mutateAsync: h.proof, isPending: false }),
   useEndRentalTerm: () => ({ mutateAsync: vi.fn(), isPending: false }),
@@ -69,6 +70,7 @@ const dlg = () => within(screen.getByRole('dialog'));
 const renderTerms = (id: string) => render(<ToastProvider><EquipmentRentalTerms key={id} asset={asset(id, 'EQU-' + id.slice(1), id === 'a3' ? 'rented' : 'owned')} /></ToastProvider>);
 
 beforeEach(() => {
+  h.metrics = null;
   h.role = 'Engineer';
   h.bulk = vi.fn().mockResolvedValue(2);
   h.saveTerm = vi.fn().mockResolvedValue(undefined);
@@ -218,6 +220,23 @@ describe('Equipment availability screen', () => {
     h.assets = []; h.assetsError = true; renderPage();
     expect(screen.getByText('Equipment could not be loaded.')).toBeInTheDocument();
     expect(screen.queryByText('No equipment yet')).not.toBeInTheDocument();
+  });
+  it('#3546 the figures say they are loading, never that there is nothing, while their read runs', () => {
+    h.metrics = { data: undefined, isPending: true, isError: false, isFetching: true, refetch: vi.fn() }; h.role = 'Admin'; renderPage();
+    const section = within(screen.getByRole('region', { name: 'This month' }));
+    expect(section.getByTestId('liststate-loading')).toBeInTheDocument();
+    expect(screen.queryByText('Nothing here yet')).not.toBeInTheDocument();
+    expect(screen.queryByText('No figures for this period')).not.toBeInTheDocument();
+  });
+  it('#3546 a failed read of the figures keeps their place and Retry reads the figures only', async () => {
+    const refetch = vi.fn();
+    h.metrics = { data: undefined, isPending: false, isError: true, isFetching: false, refetch }; h.role = 'Admin'; renderPage();
+    const section = within(screen.getByRole('region', { name: 'This month' }));
+    expect(section.getByText('Metrics for this period could not be loaded.')).toBeInTheDocument();
+    expect(screen.queryByText('Nothing here yet')).not.toBeInTheDocument();
+    await userEvent.click(section.getByRole('button', { name: 'Retry' }));
+    expect(refetch).toHaveBeenCalledOnce();
+    expect(h.refetchAssets).not.toHaveBeenCalled();
   });
   it('warns when status data could not be loaded', () => {
     h.statusError = true; renderPage();

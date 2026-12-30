@@ -110,9 +110,14 @@ describe('vendor recovery writes only vendor_id', () => {
     expect(h.calls.update).toEqual([]);
   });
 
-  it('the command\'s already-named refusal reads as the typed vendor-already-set outcome', async () => {
-    h.rpcResult.value = { data: null, error: { message: 'PRC_SUPPLIER_SET: this purchase already names its supplier', code: '23514' } };
+  it.each(['PRC_SUPPLIER_SET: this purchase already names its supplier', 'PRC_SUPPLIER_SET: reworded'])('the command\'s already-named refusal reads as the typed vendor-already-set outcome: %s', async (message) => {
+    h.rpcResult.value = { data: null, error: { message, code: '23514' } };
     await expect(updateProcurementVendor('pr1', 'vendor-1', true)).rejects.toMatchObject({ code: 'VENDOR_ALREADY_SET' });
+  });
+
+  it.each(['PRC_SUPPLIER_STEP: the supplier is named here only on an approved purchase', 'PRC_SUPPLIER_INVALID: choose a supplier'])('another refusal of the command is not read as already named: %s', async (message) => {
+    h.rpcResult.value = { data: null, error: { message, code: '23514' } };
+    await expect(updateProcurementVendor('pr1', 'vendor-1', true)).rejects.toMatchObject({ code: '23514', message });
   });
 
   it('returns the typed vendor-already-set outcome when the conditional update lands no row', async () => {

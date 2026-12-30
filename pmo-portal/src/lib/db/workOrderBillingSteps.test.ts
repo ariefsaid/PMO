@@ -4,10 +4,12 @@ const h = vi.hoisted(() => ({ rpc: vi.fn(), from: vi.fn() }));
 vi.mock('@/src/lib/supabase/client', () => ({ supabase: { rpc: h.rpc, from: h.from } }));
 
 import {
-  addWorkOrderStep, assignWorkOrderStep, attachWorkOrderStepDocument, completeWorkOrderStep, getWaitingWorkOrderSteps, getWorkOrderChecklistEnabled,
-  applyStepTemplateToWorkOrder, listDashboardOpenSteps, listWorkOrderSteps, saveWorkOrderChecklistAsTemplate, setDefaultStepTemplate, setWorkOrderChecklistEnabled,
+  addWorkOrderStep, assignWorkOrderStep, attachWorkOrderStepDocument, completeWorkOrderStep, getWorkOrderChecklistEnabled,
+  applyStepTemplateToWorkOrder, listDashboardOpenSteps, listWorkOrderSteps, saveWorkOrderChecklistAsTemplate, setWorkOrderChecklistEnabled,
   setWorkOrderStepClaimEvidence, skipWorkOrderStep,
 } from './workOrderBillingSteps';
+import { setDefaultStepTemplate } from './billingSteps';
+import { getWaitingWorkOrderSteps } from './billingOverview';
 
 beforeEach(() => { h.rpc.mockReset().mockResolvedValue({ data: null, error: null }); h.from.mockReset(); });
 

@@ -27,7 +27,7 @@ describe('Administration shell chunk split (#3243)', () => {
     // The shell's own small parts stay static; a section's settings panel is the regression.
     // Every relative import of the shell is one of its own small parts; a page component (section panel)
     // must never be one of them.
-    const SHELL_PARTS = ['./admin/AccountingHelp', './admin/sectionLabels', './admin/settingsGroups', './admin/panels', './admin/panels/types'];
+    const SHELL_PARTS = ['./admin/AccountingHelp', './admin/sectionLabels', './admin/panels', './admin/panels/types'];
     const statics = [...shell().matchAll(/^import [^;]*?from '(\.[^']*)';/gm)].map((match) => match[1]);
     expect(statics.filter((file) => !SHELL_PARTS.includes(file)), 'the shell must not statically import a section panel').toEqual([]);
   });

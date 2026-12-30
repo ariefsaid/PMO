@@ -5,6 +5,7 @@ import React from 'react';
 
 const h = vi.hoisted(() => ({
   enabled: true,
+  read: null as null | Record<string, unknown>,
   document: { data: undefined as unknown, isPending: false, isError: false, refetch: vi.fn() },
   documentId: vi.fn(),
   transfer: {
@@ -17,7 +18,7 @@ const h = vi.hoisted(() => ({
   },
 }));
 
-vi.mock('@/src/hooks/useOrgSwitch', () => ({ useOrgSwitch: () => ({ data: h.enabled }) }));
+vi.mock('@/src/hooks/useOrgSwitch', () => ({ useOrgSwitch: () => h.read ?? { data: h.enabled } }));
 vi.mock('@/src/hooks/useStockWorkOrderTransfer', () => ({
   useWoTransfer: () => ({ data: h.transfer, isPending: false, isError: false, refetch: vi.fn() }),
 }));
@@ -30,6 +31,7 @@ import StockWorkOrderTransferDetail from './StockWorkOrderTransferDetail';
 
 beforeEach(() => {
   h.enabled = true;
+  h.read = null;
   h.document = { data: { lines: [
     { id: 'l1', quantity: '4', item: { code: 'RB-12', name: 'Rebar 12 mm', unit: { code: 'pc', whole_only: true } } },
     { id: 'l2', quantity: '1250.5', item: { code: 'CBL', name: 'Cable', unit: { code: 'm', whole_only: false } } },
@@ -83,5 +85,24 @@ describe('JOB-SPK-TRANSFER a keeper opens the transfer record', () => {
     h.enabled = false;
     mount();
     expect(screen.getByRole('button', { name: /Back to/ })).toBeInTheDocument();
+  });
+});
+
+describe('#3546 the transfer setting is still being read, or its read failed', () => {
+  it('while the setting is read the record shows loading, never that transfers are off', () => {
+    h.read = { data: undefined, isPending: true, isError: false, isFetching: true, refetch: vi.fn() };
+    mount();
+    expect(screen.getByTestId('liststate-loading')).toBeInTheDocument();
+    expect(screen.queryByText('Work-order transfers are off')).not.toBeInTheDocument();
+  });
+  it('a failed read of the setting names it and Retry reads the setting only', () => {
+    const refetch = vi.fn();
+    h.read = { data: undefined, isPending: false, isError: true, isFetching: false, refetch };
+    mount();
+    expect(screen.getByText('The work-order transfer setting could not be loaded.')).toBeInTheDocument();
+    expect(screen.queryByText('Work-order transfers are off')).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
+    expect(refetch).toHaveBeenCalledOnce();
+    expect(h.document.refetch).not.toHaveBeenCalled();
   });
 });

@@ -84,6 +84,46 @@ describe('route-owned repository loading', () => {
     expect(transformRouteImports(source, path.join(root, 'src/lib/earlyPrimaryRead.ts'), graph)).toBeNull();
   });
 
+  describe('a domain made of several modules (#2993)', () => {
+    const composed = () => {
+      const made = fixture();
+      made.put('src/lib/repositories/index.ts', "export const repositories = { alpha: lazy(() => import('./alpha')), money: { ...lazy(() => import('./plan'), { readPlan: true }), ...lazy(() => import('./board'), { readBoard: true, readLinks: true }) } };");
+      made.put('src/lib/repositories/plan.ts', 'export const plan = {};');
+      made.put('src/lib/repositories/board.ts', 'export const board = {};');
+      const modules = () => made.graph.modulesFor(path.join(made.root, 'pages/Own.tsx'));
+      return { ...made, modules };
+    };
+    const seam = "import { repositories } from '../src/lib/repositories'; ";
+
+    it('warms only the module that holds the method the page calls', () => {
+      const { put, modules } = composed();
+      put('pages/Own.tsx', seam + 'repositories.money.readLinks();');
+      expect(modules()).toEqual(['/src/lib/repositories/board.ts']);
+    });
+
+    it('warms every module when the page passes the whole domain on', () => {
+      const { put, modules } = composed();
+      put('pages/Own.tsx', seam + 'export const money = repositories.money;');
+      expect(modules()).toEqual(['/src/lib/repositories/board.ts', '/src/lib/repositories/plan.ts']);
+    });
+
+    it('counts only the hooks a page takes from a file that holds hooks for several modules', () => {
+      const { put, modules, graph } = composed();
+      put('pages/hooks.ts', seam + 'const read = () => repositories.money.readPlan(); export function usePlan() { return read(); } export const useLinks = () => repositories.money.readLinks();');
+      put('pages/Own.tsx', "import { useLinks } from './hooks'; useLinks();");
+      expect(modules()).toEqual(['/src/lib/repositories/board.ts']);
+      put('pages/Own.tsx', "import { usePlan } from './hooks'; usePlan();");
+      graph.clear();
+      expect(modules()).toEqual(['/src/lib/repositories/plan.ts']);
+    });
+
+    it('rejects a method that no module of the domain holds', () => {
+      const { put, modules } = composed();
+      put('pages/Own.tsx', seam + 'repositories.money.missing();');
+      expect(modules).toThrow('No implementation module for repository money.missing');
+    });
+  });
+
   it('includes runtime static descendants and the shell, excluding type-only and other-route lazy imports', () => {
     const { root, graph } = fixture();
     expect(graph.modulesFor(path.join(root, 'pages/Own.tsx'), true)).toEqual(['/src/lib/repositories/alpha.ts']);
@@ -99,26 +139,50 @@ describe('route-owned repository loading', () => {
     expect(graph.modulesFor(path.join(root, 'pages/Own.tsx'), true)).toEqual(['/src/lib/repositories/alpha.ts']);
   });
 
-  it('starts the route and its own repository modules together and returns the route only when both are ready', async () => {
+  /** Opens the transformed route with a download that the test settles by hand. */
+  function openByHand(from = 'App.tsx') {
     const { root, graph } = fixture();
-    const source = "const open = () => import('./pages/Own');";
-    const transformed = transformRouteImports(source, path.join(root, 'App.tsx'), graph)!;
-    let pageReady!: (value: object) => void;
-    let dataReady!: (value: object) => void;
-    const load = vi.fn((file: string) => new Promise<object>((resolve) => {
-      if (file === './pages/Own') pageReady = resolve;
-      else dataReady = resolve;
-    }));
+    const transformed = transformRouteImports("const open = () => import('./pages/Own');", path.join(root, from), graph)!;
+    const downloads = new Map<string, { resolve: (value: object) => void; reject: (error: Error) => void }>();
+    const load = vi.fn((file: string) => new Promise<object>((resolve, reject) => { downloads.set(file, { resolve, reject }); }));
     const open = new Function('load', transformed.replaceAll('import(', 'load(') + '; return open;')(load) as () => Promise<object>;
-    let settled = false;
-    const pending = open().then((page) => { settled = true; return page; });
+    return { open, load, page: () => downloads.get('./pages/Own')!, data: () => downloads.get('/src/lib/repositories/alpha.ts')! };
+  }
+
+  it('starts the route and its own repository modules together and returns the route while a repository file is still on its way (#3289)', async () => {
+    const { open, load, page, data } = openByHand();
+    const pending = open();
     expect(load.mock.calls.map(([file]) => file)).toEqual(['./pages/Own', '/src/lib/repositories/alpha.ts']);
-    const page = { default: 'Own route' };
-    pageReady(page);
-    await Promise.resolve();
-    expect(settled).toBe(false);
-    dataReady({});
-    await expect(pending).resolves.toBe(page);
+    const own = { default: 'Own route' };
+    page().resolve(own);
+    await expect(pending).resolves.toBe(own);
+    data().resolve({});
+  });
+
+  it.each([['App.tsx', false], ['pageParts.tsx', true]])('returns the route when a repository file of %s fails, leaves no unhandled rejection, and notes it for the reload message: %s (#3289)', async (from, noted) => {
+    const { open, page, data } = openByHand(from);
+    const missed = new Set<string>();
+    vi.stubGlobal('__pmoMissedPageFiles', missed);
+    const unhandled = vi.fn();
+    process.on('unhandledRejection', unhandled);
+    const pending = open();
+    data().reject(new Error('Failed to fetch dynamically imported module'));
+    const own = { default: 'Own route' };
+    page().resolve(own);
+    await expect(pending).resolves.toBe(own);
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    process.off('unhandledRejection', unhandled);
+    vi.unstubAllGlobals();
+    expect(unhandled).not.toHaveBeenCalled();
+    expect([...missed]).toEqual(noted ? ['Failed to fetch dynamically imported module'] : []);
+  });
+
+  it('still rejects when the route file itself fails (#3289)', async () => {
+    const { open, page, data } = openByHand();
+    const pending = open();
+    data().resolve({});
+    page().reject(new Error('Failed to fetch dynamically imported module: Own'));
+    await expect(pending).rejects.toThrow('dynamically imported module: Own');
   });
 
   it('also prepares an owned nested section, without adding shell dependencies to unrelated utility imports', () => {

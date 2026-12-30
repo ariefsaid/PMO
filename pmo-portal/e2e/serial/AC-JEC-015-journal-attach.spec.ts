@@ -6,13 +6,14 @@
  * project's purchase from the row, then opens the purchase and finds the line listed there. The cost is counted once:
  * the project's spent figure is the same before and after, and the project's open commitment falls by the line amount.
  *
- * ISOLATION: unique project, purchase, journal rows and voucher per run; the binding config is snapshotted and restored;
- * every row is deleted in finally, even on failure.
+ * ISOLATION: unique project, purchase, journal rows and voucher per run. The journey sets its own ERP binding,
+ * whatever an earlier serial spec left, and puts back what it found; every row is deleted in finally, even on failure.
  */
 import { test, expect } from '@playwright/test';
 import { createClient } from '@supabase/supabase-js';
 import type { Database } from '../../src/lib/supabase/database.types';
 import { signIn, requireServiceRoleKey, SEED_PASSWORD } from '../helpers';
+import { captureErpLink, linkBenchLikeSeed, restoreErpLink } from './_erpLinkState';
 
 test.setTimeout(120_000);
 
@@ -33,9 +34,7 @@ test('AC-JEC-015: Finance attaches a journal line to a purchase and finds it on 
   const purchaseTitle = `JEC purchase ${suffix}`;
   const glName = `jec-gl-${suffix}`;
 
-  const { data: binding, error: bErr } = await admin.from('external_org_bindings').select('config').eq('org_id', ORG_ID).eq('external_tier', 'erpnext').single();
-  if (bErr || !binding) throw new Error(`AC-JEC-015: no ERP binding to snapshot: ${bErr?.message}`);
-  const priorConfig = binding.config as Record<string, unknown>;
+  const priorLink = await captureErpLink(admin);
   try {
     const { data: fin } = await admin.from('profiles').select('id').eq('org_id', ORG_ID).eq('email', 'finance@acme.test').single();
     const { data: org } = await admin.from('organizations').select('default_currency').eq('id', ORG_ID).single();
@@ -43,7 +42,8 @@ test('AC-JEC-015: Finance attaches a journal line to a purchase and finds it on 
     const must = (label: string, e: { message: string } | null) => { if (e) throw new Error(`AC-JEC-015 seed ${label} failed: ${e.message}`); };
 
     must('project', (await admin.from('projects').insert({ id: projectId, org_id: ORG_ID, name: `JEC e2e ${suffix}`, status: 'Ongoing Project' })).error);
-    must('binding', (await admin.from('external_org_bindings').update({ config: { ...priorConfig, project_map: { ...(priorConfig.project_map as object ?? {}), [projectId]: erpProject } } })
+    await linkBenchLikeSeed(admin);
+    must('binding', (await admin.from('external_org_bindings').update({ config: { company: 'PMO Smoke Co', project_map: { [projectId]: erpProject } } })
       .eq('org_id', ORG_ID).eq('external_tier', 'erpnext')).error);
     must('purchase', (await admin.from('procurements').insert({
       id: procurementId, org_id: ORG_ID, title: purchaseTitle, requested_by_id: fin!.id, project_id: projectId, currency, total_value: 5000, status: 'Ordered',
@@ -109,6 +109,6 @@ test('AC-JEC-015: Finance attaches a journal line to a purchase and finds it on 
     await admin.from('erp_gl_entry_mirror').delete().eq('org_id', ORG_ID).eq('erp_name', glName);
     await admin.from('procurements').delete().eq('id', procurementId);
     await admin.from('projects').delete().eq('id', projectId);
-    await admin.from('external_org_bindings').update({ config: priorConfig as never }).eq('org_id', ORG_ID).eq('external_tier', 'erpnext');
+    await restoreErpLink(admin, priorLink);
   }
 });

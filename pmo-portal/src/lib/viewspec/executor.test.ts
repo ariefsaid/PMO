@@ -94,6 +94,25 @@ describe('executeCompiledQuery — AC-VR-013', () => {
     expect(mockChain.limit).toHaveBeenCalledWith(10);
   });
 
+  it('#2480 a list cut at the cap carries the exact total from the same request', async () => {
+    const rows = Array.from({ length: 500 }, (_, i) => ({ id: String(i) }));
+    mockChain.limit.mockResolvedValue({ data: rows, error: null, count: 517 });
+    const result = await executeCompiledQuery(BASE_COMPILED);
+    expect(result.total).toBe(517);
+    expect((await executeCompiledQuery({ ...BASE_COMPILED, resolvedGroupBy: 'type', limit: 500 })).total).toBe(517);
+    expect(result).toHaveLength(500);
+    expect(mockChain.limit).toHaveBeenCalledWith(500);
+    expect(mockChain.select.mock.calls[0]).toEqual(['id,name,type', { count: 'exact' }]);
+    expect(mockFrom).toHaveBeenCalledTimes(2); // one request for each of the two reads
+  });
+
+  it('#2480 a whole list, and a list its author limited, carry no total', async () => {
+    mockChain.limit.mockResolvedValue({ data: [{ id: 'x' }], error: null, count: 1 });
+    expect((await executeCompiledQuery(BASE_COMPILED)).total).toBeUndefined();
+    mockChain.limit.mockResolvedValue({ data: [{ id: 'x' }], error: null });
+    expect((await executeCompiledQuery({ ...BASE_COMPILED, limit: 1 })).total).toBeUndefined();
+  });
+
   it('returns rows from the Supabase response', async () => {
     const rows = [{ id: 'x', name: 'Acme', type: 'Client' }];
     mockChain.limit.mockResolvedValue({ data: rows, error: null });

@@ -35,7 +35,8 @@ test('JOB-BQ13 each claim sits in its step column with its age, and the step own
   admin = serviceClient('JOB-BQ13');
   const db = admin;
   run = runId('bq13');
-  fx = await createBillingFixture(db, run);
+  const board = await createBillingFixture(db, run);
+  fx = board;
   const billing = await createJobRoleUser(db, ORG_ID, 'billing_officer');
   const financeManager = await createJobRoleUser(db, ORG_ID, 'finance_manager');
   try {
@@ -103,21 +104,28 @@ test('JOB-BQ13 each claim sits in its step column with its age, and the step own
       expect(count).toBeGreaterThanOrEqual(3);
       return pointer;
     };
-    const pointer = await needsYou();
-    await pointer.click();
-    await expect(page).toHaveURL(new RegExp(`/projects/${fx.projectId}/billing`));
-    // The pointer lands on Contract, where the three claims are still available after the SPK list moves to Orders.
-    await expect(page.getByRole('heading', { name: 'Claims & down payment' })).toBeVisible({ timeout: 15_000 });
-    await expect(page.getByRole('button', { name: /Open Progress claim from/ })).toHaveCount(3);
+    // The pointer opens the project's Contract tab when all waiting steps are of one project, and the project list when they are of more.
+    // Another journey may hold a waiting Finance step at the same time, so both are right here.
+    const openClaims = async () => {
+      const { projectId } = board;
+      await (await needsYou()).click();
+      await expect(page).toHaveURL(new RegExp(`/projects(/${projectId}/billing.*)?$`));
+      if (!page.url().includes(projectId)) await page.goto(`/projects/${projectId}/billing`);
+      // The three claims draw when somebody scrolls near them, so scroll as a person does.
+      const claims = page.getByRole('heading', { name: 'Claims & down payment' });
+      await expect(async () => {
+        await page.mouse.wheel(0, 600);
+        await expect(claims).toBeVisible({ timeout: 1_000 });
+      }).toPass({ timeout: 15_000 });
+      await expect(page.getByRole('button', { name: /Open Progress claim from/ })).toHaveCount(3);
+    };
+    await openClaims();
 
     // The finance manager, also Finance, finds every claim in the same columns.
     await page.context().clearCookies();
     await financeManager.signIn(page);
     await readBoard();
-    await (await needsYou()).click();
-    await expect(page).toHaveURL(new RegExp(`/projects/${fx.projectId}/billing`));
-    await expect(page.getByRole('heading', { name: 'Claims & down payment' })).toBeVisible({ timeout: 15_000 });
-    await expect(page.getByRole('button', { name: /Open Progress claim from/ })).toHaveCount(3);
+    await openClaims();
   } finally {
     await billing.remove();
     await financeManager.remove();
