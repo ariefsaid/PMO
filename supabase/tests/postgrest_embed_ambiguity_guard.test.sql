@@ -52,6 +52,11 @@ select set_eq(
             -- 1004 (#1522): daily_site_reports carries author_id AND validated_by, both -> profiles. New
             -- table: the DAL (src/lib/db/dailySiteReports.ts) embeds no profiles; names resolve by id.
             ('daily_site_reports -> profiles'),
+            -- 3181 (#3950): daily_site_reports gained foreman_person_id beside 2130's person_id, both -> people. Checked before adding
+            -- (src, pages, supabase/functions, e2e, scripts): the only embed of people from daily_site_reports is qualified
+            -- (foreman:people!daily_site_reports_foreman_person_id_fkey, src/lib/db/dailySiteReports.ts), and nothing embeds
+            -- daily_site_reports from people. Any future embed must name its constraint.
+            ('daily_site_reports -> people'),
             -- 1185 (#2584): subcontract_certificates carries prepared_by, submitted_by, approved_by and cancelled_by, all ->
             -- profiles. New table: the DAL (src/lib/db/subcontractCertificates.ts) selects explicit columns and embeds no profiles.
             ('subcontract_certificates -> profiles'),
