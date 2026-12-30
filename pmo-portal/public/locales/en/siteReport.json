@@ -674,6 +674,12 @@
       "kept": "What you typed is kept below. Copy it or discard it.",
       "copy": "Copy",
       "discard": "Discard"
-    }
+    },
+    "newerTitle": "Not marked yet",
+    "newerDetail": "You changed the report while it was being saved. The first changes are saved. The newer change is not saved yet. Look at it, then press the button again.",
+    "settingsFailedTitle": "The check settings did not load",
+    "settingsFailedDetail": "Without them, the check actions stay hidden. Check the connection and try again.",
+    "settingsRetry": "Try again",
+    "settingsFailedListDetail": "Without them, the Waiting for check view and the New report action may be missing. Check the connection and try again."
   }
 }

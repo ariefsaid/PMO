@@ -69,6 +69,27 @@ describe('SiteReportLines', () => {
     expect(screen.getByRole('button', { name: 'Restore' })).toBeInTheDocument();
   });
 
+  it('L6 Restore waits for the line history: with the history not loaded there is no Restore on a removed line', () => {
+    render(<Harness initial={[sent({ removed: true, quantity: '0' })]} extra={{ changesReady: false }} />);
+    expect(screen.queryByRole('button', { name: 'Restore' })).toBeNull();
+  });
+
+  it('L6 with the history loaded and no checker removal, the author may restore', () => {
+    render(<Harness initial={[sent({ removed: true, quantity: '0' })]} extra={{ changesReady: true }} />);
+    expect(screen.getByRole('button', { name: 'Restore' })).toBeInTheDocument();
+  });
+
+  it('L7 the author deleting a line the checker added keeps it, struck through, and does not drop it as never sent', async () => {
+    const user = userEvent.setup();
+    const seen: FormLine[][] = [];
+    render(<Harness initial={[sent({ origin: 'checker', reportedQuantity: undefined, reportedUnit: undefined, quantity: '5' })]} onForm={(l) => seen.push(l)} />);
+    await user.click(screen.getByRole('button', { name: 'Change' }));
+    await user.click(screen.getByRole('button', { name: 'Delete line' }));
+    expect(seen.at(-1)).toHaveLength(1);
+    expect(seen.at(-1)?.[0]).toMatchObject({ id: 'a', removed: true });
+    expect(screen.getByText('Steel pipe fabrication')).toHaveClass('line-through');
+  });
+
   it('REQ-12 deleting a line that was never sent removes it', async () => {
     const user = userEvent.setup();
     render(<Harness initial={[{ workOrderLineId: 'l1', subStage: '', quantity: '5' }]} />);

@@ -6,6 +6,7 @@ import { ListPage } from '@/src/components/templates/ListPage';
 import { WindowPaginationFooter } from '@/src/components/templates/table/PaginationFooter';
 import { DSR_PAGE_SIZE } from '@/src/lib/db/dailySiteReports';
 import { Button } from '@/src/components/blocks/ActionButton';
+import { StatusNotice } from '@/src/components/blocks/StatusNotice';
 import { ListState } from '@/src/components/blocks/ListState';
 import { useColumnVisibility } from '@/src/components/templates/table/useColumnVisibility';
 import { ExportAllButton } from '@/src/components/export';
@@ -145,6 +146,13 @@ const SiteReports: React.FC = () => {
       mobileCountTestId="dsr-mobile-count"
     >
       <div className="space-y-3">
+      {stepsRead.isError && !steps && (
+        <StatusNotice tone="warning" role="alert" data-testid="dsr-steps-failed">
+          <p className="font-medium text-foreground">{t('check.settingsFailedTitle', 'The check settings did not load')}</p>
+          <p>{t('check.settingsFailedListDetail', 'Without them, the Waiting for check view and the New report action may be missing. Check the connection and try again.')}</p>
+          <div className="flex gap-2"><Button variant="outline" size="sm" onClick={() => void stepsRead.refetch()}>{t('check.settingsRetry', 'Try again')}</Button></div>
+        </StatusNotice>
+      )}
       <section aria-label={t('list.title', 'Reports')} className="space-y-3">
         {list.isPending ? (
           <ListState variant="loading" rows={4} />

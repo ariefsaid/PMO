@@ -10,16 +10,20 @@ export interface CheckDiff { lines: DsrCheckLine[]; changed: Map<number, 'added'
 
 const same = (a: string, b: string) => (a.trim() === '' || b.trim() === '' ? a.trim() === b.trim() : Number(a) === Number(b));
 
+/** What one of this form's saves sent when it got no answer: the lines it sent, and the ids the server held before it. */
+export interface UnansweredSave { before: ReadonlySet<string>; lines: ReadonlySet<FormLine> }
+
 /**
- * Lines the checker added that the server already holds (a save landed and its reply was lost, or the page was not refreshed): each typed line without an id
- * takes the id of an unclaimed stored line the checker added with the same contract item (or the same words) and the same quantity. What the database
- * holds decides, not the missing id, so a repeat press never adds the same line twice.
+ * Lines the checker added that the server already holds because a save of THIS form landed and its reply was lost. A typed line without an id takes the id
+ * of a stored line the checker added with the same contract item (or the same words) and the same quantity, only when this form sent that line
+ * and the stored line was not on the server before the save. A second checker's own equal line is never taken for a stored one.
  */
-export function adoptStored(server: FormLine[], typed: FormLine[]): FormLine[] {
+export function adoptStored(server: FormLine[], typed: FormLine[], sent?: UnansweredSave): FormLine[] {
+  if (!sent) return typed;
   const claimed = new Set(typed.filter((l) => l.id).map((l) => l.id as string));
-  const free = server.filter((l) => l.id && !claimed.has(l.id as string) && l.origin === 'checker' && !l.removed);
+  const free = server.filter((l) => l.id && !claimed.has(l.id as string) && !sent.before.has(l.id as string) && l.origin === 'checker' && !l.removed);
   return typed.map((l) => {
-    if (l.id || l.removed) return l;
+    if (l.id || l.removed || !sent.lines.has(l)) return l;
     const at = free.findIndex((s) => s.workOrderLineId === l.workOrderLineId
       && (l.workOrderLineId ? true : (s.description ?? '').trim() === (l.description ?? '').trim())
       && same(s.quantity, l.quantity));
@@ -27,6 +31,16 @@ export function adoptStored(server: FormLine[], typed: FormLine[]): FormLine[] {
     const [hit] = free.splice(at, 1);
     return { ...l, id: hit.id };
   });
+}
+
+/**
+ * Why a checker lost the report while typing, from the report alone. A submitted report with nobody marked as its checker was moved by the setting
+ * (switching the step off clears the mark, the list of earlier checkers stays); with a checker it was marked by that person. The settings read is not asked: it may not have answered yet.
+ */
+export function lostCause(status: string, checkedBy: string | null): 'withdrawn' | 'stepOff' | 'checked' | 'other' {
+  if (status === 'draft') return 'withdrawn';
+  if (status === 'submitted') return checkedBy ? 'checked' : 'stepOff';
+  return 'other';
 }
 
 /** A line added with "Add line" that has neither a contract item nor words: it stops the mark with a message and is never sent. */

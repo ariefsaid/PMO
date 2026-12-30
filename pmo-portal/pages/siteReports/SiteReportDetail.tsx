@@ -53,7 +53,7 @@ import { SiteReportPhotos } from './SiteReportPhotos';
 import { SiteReportLines } from './SiteReportLines';
 import { PaperFormLink, SiteReportPaperForm } from './SiteReportPaperForm';
 import type { FormLine } from './siteReportForm';
-import { adoptStored, badCheckQuantities, blankNewLines, checkDiff, checkerNotice, linesWithoutItem } from './siteReportCheck';
+import { adoptStored, badCheckQuantities, blankNewLines, checkDiff, checkerNotice, linesWithoutItem, lostCause, type UnansweredSave } from './siteReportCheck';
 import { buildHistory } from './siteReportHistory';
 import { SiteReportCheckLines } from './SiteReportCheckLines';
 import { SiteReportReadLines } from './SiteReportReadLines';
@@ -217,7 +217,8 @@ const SiteReportRecord: React.FC<{ detail: DsrReportDetail }> = ({ detail }) => 
   const supervised = useMySupervisedWorkOrders(builtInRoleKey === 'site_supervisor');
   const supervisesWorkOrder = builtInRoleKey === 'site_supervisor' ? (supervised.data ?? []).includes(report.work_order_id) : undefined;
   // The check step (migration 3186). Until the settings answer, the step counts as off and no screen shows a word of it.
-  const steps = useDailyReportSteps().data;
+  const stepsRead = useDailyReportSteps();
+  const steps = stepsRead.data;
   const checkStep = steps?.checkStep === true;
   const rolesOn = steps?.builtInRolesEnabled === true;
   const ctx = { realRole, builtInRoleKey, dailyReportValidateRoles, dailyReportEnterRoles: rolesOn ? steps?.enterRoles : undefined, dailyReportCheckRoles: rolesOn ? steps?.checkRoles : undefined, currentUserId: userId, record: { status: report.status, qs_report_revenue_enabled: qsReportRevenue, author_id: report.author_id, checkerSeesRevenue: steps?.checkerSeesRevenue ?? null, entered_by_ids: report.entered_by_ids ?? null, checked_by: report.checked_by ?? null, checked_by_ids: report.checked_by_ids ?? null, isForeman: userId !== null && detail.foremanProfileId === userId, project_manager_id: project?.project_manager_id ?? null, supervisesWorkOrder } };
@@ -438,6 +439,10 @@ const SiteReportRecord: React.FC<{ detail: DsrReportDetail }> = ({ detail }) => 
   const sentToast = checkStep ? t('toast.submittedCheck', 'Sent for check') : t('toast.submitted', 'Sent for validation');
   const run = async (work: () => Promise<unknown>, success: string, recover?: (err: unknown) => Promise<boolean>) => {
     try { await work(); setConflict(null); toast(success, detail.workOrder?.label ?? '', 'success'); return true; } catch (err) {
+      if ((err as { code?: unknown } | null)?.code === 'DSR_NEWER_TYPING') {
+        toast(t('check.newerTitle', 'Not marked yet'), t('check.newerDetail', 'You changed the report while it was being saved. The first changes are saved. The newer change is not saved yet. Look at it, then press the button again.'), 'warning');
+        return false;
+      }
       if ((err as { code?: unknown } | null)?.code === 'DSR_RECONCILE_STOP') {
         toast(t('check.reconcileTitle', 'Saved, but not confirmed'), t('check.reconcileDetail', 'Your changes were saved, but this page could not read the report again. Press the button again when the connection is back.'), 'warning');
         return false;
@@ -621,7 +626,9 @@ const SiteReportRecord: React.FC<{ detail: DsrReportDetail }> = ({ detail }) => 
   // The checker types in the same form as the author, on top of the lines the server holds. Nothing is written until "Mark as checked" or "Return":
   // the changes then go in one save, and the mark follows with the revision the save answered.
   const serverProgress = siteReportFormFromDetail(detail).progress;
-  const diff = mayCheck ? checkDiff(serverProgress, adoptStored(serverProgress, form.progress)) : null;
+  /** What an earlier save of this form sent and never got an answer for: only those lines may take the id of a stored line. */
+  const unanswered = useRef<UnansweredSave | null>(null);
+  const diff = mayCheck ? checkDiff(serverProgress, adoptStored(serverProgress, form.progress, unanswered.current ?? undefined)) : null;
   const changeCount = diff?.lines.length ?? 0;
   const reasonText = form.checkReason ?? '';
   const [showChecks, setShowChecks] = useState(false);
@@ -631,9 +638,9 @@ const SiteReportRecord: React.FC<{ detail: DsrReportDetail }> = ({ detail }) => 
   /** One press at a time: a second press between the save and the mark does nothing. */
   const checking = useRef(false);
   /** Everything the typed changes need is already stored, so a lost reply or a repeat press adds nothing twice. What the database holds decides, not a missing id. */
-  const storedHolds = (fresh: DsrReportDetail) => {
+  const storedHolds = (fresh: DsrReportDetail, sent: UnansweredSave) => {
     const stored = siteReportFormFromDetail(fresh).progress;
-    return checkDiff(stored, adoptStored(stored, form.progress)).lines.length === 0;
+    return checkDiff(stored, adoptStored(stored, form.progress, sent)).lines.length === 0;
   };
   /**
    * The changes go in one save, then the closing call (mark or return) follows with the revision the save answered.
@@ -643,19 +650,30 @@ const SiteReportRecord: React.FC<{ detail: DsrReportDetail }> = ({ detail }) => 
   const checkWrite = async (closing: (rev: string) => Promise<void>, landed: (fresh: DsrReportDetail) => boolean) => {
     let rev = revision as string;
     if (diff && diff.lines.length > 0) {
+      const pressed = formRef.current;
+      const sent: UnansweredSave = { before: new Set(serverProgress.flatMap((l) => (l.id ? [l.id] : []))), lines: new Set(pressed.progress.filter((l) => !l.id && !l.removed)) };
       let answered: string | null = null;
       try {
         answered = await m.saveCheck.mutateAsync({ id: report.id, revision: rev, lines: diff.lines });
       } catch (err) {
         lastFresh.current = null;
         const fresh = await readReport();
-        if (!(fresh && storedHolds(fresh))) throw err;
+        // No answer and no way to read the report: the save may have landed, so only lines this form sent may be taken for stored ones.
+        if (!fresh) { unanswered.current = sent; throw err; }
+        if (!storedHolds(fresh, sent)) throw err;
       }
       lastFresh.current = null;
       const stored = await readReport();
-      if (!stored) throw Object.assign(new Error('The saved lines could not be read'), { code: 'DSR_RECONCILE_STOP' });
-      update({ progress: siteReportFormFromDetail(stored).progress });
+      if (!stored) { unanswered.current = sent; throw Object.assign(new Error('The saved lines could not be read'), { code: 'DSR_RECONCILE_STOP' }); }
       rev = stored.report.updated_at ?? answered ?? rev;
+      if (formRef.current !== pressed) {
+        // The person typed while the save ran. Their newer typing stays as it is, the report is not marked, and they are told.
+        unanswered.current = sent;
+        rebase(rev);
+        throw Object.assign(new Error('Newer typing is not saved yet'), { code: 'DSR_NEWER_TYPING' });
+      }
+      unanswered.current = null;
+      update({ progress: siteReportFormFromDetail(stored).progress });
       rebase(rev);
     }
     try { await closing(rev); } catch (err) {
@@ -724,13 +742,13 @@ const SiteReportRecord: React.FC<{ detail: DsrReportDetail }> = ({ detail }) => 
     if (!wasChecking.current) return;
     wasChecking.current = false;
     const was = formRef.current;
-    const changes = checkDiff(serverProgress, adoptStored(serverProgress, was.progress));
+    const changes = checkDiff(serverProgress, adoptStored(serverProgress, was.progress, unanswered.current ?? undefined));
     const reason = (was.checkReason ?? '').trim();
     if (changes.lines.length === 0 && reason === '') return;
     const nameOfLine = (l: FormLine) => (l.workOrderLineId ? (itemById.get(l.workOrderLineId)?.description ?? '—') : (l.description ?? '').trim() || t('lines.newLine', 'New line'));
     const lines = was.progress.flatMap((l, i) => (changes.changed.has(i)
       ? [l.removed ? `${nameOfLine(l)}: ${t('lines.removed', 'Removed')}` : `${nameOfLine(l)}: ${l.quantity.trim() === '' ? '—' : Number(l.quantity)}`] : []));
-    const cause = report.status === 'draft' ? 'withdrawn' : report.status === 'submitted' ? (checkStep ? 'checked' : 'stepOff') : 'other';
+    const cause = lostCause(report.status, report.checked_by ?? null);
     setLostCheck({ cause, lines, reason });
   // eslint-disable-next-line react-hooks/exhaustive-deps -- reads the typed form and the lines of the moment the right was lost
   }, [mayCheck]);
@@ -937,6 +955,13 @@ const SiteReportRecord: React.FC<{ detail: DsrReportDetail }> = ({ detail }) => 
             <span>{t('lines.columnsFailed', 'The extra columns could not be read, so their values are hidden.')}</span>
             <Button variant="outline" size="sm" onClick={() => void lineColumnsRead.refetch()}>{t('detail.retrySave', 'Try again')}</Button>
           </p>
+        )}
+        {stepsRead.isError && !steps && report.status === 'waiting_check' && (
+          <StatusNotice tone="warning" role="alert" data-testid="dsr-steps-failed">
+            <p className="font-medium text-foreground">{t('check.settingsFailedTitle', 'The check settings did not load')}</p>
+            <p>{t('check.settingsFailedDetail', 'Without them, the check actions stay hidden. Check the connection and try again.')}</p>
+            <div className="flex gap-2"><Button variant="outline" size="sm" onClick={() => void stepsRead.refetch()}>{t('check.settingsRetry', 'Try again')}</Button></div>
+          </StatusNotice>
         )}
         {lostCheck && (
           <StatusNotice tone="warning" role="status" data-testid="dsr-lost-check">

@@ -12,6 +12,7 @@ const h = vi.hoisted(() => ({
   builtInRole: null as string | null,
   validateRoles: [] as string[],
   stepsFailed: false,
+  stepsRefetch: vi.fn(),
   steps: undefined as { checkStep: boolean; enterRoles: string[]; builtInRolesEnabled: boolean } | undefined,
   rows: [] as unknown[],
   hasMore: false, listError: false, queueError: false, retryQueue: vi.fn(),
@@ -29,7 +30,7 @@ vi.mock('@/src/hooks/useDailySiteReports', () => ({
 vi.mock('@/src/hooks/useDailyReportValidateRoles', () => ({
   useDailyReportValidateRoles: () => ({ data: h.validateRoles, isPending: false, isError: false }),
 }));
-vi.mock('@/src/hooks/useDailyReportSteps', () => ({ useDailyReportSteps: () => ({ data: h.steps, isPending: false, isError: h.stepsFailed }) }));
+vi.mock('@/src/hooks/useDailyReportSteps', () => ({ useDailyReportSteps: () => ({ data: h.steps, isPending: false, isError: h.stepsFailed, refetch: h.stepsRefetch }) }));
 vi.mock('@/src/hooks/useScheduledReportsAccess', () => ({ useScheduledReportsAccess: () => ({ canManage: true, isAdmin: true, canEditRow: () => true }) }));
 vi.mock('./NewSiteReportDialog', () => ({ NewSiteReportDialog: () => <div data-testid="new-dialog" /> }));
 vi.mock('@/src/auth/useAuth', () => ({ useAuth: () => ({ currentUser: { id: 'u1', org_id: 'o1', built_in_role: h.builtInRole } }) }));
@@ -125,6 +126,15 @@ describe('site reports list', () => {
     h.rows = [row('b', 'draft')];
     renderAt('/site-reports?status=waiting_check');
     expect(h.calls.at(-1)).toEqual([{}, 0]);
+  });
+
+  it('N2 when the check settings cannot be read, the list says so and offers a retry', async () => {
+    h.steps = undefined; h.stepsFailed = true; h.stepsRefetch.mockClear();
+    renderAt();
+    const notice = await screen.findByTestId('dsr-steps-failed');
+    expect(notice).toHaveTextContent('The check settings did not load');
+    await userEvent.click(within(notice).getByRole('button', { name: 'Try again' }));
+    expect(h.stepsRefetch).toHaveBeenCalled();
   });
 
   it('REQ-14 a person holding a job role named to enter sees the New report action', () => {

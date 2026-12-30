@@ -74,6 +74,8 @@ const h = vi.hoisted(() => ({
   sectionReads: [] as (string | undefined)[],
   stages: {} as Record<string, string[]>,
   stageReads: [] as boolean[],
+  stepsError: false,
+  stepsRefetch: vi.fn(),
   stagesFail: false,
   stagesRefetch: vi.fn(),
   steps: undefined as undefined | { checkStep: boolean; enterRoles: string[]; checkRoles: string[]; validateRoles: string[]; checkerSeesRevenue: boolean; builtInRolesEnabled: boolean },
@@ -87,7 +89,7 @@ const h = vi.hoisted(() => ({
   },
 }));
 vi.mock('@/src/hooks/useItemStages', () => ({ useItemStages: (_w: string, _d: string, enabled: boolean) => { h.stageReads.push(enabled); return { data: enabled && !h.stagesFail ? h.stages : undefined, isError: enabled && h.stagesFail, refetch: h.stagesRefetch }; } }));
-vi.mock('@/src/hooks/useDailyReportSteps', () => ({ useDailyReportSteps: () => { h.pageReads.add('steps'); return { data: h.steps, isPending: false, isError: false }; } }));
+vi.mock('@/src/hooks/useDailyReportSteps', () => ({ useDailyReportSteps: () => { h.pageReads.add('steps'); return { data: h.steps, isPending: false, isError: h.stepsError, refetch: h.stepsRefetch }; } }));
 vi.mock('@/src/hooks/useWorkOrderSections', () => ({
   useWorkOrderSectionRollup: (id: string | undefined) => { h.sectionReads.push(id); return { data: [{ sectionId: 'section-a', code: 'A', name: 'Front A', archivedAt: null }] }; },
 }));
@@ -214,7 +216,7 @@ beforeEach(() => {
   h.route = { routeKind: 'finance_admin', approvers: [] };
   h.steps = undefined;
   h.stages = {};
-  h.stageReads = []; h.stagesFail = false; h.stagesRefetch.mockClear();
+  h.stageReads = []; h.stepsError = false; h.stepsRefetch.mockClear(); h.stagesFail = false; h.stagesRefetch.mockClear();
   h.routeError = false;
   h.routeIdCalls = [];
   h.sectionReads = [];
@@ -1705,6 +1707,87 @@ describe('the check step on the site report', () => {
     asChecker(); h.detail = checkable(); h.steps = undefined;
     renderPage();
     expect(screen.queryByRole('button', { name: 'Mark as checked' })).toBeNull();
+  });
+
+  it('M2 a second press while the mark runs does nothing: one save, one mark', async () => {
+    asChecker(); h.detail = checkable();
+    let release: (rev: string) => void = () => undefined;
+    h.m.saveCheck.mutateAsync.mockImplementation(() => new Promise<string>((resolve) => { release = resolve; }));
+    h.m.markChecked.mutateAsync.mockResolvedValue(undefined);
+    h.getReport.mockResolvedValue(stored({ pl1: 34 }, '2026-03-10T11:00:00.5Z'));
+    renderPage();
+    await userEvent.clear(await quantity('Weld'));
+    await userEvent.type(await quantity('Weld'), '34');
+    await userEvent.type(screen.getByRole('textbox', { name: /Reason for 1 change/ }), 'Seen on the paper form');
+    const mark = screen.getByRole('button', { name: 'Mark as checked' });
+    await userEvent.click(mark);
+    await userEvent.click(mark);
+    release('2026-03-10T11:00:00.5Z');
+    await waitFor(() => expect(h.m.markChecked.mutateAsync).toHaveBeenCalledTimes(1));
+    expect(h.m.saveCheck.mutateAsync).toHaveBeenCalledTimes(1);
+  });
+
+  it('M2 a second press of Return while it runs does nothing: one return', async () => {
+    asChecker(); h.detail = checkable();
+    let release: (v?: unknown) => void = () => undefined;
+    h.m.returnReport.mutateAsync.mockImplementation(() => new Promise((resolve) => { release = resolve; }));
+    h.getReport.mockResolvedValue(stored({}, '2026-03-10T10:00:00Z', [], 'returned'));
+    renderPage();
+    await userEvent.click(await screen.findByRole('button', { name: 'Report actions' }));
+    await userEvent.click(await screen.findByRole('menuitem', { name: 'Return' }));
+    const dialog = await screen.findByRole('dialog');
+    await userEvent.type(within(dialog).getByRole('textbox'), 'Photo is cut off');
+    const go = within(dialog).getByRole('button', { name: 'Return' });
+    await userEvent.click(go);
+    await userEvent.click(go).catch(() => undefined);
+    release();
+    await waitFor(() => expect(h.m.returnReport.mutateAsync).toHaveBeenCalledTimes(1));
+  });
+
+  it('N1 typing while the save runs is kept, and the mark does not go on without it', async () => {
+    asChecker(); h.detail = checkable();
+    let release: (rev: string) => void = () => undefined;
+    h.m.saveCheck.mutateAsync.mockImplementation(() => new Promise<string>((resolve) => { release = resolve; }));
+    h.m.markChecked.mutateAsync.mockResolvedValue(undefined);
+    h.getReport.mockResolvedValue(stored({ pl1: 34 }, '2026-03-10T11:00:00.5Z'));
+    renderPage();
+    await userEvent.clear(await quantity('Weld'));
+    await userEvent.type(await quantity('Weld'), '34');
+    await userEvent.type(screen.getByRole('textbox', { name: /Reason for 1 change/ }), 'Seen on the paper form');
+    await userEvent.click(screen.getByRole('button', { name: 'Mark as checked' }));
+    // The save is running. The checker changes the other line.
+    const other = await quantity('Unpriced');
+    await userEvent.clear(other);
+    await userEvent.type(other, '10');
+    release('2026-03-10T11:00:00.5Z');
+    await waitFor(() => expect(h.getReport).toHaveBeenCalled());
+    await waitFor(() => expect(screen.getByRole('textbox', { name: 'Checked quantity, Unpriced' })).toHaveValue('10'));
+    expect(h.m.markChecked.mutateAsync).not.toHaveBeenCalled();
+    expect(screen.getByRole('button', { name: 'Mark as checked' })).toBeInTheDocument();
+  });
+
+  it('N2 when the check settings fail to load, the record says so and offers a retry', async () => {
+    asChecker(); h.detail = checkable(); h.steps = undefined; h.stepsError = true;
+    renderPage();
+    const notice = await screen.findByTestId('dsr-steps-failed');
+    expect(notice).toHaveTextContent('The check settings did not load');
+    expect(screen.queryByRole('button', { name: 'Mark as checked' })).toBeNull();
+    await userEvent.click(within(notice).getByRole('button', { name: 'Try again' }));
+    expect(h.stepsRefetch).toHaveBeenCalled();
+  });
+
+  it('N5 after the checker\'s own successful mark, no lost-check notice shows', async () => {
+    asChecker(); h.detail = checkable();
+    h.m.saveCheck.mutateAsync.mockResolvedValue('2026-03-10T11:00:00.5Z'); h.m.markChecked.mutateAsync.mockResolvedValue(undefined);
+    h.getReport.mockResolvedValue(stored({ pl1: 34 }, '2026-03-10T11:00:00.5Z'));
+    renderPage();
+    await userEvent.clear(await quantity('Weld'));
+    await userEvent.type(await quantity('Weld'), '34');
+    await userEvent.type(screen.getByRole('textbox', { name: /Reason for 1 change/ }), 'Seen on the paper form');
+    await userEvent.click(screen.getByRole('button', { name: 'Mark as checked' }));
+    await waitFor(() => expect(h.m.markChecked.mutateAsync).toHaveBeenCalled());
+    // The mark and its own save never say the report was lost.
+    expect(screen.queryByTestId('dsr-lost-check')).toBeNull();
   });
 
   it('a check without changes asks for no reason and saves nothing before the mark', async () => {

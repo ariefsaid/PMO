@@ -674,6 +674,12 @@
       "kept": "Yang Anda ketik tetap ada di bawah. Salin atau buang.",
       "copy": "Salin",
       "discard": "Buang"
-    }
+    },
+    "newerTitle": "Belum ditandai",
+    "newerDetail": "Anda mengubah laporan saat sedang disimpan. Perubahan pertama sudah tersimpan. Perubahan yang lebih baru belum tersimpan. Periksa, lalu tekan tombolnya lagi.",
+    "settingsFailedTitle": "Pengaturan pengecekan tidak termuat",
+    "settingsFailedDetail": "Tanpa pengaturan itu, tindakan pengecekan tetap tersembunyi. Periksa sambungan, lalu coba lagi.",
+    "settingsRetry": "Coba lagi",
+    "settingsFailedListDetail": "Tanpa pengaturan itu, tampilan Menunggu pengecekan dan tindakan Laporan baru mungkin tidak ada. Periksa sambungan, lalu coba lagi."
   }
 }
