@@ -5,9 +5,14 @@ import type {
 } from '@/src/lib/db/dailySiteReports';
 import type { DsrCheckLine, DsrSteps, DsrStepsInput } from '@/src/lib/db/dsrCheckStep';
 import type { DsrValidationRoute } from '@/src/lib/db/dsrValidationRoute';
+import type { DailySalesPageAnswer, DailySalesPageParams, DailySalesTotalsAnswer, DailySalesTotalsParams } from '@/src/lib/dailySales/contract';
 
 /** #1522 daily site report seam (ADR-0017). Every write is a server RPC; org_id never leaves the server. */
 export interface DailySiteReportRepository {
+  /** Daily sales (#3953): one page of the lines of a period, keyset by cursor. Money is decided by the server per project. */
+  salesPage(params: DailySalesPageParams): Promise<DailySalesPageAnswer>;
+  /** Daily sales (#3953): totals, counts and column definitions of one filter. */
+  salesTotals(params: DailySalesTotalsParams): Promise<DailySalesTotalsAnswer>;
   list(filter: DsrListFilter, page?: number): Promise<{ rows: DsrReportListRow[]; hasMore: boolean }>;
   /** Reports per status for the list tabs (crew scope optional). */
   countByStatus(filter?: Pick<DsrListFilter, 'crewId'>): Promise<Record<DsrStatus, number>>;
@@ -20,7 +25,7 @@ export interface DailySiteReportRepository {
   renameListItem(kind: DsrListKind, id: string, label: string): Promise<void>;
   setListItemArchived(kind: DsrListKind, id: string, archived: boolean): Promise<void>;
   searchWorkOrders(input: { projectId: string; query: string; offset: number }): Promise<{ rows: DsrWorkOrderChoice[]; hasMore: boolean }>;
-  getWorkOrderChoice(projectId: string, id: string): Promise<DsrWorkOrderChoice | null>;
+  getWorkOrderChoice(projectId: string | null, id: string): Promise<DsrWorkOrderChoice | null>;
   searchContractItems(input: { workOrderId: string; query: string; offset: number }): Promise<{ rows: DsrContractItem[]; hasMore: boolean }>;
   getContractItems(workOrderId: string, ids: readonly string[]): Promise<DsrContractItem[]>;
   /** The stages each catalogue item offers on a date, in order. An item without stages has no entry. */
@@ -29,6 +34,7 @@ export interface DailySiteReportRepository {
   /** The people a report may name when no crew applies (member-readable directory). */
   listLinkPeople(): Promise<DsrPersonOption[]>;
   listForemanChoices(): Promise<DsrForemanChoice[]>;
+  personName(id: string): Promise<string | null>;
   reportHours(reportId: string): Promise<DsrReportHours>;
   saveDraft(input: DsrDraftInput): Promise<string>;
   submit(id: string): Promise<void>;

@@ -3932,6 +3932,41 @@
       "first": 1,
       "total": 1,
       "scrolled": true
+    },
+    {
+      "route": "/daily-sales",
+      "role": "admin",
+      "first": 3,
+      "total": 6,
+      "scrolled": true
+    },
+    {
+      "route": "/daily-sales",
+      "role": "executive",
+      "first": 3,
+      "total": 6,
+      "scrolled": true
+    },
+    {
+      "route": "/daily-sales",
+      "role": "finance",
+      "first": 3,
+      "total": 6,
+      "scrolled": true
+    },
+    {
+      "route": "/daily-sales",
+      "role": "pm",
+      "first": 3,
+      "total": 6,
+      "scrolled": true
+    },
+    {
+      "route": "/daily-sales",
+      "role": "engineer",
+      "first": 3,
+      "total": 8,
+      "scrolled": true
     }
   ]
 }

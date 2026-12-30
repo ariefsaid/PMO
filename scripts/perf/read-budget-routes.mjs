@@ -56,7 +56,7 @@ export function buildRoutes(id) {
     '/companies', '/contacts', '/incidents', '/incidents/closing-time', '/my-tasks', '/calendar', '/meetings', '/meetings/new',
     '/expenses', '/expenses/new', '/material-requests', '/material-requests/new', '/material-requests/settings', '/work-orders',
     '/safety', '/imprest', '/equipment', '/equipment/assets', '/expiring-documents', '/equipment/availability', '/site-reports',
-    '/site-reports/crews', '/quantity-changes', '/crews', '/leave', '/subcontract-certificates',
+    '/site-reports/crews', '/daily-sales', '/quantity-changes', '/crews', '/leave', '/subcontract-certificates',
     '/administration/users', '/administration/people', '/clearance', '/administration/integrations',
     '/administration/accounting', '/administration/projects', '/administration/credits', '/administration/exchange-rates',
     '/administration/cost-attribution', '/administration/usage', '/administration/features', '/administration/terminology',

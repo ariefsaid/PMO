@@ -86,7 +86,7 @@ describe('useExport', () => {
     await act(async () => {
       await expect(
         result.current.exportXlsx([{ name: 'Acme', value: 1 }], cols, 'Companies'),
-      ).resolves.toBeUndefined();
+      ).resolves.toBe(false);
     });
     // busy resets regardless of the error path.
     expect(result.current.busy).toBe(false);
@@ -124,5 +124,17 @@ describe('useExport', () => {
     const toastTitle = await findByText('Export failed', { selector: '[data-title]' });
     expect(toastTitle).toBeInTheDocument();
     await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent('Export failed')); // a failure toast is assertive (warning)
+  });
+
+  it('resolves true when the file was written and false when it was not, so a caller can tell the two apart', async () => {
+    vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {});
+    const { toWorkbookBuffer } = await import('@/src/lib/export/toWorkbookBuffer');
+    const { result } = renderHook(() => useExport(), { wrapper });
+    let written: boolean | undefined;
+    await act(async () => { written = await result.current.exportXlsx([{ name: 'Acme', value: 1 }], cols, 'Companies'); });
+    expect(written).toBe(true);
+    vi.mocked(toWorkbookBuffer).mockRejectedValueOnce(new Error('no memory'));
+    await act(async () => { written = await result.current.exportXlsx([{ name: 'Acme', value: 1 }], cols, 'Companies'); });
+    expect(written).toBe(false);
   });
 });

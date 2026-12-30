@@ -28,15 +28,15 @@ const wo1 = [[seedId('lf-wo-1'), '{workOrderId}'], [seedId('lf-crew-1'), '{crewI
 const MIX_ROUTES = [
   { key: 'field-home', phone: true, path: '/my', ...field('field_user', [...wo1, [seedId(`lf-person-${seedId('lf-user-field_user-1')}`), '{personId}']]) },
   { key: 'foreman-home', phone: true, path: '/my', ...field('foreman', [...wo1, [seedId('lf-wo-151'), '{workOrderId2}'], [seedId('lf-crew-151'), '{crewId2}'], [seedId(`lf-person-${seedId('lf-user-foreman-1')}`), '{personId}']]) },
-  ...['/', '/site-reports', '/work-orders/{workOrderId}', '/material-requests', '/material-requests/new', '/my-tasks', '/crews']
-    .map((path, i) => ({ key: `site-${['home', 'reports', 'work-order', 'requests', 'request-new', 'tasks', 'crews'][i]}`, phone: true, path, ...field('site_supervisor', wo1) })),
+  ...['/', '/site-reports', '/work-orders/{workOrderId}', '/material-requests', '/material-requests/new', '/my-tasks', '/crews', '/daily-sales']
+    .map((path, i) => ({ key: `site-${['home', 'reports', 'work-order', 'requests', 'request-new', 'tasks', 'crews', 'daily-sales'][i]}`, phone: true, path, ...field('site_supervisor', wo1) })),
   ...['/stock', '/stock/ledger', '/material-requests', '/']
     .map((path, i) => ({ key: `store-${['stock', 'ledger', 'requests', 'home'][i]}`, path, ...field('storekeeper', wo1) })),
-  ...['/', '/work-orders', '/work-orders/{workOrderId}', '/approvals', '/projects/{projectId}', '/my-tasks']
-    .map((path, i) => ({ key: `pm-${['home', 'work-orders', 'work-order', 'approvals', 'project', 'tasks'][i]}`, path, ...field('project_manager', wo1) })),
+  ...['/', '/work-orders', '/work-orders/{workOrderId}', '/approvals', '/projects/{projectId}', '/my-tasks', '/daily-sales']
+    .map((path, i) => ({ key: `pm-${['home', 'work-orders', 'work-order', 'approvals', 'project', 'tasks', 'daily-sales'][i]}`, path, ...field('project_manager', wo1) })),
   ...['/', '/finance/billing-board', '/procurement', '/finance/receivables', '/finance/payables', '/approvals']
     .map((path, i) => ({ key: `fin-${['home', 'billing-board', 'procurement', 'receivables', 'payables', 'approvals'][i]}`, path, ...who('finance_officer') })),
-  ...['/', '/reports', '/work-orders'].map((path, i) => ({ key: `exec-${['home', 'reports', 'work-orders'][i]}`, path, ...who('executive') })),
+  ...['/', '/reports', '/work-orders', '/daily-sales'].map((path, i) => ({ key: `exec-${['home', 'reports', 'work-orders', 'daily-sales'][i]}`, path, ...who('executive') })),
   ...['/', '/administration'].map((path, i) => ({ key: `admin-${['home', 'administration'][i]}`, path, ...who('administrator') })),
 ];
 // --only a,b re-captures those keys into the existing fixture

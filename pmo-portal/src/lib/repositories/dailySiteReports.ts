@@ -2,9 +2,12 @@ import * as dal from '@/src/lib/db/dailySiteReports';
 import { getDailyReportValidateRoles, setDailyReportValidateRoles } from '@/src/lib/db/dailyReportValidateRoles';
 import { getDailyReportSteps, markReportChecked, saveCheck, setDailyReportSteps } from '@/src/lib/db/dsrCheckStep';
 import { getDsrValidationRoute } from '@/src/lib/db/dsrValidationRoute';
+import { dailySalesPage, dailySalesTotals } from '@/src/lib/db/dailySales';
 import type { DailySiteReportRepository } from './contracts/dailySiteReports';
 
 export const dailySiteReportRepository: DailySiteReportRepository = {
+  salesPage: dailySalesPage,
+  salesTotals: dailySalesTotals,
   list: dal.listReports,
   countByStatus: dal.countReportsByStatus,
   get: dal.getReport,
@@ -23,6 +26,7 @@ export const dailySiteReportRepository: DailySiteReportRepository = {
   listContractItems: dal.listContractItems,
   listLinkPeople: dal.listLinkPeople,
   listForemanChoices: dal.listForemanChoices,
+  personName: dal.personName,
   reportHours: dal.reportHours,
   saveDraft: dal.saveDraft,
   submit: dal.submitReport,
