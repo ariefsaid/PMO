@@ -7737,6 +7737,34 @@
           "ordinal": 22,
           "description": null,
           "select": true
+        },
+        {
+          "name": "sub_area",
+          "udt_name": "text",
+          "ordinal": 23,
+          "description": null,
+          "select": true
+        },
+        {
+          "name": "scope_of_work",
+          "udt_name": "text",
+          "ordinal": 24,
+          "description": null,
+          "select": true
+        },
+        {
+          "name": "remark",
+          "udt_name": "text",
+          "ordinal": 25,
+          "description": null,
+          "select": true
+        },
+        {
+          "name": "extra",
+          "udt_name": "jsonb",
+          "ordinal": 26,
+          "description": null,
+          "select": true
         }
       ]
     },
@@ -47207,11 +47235,35 @@
     },
     {
       "schema": "public",
+      "name": "dsr_check_line_extra",
+      "arguments": "p_cols jsonb, p_stored jsonb, p_sent jsonb, p_position integer",
+      "argumentNames": [
+        "p_cols",
+        "p_stored",
+        "p_sent",
+        "p_position"
+      ],
+      "execute": false
+    },
+    {
+      "schema": "public",
       "name": "dsr_check_line_quantity",
       "arguments": "p_label text, p_line jsonb, p_position integer",
       "argumentNames": [
         "p_label",
         "p_line",
+        "p_position"
+      ],
+      "execute": false
+    },
+    {
+      "schema": "public",
+      "name": "dsr_check_line_text",
+      "arguments": "p_line jsonb, p_key text, p_max integer, p_position integer",
+      "argumentNames": [
+        "p_line",
+        "p_key",
+        "p_max",
         "p_position"
       ],
       "execute": false
