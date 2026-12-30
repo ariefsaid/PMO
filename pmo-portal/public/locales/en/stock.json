@@ -1311,6 +1311,7 @@
   },
   "reservations": {
     "settingError": "The reservation setting could not be loaded, so free and reserved quantities are not shown.",
+    "settingErrorHere": "The reservation setting could not be loaded.",
     "column": "Free and reserved",
     "freePlusReserved": "{{free}} free + {{reserved}} reserved",
     "shortBy": "Reserved, short by {{n}}",

@@ -1311,6 +1311,7 @@
   },
   "reservations": {
     "settingError": "Pengaturan pencadangan tidak dapat dimuat, jadi jumlah bebas dan dicadangkan tidak ditampilkan.",
+    "settingErrorHere": "Pengaturan pencadangan tidak dapat dimuat.",
     "column": "Bebas dan dicadangkan",
     "freePlusReserved": "{{free}} bebas + {{reserved}} dicadangkan",
     "shortBy": "Dicadangkan, kurang {{n}}",
