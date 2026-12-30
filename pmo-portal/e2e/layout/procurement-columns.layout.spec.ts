@@ -24,7 +24,9 @@ for (const width of [1440, 1280]) for (const locale of ['en', 'id'] as const) te
       return route.fulfill({ response });
     }
     if (!Array.isArray(rows) || rows.length === 0) return route.fulfill({ response });
-    const withCategory = rows.map((row, index) => (index === 0 ? { ...(row as object), budget_category: 'Materials' } : row));
+    // The newest purchase can be another test's draft without a project; the category then stands alone, so pick a row with one.
+    const target = (rows as { project_id?: string | null }[]).findIndex((row) => row.project_id);
+    const withCategory = rows.map((row, index) => (index === target ? { ...(row as object), budget_category: 'Materials' } : row));
     return route.fulfill({ response, json: withCategory });
   });
   await page.setViewportSize({ width, height: 900 });
