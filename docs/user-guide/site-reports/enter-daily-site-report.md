@@ -68,6 +68,8 @@ work order.
   validated day.
 - A validator who is not happy chooses **Return** with a reason. The report comes back to you as
   "Returned", you edit it and submit again.
+- When the organisation turns on the check step, a sent report first waits for a checker. A checker compares it with the photo of the paper form and may correct it. Then another person validates it. Your quantity stays visible as **Reported**, and the checker's quantity shows as **Checked**. Revenue uses the checked quantity. See [Check daily site reports](check-daily-site-reports.md).
+- A checker who returns the report sends it back to you with a reason, as "Returned". A validator who returns it sends it back to the checker first.
 
 ## Common errors and what to do
 
@@ -168,6 +170,8 @@ perintah kerja.
   mengubah hari yang sudah tervalidasi.
 - Validator yang kurang setuju memilih **Kembalikan** dengan alasan. Laporan kembali ke Anda
   dengan status "Dikembalikan"; ubah lalu kirim lagi.
+- Bila organisasi menyalakan tahap pengecekan, laporan yang dikirim lebih dulu menunggu pengecek. Pengecek mencocokkannya dengan foto formulir kertas dan boleh memperbaikinya. Setelah itu orang lain memvalidasinya. Jumlah Anda tetap terlihat sebagai **Dilaporkan**, dan jumlah pengecek tampil sebagai **Dicek**. Pendapatan memakai jumlah yang dicek. Lihat [Mengecek laporan lapangan](check-daily-site-reports.md).
+- Pengecek yang mengembalikan laporan mengirimnya kembali ke Anda dengan alasan, dengan status "Dikembalikan". Validator yang mengembalikannya mengirimnya ke pengecek lebih dulu.
 
 ## Kesalahan umum dan cara mengatasinya
 

@@ -40,6 +40,10 @@ Project setup → Daily site reports → Validate daily site reports**.
 - **The rate looks wrong on a line** — validation freezes the rate in force on the work date. If a
   rate itself is wrong, return the report before validating; after validation, use **Correct**.
 
+## When your organisation uses the check step
+
+With the check step on, a second person checks each report before it reaches you. You then see two quantities on each line: **Reported** (what was first sent) and **Checked**. A notice at the top says who changed how many lines and why. A label on each line says who changed it. You cannot validate a report that you entered or checked. See [Check daily site reports](check-daily-site-reports.md).
+
 ---
 
 ## Bahasa Indonesia
@@ -87,3 +91,7 @@ tetapi tidak pernah orang yang menulis laporannya dan tidak pernah mandor yang t
 - **Tarif pada sebuah baris kelihatan salah** — validasi membekukan tarif yang berlaku pada tanggal
   kerja. Bila tarifnya memang salah, kembalikan laporannya sebelum validasi; setelah validasi,
   gunakan **Koreksi**.
+
+## Bila organisasi Anda memakai tahap pengecekan
+
+Dengan tahap pengecekan menyala, orang kedua memeriksa setiap laporan sebelum sampai ke Anda. Anda melihat dua jumlah pada setiap baris: **Dilaporkan** (yang pertama dikirim) dan **Dicek**. Pemberitahuan di atas laporan menyebut siapa mengubah berapa baris dan alasannya. Label pada baris menyebut siapa yang mengubahnya. Anda tidak bisa memvalidasi laporan yang Anda masukkan atau Anda cek. Lihat [Mengecek laporan lapangan](check-daily-site-reports.md).
