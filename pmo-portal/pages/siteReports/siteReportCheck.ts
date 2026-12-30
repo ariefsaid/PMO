@@ -10,26 +10,30 @@ export interface CheckDiff { lines: DsrCheckLine[]; changed: Map<number, 'added'
 
 const same = (a: string, b: string) => (a.trim() === '' || b.trim() === '' ? a.trim() === b.trim() : Number(a) === Number(b));
 
-/** What one of this form's saves sent when it got no answer: the lines it sent, and the ids the server held before it. */
-export interface UnansweredSave { before: ReadonlySet<string>; lines: ReadonlySet<FormLine> }
+/** The marker a line carries from the moment the save that sends it goes out: what was sent, and the ids the server held before. */
+export const sentMark = (l: FormLine, before: Iterable<string>): NonNullable<FormLine['sent']> => ({
+  item: l.workOrderLineId, description: (l.description ?? '').trim(), quantity: l.quantity.trim(), before: [...before],
+});
 
 /**
- * Lines the checker added that the server already holds because a save of THIS form landed and its reply was lost. A typed line without an id takes the id
- * of a stored line the checker added with the same contract item (or the same words) and the same quantity, only when this form sent that line
- * and the stored line was not on the server before the save. A second checker's own equal line is never taken for a stored one.
+ * Lines the checker added that the server already holds because a save of THIS form landed and its reply was lost (or the person typed on while it ran).
+ * A typed line that carries the marker of a send takes the id of a stored checker line that matches what was SENT (the same contract item or the same words,
+ * and the same quantity) and whose id was not on the server before that send and is not claimed. It keeps what is typed now, so the next save changes the
+ * stored line. A line without the marker, such as a second checker's own equal line, is never taken for a stored one.
  */
-export function adoptStored(server: FormLine[], typed: FormLine[], sent?: UnansweredSave): FormLine[] {
-  if (!sent) return typed;
+export function adoptStored(server: FormLine[], typed: FormLine[]): FormLine[] {
   const claimed = new Set(typed.filter((l) => l.id).map((l) => l.id as string));
-  const free = server.filter((l) => l.id && !claimed.has(l.id as string) && !sent.before.has(l.id as string) && l.origin === 'checker' && !l.removed);
+  const free = server.filter((l) => l.id && !claimed.has(l.id as string) && l.origin === 'checker' && !l.removed);
   return typed.map((l) => {
-    if (l.id || l.removed || !sent.lines.has(l)) return l;
-    const at = free.findIndex((s) => s.workOrderLineId === l.workOrderLineId
-      && (l.workOrderLineId ? true : (s.description ?? '').trim() === (l.description ?? '').trim())
-      && same(s.quantity, l.quantity));
+    if (l.id || l.removed || !l.sent) return l;
+    const sent = l.sent;
+    const at = free.findIndex((s) => !sent.before.includes(s.id as string) && s.workOrderLineId === sent.item
+      && (sent.item ? true : (s.description ?? '').trim() === sent.description)
+      && same(s.quantity, sent.quantity));
     if (at < 0) return l;
     const [hit] = free.splice(at, 1);
-    return { ...l, id: hit.id };
+    const { sent: _sent, ...rest } = l;
+    return { ...rest, id: hit.id };
   });
 }
 

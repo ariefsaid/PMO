@@ -53,7 +53,7 @@ import { SiteReportPhotos } from './SiteReportPhotos';
 import { SiteReportLines } from './SiteReportLines';
 import { PaperFormLink, SiteReportPaperForm } from './SiteReportPaperForm';
 import type { FormLine } from './siteReportForm';
-import { adoptStored, badCheckQuantities, blankNewLines, checkDiff, checkerNotice, linesWithoutItem, lostCause, type UnansweredSave } from './siteReportCheck';
+import { adoptStored, badCheckQuantities, blankNewLines, checkDiff, checkerNotice, linesWithoutItem, lostCause, sentMark } from './siteReportCheck';
 import { buildHistory } from './siteReportHistory';
 import { SiteReportCheckLines } from './SiteReportCheckLines';
 import { SiteReportReadLines } from './SiteReportReadLines';
@@ -626,9 +626,7 @@ const SiteReportRecord: React.FC<{ detail: DsrReportDetail }> = ({ detail }) => 
   // The checker types in the same form as the author, on top of the lines the server holds. Nothing is written until "Mark as checked" or "Return":
   // the changes then go in one save, and the mark follows with the revision the save answered.
   const serverProgress = siteReportFormFromDetail(detail).progress;
-  /** What an earlier save of this form sent and never got an answer for: only those lines may take the id of a stored line. */
-  const unanswered = useRef<UnansweredSave | null>(null);
-  const diff = mayCheck ? checkDiff(serverProgress, adoptStored(serverProgress, form.progress, unanswered.current ?? undefined)) : null;
+  const diff = mayCheck ? checkDiff(serverProgress, adoptStored(serverProgress, form.progress)) : null;
   const changeCount = diff?.lines.length ?? 0;
   const reasonText = form.checkReason ?? '';
   const [showChecks, setShowChecks] = useState(false);
@@ -638,9 +636,9 @@ const SiteReportRecord: React.FC<{ detail: DsrReportDetail }> = ({ detail }) => 
   /** One press at a time: a second press between the save and the mark does nothing. */
   const checking = useRef(false);
   /** Everything the typed changes need is already stored, so a lost reply or a repeat press adds nothing twice. What the database holds decides, not a missing id. */
-  const storedHolds = (fresh: DsrReportDetail, sent: UnansweredSave) => {
+  const storedHolds = (fresh: DsrReportDetail, typed: FormLine[]) => {
     const stored = siteReportFormFromDetail(fresh).progress;
-    return checkDiff(stored, adoptStored(stored, form.progress, sent)).lines.length === 0;
+    return checkDiff(stored, adoptStored(stored, typed)).lines.length === 0;
   };
   /**
    * The changes go in one save, then the closing call (mark or return) follows with the revision the save answered.
@@ -649,30 +647,53 @@ const SiteReportRecord: React.FC<{ detail: DsrReportDetail }> = ({ detail }) => 
    */
   const checkWrite = async (closing: (rev: string) => Promise<void>, landed: (fresh: DsrReportDetail) => boolean) => {
     let rev = revision as string;
-    if (diff && diff.lines.length > 0) {
-      const pressed = formRef.current;
-      const sent: UnansweredSave = { before: new Set(serverProgress.flatMap((l) => (l.id ? [l.id] : []))), lines: new Set(pressed.progress.filter((l) => !l.id && !l.removed)) };
+    let serverLines = serverProgress;
+    let typedLines = form.progress;
+    let changes = diff;
+    // An earlier save of ours may have landed without an answer (lines carrying the marker and no id). Read the report first and let the marker find them,
+    // so a repeat press changes the stored line and never adds it again. If the report cannot be read, nothing is sent.
+    if (typedLines.some((l) => l.sent && !l.id)) {
+      lastFresh.current = null;
+      const fresh = await readReport();
+      if (!fresh) throw Object.assign(new Error('The report could not be read'), { code: 'DSR_RECONCILE_STOP' });
+      serverLines = siteReportFormFromDetail(fresh).progress;
+      typedLines = adoptStored(serverLines, typedLines);
+      changes = checkDiff(serverLines, typedLines);
+      rev = fresh.report.updated_at ?? rev;
+      update({ progress: typedLines });
+      rebase(rev);
+    }
+    if (changes && changes.lines.length > 0) {
+      // Each line this save adds carries what is sent and the ids the server holds now, in the form itself, before the call goes out.
+      // Whatever happens next (a lost reply, typing on, a reload), the line is found among the stored ones by what was sent.
+      const before = serverLines.flatMap((l) => (l.id ? [l.id] : []));
+      const added = changes.changed;
+      const marked = typedLines.map((l, i) => (added.get(i) === 'added' && !l.id ? { ...l, sent: sentMark(l, before) } : l));
+      const pressed = { ...formRef.current, progress: marked };
+      update({ progress: marked });
       let answered: string | null = null;
       try {
-        answered = await m.saveCheck.mutateAsync({ id: report.id, revision: rev, lines: diff.lines });
+        answered = await m.saveCheck.mutateAsync({ id: report.id, revision: rev, lines: changes.lines });
       } catch (err) {
         lastFresh.current = null;
         const fresh = await readReport();
-        // No answer and no way to read the report: the save may have landed, so only lines this form sent may be taken for stored ones.
-        if (!fresh) { unanswered.current = sent; throw err; }
-        if (!storedHolds(fresh, sent)) throw err;
+        // No way to read the report: the save may have landed, the marker stays and finds the stored line later.
+        if (!fresh) throw err;
+        if (!storedHolds(fresh, marked)) {
+          // A real refusal: nothing was stored, so the markers go and the next save adds the lines once.
+          update({ progress: marked.map((l) => { const { sent: _s, ...rest } = l; return rest; }) });
+          throw err;
+        }
       }
       lastFresh.current = null;
       const stored = await readReport();
-      if (!stored) { unanswered.current = sent; throw Object.assign(new Error('The saved lines could not be read'), { code: 'DSR_RECONCILE_STOP' }); }
+      if (!stored) throw Object.assign(new Error('The saved lines could not be read'), { code: 'DSR_RECONCILE_STOP' });
       rev = stored.report.updated_at ?? answered ?? rev;
-      if (formRef.current !== pressed) {
+      if (!sameSiteReportContent(formRef.current, pressed) || formRef.current.checkReason !== pressed.checkReason) {
         // The person typed while the save ran. Their newer typing stays as it is, the report is not marked, and they are told.
-        unanswered.current = sent;
         rebase(rev);
         throw Object.assign(new Error('Newer typing is not saved yet'), { code: 'DSR_NEWER_TYPING' });
       }
-      unanswered.current = null;
       update({ progress: siteReportFormFromDetail(stored).progress });
       rebase(rev);
     }
@@ -742,7 +763,7 @@ const SiteReportRecord: React.FC<{ detail: DsrReportDetail }> = ({ detail }) => 
     if (!wasChecking.current) return;
     wasChecking.current = false;
     const was = formRef.current;
-    const changes = checkDiff(serverProgress, adoptStored(serverProgress, was.progress, unanswered.current ?? undefined));
+    const changes = checkDiff(serverProgress, adoptStored(serverProgress, was.progress));
     const reason = (was.checkReason ?? '').trim();
     if (changes.lines.length === 0 && reason === '') return;
     const nameOfLine = (l: FormLine) => (l.workOrderLineId ? (itemById.get(l.workOrderLineId)?.description ?? '—') : (l.description ?? '').trim() || t('lines.newLine', 'New line'));

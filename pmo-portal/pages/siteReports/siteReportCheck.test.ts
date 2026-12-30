@@ -79,41 +79,56 @@ describe('the notice of the checker\'s changes (REQ-17, REQ-18)', () => {
   });
 });
 
-describe('a line the server already holds is never added again (H1, H2, N3)', () => {
+describe('a line the server already holds is never added again (H1, H2, N3, marker on the line)', () => {
   const stored = line({ id: 'n1', workOrderLineId: 'w9', quantity: '5', origin: 'checker', reportedQuantity: undefined });
+  const mark = (l: FormLine, before: string[] = ['l1']): FormLine => ({ ...l, sent: { item: l.workOrderLineId, description: (l.description ?? '').trim(), quantity: l.quantity.trim(), before } });
   const typedAdd: FormLine = { workOrderLineId: 'w9', subStage: '', quantity: '5', origin: 'checker' };
-  // What this form sent when its save got no answer: the lines it sent and the ids the server held before.
-  const sentBy = (lines: FormLine[], before: string[] = ['l1']) => ({ before: new Set(before), lines: new Set(lines) });
-  it('a typed line this form sent takes the id of the stored line with the same item and quantity', () => {
-    const adopted = adoptStored([line(), stored], [line(), typedAdd], sentBy([typedAdd]));
+  it('a sent line takes the id of the stored line with the same item and quantity as SENT', () => {
+    const adopted = adoptStored([line(), stored], [line(), mark(typedAdd)]);
     expect(adopted[1].id).toBe('n1');
+    expect(adopted[1].sent).toBeUndefined();
     expect(checkDiff([line(), stored], adopted).lines).toEqual([]);
   });
+  it('a: the line was changed to 6 after it was sent as 5: it takes the id and keeps 6, so the next save changes the stored line and adds none', () => {
+    const edited = { ...mark(typedAdd), quantity: '6' };
+    const adopted = adoptStored([line(), stored], [line(), edited]);
+    expect(adopted[1]).toMatchObject({ id: 'n1', quantity: '6' });
+    expect(checkDiff([line(), stored], adopted).lines).toEqual([{ id: 'n1', quantity: '6' }]);
+  });
+  it('b: the marker survives edits made with a spread, as the form does', () => {
+    const edited = { ...{ ...mark(typedAdd) }, quantity: '7', subStage: 'Fab' };
+    expect(edited.sent).toEqual({ item: 'w9', description: '', quantity: '5', before: ['l1'] });
+    expect(adoptStored([line(), stored], [line(), edited])[1].id).toBe('n1');
+  });
+  it('c: the marker is plain data, so a copy kept on the device and read back still finds the stored line', () => {
+    const revived = JSON.parse(JSON.stringify([line(), mark(typedAdd)])) as FormLine[];
+    expect(adoptStored([line(), stored], revived)[1].id).toBe('n1');
+  });
   it('N3 a second checker\'s own added line, equal to a line another checker stored, is still added', () => {
-    // No save of this form went unanswered, so nothing is adopted.
     expect(adoptStored([line(), stored], [line(), typedAdd])[1].id).toBeUndefined();
     expect(checkDiff([line(), stored], [line(), typedAdd]).lines).toEqual([{ workOrderLineId: 'w9', subStage: null, quantity: '5' }]);
-    // A save went unanswered but the stored line was already on the server when this form started: it is not this form's.
-    expect(adoptStored([line(), stored], [line(), typedAdd], sentBy([typedAdd], ['l1', 'n1']))[1].id).toBeUndefined();
-    // A line this form did not send is not adopted either.
-    expect(adoptStored([line(), stored], [line(), typedAdd], sentBy([]))[1].id).toBeUndefined();
+    // Marked, but the stored line was on the server before the save: not this form's.
+    expect(adoptStored([line(), stored], [line(), mark(typedAdd, ['l1', 'n1'])])[1].id).toBeUndefined();
   });
-  it('a line that is not stored stays an addition', () => {
-    expect(checkDiff([line()], adoptStored([line()], [line(), typedAdd], sentBy([typedAdd]))).lines).toEqual([{ workOrderLineId: 'w9', subStage: null, quantity: '5' }]);
+  it('a refused save that stored nothing: the line is still added once, marker or not', () => {
+    const marked = [line(), mark(typedAdd)];
+    expect(checkDiff([line()], adoptStored([line()], marked)).lines).toEqual([{ workOrderLineId: 'w9', subStage: null, quantity: '5' }]);
   });
-  it('two identical typed additions and one stored line: one is adopted, one is still added', () => {
-    const second = { ...typedAdd };
-    const out = adoptStored([line(), stored], [line(), typedAdd, second], sentBy([typedAdd, second]));
+  it('the marker never counts as a difference', () => {
+    expect(checkDiff([line(), stored], [line(), { ...stored, sent: { item: 'w9', description: '', quantity: '5', before: [] } }]).lines).toEqual([]);
+  });
+  it('two identical sent additions and one stored line: one is adopted, one is still added', () => {
+    const out = adoptStored([line(), stored], [line(), mark(typedAdd), mark({ ...typedAdd })]);
     expect(out.map((l) => l.id)).toEqual(['l1', 'n1', undefined]);
   });
-  it('a stored line of the author or with another quantity is not taken', () => {
-    expect(adoptStored([line(), { ...stored, origin: 'author' }], [line(), typedAdd], sentBy([typedAdd]))[1].id).toBeUndefined();
-    expect(adoptStored([line(), { ...stored, quantity: '6' }], [line(), typedAdd], sentBy([typedAdd]))[1].id).toBeUndefined();
+  it('a stored line of the author or with another quantity than was sent is not taken', () => {
+    expect(adoptStored([line(), { ...stored, origin: 'author' }], [line(), mark(typedAdd)])[1].id).toBeUndefined();
+    expect(adoptStored([line(), { ...stored, quantity: '6' }], [line(), mark(typedAdd)])[1].id).toBeUndefined();
   });
-  it('work written without an item is matched by its words', () => {
+  it('work written without an item is matched by its words as sent', () => {
     const storedFree = line({ id: 'f1', workOrderLineId: '', description: 'Help unload', quantity: '', origin: 'checker', reportedQuantity: undefined });
     const typed: FormLine = { workOrderLineId: '', subStage: '', quantity: '', description: 'Help unload', origin: 'checker' };
-    expect(adoptStored([line(), storedFree], [line(), typed], sentBy([typed]))[1].id).toBe('f1');
+    expect(adoptStored([line(), storedFree], [line(), { ...mark(typed), description: 'Help unload now' }])[1].id).toBe('f1');
   });
   it('a blank added line (no item, no words) is found and never sent', () => {
     const blank: FormLine = { workOrderLineId: '', subStage: '', quantity: '', origin: 'checker' };

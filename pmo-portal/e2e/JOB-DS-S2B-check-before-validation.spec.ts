@@ -284,7 +284,7 @@ test('JOB-DS-S2B the checker returns the report with a reason, the typist sees i
 });
 
 /** A disposable organisation with the check step on, four people, one contract item at rate 5 and a report of 36 m that waits for its check. */
-async function seedWaitingReport(svc: ReturnType<typeof serviceClient>, page: Page, tag: string, step = true, second = false) {
+async function seedWaitingReport(svc: ReturnType<typeof serviceClient>, page: Page, tag: string, step = true, second = false, withForeman = true) {
   const run = runId(tag);
   const org = need('organisation', await svc.from('organizations').insert({
     name: `Check ${run}`, default_currency: 'USD', built_in_roles_enabled: true, daily_report_check_step: step,
@@ -302,7 +302,7 @@ async function seedWaitingReport(svc: ReturnType<typeof serviceClient>, page: Pa
   const line2 = boq2 ? need('allocation two', await svc.from('work_order_lines').insert({ org_id: org.id, work_order_id: wo.id, boq_item_id: boq2.id, quantity: 1000 }).select('id').single()) : null;
   const foreman = need('foreman', await svc.from('people').insert({ org_id: org.id, kind: 'own', name: `${run} Foreman` }).select('id').single());
   const watiDb = await asUser(people.wati);
-  await call(watiDb, 'dsr_save_draft', { p: { work_order_id: wo.id, work_date: orgToday(), foreman_person_id: foreman.id, idle: [], consumables: [], progress: [{ work_order_line_id: line.id, quantity: '36' }, ...(line2 ? [{ work_order_line_id: line2.id, quantity: '20' }, { description: 'Install clamp', quantity: '12', unit: 'ea' }] : [])] } });
+  await call(watiDb, 'dsr_save_draft', { p: { work_order_id: wo.id, work_date: orgToday(), ...(withForeman ? { foreman_person_id: foreman.id } : {}), idle: [], consumables: [], progress: [{ work_order_line_id: line.id, quantity: '36' }, ...(line2 ? [{ work_order_line_id: line2.id, quantity: '20' }, { description: 'Install clamp', quantity: '12', unit: 'ea' }] : [])] } });
   const reportId = need('report', await svc.from('daily_site_reports').select('id').eq('work_order_id', wo.id).single()).id as string;
   await people.wati.signIn(page);
   await page.goto(`/site-reports/${reportId}`);
@@ -624,7 +624,8 @@ test('JOB-DS-S2B REQ-15 list: three reports wait, the view shows the three and t
 
 test('JOB-DS-S2B offline draft: a draft stored before line ids existed, of a report sent once, opens, saves, is sent, and each reported quantity is kept', async ({ page }) => {
   const svc = serviceClient('JOB-DS-S2B-offline');
-  const w = await seedWaitingReport(svc, page, 's2bofl', true, true);
+  // A draft from before the release belongs to a report without a foreman (the foreman came with 3181) and holds no line ids and no foreman key.
+  const w = await seedWaitingReport(svc, page, 's2bofl', true, true, false);
   try {
     const sariDb = await asUser(w.people.sari);
     const rev = async () => String(need('report', await svc.from('daily_site_reports').select('updated_at').eq('id', w.reportId).single()).updated_at);
@@ -634,8 +635,7 @@ test('JOB-DS-S2B offline draft: a draft stored before line ids existed, of a rep
     await w.people.wati.signIn(page);
     // The device holds a copy typed before line ids existed: the lines carry no id.
     const baseRevision = await rev();
-    const foremanId = need('foreman', await svc.from('daily_site_reports').select('foreman_person_id').eq('id', w.reportId).single()).foreman_person_id as string;
-    const copy = { form: { startTime: '', endTime: '', weatherId: '', weatherNote: '', note: '', crewId: '', personId: '', areaId: '', foremanPersonId: foremanId, progress: [
+    const copy = { form: { startTime: '', endTime: '', weatherId: '', weatherNote: '', note: '', crewId: '', personId: '', areaId: '', progress: [
       { workOrderLineId: w.lineId, subStage: '', quantity: '35' }, { workOrderLineId: w.line2Id, subStage: '', quantity: '20' }, { workOrderLineId: '', subStage: '', quantity: '12', description: 'Install clamp', unit: 'ea' },
     ], idle: [], consumables: [] }, baseSig: 'old', baseRevision, savedAt: Date.now() };
     const ownerId = w.people.wati.id;
@@ -653,5 +653,44 @@ test('JOB-DS-S2B offline draft: a draft stored before line ids existed, of a rep
     expect(byLine(w.line2Id!)).toHaveLength(1);
     expect([Number(byLine(w.lineId!)[0].quantity), Number(byLine(w.lineId!)[0].reported_quantity)]).toEqual([35, 36]);
     expect([Number(byLine(w.line2Id!)[0].quantity), Number(byLine(w.line2Id!)[0].reported_quantity)]).toEqual([20, 20]);
+  } finally { await w.cleanup(); }
+});
+
+test('JOB-DS-S2B an added line changed while its save runs is stored once: the newer quantity stands, one added line, revenue counts it once', async ({ page }) => {
+  const svc = serviceClient('JOB-DS-S2B-addonce');
+  const w = await seedWaitingReport(svc, page, 's2bao');
+  try {
+    await w.people.sari.signIn(page);
+    await page.goto(`/site-reports/${w.reportId}`);
+    await expect(page.getByTestId('dsr-status')).toHaveAttribute('data-status', 'waiting_check', { timeout: 20_000 });
+    await page.getByTestId('dsr-check-add').click();
+    await page.getByRole('combobox', { name: /^Contract item/ }).last().click();
+    await page.getByRole('option', { name: /Weld joints/ }).first().click();
+    await page.getByTestId('dsr-check-quantity-1').fill('5');
+    await page.getByTestId('dsr-check-reason').fill('One more weld run seen on the paper form');
+    // The save is held on its way out. While it is held, the checker changes the new line to 6.
+    let release: () => void = () => undefined;
+    const gate = new Promise<void>((resolve) => { release = resolve; });
+    let calls = 0;
+    await page.route('**/rest/v1/rpc/dsr_save_check', async (route) => { calls += 1; if (calls === 1) await gate; await route.continue(); });
+    await page.getByRole('button', { name: 'Mark as checked' }).click();
+    await expect.poll(() => calls, { timeout: 15_000 }).toBe(1);
+    await page.getByTestId('dsr-check-quantity-1').fill('6');
+    release();
+    // The mark does not go on without the newer typing. The report still waits, and the typed 6 stays.
+    await expect(page.getByTestId('dsr-check-quantity-1')).toHaveValue('6', { timeout: 15_000 });
+    await expect(page.getByTestId('dsr-status')).toHaveAttribute('data-status', 'waiting_check');
+    await page.getByRole('button', { name: 'Mark as checked' }).click();
+    await expect(page.getByTestId('dsr-status')).toHaveAttribute('data-status', 'submitted', { timeout: 20_000 });
+    const rows = need('lines', await svc.from('dsr_progress_lines').select('work_order_line_id, quantity, reported_quantity').eq('report_id', w.reportId).order('position')) as unknown as Array<{ quantity: number; reported_quantity: number | null }>;
+    expect(rows).toHaveLength(2);
+    expect(rows.filter((r) => r.reported_quantity === null)).toHaveLength(1);
+    expect(Number(rows.find((r) => r.reported_quantity === null)!.quantity)).toBe(6);
+    await w.people.budi.signIn(page);
+    await page.goto(`/site-reports/${w.reportId}`);
+    await page.getByRole('button', { name: 'Validate' }).first().click();
+    await expect(page.getByTestId('dsr-status')).toHaveAttribute('data-status', 'validated', { timeout: 20_000 });
+    const frozen = need('frozen', await svc.from('dsr_progress_lines').select('frozen_amount').eq('report_id', w.reportId));
+    expect(frozen.reduce((n, l) => n + Number(l.frozen_amount ?? 0), 0)).toBe(210);   // (36 + 6) m at 5
   } finally { await w.cleanup(); }
 });

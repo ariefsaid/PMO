@@ -37,6 +37,12 @@ export interface FormLine {
   /** The unit of a line without a contract item that has a quantity (the check step is on). A line with an item takes its unit from the item. */
   unit?: string;
   subArea?: string; scopeOfWork?: string; remark?: string; extra?: Record<string, string>;
+  /**
+   * Set on a line the checker added, just before the save that sends it goes out. It holds what was SENT (item, words, quantity) and the ids the server held
+   * before, so a stored line with that content and an id not in `before` is this line's, whatever the person typed since, and also after a reload (the
+   * device copy keeps it). Never sent to the server and never a difference.
+   */
+  sent?: { item: string; description: string; quantity: string; before: string[] };
 }
 
 export type SiteReportFormErrors = Partial<Record<string, string>>;
