@@ -103,8 +103,11 @@ set local session_replication_role = origin;
 insert into boq_items (id, org_id, project_id, item_code, description, unit, quantity, rate, catalogue_item_id, catalogue_variant_id, catalogue_priced_as_of) values
   ('31910000-0000-0000-0000-000000000503', '31910000-0000-0000-0000-0000000000a0', '31910000-0000-0000-0000-0000000000c1', 'L3', 'No rate line', 'm', 100, 1, '31910000-0000-0000-0000-0000000000d3', '31910000-0000-0000-0000-0000000000d1', '2026-01-01'),
   ('31910000-0000-0000-0000-000000000504', '31910000-0000-0000-0000-0000000000a0', '31910000-0000-0000-0000-0000000000c2', 'L4', 'Other project line', 'm', 100, 1, '31910000-0000-0000-0000-0000000000d5', '31910000-0000-0000-0000-0000000000d6', '2026-01-01');
+-- a trigger keeps a line of another project out, so the row is written past it to prove the join holds on its own
+set local session_replication_role = replica;
 insert into work_order_lines (id, org_id, work_order_id, boq_item_id, quantity) values
   ('31910000-0000-0000-0000-000000000603', '31910000-0000-0000-0000-0000000000a0', '31910000-0000-0000-0000-000000000402', '31910000-0000-0000-0000-000000000503', 100), ('31910000-0000-0000-0000-000000000604', '31910000-0000-0000-0000-0000000000a0', '31910000-0000-0000-0000-000000000402', '31910000-0000-0000-0000-000000000504', 100);
+set local session_replication_role = origin;
 
 create function pg_temp.stages_in(p_k text, p_wo uuid, p_date date, p_line text default null) returns text language plpgsql as $$
 declare v text;
