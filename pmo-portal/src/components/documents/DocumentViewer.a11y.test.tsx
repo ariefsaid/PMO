@@ -45,6 +45,7 @@ const STATES: Array<[string, () => DocumentViewTarget]> = [
   ['loading', () => state('Loading.pdf', never)],
   ['ready (embed)', () => state('Embed.docx', result({ mode: 'embed', provider: 'microsoft', url: 'https://tenant.sharepoint.com/embed' }))],
   ['ready (image)', () => state('Image.png', result({ mode: 'image', url: 'https://signed.test/a.png' }))],
+  ['ready (text)', () => state('Rates.csv', result({ mode: 'text', text: 'date,rate' }))],
   ['denied', () => state('Denied.docx', async () => { throw new PreviewFailure('access_denied'); })],
   ['unsupported', () => state('Plan.dwg', result({ mode: 'unsupported' }))],
 ];
@@ -56,7 +57,7 @@ describe('document-preview AC-013 accessibility', () => {
       await mount(lng, [t]);
       await userEvent.click(screen.getByRole('button', { name: `${lng === 'en' ? 'Preview' : 'Preview'} ${t.name}` }));
       const dialog = await screen.findByRole('dialog', { name: t.name });
-      await waitFor(() => expect(within(dialog).queryByRole('status') ?? within(dialog).queryByRole('alert') ?? dialog.querySelector('iframe, img')).toBeTruthy());
+      await waitFor(() => expect(within(dialog).queryByRole('status') ?? within(dialog).queryByRole('alert') ?? dialog.querySelector('iframe, img, pre')).toBeTruthy());
       // jsdom cannot cross into an embedded frame; the frame's own accessible name is asserted below.
       expect(await axe(document.body, { iframes: false })).toHaveNoViolations();
       dialog.querySelectorAll('iframe').forEach((frame) => expect(frame).toHaveAttribute('title', t.name));

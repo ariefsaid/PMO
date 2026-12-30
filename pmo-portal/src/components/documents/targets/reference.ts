@@ -14,7 +14,7 @@ export function referenceTarget(input: { reference: MicrosoftReference; owner: R
   });
 }
 
-/** A file inside a linked folder: previewed as a direct child of the owner's folder reference (FR-015). */
+/** A file inside a linked folder: at any level: the server proves it sits inside the owner's folder reference (FR-015, #1588). */
 export function folderChildTarget(input: { owner: ReferenceOwner; childItemId: string; name: string; webUrl: string }): DocumentViewTarget {
   const { owner } = input;
   const kind = owner.kind === 'project' ? 'project_document' : owner.kind === 'procurement' ? 'procurement_document' : 'budget_link';

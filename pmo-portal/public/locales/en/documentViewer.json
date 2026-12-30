@@ -20,6 +20,7 @@
     "consentNeeded": "Reconnect your Microsoft account to preview this file.",
     "notFound": "This file is not available. It may have been moved or deleted.",
     "unsupported": "Preview isn't available for this file type.",
+    "tooLarge": "This file is too large to preview. Download it to read it.",
     "unavailable": "The preview couldn't be loaded. Try again.",
     "noFile": "No file is attached.",
     "rateLimited": "Microsoft is busy right now. Try again in a moment."
