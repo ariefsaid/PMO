@@ -1,4 +1,4 @@
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
@@ -9,6 +9,9 @@ const at = (tree: Tree, path: string): unknown =>
   path.split('.').reduce<unknown>((node, key) => (node as Tree | undefined)?.[key], tree);
 const strings = (node: unknown): string[] =>
   typeof node === 'string' ? [node] : node && typeof node === 'object' ? Object.values(node).flatMap(strings) : [];
+const paths = (node: Tree, prefix = ''): [string, string][] =>
+  Object.entries(node).flatMap(([key, value]) => (typeof value === 'string' ? [[prefix + key, value]] : paths(value, `${prefix}${key}.`)));
+const namespaces = readdirSync(resolve(__dirname, '../../../public/locales/en')).filter((file) => file.endsWith('.json')).map((file) => file.slice(0, -5));
 
 describe('#3090 one word for one thing on Bahasa screens', () => {
   it.each(['leave.goesTo', 'leave.approvalRouting'])('crews %s names the HR Manager as the job role list does', (path) => {
@@ -61,6 +64,30 @@ describe('#3090 one word for one thing on Bahasa screens', () => {
   it('the meeting form names its date field "Tanggal", beside "Jam"', () => {
     expect(at(load('id', 'common'), 'meetings.form.when.label')).toBe('Tanggal');
     expect(at(load('id', 'meetingCreate'), 'time')).toBe('Jam');
+  });
+
+  it('every "Open full page" action has the one Bahasa wording', () => {
+    const wordings = namespaces.flatMap((ns) => {
+      const id = load('id', ns);
+      return paths(load('en', ns)).filter(([, text]) => text === 'Open full page').map(([path]) => `${ns} ${path}: ${String(at(id, path))}`);
+    });
+    expect(wordings.length).toBeGreaterThan(5);
+    expect(wordings.filter((wording) => !wording.endsWith(': Buka halaman lengkap'))).toEqual([]);
+    expect(namespaces.filter((ns) => strings(load('id', ns)).some((text) => /halaman penuh/i.test(text)))).toEqual([]);
+  });
+
+  it('the purchase tracker can say that an invoice has no payment yet', () => {
+    expect(at(load('id', 'procurementRecord'), 'stage.payment')).toBe('pembayaran');
+    expect(at(load('id', 'procurementRecord'), 'stage.payments')).toBe('pembayaran');
+  });
+});
+
+describe('#2355 the setup checklist gives fiscal year work to platform staff', () => {
+  it.each(['en', 'id'] as const)('every fiscal year state (%s) names the platform Operator, never the client Admin', (lng) => {
+    const { label, ...states } = at(load(lng, 'administration'), 'integrations.fiscalYear') as Tree;
+    expect(label).toBeTruthy();
+    expect(Object.keys(states)).toHaveLength(8);
+    expect(strings(states).filter((text) => !/platform operator|operator platform/i.test(text) || /admin/i.test(text))).toEqual([]);
   });
 });
 

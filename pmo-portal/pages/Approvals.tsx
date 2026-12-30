@@ -9,6 +9,7 @@ import { Card } from '@/src/components/blocks/Card';
 import { ListState } from '@/src/components/blocks/ListState';
 import { KPITileError } from '@/src/components/blocks/figures/KPITile';
 import { usePermission } from '@/src/auth/usePermission';
+import { APPROVER_ROLES } from '@/src/auth/policy';
 import { useProcurements } from '@/src/hooks/useProcurements';
 import { useTimesheetsAwaitingApproval, useReopenableApprovedTimesheets } from '@/src/hooks/useTimesheetApproval';
 import { useAuth } from '@/src/auth/useAuth';
@@ -29,7 +30,7 @@ import { PushAttentionSection } from './approvals/PushAttentionSection';
 import { EmployeeLinkConfirmSection } from './approvals/EmployeeLinkConfirmSection';
 import { ReopenableApprovedSection } from './approvals/ReopenableApprovedSection';
 import { DecisionBarProvider } from '@/src/components/blocks/DecisionBar';
-import { DecisionKindRule, DecisionQueueRow, QueuePagination } from './approvals/ApprovalQueue';
+import { DecisionKindRule, DecisionQueueGroupLine, DecisionQueueRow, QueuePagination } from './approvals/ApprovalQueue';
 import { useExternalDomainOwnership } from '@/src/hooks/useExternalDomainOwnership';
 import { DecisionRecordBar } from './approvals/DecisionRecordBar';
 import { isBulkKind } from './approvals/isBulkKind';
@@ -37,8 +38,11 @@ import { DecisionOutcomeBanner } from '@/src/components/blocks/DecisionOutcomeBa
 import { DecisionOutcomeCtx, type DecisionOutcome } from '@/src/components/blocks/decisionOutcomeContext';
 import { DecisionBulkBar, DecisionSelectionHeader } from './approvals/DecisionBulkBar';
 import { DecisionQueueHeader } from './approvals/DecisionQueueHeader';
+import { QueuedMaterialRequestChain } from './materialRequests/MaterialRequestChain';
+import { urgencyOf, type Urgency } from '@/src/lib/selectors/approvalUrgency';
 import { DecisionBarFrame, DecisionEvidenceHeader } from './approvals/DecisionEvidence';
-import { formatExactMoney, formatNumberMax2 } from '@/src/lib/format';
+import { useIsDesktop } from '@/src/hooks/useIsDesktop';
+import { formatExactMoney, formatNumberMax2, formatNumberWhole } from '@/src/lib/format';
 import { formatExactCents, parseExactCents } from '@/src/lib/exactDecimal';
 import { getNumberLocale } from '@/src/lib/locale/activeLocale';
 import { nextDecisionItem } from './approvals/decisionNext';
@@ -47,9 +51,11 @@ import {
   DECISION_QUEUE_PAGE_SIZE,
   buildDecisionQueueItems,
   buildOwnClaimQueueItems,
+  groupDecisionQueuePage,
   formatWeekLabel,
   isDecisionQueueKind,
   paginateDecisionQueueItems,
+  type DecisionQueueGroup,
   type DecisionQueueItem,
 } from './approvals/decisionQueueItems';
 import { ApprovalsInboxProvider } from '@/src/hooks/useApprovalsInbox';
@@ -60,6 +66,9 @@ import { useWorkOrderNumbersByIds } from '@/src/hooks/useWorkOrderNumbers';
 import { useWaitingForYou } from '@/src/hooks/useWaitingForYouDetails';
 import { useDecisionStanding } from '@/src/hooks/useWaitingDecisions';
 import { useMaterialRequestHeaders } from '@/src/hooks/useMaterialRequests';
+import { useOrderRoleNames } from '@/src/hooks/useOrderRoleNames';
+import { usePersonRoleLabel } from '@/src/hooks/usePersonRoleLabel';
+import type { NextApprovalNames } from '@/src/lib/approvals/nextAfterApproval';
 import type { MaterialRequestHeaderRow } from '@/src/lib/repositories/materialRequests';
 import { DATABASE_LISTED_KINDS, WAITING_KINDS, scopeLabelText, type WaitingKind } from '@/src/lib/approvals/waitingKinds';
 import { WaitingDecisionSection } from './approvals/WaitingDecisionSection';
@@ -138,7 +147,7 @@ const MaterialHeadersLoader: React.FC<{
     void (headers as { refetch?: () => unknown }).refetch?.();
   };
   const signature = `${idsKey}|${isPending ? '1' : '0'}|${isError ? '1' : '0'}|${rows
-    .map((row) => `${row.id}:${row.number ?? ''}:${row.workOrder?.wo_number ?? ''}:${row.workOrder?.title ?? ''}`)
+    .map((row) => `${row.id}:${row.number ?? ''}:${row.workOrder?.wo_number ?? ''}:${row.workOrder?.title ?? ''}:${(row.steps ?? []).map((step) => `${step.round}.${step.position}.${step.status}`).join(',')}`)
     .join('|')}`;
   const lastSignatureRef = useRef<string | null>(null);
   useEffect(() => {
@@ -243,6 +252,7 @@ const ApprovalsPageBody: React.FC = () => {
   const urlPage = parsePageParam(searchParams.get('page') ?? '');
   const [pageSize, setPageSize] = usePageSize(DECISION_QUEUE_PAGE_SIZE);
   const isLargeScreen = useIsLargeScreen();
+  const wide = useIsDesktop(640);
   const [materialHeadersState, setMaterialHeadersState] = useState<MaterialHeadersState>(() => ({
     idsKey: '',
     byId: EMPTY_MATERIAL_HEADERS,
@@ -258,7 +268,7 @@ const ApprovalsPageBody: React.FC = () => {
 
   const canApproveProcurement = may('transition', 'procurement');
   const hasTimesheetRole = may('transition', 'approval');
-  const canApproveExpenses = ['Admin', 'Executive', 'Finance', 'Project Manager'].includes(realRole ?? '');
+  const canApproveExpenses = Boolean(realRole && APPROVER_ROLES.includes(realRole));
   const canApproveInvoices = may('approve', 'salesInvoice');
 
   const procQuery = useProcurements({ status: 'Requested', enabled: canApproveProcurement });
@@ -459,6 +469,10 @@ const ApprovalsPageBody: React.FC = () => {
     }, true);
   };
 
+  const clearFilters = () => {
+    writeParams((params) => { for (const key of ['q', 'scope', 'page']) params.delete(key); }, true);
+  };
+
   const pendingProc = canApproveProcurement ? procurementRows.length : 0;
   const pendingTs = canApproveTimesheets ? timesheetRows.length : 0;
 
@@ -586,6 +600,14 @@ const ApprovalsPageBody: React.FC = () => {
     return excluded;
   }, [tsError, procError]);
 
+  // #3568: one read for the page, and none while no purchase waits.
+  const orderRoles = useOrderRoleNames(allProcurementRows.length > 0);
+  const roleLabel = usePersonRoleLabel();
+  const nextNames = useMemo<NextApprovalNames>(
+    () => ({ orderRoles, stepRole: (step) => roleLabel({ role: step.role, built_in_role: step.jobRole }) }),
+    [orderRoles, roleLabel],
+  );
+
   const filteredQueueItems = useMemo<DecisionQueueItem[]>(
     () => [
       ...buildDecisionQueueItems({
@@ -600,10 +622,11 @@ const ApprovalsPageBody: React.FC = () => {
         invoiceProjectNames,
         invoiceAuthorNames: invoiceLookups.authorNames,
         invoiceWorkOrderNumbers: invoiceLookups.workOrderNumbers,
+        nextNames,
       }),
-      ...buildOwnClaimQueueItems(ownExpenseRows, { scope: activeScope ?? 'all', search, scopeLabels, t: translate }),
+      ...buildOwnClaimQueueItems(ownExpenseRows, { scope: activeScope ?? 'all', search, scopeLabels, t: translate, nextNames }),
     ],
-    [decisionEntries, activeScope, availableKinds, search, scopeLabels, translate, excludeKinds, materialHeadersById, invoiceProjectNames, invoiceLookups, ownExpenseRows],
+    [decisionEntries, activeScope, availableKinds, search, scopeLabels, translate, excludeKinds, materialHeadersById, invoiceProjectNames, invoiceLookups, nextNames, ownExpenseRows],
   );
 
   const materialSearchWaiting = Boolean(search.trim()) && materialHeadersPending && (!activeScope || activeScope === 'all' || activeScope === 'material');
@@ -732,6 +755,9 @@ const ApprovalsPageBody: React.FC = () => {
     [filteredQueueItems, urlPage, pageSize],
   );
   const visibleQueueItems = paginatedQueue.items;
+  const queueGroups = useMemo(() => groupDecisionQueuePage(visibleQueueItems, filteredQueueItems), [visibleQueueItems, filteredQueueItems]);
+  // Only what the person folded or opened by hand. Without it every group is open, and on a phone only the first one.
+  const [foldedByHand, setFoldedByHand] = useState<Partial<Record<Urgency, boolean>>>({});
 
   const [selectedKey, setSelectedKey] = useState<string | null>(null);
   const [decisionBarTarget, setDecisionBarTarget] = useState<HTMLDivElement | null>(null);
@@ -818,8 +844,18 @@ const ApprovalsPageBody: React.FC = () => {
     autoKeyRef.current = null;
     suppressAutoRef.current = false;
     setSelectedKey(key);
+    const picked = filteredQueueItems.find((item) => item.key === key);
+    if (picked) setFoldedByHand((prev) => ({ ...prev, [picked.urgency]: true }));
   };
   const selectedItem = visibleQueueItems.find((item) => item.key === selectedKey) ?? null;
+
+  const toggleGroup = (group: DecisionQueueGroup, open: boolean) => {
+    const { urgency } = group;
+    if (urgency === null) return;
+    // Below `lg` the preview sits under its row, so folding the row away closes it too.
+    if (open && !isLargeScreen && group.items.some((item) => item.key === selectedKey)) setSelectedKey(null);
+    setFoldedByHand((prev) => ({ ...prev, [urgency]: !open }));
+  };
 
   const retryFailedWaiting = useCallback(() => {
     const failed = new Set<WaitingKind>(decisionFailedKinds);
@@ -895,6 +931,7 @@ const ApprovalsPageBody: React.FC = () => {
     );
   }
 
+  const overdueCount = decisionEntries.filter((entry) => isDecisionQueueKind(entry.kind) && urgencyOf(entry.createdAt) === 'overdue').length;
   const chipOptions: KindChipOption[] = availableScopes.map((scope) => ({
     value: scope,
     label: scopeLabels[scope],
@@ -1064,7 +1101,12 @@ const ApprovalsPageBody: React.FC = () => {
       case 'invoice':
         return <SalesInvoiceApprovalSection key={item.key} selectedInvoiceId={item.payload.row.id} onDecided={() => advanceAfterDecision(item)} />;
       case 'material':
-        return <MaterialRequestApprovalSection selectedRequestId={item.payload.row.requestId} />;
+        return (
+          <div className="space-y-4">
+            <QueuedMaterialRequestChain requestId={item.payload.row.requestId} projectId={materialHeadersById.get(item.payload.row.requestId)?.projectId} />
+            <MaterialRequestApprovalSection selectedRequestId={item.payload.row.requestId} />
+          </div>
+        );
       case 'imprest':
         return <ImprestApprovalSection selectedItemKey={item.key.replace(/^imprest:/, '')} />;
       case 'leave':
@@ -1132,18 +1174,21 @@ const ApprovalsPageBody: React.FC = () => {
         forceFrame
         bodyInset={false}
         title={t('approvals.title', 'Approvals')}
-        countLine={!allScopePending && decisionWaitingCount !== undefined ? t('approvalInbox:countLine', { count: decisionWaitingCount, defaultValue: '{{count}} approvals waiting' }) : undefined}
-        searchConfig={!allCaughtUp ? {
+        countLine={!allScopePending && decisionWaitingCount !== undefined ? [
+          t('approvalInbox:countLine', { count: decisionWaitingCount, defaultValue: '{{count}} approvals waiting' }),
+          ...(overdueCount > 0 ? [t('approvalInbox:group.overdueCount', { count: overdueCount, n: formatNumberWhole(overdueCount), defaultValue_one: '{{n}} overdue', defaultValue_other: '{{n}} overdue' })] : []),
+        ].join(' · ') : undefined}
+        searchConfig={{
           ariaLabel: t('approvalInbox:search.label', 'Search approvals'),
           placeholder: t('approvalInbox:search.placeholder', 'Search approvals…'),
           value: search,
           onChange: setSearch,
           inHeader: true,
-        } : undefined}
+        }}
         className="[&_[data-slot=card]_[data-slot=card]]:rounded-none [&_[data-slot=card]_[data-slot=card]]:border-0 [&_[data-slot=card]_[data-slot=card]]:shadow-none [&_[data-slot=card]_[data-slot=card]]:ring-0 [&_[data-slot=card]_[data-slot=card]]:px-0 [&_[data-slot=card]_[data-slot=card]>div:first-child]:px-0 [&_[data-slot=card]_[data-slot=card]_:is(p,li)]:px-0"
       >
         <div ref={panelRef as React.RefObject<HTMLDivElement>} className="min-w-0">
-          {hasTabs && !allCaughtUp && activeScope && (
+          {hasTabs && activeScope && (
             <div
               data-testid="approvals-scope-scroll"
               className="flex min-w-0 flex-wrap items-center gap-2 border-b border-border px-3 py-2"
@@ -1162,8 +1207,9 @@ const ApprovalsPageBody: React.FC = () => {
             {allCaughtUp && ownExpenseRows.length === 0 ? (
               <QueueSummary tone="empty" data-testid="approvals-caught-up">
                 <div className="text-base font-semibold">
-                  {t('approvals.caughtUp.title', 'Nothing is waiting on you.')}
+                  {t('approvalInbox:empty.title', 'Nothing waits for you')}
                 </div>
+                <p className="text-control text-muted-foreground">{t('approvalInbox:empty.sub', 'New requests that need your decision appear here.')}</p>
                 <ErpScopeNote>
                   {t('approvals.caughtUp.sub', 'No {{kinds}} waiting in PMO. ERPNext documents are approved in ERPNext.', { kinds: caughtUpKinds })}
                 </ErpScopeNote>
@@ -1177,7 +1223,7 @@ const ApprovalsPageBody: React.FC = () => {
               <>
               {allCaughtUp && (
                 <QueueSummary tone="empty" data-testid="approvals-caught-up">
-                  <div className="text-base font-semibold">{t('approvals.caughtUp.title', 'Nothing is waiting on you.')}</div>
+                  <div className="text-base font-semibold">{t('approvalInbox:empty.title', 'Nothing waits for you')}</div>
                 </QueueSummary>
               )}
               <DecisionBarProvider target={decisionBarTarget} blocked={sourceEvidenceFailed || sourceEvidencePending}>
@@ -1247,20 +1293,29 @@ const ApprovalsPageBody: React.FC = () => {
                     <div>
                       {queueRule && <DecisionKindRule id={kindRuleId} kind={queueRule} />}
                       <div className="mt-2 divide-y divide-border" data-testid="approvals-queue-list">
-                        {visibleQueueItems.map((item, index) => (
-                          <React.Fragment key={item.key}>
-                            <DecisionQueueRow
-                              item={item}
-                            selected={selectedKey === item.key}
-                            onSelect={() => pickItem(item.key)}
-                            emphasizeWait={paginatedQueue.page === 1 && index === 0}
-                            bulk={timesheetBulk}
-                            procurementBulk={procurementBulk}
-                            ruleId={queueRule ? kindRuleId : undefined}
-                          />
-                            {!isLargeScreen && selectedKey === item.key && previewRegion}
-                          </React.Fragment>
-                        ))}
+                        {queueGroups.map((group, groupIndex) => {
+                          const open = group.urgency === null || (foldedByHand[group.urgency]
+                            ?? (wide || groupIndex === 0 || group.items.some((item) => item.key === selectedKey)));
+                          return (
+                            <React.Fragment key={group.urgency ?? 'own'}>
+                              <DecisionQueueGroupLine group={group} open={open} onToggle={() => toggleGroup(group, open)} />
+                              {open && group.items.map((item) => (
+                                <React.Fragment key={item.key}>
+                                  <DecisionQueueRow
+                                    item={item}
+                                    selected={selectedKey === item.key}
+                                    onSelect={() => pickItem(item.key)}
+                                    emphasizeWait={group.urgency === 'overdue' && paginatedQueue.page === 1 && item === group.items[0]}
+                                    bulk={timesheetBulk}
+                                    procurementBulk={procurementBulk}
+                                    ruleId={queueRule ? kindRuleId : undefined}
+                                  />
+                                  {!isLargeScreen && selectedKey === item.key && previewRegion}
+                                </React.Fragment>
+                              ))}
+                            </React.Fragment>
+                          );
+                        })}
                       </div>
                       {activeScopePending && (
                         <div className="mt-2">
@@ -1288,11 +1343,18 @@ const ApprovalsPageBody: React.FC = () => {
                       )}
                     </div>
                   ) : activeFailedSources.length === 0 ? (
-                    <p className="py-2 text-control text-muted-foreground">
-                      {search.trim()
-                        ? t('approvalInbox:queue.emptyFiltered', 'No approvals match your current filter.')
-                        : t('approvalInbox:queue.emptyScope', 'No items waiting in this kind.')}
-                    </p>
+                    <ListState
+                      variant="empty"
+                      framed="compact"
+                      title={t('approvalInbox:queue.noMatch', 'No approvals match')}
+                      sub={!search.trim()
+                        ? t('approvalInbox:queue.emptyScope', 'No items waiting in this kind.')
+                        : !activeScope || activeScope === 'all'
+                          ? t('approvalInbox:queue.noMatchSearch', 'Search “{{search}}”.', { search: search.trim() })
+                          : t('approvalInbox:queue.noMatchSearchKind', 'Search “{{search}}” with the kind “{{kind}}”.', { search: search.trim(), kind: scopeLabels[activeScope] })}
+                      action={{ label: t('approvalInbox:queue.clearFilters', 'Clear filters'), onClick: clearFilters }}
+                      actionVariant="outline"
+                    />
                   ) : null}
                   {selectedCount > 0 && (
                     <div data-testid="approvals-bulk-bar" className="sticky bottom-0 z-20 -mx-px border-t border-border bg-background px-2 py-3 max-lg:bottom-[var(--phone-nav-height)]">

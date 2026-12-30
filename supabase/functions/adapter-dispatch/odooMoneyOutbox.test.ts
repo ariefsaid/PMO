@@ -340,6 +340,20 @@ describe('AC-OPP-053 the Odoo probe closure: zero, one and many matches', () => 
       assertEquals(queries(t, 'account.tax').length + queries(t, 'res.company').length, 0);
     });
 
+    it('#2290 a bill whose sent date lies in a closed period is held with both dates, only by reading; an open one is adopted', async () => {
+      const locks = (user_purchase_lock_date: string) => ({ 'res.company': [{ currency_id: [12, 'IDR'], user_fiscalyear_lock_date: '0001-01-01', user_purchase_lock_date, user_hard_lock_date: '0001-01-01', user_tax_lock_date: '0001-01-01' }] });
+      for (const [lock, held] of [['2026-12-31', true], ['2026-11-30', false]] as const) {
+        const t = billSetup({ 'ir.model.data': [{ res_id: 41 }], 'account.move': [{ ...MOVE, date: '2027-01-31', company_id: [1, 'Co'] }], 'account.move.line': lines, ...locks(lock) });
+        await withFetchMock(t.routes, async () => {
+          const deps = await resolveOdooMoneyOutboxDeps(t.ctx);
+          const probe = () => deps.probeByRemarksKey('procurement', KEY);
+          if (held) await assertRejects(probe, Error, 'posted in the ledger on 2027-01-31, not 2026-12-05');
+          else assertEquals((await probe())?.canonical?.invoice_date, '2026-12-05');
+        });
+        assert(t.odooCalls.every((c) => /\/(read|search_read)$/.test(c.url.pathname)), t.odooCalls.map((c) => c.url.pathname).join());
+      }
+    });
+
     it('a REPLAY with no stored expectation cannot judge the bill: the probe refuses (held), it never assumes a match', async () => {
       const t = billSetup({ 'ir.model.data': [{ res_id: 41 }], 'account.move': [MOVE], 'account.move.line': lines }, { replay: true });
       await withFetchMock(t.routes, async () => {

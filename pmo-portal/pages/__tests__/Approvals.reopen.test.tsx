@@ -35,6 +35,7 @@ const { reopenMutate, attestMutate, reopenableData, roleHolder } = vi.hoisted(()
 }));
 
 const { authorityFrom } = vi.hoisted(() => ({ authorityFrom: vi.fn() }));
+vi.mock('@/src/hooks/useOrderRoleNames', () => ({ useOrderRoleNames: () => undefined }));
 vi.mock('@/src/lib/supabase/client', () => ({ supabase: { from: authorityFrom } }));
 
 vi.mock('react-router', async () => {

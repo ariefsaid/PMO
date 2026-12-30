@@ -58,6 +58,6 @@ describe('AC-MRI-018 detail page namespaces', () => {
   it('asks for the stock catalogue together with its own, so nothing suspends after the approve dialog opens', () => {
     h.req = { data: { id: 'r1', number: 'MRQ-0001', workOrderId: 'w', projectId: 'p', neededBy: '2026-11-25', note: null, status: 'pending', round: 1, createdBy: 'u-author', transferDocumentId: null, transferCancelled: false, lines: [], steps: [], events: [], createdAt: '2026-11-19T08:00:00Z' }, isPending: false, isError: false, refetch: vi.fn() };
     render(<MemoryRouter initialEntries={['/material-requests/r1']}><ToastProvider><Routes><Route path="/material-requests/:requestId" element={<MaterialRequestDetailPage />} /></Routes></ToastProvider></MemoryRouter>);
-    expect(h.ns).toContainEqual(['materialRequests', 'stock']);
+    expect(h.ns).toContainEqual(['materialRequests', 'stock', 'approvalInbox']);
   });
 });

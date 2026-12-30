@@ -427,6 +427,16 @@ describe('company home loading gates: one read failed', () => {
     expect((await screen.findByTestId('owed-to-us'))).toHaveTextContent('$40K');
   });
 
+  it('#2431 a first dashboard read that failed shows the failure in Project health, not endless loading rows, while the page gate is shut', async () => {
+    h.reads.dashboard = failed;
+    renderGated(false, 'overview');
+    const health = await screen.findByTestId('project-health');
+    const failure = within(health).getByRole('alert');
+    expect(failure).toHaveTextContent('Project health could not be loaded.');
+    expect(within(failure).getByRole('button', { name: 'Retry' })).toBeInTheDocument();
+    expect(within(health).queryByTestId('liststate-loading')).toBeNull();
+  });
+
   it('failed client invoices say so in Owed to us; the figures band and the supplier side show', async () => {
     h.reads.invoices = failed;
     renderExec();

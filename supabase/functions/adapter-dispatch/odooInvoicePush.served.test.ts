@@ -223,6 +223,35 @@ describe('AC-OCI-010 / FR-OCI-060 the approval: the author is refused before any
     assertEquals(outboxInserts(again).length, 0, 'the retry reuses the first attempt\'s row');
   });
 
+  it('#2290 an invoice Odoo books outside its closed period is held with both dates; a retry and a release create and post nothing more; an accepted one shows the ledger date', async () => {
+    const odoo = odooWorld();
+    odoo.rows('res.company')[0].fiscalyear_lock_date = '2026-11-30';
+    const outbox = new Map<string, Record<string, unknown>>();
+    const writes: NonNullable<World['writes']> = [];
+    const once = () => assertEquals([moves(odoo).length, creates(odoo), odoo.calls.filter((c) => c.method === 'action_post').length], [1, 1, 1]);
+    const first = await dispatchAs(APPROVER_ID, approveCommand(), { odoo, outbox, writes });
+    assertEquals([first.status, JSON.parse(first.body)], [409, { error: 'command-held', message: 'posted in the ledger on 2026-12-01, not 2026-11-03' }]);
+    const held = first.calls.find((c) => c.url.pathname === '/rest/v1/rpc/mark_outbox_held')!.bodyJson as Record<string, unknown>;
+    assert(JSON.stringify(held).includes('posted in the ledger on 2026-12-01, not 2026-11-03'), 'the reason is kept on the command');
+    const row = [...outbox.values()][0];
+    assertEquals([row.state, (row.payload as Record<string, unknown>).odoo_sent_date], ['held', '2026-11-03']);
+    once();
+    for (const state of ['held', 'failed']) {
+      row.state = state;
+      assertEquals((await dispatchAs(APPROVER_ID, approveCommand(), { odoo, outbox, writes })).status, 409);
+      assertEquals(row.state, 'held');
+      once();
+    }
+    assertEquals(writes.filter((w) => w.table === 'sales_invoices'), [], 'a held invoice is not mirrored as issued');
+
+    row.state = 'failed';
+    row.payload = { ...(row.payload as Record<string, unknown>), odoo_adopted_ref: `account.move:${moves(odoo)[0].id}` };
+    const accepted = await dispatchAs(APPROVER_ID, approveCommand(), { odoo, outbox, writes });
+    assertEquals(accepted.status, 200, accepted.body);
+    assertEquals((writes.find((w) => w.table === 'sales_invoices' && w.method === 'PATCH')!.body as Record<string, unknown>).invoice_date, '2026-12-01');
+    once();
+  });
+
   it('FR-OCI-063 a user retry after an adopted resolution confirms its invoice without a second create', async () => {
     const odoo = odooWorld();
     const outbox = new Map<string, Record<string, unknown>>();

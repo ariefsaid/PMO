@@ -22,6 +22,7 @@ const detailRead = { isError: false, refetch: vi.fn() };
 // than left to a real query. ⚑ At LINE-START — inside a neighbouring vi.mock it parses as a
 // syntax error and hides every real error beneath it.
 vi.mock('@/src/hooks/useExternalDomainOwnership', () => ({ useExternalDomainOwnership: () => ({ data: undefined }) }));
+vi.mock('@/src/hooks/useOrderRoleNames', () => ({ useOrderRoleNames: () => undefined }));
 vi.mock('@/src/hooks/useOrgCurrency', () => ({ useOrgCurrency: () => 'USD' }));
 vi.mock('@/src/hooks/useMedicalRelease', async (importOriginal) => ({ ...(await importOriginal<typeof import('@/src/hooks/useMedicalRelease')>()), useMedicalReleases: () => ({ data: [], isPending: false, isError: false, refetch: () => undefined }) }));
 vi.mock('@/src/hooks/useRevenueMode', () => ({ useRevenueMode: () => 'native' }));
@@ -126,7 +127,7 @@ vi.mock('@/src/components/procurement/DecisionSupportPanel', () => ({
   },
 }));
 
-vi.mock('@/src/hooks/useMaterialRequests', () => ({ useWaitingForMe: () => ({ data: [], isPending: false, isError: false, refetch: vi.fn() }) }));
+vi.mock('@/src/hooks/useMaterialRequests', () => ({ useMaterialRequest: () => ({ data: undefined, isPending: true, isError: false, refetch: () => {} }), useStepPins: () => ({ data: [] }), useWaitingForMe: () => ({ data: [], isPending: false, isError: false, refetch: vi.fn() }) }));
 vi.mock('@/src/hooks/useExpenseClaims', () => ({
   useExpenseClaimsAwaitingDecision: () => expenseState,
   useExpenseClaimLines: () => ({ data: [], isPending: false, isError: false, refetch: vi.fn() }),
@@ -569,7 +570,7 @@ describe('AC-IXD-PROC-W5-3: Approvals inbox — role-aware sections', () => {
       const own = names.findIndex((n) => /My taxi/.test(n));
       expect(own).toBeGreaterThan(names.findIndex((n) => /Colleague hotel/.test(n)));
       expect(own).toBeGreaterThan(names.findIndex((n) => /Anita Rao/.test(n)));
-      expect(screen.getByText('2 approvals waiting')).toBeInTheDocument();
+      expect(screen.getByText(/^2 approvals waiting/)).toBeInTheDocument();
     });
   });
 
@@ -623,7 +624,7 @@ describe('AC-IXD-PROC-W5-3: Approvals inbox — role-aware sections', () => {
     procState.data = [];
     tsState.data = [];
     renderAs('Project Manager');
-    expect(screen.getByText(/nothing is waiting on you/i)).toBeInTheDocument();
+    expect(screen.getByText(/nothing waits for you/i)).toBeInTheDocument();
   });
 
   it('procurement query error shows a per-section retry (procurement scope active)', () => {

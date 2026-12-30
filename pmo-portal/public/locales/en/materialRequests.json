@@ -13,7 +13,6 @@
     "actedFor": "{{who}} for {{for}}, {{date}}",
     "approve": "Approve",
     "approveBody": "Approve step {{n}} of {{number}}.",
-    "approveTitle": "Approve this step",
     "approved": "Step approved",
     "chain": "Approval",
     "chooseAndSend": "Choose warehouse and send",

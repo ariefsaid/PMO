@@ -10,6 +10,7 @@ import type { BudgetLineItemRow, NewLineItem, BudgetVersionMode } from '@/src/li
 import { Constants, type Enums } from '@/src/lib/supabase/database.types';
 
 import { DataTable, type Column } from '@/src/components/templates/table';
+import BudgetStarterRows, { type BudgetStarter } from './BudgetStarterRows';
 const BUDGET_CATEGORIES = Constants.public.Enums.budget_category;
 
 // ---------------------------------------------------------------------------
@@ -37,6 +38,8 @@ interface LineItemEditorProps {
   /** #1472 FR-001/FR-002: a whole-project Draft's source lines carry NO fiscal year — the yearly
    *  timing is one distribution decision, not a per-line phase. Defaults to the historic per_year. */
   budgetMode?: BudgetVersionMode;
+  /** #2426: a whole-project draft without a line starts with one row for each category. */
+  starter?: BudgetStarter;
 }
 
 /** One DataTable row of the editor: an existing line, or the single in-progress new line. */
@@ -65,6 +68,7 @@ const BudgetLineItemEditor: React.FC<LineItemEditorProps> = ({
   onSaveError,
   fiscalYearNames = null,
   budgetMode = 'per_year',
+  starter,
 }) => {
   const { t } = useTranslation('finance');
   const wholeProject = budgetMode === 'whole_project';
@@ -95,7 +99,12 @@ const BudgetLineItemEditor: React.FC<LineItemEditorProps> = ({
   const openerSelector = useRef('[data-add-line]');
   const findOpener = () => rootRef.current?.querySelector<HTMLElement>(openerSelector.current) ?? null;
   const focusFirstWrong = useCallback((row: 'new' | 'edit') => focusWrongInRow(() => rootRef.current, row), []);
-  const hasOpenBuffers = adding || editingId !== null || Object.keys(editDrafts).length > 0;
+  const [starterInput, setStarterInput] = useState(false);
+  const onStarterInput = starter?.onInputChange;
+  const reportStarterInput = useCallback((input: boolean) => { setStarterInput(input); onStarterInput?.(input); }, [onStarterInput]);
+  const starterOffered = Boolean(starter && starter.canCreate && starter.canEdit && wholeProject && lineItems.length === 0);
+  const starterShown = starterInput || (starterOffered && !adding);
+  const hasOpenBuffers = starterInput || adding || editingId !== null || Object.keys(editDrafts).length > 0;
   useEffect(() => { onOpenBuffersChange(hasOpenBuffers); }, [hasOpenBuffers, onOpenBuffersChange]);
   useEffect(() => () => onOpenBuffersChange(false), [onOpenBuffersChange]);
   const isEditDraftDirty = (id: string, draft: EditDraft) => {
@@ -112,7 +121,7 @@ const BudgetLineItemEditor: React.FC<LineItemEditorProps> = ({
     amountError: editAmountError, fiscalYearError: editFiscalYearError,
   }) : false;
   const hasDirtyBuffers = (adding && (newCategory !== 'Labor' || newDesc !== '' || newAmount !== '' || newFiscalYear !== '')) ||
-    activeEditDirty || Object.entries(editDrafts).some(([id, draft]) => isEditDraftDirty(id, draft));
+    starterInput || activeEditDirty || Object.entries(editDrafts).some(([id, draft]) => isEditDraftDirty(id, draft));
   useEffect(() => { onDirtyChange(hasDirtyBuffers); }, [hasDirtyBuffers, onDirtyChange]);
   /** The years this project's own lines already name — suggestions, never a constraint. */
   const knownFiscalYears = useMemo(
@@ -576,13 +585,8 @@ const BudgetLineItemEditor: React.FC<LineItemEditorProps> = ({
     onCancel: (row) => { if (row === 'new') requestCloseNew(); else requestCloseEdit(); },
   });
 
-  return (
-    <div ref={rootRef} onKeyDown={handleRowKeyDown} className="relative mt-4">
-      {wholeProject && (
-        <p data-testid="budget-whole-project-editor-hint" className="mb-2 text-sm text-muted-foreground">
-          {t('financeCopy.wholeProjectEditorHint', 'Whole-project budget: enter each category total once — no fiscal year per line.')}
-        </p>
-      )}
+  // The starter rows carry the total while they are shown.
+  const table = (
       <DataTable
         rows={rows}
         columns={columns}
@@ -590,7 +594,7 @@ const BudgetLineItemEditor: React.FC<LineItemEditorProps> = ({
         tableId="budget-line-items-editor"
         accessibleName={t('financeCopy.lineItemsSection', 'Line items')}
         className="rounded-none border-0 bg-transparent"
-        totals={[{
+        totals={starterShown ? undefined : [{
           key: 'total',
           label: t('financeCopy.total', "Total"),
           values: {
@@ -598,7 +602,8 @@ const BudgetLineItemEditor: React.FC<LineItemEditorProps> = ({
           },
         }]}
       />
-      {!adding && (
+  );
+  const addControl = !adding && (
         <Button
           variant="ghost"
           size="sm"
@@ -610,7 +615,37 @@ const BudgetLineItemEditor: React.FC<LineItemEditorProps> = ({
           className="mt-2 text-primary-text"
         >
           {t('financeCopy.addBudgetLineItem', "+ Add line item")}</Button>
+  );
+  const tableBelowStarter = starterShown && lineItems.length === 0;
+
+  return (
+    <div ref={rootRef} onKeyDown={handleRowKeyDown} className="relative mt-4">
+      {wholeProject && (
+        <p data-testid="budget-whole-project-editor-hint" className="mb-2 text-sm text-muted-foreground">
+          {t('financeCopy.wholeProjectEditorHint', 'Whole-project budget: enter each category total once — no fiscal year per line.')}
+        </p>
       )}
+      {!tableBelowStarter && table}
+      {starter ? (
+        <BudgetStarterRows
+          key={`${starter.targetId}:${starter.generation}`}
+          projectId={starter.projectId}
+          targetId={starter.targetId}
+          selectedId={starter.selectedId}
+          isDraft={starter.isDraft}
+          canCreate={starter.canCreate}
+          canEdit={starter.canEdit}
+          onInputChange={reportStarterInput}
+          offered={starterOffered}
+          adding={adding}
+          lineCount={lineItems.length}
+          savedTotal={total}
+          currency={currency}
+        >
+          {tableBelowStarter && adding && table}
+          {addControl}
+        </BudgetStarterRows>
+      ) : addControl}
       <ConfirmDialog
         open={discardBuffer !== null}
         tone="default"

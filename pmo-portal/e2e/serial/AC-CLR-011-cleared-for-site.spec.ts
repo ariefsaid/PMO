@@ -51,7 +51,7 @@ test('AC-CLR-011: an Admin defines an item (the checklist is on for everyone, #2
   await page.getByLabel('Item name').last().fill(itemName);
   await page.getByRole('button', { name: 'Add item' }).click();
   await page.getByRole('button', { name: 'Save changes' }).click();
-  await expect(page.getByRole('button', { name: 'Save changes' })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: /^(Save changes|Saving…)$/ })).toHaveCount(0);
   await page.goto('/clearance');
   await page.getByRole('button', { name: /^Checklist items/ }).click();
   const items = page.getByRole('dialog', { name: 'Checklist items' });

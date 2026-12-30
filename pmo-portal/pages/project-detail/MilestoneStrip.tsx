@@ -413,7 +413,7 @@ const MilestoneMobileRow: React.FC<MilestoneMobileRowProps> = ({
     : null;
 
   return (
-    <FramedProgressRow current={isCurrent} progress={<div className="h-2 overflow-hidden rounded-full bg-secondary" aria-hidden="true">
+    <FramedProgressRow data-phase-id={milestone.id} current={isCurrent} progress={<div className="h-2 overflow-hidden rounded-full bg-secondary" aria-hidden="true">
         <span
           data-testid="milestone-mobile-fill"
           className={`block h-full ${fillClass(milestone, isCurrent, today)}`}
@@ -551,7 +551,7 @@ const MilestonePhaseCard: React.FC<MilestonePhaseCardProps> = ({
   };
 
   return (
-    <LifecycleStepCard current={isCurrent}>
+    <LifecycleStepCard data-phase-id={milestone.id} current={isCurrent}>
       <div className="flex items-start justify-between gap-2">
         <div className="min-w-0 flex-1">
           <MilestonePhaseHeader

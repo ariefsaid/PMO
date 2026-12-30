@@ -8,6 +8,7 @@ import { I18nextProvider } from 'react-i18next';
 import { Breadcrumb } from '../Breadcrumb';
 import { breadcrumbForPath } from '../routeMatch';
 import { BackBar } from '../BackBar';
+import { CreateShell } from '@/src/components/templates/CreateShell';
 
 describe('Breadcrumb', () => {
   it.each(['/material-requests/new', '/meetings/new', '/projects/new', '/expenses/new', '/procurement/new'])(
@@ -28,9 +29,25 @@ describe('Breadcrumb', () => {
     expect(screen.getByText('Pump install')).not.toHaveClass('max-sm:hidden');
   });
 
-  it('keeps the parent crumb on a phone for a form route, which has no back link of its own', () => {
+  it('keeps the parent crumb on a phone for a form route whose page has no back link of its own', () => {
     render(<Breadcrumb parts={breadcrumbForPath('/projects/new')} />);
     expect(screen.getByRole('link')).not.toHaveClass('max-sm:hidden');
+  });
+
+  it('hides the parent crumb below 1100px only while the page has a back link of its own (#2447)', () => {
+    const { container } = render(<><Breadcrumb parts={breadcrumbForPath('/projects/new')} /><main /></>);
+    const link = screen.getByRole('link');
+    const arrow = container.querySelector('nav > [aria-hidden]')!;
+    // The stylesheet applies the rule, so read its condition from the class and ask the page.
+    const isHidden = (element: Element) => {
+      const condition = /(?:^|\s)max-\[1100px\]:\[(\S+)_&\]:hidden!(?:\s|$)/.exec(element.className)?.[1];
+      expect(condition).toBeDefined();
+      return element.matches(`${condition!.replaceAll('_', ' ')} *`);
+    };
+    expect([isHidden(link), isHidden(arrow)]).toEqual([false, false]);
+    render(<CreateShell backLabel="Projects" onBack={vi.fn()} title="New project">x</CreateShell>, { container: container.querySelector('main')! });
+    expect([isHidden(link), isHidden(arrow)]).toEqual([true, true]);
+    expect(screen.getByText('New project', { selector: '[aria-current]' }).className).not.toContain('hidden');
   });
 
   it('keeps the phone parent crumb at its own width so the arrow follows it closely', () => {

@@ -16,7 +16,7 @@ import { STATUS_HOOKS, type StatusKey } from './allSettingsStatus';
 /**
  * Administration › All settings (#2746). Every organisation switch and setting group, by the job it enables, with whether it is
  * on and a link to where it is changed. The list is the catalogue (`orgSettingsCatalogue.ts`); nothing here is written by hand
- * per setting. A row shows on/off only where a cheap read exists (the switch module, or the setting's own hook); the rest are a link.
+ * per setting. A row shows on/off only where a cheap read exists (the switch module, or `allSettingsStatus.ts`); the rest are a link.
  */
 const Status: React.FC<{ on: boolean | undefined }> = ({ on }) => {
   const { t } = useTranslation();
@@ -24,8 +24,11 @@ const Status: React.FC<{ on: boolean | undefined }> = ({ on }) => {
   return <StatusPill variant="neutral">{on ? t('allSettings.on', 'On') : t('allSettings.off', 'Off')}</StatusPill>;
 };
 
+/** A read that failed shows no state, even when an older answer is still cached. */
+const useReadSwitch = (key: OrgSwitchKey) => { const q = useOrgSwitch(key); return q.isError ? undefined : q.data; };
+
 const MigratedStatus: React.FC<{ switchKey: OrgSwitchKey }> = ({ switchKey }) => (
-  <Status on={useOrgSwitch(switchKey).data} />
+  <Status on={useReadSwitch(switchKey)} />
 );
 
 const MappedStatus: React.FC<{ settingKey: StatusKey }> = ({ settingKey }) => {

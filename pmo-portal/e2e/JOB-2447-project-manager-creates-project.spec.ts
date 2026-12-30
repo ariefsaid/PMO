@@ -29,10 +29,13 @@ for (const { name, width, height, phone } of [
     await page.goto('/projects/new');
     await page.getByLabel(/project name/i).fill('Half typed');
     const back = page.getByRole('button', { name: 'Back to Projects' });
-    if (phone) await back.click();
-    else {
+    const parentLink = page.getByRole('navigation', { name: 'Breadcrumb' }).getByRole('link', { name: 'Projects' });
+    if (phone) {
+      await expect(parentLink).toHaveCount(0);
+      await back.click();
+    } else {
       await expect(back).toHaveCount(0);
-      await page.getByRole('navigation', { name: 'Breadcrumb' }).getByRole('link', { name: 'Projects' }).click();
+      await parentLink.click();
     }
     await page.getByRole('alertdialog', { name: 'Discard your changes?' }).getByRole('button', { name: 'Discard' }).click();
     await expect(page).toHaveURL(/\/projects(\?.*)?$/);

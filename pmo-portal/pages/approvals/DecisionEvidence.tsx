@@ -7,27 +7,35 @@ import { MobileActionBar } from '@/src/components/templates/MobileActionBar';
 import { formatDay } from '@/src/lib/format';
 import type { DecisionQueueItem, DecisionQueueKind } from './decisionQueueItems';
 
-type FactsItem = Pick<DecisionQueueItem, 'requester' | 'amountLabel' | 'ageDays' | 'createdAt'>;
+type FactsItem = Pick<DecisionQueueItem, 'requester' | 'amountLabel' | 'ageDays' | 'createdAt' | 'budget' | 'next'>;
 
-/** The three facts every kind shows first in the evidence pane: who asks, how much and how long it has waited. */
-export const DecisionEvidenceFacts: React.FC<{ item: FactsItem }> = ({ item }) => {
+/** The facts every kind shows first in the evidence pane: who asks, how much, how long it has waited, then the project, its budget and what follows the approval. */
+export const DecisionEvidenceFacts: React.FC<{ item: FactsItem; project?: string | null }> = ({ item, project }) => {
   const { t } = useTranslation('approvalInbox');
   const age = item.ageDays === null
     ? '—'
     : item.ageDays === 0
-      ? t('row.today', 'Today')
+      ? t('row.underDay', 'Under 1 day')
       : t('row.waitingDays', { count: item.ageDays, defaultValue_one: '{{count}} day', defaultValue_other: '{{count}} days' });
   const since = item.createdAt ? formatDay(item.createdAt) : '—';
-  const facts: Array<{ label: string; value: React.ReactNode; testId?: string }> = [
+  const facts: Array<{ label: string; value: React.ReactNode; testId?: string; factTestId?: string }> = [
     // A kind whose queue read carries no author or amount leaves those two facts out instead of drawing a dash.
     ...(item.requester ? [{ label: t('evidence.requestedBy', 'Requested by'), value: item.requester as React.ReactNode }] : []),
     ...(item.amountLabel ? [{ label: t('evidence.amount', 'Amount'), value: <span className="tabular-nums">{item.amountLabel}</span> }] : []),
     { label: t('evidence.waiting', 'Waiting'), value: since === '—' ? age : `${age} · ${t('evidence.since', 'since {{date}}', { date: since })}`, testId: 'decision-evidence-age' },
+    ...(project ? [{ label: t('evidence.project', 'Project'), value: project, factTestId: 'decision-evidence-project' }] : []),
+    ...(item.budget ? [{ label: t('evidence.budget', 'Budget'), value: item.budget.label, testId: 'decision-evidence-budget' }] : []),
+    // An unknown recipient leaves the fact out: no dash and no guess.
+    ...(item.next ? [{
+      label: t('evidence.afterApproval', 'After approval'),
+      value: item.next.state === 'last' ? t('evidence.lastApproval', 'Last approval') : t('row.goesTo', 'Goes to {{name}}', { name: item.next.name }),
+      testId: 'decision-evidence-next',
+    }] : []),
   ];
   return (
     <ul aria-label={t('evidence.factsLabel', 'Decision facts')} className="grid grid-cols-2 gap-3 sm:grid-cols-3">
       {facts.map((fact) => (
-        <li key={fact.label} className="min-w-0">
+        <li key={fact.label} data-testid={fact.factTestId} className="min-w-0">
           <span className="block text-xs text-muted-foreground">{fact.label}</span>
           <span data-testid={fact.testId} className="block break-words text-sm font-medium text-foreground">{fact.value}</span>
         </li>
@@ -79,7 +87,7 @@ type HeaderItem = Pick<DecisionQueueItem, 'kind' | 'kindLabel' | 'code' | 'title
 
 /**
  * The one header every kind shows at the top of the evidence pane: kind and code, the title with its open link on
- * the same line, the three facts, then the project. Each kind passes its data through the queue item.
+ * the same line, then the facts. Each kind passes its data through the queue item.
  */
 export const DecisionEvidenceHeader: React.FC<{
   item: HeaderItem;
@@ -112,13 +120,7 @@ export const DecisionEvidenceHeader: React.FC<{
         </div>
       </div>
       {/* A timesheet's queue row keeps the week in its requester slot, and the person who submitted it is already the title, so that fact is left out. */}
-      <DecisionEvidenceFacts item={item.kind === 'timesheets' ? { ...item, requester: null } : item} />
-      {showProject && (
-        <div data-testid="decision-evidence-project" className="min-w-0">
-          <span className="block text-xs text-muted-foreground">{t('evidence.project', 'Project')}</span>
-          <span className="block break-words text-sm font-medium text-foreground">{item.projectName}</span>
-        </div>
-      )}
+      <DecisionEvidenceFacts item={item.kind === 'timesheets' ? { ...item, requester: null } : item} project={showProject ? item.projectName : null} />
     </div>
   );
 };

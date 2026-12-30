@@ -2,7 +2,7 @@ import { getActiveOrgTimezone } from "@/src/lib/locale/activeLocale";
 import React, { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { RecordSection } from '@/src/components/blocks/RecordSection';
-import { DateField, SelectField, TextField } from '@/src/components/blocks/fields';
+import { DateField, SelectField, TextField, TimeField } from '@/src/components/blocks/fields';
 import { Button } from '@/src/components/blocks/ActionButton';
 import { useToast } from '@/src/components/blocks/Toast';
 import { StatusPill } from '@/src/components/blocks/StatusPill';
@@ -76,9 +76,9 @@ export const PermitsPart: React.FC<{ detail: SafetyDayDetail; editable: boolean;
             <SelectField label={t('permits.type', 'Permit type')} value={typeId} onChange={setTypeId} options={[{ value: '', label: t('permits.typeNone', 'No type') }, ...(types.data ?? []).map((x) => ({ value: x.id, label: x.label }))]} />
           )}
           <DateField label={t('permits.validFrom', 'Valid from')} value={fromDate} onChange={setFromDate} fullWidth />
-          <TextField label={t('permits.fromTime', 'From time')} type="time" value={from} onChange={setFrom} required error={isoDay.test(fromDate) && !validFrom ? t("form.invalidWallTime", "This time does not exist in the organisation timezone") : undefined} />
+          <TimeField label={t('permits.fromTime', 'From time')} value={from} onChange={setFrom} required error={isoDay.test(fromDate) && !validFrom ? t("form.invalidWallTime", "This time does not exist in the organisation timezone") : undefined} />
           <DateField label={t('permits.validTo', 'Valid to')} value={toDate} onChange={setToDate} fullWidth error={validFrom && validTo && !orderOk ? t('permits.order', 'Valid-to must not be before valid-from') : undefined} />
-          <TextField label={t('permits.toTime', 'To time')} type="time" value={to} onChange={setTo} required error={isoDay.test(toDate) && !validTo ? t("form.invalidWallTime", "This time does not exist in the organisation timezone") : undefined} />
+          <TimeField label={t('permits.toTime', 'To time')} value={to} onChange={setTo} required error={isoDay.test(toDate) && !validTo ? t("form.invalidWallTime", "This time does not exist in the organisation timezone") : undefined} />
           <TextField label={t('permits.issuer', 'Issued by')} value={issuedBy} onChange={setIssuedBy} />
           <div className="sm:col-span-2"><Button type="submit" variant="primary" disabled={!ok || saving || m.savePermit.isPending} data-testid="safety-permit-add">{t('permits.add', 'Add permit')}</Button></div>
         </form>

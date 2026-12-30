@@ -963,6 +963,7 @@ const TasksWorkspace: React.FC<TasksTabProps> = ({ projectId, projectName = '', 
           allTasks={all}
           taskGroups={activeTaskGroups}
           milestones={milestoneList}
+          focusPhaseId={selectedTaskId ?? undefined}
           onSwitchView={setTaskView}
           onActivateTask={openTask}
           rowMenu={rowMenu}

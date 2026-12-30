@@ -200,7 +200,7 @@ No bed journey covers the real connect form, because the test site is not on pub
 
 ### When a role or a record is missing
 
-Each of these is an **Operator task**. Do not pass it to the client, even where the screen text says "Ask your Admin".
+Each of these is an **Operator task**. Do not pass it to the client.
 
 | What PMO shows | Cause | Operator action |
 |---|---|---|

@@ -37,7 +37,7 @@ const idle = { data: [] as unknown[], isPending: false, isError: false, refetch:
 
 vi.mock('@/src/hooks/useWaitingDecisions', () => ({ useDatabaseWaiting: () => h.database, useDecisionStanding: () => h.standing }));
 vi.mock('@/src/hooks/useWorkOrderAcceptances', () => ({ useAcceptancesAwaitingConfirmation: () => h.bast }));
-vi.mock('@/src/hooks/useMaterialRequests', () => ({ useWaitingForMe: () => idle, useMaterialRequest: () => ({ data: undefined }) }));
+vi.mock('@/src/hooks/useMaterialRequests', () => ({ useStepPins: () => ({ data: [] }), useWaitingForMe: () => idle, useMaterialRequest: () => ({ data: undefined }) }));
 vi.mock('@/pages/approvals/SalesInvoiceApprovalSection', () => ({ SalesInvoiceApprovalSection: () => null }));
 vi.mock('@/src/hooks/useInvoicesAwaitingViewer', () => ({ useInvoicesAwaitingViewer: () => ({ rows: [], isPending: false, isError: false, refetch: vi.fn() }) }));
 vi.mock('@/src/hooks/useRevenueMode', () => ({ useRevenueMode: () => 'native' }));

@@ -1,18 +1,19 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen } from '@testing-library/react';
 import React from 'react';
+import { MemoryRouter } from 'react-router';
 import { ToastProvider } from '@/src/components/blocks/Toast';
 import { ImpersonationProvider } from '@/src/auth/impersonation';
 import type { Role } from '@/src/auth/AuthContext';
 
 /**
- * A-2 ApprovalsQueue approver gate (AC-W2-RBAC-003/004, rbac-visibility §I + OD-W2-2):
+ * A-2 timesheet preview approver gate (AC-W2-RBAC-003/004, rbac-visibility §I + OD-W2-2):
  *   Approve / Return is offered ONLY to the actual approver roles (Admin·Exec·PM). Finance = ○
  *   and Engineer = ○ (OD-W2-2 keeps Engineer-approval OFF at the FE — policy stays denying it).
  *   The queue already excludes the caller's own sheets (SoD), so the only remaining gate is the
  *   real-role approver check.
  *
- * Two-sided gating-invariant: the AUTHORIZED role (PM) sees Approve + Return on a submitted row;
+ * Two-sided gating-invariant: the AUTHORIZED role (PM) sees Approve + Return on a submitted week;
  * the DENIED role (Finance / Engineer) sees the owner + hours + status but NO Approve/Return.
  */
 const { queue } = vi.hoisted(() => ({
@@ -23,7 +24,7 @@ const { queue } = vi.hoisted(() => ({
         status: 'Submitted',
         week_start_date: '2026-06-01',
         owner: { full_name: 'Dana Report' },
-        entries: [{ hours: 8 }, { hours: 8 }],
+        entries: [{ project_id: 'p', entry_date: '2026-06-01', hours: 8 }, { project_id: 'p', entry_date: '2026-06-02', hours: 8 }],
       },
     ] as Array<Record<string, unknown>>,
     isPending: false,
@@ -33,20 +34,21 @@ const { queue } = vi.hoisted(() => ({
 }));
 
 vi.mock('@/src/hooks/useTimesheetApproval', () => ({
-  useTimesheetsAwaitingApproval: () => queue,
   useTimesheetMutations: () => ({
     approve: { mutate: vi.fn(), isPending: false },
     reject: { mutate: vi.fn(), isPending: false },
   }),
 }));
 
-import { ApprovalsQueue } from '../ApprovalsQueue';
+import { TimesheetApprovalPreview } from '../ApprovalsQueue';
+
+const Preview = () => <TimesheetApprovalPreview sheet={queue.data[0] as never} surface="inline" onRetryEvidence={() => undefined} />;
 
 const renderAs = (realRole: Role) =>
   render(
     <ImpersonationProvider realRole={realRole}>
       <ToastProvider>
-        <ApprovalsQueue />
+        <MemoryRouter><Preview /></MemoryRouter>
       </ToastProvider>
     </ImpersonationProvider>,
   );
@@ -56,16 +58,16 @@ beforeEach(() => {
   queue.isError = false;
 });
 
-describe('ApprovalsQueue — RBAC approver gate (A-2)', () => {
+describe('timesheet preview — RBAC approver gate (A-2)', () => {
   it('AC-W2-RBAC-004: a PM (line manager) sees Approve + Return (authorized)', () => {
     renderAs('Project Manager');
     expect(screen.getByRole('button', { name: /Approve/i })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /Return/i })).toBeInTheDocument();
-    // The row still reads the owner + hours.
+    // The preview still reads the owner + hours.
     expect(screen.getByText('Dana Report')).toBeInTheDocument();
   });
 
-  it('AC-W2-RBAC-003: Finance sees the row (owner + hours + status) but NO Approve/Return (denied)', () => {
+  it('AC-W2-RBAC-003: Finance sees the week (owner + hours + status) but NO Approve/Return (denied)', () => {
     renderAs('Finance');
     expect(screen.getByText('Dana Report')).toBeInTheDocument();
     expect(screen.getByText('Submitted')).toBeInTheDocument();

@@ -5,9 +5,8 @@ import { scrollBehavior } from '@/src/lib/motion';
 import { Button } from '@/src/components/shadcn/button';
 import { ButtonGroup } from '@/src/components/shadcn/button-group';
 import { Checkbox } from '@/src/components/shadcn/checkbox';
-import { Input } from '@/src/components/shadcn/input';
 import { NativeSelect, NativeSelectOption } from '@/src/components/shadcn/native-select';
-import { Combobox, personOption, type ComboboxOption } from '@/src/components/blocks/fields';
+import { Combobox, DateField, personOption, type ComboboxOption } from '@/src/components/blocks/fields';
 import { usePersonRoleLabel } from '@/src/hooks/usePersonRoleLabel';
 import {
   DropdownMenu, DropdownMenuCheckboxItem, DropdownMenuContent, DropdownMenuGroup, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger,
@@ -23,7 +22,7 @@ export const BULK_UNASSIGNED = '__unassigned__';
 /**
  * The Tasks tab's own controls beside the list: the header's secondary menus (archived rows, the
  * ClickUp setup link, task groups, Add group), the bulk selection bar and the split Create. All are
- * built from library parts (shadcn Button, ButtonGroup, DropdownMenu, NativeSelect, Input, Checkbox).
+ * built from library parts (shadcn Button, ButtonGroup, DropdownMenu, NativeSelect, Checkbox) and the shared fields.
  */
 
 /**
@@ -186,13 +185,14 @@ export const TasksBulkBar: React.FC<{
         noun="person"
       />}
       {bulkAction === 'due' && <>
-        <Input
-          type="date"
-          aria-label={t('projectDetail.tasks.bulk.dueDateLabel', 'Due date for selected tasks')}
+        <DateField
+          label={t('projectDetail.tasks.bulk.dueDateLabel', 'Due date for selected tasks')}
+          hideLabel
+          compact
           value={bulkDueDate}
-          onChange={(e) => { setBulkDueDate(e.target.value); setBulkClearDueDate(false); }}
+          onChange={(value) => { setBulkDueDate(value); setBulkClearDueDate(false); }}
           disabled={bulkClearDueDate}
-          className="h-7 w-40"
+          className="w-40"
         />
         <span className="inline-flex items-center gap-2 text-sm text-muted-foreground">
           <Checkbox id={clearDueId} checked={bulkClearDueDate} onCheckedChange={(checked) => { setBulkClearDueDate(!!checked); if (checked) setBulkDueDate(''); }} />

@@ -422,6 +422,14 @@ describe('ProjectDetail shell (decomposition)', () => {
     expect(within(panel).getByRole('button', { name: 'Plan delivery phases' })).toBeInTheDocument();
   });
 
+  it('#3592: Done in the phase form returns the focus to the header\'s Update phases', async () => {
+    await renderAt('/projects/p1');
+    const opener = () => within(screen.getByTestId('record-header-actions')).getByRole('button', { name: 'Update phases' });
+    await userEvent.click(opener());
+    await userEvent.click(within(screen.getByRole('tabpanel')).getByRole('button', { name: 'Done' }));
+    await waitFor(() => expect(opener()).toHaveFocus());
+  });
+
   it('UIP-005 / PD-A: Tasks with no phases shows no phase line at all and not the full planner', async () => {
     await renderAt('/projects/p1/tasks');
     expect(await screen.findByText(/no tasks yet/i, undefined, { timeout: LAZY_TAB_TIMEOUT })).toBeInTheDocument();

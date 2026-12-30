@@ -12,6 +12,7 @@ export type AnalyticsEventName =
   | 'demo_persona_selected'
   | 'app_route_viewed'
   | 'route_first_data'
+  | 'read_repeat_held'
   | 'auth_login_succeeded'
   | 'auth_login_failed'
   | 'auth_logout_succeeded'

@@ -4,7 +4,7 @@
  */
 import { createBill, isModelledBill, postBill, Rejected } from './purchase/fakeBill.ts';
 import { createPayment, isModelledPayment, postPayment, reconcileLines, RejectedPayment } from './purchase/fakePayment.ts';
-import { createEntry, createReversalWizard, isModelledEntry, postEntry, refundMoves, type JournalEnv } from './journal/fakeJournal.ts';
+import { createEntry, createReversalWizard, isModelledEntry, openLedgerDate, postEntry, refundMoves, type JournalEnv } from './journal/fakeJournal.ts';
 
 type Row = Record<string, unknown> & { id: number };
 type Domain = unknown[];
@@ -12,7 +12,7 @@ type Domain = unknown[];
 /** The fields `fields_get` reports per model (the adapter only asks which exist). Any other model answers 404. */
 const FIELDS: Record<string, string[]> = {
   'res.partner': ['name', 'vat', 'ref', 'email', 'is_company', 'parent_id', 'active', 'supplier_rank', 'customer_rank', 'company_id', 'write_date'],
-  'res.company': ['name', 'currency_id', 'partner_id', 'fiscalyear_last_day', 'fiscalyear_last_month', 'fiscalyear_lock_date', 'write_date'],
+  'res.company': ['name', 'currency_id', 'partner_id', 'fiscalyear_last_day', 'fiscalyear_last_month', 'fiscalyear_lock_date', 'user_fiscalyear_lock_date', 'user_tax_lock_date', 'user_purchase_lock_date', 'user_hard_lock_date', 'write_date'],
   'res.users': ['partner_id', 'active', 'write_date'],
   'res.currency': ['name', 'rounding', 'decimal_places', 'active', 'write_date'],
   'product.product': ['default_code', 'name', 'uom_id', 'supplier_taxes_id', 'property_account_income_id', 'property_account_expense_id', 'categ_id', 'purchase_ok', 'sale_ok', 'is_storable', 'company_id', 'active', 'write_date'],
@@ -74,6 +74,7 @@ function syncRequestWindow(row: Row): void {
 }
 /** Odoo 20's request-state selection (`MaintenanceRequest.state`, #2174): the fake refuses a write outside it. */
 const REQUEST_STATE_SELECTION = ['normal', 'changes_requested', 'approved', 'done', 'cancelled'];
+const NO_LOCK = '0001-01-01';
 const scalar = (v: unknown) => (Array.isArray(v) ? v[0] : v ?? false);
 
 function matchLeaf(row: Row, [field, op, value]: [string, string, unknown]): boolean {
@@ -185,6 +186,8 @@ export function createFakeOdoo({ key, doubleValidation = false, today = new Date
     'fleet.vehicle.log.services': ['vehicle_id', 'service_type_id', 'vendor_id'],
   };
   const shaped = (m: string, r: Row): Row => {
+    // Odoo's computed lock the posting user meets: the stored date, or its earliest day when nothing is locked
+    if (m === 'res.company') return { user_tax_lock_date: NO_LOCK, user_purchase_lock_date: NO_LOCK, user_hard_lock_date: NO_LOCK, ...r, user_fiscalyear_lock_date: r.fiscalyear_lock_date || NO_LOCK };
     if (m === 'account.analytic.account') return { ...r, plan_id: asM2o(r.plan_id), company_id: asM2o(r.company_id) };
     const m2oFields = M2O_FIELDS[m];
     if (!m2oFields) return r;
@@ -371,7 +374,8 @@ export function createFakeOdoo({ key, doubleValidation = false, today = new Date
     const t = totals(row.id);
     if (t.total < 0) throw userError('An invoice with a negative total cannot be posted.');
     const prefix = row.move_type === 'out_refund' ? 'RINV' : 'INV';
-    Object.assign(row, { state: 'posted', name: `${prefix}/2026/${String(++invoiceSeq).padStart(5, '0')}`, write_date: fmt(++clock) });
+    // a locked day moves `date`; `invoice_date` keeps what was sent
+    Object.assign(row, { state: 'posted', date: openLedgerDate({ table }, String(row.invoice_date || today)), name: `${prefix}/2026/${String(++invoiceSeq).padStart(5, '0')}`, write_date: fmt(++clock) });
     for (const [taxId, c] of t.byTax) {
       const id = newId('account.move.line');
       table('account.move.line').set(id, { id, move_id: row.id, display_type: 'tax', tax_line_id: taxId, account_id: 122, balance: -units(c), write_date: fmt(clock) });
@@ -383,7 +387,7 @@ export function createFakeOdoo({ key, doubleValidation = false, today = new Date
   const postInboundPayment = (row: Row) => {
     const moveId = newId('account.move');
     const name = `PBNK1/2026/${String(++paymentSeq).padStart(5, '0')}`;
-    table('account.move').set(moveId, { id: moveId, move_type: 'entry', state: 'posted', name, write_date: fmt(++clock) });
+    table('account.move').set(moveId, { id: moveId, move_type: 'entry', state: 'posted', name, date: row.date ? openLedgerDate({ table }, String(row.date)) : false, write_date: fmt(++clock) });
     const lineId = newId('account.move.line');
     table('account.move.line').set(lineId, { id: lineId, move_id: moveId, display_type: 'payment_term', account_type: 'asset_receivable', partner_id: row.partner_id, balance: -units(cents(row.amount)), amount_residual: -units(cents(row.amount)), write_date: fmt(clock) });
     Object.assign(row, { state: 'paid', is_reconciled: false, is_matched: false, move_id: [moveId, name], write_date: fmt(++clock) });
@@ -400,7 +404,7 @@ export function createFakeOdoo({ key, doubleValidation = false, today = new Date
     const difference = wizard.payment_difference_handling === 'reconcile' && amount < residual ? residual - amount : 0;
     const moveId = newId('account.move');
     const name = `PBNK1/2026/${String(++paymentSeq).padStart(5, '0')}`;
-    table('account.move').set(moveId, { id: moveId, move_type: 'entry', state: 'posted', name, write_date: fmt(++clock) });
+    table('account.move').set(moveId, { id: moveId, move_type: 'entry', state: 'posted', name, date: wizard.payment_date ? openLedgerDate({ table }, String(wizard.payment_date)) : false, write_date: fmt(++clock) });
     if (difference > 0) {
       const lineId = newId('account.move.line');
       table('account.move.line').set(lineId, { id: lineId, move_id: moveId, display_type: 'product', account_id: wizard.writeoff_account_id ?? false, name: wizard.writeoff_label ?? false, balance: units(difference), write_date: fmt(clock) });
@@ -658,7 +662,7 @@ export function createFakeOdoo({ key, doubleValidation = false, today = new Date
       for (const id of b.ids as number[]) {
         const row = table(m).get(id);
         if (m === 'account.move' && row && entries.has(id)) postEntry(journalEnv, row);
-        else if (m === 'account.move' && row?.move_type === 'in_invoice') postBill({ table, nextId: newId, stamp: () => fmt(++clock) }, row);
+        else if (m === 'account.move' && row?.move_type === 'in_invoice') postBill({ table, nextId: newId, stamp: () => fmt(++clock) }, row, today);
         else if (m === 'account.move' && isCustomerMove(row)) postInvoice(row!);
         else if (m === 'account.payment' && row?.payment_type === 'inbound' && row.partner_type === 'customer') postInboundPayment(row);
         else if (m === 'account.payment' && row && 'move_id' in row) postPayment({ table, nextId: newId, stamp: () => fmt(++clock) }, row);

@@ -1,0 +1,58 @@
+{
+  "adapter-dispatch": { "calls": [
+    { "name": "send a timesheet", "body": { "domain": "timesheets", "operation": "create", "idempotencyKey": "a6120000-0000-4000-8000-00000000c001", "record": { "id": "{{timesheets}}", "erp_doc_kind": "timesheet" } } },
+    { "name": "post a journal", "body": { "domain": "accounting", "operation": "create", "idempotencyKey": "a6120000-0000-4000-8000-00000000c002", "record": { "id": "{{journal_entries}}", "erp_doc_kind": "manual-journal" } } },
+    { "name": "make a customer invoice for a project", "body": { "domain": "revenue", "operation": "create", "idempotencyKey": "a6120000-0000-4000-8000-00000000c003", "record": { "id": "a6120000-0000-4000-8000-00000000c005", "erp_doc_kind": "sales-invoice", "projectId": "{{projects}}" } } },
+    { "name": "submit a customer invoice", "body": { "domain": "revenue", "operation": "transition", "idempotencyKey": "a6120000-0000-4000-8000-00000000c006", "record": { "id": "{{sales_invoices}}", "erp_doc_kind": "sales-invoice", "verb": "submit" } } },
+    { "name": "check a budget before activation", "body": { "action": "budget-activation-precheck", "versionId": "{{budget_versions}}" } },
+    { "name": "create a task in a project", "body": { "domain": "tasks", "operation": "create", "record": { "id": "a6120000-0000-4000-8000-00000000c004", "project_id": "{{projects}}", "projectId": "{{projects}}", "name": "Isolation" } } },
+    { "name": "update a task", "body": { "domain": "tasks", "operation": "update", "record": { "id": "{{tasks}}", "name": "Isolation" } } }
+  ] },
+  "admin-invite-user": { "calls": [
+    { "name": "invite a person to a company", "body": { "email": "isolation-proof-b@example.invalid", "role": "Engineer", "full_name": "Isolation", "p_org_id": "{{org}}" }, "ignores_id": true }
+  ] },
+  "agent-chat": { "calls": [
+    { "name": "continue a run", "rows": { "table": "agent_events", "column": "run_id", "id": "agent_runs" }, "body": { "messages": [{ "role": "user", "content": "Isolation" }], "runId": "{{agent_runs}}" } },
+    { "name": "continue a conversation", "rows": { "table": "agent_runs", "column": "thread_id", "id": "agent_threads" }, "body": { "messages": [{ "role": "user", "content": "Isolation" }], "threadId": "{{agent_threads}}" } },
+    { "name": "read a file", "body": { "messages": [{ "role": "user", "content": "Isolation" }], "attachmentIds": ["{{agent_attachments}}"] } }
+  ] },
+  "agent-dispatch": { "secret": true },
+  "checkin-photo-purge": { "secret": true },
+  "clickup-onboard": { "secret": true },
+  "clickup-sweep": { "secret": true },
+  "clickup-webhook": { "secret": true },
+  "clickup-webhook-worker": { "secret": true },
+  "compose-view": { "none": "it takes no record id, and it answers only when a model key is set" },
+  "email-notify": { "secret": true },
+  "erpnext-onboard": { "secret": true },
+  "erpnext-sweep": { "secret": true },
+  "erpnext-webhook": { "secret": true },
+  "external-companies": { "none": "it takes no record id: it reads the caller's own connection" },
+  "external-connect": { "none": "it takes no record id: it changes the caller's own connection" },
+  "external-disconnect": { "none": "it takes no record id: it changes the caller's own connection" },
+  "external-invoice-evidence": { "calls": [{ "name": "read the evidence of an invoice", "body": { "salesInvoiceId": "{{sales_invoices}}" } }] },
+  "external-invoice-pdf": { "calls": [{ "name": "read the PDF of an invoice", "body": { "salesInvoiceId": "{{sales_invoices}}" } }] },
+  "external-items": { "calls": [{ "name": "read the budget calendar of a project", "body": { "purpose": "budget-project-calendar", "projectId": "{{projects}}" } }] },
+  "external-link": { "calls": [{ "name": "link a project", "body": { "tier": "clickup", "projectId": "{{projects}}", "listId": "1", "direction": "push-seed" } }] },
+  "external-lists": { "none": "it takes no record id: it reads the caller's own connection" },
+  "external-set-company": { "none": "it takes no record id: it changes the caller's own connection" },
+  "external-unlink": { "calls": [{ "name": "unlink a project", "body": { "tier": "clickup", "projectId": "{{projects}}" } }] },
+  "health": { "none": "it takes no input and it is public" },
+  "imprest-cash-account": { "calls": [{ "name": "set the cash account of a site float", "body": { "floatId": "{{imprest_floats}}", "account": "Cash" } }] },
+  "m365-token-custody": { "calls": [
+    { "name": "preview a document", "body": { "action": "preview_document", "kind": "project_document", "id": "{{draft_link}}" } },
+    { "name": "issue a document", "body": { "action": "issue_document", "document_id": "{{draft_link}}" } },
+    { "name": "check documents", "body": { "action": "check_documents", "document_ids": ["{{issued_link}}"] } },
+    { "name": "make the folder of a project", "body": { "action": "ensure_record_folder", "kind": "project", "id": "{{projects}}" } }
+  ] },
+  "mcp-catalog": { "calls": [
+    { "name": "read a project", "headers": { "Accept": "application/json, text/event-stream" }, "body": { "jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": { "name": "read", "arguments": { "entity": "projects", "filter": [{ "column": "id", "op": "eq", "value": "{{projects}}" }] } } } },
+    { "name": "change a task", "headers": { "Accept": "application/json, text/event-stream" }, "body": { "jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": { "name": "act", "arguments": { "name": "update_task_status", "args": { "taskId": "{{tasks}}", "status": "Done" } } } },
+      "next": { "take": "proposal_id[^0-9a-f]+([0-9a-f-]{36})", "body": { "jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": { "name": "confirm_act", "arguments": { "proposal_id": "{{answer}}" } } } } }
+  ] },
+  "odoo-sweep": { "secret": true },
+  "operator-org": { "secret": true, "body": { "action": "status", "org_id": "{{org}}" } },
+  "ops-metrics": { "secret": true },
+  "purchase-capture": { "calls": [{ "name": "preview the purchases of a project", "body": { "action": "preview", "scope": { "projectId": "{{projects}}" } } }] },
+  "telegram-notify": { "secret": true }
+}
