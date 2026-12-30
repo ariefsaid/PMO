@@ -1,7 +1,7 @@
 import type { ListPreimage, ListPatch } from '@/src/lib/db/conditionalListWrite';
 import type {
   DsrContractItem, DsrForemanChoice, DsrWorkOrderChoice, DsrDraftInput, DsrListAdminOption, DsrListFilter, DsrListKind, DsrListOption, DsrPersonOption, DsrReportHours, DsrPhoto,
-  DsrQueueRow, DsrReport, DsrReportDetail, DsrReportListRow, DsrRevenueLineRow, DsrStatus,
+  DsrLineChange, DsrQueueRow, DsrReport, DsrReportDetail, DsrReportListRow, DsrRevenueLineRow, DsrStatus,
 } from '@/src/lib/db/dailySiteReports';
 import type { DsrValidationRoute } from '@/src/lib/db/dsrValidationRoute';
 
@@ -35,6 +35,8 @@ export interface DailySiteReportRepository {
   returnReport(id: string, reason: string): Promise<void>;
   correct(id: string, reason: string): Promise<string>;
   revenue(id: string): Promise<DsrRevenueLineRow[]>;
+  /** The changes to the report's lines after their first submission (REQ-17). */
+  lineChanges(id: string): Promise<DsrLineChange[]>;
   workOrderRevenue(workOrderId: string): Promise<number>;
   queue(): Promise<DsrQueueRow[]>;
   /** 2886: the work orders the signed-in site supervisor supervises today. */

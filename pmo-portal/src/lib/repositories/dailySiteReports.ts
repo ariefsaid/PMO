@@ -38,4 +38,5 @@ export const dailySiteReportRepository: DailySiteReportRepository = {
   uploadPhoto: dal.uploadPhoto,
   removePhoto: dal.removePaperFormPhoto,
   photoUrl: dal.photoUrl,
+  lineChanges: dal.getLineChanges,
 };

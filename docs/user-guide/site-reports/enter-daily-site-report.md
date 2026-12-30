@@ -22,7 +22,10 @@ work order.
      **Contract item**, an optional **Sub-stage**, and the **Quantity done** that day (more than 0, up to 3
      decimals). The unit comes from the contract item. Where the work order has sections, each line
      also has a **Section**. Each line shows its day revenue; a line without a rate shows "No rate"
-     and adds nothing.
+     and adds nothing. The lines show as rows. Choose **Change** on a row to edit it and **Done** when you finish.
+     To write work that has no contract item, choose **Write work without an item**, then write the work.
+     A line without a quantity is recorded as an activity and earns no revenue. A quantity needs a contract item.
+     The **Paper form** panel beside the lines shows your photo, so you can type from the sheet. On a phone, choose **View paper form**.
    - **Crew and area** — the **Foreman**, the crew or person, and the **Rate area** that prices the report.
      You can change the foreman while the report is a draft or returned, not after it is submitted.
    - **Work time** — **Start**, **End** and **Total** hours, plus **Add idle time**: the **Idle
@@ -44,6 +47,9 @@ work order.
 5. Choose **Save draft** in the report's ⋯ menu (**Report actions**) as often as you need. Unsaved
    changes are also kept on this device, and **Discard changes** removes them. A draft can be edited
    by you and by people with report-entry permission until it is submitted.
+   After a report was sent once, each line keeps the quantity first reported. If you change a line after a return, the row shows
+   **Reported** with the first quantity and the label **Changed by author**. **Delete line** keeps the row, struck through, with
+   quantity 0. Choose **Restore** to bring it back. A line that a checker removed has no action, and you can add a new line beside it.
 6. Choose **Submit**. The report moves to "Waiting to validate" and appears in the **Waiting to
    validate** view of **Site reports**. A report without a photo of the paper form is not sent.
 
@@ -107,7 +113,10 @@ perintah kerja.
      **Item kontrak**, **Sub-tahap** opsional, dan **Jumlah dikerjakan** hari itu (lebih dari 0,
      paling banyak 3 desimal). Satuan mengikuti item kontrak. Bila perintah kerja punya bagian, setiap
      baris juga punya **Bagian**. Setiap baris menampilkan pendapatannya; baris tanpa tarif
-     menampilkan "Tanpa tarif" dan tidak menambah apa pun.
+     menampilkan "Tanpa tarif" dan tidak menambah apa pun. Baris tampil sebagai daftar. Pilih **Ubah** pada sebuah baris untuk
+     mengubahnya dan **Selesai** bila sudah. Untuk menulis pekerjaan tanpa item kontrak, pilih **Tulis pekerjaan tanpa item**, lalu
+     tulis pekerjaannya. Baris tanpa jumlah tercatat sebagai kegiatan dan tidak menghasilkan pendapatan. Jumlah perlu item kontrak.
+     Panel **Formulir kertas** di samping baris menampilkan foto Anda, jadi Anda bisa mengetik dari lembar itu. Di ponsel, pilih **Lihat formulir kertas**.
    - **Regu dan wilayah** — **Mandor**, regu atau orangnya, dan **Wilayah tarif** yang menentukan harga laporan.
      Mandor dapat diganti selama laporan masih draf atau dikembalikan, tidak setelah dikirim.
    - **Waktu kerja** — jam **Mulai**, **Selesai**, dan **Total**, ditambah **Tambah waktu menganggur**:
@@ -130,6 +139,10 @@ perintah kerja.
 5. Pilih **Simpan draf** di menu ⋯ laporan (**Tindakan laporan**) sesering perlu. Perubahan yang belum
    disimpan juga dipertahankan di perangkat ini, dan **Buang perubahan** menghapusnya. Draf dapat diubah
    oleh Anda dan oleh orang dengan izin pengisian laporan sampai dikirim.
+   Setelah laporan pernah dikirim, setiap baris menyimpan jumlah yang pertama dilaporkan. Bila Anda mengubah baris setelah
+   dikembalikan, barisnya menampilkan **Dilaporkan** dengan jumlah pertama dan label **Diubah oleh penulis**. **Hapus baris**
+   menyimpan barisnya, dicoret, dengan jumlah 0. Pilih **Pulihkan** untuk mengembalikannya. Baris yang dihapus pengecek tidak
+   punya tindakan, dan Anda bisa menambah baris baru di sebelahnya.
 6. Pilih **Kirim**. Laporan berubah menjadi "Menunggu validasi" dan muncul di tampilan **Menunggu
    validasi** pada **Laporan lapangan**. Laporan tanpa foto formulir kertas tidak terkirim.
 

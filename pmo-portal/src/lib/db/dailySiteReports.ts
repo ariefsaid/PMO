@@ -52,7 +52,19 @@ export interface DsrReport {
 }
 /** A list row: the header plus the work order, author and safe directory label of its optional person link. */
 export interface DsrReportListRow extends DsrReport { work_order_label: string; author_name: string | null; crew_name: string | null; person_name: string | null; foreman_name: string | null; idle_minutes: number }
-export interface DsrProgressLine { id: string; position: number; work_order_line_id: string; sub_stage: string | null; quantity: number; unit: string; section_id?: string | null }
+/**
+ * A progress line (migration 3184). `quantity` is the checked quantity. An activity line has a description and neither a contract item nor a quantity.
+ * `reported_*` hold what was first reported: they never change. `removed` lines stay visible with quantity 0.
+ */
+export interface DsrProgressLine {
+  id: string; position: number; work_order_line_id: string | null; sub_stage: string | null; quantity: number | null; unit: string | null; section_id?: string | null;
+  description?: string | null; reported_quantity?: number | null; reported_unit?: string | null; reported_at?: string | null; origin?: 'author' | 'checker'; removed?: boolean;
+}
+/** One change to a line after its first submission (migration 3184). Values carry no rate and no amount. */
+export interface DsrLineChange {
+  id: string; line_id: string; field: string; party: 'author' | 'checker'; round: number; old_value: unknown; new_value: unknown;
+  changed_by: string | null; changed_at: string;
+}
 export interface DsrIdlePeriod { id: string; position: number; minutes: number; reason_id: string }
 export interface DsrConsumable { id: string; position: number; stock_item_id: string; quantity: number; unit: string; work_order_line_id?: string | null }
 export interface DsrPhoto { id: string; kind: 'paper_form' | 'other'; file_path: string; created_at: string; uploaded_by_id?: string | null }
@@ -96,7 +108,8 @@ export interface DsrDraftInput {
   crewId?: string | null;
   personId?: string | null;
   areaId?: string | null;
-  progress: { workOrderLineId: string; subStage?: string | null; quantity: string; sectionId?: string | null }[];
+  /** `id` is the server id of a line already saved: send it for every such line, so the save keeps the line and its reported quantity. A new line has none. `quantity` empty is an activity line. */
+  progress: { id?: string; workOrderLineId?: string; subStage?: string | null; quantity?: string; sectionId?: string | null; description?: string | null }[];
   idle: { minutes: number; reasonId: string }[];
   consumables: { stockItemId: string; quantity: string; workOrderLineId?: string }[];
 }
@@ -158,10 +171,22 @@ export async function countReportsByStatus(filter: Pick<DsrListFilter, 'crewId'>
   return { draft: Number(row?.draft ?? 0), submitted: Number(row?.submitted ?? 0), returned: Number(row?.returned ?? 0), validated: Number(row?.validated ?? 0) };
 }
 
+/**
+ * The changes to the lines of a report after their first submission, oldest first (REQ-17). A separate small read, asked for only when a line
+ * of the report was sent before: the report read already carries six embedded lists and the typed parser cannot follow one more.
+ */
+export async function getLineChanges(reportId: string): Promise<DsrLineChange[]> {
+  const { data, error } = await supabase.from('dsr_line_changes')
+    .select('id, line_id, field, party, round, old_value, new_value, changed_by, changed_at')
+    .eq('report_id', reportId).order('changed_at').order('id').limit(1000);   // bounded: one report's lines times its rounds; a report has at most a few hundred changes
+  if (error) fail(error);
+  return (data ?? []).map((r) => ({ ...r, party: r.party === 'checker' ? 'checker' as const : 'author' as const }));
+}
+
 /** The report with its project, work order and every child list in one read (each embedded table keeps its own RLS). */
 export async function getReport(id: string): Promise<DsrReportDetail | null> {
   const { data, error } = await supabase.from('daily_site_reports')
-    .select(`${HEADER}, foreman:people!daily_site_reports_foreman_person_id_fkey(profile_id), work_orders(title, wo_number, currency, order_value), project:projects!daily_site_reports_project_id_fkey(id, name, project_manager_id, pm:profiles!projects_project_manager_id_fkey(full_name)), progress:dsr_progress_lines!dsr_progress_lines_report_id_fkey(id, position, work_order_line_id, sub_stage, quantity, unit, section_id), idle:dsr_idle_periods!dsr_idle_periods_report_id_fkey(id, position, minutes, reason_id), consumables:dsr_consumables!dsr_consumables_report_id_fkey(id, position, stock_item_id, quantity, unit, work_order_line_id), photos:dsr_photos!dsr_photos_report_id_fkey(id, kind, file_path, created_at, uploaded_by_id), events:dsr_events!dsr_events_report_id_fkey(id, action, actor_id, reason, at, actor:profiles!dsr_events_actor_id_fkey(full_name))`)
+    .select(`${HEADER}, foreman:people!daily_site_reports_foreman_person_id_fkey(profile_id), work_orders(title, wo_number, currency, order_value), project:projects!daily_site_reports_project_id_fkey(id, name, project_manager_id, pm:profiles!projects_project_manager_id_fkey(full_name)), progress:dsr_progress_lines!dsr_progress_lines_report_id_fkey(id, position, work_order_line_id, sub_stage, quantity, unit, section_id, description, reported_quantity, reported_unit, reported_at, origin, removed), idle:dsr_idle_periods!dsr_idle_periods_report_id_fkey(id, position, minutes, reason_id), consumables:dsr_consumables!dsr_consumables_report_id_fkey(id, position, stock_item_id, quantity, unit, work_order_line_id), photos:dsr_photos!dsr_photos_report_id_fkey(id, kind, file_path, created_at, uploaded_by_id), events:dsr_events!dsr_events_report_id_fkey(id, action, actor_id, reason, at, actor:profiles!dsr_events_actor_id_fkey(full_name))`)
     .eq('id', id)
     .order('position', { referencedTable: 'progress' }).order('position', { referencedTable: 'idle' }).order('position', { referencedTable: 'consumables' })
     .order('created_at', { referencedTable: 'photos' }).order('id', { referencedTable: 'photos' })
@@ -340,7 +365,14 @@ export async function saveDraft(input: DsrDraftInput): Promise<string> {
       ...(input.crewId !== undefined ? { crew_id: input.crewId } : {}),
       ...(input.personId !== undefined ? { person_id: input.personId } : {}),
       ...(input.areaId !== undefined ? { area_id: input.areaId } : {}),
-      progress: input.progress.map((l) => ({ work_order_line_id: l.workOrderLineId, sub_stage: l.subStage || null, quantity: l.quantity, ...(l.sectionId !== undefined ? { section_id: l.sectionId || null } : {}) })),
+      progress: input.progress.map((l) => ({
+        ...(l.id ? { id: l.id } : {}),
+        work_order_line_id: l.workOrderLineId || null,
+        sub_stage: l.subStage || null,
+        quantity: l.quantity || null,
+        ...(l.description !== undefined ? { description: l.description || null } : {}),
+        ...(l.sectionId !== undefined ? { section_id: l.sectionId || null } : {}),
+      })),
       idle: input.idle.map((l) => ({ minutes: l.minutes, reason_id: l.reasonId })),
       consumables: input.consumables.map((l) => ({ stock_item_id: l.stockItemId, quantity: l.quantity, ...(l.workOrderLineId ? { work_order_line_id: l.workOrderLineId } : {}) })),
     },

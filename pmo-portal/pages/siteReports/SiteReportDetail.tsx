@@ -27,7 +27,7 @@ import { useEffectiveRole } from '@/src/auth/impersonation';
 import { can } from '@/src/auth/policy';
 import { useWorkOrderSectionRollup } from '@/src/hooks/useWorkOrderSections';
 import {
-  useDailySiteReport, useDailySiteReportMutations, useDailySiteReportRevenue, useDsrLookups, useMySupervisedWorkOrders, useWorkOrderValidatedRevenue,
+  useDailySiteReport, useDailySiteReportMutations, useDailySiteReportRevenue, useDsrLineChanges, useDsrLookups, useMySupervisedWorkOrders, useWorkOrderValidatedRevenue,
 } from '@/src/hooks/useDailySiteReports';
 import { useDailyReportValidateRoles } from '@/src/hooks/useDailyReportValidateRoles';
 import { useBuiltInRoleName } from '@/src/hooks/useOrgRoleNames';
@@ -48,6 +48,9 @@ import { missingPartsFrom } from './emptyReport';
 import { useSiteReportDraft } from './useSiteReportDraft';
 import { dsrKeys } from '@/src/hooks/useDailySiteReports';
 import { SiteReportPhotos } from './SiteReportPhotos';
+import { SiteReportLines } from './SiteReportLines';
+import { PaperFormLink, SiteReportPaperForm } from './SiteReportPaperForm';
+import { lineLabel, lineLabelKey } from './lineLabel';
 import { SiteReportWho } from './SiteReportWho';
 import { SiteCheckpoints } from './SiteCheckpoints';
 import SiteReportPeopleHours from './SiteReportPeopleHours';
@@ -268,6 +271,7 @@ const SiteReportRecord: React.FC<{ detail: DsrReportDetail }> = ({ detail }) => 
   const otherReports = (sameDay.data?.rows ?? []).filter((o) => o.id !== report.id && !o.superseded_at && o.id !== report.supersedes_id && o.supersedes_id !== report.id);
   const lookups = useDsrLookups(report.work_order_id, report.id, { idle: editable || detail.idle.length > 0, weather: editable || Boolean(report.weather_id), items: false });
   const revenue = useDailySiteReportRevenue(report.id, seeRevenue);
+  const lineChanges = useDsrLineChanges(report.id, detail.progress.some((l) => Boolean(l.reported_at))).data ?? [];
   const woRevenue = useWorkOrderValidatedRevenue(report.work_order_id, seeWorkOrderRevenue);
   const m = useDailySiteReportMutations(report.project_id);
   const checkStock = mayValidate && detail.consumables.length > 0;
@@ -297,7 +301,8 @@ const SiteReportRecord: React.FC<{ detail: DsrReportDetail }> = ({ detail }) => 
     items: stockFacts.data.items,
     onHand: stockFacts.data.onHand,
     consumables: detail.consumables,
-    progress: detail.progress,
+    // A line without a contract item or a quantity has no default item to choose, and a removed line counts for nothing.
+    progress: detail.progress.filter((l): l is typeof l & { work_order_line_id: string } => l.work_order_line_id !== null && !l.removed),
   }) : null;
 
   const qc = useQueryClient();
@@ -333,6 +338,8 @@ const SiteReportRecord: React.FC<{ detail: DsrReportDetail }> = ({ detail }) => 
   const errors = validateSiteReportForm(form);
   const errText = (key: string) => {
     if (!showErrors || !errors[key]) return undefined;
+    if (errors[key] === 'long') return t('lines.tooLong', 'At most 500 characters');
+    if (key.endsWith('.description') && errors[key] === 'required') return t('lines.describe', 'Say what the work is');
     return errors[key] === 'required' ? t('form.required', 'Required') : errors[key] === 'minutes' ? t('form.minutes', '1 to 1440 minutes') : t('form.positive', 'More than 0, up to 3 decimals');
   };
 
@@ -376,7 +383,11 @@ const SiteReportRecord: React.FC<{ detail: DsrReportDetail }> = ({ detail }) => 
   const ratesReady = !revenue.isPending && !revenue.isError && revenue.data !== undefined;
   const rateByLine = new Map((revenue.data ?? []).map((r) => [r.line_id, r]));
   // Saved lines carry the server's rate (live for a draft, frozen once validated); the exact total is summed here.
-  const lineRevenue = dsrReportRevenue(detail.progress.map((l) => ({ quantity: l.quantity, rate: rateByLine.get(l.id)?.rate ?? null })));
+  const lineRevenue = dsrReportRevenue(detail.progress.map((l) => ({
+    quantity: l.quantity ?? 0,
+    // A line without a contract item, and a removed line, earn nothing and are not "without a rate".
+    rate: l.work_order_line_id === null || l.removed ? 0 : (rateByLine.get(l.id)?.rate ?? null),
+  })));
 
   const run = async (work: () => Promise<unknown>, success: string, recover?: (err: unknown) => Promise<boolean>) => {
     try { await work(); setConflict(null); toast(success, detail.workOrder?.label ?? '', 'success'); return true; } catch (err) {
@@ -547,17 +558,26 @@ const SiteReportRecord: React.FC<{ detail: DsrReportDetail }> = ({ detail }) => 
     ...(mayCorrect ? [{ key: 'correct', label: t('actions.correct', 'Correct'), variant: 'outline' as const, onSelect: () => { setDialogError(null); setDialog('correct'); } }] : []),
   ];
 
+  const savedIndex = (line: { id?: string }) => (line.id ? detail.progress.findIndex((l) => l.id === line.id) : -1);
   const progressRows: ProgressRow[] = form.progress.map((line, i) => {
-    const saved = detail.progress[i];
-    const rated = ratesReady && saved && saved.work_order_line_id === line.workOrderLineId ? lineRevenue.lines[i] : undefined;
+    const si = savedIndex(line);
+    const saved = si >= 0 ? detail.progress[si] : undefined;
+    const rated = ratesReady && saved && line.workOrderLineId !== '' && saved.work_order_line_id === line.workOrderLineId && !line.removed ? lineRevenue.lines[si] : undefined;
     const item = itemById.get(line.workOrderLineId);
     const sectionName = line.sectionId ? (sections.data?.find((sec) => sec.sectionId === line.sectionId)?.name ?? t('progress.section', 'Section')) : null;
+    const tag = lineLabel(lineChanges, line, report.author_id === userId);
+    const unit = saved?.unit ?? item?.unit ?? line.reportedUnit ?? '';
+    const reported = line.reportedQuantity != null && line.reportedQuantity !== '' && line.quantity !== '' && Number(line.reportedQuantity) !== Number(line.quantity)
+      ? t('lines.reportedWas', { defaultValue: 'Reported {{quantity}} {{unit}}', quantity: Number(line.reportedQuantity), unit }).trim() : null;
+    const name = line.workOrderLineId
+      ? (item?.description ?? '—')
+      : ((line.description ?? '').trim() ? `“${(line.description ?? '').trim()}”` : '—');
     return {
       key: String(i),
       code: item?.item_code ?? '—',
-      name: `${item?.description ?? '—'}${line.subStage ? ` · ${line.subStage}` : ''}${sectionName ? ` · ${sectionName}` : ''}`,
-      quantity: line.quantity,
-      unit: saved?.unit ?? item?.unit ?? '',
+      name: [`${name}${line.subStage ? ` · ${line.subStage}` : ''}${sectionName ? ` · ${sectionName}` : ''}`, reported, tag.key ? t(lineLabelKey(tag.key), tag.fallback) : (line.removed ? t('lines.removed', 'Removed') : null)].filter(Boolean).join(' · '),
+      quantity: line.quantity === '' ? '—' : line.quantity,
+      unit,
       amount: rated ? (rated.unrated ? null : money(rated.amount as string)) : undefined,
     };
   });
@@ -731,7 +751,9 @@ const SiteReportRecord: React.FC<{ detail: DsrReportDetail }> = ({ detail }) => 
             <Button variant="ghost" size="sm" {...itemNameRetry.button}>{t('common:ui.listState.retry', 'Retry')}</Button>
           </p>
         )}
+        <div className={editable ? 'grid items-start gap-[var(--space-section)] lg:grid-cols-[minmax(0,1fr)_minmax(16rem,22rem)]' : undefined}>
         <RecordSection title={t('progress.title', 'Progress')} data-testid="dsr-progress">
+          {editable && <div className="lg:hidden"><PaperFormLink photos={detail.photos} reportId={report.id} report={report} /></div>}
           {seeRevenue && ratesReady && lineRevenue.unratedCount > 0 && (
             <p className="text-foreground">{t('progress.unrated', { defaultValue: '{{count}} lines without a rate', count: lineRevenue.unratedCount })}</p>
           )}
@@ -743,49 +765,42 @@ const SiteReportRecord: React.FC<{ detail: DsrReportDetail }> = ({ detail }) => 
                 : t('progress.noItems', 'This work order has no items yet. Ask the project manager.')}
             </p>
           )}
-          {editable && form.progress.length > 0 && <ul className="space-y-3">
-            {form.progress.map((line, i) => {
-              const saved = detail.progress[i];
-              const rated = ratesReady && saved && saved.work_order_line_id === line.workOrderLineId ? lineRevenue.lines[i] : undefined;
-              const item = itemById.get(line.workOrderLineId);
-              const unit = item?.unit || (saved && saved.work_order_line_id === line.workOrderLineId ? saved.unit : undefined);
-              const hasSection = (sections.data ?? []).some(s => s.sectionId) || Boolean(line.sectionId);
-              return (
-                <li key={i} className={`grid grid-cols-[minmax(0,1fr)] gap-2 sm:items-end ${hasSection ? 'sm:grid-cols-[minmax(0,2fr)_minmax(0,1fr)_minmax(0,1fr)_minmax(0,1fr)_auto]' : 'sm:grid-cols-[minmax(0,2fr)_minmax(0,1fr)_minmax(0,1fr)_auto]'}`}>
-                  {editable ? (
-                    <>
-                      <ContractItemPicker scope={itemScope} workOrderId={workOrderId} kind="progress"
-                        label={t('progress.item', 'Contract item')} placeholder={t('progress.pickItem', 'Choose an item')}
-                        value={line.workOrderLineId} selected={item} loadingName={loadingItemName} disabled={!canReadItems}
-                        error={errText(`progress.${i}.item`)}
-                        onChange={(pickedItem) => {
-                          rememberItem(pickedItem);
-                          update({ progress: form.progress.map((p, j) => j === i ? { ...p, workOrderLineId: pickedItem?.id ?? '' } : p) });
-                        }} />
-                      {hasSection && <SelectField label={t('progress.section', 'Section')} value={line.sectionId ?? ''}
-                        onChange={(v) => update({ progress: form.progress.map((p, j) => j === i ? { ...p, sectionId: v } : p) })}
-                        options={[{ value: '', label: t('progress.outsideSections', 'Outside sections') },
-                          ...(sections.data ?? []).filter(s => s.sectionId && (!s.archivedAt || s.sectionId === line.sectionId))
-                            .map(s => ({ value: s.sectionId as string, label: `${s.code} · ${s.name}` }))]} />}
-                      {/* A hand-priced line has no stages: a sub-stage there removes its rate (dsr_line_rate). Kept when a draft already holds one. */}
-                      {(item?.catalogue_item_id || line.subStage)
-                        ? <TextField label={t('progress.stage', 'Sub-stage')} value={line.subStage}
-                          onChange={(v) => update({ progress: form.progress.map((p, j) => (j === i ? { ...p, subStage: v } : p)) })} />
-                        : <span aria-hidden />}
-                      <TextField label={`${t('progress.quantity', 'Quantity done')}${unit ? ` (${unit})` : ''}`} inputMode="decimal" value={line.quantity} error={errText(`progress.${i}.quantity`)}
-                        onChange={(v) => update({ progress: form.progress.map((p, j) => (j === i ? { ...p, quantity: v } : p)) })} />
-                      <Button variant="ghost" onClick={() => update({ progress: form.progress.filter((_, j) => j !== i) })}>{t('form.remove', 'Remove')}</Button>
-                    </>
-                  ) : null}
-                  {editable && seeRevenue && rated && (
-                    <span className="tabular-nums text-foreground sm:text-right" data-testid="dsr-line-amount">
-                      {rated.unrated ? <StatusPill variant="warn">{t('progress.noRate', 'No rate')}</StatusPill> : money(rated.amount as string)}
-                    </span>
-                  )}
-                </li>
-              );
-            })}
-          </ul>}
+          {editable && (
+            <SiteReportLines
+              lines={form.progress}
+              onChange={(progress) => update({ progress })}
+              errors={errors}
+              errorText={(k) => errText(k)}
+              itemById={itemById}
+              savedUnit={(l) => { const i = savedIndex(l); return i >= 0 ? detail.progress[i].unit ?? undefined : undefined; }}
+              sections={(sections.data ?? []).filter((s2) => s2.sectionId && (!s2.archivedAt || form.progress.some((l) => l.sectionId === s2.sectionId)))
+                .map((s2) => ({ value: s2.sectionId as string, label: `${s2.code} · ${s2.name}` }))}
+              hasSections={(sections.data ?? []).some((s2) => s2.sectionId) || form.progress.some((l) => Boolean(l.sectionId))}
+              lineChanges={lineChanges}
+              viewerIsAuthor={report.author_id === userId}
+              noItems={firstItems?.length === 0}
+              renderItemPicker={(i, line) => (
+                <ContractItemPicker scope={itemScope} workOrderId={workOrderId} kind="progress"
+                  label={t('progress.item', 'Contract item')} placeholder={t('progress.pickItem', 'Choose an item')}
+                  value={line.workOrderLineId} selected={itemById.get(line.workOrderLineId)} loadingName={loadingItemName} disabled={!canReadItems}
+                  error={errText(`progress.${i}.item`)}
+                  onChange={(pickedItem) => {
+                    rememberItem(pickedItem);
+                    update({ progress: form.progress.map((p, j) => j === i ? { ...p, workOrderLineId: pickedItem?.id ?? '' } : p) });
+                  }} />
+              )}
+              amountNode={(i, line) => {
+                const si = savedIndex(line);
+                const saved = si >= 0 ? detail.progress[si] : undefined;
+                const rated = ratesReady && saved && line.workOrderLineId !== '' && saved.work_order_line_id === line.workOrderLineId && !line.removed ? lineRevenue.lines[si] : undefined;
+                return seeRevenue && rated ? (
+                  <span className="tabular-nums text-foreground" data-testid="dsr-line-amount">
+                    {rated.unrated ? <StatusPill variant="warn">{t('progress.noRate', 'No rate')}</StatusPill> : money(rated.amount as string)}
+                  </span>
+                ) : null;
+              }}
+            />
+          )}
           {!editable && form.progress.length > 0 && (
             <DataTable
               tableId="site-report-progress"
@@ -799,12 +814,9 @@ const SiteReportRecord: React.FC<{ detail: DsrReportDetail }> = ({ detail }) => 
               columns={progressColumns}
             />
           )}
-          {editable && (
-            <Button variant="outline" className="mt-3" onClick={() => update({ progress: [...form.progress, { workOrderLineId: '', subStage: '', quantity: '' }] })}>
-              {t('progress.add', 'Add progress')}
-            </Button>
-          )}
         </RecordSection>
+        {editable && <SiteReportPaperForm photos={detail.photos} reportId={report.id} report={report} className="hidden lg:block" />}
+        </div>
 
         <SiteReportWho form={form} editable={editable} onChange={update} />
 

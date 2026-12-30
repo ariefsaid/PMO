@@ -502,5 +502,41 @@
       "idle": "waktu menganggur",
       "consumables": "bahan habis pakai"
     }
+  },
+  "lines": {
+    "newLine": "Baris baru",
+    "noQuantity": "Tanpa jumlah",
+    "change": "Ubah",
+    "delete": "Hapus baris",
+    "done": "Selesai",
+    "restore": "Pulihkan",
+    "removed": "Dihapus",
+    "work": "Pekerjaan",
+    "describe": "Tulis pekerjaannya",
+    "tooLong": "Paling banyak 500 karakter",
+    "quantityOptional": "Jumlah dikerjakan (opsional)",
+    "activityHelp": "Tanpa jumlah, baris ini tercatat sebagai kegiatan dan tidak menghasilkan pendapatan.",
+    "writeWork": "Tulis pekerjaan tanpa item",
+    "reportedWas": "Dilaporkan {{quantity}} {{unit}}",
+    "lockedByChecker": "Dihapus oleh pengecek",
+    "removedByYou": "Dihapus oleh Anda",
+    "removedByAuthor": "Dihapus oleh penulis",
+    "removedByChecker": "Dihapus oleh pengecek",
+    "addedByChecker": "Ditambah oleh pengecek",
+    "itemChosenByChecker": "Item dipilih oleh pengecek",
+    "changedByChecker": "Diubah oleh pengecek",
+    "changedByAuthor": "Diubah oleh penulis",
+    "sheetTitle": "Baris progres"
+  },
+  "paper": {
+    "title": "Formulir kertas",
+    "enlarge": "Perbesar",
+    "alt": "Foto formulir kertas",
+    "error": "Foto tidak bisa dibuka.",
+    "loading": "Memuat foto…",
+    "needed": "Foto wajib ada sebelum laporan dikirim",
+    "add": "Tambah foto formulir kertas",
+    "view": "Lihat formulir kertas",
+    "uploadFailed": "Foto tidak dapat ditambahkan."
   }
 }

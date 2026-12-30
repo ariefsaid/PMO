@@ -13,6 +13,7 @@ export const dsrKeys = {
   list: (orgId: string | undefined, filter: DsrListFilter, page: number) => [...root(orgId), 'list', filter, page] as const,
   detail: (orgId: string | undefined, id: string | undefined) => [...root(orgId), 'detail', id] as const,
   revenue: (orgId: string | undefined, id: string | undefined) => [...root(orgId), 'revenue', id] as const,
+  lineChanges: (orgId: string | undefined, id: string | undefined) => [...root(orgId), 'line-changes', id] as const,
   queue: (orgId: string | undefined) => [...root(orgId), 'queue'] as const,
   lookups: (orgId: string | undefined, name: string, ...rest: (string | null | undefined)[]) => [...root(orgId), 'lookup', name, ...rest] as const,
 };
@@ -49,6 +50,12 @@ export function useDailySiteReportStatusCounts(
 export function useDailySiteReport(id: string | undefined) {
   const orgId = useOrg();
   return useQuery({ ...siteReportQuery(orgId, id), enabled: Boolean(orgId && id) });
+}
+
+/** The history of the report's lines. Asked for only when a line of the report was sent before. */
+export function useDsrLineChanges(id: string | undefined, enabled: boolean) {
+  const orgId = useOrg();
+  return useQuery({ queryKey: dsrKeys.lineChanges(orgId, id), queryFn: () => repo().lineChanges(id as string), enabled: Boolean(orgId && id) && enabled });
 }
 
 /** Rates and amounts: only asked for when the viewer may see them (the RPC refuses the rest). */

@@ -502,5 +502,41 @@
       "idle": "idle time",
       "consumables": "consumables"
     }
+  },
+  "lines": {
+    "newLine": "New line",
+    "noQuantity": "No quantity",
+    "change": "Change",
+    "delete": "Delete line",
+    "done": "Done",
+    "restore": "Restore",
+    "removed": "Removed",
+    "work": "Work",
+    "describe": "Say what the work is",
+    "tooLong": "At most 500 characters",
+    "quantityOptional": "Quantity done (optional)",
+    "activityHelp": "Without a quantity, this line is recorded as an activity and earns no revenue.",
+    "writeWork": "Write work without an item",
+    "reportedWas": "Reported {{quantity}} {{unit}}",
+    "lockedByChecker": "Removed by the checker",
+    "removedByYou": "Removed by you",
+    "removedByAuthor": "Removed by author",
+    "removedByChecker": "Removed by checker",
+    "addedByChecker": "Added by checker",
+    "itemChosenByChecker": "Item chosen by checker",
+    "changedByChecker": "Changed by checker",
+    "changedByAuthor": "Changed by author",
+    "sheetTitle": "Progress line"
+  },
+  "paper": {
+    "title": "Paper form",
+    "enlarge": "Enlarge",
+    "alt": "Photo of the paper form",
+    "error": "The photo could not be opened.",
+    "loading": "Loading the photo…",
+    "needed": "A photo is needed before the report is sent",
+    "add": "Add a photo of the paper form",
+    "view": "View paper form",
+    "uploadFailed": "The photo could not be added."
   }
 }

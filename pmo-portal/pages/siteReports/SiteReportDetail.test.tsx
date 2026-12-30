@@ -35,6 +35,8 @@ function makeI18n(lng: 'en' | 'id') {
 
 /** #1522 site report record page: what each role is offered, and what the day shows (AC-DSR-004/005/008/011/013). */
 const h = vi.hoisted(() => ({
+  lineChanges: [] as unknown[],
+  photoUrl: vi.fn(),
   detail: null as unknown,
   sameDay: [] as unknown[],
   detailPending: false,
@@ -88,6 +90,7 @@ vi.mock('@/src/hooks/useDailySiteReports', () => ({
     });
     return { data: h.observeDetailCache ? cached.data ?? h.detail : h.detail, isPending: h.detailPending, isError: h.detailError, refetch: vi.fn() };
   },
+  useDsrLineChanges: (_id: string, enabled: boolean) => ({ data: enabled ? h.lineChanges : undefined }),
   useDailySiteReportRevenue: (_id: string, enabled: boolean) => ({ data: enabled ? h.revenue : undefined, isPending: h.revenuePending, isError: h.revenueError, refetch: h.retryRevenue }),
   useWorkOrderValidatedRevenue: (_id: string, enabled: boolean) => ({ data: enabled ? 140 : undefined }),
   useDsrLookups: (_workOrderId: string, reportId: string, need: { items: boolean }) => {
@@ -129,7 +132,7 @@ vi.mock('@/src/lib/repositories', () => ({ repositories: { stock: { master: {
   },
   listUnits: async () => [{ id: 'u1', code: 'm' }],
 } }, dailySiteReport: {
-  photoUrl: vi.fn(), get: (id: string) => h.getReport(id),
+  photoUrl: (path: string) => h.photoUrl(path), get: (id: string) => h.getReport(id), lineChanges: async () => h.lineChanges,
   list: async () => ({ rows: h.sameDay, hasMore: false }),
   searchContractItems: (input: { workOrderId: string; query: string; offset: number }) => h.searchItems(input),
   getContractItems: (workOrderId: string, ids: readonly string[]) => h.getItems(workOrderId, ids),
@@ -191,6 +194,7 @@ const chooseReportAction = async (label: string) => {
 };
 
 beforeEach(() => {
+  h.lineChanges = []; h.photoUrl.mockReset(); h.photoUrl.mockResolvedValue('https://files.example/form.jpg');
   h.observeDetailCache = false;
   h.detailPending = false; h.detailError = false; h.settingsStrict = []; h.pageReads.clear(); h.hoursReads = []; h.dayHoursReads = [];
   h.sameDay = []; h.revenuePending = false; h.revenueError = false; h.builtInRoleKey = null; h.supervisedWos = []; h.qsRevenue = true;
@@ -316,6 +320,7 @@ describe('site report record — walk fixes', () => {
     h.m.save.mutateAsync.mockResolvedValue('r1');
     renderPage();
     const progress = within(screen.getByTestId('dsr-progress'));
+    await userEvent.click(progress.getByRole('button', { name: 'Change' }));
     const picker = progress.getByRole('combobox', { name: 'Contract item' });
     const user = userEvent.setup();
     await user.click(picker);
@@ -346,6 +351,7 @@ describe('site report record — walk fixes', () => {
     h.getItems.mockRejectedValueOnce(new Error('offline')).mockResolvedValueOnce([ITEMS[0]]);
     renderPage();
     const progress = within(screen.getByTestId('dsr-progress'));
+    await userEvent.click(progress.getByRole('button', { name: 'Change' }));
     const picker = progress.getByRole('combobox', { name: 'Contract item' });
     const failure = await screen.findByText('Saved contract items could not be loaded.', { selector: '[role="alert"]' }, { timeout: 10_000 });
     expect(picker).toHaveTextContent('Contract item unavailable');
@@ -444,7 +450,11 @@ describe('site report record', () => {
     h.detail = make('draft');
     renderPage();
     // two progress lines: W-1 (catalogue item) offers the field, X-9 (priced by hand) does not
+    const changes = await screen.findAllByRole('button', { name: 'Change' });
+    await userEvent.click(changes[0]);
     expect(await screen.findAllByLabelText('Sub-stage')).toHaveLength(1);
+    await userEvent.click(changes[1]);
+    expect(screen.queryAllByLabelText('Sub-stage')).toHaveLength(0);
   });
 
   it('AC-DSR-005 the author is never offered Validate, even as Admin', () => {
@@ -698,7 +708,7 @@ describe('site report record', () => {
   it('a draft with an invalid quantity is not saved', async () => {
     h.detail = make('draft');
     renderPage();
-    const qty = screen.getAllByLabelText(/Quantity/)[0];
+    const qty = await quantityField();
     await userEvent.clear(qty);
     await userEvent.type(qty, '0');
     await chooseReportAction('Save draft');
@@ -858,6 +868,7 @@ it('JOB-PC6 the field recorder selects the section when recording progress', asy
   h.detail = make('draft');
   const user = userEvent.setup();
   renderPage();
+  await user.click(screen.getAllByRole('button', { name: 'Change' })[0]);
   const sections = screen.getAllByLabelText('Section');
   await user.selectOptions(sections[0], 'section-a');
   expect(sections[0]).toHaveValue('section-a');
@@ -887,11 +898,21 @@ const withQuantity = (status: string, q: number, extra: Partial<DsrReportDetail[
   const base = make(status, extra);
   return { ...base, progress: base.progress.map((p, i) => (i === 0 ? { ...p, quantity: q } : p)) };
 };
+/** The first line's quantity field. The lines show as summary rows, so the first one is opened when its fields are not on the screen. */
+const quantityField = async (name: RegExp = /Quantity/) => {
+  if (screen.queryAllByLabelText(name).length === 0) {
+    const open = screen.queryAllByRole('button', { name: /^(Change|Ubah)$/ });
+    if (open[0]) await userEvent.click(open[0]);
+  }
+  return screen.getAllByLabelText(name)[0];
+};
 const stale = () => Object.assign(new Error('DSR_STALE: the report changed since it was read'), { code: 'DS002' });
 
 
 describe('#3570 interruption and failed saves on the report form', () => {
   const editQuantity = async (value: string) => {
+    // The lines show as summary rows: the first one is opened for editing.
+    if (screen.queryAllByLabelText(/Quantity/).length === 0) await userEvent.click(screen.getAllByRole('button', { name: 'Change' })[0]);
     const qty = screen.getAllByLabelText(/Quantity/)[0];
     await userEvent.clear(qty);
     await userEvent.type(qty, value);
@@ -916,7 +937,7 @@ describe('#3570 interruption and failed saves on the report form', () => {
     await editQuantity('12');
     await chooseReportAction('Save draft');
     expect(await screen.findByTestId('dsr-save-failed')).toHaveTextContent('Not saved. Your changes are kept on this device.');
-    expect(screen.getAllByLabelText(/Quantity/)[0]).toHaveValue('12');
+    expect(await quantityField()).toHaveValue('12');
     await userEvent.click(within(screen.getByTestId('dsr-save-failed')).getByRole('button', { name: 'Try again' }));
     expect(h.m.save.mutateAsync).toHaveBeenCalledTimes(2);
     expect(screen.queryByTestId('dsr-save-failed')).toBeNull();
@@ -935,7 +956,7 @@ describe('#3570 interruption and failed saves on the report form', () => {
     const onLine = vi.spyOn(window.navigator, 'onLine', 'get').mockReturnValue(false);
     try {
       renderPage(lng);
-      const qty = screen.getAllByLabelText(label.quantity)[0];
+      const qty = await quantityField(label.quantity);
       await userEvent.clear(qty);
       await userEvent.type(qty, '12');
       expect(screen.queryByTestId('dsr-offline')).toBeNull();
@@ -957,7 +978,7 @@ describe('#3570 interruption and failed saves on the report form', () => {
     await editQuantity('13');
     first.unmount();
     renderPage();
-    expect(screen.getAllByLabelText(/Quantity/)[0]).toHaveValue('13');
+    expect(await quantityField()).toHaveValue('13');
     expect(screen.getByTestId('dsr-restored')).toHaveTextContent('restored on this device');
     expect(screen.queryByTestId('dsr-author-needs-photo')).toBeNull();
   });
@@ -988,7 +1009,7 @@ describe('#3570 interruption and failed saves on the report form', () => {
     h.m.submit.mutateAsync.mockResolvedValue('r1');
 
     renderPage();
-    expect(screen.getAllByLabelText(/Quantity/)[0]).toHaveValue('12');
+    expect(await quantityField()).toHaveValue('12');
     await userEvent.click(screen.getByRole('button', { name: 'Submit' }));
 
     await waitFor(() => expect(h.m.submit.mutateAsync).toHaveBeenCalledWith('r1'));
@@ -1005,7 +1026,7 @@ describe('#3570 interruption and failed saves on the report form', () => {
     await editQuantity('14');
     await userEvent.click(screen.getByRole('button', { name: 'Discard changes' }));
     await userEvent.click(within(await screen.findByRole('alertdialog')).getByRole('button', { name: 'Discard' }));
-    expect(screen.getAllByLabelText(/Quantity/)[0]).toHaveValue('10');
+    expect(await quantityField()).toHaveValue('10');
     expect(window.localStorage.getItem('pmo:dsr:v1:draft:o1:eng:r1')).toBeNull();
     expect(window.localStorage.getItem('pmo:dsr:v1:draft:o1:eng:other-report')).toBe('keep');
   });
@@ -1055,14 +1076,15 @@ describe('#3570 interruption and failed saves on the report form', () => {
     expect(h.m.submit.mutateAsync).toHaveBeenCalledWith('r1');
     expect(h.getReport).toHaveBeenCalledTimes(2);
     expect(screen.getByTestId('dsr-status')).toHaveAttribute('data-status', 'draft');
+    await quantityField();
     await waitFor(() => expect(screen.getAllByLabelText(/Quantity/)[0]).toHaveValue('15'));
   });
 
-  it('#3904 a report already on the screen stays there when a later read of it fails, and the error page is only for a report never read', () => {
+  it('#3904 a report already on the screen stays there when a later read of it fails, and the error page is only for a report never read', async () => {
     h.detail = make('draft');
     h.detailError = true;
     const first = renderPage();
-    expect(screen.getAllByLabelText(/Quantity/)[0]).toHaveValue('10');
+    expect(await quantityField()).toHaveValue('10');
     expect(screen.queryByText('This report could not be loaded.')).toBeNull();
     first.unmount();
     h.detail = undefined;
@@ -1157,7 +1179,7 @@ describe('#3570 interruption and failed saves on the report form', () => {
     await chooseReportAction('Save draft');
     const box = await screen.findByTestId('dsr-conflict');
     expect(box).toHaveTextContent('Different in the saved version: progress');
-    expect(screen.getAllByLabelText(/Quantity/)[0]).toHaveValue('12');
+    expect(await quantityField()).toHaveValue('12');
     expect(window.localStorage.getItem('pmo:dsr:v1:draft:o1:eng:r1')).not.toBeNull();
     expect(window.localStorage.getItem('pmo:dsr:v1:draft:o1:eng:other-report')).toBe('keep');
     expect(h.m.save.mutateAsync.mock.calls[0][0]).toMatchObject({ expectedRevision: '2026-03-10T10:00:00Z' });
@@ -1271,7 +1293,7 @@ describe('#3570 interruption and failed saves on the report form', () => {
     expect(await screen.findByTestId('dsr-conflict')).toHaveTextContent('progress');
     expect(h.m.save.mutateAsync).toHaveBeenCalledTimes(1);
     expect(window.localStorage.getItem(KEY)).not.toBeNull();
-    expect(screen.getAllByLabelText(/Quantity/)[0]).toHaveValue('12');
+    expect(await quantityField()).toHaveValue('12');
     // Keeping mine writes once, from the revision just read.
     await userEvent.click(screen.getByTestId('dsr-conflict-keep'));
     h.getReport.mockResolvedValue(withQuantity('draft', 12, { updated_at: '2026-03-10T12:00:00Z' }));
@@ -1383,5 +1405,61 @@ describe('SiteReportDetail record header', () => {
     h.detail = make('submitted'); h.userId = 'fin'; h.realRole = 'Finance';
     renderPage();
     expect(within(screen.getByTestId('record-header')).queryByTestId('record-header-hidden-line')).toBeNull();
+  });
+});
+
+
+describe('second story of the daily sales epic, part (a): lines', () => {
+  const sentLine = { id: 'pl1', position: 1, work_order_line_id: 'l1', sub_stage: null, quantity: 10, unit: 'm', reported_quantity: 12, reported_unit: 'm', reported_at: '2026-03-10T08:00:00Z', origin: 'author' as const, removed: false };
+
+  it('REQ-17 a returned report shows what was reported, what stands now and who changed the line last', async () => {
+    const detail = make('returned');
+    h.detail = { ...detail, progress: [sentLine, detail.progress[1]!] };
+    h.lineChanges = [{ id: 'c1', line_id: 'pl1', field: 'quantity', party: 'author', round: 1, old_value: 12, new_value: 10, changed_by: 'eng', changed_at: '2026-03-10T09:00:00Z' }];
+    renderPage();
+    expect(await screen.findByTestId('dsr-line-label-0')).toHaveTextContent('Changed by author');
+    expect(screen.getByText(/Reported 12/)).toBeInTheDocument();
+  });
+
+  it('REQ-07 a draft with an activity line saves it with its words, its id and no quantity', async () => {
+    const detail = make('draft');
+    h.detail = { ...detail, progress: [detail.progress[0]!, { id: 'pl9', position: 2, work_order_line_id: null, sub_stage: null, quantity: null, unit: null, description: 'Help unload material' }] };
+    h.m.save.mutateAsync.mockResolvedValue('r1');
+    renderPage();
+    expect(await screen.findByText('“Help unload material”')).toBeInTheDocument();
+    expect(screen.getByText('No quantity')).toBeInTheDocument();
+    await chooseReportAction('Save draft');
+    expect(h.m.save.mutateAsync).toHaveBeenCalledWith(expect.objectContaining({
+      progress: [expect.objectContaining({ id: 'pl1', workOrderLineId: 'l1' }), { id: 'pl9', subStage: null, description: 'Help unload material' }],
+    }));
+  });
+
+  it('a line with no contract item and no description is named before the save', async () => {
+    h.detail = make('draft');
+    renderPage();
+    await userEvent.click(screen.getByRole('button', { name: 'Write work without an item' }));
+    await chooseReportAction('Save draft');
+    expect(h.m.save.mutateAsync).not.toHaveBeenCalled();
+    expect(await screen.findByText('Say what the work is')).toBeInTheDocument();
+  });
+
+  it('the paper form shows beside the lines while the report is being written, and a missing photo is said', async () => {
+    h.detail = make('draft');
+    renderPage();
+    expect(await screen.findByAltText('Photo of the paper form')).toHaveAttribute('src', 'https://files.example/form.jpg');
+    expect(h.photoUrl).toHaveBeenCalledWith('o1/r1/x/form.jpg');
+  });
+
+  it('with no paper-form photo the panel says one is needed before the report is sent', async () => {
+    h.detail = { ...make('draft'), photos: [] };
+    renderPage();
+    expect(await screen.findByTestId('dsr-paper-form-empty')).toHaveTextContent('A photo is needed before the report is sent');
+    expect(h.photoUrl).not.toHaveBeenCalled();
+  });
+
+  it('a validated report reads no line history when no line was sent before', () => {
+    h.detail = make('validated');
+    renderPage();
+    expect(screen.queryByTestId('dsr-paper-form')).toBeNull();
   });
 });
