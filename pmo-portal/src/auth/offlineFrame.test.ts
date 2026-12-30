@@ -2,7 +2,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { onlineManager } from '@tanstack/react-query';
 import { offlineFrame } from './offlineFrame';
-import { SIGNED_OUT_KEY } from './pendingSignOut';
+import { SIGNED_OUT_KEY } from './signedOutGate';
 
 const URL_ = 'https://x.supabase.co';
 const setOnline = (on: boolean) => vi.spyOn(window.navigator, 'onLine', 'get').mockReturnValue(on);

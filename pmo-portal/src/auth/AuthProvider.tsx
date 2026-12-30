@@ -5,16 +5,14 @@ import { trackAuthLogoutSucceeded } from '@/src/lib/analytics';
 import { queryClient } from '@/src/lib/queryClient';
 import { invalidateOrgReads } from '@/src/lib/db/orgSettingsBatch';
 import { purgeNonBuildCaches } from '@/src/lib/pwa';
-import { signedOutGate } from './signedOutGate';
+import { pendingSignOut, SIGNED_OUT_KEY, signedOutGate } from './signedOutGate';
 import { AuthContext, type Profile } from './AuthContext';
 import { dropEarlyShellBootstrap, earlyShellBootstrap, readShellBootstrap, seedShellQueries, type ShellBootstrap } from '@/src/lib/db/shellBootstrap';
 import { startEarlyRouteRead } from '@/src/lib/earlyRouteRead';
 import type { OrgLocaleDefaultsRow } from '@/src/lib/repositories';
 import { authStorageKey } from './authStorageKey';
 import { LAST_PROFILE_MAX_AGE_MS, lastKnownProfile } from './lastKnownProfile';
-import { hasConnection, isDeviceOnline, offlineFrame } from './offlineFrame';
-import { pendingSignOut, SIGNED_OUT_KEY } from './pendingSignOut';
-import { SERVER_CHECK_MS, serverAnswers } from './serverProbe';
+import { hasConnection, isDeviceOnline, offlineFrame, SERVER_CHECK_MS, serverAnswers } from './offlineFrame';
 import { clearAllFormDrafts } from '@/src/lib/formDraft/store';
 
 type ProfileErrorKind = 'not_provisioned' | 'load_error';
