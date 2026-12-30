@@ -36,6 +36,9 @@ function makeI18n(lng: 'en' | 'id') {
 /** #1522 site report record page: what each role is offered, and what the day shows (AC-DSR-004/005/008/011/013). */
 const h = vi.hoisted(() => ({
   lineChanges: [] as unknown[],
+  columns: [] as unknown[],
+  columnsFail: false,
+  refetchColumns: vi.fn(),
   photoUrl: vi.fn(),
   detail: null as unknown,
   sameDay: [] as unknown[],
@@ -142,6 +145,7 @@ vi.mock('@/src/hooks/useProfileNames', () => ({ useProfileNames: () => (h.pageRe
 vi.mock('@/src/hooks/useDailyReportValidateRoles', () => ({ useDailyReportValidateRoles: () => (h.pageReads.add('validateRoles'), { data: [] }) }));
 vi.mock('@/src/auth/impersonation', () => ({ useEffectiveRole: () => ({ realRole: h.realRole, effectiveRole: h.realRole }) }));
 
+vi.mock('@/src/hooks/useLineColumns', () => ({ useLineColumns: () => ({ data: h.columnsFail ? undefined : h.columns, isError: h.columnsFail, refetch: h.refetchColumns }) }));
 vi.mock('@/src/hooks/useOrgSwitch', () => ({ useOrgSwitch: (name: string) => (h.pageReads.add(name), { data: h.qsRevenue }) }));
 vi.mock('@/src/hooks/useDsrStockIssue', async (importOriginal) => ({
   ...await importOriginal<typeof import('@/src/hooks/useDsrStockIssue')>(),
@@ -194,7 +198,7 @@ const chooseReportAction = async (label: string) => {
 };
 
 beforeEach(() => {
-  h.lineChanges = []; h.photoUrl.mockReset(); h.photoUrl.mockResolvedValue('https://files.example/form.jpg');
+  h.lineChanges = []; h.columns = []; h.columnsFail = false; h.refetchColumns.mockReset(); h.photoUrl.mockReset(); h.photoUrl.mockResolvedValue('https://files.example/form.jpg');
   h.observeDetailCache = false;
   h.detailPending = false; h.detailError = false; h.settingsStrict = []; h.pageReads.clear(); h.hoursReads = []; h.dayHoursReads = [];
   h.sameDay = []; h.revenuePending = false; h.revenueError = false; h.builtInRoleKey = null; h.supervisedWos = []; h.qsRevenue = true;
@@ -483,6 +487,49 @@ describe('site report record', () => {
     expect(h.getItems).toHaveBeenCalledWith('w1', ['l1', 'l2']);
     expect(h.searchItems).not.toHaveBeenCalled();
     expect(h.allItemsRead).not.toHaveBeenCalled();
+  });
+
+  const withFields = () => {
+    const d = make('submitted');
+    d.progress = [
+      { id: 'pl1', position: 1, work_order_line_id: 'l1', sub_stage: null, quantity: 10, unit: 'm', sub_area: 'Bengkel B', scope_of_work: 'Pemasangan', remark: 'Hujan siang', extra: { c1: 6, c2: 'Butt', c9: 'gone' } },
+      { id: 'pl2', position: 2, work_order_line_id: 'l2', sub_stage: null, quantity: 2, unit: 'ea' },
+    ];
+    h.detail = d; h.userId = 'fin'; h.realRole = 'Finance';
+    h.columns = [
+      { id: 'c1', label: 'Weld diameter (inch)', kind: 'number', options: null, sort_order: 1, archived_at: null },
+      { id: 'c2', label: 'Joint type', kind: 'choice', options: ['Butt'], sort_order: 2, archived_at: '2026-03-01T00:00:00Z' },
+      { id: 'c3', label: 'Heat number', kind: 'text', options: null, sort_order: 3, archived_at: null },
+    ];
+  };
+
+  it('REQ-10 REQ-11 whoever reads the report sees the fields in one small line under the work name, and the note on its own line', async () => {
+    withFields(); renderPage();
+    const table = within(screen.getByTestId('dsr-progress')).getByRole('table');
+    await within(table).findByRole('cell', { name: /^Weld/ });
+    expect(screen.getByTestId('dsr-line-summary-0')).toHaveTextContent('Bengkel B · Pemasangan · Weld diameter 6 inch · Joint type Butt');
+    expect(screen.getByTestId('dsr-line-note-0')).toHaveTextContent('Hujan siang');
+    // no column of its own, so the amount, quantity and unit stay in view
+    for (const name of ['Sub area', 'Scope of work', 'Line note', 'Weld diameter (inch)', 'Joint type']) expect(within(table).queryByRole('columnheader', { name })).toBeNull();
+    for (const name of ['Name', 'Quantity done', 'Unit', 'Amount']) expect(within(table).getByRole('columnheader', { name })).toBeInTheDocument();
+    // a line without a value shows no summary line
+    expect(screen.queryByTestId('dsr-line-summary-1')).toBeNull();
+  });
+
+  it('the stage and the section sit in the small line, not in the name', async () => {
+    withFields();
+    (h.detail as DsrReportDetail).progress[0] = { ...(h.detail as DsrReportDetail).progress[0], sub_stage: 'Welding 60%', section_id: 'section-a' };
+    renderPage();
+    const table = within(screen.getByTestId('dsr-progress')).getByRole('table');
+    await within(table).findByRole('cell', { name: /^Weld/ });
+    expect(screen.getByTestId('dsr-line-summary-0')).toHaveTextContent('Welding 60% · Front A · Bengkel B');
+  });
+
+  it('the same line reads in Indonesian with the organisation\'s own column names unchanged', async () => {
+    withFields(); renderPage('id');
+    const table = within(screen.getByTestId('dsr-progress')).getByRole('table');
+    await within(table).findByRole('cell', { name: /^Weld/ });
+    expect(screen.getByTestId('dsr-line-summary-0')).toHaveTextContent('Bengkel B · Pemasangan · Weld diameter 6 inch');
   });
 
   it('a read-only report shows work time and weather as plain facts, not inputs', () => {
@@ -908,6 +955,49 @@ const quantityField = async (name: RegExp = /Quantity/) => {
 };
 const stale = () => Object.assign(new Error('DSR_STALE: the report changed since it was read'), { code: 'DS002' });
 
+
+describe('#3952 line columns on the report form', () => {
+  const WELD = { id: 'c1', label: 'Weld diameter (inch)', kind: 'number', options: null, sort_order: 1, archived_at: null };
+  const open = async () => { await userEvent.click(screen.getAllByRole('button', { name: 'Change' })[0]); };
+
+  it('M2 a number typed with a comma is sent as a number', async () => {
+    h.detail = make('draft'); h.columns = [WELD];
+    h.m.save.mutateAsync.mockResolvedValue('r1');
+    renderPage();
+    await open();
+    await userEvent.type(screen.getByLabelText(/^Weld diameter/), '6,5');
+    await chooseReportAction('Save draft');
+    expect(h.m.save.mutateAsync).toHaveBeenCalledWith(expect.objectContaining({ progress: expect.arrayContaining([expect.objectContaining({ extra: { c1: 6.5 } })]) }));
+  });
+
+  it('M1 a value typed in a column archived meanwhile is dropped with one sentence, every other typed value stays, and the next save works', async () => {
+    h.detail = make('draft'); h.columns = [WELD];
+    h.m.save.mutateAsync.mockRejectedValueOnce(Object.assign(new Error('DSR_EXTRA_ARCHIVED: archived'), { code: '42501', details: JSON.stringify({ line: '1', column: 'Weld diameter (inch)' }) })).mockResolvedValue('r1');
+    h.refetchColumns.mockImplementation(async () => { h.columns = [{ ...WELD, archived_at: '2026-03-10T00:00:00Z' }]; return { data: h.columns }; });
+    renderPage();
+    await open();
+    await userEvent.type(screen.getByLabelText(/^Weld diameter/), '6');
+    await userEvent.type(screen.getByLabelText('Line note'), 'Hujan');
+    await chooseReportAction('Save draft');
+    expect(await screen.findByTestId('dsr-save-failed')).toHaveTextContent('The column "Weld diameter (inch)" was archived while you were typing. Its value was not saved.');
+    expect(h.refetchColumns).toHaveBeenCalled();
+    expect(screen.getByLabelText('Line note')).toHaveValue('Hujan');
+    expect(screen.queryByLabelText(/^Weld diameter/)).toBeNull();
+    await chooseReportAction('Save draft');
+    expect(h.m.save.mutateAsync).toHaveBeenCalledTimes(2);
+    const second = h.m.save.mutateAsync.mock.calls[1][0] as { progress: Record<string, unknown>[] };
+    expect(second.progress[0]).toMatchObject({ remark: 'Hujan' });
+    expect(second.progress[0]).not.toHaveProperty('extra', expect.objectContaining({ c1: expect.anything() }));
+  });
+
+  it('L2 a failed read of the columns says so and offers a retry, instead of hiding values silently', async () => {
+    h.detail = make('draft'); h.columnsFail = true;
+    renderPage();
+    const note = await screen.findByTestId('dsr-columns-failed');
+    await userEvent.click(within(note).getByRole('button', { name: 'Try again' }));
+    expect(h.refetchColumns).toHaveBeenCalled();
+  });
+});
 
 describe('#3570 interruption and failed saves on the report form', () => {
   const editQuantity = async (value: string) => {

@@ -10,8 +10,11 @@ import { StatusPill } from '@/src/components/blocks/StatusPill';
 import { InsetSection } from '@/src/components/blocks/RecordSection';
 import { SelectField, TextArea, TextField } from '@/src/components/blocks/fields';
 import type { DsrContractItem, DsrLineChange } from '@/src/lib/db/dailySiteReports';
+import type { LineColumn } from '@/src/lib/db/dsrLineColumns';
 import type { FormLine, SiteReportFormErrors } from './siteReportForm';
 import { lineLabel, lineLabelKey } from './lineLabel';
+import { lineSummary } from './lineFields';
+import { SiteReportLineFields } from './SiteReportLineFields';
 
 /**
  * The progress lines of a report being written or corrected (second story of the daily sales epic). A summary row for each line,
@@ -39,6 +42,8 @@ export interface SiteReportLinesProps {
   viewerIsAuthor: boolean;
   /** No contract item can be chosen (the work order has none): only a written line is offered. */
   noItems?: boolean;
+  /** The organisation's line columns, live and archived. A live one is offered in the editor, and any with a value shows in the row. */
+  columns?: LineColumn[];
 }
 
 const isFree = (l: FormLine) => !l.workOrderLineId && l.description !== undefined;
@@ -46,7 +51,7 @@ const isFree = (l: FormLine) => !l.workOrderLineId && l.description !== undefine
 const wasSent = (l: FormLine) => l.reportedQuantity !== undefined;
 
 export const SiteReportLines: React.FC<SiteReportLinesProps> = ({
-  lines, onChange, errors, errorText, itemById, savedUnit, renderItemPicker, sections, hasSections, amountNode, quantityWithoutItem = false, lineChanges, viewerIsAuthor, noItems = false,
+  lines, onChange, errors, errorText, itemById, savedUnit, renderItemPicker, sections, hasSections, amountNode, quantityWithoutItem = false, lineChanges, viewerIsAuthor, noItems = false, columns = [],
 }) => {
   const { t } = useTranslation('siteReport');
   const [open, setOpen] = useState<number | null>(null);
@@ -93,6 +98,7 @@ export const SiteReportLines: React.FC<SiteReportLinesProps> = ({
           error={errorText(`progress.${i}.quantity`)} onChange={(v) => patch(i, { quantity: v })} />
       </div>
     )}
+    <SiteReportLineFields index={i} line={line} columns={columns.filter((c) => !c.archived_at)} errorText={errorText} onPatch={(p) => patch(i, p)} />
     </>
   );
 
@@ -113,16 +119,14 @@ export const SiteReportLines: React.FC<SiteReportLinesProps> = ({
             const hasQty = line.quantity.trim() !== '';
             const reported = line.reportedQuantity != null && line.reportedQuantity !== '' ? Number(line.reportedQuantity) : null;
             const changedQty = reported !== null && hasQty && Number(line.quantity) !== reported;
-            const detail = [line.subStage.trim() || null, line.sectionId ? sections.find((s) => s.value === line.sectionId)?.label ?? null : null].filter(Boolean).join(' · ');
+            const detail = lineSummary(line, columns, line.sectionId ? sections.find((s) => s.value === line.sectionId)?.label ?? null : null);
             return (
               <li key={line.id ?? `new-${i}`} data-testid={`dsr-line-${i}`} className={line.removed ? 'bg-muted/40' : undefined}>
                 <div className="flex flex-wrap items-center gap-x-3 gap-y-1 px-3 py-3">
                   <div className="min-w-0 flex-1">
                     <p className={`font-medium text-foreground ${line.removed ? 'line-through' : ''}`}>{name}</p>
                     <p className="text-sm text-muted-foreground">
-                      {free && !hasQty
-                        ? t('lines.noQuantity', 'No quantity')
-                        : detail}
+                      {[free && !hasQty ? t('lines.noQuantity', 'No quantity') : '', detail].filter(Boolean).join(' · ')}
                     </p>
                     {changedQty && (
                       <p className="flex items-baseline justify-between gap-3 text-sm text-muted-foreground" data-testid={`dsr-line-reported-${i}`}>

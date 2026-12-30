@@ -925,7 +925,7 @@
       "kindNumber": "Number",
       "kindChoice": "Choice list",
       "order": "Order",
-      "orderNumber": "Enter a whole number.",
+      "orderNumber": "Enter a whole number from 0 to 9999.",
       "choices": "Choices, one per line",
       "needChoices": "Add at least one choice, one per line.",
       "tooLong": "Use {{max}} characters or fewer.",
@@ -942,7 +942,8 @@
       "restore": "Restore",
       "restoreFor": "Restore {{name}}",
       "addButton": "Add column",
-      "full": "The limit is reached. Archive a column to add another."
+      "full": "The limit is reached. Archive a column to add another.",
+      "nameTaken": "Another active column already has this name. Rename one of them first."
     },
     "hidePrices": {
       "title": "Hide prices from requesters",

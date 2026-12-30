@@ -94,4 +94,31 @@ describe('report columns', () => {
     expect(screen.queryByText('Report columns')).toBeNull();
     expect(h.list).not.toHaveBeenCalled();
   });
+
+  it('L3 a failed read shows the error with a retry, no "No columns yet" and no Add button', async () => {
+    h.list.mockRejectedValue(new Error('down'));
+    renderColumns();
+    expect(await screen.findByText('The columns could not be loaded.')).toBeInTheDocument();
+    expect(screen.queryByText('No columns yet')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Add column' })).toBeNull();
+  });
+
+  it('L5 an order outside 0 to 9999 is refused with a normal message', async () => {
+    renderColumns();
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole('button', { name: 'Add column' }));
+    const dialog = screen.getByRole('dialog');
+    await user.type(within(dialog).getByLabelText(/^Name/), 'Grade');
+    await user.clear(within(dialog).getByLabelText('Order'));
+    await user.type(within(dialog).getByLabelText('Order'), '99999999999');
+    expect(within(dialog).getByText('Enter a whole number from 0 to 9999.')).toBeInTheDocument();
+    expect(within(dialog).getByRole('button', { name: 'Add' })).toBeDisabled();
+  });
+
+  it('L5 a restore that meets a live column with the same name says the name is taken', async () => {
+    h.setArchived.mockRejectedValue(Object.assign(new Error('duplicate key'), { code: '23505' }));
+    renderColumns();
+    await userEvent.click(await screen.findByRole('button', { name: 'Restore Old note' }));
+    expect((await screen.findAllByText(/Another active column already has this name/)).length).toBeGreaterThan(0);
+  });
 });

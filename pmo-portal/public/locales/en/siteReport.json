@@ -526,7 +526,16 @@
     "itemChosenByChecker": "Item chosen by checker",
     "changedByChecker": "Changed by checker",
     "changedByAuthor": "Changed by author",
-    "sheetTitle": "Progress line"
+    "sheetTitle": "Progress line",
+    "subArea": "Sub area",
+    "scopeOfWork": "Scope of work",
+    "remark": "Line note",
+    "remarkPlaceholder": "Optional",
+    "notSet": "Not set",
+    "tooLong200": "At most 200 characters",
+    "numberOnly": "Enter a number, for example 6 or 6.5",
+    "columnsFailed": "The extra columns could not be read, so their values are hidden.",
+    "archivedDropped": "The column \"{{column}}\" was archived while you were typing. Its value was not saved. Your other changes are kept: save again."
   },
   "paper": {
     "title": "Paper form",

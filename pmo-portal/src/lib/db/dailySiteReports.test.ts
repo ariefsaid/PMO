@@ -148,6 +148,20 @@ describe('writes', () => {
     expect(JSON.stringify(progress)).not.toMatch(/reported|origin|removed/);
   });
 
+  it('REQ-10 REQ-11 a save sends the standard fields and the column values only when given: a key left out keeps the stored value, null clears it', async () => {
+    h.result.value = { data: 'r1', error: null };
+    await dal.saveDraft({
+      id: 'r1', expectedRevision: 'rev', workOrderId: 'w1', workDate: '2026-03-10', idle: [], consumables: [],
+      progress: [
+        { id: 'a', workOrderLineId: 'l1', quantity: '34', subArea: 'Bengkel B', scopeOfWork: null, remark: 'Hujan', extra: { c1: '6', c2: null } },
+        { id: 'b', workOrderLineId: 'l2', quantity: '5' },
+      ],
+    });
+    const progress = (h.rpcCalls[0] as [string, { p: { progress: Record<string, unknown>[] } }])[1].p.progress;
+    expect(progress[0]).toMatchObject({ sub_area: 'Bengkel B', scope_of_work: null, remark: 'Hujan', extra: { c1: '6', c2: null } });
+    for (const k of ['sub_area', 'scope_of_work', 'remark', 'extra']) expect(progress[1]).not.toHaveProperty(k);
+  });
+
   it('REQ-17 the history of the lines is read for one report, oldest first', async () => {
     h.result.value = { data: [{ id: 'c1', line_id: 'a', field: 'quantity', party: 'checker', round: 1, old_value: 36, new_value: 34, changed_by: 'u2', changed_at: '2026-03-10T09:00:00Z' }], error: null };
     await expect(dal.getLineChanges('r1')).resolves.toEqual([expect.objectContaining({ line_id: 'a', party: 'checker', new_value: 34 })]);

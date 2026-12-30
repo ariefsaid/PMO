@@ -1,4 +1,5 @@
 import type { DsrDraftInput, DsrReportDetail } from '@/src/lib/db/dailySiteReports';
+import type { LineColumn } from '@/src/lib/db/dsrLineColumns';
 
 /**
  * The daily site report form as the screen edits it (#1522). Quantities stay strings (exact decimals, NFR-DSR-003);
@@ -20,6 +21,8 @@ export interface SiteReportForm {
    * `id` is the server id of a saved line: the save sends it so the line keeps its id and its first reported quantity (migration 3184).
    * `description` is the foreman's own words (required without a contract item). An empty quantity with no item is an activity line.
    * `reportedQuantity`, `reportedUnit`, `removed` and `origin` are shown and never sent. A removed line stays in the list, struck, until it is restored.
+   * `subArea`, `scopeOfWork`, `remark` and `extra` (migration 3187) are the standard fields and the values of the organisation's columns, keyed by column
+   * id. They are optional: a draft stored before the release has none, and a key a line does not carry is left out of the save, so the stored value stays.
    */
   progress: FormLine[];
   idle: { minutes: string; reasonId: string }[];
@@ -29,6 +32,7 @@ export interface SiteReportForm {
 export interface FormLine {
   id?: string; workOrderLineId: string; subStage: string; quantity: string; sectionId?: string; description?: string;
   reportedQuantity?: string | null; reportedUnit?: string | null; removed?: boolean; origin?: 'author' | 'checker';
+  subArea?: string; scopeOfWork?: string; remark?: string; extra?: Record<string, string>;
 }
 
 export type SiteReportFormErrors = Partial<Record<string, string>>;
@@ -38,6 +42,12 @@ export const EMPTY_SITE_REPORT_FORM: SiteReportForm = {
 };
 
 const hhmm = (t: string | null) => (t ? t.slice(0, 5) : '');
+
+/** The values of the organisation's columns as the form holds them: text, empty values left out. Undefined when the line has none. */
+const extraOf = (x: Record<string, string | number | null> | null | undefined): Record<string, string> | undefined => {
+  const entries = Object.entries(x ?? {}).filter(([, v]) => v !== null && v !== undefined && String(v) !== '').map(([k, v]) => [k, String(v)] as const);
+  return entries.length > 0 ? Object.fromEntries(entries) : undefined;
+};
 
 export function siteReportFormFromDetail(d: DsrReportDetail): SiteReportForm {
   return {
@@ -58,6 +68,10 @@ export function siteReportFormFromDetail(d: DsrReportDetail): SiteReportForm {
       ...(l.reported_at ? { reportedQuantity: l.reported_quantity === null || l.reported_quantity === undefined ? null : String(l.reported_quantity), reportedUnit: l.reported_unit ?? null } : {}),
       ...(l.removed ? { removed: true } : {}),
       ...(l.origin === 'checker' ? { origin: 'checker' as const } : {}),
+      ...(l.sub_area ? { subArea: l.sub_area } : {}),
+      ...(l.scope_of_work ? { scopeOfWork: l.scope_of_work } : {}),
+      ...(l.remark ? { remark: l.remark } : {}),
+      ...(extraOf(l.extra) ? { extra: extraOf(l.extra) } : {}),
     })),
     idle: d.idle.map((l) => ({ minutes: String(l.minutes), reasonId: l.reason_id })),
     consumables: d.consumables.map((l) => ({ stockItemId: l.stock_item_id, quantity: String(l.quantity), ...(l.work_order_line_id ? { workOrderLineId: l.work_order_line_id } : {}) })),
@@ -67,8 +81,16 @@ export function siteReportFormFromDetail(d: DsrReportDetail): SiteReportForm {
 const QTY = /^\d{1,11}(\.\d{1,3})?$/;
 const positive = (v: string) => QTY.test(v.trim()) && Number(v) > 0;
 
-/** Keys: `progress.<i>.item`, `progress.<i>.quantity`, `idle.<i>.minutes`, `idle.<i>.reason`, `consumables.<i>.item|quantity`. */
-export function validateSiteReportForm(f: SiteReportForm): SiteReportFormErrors {
+const NUMBER = /^-?\d{1,15}([.,]\d{1,6})?$/;
+/** A number typed in a column: "6.5" and "6,5" are the same value, as in the quantity field's two languages. Null when it is no number. */
+export const columnNumber = (v: string): string | null => (NUMBER.test(v.trim()) ? v.trim().replace(',', '.') : null);
+
+/**
+ * Keys: `progress.<i>.item`, `progress.<i>.quantity`, `idle.<i>.minutes`, `idle.<i>.reason`, `consumables.<i>.item|quantity`, and for the fields of
+ * migration 3187 `progress.<i>.subArea|scopeOfWork|remark` and `progress.<i>.extra.<column id>`. The columns are optional: without them
+ * only the standard fields are checked, and the database checks the values of the columns.
+ */
+export function validateSiteReportForm(f: SiteReportForm, columns: LineColumn[] = []): SiteReportFormErrors {
   const e: SiteReportFormErrors = {};
   f.progress.forEach((l, i) => {
     if (l.removed) return;                                          // a removed line is not sent
@@ -84,6 +106,16 @@ export function validateSiteReportForm(f: SiteReportForm): SiteReportFormErrors 
       e[`progress.${i}.item`] = 'required';                         // a quantity needs a contract item until the check step is on
     }
     if ((l.description ?? '').length > 500) e[`progress.${i}.description`] = 'long';
+    if ((l.subArea ?? '').trim().length > 200) e[`progress.${i}.subArea`] = 'long200';
+    if ((l.scopeOfWork ?? '').trim().length > 200) e[`progress.${i}.scopeOfWork`] = 'long200';
+    if ((l.remark ?? '').trim().length > 500) e[`progress.${i}.remark`] = 'long';
+    for (const c of columns) {
+      if (c.archived_at) continue;                                   // an archived column is not offered, its value is only carried
+      const v = (l.extra?.[c.id] ?? '').trim();
+      if (v === '') continue;                                        // every value is optional
+      if (c.kind === 'number' && columnNumber(v) === null) e[`progress.${i}.extra.${c.id}`] = 'number';
+      else if (c.kind === 'text' && v.length > 200) e[`progress.${i}.extra.${c.id}`] = 'long200';
+    }
   });
   f.idle.forEach((l, i) => {
     const m = Number(l.minutes);
@@ -107,7 +139,16 @@ export function workingMinutes(start: string, end: string): number | null {
 export function siteReportDraftInput(
   f: SiteReportForm,
   base: { id?: string | null; expectedRevision?: string | null; clientRequestId?: string | null; workOrderId: string; workDate: string; variantId?: string | null },
+  columns: LineColumn[] = [],
 ): DsrDraftInput {
+  const numberColumns = new Set(columns.filter((c) => c.kind === 'number').map((c) => c.id));
+  // A value of a number column goes as a number, with a dot, whichever separator was typed. Any other value goes as typed, trimmed.
+  const sendValue = (id: string, v: string): string | number | null => {
+    const t = v.trim();
+    if (t === '') return null;
+    const n = numberColumns.has(id) ? columnNumber(t) : null;
+    return n === null ? t : Number(n);
+  };
   return {
     ...base,
     startTime: f.startTime || null,
@@ -128,6 +169,11 @@ export function siteReportDraftInput(
       ...(l.quantity.trim() ? { quantity: l.quantity.trim() } : {}),
       description: (l.description ?? '').trim() || null,   // an empty description is sent as null, so it can be cleared
       ...(l.sectionId !== undefined ? { sectionId: l.sectionId || null } : {}),
+      // An empty value is sent as null so it can be cleared. A key the line does not carry is left out, so the stored value stays.
+      ...(l.subArea !== undefined ? { subArea: l.subArea.trim() || null } : {}),
+      ...(l.scopeOfWork !== undefined ? { scopeOfWork: l.scopeOfWork.trim() || null } : {}),
+      ...(l.remark !== undefined ? { remark: l.remark.trim() || null } : {}),
+      ...(l.extra !== undefined ? { extra: Object.fromEntries(Object.entries(l.extra).map(([k, v]) => [k, sendValue(k, v)])) } : {}),
     })),
     idle: f.idle.map((l) => ({ minutes: Number(l.minutes), reasonId: l.reasonId })),
     consumables: f.consumables.map((l) => ({ stockItemId: l.stockItemId, quantity: l.quantity.trim(), ...(l.workOrderLineId ? { workOrderLineId: l.workOrderLineId } : {}) })),
@@ -142,7 +188,10 @@ function canonical(f: SiteReportForm) {
   return {
     startTime: f.startTime, endTime: f.endTime, weatherId: f.weatherId, weatherNote: f.weatherNote.trim(), note: f.note.trim(),
     crewId: f.crewId, personId: f.crewId ? '' : f.personId, areaId: f.areaId, foremanPersonId: f.foremanPersonId ?? '',
-    progress: f.progress.map((l) => ({ id: l.id ?? '', i: l.workOrderLineId, s: l.subStage.trim(), q: num(l.quantity), sec: l.sectionId ?? '', d: (l.description ?? '').trim(), x: l.removed ? 1 : 0 })),
+    progress: f.progress.map((l) => ({ id: l.id ?? '', i: l.workOrderLineId, s: l.subStage.trim(), q: num(l.quantity), sec: l.sectionId ?? '', d: (l.description ?? '').trim(), x: l.removed ? 1 : 0,
+      sa: (l.subArea ?? '').trim(), sc: (l.scopeOfWork ?? '').trim(), rm: (l.remark ?? '').trim(),
+      // A number written 6.0 and the stored 6 are one value, so a save that landed is not mistaken for someone else's.
+      ex: Object.entries(l.extra ?? {}).map(([k, v]) => [k, v.trim() === '' ? '' : num(v.trim().replace(/^(-?\d+),(\d+)$/, '$1.$2'))] as const).filter(([, v]) => v !== '').sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)) })),
     idle: f.idle.map((l) => ({ m: num(l.minutes), r: l.reasonId })),
     consumables: f.consumables.map((l) => ({ i: l.stockItemId, q: num(l.quantity), w: l.workOrderLineId ?? '' })),
   };

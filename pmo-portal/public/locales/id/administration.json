@@ -925,7 +925,7 @@
       "kindNumber": "Angka",
       "kindChoice": "Daftar pilihan",
       "order": "Urutan",
-      "orderNumber": "Masukkan bilangan bulat.",
+      "orderNumber": "Isi dengan bilangan bulat dari 0 sampai 9999.",
       "choices": "Pilihan, satu per baris",
       "needChoices": "Tambahkan setidaknya satu pilihan, satu per baris.",
       "tooLong": "Gunakan paling banyak {{max}} karakter.",
@@ -942,7 +942,8 @@
       "restore": "Pulihkan",
       "restoreFor": "Pulihkan {{name}}",
       "addButton": "Tambah kolom",
-      "full": "Batas tercapai. Arsipkan satu kolom untuk menambah yang lain."
+      "full": "Batas tercapai. Arsipkan satu kolom untuk menambah yang lain.",
+      "nameTaken": "Kolom aktif lain sudah memakai nama ini. Ganti nama salah satunya dahulu."
     },
     "hidePrices": {
       "title": "Sembunyikan harga dari peminta",
