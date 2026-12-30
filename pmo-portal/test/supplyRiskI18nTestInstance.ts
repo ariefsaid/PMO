@@ -14,6 +14,6 @@ export const supplyRiskTestI18nReady = supplyRiskTestI18n.init({
   ns: ['common', 'commonPages', 'supplyRisk'],
   resources: { en: { common: enCommon, commonPages: enPages, supplyRisk: en }, id: { common: enCommon, commonPages: enPages, supplyRisk: id } },
   interpolation: { escapeValue: false },
-  initImmediate: false,
+  initAsync: false,
   react: { useSuspense: false },
 });

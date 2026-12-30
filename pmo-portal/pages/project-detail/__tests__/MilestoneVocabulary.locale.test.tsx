@@ -107,7 +107,7 @@ async function renderStrip(locale: 'en' | 'id', summary = false) {
     fallbackNS: 'common',
     ns: ['common', 'project'],
     resources: { en: { common: catalogues.en, project: projectCatalogues.en }, id: { common: catalogues.id, project: projectCatalogues.id } },
-    initImmediate: false,
+    initAsync: false,
   });
   return render(
     <I18nextProvider i18n={i18n}>

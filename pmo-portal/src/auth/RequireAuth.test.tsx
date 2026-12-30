@@ -115,7 +115,7 @@ function bahasaTree(initial: string) {
       id: { common: { ui: ID_COMMON.ui, shell: ID_COMMON.shell }, auth: ID_AUTH },
       en: { common: { ui: EN_COMMON.ui, shell: EN_COMMON.shell }, auth: EN_AUTH },
     },
-    initImmediate: false,
+    initAsync: false,
     interpolation: { escapeValue: false },
   });
   return <I18nextProvider i18n={i18n}>{tree(initial)}</I18nextProvider>;

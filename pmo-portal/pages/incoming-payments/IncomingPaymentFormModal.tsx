@@ -1,3 +1,4 @@
+import type { Translate } from '@/src/lib/i18n/translate';
 import React, { useCallback, useState } from 'react';
 import { safeTrack, trackJobStarted, cancelJobStarted } from '@/src/lib/analytics';
 import { useTranslation } from 'react-i18next';
@@ -130,7 +131,7 @@ function openInvoiceOptions(
   invoices: SalesInvoiceRow[],
   customerId: string | null | undefined,
   native: boolean,
-  t: (key: string, fallback: string, options?: Record<string, unknown>) => string,
+  t: Translate,
 ): ComboboxOption[] {
   const candidates = native
     ? nativeReceiptInvoiceCandidates(invoices, { customerId })

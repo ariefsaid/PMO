@@ -72,7 +72,7 @@ describe('AC-PHO-101 Admin switch for feedback and surveys', () => {
 
   it('an Indonesian-locale non-Admin sees the title, state and description in Indonesian', () => {
     const i18n = i18next.createInstance();
-    void i18n.init({ lng: 'id', fallbackLng: 'en', defaultNS: 'administration', resources: { id: { administration: idCatalogue }, en: { administration: enCatalogue } }, initImmediate: false });
+    void i18n.init({ lng: 'id', fallbackLng: 'en', defaultNS: 'administration', resources: { id: { administration: idCatalogue }, en: { administration: enCatalogue } }, initAsync: false });
     render(
       <QueryClientProvider client={new QueryClient()}>
         <ImpersonationProvider realRole="Finance">
