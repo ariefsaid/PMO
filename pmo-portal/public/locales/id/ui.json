@@ -174,7 +174,7 @@
     "invoiceNotReceivable": "Hanya invoice yang sudah disetujui dan belum lunas yang dapat menerima pembayaran.",
     "vatRateMissing": "Catat tarif PPN bersama nilai kontrak proyek, lalu buat invoice.",
     "notPmoNative": "Lakukan ini di ERP.",
-    "nativeDraftsOpen": "Setujui atau batalkan invoice itu sebelum ERP mengambil alih invoice pelanggan.",
+    "nativeDraftsOpen": "Setujui atau batalkan invoice itu sebelum ERP mengambil alih invoice klien.",
     "staleDetail": "Data ini berubah sejak Anda membukanya, jadi tidak ada yang tersimpan. Muat ulang lalu coba lagi.",
     "rejectionComment": "Tambahkan komentar penolakan",
     "rejectionCommentDetail": "Beri tahu pemohon mengapa pembelian ini ditolak, lalu coba lagi.",
