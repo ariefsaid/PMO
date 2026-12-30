@@ -2,7 +2,7 @@
 import type { Catalog } from './types.ts';
 
 export const CATALOG: Catalog = {
-  "version": "2e83583157c0",
+  "version": "95b1caf01859",
   "entities": [
     {
       "key": "absence_reports",
@@ -7541,6 +7541,36 @@ export const CATALOG: Catalog = {
               "description": {
                 "en": "The foreman's own words. Only for a line already saved without a contract item. A new line needs a contract item and a quantity.",
                 "id": "Kata-kata mandor sendiri. Hanya untuk baris tersimpan tanpa item kontrak. Baris baru perlu item kontrak dan jumlah."
+              }
+            },
+            {
+              "name": "subArea",
+              "type": "string",
+              "required": false,
+              "maxLength": 200,
+              "description": {
+                "en": "Sub area of the line. Leave it out to keep the saved value. An empty text clears it.",
+                "id": "Sub area baris. Jangan dikirim untuk mempertahankan nilai tersimpan. Teks kosong menghapusnya."
+              }
+            },
+            {
+              "name": "scopeOfWork",
+              "type": "string",
+              "required": false,
+              "maxLength": 200,
+              "description": {
+                "en": "Scope of work of the line. Leave it out to keep the saved value. An empty text clears it.",
+                "id": "Lingkup kerja baris. Jangan dikirim untuk mempertahankan nilai tersimpan. Teks kosong menghapusnya."
+              }
+            },
+            {
+              "name": "remark",
+              "type": "string",
+              "required": false,
+              "maxLength": 500,
+              "description": {
+                "en": "Note on the line. Leave it out to keep the saved value. An empty text clears it.",
+                "id": "Catatan pada baris. Jangan dikirim untuk mempertahankan nilai tersimpan. Teks kosong menghapusnya."
               }
             }
           ]

@@ -59,6 +59,8 @@ export interface DsrReportListRow extends DsrReport { work_order_label: string; 
 export interface DsrProgressLine {
   id: string; position: number; work_order_line_id: string | null; sub_stage: string | null; quantity: number | null; unit: string | null; section_id?: string | null;
   description?: string | null; reported_quantity?: number | null; reported_unit?: string | null; reported_at?: string | null; origin?: 'author' | 'checker'; removed?: boolean;
+  /** Migration 3187: the standard fields, and one value for each organisation column, keyed by the column's id (a number as a number). */
+  sub_area?: string | null; scope_of_work?: string | null; remark?: string | null; extra?: Record<string, string | number | null> | null;
 }
 /** One change to a line after its first submission (migration 3184). Values carry no rate and no amount. */
 export interface DsrLineChange {
@@ -109,7 +111,11 @@ export interface DsrDraftInput {
   personId?: string | null;
   areaId?: string | null;
   /** `id` is the server id of a line already saved: send it for every such line, so the save keeps the line and its reported quantity. A new line has none. `quantity` empty is an activity line. */
-  progress: { id?: string; workOrderLineId?: string; subStage?: string | null; quantity?: string; sectionId?: string | null; description?: string | null }[];
+  progress: {
+    id?: string; workOrderLineId?: string; subStage?: string | null; quantity?: string; sectionId?: string | null; description?: string | null;
+    /** Sent only when given: leave a key out and the stored value stays, send null and it is cleared. `extra` is keyed by organisation column id. */
+    subArea?: string | null; scopeOfWork?: string | null; remark?: string | null; extra?: Record<string, string | number | null>;
+  }[];
   idle: { minutes: number; reasonId: string }[];
   consumables: { stockItemId: string; quantity: string; workOrderLineId?: string }[];
 }
@@ -186,7 +192,7 @@ export async function getLineChanges(reportId: string): Promise<DsrLineChange[]>
 /** The report with its project, work order and every child list in one read (each embedded table keeps its own RLS). */
 export async function getReport(id: string): Promise<DsrReportDetail | null> {
   const { data, error } = await supabase.from('daily_site_reports')
-    .select(`${HEADER}, foreman:people!daily_site_reports_foreman_person_id_fkey(profile_id), work_orders(title, wo_number, currency, order_value), project:projects!daily_site_reports_project_id_fkey(id, name, project_manager_id, pm:profiles!projects_project_manager_id_fkey(full_name)), progress:dsr_progress_lines!dsr_progress_lines_report_id_fkey(id, position, work_order_line_id, sub_stage, quantity, unit, section_id, description, reported_quantity, reported_unit, reported_at, origin, removed), idle:dsr_idle_periods!dsr_idle_periods_report_id_fkey(id, position, minutes, reason_id), consumables:dsr_consumables!dsr_consumables_report_id_fkey(id, position, stock_item_id, quantity, unit, work_order_line_id), photos:dsr_photos!dsr_photos_report_id_fkey(id, kind, file_path, created_at, uploaded_by_id), events:dsr_events!dsr_events_report_id_fkey(id, action, actor_id, reason, at, actor:profiles!dsr_events_actor_id_fkey(full_name))`)
+    .select(`${HEADER}, foreman:people!daily_site_reports_foreman_person_id_fkey(profile_id), work_orders(title, wo_number, currency, order_value), project:projects!daily_site_reports_project_id_fkey(id, name, project_manager_id, pm:profiles!projects_project_manager_id_fkey(full_name)), progress:dsr_progress_lines!dsr_progress_lines_report_id_fkey(id, position, work_order_line_id, sub_stage, quantity, unit, section_id, description, reported_quantity, reported_unit, reported_at, origin, removed, sub_area, scope_of_work, remark, extra), idle:dsr_idle_periods!dsr_idle_periods_report_id_fkey(id, position, minutes, reason_id), consumables:dsr_consumables!dsr_consumables_report_id_fkey(id, position, stock_item_id, quantity, unit, work_order_line_id), photos:dsr_photos!dsr_photos_report_id_fkey(id, kind, file_path, created_at, uploaded_by_id), events:dsr_events!dsr_events_report_id_fkey(id, action, actor_id, reason, at, actor:profiles!dsr_events_actor_id_fkey(full_name))`)
     .eq('id', id)
     .order('position', { referencedTable: 'progress' }).order('position', { referencedTable: 'idle' }).order('position', { referencedTable: 'consumables' })
     .order('created_at', { referencedTable: 'photos' }).order('id', { referencedTable: 'photos' })
@@ -374,6 +380,10 @@ export async function saveDraft(input: DsrDraftInput): Promise<string> {
         quantity: l.quantity || null,
         ...(l.description !== undefined ? { description: l.description || null } : {}),
         ...(l.sectionId !== undefined ? { section_id: l.sectionId || null } : {}),
+        ...(l.subArea !== undefined ? { sub_area: l.subArea } : {}),
+        ...(l.scopeOfWork !== undefined ? { scope_of_work: l.scopeOfWork } : {}),
+        ...(l.remark !== undefined ? { remark: l.remark } : {}),
+        ...(l.extra !== undefined ? { extra: l.extra } : {}),
       })),
       idle: input.idle.map((l) => ({ minutes: l.minutes, reason_id: l.reasonId })),
       consumables: input.consumables.map((l) => ({ stock_item_id: l.stockItemId, quantity: l.quantity, ...(l.workOrderLineId ? { work_order_line_id: l.workOrderLineId } : {}) })),

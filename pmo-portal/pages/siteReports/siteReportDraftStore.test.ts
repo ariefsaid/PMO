@@ -21,6 +21,17 @@ describe('site report device draft', () => {
     expect(loadSiteReportDraft(a, 1000)).toBeNull();
   });
 
+  it('Offline draft: the standard fields and the column values of a line are stored on the device and read back', () => {
+    const typed = { ...form, progress: [{ id: 'a', workOrderLineId: 'l1', subStage: '', quantity: '5', subArea: 'Bengkel B', scopeOfWork: 'Pemasangan', remark: 'Hujan', extra: { c1: '6', c2: 'Butt' } }] };
+    saveSiteReportDraft(a, { form: typed, baseSig: 's', baseRevision: 'rev' }, 1000);
+    expect(loadSiteReportDraft(a, 1000)?.form.progress).toEqual(typed.progress);
+  });
+
+  it('Offline draft: a draft stored before the release, with lines that carry none of them, still loads', () => {
+    saveSiteReportDraft(a, { form: { ...form, progress: [{ workOrderLineId: 'l1', subStage: '', quantity: '5' }] }, baseSig: 's', baseRevision: null }, 1000);
+    expect(loadSiteReportDraft(a, 1000)?.form.progress[0]).not.toHaveProperty('extra');
+  });
+
   it('F2 the retry id of a create is kept apart for each foreman, and the key without a foreman is the one from before', () => {
     const base = { orgId: 'o1', userId: 'u1', workOrderId: 'w1', workDate: '2026-01-01' };
     const none = newReportRequestId(base);

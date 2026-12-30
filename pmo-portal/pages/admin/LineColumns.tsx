@@ -32,10 +32,10 @@ function ColumnEditor({ target, activeCount, onClose }: { target: Target; active
   const [submitError, setSubmitError] = useState<SubmitError | null>(null);
   const trimmed = label.trim();
   const options = kind === 'choice' ? parseChoices(choices) : null;
-  const sortOrder = /^-?\d+$/.test(order.trim()) ? Number(order.trim()) : null;
+  const sortOrder = /^\d{1,4}$/.test(order.trim()) ? Number(order.trim()) : null;
   const labelError = trimmed.length > LINE_COLUMN_LABEL_MAX ? t('admin.lineColumns.tooLong', 'Use {{max}} characters or fewer.', { max: LINE_COLUMN_LABEL_MAX }) : undefined;
   const choicesError = kind === 'choice' && (options?.length ?? 0) === 0 ? t('admin.lineColumns.needChoices', 'Add at least one choice, one per line.') : undefined;
-  const orderError = sortOrder === null ? t('admin.lineColumns.orderNumber', 'Enter a whole number.') : undefined;
+  const orderError = sortOrder === null ? t('admin.lineColumns.orderNumber', 'Enter a whole number from 0 to 9999.') : undefined;
   const missing = !trimmed || Boolean(choicesError) || sortOrder === null;
   const pending = create.isPending || update.isPending;
   return <EntityFormModal open
@@ -82,12 +82,12 @@ function ColumnList({ canManage }: { canManage: boolean }) {
   const full = active >= LINE_COLUMN_LIMIT;
   const kindName = (kind: LineColumnKind) => ({ text: t('admin.lineColumns.kindText', 'Text'), number: t('admin.lineColumns.kindNumber', 'Number'), choice: t('admin.lineColumns.kindChoice', 'Choice list') })[kind];
   const change = (row: LineColumn, archived: boolean) => setArchived.mutateAsync({ id: row.id, archived }).catch((error: unknown) => {
-    const { headline, detail } = classifyMutationError(error);
+    const { headline, detail } = classifyMutationError(error, { '23505': t('admin.lineColumns.nameTaken', 'Another active column already has this name. Rename one of them first.') });
     toast(headline, detail, 'warning');
   });
   return <div className="min-w-0 space-y-3">
-    {query.isError && <ListState variant="error" title={t('admin.lineColumns.loadError', 'The columns could not be loaded.')} onRetry={() => void query.refetch()} />}
-    {!query.data && !query.isError ? <ListState variant="loading" rows={2} /> : (
+    {query.isError && !query.data && <ListState variant="error" title={t('admin.lineColumns.loadError', 'The columns could not be loaded.')} onRetry={() => void query.refetch()} />}
+    {!query.data ? (query.isError ? null : <ListState variant="loading" rows={2} />) : (
       <>
         <p className="text-control text-muted-foreground">{t('admin.lineColumns.count', '{{count}} of {{max}} active columns', { count: active, max: LINE_COLUMN_LIMIT })}</p>
         {rows.length === 0 ? <p className="text-control text-muted-foreground">{t('admin.lineColumns.empty', 'No columns yet')}</p> : (

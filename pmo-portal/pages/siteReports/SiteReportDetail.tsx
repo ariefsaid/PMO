@@ -57,6 +57,10 @@ import SiteReportPeopleHours from './SiteReportPeopleHours';
 import { SiteReportStock, SiteReportStockPreviewView } from './SiteReportStock';
 import { useOrgSwitch } from '@/src/hooks/useOrgSwitch';
 import { useDsrStockSettings, useDsrStockPreviewFacts } from '@/src/hooks/useDsrStockIssue';
+import { useLineColumns } from '@/src/hooks/useLineColumns';
+import { dropUnstoredArchived, lineSummary } from './lineFields';
+import { parseRefusal } from '@/src/lib/refusals';
+import { fieldExportColumns } from './progressExport';
 import { previewDsrStock } from './stockPreview';
 import { lookupRecovery } from '@/src/lib/lookupRecovery';
 import { useSiteReportPickerPages, useSiteReportPickerSearch } from './useSiteReportPickerSearch';
@@ -64,7 +68,11 @@ import { useSiteReportPickerPages, useSiteReportPickerSearch } from './useSiteRe
 import { DataTable, type Column } from '@/src/components/templates/table';
 type Dialog = 'return' | 'correct' | null;
 
-interface ProgressRow { key: string; code: string; name: string; quantity: string; unit: string; amount: string | null | undefined }
+interface ProgressRow {
+  key: string; code: string; name: string; quantity: string; unit: string; amount: string | null | undefined;
+  /** The small line under the name (stage, sub area, scope of work, column values) and the line note, each its own line. The fields also travel as export-only columns. */
+  summary: string; note: string; subArea: string; scope: string; remark: string; extra: Record<string, string>; stage: string; section: string;
+}
 type DsrReportDetailHours = { id: string; asset_name: string; quantity: number; unit: string };
 const NO_HIDDEN_COLUMNS: ReadonlySet<string> = new Set();
 
@@ -160,6 +168,7 @@ const SiteReportDetail: React.FC = () => {
   useDsrStockSettings(true, true);
   useOrgSwitch('qsReportRevenue');
   useDailyReportValidateRoles();
+  useLineColumns(); // start the column read with the report, not when the record opens
   const { t } = useTranslation('siteReport');
   const navigate = useNavigate();
   const back = <div className="hidden max-[920px]:block"><BackBar label={t('title', 'Site reports')} onBack={() => navigate('/site-reports')} /></div>;
@@ -272,6 +281,9 @@ const SiteReportRecord: React.FC<{ detail: DsrReportDetail }> = ({ detail }) => 
   const lookups = useDsrLookups(report.work_order_id, report.id, { idle: editable || detail.idle.length > 0, weather: editable || Boolean(report.weather_id), items: false });
   const revenue = useDailySiteReportRevenue(report.id, seeRevenue);
   const lineChanges = useDsrLineChanges(report.id, detail.progress.some((l) => Boolean(l.reported_at))).data ?? [];
+  /** The organisation's own line columns (migration 3187). A failed read leaves the page without them: the standard fields still show. */
+  const lineColumnsRead = useLineColumns();
+  const lineColumns = lineColumnsRead.data ?? [];
   const woRevenue = useWorkOrderValidatedRevenue(report.work_order_id, seeWorkOrderRevenue);
   const m = useDailySiteReportMutations(report.project_id);
   const checkStock = mayValidate && detail.consumables.length > 0;
@@ -326,6 +338,7 @@ const SiteReportRecord: React.FC<{ detail: DsrReportDetail }> = ({ detail }) => 
   const inFlight = useRef<Promise<boolean> | null>(null);
   const lastFresh = useRef<DsrReportDetail | null>(null);
   const staleHit = useRef(false);
+  const archivedHit = useRef(false);
   const formRef = useRef(typed);
   formRef.current = typed;
   const [focusInvalid, setFocusInvalid] = useState(0);
@@ -335,10 +348,12 @@ const SiteReportRecord: React.FC<{ detail: DsrReportDetail }> = ({ detail }) => 
   useEffect(() => {
     if (focusInvalid > 0) document.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus();
   }, [focusInvalid]);
-  const errors = validateSiteReportForm(form);
+  const errors = validateSiteReportForm(form, lineColumns);
   const errText = (key: string) => {
     if (!showErrors || !errors[key]) return undefined;
     if (errors[key] === 'long') return t('lines.tooLong', 'At most 500 characters');
+    if (errors[key] === 'long200') return t('lines.tooLong200', 'At most 200 characters');
+    if (errors[key] === 'number') return t('lines.numberOnly', 'Enter a number, for example 6 or 6.5');
     if (key.endsWith('.description') && errors[key] === 'required') return t('lines.describe', 'Say what the work is');
     return errors[key] === 'required' ? t('form.required', 'Required') : errors[key] === 'minutes' ? t('form.minutes', '1 to 1440 minutes') : t('form.positive', 'More than 0, up to 3 decimals');
   };
@@ -400,6 +415,11 @@ const SiteReportRecord: React.FC<{ detail: DsrReportDetail }> = ({ detail }) => 
           setConflict({ theirs: siteReportFormFromDetail(fresh), revision: fresh.report.updated_at ?? null, keys: siteReportDiff(form, siteReportFormFromDetail(fresh)) });
         }
         toast(t('conflict.toastTitle', 'Not saved: the report changed'), t('conflict.toastDetail', 'Someone saved a newer version. Your changes are kept. Choose what to do.'), 'warning');
+        return false;
+      }
+      if (parseRefusal(err)?.code === 'DSR_EXTRA_ARCHIVED') {
+        archivedHit.current = true;
+        await settleArchivedColumn(parseRefusal(err)?.values.column);
         return false;
       }
       const missing = missingPartsFrom(err);
@@ -465,6 +485,20 @@ const SiteReportRecord: React.FC<{ detail: DsrReportDetail }> = ({ detail }) => 
     rebase(null);
     setConflict({ theirs, revision: fresh.report.updated_at ?? null, keys: siteReportDiff(formRef.current, theirs) });
   };
+  /**
+   * An Admin archived a column while the author typed a value in it. The database keeps the value it holds and refuses any other, so the save was refused.
+   * Read the columns again, take out of the form only the values of archived columns that were never stored, keep every other typed value, and say which column it was.
+   */
+  const settleArchivedColumn = async (named?: string) => {
+    let fresh = lineColumns;
+    try { fresh = (await lineColumnsRead.refetch()).data ?? lineColumns; } catch { /* the name in the refusal still says which column */ }
+    const known = named ? fresh.map((c) => (c.label === named && !c.archived_at ? { ...c, archived_at: 'archived' } : c)) : fresh;
+    const { form: cleaned, dropped } = dropUnstoredArchived(formRef.current, detail.progress, known);
+    if (dropped.length > 0) update({ progress: cleaned.progress });
+    setSaveFailed(dropped.length > 0
+      ? t('lines.archivedDropped', { defaultValue: 'The column "{{column}}" was archived while you were typing. Its value was not saved. Your other changes are kept: save again.', column: dropped.map((c) => c.label).join(', ') })
+      : t('detail.saveFailed', 'Not saved. Your changes are kept on this device. Try again.'));
+  };
   const saveNow = async (recover?: () => Promise<boolean>) => {
     setShowErrors(true);
     if (Object.keys(errors).length > 0) {
@@ -476,6 +510,7 @@ const SiteReportRecord: React.FC<{ detail: DsrReportDetail }> = ({ detail }) => 
     setSaveFailed(null);
     setOffline(navigator.onLine === false);
     staleHit.current = false;
+    archivedHit.current = false;
     const sent = form;
     // Without a known revision no write is made: read the report first. Contents equal to this form mean an earlier save already landed;
     // anything else is somebody's later version and goes to the compare choices. The draft stays until one of the two is settled.
@@ -486,13 +521,13 @@ const SiteReportRecord: React.FC<{ detail: DsrReportDetail }> = ({ detail }) => 
       openConflict(fresh);
       return false;
     }
-    const ok = await run(() => m.save.mutateAsync(siteReportDraftInput(form, { id: report.id, workOrderId: report.work_order_id, workDate: report.work_date, variantId: report.variant_id, expectedRevision: revision })), t('toast.saved', 'Draft saved'), recover ?? confirmWrite(false));
+    const ok = await run(() => m.save.mutateAsync(siteReportDraftInput(form, { id: report.id, workOrderId: report.work_order_id, workDate: report.work_date, variantId: report.variant_id, expectedRevision: revision }, lineColumns)), t('toast.saved', 'Draft saved'), recover ?? confirmWrite(false));
     if (ok) {
       const fresh = await readReport();
       if (!fresh) { rebase(null); setSaveFailed(t('detail.revisionUnknown', 'Not saved. This screen could not check the report for changes. Your changes are kept on this device. Try again.')); }
       else if (sameSiteReportContent(siteReportFormFromDetail(fresh), sent)) settle(fresh, sent);
       else openConflict(fresh);
-    } else if (!staleHit.current) setSaveFailed(t('detail.saveFailed', 'Not saved. Your changes are kept on this device. Try again.'));
+    } else if (!staleHit.current && !archivedHit.current) setSaveFailed(t('detail.saveFailed', 'Not saved. Your changes are kept on this device. Try again.'));
     return ok;
   };
   const save = (recover?: () => Promise<boolean>, quiet = false) => {
@@ -575,17 +610,40 @@ const SiteReportRecord: React.FC<{ detail: DsrReportDetail }> = ({ detail }) => 
     return {
       key: String(i),
       code: item?.item_code ?? '—',
-      name: [`${name}${line.subStage ? ` · ${line.subStage}` : ''}${sectionName ? ` · ${sectionName}` : ''}`, reported, tag.key ? t(lineLabelKey(tag.key), tag.fallback) : (line.removed ? t('lines.removed', 'Removed') : null)].filter(Boolean).join(' · '),
+      name: [name, reported, tag.key ? t(lineLabelKey(tag.key), tag.fallback) : (line.removed ? t('lines.removed', 'Removed') : null)].filter(Boolean).join(' · '),
       quantity: line.quantity === '' ? '—' : line.quantity,
       unit,
       amount: rated ? (rated.unrated ? null : money(rated.amount as string)) : undefined,
+      summary: lineSummary(line, lineColumns, sectionName),
+      note: (line.remark ?? '').trim(),
+      stage: line.subStage.trim(),
+      section: sectionName ?? '',
+      subArea: (line.subArea ?? '').trim(),
+      scope: (line.scopeOfWork ?? '').trim(),
+      remark: (line.remark ?? '').trim(),
+      extra: line.extra ?? {},
     };
+  });
+  // The fields show in the small line under the work name (as in the approved picture). The file of the table keeps each one as its own column.
+  const fieldColumns = fieldExportColumns(progressRows, lineColumns, {
+    stage: t('progress.stage', 'Sub-stage'), section: t('progress.section', 'Section'), subArea: t('lines.subArea', 'Sub area'),
+    scope: t('lines.scopeOfWork', 'Scope of work'), remark: t('lines.remark', 'Line note'),
   });
   const progressColumns: Column<ProgressRow>[] = [
     { key: 'code', header: t('progress.code', 'Code'), cell: (r) => r.code, exportValue: (r) => r.code },
-    { key: 'name', header: t('progress.name', 'Name'), cell: (r) => r.name, exportValue: (r) => r.name },
+    {
+      key: 'name', header: t('progress.name', 'Name'), exportValue: (r) => r.name,
+      cell: (r) => (
+        <div className="min-w-0 break-words whitespace-normal">
+          <div>{r.name}</div>
+          {r.summary && <div className="text-sm text-muted-foreground" data-testid={`dsr-line-summary-${r.key}`}>{r.summary}</div>}
+          {r.note && <div className="text-sm text-muted-foreground" data-testid={`dsr-line-note-${r.key}`}>{r.note}</div>}
+        </div>
+      ),
+    },
     { key: 'quantity', header: t('progress.quantity', 'Quantity done'), kind: 'number', cell: (r) => <span className="tabular-nums">{r.quantity}</span>, exportValue: (r) => r.quantity },
     { key: 'unit', header: t('progress.unit', 'Unit'), cell: (r) => r.unit || '—', exportValue: (r) => r.unit },
+    ...fieldColumns,
     ...(seeRevenue ? [{
       key: 'amount', header: t('progress.amount', 'Amount'), kind: 'money' as const,
       cell: (r: ProgressRow) => r.amount === undefined ? '—' : (
@@ -701,6 +759,12 @@ const SiteReportRecord: React.FC<{ detail: DsrReportDetail }> = ({ detail }) => 
 
       {seeRevenue && revenue.isError && <ListState variant="error" title={t("common:ui.errorBoundary.title", "Something went wrong")} onRetry={() => void revenue.refetch()} />}
       <RecordStack>
+        {lineColumnsRead.isError && !lineColumnsRead.data && (editable || detail.progress.some((l) => Object.keys(l.extra ?? {}).length > 0)) && (
+          <p role="alert" className="flex flex-wrap items-center gap-2 text-destructive-text" data-testid="dsr-columns-failed">
+            <span>{t('lines.columnsFailed', 'The extra columns could not be read, so their values are hidden.')}</span>
+            <Button variant="outline" size="sm" onClick={() => void lineColumnsRead.refetch()}>{t('detail.retrySave', 'Try again')}</Button>
+          </p>
+        )}
         {editable && (restored || saveFailed || dirty || conflict || offline || sendUnconfirmed) && (
           <div className="space-y-2" data-testid="dsr-draft-notice">
             {conflict && (
@@ -777,6 +841,7 @@ const SiteReportRecord: React.FC<{ detail: DsrReportDetail }> = ({ detail }) => 
                 .map((s2) => ({ value: s2.sectionId as string, label: `${s2.code} · ${s2.name}` }))}
               hasSections={(sections.data ?? []).some((s2) => s2.sectionId) || form.progress.some((l) => Boolean(l.sectionId))}
               lineChanges={lineChanges}
+              columns={lineColumns}
               viewerIsAuthor={report.author_id === userId}
               noItems={firstItems?.length === 0}
               renderItemPicker={(i, line) => (

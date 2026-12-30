@@ -26,6 +26,12 @@ work order.
      To write work that has no contract item, choose **Write work without an item**, then write the work.
      A line without a quantity is recorded as an activity and earns no revenue. A quantity needs a contract item.
      The **Paper form** panel beside the lines shows your photo, so you can type from the sheet. On a phone, choose **View paper form**.
+     Every line also has an optional **Sub area**, **Scope of work** (each at most 200 characters) and **Line note** (at most 500).
+     Your organisation may add its own columns, such as a number "Weld diameter (inch)" or a list "Joint type". They sit beside the **Sub area**.
+     A number column takes a number, a list column takes one of its choices, and a text column takes at most 200 characters. You can leave any of them empty.
+     The row of a line shows them in one line, for example "Welding 60% · Workshop B · Weld diameter 6 inch". A column that an Admin archived is not offered in a new report,
+     and a line that holds a value for it keeps that value. The same values show in the report for everyone who reads it and in a correction of it.
+     If you change one of them on a line that was sent before, the row shows **Changed by author** and the history keeps both values.
    - **Crew and area** — the **Foreman**, the crew or person, and the **Rate area** that prices the report.
      You can change the foreman while the report is a draft or returned, not after it is submitted.
    - **Work time** — **Start**, **End** and **Total** hours, plus **Add idle time**: the **Idle
@@ -117,6 +123,12 @@ perintah kerja.
      mengubahnya dan **Selesai** bila sudah. Untuk menulis pekerjaan tanpa item kontrak, pilih **Tulis pekerjaan tanpa item**, lalu
      tulis pekerjaannya. Baris tanpa jumlah tercatat sebagai kegiatan dan tidak menghasilkan pendapatan. Jumlah perlu item kontrak.
      Panel **Formulir kertas** di samping baris menampilkan foto Anda, jadi Anda bisa mengetik dari lembar itu. Di ponsel, pilih **Lihat formulir kertas**.
+     Setiap baris juga punya **Sub area**, **Lingkup kerja** (masing-masing paling banyak 200 karakter) dan **Catatan baris** (paling banyak 500) yang bersifat opsional.
+     Organisasi Anda dapat menambah kolomnya sendiri, misalnya angka "Diameter las (inci)" atau daftar "Jenis sambungan". Kolom itu berada di samping **Sub area**.
+     Kolom angka menerima angka, kolom daftar menerima salah satu pilihannya, dan kolom teks menerima paling banyak 200 karakter. Semuanya boleh dikosongkan.
+     Baris menampilkannya dalam satu kalimat, misalnya "Las 60% · Bengkel B · Diameter las 6 inci". Kolom yang diarsipkan Admin tidak ditawarkan pada laporan baru,
+     dan baris yang sudah punya nilai untuk kolom itu tetap menyimpannya. Nilai yang sama tampil di laporan bagi semua orang yang membacanya dan dalam koreksinya.
+     Bila Anda mengubah salah satunya pada baris yang pernah dikirim, baris menampilkan **Diubah oleh penulis** dan riwayat menyimpan kedua nilainya.
    - **Regu dan wilayah** — **Mandor**, regu atau orangnya, dan **Wilayah tarif** yang menentukan harga laporan.
      Mandor dapat diganti selama laporan masih draf atau dikembalikan, tidak setelah dikirim.
    - **Waktu kerja** — jam **Mulai**, **Selesai**, dan **Total**, ditambah **Tambah waktu menganggur**:

@@ -526,7 +526,16 @@
     "itemChosenByChecker": "Item dipilih oleh pengecek",
     "changedByChecker": "Diubah oleh pengecek",
     "changedByAuthor": "Diubah oleh penulis",
-    "sheetTitle": "Baris progres"
+    "sheetTitle": "Baris progres",
+    "subArea": "Sub area",
+    "scopeOfWork": "Lingkup kerja",
+    "remark": "Catatan baris",
+    "remarkPlaceholder": "Opsional",
+    "notSet": "Belum diisi",
+    "tooLong200": "Paling banyak 200 karakter",
+    "numberOnly": "Isi dengan angka, misalnya 6 atau 6,5",
+    "columnsFailed": "Kolom tambahan tidak dapat dibaca, jadi nilainya disembunyikan.",
+    "archivedDropped": "Kolom \"{{column}}\" diarsipkan saat Anda mengetik. Nilainya tidak tersimpan. Perubahan lain tetap ada: simpan lagi."
   },
   "paper": {
     "title": "Formulir kertas",
