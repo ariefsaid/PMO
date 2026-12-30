@@ -29,6 +29,7 @@ import { statusLabel } from '@/src/lib/status/statusMap';
 import { formatDay, formatTableMoney } from '@/src/lib/format';
 import { planVariance } from '@/src/lib/workOrderPlanVsActual';
 import { ProjectMoneyScopeContext } from '@/src/hooks/useProjectMoneyScope';
+import { useMaySeePrices } from '@/src/hooks/useHidePrices';
 import { useWorkOrderDashboard } from '@/src/hooks/useWorkOrderDashboard';
 import { useWorkOrderBilling } from '@/src/hooks/useWorkOrderBilling';
 import { deriveBillingMilestoneStatus } from '@/src/lib/billingMilestones';
@@ -101,6 +102,9 @@ const WorkOrdersBoardContent: React.FC<WorkOrdersBoardProps> = ({ projectId, pro
   // Walk M8: work in hand (the company's order book in months) is reached from the work orders, for the roles its route admits.
   const may = usePermission();
   const moneyInScope = useContext(ProjectMoneyScopeContext);
+  // The order value: the work-order page's price rule, and never on a project outside the reader's money scope.
+  const mayPrices = useMaySeePrices();
+  const maySeeValue = mayPrices && moneyInScope;
   const { currentUser } = useAuth();
   const revenueOn = useFeature('revenue');
   const workInHand = !projectId && revenueOn && may('view', 'workInHand')
@@ -245,6 +249,10 @@ const WorkOrdersBoardContent: React.FC<WorkOrdersBoardProps> = ({ projectId, pro
       </span>
     </Tooltip>;
   }, [canBilling, projectBillingByOrder, projectId, ts]);
+  const ownValue = useCallback((r: DashboardRow) => {
+    const own = projectId ? projectOrderMetadata.get(r.id) : r;
+    return own?.order_value == null ? null : { amount: Number(own.order_value), currency: own.currency ?? projectCurrency ?? '' };
+  }, [projectId, projectOrderMetadata, projectCurrency]);
   const issueGate = useCallback((rowId: string) => {
     const eligibility = projectOrderMetadata.get(rowId)?.issue_eligibility;
     const message = projectOrders.isPending
@@ -330,6 +338,11 @@ const WorkOrdersBoardContent: React.FC<WorkOrdersBoardProps> = ({ projectId, pro
       }, exportType: 'number' as const }] : []),
     ...(!projectId && costState === 'shown' ? [{ key: 'budget', header: t('all.col.budget', 'Budget'), kind: 'money' as const, size: 150, defaultHidden: true, cell: (r: DashboardRow) => r.cost?.plan != null ? formatTableMoney(r.cost.plan, r.cost.currency) : pendingMark, exportValue: (r: DashboardRow) => r.cost?.plan ?? '' }] : []),
     ...(canBilling ? [{ key: 'value', header: t('all.tile.orderValue', 'Order value'), kind: 'money' as const, size: 120, defaultHidden: true, cell: (r: DashboardRow) => r.billing?.complete ? formatTableMoney(r.billing.orderNet, r.billing.currency) : pendingMark, exportValue: (r: DashboardRow) => r.billing?.complete ? r.billing.orderNet : '' }] : []),
+    // Without the billing read the column shows the order's own value.
+    ...(!canBilling && maySeeValue ? [{ key: 'value', header: t('all.tile.orderValue', 'Order value'), kind: 'money' as const, size: 120, keepWhenBlank: true,
+      cell: (r: DashboardRow) => { const own = ownValue(r); return own ? <span data-testid={`wo-value-${r.id}`} className="tabular-nums whitespace-nowrap">{formatTableMoney(own.amount, own.currency)}</span> : '—'; },
+      sortValue: (r: DashboardRow) => ownValue(r)?.amount ?? null,
+      exportValue: (r: DashboardRow) => ownValue(r)?.amount ?? '', exportType: 'number' as const }] : []),
     ...(canBilling ? [{ key: 'billed', header: t('all.col.billed', 'Billed'), kind: 'money' as const, size: 120, minSize: projectId ? undefined : 96, keepWhenBlank: true,
       cell: (r: DashboardRow) => (!r.billing ? pendingMark : !r.billing.complete ? t('all.cannotTotal', "Can't total") : !projectId && r.status === 'Draft' ? '—'
         : <span data-testid={`wo-billed-${r.id}`} className="tabular-nums whitespace-nowrap">{formatTableMoney(r.billing.invoiced, r.billing.currency)}</span>),
@@ -364,7 +377,7 @@ const WorkOrdersBoardContent: React.FC<WorkOrdersBoardProps> = ({ projectId, pro
     ) }] : []),
     { key: 'end', header: t('all.col.end', 'End'), kind: 'date', align: 'num', size: 108, defaultHidden: true, cell: (r) => (r.end_date ? <span className="whitespace-nowrap">{formatDay(r.end_date)}</span> : '—'),
       exportValue: (r) => r.end_date ?? '', exportType: 'date' },
-  ], [t, ts, lateLine, projectId, projectCurrency, projectOrderMetadata, billingMilestonePill, issueGate, may, lists.hasLists, lists.areas, lists.groups, costState, canBilling, stepsVisible, hasClosed, pendingMark, all.exceptionPending, all.exceptionError, all.progressError, failedMark, worstIds]);
+  ], [t, ts, lateLine, projectId, projectCurrency, projectOrderMetadata, billingMilestonePill, issueGate, may, lists.hasLists, lists.areas, lists.groups, costState, canBilling, maySeeValue, ownValue, stepsVisible, hasClosed, pendingMark, all.exceptionPending, all.exceptionError, all.progressError, failedMark, worstIds]);
   // #3278: every column header sorts and every column can be hidden; both read the column's own key,
   // so a new column is sortable and choosable the moment it is declared.
   const tableColumns = useMemo<Column<DashboardRow>[]>(() => columns.map((column) => ({
@@ -462,7 +475,7 @@ const WorkOrdersBoardContent: React.FC<WorkOrdersBoardProps> = ({ projectId, pro
 
   // The dashboard's head: money for the work orders in scope (one currency only; a second would need a second line per
   // figure), then the two exceptions as counts that filter the table. Scope = the project (tab or filter), not the search.
-  // The phone row's value: the Order value column, which exists only for a role that reads billing.
+  // The phone row's value: the Order value column.
   const valueColumn = columns.find((column) => column.key === 'value');
 
   const scoped = useMemo(() => (values.project ? rows.filter((r) => r.project_id === values.project) : rows), [rows, values.project]);
@@ -580,7 +593,8 @@ const WorkOrdersBoardContent: React.FC<WorkOrdersBoardProps> = ({ projectId, pro
   const toolbarCountNode = countFigure(toolbarCount);
   // A role without a right sees fewer strip figures. One line names them, the reason and the fix (picture, "hidden for this role").
   const hiddenFigureNames = isModuleList && totalKnown && rows.length > 0 ? [
-    ...(canBilling ? [] : [t('all.tile.orderValue', 'Order value'), t('all.tile.billed', 'Billed'), t('all.tile.toBill', 'Left to bill')]),
+    ...(canBilling || maySeeValue ? [] : [t('all.tile.orderValue', 'Order value')]),
+    ...(canBilling ? [] : [t('all.tile.billed', 'Billed'), t('all.tile.toBill', 'Left to bill')]),
     ...(costState === 'shown' ? [] : [t('all.tile.over', 'Over budget')]),
     ...(stepsVisible ? [] : [t('all.tile.late', 'Late'), t('missing.title', 'Still missing')]),
   ].map((name) => name.toLocaleLowerCase()) : [];

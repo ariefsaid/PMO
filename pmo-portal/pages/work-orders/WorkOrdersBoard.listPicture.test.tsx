@@ -12,7 +12,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { DashboardRow } from '@/src/lib/workOrderDashboard';
 
-const h = vi.hoisted(() => ({ rows: [] as DashboardRow[], canBilling: true, costState: 'shown' as 'shown' | 'hidden', listError: false, error: undefined as unknown, create: true, loading: false, steps: true }));
+const h = vi.hoisted(() => ({ rows: [] as DashboardRow[], canBilling: true, costState: 'shown' as 'shown' | 'hidden', listError: false, error: undefined as unknown, create: true, loading: false, steps: true, maySeePrices: true }));
 
 vi.mock('@/src/hooks/useWorkOrderBilling', () => ({ useWorkOrderBilling: () => ({ data: [], isPending: false, isError: false }) }));
 vi.mock('@/src/hooks/useWorkOrderDashboard', () => ({
@@ -32,12 +32,13 @@ vi.mock('@/src/auth/usePermission', () => ({ usePermission: () => (action: strin
 vi.mock('@/src/auth/useAuth', () => ({ useAuth: () => ({ currentUser: { id: 'viewer-1', org_id: 'org-1' } }) }));
 vi.mock('@/src/auth/useFeature', () => ({ useFeature: () => false }));
 vi.mock('@/src/hooks/useWorkOrderProjectChoices', () => ({ useWorkOrderProjectChoices: () => ({ data: [], isError: false, isFetching: false, refetch: vi.fn() }) }));
+vi.mock('@/src/hooks/useHidePrices', () => ({ useMaySeePrices: () => h.maySeePrices }));
 vi.mock('./WorkOrderProjectPanels', () => ({ WorkOrderProjectPanels: () => null }));
 vi.mock('./NewWorkOrderModal', () => ({ NewWorkOrderModal: () => null }));
 vi.mock('../project-detail/WorkOrderImport', () => ({ WorkOrderImport: () => null }));
 
 import { READ_TIMEOUT_MS } from '@/src/lib/supabase/readTimeoutFetch';
-import { formatDay } from '@/src/lib/format';
+import { formatDay, formatTableMoney } from '@/src/lib/format';
 import { WorkOrdersBoard } from './WorkOrdersBoard';
 
 const row = (id: string, title: string, status: DashboardRow['status'], late = 0): DashboardRow => ({
@@ -49,7 +50,7 @@ const renderBoard = (url = '/work-orders') => render(<MemoryRouter initialEntrie
 
 beforeEach(() => {
   window.localStorage.clear();
-  h.canBilling = true; h.costState = 'shown'; h.listError = false; h.error = undefined; h.create = true; h.loading = false; h.steps = true;
+  h.canBilling = true; h.costState = 'shown'; h.listError = false; h.error = undefined; h.create = true; h.loading = false; h.steps = true; h.maySeePrices = true;
   h.rows = [row('wo-1', 'Bridge work', 'Draft', 2), row('wo-2', 'Pump work', 'Issued', 0), row('wo-3', 'Road work', 'Issued', 0)];
 });
 afterEach(() => { window.localStorage.clear(); });
@@ -116,7 +117,26 @@ describe('hidden for the role', () => {
   it('names the hidden strip figures, the reason and the fix in one line', () => {
     h.canBilling = false;
     renderBoard();
-    expect(screen.getByTestId('figures-hidden')).toHaveTextContent('5 figures hidden: order value, billed, left to bill, late, still missing. Your role does not see them. Ask an admin for access.');
+    expect(screen.getByTestId('figures-hidden')).toHaveTextContent('4 figures hidden: billed, left to bill, late, still missing. Your role does not see them. Ask an admin for access.');
+  });
+  it('shows the order value to a role without the invoice right, as the work order page does', async () => {
+    h.canBilling = false;
+    h.rows = [{ ...row('wo-1', 'Bridge work', 'Issued'), billing: null, order_value: 4513332, currency: 'USD' }];
+    renderBoard();
+    expect(screen.getByRole('columnheader', { name: /order value/i })).toBeInTheDocument();
+    expect(screen.getByTestId('wo-value-wo-1')).toHaveTextContent(formatTableMoney(4513332, 'USD')!);
+    expect(screen.queryByRole('columnheader', { name: /billed/i })).toBeNull();
+    await userEvent.click(screen.getByRole('button', { name: /open WO-1.*Bridge work/i }));
+    expect(within(await screen.findByTestId('work-orders-drawer-facts')).getByText('Order value')).toBeInTheDocument();
+  });
+  it('keeps the order value hidden from a person who may not see prices', () => {
+    h.canBilling = false;
+    h.maySeePrices = false;
+    h.rows = [{ ...row('wo-1', 'Bridge work', 'Issued'), billing: null, order_value: 4513332, currency: 'USD' }];
+    renderBoard();
+    expect(screen.queryByRole('columnheader', { name: /order value/i })).toBeNull();
+    expect(document.body).not.toHaveTextContent('4,513,332');
+    expect(screen.getByTestId('figures-hidden')).toHaveTextContent('5 figures hidden: order value, billed, left to bill, late, still missing.');
   });
   it('draws no Still missing column for a role that sees only some steps', () => {
     h.canBilling = false;
