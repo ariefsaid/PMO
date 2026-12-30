@@ -61,8 +61,8 @@ export const ProgressCurveSection: React.FC<Props> = ({
         : 'ready';
   const todayPoint = curve.points.find((point) => point.date === today);
   const summary = t('scope.progressCurve.summary', 'Work-order progress curve: actual {{actual}}, planned {{planned}} on {{date}}.', {
-    actual: formatPercent(todayPoint?.actual ?? 0, 0),
-    planned: formatPercent(todayPoint?.planned ?? 0, 0),
+    actual: formatPercent((todayPoint?.actual ?? 0) / 100, 0),
+    planned: formatPercent((todayPoint?.planned ?? 0) / 100, 0),
     date: formatIsoDay(today),
   });
   const timestamps = curve.points.map((point) => point.ts);

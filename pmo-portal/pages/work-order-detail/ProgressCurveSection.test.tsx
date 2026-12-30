@@ -1,4 +1,4 @@
-import { fireEvent, render, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, expect, it, vi } from 'vitest';
 import { ProgressCurveSection } from './ProgressCurveSection';
 
@@ -23,4 +23,14 @@ it.each([
   expect(chart).not.toBeNull();
   fireEvent.mouseMove(chart!, { clientX: 630, clientY: 100 });
   await waitFor(() => expect(container.querySelector('.recharts-tooltip-wrapper')).toHaveTextContent(text));
+});
+
+it('describes the progress of today to a screen reader in percent', () => {
+  vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-12-30T05:00:00Z') });
+  render(
+    <ProgressCurveSection startDate="2025-03-01" endDate="2025-03-31" allocations={[{ boq_item_id: 'i1', quantity: 10 }] as never}
+      items={[{ id: 'i1', rate: 100 }] as never} isPending={false} isError={false} onRetry={() => {}}
+      acceptances={[{ status: 'Confirmed', acceptance_date: '2025-03-15', lines: [{ boq_item_id: 'i1', quantity: 5 }] }] as never} />,
+  );
+  expect(screen.getByRole('img', { name: /progress curve/i })).toHaveAccessibleName('Work-order progress curve: actual 50%, planned 100% on 30 Dec 2026.');
 });
