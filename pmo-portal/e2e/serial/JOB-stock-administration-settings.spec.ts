@@ -25,7 +25,7 @@ test('an Admin saves the transfer mode and a warehouse keeper, then reads both b
     await mode.selectOption(nextMode);
     await keeper.check();
     await page.getByRole('button', { name: 'Save changes' }).click();
-    await expect(page.getByRole('button', { name: 'Save changes' })).toHaveCount(0);
+    await expect(page.getByRole('button', { name: /^(Save changes|Saving…)$/ })).toHaveCount(0);
     await expect(page.getByRole('button', { name: 'Saving…' })).toHaveCount(0);
     await page.reload();
     await expect(mode).toHaveValue(nextMode);

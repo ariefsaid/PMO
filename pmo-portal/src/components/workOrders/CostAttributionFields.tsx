@@ -36,9 +36,12 @@ export interface CostAttributionFieldsProps {
   only?: 'workOrder' | 'discipline';
   /** Keep the picker names for assistive technology only, e.g. inside a grid row under its column header. */
   hideLabels?: boolean;
+  /** The work-order picker's own label and help, where the form asks a narrower question than "which cost". */
+  workOrderLabel?: string;
+  workOrderHelper?: string;
 }
 
-export function CostAttributionFields({ projectId, value, onChange, disabled, compact, idPrefix = 'cost', itemClassName, preselectSingle, preselectSoleWorkOrder, enabled = true, requireWorkOrder = false, only, hideLabels }: CostAttributionFieldsProps) {
+export function CostAttributionFields({ projectId, value, onChange, disabled, compact, idPrefix = 'cost', itemClassName, preselectSingle, preselectSoleWorkOrder, enabled = true, requireWorkOrder = false, only, hideLabels, workOrderLabel, workOrderHelper }: CostAttributionFieldsProps) {
   const ownsWorkOrder = only !== 'discipline';
   const { t } = useTranslation('workOrderCost');
   const workOrders = useProjectWorkOrders(projectId ?? '', enabled);
@@ -103,7 +106,7 @@ export function CostAttributionFields({ projectId, value, onChange, disabled, co
     <>
       {only !== 'discipline' && item(<Combobox searchSurface="work-order-picker" module="workOrders"
         id={`${idPrefix}-work-order`}
-        label={t('workOrderCost:workOrder', 'Work order')}
+        label={workOrderLabel ?? t('workOrderCost:workOrder', 'Work order')}
         value={value.workOrderId}
         selectedOption={selectedOrder}
         loadOptions={loadWorkOrders}
@@ -117,7 +120,7 @@ export function CostAttributionFields({ projectId, value, onChange, disabled, co
         noun={t('workOrderCost:workOrderNoun', 'work order')}
         nounPlural={t('workOrderCost:workOrderNounPlural', 'work orders')}
         emptyMessage={t('workOrderCost:noWorkOrders', 'This project has no open work orders.')}
-        helper={noProject ? t('workOrderCost:needsProject', 'Choose a project to pick one of its work orders.') : undefined}
+        helper={workOrderHelper ?? (noProject ? t('workOrderCost:needsProject', 'Choose a project to pick one of its work orders.') : undefined)}
         disabled={disabled || noProject || !enabled}
         compact={compact}
         hideLabel={hideLabels}

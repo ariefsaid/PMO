@@ -1,6 +1,8 @@
 import React from 'react';
 import { useTranslation } from 'react-i18next';
 import { ChartCard, MonthColumns, SeriesKey } from '@/src/components/dashboard/charts';
+import { ListState } from '@/src/components/blocks/ListState';
+import { useHeldFailure } from '@/src/lib/ui/useHeldFailure';
 import { useMonthlyInvoiceFacts, usePaidPaymentFacts } from '@/src/hooks/useRevenue';
 import { useOrgCurrencyState } from '@/src/hooks/useOrgCurrency';
 import { selectCollectedByMonth } from '@/src/components/dashboard/restructure/useCompanyFigures';
@@ -19,8 +21,11 @@ const FinanceRevenueTrend: React.FC<{ today: string | null; enabled: boolean; ac
   const payments = usePaidPaymentFacts(enabled);
   const invoicesData = dayKnown ? invoices.data : undefined;
   const paymentsData = dayKnown ? payments.data : undefined;
-  const invoicesFailed = dayKnown && invoices.isError;
-  const paymentsFailed = dayKnown && payments.isError;
+  // A read that failed before it loaded keeps its failure, marked as retrying, while Retry re-reads it.
+  const invoicesHold = useHeldFailure(invoices.isError, invoices.isPending, { fetching: invoices.isFetching });
+  const paymentsHold = useHeldFailure(payments.isError, payments.isPending, { fetching: payments.isFetching });
+  const invoicesFailed = dayKnown && invoicesHold.failed;
+  const paymentsFailed = dayKnown && paymentsHold.failed;
   const invoiceValues = new Map<string, number>();
   for (const invoice of invoicesData ?? []) {
     if (invoice.currency !== currencyState.currency || invoice.net == null) continue;
@@ -54,7 +59,7 @@ const FinanceRevenueTrend: React.FC<{ today: string | null; enabled: boolean; ac
   const title = t('home.financeRevenueTrend', 'Invoiced and collected · 6 months');
   const invoicedLabel = t('home.invoiced', 'Invoiced');
   const collectedLabel = t('home.collected', 'Collected');
-  const collectionGap = !hasCollections && dayKnown && !payments.isPending
+  const collectionGap = !hasCollections && dayKnown && !paymentsHold.pending
     ? t('home.collectedTrendGap', 'Collected is incomplete; invoiced amounts are shown.')
     : null;
   const invoiceGap = !hasInvoices && hasCollections
@@ -65,7 +70,11 @@ const FinanceRevenueTrend: React.FC<{ today: string | null; enabled: boolean; ac
   const canDraw = hasSeries && hasNonZero && points.length >= 3;
   const gap = [invoiceGap, collectionGap].filter(Boolean).join(' ');
   const failed = !hasSeries && (invoicesFailed || paymentsFailed);
-  const pending = !failed && (!today || !currencyState.isResolved || invoices.isPending || payments.isPending);
+  const pending = !failed && (!today || !currencyState.isResolved || invoicesHold.pending || paymentsHold.pending);
+  const retryFailed = () => { if (invoicesFailed) void invoices.refetch(); if (paymentsFailed) void payments.refetch(); };
+  const retrying = invoicesHold.retrying || paymentsHold.retrying;
+  // One series failed and the other is here: the card stays, the message names the failed one and Retry reads it alone (#3630).
+  const partFailed = !failed && ((!hasInvoices && invoicesFailed) || (!hasCollections && paymentsFailed));
 
   if (!enabled) return null;
   return (
@@ -73,16 +82,17 @@ const FinanceRevenueTrend: React.FC<{ today: string | null; enabled: boolean; ac
       title={title}
       actions={actions}
       keepWhenUnknown={Boolean(actions)}
-      known={canDraw}
+      known={canDraw || partFailed}
       hiddenReason={!hasSeries
         ? t('home.reasonTrendUnavailable', "Monthly series aren't available yet")
         : hasNonZero
           ? t('home.reasonTrend', 'fewer than three months have invoiced or collected amounts')
           : t('home.reasonTrendNoActivity', 'no invoice or collection amounts are recorded in these months')}
       pending={pending}
-      error={failed ? { title: t('home.financeRevenueTrendError', 'The monthly totals could not be loaded.'), retry: () => { void invoices.refetch(); void payments.refetch(); } } : undefined}
+      error={failed ? { title: t('home.financeRevenueTrendError', 'The monthly totals could not be loaded.'), retry: retryFailed, retrying } : undefined}
       testId="finance-revenue-trend"
     >
+      {canDraw && <>
       <MonthColumns
         points={points}
         ariaLabel={collectionsPrimary ? `${title} · ${collectedLabel}` : title}
@@ -96,7 +106,12 @@ const FinanceRevenueTrend: React.FC<{ today: string | null; enabled: boolean; ac
       {!hasPair && <SeriesKey items={collectionsPrimary
         ? [{ label: collectedLabel, tone: 'accent' }]
         : [{ label: invoicedLabel, tone: 'accent' }]} />}
-      {gap && <p data-testid="finance-revenue-trend-gap" className="mt-2 text-control text-muted-foreground">{gap}</p>}
+      </>}
+      {partFailed ? (
+        <div data-testid="finance-revenue-trend-gap" className="mt-2">
+          <ListState variant="error" quiet title={canDraw ? gap : undefined} section={invoicesFailed ? invoicedLabel : collectedLabel} retrying={retrying} onRetry={retryFailed} />
+        </div>
+      ) : gap && <p data-testid="finance-revenue-trend-gap" className="mt-2 text-control text-muted-foreground">{gap}</p>}
     </ChartCard>
   );
 };

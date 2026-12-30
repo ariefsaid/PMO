@@ -4,9 +4,10 @@ const h = vi.hoisted(() => ({ rpc: vi.fn(), from: vi.fn() }));
 vi.mock('@/src/lib/supabase/client', () => ({ supabase: { rpc: h.rpc, from: h.from } }));
 
 import {
-  addClaimStep, archiveStepTemplate, getOverdueStepsByClaim, getWaitingSteps, listStepTemplates, loadStepTemplateOntoClaim, loadStepTemplateOntoProject,
+  addClaimStep, archiveStepTemplate, getOverdueStepsByClaim, listStepTemplates, loadStepTemplateOntoClaim, loadStepTemplateOntoProject,
   moveClaimStep, removeClaimStep, saveStepTemplate, updateClaimStep,
 } from './billingSteps';
+import { getWaitingSteps } from './billingOverview';
 
 beforeEach(() => { h.rpc.mockReset().mockResolvedValue({ data: null, error: null }); h.from.mockReset(); });
 

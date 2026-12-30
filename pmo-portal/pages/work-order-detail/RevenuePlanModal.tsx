@@ -9,7 +9,8 @@ import { classifyMutationError } from '@/src/lib/classifyMutationError';
 import { useRevenuePlanMutations } from '@/src/hooks/useWorkOrderRevenuePlan';
 import { useOrgToday } from '@/src/hooks/useOrgToday';
 import { formatUtcMonthYearFull } from '@/src/lib/format';
-import { monthRange, monthStartOf, planAmountProblem } from '@/src/lib/revenuePlan';
+import { monthRange, monthStart } from '@/src/lib/reports/months';
+import { planAmountProblem } from '@/src/lib/revenuePlan';
 import { safeTrack, trackJobDone } from '@/src/lib/analytics';
 
 type Mode = 'date' | 'month' | 'clear';
@@ -26,7 +27,7 @@ export const RevenuePlanModal: React.FC<Props> = ({ workOrderId, woLabel, curren
   const m = useRevenuePlanMutations();
   const [mode, setMode] = useState<Mode>('month');
   const [date, setDate] = useState(today);
-  const [month, setMonth] = useState(monthStartOf(today));
+  const [month, setMonth] = useState(monthStart(today));
   const [amount, setAmount] = useState('');
   const [keepEdited, setKeepEdited] = useState(false);
   const [tried, setTried] = useState(false);

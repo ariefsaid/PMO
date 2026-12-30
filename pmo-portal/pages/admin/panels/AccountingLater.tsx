@@ -1,7 +1,7 @@
 import React from 'react';
 import { useTranslation } from 'react-i18next';
 import { AdminSection, SettingSlot } from '../SettingSlot';
-import { settingsGroupLabel, type SettingsGroupId } from '../settingsGroups';
+import { settingsGroupLabel, type SettingsGroupId } from '@/src/lib/admin/settingsGroups';
 import { ModuleGate } from '@/src/components/admin/ModuleGate';
 import { OrgSwitchSetting } from '@/src/components/admin/OrgSwitchSetting';
 import SpendApprovers from '../SpendApprovers';
@@ -30,7 +30,7 @@ export default function AccountingLater({ activeGroup }: { activeGroup: Settings
       <div id="work-order-checklist" className="scroll-mt-4">
         <OrgSwitchSetting setting="workOrderChecklist" deferSave
           label={t('billingSteps:settings.workOrderChecklist.label', 'Edit issued work-order checklists')}
-          helper={t('billingSteps:settings.workOrderChecklist.helper', 'When on, billing-step runners can add steps to issued work orders, and Finance or an Admin can save a checklist as a template for new work orders.')} />
+          helper={t('billingSteps:settings.workOrderChecklist.helper', 'When on, billing step runners can add steps to issued work orders, and Finance or an Admin can save a checklist as a template for new work orders.')} />
       </div>
     </SettingSlot>
   </AdminSection>

@@ -1,5 +1,6 @@
 import { safeTrack, trackJobStarted, trackJobDone } from '@/src/lib/analytics';
 import { useProjectClassificationOptions } from '@/src/hooks/useProjectClassificationOptions';
+import { useHeldFailure } from '@/src/lib/ui/useHeldFailure';
 import { personLabel, personSearchTerms } from '@/src/lib/personLabel';
 import { withDefaultProjectManager } from '@/src/lib/projectManagerDefault.mjs';
 import type { ProjectClassification } from '@/src/lib/projectClassification';
@@ -22,11 +23,13 @@ import { StatusNotice } from '@/src/components/blocks/StatusNotice';
 import { useOrgToday } from '@/src/hooks/useOrgToday';
 import { NumberField } from '@/src/components/ui';
 import { EntityFormModal } from '@/src/components/templates/EntityFormModal';
-import { PageHeader } from '@/src/components/templates/PageHeader';
+import { CreateShell } from '@/src/components/templates/CreateShell';
+import { Card, CardPad } from '@/src/components/blocks/Card';
 import { FormSection, FormGrid, FormBar, useEntityForm, type SubmitError } from '@/src/components/blocks/form';
 import { useStaleSaveError } from '@/src/components/blocks/form/staleSave';
 import { isStaleRefusal } from '@/src/lib/staleRefusal';
 import { TextArea, TextField, SelectField, Combobox, type ComboboxOption } from '@/src/components/blocks/fields';
+import { CurrencyAmountField } from '@/src/components/blocks/fields/CurrencyAmountField';
 import { useClientCompanies, useProjectManagers } from '@/src/hooks/useProjects';
 import { hasLeft, offerablePeople } from '@/src/lib/assignablePeople';
 import { useProjectNumberProposal } from '@/src/hooks/useProjectNumberProposal';
@@ -44,7 +47,7 @@ import { getNumberLocale } from '@/src/lib/locale/activeLocale';
 import { CONTRACT_TAX_REQUIRED_HINT } from '@/src/lib/taxTreatment';
 import { useOrgTaxDefault, useTaxTreatmentPreselect } from '@/src/hooks/useOrgTaxDefault';
 import { useTaxTreatmentOptions } from '@/src/hooks/useTaxTreatmentOptions';
-import { useOrgCurrency } from '@/src/hooks/useOrgCurrency';
+import { effectiveCurrency, useGoverningCurrency } from '@/src/hooks/useGoverningCurrency';
 import { AWARD_TYPES, BIDDING_ENTITIES, CLASSIFICATION_MAX_LENGTH, classificationValueOptions } from '@/src/lib/projectClassification';
 import {
   PROJECT_ORIGINATION_STATUSES,
@@ -123,6 +126,8 @@ interface FormValues {
   contractRef: string;
   contractDate: string;
   value: string;
+  /** #1794: null keeps the organisation currency; '' means another one is being chosen. */
+  currency: string | null;
   /**
    * #513: the basis the estimated value is stated on. ⛔ Starts EMPTY and gets no default — a
    * defaulted marker is a WRONG value indistinguishable from a deliberate one, which is the defect
@@ -217,6 +222,8 @@ export interface ProjectFormModalProps {
    * instead of a dialog; `onClose` is then the Cancel action and the host owns the unsaved guard.
    */
   variant?: 'modal' | 'page';
+  /** The parent the page's back link names (`page` only); the link leaves through `onClose`. */
+  backLabel?: string;
   /** The viewer's organisation lists leads in Sales Pipeline, so the stage field says where each kind of project appears. */
   leadsInPipeline?: boolean;
   /** Reports whether the form holds unsaved entries (host guards leaving). */
@@ -231,6 +238,7 @@ const ProjectFormModal: React.FC<ProjectFormModalProps> = ({
   onSave,
   onError,
   variant = 'modal',
+  backLabel,
   leadsInPipeline = false,
   onDirtyChange,
 }) => {
@@ -241,6 +249,12 @@ const ProjectFormModal: React.FC<ProjectFormModalProps> = ({
   const staleSaveError = useStaleSaveError(onClose);
   const [staleError, setStaleError] = useState<SubmitError | null>(null);
   const { t } = useTranslation(['common', 'projects', 'boardDrag']);
+  const classificationRead = useHeldFailure(classificationOptions.isError, classificationOptions.isPending, { fetching: classificationOptions.isFetching });
+  const classificationHelper = classificationRead.failed
+    ? <span>{t('projectClassification.unavailable', 'Options could not be loaded.')}{' '}
+      <Button type="button" size="sm" variant="ghost" aria-disabled={classificationRead.retrying || undefined}
+        onClick={() => { if (!classificationRead.retrying) void classificationOptions.refetch(); }}>{t('ui.listState.retry', 'Retry')}</Button></span>
+    : classificationRead.pending ? t('ui.listState.loading', 'Loading…') : undefined;
   const today = useOrgToday();
   const statusLabel = useProjectStatusLabel();
   const originationOptions = [
@@ -277,6 +291,7 @@ const ProjectFormModal: React.FC<ProjectFormModalProps> = ({
       contractRef: '',
       contractDate: '',
       value: '',
+      currency: null,
       taxTreatment: '',
       taxAmount: '',
       startDate: initial?.start_date ?? '',
@@ -354,8 +369,21 @@ const ProjectFormModal: React.FC<ProjectFormModalProps> = ({
   // no new figure for a default to describe, and pre-selecting there would put the CURRENT org
   // setting on an OLD row's basis — the read-time inference OD-TAX-1 forbids outright.
   const orgTaxDefault = useOrgTaxDefault();
-  // #694: a new project takes the org's currency (migration 0187), so that is the adornment.
-  const moneyPrefix = currencySymbol(useOrgCurrency());
+  // #694, #1794: a new project takes the org's currency (migration 0187) unless another is chosen; the adornment follows it.
+  const governing = useGoverningCurrency({ enabled: !isEdit });
+  const currency = effectiveCurrency(governing, form.values.currency);
+  const moneyPrefix = currency ? currencySymbol(currency) : undefined;
+  // An open choice, or a value whose currency is not known, cannot be saved.
+  const currencyMissing = !isEdit && currency === null && (form.values.currency !== null || taxRequired);
+  const currencyText = {
+    loading: t('projects:projectForm.currency.loading', 'Loading the currency. You can enter the value; saving waits.'),
+    unavailable: t('projects:projectForm.currency.unavailable', 'The currency could not be loaded. Your value is kept.'),
+    retry: t('projects:projectForm.currency.retry', 'Try again'),
+    other: t('projects:projectForm.currency.other', 'Use another currency'),
+    choose: t('projects:projectForm.currency.choose', 'Choose a currency…'),
+    back: t('projects:projectForm.currency.back', 'Use the organisation currency'),
+    otherLabel: t('projects:projectForm.currency.label', 'Currency'),
+  };
   useTaxTreatmentPreselect(
     orgTaxDefault,
     form.values.taxTreatment,
@@ -454,7 +482,7 @@ const ProjectFormModal: React.FC<ProjectFormModalProps> = ({
   // Typed entries only: the org tax default and the proposed project number are seeded, not entered,
   // so a pristine page must not count as dirty (it would ask before leaving an empty form).
   const v = form.values;
-  const hasEntries = v.status !== 'Leads' || [
+  const hasEntries = v.status !== 'Leads' || v.currency !== null || [
     v.name, v.shortName, v.code, v.clientId, v.endClientId, v.pmId, v.value, v.startDate, v.endDate,
     v.serviceLine, v.sector, v.location, v.awardType, v.biddingEntity,
   ].some(Boolean);
@@ -509,6 +537,7 @@ const ProjectFormModal: React.FC<ProjectFormModalProps> = ({
             ...(values.deputyId && people.deputy ? { deputy_manager_id: values.deputyId } : {}),
             start_date: values.startDate || null,
             end_date: values.endDate || null,
+            ...(values.currency ? { currency: values.currency } : {}),
           }, auth?.currentUser);
           const contractValue = parseMoneyInputAtScale(values.value, 2) ?? 0;
           // #513: the basis travels WITH the value or the value is 0. `CreateProjectInput` is a
@@ -602,6 +631,26 @@ const ProjectFormModal: React.FC<ProjectFormModalProps> = ({
         </p>
       )}
     </>
+  );
+
+  const amountField = (label: string, helper?: string) => (
+    <div className="min-w-0 space-y-2">
+      <CurrencyAmountField
+        id={valueField.id}
+        label={label}
+        governing={governing}
+        chosen={form.values.currency}
+        onChoose={(code) => form.setValue('currency', code)}
+        text={currencyText}
+        formatUnit={currencySymbol}
+        value={valueField.value}
+        onChange={valueField.onChange}
+        onBlur={valueField.onBlur}
+        error={valueField.error}
+        helper={helper}
+        placeholder="0"
+      />
+    </div>
   );
 
   const fields = (
@@ -801,17 +850,7 @@ const ProjectFormModal: React.FC<ProjectFormModalProps> = ({
                   ? t('projects:projectForm.stage.helper', 'A lead is listed in Sales Pipeline until it is won. An internal project is listed in Projects.')
                   : undefined}
               />
-              {!won && <NumberField
-                id={valueField.id}
-                label={t('projectForm.estimatedValue', 'Estimated value')}
-                prefix={moneyPrefix}
-                value={valueField.value}
-                onChange={valueField.onChange}
-                onBlur={valueField.onBlur}
-                error={valueField.error}
-                localeAware
-                placeholder="0"
-              />}
+              {!won && amountField(t('projectForm.estimatedValue', 'Estimated value'))}
               {!won && taxBasis}
             </>
           )}
@@ -848,20 +887,9 @@ const ProjectFormModal: React.FC<ProjectFormModalProps> = ({
               onChange={(value) => form.setValue('firstStatus', value as ProjectStatus)}
               options={RECORDED_WON_STATUSES.map((s) => ({ value: s, label: statusLabel(s) }))}
             />
-            <NumberField
-              id={valueField.id}
-              label={t('projectDetail.header.contractValue', 'Contract value')}
-              prefix={moneyPrefix}
-              value={valueField.value}
-              onChange={valueField.onChange}
-              onBlur={valueField.onBlur}
-              error={valueField.error}
-              helper={taxRequired ? undefined : valueStandsAlone
-                ? t('projects:projectForm.contractValueOptional', 'You may leave this empty.')
-                : t('projects:projectForm.contractValueBlank', 'You may leave this empty. An Admin, Executive or Finance can enter it later.')}
-              localeAware
-              placeholder="0"
-            />
+            {amountField(t('projectDetail.header.contractValue', 'Contract value'), taxRequired ? undefined : valueStandsAlone
+              ? t('projects:projectForm.contractValueOptional', 'You may leave this empty.')
+              : t('projects:projectForm.contractValueBlank', 'You may leave this empty. An Admin, Executive or Finance can enter it later.'))}
             {taxBasis}
             {taxRequired && (valueStandsAlone ? (
               <p className="col-span-full flex items-start gap-2 text-control text-muted-foreground">
@@ -889,7 +917,7 @@ const ProjectFormModal: React.FC<ProjectFormModalProps> = ({
               value={current} onChange={(value) => form.setValue(key, value)}
               disabled={!classificationOptions.data}
               options={[{ value: '', label: t('projectClassification.notSet', 'Not set') }, ...options.map((value) => ({ value, label: value }))]}
-              helper={classificationOptions.isError ? t('projectClassification.unavailable', 'Options could not be loaded. Reopen this form to retry.') : undefined} />;
+              helper={classificationHelper} />;
           })}
           <SelectField id="project-classification-award" label={t('projectClassification.awardType', 'Award type')}
             value={form.values.awardType} onChange={(value) => form.setValue('awardType', value)}
@@ -938,7 +966,7 @@ const ProjectFormModal: React.FC<ProjectFormModalProps> = ({
     </p>
   ) : null;
 
-  const submitDisabled = !form.isComplete || taxIncomplete || (!isEdit && numberProposal.status !== 'success');
+  const submitDisabled = !form.isComplete || taxIncomplete || currencyMissing || (!isEdit && numberProposal.status !== 'success');
   const submitLabel = isEdit ? t('projectForm.submit.edit', 'Save project') : t('projectForm.submit.create', 'Create project');
   const barReason = !form.values.name.trim()
     ? t('projects:projectForm.bar.enterName', 'Enter a project name first')
@@ -950,6 +978,10 @@ const ProjectFormModal: React.FC<ProjectFormModalProps> = ({
           ? t('projects:projectForm.bar.retryNumber', 'Select the client again to get a project number')
           : !isEdit && (!form.values.pmoProjectNumber.trim() || numberProposal.status !== 'success')
             ? t('projects:projectForm.bar.enterNumber', 'Enter a PMO Project Number first')
+            : currencyMissing
+              ? form.values.currency !== null
+                ? t('projects:projectForm.bar.chooseCurrency', 'Choose a currency first')
+                : t('projects:projectForm.bar.currencyNotLoaded', 'The currency is not loaded yet')
             : taxIncomplete
               ? t('projects:projectForm.bar.enterTax', 'Choose tax treatment and amount first')
               : undefined;
@@ -974,10 +1006,14 @@ const ProjectFormModal: React.FC<ProjectFormModalProps> = ({
   ) : null;
 
   if (variant === 'page') {
-    return (<>
+    return (
+      <CreateShell
+        backLabel={backLabel ?? t('projectDetail.backToProjects', 'Projects')}
+        onBack={onClose}
+        title={isEdit ? t('projectForm.title.edit', 'Edit project') : t('projectForm.title.create', 'New project')}
+      >
       {/* The form checks its own values in the person's language; the browser's own check would stop the press first. */}
-      <form onSubmit={handleSubmit} noValidate className="mx-auto w-full max-w-[880px] pb-24 sm:pb-0">
-        <PageHeader title={isEdit ? t('projectForm.title.edit', 'Edit project') : t('projectForm.title.create', 'New project')} />
+      <form onSubmit={handleSubmit} noValidate>
         {refusal && (
           <StatusNotice ref={refusalRef} tabIndex={-1} tone="error" density="roomy" layout="row" role="alert" className="mb-4 scroll-mt-20" data-testid="project-create-refused">
             <Icon name="alert" className="mt-0.5 size-5 shrink-0" />
@@ -987,7 +1023,8 @@ const ProjectFormModal: React.FC<ProjectFormModalProps> = ({
             </p>
           </StatusNotice>
         )}
-        <div className="rounded-lg border border-border bg-card px-5 py-4">
+        <Card>
+          <CardPad>
           {errorSummary.length > 0 && form.hasAttemptedSubmit && (
             <div role="alert" className="mb-4 text-sm text-destructive-text">
               {errorSummary.map((item) => (
@@ -996,9 +1033,9 @@ const ProjectFormModal: React.FC<ProjectFormModalProps> = ({
             </div>
           )}
           {fields}
-        </div>
+          </CardPad>
+        </Card>
         <FormBar
-          className="mt-3"
           submitLabel={submitLabel}
           cancelLabel={t('entityForm.cancel', 'Cancel')}
           onCancel={onClose}
@@ -1008,7 +1045,8 @@ const ProjectFormModal: React.FC<ProjectFormModalProps> = ({
         />
       </form>
       {newCompany}
-    </>);
+      </CreateShell>
+    );
   }
 
   return (<>

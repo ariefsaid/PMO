@@ -78,3 +78,17 @@ it('a plan change refreshes the request-form plan reads beside the standards fam
   const roots = spy.mock.calls.map(([a]) => (a as { queryKey: readonly unknown[] }).queryKey[0]);
   expect(roots).toContain(USAGE_STANDARD_QUERY_ROOT);
 });
+
+it('#3853 after a generate the new plan is at hand without another read, and a failed read gives none', async () => {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });
+  const w = ({ children }: { children: React.ReactNode }) => <QueryClientProvider client={client}>{children}</QueryClientProvider>;
+  h.plan.mockResolvedValueOnce({ made: 'before' }).mockResolvedValueOnce({ made: 'after' }).mockRejectedValueOnce(new Error('offline'));
+  const { result } = renderHook(() => ({ plan: useConsumablePlan('wo1'), m: useConsumablePlanMutations('wo1') }), { wrapper: w });
+  await waitFor(() => expect(result.current.plan.isSuccess).toBe(true));
+  let latest: unknown;
+  await act(async () => { await result.current.m.generate.mutateAsync(); latest = result.current.m.latestPlan(); });
+  expect(latest).toEqual({ made: 'after' });
+  expect(h.plan).toHaveBeenCalledTimes(2);
+  await act(async () => { await result.current.m.generate.mutateAsync(); latest = result.current.m.latestPlan(); });
+  expect(latest).toBeUndefined();
+});

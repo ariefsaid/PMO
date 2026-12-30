@@ -1,9 +1,14 @@
 import { isNoReplyError } from '@/src/lib/classifyMutationError';
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { Suspense, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { safeTrack, trackJobDone, trackJobStarted, type JobId } from '@/src/lib/analytics';
 import { Link, Navigate, useNavigate, useParams, useSearchParams } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import { formatNumberExact } from '@/src/lib/format';
+import { typedMatch } from '@/src/lib/typedMatch';
+import { useAuth } from '@/src/auth/useAuth';
+import { FORM_DRAFTS } from '@/src/lib/formDraft/store';
+import { useFormDraft } from '@/src/lib/formDraft/useFormDraft';
+import { DraftRestoredNotice } from '@/src/components/blocks/form/DraftRestoredNotice';
 import { focusFirstInvalid } from '@/src/components/blocks/form/focusFirstInvalid';
 import { stockUnitCode } from '@/src/lib/i18n/stockUnitLabel';
 import { FormBar, FormCardTitle } from '@/src/components/blocks/form/FormBar';
@@ -14,6 +19,7 @@ import { ProjectSearchField, type ProjectChoice } from '@/src/components/project
 import type { IssueLineRow } from '@/src/lib/db/stockDocuments';
 import { StockReturnSourcePicker } from './StockReturnSourcePicker';
 import { WarehouseField } from '@/src/components/stock/WarehouseField';
+import { StoreKeptBy } from '@/src/components/stock/StoreKeptBy';
 import { WorkItemSelect } from '@/src/components/stock/WorkItemSelect';
 import { Button } from '@/src/components/blocks/ActionButton';
 import { Icon } from '@/src/components/blocks/Icon';
@@ -36,17 +42,21 @@ import { useStockTags } from '@/src/hooks/useStockSiteWork';
 import { useProjectWorkOrders } from '@/src/hooks/useWorkOrders';
 import { useUnsavedChangesGuard } from '@/src/hooks/useUnsavedChangesGuard';
 import {
-  useProjectIssueLinesByIds, useStockDocumentMutations, useStockItems, useMyStockLocations, useStockUnits, useStockWarehouses,
+  useProjectIssueLinesByIds, useStockDocumentMutations, useStockItems, useMyStockLocations, useStockKeepers, useStockUnits, useStockWarehouses,
 } from '@/src/hooks/useStock';
 import { parseRefusal } from '@/src/lib/refusals';
 import { AppError } from '@/src/lib/appError';
 import { isPositiveDecimal, isWholeQuantity, quantityText, readQuantity, parseUnitCost, typedQuantityText } from '@/src/lib/stockFormat';
 import type { StockDocumentInput, StockDocumentKind, StockLineInput } from '@/src/lib/db/stockDocuments';
 import StockCount from './StockCount';
+import { isOwnershipCacheSynced, routeDomainWrite, subscribeOwnershipCache } from '@/src/lib/adapterSeam/ownershipCache';
+import { lazyWithPreload } from '@/src/lib/lazyWithPreload';
 import { DateField } from '@/src/components/blocks/fields';
 import { CostAttributionFields } from '@/src/components/workOrders/CostAttributionFields';
 import { useAttributionErrorText } from '@/src/components/workOrders/costAttributionError';
 import { AttributionRefusedError, NO_ATTRIBUTION, type CostAttribution } from '@/src/lib/repositories/workOrderCosts';
+
+const MaterialForm = lazyWithPreload(() => import('./MaterialForm')); // read only when a missing item is added
 
 const KINDS = ['receive', 'transfer', 'issue', 'return'] as const;
 type MovementKind = (typeof KINDS)[number];
@@ -57,6 +67,17 @@ const MOVEMENT_JOBS: Partial<Record<string, JobId[]>> = {
   receive: ['CF-SK-1'],
 };
 const isMovement = (k: string | undefined): k is MovementKind => (KINDS as readonly string[]).includes(k ?? '');
+
+/** What the device keeps of an unsaved movement (#3570). `requestId` goes with it, so a retry after a lost answer returns the same document. */
+interface MovementDraft {
+  warehouseId: string; toWarehouseId: string; projectId: string; attribution: CostAttribution; occurredOn: string; note: string;
+  lines: Omit<LineState, 'key'>[]; requestId: string;
+}
+const isMovementDraft = (d: unknown): d is MovementDraft => {
+  const x = d as Partial<MovementDraft> | null;
+  return !!x && [x.warehouseId, x.toWarehouseId, x.projectId, x.occurredOn, x.note, x.requestId].every((v) => typeof v === 'string') && !!x.attribution
+    && Array.isArray(x.lines) && x.lines.every((l) => !!l && [l.quantity, l.unitCost, l.boqItemId, l.sourceLineId, l.quality?.passed].every((v) => typeof v === 'string'));
+};
 
 interface LineState { key: number; itemId: string | null; quantity: string; unitCost: string; boqItemId: string; sourceLineId: string; quality: QualityValue }
 const blankLine = (key: number): LineState => ({ key, itemId: null, quantity: '', unitCost: '', boqItemId: '', sourceLineId: '', quality: NO_QUALITY });
@@ -77,7 +98,7 @@ const StockMovementForm: React.FC<{ aboveLines?: React.ReactNode }> = ({ aboveLi
   const notify = useStockFailureNotice();
   const today = useFxOrgDay(true).day; // org-timezone today: the server refuses a later date (stock_assert_dates)
   const { create } = useStockDocumentMutations();
-  const twoStep = useIsTwoStep(); // #2690: a two-step organisation sends a transfer instead of posting it
+  const twoStep = useIsTwoStep(kindParam === 'transfer'); // #2690: a two-step organisation sends a transfer instead of posting it
 
   const warehouses = useStockWarehouses(false);
   const everyWarehouse = useStockWarehouses(true); // the same read, archived kept: material may have been issued from one since archived
@@ -92,7 +113,7 @@ const StockMovementForm: React.FC<{ aboveLines?: React.ReactNode }> = ({ aboveLi
   const shownUnitCost = (text: string) => { const posted = parseUnitCost(text); return posted ? formatNumberExact(Number(posted)) : text; };
   const [pickedProject, setPickedProject] = useState<ProjectChoice | null>(null);
 
-  const requestId = useRef<string>(crypto.randomUUID()); // stable across retries of one submit (FR-STK-015)
+  const [requestId, setRequestId] = useState<string>(() => crypto.randomUUID()); // stable across retries of one submit (FR-STK-015)
   const submitting = useRef(false);
   const failedSnapshot = useRef<string | null>(null);
   const nextKey = useRef(2);
@@ -112,6 +133,10 @@ const StockMovementForm: React.FC<{ aboveLines?: React.ReactNode }> = ({ aboveLi
   const [pendingLeave, setPendingLeave] = useState<{ leave: () => void; stay: () => void } | null>(null);
   const initialSnapshot = useRef(JSON.stringify({ warehouseId, toWarehouseId, projectId: params.get('project') ?? '', occurredOn, note, lines: [] }));
 
+  // #2793: the line whose missing item is being added, and the name that was searched for.
+  const [newItem, setNewItem] = useState<{ line: number; name: string } | null>(null);
+  const tagsEnabled = useSyncExternalStore(subscribeOwnershipCache, () => isOwnershipCacheSynced() ? routeDomainWrite('inventory') : 'unknown') === 'pmo';
+
   const kind = kindNow;
   useEffect(() => {
     const ids = kind ? MOVEMENT_JOBS[kind] : undefined;
@@ -125,10 +150,37 @@ const StockMovementForm: React.FC<{ aboveLines?: React.ReactNode }> = ({ aboveLi
   const chosenSources = useProjectIssueLinesByIds(kind === 'return' ? projectId || undefined : undefined, lines.map((l) => l.sourceLineId));
 
   const viewOnly = realRole !== effectiveRole; // view-as shares the real login, so the page stays read-only (FR-STK-064)
+  // An unsaved movement survives an interruption (#3570). Each kind, and each project a link starts it for, keeps its own copy.
+  const startProject = params.get('project') ?? '';
+  const applyDraft = (d: MovementDraft | null) => {
+    setWarehouseId(d?.warehouseId ?? ''); setToWarehouseId(d?.toWarehouseId ?? ''); setPickedProject(null); setProjectId(d?.projectId ?? startProject);
+    setAttribution(d?.attribution ?? NO_ATTRIBUTION); setOccurredOn(d?.occurredOn ?? ''); setNote(d?.note ?? '');
+    const kept = d?.lines.length ? d.lines.map((l, i) => ({ ...l, key: i + 1 })) : [blankLine(1)];
+    nextKey.current = kept.length + 1;
+    setLines(kept); setRequestId(d?.requestId ?? crypto.randomUUID());
+    setFieldErrors({}); setSubmitError(null);
+  };
+  const draft = useFormDraft<MovementDraft>({
+    who: useAuth(), form: [FORM_DRAFTS.stockMovement, kind, startProject].filter(Boolean).join('/'), enabled: Boolean(kind) && !viewOnly,
+    isDraft: isMovementDraft, apply: applyDraft,
+    value: dirty ? { warehouseId, toWarehouseId, projectId, attribution, occurredOn, note, requestId, lines: lines.map(({ itemId, quantity, unitCost, boqItemId, sourceLineId, quality }) => ({ itemId, quantity, unitCost, boqItemId, sourceLineId, quality })) } : null,
+  });
+  const startOver = () => { draft.clear(); applyDraft(null); };
+  const markSaved = () => { setSaved(true); draft.clear(); };
   const isAdmin = realRole === 'Admin';
   const canSeeCost = may('create', 'stockItem'); // rank >= 20 reads cost back (FR-STK-063)
   const mine = useMyStockLocations(true, { skipAdmin: true });
+  const keepers = useStockKeepers(!isAdmin); // the read `mine` already makes, not a second one
   const usable = useMemo(() => (warehouses.data ?? []).filter((w) => isAdmin || mine.keeps(w.id)), [warehouses.data, isAdmin, mine]);
+  // A receipt helps with an item that is not in the catalogue; view-as is read-only, so it neither asks nor adds.
+  const missingItem = (line: number) => kind === 'receive' && !viewOnly
+    ? { mayAddMaterial: may('create', 'stockItem', { record: { viewOnly } }), onAddNew: (name: string) => setNewItem({ line, name }), requestContext: t('form.itemRequestContext', 'Receive goods') } : undefined;
+  // #3845: typing a store that somebody else keeps says who. A store with no keeper keeps the standard text.
+  const storeKeptBy = (query: string) => {
+    const typed = kindNow !== 'receive' || isAdmin ? undefined
+      : typedMatch((warehouses.data ?? []).filter((w) => !mine.keeps(w.id) && (keepers.data ?? []).some((k) => k.warehouse_id === w.id)), query, (w) => [w.name, w.code]);
+    return typed ? <StoreKeptBy store={typed.name} warehouseId={typed.id} /> : undefined;
+  };
   const itemById = useMemo(() => new Map((items.data ?? []).map((i) => [i.id, i])), [items.data]);
   // Client-supplied material carries a zero-cost tag: it is marked on the line and its cost is fixed at zero, never asked.
   const clientTag = (l: LineState) => { const tagId = l.itemId ? itemById.get(l.itemId)?.tag_id : null; return tagId ? (tags.data ?? []).find((g) => g.id === tagId && g.zero_cost) : undefined; };
@@ -266,24 +318,24 @@ const StockMovementForm: React.FC<{ aboveLines?: React.ReactNode }> = ({ aboveLi
     submitting.current = true;
     setSubmitError(null);
     try {
-      const id = await create.mutateAsync({ input, post, clientRequestId: requestId.current, ...(offersAttribution ? { attribution } : {}) });
-      requestId.current = crypto.randomUUID(); // a success mints the next submit's id; a failure keeps it for the retry
+      const id = await create.mutateAsync({ input, post, clientRequestId: requestId, ...(offersAttribution ? { attribution } : {}) });
+      setRequestId(crypto.randomUUID()); // a success mints the next submit's id; a failure keeps it for the retry
       const order = post ? issuedOrders.data?.find((w) => w.id === attribution.workOrderId) : undefined;
       toast(post ? t('form.posted') : t('form.draftSaved'), order
         ? t('form.issuedTo', 'Issued to {{order}}', { order: [order.wo_number, order.title].filter(Boolean).join(' - ') }) : heading, 'success');
-      setSaved(true);
+      markSaved();
       const doneIds = post && kind ? MOVEMENT_JOBS[kind] : undefined;
       if (doneIds) safeTrack(() => trackJobDone(...doneIds));
       navigate(`/stock/documents/${id}`);
     } catch (err) {
       // The Draft was saved and the post did not go through: open it (its page says where it stands) rather than create it again.
-      if (err instanceof StockDispatchError) { notify(err); setSaved(true); navigate(`/stock/documents/${err.documentId}`, parseRefusal(err)?.code === 'STK_PAPER_REQUIRED' ? { state: { openFiles: true } } : undefined); return; }
+      if (err instanceof StockDispatchError) { notify(err); markSaved(); navigate(`/stock/documents/${err.documentId}`, parseRefusal(err)?.code === 'STK_PAPER_REQUIRED' ? { state: { openFiles: true } } : undefined); return; }
       // Posted, but the work order / discipline was refused: open the movement and say why (it is not created again).
       if (err instanceof AttributionRefusedError) {
         const d = attributionError(err.refusal);
-        requestId.current = crypto.randomUUID();
+        setRequestId(crypto.randomUUID());
         toast(d.headline, d.detail, 'warning');
-        setSaved(true);
+        markSaved();
         navigate(`/stock/documents/${err.recordId}`);
         return;
       }
@@ -311,6 +363,8 @@ const StockMovementForm: React.FC<{ aboveLines?: React.ReactNode }> = ({ aboveLi
   return (
     <div>
       <div className="max-w-5xl">
+      <DraftRestoredNotice restoredAt={draft.restoredAt} onStartOver={startOver} startOverLabel={t('form.startOver', 'Start over')}
+        text={(time) => t('form.restored', 'Your unsaved entry from {{time}} is back.', { time })} />
 
       {(headerPending || headerError || usable.length === 0) && <div data-testid="stock-form-card" className="rounded-card border border-border bg-surface-canvas"><div className="p-4 sm:p-6">
       {headerPending && <ListState variant="loading" rows={4} frameTestId="stock-header-region" />}
@@ -359,6 +413,7 @@ const StockMovementForm: React.FC<{ aboveLines?: React.ReactNode }> = ({ aboveLi
                   warehouses={usable}
                   placeholder={t('form.warehousePlaceholder')}
                   error={fieldErrors.warehouse}
+                  emptyMessage={storeKeptBy}
                 />
                 {warehouseDiffers && <p role="status" className="mt-1 text-control" data-testid="return-warehouse-differs">{warehouseDiffers}</p>}
               </div>
@@ -417,7 +472,7 @@ const StockMovementForm: React.FC<{ aboveLines?: React.ReactNode }> = ({ aboveLi
                           error={fieldErrors[`source${l.key}`]}
                         /></div>
                       ) : (
-                        <div className="col-span-full"><ItemPicker label={`${t('form.item')}${n}`} required value={l.itemId} onChange={(v) => setLine(l.key, { itemId: v })} error={fieldErrors[`item${l.key}`]} /></div>
+                        <div className="col-span-full"><ItemPicker label={`${t('form.item')}${n}`} required value={l.itemId} onChange={(v) => setLine(l.key, { itemId: v })} error={fieldErrors[`item${l.key}`]} {...missingItem(l.key)} /></div>
                       )}
                       {kind === 'issue' && (
                         <div className="col-span-full"><WorkItemSelect projectId={projectId} value={l.boqItemId} onChange={(v) => setLine(l.key, { boqItemId: v })} label={`${t('form.workItem')}${n}`} error={fieldErrors[`boq${l.key}`]} /></div>
@@ -505,6 +560,11 @@ const StockMovementForm: React.FC<{ aboveLines?: React.ReactNode }> = ({ aboveLi
           </div>
         </form>
       )}
+      {/* Outside the receipt's own <form>: a submit in this dialog must not reach it. */}
+      {newItem && <Suspense fallback={null}>
+        <MaterialForm initialName={newItem.name} tagsEnabled={tagsEnabled} onClose={() => setNewItem(null)}
+          onDone={(_isEdit, createdId) => { if (createdId) setLine(newItem.line, { itemId: createdId }); setNewItem(null); }} />
+      </Suspense>}
       <ConfirmDialog
         open={confirming}
         title={t(`form.confirmPost.title.${kind}`)}
@@ -516,7 +576,7 @@ const StockMovementForm: React.FC<{ aboveLines?: React.ReactNode }> = ({ aboveLi
       />
       <UnsavedChangesDialog
         open={pendingLeave !== null}
-        onDiscard={() => { const pending = pendingLeave; setPendingLeave(null); pending?.leave(); }}
+        onDiscard={() => { const pending = pendingLeave; setPendingLeave(null); draft.clear(); pending?.leave(); }}
         onKeepEditing={() => { const pending = pendingLeave; setPendingLeave(null); pending?.stay(); }}
       />
       </div>

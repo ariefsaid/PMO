@@ -8,12 +8,39 @@ import type { OverdueInvoiceNeeds } from '@/src/components/dashboard/restructure
 
 // Each fact is a chip: its icon and colour say the state (clear, exception, waiting), the words say the count.
 const chipClass = 'inline-flex min-h-7 max-w-full items-center gap-1.5 rounded-full border border-border bg-card px-2.5 py-1 text-control text-foreground hover:bg-accent/40 touch-target focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring';
-type ClauseTone = 'clear' | 'bad' | 'waiting';
+type ClauseTone = 'clear' | 'bad' | 'waiting' | 'warn' | 'quiet';
 const TONE_ICON: Record<ClauseTone, { icon: IconName; cls: string }> = {
   clear: { icon: 'circle-check', cls: 'text-success' },
   bad: { icon: 'alert', cls: 'text-destructive' },
   waiting: { icon: 'clock', cls: 'text-warning-icon' },
+  warn: { icon: 'alert', cls: 'text-warning-icon' },
+  quiet: { icon: 'alert', cls: 'text-muted-foreground' },
 };
+
+export interface FindingChip {
+  key: string;
+  text: string;
+  tone: ClauseTone;
+  /** Where the chip leads: a page, or an action on this page. With neither it is plain text. */
+  to?: string;
+  onPress?: () => void;
+}
+
+/** One line of finding chips, one for each clause. */
+export const FindingChips: React.FC<{ chips: FindingChip[]; testId: string }> = ({ chips, testId }) => (
+  <ul data-testid={testId} className="flex list-none flex-wrap items-center gap-2 p-0">
+    {chips.map(({ key, text, tone, to, onPress }) => {
+      const body = <><Icon name={TONE_ICON[tone].icon} className={cn('size-4 shrink-0', TONE_ICON[tone].cls)} />{text}</>;
+      return (
+        <li key={key} className="min-w-0 max-w-full">
+          {to ? <Link to={to} className={chipClass}>{body}</Link>
+            : onPress ? <button type="button" onClick={onPress} className={cn(chipClass, 'text-left')}>{body}</button>
+              : <span className={cn(chipClass, 'hover:bg-card')}>{body}</span>}
+        </li>
+      );
+    })}
+  </ul>
+);
 
 /**
  * The line under the title: one operations clause, one finance clause, then what waits on the person. Each clause
@@ -29,7 +56,7 @@ export const FindingLine: React.FC<{
   onRetry?: () => void;
 }> = ({ offTrack, overdue, approvals, failed = false, onRetry }) => {
   const { t } = useTranslation('dashboard');
-  const clauses: Array<{ key: string; to: string; text: string; tone: ClauseTone }> = [];
+  const clauses: FindingChip[] = [];
   if (offTrack) {
     const text = offTrack.count === 0
       ? (offTrack.unchecked ? t('home.findingNoneCheckedOffTrack', 'No checked project is off track') : t('home.findingNoneOffTrack', 'No project is off track'))
@@ -56,18 +83,7 @@ export const FindingLine: React.FC<{
       </p>
     );
   }
-  return (
-    <ul data-testid="home-finding" className="flex list-none flex-wrap items-center gap-2 p-0">
-      {clauses.map((clause) => (
-        <li key={clause.key} className="min-w-0 max-w-full">
-          <Link to={clause.to} className={chipClass}>
-            <Icon name={TONE_ICON[clause.tone].icon} className={cn('size-4 shrink-0', TONE_ICON[clause.tone].cls)} />
-            {clause.text}
-          </Link>
-        </li>
-      ))}
-    </ul>
-  );
+  return <FindingChips chips={clauses} testId="home-finding" />;
 };
 
 /** Projects whose budget cannot be checked: one entry in the page's Why list, with the link to fix it. */

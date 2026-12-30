@@ -1,6 +1,9 @@
 import type { ListName } from './listWorkingSet';
 import { TAB_SWITCH_NAV_STATE_KEY } from './tabSwitchNav';
 
+/** The lists a record can return to. The receivables list keeps its filters itself, so it has no working-set schema. */
+export type ReturnListName = ListName | 'receivables';
+
 export const LIST_RETURN_CONTEXT_KEY = 'pmoListReturn';
 export const LIST_SCROLL_RESTORE_STATE_KEY = 'pmoListScrollRestore';
 export const LIST_ENTRY_SCROLL_STATE_KEY = 'pmoListEntryScroll';
@@ -14,7 +17,7 @@ export function listScrollRestorePending(): boolean {
 
 export interface ListReturnContext {
   /** List that was open when the canonical record route was entered. */
-  list: ListName;
+  list: ReturnListName;
   /** Exact local list index path, including its query string when present. */
   path: string;
   /** Best-effort main-scroll offset captured from that list entry. */
@@ -36,22 +39,27 @@ export interface ListReturnNavigation {
   readonly [validatedReturnNavigation]: true;
 }
 
-const RECORD_PATHS: Partial<Record<ListName, RegExp>> = {
+const RECORD_PATHS: Partial<Record<ReturnListName, RegExp>> = {
   projects: /^\/projects\/[^/]+(?:\/[^/]+)?$/u,
   procurement: /^\/procurement\/[^/]+(?:\/[^/]+)?$/u,
   companies: /^\/companies\/[^/]+$/u,
   contacts: /^\/contacts\/[^/]+$/u,
   meetings: /^\/meetings\/[^/]+$/u,
+  receivables: /^\/sales-invoices\/[^/]+$/u,
 };
 
-const LIST_PATHS: Record<ListName, string> = {
+const LIST_PATHS: Record<ReturnListName, string> = {
   projects: '/projects',
   sales: '/sales',
   procurement: '/procurement',
   companies: '/companies',
   contacts: '/contacts',
   meetings: '/meetings',
+  receivables: '/finance/receivables',
 };
+
+/** The page's section tabs give the invoice list this second address. */
+const RECEIVABLES_INVOICES_PATH = '/finance/receivables/invoices';
 
 const MAX_RETURN_PATH_LENGTH = 4096;
 const MAX_SCROLL_TOP = 10_000_000;
@@ -61,13 +69,18 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
-function listName(value: unknown): value is ListName {
+function listName(value: unknown): value is ReturnListName {
   return typeof value === 'string' && Object.hasOwn(LIST_PATHS, value);
 }
 
 /** The canonical local index route for a named list. */
-export function listIndexPath(list: ListName): string {
+export function listIndexPath(list: ReturnListName): string {
   return LIST_PATHS[list];
+}
+
+/** Whether this address shows the named list. */
+export function isListPath(list: ReturnListName, pathname: string): boolean {
+  return pathname === LIST_PATHS[list] || (list === 'receivables' && pathname === RECEIVABLES_INVOICES_PATH);
 }
 
 /**
@@ -77,7 +90,7 @@ export function listIndexPath(list: ListName): string {
  * so a project's BackBar/breadcrumb never returns to Sales; only its Sales Pipeline link reads the
  * Sales context, via `listReturnNavigation(state, 'sales')`.
  */
-export function canCaptureFromList(source: ListName, owner: ListName): boolean {
+export function canCaptureFromList(source: ReturnListName, owner: ReturnListName): boolean {
   return source === owner || (owner === 'projects' && source === 'sales');
 }
 
@@ -120,15 +133,15 @@ export function safeLocalPath(value: unknown): string | undefined {
   }
 }
 
-function validatedListPath(value: unknown, list: ListName): string | undefined {
+function validatedListPath(value: unknown, list: ReturnListName): string | undefined {
   const safe = safeLocalPath(value);
   if (!safe) return undefined;
   const url = new URL(safe, BASE_ORIGIN);
-  if (url.pathname !== LIST_PATHS[list]) return undefined;
+  if (!isListPath(list, url.pathname)) return undefined;
   return `${url.pathname}${url.search}`;
 }
 
-function validFocusTarget(value: unknown, list: ListName): string | undefined {
+function validFocusTarget(value: unknown, list: ReturnListName): string | undefined {
   if (typeof value !== 'string' || value.length > 160) return undefined;
   const match = value.match(/^([a-z]+):([A-Za-z0-9_-]{1,128})$/u);
   return match?.[1] === list ? value : undefined;
@@ -145,7 +158,7 @@ function validScrollTop(value: unknown): number | undefined {
 
 /** Create a return context only from the named list's exact local index route. */
 export function createListReturnContext(
-  list: ListName,
+  list: ReturnListName,
   path: string,
   scrollTop?: number,
   focusTarget?: string,
@@ -168,7 +181,7 @@ export function createListReturnContext(
  */
 export function readListReturnContext(
   state: unknown,
-  owner: ListName,
+  owner: ReturnListName,
 ): ListReturnContext | undefined {
   if (!isRecord(state)) return undefined;
   const candidate = state[LIST_RETURN_CONTEXT_KEY];
@@ -232,7 +245,7 @@ export function withListScrollRestore(
  */
 export function listReturnNavigation(
   state: unknown,
-  owner: ListName,
+  owner: ReturnListName,
 ): ListReturnNavigation {
   const context = readListReturnContext(state, owner);
   // The single place a validated descriptor is minted (the brand exists only at the type level).
@@ -252,19 +265,15 @@ export function contextualListReturnNavigation(
 }
 
 /** Resolve only the exact detail routes backed by one of the adopting list indexes. */
-export function listReturnOwnerForPathname(pathname: string): ListName | undefined {
-  for (const [list, pattern] of Object.entries(RECORD_PATHS) as [ListName, RegExp][]) {
+export function listReturnOwnerForPathname(pathname: string): ReturnListName | undefined {
+  for (const [list, pattern] of Object.entries(RECORD_PATHS) as [ReturnListName, RegExp][]) {
     if (pattern.test(pathname)) return list;
   }
   return undefined;
 }
 
 /** Accept only a canonical one-segment record URL for the supplied list owner. */
-export function isCanonicalRecordPath(pathname: string, owner: ListName): boolean {
+export function isCanonicalRecordPath(pathname: string, owner: ReturnListName): boolean {
   const segments = pathname.split('/').filter(Boolean);
-  return (
-    segments.length === 2 &&
-    segments[0] === LIST_PATHS[owner].slice(1) &&
-    listReturnOwnerForPathname(pathname) === owner
-  );
+  return segments.length === 2 && listReturnOwnerForPathname(pathname) === owner;
 }

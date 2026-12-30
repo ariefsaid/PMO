@@ -12,6 +12,7 @@ import { FormGrid } from '@/src/components/blocks/form';
 import { TextField } from '@/src/components/blocks/fields';
 import { Button } from '@/src/components/blocks/ActionButton';
 import { ListState } from '@/src/components/blocks/ListState';
+import { ReadState } from '@/src/components/blocks/ReadState';
 import { BreakdownQuantity, ExpandableBreakdown } from '@/src/components/blocks/ExpandableBreakdown';
 import { formatDay } from '@/src/lib/format';
 import { useToast } from '@/src/components/blocks/Toast';
@@ -143,7 +144,7 @@ const MovementDetails: React.FC<{ workOrderId: string; row: WorkOrderStockRow }>
   if (query.isError || !query.data) return <span role="status">{t('siteWork.balance.activityUnavailable')}</span>;
   if (query.data.length === 0) return <span role="status">{t('siteWork.balance.activityEmpty')}</span>;
   return <div><p className="text-muted-foreground">{t('siteWork.balance.activityCoverage')}</p>
-    <ul>{(all ? query.data : query.data.slice(0, 4)).map((line) => <li key={line.id}>{formatDay(line.occurredOn)} · {line.documentNumber} · {t(`siteWork.balance.movementKind.${line.kind}`, line.kind)} · {formatSignedQuantity(line.quantity, getNumberLocale())} {stockUnitCode(row.unitCode, t)}</li>)}</ul>
+    <ul>{(all ? query.data : query.data.slice(0, 4)).map((line) => <li key={line.id}>{formatDay(line.occurredOn)} · {line.documentNumber} · {t(`siteWork.balance.movementKind.${line.kind}`, line.kind)} · {formatSignedQuantity(line.quantity, getNumberLocale())} {stockUnitCode(row.unitCode, t)}{line.requestNumber && <span className="block text-muted-foreground">{t('siteWork.balance.fromRequest', { transfer: line.transferNumber, request: line.requestNumber })}</span>}</li>)}</ul>
     {query.data.length > 4 && !all && <button type="button" className="min-h-11 text-primary-text underline" onClick={() => setAll(true)}>{t('siteWork.balance.showAllActivity')}</button>}
   </div>;
 };
@@ -160,7 +161,8 @@ export const WorkOrderStockBalance: React.FC<{ workOrderId: string; currency: st
   const client = useWorkOrderClientMaterial(workOrderId);
   const hold = useHeldFailure(q.isError || client.isError, q.isLoading || client.isPending, { identity: workOrderId });
   const ownership = useSyncExternalStore(subscribeOwnershipCache, () => isOwnershipCacheSynced() ? routeDomainWrite('inventory') : 'unknown');
-  const woTransfers = useOrgSwitch('stockWoTransfers').data === true;
+  const woTransferSwitch = useOrgSwitch('stockWoTransfers');
+  const woTransfers = woTransferSwitch.data === true;
   // The move page's Cancel and Back step to this work order's entry, not to a fixed list.
   const returnState = useRowReturnState();
   const ledgerRows = q.data ?? [];
@@ -259,6 +261,7 @@ export const WorkOrderStockBalance: React.FC<{ workOrderId: string; currency: st
         </p>
       )}
       {returning && <ReturnLeftoverForm workOrderId={workOrderId} rows={returnableRows} onClose={() => setReturning(false)} />}
+      {rows.length > 0 && woTransferSwitch.data === undefined && <ReadState query={woTransferSwitch} quiet errorTitle={t('workOrderTransfer.settingError')} loading={{ rows: 1 }}>{() => null}</ReadState>}
       {woTransfers && rows.length > 0 && <p className="px-[var(--table-cell-inset)] text-control"><Link to="/stock/work-order-transfer" state={returnState} className="inline-flex min-h-9 items-center font-medium text-primary-text underline underline-offset-4">{t('workOrderTransfer.entry')}</Link></p>}
       <WorkOrderReservations workOrderId={workOrderId} />
     </section>

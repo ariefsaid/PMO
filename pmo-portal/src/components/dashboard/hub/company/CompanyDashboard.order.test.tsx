@@ -101,7 +101,7 @@ vi.mock('@/src/components/dashboard/restructure/useCompanyFigures', () => ({
 vi.mock('@/src/components/dashboard/restructure/useNeedsYou', () => ({
   useNeedsYou: () => ({ items: [], approvals: [], overdueInvoices: 0, approvalsPending: false, approvalsError: false, isPending: false, isError: false, refetch: vi.fn(), ...h.needs }),
 }));
-vi.mock('@/src/hooks/useMyTasks', () => ({ useMyTasks: () => ({ data: [], isPending: false, isError: false, fetchStatus: 'idle', refetch: vi.fn() }) }));
+vi.mock('@/src/hooks/useMyTasks', async () => { const { mockHomeTasks } = await import('@/src/test/homeTasks'); return { useHomeTasks: () => mockHomeTasks({ data: [], isPending: false, isError: false, fetchStatus: 'idle', refetch: vi.fn() }, '2026-10-27') }; });
 vi.mock('@/src/hooks/useOrgToday', () => ({ useOrgToday: () => '2026-11-22' }));
 
 vi.mock('@/src/components/dashboard/restructure/usePeriod', () => ({

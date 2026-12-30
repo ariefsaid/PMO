@@ -3,7 +3,13 @@
 -- Migrations under test: 1186 and 1187.
 begin;
 create extension if not exists pgtap;
-select plan(39);
+select plan(40);
+-- The refusal after a set-up that is undone with the refusal.
+create or replace function pg_temp.refusal_after(p_setup text, p_sql text) returns text language plpgsql as $f$
+begin
+  execute p_setup; execute p_sql; return 'not refused';
+exception when others then return sqlstate || ' ' || sqlerrm;
+end $f$;
 
 -- ── shared fixture (the hand-calculation month, spec "Definitions"): org A (multi-member), org B (another tenant). ──
 -- PO quantity 100 and rate 12.00 on every item; vendor V1's crew works work order W1 in March 2026.
@@ -130,6 +136,11 @@ reset role; select pg_temp.accept(40, 12.5, 3.333);
 set local role authenticated; select pg_temp.act_as(pg_temp.u('a2'));
 select approve_subcontract_certificate(pg_temp.cid('mar'));
 
+reset role;
+select is(pg_temp.refusal_after($$ set local session_replication_role = replica; update public.subcontract_certificate_lines set measured_quantity = measured_quantity + 1 where certificate_id = pg_temp.cid('mar') $$,
+  $$ select bill_subcontract_certificate(pg_temp.cid('mar'), current_date) $$),
+  'SC001 SPC_LINES_MISMATCH: the frozen lines do not add up to the certificate; billing is refused', '#2745 lines that do not add up refuse the bill with their own code');
+set local role authenticated;
 -- Who may bill (FR-SPC-019): Finance and Admin only.
 select pg_temp.act_as(pg_temp.u('a4'));
 select throws_ok($$ select bill_subcontract_certificate(pg_temp.cid('mar'), current_date) $$, '42501', 'only Finance and Admin bill a certificate', 'AC-SPC-017 a Project Manager cannot bill');

@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { asOfForMonth, monthEndOf, parseDailyTarget, parseProjectDailyTarget, shiftMonth, visibleDays, type DailyTargetDay } from './dailyTarget';
+import { asOfForMonth, parseDailyTarget, parseProjectDailyTarget, visibleDays, type DailyTargetDay } from './dailyTarget';
 
 const day = (extra: Partial<DailyTargetDay> = {}): DailyTargetDay => ({
   date: '2026-12-01', working: true, listed: false, nonWorkingLabel: null, hasTarget: false, target: '0.00', actual: '0.00', gap: '0.00', pendingReports: 0, ...extra,
@@ -42,11 +42,6 @@ describe('dailyTarget (#2672)', () => {
       day({ date: '6', working: false, pendingReports: 1 }),
     ];
     expect(visibleDays(days).map((d) => d.date)).toEqual(['1', '3', '4', '5', '6']);
-  });
-  it('shifts months across a year end and finds a month end', () => {
-    expect(shiftMonth('2026-12-15', 1)).toBe('2027-01-01');
-    expect(shiftMonth('2026-01-01', -1)).toBe('2025-12-01');
-    expect(monthEndOf('2028-02-01')).toBe('2028-02-29');
   });
   it('asks for a past month whole, the current month as of today and a future month from its first day', () => {
     expect(asOfForMonth('2026-12-01', '2026-12-01')).toBeNull();

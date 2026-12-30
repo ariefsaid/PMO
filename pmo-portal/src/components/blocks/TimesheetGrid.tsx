@@ -10,7 +10,7 @@ import { computeTotals, type EditRow } from '@/src/lib/timesheet-edit';
 import { useIsDesktop } from '@/src/hooks/useIsDesktop';
 import { ProjectNameLink } from './ProjectNameLink';
 import { useTranslation } from 'react-i18next';
-import { formatNumberExact } from '@/src/lib/format';
+import { formatNumberMax2 } from '@/src/lib/format';
 import { TextArea, TextField } from '@/src/components/blocks/fields';
 
 export interface TimesheetDay {
@@ -303,7 +303,7 @@ const DesktopTimesheetGrid: React.FC<GridBodyProps> = ({
       const invalid = invalidCells?.has(`${r.id}:${i}`) ?? false;
       // Prefer the raw as-typed string so in-progress values survive.
       const raw = rawHours?.[r.id]?.[i];
-      const value = raw !== undefined ? raw : h === 0 ? '' : formatNumberExact(h);
+      const value = raw !== undefined ? raw : h === 0 ? '' : formatNumberMax2(h);
       return (
         <div className="flex flex-col items-center">
           {renderIdentity && <span id={`ts-hours-${encodeURIComponent(r.id)}-${i}`} className="sr-only">{d.label} {t('timesheets:hoursUnit', 'hours')}</span>}
@@ -341,7 +341,7 @@ const DesktopTimesheetGrid: React.FC<GridBodyProps> = ({
           filled ? 'font-semibold text-foreground' : 'text-muted-foreground/45'
         )}
       >
-        {filled ? formatNumberExact(h) : '·'}
+        {filled ? formatNumberMax2(h) : '·'}
       </div>
     );
   };
@@ -350,7 +350,7 @@ const DesktopTimesheetGrid: React.FC<GridBodyProps> = ({
     const rowTotal = rowTotals.get(r.id) ?? 0;
     return (
       <span data-testid={`tsgrid-row-total-${r.id}`} className="text-sm font-semibold tabular text-foreground">
-        {rowTotal > 0 ? formatNumberExact(rowTotal) : '·'}
+        {rowTotal > 0 ? formatNumberMax2(rowTotal) : '·'}
       </span>
     );
   };
@@ -458,11 +458,11 @@ const DesktopTimesheetGrid: React.FC<GridBodyProps> = ({
       <DataGridTableFootRowCell />
       {dailyTotals.map((total, i) => (
         <DataGridTableFootRowCell key={i} className={cn('text-center', weekendColumn(days[i]?.weekend ?? false))}>
-          <span data-testid={`tsgrid-daily-total-${i}`} className="text-sm font-semibold tabular text-foreground">{formatNumberExact(total)}</span>
+          <span data-testid={`tsgrid-daily-total-${i}`} className="text-sm font-semibold tabular text-foreground">{formatNumberMax2(total)}</span>
         </DataGridTableFootRowCell>
       ))}
       <DataGridTableFootRowCell className="text-center">
-        <span data-testid="tsgrid-grand-total" className="text-sm font-bold tabular text-foreground">{formatNumberExact(grandTotal)}</span>
+        <span data-testid="tsgrid-grand-total" className="text-sm font-bold tabular text-foreground">{formatNumberMax2(grandTotal)}</span>
       </DataGridTableFootRowCell>
       {editable && <DataGridTableFootRowCell />}
     </DataGridTableFootRow>
@@ -562,13 +562,13 @@ const MobileTimesheetStack: React.FC<MobileTimesheetStackProps> = ({
             className={cn('min-h-11 min-w-0 rounded-md border px-0.5 py-1 text-center text-xs focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring', selectedDay === i ? 'border-foreground bg-card font-semibold text-foreground' : 'border-border bg-card text-muted-foreground', d.weekend && selectedDay !== i && 'bg-secondary/60')}>
             <span className="block truncate">{d.label}</span>
             <span className="block tabular">{d.dateNum}</span>
-            <span data-testid={`tsgrid-daily-total-${i}`} className="block font-semibold tabular">{(dailyTotals[i] ?? 0) > 0 ? formatNumberExact(dailyTotals[i] ?? 0) : '·'}</span>
+            <span data-testid={`tsgrid-daily-total-${i}`} className="block font-semibold tabular">{(dailyTotals[i] ?? 0) > 0 ? formatNumberMax2(dailyTotals[i] ?? 0) : '·'}</span>
           </button>
         ))}
       </div>
       {/* VD-11: selected-day summary below the strip. */}
       <div data-testid="tsgrid-selected-day-summary" className="px-3.5 py-2 text-control font-semibold text-foreground">
-        {selectedDayLabel} · {formatNumberExact(selectedDayTotal)} {t('timesheets:hoursUnit', 'hours')}
+        {selectedDayLabel} · {formatNumberMax2(selectedDayTotal)} {t('timesheets:hoursUnit', 'hours')}
       </div>
       {rows.map((r, rowIdx) => {
         const rowTotal = editTotals
@@ -578,7 +578,7 @@ const MobileTimesheetStack: React.FC<MobileTimesheetStackProps> = ({
         const h = r.hours[i] ?? 0;
         const invalid = editable && (invalidCells?.has(`${r.id}:${i}`) ?? false);
         const raw = rawHours?.[r.id]?.[i];
-        const value = raw !== undefined ? raw : h === 0 ? '' : formatNumberExact(h);
+        const value = raw !== undefined ? raw : h === 0 ? '' : formatNumberMax2(h);
 
         // VD-02: a compact two-column card — attribution, discipline and the week total on the
         // left; the selected-day hour input (with the unit INSIDE it) and Delete on the right.
@@ -628,7 +628,7 @@ const MobileTimesheetStack: React.FC<MobileTimesheetStackProps> = ({
                       ? <Badge variant="secondary">{r.disciplineLabel}</Badge>
                       : <span className="text-control text-muted-foreground">{t('timesheets:noDiscipline', 'No discipline')}</span>}
                   <span data-testid={`tsgrid-row-total-${r.id}`} className="text-label font-normal tabular text-muted-foreground">
-                    {t('timesheets:rowWeekTotal', 'This week {{hours}} hours', { hours: formatNumberExact(rowTotal) })}
+                    {t('timesheets:rowWeekTotal', 'This week {{hours}} hours', { hours: formatNumberMax2(rowTotal) })}
                   </span>
                 </div>
                 {/* The edit control and the note sit on one line (editable only). */}
@@ -668,7 +668,7 @@ const MobileTimesheetStack: React.FC<MobileTimesheetStackProps> = ({
                     aria-label={t('timesheets.hoursCell', '{{project}}, {{day}} hours', { project: [r.project, r.workOrderLabel || r.workOrderId || t('timesheets:identityProjectLevel', 'Project level'), r.disciplineLabel || r.disciplineId || t('timesheets:identityNoDiscipline', 'No discipline')].join(', '), day: day?.label })}
                     className="flex min-h-11 items-start justify-end text-control tabular text-foreground"
                   >
-                    {h > 0 ? <span className="font-semibold">{formatNumberExact(h)} <span className="font-normal text-muted-foreground">{t('timesheets:hoursUnit', 'hours')}</span></span> : <span className="text-muted-foreground/45">·</span>}
+                    {h > 0 ? <span className="font-semibold">{formatNumberMax2(h)} <span className="font-normal text-muted-foreground">{t('timesheets:hoursUnit', 'hours')}</span></span> : <span className="text-muted-foreground/45">·</span>}
                   </div>
                 )}
                 {invalid && (
@@ -723,7 +723,7 @@ const MobileTimesheetStack: React.FC<MobileTimesheetStackProps> = ({
           data-testid="tsgrid-grand-total"
           className="text-sm font-bold tabular text-foreground"
         >
-          {formatNumberExact(grandTotal)}
+          {formatNumberMax2(grandTotal)}
         </span>
       </div>}
     </div>

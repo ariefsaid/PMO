@@ -73,6 +73,10 @@ import {
 import { ProcurementError } from './procurementLifecycle';
 import { setPricesHidden, setHidePricesActive } from '@/src/lib/priceReadPath';
 import { AppError } from '@/src/lib/appError';
+import i18next from 'i18next';
+import en from '@/public/locales/en/ui.json';
+import id from '@/public/locales/id/ui.json';
+import { classifyMutationError } from '@/src/lib/classifyMutationError';
 
 beforeEach(() => {
   setPricesHidden(false);
@@ -106,9 +110,14 @@ describe('vendor recovery writes only vendor_id', () => {
     expect(h.calls.update).toEqual([]);
   });
 
-  it('the command\'s already-named refusal reads as the typed vendor-already-set outcome', async () => {
-    h.rpcResult.value = { data: null, error: { message: 'PRC_SUPPLIER_SET: this purchase already names its supplier', code: '23514' } };
+  it.each(['PRC_SUPPLIER_SET: this purchase already names its supplier', 'PRC_SUPPLIER_SET: reworded'])('the command\'s already-named refusal reads as the typed vendor-already-set outcome: %s', async (message) => {
+    h.rpcResult.value = { data: null, error: { message, code: '23514' } };
     await expect(updateProcurementVendor('pr1', 'vendor-1', true)).rejects.toMatchObject({ code: 'VENDOR_ALREADY_SET' });
+  });
+
+  it.each(['PRC_SUPPLIER_STEP: the supplier is named here only on an approved purchase', 'PRC_SUPPLIER_INVALID: choose a supplier'])('another refusal of the command is not read as already named: %s', async (message) => {
+    h.rpcResult.value = { data: null, error: { message, code: '23514' } };
+    await expect(updateProcurementVendor('pr1', 'vendor-1', true)).rejects.toMatchObject({ code: '23514', message });
   });
 
   it('returns the typed vendor-already-set outcome when the conditional update lands no row', async () => {
@@ -555,5 +564,47 @@ describe('#2788 a requester who may not see prices edits their draft lines throu
     expect(h.calls.from).not.toContain('procurement_items');
     h.rpcResult.value = { data: null, error: { code: 'P0002', message: 'Line item not found or you do not have permission to edit it.' } };
     await expect(updateProcurementItem('l1', { quantity: 4 })).rejects.toMatchObject({ code: 'P0002' });
+  });
+});
+
+// #2984: a refusal this file rewords still carries the database detail, and the person reads the same sentence.
+describe('reworded refusals keep the database detail', () => {
+  const thrownBy = (run: Promise<unknown>) => run.then(() => null, (e: ProcurementError) => e);
+  const line = { id: 'l1', name: 'Bolt', quantity: 2, rate: 5 };
+  const duplicate = { message: 'duplicate key', code: '23505', details: 'kept-detail' };
+
+  beforeEach(() => {
+    i18next.addResourceBundle('en', 'ui', en, true, true);
+    i18next.addResourceBundle('id', 'ui', id, true, true);
+  });
+  afterEach(async () => {
+    setPricesHidden(false);
+    await i18next.changeLanguage('en');
+    i18next.removeResourceBundle('en', 'ui');
+    i18next.removeResourceBundle('id', 'ui');
+  });
+
+  it.each([['with prices', false], ['without prices', true]])('a line saved with other data, %s', async (_name, hidden) => {
+    setPricesHidden(hidden);
+    h.rpcResult.value = { data: null, error: duplicate };
+    h.result.queue.push({ data: null, error: duplicate }, { data: null, error: null });
+    const err = await thrownBy(createProcurementItem('p1', line));
+    expect(err).toBeInstanceOf(ProcurementError);
+    expect(err).toMatchObject({
+      code: '23505', details: 'kept-detail',
+      message: 'This line ID already has different saved data. Open the saved request to reconcile it before retrying.',
+    });
+    const read = () => { const { headline, detail } = classifyMutationError(err, undefined, { suppressCapture: true }); return [headline, detail]; };
+    await i18next.changeLanguage('en');
+    expect(read()).toEqual(['That already exists.', 'Another record already uses one of these values. Change it and try again.']);
+    await i18next.changeLanguage('id');
+    expect(read()).toEqual(['Data itu sudah ada.', 'Catatan lain sudah memakai salah satu nilai ini. Ubah nilainya lalu coba lagi.']);
+  });
+
+  it('a supplier that is already set keeps the code and message the screens read', async () => {
+    h.rpcResult.value = { data: null, error: { message: 'PRC_SUPPLIER_SET: this purchase already names its supplier', code: '23514', details: 'kept-detail' } };
+    expect(await thrownBy(updateProcurementVendor('pr1', 'vendor-1', true))).toMatchObject({
+      name: 'ProcurementVendorAlreadySetError', code: 'VENDOR_ALREADY_SET', message: 'A supplier was already set.', details: 'kept-detail',
+    });
   });
 });

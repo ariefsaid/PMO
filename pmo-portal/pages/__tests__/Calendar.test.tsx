@@ -4,13 +4,14 @@
  */
 import { describe, it, expect, vi, beforeAll, beforeEach, afterEach } from 'vitest';
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
-import { MemoryRouter, useLocation, useNavigate } from 'react-router';
+import { MemoryRouter, Route, Routes, useLocation, useNavigate } from 'react-router';
 import React from 'react';
 import i18next from 'i18next';
 import enCalendar from '../../public/locales/en/calendar.json';
 import { ToastProvider } from '@/src/components/blocks/Toast';
 import { formatDay } from '@/src/lib/format';
 import CalendarPage from '../Calendar';
+import { offlineFrame } from '@/src/auth/offlineFrame';
 import type { CalendarTask } from '@/src/lib/db/tasks';
 
 const { track } = vi.hoisted(() => ({ track: { started: vi.fn(), done: vi.fn(), cancel: vi.fn() } }));
@@ -32,7 +33,7 @@ const { moveTask, calendarState } = vi.hoisted(() => {
     moveTask: vi.fn(),
     calendarState: {
       tasks: [baseTask] as TaskFixture[],
-      milestones: [{ id: 'm1', projectId: 'p1', name: 'Handover', targetDate: '2026-11-30' }] as Array<{ id: string; projectId: string; name: string; targetDate: string; done?: boolean }>,
+      milestones: [{ id: 'm1', projectId: 'p1', name: 'Handover', targetDate: '2026-11-30' }] as Array<{ id: string; projectId: string; name: string; targetDate: string; projectName?: string; done?: boolean }>,
       milestonesError: false,
       today: '2026-11-10',
       refetch: vi.fn(),
@@ -41,14 +42,14 @@ const { moveTask, calendarState } = vi.hoisted(() => {
       milestonesRefetch: vi.fn(),
       projectsError: false,
       projectsFetching: false,
-      noProjects: false,
       milestonesFetching: false,
       /** The milestone read has no data yet (in flight, not failed). */
       milestonesLoading: false,
-      /** Every id list the milestone read was rendered with, so a test can see a disabled read. */
-      milestoneIds: [] as string[][],
-      milestoneReads: [] as { active: boolean; range?: { from: string; to: string } }[],
+      /** Every window the phase read was rendered with, so a test can count the request keys. */
+      phaseWindows: [] as { from: string; to: string }[],
       tasksError: false,
+      /** The first task read has no answer yet. */
+      tasksPending: false,
       tasksFetching: false,
       /** Every argument `useCalendarTasks` was rendered with, so a test can count the request keys. */
       taskWindows: [] as Array<{ from: string; to: string } | null>,
@@ -63,16 +64,26 @@ vi.mock('@/src/hooks/useOrgToday', () => ({ useOrgToday: () => calendarState.tod
 vi.mock('@/src/lib/adapterSeam/ownershipCache', () => ({ routeTaskWrite: () => 'internal' }));
 vi.mock('@/src/hooks/useProjects', () => ({
   useProjectPickerOptions: () => ({
-    data: calendarState.projectsError || calendarState.projectsFetching ? undefined : calendarState.noProjects ? [] : [{ id: 'p1' }],
+    data: calendarState.projectsError || calendarState.projectsFetching ? undefined : [{ id: 'p1' }],
     isError: calendarState.projectsError,
     isPending: calendarState.projectsFetching,
     isFetched: calendarState.projectsRefetch.mock.calls.length > 0,
     isFetching: calendarState.projectsFetching,
     refetch: calendarState.projectsRefetch,
   }),
-  useProjectsMilestoneDates: (ids: string[], active = true, range?: { from: string; to: string }) => {
-    calendarState.milestoneIds.push(ids);
-    calendarState.milestoneReads.push({ active, range });
+}));
+vi.mock('@/src/hooks/useWorkCalendar', () => ({
+  useCalendarTasks: (window: { from: string; to: string } | null) => {
+    calendarState.taskWindows.push(window);
+    return {
+      data: calendarState.tasksError || calendarState.tasksPending ? undefined : calendarState.tasks,
+      isError: calendarState.tasksError,
+      isFetching: calendarState.tasksFetching,
+      refetch: calendarState.refetch,
+    };
+  },
+  useCalendarPhases: (window: { from: string; to: string }) => {
+    calendarState.phaseWindows.push(window);
     return {
       data: calendarState.milestonesError || calendarState.milestonesLoading ? undefined : calendarState.milestones,
       isError: calendarState.milestonesError,
@@ -80,17 +91,6 @@ vi.mock('@/src/hooks/useProjects', () => ({
       isFetched: calendarState.milestonesRefetch.mock.calls.length > 0,
       isFetching: calendarState.milestonesFetching,
       refetch: calendarState.milestonesRefetch,
-    };
-  },
-}));
-vi.mock('@/src/hooks/useWorkCalendar', () => ({
-  useCalendarTasks: (window: { from: string; to: string } | null) => {
-    calendarState.taskWindows.push(window);
-    return {
-      data: calendarState.tasksError ? undefined : calendarState.tasks,
-      isError: calendarState.tasksError,
-      isFetching: calendarState.tasksFetching,
-      refetch: calendarState.refetch,
     };
   },
   useMoveCalendarTask: () => ({ mutateAsync: moveTask }),
@@ -125,17 +125,16 @@ const EXPLAINER = 'Shows tasks and phases that have a date. Meetings are not sho
 /** Per-test reset of the read state + the request log (a stale refetch would hide a new request). */
 const resetReads = () => {
   calendarState.tasksError = false;
+  calendarState.tasksPending = false;
   calendarState.tasksFetching = false;
   calendarState.taskWindows.length = 0;
   calendarState.refetch.mockClear();
   calendarState.projectsRefetch.mockClear();
   calendarState.milestonesRefetch.mockClear();
-  calendarState.noProjects = false;
   calendarState.projectsFetching = false;
   calendarState.milestonesFetching = false;
   calendarState.milestonesLoading = false;
-  calendarState.milestoneIds.length = 0;
-  calendarState.milestoneReads.length = 0;
+  calendarState.phaseWindows.length = 0;
 };
 
 /** The distinct task-read keys the page asked for (one key = one request). */
@@ -166,6 +165,17 @@ describe('Calendar page (#1982)', () => {
     expect(screen.getByRole('heading', { name: 'Calendar' })).toBeInTheDocument();
     expect(screen.getByText('Pour slab')).toBeInTheDocument();
     expect(screen.getByText('Handover')).toBeInTheDocument();
+  });
+
+  it('#3201 with no connection it says that it waits, and never shows an empty month', () => {
+    calendarState.tasksPending = true;
+    renderPage();
+    act(() => offlineFrame.start());
+    expect(screen.getByRole('heading', { name: 'Calendar' })).toBeInTheDocument();
+    expect(screen.getAllByText('Waiting for a connection…').length).toBeGreaterThan(0);
+    expect(screen.queryByTestId('work-calendar')).toBeNull();
+    act(() => offlineFrame.end());
+    expect(screen.getByTestId('work-calendar')).toBeInTheDocument();
   });
 
   it('asks the real-role edit gate for the task before it can be dragged', () => {
@@ -227,10 +237,15 @@ describe('Calendar — C5 unknown never shown as nothing', () => {
     await waitFor(() => expect(calendarState.milestonesRefetch).toHaveBeenCalledTimes(1));
   });
 
-  it('a failed project read is named too — the phases hang off that read', () => {
+  it('a failed project read is named too, and the phases stay on the calendar with their project (#2995)', () => {
+    calendarState.milestonesError = false;
     calendarState.projectsError = true;
+    calendarState.milestones = [{ id: 'm1', projectId: 'p1', name: 'Handover', targetDate: '2026-11-30', projectName: 'Tower A' }];
     renderPage();
-    expect(screen.getByText(/Phases could not be loaded/i)).toBeInTheDocument();
+    expect(screen.getByText(/The project list could not be loaded/i)).toBeInTheDocument();
+    expect(screen.queryByText(/Phases could not be loaded/i)).not.toBeInTheDocument();
+    fireEvent.click(screen.getByText('Handover'));
+    expect(within(screen.getByRole('dialog')).getByText(/Tower A/)).toBeInTheDocument();
   });
 
   it('C13: the chip names whose task it is and marks one that is past its due date', () => {
@@ -298,7 +313,8 @@ describe('Calendar — floor: toolbar and chip journeys (floor-tests/calendar.md
     fireEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Open phase' }));
     const probe = screen.getByTestId('location-probe');
     expect(probe).toHaveTextContent('/projects/p1/tasks');
-    expect(probe.dataset.search).toBe('?view=timeline');
+    // #3592: the address names the phase, so the timeline can bring it into view.
+    expect(probe.dataset.search).toBe('?view=timeline&open=m1');
   });
 
   it('floor 9: a task with no project opens its drawer but has nowhere to go', async () => {
@@ -352,14 +368,14 @@ describe('Calendar — move 1: an empty month says so, a failed read retries', (
   });
 
   it('does not claim emptiness when the phase read failed (that warning already speaks)', () => {
-    calendarState.projectsError = true;
+    calendarState.milestonesError = true;
     renderPage();
     expect(screen.getByText(/Phases could not be loaded/i)).toBeInTheDocument();
     expect(screen.queryByText(/No tasks or phases in/)).not.toBeInTheDocument();
   });
 
   it('puts an icon on the phases-failed notice', () => {
-    calendarState.projectsError = true;
+    calendarState.milestonesError = true;
     renderPage();
     const notice = screen.getByText(/Phases could not be loaded/i).closest('div') as HTMLElement;
     expect(notice.querySelector('svg')).not.toBeNull();
@@ -402,11 +418,7 @@ describe('Calendar — move 1: an empty month says so, a failed read retries', (
 
   it('asks for milestones only inside the visible window, and only once the window is known', () => {
     renderPage();
-    const reads = calendarState.milestoneReads;
-    const last = reads[reads.length - 1];
-    expect(last.active).toBe(true);
-    expect(last.range).toEqual(calendarState.taskWindows.filter((w) => w !== null).at(-1));
-    expect(reads.filter((r) => r.active).every((r) => r.range !== undefined)).toBe(true);
+    expect(new Set(calendarState.phaseWindows.map((w) => JSON.stringify(w)))).toEqual(new Set([JSON.stringify(calendarState.taskWindows.at(-1))]));
   });
 
   it('a failed read offers Retry, which re-runs the same read', () => {
@@ -452,8 +464,7 @@ describe('Calendar scope and empty month', () => {
 
   it('keeps the empty month line, its My Tasks link, and a 44px tap area that does not grow the line', () => {
     calendarState.tasks = [];
-    calendarState.noProjects = true;
-    calendarState.milestonesLoading = true;
+    calendarState.milestones = [];
     renderPage();
     expect(screen.getByText('No tasks or phases in November 2026')).toBeInTheDocument();
     const link = screen.getByRole('link', { name: 'My Tasks' });
@@ -530,7 +541,7 @@ describe('Calendar — phase retry re-runs only the failed leg', () => {
     moveTask.mockReset().mockResolvedValue(undefined);
   });
 
-  it('a failed project list retries only the project list, never the disabled milestone read', () => {
+  it('a failed project list retries only the project list, never the milestone read', () => {
     calendarState.projectsError = true;
     renderPage();
     fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
@@ -584,9 +595,9 @@ describe('Calendar — phase retry re-runs only the failed leg', () => {
   });
 
   it('a retry that is still pending never shows an empty month, and the working tasks stay visible', () => {
-    calendarState.projectsError = true;
+    calendarState.milestonesError = true;
     calendarState.tasks = [];
-    calendarState.projectsFetching = true;
+    calendarState.milestonesFetching = true;
     renderPage();
     expect(screen.queryByText(/No tasks or phases in/)).not.toBeInTheDocument();
     expect(screen.getByText(/Phases could not be loaded/i)).toBeInTheDocument();
@@ -612,10 +623,10 @@ describe('Calendar — phase retry re-runs only the failed leg', () => {
     else expect(screen.getByText('Loading events')).toBeInTheDocument();
   });
 
-  it('a known empty project list still reports an empty month without waiting on milestones', () => {
+  it('reports an empty month when both window reads are empty, without waiting on the project list (#2995)', () => {
     calendarState.tasks = [];
-    calendarState.noProjects = true;
-    calendarState.milestonesLoading = true;
+    calendarState.milestones = [];
+    calendarState.projectsFetching = true;
     renderPage();
     expect(screen.getByText('No tasks or phases in November 2026')).toBeInTheDocument();
   });
@@ -732,7 +743,7 @@ describe('Calendar — approved redraw: address, finding line, filters, measurem
     renderPage();
     const reads = () => ({
       tasks: taskWindowKeys().size,
-      phases: new Set(calendarState.milestoneReads.filter((r) => r.active && r.range).map((r) => `${r.range!.from}..${r.range!.to}`)).size,
+      phases: new Set(calendarState.phaseWindows.map((w) => `${w.from}..${w.to}`)).size,
     });
     expect(reads()).toEqual({ tasks: 1, phases: 1 });
     for (const name of ['Week', 'Day', 'Month']) fireEvent.click(screen.getByRole('tab', { name }));
@@ -747,3 +758,110 @@ describe('Calendar — approved redraw: address, finding line, filters, measurem
   });
 });
 
+// #3592: the way to a phase and back, on a phone and with the keyboard.
+describe('Calendar — #3592 to a phase and back', () => {
+  let original: typeof window.matchMedia;
+  const asPhone = () => {
+    window.matchMedia = ((q: string) => ({
+      matches: q.includes('max-width: 639px'), media: q, addEventListener: () => {}, removeEventListener: () => {},
+    })) as unknown as typeof window.matchMedia;
+  };
+  beforeEach(() => {
+    original = window.matchMedia;
+    calendarState.tasks = [{
+      id: 't1', name: 'Pour slab', status: 'To Do', project_id: 'p1', project_name: 'Tower A',
+      start_date: null, end_date: '2026-10-05', assignee_id: null, assignee_name: null, created_by: null,
+    }];
+    calendarState.milestones = [{ id: 'm1', projectId: 'p1', name: 'Handover', targetDate: '2026-10-14' }];
+    calendarState.milestonesError = false;
+    calendarState.projectsError = false;
+    calendarState.today = '2026-11-10';
+    resetReads();
+    HTMLElement.prototype.scrollTo = vi.fn();
+    may.mockReturnValue(true);
+  });
+  afterEach(() => { window.matchMedia = original; });
+
+  const renderJourney = (url: string) => render(
+    <MemoryRouter initialEntries={[url]}>
+      <ToastProvider>
+        <LocationProbe />
+        <Routes>
+          <Route path="/calendar" element={<CalendarPage />} />
+          <Route path="*" element={<BackButton />} />
+        </Routes>
+      </ToastProvider>
+    </MemoryRouter>,
+  );
+  const openPhase = async () => {
+    fireEvent.click(screen.getByText('Handover').closest('button')!);
+    fireEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Open phase' }));
+  };
+
+  it('on a phone, Open phase goes to the project Overview and names the phase', async () => {
+    asPhone();
+    renderJourney('/calendar?date=2026-10-01');
+    await openPhase();
+    const probe = screen.getByTestId('location-probe');
+    expect(probe.textContent).toBe('/projects/p1');
+    expect(probe.dataset.search).toBe('?open=m1');
+  });
+
+  it.each(['agenda', 'month'])('on a phone, Back shows the day the person chose in the %s', async (view) => {
+    asPhone();
+    renderJourney(`/calendar?date=2026-10-01&view=${view}`);
+    // The agenda's strip shows the week of 5 October; the month shows every day.
+    const name = view === 'agenda' ? /^Thursday, 8 October/ : /^Wednesday, 14 October/;
+    fireEvent.click(screen.getByRole('button', { name }));
+    const chosen = () => screen.getByRole('button', { pressed: true, name });
+    expect(chosen()).toBeInTheDocument();
+    await openPhase();
+    fireEvent.click(await screen.findByRole('button', { name: 'back' }));
+    expect(chosen()).toBeInTheDocument();
+  });
+
+  it('choosing a day adds no step to Back, and another month forgets the day', async () => {
+    asPhone();
+    calendarState.tasks = [{ ...calendarState.tasks[0], end_date: '2026-11-12' }];
+    renderJourney('/calendar?date=2026-10-01&view=month');
+    fireEvent.click(screen.getByRole('button', { name: /^Wednesday, 14 October/ }));
+    expect(screen.getByTestId('location-probe').dataset.search).toContain('day=2026-10-14');
+    fireEvent.click(screen.getByRole('button', { name: 'Next' }));
+    expect(screen.getByTestId('location-probe').dataset.search).not.toContain('day=');
+    expect(screen.getByRole('button', { pressed: true, name: /^Tuesday, 10 November/ })).toBeInTheDocument();
+  });
+
+  it.each([['desktop', false], ['phone', true]])('on a %s, Back returns the focus to the phase that was opened, once', async (_name, phone) => {
+    if (phone) asPhone();
+    renderJourney('/calendar?date=2026-10-01');
+    await openPhase();
+    fireEvent.click(await screen.findByRole('button', { name: 'back' }));
+    await waitFor(() => expect(screen.getByText('Handover').closest('button')).toHaveFocus());
+  });
+
+  it('Back shows a late phase that was behind "more late" and gives it the focus', async () => {
+    asPhone();
+    calendarState.milestones = [
+      { id: 'm2', projectId: 'p1', name: 'Survey', targetDate: '2026-10-02', done: false },
+      { id: 'm3', projectId: 'p1', name: 'Design', targetDate: '2026-10-03', done: false },
+      { id: 'm1', projectId: 'p1', name: 'Handover', targetDate: '2026-10-14', done: false },
+    ];
+    renderJourney('/calendar?date=2026-10-01');
+    fireEvent.click(screen.getByRole('button', { name: /more late/ }));
+    await openPhase();
+    fireEvent.click(await screen.findByRole('button', { name: 'back' }));
+    await waitFor(() => expect(screen.getByText('Handover').closest('button')).toHaveFocus());
+  });
+
+  it('Back to a phase inside "+N more" gives the focus to that day\'s more button', async () => {
+    calendarState.tasks = [];
+    calendarState.milestones = ['Alpha', 'Beta', 'Handover'].map((name, i) => ({ id: name === 'Handover' ? 'm1' : `a${i}`, projectId: 'p1', name, targetDate: '2026-10-14' }));
+    renderJourney('/calendar?date=2026-10-01');
+    const more = () => document.querySelector<HTMLElement>('[data-slot=event-calendar-more]')!;
+    fireEvent.click(more());
+    await screen.findByText('Handover');
+    await openPhase();
+    fireEvent.click(await screen.findByRole('button', { name: 'back' }));
+    await waitFor(() => expect(more()).toHaveFocus());
+  });
+});

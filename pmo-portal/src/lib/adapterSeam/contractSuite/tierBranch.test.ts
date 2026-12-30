@@ -30,6 +30,8 @@ const BRANCH = new RegExp([
 
 /** repo-relative file -> number of tier-name comparisons it holds today. */
 const ALLOWED: Record<string, number> = {
+  // #3574: the account list holds ERPNext accounts only, so a journal for another ledger keeps the typed account.
+  'pmo-portal/pages/journals/JournalFormModal.tsx': 1,
   'pmo-portal/src/components/integrations/IntegrationHealthPanel.tsx': 3,
   // #1941: the per-tier card (7) and the ownership domain cards (2) moved out of IntegrationsView
   // with their tier comparisons — same total.
@@ -41,6 +43,8 @@ const ALLOWED: Record<string, number> = {
   'pmo-portal/src/hooks/useErpItemOptions.ts': 1,
   'pmo-portal/src/hooks/useExpensePostingReadiness.ts': 1,
   'pmo-portal/src/lib/repositories/integrations.ts': 2,
+  // #3392: the first reads of the connection page repeat its two checks (which health and which setup to read).
+  'pmo-portal/src/lib/routeQueries/adminFirstReads.ts': 2,
   'supabase/functions/external-unlink/index.ts': 2,
   'supabase/functions/external-invoice-evidence/index.ts': 1,
   // +3 / +1 / +1: the Odoo connect, disconnect and setup routing and the one-ERP-tier check (#1504 S2, PQ-12).

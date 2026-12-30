@@ -10,9 +10,10 @@ const read = (err: unknown): { code: string; message: string } => {
 
 /**
  * One sentence for a refused crew, roster or attendance write (#2528). A rule the database names (`ATT_LOCKED: …`) reads
- * from the `refusals` catalogue; this adds only the Postgres constraint cases, which carry no code of ours.
+ * from the `refusals` catalogue; this adds only the Postgres constraint cases, which carry no code of ours. `writes` names the
+ * call: a loan write meets one overlap rule, so its 23P01 is always a loan already on those days (#2984).
  */
-export function useCrewErrorText(): (err: unknown) => string {
+export function useCrewErrorText(writes?: 'loan'): (err: unknown) => string {
   const { t } = useTranslation('crews');
   const refusal = useRefusalText();
   return (err) => {
@@ -23,21 +24,24 @@ export function useCrewErrorText(): (err: unknown) => string {
       if (message.includes('crew_standard_roles_name')) return t('crews:errors.duplicateRole', 'That standard role is already listed for this crew.');
       return t('crews:errors.duplicateCode', 'That code is already used by a live crew.');
     }
-    if (code === '23P01' && message.includes('crew_loans_no_overlap')) return t('crews:errors.loanOverlap', 'This person is already on loan on some of these days.');
+    if (code === '23P01' && writes === 'loan') return t('crews:errors.loanOverlap', 'This person is already on loan on some of these days.');
     if (code === '23P01') return t('crews:errors.overlap', 'These dates overlap another placement. End that one first.');
     if (message.startsWith('separation of duties')) return t('crews:errors.sod', 'You recorded these hours, so someone else approves them.');
     return refusalLine(refusal(err));
   };
 }
 
-/** One sentence for a refused tool-register write (#2581): a duplicate serial or report, else a crew or refusal sentence. */
-export function useCrewToolErrorText(): (err: unknown) => string {
+/**
+ * One sentence for a refused tool-register write (#2581): a duplicate serial or report, else a crew or refusal sentence.
+ * The serial is the only unique value of a tool line, so a 23505 of a `line` write is always a duplicate serial (#2984).
+ */
+export function useCrewToolErrorText(writes?: 'line'): (err: unknown) => string {
   const { t } = useTranslation('crewTools');
   const crewText = useCrewErrorText();
   return (err) => {
     const { code, message } = read(err);
     if (code === '23505') {
-      if (message.includes('crew_tool_lines_serial_live')) return t('crewTools:errors.duplicateSerial', 'That serial number is already on a live tool line.');
+      if (writes === 'line') return t('crewTools:errors.duplicateSerial', 'That serial number is already on a live tool line.');
       if (message.includes('report id')) return t('crewTools:errors.alreadySent', 'This report was already sent.');
     }
     return crewText(err);

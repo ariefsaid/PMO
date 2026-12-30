@@ -56,13 +56,18 @@ echo "ERPNEXT_ALLOW_LOCAL_BENCH=1" >> "$MERGED_ENV_FILE"
 #     without it (the AC-INV invite journeys export the app's local origin).
 #   CLICKUP_WEBHOOK_SECRET   — no longer read by the handler (ClickUp resolves its webhook secret per org
 #     from the binding); kept in the pass-through list so older harnesses stay harmless.
-for _v in SITE_URL ERPNEXT_ALLOW_LOCAL_BENCH ERPNEXT_LOCAL_BENCH_ORIGINS DEMO_ERP_WEBHOOK_SECRET ERPNEXT_SWEEP_SECRET EXTERNAL_CONNECT_ENABLED CLICKUP_WEBHOOK_SECRET LOCAL_BENCH_KEY LOCAL_BENCH_SECRET ERPNEXT_TEST_FAULTS ERPNEXT_TEST_FAULTS_ALLOW_HOST E2E_INLINE_KEY E2E_INLINE_SECRET AC_ENA_050_TEST_ONLY_KEY AC_ENA_050_TEST_ONLY_SECRET AC_ENA_051_TEST_ONLY_KEY AC_ENA_051_TEST_ONLY_SECRET ERPNEXT_API_KEY ERPNEXT_API_SECRET; do
+#   AGENT_MODEL_*            — a local stand-in model for agent-chat (scripts/isolation-proof.sh, #2383).
+for _v in SITE_URL AGENT_MODEL_BASE_URL AGENT_MODEL_API_KEY AGENT_MODEL_ID ERPNEXT_ALLOW_LOCAL_BENCH ERPNEXT_LOCAL_BENCH_ORIGINS DEMO_ERP_WEBHOOK_SECRET ERPNEXT_SWEEP_SECRET EXTERNAL_CONNECT_ENABLED CLICKUP_WEBHOOK_SECRET LOCAL_BENCH_KEY LOCAL_BENCH_SECRET ERPNEXT_TEST_FAULTS ERPNEXT_TEST_FAULTS_ALLOW_HOST E2E_INLINE_KEY E2E_INLINE_SECRET AC_ENA_050_TEST_ONLY_KEY AC_ENA_050_TEST_ONLY_SECRET AC_ENA_051_TEST_ONLY_KEY AC_ENA_051_TEST_ONLY_SECRET ERPNEXT_API_KEY ERPNEXT_API_SECRET; do
   if [ -n "${!_v:-}" ]; then echo "${_v}=${!_v}" >> "$MERGED_ENV_FILE"; fi
 done
 if [ -f supabase/functions/.env.local ]; then
   cat supabase/functions/.env.local >> "$MERGED_ENV_FILE"
 fi
 ENV_FILE_ARGS=(--env-file "$MERGED_ENV_FILE")
+# `functions serve` watches the repository and restarts its runtime on every write there. The browser sign-ins that Playwright
+# captures before a spec would do that, and the spec's first function call would get 503 (#3375), so they go outside it.
+OWN_AUTH_DIR=""
+if [ -z "${E2E_AUTH_DIR:-}" ]; then OWN_AUTH_DIR=$(mktemp -d); export E2E_AUTH_DIR="$OWN_AUTH_DIR"; fi
 # macOS ships bash 3.2, where "${arr[@]}" on an EMPTY array trips `set -u` ("unbound variable") —
 # fixed only in bash 4.4+. The `+` parameter-expansion guard is the portable workaround.
 supabase functions serve --no-verify-jwt "${ENV_FILE_ARGS[@]+"${ENV_FILE_ARGS[@]}"}" >/tmp/functions-serve.log 2>&1 &
@@ -86,6 +91,7 @@ cleanup() {
   kill "$CLI_PID" 2>/dev/null || true
   docker rm -f supabase_edge_runtime_pmo-portal >/dev/null 2>&1 || true
   rm -f "$MERGED_ENV_FILE" 2>/dev/null || true
+  if [ -n "$OWN_AUTH_DIR" ]; then rm -rf "$OWN_AUTH_DIR"; fi
 }
 # EXIT covers normal/`set -e` termination; INT/TERM/HUP must ALSO exit explicitly afterward — a
 # bash trap handler for a non-EXIT signal does NOT itself terminate the script (verified empirically:

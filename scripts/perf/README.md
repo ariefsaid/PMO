@@ -76,7 +76,18 @@ Observer and drawer-action regression proof: `node --test scripts/perf/first-con
 ## Read ceilings
 
 `docs/perf/read-budget.json` records the measured first-screen and whole-screen data reads for
-all 563 openable role-route pairs from the 29 November sweep. Targets are 8 first / 15 total.
+all 563 openable role-route pairs. Targets are 8 first / 15 total.
+All pairs were measured again on 29 December 2026 (#3733). The guard compares with `scripts/perf/read-budget-baseline.json`,
+and `docs/perf/read-budget.json` holds the same limits. A row there with a `reason` is above its 13 December limit, and the reason
+says why. Nine pairs read more and kept their old limit, so the guard still names them:
+
+| Pairs | Why the limit did not rise |
+|---|---|
+| Purchase record and its tabs, for an Engineer (5) | The record is refused, and the page asked for it three times. The shared query rule now keeps a final refusal for one list stale time, so one read is sent. A measured run should lower these five |
+| Purchase record, for Finance (1) | Two runs gave 16 and 18 reads in total |
+| Project documents, for Admin, Executive and Finance (3) | The health pill (#2133) held the first content back, because the first content waits for every element named loading and the pill waits for the first content. One second of quiet ended the wait, so reads that start after the first content were counted as first reads. The pill placeholder has another name now. A measured run should lower these three |
+
+The ratchet reports a ceiling increase for the raised rows until this baseline is on the base branch. CI only reports it.
 The first phase ends when route content first appears; another card may still be loading or show a settled error. A browser
 mutation observer snapshots started reads at that instant, before background reads settle.
 The total phase waits for 800 ms of data quiet and scrolls every rendered scroll container to the bottom, skipping elements under two pixels high.

@@ -89,6 +89,15 @@ describe('no ERP owns revenue — writes take the PMO path and never dispatch (A
     expect(native.recordNativeReceipt).not.toHaveBeenCalled();
     expect(dispatchDomainCommand).not.toHaveBeenCalled();
   });
+  it('#3864 the bank reference goes to both receipt writers, and only when entered', async () => {
+    await repositories.revenue.createPayment({ customerId: 'c-1', salesInvoiceId: 'si-1', paidAmount: 100, date: '2026-10-07', referenceNumber: 'TRF-1' });
+    expect(native.recordNativeReceipt).toHaveBeenCalledWith({ salesInvoiceId: 'si-1', amount: 100, date: '2026-10-07', referenceNumber: 'TRF-1' });
+    await repositories.revenue.createPayment({ customerId: 'c-1', salesInvoiceId: null, paidAmount: 100, date: '2026-10-07', referenceNumber: 'TRF-2' }, { id: 'rc-2', idempotencyKey: 'k-2' });
+    expect(native.recordNativeOnAccountReceipt).toHaveBeenCalledWith({ customerId: 'c-1', amount: 100, date: '2026-10-07', receiptId: 'rc-2', referenceNumber: 'TRF-2' });
+    vi.mocked(native.recordNativeReceipt).mockClear();
+    await repositories.revenue.createPayment({ customerId: 'c-1', salesInvoiceId: 'si-1', paidAmount: 100, date: '2026-10-07', referenceNumber: '  ' });
+    expect(native.recordNativeReceipt).toHaveBeenCalledWith({ salesInvoiceId: 'si-1', amount: 100, date: '2026-10-07' });
+  });
   it('AC-NPA-002 applyReceipt and unapplyAllocation go to the allocation RPCs and never dispatch', async () => {
     await expect(repositories.revenue.applyReceipt({ receiptId: 'rc-1', requestId: 'rq-1', allocations: [{ invoiceId: 'si-1', amount: 5 }] }))
       .resolves.toEqual(['al-1']);

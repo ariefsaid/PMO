@@ -2,7 +2,7 @@ vi.mock('@/src/auth/useAuth', () => ({ useAuth: () => ({ currentUser: { id: 'u-m
 vi.mock("@/src/hooks/useProfileNames", () => ({ useProfileNames: () => ({ data: [{ id: "u2", full_name: "Reviewing manager" }], isError: false, isPending: false }) }));
 import React from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { render, screen, waitFor, within } from '@testing-library/react';
+import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { FinanceI18nTestProvider } from '@/test/financeI18nTestProvider';
 import { financeTestI18n } from '@/test/financeI18nTestInstance';
@@ -57,6 +57,20 @@ describe('BillMatchDrawer (#2622)', () => {
     expect(within(drawer).getByText('Tolerance: quantity 5% · amount 2%')).toBeVisible();
   });
 
+  it('#2462 the lines get the wide drawer, and stacked cards where their six columns do not fit', () => {
+    setup();
+    expect(screen.getByRole('dialog').className).toContain('md:w-[min(1200px,96vw)]');
+    cleanup();
+    // The six columns need about 725 px.
+    const box = vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, 0, 722, 400));
+    try {
+      setup();
+      const drawer = screen.getByRole('dialog');
+      expect(within(drawer).queryByRole('table')).toBeNull();
+      expect(within(drawer).getByTestId('bill-match-line-i1')).toHaveTextContent(/Ordered.*100/);
+    } finally { box.mockRestore(); }
+  });
+
   it('AC-TWM-015 Finance approves the exception with a trimmed reason; the confirm needs a reason first', async () => {
     const user = setup();
     await user.click(screen.getByRole('button', { name: 'Approve exception' }));
@@ -78,6 +92,20 @@ describe('BillMatchDrawer (#2622)', () => {
     await user.type(within(confirm).getByLabelText(/Reason/), 'ok');
     await user.click(within(confirm).getByRole('button', { name: 'Approve exception' }));
     expect(await within(confirm).findByText(/A different Admin or Finance user approves its exception/)).toBeVisible();
+  });
+
+  it.each([
+    ['three-way-match-own-purchase', 'You raised this purchase. A different Admin or Finance user approves its bill exception.'],
+    ['three-way-match-not-rental', 'An equipment manager approves exceptions on rental purchases only. Ask an Admin or Finance user.'],
+  ])('#2745 the %s refusal is said in the words of the app', async (code, words) => {
+    const { AppError } = await import('@/src/lib/appError');
+    h.approve.mockRejectedValue(new AppError('server text', code));
+    const user = setup();
+    await user.click(screen.getByRole('button', { name: 'Approve exception' }));
+    const confirm = screen.getByRole('dialog', { name: /Approve an exception/ });
+    await user.type(within(confirm).getByLabelText(/Reason/), 'ok');
+    await user.click(within(confirm).getByRole('button', { name: 'Approve exception' }));
+    expect(await within(confirm).findByText(words)).toBeVisible();
   });
 
   it('AC-TWM-015 a Project Manager or an Executive reads the match but is offered no approval', () => {

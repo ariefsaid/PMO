@@ -23,7 +23,7 @@ vi.mock('@/src/lib/repositories', async () => {
   return { repositories: {
     project: { identitiesByIds: h.identities },
     stock: { master: h.master, reorder: { worklist: h.worklist },
-      reports: { onHand: h.onHand, onHandPage: (f: Parameters<ReturnType<typeof onHandPageOver>>[0]) => { h.page(f); return onHandPageOver(async () => ROWS)(f); } } },
+      reports: { onHand: h.onHand, onHandPage: (f: Parameters<ReturnType<typeof onHandPageOver>>[0]) => { h.page(f); const page = onHandPageOver(async () => ROWS)(f); return siteKnown ? page : page.then(({ site: _site, ...older }) => older); } } },
   } };
 });
 vi.mock('@/src/auth/useAuth', () => ({ useAuth: () => ({ currentUser: { id: 'me', org_id: 'org-1' } }) }));
@@ -42,6 +42,7 @@ const at = (warehouseId: string, warehouseCode: string, warehouseName: string, w
 const STORES = [at('w1', 'CEN-01', 'Central store', 'central'), at('w2', 'SA-01', 'Site A store', 'site'), at('w3', 'YD-02', 'Harbour yard', 'yard'),
   at('w4', 'ST-01', 'Staging', 'staging'), at('w5', 'VN-01', 'Coating shop', 'vendor'), at('t1', 'TRN-0012', 'In transit 0012', 'transit')];
 let ROWS = STORES;
+let siteKnown = true;
 
 const renderPage = (path = '/stock', role: Role = 'Admin') => {
   realRole = role;
@@ -53,6 +54,7 @@ beforeAll(() => { i18next.addResourceBundle('en', 'stock', stockEn, true, true);
 beforeEach(() => {
   vi.clearAllMocks();
   ROWS = STORES;
+  siteKnown = true;
   h.master.listWarehouses.mockResolvedValue([
     { id: 'w3', code: 'YD-02', name: 'Harbour yard', kind: 'yard', project_id: 'p1', archived_at: null }, { id: 'w2', code: 'SA-01', name: 'Site A store', kind: 'site', project_id: 'p1', archived_at: null },
     { id: 'w1', code: 'CEN-01', name: 'Central store', kind: 'central', project_id: null, archived_at: null }, { id: 't1', code: 'TRN-0012', name: 'In transit 0012', kind: 'transit', project_id: null, archived_at: null }]);
@@ -130,6 +132,7 @@ describe('#3860 goods in transit are not free', () => {
     renderPage();
     await screen.findByRole('table');
     await waitFor(() => expect(tile('Site stock lines')).toHaveTextContent('33'));
+    expect(h.onHand).not.toHaveBeenCalled();   // #2995: the page read counts them; no second read of every balance
   });
   it('Site stock lines leaves out a received transfer that shows as a zero balance', async () => {
     h.master.listWarehouses.mockResolvedValue([{ id: 't1', code: 'TRN-0012', name: 'In transit 0012', kind: 'transit', project_id: null, archived_at: '2026-12-01' }]);
@@ -138,12 +141,11 @@ describe('#3860 goods in transit are not free', () => {
     await screen.findByRole('table');
     await waitFor(() => expect(tile('Site stock lines')).toHaveTextContent('33'));
   });
-  it('says the Site stock lines are not known when the count cannot be read, never a wrong figure', async () => {
+  it('says the Site stock lines are not known when the server does not send the count, never a wrong figure', async () => {
     ROWS = [...STORES, ...Array.from({ length: 30 }, (_, n) => at('w2', 'SA-01', 'Site A store', 'site', `ITM-${n}`))];
-    h.onHand.mockRejectedValue(new Error('down'));
+    siteKnown = false;
     renderPage();
     await screen.findByRole('table');
-    await waitFor(() => expect(h.onHand).toHaveBeenCalled());
     expect(tile('Site stock lines')).toHaveTextContent('—');
   });
 });

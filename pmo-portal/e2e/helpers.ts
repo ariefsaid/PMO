@@ -53,8 +53,8 @@ export async function stubErpProjectSync(page: Page): Promise<void> {
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
-/** Directory the `setup` Playwright project (e2e/auth.setup.ts) writes captured sessions to. */
-export const AUTH_DIR = path.join(__dirname, '.auth');
+/** Directory the `setup` Playwright project (e2e/auth.setup.ts) writes captured sessions to. scripts/serve-functions.sh moves it out of the repository. */
+export const AUTH_DIR = process.env.E2E_AUTH_DIR || path.join(__dirname, '.auth');
 
 interface CapturedStorageState {
   origins: { origin: string; localStorage?: { name: string; value: string }[] }[];

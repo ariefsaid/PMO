@@ -1,10 +1,11 @@
 import { ComingSoonAction } from '@/src/components/blocks/ComingSoonAction';
-import React, { useCallback, useState } from 'react';
+import React, { useCallback, useId, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ConfirmDialog } from '@/src/components/blocks/dialogs';
 import { Card, CardHead, CardPad } from '@/src/components/blocks/Card';
 import { Combobox, NumberField, type ComboboxOption } from '@/src/components/blocks/fields';
 import { Button } from '@/src/components/blocks/ActionButton';
+import { focusAfterRow, focusWrongInRow, handleInlineRowKeys } from '@/src/components/blocks/form/inlineRow';
 import { Icon } from '@/src/components/blocks/Icon';
 import { StatusPill } from '@/src/components/blocks/StatusPill';
 import { ListState } from '@/src/components/blocks/ListState';
@@ -130,6 +131,10 @@ export const VendorQuotesTab: React.FC<VendorQuotesTabProps> = ({
   const [vendorId, setVendorId] = useState<string | null>(null);
   const [total, setTotal] = useState('');
   const [totalError, setTotalError] = useState<string | undefined>(undefined);
+  const [supplierError, setSupplierError] = useState<string | undefined>(undefined);
+  const cardRef = useRef<HTMLDivElement>(null);
+  const savingAdd = useRef(false);
+  const addReasonId = useId();
   const [selectTarget, setSelectTarget] = useState<QuotationRow | null>(null);
   // BLOCK 2 (ADR-0058): ONE command identity per add-quote session. This component does not unmount
   // when the inline form closes, so the identity is keyed and released by `resetAdd` (the only exit
@@ -149,18 +154,29 @@ export const VendorQuotesTab: React.FC<VendorQuotesTabProps> = ({
     setVendorId(null);
     setTotal('');
     setTotalError(undefined);
+    setSupplierError(undefined);
+    focusAfterRow(() => cardRef.current?.querySelector<HTMLElement>('[data-testid="add-quotation"]'));
   };
+  const supplierFirst = t('procurement:vendorQuotes.supplierFirst', 'Choose a supplier first');
+  const addReason = !vendorId ? supplierFirst : !total.trim() ? t('procurement:vendorQuotes.totalFirst', 'Enter the quoted total first') : undefined;
 
   const submitAdd = async () => {
-    if (!vendorId) return;
+    if (savingAdd.current) return;
+    if (!vendorId) {
+      setSupplierError(supplierFirst);
+      focusWrongInRow(() => cardRef.current, 'add');
+      return;
+    }
     // #684 (AC-PLC-009): the quote total is stored as numeric(14,2); one locale-aware scale-2 parse
     // both validates and produces the persisted number, so excess precision is refused, not rounded.
     const parsed = parseMoneyInputAtScale(total, 2);
     if (parsed === null || parsed <= 0) {
       setTotalError(t('procurement:quoteTotalInvalid', 'Quoted total must be greater than 0 with no more than 2 decimal places.'));
+      focusWrongInRow(() => cardRef.current, 'add');
       return;
     }
     setTotalError(undefined);
+    savingAdd.current = true;
     try {
       await onAdd({
         vendorId,
@@ -171,6 +187,8 @@ export const VendorQuotesTab: React.FC<VendorQuotesTabProps> = ({
       resetAdd();
     } catch (err) {
       onError(err);
+    } finally {
+      savingAdd.current = false;
     }
   };
 
@@ -192,7 +210,7 @@ export const VendorQuotesTab: React.FC<VendorQuotesTabProps> = ({
   const lowest = lowestPrice(quotations);
 
   return (
-    <Card data-testid="vendor-quotes">
+    <Card ref={cardRef} data-testid="vendor-quotes">
       <CardHead
         actions={
           canAdd && !adding && (
@@ -251,6 +269,12 @@ export const VendorQuotesTab: React.FC<VendorQuotesTabProps> = ({
           <div
             className="flex flex-wrap items-end gap-3 rounded-[calc(var(--radius)-2px)] border border-border bg-secondary/35 p-3"
             data-testid="add-quotation-form"
+            data-line-row="add"
+            onKeyDown={(event) => handleInlineRowKeys(event, {
+              busy: () => Boolean(addBusy) || savingAdd.current,
+              onSave: () => void submitAdd(),
+              onCancel: resetAdd,
+            })}
           >
             <div className="min-w-[200px] flex-1">
               <Combobox searchSurface="vendor-picker" module="procurement"
@@ -259,7 +283,8 @@ export const VendorQuotesTab: React.FC<VendorQuotesTabProps> = ({
                 required
                 placeholder={t('procurement:vendorQuotes.selectSupplier', 'Select a supplier…')}
                 value={vendorId}
-                onChange={(v) => setVendorId(v)}
+                onChange={(v) => { setVendorId(v); setSupplierError(undefined); }}
+                error={supplierError}
                 loadOptions={loadVendors}
               />
             </div>
@@ -285,13 +310,15 @@ export const VendorQuotesTab: React.FC<VendorQuotesTabProps> = ({
               {t('procurement:vendorQuotes.attachSoon', 'Attach file (coming soon)')}
             </ComingSoonAction>
             <span className="flex-1" />
+            {addReason && <span id={addReasonId} className="self-center text-control text-muted-foreground">{addReason}</span>}
             <Button size="sm" variant="ghost" onClick={resetAdd}>
               {t('entityForm.cancel', 'Cancel')}
             </Button>
             <Button
               size="sm"
               variant="primary"
-              disabled={!vendorId || !total.trim()}
+              disabled={Boolean(addReason)}
+              aria-describedby={addReason ? addReasonId : undefined}
               loading={addBusy}
               onClick={() => void submitAdd()}
             >

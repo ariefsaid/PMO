@@ -34,7 +34,9 @@ Open **Projects** from the menu, then choose **New project**.
 7. Enter the **Estimated value**. As soon as you enter a value above zero, two more fields are
    required: **Tax treatment** ("Inclusive: the amount already includes tax" or "Exclusive:
    tax is on top of the amount") and **Tax amount** — enter 0 if there is no tax. A hint under
-   the fields reminds you while they are missing.
+   the fields reminds you while they are missing. The amount is in your organisation's currency.
+   For a quote in another currency, choose **Use another currency** under the amount and pick it
+   from the list. The currency cannot be changed after the project is created.
 8. Fill in the **Classification** section if your organisation uses it: **Service line**,
    **Sector**, **Award type**, **Bidding entity** and **Location**. Everything can stay
    "Not set".
@@ -133,7 +135,9 @@ Buka **Proyek** dari menu, lalu pilih **Proyek baru**.
 7. Masukkan **Nilai estimasi**. Begitu Anda mengisi nilai di atas nol, dua kolom lagi wajib:
    **Perlakuan pajak** ("Inklusif: nilai sudah termasuk pajak" atau "Eksklusif: pajak
    ditambahkan di atas nilai") dan **Jumlah pajak** — isi 0 bila tidak ada pajak. Petunjuk di
-   bawah kolom mengingatkan Anda selama kolom itu belum diisi.
+   bawah kolom mengingatkan Anda selama kolom itu belum diisi. Nilai memakai mata uang
+   organisasi. Untuk penawaran dalam mata uang lain, pilih **Pakai mata uang lain** di bawah nilai,
+   lalu pilih dari daftar. Mata uang tidak bisa diubah setelah proyek dibuat.
 8. Isi bagian **Klasifikasi** bila organisasinya memakainya: **Lini layanan**, **Sektor**,
    **Jenis perolehan**, **Entitas penawar**, dan **Lokasi**. Semua boleh "Belum diatur".
 9. Isi **Perkiraan mulai** dan **Perkiraan selesai** di bagian **Jadwal**.

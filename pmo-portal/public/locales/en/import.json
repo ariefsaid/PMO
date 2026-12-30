@@ -245,6 +245,7 @@
       "codeLong": "Item code is too long.",
       "name": "Name is required.",
       "nameLong": "Name is too long.",
+      "unitUnknown": "Unit \"{value}\" not found. Accepted units: {units}.",
       "lead": "Lead time must be a whole number of days.",
       "needsHeatNumber": "Needs heat number must be yes or no."
     }

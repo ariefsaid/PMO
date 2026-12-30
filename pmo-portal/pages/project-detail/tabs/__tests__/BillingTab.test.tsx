@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import React from 'react';
-import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { flushSync } from 'react-dom';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import i18next from 'i18next';
 import { readFileSync } from 'node:fs';
@@ -571,6 +572,30 @@ describe('BillingTab', () => {
     expect(within(drawer).getByRole('link', { name: 'Open full page' })).toBeInTheDocument();
   });
 
+  it('JOB-3851 a record opened again before the address followed its close still opens', async () => {
+    renderTab('c1', '/projects/p1/billing?open=b1&openType=billingBoq');
+    const drawer = await screen.findByRole('dialog');
+    const row = screen.getByRole('button', { name: /Open SURVEY/, hidden: true });
+    // One batch: the close and the new opening reach the page as one address change.
+    act(() => {
+      within(drawer).getByRole('button', { name: /close/i }).click();
+      row.click();
+    });
+    expect(within(await screen.findByRole('dialog')).getByRole('heading', { name: 'Route survey' })).toBeInTheDocument();
+  });
+
+  it('JOB-3851 a record closed before the address shows it stays closed', () => {
+    renderTab('c1', '/projects/p1/billing');
+    act(() => {
+      // The panel is on the page, and the address change is still waiting.
+      flushSync(() => screen.getByRole('button', { name: /Open SURVEY/ }).click());
+      expect(screen.getByTestId('billing-route-search')).toBeEmptyDOMElement();
+      within(screen.getByRole('dialog')).getByRole('button', { name: /close/i }).click();
+    });
+    expect(screen.getByTestId('billing-route-search')).toBeEmptyDOMElement();
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  });
+
   it('AC-PB-008 a claim without evidence can be evidenced but not raised', () => {
     renderTab();
     const actions = within(screen.getByTestId('claim-actions-k1'));
@@ -996,7 +1021,7 @@ describe('BillingTab', () => {
 
       fireEvent.click(screen.getByRole('button', { name: 'Record progress' }));
 
-      expect(await screen.findByLabelText(/^Month/)).toHaveValue('2026-07');
+      expect(await screen.findByLabelText(/^Month/)).toHaveValue('July 2026');
     } finally {
       vi.useRealTimers();
       resetActiveLocale();

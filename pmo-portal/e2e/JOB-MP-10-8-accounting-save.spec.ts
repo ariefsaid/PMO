@@ -74,7 +74,7 @@ test('Admin saves a mapping, rejects a concurrent edit, and recovers the held dr
   await stageMaterial(page, expenseA);
   await page.getByRole('button', { name: 'Save changes' }).click();
   await expect.poll(mappings).toEqual([{ erp_account: expenseA, is_push_target: true }]);
-  await expect(page.getByRole('button', { name: 'Save changes' })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: /^(Save changes|Saving…)$/ })).toHaveCount(0);
 
   const context = await browser.newContext();
   try {
@@ -89,7 +89,7 @@ test('Admin saves a mapping, rejects a concurrent edit, and recovers the held dr
     expect(await mappings()).toEqual([{ erp_account: expenseB, is_push_target: true }]);
     await expect(page.getByText(expenseC)).toBeVisible();
     await page.getByRole('button', { name: 'Reset', exact: true }).click();
-    await expect(page.getByRole('button', { name: 'Save changes' })).toHaveCount(0);
+    await expect(page.getByRole('button', { name: /^(Save changes|Saving…)$/ })).toHaveCount(0);
     await stageMaterial(page, expenseA);
     await page.getByRole('button', { name: 'Save changes' }).click();
     await expect.poll(mappings).toEqual([{ erp_account: expenseA, is_push_target: true }]);
@@ -107,7 +107,7 @@ test('Admin resets a held withholding account and then saves it', async ({ page 
   await choose(page, 'Default account', asset);
   await page.getByRole('button', { name: 'Save changes' }).click();
   await expect.poll(withholding).toEqual({ ...original, tax_prepaid_account: asset });
-  await expect(page.getByRole('button', { name: 'Save changes' })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: /^(Save changes|Saving…)$/ })).toHaveCount(0);
   await page.reload();
   await expect(page.getByRole('combobox', { name: 'Default account' })).toContainText(asset);
 });
@@ -142,7 +142,7 @@ test('Finance cannot open accounting setup to edit budget mappings and triggers 
     await expect(page.getByRole('alert').getByRole('region', { name: 'Accounting setup' })).toContainText("Administration is an Admin, Executive, or platform Operator area. You don't have access.");
     await expect(page.locator('#budget-account-map')).toHaveCount(0);
     await expect(page.getByText(expenseA)).toHaveCount(0);
-    await expect(page.getByRole('button', { name: 'Save changes' })).toHaveCount(0);
+    await expect(page.getByRole('button', { name: /^(Save changes|Saving…)$/ })).toHaveCount(0);
     await expect(page.getByRole('button', { name: 'Reset', exact: true })).toHaveCount(0);
     await expect(page.getByLabel('Account options')).toHaveCount(0);
     await expect(page.getByRole('button', { name: 'Map Materials' })).toHaveCount(0);

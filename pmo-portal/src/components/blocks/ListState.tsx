@@ -5,9 +5,11 @@ import { cn } from '@/src/components/shadcn/cn';
 import { Skeleton } from '@/src/components/shadcn/skeleton';
 import { Button, type ButtonVariant } from '@/src/components/blocks/ActionButton';
 import { Icon, type IconName } from '@/src/components/blocks/Icon';
+import { ReasonLine } from '@/src/components/blocks/ReasonLine';
 import { InsideListCard } from './insideListCard';
 import { EmptyCreateContext } from './emptyCreate';
 import { fillCopy, loadingCopy } from '@/src/lib/i18n/loading';
+import { useOfflineFrame } from '@/src/auth/offlineFrame';
 
 /** A compact empty message inside an existing activity panel. */
 export const InlineEmptyState: React.FC<React.HTMLAttributes<HTMLParagraphElement>> = ({ className, ...props }) => (
@@ -115,9 +117,10 @@ function nearestPanelName(el: HTMLElement | null): string | null {
   return text || null;
 }
 
-/** A failed read must always be recoverable from the state that explains it. */
+/** A failed read must always be recoverable from the state that explains it. A refused read has nothing to retry. */
 export type ListStateProps = ListStateBaseProps & (
   | { variant: 'error'; onRetry: () => void; retrying?: boolean }
+  | { variant: 'refused'; section: string; onRetry?: never; retrying?: never }
   | { variant: 'loading' | 'empty' | 'partial'; onRetry?: never; retrying?: never }
 );
 
@@ -370,11 +373,12 @@ export const ListState: React.FC<ListStateProps> = ({
   const wait = variant === 'loading' && waiting && shown ? readKey ?? '' : null;
   // The slow copy belongs to the wait that earned it, so a new read never renders the old read's copy.
   const [slowWait, setSlowWait] = useState<string | null>(null);
-  const slowLoading = wait !== null && slowWait === wait;
+  const noConnection = useOfflineFrame();
+  const slowLoading = wait !== null && (noConnection || slowWait === wait);
   // A caller that passes no section still gets a named wait where the panel around it names itself.
   const [inferredSection, setInferredSection] = useState<string | null>(null);
   const slowName = section ?? inferredSection;
-  const slowCopy = slowName ? fillCopy(loadingCopy(ready ? i18n.language : undefined).sectionSlowNamed, { section: slowName }) : loadingCopy().sectionSlow;
+  const slowCopy = noConnection ? loadingCopy(ready ? i18n.language : undefined).waitingConnection : slowName ? fillCopy(loadingCopy(ready ? i18n.language : undefined).sectionSlowNamed, { section: slowName }) : loadingCopy().sectionSlow;
   const resolvedRetryLabel = retryLabel ?? (ready ? t('ui.listState.retry', 'Retry') : 'Retry');
   useEffect(() => {
     const el = loadingRef.current;
@@ -456,6 +460,16 @@ export const ListState: React.FC<ListStateProps> = ({
           </Button>
         )}
       </div>
+    );
+  }
+
+  if (variant === 'refused') {
+    // The section's title sits inside the sentence; an abbreviation keeps its capitals.
+    const inSentence = (section ?? '').replace(/^\p{Lu}(?=\p{Ll})/u, (letter) => letter.toLowerCase());
+    return (
+      <ReasonLine data-testid={testId} className={cn(quiet ? 'py-2' : 'px-4 py-3', className)}>
+        {t('ui.listState.refused', 'Your role does not see {{section}}. Ask an admin for access.', { section: inSentence })}
+      </ReasonLine>
     );
   }
 

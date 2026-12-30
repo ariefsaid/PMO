@@ -3,9 +3,10 @@ import { DecisionNotice } from '@/src/components/blocks/DecisionNotice';
 import { usePermission } from '@/src/auth/usePermission';
 import React, { useEffect, useMemo, useState } from 'react';
 import { useAuth } from '@/src/auth/useAuth';
-import { StatusNotice } from '@/src/components/blocks/StatusNotice';
-import { formatDay, formatInstantTime, normalizeTypedDecimal } from '@/src/lib/format';
-import { clearMaterialRequestDraft, loadMaterialRequestDraft, saveMaterialRequestDraft, watchSignOutForMaterialRequestDrafts } from './materialRequests/materialRequestDraftStore';
+import { normalizeTypedDecimal } from '@/src/lib/format';
+import { FORM_DRAFTS } from '@/src/lib/formDraft/store';
+import { useFormDraft } from '@/src/lib/formDraft/useFormDraft';
+import { DraftRestoredNotice } from '@/src/components/blocks/form/DraftRestoredNotice';
 import { safeTrack, trackFormOutcome, trackFormRetried, trackFormValidationFailed, trackJobStarted } from '@/src/lib/analytics';
 import { PlanCell, PlanFigureGap, PlanNotes, PriorCell, TotalCell } from './materialRequests/PlanFigures';
 import { PriorRequestsList } from './materialRequests/PriorRequests';
@@ -21,7 +22,7 @@ import { Button } from '@/src/components/blocks/ActionButton';
 import { useToast } from '@/src/components/blocks/Toast';
 import { ListState } from '@/src/components/blocks/ListState';
 import { FormBar, FormErrorStrip } from '@/src/components/blocks/form';
-import { FormCardTitle } from '@/src/components/blocks/form/FormBar';
+import { CreateShell } from '@/src/components/templates/CreateShell';
 import { UnsavedChangesDialog } from '@/src/components/blocks/dialogs';
 import { useUnsavedChangesGuard } from '@/src/hooks/useUnsavedChangesGuard';
 import { useOrgFxContext } from '@/src/hooks/useOrgFxContext';
@@ -34,6 +35,7 @@ import { WarehouseField } from '@/src/components/stock/WarehouseField';
 import { useProjectWorkOrders } from '@/src/hooks/useWorkOrders';
 import { useStockItemsByIds, useStockUnits, useStockWarehouses } from '@/src/hooks/useStock';
 import { useMaterialRequestMinLead, useLinePlans, useMaterialRequest, useMaterialRequestMutations } from '@/src/hooks/useMaterialRequests';
+import { useConsumablePlan } from '@/src/hooks/useUsageStandards';
 import { useLiveSections, useSectionLinePlans } from '@/src/hooks/useWorkOrderSectionMaterials';
 import { useTerms } from '@/src/lib/i18n/terms';
 import { draftLineErrors, hasNoPlan, linePlanStatus } from '@/src/lib/repositories/materialRequests';
@@ -41,7 +43,21 @@ import { isPositiveDecimal, isWholeQuantity, parseQuantity, readQuantity, unitCo
 import { useRefusalText } from './materialRequests/useMaterialRequestText';
 import { useStaleSaveLine } from '@/src/components/blocks/form/staleSave';
 import { UsageWarning } from './materialRequests/UsageWarning';
+import { planAwaitsApproval, usePlanApprover } from './work-order-detail/planApproval';
 import { useUsageThresholds } from '@/src/hooks/useUsageThresholds';
+
+/** What the device keeps of a new request: record ids, the chosen project's name and code, quantities, dates and the person's own words. No prices. */
+interface RequestDraft {
+  projectId: string;
+  project: { id: string; name: string; short_name: string | null; code: string | null } | null;
+  workOrderId: string; sectionId: string; neededBy: string; toWarehouseId: string; note: string;
+  lines: Omit<FormLine, 'key'>[];
+}
+const isRequestDraft = (d: unknown): d is RequestDraft => {
+  const x = d as Partial<RequestDraft> | null;
+  return !!x && [x.projectId, x.workOrderId, x.sectionId, x.neededBy, x.toWarehouseId, x.note].every((v) => typeof v === 'string')
+    && Array.isArray(x.lines) && x.lines.every((l) => !!l && [l.itemId, l.quantity, l.reason].every((v) => typeof v === 'string'));
+};
 
 interface FormLine { key: string; itemId: string; quantity: string; reason: string }
 /** A typed quantity read in the viewer's number convention (3 decimals at most) as the number to send; 0 when it is not a positive quantity. */
@@ -103,6 +119,8 @@ const MaterialRequestNewPage: React.FC = () => {
   const [blockedLeave, setBlockedLeave] = useState<(() => void) | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [touched, setTouched] = useState(false);
+  // #3589: a draft may leave the over-plan reason empty, so the form asks for it only once the person has tried to send.
+  const [sendTried, setSendTried] = useState(false);
   const [clientRequestId] = useState(() => crypto.randomUUID());
 
   // Editing a draft: seed the form once from the stored request (its own plan snapshot is recomputed live below).
@@ -130,36 +148,20 @@ const MaterialRequestNewPage: React.FC = () => {
 
   // #3581: a NEW request survives an interruption. The kept copy is per organisation, user and sign-in (see the store), restored
   // once on arrival with a notice that says so, refreshed on every change and removed when the request is saved or the person starts over.
-  const { currentUser, session } = useAuth();
-  const draftScope = !requestId && currentUser?.org_id && session?.user?.id
-    ? { orgId: currentUser.org_id, userId: session.user.id, signInAt: session.user.last_sign_in_at ?? '' } : null;
-  const [restoreChecked, setRestoreChecked] = useState(false);
-  const [restoredAt, setRestoredAt] = useState<number | null>(null);
-  if (draftScope && !restoreChecked) {
-    setRestoreChecked(true);
-    const kept = loadMaterialRequestDraft(draftScope);
-    if (kept) {
-      const d = kept.draft;
-      setProjectId(d.projectId); setPickedProject(d.project as ProjectChoice | null); setWorkOrderId(d.workOrderId); setSectionId(d.sectionId);
-      setNeededBy(d.neededBy || null); setToWarehouseId(d.toWarehouseId); setNote(d.note);
-      setLines(d.lines.length ? d.lines.map((l) => ({ ...l, key: crypto.randomUUID() })) : [newLine()]);
-      setRestoredAt(kept.savedAt);
-    }
-  }
-  useEffect(() => { watchSignOutForMaterialRequestDrafts(); }, []);
-  const scopeKey = draftScope ? `${draftScope.orgId}:${draftScope.userId}:${draftScope.signInAt}` : '';
-  useEffect(() => {
-    if (!draftScope || !restoreChecked) return;
-    saveMaterialRequestDraft(draftScope, {
+  const applyDraft = (d: RequestDraft | null) => {
+    setProjectId(d?.projectId ?? ''); setPickedProject((d?.project ?? null) as ProjectChoice | null); setWorkOrderId(d?.workOrderId ?? ''); setSectionId(d?.sectionId ?? '');
+    setNeededBy(d?.neededBy || null); setToWarehouseId(d?.toWarehouseId ?? ''); setNote(d?.note ?? '');
+    setLines(d?.lines.length ? d.lines.map((l) => ({ ...l, key: crypto.randomUUID() })) : [newLine()]); setTouched(false); setSendTried(false);
+  };
+  const worthKeeping = Boolean(projectId || note.trim() || lines.some((l) => l.itemId || l.quantity.trim() || l.reason.trim()));
+  const draft = useFormDraft<RequestDraft>({
+    who: useAuth(), form: FORM_DRAFTS.materialRequest, enabled: !requestId, isDraft: isRequestDraft, apply: applyDraft,
+    value: worthKeeping ? {
       projectId, project: pickedProject ? { id: pickedProject.id, name: pickedProject.name, short_name: pickedProject.short_name ?? null, code: pickedProject.code ?? null } : null,
       workOrderId, sectionId, neededBy: pickedNeededBy ?? '', toWarehouseId, note, lines: lines.map(({ itemId, quantity, reason }) => ({ itemId, quantity, reason })),
-    });
-  }, [scopeKey, restoreChecked, projectId, pickedProject, workOrderId, sectionId, pickedNeededBy, toWarehouseId, note, lines]); // eslint-disable-line react-hooks/exhaustive-deps -- draftScope is rebuilt each render, so scopeKey stands for it
-  const startOver = () => {
-    if (draftScope) clearMaterialRequestDraft(draftScope);
-    setProjectId(''); setPickedProject(null); setWorkOrderId(''); setSectionId(''); setNeededBy(null); setToWarehouseId(''); setNote('');
-    setLines([newLine()]); setRestoredAt(null); setTouched(false);
-  };
+    } : null,
+  });
+  const startOver = () => { draft.clear(); applyDraft(null); };
 
   // The last return of this request (its reason), shown above the form until the request is sent again.
   const returnedReason = useMemo(() => {
@@ -185,6 +187,10 @@ const MaterialRequestNewPage: React.FC = () => {
   const planRetry = lookupRecovery(plans);
   const usage = useUsageThresholds();
   const planOf = (itemId: string) => plans.data?.find((p) => p.itemId === itemId);
+  // #3853: only when a line has no usable plan, ask whether a plan was made and waits for approval. No answer keeps the plain hint.
+  const orderPlan = useConsumablePlan(itemIds.some((itemId) => { const p = planOf(itemId); return p && hasNoPlan(p.planSource); }) ? workOrderId || undefined : undefined);
+  const approverOf = usePlanApprover();
+  const waitingFor = orderPlan.data && planAwaitsApproval(orderPlan.data) ? approverOf(orderPlan.data.approval.authorIsPcm) : undefined;
   // #2576: an optional live section of the work order, with its own allocation checked beside the work order's plan.
   const sections = useLiveSections(workOrderId || undefined);
   const sectionPlans = useSectionLinePlans(workOrderId || undefined, sectionId || undefined, itemIds, requestId);
@@ -221,7 +227,9 @@ const MaterialRequestNewPage: React.FC = () => {
   });
   // A failed or loading section read is missing information, not an unplanned request: hold the send, keep the draft.
   const sectionPlanMissing = Boolean(sectionId) && (sectionPlans.isPending || sectionPlans.isError);
-  const complete = !sectionPlanMissing && warehousesReady && locations.length > 0 && extraErrors.every((e) => !e) && Boolean(workOrderId) && (locations.length === 1 || Boolean(destination)) && Boolean(neededBy) && lines.every((l) => l.itemId) && planReady && Object.keys(errors).length === 0;
+  const complete = !sectionPlanMissing && warehousesReady && locations.length > 0 && extraErrors.every((e) => !e) && Boolean(workOrderId) && (locations.length === 1 || Boolean(destination)) && Boolean(neededBy) && lines.every((l) => l.itemId) && planReady && Object.values(errors).every((e) => e === 'reasonRequired');
+  // mrq_save_draft takes an over-plan line with no reason; mrq_submit refuses it.
+  const reasonsGiven = Object.keys(errors).length === 0;
   // After a refused send the saved draft is read again; no save may start from the old line ids meanwhile.
   const [rereading, setRereading] = useState(false);
   const busy = m.saveDraft.isPending || m.submit.isPending || rereading;
@@ -253,7 +261,8 @@ const MaterialRequestNewPage: React.FC = () => {
     if (busy) return;
     if (error) trackFormRetried('material-request-form', 'material-requests');
     setTouched(true); setError(null);
-    if (!complete) { trackFormValidationFailed('material-request-form', 1, 'validation', 'material-requests'); return; }
+    if (submit) setSendTried(true);
+    if (!complete || (submit && !reasonsGiven)) { trackFormValidationFailed('material-request-form', 1, 'validation', 'material-requests'); return; }
     try {
       const id = await m.saveDraft.mutateAsync({
         id: requestId ?? null,
@@ -263,7 +272,7 @@ const MaterialRequestNewPage: React.FC = () => {
         openedLineIds,
       });
       // The request now exists on the server: the device copy has done its job.
-      if (draftScope) clearMaterialRequestDraft(draftScope);
+      draft.clear();
       trackFormOutcome('material-request-form', 'material-requests', 'draft_saved');
       if (submit) {
         try { await m.submit.mutateAsync({ id, clientRequestId }); }
@@ -285,25 +294,22 @@ const MaterialRequestNewPage: React.FC = () => {
   };
 
   if (requestId && existing.isPending) return <ListState variant="loading" rows={4} />;
-  if (requestId && (existing.isError || !req)) return <ListState variant="error" title={t('detail.notFound', 'Request not found')} onRetry={() => void existing.refetch()} />;
+  if (requestId && existing.isError) return <ListState variant="error" title={t('detail.error', 'This request could not be loaded.')} onRetry={() => void existing.refetch()} />;
+  if (requestId && !req) return <ListState variant="empty" icon="reports" title={t('detail.notFound', 'Request not found')} />;
 
   const cancelTarget = requestId ? `/material-requests/${requestId}` : '/material-requests';
   return (
-    <div className="pb-24 sm:pb-8">
+    <CreateShell title={requestId ? t('form.editTitle', 'Edit request') : t('form.title', 'New material request')}
+      backLabel={req ? req.number : t('form.back', 'Material requests')} onBack={() => guardLeave(() => navigate(cancelTarget))}>
       {error && <FormErrorStrip>{error}</FormErrorStrip>}
-      {restoredAt !== null && (
-        <StatusNotice tone="neutral" foreground layout="row" role="status" className="mb-4 items-center justify-between" data-testid="mrq-restored">
-          <span>{t('form.restored', 'Your unsaved request from {{time}} is back.', { time: `${formatDay(new Date(restoredAt))}, ${formatInstantTime(new Date(restoredAt).toISOString())}` })}</span>
-          <Button type="button" variant="ghost" size="sm" onClick={startOver}>{t('form.startOver', 'Start over')}</Button>
-        </StatusNotice>
-      )}
+      <DraftRestoredNotice restoredAt={draft.restoredAt} testId="mrq-restored" onStartOver={startOver} startOverLabel={t('form.startOver', 'Start over')}
+        text={(time) => t('form.restored', 'Your unsaved request from {{time}} is back.', { time })} />
       {returnedReason && (
         <DecisionNotice tone="returned" data-testid="mrq-returned-reason" className="mb-4"
           title={t('form.returnedTitle', 'Sent back to you')} reason={<span className="break-words">{returnedReason}</span>} />
       )}
       <form onKeyDown={preventImplicitApproval} onSubmit={(e) => { e.preventDefault(); if (!busy && !barReason) void save(true); }} noValidate>
-    <div className="rounded-card border border-border bg-surface-canvas"><div className="space-y-6 p-4 sm:p-6">
-      <FormCardTitle>{requestId ? t('form.editTitle', 'Edit request') : t('form.title', 'New material request')}</FormCardTitle>
+    <Card><CardPad>
       <div className="grid gap-x-8 gap-y-4 lg:grid-cols-2 lg:items-start">
       <div className="min-w-0 space-y-4">
         <ProjectSearchField label={t('form.project', 'Project')} required inlineOnPhone value={projectId} selected={pickedProject}
@@ -380,8 +386,9 @@ const MaterialRequestNewPage: React.FC = () => {
             const p = planOf(l.itemId);
             const sp = sectionPlanOf(l.itemId);
             const st = p ? linePlanStatus({ planQty: p.planQty, priorQty: p.priorQty, quantity: quantityOf(l.quantity), sectionPlanQty: sp?.sectionPlanQty, sectionPriorQty: sp?.sectionPriorQty }) : null;
-            const err = touched ? errors[i] : undefined;
+            const err = touched && (errors[i] !== 'reasonRequired' || sendTried) ? errors[i] : undefined;
             const noPlan = Boolean(p) && hasNoPlan(p?.planSource);
+            const planWaits = noPlan && Boolean(waitingFor);
             const q = quantityOf(l.quantity);
             const exceeds = (prior: number, plan: number) => Math.round((prior + q) * 1000) > Math.round(plan * 1000);
             const orderOver = Boolean(p) && exceeds(p!.priorQty, p!.planQty);
@@ -408,7 +415,7 @@ const MaterialRequestNewPage: React.FC = () => {
                     error={touched && extraErrors[i] === 'duplicateItem' ? t('form.duplicateItem', 'This item is already on another line. Put it on one line.') : undefined} />
                 </div>
                 <div className="contents" data-testid={figures ? 'mrq-plan' : undefined}>
-                  {figures ? <PlanCell plan={p!.planQty} unit={unit} /> : <PlanFigureGap />}
+                  {figures ? <PlanCell plan={p!.planQty} unit={unit} waiting={planWaits} /> : <PlanFigureGap />}
                   {figures ? <PriorCell prior={p!.priorQty} unit={unit} open={open} onToggle={() => togglePrior(l.key)} /> : <PlanFigureGap />}
                   <div className="min-w-0 sheet-card:order-6 sheet-card:col-span-3">
                     <NumberField label={t('form.quantity', 'Quantity{{unit}}', { unit: unit ? ` (${unit})` : '' })} required hideLabel={sheet.grid} suffix={unit || undefined} className="[@media(pointer:fine)]:sheet-grid:min-h-[calc(var(--control-height)-2px)]!" helper={unitHint && <span role="status">{unitHint}</span>}
@@ -417,10 +424,10 @@ const MaterialRequestNewPage: React.FC = () => {
                         : touched && extraErrors[i] === 'wholeOnly' ? t('form.wholeOnly', 'This item is counted in whole units. Enter a whole number.')
                         : err === 'quantityRequired' ? t('form.quantityRequired', 'Enter a quantity above zero.') : undefined} />
                   </div>
-                  {figures ? <TotalCell newTotal={st?.newTotal} unit={unit} overPlan={orderOver && !noPlan} noPlan={noPlan} /> : <PlanFigureGap />}
+                  {figures ? <TotalCell newTotal={st?.newTotal} unit={unit} overPlan={orderOver && !noPlan} noPlan={noPlan} waiting={planWaits} /> : <PlanFigureGap />}
                   {sheet.grid && (removeButton ?? <span aria-hidden />)}
                   {figures && open ? <PriorRequestsList workOrderId={workOrderId} itemId={l.itemId} excludeRequestId={requestId} prior={p!.priorQty} open unit={unit} /> : null}
-                  {figures ? <PlanNotes workOrderId={workOrderId} unit={unit} noPlan={noPlan ? { project: projectRecord.data ?? null } : null}
+                  {figures ? <PlanNotes workOrderId={workOrderId} unit={unit} noPlan={noPlan ? { project: projectRecord.data ?? null, waitingFor } : null}
                     source={p!.planSource ? t(`form.planSource.${p!.planSource}`, { standard: 'From usage standards', adjusted: 'Adjusted by the planner', allowance: 'From material allowance', none: 'No plan' }[p!.planSource]) : undefined}
                     section={!allocationRetry.visible && sp && sp.sectionPlanQty !== null ? { label: terms.section, plan: sp.sectionPlanQty, prior: sp.sectionPriorQty ?? 0, newTotal: Math.round(((sp.sectionPriorQty ?? 0) + q) * 1000) / 1000, over: sectionOver } : null} /> : null}
                 </div>
@@ -449,8 +456,8 @@ const MaterialRequestNewPage: React.FC = () => {
         <TextArea label={t('form.note', 'Note (optional)')} rows={2} value={note} onChange={setNote} />
         </div>
       </div>
-    </div>
-      <FormBar placement="card"
+    </CardPad></Card>
+      <FormBar
           submitLabel={t('form.submit', 'Send for approval')}
           onCancel={() => guardLeave(() => navigate(cancelTarget))}
           disabled={busy || Boolean(barReason)}
@@ -458,10 +465,9 @@ const MaterialRequestNewPage: React.FC = () => {
           reason={barReason}
           extraActions={<Button type="button" variant="outline" disabled={busy} onClick={() => void save(false)}>{t('form.saveDraft', 'Save draft')}</Button>}
         />
-    </div>
       </form>
-      <UnsavedChangesDialog open={blockedLeave !== null} onKeepEditing={() => setBlockedLeave(null)} onDiscard={() => { const leave = blockedLeave; setBlockedLeave(null); leave?.(); }} />
-    </div>
+      <UnsavedChangesDialog open={blockedLeave !== null} onKeepEditing={() => setBlockedLeave(null)} onDiscard={() => { const leave = blockedLeave; setBlockedLeave(null); draft.clear(); leave?.(); }} />
+    </CreateShell>
   );
 };
 export default MaterialRequestNewPage;

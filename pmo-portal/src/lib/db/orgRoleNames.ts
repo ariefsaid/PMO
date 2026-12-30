@@ -2,6 +2,7 @@ import { supabase } from '@/src/lib/supabase/client';
 import { fetchAllPages } from '@/src/lib/pagedRead';
 import { AppError, toAppError } from '@/src/lib/appError';
 import { BUILT_IN_ROLES, type RoleNameOverrides } from '@/src/auth/builtInRoles';
+import type { Tables } from '@/src/lib/supabase/database.types';
 
 /**
  * org_role_names DAL (#2712). One row per (role, language) in the caller's org; `org_id` is never sent
@@ -11,11 +12,7 @@ export const ROLE_NAME_LOCALES = ['en', 'id'] as const;
 export type RoleNameLocale = (typeof ROLE_NAME_LOCALES)[number];
 export const ROLE_NAME_MAX = 60;
 
-export interface RoleNameRow {
-  role_key: string;
-  locale: string;
-  name: string;
-}
+export type RoleNameRow = Pick<Tables<'org_role_names'>, 'role_key' | 'locale' | 'name'>;
 
 export function rowsToRoleNames(rows: RoleNameRow[]): RoleNameOverrides {
   const known = new Set(BUILT_IN_ROLES.map((r) => r.key));
@@ -34,7 +31,7 @@ export async function listOrgRoleNames(): Promise<RoleNameOverrides> {
     .order('role_key')
     .order('locale')
     .range(from, to));
-  return rowsToRoleNames(data as RoleNameRow[]);
+  return rowsToRoleNames(data);
 }
 
 export interface RoleNameInput {

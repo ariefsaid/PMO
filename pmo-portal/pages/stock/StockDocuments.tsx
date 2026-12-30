@@ -17,7 +17,7 @@ import { StockTabs } from '@/src/components/stock/StockTabs';
 import { usePermission } from '@/src/auth/usePermission';
 import { useEffectiveRole } from '@/src/auth/impersonation';
 import { useStockDocuments, useStockWarehouses, useMyStockLocations } from '@/src/hooks/useStock';
-import { useOrgSwitch } from '@/src/hooks/useOrgSwitch';
+import { useWoTransferEntry } from '@/src/components/stock/useWoTransferEntry';
 import { formatDay } from '@/src/lib/format';
 import { statusLabel } from '@/src/lib/status/statusMap';
 import type { StockDocumentKind, StockDocumentListRow, StockDocumentStatus } from '@/src/lib/db/stockDocuments';
@@ -53,7 +53,7 @@ const StockDocuments: React.FC = () => {
   const isKeeper = useMyStockLocations(true, { skipAdmin: true }).keepsAny;
   const canMove = may('create', 'stockDocument', { record: { isKeeper, viewOnly: realRole !== effectiveRole } });
   // #2691: the work-order transfer entry shows only when an Admin turned the setting on AND the person is a stock writer.
-  const woTransfers = useOrgSwitch('stockWoTransfers').data === true;
+  const woTransferEntry = useWoTransferEntry();
   // R2: kind/status are URL-owned so Back/refresh (and a shared link) keep them; defaults stay
   // out of the URL (empty = all).
   const { values, setFilters } = useUrlFilters(['kind', 'status', 'warehouse', 'project', 'q']);
@@ -162,11 +162,11 @@ const StockDocuments: React.FC = () => {
                     {t(`kinds.${documentKind}`)}
                   </Menu.Item>
                 ))}
-                {woTransfers && (
-                  <Menu.Item className={cn(menuItemClass, 'min-h-11')} onClick={() => navigate('/stock/work-order-transfer')}>
-                    {t('workOrderTransfer.entry')}
+                {woTransferEntry.map((entry) => (
+                  <Menu.Item key={entry.key} disabled={entry.disabled} className={cn(menuItemClass, 'min-h-11')} onClick={entry.onSelect}>
+                    {entry.label}
                   </Menu.Item>
-                )}
+                ))}
               </Menu.Popup>
             </Menu.Positioner>
           </Menu.Portal>

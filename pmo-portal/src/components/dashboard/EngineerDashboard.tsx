@@ -6,7 +6,7 @@ import { useAuth } from '@/src/auth/useAuth';
 import { useHomeLayout } from '@/src/hooks/useHomeLayout';
 import { useExpenseClaims } from '@/src/hooks/useExpenseClaims';
 import { useFxOrgDay } from '@/src/hooks/useFxOrgDay';
-import { useMyTasks } from '@/src/hooks/useMyTasks';
+import { useHomeTasks } from '@/src/hooks/useMyTasks';
 import { useTimesheets } from '@/src/hooks/useTimesheets';
 import { useHomeNeedsSnapshot } from '@/src/hooks/useHomeNeedsSnapshot';
 import { ApprovalItems } from './hub/company/ApprovalItems';
@@ -48,10 +48,6 @@ function mondayOf(day: string): string {
 
 const RECENT_WEEKS = 4;
 
-function activeTask(status: string): boolean {
-  return !['Done', 'Complete', 'Completed', 'Cancelled'].includes(status);
-}
-
 /** fix-waiting item 1: an Engineer can be asked to decide too (a material-request step, a delivery to confirm); it shows here, from the one shared list. */
 const EngineerWaitingCard: React.FC = () => {
   const { t } = useTranslation('dashboard');
@@ -73,7 +69,7 @@ export const EngineerDashboard: React.FC = () => {
   const overview = useHomeLayout().homeLayout === 'overview';
   // The landing shows this week and the latest entries: a few weeks of sheets, not the whole history.
   const timesheets = useTimesheets(true, undefined, RECENT_WEEKS);
-  const tasks = useMyTasks();
+  const tasks = useHomeTasks();
   const claims = useExpenseClaims({ kind: 'claim', status: 'Rejected' });
   const organizationDay = useFxOrgDay(true);
 
@@ -107,21 +103,6 @@ export const EngineerDashboard: React.FC = () => {
     label: dayLabels[index],
     hours: currentEntries.reduce((sum, entry) => sum + (entry.entry_date === date ? entry.hours || 0 : 0), 0),
   })), [currentEntries, dayLabels, weekDates]);
-
-  const dueTasks = useMemo(() => (tasks.data ?? []).filter((task) => (
-    activeTask(task.status) && task.end_date != null && organizationDay.day != null && weekEnd != null
-    && task.end_date >= organizationDay.day && task.end_date <= weekEnd
-  )), [organizationDay.day, tasks.data, weekEnd]);
-  const overdueTasks = useMemo(() => (tasks.data ?? []).filter((task) => (
-    activeTask(task.status) && task.end_date != null && organizationDay.day != null
-    && task.end_date < organizationDay.day
-  )), [organizationDay.day, tasks.data]);
-
-  // While the organisation's day is unknown nothing can be called late or due, but the person's work is still
-  // theirs to see: the same active tasks, listed without date words.
-  const undatedTasks = useMemo(() => (tasks.data ?? [])
-    .filter((task) => activeTask(task.status))
-    .sort((a, b) => String(a.end_date ?? '~').localeCompare(String(b.end_date ?? '~'))), [tasks.data]);
 
   const returnedClaims = useMemo(() => (claims.data?.rows ?? []).filter((claim) => (
     claim.kind === 'claim' && claim.claimant_id === currentUser?.id && claim.status === 'Rejected'
@@ -160,7 +141,7 @@ export const EngineerDashboard: React.FC = () => {
   const dayError = !organizationDay.day && !organizationDay.isPending;
   const recentError = timeError || dayError;
   const currentStatus = currentSheet?.status ?? null;
-  const noOpenTasks = !taskLoading && !taskError && !dayError && undatedTasks.length === 0;
+  const noOpenTasks = !taskLoading && !taskError && !dayError && tasks.data?.next.length === 0;
 
   // Hours by project this week: the four biggest, the rest together, as parts of one bar.
   const projectParts = useMemo(() => {
@@ -204,8 +185,8 @@ export const EngineerDashboard: React.FC = () => {
           {/* With no open task at all, the week leads the page and the all-clear sits under it as one line, not a tall empty card. */}
           <div className={cn('grid gap-[var(--space-panel-gap)]', !noOpenTasks && 'min-[900px]:grid-cols-2')}>
             {noOpenTasks
-              ? <><EngineerTimesheetCard loading={timeLoading} error={timeError} onRetry={refresh} status={currentStatus} days={hoursByDay} hours={hoursThisWeek} chart /><EngineerTasksCard overdue={overdueTasks} dueThisWeek={dueTasks} undated={undatedTasks} today={organizationDay.day} dayError={dayError} loading={taskLoading} error={taskError} onRetry={refresh} /></>
-              : <><EngineerTasksCard overdue={overdueTasks} dueThisWeek={dueTasks} undated={undatedTasks} today={organizationDay.day} dayError={dayError} loading={taskLoading} error={taskError} onRetry={refresh} /><EngineerTimesheetCard loading={timeLoading} error={timeError} onRetry={refresh} status={currentStatus} days={hoursByDay} hours={hoursThisWeek} chart /></>}
+              ? <><EngineerTimesheetCard loading={timeLoading} error={timeError} onRetry={refresh} status={currentStatus} days={hoursByDay} hours={hoursThisWeek} chart /><EngineerTasksCard tasks={tasks.data} today={organizationDay.day} dayError={dayError} loading={taskLoading} error={taskError} onRetry={refresh} /></>
+              : <><EngineerTasksCard tasks={tasks.data} today={organizationDay.day} dayError={dayError} loading={taskLoading} error={taskError} onRetry={refresh} /><EngineerTimesheetCard loading={timeLoading} error={timeError} onRetry={refresh} status={currentStatus} days={hoursByDay} hours={hoursThisWeek} chart /></>}
           </div>
           <div>
             <ChartCard title={hoursTitle} known={projectParts.length > 0} hiddenReason={t('home.eng.reasonNoHours', 'no time is logged this week')} pending={timeLoading} error={timeError ? { title: t('hub.engineer.timesheetsError', "Couldn't load your timesheets"), retry: refresh } : undefined} testId="chart-hours-by-project">
@@ -226,7 +207,7 @@ export const EngineerDashboard: React.FC = () => {
       <EngineerWaitingCard />
       {!claimsError && <EngineerReturnedCard claims={returnedClaims} />}
       <div className="grid gap-[var(--space-panel-gap)] min-[900px]:grid-cols-2 min-[900px]:items-start">
-        <EngineerTasksCard overdue={overdueTasks} dueThisWeek={dueTasks} undated={undatedTasks} today={organizationDay.day} dayError={dayError} loading={taskLoading} error={taskError} onRetry={refresh} />
+        <EngineerTasksCard tasks={tasks.data} today={organizationDay.day} dayError={dayError} loading={taskLoading} error={taskError} onRetry={refresh} />
         <EngineerTimesheetCard loading={timeLoading} error={timeError} onRetry={refresh} status={currentStatus} days={hoursByDay} hours={hoursThisWeek} />
       </div>
       <HomeSection>{(enabled) => <WorkOrdersTile enabled={enabled} />}</HomeSection>

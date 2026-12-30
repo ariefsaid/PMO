@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import { supabase } from '@/src/lib/supabase/client';
@@ -34,6 +34,8 @@ const RECOVERY_PARAMS = [
   'error_description',
 ];
 
+const BANNER_ID = 'update-password-err';
+
 const classifyUpdateError = (message: string): AuthFailureReason => {
   const m = message.toLowerCase();
   if (m.includes('weak') || m.includes('at least') || m.includes('password should')) {
@@ -47,8 +49,18 @@ const classifyUpdateError = (message: string): AuthFailureReason => {
 
 const TranslatedUpdateError: React.FC<{ message: string; fallback: string }> = ({ message, fallback }) => {
   const serviceText = useServiceMessageText();
-  return <ErrorBanner message={serviceText(message, fallback)} />;
+  return <ErrorBanner id={BANNER_ID} message={serviceText(message, fallback)} />;
 };
+
+const FieldMessage: React.FC<{ id: string; message: string }> = ({ id, message }) => (
+  <span
+    id={id}
+    role="alert"
+    className="mt-1.5 flex items-center gap-1.5 text-control font-medium text-destructive-text"
+  >
+    {message}
+  </span>
+);
 
 const UpdatePasswordPage: React.FC = () => {
   const { t: translated, ready } = useTranslation('auth', { useSuspense: false });
@@ -121,9 +133,17 @@ const UpdatePasswordPage: React.FC = () => {
 
   const [password, setPassword] = useState('');
   const [confirm, setConfirm] = useState('');
-  const [confirmError, setConfirmError] = useState<string | null>(null);
+  // The field a refused submit points at. `message` is absent when the banner carries the text.
+  const [invalid, setInvalid] = useState<{ field: 'password' | 'confirm'; message?: string } | null>(null);
+  const passwordRef = useRef<HTMLInputElement>(null);
+  const confirmRef = useRef<HTMLInputElement>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+
+  // An effect, not the submit handler: the fields are disabled, so not focusable, until the refusal renders.
+  useEffect(() => {
+    if (invalid) (invalid.field === 'password' ? passwordRef : confirmRef).current?.focus();
+  }, [invalid]);
 
   const wasInvite = session?.user?.user_metadata?.invite_pending === true;
   const method: AuthMethod = wasInvite ? 'invite_accept' : 'password_reset';
@@ -132,25 +152,30 @@ const UpdatePasswordPage: React.FC = () => {
     e.preventDefault();
     setError(null);
     if (password !== confirm || !password) {
-      setConfirmError(
+      setInvalid(
         password
-          ? t('update.mismatch', 'The two passwords do not match.')
-          : t('update.required', 'Enter a new password.'),
+          ? { field: 'confirm', message: t('update.mismatch', 'The two passwords do not match.') }
+          : { field: 'password', message: t('update.required', 'Enter a new password.') },
       ); // FR-AUTHF-022
       return;
     }
-    setConfirmError(null);
+    setInvalid(null);
     setBusy(true);
     const { error } = await updatePassword(password); // FR-AUTHF-035: clears invite_pending in the same call
     setBusy(false);
     if (error) {
-      trackAuthLoginFailed(method, classifyUpdateError(error)); // FR-AUTHF-025
+      const reason = classifyUpdateError(error);
+      trackAuthLoginFailed(method, reason); // FR-AUTHF-025
       setError(error);
+      if (reason === 'weak_password') setInvalid({ field: 'password' });
       return;
     }
     trackAuthLoginSucceeded(method); // FR-AUTHF-061
     navigate('/', { replace: true }); // FR-AUTHF-024
   };
+
+  const passwordInvalid = invalid?.field === 'password';
+  const confirmInvalid = invalid?.field === 'confirm';
 
   if (phase === 'expired') {
     return (
@@ -219,7 +244,7 @@ const UpdatePasswordPage: React.FC = () => {
         <Card>
           <CardPad className="space-y-4">
             {error && (
-              <React.Suspense fallback={<ErrorBanner message={t('update.failed', 'The password was not changed. Try again.')} />}>
+              <React.Suspense fallback={<ErrorBanner id={BANNER_ID} message={t('update.failed', 'The password was not changed. Try again.')} />}>
                 <TranslatedUpdateError
                   message={error}
                   fallback={t('update.failed', 'The password was not changed. Try again.')}
@@ -227,21 +252,32 @@ const UpdatePasswordPage: React.FC = () => {
               </React.Suspense>
             )}
             <form onSubmit={onSubmit} className="space-y-4" noValidate>
-              <AuthInput
-                id="new-password"
-                errorId="new-password-requirements"
-                label={t('update.newPassword', 'New password')}
-                type="password"
-                autoComplete="new-password"
-                required
-                value={password}
-                onChange={setPassword}
-                disabled={busy}
-              />
+              <div>
+                <AuthInput
+                  id="new-password"
+                  inputRef={passwordRef}
+                  invalid={passwordInvalid}
+                  errorId={
+                    passwordInvalid
+                      ? `${invalid.message ? 'new-password-err' : BANNER_ID} new-password-requirements`
+                      : 'new-password-requirements'
+                  }
+                  label={t('update.newPassword', 'New password')}
+                  type="password"
+                  autoComplete="new-password"
+                  required
+                  value={password}
+                  onChange={setPassword}
+                  disabled={busy}
+                />
+                {passwordInvalid && invalid.message && <FieldMessage id="new-password-err" message={invalid.message} />}
+              </div>
               <p id="new-password-requirements" className="text-control text-muted-foreground">{t('update.requirements', 'Use at least 10 characters with uppercase and lowercase letters and a number.')}</p>
               <div>
                 <AuthInput
                   id="confirm-password"
+                  inputRef={confirmRef}
+                  invalid={confirmInvalid}
                   label={t('update.confirmPassword', 'Confirm password')}
                   type="password"
                   autoComplete="new-password"
@@ -249,18 +285,9 @@ const UpdatePasswordPage: React.FC = () => {
                   value={confirm}
                   onChange={setConfirm}
                   disabled={busy}
-                  errorId="confirm-err"
+                  errorId={confirmInvalid ? 'confirm-err' : undefined}
                 />
-                {confirmError && (
-                  <span
-                    id="confirm-err"
-                    role="alert"
-                    className="mt-1.5 flex items-center gap-1.5 text-control font-medium"
-                    style={{ color: 'hsl(0 72% 45%)' }}
-                  >
-                    {confirmError}
-                  </span>
-                )}
+                {confirmInvalid && invalid.message && <FieldMessage id="confirm-err" message={invalid.message} />}
               </div>
               <Button type="submit" variant="primary" loading={busy} disabled={busy} className="w-full">
                 {t('update.submit', 'Set new password')}

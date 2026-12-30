@@ -1,6 +1,7 @@
 /**
  * useProcurementDecision — the stage-then-commit decision workflow, tested at the hook seam.
  */
+import type { ComponentType, ReactNode } from 'react';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { renderHook, act } from '@testing-library/react';
 
@@ -13,6 +14,9 @@ vi.mock('@/src/components/blocks/Toast', async (importOriginal) => ({
 import { useProcurementDecision } from './useProcurementDecision';
 import { allowedActions, stateMainAction } from '@/src/lib/procurement/mainAction';
 import { createInstance } from 'i18next';
+import { I18nextProvider, initReactI18next } from 'react-i18next';
+import idCommon from '../../public/locales/id/common.json';
+import idStatus from '../../public/locales/id/status.json';
 import en from '../../public/locales/en/procurementRecord.json';
 import id from '../../public/locales/id/procurementRecord.json';
 
@@ -21,7 +25,7 @@ const PROC = {
   project_id: null, project: null, requested_by: null, invoices: [], payments: [],
 } as never;
 
-const setup = (proc: never = PROC) => {
+const setup = (proc: never = PROC, wrapper?: ComponentType<{ children: ReactNode }>) => {
   const idle = { mutateAsync: vi.fn(), isPending: false };
   const mutations = {
     transition: { mutateAsync: vi.fn().mockResolvedValue(undefined), isPending: false },
@@ -31,7 +35,7 @@ const setup = (proc: never = PROC) => {
     setTab: vi.fn(), notesInput: 'looks fine', setNotesInput: vi.fn(), setMutationError: vi.fn(),
     setShowCreateGR: vi.fn(), setShowCreateVI: vi.fn(), setShowVICapture: vi.fn(), setCaptureKind: vi.fn(), refresh: vi.fn().mockResolvedValue(undefined),
   };
-  const hook = renderHook(() => useProcurementDecision(proc, mutations, ui));
+  const hook = renderHook(() => useProcurementDecision(proc, mutations, ui), { wrapper });
   return { hook, ui, transition: (mutations as { transition: { mutateAsync: ReturnType<typeof vi.fn> } }).transition.mutateAsync };
 };
 
@@ -53,6 +57,14 @@ describe('useProcurementDecision', () => {
     await act(async () => hook.result.current.onActionClick({ to: 'Received', label: 'Confirm receipt', variant: 'primary' } as never));
     expect(transition).toHaveBeenCalledWith({ to: 'Received', notes: 'looks fine' });
     expect(hook.result.current.pendingConfirm).toBeNull();
+  });
+
+  it('#3090 says the step it moved to in the screen language', async () => {
+    const i18n = createInstance();
+    await i18n.use(initReactI18next).init({ lng: 'id', resources: { id: { common: idCommon, status: idStatus } }, defaultNS: 'common', initAsync: false });
+    const { hook } = setup(PROC, ({ children }) => <I18nextProvider i18n={i18n}>{children}</I18nextProvider>);
+    await act(async () => hook.result.current.onActionClick({ to: 'Received', label: 'x', variant: 'primary' } as never));
+    expect(toast).toHaveBeenCalledWith(expect.any(String), 'Dipindahkan ke Penerimaan barang', 'success');
   });
 
   it('sends the rejection comment, not the notes box, when rejecting', async () => {
@@ -92,7 +104,7 @@ describe('useProcurementDecision', () => {
 
     it.each([{ language: 'en', resource: en, label: 'Record order' }, { language: 'id', resource: id, label: 'Catat pesanan' }])('uses the header wording in the confirmation in $language', async ({ language, resource, label }) => {
       const i18n = createInstance();
-      await i18n.init({ lng: language, resources: { [language]: { procurementRecord: resource } }, initImmediate: false });
+      await i18n.init({ lng: language, resources: { [language]: { procurementRecord: resource } }, initAsync: false });
       for (const status of ['Approved', 'Quote Selected'] as const) {
         const actions = allowedActions(status, 'Admin', false, false, i18n.t.bind(i18n), true, false, true);
         const main = stateMainAction(status, actions, i18n.t.bind(i18n));

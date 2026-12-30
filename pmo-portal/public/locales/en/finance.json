@@ -327,7 +327,8 @@
       "allocationCurrencyMismatch": "That invoice is in a different currency.",
       "allocationAlreadyReversed": "This part of the payment was already taken off the invoice.",
       "receiptNotApplicable": "This payment can no longer be applied. It may have been cancelled.",
-      "requestIdReused": "This request was already used for a different payment. Close this window and start again."
+      "requestIdReused": "This request was already used for a different payment. Close this window and start again.",
+      "referenceTooLong": "The bank reference can have at most 64 characters."
     },
     "claimMoved_one": "The claim is no longer on the billing board. Its open step is on the claim, in the project's Contract tab.",
     "claimMoved_other": "The claim is no longer on the billing board. Its {{count}} open steps are on the claim, in the project's Contract tab.",
@@ -647,6 +648,7 @@
       "spentExcludes_other": "Excludes {{count}} unmapped categories",
       "projectTeam": "Project team",
       "openCategory": "Open {{category}} budget details",
+      "openUncategorizedPurchases": "See the purchases without a category",
       "versionAuthorSource": "Version author and creation date. Category-level ownership and line update time are not recorded.",
       "versionAuthor": "Version author: {{author}}",
       "versionCreated": "Version created {{date}}",
@@ -679,9 +681,36 @@
       "canonicalUtilizationFormula": "Spent as a share of budget, before tax.",
       "uncategorizedTotalKnown": "Not split by category",
       "uncategorizedTotalNotMapped": "Project spending is known; some category amounts are not mapped.",
-      "uncategorizedSpend": "{{amount}} paid has no budget category, so it is shown as Uncategorized.",
-      "uncategorizedSpendUnknown": "Some paid spending has no budget category, so it is shown as Uncategorized.",
+      "uncategorizedSpend": "{{amount}} paid has no budget category",
+      "uncategorizedSpendUnknown": "Some paid spending has no budget category",
       "uncategorizedRowReason": "Paid with no budget category",
+      "finding": {
+        "over": "{{category}} is {{amount}} over budget",
+        "overAfterOrders": "{{category}} is {{amount}} over budget after open orders",
+        "moreOver_one": "{{count}} more over budget",
+        "moreOver_other": "{{count}} more over budget",
+        "unbudgetedSpent": "{{category}} has {{amount}} spent and no budget",
+        "unbudgetedOrders": "{{category}} has {{amount}} in open orders and no budget",
+        "unbudgetedMany_one": "{{count}} category used without a budget",
+        "unbudgetedMany_other": "{{count}} categories used without a budget",
+        "atRiskCount_one": "{{count}} at risk",
+        "atRiskCount_other": "{{count}} at risk",
+        "atRisk": "{{category}} is at risk, {{percent}}% used",
+        "moreAtRisk_one": "{{count}} more at risk",
+        "moreAtRisk_other": "{{count}} more at risk",
+        "totalOver": "The budget is {{amount}} over after open orders"
+      },
+      "starter": {
+        "empty": "The draft starts with the {{count}} budget categories. You enter the amounts.",
+        "rows": "Budget categories",
+        "hint": "Enter an amount for each category you need. Categories without an amount are not saved.",
+        "amountFor": "Amount, {{category}}",
+        "descriptionFor": "Description, {{category}}",
+        "amountNeeded": "Enter an amount, or clear the description.",
+        "saveNone": "Save lines",
+        "save_one": "Save {{count}} line",
+        "save_other": "Save {{count}} lines"
+      },
       "spentUnknown": "Unknown",
       "leftAfterSpendingFormula": "Calculated as the category budget minus recorded spending, before tax.",
       "historicalLeftFormula": "Calculated as the selected budget minus recorded spending, before tax.",
@@ -766,6 +795,7 @@
       "versionsTitle": "Budget versions",
       "newVersion": "New version",
       "manageVersions": "Manage versions",
+      "enterVersionName": "Enter a version name first",
       "sourcesEnforcement": "Sources and budget enforcement",
       "sourceDescription": "Budget totals use before-tax version line items. Spent comes from project finance. Commitments come from qualifying procurement records. Forecasts use the ERP ledger and estimates for the selected client fiscal year.",
       "budgetLineItems": "Budget line items",
@@ -866,6 +896,9 @@
     "selectedProjectNameUnavailable": "Selected project name unavailable"
   },
   "financeCopy": {
+    "bankReference": "Bank reference (optional)",
+    "bankReferenceHelper": "Shown in the payments list and searchable.",
+    "amountNeeded": "Enter an amount settled above 0.",
     "invoiceNumbersLoadFailed": "Invoice numbers could not be loaded.",
     "budget": "Budget",
     "activateEditorBlocked": "You drafted or edited this version, so someone else must activate it.",
@@ -993,7 +1026,9 @@
       "fresh": "Up to date",
       "stale": "Not updated for over 30 minutes",
       "catchingUp": "Still reading Odoo history",
-      "unavailable": "Odoo not reachable, showing the last data"
+      "unavailable": "Odoo not reachable, showing the last data",
+      "costsHeld_one": "{{count}} issued-material cost waits for an expense account",
+      "costsHeld_other": "{{count}} issued-material costs wait for an expense account"
     },
     "check": {
       "notChecked": "Not checked against Odoo",
@@ -1017,7 +1052,9 @@
       "unattributed_one": "Belong to no project: debits {{debit}}, credits {{credit}} ({{count}} line).",
       "unattributed_other": "Belong to no project: debits {{debit}}, credits {{credit}} ({{count}} lines).",
       "unlinked_one": "In cost accounts no project is linked to: debits {{debit}}, credits {{credit}} ({{count}} line).",
-      "unlinked_other": "In cost accounts no project is linked to: debits {{debit}}, credits {{credit}} ({{count}} lines)."
+      "unlinked_other": "In cost accounts no project is linked to: debits {{debit}}, credits {{credit}} ({{count}} lines).",
+      "unlinkedNamed_one": "In cost accounts no project is linked to ({{accounts}}): debits {{debit}}, credits {{credit}} ({{count}} line).",
+      "unlinkedNamed_other": "In cost accounts no project is linked to ({{accounts}}): debits {{debit}}, credits {{credit}} ({{count}} lines)."
     },
     "amountsIn": "Amounts in {{currency}}",
     "mode": {
@@ -1079,6 +1116,8 @@
       "unavailableSub": "Statements appear when PMO has read posted lines from Odoo.",
       "partial": "Partial: PMO is still reading the Odoo history, so these figures may be incomplete.",
       "unclassified": "{{count}} accounts in the ledger are not in the Odoo account list yet, so they are not placed in a section.",
+      "outstandingReceipts": "{{account}} holds {{amount}} at {{date}}. This money was received but is not yet in the bank or cash balance. It moves there when the bank statement is reconciled in Odoo.",
+      "outstandingPayments": "{{account}} holds {{amount}} at {{date}}. This money was paid but is not yet taken off the bank or cash balance. It moves there when the bank statement is reconciled in Odoo.",
       "doesNotBalance": "This balance sheet does not balance: assets and liabilities plus equity differ by {{amount}}.",
       "periodSide": "Period shown"
     },
@@ -1094,11 +1133,14 @@
       "inUse": "In use",
       "notInUse": "Not in use yet",
       "inUseBody": "Actual cost and statements come from the Odoo ledger.",
+      "stockHeld": "Stock cost is held for: {{products}}. Give each product a category or an expense account in Odoo. PMO then adds the cost by itself.",
+      "stockHeldMore": "{{products}} and {{more}} more",
       "notInUseBody": "Budgets and statements still follow PMO’s own documents until an Admin moves to the Odoo ledger.",
       "loadFailed": "The Odoo ledger status could not be read",
       "differsAdmin": "PMO and Odoo differ on the accounts above. You can still move to the Odoo ledger by writing down why the difference is acceptable.",
       "differsOther": "PMO and Odoo differ on the accounts above. An Admin can move to the Odoo ledger after explaining the difference.",
       "askAdmin": "The figures match. An Admin can move to the Odoo ledger.",
+      "askAdminHeld": "An Admin can move to the Odoo ledger.",
       "switchExplained": "Move to the Odoo ledger with a reason",
       "switch": "Move to the Odoo ledger",
       "confirmTitle": "Move to the Odoo ledger",

@@ -19,6 +19,7 @@ const translate = (_key: string, fallback: unknown, vars?: Record<string, unknow
 vi.mock('react-i18next', () => ({ useTranslation: () => ({ t: translate, i18n: { language: 'en' } }) }));
 vi.mock('@/src/hooks/useOrgToday', () => ({ useOrgToday: () => '2026-06-01', orgDayNow: () => '2026-06-01' }));
 import RateCatalogue from './RateCatalogue';
+import { setPricesHidden } from '@/src/lib/priceReadPath';
 const EMPTY = { items: [], rates: [], total: 0, hasMoreItems: false, hasMoreRates: false, itemsWithMoreRates: [] };
 describe('Rate catalogue', () => {
   beforeEach(() => { vi.clearAllMocks(); api.listPage.mockResolvedValue(EMPTY); api.listItems.mockResolvedValue([]); api.listRates.mockResolvedValue([]); api.listVariants.mockResolvedValue([]); });
@@ -38,6 +39,14 @@ describe('Rate catalogue', () => {
     expect(screen.getByText(/120/)).toBeInTheDocument();
     expect(screen.getByText(/1 Jan 2026/)).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Import' })).not.toBeInTheDocument();
+  });
+  it('says prices are hidden, not that no rate is set, to a reader who may not see prices (#2789)', async () => {
+    setPricesHidden(true);
+    api.listPage.mockResolvedValue({ ...EMPTY, items: [{ id: 'i', item_code: 'A', description: 'Weld', unit: 'm' }], total: 1 });
+    render(<RateCatalogue projectId="p1" currency="USD" canWrite={false} />);
+    expect(await screen.findByText(/Weld/)).toBeInTheDocument();
+    expect(screen.getByText('Prices are hidden from requesters.')).toBeInTheDocument();
+    expect(screen.queryByText('No rate yet')).not.toBeInTheDocument();
   });
   it('requests the next item page and the older rates of an item on demand', async () => {
     api.listPage.mockImplementation(async (_project, itemPage, ratePage) => ({
@@ -230,5 +239,36 @@ describe('Rate catalogue: one row per item (#3851)', () => {
     expect(await screen.findAllByTestId('rate-line')).toHaveLength(1);
     expect(screen.queryByRole('button', { name: 'Older rates' })).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Newest rates' })).toBeInTheDocument();
+  });
+});
+
+describe('Rate catalogue: only the current record stays (#2989)', () => {
+  const page = (name: string, total = 1) => ({ ...EMPTY, items: [{ id: name, item_code: name, description: `Item of ${name}`, unit: 'm' }], total });
+  beforeEach(() => { vi.clearAllMocks(); api.listVariants.mockResolvedValue([{ id: 'v', name: 'Remote', is_default: true }]); });
+
+  it('drops the slow answer of the old project that arrives after the fast one', async () => {
+    let answerOld!: (value: unknown) => void;
+    api.listPage.mockImplementation((project: string) => (project === 'old' ? new Promise((resolve) => { answerOld = resolve; }) : Promise.resolve(page('current'))));
+    const view = render(<RateCatalogue projectId="old" currency="USD" canWrite={false} />);
+    view.rerender(<RateCatalogue projectId="current" currency="USD" canWrite={false} />);
+    expect(await screen.findByText('Item of current')).toBeInTheDocument();
+    await act(async () => { answerOld(page('old')); });
+    expect(screen.getByText('Item of current')).toBeInTheDocument();
+    expect(screen.queryByText('Item of old')).not.toBeInTheDocument();
+  });
+
+  it('reads the current project again when a save for the old project ends late', async () => {
+    let endSave!: () => void;
+    api.addVariants.mockImplementation(() => new Promise<void>((resolve) => { endSave = resolve; }));
+    api.listPage.mockImplementation(async (project: string) => page(project));
+    const view = render(<RateCatalogue projectId="old" currency="USD" canWrite />);
+    expect(await screen.findByText('Item of old')).toBeInTheDocument();
+    await userEvent.type(screen.getByRole('textbox', { name: 'New location' }), 'Site');
+    await userEvent.click(screen.getByRole('button', { name: 'Add location' }));
+    view.rerender(<RateCatalogue projectId="current" currency="USD" canWrite />);
+    expect(await screen.findByText('Item of current')).toBeInTheDocument();
+    await act(async () => { endSave(); });
+    expect(screen.getByText('Item of current')).toBeInTheDocument();
+    expect(screen.queryByText('Item of old')).not.toBeInTheDocument();
   });
 });

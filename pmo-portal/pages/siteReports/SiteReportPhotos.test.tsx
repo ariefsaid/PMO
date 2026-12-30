@@ -29,7 +29,7 @@ function makeI18n(lng: 'en' | 'id') {
     ns: ['common', 'siteReport'],
     defaultNS: 'siteReport',
     resources: { en: { common: load('en', 'common'), siteReport: load('en', 'siteReport') }, id: { common: load('id', 'common'), siteReport: load('id', 'siteReport') } },
-    initImmediate: false,
+    initAsync: false,
     interpolation: { escapeValue: false },
   });
   return i18n;

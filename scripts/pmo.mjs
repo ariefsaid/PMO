@@ -62,7 +62,7 @@ import { ACTIVATION_ENABLED, activateBudget, ActivationRefused, linkBudgetSource
 import { ATTRIBUTION_READ_RPCS, ATTRIBUTION_WRITE_RPCS, AttributionFileError, explainError, formatPreview, previewRules, readRules, setRules, validateEnd } from './lib/pmo-attribution.mjs';
 import { EQUIPMENT_READ_RPCS, EQUIPMENT_USAGE_RPCS, EQUIPMENT_WRITE_RPCS, EquipmentFileError, EquipmentUsageError, explainError as explainEquipmentError, formatAllocations, previewSettings, readSettings, setSettings, validateUsageList } from './lib/pmo-equipment.mjs';
 import { RECEIPT_STATUSES, isReceiptDate, parseLineFlags, receiptCommand, receiptHint, receiptLineTierRefusal } from './lib/pmo-receipts.mjs';
-import { captureHistory, runCaptureAssignments, sourceSettingsNote, MAX_ASSIGN_ROWS } from './lib/pmo-capture.mjs';
+import { captureHistory, captureProgressNote, runCaptureAssignments, sourceSettingsNote, MAX_ASSIGN_ROWS } from './lib/pmo-capture.mjs';
 import { LinkFileError, MAX_BATCH, PURCHASE_READ_VIEWS, parseCsv, rowsFromCsv, runAttachJournals, readJournalPages, runLink, runSetAside, setAsideRowsFromCsv, validateJournalRows, validateLinkRows, validateSetAsideRows, validateRecordOnlyGroups, runRecordOnly, runUndoRecordOnly, validateHistoryRows, runImportHistory, validateUndoImport, runUndoImport } from './lib/pmo-purchases.mjs';
 import { TmOutcomeUnknown, assembleClaim, claimSources, deselectSources, explainWriteError, prepareSignoff, setAssignees, setRates, withdrawClaim, writerRefusal } from './lib/pmo-tm-write.mjs';
 import { TM_READ_RPCS, TmQueryError, explainError as explainTmError, formatClaims, formatPreview as formatTmPreview, formatRateCard, listClaims, previewClaim, readRateCard } from './lib/pmo-tm.mjs';
@@ -152,7 +152,7 @@ export { OPERATOR_ORG_RPCS, classifyOrgReadiness };
 export { MATERIAL_LOAD_RPCS };
 
 /** The verbs. There is deliberately no delete (DD-API-3). */
-export const COMMANDS = Object.freeze(['login', 'logout', 'whoami', 'get', 'create', 'update', 'rpc', 'load', 'correct', 'stages', 'stage-date', 'bid', 'purchases', 'erp', 'connect', 'documents', 'm365', 'budgets', 'accounts', 'attribution', 'equipment', 'tm', 'org', 'material']);
+export const COMMANDS = Object.freeze(['login', 'logout', 'whoami', 'get', 'create', 'update', 'rpc', 'load', 'correct', 'stages', 'stage-date', 'bid', 'archive', 'purchases', 'erp', 'connect', 'documents', 'm365', 'budgets', 'accounts', 'attribution', 'equipment', 'tm', 'org', 'material']);
 
 const DELETE_VERBS = new Set(['delete', 'del', 'rm', 'remove', 'destroy']);
 
@@ -325,7 +325,7 @@ export function guardWritePayload(table, body, mode) {
       throw usage('Each row must be a JSON object');
     }
     if (Object.hasOwn(row, 'archived_at')) {
-      throw usage('archived_at cannot be set from the CLI. Archive and restore records in the app.');
+      throw usage('archived_at cannot be set here. Archive a project with `pmo archive project <project>`; archive and restore anything else in the app.');
     }
     if (Object.hasOwn(row, 'contract_value')) {
       throw usage('contract_value cannot be set from the CLI (DD-API-3). Set it in the app, where its approval rules apply.');
@@ -839,6 +839,7 @@ const USAGE = `usage:
   pmo stages <project>   (active Admin: read stage history)
   pmo stage-date <project> "<Stage name>" <YYYY-MM-DD>   (active Admin: correct a stage date)
 ${BID_USAGE}
+  pmo archive project <project> [--confirm]   (active Admin, Executive: take a project off the active lists; previews unless --confirm)
   pmo purchases orphans [--project <id>] [--limit n] [--include-set-aside]
   pmo purchases set-aside <file.json | file.csv | -> [--csv] [--undo] [--dry-run]   (Admin, Finance: rows of
                                                    erp_doctype, erp_name, note; hides overhead documents from orphans)
@@ -983,6 +984,35 @@ async function bidOutcome(ctx, positionals, flags) {
     ...summary,
     ...(outcome === 'win' ? { erp_project: 'not linked by the CLI; if ERPNext is connected, link it from the project page' } : {}),
   };
+}
+
+/**
+ * `pmo archive project` (#1794): the update the app's Archive action makes, under the user's own token. Row security and
+ * the archive trigger (migration 0353: Admin and Executive only) decide; the role check here only refuses early.
+ * A preview unless --confirm; --dry-run is accepted and always previews. Restoring stays in the app.
+ */
+async function archiveRecord(ctx, positionals, flags) {
+  const [kind, projectId, ...rest] = positionals;
+  if (kind !== 'project' || !UUID.test(projectId ?? '') || rest.length) {
+    throw usage('archive needs a project UUID: pmo archive project <project> [--confirm]');
+  }
+  const { profile } = await readMe(ctx);
+  if (!['Admin', 'Executive'].includes(profile.role) || profile.status !== 'active') {
+    throw usage('pmo archive is for an active Admin or Executive.');
+  }
+  const q = new URLSearchParams({ select: 'id,name,code,status,archived_at', id: `eq.${projectId}` });
+  const [project] = await authed(ctx, 'GET', `/rest/v1/projects?${q}`);
+  if (!project) throw usage(`No project ${projectId} is visible to you.`);
+  const summary = { project_id: project.id, name: project.name, code: project.code, status: project.status };
+  if (project.archived_at) return { applied: false, ...summary, archived_at: project.archived_at, next: 'The project is already archived. Restore it in the app.' };
+  if (!flags.confirm || flags['dry-run']) return { applied: false, ...summary, next: 'Preview only: nothing was written. Re-run with --confirm, without --dry-run, to archive it.' };
+  const archivedAt = new Date(ctx.now()).toISOString();
+  const rows = await authed(ctx, 'PATCH', `/rest/v1/projects?${new URLSearchParams({ id: `eq.${project.id}` })}`, {
+    body: { archived_at: archivedAt }, headers: { prefer: 'return=representation' },
+  });
+  // #541: a row-security denial is a 0-row update with no error, never a success.
+  if (!rows?.length) throw new CliError('The project was not archived: it no longer exists, or you are not allowed to change it (the database decides).', { code: 'no_rows' });
+  return { applied: true, ...summary, archived_at: archivedAt };
 }
 
 /** The LoadApi `pmo load` writes through — the user's own token, nothing else (scripts/lib/pmo-load.mjs). */
@@ -1154,6 +1184,8 @@ async function dispatch(ctx, command, positionals, flags) {
     }
     case 'bid':
       return bidOutcome(ctx, positionals, flags);
+    case 'archive':
+      return archiveRecord(ctx, positionals, flags);
     case 'purchases':
       return purchases(ctx, positionals, flags);
     case 'erp':
@@ -1662,9 +1694,9 @@ async function purchases(ctx, positionals, flags) {
     }
     const api = { capture: (body) => authed(ctx, 'POST', '/functions/v1/purchase-capture', { body }) };
     try {
-      const report = await captureHistory(api, { projectId: flags.project ?? null, dryRun: Boolean(flags['dry-run']), revision: flags.revision, requestId: flags.request });
-      const note = sourceSettingsNote(report);
-      if (note) ctx.stderr.write(`${note}\n`);
+      const run = { projectId: flags.project ?? null, dryRun: Boolean(flags['dry-run']), revision: flags.revision, requestId: flags.request };
+      const report = await captureHistory(api, run);
+      for (const note of [sourceSettingsNote(report), captureProgressNote(report, run)]) if (note) ctx.stderr.write(`${note}\n`);
       return report.complete === false ? new Reported(report, 2) : report;
     } catch (error) {
       if (error instanceof CliError) {
@@ -2184,7 +2216,7 @@ export async function run(argv, io = {}) {
       return 2;
     }
     if (DELETE_VERBS.has(command)) {
-      throw usage('The PMO CLI offers no delete (DD-API-3). Archive or delete records in the app, where the rules for removing them apply.');
+      throw usage('The PMO CLI offers no delete (DD-API-3). Archive a project with `pmo archive project <project>`; otherwise archive or delete records in the app, where the rules for removing them apply.');
     }
     if (!COMMANDS.includes(command)) throw usage(`Unknown command '${command}'.\n${USAGE}`);
     const ctx = {

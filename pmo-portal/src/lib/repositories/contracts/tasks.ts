@@ -1,7 +1,7 @@
 /** Task repository contract (ADR-0017). */
 import type {
   SubtaskDraft,
-  TaskRow, TaskDueRow, CalendarTask, TaskWithRefs, TaskInput, TaskPatch, TaskStatus, MyTask, TaskLinkedRecord, RecordLinkType,
+  TaskRow, TaskDueRow, CalendarTask, TaskWithRefs, TaskInput, TaskPatch, TaskStatus, HomeTasks, MyTask, MyTasksPage, MyTasksPageInput, TaskLinkedRecord, RecordLinkType,
   TaskRelation,
 } from '@/src/lib/db/tasks';
 import type { ProjectTaskTabRead } from '@/src/lib/db/projectTaskTab';
@@ -21,6 +21,10 @@ export interface TaskRepository {
   /** Tasks minuted out of one meeting (the /action seam, migration 0206). */
   listByMeeting(meetingId: string, signal?: AbortSignal): Promise<TaskWithRefs[]>;
   listByAssignee(userId: string, signal?: AbortSignal): Promise<MyTask[]>;
+  /** One page of the signed-in person's own tasks, with exact counts and the filter choices. */
+  listMyPage(input: MyTasksPageInput): Promise<MyTasksPage>;
+  /** The task counts and first rows of the signed-in person's home, in one bounded read. */
+  myHome(): Promise<HomeTasks>;
   /** A single task by id, or null when not found / not readable. */
   get(id: string): Promise<TaskWithRefs | null>;
   /** Several tasks by id in ONE read (#2106): the minutes' action items. Unreadable ids are simply absent. */
@@ -36,6 +40,9 @@ export interface TaskRepository {
   ): Promise<void>;
   /** Update structure fields (name/assignee/dates/status) — managers. */
   update(id: string, patch: TaskPatch, projectId?: string): Promise<void>;
+  /** #1574: save / remove the planned dates of the whole project in one call; resolves to the number of tasks. */
+  setBaseline(projectId: string): Promise<number>;
+  clearBaseline(projectId: string): Promise<number>;
   /** Move a task and its whole branch in one all-or-nothing write; `patch` holds parent_task_id / milestone_id / task_group_id. */
   /** Sets the manual order: every id given takes its position in the array. */
   reorder(ids: string[]): Promise<void>;

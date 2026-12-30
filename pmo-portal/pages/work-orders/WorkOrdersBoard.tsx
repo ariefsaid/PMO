@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router';
 import { usePermission } from '@/src/auth/usePermission';
 import { useAuth } from '@/src/auth/useAuth';
@@ -28,6 +28,8 @@ import { useTerms } from '@/src/lib/i18n/terms';
 import { statusLabel } from '@/src/lib/status/statusMap';
 import { formatDay, formatTableMoney } from '@/src/lib/format';
 import { planVariance } from '@/src/lib/workOrderPlanVsActual';
+import { ProjectMoneyScopeContext } from '@/src/hooks/useProjectMoneyScope';
+import { useMaySeePrices } from '@/src/hooks/useHidePrices';
 import { useWorkOrderDashboard } from '@/src/hooks/useWorkOrderDashboard';
 import { useWorkOrderBilling } from '@/src/hooks/useWorkOrderBilling';
 import { deriveBillingMilestoneStatus } from '@/src/lib/billingMilestones';
@@ -99,6 +101,10 @@ const WorkOrdersBoardContent: React.FC<WorkOrdersBoardProps> = ({ projectId, pro
   const [search, setSearch] = useUrlSearchInput(values.q, (q) => setFilters({ q, page: '' }));
   // Walk M8: work in hand (the company's order book in months) is reached from the work orders, for the roles its route admits.
   const may = usePermission();
+  const moneyInScope = useContext(ProjectMoneyScopeContext);
+  // The order value: the work-order page's price rule, and never on a project outside the reader's money scope.
+  const mayPrices = useMaySeePrices();
+  const maySeeValue = mayPrices && moneyInScope;
   const { currentUser } = useAuth();
   const revenueOn = useFeature('revenue');
   const workInHand = !projectId && revenueOn && may('view', 'workInHand')
@@ -227,6 +233,8 @@ const WorkOrdersBoardContent: React.FC<WorkOrdersBoardProps> = ({ projectId, pro
   // The closing value column only earns its width once a closed work order has one.
   const hasClosed = rows.some((row) => row.status === 'Closed');
   const stepsVisible = Boolean(projectId) || canBilling;
+  // #3846: the drawer links the open steps for whoever reads billing steps on the work order's own page.
+  const canOpenSteps = may('view', 'billingStage') && moneyInScope;
   const pendingMark = all.figuresPending ? '…' : '—';
   // A failed read is never drawn as the dash that means unknown.
   const failedMark = useMemo(() => <span className="text-destructive" title={ts('ui.recordHeader.failed', 'Could not be loaded')}><Icon name="alert" aria-label={ts('ui.recordHeader.failed', 'Could not be loaded')} /></span>, [ts]);
@@ -241,6 +249,10 @@ const WorkOrdersBoardContent: React.FC<WorkOrdersBoardProps> = ({ projectId, pro
       </span>
     </Tooltip>;
   }, [canBilling, projectBillingByOrder, projectId, ts]);
+  const ownValue = useCallback((r: DashboardRow) => {
+    const own = projectId ? projectOrderMetadata.get(r.id) : r;
+    return own?.order_value == null ? null : { amount: Number(own.order_value), currency: own.currency ?? projectCurrency ?? '' };
+  }, [projectId, projectOrderMetadata, projectCurrency]);
   const issueGate = useCallback((rowId: string) => {
     const eligibility = projectOrderMetadata.get(rowId)?.issue_eligibility;
     const message = projectOrders.isPending
@@ -326,6 +338,11 @@ const WorkOrdersBoardContent: React.FC<WorkOrdersBoardProps> = ({ projectId, pro
       }, exportType: 'number' as const }] : []),
     ...(!projectId && costState === 'shown' ? [{ key: 'budget', header: t('all.col.budget', 'Budget'), kind: 'money' as const, size: 150, defaultHidden: true, cell: (r: DashboardRow) => r.cost?.plan != null ? formatTableMoney(r.cost.plan, r.cost.currency) : pendingMark, exportValue: (r: DashboardRow) => r.cost?.plan ?? '' }] : []),
     ...(canBilling ? [{ key: 'value', header: t('all.tile.orderValue', 'Order value'), kind: 'money' as const, size: 120, defaultHidden: true, cell: (r: DashboardRow) => r.billing?.complete ? formatTableMoney(r.billing.orderNet, r.billing.currency) : pendingMark, exportValue: (r: DashboardRow) => r.billing?.complete ? r.billing.orderNet : '' }] : []),
+    // Without the billing read the column shows the order's own value.
+    ...(!canBilling && maySeeValue ? [{ key: 'value', header: t('all.tile.orderValue', 'Order value'), kind: 'money' as const, size: 120, keepWhenBlank: true,
+      cell: (r: DashboardRow) => { const own = ownValue(r); return own ? <span data-testid={`wo-value-${r.id}`} className="tabular-nums whitespace-nowrap">{formatTableMoney(own.amount, own.currency)}</span> : '—'; },
+      sortValue: (r: DashboardRow) => ownValue(r)?.amount ?? null,
+      exportValue: (r: DashboardRow) => ownValue(r)?.amount ?? '', exportType: 'number' as const }] : []),
     ...(canBilling ? [{ key: 'billed', header: t('all.col.billed', 'Billed'), kind: 'money' as const, size: 120, minSize: projectId ? undefined : 96, keepWhenBlank: true,
       cell: (r: DashboardRow) => (!r.billing ? pendingMark : !r.billing.complete ? t('all.cannotTotal', "Can't total") : !projectId && r.status === 'Draft' ? '—'
         : <span data-testid={`wo-billed-${r.id}`} className="tabular-nums whitespace-nowrap">{formatTableMoney(r.billing.invoiced, r.billing.currency)}</span>),
@@ -360,7 +377,7 @@ const WorkOrdersBoardContent: React.FC<WorkOrdersBoardProps> = ({ projectId, pro
     ) }] : []),
     { key: 'end', header: t('all.col.end', 'End'), kind: 'date', align: 'num', size: 108, defaultHidden: true, cell: (r) => (r.end_date ? <span className="whitespace-nowrap">{formatDay(r.end_date)}</span> : '—'),
       exportValue: (r) => r.end_date ?? '', exportType: 'date' },
-  ], [t, ts, lateLine, projectId, projectCurrency, projectOrderMetadata, billingMilestonePill, issueGate, may, lists.hasLists, lists.areas, lists.groups, costState, canBilling, stepsVisible, hasClosed, pendingMark, all.exceptionPending, all.exceptionError, all.progressError, failedMark, worstIds]);
+  ], [t, ts, lateLine, projectId, projectCurrency, projectOrderMetadata, billingMilestonePill, issueGate, may, lists.hasLists, lists.areas, lists.groups, costState, canBilling, maySeeValue, ownValue, stepsVisible, hasClosed, pendingMark, all.exceptionPending, all.exceptionError, all.progressError, failedMark, worstIds]);
   // #3278: every column header sorts and every column can be hidden; both read the column's own key,
   // so a new column is sortable and choosable the moment it is declared.
   const tableColumns = useMemo<Column<DashboardRow>[]>(() => columns.map((column) => ({
@@ -374,6 +391,25 @@ const WorkOrdersBoardContent: React.FC<WorkOrdersBoardProps> = ({ projectId, pro
     sortValue: column.sortValue ?? ((row: DashboardRow) => workOrderSortValue(row, column.key)),
   })), [columns, projectId]);
   const selectedOrder = rows.find((row) => row.id === selectedOrderId);
+  const closeDrawerOnFollow = (event: React.MouseEvent) => {
+    // Back can restore the mounted list, including an open modal.
+    if (event.button === 0 && !event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey) setSelectedOrderId(null);
+  };
+  // #3846: the drawer adds the start date, which the table does not carry, and ends its money with the dates and what is missing.
+  const drawerFacts = useMemo<Column<DashboardRow>[]>(() => {
+    const pick = (key: string) => columns.filter((column) => column.key === key);
+    const start: Column<DashboardRow> = { key: 'start', header: t('headerFacts.start', 'Start'), cell: (r) => {
+      const date = projectId ? projectOrderMetadata.get(r.id)?.start_date : r.start_date;
+      return date ? <span className="whitespace-nowrap">{formatDay(date)}</span> : '—';
+    } };
+    // A role that reads billing steps but no invoices has no such column, so its drawer names the fact itself.
+    const missing = pick('missing').length > 0 || !canOpenSteps ? pick('missing')
+      : [{ key: 'missing', header: t('missing.title', 'Still missing'), cell: () => (all.exceptionPending ? '…' : failedMark) }];
+    const dates = [start, ...pick('end'), ...missing];
+    return projectId
+      ? [...columns.filter((column) => !['number', 'end', 'missing'].includes(column.key)), ...dates]
+      : [...['project', 'status', 'progress', 'cost', 'costBasis', 'billed'].flatMap(pick), ...dates, ...['budget', 'value'].flatMap(pick)];
+  }, [columns, projectId, projectOrderMetadata, canOpenSteps, all.exceptionPending, failedMark, t]);
   const exportColumns = useMemo<Column<DashboardRow>[]>(() => projectId
     ? [...tableColumns, {
       key: 'title', header: t('projectBoard.title', 'Title'), exportOnly: true,
@@ -391,10 +427,11 @@ const WorkOrdersBoardContent: React.FC<WorkOrdersBoardProps> = ({ projectId, pro
     const contractAction = (action: string, acceptanceId?: string) => {
       const query = new URLSearchParams({ wo: row.id, action });
       if (acceptanceId) query.set('acceptance', acceptanceId);
+      query.set('from', 'orders');
       navigate(`/projects/${encodeURIComponent(projectId)}/contract?${query.toString()}`);
     };
     return [
-      // The phone card carries four figures; every other figure of the row opens here (E09-REQ-18).
+      // The phone card carries the order value and progress; every other figure of the row opens here (E09-REQ-18).
       { label: t('projectBoard.actions.viewDetails', 'View details'), onClick: () => setSelectedOrderId(row.id) },
       ...(order?.client_po_number ? [{ label: t('projectBoard.actions.viewPo', 'View customer PO'), onClick: () => contractAction('po') }] : []),
       ...(may('edit', 'workOrder', { record }) ? [{ label: t('projectBoard.actions.edit', 'Edit work order'), onClick: () => contractAction('edit') }] : []),
@@ -438,9 +475,8 @@ const WorkOrdersBoardContent: React.FC<WorkOrdersBoardProps> = ({ projectId, pro
 
   // The dashboard's head: money for the work orders in scope (one currency only; a second would need a second line per
   // figure), then the two exceptions as counts that filter the table. Scope = the project (tab or filter), not the search.
-  // The phone card of the module list and of the project tab carries the same four figures; the rest open with the row.
-  const mobileColumns = useMemo(() => (projectId ? ['missing', 'progress', 'cost', 'costBasis'] : ['missing', 'end', 'progress', 'cost'])
-    .flatMap((key) => columns.filter((column) => column.key === key)), [columns, projectId]);
+  // The phone row's value: the Order value column.
+  const valueColumn = columns.find((column) => column.key === 'value');
 
   const scoped = useMemo(() => (values.project ? rows.filter((r) => r.project_id === values.project) : rows), [rows, values.project]);
   // #3278: the strip's figures — the money the reader may see, then the two exceptions that filter the
@@ -557,7 +593,8 @@ const WorkOrdersBoardContent: React.FC<WorkOrdersBoardProps> = ({ projectId, pro
   const toolbarCountNode = countFigure(toolbarCount);
   // A role without a right sees fewer strip figures. One line names them, the reason and the fix (picture, "hidden for this role").
   const hiddenFigureNames = isModuleList && totalKnown && rows.length > 0 ? [
-    ...(canBilling ? [] : [t('all.tile.orderValue', 'Order value'), t('all.tile.billed', 'Billed'), t('all.tile.toBill', 'Left to bill')]),
+    ...(canBilling || maySeeValue ? [] : [t('all.tile.orderValue', 'Order value')]),
+    ...(canBilling ? [] : [t('all.tile.billed', 'Billed'), t('all.tile.toBill', 'Left to bill')]),
     ...(costState === 'shown' ? [] : [t('all.tile.over', 'Over budget')]),
     ...(stepsVisible ? [] : [t('all.tile.late', 'Late'), t('missing.title', 'Still missing')]),
   ].map((name) => name.toLocaleLowerCase()) : [];
@@ -669,33 +706,22 @@ const WorkOrdersBoardContent: React.FC<WorkOrdersBoardProps> = ({ projectId, pro
         </> : undefined}
         sort={sort}
         onSort={onSort}
-        mobileCardTitle={(row) => <div className="space-y-1.5">
-          <div data-testid="wo-card-head" className="flex items-start justify-between gap-2">
-            <span className="min-w-0 font-semibold">{row.title}</span>
-            <span className="shrink-0"><StatusPill record="workOrder" state={row.status} /></span>
-          </div>
-          {row.wo_number && <span className="block text-label text-muted-foreground">{row.wo_number}</span>}
-          {billingMilestonePill(row) && <span className="block">{billingMilestonePill(row)}</span>}
-          {projectId && row.status === 'Draft' && may('transition', 'workOrder')
-            && projectOrderMetadata.get(row.id)?.issue_eligibility !== 'allowed' && issueGate(row.id)}
-        </div>}
-        mobileCardDetails={(row) => <dl className="grid grid-cols-2 gap-x-3 gap-y-2 text-control">
-          {mobileColumns.map((column) => <div key={column.key} className="min-w-0">
-            <dt className="text-label text-muted-foreground">{column.header}</dt>
-            <dd className="min-w-0 tabular-nums [&>div]:items-start [&>div]:text-left [&>span]:text-left">{column.key === 'missing' && !all.exceptionPending && !all.exceptionError && (row.late > 0 || row.openSteps > 0)
-              ? <>{row.late > 0 && <span className={projectId ? 'text-warning-foreground' : worstIds.has(row.id) ? 'text-destructive-text' : undefined}>{t('all.late', '{{count}} late', { count: row.late })}</span>}{row.late > 0 && row.openSteps > 0 && ' · '}{row.openSteps > 0 && <span className="text-muted-foreground">{t('all.openSteps', '{{count}} open', { count: row.openSteps })}</span>}</>
-              : column.key === 'progress' && row.progress !== null
-                ? <span className="flex items-center justify-start gap-2" data-testid={`wo-progress-${row.id}`}>
-                  <ProgressBar value={row.progress} tone="info" compact widthless className="w-14" aria-label={t('all.col.progress', 'Progress')} />
-                  <span className="tabular-nums">{Math.round(row.progress)}%</span>
-                </span>
-                : column.cell(row)}</dd>
-          </div>)}
-        </dl>}
+        // Phone cards (#2061): title and status, then number, order value and progress. The drawer has every other figure.
+        cardLines={(row) => ({
+          name: row.title,
+          status: <StatusPill record="workOrder" state={row.status} />,
+          customer: { label: t('all.col.workOrder', 'Work order'), content: row.wo_number },
+          value: valueColumn && { label: valueColumn.header, content: valueColumn.cell(row) },
+          progress: { label: t('all.col.progress', 'Progress'), content: row.progress === null
+            ? (all.progressError ? failedMark : pendingMark)
+            : <span data-testid={`wo-progress-${row.id}`}>{t('all.progressShare', '{{percent}}% done', { percent: Math.round(row.progress) })}</span> },
+          note: projectId && row.status === 'Draft' && may('transition', 'workOrder')
+            && projectOrderMetadata.get(row.id)?.issue_eligibility !== 'allowed' && issueGate(row.id),
+        })}
         rowKey={(r) => r.id}
         rowHref={projectId ? (r) => `/work-orders/${r.id}` : undefined}
         onActivate={(r) => projectId ? navigate(`/work-orders/${r.id}`) : setSelectedOrderId(r.id)}
-        selectedKey={selectedOrderId ?? undefined}
+        selectedKey={selectedOrderId ?? (projectId && values.wo ? values.wo : undefined)}
         rowLabel={(r) => t('all.openRow', 'Open {{label}}', { label: [r.wo_number, r.title].filter(Boolean).join(' · ') })}
         rowMenu={projectId ? rowMenu : undefined}
         onRowMenuOpenChange={onRowMenuOpenChange}
@@ -721,10 +747,7 @@ const WorkOrdersBoardContent: React.FC<WorkOrdersBoardProps> = ({ projectId, pro
               {selectedOrder.wo_number && <p className="mt-1 text-control text-muted-foreground">{selectedOrder.wo_number}</p>}
             </div>
             <Link className={buttonClasses('outline')} to={`/work-orders/${selectedOrder.id}`}
-              onClick={(event) => {
-                // Back can restore the mounted list, including an open modal.
-                if (event.button === 0 && !event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey) setSelectedOrderId(null);
-              }}><Icon name="arrow-up" aria-hidden className="size-3.5 rotate-45" />{t('all.openFullPage', 'Open full page')}</Link>
+              onClick={closeDrawerOnFollow}><Icon name="arrow-up" aria-hidden className="size-3.5 rotate-45" />{t('all.openFullPage', 'Open full page')}</Link>
           </div>}
           footer={selectedPosition >= 0 ? (
             <div className="flex items-center justify-between gap-2 text-control text-muted-foreground">
@@ -744,17 +767,22 @@ const WorkOrdersBoardContent: React.FC<WorkOrdersBoardProps> = ({ projectId, pro
             </div>
           ) : undefined}>
           <dl data-testid="work-orders-drawer-facts" className="grid grid-cols-2 gap-x-6 gap-y-4 text-control">
-            {(projectId ? columns.filter((column) => column.key !== 'number') : ['project', 'status', 'progress', 'cost', 'costBasis', 'billed', 'missing', 'end', 'budget', 'value']
-              .flatMap((key) => columns.filter((column) => column.key === key)))
-              .map((column) => (
-                <div key={column.key} className={cn('min-w-0', column.key === 'project' && 'col-span-2')}>
+            {drawerFacts.map((column) => (
+                <div key={column.key} className={cn('min-w-0', (column.key === 'project' || column.key === 'missing') && 'col-span-2')}>
                   <dt className="text-label text-muted-foreground">{column.header}</dt>
                   <dd className="mt-0.5 tabular-nums [&>span]:justify-start [&>span]:text-left">{column.key === 'project' ? (selectedOrder.project_name ?? '—')
+                    : column.key === 'missing' && canOpenSteps && !all.exceptionPending && !all.exceptionError && selectedOrder.late === 0 && selectedOrder.openSteps === 0
+                      ? t('drawer.none', 'None')
                     : column.key === 'missing' && !all.exceptionPending && !all.exceptionError && (selectedOrder.late > 0 || selectedOrder.openSteps > 0)
                       ? <span className="flex flex-wrap items-baseline gap-x-1.5" data-testid={`wo-missing-${selectedOrder.id}`}>
                         {selectedOrder.late > 0 && lateLine(selectedOrder)}
                         {selectedOrder.late > 0 && selectedOrder.openSteps > 0 && <span aria-hidden className="text-muted-foreground">·</span>}
-                        {selectedOrder.openSteps > 0 && <span className="text-muted-foreground">{t('all.openSteps', '{{count}} open', { count: selectedOrder.openSteps })}</span>}
+                        {selectedOrder.openSteps > 0 && (canOpenSteps
+                          ? <Link className="inline-flex items-center gap-1 font-medium text-primary-text hover:underline" to={`/work-orders/${encodeURIComponent(selectedOrder.id)}/billing#billing-steps`} onClick={closeDrawerOnFollow}>
+                            {t('drawer.stepsLink', { count: selectedOrder.openSteps, defaultValue_one: '{{count}} billing step open', defaultValue_other: '{{count}} billing steps open' })}
+                            <Icon name="arrow-up" aria-hidden className="size-3.5 rotate-90" />
+                          </Link>
+                          : <span className="text-muted-foreground">{t('all.openSteps', '{{count}} open', { count: selectedOrder.openSteps })}</span>)}
                       </span>
                       : column.cell(selectedOrder)}</dd>
                 </div>

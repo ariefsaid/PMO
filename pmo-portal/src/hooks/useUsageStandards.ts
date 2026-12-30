@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { usageStandardRepository as repo } from '@/src/lib/repositories/usageStandards';
-import type { UsageStandardFilter, UsageStandardInput } from '@/src/lib/repositories/usageStandards';
+import type { ConsumablePlan, UsageStandardFilter, UsageStandardInput } from '@/src/lib/repositories/usageStandards';
 import { useOrgId } from '@/src/hooks/useOrgId';
 import { useOrgQuery } from '@/src/hooks/useOrgQuery';
 import { MATERIAL_REQUEST_QUERY_ROOT } from '@/src/hooks/useMaterialRequests';
@@ -54,5 +54,10 @@ export function useConsumablePlanMutations(workOrderId: string) {
     generate: useMutation({ mutationFn: () => repo.generate(workOrderId), ...opts }),
     adjust: useMutation({ mutationFn: (a: { itemId: string; adjustedQty: string | null; reason: string | null }) => repo.adjust({ workOrderId, ...a }), ...opts }),
     approve: useMutation({ mutationFn: () => repo.approve(workOrderId), ...opts }),
+    /** The plan as it stands after a change: `refresh` has read it again by the time the change resolves. Undefined when that read failed. */
+    latestPlan: () => {
+      const state = qc.getQueryState<ConsumablePlan>([USAGE_STANDARD_QUERY_ROOT, orgId, 'plan', workOrderId]);
+      return state?.status === 'success' && !state.isInvalidated ? state.data : undefined;
+    },
   };
 }

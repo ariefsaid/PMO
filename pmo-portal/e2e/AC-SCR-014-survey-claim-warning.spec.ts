@@ -63,6 +63,12 @@ test('AC-SCR-014 record a survey, confirm it as another person, raise a claim ov
       author_id: profile.data.id, file_path: orgId + '/' + projectId + '/' + documentId + '/quality.pdf',
     });
     if (doc.error) throw new Error('AC-SCR-014 fixture document: ' + doc.error.message);
+    // Twelve more documents: more than one page, so the search is needed (#3851).
+    const sheets = await admin.from('project_documents').insert(Array.from({ length: 12 }, (_, i) => {
+      const id = crypto.randomUUID();
+      return { id, org_id: orgId, project_id: projectId, category: 'Report', title: `Joint sheet ${String(i + 1).padStart(2, '0')} ${suffix}`, status: 'Issued', author_id: profile.data.id, file_path: `${orgId}/${projectId}/${id}/sheet.pdf` };
+    }));
+    if (sheets.error) throw new Error('AC-SCR-014 fixture sheets: ' + sheets.error.message);
 
     // Finance records the survey on the work order page: 8 km surveyed, 5 km quality-ready, a customer representative typed by name.
     await signIn(page, 'finance@acme.test');
@@ -76,10 +82,19 @@ test('AC-SCR-014 record a survey, confirm it as another person, raise a claim ov
     await form.getByLabel('Quality-ready quantity').fill('5');
     await form.getByLabel('Name').fill('Customer representative');
     await form.getByLabel('Company (optional)').fill('Customer side');
-    await form.getByLabel('Quality certificate ' + suffix).check();
+    // Two documents are chosen, each through the search. The first stays chosen while the second search hides it.
+    const documentSearch = form.getByRole('searchbox', { name: 'Search by code, title or category' });
+    await documentSearch.fill('certificate');
+    await form.getByRole('checkbox', { name: 'Quality certificate ' + suffix }).check();
+    await documentSearch.fill('sheet 12');
+    await expect(form.getByText('Chosen 1 · 1 not matching the search')).toBeVisible();
+    await form.getByRole('checkbox', { name: `Joint sheet 12 ${suffix}` }).check();
     await form.getByRole('button', { name: 'Save draft' }).click();
     await expect(form).toBeHidden({ timeout: 15_000 });
     await expect(page.getByTestId('survey-list')).toContainText('Customer representative (Customer side)');
+    const attached = await admin.from('survey_record_documents').select('document:project_documents(title), record:survey_records!inner(project_id)').eq('record.project_id', projectId);
+    if (attached.error) throw new Error('AC-SCR-014 attached documents: ' + attached.error.message);
+    expect(attached.data.map((row) => (row.document as unknown as { title: string }).title).sort()).toEqual([`Joint sheet 12 ${suffix}`, 'Quality certificate ' + suffix].sort());
 
     // The recorder cannot confirm their own survey: the refusal says so and what to do.
     await page.getByRole('button', { name: /Confirm SVY/ }).click();

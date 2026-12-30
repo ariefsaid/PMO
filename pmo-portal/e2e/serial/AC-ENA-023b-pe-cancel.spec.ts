@@ -21,7 +21,10 @@
  */
 import { test, expect } from '@playwright/test';
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
+import { orgToday } from '../support/jobJourney';
 import { assertLocalBenchUrl } from './_benchGuard';
+import { SAR_CURRENCY, signInAdmin, signInApprover } from './_sarHelpers';
+import { captureErpLink, restoreErpLink, type ErpLinkState } from './_erpLinkState';
 
 const FUNCTIONS_URL = process.env.SUPABASE_FUNCTIONS_URL ?? '';
 const AUTH_URL = process.env.SUPABASE_URL ?? process.env.VITE_SUPABASE_URL ?? FUNCTIONS_URL;
@@ -33,7 +36,7 @@ const ERPNEXT_ADMIN_KEY = process.env.ERPNEXT_BENCH_API_KEY ?? '';
 const ERPNEXT_ADMIN_SECRET = process.env.ERPNEXT_BENCH_API_SECRET ?? '';
 
 const ADMIN_EMAIL = 'admin@acme.test';
-const SEED_PASSWORD = 'Passw0rd!dev';
+const AMOUNT = 60_000;
 const ORG_ID = process.env.E2E_ORG_ID ?? '00000000-0000-0000-0000-000000000001';
 
 const READY = Boolean(FUNCTIONS_URL && AUTH_URL && ANON_KEY);
@@ -52,9 +55,13 @@ interface Seed {
   procurementId: string;
   piRecordId: string;
   peRecordId: string;
+  priorLink: ErpLinkState;
 }
 
 async function seed(admin: SupabaseClient, suffix: string): Promise<Seed> {
+  const priorLink = await captureErpLink(admin);
+  const { data: approver, error: approverErr } = await admin.from('profiles').select('id').eq('email', ADMIN_EMAIL).single();
+  if (approverErr) throw new Error(`approver profile read failed: ${approverErr.message}`);
   const companyId = crypto.randomUUID();
   const { error: companyErr } = await admin.from('companies').insert({ id: companyId, org_id: ORG_ID, name: `Spike Supplier ${suffix}`, type: 'Vendor' });
   if (companyErr) throw new Error(`seed companies failed: ${companyErr.message}`);
@@ -70,7 +77,7 @@ async function seed(admin: SupabaseClient, suffix: string): Promise<Seed> {
 
   const { data: procurement, error: procErr } = await admin
     .from('procurements')
-    .insert({ org_id: ORG_ID, title: `AC-ENA-023b case ${suffix}`, vendor_id: companyId, status: 'Ordered' })
+    .insert({ org_id: ORG_ID, title: `AC-ENA-023b case ${suffix}`, vendor_id: companyId, status: 'Vendor Invoiced', currency: SAR_CURRENCY, approved_by_id: approver.id, approved_total_value: AMOUNT })
     .select('id')
     .single();
   if (procErr || !procurement) throw new Error(`seed procurements failed: ${procErr?.message}`);
@@ -94,7 +101,11 @@ async function seed(admin: SupabaseClient, suffix: string): Promise<Seed> {
     .upsert({ org_id: ORG_ID, external_tier: 'erpnext', domain: 'procurement' }, { onConflict: 'org_id,external_tier,domain' });
   if (flipErr) throw new Error(`seed external_domain_ownership failed: ${flipErr.message}`);
 
-  return { companyId, procurementId: (procurement as { id: string }).id, piRecordId: crypto.randomUUID(), peRecordId: crypto.randomUUID() };
+  // A bill is payable from PMO only in the org's main currency; the seed org is USD and the bench company bills in IDR.
+  const { error: currencyErr } = await admin.from('organizations').update({ default_currency: SAR_CURRENCY }).eq('id', ORG_ID);
+  if (currencyErr) throw new Error(`seed org currency failed: ${currencyErr.message}`);
+
+  return { companyId, procurementId: (procurement as { id: string }).id, piRecordId: crypto.randomUUID(), peRecordId: crypto.randomUUID(), priorLink };
 }
 
 async function cleanup(admin: SupabaseClient, seeded: Seed): Promise<void> {
@@ -107,15 +118,14 @@ async function cleanup(admin: SupabaseClient, seeded: Seed): Promise<void> {
   await admin.from('external_refs').delete().eq('org_id', ORG_ID).eq('domain', 'procurement').eq('pmo_record_id', seeded.piRecordId);
   await admin.from('external_refs').delete().eq('org_id', ORG_ID).eq('domain', 'procurement').eq('pmo_record_id', seeded.peRecordId);
   await admin.from('companies').delete().eq('id', seeded.companyId);
+  await restoreErpLink(admin, seeded.priorLink);
 }
 
 test.describe('AC-ENA-023b: PE cancel through the real served adapter-dispatch boundary', () => {
   test('a submitted PE cancelled via verb:cancel -> soft-tombstone (erp_docstatus=2, erp_cancelled_at) + a cancelled lineage row', async () => {
     const admin = createClient(AUTH_URL, SERVICE_KEY);
-    const authClient = createClient(AUTH_URL, ANON_KEY);
-    const { data: signInData, error: signInError } = await authClient.auth.signInWithPassword({ email: ADMIN_EMAIL, password: SEED_PASSWORD });
-    if (signInError || !signInData.session) throw new Error(`sign-in failed: ${signInError?.message}`);
-    const accessToken = signInData.session.access_token;
+    const accessToken = await signInAdmin(AUTH_URL, ANON_KEY);
+    const payerToken = await signInApprover(AUTH_URL, ANON_KEY); // Finance pays; the Admin approved the case.
 
     const suffix = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
     const seeded = await seed(admin, suffix);
@@ -128,7 +138,7 @@ test.describe('AC-ENA-023b: PE cancel through the real served adapter-dispatch b
         body: JSON.stringify({
           domain: 'procurement',
           operation: 'create',
-          record: { id: seeded.piRecordId, procurementId: seeded.procurementId, vendorId: seeded.companyId, erp_doc_kind: 'purchase-invoice', items: [{ item_code: 'SPIKE-ITEM-1', qty: 1, rate: 60000 }] },
+          record: { id: seeded.piRecordId, procurementId: seeded.procurementId, vendorId: seeded.companyId, erp_doc_kind: 'purchase-invoice', items: [{ item_code: 'SPIKE-ITEM-1', qty: 1, rate: AMOUNT }] },
           idempotencyKey: crypto.randomUUID(),
         }),
       });
@@ -139,7 +149,7 @@ test.describe('AC-ENA-023b: PE cancel through the real served adapter-dispatch b
       // Create + submit the PE referencing the PI.
       const peRes = await fetch(`${FUNCTIONS_URL}/functions/v1/adapter-dispatch`, {
         method: 'POST',
-        headers: { apikey: ANON_KEY, Authorization: `Bearer ${accessToken}`, 'Content-Type': 'application/json' },
+        headers: { apikey: ANON_KEY, Authorization: `Bearer ${payerToken}`, 'Content-Type': 'application/json' },
         body: JSON.stringify({
           domain: 'procurement',
           operation: 'create',
@@ -149,8 +159,8 @@ test.describe('AC-ENA-023b: PE cancel through the real served adapter-dispatch b
             vendorId: seeded.companyId,
             invoiceId: seeded.piRecordId,
             erp_doc_kind: 'payment',
-            paid_amount: 60000,
-            references: [{ reference_doctype: 'Purchase Invoice', reference_name: piName, allocated_amount: 60000 }],
+            paid_amount: AMOUNT, date: orgToday(),
+            references: [{ reference_doctype: 'Purchase Invoice', reference_name: piName, allocated_amount: AMOUNT }],
           },
           idempotencyKey: crypto.randomUUID(),
         }),
@@ -166,7 +176,7 @@ test.describe('AC-ENA-023b: PE cancel through the real served adapter-dispatch b
         body: JSON.stringify({
           domain: 'procurement',
           operation: 'transition',
-          record: { id: seeded.peRecordId, erp_doc_kind: 'payment', externalRecordId: peName, verb: 'cancel' },
+          record: { id: seeded.peRecordId, procurementId: seeded.procurementId, erp_doc_kind: 'payment', externalRecordId: peName, verb: 'cancel' },
           idempotencyKey: crypto.randomUUID(),
         }),
       });

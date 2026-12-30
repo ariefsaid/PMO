@@ -107,11 +107,12 @@ export const WorkOrderLineDrawer: React.FC<{
 export const WorkOrderPoDrawer: React.FC<{
   row: WorkOrderRow;
   canViewBilling: boolean;
+  canSeeValue: boolean;
   currency: string;
   projectId: string;
   onClose: () => void;
   onEdit: (row: WorkOrderRow) => void;
-}> = ({ row, canViewBilling, currency, projectId, onClose, onEdit }) => {
+}> = ({ row, canViewBilling, canSeeValue, currency, projectId, onClose, onEdit }) => {
   const { t } = useTranslation('project');
   const may = usePermission();
   return <Drawer open width="lg" title={t('projectDetail.workOrders.action.viewPo', 'View customer PO')} subtitle={row.title}
@@ -125,7 +126,7 @@ export const WorkOrderPoDrawer: React.FC<{
       <div><dt className="text-sm text-muted-foreground">{t('projectDetail.workOrders.clientPo', 'Customer PO')}</dt><dd className="mt-1 font-medium">{row.client_po_number ?? '—'}</dd></div>
       {row.order_date && <div><dt className="text-sm text-muted-foreground">{t('projectDetail.workOrders.orderDate', 'Order date')}</dt><dd className="mt-1 font-medium">{formatDay(row.order_date)}</dd></div>}
       {row.description && <div><dt className="text-sm text-muted-foreground">{t('projectDetail.workOrders.description', 'Description')}</dt><dd className="mt-1 whitespace-pre-wrap">{row.description}</dd></div>}
-      {canViewBilling && row.order_value !== null && <div><dt className="text-sm text-muted-foreground">{t('projectDetail.workOrders.orderValue', 'Order value')}</dt><dd className="mt-1 w-fit cursor-help"><Tooltip content={t('projectDetail.workOrders.orderValueSource', 'Source: the customer order value set by an authorized reviewer.') }><span><Figure>{formatCurrency(Number(row.order_value), currency)}</Figure> · {basisNote(row, t)}</span></Tooltip></dd></div>}
+      {canSeeValue && row.order_value !== null && <div><dt className="text-sm text-muted-foreground">{t('projectDetail.workOrders.orderValue', 'Order value')}</dt><dd className="mt-1 w-fit cursor-help"><Tooltip content={t('projectDetail.workOrders.orderValueSource', 'Source: the customer order value set by an authorized reviewer.') }><span><Figure>{formatCurrency(Number(row.order_value), currency)}</Figure> · {basisNote(row, t)}</span></Tooltip></dd></div>}
       {canViewBilling && row.closing_value !== null && <p className="text-control tabular-nums">{t('projectTabs:contractQuantities.workOrders.closing.closedAt', 'Closed at {{amount}} (excl. PPN)', { amount: formatCurrency(Number(row.closing_value), currency), interpolation: { escapeValue: false } })}</p>}
     </dl>
     {canViewBilling && <BillingReconciliation projectId={projectId} workOrderId={row.id} currency={currency} />}
@@ -181,7 +182,7 @@ export const WorkOrderClaimDrawer: React.FC<{
       {!claim.withdrawn_at && !claim.invoice && canBill && ((claim.evidence?.length ?? 0) > 0
         ? canRaise && <Button variant="primary" size="sm" onClick={() => onRaise(claim)}>{t('projectDetail.billing.claims.raise', 'Raise invoice')}</Button>
         : <Button variant="outline" size="sm" onClick={() => onAttachEvidence(claim.id)}>{t('projectDetail.billing.claims.attachEvidence', 'Attach evidence')}</Button>)}
-      <Link className={buttonClasses('outline', 'sm')} to={claim.invoice ? `/sales-invoices/${encodeURIComponent(claim.id)}` : `/projects/${encodeURIComponent(projectId)}/billing`} onClick={onClose}>{t('projectDetail.drawer.openFullPage', 'Open full page')}</Link>
+      <Link className={buttonClasses('outline', 'sm')} to={claim.invoice ? `/sales-invoices/${encodeURIComponent(claim.id)}` : `/projects/${encodeURIComponent(projectId)}/billing?open=${encodeURIComponent(claim.id)}&openType=billingClaim`} onClick={onClose}>{t('projectDetail.drawer.openFullPage', 'Open full page')}</Link>
     </div>}>
     <dl className="grid grid-cols-1 gap-4 p-4 text-sm sm:grid-cols-3">
       <MoneyFigure label={t('projectDetail.billing.claims.column.gross', 'Gross')} value={formatTableMoney(claim.gross_amount, currency) ?? ''} detail={t('projectDetail.billing.claims.source.gross', 'Source: the progress claim gross amount, copied from accepted quantities and contract rates.') } />

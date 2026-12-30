@@ -29,10 +29,18 @@
     "hiddenValue": "Order value is hidden for your role. Ask an administrator for access.",
     "hiddenFix": "Ask an administrator for access",
     "progress": "Progress",
+    "start": "Start",
+    "end": "End",
+    "progressHidden": "Hidden for your role",
     "helpProgressTitle": "Progress",
     "helpProgressBody": "The share of contract lines accepted so far, weighted by the value of each line.",
     "helpValueTitle": "Order value",
     "helpValueBody": "The agreed value of this work order. It is hidden for roles that may not see prices."
+  },
+  "drawer": {
+    "stepsLink_one": "{{count}} billing step open",
+    "stepsLink_other": "{{count}} billing steps open",
+    "none": "None"
   },
   "recordFrame": {
     "reports": "Daily reports for this work order.",
@@ -64,8 +72,15 @@
     "col": {
       "line": "Contract line",
       "accepted": "Accepted",
-      "percent": "Complete"
+      "percent": "Complete",
+      "rate": "Rate ({{currency}})",
+      "value": "Line value"
     },
+    "rateUnavailable": "Rate unavailable",
+    "noRate": "No rate",
+    "openRates": "Open in the rate list",
+    "areaRate": "Area rate",
+    "contractRate": "Contract rate",
     "progressCurve": {
       "title": "Progress curve",
       "emptyTitle": "No dated progress plan yet",
@@ -75,7 +90,15 @@
       "planned": "Planned",
       "actual": "Actual",
       "summary": "Work-order progress curve: actual {{actual}}, planned {{planned}} on {{date}}."
-    }
+    },
+    "placement": "Site and placement",
+    "area": "Area",
+    "group": "Group",
+    "checkIn": "Check-in area",
+    "notSet": "Not set",
+    "radius": "Radius {{m}} m",
+    "change": "Change",
+    "setUp": "Set up"
   },
   "costs": {
     "title": "Costs",
@@ -225,6 +248,7 @@
     "unavailable": "The saved site engineer is not available to show.",
     "none": "Not set",
     "noneReadOnly": "Not set. Ask a project manager to name the site engineer.",
+    "readOnlyWho": "Only Admin, Executive, Project Manager and Finance name the site engineer.",
     "help": "Material usage warnings for this work order go to this person. While it is not set they go to the project manager."
   },
   "inspections": {
@@ -338,6 +362,8 @@
     "machine": "Machine",
     "clientRef": "Client reference",
     "clientPass": "Client pass",
+    "daysLink": "View days worked",
+    "hoursLink": "View hours worked",
     "pick": "Machine to put on this work order",
     "choose": "Choose a machine",
     "putOn": "Put on order",
@@ -349,6 +375,19 @@
     "truncated": "Showing the first machines only.",
     "error": "Couldn't load the equipment on this work order",
     "action": "Action"
+  },
+  "materialIndex": {
+    "label": "Sections of this tab",
+    "stock": "Stock",
+    "consumablesName": "Consumables",
+    "consumables_one": "Consumables · {{count}} without standard",
+    "consumables_other": "Consumables · {{count}} without standard",
+    "equipmentName": "Equipment",
+    "equipment": "Equipment · {{n}}",
+    "clientName": "Client material",
+    "clientNone": "Client material · 0",
+    "clientOpen_one": "Client material · {{count}} open",
+    "clientOpen_other": "Client material · {{count}} open"
   },
   "clientMaterial": {
     "activity": "Client material activity",
@@ -364,7 +403,13 @@
       "choose": "Choose a storekeeper",
       "morePeople": "Show more storekeepers",
       "scheduled": "Pickup scheduled for {{date}}",
-      "task": "Collect client material {{number}}"
+      "task": "Collect client material {{number}} · {{wo}}",
+      "item": "Collect {{qty}} {{unit}} {{item}}"
+    },
+    "taskPanel": {
+      "title": "Client material request",
+      "note": "Collected from the client, received at the project warehouse",
+      "open": "Open request"
     },
     "title": "Client material",
     "status": {
@@ -594,6 +639,7 @@
     "costBudget": "Budget {{amount}}",
     "cannotTotal": "Can't total",
     "ofOrder": "of {{amount}}",
+    "progressShare": "{{percent}}% done",
     "openSteps": "{{count}} open",
     "late": "{{count}} late",
     "tile": {

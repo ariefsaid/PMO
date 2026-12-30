@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, within } from '@testing-library/react';
+import { AppError } from '@/src/lib/appError';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes } from 'react-router';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
@@ -14,14 +15,14 @@ import type { CertificateView } from '@/src/lib/db/subcontractCertificates';
 
 /** AC-SPC-019 — the certificate screen in each state, in English and Bahasa Indonesia: every figure, exclusion reason and refusal renders. */
 const h = vi.hoisted(() => ({
-  view: null as unknown, isError: false, userId: 'u-prep', realRole: 'Finance', pm: 'pm1',
+  view: null as unknown, isError: false, isPending: false, error: null as unknown, userId: 'u-prep', realRole: 'Finance', pm: 'pm1',
   backchargeRead: vi.fn(),
   m: new Proxy({} as Record<string, { mutateAsync: ReturnType<typeof vi.fn>; isPending: boolean }>, {
     get(target, key: string) { return (target[key] ??= { mutateAsync: vi.fn(), isPending: false }); },
   }),
 }));
 vi.mock('@/src/hooks/useSubcontractCertificates', () => ({
-  useCertificateView: () => ({ data: h.isError ? undefined : h.view, isPending: false, isError: h.isError, refetch: vi.fn() }),
+  useCertificateView: () => ({ data: h.isError ? undefined : h.view, isPending: h.isPending, isError: h.isError, error: h.error, refetch: vi.fn() }),
   useCertificateMutations: () => h.m,
   useOpenBackcharges: (...args: unknown[]) => h.backchargeRead(...args),
 }));
@@ -37,6 +38,7 @@ function makeI18n(lng: 'en' | 'id') {
   const i18n = i18next.createInstance();
   const bundle = (l: 'en' | 'id') => ({
     common: load(l, 'common'),
+    refusals: load(l, 'refusals'),
     status: load(l, 'status'),
     subcontractCertificates: load(l, 'subcontractCertificates'),
     waitingList: load(l, 'waitingList'),
@@ -44,11 +46,11 @@ function makeI18n(lng: 'en' | 'id') {
   void i18n.init({
     lng,
     fallbackLng: 'en',
-    ns: ['common', 'status', 'subcontractCertificates', 'waitingList'],
+    ns: ['common', 'refusals', 'status', 'subcontractCertificates', 'waitingList'],
     defaultNS: 'common',
     fallbackNS: 'common',
     resources: { en: bundle('en'), id: bundle('id') },
-    initImmediate: false,
+    initAsync: false,
     interpolation: { escapeValue: false },
   });
   return i18n;
@@ -96,7 +98,7 @@ const bc = (id: string, amount: number, extra: Record<string, unknown> = {}) => 
 });
 
 beforeEach(() => {
-  h.isError = false; h.userId = 'u-prep'; h.realRole = 'Finance'; h.pm = 'pm1'; Object.keys(h.m).forEach((k) => delete h.m[k]);
+  h.isError = false; h.isPending = false; h.error = null; h.userId = 'u-prep'; h.realRole = 'Finance'; h.pm = 'pm1'; Object.keys(h.m).forEach((k) => delete h.m[k]);
   h.backchargeRead.mockReset().mockReturnValue({ data: [bc('bc2', 12)] });
 });
 
@@ -285,6 +287,13 @@ describe('subcontract certificate screen', () => {
     expect(screen.getByText('The bill was refused')).toBeInTheDocument();
     expect(screen.getByText(/line A cannot be billed: verified 40/)).toBeInTheDocument();
   });
+  it('#2745 a stored refusal that starts with a known code reads in the language of the reader', () => {
+    h.view = make('approved', { submitted_by: 'u-prep', bill_refusal: 'SPC_LINES_MISMATCH: reworded' });
+    h.userId = 'u-other';
+    renderPage('id');
+    expect(screen.getByText(/Baris sertifikat tidak/)).toBeInTheDocument();
+    expect(screen.queryByText(/reworded|SPC_/)).not.toBeInTheDocument();
+  });
   it('AC-SPC-019 billed: frozen figures, a link to the bill, no editing actions', () => {
     h.view = make('billed', { invoice_id: 'inv1', submitted_by: 'u-prep', approved_by: 'u-other' }, derived({ tuples: undefined }));
     h.userId = 'u-other';
@@ -311,6 +320,21 @@ describe('subcontract certificate screen', () => {
     renderPage();
     expect(screen.getByText('This certificate could not be loaded.')).toBeInTheDocument();
     expect(screen.queryByTestId('spc-gross')).not.toBeInTheDocument();
+  });
+  it('#3546 a certificate that does not exist says so, without a connection cause or a retry', () => {
+    h.isError = true;
+    h.error = new AppError('certificate not found', 'P0002');
+    renderPage();
+    expect(screen.getByText('Certificate not found')).toBeInTheDocument();
+    expect(screen.queryByText('This certificate could not be loaded.')).not.toBeInTheDocument();
+    expect(screen.queryByText(/connection/i)).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Retry' })).not.toBeInTheDocument();
+  });
+  it('#3546 a certificate still being read is loading, never missing', () => {
+    h.view = undefined; h.isPending = true;
+    renderPage();
+    expect(screen.getByTestId('liststate-loading')).toBeInTheDocument();
+    expect(screen.queryByText('Certificate not found')).not.toBeInTheDocument();
   });
   it('AC-SPC-017 a role without the permission sees no actions (an Engineer cannot read it at all; Executive sees it read-only)', () => {
     h.view = make('draft');

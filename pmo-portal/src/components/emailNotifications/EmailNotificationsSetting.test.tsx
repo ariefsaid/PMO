@@ -29,7 +29,7 @@ const DEFAULTS = {
 
 function i18n(lng: 'en' | 'id') {
   const inst = i18next.createInstance();
-  void inst.init({ lng, fallbackLng: 'en', ns: ['emailNotifications'], defaultNS: 'emailNotifications', resources: { en: { emailNotifications: en }, id: { emailNotifications: id } }, initImmediate: false });
+  void inst.init({ lng, fallbackLng: 'en', ns: ['emailNotifications'], defaultNS: 'emailNotifications', resources: { en: { emailNotifications: en }, id: { emailNotifications: id } }, initAsync: false });
   return inst;
 }
 const renderUi = (ui: React.ReactElement, role: 'Admin' | 'Finance' = 'Admin', lng: 'en' | 'id' = 'en') =>
@@ -255,4 +255,31 @@ it('stops the email queue when the first write succeeds but its settings refresh
   await screen.findByText('Email settings could not be loaded.');
   expect(repo.setEvent).toHaveBeenCalledTimes(1);
   expect(screen.getByRole('button', { name: 'Save changes' })).toBeDisabled();
+});
+
+describe('#3546 the email switch while its read is open or failed', () => {
+  it('keeps the card and shows loading, never a switch, until the stored choice is known', async () => {
+    let answer!: (v: boolean) => void;
+    repo.getMyOptOut.mockReturnValueOnce(new Promise<boolean>((resolve) => { answer = resolve; }));
+    renderUi(<EmailOptOutSetting />, 'Finance');
+    expect(screen.getByRole('region', { name: 'Email notifications' })).toBeInTheDocument();
+    expect(screen.getByTestId('liststate-loading')).toBeInTheDocument();
+    expect(screen.queryByRole('switch')).toBeNull();
+    answer(false);
+    expect(await screen.findByRole('switch', { name: 'Send me email notifications' })).toBeChecked();
+    expect(screen.queryByTestId('liststate-loading')).toBeNull();
+  });
+  it('keeps the card on a failed read, names what failed, and Retry reads the choice again', async () => {
+    repo.getMyOptOut.mockRejectedValueOnce(new Error('down'));
+    renderUi(<EmailOptOutSetting />, 'Finance');
+    expect(await screen.findByText('Your email setting could not be loaded.')).toBeInTheDocument();
+    expect(screen.getByRole('region', { name: 'Email notifications' })).toBeInTheDocument();
+    expect(screen.queryByRole('switch')).toBeNull();
+    repo.getMyOptOut.mockResolvedValueOnce(true);
+    fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
+    expect(await screen.findByRole('switch', { name: 'Send me email notifications' })).not.toBeChecked();
+    expect(repo.getMyOptOut).toHaveBeenCalledTimes(2);
+    expect(repo.getSettings).not.toHaveBeenCalled();
+    expect(screen.queryByText('Your email setting could not be loaded.')).toBeNull();
+  });
 });

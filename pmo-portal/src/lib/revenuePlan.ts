@@ -49,23 +49,6 @@ export function revenueGap(gap: string): { state: GapState; by: string } {
   return { state: negative ? 'behind' : 'ahead', by };
 }
 
-/** The first of a month as ISO, for any ISO date or month. */
-export function monthStartOf(iso: string): string {
-  return `${iso.slice(0, 7)}-01`;
-}
-
-/** Month options from `before` months back to `after` months ahead of a given ISO date, as first-of-month ISO values. */
-export function monthRange(todayIso: string, before: number, after: number): string[] {
-  const y = Number(todayIso.slice(0, 4));
-  const m = Number(todayIso.slice(5, 7)) - 1;
-  const out: string[] = [];
-  for (let i = -before; i <= after; i++) {
-    const d = new Date(Date.UTC(y, m + i, 1));
-    out.push(`${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, '0')}-01`);
-  }
-  return out;
-}
-
 /** A plan amount as typed: zero or more, at most two decimals. Returns a problem key or null (FR-WRP-005). */
 export function planAmountProblem(raw: string): 'required' | 'format' | null {
   const s = raw.trim();

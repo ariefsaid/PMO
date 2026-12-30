@@ -277,7 +277,7 @@ export function useProcurementDecision(
     try {
       // A rejection's notes are the required comment from its confirm, not the approval-note box.
       const rejectionNotes = (overrideNotes ?? rejectionComment).trim();
-      const notes = to === 'Rejected' ? rejectionNotes : notesInput;
+      const notes = to === 'Rejected' ? rejectionNotes : overrideNotes ?? notesInput;
       await mutations.transition.mutateAsync({ to, notes: notes || undefined });
       setNotesInput('');
       setRejectionComment('');
@@ -286,7 +286,7 @@ export function useProcurementDecision(
       // show — not the raw enum value (button verb → badge → toast all agree).
       toast(
         t('procurementDetail.toast.requestUpdated', 'Procurement updated'),
-        `${t('procurementDetail.toast.movedTo', 'Moved to')} ${toastStateLabel(to)}`,
+        `${t('procurementDetail.toast.movedTo', 'Moved to')} ${toastStateLabel(to, t)}`,
         'success',
       );
     } catch (err) {
@@ -427,7 +427,7 @@ export function useProcurementDecision(
       setShowVICapture(false);
       toast(
         t('procurementDetail.toast.viRecorded', 'Supplier invoice recorded'),
-        `${t('procurementDetail.toast.movedTo', 'Moved to')} ${toastStateLabel('Vendor Invoiced')}`,
+        `${t('procurementDetail.toast.movedTo', 'Moved to')} ${toastStateLabel('Vendor Invoiced', t)}`,
         'success',
       );
     } catch (err) {

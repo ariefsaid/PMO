@@ -58,6 +58,12 @@ describe('idle cost block', () => {
     expect(screen.getByTestId('idle-total').textContent).toContain(formatTableMoney('93750.00', 'IDR'));
     expect(screen.getByText(/not added again/)).toBeVisible();
   });
+  it('#2748 the hours total is exact, never 3.3000000000000003', () => {
+    h.rows = [row({ hours: '1.10' }), row({ reasonId: 'r2', reasonLabel: 'Waiting', hours: '2.20' })];
+    render(<IdleCostBlock projectId="p1" workOrderId="A" testId="idle" />);
+    expect(document.body.textContent).not.toContain('3.3000');
+    expect(screen.getByText('3.3')).toBeInTheDocument();
+  });
   it('AC-IHC-007 a reason with no rate shows hours and no money', () => {
     h.rows = [row({ amount: null, hourlyCost: null, reason: 'no-rate' })];
     render(<IdleCostBlock projectId="p1" workOrderId="A" testId="idle" />);

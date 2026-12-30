@@ -281,6 +281,20 @@ const runScript = (script, options) => new Promise((resolve) => {
   child.on('close', (status, signal) => resolve({ status, signal, ...out }));
 });
 
+// Wrong or special answers for one insert or delete each, so that one full run covers them all.
+const categoryLookup = {code:'23514', message:'Choose an available category', details:'category-unavailable'};
+const INSERT_DELETE_FAULTS = {
+  'POST contacts': { code: 201, body: '' },
+  'POST companies': { code: 400, body: {code:'23502', message:'null value in column "name" of relation "companies" violates not-null constraint'} },
+  'POST tasks': { code: 400, body: {code:'P0001', message:'a trigger refused the row'} },
+  'POST meetings': { code: 401, body: {code:'42501'} },
+  'POST project_documents': { code: 400, body: categoryLookup },
+  'POST work_orders': { code: 400, body: {code:'23514', message:'work order currency IDR does not match project currency <project not found>: draws down'} },
+  'POST projects': { code: 400, body: categoryLookup },
+  'DELETE contacts': { code: 200, body: [{id:'synthetic'}] },
+  'DELETE companies': { code: 204, body: '' },
+};
+
 // The hosted API's answers for one test. One local server gives them all: a full run sends about a thousand requests,
 // and a new Node process for each one made this file take over six minutes (#3790).
 function probeAnswer(mode, env, denominator, { url, method, headers, payload }) {
@@ -295,7 +309,8 @@ function probeAnswer(mode, env, denominator, { url, method, headers, payload }) 
     if (url.includes('/profiles?') && url.includes('id=eq.' + env.PROBE_USER)) body = [{org_id: mode === 'wrong-org' ? env.A_ORG : env.B_ORG, status: 'active'}];
     else if (url.includes('/platform_operators?')) body = mode === 'operator' ? [{user_id:env.PROBE_USER}] : [];
     else if (url.includes('/organizations?')) body = [{lifecycle_state: mode === 'live-org' ? 'active' : 'test'}];
-    else body = [{org_id: env.A_ORG, email: mode === 'quoted-email' ? '"synthetic"' : 'synthetic'}];
+    else if (mode === 'insert-delete-faults' && url.includes('/org_terminology?')) body = [];
+    else body = [{org_id: env.A_ORG, week_start_date: '2026-09-07', email: mode === 'quoted-email' ? '"synthetic"' : 'synthetic'}];
   } else if (url.includes('/work_order_acceptance_lines?')) {
     body = mode === 'blind-child-leak' && !url.includes('!inner')
       ? [{acceptance_id:randomUUID(),boq_item_id:randomUUID(),quantity:1.25,acceptance:null}] : [];
@@ -315,6 +330,13 @@ function probeAnswer(mode, env, denominator, { url, method, headers, payload }) 
     if (fn === 'operator_list_orgs' && mode === 'bad-shape') body = null;
     try { JSON.parse(payload); } catch { code = 400; body = {code:'22023'}; }
   } else if (url.includes('/external_command_outbox?') && mode === 'outbox-403' && asB) {code = 403; body = {code:'42501'};}
+  else if (method === 'POST' || method === 'DELETE') {
+    const table = url.split('/rest/v1/')[1].split('?')[0];
+    fs.appendFileSync(env.PROBE_WRITES, JSON.stringify({ method, table, url, prefer: headers.prefer, body: payload && JSON.parse(payload) }) + '\n');
+    if (method === 'POST') {code = 403; body = {code:'42501'};}
+    const fault = mode === 'insert-delete-faults' && INSERT_DELETE_FAULTS[`${method} ${table}`];
+    if (fault) ({ code, body } = fault);
+  }
   else if (method === 'PATCH' && mode === 'patch-204') {code = 204; body = '';}
   else if (url.includes('/clickup_webhook_inbox?') && mode === 'no-org-leak' && asB) body = [{synthetic:true}];
   return { code, body: typeof body === 'string' ? body : JSON.stringify(body) };
@@ -349,7 +371,7 @@ async function probeFixture(mode, { full = false, override, runner = false, miss
     const env = { PATH: process.env.PATH, TMPDIR: dir, BASE: `http://127.0.0.1:${server.address().port}`, NO_PROXY: '127.0.0.1', ANON: 'anon', SERVICE: 'service', JWT_B: 'token',
       A_ORG: randomUUID(), B_ORG: randomUUID(), PROBE_USER: randomUUID(), A_ROWS_JSON: path.join(dir, 'rows.json'),
       PROBE_A_DISPOSABLE: '1', STRICT: '1',
-      PROBE_DENOM: denomFile, PROBE_CAPTURE: path.join(dir, 'capture.jsonl') };
+      PROBE_DENOM: denomFile, PROBE_CAPTURE: path.join(dir, 'capture.jsonl'), PROBE_WRITES: path.join(dir, 'writes.jsonl') };
     answer = (request) => probeAnswer(mode, env, denominator, request);
     if (!full && !runner) env.RPC_ONLY = '1';
     if (override !== undefined) {
@@ -360,6 +382,9 @@ async function probeFixture(mode, { full = false, override, runner = false, miss
     // Only a guard against a hang: a full probe starts one shell per table and passed 300 s on a busy machine.
     const result = await runScript(runner ? 'scripts/post-deploy-probes.sh' : 'scripts/isolation-probe.sh', {env, timeout: 900000});
     result.captured = fs.existsSync(env.PROBE_CAPTURE) ? fs.readFileSync(env.PROBE_CAPTURE, 'utf8') : '';
+    result.writes = fs.existsSync(env.PROBE_WRITES) ? fs.readFileSync(env.PROBE_WRITES, 'utf8').trim().split('\n').map(line => JSON.parse(line)) : [];
+    result.aOrg = env.A_ORG;
+    result.rows = rows;
     return result;
   } finally { server.close(); fs.rmSync(dir, {recursive:true, force:true}); }
 }
@@ -418,6 +443,24 @@ test('PATCH 204 is UNKNOWN and causes exit 4', async () => {
   const r = await probeFixture('patch-204', {full:true});
   assert.equal(r.status, 4, r.stdout + r.stderr);
   assert.match(r.stderr, /PROBE-ERROR.*update.*204/);
+});
+test('an insert or delete counts as refused only on a permission answer or an empty result', async () => {
+  const r = await probeFixture('insert-delete-faults', {full:true});
+  const out = r.stdout + r.stderr;
+  assert.equal(r.status, 4, out);
+  assert.match(out, /LEAK {2}table contacts insert accepted write/);
+  assert.match(out, /LEAK {2}table companies insert passed the access rule/);
+  assert.match(out, /PROBE-ERROR {2}table tasks insert HTTP 400 SQLSTATE P0001/);
+  assert.match(out, /PROBE-ERROR {2}table meetings insert HTTP 401/);
+  // The two reviewed parent lookups count as refused; the same answer from another table does not.
+  for (const table of ['project_documents', 'work_orders']) assert.match(out, new RegExp(`EXPECTED-DENIAL {2}table ${table} insert`));
+  assert.match(out, /PROBE-ERROR {2}table projects insert HTTP 400 SQLSTATE 23514/);
+  assert.match(out, /LEAK {2}table contacts delete removed rows/);
+  assert.match(out, /PROBE-ERROR {2}table companies delete HTTP 204/);
+  // Without a row of tenant A, an empty delete proves nothing, so it is a skip and not a check.
+  assert.match(out, /SKIPPED {2}org_terminology delete — tenant A holds no row/);
+  const scoped = unionDenominatorFragments().tables.filter(t => t.has_org).length;
+  assert.match(r.stdout, new RegExp(`leaks: 3  probe_errors: 4  skipped: 1  inserts: ${scoped}  deletes: ${scoped - 1}$`, 'm'));
 });
 test('no-org rows follow their declared none expectation', async () => {
   const r = await probeFixture('no-org-leak', {full:true});
@@ -478,6 +521,23 @@ test('full denominator, exact override and explicit no-org N/A pass strict mode'
   assert.equal(r.status, 0, r.stdout + r.stderr);
   assert.match(r.stdout, /N\/A.*clickup_webhook_inbox/);
   assert.match(r.stdout, /probe_errors: 0.*skipped: 0/);
+  // #2383: every organisation-scoped table gets one insert into tenant A and one delete aimed at tenant A.
+  const scoped = unionDenominatorFragments().tables.filter(t => t.has_org).map(t => t.table).sort();
+  assert.match(r.stdout, new RegExp(`inserts: ${scoped.length}  deletes: ${scoped.length}$`, 'm'));
+  const sent = method => r.writes.filter(w => w.method === method);
+  assert.deepEqual(sent('POST').map(w => w.table).sort(), scoped);
+  assert.deepEqual(sent('DELETE').map(w => w.table).sort(), scoped);
+  const idOf = table => String(r.rows.find(row => row.table === table).id);
+  for (const { table, prefer, body } of sent('POST')) {
+    assert.equal(body.org_id, r.aOrg, table);
+    assert.equal(prefer, 'return=minimal', table);
+  }
+  for (const { table, url } of sent('DELETE')) {
+    const row = r.rows.find(x => x.table === table);
+    assert.ok(url.includes(row ? `?${row.pk}=eq.${row.id}&` : `?org_id=eq.${r.aOrg}&`), url);
+  }
+  assert.deepEqual(sent('POST').find(w => w.table === 'timesheet_entries').body, { org_id: r.aOrg, timesheet_id: idOf('timesheets'), entry_date: '2026-09-07' });
+  assert.deepEqual(sent('POST').find(w => w.table === 'task_proofs').body, { org_id: r.aOrg, task_id: idOf('tasks') });
   for (const table of ['erp_financial_statement_dirty_date', 'erp_financial_statement_published_context']) {
     assert.match(r.stdout, new RegExp(`PASS\\s+table ${table} blind read \\(none\\)`));
     assert.match(r.stdout, new RegExp(`PASS\\s+table ${table} by-id read \\(none\\)`));
@@ -506,7 +566,7 @@ test('capture surfaces are included in the isolation denominator', () => {
     'capture_history_apply_internal(uuid,uuid,uuid,text,jsonb,jsonb,boolean,boolean)',
     'capture_history_batch(uuid,uuid,uuid,text,jsonb,jsonb)',
     'capture_source_evidence(uuid,uuid,uuid[])',
-    'purchase_capture_feed_health()', 'purchase_capture_ledger_page(uuid,integer,uuid)',
+    'purchase_capture_feed_health()', 'purchase_capture_ledger_page(uuid,integer,uuid,text,text)',
     'purchase_capture_source_page(uuid,uuid,integer)',
     'record_capture_feed_completion(uuid,uuid,text,timestamp with time zone,uuid)',
     'record_capture_feed_start(uuid,uuid,text,timestamp with time zone,uuid)',

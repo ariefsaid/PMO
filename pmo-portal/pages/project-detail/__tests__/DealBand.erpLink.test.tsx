@@ -103,7 +103,7 @@ describe('DealBand mark-won links the ERP Project (AC-SETUP-001)', () => {
     await markWon();
     const notice = await findToastAnnouncement('alert', /ERP linking needs attention/i);
     // The warning must still confirm what happened — the win itself landed.
-    expect(notice).toHaveTextContent(/Moved to Won, Pending KoM/);
+    expect(notice).toHaveTextContent(/Moved to Won, pending kickoff/);
     expect(transitionProject).toHaveBeenCalledTimes(1);
   });
 });

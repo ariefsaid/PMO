@@ -117,7 +117,8 @@ select is(
         'stock_erp_mirror',
         'odoo_stock_cost_lines',
         'odoo_stock_cost_census_seen',
-        'odoo_stock_cost_checks'
+        'odoo_stock_cost_checks',
+        'odoo_stock_cost_held_lines'
       )
       and not has_table_privilege('service_role', c.oid, 'INSERT')),
   0,

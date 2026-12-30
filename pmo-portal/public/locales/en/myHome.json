@@ -31,6 +31,7 @@
     "hoursFromReport": "The foreman records working hours in the daily report",
     "reportedAbsentTitle": "You reported not coming in today",
     "reportedAbsentSub": "Ask your foreman to record your attendance if you do come.",
+    "withdrawAbsence": "Withdraw my report",
     "form": {
       "title": "Clock in",
       "close": "Close",

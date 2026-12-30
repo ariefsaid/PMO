@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { render, screen, within } from '@testing-library/react';
+import { act, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { I18nextProvider } from 'react-i18next';
 import i18next from 'i18next';
@@ -79,7 +79,7 @@ describe('#3546 DeliveryBlock — only the task read is not usable', () => {
   async function renderBlock(lng: 'en' | 'id' = 'en') {
     const i18n = i18next.createInstance();
     await i18n.init({
-      lng, fallbackLng: 'en', defaultNS: 'common', fallbackNS: 'common', ns: ['common', 'project'], initImmediate: false,
+      lng, fallbackLng: 'en', defaultNS: 'common', fallbackNS: 'common', ns: ['common', 'project'], initAsync: false,
       resources: {
         en: { common: read('en', 'common'), project: read('en', 'project') },
         id: { common: read('id', 'common'), project: read('id', 'project') },
@@ -112,6 +112,17 @@ describe('#3546 DeliveryBlock — only the task read is not usable', () => {
     expect(screen.queryByText('0 of 0')).toBeNull();
     expect(screen.queryByRole('link', { name: /Task t1/ })).toBeNull();
     expect(screen.getByRole('alert')).toHaveTextContent(/task/i);
+  });
+
+  it('#2044 the phase rows share one progress help, so only the first row takes a tab stop', async () => {
+    tasksState.data = [];
+    await renderBlock();
+    const table = screen.getByRole('table');
+    const stops = table.querySelectorAll<HTMLElement>('[tabindex="0"]');
+    expect(stops).toHaveLength(1);
+    expect(within(table).getAllByRole('row')[1]).toContainElement(stops[0]);
+    act(() => stops[0].focus());
+    expect(await screen.findByRole('tooltip')).toHaveTextContent('Manual phase progress when set');
   });
 
   it('retries only the failed idle source, once', async () => {

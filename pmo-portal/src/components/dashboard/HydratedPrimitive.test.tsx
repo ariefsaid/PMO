@@ -6,6 +6,7 @@ import { HydratedPrimitive } from './HydratedPrimitive';
 import { registry } from '@/src/lib/viewspec/registry';
 import type { CompiledPanel } from '@/src/lib/viewspec/types';
 import i18next from 'i18next';
+import { BahasaProvider } from '@/test/bahasa';
 import viewBuilderEn from '@/public/locales/en/viewBuilder.json';
 
 i18next.addResourceBundle('en', 'viewBuilder', viewBuilderEn, true, true);
@@ -39,5 +40,29 @@ describe('hydrated unknown figures', () => {
     vi.spyOn(registry, 'get').mockReturnValueOnce(registry.get('Card'));
     render(<MemoryRouter><HydratedPrimitive panel={panel('NotWiredYet')} data={[{ value: 1 }]} /></MemoryRouter>);
     expect(screen.getByRole('region', { name: 'metric' })).toHaveAttribute('tabindex', '0');
+  });
+});
+
+describe('#2480 a table cut at the row cap says so', () => {
+  const tablePanel = { ...panel('DataTable'), compiledQuery: { entity: 'projects', resolvedSelect: ['code', 'name'] } } as CompiledPanel;
+  const rows = Array.from({ length: 500 }, (_, i) => ({ id: `p${i}`, code: `P-${i}`, name: `Project ${i}` }));
+  const cut = Object.assign([...rows], { total: 517 });
+
+  it('names the number shown and the total, on a table panel and on a one-table view', () => {
+    const view = render(<MemoryRouter><HydratedPrimitive panel={tablePanel} data={cut} /></MemoryRouter>);
+    expect(screen.getByRole('status')).toHaveTextContent(/^Showing 500 of 517$/);
+    view.unmount();
+    render(<MemoryRouter><HydratedPrimitive panel={tablePanel} data={cut} listFrame={{ title: 'My projects' }} /></MemoryRouter>);
+    expect(screen.getByText('Showing 500 of 517')).toHaveAttribute('role', 'status');
+  });
+
+  it('says it in Indonesian', () => {
+    render(<MemoryRouter><BahasaProvider><HydratedPrimitive panel={tablePanel} data={cut} /></BahasaProvider></MemoryRouter>);
+    expect(screen.getByText('Menampilkan 500 dari 517')).toBeInTheDocument();
+  });
+
+  it('shows no notice on a whole list', () => {
+    render(<MemoryRouter><HydratedPrimitive panel={tablePanel} data={rows} /></MemoryRouter>);
+    expect(screen.queryByText(/^Showing 500 of/)).not.toBeInTheDocument();
   });
 });

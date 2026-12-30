@@ -16,11 +16,12 @@ import type { LedgerRow } from '@/src/lib/db/procurementLedger';
 import type { ErpPurchaseRow } from '@/src/lib/repositories/erpPurchases';
 import { useProjectBudget } from '@/src/hooks/useBudget';
 import { useMaySeePrices } from '@/src/hooks/useHidePrices';
+import { useOrderReceiving } from '@/src/hooks/useOrderReceiving';
 import { useProjectBudgetPositions } from '@/src/hooks/useProjectBudgetPositions';
 import { wholeBudgetInputs } from '@/src/lib/budget/wholeBudgetInputs';
 import { useProjectCommittedSpend, useProjectReservedSpend } from '@/src/hooks/useProcurements';
 import { usePermission } from '@/src/auth/usePermission';
-import { procurementMoney, type ProcurementMoneyKind } from '@/src/lib/procurement/procurementMoney';
+import { procurementMoney, unpaidWithTax, type ProcurementMoneyKind } from '@/src/lib/procurement/procurementMoney';
 import { stageDates, stageForStatus, type StageKey } from '@/src/lib/procurement/stage';
 import { computeBudgetSignal } from '@/src/lib/procurement/computeBudgetSignal';
 import { ProcurementFilesSubsection, type EmbeddedProcurementFile } from '../ProcurementFilesSubsection';
@@ -65,9 +66,11 @@ export interface ProcurementStageTrackerProps {
   linkedDocuments: readonly ErpPurchaseRow[];
   /** Invoices and payments are Finance's: an engineer sees the pay stage's count, never its amount. */
   isEngineer?: boolean;
+  /** The received quantities cover every ordered line. Counted receipts are always stored as Partial, so their status cannot say it (#3090). */
+  receivedInFull?: boolean;
 }
 
-export const ProcurementStageTracker: React.FC<ProcurementStageTrackerProps> = ({ procurement, linkedDocuments, isEngineer = false }) => {
+export const ProcurementStageTracker: React.FC<ProcurementStageTrackerProps> = ({ procurement, linkedDocuments, isEngineer = false, receivedInFull = false }) => {
   const { t } = useTranslation('procurementRecord');
   const maySeePrices = useMaySeePrices(); // #2699
   const dates = stageDates(procurement, linkedDocuments.map((doc) => ({ doctype: doc.doctype, docDate: doc.docDate })));
@@ -108,7 +111,7 @@ export const ProcurementStageTracker: React.FC<ProcurementStageTrackerProps> = (
     const stamp = `${receipt.receipt_date ?? ''}|${receipt.created_at ?? ''}`;
     if (!held || stamp.localeCompare(`${held.receipt_date ?? ''}|${held.created_at ?? ''}`) >= 0) latestByOrder.set(key, receipt);
   }
-  const partialReceive = [...latestByOrder.values()].some((receipt) => receipt.status === 'Partial');
+  const partialReceive = !receivedInFull && [...latestByOrder.values()].some((receipt) => receipt.status === 'Partial');
 
   return (
     // Header band content: it sits on the header panel's inset, so it has no frame of its own.
@@ -133,7 +136,9 @@ export const ProcurementStageTracker: React.FC<ProcurementStageTrackerProps> = (
                     if (stage.key === 'pay') {
                       return [
                         invoices.length > 0 ? `${invoices.length} ${invoices.length === 1 ? t('stage.invoice', 'invoice') : t('stage.invoices', 'invoices')}` : null,
-                        payments.length > 0 ? `${payments.length} ${payments.length === 1 ? t('stage.payment', 'payment') : t('stage.payments', 'payments')}` : null,
+                        // #3090: under "Payments" a lone invoice reads as paid, so the missing payment is said. Not to an engineer,
+                        // who cannot read payments, and not on a purchase already marked Paid.
+                        payments.length > 0 || (!isEngineer && procurement.status !== 'Paid') ? `${payments.length} ${payments.length === 1 ? t('stage.payment', 'payment') : t('stage.payments', 'payments')}` : null,
                       ].filter(Boolean).join(' · ');
                     }
                     const document = stage.key === 'request'
@@ -174,6 +179,22 @@ export const ProcurementStageTracker: React.FC<ProcurementStageTrackerProps> = (
         </ol>
     </section>
   );
+};
+
+type StageTrackerWithReceivedProps = Omit<ProcurementStageTrackerProps, 'receivedInFull'> & {
+  /** The database returns quantities to purchasing users only; anyone else reads the latest receipt. */
+  mayReadQuantities: boolean;
+};
+
+/** The tracker with the received quantities behind it, read only for a counted receipt: the one kind that names its order. */
+export const StageTrackerWithReceived: React.FC<StageTrackerWithReceivedProps> = ({ mayReadQuantities, ...props }) => {
+  const orderId = props.procurement.receipts.find((receipt) => receipt.status === 'Partial' && receipt.po_id)?.po_id;
+  return mayReadQuantities && orderId ? <StageTrackerFromQuantities {...props} orderId={orderId} /> : <ProcurementStageTracker {...props} />;
+};
+const StageTrackerFromQuantities: React.FC<ProcurementStageTrackerProps & { orderId: string }> = ({ orderId, ...props }) => {
+  // One order's read returns every line of the purchase, whichever order it was received on; nothing while counted receiving is off.
+  const lines = useOrderReceiving(orderId).data?.lines ?? [];
+  return <ProcurementStageTracker {...props} receivedInFull={lines.length > 0 && lines.every((line) => line.status === 'fully_received')} />;
 };
 
 export interface ProcurementMoneySummaryProps {
@@ -251,14 +272,25 @@ export const ProcurementMoneySummary: React.FC<ProcurementMoneySummaryProps> = (
   const { t } = useTranslation('procurementRecord');
   const maySeePrices = useMaySeePrices(); // #2699
   const figureScope = useFigureScope();
-  const money = procurementMoney({
+  const moneyInput = {
     total_value: procurement.total_value,
     purchase_requests: procurement.purchase_requests.map((row) => ({ amount: row.amount })),
     purchase_orders: procurement.purchase_orders.map((row) => ({ amount: row.amount })),
     procurement_invoices: procurement.invoices.map((row) => ({ amount: row.amount, erp_outstanding_amount: row.erp_outstanding_amount })),
     payments: procurement.payments.map((row) => ({ amount: row.amount, status: row.status })),
     erpDocuments: linkedDocuments.map((doc) => ({ doctype: doc.doctype, grand_total: doc.grandTotal, outstanding_amount: doc.outstanding })),
+  };
+  const money = procurementMoney(moneyInput);
+  // #3864: the Unpaid figure is what the next payment settles: the bills with the tax of an exclusive-tax bill, less the payments.
+  // A voided bill is not owed, so it leaves this figure with its tax. The other figures read the bills as they did before.
+  const owed = unpaidWithTax({
+    ...moneyInput,
+    procurement_invoices: procurement.invoices.map((row) => ({
+      amount: row.amount, voided_at: row.voided_at, tax_treatment: row.tax_treatment, tax_amount: row.tax_amount,
+    })),
   });
+  const unpaidAmount = owed && !money.unpaid.unknown ? owed.amount : money.unpaid.amount;
+  const unpaidTaxed = owed !== null && owed.breakdown && owed.tax > 0;
   const requestedStartedLater = procurement.purchase_requests.length === 0 && (
     procurement.purchase_orders.length + procurement.invoices.length + procurement.payments.length + linkedDocuments.length > 0
   );
@@ -282,7 +314,7 @@ export const ProcurementMoneySummary: React.FC<ProcurementMoneySummaryProps> = (
   // A figure with no value is not drawn (never "—" or 0): a source amount that is missing is reported once, in the
   // page's hidden-figures line; one that simply does not exist yet (nothing ordered, nothing paid) says nothing.
   const shown = kinds.flatMap<{ kind: ProcurementMoneyKind; hidden: boolean }>((kind) => {
-    const figure = money[kind];
+    const figure = kind === 'unpaid' ? { ...money.unpaid, amount: unpaidAmount } : money[kind];
     const absent = figure.amount == null && !figure.unknown;
     // #2345 row 6: a purchase that started later (at the order stage) expects no request amount, so
     // "no request" is not a hidden figure — this check must precede the unknown check below, or the
@@ -324,16 +356,23 @@ export const ProcurementMoneySummary: React.FC<ProcurementMoneySummaryProps> = (
       {visible.length > 0 && (
           <div className="mt-3 flex flex-col gap-y-4 @md:flex-row @md:flex-wrap @md:items-end @md:gap-x-8 @md:gap-y-4">
             {visible.map(({ kind }) => {
-              const figure = money[kind];
+              const figure = kind === 'unpaid' ? { ...money.unpaid, amount: unpaidAmount } : money[kind];
               return (
                 <div key={kind}>
-                  <p className="mb-1 text-control font-medium text-foreground">{t(`money.${kind}`, moneyLabels[kind])}</p>
+                  <p className="mb-1 text-control font-medium text-foreground">{kind === 'unpaid' && unpaidTaxed ? t('money.unpaidWithTax', 'Unpaid (with tax)') : t(`money.${kind}`, moneyLabels[kind])}</p>
                   <p>
                     <Figure className="whitespace-nowrap text-foreground">
                       {formatCurrency(figure.amount ?? 0, procurement.currency)}
                     </Figure>
                   </p>
                   {kind === 'paid' && billTax > 0 && (figure.amount ?? 0) > 0 && <p className="mt-0.5 text-control text-muted-foreground" data-testid="money-paid-tax">{t('money.paidIncludesTax', 'Includes {{tax}} tax', { tax: formatCurrency(billTax, procurement.currency) })}</p>}
+                  {kind === 'unpaid' && unpaidTaxed && owed && (
+                    <p className="mt-0.5 text-control text-muted-foreground" data-testid="money-unpaid-sum">
+                      {owed.paid > 0
+                        ? t('money.unpaidSum', 'Before tax {{net}} + tax {{tax}} − paid {{paid}}', { net: formatCurrency(owed.net, procurement.currency), tax: formatCurrency(owed.tax, procurement.currency), paid: formatCurrency(owed.paid, procurement.currency) })
+                        : t('money.unpaidSumNoPaid', 'Before tax {{net}} + tax {{tax}}', { net: formatCurrency(owed.net, procurement.currency), tax: formatCurrency(owed.tax, procurement.currency) })}
+                    </p>
+                  )}
                   {kind === 'unpaid' && nextDueDate && <p className={`mt-0.5 text-control ${overdueDays > 0 ? 'font-medium text-destructive' : 'text-muted-foreground'}`}>
                     {overdueDays > 0
                       ? t('money.overdue', { defaultValue: 'Overdue {{days}} days · due {{date}}', days: overdueDays, date: showDate(nextDueDate) })

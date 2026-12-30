@@ -17,8 +17,7 @@ import { ActivityTimeline, ActivityTimelineItem } from '@/src/components/blocks/
 import { useToast } from '@/src/components/blocks/Toast';
 import { StatusPill } from '@/src/components/blocks/StatusPill';
 import { Figure } from '@/src/components/blocks/figures';
-import { ListState } from '@/src/components/blocks/ListState';
-import { BackBar } from '@/src/components/shell';
+import { RecordPageState } from '@/src/components/templates/RecordPageState';
 import { useNearOrIdle } from '@/src/hooks/useNearViewport';
 import { useAuth } from '@/src/auth/useAuth';
 import { useEffectiveRole } from '@/src/auth/impersonation';
@@ -70,23 +69,14 @@ const ExpenseClaimDetail: React.FC = () => {
   // Followed from the approvals queue: Back returns to that same history entry (filters, scroll, row).
   const goBack = useQueueBack(() => navigate('/expenses'));
 
-  if (query.isPending) {
-    return (<><BackBar label={backLabel} phoneOnly onBack={goBack} /><ListState variant="loading" rows={5} /></>);
-  }
-  if (query.isError) {
+  if (query.isPending || query.isError || !claim) {
     return (
-      <>
-        <BackBar label={backLabel} phoneOnly onBack={goBack} />
-        <ListState variant="error" title={t('expenses.detail.errorTitle', 'This record could not be loaded.')}
-          sub={t('expenses.detail.errorSub', 'Something went wrong fetching it. Try again.')} onRetry={() => void query.refetch()} />
-      </>
-    );
-  }
-  if (!claim) {
-    return (
-      <AccessDenied variant="notFound" title={t('expenses.detail.notFoundTitle', 'Not found')}
-        sub={t('expenses.detail.notFoundSub', "It doesn't exist, or it isn't yours and you don't approve spend.")}
-        parent={backLabel} onBack={goBack} />
+      <RecordPageState read={query} backLabel={backLabel} onBack={goBack} shape="lines"
+        error={{ title: t('expenses.detail.errorTitle', 'This record could not be loaded.'), sub: t('expenses.detail.errorSub', 'Something went wrong fetching it. Try again.') }}>
+        <AccessDenied variant="notFound" title={t('expenses.detail.notFoundTitle', 'Not found')}
+          sub={t('expenses.detail.notFoundSub', "It doesn't exist, or it isn't yours and you don't approve spend.")}
+          parent={backLabel} onBack={goBack} />
+      </RecordPageState>
     );
   }
 

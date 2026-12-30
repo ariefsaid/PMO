@@ -83,7 +83,7 @@ test('JOB-BQ4 a work order takes its steps from a template and an added step lea
       await toggle.click();
       await page.getByRole('button', { name: 'Save changes', exact: true }).click();
     }
-    await expect(page.getByRole('button', { name: 'Save changes', exact: true })).toHaveCount(0);
+    await expect(page.getByRole('button', { name: /^(Save changes|Saving…)$/ })).toHaveCount(0);
     await page.reload();
     await expect(toggle).toHaveAttribute('aria-checked', 'true');
 

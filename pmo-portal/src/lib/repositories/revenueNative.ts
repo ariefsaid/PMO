@@ -63,6 +63,8 @@ export function createNativePayment(
     ...(input.receivedAmount !== undefined ? { receivedAmount: input.receivedAmount } : {}),
     ...(input.withheldAmount !== undefined ? { withheldAmount: input.withheldAmount } : {}),
     ...(input.withholdingSlipNumber ? { withholdingSlipNumber: input.withholdingSlipNumber } : {}),
+    // #3864: the bank reference, only when entered.
+    ...(input.referenceNumber?.trim() ? { referenceNumber: input.referenceNumber.trim() } : {}),
   };
   if (!salesInvoiceId) {
     return wrap(() => recordNativeOnAccountReceipt({

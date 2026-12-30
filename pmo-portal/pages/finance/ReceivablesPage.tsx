@@ -1,4 +1,4 @@
-import React, { useDeferredValue, useMemo } from 'react';
+import React, { useDeferredValue, useMemo, useState } from 'react';
 import { useLocation, useNavigate, useSearchParams } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import { SectionNavigation } from '@/src/components/blocks/Tabs';
@@ -97,6 +97,10 @@ export default function ReceivablesPage() {
   const afterFirstData = useAfterFirstData();
   // The list draws from the reads above it: the figures are drawn first, then the list, with no wait for the page to settle (#3757).
   const listReady = useDeferredValue(view === 'invoices' ? !receivablesPending : !cashPending) || afterFirstData;
+  // `open` and `create` show the list early. The list removes `create` once its form is open: keep the list then, or the form closes with it.
+  const listWanted = listReady || searchParams.has('open') || searchParams.has('create');
+  const [listShownFor, setListShownFor] = useState<ReceivablesView | null>(null);
+  if (listWanted && listShownFor !== view) setListShownFor(view);
   const canCreateInvoice = may('create', 'salesInvoice');
   const canCreatePayment = may('create', 'incomingPayment');
   const owed = useMemo(() => owedTotals(position), [position]);
@@ -253,7 +257,7 @@ export default function ReceivablesPage() {
       <section aria-label={t('finance:area.viewInvoicesOrPayments', 'Receivables list')} className="order-5 min-w-0 [&>div>div>[data-slot=card]]:rounded-none [&>div>div>[data-slot=card]]:border-0 [&>div>div>[data-slot=card]]:ring-0">
         {/* The list uses the same frame as the figure band above it. */}
         <div>
-          {(listReady || searchParams.has('open') || searchParams.has('create')) && (view === 'invoices'
+          {(listWanted || listShownFor === view) && (view === 'invoices'
             ? <SalesInvoices embedded onRecordPayment={recordPayment} secondaryAction={canCreatePayment ? { label: t('financeCopy.receivePayment', 'Receive payment'), onSelect: openNewPayment } : undefined} />
             : <IncomingPayments embedded onPaidFromInvoice={() => changeView('invoices')} secondaryAction={canCreateInvoice ? { label: t('finance:area.newInvoice', 'New invoice'), onSelect: openNewInvoice } : undefined} />)}
         </div>

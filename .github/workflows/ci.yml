@@ -4,10 +4,11 @@ on:
   push:
     # PUSH CI on `main` and `dev`. `main`: a post-merge `verify` smoke of what actually landed —
     # its protection is not strict (a PR can merge on a stale base) and Dependabot / release-please
-    # merge there directly, so this is the only re-test of the merged result. `dev` (#1584): PRs to
-    # `dev` run only the tests their diff can affect (see `scope`), so the push to `dev` is the
-    # FULL suite — unit, verify, pgTAP — and anything a PR's selection missed is caught here, one
-    # run after the merge. Feature branches are PR-gated → no push trigger there.
+    # merge there directly, so this is the only re-test of the merged result. `dev` (#1584, #3252): PRs
+    # to `dev` run only the tests their diff can affect (see `scope`). A merge to `dev` repeats nothing
+    # that its PR just passed on the identical tree. The full suite, browser tests included, runs once
+    # a day (scripts/ci-daily.sh) and catches what a PR's selection missed. Without a daily run in the
+    # last 36 hours the next merge is the full suite again. Feature branches are PR-gated.
     branches: [main, dev]
     paths-ignore:
       - 'docs/**'
@@ -66,9 +67,8 @@ permissions:
 
 # Cancel an in-progress run when a newer commit is pushed to the same branch/PR —
 # avoids paying for superseded runs during iterative pushes. On a push to `dev` this is safe
-# (#1584): every push runs the FULL suite on a tree that contains all earlier commits, so a later
-# run covers whatever a cancelled earlier one would have tested; a failure in the later run still
-# names the merge it ran on (the "Name the merged change" step in `verify`).
+# (#1584): each merge passed its own PR run, and the daily full run covers every merge of the day; a
+# failure still names the merge it ran on (the "Name the merged change" step in `verify`).
 concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: true
@@ -105,7 +105,11 @@ defaults:
 #               anything the module graph can't see), `pgtap` only when supabase/** or its
 #               scripts change, the `deno` job only when edge functions change.
 #               Typecheck · lint · guards · build always run. No browser. Fast lane.
-# push dev    → everything, full: unit (4 shards) · checks · coverage · verify · pgtap (#1584).
+# push dev    → nothing again when the merged PR passed on this exact tree; else the same selection as
+#               a PR, from the previous dev head. Everything when the diff touches ci.yml, package
+#               files or a test config, or when no daily full run ended in the last 36 hours (#3252).
+# daily       → everything on dev, browser and serial lanes included: scripts/ci-daily.sh dispatches
+#               `full_main_set` on a `ci/dev-daily-<date>` branch (.github/workflows/dev-daily.yml).
 # PR → main   → (everything full) `verify` + required `integration` aggregate; a validated
 #               release-please version-only diff keeps both required contexts and skips test/e2e
 #               lanes. Every other PR runs browser shards and `integration-lanes` (Supabase + pgTAP
@@ -127,8 +131,9 @@ defaults:
 #   push main    → unit · checks · script-proofs · deno, from the dev push of the identical tree;
 #   PR → main    → script-proofs · deno · pgTAP (the dev push proved them); unit and checks still
 #                  run there (the changed-lines coverage gate and the release-only pin check need them).
-# A narrowed lane (affected unit tests; pgTAP or Deno scoped out) never records a proof, so the push
-# to dev still runs it: that push stays the backstop for every narrowed PR.
+# A narrowed lane (affected unit tests; pgTAP or Deno scoped out) never records a proof. A PR to dev
+# records `pr-tree-<tree>`: the push to dev trusts it only for "do not repeat the narrowed run", never
+# for a full lane, and never for main. The daily full run is the backstop for every narrowed PR.
 # Feature branches have no push CI (PR-gated) → no duplicate `verify` runs.
 # Integration trims: Playwright browsers cached + Supabase starts without the
 # CI-unused containers (studio/realtime/vector). `pgtap` uses the same trim.
@@ -156,6 +161,8 @@ jobs:
       pgtap: ${{ steps.scope.outputs.pgtap }}
       deno: ${{ steps.scope.outputs.deno }}
       release_light: ${{ steps.scope.outputs.release_light }}
+      pr_tested: ${{ steps.scope.outputs.pr_tested }}
+      narrowed: ${{ steps.scope.outputs.narrowed }}
       base_sha: ${{ steps.scope.outputs.base_sha }}
       tree: ${{ steps.reuse.outputs.tree }}
       reuse_unit: ${{ steps.reuse.outputs.reuse_unit }}
@@ -179,7 +186,28 @@ jobs:
           EVENT: ${{ github.event_name }}
           BASE_REF: ${{ github.base_ref }}
           HEAD_BRANCH: ${{ github.head_ref }}
+          REF: ${{ github.ref }}
+          BEFORE: ${{ github.event.before }}
+          GITHUB_TOKEN: ${{ github.token }}
         run: |
+          everything='{"unit":"full","pgtap":true,"deno":true,"releaseLight":false,"reason":"not a PR to dev or validated release-please PR: everything runs"}'
+          pr_tested=
+          narrowed=
+          # The tests the diff since $1 can affect: json and base_sha.
+          narrow() {
+            json=$(node scripts/ci-test-scope.mjs --base "$1")
+            base_sha=$(git merge-base "$1" HEAD)
+            narrowed=true
+            # Measure the same union the affected unit job runs before choosing its lane.
+            # Small selections run on one runner; above 400 the affected set is split x8 (#3252).
+            if [ "$(echo "$json" | jq -r .unit)" = affected ]; then
+              (cd pmo-portal && npm ci)
+              (cd pmo-portal && npx vitest list --filesOnly --changed "$base_sha") | sed -E 's/^\[[a-z]+\] //' > /tmp/changed-tests.txt
+              node scripts/ci-test-scope.mjs --fs-coupled > /tmp/fs-tests.txt
+              affected_count=$(sort -u /tmp/changed-tests.txt /tmp/fs-tests.txt | wc -l | tr -d '[:space:]')
+              json=$(node scripts/ci-test-scope.mjs --base "$1" --affected-test-count "$affected_count")
+            fi
+          }
           if [ "$EVENT" = pull_request ] && [ "$BASE_REF" = main ]; then
             if git fetch --no-tags origin "$BASE_REF"; then
               json=$(node scripts/ci-test-scope.mjs --release-please --target-base "$BASE_REF" --head-branch "$HEAD_BRANCH" --base "origin/$BASE_REF")
@@ -189,19 +217,21 @@ jobs:
             base_sha=
           elif [ "$EVENT" = pull_request ] && [ "$BASE_REF" = dev ]; then
             git fetch --no-tags origin "$BASE_REF"
-            json=$(node scripts/ci-test-scope.mjs --base "origin/$BASE_REF")
-            base_sha=$(git merge-base "origin/$BASE_REF" HEAD)
-            # Measure the same union the affected unit job runs before choosing its lane.
-            # Small selections run on one runner; above 400 the affected set is split x8 (#3252).
-            if [ "$(echo "$json" | jq -r .unit)" = affected ]; then
-              (cd pmo-portal && npm ci)
-              (cd pmo-portal && npx vitest list --filesOnly --changed "$base_sha") | sed -E 's/^\[[a-z]+\] //' > /tmp/changed-tests.txt
-              node scripts/ci-test-scope.mjs --fs-coupled > /tmp/fs-tests.txt
-              affected_count=$(sort -u /tmp/changed-tests.txt /tmp/fs-tests.txt | wc -l | tr -d '[:space:]')
-              json=$(node scripts/ci-test-scope.mjs --base "origin/$BASE_REF" --affected-test-count "$affected_count")
-            fi
+            narrow "origin/$BASE_REF"
+          elif [ "$EVENT" = push ] && [ "$REF" = refs/heads/dev ]; then
+            # #3252: full, narrowed or nothing (header). Any doubt answers "full".
+            plan=$(node scripts/ci-tree-proof.mjs dev-push --before "$BEFORE" --tree "$(git rev-parse 'HEAD^{tree}')")
+            echo "$plan"
+            echo "### Merge to dev" >> "$GITHUB_STEP_SUMMARY"
+            jq -r '.reason' <<<"$plan" >> "$GITHUB_STEP_SUMMARY"
+            json=$everything
+            base_sha=
+            case $(jq -r .mode <<<"$plan") in
+              tested) pr_tested=true; narrowed=true; json='{"unit":"affected","shards":1,"pgtap":false,"deno":false,"reason":"the pull request passed on this tree"}' ;;
+              narrowed) narrow "$BEFORE" ;;
+            esac
           else
-            json='{"unit":"full","pgtap":true,"deno":true,"releaseLight":false,"reason":"not a PR to dev or validated release-please PR: everything runs"}'
+            json=$everything
             base_sha=
           fi
           echo "$json"
@@ -218,6 +248,8 @@ jobs:
             echo "pgtap=$(jq -r .pgtap <<<"$json")"
             echo "deno=$(jq -r .deno <<<"$json")"
             echo "release_light=$release_light"
+            echo "pr_tested=$pr_tested"
+            echo "narrowed=$narrowed"
             echo "base_sha=$base_sha"
           } >> "$GITHUB_OUTPUT"
           echo "### Test scope" >> "$GITHUB_STEP_SUMMARY"
@@ -259,6 +291,18 @@ jobs:
               case ",$lanes," in *",$lane,"*) echo "- $lane: runs — no green full run of this tree" >> "$GITHUB_STEP_SUMMARY" ;; esac
             fi
           done
+      # A PR to dev names the tree it tests. The push to dev trusts it only when this whole run ended
+      # green, on the merged PR head (scripts/ci-tree-proof.mjs dev-push).
+      - name: Name the tree this PR run tests
+        if: ${{ github.event_name == 'pull_request' && github.base_ref == 'dev' }}
+        run: echo "$GITHUB_RUN_ID" > /tmp/pr-tree.txt
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        if: ${{ github.event_name == 'pull_request' && github.base_ref == 'dev' }}
+        with:
+          name: pr-tree-${{ steps.reuse.outputs.tree }}
+          path: /tmp/pr-tree.txt
+          retention-days: 7
+          overwrite: true
 
   # The Vitest suite. Full mode: split across 4 parallel runners (#2161 — 2 shards measured ~10 and
   # ~16 min, which is the whole critical path once `checks` runs alongside; 4 shards land ~7 min.
@@ -271,7 +315,7 @@ jobs:
   # check still owns every selected test and the changed-lines coverage gate.
   unit:
     needs: scope
-    if: ${{ (github.event_name != 'workflow_dispatch' || inputs.full_main_set) && needs.scope.outputs.release_light != 'true' && needs.scope.outputs.reuse_unit != 'true' }}
+    if: ${{ (github.event_name != 'workflow_dispatch' || inputs.full_main_set) && needs.scope.outputs.release_light != 'true' && needs.scope.outputs.pr_tested != 'true' && needs.scope.outputs.reuse_unit != 'true' }}
     runs-on: ubuntu-latest
     # A hung test must not hold a runner for the 6h default (absorbs #1528). 4-way shards run ~7 min.
     timeout-minutes: 40
@@ -337,7 +381,7 @@ jobs:
     # PR-only: a workflow_dispatch (scripts/ci-e2e.sh) is for e2e; its PR already ran this.
     # `!cancelled()`: keep reporting when a sibling job failed (see `verify`).
     needs: [scope]
-    if: ${{ !cancelled() && (github.event_name != 'workflow_dispatch' || inputs.full_main_set) && needs.scope.outputs.release_light != 'true' && needs.scope.outputs.reuse_script_proofs != 'true' }}
+    if: ${{ !cancelled() && (github.event_name != 'workflow_dispatch' || inputs.full_main_set) && needs.scope.outputs.release_light != 'true' && needs.scope.outputs.pr_tested != 'true' && needs.scope.outputs.reuse_script_proofs != 'true' }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -394,7 +438,7 @@ jobs:
     # PR-only: a workflow_dispatch (scripts/ci-e2e.sh) is for e2e; its PR already ran this.
     # `!cancelled()`: keep reporting when a sibling job failed (see `verify`).
     needs: [scope]
-    if: ${{ !cancelled() && (github.event_name != 'workflow_dispatch' || inputs.full_main_set) && needs.scope.outputs.release_light != 'true' && needs.scope.outputs.reuse_checks != 'true' }}
+    if: ${{ !cancelled() && (github.event_name != 'workflow_dispatch' || inputs.full_main_set) && needs.scope.outputs.release_light != 'true' && needs.scope.outputs.pr_tested != 'true' && needs.scope.outputs.reuse_checks != 'true' }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -422,6 +466,15 @@ jobs:
         id: deps
         working-directory: pmo-portal
         run: npm ci
+      # #2963: a PR to dev names the tickets it finishes, or says "Closes none" (docs/ci-push-rules.md).
+      # The script passes a bot's PR, and reads the live text, so a corrected text passes on a re-run.
+      - name: Pull request names its tickets
+        if: ${{ !cancelled() && github.event_name == 'pull_request' && github.base_ref == 'dev' }}
+        working-directory: .
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+        run: node scripts/check-pr-tickets.mjs "$PR_NUMBER"
       # All repository script tests are CI-owned. The database-backed statements
       # proofs run in pgtap after Supabase starts; every other script test runs here.
       # EVERY repo guard (package.json `check:guards` — the same list `npm run verify` runs locally,
@@ -483,12 +536,12 @@ jobs:
         working-directory: .
         run: python3 -m unittest discover -s scripts/tests -v
 
-      # A push to `dev` is the full suite that backstops every PR's narrowed run; when it fails, say
+      # When it fails after a push, say
       # which merge it ran on (a squash merge's subject ends in the PR number).
       - name: Name the merged change
         if: ${{ failure() && github.event_name == 'push' }}
         working-directory: .
-        run: echo "::error title=Full suite failed after a push::$(git log -1 --format=%s)"
+        run: echo "::error title=Tests failed after a push::$(git log -1 --format=%s)"
 
   # ── `deno` — the edge-function lane, split out of `checks` (#2161) ────────────────────────────
   # Measured on the 2026-11-10 push to dev: Deno typecheck 41 s + edge-fn unit tests 6 min 21 s + the
@@ -582,12 +635,12 @@ jobs:
         working-directory: .
         run: node scripts/ph-money-telemetry-mutation.mjs
 
-      # A push to `dev` is the full suite that backstops every PR's narrowed run; when it fails, say
+      # When it fails after a push, say
       # which merge it ran on (a squash merge's subject ends in the PR number).
       - name: Name the merged change
         if: ${{ failure() && github.event_name == 'push' }}
         working-directory: .
-        run: echo "::error title=Full suite failed after a push::$(git log -1 --format=%s)"
+        run: echo "::error title=Tests failed after a push::$(git log -1 --format=%s)"
 
   # ── `coverage` — the test-report half of the old `verify` (#2161) ─────────────────────────────
   # Merges the `unit` shards' blob reports and enforces the ≥80% changed-lines gate. It needs only
@@ -646,6 +699,9 @@ jobs:
   # `!cancelled()` is load-bearing: a failed shard must FAIL this check, never skip it — a skipped
   # required check counts as passing, which would let a red unit test merge.
   verify:
+    # A narrowed push to dev reports under another name: main's protection reads `verify` by name on the
+    # head commit, and dev's head can be the release PR's head (#3252).
+    name: ${{ github.event_name == 'push' && needs.scope.outputs.narrowed == 'true' && 'verify (narrowed merge)' || 'verify' }}
     needs: [scope, checks, script-proofs, deno, unit, coverage]
     # On a dispatch of dev or main it runs only to fail (first step, #3252).
     if: ${{ !cancelled() && (github.event_name != 'workflow_dispatch' || inputs.full_main_set || github.ref == 'refs/heads/dev' || github.ref == 'refs/heads/main') }}
@@ -673,11 +729,17 @@ jobs:
           test "${{ needs.deno.result }}" = skipped
           test "${{ needs.unit.result }}" = skipped
           test "${{ needs.coverage.result }}" = skipped
+      - name: The pull request already passed on this tree
+        if: needs.scope.outputs.pr_tested == 'true'
+        run: |
+          test "${{ github.event_name }}" = push
+          test "${{ needs.scope.result }}" = success
+          echo "Nothing ran again: the scope job's summary names the pull request run." >> "$GITHUB_STEP_SUMMARY"
       # A lane passes when it ran green, or when `scope` found a tree proof for it (#3252: the job is
       # then skipped, and the scope summary names the run that proved this tree). Coverage is required
       # exactly when it is scheduled: on a pull request.
       - name: Every verify-stage job passed
-        if: needs.scope.outputs.release_light != 'true'
+        if: needs.scope.outputs.release_light != 'true' && needs.scope.outputs.pr_tested != 'true'
         run: |
           test "${{ needs.scope.result }}" = success
           test "${{ needs.checks.result }}" = success || { test "${{ needs.checks.result }}" = skipped && test "${{ needs.scope.outputs.reuse_checks }}" = true; } || exit 1
@@ -752,12 +814,11 @@ jobs:
         if: ${{ failure() && github.event_name == 'push' }}
         with:
           fetch-depth: 1
-      # A push to `dev` is the full suite that backstops every PR's narrowed run; when a shard or
-      # `checks` fails, name the merge the run tested (a squash merge's subject ends in the PR number).
+      # When a shard or `checks` fails after a push, name the merge the run tested (a squash merge's subject ends in the PR number).
       - name: Name the merged change
         if: ${{ failure() && github.event_name == 'push' }}
         working-directory: .
-        run: echo "::error title=Full suite failed after a push::$(git log -1 --format=%s)"
+        run: echo "::error title=Tests failed after a push::$(git log -1 --format=%s)"
 
   pgtap:
     # PR→dev fast-lane addition: pgTAP is cheap (no browser, Supabase stack only, seconds not
@@ -767,7 +828,7 @@ jobs:
     #
     # #1584: on a PR to dev it runs only when `scope.pgtap` (supabase/** or a script this job runs
     # changed); a skipped job counts as passing and `dev` has no required checks. A push to `dev`
-    # always runs it (the full-suite backstop). PR→main / push main are unchanged (`integration`).
+    # follows the same rule unless `scope` asks for everything. PR→main / push main are unchanged (`integration`).
     #
     # #3252: three shards, each on its own runner and database. `scripts/shard-plan.mjs` splits the
     # pgTAP files by their recorded durations (scripts/pgtap-shard-durations.json; a new file gets
@@ -776,7 +837,7 @@ jobs:
     # identical tree skips the job only when all three come from one run. `full_main_set` dispatches
     # run it too (the integration-branch proof).
     needs: scope
-    if: ${{ !cancelled() && needs.scope.outputs.reuse_pgtap != 'true' && ((github.event_name == 'pull_request' && github.base_ref == 'dev' && needs.scope.outputs.pgtap == 'true') || (github.event_name == 'push' && github.ref == 'refs/heads/dev') || (github.event_name == 'workflow_dispatch' && inputs.full_main_set)) }}
+    if: ${{ !cancelled() && needs.scope.outputs.reuse_pgtap != 'true' && ((github.event_name == 'pull_request' && github.base_ref == 'dev' && needs.scope.outputs.pgtap == 'true') || (github.event_name == 'push' && github.ref == 'refs/heads/dev' && needs.scope.outputs.pgtap == 'true') || (github.event_name == 'workflow_dispatch' && inputs.full_main_set)) }}
     runs-on: ubuntu-latest
     timeout-minutes: 35
     strategy:
@@ -801,9 +862,10 @@ jobs:
           find supabase/tests -name '*.sql' | LC_ALL=C sort > /tmp/pgtap-all.txt
           test -s /tmp/pgtap-all.txt
           for k in $(seq 1 ${{ strategy.job-total }}); do
-            # 250 s: what shard 1's other proofs took on the 30 Nov dev push.
+            # 150 s: shard 1's other proofs take 211 s or more in CI. The recorded times come from a machine
+            # about 1.4 times faster. A larger number leaves shard 1 without files, and the plan then stops.
             node scripts/shard-plan.mjs --durations scripts/pgtap-shard-durations.json --files /tmp/pgtap-all.txt \
-              --shard "$k" --total ${{ strategy.job-total }} --head-start 250 > "/tmp/pgtap-plan-$k.txt"
+              --shard "$k" --total ${{ strategy.job-total }} --head-start 150 > "/tmp/pgtap-plan-$k.txt"
           done
           cat /tmp/pgtap-plan-*.txt | LC_ALL=C sort > /tmp/pgtap-planned.txt
           cmp /tmp/pgtap-all.txt /tmp/pgtap-planned.txt || { echo "::error::pgTAP shard plans do not hold every file exactly once"; exit 1; }
@@ -1020,12 +1082,12 @@ jobs:
           retention-days: 14
           overwrite: true
 
-      # A push to `dev` is the full suite that backstops every PR's narrowed run; when it fails, say
+      # When it fails after a push, say
       # which merge it ran on (a squash merge's subject ends in the PR number).
       - name: Name the merged change
         if: ${{ failure() && github.event_name == 'push' }}
         working-directory: .
-        run: echo "::error title=Full suite failed after a push::$(git log -1 --format=%s)"
+        run: echo "::error title=Tests failed after a push::$(git log -1 --format=%s)"
 
   browser-chromium:
     needs: [scope]

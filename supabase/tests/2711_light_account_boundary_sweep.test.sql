@@ -187,7 +187,8 @@ insert into la_fn_allow values
   ('stock_transfer_receiving_items', 'field_path', 'addressed-transfer labels and quality requirements only, scoped to the receiving field account and its organisation; 2381 proves both refusals'),
   ('receive_stock_transfer', 'field_path', 'the delivery confirmation path: a field account confirms the count and the photo'),
   ('record_stock_handover', 'field_path', 'the handover confirmation path: a field account signs for the delivery addressed to it'),
-  ('report_absence', 'field_path', 'a light worker reports only their own absence');
+  ('report_absence', 'field_path', 'a light worker reports only their own absence'),
+  ('withdraw_absence_report', 'field_path', 'a light worker withdraws only their own absence report for today');
 
 create temp table la_table_allow (t text primary key, why text not null);
 insert into la_table_allow values
@@ -296,6 +297,7 @@ insert into la_table_allow values
   ('odoo_revenue_census_seen', 'written and read by definers only: the signed-in role holds no SELECT grant'),
   ('odoo_stock_cost_census_seen', 'written and read by definers only: the signed-in role holds no SELECT grant'),
   ('odoo_stock_cost_checks', 'the existing policy names management roles the light seats never hold'),
+  ('odoo_stock_cost_held_lines', 'the existing policy names management roles the light seats never hold'),
   ('opening_balance_lines', 'the existing policy names management roles the light seats never hold'),
   ('opening_balances', 'the existing policy names management roles the light seats never hold'),
   ('org_ai_allowance_grants', 'written and read by definers only: the signed-in role holds no SELECT grant'),
@@ -379,7 +381,7 @@ select is((select coalesce(string_agg(fn, ', ' order by fn), '') from la_fn_allo
   'leave_on_date', 'leave_request_cancel', 'leave_request_submit', 'leave_requestable_people',
   'medical_release_holds', 'my_home', 'phone_check_in', 'set_my_email_opt_out', 'actor_authorization_state',
   'org_seat_report', 'resolved_org_features', 'resolved_org_plan', 'receive_stock_transfer', 'stock_transfer_receiving_items',
-  'record_stock_handover', 'report_absence']) x),
+  'record_stock_handover', 'report_absence', 'withdraw_absence_report']) x),
   'AC-LA-014 the field-path allowlist is exactly the ruled field-account paths');
 select is((
   select coalesce(string_agg(distinct p.proname, ', ' order by p.proname), '')

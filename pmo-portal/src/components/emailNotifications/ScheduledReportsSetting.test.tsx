@@ -36,7 +36,7 @@ const REPORT = {
 
 function i18n(lng: 'en' | 'id') {
   const inst = i18next.createInstance();
-  void inst.init({ lng, fallbackLng: 'en', ns: ['emailNotifications'], defaultNS: 'emailNotifications', resources: { en: { emailNotifications: en }, id: { emailNotifications: id } }, initImmediate: false });
+  void inst.init({ lng, fallbackLng: 'en', ns: ['emailNotifications'], defaultNS: 'emailNotifications', resources: { en: { emailNotifications: en }, id: { emailNotifications: id } }, initAsync: false });
   return inst;
 }
 const renderUi = (role: 'Admin' | 'Finance' = 'Admin', lng: 'en' | 'id' = 'en') =>

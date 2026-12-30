@@ -6,6 +6,8 @@ import { useTranslation } from 'react-i18next';
 import { useAuth } from '@/src/auth/useAuth';
 import { useEffectiveRole } from '@/src/auth/impersonation';
 import type { Role } from '@/src/auth/AuthContext';
+import { VIEW_AS_JOB_ROLES } from '@/src/auth/viewAsJobRoles';
+import { useBuiltInRoleName } from '@/src/hooks/useOrgRoleNames';
 import { UserRole } from '@/types';
 import { cn } from '@/src/lib/ui/cn';
 import { menuItemClass, menuPopupClass, menuPopupOrigin, menuSeparatorClass } from '@/src/lib/ui/menuStyles';
@@ -73,7 +75,8 @@ export const AccountMenu: React.FC<{
   const inRail = placement === 'rail';
   const { t } = useTranslation();
   const { currentUser, signOut } = useAuth();
-  const { realRole, effectiveRole, canImpersonate, viewAs } = useEffectiveRole();
+  const { realRole, effectiveRole, canImpersonate, viewAs, effectiveJobRole } = useEffectiveRole();
+  const jobRoleName = useBuiltInRoleName();
   const roleNames: Record<string, string> = {
     Engineer: t('admin.roles.engineer', 'Engineer'),
     'Project Manager': t('admin.roles.projectManager', 'Project Manager'),
@@ -176,7 +179,7 @@ export const AccountMenu: React.FC<{
           render={(props) => <TriggerProps props={props} onProps={onTriggerProps} />}
         />
         <Menu.Portal container={portalContainer}>
-          <Menu.Positioner ref={positionerRef} side={inRail ? 'top' : 'bottom'} align={inRail ? 'start' : 'end'} sideOffset={8} collisionPadding={12} collisionAvoidance={{ align: 'shift' }} className="z-50">
+          <Menu.Positioner ref={positionerRef} side={inRail ? 'top' : 'bottom'} align={inRail ? 'start' : 'end'} sideOffset={8} collisionPadding={12} collisionAvoidance={{ side: 'none', align: 'shift' }} className="z-50">
             <Menu.Popup
               ref={menuRef}
               aria-label={t('shell.contextBar.accountMenu', 'Account menu')}
@@ -184,7 +187,8 @@ export const AccountMenu: React.FC<{
               style={{
                 ...menuPopupOrigin,
                 maxWidth: `${Math.max(160, viewport.width - 24) / zoom}px`,
-                maxHeight: `min(var(--available-height), ${Math.max(0, viewport.height - 24) / zoom}px)`,
+                // The popup is zoomed and the measured space is not, so the limit is divided by the zoom.
+                maxHeight: `min(calc(var(--available-height) / ${zoom}), ${Math.max(0, viewport.height - 24) / zoom}px)`,
               }}
             >
               {/* Signed-in identity header */}
@@ -245,10 +249,20 @@ export const AccountMenu: React.FC<{
                         {t('shell.contextBar.returnToAdmin', 'Return to Admin')}
                       </Menu.Item>
                     )}
-                    <Menu.RadioGroup value={effectiveRole} onValueChange={(v) => viewAs(v as Role)}>
+                    <Menu.RadioGroup value={effectiveJobRole ? null : effectiveRole} onValueChange={(v) => viewAs(v as Role)}>
                       {IMPERSONATION_ROLES.map((role) => (
                         <Menu.RadioItem key={role} value={role} className={radioClass}>
                           {roleName(role)}
+                        </Menu.RadioItem>
+                      ))}
+                    </Menu.RadioGroup>
+                  </Menu.Group>
+                  <Menu.Group>
+                    <Menu.GroupLabel className={groupLabelClass}>{menuOpen && t('profilePreferences:viewAsJobRole', 'Job role')}</Menu.GroupLabel>
+                    <Menu.RadioGroup value={effectiveJobRole ?? null}>
+                      {menuOpen && VIEW_AS_JOB_ROLES.map(({ key, base }) => (
+                        <Menu.RadioItem key={key} value={key} onClick={() => viewAs(base, key)} className={radioClass}>
+                          {jobRoleName(key)}
                         </Menu.RadioItem>
                       ))}
                     </Menu.RadioGroup>

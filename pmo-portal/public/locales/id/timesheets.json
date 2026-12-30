@@ -46,17 +46,11 @@
     "approveDescription": "Setujui minggu yang diajukan {{name}}. Orang lain harus menyetujui $t(common:terms.timesheet) Anda.",
     "returnDescription": "Kembalikan minggu {{name}} untuk diperbaiki dan diajukan ulang.",
     "returnConfirm": "Kembalikan $t(common:terms.timesheet)",
-    "loadError": "Antrean persetujuan tidak dapat dimuat.",
-    "loadErrorSub": "$t(common:terms.timesheet) yang menunggu persetujuan gagal dimuat.",
-    "heading": "Antrean persetujuan tim",
     "bulkFailedLabel": "Minggu ini tidak dapat disetujui",
     "bulkFailedLead": "Minggu ini tidak dapat disetujui (pemisahan tugas atau data usang). Tetap dipilih agar Anda dapat mencoba lagi.",
-    "selectTimesheets": "Pilih timesheet",
-    "awaiting": "{{total}} menunggu Anda",
-    "empty": "Tidak ada yang menunggu Anda",
+    "selectTimesheets": "Pilih lembar waktu",
     "emptySub": "$t(common:terms.timesheet) yang diajukan anggota tim akan muncul di sini untuk ditinjau.",
-    "showHours": "Tampilkan jam untuk {{name}}",
-    "returnSubject": "Timesheet {{name}}"
+    "returnSubject": "Lembar waktu {{name}}"
   },
   "discardWeek": {
     "title": "Buang perubahan yang belum disimpan?",

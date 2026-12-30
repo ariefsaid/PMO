@@ -4,11 +4,11 @@ import userEvent from '@testing-library/user-event';
 import { Link, MemoryRouter } from 'react-router';
 import { ToastProvider } from '@/src/components/blocks/Toast';
 
-const h = vi.hoisted(() => ({ role: 'Admin', enabled: true, approvalStep: 'spend_approvers', setSettings: vi.fn(), upsert: vi.fn(), setActive: vi.fn() }));
+const h = vi.hoisted(() => ({ role: 'Admin', enabled: true, remote: null as null | object[], approvalStep: 'spend_approvers', setSettings: vi.fn(), upsert: vi.fn(), setActive: vi.fn() }));
 const ok = { isPending: false, isError: false, refetch: vi.fn() };
 vi.mock('@/src/hooks/useEquipmentPlans', () => ({
   useEquipmentPlanSettings: () => ({ ...ok, data: { enabled: h.enabled, approvalStep: h.approvalStep, allowSelfApproval: false } }),
-  usePlanCategories: () => ({ ...ok, data: [
+  usePlanCategories: () => ({ ...ok, data: h.remote ?? [
     { id: 'k1', name: 'Cranes', nameId: 'Derek', position: 1, active: true },
     { id: 'k2', name: 'Pumps', nameId: null, position: 2, active: false },
   ] }),
@@ -140,4 +140,31 @@ it('marks staged plan fields and category edits until Reset without writing', as
   expect(screen.queryByText('Changed')).not.toBeInTheDocument();
   expect(h.setSettings).not.toHaveBeenCalled();
   expect(h.setActive).not.toHaveBeenCalled();
+});
+
+it('#2989 a background refetch keeps typed text, follows the untouched fields and keeps a half-typed new category', async () => {
+  h.role = 'Admin'; h.enabled = true; h.remote = null;
+  h.upsert.mockReset().mockResolvedValue(undefined); h.setActive.mockReset().mockResolvedValue(undefined);
+  const page = () => <MemoryRouter><ToastProvider><SettingsSaveProvider administration><EquipmentPlanSettingsContent /><SettingsSaveAction /></SettingsSaveProvider></ToastProvider></MemoryRouter>;
+  const view = render(page());
+  const fields = (id: string, i = 0) => screen.getAllByTestId(id)[i].querySelectorAll('input');
+  await userEvent.type(fields('plan-category-row')[0], ' typed');
+  await userEvent.type(fields('plan-category-new')[0], 'Half typed');
+  h.remote = [
+    { id: 'k1', name: 'Cranes', nameId: 'Derek baru', position: 1, active: true },
+    { id: 'k2', name: 'Pumps renamed', nameId: null, position: 2, active: true },
+    { id: 'k3', name: 'Added elsewhere', nameId: null, position: 3, active: true },
+  ];
+  view.rerender(page());
+  expect(fields('plan-category-row')[0]).toHaveValue('Cranes typed');
+  expect(fields('plan-category-new')[0]).toHaveValue('Half typed');
+  expect(fields('plan-category-row')[1]).toHaveValue('Derek baru');
+  expect(fields('plan-category-row', 1)[0]).toHaveValue('Pumps renamed');
+  await userEvent.click(screen.getByRole('button', { name: 'Save changes' }));
+  expect(h.upsert.mock.calls).toEqual([
+    [{ id: 'k1', name: 'Cranes typed', nameId: 'Derek baru', position: 1 }],
+    [{ id: null, name: 'Half typed', nameId: null, position: 4 }],
+  ]);
+  expect(h.setActive).not.toHaveBeenCalled();
+  h.remote = null;
 });

@@ -25,6 +25,7 @@ describe('milestoneRepository', () => {
     ['deliverySummaryForProjects', 'getProjectsDeliverySummary', [['p1'], new AbortController().signal]],
     ['managementOverviewForProjects', 'getProjectMilestoneOverview', [['p1']]],
     ['milestoneDatesForProjects', 'getProjectsMilestoneDates', [['p1']]],
+    ['listCalendarPhases', 'listCalendarPhases', [{ from: '2026-06-01', to: '2026-07-06' }]],
     ['create', 'createMilestone', [{ name: 'M1' }, 'p1']],
     ['update', 'updateMilestone', ['m1', { name: 'M2' }]],
     ['delete', 'deleteMilestone', ['m1']],

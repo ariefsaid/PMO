@@ -581,3 +581,35 @@ test('e2e-local pass-through runs both lanes when its arguments match tests', ()
     assert.match(ran, /--project=serial/);
   });
 });
+
+// #3375: `supabase functions serve` watches the repository and restarts its runtime on every file written there, so a spec that
+// called a function right after the browser sign-ins got 503. Stubs stand in for the CLI, Docker and the health check.
+const spawnServed = (dir, env = {}) => {
+  for (const [name, body] of [['supabase', 'exec sleep 30'], ['docker', 'exit 0'], ['curl', 'exit 0']]) {
+    fs.writeFileSync(path.join(dir, name), `#!/usr/bin/env bash\n${body}\n`, { mode: 0o755 });
+  }
+  const show = 'echo "dir=${E2E_AUTH_DIR:-}"; if [ -d "${E2E_AUTH_DIR:-}" ]; then echo present; fi';
+  return spawnSync('bash', [path.join(SCRIPTS, 'serve-functions.sh'), '--', 'bash', '-c', show], {
+    cwd: path.dirname(SCRIPTS),
+    env: { ...process.env, E2E_AUTH_DIR: '', ...env, PATH: `${dir}:${process.env.PATH}` },
+    encoding: 'utf8',
+  });
+};
+
+test('serve-functions keeps captured sign-ins outside the watched repository and removes them on exit', () => {
+  withTemp('pmo-served-', (dir) => {
+    const { stdout, stderr } = spawnServed(dir);
+    const authDir = /^dir=(.*)$/m.exec(stdout)?.[1];
+    assert.ok(authDir, `E2E_AUTH_DIR must reach the wrapped command; stdout=${stdout} stderr=${stderr}`);
+    assert.ok(path.relative(path.dirname(SCRIPTS), authDir).startsWith('..'), `${authDir} is inside the repository`);
+    assert.match(stdout, /^present$/m);
+    assert.ok(!fs.existsSync(authDir), 'the captured sign-ins must not outlive the run');
+  });
+});
+
+test('serve-functions uses and keeps a sign-in directory the caller chose', () => {
+  withTemp('pmo-served-chosen-', (dir) => {
+    assert.match(spawnServed(dir, { E2E_AUTH_DIR: dir }).stdout, new RegExp(`^dir=${dir}$`, 'm'));
+    assert.ok(fs.existsSync(dir));
+  });
+});

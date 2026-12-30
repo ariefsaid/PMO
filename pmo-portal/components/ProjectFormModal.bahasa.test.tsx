@@ -28,7 +28,7 @@ vi.mock('@/src/hooks/useOrgTaxDefault', async (orig) => {
   return { ...actual, useOrgTaxDefault: () => undefined };
 });
 // No QueryClient in this harness; the currency adornment reads the org currency (#694).
-vi.mock('@/src/hooks/useOrgCurrency', () => ({ useOrgCurrency: () => 'USD' }));
+vi.mock('@/src/hooks/useOrgFxContext', () => ({ useOrgFxContext: () => ({ data: { currency: 'USD', timezone: 'UTC' } }) }));
 vi.mock('@/src/hooks/useCompanies', () => ({
   useCompanyOptions: () => ({ data: [{ id: 'c9', name: 'Asset Owner', type: 'Client' }], isError: false }),
 }));
@@ -111,7 +111,7 @@ describe('ProjectFormModal in Bahasa (#693 F-2)', () => {
 
   it('#693: the edit-header form renders in Bahasa', () => {
     renderForm('editHeader');
-    expect(screen.getByRole('dialog', { name: 'Edit proyek' })).toBeInTheDocument();
+    expect(screen.getByRole('dialog', { name: 'Ubah proyek' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Simpan proyek' })).toBeInTheDocument();
     expect(screen.getByLabelText('Kode Proyek Klien')).toBeInTheDocument();
     expect(screen.getByText('Kode opsional yang digunakan organisasi Anda untuk proyek klien ini.')).toBeInTheDocument();

@@ -20,6 +20,9 @@ export function fieldLabels(t: TFunction): Record<string, string> {
     tax_rate: t('history.field.tax_rate', 'Tax rate'),
     start_date: t('history.field.start_date', 'Start date'),
     end_date: t('history.field.end_date', 'End date'),
+    baseline_start: t('project:projectDetail.baseline.startColumn', 'Baseline start'),
+    baseline_end: t('project:projectDetail.baseline.endColumn', 'Baseline end'),
+    percent_complete: t('project:projectDetail.baseline.percentComplete', 'Percent complete'),
     contract_date: t('history.field.contract_date', 'Contract date'),
     archived_at: t('history.field.archived_at', 'Archived'),
     customer_contract_ref: t('projectDetail.rail.customerPoRef', 'Customer PO ref'),
@@ -136,7 +139,7 @@ export function filterLabels(t: TFunction): Record<string, string> {
     all: t('history.filter.all', 'All'),
     project: t('history.filter.project', 'Project'),
     budget: t('projectDetail.tabs.budget', 'Budget'),
-    workOrders: t('projectDetail.tabs.workOrders', 'Work orders'),
+    workOrders: t('projectDetail.tabs.workOrders', 'Work order'),
     procurement: t('projectDetail.tabs.procurement', 'Procurement'),
     tasks: t('projectDetail.tabs.tasks', 'Tasks'),
   };

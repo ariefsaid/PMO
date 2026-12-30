@@ -16,8 +16,7 @@ import { Button } from '@/src/components/blocks/ActionButton';
 import { Icon } from '@/src/components/blocks/Icon';
 import { useToast } from '@/src/components/blocks/Toast';
 import { StatusPill } from '@/src/components/blocks/StatusPill';
-import { ListState } from '@/src/components/blocks/ListState';
-import { BackBar } from '@/src/components/shell';
+import { RecordPageState } from '@/src/components/templates/RecordPageState';
 import { usePermission } from '@/src/auth/usePermission';
 import { can } from '@/src/auth/policy';
 import { isLightAccount } from '@/src/auth/lightAccount';
@@ -89,48 +88,13 @@ const IncidentDetail: React.FC = () => {
 
   const goBack = () => navigate('/incidents');
 
-  // ── Loading ───────────────────────────────────────────────────────────────
-  if (query.isPending) {
-    return (
-      <>
-        <BackBar label={t('title', 'Incidents')} phoneOnly onBack={goBack} />
-        <div data-testid="incident-loading">
-          <ListState variant="loading" shape="detail" rows={5} />
-        </div>
-      </>
-    );
-  }
-
-  // ── Error (a genuine transient failure — offer Retry) ─────────────────────
-  if (query.isError) {
-    return (
-      <>
-        <BackBar label={t('title', 'Incidents')} phoneOnly onBack={goBack} />
-        <ListState
-          variant="error"
-          title={t('detail.errorTitle', 'Incident could not be loaded.')}
-          sub={t('detail.errorSub', 'Something went wrong fetching the incident report.')}
-          onRetry={() => query.refetch()}
-        />
-      </>
-    );
-  }
-
-  // ── Not found / no access — a calm empty state (RLS scoped it out, or a bad id) ──
+  // Loading, a failed read, or a record that is absent or not visible to this person.
   const incident = query.data;
-  if (!incident) {
+  if (query.isPending || query.isError || !incident) {
     return (
-      <>
-        <BackBar label={t('title', 'Incidents')} phoneOnly onBack={goBack} />
-        <div data-testid="incident-not-found">
-          <ListState
-            variant="empty"
-            icon="alert"
-            title={t('detail.notFoundTitle', 'Incident not found')}
-            sub={t('detail.notFoundSub', "This incident either doesn't exist or isn't visible to you. Return to the register to find it.")}
-          />
-        </div>
-      </>
+      <RecordPageState read={query} backLabel={t('title', 'Incidents')} onBack={goBack} testId="incident"
+        error={{ title: t('detail.errorTitle', 'Incident could not be loaded.'), sub: t('detail.errorSub', 'Something went wrong fetching the incident report.') }}
+        notFound={{ icon: 'alert', title: t('detail.notFoundTitle', 'Incident not found'), sub: t('detail.notFoundSub', "This incident either doesn't exist or isn't visible to you. Return to the register to find it.") }} />
     );
   }
 

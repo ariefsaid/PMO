@@ -243,6 +243,8 @@ export const EntityFormModal: React.FC<EntityFormModalProps> = ({
     return false;
   }, []);
 
+  const firstInvalidField = useCallback(() => popupRef.current?.querySelector<HTMLElement>('form [aria-invalid="true"]') ?? null, []);
+
   // AC-A11Y-FORM-001: move focus to the first invalid field ONLY for a SUBMIT-surfaced
   // summary. `submitSeq` is bumped in the form's submit handler and the validation state
   // lands in the same React batch, so the first render after a submit is the one that
@@ -251,10 +253,10 @@ export const EntityFormModal: React.FC<EntityFormModalProps> = ({
   useEffect(() => {
     if (submitSeq === handledSubmitSeq.current) return;
     handledSubmitSeq.current = submitSeq;
-    if (hasSummary && errorSummary) {
-      document.getElementById(errorSummary[0].fieldId)?.focus();
-    }
-  }, [submitSeq, hasSummary, errorSummary]);
+    const named = hasSummary && errorSummary ? document.getElementById(errorSummary[0].fieldId) : null;
+    // #3570: a form that only marks its fields gets the same move. A save on its way was not refused.
+    (named ?? (loading ? null : firstInvalidField()))?.focus();
+  }, [submitSeq, hasSummary, errorSummary, loading, firstInvalidField]);
 
   // Wrap the consumer's submit: open a new focus generation and retire the previous
   // save failure (the user is retrying — the old outcome is no longer the current one).
@@ -273,15 +275,16 @@ export const EntityFormModal: React.FC<EntityFormModalProps> = ({
   // AC-ERR-001: a rejected save becomes persistent in-dialog evidence, and takes focus
   // back off <body> into the dialog. The region itself is the focus target (not the
   // submit button): it is what the user needs to read, and focusing a button risks an
-  // accidental re-submit on the next Enter/Space.
+  // accidental re-submit on the next Enter/Space. When the refusal marked a field, focus goes to
+  // that field (#3570); the region is an alert, so its reason is read out either way.
   useEffect(() => {
     if (!submitError) return;
     setVisibleSaveError(submitError);
   }, [submitError]);
 
   useEffect(() => {
-    if (visibleSaveError) saveErrorRef.current?.focus();
-  }, [visibleSaveError]);
+    if (visibleSaveError) (firstInvalidField() ?? saveErrorRef.current)?.focus();
+  }, [visibleSaveError, firstInvalidField]);
 
   return (
     <>

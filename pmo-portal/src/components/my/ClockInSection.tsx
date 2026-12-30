@@ -6,7 +6,7 @@ import { FieldError } from '@/src/components/blocks/form';
 import { Button } from '@/src/components/blocks/ActionButton';
 import { useToast } from '@/src/components/blocks/Toast';
 import type { MyHomeCheckIn, MyHomeWorkOrder } from '@/src/lib/repositories/myHome';
-import { useMyAbsence } from '@/src/hooks/useMyHome';
+import { useMyAbsence, useWithdrawAbsence } from '@/src/hooks/useMyHome';
 import { useBuiltInRoleName } from '@/src/hooks/useOrgRoleNames';
 import {
   clearResumeGuard, documentAllowsCamera, documentAllowsGeolocation, hardNavigateForGeolocation,
@@ -30,7 +30,7 @@ type Seen = MyHomeCheckIn & { distance_m?: number | null };
  * `phone_check_in` RPC, which decides inside / outside. A work order with no area asks for no position.
  *
  * #3238: a day holds a clock-in or an absence report. A person who reported not coming in today gets no Clock in, and the card
- * says why. The database refuses the second of the two as well.
+ * says why. The database refuses the second of the two as well. The person can withdraw the report there; Clock in is then offered.
  */
 export const ClockInSection: React.FC<{
   today: string; workOrders: MyHomeWorkOrder[];
@@ -128,9 +128,12 @@ export const ClockInSection: React.FC<{
                   <p className="text-control text-muted-foreground">{[wo.project_name, wo.crew_name].filter(Boolean).join(' \u00B7 ')}</p>
                 </div>
                 {reportedAbsent && (
-                  <StateRow data-testid="clock-in-absent" icon={<InfoIcon className="size-5 text-muted-foreground" aria-hidden="true" />}
-                    title={t('myHome:clockIn.reportedAbsentTitle', 'You reported not coming in today')}
-                    sub={t('myHome:clockIn.reportedAbsentSub', 'Ask your foreman to record your attendance if you do come.')} />
+                  <>
+                    <StateRow data-testid="clock-in-absent" icon={<InfoIcon className="size-5 text-muted-foreground" aria-hidden="true" />}
+                      title={t('myHome:clockIn.reportedAbsentTitle', 'You reported not coming in today')}
+                      sub={t('myHome:clockIn.reportedAbsentSub', 'Ask your foreman to record your attendance if you do come.')} />
+                    {wo.my_worker_id && <WithdrawAbsence />}
+                  </>
                 )}
                 {!reportedAbsent && c && stateRow(c, wo)}
                 {!wo.my_worker_id && (
@@ -167,3 +170,17 @@ const StateRow: React.FC<{ icon: React.ReactNode; title: string; sub: string; 'd
     <span className="min-w-0"><b className="block font-semibold">{title}</b>{sub && <small className="block text-sm text-muted-foreground">{sub}</small>}</span>
   </div>
 );
+
+/** Takes back the person's own absence report for today. The people who were told about the report are told that it is withdrawn. */
+const WithdrawAbsence: React.FC = () => {
+  const { t } = useTranslation('myHome');
+  const withdraw = useWithdrawAbsence();
+  return (
+    <>
+      <Button variant="outline" className="min-h-12 w-full text-base" loading={withdraw.isPending} onClick={() => withdraw.mutate()}>
+        {t('myHome:clockIn.withdrawAbsence', 'Withdraw my report')}
+      </Button>
+      {withdraw.isError && <FieldError>{t('myHome:absent.error', 'Could not send. Check your connection and try again.')}</FieldError>}
+    </>
+  );
+};

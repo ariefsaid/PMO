@@ -4,11 +4,13 @@ import {
   buildDecisionQueueItems,
   compareDecisionQueueItems,
   formatWeekLabel,
+  groupDecisionQueuePage,
   paginateDecisionQueueItems,
   type DecisionQueueItem,
 } from './decisionQueueItems';
 import type { MaterialRequestHeaderRow } from '@/src/lib/repositories/materialRequests';
 import type { ApprovalPopulationEntry, ApprovalScope } from '@/src/lib/selectors/approvals';
+import { formatCurrency } from '@/src/lib/format';
 import { WAITING_KINDS, WAITING_KIND_META } from '@/src/lib/approvals/waitingKinds';
 
 const t = (_key: string, fallback: string, options?: Record<string, unknown>) =>
@@ -264,6 +266,24 @@ describe('decisionQueueItems — unified mapping, ordering, search, and paginati
     }
   });
 
+  it.each([
+    ['a fractional amount', 1234.56, 'USD', '$1,234.56'],
+    ['a whole amount', 450, 'USD', '$450.00'],
+    ['a true zero', 0, 'USD', '$0.00'],
+    ['a missing amount', null, 'USD', null],
+    ['an unusable currency', 450, '', null],
+  ])('#3568 an expense claim row shows %s as the claim record does', (_case, amount, currency, label) => {
+    const [item] = buildDecisionQueueItems({
+      entries: [{
+        key: 'expense:e1', kind: 'expense', createdAt: '2026-11-20T08:00:00Z',
+        row: { claim: { id: 'e1', title: 'Taxi', amount, currency }, route: null },
+      }] as unknown as ApprovalPopulationEntry[],
+      scope: 'all', allowedKinds: allAllowed, search: '', scopeLabels, t, now: NOW,
+    });
+    expect(item.amountLabel).toBe(label);
+    if (label) expect(item.amountLabel).toBe(formatCurrency(Number(amount), currency, { precision: 'minor' }));
+  });
+
   it('filters by scope, allowedKinds, excludeKinds, and search query', () => {
     const entries: ApprovalPopulationEntry[] = [
       {
@@ -465,7 +485,8 @@ describe('decisionQueueItems — unified mapping, ordering, search, and paginati
         createdAt: '2026-11-22',
         row: {
           id: 'ts-fmt', user_id: 'u2', week_start_date: '2026-11-22', status: 'Submitted',
-          owner: null, entries: [{ id: 'e1', hours: 12.5, project: { name: 'Apollo' } }],
+          // These add up to 4.029999999999999 in floating point (#3375).
+          owner: null, entries: [4.01, 0.01, 0.01].map((hours, i) => ({ id: `e${i}`, hours, project: { name: 'Apollo' } })),
         },
       },
     ];
@@ -495,7 +516,7 @@ describe('decisionQueueItems — unified mapping, ordering, search, and paginati
     expect(leave.title).toContain('2027');
 
     const ts = items.find((i) => i.key === 'timesheets:ts-fmt')!;
-    expect(ts.amountLabel).toBe('12.5 hours');
+    expect(ts.amountLabel).toBe('4.03 hours');
   });
 
   it('writes an ISO day inside a database-listed title as a plain date', () => {
@@ -504,5 +525,62 @@ describe('decisionQueueItems — unified mapping, ordering, search, and paginati
       scope: 'all', allowedKinds: allAllowed, search: '', scopeLabels, t, now: NOW, materialHeadersById: new Map(),
     });
     expect(items[0].title).toBe('WO-1 · Piling · 20 Dec 2026');
+  });
+});
+
+describe('#3863 — the invoice row names its work order and its author', () => {
+  const entry = (extra: Record<string, unknown> = {}): ApprovalPopulationEntry => ({
+    key: 'invoice:i9', kind: 'invoice', createdAt: '2026-11-20T08:00:00Z',
+    row: {
+      id: 'i9', customer_name: 'Client One', project_id: 'proj-b', reference_number: '4500012345', amount: 100, currency: 'USD',
+      author_user_id: 'u2', author_user_ids: ['u1', 'u2'], work_order_id: 'wo-1', created_at: '2026-11-20T08:00:00Z', ...extra,
+    },
+  });
+  const build = (row: ApprovalPopulationEntry, extra: Record<string, unknown> = {}, search = '') => buildDecisionQueueItems({
+    entries: [row], scope: 'all', allowedKinds: allAllowed, search, scopeLabels, t, now: NOW,
+    invoiceProjectNames: new Map([['proj-b', 'Warehouse B']]), ...extra,
+  });
+  const names = new Map<string, string | null>([['u1', 'Sinta Wibowo'], ['u2', 'Agus Pratama']]);
+  const orders = new Map([['wo-1', 'WO-0042']]);
+  const both = { invoiceAuthorNames: names, invoiceWorkOrderNumbers: orders };
+
+  it('takes the work order number as code and the author names as requester, with the project as its own fact', () => {
+    const [item] = build(entry(), both);
+    expect(item).toMatchObject({ title: 'Client One', code: 'WO-0042', requester: 'Sinta Wibowo, Agus Pratama', projectName: 'Warehouse B' });
+  });
+
+  it('is found by the work order number, an author and still by the customer PO', () => {
+    for (const query of ['WO-0042', 'Agus', '4500012345']) expect(build(entry(), both, query)).toHaveLength(1);
+    expect(build(entry(), both, 'WO-9999')).toHaveLength(0);
+  });
+
+  it('keeps today’s code for an invoice with no work order, or one whose order the reader cannot see', () => {
+    expect(build(entry({ work_order_id: null }), both)[0].code).toBe('4500012345');
+    expect(build(entry({ work_order_id: 'wo-hidden' }), both)[0].code).toBe('4500012345');
+    expect(build(entry({ work_order_id: null, pmo_number: 'INV-7' }), both)[0].code).toBe('INV-7');
+  });
+
+  it('keeps the project name until the author names arrive, and marks an author that was not found as empty', () => {
+    expect(build(entry(), { invoiceAuthorNames: new Map() })[0].requester).toBe('Warehouse B');
+    expect(build(entry(), { invoiceAuthorNames: new Map([['u1', null], ['u2', null]]) })[0]).toMatchObject({ requester: '—', projectName: 'Warehouse B' });
+    expect(build(entry({ author_user_id: null, author_user_ids: [] }), both)[0].requester).toBe('—');
+    expect(build(entry(), { invoiceAuthorNames: new Map([['u1', null], ['u2', 'Agus Pratama']]) })[0].requester).toBe('Agus Pratama');
+  });
+});
+
+describe('groupDecisionQueuePage', () => {
+  const make = (id: string, urgency: DecisionQueueItem['urgency'], own = false) => ({ key: id, urgency, own }) as DecisionQueueItem;
+  const all = [make('a', 'overdue'), make('b', 'overdue'), make('c', 'overdue'), make('d', 'today'), make('e', 'later'), make('mine', 'later', true)];
+  const shape = (from: number, to: number) => groupDecisionQueuePage(all.slice(from, to), all).map((g) => [g.urgency, g.items.map((i) => i.key).join(''), g.total, g.continued]);
+
+  it('cuts the list at each change of urgency, keeps the order and counts the whole list', () => {
+    expect(shape(0, 5)).toEqual([['overdue', 'abc', 3, false], ['today', 'd', 1, false], ['later', 'e', 1, false]]);
+  });
+  it('says when a page starts inside a group', () => {
+    expect(shape(2, 4)).toEqual([['overdue', 'c', 3, true], ['today', 'd', 1, false]]);
+    expect(shape(3, 5)[0]).toEqual(['today', 'd', 1, false]);
+  });
+  it('puts the person’s own claims after the groups, under no line and in no count', () => {
+    expect(shape(4, 6)).toEqual([['later', 'e', 1, false], [null, 'mine', 0, false]]);
   });
 });

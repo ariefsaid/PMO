@@ -41,7 +41,7 @@ describe('reservation refusals (RSV_*)', () => {
   it.each(['en', 'id'] as const)('every code has a sentence in %s that is not a code or a key', async (lng) => {
     const t = await appT(lng);
     for (const code of codes) {
-      const { headline, detail, known } = refusalText({ message: `${code}: Only 40 is free here` }, t as never);
+      const { headline, detail, known } = refusalText({ message: `${code}: x`, details: '{"n":"40"}' }, t as never);
       expect(known, code).toBe(true);
       expect(headline, code).not.toMatch(/RSV_|refusals:|_figures/);
       expect(headline.trim(), code).not.toBe('');
@@ -50,7 +50,7 @@ describe('reservation refusals (RSV_*)', () => {
   });
 
   it('the over-free refusal names the free quantity', async () => {
-    expect(refusalText({ message: 'RSV_EXCEEDS_FREE: Only 40 is free at this location' }, (await appT('en')) as never).headline).toBe('Only 40 is free at this location.');
-    expect(refusalText({ message: 'RSV_EXCEEDS_FREE: Only 40 is free at this location' }, (await appT('id')) as never).headline).toBe('Hanya 40 yang bebas di lokasi ini.');
+    expect(refusalText({ message: 'RSV_EXCEEDS_FREE: x', details: '{"n":"40"}' }, (await appT('en')) as never).headline).toBe('Only 40 is free at this location.');
+    expect(refusalText({ message: 'RSV_EXCEEDS_FREE: x', details: '{"n":"40"}' }, (await appT('id')) as never).headline).toBe('Hanya 40 yang bebas di lokasi ini.');
   });
 });

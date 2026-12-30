@@ -10,6 +10,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useAfterFirstData } from '@/src/components/shell/afterFirstDataContext';
 import { FigureScope, FigureHiddenLine } from '@/src/components/blocks/figures';
 import { useUrlFilters } from '@/src/hooks/useUrlFilters';
+import { useOpenParam } from '@/src/hooks/useOpenParam';
 import { ListPage } from '@/src/components/templates/ListPage';
 import { Button } from '@/src/components/blocks/ActionButton';
 import { Icon } from '@/src/components/blocks/Icon';
@@ -31,7 +32,7 @@ import { useLocation, useNavigate } from 'react-router';
 import { useEffectiveRole } from '@/src/auth/impersonation';
 import { useAuth } from '@/src/auth/useAuth';
 import { useBuiltInRoleKey, usePermission } from '@/src/auth/usePermission';
-import { listsOwnProjectsOnly } from '@/src/auth/policy';
+import { isDeliveryRole, listsOwnProjectsOnly } from '@/src/auth/policy';
 import { useProcurements, useProjectProcurements } from '@/src/hooks/useProcurements';
 import { procurementsKey } from '@/src/hooks/approvalsQueryKeys';
 import { canShowProcurementHeadline, orphanTabRoles, procurementHeadlineKey } from '@/src/lib/procurement/procurementHeadline';
@@ -160,6 +161,9 @@ export interface ProcurementPageProps {
   onCountChange?: (count: number | null) => void;
 }
 
+/** Offered after people had stored a column choice: hidden for them until they turn it on. */
+const ADDED_COLUMNS = ['category'] as const;
+
 type ProcurementGroupBy = 'next' | 'status' | 'category' | 'owner';
 
 // The next-step groups, in the order a reader works them: what waits on a decision first, what is done last.
@@ -192,7 +196,7 @@ export const ProcurementPage: React.FC<ProcurementPageProps> = ({ projectId: fix
     }
   }, [fixedProjectId, location.search, navigate]);
 
-  const isEngineer = realRole === 'Engineer';
+  const isEngineer = isDeliveryRole(realRole);
   // The read policy already limits an equipment officer to their own requests and rental purchases, so the list shows what it returned.
   const readsRentals = isEngineer && currentUser?.built_in_role === 'equipment_officer';
   const ownRequestsOnly = isEngineer && !readsRentals;
@@ -325,7 +329,7 @@ export const ProcurementPage: React.FC<ProcurementPageProps> = ({ projectId: fix
   const search = urlFilters.values.q;
   // The typed text stays local and reaches the address after a pause, so the list is filtered once for the word, not once for each letter.
   const [typedSearch, setTypedSearch] = useUrlSearchInput(search, (q) => updateQuery({ q }));
-  const { openRecord } = useListReturn({ list: 'procurement', contentReady: !isPending && !isError });
+  useListReturn({ list: 'procurement', contentReady: !isPending && !isError });
 
   // L12: unpaid totals read each procurement's linked accounting documents, as the record does (Engineers see no money).
   // Older cached rows have no embedded document list. Never treat missing evidence as zero.
@@ -457,10 +461,12 @@ export const ProcurementPage: React.FC<ProcurementPageProps> = ({ projectId: fix
     return <GroupHeader label={label} tone={meta?.tone} hint={meta ? t(meta.hintKey, meta.hintFallback) : undefined} count={procurementGroupCounts.get(label) ?? 0} />;
   }, [groupByValue, procurementGroupCounts, t]);
 
-  const onOpen = useCallback((row: ProcurementWithRefs) => {
+  // #2054: a Board card and a Grouped row open the drawer the table rows open, over the list. Back closes it.
+  const [openId, setOpenId] = useOpenParam();
+  const onOpenCard = useCallback((row: ProcurementWithRefs) => {
     trackProcurementDetailOpened('/procurement/:procurementId', 'card');
-    openRecord(`/procurement/${row.id}`);
-  }, [openRecord]);
+    setOpenId(row.id);
+  }, [setOpenId]);
 
   // The list itself renders through ProcurementBlock (which owns the table's columns); this module owns the
   // page's description of the collection — the export's columns, the chips' fields and the view switch.
@@ -641,13 +647,15 @@ export const ProcurementPage: React.FC<ProcurementPageProps> = ({ projectId: fix
   // The column menu lists the table's columns; the block keeps the cells and hides what the menu says.
   const chooserColumns = useMemo<Column<ProcurementWithRefs>[]>(() => [
     { key: 'procurement', header: t('column.procurement', 'Procurement'), kind: 'text', rowHeader: true, cell: () => null },
-    { key: 'project', header: t('column.project', 'Project'), kind: 'text', cell: () => null },
-    { key: 'owner', header: t('filter.raisedBy', 'Raised by'), kind: 'text', cell: () => null },
+    // The purchase cell names the project and category, so their columns start hidden (#2134).
+    { key: 'project', header: t('column.project', 'Project'), kind: 'text', defaultHidden: true, cell: () => null },
+    { key: 'category', header: tProcurement('projectDetail.procurement.table.category', 'Category'), kind: 'text', defaultHidden: true, cell: () => null },
     ...(maySeePrices ? [{ key: 'value', header: t('column.value', 'Value'), kind: 'money' as const, cell: () => null }] : []),
     { key: 'stage', header: t('filter.status', 'Status'), kind: 'text', cell: () => null },
     { key: 'next-step', header: t('column.nextStep', 'Next step'), kind: 'text', cell: () => null },
-  ], [maySeePrices, t]);
-  const columnVisibility = useColumnVisibility('procurement-list', chooserColumns, userId ?? undefined);
+    { key: 'owner', header: t('filter.raisedBy', 'Raised by'), kind: 'text', cell: () => null },
+  ], [maySeePrices, t, tProcurement]);
+  const columnVisibility = useColumnVisibility('procurement-list', chooserColumns, userId ?? undefined, ADDED_COLUMNS);
   const tabs: Array<{ key: ProcurementTab; label: string; count?: number; money: string }> = useMemo(() => [
     { key: 'needs-you', label: t('tab.needsYou', 'Needs you'), count: data === undefined || !linkedReady ? scopedQuery.first?.needsYouTotal : needsYouRows.length, money: maySeePrices && linkedReady ? needsYouMoney : '' },
     { key: 'all', label: t('tab.all', 'All'), count: data === undefined || !linkedReady ? scopedQuery.first?.total : all.length, money: '' },
@@ -655,7 +663,9 @@ export const ProcurementPage: React.FC<ProcurementPageProps> = ({ projectId: fix
   ], [scopedQuery.first, all.length, canSeeOrphans, data, linkedReady, maySeePrices, needsYouMoney, needsYouRows.length, orphanMoney, orphanQuery.data, orphanRows.length, t]);
 
   const showCards = showFigureCards || new URLSearchParams(location.search).get('cards') === '1';
-  const hasStageBand = tab !== 'orphans' && ready && currentView === 'table' && tabRows.length > 0;
+  // Needs you starts with its rows (#2134): its table has no stage band and no company figures above it.
+  const queueTable = tab === 'needs-you' && currentView === 'table';
+  const hasStageBand = tab !== 'orphans' && !queueTable && ready && currentView === 'table' && tabRows.length > 0;
   const extraCards = showCards ? <ListFigureBand className="contents!" items={figureCards.map((card, index) => ({
     key: card.testId ?? index, label: card.label, value: card.value, valueClassName: 'whitespace-normal! break-words',
     sub: <>{card.count}{card.count && card.caption ? ' · ' : null}{card.caption}</>,
@@ -744,7 +754,7 @@ export const ProcurementPage: React.FC<ProcurementPageProps> = ({ projectId: fix
         options: tabs.map(({ key, label, count, money }) => ({ value: key, label, count, detail: money || undefined })),
       }}
       summaryPortal={hasStageBand}
-      summary={tab !== 'orphans' && ready && showCards && !hasStageBand ? <ListFigureBandComposition>{extraCards}{positionFigures}</ListFigureBandComposition> : undefined}
+      summary={tab !== 'orphans' && ready && showCards && !hasStageBand && !queueTable ? <ListFigureBandComposition>{extraCards}{positionFigures}</ListFigureBandComposition> : undefined}
       summaryFlush
       columnsConfig={!fixedProjectId && tab !== 'orphans' && ready ? { ...columnVisibility.columnsConfig, hidden: currentView !== 'table' } : undefined}
       groupConfig={tab !== 'orphans' && ready ? {
@@ -811,12 +821,19 @@ export const ProcurementPage: React.FC<ProcurementPageProps> = ({ projectId: fix
 
           {ready && tab !== 'orphans' && currentView !== 'table' && !maySeePrices && <WithheldPrice />}
 
+          {(partialPage || (ready && tab !== 'orphans' && tabRows.length > 0)) && <h2 className="sr-only">{t('headings.list', 'Procurement list')}</h2>}
+
           {ready && tab !== 'orphans' && filtered.length > 0 && currentView === 'board' && (
-            <ProcurementBoard procurements={filtered} onOpen={onOpen} viewerRole={realRole as ProcurementListRole} needsYouReasons={currentNeedsReasons} homeCurrency={home} />
+            <ProcurementBoard procurements={filtered} onOpen={onOpenCard} selectedId={openId ?? undefined} viewerRole={realRole as ProcurementListRole} needsYouReasons={currentNeedsReasons} homeCurrency={home} />
           )}
 
           {ready && tab !== 'orphans' && filtered.length > 0 && currentView === 'grouped' && (
-            <ProcurementGroupedView rows={filtered} role={realRole as ProcurementListRole} reasonText={reasonText} />
+            <ProcurementGroupedView rows={filtered} role={realRole as ProcurementListRole} reasonText={reasonText} onOpen={setOpenId} openId={openId} />
+          )}
+
+          {/* Every row the person may list, not the filtered ones: a shared ?open= link opens a purchase the filter hides. */}
+          {ready && tab !== 'orphans' && currentView !== 'table' && all.length > 0 && (
+            <ProcurementBlock drawerOnly projectId={fixedProjectId} providedRows={all} providedMayOrder={scopedPurchaseRead ? mayOrder : undefined} />
           )}
 
           {(partialPage || (ready && tab !== 'orphans' && tabRows.length > 0 && currentView === 'table')) && (
@@ -833,7 +850,9 @@ export const ProcurementPage: React.FC<ProcurementPageProps> = ({ projectId: fix
               groupHeader={ready && groupByValue !== 'none' && maySeePrices ? groupTotal : undefined}
               showCreate={false}
               hiddenColumns={fixedProjectId ? undefined : columnVisibility.hiddenColumns}
-              summaryExtra={<>{extraCards}{positionFigures}</>}
+              summaryExtra={queueTable ? undefined : <>{extraCards}{positionFigures}</>}
+              showStageBand={!queueTable}
+              waitingReasons={reasonText}
               filtersOutside
               onClearFilters={clearFilters}
             />

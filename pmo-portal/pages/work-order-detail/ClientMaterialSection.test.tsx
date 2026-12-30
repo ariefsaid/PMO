@@ -241,6 +241,50 @@ describe('ClientMaterialSection', () => {
     expect((h.mutations as { schedulePickup: { mutateAsync: ReturnType<typeof vi.fn> } }).schedulePickup.mutateAsync).toHaveBeenCalledWith(expect.objectContaining({ requisitionId: 'r1', workOrderNumber: 'WO-42', date: '2026-12-20', assigneeId: 'u-keeper' }));
   });
 
+  const schedule = async () => {
+    h.searchStorekeepers.mockResolvedValue({ rows: [{ id: 'u-keeper', full_name: 'Dewi', email: null }], hasMore: false });
+    renderIt();
+    await userEvent.click(screen.getByRole('button', { name: 'Schedule pickup' }));
+    const dialog = await screen.findByRole('dialog');
+    await userEvent.type(within(dialog).getByLabelText(/Pickup date/), '2026-12-20');
+    await userEvent.tab();
+    await userEvent.click(within(dialog).getByRole('combobox', { name: 'Storekeeper' }));
+    await userEvent.click(await screen.findByRole('option', { name: 'Dewi' }));
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Schedule pickup' }));
+    return (h.mutations as { schedulePickup: { mutateAsync: ReturnType<typeof vi.fn> } }).schedulePickup.mutateAsync.mock.calls[0][0] as Record<string, unknown>;
+  };
+  const TWO_ITEMS = { ...HAND, lines: [LINE,
+    { ...LINE, id: 'l2', itemId: 'i2', itemCode: 'STL', itemName: 'Steel bar', unit: 'PCS', takeoffQuantity: '12', requestedQuantity: '12' },
+    { ...LINE, id: 'l3', itemId: 'i3', itemCode: 'PNT', itemName: 'Paint', unit: 'L', takeoffQuantity: '50', requestedQuantity: '50' },
+  ], pickups: [...HAND.pickups, { ...HAND.pickups[0], id: 'p3', lineId: 'l3', quantity: '50' }] };
+
+  it('#3853 the pickup task names the request and the work order, links to it, and lists what is still to collect', async () => {
+    h.query = ok({ ...TWO_ITEMS, requisitions: [{ ...REQ, createdBy: 'u-pm' }] });
+    const sent = await schedule();
+    expect(sent).toMatchObject({ taskName: 'Collect client material CSR-1 · WO-42', workOrderId: 'w' });
+    // 100 asked less 50 collected; 12 asked, none collected; the paint is collected in full, so nothing is left to fetch.
+    expect(sent.description).toBe('Collect 50 BAG Cement (CEM)\nCollect 12 PCS Steel bar (STL)');
+  });
+
+  it('#3853 a person who may not link a task to a work order still schedules, with the same name and items', async () => {
+    h.role = 'Engineer'; h.realRole = 'Engineer'; h.userId = 'u-eng';
+    h.query = ok(TWO_ITEMS);
+    const sent = await schedule();
+    expect(sent.workOrderId).toBeUndefined();
+    expect(sent).toMatchObject({ taskName: 'Collect client material CSR-1 · WO-42', description: 'Collect 50 BAG Cement (CEM)\nCollect 12 PCS Steel bar (STL)' });
+  });
+
+  it('#3853 the request named by the link is marked and brought into view, the others are not', () => {
+    h.query = ok({ ...HAND, requisitions: [REQ, { ...REQ, id: 'r2', number: 'CSR-2' }] });
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(<ClientMaterialSection workOrderId="w" workOrderNumber="WO-42" projectId="p1" workOrderStatus="Issued" markedRequisitionId="r2" />,
+      { wrapper: ({ children }) => <QueryClientProvider client={client}>{children}</QueryClientProvider> });
+    expect(screen.getByTestId('csr-CSR-2')).toHaveAttribute('aria-current', 'true');
+    expect(screen.getByTestId('csr-CSR-2')).toHaveFocus();
+    expect(screen.getByTestId('csr-CSR-1')).not.toHaveAttribute('aria-current');
+    expect(screen.getByRole('heading', { name: 'Client material' })).toHaveAttribute('id', 'wo-material-client');
+  });
+
   it('shows further storekeepers and keeps the chosen name during a different search', async () => {
     h.role = 'Engineer'; h.realRole = 'Engineer'; h.userId = 'u-eng';
     const first = Array.from({ length: 25 }, (_, i) => ({ id: `u-${i}`, full_name: `Keeper ${i}`, email: null }));
@@ -387,6 +431,13 @@ describe('ClientMaterialSection', () => {
     expect(refetch).toHaveBeenCalled();
   });
 
+  it('#3845 says the role does not see it, with no Retry, when the read is refused', () => {
+    h.query = { data: undefined, isPending: false, isError: true, error: { code: '42501' }, refetch: vi.fn() };
+    renderIt();
+    expect(screen.getByRole('status')).toHaveTextContent(/^Your role does not see .+\. Ask an admin for access\.$/);
+    expect(screen.queryByRole('button', { name: /retry|try again/i })).toBeNull();
+  });
+
   it('FR-CSR-021 a Project Manager records reservations and releases; an Engineer who does not keep the location sees neither, nor a pickup', () => {
     renderIt();
     expect(screen.getByRole('button', { name: 'Record reservation' })).toBeTruthy();
@@ -466,7 +517,7 @@ describe('ClientMaterialSection', () => {
 
   it('a refused write from the database reaches the dialog in plain words', async () => {
     const m = h.mutations as { recordRelease: { mutateAsync: ReturnType<typeof vi.fn> } };
-    m.recordRelease.mutateAsync.mockRejectedValue(Object.assign(new Error('CSR_RELEASE_BELOW_COLLECTED: a release of 5 would take reserved below the 50 already collected'), { code: 'P0001' }));
+    m.recordRelease.mutateAsync.mockRejectedValue(Object.assign(new Error('CSR_RELEASE_BELOW_COLLECTED: a release of 5 would take reserved below the 50 already collected'), { code: 'P0001', details: '{"n":"50"}' }));
     renderIt();
     await userEvent.click(screen.getByRole('button', { name: 'Record release' }));
     const dialog = await screen.findByRole('dialog');

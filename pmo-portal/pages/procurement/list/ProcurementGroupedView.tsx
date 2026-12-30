@@ -4,7 +4,6 @@ import React, { useCallback, useEffect, useMemo, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { ProcurementWithRefs } from '@/src/lib/db/procurements';
 import { ProcurementListColumns, ProcurementListRowBase, type OpenRecord } from '../ProcurementListRow';
-import { useListReturn } from '@/src/hooks/useListReturn';
 import { groupProcurements, totalsByCurrency, type ProcurementListRole } from '@/src/lib/procurement/listModel';
 import { MoneyTotalLines } from './MoneyTotalLines';
 import { NeedsYouReason } from './NeedsYouReason';
@@ -13,7 +12,13 @@ interface ProcurementGroupedViewProps {
   rows: ProcurementWithRefs[];
   role: ProcurementListRole;
   reasonText: ReadonlyMap<string, string>;
+  /** Opens the purchase's drawer over the list (#2054). */
+  onOpen: (procurementId: string) => void;
+  /** The purchase whose drawer is open: its row is marked. */
+  openId?: string | null;
 }
+
+const RECORD_PATH = '/procurement/';
 
 const GROUPS = [
   { key: 'needs-approval', label: 'group.needsApproval', fallback: 'Needs approval' },
@@ -29,21 +34,22 @@ const GROUPS = [
  */
 const GroupedProcurementRow = React.memo(ProcurementListRowBase);
 
-export const ProcurementGroupedView: React.FC<ProcurementGroupedViewProps> = ({ rows, role, reasonText }) => {
+export const ProcurementGroupedView: React.FC<ProcurementGroupedViewProps> = ({ rows, role, reasonText, onOpen, openId }) => {
   const { t } = useTranslation('procurementList');
   const maySeePrices = useMaySeePrices();
-  // #2104: ONE return-context hook for the whole list. Each row used to call `useListReturn`
-  // itself, which subscribed every row to `location` + `navigate`: any URL change re-rendered the
-  // entire list.
-  const { openRecord } = useListReturn({ list: 'procurement' });
-  // The opener is re-minted on every URL change (it embeds the current path). Hand the rows a
-  // function whose identity never changes and which reads the CURRENT opener at click time — a
-  // navigation then re-renders nothing, and a click still carries the up-to-date return context.
-  const openRecordRef = useRef<OpenRecord>(openRecord);
+  // #2104: the page's opener is re-minted on every URL change. Hand the rows a function whose identity never changes
+  // and which reads the CURRENT opener at click time, so opening the drawer re-renders no row.
+  const onOpenRef = useRef(onOpen);
   useEffect(() => {
-    openRecordRef.current = openRecord;
-  }, [openRecord]);
-  const openRow = useCallback<OpenRecord>((recordPath) => openRecordRef.current(recordPath), []);
+    onOpenRef.current = onOpen;
+  }, [onOpen]);
+  const openRow = useCallback<OpenRecord>((recordPath) => {
+    const id = recordPath.slice(RECORD_PATH.length);
+    // A click on the row body focuses nothing: focus the title, so closing the drawer lands back on this row.
+    document.querySelector<HTMLElement>(`[data-list-return-focus="procurement:${id}"]`)?.focus({ preventScroll: true });
+    onOpenRef.current(id);
+    return true;
+  }, []);
 
   const sections = useMemo(() => groupProcurements(rows).map((group) => {
     const basis = group.key === 'invoiced' ? 'pay' : 'most-real';
@@ -73,10 +79,22 @@ export const ProcurementGroupedView: React.FC<ProcurementGroupedViewProps> = ({ 
               <div>
                 <ProcurementListColumns />
                 {group.rows.map((row) => (
-                  <React.Fragment key={row.id}>
+                  <div
+                    key={row.id}
+                    aria-current={row.id === openId || undefined}
+                    className={`border-b border-border last:border-b-0 ${row.id === openId ? 'bg-surface-selected' : ''}`}
+                    onClickCapture={(event) => {
+                      // The row's own links already open a new tab on a modified click; its body does the same.
+                      if (!(event.metaKey || event.ctrlKey || event.shiftKey)) return;
+                      const target = event.target as HTMLElement;
+                      if (!target.closest('[data-row-activate]') || target.closest('a, button')) return;
+                      event.stopPropagation();
+                      window.open(`${RECORD_PATH}${row.id}`, '_blank', 'noopener');
+                    }}
+                  >
                     {reasonText.has(row.id) && <NeedsYouReason id={row.id} text={reasonText.get(row.id) as string} />}
                     <GroupedProcurementRow row={row} openRecord={openRow} />
-                  </React.Fragment>
+                  </div>
                 ))}
               </div>
             ) : (

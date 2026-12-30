@@ -7,7 +7,7 @@ import type { LedgerRow } from '@/src/lib/db/procurementLedger';
 import type { ProcurementDetail, ProcurementInvoiceRow } from '@/src/lib/db/procurementLifecycle';
 
 /** #2634 (AC-TWM-023): with the match on, the ledger offers the line editors where a person could use them (the database decides the rest). */
-const h = vi.hoisted(() => ({ role: 'Finance', on: true, statuses: {} as Record<string, string>, matchIds: [] as string[], lineReasons: [] as string[] }));
+const h = vi.hoisted(() => ({ role: 'Finance', on: true, statuses: {} as Record<string, string>, matchIds: [] as string[], lineReasons: [] as string[], noLines: [] as string[] }));
 vi.mock('@/src/auth/useAuth', () => ({ useAuth: () => ({ currentUser: { id: 'user-finance', org_id: 'org-1', role: h.role } }) }));
 vi.mock('@/src/auth/impersonation', () => ({ useEffectiveRole: () => ({ realRole: h.role, effectiveRole: h.role, canImpersonate: false, viewAs: vi.fn() }) }));
 vi.mock('@/src/hooks/useProcurementRecords', () => ({
@@ -24,11 +24,11 @@ vi.mock('@/src/hooks/useSubcontract', () => ({ useSubcontractMutations: () => ({
 vi.mock('@/src/lib/db/procurementFiles', () => ({ listProcurementFiles: vi.fn(), getSignedDownloadUrl: vi.fn() }));
 vi.mock('@/src/hooks/useThreeWayMatch', () => ({
   useThreeWayMatchOn: () => ({ on: h.on }),
-  useBillMatches: (ids: string[], enabled: boolean) => { h.matchIds = enabled ? ids : []; return ids.map((id) => ({ data: enabled && h.statuses[id] ? { status: h.statuses[id], reasons: [], lines: [{ reasons: h.lineReasons }] } : undefined })); },
+  useBillMatches: (ids: string[], enabled: boolean) => { h.matchIds = enabled ? ids : []; return ids.map((id) => ({ data: enabled && h.statuses[id] ? { status: h.statuses[id], reasons: h.noLines.includes(id) ? ['no_lines'] : [], lines: h.noLines.includes(id) ? [] : [{ reasons: h.lineReasons }] } : undefined })); },
   useApproveBillMatchException: () => ({ mutateAsync: vi.fn(), isPending: false }),
 }));
 vi.mock('./BillMatchDrawer', () => ({ BillMatchDrawer: () => null }));
-vi.mock('./MatchLinesEditor', () => ({ MatchLinesEditor: ({ kind, targetId, label }: { kind: string; targetId: string; label: string }) => <div role="dialog" aria-label={`editor ${kind} ${label}`}>{targetId}</div> }));
+vi.mock('./MatchLinesEditor', () => ({ MatchLinesEditor: ({ kind, targetId, label, prefillFromOrder }: { kind: string; targetId: string; label: string; prefillFromOrder?: boolean }) => <div role="dialog" data-prefill={String(prefillFromOrder)} aria-label={`editor ${kind} ${label}`}>{targetId}</div> }));
 import { ProcurementLedger } from './ProcurementLedger';
 
 const detail = { id: 'proc-1', status: 'Vendor Invoiced', created_at: '2026-11-01T00:00:00Z', purchase_orders: [{ id: 'po-1' }] } as unknown as ProcurementDetail;
@@ -40,7 +40,7 @@ const row = (id: string, number: string): LedgerRow => ({
 });
 const invoice = (id: string, number: string, extra: Partial<ProcurementInvoiceRow> = {}) => ({ id, vi_number: number, reference_number: null, voided_at: null, ...extra }) as ProcurementInvoiceRow;
 
-beforeEach(() => { h.role = 'Finance'; h.on = true; h.statuses = {}; h.matchIds = []; h.lineReasons = []; });
+beforeEach(() => { h.role = 'Finance'; h.on = true; h.statuses = {}; h.matchIds = []; h.lineReasons = []; h.noLines = []; });
 
 
 const receiptRow = (id: string, number: string): LedgerRow => ({ ...row(id, number), id: `GR-${id}`, type: 'GR', systemNumber: number, amount: null, poId: undefined } as LedgerRow);
@@ -108,5 +108,29 @@ describe('ProcurementLedger — match line editors (#2634)', () => {
     h.on = true; h.role = 'Engineer';
     renderFull([], {}, [receiptRow('r-1', 'GR-1')]);
     expect(screen.queryByRole('button', { name: 'Row actions' })).toBeNull();
+  });
+});
+
+describe('ProcurementLedger — bill lines start from the order (#3862)', () => {
+  const openVi1 = () => {
+    fireEvent.click(within(screen.getByTestId('bill-match-held-vi-1')).getByRole('button', { name: 'Edit bill lines' }));
+    return screen.getByRole('dialog', { name: 'editor bill VI-1' }).getAttribute('data-prefill');
+  };
+  const bills = [invoice('vi-1', 'VI-1'), invoice('vi-2', 'VI-2')];
+
+  it('asks for the fill when no other live bill has lines', () => {
+    h.statuses = { 'vi-1': 'held', 'vi-2': 'held' }; h.noLines = ['vi-1', 'vi-2'];
+    renderFull(bills);
+    expect(openVi1()).toBe('true');
+  });
+  it('does not count a voided bill', () => {
+    h.statuses = { 'vi-1': 'held', 'vi-2': 'matched' }; h.noLines = ['vi-1'];
+    renderFull([bills[0], invoice('vi-2', 'VI-2', { voided_at: '2026-11-02T00:00:00Z' })]);
+    expect(openVi1()).toBe('true');
+  });
+  it.each([['has lines', 'matched'], ['has a match not read yet', ''], ['is outside the match, so its lines are unknown', 'not_applicable']])('asks for no fill when another live bill %s', (_why, status) => {
+    h.statuses = { 'vi-1': 'held', 'vi-2': status }; h.noLines = ['vi-1'];
+    renderFull(bills);
+    expect(openVi1()).toBe('false');
   });
 });

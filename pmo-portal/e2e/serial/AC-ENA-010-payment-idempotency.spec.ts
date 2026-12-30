@@ -16,6 +16,10 @@
  * ERPNext holds exactly ONE Payment Entry stamped with the idempotency key (the `remarks`-key probe
  * anchor, live-queried directly); PMO's `payments` table holds exactly ONE mirror row.
  *
+ * A supplier payment always pays one bill (DD-VPAY-3, #910): the command names the bill and the server builds the
+ * allocation from it. So the journey first records a real bill on the case, in the org's main currency, and a second
+ * person (Finance) pays it: the approver may not.
+ *
  * Requires (process env, same as AC-ENA-053): SUPABASE_FUNCTIONS_URL, SUPABASE_URL/VITE_SUPABASE_URL,
  * VITE_SUPABASE_ANON_KEY/SUPABASE_ANON_KEY, SUPABASE_SERVICE_ROLE_KEY. The served function needs
  * ERPNEXT_API_KEY/ERPNEXT_API_SECRET (`supabase/functions/.env.local`, gitignored) AND
@@ -27,7 +31,10 @@
  */
 import { test, expect } from '@playwright/test';
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
+import { orgToday } from '../support/jobJourney';
 import { assertLocalBenchUrl } from './_benchGuard';
+import { SAR_CURRENCY, signInAdmin, signInApprover } from './_sarHelpers';
+import { captureErpLink, restoreErpLink, type ErpLinkState } from './_erpLinkState';
 
 const FUNCTIONS_URL = process.env.SUPABASE_FUNCTIONS_URL ?? '';
 const AUTH_URL = process.env.SUPABASE_URL ?? process.env.VITE_SUPABASE_URL ?? FUNCTIONS_URL;
@@ -39,7 +46,7 @@ const ERPNEXT_ADMIN_KEY = process.env.ERPNEXT_BENCH_API_KEY ?? '';
 const ERPNEXT_ADMIN_SECRET = process.env.ERPNEXT_BENCH_API_SECRET ?? '';
 
 const ADMIN_EMAIL = 'admin@acme.test';
-const SEED_PASSWORD = 'Passw0rd!dev';
+const AMOUNT = 75_000;
 const ORG_ID = process.env.E2E_ORG_ID ?? '00000000-0000-0000-0000-000000000001';
 
 const READY = Boolean(FUNCTIONS_URL && AUTH_URL && ANON_KEY);
@@ -56,10 +63,15 @@ test.setTimeout(120_000);
 interface Seed {
   companyId: string;
   procurementId: string;
+  piRecordId: string;
   peRecordId: string;
+  priorLink: ErpLinkState;
 }
 
 async function seed(admin: SupabaseClient, suffix: string): Promise<Seed> {
+  const priorLink = await captureErpLink(admin);
+  const { data: approver, error: approverErr } = await admin.from('profiles').select('id').eq('email', ADMIN_EMAIL).single();
+  if (approverErr) throw new Error(`approver profile read failed: ${approverErr.message}`);
   const companyId = crypto.randomUUID();
   const { error: companyErr } = await admin.from('companies').insert({ id: companyId, org_id: ORG_ID, name: `Spike Supplier ${suffix}`, type: 'Vendor' });
   if (companyErr) throw new Error(`seed companies failed: ${companyErr.message}`);
@@ -75,7 +87,7 @@ async function seed(admin: SupabaseClient, suffix: string): Promise<Seed> {
 
   const { data: procurement, error: procErr } = await admin
     .from('procurements')
-    .insert({ org_id: ORG_ID, title: `AC-ENA-010 case ${suffix}`, vendor_id: companyId, status: 'Ordered' })
+    .insert({ org_id: ORG_ID, title: `AC-ENA-010 case ${suffix}`, vendor_id: companyId, status: 'Vendor Invoiced', currency: SAR_CURRENCY, approved_by_id: approver.id, approved_total_value: AMOUNT })
     .select('id')
     .single();
   if (procErr || !procurement) throw new Error(`seed procurements failed: ${procErr?.message}`);
@@ -100,27 +112,30 @@ async function seed(admin: SupabaseClient, suffix: string): Promise<Seed> {
     .upsert({ org_id: ORG_ID, external_tier: 'erpnext', domain: 'procurement' }, { onConflict: 'org_id,external_tier,domain' });
   if (flipErr) throw new Error(`seed external_domain_ownership failed: ${flipErr.message}`);
 
-  return { companyId, procurementId, peRecordId: crypto.randomUUID() };
+  // A bill is payable from PMO only in the org's main currency; the seed org is USD and the bench company bills in IDR.
+  const { error: currencyErr } = await admin.from('organizations').update({ default_currency: SAR_CURRENCY }).eq('id', ORG_ID);
+  if (currencyErr) throw new Error(`seed org currency failed: ${currencyErr.message}`);
+
+  return { companyId, procurementId, piRecordId: crypto.randomUUID(), peRecordId: crypto.randomUUID(), priorLink };
 }
 
 async function cleanup(admin: SupabaseClient, seeded: Seed): Promise<void> {
-  await admin.from('external_domain_ownership').delete().eq('org_id', ORG_ID).eq('external_tier', 'erpnext').eq('domain', 'procurement');
-  await admin.from('external_org_bindings').delete().eq('org_id', ORG_ID).eq('external_tier', 'erpnext');
+  const recordIds = [seeded.piRecordId, seeded.peRecordId];
   await admin.from('payments').delete().eq('procurement_id', seeded.procurementId);
+  await admin.from('procurement_invoices').delete().eq('procurement_id', seeded.procurementId);
   await admin.from('procurements').delete().eq('id', seeded.procurementId);
   await admin.from('external_refs').delete().eq('org_id', ORG_ID).eq('domain', 'companies').eq('pmo_record_id', seeded.companyId);
-  await admin.from('external_refs').delete().eq('org_id', ORG_ID).eq('domain', 'procurement').eq('pmo_record_id', seeded.peRecordId);
-  await admin.from('external_command_outbox').delete().eq('org_id', ORG_ID).eq('pmo_record_id', seeded.peRecordId);
+  await admin.from('external_refs').delete().eq('org_id', ORG_ID).eq('domain', 'procurement').in('pmo_record_id', recordIds);
+  await admin.from('external_command_outbox').delete().eq('org_id', ORG_ID).in('pmo_record_id', recordIds);
   await admin.from('companies').delete().eq('id', seeded.companyId);
+  await restoreErpLink(admin, seeded.priorLink);
 }
 
 test.describe('AC-ENA-010: after-commit-before-mirror fault-seam interruption — a retry never duplicates the ERP money doc', () => {
   test('the first (faulted) attempt commits the real PE and crashes before the mirror; the retry reconciles (finalize-only, no second POST); exactly one ERP doc + one payments row', async () => {
     const admin = createClient(AUTH_URL, SERVICE_KEY);
-    const authClient = createClient(AUTH_URL, ANON_KEY);
-    const { data: signInData, error: signInError } = await authClient.auth.signInWithPassword({ email: ADMIN_EMAIL, password: SEED_PASSWORD });
-    if (signInError || !signInData.session) throw new Error(`sign-in failed: ${signInError?.message}`);
-    const accessToken = signInData.session.access_token;
+    const recorderToken = await signInAdmin(AUTH_URL, ANON_KEY);
+    const accessToken = await signInApprover(AUTH_URL, ANON_KEY); // Finance pays; the Admin approved the case.
 
     const suffix = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
     const seeded = await seed(admin, suffix);
@@ -134,13 +149,38 @@ test.describe('AC-ENA-010: after-commit-before-mirror fault-seam interruption �
         procurementId: seeded.procurementId,
         vendorId: seeded.companyId,
         erp_doc_kind: 'payment',
-        paid_amount: 75000,
-        references: [],
+        invoiceId: seeded.piRecordId,
+        paid_amount: AMOUNT,
+        date: orgToday(),
       },
       idempotencyKey,
     };
 
     try {
+      // ── The bill to pay: a real submitted Purchase Invoice, with its outstanding amount mirrored. ──
+      const billRes = await fetch(`${FUNCTIONS_URL}/functions/v1/adapter-dispatch`, {
+        method: 'POST',
+        headers: { apikey: ANON_KEY, Authorization: `Bearer ${recorderToken}`, 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          domain: 'procurement',
+          operation: 'create',
+          record: {
+            id: seeded.piRecordId,
+            procurementId: seeded.procurementId,
+            vendorId: seeded.companyId,
+            erp_doc_kind: 'purchase-invoice',
+            items: [{ item_code: 'SPIKE-ITEM-1', qty: 1, rate: AMOUNT }],
+          },
+          idempotencyKey: crypto.randomUUID(),
+        }),
+      });
+      const billBody = (await billRes.json()) as { externalRecordId?: string; message?: string };
+      expect(billRes.status, `bill create failed: ${billBody.message}`).toBe(200);
+      const billName = billBody.externalRecordId!;
+      await expect
+        .poll(async () => (await admin.from('procurement_invoices').select('erp_outstanding_amount').eq('id', seeded.piRecordId).single()).data?.erp_outstanding_amount, { timeout: 20_000 })
+        .toBe(AMOUNT);
+
       // ── Attempt 1: armed with the fault seam — the ERP commit succeeds server-side, then the
       // function's response path crashes BEFORE the mirror write (R3 partial-failure window). ──
       const firstRes = await fetch(`${FUNCTIONS_URL}/functions/v1/adapter-dispatch`, {
@@ -155,7 +195,7 @@ test.describe('AC-ENA-010: after-commit-before-mirror fault-seam interruption �
       });
       // A plain (unclassified) simulated crash surfaces as a 500 — never a typed commit-rejected/
       // external-unreachable (those are real classification outcomes, not "the process died").
-      expect(firstRes.status, 'the faulted first attempt must fail (simulating the crash)').toBe(500);
+      expect(firstRes.status, `the faulted first attempt must fail (simulating the crash): ${await firstRes.text()}`).toBe(500);
 
       // The outbox row must already be 'committed' (F2: canonical persisted) — the ERP write landed
       // before the crash; only the finalize step (mirror + external_refs) is pending.
@@ -201,7 +241,7 @@ test.describe('AC-ENA-010: after-commit-before-mirror fault-seam interruption �
       // Exactly ONE payments mirror row for this PMO id.
       const { data: mirrorRows } = await admin.from('payments').select('id, pay_number, amount').eq('procurement_id', seeded.procurementId);
       expect(mirrorRows?.length).toBe(1);
-      expect(mirrorRows?.[0]).toMatchObject({ id: seeded.peRecordId, pay_number: peName, amount: 75000 });
+      expect(mirrorRows?.[0]).toMatchObject({ id: seeded.peRecordId, pay_number: peName, amount: AMOUNT });
 
       // ── The ERP-side proof (guarded, optional per NFR-ENA-SEC-002): exactly ONE Payment Entry
       // exists with the returned name (a live-bench GET, never faked). NOTE (the anchor decision has
@@ -220,9 +260,21 @@ test.describe('AC-ENA-010: after-commit-before-mirror fault-seam interruption �
         const docRes = await fetch(`${ERPNEXT_BENCH_URL}/api/resource/Payment%20Entry/${encodeURIComponent(peName)}`, {
           headers: { Authorization: `token ${ERPNEXT_ADMIN_KEY}:${ERPNEXT_ADMIN_SECRET}` },
         });
-        const doc = (await docRes.json()) as { data?: { name?: string; docstatus?: number } };
+        const doc = (await docRes.json()) as { data?: { name?: string; docstatus?: number; references?: Array<{ reference_name: string; allocated_amount: number }> } };
         expect(doc.data?.name, 'the ERP-side doc named by the outbox genuinely exists (no faked success)').toBe(peName);
         expect(doc.data?.docstatus).toBe(1);
+        expect(doc.data?.references).toMatchObject([{ reference_name: billName, allocated_amount: AMOUNT }]);
+        // The bill was paid once: a second Payment Entry would have been refused or left it over-allocated.
+        const billDoc = await fetch(`${ERPNEXT_BENCH_URL}/api/resource/Purchase%20Invoice/${encodeURIComponent(billName)}`, {
+          headers: { Authorization: `token ${ERPNEXT_ADMIN_KEY}:${ERPNEXT_ADMIN_SECRET}` },
+        });
+        expect(((await billDoc.json()) as { data?: { outstanding_amount?: number } }).data?.outstanding_amount).toBe(0);
+        // Exactly ONE Payment Entry carries the reference PMO stamps on it.
+        const stamped = new URLSearchParams({ filters: JSON.stringify([['reference_no', '=', idempotencyKey]]), fields: JSON.stringify(['name']) });
+        const found = await fetch(`${ERPNEXT_BENCH_URL}/api/resource/Payment%20Entry?${stamped}`, {
+          headers: { Authorization: `token ${ERPNEXT_ADMIN_KEY}:${ERPNEXT_ADMIN_SECRET}` },
+        });
+        expect(((await found.json()) as { data?: unknown }).data).toEqual([{ name: peName }]);
       }
     } finally {
       await cleanup(admin, seeded);

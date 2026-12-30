@@ -43,6 +43,8 @@
     "lineGroup": "Rincian pengeluaran {{number}}",
     "total": "Total",
     "saveDraft": "Simpan draf",
+    "restored": "Klaim Anda yang belum disimpan dari {{time}} dipulihkan.",
+    "startOver": "Mulai ulang",
     "submit": "Ajukan klaim",
     "submitting": "Mengajukan…",
     "submitFailed": "Tersimpan sebagai draf, belum diajukan",
@@ -79,9 +81,9 @@
     "projectDirectCost": "Biaya langsung proyek"
   },
   "holder": {
-    "nextDraft_one": "kirim untuk persetujuan. Baru {{count}} rincian.",
-    "nextDraft_other": "kirim untuk persetujuan. Baru {{count}} rincian.",
-    "nextDraftAdvance": "kirim untuk persetujuan.",
+    "nextDraft_one": "ajukan untuk persetujuan. Baru {{count}} rincian.",
+    "nextDraft_other": "ajukan untuk persetujuan. Baru {{count}} rincian.",
+    "nextDraftAdvance": "ajukan untuk persetujuan.",
     "nextReturned": "ubah lalu kirim lagi.",
     "claimantUnavailable": "Pengaju tidak dapat ditampilkan.",
     "nextDecide": "putuskan. Menunggu sejak {{date}}, rincian terkunci.",
@@ -111,8 +113,7 @@
   },
   "approvals": {
     "nextItem": "Berikutnya: {{title}}",
-    "openClaim": "Buka klaim",
-    "reviewDecision": "Tinjau dan putuskan"
+    "openClaim": "Buka klaim"
   },
   "kind": {
     "advance": "Uang muka karyawan"

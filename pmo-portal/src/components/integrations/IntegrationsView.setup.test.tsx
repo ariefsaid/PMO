@@ -101,6 +101,17 @@ describe('ERP setup checklist', () => {
     expect(document.getElementById('erp-setup-project-links')).toHaveAttribute('hidden');
   });
 
+  it('does not say setup is complete while the fiscal year line is still open', async () => {
+    erpSetup.getErpSetup.mockResolvedValueOnce({
+      defaults:{company:'Example Company',default_payable_account:'Creditors',default_expense_account:'Expenses',default_cash_account:'Cash',default_bank_account:'Bank',cost_center:'Main',default_activity_type:'Delivery',default_receivable_account:'Debtors'},
+      domains:['companies'],unmappedProjects:[],budgetMappedCategories:[...Constants.public.Enums.budget_category],unlinkedEmployeeCount:0,
+      fiscalYear:{state:'needs-operator',reason:'no-current-year'},
+    } as never);
+    wrapWithRole('Admin', <IntegrationsView />);
+    expect(await screen.findByText(/Add or enable a Fiscal Year|Ask the platform Operator to add or enable a Fiscal Year/)).toBeVisible();
+    expect(screen.queryByText(/Setup is complete\./)).not.toBeInTheDocument();
+  });
+
   it('AC-ECX-031 keeps the budget row, and the note on where an account was linked, when the linked account was the last missing category', async () => {
     erpSetup.getErpSetup.mockResolvedValueOnce({
       defaults:{company:'Example Company',default_payable_account:'Creditors',default_expense_account:'Expenses',default_cash_account:'Cash',default_bank_account:'Bank',cost_center:'Main',default_activity_type:'Delivery',default_receivable_account:'Debtors'},
@@ -251,6 +262,9 @@ describe('ERP domain setup actions', () => {
     expect(card.getByText('Connected',{exact:true})).toHaveClass('text-muted-foreground');
     const finish=card.getByRole('link',{name:/Finish setup/i});
     expect(finish.getAttribute('href')).toBe('#erp-setup-company-defaults');
+    // #2084: the link takes the keyboard to the step, not only the scroll position.
+    fireEvent.click(finish);
+    expect(document.getElementById('erp-setup-company-defaults')).toHaveFocus();
   });
 
   it('AC-UX-072 preserves the last known readiness and offers an operator handoff after a refresh failure', async () => {

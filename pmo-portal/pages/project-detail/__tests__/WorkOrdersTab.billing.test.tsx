@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
+import { setPricesHidden } from '@/src/lib/priceReadPath';
+import { act, cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import React from 'react';
 import { MemoryRouter, useLocation } from 'react-router';
@@ -306,6 +307,23 @@ describe('WorkOrdersTab — billing by work order (OD-BILL-1)', () => {
     expect(screen.queryByText('Partly invoiced')).not.toBeInTheDocument();
     expect(screen.queryByText(/Still to invoice/)).not.toBeInTheDocument();
     expect(screen.queryByTestId('wo-billing-summary')).not.toBeInTheDocument();
+  });
+
+  it('shows an Engineer the order value, and only while the person may see prices', async () => {
+    h.list.data = [wo({ order_value: 77_123 }), wo({ id: 'wo-2', wo_number: null, title: 'Draft pump', status: 'Draft', order_value: 88_456 })];
+    setPricesHidden(false);
+    try {
+      renderTab('Engineer');
+      expect(screen.getByRole('columnheader', { name: 'Order value' })).toBeInTheDocument();
+      expect(screen.getByText(/88,456/)).toBeInTheDocument();
+      await userEvent.setup().click(screen.getByRole('button', { name: 'View details for WO-1' }));
+      const drawer = within(screen.getByRole('dialog'));
+      expect(drawer.getByText('Order value')).toBeInTheDocument();
+      expect(drawer.getByText(/77,123/)).toBeInTheDocument();
+      expect(drawer.queryByRole('region', { name: 'Billing reconciliation' })).toBeNull();
+      act(() => setPricesHidden(true));
+      expect(document.body).not.toHaveTextContent(/77,123|88,456/);
+    } finally { setPricesHidden(true); }
   });
 
   it('AC-BWO-004 Finance sees each order billing state and remaining-to-invoice figure', async () => {
@@ -708,6 +726,28 @@ describe('WorkOrdersTab — billing by work order (OD-BILL-1)', () => {
     const section = screen.getByRole('region', { name: 'Invoices without a customer order' });
     expect(within(section).getByText('Invoice figures could not be loaded.')).toBeInTheDocument();
     expect(within(section).getByRole('button', { name: 'Retry' })).toBeInTheDocument();
+  });
+
+  it('#3630 draws no section on a project with customer orders while the invoices read is held, so nothing comes and goes', () => {
+    h.invoices = { data: undefined, isPending: true, isError: false, refetch: vi.fn() };
+    renderTab();
+    expect(screen.queryByRole('region', { name: 'Invoices without a customer order' })).not.toBeInTheDocument();
+  });
+
+  it('#3630 keeps the section on a project with customer orders when the invoices read fails, and Retry reads the invoices only', async () => {
+    h.invoices = { data: undefined, isPending: false, isError: true, refetch: vi.fn() };
+    renderTab();
+    const section = screen.getByRole('region', { name: 'Invoices without a customer order' });
+    expect(within(section).getByText('Invoice figures could not be loaded.')).toBeInTheDocument();
+    await userEvent.click(within(section).getByRole('button', { name: 'Retry' }));
+    expect(h.invoices.refetch).toHaveBeenCalledTimes(1);
+    expect(h.list.refetch).not.toHaveBeenCalled();
+  });
+
+  it('#3630 draws no section when the invoices are read and each one has a customer order', () => {
+    h.invoices = { data: [], isPending: false, isError: false, refetch: vi.fn() };
+    renderTab();
+    expect(screen.queryByRole('region', { name: 'Invoices without a customer order' })).not.toBeInTheDocument();
   });
 });
 
@@ -1429,6 +1469,7 @@ describe('WorkOrdersTab — #2103 per-row contract scans', () => {
 
 describe('WorkOrdersTab — Invoice this from the plan (#1640)', () => {
   const REFUSAL = "This work order can't be invoiced from here right now.";
+  const NO_RIGHT = '“Raise invoice” did not open. Your role may not do it. Ask the project manager or an Admin.';
   const arrive = (role: Role = 'Finance', clientId: string | null = 'c-1', arrange: () => void = () => {}) => {
     h.list.data = [wo(), wo({ id: 'wo-2', wo_number: 'WO-2' })];
     h.billing.data = [bill(), bill({ workOrderId: 'wo-2', remaining: 40_000 })];
@@ -1474,15 +1515,16 @@ describe('WorkOrdersTab — Invoice this from the plan (#1640)', () => {
   });
 
   it.each([
-    ['a Project Manager', () => {}, 'Project Manager' as Role, 'c-1'],
-    ['nothing left', () => { h.billing.data = [bill(), bill({ workOrderId: 'wo-2', remaining: 0, pending: 0 })]; }, 'Finance' as Role, 'c-1'],
-    ['a revenue route that is not ready', () => { h.routeReady = false; }, 'Finance' as Role, 'c-1'],
-    ['no project client', () => {}, 'Finance' as Role, null],
-    ['a work order that is not in this project', () => { h.list.data = [wo()]; }, 'Finance' as Role, 'c-1'],
-  ])('AC-WOMS-013 when the shipped gate refuses (%s) nothing opens, the refusal is announced and the flag is cleared', async (_label, arrange, role, clientId) => {
+    ['a Project Manager', () => {}, 'Project Manager' as Role, 'c-1', NO_RIGHT],
+    ['nothing left', () => { h.billing.data = [bill(), bill({ workOrderId: 'wo-2', remaining: 0, pending: 0 })]; }, 'Finance' as Role, 'c-1', '“Raise invoice” did not open. Customer order value is already invoiced.'],
+    ['a revenue route that is not ready', () => { h.routeReady = false; }, 'Finance' as Role, 'c-1', '“Raise invoice” did not open. The ERP connection is not switched on. An Admin sets it.'],
+    ['a draft work order', () => { h.list.data = [wo({ id: 'wo-2', wo_number: 'WO-2', status: 'Draft' })]; }, 'Finance' as Role, 'c-1', '“Raise invoice” did not open. Work order WO-2 is Draft. “Raise invoice” is for Issued and Closed.'],
+    ['figures that cannot be totalled', () => { h.billing.data = [bill({ workOrderId: 'wo-2', figuresComplete: false })]; }, 'Finance' as Role, 'c-1', REFUSAL],
+    ['no project client', () => {}, 'Finance' as Role, null, '“Raise invoice” did not open. This project has no client to invoice. Set the client on the project first.'],
+    ['a work order that is not in this project', () => { h.list.data = [wo()]; }, 'Finance' as Role, 'c-1', 'This work order is not in this project, or your role does not see it.'],
+  ])('AC-WOMS-013 when the shipped gate refuses (%s) nothing opens, the cause is announced and the flag is cleared', async (_label, arrange, role, clientId, cause) => {
     arrive(role, clientId, arrange);
-    expect(await screen.findByText(REFUSAL)).toBeInTheDocument();
-    expect(screen.getByText(REFUSAL)).toHaveAttribute('role', 'status');
+    expect((await screen.findByText(cause)).closest('[role="status"]')).not.toBeNull();
     expect(screen.queryByTestId('invoice-modal')).toBeNull();
     expect(screen.getByTestId('route-search')).not.toHaveTextContent('invoice=1');
   });
@@ -1502,7 +1544,7 @@ describe('WorkOrdersTab — Invoice this from the plan (#1640)', () => {
   it('AC-WOMS-013 a Project Manager arriving at a work order with contract lines gets the refusal, never the claim dialog', async () => {
     withContractLines();
     arrive('Project Manager');
-    expect(await screen.findByText(REFUSAL)).toBeInTheDocument();
+    expect(await screen.findByText(NO_RIGHT)).toBeInTheDocument();
     expect(screen.queryByLabelText('Bills')).toBeNull();
     expect(screen.queryByTestId('invoice-modal')).toBeNull();
   });
@@ -1543,9 +1585,11 @@ describe('WorkOrdersTab — Invoice this from the plan (#1640)', () => {
   it.each([
     ['the contract-lines read fails', () => { h.orderLines = { data: undefined, isPending: false, isError: true, refetch: vi.fn() }; }],
     ['the project-billing read fails', () => { h.projectBilling = { data: null, isPending: false, isError: true, refetch: vi.fn() }; }],
-  ])('AC-WOMS-013 fails closed when %s: refusal announced, no direct invoice dialog (hand-off and card button)', async (_label, arrange) => {
+  ])('AC-WOMS-013 fails closed when %s: the error card with Retry shows, no reason and no direct invoice dialog (hand-off and card button)', async (_label, arrange) => {
     arrive('Finance', 'c-1', arrange);
-    expect(await screen.findByText(REFUSAL)).toBeInTheDocument();
+    expect((await screen.findAllByText('The contract could not be loaded.')).length).toBeGreaterThan(0);
+    expect(screen.queryByText(/did not open/)).toBeNull();
+    expect(screen.queryByText(REFUSAL)).toBeNull();
     expect(screen.queryByTestId('invoice-modal')).toBeNull();
     expect(screen.queryByLabelText('Bills')).toBeNull();
     expect(screen.queryAllByRole('button', { name: /^Raise invoice/ })).toHaveLength(0);
@@ -1565,5 +1609,56 @@ describe('WorkOrdersTab — Invoice this from the plan (#1640)', () => {
       <MemoryRouter initialEntries={['/?wo=wo-2&invoice=1']}><ToastProvider><WorkOrdersTabInClient projectId="p1" currency="USD" clientId="c-1" focusWorkOrderId="wo-2" autoInvoiceWorkOrderId="wo-2" /><RouteSearch /></ToastProvider></MemoryRouter>,
     );
     expect(await screen.findByTestId('invoice-modal')).toHaveTextContent('wo-2|40000|c-1');
+  });
+
+  it('#3845 a reader without billing figures gets the reason without waiting for them', async () => {
+    arrive('Engineer', 'c-1', () => { h.billing = { data: undefined, isPending: true, isError: false, refetch: vi.fn() }; });
+    expect(await screen.findByText(NO_RIGHT)).toBeInTheDocument();
+  });
+});
+
+describe('WorkOrdersTab — a work order link that did not open says why (#3845)', () => {
+  const follow = (role: Role, action: string) => renderTab(role, 'c-1', null, `/?wo=wo-1&action=${action}`);
+
+  it.each([
+    ['Engineer', 'delivery', '“Record delivery” did not open. Your role may not do it. Ask the project manager or an Admin.'],
+    ['Finance', 'edit', '“Edit work order” did not open. Work order WO-1 is Issued. “Edit work order” is for Draft.'],
+    ['Finance', 'claim', '“Start a claim from this BAST” did not open. No accepted quantities.'],
+    ['Finance', 'editAcceptance', '“Edit draft BAST” did not open. This BAST is no longer a draft.'],
+    ['Finance', 'something-else', 'This work order action is unavailable here.'],
+  ] as [Role, string, string][])('%s follows %s', async (role, action, text) => {
+    follow(role, action);
+    expect(await screen.findByText(text)).toBeInTheDocument();
+    expect(screen.queryByRole('dialog')).toBeNull();
+    await vi.waitFor(() => expect(screen.getByTestId('route-search')).not.toHaveTextContent('action='));
+  });
+
+  it('says the work order is not here, and the line closes', async () => {
+    h.list.data = [wo({ id: 'another' })];
+    follow('Finance', 'edit');
+    const text = 'This work order is not in this project, or your role does not see it.';
+    expect(await screen.findByText(text)).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Close' }));
+    expect(screen.queryByText(text)).toBeNull();
+  });
+
+  it('gives no reason when the order list itself failed to load', async () => {
+    h.list = { data: undefined, isPending: false, isError: true, refetch: vi.fn() };
+    follow('Finance', 'edit');
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(screen.queryByText(/did not open|not in this project/)).toBeNull();
+  });
+
+  it('a read that failed shows Retry, and the action opens once the read arrives', async () => {
+    const refetch = vi.fn();
+    const orderLines = h.orderLines;
+    h.orderLines = { data: undefined, isPending: false, isError: true, refetch };
+    const view = follow('Finance', 'close');
+    await userEvent.click((await screen.findAllByRole('button', { name: 'Retry' }))[0]);
+    expect(refetch).toHaveBeenCalled();
+    expect(screen.queryByText(/did not open/)).toBeNull();
+    h.orderLines = orderLines;
+    view.rerender(<MemoryRouter><ToastProvider><WorkOrdersTabInClient projectId="p1" currency="USD" clientId="c-1" /><RouteSearch /></ToastProvider></MemoryRouter>);
+    expect(await screen.findByRole('dialog')).toBeInTheDocument();
   });
 });

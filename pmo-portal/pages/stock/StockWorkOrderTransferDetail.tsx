@@ -7,6 +7,7 @@ import { RecordShell } from '@/src/components/templates/RecordShell';
 import { RecordSection, RecordStack } from '@/src/components/blocks/RecordSection';
 import { StatusPill } from '@/src/components/blocks/StatusPill';
 import { ListState } from '@/src/components/blocks/ListState';
+import { ReadState } from '@/src/components/blocks/ReadState';
 import { BackBar } from '@/src/components/shell';
 import { useWoTransfer } from '@/src/hooks/useStockWorkOrderTransfer';
 import { useStockDocument } from '@/src/hooks/useStock';
@@ -30,7 +31,7 @@ const StockWorkOrderTransferDetail: React.FC = () => {
   const { t } = useTranslation('stock');
   const navigate = useNavigate();
   const { transferId } = useParams();
-  const enabled = useOrgSwitch('stockWoTransfers').data === true;
+  const enabled = useOrgSwitch('stockWoTransfers');
   const q = useWoTransfer(transferId);
   const from = useWorkOrder(q.data?.fromWorkOrderId);
   const to = useWorkOrder(q.data?.toWorkOrderId);
@@ -38,7 +39,8 @@ const StockWorkOrderTransferDetail: React.FC = () => {
   const items = useStockDocument(q.data?.halves.find((h) => h.kind === 'issue')?.id);
   // The trail: the shell's breadcrumb carries it on a desktop; on a phone this is the way back (rule 9).
   const back = <BackBar phoneOnly label={t('workOrderTransfer.title')} onBack={() => navigate('/stock/work-order-transfer')} />;
-  if (!enabled) return <>{back}<div className="p-4"><ListState variant="empty" icon="folder" title={t('workOrderTransfer.off.title')} sub={t('workOrderTransfer.off.sub')} /></div></>;
+  if (enabled.data === undefined) return <>{back}<div className="p-4"><ReadState query={enabled} errorTitle={t('workOrderTransfer.settingError', 'The work-order transfer setting could not be loaded.')} loading={{ rows: 4 }}>{() => null}</ReadState></div></>;
+  if (!enabled.data) return <>{back}<div className="p-4"><ListState variant="empty" icon="folder" title={t('workOrderTransfer.off.title')} sub={t('workOrderTransfer.off.sub')} /></div></>;
   if (q.isPending) return <>{back}<div className="p-4"><ListState variant="loading" rows={4} /></div></>;
   if (q.isError) return <>{back}<div className="p-4"><ListState variant="error" title={t('states.errorTitle')} sub={t('states.errorSub')} retryLabel={t('actions.retry')} onRetry={() => void q.refetch()} /></div></>;
   const x = q.data;

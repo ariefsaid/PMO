@@ -1,6 +1,6 @@
 import React from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { render, screen, waitFor, within } from '@testing-library/react';
+import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { ToastProvider } from '@/src/components/blocks/Toast';
 
@@ -222,4 +222,55 @@ it('blocks replacing a newer checklist until the administrator reloads it', asyn
   await userEvent.click(screen.getByRole('button', { name: 'Reload saved values' }));
   expect(screen.getByDisplayValue('New checklist')).toBeVisible();
   expect(screen.getByRole('button', { name: 'Save' })).toBeDisabled();
+});
+
+describe('#2750 a background refetch never discards typed close-out items', () => {
+  const standalone = () => <ToastProvider><WorkOrderCloseoutTemplate /></ToastProvider>;
+
+  it('keeps typed edits when the refetch brings a colleague\'s list', async () => {
+    const user = userEvent.setup();
+    const { rerender } = render(standalone());
+    await user.type(itemField(1).getByRole('textbox', { name: 'Item name' }), ' typed');
+    await user.type(itemField(2).getByRole('textbox', { name: 'Target (days)' }), '7');
+    h.data = [{ name: 'Colleague', required: true, targetDays: null }];
+    rerender(standalone());
+    expect(itemField(1).getByRole('textbox', { name: 'Item name' })).toHaveValue('Item one typed');
+    expect(itemField(2).getByRole('textbox', { name: 'Target (days)' })).toHaveValue('7');
+    expect(screen.getByRole('button', { name: 'Reload saved values' })).toBeVisible();
+  });
+
+  it('keeps what was typed while a save was running', async () => {
+    const user = userEvent.setup();
+    let finish = () => {};
+    h.save.mockReturnValue(new Promise<void>((resolve) => { finish = () => resolve(); }));
+    const { rerender } = render(standalone());
+    const name = () => itemField(1).getByRole('textbox', { name: 'Item name' });
+    await user.type(name(), ' new');
+    await user.click(screen.getByRole('button', { name: 'Save checklist' }));
+    await user.type(name(), ' late');
+    h.data = [{ name: 'Item one new', required: true, targetDays: null }, { name: 'Item two', required: false, targetDays: null }];
+    rerender(standalone());
+    await act(async () => finish());
+    expect(name()).toHaveValue('Item one new late');
+  });
+
+  it('stops at 20 items', async () => {
+    h.data = Array.from({ length: 19 }, (_, n) => ({ name: `Item ${n}`, required: true, targetDays: null }));
+    const user = userEvent.setup(); setup();
+    expect(screen.queryByText('At most 20 items.')).toBeNull();
+    await user.click(screen.getByRole('button', { name: 'Add item' }));
+    expect(screen.getByRole('button', { name: 'Add item' })).toBeDisabled();
+    expect(screen.getByText('At most 20 items.')).toBeVisible();
+    expect(screen.getAllByLabelText('Item name')[19]).toHaveFocus();
+  });
+
+  it('#3546 keeps the keyboard in the list after an item is removed', async () => {
+    h.data = Array.from({ length: 2 }, (_, n) => ({ name: `Item ${n}`, required: true, targetDays: null }));
+    setup();
+    screen.getByRole('button', { name: 'Remove Item 0' }).focus();
+    await userEvent.keyboard('{Enter}');
+    expect(screen.getByRole('button', { name: 'Remove Item 1' })).toHaveFocus();
+    await userEvent.keyboard('{Enter}');
+    expect(screen.getByRole('button', { name: 'Add item' })).toHaveFocus();
+  });
 });

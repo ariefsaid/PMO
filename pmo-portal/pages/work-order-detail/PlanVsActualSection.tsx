@@ -7,6 +7,7 @@ import { Button } from '@/src/components/blocks/ActionButton';
 import { ViewToggle } from '@/src/components/blocks/ViewToggle';
 import { ListState } from '@/src/components/blocks/ListState';
 import WorkOrderPlanModal from '../project-detail/WorkOrderPlanModal';
+import { isReadRefusal } from '@/src/lib/isReadRefusal';
 import { formatDayYear, formatQuantityUnit, formatTableMoney } from '@/src/lib/format';
 import { BreakdownTable, type BreakdownTableRow } from '@/src/components/blocks/BreakdownTable';
 import { planVariance, sortCategoryRows, categoryStatus, UNCLASSIFIED_CATEGORY_ID, wholeOrderPlanFigures, categoryBreakdownFromRollup, isPlanPortion, type CategoryBreakdownRow, type CategoryRollupInput } from '@/src/lib/workOrderPlanVsActual';
@@ -24,7 +25,7 @@ import { moneyText, moneyUnits } from '@/src/lib/projectFinances';
 interface Props {
   workOrderId: string;
   /** The #2519 project read (`useProjectPlanVsActual`); this section only picks its work order out of it (FR-WPVA-010). */
-  query: { data?: ProjectPlanVsActual; isPending: boolean; isError: boolean; refetch: () => unknown };
+  query: { data?: ProjectPlanVsActual; isPending: boolean; isError: boolean; error?: unknown; refetch: () => unknown };
   disciplines: CostDiscipline[];
   /** Needed only for the idle-time block (#2673); without it the block does not load. */
   projectId?: string;
@@ -44,6 +45,8 @@ interface Props {
   categoryRollup?: CategoryRollupInput | null;
   /** The state of that rollup read. Until it answers, its state stands in for the category table; the other figures stay. */
   categoryRead?: { isPending: boolean; isError: boolean; error: unknown; refetch: () => unknown };
+  /** #3873: what the page places between the cost figures and the cost by category. It shows in every state of the cost read. */
+  afterFigures?: React.ReactNode;
 }
 
 const DATED_LINES_BATCH = 20;
@@ -174,26 +177,32 @@ const CategoryBreakdownContent: React.FC<CategoryBreakdownProps> = ({ currency, 
  * this work order, so it equals the project tab's row (AC-WPVA-016). Overspend reads in words (FR-WPVA-041); a role
  * that cannot read the money sees "restricted", never a zero (FR-WPVA-013).
  */
-export const PlanVsActualSection: React.FC<Props> = ({ workOrderId, query, disciplines, projectId, canPlan = false, links, labels, onOpenMachineLedger, onOpenLedger, ledgerGroups, idleScope, categoryRollup, categoryRead }) => {
+export const PlanVsActualSection: React.FC<Props> = ({ workOrderId, query, disciplines, projectId, canPlan = false, links, labels, onOpenMachineLedger, onOpenLedger, ledgerGroups, idleScope, categoryRollup, categoryRead, afterFigures }) => {
   const { t } = useTranslation(['workOrderPva', 'workOrders']);
   useAreaHelp('cost-basis', t('categories.section', 'Cost by category'), t('actualBasis', 'Actual follows project financial actuals; the costs below include other records.'));
   const [planning, setPlanning] = useState(false);
   const [costView, setCostView] = useState<'category' | 'discipline'>('category');
   const title = t('categories.section', 'Cost by category');
-  if (query.isPending) return <RecordSection title={title} data-testid="wo-page-pva"><ListState variant="loading" shape="table" rows={3} section={title.toLowerCase()} holdClass="min-h-48" /></RecordSection>;
+  // One shape for every state, so `afterFigures` keeps its place, its open month and its reads while the cost read settles.
+  const frame = (figures: React.ReactNode, panel: React.ReactNode, hidden = false) => (
+    <div data-testid={hidden ? undefined : 'wo-page-pva'} className="space-y-4">
+      <React.Fragment key="figures">{figures}</React.Fragment>
+      <React.Fragment key="after-figures">{afterFigures}</React.Fragment>
+      <React.Fragment key="panel">{panel}</React.Fragment>
+    </div>
+  );
+  if (query.isPending) return frame(<CostFigures loading retry={() => void query.refetch()} />, <RecordSection title={title}><ListState variant="loading" shape="table" rows={3} section={title.toLowerCase()} holdClass="min-h-48" /></RecordSection>);
+  if (isReadRefusal(query.error)) return frame(null, <RecordSection title={title}><ListState variant="refused" quiet section={t('workOrders:pageIndex.cost', 'Cost and plan')} /></RecordSection>);
   if (query.isError || !query.data) {
-    return (
-      <div data-testid="wo-page-pva" className="space-y-4">
-        <CostFigures failed retry={() => void query.refetch()} />
-        <RecordSection title={title}>
-          <ListState variant="error" section={title} holdClass="min-h-48" onRetry={() => void query.refetch()} />
-        </RecordSection>
-      </div>
-    );
+    return frame(<CostFigures failed retry={() => void query.refetch()} />, (
+      <RecordSection title={title}>
+        <ListState variant="error" section={title} holdClass="min-h-48" onRetry={() => void query.refetch()} />
+      </RecordSection>
+    ));
   }
   const { rollup, workOrders } = query.data;
   if (rollup.restricted) {
-    return <p role="status" data-testid="wo-page-pva-hidden" className="text-control text-muted-foreground">{t('workOrders:costs.pricesHidden', 'Cost and plan are hidden for your role. Ask an administrator for access.')}{onOpenLedger && <> <button type="button" className="text-primary-text" onClick={onOpenLedger}>{t('workOrders:costs.openRecords', 'Open cost records')}</button></>}</p>;
+    return frame(<p role="status" data-testid="wo-page-pva-hidden" className="text-control text-muted-foreground">{t('workOrders:costs.pricesHidden', 'Cost and plan are hidden for your role. Ask an administrator for access.')}{onOpenLedger && <> <button type="button" className="text-primary-text" onClick={onOpenLedger}>{t('workOrders:costs.openRecords', 'Open cost records')}</button></>}</p>, null, true);
   }
   const f = rollup.workOrders.find((x) => x.workOrderId === workOrderId);
   const w = workOrders.find((x) => x.id === workOrderId);
@@ -208,7 +217,7 @@ export const PlanVsActualSection: React.FC<Props> = ({ workOrderId, query, disci
       onClose={() => setPlanning(false)} />
   );
   if (!f || !w) {
-    return <RecordSection title={title} actions={planAction} data-testid="wo-page-pva"><p className="text-control text-muted-foreground">{t('pageEmpty', 'No plan or actuals for this work order yet.')}</p>{planModal}</RecordSection>;
+    return frame(null, <RecordSection title={title} actions={planAction}><p className="text-control text-muted-foreground">{t('pageEmpty', 'No plan or actuals for this work order yet.')}</p>{planModal}</RecordSection>);
   }
   const cur = w.currency;
   const byCategory = categoryRollup && categoryRollup.categories.length > 0 ? categoryBreakdownFromRollup(categoryRollup, f.lines) : null;
@@ -231,15 +240,15 @@ export const PlanVsActualSection: React.FC<Props> = ({ workOrderId, query, disci
   const breakdown = byCategory ?? f.categoryBreakdown;
   const categoryRows: CategoryBreakdownRow[] = breakdown?.rows ?? Object.entries(f.directByCategory).map(([id, actual]) => ({ id, plan: null, actual: actual ?? null, kind: 'source' as const }));
   // A refused read is not a fault: it reads as hidden, the same line as a restricted cost read.
-  const categoryRefused = categoryRead?.isError && (categoryRead.error as { code?: string } | null)?.code === '42501';
+  const categoryRefused = categoryRead?.isError && isReadRefusal(categoryRead.error);
   const categoryState = categoryRefused
     ? <p role="status" data-testid="wo-page-pva-categories-hidden" className="text-control text-muted-foreground">{t('workOrders:costs.pricesHidden', 'Cost and plan are hidden for your role. Ask an administrator for access.')}</p>
     : categoryRead?.isError ? <ListState variant="error" section={title} holdClass="min-h-48" onRetry={() => void categoryRead.refetch()} />
       : categoryRead?.isPending ? <ListState variant="loading" shape="table" rows={3} section={title.toLowerCase()} holdClass="min-h-48" /> : null;
-  return (
-    <div data-testid="wo-page-pva" className="space-y-4">
+  return frame(<>
       <CostFigures work={w} figures={f} overCategories={categoryRows.filter((r) => planVariance(r.plan, r.actual).state === 'over').length} retry={() => void query.refetch()} onOpenLedger={onOpenLedger} onOpenPlan={planAction ? () => setPlanning(true) : undefined} />
       {(f.directMargin.reason === 'different-currencies' || f.result.reason === 'different-currencies') && <OtherCurrencyNote />}
+    </>,
     <RecordSection title={title} actions={<><ViewToggle semantics="toggle" variant="framed" ariaLabel={t('views.label', 'Cost breakdown view')} value={costView} onChange={setCostView} options={[{ value: 'category', label: t('views.category', 'By category') }, { value: 'discipline', label: t('views.discipline', 'By discipline') }]} />{planAction}</>}>
       {categoryState ? <div hidden={costView !== 'category'}>{categoryState}</div> : <div hidden={costView !== 'category'} className="-mx-[var(--space-content-inset)]"><CategoryBreakdown workOrderId={workOrderId} currency={cur} directPlan={f.plan.direct_budget} directActual={f.direct} hasRecords={f.lines.length > 0} sharedPlan={f.plan.indirect_budget} sharedActual={f.allocated ?? null} commitmentCount={f.lines.filter((line) => line.reason === 'commitment' && ['purchase_request', 'purchase_order', 'goods_receipt'].includes(line.source)).length}
         lines={f.lines} links={links} labels={labels} onOpenMachineLedger={onOpenMachineLedger} onOpenLedger={onOpenLedger} ledgerGroups={ledgerGroups}
@@ -259,7 +268,6 @@ export const PlanVsActualSection: React.FC<Props> = ({ workOrderId, query, disci
       {f.labour && f.labour.length > 0 && <LabourByClass labour={f.labour} currency={cur} testId="wo-page-pva-labour" />}
       <IdleCostBlock projectId={projectId} workOrderId={workOrderId} testId="wo-page-pva-idle" scope={idleScope} />
       {planModal}
-    </RecordSection>
-    </div>
+    </RecordSection>,
   );
 };

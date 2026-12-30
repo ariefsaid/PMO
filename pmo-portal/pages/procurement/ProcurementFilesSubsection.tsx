@@ -189,7 +189,7 @@ export const ProcurementFilesSubsection: React.FC<ProcurementFilesSubsectionProp
       {listPending ? (
         <p className="text-sm text-muted-foreground">{t('files.loading', 'Loading attachments…')}</p>
       ) : listError ? (
-        <p role="alert" className="text-sm text-destructive">
+        <p role="alert" className="text-sm text-destructive-text">
           {t('files.loadError', 'Attachments could not be loaded.')}
         </p>
       ) : files.length === 0 ? (
@@ -244,7 +244,7 @@ export const ProcurementFilesSubsection: React.FC<ProcurementFilesSubsectionProp
       )}
 
       {uploadError && (
-        <p role="alert" className="text-sm text-destructive">
+        <p role="alert" className="text-sm text-destructive-text">
           {uploadError.message}
         </p>
       )}

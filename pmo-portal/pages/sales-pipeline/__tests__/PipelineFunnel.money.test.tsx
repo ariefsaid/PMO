@@ -59,4 +59,28 @@ describe('PipelineFunnel money (#2199)', () => {
     const lines = Array.from(amount('Leads').children).map((n) => norm(n.getAttribute('title')));
     expect(lines).toEqual(['$2,000', '+ IDR 5,000,000']);
   });
+
+  it('a screen reader gets the full whole-unit amount behind each short figure, not only the hover title', () => {
+    renderFunnel([stage('Leads', 1, 1_234_567, 160_400.123456)], [deal('Leads', 'USD', 1_234_567)]);
+    const spoken = (el: Element) => norm(Array.from(el.querySelectorAll('.sr-only')).map((n) => n.textContent).join(' '));
+    expect(spoken(amount('Leads'))).toBe('$1,234,567');
+    expect(spoken(cell('Leads').querySelector('[data-funnel-stage-weighted]')!)).toBe('$160,400 weighted');
+    expect(norm(amount('Leads').querySelector('[aria-hidden]')?.textContent)).toBe('$1.23M');
+  });
+
+  it('a figure that is already exact is said once', () => {
+    renderFunnel([stage('Leads', 1, 1, 0.25)], [deal('Leads', 'USD', 1)]);
+    expect(norm(cell('Leads').textContent)).toBe('Leads$1$0.25 weighted');
+  });
+
+  it('a stage whose figures are unknown draws no bar', () => {
+    renderFunnel([stage('Leads', 1, 100, null)], [deal('Leads', 'USD', 100)]);
+    expect(cell('Leads').querySelector('[data-funnel-stage-bar]')).toBeNull();
+  });
+
+  it('pulls the band out by the stage padding, so figures start on the heading left edge', () => {
+    renderFunnel([stage('Leads', 1, 100, 50)], [deal('Leads', 'USD', 100)]);
+    expect(cell('Leads')).toHaveClass('px-2');
+    expect(screen.getByTestId('funnel-scroll-area')).toHaveClass('-mx-2', 'max-w-none');
+  });
 });

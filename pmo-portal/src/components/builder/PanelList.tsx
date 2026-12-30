@@ -30,10 +30,23 @@ export const PanelList: React.FC<PanelListProps> = ({
   onMoveDown,
 }) => {
   const { t } = useTranslation();
+  const listRef = React.useRef<HTMLOListElement>(null);
+  const moved = React.useRef<{ id: string; button: 'up' | 'down' } | null>(null);
+
+  // #2084: keep focus with the panel that moved. At an end of the list its button is disabled, so its other move button takes focus.
+  React.useLayoutEffect(() => {
+    const move = moved.current;
+    moved.current = null;
+    if (!move) return;
+    const row = listRef.current?.children[panels.findIndex((panel) => panel.id === move.id)];
+    const pressed = row?.querySelector<HTMLButtonElement>(`[data-move="${move.button}"]`);
+    (pressed?.disabled ? row?.querySelector<HTMLButtonElement>('[data-move]:not(:disabled)') : pressed)?.focus();
+  }, [panels]);
+
   if (panels.length === 0) return null;
 
   return (
-    <ol aria-label={t('viewBuilder.panelList', 'Panel list')} className="flex flex-col gap-2">
+    <ol ref={listRef} aria-label={t('viewBuilder.panelList', 'Panel list')} className="flex flex-col gap-2">
       {panels.map((panel, idx) => (
         <li
           key={panel.id}
@@ -48,8 +61,9 @@ export const PanelList: React.FC<PanelListProps> = ({
               variant="ghost"
               size="sm"
               aria-label={t('viewBuilder.movePanelUp', 'Move panel {{number}} up', { number: idx + 1 })}
+              data-move="up"
               disabled={idx === 0}
-              onClick={() => onMoveUp(idx)}
+              onClick={() => { moved.current = { id: panel.id, button: 'up' }; onMoveUp(idx); }}
             >
               ↑
             </Button>
@@ -57,8 +71,9 @@ export const PanelList: React.FC<PanelListProps> = ({
               variant="ghost"
               size="sm"
               aria-label={t('viewBuilder.movePanelDown', 'Move panel {{number}} down', { number: idx + 1 })}
+              data-move="down"
               disabled={idx === panels.length - 1}
-              onClick={() => onMoveDown(idx)}
+              onClick={() => { moved.current = { id: panel.id, button: 'down' }; onMoveDown(idx); }}
             >
               ↓
             </Button>

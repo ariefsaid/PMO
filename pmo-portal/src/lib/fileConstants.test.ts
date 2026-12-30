@@ -54,7 +54,7 @@ describe('fileConstants', () => {
     expect(SIGNED_URL_EXPIRY_SECONDS).toBe(3600);
   });
 
-  it('VIEWABLE_EXTENSIONS = images, pdf and Office files', () => {
-    expect(VIEWABLE_EXTENSIONS).toEqual(['.pdf', '.png', '.jpg', '.jpeg', '.webp', '.docx', '.xlsx', '.pptx', '.doc', '.xls', '.ppt']);
+  it('VIEWABLE_EXTENSIONS = images, pdf, Office and text files', () => {
+    expect(VIEWABLE_EXTENSIONS).toEqual(['.pdf', '.png', '.jpg', '.jpeg', '.webp', '.docx', '.xlsx', '.pptx', '.doc', '.xls', '.ppt', '.csv', '.txt']);
   });
 });

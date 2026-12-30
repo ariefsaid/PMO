@@ -85,7 +85,7 @@ function createLocaleInstance(lng: 'en' | 'id'): I18nInstance {
     fallbackNS: ['common', 'commonPages'],
     ns: [...TEST_NAMESPACES],
     resources,
-    initImmediate: false,
+    initAsync: false,
     interpolation: { escapeValue: false },
   });
   return instance;

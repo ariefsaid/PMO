@@ -8,7 +8,7 @@ import { SectionName } from '@/src/components/admin/SectionName';
 import { OrgSwitchSetting } from '@/src/components/admin/OrgSwitchSetting';
 import { AdminReadOnlyScope } from '@/src/components/admin/AdminReadOnlyScope';
 import { usePermission } from '@/src/auth/usePermission';
-import { settingsGroupForHash, settingsGroupLabel } from '../settingsGroups';
+import { settingsGroupForHash, settingsGroupLabel } from '@/src/lib/admin/settingsGroups';
 import OrgProjectNumberPattern from '../OrgProjectNumberPattern';
 import OrgProjectClassificationOptions from '../OrgProjectClassificationOptions';
 import OrgStageNames from '../OrgStageNames';

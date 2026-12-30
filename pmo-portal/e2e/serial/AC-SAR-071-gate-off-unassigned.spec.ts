@@ -16,8 +16,10 @@
  */
 import { test, expect } from '@playwright/test';
 import { createClient } from '@supabase/supabase-js';
-import { signInAdmin, signInApprover, dispatchCreateRevenue, dispatchTransitionRevenue } from './_sarHelpers';
+import { SAR_CURRENCY, signInAdmin, signInApprover, dispatchCreateRevenue, dispatchTransitionRevenue } from './_sarHelpers';
 import { assertLocalBenchUrl } from './_benchGuard';
+import { benchDelete, benchGet, benchPost } from './_budHelpers';
+import { captureErpLink, restoreErpLink } from './_erpLinkState';
 
 const FUNCTIONS_URL = process.env.SUPABASE_FUNCTIONS_URL ?? '';
 const AUTH_URL = process.env.SUPABASE_URL ?? process.env.VITE_SUPABASE_URL ?? FUNCTIONS_URL;
@@ -43,6 +45,8 @@ test.describe('AC-SAR-071: require_project_on_si=false allows null projectId -> 
     const authorToken = await signInAdmin(AUTH_URL, ANON_KEY);
     const approverToken = await signInApprover(AUTH_URL, ANON_KEY);
     const suffix = `sar071-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+
+    const priorLink = await captureErpLink(admin);
 
     // Seed a Client company + external_refs + binding WITH project_map EMPTY + gate OFF
     // We don't use seedSAR because that seeds a project and sets gate ON.
@@ -93,7 +97,22 @@ test.describe('AC-SAR-071: require_project_on_si=false allows null projectId -> 
       .upsert({ org_id: ORG_ID, external_tier: 'erpnext', domain: 'revenue' }, { onConflict: 'org_id,external_tier,domain' });
     if (flipErr) throw new Error(`seed ownership failed: ${flipErr.message}`);
 
+    // The invoice states no project, so it takes the org's main currency; the bench company bills in IDR.
+    const { error: currencyErr } = await admin.from('organizations').update({ default_currency: SAR_CURRENCY }).eq('id', ORG_ID);
+    if (currencyErr) throw new Error(`seed org currency failed: ${currencyErr.message}`);
+
+    let ownTaxTemplate: string | null = null;
     try {
+      // An invoice without a project is taxable (OD-TAX-4: default on), so ERPNext needs a default sales tax template.
+      const templateFilter = encodeURIComponent(JSON.stringify([['company', '=', 'PMO Smoke Co'], ['is_default', '=', 1], ['disabled', '=', 0]]));
+      const defaults = await benchGet<Array<{ name: string }>>(`/api/resource/Sales%20Taxes%20and%20Charges%20Template?filters=${templateFilter}`);
+      if (!defaults.length) {
+        ownTaxTemplate = (await benchPost<{ name: string }>('Sales Taxes and Charges Template', {
+          title: `SAR071 ${suffix}`, company: 'PMO Smoke Co', is_default: 1,
+          taxes: [{ charge_type: 'On Net Total', account_head: 'Progress Billing VAT - PSC', description: 'PPN 12%', rate: 12 }],
+        })).name;
+      }
+
       const siRecordId = crypto.randomUUID();
       const idempotencyKey = crypto.randomUUID();
 
@@ -142,7 +161,11 @@ test.describe('AC-SAR-071: require_project_on_si=false allows null projectId -> 
         .eq('id', siRecordId)
         .maybeSingle();
       expect(siRowErr1).toBeNull();
-      expect(siRowAfterCreate).toMatchObject({ si_number: siName, project_id: null, amount: 75000, status: 'Draft', erp_docstatus: 0 });
+      expect(siRowAfterCreate).toMatchObject({ si_number: siName, project_id: null, status: 'Draft', erp_docstatus: 0 });
+      const tax = Number(siRowAfterCreate?.tax_amount);
+      const gross = Number(siRowAfterCreate?.amount);
+      expect(tax, 'the invoice carries VAT').toBeGreaterThan(0);
+      expect(gross, 'PMO records the net amount and the VAT').toBe(75000 + tax);
 
       // ── SUBMIT the SI (approver submits — SoD: approver ≠ author) ──
       const submitRes = await dispatchTransitionRevenue(
@@ -172,8 +195,8 @@ test.describe('AC-SAR-071: require_project_on_si=false allows null projectId -> 
         .eq('id', siRecordId)
         .maybeSingle();
       expect(siRowErr).toBeNull();
-      expect(siRow).toMatchObject({ si_number: siName, project_id: null, amount: 75000, status: 'Unpaid', erp_docstatus: 1 });
-      expect(siRow?.erp_outstanding_amount).toBe(75000);
+      expect(siRow).toMatchObject({ si_number: siName, project_id: null, amount: gross, status: 'Unpaid', erp_docstatus: 1 });
+      expect(Number(siRow?.erp_outstanding_amount), 'the client owes the net amount and the VAT').toBe(gross);
 
       // 2) ERP-side SI has no project field set (or null)
       if (ERPNEXT_ADMIN_KEY && ERPNEXT_ADMIN_SECRET) {
@@ -192,7 +215,7 @@ test.describe('AC-SAR-071: require_project_on_si=false allows null projectId -> 
       // broad org-wide project_id-null sum) hardens against a sibling serial spec leaking a
       // project_id-null mirror row into the shared org (e.g. AC-SAR-043 if its cleanup never ran),
       // which would otherwise inflate the Unassigned total. The goal-oracle stays intact: this null-
-      // project SI rolls up under Unassigned (project_id=NULL, amount 75000).
+      // project SI rolls up under Unassigned (project_id=NULL, its full amount).
       const { data: ownRows } = await admin
         .from('sales_invoices')
         .select('project_id, amount')
@@ -201,17 +224,17 @@ test.describe('AC-SAR-071: require_project_on_si=false allows null projectId -> 
       const ownUnassignedTotal = ownRows
         ?.filter(r => r.project_id === null)
         .reduce((sum, r) => sum + Number(r.amount), 0) ?? 0;
-      expect(ownUnassignedTotal).toBe(75000);
+      expect(ownUnassignedTotal).toBe(gross);
     } finally {
-      // Cleanup: un-flip + delete binding + companies + refs
-      await admin.from('external_domain_ownership').delete().eq('org_id', ORG_ID).eq('external_tier', 'erpnext').eq('domain', 'revenue');
-      await admin.from('external_org_bindings').delete().eq('org_id', ORG_ID).eq('external_tier', 'erpnext');
+      // Cleanup: this journey's records, then the org's link and currency as found
       await admin.from('sales_invoices').delete().eq('org_id', ORG_ID);
       await admin.from('incoming_payments').delete().eq('org_id', ORG_ID);
       await admin.from('external_refs').delete().eq('org_id', ORG_ID).eq('domain', 'revenue');
       await admin.from('external_refs').delete().eq('org_id', ORG_ID).eq('domain', 'companies').eq('pmo_record_id', companyId);
       await admin.from('companies').delete().eq('id', companyId);
       await admin.from('external_command_outbox').delete().eq('org_id', ORG_ID).eq('domain', 'revenue');
+      await restoreErpLink(admin, priorLink);
+      if (ownTaxTemplate) await benchDelete('Sales Taxes and Charges Template', ownTaxTemplate);
     }
   });
 });

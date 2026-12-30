@@ -8,6 +8,7 @@
  * fontSize or borderRadius number, and a thick stripe on one side of a card (border-l-4).
  * A file may not go above its count in the baseline, and a new file starts at zero. Lower a count
  * by fixing the file, then run with --write.
+ * An inline text colour of its own (style={{ color: 'hsl(0 72% 42%)' }}) fails outright, because it cannot follow dark mode.
  * It also checks pmo-portal/index.css: every highlight role (--hl-*) points at a colour scale step
  * (--scale-*) that exists, so a role never holds a colour of its own.
  *
@@ -36,6 +37,15 @@ const PATTERNS = [
 /** How many hard-coded colours a source text holds. */
 export const count = (text) => PATTERNS.reduce((n, p) => n + (text.match(p)?.length ?? 0), 0);
 
+/** Files with an inline text colour still to move to a token, each at its known count. It is empty: add no entry. */
+const LITERAL_TEXT_KNOWN = {};
+/** The line of each inline text colour that does not follow the theme: color: 'hsl(0 72% 42%)', or style={{ color: 'red' }}. */
+export const literalTextColours = (text) => {
+  const fn = /(?<![\w-])color\s*:[^,;}\n]*?['"`]\s*(?:rgba?|hsla?|hwb|lab|lch|oklab|oklch)\((?!\s*var\()/g;
+  const named = /style=\{\{[^}]*?(?<![\w-])color\s*:[^,;}\n]*?['"`](?!(?:inherit|currentColor|transparent|unset|initial)['"`])[a-zA-Z]+['"`]/g;
+  return [...text.matchAll(fn), ...text.matchAll(named)].map((m) => text.slice(0, m.index + m[0].length).split('\n').length);
+};
+
 /** Problems in the role layer of index.css: a --hl-* role that is not a var(--scale-*) step, or a step that is not defined. */
 export const roleProblems = (css) => {
   const defined = new Set([...css.matchAll(/^\s*(--scale-[\w-]+)\s*:/gm)].map((m) => m[1]));
@@ -62,6 +72,11 @@ if (process.argv.includes('--self-test')) {
   eq(count('<p className="p-[13px] gap-x-[0.7rem]" />'), 2, 'planted raw spacing');
   eq(count('<p style={{ fontSize: 13, borderRadius: 7 }} />'), 2, 'planted inline text size and radius');
   eq(count('<p className="p-[var(--panel-inset)] mt-[calc(1rem+2px)] gap-2 w-[13px] h-[13px]" />'), 0, 'a token, a calc and a width are not spacing breaches');
+  eq(literalTextColours("<p style={{ color: 'hsl(0 72% 42%)' }}>{error}</p>").length, 1, 'planted inline text colour');
+  eq(literalTextColours("<p style={{ marginTop: 4, color: bad ? 'rgb(200, 0, 0)' : undefined }} />").length, 1, 'planted conditional inline text colour');
+  eq(literalTextColours("<p\n  style={{\n    color: 'red',\n  }}\n/>").join(), '3', 'planted named text colour, with its line');
+  eq(literalTextColours("<p style={{ color: 'hsl(var(--destructive-text))' }} /> <p style={{ color: 'inherit' }} /> <p style={{ color: 'var(--color-warning)' }} />").length, 0, 'a token or inherited text colour');
+  eq(literalTextColours("<p style={{ backgroundColor: 'hsl(0 0% 100%)' }} /> const event = { color: 'blue' };").length, 0, 'a background or a named event colour is not a text colour');
   const css = ':root {\n  --scale-red-50: 0 85% 97%;\n  --hl-badge-danger: var(--scale-red-50);\n  --hl-bar-danger: var(--scale-red-50) / 14%;\n}';
   eq(roleProblems(css).length, 0, 'roles on scale steps');
   eq(roleProblems(css.replace('--hl-badge-danger: var(--scale-red-50)', '--hl-badge-danger: 0 85% 97%')).length, 1, 'planted role with its own colour');
@@ -78,9 +93,14 @@ const walk = (dir) => readdirSync(dir).flatMap((f) => {
   return /\.tsx?$/.test(f) && !/\.test\.tsx?$/.test(f) ? [p] : [];
 });
 const found = {};
+const literalText = [];
 for (const file of ['pages', 'src'].flatMap((d) => walk(join(root, d))).concat(join(root, 'App.tsx'), join(root, 'appRoutes.tsx'))) {
-  const n = count(readFileSync(file, 'utf8'));
-  if (n) found[relative(root, file)] = n;
+  const text = readFileSync(file, 'utf8');
+  const name = relative(root, file);
+  const n = count(text);
+  if (n) found[name] = n;
+  const lines = literalTextColours(text);
+  if (lines.length > (LITERAL_TEXT_KNOWN[name] ?? 0)) literalText.push(...lines.map((line) => `${name}:${line}`));
 }
 if (process.argv.includes('--write')) {
   writeFileSync(baselinePath, `${JSON.stringify(Object.fromEntries(Object.entries(found).sort()), null, 2)}\n`);
@@ -90,6 +110,11 @@ if (process.argv.includes('--write')) {
 const problems = roleProblems(readFileSync(join(root, 'index.css'), 'utf8'));
 if (problems.length) {
   for (const p of problems) console.error(`colour-tokens: index.css: ${p}`);
+  process.exit(1);
+}
+if (literalText.length) {
+  for (const where of literalText) console.error(`colour-tokens: ${where} sets a text colour that does not follow the theme`);
+  console.error('Use a class such as text-destructive-text or text-success-text, or hsl(var(--token)).');
   process.exit(1);
 }
 const baseline = JSON.parse(readFileSync(baselinePath, 'utf8'));

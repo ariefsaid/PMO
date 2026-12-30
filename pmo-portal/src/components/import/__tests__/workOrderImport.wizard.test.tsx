@@ -1,6 +1,8 @@
 import { describe, it, expect, vi } from 'vitest';
 import { act, renderHook, waitFor } from '@testing-library/react';
 import ExcelJS from 'exceljs';
+import i18next from 'i18next';
+import { AppError } from '@/src/lib/appError';
 import { useImportWizard } from '../useImportWizard';
 import { buildTemplateWorkbook } from '@/src/lib/import/templateFile';
 import { makeWorkOrderImportDescriptor } from '@/src/lib/import/workOrderDescriptor';
@@ -110,5 +112,19 @@ describe('work-order import wizard (AC-WOI-001..004)', () => {
     await act(async () => { await hook.result.current.commit(); });
     expect(hook.result.current.result?.created).toBe(0);
     expect(hook.result.current.result?.failed).toHaveLength(2);
+  });
+
+  it('#2745 a refused row reads in the language of the reader, reason included', async () => {
+    importBatch.mockReset();
+    importBatch.mockRejectedValueOnce(new AppError('IMPORT_ROW: row 1: RSP_PERSON: x', '23514', '{"row":"1","reason":"RSP_PERSON: x"}'));
+    await i18next.changeLanguage('id');
+    try {
+      const hook = await preview([['One', 'PO-1', '', '', '', '10', 'exclusive', '', '']], []);
+      await act(async () => { await hook.result.current.commit(); });
+      expect(hook.result.current.result?.failed[0].reason)
+        .toContain('Baris 1 ditolak, jadi tidak ada yang diimpor: Pilih anggota aktif organisasi ini sebagai penanggung jawab.');
+    } finally {
+      await i18next.changeLanguage('en');
+    }
   });
 });

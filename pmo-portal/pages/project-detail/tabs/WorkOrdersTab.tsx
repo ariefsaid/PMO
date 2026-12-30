@@ -1,8 +1,10 @@
 import { BillingReconciliation } from './BillingReconciliation';
 import { ProjectMoneyScopeContext, useMayViewProjectMoney } from '@/src/hooks/useProjectMoneyScope';
+import { useMaySeePrices } from '@/src/hooks/useHidePrices';
 import React, { useContext, useEffect, useMemo, useRef, useState } from 'react';
+import type { TFunction } from 'i18next';
 import { useTranslation } from 'react-i18next';
-import { Link, useSearchParams } from 'react-router';
+import { Link, useNavigate, useSearchParams } from 'react-router';
 import { Figure, TaxBasisLabel } from '@/src/components/blocks/figures';
 import { Combobox, SelectField } from '@/src/components/blocks/fields';
 import { Button } from '@/src/components/blocks/ActionButton';
@@ -16,6 +18,7 @@ import { formatCurrency, formatNumberExact, formatNumberWhole, currencySymbol } 
 import { classifyMutationError } from '@/src/lib/classifyMutationError';
 import {
   isOverCommitmentRefusal,
+  type WorkOrderPatch,
   type WorkOrderRow,
   type WorkOrderStatus,
 } from '@/src/lib/db/workOrders';
@@ -50,6 +53,8 @@ import WorkOrderCustomerOrderCard from './WorkOrderCustomerOrderCard';
 import { ContractOrderReadsProvider } from '@/src/components/contract/ContractOrderReads';
 import { WorkOrderAlertCountsProvider } from './WorkOrderAheadBadge';
 import WorkOrdersDraftOrders from './WorkOrdersDraftOrders';
+import { WorkOrderLinkNote, type LinkNote } from './WorkOrderLinkNote';
+import { asLinkAction, linkCause, linkReads, linkRightHeld, type LinkAction } from './linkCause';
 import WorkOrdersClaimsCard, { WorkOrdersOrderlessInvoices } from './WorkOrdersClaimsCard';
 import {
   DeliverySelectorDrawer,
@@ -108,11 +113,31 @@ export interface WorkOrdersTabProps {
   projectStatus?: string | null;
 }
 
+/** What a message calls a work order: our number, or its title until it has one. */
+const orderName = (row: Pick<WorkOrderRow, 'wo_number' | 'title'>): string => row.wo_number ?? row.title;
+
+/** The labels of the fields an edit changed, as one phrase: "End date, client reference". Undefined when none changed. */
+function changedFields(row: WorkOrderRow, patch: WorkOrderPatch, t: TFunction): string | undefined {
+  const fields: [unknown, unknown, string][] = [
+    [row.title, patch.title, t('projectDetail.workOrderForm.title', 'Title')],
+    [row.client_po_number, patch.clientPoNumber, t('projectDetail.workOrderForm.clientPoNumber', 'Client reference')],
+    [row.description, patch.description, t('projectDetail.workOrderForm.description', 'Scope')],
+    [row.order_date, patch.orderDate, t('projectDetail.workOrderForm.orderDate', 'Order date')],
+    [row.start_date, patch.startDate, t('projectDetail.workOrderForm.startDate', 'Start date')],
+    [row.end_date, patch.endDate, t('projectDetail.workOrderForm.endDate', 'End date')],
+    [row.area_id, patch.areaId, t('projectDetail.workOrderForm.area', 'Area')],
+    [row.group_id, patch.groupId, t('projectDetail.workOrderForm.group', 'Group')],
+  ];
+  const labels = fields.filter(([before, after]) => after !== undefined && (before ?? null) !== (after ?? null)).map(([, , label]) => label);
+  return labels.length === 0 ? undefined : labels.map((label, index) => (index === 0 ? label : label.charAt(0).toLocaleLowerCase() + label.slice(1))).join(', ');
+}
+
 const ORDER_STATUSES: readonly WorkOrderStatus[] = ['Draft', 'Issued', 'Closed', 'Cancelled'];
 
 const WorkOrdersTabInner: React.FC<WorkOrdersTabProps & { onNeedLists: () => void }> = ({ projectId, currency, clientId = null, focusWorkOrderId = null, autoInvoiceWorkOrderId = null, projectManagerId = null, projectName = '', projectStatus = null, showOrderList = true, onNeedLists }) => {
   const { t } = useTranslation('project');
   const [searchParams, setSearchParams] = useSearchParams();
+  const navigate = useNavigate();
   const may = usePermission();
   const { currentUser } = useAuth();
   const { toast } = useToast();
@@ -260,6 +285,9 @@ const WorkOrdersTabInner: React.FC<WorkOrdersTabProps & { onNeedLists: () => voi
   const revenueRouteReady = useRevenueRouteReady(revenueMode);
   const canViewBilling = useMayViewProjectMoney();
   const moneyInScope = useContext(ProjectMoneyScopeContext);
+  // The order's own value follows the work-order page's price rule, and never shows outside the reader's money scope.
+  const mayPrices = useMaySeePrices();
+  const canSeeValue = canViewBilling || (mayPrices && moneyInScope);
   // Claims carry billing money: withheld on a project outside the person's money scope (DD-R1125-14).
   const canReadClaims = may('view', 'progressClaim') && moneyInScope;
   const canInvoice = may('create', 'salesInvoice') && revenueRouteReady && Boolean(clientId);
@@ -337,22 +365,50 @@ const WorkOrdersTabInner: React.FC<WorkOrdersTabProps & { onNeedLists: () => voi
   // until the ownership cache syncs (`useOwnershipCacheSync.ts`), so waiting on `revenueMode` alone would announce
   // a false refusal on a fast arrival and spend the one shot.
   const autoInvoiced = useRef(false);
-  const [autoInvoiceNote, setAutoInvoiceNote] = useState<string | null>(null);
+  const [linkNote, setLinkNote] = useState<LinkNote | null>(null);
   const ownershipSynced = useOwnershipCacheSynced();
   const gateReady = !isPending && !billing.isPending && !lines.isPending && !projectBilling.isPending
     && revenueMode !== undefined && ownershipSynced;
+  // #3845: what a link asks for, the reads its answer needs, and why it did not open. The gates below stay the only
+  // authority on opening; a read that failed keeps the request, so its Retry can still open the action.
+  const requestedAcceptance = (row: WorkOrderRow) => (acceptancesByWo.get(row.id) ?? []).find((candidate) => candidate.id === searchParams.get('acceptance')) ?? null;
+  const hasLinesFor = (action: LinkAction, row: WorkOrderRow) => (allocationsByWo.get(row.id) ?? []).length > 0
+    || (action === 'invoice' && contractAllocationsByWo.has(row.id));
+  const linkRights = (action: LinkAction, row: WorkOrderRow) => ({
+    may, currentUserId: currentUser?.id, projectManagerId, acceptance: requestedAcceptance(row), hasLines: hasLinesFor(action, row),
+  });
+  const linkReadQueries = { lines, boq, projectBilling, acceptances: acceptancesQuery, claims: claimsQuery, billing };
+  const linkQueries = (action: LinkAction, row: WorkOrderRow) => linkReads(action, hasLinesFor(action, row)).map((read) => linkReadQueries[read]);
+  /** The reads that failed for an action this role may do; empty = the action can be answered. */
+  const failedLinkReads = (action: LinkAction, row: WorkOrderRow) => linkRightHeld(action, linkRights(action, row))
+    ? linkQueries(action, row).filter((query) => query.isError) : [];
+  const noteFor = (action: LinkAction, row: WorkOrderRow): LinkNote => {
+    const rights = linkRights(action, row);
+    const billingRow = billingById.get(row.id);
+    return { kind: 'cause', action, row, cause: linkCause(action, {
+      ...rights, row,
+      hasConfirmedAcceptance: (acceptancesByWo.get(row.id) ?? []).some((candidate) => candidate.status === 'Confirmed'),
+      erpOff: revenueMode === 'erp' && !(action === 'claim' || rights.hasLines ? erp.connected : revenueRouteReady),
+      hasClient: Boolean(clientId),
+      nothingLeft: Boolean(billingRow?.figuresComplete && billingRow.remaining <= 0),
+    }) };
+  };
   useEffect(() => {
-    if (!autoInvoiceWorkOrderId || autoInvoiced.current || !gateReady) return;
-    autoInvoiced.current = true;
+    if (!autoInvoiceWorkOrderId || autoInvoiced.current || isPending || isError) return;
     const row = rows.find((r) => r.id === autoInvoiceWorkOrderId);
+    // A role that may not invoice reads no billing figures, so its answer does not wait for them.
+    if (row && linkRightHeld('invoice', linkRights('invoice', row))) {
+      if (!gateReady || linkQueries('invoice', row).some((query) => query.isPending) || failedLinkReads('invoice', row).length > 0) return;
+    }
+    autoInvoiced.current = true;
     const open = row ? orderInvoiceAction(row) : null;
     if (open) open();
-    else setAutoInvoiceNote(t('projectDetail.workOrders.cannotInvoiceHere', "This work order can't be invoiced from here right now."));
+    else setLinkNote(row ? noteFor('invoice', row) : { kind: 'notFound' });
     const next = new URLSearchParams(searchParams);
     next.delete('invoice');
     setSearchParams(next, { replace: true });
     // eslint-disable-next-line react-hooks/exhaustive-deps -- one-shot on arrival; orderInvoiceAction reads current state.
-  }, [autoInvoiceWorkOrderId, gateReady, rows]);
+  }, [autoInvoiceWorkOrderId, gateReady, rows, isPending, isError, lines.isError, projectBilling.isError, billing.isError, boq.isPending, boq.isError, claimsQuery.isPending, claimsQuery.isError]);
 
   // SPK-row actions now live in the Orders area; contract-owned forms still open here so the
   // list stays in one place while existing project-scoped write flows keep their original gates.
@@ -360,20 +416,35 @@ const WorkOrdersTabInner: React.FC<WorkOrdersTabProps & { onNeedLists: () => voi
   const requestedActionOrderId = searchParams.get('wo');
   const requestedActionAcceptanceId = searchParams.get('acceptance');
   const actionHandled = useRef(false);
+  // #3846: an action that started on the order list or on the work order's page goes back there once its last dialog closes.
+  // The customer-PO drawer lives in the address, so `held` keeps the trip waiting until that drawer is closed by hand.
+  const [returnTo, setReturnTo] = useState<{ path: string; held: boolean } | null>(null);
+  const releaseReturn = () => setReturnTo((current) => current && { ...current, held: false });
+  const actionOpen = Boolean(formFor || valueFor || pending || overCommit || linesFor || bastFor || withdrawFor || confirmFor || claimFor || evidenceFor);
   useEffect(() => {
-    if (!requestedOrderAction || !requestedActionOrderId || actionHandled.current || isPending) return;
+    if (!returnTo || returnTo.held || actionOpen) return;
+    setReturnTo(null);
+    navigate(returnTo.path, { replace: true });
+  }, [returnTo, actionOpen, navigate]);
+  useEffect(() => {
+    if (!requestedOrderAction || !requestedActionOrderId || actionHandled.current || isPending || isError) return;
     if (requestedOrderAction === 'issue' && isFetching) return;
     if (['allocate', 'delivery', 'close'].includes(requestedOrderAction)
       && (lines.isPending || boq.isPending || projectBilling.isPending)) return;
     if (['editAcceptance', 'withdrawAcceptance', 'confirmAcceptance'].includes(requestedOrderAction) && acceptancesQuery.isPending) return;
-    if (requestedOrderAction === 'claim' && (lines.isPending || boq.isPending || projectBilling.isPending || claimsQuery.isPending)) return;
+    if (requestedOrderAction === 'claim' && (lines.isPending || boq.isPending || projectBilling.isPending || claimsQuery.isPending
+      || acceptancesQuery.isPending || (!erp.connected && (revenueMode === undefined || !ownershipSynced)))) return;
     const row = rows.find((candidate) => candidate.id === requestedActionOrderId);
+    const linkAction = asLinkAction(requestedOrderAction);
+    if (row && linkAction && failedLinkReads(linkAction, row).length > 0) return;
     actionHandled.current = true;
     const next = new URLSearchParams(searchParams);
     next.delete('action');
+    next.delete('from');
+    if (requestedOrderAction === 'po' && row && !isError) { next.set('open', row.id); next.set('openType', 'workOrder'); }
     setSearchParams(next, { replace: true });
-    if (!row || isError) {
-      setAutoInvoiceNote(t('projectDetail.workOrders.actionUnavailable', 'This work order action is unavailable here.'));
+    if (!row) {
+      setLinkNote({ kind: 'notFound' });
       return;
     }
 
@@ -419,13 +490,22 @@ const WorkOrdersTabInner: React.FC<WorkOrdersTabProps & { onNeedLists: () => voi
       setClaimFor(row);
       opened = true;
     } else if (requestedOrderAction === 'po') {
-      openPoDrawer(row);
+      setPoDrawerFor(row);
       opened = true;
     }
 
-    if (!opened) setAutoInvoiceNote(t('projectDetail.workOrders.actionUnavailable', 'This work order action is unavailable here.'));
+    const from = searchParams.get('from');
+    const id = encodeURIComponent(row.id);
+    const path = from === 'orders' ? `/projects/${encodeURIComponent(projectId)}/orders?wo=${id}` : from === 'wo' ? `/work-orders/${id}` : null;
+    if (opened && path) setReturnTo({ path, held: requestedOrderAction === 'po' });
+    if (!opened) setLinkNote(linkAction ? noteFor(linkAction, row) : { kind: 'cause', action: null, row, cause: { kind: 'unknown' } });
     // eslint-disable-next-line react-hooks/exhaustive-deps -- one-shot entry point; the selected row and gates are read together.
-  }, [requestedOrderAction, requestedActionOrderId, requestedActionAcceptanceId, isPending, isFetching, isError, rows, lines.isPending, lines.isError, boq.isPending, boq.isError, projectBilling.isPending, projectBilling.isError, claimsQuery.isPending, acceptancesQuery.isPending]);
+  }, [requestedOrderAction, requestedActionOrderId, requestedActionAcceptanceId, isPending, isFetching, isError, rows, lines.isPending, lines.isError, boq.isPending, boq.isError, projectBilling.isPending, projectBilling.isError, claimsQuery.isPending, claimsQuery.isError, acceptancesQuery.isPending, acceptancesQuery.isError, erp.connected, revenueMode, ownershipSynced]);
+
+  // The request still in the address whose reads failed: the error card with Retry stands in place of a reason.
+  const waitingLink = searchParams.get('invoice') === '1' ? 'invoice' : asLinkAction(requestedOrderAction);
+  const waitingRow = isPending || isError ? undefined : rows.find((row) => row.id === requestedActionOrderId);
+  const failedForLink = waitingLink && waitingRow ? failedLinkReads(waitingLink, waitingRow) : [];
 
   const valueWithBasis = (row: WorkOrderRow): string => `${formatCurrency(row.order_value, row.currency)} ${basisNote(row, t)}`;
 
@@ -435,15 +515,37 @@ const WorkOrdersTabInner: React.FC<WorkOrdersTabProps & { onNeedLists: () => voi
   };
 
   const runUpdate = async (id: string, patch: Parameters<typeof update.mutateAsync>[0]['patch']) => {
+    const before = rows.find((candidate) => candidate.id === id);
     await update.mutateAsync({ id, patch });
-    toast(t('projectDetail.workOrders.toast.updated', 'Work order updated'), patch.title, 'success');
+    toast(t('projectDetail.workOrders.toast.edited', '{{number}} changed', { number: before?.wo_number ?? patch.title ?? before?.title }),
+      before ? changedFields(before, patch, t) : undefined, 'success');
     setFormFor(undefined);
   };
 
   const runSetValue = async (input: Parameters<typeof setValue.mutateAsync>[0]) => {
     await setValue.mutateAsync(input);
-    toast(t('projectDetail.workOrders.toast.valueSet', 'Work order value set'), formatCurrency(input.value, currency), 'success');
+    toast(t('projectDetail.workOrders.toast.valueSet', 'Value of {{number}} set', { number: valueFor ? orderName(valueFor) : '' }), formatCurrency(input.value, currency), 'success');
     setValueFor(null);
+  };
+
+  /** Our number is given when the order is issued, so the message reads the row again after the move. */
+  const issuedName = async (row: WorkOrderRow) => {
+    const fresh = (await refetch({ cancelRefetch: false }))?.data;
+    return orderName(fresh?.find((candidate) => candidate.id === row.id) ?? row);
+  };
+
+  // The lines window saves line by line and stays open, so its message waits for the close and counts each saved line once.
+  const savedLines = useRef(new Set<string>());
+  const boqItemOfLine = (id: string) => (lines.data ?? []).find((line) => line.id === id)?.boq_item_id ?? id;
+  const closeLines = () => {
+    if (linesFor && savedLines.current.size > 0) {
+      toast(t('projectDetail.workOrders.toast.allocated', {
+        number: orderName(linesFor), count: savedLines.current.size,
+        defaultValue_one: '{{number}}: {{count}} contract line allocated', defaultValue_other: '{{number}}: {{count}} contract lines allocated',
+      }), undefined, 'success');
+    }
+    savedLines.current.clear();
+    setLinesFor(null);
   };
 
   /** The confirmed status move. An over-ceiling refusal is re-offered; it is never retried automatically. */
@@ -451,11 +553,16 @@ const WorkOrdersTabInner: React.FC<WorkOrdersTabProps & { onNeedLists: () => voi
     if (to === 'Issued' && (!may('transition', 'workOrder') || !canIssue(row.id))) return;
     try {
       await transition.mutateAsync({ id: row.id, to });
-      toast(t('projectDetail.workOrders.toast.transitioned', 'Work order updated'), row.title, 'success');
       setPending(null);
+      if (to === 'Issued') {
+        toast(t('projectDetail.workOrders.toast.issued', '{{number}} issued', { number: await issuedName(row) }), t('projectDetail.workOrders.toast.issuedSub', 'Status: Draft → Issued'), 'success');
+      } else {
+        toast(t('projectDetail.workOrders.toast.transitioned', 'Work order updated'), orderName(row), 'success');
+      }
     } catch (err) {
-      setPending(null);
-      if (to === 'Issued' && isOverCommitmentRefusal(err)) {
+      const overCeiling = to === 'Issued' && isOverCommitmentRefusal(err);
+      if (overCeiling || !returnTo) setPending(null);
+      if (overCeiling) {
         setOverCommit({ row, message: err instanceof Error ? err.message : '' });
         return;
       }
@@ -467,11 +574,11 @@ const WorkOrdersTabInner: React.FC<WorkOrdersTabProps & { onNeedLists: () => voi
     if (!may('transition', 'workOrder') || !canIssue(row.id)) return;
     try {
       await transition.mutateAsync({ id: row.id, to: 'Issued', overCommitAck: true });
-      toast(t('projectDetail.workOrders.toast.issuedOverCeiling', 'Work order issued over the ceiling'), t('projectDetail.workOrders.toast.issuedOverCeilingSub', 'Your acknowledgement is recorded against this work order.'), 'success');
-    } catch (err) {
-      fail(err);
-    } finally {
       setOverCommit(null);
+      toast(t('projectDetail.workOrders.toast.issuedOver', '{{number}} issued over the ceiling', { number: await issuedName(row) }), t('projectDetail.workOrders.toast.issuedOverCeilingSub', 'Your acknowledgement is recorded against this work order.'), 'success');
+    } catch (err) {
+      if (!returnTo) setOverCommit(null);
+      fail(err);
     }
   };
 
@@ -493,10 +600,10 @@ const WorkOrdersTabInner: React.FC<WorkOrdersTabProps & { onNeedLists: () => voi
     try {
       await quantityMutations.withdraw.mutateAsync(withdrawFor.id);
       toast(t('projectTabs:contractQuantities.workOrders.acceptances.toast.withdrawn', 'BAST withdrawn'), undefined, 'success');
-    } catch (err) {
-      fail(err);
-    } finally {
       setWithdrawFor(null);
+    } catch (err) {
+      if (!returnTo) setWithdrawFor(null);
+      fail(err);
     }
   };
 
@@ -622,7 +729,7 @@ const WorkOrdersTabInner: React.FC<WorkOrdersTabProps & { onNeedLists: () => voi
     { key: 'title', header: t('projectDetail.workOrders.export.title', 'Title'), cell: (row) => row.title, exportValue: (row) => row.title },
     { key: 'customerPo', header: t('projectDetail.workOrders.export.customerPo', 'Customer PO'), cell: (row) => row.client_po_number ?? '', exportValue: (row) => row.client_po_number ?? '' },
     { key: 'status', header: t('projectDetail.workOrders.export.status', 'Status'), cell: (row) => row.status, exportValue: (row) => row.status },
-    ...(canViewBilling ? [{ key: 'value', header: t('projectDetail.workOrders.export.value', 'Order value'), cell: (row: WorkOrderRow) => row.order_value ?? '', align: 'num' as const, exportValue: (row: WorkOrderRow) => row.order_value ?? '' }] : []),
+    ...(canSeeValue ? [{ key: 'value', header: t('projectDetail.workOrders.export.value', 'Order value'), cell: (row: WorkOrderRow) => row.order_value ?? '', align: 'num' as const, exportValue: (row: WorkOrderRow) => row.order_value ?? '' }] : []),
   ];
   const orderlessInvoices = invoiceRows.filter((invoice) => !invoice.work_order_id);
   const billingSummary = canViewBilling && rows.length > 0 && billing.data && billing.data.length > 0 && billingTotals.complete ? (
@@ -665,7 +772,7 @@ const WorkOrdersTabInner: React.FC<WorkOrdersTabProps & { onNeedLists: () => voi
                   readsError={isError}
                   lineReadsPending={lineReadsPending}
                   lineReadsFailed={lineReadsFailed}
-                  canViewBilling={canViewBilling}
+                  canSeeValue={canSeeValue}
                   openPoDrawer={openPoDrawer}
                   onEdit={setFormFor}
                   onSetValue={setValueFor}
@@ -721,6 +828,8 @@ const WorkOrdersTabInner: React.FC<WorkOrdersTabProps & { onNeedLists: () => voi
     <ContractOrderReadsProvider orderIds={alertCountIds}>
     <WorkOrderAlertCountsProvider workOrderIds={alertCountIds}>
     <div className="space-y-[var(--space-panel-gap)]">
+      <WorkOrderLinkNote note={linkNote} onClose={() => setLinkNote(null)}
+        onRetry={failedForLink.length > 0 ? () => { for (const query of failedForLink) void query.refetch(); } : null} />
       {canViewBilling && dpNotice !== null && (
         <div role="status" data-testid="wo-dp-held-notice" className="border-b border-border pb-3 text-sm text-muted-foreground">
           {t('projectTabs:contractQuantities.workOrders.closing.dpHeld',
@@ -764,7 +873,6 @@ const WorkOrdersTabInner: React.FC<WorkOrdersTabProps & { onNeedLists: () => voi
         onWithdrawClaim={setWithdrawClaimFor}
       />
 
-      {autoInvoiceNote && <p role="status" className="text-sm text-muted-foreground">{autoInvoiceNote}</p>}
       {!showOrderList && billingSummary}
 
       {showOrderList && <section aria-labelledby="pd-customer-orders" className="panel-card min-w-0">
@@ -883,7 +991,8 @@ const WorkOrdersTabInner: React.FC<WorkOrdersTabProps & { onNeedLists: () => voi
       </section>}
 
 
-      {canViewBilling && (orderlessInvoices.length > 0 || ((!customerOrders.length && !draftOrders.length) && !invoiceReadReady)) && <WorkOrdersOrderlessInvoices
+      {/* While the read runs on a project with orders, nothing is drawn: most such projects have none of these, and a card that comes and goes moves the page. */}
+      {canViewBilling && (orderlessInvoices.length > 0 || invoicesQuery.isError || (!customerOrders.length && !draftOrders.length && !invoiceReadReady)) && <WorkOrdersOrderlessInvoices
         orderlessInvoices={orderlessInvoices}
         currency={currency}
         invoicesRead={invoicesQuery}
@@ -916,10 +1025,11 @@ const WorkOrdersTabInner: React.FC<WorkOrdersTabProps & { onNeedLists: () => voi
       {poDrawerFor && <WorkOrderPoDrawer
         row={poDrawerFor}
         canViewBilling={canViewBilling}
+        canSeeValue={canSeeValue}
         currency={currency}
         projectId={projectId}
-        onClose={() => closeOpenRecord(poDrawerFor.id, 'workOrder')}
-        onEdit={(row) => { closeOpenRecord(row.id, 'workOrder'); setFormFor(row); }}
+        onClose={() => { closeOpenRecord(poDrawerFor.id, 'workOrder'); releaseReturn(); }}
+        onEdit={(row) => { closeOpenRecord(row.id, 'workOrder'); setFormFor(row); releaseReturn(); }}
       />}
 
       {invoiceDrawerFor && <WorkOrderInvoiceDrawer
@@ -1004,10 +1114,10 @@ const WorkOrdersTabInner: React.FC<WorkOrdersTabProps & { onNeedLists: () => voi
         onClosePercent={() => setPercentOpen(false)}
         onCloseForm={() => setFormFor(undefined)}
         onUpdateOrder={runUpdate}
-        onCloseLines={() => setLinesFor(null)}
-        onCreateLine={async (workOrderId, boqItemId, quantity) => { await quantityMutations.createLine.mutateAsync({ workOrderId, boqItemId, quantity }); }}
-        onUpdateLine={async (id, quantity) => { await quantityMutations.updateLine.mutateAsync({ id, quantity }); }}
-        onDeleteLine={async (id) => { await quantityMutations.deleteLine.mutateAsync(id); }}
+        onCloseLines={closeLines}
+        onCreateLine={async (workOrderId, boqItemId, quantity) => { await quantityMutations.createLine.mutateAsync({ workOrderId, boqItemId, quantity }); savedLines.current.add(boqItemId); }}
+        onUpdateLine={async (id, quantity) => { await quantityMutations.updateLine.mutateAsync({ id, quantity }); savedLines.current.add(boqItemOfLine(id)); }}
+        onDeleteLine={async (id) => { const boqItemId = boqItemOfLine(id); await quantityMutations.deleteLine.mutateAsync(id); savedLines.current.delete(boqItemId); }}
         onCloseBast={() => setBastFor(null)}
         onSaveBast={runPrepare}
         onWithdrawBast={runWithdrawBast}

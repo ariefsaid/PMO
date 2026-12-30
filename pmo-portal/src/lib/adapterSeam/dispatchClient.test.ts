@@ -209,4 +209,10 @@ describe('invokeDispatch — the database refusals keep their code (AC-BWO-004)'
     expect(err).toBeInstanceOf(AppError);
     expect(err.code).toBe(code);
   });
+
+  it('#3090 an open billing stage, which shares SQLSTATE 55000 with a withdrawn claim, carries its own code', async () => {
+    h.invoke.mockResolvedValue({ data: null, error: httpRefusal({ error: '55000', message: 'complete every billing stage of this claim (with its documents) before raising its invoice' }) });
+    const err = await dispatchDomainCommand('revenue', 'create', { id: 'claim-1' }, { idempotencyKey: 'k-1' }).catch((e) => e);
+    expect(err.code).toBe('billing-stages-incomplete');
+  });
 });

@@ -290,7 +290,7 @@ describe('TasksTab — subtasks are typed in the task form and saved with it (#2
     await user.click(within(sub).getByRole('button', { name: 'Add a subtask under Pour' }));
     await user.type(names()[2], 'Rebar');
     // A task with subtasks takes its status and dates from them, and the form says so instead of asking.
-    expect(within(dialog).getByText('Status and dates come from its subtasks.')).toBeInTheDocument();
+    expect(within(dialog).getByText('Status, dates and percent complete come from its subtasks.')).toBeInTheDocument();
     expect(within(dialog).queryByRole('combobox', { name: /^status/i })).not.toBeInTheDocument();
     await user.click(within(dialog).getByRole('button', { name: 'Create task' }));
 

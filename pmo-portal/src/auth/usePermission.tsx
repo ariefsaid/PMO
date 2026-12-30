@@ -18,19 +18,23 @@ export function useBuiltInRoleKey(): string | null {
   return useContext(AuthContext)?.currentUser?.built_in_role ?? null;
 }
 
+/** The actions that only read. Everything else is a write, so a new action is refused while a job role is viewed. */
+const READ_ACTIONS: ReadonlySet<Action> = new Set<Action>(['view', 'viewPeople', 'viewAssigned', 'view_financial_directory', 'download_pdf', 'review']);
+
 /**
  * Returns a `can`-style predicate bound to the current user's REAL role. Write
  * affordances call this; an impersonating Admin therefore sees exactly the affordances
- * the server will honor under their real role.
+ * the server will honor under their real role. While a job role is viewed (#2794) no write is offered.
  */
 // eslint-disable-next-line react-refresh/only-export-components -- hook co-located with its <CanWrite> render-gate; HMR-only lint concern
 export function usePermission(): (action: Action, entity: Entity, ctx?: PermissionCtx) => boolean {
-  const { realRole } = useEffectiveRole();
+  const { realRole, effectiveJobRole } = useEffectiveRole();
+  const viewingJobRole = Boolean(effectiveJobRole);
   const builtInRoleKey = useBuiltInRoleKey();
   return useCallback(
     (action: Action, entity: Entity, ctx?: PermissionCtx) =>
-      can(action, entity, { realRole, builtInRoleKey, ...ctx }),
-    [realRole, builtInRoleKey],
+      (!viewingJobRole || READ_ACTIONS.has(action)) && can(action, entity, { realRole, builtInRoleKey, ...ctx }),
+    [realRole, builtInRoleKey, viewingJobRole],
   );
 }
 

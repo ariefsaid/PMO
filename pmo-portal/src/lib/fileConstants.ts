@@ -48,6 +48,9 @@ export const SIGNED_URL_EXPIRY_SECONDS = 3600;
 /** Expiry for a link handed to Microsoft's public Office viewer, which fetches the file once when the preview opens. */
 export const OFFICE_PREVIEW_URL_SECONDS = 300;
 
+/** The largest plain-text or CSV file the viewer reads into the page (1 MiB); a larger one is downloaded. */
+export const TEXT_PREVIEW_MAX_BYTES = 1024 * 1024;
+
 /**
  * Extensions the in-app document viewer can show (preview only; upload acceptance is `ALLOWED_FILE_TYPES`).
  * Legacy Word/Excel/PowerPoint are best effort through Microsoft's public viewer.
@@ -55,6 +58,7 @@ export const OFFICE_PREVIEW_URL_SECONDS = 300;
 export const VIEWABLE_EXTENSIONS: readonly string[] = [
   '.pdf', '.png', '.jpg', '.jpeg', '.webp',
   '.docx', '.xlsx', '.pptx', '.doc', '.xls', '.ppt',
+  '.csv', '.txt',
 ] as const;
 
 /** The `accept` attribute string for the file input. */

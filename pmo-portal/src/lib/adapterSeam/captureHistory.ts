@@ -36,6 +36,12 @@ export function groupCaptureLinesByProject<T extends { projectId: string | null 
   }
   return grouped;
 }
+/** Keep the original source order within each requested project; a source that names a project twice is listed once. */
+export function groupCaptureSourcesByProject<T extends { projectIds: readonly string[] }>(ids: readonly string[], sources: readonly T[]): Map<string, T[]> {
+  const grouped = new Map(ids.map(id => [id, [] as T[]]));
+  for (const source of sources) for (const id of new Set(source.projectIds)) grouped.get(id)?.push(source);
+  return grouped;
+}
 type CaptureClassification = 'mapped' | 'unmapped' | 'capital_spending' | 'unknown';
 /** Unknown evidence wins, followed by mapped and capital; any other related line is unmapped. */
 export function classifyCaptureSources(sources: ReadonlyArray<{ id: string }>, lines: ReadonlyArray<Pick<CaptureLedgerLine, 'documentId' | 'classification'>>): Record<string, CaptureClassification> {

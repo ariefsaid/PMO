@@ -164,6 +164,8 @@ select ok(
                        'capture_source_evidence',
                        -- AMENDED BY 0873: the capture revision hashes source rows into a fingerprint; it feeds no actuals.
                        'capture_revision',
+                       -- AMENDED BY 3174: the witness of that fingerprint names row versions only; it reads no amount.
+                       'capture_revision_witness',
                        -- AMENDED BY 0882: invoice assignment reads source documents to validate and claim a placement; it returns no amount to any actuals reader.
                        'capture_assignment_claim','capture_assignment_validate','capture_assignment_row','capture_assignment_batch',
                        -- AMENDED BY 0903: an order-family placement reads the order and its invoices to check and link the family; the amounts

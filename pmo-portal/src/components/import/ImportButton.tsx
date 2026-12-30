@@ -1,5 +1,6 @@
 import { useTranslation } from 'react-i18next';
 import React, { useState } from 'react';
+import { Loader2Icon } from 'lucide-react';
 import { Button } from '@/src/components/blocks/ActionButton';
 import { Icon } from '@/src/components/blocks/Icon';
 import { usePermission, type PermissionCtx } from '@/src/auth/usePermission';
@@ -34,6 +35,8 @@ export interface ImportButtonProps<Input> {
   onOpen?: () => void;
   /** Extra context for the gate when the entity's rule reads a record (the person documents rule reads `{ kind, medical }`). */
   permissionCtx?: PermissionCtx;
+  /** The caller is reading what the wizard needs: the button shows it is working and keeps its focus. */
+  busy?: boolean;
   /** Reaches the trigger so the host can return focus to it. */
   triggerRef?: React.Ref<HTMLButtonElement>;
 }
@@ -45,6 +48,7 @@ export function ImportButton<Input>({
   label,
   className,
   onOpen,
+  busy = false,
   triggerRef,
   permissionCtx,
 }: ImportButtonProps<Input>) {
@@ -57,8 +61,8 @@ export function ImportButton<Input>({
 
   return (
     <>
-      <Button ref={triggerRef} variant="outline" onClick={onOpen ?? (() => setOpen(true))} className={className}>
-        <Icon name="upload" />
+      <Button ref={triggerRef} variant="outline" onClick={onOpen ?? (() => setOpen(true))} className={className} aria-busy={busy || undefined}>
+        {busy ? <Loader2Icon className="size-4 animate-spin" aria-hidden="true" /> : <Icon name="upload" />}
         {label ?? t('projects.import', 'Import')}
       </Button>
       {open && !onOpen && (

@@ -201,7 +201,7 @@ export const ApplyReceiptForm: React.FC<ApplyReceiptFormProps> = ({ receipt, una
             >
               {t('finance:receipts.apply.addInvoice', 'Add another invoice')}
             </Button>
-            <p role="status" className={left < 0 ? 'text-sm font-medium text-destructive tabular' : 'text-sm tabular'}>
+            <p role="status" className={left < 0 ? 'text-sm font-medium text-destructive-text tabular' : 'text-sm tabular'}>
               {t('finance:receipts.apply.leftToApply', 'Left to apply: {{amount}}', { amount: formatCurrency(left / 100, receipt.currency, { precision: 'minor' }) })}
             </p>
           </div>

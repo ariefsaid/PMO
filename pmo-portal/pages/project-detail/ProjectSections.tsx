@@ -11,9 +11,11 @@ import { RecordShell } from '@/src/components/templates/RecordShell';
 import { canOpenBreadcrumbParent } from '@/src/components/shell/routeMatch';
 import { Button } from '@/src/components/blocks/ActionButton';
 import { ListState } from '@/src/components/blocks/ListState';
+import type { ProjectTabCounts } from '@/src/lib/db/projectTabCounts';
 import type { ProjectWithRefs } from '@/src/lib/db/projects';
 import { projectDisplayName } from '@/src/lib/projectDisplayName';
 import { useEffectiveRole } from '@/src/auth/impersonation';
+import { seesEveryProjectBudget } from '@/src/auth/policy';
 import { usePermission } from '@/src/auth/usePermission';
 import { ProjectMoneyScopeContext } from '@/src/hooks/useProjectMoneyScope';
 import { useProjectFinances } from '@/src/hooks/useProjectFinances';
@@ -43,7 +45,7 @@ function useLens(): Lens {
   const { realRole } = useEffectiveRole();
   // A Project Manager on a project not their own reads it like a role with no money (DD-R1125-14).
   if (!React.useContext(ProjectMoneyScopeContext)) return 'delivery';
-  if (realRole === 'Admin' || realRole === 'Executive' || realRole === 'Finance') return 'money';
+  if (seesEveryProjectBudget(realRole)) return 'money';
   if (realRole === 'Project Manager') return 'money';
   return 'delivery';
 }
@@ -63,10 +65,11 @@ interface Props {
   overviewPending?: boolean;
   /** The header's "Update phases", answered by the Overview's phase panel. */
   planner?: PhasePlannerRequest;
+  /** Every tab's count, read with the page. A tab's own list replaces its count once it has answered (#2133). */
+  tabCounts?: ProjectTabCounts;
 }
 
-type CountedArea = 'procurement' | 'tasks' | 'issues' | 'documents';
-type ProjectTabCounts = Partial<Record<CountedArea, number>>;
+type CountedArea = keyof ProjectTabCounts;
 
 const Suspended: React.FC<{ children: React.ReactNode }> = ({ children }) => (
   <React.Suspense fallback={<div data-first-content="pending"><ListState variant="loading" rows={4} className="min-h-80" testId="project-detail-panel-loading" /></div>}>{children}</React.Suspense>
@@ -137,26 +140,25 @@ function useVisibleAreas(isPipeline: boolean): Area[] {
   });
 }
 
+const preloadAreas = (next: Area[]) => next.forEach((area) => preloadProjectTab(area));
+
 /** The project's areas as tabs under one header (owner pick A+C, #1402); activity opens from the Overview foot. */
-const ProjectSections: React.FC<Props> = ({ project, area, setArea, isPipeline, header, afterHeader, tabsEnd, back, overviewPending = false, planner }) => {
+const ProjectSections: React.FC<Props> = ({ project, area, setArea, isPipeline, header, afterHeader, tabsEnd, back, overviewPending = false, planner, tabCounts }) => {
   const lens = useLens();
   const firstContentReady = useAfterFirstData();
   const { ready: budgetContentReady } = useBudgetFirstContent();
-  const preloadOnIntent = useDeferredRoutePreload(preloadProjectTab, firstContentReady);
+  const preloadOnIntent = useDeferredRoutePreload(preloadAreas, firstContentReady);
   const { t } = useTranslation('project');
   const labels = useAreaLabels();
   const sectionsLabel = t('projectDetail.tabs.ariaLabel', 'Project sections');
   const areas = useVisibleAreas(isPipeline).filter((a) => a !== 'activity');
-  const [loadedCounts, setLoadedCounts] = useState<{ projectId: string; values: ProjectTabCounts }>(() => ({ projectId: project.id, values: {} }));
+  const [loadedCounts, setLoadedCounts] = useState<{ projectId: string; values: Partial<Record<CountedArea, number | null>> }>(() => ({ projectId: project.id, values: {} }));
   const updateCount = useCallback((key: CountedArea, count: number | null) => {
     setLoadedCounts((current) => {
       const values = current.projectId === project.id ? current.values : {};
-      const nextCount = count ?? undefined;
-      if (values[key] === nextCount) return current;
-      const next = { ...values };
-      if (nextCount === undefined) delete next[key];
-      else next[key] = nextCount;
-      return { projectId: project.id, values: next };
+      // Until the tab's own list first answers, the count read with the page stays.
+      if (values[key] === count || (count === null && values[key] === undefined)) return current;
+      return { projectId: project.id, values: { ...values, [key]: count } };
     });
   }, [project.id]);
   const reportProcurementCount = useCallback((count: number | null) => updateCount('procurement', count), [updateCount]);
@@ -172,15 +174,14 @@ const ProjectSections: React.FC<Props> = ({ project, area, setArea, isPipeline, 
     return afterPaintIdle(() => setActivityProject(project.id));
   }, [overviewPending, panel, project.id, budgetContentReady]);
   useEffect(() => {
-    if (!firstContentReady || (overviewPending && panel === 'overview')) return;
-    return afterPaintIdle(() => {
-      // Overview readies every section. Another section readies Tasks, the most opened one, once its own content shows.
-      for (const next of panel === 'overview' ? AREAS : ['tasks'] as const) preloadProjectTab(next);
-    });
-  }, [project.id, overviewPending, panel, firstContentReady]);
+    // Another section readies Tasks, the most opened one, once its own content shows. Overview readies none: every section
+    // together was a quarter of the page's code, for people who mostly open one (#2972). The pointer or the focus readies it.
+    if (!firstContentReady || panel === 'overview') return;
+    return afterPaintIdle(() => preloadProjectTab('tasks'));
+  }, [project.id, panel, firstContentReady]);
   const items: TabItem<Area>[] = areas.map((a) => {
     if (a === 'procurement' || a === 'tasks' || a === 'issues' || a === 'documents') {
-      return { value: a, label: labels[a], count: currentCounts[a] ?? null, countPresentation: 'inline' };
+      return { value: a, label: labels[a], count: (currentCounts[a] === undefined ? tabCounts?.[a] : currentCounts[a]) ?? null, countPresentation: 'inline' };
     }
     return { value: a, label: labels[a] };
   });
@@ -193,11 +194,14 @@ const ProjectSections: React.FC<Props> = ({ project, area, setArea, isPipeline, 
   // click, where it lands behind the Suspense boundary as one more serial
   // step. preloadProjectTab is memoized per chunk, so repeats are free.
   const preloadTab = (event: React.PointerEvent<HTMLElement> | React.FocusEvent<HTMLElement>) => {
+    const target = event.target as HTMLElement;
+    // A phone shows one button that opens a list of the sections, so reaching for that button readies them all.
+    if (target.closest('[aria-haspopup="dialog"]')) { preloadOnIntent(areas.filter((a) => a !== panel)); return; }
     const prefix = `${tabId('project-detail', '')}`;
-    const tab = (event.target as HTMLElement).closest('[role="tab"]');
+    const tab = target.closest('[role="tab"]');
     if (!tab || !tab.id.startsWith(prefix)) return;
     const next = tab.id.slice(prefix.length) as Area;
-    preloadOnIntent(next);
+    preloadOnIntent([next]);
   };
   const { realRole } = useEffectiveRole();
   const parentHref = isPipeline ? '/sales' : '/projects';

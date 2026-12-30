@@ -61,8 +61,8 @@ export const ProgressCurveSection: React.FC<Props> = ({
         : 'ready';
   const todayPoint = curve.points.find((point) => point.date === today);
   const summary = t('scope.progressCurve.summary', 'Work-order progress curve: actual {{actual}}, planned {{planned}} on {{date}}.', {
-    actual: formatPercent(todayPoint?.actual ?? 0, 0),
-    planned: formatPercent(todayPoint?.planned ?? 0, 0),
+    actual: formatPercent((todayPoint?.actual ?? 0) / 100, 0),
+    planned: formatPercent((todayPoint?.planned ?? 0) / 100, 0),
     date: formatIsoDay(today),
   });
   const timestamps = curve.points.map((point) => point.ts);
@@ -117,8 +117,7 @@ export const ProgressCurveSection: React.FC<Props> = ({
               <ChartTooltip
                 content={(
                   <ChartTooltipContent
-                    indicator="line"
-                    labelFormatter={(value) => formatSCurveAxisDate(Number(value))}
+                    labelFormatter={(_, payload) => formatSCurveAxisDate(Number(payload[0]?.payload?.ts))}
                     formatter={(value, name) => (
                       <span className="flex w-full items-center justify-between gap-4">
                         <span className="flex items-center gap-1.5">

@@ -14,9 +14,10 @@ import { useLineCategories, useLinePlanningEnabled } from '@/src/hooks/usePurcha
 import { usePoNeededByRequired, useProcurementNeededBy } from '@/src/hooks/usePoNeededBy';
 import { useProjectWorkOrders } from '@/src/hooks/useWorkOrders';
 import { useCostDisciplines } from '@/src/hooks/useWorkOrderCosts';
-import { setProcurementLinePlanning } from '@/src/lib/db/procurementLinePlanning';
+import { saveProcurementLinePlanning, setProcurementLinePlanning, type LinePlanningBatch } from '@/src/lib/db/procurementLinePlanning';
 import { repositories } from '@/src/lib/repositories';
 import { workOrderCostRepository } from '@/src/lib/repositories/workOrderCosts';
+import { safeTrack, trackJobDone } from '@/src/lib/analytics';
 import {
   groupLinesByAttribution, lineValuesOf, NO_LINE_ATTRIBUTION, type LineAttributionValue, type LineWorkOrderOption,
 } from './lineWorkOrderValue';
@@ -48,8 +49,9 @@ export interface LinePlanPanelProps {
 /**
  * The case's line planning, one row per line: its category, the date it is needed and the work order (and discipline) it is
  * for. One question, "when and for what is each line needed", in one table with one Save. Each column appears only where the
- * organisation uses it (line planning, the order needed-by rule, a project's work orders). Each value keeps its own write:
- * set_procurement_line_planning, the order's needed-by call and set_cost_attribution; the database decides who may write.
+ * organisation uses it (line planning, the order needed-by rule, a project's work orders). One Save is one call that saves all
+ * of it or nothing (#2996). Where the database does not have that call, each value keeps its own write, reported one by one:
+ * set_procurement_line_planning, the order's needed-by call and set_cost_attribution. The database decides who may write.
  */
 export const LinePlanPanel: React.FC<LinePlanPanelProps> = ({ procurementId, items, projectId, requestWorkOrderId, planningEditable, neededByEditable, workOrdersEditable }) => {
   const { t } = useTranslation('procurement');
@@ -121,9 +123,14 @@ export const LinePlanPanel: React.FC<LinePlanPanelProps> = ({ procurementId, ite
 
   const save = async () => {
     setSaving(true); setSaved(false); setFailure(null);
-    const writes: { label: string; run: () => Promise<unknown> }[] = planningChanged.map((i) => ({
+    const batch: LinePlanningBatch = {
+      planning: planningChanged.map((i) => ({ itemId: i.id, categoryId: category[i.id] || null, neededBy: (orderRule ? i.needed_by : neededBy[i.id]) || null })),
+      order: null,
+      attribution: attributionChanged.map((i) => ({ itemId: i.id, workOrderId: attributionOf(i.id).workOrderId || null, disciplineId: attributionOf(i.id).disciplineId || null })),
+    };
+    const writes: { label: string; run: () => Promise<unknown> }[] = planningChanged.map((i, n) => ({
       label: `${i.name} (${t('linePlan.planningChange', 'category and line date')})`,
-      run: () => setProcurementLinePlanning(i.id, category[i.id] || null, (orderRule ? i.needed_by : neededBy[i.id]) || null),
+      run: () => setProcurementLinePlanning(i.id, batch.planning[n].categoryId, batch.planning[n].neededBy),
     }));
     if (orderDateChanged || lineDatesChanged) {
       const lines = items.flatMap((i) => {
@@ -131,6 +138,7 @@ export const LinePlanPanel: React.FC<LinePlanPanelProps> = ({ procurementId, ite
         if (value === (i.needed_by ?? '') && !(orderDateChanged && value !== '' && value === orderDate)) return [];
         return [{ itemId: i.id, neededBy: value === '' || value === orderDate ? null : value }];
       });
+      batch.order = { procurementId, neededBy: orderDate || null, lines };
       writes.push({
         label: t('linePlan.dateChange', 'Order and line dates: {{lines}}', { lines: items.filter((i) => orderDateChanged || lines.some((l) => l.itemId === i.id)).map((i) => i.name).join(', ') }),
         run: () => repositories.procurement.setNeededBy(procurementId, orderDate || null, lines),
@@ -147,18 +155,30 @@ export const LinePlanPanel: React.FC<LinePlanPanelProps> = ({ procurementId, ite
       });
     }
     let completed = 0;
+    let together = writes.length > 0;
     try {
-      for (const write of writes) {
-        await write.run();
-        completed += 1;
+      if (together) together = await saveProcurementLinePlanning(batch);
+      if (together) {
+        completed = writes.length;
+        if (batch.attribution.length > 0) safeTrack(() => trackJobDone('CF-PM-2'));
+      } else {
+        for (const write of writes) {
+          await write.run();
+          completed += 1;
+        }
       }
       setSaved(true);
     } catch (e) {
+      // The database answered the one call with a refusal (an SQLSTATE), so it rolled everything back. Without an answer the save is not confirmed.
+      if (together && /^[0-9A-Z]{5}$/.test(String((e as { code?: unknown })?.code ?? ''))) {
+        setFailure(t('linePlan.nothingSaved', 'Nothing was saved. {{reason}}', { reason: refusalLine(e) }));
+        return;
+      }
       const error = classifyMutationError(e);
       setFailure(t('linePlan.partialSave', 'Saved: {{saved}}. Save not confirmed: {{unconfirmed}}. Not attempted: {{unattempted}}. {{reason}}', {
         saved: writes.slice(0, completed).map((w) => w.label).join('; ') || t('linePlanning.none', 'None'),
-        unconfirmed: writes[completed]?.label ?? t('linePlanning.none', 'None'),
-        unattempted: writes.slice(completed + 1).map((w) => w.label).join('; ') || t('linePlanning.none', 'None'),
+        unconfirmed: (together ? writes.map((w) => w.label).join('; ') : writes[completed]?.label) ?? t('linePlanning.none', 'None'),
+        unattempted: writes.slice(together ? writes.length : completed + 1).map((w) => w.label).join('; ') || t('linePlanning.none', 'None'),
         reason: error.detail || error.headline,
       }));
     } finally {

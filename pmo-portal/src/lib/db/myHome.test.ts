@@ -18,7 +18,7 @@ vi.mock('@/src/lib/supabase/client', () => ({
   },
 }));
 
-import { getMyAbsence, getMyHome } from './myHome';
+import { getMyAbsence, getMyHome, withdrawAbsence } from './myHome';
 
 beforeEach(() => {
   h.rpc.mockReset().mockResolvedValue({ data: null, error: null });
@@ -63,5 +63,18 @@ describe('#3200 the absence read is the signed-in person’s own report (getMyAb
 
   it('answers null when the person has no report for that day', async () => {
     expect(await getMyAbsence('2026-11-21', 'person-1')).toBeNull();
+  });
+});
+
+describe('#3238 the person withdraws their own absence report for today (withdrawAbsence)', () => {
+  it('names no person and no day: the database takes both from the signed-in account', async () => {
+    h.rpc.mockResolvedValue({ data: true, error: null });
+    await withdrawAbsence();
+    expect(h.rpc).toHaveBeenCalledWith('withdraw_absence_report');
+  });
+
+  it('a refusal from the database reaches the caller', async () => {
+    h.rpc.mockResolvedValue({ data: null, error: { message: 'not authenticated', code: '42501' } });
+    await expect(withdrawAbsence()).rejects.toMatchObject({ code: '42501' });
   });
 });

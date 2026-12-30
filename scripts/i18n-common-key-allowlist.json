@@ -1,5 +1,6 @@
 [
   "ui.listState.readError",
+  "ui.listState.refused",
   "admin.expenseMap.error.noCauseRemedy",
   "admin.spendApprovers.form.projectLoadError",
   "combobox.moreHidden",

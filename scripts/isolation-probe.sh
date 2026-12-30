@@ -16,7 +16,7 @@ node "$SCRIPT_DIR/check-isolation-denominator.mjs" --emit "$DENOMINATOR" || exit
 jq '.tables | map(if .table == "record_changes_store" then ., (. + {table:"record_changes", b_read:"own-org-only"}) else . end)' "$DENOMINATOR" > "$_work/tables" || exit 2
 TABLES_JSON="$_work/tables"
 BODY="$_work/body"
-for file in checks leaks errors skips; do : > "$_work/$file"; done
+for file in checks leaks errors skips inserts deletes; do : > "$_work/$file"; done
 hdr_b=(-H "apikey: $ANON" -H "Authorization: Bearer $JWT_B" -H "Content-Type: application/json")
 hdr_anon=(-H "apikey: $ANON" -H "Authorization: Bearer $ANON")
 hdr_service=(-H "apikey: $SERVICE" -H "Authorization: Bearer $SERVICE")
@@ -87,6 +87,88 @@ table_update(){
   jq -e 'length==0' "$BODY" >/dev/null || { flag "$name accepted write"; return; }
   say "  EXPECTED-DENIAL  $name"
 }
+# An insert is refused only by a permission answer. A foreign key, a not-null or another constraint is tested after the
+# access rule, so an answer from one of those means that the rule let the row through.
+table_insert(){
+  local table=$1 code=$2 name="table $1 insert"
+  check; printf 'x\n' >> "$_work/inserts"
+  if [ "$code" = 403 ] && jq -e '.code=="42501"' "$BODY" >/dev/null 2>&1; then say "  EXPECTED-DENIAL  $name"; return; fi
+  case "$code" in 2??) flag "$name accepted write"; return ;; esac
+  if jq -e '(.code|type)=="string" and (.code|startswith("23")) and ((.message // "")|test("violates .*constraint"))' "$BODY" >/dev/null 2>&1; then flag "$name passed the access rule"; return; fi
+  # These two tables look up a parent as the caller before the access rule runs. Tenant A's parent is invisible to B, so
+  # the lookup refuses every row. Any other answer from them is still an error.
+  case "$table" in
+    project_documents) jq -e '.code=="23514" and .details=="category-unavailable"' "$BODY" >/dev/null 2>&1 && { say "  EXPECTED-DENIAL  $name"; return; } ;;
+    work_orders) jq -e '.code=="23514" and ((.message // "")|contains("<project not found>"))' "$BODY" >/dev/null 2>&1 && { say "  EXPECTED-DENIAL  $name"; return; } ;;
+  esac
+  probe_error "$name HTTP $code SQLSTATE $(jq -r '.code // ""' "$BODY" 2>/dev/null) unknown insert outcome"
+}
+# The row that B tries to put in tenant A: the company alone, so that the access rule answers before any constraint.
+# A table whose trigger first looks for a parent gets a real parent of tenant A. Prints nothing when that parent is missing.
+insert_body(){
+  local table=$1 parent='' key='' id
+  case "$table" in
+    agent_automations) jq -nc --arg org "$A_ORG" --arg owner "$uid" '{org_id:$org,owner_id:$owner}'; return ;;
+    company_tax_numbers) parent=companies key=company_id ;;
+    incident_files) parent=incident_reports key=incident_id ;;
+    incident_reports) parent=incident_types key=type_id ;;
+    quantity_change_request_files) parent=quantity_change_requests key=request_id ;;
+    task_proofs) parent=tasks key=task_id ;;
+    third_party_inspection_files) parent=third_party_inspections key=inspection_id ;;
+    timesheet_entries) parent=timesheets key=timesheet_id ;;
+    *) jq -nc --arg org "$A_ORG" '{org_id:$org}'; return ;;
+  esac
+  id=$(jq -r --arg t "$parent" '.[]|select(.table==$t)|.id' "$A_ROWS_JSON")
+  [ -n "$id" ] || return 0
+  if [ "$table" = timesheet_entries ]; then
+    # The entry date must fall in the week of the timesheet.
+    [ "$(req "${hdr_service[@]}" "$BASE/rest/v1/timesheets?select=week_start_date&id=eq.$id")" = 200 ] || return 0
+    jq -ce --arg org "$A_ORG" --arg id "$id" '.[0].week_start_date | strings | {org_id:$org,timesheet_id:$id,entry_date:.}' "$BODY" 2>/dev/null
+    return 0
+  fi
+  jq -nc --arg org "$A_ORG" --arg key "$key" --arg id "$id" '{org_id:$org,($key):$id}'
+}
+table_delete(){
+  local name="table $1 delete" code=$2 by_id=$3
+  if [ "$code" = 200 ] && [ "$by_id" != applicable ] && jq -e '.==[]' "$BODY" >/dev/null 2>&1; then
+    # "Nothing deleted" proves something only when tenant A holds a row to delete.
+    [ "$(req "${hdr_service[@]}" "$BASE/rest/v1/$1?select=org_id&org_id=eq.$A_ORG&limit=1")" = 200 ] \
+      && jq -e --arg org "$A_ORG" 'type=="array" and length==1 and .[0].org_id==$org' "$BODY" >/dev/null 2>&1 \
+      || { skip "$1 delete — tenant A holds no row"; return; }
+    printf '[]' > "$BODY"
+  fi
+  check; printf 'x\n' >> "$_work/deletes"
+  if [ "$code" = 403 ] && jq -e '.code=="42501"' "$BODY" >/dev/null 2>&1; then say "  EXPECTED-DENIAL  $name"; return; fi
+  [ "$code" = 200 ] && jq -e 'type=="array"' "$BODY" >/dev/null 2>&1 || { probe_error "$name HTTP $code unknown delete outcome"; return; }
+  jq -e 'length==0' "$BODY" >/dev/null || { flag "$name removed rows"; return; }
+  say "  EXPECTED-DENIAL  $name"
+}
+# Every organisation-scoped table: one insert into tenant A and one delete of tenant A's rows. The history view is not a table.
+probe_inserts_and_deletes(){
+  local job=$1 jobs=$2 t pk by_id kind body target aid code
+  BODY="$_work/body.$job"
+  while IFS=$'\t' read -r t pk by_id; do
+    if [ "${PROBE_A_DISPOSABLE:-0}" != 1 ]; then
+      for kind in insert delete; do
+        if [ "${PAIRED_READ_WRITE:-0}" = 1 ]; then say "  N/A  $t $kind — paired write run"; else skip "$t $kind — needs disposable tenant A"; fi
+      done
+      continue
+    fi
+    body=$(insert_body "$t")
+    if [ -n "$body" ]; then
+      # Ask for no row back: reading the new row would apply the read rule too, and could hide a missing insert rule.
+      code=$(req -X POST "${hdr_b[@]}" -H 'Prefer: return=minimal' "$BASE/rest/v1/$t" -d "$body")
+      table_insert "$t" "$code"
+    else skip "$t insert — needs a parent record of tenant A"; fi
+    if [ "$by_id" = applicable ]; then
+      aid=$(jq -r --arg t "$t" '.[]|select(.table==$t)|.id' "$A_ROWS_JSON")
+      if [ -z "$aid" ]; then skip "$t delete"; continue; fi
+      target="$pk=eq.$aid"
+    else target="org_id=eq.$A_ORG"; fi
+    code=$(req -X DELETE "${hdr_b[@]}" -H 'Prefer: return=representation' "$BASE/rest/v1/$t?$target&select=$pk")
+    table_delete "$t" "$code" "$by_id"
+  done < <(jq -r '.[] | select(.has_org and .table != "record_changes") | [.table,.pk,.by_id] | @tsv' "$TABLES_JSON" | awk -v j="$job" -v n="$jobs" 'NR % n == j')
+}
 # The table checks do not depend on each other. PROBE_JOBS runs them side by side, each with its own answer file.
 probe_tables(){
   local job=$1 jobs=$2 patch t has_org pk columns expectation by_id select_columns org_key source_table aid code
@@ -126,6 +208,9 @@ if [ "${RPC_ONLY:-0}" != 1 ]; then
   pids=()
   for ((job = 0; job < jobs; job++)); do probe_tables "$job" "$jobs" & pids+=($!); done
   for pid in "${pids[@]}"; do wait "$pid" || probe_error "a table check group stopped early"; done
+  pids=()
+  for ((job = 0; job < jobs; job++)); do probe_inserts_and_deletes "$job" "$jobs" & pids+=($!); done
+  for pid in "${pids[@]}"; do wait "$pid" || probe_error "an insert and delete check group stopped early"; done
 fi
 
 rpc(){
@@ -416,7 +501,9 @@ checks=$(wc -l < "$_work/checks" | tr -d ' ')
 leaks=$(wc -l < "$_work/leaks" | tr -d ' ')
 errors=$(wc -l < "$_work/errors" | tr -d ' ')
 skipped=$(wc -l < "$_work/skips" | tr -d ' ')
-say "=== checks: $checks  leaks: $leaks  probe_errors: $errors  skipped: $skipped"
+inserts=$(wc -l < "$_work/inserts" | tr -d ' ')
+deletes=$(wc -l < "$_work/deletes" | tr -d ' ')
+say "=== checks: $checks  leaks: $leaks  probe_errors: $errors  skipped: $skipped  inserts: $inserts  deletes: $deletes"
 [ "$errors" = 0 ] || exit 4
 [ "$leaks" = 0 ] || exit 1
 [ "${STRICT:-1}" != 1 ] || [ "$skipped" = 0 ] || exit 3

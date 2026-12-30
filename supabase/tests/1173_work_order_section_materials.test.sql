@@ -8,7 +8,15 @@
 -- Every denial asserts the errcode AND the message. Mutation checks are recorded in the build report.
 begin;
 create extension if not exists pgtap;
-select plan(50);
+select plan(54);
+-- #2745: the figures of a refusal travel in its DETAIL, so the app never reads them out of the sentence.
+create or replace function pg_temp.refusal_figures(p_sql text) returns jsonb language plpgsql as $f$
+declare d text;
+begin
+  execute p_sql; return '"not refused"';
+exception when others then get stacked diagnostics d = pg_exception_detail; return nullif(d, '')::jsonb;
+end $f$;
+grant execute on function pg_temp.refusal_figures(text) to authenticated;
 
 insert into organizations (id, name, default_currency, default_timezone) values
   ('25760000-0000-0000-0000-00000000010a', 'WOSM Org', 'IDR', 'Asia/Jakarta'),
@@ -80,6 +88,7 @@ select lives_ok($$ insert into public.work_order_section_material_plan (work_ord
 select throws_ok($$ update public.work_order_section_material_plan set quantity = 50 where section_id = (select v from t_ids where k = 'B') $$,
   '23514', 'WOS_ALLOCATION_CAP: the allocations would be 110.000 against a work-order plan of 100.000',
   'AC-WOS-008 raising B to 50 is refused, naming the plan figure');
+select is(pg_temp.refusal_figures($$ update public.work_order_section_material_plan set quantity = 50 where section_id = (select v from t_ids where k = 'B') $$), '{"total": "110.000", "plan": "100.000"}'::jsonb, '#2745 the figures of this refusal are in its details');
 select lives_ok($$ update public.work_order_section_material_plan set quantity = 40 where section_id = (select v from t_ids where k = 'B') $$,
   'AC-WOS-008 raising B to 40 (total exactly 100) is accepted');
 update public.work_order_section_material_plan set quantity = 30 where section_id = (select v from t_ids where k = 'B');
@@ -122,6 +131,7 @@ insert into t_ids values ('rA2', pg_temp.draft((select v from t_ids where k = 'A
 select throws_ok($$ select public.mrq_submit((select v from t_ids where k = 'rA2')) $$,
   '23514', 'MRQ_OVER_PLAN_REASON: line 1 is over its section''s plan and needs a reason (1 to 500 characters)',
   'AC-WOS-009 25 more on section A (total 65 against 60) is refused without a reason, though the work order is within its plan (95 of 100)');
+select is(pg_temp.refusal_figures($$ select public.mrq_submit((select v from t_ids where k = 'rA2')) $$), '{"line": "1"}'::jsonb, '#2745 the figures of this refusal are in its details');
 select lives_ok($$ select pg_temp.draft((select v from t_ids where k = 'A'), 25, 'extra rebar cable', (select v from t_ids where k = 'rA2')) $$, 'the author adds the reason');
 select lives_ok($$ select public.mrq_submit((select v from t_ids where k = 'rA2')) $$, 'AC-WOS-009 with a reason it is accepted');
 select is((select (section_plan_qty, section_prior_qty, plan_qty, prior_qty)::text from public.material_request_lines where request_id = (select v from t_ids where k = 'rA2')),
@@ -140,6 +150,7 @@ insert into t_ids values ('rB2', pg_temp.draft((select v from t_ids where k = 'B
 select throws_ok($$ select public.mrq_submit((select v from t_ids where k = 'rB2')) $$,
   '23514', 'MRQ_OVER_PLAN_REASON: line 1 is over plan and needs a reason (1 to 500 characters)',
   'AC-WOS-009 20 more on section B fits its allocation (30 of 30) but takes the work order to 118 of 100: the work-order check refuses it');
+select is(pg_temp.refusal_figures($$ select public.mrq_submit((select v from t_ids where k = 'rB2')) $$), '{"line": "1"}'::jsonb, '#2745 the figures of this refusal are in its details');
 select lives_ok($$ select public.mrq_cancel((select v from t_ids where k = 'rB2')) $$, 'the author withdraws it');
 
 -- ── AC-WOS-003 / FR-WOS-012: another work order's section ────────────────────────────────────────────────────
@@ -176,6 +187,7 @@ select pg_temp.act_as('25760000-0000-0000-0000-0000000001a3');
 select throws_ok($$ update public.work_order_sections set archived_at = now() where id = (select v from t_ids where k = 'C') $$,
   '23514', 'WOS_ARCHIVE_BLOCKED: 1 material request(s) of this section are still draft or pending',
   'AC-WOS-006 a section with a pending request is not archived, and the reason is named');
+select is(pg_temp.refusal_figures($$ update public.work_order_sections set archived_at = now() where id = (select v from t_ids where k = 'C') $$), '{"tasks": "0", "requests": "1"}'::jsonb, '#2745 the figures of this refusal are in its details');
 select pg_temp.act_as('25760000-0000-0000-0000-0000000001a2');
 select lives_ok($$ select public.mrq_cancel((select v from t_ids where k = 'rC')) $$, 'the author withdraws the pending request');
 select pg_temp.act_as('25760000-0000-0000-0000-0000000001a3');

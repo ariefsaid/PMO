@@ -7,6 +7,7 @@ import { EntityFormModal } from '@/src/components/templates/EntityFormModal';
 import { FormGrid, FormSection, useEntityForm, type SubmitError } from '@/src/components/blocks/form';
 import { Combobox, SelectField, TextField, type ComboboxOption } from '@/src/components/blocks/fields';
 import { Button } from '@/src/components/blocks/ActionButton';
+import { LedgerAccountPicker } from '@/src/components/accounting/LedgerAccountPicker';
 import { StatusPill } from '@/src/components/blocks/StatusPill';
 import { formatCurrency, formatMonthYear } from '@/src/lib/format';
 import { useRuleErrorCopy } from './useRuleErrorCopy';
@@ -71,6 +72,7 @@ const CostAttributionRuleForm: React.FC<Props> = ({ rule, canManage, projects, c
   });
   const v = form.values;
   const draft = useMemo(() => toDraft(v, rule), [v, rule]);
+  const splitChanged = !!rule && JSON.stringify(draft.targets) !== JSON.stringify(toDraft(valuesFromRule(rule), rule).targets);
   const valid = Object.keys(validateRule(v)).length === 0;
 
   const preview = useMutation({
@@ -140,11 +142,12 @@ const CostAttributionRuleForm: React.FC<Props> = ({ rule, canManage, projects, c
               { value: 'account_group', label: t('costAttribution:form.byGroup', 'An account group') },
             ]}
           />
-          <TextField
+          <LedgerAccountPicker
             {...form.fieldProps('matchValue')}
+            module="administration"
+            kind={v.matchBy === 'account' ? 'account' : 'group'}
             label={v.matchBy === 'account' ? t('costAttribution:form.account', 'ERP account') : t('costAttribution:form.accountGroup', 'ERP account group')}
             required
-            code
           />
         </FormGrid>
       </FormSection>
@@ -206,6 +209,11 @@ const CostAttributionRuleForm: React.FC<Props> = ({ rule, canManage, projects, c
           <Button variant="outline" size="sm" onClick={() => form.setValue('targets', [...v.targets, { projectId: '', percent: '' }])}>
             {t('costAttribution:form.addProject', 'Add project')}
           </Button>
+          {splitChanged && (
+            <p role="status" className="text-control text-foreground">
+              {t('costAttribution:form.splitRestates', 'This change also applies to past months, back to the date the rule applies from. To change only future cost, keep this split, use End rule, and add a new rule that starts the day after.')}
+            </p>
+          )}
         </div>
       </FormSection>
 

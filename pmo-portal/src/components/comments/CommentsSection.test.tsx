@@ -120,7 +120,7 @@ describe('CommentsSection', () => {
     await screen.findAllByTestId('comment-item');
     const draft = screen.getByRole('textbox');
     await user.type(draft, 'Please check with @Pee');
-    await user.click(await screen.findByRole('button', { name: 'Peer Person' }));
+    await user.click(await screen.findByRole('option', { name: 'Peer Person' }));
 
     const unload = new Event('beforeunload', { cancelable: true });
     window.dispatchEvent(unload);
@@ -142,11 +142,83 @@ describe('CommentsSection', () => {
     renderIt();
     await screen.findAllByTestId('comment-item');
     await user.type(screen.getByRole('textbox'), 'hi @Pee');
-    await user.click(await screen.findByRole('button', { name: 'Peer Person' }));
+    await user.click(await screen.findByRole('option', { name: 'Peer Person' }));
     await user.click(screen.getByRole('button', { name: 'Post comment' }));
     await waitFor(() =>
       expect(create).toHaveBeenCalledWith(expect.objectContaining({ body: 'hi @Peer Person ', mentions: ['p2'] })),
     );
+  });
+
+  it('#2044 the keyboard moves through the mention list and Enter picks, with the focus kept in the comment', async () => {
+    const user = userEvent.setup();
+    renderIt();
+    await screen.findAllByTestId('comment-item');
+    const box = screen.getByRole('textbox', { name: 'Add a comment' });
+    await user.type(box, 'hi @Ann');
+    const options = within(await screen.findByRole('listbox', { name: 'Mention a colleague' })).getAllByRole('option');
+    expect(options.map((o) => o.textContent)).toEqual(['Ann', 'Anna', 'Ann Smith', 'Ann Smith']);
+    expect(within(options[0]).queryByRole('button')).not.toBeInTheDocument();
+    expect(box).not.toHaveAttribute('aria-activedescendant');
+    await user.keyboard('{ArrowDown}{ArrowDown}');
+    expect(box).toHaveFocus();
+    expect(box).toHaveAttribute('aria-activedescendant', options[1].id);
+    expect(options[1]).toHaveAttribute('data-highlighted');
+    await user.keyboard('{Enter}');
+    expect(box).toHaveValue('hi @Anna ');
+    expect(box).toHaveFocus();
+    expect(screen.queryByRole('listbox')).not.toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Post comment' }));
+    await waitFor(() => expect(create).toHaveBeenCalledWith(expect.objectContaining({ body: 'hi @Anna ', mentions: ['anna'] })));
+  });
+
+  it('#2044 Escape closes only the mention list and keeps the words; more typing offers it again', async () => {
+    const user = userEvent.setup();
+    const outerEscape = vi.fn();
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') outerEscape(); };
+    document.addEventListener('keydown', onKey);
+    renderIt();
+    await screen.findAllByTestId('comment-item');
+    const box = screen.getByRole('textbox');
+    await user.type(box, 'hi @Pe');
+    expect(await screen.findByRole('listbox')).toBeInTheDocument();
+    await user.keyboard('{Escape}');
+    expect(screen.queryByRole('listbox')).not.toBeInTheDocument();
+    expect(box).toHaveValue('hi @Pe');
+    expect(box).toHaveFocus();
+    expect(outerEscape).not.toHaveBeenCalled();
+    await user.keyboard('{Escape}');
+    expect(outerEscape).toHaveBeenCalledTimes(1);
+    expect(box).toHaveValue('hi @Pe');
+    await user.keyboard('e');
+    expect(await screen.findByRole('option', { name: 'Peer Person' })).toBeInTheDocument();
+    document.removeEventListener('keydown', onKey);
+  });
+
+  it('#2044 the comment box keeps its own Home, End, arrow and Enter keys', async () => {
+    const user = userEvent.setup();
+    renderIt();
+    await screen.findAllByTestId('comment-item');
+    const box = screen.getByRole('textbox') as HTMLTextAreaElement;
+    await user.type(box, 'one{Enter}two');
+    expect(box).toHaveValue('one\ntwo');
+    for (const key of ['Home', 'End', 'ArrowUp', 'ArrowDown']) {
+      expect(fireEvent.keyDown(box, { key }), key).toBe(true);
+    }
+    // With the list open but nothing highlighted, Enter still starts a new line.
+    await user.type(box, ' @Pee');
+    await screen.findByRole('listbox');
+    for (const key of ['Home', 'End', 'Enter']) expect(fireEvent.keyDown(box, { key }), key).toBe(true);
+  });
+
+  it('#2044 a screen reader hears who can be mentioned', async () => {
+    const user = userEvent.setup();
+    renderIt();
+    await screen.findAllByTestId('comment-item');
+    await user.type(screen.getByRole('textbox'), '@Pee');
+    const said = await screen.findByText('Mention a colleague: Peer Person');
+    expect(said).toHaveAttribute('aria-live', 'polite');
+    await user.keyboard('{Escape}');
+    expect(said).toBeEmptyDOMElement();
   });
 
   it('AC-CMT-002 stops mentioning a colleague once their mention text is deleted, even with a longer name still present', async () => {
@@ -155,9 +227,9 @@ describe('CommentsSection', () => {
     await screen.findAllByTestId('comment-item');
     const box = screen.getByRole('textbox') as HTMLTextAreaElement;
     await user.type(box, 'hi @Ann');
-    await user.click(await screen.findByRole('button', { name: 'Ann' }));
+    await user.click(await screen.findByRole('option', { name: 'Ann' }));
     await user.type(box, ' and @Anna');
-    await user.click(await screen.findByRole('button', { name: 'Anna' }));
+    await user.click(await screen.findByRole('option', { name: 'Anna' }));
     // Draft is now "hi @Ann  and @Anna "; remove Ann's mention plus its space. Her name is a
     // prefix of Anna's, so substring matching would keep her wrongly mentioned via "@Anna".
     box.focus();
@@ -175,14 +247,14 @@ describe('CommentsSection', () => {
     await screen.findAllByTestId('comment-item');
     const box = screen.getByRole('textbox') as HTMLTextAreaElement;
     await user.type(box, '@Ann');
-    const smiths = await screen.findAllByRole('button', { name: 'Ann Smith' });
+    const smiths = await screen.findAllByRole('option', { name: 'Ann Smith' });
     await user.click(smiths[0]);
     // Remove the first colleague's mention entirely, then mention the second one.
     box.focus();
     box.setSelectionRange(0, 11);
     await user.keyboard('{Delete}');
     await user.type(box, 'ping @Ann');
-    await user.click((await screen.findAllByRole('button', { name: 'Ann Smith' }))[1]);
+    await user.click((await screen.findAllByRole('option', { name: 'Ann Smith' }))[1]);
     await user.click(screen.getByRole('button', { name: 'Post comment' }));
     await waitFor(() =>
       expect(create).toHaveBeenCalledWith(
@@ -197,7 +269,7 @@ describe('CommentsSection', () => {
     await screen.findAllByTestId('comment-item');
     const box = screen.getByRole('textbox') as HTMLTextAreaElement;
     await user.type(box, '@Pee');
-    await user.click(await screen.findByRole('button', { name: 'Peer Person' }));
+    await user.click(await screen.findByRole('option', { name: 'Peer Person' }));
     // Edit before the mention (as a paste would): the mention's span shifts but must survive.
     fireEvent.change(box, { target: { value: 'Meeting notes: @Peer Person ' } });
     await user.click(screen.getByRole('button', { name: 'Post comment' }));
@@ -242,11 +314,11 @@ describe('CommentsSection', () => {
     const box = screen.getByRole('textbox');
     for (let i = 1; i <= 20; i++) {
       await user.type(box, `@Zed${String(i).padStart(2, '0')}`);
-      await user.click(await screen.findByRole('button', { name: `Zed${String(i).padStart(2, '0')}` }));
+      await user.click(await screen.findByRole('option', { name: `Zed${String(i).padStart(2, '0')}` }));
     }
     expect(screen.getByText('You can mention at most 20 colleagues in one comment.')).toBeInTheDocument();
     await user.type(box, '@Zed21');
-    expect(screen.queryByRole('button', { name: 'Zed21' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('option', { name: 'Zed21' })).not.toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Post comment' }));
     await waitFor(() => expect(create).toHaveBeenCalled());
     expect(create.mock.calls[0][0].mentions).toHaveLength(20);
@@ -415,7 +487,7 @@ describe('CommentsSection', () => {
       await screen.findAllByTestId('comment-item');
       const box = screen.getByRole('textbox');
       await user.type(box, 'Scope note for @Pee');
-      await user.click(await screen.findByRole('button', { name: 'Peer Person' }));
+      await user.click(await screen.findByRole('option', { name: 'Peer Person' }));
       expect(box).toHaveValue('Scope note for @Peer Person ');
       list.mockResolvedValueOnce([theirs]);
       show('proj2');

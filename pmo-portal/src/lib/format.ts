@@ -360,6 +360,11 @@ export function formatInstantTime(iso: string | null | undefined): string {
   return dateFormatterFor('instantTime', getDateLocale(), { hour: '2-digit', minute: '2-digit', hour12: false, timeZone: getActiveLocale().timezone }).format(parsed);
 }
 
+/** A wall time `HH:mm` that belongs to no instant, written like `formatInstantTime`: "07:00", or "07.00" in Indonesian. */
+export function formatWallTime(value: string): string {
+  return dateFormatterFor('timeOfDay', getDateLocale(), { hour: '2-digit', minute: '2-digit', hour12: false, timeZone: 'UTC' }).format(new Date(`1970-01-01T${value}:00Z`));
+}
+
 /** Calendar date derived from an ISO instant, interpreted in the viewer's resolved timezone. */
 export function formatInstantDate(iso: string | null | undefined): string {
   const parsed = parseInstant(iso);
@@ -482,6 +487,17 @@ export function formatDayRangeShort(from: DayInput, to: DayInput, now: Date = ne
   if (s.year !== e.year) return formatDayRange(from, to, now);
   const currentYear = dayPart({ date: now, timeZone: getActiveLocale().timezone }, 'day').year;
   return `${s.day} ${s.month} – ${e.day} ${e.month}${e.year === currentYear ? '' : ` ${e.year}`}`;
+}
+
+/** #1574: the short range for a narrow row: "8 – 19 Mar", and the usual short range over two months. */
+export function formatDayRangeCompact(from: DayInput, to: DayInput, now: Date = new Date()): string {
+  const start = dayFrame(from);
+  const end = dayFrame(to);
+  if (!start || !end) return formatDayRange(from, to, now);
+  const s = dayPart(start, 'day');
+  const e = dayPart(end, 'day');
+  if (s.year !== e.year || s.month !== e.month) return formatDayRangeShort(from, to, now);
+  return s.day === e.day ? formatDay(to, now) : `${s.day} – ${formatDay(to, now)}`;
 }
 
 /** "Nov 2026" — a month, never "Nov 26" (which reads as a day). */

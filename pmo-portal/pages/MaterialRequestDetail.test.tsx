@@ -112,13 +112,31 @@ describe('material request detail', () => {
     expect(screen.getByRole('heading', { name: 'Approval queue' })).toBeVisible();
   });
 
-  it('AC-MRQ recovery offers retry and a list destination when a request is absent', async () => {
-    h.req = { data: null, isPending: false, isError: false, refetch: vi.fn() };
+  it('AC-MRQ recovery offers retry and a list destination when the read of a request fails', async () => {
+    h.req = { data: undefined, isPending: false, isError: true, refetch: vi.fn() };
     renderPage();
-    expect(screen.getByText('Request not found')).toBeInTheDocument();
+    expect(screen.getByText('This request could not be loaded.')).toBeInTheDocument();
+    expect(screen.queryByText('Request not found')).not.toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: 'Try again' }));
     expect(h.req.refetch).toHaveBeenCalledOnce();
     expect(screen.getByRole('link', { name: 'Back to material requests' })).toBeInTheDocument();
+  });
+
+  // #3546: a request that does not exist is not a connection problem, so it blames none and offers no retry.
+  it('AC-MRQ recovery says a request does not exist, with a list destination and no connection cause', () => {
+    h.req = { data: null, isPending: false, isError: false, refetch: vi.fn() };
+    renderPage();
+    expect(screen.getByText('Request not found')).toBeInTheDocument();
+    expect(screen.queryByText(/connection/i)).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Try again' })).not.toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Back to material requests' })).toBeInTheDocument();
+  });
+
+  it('#3546 a request still being read is never shown as missing', () => {
+    h.req = { data: undefined, isPending: true, isError: false, refetch: vi.fn() };
+    renderPage();
+    expect(screen.getByTestId('liststate-loading')).toBeInTheDocument();
+    expect(screen.queryByText('Request not found')).not.toBeInTheDocument();
   });
 
   it.each([
@@ -485,5 +503,50 @@ describe('material request detail', () => {
       renderPage();
       expect(screen.queryByTestId('record-header-hidden-line')).toBeNull();
     });
+  });
+});
+
+describe('#2058 — the approval chain and the note popover', () => {
+  beforeEach(() => {
+    h.userId = 'u-approver';
+    h.desktop = true;
+    h.decide.mutateAsync = vi.fn().mockResolvedValue(undefined);
+    h.pins = { data: [{ position: 3, approverId: 'u-approver' }] };
+    h.req = { data: request(), isPending: false, isError: false, refetch: vi.fn() };
+    h.waiting = { data: [{ requestId: 'r1', stepPosition: 2, role: 'Project Manager', label: 'Check 2', actingFor: null, submittedAt: '2026-11-19T08:05:00Z' }] };
+  });
+
+  it('shows who approved, the role that waits and the person chosen for a later step', () => {
+    renderPage();
+    const steps = within(screen.getByRole('region', { name: 'Approval chain' })).getAllByRole('listitem');
+    expect(steps.map((item) => item.textContent)).toEqual([
+      expect.stringMatching(/Finn Away.*Check 1.*Approved 19 Nov/), expect.stringMatching(/Project Manager.*Check 2.*Waiting \d+ days?/), expect.stringMatching(/Pia Manager.*Check 3.*Not started/),
+    ]);
+  });
+
+  it('shows no chain on a request that was never sent', () => {
+    h.req = { data: request({ status: 'draft', steps: [] }), isPending: false, isError: false, refetch: vi.fn() };
+    renderPage();
+    expect(screen.queryByRole('region', { name: 'Approval chain' })).toBeNull();
+  });
+
+  it('sends an approval note, and says who reads it', async () => {
+    renderPage();
+    await userEvent.click(screen.getByRole('button', { name: 'Approve' }));
+    const dialog = screen.getByRole('dialog', { name: 'Approve MRQ-0001?' });
+    expect(dialog).toHaveTextContent('Shown to Eli Engineer and in the history.');
+    await userEvent.type(within(dialog).getByRole('textbox', { name: 'Note (optional)' }), 'Within the plan.');
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Approve' }));
+    expect(h.decide.mutateAsync).toHaveBeenCalledWith({ id: 'r1', position: 2, decision: 'approve', reason: 'Within the plan.', sourceWarehouseId: null });
+  });
+
+  it.each([['Send back', 'return', 'Return MRQ-0001', 'Return'], ['Reject', 'reject', 'Reject MRQ-0001', 'Reject']])('%s asks for the reason beside the menu that opened it', async (item, decision, title, confirm) => {
+    renderPage();
+    await userEvent.click(screen.getByRole('button', { name: 'More actions' }));
+    await userEvent.click(await screen.findByRole('menuitem', { name: item }));
+    const dialog = await screen.findByRole('dialog', { name: title });
+    await userEvent.type(within(dialog).getByRole('textbox'), 'Split the lines.');
+    await userEvent.click(within(dialog).getByRole('button', { name: confirm }));
+    expect(h.decide.mutateAsync).toHaveBeenCalledWith(expect.objectContaining({ decision, reason: 'Split the lines.' }));
   });
 });

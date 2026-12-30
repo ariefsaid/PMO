@@ -1,4 +1,4 @@
 {
   "tables": [],
-  "definer_functions": ["get_stock_on_hand_page(uuid,boolean,text,text,integer,integer)"]
+  "definer_functions": ["get_stock_on_hand_page(uuid,boolean,text,text,integer,integer,text,boolean,text,text)"]
 }

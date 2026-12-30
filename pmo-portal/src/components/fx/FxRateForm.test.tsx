@@ -52,7 +52,7 @@ function renderFormInBahasa() {
     fallbackLng: 'en',
     defaultNS: 'common',
     resources: { id: { common: idCatalogue }, en: { common: enCatalogue } },
-    initImmediate: false,
+    initAsync: false,
   });
   return render(
     <I18nextProvider i18n={i18n}>
@@ -78,7 +78,7 @@ describe('FX manual rate form', () => {
 
   it('AC-FX-009 opens without eager errors and requires date and rate before submit', () => {
     renderForm();
-    expect(screen.getByRole('dialog', { name: 'New rate' })).toBeInTheDocument();
+    expect(screen.getByRole('dialog', { name: 'Add one rate' })).toBeInTheDocument();
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Save rate' })).toBeDisabled();
   });

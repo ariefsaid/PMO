@@ -1,9 +1,11 @@
 import { invalidateTaskProjections } from './taskQueryKeys';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useEffect } from 'react';
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useAuth } from '@/src/auth/useAuth';
-import type { MyTask, TaskStatus } from '@/src/lib/db/tasks';
+import { useOrgToday } from './useOrgToday';
+import type { HomeTasks, MyTask, MyTasksPage, MyTasksPageInput, TaskStatus } from '@/src/lib/db/tasks';
 import { repositories } from '@/src/lib/repositories';
-import { myTasksQuery } from '@/src/lib/routeQueries/useMyTasks';
+import { homeTasksQuery, myTasksPageQuery, myTasksQuery } from '@/src/lib/routeQueries/useMyTasks';
 import { toAppError } from '@/src/lib/appError';
 import { safeTrack, trackJobDone } from '@/src/lib/analytics';
 export type { MyTask } from '@/src/lib/db/tasks';
@@ -20,6 +22,36 @@ export function useMyTasks(enabled = true) {
   return useQuery<MyTask[]>({
     ...myTasksQuery(orgId, userId),
     enabled: enabled && Boolean(userId) && Boolean(orgId),
+  });
+}
+
+/** The one task read of a home: every card that counts or lists tasks shares it (#2970). */
+export function useHomeTasks(enabled = true) {
+  const { currentUser } = useAuth();
+  const userId = currentUser?.id;
+  const orgId = currentUser?.org_id;
+  const on = enabled && Boolean(userId) && Boolean(orgId);
+  const query = useQuery<HomeTasks>({ ...homeTasksQuery(orgId, userId), enabled: on });
+  // The database decides the day. After the organisation's midnight an open home asks again.
+  const today = useOrgToday();
+  const { refetch } = query;
+  const answeredFor = query.data?.today;
+  useEffect(() => {
+    if (on && answeredFor && answeredFor < today) void refetch({ cancelRefetch: false });
+  }, [on, answeredFor, today, refetch]);
+  return query;
+}
+
+/** One page of the person's own tasks, filtered and counted by the database, however long their history is (#2970). */
+export function useMyTasksPage(input: MyTasksPageInput) {
+  const { currentUser } = useAuth();
+  const userId = currentUser?.id;
+  const orgId = currentUser?.org_id;
+  return useQuery<MyTasksPage>({
+    ...myTasksPageQuery(orgId, userId, input),
+    enabled: Boolean(userId) && Boolean(orgId),
+    // The last page stays on screen while the next one loads.
+    placeholderData: keepPreviousData,
   });
 }
 

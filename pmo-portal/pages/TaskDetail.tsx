@@ -6,6 +6,7 @@ import { ConfirmDialog } from '@/src/components/blocks/dialogs';
 import { useToast } from '@/src/components/blocks/Toast';
 import { ListState } from '@/src/components/blocks/ListState';
 import { BackBar } from '@/src/components/shell';
+import { RecordPageState } from '@/src/components/templates/RecordPageState';
 import { useEffectiveRole } from '@/src/auth/impersonation';
 import { useAuth } from '@/src/auth/useAuth';
 import { can as authCan } from '@/src/auth/policy';
@@ -26,6 +27,7 @@ import { statusLabel } from '@/src/lib/status/statusMap';
 import { projectDisplayName } from '@/src/lib/projectDisplayName';
 import { TaskRecordBody } from '@/src/components/tasks/TaskRecordBody';
 import TaskFormModal from '@/pages/project-detail/tabs/TaskFormModal';
+import { ClientPickupPanel } from './task-detail/ClientPickupPanel';
 import { TaskDetailHeader } from './task-detail/TaskDetailHeader';
 
 interface ReturnState {
@@ -68,7 +70,9 @@ const TaskDetail: React.FC = () => {
 
   // Only the edit form lists these, so they are read when it opens (#3757).
   const relatedTasksQuery = useRelatedTasks(task);
-  const projectTasksQuery = useTasks(projectId, { enabled: editing });
+  // #1574: a parent's schedule is counted over its whole branch, and the related read holds only direct subtasks.
+  const hasSubtasks = (relatedTasksQuery.data ?? []).some((x) => x.parent_task_id === task?.id && x.archived_at == null);
+  const projectTasksQuery = useTasks(projectId, { enabled: editing || hasSubtasks });
   const { data: milestones } = useMilestones(projectId, editing);
   const { data: taskGroups } = useTaskGroups(projectId, editing);
   const workOrdersQuery = useProjectWorkOrders(projectId, editing);
@@ -149,32 +153,10 @@ const TaskDetail: React.FC = () => {
     return [{ label: tCommon('shell.nav.myTasks', 'My Tasks'), href: '/my-tasks' }, current];
   }, [meetingId, meetingQuery.data, projectId, projectQuery.data, t, tCommon, task, workOrderId, workOrderQuery.data]);
 
-  if (taskQuery.isPending) {
+  if (taskQuery.isPending || taskQuery.isError || !task) {
     return (
-      <>
-        <BackBar label={backLabel} phoneOnly onBack={goBack} />
-        <ListState variant="loading" shape="detail" rows={5} testId="task-detail-loading" />
-      </>
-    );
-  }
-
-  if (taskQuery.isError) {
-    return (
-      <>
-        <BackBar label={backLabel} phoneOnly onBack={goBack} />
-        <ListState
-          variant="error"
-          title={tTasks('detail.loadFailed', 'This task could not be loaded.')}
-          titleAsPageHeading
-          onRetry={() => void taskQuery.refetch()}
-        />
-      </>
-    );
-  }
-
-  if (!task) {
-    return (
-      <>
+      <RecordPageState read={taskQuery} backLabel={backLabel} onBack={goBack} testId="task-detail"
+        error={{ title: tTasks('detail.loadFailed', 'This task could not be loaded.'), titleAsPageHeading: true }}>
         <BackBar label={backLabel} onBack={goBack} />
         <ListState
           variant="empty"
@@ -183,7 +165,7 @@ const TaskDetail: React.FC = () => {
           title={tTasks('detail.notFoundTitle', 'Task not found')}
           sub={tTasks('detail.notFoundHint', 'This task does not exist or you do not have permission to view it.')}
         />
-      </>
+      </RecordPageState>
     );
   }
 
@@ -307,6 +289,8 @@ const TaskDetail: React.FC = () => {
         <TaskRecordBody
           task={task}
           allTasks={relatedTasks}
+          rollupTasks={projectTasksQuery.data ?? relatedTasks}
+          rollupPending={!!projectId && !projectTasksQuery.data}
           externallyOwned={externallyOwned}
           pendingPush={pendingPush}
           sourceIssueId={sourceIssueId}
@@ -320,6 +304,7 @@ const TaskDetail: React.FC = () => {
           }}
           relatedError={projectId ? relatedTasksQuery.isError : false}
           onRetryRelated={() => void relatedTasksQuery.refetch()}
+          afterDescription={workOrderId ? <ClientPickupPanel taskId={task.id} workOrderId={workOrderId} /> : undefined}
         />
       </RecordShell>
 
@@ -339,6 +324,7 @@ const TaskDetail: React.FC = () => {
           canStructure={canStructure}
           canLinkWorkOrder={canLinkWorkOrder}
           canMarkCheck={!externallyOwned}
+          canSetPercent={canSetStatus && !externallyOwned}
           pendingPushState={pendingPush}
           onClose={() => setEditing(false)}
           onCreate={async (input, subtasks) => {

@@ -1,14 +1,19 @@
 import { StatusNotice } from '@/src/components/blocks/StatusNotice';
 import { useStockItems } from "@/src/hooks/useStock";
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router';
 import { useTranslation } from 'react-i18next';
+import { AuthContext } from '@/src/auth/AuthContext';
+import { FORM_DRAFTS } from '@/src/lib/formDraft/store';
+import { useFormDraft } from '@/src/lib/formDraft/useFormDraft';
+import { DraftRestoredNotice } from '@/src/components/blocks/form/DraftRestoredNotice';
 import { useOptionalRealRole } from '@/src/auth/impersonation';
-import { BackBar } from '@/src/components/shell';
+import { CreateShell } from '@/src/components/templates/CreateShell';
 import { Checkbox } from '@/src/components/blocks/Checkbox';
 import { UnsavedChangesDialog } from '@/src/components/blocks/dialogs';
 import { Card, CardHead, CardPad } from '@/src/components/blocks/Card';
 import { FormBar, FormGrid } from '@/src/components/blocks/form';
+import { focusFirstInvalid } from '@/src/components/blocks/form/focusFirstInvalid';
 import { Combobox, SelectField, TextField } from '@/src/components/blocks/fields';
 import { Button } from '@/src/components/blocks/ActionButton';
 import { Icon } from '@/src/components/blocks/Icon';
@@ -28,7 +33,7 @@ import type { AtomicProcurementInput, ProcurementItemRow } from '@/src/lib/db/pr
 import { classifyMutationError } from '@/src/lib/classifyMutationError';
 import { itemsNetTotal } from '@/src/lib/itemsNet';
 import { BudgetCategoryHelp } from './procurement/BudgetCategoryHelp';
-import { LineItemsSection, type LineItemsSectionHandle } from './procurement/LineItemsSection';
+import { LineItemsSection, type ItemDraft, type LineItemsSectionHandle } from './procurement/LineItemsSection';
 import { LinePlanTable } from './procurement/LinePlanTable';
 import { EMPTY_PLANNING, type LinePlanningValue } from './procurement/linePlanningValue';
 import { ownAttributionByLine, type LineAttributionValue } from './procurement/lineWorkOrderValue';
@@ -57,6 +62,21 @@ interface DraftLine {
   stockItemId?: string | null;
   stock_item_id?: string | null;
 }
+
+/** What the device keeps of an unsaved purchase request (#3570). `attemptId` is the id of a save whose answer never came. */
+interface PurchaseDraft {
+  title: string; projectId: string | null; supplierId: string | null; budgetCategory: string;
+  attribution: CostAttribution; attributionTouched: boolean; purchaseType: PurchaseTypeValue; subcontract: boolean;
+  lines: DraftLine[]; planning: Record<string, LinePlanningValue>; lineWorkOrders: Record<string, LineAttributionValue>;
+  entryRow: ItemDraft; attemptId: string | null;
+}
+const EMPTY_ENTRY_ROW: ItemDraft = { name: '', quantity: '', rate: '' };
+const isPurchaseDraft = (d: unknown): d is PurchaseDraft => {
+  const x = d as Partial<PurchaseDraft> | null;
+  return !!x && typeof x.title === 'string' && typeof x.budgetCategory === 'string' && !!x.attribution && !!x.purchaseType && !!x.planning && !!x.lineWorkOrders
+    && typeof x.entryRow?.name === 'string' && typeof x.entryRow.quantity === 'string' && typeof x.entryRow.rate === 'string'
+    && Array.isArray(x.lines) && x.lines.every((l) => !!l && typeof l.id === 'string' && typeof l.name === 'string' && typeof l.quantity === 'number');
+};
 
 interface IntakeChoice {
   value: ProcurementHave | 'accounting';
@@ -184,9 +204,10 @@ export default function ProcurementCreate() {
   const [periodTouched, setPeriodTouched] = useState(false);
   const { t: tTypes } = useTranslation('purchaseTypes');
   const periodErrors = purchaseTypePeriodErrors(purchaseType, (key, fallback) => tTypes(key, fallback));
-  const [lines, setLines] = useState<DraftLine[]>(() => restock && restock.rate !== null
+  const startingLines = (): DraftLine[] => restock && restock.rate !== null
     ? [{ id: crypto.randomUUID(), name: restock.name, quantity: restock.quantity, rate: restock.rate, amount: itemsNetTotal([{ quantity: restock.quantity, rate: restock.rate }]), description: null }]
-    : []);
+    : [];
+  const [lines, setLines] = useState<DraftLine[]>(startingLines);
   // A pre-filled unpriced restock row is pending input but is not user-edited until changed.
   const [addRowEdited, setAddRowEdited] = useState(false);
   const addRowDescriptionRef = useRef<HTMLInputElement>(null);
@@ -204,7 +225,7 @@ export default function ProcurementCreate() {
   const stockItems = useStockItems(true, { enabled: needFormOpen });
   const { t: tp } = useTranslation('procurement');
   const refusalLine = useRefusalLine();
-  useEffect(() => { setLineWorkOrders({}); }, [selectedProject]);
+  const chooseProject = (next: string | null) => { setSelectedProject(next); if (next !== selectedProject) setLineWorkOrders({}); };
   const [errors, setErrors] = useState<{ title?: string; save?: { headline: string; detail: string }; conflict?: boolean }>({});
   const [saving, setSaving] = useState(false);
   const savingRef = useRef(false);
@@ -240,17 +261,44 @@ export default function ProcurementCreate() {
       navigate(originPath);
     });
   };
-  // Discard means discard: the whole draft goes, not just the chosen type (C7). The project
-  // preselected by the link is the form's starting value, not typed input, so it stays.
-  const discardDraft = useCallback(() => {
-    setTitle('');
-    setSelectedProject(projectId);
-    setSupplierId(null);
-    setBudgetCategory('');
-    setLines([]);
-    setAddRowEdited(false);
+  // An unsaved request survives an interruption (#3570). A link that starts the form with a project or a stock item keeps its own copy.
+  const [entryRow, setEntryRow] = useState<ItemDraft>(EMPTY_ENTRY_ROW);
+  // The entry row owns its text, so a restored or emptied one is a new row.
+  const startingRow: Partial<ItemDraft> | undefined = restock && !restockPriced ? { name: restock.name, quantity: String(restock.quantity) } : undefined;
+  const [entrySeed, setEntrySeed] = useState({ key: 0, row: startingRow });
+  const [keptAttemptId, setKeptAttemptId] = useState<string | null>(null);
+  // null puts the form back to what the link started it with: typed input goes, the preselected project or stock item stays (C7).
+  const applyDraft = (d: PurchaseDraft | null) => {
+    setTitle(d?.title ?? initialTitle);
+    setSelectedProject(d ? d.projectId : projectId);
+    setSupplierId(d?.supplierId ?? null);
+    setBudgetCategory(d?.budgetCategory ?? '');
+    attributionTouched.current = d?.attributionTouched ?? false;
+    setAttribution(d?.attribution ?? { ...NO_ATTRIBUTION, workOrderId: selectedProject === projectId ? soleWorkOrder : null });
+    setPurchaseType(d?.purchaseType ?? NO_PURCHASE_TYPE); setPeriodTouched(false);
+    setSubcontract(d?.subcontract ?? false);
+    setLines(d?.lines ?? startingLines());
+    setPlanning(d?.planning ?? {}); setLineWorkOrders(d?.lineWorkOrders ?? {});
+    setAddRowEdited(Boolean(d && (d.entryRow.name || d.entryRow.quantity || d.entryRow.rate)));
+    setEntrySeed((seed) => ({ key: seed.key + 1, row: d ? d.entryRow : startingRow }));
+    setKeptAttemptId(d?.attemptId ?? null);
     setErrors({});
-  }, [projectId]);
+  };
+  const draft = useFormDraft<PurchaseDraft>({
+    who: useContext(AuthContext),
+    form: [FORM_DRAFTS.purchaseRequest, projectId, restock?.name].filter(Boolean).join('/'),
+    enabled: needFormOpen, isDraft: isPurchaseDraft, apply: applyDraft,
+    value: dirty ? {
+      title, projectId: selectedProject, supplierId, budgetCategory, attribution, attributionTouched: attributionTouched.current, purchaseType, subcontract,
+      lines, planning, lineWorkOrders, entryRow, attemptId: attempt?.input.id ?? keptAttemptId,
+    } : null,
+  });
+  const startOver = () => { draft.clear(); applyDraft(null); };
+  // Leaving with typed input is a discard: the device copy goes too. An unanswered save keeps it, so a later retry uses the same request.
+  const leaveForm = () => {
+    if (!saveNeedsAttention) draft.clear();
+    const leave = pendingLeave; setPendingLeave(null); leave?.();
+  };
 
   const projectOption = projects.find((option) => option.value === selectedProject) ?? null;
 
@@ -325,15 +373,17 @@ export default function ProcurementCreate() {
     setHave(choice);
   };
 
-  const submit = async (event: React.FormEvent) => {
+  const submit = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     if (!have || savingRef.current) return;
     if (!title.trim()) {
       setErrors({ title: t('titleRequired', 'A procurement title is required.') });
+      focusFirstInvalid(event.currentTarget);
       return;
     }
     if (have === 'need' && (periodErrors.from || periodErrors.to)) {
       setPeriodTouched(true);
+      focusFirstInvalid(event.currentTarget);
       return;
     }
     setErrors({});
@@ -356,7 +406,7 @@ export default function ProcurementCreate() {
     setSaving(true);
 
     const input: AtomicProcurementInput = attempt?.input ?? {
-      id: crypto.randomUUID(),
+      id: keptAttemptId ?? crypto.randomUUID(),
       header: {
         title: title.trim(), projectId: selectedProject, vendorId: supplierId,
         ...(have === 'need' && budgetCategory ? { budgetCategory: budgetCategory as BudgetCategory } : {}),
@@ -371,6 +421,7 @@ export default function ProcurementCreate() {
     setAttempt({ input, have: attemptHave });
     try {
       const procurement = await create.mutateAsync(input);
+      draft.clear(); // the request now exists on the server
       safeTrack(() => {
         trackJobDone('PM-4');
         if (restock !== null) trackJobDone('PUR-8');
@@ -423,8 +474,7 @@ export default function ProcurementCreate() {
 
   if (!have) {
     return (
-      <div className="mx-auto w-full max-w-[880px] pb-6">
-        <BackBar label={backLabel} onBack={backToProcurement} />
+      <CreateShell backLabel={backLabel} onBack={backToProcurement}>
         <ProcurementIntake
           choices={choices}
           onChoose={choose}
@@ -437,10 +487,10 @@ export default function ProcurementCreate() {
           discardDisabled={saving}
           discardLabel={leaveLabel}
           keepEditingLabel={stayLabel}
-          onDiscard={() => { const leave = pendingLeave; setPendingLeave(null); leave?.(); }}
+          onDiscard={leaveForm}
           onKeepEditing={() => setPendingLeave(null)}
         />
-      </div>
+      </CreateShell>
     );
   }
 
@@ -459,6 +509,15 @@ export default function ProcurementCreate() {
     : needForm && purchaseType.isRental && (!purchaseType.from || !purchaseType.to)
       ? t('bar.enterRentalPeriod', 'Enter the rental period first')
       : undefined;
+  // A browser ignores Enter while the save button is off (#2081). Send it to the same check, which shows the missing field and moves there.
+  const showMissingOnEnter = (event: React.KeyboardEvent<HTMLFormElement>) => {
+    const target = event.target as HTMLElement;
+    if (event.key !== 'Enter' || !barReason || submitBusy || event.defaultPrevented || event.repeat || event.nativeEvent.isComposing) return;
+    // A picker's search box keeps its own Enter.
+    if (target.tagName !== 'INPUT' || target.getAttribute('role') === 'combobox' || !event.currentTarget.contains(target)) return;
+    event.preventDefault();
+    event.currentTarget.requestSubmit();
+  };
   const changeType = () => {
     // An uncertain attempt stays intact in the chooser, with its original type locked for retry.
     if (attempt && !saving) {
@@ -466,7 +525,7 @@ export default function ProcurementCreate() {
       return;
     }
     if (dirty) {
-      guardLeave(() => { discardDraft(); setHave(null); });
+      guardLeave(() => { applyDraft(null); setHave(null); });
       return;
     }
     setHave(null);
@@ -475,13 +534,15 @@ export default function ProcurementCreate() {
   const cancelCreate = canCaptureDocuments && !readOrigin(location.search) ? changeType : backToProcurement;
 
   return (
-    <div className="mx-auto w-full max-w-[880px] pb-24 sm:pb-6">
-      <BackBar label={backLabel} onBack={backToProcurement} />
-      <form id="procurement-create-form" className="mx-auto w-full max-w-[880px]" onSubmit={submit} noValidate>
-        <header className="mb-6 flex items-center justify-between gap-4 border-b border-border pb-4">
-          <h1 className="text-page font-bold tracking-[-0.02em]">{t('heading', 'New procurement')}</h1>
-          {canCaptureDocuments && <Button type="button" variant="outline" onClick={changeType}>{t('changeType', 'Change type')}</Button>}
-        </header>
+    <CreateShell
+      backLabel={backLabel}
+      onBack={backToProcurement}
+      title={t('heading', 'New procurement')}
+      action={canCaptureDocuments ? <Button type="button" variant="outline" onClick={changeType}>{t('changeType', 'Change type')}</Button> : undefined}
+    >
+      {needForm && <DraftRestoredNotice restoredAt={draft.restoredAt} onStartOver={startOver} startOverLabel={t('startOver', 'Start over')}
+        text={(time) => t('restored', 'Your unsaved request from {{time}} is back.', { time })} />}
+      <form id="procurement-create-form" onSubmit={submit} onKeyDown={showMissingOnEnter} noValidate>
         {/* Both panels share the item table's cell inset, so every field, heading and cell starts on one edge. */}
         <Card className="mb-4 md:mb-6">
           <CardHead className="px-[var(--table-cell-inset)]!">{t('details', 'Procurement details')}</CardHead>
@@ -510,7 +571,7 @@ export default function ProcurementCreate() {
                 placeholder={t('selectProject', 'Select a project…')}
                 value={selectedProject}
                 selectedOption={projectOption}
-                onChange={setSelectedProject}
+                onChange={chooseProject}
                 loadOptions={async () => projects}
                 disabled={saving || Boolean(attempt) || projectQuery.isPending || projectQuery.isError || projectQuery.data === undefined}
               />
@@ -558,13 +619,15 @@ export default function ProcurementCreate() {
             : !currencyKnown && <p role="status" className="text-sm text-muted-foreground">{t('currencyLoading', 'Loading organisation currency…')}</p>}
           <fieldset disabled={saving || Boolean(attempt)} className="contents">
             <LineItemsSection
+              key={entrySeed.key}
               ref={lineItemsRef}
               items={lines as unknown as ProcurementItemRow[]}
               stockItems={(stockItems.data ?? []).map((item) => ({ id: item.id, code: item.code, name: item.name, archived: Boolean(item.archived_at) }))}
               editable
               createFormLayout
               busy={saving || Boolean(attempt)}
-              initialDraft={restock && !restockPriced ? { name: restock.name, quantity: String(restock.quantity) } : undefined}
+              initialDraft={entrySeed.row}
+              onAddRowDraftChange={setEntryRow}
               onAdd={addLine}
               onUpdate={updateLine}
               onDelete={removeLine}
@@ -586,7 +649,7 @@ export default function ProcurementCreate() {
             if (lines.length === 0 || (!linePlanningOn && !showWorkOrders && messages.length === 0)) return null;
             const requestWo = attribution.workOrderId ? woOptions.find((wo) => wo.id === attribution.workOrderId) : undefined;
             return (
-              <Card data-testid="line-plan-section" className="mb-4">
+              <Card data-testid="line-plan-section" className="mb-4 md:mt-6">
                 <CardHead>{tp('linePlanning.heading', 'Line planning')}</CardHead>
                 <LinePlanTable
                   lines={lines}
@@ -625,9 +688,9 @@ export default function ProcurementCreate() {
         discardDisabled={saving}
         discardLabel={leaveLabel}
         keepEditingLabel={stayLabel}
-        onDiscard={() => { const leave = pendingLeave; setPendingLeave(null); leave?.(); }}
+        onDiscard={leaveForm}
         onKeepEditing={() => setPendingLeave(null)}
       />
-    </div>
+    </CreateShell>
   );
 }

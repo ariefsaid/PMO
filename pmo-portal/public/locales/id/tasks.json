@@ -24,6 +24,12 @@
       "project": "Proyek"
     }
   },
+  "priority": {
+    "urgent": "Mendesak",
+    "high": "Tinggi",
+    "normal": "Normal",
+    "low": "Rendah"
+  },
   "push": {
     "pushing": "Mengirim…",
     "pushingAria": "mengirim ke sistem eksternal",

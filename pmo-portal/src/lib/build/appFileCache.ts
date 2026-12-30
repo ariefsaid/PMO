@@ -32,19 +32,33 @@ function walk(dir: string, rel = ''): string[] {
 /** Source maps are never kept on a device. */
 export const isHashedBuildFile = (url: string): boolean => HASHED_AREAS.some((re) => re.test(url)) && !url.endsWith('.map');
 
+/** The page's own file and the files it imports at its start. A file it loads later is not one of them. */
+function pageFiles(distDir: string, page: string): string[] {
+  const names = walk(path.join(distDir, 'assets'));
+  const found = new Set<string>();
+  const add = (name: string): void => {
+    if (found.has(name) || !names.includes(name)) return;
+    found.add(name);
+    const code = fs.readFileSync(path.join(distDir, 'assets', name), 'utf8');
+    for (const [, next] of code.matchAll(/(?:from|import)\s*["']\.\/([^"']+\.js)["']/g)) add(next);
+  };
+  names.filter((name) => name.startsWith(`${page}-`)).forEach(add);
+  return [...found].map((name) => `/assets/${name}`);
+}
+
 /**
  * What the worker keeps at install: every file the page shell loads to start (read from the built
  * index.html, so it follows each build) plus the `common` language file of every language, the one
- * catalogue every first paint needs. Other hashed files are kept the first time the person opens them.
+ * catalogue every first paint needs. The sign-in page is kept too: a person can sign out with no connection (#3201). Other hashed files are kept the first time the person opens them.
  */
 export function collectPrecacheFiles(distDir: string): string[] {
   const indexPath = path.join(distDir, 'index.html');
   const html = fs.existsSync(indexPath) ? fs.readFileSync(indexPath, 'utf8') : '';
   const shellFiles = [...html.matchAll(/(?:src|href)="(\/assets\/[^"]+)"/g)].map((m) => m[1]);
-  const common = walk(distDir)
+  const languages = walk(distDir)
     .map((f) => `/${f}`)
-    .filter((u) => /^\/catalogues\/[0-9a-f]{12}\/[^/]+\/common\.json$/.test(u));
-  return [...new Set([...shellFiles, ...common])].filter(isHashedBuildFile).sort();
+    .filter((u) => /^\/catalogues\/[0-9a-f]{12}\/[^/]+\/(common|auth)\.json$/.test(u));
+  return [...new Set([...shellFiles, ...pageFiles(distDir, 'LoginPage'), ...languages])].filter(isHashedBuildFile).sort();
 }
 
 /** The build id: changes exactly when any precached file changes (names carry content hashes). */

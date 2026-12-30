@@ -5,6 +5,7 @@ import { useMoneyInputMask } from '@/src/components/blocks/fields';
 import { ConfirmDialog } from '@/src/components/blocks/dialogs';
 import { Card, CardHead, CardPad } from '@/src/components/blocks/Card';
 import { FieldError } from '@/src/components/blocks/form';
+import { focusWrongInRow, handleInlineRowKeys } from '@/src/components/blocks/form/inlineRow';
 import { Combobox } from '@/src/components/blocks/fields';
 import { Button } from '@/src/components/blocks/ActionButton';
 import { Icon } from '@/src/components/blocks/Icon';
@@ -67,6 +68,8 @@ export interface LineItemsSectionProps {
   createFormLayout?: boolean;
   /** Reports whether the create-form add row contains any typed input to the parent leave guard. */
   onAddRowInputChange?: (hasInput: boolean) => void;
+  /** Reports the entry row as typed, for a parent that keeps the form on the device. */
+  onAddRowDraftChange?: (draft: ItemDraft) => void;
   /** Lets the parent focus the entry row when a form submit is blocked. */
   addRowDescriptionRef?: React.Ref<HTMLInputElement>;
   valuesEditable?: boolean;
@@ -92,13 +95,14 @@ type LineTableRow =
   | { id: string; kind: 'item'; item: ProcurementItemRow }
   | { id: typeof CREATE_ADD_ROW_ID; kind: 'add' };
 
-export const LineItemsSection = React.forwardRef<LineItemsSectionHandle, LineItemsSectionProps>(function LineItemsSection({ items, editable, createFormLayout = false, onAddRowInputChange, addRowDescriptionRef, valuesEditable = true, initialDraft, onAdd, onUpdate, onDelete, onError, busy, currency, currencyKnown = true, erpItems, stockItems }, ref) {
+export const LineItemsSection = React.forwardRef<LineItemsSectionHandle, LineItemsSectionProps>(function LineItemsSection({ items, editable, createFormLayout = false, onAddRowInputChange, onAddRowDraftChange, addRowDescriptionRef, valuesEditable = true, initialDraft, onAdd, onUpdate, onDelete, onError, busy, currency, currencyKnown = true, erpItems, stockItems }, ref) {
   const { t } = useTranslation('procurement');
   const maySeePrices = useMaySeePrices(); // #2699: false only when the server says this person may not see amounts
   const isDesktop = useIsDesktop();
   const [browseStock, setBrowseStock] = useState(false);
   const [draft, setDraft] = useState<ItemDraft>(() => ({ ...EMPTY_DRAFT, ...initialDraft }));
   const draftRef = useRef(draft);
+  useEffect(() => { onAddRowDraftChange?.(draft); }, [draft, onAddRowDraftChange]);
   const [addErrors, setAddErrors] = useState<LineItemErrors>({});
   const [addMutationError, setAddMutationError] = useState<{ headline: string; detail: string } | null>(null);
   const [editingId, setEditingId] = useState<string | null>(null);
@@ -119,9 +123,7 @@ export const LineItemsSection = React.forwardRef<LineItemsSectionHandle, LineIte
   const sectionRef = useRef<HTMLDivElement>(null);
   const savingEdit = useRef(false);
   // Runs after the render that shows the message. Looks in one row only: the other row can hold its own error.
-  const focusFirstWrong = (row: 'add' | 'edit') => window.setTimeout(() => {
-    sectionRef.current?.querySelector<HTMLElement>(`[data-line-row="${row}"] [aria-invalid="true"]`)?.focus();
-  }, 0);
+  const focusFirstWrong = (row: 'add' | 'edit') => focusWrongInRow(() => sectionRef.current, row);
   const addRateMask = useMoneyInputMask(draft.rate, (rate) => {
     updateAddDraft({ rate });
     setAddErrors((prev) => ({ ...prev, rate: undefined }));
@@ -237,18 +239,11 @@ export const LineItemsSection = React.forwardRef<LineItemsSectionHandle, LineIte
     }, 0);
   };
   // Enter saves and Esc cancels in both rows. This is not a nested form: the create page is already a form around this section.
-  const handleRowKeyDown = (event: React.KeyboardEvent<HTMLDivElement>) => {
-    if (event.key !== 'Enter' && event.key !== 'Escape') return;
-    // A pop-up list of the item search is outside the row in the page, so its own Enter and Esc stay with it.
-    const target = event.target as HTMLElement;
-    const row = target.closest<HTMLElement>('[data-line-row]')?.dataset.lineRow;
-    if (!row || event.nativeEvent.isComposing) return;
-    if (event.key === 'Enter' && target.tagName !== 'INPUT') return; // a button keeps its own Enter
-    event.preventDefault();
-    if (busy || savingEdit.current || event.repeat) return;
-    if (row === 'add') { if (event.key === 'Enter') void submitAdd(); else cancelAdd(); }
-    else if (editingId) { if (event.key === 'Enter') void submitEdit(editingId); else closeEdit(editingId); }
-  };
+  const handleRowKeyDown = (event: React.KeyboardEvent<HTMLDivElement>) => handleInlineRowKeys(event, {
+    busy: () => Boolean(busy) || savingEdit.current,
+    onSave: (row) => { if (row === 'add') void submitAdd(); else if (editingId) void submitEdit(editingId); },
+    onCancel: (row) => { if (row === 'add') cancelAdd(); else if (editingId) closeEdit(editingId); },
+  });
   const startEdit = (it: ProcurementItemRow) => {
     setEditingId(it.id);
     setEditDraft({ name: it.name, description: it.description ?? '', quantity: formatMoneyInputValue(Number(it.quantity)), rate: maySeePrices ? formatMoneyInputValue(Number(it.rate)) : '', stockItemId: it.stock_item_id ?? null });
@@ -325,7 +320,7 @@ export const LineItemsSection = React.forwardRef<LineItemsSectionHandle, LineIte
       return editable && editingId === it.id ? <div className="space-y-1" data-line-row="edit"><CellInput disabled={!valuesEditable} numeric aria-invalid={editErrors.quantity ? true : undefined} aria-label={`Edit quantity for ${it.name}`} value={editDraft.quantity} onChange={(e) => { setEditDraft((d) => ({ ...d, quantity: e.target.value })); setEditErrors((p) => ({ ...p, quantity: undefined })); }} /><FieldError>{editErrors.quantity}</FieldError></div> : Number(it.quantity);
     } },
     // #2485: a rupiah price needs 13 characters (1.380.000.000) beside its prefix, so the create form gives the price
-    // column that room and pads the input only as far as the currency symbol is wide. The create form's columns sum to
+    // column that room and pads the input only as far as the currency symbol is wide (#2439: 1.500.000.000 beside US$ fits too). The create form's columns sum to
     // 750px (the description keeps the primary column's 240px floor), the form's width at a 1024 screen, so it never
     // scrolls sideways; wider screens scale them evenly.
     // Requesters whose prices are hidden never receive a price editor or price-bearing column.
@@ -334,7 +329,7 @@ export const LineItemsSection = React.forwardRef<LineItemsSectionHandle, LineIte
       if (row.kind === 'add') return <div className="space-y-1" data-add-cell data-line-row="add">
         <div className="relative">
           {currencyKnown && <span aria-hidden="true" className="pointer-events-none absolute left-2 top-1/2 -translate-y-1/2 text-control text-muted-foreground">{currencySymbol(currency)}</span>}
-          <CellInput createForm numeric aria-invalid={addErrors.rate ? true : undefined} aria-label={t('lineItems.newItemUnitPrice', 'New item unit price')} placeholder="0" ref={addRateMask.ref} value={draft.rate} onChange={addRateMask.onChange} className={currencyKnown ? (currencySymbol(currency).length <= 2 ? 'pl-8' : 'pl-11') : undefined} />
+          <CellInput createForm numeric aria-invalid={addErrors.rate ? true : undefined} aria-label={t('lineItems.newItemUnitPrice', 'New item unit price')} placeholder="0" ref={addRateMask.ref} value={draft.rate} onChange={addRateMask.onChange} className={currencyKnown ? (currencySymbol(currency).length <= 2 ? 'pl-8 pr-2' : 'pl-9 pr-2') : undefined} />
         </div>
         <FieldError>{addErrors.rate}</FieldError>
       </div>;

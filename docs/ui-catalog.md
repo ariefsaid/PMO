@@ -11,6 +11,9 @@ A part that stores a record id, a label or a currency is checked by the [field b
 Every screen is built in five tiers. Each tier uses only the tier directly below it. Build a screen
 from the pieces on this page. Do not rebuild a piece by hand.
 
+See every part, block and template at `/component-gallery` on the development server. A new piece needs an
+entry in `pmo-portal/src/gallery/parts/`. `ComponentGallery.source.test.ts` names a piece that is missing.
+
 ## The five tiers
 
 | Tier | What it holds | Where it lives |
@@ -78,7 +81,9 @@ until their move lands.
 | `ListFigureBand` | Page template | Equal-width figure cells with optional filter actions and an optional frame. `ListFigureBandFrame` supports custom cells, `FigureBandPanel` encloses a band with a toolbar, and `ListFigureBandComposition` joins figure groups | A list shows summary figures in its frame | `pages/projects/ProjectsFinding.tsx` |
 | `ListBody` | Page template | The body region of a list page: qualifying notes above the list, the list itself, its footnote, and following sections (`CardGrid` lays out record cards) | A list page wraps its table, cards, notes, and footnote | `pages/Companies.tsx` |
 | `PageHeader` | Page template | The page title row: title, optional count chip, one help popover, and one primary action on the right | A screen starts with a title row outside `ListPage` or `RecordShell` | `pages/ManagementPack.tsx` |
+| `CreateShell` | Page template | The frame of a create screen: a back link on narrow screens, one title row with an optional action, then the panels in a column of at most 880 px | A screen creates one record on its own page | `pages/MeetingCreate.tsx` |
 | `RecordShell` | Page template | The record frame: header, tabs and the body of one record, as a page or a panel | A screen shows one record | `pages/ImprestFloatDetail.tsx` |
+| `RecordPageState` | Page template | The Back bar with the loading, failed or missing state of one record, before its `RecordShell` can draw | A record page waits for its record, cannot read it or cannot find it | `pages/CompanyDetail.tsx` |
 | `RecordSectionPicker` | Page template | One full-width button that opens a bottom sheet of a record's sections, with counts, on a phone | A record page opts in through `RecordShell` `phonePicker` | `pages/project-detail/ProjectSections.tsx` |
 | `RecordMenu` | Page template | The overflow action menu for a record, on Base UI Menu with a divider before destructive items | A record header or bar holds secondary actions | `pages/ProcurementDetails.tsx` |
 | `RecordActionZone` | Page template | The canonical placement wrapper for a record's advance, approve, or decide actions, sticky at the bottom on desktop | A record page offers lifecycle or approval decisions | `pages/IncidentDetail.tsx` |
@@ -130,7 +135,7 @@ until their move lands.
 | `ProgressCell` | Block | A small bar with its number, filled from the bar highlight roles | A table cell shows how much of a limit is used | `pages/project-budget/BudgetBoard.tsx` |
 | `SettingsSection` | Block | One group of settings: a title and description on the frame, a notice line, and rows divided by a line in a white card | A group of related settings, inside `SettingsPage` | `pages/MaterialRequestSettings.tsx` |
 | `SettingRow` | Block | One setting: label and help on the left, the field on the right, stacked on a phone | One setting inside a `SettingsSection` | `pages/MaterialRequestSettings.tsx` |
-| `ListState` | Block | The loading, empty, partial and error states of a list or panel: a loading silhouette (lines, table, cards, detail, chart, rows, items, figure, bars), an empty state with an icon, text and one action, and an error with a Retry button | A screen waits for data, has none to show, or failed to read it. Use it in place of a spinner or a hand-written message | `pages/Companies.tsx` |
+| `ListState` | Block | The loading, empty, partial and error states of a list or panel: a loading silhouette (lines, table, cards, detail, chart, rows, items, figure, bars), an empty state with an icon, text and one action, an error with a Retry button, and a quiet line for a read the role may not make | A screen waits for data, has none to show, or failed to read it. Use it in place of a spinner or a hand-written message | `pages/Companies.tsx` |
 | `figures` | Block | The parts that show a number: a strip of figure tiles (`StatTiles`), a bordered description list for figures (`FigureFrame`), a scroll-aware chart label (`ChartFigureLabel`), a progress bar (`ProgressBar`), the scope that hides a figure with no value and reports it in one page line (`FigureScope`, `FigureHiddenLine`), the tax basis beside a money figure (`TaxBasisLabel`), the note that prices are withheld (`WithheldPrice`) and the chart colours (`chartTheme`). Import them from `@/src/components/blocks/figures` | A screen shows figures, a progress bar or a money figure with its tax basis | `pages/project-detail/ProjectDetailHeader.tsx` |
 | `FormLines` | Block | The priced lines of a form dialog: one grid row per line under column headings from tablet width, a stack on a phone (with `FormLine` and `FormLineFigure`) | A form holds lines with a quantity, a price and an amount | `pages/sales-invoices/SalesInvoiceFormModal.tsx` |
 | `DrawerSection` | Block | A titled group in a drawer body, divided from the next group by a line (with `DrawerTotals`, a right-aligned totals block) | The body of a `Drawer` holds more than one group, or money figures | `pages/sales-invoices/SalesInvoicePanelDrawer.tsx` |
@@ -144,6 +149,7 @@ until their move lands.
 | `Checkbox` | Block | A checked, unchecked or mixed (`'mixed'`) checkbox built on Base UI `Checkbox`, icon-only or with inline copy | A form, filter or table row offers a boolean or select-all choice | `pages/Procurement.tsx` |
 | `FileInput` | Block | A localized file picker that hides the native file input behind a shared button and chosen-file label | A form or dialog lets the user attach one or more files | `pages/ExpenseClaimNew.tsx` |
 | `GateNotice` | Block | A readiness or separation-of-duties notice banner (`blocked` alert or `ready` advisory), full or inline | An action is withheld by a rule or ready to proceed | `pages/ProcurementDetails.tsx` |
+| `ReasonLine` | Block | One quiet sentence with an information icon, an optional link and an optional close button | An action or a part of the page is missing and the person needs the cause: their role, the state of the record, or a setting and who owns it | `pages/work-order-detail/CloseoutSection.tsx` |
 | `AttentionRow` | Block | A compact framed row pairing a person's details with a status or recovery action | An attention queue needs consistent rows with their actions | `pages/approvals/PushAttentionSection.tsx` |
 | `SlideToConfirm` | Block | A slide that acts only when the thumb reaches the end, with a button for people who cannot slide | A phone act that a stray tap must not trigger, such as a clock-in | `src/components/my/ClockInForm.tsx` |
 | `SelectableTile` | Block | A keyboard-accessible queue choice with an announced selected state | A queue opens the selected item beside or below its list | `pages/approvals/ApprovalQueue.tsx` |
@@ -160,6 +166,7 @@ until their move lands.
 | `ReturnedBanner` | Block | A decision banner showing who returned or rejected a record, when, why and an optional follow-up action | A timesheet, expense, equipment usage or imprest record was returned or rejected | `pages/ExpenseClaimDetail.tsx` |
 | `LateText` | Block | An overdue label in default foreground text, switching to emphasised destructive text only when marked | A list or dashboard shows how many days a record is overdue | `src/components/dashboard/hub/company/CompanyDashboard.tsx` |
 | `LifecycleStepper` | Block | A stage progression strip (`inline` pips or scrollable `bar` steps) and detailed step cards (`LifecycleStepCard`) | A screen shows where a project, budget or procurement case sits in its lifecycle | `pages/ProcurementDetails.tsx` |
+| `ApprovalChainStrip` | Block | Who approved a record, who it waits on and since when: one bar of steps, one folded line once everyone approved, and one line with “All steps” on a phone | A record or a queue preview shows an approval chain | `pages/MaterialRequestDetail.tsx` |
 | `Funnel` | Block | A horizontally scrollable stage summary band with amounts, weighted figures and a shared-scale bar | A pipeline or dashboard summarizes totals across ordered stages | `pages/SalesPipeline.tsx` |
 | `Kanban` | Block | A horizontal-scroll board wrapper with sticky-header `KanbanColumn` and activatable `KanbanCard` | A screen lets the user scan or move records across stage columns | `pages/SalesPipeline.tsx` |
 | `KanbanStageIndicator` | Block | A mobile-only stage progress bar that highlights the visible column and jumps to any column on tap | A kanban board is shown on a phone viewport | `pages/SalesPipeline.tsx` |
@@ -171,6 +178,7 @@ until their move lands.
 | `ReadState` | Block | A query-state wrapper that renders loading, retryable error (keeping loaded data), empty or loaded content | A screen renders data from a read query and must never treat failure as empty | `pages/MyHome.tsx` |
 | `ApprovalRow` | Block | A single approval queue row with optional disclosure, avatar, title, subtitle, status and action controls | An approvals list shows submitted timesheets or requests awaiting a decision | `pages/ApprovalsQueue.tsx` |
 | `DecisionBar` | Block | Places a selected item’s decision controls in a shared queue bar | A queue presents decisions for one selected item | `pages/Approvals.tsx` |
+| `DecisionPopover` | Block | The small box a decision button opens, anchored to that button: an optional note for Approve, a required reason for Return and Reject | A single decision takes a note or a reason | `pages/approvals/ProcurementApprovalRow.tsx` |
 | `IndividualDecisionNotice` | Block | Explains that decisions or purchase requests must be handled individually | A list does not offer a bulk decision | `pages/MaterialRequests.tsx` |
 | `SelectionActionBar` | Block | Shows a selection summary and its actions in a shared bar | A list offers actions for selected records | `pages/Approvals.tsx` |
 | `DecisionContextSummary` | Block | A bordered summary card showing record identity, formatted amount and optional consequence note | A confirmation or decision dialog needs the authoritative amount beside the action | `pages/ApprovalsQueue.tsx` |
@@ -189,3 +197,5 @@ until their move lands.
 | `SelectField` | Block | A labelled native select with validation | A form offers a short fixed list | `pages/Companies.tsx` |
 | `Combobox` | Block | A searchable picker with asynchronously loaded options. The chosen record keeps its distinguishing line in the field. Its intent and states are in [`record-selection.md`](ux/record-selection.md) | A form selects a record | `pages/MaterialRequestNew.tsx` |
 | `DateField` | Block | A locale-aware date entry with a calendar | A form collects a date | `pages/Companies.tsx` |
+| `TimeField` | Block | A locale-aware 24-hour time entry with a clock | A form collects a time | `pages/safetyDays/PermitsPart.tsx` |
+| `MonthField` | Block | A locale-aware month entry with a month grid | A form collects a month | `pages/subcontractCertificates/SubcontractCertificates.tsx` |

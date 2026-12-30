@@ -121,12 +121,12 @@ export function useOrgBudgetDrafts(enabled: boolean) {
   });
 }
 
-export function useBudgetVersions(projectId: string) {
+export function useBudgetVersions(projectId: string, enabled = true) {
   const { currentUser } = useAuth();
   const orgId = currentUser?.org_id;
   return useQuery<BudgetVersionWithItems[]>({
     ...budgetVersionsQuery(orgId, projectId),
-    enabled: Boolean(orgId && projectId),
+    enabled: Boolean(enabled && orgId && projectId),
   });
 }
 

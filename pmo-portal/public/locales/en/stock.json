@@ -446,6 +446,8 @@
   "form": {
     "saveDraft": "Save draft",
     "draftSaved": "Draft saved",
+    "restored": "Your unsaved entry from {{time}} is back.",
+    "startOver": "Start over",
     "issuedTo": "Issued to {{order}}",
     "unknownKind": "Unknown document kind",
     "unknownKindSub": "Use Receive, Stock transfer, Issue, Stock return, Stock count or Adjustment from the Stock page.",
@@ -500,6 +502,8 @@
     "fromWarehouse": "From warehouse",
     "toWarehouse": "To warehouse",
     "warehousePlaceholder": "Choose a warehouse",
+    "storeKeptBy": "{{store}} is kept by {{keepers}}. Only its keeper receives goods here.",
+    "storeKeptByOther": "{{store}} is kept by another person. Only its keeper receives goods here.",
     "returnWarehouseDiffers": "Material issued from {{from}} will go back into {{to}}.",
     "project": "Project",
     "projectPlaceholder": "Choose a project",
@@ -588,6 +592,9 @@
     "itemRequestAsk": "Ask for \"{{name}}\" to be added",
     "itemRequestSent": "Sent. The people who maintain the catalogue were told. This form stays as it is.",
     "itemRequestNobody": "Nobody in your organisation can add materials yet. Ask an administrator.",
+    "itemAddHere": "Add \"{{name}}\" as a new item",
+    "itemRequestContext": "Receive goods",
+    "itemRequestContextOrder": "Receive against order {{number}}",
     "submitCount": {
       "transfer_one": "Post stock transfer of {{count}} item",
       "transfer_other": "Post stock transfer of {{count}} items",
@@ -918,6 +925,7 @@
       "activity": "Stock movement activity",
       "activityUnavailable": "Movement details are unavailable.",
       "activityCoverage": "Only visible posted documents are shown; quantities are from each document.",
+      "fromRequest": "{{transfer}} · request {{request}}",
       "showAllActivity": "Show all movements",
       "movementKind": {
         "issue": "Issue",
@@ -966,7 +974,24 @@
     "scopeNoCost": "Locations holding stock. Your role does not display value or cover; stock below its reorder level is in Reorder."
   },
   "transfers": {
-    "noteHelp": "Use for anything outside the document: a special reason or an exception. Example: pipe for work order 12, taken before the letter was issued.",
+    "noteHelp": "Use this for what the documents do not say: a special reason or an exception.",
+    "workOrder": "Work order (optional)",
+    "workOrderHelp": "Stock received is recorded for this work order.",
+    "request": "Material request (optional)",
+    "requestHelp": "An approved request for this work order.",
+    "requestNoun": "request",
+    "requestPlaceholder": "Select a request",
+    "requestNeeded": "needed {{date}}",
+    "fieldsNeedDestination": "Choose the destination first.",
+    "noProject": "This location has no project.",
+    "siteToSite": "A transfer from a site does not name a work order.",
+    "requestNeedsWorkOrder": "Choose the work order first.",
+    "noRequest": "No approved request for this work order.",
+    "detail": {
+      "workOrder": "Work order",
+      "request": "Material request",
+      "hidden": "Not visible to your role"
+    },
     "reference": {
       "label": "Reference document (optional)",
       "noun": "document",
@@ -1019,6 +1044,9 @@
     "receiver": "Receiver (optional)",
     "receiverNone": "Anyone who keeps the destination",
     "receiverHelp": "Name the person who will count it on arrival: a keeper of the destination, or a field account. You cannot name yourself.",
+    "receiverExcluded": "{{name}} is not a keeper of the destination and has no field account, so cannot be chosen.",
+    "receiverNoMatch": "No person matches “{{query}}”. The receiver must keep the destination or hold a field account.",
+    "receiverKeepersOnly": "As a site supervisor you send to a keeper of the destination.",
     "viewOnly": "You are viewing as another role, so nothing can be sent.",
     "noAccess": {
       "title": "You don't have access to stock transfers",
@@ -1172,6 +1200,7 @@
     "addAction": "Record proof",
     "chase": {
       "title": "Waiting for proof ({{count}})",
+      "loadError": "Movements waiting for proof could not be loaded.",
       "updated": "Updated {{time}}",
       "waiting_one": "waiting {{count}} day",
       "waiting_other": "waiting {{count}} days",
@@ -1216,6 +1245,9 @@
       "title": "Work-order transfers are off",
       "sub": "An Admin can turn them on under Modules, in Stock. They stay off while an ERP owns the stock."
     },
+    "settingError": "The work-order transfer setting could not be loaded.",
+    "settingRetry": "The work-order transfer setting could not be loaded. Retry",
+    "settingLoading": "Loading the work-order transfer setting…",
     "project": "Project",
     "projectPlaceholder": "Choose a project",
     "from": "From work order",
@@ -1279,6 +1311,8 @@
     "itemGone": "No longer held on this work order. Choose another item."
   },
   "reservations": {
+    "settingError": "The reservation setting could not be loaded, so free and reserved quantities are not shown.",
+    "settingErrorHere": "The reservation setting could not be loaded.",
     "column": "Free and reserved",
     "freePlusReserved": "{{free}} free + {{reserved}} reserved",
     "shortBy": "Reserved, short by {{n}}",

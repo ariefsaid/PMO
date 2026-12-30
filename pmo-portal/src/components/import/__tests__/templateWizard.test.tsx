@@ -50,3 +50,18 @@ it('AC-IMT-003/004: a partly bad file imports the good rows; the failed-rows fil
   act(() => again.result.current.goPreview());
   expect(again.result.current.counts.valid).toBe(1);
 });
+
+it('#3595: Back from the preview returns to the upload when the column matching was skipped', async () => {
+  const exact = await buildTemplateWorkbook(d(1));
+  const { result } = renderHook(() => useImportWizard(d(1)));
+  await act(async () => { await result.current.selectFile(file(exact)); });
+  expect(result.current.step).toBe('preview');
+  act(() => result.current.back());
+  expect(result.current.step).toBe('upload');
+  // A file whose columns do need matching still goes Back to the matching.
+  act(() => result.current.selectPaste('Code\tExtra\nA\tB'));
+  expect(result.current.step).toBe('mapping');
+  act(() => result.current.goPreview());
+  act(() => result.current.back());
+  expect(result.current.step).toBe('mapping');
+});

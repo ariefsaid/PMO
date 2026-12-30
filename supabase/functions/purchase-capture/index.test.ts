@@ -1099,6 +1099,37 @@ describe('purchase capture caller authorization', () => {
     });
   });
 
+  it('#2286 repeats the revision and witness of the previous ledger page, and only then', async () => {
+    const token = await auth.mintJwt({ sub: 'user-1' });
+    const binding = { id: 'binding-1', org_id: 'org-1', external_tier: 'erpnext', config: { company: 'Example' }, site_url: 'https://8.8.8.8', secret_ref: 'synthetic', status: 'active', activated_at: '2026-01-01T00:00:00Z', version_major: 15 };
+    for (const witnessed of [true, false]) {
+      const requests: unknown[] = [];
+      await withFetchMock([
+        jwksRoute(auth),
+        supabaseSelect('profiles', () => jsonResponse({ org_id: 'org-1', role: 'Admin', status: 'active' }, { headers: { 'content-type': 'application/vnd.pgrst.object+json' } })),
+        supabaseRpc('actor_authorization_state', () => jsonResponse({ role: 'Admin', active: true })),
+        supabaseSelect('external_org_bindings', () => jsonResponse([binding])),
+        supabaseRpc('read_vault_secret', () => jsonResponse('synthetic-key:synthetic-secret')),
+        supabaseRpc('purchase_capture_source_page', () => jsonResponse({ sources: [], revision: 'gen', next_cursor: null })),
+        supabaseRpc('purchase_capture_ledger_page', call => {
+          requests.push(call.bodyJson);
+          return jsonResponse({ lines: [], revision: 'gen', ...(witnessed ? { witness: `w${requests.length}` } : {}), next_cursor: requests.length < 3 ? `c${requests.length}` : null });
+        }),
+        supabaseRpc('purchase_capture_feed_health', () => jsonResponse({ caught_up: true, ledger_currency: 'USD', ledger_started_at: '2026-11-13T00:00:00Z' })),
+        supabaseRpc('purchase_capture_assignment_report', () => jsonResponse({ assignments: [] })),
+      ], async () => {
+        const result = await (await handlePurchaseCaptureRequest(createAuthedRequest('http://edge.test/purchase-capture', { action: 'report', scope: { projectId: null } }, token))).json();
+        assertEquals(result.complete, true);
+      });
+      const page = { p_limit: 500, p_project_id: null };
+      assertEquals(requests, [
+        { ...page, p_cursor: null },
+        { ...page, p_cursor: 'c1', ...(witnessed ? { p_revision: 'gen', p_witness: 'w1' } : {}) },
+        { ...page, p_cursor: 'c2', ...(witnessed ? { p_revision: 'gen', p_witness: 'w2' } : {}) },
+      ]);
+    }
+  });
+
   it('AC-ROP-017 accepts a complete final page at the 10000-source bound', async () => {
     const token = await auth.mintJwt({ sub: 'user-1' });
     const project = '11111111-1111-4111-8111-111111111111';

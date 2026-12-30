@@ -27,7 +27,7 @@ function makeI18n(lng: 'en' | 'id') {
     ns: ['common', 'quantityChanges', 'status', 'waitingList', 'refusals'],
     defaultNS: 'quantityChanges',
     resources: { en: bundle('en'), id: bundle('id') },
-    initImmediate: false,
+    initAsync: false,
     interpolation: { escapeValue: false },
   });
   return i18n;

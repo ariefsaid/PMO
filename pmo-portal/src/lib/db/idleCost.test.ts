@@ -48,6 +48,7 @@ describe('idle cost DAL', () => {
     const r = (amount: string | null): IdleCostRow => ({ ...raw, workOrderId: 'w1', reasonId: amount ?? 'n', reasonLabel: 'x', minutes: 1, hours: '1.00', hourlyCost: null, amount, reason: amount ? 'counted' : 'no-rate', peopleAmount: null, equipmentAmount: null, headcountHours: null }) as IdleCostRow;
     expect(totalIdleAmount([r('0.10'), r('0.20'), r(null)])).toBe('0.30');
     expect(totalIdleAmount([r(null)])).toBeNull();
+    expect(totalIdleAmount([r('9007199254740993.10'), r('0.20')])).toBe('9007199254740993.30'); // #2748: past what a float holds
   });
   it('AC-IWR-001 a row from the default scope carries no people, equipment or head-count figure', async () => {
     h.rpc.mockResolvedValue({ data: [{ ...raw, people_amount: null, equipment_amount: null, headcount_hours: null }], error: null });

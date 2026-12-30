@@ -4,7 +4,7 @@
  * AC-B-0-7: Save button disabled/loading while pending (no double-submit).
  */
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { act, render, screen } from '@testing-library/react';
+import { act, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import React from 'react';
 import { MemoryRouter } from 'react-router';
@@ -129,6 +129,18 @@ beforeEach(() => {
 // ── B-0.6: failure toasts ────────────────────────────────────────────────────
 
 describe('AC-B-0-6: line-item update failure surfaces a warning toast', () => {
+  it('#2044 the versions share one help per figure, so the keyboard stops on the first row only', async () => {
+    versionState.includeArchived = true;
+    renderPage();
+    const table = within(screen.getByRole('region', { name: 'Budget versions' })).getByRole('table');
+    const [, newest, oldest] = within(table).getAllByRole('row');
+    const stops = newest.querySelectorAll<HTMLElement>('span[tabindex="0"]');
+    expect(stops).toHaveLength(2); // the total and the change since the version before it
+    expect(oldest.querySelectorAll('span[tabindex="0"]')).toHaveLength(0);
+    act(() => stops[0].focus());
+    expect(await screen.findByRole('tooltip')).toHaveTextContent('Source: sum of the budget line items in this version.');
+  });
+
   it('AC-B-0-6: update Save failure → warning toast (not silent no-op)', async () => {
     const user = userEvent.setup();
     mutations.updateLineItem.mutateAsync.mockRejectedValue(new Error('Network error'));

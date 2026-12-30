@@ -14,6 +14,11 @@ const h = vi.hoisted(() => ({
 }));
 vi.mock('@/src/hooks/useEquipment', () => ({ usePreviewCosting: () => h.preview, useSaveCosting: () => h.save }));
 vi.mock('@/src/hooks/useOrgFxContext', () => ({ useOrgFxContext: () => h.org.current }));
+vi.mock('@/src/hooks/useErpnextBinding', () => ({ useErpnextBinding: () => ({ data: { status: 'active' }, isPending: false, isError: false }) }));
+vi.mock('@/src/hooks/useAccountCatalogue', () => ({ useAccountCatalogue: () => ({ isSuccess: true, data: { source: 'mirror', accounts: [
+  { account: '5100 Plant costs', accountName: 'Plant costs', accountNumber: '5100', parentAccount: null, rootType: 'Expense', isGroup: false, disabled: false },
+  { account: 'Plant', accountName: 'Plant', accountNumber: null, parentAccount: null, rootType: 'Expense', isGroup: true, disabled: false },
+] } }) }));
 
 const asset = { id: 'a1', code: 'EX-200', name: 'Excavator 200', default_unit: 'hours', org_id: 'o1' } as unknown as EquipmentAssetRow;
 const existing = {
@@ -177,12 +182,13 @@ describe('#2544 EquipmentCostingForm payloads', () => {
     expect(screen.getByRole('button', { name: 'Save costing' })).toBeEnabled();
   });
 
-  it('#2544 an actual-cost costing saves the trimmed ledger account, blank optional fields as null, the driver and usage unit', async () => {
+  it('#2544 an actual-cost costing saves the chosen ledger account, blank optional fields as null, the driver and usage unit', async () => {
     const user = userEvent.setup({ advanceTimers: () => {} });
     mount();
     expect(screen.getByRole('radio', { name: 'Actual cost by usage' })).toBeChecked();
     expect(screen.getByRole('button', { name: 'Save costing' })).toBeDisabled(); // needs an account or group
-    await user.type(screen.getByLabelText('Ledger account'), '  5100 Plant costs ');
+    await user.click(screen.getByRole('combobox', { name: 'Ledger account' }));
+    await user.click(await screen.findByRole('option', { name: /5100 Plant costs/ }));
     await user.type(screen.getByLabelText('Cost centre (optional)'), 'CC-7');
     await user.selectOptions(screen.getByLabelText('Count usage in'), 'days');
     await user.click(screen.getByLabelText('Count standby toward the share', { selector: 'input[type="checkbox"], [role="checkbox"]' }));
@@ -197,7 +203,8 @@ describe('#2544 EquipmentCostingForm payloads', () => {
   it('#2544 sharing by fuel sends the driver without a usage unit', async () => {
     const user = userEvent.setup({ advanceTimers: () => {} });
     mount();
-    await user.type(screen.getByLabelText('Account group (instead of one account)'), 'Plant');
+    await user.click(screen.getByRole('combobox', { name: 'Account group (instead of one account)' }));
+    await user.click(await screen.findByRole('option', { name: 'Plant' }));
     await user.selectOptions(screen.getByLabelText('Share by'), 'fuel');
     expect(screen.queryByLabelText('Count usage in')).not.toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Save costing' }));
@@ -256,6 +263,6 @@ describe('#2544 EquipmentCostingForm payloads', () => {
     await user.click(screen.getByRole('radio', { name: 'None' }));
     await user.click(screen.getByRole('button', { name: 'Save costing' }));
     expect(onClose).not.toHaveBeenCalled();
-    expect(await screen.findByTestId('entity-modal-save-error')).toHaveTextContent('Version conflict');
+    expect(await screen.findByTestId('entity-modal-save-error')).toHaveTextContent('This changed since you opened it');
   });
 });

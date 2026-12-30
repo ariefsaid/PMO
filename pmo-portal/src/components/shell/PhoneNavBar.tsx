@@ -8,12 +8,13 @@ import { useIsNarrow } from '@/src/hooks/useIsNarrow';
 import { ApprovalsNavCount } from './ApprovalsNavCount';
 import { useAfterFirstData } from './afterFirstDataContext';
 import { useEffectiveRole } from '@/src/auth/impersonation';
+import { APPROVER_ROLES } from '@/src/auth/policy';
 import { useApprovalsEntryOffered } from '@/src/hooks/useWaitingForYou';
 import { useOrgFeatures } from '@/src/hooks/useOrgFeatures';
 import { FEATURE_ENV_DEFAULT, type OrgFeatureKey } from '@/src/lib/features';
 import { UserRole } from '@/types';
 import { visibleNavItems, type NavItem } from './navVisibility';
-import { usePermission } from '@/src/auth/usePermission';
+import { useMenuPermission } from '@/src/auth/viewAsJobRoles';
 import { PHONE_DESTINATION_SLOTS, ROLE_PHONE_DESTINATIONS } from './navigationOrder';
 
 export interface PhoneNavBarProps {
@@ -75,7 +76,7 @@ const PhoneNavBarContent: React.FC<PhoneNavBarProps & { hasEligibleDecisions: bo
   const { effectiveRole, realRole } = useEffectiveRole();
   const { data: orgFeatures } = useOrgFeatures();
 
-  const may = usePermission();
+  const may = useMenuPermission();
   if (!isNarrow) return null;
   const role = asRole(effectiveRole);
 
@@ -166,7 +167,7 @@ const DecisionStandingPhoneNavBar: React.FC<PhoneNavBarProps> = (props) => {
 /** Home, then the role's own most-used places (fixed per role), then Search and More. */
 export const PhoneNavBar: React.FC<PhoneNavBarProps> = (props) => {
   const { effectiveRole } = useEffectiveRole();
-  if (effectiveRole && !['Admin', 'Executive', 'Project Manager', 'Finance'].includes(effectiveRole)) return <DecisionStandingPhoneNavBar {...props} />;
+  if (effectiveRole && !APPROVER_ROLES.includes(effectiveRole)) return <DecisionStandingPhoneNavBar {...props} />;
   return <PhoneNavBarContent {...props} hasEligibleDecisions={false} />;
 };
 

@@ -948,9 +948,24 @@ describe('BudgetProjection — an unobtainable figure is never rendered as money
     renderForecast();
     await rowFor('Labor');
     expect(screen.queryByRole('columnheader', { name: /ERP|ETC|PMO/ })).not.toBeInTheDocument();
-    const spent = within(await rowFor('Labor')).getByText('$40,000').closest('[tabindex]') as HTMLElement;
+    const spent = within(await rowFor('Labor')).getByText('$40,000').closest('button') as HTMLElement;
     await user.hover(spent);
     expect(await screen.findByRole('tooltip')).toHaveTextContent(/ERP ledger through/);
+  });
+
+  it('#2084 an explained figure in a forecast row is one help button: focus or a press shows the source, Escape closes it', async () => {
+    const user = userEvent.setup();
+    renderForecast();
+    const row = await rowFor('Labor');
+    expect(row.querySelectorAll('span[tabindex="0"]')).toHaveLength(0);
+    const spent = within(row).getByRole('button', { name: '$40,000' });
+    act(() => spent.focus());
+    expect(await screen.findByRole('tooltip')).toHaveTextContent(/ERP ledger through/);
+    await user.keyboard('{Enter}');
+    expect(await screen.findByRole('dialog', { name: '$40,000' })).toHaveTextContent(/ERP ledger through/);
+    expect(screen.queryByRole('tooltip')).not.toBeInTheDocument();
+    await user.keyboard('{Escape}');
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
   });
 
   it('UX-036 an unknown figure invalidates the totals that need it — never a partial sum shown as the total', async () => {
@@ -1436,7 +1451,8 @@ describe('BudgetProjection — no accounting system (#2325)', () => {
     ]);
     renderForecast({ ...TWO_YEAR_PROJECT, ledgerBasis: 'pmo' });
     const uncategorized = await rowFor('Uncategorized');
-    expect(within(uncategorized).queryByRole('button')).not.toBeInTheDocument();
+    // Its only buttons explain a figure (#2084); none of them opens the row.
+    for (const button of within(uncategorized).getAllByRole('button')) expect(button).toHaveAttribute('aria-haspopup', 'dialog');
     expect(uncategorized).not.toHaveClass('cursor-pointer');
     expect(await rowFor('Labor')).toHaveClass('cursor-pointer');
     expect(within(await rowFor('Labor')).getByRole('button', { name: /Open Labor budget comparison/ })).toBeInTheDocument();

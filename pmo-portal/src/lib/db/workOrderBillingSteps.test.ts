@@ -4,10 +4,12 @@ const h = vi.hoisted(() => ({ rpc: vi.fn(), from: vi.fn() }));
 vi.mock('@/src/lib/supabase/client', () => ({ supabase: { rpc: h.rpc, from: h.from } }));
 
 import {
-  addWorkOrderStep, assignWorkOrderStep, attachWorkOrderStepDocument, completeWorkOrderStep, getWaitingWorkOrderSteps, getWorkOrderChecklistEnabled,
-  listDashboardOpenSteps, listWorkOrderSteps, saveWorkOrderChecklistAsTemplate, setDefaultStepTemplate, setWorkOrderChecklistEnabled,
+  addWorkOrderStep, assignWorkOrderStep, attachWorkOrderStepDocument, completeWorkOrderStep, getWorkOrderChecklistEnabled,
+  applyStepTemplateToWorkOrder, listDashboardOpenSteps, listWorkOrderSteps, saveWorkOrderChecklistAsTemplate, setWorkOrderChecklistEnabled,
   setWorkOrderStepClaimEvidence, skipWorkOrderStep,
 } from './workOrderBillingSteps';
+import { setDefaultStepTemplate } from './billingSteps';
+import { getWaitingWorkOrderSteps } from './billingOverview';
 
 beforeEach(() => { h.rpc.mockReset().mockResolvedValue({ data: null, error: null }); h.from.mockReset(); });
 
@@ -57,6 +59,14 @@ describe('work-order billing steps DAL (migrations 1770-1774)', () => {
     h.rpc.mockResolvedValue({ data: 'template-1', error: null });
     await expect(saveWorkOrderChecklistAsTemplate('w1', 'Remote site')).resolves.toBe('template-1');
     expect(h.rpc).toHaveBeenCalledWith('save_work_order_steps_as_template', { p_work_order: 'w1', p_name: 'Remote site' });
+  });
+
+  it('#3514 applies a template to a work order through its guarded RPC, and passes a refusal on', async () => {
+    h.rpc.mockResolvedValueOnce({ data: 3, error: null });
+    await expect(applyStepTemplateToWorkOrder('w1', 't1')).resolves.toBe(3);
+    expect(h.rpc).toHaveBeenCalledWith('apply_billing_step_template_to_work_order', { p_work_order: 'w1', p_template: 't1' });
+    h.rpc.mockResolvedValueOnce({ data: null, error: { message: 'WBS_HAS_STEPS: this work order already has billing steps', code: '55000' } });
+    await expect(applyStepTemplateToWorkOrder('w1', 't1')).rejects.toMatchObject({ code: '55000' });
   });
 
   it('AC-WCE-006 reads the organisation setting and writes it through its guarded RPC', async () => {

@@ -16,7 +16,7 @@ vi.mock('@/src/hooks/useIsDesktop', () => ({ useIsDesktop: () => true }));
 
 function i18n(lng: 'en' | 'id') {
   const instance = createInstance();
-  void instance.init({ lng, fallbackLng: 'en', defaultNS: 'workOrderPva', ns: ['workOrderPva', 'workOrders', 'common'], initImmediate: false, interpolation: { escapeValue: false },
+  void instance.init({ lng, fallbackLng: 'en', defaultNS: 'workOrderPva', ns: ['workOrderPva', 'workOrders', 'common'], initAsync: false, interpolation: { escapeValue: false },
     resources: { id: { workOrderPva: idPva, workOrders: idWo, common: idCommon }, en: { workOrderPva: enPva, workOrders: enWo, common: enCommon } }, react: { useSuspense: false } });
   return instance;
 }

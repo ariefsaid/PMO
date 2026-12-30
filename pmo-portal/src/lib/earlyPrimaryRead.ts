@@ -9,7 +9,7 @@ import { wrap } from './repositories/repositoryErrors';
 import { financeHubKey } from './finance/financeHubKey';
 import { inboxKey } from './approvals/inboxKey';
 import { CompanyDashboard, EngineerDashboard } from '@/src/components/dashboard/roleHomes';
-import { myTasksQuery } from './routeQueries/useMyTasks';
+import { homeTasksQuery, myTasksPageQuery, myTasksQuery } from './routeQueries/useMyTasks';
 import { timesheetVisibleRange, timesheetWeek, timesheetWindowFloor, timesheetsQuery } from './routeQueries/useTimesheets';
 import { companiesPageQuery, contactsPageQuery, companyPageArgs, contactPageArgs } from './routeQueries/useDirectories';
 import { FEATURE_ENV_DEFAULT, type ResolvedFeatureSet } from './features';
@@ -20,7 +20,7 @@ import { projectListHealthQuery } from './routeQueries/projectListHealth';
 import { projectKeys } from '@/src/hooks/projectQueryKeys';
 import { procurementsKey } from '@/src/hooks/approvalsQueryKeys';
 import { canShowProcurementHeadline, orphanTabRoles, procurementHeadlineKey } from './procurement/procurementHeadline';
-import { projectAreaReads } from './projectAreaReads';
+import { projectAreaReads, projectTabCountReads } from './projectAreaReads';
 import { PAGE_FIRST_READ_PATHS, RECORD_FIRST_READ } from './routeQueries/pageFirstReadPaths';
 import { erpOrphansQuery, moneyScopeQuery } from './routeQueries/projectArea';
 import { recordHistoryQuery } from './recordHistoryQuery';
@@ -40,6 +40,8 @@ export interface EarlyIdentity {
   role: Role | null;
   profileRole: Role;
   builtInRoleKey?: string | null;
+  /** Part of the key of the project's orders read, so the early read and the page's own read are one. */
+  managerId?: string | null;
   token: string;
   invitePending: boolean;
   lightAccount?: boolean;
@@ -77,12 +79,34 @@ export function prefetchPrimaryRoute(client: QueryClient, href: string, identity
   if (path === '/' && identity.role && homeReadByRole[identity.role] === 'company') CompanyDashboard.preload().catch(() => undefined);
   if (path === '/' && identity.role && homeReadByRole[identity.role] === 'engineer') EngineerDashboard.preload().catch(() => undefined);
   const startMyTasks = () => prefetch(client, identity, { ...myTasksQuery(identity.orgId, identity.userId), queryFn: () => import('./repositories/tasks').then(({ sessionTaskReads }) => sessionTaskReads.listByAssignee(sessionClient(), identity.userId)) });
+  const startHomeTasks = () => prefetch(client, identity, { ...homeTasksQuery(identity.orgId, identity.userId), queryFn: () => import('./repositories/tasks').then(({ sessionTaskReads }) => sessionTaskReads.myHome(sessionClient())) });
   const startPageReads = () => {
     // The Calendar reads the same month whatever its filters are; every other page here starts only without filters.
     if (url.search && path !== '/calendar') return;
     void import('./routeQueries/pageFirstReads').then(({ startPageFirstReads }) => startPageFirstReads(client, identity, path, (query) => prefetch(client, identity, query), url.searchParams)).catch(() => undefined);
   };
-  if (path === '/my-tasks') { startMyTasks(); return; }
+  if (path === '/my-tasks') {
+    void Promise.all([import('./myTasksAddress'), import('@/src/hooks/useOrgToday')]).then(([{ myTasksPageInput }, { orgDayNow }]) => {
+      if (!identity.isCurrent()) return;
+      const input = myTasksPageInput(url.searchParams, orgDayNow());
+      prefetch(client, identity, { ...myTasksPageQuery(identity.orgId, identity.userId, input), queryFn: () => import('./repositories/tasks').then(({ sessionTaskReads }) => sessionTaskReads.listMyPage(sessionClient(), input)) });
+    }).catch(() => undefined);
+    return;
+  }
+  if (path === '/administration/integrations' || path === '/administration/accounting') {
+    const integrations = path === '/administration/integrations';
+    const viewer = { realRole: identity.profileRole, builtInRoleKey: identity.builtInRoleKey ?? null };
+    if (!(integrations ? can('manage', 'integration', viewer) : can('view', 'user', viewer))) return;
+    // Only a page's first read starts here; its own hook owns every later one.
+    const context = { orgId: identity.orgId, hash: url.hash, isCurrent: identity.isCurrent, start: (query: Parameters<typeof prefetch>[2]) => client.getQueryState(query.queryKey)?.data === undefined ? prefetch(client, identity, query) : Promise.resolve() };
+    // Loaded on demand: every page would download it otherwise.
+    void import('./routeQueries/adminFirstReads').then(({ startAccountingReads, startIntegrationsReads }) => {
+      if (!identity.isCurrent()) return;
+      if (integrations) void startIntegrationsReads(client, context);
+      else startAccountingReads(client, context);
+    }).catch(() => undefined);
+    return;
+  }
   if (path === '/expenses') {
     if (!can('view', 'expenseClaim', { realRole: identity.profileRole, builtInRoleKey: identity.builtInRoleKey ?? null })) return;
     void import('./expenses/expensePageFilters').then(({ expenseRouteFilters }) => {
@@ -238,12 +262,12 @@ export function prefetchPrimaryRoute(client: QueryClient, href: string, identity
     // The company home's portfolio chain starts from this switch, so it is read with the figures.
     if (homeReadByRole[identity.role] === 'company') void import('./routeQueries/useOrgSwitch').then(({ orgSwitchQuery }) => { if (identity.isCurrent()) void prefetch(client, identity, orgSwitchQuery(identity.orgId, 'managementViews')); }).catch(() => undefined);
     // The manager's "Waits on you" keeps a loading row until the person's own tasks are here.
-    if (homeReadByRole[identity.role] === 'manager') startMyTasks();
+    if (homeReadByRole[identity.role] === 'manager') startHomeTasks();
     // "Waits on you" is on the first screen of both homes, so it does not wait for the figures.
     prefetch(client, identity, { ...homeNeedsQuery(identity.orgId, identity.userId, identity.role), queryFn: () => import('./db/homeNeeds').then(({ readHomeNeeds }) => readHomeNeeds(identity.role ?? undefined, false, sessionClient())) });
   }
   else if (path === '/' && identity.role && homeReadByRole[identity.role] === 'engineer') {
-    startMyTasks();
+    startHomeTasks();
     const fromWeek = timesheetWindowFloor(new Date(), 4);
     prefetch(client, identity, { ...timesheetsQuery(identity.orgId, identity.userId, fromWeek), queryFn: () => import('./repositories/timesheets').then(({ sessionTimesheetReads }) => sessionTimesheetReads.list(sessionClient(), identity.userId, { fromWeek })) });
   }
@@ -275,7 +299,7 @@ export function prefetchPrimaryRoute(client: QueryClient, href: string, identity
           }).catch(() => undefined);
         }
         if (project[2] === 'materials') startPageReads();
-        const reads = projectAreaReads(client, identity, id, project[2], url.searchParams);
+        const reads = [...projectAreaReads(client, identity, id, project[2], url.searchParams), ...projectTabCountReads(identity, id)];
         for (const query of reads) {
           // Only the first read of a section starts here; its own hook owns every later one.
           if (!query.afterMoneyScope && !query.outsideMoneyScope && !client.getQueryState(query.queryKey)) prefetch(client, identity, query);

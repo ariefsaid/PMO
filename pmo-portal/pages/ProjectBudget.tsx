@@ -10,7 +10,7 @@ import { useAfterFirstData } from '@/src/components/shell/afterFirstDataContext'
 import { useNearViewport } from '@/src/hooks/useNearViewport';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
-import { Link, useSearchParams } from 'react-router';
+import { Link, useNavigate, useSearchParams } from 'react-router';
 import {
   useBudgetVersions,
   useBudgetMutations,
@@ -48,10 +48,12 @@ import { useFxIdrRate } from '@/src/hooks/useFxIdrRate';
 import { idrPosition } from '@/src/lib/budget/idrPosition';
 import { formatFxEquivalent, formatIdrApprox, fxRateCaption, fxRateSourceNote } from '@/src/lib/fxEquivalent';
 import { useOdooProjectActuals } from '@/src/hooks/useOdooLedger';
-import { buildBudgetSummaryRows, resolveProjectCommitment, UNCATEGORIZED, type BudgetSummaryRow } from '@/src/lib/budget/budgetModel';
+import { buildBudgetSummaryRows, hasUncategorizedPurchase, resolveProjectCommitment, UNCATEGORIZED, type BudgetSummaryRow } from '@/src/lib/budget/budgetModel';
+import { budgetFindings, type BudgetFinding, type BudgetStatusKey } from '@/src/lib/budget/budgetFindings';
+import { Constants } from '@/src/lib/supabase/database.types';
 import type { BudgetProjectionExport } from '@/src/lib/budget/budgetProjectionExport';
 import { PiggyBankIcon, ReceiptIcon, ShoppingCartIcon, WalletIcon } from 'lucide-react';
-import BudgetBoard, { type BudgetBoardRow, type BudgetTile } from './project-budget/BudgetBoard';
+import BudgetBoard, { type BudgetBoardFinding, type BudgetBoardRow, type BudgetTile } from './project-budget/BudgetBoard';
 import { leftTileTone } from './project-budget/leftTileTone';
 import type { DistributionReadinessStatus, DistributionSourceWitness } from './project-budget/DistributionGrid';
 import type { BudgetModeSwitchRequest } from './project-budget/BudgetModeSwitchDialog';
@@ -163,6 +165,7 @@ const ProjectBudget: React.FC<ProjectBudgetProps> = ({ projectId, project }) => 
   const odooActuals = useOdooProjectActuals(projectId, budgetContentReady);
   const currentUserId = currentUser?.id ?? null;
   const [searchParams, setSearchParams] = useSearchParams();
+  const navigate = useNavigate();
   const requestedForecast = searchParams.get('budgetView') === 'forecast';
   const setBudgetView = (nextView: 'actual' | 'forecast') => {
     const next = new URLSearchParams(searchParams);
@@ -173,6 +176,10 @@ const ProjectBudget: React.FC<ProjectBudgetProps> = ({ projectId, project }) => 
   };
   const openCategory = (row: BudgetSummaryRow) => {
     if (isNotSplitRow(row)) return; // A display-only remainder has no category drawer.
+    if (opensPurchases(row)) {
+      void navigate(`/projects/${encodeURIComponent(projectId)}/procurement?category=none`);
+      return;
+    }
     const next = new URLSearchParams(searchParams);
     next.set('open', row.category);
     setSearchParams(next);
@@ -218,6 +225,8 @@ const ProjectBudget: React.FC<ProjectBudgetProps> = ({ projectId, project }) => 
   const [hasOpenEditorBuffers, setHasOpenEditorBuffers] = useState(false);
   const [hasUnsavedEditorChanges, setHasUnsavedEditorChanges] = useState(false);
   const [pasteDirty, setPasteDirty] = useState(false);
+  const [starterInput, setStarterInput] = useState(false);
+  const [starterGeneration, setStarterGeneration] = useState(0);   // a new value drops the typed starter rows (#2426)
   const [editorGeneration, setEditorGeneration] = useState(0);
   const [pendingLeave, setPendingLeave] = useState<{ leave: () => void; stay: () => void } | null>(null);
   const [pasteTargetId, setPasteTargetId] = useState<string | null>(null);
@@ -589,6 +598,10 @@ const ProjectBudget: React.FC<ProjectBudgetProps> = ({ projectId, project }) => 
   // than reading as a $0 that contradicts the Spent card.
   const NOT_SPLIT_CATEGORY = 'not-split-by-category';
   const isNotSplitRow = (row: Pick<BudgetSummaryRow, 'category'>) => row.category === NOT_SPLIT_CATEGORY;
+  // Uncategorized opens the project's purchases without a category (#2426). With no such purchase its spending comes from
+  // other records, such as expense claims, and those are listed in its drawer.
+  const uncategorizedPurchases = canSeeCommitments && hasUncategorizedPurchase(procurementsQuery.data);
+  const opensPurchases = (row: Pick<BudgetSummaryRow, 'category'>) => row.category === UNCATEGORIZED && uncategorizedPurchases;
   const notSplitSpent = spentNotSplitByCategory ? totalSpent! - enrichedRows.reduce((sum, row) => sum + (row.spent ?? 0), 0) : null;
   const categoryRows = enrichedRows.filter((row) => !(row.category === UNCATEGORIZED && row.budget === 0 && row.spent === 0 && (row.committed ?? 0) === 0));
   const displayRows: (typeof enrichedRows) = notSplitSpent !== null && notSplitSpent !== 0
@@ -655,23 +668,27 @@ const ProjectBudget: React.FC<ProjectBudgetProps> = ({ projectId, project }) => 
     authorName(version),
   ].filter(Boolean).join(' · ');
   /** A row's budget status, or null when spending or commitments are unknown (the page states that reason once). */
+  const statuses = {
+    notBudgeted: { key: 'notBudgeted', variant: 'warn', label: t('projectDetail.budget.notBudgeted', 'Not budgeted') },
+    overBudget: { key: 'overBudget', variant: 'lost', label: t('projectDetail.budget.overBudget', 'Over budget') },
+    atRisk: { key: 'atRisk', variant: 'warn', label: t('projectDetail.budget.atRisk', 'At risk') },
+    watch: { key: 'watch', variant: 'warn', label: t('projectDetail.budget.watch', 'Watch') },
+    onTrack: { key: 'onTrack', variant: 'neutral', label: t('projectDetail.budget.onTrack', 'On track') },
+  } satisfies Record<BudgetStatusKey, { key: BudgetStatusKey; variant: 'warn' | 'lost' | 'neutral'; label: string }>;
   const getStatus = (row: { budget: number; spent: number | null; committed: number | null; used: number | null; left: number | null }) => {
-    if (row.budget === 0 && ((row.spent ?? 0) > 0 || (row.committed ?? 0) > 0)) return { variant: 'warn' as const, label: t('projectDetail.budget.notBudgeted', 'Not budgeted') };
+    if (row.budget === 0 && ((row.spent ?? 0) > 0 || (row.committed ?? 0) > 0)) return statuses.notBudgeted;
     if (row.used === null || row.left === null) return null;
-    if (row.left < 0) return {
-      variant: 'lost' as const,
-      label: t('projectDetail.budget.overBudget', 'Over budget'),
-    };
+    if (row.left < 0) return statuses.overBudget;
     const leftAfterOrders = budgetLeftAfterOrders(row.budget, row.spent, row.committed);
     if (projectConsumptionIncludesOrders && leftAfterOrders === null) return null;
     if (projectConsumptionIncludesOrders && leftAfterOrders !== null && leftAfterOrders < 0) {
-      return { variant: 'lost' as const, label: t('projectDetail.budget.overBudget', 'Over budget') };
+      return statuses.overBudget;
     }
     const orderRiskPercent = projectConsumptionIncludesOrders && leftAfterOrders !== null && row.budget > 0
       ? (row.budget - leftAfterOrders) / row.budget * 100 : null;
-    if (row.used >= 90 || (orderRiskPercent !== null && orderRiskPercent >= 90)) return { variant: 'warn' as const, label: t('projectDetail.budget.atRisk', 'At risk') };
-    if (row.used >= 70 || (orderRiskPercent !== null && orderRiskPercent >= 70)) return { variant: 'warn' as const, label: t('projectDetail.budget.watch', 'Watch') };
-    return { variant: 'neutral' as const, label: t('projectDetail.budget.onTrack', 'On track') };
+    if (row.used >= 90 || (orderRiskPercent !== null && orderRiskPercent >= 90)) return statuses.atRisk;
+    if (row.used >= 70 || (orderRiskPercent !== null && orderRiskPercent >= 70)) return statuses.watch;
+    return statuses.onTrack;
   };
   const formatAmount = (value: number | null, currency = project.currency) => value === null ? '—' : formatBudgetAmount(value, currency);
   const formatBudget = (value: number | null) => formatAmount(value, selectedCurrency);
@@ -686,12 +703,50 @@ const ProjectBudget: React.FC<ProjectBudgetProps> = ({ projectId, project }) => 
   const checkingSpending = !budgetContentReady || position.actualsPending || position.budgetPositionPending;
   const spendingSetupLink = !checkingSpending && canManageAccounting ? { to: '/administration/accounting#budget-account-map', label: t('projectDetail.cost.finishSetup', 'Finish spending setup') } : undefined;
   const budgetUnit = <span className="inline-block whitespace-nowrap text-sm text-muted-foreground">{project.currency}{project.tax_treatment && <> · <TaxBasisLabel treatment={project.tax_treatment} showDetails={false} className="text-sm" /></>}</span>;
-  // #2330: paid spending with no budget category sits in the Uncategorized row; the strip says so once, in full.
-  const uncategorizedNote = position.uncategorized && canSeeActuals && totalSpent !== null
-    ? position.uncategorized.amount === null
-      ? t('projectDetail.budget.uncategorizedSpendUnknown', 'Some paid spending has no budget category, so it is shown as Uncategorized.')
-      : t('projectDetail.budget.uncategorizedSpend', '{{amount}} paid has no budget category, so it is shown as Uncategorized.', { amount: formatAmount(position.uncategorized.amount) })
-    : null;
+  // #2426: the line under the title names the exceptions of the active budget, worst first. #2330: its last clause is the
+  // paid spending with no budget category, which sits in the Uncategorized row; the page says so once.
+  const findings = view === 'actual' && selectedVersion?.status === 'Active' ? budgetFindings({
+    rows: categoryRows.map((row) => ({
+      ...row,
+      leftAfterOrders: projectConsumptionIncludesOrders ? budgetLeftAfterOrders(row.budget, row.spent, row.committed) : null,
+      status: getStatus(row)?.key ?? null,
+    })),
+    spendingKnown: canSeeActuals && totalSpent !== null && !checkingSpending,
+    totalLeft,
+    uncategorized: position.uncategorized,
+  }) : [];
+  const findingText = (finding: BudgetFinding): string => {
+    const category = 'category' in finding ? budgetCategoryLabel(finding.category, t) : '';
+    const amount = 'amount' in finding ? formatAmount(finding.amount) : '';
+    switch (finding.kind) {
+      case 'over': return t('projectDetail.budget.finding.over', '{{category}} is {{amount}} over budget', { category, amount });
+      case 'overAfterOrders': return t('projectDetail.budget.finding.overAfterOrders', '{{category}} is {{amount}} over budget after open orders', { category, amount });
+      case 'moreOver': return t('projectDetail.budget.finding.moreOver', { count: finding.count, defaultValue_one: '{{count}} more over budget', defaultValue_other: '{{count}} more over budget' });
+      case 'unbudgetedSpent': return t('projectDetail.budget.finding.unbudgetedSpent', '{{category}} has {{amount}} spent and no budget', { category, amount: formatSpent(finding.amount) });
+      case 'unbudgetedOrders': return t('projectDetail.budget.finding.unbudgetedOrders', '{{category}} has {{amount}} in open orders and no budget', { category, amount });
+      case 'unbudgetedMany': return t('projectDetail.budget.finding.unbudgetedMany', { count: finding.count, defaultValue_one: '{{count}} category used without a budget', defaultValue_other: '{{count}} categories used without a budget' });
+      case 'atRiskCount': return t('projectDetail.budget.finding.atRiskCount', { count: finding.count, defaultValue_one: '{{count}} at risk', defaultValue_other: '{{count}} at risk' });
+      case 'atRisk': return t('projectDetail.budget.finding.atRisk', '{{category}} is at risk, {{percent}}% used', { category, percent: finding.percent });
+      case 'moreAtRisk': return t('projectDetail.budget.finding.moreAtRisk', { count: finding.count, defaultValue_one: '{{count}} more at risk', defaultValue_other: '{{count}} more at risk' });
+      case 'totalOver': return t('projectDetail.budget.finding.totalOver', 'The budget is {{amount}} over after open orders', { amount });
+      case 'uncategorized': return finding.amount === null
+        ? t('projectDetail.budget.uncategorizedSpendUnknown', 'Some paid spending has no budget category')
+        : t('projectDetail.budget.uncategorizedSpend', '{{amount}} paid has no budget category', { amount });
+    }
+  };
+  const findingFilter: Partial<Record<BudgetFinding['kind'], BudgetStatusKey>> = { moreOver: 'overBudget', unbudgetedMany: 'notBudgeted', atRiskCount: 'atRisk', moreAtRisk: 'atRisk' };
+  const boardFindings: BudgetBoardFinding[] = findings.map((finding, index) => {
+    const filter = findingFilter[finding.kind];
+    const category = 'category' in finding ? finding.category : finding.kind === 'uncategorized' ? UNCATEGORIZED : null;
+    const row = displayRows.find((item) => item.category === category);
+    return {
+      key: finding.kind,
+      text: findingText(finding),
+      // Only the first clause is coloured.
+      tone: index > 0 ? 'quiet' : ['over', 'overAfterOrders', 'totalOver'].includes(finding.kind) ? 'bad' : 'warn',
+      ...(filter ? { statusFilter: statuses[filter].label } : row ? { onPress: () => openCategory(row) } : {}),
+    };
+  });
   const spentExcludedNote = position.uncategorized
     ? undefined
     : spentNotSplitByCategory && position.spendRows
@@ -764,6 +819,10 @@ const ProjectBudget: React.FC<ProjectBudgetProps> = ({ projectId, project }) => 
     link.download = `${filename}.csv`;
     link.click();
     URL.revokeObjectURL(url);
+  };
+  const openPaste = (draftId: string) => {
+    if (!starterInput) { setPasteTargetId(draftId); return; }
+    setPendingLeave({ leave: () => { setStarterGeneration((generation) => generation + 1); setPasteTargetId(draftId); }, stay: () => {} });
   };
   const openDraftEditor = () => {
     if (draftVersion) {
@@ -849,6 +908,7 @@ const ProjectBudget: React.FC<ProjectBudgetProps> = ({ projectId, project }) => 
       name: budgetRowName(row),
       note: row.category === UNCATEGORIZED && position.uncategorized && canSeeActuals ? t('projectDetail.budget.uncategorizedRowReason', 'Paid with no budget category') : undefined,
       openable: !remainder,
+      openLabel: opensPurchases(row) ? t('projectDetail.budget.openUncategorizedPurchases', 'See the purchases without a category') : undefined,
       budget: remainder ? null : row.budget,
       // The not-split spending has no budget line, so its Budget cell stays empty, never a $0.
       budgetText: remainder ? null : formatBudget(row.budget),
@@ -873,6 +933,13 @@ const ProjectBudget: React.FC<ProjectBudgetProps> = ({ projectId, project }) => 
     };
   });
   const versionRows = orderedVersions.slice().reverse();
+  /** The version before this one, when both are in one currency. */
+  const comparableVersion = (version: BudgetVersionWithItems) => {
+    const previous = orderedVersions[orderedVersions.findIndex((item) => item.id === version.id) - 1];
+    return previous && (version.currency || project.currency) === (previous.currency || project.currency) ? previous : null;
+  };
+  // Each column has one help for every row: the keyboard reads it on the first row and is not stopped again.
+  const firstChangedId = versionRows.find(comparableVersion)?.id;
   const versionColumns: Column<BudgetVersionWithItems>[] = [
     {
       key: 'version', header: t('projectDetail.budget.version', 'Version'), kind: 'primary', rowHeader: true,
@@ -880,11 +947,10 @@ const ProjectBudget: React.FC<ProjectBudgetProps> = ({ projectId, project }) => 
       secondaryCell: (version) => versionMeta(version) ? <span className="text-sm text-muted-foreground">{versionMeta(version)}</span> : null,
     },
     { key: 'status', header: t('projectDetail.budget.status', 'Status'), kind: 'status', cell: (version) => <StatusPill record="budgetVersion" state={version.status} /> },
-    { key: 'total', header: t('financeCopy.total', 'Total'), kind: 'money', align: 'num', cell: (version) => <Tooltip content={t('projectDetail.budget.versionTotalSource', 'Source: sum of the budget line items in this version.')}><span tabIndex={0}>{formatAmount(version.total, version.currency || project.currency)}</span></Tooltip> },
+    { key: 'total', header: t('financeCopy.total', 'Total'), kind: 'money', align: 'num', cell: (version) => <Tooltip content={t('projectDetail.budget.versionTotalSource', 'Source: sum of the budget line items in this version.')}><span tabIndex={version.id === versionRows[0]?.id ? 0 : undefined}>{formatAmount(version.total, version.currency || project.currency)}</span></Tooltip> },
     { key: 'change', header: t('projectDetail.budget.change', 'Change'), kind: 'money', align: 'num', cell: (version) => {
-      const index = orderedVersions.findIndex((item) => item.id === version.id);
-      const previous = index > 0 ? orderedVersions[index - 1] : null;
-      return previous && (version.currency || project.currency) === (previous.currency || project.currency) ? <Tooltip content={t('projectDetail.budget.versionChangeSource', 'Calculated as this version total minus the prior numbered version total.')}><span tabIndex={0} className={version.total > previous.total ? 'text-destructive-text' : undefined}>{version.total > previous.total ? t('projectDetail.budget.changeIncrease', '+') : ''}{formatAmount(version.total - previous.total, version.currency || project.currency)}</span></Tooltip> : '—';
+      const previous = comparableVersion(version);
+      return previous ? <Tooltip content={t('projectDetail.budget.versionChangeSource', 'Calculated as this version total minus the prior numbered version total.')}><span tabIndex={version.id === firstChangedId ? 0 : undefined} className={version.total > previous.total ? 'text-destructive-text' : undefined}>{version.total > previous.total ? t('projectDetail.budget.changeIncrease', '+') : ''}{formatAmount(version.total - previous.total, version.currency || project.currency)}</span></Tooltip> : '—';
     } },
     ...(canViewBudgetEnforcement ? [{ key: 'accounting', header: t('projectDetail.budget.accountingSystem', 'Accounting system'), cell: (version: BudgetVersionWithItems) => {
       if (version.status !== 'Active') return '—';
@@ -922,7 +988,7 @@ const ProjectBudget: React.FC<ProjectBudgetProps> = ({ projectId, project }) => 
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h3 className="text-sm font-semibold">{draftVersion.name} · v{draftVersion.version}</h3>
         <div className="flex flex-wrap items-center gap-2">
-          {canPaste && <Button variant="outline" size="sm" onClick={() => setPasteTargetId(draftVersion.id)}>{t('budgetPaste.open', 'Paste rows')}</Button>}
+          {canPaste && <Button variant="outline" size="sm" onClick={() => openPaste(draftVersion.id)}>{t('budgetPaste.open', 'Paste rows')}</Button>}
           <Button variant="outline" size="sm" onClick={() => setModeSwitchOpen(true)}>{t('projectDetail.budget.changeBudgetMode', 'Change budget mode')}</Button>
           <Button variant="ghost" size="sm" onClick={() => guardLeave(() => {
             setEditorGeneration((generation) => generation + 1);
@@ -951,6 +1017,16 @@ const ProjectBudget: React.FC<ProjectBudgetProps> = ({ projectId, project }) => 
         // budget_mode is DB-check-constrained to 'whole_project' | 'per_year'; anything else (a
         // legacy fixture without the column) must behave per_year — the historic default.
         budgetMode={draftMode}
+        starter={canPaste ? {
+          projectId,
+          targetId: draftVersion.id,
+          selectedId: selectedVersion?.id ?? null,
+          isDraft: selectedVersion?.status === 'Draft',
+          canCreate: can('create', 'budgetLine'),
+          canEdit: can('edit', 'budgetLine'),
+          generation: starterGeneration,
+          onInputChange: setStarterInput,
+        } : undefined}
       /></React.Suspense>}
       {draftMode === 'whole_project' && (
         <React.Suspense fallback={<ListState variant="loading" rows={2} />}>
@@ -1066,7 +1142,7 @@ const ProjectBudget: React.FC<ProjectBudgetProps> = ({ projectId, project }) => 
           </div>
           <div className="flex flex-wrap items-center gap-2">
             {canWrite && <Button variant="outline" size="sm" onClick={() => { setSelectedVersionId(draftVersion.id); setDraftEditorOpen(true); }}>{t('projectDetail.budget.editDraft', 'Edit draft')}</Button>}
-            {canReturn && !authoringRefreshNeeded && <Button variant="outline" size="sm" disabled={hasOpenLineBuffers} onClick={() => requestReturn(draftVersion.id)}>{t('projectDetail.budget.returnVersion', 'Return to drafter')}</Button>}
+            {canReturn && !authoringRefreshNeeded && <Button variant="outline" size="sm" disabled={hasOpenLineBuffers} onClick={() => requestReturn(draftVersion.id)}>{t('projectDetail.budget.returnVersion', 'Return')}</Button>}
             {canActivate && !authoringRefreshNeeded && <Button variant="primary" size="sm" disabled={hasOpenLineBuffers || (draftMode === 'whole_project' && distributionReadinessStatus !== 'current')} onClick={() => requestActivate(draftVersion.id)}>{t('projectDetail.budget.activateVersionNamed', 'Activate v{{version}}', { version: draftVersion.version })}</Button>}
           </div>
         </section>
@@ -1075,14 +1151,14 @@ const ProjectBudget: React.FC<ProjectBudgetProps> = ({ projectId, project }) => 
 
       {showNewVersionForm && canWrite && newVersionForm}
 
-      {versions.length === 0 && <ListState variant="empty" icon="dollar" title={t('financeCopy.noBudgetVersionsYet', 'No budget versions yet')} sub={t('financeCopy.createADraftVersionToStartPlanningTheProjectBudget', 'Create a Draft version to start planning the project budget.')} action={canWrite ? { label: t('projectDetail.budget.createBudget', 'Create budget'), onClick: () => setShowNewVersionForm(true) } : undefined} />}
+      {versions.length === 0 && <ListState variant="empty" icon="dollar" title={t('financeCopy.noBudgetVersionsYet', 'No budget versions yet')} sub={canWrite ? t('projectDetail.budget.starter.empty', 'The draft starts with the {{count}} budget categories. You enter the amounts.', { count: Constants.public.Enums.budget_category.length }) : undefined} action={canWrite ? { label: t('projectDetail.budget.createBudget', 'Create budget'), onClick: () => setShowNewVersionForm(true) } : undefined} />}
 
       <BudgetBoard
         title={t('projectDetail.budget.title', 'Project budget')}
         unit={budgetUnit}
         primaryAction={canWrite && !authoringRefreshNeeded && activeVersion && !draftVersion ? { label: t('projectDetail.budget.updateBudget', 'Update budget'), onClick: () => requestClone(activeVersion.id) } : undefined}
         tiles={boardTiles}
-        tilesNote={uncategorizedNote}
+        findings={boardFindings}
         view={view}
         onViewChange={(next) => { setBudgetView(next); setSelectedRows(new Set()); if (next === 'forecast') setDraftEditorOpen(false); }}
         forecastAvailable={Boolean(canOpenForecast && activeVersion)}
@@ -1253,7 +1329,7 @@ const ProjectBudget: React.FC<ProjectBudgetProps> = ({ projectId, project }) => 
           <section aria-labelledby="budget-category-lines-heading" className="space-y-2">
             <h2 id="budget-category-lines-heading" className="text-sm font-semibold">{t('projectDetail.budget.budgetLineItems', 'Budget line items')}</h2>
             <ul className="divide-y divide-border" aria-label={t('projectDetail.budget.budgetLineItems', 'Budget line items')}>
-              {selectedCategory.lines.map((line) => <li key={line.id ?? `${line.category}-${line.description}`} className="flex min-w-0 items-start justify-between gap-3 py-2 text-sm"><span className="min-w-0 break-words text-muted-foreground">{line.description || '—'}<span className="ml-2 text-sm">{t('financeCopy.fiscalYear', 'Fiscal year')}: {line.fiscal_year ?? t('financeCopy.unPhased', 'Un-phased')}</span></span><Tooltip content={t('projectDetail.budget.budgetLineSource', 'Source: selected budget version line item.')}><span tabIndex={0} className="shrink-0 tabular-nums">{formatBudget(Number(line.budgeted_amount))}</span></Tooltip></li>)}
+              {selectedCategory.lines.map((line, index) => <li key={line.id ?? `${line.category}-${line.description}`} className="flex min-w-0 items-start justify-between gap-3 py-2 text-sm"><span className="min-w-0 break-words text-muted-foreground">{line.description || '—'}<span className="ml-2 text-sm">{t('financeCopy.fiscalYear', 'Fiscal year')}: {line.fiscal_year ?? t('financeCopy.unPhased', 'Un-phased')}</span></span><Tooltip content={t('projectDetail.budget.budgetLineSource', 'Source: selected budget version line item.')}><span tabIndex={index === 0 ? 0 : undefined} className="shrink-0 tabular-nums">{formatBudget(Number(line.budgeted_amount))}</span></Tooltip></li>)}
               {selectedCategory.lines.length === 0 && <li className="py-2 text-sm text-muted-foreground">{t('projectDetail.budget.noLineItems', 'No budget line items are recorded for this category.')}</li>}
             </ul>
           </section>

@@ -239,13 +239,23 @@ const sources = () => ({
   finances: { data: { invoices: [{ currency: 'IDR', work_revenue: '2000.00', missing_work: 0 }] } },
   plans: { data: [] }, split: { data: [] },
 });
+/** The pack read's answer for these projects' sources (#3356); the roll-ups come back per project. */
+const pack = (payload: Record<string, unknown>) => ({ data: {
+  earned: Object.keys(payload).map((id) => ({ project_id: id, currency: 'IDR', earned: '1.00', unrated_lines: 0, work_orders: 1, work_orders_without_progress: 0 })),
+  projects: Object.fromEntries(Object.keys(payload).map((id) => [id, `Project ${id}`])), sources: payload,
+}, error: null });
+const rollups = async () => (await workOrderFinanceRepository.packEarnedBilled()).rollups;
 it('AC-Q9-006: 200 projects use one RPC, retaining exact source amounts beyond 1000 rows', async () => {
   const ids = Array.from({ length: 200 }, (_, i) => `p${i}`);
   const payload = Object.fromEntries(ids.map((id) => [id, sources()]));
   payload.p0.money.data = Array.from({ length: 1001 }, (_, i) => row({ record_id: `r${i}`, amount: '0.01', work_order_id: 'A' }));
-  h.queue.push({ data: payload, error: null });
-  const result = await workOrderFinanceRepository.projectsPlanVsActual(ids);
-  expect(h.calls.rpc).toEqual([['get_projects_plan_actual_sources', { p_project_ids: ids }]]);
+  h.queue.push(pack(payload));
+  const read = await workOrderFinanceRepository.packEarnedBilled();
+  const result = read.rollups;
+  expect(h.calls.rpc).toEqual([['management_pack_earned_billed', undefined]]);
+  expect(h.calls.from).toEqual([]);
+  expect(read.rows.map((r) => r.projectId)).toEqual(ids);
+  expect(read.names.p7).toBe('Project p7');
   expect(Object.keys(result)).toHaveLength(200);
   expect(result.p0).toMatchObject({ costLines: expect.any(Array) });
   expect((result.p0 as import('@/src/lib/repositories/workOrderFinance').ProjectPlanVsActual).costLines).toHaveLength(1001);
@@ -253,8 +263,8 @@ it('AC-Q9-006: 200 projects use one RPC, retaining exact source amounts beyond 1
 });
 it('AC-Q9-007: a refused source remains restricted without blanking another project', async () => {
   const payload: Record<string, unknown> = { good: sources(), restricted: { ...sources(), money: { error: { code: '42501', message: 'not authorized' } } }, broken: { ...sources(), money: { error: { code: 'P0002', message: 'project not found' } } } };
-  h.queue.push({ data: payload, error: null });
-  const result = await workOrderFinanceRepository.projectsPlanVsActual(Object.keys(payload));
+  h.queue.push(pack(payload));
+  const result = await rollups();
   expect(result.good).toMatchObject({ rollup: { restricted: false } });
   expect(result.restricted).toMatchObject({ rollup: { restricted: true }, plans: [], split: null });
   expect(result.broken).toMatchObject({ rollup: { restricted: true }, plans: [], split: null });
@@ -264,13 +274,13 @@ it('AC-Q9-008: the batch figures equal the existing single-project fixture', asy
   const payload = sources();
   h.queue.push({ data: payload.money.data, error: null }, { data: [], error: null }, { data: [], error: null });
   const single = await workOrderFinanceRepository.projectPlanVsActual('p1');
-  h.queue.push({ data: { p1: payload }, error: null });
-  const batch = await workOrderFinanceRepository.projectsPlanVsActual(['p1']);
+  h.queue.push(pack({ p1: payload }));
+  const batch = await rollups();
   expect(batch.p1).toEqual(single);
 });
 it('AC-Q9-009: one failed billing source stays unknown beside another successful project', async () => {
-  h.queue.push({ data: { good: sources(), unknown: { ...sources(), billing: { error: { code: 'XX000', message: 'unavailable' } }, finances: { error: { code: 'XX000', message: 'unavailable' } } } }, error: null });
-  const batch = await workOrderFinanceRepository.projectsPlanVsActual(['good', 'unknown']);
+  h.queue.push(pack({ good: sources(), unknown: { ...sources(), billing: { error: { code: 'XX000', message: 'unavailable' } }, finances: { error: { code: 'XX000', message: 'unavailable' } } } }));
+  const batch = await rollups();
   expect(batch.good).toMatchObject({ workOrders: [expect.objectContaining({ revenue: '1000.00' }), expect.anything()] });
   expect(batch.unknown).toMatchObject({ workOrders: [expect.objectContaining({ revenue: null }), expect.objectContaining({ revenue: null })], rollup: { restricted: false } });
 });
@@ -280,8 +290,8 @@ it.each(['P0002','42501','P0001'])('AC-Q9-028 project source outcome %s', async 
   const single = await workOrderFinanceRepository.projectPlanVsActual('p1');
   expect(single).toMatchObject({ rollup: { restricted: true }, plans: [], split: null });
   expect(h.calls.from).not.toContain('work_order_plan_lines');
-  h.queue.push({ data: { p1: { ...sources(), money: { error: { message: 'unavailable', code } } } }, error: null });
-  const batch = await workOrderFinanceRepository.projectsPlanVsActual(['p1']);
+  h.queue.push(pack({ p1: { ...sources(), money: { error: { message: 'unavailable', code } } } }));
+  const batch = await rollups();
   expect(batch.p1).toEqual(single);
 });
 
@@ -289,7 +299,7 @@ it.each(['P0002','42501','P0001'])('AC-Q9-028 project source outcome %s', async 
 it.each(['57014', 'XX000', '40001', '08006'])('REQ-06 a cost read fault %s is an error, not restricted', async (code) => {
   h.queue.push({ data: null, error: { message: 'unavailable', code } });
   await expect(workOrderFinanceRepository.projectPlanVsActual('p1')).rejects.toMatchObject({ code });
-  h.queue.push({ data: { p1: { ...sources(), money: { error: { message: 'unavailable', code } } } }, error: null });
-  const batch = await workOrderFinanceRepository.projectsPlanVsActual(['p1']);
+  h.queue.push(pack({ p1: { ...sources(), money: { error: { message: 'unavailable', code } } } }));
+  const batch = await rollups();
   expect(batch.p1).toBeInstanceOf(Error);
 });

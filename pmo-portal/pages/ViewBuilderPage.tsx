@@ -30,6 +30,7 @@ import { useToast } from '@/src/components/blocks/Toast';
 import { ListState } from '@/src/components/blocks/ListState';
 import { useUserView, useUserViewMutations } from '@/src/hooks/useUserViews';
 import type { UserViewRow } from '@/src/lib/db/userViews';
+import { moveItem } from '@/src/lib/moveItem';
 import { useAuth } from '@/src/auth/useAuth';
 import { usePermission } from '@/src/auth/usePermission';
 import { compileCompositionSpec } from '@/src/lib/viewspec/compiler';
@@ -217,23 +218,8 @@ const ViewBuilderPage: React.FC<{ mode: 'create' | 'edit' }> = ({ mode }) => {
     setPanelToRemove(null);
   };
 
-  const handleMoveUp = (idx: number) => {
-    if (idx === 0) return;
-    setPanels((prev) => {
-      const next = [...prev];
-      [next[idx - 1], next[idx]] = [next[idx], next[idx - 1]];
-      return next;
-    });
-  };
-
-  const handleMoveDown = (idx: number) => {
-    setPanels((prev) => {
-      if (idx === prev.length - 1) return prev;
-      const next = [...prev];
-      [next[idx], next[idx + 1]] = [next[idx + 1], next[idx]];
-      return next;
-    });
-  };
+  const handleMoveUp = (idx: number) => setPanels((prev) => moveItem(prev, idx, -1));
+  const handleMoveDown = (idx: number) => setPanels((prev) => moveItem(prev, idx, 1));
 
   const handlePanelConfirm = (panel: PanelSpec) => {
     setPanels((prev) => {

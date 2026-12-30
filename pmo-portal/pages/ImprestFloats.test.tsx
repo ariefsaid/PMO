@@ -223,7 +223,7 @@ describe('/imprest list (AC-IMP-082)', () => {
   });
 
   it('JOB-PU20 a refusal for the missing site cash limit names where an Admin sets it', async () => {    const user = userEvent.setup();
-    h.establish.mutateAsync.mockRejectedValue(Object.assign(new Error("set the org's procurement limit before establishing a site float"), { code: 'P0001' }));
+    h.establish.mutateAsync.mockRejectedValue(Object.assign(new Error('IMP_LIMIT_MISSING: reworded'), { code: 'P0001' }));
     renderPage();
     await user.click(screen.getByRole('button', { name: 'Set up site cash' }));
     const dialog = await screen.findByRole('dialog');

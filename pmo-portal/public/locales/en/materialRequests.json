@@ -1,4 +1,5 @@
 {
+  "recordName": "Material request",
   "holder": {
     "stockKeeper": "the stock keeper",
     "nextStep": "decide step {{n}} of {{of}}.",
@@ -13,7 +14,6 @@
     "actedFor": "{{who}} for {{for}}, {{date}}",
     "approve": "Approve",
     "approveBody": "Approve step {{n}} of {{number}}.",
-    "approveTitle": "Approve this step",
     "approved": "Step approved",
     "chain": "Approval",
     "chooseAndSend": "Choose warehouse and send",
@@ -190,7 +190,10 @@
       "ask": "Ask an Engineer to plan this work order from the usage standard.",
       "label": "No plan yet",
       "link": "Plan from the usage standard",
-      "reason": "Why do you need this without a plan?"
+      "reason": "Why do you need this without a plan?",
+      "viewPlan": "View the plan",
+      "waiting": "Awaiting approval",
+      "waitingHint": "A plan was made and waits for {{approver}}. Until it is approved, give a reason for this request."
     },
     "retry": "Try again",
     "restored": "Your unsaved request from {{time}} is back.",
@@ -207,6 +210,9 @@
     },
     "priorNeeded": "Needed by {{date}}",
     "priorSentLabel": "Stock already sent to this work order",
+    "prior": {
+      "counted": "Counted: requests that are pending or approved, and stock already moved to the project. Draft, rejected and cancelled requests are not counted."
+    },
     "lineNumber": "Line {{n}}"
   },
   "inbox": {

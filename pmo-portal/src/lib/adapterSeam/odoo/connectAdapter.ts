@@ -115,6 +115,19 @@ export async function odooSendProbe(call: OdooCall, ctx: OdooConnectCtx, kind: M
   } catch (err) { toAdapterError(err); }
 }
 
+/**
+ * The category for a product PMO creates (#2340). Odoo 20 gives a new product none, and a product with neither a category nor an expense
+ * account holds its own stock cost. It is Odoo's own default category for goods: "Goods", or "All" in a database that began on an older version.
+ */
+async function goodsCategory(call: OdooCall): Promise<number> {
+  const hits = await call<{ id: number; name: string }[]>('product.category', 'search_read', {
+    domain: [['name', 'in', ['Goods', 'All']], ['parent_id', '=', false]], fields: ['name'], order: 'id asc', context: { lang: 'en_US' },
+  });
+  const found = hits.find((c) => c.name === 'Goods') ?? hits[0];
+  if (!found) throw new AdapterError('commit-rejected', 'item-category-missing');
+  return found.id;
+}
+
 export function createOdooConnectAdapter(call: OdooCall, ctx: OdooConnectCtx): ConnectAdapter {
   const create = async (model: string, vals: Raw) => (await call<number[]>(model, 'create', { vals_list: [vals] }))[0];
   // read once per adapter (one tick), not once per page; a failed read is not remembered
@@ -196,7 +209,7 @@ export function createOdooConnectAdapter(call: OdooCall, ctx: OdooConnectCtx): C
         if (kind === 'item') {
           const uom = record.unit ? Number(ctx.unitMap[record.unit]) : undefined;
           const id = await create('product.product', {
-            default_code: record.code, name: record.name, purchase_ok: true, ...(uom ? { uom_id: uom } : {}),
+            default_code: record.code, name: record.name, purchase_ok: true, categ_id: await goodsCategory(call), ...(uom ? { uom_id: uom } : {}),
           });
           return { externalId: String(id) };
         }

@@ -5,12 +5,12 @@ import { useTranslation } from 'react-i18next';
 import type { TFunction } from 'i18next';
 import { UnsavedChangesDialog } from '@/src/components/blocks/dialogs';
 import { FormBar, FormGrid } from '@/src/components/blocks/form';
-import { FormCardTitle } from '@/src/components/blocks/form/FormBar';
-import { Combobox, DateField, TextField, type ComboboxOption } from '@/src/components/blocks/fields';
+import { Combobox, DateField, TextField, type ComboboxOption, TimeField } from '@/src/components/blocks/fields';
 import { Button } from '@/src/components/blocks/ActionButton';
 import { useToast } from '@/src/components/blocks/Toast';
 import { ListState } from '@/src/components/blocks/ListState';
-import { BackBar } from '@/src/components/shell';
+import { Card, CardPad } from '@/src/components/blocks/Card';
+import { CreateShell } from '@/src/components/templates/CreateShell';
 import { usePermission } from '@/src/auth/usePermission';
 import { useAuth } from '@/src/auth/useAuth';
 import { ProjectSearchField, type ProjectChoice } from '@/src/components/projects/ProjectSearchField';
@@ -148,16 +148,15 @@ const MeetingCreate: React.FC = () => {
     ? tCreate('bar.enterTitle', 'Enter a meeting title first')
     : undefined;
 
-  return <form onSubmit={onSave} className="mx-auto w-full max-w-[880px]">
-    {/* The in-content Back action also guards an unsaved draft on phone. */}
-    <BackBar label={t('meetingDetail.backToMeetings', 'Meetings')} phoneOnly onBack={() => guardLeave(() => returnToList())} />
-    <div className="rounded-card border border-border bg-surface-canvas"><div className="space-y-6 p-4 sm:p-6">
-      <FormCardTitle>{t('meetings.form.newTitle', 'New meeting')}</FormCardTitle>
+  // The shell's back link also guards an unsaved draft on a phone.
+  return <CreateShell title={t('meetings.form.newTitle', 'New meeting')} backLabel={t('meetingDetail.backToMeetings', 'Meetings')} onBack={() => guardLeave(() => returnToList())}>
+  <form onSubmit={onSave}>
+    <Card><CardPad className="space-y-6">
     <section className="mb-4" aria-label={t('meetingDetail.form.sections.details', 'Details')}>
       <FormGrid className="grid-cols-2 sm:grid-cols-4">
         <TextField id={title.id} label={t('meetings.form.title.label', 'Title')} required placeholder={t('meetings.form.title.placeholder', 'e.g. Weekly site coordination')} value={title.value} onChange={title.onChange} onBlur={title.onBlur} error={title.error} fullWidth disabled={Boolean(savedMeetingId) || form.isSubmitting} />
         <DateField id={when.id} label={t('meetings.form.when.label', 'When')} value={when.value.slice(0, 10)} onChange={(day) => when.onChange(`${day}T${when.value.slice(11) || '09:00'}`)} onBlur={when.onBlur} error={when.error} disabled={Boolean(savedMeetingId) || form.isSubmitting} />
-        <TextField label={tCreate('time', 'Time')} type="time" value={when.value.slice(11, 16)} onChange={(time) => when.onChange(`${when.value.slice(0, 10)}T${time}`)} onBlur={when.onBlur} disabled={Boolean(savedMeetingId) || form.isSubmitting} />
+        <TimeField label={tCreate('time', 'Time')} value={when.value.slice(11, 16)} onChange={(time) => when.onChange(`${when.value.slice(0, 10)}T${time}`)} onBlur={when.onBlur} disabled={Boolean(savedMeetingId) || form.isSubmitting} />
         <TextField id={location.id} label={t('meetings.form.location.label', 'Location')} placeholder={t('meetings.form.location.placeholder', 'e.g. Site office, Teams call')} value={location.value} onChange={location.onChange} onBlur={location.onBlur} disabled={Boolean(savedMeetingId) || form.isSubmitting} />
         <ProjectSearchField id={project.id} label={t('meetings.form.project.label', 'Project')} value={project.value} selected={pickedProject} onChange={(projectId, picked) => { setPickedProject(picked); project.onChange(projectId); }} noneLabel={t('meetings.form.project.none', 'No project')} disabled={Boolean(savedMeetingId) || form.isSubmitting} />
       </FormGrid>
@@ -212,8 +211,8 @@ const MeetingCreate: React.FC = () => {
     </section>
     <section className="mb-4"><h2 className="mb-3 text-group font-semibold">{t('meetingDetail.minutes.title', 'Minutes')}</h2><Suspense fallback={<ListState variant="loading" rows={3} className="h-28 overflow-hidden" />}><MinutesEditor ref={editorRef} initialBlocks={[]} editable={!form.isSubmitting} tasksExternal onReady={onEditorReady} onChange={(blocks) => { setMinutes(blocks); setMinutesPending(true); }} onRequestAction={() => undefined} /></Suspense></section>
     {saveError && <p role="alert" className="mb-4 text-sm text-destructive-text">{tCreate('partialSaveFailed', 'Meeting saved, but some details were not saved. Save again to retry.')}</p>}
-    </div>
-    <FormBar placement="card"
+    </CardPad></Card>
+    <FormBar
       submitLabel={tCreate('save', 'Save meeting')}
       cancelLabel={tCreate('cancel', 'Cancel')}
       onCancel={() => guardLeave(() => returnToList())}
@@ -221,9 +220,9 @@ const MeetingCreate: React.FC = () => {
       loading={submitBusy}
       reason={submitBusy ? undefined : barReason}
     />
-    </div>
+  </form>
     <UnsavedChangesDialog open={pendingLeave !== null} onDiscard={() => { const leave = pendingLeave; setPendingLeave(null); leave?.(); }} onKeepEditing={() => setPendingLeave(null)} />
-  </form>;
+  </CreateShell>;
 };
 
 export default MeetingCreate;

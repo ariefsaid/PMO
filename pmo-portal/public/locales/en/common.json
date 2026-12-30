@@ -244,6 +244,7 @@
     },
     "listState": {
       "readError": "This information could not be loaded.",
+      "refused": "Your role does not see {{section}}. Ask an admin for access.",
       "loading": "Loading…",
       "retry": "Retry",
       "tryAgainSentence": "Try again.",
@@ -610,15 +611,11 @@
     },
     "bulk": {
       "approveN": "Approve {{count}}",
-      "clear": "Clear",
       "confirmDescription": "This approves the selected weeks. You can't approve your own timesheet. Separation of duties is enforced.",
       "confirmTitleMany": "Approve {{count}} timesheets?",
       "confirmTitleOne": "Approve 1 timesheet?",
-      "groupLabel": "Bulk approve",
       "hoursUnit": "h",
       "rowSelect": "Select {{owner}}'s {{week}}",
-      "selectAll": "Select all approvable weeks",
-      "selectedCount": "{{count}} selected",
       "toast": {
         "allOk": {
           "detail": "{{count}} approved",
@@ -650,8 +647,7 @@
     "caughtUp": {
       "and": "and",
       "noKinds": "approvals",
-      "sub": "No {{kinds}} waiting in PMO. ERPNext documents are approved in ERPNext.",
-      "title": "Nothing is waiting on you."
+      "sub": "No {{kinds}} waiting in PMO. ERPNext documents are approved in ERPNext."
     },
     "employeeLinks": {
       "uxs30": {
@@ -986,12 +982,7 @@
       "truncated": "Showing the oldest {{count}} advances."
     },
     "approvals": {
-      "errorSub": "Procurement and timesheets below are unaffected.",
-      "errorTitle": "Expense claims awaiting you could not be loaded.",
-      "heading": "Expense claims awaiting you ({{count}})",
-      "label": "Expense claims awaiting you",
       "noReceipts": "No receipts attached.",
-      "previewEvidence": "Preview claim evidence",
       "receiptsError": "Receipts could not be loaded.",
       "receiptsLoading": "Loading receipts…"
     },
@@ -1968,7 +1959,7 @@
       "overview": "Overview",
       "procurement": "Procurement",
       "tasks": "Tasks",
-      "workOrders": "Work orders"
+      "workOrders": "Work order"
     },
     "tasks": {
       "action": {
@@ -2211,11 +2202,8 @@
       },
       "toast": {
         "created": "Draft work order created",
-        "issuedOverCeiling": "Work order issued over the ceiling",
         "issuedOverCeilingSub": "Your acknowledgement is recorded against this work order.",
-        "transitioned": "Work order updated",
-        "updated": "Work order updated",
-        "valueSet": "Work order value set"
+        "transitioned": "Work order updated"
       }
     },
     "loadError": {
@@ -3366,7 +3354,7 @@
     "direct": "Direct award",
     "alone": "Alone",
     "consortium": "Consortium",
-    "unavailable": "Options could not be loaded. Reopen this form to retry.",
+    "unavailable": "Options could not be loaded.",
     "loadError": "Classification options could not be loaded.",
     "saved": "Classification options saved",
     "retained": "Existing project classifications stay recorded.",

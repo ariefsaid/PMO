@@ -81,7 +81,7 @@ export function OdooWarehouseDefault() {
             : t('administration:odoo.warehouse.deleted', 'Needs attention: the default warehouse was deleted in Odoo. Choose another.')}</span>
         </p>
       )}
-      {error && <p role="alert" className="basis-full text-sm text-destructive">{error}</p>}
+      {error && <p role="alert" className="basis-full text-sm text-destructive-text">{error}</p>}
     </div>
   );
 }

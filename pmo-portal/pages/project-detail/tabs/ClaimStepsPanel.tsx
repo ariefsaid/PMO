@@ -83,7 +83,7 @@ const Panel: React.FC<ClaimStepsPanelProps> = ({ claimId, projectId, stages, ope
       <p className="text-sm text-muted-foreground">{canEditList
         ? t('projectDetail.billing.steps.help', 'Changes apply to this claim only. Finished steps stay as they are.')
         : t('projectDetail.billing.steps.helpAssign', "Set who is responsible for a step and its target date. Finance or an Admin changes the list itself.")}</p>
-      {message && <p role="alert" className="mt-2 text-sm text-destructive">{message}</p>}
+      {message && <p role="alert" className="mt-2 text-sm text-destructive-text">{message}</p>}
       {canEditList && untouched && <div className="mt-3 flex flex-wrap items-end gap-2">
         <SelectField compact label={t('projectDetail.billing.steps.template', 'Template')} value={templateId} onChange={setTemplateId}
           placeholder={t('projectDetail.billing.steps.pickTemplate', 'Choose a template')}

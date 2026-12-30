@@ -91,6 +91,12 @@ vi.mock('@/src/hooks/useManagementPackEarned', () => ({ useManagementPackEarned:
 vi.mock('@/pages/project-detail/BoqDisciplinePicker', () => ({ default: () => null }));
 vi.mock('@/pages/admin/OrgDisciplineProfit', () => ({ default: () => null }));
 
+// #2058: the purchase's approval chain reads whether approval goes by amount tier, which the approval and procurement page
+// suites do not provide a query client for. Default: tiers are off. usePurchaseTier.test.tsx unmocks and proves it.
+vi.mock('@/src/hooks/usePurchaseTier', () => ({
+  usePurchaseTierReads: () => ({ tiersOn: false, approvers: [], pending: false, error: false, refetch: () => {} }),
+}));
+
 // #2622: the purchase ledger reads the organisation's three-way match and each bill's match, which the procurement page
 // suites (ProcurementDetails.*) do not provide a query client for. Default: the match is off. ProcurementLedger.threeWayMatch
 // and BillMatchDrawer tests mock it with their own states.
@@ -305,7 +311,7 @@ void i18nextTest.use(initReactI18next).init({
   // resource still resolves to itself (i18next's `resolvedLanguage` skips a language that holds none).
   resources: { en: { common: {}, refusals: refusalsEn }, id: { refusals: refusalsId } },
   defaultNS: 'common',
-  initImmediate: false, // synchronous init — no async gap before the first render
+  initAsync: false, // synchronous init — no async gap before the first render
   interpolation: { escapeValue: false }, // React escapes; double-escaping corrupts "D&B" etc.
 });
 

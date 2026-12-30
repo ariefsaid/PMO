@@ -42,7 +42,7 @@ The tabs are:
    [Record progress](record-progress.md).
 8. **Materials** — material used on this project, by **Consumption** and **Movements**.
 9. **Documents** — the **Document register**: files, meeting minutes and photos that belong to
-   the project.
+   the project. See [Project documents](project-documents.md).
 
 On every tab, the **Activity** panel shows notes and changes on the project. The **History**
 button in the header opens the same record.
@@ -130,6 +130,7 @@ dari 9"). Pilih kontrol itu untuk memilih tab lain. Tab-tabnya:
 8. **Material** — material yang dipakai pada proyek ini, menurut **Pemakaian** dan
    **Pergerakan**.
 9. **Dokumen** — **Register dokumen**: berkas, notulen rapat, dan foto milik proyek ini.
+   Lihat [Dokumen proyek](project-documents.md).
 
 Di setiap tab, panel **Aktivitas** menampilkan catatan dan perubahan pada proyek. Tombol
 **Riwayat** di kepala halaman membuka catatan yang sama.

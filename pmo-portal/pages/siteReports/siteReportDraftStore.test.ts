@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it } from 'vitest';
+import { clearAllFormDrafts } from '@/src/lib/formDraft/store';
 import { EMPTY_SITE_REPORT_FORM } from './siteReportForm';
 import {
   SITE_REPORT_DRAFT_MAX_AGE_MS, clearNewReportRequestId, clearSiteReportDraft, loadSiteReportDraft, newReportRequestId, saveSiteReportDraft,
@@ -26,6 +27,15 @@ describe('site report device draft', () => {
     clearSiteReportDraft(a);
     expect(loadSiteReportDraft(a)).toBeNull();
     expect(loadSiteReportDraft(b)?.form.note).toBe('other');
+  });
+
+  it('a sign-out removes the report copy and the kept Start report choices (#3570)', () => {
+    saveSiteReportDraft(a, { form, baseSig: 's', baseRevision: null });
+    saveNewReportChoices(a, { projectId: 'p1', project: null, workOrderId: 'w1', workDate: '2026-12-01', crewId: null, personId: '' });
+    clearAllFormDrafts();
+    expect(loadSiteReportDraft(a)).toBeNull();
+    expect(loadNewReportChoices(a)).toBeNull();
+    expect(window.localStorage).toHaveLength(0);
   });
 
   it('drops an expired or malformed copy instead of offering it', () => {

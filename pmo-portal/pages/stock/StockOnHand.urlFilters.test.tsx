@@ -24,7 +24,7 @@ const { master, reports, reorder } = vi.hoisted(() => ({
 }));
 vi.mock('@/src/lib/repositories', async () => {
   const { onHandPageOver } = await import('./onHandPageDouble');
-  return { repositories: { stock: { master, reports: { ...reports, onHandPage: onHandPageOver((f) => reports.onHand(f)) }, reorder } } };
+  return { repositories: { stock: { master, reports: { ...reports, onHandPage: onHandPageOver((f) => reports.onHand(f), () => reorder.worklist()) }, reorder } } };
 });
 vi.mock('@/src/auth/useAuth', () => ({ useAuth: () => ({ currentUser: { id: 'me', org_id: 'org-1' } }) }));
 vi.mock('@/src/hooks/useOrgCurrency', () => ({ useOrgCurrency: () => 'IDR' }));
@@ -103,7 +103,7 @@ describe('R2 — on-hand filters live in the URL', () => {
     expect(screen.getByTestId('location-probe')).toHaveAttribute('data-search', '?warehouse=w1&zero=1');
   });
 
-  it('ticking the below-reorder worklist writes it into the URL and loads the worklist', async () => {
+  it('ticking the below-reorder worklist writes it into the URL and loads its rows', async () => {
     const user = userEvent.setup();
     renderPage('/stock');
     await screen.findByText('CEM');

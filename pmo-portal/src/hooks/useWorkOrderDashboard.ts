@@ -67,7 +67,8 @@ export function useWorkOrderDashboard(projectId?: string, costProjectIds?: reado
 
   const workOrders = useMemo<DashboardWorkOrder[]>(() => (orders.data ?? []).map((o) => ({
     id: o.id, wo_number: o.wo_number, title: o.title, status: o.status, project_id: o.project_id,
-    project_name: 'project_name' in o ? (o.project_name as string | null) : null, end_date: o.end_date,
+    project_name: 'project_name' in o ? (o.project_name as string | null) : null, start_date: o.start_date, end_date: o.end_date,
+    order_value: o.order_value, currency: o.currency,
   })), [orders.data]);
 
   // A project tab or filter names its projects up front; the module list uses null for every visible project.

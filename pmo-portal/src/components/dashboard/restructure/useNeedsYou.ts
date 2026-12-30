@@ -8,7 +8,7 @@ import { can } from '@/src/auth/policy';
 import { useSupplierPayablesTotals } from '@/src/hooks/useProcurements';
 import { useUnbilledWorkOrders } from '@/src/hooks/useWorkOrderBilling';
 import { useHomeNeedsSnapshot, type HomeNeedsReader } from '@/src/hooks/useHomeNeedsSnapshot';
-import { useMyTasks } from '@/src/hooks/useMyTasks';
+import { useHomeTasks, type useMyTasks } from '@/src/hooks/useMyTasks';
 import { useTimesheets } from '@/src/hooks/useTimesheets';
 import { useDashboard, usePMDashboardProjects } from '@/src/hooks/useDashboard';
 import type { ApprovalPopulationEntry } from '@/src/lib/selectors/approvals';
@@ -20,12 +20,11 @@ import { tileMoneyLines } from './currencyOrder';
 import { atRiskCount, projectRiskBasisKnown } from '../hub/pm/metrics';
 import { useProjectBudgetPositions } from '@/src/hooks/useProjectBudgetPositions';
 import { ON_HAND_STATUSES, INTERNAL_STATUSES } from '@/src/lib/db/projectTransitions';
-import { repositories } from '@/src/lib/repositories';
+import type { repositories } from '@/src/lib/repositories';
 import type { OverdueInvoiceFact } from '@/src/lib/db/revenue';
 import type { ProcurementWithRefs } from '@/src/lib/db/procurements';
 import { supplierUnpaid } from '@/src/lib/procurement/procurementMoney';
 import type { SupplierPayablesTotal } from '@/src/lib/db/procurements';
-import { selectOverdueTaskCount } from './overdueTasks';
 import { useWaitingSteps, useWaitingWorkOrderSteps } from '@/src/hooks/useBillingSteps';
 import { useWaitingCloseoutItems } from '@/src/hooks/useCloseoutChecklist';
 import { useWaitingMaterialAlerts } from '@/src/hooks/useWorkOrderMaterialAlerts';
@@ -372,6 +371,8 @@ export interface NeedsYouResult {
   pmProjectsError: boolean;
   pmProjectsRefetch: () => void;
   pmOverdueTasksByProject: Record<string, number>;
+  /** The late counts order the project rows, so the rows wait for them. */
+  pmTasksPending?: boolean;
   engineerTimesheet: ReturnType<typeof useTimesheets>['data'] extends Array<infer T> | undefined ? T | null : null;
   engineerTimesheets: ReturnType<typeof useTimesheets>['data'];
   engineerTimesheetsPending: boolean;
@@ -391,7 +392,9 @@ export function useNeedsYou(role: Role | null, enabled = true): NeedsYouResult {
   const snapshot = useHomeNeedsSnapshot(role, false, enabled);
   const { read, waiting } = snapshot;
   // The company home already reads the executive dashboard; the at-risk facts join that one read (E02-REQ-09).
-  const dashboardQuery = useDashboard(companyRole && enabled);
+  // Not held by `enabled`: the company home, its only caller for these roles, already reads this summary, and switching a
+  // failed read on asks for it again, which held this list, which let go, for as long as the read kept failing (#3630).
+  const dashboardQuery = useDashboard(companyRole);
   const salesInvoiceQuery = read<HomeInvoiceSummary | OverdueInvoiceFact[]>("salesInvoices");
   const supplierTotalsQuery = read<ReturnType<typeof useSupplierPayablesTotals>["data"]>("supplierTotals");
   const workOrdersQuery = read<ReturnType<typeof useUnbilledWorkOrders>["data"]>("workOrders");
@@ -399,8 +402,8 @@ export function useNeedsYou(role: Role | null, enabled = true): NeedsYouResult {
   const pmProjectsQuery = read<Awaited<ReturnType<typeof getPMDashboardProjects>>>("pmProjects");
   const pmBudgetPositionsQuery = read<ReturnType<typeof useProjectBudgetPositions>["data"]>("pmBudgetPositions");
   const pmBudgetPositionsPending = pmBudgetPositionsQuery.isPending && pmBudgetPositionsQuery.fetchStatus !== "idle";
-  const projectTasks = read<Awaited<ReturnType<typeof repositories.task.listDueRows>>>("projectTasks");
-  const projectTasksPending = projectTasks.isPending && projectTasks.fetchStatus !== "idle";
+  // The home's one task read. The card's own-tasks part shows its wait, its failure and its Retry, so neither is repeated here.
+  const homeTasks = useHomeTasks(enabled && role === 'Project Manager');
   const timesheetsQuery = read<ReturnType<typeof useTimesheets>["data"]>("ownTimesheets");
   const myTasksQuery = read<ReturnType<typeof useMyTasks>["data"]>("myTasks");
   const expenseClaimsQuery = read<Awaited<ReturnType<typeof repositories.expenseClaim.list>>>("expenseClaims");
@@ -434,7 +437,7 @@ export function useNeedsYou(role: Role | null, enabled = true): NeedsYouResult {
   const pmUnknownRiskCount = pmAtRisk === null
     ? pmDeliveryProjects.filter((project) => !projectRiskBasisKnown(pmBudgetPositions[project.id], project.currency)).length
     : undefined;
-  const pmOverdueTaskCount = useMemo(() => selectOverdueTaskCount(projectTasks.data ?? [], organizationDay.day), [organizationDay.day, projectTasks.data]);
+  const pmOverdueTasksByProject = Object.fromEntries((pmProjectsQuery.data ?? []).map((project) => [project.id, homeTasks.data?.lateByProject[project.id] ?? 0]));
 
   const currentWeek = organizationDay.day ? currentWeekStart(organizationDay.day) : null;
   const currentTimesheet = (timesheetsQuery.data ?? []).find((sheet) => sheet.week_start_date === currentWeek) ?? null;
@@ -461,7 +464,7 @@ export function useNeedsYou(role: Role | null, enabled = true): NeedsYouResult {
     projectsOverBudget: role === 'Project Manager' && pmProjectsQuery.data ? pmAtRisk?.count ?? 0 : undefined,
     projectsOverBudgetPartial: role === 'Project Manager' ? pmAtRisk?.partial : undefined,
     projectsOverBudgetUnknown: role === 'Project Manager' && pmProjectsQuery.data ? pmUnknownRiskCount : undefined,
-    overdueProjectTasks: role === 'Project Manager' && organizationDay.day !== null && !projectTasks.isPending && !projectTasks.isError ? pmOverdueTaskCount ?? undefined : undefined,
+    overdueProjectTasks: homeTasks.data ? Object.values(pmOverdueTasksByProject).reduce((sum, count) => sum + count, 0) : undefined,
     timesheetsToApprove: role === 'Project Manager' && !waiting.pendingKinds.includes('timesheets') && !waiting.failedKinds.includes('timesheets') ? waiting.countFor('timesheets') : undefined,
     timesheetStatus: currentTimesheet?.status ?? (currentWeek && !timesheetsQuery.isPending && !timesheetsQuery.isError ? 'Draft' : null),
     engineerTasks: role === 'Engineer' && !myTasksQuery.isPending && !myTasksQuery.isError && currentWeek ? engineerTasksCount : undefined,
@@ -477,14 +480,14 @@ export function useNeedsYou(role: Role | null, enabled = true): NeedsYouResult {
   const needsPending = companyRole
     ? dashboardQuery.isPending || salesInvoiceQuery.isPending || (procurementApprovalRole && supplierTotalsQuery.isPending && supplierTotalsQuery.fetchStatus !== 'idle') || workOrdersQuery.isPending || organizationDay.isPending || budgetReviewQuery.isPending || approvalSourcesPending || !invoiceNeeds && !salesInvoiceQuery.isError && !organizationDay.isError
     : role === 'Project Manager'
-      ? pmProjectsQuery.isPending || pmBudgetPositionsPending || projectTasksPending || organizationDay.isPending || approvalSourcesPending
+      ? pmProjectsQuery.isPending || pmBudgetPositionsPending || organizationDay.isPending || approvalSourcesPending
       : role === 'Engineer'
         ? timesheetsQuery.isPending || myTasksQuery.isPending || expenseClaimsQuery.isPending || organizationDay.isPending || approvalSourcesPending
         : false;
   const needsError = companyRole
     ? dashboardQuery.isError || salesInvoiceQuery.isError || (procurementApprovalRole && supplierTotalsQuery.isError) || workOrdersQuery.isError || organizationDay.isError || budgetReviewQuery.isError || approvalSourcesError
     : role === 'Project Manager'
-      ? pmProjectsQuery.isError || pmBudgetPositionsQuery.isError || projectTasks.isError || organizationDay.isError || approvalSourcesError
+      ? pmProjectsQuery.isError || pmBudgetPositionsQuery.isError || organizationDay.isError || approvalSourcesError
       : role === 'Engineer'
         ? timesheetsQuery.isError || myTasksQuery.isError || expenseClaimsQuery.isError || organizationDay.isError || approvalSourcesError
         : false;
@@ -497,10 +500,6 @@ export function useNeedsYou(role: Role | null, enabled = true): NeedsYouResult {
       .filter((item) => ['at-risk', 'procurement-approvals', 'overdue-invoices', 'supplier-invoices', 'budgets-over', 'ready-to-bill'].includes(item.id))
     : [];
   const areaItems = [...items, ...companyAreaItems.filter((item) => !items.some((existing) => existing.id === item.id))];
-  const pmOverdueTasksByProject = Object.fromEntries((pmProjectsQuery.data ?? []).map((project) => [
-    project.id,
-    selectOverdueTaskCount(projectTasks.data ?? [], organizationDay.day, project.id) ?? 0,
-  ]));
   const refetch = () => { waiting.refetch(); if (companyRole && dashboardQuery.isError) void dashboardQuery.refetch(); };
 
   return {
@@ -523,6 +522,7 @@ export function useNeedsYou(role: Role | null, enabled = true): NeedsYouResult {
     pmProjectsError: pmProjectsQuery.isError,
     pmProjectsRefetch: () => { void pmProjectsQuery.refetch(); },
     pmOverdueTasksByProject,
+    pmTasksPending: homeTasks.isPending && homeTasks.fetchStatus !== 'idle',
     engineerTimesheet: currentTimesheet,
     engineerTimesheets: timesheetsQuery.data,
     engineerTimesheetsPending: engineerSourcesPending,

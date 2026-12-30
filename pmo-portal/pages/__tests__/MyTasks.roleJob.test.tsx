@@ -11,6 +11,8 @@ import type { TaskWithRefs } from '@/src/lib/db/tasks';
 import type { MyTask } from '@/src/hooks/useMyTasks';
 import { Breadcrumb } from '@/src/components/shell/Breadcrumb';
 import { breadcrumbForPath } from '@/src/components/shell/routeMatch';
+import type { MyTasksPageInput } from '@/src/lib/db/tasks';
+import { mockMyTasksPage } from '@/pages/__tests__/myTasksPage';
 
 const h = vi.hoisted(() => ({
   myTasks: { data: [] as MyTask[], isPending: false, isError: false, refetch: vi.fn() },
@@ -24,7 +26,7 @@ vi.mock('@/src/auth/useAuth', () => ({
   useAuth: () => ({ currentUser: { id: 'eng-1', org_id: 'org-1' }, role: 'Engineer' }),
 }));
 vi.mock('@/src/hooks/useMyTasks', () => ({
-  useMyTasks: () => h.myTasks,
+  useMyTasksPage: (input: MyTasksPageInput) => mockMyTasksPage(h.myTasks, input),
   useMyTaskMutations: () => ({ updateStatus: { mutate: vi.fn(), isPending: false } }),
 }));
 vi.mock('@/src/hooks/useTaskLinkedRecords', () => ({ useTaskLinkedRecords: () => ({ data: undefined }) }));
@@ -77,7 +79,7 @@ const fullTask: TaskWithRefs = {
   crew_tool_report_id: null,
   procurement_id: null,
   expense_claim_id: null,
-  material_request_id: null, expiry_document_id: null, work_order_check: false,
+  material_request_id: null, expiry_document_id: null, work_order_check: false, baseline_start: null, baseline_end: null, baseline_set_at: null, baseline_set_by: null, percent_complete: null,
   closed_by_record_type: null,
   closed_by_record_status: null,
   closed_by_record_at: null,

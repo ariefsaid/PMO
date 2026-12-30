@@ -53,6 +53,21 @@ test('AC-ROP-062 unavailable reconciliation preserves the apply result', async (
   assert.deepEqual(result, { complete: true, purchase: 'p1', report: { complete: false, missing: ['report_unavailable'] } });
 });
 
+test('#2286 the progress note says what one call covers and what to run next', async () => {
+  const { captureProgressNote } = await import('./lib/pmo-capture.mjs');
+  const proposals = [{ outcome: 'propose' }, { outcome: 'propose' }, { outcome: 'matched' }, { outcome: 'remainder' }];
+  assert.equal(captureProgressNote({ complete: true, revision: 'r1', proposals }, { projectId: null, dryRun: true }),
+    "2 sources are proposed. One apply call covers about 500 purchases (an order and its invoices count as one). Next: node scripts/pmo.mjs purchases capture --all --apply --revision 'r1' --request <new-uuid>");
+  const results = [{ outcome: 'create', source_ids: ['a', 'b'] }, { outcome: 'refused', source_ids: ['c'] }];
+  assert.equal(captureProgressNote({ complete: false, resume: true, results }, { projectId: 'p1', dryRun: false, revision: 'r1', requestId: 'q1' }),
+    "This request has covered 3 sources so far and is not finished. One apply call covers about 500 purchases (an order and its invoices count as one). Next, run the same command again: node scripts/pmo.mjs purchases capture --project p1 --apply --revision 'r1' --request q1");
+  // Nothing to run next: an incomplete or empty preview, and an apply that finished or was refused.
+  assert.equal(captureProgressNote({ complete: false, revision: 'r1', proposals }, { dryRun: true }), null);
+  assert.equal(captureProgressNote({ complete: true, revision: 'r1', proposals: [] }, { dryRun: true }), null);
+  assert.equal(captureProgressNote({ complete: true, resume: false, results }, { dryRun: false, revision: 'r1', requestId: 'q1' }), null);
+  assert.equal(captureProgressNote({ complete: false, reason: 'request_conflict' }, { dryRun: false, revision: 'r1', requestId: 'q1' }), null);
+});
+
 const U = n => `11111111-1111-4111-8111-${String(n).padStart(12, '0')}`;
 const row = (n, extra = {}) => ({ request_id: U(n), source_id: U(100 + n), decision: 'project', project_id: U(900), ...extra });
 

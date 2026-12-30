@@ -293,7 +293,7 @@ async function upsertMirrorRows(
   type MirrorKeyRow = { id: string; erp_name?: string; erp_modified?: string; voucher_type?: string | null; voucher_no?: string | null; company?: string | null };
   // THEME-DATA-33: read only the mirror rows this tick needs, in bounded batches — the changed
   // identities for the per-row guard (`unique (org_id, erp_name)`), and the touched vouchers for
-  // reposted-row detection (`(org_id, voucher_type, voucher_no)` index). Every read is keyset-paged
+  // reposted-row detection (`(org_id, voucher_no, voucher_type)` index). Every read is keyset-paged
   // over `id`, so no batch can be silently truncated at PostgREST's row cap, and a read error throws
   // before any write (fail closed).
   const existing = new Map<string, string>();

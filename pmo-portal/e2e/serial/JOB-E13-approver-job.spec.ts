@@ -1,15 +1,21 @@
-// @e2e-isolation: serial — sets the organisation's material-request chain (an org-wide singleton every request snapshots at submit) to the material coordinator first and restores it in finally; its own coordinator login, issued work order and stock item are deleted in finally.
+// @e2e-isolation: serial — sets the organisation's material-request chain (an org-wide singleton every request snapshots at submit) to the material coordinator first and restores it in afterEach; its own coordinator login, issued work order and stock item are deleted in finally.
 /**
  * JOB-E13 CF-AP-1 — an approver opens a material request and approves it: `user_job_started`, then `user_job_done` (story 13.3).
- * The chain setup follows JOB-RSD: the journey sets the chain as an Admin would and restores the prior chain in finally.
+ * The chain setup follows JOB-RSD: the journey sets the chain as an Admin would and restores the prior chain in afterEach.
  */
 import { test, expect, type Page } from '@playwright/test';
 import { inDays } from '../support/jobJourney';
 import { ORG_ID, ok, runId, serviceClient, sqlAsOwner } from '../support/jobFixtures';
+import { captureMaterialRequestApproval } from '../support/materialRequestApproval';
 import { roleJobUser } from '../support/roleJobUser';
 import { makeItem, runSuffix, SEED_PROJECT_ID, userClient } from '../support/stockFixture';
 
 test.setTimeout(180_000);
+
+// The chain is org-wide and its Engineer-level step gives every Engineer the Approvals inbox (#3336): put the prior chain back, an empty one too.
+let restoreChain: (() => Promise<void>) | undefined;
+test.beforeEach(async () => { restoreChain = await captureMaterialRequestApproval(await userClient('admin@acme.test'), ORG_ID); });
+test.afterEach(async () => { await restoreChain?.(); restoreChain = undefined; });
 
 type Tapped = { event: string; properties: Record<string, unknown> };
 
@@ -28,11 +34,7 @@ test('JOB-E13 CF-AP-1 the approver opens a material request and approves it: sta
   let unitId = '';
   let workOrderId = '';
   let requestId = '';
-  let priorChain: { role: string; job_role: string | null; label: string; only_over_plan: boolean }[] = [];
   try {
-    const prior = await admin.from('approval_chain_steps').select('role, job_role, label, only_over_plan').eq('org_id', ORG_ID).order('position');
-    if (prior.error) throw new Error('chain read: ' + prior.error.message);
-    priorChain = prior.data as typeof priorChain;
     const setChain = await admin.rpc('mrq_set_chain', { p_steps: [
       { job_role: 'material_coordinator', label: 'Material coordinator check', only_over_plan: false },
     ] });
@@ -78,10 +80,6 @@ test('JOB-E13 CF-AP-1 the approver opens a material request and approves it: sta
     const [, done] = await jobEvents(page);
     expect(Object.keys(done.properties).sort()).toEqual(['duration_ms', 'job_id']);
   } finally {
-    if (priorChain.length > 0) {
-      try { ok('restore approval chain', await admin.rpc('mrq_set_chain', { p_steps: priorChain })); }
-      catch (err) { console.error('JOB-E13 chain restore failed:', err); }
-    }
     try {
       if (requestId) {
         sqlAsOwner(`delete from material_request_events where request_id = '${requestId}'; delete from material_request_steps where request_id = '${requestId}'; delete from material_request_lines where request_id = '${requestId}'; delete from material_requests where id = '${requestId}';`);

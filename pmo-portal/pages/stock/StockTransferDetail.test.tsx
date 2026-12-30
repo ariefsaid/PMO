@@ -12,7 +12,7 @@ import stockId from '@/public/locales/id/stock.json';
 
 const h = vi.hoisted(() => ({
   dn: true, keepsDest: true, supervised: [] as string[], confirmations: [] as unknown[], transfer: null as unknown, tags: [] as unknown[], items: [] as unknown[], itemIdsAsked: [] as string[][], timing: 'before_posting',
-  receive: vi.fn(), upload: vi.fn(), resolve: vi.fn(), recall: vi.fn(), record: vi.fn(),
+  transferAsked: vi.fn(), receive: vi.fn(), upload: vi.fn(), resolve: vi.fn(), recall: vi.fn(), record: vi.fn(),
   waiting: { data: undefined as unknown, isPending: false, isError: false, refetch: vi.fn(), calls: [] as unknown[][] },
   confirm: { pending: false, error: false, fetching: false, refetch: vi.fn() },
 }));
@@ -27,7 +27,7 @@ vi.mock('@/src/hooks/useOperationalWaitingRoute', async (orig) => {
   };
 });
 vi.mock('@/src/hooks/useStockTransfers', () => ({
-  useStockTransfer: () => ({ isPending: false, isError: false, data: h.transfer, refetch: vi.fn() }),
+  useStockTransfer: (id?: string) => (h.transferAsked(id), { isPending: false, isError: false, data: h.transfer, refetch: vi.fn() }),
   useTransferConfirmations: () => ({
     data: h.confirm.pending || h.confirm.error ? undefined : h.confirmations,
     isFetched: h.confirm.fetching || !h.confirm.pending, isPending: h.confirm.pending, isError: h.confirm.error, isFetching: h.confirm.fetching, refetch: h.confirm.refetch,
@@ -65,7 +65,7 @@ beforeEach(() => {
   h.receive.mockResolvedValue(undefined);
   h.upload.mockImplementation(async (_o: string, _t: string, _c: string, kind: string) => `org-1/t1/c1/${kind}.jpg`);
 });
-const page = () => <ToastProvider><MemoryRouter initialEntries={['/stock/transfers/t1']}><Routes><Route path="/stock/transfers/:transferId" element={<StockTransferDetail />} /></Routes></MemoryRouter></ToastProvider>;
+const page = (id = 't1') => <ToastProvider><MemoryRouter initialEntries={[`/stock/transfers/${id}`]}><Routes><Route path="/stock/transfers/:transferId" element={<StockTransferDetail />} /></Routes></MemoryRouter></ToastProvider>;
 const renderPage = () => render(page());
 const photo = () => new File(['x'], 'p.jpg', { type: 'image/jpeg' });
 
@@ -79,6 +79,12 @@ describe('StockTransferDetail handover photos (F10)', () => {
     expect(screen.getByAltText('Photo of the goods')).toHaveAttribute('src', 'https://signed/o/t1/c1/goods.jpg');
     expect(screen.getByAltText('Photo of the person receiving')).toBeInTheDocument();
     expect(screen.queryByAltText('Photo of the signed paper')).toBeNull();
+  });
+  it('#3733 a field account opens this page at the send address: it is no record, so nothing is read for it', () => {
+    render(page('new'));
+    expect(screen.getByRole('heading', { level: 1, name: 'Stock transfer not found' })).toBeInTheDocument();
+    expect(h.transferAsked).not.toHaveBeenCalled();
+    expect(h.itemIdsAsked).toHaveLength(0);
   });
   it('reads only the items on the transfer lines, never the whole catalogue', () => {
     h.transfer = transfer();
@@ -523,6 +529,29 @@ describe('StockTransferDetail record header', () => {
     renderPage();
     expect(within(screen.getByTestId('record-header')).getByText(/Reference document: SK-014 · Pipe move order/)).toBeVisible();
     expect(screen.queryByRole('link', { name: /SK-014/ })).not.toBeInTheDocument();
+  });
+
+  it('#3866: the receiver sees the work order and the material request as links', () => {
+    h.transfer = transfer({ workOrderId: 'wo1', workOrderLabel: 'WO-014 · Tower base', materialRequestId: 'mr1', materialRequestNumber: 'MR-0031' });
+    renderPage();
+    const header = within(screen.getByTestId('record-header'));
+    expect(header.getByText('Work order')).toBeVisible();
+    expect(header.getByRole('link', { name: 'WO-014 · Tower base' })).toHaveAttribute('href', '/work-orders/wo1');
+    expect(header.getByText('Material request')).toBeVisible();
+    expect(header.getByRole('link', { name: 'MR-0031' })).toHaveAttribute('href', '/material-requests/mr1');
+  });
+
+  it('#3866: a record the reader may not see shows the fixed line and no link; a transfer without them shows neither fact', () => {
+    h.transfer = transfer({ workOrderId: 'wo1', materialRequestId: 'mr1' });
+    const view = renderPage();
+    const header = within(screen.getByTestId('record-header'));
+    expect(header.getAllByText('Not visible to your role')).toHaveLength(2);
+    expect(header.queryByRole('link', { name: /WO-|MR-/ })).not.toBeInTheDocument();
+    view.unmount();
+    h.transfer = transfer();
+    renderPage();
+    expect(screen.queryByText('Work order')).not.toBeInTheDocument();
+    expect(screen.queryByText('Material request')).not.toBeInTheDocument();
   });
 
   it('draws no hidden-figure line: a transfer carries no figure that a role can hide', () => {

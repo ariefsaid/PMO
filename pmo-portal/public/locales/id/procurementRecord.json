@@ -59,7 +59,7 @@
     "requestQuotes": "Minta penawaran"
   },
   "holder": {
-    "nextSubmit": "kirim untuk persetujuan.",
+    "nextSubmit": "ajukan untuk persetujuan.",
     "nextDecide": "setujui atau kembalikan.",
     "nextReceive": "catat penerimaan.",
     "finance": "Keuangan",
@@ -151,6 +151,9 @@
     "paid": "Pembayaran",
     "paidIncludesTax": "Termasuk pajak {{tax}}",
     "unpaid": "Belum dibayar",
+    "unpaidWithTax": "Belum dibayar (dengan pajak)",
+    "unpaidSum": "Sebelum pajak {{net}} + pajak {{tax}} − dibayar {{paid}}",
+    "unpaidSumNoPaid": "Sebelum pajak {{net}} + pajak {{tax}}",
     "noneRecorded": "Belum ada catatan",
     "noPurchaseRequest": "Tidak ada permintaan pembelian: dimulai pada pesanan",
     "amountMissing": "Jumlah belum dicatat",

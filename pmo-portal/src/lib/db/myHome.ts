@@ -89,6 +89,12 @@ export async function reportAbsence(reason: AbsenceReason, note: string): Promis
   if (error) throw toAppError(error);
 }
 
+/** The caller takes back their own report for today, so Clock in opens again. No report left to take back is not an error. */
+export async function withdrawAbsence(): Promise<void> {
+  const { error } = await supabase.rpc('withdraw_absence_report');
+  if (error) throw toAppError(error);
+}
+
 /**
  * The caller's report for a date, if any. The read names the person (#3200): RLS also shows a crew leader and a crew manager the
  * reports of the people they cover, so a read by date alone answered with a crew member's report as the caller's own.

@@ -12,7 +12,7 @@ const h = vi.hoisted(() => ({ checkIn: vi.fn(), upload: vi.fn(), absence: null a
 vi.mock('@/src/lib/repositories/phoneCheckIn', () => ({ phoneCheckInRepository: { checkIn: h.checkIn, uploadPhoto: h.upload } }));
 vi.mock('@/src/auth/useAuth', () => ({ useAuth: () => ({ currentUser: { id: 'u1', org_id: 'o1' } }) }));
 // #3238: the card reads the person's absence report for today. These tests are about the tap, so nobody reported.
-vi.mock('@/src/hooks/useMyHome', () => ({ useMyAbsence: () => ({ data: h.absence, isFetching: h.absenceLoading }) }));
+vi.mock('@/src/hooks/useMyHome', () => ({ useMyAbsence: () => ({ data: h.absence, isFetching: h.absenceLoading }), useWithdrawAbsence: () => ({ mutate: vi.fn(), isPending: false, isError: false }) }));
 import { ClockInSection } from './ClockInSection';
 import type { MyHomeWorkOrder } from '@/src/lib/repositories/myHome';
 

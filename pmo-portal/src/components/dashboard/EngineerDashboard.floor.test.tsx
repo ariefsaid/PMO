@@ -24,7 +24,7 @@ const state = vi.hoisted(() => ({
 vi.mock('@/src/hooks/useHomeNeedsSnapshot', () => ({ useHomeNeedsSnapshot: () => ({ waiting: { entries: [], count: 0, countFor: () => 0, pendingKinds: [], failedKinds: [], isPending: false, isError: false, refetch: () => undefined } }) }));
 vi.mock('@/src/hooks/useTimesheets', () => ({ useTimesheets: () => state.timesheets }));
 vi.mock('@/src/hooks/useWorkOrders', () => ({ useOpenWorkOrdersForHome: () => ({ data: [], isPending: false, isError: false, refetch: () => undefined }) }));
-vi.mock('@/src/hooks/useMyTasks', () => ({ useMyTasks: () => state.tasks }));
+vi.mock('@/src/hooks/useMyTasks', async () => { const { mockHomeTasks } = await import('@/src/test/homeTasks'); return { useHomeTasks: () => mockHomeTasks(state.tasks, state.orgDay.day ?? '2026-06-03') }; });
 vi.mock('@/src/hooks/useOrgToday', () => ({ useOrgToday: () => state.orgDay.day ?? '2026-06-03' }));
 vi.mock('@/src/hooks/useExpenseClaims', () => ({ useExpenseClaims: () => state.expenses }));
 vi.mock('@/src/components/dashboard/restructure/useNeedsYou', () => ({ useNeedsYou: () => state.needs }));

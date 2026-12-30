@@ -3,7 +3,7 @@ import React, { useId, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Checkbox } from '@/src/components/blocks/Checkbox';
 import { RecordSection } from '@/src/components/blocks/RecordSection';
-import { TextField } from '@/src/components/blocks/fields';
+import { TextField, TimeField } from '@/src/components/blocks/fields';
 import { Button } from '@/src/components/blocks/ActionButton';
 import { useToast } from '@/src/components/blocks/Toast';
 import { useSafetyMutations, type StartSafetyDay } from '@/src/hooks/useSafetyDays';
@@ -94,7 +94,7 @@ export const ToolboxPart: React.FC<{ detail: SafetyDayDetail; roster: RosterWork
         <form className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2" onSubmit={(e) => { e.preventDefault(); if (ok) void save(); }}>
           <TextField label={t('toolbox.topic', 'Topic')} value={topic} onChange={setTopic} required />
           <TextField label={t('toolbox.presenter', 'Presenter')} value={presenter} onChange={setPresenter} required />
-          <TextField label={t('toolbox.time', 'Held at')} type="time" value={time} onChange={setTime} required error={heldAt ? undefined : t("form.invalidWallTime", "This time does not exist in the organisation timezone")} />
+          <TimeField label={t('toolbox.time', 'Held at')} value={time} onChange={setTime} required error={heldAt ? undefined : t("form.invalidWallTime", "This time does not exist in the organisation timezone")} />
           <TextField label={t('toolbox.visitor', 'Named visitor (optional)')} value={visitor} onChange={setVisitor} />
           <fieldset className="min-w-0 sm:col-span-2">
             <legend className="mb-1 font-medium">{t('toolbox.attendees', 'Attendees from the roster')}</legend>

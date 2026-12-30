@@ -7,7 +7,7 @@ import type { LedgerRow } from '@/src/lib/db/procurementLedger';
 import type { ProcurementDetail, ProcurementInvoiceRow } from '@/src/lib/db/procurementLifecycle';
 
 /** #2622: with the three-way match on, a held bill is named in the ledger and its match opens from the bill. */
-const h = vi.hoisted(() => ({ role: 'Finance', on: true, statuses: {} as Record<string, string>, matchIds: [] as string[] }));
+const h = vi.hoisted(() => ({ role: 'Finance', on: true, statuses: {} as Record<string, string>, reasons: {} as Record<string, string[]>, matchIds: [] as string[] }));
 vi.mock('@/src/auth/useAuth', () => ({ useAuth: () => ({ currentUser: { id: 'user-finance', org_id: 'org-1', role: h.role } }) }));
 vi.mock('@/src/auth/impersonation', () => ({ useEffectiveRole: () => ({ realRole: h.role, effectiveRole: h.role, canImpersonate: false, viewAs: vi.fn() }) }));
 vi.mock('@/src/hooks/useProcurementRecords', () => ({
@@ -24,11 +24,13 @@ vi.mock('@/src/hooks/useSubcontract', () => ({ useSubcontractMutations: () => ({
 vi.mock('@/src/lib/db/procurementFiles', () => ({ listProcurementFiles: vi.fn(), getSignedDownloadUrl: vi.fn() }));
 vi.mock('@/src/hooks/useThreeWayMatch', () => ({
   useThreeWayMatchOn: () => ({ on: h.on }),
-  useBillMatches: (ids: string[], enabled: boolean) => { h.matchIds = enabled ? ids : []; return ids.map((id) => ({ data: enabled && h.statuses[id] ? { status: h.statuses[id] } : undefined })); },
+  useBillMatches: (ids: string[], enabled: boolean) => { h.matchIds = enabled ? ids : []; return ids.map((id) => ({ data: enabled && h.statuses[id] ? { status: h.statuses[id], reasons: h.reasons[id] ?? [], lines: [] } : undefined })); },
   useApproveBillMatchException: () => ({ mutateAsync: vi.fn(), isPending: false }),
 }));
+vi.mock('./MatchLinesEditor', () => ({ MatchLinesEditor: ({ targetId, label }: { targetId: string; label: string }) => <div role="dialog" aria-label={`lines ${label}`}>{targetId}</div> }));
 vi.mock('./BillMatchDrawer', () => ({ BillMatchDrawer: ({ invoiceId, billLabel }: { invoiceId: string; billLabel: string }) => <div role="dialog" aria-label={`match ${billLabel}`}>{invoiceId}</div> }));
 import { ProcurementLedger } from './ProcurementLedger';
+import { ToastProvider } from '@/src/components/blocks/Toast';
 
 const detail = { id: 'proc-1', status: 'Vendor Invoiced', created_at: '2026-11-01T00:00:00Z', purchase_orders: [{ id: 'po-1' }] } as unknown as ProcurementDetail;
 const row = (id: string, number: string): LedgerRow => ({
@@ -45,7 +47,7 @@ function renderLedger(invoices: ProcurementInvoiceRow[]) {
   </QueryClientProvider></MemoryRouter>);
 }
 
-beforeEach(() => { h.role = 'Finance'; h.on = true; h.statuses = {}; h.matchIds = []; });
+beforeEach(() => { h.role = 'Finance'; h.on = true; h.statuses = {}; h.reasons = {}; h.matchIds = []; });
 
 describe('ProcurementLedger — three-way match (#2622)', () => {
   it('AC-TWM-014 a held bill is named with Review match, which opens its match; a matched bill is not', () => {
@@ -64,6 +66,27 @@ describe('ProcurementLedger — three-way match (#2622)', () => {
     fireEvent.click(screen.getAllByRole('button', { name: 'Row actions' })[0]);
     fireEvent.click(screen.getByRole('menuitem', { name: 'Three-way match' }));
     expect(screen.getByRole('dialog', { name: 'match VI-1' })).toBeInTheDocument();
+  });
+
+  it('#3864 a bill with no lines turns the payment-record button off, says why and offers the lines and the match', () => {
+    h.statuses = { 'vi-1': 'held' }; h.reasons = { 'vi-1': ['no_lines'] };
+    render(<MemoryRouter><QueryClientProvider client={new QueryClient()}><ToastProvider>
+      <ProcurementLedger detail={detail} rows={[row('vi-1', 'VI-1')]} procurementId="proc-1" uploadedById={null} canWrite firstDocumentKinds={[]} invoices={[invoice('vi-1', 'VI-1')]} />
+    </ToastProvider></QueryClientProvider></MemoryRouter>);
+    expect(screen.getByTestId('ledger-capture-open')).toBeDisabled();
+    const note = screen.getByTestId('pay-block-note');
+    expect(note).toHaveTextContent('The lines of bill VI-1 are not filled');
+    fireEvent.click(within(note).getByRole('button', { name: 'Fill bill lines' }));
+    expect(screen.getByRole('dialog', { name: 'lines VI-1' })).toHaveTextContent('vi-1');
+  });
+
+  it('#3864 a matched bill leaves the payment-record button on', () => {
+    h.statuses = { 'vi-1': 'matched' };
+    render(<MemoryRouter><QueryClientProvider client={new QueryClient()}><ToastProvider>
+      <ProcurementLedger detail={detail} rows={[row('vi-1', 'VI-1')]} procurementId="proc-1" uploadedById={null} canWrite firstDocumentKinds={[]} invoices={[invoice('vi-1', 'VI-1')]} />
+    </ToastProvider></QueryClientProvider></MemoryRouter>);
+    expect(screen.getByTestId('ledger-capture-open')).toBeEnabled();
+    expect(screen.queryByTestId('pay-block-note')).toBeNull();
   });
 
   it('with the match off, nothing is read and nothing is offered', () => {

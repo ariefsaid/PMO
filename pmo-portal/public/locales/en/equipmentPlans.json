@@ -9,6 +9,7 @@
   "month": "Month",
   "chooseProject": "Choose a project",
   "noPlan": "No plan for this project and month yet.",
+  "noPlanVisible": "No plan is visible to you for this project and month. You see plans you made and plans of projects where you raised a purchase.",
   "loadError": "The plans could not be loaded.",
   "status": {
     "Draft": "Draft",

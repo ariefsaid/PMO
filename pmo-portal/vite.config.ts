@@ -12,8 +12,9 @@ import { appFileCache } from './src/lib/build/appFileCache';
 import { apiPreconnect } from './src/lib/build/apiPreconnect';
 import { pageHintSources, startupPreload } from './src/lib/build/startupPreload';
 import { usesPageFirstReads } from './src/lib/routeQueries/pageFirstReadPaths';
-import { codeSplittingGroups } from './src/lib/build/vendorChunk';
+import { codeSplittingGroups, vendorChunkFor } from './src/lib/build/vendorChunk';
 import { startupGraph } from './src/lib/build/startupGraph';
+import { componentGallery } from './src/lib/build/componentGallery';
 import { isDeployBuild } from '../scripts/sourcemapPolicy.mjs';
 
 // ADR-0042 §4: inline the product version + the deployed commit sha at build
@@ -203,7 +204,7 @@ export default defineConfig({
         },
       }
     : {}),
-  plugins: [startupGraph({ keepLight: Object.values(FIRST_PAINT_MODULES).flat(), sharedReads: (share) => sharedRepositories(path.resolve(__dirname), share) }), inlineEnglishFallback(path.resolve(__dirname)), routeRepositoryPreload(path.resolve(__dirname)), versionedCatalogues(path.resolve(__dirname)), apiPreconnect(), startupPreload(PAGE_HINTS), react(), tailwindcss(), appFileCache(path.resolve(__dirname))],
+  plugins: [componentGallery(), startupGraph({ keepLight: Object.values(FIRST_PAINT_MODULES).flat(), sharedReads: (share) => sharedRepositories(path.resolve(__dirname), share), inVendorChunk: (id) => vendorChunkFor(id) !== undefined }), inlineEnglishFallback(path.resolve(__dirname)), routeRepositoryPreload(path.resolve(__dirname)), versionedCatalogues(path.resolve(__dirname)), apiPreconnect(), startupPreload(PAGE_HINTS), react(), tailwindcss(), appFileCache(path.resolve(__dirname))],
   resolve: {
     alias: [
       { find: '@', replacement: path.resolve(__dirname, '.') },

@@ -9,6 +9,8 @@ import React from 'react';
 import { ImpersonationProvider } from '@/src/auth/impersonation';
 import { ToastProvider } from '@/src/components/blocks/Toast';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import type { MyTasksPageInput } from '@/src/lib/db/tasks';
+import { mockMyTasksPage } from '@/pages/__tests__/myTasksPage';
 
 vi.mock('@/src/auth/useAuth', () => ({
   useAuth: () => ({ currentUser: { id: 'u-self', org_id: 'org-1' }, role: 'Engineer' }),
@@ -17,13 +19,13 @@ vi.mock('@/src/auth/useAuth', () => ({
 const h = vi.hoisted(() => ({ asked: [] as string[][], issues: new Map<string, string>() }));
 
 vi.mock('@/src/hooks/useMyTasks', () => ({
-  useMyTasks: () => ({
+  useMyTasksPage: (input: MyTasksPageInput) => mockMyTasksPage({
     data: [
       { id: 't1', name: 'Replace the guard rail', status: 'To Do', assignee_id: 'u-self', project_id: 'p1', project_name: 'Harbour wall', start_date: null, end_date: null, priority: null, archived_at: null, procurement_id: null, expense_claim_id: null, material_request_id: null, closed_by_record_type: null, closed_by_record_status: null },
       { id: 't2', name: 'Plain task', status: 'To Do', assignee_id: 'u-self', project_id: 'p1', project_name: 'Harbour wall', start_date: null, end_date: null, priority: null, archived_at: null, procurement_id: null, expense_claim_id: null, material_request_id: null, closed_by_record_type: null, closed_by_record_status: null },
     ],
     isPending: false, isError: false, refetch: vi.fn(),
-  }),
+  }, input),
   useMyTaskMutations: () => ({ updateStatus: { mutate: vi.fn(), isPending: false } }),
 }));
 vi.mock('@/src/hooks/useTaskLinkedRecords', () => ({

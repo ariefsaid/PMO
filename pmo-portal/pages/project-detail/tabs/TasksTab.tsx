@@ -18,6 +18,9 @@ import { useTaskSourceIssues } from '@/src/hooks/useTaskSourceIssues';
 import { useMilestones } from '@/src/hooks/useMilestones';
 import { useTaskGroups } from '@/src/hooks/useTaskGroups';
 import { buildRollups, collectDescendants, countedTasks } from '@/src/lib/tasks/taskTree';
+import { baselineCounts, projectBaseline } from '@/src/lib/tasks/taskBaseline';
+import { formatDay } from '@/src/lib/format';
+import { BaselineControls, BaselineDialog, type BaselineAction } from './TimelineBaseline';
 import type { SubtaskDraft, TaskInput } from '@/src/lib/db/tasks';
 import { MoveTaskDialog, NewGroupingDialog } from './TaskOutlineDialogs';
 import { boardOrder, compareTaskOrder, placePatch, taskMoves } from './taskViewModel';
@@ -114,7 +117,7 @@ const TasksWorkspace: React.FC<TasksTabProps> = ({ projectId, projectName = '', 
   }, [data, isError, isPending, onCountChange, workOrderId]);
   const { data: assignableProfiles, isPending: profilesPending, isError: profilesError, refetch: refetchProfiles } =
     useAssignableProfiles({ enabled: afterFirstData || formTarget !== null });
-  const { batch, create, createTree, update, moveBranch, updateStatus, remove, archive, addDependency, removeDependency, pendingPushByTask = EMPTY_PENDING_PUSH } =
+  const { batch, create, createTree, update, moveBranch, setBaseline, clearBaseline, updateStatus, remove, archive, addDependency, removeDependency, pendingPushByTask = EMPTY_PENDING_PUSH } =
     useTaskMutations(projectId);
   // #2104: the mutation objects are re-created every render but `mutateAsync` is not, so the write
   // callbacks below depend on the function and keep their identity.
@@ -279,6 +282,13 @@ const TasksWorkspace: React.FC<TasksTabProps> = ({ projectId, projectName = '', 
   // #2807: a parent's figures come from its leaves, over the whole project (a filter never changes them).
   const rollups = useMemo(() => buildRollups(all), [all]);
   const milestoneList = useMemo(() => milestones ?? [], [milestones]);
+  // #1574: the plan of the whole project, read from the same task list. The switch starts on once there is one.
+  const baseline = useMemo(() => projectBaseline(all), [all]);
+  const [baselineHidden, setBaselineHidden] = useState(false);
+  const shownBaseline = baselineHidden ? null : baseline;
+  const [baselineAction, setBaselineAction] = useState<BaselineAction | null>(null);
+  // The baseline is the plan of the phases, so it follows the phase write rule; like the other project-wide menus it stays off a work order's tab.
+  const canSetBaseline = !workOrderId && may('edit', 'milestone');
 
   // Archived rows stay out of the working list unless the toolbar disclosure is enabled.
   const visibleTasks = useMemo(
@@ -623,6 +633,15 @@ const TasksWorkspace: React.FC<TasksTabProps> = ({ projectId, projectName = '', 
     return items;
   }, [canArchive, canCreate, canDelete, canEditTask, externallyOwned, moves, onArchive, onReorder, openTask, reordering, sorted, t]);
 
+  /** #3845: why this task's menu holds fewer actions than a delivery role gets. Nothing while the tasks' owner is not known. */
+  const rowMenuReason = useCallback((task: ProjectTabTask): string | undefined => {
+    if (!routeKnown || canEditTask(task)) return undefined;
+    if (externallyOwned) return t('projectDetail.tasks.menu.reasonExternal', 'This task is owned by ClickUp. Change it there.');
+    return task.created_by == null
+      ? t('projectDetail.tasks.menu.reasonApp', 'This task was created by the app.')
+      : t('projectDetail.tasks.menu.reasonOthers', 'Edit is for tasks you created.');
+  }, [canEditTask, externallyOwned, routeKnown, t]);
+
   // Stable per-group "Add task" seam (#2104): the grouped table's memo compares this prop.
   const onAddTaskInGroup = useCallback(
     ({ milestoneId, taskGroupId }: { milestoneId: string | null; taskGroupId: string | null }) =>
@@ -694,6 +713,20 @@ const TasksWorkspace: React.FC<TasksTabProps> = ({ projectId, projectName = '', 
   // The column chooser needs one stable column list; the tree changes the cells, never the four columns.
   const chooserColumns = useMemo(() => buildColumns(EMPTY_TREE), [buildColumns]);
   const columnVisibility = useColumnVisibility(TASKS_LIST_ID, chooserColumns, currentUserId ?? undefined);
+  const timelineColumns = useMemo(() => [
+    { key: 'name', kind: 'primary' as const, header: t('projectDetail.gantt.taskColumn', 'Task') },
+    { key: 'status', header: t('projectDetail.gantt.statusColumn', 'Status') },
+    { key: 'dates', header: t('projectDetail.gantt.datesColumn', 'Dates') },
+    { key: 'complete', header: t('projectDetail.baseline.complete', 'Complete') },
+    { key: 'variance', header: t('projectDetail.baseline.versus', 'Vs baseline') },
+    { key: 'baselineStart', header: t('projectDetail.baseline.startColumn', 'Baseline start'), defaultHidden: true },
+    { key: 'baselineEnd', header: t('projectDetail.baseline.endColumn', 'Baseline end'), defaultHidden: true },
+  ].map((c) => ({ ...c, cell: () => null })), [t]);
+  const timelineVisibility = useColumnVisibility(`${TASKS_LIST_ID}.timeline`, timelineColumns, currentUserId ?? undefined);
+  const timelineColumnsConfig = useMemo(() => shownBaseline ? timelineVisibility.columnsConfig : {
+    ...timelineVisibility.columnsConfig,
+    columns: timelineVisibility.columnsConfig.columns.filter((c) => !['variance', 'baselineStart', 'baselineEnd'].includes(c.key)),
+  }, [shownBaseline, timelineVisibility.columnsConfig]);
   const onSort = useCallback((key: string) => setSort((current) => cycleSort(current, key)), []);
   const toolbar = useMemo(() => {
     const config = tasksToolbar({
@@ -710,7 +743,7 @@ const TasksWorkspace: React.FC<TasksTabProps> = ({ projectId, projectName = '', 
       searchResetKey,
       groupMode,
       onGroupMode: setGroupMode,
-      columnsConfig: view === 'list' ? columnVisibility.columnsConfig : undefined,
+      columnsConfig: view === 'list' ? columnVisibility.columnsConfig : view === 'timeline' ? timelineColumnsConfig : undefined,
       shown: filteredTasks.length,
       total: scopedTasks.length,
     });
@@ -718,7 +751,7 @@ const TasksWorkspace: React.FC<TasksTabProps> = ({ projectId, projectName = '', 
     return workOrderId
       ? { ...config, groupConfig: { ...config.groupConfig, options: config.groupConfig.options.filter((option) => option.value !== 'workOrder') } }
       : config;
-  }, [onSearchText, searchResetKey, columnVisibility.columnsConfig, effectiveFilterState, filterDefs, filteredTasks.length, groupMode, scopedTasks.length, scope, searchText, setFilterState, setGroupMode, setTaskScope, setTaskView, t, view, workOrderId]);
+  }, [onSearchText, searchResetKey, columnVisibility.columnsConfig, timelineColumnsConfig, effectiveFilterState, filterDefs, filteredTasks.length, groupMode, scopedTasks.length, scope, searchText, setFilterState, setGroupMode, setTaskScope, setTaskView, t, view, workOrderId]);
   // #3194: the primary action is the split Create — the main part opens the task form, the menu
   // offers Create task and (with the apply right) Create from template; hidden when neither right.
   const canApplyTemplate = routeKnown && may('apply', 'taskTemplate');
@@ -818,6 +851,7 @@ const TasksWorkspace: React.FC<TasksTabProps> = ({ projectId, projectName = '', 
     buildColumns={buildColumns}
     canCreate={canCreate}
     rowMenu={rowMenu}
+    rowMenuReason={rowMenuReason}
     hashTaskId={null}
     selection={taskSelection}
     onAddTask={onAddTaskInGroup}
@@ -870,6 +904,20 @@ const TasksWorkspace: React.FC<TasksTabProps> = ({ projectId, projectName = '', 
         count={countsReady ? baseTasks.length : undefined}
         primaryAction={newTaskAction}
         headerSecondaryActions={headerMenus}
+        countLine={view === 'timeline' && baseline && countsReady ? <>
+          {t('projectDetail.baseline.taskCount', { count: baseTasks.length, defaultValue_one: '{{count}} task', defaultValue_other: '{{count}} tasks' })}
+          {' · '}
+          {baseline.author
+            ? t('projectDetail.baseline.setBy', 'Baseline set {{date}} by {{name}}', { date: formatDay(baseline.setAt), name: baseline.author })
+            : t('projectDetail.baseline.setOn', 'Baseline set {{date}}', { date: formatDay(baseline.setAt) })}
+        </> : undefined}
+        layoutControls={view === 'timeline' ? <BaselineControls
+          baseline={baseline}
+          shown={!!shownBaseline}
+          onShow={(next) => setBaselineHidden(!next)}
+          onAction={canSetBaseline ? setBaselineAction : undefined}
+          ready={countsReady}
+        /> : undefined}
         summary={state !== 'loading' && state !== 'error' && countedScoped.length >= TASK_SUMMARY_MIN ? summaryConfig : undefined}
         {...toolbar}
         showing={countsReady ? toolbar.showing : undefined}
@@ -894,6 +942,7 @@ const TasksWorkspace: React.FC<TasksTabProps> = ({ projectId, projectName = '', 
           onStatusChange={onStatusChange}
           onActivate={openTask}
           rowMenu={rowMenu}
+          rowMenuReason={rowMenuReason}
           today={today}
           statusBusy={updateStatus.isPending}
           externallyOwned={externallyOwned}
@@ -914,11 +963,15 @@ const TasksWorkspace: React.FC<TasksTabProps> = ({ projectId, projectName = '', 
           allTasks={all}
           taskGroups={activeTaskGroups}
           milestones={milestoneList}
+          focusPhaseId={selectedTaskId ?? undefined}
           onSwitchView={setTaskView}
           onActivateTask={openTask}
           rowMenu={rowMenu}
+          rowMenuReason={rowMenuReason}
           canReschedule={canEditTask}
           onReschedule={onReschedule}
+          baseline={shownBaseline}
+          hiddenColumns={timelineVisibility.hiddenColumns}
         />
         </React.Suspense>
       )}
@@ -995,6 +1048,7 @@ const TasksWorkspace: React.FC<TasksTabProps> = ({ projectId, projectName = '', 
           canLinkWorkOrder={may('linkWorkOrder', 'task') && !externallyOwned}
           canRequireProof={may('requireProof', 'task') && !externallyOwned}
           canMarkCheck={!externallyOwned}
+          canSetPercent={!!formTarget.task && !externallyOwned && canSetStatus(formTarget.task)}
           canSetDependencies={canStructure || realRole === 'Finance' || currentUser?.built_in_role === 'planner'}
           pendingPushState={
             formTarget.task && externallyOwned
@@ -1061,6 +1115,18 @@ const TasksWorkspace: React.FC<TasksTabProps> = ({ projectId, projectName = '', 
           projectId={projectId}
           milestones={milestoneList}
           onDone={() => setNewGrouping(null)}
+        />
+      )}
+
+      {baselineAction && canSetBaseline && (
+        <BaselineDialog
+          action={baselineAction}
+          projectName={projectName}
+          baseline={baseline}
+          counts={baselineCounts(all)}
+          onConfirm={() => (baselineAction === 'set' ? setBaseline : clearBaseline).mutateAsync()}
+          onDone={() => { setBaselineAction(null); setBaselineHidden(false); }}
+          onCancel={() => setBaselineAction(null)}
         />
       )}
 

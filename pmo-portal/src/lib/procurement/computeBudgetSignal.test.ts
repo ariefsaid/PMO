@@ -97,6 +97,17 @@ it('keeps decimal budget positions exact', () => {
   expect(result.afterRequest).toBe(0.4);
 });
 
+it('#2457: rounds an amount with fractions of a cent to the nearest cent', () => {
+  const base = { projectCurrency: 'USD', budgetCurrency: 'USD', requestCurrency: 'USD', status: 'Requested' as const };
+  const result = computeBudgetSignal({ ...base, budget: 1000, spent: 500.004, openOrders: 100.126, reserved: 50, totalValue: 25 });
+  expect(result).toEqual({ left: 349.87, afterRequest: 324.87, otherReserved: 50 });
+});
+
+it.each([NaN, Infinity, -Infinity])('#2457: %s is never turned into a figure', (spent) => {
+  expect(() => computeBudgetSignal({ projectCurrency: 'USD', budgetCurrency: 'USD', requestCurrency: 'USD', status: 'Requested',
+    budget: 1000, spent, openOrders: 0, reserved: 0, totalValue: 25 })).toThrow();
+});
+
 it('requires matching project, budget and request currencies', () => {
   expect(() => computeBudgetSignal({
     budget: 1000, spent: 0, openOrders: 100, reserved: 200, totalValue: 50, status: 'Requested',

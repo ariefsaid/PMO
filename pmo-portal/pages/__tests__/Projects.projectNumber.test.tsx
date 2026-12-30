@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, render, screen, waitFor } from '@testing-library/react';
+import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router';
 import React from 'react';
@@ -93,15 +93,14 @@ describe('AC-CODE-003 active Projects identities', () => {
     expect(await cardFor('Active site')).not.toHaveTextContent('Client Project Code:');
   });
 
-  it('AC-CODE-003: lets the identifier line wrap on a narrow project row', () => {
+  it('AC-CODE-003: keeps the identifiers off a narrow project row, whose record states them', () => {
     mockMobileViewport();
     renderProjects('/projects?view=table');
     expect(screen.queryByText('More project references')).not.toBeInTheDocument();
-    const ids = screen.getAllByTitle('PMO-26-7711 · CLIENT-81')[0];
-    // The identifier line wraps instead of overflowing a narrow row.
-    expect(ids).toHaveClass('whitespace-normal', 'wrap-anywhere');
-    expect(ids).not.toHaveClass('whitespace-nowrap');
-    expect(ids).toHaveTextContent('PMO-26-7711 · CLIENT-81');
+    // #2061: the phone row is two lines. The search still finds a project by its number.
+    const card = within(screen.getByTestId('dt-card-branch')).getAllByRole('listitem')[0]!;
+    expect(card.querySelectorAll('[data-card-line]')).toHaveLength(2);
+    expect(card).not.toHaveTextContent('PMO-26-7711');
   });
 
   it('AC-CODE-003: uses the AA primary text token for the search Clear all action', async () => {

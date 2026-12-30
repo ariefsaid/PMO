@@ -119,7 +119,7 @@ export interface OrgSettingsRepository {
   setProcurementGates(patch: Partial<ProcurementGates>): Promise<ProcurementGates>;
   setDownPaymentItem(item: string | null, expected: string | null): Promise<void>;
   getProjectClassificationOptions(): Promise<ProjectClassificationOptions>;
-  setProjectClassificationOptions(options: ProjectClassificationOptions): Promise<void>;
+  setProjectClassificationOptions(options: Partial<ProjectClassificationOptions>): Promise<void>;
   /** The org's pre-selection for a NEW row's tax treatment; null when it cannot be read. */
   getTaxDefault(): Promise<TaxTreatment | null>;
   /** Admin-only: change the org's pre-selection. Does not touch a single existing row. */

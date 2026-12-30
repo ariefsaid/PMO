@@ -10,6 +10,7 @@ import { acquireBackgroundInert } from '@/src/lib/ui/backgroundInert';
 import { Icon, type IconName } from '@/src/components/blocks/Icon';
 import { filterAndCap } from '@/src/hooks/useRecordSearch';
 import { useReferenceRecordSearch } from '@/src/hooks/useReferenceRecordSearch';
+import { useDeliveryRecordSearch } from '@/src/hooks/useDeliveryRecordSearch';
 import type { ReferenceHit } from '@/src/lib/db/recordReferenceSearch';
 import { MODULES } from './routeMatch';
 
@@ -42,6 +43,10 @@ interface CommandPaletteProps {
   error?: boolean;
   /** Re-run the failed record-list queries (wired to the retry affordance). */
   onRetry?: () => void;
+  /** The person may open the work orders list, so the palette searches them (#3591). */
+  searchWorkOrders?: boolean;
+  /** The person may open the material requests list, so the palette searches them (#3591). */
+  searchMaterialRequests?: boolean;
   /** Optional agent fallback for zero-result queries; App gates this behind agentAssistant. */
   onAskAi?: (query: string) => void;
 }
@@ -125,6 +130,8 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
   loadingMore = false,
   error = false,
   onRetry,
+  searchWorkOrders = false,
+  searchMaterialRequests = false,
   onAskAi,
 }) => {
   const { t } = useTranslation();
@@ -136,6 +143,9 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
   const [selectedValue, setSelectedValue] = useState<string | undefined>(undefined);
   const inputRef = useRef<HTMLInputElement>(null);
   const referenceSearch = useReferenceRecordSearch(debounced, { enabled: open });
+  const deliverySearch = useDeliveryRecordSearch(debounced, navigate, {
+    enabled: open, workOrders: searchWorkOrders, materialRequests: searchMaterialRequests,
+  });
   const currentQuery = query.trim().toLowerCase();
   const debouncedQuery = debounced.trim().toLowerCase();
   // The debounced query gates the record/reference work; static commands filter live.
@@ -199,13 +209,15 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
     });
   }, [debouncedQuery, items, navigate, referenceHits, t]);
   const referenceError = searchSettled && debouncedQuery.length >= 2 && referenceSearch.isError;
-  const showError = error || referenceError;
-  const showLoading = loading || loadingMore || (searchSettled && debouncedQuery.length >= 2 && referenceSearch.isFetching);
+  const deliveryError = searchSettled && deliverySearch.isError;
+  const deliveryItems = deliverySearch.items;
+  const showError = error || referenceError || deliveryError;
+  const showLoading = loading || loadingMore || (searchSettled && debouncedQuery.length >= 2 && (referenceSearch.isFetching || deliverySearch.isFetching));
 
   // A first retry changes the query from error to pending. Keep the button in
   // place for keyboard users until the results can take input again.
   const [retryFocused, setRetryFocused] = useState(false);
-  const canRetry = Boolean((error && onRetry) || (referenceError && !referenceSearch.isFetching));
+  const canRetry = Boolean((error && onRetry) || (referenceError && !referenceSearch.isFetching) || (deliveryError && !deliverySearch.isFetching));
   const keepRetry = retryFocused && showLoading;
   useEffect(() => {
     if (retryFocused && (!open || (!showError && !showLoading))) {
@@ -254,9 +266,9 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
   // ranking implementation. Records show only while the user is searching.
   const recordResults = useMemo(() => {
     if (!debouncedQuery) return { items: [] as PaletteItem[], overflow: 0 };
-    const recordPool = [...items.filter((item) => item.group === 'Records'), ...referenceItems];
+    const recordPool = [...items.filter((item) => item.group === 'Records'), ...referenceItems, ...(searchSettled ? deliveryItems : [])];
     return filterAndCap(recordPool, debouncedQuery, { exactCodeFirst: true });
-  }, [items, referenceItems, debouncedQuery]);
+  }, [items, referenceItems, deliveryItems, searchSettled, debouncedQuery]);
 
   // Static commands (Navigate/Views/Actions) render unfiltered; cmdk fuzzy-ranks and
   // hides the non-matches. Groups keep first-seen order for the unfiltered default view.
@@ -371,7 +383,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
           {t('shell.palette.moreResults', '+{{count}} more: refine your search', { count: recordResults.overflow })}
         </Command.Item>
       )}
-      {searchSettled && debouncedQuery.length >= 2 && referenceSearch.data?.hasMore && (
+      {searchSettled && debouncedQuery.length >= 2 && (referenceSearch.data?.hasMore || deliverySearch.hasMore) && (
         <Command.Item
           forceMount
           disabled
@@ -453,7 +465,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
                     showError && 'bg-destructive/10 text-destructive-text',
                   )}>
                     <span>{showError ? t('shell.palette.recordsError', 'Records could not be loaded.') : t('ui.listState.loading', 'Loading…')}</span>
-                    {(canRetry || keepRetry || referenceError) && (
+                    {(canRetry || keepRetry || referenceError || deliveryError) && (
                       <button
                         type="button"
                         // aria-disabled (not disabled) keeps keyboard focus on Retry while it runs.
@@ -469,6 +481,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
                           trackSearchRetried(PALETTE_SEARCH_SURFACE, PALETTE_SEARCH_MODULE);
                           if (error) onRetry?.();
                           if (referenceError && !referenceSearch.isFetching) void referenceSearch.refetch({ cancelRefetch: false });
+                          if (deliveryError) deliverySearch.refetch();
                         }}
                         className="rounded-[5px] border border-border bg-background px-2 py-0.5 text-control font-semibold text-foreground hover:bg-accent"
                       >

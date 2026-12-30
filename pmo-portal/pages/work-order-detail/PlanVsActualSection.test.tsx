@@ -62,7 +62,7 @@ describe('PlanVsActualSection', () => {
   it('shows Bahasa Indonesia labels and Indonesian-formatted money', () => {
     setActiveLocale({ locale: 'id', numberLocale: 'id-ID', timezone: 'UTC' });
     const i18n = createInstance();
-    void i18n.init({ lng: 'id', fallbackLng: 'en', defaultNS: 'workOrderPva', ns: ['workOrderPva'], initImmediate: false, interpolation: { escapeValue: false },
+    void i18n.init({ lng: 'id', fallbackLng: 'en', defaultNS: 'workOrderPva', ns: ['workOrderPva'], initAsync: false, interpolation: { escapeValue: false },
       resources: { id: { workOrderPva: idPva }, en: { workOrderPva: enPva } }, react: { useSuspense: false } });
     render(<I18nextProvider i18n={i18n}><PlanVsActualSection workOrderId="A" query={ok(data([wo('A', 'WO-1')], [line({ workOrderId: 'A', amount: '1500000.00' })]))} disciplines={discs} /></I18nextProvider>);
     expect(screen.getAllByText('Total biaya langsung').length).toBeGreaterThan(0);
@@ -228,7 +228,7 @@ describe.each([
   it.each(cases)('$name keeps canonical direct cost, variance and margin', ({ entries, message, margin }) => {
     setActiveLocale({ locale: lang, numberLocale, timezone: 'UTC' });
     const i18n = createInstance();
-    void i18n.init({ lng: lang, fallbackLng: 'en', defaultNS: 'workOrderPva', ns: ['workOrderPva', 'common'], initImmediate: false, interpolation: { escapeValue: false }, resources: { id: { workOrderPva: idPva, common: idCommon }, en: { workOrderPva: enPva } }, react: { useSuspense: false } });
+    void i18n.init({ lng: lang, fallbackLng: 'en', defaultNS: 'workOrderPva', ns: ['workOrderPva', 'common'], initAsync: false, interpolation: { escapeValue: false }, resources: { id: { workOrderPva: idPva, common: idCommon }, en: { workOrderPva: enPva } }, react: { useSuspense: false } });
     const d = data([wo('A', '1'), wo('B', '2')], entries(), [{ id: 'p', workOrderId: 'A', disciplineId: null, kind: 'direct_budget', value: '500.00', note: null }]);
     render(<MemoryRouter><I18nextProvider i18n={i18n}><PlanVsActualSection workOrderId="A" query={ok(d)} disciplines={[]} /></I18nextProvider></MemoryRouter>);
     expect(screen.getByTestId('wo-page-pva-categories-empty')).toHaveTextContent(message === 'none' ? noRecords : noDirect);
@@ -243,7 +243,7 @@ describe.each([
   ] as const)('$name keeps the category and canonical values', ({ amount, reason, direct, margin }) => {
     setActiveLocale({ locale: lang, numberLocale, timezone: 'UTC' });
     const i18n = createInstance();
-    void i18n.init({ lng: lang, fallbackLng: 'en', defaultNS: 'workOrderPva', ns: ['workOrderPva', 'common'], initImmediate: false, interpolation: { escapeValue: false }, resources: { id: { workOrderPva: idPva, common: idCommon }, en: { workOrderPva: enPva } }, react: { useSuspense: false } });
+    void i18n.init({ lng: lang, fallbackLng: 'en', defaultNS: 'workOrderPva', ns: ['workOrderPva', 'common'], initAsync: false, interpolation: { escapeValue: false }, resources: { id: { workOrderPva: idPva, common: idCommon }, en: { workOrderPva: enPva } }, react: { useSuspense: false } });
     const d = data([wo('A', '1')], [line({ workOrderId: 'A', source: 'equipment_usage', reason, amount })]);
     render(<MemoryRouter><I18nextProvider i18n={i18n}><PlanVsActualSection workOrderId="A" query={ok(d)} disciplines={[]} /></I18nextProvider></MemoryRouter>);
     expect(screen.queryByTestId('wo-page-pva-categories-empty')).toBeNull();
@@ -261,12 +261,12 @@ describe.each([
   function renderCategories(rows: React.ComponentProps<typeof CategoryBreakdown>['rows']) {
     setActiveLocale({ locale: lang, numberLocale: locale, timezone: 'UTC' });
     const i18n = createInstance();
-    void i18n.init({ lng: lang, fallbackLng: 'en', defaultNS: 'workOrderPva', ns: ['workOrderPva', 'common'], initImmediate: false, interpolation: { escapeValue: false }, resources: { id: { workOrderPva: idPva, common: idCommon }, en: { workOrderPva: enPva } }, react: { useSuspense: false } });
+    void i18n.init({ lng: lang, fallbackLng: 'en', defaultNS: 'workOrderPva', ns: ['workOrderPva', 'common'], initAsync: false, interpolation: { escapeValue: false }, resources: { id: { workOrderPva: idPva, common: idCommon }, en: { workOrderPva: enPva } }, react: { useSuspense: false } });
     render(<I18nextProvider i18n={i18n}><CategoryBreakdown hasRecords currency="USD" directPlan="100.00" directActual="120.00" rows={rows} /></I18nextProvider>);
   }
   it('does not show a subtotal to a restricted reader', () => {
     const i18n = createInstance();
-    void i18n.init({ lng: lang, fallbackLng: 'en', defaultNS: 'workOrderPva', ns: ['workOrderPva'], initImmediate: false, resources: { id: { workOrderPva: idPva }, en: { workOrderPva: enPva } }, react: { useSuspense: false } });
+    void i18n.init({ lng: lang, fallbackLng: 'en', defaultNS: 'workOrderPva', ns: ['workOrderPva'], initAsync: false, resources: { id: { workOrderPva: idPva }, en: { workOrderPva: enPva } }, react: { useSuspense: false } });
     render(<I18nextProvider i18n={i18n}><PlanVsActualSection workOrderId="A" query={ok(data([wo('A', '1')], [line({ workOrderId: 'A', amount: '100.00' })], [], true))} disciplines={[]} /></I18nextProvider>);
     expect(screen.getByRole('status')).toBeVisible();
     expect(screen.queryByTestId('wo-category-subtotal')).toBeNull();
@@ -309,7 +309,7 @@ describe.each([
 describe.each([{ lang: 'en', word: 'At plan' }, { lang: 'id', word: 'Sesuai rencana' }] as const)('equal category plan in $lang', ({ lang, word }) => {
   it('keeps the threshold while describing equality without excess', () => {
     const i18n = createInstance();
-    void i18n.init({ lng: lang, defaultNS: 'workOrderPva', initImmediate: false, resources: { en: { workOrderPva: enPva }, id: { workOrderPva: idPva } }, react: { useSuspense: false } });
+    void i18n.init({ lng: lang, defaultNS: 'workOrderPva', initAsync: false, resources: { en: { workOrderPva: enPva }, id: { workOrderPva: idPva } }, react: { useSuspense: false } });
     render(<I18nextProvider i18n={i18n}><CategoryBreakdown hasRecords currency="IDR" directPlan="100.00" directActual="100.00" rows={[{ id: 'labour', plan: '100.00', actual: '100.00' }]} /></I18nextProvider>);
     const row = screen.getByTestId('wo-category-labour');
     expect(row.textContent).toContain(word);
@@ -338,7 +338,7 @@ describe('configured category breakdown on the work order page', () => {
       ],
     }]);
     const i18n = createInstance();
-    void i18n.init({ lng: 'en', fallbackLng: 'en', defaultNS: 'workOrderPva', ns: ['workOrderPva'], initImmediate: false,
+    void i18n.init({ lng: 'en', fallbackLng: 'en', defaultNS: 'workOrderPva', ns: ['workOrderPva'], initAsync: false,
       resources: { en: { workOrderPva: enPva } }, react: { useSuspense: false } });
     render(<I18nextProvider i18n={i18n}><MemoryRouter><PlanVsActualSection workOrderId="A" query={ok(d)} disciplines={[]} /></MemoryRouter></I18nextProvider>);
     const table = screen.getByTestId('wo-page-pva-categories');
@@ -412,7 +412,7 @@ describe('MP3.12 the database category rollup on the work order page', () => {
 
   it('compares each category with its own plan, in the difference card, the rows and their items, in Bahasa Indonesia', () => {
     const i18n = createInstance();
-    void i18n.init({ lng: 'id', fallbackLng: 'en', defaultNS: 'workOrderPva', ns: ['workOrderPva', 'common'], initImmediate: false, interpolation: { escapeValue: false },
+    void i18n.init({ lng: 'id', fallbackLng: 'en', defaultNS: 'workOrderPva', ns: ['workOrderPva', 'common'], initAsync: false, interpolation: { escapeValue: false },
       resources: { id: { workOrderPva: idPva, common: idCommon }, en: { workOrderPva: enPva } }, react: { useSuspense: false } });
     const d = data([wo('A', 'WO-1')], lines(), [{ id: 'p', workOrderId: 'A', disciplineId: null, kind: 'direct_budget', value: '200.00', note: null }]);
     const over = { ...rollup, categories: [{ ...rollup.categories[0], plan: '100.00' }, rollup.categories[1]], unallocated: { plan: '100.00' } };

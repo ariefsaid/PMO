@@ -1,5 +1,6 @@
 import { beforeEach, describe, it, expect, vi } from 'vitest';
 import { render, screen, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import React from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter } from 'react-router';
@@ -83,25 +84,75 @@ describe('ProcurementBlock craft rulings', () => {
     expect(line.textContent).toBe('PROC-2026-001 · VoltEdge Inverters');
   });
 
-  // #2497: the category belongs to the project's budget, so the company list names it under the project.
+  // #2134: the company list names the project and its category under the purchase name.
   it('the company list shows a purchase\'s budget category with its project; a project tab keeps its own column', () => {
     procState.data = [{ ...row('a', 'Requested'), budget_category: 'Subcontractors' }];
     const { unmount } = renderBlock();
     const tableRow = screen.getByRole('button', { name: 'Open Row a' }).closest('tr') as HTMLElement;
-    expect(within(tableRow).getByText('Site')).toBeInTheDocument();
+    expect(within(tableRow).getByText(/Site/)).toBeInTheDocument();
     expect(within(tableRow).getByText(/subcontractors/i)).toBeInTheDocument();
     unmount();
     renderBlock('p-1');
     expect(screen.getByRole('columnheader', { name: /Category/ })).toBeInTheDocument();
   });
 
-  // #2434: on a phone card the owner's name takes its own line under the action, so it is never cut by the button.
-  it('#2434 a phone card puts the owner name on its own line, apart from the action button', () => {
+  // #2134: the row template that fits 1440 without a sideways scroll.
+  it('#2134 the columns carry the approved widths, and only the purchase column grows', () => {
+    procState.data = [row('a', 'Requested')];
+    renderBlock();
+    const width = (key: string) => (screen.getByRole('table') as HTMLElement).style.getPropertyValue(`--header-${key}-size`);
+    const keys = [...document.querySelectorAll('th[data-col-key]')].map((header) => header.getAttribute('data-col-key')).filter((key) => !key!.startsWith('__'));
+    expect(keys).toEqual(['procurement', 'value', 'stage', 'next-step', 'owner']);
+    expect([width('value'), width('stage'), width('next-step'), width('owner')].map(Number)).toEqual([120, 170, 180, expect.any(Number)]);
+  });
+
+  it('#2134 the status pill can be cut and keeps its whole word in the title', () => {
+    procState.data = [row('a', 'Vendor Invoiced')];
+    renderBlock();
+    const pill = document.querySelector('td [data-slot="status-badge"]') as HTMLElement;
+    const holder = pill.parentElement as HTMLElement;
+    expect(pill.textContent).not.toBe('');
+    expect(holder).toHaveAttribute('title', pill.textContent!);
+    expect(holder).toHaveClass('max-w-[150px]', 'overflow-hidden', 'text-ellipsis');
+  });
+
+  it('#2134 the requester shows as initials with the full name in the title and the accessible name', () => {
+    procState.data = [{ ...row('a', 'Requested'), requested_by: { full_name: 'Rina Putri' } }, { ...row('b', 'Requested'), requested_by: null }];
+    renderBlock();
+    const requester = screen.getByRole('img', { name: 'Rina Putri' });
+    expect(requester).toHaveAttribute('title', 'Rina Putri');
+    expect(requester).toHaveTextContent(/^RP$/);
+    expect(screen.queryByText('Rina Putri')).not.toBeInTheDocument();
+    expect(screen.getByRole('img', { name: 'Unassigned' })).toHaveAttribute('title', 'Unassigned');
+  });
+
+  it('#2134 the age is the third line of the purchase cell, and a finished purchase has none', () => {
+    procState.data = [row('a', 'Requested'), row('b', 'Paid')];
+    renderBlock();
+    const cell = (id: string) => screen.getByRole('button', { name: `Open Row ${id}` }).closest('td, th') as HTMLElement;
+    expect(within(cell('a')).getByText(/days in stage$/)).toHaveClass('text-hl-badge-warning-ink');
+    expect(within(cell('b')).queryByText(/in stage$/)).toBeNull();
+    expect(screen.getAllByText(/days in stage$/)).toHaveLength(1);
+  });
+
+  it('#2134 a project tab does not repeat its project or category in the purchase cell', () => {
+    procState.data = [row('a', 'Requested')];
+    renderBlock('p-1');
+    const cell = screen.getByRole('button', { name: 'Open Row a' }).closest('td, th') as HTMLElement;
+    expect(within(cell).queryByText(/Site/)).toBeNull();
+    expect(within(cell).queryByText(/Materials/)).toBeNull();
+  });
+
+  // #2434: the owner's name is never cut. #2061: on a phone it is in the drawer that the row opens.
+  it('#2434 the drawer a phone row opens states the owner name in full, apart from the action button', async () => {
     window.matchMedia = ((query: string) => ({ matches: query.includes('max-width: 639px'), media: query, onchange: null, addEventListener: () => {}, removeEventListener: () => {}, addListener: () => {}, removeListener: () => {}, dispatchEvent: () => false })) as unknown as typeof window.matchMedia;
     procState.data = [{ ...row('a', 'Approved'), requested_by: { full_name: 'Siti Rahmawati Kusumaningrum' } }];
     renderBlock();
-    const action = screen.getByRole('button', { name: 'Get quotes or order' });
-    const owners = screen.getAllByText('Siti Rahmawati Kusumaningrum');
+    // #2061: the two-line phone row keeps neither the owner nor the next step; its drawer has both.
+    await userEvent.click(within(screen.getByTestId('dt-card-branch')).getByRole('button', { name: /^Open / }));
+    const drawer = within(await screen.findByRole('dialog'));
+    const action = drawer.getByText('Get quotes or order');
+    const owners = drawer.getAllByText('Siti Rahmawati Kusumaningrum');
     expect(owners.length).toBeGreaterThan(0);
     for (const owner of owners) {
       expect(action.parentElement).not.toContainElement(owner);

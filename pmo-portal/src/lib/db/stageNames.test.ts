@@ -29,6 +29,12 @@ describe('saveStageName', () => {
     expect(update).toHaveBeenCalledWith({ label_en: 'Prospect', label_id: null });
   });
 
+  it('sends only the language it is given, so the other stored name stays (#2989)', async () => {
+    const update = chain({ data: [{ status: 'Leads' }], error: null });
+    await saveStageName('Leads', { id: ' Calon ' });
+    expect(update.mock.calls[0]).toStrictEqual([{ label_id: 'Calon' }]);
+  });
+
   it('throws when the row policy let nothing change', async () => {
     chain({ data: [], error: null });
     await expect(saveStageName('Leads', { en: 'Prospect', id: '' })).rejects.toThrow();

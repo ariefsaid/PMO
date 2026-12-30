@@ -2,6 +2,7 @@ import { repositories } from '../repositories';
 import { SESSION_QUERY_OPTIONS } from '../queryPolicies';
 import type { ExternalTier } from '../repositories/types';
 import type { UserRole } from '../db/adminUsers';
+import { paymentChannelRepository } from '../repositories/paymentChannels';
 import type { IssueClosingTimeReportFilter } from '../db/issueClosingReport';
 import type { PeopleListStatus } from '../db/people';
 
@@ -23,6 +24,25 @@ export const integrationHealthKey = (orgId: string | undefined, tier: ExternalTi
 export const integrationHealthQuery = (orgId: string | undefined, tier: ExternalTier) => ({
   queryKey: integrationHealthKey(orgId, tier),
   queryFn: () => repositories.integrations.getIntegrationHealth(orgId!, tier),
+});
+
+/** The accounting setup page's first reads (#3392). */
+export const ORG_TAX_DEFAULT_KEY = 'org-tax-default';
+export const orgTaxDefaultQuery = (orgId: string | undefined) => ({
+  queryKey: [ORG_TAX_DEFAULT_KEY, orgId] as const,
+  queryFn: () => repositories.orgSettings.getTaxDefault(),
+  ...SESSION_QUERY_OPTIONS,
+});
+export const PAYMENT_CHANNELS_KEY = 'payment-channels';
+/** A failed read counts as off. */
+export const paymentChannelsOnQuery = (orgId: string | undefined) => ({
+  queryKey: [PAYMENT_CHANNELS_KEY, 'enabled', orgId] as const,
+  queryFn: async () => { try { return await paymentChannelRepository.enabled(); } catch { return false; } },
+  staleTime: 5 * 60 * 1000,
+});
+export const paymentChannelListQuery = (orgId: string | undefined) => ({
+  queryKey: [PAYMENT_CHANNELS_KEY, 'list', orgId] as const,
+  queryFn: () => paymentChannelRepository.list(),
 });
 
 export const issueClosingSettingsQuery = () => ({

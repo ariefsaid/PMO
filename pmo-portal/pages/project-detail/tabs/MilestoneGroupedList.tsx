@@ -11,11 +11,12 @@
  * Built from library parts only: the ReUI DataGrid (a section heading is a full-width `th` row), shadcn Checkbox,
  * Button and DropdownMenu, and the shared progress mark.
  */
-import React, { createContext, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import React, { createContext, useCallback, useContext, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useTable, type CellContext, type ColumnDef, type SortingState, type Updater } from '@tanstack/react-table';
 import { ChevronRightIcon, EllipsisIcon, FolderIcon, PlusIcon, XIcon, HandIcon, LockIcon } from 'lucide-react';
 import { DataGrid, dataGridFeatures, type DataGridFeatures } from '@/src/components/reui/data-grid/data-grid';
+import { MenuReason } from '@/src/components/templates/table/MenuReason';
 import { DataGridTable } from '@/src/components/reui/data-grid/data-grid-table';
 import { DataGridColumnHeader } from '@/src/components/reui/data-grid/data-grid-column-header';
 import { Checkbox } from '@/src/components/shadcn/checkbox';
@@ -28,8 +29,10 @@ import { completionPct, formatDay, formatDayRange } from '@/src/lib/format';
 import { countedTasks, type TaskRollup } from '@/src/lib/tasks/taskTree';
 import { daysLate, outlineRows, shownStatus } from './taskViewModel';
 import type { TaskColumn, TaskTreeView } from './TaskList';
-import { ProgressMark } from './TaskRollupCells';
+import { PhoneSchedule, ProgressMark } from './TaskRollupCells';
 import { TaskRowStack } from '@/src/components/tasks/TaskRowStack';
+import { planOfRow } from '@/src/lib/tasks/taskBaseline';
+import { VarianceLabel } from '@/src/components/tasks/VarianceLabel';
 import { BlockedHeading, DragGrip, RowPressHandle, TaskListDnd } from './TaskListDnd';
 
 /** One entry of a row's ⋯ menu. */
@@ -69,6 +72,8 @@ interface MilestoneGroupedListProps {
   buildColumns: (tree: TaskTreeView) => TaskColumn[];
   canCreate: boolean;
   rowMenu: (task: ProjectTabTask) => TaskRowMenuItem[];
+  /** Why a task's menu holds fewer actions (#3845). */
+  rowMenuReason?: (task: ProjectTabTask) => string | undefined;
   hashTaskId: string | null;
   selection: TaskSelection;
   onAddTask: (target: { milestoneId: string | null; taskGroupId: string | null }) => void;
@@ -210,18 +215,20 @@ function sortRoots(roots: ProjectTabTask[], column: TaskColumn | undefined, dir:
   }).map(({ task }) => task);
 }
 
-const RowActions: React.FC<{ items: TaskRowMenuItem[]; label: string }> = ({ items, label }) => (
-  <span onClick={(event) => event.stopPropagation()}>
+const RowActions: React.FC<{ items: TaskRowMenuItem[]; label: string; reason?: string }> = ({ items, label, reason }) => {
+  const reasonId = useId();
+  return <span onClick={(event) => event.stopPropagation()}>
     <DropdownMenu>
       <DropdownMenuTrigger render={<Button variant="ghost" size="icon-sm" aria-label={label} className="max-md:size-11" />}>
         <EllipsisIcon />
       </DropdownMenuTrigger>
-      <DropdownMenuContent align="end" className="w-auto min-w-40">
+      <DropdownMenuContent align="end" aria-describedby={reason ? reasonId : undefined} className="w-auto min-w-40">
         {items.map((item) => <DropdownMenuItem key={item.label} disabled={item.disabled} variant={item.danger ? 'destructive' : 'default'} onClick={item.onClick}>{item.label}</DropdownMenuItem>)}
+        {reason && <MenuReason id={reasonId}>{reason}</MenuReason>}
       </DropdownMenuContent>
     </DropdownMenu>
-  </span>
-);
+  </span>;
+};
 
 /**
  * What the cells read live. The data grid draws a cell renderer as a component, so a renderer that closed
@@ -234,11 +241,13 @@ interface GridLive {
   onSelect: (ids: Set<string>) => void;
   rowLabel?: (task: ProjectTabTask) => string;
   rowMenu: (task: ProjectTabTask) => TaskRowMenuItem[];
+  rowMenuReason?: (task: ProjectTabTask) => string | undefined;
   cellsByKey: ReadonlyMap<string, TaskColumn['cell']>;
   /** On a phone: the cells of the other columns, drawn on a second line under the name. */
   phoneDetail: TaskColumn['cell'][];
   /** Where a task's name starts inside its cell on a phone (its tree level), so the second line lines up under it. */
   phoneIndent: (task: ProjectTabTask) => number;
+  rollups: Map<string, TaskRollup>;
   selectAllLabel: string;
   rowActionsLabel: string;
   /** A phone drags from a long press on the name cell, so that cell carries the drag handle. */
@@ -277,13 +286,15 @@ const SelectCell: React.FC<CellContext<DataGridFeatures, GridRow, unknown>> = ({
 };
 
 const TaskCell: React.FC<CellContext<DataGridFeatures, GridRow, unknown>> = ({ row, column }) => {
-  const { cellsByKey, phoneDetail, phoneIndent, pressToDrag } = useGridLive();
+  const { cellsByKey, phoneDetail, phoneIndent, rollups, pressToDrag } = useGridLive();
   if (row.original.kind !== 'task') return null;
   const { task } = row.original;
   const own = cellsByKey.get(column.id)?.(task);
   if (!phoneDetail.length || column.id !== 'name') return <>{own}</>;
-  const stack = <TaskRowStack name={own} indent={phoneIndent(task)}>
+  const days = planOfRow(task, rollups.get(task.id))?.varianceDays;
+  const stack = <TaskRowStack name={own} note={days != null && <VarianceLabel days={days} />} indent={phoneIndent(task)}>
     {phoneDetail.map((cell, i) => <React.Fragment key={i}>{cell(task)}</React.Fragment>)}
+    <PhoneSchedule task={task} rollup={rollups.get(task.id)} />
   </TaskRowStack>;
   return pressToDrag ? <RowPressHandle taskId={task.id}>{stack}</RowPressHandle> : stack;
 };
@@ -292,10 +303,10 @@ const GripCell: React.FC<CellContext<DataGridFeatures, GridRow, unknown>> = ({ r
   row.original.kind === 'task' ? <DragGrip taskId={row.original.task.id} /> : null;
 
 const ActionsCell: React.FC<CellContext<DataGridFeatures, GridRow, unknown>> = ({ row }) => {
-  const { rowMenu, rowActionsLabel } = useGridLive();
+  const { rowMenu, rowMenuReason, rowActionsLabel } = useGridLive();
   if (row.original.kind !== 'task') return null;
   const items = rowMenu(row.original.task);
-  return items.length ? <RowActions items={items} label={rowActionsLabel} /> : null;
+  return items.length ? <RowActions items={items} label={rowActionsLabel} reason={rowMenuReason?.(row.original.task)} /> : null;
 };
 
 const MilestoneGroupedList: React.FC<MilestoneGroupedListProps> = ({
@@ -310,6 +321,7 @@ const MilestoneGroupedList: React.FC<MilestoneGroupedListProps> = ({
   buildColumns,
   canCreate,
   rowMenu,
+  rowMenuReason,
   hashTaskId,
   selection,
   onAddTask,
@@ -559,6 +571,7 @@ const MilestoneGroupedList: React.FC<MilestoneGroupedListProps> = ({
     onSelect,
     rowLabel,
     rowMenu,
+    rowMenuReason,
     cellsByKey: new Map(shownColumns.map((c) => [c.sortKey ?? c.key, c.cell])),
     phoneDetail,
     // Mirrors the name cell (TaskList): 20px a level, plus the fold toggle or its spacer (24px - 4px + 6px gap).
@@ -566,10 +579,11 @@ const MilestoneGroupedList: React.FC<MilestoneGroupedListProps> = ({
       const depth = outline.depths.get(task.id) ?? 0;
       return depth * 20 + (rollups.has(task.id) || depth > 0 ? 26 : 0);
     },
+    rollups,
     selectAllLabel: t('projectDetail.tasks.selectAll', 'Select all tasks'),
     rowActionsLabel: t('table.rowActions', 'Row actions'),
     pressToDrag: !!reorder && phone,
-  }), [onSelect, outline.depths, phone, phoneDetail, reorder, rollups, rowLabel, rowMenu, rows, selectedIds, shownColumns, t]);
+  }), [onSelect, outline.depths, phone, phoneDetail, reorder, rollups, rowLabel, rowMenu, rowMenuReason, rows, selectedIds, shownColumns, t]);
   // The column structure only: headers and sizes. Every cell reads its live state from GridLiveContext.
   const columnShape = shownColumns.map((c) => `${c.sortKey ?? c.key}:${c.header}:${c.size ?? ''}:${c.kind ?? ''}:${c.sortValue ? 1 : 0}`).join('|');
   const showGrip = !!reorder && !phone;

@@ -20,6 +20,7 @@ import { useWorkOrder } from '@/src/hooks/useWorkOrderRecord';
 import { useOrgToday } from '@/src/hooks/useOrgToday';
 import { useSafetyDay, useSafetyList, useSafetyMutations, useSafetyRoster, useSafetyWorkOrderDays, useStartSafetyDay, type StartSafetyDay } from '@/src/hooks/useSafetyDays';
 import { classifyMutationError, joinSentences } from '@/src/lib/classifyMutationError';
+import { useRefusalLine } from '@/src/lib/refusals';
 import { formatDay } from '@/src/lib/format';
 import { SAFETY_PART_LABEL } from '@/src/lib/safetyDay';
 import { deriveSafetyDayStatus, lockReadiness } from '@/src/lib/safetyDay';
@@ -125,6 +126,7 @@ const SafetyDayRecord: React.FC<SafetyDayRecordProps> = ({ detail, start, loaded
   const attendance = useAttendanceDay(day.work_order_id, day.work_date);
   const serverDay = useSafetyWorkOrderDays(day.work_order_id, day.work_date, day.work_date, true);
   const m = useSafetyMutations();
+  const refusal = useRefusalLine();
   const [correcting, setCorrecting] = useState(false);
   const [dialogError, setDialogError] = useState<string | null>(null);
   const [locking, setLocking] = useState(false);
@@ -151,21 +153,13 @@ const SafetyDayRecord: React.FC<SafetyDayRecordProps> = ({ detail, start, loaded
     talks: detail.talks.map((x) => ({ photoCount: x.photos.length })),
     checklist: detail.checklist.map((c) => ({ answer: c.answer })),
   });
-  // The database's refusals, in the reader's language (never the raw sentence).
-  const lockRefusal = (err: unknown): string => {
-    const msg = err instanceof Error ? err.message : '';
-    if (/needs a note/.test(msg)) return t('lock.errNote', 'A checklist item answered No needs a note. Write the note, then lock again.');
-    if (/already locked/.test(msg)) return t('lock.errLocked', 'This day is already locked. Reload the page.');
-    const { headline, detail: d } = classifyMutationError(err);
-    return d ? joinSentences(headline, d) : headline;
-  };
   const submit = async () => {
     setLockError(null);
     try {
       await m.submitDay.mutateAsync(day.id);
       setLocking(false);
       toast(t('toast.submitted', 'Safety day submitted and locked'), undefined, 'success');
-    } catch (err) { setLockError(lockRefusal(err)); }
+    } catch (err) { setLockError(refusal(err)); }
   };
   const correct = async (reason: string) => {
     setDialogError(null);

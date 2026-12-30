@@ -1,4 +1,5 @@
 import { projectDisplayName } from '@/src/lib/projectDisplayName';
+import { compareText } from '@/src/lib/sortOrder';
 import { fetchAllPages, fetchAllPagesParallel, mapBounded } from '@/src/lib/pagedRead';
 import { BY_IDS_CHUNK } from './limits';
 import { supabase } from '@/src/lib/supabase/client';
@@ -12,7 +13,9 @@ export type TaskStatus = Enums<'task_status'>;
 export type TaskPriority = Enums<'task_priority'>;
 export type TaskDependencyRow = Tables<'task_dependencies'>;
 
-type FullReadOnlyColumns = 'crew_tool_report_id' | 'section_id' | 'source_updated_at' | 'sort_order' | 'expiry_document_id' | 'work_order_check';
+/** #1574: optional in the tab's shape: the timeline and the record read them, the other lists do not. */
+type BaselineColumns = 'baseline_start' | 'baseline_end' | 'baseline_set_at' | 'baseline_set_by' | 'percent_complete';
+type FullReadOnlyColumns = 'crew_tool_report_id' | 'section_id' | 'source_updated_at' | 'sort_order' | 'expiry_document_id' | 'work_order_check' | BaselineColumns;
 
 /** The project tab shares task components with full reads but omits three source fields. */
 export type ProjectTabTask = Omit<TaskRow, FullReadOnlyColumns> & {
@@ -20,6 +23,13 @@ export type ProjectTabTask = Omit<TaskRow, FullReadOnlyColumns> & {
   sort_order?: number | null;
   /** #3847: the task is a check before its work order is issued. */
   work_order_check?: boolean;
+  /** #1574: the planned dates, saved for a whole project by setProjectBaseline. */
+  baseline_start?: string | null;
+  baseline_end?: string | null;
+  baseline_set_at?: string | null;
+  baseline_author?: { full_name: string } | null;
+  /** #1574: 0 to 100, typed by a person. Null = none typed. */
+  percent_complete?: number | null;
   assignee: { id: string; full_name: string } | null;
   task_group?: Pick<Tables<'task_groups'>, 'milestone_id' | 'archived_at'> | null;
   /** The task_dependencies rows where this task depends on another (task_id = this row). */
@@ -99,6 +109,8 @@ export interface TaskPatch {
   work_order_check?: boolean;
   /** #2531: require / stop requiring proof of completion. Never changes the task's status. */
   proof_required?: boolean;
+  /** #1574: 0 to 100; null clears it. The database sets 100 with Done and refuses one on a task with subtasks. */
+  percent_complete?: number | null;
   /** #2587: set / change / clear (null) the record link. The close columns are never client-writable. */
   procurement_id?: string | null;
   expense_claim_id?: string | null;
@@ -263,8 +275,6 @@ type CompactCalendar = {
   people: [id: string, full_name: string][];
   phases: [id: string, name: string][];
 };
-
-const compareText = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);
 
 /**
  * Live, unarchived tasks due in `[from, to)` (YYYY-MM-DD) for the calendar views. ONE query for the
@@ -529,6 +539,20 @@ export async function moveTaskBranch(id: string, patch: Pick<TaskPatch, 'parent_
   if (error) throwWrite(error);
 }
 
+/** #1574: saves the current dates of every dated task of the project as its plan, in one call. Returns how many. */
+export async function setProjectBaseline(projectId: string): Promise<number> {
+  const { data, error } = await supabase.rpc('set_project_baseline', { p_project: projectId });
+  if (error) throwWrite(error);
+  return data ?? 0;
+}
+
+/** #1574: removes the plan from every task of the project. The tasks and their dates stay. */
+export async function clearProjectBaseline(projectId: string): Promise<number> {
+  const { data, error } = await supabase.rpc('clear_project_baseline', { p_project: projectId });
+  if (error) throwWrite(error);
+  return data ?? 0;
+}
+
 /** QA PMO-009: the manual order of a project's tasks, written in one all-or-nothing request. */
 export async function reorderTasks(ids: string[]): Promise<void> {
   const { error } = await supabase.rpc('reorder_tasks', { p_ids: ids });
@@ -556,6 +580,7 @@ export async function updateTask(id: string, patch: TaskPatch, projectId?: strin
   if (patch.work_order_id !== undefined) next.work_order_id = patch.work_order_id; // null clears (#2531)
   if (patch.work_order_check !== undefined) next.work_order_check = patch.work_order_check; // #3847
   if (patch.proof_required !== undefined) next.proof_required = patch.proof_required; // #2531
+  if (patch.percent_complete !== undefined) next.percent_complete = patch.percent_complete; // #1574: null clears
   if (patch.procurement_id !== undefined) next.procurement_id = patch.procurement_id; // null clears (#2587)
   if (patch.expense_claim_id !== undefined) next.expense_claim_id = patch.expense_claim_id;
   if (patch.material_request_id !== undefined) next.material_request_id = patch.material_request_id;
@@ -720,29 +745,130 @@ export async function listMyTasks(userId: string, client: typeof supabase = supa
     .order('created_at', { ascending: true })
     .order('id', { ascending: true })
     .range(from, to), signal);
-  // Map the joined `project` shape onto `project_name`.
-  return ((data ?? []) as Array<{
-    id: string;
-    name: string;
-    status: string;
-    proof_required?: boolean;
-    assignee_id: string | null;
-    project_id: string | null;
-    meeting_id: string | null;
-    work_order_id: string | null;
-    work_order: { wo_number: string | null; title: string } | null;
-    start_date: string | null;
-    end_date: string | null;
-    priority: TaskPriority | null;
-    archived_at: string | null;
-    procurement_id?: string | null;
-    expense_claim_id?: string | null;
-    material_request_id?: string | null;
-    expiry_document_id?: string | null;
-    closed_by_record_type?: string | null;
-    closed_by_record_status?: string | null;
-    project: { name: string; short_name?: string | null } | null;
-  }>).map((t) => ({
+  return ((data ?? []) as MyTaskRow[]).map(toMyTask);
+}
+
+/** One page of My Tasks, with the figures and filter choices the page shows around it. */
+export interface MyTasksPage {
+  /** Tasks that match the queue, the filters and the search. */
+  total: number;
+  /** Overdue tasks among the ones that match. */
+  late: number;
+  /** Every task of the person, and how many are open and done, whatever the filters. */
+  all: number;
+  open: number;
+  done: number;
+  /** The filter choices, from every task of the person. */
+  projects: Array<{ id: string; name: string }>;
+  workOrders: Array<{ id: string; name: string }>;
+  /** This page's projects, the one with the most overdue task first (null = tasks without a project). */
+  projectOrder: Array<string | null>;
+  rows: MyTask[];
+}
+export interface MyTasksPageInput {
+  queue: 'open' | 'overdue' | 'completed';
+  status?: TaskStatus;
+  priority?: TaskPriority;
+  /** A work order id, or 'none' for tasks without one. */
+  workOrder?: string;
+  /** A project that none of the person's tasks belong to (a stale link) gives every project. */
+  project?: string;
+  /** Open tasks due on or before this day. */
+  dueBy?: string;
+  search?: string;
+  /** The organisation's day, which decides what is overdue. */
+  today: string;
+  page: number;
+  pageSize: number;
+}
+
+/** One page of the signed-in person's own tasks, filtered, searched, ordered and counted by the database (3173). */
+export async function listMyTasksPage(input: MyTasksPageInput, client: typeof supabase = supabase): Promise<MyTasksPage> {
+  const { data, error } = await client.rpc('my_tasks_page', {
+    p_queue: input.queue,
+    p_status: input.status,
+    p_priority: input.priority,
+    p_work_order: input.workOrder,
+    p_project: input.project,
+    p_due_by: input.dueBy,
+    p_search: input.search || undefined,
+    p_today: input.today,
+    p_page: input.page,
+    p_size: input.pageSize,
+  });
+  if (error) throw toAppError(error);
+  const page = data as {
+    total: number; late: number; all: number; open: number; done: number; project_order: Array<string | null>; rows: MyTaskRow[];
+    projects: Array<{ id: string; name: string; short_name: string | null }>;
+    work_orders: Array<{ id: string; wo_number: string | null; title: string }>;
+  } | null;
+  if (!page || !Array.isArray(page.rows)) throw new AppError('The task list was not readable');
+  return {
+    total: page.total, late: page.late, all: page.all, open: page.open, done: page.done,
+    projects: page.projects.map((project) => ({ id: project.id, name: projectDisplayName(project) })),
+    workOrders: page.work_orders.map((order) => ({ id: order.id, name: workOrderLabel(order) })),
+    projectOrder: page.project_order,
+    rows: page.rows.map(toMyTask),
+  };
+}
+
+/** A task as a home draws it: its name, its project and when it is due. */
+export type HomeTask = Pick<MyTask, 'id' | 'name' | 'project_id' | 'project_name' | 'end_date'>;
+/** What the homes show of the tasks: exact counts, and only the rows they draw. */
+export interface HomeTasks {
+  /** The organisation's day the counts are for. */
+  today: string;
+  /** The person's own open tasks that are late, and the ones due today. */
+  late: number;
+  dueToday: number;
+  /** The first late tasks, then the ones due this week. */
+  rows: HomeTask[];
+  /** The first open tasks by due date, for a week with nothing late or due. */
+  next: HomeTask[];
+  /** Late tasks of each project the person manages, by project id. A project without late tasks is not in it. */
+  lateByProject: Record<string, number>;
+}
+
+/** The one task read of a home, bounded however long the history is (3180). It shares its rules with My Tasks. */
+export async function getMyHomeTasks(client: typeof supabase = supabase): Promise<HomeTasks> {
+  const { data, error } = await client.rpc('my_home_tasks');
+  if (error) throw toAppError(error);
+  type Row = Omit<HomeTask, 'project_name'> & { project: { name: string; short_name: string | null } | null };
+  const home = data as { today: string; late: number; due_today: number; rows: Row[]; next: Row[]; projects: Record<string, number> } | null;
+  if (!home || !Array.isArray(home.rows) || !Array.isArray(home.next)) throw new AppError('The home tasks were not readable');
+  const toHomeTask = ({ project, ...task }: Row): HomeTask => ({ ...task, project_name: project ? projectDisplayName(project) : null });
+  return { today: home.today, late: home.late, dueToday: home.due_today, rows: home.rows.map(toHomeTask), next: home.next.map(toHomeTask), lateByProject: home.projects };
+}
+
+/** A My Tasks row as the database hands it over, by the full read or by the page read. */
+interface MyTaskRow {
+  id: string;
+  name: string;
+  status: string;
+  proof_required?: boolean;
+  assignee_id: string | null;
+  project_id: string | null;
+  meeting_id: string | null;
+  work_order_id: string | null;
+  work_order: { wo_number: string | null; title: string } | null;
+  start_date: string | null;
+  end_date: string | null;
+  priority: TaskPriority | null;
+  archived_at: string | null;
+  procurement_id?: string | null;
+  expense_claim_id?: string | null;
+  material_request_id?: string | null;
+  expiry_document_id?: string | null;
+  closed_by_record_type?: string | null;
+  closed_by_record_status?: string | null;
+  project: { name: string; short_name?: string | null } | null;
+}
+
+const workOrderLabel = (order: { wo_number: string | null; title: string }) => (order.wo_number ? `${order.wo_number} · ${order.title}` : order.title);
+
+/** Map the joined `project` shape onto `project_name`. */
+function toMyTask(t: MyTaskRow): MyTask {
+  return {
     id: t.id,
     name: t.name,
     status: t.status as TaskStatus,
@@ -751,7 +877,7 @@ export async function listMyTasks(userId: string, client: typeof supabase = supa
     project_id: t.project_id,
     meeting_id: t.meeting_id,
     work_order_id: t.work_order_id,
-    work_order_name: t.work_order ? (t.work_order.wo_number ? `${t.work_order.wo_number} · ${t.work_order.title}` : t.work_order.title) : null,
+    work_order_name: t.work_order ? workOrderLabel(t.work_order) : null,
     // ⚑ NOT `?? '—'`. A project-less task has no project NAME either, and collapsing that to a dash
     // would make it indistinguishable from a project whose name failed to load — the UI needs to
     // tell them apart to decide between a link and a plain heading (FR-FCT-041).
@@ -767,7 +893,7 @@ export async function listMyTasks(userId: string, client: typeof supabase = supa
     expiry_document_id: t.expiry_document_id ?? null,
     closed_by_record_type: t.closed_by_record_type ?? null,
     closed_by_record_status: t.closed_by_record_status ?? null,
-  }));
+  };
 }
 
 // ── #2587: tasks that follow a linked record ─────────────────────────────────────────────────────────────────

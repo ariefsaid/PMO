@@ -110,6 +110,15 @@ describe('HeadCountSection', () => {
     await waitFor(() => expect(h.approve).toHaveBeenCalledWith('l1'));
   });
 
+  it('#2745 an approval refused because the approver entered the line says so', async () => {
+    h.role = 'Admin'; h.uid = 'admin1'; h.day.data = [line()];
+    h.approve.mockRejectedValue(new AppError('HC_SOD: reworded', '42501'));
+    const user = userEvent.setup();
+    renderIt();
+    await user.click(screen.getByRole('button', { name: 'Approve' }));
+    expect(await screen.findByText('You entered this head count, so someone else approves it.')).toBeInTheDocument();
+  });
+
   it('AC-HC-011 an approved line is final: no approve, no clear', () => {
     h.uid = 'admin2'; h.role = 'Admin';
     h.day = { ...h.day, data: [line({ approvedAt: '2026-11-18T10:00:00Z' })] };

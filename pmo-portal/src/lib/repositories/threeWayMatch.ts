@@ -4,7 +4,7 @@
  * Standalone module (same shape as `workOrderCosts.ts`): imported directly by its consumers. Errors keep their code via `wrap`.
  */
 import {
-  approveBillMatchException, getBillMatch, getPayablesBillHold, getRecordedMatchLines, getThreeWayMatchHeldCount, getThreeWayMatchSettings,
+  approveBillMatchException, getBillMatch, getPayablesBillHold, getPurchaseBillMatches, getRecordedMatchLines, getThreeWayMatchHeldCount, getThreeWayMatchSettings,
   listOrderedItems, recordBillMatchLines, recordReceiptMatchLines, setThreeWayMatchSettings, setThreeWayMatchSettingsGuarded,
 } from '@/src/lib/db/threeWayMatch';
 import type { BillMatch, BillMatchLine, BillMatchLineReason, BillMatchReason, BillMatchStatus, MatchLineInput, OrderedItem, ThreeWayMatchSettings, GuardedThreeWayMatchSettingsWrite } from '@/src/lib/db/threeWayMatch';
@@ -14,6 +14,7 @@ export type { BillMatch, BillMatchLine, BillMatchLineReason, BillMatchReason, Bi
 
 export const threeWayMatchRepository = {
   billMatch: (invoiceId: string): Promise<BillMatch> => wrap(() => getBillMatch(invoiceId)),
+  purchaseBillMatches: (procurementId: string): Promise<Map<string, BillMatch>> => wrap(() => getPurchaseBillMatches(procurementId)),
   approveException: (invoiceId: string, reason: string): Promise<BillMatch> => wrap(() => approveBillMatchException(invoiceId, reason)),
   settings: (): Promise<ThreeWayMatchSettings | null> => wrap(() => getThreeWayMatchSettings()),
   saveSettings: (input: { enabled: boolean; quantityTolerancePct: number; amountTolerancePct: number }): Promise<ThreeWayMatchSettings> => wrap(() => setThreeWayMatchSettings(input)),

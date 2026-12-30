@@ -43,6 +43,8 @@ const CrewsPage: React.FC = () => {
   // or an ineligible role still falls back to it.
   const targetRetry = lookupRecovery(target);
   const rateWaiting = values.view === 'rate' && maySeeRate && target.data === undefined && (target.isPending || target.isError);
+  // A target that could not be read is not "no target": the tab stays, and opening it names the failure and offers Retry (#3546).
+  const rateShown = rateOffered || rateWaiting || (maySeeRate && target.data === undefined && targetRetry.visible);
   const view: View = rateWaiting ? 'rate' : values.view === 'roster' || values.view === 'attendance' || values.view === 'tools' || values.view === 'manpower' || (values.view === 'rate' && rateOffered)
     ? values.view as View
     : 'crews';
@@ -54,7 +56,7 @@ const CrewsPage: React.FC = () => {
     { value: 'attendance' as View, label: t('crews:tabs.attendance', 'Attendance') },
     { value: 'tools' as View, label: t('crews:tabs.tools', 'Tools') },
     { value: 'manpower' as View, label: t('crews:tabs.manpower', 'Manpower') },
-    ...(rateOffered ? [{ value: 'rate' as View, label: t('crews:tabs.rate', 'Attendance rate') }] : []),
+    ...(rateShown ? [{ value: 'rate' as View, label: t('crews:tabs.rate', 'Attendance rate') }] : []),
   ];
   return (
     <ListPage forceFrame bodyInset={view !== 'crews'}

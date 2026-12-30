@@ -1,4 +1,4 @@
-import React, { useContext, useEffect, useState } from 'react';
+import React, { useContext } from 'react';
 import { useTranslation } from 'react-i18next';
 import { cn } from '@/src/lib/ui/cn';
 import { Icon } from '@/src/components/blocks/Icon';
@@ -39,44 +39,10 @@ interface BreadcrumbProps {
 }
 
 /** Wayfinding links remain visible and truncate within the header at every width.
- * Below the rail breakpoint, a page with its own title bounds the current crumb. */
-/** The width at or below which the phone layout applies (matches the `max-[1100px]` classes below). */
-const NARROW_QUERY = '(max-width: 1100px)';
-
-/** True while the page body carries its own visible h1 (the phone top bar then stays empty).
- * Only the narrow layout uses the answer, so the page is watched only while that layout is active. */
-const usePageHasTitle = (): boolean => {
-  const [has, setHas] = useState(false);
-  useEffect(() => {
-    if (typeof document === 'undefined') return undefined;
-    const main = document.querySelector('main, #main-content, [role="main"]');
-    if (!main) return undefined;
-    const query = typeof window.matchMedia === 'function' ? window.matchMedia(NARROW_QUERY) : null;
-    let observer: MutationObserver | null = null;
-    const check = () => setHas(Boolean(main.querySelector('h1')));
-    const sync = () => {
-      observer?.disconnect();
-      observer = null;
-      if (query && !query.matches) return;
-      check();
-      if (typeof MutationObserver !== 'undefined') {
-        observer = new MutationObserver(check);
-        observer.observe(main, { childList: true, subtree: true });
-      }
-    };
-    sync();
-    query?.addEventListener('change', sync);
-    return () => {
-      query?.removeEventListener('change', sync);
-      observer?.disconnect();
-    };
-  }, []);
-  return has;
-};
-
+ * Below the rail breakpoint, a page with its own title bounds the current crumb. The stylesheet
+ * reads that title, so a late one counts without a script that watches the page (#2974). */
 export const Breadcrumb: React.FC<BreadcrumbProps> = ({ parts, className }) => {
   const { t } = useTranslation();
-  const pageHasTitle = usePageHasTitle();
   // The signed-in role (never a preview role): it decides which pages actually open.
   const realRole = useContext(AuthContext)?.role ?? null;
   // A parent crumb is a doorway only when this person can open it: a project manager on an invoice
@@ -123,20 +89,23 @@ export const Breadcrumb: React.FC<BreadcrumbProps> = ({ parts, className }) => {
         // On a record page a phone shows only the last level: the back link under the bar names the parent. A form or list
         // route (its last crumb is a fixed route label) keeps its parent crumb, since it has no such back link.
         const onlyLastOnPhone = !visibleParts[visibleParts.length - 1].i18nKey;
+        // A create screen has its own back link below 1100px, the same breakpoint as `BackBar phoneOnly` (#2447).
+        // Important: the phone rules of `.route-labels` set the display of a link outside the utility layer.
+        const pageHasBack = 'max-[1100px]:[body:has([data-page-back])_&]:hidden!';
         const parentTruncation = i > 0 ? cn('min-w-0 truncate max-w-[10rem]', onlyLastOnPhone && 'max-sm:hidden') : cn('min-w-0 max-w-[6rem] truncate', onlyLastOnPhone && 'max-sm:hidden');
         return (
           <React.Fragment key={i}>
             {i > 0 && (
-              // The parent remains a visible way back at phone widths.
+              // The parent remains a visible way back at phone widths, unless the page has a back link.
               <span
                 aria-hidden
-                className={cn("shrink-0 opacity-50 [&_svg]:size-3.5", onlyLastOnPhone && "max-sm:hidden")}
+                className={cn("shrink-0 opacity-50 [&_svg]:size-3.5", onlyLastOnPhone && "max-sm:hidden", pageHasBack)}
               >
                 <Icon name="chev" />
               </span>
             )}
             {!last && (part.onClick || part.href) && !canOpen(part.href) ? (
-              <span data-testid={part.testId} title={part.title ?? label} className={cn(parentTruncation, 'text-muted-foreground')}>
+              <span data-testid={part.testId} title={part.title ?? label} className={cn(parentTruncation, pageHasBack, 'text-muted-foreground')}>
                 {label}
               </span>
             ) : last || (!part.onClick && !part.href) ? (
@@ -147,7 +116,7 @@ export const Breadcrumb: React.FC<BreadcrumbProps> = ({ parts, className }) => {
                 className={cn(
                   'min-w-0 truncate font-semibold text-foreground',
                   visibleParts.length > 2 && 'min-[1101px]:min-w-[4rem] min-[1101px]:flex-1 min-[1101px]:max-w-[18rem]',
-                  pageHasTitle && 'max-[1100px]:max-w-[12rem]',
+                  'max-[1100px]:[body:has(main_h1)_&]:max-w-[12rem]',
                 )}
               >
                 {label}
@@ -177,7 +146,7 @@ export const Breadcrumb: React.FC<BreadcrumbProps> = ({ parts, className }) => {
                   }}
                   aria-label={part.ariaLabel}
                   title={part.title ?? label}
-                  className={cn(parentTruncation, 'py-1 text-muted-foreground hover:text-foreground')}
+                  className={cn(parentTruncation, pageHasBack, 'py-1 text-muted-foreground hover:text-foreground')}
                 >
                   {label}
                 </a>
@@ -188,7 +157,7 @@ export const Breadcrumb: React.FC<BreadcrumbProps> = ({ parts, className }) => {
                   onClick={part.onClick}
                   aria-label={part.ariaLabel}
                   title={part.title ?? label}
-                  className={cn(parentTruncation, 'py-1 text-muted-foreground hover:text-foreground')}
+                  className={cn(parentTruncation, pageHasBack, 'py-1 text-muted-foreground hover:text-foreground')}
                 >
                   {label}
                 </button>

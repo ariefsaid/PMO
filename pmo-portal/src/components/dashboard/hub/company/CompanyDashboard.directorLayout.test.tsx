@@ -29,6 +29,7 @@ const h = vi.hoisted(() => ({
   role: 'Executive' as 'Executive' | 'Admin' | 'Finance',
   managementViews: false,
   margin: true,
+  dashboardError: false,
 }));
 
 vi.mock('@/src/hooks/useWorkInHand', () => ({
@@ -73,7 +74,7 @@ vi.mock('@/src/components/dashboard/restructure/useCompanyFigures', () => ({
     trendInvoicedByMonth: [],
     figureStatus: () => ({ pending: false, error: false, retry: vi.fn() }),
     dashboardPending: false,
-    dashboardError: false,
+    dashboardError: h.dashboardError,
     periodPending: false,
     periodError: false,
     todayPending: false,
@@ -104,7 +105,7 @@ vi.mock('@/src/components/dashboard/restructure/useCompanyFigures', () => ({
 vi.mock('@/src/components/dashboard/restructure/useNeedsYou', () => ({
   useNeedsYou: () => ({ items: [], approvals: [], overdueInvoices: 0, approvalsPending: false, approvalsError: false, isPending: false, isError: false, refetch: vi.fn(), ...h.needs }),
 }));
-vi.mock('@/src/hooks/useMyTasks', () => ({ useMyTasks: () => ({ data: [], isPending: false, isError: false, fetchStatus: 'idle', refetch: vi.fn() }) }));
+vi.mock('@/src/hooks/useMyTasks', async () => { const { mockHomeTasks } = await import('@/src/test/homeTasks'); return { useHomeTasks: () => mockHomeTasks({ data: [], isPending: false, isError: false, fetchStatus: 'idle', refetch: vi.fn() }, '2026-10-27') }; });
 vi.mock('@/src/hooks/useOrgToday', () => ({ useOrgToday: () => '2026-11-22' }));
 
 vi.mock('@/src/components/dashboard/restructure/usePeriod', () => ({
@@ -202,6 +203,7 @@ beforeEach(() => {
   h.needs = {};
   h.managementViews = false;
   h.margin = true;
+  h.dashboardError = false;
 });
 
 const classOf = (node: HTMLElement) => node.className;
@@ -239,6 +241,26 @@ describe('director dashboard, desktop order (AC-1, AC-2)', () => {
     renderDashboard('Executive');
     const queue = screen.getByTestId('waits-on-you');
     expect(within(queue).getByRole('link', { name: /All 1 approvals/ })).toHaveAttribute('href', '/approvals');
+  });
+});
+
+describe('#2431 a failed Project health ends level with the queue beside it', () => {
+  const failedBody = async () => {
+    h.dashboardError = true;
+    renderDashboard('Executive');
+    return within(await screen.findByTestId('project-health', {}, { timeout: 15_000 })).getByRole('alert');
+  };
+
+  it('keeps its loaded height beside a loaded queue', async () => {
+    h.needs = { items: [followUp], approvals: [approval(1)], availableApprovals: [approval(1)] };
+    expect(await failedBody()).toHaveClass('min-h-[480px]');
+    expect(screen.getByTestId('health-waits-row')).toHaveClass('items-start');
+  });
+
+  it('takes its own short height when the queue failed too, and the two cards end together', async () => {
+    h.needs = { approvals: undefined, approvalsError: true, isError: true };
+    expect((await failedBody()).className).not.toContain('min-h-');
+    expect(screen.getByTestId('health-waits-row')).toHaveClass('items-stretch');
   });
 });
 

@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { MemoryRouter, Route, Routes, useLocation } from 'react-router';
+import { Link, MemoryRouter, Route, Routes, useLocation } from 'react-router';
 import { FinanceI18nTestProvider } from '@/test/financeI18nTestProvider';
 import { financeTestI18n } from '@/test/financeI18nTestInstance';
 import { renderWithQueryClient as render } from '@/test/renderWithQueryClient';
@@ -56,7 +56,7 @@ vi.mock('@/src/hooks/useOrgCurrency', () => ({
 vi.mock('@/src/auth/usePermission', () => ({
   usePermission: () => (action: string) => h.role !== 'Executive' || action === 'view',
 }));
-vi.mock('@/pages/SalesInvoices', () => ({ default: () => { listMounts(); return null; } }));
+vi.mock('@/pages/SalesInvoices', () => ({ default: () => { listMounts(); return <div data-testid="invoice-list" />; } }));
 vi.mock('@/pages/IncomingPayments', () => ({ default: () => null }));
 
 import ReceivablesPage from '../finance/ReceivablesPage';
@@ -506,6 +506,21 @@ describe('Receivables page', () => {
     const paymentHeaderActions = screen.getByTestId('receivables-header-new-invoice').parentElement!;
     expect(paymentHeaderActions).toContainElement(screen.getByRole('button', { name: /New invoice/i }));
     expect(paymentHeaderActions).toContainElement(screen.getByRole('button', { name: 'Receive payment' }));
+  });
+
+  it('#2480 keeps the list, and the new invoice form in it, when the list removes `create` before its rows arrive', async () => {
+    h.receivablesPending = true;
+    render(
+      <FinanceI18nTestProvider><AfterFirstDataContext.Provider value={false}>
+        <MemoryRouter initialEntries={['/finance/receivables/invoices?create=1']}>
+          <Routes><Route path="/finance/receivables/:section?" element={<ReceivablesPage />} /></Routes>
+          <Link to="/finance/receivables/invoices">form opened</Link>
+        </MemoryRouter>
+      </AfterFirstDataContext.Provider></FinanceI18nTestProvider>,
+    );
+    const list = screen.getByTestId('invoice-list');
+    await userEvent.click(screen.getByRole('link', { name: 'form opened' }));
+    expect(screen.getByTestId('invoice-list')).toBe(list);
   });
 
   it('hides New invoice for an Executive', () => {

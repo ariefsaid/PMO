@@ -8,10 +8,10 @@ import { MemoryRouter, Route, Routes, useLocation } from 'react-router';
 import { ToastProvider } from '@/src/components/blocks/Toast';
 
 const h = vi.hoisted(() => ({
-  client: { lines: [], events: [], pickups: [] } as unknown, data: [] as unknown[], isLoading: false, isError: false, ownership: 'pmo', synced: true, wo: false,
+  client: { lines: [], events: [], pickups: [] } as unknown, data: [] as unknown[], isLoading: false, isError: false, ownership: 'pmo', synced: true, wo: false, woQuery: null as unknown,
   movements: null as unknown, sources: [] as unknown[], clientPending: false, keeper: true, mayCreate: true, viewOnly: false, create: vi.fn(),
 }));
-vi.mock('@/src/hooks/useOrgSwitch', () => ({ useOrgSwitch: () => ({ data: h.wo }), useModuleOn: () => false }));
+vi.mock('@/src/hooks/useOrgSwitch', () => ({ useOrgSwitch: () => h.woQuery ?? { data: h.wo }, useModuleOn: () => false }));
 vi.mock('@/src/auth/usePermission', () => ({ usePermission: () => () => h.mayCreate }));
 vi.mock('@/src/auth/impersonation', () => ({ useEffectiveRole: () => ({ realRole: 'Engineer', effectiveRole: h.viewOnly ? 'Admin' : 'Engineer' }) }));
 vi.mock('@/src/hooks/useStock', async (importOriginal) => {
@@ -62,6 +62,14 @@ describe('WorkOrderStockBalance', () => {
     expect(screen.getByText(/ST-1/)).toBeVisible();
     expect(screen.getByText(/SI-2/)).toBeVisible();
     expect(within(screen.getByRole('table', { name: 'siteWork.balance.title' })).getByText('2')).toBeVisible();
+  });
+  it('#3866 names the transfer and its request under the document, and nothing for a document without one', async () => {
+    h.data = [row()]; h.movements = { data: [{ id: 'a', occurredOn: '2026-11-20', kind: 'transfer', quantity: '6', documentNumber: 'ST-1', transferNumber: 'TRF-0012', requestNumber: 'MR-0031' }, { id: 'b', occurredOn: '2026-11-21', kind: 'transfer', quantity: '2', documentNumber: 'ST-2' }], isPending: false, isError: false };
+    render(<WorkOrderStockBalance workOrderId="wo1" currency="IDR" />);
+    await userEvent.click(screen.getByRole('button', { name: 'siteWork.balance.activity' }));
+    await userEvent.click(screen.getByRole('button', { name: /Valve.*YARD1/ }));
+    expect(screen.getByText(/ST-1/)).toHaveTextContent('siteWork.balance.fromRequest');
+    expect(screen.getByText(/ST-2/)).not.toHaveTextContent('siteWork.balance.fromRequest');
   });
   it('shows transfer direction for both work-order halves', async () => {
     h.data = [row()]; h.movements = { data: [{ id: 'out', occurredOn: '2026-11-20', kind: 'woTransferOut', quantity: '3', documentNumber: 'RET-1' }, { id: 'in', occurredOn: '2026-11-21', kind: 'woTransferIn', quantity: '3', documentNumber: 'ISS-1' }], isPending: false, isError: false };
@@ -224,6 +232,22 @@ describe('WorkOrderStockBalance', () => {
     h.data = [row()];
     render(<WorkOrderStockBalance workOrderId="wo1" currency="IDR" />);
     expect(screen.queryByText('siteWork.balance.value')).toBeNull();
+  });
+
+  it('says the work-order transfer setting is being read, and offers Retry when that read fails', async () => {
+    h.data = [row()];
+    const refetch = vi.fn();
+    h.woQuery = { data: undefined, isPending: true, isError: false, isFetching: true, refetch };
+    const { unmount } = render(<MemoryRouter><WorkOrderStockBalance workOrderId="wo1" currency="IDR" /></MemoryRouter>);
+    expect(screen.queryByRole('link', { name: 'workOrderTransfer.entry' })).toBeNull();
+    expect(document.querySelector('[aria-busy="true"]')).not.toBeNull();
+    unmount();
+    h.woQuery = { data: undefined, isPending: false, isError: true, isFetching: false, refetch };
+    render(<MemoryRouter><WorkOrderStockBalance workOrderId="wo1" currency="IDR" /></MemoryRouter>);
+    expect(screen.getByText('workOrderTransfer.settingError')).toBeVisible();
+    await userEvent.click(screen.getByRole('button', { name: /retry/i }));
+    expect(refetch).toHaveBeenCalledTimes(1);
+    h.woQuery = null; h.data = [];
   });
 
   it('JOB-1122-6 with transfers between work orders on, the work order stock offers a visible start for the move', () => {

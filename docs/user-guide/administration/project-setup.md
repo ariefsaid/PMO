@@ -117,7 +117,7 @@ organisasi sendiri, jadi ditetapkan di satu tempat untuk semua proyek.
 
 **Administrasi → Pengaturan proyek** (di grup **Proyek dan lokasi**). Menu mencantumkan empat halaman di
 bawahnya, dikelompokkan menurut pekerjaan: **Penomoran dan daftar proyek**, **Laporan harian lapangan**,
-**Perintah kerja**, dan **Masalah**. Setiap halaman menampilkan satu kelompok.
+**Perintah kerja**, dan **Isu**. Setiap halaman menampilkan satu kelompok.
 
 Di halaman ini, perubahan tidak langsung disimpan. Bilah di bagian bawah menampilkan jumlah perubahan
 yang belum disimpan, dengan **Setel ulang** untuk membatalkannya dan **Simpan perubahan** untuk
@@ -160,7 +160,7 @@ menyimpannya. Hanya **Tahapan penjualan dan proyek** yang punya tombol **Simpan*
 
 ### Masalah
 
-1. Di **Masalah**, cari **Jenis isu**.
+1. Di **Isu**, cari **Jenis isu**.
 2. Di **Jenis isu baru**, isi nama lalu pilih **Tambah**, atau **Ubah nama** jenis yang dipilih orang
    saat mengangkat isu. Mengganti nama jenis menggantinya pada setiap isu yang memakainya;
    **Arsipkan** menyembunyikan jenis dari isu baru, dan **Pulihkan** mengembalikannya. Setelah itu pilih **Simpan perubahan**.

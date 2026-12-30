@@ -12,7 +12,7 @@ import { useKanbanMobileScroll } from '@/src/components/kanban/useKanbanMobileSc
 import { BoardDnd, DraggableCard, DroppableColumn } from '@/src/components/kanban/BoardDnd';
 import type { MoveState } from '@/src/components/kanban/useOptimisticMoves';
 import { useSalesStageLabel } from '@/src/hooks/useProjectStatusLabel';
-import { formatCurrency, formatCalendarDayInTimeZone } from '@/src/lib/format';
+import { formatCalendarDayInTimeZone, formatTableMoney } from '@/src/lib/format';
 import { getActiveLocale } from '@/src/lib/locale/activeLocale';
 import { useOrgToday } from '@/src/hooks/useOrgToday';
 import { ON_HAND_STATUSES } from '@/src/lib/db/projectTransitions';
@@ -164,7 +164,7 @@ const DealCard: React.FC<{
           <div className="flex min-w-0 flex-wrap items-baseline justify-between gap-x-2 gap-y-1">
             <div className="flex min-w-0 flex-wrap items-baseline gap-x-2 gap-y-0.5">
               <Figure className="whitespace-nowrap">
-                {formatCurrency(project.contract_value, project.currency)}
+                {formatTableMoney(project.contract_value, project.currency) ?? '—'}
               </Figure>
               {/* OD-TAX-1 §2: the basis comes from THIS deal's row (0208), never the org default.
                   It sits IMMEDIATELY after the contract value — a label whose job is to remove
@@ -226,7 +226,7 @@ const CompactDealCard: React.FC<{
           <div className="flex min-w-0 flex-wrap items-baseline justify-between gap-x-2 gap-y-1">
             <div className="flex min-w-0 flex-wrap items-baseline gap-x-2 gap-y-1">
               <Figure className="whitespace-nowrap">
-                {formatCurrency(project.contract_value, project.currency)}
+                {formatTableMoney(project.contract_value, project.currency) ?? '—'}
               </Figure>
               {!(hideExclusiveTaxBasis && project.tax_treatment === 'exclusive') && <TaxBasisLabel
                 treatment={project.tax_treatment}

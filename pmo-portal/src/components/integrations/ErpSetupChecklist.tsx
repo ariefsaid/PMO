@@ -202,7 +202,7 @@ export function ErpSetupChecklist(
   const accountLinkNotes = useAccountLinkNotes();
   const incomplete = setup.data ? getErpSetupIncompleteness(setup.data) : null;
   const fiscalYearTask = setup.data ? fiscalYearOperatorTask(setup.data) : null;
-  const hasOutstandingSetup = incomplete ? Object.values(incomplete).some(Boolean) : false;
+  const hasOutstandingSetup = (incomplete ? Object.values(incomplete).some(Boolean) : false) || fiscalYearTask !== null;
   const actionLink =
     'text-sm font-medium text-foreground underline underline-offset-4 break-words';
   return (
@@ -266,7 +266,7 @@ export function ErpSetupChecklist(
               </div>
             )}
             <ul className='divide-y divide-border text-sm'>
-              <li id='erp-setup-domains' hidden={!incomplete?.domains} className='grid gap-2 py-3 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center'>
+              <li id='erp-setup-domains' tabIndex={-1} hidden={!incomplete?.domains} className='grid gap-2 py-3 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center'>
                 <div className='min-w-0'>
                   <p className='font-medium'>
                     {t('uxs08.domainsLabel', 'Information updated from ERPNext')}
@@ -283,7 +283,7 @@ export function ErpSetupChecklist(
                   {t('uxs08.domainsAction', 'Choose information to keep updated')}
                 </Button>
               </li>
-              <li id='erp-setup-company-defaults' hidden={!incomplete?.company} className='grid gap-2 py-3 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center'>
+              <li id='erp-setup-company-defaults' tabIndex={-1} hidden={!incomplete?.company} className='grid gap-2 py-3 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center'>
                 <div>
                   <p className='font-medium'>
                     {t(
@@ -318,7 +318,7 @@ export function ErpSetupChecklist(
                   )}
                 </div>
               </li>
-              <li id='erp-setup-activity-defaults' hidden={!incomplete?.activity} className='grid gap-2 py-3 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center'>
+              <li id='erp-setup-activity-defaults' tabIndex={-1} hidden={!incomplete?.activity} className='grid gap-2 py-3 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center'>
                 <div className='min-w-0'>
                   <p className='font-medium'>
                     {t(
@@ -345,7 +345,7 @@ export function ErpSetupChecklist(
                   )}
                 </Button>
               </li>
-              <li id='erp-setup-budget-map' hidden={!incomplete?.budget && accountLinkNotes.length === 0} className='grid gap-2 py-3 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center'>
+              <li id='erp-setup-budget-map' tabIndex={-1} hidden={!incomplete?.budget && accountLinkNotes.length === 0} className='grid gap-2 py-3 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center'>
                 <div>
                   <p className='font-medium'>
                     {t('uxs08.budgetLabel', 'Budget account setup')}
@@ -371,7 +371,7 @@ export function ErpSetupChecklist(
                 </Link>
               </li>
               <ErpSendStates enabled={Boolean(orgId)} />
-              <li id='erp-setup-employee-links' hidden={!incomplete?.employees} className='grid gap-2 py-3 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center'>
+              <li id='erp-setup-employee-links' tabIndex={-1} hidden={!incomplete?.employees} className='grid gap-2 py-3 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center'>
                 <div>
                   <p className='font-medium'>
                     {t('uxs08.employeeLabel', 'Team members who record time')}
@@ -394,23 +394,23 @@ export function ErpSetupChecklist(
                 <p className='font-medium'>{t('administration:integrations.fiscalYear.label', 'Next fiscal year')}</p>
                 <p className='mt-1 break-words text-muted-foreground'>
                   {fiscalYearTask?.kind === 'missing-role'
-                    ? t('administration:integrations.fiscalYear.missingRole', 'Ask your Admin to grant the integration user Read and Create permissions on the Fiscal Year document type in ERPNext. PMO checks again on the next sync.')
+                    ? t('administration:integrations.fiscalYear.missingRole', 'Ask the platform Operator to grant the integration user Read and Create permissions on the Fiscal Year document type in ERPNext. PMO checks again on the next sync.')
                     : fiscalYearTask?.kind === 'no-current-year'
-                    ? t('administration:integrations.fiscalYear.noCurrentYear', 'Ask your Admin to add or enable a Fiscal Year covering today in ERPNext and assign it to the linked company. PMO checks again on the next sync.')
+                    ? t('administration:integrations.fiscalYear.noCurrentYear', 'Ask the platform Operator to add or enable a Fiscal Year covering today in ERPNext and assign it to the linked company. PMO checks again on the next sync.')
                     : fiscalYearTask?.kind === 'disabled-year'
-                    ? t('administration:integrations.fiscalYear.disabledYear', 'Ask your Admin to review the disabled Fiscal Year {{year}} in ERPNext and enable it only if it is the intended period. PMO checks again on the next sync.', { year: fiscalYearTask.year })
+                    ? t('administration:integrations.fiscalYear.disabledYear', 'Ask the platform Operator to review the disabled Fiscal Year {{year}} in ERPNext and enable it only if it is the intended period. PMO checks again on the next sync.', { year: fiscalYearTask.year })
                     : fiscalYearTask?.kind === 'ambiguous-overlap'
-                    ? t('administration:integrations.fiscalYear.ambiguousOverlap', 'Ask your Admin to correct Fiscal Year date ranges and company assignments in ERPNext so one enabled year applies. PMO checks again on the next sync.')
+                    ? t('administration:integrations.fiscalYear.ambiguousOverlap', 'Ask the platform Operator to correct Fiscal Year date ranges and company assignments in ERPNext so one enabled year applies. PMO checks again on the next sync.')
                     : fiscalYearTask?.kind === 'review-settings'
-                    ? t('administration:integrations.fiscalYear.reviewSettings', 'Ask your Admin to review Fiscal Year settings in ERPNext for the linked company. PMO checks again on the next sync.')
+                    ? t('administration:integrations.fiscalYear.reviewSettings', 'Ask the platform Operator to review Fiscal Year settings in ERPNext for the linked company. PMO checks again on the next sync.')
                     : fiscalYearTask?.kind === 'held'
-                    ? t('administration:integrations.fiscalYear.held', 'Operator attention is needed because PMO could not confirm the next fiscal year.')
+                    ? t('administration:integrations.fiscalYear.held', 'Platform Operator attention is needed because PMO could not confirm the next fiscal year.')
                     : fiscalYearTask?.kind === 'refused'
-                    ? t('administration:integrations.fiscalYear.refusedNoReason', 'Operator attention is needed because PMO could not create the next fiscal year.')
+                    ? t('administration:integrations.fiscalYear.refusedNoReason', 'Platform Operator attention is needed because PMO could not create the next fiscal year.')
                     : null}
                 </p>
               </li>
-              <li id='erp-setup-project-links' hidden={!incomplete?.projects} className='py-3'>
+              <li id='erp-setup-project-links' tabIndex={-1} hidden={!incomplete?.projects} className='py-3'>
                 <p className='font-medium'>
                   {t('uxs08.projectLabel', 'Project connections')}
                 </p>

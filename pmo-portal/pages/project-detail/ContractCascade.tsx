@@ -25,6 +25,7 @@ import { useProjectFinances } from '@/src/hooks/useProjectFinances';
 import { useProjectWorkOrders } from '@/src/hooks/useWorkOrders';
 import { useSalesInvoices } from '@/src/hooks/useRevenue';
 import { useWorkOrderBilling } from '@/src/hooks/useWorkOrderBilling';
+import { useAfterDraw } from '@/src/hooks/useAfterDraw';
 import { useFxOrgDay } from '@/src/hooks/useFxOrgDay';
 import { clientInvoiceOverdueDays } from '@/src/lib/repositories/revenueDisplay';
 import { formatNumberMax2, formatTableMoney } from '@/src/lib/format';
@@ -36,6 +37,7 @@ import { outstandingIn, settlementFromFinanceBuckets, settlementIn, sumOutstandi
 import type { SalesInvoiceRow } from '@/src/lib/db/revenue';
 import type { ProjectWithRefs } from '@/src/lib/db/projects';
 import ProjectDrawdown from './ProjectDrawdown';
+import { ContractNoteHostContext } from './contractNoteHost';
 
 import { DataTable, type Column, type RowMenuItem } from '@/src/components/templates/table';
 import { ContractLineSearch, MatchedCode, MatchedText } from './ContractLineSearch';
@@ -72,6 +74,8 @@ export const ContractCascade: React.FC<{ project: ProjectWithRefs; children?: Re
   const openWorkOrder = searchParams.has('wo') || searchParams.has('action') || searchParams.has('invoice') || Boolean(openRecordId && openRecordType?.startsWith('workOrder'));
   const openBillingRecord = Boolean(openRecordId && openRecordType?.startsWith('billing'));
   // Consuming a link must not unmount the panel and close its newly opened drawer.
+  // Why a work order link did not open is the first line of the tab; the part that knows the cause draws it here (#3845).
+  const [noteHost, setNoteHost] = React.useState<HTMLElement | null>(null);
   const [workOrderStarted, setWorkOrderStarted] = React.useState(openWorkOrder);
   const [billingStarted, setBillingStarted] = React.useState(openBillingRecord);
   React.useEffect(() => { if (openWorkOrder) setWorkOrderStarted(true); }, [openWorkOrder]);
@@ -93,9 +97,12 @@ export const ContractCascade: React.FC<{ project: ProjectWithRefs; children?: Re
   const cascadeHold = useHeldFailure(!cascadeLoading && (boq.isError || billing.isError || orders.isError || !billing.data), cascadeLoading, { identity: project.id });
   const isCascadePending = cascadeHold.pending;
   const isCascadeError = cascadeHold.failed;
-  // The parts below the figures draw right after them, with no wait for the page to settle (#3757).
+  // The parts below the figures draw right after them, with no wait for the page to settle (#3757). When the reads have
+  // answered before the section's first draw, the figures and a claim drawer opened by a link still show first (#3512).
   const afterFirstData = useAfterFirstData();
-  const lowerReady = React.useDeferredValue(!isCascadePending) || afterFirstData;
+  const lowerReady = useAfterDraw(!isCascadePending || afterFirstData);
+  // The contract lines are a table: they are drawn after the figures, the drawer and the buttons above them (#3512).
+  const linesReady = useAfterDraw(!isCascadePending, true);
 
   const items = boq.data ?? [];
   const facts = new Map((billing.data?.contractLines ?? []).map((line) => [line.boqItemId, line]));
@@ -253,6 +260,7 @@ export const ContractCascade: React.FC<{ project: ProjectWithRefs; children?: Re
 
   return (
     <div className="flex min-w-0 flex-col gap-[var(--space-panel-gap)]" data-first-content={firstContentState({ isPending: isCascadePending, isError: isCascadeError })}>
+      <div ref={setNoteHost} className="empty:hidden" />
       {isCascadePending && (
         <section aria-label={t('projectDetail.cascade.title', 'Contract')} className="min-w-0">
           <ListState variant="loading" rows={6} section={t('projectDetail.cascade.title', 'Contract')} holdClass="min-h-44" />
@@ -391,7 +399,9 @@ export const ContractCascade: React.FC<{ project: ProjectWithRefs; children?: Re
       {lowerReady && canViewMoney && !isCascadeError && <ProjectDrawdown key={project.id} projectId={project.id} />}
 
       {(lowerReady || openWorkOrder || workOrderStarted) && !isCascadeError && children && (
-        <WhenNearViewport force={openWorkOrder || workOrderStarted}>{children}</WhenNearViewport>
+        <ContractNoteHostContext.Provider value={noteHost}>
+          <WhenNearViewport force={openWorkOrder || workOrderStarted}>{children}</WhenNearViewport>
+        </ContractNoteHostContext.Provider>
       )}
 
       {!isCascadeError && hasReadingLayer && unorderedRows.length > 0 && (() => {
@@ -422,7 +432,7 @@ export const ContractCascade: React.FC<{ project: ProjectWithRefs; children?: Re
             <CardHead level={3} id="pd-not-ordered">{linesTitle}</CardHead>
             <CardPad className="pt-0">
             <ContractLineSearch rows={unorderedRows} fields={UNORDERED_SEARCH_FIELDS}>
-              {(view) => (
+              {(view) => !linesReady ? <ListState variant="loading" shape="table" rows={6} /> : (
                 <>
                   {view.control && <div className="mb-2 flex flex-col gap-1">{view.control}{view.count}</div>}
                   <DataTable<UnorderedLine>
@@ -448,7 +458,7 @@ export const ContractCascade: React.FC<{ project: ProjectWithRefs; children?: Re
         );
       })()}
 
-      {(lowerReady || openBillingRecord || billingStarted) && !isCascadeError && timeAndMaterials && (
+      {(lowerReady || ((openBillingRecord || billingStarted) && openRecordType !== 'billingClaim')) && !isCascadeError && timeAndMaterials && (
         <WhenNearViewport force={openBillingRecord || billingStarted}>{timeAndMaterials}</WhenNearViewport>
       )}
 

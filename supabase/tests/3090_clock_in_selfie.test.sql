@@ -17,6 +17,14 @@
 begin;
 create extension if not exists pgtap;
 select * from no_plan();
+-- #2745: the figures of a refusal travel in its DETAIL, so the app never reads them out of the sentence.
+create or replace function pg_temp.refusal_figures(p_sql text) returns jsonb language plpgsql as $f$
+declare d text;
+begin
+  execute p_sql; return '"not refused"';
+exception when others then get stacked diagnostics d = pg_exception_detail; return nullif(d, '')::jsonb;
+end $f$;
+grant execute on function pg_temp.refusal_figures(text) to authenticated;
 
 insert into organizations (id, name, default_currency, built_in_roles_enabled) values
   ('30900000-0000-0000-0000-00000000000a', 'SEL Org',       'IDR', true),
@@ -227,6 +235,7 @@ select throws_ok($$ select public.attendance_generate_timesheet(pg_temp.p(6), da
   '23514', null, 'A4 the week with a clock-in and no hours is refused');
 select throws_ilike($$ select public.attendance_generate_timesheet(pg_temp.p(6), date_trunc('week', (select d from sel_today)::timestamp)::date) $$,
   'ATT_HOURS_MISSING%' || to_char((select d from sel_today), 'YYYY-MM-DD') || '%', 'A4 the refusal has the code and names the date');
+select is(pg_temp.refusal_figures($$ select public.attendance_generate_timesheet(pg_temp.p(6), date_trunc('week', (select d from sel_today)::timestamp)::date) $$), jsonb_build_object('date', to_char((select d from sel_today), 'YYYY-MM-DD')), '#2745 the figures of this refusal are in its details');
 reset role;
 select is((select count(*)::int from public.timesheets where user_id = pg_temp.u(6)), 0, 'A4 the refusal wrote no timesheet');
 select is((select count(*)::int from public.attendance_days where worker_id = pg_temp.p(6) and submitted_at is not null), 0, 'A4 and submitted nothing');

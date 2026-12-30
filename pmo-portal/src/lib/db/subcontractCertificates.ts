@@ -5,6 +5,7 @@ import { likeAny, likeContains } from '@/src/lib/postgrestLike';
 import { fetchAllRowsByKeyset, fetchAllPages } from '@/src/lib/pagedRead';
 import type { Json } from '@/src/lib/supabase/database.types';
 import { maskSelection, priceSource } from '@/src/lib/priceReadPath';
+import { newestFirst } from '@/src/lib/sortOrder';
 
 /**
  * Subcontractor progress certificates, the rate card and backcharges (#2584, migrations 1135 to 1138).
@@ -12,7 +13,7 @@ import { maskSelection, priceSource } from '@/src/lib/priceReadPath';
  * The database derives, freezes and approves; this module only carries the request. org_id is never sent (RLS and
  * triggers stamp it); no quantity or amount is ever sent (the server derives them, FR-SPC-005). A refusal keeps its
  * Postgres code (`42501` not allowed or a separation-of-duties refusal, `23514` rule, `23505` already certified or
- * billed, `SC001` the cap) so `certificateErrorKey` can name it.
+ * billed, `SC001` the cap) and its details so `useCertificateErrorText` can name it.
  */
 
 export type CertificateStatus = 'draft' | 'submitted' | 'returned' | 'approved' | 'billed' | 'cancelled';
@@ -306,13 +307,6 @@ export async function listSubcontractPos(): Promise<SubcontractPoOption[]> {
 
 export const SUBCONTRACT_PO_SEARCH_PAGE_SIZE = 25;
 
-// Match PostgreSQL timestamptz ordering across offsets without losing sub-millisecond precision.
-function instantMicros(value: string): number {
-  const m = /^(\d{4}-\d{2}-\d{2})[T ](\d{2}:\d{2}:\d{2})(?:\.(\d{1,9}))?(Z|[+-]\d{2}:\d{2})$/.exec(value);
-  if (!m) return Date.parse(value) * 1000;
-  return Date.parse(`${m[1]}T${m[2]}${m[4]}`) * 1000 + Number((m[3] ?? '').padEnd(6, '0').slice(0, 6));
-}
-
 // Two UUID filters share the URL budget, one for projects and one for title matches.
 const FILTER_IDS = 64;
 function idChunks(ids: string[]): string[][] {
@@ -380,8 +374,7 @@ export async function searchSubcontractPos(
     }
   }
   const ordered = [...rows.values()];
-  if (merge) ordered.sort((a, b) =>
-    instantMicros(b.created_at) - instantMicros(a.created_at) || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
+  if (merge) ordered.sort(newestFirst);
   const page = ordered.slice(input.offset - start, end - start + 1);
   return { rows: mapSubcontractPoRows(page.slice(0, SUBCONTRACT_PO_SEARCH_PAGE_SIZE)), hasMore: page.length > SUBCONTRACT_PO_SEARCH_PAGE_SIZE };
 }

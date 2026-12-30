@@ -494,6 +494,21 @@ describe('BudgetAccountMap — CRUD (AC-BUD-010/011/012)', () => {
     await waitFor(() => expect(createMock).toHaveBeenCalledWith('Materials', '5200 - Materials', true, expect.any(String)));
   });
 
+  it('#1507: an Odoo account, known by its code alone, is offered with its name and saved by its code', async () => {
+    const user = setupUser();
+    const odooChart = { source: 'mirror', accounts: [
+      { account: '5200', accountName: 'Material costs', accountNumber: '5200', parentAccount: 'Direct cost', rootType: 'Expense', isGroup: false, disabled: false },
+    ] };
+    catalogueMock.mockResolvedValue(odooChart);
+    renderPage('Admin', '/administration/accounting', { catalogue: odooChart });
+    const materials = await openRowOptions(user, 'Materials');
+    await user.click(within(materials).getByRole('button', { name: /map materials/i }));
+    const modal = await screen.findByRole('dialog');
+    await selectCatalogueAccount(user, modal, '5200 - Material costs');
+    await user.click(within(modal).getByRole('button', { name: /save/i }));
+    await waitFor(() => expect(createMock).toHaveBeenCalledWith('Materials', '5200', true, expect.any(String)));
+  });
+
   it('repoints an already-mapped category (update)', async () => {
     const user = setupUser();
     renderPage();

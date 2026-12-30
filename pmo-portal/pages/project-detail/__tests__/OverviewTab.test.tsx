@@ -34,9 +34,9 @@ vi.mock('../ProjectBlocks', () => ({
   MoneyBlock: () => <section aria-label="Project finances">Money content</section>,
 }));
 vi.mock('../BillingMilestonesBlock', () => ({ BillingMilestonesBlock: () => <section aria-label="Billing milestones" /> }));
+vi.mock('../MyOpenTasks', () => ({ MyOpenTasks: () => <section aria-label="My open tasks" /> }));
 vi.mock('../ProjectActivity', () => ({
   ProjectActivityDrawer: () => null,
-  MyOpenTasks: () => <section aria-label="My open tasks" />,
   ProjectActivity: () => <section aria-label="Project activity" />,
   ProjectSideActivity: () => <section aria-label="Project activity" />,
 }));

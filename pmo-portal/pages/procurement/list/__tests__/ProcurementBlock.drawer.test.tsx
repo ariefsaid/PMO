@@ -1,10 +1,12 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import React from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router';
 import { ToastProvider } from '@/src/components/blocks/Toast';
+import { setHidePricesActive, setPricesHidden } from '@/src/lib/priceReadPath';
+import type { ProcurementWithRefs } from '@/src/lib/db/procurements';
 import { ProcurementBlock } from '@/src/components/procurement/ProcurementBlock';
 
 const row = (over: Record<string, unknown> = {}) => ({
@@ -35,9 +37,15 @@ vi.mock('@/src/lib/repositories', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@/src/lib/repositories')>();
   return { ...actual, repositories: { ...actual.repositories, procurement: { ...actual.repositories.procurement, transition: transitionSpy } } };
 });
+const orderGate = vi.hoisted(() => ({ enabled: [] as boolean[] }));
+vi.mock('@/src/hooks/useOrderJobRoles', () => ({ useMayOrderPurchases: (enabled = true) => { orderGate.enabled.push(enabled); return false; } }));
+vi.mock('@/src/components/history/RecordHistory', () => ({ RecordHistory: ({ entityType, entityId, hideAmounts, includeChildren }: { entityType: string; entityId: string; hideAmounts?: boolean; includeChildren?: boolean }) => (
+  <p>History of {entityType} {entityId}{includeChildren ? ' children' : ''}{hideAmounts ? ' hidden' : ''}</p>
+) }));
+const erpGate = vi.hoisted(() => ({ enabled: [] as (boolean | undefined)[] }));
 vi.mock('@/src/hooks/useErpPurchaseLinks', () => ({ useLinkErpDocuments: () => ({ mutateAsync: vi.fn(), isPending: false }) }));
 vi.mock('@/src/hooks/useErpPurchases', () => ({
-  useErpPurchases: () => ({ data: [], isError: false, refetch: vi.fn() }),
+  useErpPurchases: (_projectId?: string, opts?: { enabled?: boolean }) => { erpGate.enabled.push(opts?.enabled); return { data: [], isError: false, refetch: vi.fn() }; },
   useErpOrphans: () => ({ data: [], isError: false, refetch: vi.fn() }),
 }));
 vi.mock('@/src/hooks/useProcurements', () => ({ useProcurements: () => procState, useProjectProcurements: () => procState }));
@@ -59,12 +67,12 @@ const RouteProbe = () => {
   return <output data-testid="route-probe" data-state={JSON.stringify(location.state ?? null)}>{location.pathname}</output>;
 };
 
-const renderBlock = (path = '/procurement?open=p-1') => render(
+const renderBlock = (path = '/procurement?open=p-1', block = <ProcurementBlock />) => render(
   <QueryClientProvider client={new QueryClient()}>
     <MemoryRouter initialEntries={[path]}>
       <ToastProvider>
         <Routes>
-          <Route path="/procurement" element={<ProcurementBlock />} />
+          <Route path="/procurement" element={block} />
           <Route path="/procurement/:procurementId" element={<RouteProbe />} />
         </Routes>
       </ToastProvider>
@@ -303,14 +311,93 @@ describe('Procurement list rows on a phone (L3)', () => {
   });
   afterEach(() => { window.matchMedia = original; });
 
-  it('shows title, stage pill, one amount and a next-step link instead of label/value pairs', () => {
+  it('#2061 shows title and stage, then number and one amount; the next step and requester are in the drawer it opens', async () => {
     renderBlock('/procurement');
     const card = screen.getByRole('button', { name: 'Open Inverters' }).closest('li')!;
     expect(within(card).getByText('Supplier invoice')).toBeInTheDocument();
     expect(within(card).getAllByText('$62,000')).toHaveLength(1);
-    expect(within(card).getByRole('button', { name: 'Pay' })).toBeInTheDocument();
-    expect(card.querySelector('dl')).toBeNull();
-    expect(card).not.toHaveTextContent(/Category|Materials|Paid \/ invoiced/);
-    expect(within(card).getByText('Rina Requester')).toBeInTheDocument();
+    expect(card.querySelectorAll('[data-card-line]')).toHaveLength(2);
+    expect(card).not.toHaveTextContent(/Category|Materials|Paid \/ invoiced|Rina Requester/);
+    expect(within(card).queryByRole('button', { name: 'Pay' })).not.toBeInTheDocument();
+    await userEvent.click(within(card).getByRole('button', { name: 'Open Inverters' }));
+    const drawer = within(await screen.findByRole('dialog', { name: 'Inverters' }));
+    expect(drawer.getByRole('button', { name: 'Record payment' })).toBeInTheDocument();
+    expect(drawer.getByText('Rina Requester')).toBeInTheDocument();
+  });
+
+  it('#2061 a person whose prices are hidden gets no amount on the phone row', () => {
+    act(() => setPricesHidden(true));
+    renderBlock('/procurement');
+    const card = screen.getByRole('button', { name: 'Open Inverters' }).closest('li')!;
+    expect(card).not.toHaveTextContent(/62,000|Value/);
+  });
+});
+
+describe('#2054 the drawer alone, for the Board and Grouped views', () => {
+  const host = () => <ProcurementBlock drawerOnly providedRows={procState.data as ProcurementWithRefs[]} />;
+  beforeEach(() => {
+    procState.data = [row()];
+    authState.userId = 'u-finance';
+    authState.role = 'Finance';
+    orderGate.enabled = [];
+    erpGate.enabled = [];
+  });
+
+  it('draws the drawer and no table, summary or toolbar; the table view still draws both', () => {
+    const { unmount } = renderBlock('/procurement?open=p-1', host());
+    expect(screen.getByRole('dialog', { name: 'Inverters' })).toBeInTheDocument();
+    expect(screen.queryByRole('table', { hidden: true })).not.toBeInTheDocument();
+    expect(screen.queryByRole('region', { name: 'Procurement stages', hidden: true })).not.toBeInTheDocument();
+    expect(screen.queryByRole('searchbox', { hidden: true })).not.toBeInTheDocument();
+    unmount();
+    renderBlock('/procurement');
+    expect(screen.getByRole('table')).toBeInTheDocument();
+    expect(screen.getByRole('region', { name: 'Procurement stages' })).toBeInTheDocument();
+  });
+
+  it('asks for nothing while it is closed, and for the order right once a purchase is open', () => {
+    const { unmount } = renderBlock('/procurement', host());
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(orderGate.enabled).not.toContain(true);
+    expect(erpGate.enabled).not.toContain(true);
+    unmount();
+    renderBlock('/procurement?open=p-1', host());
+    expect(orderGate.enabled.at(-1)).toBe(true);
+  });
+
+  it('opens every row the host lists: the host has already applied the role scope', () => {
+    authState.role = 'Engineer';
+    authState.userId = 'u-someone-else';
+    renderBlock('/procurement?open=p-1', host());
+    expect(screen.getByRole('dialog', { name: 'Inverters' })).toBeInTheDocument();
+  });
+});
+
+describe('#2054 Full history in the drawer', () => {
+  beforeEach(() => {
+    procState.data = [row()];
+    authState.userId = 'u-finance';
+    authState.role = 'Finance';
+    setHidePricesActive(false);
+    setPricesHidden(false);
+  });
+  afterEach(() => act(() => setPricesHidden(false)));
+
+  it('reads nothing before the press, then opens a second drawer that Escape closes alone', async () => {
+    renderBlock();
+    const timeline = screen.getByRole('region', { name: 'Step timeline' });
+    expect(screen.queryByText(/History of/)).not.toBeInTheDocument();
+    await userEvent.click(within(timeline).getByRole('button', { name: 'Full history' }));
+    expect(await screen.findByText('History of procurement p-1 children')).toBeInTheDocument();
+    await userEvent.keyboard('{Escape}');
+    await waitFor(() => expect(screen.queryByText(/History of/)).not.toBeInTheDocument());
+    expect(screen.getByRole('dialog', { name: 'Inverters' })).toBeInTheDocument();
+  });
+
+  it('hides the amounts from a person who may not see prices', async () => {
+    act(() => setPricesHidden(true));
+    renderBlock();
+    await userEvent.click(screen.getByRole('button', { name: 'Full history' }));
+    expect(await screen.findByText('History of procurement p-1 children hidden')).toBeInTheDocument();
   });
 });

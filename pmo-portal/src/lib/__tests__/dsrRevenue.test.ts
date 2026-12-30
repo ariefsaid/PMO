@@ -45,3 +45,42 @@ describe('daily site report revenue (FR-DSR-010, NFR-DSR-003)', () => {
     expect(dsrReportRevenue([])).toEqual({ lines: [], totalCents: 0n, total: '0.00', unratedCount: 0 });
   });
 });
+
+/** #2748: what the revenue parser accepts, refuses and shows, pinned before it moved to the one decimal module. */
+describe('daily site report revenue decimals (characterisation)', () => {
+  it.each<[string | number, string | number, bigint]>([
+    [' 2.5 ', '\t4\n', 1000n], // outer blanks are ignored
+    ['007', '1', 700n],
+    ['1.000', '1', 100n], // a dot is always the decimal mark, never Indonesian grouping
+    ['0', '5', 0n],
+    [-0, 5, 0n],
+    ['0.004', '1', 0n],
+    ['0.005', '1', 1n],
+    ['0.0049999999999999999999999999999', '1', 0n],
+    ['1.00500000000000000000000000000', '1', 101n],
+    [1.005, 1, 101n],
+    ['0.1234567890123456789', '1000000000000000000', 12345678901234567890n],
+    ['99999999999999.999', '99999999999999.99', 999999999999999890000000000000n],
+    ['9007199254740993', '1', 900719925474099300n],
+  ])('%j x %j is %s cents', (quantity, rate, cents) => {
+    expect(dsrLineAmountCents(quantity, rate)).toBe(cents);
+  });
+
+  it.each<string | number>([
+    '', '   ', '-1', '-0', '- 1', '+1', '.5', '5.', '1,5', '1,000', '1.000,5', '1,000.5', '1.2.3', '1 000', '1e3', '0x10', 'NaN',
+    -1, -0.5, NaN, Infinity, -Infinity, 1e-7, 1e21,
+  ])('refuses %j as a quantity and as a rate', (value) => {
+    expect(dsrLineAmountCents(value, '1')).toBeNull();
+    expect(dsrLineAmountCents('1', value)).toBeNull();
+    expect(dsrReportRevenue([{ quantity: '1', rate: value }, { quantity: '2', rate: '3' }])).toEqual({
+      lines: [{ amountCents: null, amount: null, unrated: true }, { amountCents: 600n, amount: '6.00', unrated: false }],
+      totalCents: 600n, total: '6.00', unratedCount: 1,
+    });
+  });
+
+  it('shows a large line and total with every digit, and sums the rounded lines', () => {
+    const r = dsrReportRevenue([{ quantity: '9007199254740993', rate: '1.01' }, { quantity: '0.005', rate: '1' }, { quantity: '0.005', rate: '1' }]);
+    expect(r.lines.map((l) => l.amount)).toEqual(['9097271247288402.93', '0.01', '0.01']);
+    expect(r.total).toBe('9097271247288402.95');
+  });
+});

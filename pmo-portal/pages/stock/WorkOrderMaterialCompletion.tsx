@@ -83,7 +83,7 @@ const WorkOrderMaterialCompletion: React.FC = () => {
     { key: 'used', header: `− ${t('materialCompletion.used')}`, align: 'right', render: (r) => num(r.used) },
     { key: 'returned', header: `+ ${t('materialCompletion.returned')}`, align: 'right', render: (r) => num(r.returned) },
     { key: 'counted', header: `± ${t('materialCompletion.counted')}`, align: 'right', render: (r) => num(r.countedDifference) },
-    { key: 'balance', header: `= ${t('materialCompletion.balance')}`, align: 'right', render: (r) => <span className={cn('font-semibold', isNegative(r) && 'text-destructive')}>{num(r.balance)}</span> },
+    { key: 'balance', header: `= ${t('materialCompletion.balance')}`, align: 'right', render: (r) => <span className={cn('font-semibold', isNegative(r) && 'text-destructive-text')}>{num(r.balance)}</span> },
     ...(showValue ? [
       { key: 'issuedValue', header: t('materialCompletion.issuedValue'), align: 'right' as const, render: (r: MaterialCompletionRow) => money(r.issuedValue) },
       { key: 'balanceValue', header: t('materialCompletion.balanceValue'), align: 'right' as const, render: (r: MaterialCompletionRow) => money(r.balanceValue) },

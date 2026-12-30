@@ -466,7 +466,7 @@ test(
     await expect(bulkDialog).not.toBeVisible({ timeout: 20_000 });
 
     // (The transient "N timesheets approved" toast is asserted at the UNIT level
-    // [ApprovalsQueue.expand-bulk test], not here: on slow CI runners it auto-dismisses before the
+    // [TimesheetBulkApprove test], not here: on slow CI runners it auto-dismisses before the
     // dialog-close wait above resolves, making an e2e toast check racy. Oracles (c) + (d) below
     // prove the bulk approve succeeded server-side.)
 
@@ -527,7 +527,7 @@ test(
   async ({ page }) => {
     await login(page, 'engineer@acme.test');
     await page.goto('/approvals');
-    await expect(page.getByText(/nothing is waiting on you/i)).toBeVisible({ timeout: 15_000 });
+    await expect(page.getByText(/nothing waits for you/i)).toBeVisible({ timeout: 15_000 });
     await expect(page.getByText(/you don.t have access to approvals/i)).toHaveCount(0);
   },
 );

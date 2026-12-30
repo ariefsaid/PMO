@@ -847,6 +847,8 @@ insert into public.odoo_stock_cost_census_seen (org_id, run_at, line_id)
   values (:a, timestamptz '2026-12-01 00:00+00', 1) on conflict do nothing;
 insert into public.odoo_stock_cost_checks (id, org_id, cutoff, status)
   values ('a6120000-0000-4000-8000-00000000457d', :a, timestamptz '2026-12-01 00:00+00', 'matches') on conflict do nothing;
+insert into public.odoo_stock_cost_held_lines (id, org_id, analytic_line_id, odoo_product_id, product_name, source_write_date)
+  values ('a6120000-0000-4000-8000-0000000045ed', :a, 2, 1, 'iso', '2026-12-01 00:00:00') on conflict do nothing;
 insert into public.stock_document_lines (id, org_id, document_id, line_no, item_id, quantity)
   values ('a6120000-0000-4000-8000-0000000047bd', :a, pg_temp.first_id('stock_documents'), 9001, (select item_id from public.work_order_section_material_plan where id = 'a6120000-0000-4000-8000-00000000021c'), 1) on conflict do nothing;
 insert into public.odoo_stock_cost_lines (id, org_id, analytic_line_id, company_id, odoo_product_id, unit_amount, posting_date, source_write_date, tie_state)
@@ -946,6 +948,12 @@ insert into public.procurement_create_intents (procurement_id, org_id, actor_id,
   values (pg_temp.first_id('procurements'), :a, pg_temp.first_id('profiles'), '{}', '[]') on conflict do nothing;
 insert into public.stock_tags (id, org_id, name)
   values ('a6120000-0000-4000-8000-0000000048cd', :a, 'Isolation tag') on conflict do nothing;
+-- A signed-in user may ask to delete from these three tables, so the delete check needs a row of A to aim at (#2383).
+insert into public.purchase_order_settings (org_id) values (:a) on conflict do nothing;
+insert into public.org_role_names (org_id, role_key, locale, name)
+  select :a, key, 'en', 'Isolation role' from public.built_in_roles order by key limit 1 on conflict do nothing;
+insert into public.org_terminology (org_id, term_key, locale, singular, plural)
+  values (:a, 'project', 'en', 'Isolation', 'Isolations') on conflict do nothing;
 select 'ISO-COPY-SKIPPED ' || tbl || ': ' || why from _iso_skipped order by tbl;
 \endif
 

@@ -15,7 +15,6 @@
  * order total less the part `spent` already holds. `reserved` is the TOTAL reserved for the project
  * (incl. this case when its status is in RESERVED_STATUSES). All figures are presentation-agnostic.
  */
-import { decimalUnits } from '@/src/lib/taxNormalize';
 import { COMMITTED_STATUSES, RESERVED_STATUSES } from '@/src/lib/db/procurements';
 import type { ProcurementStatus } from '@/src/lib/db/procurementLifecycle';
 
@@ -63,15 +62,12 @@ export function computeBudgetSignal(input: BudgetSignalInput): BudgetSignal {
   }
 
   const inputs = [budget, spent, openOrders, reserved, totalValue];
-  // Below 2^46, every cent can round-trip through the existing number-based inputs.
+  // Below 2^46, every cent can round-trip through the existing number-based inputs. An unreadable amount stops here.
   if (inputs.some((value) => !Number.isFinite(value) || Math.abs(value) >= 2 ** 46)) {
     throw new Error('Budget position cannot be represented exactly');
   }
-  const values = inputs.map((value) => decimalUnits(value, 2));
-  if (values.some((value) => value === null || value > BigInt(Number.MAX_SAFE_INTEGER) || value < -BigInt(Number.MAX_SAFE_INTEGER))) {
-    throw new Error('Budget position cannot be represented exactly');
-  }
-  const [budgetCents, spentCents, openCents, reservedCents, requestCents] = values as bigint[];
+  // Fractions of a cent are rounded, so a recorded amount like 500.004 still gives a figure (#2457).
+  const [budgetCents, spentCents, openCents, reservedCents, requestCents] = inputs.map((value) => BigInt(value.toFixed(2).replace('.', '')));
   const leftCents = budgetCents - spentCents - openCents - reservedCents;
   const inReserved = RESERVED_STATUSES.includes(status);
   // Already inside Reserved, or already an order (its open part in openOrders, its paid part in spent): never twice.

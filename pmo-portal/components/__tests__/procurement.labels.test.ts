@@ -4,6 +4,9 @@ import {
   stageLabelForStatus,
   toastStateLabel,
 } from '../procurement';
+import en from '../../public/locales/en/status.json';
+import id from '../../public/locales/id/status.json';
+import { statusLabel, type StatusTranslate } from '@/src/lib/status/statusMap';
 import type { ProcurementStatus } from '@/src/lib/db/procurementLifecycle';
 
 // ---------------------------------------------------------------------------
@@ -15,6 +18,8 @@ import type { ProcurementStatus } from '@/src/lib/db/procurementLifecycle';
 // ---------------------------------------------------------------------------
 
 const s = (v: string) => v as ProcurementStatus;
+const translate = (catalogue: typeof en): StatusTranslate => (key, fallback) =>
+  (catalogue.procurement as Record<string, string>)[key.replace('status:procurement.', '')] ?? fallback;
 
 describe('AC-IXD-PROC-001: one canonical procurement label per state', () => {
   it('AC-IXD-PROC-001: every status has exactly one canonical user-facing label', () => {
@@ -51,10 +56,10 @@ describe('AC-IXD-PROC-001: one canonical procurement label per state', () => {
   it('AC-IXD-PROC-001: the success-toast state-label IS the canonical label', () => {
     // The toast that confirms "Moved to <state>" names the SAME noun the badge
     // will show — not the raw enum value (so badge + toast never disagree).
-    expect(toastStateLabel(s('Requested'))).toBe(STATUS_LABEL.Requested);
-    expect(toastStateLabel(s('Vendor Quoted'))).toBe(STATUS_LABEL['Vendor Quoted']);
-    expect(toastStateLabel(s('Ordered'))).toBe(STATUS_LABEL.Ordered);
-    expect(toastStateLabel(s('Paid'))).toBe(STATUS_LABEL.Paid);
+    expect(toastStateLabel(s('Requested'), translate(en))).toBe('Requested');
+    expect(toastStateLabel(s('Vendor Quoted'), translate(en))).toBe('Supplier quote');
+    expect(toastStateLabel(s('Ordered'), translate(en))).toBe('Purchase order');
+    expect(toastStateLabel(s('Paid'), translate(en))).toBe('Paid');
   });
 
   it('AC-IXD-PROC-001: badge label === toast label for every reachable state (no drift)', () => {
@@ -69,8 +74,14 @@ describe('AC-IXD-PROC-001: one canonical procurement label per state', () => {
       'Paid',
     ] as const;
     for (const st of reachable) {
-      expect(stageLabelForStatus(s(st))).toBe(toastStateLabel(s(st)));
+      // The badge (StatusPill) reads the status vocabulary; the toast must read the same word in each language.
+      for (const catalogue of [en, id]) expect(toastStateLabel(s(st), translate(catalogue))).toBe(statusLabel('procurement', st, translate(catalogue)));
     }
+  });
+
+  it('#3090: the toast names the step in Bahasa, not from the English table', () => {
+    expect(toastStateLabel(s('Vendor Quoted'), translate(id))).toBe('Penawaran supplier');
+    expect(toastStateLabel(s('Ordered'), translate(id))).toBe('Pesanan pembelian');
   });
 
 });

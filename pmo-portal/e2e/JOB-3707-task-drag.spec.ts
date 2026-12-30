@@ -170,6 +170,8 @@ test.describe('on a phone', () => {
   test('JOB-3707 REQ-13: a long press and drag on a row reorders it and the page does not scroll', async ({ page }) => {
     await openTasks(page, 'list');
     await expect.poll(() => listNames(page)).toEqual(['A', 'B', 'C', 'D']);
+    // The health pill in the page header arrives last and can move the rows: wait for it before measuring.
+    await expect(page.getByTestId('project-health-pending')).toHaveCount(0);
     // The list starts below the fold on a phone: bring rows A to C on the screen first.
     await listRow(page, 'B').evaluate((row) => row.scrollIntoView({ block: 'center' }));
     const from = await listRow(page, 'C').boundingBox();

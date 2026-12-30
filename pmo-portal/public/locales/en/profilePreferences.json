@@ -3,15 +3,14 @@
     "label": "Text size",
     "default": "Default",
     "large": "Large",
-    "larger": "Larger",
-    "help": "Applied immediately on this device."
+    "larger": "Larger"
   },
   "homeLayout": {
     "label": "Home layout",
     "overview": "Overview",
-    "focused": "Focused",
-    "help": "Applied immediately on this device."
+    "focused": "Focused"
   },
+  "viewAsJobRole": "Job role",
   "navLabel": "On this page",
   "sections": {
     "language": "Language and format",

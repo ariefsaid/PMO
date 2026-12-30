@@ -5,31 +5,32 @@ import { Card, CardHead } from '@/src/components/blocks/Card';
 import { DataTable, type Column } from '@/src/components/templates/table/DataTable';
 import { ListState } from '@/src/components/blocks/ListState';
 import { cn } from '@/src/lib/ui/cn';
-import { ProgressBar } from '@/src/components/blocks/figures';
 import { ExportButton } from '@/src/components/export/ExportButton';
 import { useActualsSnapshot, useApAgingSnapshot, useArAgingSnapshot } from '@/src/hooks/useErpSnapshots';
 import { useCompanyOptions } from '@/src/hooks/useCompanies';
 import { useCompanyCollections } from '@/src/hooks/useCompanyCollections';
 import { useProjectPickerOptions } from '@/src/hooks/useProjects';
 import { useFinancePosition } from '@/src/hooks/useFinancePosition';
-import { usePayablesPosition } from '@/src/lib/finance/payablesPosition';
+import { currencyAmountsText, usePayablesPosition } from '@/src/lib/finance/payablesPosition';
 import { AccountingSnapshotsSection } from '@/src/components/dashboard/AccountingSnapshotsSection';
+import { CurrencyAmounts } from '@/src/components/finance/CurrencyAmounts';
 import { AgeingStrip } from '@/src/components/finance/AgeingStrip';
 import { formatTableMoney } from '@/src/lib/format';
 import { budgetSpendKnown } from './financeData';
+import { budgetReviewColumns } from './budgetReviewColumns';
 import { useFigureReport } from '@/src/components/blocks/figures';
 import { projectDisplayName } from '@/src/lib/projectDisplayName';
 import type { BudgetReviewRow } from '@/src/lib/db/dashboard';
 import type { ProcurementWithRefs } from '@/src/lib/db/procurements';
 
-import { calendarAgeDays, supplierInvoiceDate } from '@/src/lib/finance/financePosition';
+import { calendarAgeDays, supplierInvoiceDate, type CurrencyTotals } from '@/src/lib/finance/financePosition';
 
 /** Supplier invoices ready to pay: supplier · procurement · unpaid · invoice age. Blank columns drop out by themselves. */
 /** On a phone a finance table's rows stack as cards (about 600px for a few rows): loading holds that height. */
 import { PHONE_TABLE_HOLD } from './phoneTableHold';
 export { PHONE_TABLE_HOLD };
 
-export function ReadyToPayCard({ rows, pending, error, retry, unpaidOf, today }: { rows: ProcurementWithRefs[]; pending: boolean; error: boolean; retry: () => void; unpaidOf: (row: ProcurementWithRefs) => number | null; today: string | null }) {
+export function ReadyToPayCard({ rows, pending, error, retry, unpaidOf, today }: { rows: ProcurementWithRefs[]; pending: boolean; error: boolean; retry: () => void; unpaidOf: (row: ProcurementWithRefs) => number | CurrencyTotals | null; today: string | null }) {
   const { t } = useTranslation('dashboard');
   // Invoice age is the Payables page's: days since the supplier's invoice date, on the organisation's day (unknown stays blank).
   const invoiceAgeDays = (row: ProcurementWithRefs) => calendarAgeDays(supplierInvoiceDate(row), today);
@@ -38,7 +39,7 @@ export function ReadyToPayCard({ rows, pending, error, retry, unpaidOf, today }:
   const columns: Column<ProcurementWithRefs>[] = [
     { key: 'procurement', header: t('dashboard:hub.company.procurement', 'Procurement'), rowHeader: true, cell: (row) => <span className="font-medium">{row.title}</span>, exportValue: (row) => row.title },
     { key: 'supplier', header: t('dashboard:hub.company.supplier', 'Supplier'), cell: (row) => row.vendor?.name ?? null, exportValue: (row) => row.vendor?.name ?? '' },
-    { key: 'amount', header: t('dashboard:hub.company.unpaid', 'Unpaid'), kind: 'money', align: 'num', cell: (row) => { const unpaid = unpaidOf(row); return unpaid === null ? null : formatTableMoney(unpaid, row.currency); }, exportValue: (row) => unpaidOf(row) ?? '' },
+    { key: 'amount', header: t('dashboard:hub.company.unpaid', 'Unpaid'), kind: 'money', align: 'num', cell: (row) => { const unpaid = unpaidOf(row); return unpaid === null ? null : typeof unpaid === 'number' ? formatTableMoney(unpaid, row.currency) : <CurrencyAmounts cents={unpaid} />; }, exportValue: (row) => { const unpaid = unpaidOf(row); return unpaid === null ? '' : typeof unpaid === 'number' ? unpaid : currencyAmountsText(unpaid); } },
     { key: 'age', header: t('home.invoiceAge', 'Invoice age'), align: 'num', cell: (row) => { const days = invoiceAgeDays(row); return days === null ? null : t('home.days', { count: days, defaultValue_one: '{{count}} day', defaultValue_other: '{{count}} days' }); }, exportValue: (row) => invoiceAgeDays(row) ?? '' },
   ];
   return (
@@ -55,27 +56,11 @@ export function ReadyToPayCard({ rows, pending, error, retry, unpaidOf, today }:
   );
 }
 
-const usedPercent = (row: BudgetReviewRow) => budgetSpendKnown(row) && row.budget > 0 && row.budget_currency === row.currency ? Math.round(row.spent! / row.budget * 100) : null;
-
 /** The active budgets, largest overrun first. Blank columns (spending nobody has recorded) drop out by themselves. */
 export function BudgetReviewCard({ rows, pending, error, retry }: { rows: BudgetReviewRow[]; pending: boolean; error: boolean; retry: () => void }) {
   const { t } = useTranslation('dashboard');
   const navigate = useNavigate();
-  // #1739: a PMO-basis org's figure is the ordered..paid purchase totals (committed + spent); only a ledger org's is "Spent".
-  const spentHeader = rows.some((row) => row.ledger_owned === false) ? t('dashboard:hub.company.committedSpent', 'Committed + spent') : t('dashboard:hub.company.spent', 'Spent');
-  const columns: Column<BudgetReviewRow>[] = [
-    { key: 'project', header: t('dashboard:hub.company.project', 'Project'), rowHeader: true, cell: (row) => <span className="font-medium">{projectDisplayName(row)}</span>, exportValue: (row) => projectDisplayName(row) },
-    { key: 'review', header: t('home.colReview', 'Review'), cell: (row) => !budgetSpendKnown(row)
-      ? <span className="text-muted-foreground">{t('home.reviewSpendUnknown', 'Spending not recorded')}</span>
-      : row.variance !== null && row.variance > 0
-        ? <span className="font-semibold text-destructive-text">{t('home.reviewOverBudget', 'Over budget')}</span>
-        : <span className="text-muted-foreground">{t('home.reviewWithin', 'Within budget')}</span>,
-      exportValue: (row) => !budgetSpendKnown(row) ? 'Spending not recorded' : row.variance !== null && row.variance > 0 ? 'Over budget' : 'Within budget' },
-    { key: 'budget', header: t('dashboard:hub.company.budget', 'Budget'), kind: 'money', align: 'num', cell: (row) => formatTableMoney(row.budget, row.currency), exportValue: (row) => row.budget },
-    { key: 'spent', header: spentHeader, kind: 'money', align: 'num', cell: (row) => budgetSpendKnown(row) ? formatTableMoney(row.spent!, row.currency) : null, exportValue: (row) => row.spent ?? '' },
-    { key: 'used', header: t('dashboard:hub.company.percentUsed', '% used'), kind: 'percent', cell: (row) => { const pct = usedPercent(row); return pct === null ? null : <div className="flex min-w-24 items-center gap-2"><ProgressBar value={pct} widthless className="min-w-10 flex-1" aria-label={t('dashboard:hub.company.usedAria', '{{percent}}% of contract used', { percent: pct })} /><span>{pct}%</span></div>; }, exportValue: (row) => usedPercent(row) ?? '' },
-    { key: 'variance', header: t('dashboard:hub.company.variance', 'Variance'), kind: 'money', align: 'num', cell: (row) => row.variance === null ? null : formatTableMoney(row.variance, row.currency), exportValue: (row) => row.variance ?? '' },
-  ];
+  const columns = budgetReviewColumns(rows, t);
   // No row has spending to review: the card is not drawn, and the page's one hidden line says so.
   const noFigures = !pending && !error && rows.length > 0 && !rows.some(budgetSpendKnown);
   useFigureReport(noFigures ? [{ label: t('dashboard:hub.company.budgetReview', 'Budget review'), reason: t('home.reasonBudgetSpend', 'project spending is not recorded') }] : []);

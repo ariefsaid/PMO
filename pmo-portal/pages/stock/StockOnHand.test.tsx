@@ -13,13 +13,13 @@ import stockEn from '@/public/locales/en/stock.json';
 
 const { master, reports, reorder, pageSpy } = vi.hoisted(() => ({
   pageSpy: vi.fn(),
-  master: { listWarehouses: vi.fn(), listMyDefaultKept: vi.fn(), listKeepers: vi.fn() },
+  master: { listWarehouses: vi.fn(), listMyDefaultKept: vi.fn(), listKeepers: vi.fn(), listItemTagNames: vi.fn() },
   reports: { onHand: vi.fn() },
   reorder: { worklist: vi.fn() },
 }));
 vi.mock('@/src/lib/repositories', async () => {
   const { onHandPageOver } = await import('./onHandPageDouble');
-  return { repositories: { stock: { master, reports: { ...reports, onHandPage: (f: Parameters<ReturnType<typeof onHandPageOver>>[0]) => { pageSpy(f); return onHandPageOver((g) => reports.onHand(g))(f); } }, reorder } } };
+  return { repositories: { stock: { master, reports: { ...reports, onHandPage: (f: Parameters<ReturnType<typeof onHandPageOver>>[0]) => { pageSpy(f); return onHandPageOver((g) => reports.onHand(g), () => reorder.worklist())(f); } }, reorder } } };
 });
 vi.mock('@/src/auth/useAuth', () => ({ useAuth: () => ({ currentUser: { id: 'me', org_id: 'org-1' } }) }));
 vi.mock('@/src/hooks/useOrgCurrency', () => ({ useOrgCurrency: () => 'IDR' }));
@@ -95,6 +95,22 @@ describe('stock balance identity', () => {
     expect(pageSpy).toHaveBeenCalledTimes(1);
     // The double answers the page read through reports.onHand, so a second call would be the full read.
     expect(reports.onHand).toHaveBeenCalledTimes(1);
+  });
+
+  it.each([
+    ['the below-level view', '/?belowReorder=1&tag=Client%20supplied&page=3', { below: true, tag: 'Client supplied', page: 3, pageSize: 25 }, 1],
+    ['the location type', '/?kind=site&q=cem', { kind: 'site', search: 'cem', page: 1, pageSize: 25 }, 0],
+  ])('#2995 %s is one page read with every filter: no read of every balance, of the worklist or of the item tags', async (_name, path, filters, levels) => {
+    master.listItemTagNames.mockResolvedValue([]);
+    reports.onHand.mockResolvedValue([{ ...row, tagName: 'Client supplied' }]);
+    reorder.worklist.mockResolvedValue([{ itemId: 'i1', warehouseId: 'w1', itemCode: 'CEM', reorderLevel: '100', reorderQuantity: null }]);
+    renderAt(path);
+    await screen.findByText('CEM');
+    expect(pageSpy.mock.calls).toEqual([[filters]]);
+    // The double answers the page through these two mocks, so one more call would be a second read by the screen.
+    expect(reports.onHand).toHaveBeenCalledTimes(1);
+    expect(reorder.worklist).toHaveBeenCalledTimes(levels);
+    expect(master.listItemTagNames).not.toHaveBeenCalled();
   });
 
   it('keeps the code link and item name without a second name action on desktop and phone', async () => {
@@ -278,18 +294,13 @@ describe('StockOnHand (AC-STK-032 states, AC-STK-020 cost by data)', () => {
       expect(reorder.worklist).not.toHaveBeenCalled();
     });
 
-    it('below-reorder on: a failed worklist retries the worklist only', async () => {
+    // #2995: the below-level view is one page read, so there is no second read to fail or to leave alone.
+    it('below-reorder on: a failed page retries that one read only', async () => {
       reorder.worklist.mockRejectedValueOnce(new AppError('boom'));
       const b = await failedScreen('/?belowReorder=1');
-      await waitFor(() => expect(calls().worklist).toBe(b.worklist + 1));
-      expect(calls()).toEqual({ ...b, worklist: b.worklist + 1 });
-    });
-
-    it('below-reorder on: a healthy worklist is not re-read when the list fails', async () => {
-      reports.onHand.mockRejectedValueOnce(new AppError('boom'));
-      const b = await failedScreen('/?belowReorder=1');
-      await waitFor(() => expect(calls().onHand).toBe(b.onHand + 1));
-      expect(calls().worklist).toBe(b.worklist);
+      await waitFor(() => expect(pageSpy).toHaveBeenCalledTimes(2));   // the failed read and its one retry
+      expect({ wh: calls().wh, keepers: calls().keepers }).toEqual({ wh: b.wh, keepers: b.keepers });
+      expect(await screen.findByText('Nothing matches')).toBeInTheDocument();
     });
 
     it('an Admin keeps nothing to look up, so retry never asks the keeper lists', async () => {

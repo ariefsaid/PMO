@@ -2,7 +2,7 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { openingFocusDone } from '@/test/openingFocus';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { latestPickableDay } from '@/test/dateField';
+import { latestPickableDay, latestPickableMonth } from '@/test/dateField';
 import { resetActiveLocale, setActiveLocale } from '@/src/lib/locale/activeLocale';
 import { FinanceI18nTestProvider } from '@/test/financeI18nTestProvider';
 import { financeTestI18n, financeTestI18nReady } from '@/test/financeI18nTestInstance';
@@ -315,8 +315,10 @@ describe('AC-BUPOT-017 capture form', () => {
     const taxPeriodInput = screen.getByLabelText(/tax period/i);
     const maxDate = (await latestPickableDay(userEvent.setup(), slipDateInput))!;
     expect(maxDate).toMatch(/^\d{4}-\d{2}-\d{2}$/);
-    expect(taxPeriodInput).toHaveAttribute('type', 'month');
-    expect(taxPeriodInput).toHaveAttribute('max', maxDate.slice(0, 7));
+    expect(await latestPickableMonth(userEvent.setup(), taxPeriodInput)).toEqual({
+      year: maxDate.slice(0, 4),
+      month: new Date(`${maxDate}T12:00:00`).toLocaleDateString('en-US', { month: 'short' }),
+    });
 
     fireEvent.change(screen.getByLabelText(/issued slip number/i), { target: { value: 'DJ-MAX-1' } });
     fireEvent.change(screen.getByLabelText(/tax base/i), { target: { value: '100000' } });
@@ -358,7 +360,7 @@ describe('AC-BUPOT-017 capture form', () => {
     const taxPeriodInput = screen.getByLabelText(/tax period/i);
     expect(slipDateInput).toHaveValue('30 Jun 2026');
     expect(await latestPickableDay(userEvent.setup(), slipDateInput)).toBe('2026-06-30');
-    expect(taxPeriodInput).toHaveValue('2026-06');
-    expect(taxPeriodInput).toHaveAttribute('max', '2026-06');
+    expect(taxPeriodInput).toHaveValue('June 2026');
+    expect(await latestPickableMonth(userEvent.setup(), taxPeriodInput)).toEqual({ year: '2026', month: 'Jun' });
   });
 });

@@ -600,13 +600,14 @@ describe('asking for the form while the project choices are not ready', () => {
 });
 
 describe('phone work order cards', () => {
-  it('shows four figures, phone controls, and the other figures in the drawer', async () => {
+  it('#2061 shows number, order value and progress, phone controls, and every other figure in the drawer', async () => {
     const old = window.matchMedia;
     window.matchMedia = vi.fn().mockImplementation(() => ({ matches: false, addEventListener: vi.fn(), removeEventListener: vi.fn() }));
     try {
       render(<MemoryRouter><ToastProvider><WorkOrdersBoard /></ToastProvider></MemoryRouter>);
       const card = within(screen.getByTestId('dt-card-branch')).getAllByRole('listitem')[0];
-      expect(within(card).getAllByRole('term').map((term) => term.textContent)).toEqual(['Still missing', 'End', 'Progress', 'Direct cost']);
+      expect(within(card).getAllByRole('term').map((term) => term.textContent)).toEqual(['Work order', 'Order value', 'Progress']);
+      expect(card.querySelectorAll('[data-card-line]')).toHaveLength(2);
       expect(screen.getByTestId('work-orders-phone-controls')).toHaveTextContent('Filter');
       expect(screen.getByTestId('work-orders-phone-controls')).toHaveTextContent('Options');
       expect(screen.getByTestId('work-orders-phone-controls')).toHaveTextContent('Late first');
@@ -617,7 +618,7 @@ describe('phone work order cards', () => {
       expect(within(screen.getByTestId('dt-card-branch')).getAllByRole('listitem')[0]).toHaveTextContent('Bridge work');
       await userEvent.click(within(card).getByRole('button', { name: /Open WO-1/ }));
       expect(await screen.findByRole('dialog')).toHaveTextContent('Budget variance');
-      expect(screen.getByRole('dialog')).toHaveTextContent('Billed');
+      for (const label of ['Billed', 'Still missing', 'End', 'Direct cost']) expect(screen.getByRole('dialog')).toHaveTextContent(label);
     } finally { window.matchMedia = old; }
   });
 });

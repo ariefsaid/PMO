@@ -12,6 +12,7 @@ import { Button } from '@/src/components/blocks/ActionButton';
 import { Icon } from '@/src/components/blocks/Icon';
 import { useToast } from '@/src/components/blocks/Toast';
 import { ListState } from '@/src/components/blocks/ListState';
+import { ReadState } from '@/src/components/blocks/ReadState';
 import { usePermission } from '@/src/auth/usePermission';
 import { useEffectiveRole } from '@/src/auth/impersonation';
 import { useCrewMembers, useCrewSchedule, useCrewWorkersByIds, useCrews } from '@/src/hooks/useCrews';
@@ -56,7 +57,7 @@ const LookupNote: React.FC<{ testId: string; tone: 'status' | 'alert'; text: str
 /** Lend a worker from their home crew to another crew for a period (FR-LOAN-001/002). */
 const LendWorkerModal: React.FC<{ onClose: () => void; allowedCrewIds?: string[] }> = ({ onClose, allowedCrewIds }) => {
   const { t } = useTranslation('crews');
-  const writeError = useCrewErrorText();
+  const writeError = useCrewErrorText('loan');
   const { toast } = useToast();
   const { lend } = useCrewLoanMutations();
   const crews = useCrews();
@@ -156,7 +157,7 @@ const LendWorkerModal: React.FC<{ onClose: () => void; allowedCrewIds?: string[]
  */
 export const CrewLoans: React.FC = () => {
   const { t } = useTranslation('crews');
-  const writeError = useCrewErrorText();
+  const writeError = useCrewErrorText('loan');
   const { toast } = useToast();
   const may = usePermission();
   const { realRole, effectiveRole } = useEffectiveRole();
@@ -175,6 +176,14 @@ export const CrewLoans: React.FC = () => {
   const [ending, setEnding] = useState<CrewLoanRow | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
   const today = useOrgToday();
+  // Unknown is not off: the card keeps its place while the setting has no answer (#3546).
+  if (enabled.data === undefined) return (
+    <Card seam className="mt-6" data-testid="crew-loans">
+      <CardHead>{t('crews:loans.title', 'Crew loans')}</CardHead>
+      <CardPad><ReadState query={enabled} errorTitle={t('crews:loans.settingError', 'The crew loans setting could not be loaded.')}
+        retryLabel={t('crews:retry', 'Retry')} loading={{ shape: 'table', rows: 3 }}>{() => null}</ReadState></CardPad>
+    </Card>
+  );
   if (!on) return null;
   const crewName = (id: string) => crews.data?.find((c) => c.id === id)?.name ?? '—';
   const workerName = (id: string) => workers.data?.find((w) => w.id === id)?.display_name ?? '—';

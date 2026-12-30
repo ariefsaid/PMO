@@ -48,6 +48,9 @@ e.g. the CI script suite: `scripts/test-box.sh <branch> run node scripts/run-scr
 - **The local script can end before the run.** It prints the run id and the log path when it starts. A
   stop signal (TERM), such as the 2-hour limit on an agent's background command, ends only the local script. Run `scripts/test-box.sh follow <id>` to pick the run up again. It prints the log
   from the first line and exits with the run's exit code. The box keeps these files for three days.
+- **A run that nobody follows stops itself after 4 hours**, so an abandoned run frees its slot. The time
+  spent waiting for a slot counts. `follow <id>` starts the 4 hours again. Set another limit with
+  `TEST_BOX_UNFOLLOWED_STOP=<seconds>` when you start the run.
 - **To stop a run on purpose**, press Ctrl-C in the script. If the script has already ended, run
   `follow <id>` and press Ctrl-C there. An agent without a keyboard runs
   `ssh contabo-test 'kill -- -$(cat ~/.tb/<id>.pid)'`. The slot frees when the run ends.

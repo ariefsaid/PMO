@@ -9,7 +9,10 @@ import { ImportWizard } from '@/src/components/import';
 import { makeRateCatalogueImportDescriptor } from '@/src/lib/import';
 import { formatCurrency, formatDayYear, formatNumberWhole } from '@/src/lib/format';
 import { repositories } from '@/src/lib/repositories';
+import { WithheldPrice } from '@/src/components/blocks/figures';
+import { useMaySeePrices } from '@/src/hooks/useHidePrices';
 import { useOrgToday } from '@/src/hooks/useOrgToday';
+import { useLatestRead } from '@/src/hooks/useLatestRead';
 import { useLocalSearch } from '@/src/hooks/useLocalSearch';
 import { Marked } from '@/src/components/blocks/Marked';
 import type { CatalogueItem, CatalogueRate, CatalogueVariant } from '@/src/lib/db/rateCatalogue';
@@ -36,6 +39,7 @@ interface Paging { projectId: string; epoch: number; items: number; rates: numbe
 export default function RateCatalogue({ projectId, currency, canWrite, onImportOpenChange }: { projectId: string; currency: string; canWrite: boolean; onImportOpenChange?: (open: boolean) => void }) {
   const { t } = useTranslation('project');
   const today = useOrgToday();
+  const maySeePrices = useMaySeePrices();
   const [items, setItems] = useState<CatalogueItem[]>(NO_ITEMS);
   const [rates, setRates] = useState<CatalogueRate[]>([]);
   const [variants, setVariants] = useState<CatalogueVariant[]>([]);
@@ -65,7 +69,6 @@ export default function RateCatalogue({ projectId, currency, canWrite, onImportO
   const [importAttempt] = useState(() => createJobAttempt('CF-FIN-1'));
   useEffect(() => () => importAttempt.cancel(), [importAttempt, projectId]);
   const [importOpen, setImportOpen] = useState(false);
-  const newest = useRef(0);
   const ratesByItem = useMemo(() => {
     const grouped = new Map<string, CatalogueRate[]>();
     for (const rate of rates) grouped.set(rate.item_id, [...(grouped.get(rate.item_id) ?? []), rate]);
@@ -73,21 +76,18 @@ export default function RateCatalogue({ projectId, currency, canWrite, onImportO
     return grouped;
   }, [rates]);
   const variantsById = useMemo(() => new Map(variants.map((variant) => [variant.id, variant.name])), [variants]);
-  const load = useCallback(async () => {
-    // Only the newest request may show its answer: a slow answer for an earlier page or text is dropped.
-    const mine = ++newest.current;
-    setRefreshing(true);
-    try {
-      const [nextPage, nextVariants] = await Promise.all([repositories.rateCatalogue.listPage(projectId, itemPage, ratePage, applied), repositories.rateCatalogue.listVariants(projectId)]);
-      if (mine !== newest.current) return;
-      setItems(nextPage.items); setRates(nextPage.rates); setTotal(nextPage.total); setMoreRatesFor(nextPage.itemsWithMoreRates ?? []); setVariants(nextVariants);
-      if (!applied) setAllItems(nextPage.total);
-      // A page past the last one comes back empty over the real total: go to the last page that exists.
-      if (nextPage.items.length === 0 && nextPage.total > 0 && itemPage > 0) setPaging({ items: Math.max(0, Math.ceil(nextPage.total / PAGE_SIZE) - 1), rates: 0 });
-      setState('ready'); setLoaded(true);
-    } catch { if (mine === newest.current) setState('error'); } finally { if (mine === newest.current) setRefreshing(false); }
-  }, [projectId, itemPage, ratePage, applied, setPaging]);
-  useEffect(() => { void load(); }, [load]);
+  const read = useCallback(() => Promise.all([repositories.rateCatalogue.listPage(projectId, itemPage, ratePage, applied), repositories.rateCatalogue.listVariants(projectId)]), [projectId, itemPage, ratePage, applied]);
+  const load = useLatestRead(read, (answer) => {
+    setRefreshing(answer.status === 'loading');
+    if (answer.status === 'loading') return;
+    if (answer.status === 'error') { setState('error'); return; }
+    const [nextPage, nextVariants] = answer.data;
+    setItems(nextPage.items); setRates(nextPage.rates); setTotal(nextPage.total); setMoreRatesFor(nextPage.itemsWithMoreRates ?? []); setVariants(nextVariants);
+    if (!applied) setAllItems(nextPage.total);
+    // A page past the last one comes back empty over the real total: go to the last page that exists.
+    if (nextPage.items.length === 0 && nextPage.total > 0 && itemPage > 0) setPaging({ items: Math.max(0, Math.ceil(nextPage.total / PAGE_SIZE) - 1), rates: 0 });
+    setState('ready'); setLoaded(true);
+  });
   const write = async (action: () => Promise<unknown>) => {
     setSaving(true); setError(false);
     try { await action(); await load(); } catch { setError(true); } finally { setSaving(false); }
@@ -105,6 +105,7 @@ export default function RateCatalogue({ projectId, currency, canWrite, onImportO
   const to = itemPage * PAGE_SIZE + items.length;
   const rateLines = (item: CatalogueItem) => {
     const own = ratesByItem.get(item.id) ?? [];
+    if (own.length === 0 && !maySeePrices) return <WithheldPrice />;
     if (own.length === 0) return <span className="text-muted-foreground">{t('rateCatalogue.noRate', 'No rate yet')}</span>;
     const old = oldRates(own, today);
     return (

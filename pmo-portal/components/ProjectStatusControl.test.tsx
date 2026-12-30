@@ -93,7 +93,7 @@ describe('ProjectStatusControl — the pipeline-off move list (AC-3023)', () => 
     featureState.pipelineOn = false;
     const { unmount } = renderControl(lead);
     await user.click(screen.getByRole('button', { name: /change status/i }));
-    expect(screen.getByRole('button', { name: /Won, Pending KoM/i })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Won, pending kickoff/i })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /Quotation Submitted/i })).not.toBeInTheDocument();
     unmount();
 
@@ -101,7 +101,7 @@ describe('ProjectStatusControl — the pipeline-off move list (AC-3023)', () => 
     renderControl(lead);
     await user.click(screen.getByRole('button', { name: /change status/i }));
     expect(screen.getByRole('button', { name: /Quotation Submitted/i })).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: /Won, Pending KoM/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Won, pending kickoff/i })).not.toBeInTheDocument();
   });
 });
 
@@ -136,7 +136,7 @@ describe('ProjectStatusControl', () => {
 
     // Offers exactly the legal next statuses for Negotiation
     // LEGAL: ['Won, Pending KoM', 'Tender Submitted', 'Loss Tender']
-    expect(screen.getByRole('button', { name: /Won, Pending KoM/i })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Won, pending kickoff/i })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /Tender Submitted/i })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /Loss Tender/i })).toBeInTheDocument();
     // NOT legal from Negotiation:
@@ -144,7 +144,7 @@ describe('ProjectStatusControl', () => {
     expect(screen.queryByRole('button', { name: /PQ Submitted/i })).not.toBeInTheDocument();
 
     // Selecting 'Won, Pending KoM' reveals contract ref + contract date inputs
-    await user.click(screen.getByRole('button', { name: /Won, Pending KoM/i }));
+    await user.click(screen.getByRole('button', { name: /Won, pending kickoff/i }));
 
     const refInput = screen.getByRole('textbox', { name: /customer contract ref/i });
     const dateInput = screen.getByLabelText(/contract date/i);
@@ -172,7 +172,7 @@ describe('ProjectStatusControl', () => {
     expect(mockEligibility).toHaveBeenLastCalledWith('proj-1', false);
     await user.click(screen.getByRole('button', { name: /change status/i }));
     expect(mockEligibility).toHaveBeenLastCalledWith('proj-1', true);
-    await user.click(screen.getByRole('button', { name: /Won, Pending KoM/i }));
+    await user.click(screen.getByRole('button', { name: /Won, pending kickoff/i }));
     expect(mockEligibility).toHaveBeenLastCalledWith('proj-1', true);
     await user.click(screen.getByRole('button', { name: /^cancel$/i }));
     expect(mockEligibility).toHaveBeenLastCalledWith('proj-1', false);
@@ -182,7 +182,7 @@ describe('ProjectStatusControl', () => {
     const user = userEvent.setup();
     const view = renderControl(negotiationProject);
     await user.click(screen.getByRole('button', { name: /change status/i }));
-    await user.click(screen.getByRole('button', { name: /Won, Pending KoM/i }));
+    await user.click(screen.getByRole('button', { name: /Won, pending kickoff/i }));
     await user.type(screen.getByLabelText(/customer contract ref/i), 'CPO-TEST');
     await user.type(screen.getByLabelText(/contract date/i), '2026-03-15');
     winEligibility.isFetching = true;
@@ -210,14 +210,14 @@ describe('ProjectStatusControl', () => {
     winEligibility.isFetching = true;
     renderControl(negotiationProject);
     await userEvent.click(screen.getByRole('button', { name: /change status/i }));
-    expect(screen.queryByRole('button', { name: /Won, Pending KoM/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Won, pending kickoff/i })).not.toBeInTheDocument();
   });
 
   it('asks for a refresh when win eligibility is unavailable', async () => {
     winEligibility.data = 'unavailable';
     renderControl(negotiationProject);
     await userEvent.click(screen.getByRole('button', { name: /change status/i }));
-    expect(screen.queryByRole('button', { name: /Won, Pending KoM/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Won, pending kickoff/i })).not.toBeInTheDocument();
     expect(screen.getByText('Win eligibility is unavailable. Refresh this page and try again.')).toBeInTheDocument();
   });
 
@@ -225,7 +225,7 @@ describe('ProjectStatusControl', () => {
     winEligibility.data = 'inactive_reviewer';
     renderControl(negotiationProject);
     await userEvent.click(screen.getByRole('button', { name: /change status/i }));
-    expect(screen.queryByRole('button', { name: /Won, Pending KoM/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Won, pending kickoff/i })).not.toBeInTheDocument();
     expect(screen.getByText(/Ask an active supervisor/)).toBeInTheDocument();
   });
 
@@ -233,7 +233,7 @@ describe('ProjectStatusControl', () => {
     winEligibility.data = 'reviewer_required';
     renderControl(negotiationProject);
     await userEvent.click(screen.getByRole('button', { name: /change status/i }));
-    expect(screen.queryByRole('button', { name: /Won, Pending KoM/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Won, pending kickoff/i })).not.toBeInTheDocument();
     expect(screen.getByText(/Ask your supervisor or a more senior reviewer/)).toBeInTheDocument();
     expect(screen.queryByLabelText(/customer contract ref/i)).not.toBeInTheDocument();
   });
@@ -347,7 +347,7 @@ describe('ProjectStatusControl — confirm before write (PR1-PR3)', () => {
 
     renderControl(negotiationProject);
     await user.click(screen.getByRole('button', { name: /change status/i }));
-    await user.click(screen.getByRole('button', { name: /Won, Pending KoM/i }));
+    await user.click(screen.getByRole('button', { name: /Won, pending kickoff/i }));
     await user.type(screen.getByRole('textbox', { name: /customer contract ref/i }), 'CPO-W-1');
     await user.type(screen.getByLabelText(/contract date/i), '2026-03-15');
     await user.click(screen.getByRole('button', { name: /^confirm$/i }));
@@ -377,7 +377,7 @@ describe('ProjectStatusControl — popover collision-aware placement (#2)', () =
     const user = userEvent.setup();
     renderControl(negotiationProject);
     await user.click(screen.getByRole('button', { name: /change status/i }));
-    await user.click(screen.getByRole('button', { name: /Won, Pending KoM/i }));
+    await user.click(screen.getByRole('button', { name: /Won, pending kickoff/i }));
 
     const form = screen.getByRole('textbox', { name: /customer contract ref/i }).closest('form')!;
     expect(form.className).toContain('right-0');

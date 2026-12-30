@@ -73,3 +73,65 @@ describe('withLinkedSupplierInvoices', () => {
     expect(result.payablesTotals).toBe(base.payablesTotals);
   });
 });
+
+// #2191: linking requires the purchase's currency, but the accounting refresh can change a linked document's currency later.
+describe('withLinkedSupplierInvoices with a document in another currency than its purchase', () => {
+  const inCurrency = (row: ErpPurchaseRow, currency: string | null, over: Partial<ErpPurchaseRow> = {}): ErpPurchaseRow => ({ ...row, id: `${row.id}-${currency}`, currency, ...over });
+  const pmoInvoice = (amount: number) => ({ amount, voided_at: null });
+
+  it('states the balance in the document currency, never in the purchase currency', () => {
+    const result = withLinkedSupplierInvoices(
+      position([{ procurement: procurement('a'), ageDays: 40, amount: null }]),
+      [inCurrency(erpInvoice('a', 900, 700), 'EUR')],
+    );
+    expect(result.payables[0]).toMatchObject({ amount: null, amounts: { EUR: 70_000 } });
+    expect(result.payablesTotals).toEqual({ EUR: 70_000 });
+    expect(result.payablesAgeing).toEqual({ EUR: { d0_30: 0, d31_60: 70_000, d61_90: 0, over90: 0 } });
+    expect(result.payablesUnknownCount).toBe(0);
+    expect(result.payablesUnknownAgeing).toEqual({});
+  });
+
+  it('keeps the invoices of one purchase apart by currency and adds each to its own total', () => {
+    const paidInPart = procurement('a', { procurement_invoices: [pmoInvoice(100)], payments: [{ amount: 40, status: 'Paid' }] });
+    const other = { procurement: procurement('b'), ageDays: 5, amount: 1_000 };
+    const result = withLinkedSupplierInvoices(
+      position([{ procurement: paidInPart, ageDays: 5, amount: 6_000 }, other]),
+      [inCurrency(erpInvoice('a', 90, 50), 'EUR')],
+    );
+    expect(result.payables[0]).toMatchObject({ amount: null, amounts: { USD: 6_000, EUR: 5_000 } });
+    expect(result.payables[1]).toBe(other);
+    expect(result.payablesTotals).toEqual({ USD: 7_000, EUR: 5_000 });
+  });
+
+  it('leaves the balance unknown when a payment in another currency may settle a PMO-recorded invoice', () => {
+    const result = withLinkedSupplierInvoices(
+      position([{ procurement: procurement('a', { procurement_invoices: [pmoInvoice(100)] }), ageDays: 5, amount: 10_000 }]),
+      [inCurrency(erpInvoice('a', 90, null), 'EUR', { doctype: 'Payment Entry' })],
+    );
+    expect(result.payables[0]?.amount).toBeNull();
+    expect(result.payables[0]?.amounts).toBeUndefined();
+    expect(result.payablesTotals).toEqual({});
+    expect(result.payablesUnknownCount).toBe(1);
+  });
+
+  it('keeps the reported balance when every invoice carries its own outstanding amount, whatever the payment currency', () => {
+    const result = withLinkedSupplierInvoices(
+      position([{ procurement: procurement('a'), ageDays: 5, amount: null }]),
+      [erpInvoice('a', 90, 30), inCurrency(erpInvoice('a', 60, null), 'EUR', { doctype: 'Payment Entry' })],
+    );
+    expect(result.payables[0]?.amount).toBe(3_000);
+    expect(result.payablesTotals).toEqual({ USD: 3_000 });
+  });
+
+  it('leaves the balance unknown when one invoice has no currency or no reported balance', () => {
+    for (const document of [inCurrency(erpInvoice('a', 90, 50), null), inCurrency(erpInvoice('a', 90, null), 'EUR')]) {
+      const result = withLinkedSupplierInvoices(
+        position([{ procurement: procurement('a'), ageDays: 5, amount: null }]),
+        [erpInvoice('a', 20, 20), document],
+      );
+      expect(result.payables[0]?.amount).toBeNull();
+      expect(result.payables[0]?.amounts).toBeUndefined();
+      expect(result.payablesUnknownAgeing).toEqual({ USD: { d0_30: 1 } });
+    }
+  });
+});

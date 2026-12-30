@@ -1,5 +1,6 @@
 import React from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { renderToString } from 'react-dom/server';
 import { act, cleanup, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, useLocation, useSearchParams } from 'react-router';
@@ -131,6 +132,18 @@ describe('ContractCascade orderless invoices (AC-1402)', () => {
     expect(screen.getByTestId('project-drawdown')).toBeInTheDocument();
     expect(screen.getByText('Work order details')).toBeInTheDocument();
     expect(screen.getByText('Time and materials')).toBeInTheDocument();
+  });
+
+  it('shows the contract value before it draws the contract lines table (#3512)', async () => {
+    h.boq = { ...h.boq, data: [{ id: 'b1', quantity: 10, rate: 100, item_code: 'L-1', description: 'Line', unit: 'ea' }] };
+    h.billing = { ...h.billing, data: { contractLines: [{ boqItemId: 'b1', contractBalance: 10, allocations: [] }], contractNet: 500_000, dpBilled: 0, dpRecovered: 0 } };
+    const cascade = <MemoryRouter><FinanceI18nTestProvider><ContractCascade project={project} /></FinanceI18nTestProvider></MemoryRouter>;
+    // The first draw is what the server renderer returns: it runs no effect.
+    const first = renderToString(cascade);
+    expect(first).toContain('Contract value');
+    expect(first).not.toContain('<table');
+    render(cascade);
+    expect(await screen.findByRole('table', { name: 'Contract lines' })).toBeInTheDocument();
   });
 
   it('waits to mount time and materials until it nears the viewport', () => {
@@ -732,6 +745,12 @@ describe('ContractCascade orderless invoices (AC-1402)', () => {
     renderCascade('/', <QueryClientTestProvider><ToastProvider><WorkOrdersTab projectId={project.id} currency={project.currency} /></ToastProvider></QueryClientTestProvider>);
     expect(h.childLines).toHaveBeenCalledWith(project.id);
     expect(screen.getAllByTestId('liststate-loading').length).toBeGreaterThan(0);
+  });
+
+  it('#3845 draws why a work order link did not open as the first line of the tab', async () => {
+    renderCascade('/?wo=missing&action=edit', <QueryClientTestProvider><ToastProvider><WorkOrdersTab projectId={project.id} currency={project.currency} showOrderList={false} /></ToastProvider></QueryClientTestProvider>);
+    const line = await screen.findByText('This work order is not in this project, or your role does not see it.');
+    expect(document.querySelector('[data-first-content]')?.firstElementChild).toContainElement(line);
   });
 
   it('mounts children concurrently while cascade queries are pending', () => {

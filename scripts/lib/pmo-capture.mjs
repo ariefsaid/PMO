@@ -13,6 +13,22 @@ export async function captureHistory(api, { projectId = null, dryRun, revision, 
   return { ...result, report };
 }
 
+// purchase-capture sends at most 20 batches of 25 order families per new apply, and one more when it continues a request.
+const CALL_COVERS = 'One apply call covers about 500 purchases (an order and its invoices count as one).';
+
+/** #2286: the line the CLI prints when another capture command comes next: what one call covers and that exact command, else null. */
+export function captureProgressNote(result, { projectId = null, dryRun, revision, requestId }) {
+  const command = (rev, request) => `${CLI} purchases capture ${projectId ? `--project ${projectId}` : '--all'} --apply --revision ${quote(rev)} --request ${request}`;
+  if (dryRun) {
+    const proposed = (result?.proposals ?? []).filter(item => item.outcome === 'propose').length;
+    if (result?.complete !== true || !result.revision || proposed === 0) return null;
+    return `${proposed} sources are proposed. ${CALL_COVERS} Next: ${command(result.revision, '<new-uuid>')}`;
+  }
+  if (result?.resume !== true) return null;
+  const covered = (result.results ?? []).reduce((sum, item) => sum + (item.source_ids?.length ?? 0), 0);
+  return `This request has covered ${covered} sources so far and is not finished. ${CALL_COVERS} Next, run the same command again: ${command(revision, requestId)}`;
+}
+
 /** Preserve the work error if cleanup also fails, while still exposing the cleanup error. */
 export async function withCaptureProofCleanup(work, cleanup) {
   let result;

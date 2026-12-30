@@ -29,7 +29,7 @@ interface Props {
 export const SectionFormModal: React.FC<Props> = ({ workOrderId, section, nextOrder, foremanNames, inactiveForemanIds, onClose }) => {
   const { t } = useTranslation('workOrderSections');
   const terms = useTerms();
-  const sectionRefusal = useSectionRefusal();
+  const sectionRefusal = useSectionRefusal('section');
   const { toast } = useToast();
   const save = useSaveSection(workOrderId);
   const loadProfiles = useOrgProfilesLoader();

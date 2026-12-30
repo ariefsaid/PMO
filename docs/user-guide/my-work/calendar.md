@@ -25,7 +25,9 @@ on that day.
    **Agenda** with only the late items; the **Late** chip removes that filter.
 5. Choose a task or a phase. A panel opens with its facts: **Due**, **Start**, **Assigned to**,
    and its status. **Open task** opens the task on its project's tasks page. **Open phase** opens
-   the project's timeline.
+   the project's timeline at that phase. On a phone it opens the phase on the project's
+   **Overview**, where **Update phases** changes its date. Back returns to the day and the item
+   you chose.
 6. To reschedule, drag a task to another day, or, in the panel, type a date in **Move the due date
    to** and choose **Move to [date]**. A confirmation, **Move task due date?**, says "[task] will
    move from [old date] to [new date]. The current due date will be replaced." Choose **Move
@@ -89,7 +91,9 @@ hari itu.
    menghapus filter itu.
 5. Pilih sebuah tugas atau fase. Sebuah panel terbuka dengan faktanya: **Tenggat**, **Mulai**,
    **Penanggung jawab**, dan statusnya. **Buka tugas** membuka tugas di halaman tugas proyeknya.
-   **Buka fase** membuka lini masa proyek.
+   **Buka fase** membuka lini masa proyek pada fase itu. Di ponsel, tombol ini membuka fase itu
+   di **Ringkasan** proyek, dan **Perbarui tahapan** mengubah tanggalnya. Kembali membawa Anda ke
+   hari dan item yang Anda pilih.
 6. Untuk menjadwal ulang, geser sebuah tugas ke hari lain, atau, di panel, ketik tanggal di
    **Pindahkan tenggat ke** dan pilih **Pindahkan ke [tanggal]**. Sebuah konfirmasi, **Pindahkan
    tenggat tugas?**, berbunyi "[tugas] akan dipindahkan dari [tanggal lama] ke [tanggal baru].

@@ -1,3 +1,4 @@
+import type { Translate } from '@/src/lib/i18n/translate';
 import { formatCurrency } from '@/src/lib/format';
 
 export interface BudgetLineLike {
@@ -43,6 +44,10 @@ export interface BudgetComparisonRow {
 export const UNCATEGORIZED = 'Uncategorized';
 
 const COMMITTED_STATUSES = new Set(['Ordered', 'Received', 'Vendor Invoiced', 'Paid']);
+
+/** Whether an ordered or later purchase has no budget category, so the Uncategorized row has purchases to open. */
+export const hasUncategorizedPurchase = (purchases: readonly { status: string; budget_category?: string | null }[] | undefined): boolean =>
+  (purchases ?? []).some((purchase) => COMMITTED_STATUSES.has(purchase.status) && !purchase.budget_category);
 
 export interface CategoryBudgetRollup<T> {
   category: string;
@@ -147,7 +152,7 @@ export function buildBudgetSummaryRows(input: {
 export function uncategorizedSpendNote(
   amount: number | null,
   currency: string,
-  t: (key: string, fallback: string, options?: Record<string, unknown>) => string,
+  t: Translate,
 ): string {
   return amount === null
     ? t('projectDetail.budget.uncategorizedSpendUnknown', 'Some paid spending has no budget category, so it is not in any category.')

@@ -244,6 +244,7 @@
     },
     "listState": {
       "readError": "Informasi ini tidak dapat dimuat.",
+      "refused": "Peran Anda tidak melihat {{section}}. Minta akses ke admin.",
       "loading": "Memuat…",
       "retry": "Coba lagi",
       "tryAgainSentence": "Coba lagi.",
@@ -610,15 +611,11 @@
     },
     "bulk": {
       "approveN": "Setujui {{count}}",
-      "clear": "Bersihkan",
       "confirmDescription": "Ini menyetujui minggu yang dipilih. Anda tidak dapat menyetujui $t(common:terms.timesheet) Anda sendiri. Pemisahan tugas diberlakukan.",
       "confirmTitleMany": "Setujui {{count}} $t(common:terms.timesheet)?",
       "confirmTitleOne": "Setujui 1 $t(common:terms.timesheet)?",
-      "groupLabel": "Setujui massal",
       "hoursUnit": "jam",
       "rowSelect": "Pilih {{week}} milik {{owner}}",
-      "selectAll": "Pilih semua minggu yang dapat disetujui",
-      "selectedCount": "{{count}} dipilih",
       "toast": {
         "allOk": {
           "detail": "{{count}} disetujui",
@@ -650,8 +647,7 @@
     "caughtUp": {
       "and": "dan",
       "noKinds": "persetujuan",
-      "sub": "Tidak ada {{kinds}} menunggu di PMO. Dokumen ERPNext disetujui di ERPNext.",
-      "title": "Tidak ada yang menunggu Anda."
+      "sub": "Tidak ada {{kinds}} menunggu di PMO. Dokumen ERPNext disetujui di ERPNext."
     },
     "employeeLinks": {
       "uxs30": {
@@ -964,7 +960,7 @@
       "recordReturn": "Catat pengembalian kas",
       "reject": "Tolak",
       "reopen": "Ubah dan ajukan ulang",
-      "submit": "Ajukan persetujuan"
+      "submit": "Ajukan untuk persetujuan"
     },
     "aging": {
       "bucket": {
@@ -986,12 +982,7 @@
       "truncated": "Menampilkan {{count}} uang muka tertua."
     },
     "approvals": {
-      "errorSub": "Pengadaan dan $t(common:terms.timesheet) di bawah tidak terpengaruh.",
-      "errorTitle": "Klaim biaya yang menunggu Anda tidak dapat dimuat.",
-      "heading": "Klaim biaya menunggu Anda ({{count}})",
-      "label": "Klaim biaya menunggu Anda",
       "noReceipts": "Tidak ada bukti terlampir.",
-      "previewEvidence": "Pratinjau bukti klaim",
       "receiptsError": "Bukti tidak dapat dimuat.",
       "receiptsLoading": "Memuat bukti…"
     },
@@ -1172,11 +1163,11 @@
     },
     "confirm": {
       "archiveConfirm": "Arsipkan rapat",
-      "archiveDescription": "Rapat akan disembunyikan dari daftar default. Notulen, peserta, dan action item-nya tetap utuh. Anda dapat memulihkannya kapan saja.",
+      "archiveDescription": "Rapat akan disembunyikan dari daftar default. Notulen, peserta, dan tindak lanjutnya tetap utuh. Anda dapat memulihkannya kapan saja.",
       "archiveTitle": "Arsipkan rapat ini?",
       "archiveTitleNamed": "Arsipkan {{title}}?",
       "deleteConfirm": "Hapus rapat",
-      "deleteDescription": "Tindakan ini menghapus rapat beserta notulennya secara permanen. Rapat yang action item-nya masih ada sebagai tugas tidak dapat dihapus; arsipkan saja.",
+      "deleteDescription": "Tindakan ini menghapus rapat beserta notulennya secara permanen. Rapat yang tindak lanjutnya masih ada sebagai tugas tidak dapat dihapus; arsipkan saja.",
       "deleteTitle": "Hapus rapat ini?",
       "deleteTitleNamed": "Hapus {{title}}?"
     },
@@ -1199,7 +1190,7 @@
         "placeholder": "mis. Koordinasi site mingguan"
       },
       "when": {
-        "label": "Waktu"
+        "label": "Tanggal"
       }
     },
     "search": {
@@ -1295,7 +1286,7 @@
       "markAsPaid": "Tandai Lunas",
       "markVendorInvoiced": "Catat invoice supplier",
       "selectQuote": "Bandingkan dan pilih penawaran",
-      "submitRequest": "Kirim untuk persetujuan"
+      "submitRequest": "Ajukan untuk persetujuan"
     },
     "recordKinds": {
       "goodsReceipt": "Penerimaan barang",
@@ -2211,11 +2202,8 @@
       },
       "toast": {
         "created": "Draft $t(common:terms.clientWorkOrder) dibuat",
-        "issuedOverCeiling": "$t(common:terms.clientWorkOrder) diterbitkan melebihi pagu",
         "issuedOverCeilingSub": "Pengakuan Anda tercatat pada $t(common:terms.clientWorkOrder) ini.",
-        "transitioned": "$t(common:terms.clientWorkOrder) diperbarui",
-        "updated": "$t(common:terms.clientWorkOrder) diperbarui",
-        "valueSet": "Nilai $t(common:terms.clientWorkOrder) ditetapkan"
+        "transitioned": "$t(common:terms.clientWorkOrder) diperbarui"
       }
     },
     "loadError": {
@@ -2235,7 +2223,7 @@
     },
     "title": {
       "create": "Proyek baru",
-      "edit": "Edit proyek"
+      "edit": "Ubah proyek"
     },
     "submit": {
       "create": "Buat proyek",
@@ -3366,7 +3354,7 @@
     "direct": "Penunjukan langsung",
     "alone": "Sendiri",
     "consortium": "Konsorsium",
-    "unavailable": "Pilihan tidak dapat dimuat. Buka kembali formulir untuk mencoba lagi.",
+    "unavailable": "Pilihan tidak dapat dimuat.",
     "loadError": "Pilihan klasifikasi tidak dapat dimuat.",
     "saved": "Pilihan klasifikasi disimpan",
     "retained": "Klasifikasi proyek yang ada tetap tersimpan.",

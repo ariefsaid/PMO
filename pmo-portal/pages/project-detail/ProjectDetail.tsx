@@ -25,6 +25,7 @@ import { useListReturn } from '@/src/hooks/useListReturn';
 import { trackProjectTabViewed } from '@/src/lib/analytics';
 import { useMilestones } from '@/src/hooks/useMilestones';
 import { useProjectOverviewRead } from '@/src/hooks/useProjectOverviewRead';
+import { useProjectTabCounts } from '@/src/hooks/useProjectTabCounts';
 import { useTasks } from '@/src/hooks/useTasks';
 import { useProjectBudgetPositions } from '@/src/hooks/useProjectBudgetPositions';
 import { useProjectOrdersTable } from '@/src/hooks/useProjectOrdersTable';
@@ -221,6 +222,9 @@ const ProjectDetailBody: React.FC = () => {
   const [dealMenuItems, setDealMenuItems] = useState<RecordMenuItem[]>([]);
   const [plannerRequested, setPlannerRequested] = useState(false);
   const plannerOpened = useCallback(() => setPlannerRequested(false), []);
+  /** Counts the closings of the phase form: the header then takes the focus back to its "Update phases". */
+  const [plannerClosings, setPlannerClosings] = useState(0);
+  const plannerClosed = useCallback(() => setPlannerClosings((count) => count + 1), []);
   const editRequestConsumed = useRef(false);
   useEffect(() => {
     if (searchParams.get('edit') !== 'contract-value' || editRequestConsumed.current) return;
@@ -235,6 +239,7 @@ const ProjectDetailBody: React.FC = () => {
   const showsOverview = area === 'overview' || area === 'activity';
   const overview = useProjectOverviewRead(projectId, showsOverview && readsReady);
   const moneyInScope = useProjectMoneyInScope(project ?? { id: projectId });
+  const tabCounts = useProjectTabCounts(projectId, moneyInScope, readsReady);
   // #3708: while the contract value waits, the header carries the contract, who confirms it and the confirm action.
   const awaiting = useAwaitingViewer(project);
   const contractBatchEnabled = area === 'contract' && Boolean(project) && moneyInScope && may('view', 'salesInvoice');
@@ -285,7 +290,7 @@ const ProjectDetailBody: React.FC = () => {
     else returnToList('projects');
   };
 
-  const planner = useMemo(() => ({ requested: plannerRequested, onOpened: plannerOpened }), [plannerRequested, plannerOpened]);
+  const planner = useMemo(() => ({ requested: plannerRequested, onOpened: plannerOpened, onClosed: plannerClosed }), [plannerRequested, plannerOpened, plannerClosed]);
 
   const openEditProject = () => setEditOpen(true);
   const closeEditProject = () => setEditOpen(false);
@@ -373,7 +378,9 @@ const ProjectDetailBody: React.FC = () => {
   const openHistory = () => { setHistoryAsked(true); setActivityOpen(true); };
   const header = (
     <>
-      <ProjectDetailHeader project={project} holder={brief || !(awaiting || holderName) ? undefined : <div className="[&>div]:max-sm:flex-row">{awaiting ? <AwaitingHolderLine viewer={awaiting} onHistory={openHistory} /> : <RecordHolderLine holder={holderName} role={t('projectDetail.header.holderRole', 'project manager')} onHistory={openHistory} />}</div>} incidentsHref={isPipelineRecord || !incidentsOn ? undefined : `/incidents?project=${encodeURIComponent(project.id)}`} onEditProject={openEditProject} editIsPrimary={area === 'overview'} compact editValueRequest={editValueRequest} onUpdatePhases={updatePhases}
+      <ProjectDetailHeader project={project} holder={brief || !(awaiting || holderName) ? undefined : <div className="[&>div]:max-sm:flex-row">{awaiting ? <AwaitingHolderLine viewer={awaiting} onHistory={openHistory} /> : <RecordHolderLine holder={holderName} role={t('projectDetail.header.holderRole', 'project manager')} onHistory={openHistory} />}</div>} incidentsHref={isPipelineRecord || !incidentsOn ? undefined : `/incidents?project=${encodeURIComponent(project.id)}`} onEditProject={openEditProject} editIsPrimary={area === 'overview'} compact editValueRequest={editValueRequest} onUpdatePhases={updatePhases} phasesFocusRequest={plannerClosings}
+        // Overview reads every fact of the health pill, so one it does not hold yet is on its way. Another tab reads only some.
+        healthReads={showsOverview || !afterFirstData || !budgetContentReady || contractBatchPending ? 'opening' : 'settled'}
         notice={awaiting && !brief ? <AwaitingNotice project={project} viewer={awaiting} /> : undefined}
         // An invoice cannot be raised while the value waits, so the confirm action takes the slot, for the person who may confirm.
         primaryAction={awaiting ? (awaiting === 'confirmer' && !brief ? <ConfirmContractValueAction project={project} /> : undefined) : primaryActionAllowed ? <PrimaryProjectAction project={project} isPipeline={isPipelineRecord} chaseOnly={chaseOnly} /> : undefined}
@@ -408,6 +415,7 @@ const ProjectDetailBody: React.FC = () => {
           back={{ label: isPipelineRecord ? t('common:shell.nav.sales', 'Sales Pipeline') : t('projectDetail.backToProjects', 'Projects'), onBack: goBack }}
           overviewPending={overview.isLoading}
           planner={planner}
+          tabCounts={tabCounts}
         /></ContractBatchProvider>
       </ProjectStatementCatalogueProvider>
       {editOpen && (

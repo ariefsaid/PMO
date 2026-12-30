@@ -29,7 +29,7 @@ const stored = [{ id: 'a', code: 'P-0001', name: 'Ana', job_title: null, profile
 function renderWizard(lng: 'en' | 'id', people = async () => stored) {
   setActiveLocale({ locale: lng, numberLocale: lng, timezone: 'UTC' });
   const i18n = i18next.createInstance();
-  void i18n.init({ lng, fallbackLng: 'en', defaultNS: 'common', resources: { en: { import: catalogue('en') }, id: { import: catalogue('id') } }, initImmediate: false, interpolation: { escapeValue: false } });
+  void i18n.init({ lng, fallbackLng: 'en', defaultNS: 'common', resources: { en: { import: catalogue('en') }, id: { import: catalogue('id') } }, initAsync: false, interpolation: { escapeValue: false } });
   const descriptor = makePeopleImportDescriptor({ people, managers: [] }, i18n.t.bind(i18n));
   return render(<I18nextProvider i18n={i18n}><MemoryRouter><ImportWizard descriptor={descriptor} onClose={vi.fn()} /></MemoryRouter></I18nextProvider>);
 }

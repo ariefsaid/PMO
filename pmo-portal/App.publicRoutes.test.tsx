@@ -50,7 +50,7 @@ vi.mock('@/src/lib/i18n/I18nProvider', async () => {
       void instance.init({
         ...i18nInitOptions('en', instance),
         resources: { en: { common: {}, auth: {}, legal: {} } },
-        initImmediate: false,
+        initAsync: false,
       }).then(() => {
         coldI18n.initialized = true;
         coldI18n.resolvePending?.();

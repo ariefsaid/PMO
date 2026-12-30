@@ -58,7 +58,7 @@ vi.mock('@/src/hooks/useTimesheetApproval', () => ({
 vi.mock('@/src/hooks/useProcurements', () => ({
   useProcurements: (opts?: unknown) => { procurementAsks.push(opts); return state.procurements; },
 }));
-vi.mock('@/src/hooks/useMyTasks', () => ({ useMyTasks: () => state.myTasks }));
+vi.mock('@/src/hooks/useMyTasks', async () => { const { mockHomeTasks } = await import('@/src/test/homeTasks'); return { useHomeTasks: () => mockHomeTasks(state.myTasks, '2026-11-08', state.projectTasks.data) }; });
 vi.mock('@/src/hooks/useOrgToday', () => ({ useOrgToday: () => '2026-11-08' }));
 vi.mock('@/src/hooks/useFxOrgDay', () => ({ useFxOrgDay: () => state.orgDay }));
 vi.mock('@/src/components/dashboard/restructure/useNeedsYou', () => ({
@@ -244,7 +244,9 @@ describe('Project Manager home (one question: what needs me, which of my project
     renderDashboard();
 
     expect(rowFor('Project One')).toBeInTheDocument();
-    expect(within(projectsRegion()).queryByRole('button', { name: 'Retry' })).not.toBeInTheDocument();
+    // #3630: the rows stay, and the one Retry in the card belongs to the purchases read.
+    expect(within(projectsRegion()).getAllByRole('button', { name: 'Retry' })).toHaveLength(1);
+    expect(within(projectsRegion()).getByText('Purchases to approve could not be loaded.')).toBeInTheDocument();
   });
 
   it('a failed project read never prints a count: the link reads "All projects", and the contract tile keeps its place with its own Retry', () => {
@@ -506,5 +508,67 @@ describe('Project Manager home — layouts', () => {
     expect(projectsRegion().compareDocumentPosition(screen.getByTestId('kpi-my-contract-value')) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(screen.queryByTestId('kpi-team-hours')).not.toBeInTheDocument();
     expect(screen.queryByRole('heading', { name: 'Overdue tasks by project' })).not.toBeInTheDocument();
+  });
+});
+
+describe('one read that is held or fails on the Project Manager home (#3630)', () => {
+  const alertFor = (region: HTMLElement, text: string) => within(region).getByText(text).closest('[role="alert"]') as HTMLElement;
+  const onlyRefetched = (query: { refetch: ReturnType<typeof vi.fn> }) => {
+    for (const other of [state.projects, state.delivery, state.timesheets, state.procurements, state.needs]) {
+      expect(other.refetch).toHaveBeenCalledTimes(other === query ? 1 : 0);
+    }
+  };
+
+  it('delivery held: the column keeps its place and each project shows a waiting block, not a dash', () => {
+    Object.assign(state.delivery, { data: undefined, isPending: true });
+    renderDashboard();
+    expect(rowFor('Project One')).toHaveTextContent('Delivery');
+    expect(rowFor('Project One')).not.toHaveTextContent(/Delivery\s*—/);
+    expect(rowFor('Project One').querySelector('[data-slot="skeleton"]')).not.toBeNull();
+    expect(within(projectsRegion()).queryByRole('button', { name: 'Retry' })).not.toBeInTheDocument();
+  });
+
+  it('delivery failed: the column stays, the card names the failure, and Retry reads delivery only', () => {
+    Object.assign(state.delivery, { data: undefined, isError: true });
+    renderDashboard();
+    expect(rowFor('Project One')).toHaveTextContent(/Delivery\s*—/);
+    fireEvent.click(within(alertFor(projectsRegion(), 'Delivery could not be loaded.')).getByRole('button', { name: 'Retry' }));
+    onlyRefetched(state.delivery);
+  });
+
+  it('purchases held: the card says they are being checked', () => {
+    Object.assign(state.procurements, { data: undefined, isPending: true });
+    renderDashboard();
+    expect(within(projectsRegion()).getByText('Checking purchases to approve…')).toBeInTheDocument();
+  });
+
+  it('purchases failed: the card names the failure, and Retry reads purchases only', () => {
+    Object.assign(state.procurements, { data: undefined, isError: true });
+    renderDashboard();
+    fireEvent.click(within(alertFor(projectsRegion(), 'Purchases to approve could not be loaded.')).getByRole('button', { name: 'Retry' }));
+    onlyRefetched(state.procurements);
+  });
+
+  it('purchases stay unmentioned when no delivery project could show them', () => {
+    state.projects.data = [];
+    Object.assign(state.procurements, { data: undefined, isError: true });
+    renderDashboard();
+    expect(screen.queryByText('Purchases to approve could not be loaded.')).not.toBeInTheDocument();
+  });
+
+  it('hours held: the timesheets cell keeps a waiting block where the total goes', () => {
+    Object.assign(state.timesheets, { data: undefined, isPending: true });
+    renderDashboard();
+    const link = within(waitsRegion()).getByRole('link', { name: /team timesheets to approve/ });
+    expect(link.querySelector('[data-slot="skeleton"]')).not.toBeNull();
+    expect(link).not.toHaveTextContent('in total');
+  });
+
+  it('hours failed: the cell keeps its count and link, names the failure, and Retry reads the timesheets only', () => {
+    Object.assign(state.timesheets, { data: undefined, isError: true });
+    renderDashboard();
+    const cell = within(waitsRegion()).getByRole('link', { name: /2.*team timesheets to approve/ }).closest('li') as HTMLElement;
+    fireEvent.click(within(alertFor(cell, 'Total hours could not be loaded.')).getByRole('button', { name: 'Retry' }));
+    onlyRefetched(state.timesheets);
   });
 });

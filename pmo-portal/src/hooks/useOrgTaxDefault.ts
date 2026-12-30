@@ -1,9 +1,8 @@
 import { useEffect, useRef } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { repositories } from '@/src/lib/repositories';
 import { useAuth } from '@/src/auth/useAuth';
 import type { TaxTreatment } from '@/src/lib/db/procurementLifecycle';
-import { SESSION_QUERY_OPTIONS } from '@/src/lib/queryPolicies';
+import { ORG_TAX_DEFAULT_KEY, orgTaxDefaultQuery } from '@/src/lib/routeQueries/adminReads';
 
 /**
  * The org's tax-treatment PRE-SELECTION (`OD-TAX-1`, migration 0207) — `'exclusive'` on a seeded
@@ -22,7 +21,7 @@ import { SESSION_QUERY_OPTIONS } from '@/src/lib/queryPolicies';
  * empty. staleTime Infinity — an org's accounting posture changes only by Admin action.
  */
 /** react-query cache key for the org tax default — shared so the Admin write can invalidate it. */
-export const ORG_TAX_DEFAULT_KEY = 'org-tax-default';
+export { ORG_TAX_DEFAULT_KEY };
 
 /**
  * The query behind `useOrgTaxDefault`, exposed for the ONE caller that must tell "still loading"
@@ -31,10 +30,8 @@ export const ORG_TAX_DEFAULT_KEY = 'org-tax-default';
 export function useOrgTaxDefaultQuery() {
   const { currentUser } = useAuth();
   return useQuery<TaxTreatment | null>({
-    queryKey: [ORG_TAX_DEFAULT_KEY, currentUser?.org_id],
-    queryFn: () => repositories.orgSettings.getTaxDefault(),
+    ...orgTaxDefaultQuery(currentUser?.org_id),
     enabled: Boolean(currentUser),
-    ...SESSION_QUERY_OPTIONS,
   });
 }
 

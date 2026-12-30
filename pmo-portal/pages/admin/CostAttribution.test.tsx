@@ -16,9 +16,15 @@ const h = vi.hoisted(() => ({
   preview: vi.fn(),
   save: vi.fn(),
   end: vi.fn(),
+  accounts: vi.fn(),
   projectOptions: undefined as { enabled?: boolean } | undefined,
 }));
 vi.mock('@/src/auth/usePermission', () => ({ usePermission: () => () => h.canManage }));
+vi.mock('@/src/hooks/useErpnextBinding', () => ({ useErpnextBinding: () => ({ data: { status: 'active' }, isPending: false, isError: false, refetch: vi.fn() }) }));
+vi.mock('@/src/hooks/useAccountCatalogue', () => ({ useAccountCatalogue: () => ({
+  data: { source: 'mirror', accounts: [{ account: 'Salary - RIS', accountName: 'Salary', accountNumber: null, parentAccount: null, rootType: 'Expense', isGroup: false, disabled: false }] },
+  isPending: false, isError: false, isFetching: false, refetch: vi.fn(),
+}) }));
 vi.mock('@/src/hooks/useOrgCurrency', () => ({ useOrgCurrency: () => 'IDR' }));
 vi.mock('@/src/hooks/useFkOptions', () => ({
   useProjectOptions: (options?: { enabled?: boolean }) => (h.projectOptions = options, {
@@ -33,6 +39,7 @@ vi.mock('@/src/lib/repositories/costAttribution', () => ({
   previewCostAttribution: h.preview,
   saveCostAttributionRule: h.save,
   endCostAttributionRule: h.end,
+  listRuleAccounts: h.accounts,
 }));
 
 import CostAttribution from './CostAttribution';
@@ -67,7 +74,8 @@ async function fillNewRule() {
   await userEvent.click(screen.getByRole('button', { name: 'Add rule' }));
   const dialog = await screen.findByRole('dialog');
   await userEvent.type(within(dialog).getByLabelText(/Rule name/), 'Overhead to Alpha');
-  await userEvent.type(within(dialog).getByLabelText(/^ERP account/), 'Salary - RIS');
+  await userEvent.click(within(dialog).getByRole('combobox', { name: /^ERP account/ }));
+  await userEvent.click(await screen.findByRole('option', { name: /Salary - RIS/ }));
   await userEvent.type(within(dialog).getByLabelText(/Applies from/), '2025-01-01');
   await pickProject('Project', 'Alpha Plant');
   return dialog;
@@ -81,6 +89,7 @@ beforeEach(async () => {
   h.preview.mockReset().mockResolvedValue([]);
   h.save.mockReset().mockResolvedValue(undefined);
   h.end.mockReset().mockResolvedValue(undefined);
+  h.accounts.mockReset().mockResolvedValue([]);
 });
 
 describe('AC-CAT-014 Cost attribution screen', () => {
@@ -138,12 +147,13 @@ describe('AC-CAT-014 Cost attribution screen', () => {
     expect(screen.queryByRole('button', { name: /^End / })).toBeNull();
   });
 
-  it('#2092 AC1: the rule form drops spellcheck on the account, cost centre and party codes, not on the party type', async () => {
+  it('#2092 AC1: the rule form drops spellcheck on the cost centre and party codes, not on the party type; the account is chosen, not typed (#3574)', async () => {
     renderScreen();
     await screen.findByText('Engineer payroll');
     await userEvent.click(screen.getByRole('button', { name: 'Add rule' }));
     const dialog = await screen.findByRole('dialog');
-    for (const label of [/^ERP account/, /Cost centre/, /^Party$/]) {
+    expect(within(dialog).getByRole('combobox', { name: /^ERP account/ })).toBeInTheDocument();
+    for (const label of [/Cost centre/, /^Party$/]) {
       expect(within(dialog).getByLabelText(label)).toHaveAttribute('spellcheck', 'false');
     }
     expect(within(dialog).getByLabelText(/Party type/)).not.toHaveAttribute('spellcheck', 'false');
@@ -239,6 +249,62 @@ describe('AC-CAT-014 Cost attribution screen', () => {
     await userEvent.click(await screen.findByRole('button', { name: 'End Engineer payroll' }));
     await userEvent.click(await screen.findByRole('button', { name: 'End rule' }));
     expect(h.end).toHaveBeenCalledWith('rk1', expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/), 2);
+  });
+});
+
+describe('#1362 changing a split, and rules that tie after a chart change', () => {
+  const restates = /also applies to past months.*only future cost.*End rule.*add a new rule/;
+
+  it('says before a changed split is saved that past months change too, and how to change only the future', async () => {
+    renderScreen();
+    await userEvent.click(await screen.findByRole('button', { name: 'Edit Engineer payroll' }));
+    const dialog = await screen.findByRole('dialog');
+    await userEvent.type(within(dialog).getByLabelText(/Rule name/), ' 2');
+    expect(within(dialog).queryByText(restates)).toBeNull();
+    const percents = within(dialog).getAllByLabelText(/Percent/);
+    await userEvent.clear(percents[0]); await userEvent.type(percents[0], '70');
+    expect(within(dialog).getByRole('status')).toHaveTextContent(restates);
+    await userEvent.clear(percents[0]); await userEvent.type(percents[0], '60');
+    expect(within(dialog).queryByText(restates)).toBeNull();
+  });
+
+  it('does not say it for a new rule, which has no past split', async () => {
+    renderScreen();
+    await screen.findByText('Engineer payroll');
+    const dialog = await fillNewRule();
+    expect(within(dialog).queryByText(restates)).toBeNull();
+  });
+
+  const group = (key: string, name: string, match: string): CostAttributionRule =>
+    ({ ...payroll, id: key, rule_key: key, name, match_account: null, match_account_group: match, match_cost_center: null, specificity: 1 });
+  const tree = [
+    { id: '1', company: 'C', erp_name: 'Expenses', is_group: true, lft: 1, rgt: 6 },
+    { id: '2', company: 'C', erp_name: 'Payroll', is_group: true, lft: 2, rgt: 5 },
+    { id: '3', company: 'C', erp_name: 'Salary', is_group: false, lft: 3, rgt: 4 },
+  ];
+
+  it('marks both rules that now match one account with an equal score, with both names, in either view', async () => {
+    h.list.mockResolvedValue([group('a', 'Overhead', 'Expenses'), group('b', 'Site wages', 'Payroll'), payroll]);
+    h.accounts.mockResolvedValue(tree);
+    renderScreen();
+    const marks = await screen.findAllByText(/"Overhead" and "Site wages" match the same account \(Salary\) with an equal score/);
+    expect(marks.map((mark) => mark.closest('li')?.getAttribute('aria-label'))).toEqual(['Overhead', 'Site wages']);
+    expect(screen.getAllByText('Overlaps')).toHaveLength(2);
+    await userEvent.click(screen.getByRole('button', { name: 'Table view' }));
+    expect(screen.getAllByText(/"Overhead" and "Site wages" match the same account/)).toHaveLength(2);
+  });
+
+  it('says when the overlap could not be checked, and does not read the tree when no two rules can tie', async () => {
+    h.list.mockResolvedValue([group('a', 'Overhead', 'Expenses'), group('b', 'Site wages', 'Payroll')]);
+    h.accounts.mockRejectedValue(new Error('boom'));
+    const view = renderScreen();
+    expect(await screen.findAllByText(/could not be checked for overlap/)).toHaveLength(2);
+    view.unmount();
+    h.accounts.mockClear();
+    h.list.mockResolvedValue([payroll]);
+    renderScreen();
+    await screen.findByText('Engineer payroll');
+    expect(h.accounts).not.toHaveBeenCalled();
   });
 });
 

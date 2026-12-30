@@ -1080,7 +1080,7 @@ function classifyUse(use, m) {
   }
 
   if (kind === 'external-reference') return id('external document or record reference', 'ok', 'declared-external');
-  if (kind === 'date') return id('date value', 'ok', 'not-a-record-choice');
+  if (['date', 'time', 'month'].includes(kind)) return id(`${kind} value`, 'ok', 'not-a-record-choice');
   if (kind === 'number') {
     const cur = keyMeanings.find((k) => k.type === 'currency');
     return cur ? id('a number stored under a currency key', 'advisory', 'currency-as-number') : id('numeric amount or quantity', 'ok', 'numeric');
@@ -1315,7 +1315,7 @@ export const importedPackages = (text) => new Set([...text.matchAll(/(?:from|imp
 /** Packages the new text imports that the old text did not: the first sign of a heavier opening path (bytes are measured by the central route comparison, #3576). */
 export const addedPackages = (before, after) => { const b = importedPackages(before); return [...importedPackages(after)].filter((x) => !b.has(x)); };
 
-const CONTROLISH = /<(SelectField|Combobox|TextField|TextArea|NumberField|DateField|select|input|textarea)\b|Picker|SearchField|Select\b|Combobox|RadioGroup|kind:\s*'select'/;
+const CONTROLISH = /<(SelectField|Combobox|TextField|TextArea|NumberField|DateField|TimeField|MonthField|select|input|textarea)\b|Picker|SearchField|Select\b|Combobox|RadioGroup|kind:\s*'select'/;
 
 export function run({ reader = makeReader(), meanings = loadMeanings(), files = null, changed = null, roots = SCAN_ROOTS } = {}) {
   const t0 = performance.now();

@@ -273,7 +273,8 @@ export function InvoiceQueueGrid<Row>({
         return <span onClick={stop} className="flex justify-end">{rowMenu(row.original.row)}</span>;
       },
     });
-    return defs;
+    // The page hands in new callbacks each time it draws. Drawn as components, the cells would be replaced then, and an open row menu would close.
+    return defs.map((def) => ({ ...def, meta: { ...def.meta, plainCell: true } }));
   }, [columns, allIds, selected, onSelectedChange, selectLabel, openLabel, onOpen, rowName, rowId, groupToneById, nextStep, nextStepHeader, rowMenu, t, columnSizes, roomForArrow, stepWidth]);
 
   const table = useTable<DataGridFeatures, Datum<Row>>({
@@ -304,6 +305,9 @@ export function InvoiceQueueGrid<Row>({
       <div
         ref={scrollerRef}
         data-testid="dt-table-branch"
+        // The first drawing only measures. The rows are drawn again at their final width, so a return to this list waits for that.
+        data-measured-grid
+        aria-busy={available === undefined && typeof ResizeObserver !== 'undefined' ? true : undefined}
         className={cn(
           'w-full overflow-auto border-t border-border',
           '[&_th]:border-border [&_td]:border-border/70 [&_tr]:border-border [&_th]:whitespace-normal [&_th_*]:whitespace-normal [&_th_button]:max-w-24 [&_th[data-col-key=due_date]_button]:max-w-20 [&_th]:h-10 [&_th]:px-2 [&_td]:px-2',

@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from 'vitest';
-import { createEvent, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { createEvent, fireEvent, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -8,6 +8,7 @@ import { I18nextProvider } from 'react-i18next';
 import { Breadcrumb } from '../Breadcrumb';
 import { breadcrumbForPath } from '../routeMatch';
 import { BackBar } from '../BackBar';
+import { CreateShell } from '@/src/components/templates/CreateShell';
 
 describe('Breadcrumb', () => {
   it.each(['/material-requests/new', '/meetings/new', '/projects/new', '/expenses/new', '/procurement/new'])(
@@ -28,9 +29,25 @@ describe('Breadcrumb', () => {
     expect(screen.getByText('Pump install')).not.toHaveClass('max-sm:hidden');
   });
 
-  it('keeps the parent crumb on a phone for a form route, which has no back link of its own', () => {
+  it('keeps the parent crumb on a phone for a form route whose page has no back link of its own', () => {
     render(<Breadcrumb parts={breadcrumbForPath('/projects/new')} />);
     expect(screen.getByRole('link')).not.toHaveClass('max-sm:hidden');
+  });
+
+  it('hides the parent crumb below 1100px only while the page has a back link of its own (#2447)', () => {
+    const { container } = render(<><Breadcrumb parts={breadcrumbForPath('/projects/new')} /><main /></>);
+    const link = screen.getByRole('link');
+    const arrow = container.querySelector('nav > [aria-hidden]')!;
+    // The stylesheet applies the rule, so read its condition from the class and ask the page.
+    const isHidden = (element: Element) => {
+      const condition = /(?:^|\s)max-\[1100px\]:\[(\S+)_&\]:hidden!(?:\s|$)/.exec(element.className)?.[1];
+      expect(condition).toBeDefined();
+      return element.matches(`${condition!.replaceAll('_', ' ')} *`);
+    };
+    expect([isHidden(link), isHidden(arrow)]).toEqual([false, false]);
+    render(<CreateShell backLabel="Projects" onBack={vi.fn()} title="New project">x</CreateShell>, { container: container.querySelector('main')! });
+    expect([isHidden(link), isHidden(arrow)]).toEqual([true, true]);
+    expect(screen.getByText('New project', { selector: '[aria-current]' }).className).not.toContain('hidden');
   });
 
   it('keeps the phone parent crumb at its own width so the arrow follows it closely', () => {
@@ -55,18 +72,25 @@ describe('Breadcrumb', () => {
     render(<Breadcrumb parts={[{ label: 'Companies', href: '/companies', testId: 'company-parent' }, { label: 'Acme' }]} />);
     expect(screen.getByTestId('company-parent')).toHaveAttribute('href', '/companies');
   });
-  it('AC-SHELL-IDLE-002: observes only page content and follows asynchronously mounted titles', async () => {
+  it('AC-SHELL-IDLE-002: follows a late record title on a narrow screen without watching the page', () => {
     vi.stubGlobal('matchMedia', () => ({ matches: true, addEventListener: () => {}, removeEventListener: () => {} }));
     const observe = vi.spyOn(MutationObserver.prototype, 'observe');
-    const { container, unmount } = render(<><Breadcrumb parts={[{ label: 'Projects' }]} /><main /></>);
-    const main = container.querySelector('main')!;
-    expect(observe.mock.calls.map(([target]) => target)).toEqual([main]);
+    const { container, unmount } = render(<><Breadcrumb parts={[{ label: 'Projects' }]} /><main><div /></main></>);
+    const crumb = screen.getByText('Projects', { selector: '[aria-current]' });
+    // The stylesheet applies the narrow width limit, so read its condition from the class and ask the page.
+    const isBounded = () => {
+      const condition = /(?:^|\s)max-\[1100px\]:\[(\S+)_&\]:max-w-\[12rem\](?:\s|$)/.exec(crumb.className)?.[1];
+      expect(condition).toBeDefined();
+      return crumb.matches(`${condition!.replaceAll('_', ' ')} *`);
+    };
+    expect(isBounded()).toBe(false);
     const title = document.createElement('h1');
     title.textContent = 'Projects';
-    main.append(title);
-    await waitFor(() => expect(screen.getByText('Projects', { selector: '[aria-current]' })).toHaveClass('max-[1100px]:max-w-[12rem]'));
+    container.querySelector('main > div')!.append(title);
+    expect(isBounded()).toBe(true);
     title.remove();
-    await waitFor(() => expect(screen.getByText('Projects', { selector: '[aria-current]' })).not.toHaveClass('max-[1100px]:max-w-[12rem]'));
+    expect(isBounded()).toBe(false);
+    expect(observe).not.toHaveBeenCalled();
     unmount();
     observe.mockRestore();
     vi.unstubAllGlobals();

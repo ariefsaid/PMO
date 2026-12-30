@@ -25,6 +25,8 @@ test('JOB-3851B the project control manager finds one contract line by words amo
     ok('contract lines', await db.from('boq_items').insert(Array.from({ length: LINES }, (_, i) => ({
       org_id: ORG_ID, project_id: projectId, item_code: code(i + 1),
       description: i + 1 === TARGET ? 'Rare zebra crossing paint' : `Contract work ${i + 1}`, unit: 'm3', quantity: 100, rate: 10,
+      // The list is in order of creation, so each line has its own time and the target stays off the first page.
+      created_at: new Date(Date.now() - (LINES - i) * 1000).toISOString(),
     }))));
     const quantityOf = async () => Number(
       (need('target line', await db.from('boq_items').select('quantity').eq('project_id', projectId).eq('item_code', code(TARGET)).single()) as unknown as { quantity: number }).quantity,
@@ -68,6 +70,17 @@ test('JOB-3851B the project control manager finds one contract line by words amo
     await expect(lineWindow.getByText('1 line matches of 300')).toBeVisible({ timeout: 30_000 });
     await expect(rowOf()).toHaveCount(1);
     await expect(rowOf()).toContainText('175 m3');
+
+    // #3887: the details return the focus to the row, opened by a click on another cell and by the keyboard.
+    const details = page.getByRole('dialog', { name: 'Rare zebra crossing paint' });
+    for (const open of [() => rowOf().getByText('175 m3').first().click(), () => page.keyboard.press('Enter')]) {
+      await open();
+      await expect(details).toBeVisible();
+      await page.keyboard.press('Escape');
+      await expect(details).toBeHidden();
+      await expect(page).not.toHaveURL(/open=/); // the address follows the close a moment later
+      await expect(rowOf().locator('[data-row-open]')).toBeFocused();
+    }
   } finally {
     await cleanupAll(db, [
       ['boq_items', 'project_id', projectId ? [projectId] : []],

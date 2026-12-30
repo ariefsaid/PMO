@@ -90,6 +90,16 @@ export async function getBillMatch(invoiceId: string): Promise<BillMatch> {
   return parseBillMatch(data);
 }
 
+/** #3065: the match of every bill on a purchase, by bill id, in one call (3140); each is what `getBillMatch` answers. */
+export async function getPurchaseBillMatches(procurementId: string): Promise<Map<string, BillMatch>> {
+  const { data, error } = await supabase.rpc('get_purchase_bill_matches', { p_procurement_id: procurementId });
+  if (error) fail(error);
+  if (!data || typeof data !== 'object' || Array.isArray(data)) {
+    throw new AppError('Three-way match read: unexpected result', 'bill-match-malformed');
+  }
+  return new Map(Object.entries(data).map(([invoiceId, match]) => [invoiceId, parseBillMatch(match)]));
+}
+
 /**
  * Approve a held bill's exception with a reason (Admin or Finance; never the bill's author nor the person who recorded
  * its lines — the database refuses with `three-way-match-own-bill` / `three-way-match-author-unknown`). Returns the match

@@ -1,7 +1,7 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { render, screen, within, waitFor } from '@testing-library/react';
+import { act, render, screen, within, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router';
 import React from 'react';
@@ -9,6 +9,9 @@ import type { Role } from '@/src/auth/AuthContext';
 import { ToastProvider } from '@/src/components/blocks/Toast';
 import { findToastAnnouncement } from '@/src/components/ui/__tests__/toastTestQueries';
 import { AppError } from '@/src/lib/appError';
+import i18next from 'i18next';
+import { inviteUser } from '@/src/lib/db/adminUsers';
+import { supabase } from '@/src/lib/supabase/client';
 const userFormsModule = vi.hoisted(() => ({ loaded: false }));
 vi.mock('./admin-users/UserForms', async (importOriginal) => {
   userFormsModule.loaded = true;
@@ -581,5 +584,52 @@ describe('Admin Users — dialog error scoping (role confirm retry, no stale sub
     await userEvent.click(screen.getByRole('button', { name: /Invite user/i }));
     const dialog = await screen.findByRole('dialog');
     expect(within(dialog).queryByText(/already in your workspace/i)).not.toBeInTheDocument();
+  });
+});
+
+// #2984: the sentences of a failed invitation, read through the real `inviteUser`, in both languages.
+describe('Admin Users — a failed invitation reads the same in English and Indonesian', () => {
+  const NAMESPACES = ['administration', 'common'] as const;
+  beforeEach(() => {
+    for (const lang of ['en', 'id']) for (const ns of NAMESPACES) {
+      i18next.addResourceBundle(lang, ns, JSON.parse(readFileSync(join(process.cwd(), 'public/locales', lang, `${ns}.json`), 'utf8')), true, true);
+    }
+  });
+  afterEach(async () => {
+    vi.restoreAllMocks();
+    await act(async () => { await i18next.changeLanguage('en'); });
+    for (const lang of ['en', 'id']) for (const ns of NAMESPACES) i18next.removeResourceBundle(lang, ns);
+  });
+
+  const refusedWith = (error: string) => ({
+    data: null, error: { message: 'Edge Function returned a non-2xx status code', context: new Response(JSON.stringify({ error })) },
+  });
+  const timedOut = { data: null, error: { message: 'The request timed out', code: 'external-unreachable', context: undefined } };
+  const sent = { data: { ok: true }, error: null };
+
+  it.each([
+    ['en', 'no answer', timedOut, 'Could not confirm the invitation'],
+    ['id', 'no answer', timedOut, 'Tidak dapat memastikan undangan'],
+    ['en', 'a duplicate address', refusedWith('DUPLICATE_EMAIL'), 'That person is already in your workspace.'],
+    ['id', 'a duplicate address', refusedWith('DUPLICATE_EMAIL'), 'Orang tersebut sudah ada di organisasi Anda.'],
+    ['en', 'a refusal the screen does not name', refusedWith('INVITE_ISSUE_FAILED'), 'The invitation was not sent'],
+    ['id', 'a refusal the screen does not name', refusedWith('INVITE_ISSUE_FAILED'), 'Undangan belum terkirim'],
+    ['en', 'a job role that was not saved', sent, 'Invitation sent, job role not saved'],
+    ['id', 'a job role that was not saved', sent, 'Undangan terkirim, jabatan belum tersimpan'],
+  ])('%s: %s', async (lang, _case, reply, sentence) => {
+    vi.spyOn(supabase, 'functions', 'get').mockReturnValue({ invoke: async () => reply } as unknown as typeof supabase.functions);
+    const refusal = { data: null, error: { message: 'refused', code: '42501', details: 'kept-detail' } };
+    vi.spyOn(supabase, 'from').mockReturnValue({ select: () => ({ ilike: () => ({ limit: async () => refusal }) }) } as unknown as ReturnType<typeof supabase.from>);
+    mutations.invite.mutateAsync.mockImplementation((input: Parameters<typeof inviteUser>[0]) =>
+      inviteUser(reply === sent ? { ...input, builtInRole: 'storekeeper' } : input));
+    renderPage('Admin');
+    await userEvent.click(screen.getByRole('button', { name: /invite user/i }));
+    const dialog = await screen.findByRole('dialog');
+    await userEvent.type(within(dialog).getByLabelText(/full name/i), 'Nia Baru');
+    await userEvent.type(within(dialog).getByLabelText(/email/i), 'nia@example.com');
+    const submit = within(dialog).getByRole('button', { name: /invite user/i });
+    await act(async () => { await i18next.changeLanguage(lang); });
+    await userEvent.click(submit);
+    expect(await findToastAnnouncement('alert', new RegExp(sentence))).toHaveTextContent(sentence);
   });
 });

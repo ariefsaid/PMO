@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { formatDecimal, formatExactCents, formatNumberCents, mulRound, parseDecimal, parseExactCents, parseSafeCents, sumDecimal } from './exactDecimal';
+import { divRound, formatDecimal, formatExactCents, formatNumberCents, mulExact, mulRound, parseDecimal, parseExactCents, parseSafeCents, sumDecimal } from './exactDecimal';
 import { toCents, fromCents } from './budget/budgetAmount';
 import { moneyUnits, moneyText } from './projectFinances';
 import { parseDecimalCents, parsePositiveSlipMoney, formatSlipCents } from './vendorWithholdingSlip';
@@ -103,6 +103,24 @@ describe('mulRound', () => {
     expect(mulRound('x', '1', 2)).toBeNull();
     expect(mulRound('1', '', 2)).toBeNull();
   });
+});
+
+describe('mulExact', () => {
+  it('gives the product only when it fits the scale', () => {
+    expect(mulExact('0.005', '2', 2)).toBe(1n);
+    expect(mulExact('-2.50', '4', 2)).toBe(-1000n);
+    expect(mulExact('0.1', '0.01', 2)).toBeNull();
+    expect(mulExact('9007199254740993', '1.01', 2)).toBe(909727124728840293n);
+  });
+  it('is null on malformed input, never a figure', () => {
+    expect(mulExact('x', '1', 2)).toBeNull();
+    expect(mulExact('1', '', 2)).toBeNull();
+  });
+});
+
+describe('divRound', () => {
+  it.each([[1n, 2n, 1n], [-1n, 2n, -1n], [1n, -2n, -1n], [-1n, -2n, 1n], [1n, 3n, 0n], [-5n, 3n, -2n], [0n, 7n, 0n]])(
+    'rounds %s / %s half away from zero to %s', (n, d, expected) => expect(divRound(n, d)).toBe(expected));
 });
 
 describe('sumDecimal', () => {

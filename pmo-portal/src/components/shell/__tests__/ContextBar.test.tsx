@@ -147,7 +147,7 @@ describe('ContextBar — unified account menu', () => {
 
       expect(screen.getByRole('menu')).toHaveStyle({
         maxWidth: '292.8px',
-        maxHeight: 'min(var(--available-height), 268.8px)',
+        maxHeight: 'min(calc(var(--available-height) / 1.25), 268.8px)',
       });
     } finally {
       if (innerWidth) Object.defineProperty(window, 'innerWidth', innerWidth);
@@ -258,7 +258,7 @@ describe('ContextBar — unified account menu', () => {
     renderBar();
     await userEvent.click(screen.getByRole('button', { name: /account menu/i }));
     expect(screen.getByText('View as role')).toBeInTheDocument();
-    await userEvent.click(screen.getByRole('menuitemradio', { name: 'Engineer' }));
+    await userEvent.click(within(screen.getByRole('group', { name: 'View as role' })).getByRole('menuitemradio', { name: 'Engineer' }));
     expect(viewAs).toHaveBeenCalledWith('Engineer');
     await waitFor(() => expect(screen.queryByRole('menu')).not.toBeInTheDocument());
   });
@@ -271,8 +271,8 @@ describe('ContextBar — unified account menu', () => {
 
     const menu = screen.getByRole('menu');
     expect(within(menu).getByRole('menuitem', { name: /return to admin/i })).toBeInTheDocument();
-    expect(within(menu).getByRole('menuitemradio', { name: 'Finance' })).toHaveAttribute('aria-checked', 'true');
-    expect(within(menu).getByRole('menuitemradio', { name: 'Engineer' })).toHaveAttribute('aria-checked', 'false');
+    expect(within(within(menu).getByRole('group', { name: 'View as role' })).getByRole('menuitemradio', { name: 'Finance' })).toHaveAttribute('aria-checked', 'true');
+    expect(within(within(menu).getByRole('group', { name: 'View as role' })).getByRole('menuitemradio', { name: 'Engineer' })).toHaveAttribute('aria-checked', 'false');
     expect(within(menu).getByText('Admin')).toBeInTheDocument();
     await userEvent.click(within(menu).getByRole('menuitem', { name: /return to admin/i }));
     expect(viewAs).toHaveBeenCalledWith(null);

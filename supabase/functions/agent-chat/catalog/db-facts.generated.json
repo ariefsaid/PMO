@@ -19429,6 +19429,59 @@
     },
     {
       "schema": "public",
+      "name": "odoo_stock_cost_held_lines",
+      "kind": "r",
+      "description": null,
+      "primaryKey": [
+        "id"
+      ],
+      "columns": [
+        {
+          "name": "id",
+          "udt_name": "uuid",
+          "ordinal": 1,
+          "description": null,
+          "select": true
+        },
+        {
+          "name": "org_id",
+          "udt_name": "uuid",
+          "ordinal": 2,
+          "description": null,
+          "select": true
+        },
+        {
+          "name": "analytic_line_id",
+          "udt_name": "int8",
+          "ordinal": 3,
+          "description": null,
+          "select": true
+        },
+        {
+          "name": "odoo_product_id",
+          "udt_name": "int8",
+          "ordinal": 4,
+          "description": null,
+          "select": true
+        },
+        {
+          "name": "product_name",
+          "udt_name": "text",
+          "ordinal": 5,
+          "description": null,
+          "select": true
+        },
+        {
+          "name": "source_write_date",
+          "udt_name": "text",
+          "ordinal": 6,
+          "description": null,
+          "select": true
+        }
+      ]
+    },
+    {
+      "schema": "public",
       "name": "odoo_stock_cost_lines",
       "kind": "r",
       "description": null,
@@ -34717,6 +34770,13 @@
           "ordinal": 21,
           "description": "The number and title of the reference document when the transfer was sent.",
           "select": true
+        },
+        {
+          "name": "material_request_id",
+          "udt_name": "uuid",
+          "ordinal": 22,
+          "description": "The approved material request of the same work order that this transfer answers; null = none named.",
+          "select": true
         }
       ]
     },
@@ -36890,6 +36950,41 @@
           "udt_name": "bool",
           "ordinal": 33,
           "description": "True = a check before the work order is issued. It never blocks the issue.",
+          "select": true
+        },
+        {
+          "name": "baseline_start",
+          "udt_name": "date",
+          "ordinal": 34,
+          "description": "The planned start, saved by set_project_baseline. A change of start_date never moves it.",
+          "select": true
+        },
+        {
+          "name": "baseline_end",
+          "udt_name": "date",
+          "ordinal": 35,
+          "description": "The planned end, saved by set_project_baseline. A change of end_date never moves it.",
+          "select": true
+        },
+        {
+          "name": "baseline_set_at",
+          "udt_name": "timestamptz",
+          "ordinal": 36,
+          "description": "When the baseline was saved. The database stamps it.",
+          "select": true
+        },
+        {
+          "name": "baseline_set_by",
+          "udt_name": "uuid",
+          "ordinal": 37,
+          "description": "Who saved the baseline. The database stamps it.",
+          "select": true
+        },
+        {
+          "name": "percent_complete",
+          "udt_name": "int2",
+          "ordinal": 38,
+          "description": "Whole number from 0 to 100, typed by a person. Null = none typed: the task counts 100 when Done and 0 otherwise. A task with subtasks stores none.",
           "select": true
         }
       ]
@@ -42075,6 +42170,16 @@
     },
     {
       "schema": "public",
+      "name": "apply_billing_step_template_to_work_order",
+      "arguments": "p_work_order uuid, p_template uuid",
+      "argumentNames": [
+        "p_work_order",
+        "p_template"
+      ],
+      "execute": true
+    },
+    {
+      "schema": "public",
       "name": "apply_connect_bring_in",
       "arguments": "p_org uuid, p_tier text, p_kind text, p_ext text, p_snapshot jsonb",
       "argumentNames": [
@@ -42193,6 +42298,18 @@
       "argumentNames": [
         "p_org_id",
         "p_rows",
+        "p_cursor"
+      ],
+      "execute": false
+    },
+    {
+      "schema": "public",
+      "name": "apply_odoo_stock_cost_page_with_held",
+      "arguments": "p_org_id uuid, p_rows jsonb, p_held jsonb, p_cursor text",
+      "argumentNames": [
+        "p_org_id",
+        "p_rows",
+        "p_held",
         "p_cursor"
       ],
       "execute": false
@@ -44088,6 +44205,16 @@
     },
     {
       "schema": "public",
+      "name": "calendar_phases",
+      "arguments": "p_from date, p_to date",
+      "argumentNames": [
+        "p_from",
+        "p_to"
+      ],
+      "execute": true
+    },
+    {
+      "schema": "public",
       "name": "calendar_tasks",
       "arguments": "p_from date, p_to date, p_project_id uuid DEFAULT NULL::uuid",
       "argumentNames": [
@@ -44382,6 +44509,16 @@
       "arguments": "p_org uuid",
       "argumentNames": [
         "p_org"
+      ],
+      "execute": false
+    },
+    {
+      "schema": "public",
+      "name": "capture_revision_witness",
+      "arguments": "p_org uuid, p_revision text",
+      "argumentNames": [
+        "p_org",
+        "p_revision"
       ],
       "execute": false
     },
@@ -44885,6 +45022,22 @@
     },
     {
       "schema": "public",
+      "name": "clear_parent_percent_complete",
+      "arguments": "",
+      "argumentNames": null,
+      "execute": false
+    },
+    {
+      "schema": "public",
+      "name": "clear_project_baseline",
+      "arguments": "p_project uuid",
+      "argumentNames": [
+        "p_project"
+      ],
+      "execute": true
+    },
+    {
+      "schema": "public",
       "name": "clear_shared_cost_split",
       "arguments": "p_project_id uuid",
       "argumentNames": [
@@ -45345,6 +45498,18 @@
     },
     {
       "schema": "public",
+      "name": "copy_billing_step_template_to_work_order",
+      "arguments": "p_org uuid, p_work_order uuid, p_project uuid, p_template uuid",
+      "argumentNames": [
+        "p_org",
+        "p_work_order",
+        "p_project",
+        "p_template"
+      ],
+      "execute": false
+    },
+    {
+      "schema": "public",
       "name": "copy_line_work_order_to_header",
       "arguments": "",
       "argumentNames": null,
@@ -45585,6 +45750,52 @@
         "p_rule",
         "p_action",
         "p_check_accounts"
+      ],
+      "execute": false
+    },
+    {
+      "schema": "public",
+      "name": "cost_check_advance",
+      "arguments": "p_kind expense_kind, p_work_order uuid, p_discipline uuid",
+      "argumentNames": [
+        "p_kind",
+        "p_work_order",
+        "p_discipline"
+      ],
+      "execute": false
+    },
+    {
+      "schema": "public",
+      "name": "cost_check_discipline",
+      "arguments": "p_org uuid, p_discipline uuid",
+      "argumentNames": [
+        "p_org",
+        "p_discipline"
+      ],
+      "execute": false
+    },
+    {
+      "schema": "public",
+      "name": "cost_check_work_order",
+      "arguments": "p_org uuid, p_work_order uuid, p_project uuid, p_newly_named boolean",
+      "argumentNames": [
+        "p_org",
+        "p_work_order",
+        "p_project",
+        "p_newly_named"
+      ],
+      "execute": false
+    },
+    {
+      "schema": "public",
+      "name": "cost_stock_document_project",
+      "arguments": "p_org uuid, p_kind text, p_project uuid, p_warehouse uuid, p_to_warehouse uuid",
+      "argumentNames": [
+        "p_org",
+        "p_kind",
+        "p_project",
+        "p_warehouse",
+        "p_to_warehouse"
       ],
       "execute": false
     },
@@ -46560,6 +46771,119 @@
         "p_tier"
       ],
       "execute": true
+    },
+    {
+      "schema": "public",
+      "name": "dsr_check_consumable_item",
+      "arguments": "p_report daily_site_reports, p_line jsonb, p_position integer, OUT o_item uuid, OUT o_unit text",
+      "argumentNames": [
+        "p_report",
+        "p_line",
+        "p_position",
+        "o_item",
+        "o_unit"
+      ],
+      "execute": false
+    },
+    {
+      "schema": "public",
+      "name": "dsr_check_consumable_work_item",
+      "arguments": "p_report daily_site_reports, p_line jsonb, p_position integer",
+      "argumentNames": [
+        "p_report",
+        "p_line",
+        "p_position"
+      ],
+      "execute": false
+    },
+    {
+      "schema": "public",
+      "name": "dsr_check_correction_right",
+      "arguments": "p_org uuid, p_project uuid, p_work_order uuid",
+      "argumentNames": [
+        "p_org",
+        "p_project",
+        "p_work_order"
+      ],
+      "execute": false
+    },
+    {
+      "schema": "public",
+      "name": "dsr_check_correction_single",
+      "arguments": "p_report uuid",
+      "argumentNames": [
+        "p_report"
+      ],
+      "execute": false
+    },
+    {
+      "schema": "public",
+      "name": "dsr_check_correction_state",
+      "arguments": "p_status text, p_superseded_at timestamp with time zone",
+      "argumentNames": [
+        "p_status",
+        "p_superseded_at"
+      ],
+      "execute": false
+    },
+    {
+      "schema": "public",
+      "name": "dsr_check_idle_period",
+      "arguments": "p_report daily_site_reports, p_line jsonb, p_position integer, OUT o_minutes integer, OUT o_reason uuid",
+      "argumentNames": [
+        "p_report",
+        "p_line",
+        "p_position",
+        "o_minutes",
+        "o_reason"
+      ],
+      "execute": false
+    },
+    {
+      "schema": "public",
+      "name": "dsr_check_line_quantity",
+      "arguments": "p_label text, p_line jsonb, p_position integer",
+      "argumentNames": [
+        "p_label",
+        "p_line",
+        "p_position"
+      ],
+      "execute": false
+    },
+    {
+      "schema": "public",
+      "name": "dsr_check_progress_crew",
+      "arguments": "p_report daily_site_reports, p_line jsonb, p_position integer",
+      "argumentNames": [
+        "p_report",
+        "p_line",
+        "p_position"
+      ],
+      "execute": false
+    },
+    {
+      "schema": "public",
+      "name": "dsr_check_progress_item",
+      "arguments": "p_report daily_site_reports, p_line jsonb, p_position integer, OUT o_line uuid, OUT o_unit text",
+      "argumentNames": [
+        "p_report",
+        "p_line",
+        "p_position",
+        "o_line",
+        "o_unit"
+      ],
+      "execute": false
+    },
+    {
+      "schema": "public",
+      "name": "dsr_check_progress_section",
+      "arguments": "p_report daily_site_reports, p_line jsonb, p_position integer",
+      "argumentNames": [
+        "p_report",
+        "p_line",
+        "p_position"
+      ],
+      "execute": false
     },
     {
       "schema": "public",
@@ -48654,6 +48978,21 @@
     },
     {
       "schema": "public",
+      "name": "get_project_tab_counts",
+      "arguments": "p_project_id uuid, p_include_procurement boolean DEFAULT false",
+      "argumentNames": [
+        "p_project_id",
+        "p_include_procurement",
+        "project_id",
+        "procurement",
+        "tasks",
+        "issues",
+        "documents"
+      ],
+      "execute": true
+    },
+    {
+      "schema": "public",
       "name": "get_project_vat_editability",
       "arguments": "p_id uuid",
       "argumentNames": [
@@ -48711,6 +49050,15 @@
       "arguments": "p_project_ids uuid[]",
       "argumentNames": [
         "p_project_ids"
+      ],
+      "execute": true
+    },
+    {
+      "schema": "public",
+      "name": "get_purchase_bill_matches",
+      "arguments": "p_procurement_id uuid",
+      "argumentNames": [
+        "p_procurement_id"
       ],
       "execute": true
     },
@@ -48874,14 +49222,18 @@
     {
       "schema": "public",
       "name": "get_stock_on_hand_page",
-      "arguments": "p_warehouse_id uuid DEFAULT NULL::uuid, p_include_zero boolean DEFAULT false, p_search text DEFAULT NULL::text, p_tag text DEFAULT NULL::text, p_page integer DEFAULT 1, p_page_size integer DEFAULT 25",
+      "arguments": "p_warehouse_id uuid DEFAULT NULL::uuid, p_include_zero boolean DEFAULT false, p_search text DEFAULT NULL::text, p_tag text DEFAULT NULL::text, p_page integer DEFAULT 1, p_page_size integer DEFAULT 25, p_kind text DEFAULT NULL::text, p_below boolean DEFAULT false, p_sort text DEFAULT NULL::text, p_sort_dir text DEFAULT NULL::text",
       "argumentNames": [
         "p_warehouse_id",
         "p_include_zero",
         "p_search",
         "p_tag",
         "p_page",
-        "p_page_size"
+        "p_page_size",
+        "p_kind",
+        "p_below",
+        "p_sort",
+        "p_sort_dir"
       ],
       "execute": true
     },
@@ -50041,6 +50393,13 @@
     {
       "schema": "public",
       "name": "guard_survey_record_immutable",
+      "arguments": "",
+      "argumentNames": null,
+      "execute": false
+    },
+    {
+      "schema": "public",
+      "name": "guard_task_baseline",
       "arguments": "",
       "argumentNames": null,
       "execute": false
@@ -52188,6 +52547,13 @@
     },
     {
       "schema": "public",
+      "name": "management_pack_earned_billed",
+      "arguments": "",
+      "argumentNames": null,
+      "execute": true
+    },
+    {
+      "schema": "public",
       "name": "manpower_can_manage",
       "arguments": "",
       "argumentNames": null,
@@ -52451,6 +52817,15 @@
     },
     {
       "schema": "public",
+      "name": "may_write_project_baseline",
+      "arguments": "p_org uuid",
+      "argumentNames": [
+        "p_org"
+      ],
+      "execute": true
+    },
+    {
+      "schema": "public",
       "name": "medical_release_blocks",
       "arguments": "p_worker uuid, p_last_day date",
       "argumentNames": [
@@ -52619,6 +52994,68 @@
         "p_reason"
       ],
       "execute": true
+    },
+    {
+      "schema": "public",
+      "name": "mrq_check_cutoff",
+      "arguments": "p_cutoff time without time zone, p_tz text, p_needed_by date",
+      "argumentNames": [
+        "p_cutoff",
+        "p_tz",
+        "p_needed_by"
+      ],
+      "execute": false
+    },
+    {
+      "schema": "public",
+      "name": "mrq_check_line_plan",
+      "arguments": "p_line_no integer, p_quantity numeric, p_reason text, p_plan numeric, p_source text, p_prior numeric",
+      "argumentNames": [
+        "p_line_no",
+        "p_quantity",
+        "p_reason",
+        "p_plan",
+        "p_source",
+        "p_prior"
+      ],
+      "execute": false
+    },
+    {
+      "schema": "public",
+      "name": "mrq_check_line_section_plan",
+      "arguments": "p_line_no integer, p_item uuid, p_quantity numeric, p_reason text, p_section uuid, p_request uuid, OUT o_plan numeric, OUT o_prior numeric, OUT o_over boolean",
+      "argumentNames": [
+        "p_line_no",
+        "p_item",
+        "p_quantity",
+        "p_reason",
+        "p_section",
+        "p_request",
+        "o_plan",
+        "o_prior",
+        "o_over"
+      ],
+      "execute": false
+    },
+    {
+      "schema": "public",
+      "name": "mrq_check_min_lead",
+      "arguments": "p_org uuid, p_tz text, p_needed_by date",
+      "argumentNames": [
+        "p_org",
+        "p_tz",
+        "p_needed_by"
+      ],
+      "execute": false
+    },
+    {
+      "schema": "public",
+      "name": "mrq_check_work_order_open",
+      "arguments": "p_work_order uuid",
+      "argumentNames": [
+        "p_work_order"
+      ],
+      "execute": false
     },
     {
       "schema": "public",
@@ -53039,6 +53476,15 @@
     },
     {
       "schema": "public",
+      "name": "my_home_tasks",
+      "arguments": "p_today date DEFAULT NULL::date",
+      "argumentNames": [
+        "p_today"
+      ],
+      "execute": true
+    },
+    {
+      "schema": "public",
       "name": "my_manpower_to_fill",
       "arguments": "",
       "argumentNames": [
@@ -53058,6 +53504,24 @@
         "project_id",
         "wo_label",
         "item_count"
+      ],
+      "execute": true
+    },
+    {
+      "schema": "public",
+      "name": "my_tasks_page",
+      "arguments": "p_queue text DEFAULT 'open'::text, p_status text DEFAULT NULL::text, p_priority text DEFAULT NULL::text, p_work_order text DEFAULT NULL::text, p_project text DEFAULT NULL::text, p_due_by date DEFAULT NULL::date, p_search text DEFAULT NULL::text, p_today date DEFAULT NULL::date, p_page integer DEFAULT 1, p_size integer DEFAULT 50",
+      "argumentNames": [
+        "p_queue",
+        "p_status",
+        "p_priority",
+        "p_work_order",
+        "p_project",
+        "p_due_by",
+        "p_search",
+        "p_today",
+        "p_page",
+        "p_size"
       ],
       "execute": true
     },
@@ -53787,6 +54251,13 @@
         "state"
       ],
       "execute": false
+    },
+    {
+      "schema": "public",
+      "name": "odoo_stock_costs_held",
+      "arguments": "",
+      "argumentNames": null,
+      "execute": true
     },
     {
       "schema": "public",
@@ -55695,6 +56166,31 @@
     },
     {
       "schema": "public",
+      "name": "project_budget_positions_with_actuals",
+      "arguments": "p_project_ids uuid[], p_by_category boolean",
+      "argumentNames": [
+        "p_project_ids",
+        "p_by_category",
+        "project_id",
+        "ledger_basis",
+        "currency",
+        "budget_currency",
+        "active_budget_amount",
+        "spent",
+        "open_commitment",
+        "consumption",
+        "complete",
+        "used_ratio",
+        "used_percent",
+        "consumption_variance",
+        "risk_eligible",
+        "at_risk",
+        "actuals_by_category"
+      ],
+      "execute": true
+    },
+    {
+      "schema": "public",
       "name": "project_committed_spend",
       "arguments": "p_project_id uuid",
       "argumentNames": [
@@ -56279,11 +56775,13 @@
     {
       "schema": "public",
       "name": "purchase_capture_ledger_page",
-      "arguments": "p_cursor uuid DEFAULT NULL::uuid, p_limit integer DEFAULT 500, p_project_id uuid DEFAULT NULL::uuid",
+      "arguments": "p_cursor uuid DEFAULT NULL::uuid, p_limit integer DEFAULT 500, p_project_id uuid DEFAULT NULL::uuid, p_revision text DEFAULT NULL::text, p_witness text DEFAULT NULL::text",
       "argumentNames": [
         "p_cursor",
         "p_limit",
-        "p_project_id"
+        "p_project_id",
+        "p_revision",
+        "p_witness"
       ],
       "execute": true
     },
@@ -57219,7 +57717,7 @@
     {
       "schema": "public",
       "name": "record_native_on_account_receipt",
-      "arguments": "p_customer_id uuid, p_amount numeric, p_received_amount numeric DEFAULT NULL::numeric, p_withheld_amount numeric DEFAULT NULL::numeric, p_withholding_slip_number text DEFAULT NULL::text, p_date date DEFAULT NULL::date, p_receipt_id uuid DEFAULT NULL::uuid",
+      "arguments": "p_customer_id uuid, p_amount numeric, p_received_amount numeric DEFAULT NULL::numeric, p_withheld_amount numeric DEFAULT NULL::numeric, p_withholding_slip_number text DEFAULT NULL::text, p_date date DEFAULT NULL::date, p_receipt_id uuid DEFAULT NULL::uuid, p_reference_number text DEFAULT NULL::text",
       "argumentNames": [
         "p_customer_id",
         "p_amount",
@@ -57227,21 +57725,23 @@
         "p_withheld_amount",
         "p_withholding_slip_number",
         "p_date",
-        "p_receipt_id"
+        "p_receipt_id",
+        "p_reference_number"
       ],
       "execute": true
     },
     {
       "schema": "public",
       "name": "record_native_receipt",
-      "arguments": "p_sales_invoice_id uuid, p_amount numeric DEFAULT NULL::numeric, p_received_amount numeric DEFAULT NULL::numeric, p_withheld_amount numeric DEFAULT NULL::numeric, p_withholding_slip_number text DEFAULT NULL::text, p_date date DEFAULT NULL::date",
+      "arguments": "p_sales_invoice_id uuid, p_amount numeric DEFAULT NULL::numeric, p_received_amount numeric DEFAULT NULL::numeric, p_withheld_amount numeric DEFAULT NULL::numeric, p_withholding_slip_number text DEFAULT NULL::text, p_date date DEFAULT NULL::date, p_reference_number text DEFAULT NULL::text",
       "argumentNames": [
         "p_sales_invoice_id",
         "p_amount",
         "p_received_amount",
         "p_withheld_amount",
         "p_withholding_slip_number",
-        "p_date"
+        "p_date",
+        "p_reference_number"
       ],
       "execute": true
     },
@@ -59108,6 +59608,17 @@
     },
     {
       "schema": "public",
+      "name": "save_procurement_line_planning",
+      "arguments": "p_planning jsonb, p_attribution jsonb DEFAULT '[]'::jsonb, p_order jsonb DEFAULT NULL::jsonb",
+      "argumentNames": [
+        "p_planning",
+        "p_attribution",
+        "p_order"
+      ],
+      "execute": true
+    },
+    {
+      "schema": "public",
       "name": "save_scheduled_report",
       "arguments": "p_id uuid, p_name text, p_kind text, p_frequency text, p_weekday integer, p_send_time time without time zone, p_user_ids uuid[], p_roles text[], p_enabled boolean",
       "argumentNames": [
@@ -60072,6 +60583,15 @@
       "argumentNames": [
         "p_procurement",
         "p_vendor"
+      ],
+      "execute": true
+    },
+    {
+      "schema": "public",
+      "name": "set_project_baseline",
+      "arguments": "p_project uuid",
+      "argumentNames": [
+        "p_project"
       ],
       "execute": true
     },
@@ -61323,6 +61843,13 @@
     },
     {
       "schema": "public",
+      "name": "stamp_task_percent_complete",
+      "arguments": "",
+      "argumentNames": null,
+      "execute": false
+    },
+    {
+      "schema": "public",
       "name": "stamp_work_order_value_witness",
       "arguments": "",
       "argumentNames": null,
@@ -62295,6 +62822,37 @@
       "arguments": "p_project_id uuid",
       "argumentNames": [
         "p_project_id"
+      ],
+      "execute": true
+    },
+    {
+      "schema": "public",
+      "name": "task_is_due_by",
+      "arguments": "p_status task_status, p_end date, p_day date",
+      "argumentNames": [
+        "p_status",
+        "p_end",
+        "p_day"
+      ],
+      "execute": true
+    },
+    {
+      "schema": "public",
+      "name": "task_is_late",
+      "arguments": "p_status task_status, p_end date, p_today date",
+      "argumentNames": [
+        "p_status",
+        "p_end",
+        "p_today"
+      ],
+      "execute": true
+    },
+    {
+      "schema": "public",
+      "name": "task_is_open",
+      "arguments": "p_status task_status",
+      "argumentNames": [
+        "p_status"
       ],
       "execute": true
     },
@@ -63298,6 +63856,13 @@
     },
     {
       "schema": "public",
+      "name": "withdraw_absence_report",
+      "arguments": "",
+      "argumentNames": null,
+      "execute": true
+    },
+    {
+      "schema": "public",
       "name": "withdraw_progress_claim",
       "arguments": "p_id uuid",
       "argumentNames": [
@@ -63824,6 +64389,18 @@
         "members",
         "roles",
         "shortfall"
+      ],
+      "execute": true
+    },
+    {
+      "schema": "public",
+      "name": "work_order_scope_rates",
+      "arguments": "p_work_order uuid",
+      "argumentNames": [
+        "p_work_order",
+        "boq_item_id",
+        "area_rate",
+        "contract_rate"
       ],
       "execute": true
     },

@@ -1,4 +1,4 @@
-// @e2e-isolation: serial — confirms a link into the org's shared ERP project map (org-global binding config) against the shared ERP bench; uses the prepared disposable ERP binding.
+// @e2e-isolation: serial — confirms a link into the org's shared ERP project map against the shared ERP bench; sets its own ERP binding and Vault secret, and puts back what it found.
 /**
  * AC-S09-005 — S-09 (#1135) "Review ERP project matches, never manufacture them from the queue".
  *
@@ -14,15 +14,14 @@
  * Real boundaries only (no `page.route`): the real served `external-set-company` function, the real
  * Postgres RPC and the real ERP bench. A mocked write is not persistence proof (S09.spec AC-S09-005).
  *
- * Pattern: `serial/AC-SETUP-001-project-erp-link.spec.ts` (prepared, already-activated disposable ERP
- * binding; bench readback via REST; binding config restored in `finally`) + `serial/_budHelpers.ts` /
+ * Pattern: `serial/AC-SETUP-001-project-erp-link.spec.ts` (its own activated ERP binding and Vault
+ * secret; bench readback via REST; the link it found restored in `finally`) + `serial/_budHelpers.ts` /
  * `AC-BUD-030` (a real browser journey over the served lane). Gated on the DEPENDENCY
  * (SUPABASE_FUNCTIONS_URL + bench env), never on `process.env.CI`: skip when the lane is absent,
  * throw when it is up but misconfigured.
  *
  * Fixtures: nothing new in seed. The spec creates (and removes) one PMO project and one ERP Project.
- * It needs the same prepared binding AC-SETUP-001 needs (active, HTTPS `site_url`, `config.company`)
- * and <100 active ERP Projects for that Company (the unfiltered candidate list is capped at 100;
+ * It sets the ERP binding and credentials it needs, and needs <100 active ERP Projects for that Company (the unfiltered candidate list is capped at 100;
  * beyond it no unique proposal is made by design, FR-003).
  *
  * Run: scripts/with-db-lock.sh scripts/with-erpnext-lock.sh scripts/serve-functions.sh -- \
@@ -33,6 +32,7 @@ import { createClient } from '@supabase/supabase-js';
 import { login } from '../helpers';
 import { signInAdmin } from './_sarHelpers';
 import { assertLocalBenchUrl } from './_benchGuard';
+import { captureErpLink, ensureBenchCredentials, linkBenchLikeSeed, restoreErpLink } from './_erpLinkState';
 import { laneIncomplete } from './_laneSettings';
 
 const FUNCTIONS_URL = process.env.SUPABASE_FUNCTIONS_URL ?? '';
@@ -49,7 +49,7 @@ const READY = Boolean(FUNCTIONS_URL && AUTH_URL && ANON_KEY && SERVICE_KEY && BE
 if (FUNCTIONS_URL && !READY) {
   throw new Error(laneIncomplete('AC-S09-005'));
 }
-test.skip(!READY, 'AC-S09-005 requires the prepared local served setup lane and disposable ERP binding.');
+test.skip(!READY, 'AC-S09-005 requires the local served setup lane and ERP bench.');
 test.setTimeout(180_000);
 
 const benchHeaders = { Authorization: `token ${BENCH_KEY}:${BENCH_SECRET}`, 'Content-Type': 'application/json' };
@@ -66,22 +66,16 @@ test('AC-S09-005 an Admin confirms a proposed match to an existing ERP project; 
   const admin = createClient(AUTH_URL, SERVICE_KEY);
   const token = await signInAdmin(AUTH_URL, ANON_KEY);
 
-  const { data: binding, error: bindingError } = await admin
-    .from('external_org_bindings')
-    .select('config,site_url,activated_at')
-    .eq('org_id', ORG_ID)
-    .eq('external_tier', 'erpnext')
-    .single();
-  expect(bindingError).toBeNull();
-  expect(binding?.activated_at).toBeTruthy();
-  expect(binding?.config?.company).toEqual(expect.any(String));
-  const company = binding!.config.company as string;
-
+  const company = 'PMO Smoke Co';
+  const priorLink = await captureErpLink(admin);
   const projectId = crypto.randomUUID();
   const projectName = `AC-S09-005 Match ${crypto.randomUUID()}`;
   let erpProject: string | undefined;
 
   try {
+    await linkBenchLikeSeed(admin);
+    await ensureBenchCredentials(admin, priorLink, token, `${BENCH_KEY}:${BENCH_SECRET}`);
+
     // -- Given: an EXISTING ERP Project (created by the fixture, not by the app under test) ... --
     assertLocalBenchUrl(BENCH_URL);
     const created = await fetch(`${BENCH_URL}/api/resource/Project`, {
@@ -140,8 +134,9 @@ test('AC-S09-005 an Admin confirms a proposed match to an existing ERP project; 
 
     // ... the confirmed target persisted (shown on the project, stored in the ERP project map) ...
     await page.goto(`/projects/${projectId}`);
-    // The ERP link lives in the rail's collapsed "Project details and actions" disclosure — open it as a user would.
-    await page.locator('summary:visible').filter({ hasText: 'Project details and actions' }).click();
+    // The ERP link lives behind the header menu's "Project details" — open it as a user would.
+    await page.getByRole('button', { name: 'Project actions', exact: true }).click();
+    await page.getByRole('menuitem', { name: 'Project details', exact: true }).click();
     await expect(
       page
         .locator('section[aria-labelledby="project-erp-match-heading"]:visible')
@@ -164,13 +159,8 @@ test('AC-S09-005 an Admin confirms a proposed match to an existing ERP project; 
     expect(readback.status).toBe(200);
     expect((await readback.json()).data).toMatchObject({ name: erpProject, project_name: projectName, company, is_active: 'Yes' });
   } finally {
-    // Shared-stack hygiene: restore the binding's project map, drop the PMO project and the ERP fixture.
-    const { error: restoreError } = await admin
-      .from('external_org_bindings')
-      .update({ config: binding!.config })
-      .eq('org_id', ORG_ID)
-      .eq('external_tier', 'erpnext');
-    expect(restoreError).toBeNull();
+    // Shared-stack hygiene: put the ERP link back, drop the PMO project and the ERP fixture.
+    await restoreErpLink(admin, priorLink);
     const { error: deleteError } = await admin.from('projects').delete().eq('id', projectId);
     expect(deleteError).toBeNull();
     if (erpProject) {

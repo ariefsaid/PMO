@@ -45,7 +45,7 @@ import { LightShell } from '@/src/components/shell/LightShell';
 import { DocumentViewerProvider } from '@/src/components/documents/DocumentViewerProvider';
 import { useFeature } from '@/src/auth/useFeature';
 import { useOrgFeatures } from '@/src/hooks/useOrgFeatures';
-import { contextualListReturnNavigation } from '@/src/lib/listReturnContext';
+import { contextualListReturnNavigation, readListReturnContext } from '@/src/lib/listReturnContext';
 import { useReturnNavigate } from '@/src/hooks/useListReturn';
 import { lazyWithPreload } from '@/src/lib/lazyWithPreload';
 // A2 (ADR-0040): AssistantPanel + provider + hotkey — flag-gated, absent when off.
@@ -64,7 +64,7 @@ import { DeferredSurveyHost } from '@/src/components/shell/DeferredSurveyHost';
 import { useAfterFirstData } from '@/src/components/shell/afterFirstDataContext';
 import { useDeferredRoutePreload } from '@/src/components/shell/useDeferredRoutePreload';
 import { afterPaintIdle } from '@/src/lib/afterPaintIdle';
-import { withAccountingGroupCrumb } from '@/pages/admin/settingsGroups';
+import { withAccountingGroupCrumb } from '@/src/lib/admin/settingsGroups';
 
 type RouteTable = typeof import('./appRoutes');
 type RouteDataContext = import('./appRoutes').RouteDataContext;
@@ -104,6 +104,8 @@ const AppRoutes: React.FC = () => {
 const LazyRail = lazyWithPreload(() => import('@/src/components/shell/Rail').then((m) => ({ default: m.Rail })));
 // Perf: the palette and cmdk are needed only once ⌘K / Search is first used. Own chunk, mounted on first open, then kept mounted.
 const CommandPaletteHost = lazyWithPreload(() => import('@/src/components/shell/CommandPaletteHost').then((m) => ({ default: m.CommandPaletteHost })));
+// #2494: every shared part in its states. Sample data only, so it needs no account. A production build has neither the route nor the file.
+const ComponentGalleryPage = import.meta.env.VITE_COMPONENT_GALLERY ? lazyWithPreload(() => import('./src/gallery/ComponentGallery')) : null;
 
 // eslint-disable-next-line react-refresh/only-export-components -- the route data rules read the same hash test
 export const isWorkOrderChecksHash = (hash: string): boolean => /^#wo-(checks|inspections|closeout)$/.test(hash);
@@ -307,7 +309,8 @@ export const ShellChrome: React.FC = React.memo(function ShellChrome() {
       return `${parsed.pathname}${parsed.search}`;
     };
     if (/^\/sales-invoices\/[^/]+$/.test(pathname)) {
-      const listPath = canonicalReceivablesList();
+      const listReturn = readListReturnContext(location.state, 'receivables') ? contextualParent : undefined;
+      const listPath = listReturn?.path ?? canonicalReceivablesList();
       return [
         {
           label: t('shell.nav.finance', 'Finance'),
@@ -317,7 +320,7 @@ export const ShellChrome: React.FC = React.memo(function ShellChrome() {
         {
           label: t('shell.nav.receivables', 'Receivables'),
           href: listPath,
-          onClick: () => breadcrumbNavigate(listPath),
+          onClick: () => breadcrumbNavigate(listReturn ?? listPath),
         },
         { label: invoiceRecordLabel ?? t('shell.nav.invoiceRecord', 'Invoice record') },
       ];
@@ -608,6 +611,7 @@ export const createAppRouter = (): DataRouter => createBrowserRouter([
       { path: '/privacy', element: <Suspense fallback={<LoadingFallback />}><PrivacyPage /></Suspense> },
       { path: '/reset-password', element: <Suspense fallback={<LoadingFallback />}><ResetPasswordPage /></Suspense> },
       { path: '/update-password', element: <UpdatePasswordPage /> },
+      ...(ComponentGalleryPage ? [{ path: '/component-gallery', element: <Suspense fallback={<LoadingFallback />}><ComponentGalleryPage /></Suspense> }] : []),
       {
         element: <RequireAuth />,
         children: [

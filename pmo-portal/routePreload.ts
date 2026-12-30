@@ -162,7 +162,8 @@ const purchaseCode = () => import('@/src/lib/repositories/procurement');
 const incidentCode = () => import('@/src/lib/repositories/incidents');
 const meetingCode = () => import('@/src/lib/repositories/meetings');
 const revenueCode = () => import('@/src/lib/repositories/revenue');
-const billingStagesCode = () => import('@/src/lib/repositories/billingStages');
+const billingBoardCode = () => Promise.all([import('@/src/lib/repositories/billingOverview'), import('@/src/lib/repositories/workOrderBillingSteps')]);
+const billingPlanCode = () => import('@/src/lib/repositories/billingPlan');
 const equipmentCode = () => import('@/src/lib/repositories/equipment');
 const workInHandCode = () => import('@/src/lib/repositories/workInHand');
 /** Saved views and their pickers live in the administration repository. */
@@ -217,8 +218,8 @@ const PRELOAD_RULES: PreloadRule[] = [
     { path: '/procurement', chunks: [ProcurementPage], namespaces: ['procurement', 'procurementList', 'commonPages', 'ui', 'dashboard', 'home', 'status'] },
     { path: '/procurement/new', chunks: [ProcurementCreate], namespaces: ['procurementCreate', 'purchaseTypes'] },
     { path: '/procurement/:procurementId/purchase-orders/:orderId/print', chunks: [PurchaseOrderPrintPage], namespaces: ['procurement'], dataCode: purchaseCode },
-    { path: '/procurement/:procurementId/:tab', chunks: [ProcurementDetails], namespaces: ['procurement', 'procurementCreate', 'procurementRecord', 'purchaseTypes', 'equipment', 'commonPages', 'waitingList', 'workOrderCost'], dataCode: purchaseCode },
-    { path: '/procurement/:procurementId', chunks: [ProcurementDetails], namespaces: ['procurement', 'procurementCreate', 'procurementRecord', 'purchaseTypes', 'equipment', 'commonPages', 'waitingList', 'workOrderCost'], dataCode: purchaseCode },
+    { path: '/procurement/:procurementId/:tab', chunks: [ProcurementDetails], namespaces: ['procurement', 'procurementCreate', 'procurementRecord', 'purchaseTypes', 'equipment', 'commonPages', 'waitingList', 'workOrderCost', 'approvalInbox'], dataCode: purchaseCode },
+    { path: '/procurement/:procurementId', chunks: [ProcurementDetails], namespaces: ['procurement', 'procurementCreate', 'procurementRecord', 'purchaseTypes', 'equipment', 'commonPages', 'waitingList', 'workOrderCost', 'approvalInbox'], dataCode: purchaseCode },
     { path: '/purchase-types/settings', chunks: [PurchaseTypeSettingsPage], namespaces: ['purchaseTypes', 'administration', 'emailNotifications', 'plans', 'costAttribution'] },
     { path: '/equipment-plans', chunks: [EquipmentPlansPage], namespaces: ['equipmentPlans', 'equipment'] },
     { path: '/equipment-plans/settings', chunks: [EquipmentPlanSettingsPage], namespaces: ['equipmentPlans', 'administration', 'emailNotifications', 'plans', 'costAttribution'] },
@@ -251,7 +252,7 @@ const PRELOAD_RULES: PreloadRule[] = [
     { path: '/material-requests/new', chunks: [MaterialRequestNewPage], namespaces: ['materialRequests'] },
     { path: '/material-requests/:requestId/edit', chunks: [MaterialRequestNewPage], namespaces: ['materialRequests'], dataCode: () => Promise.all([stockCode(), import('@/src/lib/repositories/materialRequests')]) },
     { path: '/material-requests/:requestId/delivery-note', chunks: [DeliveryNotePrintPage], namespaces: ['materialRequests', 'stock'] },
-    { path: '/material-requests/:requestId', chunks: [MaterialRequestDetailPage], namespaces: ['materialRequests', 'stock', 'commonPages', 'materialTrace', 'tasks'], dataCode: () => import('@/src/lib/repositories/materialRequests') },
+    { path: '/material-requests/:requestId', chunks: [MaterialRequestDetailPage], namespaces: ['materialRequests', 'stock', 'commonPages', 'materialTrace', 'tasks', 'approvalInbox'], dataCode: () => import('@/src/lib/repositories/materialRequests') },
     { path: '/material-requests', chunks: [MaterialRequestsPage], namespaces: ['materialRequests', 'projects', 'materialTrace'] },
     { path: '/work-orders', chunks: [WorkOrdersPage], namespaces: ['workOrders', 'status'] },
     { path: '/work-orders/:id/material-completion', chunks: [WorkOrderMaterialCompletionPage], namespaces: ['stock', 'workOrders'], dataCode: workOrderCode },
@@ -293,8 +294,8 @@ const PRELOAD_RULES: PreloadRule[] = [
     { path: '/finance/receivables', chunks: [ReceivablesPage], namespaces: ['finance', 'financeHub', 'status', 'commonPages', 'dashboard'] },
     { path: '/finance/receivables/invoices', chunks: [ReceivablesPage], namespaces: ['finance', 'financeHub', 'status', 'commonPages', 'dashboard'] },
     { path: '/finance/receivables/payments', chunks: [ReceivablesPage], namespaces: ['finance', 'financeHub', 'status', 'commonPages', 'dashboard'] },
-    { path: '/finance/billing-board', chunks: [BillingBoardPage], namespaces: ['finance', 'financeHub', 'billingSteps'], dataCode: billingStagesCode },
-    { path: '/finance/billing-plan', chunks: [BillingPlanPage], namespaces: ['finance', 'financeHub'], dataCode: billingStagesCode },
+    { path: '/finance/billing-board', chunks: [BillingBoardPage], namespaces: ['finance', 'financeHub', 'billingSteps'], dataCode: billingBoardCode },
+    { path: '/finance/billing-plan', chunks: [BillingPlanPage], namespaces: ['finance', 'financeHub'], dataCode: billingPlanCode },
     { path: '/finance/payables', chunks: [PayablesPage], namespaces: ['finance', 'financeHub', 'dashboard', 'procurement'] },
     { path: '/finance/reports', chunks: [ManagementPackPage], namespaces: ['finance', 'financeHub', 'dashboard'], dataCode: () => import('@/src/lib/repositories/reporting') },
     { path: '/finance/work-in-hand', chunks: [WorkInHandPage], namespaces: ['workInHand', 'financeHub', 'dashboard'], dataCode: workInHandCode },

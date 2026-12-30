@@ -10,6 +10,7 @@ vi.mock('@/src/lib/repositories', async (importOriginal) => {
 });
 
 import React from 'react';
+import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -142,6 +143,98 @@ describe('AC-BUPOT-016/018 ProcurementDetails wiring', () => {
     view.rerender(<QueryClientTestProvider><MemoryRouter initialEntries={['/procurement/proc-001/files']}><Routes><Route path="/procurement/:procurementId/:tab?" element={<><ProcurementDetails /><LocationText /></>} /></Routes></MemoryRouter></QueryClientTestProvider>);
     fireEvent.click(screen.getByRole('button', { name: 'Record bukti potong' }));
     expect(screen.getByRole('dialog', { name: 'Record modal' })).toHaveTextContent('invoice-1');
+  });
+
+  it('#2044 Set supplier takes the focus, Escape closes the picker first and then the dialog, and the focus returns', async () => {
+    h.detail.data = { ...procurement, vendor_id: null };
+    const user = userEvent.setup();
+    renderAt('/procurement/proc-001/files');
+    const opener = screen.getByRole('button', { name: 'Set supplier' });
+    await user.click(opener);
+    const dialog = await screen.findByRole('dialog', { name: 'Set supplier' });
+    const picker = within(dialog).getByRole('combobox', { name: 'Supplier' });
+    await waitFor(() => expect(picker).toHaveFocus());
+
+    await user.keyboard('{Enter}');
+    expect(await screen.findByRole('option', { name: 'New supplier' })).toBeInTheDocument();
+    await user.keyboard('{Escape}');
+    await waitFor(() => expect(screen.queryByRole('option', { name: 'New supplier' })).not.toBeInTheDocument());
+    expect(screen.getByRole('dialog', { name: 'Set supplier' })).toBeInTheDocument();
+
+    await user.keyboard('{Escape}');
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Set supplier' })).not.toBeInTheDocument());
+    expect(opener).toHaveFocus();
+    expect(h.updateVendor).not.toHaveBeenCalled();
+  });
+
+  it('#2044 the supplier dialog stays in the Files tab, open, while the person reads the record behind it', async () => {
+    h.detail.data = { ...procurement, vendor_id: null };
+    const user = userEvent.setup();
+    renderAt('/procurement/proc-001/files');
+    await user.click(screen.getByRole('button', { name: 'Set supplier' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Set supplier' });
+    expect(screen.getByRole('tabpanel')).toContainElement(dialog);
+    await user.click(within(screen.getByRole('region', { name: 'Bill row' })).getByText('VI-001'));
+    expect(dialog).toBeInTheDocument();
+    await user.click(within(dialog).getByRole('button', { name: 'Cancel' }));
+    await waitFor(() => expect(dialog).not.toBeInTheDocument());
+  });
+
+  it('#2081 Enter on the chosen supplier saves it once, and Enter or Esc does nothing while the save runs', async () => {
+    h.detail.data = { ...procurement, vendor_id: null };
+    let finish = () => {};
+    h.updateVendor.mockImplementationOnce(() => new Promise<undefined>((done) => { finish = () => done(undefined); }));
+    const user = userEvent.setup();
+    renderAt('/procurement/proc-001/files');
+    await user.click(screen.getByRole('button', { name: 'Set supplier' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Set supplier' });
+    const picker = within(dialog).getByRole('combobox', { name: 'Supplier' });
+    await waitFor(() => expect(picker).toHaveFocus());
+    await user.keyboard('{Enter}');
+    await user.keyboard('New');
+    await waitFor(() => expect(screen.getByRole('option', { name: 'New supplier' })).toHaveAttribute('data-highlighted'));
+    await user.keyboard('{Enter}');
+    await waitFor(() => expect(picker).toHaveFocus());
+    expect(picker).toHaveTextContent('New supplier');
+    // Choosing from the open list only chooses.
+    expect(h.updateVendor).not.toHaveBeenCalled();
+    await user.keyboard('{Enter}{Enter}{Escape}');
+    expect(h.updateVendor).toHaveBeenCalledOnce();
+    expect(h.updateVendor).toHaveBeenCalledWith('vendor-new');
+    expect(screen.queryByRole('listbox')).not.toBeInTheDocument();
+    expect(dialog).toBeInTheDocument();
+    finish();
+    await waitFor(() => expect(dialog).not.toBeInTheDocument());
+  });
+
+  it('#2081 Space still opens the list again after a supplier is chosen, and Enter there does not save', async () => {
+    h.detail.data = { ...procurement, vendor_id: null };
+    const user = userEvent.setup();
+    renderAt('/procurement/proc-001/files');
+    await user.click(screen.getByRole('button', { name: 'Set supplier' }));
+    const picker = await screen.findByRole('combobox', { name: 'Supplier' });
+    await user.click(picker);
+    await user.click(await screen.findByRole('option', { name: 'New supplier' }));
+    await waitFor(() => expect(picker).toHaveFocus());
+    await user.keyboard(' ');
+    await screen.findByRole('option', { name: 'New supplier' });
+    await user.keyboard('{Enter}');
+    expect(h.updateVendor).not.toHaveBeenCalled();
+  });
+
+  it('#2081 the Save supplier button that is off says why', async () => {
+    h.detail.data = { ...procurement, vendor_id: null };
+    const user = userEvent.setup();
+    renderAt('/procurement/proc-001/files');
+    await user.click(screen.getByRole('button', { name: 'Set supplier' }));
+    const save = await screen.findByRole('button', { name: 'Save supplier' });
+    expect(save).toBeDisabled();
+    expect(save).toHaveAccessibleDescription('Choose a supplier first');
+    expect(screen.getByText('Choose a supplier first')).toBeVisible();
+    await user.click(screen.getByRole('combobox', { name: 'Supplier' }));
+    await user.click(await screen.findByRole('option', { name: 'New supplier' }));
+    expect(save).toBeEnabled();
+    expect(save).not.toHaveAccessibleDescription();
   });
 
   it('hides Set supplier from Engineer under the live procurements_update role policy', () => {

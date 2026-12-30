@@ -2,6 +2,7 @@
 export {
   DataTable,
   type Column,
+  type CardLines,
   type ColumnKind,
   type ColAlign,
   type SortState,

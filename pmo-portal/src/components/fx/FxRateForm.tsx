@@ -82,7 +82,7 @@ const FxRateForm: React.FC<FxRateFormProps> = ({
   return (
     <EntityFormModal
       open
-      title={row ? t('fx.editRate', 'Edit rate') : t('fx.newRate', 'New rate')}
+      title={row ? t('fx.editRate', 'Edit rate') : t('fx.newRate', 'Add one rate')}
       submitLabel={t('fx.saveRate', 'Save rate')}
       cancelLabel={t('entityForm.cancel', 'Cancel')}
       onSubmit={handleSubmit}

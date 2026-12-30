@@ -42,6 +42,7 @@ import {
 import type { ProjectWithRefs, TaxTreatment } from '@/src/lib/db/projects';
 import type { Role } from '@/src/auth/AuthContext';
 import { UnknownFigure } from './UnknownFigure';
+import { ProjectHealthPill, type HealthReads } from './ProjectHealthPill';
 import { OtherCurrencyCommitments } from './OtherCurrencyCommitments';
 import { ON_HAND_STATUSES, projectStatusGroup } from '@/src/lib/db/projectTransitions';
 import { projectIconColor } from '../../components/projects';
@@ -113,8 +114,12 @@ export interface ProjectDetailHeaderProps {
   editValueRequest?: number;
   /** Opens the phase planner on the Overview; absent on a deal, which has no running phases. */
   onUpdatePhases?: () => void;
+  /** Each new count returns the focus to "Update phases", or to the menu that holds it. */
+  phasesFocusRequest?: number;
   /** The project's incident register, offered in the header menu when the organisation has incidents. */
   incidentsHref?: string;
+  /** Show the health pill beside the lifecycle pill, and say whether the page is still starting its reads (#2133). */
+  healthReads?: HealthReads;
   /** Who holds the record now, from the data the page reads. Omit when no one is named. */
   holder?: React.ReactNode;
   /** Extra quiet action beside Edit (the Activity drawer button). */
@@ -318,7 +323,9 @@ const ProjectDetailHeader: React.FC<ProjectDetailHeaderProps> = ({
   compact = false,
   editValueRequest = 0,
   onUpdatePhases,
+  phasesFocusRequest = 0,
   incidentsHref,
+  healthReads,
   holder,
   secondaryAction,
   menuContent,
@@ -338,7 +345,12 @@ const ProjectDetailHeader: React.FC<ProjectDetailHeaderProps> = ({
   const phone = !useIsDesktop(640);
   const detailsPopupRef = useRef<HTMLDivElement>(null);
   const headerAnchorRef = useRef<HTMLDivElement>(null);
+  const phasesButtonRef = useRef<HTMLButtonElement>(null);
   const [detailsOpen, setDetailsOpen] = useState(false);
+  useEffect(() => {
+    if (!phasesFocusRequest) return;
+    (phasesButtonRef.current ?? headerAnchorRef.current?.querySelector<HTMLElement>('button[aria-haspopup="menu"]'))?.focus();
+  }, [phasesFocusRequest]);
 
   // The page's state verb (Raise invoice, Chase payment) can render nothing: only a button that is actually
   // there takes the one filled slot; otherwise Edit does.
@@ -615,7 +627,7 @@ const ProjectDetailHeader: React.FC<ProjectDetailHeaderProps> = ({
   // Phone keeps the header to one row: Edit moves into the menu there.
   // A delivery project's own verb is "Update phases" (owner, 2026-12-23): it takes the filled slot, and Edit the menu.
   const phasesButton = canEdit && onUpdatePhases && !primaryRendered ? (
-    <Button variant="primary" size="sm" className="touch-target w-full sm:w-auto" onClick={onUpdatePhases}>
+    <Button ref={phasesButtonRef} variant="primary" size="sm" className="touch-target w-full sm:w-auto" onClick={onUpdatePhases}>
       <Icon name="pencil" />{t('projectDetail.delivery.manage', 'Update phases')}
     </Button>
   ) : undefined;
@@ -685,10 +697,12 @@ const ProjectDetailHeader: React.FC<ProjectDetailHeaderProps> = ({
     </Popover>
   ) : undefined;
   const statusPill = <StatusPill record="project" state={status} />;
-  // The days past the end date sit under the project's dates in the facts row, not in a second pill.
-  const statusWithEndDate = statusPill;
+  // A running project only, and only for a person who may read its money: the verdict is made of money facts too.
+  const healthPill = healthReads && isDelivery && isFinanceForward && canViewMoney ? <ProjectHealthPill project={project} reads={healthReads} /> : null;
+  // The days past the end date sit under the project's dates in the facts row, not in a pill.
+  const statusWithHealth = healthPill ? <span className="inline-flex min-w-0 flex-wrap items-center gap-2">{statusPill}{healthPill}</span> : statusPill;
   const compactMeta = <div className="flex min-w-0 flex-col gap-1">
-    <div className="flex flex-wrap items-center gap-x-3 gap-y-1">{phone && <StatusDotProvider>{statusPill}</StatusDotProvider>}{identityLine}{project.code && <span className="record-id">{project.code}</span>}{orderReference && !notice && !(phone && !facts) && <span>{orderReference}</span>}</div>
+    <div className="flex flex-wrap items-center gap-x-3 gap-y-1">{phone && <StatusDotProvider>{statusPill}{healthPill}</StatusDotProvider>}{identityLine}{project.code && <span className="record-id">{project.code}</span>}{orderReference && !notice && !(phone && !facts) && <span>{orderReference}</span>}</div>
   </div>;
   /** Existing explicit editor + role explanation; the idle value lives only in the metric. */
   const sodRow = isDelivery || (isLead && canEditValue) ? (
@@ -819,7 +833,7 @@ const ProjectDetailHeader: React.FC<ProjectDetailHeaderProps> = ({
         name={<span title={project.name}>{projectDisplayName(project)}</span>}
         recordNumber={compact ? undefined : project.code}
         // On a phone the pill shares the identity row, as in the approved picture.
-        status={compact && phone ? undefined : statusWithEndDate}
+        status={compact && phone ? undefined : statusWithHealth}
         meta={compact ? compactMeta : plainMeta}
         metaFullWidth={compact}
         actionsOnTitleRow

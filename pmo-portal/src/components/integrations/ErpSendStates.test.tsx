@@ -216,6 +216,7 @@ describe('#2429 ERP send refusals read in Bahasa', () => {
     'The ERP refused this item: Value missing',
     'The ERP refused this project. Check it in the ERP, then try again.',
     'The ERP refused this item: its unit has no match in Odoo yet',
+    'The ERP refused this item: Odoo has no top-level product category named Goods',
     'We could not confirm whether the ERP created this record. Look for it in the ERP by name and tax id; if it is not there, send it again.',
     'We could not confirm whether Odoo created this record. Look for it in Odoo by name and tax id; if it is not there, send it again.',
     'Choose the cost-account plan for projects first, then send this project again.',

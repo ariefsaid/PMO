@@ -34,7 +34,7 @@ function renderToolbar() {
       id: Object.fromEntries(namespaces.map((namespace) => [namespace, catalogue('id', namespace)])),
       en: Object.fromEntries(namespaces.map((namespace) => [namespace, catalogue('en', namespace)])),
     },
-    initImmediate: false,
+    initAsync: false,
   });
   const noop = () => {};
   return render(

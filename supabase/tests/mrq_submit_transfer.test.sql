@@ -7,7 +7,15 @@
 begin;
 create extension if not exists pgtap;
 create extension if not exists dblink with schema extensions;
-select plan(37);
+select plan(38);
+-- #2745: the figures of a refusal travel in its DETAIL, so the app never reads them out of the sentence.
+create or replace function pg_temp.refusal_figures(p_sql text) returns jsonb language plpgsql as $f$
+declare d text;
+begin
+  execute p_sql; return '"not refused"';
+exception when others then get stacked diagnostics d = pg_exception_detail; return nullif(d, '')::jsonb;
+end $f$;
+grant execute on function pg_temp.refusal_figures(text) to authenticated;
 
 insert into organizations (id, name, default_currency, default_timezone) values
   ('25240000-0000-0000-0000-00000000010a', 'MRQ Submit Org', 'IDR', 'Asia/Jakarta');
@@ -85,6 +93,7 @@ insert into t_ids values ('cut', pg_temp._draft(5, null, ((now() at time zone 'A
 select throws_like($$ select public.mrq_submit((select v from t_ids where k = 'cut')) $$,
   'MRQ_CUTOFF: requests for tomorrow close at 00:00; the earliest date you can request is %',
   'AC-MRQ-009 the server refuses a next-day request after the cut-off, naming it and the earliest date');
+select is(pg_temp.refusal_figures($$ select public.mrq_submit((select v from t_ids where k = 'cut')) $$), jsonb_build_object('time', '00:00', 'date', to_char((now() at time zone 'Asia/Jakarta')::date + 2, 'YYYY-MM-DD')), '#2745 the figures of this refusal are in its details');
 select pg_temp._as('25240000-0000-0000-0000-0000000001a1');
 select lives_ok($$ select public.mrq_set_cutoff(null) $$, 'the cut-off is cleared');
 select pg_temp._as('25240000-0000-0000-0000-0000000001a2');

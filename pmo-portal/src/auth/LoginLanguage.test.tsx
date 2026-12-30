@@ -48,19 +48,14 @@ const page = () => (
   </QueryClientProvider>
 );
 
-async function expectFormText(lang: 'id' | 'en') {
-  const c = lang === 'id' ? authId : authEn;
-  await waitFor(() => expect(screen.getByRole('heading', { name: c.login.title })).toBeInTheDocument(), { timeout: 8000 });
-  expect(document.documentElement.lang).toBe(lang);
-}
-
-async function expectForm(lang: 'id' | 'en') {
+// A signed-in profile's language decides the form, so the switch is then not offered.
+async function expectForm(lang: 'id' | 'en', { switchOffered = true } = {}) {
   const c = lang === 'id' ? authId : authEn;
   await waitFor(() => expect(screen.getByRole('heading', { name: c.login.title })).toBeInTheDocument(), { timeout: 8000 });
   expect(screen.getByLabelText(c.login.email)).toBeInTheDocument();
   expect(screen.getByRole('button', { name: c.login.signIn })).toBeInTheDocument();
   expect(document.documentElement.lang).toBe(lang);
-  expect(screen.getByRole('button', { name: lang === 'id' ? 'Bahasa Indonesia' : 'English' })).toHaveAttribute('aria-pressed', 'true');
+  if (switchOffered) expect(screen.getByRole('button', { name: lang === 'id' ? 'Bahasa Indonesia' : 'English' })).toHaveAttribute('aria-pressed', 'true');
 }
 
 it('switching language on the sign-in form re-renders heading, labels and actions both ways, keeping typed values', async () => {
@@ -85,7 +80,7 @@ it('a signed-in profile locale stays authoritative on the sign-in page, and the 
   localStorage.setItem('login.language', 'en');
   session.user = { locale: 'id', org_id: 'o' };
   render(page());
-  await expectFormText('id');
+  await expectForm('id', { switchOffered: false });
   // #3267: the switch used to stay, and a tap showed English pressed while the form stayed Bahasa Indonesia.
   expect(screen.queryByRole('button', { name: 'English' })).not.toBeInTheDocument();
   expect(screen.queryByRole('button', { name: 'Bahasa Indonesia' })).not.toBeInTheDocument();

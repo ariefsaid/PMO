@@ -25,6 +25,7 @@ import React from 'react';
 import { ToastProvider } from '@/src/components/blocks/Toast';
 import { findToastAnnouncement } from '@/src/components/ui/__tests__/toastTestQueries';
 import { AppError } from '@/src/lib/appError';
+import { expectCreateShell, parentCrumb, renderTopBar } from '@/src/test/createShell';
 import { AuthContext, type AuthContextValue, type Role } from '@/src/auth/AuthContext';
 
 const feature = vi.hoisted(() => ({ salesPipeline: true }));
@@ -35,7 +36,7 @@ const { roleBox, createMutation, navigate, returnToList } = vi.hoisted(() => ({
   navigate: vi.fn(),
   returnToList: vi.fn(),
 }));
-vi.mock('@/src/hooks/useOrgCurrency', () => ({ useOrgCurrency: () => 'USD' }));
+vi.mock('@/src/hooks/useOrgFxContext', () => ({ useOrgFxContext: () => ({ data: { currency: 'USD', timezone: 'UTC' } }) }));
 vi.mock('@/src/hooks/useCompanies', () => ({ useCompanyOptions: () => ({ data: [], isError: false }) }));
 vi.mock('@/src/hooks/useProjects', () => ({
   useClientCompanies: () => ({ data: [{ id: 'c2', name: 'Innovate Corp', type: 'Client' }] }),
@@ -349,5 +350,35 @@ describe('ProjectNew — one-step create page (#806)', () => {
     await userEvent.click(await screen.findByRole('button', { name: /^Discard$/i }));
     expect(returnToList).toHaveBeenCalledTimes(1);
     expect(createMutation).not.toHaveBeenCalled();
+  });
+});
+
+describe('ProjectNew in the create shell (#2447)', () => {
+  beforeEach(() => { feature.salesPipeline = true; navigate.mockClear(); returnToList.mockClear(); createMutation.mockReset(); });
+
+  it('has one title above the panel, one phone back link and the bar at the window foot', () => {
+    renderPage();
+    expectCreateShell('New project', 'Back to Projects');
+  });
+
+  it('the back link asks before it drops a dirty form, and leaves for the list', async () => {
+    renderPage();
+    await userEvent.type(screen.getByLabelText(/project name/i), 'Half typed');
+    await userEvent.click(screen.getByRole('button', { name: 'Back to Projects' }));
+    expect(returnToList).not.toHaveBeenCalled();
+    await userEvent.click(await screen.findByRole('button', { name: /^Discard$/i }));
+    expect(returnToList).toHaveBeenCalledTimes(1);
+  });
+
+  it('the top-bar parent link asks before it drops a dirty form', async () => {
+    const toParent = vi.fn();
+    renderTopBar('/projects/new', toParent);
+    renderPage();
+    await userEvent.type(screen.getByLabelText(/project name/i), 'Half typed');
+    await userEvent.click(parentCrumb());
+    expect(await screen.findByRole('alertdialog', { name: 'Discard your changes?' })).toBeInTheDocument();
+    expect(toParent).not.toHaveBeenCalled();
+    await userEvent.click(screen.getByRole('button', { name: /^Discard$/i }));
+    expect(toParent).toHaveBeenCalledWith('/projects');
   });
 });

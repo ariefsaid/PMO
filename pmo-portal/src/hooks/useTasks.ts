@@ -134,6 +134,9 @@ export function useTaskMutations(projectId: string) {
     onSuccess: invalidate,
   });
 
+  const setBaseline = useMutation({ mutationFn: () => repositories.task.setBaseline(projectId), onSuccess: invalidate });
+  const clearBaseline = useMutation({ mutationFn: () => repositories.task.clearBaseline(projectId), onSuccess: invalidate });
+
   const update = useMutation({
     mutationFn: ({ id, patch }: UpdateTaskArgs) => repositories.task.update(id, patch, projectId),
     onMutate: ({ id }) => {
@@ -227,5 +230,5 @@ export function useTaskMutations(projectId: string) {
     [],
   );
 
-  return { batch, create, createTree, update, moveBranch, updateStatus, remove, archive, addDependency, removeDependency, pendingPushByTask };
+  return { batch, create, createTree, update, moveBranch, setBaseline, clearBaseline, updateStatus, remove, archive, addDependency, removeDependency, pendingPushByTask };
 }

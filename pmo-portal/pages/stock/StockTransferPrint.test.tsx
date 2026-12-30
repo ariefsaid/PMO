@@ -12,7 +12,7 @@ import { orgTermsPlugin } from '@/src/lib/i18n';
 const h = vi.hoisted(() => ({ error: false, retry: vi.fn(), enabled: true, blocks: ['Dispatched by', 'Received by'], itemIdsAsked: [] as string[][] }));
 vi.mock('@/src/hooks/useMaterialRequests', () => ({ useDeliveryNoteSettings: () => ({ isPending: false, data: { enabled: h.enabled, signatureBlocks: h.blocks } }) }));
 vi.mock('@/src/hooks/useOrgName', () => ({ useOrgName: () => 'Acme' }));
-vi.mock('@/src/hooks/useStockTransfers', () => ({ useStockTransfer: () => ({ isPending: false, isError: false, data: { id: 't1', number: 'TST-1', fromWarehouseId: 'w1', toWarehouseId: 'w2', note: null, referenceLabel: 'SK-014 · Pipe move order', sentAt: '2026-11-20T08:00:00Z', lines: [{ id: 'l1', lineNo: 1, itemId: 'i1', qtySent: '10' }] }, refetch: vi.fn() }) }));
+vi.mock('@/src/hooks/useStockTransfers', () => ({ useStockTransfer: () => ({ isPending: false, isError: false, data: { id: 't1', number: 'TST-1', fromWarehouseId: 'w1', toWarehouseId: 'w2', note: null, referenceLabel: 'SK-014 · Pipe move order', workOrderId: 'wo1', workOrderLabel: 'WO-014 · Tower base', materialRequestId: 'mr1', sentAt: '2026-11-20T08:00:00Z', lines: [{ id: 'l1', lineNo: 1, itemId: 'i1', qtySent: '10' }] }, refetch: vi.fn() }) }));
 vi.mock('@/src/hooks/useStock', () => ({
   useStockItems: () => { throw new Error('the whole catalogue must not be read'); },
   useStockItemsByIds: (ids: string[]) => { h.itemIdsAsked.push(ids); return { isError: h.error, isLoading: false, refetch: h.retry, data: [{ id: 'i1', code: 'PIPE', name: 'Pipe', unit_id: 'u1' }] }; }, useStockUnits: () => ({ isError: h.error, refetch: h.retry, data: [{ id: 'u1', code: 'm' }] }),
@@ -37,6 +37,13 @@ describe('StockTransferPrint (#1122 item 7)', () => {
     expect(screen.getByText('Received by')).toBeInTheDocument();
     // Only the transfer's own item is asked for, never the catalogue.
     expect(h.itemIdsAsked.at(-1)).toEqual(['i1']);
+  });
+  it('#3866 prints the work order, and the fixed line for a request the reader may not see', () => {
+    h.enabled = true;
+    renderPage();
+    expect(screen.getByText('WO-014 · Tower base')).toBeInTheDocument();
+    expect(screen.getByText('Material request')).toBeInTheDocument();
+    expect(screen.getByText('Not visible to your role')).toBeInTheDocument();
   });
   it('AC-TR-010 shows a renamed term in the title and a renamed role on the signature line', () => {
     h.enabled = true;

@@ -28,6 +28,7 @@
 
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import { assertLocalBenchUrl } from './_benchGuard';
+import { captureErpLink, restoreErpLink, type ErpLinkState } from './_erpLinkState';
 
 const ERPNEXT_SITE_URL = process.env.ERPNEXT_SITE_URL ?? 'http://host.docker.internal:8080';
 const ORG_ID = process.env.E2E_ORG_ID ?? '00000000-0000-0000-0000-000000000001';
@@ -42,6 +43,8 @@ export interface SARSeed {
   siRecordId: string;
   ipRecordId: string;
   procurementId?: string; // not used in SAR but kept for possible cross-domain cases
+  /** The org's ERP link before the seed; cleanupSAR puts it back. */
+  priorLink?: ErpLinkState;
 }
 
 const BINDING_CONFIG = {
@@ -86,6 +89,7 @@ export async function seedSAR(admin: SupabaseClient, suffix: string): Promise<SA
   // refuse before the seed touches anything — including the best-effort Customer POST below, whose
   // catch would otherwise swallow the refusal as "the bench may already have the fixture".
   assertLocalBenchUrl(ERPNEXT_SITE_URL);
+  const priorLink = await captureErpLink(admin);
   const companyId = crypto.randomUUID();
   const projectId = crypto.randomUUID();
   const siRecordId = crypto.randomUUID();
@@ -198,26 +202,11 @@ export async function seedSAR(admin: SupabaseClient, suffix: string): Promise<SA
     );
   if (flipErr) throw new Error(`seed external_domain_ownership failed: ${flipErr.message}`);
 
-  return { companyId, projectId, siRecordId, ipRecordId };
+  return { companyId, projectId, siRecordId, ipRecordId, priorLink };
 }
 
-/** Cleanup the SAR seed: un-flip revenue + delete binding + mirror rows + refs + companies + project. */
+/** Cleanup the SAR seed: put the org's ERP link back as the seed found it + delete mirror rows + refs + companies + project. */
 export async function cleanupSAR(admin: SupabaseClient, seeded: SARSeed): Promise<void> {
-  // Un-flip: delete the revenue ownership row (the "un-flip note" per plan)
-  await admin
-    .from('external_domain_ownership')
-    .delete()
-    .eq('org_id', ORG_ID)
-    .eq('external_tier', 'erpnext')
-    .eq('domain', 'revenue');
-
-  // Delete the binding (created/updated by seed)
-  await admin
-    .from('external_org_bindings')
-    .delete()
-    .eq('org_id', ORG_ID)
-    .eq('external_tier', 'erpnext');
-
   // Mirror tables (sales_invoices / incoming_payments) — delete by the procurement/case id is not
   // applicable for SAR (no procurement_id). Delete by the known record ids.
   await admin.from('sales_invoices').delete().eq('id', seeded.siRecordId);
@@ -276,6 +265,9 @@ export async function cleanupSAR(admin: SupabaseClient, seeded: SARSeed): Promis
   // Companies + Project
   await admin.from('companies').delete().eq('id', seeded.companyId);
   await admin.from('projects').delete().eq('id', seeded.projectId);
+
+  // The link the org had before the seed (binding, domain ownership, currency), not an empty one.
+  if (seeded.priorLink) await restoreErpLink(admin, seeded.priorLink);
 }
 
 /** Dispatch a create command for the revenue domain. */

@@ -11,6 +11,8 @@ import { Icon, type IconName } from '@/src/components/blocks/Icon';
 import { KPIRow, KPITile, type KPITone } from '@/src/components/blocks/figures';
 import { useIsDesktop } from '@/src/hooks/useIsDesktop';
 import { ListState } from '@/src/components/blocks/ListState';
+import { Tooltip } from '@/src/components/blocks/Tooltip';
+import { ExportButton } from '@/src/components/export/ExportButton';
 import { PageHeader } from '@/src/components/templates/PageHeader';
 import { DashboardPage, DashboardPair } from '@/src/components/templates/DashboardPage';
 import { ClaimsBoardLink } from '@/src/components/finance/ClaimsBoardLink';
@@ -51,6 +53,7 @@ import { ProjectHealthFrame } from './ProjectHealthFrame';
 import { SalesFunnel } from './SalesFunnel';
 import { PHONE_TABLE_HOLD } from './phoneTableHold';
 import { useSupplierUnpaid } from './financeData';
+import { budgetReviewColumns } from './budgetReviewColumns';
 import { ApprovalItems } from './ApprovalItems';
 import { scopeLabelText } from '@/src/lib/approvals/waitingKinds';
 import { FindingLine, PipelineCurrencyReport, UncheckedReport } from './FindingLine';
@@ -59,6 +62,7 @@ import { healthOrder, overBudget, overdueTaskCount } from './homeHealth';
 import { WorkOrdersTile } from '@/src/components/dashboard/WorkOrdersTile';
 import { WorkInHandSummary } from '@/src/components/workInHand/WorkInHandSummary';
 import { useAfterFirstData } from '@/src/components/shell/afterFirstDataContext';
+import { firstContentState } from '@/src/components/shell/firstContentState';
 
 // #3526: the data-grid tables are their own chunks. The overdue card and the portfolio load as they near the screen; the
 // wide project table loads beside the first reads, and a phone (which shows the card list) never loads it.
@@ -124,7 +128,8 @@ export function CompanyDashboard({ role }: { role: Extract<Role, 'Executive' | '
   // First show the dashboard, then reuse the waiting snapshot's facts in the later figures.
   const firstDashboard = useDashboard();
   // The shell gate is sticky across navigation, so also wait for this Home's own first read.
-  const needsEnabled = afterFirstData && !firstDashboard.isPending;
+  // Once that read has answered or failed, a Retry of it must not switch the other reads off and on again (#3630).
+  const needsEnabled = afterFirstData && (firstDashboard.isFetched || !firstDashboard.isPending);
   const needs = useNeedsYou(role, needsEnabled);
   // Each section enables the reads its own figures need when it comes near (the portfolio's contract value and billed come from the pack).
   const figures = useCompanyFigures(periodState.period, { figures: near(bandNear || billingNear || portfolioNear), trend: near(billingNear), sales: near(salesNear) }, needs.sourceRead, firstDashboard);
@@ -152,7 +157,8 @@ export function CompanyDashboard({ role }: { role: Extract<Role, 'Executive' | '
   const budgetReview = needs.sourceRead ? needs.sourceRead<BudgetReviewRow[]>('budgetReview') : standaloneBudgetReview;
   const orgCurrency = useOrgCurrency();
   const data = figures.dashboard;
-  const firstContentState = figures.dashboardPending ? 'pending' : figures.dashboardError ? 'error' : 'ready';
+  // A failed summary carries no marker, so the page's other reads start on the settle rule instead of waiting for good (#3630).
+  const firstContent = firstContentState({ isPending: figures.dashboardPending, isError: figures.dashboardError });
   // Finance's billing chart grows to the ageing list beside it on a wide screen; on a phone it is the usual chart height.
   const wide = useIsDesktop(900);
   const atLeast1100 = useIsDesktop(1100);
@@ -326,10 +332,17 @@ export function CompanyDashboard({ role }: { role: Extract<Role, 'Executive' | '
 
   const linkClass = 'hit-target inline-flex items-center gap-1 text-control font-medium text-primary-text hover:underline pointer-coarse:min-h-11 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring';
   const cardLink = (to: string, label: string) => <Link to={to} className={linkClass}><span>{label}</span><Icon name="chev" className="size-4" /></Link>;
+  // The header's Export and Finance's Budget review card save the same rows.
+  const activeStatuses = new Set<string>(ACTIVE_PROJECT_STATUSES);
+  const budgetRows = (budgetReview.data ?? []).filter((row) => activeStatuses.has(row.status)).slice(0, 5);
+  const refreshLabel = t('dashboard:hub.company.refresh', 'Refresh dashboard');
   const refreshAction = (
     <div className="flex flex-wrap items-end gap-2">
       <PeriodPicker period={periodState.period} selectPeriod={periodState.selectPeriod} setCustomMonth={periodState.setCustomMonth} compact />
-      <Button variant="outline" size="sm" onClick={refresh} aria-label={t('dashboard:hub.company.refresh', 'Refresh dashboard')}><Icon name="refresh" /><span className="hidden sm:inline">{t('dashboard:hub.company.refresh', 'Refresh')}</span></Button>
+      {!budgetReview.isPending && !budgetReview.isError && budgetRows.length > 0 && (
+        <ExportButton size="sm" rows={budgetRows} columns={budgetReviewColumns(budgetRows, t)} entity={t('dashboard:hub.company.budgetReview', 'Budget review')} label={<span className="max-sm:sr-only">{t('dashboard:hub.company.export', 'Export')}</span>} />
+      )}
+      <Tooltip content={refreshLabel} className="w-auto"><Button variant="ghost" iconOnly onClick={refresh} aria-label={refreshLabel}><Icon name="refresh" className={refreshing ? 'animate-spin motion-reduce:animate-none' : undefined} /></Button></Tooltip>
       {refreshing && <span role="status" aria-live="polite" className="text-control text-muted-foreground">{loadingCopy().updating}</span>}
     </div>
   );
@@ -406,8 +419,6 @@ export function CompanyDashboard({ role }: { role: Extract<Role, 'Executive' | '
 
   // Finance: who owes us, worst first (the full list is Receivables).
   const overdueRows = financePosition.position.overdue.slice(0, 5);
-  const activeStatuses = new Set<string>(ACTIVE_PROJECT_STATUSES);
-  const budgetRows = (budgetReview.data ?? []).filter((row) => activeStatuses.has(row.status)).slice(0, 5);
   const budgetByProject = new Map((budgetReview.data ?? []).map((row) => [row.id, row]));
   const portfolioRows = portfolioProjects.map((project) => {
     const budget = budgetByProject.get(project.id);
@@ -529,9 +540,11 @@ export function CompanyDashboard({ role }: { role: Extract<Role, 'Executive' | '
     // 900px and wider: Project health is the work queue, one table across the page. A phone keeps the list.
     const positionLabel = groupLabel('position', t('home.groupPosition', 'Position · {{period}}', { period: periodLabel }), true);
     const healthLoading = <ListState variant="loading" shape="rows" rows={5} section={t('home.projectHealth', 'Project health')} waiting={dashboardWaiting} readKey={dashboardReadKey} />;
-    // The failed state keeps a typed 480px floor: it has no loading state to copy.
-    const healthState = !afterFirstData || projectsPending ? healthLoading
-      : projectsError ? <ListState variant="error" section={t('home.projectHealth', 'Project health')} holdClass="min-h-[480px]" retrying={dashboardHold.retrying} onRetry={figures.dashboardRetry} quiet /> : undefined;
+    // The failed state keeps a typed 480px floor beside a loaded queue: it has no loading state to copy. When the queue
+    // failed too, both cards are short and end together (#2431). A failed first read never opens the page gate, so the failure is asked first.
+    const queueFailed = needs.approvalsError || needs.isError;
+    const healthState = projectsError ? <ListState variant="error" section={t('home.projectHealth', 'Project health')} holdClass={queueFailed ? undefined : 'min-h-[480px]'} retrying={dashboardHold.retrying} onRetry={figures.dashboardRetry} quiet />
+      : !afterFirstData || projectsPending ? healthLoading : undefined;
     // Director: the table sits in two thirds of the page, so the contract column shows only where it fits (1440px and wider, or below 1100px).
     const healthClass = 'min-w-0 max-sm:order-[-1]';
     const healthCard = wide
@@ -572,7 +585,7 @@ export function CompanyDashboard({ role }: { role: Extract<Role, 'Executive' | '
         <CardHead level={2} shortTitle actions={billingActions}>{t('home.billing', 'Billing')}</CardHead>
         {/* The main block is 8 columns: the chart takes the card's width, with what is left to bill under it. */}
         <CardPad data-testid="billing-body" className={cn('grid gap-y-5', !finance && 'min-[1100px]:grid-cols-[minmax(0,2fr)_minmax(0,1fr)] min-[1100px]:gap-x-6')}>
-          <InvoicedCollectedCard className={cn('min-w-0', !finance && 'min-[1100px]:h-full')} fill={!finance} embedded chartHeight={188} months={figures.trendInvoicedByMonth} periodMonths={trendMonths} collectedByMonth={figures.collectedByMonth} collectedUnsynced={collectedUnsynced} pending={figures.trendPending || figures.collectedPending} error={figures.trendError} retry={figures.trendRetry} currency={orgCurrency} />
+          <InvoicedCollectedCard className={cn('min-w-0', !finance && 'min-[1100px]:h-full')} fill={!finance} embedded chartHeight={188} months={figures.trendInvoicedByMonth} periodMonths={trendMonths} collectedByMonth={figures.collectedByMonth} collectedUnsynced={collectedUnsynced} pending={figures.trendPending || figures.collectedPending} error={figures.trendError} retry={figures.trendRetry} collectedError={figures.figureStatus('collected').error} collectedRetry={figures.figureStatus('collected').retry} currency={orgCurrency} />
           <div className="flex min-w-0 flex-col gap-5">
             <LeftToBillSection limit={finance ? 3 : 5} currency={orgCurrency} rows={figures.leftToBillByProject} pending={figures.figureStatus('left-to-bill').pending} error={figures.figureStatus('left-to-bill').error} retry={retryOwed} />
             {/* Finance: what clients owe, by how long it has been due, under what is left to bill. */}
@@ -609,7 +622,7 @@ export function CompanyDashboard({ role }: { role: Extract<Role, 'Executive' | '
       <FigureScope>
         <UncheckedReport count={unchecked} />
         {!finance && <PipelineCurrencyReport mixed={pipelineMixed} margin={marginMismatch} />}
-        <div data-company-role={role} data-home-layout="overview" data-first-content={firstContentState}>
+        <div data-company-role={role} data-home-layout="overview" data-first-content={firstContent}>
           {/* Every card ends at its own content in every state: a column may end higher than its neighbour, never a blank band inside a card. */}
           {/* Hub order (epic-ux-hub-order): the figures, project health beside what waits on you, the cards, then the list links. */}
           <DashboardPage
@@ -630,7 +643,7 @@ export function CompanyDashboard({ role }: { role: Extract<Role, 'Executive' | '
             {/* The figure tiles first, then Project health (two thirds) beside Waits on you (one third). */}
             <div key="chips" data-testid="finding-chips" className="min-[640px]:-mb-1 min-[640px]:-mt-2.5">{findingStrip}</div>
             <div ref={bandRef}>{positionLabel}{tilesRow(bandTiles)}</div>
-            <div key="main" data-testid="health-waits-row" className="grid min-w-0 items-start gap-[var(--space-panel-gap)] max-[1099px]:contents min-[1100px]:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
+            <div key="main" data-testid="health-waits-row" className={cn('grid min-w-0 gap-[var(--space-panel-gap)] max-[1099px]:contents min-[1100px]:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]', projectsError && queueFailed ? 'items-stretch min-[1100px]:[&>[data-testid=waits-slot]>*]:h-full' : 'items-start')}>
               {healthCard}
               <div data-testid="waits-slot" className="min-w-0 max-sm:order-[-3]">{waits}</div>
             </div>
@@ -659,7 +672,7 @@ export function CompanyDashboard({ role }: { role: Extract<Role, 'Executive' | '
     <FigureScope>
       <UncheckedReport count={unchecked} />
         {!finance && <PipelineCurrencyReport mixed={pipelineMixed} margin={marginMismatch} />}
-      <div className="space-y-[var(--space-panel-gap)]" data-company-role={role} data-home-layout="focused" data-first-content={firstContentState}>
+      <div className="space-y-[var(--space-panel-gap)]" data-company-role={role} data-home-layout="focused" data-first-content={firstContent}>
         {/* Hub order here too: what waits, what is off track, the figures and cards, then the list links. */}
         <DashboardPage header={header} figuresLabel={t('dashboard:hub.company.keyFigures', 'Company figures')} tiles={[]}>
         {waitsEl}

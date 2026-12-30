@@ -39,4 +39,16 @@ describe('MilestoneGroupedList on a phone', () => {
     expect(within(row).getByRole('checkbox', { name: 'Select task Check the drawings' })).toBeInTheDocument();
     expect(within(row).getByRole('button', { name: 'Row actions' })).toBeInTheDocument();
   });
+
+  it('#1574: shows the percent as a bar and the plan against now, with the gap in days', () => {
+    vi.stubGlobal('matchMedia', (query: string) => ({ matches: true, media: query, addEventListener: vi.fn(), removeEventListener: vi.fn() }));
+    const y = new Date().getFullYear();
+    const planned = { ...task, status: 'In Progress', percent_complete: 20, start_date: `${y}-03-29`, end_date: `${y}-04-09`, baseline_start: `${y}-03-22`, baseline_end: `${y}-04-02` } as TaskWithRefs;
+    render(<MilestoneGroupedList milestones={[]} tasks={[planned]} sourceTasks={[planned]} today={`${y}-03-30`} buildColumns={() => columns as never} canCreate
+      rowMenu={() => []} hashTaskId={null} selection={{ selectedIds: new Set(), onChange: vi.fn() }} onAddTask={vi.fn()} onActivate={vi.fn()} />);
+    const row = screen.getByText('Check the drawings').closest('tr')!;
+    expect(within(row).getByRole('progressbar', { name: 'Complete' })).toHaveAttribute('aria-valuenow', '20');
+    expect(row).toHaveTextContent('Plan 22 Mar – 2 Apr · Now 29 Mar – 9 Apr');
+    expect(within(row).getByTestId('variance-label')).toHaveTextContent('+7 d');
+  });
 });

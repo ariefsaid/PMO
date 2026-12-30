@@ -27,7 +27,7 @@ test('AC-S20-ENTRY: opening Projects starts no work-order or billing module down
     const firstContent = await page.evaluate(() => performance.timeOrigin + (window as typeof window & {
       __sw: { firstViewport: number };
     }).__sw.firstViewport);
-    const unrelated = /\/(?:src\/lib\/(?:repositories|db)\/|assets\/)(?:workOrders|workOrderBilling|billingStages|progressBilling)[.-]/;
+    const unrelated = /\/(?:src\/lib\/(?:repositories|db)\/|assets\/)(?:workOrders|workOrderBilling|workOrderBillingSteps|billing(?:Overview|Plan|Reconciliation|Stages|Steps)|claimBilling|progressBilling)[.-]/;
     expect(downloads.filter((request) => unrelated.test(request.url) && request.started <= firstContent)).toEqual([]);
   } finally { await context.close(); }
 });

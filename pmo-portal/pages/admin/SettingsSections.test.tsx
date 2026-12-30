@@ -60,7 +60,7 @@ vi.mock('./WorkOrderLists', () => ({ default: () => <p>WorkOrderLists</p> }));
 
 import AccountingPanel from './panels/Accounting';
 import ProjectsPanel from './panels/Projects';
-import { settingsGroupForHash } from './settingsGroups';
+import { settingsGroupForHash } from '@/src/lib/admin/settingsGroups';
 import { AdministrationNavigation } from '../Administration';
 import { ORG_SETTINGS } from '@/src/lib/orgSettingsCatalogue';
 

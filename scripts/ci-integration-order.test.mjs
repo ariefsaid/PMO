@@ -24,6 +24,31 @@ test('repository script tests run after npm ci installs their dependencies', () 
   assert.ok(tests > install, 'repository script tests that spawn checked-in CLIs must run after npm ci');
 });
 
+test('a pull request to dev must name its tickets, in the checks job (#2963)', () => {
+  const checks = workflow.slice(workflow.indexOf('\n  checks:'), workflow.indexOf('\n  deno:'));
+  const at = checks.indexOf('- name: Pull request names its tickets');
+  assert.notEqual(at, -1, 'the checks job must run the ticket check');
+  const step = checks.slice(at, checks.indexOf('\n      - ', at));
+  // Only a pull request to dev. An earlier red does not hide it.
+  assert.ok(step.includes("if: ${{ !cancelled() && github.event_name == 'pull_request' && github.base_ref == 'dev' }}"));
+  assert.match(step, /^ {8}working-directory: \.$/m);
+  assert.match(step, /^ {10}GH_TOKEN: \$\{\{ github\.token \}\}$/m, 'gh needs the token of the run');
+  assert.match(step, /^ {10}PR_NUMBER: \$\{\{ github\.event\.pull_request\.number \}\}$/m);
+  assert.match(step, /^ {8}run: node scripts\/check-pr-tickets\.mjs "\$PR_NUMBER"$/m);
+  assert.doesNotMatch(step, /continue-on-error/, 'a missing line must fail the job');
+  // The install step has no condition of its own: a red before it would skip every later check.
+  assert.ok(at > checks.indexOf('id: deps'), 'the ticket check must come after npm ci');
+});
+
+test('the release steps list the shipped tickets after the tag, and close them last (#2963)', () => {
+  const doc = readFileSync(new URL('../docs/environments.md', import.meta.url), 'utf8');
+  const steps = doc.slice(doc.indexOf('# 0. RELEASE:'), doc.indexOf('```', doc.indexOf('# 0. RELEASE:')));
+  const tag = steps.indexOf('git tag -a vX.Y.Z');
+  const list = steps.search(/^node scripts\/shipped-open-tickets\.mjs \S+ vX\.Y\.Z +#/m);
+  const close = steps.search(/^node scripts\/shipped-open-tickets\.mjs \S+ vX\.Y\.Z --close/m);
+  assert.ok(tag !== -1 && list > tag && close > list);
+});
+
 test('every scripts/*.test.mjs file is assigned to a CI test step', () => {
   const scriptTests = readdirSync(new URL('../scripts/', import.meta.url))
     .filter((file) => file.endsWith('.test.mjs'));
@@ -447,7 +472,7 @@ test('non-browser repo guards run in CI verify early', async () => {
     assert.equal(r.status, 0, r.stderr);
     return JSON.parse(r.stdout).include;
   };
-  const fullJson = workflow.match(/json='(\{"unit":"full","pgtap":true,"deno":true,"releaseLight":false,"reason":"not a PR to dev[^']*)'/);
+  const fullJson = workflow.match(/everything='(\{"unit":"full","pgtap":true,"deno":true,"releaseLight":false,"reason":"not a PR to dev[^']*)'/);
   assert.ok(fullJson, 'workflow must keep the everything-runs json for non-PR events');
   const { scope: scopeOf, SHARD_FILE_THRESHOLD } = await import('./ci-test-scope.mjs');
   const files = (n) => Array.from({ length: n }, (_, i) => ({ status: 'M', path: `pmo-portal/src/lib/f${i}.ts` }));
@@ -477,14 +502,22 @@ test('non-browser repo guards run in CI verify early', async () => {
   assert.match(unitJob, /timeout-minutes: 40/, 'unit job must have a timeout (#1528)');
 });
 
-test('AC-CI-002/003/004: scope narrows only a PR to dev; dev pushes run everything', () => {
-  // Everything but a PR to dev is forced to full — in the workflow, not in the script.
+test('AC-CI-002/003/004: scope narrows a PR to dev and a merge to dev; every other event runs everything', () => {
+  // Everything but a PR to dev or a push to dev is forced to full — in the workflow, not in the script.
   assert.match(workflow, /if \[ "\$EVENT" = pull_request \] && \[ "\$BASE_REF" = dev \]; then/);
   assert.match(workflow, /"unit":"full","pgtap":true,"deno":true/);
   assert.match(workflow, /\n {4}branches: \[main, dev\]\n/, 'push CI covers dev');
   const pgtap = workflow.slice(workflow.indexOf('\n  pgtap:'), workflow.indexOf('\n  browser-chromium:'));
   assert.match(pgtap, /needs\.scope\.outputs\.pgtap == 'true'/);
-  assert.match(pgtap, /github\.event_name == 'push' && github\.ref == 'refs\/heads\/dev'/, 'pgTAP is part of the full run on push to dev');
+  assert.match(pgtap, /github\.event_name == 'push' && github\.ref == 'refs\/heads\/dev' && needs\.scope\.outputs\.pgtap == 'true'/, 'a merge to dev runs pgTAP when scope asks for it');
+  // #3252: a merge repeats nothing its PR passed on the same tree, never under main's required name.
+  assert.match(workflow, /elif \[ "\$EVENT" = push \] && \[ "\$REF" = refs\/heads\/dev \]; then[\s\S]*?ci-tree-proof\.mjs dev-push --before "\$BEFORE"[\s\S]*?json=\$everything/);
+  assert.match(workflow, /\n {4}name: \$\{\{ github\.event_name == 'push' && needs\.scope\.outputs\.narrowed == 'true' && 'verify \(narrowed merge\)' \|\| 'verify' \}\}\n/);
+  assert.match(workflow, /name: pr-tree-\$\{\{ steps\.reuse\.outputs\.tree \}\}/);
+  for (const job of ['unit', 'script-proofs', 'checks']) {
+    const at = workflow.indexOf(`\n  ${job}:\n`);
+    assert.match(workflow.slice(at, workflow.indexOf('\n    steps:', at)), /needs\.scope\.outputs\.pr_tested != 'true'/, `${job} must not repeat what the PR passed`);
+  }
   const checksJob = workflow.slice(workflow.indexOf('\n  script-proofs:'), workflow.indexOf('\n  deno:'));
   assert.match(checksJob, /node scripts\/ci-test-scope\.mjs --self-test/);
 
@@ -508,7 +541,7 @@ test('a dispatched e2e run skips verify and pgTAP unless full_main_set; PR-to-ma
   const verifyJob = workflow.slice(workflow.indexOf('\n  verify:'), workflow.indexOf('\n  pgtap:'));
   assert.match(verifyJob, /\n {4}if: \$\{\{ !cancelled\(\) && \(github\.event_name != 'workflow_dispatch' \|\| inputs\.full_main_set \|\| github\.ref == 'refs\/heads\/dev' \|\| github\.ref == 'refs\/heads\/main'\) \}\}\n/);
   const unitJob = workflow.slice(workflow.indexOf('\n  unit:'), workflow.indexOf('\n  script-proofs:'));
-  assert.match(unitJob, /\n {4}if: \$\{\{ \(github\.event_name != 'workflow_dispatch' \|\| inputs\.full_main_set\) && needs\.scope\.outputs\.release_light != 'true' && needs\.scope\.outputs\.reuse_unit != 'true' \}\}\n/);
+  assert.match(unitJob, /\n {4}if: \$\{\{ \(github\.event_name != 'workflow_dispatch' \|\| inputs\.full_main_set\) && needs\.scope\.outputs\.release_light != 'true' && needs\.scope\.outputs\.pr_tested != 'true' && needs\.scope\.outputs\.reuse_unit != 'true' \}\}\n/);
   const integrationLanes = workflow.slice(workflow.indexOf('\n  integration-lanes:'), workflow.indexOf('\n  integration-full:'));
   // Skipped only on a dispatch (whose PR ran pgTAP, or a full dispatch running the sharded job), or
   // when this exact tree already passed the full sharded pgtap job (#3252 tree proof).
@@ -717,7 +750,7 @@ test('#3252 scope looks up only the lanes each event may reuse, and names every 
   const scope = workflow.slice(workflow.indexOf('\n  scope:'), workflow.indexOf('\n  unit:'));
   assert.match(scope, /permissions:\n {6}contents: read\n {6}actions: read\n/);
   const at = scope.indexOf('- id: reuse');
-  const body = scope.slice(scope.indexOf('run: |', at) + 6).replace(/^ {10}/gm, '');
+  const body = scope.slice(scope.indexOf('run: |', at) + 6).split(/\n {6}(?:-|#) /)[0].replace(/^ {10}/gm, '');
   const outFile = path.join(mkdtempSync(path.join(tmpdir(), 'reuse-')), 'out');
   const run = (env, found) => {
     writeFileSync(outFile, '');

@@ -41,8 +41,8 @@ review list of everyone's weeks. Finance does not use timesheets.
 
 ## What the result looks like
 
-- A banner says **Timesheet approved** ("[name]'s week approved") and the next week opens. The
-  week shows **Approved** on the person's Timesheets page and leaves your queue.
+- A banner says **Timesheet approved** ("[name]'s week approved") and offers **Open next** for the next week.
+  The week shows **Approved** on the person's Timesheets page and leaves your queue.
 - A returned week shows **Returned** to the person, with who returned it, when, and your reason in
   a banner above their week grid, and **Revise this week** to fix and resubmit. It leaves your
   queue until they send it again.
@@ -122,8 +122,8 @@ lembar waktu.
 
 ## Hasilnya seperti apa
 
-- Sebuah spanduk berbunyi **Lembar waktu disetujui** ("Minggu [nama] disetujui") dan pekan
-  berikutnya terbuka. Pekan berstatus **Disetujui** di halaman Lembar waktu orang itu dan keluar
+- Sebuah spanduk berbunyi **Lembar waktu disetujui** ("Minggu [nama] disetujui") dan
+  menawarkan **Buka berikutnya** untuk pekan berikutnya. Pekan berstatus **Disetujui** di halaman Lembar waktu orang itu dan keluar
   dari antrean Anda.
 - Pekan yang dikembalikan berstatus **Dikembalikan** bagi orang itu, dengan siapa yang
   mengembalikan, kapan, dan alasan Anda dalam spanduk di atas kisi pekannya, serta **Revisi minggu

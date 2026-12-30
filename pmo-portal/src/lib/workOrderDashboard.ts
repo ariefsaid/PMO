@@ -18,7 +18,12 @@ export interface DashboardWorkOrder {
   status: WorkOrderStatus;
   project_id: string;
   project_name: string | null;
+  /** Absent on a project's Orders tab: its table read has no start date, the order list beside it does. */
+  start_date?: string | null;
   end_date: string | null;
+  /** The order's own value, for a reader without the billing read. A project's Orders tab takes it from the order list. */
+  order_value?: number | null;
+  currency?: string;
 }
 
 export interface DashboardItem extends ProgressItemInput { discipline_id: string | null }

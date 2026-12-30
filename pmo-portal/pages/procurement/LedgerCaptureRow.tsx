@@ -38,18 +38,6 @@ import { useTranslation } from 'react-i18next';
 import type { TFunction } from 'i18next';
 import { safeTrack, trackJobStarted, trackJobStartedOnce, cancelJobStarted } from '@/src/lib/analytics';
 
-/** Human label for the capture type (shown in the dashed row label).
- *  GR/VI are NOT capturable here (handled by the action-zone forms — see
- *  nextExpectedType's M4 note), so they are absent from this ledger-only map. */
-const CAPTURE_LABELS: Record<RecordKind, string> = {
-  purchase_request: 'Purchase Request',
-  rfq: 'RFQ',
-  purchase_order: 'Purchase Order',
-  payment: 'Payment',
-  goods_receipt: 'Goods Receipt',
-  vendor_invoice: 'Supplier invoice',
-};
-
 // ---------------------------------------------------------------------------
 // Props
 // ---------------------------------------------------------------------------
@@ -67,6 +55,8 @@ export interface LedgerCaptureRowProps {
   onCreate: (kind: RecordKind, input: unknown) => Promise<unknown>;
   /** Invoice rows for the payment predecessor-FK dropdown ([PD-5]). */
   invoices?: ProcurementInvoiceRow[];
+  /** #3864: the purchase's payments, for the amount a picked bill starts at. */
+  payments?: readonly { invoice_id?: string | null; amount: number | string | null; status: string }[];
   /** Display-only case/project facts already loaded with the owning procurement. */
   invoiceIdentityContext?: VendorInvoiceContext;
   /** Whether the capture affordance is active. Derived from real JWT role. */
@@ -101,6 +91,9 @@ export interface LedgerCaptureRowProps {
   defaultAttribution?: CostAttribution;
   /** The org's purchase rules (read by the page). Unknown = nothing is held back; the server still enforces. */
   gates?: ProcurementGates;
+  /** #3864: a bill with no lines (or held) turns the payment-record button off; the note says why and offers the fix. */
+  payBlocked?: boolean;
+  payNote?: React.ReactNode;
 }
 
 function firstKindName(kind: RecordKind, t: TFunction): string {
@@ -129,6 +122,9 @@ export const LedgerCaptureRow: React.FC<LedgerCaptureRowProps> = ({
   existingTypes,
   onCreate,
   invoices = [],
+  payments,
+  payBlocked = false,
+  payNote,
   invoiceIdentityContext,
   canWrite,
   busy = false,
@@ -207,7 +203,7 @@ export const LedgerCaptureRow: React.FC<LedgerCaptureRowProps> = ({
   const label = nextKind === 'purchase_request' ? t('procurementLedger.types.purchaseRequest', 'Purchase Request')
     : nextKind === 'rfq' ? t('procurementLedger.types.rfq', 'RFQ')
       : nextKind === 'purchase_order' ? t('procurementLedger.types.purchaseOrder', 'Purchase Order')
-        : nextKind === 'payment' ? t('procurementLedger.types.payment', 'Payment') : CAPTURE_LABELS[nextKind];
+        : nextKind === 'payment' ? t('procurementLedger.types.payment', 'Payment') : firstKindName(nextKind, t);
   const paymentBlocked = nextKind === 'payment' && isApprover && !groupRefIsPmoAuthored();
   // ERP-owned: a payment must name a PMO bill, and an ERP-linked invoice is not one. With none to pay against, point at
   // the supported route instead of offering a form whose required bill selector is empty.
@@ -219,6 +215,7 @@ export const LedgerCaptureRow: React.FC<LedgerCaptureRowProps> = ({
         <RecordCaptureForm
           kind={nextKind}
           invoices={invoices}
+          payments={payments}
           invoiceIdentityContext={invoiceIdentityContext}
           vendorId={vendorId}
           itemsNet={itemsNet}
@@ -282,7 +279,7 @@ export const LedgerCaptureRow: React.FC<LedgerCaptureRowProps> = ({
             size="sm"
             data-testid="ledger-capture-open"
             onClick={() => setOpen(true)}
-            disabled={paymentBlocked}
+            disabled={paymentBlocked || (nextKind === 'payment' && payBlocked)}
             aria-describedby={paymentBlocked ? 'ledger-payment-sod-reason' : undefined}
             className="ml-auto"
           >
@@ -291,6 +288,7 @@ export const LedgerCaptureRow: React.FC<LedgerCaptureRowProps> = ({
               ? t('procurementRecord:action.addPaymentRecord', 'Add payment record')
               : t('procurementLedger.capture.action', 'Capture {{record}}', { record: label })}
           </Button>
+          {nextKind === 'payment' && payBlocked && payNote && <div className="basis-full">{payNote}</div>}
           {paymentBlocked && (
             <span id="ledger-payment-sod-reason" className="basis-full text-right text-sm text-muted-foreground">
               {t('procurementDetail.paymentApproverCannotPay', 'Separation of duties: the approver cannot pay their own procurement.')}

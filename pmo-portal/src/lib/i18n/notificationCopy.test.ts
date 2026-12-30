@@ -3,6 +3,7 @@ import i18next from 'i18next';
 import { orgTermsPlugin } from './index';
 import { setOrgTerms } from './orgTerms';
 import { resetActiveLocale, setActiveLocale } from '../locale/activeLocale';
+import { formatIsoDay } from '../format';
 import en from '../../../public/locales/en/notifications.json';
 import id from '../../../public/locales/id/notifications.json';
 import { notificationBody, notificationTitle } from './notificationCopy';
@@ -67,18 +68,44 @@ describe('notification wording', () => {
     expect(notificationBody(row, t)).toContain('Worker without login');
     expect(notificationBody(row, t)).toContain('memerlukan keputusan Anda');
   });
+  it.each([
+    ['id', 'id-ID', 'Izin kerja kedaluwarsa dalam 2 hari', 'Budi — Izin kerja kedaluwarsa pada'],
+    ['en', 'en-GB', 'Izin kerja expires in 2 days', 'Budi — Izin kerja expires'],
+  ])('#3850 an expiry warning has its title and its text in one language (%s)', async (lng, numberLocale, title, start) => {
+    setActiveLocale({ locale: lng, numberLocale, timezone: 'Asia/Jakarta' });
+    const inst = i18next.createInstance();
+    await inst.use(orgTermsPlugin).init({ lng, fallbackLng: 'en', ns: ['notifications'], defaultNS: 'notifications', interpolation: { escapeValue: false }, resources: { en: { notifications: en }, id: { notifications: id } } });
+    const t = inst.t.bind(inst);
+    const row = {
+      title: 'Izin kerja expires in 2 days', body: 'Budi — Izin kerja expires 3 Dec 2026.',
+      message_key: 'documentExpiryWarning', message_params: { subject: 'Budi', type: 'Izin kerja', expires_on: '2026-12-03' },
+    };
+    expect(notificationTitle(row, t)).toBe(title);
+    expect(notificationBody(row, t, lng)).toBe(`${start} ${formatIsoDay('2026-12-03')}.`);
+  });
+  it('#3850 an expiry warning stored before the template keeps its text', async () => {
+    const inst = i18next.createInstance();
+    await inst.use(orgTermsPlugin).init({ lng: 'id', fallbackLng: 'en', ns: ['notifications'], defaultNS: 'notifications', interpolation: { escapeValue: false }, resources: { en: { notifications: en }, id: { notifications: id } } });
+    const body = 'Budi — Izin kerja expires 3 Dec 2026.';
+    const title = 'Izin kerja expires in 2 days';
+    for (const old of [{ message_key: 'literal', message_params: { body } }, { message_key: null, message_params: null }]) {
+      expect(notificationBody({ title, body, ...old }, inst.t.bind(inst), 'id')).toBe(body);
+    }
+  });
 
   describe('fix-waiting item 4: titles the database writes reach the reader in their language', () => {
-    it('fix1122 renders the four migrated titles in both languages and keeps legacy and dynamic matches', async () => {
+    it('fix1122 renders the migrated titles in both languages and keeps legacy and dynamic matches', async () => {
       const expectedTitles: Record<string, Record<string, string>> = {
         en: {
           'A crew member reports absent today': 'A crew member reports absent today',
+          'A crew member withdrew an absence report for today': 'A crew member withdrew an absence report for today',
           'Your daily report was sent back': 'Your daily report was sent back',
           'Your material request was approved': 'Your material request was approved',
           'Your subcontract certificate was sent back': 'Your subcontract certificate was sent back',
         },
         id: {
           'A crew member reports absent today': 'Ada anggota kru yang melaporkan tidak hadir hari ini',
+          'A crew member withdrew an absence report for today': 'Ada anggota kru yang menarik laporan tidak hadir hari ini',
           'Your daily report was sent back': 'Laporan harian Anda dikembalikan',
           'Your material request was approved': 'Permintaan material Anda disetujui',
           'Your subcontract certificate was sent back': 'Sertifikat subkontraktor Anda dikembalikan',

@@ -29,6 +29,12 @@
     "DateField": {
       "kind": "date"
     },
+    "TimeField": {
+      "kind": "time"
+    },
+    "MonthField": {
+      "kind": "month"
+    },
     "ItemPicker": {
       "kind": "search-select",
       "entity": "item",
@@ -552,10 +558,12 @@
       "expect": {
         "owner": "RentalInvoiceCheck",
         "value": "asset || null",
-        "onChange": "(v) => { if (v && !jobStarted.current) { jobStarted.current = true; safeTrack(() => trackJobStarted('CF-EQ-3')); } clear(); setAsset(v ?? ''); }",
+        "onChange": "pick",
         "module": "equipment",
         "rentedOnly": true,
         "flow": [
+          "(id: string | null, machine: AssetChoice | null) => { if (id && !jobStarted.current) { jobStarted.current = true; safeTrack(() => trackJobStarted('CF-EQ-3')); } clear(); setAsset(id ?? ''); setChoice(machine); }",
+          "pick(m.id, m)",
           "check.mutateAsync({ assetId: asset, from, to, invoice: amount, reason: includeReason ? reason : undefined })"
         ]
       }
@@ -784,8 +792,9 @@
         ],
         "sourceCall": "const warehouses = useStockWarehouses(false);",
         "read": [
-          "useStockOnHandPage({ ...(warehouseId ? { warehouseId } : {}), ...(includeZero ? { includeZero: true } : {}), ...(committedSearch ? { search: committedSearch } : {}), ...(tag ? { tag } : {}), page: requestedPage, pageSize }, !inBrowser)",
-          "useStockOnHand({ ...(warehouseId ? { warehouseId } : {}), ...(includeZero || belowOnly ? { includeZero: true } : {}) }, inBrowser || (pagedData !== undefined && !onePage && awayOpen === true))"
+          "{ ...(warehouseId ? { warehouseId } : {}), ...(belowOnly ? { below: true } : includeZero ? { includeZero: true } : {}), ...(committedSearch ? { search: committedSearch } : {}), ...(tag ? { tag } : {}), ...(kind ? { kind } : {}) }",
+          "useStockOnHandPage({ ...filters, page: requestedPage, pageSize })",
+          "repositories.stock.reports.onHandPage({ ...filters, page: i + 1, pageSize: 200 })"
         ]
       }
     }

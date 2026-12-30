@@ -3,6 +3,7 @@
  * own row security. A record the caller cannot read says so and nothing else — no number, no status. A task the
  * system closed says why. Pure display: the data comes from `taskLinkedRecords` (one read per page).
  */
+import type { Translate } from '@/src/lib/i18n/translate';
 import React from 'react';
 import { Link } from 'react-router';
 import { useTranslation } from 'react-i18next';
@@ -22,16 +23,15 @@ const STATUS_RECORD: Record<RecordLinkType, StatusRecord | null> = {
   expiry_document: null,
 };
 
-type T = (key: string, defaultValue: string, opts?: Record<string, string>) => string;
 
 /** Static keys (one per member) so the i18n completeness gate sees every one. */
-const typeLabels = (t: T): Record<RecordLinkType, string> => ({
+const typeLabels = (t: Translate): Record<RecordLinkType, string> => ({
   procurement: t('linkedRecord.type.procurement', 'Purchase'),
   expense_claim: t('linkedRecord.type.expense_claim', 'Expense claim'),
   material_request: t('linkedRecord.type.material_request', 'Material request'),
   expiry_document: t('linkedRecord.type.expiry_document', 'Document'),
 });
-const typeLabelsLower = (t: T): Record<RecordLinkType, string> => ({
+const typeLabelsLower = (t: Translate): Record<RecordLinkType, string> => ({
   procurement: t('linkedRecord.typeLower.procurement', 'purchase'),
   expense_claim: t('linkedRecord.typeLower.expense_claim', 'expense claim'),
   material_request: t('linkedRecord.typeLower.material_request', 'material request'),
@@ -50,7 +50,7 @@ export const LinkedRecordLine: React.FC<LinkedRecordLineProps> = ({ task, linked
   const { t: tStatus } = useTranslation('status');
   const link = recordLinkOf(task);
   if (!link) return null;
-  const typeLabel = typeLabels(t as T)[link.type];
+  const typeLabel = typeLabels(t as Translate)[link.type];
   const reason = closedReasonOf({ closed_by_record_type: task.closed_by_record_type ?? null, closed_by_record_status: task.closed_by_record_status ?? null });
   const statusRecord = STATUS_RECORD[link.type];
 
@@ -80,7 +80,7 @@ export const LinkedRecordLine: React.FC<LinkedRecordLineProps> = ({ task, linked
       ) : reason && STATUS_RECORD[reason.type] ? (
         <span className="text-muted-foreground">
           {t('linkedRecord.closedBy', 'Closed automatically: the {{type}} is {{status}}.', {
-            type: typeLabelsLower(t as T)[reason.type],
+            type: typeLabelsLower(t as Translate)[reason.type],
             status: statusLabel(STATUS_RECORD[reason.type] as StatusRecord, reason.status, tStatus),
           })}
         </span>

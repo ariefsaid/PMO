@@ -1,5 +1,6 @@
 import React from 'react';
 import { useEffectiveRole } from './impersonation';
+import { useBuiltInRoleName } from '@/src/hooks/useOrgRoleNames';
 import { Icon } from '@/src/components/ui/icons';
 
 /**
@@ -12,7 +13,8 @@ import { Icon } from '@/src/components/ui/icons';
  * as `GateNotice variant="blocked"`), an `admin` (role-context) icon, no new hue.
  */
 export const ImpersonationBanner: React.FC = () => {
-  const { realRole, effectiveRole } = useEffectiveRole();
+  const { realRole, effectiveRole, effectiveJobRole } = useEffectiveRole();
+  const jobRoleName = useBuiltInRoleName();
 
   // Only diverges for an Admin who has selected a view-as role.
   if (!realRole || !effectiveRole || effectiveRole === realRole) return null;
@@ -26,7 +28,7 @@ export const ImpersonationBanner: React.FC = () => {
     >
       <Icon name="admin" />
       <span>
-        Viewing as <strong>{effectiveRole}</strong>. Writes run as your real role,{' '}
+        Viewing as <strong>{effectiveJobRole ? jobRoleName(effectiveJobRole) : effectiveRole}</strong>. Writes run as your real role,{' '}
         <strong>{realRole}</strong>.
       </span>
     </div>

@@ -42,7 +42,7 @@ export const WorkChipBody: React.FC<{ item: WorkItem; showWho?: boolean }> = ({ 
   const late = item.lateDays !== null ? t('item.late', { count: item.lateDays }) : null;
   const where = [item.kind === 'milestone' ? t('item.phase') : null, item.projectName].filter(Boolean).join(' · ');
   return (
-    <span className="flex min-w-0 flex-1 flex-col items-start text-left leading-snug">
+    <span data-work-item={item.id} className="flex min-w-0 flex-1 flex-col items-start text-left leading-snug">
       <span className={cn('block max-w-full font-medium wrap-anywhere group-data-[multi=true]/work-cell:truncate', item.done ? 'text-muted-foreground' : 'text-foreground')}>
         {item.done && <><span aria-hidden>✓ </span><span className="sr-only">{t('item.done')}</span></>}
         {item.name}
@@ -199,6 +199,7 @@ const AgendaRow: React.FC<{ row: Row; phone?: boolean; lateInSub?: boolean }> = 
     <button
       type="button"
       data-slot="work-agenda-row"
+      data-work-item={row.item.id}
       aria-label={[kind, row.occurrence.event.title].join(', ')}
       onClick={(event) => open(row.item, event.currentTarget)}
       className="flex min-h-14 w-full min-w-0 items-center gap-3 py-2 text-left outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring/50 max-sm:min-h-11"
@@ -291,12 +292,11 @@ const WeekStrip: React.FC<{ days: Date[]; marks: Set<string>; selected: string; 
 
 const PhoneAgenda: React.FC<{ rows: Row[] }> = ({ rows }) => {
   const { t } = useTranslation('calendar');
-  const { today } = useWork();
+  const { today, day: picked, pickDay, returnTo } = useWork();
   const { date } = useEventCalendarNavigation();
   const locale = getDateFnsLocale();
   const first = rows[0]?.iso;
   const defaultDay = today && today.slice(0, 7) === toIso(date).slice(0, 7) ? today : first ?? toIso(date);
-  const [picked, setPicked] = useState<string | null>(null);
   const selected = picked ?? defaultDay;
   const [showAllLate, setShowAllLate] = useState(false);
   const selectedDate = new Date(`${selected}T00:00:00`);
@@ -307,11 +307,11 @@ const PhoneAgenda: React.FC<{ rows: Row[] }> = ({ rows }) => {
   const lateKeys = new Set(late.map((row) => row.occurrence.key));
   const groups = new Map<string, Row[]>();
   rows.filter((row) => !lateKeys.has(row.occurrence.key) && row.iso >= selected).forEach((row) => groups.set(row.iso, [...(groups.get(row.iso) ?? []), row]));
-  const lateShown = showAllLate ? late : late.slice(0, 2);
+  const lateShown = showAllLate || late.slice(2).some((row) => row.item.id === returnTo) ? late : late.slice(0, 2);
   if (rows.length === 0) return <Empty />;
   return (
     <div data-slot="work-agenda-phone" className="pb-4 pt-4">
-      <WeekStrip days={stripDays} marks={marks} selected={selected} onSelect={setPicked} />
+      <WeekStrip days={stripDays} marks={marks} selected={selected} onSelect={(iso) => pickDay?.(iso)} />
       {late.length > 0 && (
         <section aria-label={t('phone.late')} className="mt-6">
           <GroupHead label={t('phone.late')} count={late.length} />
@@ -357,7 +357,7 @@ export const WorkAgendaView: React.FC = () => {
 /** The phone's month: marks on the days that hold something, the chosen day's items listed under it. */
 export const WorkPhoneMonthView: React.FC = () => {
   const { t } = useTranslation('calendar');
-  const { today } = useWork();
+  const { today, day: picked, pickDay } = useWork();
   const { visibleRange, activeRange } = useEventCalendarNavigation();
   const rows = useRows();
   const days = useMemo(() => {
@@ -367,7 +367,6 @@ export const WorkPhoneMonthView: React.FC = () => {
   }, [visibleRange]);
   const monthKey = toIso(activeRange.start).slice(0, 7);
   const defaultDay = today && today.slice(0, 7) === monthKey ? today : toIso(activeRange.start);
-  const [picked, setPicked] = useState<string | null>(null);
   const selected = picked && picked.slice(0, 7) === monthKey ? picked : defaultDay;
   const marks = new Set(rows.map((row) => row.iso));
   const list = rows.filter((row) => row.iso === selected);
@@ -390,7 +389,7 @@ export const WorkPhoneMonthView: React.FC = () => {
                 type="button"
                 aria-pressed={on}
                 aria-label={`${dayFullName(day)}${marks.has(iso) ? `, ${t('phone.dayHasItems')}` : ''}`}
-                onClick={() => setPicked(iso)}
+                onClick={() => pickDay?.(iso)}
                 className={cn('flex h-11 flex-col items-center justify-center rounded-lg text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring/50', outside && 'text-muted-foreground', on && 'bg-primary text-primary-foreground')}
               >
                 {day.getDate()}

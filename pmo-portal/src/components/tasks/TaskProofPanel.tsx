@@ -107,7 +107,7 @@ export const TaskProofPanel: React.FC<TaskProofPanelProps> = ({
           </Button>
         </div>
       )}
-      {message && <p role="alert" className="text-sm text-destructive">{message}</p>}
+      {message && <p role="alert" className="text-sm text-destructive-text">{message}</p>}
       {!done && canSetStatus && (
         <div className="flex flex-col gap-1">
           <Button type="button" size="sm" disabled={(proofRequired && missing) || add.isPending} aria-describedby={missing ? 'proof-why' : undefined}

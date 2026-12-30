@@ -4,6 +4,12 @@
  * caller passes today, so the figures are the same on every device.
  */
 
+/** The lines on one page of the per-item reconciliation. */
+export const RECONCILIATION_PAGE_SIZE = 50;
+
+/** The most claims the billing board shows; its read says when the database held more. */
+export const BOARD_LIMIT = 500;
+
 const DAY_MS = 86_400_000;
 
 function dayNumber(iso: string): number {

@@ -4,6 +4,7 @@ import { BillHoldNotice } from './BillHoldNotice';
 import { parseRefusal, useRefusalText } from '@/src/lib/refusals';
 import { useVendorInvoiceCapture } from './useVendorInvoiceCapture';
 import { PaymentCaptureFields } from './PaymentCaptureFields';
+import { billUnpaidWithTax } from '@/src/lib/procurement/procurementMoney';
 import { VendorInvoiceCaptureFields } from './VendorInvoiceCaptureFields';
 /**
  * RecordCaptureForm — inline per-phase capture form for the four new ERP-canonical
@@ -174,6 +175,8 @@ export interface RecordCaptureFormProps {
   busy?: boolean;
   /** Invoice rows for the Payment predecessor-FK dropdown ([PD-5]). */
   invoices?: ProcurementInvoiceRow[];
+  /** #3864: the purchase's payments, so a picked bill starts the payment amount at what it still owes with its tax. */
+  payments?: readonly { invoice_id?: string | null; amount: number | string | null; status: string }[];
   /** Display-only case/project facts already loaded with the owning procurement. */
   invoiceIdentityContext?: VendorInvoiceContext;
   /** Called when the form is dismissed (cancel). */
@@ -215,6 +218,7 @@ export const RecordCaptureForm: React.FC<RecordCaptureFormProps> = ({
   onCreate,
   busy = false,
   invoices = [],
+  payments,
   invoiceIdentityContext,
   onClose,
   onStage,
@@ -483,7 +487,7 @@ export const RecordCaptureForm: React.FC<RecordCaptureFormProps> = ({
           htmlFor={`${formId}-ref`}
           className="text-sm font-semibold text-muted-foreground"
         >
-          {cfg.refLabel} {kind !== 'payment' && <span className="font-normal">({t('procurementDetail.vendorInvoice.optional', 'optional')})</span>}
+          {cfg.refLabel} <span className="font-normal">({t('procurementDetail.vendorInvoice.optional', 'optional')})</span>
         </label>
         <Input
           id={`${formId}-ref`}
@@ -651,6 +655,10 @@ export const RecordCaptureForm: React.FC<RecordCaptureFormProps> = ({
           billError={billError}
           onSelect={(next) => { setInvoiceId(next); setBillError(undefined); }}
           onOutstandingAmount={(formatted) => { setAmountStr(formatted); setAmountError(undefined); }}
+          billUnpaid={payments ? (billId) => {
+            const bill = invoices.find((inv) => inv.id === billId);
+            return bill ? billUnpaidWithTax(bill, invoices, payments) : null;
+          } : undefined}
         />
       )}
 

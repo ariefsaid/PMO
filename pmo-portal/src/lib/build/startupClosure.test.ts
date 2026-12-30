@@ -48,6 +48,8 @@ describe('startup closure (static imports of startupApp.tsx)', () => {
   });
 
   it('does not grow past the measured module count (a7e: 279 modules; after this change 218)', () => {
-    expect(startup.length).toBeLessThanOrEqual(225);
+    // 226: `lib/readRepeatGuard.ts` (3.4 kB of source) watches every read, so it has to be there before the first one (#3314).
+    // 227: `auth/offlineFrame.ts` (5 kB of source) holds every save while there is no connection, so it wraps the first request (#3201).
+    expect(startup.length).toBeLessThanOrEqual(227);
   });
 });

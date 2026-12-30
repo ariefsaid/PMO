@@ -1,6 +1,6 @@
 import React from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { render, screen, within } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { createInstance } from 'i18next';
 import { I18nextProvider } from 'react-i18next';
@@ -129,6 +129,50 @@ describe('PoVariationsList', () => {
     await user.click(within(row).getByRole('button', { name: 'Save link' }));
     expect(h.mutations.linkVariation.mutateAsync).toHaveBeenCalledWith({
       variationId: 'var-1', workOrderId: null, reason: 'No matching client work order',
+    });
+  });
+
+  describe('#2081 the link row works from the keyboard', () => {
+    const openNotPassed = async () => {
+      renderList();
+      const row = within(await screen.findByTestId('po-variation-var-1'));
+      await pickOption(row.getByLabelText('Client work order'), /Not passed on/);
+      return row;
+    };
+
+    it('Enter in the reason saves the link once', async () => {
+      const user = userEvent.setup();
+      h.mutations.linkVariation.mutateAsync.mockReturnValueOnce(new Promise(() => {}));
+      const row = await openNotPassed();
+      await user.type(row.getByLabelText(/Reason not passed on/), 'No match{Enter}{Enter}');
+      expect(h.mutations.linkVariation.mutateAsync).toHaveBeenCalledExactlyOnceWith({ variationId: 'var-1', workOrderId: null, reason: 'No match' });
+    });
+
+    it('Esc puts the saved link back and keeps the focus in the row', async () => {
+      const user = userEvent.setup();
+      const row = await openNotPassed();
+      await user.type(row.getByLabelText(/Reason not passed on/), 'No match{Escape}');
+      expect(row.queryByLabelText(/Reason not passed on/)).toBeNull();
+      expect(h.mutations.linkVariation.mutateAsync).not.toHaveBeenCalled();
+      await waitFor(() => expect(row.getByLabelText('Client work order')).toHaveFocus());
+    });
+
+    it('a missing reason gets the focus and names its error until it is typed', async () => {
+      const user = userEvent.setup();
+      const row = await openNotPassed();
+      await user.click(row.getByRole('button', { name: 'Save link' }));
+      const reason = row.getByLabelText(/Reason not passed on/);
+      await waitFor(() => expect(reason).toHaveFocus());
+      expect(reason).toHaveAccessibleDescription('Give a reason this variation was not passed on.');
+      await user.type(reason, 'N');
+      expect(reason).not.toHaveAttribute('aria-invalid');
+    });
+
+    it.each([['en', 'Choose a work order first', 'Save link'], ['id', 'Pilih perintah kerja dulu', 'Simpan tautan']] as const)('the disabled Save link says what is missing (%s)', async (lng, reason, save) => {
+      renderList(lng);
+      const row = within(await screen.findByTestId('po-variation-var-1'));
+      expect(row.getByText(reason)).toBeVisible();
+      expect(row.getByRole('button', { name: save })).toHaveAccessibleDescription(reason);
     });
   });
 

@@ -34,7 +34,8 @@ import { useProofStatus, useStockTransfers, useTransferSettings } from '@/src/ho
 import { useStandardMatchCounts, useUsageStandards } from '@/src/hooks/useUsageStandards';
 import { useTimesheetReviewPage } from '@/src/hooks/useTimesheets';
 import { useUserViews } from '@/src/hooks/useUserViews';
-import { useMyTasks } from '@/src/hooks/useMyTasks';
+import { useMyTasksPage } from '@/src/hooks/useMyTasks';
+import { myTasksPageInput } from '@/src/lib/myTasksAddress';
 import { useImprestFloatPages } from '@/src/hooks/useImprest';
 import { useEquipmentAssetPages } from '@/src/hooks/useEquipment';
 import { monthOf } from '@/src/lib/journals/journalRange';
@@ -53,7 +54,8 @@ beforeEach(() => { calls.length = 0; setHidePricesActive(false); setPricesHidden
 
 const month = monthOf(orgDayNow());
 const LISTS: [string, () => void][] = [
-  ['/my-tasks', () => { useMyTasks(); }],
+  ['/my-tasks', () => { useMyTasksPage(myTasksPageInput(new URLSearchParams(), orgDayNow())); }],
+  ['/my-tasks?queue=completed&q=weld&page=2', () => { useMyTasksPage(myTasksPageInput(new URLSearchParams('queue=completed&q=weld&page=2'), orgDayNow())); }],
   ['/quantity-changes', () => { useQuantityChangeRequests({}, 0); }],
   ['/people', () => { usePeople('active'); }],
   ['/finance/billing-board', () => { useBillingBoard(null); }],

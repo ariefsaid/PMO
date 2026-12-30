@@ -6,11 +6,11 @@ import { rollupProject, type CostAmountLine, type PvaWorkOrder } from '@/src/lib
 /** #2733 AC-EBR-012 — the pack shows earned, billed, gap and margin on both bases from the project tab's own roll-up. */
 vi.unmock('@/pages/ManagementPackEarned'); // test/setup.ts stubs it for the pack suites
 vi.unmock('@/src/hooks/useManagementPackEarned');
-const h = vi.hoisted(() => ({ switchReads: 0, setting: { data: true } as Record<string, unknown>, earned: {} as Record<string, unknown>, roll: [] as unknown[], role: 'Finance' }));
+const h = vi.hoisted(() => ({ switchReads: 0, setting: { data: true } as Record<string, unknown>, read: {} as Record<string, unknown>, role: 'Finance' }));
 vi.mock('@/src/hooks/useOrgSwitch', () => ({ useOrgSwitch: () => { h.switchReads += 1; return h.setting; } }));
-vi.mock('@/src/hooks/useEarnedBilled', () => ({ usePackEarned: () => h.earned, usePackRollups: () => h.roll }));
-// The names come from the light picker read; the full project list is not read for this table.
-vi.mock('@/src/hooks/useProjects', () => ({ useProjectPickerOptions: () => ({ data: [{ id: 'p1', name: 'Harbour' }] }) }));
+vi.mock('@/src/hooks/useEarnedBilled', () => ({ usePackEarnedBilled: () => h.read }));
+// #3356: the names come with the figures; the table reads no project list.
+vi.mock('@/src/hooks/useProjects', () => ({ useProjectPickerOptions: () => { throw new Error('the project list is not read'); } }));
 vi.mock('@/src/auth/usePermission', async () => {
   const { can } = await import('@/src/auth/policy');
   return { usePermission: () => (action: never, entity: never) => can(action, entity, { realRole: h.role as never }) };
@@ -27,11 +27,11 @@ const cost: CostAmountLine = {
 const row = (extra: Record<string, unknown> = {}) =>
   ({ projectId: 'p1', currency: 'USD', earned: '100.00', unratedLines: 0, workOrders: 1, workOrdersWithoutProgress: 0, ...extra });
 
-function setData(rows: unknown[]) {
+function setData(rows: Array<{ projectId: string }>) {
   const rollup = rollupProject({ workOrders: [wo], lines: [cost], plans: [], split: null, restricted: false,
     projectRevenue: [{ currency: 'USD', work_revenue: '60.00', missing_work: 0 }] });
-  h.earned = { isPending: false, isError: false, refetch: vi.fn(), data: rows };
-  h.roll = rows.map(() => ({ isPending: false, isError: false, data: { workOrders: [wo], plans: [], split: null, rollup } }));
+  h.read = { isPending: false, isError: false, refetch: vi.fn(), data: { rows, names: { p1: 'Harbour' },
+    rollups: Object.fromEntries(rows.map((r) => [r.projectId, { workOrders: [wo], plans: [], split: null, rollup }])) } };
 }
 beforeEach(() => { h.setting = { data: true }; h.role = 'Finance'; });
 
@@ -39,6 +39,7 @@ describe('ManagementPackEarned', () => {
   it('AC-EBR-012 shows earned, billed, gap and margin on each basis per project, equal to the tab', () => {
     setData([row()]);
     render(<ManagementPackEarned />);
+    expect(screen.getByText('Harbour')).toBeInTheDocument();
     expect(screen.getByTestId('pack-earned-row-p1-USD-earned').textContent).toMatch(/100/);
     expect(screen.getByTestId('pack-earned-row-p1-USD-billed').textContent).toMatch(/60/);
     expect(screen.getByTestId('pack-earned-row-p1-USD-gap').textContent).toMatch(/40/);
@@ -64,16 +65,24 @@ describe('ManagementPackEarned', () => {
 it('AC-Q9-013: a shared pack error offers one retry', () => {
   setData([row()]);
   const retry = vi.fn();
-  h.roll = [{ isBatchError: true, isError: true, refetch: retry }];
+  h.read = { isPending: false, isError: true, refetch: retry };
   render(<ManagementPackEarned />);
   fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
   expect(retry).toHaveBeenCalledOnce();
   expect(screen.queryByTestId('pack-earned-row-p1-USD-earned')).not.toBeInTheDocument();
 });
 
+it('a project whose sources failed is not available beside a project that answered', () => {
+  setData([row(), row({ projectId: 'p2' })]);
+  (h.read.data as { rollups: Record<string, unknown> }).rollups.p2 = new Error('unavailable');
+  render(<ManagementPackEarned />);
+  expect(screen.getByTestId('pack-earned-row-p2-USD-earned').textContent).toBe('Not available');
+  expect(screen.getByTestId('pack-earned-row-p1-USD-earned').textContent).toMatch(/100/);
+});
+
 describe('useManagementPackEarned (the reads, started by the page beside the pack)', () => {
-  it('asks for nothing while the setting is off or the role cannot read work-order money, and chains switch, earned, roll-ups when on', () => {
-    const Probe = () => { const r = useManagementPackEarned(); return <i data-testid="probe">{String(r.on)}:{r.projectIds.join(',')}</i>; };
+  it('asks for nothing while the setting is off or the role cannot read work-order money, and gives the rows when on', () => {
+    const Probe = () => { const r = useManagementPackEarned(); return <i data-testid="probe">{String(r.on)}:{r.rows.map((x) => x.projectId).join(',')}</i>; };
     setData([row(), row({ projectId: 'p2' })]);
     expect(render(<Probe />).getByTestId('probe').textContent).toBe('true:p1,p2');
     h.setting = { data: false };

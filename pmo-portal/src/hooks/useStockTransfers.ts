@@ -5,16 +5,16 @@ import { useOrgQuery } from '@/src/hooks/useOrgQuery';
 import { proofStatusQuery, stockTransferQuery, stockTransfersQuery, transferSettingsQuery } from '@/src/lib/routeQueries/siteReads';
 
 /** The organisation's transfer mode and proof timing (#2690). While it has not loaded, screens behave as one-step: nothing new shows. */
-export function useTransferSettings() {
+export function useTransferSettings(enabled = true) {
   const orgId = useOrgId();
-  return useQuery({ ...transferSettingsQuery(orgId), enabled: Boolean(orgId), retry: false });
+  return useQuery({ ...transferSettingsQuery(orgId), enabled: enabled && Boolean(orgId), retry: false });
 }
 /** The default receiver for a transfer to this location: the supervisor of its work order (#3103). Unknown or ambiguous = no default. */
 export function useDestinationSupervisor(warehouseId: string) {
   const orgId = useOrgId();
   return useQuery({ queryKey: ['stock-site-supervisor', orgId, warehouseId], queryFn: () => repo.siteSupervisorOf(warehouseId), enabled: Boolean(orgId && warehouseId), staleTime: 60_000, retry: false });
 }
-export const useIsTwoStep = (): boolean => useTransferSettings().data?.mode === 'two_step';
+export const useIsTwoStep = (enabled = true): boolean => useTransferSettings(enabled).data?.mode === 'two_step';
 
 export function useStockTransfers(status?: TransferStatus, enabled = true) {
   const orgId = useOrgId();

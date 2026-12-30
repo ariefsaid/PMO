@@ -1,6 +1,6 @@
 import React from 'react';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen } from '@testing-library/react';
+import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { I18nextProvider } from 'react-i18next';
 import { createInstance } from 'i18next';
@@ -12,6 +12,8 @@ import type { DailyTarget, DailyTargetDay } from '@/src/lib/dailyTarget';
 import { buildCostView } from '@/src/lib/workOrderCostView';
 import type { CostSource, WorkOrderCostLine } from '@/src/lib/db/workOrderCosts';
 import { DailyTargetView } from './DailyTargetView';
+import { PlanFiguresProvider } from './PlanFiguresProvider';
+import { PlanFiguresStrip } from './PlanFiguresStrip';
 
 const state = vi.hoisted(() => ({ query: {} as Record<string, unknown>, asked: [] as unknown[] }));
 vi.mock('@/src/hooks/useWorkOrderDailyTarget', () => ({
@@ -188,7 +190,7 @@ describe('DailyTargetView (#2672)', () => {
   it('AC-WDT-013 renders Bahasa Indonesia strings', () => {
     setActiveLocale({ locale: 'id', numberLocale: 'id-ID', timezone: 'UTC' });
     const i18n = createInstance();
-    void i18n.init({ lng: 'id', fallbackLng: 'en', defaultNS: 'workOrderRevenuePlan', ns: ['workOrderRevenuePlan'], initImmediate: false, interpolation: { escapeValue: false },
+    void i18n.init({ lng: 'id', fallbackLng: 'en', defaultNS: 'workOrderRevenuePlan', ns: ['workOrderRevenuePlan'], initAsync: false, interpolation: { escapeValue: false },
       resources: { id: { workOrderRevenuePlan: idRp }, en: { workOrderRevenuePlan: enRp } }, react: { useSuspense: false } });
     state.query = ok(target());
     render(<I18nextProvider i18n={i18n}><DailyTargetView workOrderId="w" /></I18nextProvider>);
@@ -200,6 +202,78 @@ describe('DailyTargetView (#2672)', () => {
   it('AC-WDT-013 every English key has an Indonesian translation', () => {
     const keys = (o: Record<string, unknown>, p = ''): string[] => Object.entries(o).flatMap(([k, v]) => (typeof v === 'object' && v !== null ? keys(v as Record<string, unknown>, `${p}${k}.`) : [`${p}${k}`]));
     expect(keys(idRp).sort()).toEqual(keys(enRp).sort());
+  });
+
+  describe('#3873 the day in one line', () => {
+    const quietDay = { hasTarget: false, target: '0.00', actual: '0.00', gap: '0.00' };
+    const today = (extra: Partial<DailyTargetDay>) => { state.query = ok(target({ days: [day({}), day({ date: '2026-12-03', ...extra })] })); };
+    const line = () => screen.getByTestId('wo-daily-today');
+    it('says target, actual and gap in words for the organisation\'s today', () => {
+      today({ target: '100.00', actual: '70.00', gap: '-30.00' });
+      render(<DailyTargetView workOrderId="w" />);
+      expect(line().textContent).toContain(`Target ${money('100.00')}`);
+      expect(line().textContent).toContain(`Actual ${money('70.00')}`);
+      expect(line().textContent).toContain(`${money('30.00')} behind target`);
+      expect(line().textContent).toMatch(/^Today, /);
+    });
+    it('says there is no target today and offers the plan only to a person who may enter one', async () => {
+      today(quietDay);
+      const view = render(<DailyTargetView workOrderId="w" />);
+      expect(line()).toHaveTextContent('No target for today');
+      expect(line()).not.toHaveTextContent('Actual');
+      expect(within(line()).queryByRole('button')).toBeNull();
+      view.unmount();
+      render(<DailyTargetView workOrderId="w" plan={{ woLabel: 'WO-1' }} />);
+      expect(within(line()).getByRole('button', { name: 'Enter plan' })).toBeVisible();
+    });
+    it('keeps the line in a month with nothing on it', () => {
+      state.query = ok(target({ hasTarget: false, days: [day({ date: '2026-12-03', ...quietDay })] }));
+      render(<DailyTargetView workOrderId="w" />);
+      expect(screen.getByTestId('wo-daily-empty')).toBeVisible();
+      expect(line()).toHaveTextContent('No target for today');
+    });
+    it('shows the closure label in place of the gap on a non-working day', () => {
+      today({ working: false, listed: true, nonWorkingLabel: 'Holiday', gap: '-20.00' });
+      render(<DailyTargetView workOrderId="w" />);
+      expect(line()).toHaveTextContent('Non-working day: Holiday');
+      expect(line().textContent).toContain(`Target ${money('100.00')}`);
+      expect(line()).not.toHaveTextContent(/behind target/);
+    });
+    it('shows that the report waits in place of the actual, with no gap', () => {
+      today({ actual: '0.00', gap: '-100.00', pendingReports: 1 });
+      render(<DailyTargetView workOrderId="w" />);
+      expect(line()).toHaveTextContent('Waiting for validation');
+      expect(line()).not.toHaveTextContent(/behind target/);
+    });
+    it('is hidden while another month is shown', async () => {
+      today({});
+      render(<DailyTargetView workOrderId="w" />);
+      expect(line()).toBeVisible();
+      await userEvent.click(screen.getByRole('button', { name: 'Previous month' }));
+      expect(screen.queryByTestId('wo-daily-today')).toBeNull();
+    });
+    it('sits in the plan and targets strip on the work order page, once', async () => {
+      today({});
+      render(<PlanFiguresProvider><PlanFiguresStrip /><DailyTargetView workOrderId="w" monthOnly /></PlanFiguresProvider>);
+      expect(within(await screen.findByTestId('wo-plan-figures')).getByTestId('wo-daily-today')).toBeVisible();
+      expect(within(screen.getByTestId('wo-page-daily-target')).queryByTestId('wo-daily-today')).toBeNull();
+      await userEvent.click(screen.getByRole('button', { name: 'Previous month' }));
+      expect(screen.queryByTestId('wo-daily-today')).toBeNull();
+    });
+    it('the Gap cell of a day with actual and no target reads "No target"; the other cells keep their words', () => {
+      state.query = ok(target({ days: [
+        day({}),
+        day({ date: '2026-12-02', hasTarget: false, target: '0.00', actual: '40.00', gap: '40.00' }),
+        day({ date: '2026-12-04', hasTarget: false, target: '0.00', actual: '0.00', gap: '0.00', pendingReports: 1 }),
+        day({ date: '2026-12-25', working: false, listed: true, nonWorkingLabel: 'Holiday', ...quietDay }),
+      ] }));
+      render(<DailyTargetView workOrderId="w" />);
+      const cells = (date: string) => within(screen.getByTestId(`wo-daily-row-${date}`)).getAllByRole('cell').map((c) => c.textContent);
+      expect(cells('2026-12-01')[2]).toBe(`${money('20.00')} behind target`);
+      expect(cells('2026-12-02')).toEqual(['—', money('40.00'), 'No target']);
+      expect(cells('2026-12-04')).toEqual(['—', 'Waiting for validation', '—']);
+      expect(cells('2026-12-25')[2]).toBe('—');
+    });
   });
 
   describe('#1126 cost beside revenue per day', () => {

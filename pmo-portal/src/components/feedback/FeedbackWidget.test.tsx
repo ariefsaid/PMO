@@ -83,7 +83,7 @@ describe('AC-PHO-105 Feedback button', () => {
 
   it('shows the Indonesian label for an Indonesian-locale user', () => {
     const i18n = i18next.createInstance();
-    void i18n.init({ lng: 'id', fallbackLng: 'en', defaultNS: 'common', resources: { id: { common: idCatalogue }, en: { common: enCatalogue } }, initImmediate: false });
+    void i18n.init({ lng: 'id', fallbackLng: 'en', defaultNS: 'common', resources: { id: { common: idCatalogue }, en: { common: enCatalogue } }, initAsync: false });
     render(
       <I18nextProvider i18n={i18n}>
         <MemoryRouter initialEntries={['/projects']}>

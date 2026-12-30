@@ -53,6 +53,14 @@ describe('#2544 ReadyToPayCard export rows', () => {
     ]);
   });
 
+  it('#2191 a balance in another currency than the purchase shows and exports under its own currency', async () => {
+    withRouter(<ReadyToPayCard rows={[proc('a')]} pending={false} error={false} retry={() => {}} unpaidOf={() => ({ USD: 6_200_000 })} today="2026-10-27" />);
+    expect(screen.getByText('$62,000')).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Export' }));
+    const [exported, columns] = exportXlsx.mock.calls[0] as [ProcurementWithRefs[], ExportCol[]];
+    expect(columns.find((column) => column.key === 'amount')!.exportValue!(exported[0])).toBe('USD 62000');
+  });
+
   it('#2544 an erroring or loading card offers no export', () => {
     const { unmount } = withRouter(<ReadyToPayCard rows={[proc('a')]} pending={false} error retry={() => {}} unpaidOf={() => 1} today="2026-10-27" />);
     expect(screen.queryByRole('button', { name: 'Export' })).not.toBeInTheDocument();
@@ -102,6 +110,7 @@ describe('#2544 BudgetReviewCard navigation and export', () => {
       budget('over'),
       budget('within', { spent: 400, variance: -600 }),
       budget('unknown', { spent: null, variance: null, actual_complete: false }),
+      budget('foreign', { spent: 700, variance: null, actual_currency: 'IDR' }),
     ];
     withRouter(<BudgetReviewCard rows={rows} pending={false} error={false} retry={() => {}} />);
     await userEvent.click(screen.getByRole('button', { name: 'Export' }));
@@ -111,7 +120,8 @@ describe('#2544 BudgetReviewCard navigation and export', () => {
     expect(exported.map((r) => columns.map((c) => c.exportValue!(r)))).toEqual([
       ['Project over', 'Over budget', 1000, 1250, 125, 250],
       ['Project within', 'Within budget', 1000, 400, 40, -600],
-      ['Project unknown', 'Spending not recorded', 1000, '', '', ''],
+      ['Project unknown', 'Spending not known', 1000, '', '', ''],
+      ['Project foreign', 'Spending not known', 1000, '', '', ''],
     ]);
   });
 });

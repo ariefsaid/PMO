@@ -16,6 +16,8 @@ vi.mock('@/src/hooks/useEquipment', () => ({
 vi.mock('@/src/hooks/useOrgFxContext', () => ({
   useOrgFxContext: () => ({ data: { currency: 'IDR', timezone: 'UTC' }, isPlaceholderData: false, isError: false, refetch: vi.fn() }),
 }));
+vi.mock('@/src/hooks/useErpnextBinding', () => ({ useErpnextBinding: () => ({ data: { status: 'active' }, isPending: false, isError: false }) }));
+vi.mock('@/src/hooks/useAccountCatalogue', () => ({ useAccountCatalogue: () => ({ isSuccess: true, data: { source: 'mirror', accounts: [] } }) }));
 
 const asset = { id: 'a1', code: 'EX-200', name: 'Excavator 200', default_unit: 'hours', org_id: 'o1' } as unknown as EquipmentAssetRow;
 const current = {
@@ -32,14 +34,19 @@ const mount = () =>
   );
 
 /**
- * #2092 (WIG, Forms) — the costing rule's account fields are ERP CODES, not prose: no spellcheck
- * squiggle or autocorrect may rewrite an account name while it is typed.
+ * #2092 (WIG, Forms) — the costing rule's typed code fields are ERP CODES, not prose: no spellcheck
+ * squiggle or autocorrect may rewrite a code while it is typed. #3574: the ledger account and the account group
+ * are chosen from the account list, so there is no account text left to rewrite.
  */
 describe('#2092 EquipmentCostingForm — account codes drop spellcheck', () => {
-  it('#2092 AC1: ledger account, account group, cost centre and party are spellcheck-free', () => {
+  it('#2092 AC1: cost centre and party are spellcheck-free, and the accounts are chosen, not typed', () => {
     mount();
-    for (const label of ['Ledger account', 'Account group (instead of one account)', 'Cost centre (optional)', 'Party (optional)']) {
+    for (const label of ['Cost centre (optional)', 'Party (optional)']) {
       expect(screen.getByLabelText(label)).toHaveAttribute('spellcheck', 'false');
+    }
+    for (const label of ['Ledger account', 'Account group (instead of one account)']) {
+      expect(screen.getByRole('combobox', { name: label })).toBeInTheDocument();
+      expect(screen.queryByRole('textbox', { name: label })).not.toBeInTheDocument();
     }
   });
 });

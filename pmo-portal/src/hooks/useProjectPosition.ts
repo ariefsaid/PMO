@@ -8,6 +8,8 @@ import { pendingProcurementApprovals } from '@/src/lib/selectors/approvals';
 import { formatCurrency } from '@/src/lib/format';
 import { budgetCategoryLabel } from '@/src/lib/i18n/budgetCategoryLabel';
 import type { ProjectWithRefs } from '@/src/lib/db/projects';
+import type { MilestoneWithProgress } from '@/src/lib/db/milestones';
+import { can } from '@/src/auth/policy';
 import { usePermission } from '@/src/auth/usePermission';
 import { useBudgetVersions } from '@/src/hooks/useBudget';
 import { useProjectFinances } from '@/src/hooks/useProjectFinances';
@@ -18,6 +20,7 @@ import { clientInvoiceDueNowCents, clientInvoiceOverdueDays } from '@/src/lib/re
 import { budgetLinesByCategory } from '@/src/lib/budget/budgetModel';
 import { useProjectBudgetPositions } from '@/src/hooks/useProjectBudgetPositions';
 import { projectBudgetUsedPercent } from '@/src/lib/projectFinances';
+import { combinedRead, readState, type HealthSources, type ReadState } from '@/src/lib/projectHealth';
 
 export interface CategoryPosition { category: string; budget: number; actual: number | null }
 
@@ -25,13 +28,17 @@ export interface CategoryPosition { category: string; budget: number; actual: nu
  * Category positions remain category-scoped; project totals and risk come from S03's canonical position even when
  * one or more category allocations are unknown.
  */
-export function useBudgetPosition(project: ProjectWithRefs, enabled = true, options?: { refetchOnMount?: boolean; secondaryEnabled?: boolean }) {
+export function useBudgetPosition(project: ProjectWithRefs, enabled = true, options?: { refetchOnMount?: boolean; secondaryEnabled?: boolean; passive?: boolean }) {
   const may = usePermission();
   const canSeeActual = enabled && may('view', 'salesInvoice');
-  const versions = useBudgetVersions(enabled ? project.id : '');
+  // Passive (#2133): the same cached data, and never a read of its own.
+  const passive = options?.passive === true;
+  const versions = useBudgetVersions(enabled ? project.id : '', !passive);
   const secondaryEnabled = options?.secondaryEnabled !== false;
-  const finances = useProjectFinances(project.id, { enabled: enabled && canSeeActual && secondaryEnabled });
-  const budgetPositions = useProjectBudgetPositions(enabled && canSeeActual && secondaryEnabled ? [project.id] : [], options);
+  const finances = useProjectFinances(project.id, { enabled: enabled && canSeeActual && secondaryEnabled && !passive });
+  const budgetPositions = useProjectBudgetPositions(enabled && canSeeActual && secondaryEnabled ? [project.id] : [], passive ? { enabled: false } : options);
+  const positionRead = passive ? readState(budgetPositions) : undefined;
+  const detailRead = passive ? combinedRead(readState(versions), readState(finances)) : undefined;
   const budgetPosition = budgetPositions.data?.[project.id];
   const budgetPositionsPending = budgetPositions.isPending;
   const budgetPositionsError = budgetPositions.isError;
@@ -83,6 +90,7 @@ export function useBudgetPosition(project: ProjectWithRefs, enabled = true, opti
       budgetPositionPending: canSeeActual && budgetPositionsPending,
       budgetPositionError: canSeeActual && budgetPositionsError,
       refetchActuals: () => Promise.all([refetchFinances(), refetchBudgetPositions()]),
+      positionRead, detailRead,
       hasBudget: Boolean(active), canSeeActual, rows, budget, spent, displaySpent,
       ledgerBasis: budgetPosition?.ledgerBasis ?? null,
       spendRows, spendCurrency,
@@ -103,15 +111,15 @@ export function useBudgetPosition(project: ProjectWithRefs, enabled = true, opti
       unknown: rows.filter((r) => r.actual === null).length,
     };
   }, [versions.data, versions.isPending, versions.isError, versions.refetch, actuals, financesPending, financesError, refetchFinances,
-    budgetPosition, budgetPositionsPending, budgetPositionsError, refetchBudgetPositions, project.currency, canSeeActual]);
+    budgetPosition, budgetPositionsPending, budgetPositionsError, refetchBudgetPositions, project.currency, canSeeActual, positionRead, detailRead]);
 }
 
 /** Overdue customer invoices: count, oldest age, and the unpaid balance only when every balance is known. */
-export function useOverdueReceivables(project: ProjectWithRefs, enabled = true) {
+export function useOverdueReceivables(project: ProjectWithRefs, enabled = true, passive = false) {
   const may = usePermission();
   const canSeeInvoices = enabled && may('view', 'salesInvoice');
-  const invoices = useSalesInvoices(project.id, { enabled: canSeeInvoices });
-  const orgTodayQuery = useFxOrgDay(canSeeInvoices);
+  const invoices = useSalesInvoices(project.id, { enabled: canSeeInvoices && !passive });
+  const orgTodayQuery = useFxOrgDay(canSeeInvoices, false, passive);
   const orgToday = orgTodayQuery.day;
   const isPending = canSeeInvoices && (invoices.isPending || orgTodayQuery.isPending);
   const isError = canSeeInvoices && (invoices.isError || orgTodayQuery.isError);
@@ -137,7 +145,7 @@ export function useOverdueReceivables(project: ProjectWithRefs, enabled = true) 
     ...(canSeeInvoices && invoices.isError ? [invoices.refetch()] : []),
     ...(canSeeInvoices && orgTodayQuery.isError ? [orgTodayQuery.retry()] : []),
   ]);
-  return { data, isPending, isError, refetch };
+  return { data, isPending, isError, refetch, read: passive ? readState(invoices) : undefined };
 }
 
 export interface AttentionItem {
@@ -156,11 +164,31 @@ export interface AttentionItem {
 
 const lateDays = (target: string, today: string) => Math.max(1, Math.floor((Date.parse(today) - Date.parse(target)) / 86_400_000));
 
+/** Whether each check behind the health pill could be made from the data the page holds. */
+function healthSources({ today, todayDay, phases, milestones, late, budget, invoices }: {
+  today: ReadState; todayDay: string | null; phases: ReadState; milestones: MilestoneWithProgress[] | undefined; late: boolean;
+  budget: ReturnType<typeof useBudgetPosition>; invoices: ReadState;
+}): HealthSources {
+  // A schedule with no dated phase, or with a passed phase nobody has recorded work on, proves neither late nor on time.
+  const scheduleJudged = late || (Boolean(milestones?.some((m) => m.target_date))
+    && !milestones?.some((m) => m.target_date && todayDay && m.target_date < todayDay && m.effective_pct < 100));
+  const phasesRead = combinedRead(phases, today);
+  const spendingRead = combinedRead(budget.positionRead ?? 'unread', budget.projectOver !== null ? 'known' : budget.detailRead ?? 'unread');
+  return {
+    phases: { read: phasesRead === 'known' && !scheduleJudged ? 'unknown' : phasesRead, missing: phases === 'known' && today !== 'known' ? 'today' : 'phases' },
+    spending: {
+      read: spendingRead === 'known' && !budget.budgetComparisonKnown ? 'unknown' : spendingRead,
+      missing: budget.positionRead === 'known' && !budget.budgetAvailable ? 'budget' : 'spending',
+    },
+    receivables: { read: combinedRead(invoices, today), missing: invoices === 'known' && today !== 'known' ? 'today' : 'receivables' },
+  };
+}
+
 /**
  * Exceptions that need a person, from signals the page already shows. Not used for `delivery`
  * (engineer): their overdue count heads My open tasks instead.
  */
-export function useProjectAttention(project: ProjectWithRefs, lens: 'money' | 'pm' | 'delivery', options?: { moneyReads?: boolean }): {
+export function useProjectAttention(project: ProjectWithRefs, lens: 'money' | 'pm' | 'delivery', options?: { moneyReads?: boolean; /** Use only what the page already holds: start no read, and report `health`. */ passive?: boolean }): {
   items: AttentionItem[];
   myVisibleTaskKeys: ReadonlySet<string>;
   /** Union of every source: the "nothing needs attention" conclusion still waits for all of them. */
@@ -169,6 +197,8 @@ export function useProjectAttention(project: ProjectWithRefs, lens: 'money' | 'p
   pendingSources: string[];
   failedSources: string[];
   error?: { what: string; retry: () => unknown };
+  /** Passive callers only: whether each check behind the header's health pill could be made. */
+  health?: HealthSources;
 } {
   const { t } = useTranslation('project');
   const may = usePermission();
@@ -177,13 +207,14 @@ export function useProjectAttention(project: ProjectWithRefs, lens: 'money' | 'p
   const base = `/projects/${project.id}`;
   // The money sources (budget versions, invoices, purchases) feed attention rows only: a screen that shows none turns them off.
   const money = lens !== 'delivery' && options?.moneyReads !== false;
-  const milestones = useMilestones(project.id);
+  const passive = options?.passive === true;
+  const milestones = useMilestones(project.id, !passive);
   // Only the delivery lens displays task attention. The lower timeline owns its own shared query.
   const tasks = useTasks(lens === 'delivery' ? project.id : '');
-  const organizationDay = useFxOrgDay(true);
-  const budget = useBudgetPosition(project, money);
-  const receivables = useOverdueReceivables(project, money);
-  const canApprove = money && may('transition', 'procurement');
+  const organizationDay = useFxOrgDay(true, false, passive);
+  const budget = useBudgetPosition(project, money, passive ? { passive } : undefined);
+  const receivables = useOverdueReceivables(project, money, passive);
+  const canApprove = money && !passive && may('transition', 'procurement');
   const procurements = useProjectProcurements(canApprove ? project.id : null);
   const isPending = organizationDay.isPending || milestones.isPending || (lens === 'delivery' && tasks.isPending) || (money && (
     budget.isPending || budget.actualsPending || budget.budgetPositionPending || receivables.isPending || (canApprove && procurements.isPending)
@@ -207,7 +238,7 @@ export function useProjectAttention(project: ProjectWithRefs, lens: 'money' | 'p
     ...(canApprove && procurements.isError ? ['procurements'] : []),
   ];
   const budgetSettled = !pendingSources.includes('budget') && !pendingSources.includes('spending');
-  const todayKnown = !organizationDay.isPending && !organizationDay.isError;
+  const todayKnown = !organizationDay.isPending && !organizationDay.isError && (!passive || Boolean(organizationDay.day));
   const failedRead = organizationDay.isError ? 'today'
     : milestones.isError ? 'phases'
     : lens === 'delivery' && tasks.isError ? 'tasks'
@@ -272,7 +303,8 @@ export function useProjectAttention(project: ProjectWithRefs, lens: 'money' | 'p
       }
       return out.sort((left, right) => (left.tone === right.tone ? 0 : left.tone === 'danger' ? -1 : 1));
     }
-    if (budgetSettled && budget.overRows.length) {
+    // The shared position alone proves an overspent project, also where the page has not read the category detail.
+    if ((budgetSettled && budget.overRows.length) || (passive && budget.projectOver !== null)) {
       const worst = budget.overRows[0];
       out.push({ key: 'budget', tone: 'danger', to: `${base}/budget`,
         what: budget.projectOver !== null
@@ -309,7 +341,7 @@ export function useProjectAttention(project: ProjectWithRefs, lens: 'money' | 'p
         explanation: t('projectDetail.attention.phaseTooltip', 'Phase target dates and completion come from the project phase plan.') });
     }
     if (canApprove) {
-      const waiting = pendingProcurementApprovals(procurements.data, currentUser?.id, realRole === 'Admin');
+      const waiting = pendingProcurementApprovals(procurements.data, currentUser?.id, can('decide', 'procurement', { realRole }));
       if (waiting.length) {
         out.push({ key: 'approve', tone: 'warn', to: `${base}/procurement`,
           what: waiting.length === 1
@@ -321,8 +353,14 @@ export function useProjectAttention(project: ProjectWithRefs, lens: 'money' | 'p
       }
     }
     return out.sort((x, y) => (x.tone === y.tone ? 0 : x.tone === 'danger' ? -1 : 1));
-  }, [lens, todayKnown, budgetSettled, organizationDay.day, tasks.data, budget.overRows, budget.projectOver, receivables.data, milestones.data, procurements.data, canApprove, currentUser?.id, realRole, base, project.currency, t]);
+  }, [lens, passive, todayKnown, budgetSettled, organizationDay.day, tasks.data, budget.overRows, budget.projectOver, receivables.data, milestones.data, procurements.data, canApprove, currentUser?.id, realRole, base, project.currency, t]);
 
-  return { items, myVisibleTaskKeys, isPending, pendingSources, failedSources, error };
+  const health = passive ? healthSources({
+    today: organizationDay.read ?? 'unread', todayDay: organizationDay.day,
+    phases: readState(milestones), milestones: milestones.data, late: items.some((item) => item.key === 'phases'),
+    budget, invoices: receivables.read ?? 'unread',
+  }) : undefined;
+
+  return { items, myVisibleTaskKeys, isPending, pendingSources, failedSources, error, health };
 }
 

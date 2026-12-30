@@ -318,7 +318,7 @@ export function workOrderSortValue(row: DashboardRow, key: string): string | num
       return variance.state === 'over' ? unitsOrNull(variance.by) : unitsOrNull(row.cost.plan);
     }
     case 'budget': return unitsOrNull(row.cost?.plan);
-    case 'value': return row.billing?.orderNet ?? null;
+    case 'value': return row.billing?.orderNet ?? row.order_value ?? null;
     case 'billed': return row.billing?.invoiced ?? null;
     case 'missing': return row.openSteps + row.late;
     case 'end': return row.end_date;

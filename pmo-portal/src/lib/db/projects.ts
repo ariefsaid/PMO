@@ -2,6 +2,7 @@ import { supabase } from '@/src/lib/supabase/client';
 import { fetchAllPages } from '@/src/lib/pagedRead';
 import { rankSearchRows, searchWordFilters } from '@/src/lib/searchWords';
 import { AppError, assertWriteLanded, toAppError } from '@/src/lib/appError';
+import { assertWritableCurrency } from '@/src/lib/currencyWrite';
 import { updateFromOpened } from './openedWrite';
 import type { Tables, TablesUpdate } from '@/src/lib/supabase/database.types';
 import { ON_HAND_STATUSES, INTERNAL_STATUSES } from './projectTransitions';
@@ -155,6 +156,8 @@ interface CreateProjectBase extends ProjectClassification {
   project_manager_id: string | null;
   /** DD-R1125-15: reads this project's money as its manager does. Omitted leaves it unset. */
   deputy_manager_id?: string | null;
+  /** #1794: a currency chosen for this project. Omitted, the database applies the organisation's default. */
+  currency?: string;
   start_date: string | null;
   end_date: string | null;
 }
@@ -375,6 +378,7 @@ export async function createProject(input: CreateProjectInput): Promise<ProjectR
       'P0001',
     );
   }
+  if (input.currency !== undefined) assertWritableCurrency(input.currency);
   // #513: the basis travels WITH the value or not at all. The `in` narrowing is what the union
   // (see CreateProjectInput) buys us — a non-zero value cannot reach here without one, so there is
   // no `?? 'exclusive'` to write and no P0001 to hit. 0197 grants INSERT on all four columns.
@@ -403,6 +407,7 @@ export async function createProject(input: CreateProjectInput): Promise<ProjectR
       project_manager_id: input.project_manager_id,
       ...(input.deputy_manager_id !== undefined ? { deputy_manager_id: input.deputy_manager_id } : {}),
       contract_value: input.contract_value,
+      ...(input.currency !== undefined ? { currency: input.currency } : {}),
       start_date: input.start_date,
       end_date: input.end_date,
       ...(input.service_line !== undefined ? { service_line: input.service_line } : {}),

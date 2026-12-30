@@ -22,13 +22,17 @@
     "bulkUnavailable": "Bulk decisions are unavailable. Review each item separately.",
     "bulkPurchaseUnavailable": "Bulk purchase requests are unavailable. Request each item separately.",
     "reviewIndividually": "Review each item separately.",
-    "today": "Today",
+    "underDay": "Under 1 day",
     "waitingDays": "{{count}} days",
     "waitingDays_one": "{{count}} day",
     "unknownRequester": "Unknown requester",
     "invoiceFallback": "Customer invoice",
     "ownClaim": "You submitted this claim",
-    "you": "You"
+    "you": "You",
+    "budget": "Budget: {{name}}",
+    "noBudgetCategory": "No budget category",
+    "noProjectBudget": "No project budget",
+    "goesTo": "Goes to {{name}}"
   },
   "pagination": {
     "showing": "Showing {{from}} to {{to}} of {{total}}",
@@ -39,10 +43,32 @@
     "position": "{{page}} / {{pages}}"
   },
   "queue": {
-    "emptyFiltered": "No approvals match your current filter.",
     "emptyScope": "No items waiting in this kind.",
     "waitingOnYou": "waiting on your decision",
-    "waitingShort": "waiting"
+    "waitingShort": "waiting",
+    "noMatch": "No approvals match",
+    "noMatchSearch": "Search “{{search}}”.",
+    "noMatchSearchKind": "Search “{{search}}” with the kind “{{kind}}”.",
+    "clearFilters": "Clear filters"
+  },
+  "group": {
+    "overdue": "Overdue",
+    "overdueHint": "Waited 3 days or more",
+    "overdueShort": "3+ days",
+    "overdueCount_one": "{{n}} overdue",
+    "overdueCount_other": "{{n}} overdue",
+    "today": "Today",
+    "todayHint": "Waited 1 or 2 days",
+    "todayShort": "1 to 2 days",
+    "later": "Later",
+    "laterHint": "Waited under 1 day",
+    "laterShort": "Under 1 day",
+    "continued": "{{name}} (continued)",
+    "inAll": "{{n}} in all"
+  },
+  "empty": {
+    "title": "Nothing waits for you",
+    "sub": "New requests that need your decision appear here."
   },
   "bulk": {
     "selectAll": "Select all eligible items",
@@ -66,11 +92,45 @@
       "expense": "Open claim",
       "invoice": "Open invoice"
     },
-    "project": "Project"
+    "project": "Project",
+    "budget": "Budget",
+    "afterApproval": "After approval",
+    "lastApproval": "Last approval"
+  },
+  "chain": {
+    "title": "Approval chain",
+    "total_one": "Total waiting {{count}} day · since {{date}}",
+    "total_other": "Total waiting {{count}} days · since {{date}}",
+    "totalUnderDay": "Total waiting under 1 day · since {{date}}",
+    "requested": "Requested {{date}}",
+    "approved": "Approved {{date}}",
+    "returned": "Returned {{date}}",
+    "rejected": "Rejected {{date}}",
+    "waiting_one": "Waiting {{count}} day",
+    "waiting_other": "Waiting {{count}} days",
+    "waitingUnderDay": "Waiting under 1 day",
+    "notStarted": "Not started",
+    "standIn": "{{name}} for {{forName}}",
+    "approval": "Approval",
+    "tierUpTo": "Approval, up to {{amount}}",
+    "tierFrom": "Approval, from {{amount}}",
+    "canDecide_one": "{{count}} person can decide",
+    "canDecide_other": "{{count}} people can decide",
+    "approvedBy_one": "Approved by {{count}} person",
+    "approvedBy_other": "Approved by {{count}} people",
+    "took_one": "took {{count}} day",
+    "took_other": "took {{count}} days",
+    "tookUnderDay": "took under 1 day",
+    "stepOf": "Step {{n}} of {{of}}",
+    "allSteps": "All steps",
+    "error": "The approval steps could not be loaded.",
+    "retry": "Retry"
   },
   "openHistory": "Open approved history",
   "outcome": {
-    "dismiss": "Dismiss"
+    "dismiss": "Dismiss",
+    "openNext": "Open next",
+    "openNextNamed": "Open next: {{title}}"
   },
   "decisionFor": "Decision for <b>{{title}}</b>",
   "reason": {
@@ -79,6 +139,24 @@
     "returnLabel": "Reason for returning",
     "rejectLabel": "Reason for rejecting",
     "placeholder": "The requester will read this reason."
+  },
+  "popover": {
+    "approve": "Approve",
+    "return": "Return",
+    "reject": "Reject",
+    "cancel": "Cancel",
+    "approveTitle": "Approve {{name}}?",
+    "approveLine": "{{amount}} · moves the purchase to ordering",
+    "returnLine": "{{amount}} · the person who gets it back sees the reason",
+    "returnLineNoAmount": "The person who gets it back sees the reason.",
+    "note": "Note (optional)",
+    "notePlaceholder": "Add a note",
+    "noteHelp": "Shown to {{name}} and in the history.",
+    "noteHelpNoName": "Shown to the requester and in the history.",
+    "returnPlaceholder": "Type why it comes back.",
+    "rejectPlaceholder": "Type why it is refused.",
+    "reasonRequired": "A reason is required.",
+    "ownRequest": "You cannot approve your own request."
   },
   "recordBar": {
     "onRecordPage": "The decision is made on the record page.",

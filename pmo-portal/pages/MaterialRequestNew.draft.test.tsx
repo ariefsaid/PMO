@@ -37,6 +37,7 @@ vi.mock('@/src/hooks/useMaterialRequests', () => ({
   usePriorRequests: (_wo: string, _item: string, _ex: unknown, enabled: boolean) => ({ data: enabled ? h.prior : undefined, isPending: false, isError: false }),
   useLinePlans: () => ({ data: h.linePlans ?? [{ itemId: 'i1', planQty: 10, priorQty: 4, planSource: h.planSource }], isPending: false, isError: false, ...h.query.plans }),
 }));
+vi.mock('@/src/hooks/useUsageStandards', () => ({ useConsumablePlan: () => ({ data: undefined, isPending: false, isError: false }) }));
 vi.mock('@/src/hooks/useWorkOrderSectionMaterials', () => ({
   useLiveSections: () => ({ data: h.sections, isPending: false, isError: false, ...h.query.sections }),
   useSectionLinePlans: () => ({ data: h.sectionError ? undefined : h.sectionPlans, isPending: false, isError: h.sectionError, refetch: vi.fn(), ...h.query.sectionPlans }),
@@ -115,6 +116,14 @@ describe('an unsaved new material request survives an interruption', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Start over' }));
     expect(screen.queryByTestId('mrq-restored')).toBeNull();
     expect(screen.getByLabelText(/^quantity/i)).toHaveValue('');
+    expect(localStorage.getItem(KEY)).toBeNull();
+  });
+
+  it('a deliberate discard removes the copy, so the discarded request is not offered again (#3570)', async () => {
+    render(form());
+    await startRequest();
+    await userEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Discard' }));
     expect(localStorage.getItem(KEY)).toBeNull();
   });
 

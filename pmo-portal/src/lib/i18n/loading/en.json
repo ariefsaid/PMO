@@ -3,6 +3,7 @@
   "loading": "Loading…",
   "slow": "Still loading this page…",
   "sectionSlow": "This section is taking longer than usual…",
+  "waitingConnection": "Waiting for a connection…",
   "updating": "Updating…",
   "auth": "Authenticating…",
   "sectionSlowNamed": "Still loading {{section}}…",

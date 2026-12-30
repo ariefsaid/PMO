@@ -43,3 +43,34 @@ export function parseDayInput(raw: string): string | null {
   }
   return null;
 }
+
+export const ISO_MONTH = /^\d{4}-\d{2}$/;
+
+/** Typed month for the shared MonthField: `Nov 2026` (English or Bahasa Indonesia), `11/2026`, `11-2026`, `2026-11`. Returns `yyyy-mm` or null. */
+export function parseMonthInput(raw: string): string | null {
+  if (typeof raw !== 'string') return null;
+  const text = raw.trim();
+  const iso = (year: string, month: number | null) => (month ? toIsoDay(+year, month, 1)?.slice(0, 7) ?? null : null);
+  let m = /^(\d{4})-(\d{1,2})$/.exec(text);
+  if (m) return iso(m[1], +m[2]);
+  m = /^(\d{1,2})[/\-.](\d{4})$/.exec(text);
+  if (m) return iso(m[2], +m[1]);
+  m = /^([\p{L}.]+)[\s,-]+(\d{4})$/u.exec(text);
+  return m ? iso(m[2], monthFromName(m[1])) : null;
+}
+
+export const WALL_TIME = /^\d{2}:\d{2}$/;
+
+/** Typed clock time for the shared TimeField: `07:00`, `7.00`, `0700`, `7:00 PM`, `7 pm`. Returns 24-hour `HH:mm` or null. A bare `7` is half-typed. */
+export function parseTimeInput(raw: string): string | null {
+  if (typeof raw !== 'string') return null;
+  const m = /^(\d{1,2})(?:[:.]?(\d{2}))?\s*(?:([ap])\.?m\.?)?$/i.exec(raw.trim());
+  if (!m || (!m[2] && !m[3])) return null;
+  let hour = +m[1];
+  if (m[3]) {
+    if (hour < 1 || hour > 12) return null;
+    hour = (hour % 12) + (m[3].toLowerCase() === 'p' ? 12 : 0);
+  }
+  const minute = +(m[2] ?? 0);
+  return hour > 23 || minute > 59 ? null : `${String(hour).padStart(2, '0')}:${String(minute).padStart(2, '0')}`;
+}

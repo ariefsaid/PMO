@@ -9,7 +9,7 @@ const h = vi.hoisted(() => {
   for (const k of ['select', 'eq', 'order', 'limit', 'range', 'gt', 'insert', 'update'] as const) builder[k] = (...a: unknown[]) => { calls.push([k, a]); return builder; };
   builder.then = (resolve: (v: unknown) => unknown) => resolve(result.value);
   const from = vi.fn((t: string) => { calls.push(['from', [t]]); return builder; });
-  const rpc = vi.fn((n: string, a?: unknown) => { calls.push(['rpc', [n, a]]); return Promise.resolve(result.value); });
+  const rpc = vi.fn((n: string, a?: unknown) => { calls.push(['rpc', [n, a]]); return builder; });
   return { from, rpc, calls, result };
 });
 vi.mock('@/src/lib/supabase/client', () => ({ supabase: { from: h.from, rpc: h.rpc } }));
@@ -75,4 +75,26 @@ describe('area rates', () => {
       }]]);
       expect(shown[0]?.rate).toBe(entered);
     });
+});
+
+describe('#3191 work order scope rates', () => {
+  it('reads both rates of each line on one work order through the gated RPC, keyed by contract line, as exact decimals', async () => {
+    h.result.value = { data: [{ boq_item_id: 'b1', area_rate: '8.50000000', contract_rate: '5.00' }, { boq_item_id: 'b2', area_rate: null, contract_rate: '12.00' }], error: null };
+    expect(await dal.listWorkOrderScopeRates('wo1')).toEqual({ b1: { areaRate: '8.5', contractRate: '5' }, b2: { areaRate: null, contractRate: '12' } });
+    expect(h.calls).toContainEqual(['rpc', ['work_order_scope_rates', { p_work_order: 'wo1' }]]);
+  });
+  it('reads a work order with more than one page of lines whole, in a fixed order', async () => {
+    const range = vi.fn((from: number, _to: number) => Promise.resolve({
+      data: Array.from({ length: from === 0 ? 1000 : 1 }, (_, i) => ({ boq_item_id: `b${from + i}`, area_rate: null, contract_rate: '1.00' })), error: null,
+    }));
+    const order = vi.fn((_column: string) => ({ range }));
+    h.rpc.mockReturnValueOnce({ order }).mockReturnValueOnce({ order });
+    expect(Object.keys(await dal.listWorkOrderScopeRates('wo1'))).toHaveLength(1001);
+    expect(range.mock.calls).toEqual([[0, 999], [1000, 1999]]);
+    expect(order).toHaveBeenCalledWith('boq_item_id');
+  });
+  it('an error is thrown, never read as no rate', async () => {
+    h.result.value = { data: null, error: { message: 'boom', code: '42501' } };
+    await expect(dal.listWorkOrderScopeRates('wo1')).rejects.toBeInstanceOf(AppError);
+  });
 });

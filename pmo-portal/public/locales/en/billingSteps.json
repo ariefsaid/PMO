@@ -48,6 +48,10 @@
   "doneShort": "Done",
   "skippedShort": "Skipped",
   "claimTitle": "Work order billing steps",
+  "claimTitleWithOrder": "Work order billing steps {{number}}",
+  "claimGuide": "guide",
+  "claimSeparate": "This list belongs to the work order and does not hold the invoice. The claim's stages above hold it. Each list has its own progress.",
+  "claimShowSteps": "Show the steps",
   "claimProgress": "{{done}} of {{total}} steps finished",
   "claimCurrent": "now: {{name}}",
   "claimOpen": "Open the work order's billing steps",
@@ -72,9 +76,9 @@
   "settings": {
     "workOrderChecklist": {
       "name": "Work-order checklist editing",
-      "summary": "Lets billing-step runners add to issued work-order checklists and save a checklist as a template for new work orders.",
+      "summary": "Lets billing step runners add to issued work-order checklists and save a checklist as a template for new work orders.",
       "label": "Edit issued work-order checklists",
-      "helper": "When on, billing-step runners can add steps to issued work orders, and Finance or an Admin can save a checklist as a template for new work orders."
+      "helper": "When on, billing step runners can add steps to issued work orders, and Finance or an Admin can save a checklist as a template for new work orders."
     }
   },
   "claimEvidence": "Documents here count as claim evidence",
@@ -84,5 +88,12 @@
   "updateNamed": "Update {{item}}",
   "emptyShort": "No billing steps to show.",
   "openTemplates": "Open billing templates",
+  "applyTemplate": "Apply a template",
+  "applyTemplateTitle": "Apply a billing template",
+  "applyTemplateSubmit": "Apply template",
+  "applyTemplatePick": "Template",
+  "applyTemplateChoose": "Choose a template",
+  "applyTemplateNone": "No templates yet.",
+  "applyTemplateHelp": "Its steps are copied to this work order. The first step starts today.",
   "personUnnamed": "Unnamed person"
 }

@@ -372,7 +372,6 @@
     "nextItem": "Next: {{title}}",
     "attachments": "Attachments",
     "decisionFor": "Decision for {{title}}",
-    "ownRequest": "You submitted this request. Another user must approve it.",
     "evidenceNotLoaded": "Evidence has not loaded. Reload it before you decide.",
     "approve": "Approve",
     "unknownRequester": "Unknown requester",
@@ -383,10 +382,8 @@
     "open": "Open procurement",
     "loadError": "Procurement details could not be loaded.",
     "approved": "Procurement approved",
-    "approveDescription": "Approve {{title}} ({{amount}})? This will advance the procurement to the ordering stage.",
     "rejectionComment": "Rejection comment",
     "rejectionCommentHelp": "Add a comment for the requester before rejecting this purchase.",
-    "rejectSubject": "purchase request",
     "returnShort": "Return",
     "returned": "Procurement returned",
     "returnedDetail": "{{title}} has been returned",
@@ -561,6 +558,8 @@
     },
     "cap": {
       "capRefused": "This bill is more than the accepted work allows",
+      "capRefusedDetail": "Compare each line with the quantity still payable on the order, then try again.",
+      "linesRequiredDetail": "Check the order lines of this purchase, then record the bill again.",
       "linesRequired": "This purchase has no issued BoQ lines to bill against",
       "nothingPayable": "{{code}}: nothing payable — {{verified}} verified, {{po}} on the PO, {{billed}} already billed"
     },
@@ -637,6 +636,7 @@
         }
       },
       "chooseWorkOrder": "Choose a work order",
+      "chooseFirst": "Choose a work order first",
       "notPassed": "Not passed on",
       "linkLabel": "Client work order",
       "notPassedReason": "Reason not passed on",
@@ -663,19 +663,11 @@
   },
   "procurementBulk": {
     "approveN": "Approve {{count}}",
-    "clear": "Clear",
     "confirmDescription": "Each purchase is approved separately. If one cannot be approved, the others can still be completed.",
     "confirmMore": "{{count}} more selected",
     "confirmTitleMany": "Approve {{count}} purchase requests?",
     "confirmTitleOne": "Approve 1 purchase request?",
-    "groupLabel": "Bulk approve purchases",
     "rowSelect": "Select {{title}}",
-    "scopeAll": "All {{count}} purchase requests in this queue can be approved.",
-    "scopeOne": "The 1 purchase request in this queue can be approved.",
-    "scopeSome": "{{eligible}} of {{total}} purchase requests in this queue can be approved.",
-    "select": "Select purchases",
-    "selectAll": "Select all purchase requests",
-    "selectedCount": "{{count}} selected",
     "toast": {
       "allOk": {
         "detail": "{{count}} approved",
@@ -706,11 +698,13 @@
         "po_has_submitted_bill": "This purchase order has a submitted bill in the ERP.",
         "revision_not_issued": "This purchase order revision has not been issued yet.",
         "po_not_found": "The purchase order could not be found.",
-        "below-received": "Quantity cannot be reduced below the quantity already received or billed."
+        "below-received": "Quantity cannot be reduced below the quantity already received or billed.",
+        "ledger-date": "Posted in the ledger on {{ledger}}, not {{sent}}."
       },
       "next": {
         "pending": "Odoo has not confirmed it yet. PMO checks again by itself; there is nothing to do.",
         "held": "PMO cannot tell whether Odoo already made it. An Admin or Finance user checks Odoo and decides.",
+        "ledger-date": "Odoo already has it, so do not record it again. An Admin or Finance user checks the date in Odoo and decides.",
         "attention": "Odoo shows a different total than PMO sent. Check the bill in Odoo before paying it.",
         "approval": "An approver in Odoo has to approve the order. Nothing to do in PMO.",
         "refused": "Check what you entered, then record it again."
@@ -804,6 +798,13 @@
     "selectTimesheets": "Select timesheets"
   },
   "threeWayMatch": {
+    "payOff": {
+      "noLines": "Payment cannot be recorded yet. The lines of bill {{bill}} are not filled, so the bill cannot be matched to the order.",
+      "held": "Payment cannot be recorded yet. {{reason}}",
+      "fill": "Fill bill lines",
+      "view": "View match",
+      "readFailed": "The bill match could not be read. A payment is still checked when you record it."
+    },
     "title": "Three-way match · {{bill}}",
     "approve": "Approve exception",
     "loadError": "This bill's match could not be loaded.",
@@ -839,6 +840,8 @@
     "refusal": {
       "ownBill": "You recorded this bill or its lines. A different Admin or Finance user approves its exception.",
       "authorUnknown": "This bill's author is not recorded, so no exception can be approved.",
+      "ownPurchase": "You raised this purchase. A different Admin or Finance user approves its bill exception.",
+      "notRental": "An equipment manager approves exceptions on rental purchases only. Ask an Admin or Finance user.",
       "alreadyApproved": "An exception was already approved for this bill.",
       "notHeld": "This bill is not held, so there is nothing to approve.",
       "reason": "Give a reason of up to 1,000 characters.",
@@ -876,6 +879,8 @@
       "noItems": "This purchase has no ordered items to match against.",
       "billHelp": "Enter the quantity and rate this bill charges for each ordered item. Leave a quantity empty to leave the item off.",
       "receiptHelp": "Enter the quantity this receipt received for each ordered item. Leave a quantity empty to leave the item off.",
+      "prefilled": "Quantities are filled from the order. Check them before you save. Change what differs and clear what is not billed.",
+      "clearAll": "Clear all",
       "ordered": "Ordered {{quantity}} at {{rate}}",
       "quantity": "Quantity",
       "rate": "Rate",
@@ -903,15 +908,21 @@
       "hasPayment": "This bill has a payment. Cancel the payment first.",
       "paymentsExceed": "Payments on this purchase would be more than its remaining bills. Cancel a payment first.",
       "already": "This bill is already voided.",
+      "role": "Your role cannot void a bill. Ask an Admin or Finance user.",
+      "reason": "Give a reason of up to 1,000 characters.",
+      "notFound": "This bill was not found. Reload the page.",
+      "noLines": "Only a subcontract bill with BoQ lines can be voided here.",
       "generic": "The bill could not be voided. Try again."
     }
   },
   "capture": {
     "refLabel": {
+      "bank": "Bank reference",
       "external": "External ref",
       "deliveryNote": "Delivery note"
     },
     "refPlaceholder": {
+      "bank": "e.g. transfer number 20261229-0457",
       "external": "e.g. SUPPLIER-PO-001",
       "deliveryNote": "e.g. DN-44120"
     },
@@ -973,6 +984,8 @@
     "supplier": "Supplier",
     "selectSupplier": "Select a supplier…",
     "quotedTotal": "Quoted total",
+    "supplierFirst": "Choose a supplier first",
+    "totalFirst": "Enter the quoted total first",
     "uploadSoon": "File upload coming soon",
     "attachSoon": "Attach file (coming soon)",
     "confirmTitle": "Select this quote?",
@@ -1185,12 +1198,17 @@
     "planningChange": "category and line date",
     "dateChange": "Order and line dates: {{lines}}",
     "attributionChange": "work order and discipline",
-    "partialSave": "Saved: {{saved}}. Save not confirmed: {{unconfirmed}}. Not attempted: {{unattempted}}. {{reason}}"
+    "partialSave": "Saved: {{saved}}. Save not confirmed: {{unconfirmed}}. Not attempted: {{unattempted}}. {{reason}}",
+    "nothingSaved": "Nothing was saved. {{reason}}"
   },
   "linkedDocuments": {
     "error": "Linked accounting documents could not be loaded."
   },
   "viTaxRequiredHint": "State the tax treatment and the tax amount to record this invoice — enter 0 if there is no tax. Whether the amount already includes tax cannot be worked out afterwards.",
+  "viDateFirst": "Enter the invoice date first",
+  "viAmountFirst": "Enter a valid invoice amount first",
+  "viWithheldFirst": "Enter the invoice amount and the tax withheld first",
+  "viLinesFirst": "Enter a quantity to bill first",
   "quoteTotalInvalid": "Quoted total must be greater than 0 with no more than 2 decimal places.",
   "stageCountContext_one": "of {{count}} procurement",
   "stageCountContext_other": "of {{count}} procurements"

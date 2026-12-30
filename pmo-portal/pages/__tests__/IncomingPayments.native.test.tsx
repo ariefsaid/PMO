@@ -408,6 +408,55 @@ describe('Incoming Payments while PMO owns revenue (#784)', () => {
     expect((h.createPaymentMutate.mock.calls[0][0] as { salesInvoiceId?: string | null }).salesInvoiceId || null).toBeNull();
   });
 
+  it('#3864 a client payment cannot be recorded until the amount settled is above 0, and says why', async () => {
+    const user = userEvent.setup();
+    renderPage();
+    await user.click(screen.getAllByRole('button', { name: /Receive payment/i })[0]);
+    await user.click(screen.getByRole('combobox', { name: 'Customer' }));
+    await user.click(await screen.findByRole('option', { name: /Acme Energy/ }));
+    expect(screen.getByRole('button', { name: 'Record payment' })).toBeDisabled();
+    expect(screen.getAllByText('Enter an amount settled above 0.').length).toBeGreaterThan(0);
+    const settled = screen.getByLabelText(/Amount settled/);
+    await user.clear(settled);
+    await user.type(settled, '100');
+    expect(screen.getByRole('button', { name: 'Record payment' })).toBeEnabled();
+    expect(screen.queryAllByText('Enter an amount settled above 0.')).toHaveLength(0);
+    await user.clear(settled);
+    await user.type(settled, '0');
+    expect(screen.getByRole('button', { name: 'Record payment' })).toBeDisabled();
+    expect(screen.getAllByText('Enter an amount settled above 0.').length).toBeGreaterThan(0);
+  });
+
+  it('#3864 a client payment sends its bank reference trimmed, and none when the field is left empty', async () => {
+    const user = userEvent.setup();
+    renderPage();
+    await user.click(screen.getAllByRole('button', { name: /Receive payment/i })[0]);
+    await user.click(screen.getByRole('combobox', { name: 'Customer' }));
+    await user.click(await screen.findByRole('option', { name: /Acme Energy/ }));
+    const settled = screen.getByLabelText(/Amount settled/);
+    await user.clear(settled);
+    await user.type(settled, '100');
+    const reference = screen.getByLabelText(/Bank reference \(optional\)/);
+    expect(reference).toHaveAttribute('maxlength', '64');
+    expect(screen.getByText('Shown in the payments list and searchable.')).toBeInTheDocument();
+    await user.type(reference, '  TRF-0457 ');
+    await user.click(screen.getByRole('button', { name: 'Record payment' }));
+    expect(h.createPaymentMutate).toHaveBeenCalledWith(expect.objectContaining({ customerId: 'cust-1', paidAmount: 100, referenceNumber: 'TRF-0457' }));
+  });
+
+  it('#3864 with no bank reference typed the payment carries no reference key', async () => {
+    const user = userEvent.setup();
+    renderPage();
+    await user.click(screen.getAllByRole('button', { name: /Receive payment/i })[0]);
+    await user.click(screen.getByRole('combobox', { name: 'Customer' }));
+    await user.click(await screen.findByRole('option', { name: /Acme Energy/ }));
+    const settled = screen.getByLabelText(/Amount settled/);
+    await user.clear(settled);
+    await user.type(settled, '100');
+    await user.click(screen.getByRole('button', { name: 'Record payment' }));
+    expect(Object.keys(h.createPaymentMutate.mock.calls.at(-1)?.[0] as object)).not.toContain('referenceNumber');
+  });
+
   it('IP-1: each invalid-receipt summary link focuses its invoice, amount, or date control', async () => {
     const user = userEvent.setup();
     renderPage();
@@ -415,8 +464,13 @@ describe('Incoming Payments while PMO owns revenue (#784)', () => {
     await user.click(screen.getByRole('combobox', { name: 'Customer' }));
     await user.click(await screen.findByRole('option', { name: /Acme Energy/ }));
 
-    // No invoice is selected and the zero-valued amounts are left untouched. Set a non-empty
-    // future date so it fails validation while satisfying the form's non-empty submit readiness.
+    // No invoice is selected. #3864: the button is off at 0, so each amount carries a value with too many decimals.
+    // Set a non-empty future date so it fails validation while satisfying the form's non-empty submit readiness.
+    for (const label of [/Amount settled/, /Cash received/]) {
+      const field = screen.getByLabelText(label);
+      await user.clear(field);
+      await user.type(field, '1.234');
+    }
     const date = screen.getByLabelText(/payment date/i);
     fireEvent.change(date, { target: { value: '2999-01-01' } });
     const submit = screen.getByRole('button', { name: 'Record payment' });

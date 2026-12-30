@@ -1,4 +1,5 @@
 import type { Plugin } from 'vite';
+import { loadedTogether } from './loadedTogether';
 
 /**
  * #3428: every module the routed app (startupApp.tsx) imports STATICALLY. Every route downloads that set
@@ -11,6 +12,15 @@ export const startupModules = new Set<string>();
 export const SMALL_SHARED = [
   '/src/components/shell/firstContentState.ts', '/src/components/blocks/ActionButton/buttonClasses.ts', '/src/components/blocks/form/focusFirstInvalid.ts',
   '/src/lib/personLabel.ts', '/src/lib/assignablePeople.ts', '/src/lib/ui/rowActionName.ts', '/src/lib/ui/listCount.ts', '/pages/my-work/listSearch.ts',
+  '/src/lib/moneyCents.ts', '/src/lib/ui/lateTextRows.ts', '/pages/stock/receivingStatus.ts', '/src/lib/staleRefusal.ts',
+  '/pages/siteReports/checkpointTime.ts', '/src/components/admin/SectionName.tsx', '/src/lib/journals/journalRange.ts',
+  '/pages/stock/transferStatus.ts', '/src/components/tasks/recordPaths.ts', '/src/hooks/useDebouncedUrlFilters.ts',
+  '/src/lib/projects/projectHealth.ts', '/src/lib/reports/leftToBillNoValueNote.ts', '/src/lib/supplyRiskLabels.ts',
+  '/src/components/dashboard/HomeSection.tsx', '/src/lib/settleLimited.ts', '/src/lib/crmOwnership.ts', '/src/components/blocks/GroupLabel.tsx',
+  '/src/components/blocks/useListStateCopy.ts', '/src/components/blocks/Marked.tsx', '/src/components/admin/SwitchState.tsx',
+  '/src/hooks/useOpenParam.ts', '/src/components/blocks/SectionHeader.tsx', '/pages/work-order-detail/materialSections.ts',
+  '/src/lib/ui/metaLine.tsx', '/pages/work-order-detail/planApproval.ts', '/src/lib/billingStages.ts', '/src/components/blocks/LateText.tsx', '/src/lib/ui/readStateModel.ts',
+  '/pages/equipment/equipmentWeek.ts', '/src/components/dashboard/restructure/currencyOrder.ts', '/src/lib/tasks/taskPriorityLabel.ts',
 ];
 /**
  * #3617: the route table (appRoutes.tsx) and what it imports statically, less the startup set. Every signed-in page
@@ -33,6 +43,8 @@ const TABLE_MODULE = /\/node_modules\/@tanstack\/(react-)?table/;
 const UI_MODULE = /\/node_modules\/(@base-ui|@floating-ui)\/|\/src\/components\//;
 /** #3617: what the first-paint hint modules import, less those modules. One chunk keeps the hint light and saves pages several tiny files. */
 export const firstPaintDataModules = new Set<string>();
+/** #3617: the modules left over that a page always loads together, by chunk name (loadedTogether.ts). */
+export const togetherChunk = new Map<string, string>();
 
 export const isStartupModule = (id: string): boolean => startupModules.has(id);
 export const isFirstPaintDataModule = (id: string): boolean => firstPaintDataModules.has(id);
@@ -50,8 +62,8 @@ const staticClosure = (root: string | undefined, info: (id: string) => { importe
   return seen;
 };
 
-/** `keepLight`: first-paint hint modules; they and their imports stay out of the page groups. `sharedReads`: data files that a share of the pages can read through. */
-export function startupGraph({ keepLight = [], sharedReads = () => [] }: { keepLight?: readonly string[]; sharedReads?: (share: number) => readonly string[] } = {}): Plugin {
+/** `keepLight`: first-paint hint modules; they and their imports stay out of the page groups. `sharedReads`: data files that a share of the pages can read through. `inVendorChunk`: packages with a chunk of their own. */
+export function startupGraph({ keepLight = [], sharedReads = () => [], inVendorChunk = () => false }: { keepLight?: readonly string[]; sharedReads?: (share: number) => readonly string[]; inVendorChunk?: (id: string) => boolean } = {}): Plugin {
   return {
     name: 'startup-graph',
     apply: 'build',
@@ -107,6 +119,13 @@ export function startupGraph({ keepLight = [], sharedReads = () => [] }: { keepL
         if (ui || table) { if (share >= PAGE_UI_SHARE) pageGroup.set(id, table ? 'app-table' : home.has(id) ? 'app-ui-home' : 'app-ui'); }
         else if (share >= PAGE_LIB_SHARE && !id.includes('/node_modules/')) pageGroup.set(id, 'app-lib');
       }
+      togetherChunk.clear();
+      const entries = ids.filter((id) => info(id)?.isEntry);
+      const initial = new Set(entries.flatMap((id) => [...staticClosure(id, info, () => false)]));
+      const owned = (id: string) => initial.has(id) || loaded(id) || taken(id) || inVendorChunk(id) || id.startsWith('\0');
+      // A style sheet stays with the file that imports it.
+      const movable = ids.filter((id) => !/\.css(\?|$)/.test(id));
+      for (const [id, name] of loadedTogether({ entries, ids: movable, info, owned })) togetherChunk.set(id, name);
     },
   };
 }

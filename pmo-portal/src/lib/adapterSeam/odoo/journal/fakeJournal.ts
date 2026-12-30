@@ -53,12 +53,17 @@ export function createEntry(env: JournalEnv, vals: Record<string, unknown>): num
 
 const dayAfter = (d: string) => new Date(Date.parse(`${d}T00:00:00Z`) + 86_400_000).toISOString().slice(0, 10);
 
+/** The date the ledger gives a post: a day inside the company's fiscal-year lock moves to the day after it (V-ACD4). */
+export function openLedgerDate(env: Pick<JournalEnv, 'table'>, date: string): string {
+  const company = [...env.table('res.company').values()][0];
+  const lock = typeof company?.fiscalyear_lock_date === 'string' ? company.fiscalyear_lock_date : null;
+  return lock && date <= lock ? dayAfter(lock) : date;
+}
+
 /** `action_post` on an entry: a date inside the soft lock is moved to the day after it (V-ACD4); the move takes its number. */
 export function postEntry(env: JournalEnv, move: Row): void {
   if (move.state !== 'draft') throw new Rejected('This journal entry is already posted');
-  const company = [...env.table('res.company').values()][0];
-  const lock = typeof company?.fiscalyear_lock_date === 'string' ? company.fiscalyear_lock_date : null;
-  const date = lock && String(move.date) <= lock ? dayAfter(lock) : move.date;
+  const date = openLedgerDate(env, String(move.date));
   const seq = [...env.table('account.move').values()].filter((m) => m.move_type === 'entry' && m.state === 'posted').length + 1;
   Object.assign(move, { state: 'posted', date, name: `MISC/${String(date).slice(0, 4)}/${String(seq).padStart(5, '0')}`, write_date: env.stamp() });
   for (const l of env.table('account.move.line').values()) if (l.move_id === move.id) l.parent_state = 'posted';

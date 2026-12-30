@@ -108,6 +108,7 @@ Each guide page lists the roles that can do the job, and describes only what you
 
 - [Budget and budget changes](projects/budget-and-budget-changes.md)
 - [Phases and tasks](projects/phases-and-tasks.md)
+- [Project documents](projects/project-documents.md)
 - [The project's money position](projects/project-money-position.md)
 - [Quantity change requests](projects/quantity-change-requests.md)
 - [Record progress](projects/record-progress.md)

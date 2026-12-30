@@ -2,6 +2,7 @@ import { supabase } from '@/src/lib/supabase/client';
 import type { Tables, TablesInsert } from '@/src/lib/supabase/database.types';
 import { arePricesHidden, isHidePricesActive } from '@/src/lib/priceReadPath';
 import { assertWriteLanded, toAppError } from '@/src/lib/appError';
+import { parseRefusal } from '@/src/lib/refusals';
 import { ProcurementError } from './procurementLifecycle';
 import type { BudgetCategory } from '@/src/lib/budget/categoryAccountMap';
 import { assertMicrosoftReference, type MicrosoftReferenceInput } from '@/src/lib/m365/reference';
@@ -46,8 +47,8 @@ export type ProcurementDocumentRow = Tables<'procurement_documents'>;
 export type ProcurementDocStatus = ProcurementDocumentRow['status'];
 
 export class ProcurementVendorAlreadySetError extends ProcurementError {
-  constructor() {
-    super('A supplier was already set.', 'VENDOR_ALREADY_SET');
+  constructor(details?: string) {
+    super('A supplier was already set.', 'VENDOR_ALREADY_SET', details);
     this.name = 'ProcurementVendorAlreadySetError';
   }
 }
@@ -168,7 +169,7 @@ export async function updateProcurementVendor(id: string, vendorId: string, byBu
   // A person who orders purchases (not a purchasing manager) names the supplier of an approved purchase through the narrow command.
   if (byBuyer) {
     const { error } = await supabase.rpc('set_procurement_supplier', { p_procurement: id, p_vendor: vendorId });
-    if (error?.message.startsWith('PRC_SUPPLIER_SET')) throw new ProcurementVendorAlreadySetError();
+    if (parseRefusal(error)?.code === 'PRC_SUPPLIER_SET') throw new ProcurementVendorAlreadySetError(toAppError(error).details);
     if (error) throwWrite(error);
     return;
   }
@@ -285,7 +286,7 @@ export async function createProcurementItem(
       && numericAtDatabaseScale(row.quantity) === quantity
       && numericAtDatabaseScale(row.rate) === rate;
     if (matches) return row;
-    throw new ProcurementError(RECONCILE_LINE_MESSAGE, '23505');
+    throwWrite({ ...error, message: RECONCILE_LINE_MESSAGE });
   }
   if (error) throwWrite(error);
   return maskedItemAfterWrite(data as ProcurementItemRow);
@@ -303,7 +304,7 @@ async function createItemPriceHidden(procurementId: string, input: ProcurementIt
     ...(input.stockItemId !== undefined ? { stock_item_id: input.stockItemId } : {}),
   };
   const { data, error } = await supabase.rpc('procurement_item_add', { p_procurement_id: procurementId, p_line: line });
-  if (error?.code === '23505') throw new ProcurementError(RECONCILE_LINE_MESSAGE, '23505');
+  if (error?.code === '23505') throwWrite({ ...error, message: RECONCILE_LINE_MESSAGE });
   if (error) throwWrite(error);
   return data as ProcurementItemRow;
 }

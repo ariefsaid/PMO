@@ -17,6 +17,7 @@ import { SettingRow } from '@/src/components/blocks/SettingRow';
 import { classifyMutationError } from '@/src/lib/classifyMutationError';
 import { resetOrgTerm, saveOrgTerm, validateOverride } from '@/src/lib/db/orgTerminology';
 import { ORG_TERMINOLOGY_KEY, useOrgTerminology } from '@/src/hooks/useOrgTerminology';
+import { useFollowedDraft } from '@/src/hooks/useFollowedDraft';
 import AdministrationRoleNames from './AdministrationRoleNames';
 import { shippedTerm, TERM_KEYS, TERM_LOCALES, type TermForms, type TermKey, type TermLocale } from '@/src/lib/i18n/orgTerms';
 
@@ -37,7 +38,7 @@ const LOCATION: Record<TermKey, 'workOrders' | 'projects' | 'stock' | 'purchasin
   stockCount: 'stock', imprest: 'purchasing', standIn: 'people', progressClaim: 'billing', serviceRequest: 'workOrders', purchaseOrder: 'purchasing',
   dailySiteReport: 'site', surveyQuantity: 'site', quantityChangeRequest: 'site', workOrderTransfer: 'stock', billingPlan: 'billing', billingStep: 'billing',
   handoverCertificate: 'workOrders', stockTransfer: 'stock', stockReceipt: 'stock', stockReturn: 'stock', reservation: 'stock', crew: 'people', roster: 'people',
-  issue: 'projects', checkpoint: 'site', milestone: 'projects', dailyTarget: 'site', rootCause: 'site', safetyRecordType: 'site', candidateWorkOrder: 'workOrders', closeOut: 'workOrders',
+  issue: 'projects', checkpoint: 'site', milestone: 'projects', dailyTarget: 'site', rootCause: 'site', safetyRecordType: 'site', candidateWorkOrder: 'workOrders', closeOut: 'workOrders', workOrderPlan: 'workOrders',
   stageRequested: 'stock', stageSetAside: 'stock', stageReceived: 'stock', stageIssued: 'stock', stageReturned: 'stock', stageTransferred: 'stock', stageClosing: 'stock', materialReconciliation: 'stock',
 };
 const LOCATION_FALLBACK = {
@@ -57,18 +58,8 @@ const TermCard: React.FC<{ termKey: TermKey; current?: Partial<Record<TermLocale
   const canEdit = usePermission()('edit', 'user');
   const administrationSave = useContext(SettingsSaveContext)?.administration ?? false;
   const qc = useQueryClient();
-  const [drafts, setDrafts] = useState<Record<TermLocale, Draft>>({ en: draftOf(current?.en), id: draftOf(current?.id) });
-  const previous = useRef<Record<TermLocale, Draft>>({ en: draftOf(current?.en), id: draftOf(current?.id) });
-  useEffect(() => {
-    const next = { en: draftOf(current?.en), id: draftOf(current?.id) };
-    const before = previous.current;
-    setDrafts((draft) => ({
-      en: !administrationSave || !isDirty(draft.en, before.en) ? next.en : draft.en,
-      id: !administrationSave || !isDirty(draft.id, before.id) ? next.id : draft.id,
-    }));
-    previous.current = next;
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- only the saved wording and the save flag reset the baseline, so a new object with the same words does not
-  }, [current?.en?.singular, current?.en?.plural, current?.id?.singular, current?.id?.plural, administrationSave]);
+  const saved: Record<TermLocale, Draft> = { en: draftOf(current?.en), id: draftOf(current?.id) };
+  const { draft: drafts, setDraft: setDrafts } = useFollowedDraft(saved, administrationSave);
   const started = useRef(false);
   const [attempt] = useState(() => createJobAttempt('CF-HR-5'));
   useEffect(() => () => attempt.cancel(), [attempt]);
@@ -101,7 +92,7 @@ const TermCard: React.FC<{ termKey: TermKey; current?: Partial<Record<TermLocale
       if (!administrationSave) {
         started.current = false;
         attempt.cancel();
-        setDrafts({ en: draftOf(current?.en), id: draftOf(current?.id) });
+        setDrafts(saved);
       }
       toast(classifyMutationError(e).headline, undefined, 'error');
     },
@@ -113,7 +104,7 @@ const TermCard: React.FC<{ termKey: TermKey; current?: Partial<Record<TermLocale
       toast(t('administration:terminology.resetDone', 'Back to the default wording'), undefined, 'success');
     },
     onError: (e) => {
-      setDrafts({ en: draftOf(current?.en), id: draftOf(current?.id) });
+      setDrafts(saved);
       toast(classifyMutationError(e).headline, undefined, 'error');
     },
     onSettled: refresh,
@@ -123,7 +114,7 @@ const TermCard: React.FC<{ termKey: TermKey; current?: Partial<Record<TermLocale
   const dirty = TERM_LOCALES.some((l) => isDirty(drafts[l], current?.[l]));
   const invalid = TERM_LOCALES.some((l) => drafts[l].singular.trim() !== '' && validateOverride({ key: termKey, locale: l, singular: drafts[l].singular, plural: drafts[l].plural || drafts[l].singular }) !== null);
   const hasOverride = TERM_LOCALES.some((l) => Boolean(current?.[l]));
-  const pageSave = useSettingsSaveEntry(canEdit ? { dirty, invalid, busy, save: () => save.mutateAsync(), reset: () => { started.current = false; attempt.cancel(); setDrafts({ en: draftOf(current?.en), id: draftOf(current?.id) }); } } : null);
+  const pageSave = useSettingsSaveEntry(canEdit ? { dirty, invalid, busy, save: () => save.mutateAsync(), reset: () => { started.current = false; attempt.cancel(); setDrafts(saved); } } : null);
   const shippedEn = shippedTerm('en', termKey);
   const shippedId = shippedTerm('id', termKey);
   const title = i18n.resolvedLanguage?.startsWith('id') ? shippedId.singular : shippedEn.singular;

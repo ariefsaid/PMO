@@ -16,7 +16,8 @@ sits in the bar at the bottom. An Engineer sees it there only if they can decide
 
 ## Steps
 
-1. Open **Approvals**. Under the title you read how many items are **waiting on your decision**.
+1. Open **Approvals**. Under the title you read how many items are **waiting on your decision**
+   and how many of them are overdue.
 2. To find one item, type in **Search approvals…**.
 3. If several kinds of decision wait, chips above the list narrow the page: **All pending**, then
    one chip per kind with its count, such as **Procurement cases**, **Timesheets**, **Expense
@@ -24,15 +25,20 @@ sits in the bar at the bottom. An Engineer sees it there only if they can decide
    **More** opens the rest (for example **Leave requests**, **Site cash**, **Daily reports**,
    **Clock-ins to decide**). On a phone the chips are one list called **Approvals scope**.
 4. The list shows one row per item: its title, who asked, its kind and how long it has waited.
-   The oldest wait comes first, then the largest. Choose a row. Its details open beside the list
+   The oldest wait comes first, then the largest. A line opens each group: **Overdue** (waited 3
+   days or more), **Today** (waited 1 or 2 days) and **Later** (waited under 1 day). Choose the line
+   to fold its group. On a phone only the first group starts open. Choose a row. Its details open beside the list
    (on a phone, under the row).
+   - A purchase and a material request show the **Approval chain** first: who asked, who approved,
+     who it waits on and for how long.
    - A purchase shows **Requested by**, **Amount**, **Waiting** and **Project**, then its
      **Budget impact** (what is left after this purchase, with **Budget figures** to open),
      **Attachments** and **Details** with the lines, quantities and prices.
    - A timesheet shows the person's week: hours per project and per day, and the total.
    - An expense claim shows its receipts and its **Details**.
 5. Decide in the bar under the details, which reads "Decision for" and the item's title:
-   - **Approve** — a confirmation names the item. Approving a purchase advances it to the
+   - **Approve** — a confirmation names the item. For a purchase it opens beside the button and
+     takes a **Note (optional)**, which the requester reads. Approving a purchase advances it to the
      ordering stage.
    - **Return** (purchases and timesheets) — a dialog asks for the **Reason for returning**. The
      reason is required, and the requester reads it, so say what to change. The item goes back to
@@ -47,8 +53,8 @@ sits in the bar at the bottom. An Engineer sees it there only if they can decide
    the top of the list. A bar shows "N selected" with **Approve N items** and **Clear**. Only
    purchases and timesheets are decided this way. Each item is decided on its own: one that fails
    does not hold the others, and the result tells you which failed.
-8. After you decide, the next item opens by itself.
-9. When nothing is left, the page says **Nothing is waiting on you.**
+8. After you decide, no item is open. Choose **Open next** in the success line to go to the next item.
+9. When nothing is left, the page says **Nothing waits for you**.
 
 ## What the result looks like
 
@@ -101,7 +107,8 @@ sesuatu.
 
 ## Langkah-langkah
 
-1. Buka **Persetujuan**. Di bawah judul Anda membaca berapa item yang **menunggu keputusan Anda**.
+1. Buka **Persetujuan**. Di bawah judul Anda membaca berapa item yang **menunggu keputusan Anda**
+   dan berapa yang terlambat.
 2. Untuk mencari satu item, ketik di **Cari persetujuan…**.
 3. Bila beberapa jenis keputusan menunggu, chip di atas daftar mempersempit halaman: **Semua**,
    lalu satu chip per jenis beserta hitungannya, seperti **Pengadaan**, **Lembar waktu**, **Klaim
@@ -110,15 +117,20 @@ sesuatu.
    harian**, **Absen masuk yang harus diputuskan**). Di ponsel chip menjadi satu daftar bernama
    **Cakupan persetujuan**.
 4. Daftar menampilkan satu baris per item: judulnya, siapa yang mengajukan, jenisnya, dan sudah
-   berapa lama menunggu. Yang paling lama menunggu datang lebih dulu, lalu yang terbesar. Pilih
-   sebuah baris. Detailnya terbuka di samping daftar (di ponsel, di bawah baris itu).
+   berapa lama menunggu. Yang paling lama menunggu datang lebih dulu, lalu yang terbesar. Sebuah
+   garis membuka setiap kelompok: **Terlambat** (menunggu 3 hari atau lebih), **Hari ini** (menunggu
+   1 atau 2 hari), dan **Nanti** (menunggu kurang dari 1 hari). Pilih garis itu untuk melipat
+   kelompoknya. Di ponsel hanya kelompok pertama yang terbuka. Pilih sebuah baris. Detailnya terbuka di samping daftar (di ponsel, di bawah baris itu).
+   - Pembelian dan permintaan material menampilkan **Rantai persetujuan** lebih dulu: siapa yang
+     mengajukan, siapa yang menyetujui, siapa yang ditunggu, dan sudah berapa lama.
    - Pembelian menunjukkan **Diajukan oleh**, **Jumlah**, **Menunggu**, dan **Proyek**, lalu
      **Dampak anggaran**-nya (sisa setelah pembelian ini, dengan **Angka anggaran** untuk dibuka),
      **Lampiran**, dan **Rincian** berisi baris, kuantitas, dan harganya.
    - Lembar waktu menunjukkan pekan orang itu: jam per proyek dan per hari, serta totalnya.
    - Klaim biaya menunjukkan buktinya dan **Rincian**-nya.
 5. Putuskan di bilah di bawah detail, yang berbunyi "Putusan untuk" dan judul itemnya:
-   - **Setujui** — sebuah konfirmasi menyebut itemnya. Menyetujui pembelian memajukannya ke tahap
+   - **Setujui** — sebuah konfirmasi menyebut itemnya. Untuk pembelian, konfirmasi terbuka di dekat
+     tombolnya dan menerima **Catatan (opsional)** yang dibaca pemohon. Menyetujui pembelian memajukannya ke tahap
      pemesanan.
    - **Kembalikan** (pembelian dan lembar waktu) — sebuah jendela meminta **Alasan pengembalian**.
      Alasannya wajib, dan pemintanya membacanya, jadi sebutkan apa yang harus diubah. Item kembali
@@ -134,8 +146,9 @@ sesuatu.
    **Setujui N item** dan **Kosongkan**. Hanya pembelian dan lembar waktu yang diputuskan dengan
    cara ini. Setiap item diputuskan sendiri-sendiri: yang gagal tidak menahan yang lain, dan
    hasilnya memberi tahu mana yang gagal.
-8. Setelah Anda memutuskan, item berikutnya terbuka dengan sendirinya.
-9. Bila tidak ada yang tersisa, halaman berkata **Tidak ada yang menunggu Anda.**
+8. Setelah Anda memutuskan, tidak ada item yang terbuka. Pilih **Buka berikutnya** pada baris sukses
+   untuk ke item berikutnya.
+9. Bila tidak ada yang tersisa, halaman berkata **Tidak ada yang menunggu Anda**.
 
 ## Hasilnya seperti apa
 

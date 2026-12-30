@@ -366,6 +366,94 @@ describe('external-items shipped handler', () => {
     }
   });
 
+  const noErpnextButOdoo = (erpnext: Record<string, unknown> | null, odoo: Record<string, unknown> | null) =>
+    supabaseSelect('external_org_bindings', (call) => {
+      assertEquals(call.url.searchParams.get('org_id'), 'eq.org-test');
+      const row = call.url.searchParams.get('external_tier') === 'eq.odoo' ? odoo : erpnext;
+      return jsonResponse(row, { headers: objectHeaders });
+    });
+  const odooBinding = (over: Record<string, unknown> = {}) => ({
+    secret_ref: 'test-ref', site_url: 'https://odoo.example.com', status: 'active', activated_at: '2026-10-05',
+    config: { odoo_company_id: 45, database: 'odoo_test' }, ...over,
+  });
+  const odooAccounts = [
+    { account: '5100', accountName: 'Material costs', accountNumber: '5100', parentAccount: 'Direct cost', rootType: 'Expense', isGroup: false, disabled: false },
+    { account: '6100', accountName: 'Office rent', accountNumber: '6100', parentAccount: null, rootType: 'Expense', isGroup: false, disabled: false },
+    { account: '1100', accountName: 'Cash', accountNumber: '1100', parentAccount: null, rootType: 'Asset', isGroup: false, disabled: true },
+  ];
+
+  it('#1507 serves the Odoo company chart from the stored directory, by account code', async () => {
+    for (const erpnext of [null, { status: 'disconnected', activated_at: '2026-10-05', config: { company: 'Test Co' } }]) {
+      await withFetchMock([
+        profile(), actor('Finance'), noErpnextButOdoo(erpnext, odooBinding()),
+        supabaseSelect('external_master_records', (call) => {
+          const q = call.url.searchParams;
+          assertEquals([q.get('org_id'), q.get('external_tier'), q.get('kind'), q.get('tombstoned_at')], ['eq.org-test', 'eq.odoo', 'eq.account', 'is.null']);
+          assertEquals(q.get('attrs'), 'cs.{"company_ids":["45"]}');
+          return jsonResponse([
+            { code: '5100', name: 'Material costs', active: true, attrs: { account_type: 'expense_direct_cost', company_ids: ['45'] } },
+            { code: '6100', name: 'Office rent', active: true, attrs: { account_type: 'expense', company_ids: ['45'] } },
+            { code: '1100', name: 'Cash', active: false, attrs: { account_type: 'asset_cash', company_ids: ['45'] } },
+            { code: null, name: 'No code yet', active: true, attrs: { account_type: 'expense', company_ids: ['45'] } },
+          ]);
+        }),
+      ], async ({ calls }) => {
+        const response = await handleItemsRequest(await request({ purpose: 'budget-accounts' }));
+        assertEquals(response.status, 200);
+        assertEquals(await response.json(), { accounts: odooAccounts, source: 'mirror' });
+        assertEquals(calls.filter((c) => c.url.host === 'odoo.example.com').length, 0);
+      });
+    }
+  });
+
+  it('#1507 reads the live Odoo chart only when the stored directory is empty', async () => {
+    await withFetchMock([
+      profile(), actor('Admin'), noErpnextButOdoo(null, odooBinding()),
+      supabaseSelect('external_master_records', () => jsonResponse([])),
+      supabaseRpc('read_vault_secret', () => jsonResponse('test-api-key')),
+      { label: 'odoo-accounts', method: 'POST', host: 'odoo.example.com', pathname: '/json/2/account.account/search_read',
+        response: (call) => {
+          assertEquals((call.bodyJson as { domain: unknown }).domain, [['company_ids', 'in', [45]]]);
+          return jsonResponse([
+            { id: 1, code: '5100', name: 'Material costs', account_type: 'expense_direct_cost', company_ids: [45], active: true, write_date: '2026-10-01 00:00:00' },
+            { id: 2, code: '6100', name: 'Office rent', account_type: 'expense', company_ids: [45], active: true, write_date: '2026-10-01 00:00:00' },
+            { id: 3, code: '1100', name: 'Cash', account_type: 'asset_cash', company_ids: [45], active: false, write_date: '2026-10-01 00:00:00' },
+          ]);
+        } },
+    ], async () => {
+      const response = await handleItemsRequest(await request({ purpose: 'budget-accounts' }));
+      assertEquals(response.status, 200);
+      assertEquals(await response.json(), { accounts: odooAccounts, source: 'erp-fallback' });
+    });
+  });
+
+  it('#1507 keeps the role, active and company checks for Odoo', async () => {
+    for (const role of ['Project Manager', 'Engineer']) {
+      await withFetchMock([profile(), actor(role)], async ({ calls }) => {
+        assertEquals((await handleItemsRequest(await request({ purpose: 'budget-accounts' }))).status, 403);
+        assertEquals(calls.length, 2);
+      });
+    }
+    const refused: Array<[Record<string, unknown> | null, number, string | undefined]> = [
+      [null, 404, undefined],
+      [odooBinding({ status: 'disconnected' }), 422, 'Odoo binding is not active'],
+      [odooBinding({ activated_at: null }), 422, 'Odoo binding is not active'],
+      [odooBinding({ config: { database: 'odoo_test' } }), 422, 'Odoo company is not set'],
+    ];
+    for (const [odoo, status, message] of refused) {
+      await withFetchMock([profile(), actor('Admin'), noErpnextButOdoo(null, odoo)], async ({ calls }) => {
+        const response = await handleItemsRequest(await request({ purpose: 'budget-accounts' }));
+        assertEquals(response.status, status);
+        assertEquals((await response.json()).message, message);
+        assertEquals(calls.filter((c) => c.url.host === 'odoo.example.com' || c.url.pathname.includes('external_master_records')).length, 0);
+      });
+    }
+    await withFetchMock([profile(), actor('Admin'), noErpnextButOdoo({ status: 'disconnected', activated_at: null, config: {} }, null)], async () => {
+      const response = await handleItemsRequest(await request({ purpose: 'budget-accounts' }));
+      assertEquals([response.status, (await response.json()).message], [422, 'ERPNext binding is not active']);
+    });
+  });
+
   it('AC-520-7 lists the binding company\'s enabled purchase tax templates for the vendor-invoice picker', async () => {
     await withFetchMock(
       [

@@ -71,8 +71,8 @@ shows the reason.
 | Tab | What it shows |
 |---|---|
 | **Site and scope** | **Responsible person** (the site engineer who gets material warnings), **Scope and progress** (each allocated contract line with accepted quantity and percent complete), **Progress curve**, **Sections** with readiness (**Not ready**, **Ready**, **Blocked**) and **Add section**, **Crews today**, **Site reports**. |
-| **Cost and plan** | Figures for **Cost plan**, **Actual cost**, **Cost difference**, **Direct margin** and **After shared cost**. Then **Cost by category** (switch **By category** or **By discipline**), **Plan and targets**, **Revenue plan curve against actual**, **Cost and schedule performance index**, **Daily target** and **Cost variations**. Records with no discipline group under *No discipline*. |
-| **Billing** | **Invoices** (**Invoiced**, **Pending**, **Paid**, **Remaining**), **Acceptances** (Draft, Confirmed, Final), **Done, not yet claimed**, **Billing steps**, **Surveys** and **Quantity changes** (**Request change**). |
+| **Cost and plan** | Figures for **Cost plan**, **Actual cost**, **Cost difference**, **Direct margin** and **After shared cost**. Then **Plan and targets** and **Daily target**, with today's target, actual and gap in one line. Below them: **Cost by category** (switch **By category** or **By discipline**), **Revenue plan curve against actual**, **Cost and schedule performance index** and **Cost variations**. Records with no discipline group under *No discipline*. |
+| **Billing** | **Invoices** (**Invoiced**, **Pending**, **Paid**, **Remaining**), **Acceptances** (Draft, Confirmed, Final), **Done, not yet claimed**, **Billing steps**, **Surveys** and **Quantity changes** (**Request change**). If an issued order has no billing steps, Finance or an Admin can choose **Apply a template** to copy a template's steps to it. |
 | **Materials** | **Stock for this work order**, **Consumables**, **Equipment on this work order**, **Material stages** and **Client material**. |
 | **Inspections and close-out** | **Third-party inspections** and **Still missing**, the checklist of what is left to close the order. |
 | **Documents and safety** | **Documents** (**Add document**) and **Daily safety records**. |
@@ -91,6 +91,10 @@ project.
 | *Not yet numbered* in place of a number | The order is still a Draft. Issue it to give it its number. |
 | *Cost and plan are hidden for your role.* | Your role cannot read prices. Ask an administrator for access. |
 | A section fails to load | Use that section's retry button. Other sections keep working. |
+| *Your role does not see …* | Retrying does not help, because your role does not read that part. Ask an admin for access. |
+| The **Responsible person** has no picker | Only Admin, Executive, Project Manager and Finance name the site engineer. |
+| A close-out item has no **Update** button | The line under the item names who completes it. Items are completed only while the order is **Issued**. |
+| *“…” did not open* at the top of the **Contract** tab | A link asked for an action you cannot do now. The line says whether it is your role, the status of the order or a setting. Close it with **×**. |
 | *No contract lines are allocated to this work order yet.* | Allocate contract lines with **Allocate contract lines** in the row menu on the project's **Work order** tab. |
 | No **Issue work order** button on a Draft | Your role cannot issue, or the order cannot be issued yet. The server decides, and its refusal message names the remedy. Usually a different person must do the step. |
 ## Bahasa Indonesia
@@ -173,7 +177,7 @@ untuk melihat langkah sebelumnya), lalu **Proyek**, **Klien**, **Nilai pesanan**
 | Tab | Isinya |
 |---|---|
 | **Lokasi dan lingkup** | **Penanggung jawab** (insinyur lapangan yang menerima peringatan material), **Lingkup dan kemajuan** (tiap baris kontrak yang dialokasikan dengan kuantitas diterima dan persen selesai), **Kurva progres**, **Bagian** dengan kesiapan (**Belum siap**, **Siap**, **Terhambat**) dan **Tambah bagian**, **Regu hari ini**, **Laporan lapangan**. |
-| **Biaya dan rencana** | Angka **Rencana biaya**, **Biaya aktual**, **Selisih biaya**, **Margin langsung**, dan **Setelah biaya bersama**. Lalu **Biaya per kategori** (pilih **Per kategori** atau **Per disiplin**), **Rencana dan target**, **Kurva rencana pendapatan vs aktual**, **Indeks kinerja biaya dan jadwal**, **Target harian**, dan **Variasi biaya**. Catatan tanpa disiplin dikelompokkan di bawah *Tanpa disiplin*. |
+| **Biaya dan rencana** | Angka **Rencana biaya**, **Biaya aktual**, **Selisih biaya**, **Margin langsung**, dan **Setelah biaya bersama**. Lalu **Rencana dan target** dan **Target harian**, dengan target, aktual, dan selisih hari ini dalam satu baris. Di bawahnya: **Biaya per kategori** (pilih **Per kategori** atau **Per disiplin**), **Kurva rencana pendapatan vs aktual**, **Indeks kinerja biaya dan jadwal**, dan **Variasi biaya**. Catatan tanpa disiplin dikelompokkan di bawah *Tanpa disiplin*. |
 | **Penagihan** | **Invoice** (**Ditagihkan**, **Menunggu**, **Dibayar**, **Sisa**), **Penerimaan** (Draf, Dikonfirmasi, Akhir), **Selesai, belum diklaim**, **Langkah penagihan**, **Survei**, dan **Perubahan kuantitas** (**Minta perubahan**). |
 | **Material** | **Stok untuk perintah kerja ini**, **Bahan habis pakai**, **Peralatan pada perintah kerja ini**, **Tahap material**, dan **Material klien**. |
 | **Inspeksi dan penutupan** | **Inspeksi pihak ketiga** dan **Masih kurang**, daftar yang tersisa untuk menutup pesanan. |
@@ -193,5 +197,9 @@ mengembalikan Anda ke proyek.
 | *Belum bernomor* menggantikan nomor | Pesanan masih Draf. Terbitkan untuk memberinya nomor. |
 | *Biaya dan rencana disembunyikan untuk peran Anda.* | Peran Anda tidak dapat membaca harga. Minta akses kepada administrator. |
 | Satu bagian gagal dimuat | Gunakan tombol coba lagi pada bagian itu. Bagian lain tetap berjalan. |
+| *Peran Anda tidak melihat …* | Mencoba lagi tidak membantu, karena peran Anda tidak membaca bagian itu. Minta akses ke admin. |
+| **Penanggung jawab** tidak punya pilihan | Hanya Admin, Eksekutif, Manajer Proyek dan Finance yang menunjuk insinyur lapangan. |
+| Butir penutupan tidak punya tombol **Perbarui** | Baris di bawah butir menyebut siapa yang menyelesaikannya. Butir hanya diisi selagi pesanan berstatus **Diterbitkan**. |
+| *“…” tidak dibuka* di bagian atas tab **Kontrak** | Tautan meminta tindakan yang belum dapat Anda lakukan. Baris itu menyebut penyebabnya: peran Anda, status pesanan, atau pengaturan. Tutup dengan **×**. |
 | *Belum ada baris kontrak yang dialokasikan ke perintah kerja ini.* | Alokasikan baris kontrak dengan **Alokasikan baris kontrak** di menu baris pada tab **Perintah kerja** proyek. |
 | Tidak ada tombol **Terbitkan Perintah kerja** pada Draf | Peran Anda tidak dapat menerbitkan, atau pesanan belum dapat diterbitkan. Server yang memutuskan, dan pesan penolakannya menyebut jalan keluarnya. Biasanya orang lain yang harus melakukan langkah itu. |

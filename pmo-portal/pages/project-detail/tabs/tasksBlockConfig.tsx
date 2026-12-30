@@ -106,7 +106,7 @@ export function tasksToolbar({
       label: t('project:projectDetail.tasks.groupBy.label', 'Group by'),
       hidden: view !== 'list',
     },
-    columnsConfig: view === 'list' ? columnsConfig : undefined,
+    columnsConfig: view === 'list' || view === 'timeline' ? columnsConfig : undefined,
     showing: { shown, total },
     mobileOptionsLabel: t('ui:table.options', 'Options'),
     mobileToolbarTestId: 'tasks-mobile-toolbar',

@@ -12,6 +12,7 @@ export interface NotificationTitleMatch { key: string; params: Record<string, st
 /** Exact titles. The key is `notifications:titles.<key>`. */
 export const NOTIFICATION_TITLES: Record<string, string> = {
   'A crew member reports absent today': 'crewAbsence',
+  'A crew member withdrew an absence report for today': 'crewAbsenceWithdrawn',
   'A task was assigned to you': 'taskAssigned',
   'Reminder: a task is overdue': 'taskOverdueReminder',
   'Issue is overdue': 'issueOverdue',

@@ -112,6 +112,20 @@ describe('validated list return context', () => {
     expect(listIndexPath('companies')).toBe('/companies');
     expect(listIndexPath('contacts')).toBe('/contacts');
     expect(listIndexPath('meetings')).toBe('/meetings');
+    expect(listIndexPath('receivables')).toBe('/finance/receivables');
+  });
+
+  it('#3900: an invoice record belongs to the receivables list, on both addresses of that list', () => {
+    expect(listReturnOwnerForPathname('/sales-invoices/invoice-1')).toBe('receivables');
+    expect(isCanonicalRecordPath('/sales-invoices/invoice-1', 'receivables')).toBe(true);
+    expect(isCanonicalRecordPath('/finance/receivables', 'receivables')).toBe(false);
+    for (const path of ['/finance/receivables?status=Unpaid', '/finance/receivables/invoices?page=2']) {
+      expect(createListReturnContext('receivables', path, 900, 'receivables:invoice-1')).toEqual({
+        list: 'receivables', path, scrollTop: 900, focusTarget: 'receivables:invoice-1',
+      });
+    }
+    expect(createListReturnContext('receivables', '/finance/receivables/payments', 900)).toBeUndefined();
+    expect(createListReturnContext('projects', '/finance/receivables/invoices', 900)).toBeUndefined();
   });
 
   it('AC-LRC-010: absent, tampered, or external state falls back to the owning index', () => {

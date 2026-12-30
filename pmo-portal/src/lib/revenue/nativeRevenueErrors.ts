@@ -5,7 +5,7 @@ type T = (key: string, fallback: string) => string;
 /**
  * #784: the headline for each machine-readable refusal migration 0275's RPCs return (mapped to the error code by
  * `src/lib/db/revenueNative.ts`). Pass to `classifyMutationError` as its overrides: the headline says what to fix in
- * plain words and the server's own sentence stays the detail. Keyed on the code, never on the message text.
+ * plain words; `classifyMutationError` adds a second line where the headline does not say what to enter (#2745). Keyed on the code, never on the message text.
  */
 export function nativeRevenueHeadlines(t: T): Record<NativeRevenueRefusal, string> {
   return {
@@ -42,6 +42,7 @@ export function nativeRevenueHeadlines(t: T): Record<NativeRevenueRefusal, strin
     'allocation-already-reversed': t('finance:receipts.refusal.allocationAlreadyReversed', 'This part of the payment was already taken off the invoice.'),
     'receipt-not-applicable': t('finance:receipts.refusal.receiptNotApplicable', 'This payment can no longer be applied. It may have been cancelled.'),
     'request-id-reused': t('finance:receipts.refusal.requestIdReused', 'This request was already used for a different payment. Close this window and start again.'),
+    'reference-too-long': t('finance:receipts.refusal.referenceTooLong', 'The bank reference can have at most 64 characters.'),
     'claim-already-invoiced': t('project:projectDetail.billing.claims.errors.alreadyInvoiced', "This claim already has an invoice."),
     'no-client': t('project:projectDetail.billing.claims.errors.noClient', "This project has no client to invoice. Set the client on the project first."),
     'claim-total-mismatch': t('project:projectDetail.billing.claims.errors.totalMismatch', "This claim's lines do not add up to its total. Withdraw it and assemble it again."),

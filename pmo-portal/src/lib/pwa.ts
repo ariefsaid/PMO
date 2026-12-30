@@ -142,6 +142,21 @@ function switchWithoutTap(): void {
   applyAppUpdate();
 }
 
+/**
+ * The update can be required (by age or by the server's minimum) before the browser has found the new worker (#3423).
+ * A reload then only brings back the old worker's kept page, so look for the release first and reload only without one.
+ */
+async function findReleaseThenApply(reg: ServiceWorkerRegistration): Promise<void> {
+  try {
+    await reg.update();
+  } catch {
+    // Offline or blocked: the reload below is all that is left.
+  }
+  if (reg.waiting || reg.installing) applyAppUpdate();
+  else if (hasUnsavedWork()) setState({ blockedByEdits: true }); // typing began while this was looking
+  else window.location.reload();
+}
+
 /** Switches the waiting release on and reloads once. Returns false when edits are unsaved (nothing happens). */
 export function applyAppUpdate(): boolean {
   if (hasUnsavedWork()) {
@@ -166,7 +181,8 @@ export function applyAppUpdate(): boolean {
       installing.addEventListener('statechange', installed);
       return true;
     }
-    window.location.reload();
+    if (registration) void findReleaseThenApply(registration);
+    else window.location.reload();
     return true;
   }
   applying = true;

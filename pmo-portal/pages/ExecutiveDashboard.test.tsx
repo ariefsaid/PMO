@@ -68,7 +68,7 @@ vi.mock('@/src/hooks/useDashboard', () => ({
 }));
 vi.mock('@/src/hooks/useProcurements', () => ({ useProcurements: () => procurementsState }));
 vi.mock('@/src/hooks/useWorkOrders', () => ({ useOpenWorkOrdersForHome: () => ({ data: [], isPending: false, isError: false, refetch: vi.fn() }) }));
-vi.mock('@/src/hooks/useMyTasks', () => ({ useMyTasks: () => myTasksState }));
+vi.mock('@/src/hooks/useMyTasks', async () => { const { mockHomeTasks } = await import('@/src/test/homeTasks'); return { useHomeTasks: () => mockHomeTasks(myTasksState, '2026-10-27') }; });
 vi.mock('@/src/hooks/useOrgToday', () => ({ useOrgToday: () => '2026-10-27' }));
 vi.mock('@/src/hooks/useProjects', () => ({ useProjects: () => projectsState, useProjectPickerOptions: () => projectsState }));
 vi.mock('@/src/hooks/useCompanies', () => ({
@@ -397,7 +397,7 @@ describe('company home — executive (one question: is the company OK, what wait
     fireEvent.change(screen.getByLabelText('From month'), { target: { value: '2026-08' } });
     fireEvent.change(screen.getByLabelText('To month'), { target: { value: '2026-10' } });
 
-    expect(screen.getByLabelText('From month')).toHaveValue('2026-08');
+    expect(screen.getByLabelText('From month')).toHaveValue('August 2026');
     expect(screen.getByLabelText('To month')).toHaveValue('2026-10');
     expect(screen.getByTestId('location')).toHaveTextContent('/?period=custom&from=2026-08&to=2026-10');
   });

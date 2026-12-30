@@ -1035,6 +1035,10 @@
 .drawer-sheet-bottom[data-ending-style] { transition-duration: var(--motion-drawer-out); }
 .drawer-sheet-bottom[data-swiping] { transition-duration: 0ms; }
 
+/* The phone navigation drawer enters from the left edge (#2130). Entrance only: it closes at once. */
+.drawer-left-anim { animation: drawerLeftIn var(--motion-drawer-in) var(--ease-out); }
+@keyframes drawerLeftIn { from { transform: translateX(-100%); } to { transform: none; } }
+
 /* ---------- Exits (#1970): ~20% shorter than the entrance, same transform/opacity only.
    Base UI dialogs wait for [data-ending-style]; hand-rolled overlays use [data-closing]
    (useExitPresence). Pointer events off so a closing overlay never eats a click. */
@@ -1049,7 +1053,7 @@
 /* ---------- Menus/popovers grow from their trigger: --menu-origin is set inline per
    placement (e.g. "top right" under the trigger, "bottom left" when flipped up).
    A menu opened from the keyboard appears instantly (#2122): Base UI marks such an open with
-   data-instant (the Combobox and the hand-rolled NotificationBell set it themselves). ---------- */
+   data-instant (the Combobox and the hand-rolled ProjectStatusControl set it themselves). ---------- */
 .menu-pop-anim { transform-origin: var(--menu-origin, top left); animation: menuPopIn var(--motion-menu-in) var(--ease-out); }
 /* Scale only, no fade: a menu is an opaque surface from its first frame (a fade reads as see-through). */
 @keyframes menuPopIn { from { transform: scale(0.96); } to { transform: none; } }
@@ -1099,7 +1103,7 @@
   .confirm-anim[data-ending-style], .confirm-anim[data-closing],
   .confirm-scrim-anim[data-ending-style], .confirm-scrim-anim[data-closing],
   .confirm-sheet-anim[data-ending-style],
-  .menu-pop-anim, .save-pulse::after, .icon-swap-in, .icon-swap-out { animation: none; }
+  .drawer-left-anim, .menu-pop-anim, .save-pulse::after, .icon-swap-in, .icon-swap-out { animation: none; }
   .save-pulse::after { display: none; }
   .icon-swap-out { display: none; }
 }

@@ -1,4 +1,5 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { formatDay } from '@/src/lib/format';
+import { describe, it, expect, vi, beforeEach, type MockInstance } from 'vitest';
 import { act, render, screen, within, waitFor } from '@testing-library/react';
 import { MemoryRouter, Route, Routes, useLocation, useNavigate } from 'react-router';
 import userEvent from '@testing-library/user-event';
@@ -7,6 +8,7 @@ import { join } from 'node:path';
 import i18n from '@/src/lib/i18n';
 import { onlineManager, QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { useWorkOrder, useWorkOrderAllocations, useWorkOrderBoq } from '@/src/hooks/useWorkOrderRecord';
+import { workOrderListRepository } from '@/src/lib/repositories/workOrderLists';
 import { useWorkOrderAcceptancesFor } from '@/src/hooks/useWorkOrderAcceptances';
 import { useIncidentMutations } from '@/src/hooks/useIncidents';
 import { preloadWorkOrder } from '@/src/lib/routeData';
@@ -41,6 +43,8 @@ vi.mock('@/src/hooks/useCloseoutChecklist', async (original) => ({
 const historyCalls = vi.hoisted(() => vi.fn());
 vi.mock('@/src/hooks/useRecordHistory', () => ({ useRecordHistory: (...args: unknown[]) => { historyCalls(...args); return { data: undefined, isError: false }; } }));
 const priceVisibility = vi.hoisted(() => ({ visible: true }));
+/** #3191: the scope tab's rate read, stubbed so a test that counts another read's calls sees only its own. */
+let scopeRatesRead: MockInstance<typeof workOrderListRepository.scopeRates>;
 vi.mock('@/src/hooks/useHidePrices', () => ({ useMaySeePrices: () => priceVisibility.visible }));
 const viewerOpen = vi.hoisted(() => vi.fn());
 const delayedSurvey = vi.hoisted(() => ({ pending: false, wait: new Promise<void>(() => {}) }));
@@ -124,13 +128,30 @@ vi.mock('./project-detail/tabs/TasksTab', () => { listModuleLoads.push('tasks');
 vi.mock('./incidents/IncidentsList', () => { listModuleLoads.push('issues'); return ({ IncidentsList: (p: { scope?: { projectId?: string; workOrderId?: string }; embedded?: boolean }) => <div data-testid="wo-issues-tab-stub">{`${p.scope?.projectId ?? ''}|${p.scope?.workOrderId ?? ''}|${String(Boolean(p.embedded))}`}</div> }); });
 
 vi.mock('./work-order-detail/ClientMaterialSection', () => ({
-  ClientMaterialSection: ({ workOrderId }: { workOrderId: string }) =>
-    <div data-testid="client-material-stub" data-wo={workOrderId} />,
+  ClientMaterialSection: ({ workOrderId, markedRequisitionId }: { workOrderId: string; markedRequisitionId?: string | null }) =>
+    <div data-testid="client-material-stub" data-wo={workOrderId} data-marked={markedRequisitionId ?? undefined} />,
+}));
+// #3853: the counts have their own test (MaterialIndex.test.tsx); this page owns the gates it is given.
+vi.mock('./work-order-detail/MaterialIndex', () => ({
+  MaterialIndex: (p: { workOrderId: string; showStock: boolean; showClient: boolean }) => <div data-testid="material-index-stub">{`${p.workOrderId}|${p.showStock}|${p.showClient}`}</div>,
 }));
 vi.mock('./work-order-detail/WorkOrderEquipmentSection', () => ({
-  WorkOrderEquipmentSection: (p: { workOrderId: string; workOrderStatus: string }) =>
-    <div data-testid="wo-equipment-stub">{`${p.workOrderId}|${p.workOrderStatus}`}</div>,
+  WorkOrderEquipmentSection: (p: { workOrderId: string; workOrderStatus: string; costHref?: string | null }) =>
+    <div data-testid="wo-equipment-stub" data-cost-href={p.costHref ?? 'none'}>{`${p.workOrderId}|${p.workOrderStatus}`}</div>,
 }));
+// #3873: this page owns the order of the cost blocks; the daily target and the revenue plan have their own tests.
+const revenuePlan = vi.hoisted(() => ({ on: false, mounts: 0 }));
+vi.mock('./work-order-detail/DailyTargetGate', async () => {
+  const React = await import('react');
+  const { usePlanFigureReport } = await import('./work-order-detail/PlanFiguresContext');
+  const Card = () => {
+    React.useState(() => ++revenuePlan.mounts);
+    usePlanFigureReport('daily', [{ key: 'targetMonth', label: 'Daily target this month', value: '1', caption: '', state: 'value' }], () => undefined);
+    return <div data-testid="wo-page-daily-target" />;
+  };
+  return { DailyTargetGate: () => revenuePlan.on ? <Card /> : null };
+});
+vi.mock('./work-order-detail/RevenuePlanGate', () => ({ RevenuePlanGate: () => revenuePlan.on ? <div data-testid="wo-page-revenue-plan" /> : null }));
 vi.mock('./project-detail/WorkOrderCostVariations', () => ({
   WorkOrderCostVariations: ({ workOrderId }: { workOrderId: string }) => <div data-testid="wo-cost-variations-stub">{workOrderId}</div>,
 }));
@@ -222,6 +243,7 @@ const openArea = async (name: RegExp) => {
 };
 
 beforeEach(async () => {
+  revenuePlan.on = false; revenuePlan.mounts = 0;
   h.liveCost = false; h.showRealPerformance = false; h.performanceAllowed = true; h.viewerId = 'u-finance'; h.role = 'Finance'; h.orgId = undefined;
   delayedSurvey.pending = false;
   delayedCheckpoint.pending = false;
@@ -230,6 +252,7 @@ beforeEach(async () => {
   holding.items = [closeoutItem('Closing report')]; holding.steps = []; holding.closeout = {};
   issueWaiting.data = undefined; issueWaiting.isPending = false; issueWaiting.isError = false; issueWaiting.refetch.mockReset(); issueWaiting.calls.length = 0;
   priceVisibility.visible = true;
+  scopeRatesRead = vi.spyOn(workOrderListRepository, 'scopeRates').mockResolvedValue({});
   historyCalls.mockClear();
   h.canBilling = true;
   h.stock = false;
@@ -410,6 +433,28 @@ describe('WorkOrderDetail', () => {
     const header = screen.getByTestId('record-header');
     expect(within(header).queryByTestId('wo-complete')).toBeNull();
     expect(within(header).getByText('Could not load')).toBeVisible();
+  });
+
+  it.each([
+    ['both dates in the one date format', '2026-01-05', '2026-03-20'],
+    ['a dash for a date that is not set', null, null],
+  ])('#3846 the header shows %s after the progress', async (_name, start, end) => {
+    h.wo = q({ ...WO, start_date: start, end_date: end });
+    await renderPage();
+    const header = within(screen.getByTestId('record-header'));
+    expect(header.getByText('Progress').compareDocumentPosition(header.getByText('Start'))).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+    expect(header.getByText('Start').compareDocumentPosition(header.getByText('End'))).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+    expect(header.getByTestId('wo-start-date').textContent).toBe(start ? formatDay(start) : '—');
+    expect(header.getByTestId('wo-end-date').textContent).toBe(end ? formatDay(end) : '—');
+  });
+
+  it('#3845 says progress is hidden for the role, with no Retry, when a source is refused', async () => {
+    h.basts = q(undefined, { isError: true, error: { code: '42501' } });
+    await renderPage();
+    const header = screen.getByTestId('record-header');
+    expect(within(header).getByText('Hidden for your role')).toBeVisible();
+    expect(within(header).queryByText('Could not load')).toBeNull();
+    expect(within(header).queryByRole('button', { name: /retry|try again/i })).toBeNull();
   });
 
   it('#3088 waits to read site-location settings until the section approaches the viewport', async () => {
@@ -931,6 +976,22 @@ describe('WorkOrderDetail', () => {
     await renderPage('material');
     expect(screen.queryByTestId('client-material-stub')).toBeNull();
   });
+  it('#3853 the Material tab opens with links to the sections this person sees, before the sections themselves', async () => {
+    h.stock = true;
+    const { unmount } = await renderPage('material');
+    const index = await screen.findByTestId('material-index-stub');
+    expect(index.textContent).toBe('w1|true|true');
+    expect(document.getElementById('wo-material-stock')).toHaveTextContent('Stock for this work order');
+    expect(index.compareDocumentPosition(screen.getByTestId('wo-stock')) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    unmount();
+    h.stock = false;
+    await renderPage('material');
+    expect((await screen.findByTestId('material-index-stub')).textContent).toBe('w1|false|true');
+  });
+  it('#3853 the link of a pickup task marks its client requisition', async () => {
+    await renderEntry('/work-orders/w1/material?csr=r7');
+    expect(screen.getByTestId('client-material-stub').dataset.marked).toBe('r7');
+  });
   it('AC-WOC-003 a Draft shows its checks before issue; an issued work order does not', async () => {
     const { unmount } = await renderPage();
     expect(screen.queryByTestId('wo-checks-stub')).toBeNull();
@@ -970,6 +1031,24 @@ describe('WorkOrderDetail', () => {
   it('AC-WORP-005 scope shows accepted quantity and percent from confirmed acceptances of THIS work order', async () => {
     await renderPage();
     expect(screen.getByTestId('scope-pct-b1').textContent).toBe('50%');
+  });
+  it('#3191 scope lines show the rate of the gated read to a person who sees prices, in the work order currency', async () => {
+    h.orgId = 'o1';
+    scopeRatesRead.mockResolvedValue({ b1: { areaRate: '8.5', contractRate: '5' } });
+    await renderPage();
+    expect(await screen.findByTestId('scope-rate-b1')).toHaveTextContent('8.5');
+    expect(screen.getByRole('columnheader', { name: 'Rate (IDR)' })).toBeInTheDocument();
+    expect(scopeRatesRead).toHaveBeenCalledWith('w1');
+  });
+  it('#3191 a person who may not see prices gets the scope table without rates, and the rates are never asked for', async () => {
+    h.orgId = 'o1'; priceVisibility.visible = false;
+    scopeRatesRead.mockResolvedValue({ b1: { areaRate: '8.5', contractRate: '5' } });
+    scopeRatesRead.mockClear();
+    await renderPage();
+    expect(screen.getByTestId('scope-pct-b1')).toBeInTheDocument();
+    expect(screen.queryByText(/Rate \(/)).toBeNull();
+    expect(screen.queryByTestId('scope-value-b1')).toBeNull();
+    expect(scopeRatesRead).not.toHaveBeenCalled();
   });
   it('#1126 the header says how far the work order has got, value-weighted over its contract lines', async () => {
     await renderPage();
@@ -1147,7 +1226,9 @@ describe('WorkOrderDetail', () => {
     expect(Object.keys(id).sort()).toEqual(Object.keys(en).sort());
     expect(Object.entries(id).filter(([, v]) => v.trim() === '')).toEqual([]);
     // Every page string is translated: no key whose Bahasa text is still the English sentence (placeholders-only strings excepted).
-    expect(Object.keys(en).filter((k) => /[a-z]{4,}/i.test(en[k].replace(/\{\{.*?\}\}/g, '')) && en[k] === id[k])).toEqual([]);
+    // #3846: the approved Bahasa text of these two is the same word as in English.
+    const sameWord = ['scope.area', 'scope.radius'];
+    expect(Object.keys(en).filter((k) => /[a-z]{4,}/i.test(en[k].replace(/\{\{.*?\}\}/g, '')) && en[k] === id[k] && !sameWord.includes(k))).toEqual([]);
   });
   // #3282: Issues and Tasks tabs render the full scoped lists (IncidentsList and TasksTab).
   it('#3282 Issues tab renders the scoped IncidentsList and hides the tab when the incidents module is off', async () => {
@@ -1492,4 +1573,71 @@ it('prefetches the right bundle after the module gate settles during a hover', a
     await openArea(/^Cost and plan/);
     expect(rpc).toHaveBeenCalledTimes(1);
   } finally { plan.mockRestore(); rpc.mockRestore(); }
+});
+
+describe('#3873 the daily target and the machine days are close at hand', () => {
+  const loadCost = async () => {
+    const { rollupProject } = await import('@/src/lib/workOrderPlanVsActual');
+    const workOrders = [{ id: 'w1', woNumber: 'WO-1', title: 'One', status: 'Issued', currency: 'IDR', revenue: '100.00', revenueComplete: true }];
+    const usage = (id: string, reference: string, quantity: number) => ({ ...ln('equipment_usage', id, null), reference, quantity, quantityUnit: 'hours', currency: 'IDR', amount: '10.00', reason: 'counted', personId: null });
+    const lines = [usage('eq1', 'Welder', 8), usage('eq2', 'Welder', 6), usage('eq3', 'Crane', 5)];
+    h.pva = q({ workOrders, plans: [], split: null, rollup: rollupProject({ workOrders, lines, plans: [], split: null, restricted: false } as never) });
+    h.lines = q({ equipment_usage: lines });
+    h.links = q({ 'equipment_usage:eq1': '/equipment/assets/a', 'equipment_usage:eq2': '/equipment/assets/a', 'equipment_usage:eq3': '/equipment/assets/b' });
+  };
+  const order = () => [...screen.getByTestId('wo-area-cost').querySelectorAll('[data-testid]')].map((el) => el.getAttribute('data-testid'))
+    .filter((id) => ['wo-cost-figures', 'wo-plan-figures', 'wo-page-daily-target', 'wo-page-pva-categories', 'wo-page-revenue-plan', 'wo-cost-variations-stub'].includes(id!));
+
+  it('puts the plan strip and the daily target between the cost figures and the cost by category', async () => {
+    revenuePlan.on = true;
+    await loadCost();
+    await renderPage('cost');
+    await screen.findByTestId('wo-plan-figures');
+    expect(order()).toEqual(['wo-cost-figures', 'wo-plan-figures', 'wo-page-daily-target', 'wo-page-pva-categories', 'wo-page-revenue-plan', 'wo-cost-variations-stub']);
+  });
+  it('reads as before when the organisation has no revenue plan', async () => {
+    await loadCost();
+    await renderPage('cost');
+    await screen.findByTestId('wo-page-pva-categories');
+    expect(order()).toEqual(['wo-cost-figures', 'wo-page-pva-categories', 'wo-cost-variations-stub']);
+  });
+  it('keeps the daily target while the cost read is still running, failed, or closed to the role', async () => {
+    revenuePlan.on = true;
+    const loading = await renderPage('cost');
+    expect(await screen.findByTestId('wo-page-daily-target')).toBeInTheDocument();
+    loading.unmount();
+    h.pva = q(undefined, { isError: true });
+    const failed = await renderPage('cost');
+    expect(await screen.findByTestId('wo-page-daily-target')).toBeInTheDocument();
+    failed.unmount();
+    priceVisibility.visible = false; h.canBilling = false;
+    await renderPage('cost');
+    expect(await screen.findByTestId('wo-page-daily-target')).toBeInTheDocument();
+  });
+  it('gives the equipment section the cost address only when the role sees cost and plan', async () => {
+    const view = await renderPage('material');
+    expect((await screen.findByTestId('wo-equipment-stub')).dataset.costHref).toBe('/work-orders/w1/cost');
+    view.unmount();
+    h.canBilling = false; h.stock = true;
+    await renderPage('material');
+    expect((await screen.findByTestId('wo-equipment-stub')).dataset.costHref).toBe('none');
+  });
+  it('?machine= opens the cost list on that machine, with its total, and "Show all costs" still clears it', async () => {
+    await loadCost();
+    await renderEntry('/work-orders/w1/cost?machine=a');
+    expect(await screen.findByTestId('cost-machine-filter')).toHaveTextContent('Welder');
+    expect(screen.getByTestId('cost-machine-total-Welder-hours')).toHaveTextContent('14');
+    expect(screen.getByTestId('cost-line-eq1')).toBeVisible();
+    expect(screen.queryByTestId('cost-line-eq3')).toBeNull();
+    await userEvent.click(screen.getByRole('button', { name: 'Show all costs' }));
+    expect(screen.queryByTestId('cost-machine-filter')).toBeNull();
+    expect(screen.getByTestId('cost-line-eq3')).toBeVisible();
+  });
+  it('waits for the machine links before it draws the filtered list', async () => {
+    await loadCost();
+    h.links = q(undefined, { isPending: true });
+    await renderEntry('/work-orders/w1/cost?machine=a');
+    await waitFor(() => expect(document.getElementById('work-order-cost-ledger')).not.toBeNull());
+    expect(screen.queryByText(/equipment\/assets/)).toBeNull();
+  });
 });

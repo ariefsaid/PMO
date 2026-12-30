@@ -125,6 +125,7 @@
       "capability": "Odoo apps available",
       "capabilityMissing": "Missing: {{missing}}",
       "capabilityHint": "Checked when the company is chosen and on every re-check.",
+      "outstandingJournals": "These journals do not post payments straight to their own bank or cash account: {{journals}}. A payment then stays out of the bank or cash balance until someone reconciles the bank statement in Odoo. If you reconcile bank statements in Odoo, keep this setting.",
       "mapOnce": "Map once",
       "mapOnceHint": "Accounts, units and the default warehouse, proposed together and accepted in one step.",
       "sends": "Sends finished",
@@ -372,6 +373,7 @@
         "readBackFailed": "The ERP company could not be read back, so nothing was recorded. Try again.",
         "notKept": "The ERP did not keep every chosen default, so nothing was recorded. Try again.",
         "newerSaved": "A newer change to the company accounts was saved for this connection, so this one was not recorded.",
+        "stillSaving": "Another change to the company accounts is still being saved, so this one was not saved. Try again in a few minutes.",
         "connectionChanged": "The ERP connection changed while this was being set, so nothing was recorded.",
         "notRecorded": "The change was not recorded. Try again.",
         "companyChanged": "The company accounts were changed in the ERP after PMO read them, so nothing was saved. Reload and try again.",
@@ -428,6 +430,7 @@
         "planFirst": "Choose the cost-account plan for projects first, then send this project again.",
         "projectNumber": "This project has no project number yet, so its cost account cannot be named. Give it one, then send it again.",
         "unitUnmapped": "The ERP refused this {{noun}}: its unit has no match in Odoo yet.",
+        "categoryMissing": "The ERP refused this {{noun}}: Odoo has no top-level product category named Goods. Add it in Odoo, then send again.",
         "notApplied": "This row could not be applied.",
         "companyGone": "This company is no longer in PMO.",
         "projectGone": "This project is no longer in PMO.",
@@ -538,14 +541,14 @@
     },
     "fiscalYear": {
       "label": "Next fiscal year",
-      "missingRole": "Ask your Admin to grant the integration user Read and Create permissions on the Fiscal Year document type in ERPNext. PMO checks again on the next sync.",
-      "noCurrentYear": "Ask your Admin to add or enable a Fiscal Year covering today in ERPNext and assign it to the linked company. PMO checks again on the next sync.",
-      "disabledYear": "Ask your Admin to review the disabled Fiscal Year {{year}} in ERPNext and enable it only if it is the intended period. PMO checks again on the next sync.",
-      "held": "Operator attention is needed because PMO could not confirm the next fiscal year.",
-      "refused": "Operator attention is needed because PMO could not create the next fiscal year.",
-      "refusedNoReason": "Operator attention is needed because PMO could not create the next fiscal year.",
-      "ambiguousOverlap": "Ask your Admin to correct Fiscal Year date ranges and company assignments in ERPNext so one enabled year applies. PMO checks again on the next sync.",
-      "reviewSettings": "Ask your Admin to review Fiscal Year settings in ERPNext for the linked company. PMO checks again on the next sync."
+      "missingRole": "Ask the platform Operator to grant the integration user Read and Create permissions on the Fiscal Year document type in ERPNext. PMO checks again on the next sync.",
+      "noCurrentYear": "Ask the platform Operator to add or enable a Fiscal Year covering today in ERPNext and assign it to the linked company. PMO checks again on the next sync.",
+      "disabledYear": "Ask the platform Operator to review the disabled Fiscal Year {{year}} in ERPNext and enable it only if it is the intended period. PMO checks again on the next sync.",
+      "held": "Platform Operator attention is needed because PMO could not confirm the next fiscal year.",
+      "refused": "Platform Operator attention is needed because PMO could not create the next fiscal year.",
+      "refusedNoReason": "Platform Operator attention is needed because PMO could not create the next fiscal year.",
+      "ambiguousOverlap": "Ask the platform Operator to correct Fiscal Year date ranges and company assignments in ERPNext so one enabled year applies. PMO checks again on the next sync.",
+      "reviewSettings": "Ask the platform Operator to review Fiscal Year settings in ERPNext for the linked company. PMO checks again on the next sync."
     },
     "m365App": {
       "heading": "Microsoft 365 app",
@@ -852,6 +855,7 @@
       "down": "Move down",
       "remove": "Remove",
       "add": "Add checkpoint",
+      "limit": "At most 12 checkpoints.",
       "save": "Save checkpoints",
       "saved": "Checkpoints saved",
       "invalid": {
@@ -911,12 +915,12 @@
     },
     "claimOverCap": {
       "title": "Claims over the claimable quantity",
+      "summary": "Refuses a claim line above the quantity still claimable. When off, the claim goes through with a warning.",
       "loadError": "The claim quantity setting could not be loaded.",
       "saved": "Claim quantity setting saved",
       "helper": "A claim line is measured against the quantity still claimable on its work order line: the surveyed quantity when there is one, otherwise the accepted (BAST) quantity, otherwise the ordered quantity, less what live claims already took. Warn only lets the claim through with a warning on the form. Refuse stops the claim until the quantity is lowered or the next acceptance is confirmed.",
       "warn": "Warn only",
       "block": "Refuse",
-      "adminOnly": "Only an Admin can change this.",
       "turnOn": "Refuse claims over the claimable quantity",
       "turnOff": "Only warn on claims over the claimable quantity"
     },

@@ -17,6 +17,17 @@ const fail = (message: string, code: string) => h.rpc.mockResolvedValueOnce({ da
 beforeEach(() => h.rpc.mockReset());
 
 describe('getOdooLedgerHealth (AC-ODA-009/010)', () => {
+  it('#1507: names the unlinked accounts and counts the held issued-material costs', async () => {
+    const base = { state: 'fresh', asOf: null, caughtUp: true, lastCensus: null, check: null, lastGood: null, unmapped: null, unattributed: null };
+    ok({ ...base, unlinked: { count: 2, debit: '7.00', credit: '0.00', accounts: ['Head office'] }, stockCostsHeld: 3 });
+    const health = await getOdooLedgerHealth();
+    expect(health.unlinked).toEqual({ count: 2, debit: '7.00', credit: '0.00', accounts: ['Head office'] });
+    expect(health.stockCostsHeld).toBe(3);
+    // An answer from before the count existed holds none.
+    ok({ ...base, unlinked: null });
+    expect((await getOdooLedgerHealth()).stockCostsHeld).toBe(0);
+  });
+
   it('sends only the project id (never an org) and returns the parsed health', async () => {
     ok({
       state: 'stale', asOf: '2026-11-07T10:00:00Z', caughtUp: true, lastCensus: null,
@@ -39,6 +50,15 @@ describe('getOdooLedgerHealth (AC-ODA-009/010)', () => {
     const health = await getOdooLedgerHealth(PROJECT);
     expect(health.check).toBeNull();
     expect(health.unmapped).toBeNull();
+    expect(health.stockHeld).toBeNull();
+  });
+
+  it('#2340 names the products whose stock cost waits, and refuses a malformed answer', async () => {
+    const base = { state: 'fresh', asOf: null, caughtUp: true };
+    ok({ ...base, stockHeld: { lines: 3, productCount: 2, products: ['Gravel', 'Sand'] } });
+    expect((await getOdooLedgerHealth()).stockHeld).toEqual({ lines: 3, productCount: 2, products: ['Gravel', 'Sand'] });
+    ok({ ...base, stockHeld: { lines: 3, products: 'Gravel' } });
+    await expect(getOdooLedgerHealth()).rejects.toMatchObject({ code: 'odoo-ledger-invalid-response' });
   });
 
   it('refuses a malformed state instead of guessing', async () => {
@@ -92,7 +112,7 @@ describe('statements', () => {
   });
 
   it('parses a complete statement with its provenance and the balance flag', async () => {
-    ok({ state: 'complete', companyLabel: 'Acme', generation: { asOf: '2026-11-07T10:00:00Z' },
+    ok({ state: 'complete', companyLabel: 'Acme', generation: { asOf: '2026-11-07T10:00:00Z', stockCostsHeld: 2 },
       selection: { periodKind: 'month', periodStart: '2026-10-01', statement: 'balance_sheet', scopeKind: 'company', projectId: null, viewKind: 'account_breakdown' },
       result: { viewKind: 'account_breakdown', period: { kind: 'month', currentStart: '2026-10-01', currentEnd: '2026-10-31', priorStart: '2026-09-01', priorEnd: '2026-09-30' }, hasActivity: true,
         payload: {
@@ -103,6 +123,7 @@ describe('statements', () => {
     const read = await getOdooStatement({ statement: 'balance_sheet', periodKind: 'month', periodStart: '2026-10-01' });
     if (read.state !== 'complete') throw new Error('expected complete');
     expect(read.provenance.caughtUp).toBe(false);
+    expect(read.provenance.stockCostsHeld).toBe(2);
     expect(read.current.summary[0]).toMatchObject({ balanced: false, difference: '10.00' });
     expect(read.provenance.unattributed).toEqual({ count: 1, debit: '5', credit: '0' });
   });

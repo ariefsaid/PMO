@@ -3,197 +3,210 @@
     "first": 8,
     "total": 15
   },
-  "baseline": "60083711e",
+  "baseline": "59842090a",
   "routes": [
     {
       "route": "/calendar",
       "role": "executive",
-      "first": 9,
-      "total": 25,
+      "first": 4,
+      "total": 7,
       "expectedOutcome": "content",
-      "status": "measured"
+      "status": "measured",
+      "reason": "Started early on purpose: the tasks, the phases and the project names start with the navigation."
     },
     {
       "route": "/calendar",
       "role": "admin",
-      "first": 9,
-      "total": 25,
+      "first": 4,
+      "total": 7,
       "expectedOutcome": "content",
-      "status": "measured"
+      "status": "measured",
+      "reason": "Started early on purpose: the tasks, the phases and the project names start with the navigation."
     },
     {
       "route": "/calendar",
       "role": "finance",
-      "first": 9,
-      "total": 25,
+      "first": 4,
+      "total": 7,
       "expectedOutcome": "content",
-      "status": "measured"
+      "status": "measured",
+      "reason": "Started early on purpose: the tasks, the phases and the project names start with the navigation."
     },
     {
       "route": "/calendar",
       "role": "engineer",
-      "first": 2,
-      "total": 28,
+      "first": 4,
+      "total": 9,
       "expectedOutcome": "content",
-      "status": "measured"
+      "status": "measured",
+      "reason": "Started early on purpose: the tasks, the phases and the project names start with the navigation."
     },
     {
       "route": "/calendar",
       "role": "pm",
-      "first": 2,
-      "total": 25,
+      "first": 4,
+      "total": 7,
       "expectedOutcome": "content",
-      "status": "measured"
+      "status": "measured",
+      "reason": "Started early on purpose: the tasks, the phases and the project names start with the navigation."
     },
     {
       "route": "/projects",
       "role": "admin",
-      "first": 9,
-      "total": 17,
+      "first": 6,
+      "total": 12,
       "expectedOutcome": "content",
-      "status": "measured"
+      "status": "measured",
+      "reason": "Started early on purpose: the progress, money and budget figures start as soon as the list arrives."
     },
     {
       "route": "/finance/reports",
       "role": "executive",
-      "first": 10,
-      "total": 19,
+      "first": 2,
+      "total": 9,
       "expectedOutcome": "content",
       "status": "measured"
     },
     {
       "route": "/finance/reports",
       "role": "admin",
-      "first": 10,
-      "total": 19,
+      "first": 2,
+      "total": 9,
       "expectedOutcome": "content",
       "status": "measured"
     },
     {
       "route": "/projects",
       "role": "finance",
-      "first": 9,
-      "total": 17,
+      "first": 6,
+      "total": 12,
       "expectedOutcome": "content",
-      "status": "measured"
+      "status": "measured",
+      "reason": "Started early on purpose: the progress, money and budget figures start as soon as the list arrives."
     },
     {
       "route": "/",
       "role": "finance",
-      "first": 14,
-      "total": 47,
+      "first": 6,
+      "total": 19,
       "expectedOutcome": "content",
       "status": "measured"
     },
     {
       "route": "/",
       "role": "admin",
-      "first": 14,
-      "total": 45,
+      "first": 6,
+      "total": 17,
       "expectedOutcome": "content",
       "status": "measured"
     },
     {
       "route": "/projects/:projectId/activity",
       "role": "admin",
-      "first": 3,
-      "total": 21,
+      "first": 8,
+      "total": 18,
       "expectedOutcome": "content",
-      "status": "measured"
+      "status": "measured",
+      "reason": "Started early on purpose: the Overview behind the drawer starts with the navigation. The history itself needs one read. The total fell."
     },
     {
       "route": "/crews",
       "role": "executive",
-      "first": 9,
+      "first": 5,
       "total": 16,
+      "expectedOutcome": "content",
+      "status": "measured",
+      "reason": "Loans between crews are read after the first content. The crew members come in pages of 1,000 rows of the test data."
+    },
+    {
+      "route": "/sales",
+      "role": "executive",
+      "first": 2,
+      "total": 7,
       "expectedOutcome": "content",
       "status": "measured"
     },
     {
       "route": "/sales",
-      "role": "executive",
-      "first": 9,
-      "total": 12,
-      "expectedOutcome": "content",
-      "status": "measured"
-    },
-    {
-      "route": "/sales",
       "role": "admin",
-      "first": 9,
-      "total": 12,
+      "first": 2,
+      "total": 7,
       "expectedOutcome": "content",
       "status": "measured"
     },
     {
       "route": "/crews",
       "role": "admin",
-      "first": 9,
+      "first": 5,
       "total": 16,
       "expectedOutcome": "content",
-      "status": "measured"
+      "status": "measured",
+      "reason": "Loans between crews are read after the first content. The crew members come in pages of 1,000 rows of the test data."
     },
     {
       "route": "/work-orders",
       "role": "admin",
-      "first": 9,
-      "total": 18,
+      "first": 2,
+      "total": 11,
       "expectedOutcome": "content",
       "status": "measured"
     },
     {
       "route": "/work-orders",
       "role": "executive",
-      "first": 9,
-      "total": 18,
+      "first": 2,
+      "total": 11,
       "expectedOutcome": "content",
       "status": "measured"
     },
     {
       "route": "/crews",
       "role": "pm",
-      "first": 2,
+      "first": 5,
       "total": 16,
       "expectedOutcome": "content",
-      "status": "measured"
+      "status": "measured",
+      "reason": "Loans between crews are read after the first content. The crew members come in pages of 1,000 rows of the test data."
     },
     {
       "route": "/sales",
       "role": "finance",
-      "first": 9,
-      "total": 12,
+      "first": 2,
+      "total": 7,
       "expectedOutcome": "content",
       "status": "measured"
     },
     {
       "route": "/projects",
       "role": "pm",
-      "first": 2,
-      "total": 17,
+      "first": 6,
+      "total": 12,
       "expectedOutcome": "content",
-      "status": "measured"
+      "status": "measured",
+      "reason": "Started early on purpose: the progress, money and budget figures start as soon as the list arrives."
     },
     {
       "route": "/projects",
       "role": "executive",
-      "first": 9,
-      "total": 17,
+      "first": 6,
+      "total": 12,
       "expectedOutcome": "content",
-      "status": "measured"
+      "status": "measured",
+      "reason": "Started early on purpose: the progress, money and budget figures start as soon as the list arrives."
     },
     {
       "route": "/projects/:projectId/overview",
       "role": "finance",
-      "first": 11,
-      "total": 23,
+      "first": 7,
+      "total": 19,
       "expectedOutcome": "content",
       "status": "measured"
     },
     {
       "route": "/work-orders",
       "role": "finance",
-      "first": 9,
-      "total": 18,
+      "first": 2,
+      "total": 11,
       "expectedOutcome": "content",
       "status": "measured"
     },
@@ -201,7 +214,7 @@
       "route": "/stock",
       "role": "engineer",
       "first": 2,
-      "total": 20,
+      "total": 13,
       "expectedOutcome": "content",
       "status": "measured"
     },
@@ -209,30 +222,30 @@
       "route": "/sales",
       "role": "pm",
       "first": 2,
-      "total": 12,
+      "total": 7,
       "expectedOutcome": "content",
       "status": "measured"
     },
     {
       "route": "/finance",
       "role": "executive",
-      "first": 10,
-      "total": 42,
+      "first": 2,
+      "total": 18,
       "expectedOutcome": "content",
       "status": "measured"
     },
     {
       "route": "/finance/reports",
       "role": "finance",
-      "first": 10,
-      "total": 19,
+      "first": 2,
+      "total": 9,
       "expectedOutcome": "content",
       "status": "measured"
     },
     {
       "route": "/projects/:projectId/procurement",
       "role": "admin",
-      "first": 11,
+      "first": 5,
       "total": 16,
       "expectedOutcome": "content",
       "status": "measured"
@@ -240,88 +253,92 @@
     {
       "route": "/finance",
       "role": "admin",
-      "first": 10,
-      "total": 45,
+      "first": 2,
+      "total": 20,
       "expectedOutcome": "content",
       "status": "measured"
     },
     {
       "route": "/finance",
       "role": "finance",
-      "first": 10,
-      "total": 45,
+      "first": 2,
+      "total": 20,
       "expectedOutcome": "content",
       "status": "measured"
     },
     {
       "route": "/approvals",
       "role": "pm",
-      "first": 2,
-      "total": 29,
+      "first": 3,
+      "total": 19,
       "expectedOutcome": "content",
-      "status": "measured"
+      "status": "measured",
+      "reason": "The open request reads its approval chain and its budget figures after the list."
     },
     {
       "route": "/finance/receivables",
       "role": "finance",
-      "first": 10,
-      "total": 20,
+      "first": 6,
+      "total": 11,
       "expectedOutcome": "content",
-      "status": "measured"
+      "status": "measured",
+      "reason": "Started early on purpose: the project and manager names start with the invoices, so the list is drawn once."
     },
     {
       "route": "/work-orders",
       "role": "pm",
       "first": 2,
-      "total": 18,
+      "total": 11,
       "expectedOutcome": "content",
       "status": "measured"
     },
     {
       "route": "/",
       "role": "engineer",
-      "first": 2,
-      "total": 22,
+      "first": 5,
+      "total": 11,
       "expectedOutcome": "content",
       "status": "measured"
     },
     {
       "route": "/projects/:projectId/contract",
       "role": "admin",
-      "first": 13,
-      "total": 68,
+      "first": 11,
+      "total": 24,
       "expectedOutcome": "content",
       "status": "measured"
     },
     {
       "route": "/projects",
       "role": "engineer",
-      "first": 2,
-      "total": 18,
+      "first": 4,
+      "total": 12,
       "expectedOutcome": "content",
       "status": "measured"
     },
     {
       "route": "/crews",
       "role": "engineer",
-      "first": 2,
-      "total": 19,
+      "first": 5,
+      "total": 18,
       "expectedOutcome": "content",
-      "status": "measured"
+      "status": "measured",
+      "reason": "Loans between crews are read after the first content. The crew members come in pages of 1,000 rows of the test data."
     },
     {
       "route": "/finance/receivables",
       "role": "admin",
-      "first": 10,
-      "total": 20,
+      "first": 6,
+      "total": 11,
       "expectedOutcome": "content",
-      "status": "measured"
+      "status": "measured",
+      "reason": "Started early on purpose: the project and manager names start with the invoices, so the list is drawn once."
     },
     {
       "route": "/finance/work-in-hand",
       "role": "executive",
-      "first": 10,
-      "total": 11,
+      "first": 2,
+      "total": 6,
       "expectedOutcome": "content",
       "status": "measured"
     },
@@ -329,191 +346,201 @@
       "route": "/work-orders",
       "role": "engineer",
       "first": 2,
-      "total": 19,
+      "total": 11,
       "expectedOutcome": "content",
       "status": "measured"
     },
     {
       "route": "/approvals",
       "role": "executive",
-      "first": 9,
-      "total": 34,
+      "first": 8,
+      "total": 16,
       "expectedOutcome": "content",
-      "status": "measured"
+      "status": "measured",
+      "reason": "The first request opens beside the list, and its approval rules and approvers are read with it. The open request reads its approval chain and its budget figures after the list."
     },
     {
       "route": "/finance/receivables",
       "role": "executive",
-      "first": 10,
-      "total": 20,
+      "first": 6,
+      "total": 11,
       "expectedOutcome": "content",
-      "status": "measured"
+      "status": "measured",
+      "reason": "Started early on purpose: the project and manager names start with the invoices, so the list is drawn once."
     },
     {
       "route": "/crews",
       "role": "finance",
-      "first": 9,
+      "first": 5,
       "total": 16,
       "expectedOutcome": "content",
-      "status": "measured"
+      "status": "measured",
+      "reason": "Loans between crews are read after the first content. The crew members come in pages of 1,000 rows of the test data."
     },
     {
       "route": "/material-requests",
       "role": "pm",
-      "first": 2,
-      "total": 14,
+      "first": 6,
+      "total": 9,
       "expectedOutcome": "content",
-      "status": "measured"
+      "status": "measured",
+      "reason": "Started early on purpose: the waiting list and the project names start with the navigation, and the rows follow at once."
     },
     {
       "route": "/finance/work-in-hand",
       "role": "finance",
-      "first": 10,
-      "total": 11,
+      "first": 2,
+      "total": 6,
       "expectedOutcome": "content",
       "status": "measured"
     },
     {
       "route": "/finance/work-in-hand",
       "role": "admin",
-      "first": 10,
-      "total": 11,
+      "first": 2,
+      "total": 6,
       "expectedOutcome": "content",
       "status": "measured"
     },
     {
       "route": "/procurement",
       "role": "engineer",
-      "first": 12,
-      "total": 17,
-      "expectedOutcome": "content",
-      "status": "measured"
-    },
-    {
-      "route": "/finance/work-in-hand",
-      "role": "pm",
-      "first": 2,
-      "total": 10,
-      "expectedOutcome": "content",
-      "status": "measured"
-    },
-    {
-      "route": "/procurement",
-      "role": "admin",
-      "first": 9,
-      "total": 21,
-      "expectedOutcome": "content",
-      "status": "measured"
-    },
-    {
-      "route": "/procurement",
-      "role": "finance",
-      "first": 9,
-      "total": 21,
-      "expectedOutcome": "content",
-      "status": "measured"
-    },
-    {
-      "route": "/procurement",
-      "role": "executive",
-      "first": 9,
-      "total": 20,
-      "expectedOutcome": "content",
-      "status": "measured"
-    },
-    {
-      "route": "/sales-invoices/:invoiceId",
-      "role": "pm",
-      "first": 14,
-      "total": 18,
-      "expectedOutcome": "content",
-      "status": "measured"
-    },
-    {
-      "route": "/approvals",
-      "role": "admin",
-      "first": 9,
-      "total": 28,
-      "expectedOutcome": "content",
-      "status": "measured"
-    },
-    {
-      "route": "/procurement/new",
-      "role": "engineer",
-      "first": 2,
-      "total": 21,
-      "expectedOutcome": "content",
-      "status": "measured"
-    },
-    {
-      "route": "/approvals",
-      "role": "finance",
-      "first": 9,
-      "total": 33,
-      "expectedOutcome": "content",
-      "status": "measured"
-    },
-    {
-      "route": "/sales-invoices/:invoiceId",
-      "role": "finance",
-      "first": 14,
-      "total": 18,
-      "expectedOutcome": "content",
-      "status": "measured"
-    },
-    {
-      "route": "/finance/receivables",
-      "role": "pm",
-      "first": 2,
+      "first": 4,
       "total": 9,
       "expectedOutcome": "content",
       "status": "measured"
     },
     {
+      "route": "/finance/work-in-hand",
+      "role": "pm",
+      "first": 2,
+      "total": 5,
+      "expectedOutcome": "content",
+      "status": "measured"
+    },
+    {
+      "route": "/procurement",
+      "role": "admin",
+      "first": 3,
+      "total": 19,
+      "expectedOutcome": "content",
+      "status": "measured",
+      "reason": "The purchase list comes in pages of 1,000 rows of the test data, after the two totals."
+    },
+    {
+      "route": "/procurement",
+      "role": "finance",
+      "first": 3,
+      "total": 19,
+      "expectedOutcome": "content",
+      "status": "measured",
+      "reason": "The purchase list comes in pages of 1,000 rows of the test data, after the two totals."
+    },
+    {
+      "route": "/procurement",
+      "role": "executive",
+      "first": 3,
+      "total": 18,
+      "expectedOutcome": "content",
+      "status": "measured",
+      "reason": "The purchase list comes in pages of 1,000 rows of the test data, after the two totals."
+    },
+    {
+      "route": "/sales-invoices/:invoiceId",
+      "role": "pm",
+      "first": 2,
+      "total": 13,
+      "expectedOutcome": "content",
+      "status": "measured"
+    },
+    {
+      "route": "/approvals",
+      "role": "admin",
+      "first": 3,
+      "total": 17,
+      "expectedOutcome": "content",
+      "status": "measured",
+      "reason": "The open request reads its approval chain and its budget figures after the list."
+    },
+    {
+      "route": "/procurement/new",
+      "role": "engineer",
+      "first": 3,
+      "total": 15,
+      "expectedOutcome": "content",
+      "status": "measured",
+      "reason": "Started early on purpose: the project and supplier lists start with the navigation. The total fell."
+    },
+    {
+      "route": "/approvals",
+      "role": "finance",
+      "first": 8,
+      "total": 16,
+      "expectedOutcome": "content",
+      "status": "measured",
+      "reason": "The first request opens beside the list, and its approval rules and approvers are read with it. The open request reads its approval chain and its budget figures after the list."
+    },
+    {
+      "route": "/sales-invoices/:invoiceId",
+      "role": "finance",
+      "first": 2,
+      "total": 13,
+      "expectedOutcome": "content",
+      "status": "measured"
+    },
+    {
+      "route": "/finance/receivables",
+      "role": "pm",
+      "first": 1,
+      "total": 4,
+      "expectedOutcome": "content",
+      "status": "measured"
+    },
+    {
       "route": "/finance/receivables",
       "role": "engineer",
-      "first": 2,
-      "total": 12,
+      "first": 1,
+      "total": 6,
       "expectedOutcome": "content",
       "status": "measured"
     },
     {
       "route": "/equipment/assets/:assetId",
       "role": "finance",
-      "first": 13,
-      "total": 19,
+      "first": 8,
+      "total": 11,
       "expectedOutcome": "content",
       "status": "measured"
     },
     {
       "route": "/stock/ledger",
       "role": "finance",
-      "first": 9,
-      "total": 14,
+      "first": 4,
+      "total": 8,
       "expectedOutcome": "content",
       "status": "measured"
     },
     {
       "route": "/companies/:companyId",
       "role": "admin",
-      "first": 11,
-      "total": 16,
+      "first": 7,
+      "total": 10,
       "expectedOutcome": "content",
       "status": "measured"
     },
     {
       "route": "/procurement/:procurementId/purchase-orders/:orderId/print",
       "role": "engineer",
-      "first": 11,
-      "total": 11,
+      "first": 9,
+      "total": 9,
       "expectedOutcome": "denied",
       "status": "measured"
     },
     {
       "route": "/finance",
       "role": "pm",
-      "first": 2,
-      "total": 9,
+      "first": 1,
+      "total": 4,
       "expectedOutcome": "content",
       "status": "measured"
     },
@@ -521,15 +548,15 @@
       "route": "/companies/:companyId",
       "role": "pm",
       "first": 7,
-      "total": 16,
+      "total": 10,
       "expectedOutcome": "content",
       "status": "measured"
     },
     {
       "route": "/site-reports",
       "role": "admin",
-      "first": 9,
-      "total": 14,
+      "first": 2,
+      "total": 9,
       "expectedOutcome": "content",
       "status": "measured"
     },
@@ -537,87 +564,88 @@
       "route": "/approvals",
       "role": "engineer",
       "first": 2,
-      "total": 21,
+      "total": 6,
       "expectedOutcome": "content",
       "status": "measured"
     },
     {
       "route": "/stock/new/issue",
       "role": "pm",
-      "first": 2,
-      "total": 18,
+      "first": 6,
+      "total": 10,
       "expectedOutcome": "content",
-      "status": "measured"
+      "status": "measured",
+      "reason": "Started together on purpose: the form shows its locations, keepers, materials and units as soon as it opens. The total fell."
     },
     {
       "route": "/stock/ledger",
       "role": "pm",
-      "first": 2,
-      "total": 14,
+      "first": 4,
+      "total": 8,
       "expectedOutcome": "content",
       "status": "measured"
     },
     {
       "route": "/finance",
       "role": "engineer",
-      "first": 2,
-      "total": 12,
+      "first": 1,
+      "total": 6,
       "expectedOutcome": "content",
       "status": "measured"
     },
     {
       "route": "/sales-invoices/:invoiceId",
       "role": "admin",
-      "first": 14,
-      "total": 18,
+      "first": 2,
+      "total": 13,
       "expectedOutcome": "content",
       "status": "measured"
     },
     {
       "route": "/sales-invoices/:invoiceId",
       "role": "executive",
-      "first": 14,
-      "total": 18,
+      "first": 2,
+      "total": 13,
       "expectedOutcome": "content",
       "status": "measured"
     },
     {
       "route": "/stock/ledger",
       "role": "admin",
-      "first": 9,
-      "total": 14,
+      "first": 4,
+      "total": 8,
       "expectedOutcome": "content",
       "status": "measured"
     },
     {
       "route": "/companies/:companyId",
       "role": "executive",
-      "first": 11,
-      "total": 16,
+      "first": 7,
+      "total": 10,
       "expectedOutcome": "content",
       "status": "measured"
     },
     {
       "route": "/companies/:companyId",
       "role": "finance",
-      "first": 11,
-      "total": 16,
+      "first": 7,
+      "total": 10,
       "expectedOutcome": "content",
       "status": "measured"
     },
     {
       "route": "/contacts",
       "role": "executive",
-      "first": 9,
-      "total": 12,
+      "first": 2,
+      "total": 6,
       "expectedOutcome": "content",
       "status": "measured"
     },
     {
       "route": "/contacts",
       "role": "admin",
-      "first": 9,
-      "total": 12,
+      "first": 2,
+      "total": 6,
       "expectedOutcome": "content",
       "status": "measured"
     },
@@ -625,7 +653,7 @@
       "route": "/stock/setup",
       "role": "engineer",
       "first": 2,
-      "total": 21,
+      "total": 9,
       "expectedOutcome": "content",
       "status": "measured"
     },
@@ -633,95 +661,97 @@
       "route": "/site-reports",
       "role": "engineer",
       "first": 2,
-      "total": 17,
+      "total": 11,
       "expectedOutcome": "content",
       "status": "measured"
     },
     {
       "route": "/site-reports",
       "role": "finance",
-      "first": 9,
-      "total": 15,
+      "first": 2,
+      "total": 10,
       "expectedOutcome": "content",
       "status": "measured"
     },
     {
       "route": "/stock/setup",
       "role": "executive",
-      "first": 9,
-      "total": 18,
+      "first": 2,
+      "total": 7,
       "expectedOutcome": "content",
       "status": "measured"
     },
     {
       "route": "/stock/new/receive",
       "role": "pm",
-      "first": 3,
-      "total": 18,
+      "first": 8,
+      "total": 11,
       "expectedOutcome": "content",
-      "status": "measured"
+      "status": "measured",
+      "reason": "Started together on purpose: the form shows its locations, keepers, materials and units as soon as it opens. The receiving setting decides which form opens, and the tags fix the cost of client material at zero. The total fell."
     },
     {
       "route": "/stock/setup",
       "role": "admin",
-      "first": 9,
-      "total": 18,
+      "first": 2,
+      "total": 7,
       "expectedOutcome": "content",
       "status": "measured"
     },
     {
       "route": "/material-requests/:requestId",
       "role": "finance",
-      "first": 23,
-      "total": 30,
+      "first": 2,
+      "total": 13,
       "expectedOutcome": "content",
-      "status": "measured"
+      "status": "measured",
+      "reason": "The side menu's saved views are in view, so the shell reads them after the first content."
     },
     {
       "route": "/stock/setup",
       "role": "pm",
       "first": 2,
-      "total": 18,
+      "total": 7,
       "expectedOutcome": "content",
       "status": "measured"
     },
     {
       "route": "/stock/ledger",
       "role": "executive",
-      "first": 9,
-      "total": 14,
+      "first": 4,
+      "total": 8,
       "expectedOutcome": "content",
       "status": "measured"
     },
     {
       "route": "/stock/setup",
       "role": "finance",
-      "first": 9,
-      "total": 18,
+      "first": 2,
+      "total": 7,
       "expectedOutcome": "content",
       "status": "measured"
     },
     {
       "route": "/site-reports/:reportId",
       "role": "engineer",
-      "first": 8,
-      "total": 28,
+      "first": 2,
+      "total": 12,
       "expectedOutcome": "content",
       "status": "measured"
     },
     {
       "route": "/finance/billing-plan",
       "role": "finance",
-      "first": 10,
-      "total": 14,
+      "first": 4,
+      "total": 9,
       "expectedOutcome": "content",
       "status": "measured"
     },
     {
       "route": "/site-reports",
       "role": "executive",
-      "first": 9,
-      "total": 13,
+      "first": 2,
+      "total": 8,
       "expectedOutcome": "content",
       "status": "measured"
     },
@@ -729,79 +759,82 @@
       "route": "/timesheets",
       "role": "engineer",
       "first": 2,
-      "total": 19,
+      "total": 13,
       "expectedOutcome": "content",
-      "status": "measured"
+      "status": "measured",
+      "reason": "The side menu's saved views are in view, so the shell reads them after the first content."
     },
     {
       "route": "/companies",
       "role": "admin",
-      "first": 9,
-      "total": 11,
+      "first": 2,
+      "total": 9,
       "expectedOutcome": "content",
       "status": "measured"
     },
     {
       "route": "/stock/ledger",
       "role": "engineer",
-      "first": 2,
-      "total": 17,
+      "first": 4,
+      "total": 10,
       "expectedOutcome": "content",
       "status": "measured"
     },
     {
       "route": "/site-reports/:reportId",
       "role": "finance",
-      "first": 15,
-      "total": 27,
+      "first": 9,
+      "total": 12,
       "expectedOutcome": "content",
       "status": "measured"
     },
     {
       "route": "/site-reports/:reportId",
       "role": "admin",
-      "first": 15,
-      "total": 27,
+      "first": 9,
+      "total": 12,
       "expectedOutcome": "content",
       "status": "measured"
     },
     {
       "route": "/stock/new/issue",
       "role": "engineer",
-      "first": 2,
-      "total": 21,
+      "first": 6,
+      "total": 12,
       "expectedOutcome": "content",
-      "status": "measured"
+      "status": "measured",
+      "reason": "Started together on purpose: the form shows its locations, keepers, materials and units as soon as it opens. The total fell."
     },
     {
       "route": "/stock/new/return",
       "role": "pm",
-      "first": 2,
-      "total": 18,
+      "first": 6,
+      "total": 10,
       "expectedOutcome": "content",
-      "status": "measured"
+      "status": "measured",
+      "reason": "Started together on purpose: the form shows its locations, keepers, materials and units as soon as it opens. The total fell."
     },
     {
       "route": "/site-reports/crews",
       "role": "finance",
-      "first": 9,
-      "total": 12,
+      "first": 3,
+      "total": 6,
       "expectedOutcome": "content",
       "status": "measured"
     },
     {
       "route": "/stock/new/issue",
       "role": "admin",
-      "first": 9,
-      "total": 18,
+      "first": 4,
+      "total": 8,
       "expectedOutcome": "content",
       "status": "measured"
     },
     {
       "route": "/incidents",
       "role": "admin",
-      "first": 9,
-      "total": 12,
+      "first": 2,
+      "total": 8,
       "expectedOutcome": "content",
       "status": "measured"
     },
@@ -809,279 +842,286 @@
       "route": "/site-reports",
       "role": "pm",
       "first": 2,
-      "total": 15,
+      "total": 10,
       "expectedOutcome": "content",
       "status": "measured"
     },
     {
       "route": "/stock/reorder",
       "role": "admin",
-      "first": 9,
-      "total": 16,
+      "first": 4,
+      "total": 10,
       "expectedOutcome": "content",
-      "status": "measured"
+      "status": "measured",
+      "reason": "The side menu's saved views are in view, so the shell reads them after the first content."
     },
     {
       "route": "/equipment/assets/:assetId",
       "role": "engineer",
-      "first": 6,
-      "total": 18,
+      "first": 5,
+      "total": 10,
       "expectedOutcome": "content",
       "status": "measured"
     },
     {
       "route": "/material-requests/:requestId/edit",
       "role": "engineer",
-      "first": 11,
-      "total": 24,
+      "first": 4,
+      "total": 20,
       "expectedOutcome": "content",
       "status": "measured"
     },
     {
       "route": "/expenses/:claimId",
       "role": "pm",
-      "first": 6,
-      "total": 20,
+      "first": 3,
+      "total": 11,
       "expectedOutcome": "content",
       "status": "measured"
     },
     {
       "route": "/stock/new/receive",
       "role": "admin",
-      "first": 10,
-      "total": 18,
+      "first": 6,
+      "total": 9,
       "expectedOutcome": "content",
       "status": "measured"
     },
     {
       "route": "/stock/new/return",
       "role": "finance",
-      "first": 9,
-      "total": 17,
+      "first": 6,
+      "total": 9,
       "expectedOutcome": "content",
       "status": "measured"
     },
     {
       "route": "/stock/new/transfer",
       "role": "finance",
-      "first": 9,
-      "total": 17,
+      "first": 7,
+      "total": 10,
       "expectedOutcome": "content",
       "status": "measured"
     },
     {
       "route": "/expenses/:claimId",
       "role": "engineer",
-      "first": 8,
-      "total": 23,
+      "first": 3,
+      "total": 13,
       "expectedOutcome": "content",
       "status": "measured"
     },
     {
       "route": "/companies",
       "role": "executive",
-      "first": 9,
-      "total": 11,
+      "first": 2,
+      "total": 9,
       "expectedOutcome": "content",
       "status": "measured"
     },
     {
       "route": "/stock/new/transfer",
       "role": "admin",
-      "first": 9,
-      "total": 18,
+      "first": 5,
+      "total": 9,
       "expectedOutcome": "content",
       "status": "measured"
     },
     {
       "route": "/equipment/assets/:assetId",
       "role": "admin",
-      "first": 13,
-      "total": 19,
+      "first": 8,
+      "total": 11,
       "expectedOutcome": "content",
       "status": "measured"
     },
     {
       "route": "/stock/new/return",
       "role": "engineer",
-      "first": 2,
-      "total": 21,
+      "first": 6,
+      "total": 12,
       "expectedOutcome": "content",
-      "status": "measured"
+      "status": "measured",
+      "reason": "Started together on purpose: the form shows its locations, keepers, materials and units as soon as it opens. The total fell."
     },
     {
       "route": "/material-requests/settings",
       "role": "executive",
-      "first": 9,
-      "total": 13,
+      "first": 6,
+      "total": 9,
       "expectedOutcome": "content",
-      "status": "measured"
+      "status": "measured",
+      "reason": "The side menu's saved views are in view, so the shell reads them after the first content."
     },
     {
       "route": "/procurement/new",
       "role": "executive",
-      "first": 9,
-      "total": 16,
+      "first": 1,
+      "total": 5,
       "expectedOutcome": "content",
       "status": "measured"
     },
     {
       "route": "/equipment/assets/:assetId",
       "role": "pm",
-      "first": 6,
-      "total": 19,
+      "first": 8,
+      "total": 11,
       "expectedOutcome": "content",
       "status": "measured"
     },
     {
       "route": "/site-reports/:reportId",
       "role": "pm",
-      "first": 8,
-      "total": 25,
+      "first": 2,
+      "total": 10,
       "expectedOutcome": "content",
       "status": "measured"
     },
     {
       "route": "/stock/new/return",
       "role": "admin",
-      "first": 9,
-      "total": 18,
+      "first": 4,
+      "total": 8,
       "expectedOutcome": "content",
       "status": "measured"
     },
     {
       "route": "/stock/new/issue",
       "role": "finance",
-      "first": 9,
-      "total": 17,
+      "first": 6,
+      "total": 9,
       "expectedOutcome": "content",
       "status": "measured"
     },
     {
       "route": "/material-requests/:requestId",
       "role": "admin",
-      "first": 23,
-      "total": 30,
+      "first": 2,
+      "total": 11,
       "expectedOutcome": "content",
-      "status": "measured"
+      "status": "measured",
+      "reason": "The side menu's saved views are in view, so the shell reads them after the first content."
     },
     {
       "route": "/finance/billing-plan",
       "role": "executive",
-      "first": 10,
-      "total": 14,
+      "first": 4,
+      "total": 9,
       "expectedOutcome": "content",
       "status": "measured"
     },
     {
       "route": "/material-requests/:requestId",
       "role": "engineer",
-      "first": 16,
-      "total": 33,
+      "first": 2,
+      "total": 15,
       "expectedOutcome": "content",
-      "status": "measured"
+      "status": "measured",
+      "reason": "The side menu's saved views are in view, so the shell reads them after the first content."
     },
     {
       "route": "/procurement/new",
       "role": "admin",
-      "first": 9,
-      "total": 16,
+      "first": 1,
+      "total": 5,
       "expectedOutcome": "content",
       "status": "measured"
     },
     {
       "route": "/meetings/new",
       "role": "executive",
-      "first": 9,
-      "total": 10,
+      "first": 1,
+      "total": 4,
       "expectedOutcome": "content",
       "status": "measured"
     },
     {
       "route": "/stock/new/receive",
       "role": "finance",
-      "first": 10,
-      "total": 18,
+      "first": 8,
+      "total": 11,
       "expectedOutcome": "content",
       "status": "measured"
     },
     {
       "route": "/finance/payables",
       "role": "admin",
-      "first": 10,
-      "total": 22,
+      "first": 6,
+      "total": 12,
       "expectedOutcome": "content",
       "status": "measured"
     },
     {
       "route": "/procurement/new",
       "role": "finance",
-      "first": 9,
-      "total": 16,
+      "first": 1,
+      "total": 5,
       "expectedOutcome": "content",
       "status": "measured"
     },
     {
       "route": "/contacts",
       "role": "finance",
-      "first": 9,
-      "total": 12,
+      "first": 2,
+      "total": 6,
       "expectedOutcome": "content",
       "status": "measured"
     },
     {
       "route": "/stock/new/return",
       "role": "executive",
-      "first": 9,
-      "total": 17,
+      "first": 6,
+      "total": 9,
       "expectedOutcome": "content",
       "status": "measured"
     },
     {
       "route": "/material-requests/:requestId",
       "role": "executive",
-      "first": 23,
-      "total": 30,
+      "first": 2,
+      "total": 13,
       "expectedOutcome": "content",
-      "status": "measured"
+      "status": "measured",
+      "reason": "The side menu's saved views are in view, so the shell reads them after the first content."
     },
     {
       "route": "/stock/new/receive",
       "role": "engineer",
-      "first": 3,
-      "total": 21,
+      "first": 8,
+      "total": 13,
       "expectedOutcome": "content",
-      "status": "measured"
+      "status": "measured",
+      "reason": "Started together on purpose: the form shows its locations, keepers, materials and units as soon as it opens. The receiving setting decides which form opens, and the tags fix the cost of client material at zero. The total fell."
     },
     {
       "route": "/site-reports/:reportId",
       "role": "executive",
-      "first": 15,
-      "total": 27,
+      "first": 9,
+      "total": 12,
       "expectedOutcome": "content",
       "status": "measured"
     },
     {
       "route": "/finance/billing-plan",
       "role": "admin",
-      "first": 10,
-      "total": 14,
+      "first": 4,
+      "total": 9,
       "expectedOutcome": "content",
       "status": "measured"
     },
     {
       "route": "/stock/new/transfer",
       "role": "executive",
-      "first": 9,
-      "total": 17,
+      "first": 7,
+      "total": 10,
       "expectedOutcome": "content",
       "status": "measured"
     },
     {
       "route": "/projects/new",
       "role": "admin",
-      "first": 9,
-      "total": 13,
+      "first": 1,
+      "total": 7,
       "expectedOutcome": "content",
       "status": "measured"
     },
@@ -1089,95 +1129,98 @@
       "route": "/contacts",
       "role": "pm",
       "first": 2,
-      "total": 12,
+      "total": 6,
       "expectedOutcome": "content",
       "status": "measured"
     },
     {
       "route": "/stock/new/transfer",
       "role": "pm",
-      "first": 2,
-      "total": 18,
+      "first": 7,
+      "total": 11,
       "expectedOutcome": "content",
-      "status": "measured"
+      "status": "measured",
+      "reason": "Started together on purpose: the form shows its locations, keepers, materials and units as soon as it opens. The transfer setting decides which form opens. The total fell."
     },
     {
       "route": "/meetings/new",
       "role": "admin",
-      "first": 9,
-      "total": 10,
+      "first": 1,
+      "total": 4,
       "expectedOutcome": "content",
       "status": "measured"
     },
     {
       "route": "/procurement/new",
       "role": "pm",
-      "first": 2,
-      "total": 16,
+      "first": 1,
+      "total": 5,
       "expectedOutcome": "content",
       "status": "measured"
     },
     {
       "route": "/stock/documents",
       "role": "engineer",
-      "first": 2,
-      "total": 18,
+      "first": 4,
+      "total": 13,
       "expectedOutcome": "content",
       "status": "measured"
     },
     {
       "route": "/stock/new/transfer",
       "role": "engineer",
-      "first": 2,
-      "total": 21,
+      "first": 7,
+      "total": 13,
       "expectedOutcome": "content",
-      "status": "measured"
+      "status": "measured",
+      "reason": "Started together on purpose: the form shows its locations, keepers, materials and units as soon as it opens. The transfer setting decides which form opens. The total fell."
     },
     {
       "route": "/material-requests/settings",
       "role": "admin",
-      "first": 9,
-      "total": 18,
+      "first": 8,
+      "total": 11,
       "expectedOutcome": "content",
-      "status": "measured"
+      "status": "measured",
+      "reason": "The side menu's saved views are in view, so the shell reads them after the first content."
     },
     {
       "route": "/incidents",
       "role": "executive",
-      "first": 9,
-      "total": 12,
+      "first": 2,
+      "total": 8,
       "expectedOutcome": "content",
       "status": "measured"
     },
     {
       "route": "/stock/new/issue",
       "role": "executive",
-      "first": 9,
-      "total": 17,
+      "first": 6,
+      "total": 9,
       "expectedOutcome": "content",
       "status": "measured"
     },
     {
       "route": "/stock/new/receive",
       "role": "executive",
-      "first": 10,
-      "total": 18,
+      "first": 8,
+      "total": 11,
       "expectedOutcome": "content",
       "status": "measured"
     },
     {
       "route": "/expenses/:claimId",
       "role": "finance",
-      "first": 13,
-      "total": 20,
+      "first": 3,
+      "total": 11,
       "expectedOutcome": "content",
       "status": "measured"
     },
     {
       "route": "/stock",
       "role": "finance",
-      "first": 9,
-      "total": 17,
+      "first": 2,
+      "total": 11,
       "expectedOutcome": "content",
       "status": "measured"
     },
@@ -1185,119 +1228,121 @@
       "route": "/stock",
       "role": "pm",
       "first": 2,
-      "total": 17,
+      "total": 11,
       "expectedOutcome": "content",
       "status": "measured"
     },
     {
       "route": "/finance/payables",
       "role": "executive",
-      "first": 10,
-      "total": 22,
+      "first": 6,
+      "total": 12,
       "expectedOutcome": "content",
       "status": "measured"
     },
     {
       "route": "/finance/payables",
       "role": "finance",
-      "first": 10,
-      "total": 22,
+      "first": 6,
+      "total": 12,
       "expectedOutcome": "content",
       "status": "measured"
     },
     {
       "route": "/material-requests/:requestId",
       "role": "pm",
-      "first": 16,
-      "total": 30,
+      "first": 2,
+      "total": 13,
       "expectedOutcome": "content",
-      "status": "measured"
+      "status": "measured",
+      "reason": "The side menu's saved views are in view, so the shell reads them after the first content."
     },
     {
       "route": "/equipment/assets/:assetId",
       "role": "executive",
-      "first": 13,
-      "total": 17,
+      "first": 7,
+      "total": 10,
       "expectedOutcome": "content",
       "status": "measured"
     },
     {
       "route": "/material-requests/:requestId/edit",
       "role": "finance",
-      "first": 18,
-      "total": 21,
+      "first": 4,
+      "total": 18,
       "expectedOutcome": "content",
       "status": "measured"
     },
     {
       "route": "/expenses/new",
       "role": "admin",
-      "first": 9,
-      "total": 15,
+      "first": 5,
+      "total": 8,
       "expectedOutcome": "content",
       "status": "measured"
     },
     {
       "route": "/companies",
       "role": "finance",
-      "first": 9,
+      "first": 2,
+      "total": 9,
+      "expectedOutcome": "content",
+      "status": "measured"
+    },
+    {
+      "route": "/stock",
+      "role": "executive",
+      "first": 2,
       "total": 11,
       "expectedOutcome": "content",
       "status": "measured"
     },
     {
       "route": "/stock",
-      "role": "executive",
-      "first": 9,
-      "total": 17,
-      "expectedOutcome": "content",
-      "status": "measured"
-    },
-    {
-      "route": "/stock",
       "role": "admin",
-      "first": 9,
-      "total": 17,
+      "first": 2,
+      "total": 9,
       "expectedOutcome": "content",
       "status": "measured"
     },
     {
       "route": "/incoming-payments/:receiptId",
       "role": "executive",
-      "first": 13,
-      "total": 13,
+      "first": 3,
+      "total": 6,
       "expectedOutcome": "content",
       "status": "measured"
     },
     {
       "route": "/contacts/:contactId",
       "role": "pm",
-      "first": 7,
-      "total": 15,
+      "first": 5,
+      "total": 8,
       "expectedOutcome": "content",
       "status": "measured"
     },
     {
       "route": "/stock/documents/:documentId",
       "role": "admin",
-      "first": 9,
-      "total": 14,
+      "first": 2,
+      "total": 7,
       "expectedOutcome": "content",
       "status": "measured"
     },
     {
       "route": "/stock/reorder",
       "role": "finance",
-      "first": 9,
-      "total": 16,
+      "first": 4,
+      "total": 10,
       "expectedOutcome": "content",
-      "status": "measured"
+      "status": "measured",
+      "reason": "The side menu's saved views are in view, so the shell reads them after the first content."
     },
     {
       "route": "/contacts/:contactId",
       "role": "executive",
-      "first": 12,
-      "total": 15,
+      "first": 5,
+      "total": 8,
       "expectedOutcome": "content",
       "status": "measured"
     },
@@ -1305,7 +1350,7 @@
       "route": "/stock/documents/:documentId",
       "role": "engineer",
       "first": 2,
-      "total": 17,
+      "total": 9,
       "expectedOutcome": "content",
       "status": "measured"
     },
@@ -1313,15 +1358,16 @@
       "route": "/equipment",
       "role": "admin",
       "first": 9,
-      "total": 17,
+      "total": 12,
       "expectedOutcome": "content",
-      "status": "measured"
+      "status": "measured",
+      "reason": "The status, proof, downtime, target and expiry reads fill the first screen and start together once the machines are known. The side menu's saved views are in view, so the shell reads them after the first content."
     },
     {
       "route": "/expenses/:claimId",
       "role": "executive",
-      "first": 13,
-      "total": 20,
+      "first": 3,
+      "total": 11,
       "expectedOutcome": "content",
       "status": "measured"
     },
@@ -1329,103 +1375,109 @@
       "route": "/incidents",
       "role": "engineer",
       "first": 2,
-      "total": 15,
+      "total": 10,
       "expectedOutcome": "content",
       "status": "measured"
     },
     {
       "route": "/stock/documents",
       "role": "finance",
-      "first": 9,
-      "total": 15,
+      "first": 4,
+      "total": 11,
       "expectedOutcome": "content",
       "status": "measured"
     },
     {
       "route": "/equipment",
       "role": "engineer",
-      "first": 2,
-      "total": 20,
+      "first": 8,
+      "total": 13,
       "expectedOutcome": "content",
-      "status": "measured"
+      "status": "measured",
+      "reason": "The status, proof, downtime, target and expiry reads fill the first screen and start together once the machines are known. The side menu's saved views are in view, so the shell reads them after the first content."
     },
     {
       "route": "/material-requests/:requestId/edit",
       "role": "admin",
-      "first": 18,
-      "total": 21,
+      "first": 4,
+      "total": 18,
       "expectedOutcome": "content",
       "status": "measured"
     },
     {
       "route": "/material-requests/:requestId/edit",
       "role": "executive",
-      "first": 18,
-      "total": 21,
+      "first": 4,
+      "total": 18,
       "expectedOutcome": "content",
       "status": "measured"
     },
     {
       "route": "/expenses/new",
       "role": "pm",
-      "first": 2,
-      "total": 15,
+      "first": 5,
+      "total": 8,
       "expectedOutcome": "content",
-      "status": "measured"
+      "status": "measured",
+      "reason": "The form needs the accounting connection, the person's open advances and the cash limit at once. The total fell."
     },
     {
       "route": "/stock/reorder",
       "role": "executive",
-      "first": 9,
-      "total": 16,
+      "first": 4,
+      "total": 10,
       "expectedOutcome": "content",
-      "status": "measured"
+      "status": "measured",
+      "reason": "The side menu's saved views are in view, so the shell reads them after the first content."
     },
     {
       "route": "/incoming-payments/:receiptId",
       "role": "pm",
-      "first": 7,
-      "total": 13,
+      "first": 3,
+      "total": 6,
       "expectedOutcome": "content",
       "status": "measured"
     },
     {
       "route": "/equipment/availability",
       "role": "executive",
-      "first": 9,
-      "total": 17,
+      "first": 4,
+      "total": 11,
       "expectedOutcome": "content",
-      "status": "measured"
+      "status": "measured",
+      "reason": "The side menu's saved views are in view, so the shell reads them after the first content."
     },
     {
       "route": "/equipment/availability",
       "role": "admin",
-      "first": 9,
-      "total": 17,
+      "first": 4,
+      "total": 11,
       "expectedOutcome": "content",
-      "status": "measured"
+      "status": "measured",
+      "reason": "The side menu's saved views are in view, so the shell reads them after the first content."
     },
     {
       "route": "/stock/reorder",
       "role": "pm",
-      "first": 2,
-      "total": 16,
+      "first": 4,
+      "total": 10,
       "expectedOutcome": "content",
-      "status": "measured"
+      "status": "measured",
+      "reason": "The side menu's saved views are in view, so the shell reads them after the first content."
     },
     {
       "route": "/expenses/new",
       "role": "executive",
-      "first": 9,
-      "total": 15,
+      "first": 5,
+      "total": 8,
       "expectedOutcome": "content",
       "status": "measured"
     },
     {
       "route": "/incoming-payments/:receiptId",
       "role": "finance",
-      "first": 13,
-      "total": 13,
+      "first": 3,
+      "total": 6,
       "expectedOutcome": "content",
       "status": "measured"
     },
@@ -1433,47 +1485,48 @@
       "route": "/companies",
       "role": "pm",
       "first": 2,
-      "total": 11,
+      "total": 9,
       "expectedOutcome": "content",
       "status": "measured"
     },
     {
       "route": "/meetings/new",
       "role": "pm",
-      "first": 2,
-      "total": 10,
+      "first": 1,
+      "total": 4,
       "expectedOutcome": "content",
       "status": "measured"
     },
     {
       "route": "/stock/reorder",
       "role": "engineer",
-      "first": 2,
-      "total": 19,
+      "first": 4,
+      "total": 12,
       "expectedOutcome": "content",
-      "status": "measured"
+      "status": "measured",
+      "reason": "The side menu's saved views are in view, so the shell reads them after the first content."
     },
     {
       "route": "/expenses/:claimId",
       "role": "admin",
-      "first": 13,
-      "total": 20,
+      "first": 3,
+      "total": 11,
       "expectedOutcome": "content",
       "status": "measured"
     },
     {
       "route": "/material-requests/new",
       "role": "executive",
-      "first": 9,
-      "total": 14,
+      "first": 1,
+      "total": 6,
       "expectedOutcome": "content",
       "status": "measured"
     },
     {
       "route": "/contacts/:contactId",
       "role": "admin",
-      "first": 12,
-      "total": 15,
+      "first": 5,
+      "total": 8,
       "expectedOutcome": "content",
       "status": "measured"
     },
@@ -1481,31 +1534,32 @@
       "route": "/equipment",
       "role": "executive",
       "first": 9,
-      "total": 17,
+      "total": 12,
       "expectedOutcome": "content",
-      "status": "measured"
+      "status": "measured",
+      "reason": "The status, proof, downtime, target and expiry reads fill the first screen and start together once the machines are known. The side menu's saved views are in view, so the shell reads them after the first content."
     },
     {
       "route": "/finance/payables",
       "role": "pm",
-      "first": 2,
-      "total": 9,
+      "first": 1,
+      "total": 4,
       "expectedOutcome": "content",
       "status": "measured"
     },
     {
       "route": "/stock/documents/:documentId",
       "role": "finance",
-      "first": 9,
-      "total": 14,
+      "first": 2,
+      "total": 7,
       "expectedOutcome": "content",
       "status": "measured"
     },
     {
       "route": "/meetings/:meetingId",
       "role": "pm",
-      "first": 7,
-      "total": 14,
+      "first": 2,
+      "total": 8,
       "expectedOutcome": "content",
       "status": "measured"
     },
@@ -1513,39 +1567,40 @@
       "route": "/stock/documents/:documentId",
       "role": "pm",
       "first": 2,
-      "total": 14,
+      "total": 7,
       "expectedOutcome": "content",
       "status": "measured"
     },
     {
       "route": "/equipment",
       "role": "pm",
-      "first": 2,
-      "total": 17,
+      "first": 9,
+      "total": 12,
       "expectedOutcome": "content",
-      "status": "measured"
+      "status": "measured",
+      "reason": "The status, proof, downtime, target and expiry reads fill the first screen and start together once the machines are known. The side menu's saved views are in view, so the shell reads them after the first content."
     },
     {
       "route": "/stock/documents/:documentId",
       "role": "executive",
-      "first": 9,
-      "total": 14,
+      "first": 2,
+      "total": 7,
       "expectedOutcome": "content",
       "status": "measured"
     },
     {
       "route": "/incoming-payments/:receiptId",
       "role": "admin",
-      "first": 13,
-      "total": 13,
+      "first": 3,
+      "total": 6,
       "expectedOutcome": "content",
       "status": "measured"
     },
     {
       "route": "/contacts/:contactId",
       "role": "finance",
-      "first": 12,
-      "total": 15,
+      "first": 5,
+      "total": 8,
       "expectedOutcome": "content",
       "status": "measured"
     },
@@ -1553,15 +1608,15 @@
       "route": "/incidents",
       "role": "pm",
       "first": 2,
-      "total": 12,
+      "total": 8,
       "expectedOutcome": "content",
       "status": "measured"
     },
     {
       "route": "/stock/usage-standards",
       "role": "pm",
-      "first": 2,
-      "total": 14,
+      "first": 5,
+      "total": 8,
       "expectedOutcome": "content",
       "status": "measured"
     },
@@ -1569,119 +1624,121 @@
       "route": "/equipment",
       "role": "finance",
       "first": 9,
-      "total": 17,
+      "total": 12,
       "expectedOutcome": "content",
-      "status": "measured"
+      "status": "measured",
+      "reason": "The status, proof, downtime, target and expiry reads fill the first screen and start together once the machines are known. The side menu's saved views are in view, so the shell reads them after the first content."
     },
     {
       "route": "/imprest/:floatId",
       "role": "finance",
-      "first": 17,
-      "total": 19,
+      "first": 10,
+      "total": 14,
       "expectedOutcome": "content",
       "status": "measured"
     },
     {
       "route": "/meetings/new",
       "role": "engineer",
-      "first": 2,
-      "total": 13,
+      "first": 1,
+      "total": 6,
       "expectedOutcome": "content",
       "status": "measured"
     },
     {
       "route": "/incidents",
       "role": "finance",
-      "first": 9,
-      "total": 12,
+      "first": 2,
+      "total": 8,
       "expectedOutcome": "content",
       "status": "measured"
     },
     {
       "route": "/timesheets",
       "role": "executive",
-      "first": 9,
-      "total": 12,
+      "first": 2,
+      "total": 7,
       "expectedOutcome": "content",
       "status": "measured"
     },
     {
       "route": "/meetings/new",
       "role": "finance",
-      "first": 9,
-      "total": 10,
+      "first": 1,
+      "total": 4,
       "expectedOutcome": "content",
       "status": "measured"
     },
     {
       "route": "/expenses/new",
       "role": "engineer",
-      "first": 2,
-      "total": 18,
+      "first": 5,
+      "total": 10,
       "expectedOutcome": "content",
-      "status": "measured"
+      "status": "measured",
+      "reason": "The form needs the accounting connection, the person's open advances and the cash limit at once. The total fell."
     },
     {
       "route": "/stock/documents",
       "role": "pm",
-      "first": 2,
-      "total": 15,
+      "first": 4,
+      "total": 11,
       "expectedOutcome": "content",
       "status": "measured"
     },
     {
       "route": "/meetings/:meetingId",
       "role": "engineer",
-      "first": 7,
-      "total": 17,
+      "first": 2,
+      "total": 10,
       "expectedOutcome": "content",
       "status": "measured"
     },
     {
       "route": "/meetings/:meetingId",
       "role": "admin",
-      "first": 14,
-      "total": 14,
+      "first": 2,
+      "total": 8,
       "expectedOutcome": "content",
       "status": "measured"
     },
     {
       "route": "/expenses/new",
       "role": "finance",
-      "first": 9,
-      "total": 15,
+      "first": 5,
+      "total": 8,
       "expectedOutcome": "content",
       "status": "measured"
     },
     {
       "route": "/procurement/:procurementId/purchase-orders/:orderId/print",
       "role": "admin",
-      "first": 15,
-      "total": 16,
+      "first": 7,
+      "total": 10,
       "expectedOutcome": "content",
       "status": "measured"
     },
     {
       "route": "/stock/opening",
       "role": "pm",
-      "first": 2,
-      "total": 9,
+      "first": 1,
+      "total": 5,
       "expectedOutcome": "content",
       "status": "measured"
     },
     {
       "route": "/stock/documents",
       "role": "admin",
-      "first": 9,
-      "total": 15,
+      "first": 4,
+      "total": 9,
       "expectedOutcome": "content",
       "status": "measured"
     },
     {
       "route": "/timesheets",
       "role": "admin",
-      "first": 9,
-      "total": 12,
+      "first": 2,
+      "total": 7,
       "expectedOutcome": "content",
       "status": "measured"
     },
@@ -1689,15 +1746,16 @@
       "route": "/equipment/assets",
       "role": "pm",
       "first": 2,
-      "total": 12,
+      "total": 6,
       "expectedOutcome": "content",
-      "status": "measured"
+      "status": "measured",
+      "reason": "The side menu's saved views are in view, so the shell reads them after the first content."
     },
     {
       "route": "/equipment-plans",
       "role": "engineer",
-      "first": 2,
-      "total": 14,
+      "first": 1,
+      "total": 7,
       "expectedOutcome": "content",
       "status": "measured"
     },
@@ -1705,111 +1763,115 @@
       "route": "/timesheets",
       "role": "pm",
       "first": 2,
-      "total": 16,
+      "total": 12,
       "expectedOutcome": "content",
-      "status": "measured"
+      "status": "measured",
+      "reason": "The side menu's saved views are in view, so the shell reads them after the first content."
     },
     {
       "route": "/views/:viewId/edit",
       "role": "executive",
-      "first": 10,
-      "total": 10,
+      "first": 2,
+      "total": 2,
       "expectedOutcome": "denied",
       "status": "measured"
     },
     {
       "route": "/administration/all-settings",
       "role": "admin",
-      "first": 9,
-      "total": 14,
+      "first": 1,
+      "total": 5,
       "expectedOutcome": "content",
       "status": "measured"
     },
     {
       "route": "/stock/opening",
       "role": "engineer",
-      "first": 2,
-      "total": 12,
+      "first": 1,
+      "total": 7,
       "expectedOutcome": "content",
       "status": "measured"
     },
     {
       "route": "/material-requests/:requestId/edit",
       "role": "pm",
-      "first": 11,
-      "total": 21,
+      "first": 4,
+      "total": 18,
       "expectedOutcome": "content",
       "status": "measured"
     },
     {
       "route": "/equipment/availability",
       "role": "finance",
-      "first": 9,
-      "total": 17,
+      "first": 4,
+      "total": 11,
       "expectedOutcome": "content",
-      "status": "measured"
+      "status": "measured",
+      "reason": "The side menu's saved views are in view, so the shell reads them after the first content."
     },
     {
       "route": "/procurement/:procurementId/purchase-orders/:orderId/print",
       "role": "pm",
-      "first": 10,
-      "total": 16,
+      "first": 7,
+      "total": 10,
       "expectedOutcome": "content",
       "status": "measured"
     },
     {
       "route": "/views/new",
       "role": "admin",
-      "first": 9,
-      "total": 9,
+      "first": 1,
+      "total": 4,
       "expectedOutcome": "content",
       "status": "measured"
     },
     {
       "route": "/views/new",
       "role": "finance",
-      "first": 9,
-      "total": 9,
+      "first": 1,
+      "total": 4,
       "expectedOutcome": "content",
       "status": "measured"
     },
     {
       "route": "/stock/usage-standards",
       "role": "finance",
-      "first": 9,
-      "total": 14,
+      "first": 5,
+      "total": 8,
       "expectedOutcome": "content",
       "status": "measured"
     },
     {
       "route": "/equipment/availability",
       "role": "pm",
-      "first": 2,
-      "total": 17,
+      "first": 4,
+      "total": 11,
       "expectedOutcome": "content",
-      "status": "measured"
+      "status": "measured",
+      "reason": "The side menu's saved views are in view, so the shell reads them after the first content."
     },
     {
       "route": "/equipment/assets",
       "role": "admin",
-      "first": 9,
-      "total": 12,
+      "first": 2,
+      "total": 6,
       "expectedOutcome": "content",
-      "status": "measured"
+      "status": "measured",
+      "reason": "The side menu's saved views are in view, so the shell reads them after the first content."
     },
     {
       "route": "/stock/at-risk",
       "role": "pm",
       "first": 2,
-      "total": 11,
+      "total": 6,
       "expectedOutcome": "content",
       "status": "measured"
     },
     {
       "route": "/finance/payables",
       "role": "engineer",
-      "first": 2,
-      "total": 12,
+      "first": 1,
+      "total": 6,
       "expectedOutcome": "content",
       "status": "measured"
     },
@@ -1817,79 +1879,80 @@
       "route": "/stock/at-risk",
       "role": "engineer",
       "first": 2,
-      "total": 14,
+      "total": 8,
       "expectedOutcome": "content",
       "status": "measured"
     },
     {
       "route": "/finance/statements",
       "role": "finance",
-      "first": 10,
-      "total": 13,
+      "first": 4,
+      "total": 8,
       "expectedOutcome": "content",
       "status": "measured"
     },
     {
       "route": "/stock/opening",
       "role": "finance",
-      "first": 9,
-      "total": 9,
+      "first": 1,
+      "total": 5,
       "expectedOutcome": "content",
       "status": "measured"
     },
     {
       "route": "/stock/documents",
       "role": "executive",
-      "first": 9,
-      "total": 15,
+      "first": 4,
+      "total": 11,
       "expectedOutcome": "content",
       "status": "measured"
     },
     {
       "route": "/stock/opening",
       "role": "admin",
-      "first": 9,
-      "total": 9,
+      "first": 1,
+      "total": 5,
       "expectedOutcome": "content",
       "status": "measured"
     },
     {
       "route": "/stock/usage-standards",
       "role": "admin",
-      "first": 9,
-      "total": 14,
+      "first": 5,
+      "total": 8,
       "expectedOutcome": "content",
       "status": "measured"
     },
     {
       "route": "/stock/usage-standards",
       "role": "engineer",
-      "first": 2,
-      "total": 17,
+      "first": 5,
+      "total": 10,
       "expectedOutcome": "content",
       "status": "measured"
     },
     {
       "route": "/views/new",
       "role": "executive",
-      "first": 9,
-      "total": 9,
+      "first": 1,
+      "total": 4,
       "expectedOutcome": "content",
       "status": "measured"
     },
     {
       "route": "/equipment/assets",
       "role": "executive",
-      "first": 9,
-      "total": 11,
+      "first": 2,
+      "total": 6,
       "expectedOutcome": "content",
-      "status": "measured"
+      "status": "measured",
+      "reason": "The side menu's saved views are in view, so the shell reads them after the first content."
     },
     {
       "route": "/finance/reports",
       "role": "pm",
-      "first": 2,
-      "total": 9,
+      "first": 1,
+      "total": 4,
       "expectedOutcome": "content",
       "status": "measured"
     },
@@ -1897,87 +1960,88 @@
       "route": "/stock/transfers/new",
       "role": "engineer",
       "first": 2,
-      "total": 19,
+      "total": 7,
       "expectedOutcome": "content",
       "status": "measured"
     },
     {
       "route": "/procurement/:procurementId/purchase-orders/:orderId/print",
       "role": "finance",
-      "first": 15,
-      "total": 16,
+      "first": 7,
+      "total": 10,
       "expectedOutcome": "content",
       "status": "measured"
     },
     {
       "route": "/equipment/assets",
       "role": "finance",
-      "first": 9,
-      "total": 11,
+      "first": 2,
+      "total": 6,
       "expectedOutcome": "content",
-      "status": "measured"
+      "status": "measured",
+      "reason": "The side menu's saved views are in view, so the shell reads them after the first content."
     },
     {
       "route": "/administration/all-settings",
       "role": "executive",
-      "first": 9,
-      "total": 14,
+      "first": 1,
+      "total": 5,
       "expectedOutcome": "content",
       "status": "measured"
     },
     {
       "route": "/stock/at-risk",
       "role": "finance",
-      "first": 9,
-      "total": 11,
+      "first": 2,
+      "total": 6,
       "expectedOutcome": "content",
       "status": "measured"
     },
     {
       "route": "/views/new",
       "role": "pm",
-      "first": 2,
-      "total": 9,
+      "first": 1,
+      "total": 4,
       "expectedOutcome": "content",
       "status": "measured"
     },
     {
       "route": "/views/:viewId/edit",
       "role": "pm",
-      "first": 5,
-      "total": 5,
+      "first": 2,
+      "total": 2,
       "expectedOutcome": "denied",
       "status": "measured"
     },
     {
       "route": "/procurement/:procurementId/purchase-orders/:orderId/print",
       "role": "executive",
-      "first": 15,
-      "total": 16,
+      "first": 6,
+      "total": 10,
       "expectedOutcome": "content",
       "status": "measured"
     },
     {
       "route": "/stock/usage-standards",
       "role": "executive",
-      "first": 9,
-      "total": 14,
+      "first": 5,
+      "total": 8,
       "expectedOutcome": "content",
       "status": "measured"
     },
     {
       "route": "/views/:viewId",
       "role": "admin",
-      "first": 10,
-      "total": 11,
+      "first": 3,
+      "total": 6,
       "expectedOutcome": "content",
       "status": "measured"
     },
     {
       "route": "/stock/work-order-transfer",
       "role": "engineer",
-      "first": 2,
-      "total": 18,
+      "first": 1,
+      "total": 11,
       "expectedOutcome": "content",
       "status": "measured"
     },
@@ -1985,47 +2049,48 @@
       "route": "/equipment/assets",
       "role": "engineer",
       "first": 2,
-      "total": 14,
+      "total": 8,
       "expectedOutcome": "content",
-      "status": "measured"
+      "status": "measured",
+      "reason": "The side menu's saved views are in view, so the shell reads them after the first content."
     },
     {
       "route": "/views/:viewId/edit",
       "role": "finance",
-      "first": 10,
-      "total": 10,
+      "first": 2,
+      "total": 2,
       "expectedOutcome": "denied",
       "status": "measured"
     },
     {
       "route": "/stock/at-risk",
       "role": "admin",
-      "first": 9,
-      "total": 11,
+      "first": 2,
+      "total": 6,
       "expectedOutcome": "content",
       "status": "measured"
     },
     {
       "route": "/finance/statements",
       "role": "executive",
-      "first": 10,
-      "total": 13,
+      "first": 4,
+      "total": 8,
       "expectedOutcome": "content",
       "status": "measured"
     },
     {
       "route": "/my-tasks",
       "role": "admin",
-      "first": 9,
-      "total": 10,
+      "first": 2,
+      "total": 5,
       "expectedOutcome": "content",
       "status": "measured"
     },
     {
       "route": "/stock/transfers/new",
       "role": "admin",
-      "first": 9,
-      "total": 17,
+      "first": 2,
+      "total": 5,
       "expectedOutcome": "content",
       "status": "measured"
     },
@@ -2033,135 +2098,136 @@
       "route": "/stock/transfers/new",
       "role": "pm",
       "first": 2,
-      "total": 16,
+      "total": 5,
       "expectedOutcome": "content",
       "status": "measured"
     },
     {
       "route": "/stock/opening",
       "role": "executive",
-      "first": 9,
-      "total": 9,
+      "first": 1,
+      "total": 5,
       "expectedOutcome": "content",
       "status": "measured"
     },
     {
       "route": "/stock/transfers/new",
       "role": "executive",
-      "first": 9,
-      "total": 16,
+      "first": 2,
+      "total": 5,
       "expectedOutcome": "content",
       "status": "measured"
     },
     {
       "route": "/my-tasks",
       "role": "executive",
-      "first": 9,
-      "total": 10,
+      "first": 2,
+      "total": 5,
       "expectedOutcome": "content",
       "status": "measured"
     },
     {
       "route": "/views/new",
       "role": "engineer",
-      "first": 2,
-      "total": 12,
+      "first": 1,
+      "total": 6,
       "expectedOutcome": "content",
       "status": "measured"
     },
     {
       "route": "/stock/at-risk",
       "role": "executive",
-      "first": 9,
-      "total": 11,
+      "first": 2,
+      "total": 6,
       "expectedOutcome": "content",
       "status": "measured"
     },
     {
       "route": "/finance/statements",
       "role": "pm",
-      "first": 2,
-      "total": 9,
+      "first": 1,
+      "total": 4,
       "expectedOutcome": "content",
       "status": "measured"
     },
     {
       "route": "/stock/transfers/new",
       "role": "finance",
-      "first": 9,
-      "total": 16,
+      "first": 2,
+      "total": 5,
       "expectedOutcome": "content",
       "status": "measured"
     },
     {
       "route": "/quantity-changes",
       "role": "admin",
-      "first": 9,
-      "total": 13,
+      "first": 5,
+      "total": 8,
       "expectedOutcome": "content",
       "status": "measured"
     },
     {
       "route": "/finance/statements",
       "role": "admin",
-      "first": 10,
-      "total": 13,
+      "first": 4,
+      "total": 8,
       "expectedOutcome": "content",
       "status": "measured"
     },
     {
       "route": "/material-requests/new",
       "role": "pm",
-      "first": 2,
-      "total": 14,
+      "first": 1,
+      "total": 6,
       "expectedOutcome": "content",
       "status": "measured"
     },
     {
       "route": "/views/:viewId/edit",
       "role": "engineer",
-      "first": 6,
-      "total": 6,
+      "first": 2,
+      "total": 2,
       "expectedOutcome": "denied",
       "status": "measured"
     },
     {
       "route": "/views/:viewId/edit",
       "role": "admin",
-      "first": 10,
-      "total": 11,
+      "first": 2,
+      "total": 6,
       "expectedOutcome": "content",
       "status": "measured"
     },
     {
       "route": "/views/:viewId",
       "role": "pm",
-      "first": 5,
-      "total": 11,
+      "first": 3,
+      "total": 6,
       "expectedOutcome": "content",
       "status": "measured"
     },
     {
       "route": "/stock/work-order-transfer",
       "role": "executive",
-      "first": 9,
-      "total": 15,
+      "first": 1,
+      "total": 9,
       "expectedOutcome": "content",
       "status": "measured"
     },
     {
       "route": "/equipment/availability",
       "role": "engineer",
-      "first": 2,
-      "total": 19,
+      "first": 4,
+      "total": 12,
       "expectedOutcome": "content",
-      "status": "measured"
+      "status": "measured",
+      "reason": "The side menu's saved views are in view, so the shell reads them after the first content."
     },
     {
       "route": "/incidents/:incidentId",
       "role": "executive",
-      "first": 13,
-      "total": 13,
+      "first": 2,
+      "total": 6,
       "expectedOutcome": "content",
       "status": "measured"
     },
@@ -2169,87 +2235,87 @@
       "route": "/my-tasks",
       "role": "engineer",
       "first": 2,
-      "total": 14,
+      "total": 8,
       "expectedOutcome": "content",
       "status": "measured"
     },
     {
       "route": "/meetings",
       "role": "engineer",
-      "first": 2,
-      "total": 15,
+      "first": 4,
+      "total": 9,
       "expectedOutcome": "content",
       "status": "measured"
     },
     {
       "route": "/material-requests/new",
       "role": "admin",
-      "first": 9,
-      "total": 14,
+      "first": 1,
+      "total": 6,
       "expectedOutcome": "content",
       "status": "measured"
     },
     {
       "route": "/my-tasks",
       "role": "finance",
-      "first": 9,
-      "total": 10,
+      "first": 2,
+      "total": 5,
       "expectedOutcome": "content",
       "status": "measured"
     },
     {
       "route": "/finance/reports",
       "role": "engineer",
-      "first": 2,
-      "total": 12,
+      "first": 1,
+      "total": 6,
       "expectedOutcome": "content",
       "status": "measured"
     },
     {
       "route": "/projects/new",
       "role": "pm",
-      "first": 2,
-      "total": 13,
+      "first": 1,
+      "total": 7,
       "expectedOutcome": "content",
       "status": "measured"
     },
     {
       "route": "/people/:personId",
       "role": "pm",
-      "first": 5,
-      "total": 14,
+      "first": 4,
+      "total": 7,
       "expectedOutcome": "content",
       "status": "measured"
     },
     {
       "route": "/projects/new",
       "role": "executive",
-      "first": 9,
-      "total": 13,
+      "first": 1,
+      "total": 7,
       "expectedOutcome": "content",
       "status": "measured"
     },
     {
       "route": "/master-data/account",
       "role": "finance",
-      "first": 9,
-      "total": 14,
+      "first": 6,
+      "total": 9,
       "expectedOutcome": "content",
       "status": "measured"
     },
     {
       "route": "/master-data/warehouse",
       "role": "executive",
-      "first": 9,
-      "total": 14,
+      "first": 6,
+      "total": 9,
       "expectedOutcome": "content",
       "status": "measured"
     },
     {
       "route": "/views/:viewId",
       "role": "executive",
-      "first": 10,
-      "total": 11,
+      "first": 3,
+      "total": 6,
       "expectedOutcome": "content",
       "status": "measured"
     },
@@ -2257,359 +2323,366 @@
       "route": "/my-tasks",
       "role": "pm",
       "first": 2,
-      "total": 11,
+      "total": 6,
       "expectedOutcome": "content",
       "status": "measured"
     },
     {
       "route": "/stock/work-order-transfer",
       "role": "finance",
-      "first": 9,
-      "total": 15,
+      "first": 1,
+      "total": 9,
       "expectedOutcome": "content",
       "status": "measured"
     },
     {
       "route": "/incidents/closing-time",
       "role": "admin",
-      "first": 10,
-      "total": 12,
+      "first": 3,
+      "total": 6,
       "expectedOutcome": "content",
       "status": "measured"
     },
     {
       "route": "/timesheets/review",
       "role": "admin",
-      "first": 9,
-      "total": 11,
+      "first": 2,
+      "total": 6,
       "expectedOutcome": "content",
       "status": "measured"
     },
     {
       "route": "/imprest/:floatId",
       "role": "admin",
-      "first": 17,
-      "total": 19,
+      "first": 10,
+      "total": 14,
       "expectedOutcome": "content",
       "status": "measured"
     },
     {
       "route": "/material-requests",
       "role": "admin",
-      "first": 9,
-      "total": 10,
+      "first": 5,
+      "total": 8,
       "expectedOutcome": "content",
-      "status": "measured"
+      "status": "measured",
+      "reason": "Started early on purpose: the waiting list and the project names start with the navigation, and the rows follow at once. The side menu's saved views are in view, so the shell reads them after the first content."
     },
     {
       "route": "/stock/work-order-transfer",
       "role": "admin",
-      "first": 9,
-      "total": 15,
+      "first": 1,
+      "total": 7,
       "expectedOutcome": "content",
       "status": "measured"
     },
     {
       "route": "/finance/statements",
       "role": "engineer",
-      "first": 2,
-      "total": 12,
+      "first": 1,
+      "total": 6,
       "expectedOutcome": "content",
       "status": "measured"
     },
     {
       "route": "/stock/work-order-transfer",
       "role": "pm",
-      "first": 2,
-      "total": 15,
+      "first": 1,
+      "total": 9,
       "expectedOutcome": "content",
       "status": "measured"
     },
     {
       "route": "/views/:viewId",
       "role": "engineer",
-      "first": 6,
-      "total": 14,
+      "first": 3,
+      "total": 8,
       "expectedOutcome": "content",
       "status": "measured"
     },
     {
       "route": "/master-data/product",
       "role": "finance",
-      "first": 9,
-      "total": 14,
+      "first": 6,
+      "total": 9,
       "expectedOutcome": "content",
       "status": "measured"
     },
     {
       "route": "/people/:personId",
       "role": "finance",
-      "first": 11,
-      "total": 14,
+      "first": 4,
+      "total": 7,
       "expectedOutcome": "content",
       "status": "measured"
     },
     {
       "route": "/meetings",
       "role": "executive",
-      "first": 9,
-      "total": 12,
+      "first": 4,
+      "total": 7,
       "expectedOutcome": "content",
       "status": "measured"
     },
     {
       "route": "/views/:viewId",
       "role": "finance",
-      "first": 10,
-      "total": 11,
+      "first": 3,
+      "total": 6,
       "expectedOutcome": "content",
       "status": "measured"
     },
     {
       "route": "/meetings",
       "role": "admin",
-      "first": 9,
-      "total": 12,
+      "first": 4,
+      "total": 7,
       "expectedOutcome": "content",
       "status": "measured"
     },
     {
       "route": "/master-data/warehouse",
       "role": "admin",
-      "first": 9,
-      "total": 14,
+      "first": 6,
+      "total": 9,
       "expectedOutcome": "content",
       "status": "measured"
     },
     {
       "route": "/people/:personId",
       "role": "executive",
-      "first": 12,
-      "total": 14,
+      "first": 4,
+      "total": 7,
       "expectedOutcome": "content",
       "status": "measured"
     },
     {
       "route": "/expenses",
       "role": "admin",
-      "first": 9,
-      "total": 15,
+      "first": 2,
+      "total": 8,
       "expectedOutcome": "content",
       "status": "measured"
     },
     {
       "route": "/master-data/account",
       "role": "admin",
-      "first": 9,
-      "total": 14,
+      "first": 6,
+      "total": 9,
       "expectedOutcome": "content",
       "status": "measured"
     },
     {
       "route": "/material-requests/settings",
       "role": "engineer",
-      "first": 2,
-      "total": 16,
+      "first": 6,
+      "total": 11,
       "expectedOutcome": "content",
-      "status": "measured"
+      "status": "measured",
+      "reason": "The side menu's saved views are in view, so the shell reads them after the first content."
     },
     {
       "route": "/stock/transfers",
       "role": "finance",
-      "first": 9,
-      "total": 12,
+      "first": 2,
+      "total": 5,
       "expectedOutcome": "content",
       "status": "measured"
     },
     {
       "route": "/work-orders/:id/material-completion",
       "role": "executive",
-      "first": 6,
+      "first": 5,
       "total": 8,
       "expectedOutcome": "content",
-      "status": "measured"
+      "status": "measured",
+      "reason": "The side menu's saved views are in view, so the shell reads them after the first content."
     },
     {
       "route": "/material-requests/:requestId/delivery-note",
       "role": "engineer",
-      "first": 13,
-      "total": 25,
+      "first": 6,
+      "total": 12,
       "expectedOutcome": "content",
-      "status": "measured"
+      "status": "measured",
+      "reason": "The side menu's saved views are in view, so the shell reads them after the first content."
     },
     {
       "route": "/material-requests/new",
       "role": "finance",
-      "first": 9,
-      "total": 14,
+      "first": 1,
+      "total": 6,
       "expectedOutcome": "content",
       "status": "measured"
     },
     {
       "route": "/master-data/warehouse",
       "role": "pm",
-      "first": 2,
-      "total": 14,
+      "first": 6,
+      "total": 9,
       "expectedOutcome": "content",
       "status": "measured"
     },
     {
       "route": "/material-requests/:requestId/delivery-note",
       "role": "admin",
-      "first": 20,
-      "total": 22,
+      "first": 6,
+      "total": 10,
       "expectedOutcome": "content",
-      "status": "measured"
+      "status": "measured",
+      "reason": "The side menu's saved views are in view, so the shell reads them after the first content."
     },
     {
       "route": "/material-requests",
       "role": "executive",
-      "first": 9,
-      "total": 10,
+      "first": 5,
+      "total": 8,
       "expectedOutcome": "content",
-      "status": "measured"
+      "status": "measured",
+      "reason": "Started early on purpose: the waiting list and the project names start with the navigation, and the rows follow at once. The side menu's saved views are in view, so the shell reads them after the first content."
     },
     {
       "route": "/master-data/warehouse",
       "role": "finance",
-      "first": 9,
-      "total": 14,
+      "first": 6,
+      "total": 9,
       "expectedOutcome": "content",
       "status": "measured"
     },
     {
       "route": "/incidents/:incidentId",
       "role": "pm",
-      "first": 6,
-      "total": 13,
+      "first": 2,
+      "total": 6,
       "expectedOutcome": "content",
       "status": "measured"
     },
     {
       "route": "/master-data/product",
       "role": "executive",
-      "first": 9,
-      "total": 14,
+      "first": 6,
+      "total": 9,
       "expectedOutcome": "content",
       "status": "measured"
     },
     {
       "route": "/purchase-types/settings",
       "role": "admin",
-      "first": 9,
-      "total": 12,
+      "first": 1,
+      "total": 7,
       "expectedOutcome": "content",
       "status": "measured"
     },
     {
       "route": "/people/:personId",
       "role": "admin",
-      "first": 12,
-      "total": 14,
+      "first": 4,
+      "total": 7,
       "expectedOutcome": "content",
       "status": "measured"
     },
     {
       "route": "/incidents/:incidentId",
       "role": "finance",
-      "first": 13,
-      "total": 13,
+      "first": 2,
+      "total": 6,
       "expectedOutcome": "content",
       "status": "measured"
     },
     {
       "route": "/clearance/:personId",
       "role": "finance",
-      "first": 14,
-      "total": 14,
+      "first": 5,
+      "total": 8,
       "expectedOutcome": "content",
       "status": "measured"
     },
     {
       "route": "/stock/transfers",
       "role": "executive",
-      "first": 9,
-      "total": 12,
+      "first": 2,
+      "total": 5,
       "expectedOutcome": "content",
       "status": "measured"
     },
     {
       "route": "/subcontract-certificates",
       "role": "finance",
-      "first": 9,
-      "total": 13,
+      "first": 3,
+      "total": 6,
       "expectedOutcome": "content",
       "status": "measured"
     },
     {
       "route": "/incidents/:incidentId",
       "role": "admin",
-      "first": 13,
-      "total": 13,
+      "first": 2,
+      "total": 6,
       "expectedOutcome": "content",
       "status": "measured"
     },
     {
       "route": "/clearance/:personId",
       "role": "executive",
-      "first": 14,
-      "total": 14,
+      "first": 5,
+      "total": 8,
       "expectedOutcome": "content",
       "status": "measured"
     },
     {
       "route": "/material-requests/new",
       "role": "engineer",
-      "first": 2,
-      "total": 17,
+      "first": 1,
+      "total": 8,
       "expectedOutcome": "content",
       "status": "measured"
     },
     {
       "route": "/equipment-plans",
       "role": "admin",
-      "first": 9,
-      "total": 11,
+      "first": 1,
+      "total": 5,
       "expectedOutcome": "content",
       "status": "measured"
     },
     {
       "route": "/expenses",
       "role": "executive",
-      "first": 9,
-      "total": 15,
+      "first": 2,
+      "total": 8,
       "expectedOutcome": "content",
       "status": "measured"
     },
     {
       "route": "/material-requests/:requestId/delivery-note",
       "role": "pm",
-      "first": 13,
-      "total": 22,
+      "first": 6,
+      "total": 10,
       "expectedOutcome": "content",
-      "status": "measured"
+      "status": "measured",
+      "reason": "The side menu's saved views are in view, so the shell reads them after the first content."
     },
     {
       "route": "/quantity-changes",
       "role": "engineer",
       "first": 2,
-      "total": 14,
+      "total": 8,
       "expectedOutcome": "content",
       "status": "measured"
     },
     {
       "route": "/journals",
       "role": "finance",
-      "first": 9,
-      "total": 11,
+      "first": 3,
+      "total": 6,
       "expectedOutcome": "content",
       "status": "measured"
     },
     {
       "route": "/master-data/product",
       "role": "engineer",
-      "first": 2,
-      "total": 17,
+      "first": 6,
+      "total": 11,
       "expectedOutcome": "content",
       "status": "measured"
     },
@@ -2617,71 +2690,73 @@
       "route": "/stock/transfers",
       "role": "engineer",
       "first": 2,
-      "total": 15,
+      "total": 7,
       "expectedOutcome": "content",
       "status": "measured"
     },
     {
       "route": "/quantity-changes",
       "role": "finance",
-      "first": 9,
-      "total": 11,
+      "first": 2,
+      "total": 6,
       "expectedOutcome": "content",
       "status": "measured"
     },
     {
       "route": "/material-requests",
       "role": "engineer",
-      "first": 2,
-      "total": 13,
+      "first": 5,
+      "total": 10,
       "expectedOutcome": "content",
-      "status": "measured"
+      "status": "measured",
+      "reason": "Started early on purpose: the waiting list and the project names start with the navigation, and the rows follow at once. The side menu's saved views are in view, so the shell reads them after the first content."
     },
     {
       "route": "/incidents/closing-time",
       "role": "executive",
-      "first": 10,
-      "total": 12,
+      "first": 3,
+      "total": 6,
       "expectedOutcome": "content",
       "status": "measured"
     },
     {
       "route": "/finance/billing-board",
       "role": "executive",
-      "first": 10,
-      "total": 15,
+      "first": 2,
+      "total": 8,
       "expectedOutcome": "content",
       "status": "measured"
     },
     {
       "route": "/meetings",
       "role": "finance",
-      "first": 9,
-      "total": 12,
+      "first": 4,
+      "total": 7,
       "expectedOutcome": "content",
       "status": "measured"
     },
     {
       "route": "/stock/transfers",
       "role": "admin",
-      "first": 9,
-      "total": 12,
+      "first": 2,
+      "total": 5,
       "expectedOutcome": "content",
       "status": "measured"
     },
     {
       "route": "/work-orders/:id/material-completion",
       "role": "pm",
-      "first": 6,
+      "first": 5,
       "total": 8,
       "expectedOutcome": "content",
-      "status": "measured"
+      "status": "measured",
+      "reason": "The side menu's saved views are in view, so the shell reads them after the first content."
     },
     {
       "route": "/master-data/account",
       "role": "executive",
-      "first": 9,
-      "total": 14,
+      "first": 6,
+      "total": 9,
       "expectedOutcome": "content",
       "status": "measured"
     },
@@ -2689,135 +2764,139 @@
       "route": "/stock/transfers",
       "role": "pm",
       "first": 2,
-      "total": 12,
+      "total": 5,
       "expectedOutcome": "content",
       "status": "measured"
     },
     {
       "route": "/journals",
       "role": "admin",
-      "first": 9,
-      "total": 11,
+      "first": 3,
+      "total": 6,
       "expectedOutcome": "content",
       "status": "measured"
     },
     {
       "route": "/meetings",
       "role": "pm",
-      "first": 2,
-      "total": 12,
+      "first": 4,
+      "total": 7,
       "expectedOutcome": "content",
       "status": "measured"
     },
     {
       "route": "/master-data/warehouse",
       "role": "engineer",
-      "first": 2,
-      "total": 17,
+      "first": 6,
+      "total": 11,
       "expectedOutcome": "content",
       "status": "measured"
     },
     {
       "route": "/safety",
       "role": "engineer",
-      "first": 6,
-      "total": 15,
+      "first": 5,
+      "total": 10,
       "expectedOutcome": "content",
-      "status": "measured"
+      "status": "measured",
+      "reason": "The side menu's saved views are in view, so the shell reads them after the first content."
     },
     {
       "route": "/settings/profile",
       "role": "admin",
-      "first": 9,
-      "total": 10,
+      "first": 1,
+      "total": 5,
       "expectedOutcome": "content",
       "status": "measured"
     },
     {
       "route": "/quantity-changes",
       "role": "executive",
-      "first": 9,
-      "total": 11,
+      "first": 2,
+      "total": 6,
       "expectedOutcome": "content",
       "status": "measured"
     },
     {
       "route": "/subcontract-certificates",
       "role": "pm",
-      "first": 2,
-      "total": 13,
+      "first": 4,
+      "total": 12,
       "expectedOutcome": "content",
-      "status": "measured"
+      "status": "measured",
+      "reason": "The orders for the picker come in pages of 1,000 rows of the test data, after the first content."
     },
     {
       "route": "/subcontract-certificates",
       "role": "executive",
-      "first": 9,
-      "total": 13,
+      "first": 4,
+      "total": 7,
       "expectedOutcome": "content",
       "status": "measured"
     },
     {
       "route": "/master-data/product",
       "role": "admin",
-      "first": 9,
-      "total": 14,
+      "first": 6,
+      "total": 9,
       "expectedOutcome": "content",
       "status": "measured"
     },
     {
       "route": "/master-data/product",
       "role": "pm",
-      "first": 2,
-      "total": 14,
+      "first": 6,
+      "total": 9,
       "expectedOutcome": "content",
       "status": "measured"
     },
     {
       "route": "/settings/profile",
       "role": "finance",
-      "first": 9,
-      "total": 10,
+      "first": 1,
+      "total": 5,
       "expectedOutcome": "content",
       "status": "measured"
     },
     {
       "route": "/material-requests/settings",
       "role": "pm",
-      "first": 2,
-      "total": 13,
+      "first": 6,
+      "total": 9,
       "expectedOutcome": "content",
-      "status": "measured"
+      "status": "measured",
+      "reason": "The side menu's saved views are in view, so the shell reads them after the first content."
     },
     {
       "route": "/material-requests/:requestId/delivery-note",
       "role": "finance",
-      "first": 20,
-      "total": 22,
+      "first": 6,
+      "total": 10,
       "expectedOutcome": "content",
-      "status": "measured"
+      "status": "measured",
+      "reason": "The side menu's saved views are in view, so the shell reads them after the first content."
     },
     {
       "route": "/journals",
       "role": "executive",
-      "first": 9,
-      "total": 11,
+      "first": 3,
+      "total": 6,
       "expectedOutcome": "content",
       "status": "measured"
     },
     {
       "route": "/incidents/:incidentId",
       "role": "engineer",
-      "first": 6,
-      "total": 16,
+      "first": 2,
+      "total": 8,
       "expectedOutcome": "content",
       "status": "measured"
     },
     {
       "route": "/purchase-types/settings",
       "role": "executive",
-      "first": 9,
-      "total": 12,
+      "first": 1,
+      "total": 7,
       "expectedOutcome": "content",
       "status": "measured"
     },
@@ -2827,29 +2906,31 @@
       "first": 5,
       "total": 10,
       "expectedOutcome": "content",
-      "status": "measured"
+      "status": "measured",
+      "reason": "The side menu's saved views are in view, so the shell reads them after the first content."
     },
     {
       "route": "/material-requests/:requestId/delivery-note",
       "role": "executive",
-      "first": 20,
-      "total": 22,
+      "first": 6,
+      "total": 10,
       "expectedOutcome": "content",
-      "status": "measured"
+      "status": "measured",
+      "reason": "The side menu's saved views are in view, so the shell reads them after the first content."
     },
     {
       "route": "/imprest/:floatId",
       "role": "executive",
-      "first": 17,
-      "total": 19,
+      "first": 10,
+      "total": 14,
       "expectedOutcome": "content",
       "status": "measured"
     },
     {
       "route": "/clearance/:personId",
       "role": "admin",
-      "first": 14,
-      "total": 14,
+      "first": 5,
+      "total": 8,
       "expectedOutcome": "content",
       "status": "measured"
     },
@@ -2859,29 +2940,31 @@
       "first": 5,
       "total": 8,
       "expectedOutcome": "content",
-      "status": "measured"
+      "status": "measured",
+      "reason": "The side menu's saved views are in view, so the shell reads them after the first content."
     },
     {
       "route": "/work-orders/:id/material-completion",
       "role": "admin",
-      "first": 6,
+      "first": 5,
+      "total": 8,
+      "expectedOutcome": "content",
+      "status": "measured",
+      "reason": "The side menu's saved views are in view, so the shell reads them after the first content."
+    },
+    {
+      "route": "/finance/billing-board",
+      "role": "finance",
+      "first": 2,
       "total": 8,
       "expectedOutcome": "content",
       "status": "measured"
     },
     {
       "route": "/finance/billing-board",
-      "role": "finance",
-      "first": 10,
-      "total": 15,
-      "expectedOutcome": "content",
-      "status": "measured"
-    },
-    {
-      "route": "/finance/billing-board",
       "role": "pm",
-      "first": 2,
-      "total": 9,
+      "first": 1,
+      "total": 4,
       "expectedOutcome": "content",
       "status": "measured"
     },
@@ -2889,47 +2972,47 @@
       "route": "/quantity-changes",
       "role": "pm",
       "first": 2,
-      "total": 11,
+      "total": 6,
       "expectedOutcome": "content",
       "status": "measured"
     },
     {
       "route": "/subcontract-certificates",
       "role": "admin",
-      "first": 9,
-      "total": 13,
+      "first": 3,
+      "total": 6,
       "expectedOutcome": "content",
       "status": "measured"
     },
     {
       "route": "/clearance/:personId",
       "role": "pm",
-      "first": 7,
-      "total": 14,
+      "first": 5,
+      "total": 8,
       "expectedOutcome": "content",
       "status": "measured"
     },
     {
       "route": "/subcontract-certificates",
       "role": "engineer",
-      "first": 2,
-      "total": 16,
+      "first": 4,
+      "total": 9,
       "expectedOutcome": "content",
       "status": "measured"
     },
     {
       "route": "/settings/profile",
       "role": "executive",
-      "first": 9,
-      "total": 10,
+      "first": 1,
+      "total": 5,
       "expectedOutcome": "content",
       "status": "measured"
     },
     {
       "route": "/settings/profile",
       "role": "pm",
-      "first": 2,
-      "total": 10,
+      "first": 1,
+      "total": 5,
       "expectedOutcome": "content",
       "status": "measured"
     },
@@ -2937,15 +3020,15 @@
       "route": "/expenses",
       "role": "pm",
       "first": 2,
-      "total": 15,
+      "total": 8,
       "expectedOutcome": "content",
       "status": "measured"
     },
     {
       "route": "/finance/billing-board",
       "role": "admin",
-      "first": 10,
-      "total": 15,
+      "first": 2,
+      "total": 8,
       "expectedOutcome": "content",
       "status": "measured"
     },
@@ -2953,7 +3036,7 @@
       "route": "/expenses",
       "role": "engineer",
       "first": 2,
-      "total": 18,
+      "total": 10,
       "expectedOutcome": "content",
       "status": "measured"
     },
@@ -2961,103 +3044,105 @@
       "route": "/expiring-documents",
       "role": "pm",
       "first": 2,
-      "total": 10,
+      "total": 5,
       "expectedOutcome": "content",
       "status": "measured"
     },
     {
       "route": "/equipment-plans",
       "role": "finance",
-      "first": 9,
-      "total": 11,
+      "first": 1,
+      "total": 5,
       "expectedOutcome": "content",
       "status": "measured"
     },
     {
       "route": "/equipment-plans",
       "role": "executive",
-      "first": 9,
-      "total": 11,
+      "first": 1,
+      "total": 5,
       "expectedOutcome": "content",
       "status": "measured"
     },
     {
       "route": "/equipment-plans/settings",
       "role": "admin",
-      "first": 9,
-      "total": 11,
+      "first": 1,
+      "total": 6,
       "expectedOutcome": "content",
       "status": "measured"
     },
     {
       "route": "/journals",
       "role": "pm",
-      "first": 2,
-      "total": 9,
+      "first": 1,
+      "total": 4,
       "expectedOutcome": "content",
       "status": "measured"
     },
     {
       "route": "/expiring-documents",
       "role": "finance",
-      "first": 9,
-      "total": 10,
+      "first": 2,
+      "total": 5,
       "expectedOutcome": "content",
       "status": "measured"
     },
     {
       "route": "/equipment-plans",
       "role": "pm",
-      "first": 2,
-      "total": 11,
+      "first": 1,
+      "total": 5,
       "expectedOutcome": "content",
       "status": "measured"
     },
     {
       "route": "/safety",
       "role": "admin",
-      "first": 9,
-      "total": 12,
+      "first": 5,
+      "total": 8,
       "expectedOutcome": "content",
-      "status": "measured"
+      "status": "measured",
+      "reason": "The side menu's saved views are in view, so the shell reads them after the first content."
     },
     {
       "route": "/material-requests/settings",
       "role": "finance",
-      "first": 9,
-      "total": 13,
+      "first": 6,
+      "total": 9,
       "expectedOutcome": "content",
-      "status": "measured"
+      "status": "measured",
+      "reason": "The side menu's saved views are in view, so the shell reads them after the first content."
     },
     {
       "route": "/integrations",
       "role": "finance",
-      "first": 9,
-      "total": 10,
+      "first": 2,
+      "total": 5,
       "expectedOutcome": "content",
       "status": "measured"
     },
     {
       "route": "/integrations",
       "role": "executive",
-      "first": 9,
-      "total": 10,
+      "first": 2,
+      "total": 5,
       "expectedOutcome": "content",
       "status": "measured"
     },
     {
       "route": "/expiring-documents",
       "role": "executive",
-      "first": 9,
-      "total": 10,
+      "first": 2,
+      "total": 5,
       "expectedOutcome": "content",
       "status": "measured"
     },
     {
       "route": "/expenses",
       "role": "finance",
-      "first": 9,
-      "total": 15,
+      "first": 2,
+      "total": 8,
       "expectedOutcome": "content",
       "status": "measured"
     },
@@ -3065,31 +3150,31 @@
       "route": "/imprest/:floatId",
       "role": "pm",
       "first": 10,
-      "total": 19,
+      "total": 14,
       "expectedOutcome": "content",
       "status": "measured"
     },
     {
       "route": "/expiring-documents",
       "role": "admin",
-      "first": 9,
-      "total": 10,
+      "first": 2,
+      "total": 5,
       "expectedOutcome": "content",
       "status": "measured"
     },
     {
       "route": "/site-reports/crews",
       "role": "admin",
-      "first": 9,
-      "total": 11,
+      "first": 3,
+      "total": 6,
       "expectedOutcome": "content",
       "status": "measured"
     },
     {
       "route": "/leave",
       "role": "finance",
-      "first": 9,
-      "total": 10,
+      "first": 2,
+      "total": 5,
       "expectedOutcome": "content",
       "status": "measured"
     },
@@ -3097,15 +3182,15 @@
       "route": "/incidents/closing-time",
       "role": "engineer",
       "first": 3,
-      "total": 15,
+      "total": 8,
       "expectedOutcome": "content",
       "status": "measured"
     },
     {
       "route": "/finance/billing-board",
       "role": "engineer",
-      "first": 2,
-      "total": 12,
+      "first": 1,
+      "total": 6,
       "expectedOutcome": "content",
       "status": "measured"
     },
@@ -3113,95 +3198,96 @@
       "route": "/expiring-documents",
       "role": "engineer",
       "first": 2,
-      "total": 13,
+      "total": 7,
       "expectedOutcome": "content",
       "status": "measured"
     },
     {
       "route": "/equipment-plans/settings",
       "role": "executive",
-      "first": 9,
-      "total": 11,
+      "first": 1,
+      "total": 6,
       "expectedOutcome": "content",
       "status": "measured"
     },
     {
       "route": "/material-requests",
       "role": "finance",
-      "first": 9,
-      "total": 10,
+      "first": 5,
+      "total": 8,
       "expectedOutcome": "content",
-      "status": "measured"
+      "status": "measured",
+      "reason": "Started early on purpose: the waiting list and the project names start with the navigation, and the rows follow at once. The side menu's saved views are in view, so the shell reads them after the first content."
     },
     {
       "route": "/site-reports/crews",
       "role": "pm",
-      "first": 2,
-      "total": 11,
+      "first": 3,
+      "total": 6,
       "expectedOutcome": "content",
       "status": "measured"
     },
     {
       "route": "/settings/profile",
       "role": "engineer",
-      "first": 2,
-      "total": 13,
+      "first": 1,
+      "total": 7,
       "expectedOutcome": "content",
       "status": "measured"
     },
     {
       "route": "/journals",
       "role": "engineer",
-      "first": 2,
-      "total": 12,
+      "first": 1,
+      "total": 6,
       "expectedOutcome": "content",
       "status": "measured"
     },
     {
       "route": "/finance/opening-balances",
       "role": "executive",
-      "first": 10,
-      "total": 11,
+      "first": 1,
+      "total": 6,
       "expectedOutcome": "content",
       "status": "measured"
     },
     {
       "route": "/views",
       "role": "executive",
-      "first": 9,
-      "total": 9,
+      "first": 2,
+      "total": 4,
       "expectedOutcome": "content",
       "status": "measured"
     },
     {
       "route": "/finance/opening-balances",
       "role": "pm",
-      "first": 2,
-      "total": 9,
+      "first": 1,
+      "total": 4,
       "expectedOutcome": "content",
       "status": "measured"
     },
     {
       "route": "/site-reports/crews",
       "role": "executive",
-      "first": 9,
-      "total": 11,
+      "first": 3,
+      "total": 6,
       "expectedOutcome": "content",
       "status": "measured"
     },
     {
       "route": "/equipment-plans/settings",
       "role": "pm",
-      "first": 2,
-      "total": 11,
+      "first": 1,
+      "total": 6,
       "expectedOutcome": "content",
       "status": "measured"
     },
     {
       "route": "/purchase-types/settings",
       "role": "engineer",
-      "first": 2,
-      "total": 15,
+      "first": 1,
+      "total": 9,
       "expectedOutcome": "content",
       "status": "measured"
     },
@@ -3209,23 +3295,23 @@
       "route": "/incidents/closing-time",
       "role": "pm",
       "first": 3,
-      "total": 12,
+      "total": 6,
       "expectedOutcome": "content",
       "status": "measured"
     },
     {
       "route": "/equipment-plans/settings",
       "role": "engineer",
-      "first": 2,
-      "total": 14,
+      "first": 1,
+      "total": 8,
       "expectedOutcome": "content",
       "status": "measured"
     },
     {
       "route": "/finance/opening-balances",
       "role": "finance",
-      "first": 10,
-      "total": 11,
+      "first": 2,
+      "total": 6,
       "expectedOutcome": "content",
       "status": "measured"
     },
@@ -3233,23 +3319,23 @@
       "route": "/leave",
       "role": "pm",
       "first": 2,
-      "total": 10,
+      "total": 5,
       "expectedOutcome": "content",
       "status": "measured"
     },
     {
       "route": "/leave",
       "role": "admin",
-      "first": 9,
-      "total": 10,
+      "first": 2,
+      "total": 5,
       "expectedOutcome": "content",
       "status": "measured"
     },
     {
       "route": "/purchase-types/settings",
       "role": "finance",
-      "first": 9,
-      "total": 12,
+      "first": 1,
+      "total": 7,
       "expectedOutcome": "content",
       "status": "measured"
     },
@@ -3257,31 +3343,31 @@
       "route": "/views",
       "role": "pm",
       "first": 2,
-      "total": 9,
+      "total": 4,
       "expectedOutcome": "content",
       "status": "measured"
     },
     {
       "route": "/views",
       "role": "finance",
-      "first": 9,
-      "total": 9,
+      "first": 2,
+      "total": 4,
       "expectedOutcome": "content",
       "status": "measured"
     },
     {
       "route": "/finance/opening-balances",
       "role": "admin",
-      "first": 10,
-      "total": 11,
+      "first": 2,
+      "total": 6,
       "expectedOutcome": "content",
       "status": "measured"
     },
     {
       "route": "/purchase-types/settings",
       "role": "pm",
-      "first": 2,
-      "total": 12,
+      "first": 1,
+      "total": 7,
       "expectedOutcome": "content",
       "status": "measured"
     },
@@ -3289,143 +3375,146 @@
       "route": "/integrations",
       "role": "pm",
       "first": 2,
-      "total": 10,
+      "total": 5,
       "expectedOutcome": "content",
       "status": "measured"
     },
     {
       "route": "/imprest",
       "role": "pm",
-      "first": 2,
-      "total": 12,
+      "first": 6,
+      "total": 9,
       "expectedOutcome": "content",
       "status": "measured"
     },
     {
       "route": "/leave",
       "role": "executive",
-      "first": 9,
-      "total": 10,
+      "first": 2,
+      "total": 5,
       "expectedOutcome": "content",
       "status": "measured"
     },
     {
       "route": "/site-reports/crews",
       "role": "engineer",
-      "first": 2,
-      "total": 14,
+      "first": 3,
+      "total": 8,
       "expectedOutcome": "content",
       "status": "measured"
     },
     {
       "route": "/imprest",
       "role": "admin",
-      "first": 9,
-      "total": 12,
+      "first": 6,
+      "total": 9,
       "expectedOutcome": "content",
       "status": "measured"
     },
     {
       "route": "/safety",
       "role": "executive",
-      "first": 9,
-      "total": 12,
+      "first": 5,
+      "total": 8,
       "expectedOutcome": "content",
-      "status": "measured"
+      "status": "measured",
+      "reason": "The side menu's saved views are in view, so the shell reads them after the first content."
     },
     {
       "route": "/leave",
       "role": "engineer",
       "first": 2,
-      "total": 13,
+      "total": 7,
       "expectedOutcome": "content",
       "status": "measured"
     },
     {
       "route": "/finance/billing-plan",
       "role": "pm",
-      "first": 2,
-      "total": 9,
+      "first": 1,
+      "total": 4,
       "expectedOutcome": "content",
       "status": "measured"
     },
     {
       "route": "/imprest",
       "role": "executive",
-      "first": 9,
-      "total": 12,
+      "first": 6,
+      "total": 9,
       "expectedOutcome": "content",
       "status": "measured"
     },
     {
       "route": "/imprest",
       "role": "finance",
-      "first": 9,
-      "total": 12,
+      "first": 6,
+      "total": 9,
       "expectedOutcome": "content",
       "status": "measured"
     },
     {
       "route": "/imprest",
       "role": "engineer",
-      "first": 2,
-      "total": 14,
+      "first": 5,
+      "total": 10,
       "expectedOutcome": "content",
       "status": "measured"
     },
     {
       "route": "/equipment-plans/settings",
       "role": "finance",
-      "first": 9,
-      "total": 11,
+      "first": 1,
+      "total": 6,
       "expectedOutcome": "content",
       "status": "measured"
     },
     {
       "route": "/safety",
       "role": "finance",
-      "first": 9,
-      "total": 12,
+      "first": 5,
+      "total": 8,
       "expectedOutcome": "content",
-      "status": "measured"
+      "status": "measured",
+      "reason": "The side menu's saved views are in view, so the shell reads them after the first content."
     },
     {
       "route": "/views",
       "role": "admin",
-      "first": 9,
-      "total": 9,
+      "first": 2,
+      "total": 4,
       "expectedOutcome": "content",
       "status": "measured"
     },
     {
       "route": "/safety",
       "role": "pm",
-      "first": 6,
-      "total": 12,
+      "first": 5,
+      "total": 8,
       "expectedOutcome": "content",
-      "status": "measured"
+      "status": "measured",
+      "reason": "The side menu's saved views are in view, so the shell reads them after the first content."
     },
     {
       "route": "/integrations",
       "role": "admin",
-      "first": 9,
-      "total": 10,
+      "first": 2,
+      "total": 5,
       "expectedOutcome": "content",
       "status": "measured"
     },
     {
       "route": "/incidents/closing-time",
       "role": "finance",
-      "first": 10,
-      "total": 12,
+      "first": 3,
+      "total": 6,
       "expectedOutcome": "content",
       "status": "measured"
     },
     {
       "route": "/finance/work-in-hand",
       "role": "engineer",
-      "first": 2,
-      "total": 12,
+      "first": 1,
+      "total": 1,
       "expectedOutcome": "denied",
       "status": "measured"
     },
@@ -3433,7 +3522,7 @@
       "route": "/views",
       "role": "engineer",
       "first": 2,
-      "total": 12,
+      "total": 6,
       "expectedOutcome": "content",
       "status": "measured"
     },
@@ -3441,100 +3530,28 @@
       "route": "/integrations",
       "role": "engineer",
       "first": 2,
-      "total": 13,
+      "total": 7,
       "expectedOutcome": "content",
       "status": "measured"
     },
     {
       "route": "/finance/opening-balances",
       "role": "engineer",
-      "first": 2,
-      "total": 12,
+      "first": 1,
+      "total": 6,
       "expectedOutcome": "content",
       "status": "measured"
     },
     {
       "route": "/finance/billing-plan",
       "role": "engineer",
-      "first": 2,
-      "total": 12,
+      "first": 1,
+      "total": 6,
       "expectedOutcome": "content",
       "status": "measured"
     },
     {
       "route": "/projects/:projectId/tasks",
-      "role": "admin",
-      "first": 11,
-      "total": 30,
-      "expectedOutcome": "content",
-      "status": "measured"
-    },
-    {
-      "route": "/administration/features",
-      "role": "executive",
-      "first": 9,
-      "total": 9,
-      "expectedOutcome": "denied",
-      "status": "measured"
-    },
-    {
-      "route": "/administration/accounting",
-      "role": "executive",
-      "first": 9,
-      "total": 36,
-      "expectedOutcome": "content",
-      "status": "measured"
-    },
-    {
-      "route": "/procurement/:procurementId/quotes",
-      "role": "executive",
-      "first": 19,
-      "total": 28,
-      "expectedOutcome": "content",
-      "status": "measured"
-    },
-    {
-      "route": "/clearance",
-      "role": "admin",
-      "first": 9,
-      "total": 17,
-      "expectedOutcome": "content",
-      "status": "measured"
-    },
-    {
-      "route": "/administration/people",
-      "role": "engineer",
-      "first": 2,
-      "total": 12,
-      "expectedOutcome": "content",
-      "status": "measured"
-    },
-    {
-      "route": "/administration/people",
-      "role": "executive",
-      "first": 4,
-      "total": 13,
-      "expectedOutcome": "content",
-      "status": "measured"
-    },
-    {
-      "route": "/projects/:projectId/orders",
-      "role": "finance",
-      "first": 5,
-      "total": 13,
-      "expectedOutcome": "content",
-      "status": "measured"
-    },
-    {
-      "route": "/administration/scheduled-reports",
-      "role": "admin",
-      "first": 9,
-      "total": 11,
-      "expectedOutcome": "content",
-      "status": "measured"
-    },
-    {
-      "route": "/projects/work-in-hand",
       "role": "admin",
       "first": 5,
       "total": 15,
@@ -3542,17 +3559,93 @@
       "status": "measured"
     },
     {
-      "route": "/clearance",
+      "route": "/administration/features",
       "role": "executive",
-      "first": 9,
+      "first": 1,
+      "total": 1,
+      "expectedOutcome": "denied",
+      "status": "measured"
+    },
+    {
+      "route": "/administration/accounting",
+      "role": "executive",
+      "first": 4,
+      "total": 7,
+      "expectedOutcome": "content",
+      "status": "measured"
+    },
+    {
+      "route": "/procurement/:procurementId/quotes",
+      "role": "executive",
+      "first": 3,
+      "total": 15,
+      "expectedOutcome": "content",
+      "status": "measured"
+    },
+    {
+      "route": "/clearance",
+      "role": "admin",
+      "first": 4,
+      "total": 8,
+      "expectedOutcome": "content",
+      "status": "measured",
+      "reason": "Started early on purpose: the summary and the due items start with the names on the page. The total fell."
+    },
+    {
+      "route": "/administration/people",
+      "role": "engineer",
+      "first": 3,
+      "total": 8,
+      "expectedOutcome": "content",
+      "status": "measured",
+      "reason": "The side menu's saved views are in view, so the shell reads them after the first content."
+    },
+    {
+      "route": "/administration/people",
+      "role": "executive",
+      "first": 3,
+      "total": 6,
+      "expectedOutcome": "content",
+      "status": "measured",
+      "reason": "The side menu's saved views are in view, so the shell reads them after the first content."
+    },
+    {
+      "route": "/projects/:projectId/orders",
+      "role": "finance",
+      "first": 5,
       "total": 17,
       "expectedOutcome": "content",
       "status": "measured"
     },
     {
+      "route": "/administration/scheduled-reports",
+      "role": "admin",
+      "first": 1,
+      "total": 5,
+      "expectedOutcome": "content",
+      "status": "measured"
+    },
+    {
+      "route": "/projects/work-in-hand",
+      "role": "admin",
+      "first": 2,
+      "total": 5,
+      "expectedOutcome": "content",
+      "status": "measured"
+    },
+    {
+      "route": "/clearance",
+      "role": "executive",
+      "first": 4,
+      "total": 8,
+      "expectedOutcome": "content",
+      "status": "measured",
+      "reason": "Started early on purpose: the summary and the due items start with the names on the page. The total fell."
+    },
+    {
       "route": "/projects/:projectId/procurement",
       "role": "executive",
-      "first": 11,
+      "first": 5,
       "total": 16,
       "expectedOutcome": "content",
       "status": "measured"
@@ -3560,719 +3653,735 @@
     {
       "route": "/administration/document-categories",
       "role": "admin",
-      "first": 9,
-      "total": 12,
+      "first": 3,
+      "total": 6,
       "expectedOutcome": "content",
       "status": "measured"
     },
     {
       "route": "/administration/people",
       "role": "admin",
-      "first": 2,
-      "total": 15,
+      "first": 4,
+      "total": 7,
       "expectedOutcome": "content",
-      "status": "measured"
+      "status": "measured",
+      "reason": "The side menu's saved views are in view, so the shell reads them after the first content."
     },
     {
       "route": "/administration/terminology",
       "role": "executive",
-      "first": 9,
-      "total": 10,
+      "first": 1,
+      "total": 4,
       "expectedOutcome": "content",
       "status": "measured"
     },
     {
       "route": "/administration/document-types",
       "role": "executive",
-      "first": 9,
-      "total": 12,
+      "first": 4,
+      "total": 7,
       "expectedOutcome": "content",
-      "status": "measured"
+      "status": "measured",
+      "reason": "The side menu's saved views are in view, so the shell reads them after the first content."
     },
     {
       "route": "/administration/people",
       "role": "pm",
-      "first": 2,
-      "total": 13,
+      "first": 3,
+      "total": 6,
       "expectedOutcome": "content",
-      "status": "measured"
+      "status": "measured",
+      "reason": "The side menu's saved views are in view, so the shell reads them after the first content."
     },
     {
       "route": "/projects/:projectId/budget",
       "role": "executive",
-      "first": 11,
-      "total": 20,
+      "first": 3,
+      "total": 18,
       "expectedOutcome": "content",
       "status": "measured"
     },
     {
       "route": "/projects/:projectId/contract",
       "role": "executive",
-      "first": 13,
-      "total": 68,
-      "expectedOutcome": "content",
-      "status": "measured"
-    },
-    {
-      "route": "/projects/:projectId/documents",
-      "role": "executive",
       "first": 11,
-      "total": 16,
-      "expectedOutcome": "content",
-      "status": "measured"
-    },
-    {
-      "route": "/administration/terminology",
-      "role": "admin",
-      "first": 9,
-      "total": 10,
-      "expectedOutcome": "content",
-      "status": "measured"
-    },
-    {
-      "route": "/administration/plan",
-      "role": "admin",
-      "first": 9,
-      "total": 11,
-      "expectedOutcome": "content",
-      "status": "measured"
-    },
-    {
-      "route": "/administration/integrations",
-      "role": "executive",
-      "first": 9,
-      "total": 22,
-      "expectedOutcome": "content",
-      "status": "measured"
-    },
-    {
-      "route": "/administration/modules",
-      "role": "admin",
-      "first": 9,
-      "total": 16,
-      "expectedOutcome": "content",
-      "status": "measured"
-    },
-    {
-      "route": "/administration/document-types",
-      "role": "finance",
-      "first": 9,
-      "total": 12,
-      "expectedOutcome": "content",
-      "status": "measured"
-    },
-    {
-      "route": "/administration/exchange-rates",
-      "role": "finance",
-      "first": 9,
-      "total": 13,
-      "expectedOutcome": "content",
-      "status": "measured"
-    },
-    {
-      "route": "/procurement/:procurementId/files",
-      "role": "admin",
-      "first": 20,
-      "total": 33,
-      "expectedOutcome": "content",
-      "status": "measured"
-    },
-    {
-      "route": "/administration/accounting",
-      "role": "admin",
-      "first": 9,
-      "total": 36,
-      "expectedOutcome": "content",
-      "status": "measured"
-    },
-    {
-      "route": "/administration/document-types",
-      "role": "engineer",
-      "first": 2,
-      "total": 15,
-      "expectedOutcome": "content",
-      "status": "measured"
-    },
-    {
-      "route": "/procurement/:procurementId/details",
-      "role": "pm",
-      "first": 17,
-      "total": 29,
-      "expectedOutcome": "content",
-      "status": "measured"
-    },
-    {
-      "route": "/administration/modules",
-      "role": "executive",
-      "first": 9,
-      "total": 16,
-      "expectedOutcome": "content",
-      "status": "measured"
-    },
-    {
-      "route": "/administration/features",
-      "role": "admin",
-      "first": 9,
-      "total": 9,
-      "expectedOutcome": "denied",
-      "status": "measured"
-    },
-    {
-      "route": "/projects/:projectId/orders",
-      "role": "admin",
-      "first": 5,
-      "total": 13,
-      "expectedOutcome": "content",
-      "status": "measured"
-    },
-    {
-      "route": "/projects/:projectId/tasks",
-      "role": "executive",
-      "first": 11,
-      "total": 30,
-      "expectedOutcome": "content",
-      "status": "measured"
-    },
-    {
-      "route": "/projects/:projectId/procurement",
-      "role": "finance",
-      "first": 11,
-      "total": 16,
-      "expectedOutcome": "content",
-      "status": "measured"
-    },
-    {
-      "route": "/procurement/:procurementId/items",
-      "role": "executive",
-      "first": 19,
-      "total": 32,
-      "expectedOutcome": "content",
-      "status": "measured"
-    },
-    {
-      "route": "/administration/projects",
-      "role": "executive",
-      "first": 9,
       "total": 24,
       "expectedOutcome": "content",
       "status": "measured"
     },
     {
+      "route": "/projects/:projectId/documents",
+      "role": "executive",
+      "first": 9,
+      "total": 19,
+      "expectedOutcome": "content",
+      "status": "measured"
+    },
+    {
+      "route": "/administration/terminology",
+      "role": "admin",
+      "first": 1,
+      "total": 4,
+      "expectedOutcome": "content",
+      "status": "measured"
+    },
+    {
+      "route": "/administration/plan",
+      "role": "admin",
+      "first": 2,
+      "total": 5,
+      "expectedOutcome": "content",
+      "status": "measured"
+    },
+    {
+      "route": "/administration/integrations",
+      "role": "executive",
+      "first": 10,
+      "total": 14,
+      "expectedOutcome": "content",
+      "status": "measured"
+    },
+    {
+      "route": "/administration/modules",
+      "role": "admin",
+      "first": 2,
+      "total": 10,
+      "expectedOutcome": "content",
+      "status": "measured"
+    },
+    {
+      "route": "/administration/document-types",
+      "role": "finance",
+      "first": 4,
+      "total": 7,
+      "expectedOutcome": "content",
+      "status": "measured",
+      "reason": "The side menu's saved views are in view, so the shell reads them after the first content."
+    },
+    {
+      "route": "/administration/exchange-rates",
+      "role": "finance",
+      "first": 3,
+      "total": 6,
+      "expectedOutcome": "content",
+      "status": "measured"
+    },
+    {
+      "route": "/procurement/:procurementId/files",
+      "role": "admin",
+      "first": 3,
+      "total": 23,
+      "expectedOutcome": "content",
+      "status": "measured"
+    },
+    {
+      "route": "/administration/accounting",
+      "role": "admin",
+      "first": 5,
+      "total": 9,
+      "expectedOutcome": "content",
+      "status": "measured"
+    },
+    {
+      "route": "/administration/document-types",
+      "role": "engineer",
+      "first": 4,
+      "total": 9,
+      "expectedOutcome": "content",
+      "status": "measured",
+      "reason": "The side menu's saved views are in view, so the shell reads them after the first content."
+    },
+    {
+      "route": "/procurement/:procurementId/details",
+      "role": "pm",
+      "first": 3,
+      "total": 18,
+      "expectedOutcome": "content",
+      "status": "measured"
+    },
+    {
+      "route": "/administration/modules",
+      "role": "executive",
+      "first": 2,
+      "total": 10,
+      "expectedOutcome": "content",
+      "status": "measured"
+    },
+    {
+      "route": "/administration/features",
+      "role": "admin",
+      "first": 1,
+      "total": 1,
+      "expectedOutcome": "denied",
+      "status": "measured"
+    },
+    {
+      "route": "/projects/:projectId/orders",
+      "role": "admin",
+      "first": 5,
+      "total": 17,
+      "expectedOutcome": "content",
+      "status": "measured"
+    },
+    {
+      "route": "/projects/:projectId/tasks",
+      "role": "executive",
+      "first": 5,
+      "total": 15,
+      "expectedOutcome": "content",
+      "status": "measured"
+    },
+    {
+      "route": "/projects/:projectId/procurement",
+      "role": "finance",
+      "first": 5,
+      "total": 16,
+      "expectedOutcome": "content",
+      "status": "measured"
+    },
+    {
+      "route": "/procurement/:procurementId/items",
+      "role": "executive",
+      "first": 3,
+      "total": 16,
+      "expectedOutcome": "content",
+      "status": "measured"
+    },
+    {
+      "route": "/administration/projects",
+      "role": "executive",
+      "first": 8,
+      "total": 11,
+      "expectedOutcome": "content",
+      "status": "measured"
+    },
+    {
       "route": "/projects/:projectId/budget",
       "role": "admin",
-      "first": 11,
-      "total": 21,
+      "first": 3,
+      "total": 18,
       "expectedOutcome": "content",
       "status": "measured"
     },
     {
       "route": "/administration/integrations",
       "role": "admin",
-      "first": 9,
-      "total": 27,
+      "first": 14,
+      "total": 18,
       "expectedOutcome": "content",
       "status": "measured"
     },
     {
       "route": "/projects/:projectId/overview",
       "role": "admin",
-      "first": 11,
-      "total": 23,
+      "first": 7,
+      "total": 19,
       "expectedOutcome": "content",
       "status": "measured"
     },
     {
       "route": "/projects/:projectId/documents",
       "role": "admin",
-      "first": 11,
-      "total": 16,
+      "first": 9,
+      "total": 19,
       "expectedOutcome": "content",
       "status": "measured"
     },
     {
       "route": "/administration/exchange-rates",
       "role": "admin",
-      "first": 9,
-      "total": 13,
+      "first": 3,
+      "total": 6,
       "expectedOutcome": "content",
       "status": "measured"
     },
     {
       "route": "/administration/people",
       "role": "finance",
-      "first": 2,
-      "total": 13,
+      "first": 3,
+      "total": 6,
       "expectedOutcome": "content",
-      "status": "measured"
+      "status": "measured",
+      "reason": "The side menu's saved views are in view, so the shell reads them after the first content."
     },
     {
       "route": "/administration/usage",
       "role": "executive",
-      "first": 9,
-      "total": 9,
+      "first": 1,
+      "total": 1,
       "expectedOutcome": "denied",
       "status": "measured"
     },
     {
       "route": "/work-orders/:id",
       "role": "finance",
-      "first": 4,
-      "total": 15,
+      "first": 2,
+      "total": 19,
       "expectedOutcome": "content",
-      "status": "measured"
+      "status": "measured",
+      "reason": "The sections below the record read after it is shown. The first reads fell from 9 to 2."
     },
     {
       "route": "/administration/credits",
       "role": "executive",
-      "first": 9,
-      "total": 11,
+      "first": 2,
+      "total": 5,
       "expectedOutcome": "content",
       "status": "measured"
     },
     {
       "route": "/projects/:projectId/overview (seed demo project)",
       "role": "executive",
-      "first": 11,
-      "total": 28,
+      "first": 6,
+      "total": 24,
       "expectedOutcome": "content",
       "status": "measured"
     },
     {
       "route": "/administration/cost-attribution",
       "role": "finance",
-      "first": 9,
-      "total": 13,
+      "first": 3,
+      "total": 6,
       "expectedOutcome": "content",
       "status": "measured"
     },
     {
       "route": "/projects/:projectId/tasks",
       "role": "finance",
-      "first": 11,
-      "total": 30,
+      "first": 5,
+      "total": 15,
       "expectedOutcome": "content",
       "status": "measured"
     },
     {
       "route": "/administration/users",
       "role": "executive",
-      "first": 9,
-      "total": 22,
+      "first": 5,
+      "total": 16,
       "expectedOutcome": "content",
       "status": "measured"
     },
     {
       "route": "/procurement/:procurementId",
       "role": "executive",
-      "first": 19,
-      "total": 35,
+      "first": 3,
+      "total": 15,
       "expectedOutcome": "content",
       "status": "measured"
     },
     {
       "route": "/administration/credits",
       "role": "admin",
-      "first": 9,
-      "total": 11,
+      "first": 2,
+      "total": 5,
       "expectedOutcome": "content",
       "status": "measured"
     },
     {
       "route": "/procurement/:procurementId/details",
       "role": "admin",
-      "first": 20,
-      "total": 29,
+      "first": 3,
+      "total": 17,
       "expectedOutcome": "content",
       "status": "measured"
     },
     {
       "route": "/projects/:projectId/budget",
       "role": "finance",
-      "first": 11,
-      "total": 22,
+      "first": 3,
+      "total": 18,
       "expectedOutcome": "content",
       "status": "measured"
     },
     {
       "route": "/administration/plan",
       "role": "executive",
-      "first": 9,
-      "total": 11,
+      "first": 2,
+      "total": 5,
       "expectedOutcome": "content",
       "status": "measured"
     },
     {
       "route": "/projects/:projectId/contract",
       "role": "engineer",
-      "first": 14,
-      "total": 19,
+      "first": 5,
+      "total": 15,
       "expectedOutcome": "content",
       "status": "measured"
     },
     {
       "route": "/administration/usage",
       "role": "admin",
-      "first": 9,
-      "total": 9,
+      "first": 1,
+      "total": 1,
       "expectedOutcome": "denied",
       "status": "measured"
     },
     {
       "route": "/projects/work-in-hand",
       "role": "engineer",
-      "first": 4,
-      "total": 15,
+      "first": 1,
+      "total": 1,
       "expectedOutcome": "denied",
       "status": "measured"
     },
     {
       "route": "/projects/:projectId/budget",
       "role": "pm",
-      "first": 11,
-      "total": 16,
+      "first": 6,
+      "total": 10,
       "expectedOutcome": "content",
       "status": "measured"
     },
     {
       "route": "/projects/:projectId/materials",
       "role": "pm",
-      "first": 11,
-      "total": 20,
+      "first": 7,
+      "total": 18,
       "expectedOutcome": "content",
       "status": "measured"
     },
     {
       "route": "/procurement/:procurementId/quotes",
       "role": "admin",
-      "first": 20,
-      "total": 29,
+      "first": 3,
+      "total": 16,
       "expectedOutcome": "content",
       "status": "measured"
     },
     {
       "route": "/administration/document-types",
       "role": "admin",
-      "first": 9,
-      "total": 12,
+      "first": 4,
+      "total": 7,
       "expectedOutcome": "content",
-      "status": "measured"
+      "status": "measured",
+      "reason": "The side menu's saved views are in view, so the shell reads them after the first content."
     },
     {
       "route": "/projects/:projectId/overview (seed demo project)",
       "role": "finance",
-      "first": 11,
-      "total": 27,
+      "first": 6,
+      "total": 23,
       "expectedOutcome": "content",
-      "status": "measured"
+      "status": "measured",
+      "reason": "Started early on purpose: the tasks, invoices, purchases and summary start with the navigation. The total fell."
     },
     {
       "route": "/projects/:projectId/contract",
       "role": "pm",
-      "first": 6,
-      "total": 18,
+      "first": 7,
+      "total": 14,
       "expectedOutcome": "content",
       "status": "measured"
     },
     {
       "route": "/projects/:projectId/orders",
       "role": "executive",
-      "first": 7,
-      "total": 13,
+      "first": 5,
+      "total": 17,
       "expectedOutcome": "content",
       "status": "measured"
     },
     {
       "route": "/procurement/:procurementId/items",
       "role": "pm",
-      "first": 17,
-      "total": 33,
+      "first": 3,
+      "total": 18,
       "expectedOutcome": "content",
       "status": "measured"
     },
     {
       "route": "/administration/exchange-rates",
       "role": "executive",
-      "first": 9,
-      "total": 9,
+      "first": 1,
+      "total": 1,
       "expectedOutcome": "denied",
       "status": "measured"
     },
     {
       "route": "/projects/:projectId/materials",
       "role": "executive",
-      "first": 11,
-      "total": 19,
+      "first": 5,
+      "total": 17,
       "expectedOutcome": "content",
       "status": "measured"
     },
     {
       "route": "/projects/:projectId/overview (seed demo project)",
       "role": "admin",
-      "first": 11,
-      "total": 28,
+      "first": 6,
+      "total": 24,
       "expectedOutcome": "content",
       "status": "measured"
     },
     {
       "route": "/procurement/:procurementId/items",
       "role": "finance",
-      "first": 20,
-      "total": 33,
+      "first": 3,
+      "total": 17,
       "expectedOutcome": "content",
       "status": "measured"
     },
     {
       "route": "/projects/:projectId/materials",
       "role": "admin",
-      "first": 11,
-      "total": 19,
-      "expectedOutcome": "content",
-      "status": "measured"
-    },
-    {
-      "route": "/procurement/:procurementId/items",
-      "role": "admin",
-      "first": 20,
-      "total": 33,
-      "expectedOutcome": "content",
-      "status": "measured"
-    },
-    {
-      "route": "/work-orders/:id",
-      "role": "admin",
-      "first": 6,
+      "first": 3,
       "total": 15,
       "expectedOutcome": "content",
       "status": "measured"
     },
     {
       "route": "/procurement/:procurementId/items",
+      "role": "admin",
+      "first": 3,
+      "total": 17,
+      "expectedOutcome": "content",
+      "status": "measured"
+    },
+    {
+      "route": "/work-orders/:id",
+      "role": "admin",
+      "first": 2,
+      "total": 19,
+      "expectedOutcome": "content",
+      "status": "measured",
+      "reason": "The sections below the record read after it is shown. The first reads fell from 9 to 2."
+    },
+    {
+      "route": "/procurement/:procurementId/items",
       "role": "engineer",
-      "first": 22,
-      "total": 22,
+      "first": 5,
+      "total": 9,
       "expectedOutcome": "content",
       "status": "measured"
     },
     {
       "route": "/projects/:projectId/documents",
       "role": "pm",
-      "first": 11,
-      "total": 17,
+      "first": 8,
+      "total": 15,
       "expectedOutcome": "content",
       "status": "measured"
     },
     {
       "route": "/procurement/:procurementId/files",
       "role": "executive",
-      "first": 19,
-      "total": 32,
+      "first": 3,
+      "total": 21,
       "expectedOutcome": "content",
       "status": "measured"
     },
     {
       "route": "/administration/document-categories",
       "role": "executive",
-      "first": 9,
-      "total": 9,
+      "first": 1,
+      "total": 1,
       "expectedOutcome": "denied",
       "status": "measured"
     },
     {
       "route": "/projects/:projectId/orders",
       "role": "engineer",
-      "first": 8,
-      "total": 13,
+      "first": 4,
+      "total": 16,
       "expectedOutcome": "content",
       "status": "measured"
     },
     {
       "route": "/projects/:projectId/activity",
       "role": "executive",
-      "first": 3,
-      "total": 21,
+      "first": 8,
+      "total": 18,
       "expectedOutcome": "content",
-      "status": "measured"
+      "status": "measured",
+      "reason": "Started early on purpose: the Overview behind the drawer starts with the navigation. The history itself needs one read. The total fell."
     },
     {
       "route": "/work-orders/:id",
       "role": "executive",
-      "first": 6,
-      "total": 15,
+      "first": 2,
+      "total": 19,
       "expectedOutcome": "content",
-      "status": "measured"
+      "status": "measured",
+      "reason": "The sections below the record read after it is shown. The first reads fell from 9 to 2."
     },
     {
       "route": "/projects/work-in-hand",
       "role": "executive",
-      "first": 5,
-      "total": 15,
+      "first": 2,
+      "total": 5,
       "expectedOutcome": "content",
       "status": "measured"
     },
     {
       "route": "/projects/:projectId/contract",
       "role": "finance",
-      "first": 13,
-      "total": 68,
+      "first": 11,
+      "total": 24,
       "expectedOutcome": "content",
-      "status": "measured"
+      "status": "measured",
+      "reason": "Started early on purpose: the parts below the figures start with the summary, so they do not arrive one by one. The total fell."
     },
     {
       "route": "/procurement/:procurementId/details",
       "role": "finance",
-      "first": 20,
-      "total": 29,
+      "first": 3,
+      "total": 17,
       "expectedOutcome": "content",
       "status": "measured"
     },
     {
       "route": "/administration/projects",
       "role": "admin",
-      "first": 9,
-      "total": 32,
+      "first": 8,
+      "total": 11,
       "expectedOutcome": "content",
       "status": "measured"
     },
     {
       "route": "/projects/:projectId/documents",
       "role": "finance",
-      "first": 11,
-      "total": 16,
+      "first": 9,
+      "total": 19,
       "expectedOutcome": "content",
       "status": "measured"
     },
     {
       "route": "/administration/cost-attribution",
       "role": "admin",
-      "first": 9,
-      "total": 13,
+      "first": 3,
+      "total": 6,
       "expectedOutcome": "content",
       "status": "measured"
     },
     {
       "route": "/procurement/:procurementId/quotes",
       "role": "pm",
-      "first": 17,
-      "total": 29,
+      "first": 3,
+      "total": 17,
       "expectedOutcome": "content",
       "status": "measured"
     },
     {
       "route": "/administration/cost-attribution",
       "role": "executive",
-      "first": 9,
-      "total": 13,
+      "first": 3,
+      "total": 6,
       "expectedOutcome": "content",
       "status": "measured"
     },
     {
       "route": "/work-orders/:id",
       "role": "pm",
-      "first": 4,
-      "total": 15,
+      "first": 2,
+      "total": 19,
       "expectedOutcome": "content",
-      "status": "measured"
+      "status": "measured",
+      "reason": "The sections below the record read after it is shown. The first reads fell from 9 to 2."
     },
     {
       "route": "/administration/users",
       "role": "admin",
-      "first": 9,
-      "total": 22,
+      "first": 5,
+      "total": 16,
       "expectedOutcome": "content",
       "status": "measured"
     },
     {
       "route": "/administration/scheduled-reports",
       "role": "executive",
-      "first": 9,
-      "total": 9,
+      "first": 1,
+      "total": 1,
       "expectedOutcome": "denied",
       "status": "measured"
     },
     {
       "route": "/projects/:projectId/overview",
       "role": "executive",
-      "first": 11,
-      "total": 23,
+      "first": 7,
+      "total": 19,
       "expectedOutcome": "content",
       "status": "measured"
     },
     {
       "route": "/procurement/:procurementId/files",
       "role": "finance",
-      "first": 20,
-      "total": 33,
+      "first": 3,
+      "total": 23,
       "expectedOutcome": "content",
       "status": "measured"
     },
     {
       "route": "/projects/:projectId/overview",
       "role": "engineer",
-      "first": 14,
-      "total": 17,
+      "first": 4,
+      "total": 15,
       "expectedOutcome": "content",
       "status": "measured"
     },
     {
       "route": "/clearance",
       "role": "pm",
-      "first": 2,
-      "total": 17,
+      "first": 4,
+      "total": 8,
       "expectedOutcome": "content",
-      "status": "measured"
+      "status": "measured",
+      "reason": "Started early on purpose: the summary and the due items start with the names on the page. The total fell."
     },
     {
       "route": "/procurement/:procurementId/files",
       "role": "pm",
-      "first": 17,
-      "total": 33,
+      "first": 3,
+      "total": 23,
       "expectedOutcome": "content",
       "status": "measured"
     },
     {
       "route": "/work-orders/:id",
       "role": "engineer",
-      "first": 5,
-      "total": 17,
+      "first": 2,
+      "total": 21,
       "expectedOutcome": "content",
-      "status": "measured"
+      "status": "measured",
+      "reason": "The sections below the record read after it is shown. The first reads fell from 9 to 2."
     },
     {
       "route": "/projects/work-in-hand",
       "role": "finance",
-      "first": 5,
-      "total": 15,
+      "first": 2,
+      "total": 5,
       "expectedOutcome": "content",
       "status": "measured"
     },
     {
       "route": "/projects/:projectId/documents",
       "role": "engineer",
-      "first": 13,
-      "total": 18,
+      "first": 3,
+      "total": 15,
       "expectedOutcome": "content",
       "status": "measured"
     },
     {
       "route": "/procurement/:procurementId",
       "role": "finance",
-      "first": 20,
-      "total": 36,
+      "first": 8,
+      "total": 16,
       "expectedOutcome": "content",
       "status": "measured"
     },
     {
       "route": "/projects/:projectId/materials",
       "role": "engineer",
-      "first": 13,
-      "total": 21,
+      "first": 5,
+      "total": 18,
       "expectedOutcome": "content",
       "status": "measured"
     },
     {
       "route": "/projects/:projectId/procurement",
       "role": "engineer",
-      "first": 13,
+      "first": 4,
       "total": 15,
       "expectedOutcome": "content",
       "status": "measured"
@@ -4280,144 +4389,149 @@
     {
       "route": "/projects/:projectId/procurement",
       "role": "pm",
-      "first": 11,
-      "total": 16,
+      "first": 6,
+      "total": 14,
       "expectedOutcome": "content",
       "status": "measured"
     },
     {
       "route": "/projects/:projectId/activity",
       "role": "engineer",
-      "first": 3,
-      "total": 18,
+      "first": 5,
+      "total": 14,
       "expectedOutcome": "content",
-      "status": "measured"
+      "status": "measured",
+      "reason": "Started early on purpose: the Overview behind the drawer starts with the navigation. The history itself needs one read. The total fell."
     },
     {
       "route": "/procurement/:procurementId/quotes",
       "role": "finance",
-      "first": 20,
-      "total": 29,
+      "first": 3,
+      "total": 16,
       "expectedOutcome": "content",
       "status": "measured"
     },
     {
       "route": "/projects/:projectId/overview (seed demo project)",
       "role": "pm",
-      "first": 11,
-      "total": 29,
+      "first": 7,
+      "total": 25,
       "expectedOutcome": "content",
       "status": "measured"
     },
     {
       "route": "/clearance",
       "role": "finance",
-      "first": 9,
-      "total": 17,
+      "first": 4,
+      "total": 8,
       "expectedOutcome": "content",
-      "status": "measured"
+      "status": "measured",
+      "reason": "Started early on purpose: the summary and the due items start with the names on the page. The total fell."
     },
     {
       "route": "/projects/:projectId/orders",
       "role": "pm",
-      "first": 7,
-      "total": 15,
+      "first": 4,
+      "total": 18,
       "expectedOutcome": "content",
       "status": "measured"
     },
     {
       "route": "/administration/document-types",
       "role": "pm",
-      "first": 2,
-      "total": 12,
+      "first": 4,
+      "total": 7,
       "expectedOutcome": "content",
-      "status": "measured"
+      "status": "measured",
+      "reason": "The side menu's saved views are in view, so the shell reads them after the first content."
     },
     {
       "route": "/projects/:projectId/activity",
       "role": "finance",
-      "first": 5,
-      "total": 21,
+      "first": 8,
+      "total": 18,
       "expectedOutcome": "content",
-      "status": "measured"
+      "status": "measured",
+      "reason": "Started early on purpose: the Overview behind the drawer starts with the navigation. The history itself needs one read. The total fell."
     },
     {
       "route": "/projects/:projectId/overview (seed demo project)",
       "role": "engineer",
-      "first": 14,
-      "total": 26,
+      "first": 4,
+      "total": 17,
       "expectedOutcome": "content",
       "status": "measured"
     },
     {
       "route": "/projects/:projectId/tasks",
       "role": "engineer",
-      "first": 13,
-      "total": 32,
+      "first": 5,
+      "total": 16,
       "expectedOutcome": "content",
       "status": "measured"
     },
     {
       "route": "/procurement/:procurementId",
       "role": "engineer",
-      "first": 17,
-      "total": 22,
+      "first": 7,
+      "total": 11,
       "expectedOutcome": "content",
       "status": "measured"
     },
     {
       "route": "/procurement/:procurementId",
       "role": "pm",
-      "first": 17,
-      "total": 36,
+      "first": 3,
+      "total": 17,
       "expectedOutcome": "content",
       "status": "measured"
     },
     {
       "route": "/settings/profile",
       "role": "field",
-      "first": 2,
-      "total": 3,
+      "first": 1,
+      "total": 2,
       "expectedOutcome": "content",
       "status": "measured"
     },
     {
       "route": "/projects/:projectId/budget",
       "role": "engineer",
-      "first": 13,
-      "total": 18,
+      "first": 4,
+      "total": 11,
       "expectedOutcome": "content",
       "status": "measured"
     },
     {
       "route": "/",
       "role": "pm",
-      "first": 14,
-      "total": 31,
+      "first": 3,
+      "total": 13,
       "expectedOutcome": "content",
-      "status": "measured"
+      "status": "measured",
+      "reason": "The transfers, timesheets and purchases that wait on the person, and work in hand, are read after the first content."
     },
     {
       "route": "/procurement/:procurementId/quotes",
       "role": "engineer",
-      "first": 17,
-      "total": 22,
+      "first": 6,
+      "total": 10,
       "expectedOutcome": "content",
       "status": "measured"
     },
     {
       "route": "/projects/:projectId/overview",
       "role": "pm",
-      "first": 12,
-      "total": 18,
+      "first": 6,
+      "total": 14,
       "expectedOutcome": "content",
       "status": "measured"
     },
     {
       "route": "/projects/:projectId/materials",
       "role": "finance",
-      "first": 11,
-      "total": 19,
+      "first": 5,
+      "total": 17,
       "expectedOutcome": "content",
       "status": "measured"
     },
@@ -4425,63 +4539,64 @@
       "route": "/projects/:projectId/activity",
       "role": "pm",
       "first": 6,
-      "total": 19,
+      "total": 13,
       "expectedOutcome": "content",
-      "status": "measured"
+      "status": "measured",
+      "reason": "Started early on purpose: the Overview behind the drawer starts with the navigation. The history itself needs one read. The total fell."
     },
     {
       "route": "/procurement/:procurementId/details",
       "role": "executive",
-      "first": 19,
-      "total": 28,
+      "first": 3,
+      "total": 16,
       "expectedOutcome": "content",
       "status": "measured"
     },
     {
       "route": "/projects/:projectId/tasks",
       "role": "pm",
-      "first": 11,
-      "total": 31,
+      "first": 6,
+      "total": 16,
       "expectedOutcome": "content",
       "status": "measured"
     },
     {
       "route": "/projects/work-in-hand",
       "role": "pm",
-      "first": 5,
-      "total": 15,
+      "first": 2,
+      "total": 5,
       "expectedOutcome": "content",
       "status": "measured"
     },
     {
       "route": "/procurement/:procurementId",
       "role": "admin",
-      "first": 20,
-      "total": 37,
+      "first": 3,
+      "total": 16,
       "expectedOutcome": "content",
       "status": "measured"
     },
     {
       "route": "/procurement/:procurementId/files",
       "role": "engineer",
-      "first": 17,
-      "total": 22,
+      "first": 5,
+      "total": 10,
       "expectedOutcome": "content",
       "status": "measured"
     },
     {
       "route": "/",
       "role": "executive",
-      "first": 14,
-      "total": 43,
+      "first": 6,
+      "total": 17,
       "expectedOutcome": "content",
       "status": "measured"
     },
     {
       "route": "/procurement/:procurementId/details",
       "role": "engineer",
-      "first": 17,
-      "total": 22,
+      "first": 5,
+      "total": 9,
       "expectedOutcome": "content",
       "status": "measured"
     },
@@ -4489,27 +4604,27 @@
       "route": "/procurement",
       "role": "pm",
       "first": 2,
-      "total": 21,
+      "total": 10,
       "expectedOutcome": "content",
       "status": "measured"
     },
     {
       "route": "/my",
       "role": "field",
-      "first": 2,
-      "total": 6,
+      "first": 3,
+      "total": 5,
       "expectedOutcome": "content",
-      "status": "measured"
+      "status": "measured",
+      "reason": "Started early on purpose: the notifications start with the page. The total fell."
     },
     {
       "route": "/stock/transfers/new",
       "role": "field",
-      "first": 15,
-      "total": 15,
+      "first": 1,
+      "total": 1,
       "expectedOutcome": "content",
       "status": "measured"
     }
   ],
-  "baselineDev": "913bc88a1",
-  "measurementSource": "2026-11-30 uniform corrected local run: all 563 pairs, shell notification HEAD included; initial baseline approved before dev adoption"
+  "measurementSource": "2026-12-29 complete local capture: all 563 pairs, large test organisation. A row with a reason is above its 13 December limit"
 }

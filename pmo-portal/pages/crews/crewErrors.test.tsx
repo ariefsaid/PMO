@@ -1,10 +1,15 @@
+import type { ReactNode } from 'react';
 import { describe, expect, it } from 'vitest';
 import { renderHook } from '@testing-library/react';
+import { BahasaProvider } from '@/test/bahasa';
 import { useCrewErrorText, useCrewToolErrorText, useLeaveErrorText } from './crewErrors';
 import { STALE_VERSION_CODE } from '@/src/lib/repositories/crews';
 
+const inBahasa = ({ children }: { children: ReactNode }) => <BahasaProvider namespaces={['crewTools']}>{children}</BahasaProvider>;
 const crew = (err: unknown) => renderHook(() => useCrewErrorText()).result.current(err);
+const loan = (err: unknown) => renderHook(() => useCrewErrorText('loan')).result.current(err);
 const tool = (err: unknown) => renderHook(() => useCrewToolErrorText()).result.current(err);
+const toolLine = (err: unknown) => renderHook(() => useCrewToolErrorText('line')).result.current(err);
 const leave = (err: unknown) => renderHook(() => useLeaveErrorText()).result.current(err);
 
 describe('crew errors', () => {
@@ -23,8 +28,12 @@ describe('crew errors', () => {
     expect(crew({ code: '23505', message: 'duplicate key value violates unique constraint "crew_code_live"' }))
       .toBe('That code is already used by a live crew.');
   });
-  it('overlapping loan dates say so specifically before the generic overlap', () => {
-    expect(crew({ code: '23P01', message: 'crew_loans_no_overlap: conflict' })).toBe('This person is already on loan on some of these days.');
+  it('overlapping loan dates say so specifically before the generic overlap, whatever the constraint is called', () => {
+    for (const message of ['conflicting key value violates exclusion constraint "crew_loans_no_overlap"', 'renamed']) {
+      expect(loan({ code: '23P01', message })).toBe('This person is already on loan on some of these days.');
+    }
+    expect(renderHook(() => useCrewErrorText('loan'), { wrapper: inBahasa }).result.current({ code: '23P01', message: 'renamed' }))
+      .toBe('Orang ini sudah dipinjamkan pada sebagian hari ini.');
     expect(crew({ code: '23P01', message: 'placement overlap' })).toBe('These dates overlap another placement. End that one first.');
   });
   it('AC-ATT-010 refuses hours the same person recorded', () => {
@@ -34,9 +43,9 @@ describe('crew errors', () => {
     expect(crew({ message: 'CRW_ARCHIVE_IN_USE: still in use' })).toContain("End this crew's current and future members");
   });
   it('loan and attendance rules read as their own sentence, with the figures the database names', () => {
-    expect(crew({ message: 'LOAN_HOURS_LOCKED: locked 2026-03-10 for approval' })).toContain('Hours on 10 Mar');
-    expect(crew({ message: 'ATT_DAY_CEILING: Ana already has 26.5 hours on WO-12 that day' })).toContain('26.5 hours on WO-12');
-    expect(crew({ message: 'ATT_DATE_WINDOW: opens 2026-03-01' })).toContain('open for attendance is 1 Mar');
+    expect(crew({ message: 'LOAN_HOURS_LOCKED: x', details: '{"date":"2026-03-10"}' })).toContain('Hours on 10 Mar');
+    expect(crew({ message: 'ATT_DAY_CEILING: x', details: '{"hours":"26.5","workOrder":"WO-12"}' })).toContain('26.5 hours on WO-12');
+    expect(crew({ message: 'ATT_DATE_WINDOW: x', details: '{"date":"2026-03-01"}' })).toContain('open for attendance is 1 Mar');
     expect(crew({ message: 'ATT_LOCKED: day locked' })).toContain('Re-open the timesheet');
   });
   it('a phone clock-in for a crew the person is not in says so, not "refresh"', () => {
@@ -48,11 +57,14 @@ describe('crew errors', () => {
 
 describe('crew tool errors', () => {
   it('AC-CTR-001 names the usable quantity when a report is larger', () => {
-    expect(tool({ code: '23514', message: 'CTR_QTY_EXCEEDS_USABLE: only 3 usable' })).toBe('Only 3 usable. Report that many or fewer.');
+    expect(tool({ code: '23514', message: 'CTR_QTY_EXCEEDS_USABLE: x', details: '3' })).toBe('Only 3 usable. Report that many or fewer.');
   });
-  it('AC-CTR-002 explains a duplicate serial and a repeated report', () => {
-    expect(tool({ code: '23505', message: 'duplicate key value violates unique constraint "crew_tool_lines_serial_live"' }))
-      .toBe('That serial number is already on a live tool line.');
+  it('AC-CTR-002 explains a duplicate serial, whatever the index is called, and a repeated report', () => {
+    for (const message of ['duplicate key value violates unique constraint "crew_tool_lines_serial_live"', 'renamed']) {
+      expect(toolLine({ code: '23505', message })).toBe('That serial number is already on a live tool line.');
+    }
+    expect(renderHook(() => useCrewToolErrorText('line'), { wrapper: inBahasa }).result.current({ code: '23505', message: 'renamed' }))
+      .toBe('Nomor seri itu sudah dipakai alat lain yang aktif.');
     expect(tool({ code: '23505', message: 'duplicate key: report id' })).toBe('This report was already sent.');
   });
   it('AC-CTR-014 tells the person to choose a resolution when the task was set Done directly', () => {

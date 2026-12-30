@@ -5,12 +5,14 @@ import userEvent from '@testing-library/user-event';
 import { jobTap, resetJobTap } from '@/src/test/jobTap';
 import { MemoryRouter, Route, Routes } from 'react-router';
 import { ToastProvider } from '@/src/components/blocks/Toast';
+import { expectCreateShell, parentCrumb, renderTopBar } from '@/src/test/createShell';
 
 const h = vi.hoisted(() => ({
   query: { projects: {}, units: {}, plans: {} } as Record<string, Record<string, unknown>>,
   tz: 'Asia/Jakarta',
   minLead: 0,
   existing: null as null | Record<string, unknown>,
+  read: null as null | Record<string, unknown>,
   sections: [] as Array<{ id: string; code: string; name: string }>,
   sectionPlans: [] as Array<{ itemId: string; sectionPlanQty: number | null; sectionPriorQty: number | null }>,
   planSource: null as string | null,
@@ -25,7 +27,7 @@ const h = vi.hoisted(() => ({
   rereadGate: undefined as Promise<void> | undefined,
 }));
 vi.mock('@/src/hooks/useMaterialRequests', () => ({
-  useMaterialRequest: (id?: string) => ({
+  useMaterialRequest: (id?: string) => h.read ?? ({
     data: id ? (h.existing ?? { projectId: 'p1', workOrderId: 'w1', neededBy: '2026-11-25', note: null, lines: [{ id: 'l1', itemId: 'i1', quantity: 2, overPlanReason: null }], events: [] }) : undefined,
     isPending: false, isError: false, refetch: async () => { await h.rereadGate; return { data: h.existing }; },
   }),
@@ -34,6 +36,7 @@ vi.mock('@/src/hooks/useMaterialRequests', () => ({
   usePriorRequests: (_wo: string, _item: string, _ex: unknown, enabled: boolean) => ({ data: enabled ? h.prior : undefined, isPending: false, isError: false }),
   useLinePlans: () => ({ data: h.linePlans ?? [{ itemId: 'i1', planQty: 10, priorQty: 4, planSource: h.planSource }], isPending: false, isError: false, ...h.query.plans }),
 }));
+vi.mock('@/src/hooks/useUsageStandards', () => ({ useConsumablePlan: () => ({ data: undefined, isPending: false, isError: false }) }));
 vi.mock('@/src/hooks/useWorkOrderSectionMaterials', () => ({
   useLiveSections: () => ({ data: h.sections, isPending: false, isError: false, ...h.query.sections }),
   useSectionLinePlans: () => ({ data: h.sectionError ? undefined : h.sectionPlans, isPending: false, isError: h.sectionError, refetch: vi.fn(), ...h.query.sectionPlans }),
@@ -315,6 +318,8 @@ describe('raise a material request on a section (#2576)', () => {
     expect(within(list).getByText('Stock already sent to this work order').closest('li')).toHaveTextContent('1');
     // the last row adds up to the figure in the same column
     expect(within(list).getByText('Requested before').closest('li')).toHaveTextContent('4');
+    // #3853: the opened list ends by saying what the figure counts
+    expect(within(list).getByText(/^Counted: requests that are pending or approved, and stock already moved to the project\./)).toBeVisible();
   });
 
   it('FR-WOS-015 a line within the work order\'s plan but over its section\'s allocation asks for a reason, and the header carries the section', async () => {
@@ -423,12 +428,13 @@ describe('#3557 the new total is shown against each applicable limit', () => {
 });
 
 describe('raise a material request', () => {
-  it('#3551 before a project is chosen Send says why it is unavailable, and the page has no Back button beside the breadcrumb', () => {
+  it('#3551 before a project is chosen Send says why it is unavailable, and a wide screen has no Back button beside the breadcrumb', () => {
     render(<MemoryRouter><ToastProvider><MaterialRequestNewPage /></ToastProvider></MemoryRouter>);
     expect(screen.getByRole('button', { name: 'Send for approval' })).toBeDisabled();
     expect(screen.getByTestId('form-bar-reason')).toHaveTextContent('Choose a project first.');
     expect(screen.getByRole('button', { name: 'Send for approval' })).toHaveAccessibleDescription('Choose a project first.');
-    expect(screen.queryByRole('button', { name: /^Back/ })).not.toBeInTheDocument();
+    // The one back link shows only where the top bar is narrow (#2447).
+    expect(screen.getByRole('button', { name: /^Back/ }).parentElement).toHaveClass('hidden', 'max-[1100px]:flex');
   });
   it.each([
     ['standard', 'From usage standards'], ['adjusted', 'Adjusted by the planner'], ['allowance', 'From material allowance'], ['none', 'No plan'],
@@ -465,6 +471,38 @@ describe('raise a material request', () => {
     expect(h.submit.mutateAsync).toHaveBeenCalledOnce();
   });
 
+  describe('#3589 Save draft with the over-plan reason still empty', () => {
+    const overPlan = async () => {
+      h.saveDraft.mutateAsync.mockClear(); h.submit.mutateAsync.mockClear();
+      render(<MemoryRouter><ToastProvider><MaterialRequestNewPage /></ToastProvider></MemoryRouter>);
+      await pick(/^project/i, 'Site Alpha');
+      await pick(/^work order/i, 'WO-1 · Slab');
+      await pickItem('i1');
+      await userEvent.type(screen.getByLabelText(/^quantity/i), '8');
+      expect(screen.getByLabelText(/Why do you need more/)).toHaveValue('');
+    };
+    it('saves the draft without a reason and does not send it', async () => {
+      await overPlan();
+      await userEvent.click(screen.getByRole('button', { name: 'Save draft' }));
+      await waitFor(() => expect(h.saveDraft.mutateAsync).toHaveBeenCalledOnce());
+      expect(h.saveDraft.mutateAsync.mock.calls[0][0].lines).toEqual([{ itemId: 'i1', quantity: 8, overPlanReason: null }]);
+      expect(h.submit.mutateAsync).not.toHaveBeenCalled();
+    });
+    it('a draft held back by another line does not ask for the reason; sending still does', async () => {
+      await overPlan();
+      await userEvent.click(screen.getByRole('button', { name: 'Add item' }));
+      await pickItem('i2', 1);
+      await userEvent.click(screen.getByRole('button', { name: 'Save draft' }));
+      expect(await screen.findByText('Enter a quantity above zero.')).toBeInTheDocument();
+      expect(screen.queryByText(/Give a reason/)).not.toBeInTheDocument();
+      expect(h.saveDraft.mutateAsync).not.toHaveBeenCalled();
+      await userEvent.type(screen.getAllByLabelText(/^quantity/i)[1], '1');
+      await userEvent.click(screen.getByRole('button', { name: 'Send for approval' }));
+      expect(await screen.findAllByText(/Give a reason/)).not.toHaveLength(0);
+      expect(h.saveDraft.mutateAsync).not.toHaveBeenCalled();
+    });
+  });
+
   const sendTyped = async (typed: string, reason?: string) => {
     render(<MemoryRouter><ToastProvider><MaterialRequestNewPage /></ToastProvider></MemoryRouter>);
     await pick(/^project/i, 'Site Alpha');
@@ -497,7 +535,7 @@ describe('raise a material request', () => {
 
   it('a refused submit leaves the draft saved and still shows why on the edit screen', async () => {
     h.saveDraft.mutateAsync.mockResolvedValueOnce('r9');
-    h.submit.mutateAsync.mockRejectedValueOnce(new Error('MRQ_CUTOFF: requests for tomorrow close at 12:00; the earliest date you can request is 2026-11-22'));
+    h.submit.mutateAsync.mockRejectedValueOnce(Object.assign(new Error('MRQ_CUTOFF: x'), { details: '{"time":"12:00","date":"2026-11-22"}' }));
     render(<MemoryRouter><ToastProvider><Routes>
       <Route path="/" element={<MaterialRequestNewPage />} />
       <Route path="/material-requests/:requestId/edit" element={<MaterialRequestNewPage />} />
@@ -723,7 +761,7 @@ describe('a returned request opens with what was typed and why it came back (fix
     let reread: () => void = () => {};
     h.rereadGate = new Promise((resolve) => { reread = resolve; });
     onTestFinished(() => { h.rereadGate = undefined; });
-    h.submit.mutateAsync.mockRejectedValueOnce(new Error('MRQ_CUTOFF: requests for tomorrow close at 12:00; the earliest date you can request is 2026-11-22'));
+    h.submit.mutateAsync.mockRejectedValueOnce(Object.assign(new Error('MRQ_CUTOFF: x'), { details: '{"time":"12:00","date":"2026-11-22"}' }));
     render(<MemoryRouter initialEntries={['/material-requests/r1/edit']}><ToastProvider><Routes>
       <Route path="/material-requests/:requestId/edit" element={<MaterialRequestNewPage />} />
       <Route path="*" element={null} />
@@ -930,5 +968,68 @@ describe('E07 shared FormBar on MaterialRequestNew', () => {
     expect(await screen.findByDisplayValue('2,5')).toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: 'Cancel' }));
     expect(screen.getByTestId('mrq-detail')).toBeInTheDocument();
+  });
+});
+
+describe('New material request in the create shell (#2447)', () => {
+  const page = () => render(
+    <MemoryRouter initialEntries={['/material-requests/new']}><ToastProvider><Routes>
+      <Route path="/material-requests/new" element={<MaterialRequestNewPage />} />
+      <Route path="/material-requests" element={<p data-testid="mrq-list">list</p>} />
+    </Routes></ToastProvider></MemoryRouter>,
+  );
+
+  it('has one title above the panel, one phone back link and the bar at the window foot', () => {
+    page();
+    expectCreateShell('New material request', 'Back to Material requests');
+  });
+
+  it('the back link asks before it drops a dirty form, and leaves for the list', async () => {
+    page();
+    await userEvent.type(screen.getByLabelText(/^Note/), 'Gate 2');
+    await userEvent.click(screen.getByRole('button', { name: 'Back to Material requests' }));
+    await userEvent.click(within(await screen.findByRole('alertdialog')).getByRole('button', { name: 'Discard' }));
+    expect(screen.getByTestId('mrq-list')).toBeInTheDocument();
+  });
+
+  it('the top-bar parent link asks before it drops a dirty form', async () => {
+    const toParent = vi.fn();
+    renderTopBar('/material-requests/new', toParent);
+    page();
+    await userEvent.type(screen.getByLabelText(/^Note/), 'Gate 2');
+    await userEvent.click(parentCrumb());
+    const dialog = await screen.findByRole('alertdialog');
+    expect(toParent).not.toHaveBeenCalled();
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Discard' }));
+    expect(toParent).toHaveBeenCalledWith('/material-requests');
+  });
+});
+
+describe('#3546 the request to edit is missing, still being read, or its read failed', () => {
+  afterEach(() => { h.read = null; });
+  const openEdit = (read: Record<string, unknown>) => {
+    h.read = { data: undefined, isPending: false, isError: false, isFetching: false, refetch: vi.fn(), ...read };
+    render(<MemoryRouter initialEntries={['/material-requests/r1/edit']}><ToastProvider><Routes>
+      <Route path="/material-requests/:requestId/edit" element={<MaterialRequestNewPage />} />
+    </Routes></ToastProvider></MemoryRouter>);
+  };
+  it('says a request does not exist, without a connection cause or a retry', () => {
+    openEdit({ data: null });
+    expect(screen.getByText('Request not found')).toBeInTheDocument();
+    expect(screen.queryByText(/connection/i)).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Retry' })).not.toBeInTheDocument();
+  });
+  it('a failed read says the request could not be loaded and Retry reads it again', async () => {
+    const refetch = vi.fn();
+    openEdit({ isError: true, refetch });
+    expect(screen.getByText('This request could not be loaded.')).toBeInTheDocument();
+    expect(screen.queryByText('Request not found')).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Retry' }));
+    expect(refetch).toHaveBeenCalledOnce();
+  });
+  it('a read that has not answered is loading, never missing', () => {
+    openEdit({ isPending: true, isFetching: true });
+    expect(screen.getByTestId('liststate-loading')).toBeInTheDocument();
+    expect(screen.queryByText('Request not found')).not.toBeInTheDocument();
   });
 });

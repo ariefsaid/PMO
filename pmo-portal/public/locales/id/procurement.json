@@ -372,7 +372,6 @@
     "nextItem": "Berikutnya: {{title}}",
     "attachments": "Lampiran",
     "decisionFor": "Putusan untuk {{title}}",
-    "ownRequest": "Anda yang mengajukan permintaan ini. Pengguna lain yang menyetujuinya.",
     "evidenceNotLoaded": "Bukti belum dimuat. Muat ulang sebelum memutuskan.",
     "approve": "Setujui",
     "unknownRequester": "Pemohon tidak diketahui",
@@ -383,10 +382,8 @@
     "open": "Buka pengadaan",
     "loadError": "Rincian pengadaan tidak dapat dimuat.",
     "approved": "Pengadaan disetujui",
-    "approveDescription": "Setujui {{title}} ({{amount}})? Pengadaan ini akan dilanjutkan ke tahap pemesanan.",
     "rejectionComment": "Komentar penolakan",
     "rejectionCommentHelp": "Tambahkan komentar untuk pemohon sebelum menolak pengadaan ini.",
-    "rejectSubject": "permintaan pembelian",
     "returnShort": "Kembalikan",
     "returned": "Pengadaan dikembalikan",
     "returnedDetail": "{{title}} telah dikembalikan",
@@ -561,6 +558,8 @@
     },
     "cap": {
       "capRefused": "Tagihan ini melebihi pekerjaan yang diterima",
+      "capRefusedDetail": "Bandingkan setiap baris dengan jumlah yang masih dapat ditagih pada pesanan, lalu coba lagi.",
+      "linesRequiredDetail": "Periksa baris pesanan pembelian ini, lalu catat tagihannya lagi.",
       "linesRequired": "Pembelian ini tidak punya baris BoQ terbit untuk ditagih",
       "nothingPayable": "{{code}}: tidak ada yang dapat dibayar — {{verified}} terverifikasi, {{po}} di PO, {{billed}} sudah ditagih"
     },
@@ -637,6 +636,7 @@
         }
       },
       "chooseWorkOrder": "Pilih $t(common:terms.clientWorkOrder)",
+      "chooseFirst": "Pilih perintah kerja dulu",
       "notPassed": "Tidak diteruskan",
       "linkLabel": "$t(common:terms.clientWorkOrder) klien",
       "notPassedReason": "Alasan tidak diteruskan",
@@ -663,19 +663,11 @@
   },
   "procurementBulk": {
     "approveN": "Setujui {{count}}",
-    "clear": "Hapus pilihan",
     "confirmDescription": "Setiap pengadaan disetujui secara terpisah. Jika satu permintaan tidak dapat disetujui, permintaan lain tetap dapat diproses.",
     "confirmMore": "{{count}} pilihan lainnya",
     "confirmTitleMany": "Setujui {{count}} permintaan pengadaan?",
     "confirmTitleOne": "Setujui 1 permintaan pengadaan?",
-    "groupLabel": "Setujui pengadaan secara massal",
     "rowSelect": "Pilih {{title}}",
-    "scopeAll": "Semua {{count}} permintaan pengadaan dalam antrean ini dapat disetujui.",
-    "scopeOne": "1 permintaan pengadaan dalam antrean ini dapat disetujui.",
-    "scopeSome": "{{eligible}} dari {{total}} permintaan pengadaan dalam antrean ini dapat disetujui.",
-    "select": "Pilih pengadaan",
-    "selectAll": "Pilih semua permintaan pengadaan",
-    "selectedCount": "{{count}} dipilih",
     "toast": {
       "allOk": {
         "detail": "{{count}} disetujui",
@@ -706,11 +698,13 @@
         "po_has_submitted_bill": "Pesanan pembelian ini memiliki tagihan yang sudah diajukan di ERP.",
         "revision_not_issued": "Revisi pesanan pembelian ini belum diterbitkan.",
         "po_not_found": "Pesanan pembelian tidak ditemukan.",
-        "below-received": "Jumlah tidak dapat dikurangi di bawah jumlah yang sudah diterima atau ditagihkan."
+        "below-received": "Jumlah tidak dapat dikurangi di bawah jumlah yang sudah diterima atau ditagihkan.",
+        "ledger-date": "Tercatat di buku besar pada {{ledger}}, bukan {{sent}}."
       },
       "next": {
         "pending": "Odoo belum mengonfirmasi. PMO memeriksa lagi sendiri; tidak ada yang perlu dilakukan.",
         "held": "PMO tidak dapat memastikan apakah Odoo sudah membuatnya. Admin atau Keuangan memeriksa Odoo lalu memutuskan.",
+        "ledger-date": "Odoo sudah memilikinya, jadi jangan mencatatnya lagi. Admin atau Keuangan memeriksa tanggalnya di Odoo lalu memutuskan.",
         "attention": "Odoo menunjukkan total yang berbeda dari yang dikirim PMO. Periksa tagihan di Odoo sebelum membayarnya.",
         "approval": "Penyetuju di Odoo perlu menyetujui pesanan ini. Tidak ada yang perlu dilakukan di PMO.",
         "refused": "Periksa yang Anda masukkan, lalu catat lagi."
@@ -804,6 +798,13 @@
     "selectTimesheets": "Pilih timesheet"
   },
   "threeWayMatch": {
+    "payOff": {
+      "noLines": "Pembayaran belum bisa dicatat. Baris tagihan {{bill}} belum diisi, jadi tagihan belum bisa dicocokkan dengan pesanan.",
+      "held": "Pembayaran belum bisa dicatat. {{reason}}",
+      "fill": "Isi baris tagihan",
+      "view": "Lihat pencocokan",
+      "readFailed": "Pencocokan tagihan belum bisa dibaca. Pembayaran tetap diperiksa saat dicatat."
+    },
     "title": "Pencocokan tiga arah · {{bill}}",
     "approve": "Setujui pengecualian",
     "loadError": "Pencocokan tagihan ini tidak dapat dimuat.",
@@ -839,6 +840,8 @@
     "refusal": {
       "ownBill": "Anda mencatat tagihan ini atau barisnya. Admin atau pengguna Keuangan lain yang menyetujui pengecualiannya.",
       "authorUnknown": "Pencatat tagihan ini tidak terekam, sehingga pengecualian tidak dapat disetujui.",
+      "ownPurchase": "Anda membuat pembelian ini. Admin atau pengguna Keuangan lain yang menyetujui pengecualian tagihannya.",
+      "notRental": "Manajer alat hanya menyetujui pengecualian pada pembelian sewa. Minta Admin atau pengguna Keuangan.",
       "alreadyApproved": "Pengecualian untuk tagihan ini sudah disetujui.",
       "notHeld": "Tagihan ini tidak ditahan, jadi tidak ada yang perlu disetujui.",
       "reason": "Berikan alasan hingga 1.000 karakter.",
@@ -876,6 +879,8 @@
       "noItems": "Pembelian ini tidak memiliki item pesanan untuk dicocokkan.",
       "billHelp": "Masukkan kuantitas dan tarif yang ditagih tagihan ini untuk setiap item pesanan. Kosongkan kuantitas untuk tidak menyertakan item.",
       "receiptHelp": "Masukkan kuantitas yang diterima penerimaan ini untuk setiap item pesanan. Kosongkan kuantitas untuk tidak menyertakan item.",
+      "prefilled": "Kuantitas terisi dari pesanan. Periksa sebelum menyimpan. Ubah yang berbeda dari tagihan, kosongkan yang tidak ditagih.",
+      "clearAll": "Kosongkan semua",
       "ordered": "Dipesan {{quantity}} dengan tarif {{rate}}",
       "quantity": "Kuantitas",
       "rate": "Tarif",
@@ -903,15 +908,21 @@
       "hasPayment": "Tagihan ini sudah memiliki pembayaran. Batalkan pembayarannya terlebih dahulu.",
       "paymentsExceed": "Pembayaran pada pembelian ini akan melebihi sisa tagihannya. Batalkan salah satu pembayaran terlebih dahulu.",
       "already": "Tagihan ini sudah dibatalkan.",
+      "role": "Peran Anda tidak dapat membatalkan tagihan. Minta pengguna Admin atau Finance.",
+      "reason": "Berikan alasan hingga 1.000 karakter.",
+      "notFound": "Tagihan ini tidak ditemukan. Muat ulang halaman.",
+      "noLines": "Hanya tagihan subkontrak dengan baris BoQ yang dapat dibatalkan di sini.",
       "generic": "Tagihan tidak dapat dibatalkan. Coba lagi."
     }
   },
   "capture": {
     "refLabel": {
+      "bank": "Referensi bank",
       "external": "Referensi eksternal",
       "deliveryNote": "Surat jalan"
     },
     "refPlaceholder": {
+      "bank": "mis. nomor transfer 20261229-0457",
       "external": "mis. SUPPLIER-PO-001",
       "deliveryNote": "cth. DN-44120"
     },
@@ -973,6 +984,8 @@
     "supplier": "Supplier",
     "selectSupplier": "Pilih supplier…",
     "quotedTotal": "Total penawaran",
+    "supplierFirst": "Pilih supplier dulu",
+    "totalFirst": "Isi total penawaran dulu",
     "uploadSoon": "Unggah berkas segera hadir",
     "attachSoon": "Lampirkan berkas (segera hadir)",
     "confirmTitle": "Pilih penawaran ini?",
@@ -1185,12 +1198,17 @@
     "planningChange": "kategori dan tanggal baris",
     "dateChange": "Tanggal pesanan dan baris: {{lines}}",
     "attributionChange": "perintah kerja dan disiplin",
-    "partialSave": "Tersimpan: {{saved}}. Penyimpanan belum terkonfirmasi: {{unconfirmed}}. Belum dicoba: {{unattempted}}. {{reason}}"
+    "partialSave": "Tersimpan: {{saved}}. Penyimpanan belum terkonfirmasi: {{unconfirmed}}. Belum dicoba: {{unattempted}}. {{reason}}",
+    "nothingSaved": "Tidak ada yang disimpan. {{reason}}"
   },
   "linkedDocuments": {
     "error": "Dokumen akuntansi terkait tidak dapat dimuat."
   },
   "viTaxRequiredHint": "Tentukan perlakuan pajak dan jumlah pajak untuk mencatat invoice ini — isi 0 jika tidak ada pajak. Apakah jumlah sudah termasuk pajak tidak dapat ditentukan kemudian.",
+  "viDateFirst": "Isi tanggal invoice dulu",
+  "viAmountFirst": "Isi jumlah invoice yang benar dulu",
+  "viWithheldFirst": "Isi jumlah invoice dan pajak dipotong dulu",
+  "viLinesFirst": "Isi kuantitas yang ditagih dulu",
   "quoteTotalInvalid": "Total penawaran harus lebih dari 0 dengan maksimal 2 angka desimal.",
   "stageCountContext_one": "dari {{count}} pengadaan",
   "stageCountContext_other": "dari {{count}} pengadaan"

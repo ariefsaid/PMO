@@ -34,6 +34,7 @@ import { StatusBadge } from '@/src/components/blocks/StatusBadge';
 import { VarianceCell } from '@/src/components/blocks/VarianceCell';
 import { ProgressCell } from '@/src/components/blocks/ProgressCell';
 import { DOT_TONE, type Tone } from '@/src/components/blocks/tone';
+import { FindingChips, type FindingChip } from '@/src/components/dashboard/hub/company/FindingLine';
 
 /**
  * The project budget tab as ONE card, after the approved "Project Budget" reference: title band,
@@ -95,6 +96,8 @@ export interface BudgetBoardRow {
   note?: string;
   /** False for a display-only remainder: no drawer, no status, no menu. */
   openable: boolean;
+  /** What opening the row does, when it is not the category's own details. */
+  openLabel?: string;
   budget: number | null;
   budgetText: string | null;
   spent: number | null;
@@ -132,6 +135,12 @@ export interface BudgetBoardSources {
   totalUsed: string;
 }
 
+/** One clause of the finding line. */
+export interface BudgetBoardFinding extends Pick<FindingChip, 'key' | 'text' | 'tone' | 'onPress'> {
+  /** Pressing it filters the categories on this status label. */
+  statusFilter?: string;
+}
+
 export interface BudgetBoardProps {
   title: string;
   /** Currency and tax basis, beside the title. */
@@ -139,8 +148,8 @@ export interface BudgetBoardProps {
   /** The one primary action of the card. */
   primaryAction?: { label: string; onClick: () => void };
   tiles: BudgetTile[];
-  /** A sentence under the tiles (spending with no category). */
-  tilesNote?: string | null;
+  /** The exceptions, worst first, between the title and the figures. */
+  findings?: BudgetBoardFinding[];
   view: 'actual' | 'forecast';
   onViewChange: (view: 'actual' | 'forecast') => void;
   forecastAvailable: boolean;
@@ -206,7 +215,7 @@ function AllCheck({ label }: { label: string }) {
 }
 
 const BudgetBoard: React.FC<BudgetBoardProps> = ({
-  title, unit, primaryAction, tiles, tilesNote, view, onViewChange, forecastAvailable, versions, versionId, onVersionChange,
+  title, unit, primaryAction, tiles, findings = [], view, onViewChange, forecastAvailable, versions, versionId, onVersionChange,
   rows, totals, sources, selected, onSelectedChange, onOpenRow, onExport, onExportSelected, onAdjustSelected,
   aboveGrid, belowGrid, noVersion, forecast,
 }) => {
@@ -288,16 +297,17 @@ const BudgetBoard: React.FC<BudgetBoardProps> = ({
       </DropdownMenuContent>
     </DropdownMenu>
   );
-  const nameControl = (row: BudgetBoardRow) => row.openable ? (
+  // The grid cuts a long name at its column; the phone list wraps it.
+  const nameControl = (row: BudgetBoardRow, fit: 'truncate' | 'break-words') => row.openable ? (
     <button
       type="button"
-      className="min-w-0 truncate rounded-sm text-left font-medium text-foreground underline-offset-2 hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring"
-      aria-label={t('projectDetail.budget.openCategory', 'Open {{category}} budget details', { category: row.name })}
+      className={cn('min-w-0 rounded-sm text-left font-medium text-foreground underline-offset-2 hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring', fit)}
+      aria-label={row.openLabel ?? t('projectDetail.budget.openCategory', 'Open {{category}} budget details', { category: row.name })}
       onClick={(event) => { event.stopPropagation(); openRow(row.id); }}
     >
       {row.name}
     </button>
-  ) : <span className="min-w-0 truncate font-medium text-foreground">{row.name}</span>;
+  ) : <span className={cn('min-w-0 font-medium text-foreground', fit)}>{row.name}</span>;
 
   const sourcesKey = Object.values(sources).join('\u0000');
   const money = 'text-right tabular-nums';
@@ -359,7 +369,7 @@ const BudgetBoard: React.FC<BudgetBoardProps> = ({
               <DataGridTableRowExpand row={row} />
               <span className="flex min-w-0 flex-col">
                 <span className="flex min-w-0 items-center gap-2">
-                  {nameControl(datum)}
+                  {nameControl(datum, 'truncate')}
                   {datum.lines.length > 0 && <span className="shrink-0 tabular-nums text-muted-foreground" title={t('projectDetail.budget.lineCount', { count: datum.lines.length, defaultValue_one: '{{count}} budget line', defaultValue_other: '{{count}} budget lines' })}>{datum.lines.length}</span>}
                 </span>
                 {datum.note && <span className="text-sm text-muted-foreground">{datum.note}</span>}
@@ -540,7 +550,7 @@ const BudgetBoard: React.FC<BudgetBoardProps> = ({
         <li key={row.id} className="flex flex-col gap-2 p-4">
           <div className="flex min-w-0 items-center gap-2">
             <RowCheck id={row.id} label={selectLabel(row.name)} />
-            <span className="flex min-w-0 flex-1 flex-col">{nameControl(row)}{row.note && <span className="text-sm text-muted-foreground">{row.note}</span>}</span>
+            <span className="flex min-w-0 flex-1 flex-col">{nameControl(row, 'break-words')}{row.note && <span className="text-sm text-muted-foreground">{row.note}</span>}</span>
             {statusBadge(row)}
             {rowMenu(row)}
           </div>
@@ -622,7 +632,11 @@ const BudgetBoard: React.FC<BudgetBoardProps> = ({
         help={figureHelp}
         primaryAction={primaryAction ? <Button onClick={primaryAction.onClick}>{primaryAction.label}</Button> : undefined}
         summary={narrow ? undefined : figuresSummary}
-        banner={<div className="flex min-w-0 flex-col gap-1 text-control text-muted-foreground"><p>{unit}</p>{tilesNote && <p>{tilesNote}</p>}<FigureHiddenLine /></div>}
+        headerKeepsAction={findings.length > 0}
+        headerSubtitle={findings.length > 0 ? (
+          <FindingChips testId="budget-finding" chips={findings.map(({ statusFilter: status, ...finding }) => ({ ...finding, onPress: status === undefined ? finding.onPress : () => setStatusFilter(status) }))} />
+        ) : undefined}
+        banner={<div className="flex min-w-0 flex-col gap-1 text-control text-muted-foreground"><p>{unit}</p><FigureHiddenLine /></div>}
         viewsConfig={{
           options: [
             { value: 'actual', label: t('projectDetail.budget.budgetVsActual', 'Budget vs actual') },

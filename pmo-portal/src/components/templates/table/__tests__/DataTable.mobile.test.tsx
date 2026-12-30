@@ -22,8 +22,9 @@
  *
  * Touch-target sweep (C6): Button size="sm" and size="icon" carry `.touch-target`.
  */
+import React from 'react';
 import { describe, it, expect, vi, afterEach } from 'vitest';
-import { act, render, screen, within } from '@testing-library/react';
+import { act, cleanup, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { DataTable, type Column } from '../DataTable';
 import { Button } from '@/src/components/blocks/ActionButton';
@@ -289,6 +290,14 @@ describe('DataTable — mobile card-reflow (AC-IXD-MOBILE-W4-C1)', () => {
     expect(btn.className).toContain('focus-visible:outline-offset-2');
     expect(btn.className).toContain('focus-visible:outline-ring');
     expect((btn as HTMLButtonElement).tabIndex).not.toBe(-1);
+  });
+
+  it('#2130: a card that opens a record shows a colour press; a card that opens nothing does not', () => {
+    mockViewport(false);
+    const { rerender } = render(<DataTable columns={columns} rows={rows} rowKey={(r) => r.id} rowLabel={(r) => r.name} onActivate={vi.fn()} />);
+    expect(within(getCardBranch()!).getAllByRole('listitem')[0]).toHaveClass('active:bg-surface-pressed');
+    rerender(<DataTable columns={columns} rows={rows} rowKey={(r) => r.id} />);
+    expect(within(getCardBranch()!).getAllByRole('listitem')[0]).not.toHaveClass('active:bg-surface-pressed');
   });
 
   it('clicking the card activation button fires onActivate with the row', async () => {
@@ -591,5 +600,72 @@ describe('mobile card selection checkbox', () => {
     for (const box of [rowBox, allBox]) {
       expect(box).toHaveClass('touch-target', 'touch-target-overlay');
     }
+  });
+});
+
+// #2061: a list card is two lines: name and status, then customer, value and progress.
+describe('two-line phone card (cardLines)', () => {
+  const lines = (r: Row) => ({
+    name: r.name,
+    status: <span>{r.status}</span>,
+    customer: { label: 'Customer', content: r.id === 'R-1' ? 'Harbour Authority' : null },
+    value: { label: 'Value', content: r.id === 'R-1' ? '$125,000' : '—' },
+    progress: { label: 'Progress', content: '45% done' },
+  });
+  const show = (props: Partial<React.ComponentProps<typeof DataTable<Row>>> = {}) => {
+    mockViewport(false);
+    render(<DataTable<Row> {...{ rows, columns, rowKey: (r: Row) => r.id, cardLines: lines, ...props } as React.ComponentProps<typeof DataTable<Row>>} />);
+    return Array.from(getCardBranch()!.querySelectorAll<HTMLElement>('[data-record-row]'));
+  };
+  const line = (card: HTMLElement, n: 1 | 2) => card.querySelector<HTMLElement>(`[data-card-line="${n}"]`)!;
+
+  it('draws the name and the status on line one, then customer, value and progress in that order on line two', () => {
+    const [first] = show();
+    expect(line(first, 1)).toHaveTextContent('Alpha Corp');
+    expect(line(first, 1)).toHaveTextContent('Active');
+    expect(Array.from(line(first, 2).querySelectorAll('dd')).map((dd) => dd.textContent)).toEqual(['Harbour Authority', '$125,000', '45% done']);
+    // The columns are not listed again as label and value pairs.
+    expect(first.querySelectorAll('dl')).toHaveLength(1);
+  });
+
+  it('names each fact for a screen reader only', () => {
+    const [first] = show();
+    const labels = Array.from(line(first, 2).querySelectorAll('dt'));
+    expect(labels.map((dt) => dt.textContent)).toEqual(['Customer', 'Value', 'Progress']);
+    for (const dt of labels) expect(dt).toHaveClass('sr-only');
+  });
+
+  it('leaves out a fact the row does not have, and the whole second line when it has none', () => {
+    const [, second] = show();
+    expect(Array.from(line(second, 2).querySelectorAll('dt')).map((dt) => dt.textContent)).toEqual(['Progress']);
+    cleanup();
+    const [bare] = show({ cardLines: (r) => ({ name: r.name }) });
+    expect(line(bare, 2)).toBeNull();
+  });
+
+  it('keeps the open control, the selection and the row menu, each with its own hit area', async () => {
+    const onActivate = vi.fn();
+    const onChange = vi.fn();
+    const onEdit = vi.fn();
+    const [first] = show({
+      onActivate, rowLabel: (r) => `Open ${r.name}`, rowMenu: () => [{ label: 'Edit', onClick: onEdit }],
+      selection: { selectedIds: new Set<string>(), onChange, rowLabel: (r) => `Select ${r.name}` },
+    });
+    await userEvent.click(within(first).getByRole('checkbox', { name: 'Select Alpha Corp' }));
+    expect(onChange).toHaveBeenCalledTimes(1);
+    await userEvent.click(within(first).getByRole('button', { name: /row actions/i }));
+    await userEvent.click(await screen.findByRole('menuitem', { name: 'Edit' }));
+    expect(onEdit).toHaveBeenCalledTimes(1);
+    expect(onActivate).not.toHaveBeenCalled();
+    await userEvent.click(within(first).getByRole('button', { name: 'Open Alpha Corp' }));
+    await userEvent.click(within(first).getByText('$125,000'));
+    expect(onActivate).toHaveBeenCalledTimes(2);
+  });
+
+  it('keeps a row note under the two lines, and the open detail block', () => {
+    const [first] = show({ cardLines: (r) => ({ ...lines(r), note: 'Ask a reviewer' }), rowDetail: () => <div>Task tree</div>, rowExpander: () => <button type="button">Show tasks</button> });
+    expect(first).toHaveTextContent('Ask a reviewer');
+    expect(first).toHaveTextContent('Task tree');
+    expect(within(first).getByRole('button', { name: 'Show tasks' })).toBeInTheDocument();
   });
 });
