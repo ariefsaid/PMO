@@ -2,6 +2,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, useLocation } from 'react-router';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { AfterFirstData } from '@/src/components/shell/AfterFirstData';
+import { useAfterFirstData } from '@/src/components/shell/afterFirstDataContext';
 import type { ProjectWithRefs } from '@/src/lib/db/projects';
 import type { HealthSources } from '@/src/lib/projectHealth';
 import { ProjectMoneyScopeContext } from '@/src/hooks/useProjectMoneyScope';
@@ -92,6 +95,16 @@ describe('the project header health pill (#2133)', () => {
     expect(screen.queryByText('On track')).not.toBeInTheDocument();
   });
 
+  // #3733: the page's first content waited for every element named "loading", and this pill waits for the first content.
+  // Each waited for the other until the one-second quiet rule ended it, so the page's other reads started two seconds late.
+  it('does not hold back the first content that it waits for itself', async () => {
+    h.attention = { items: [], health: { ...known, spending: { read: 'unread', missing: 'spending' } } };
+    const Page = () => <main><ProjectDetailHeader project={project()} compact healthReads={useAfterFirstData() ? 'settled' : 'opening'} /></main>;
+    render(<QueryClientProvider client={new QueryClient()}><MemoryRouter><ToastProvider><AfterFirstData><Page /></AfterFirstData></ToastProvider></MemoryRouter></QueryClientProvider>);
+    // Inside the one second after which a stuck screen counts as settled by itself.
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Cannot judge yet' })).toBeVisible(), { timeout: 900 });
+  });
+
   it.each([
     ['a check is loading', { items: [over], health: { ...known, phases: { read: 'loading', missing: 'phases' } } }, 'settled'],
     ['the page is still opening', { items: [], health: { ...known, phases: { read: 'unread', missing: 'phases' } } }, 'opening'],
@@ -99,8 +112,8 @@ describe('the project header health pill (#2133)', () => {
     h.attention = attention as unknown as typeof h.attention;
     show({ reads });
     await new Promise((resolve) => setTimeout(resolve, 80));
-    expect(screen.getByTestId('project-health-loading')).toBeEmptyDOMElement();
-    expect(screen.getByTestId('project-health-loading').className).toMatch(/\bw-/);
+    expect(screen.getByTestId('project-health-pending')).toBeEmptyDOMElement();
+    expect(screen.getByTestId('project-health-pending').className).toMatch(/\bw-/);
     expect(screen.queryByText('Cannot judge yet')).not.toBeInTheDocument();
   });
 

@@ -34,7 +34,8 @@ export const ProjectHealthPill: React.FC<{ project: ProjectWithRefs; reads: Heal
     ? projectHealth(items, health)
     : { verdict: 'loading' as const, more: 0, facts: [], missing: [] };
 
-  if (verdict === 'loading') return <span data-testid="project-health"><span data-testid="project-health-loading" aria-hidden="true" className="inline-block h-5 w-32 align-middle" /></span>;
+  // Not named "loading": the page's first content waits for every such name, and this pill waits for the first content (#3733).
+  if (verdict === 'loading') return <span data-testid="project-health"><span data-testid="project-health-pending" aria-hidden="true" className="inline-block h-5 w-32 align-middle" /></span>;
 
   const label = {
     over: t('projectDetail.health.over', 'Over budget'),
