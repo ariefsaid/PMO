@@ -1,6 +1,6 @@
 import type { ListPreimage, ListPatch } from '@/src/lib/db/conditionalListWrite';
 import type {
-  DsrContractItem, DsrWorkOrderChoice, DsrDraftInput, DsrListAdminOption, DsrListFilter, DsrListKind, DsrListOption, DsrPersonOption, DsrReportHours, DsrPhoto,
+  DsrContractItem, DsrForemanChoice, DsrWorkOrderChoice, DsrDraftInput, DsrListAdminOption, DsrListFilter, DsrListKind, DsrListOption, DsrPersonOption, DsrReportHours, DsrPhoto,
   DsrQueueRow, DsrReport, DsrReportDetail, DsrReportListRow, DsrRevenueLineRow, DsrStatus,
 } from '@/src/lib/db/dailySiteReports';
 import type { DsrValidationRoute } from '@/src/lib/db/dsrValidationRoute';
@@ -25,7 +25,7 @@ export interface DailySiteReportRepository {
   listContractItems(workOrderId: string): Promise<DsrContractItem[]>;
   /** The people a report may name when no crew applies (member-readable directory). */
   listLinkPeople(): Promise<DsrPersonOption[]>;
-  personName(id: string): Promise<string | null>;
+  listForemanChoices(): Promise<DsrForemanChoice[]>;
   reportHours(reportId: string): Promise<DsrReportHours>;
   saveDraft(input: DsrDraftInput): Promise<string>;
   submit(id: string): Promise<void>;

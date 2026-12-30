@@ -4,7 +4,7 @@ Submitted site reports need a second pair of eyes before they count as revenue. 
 the progress quantities, the hours and the photo of the paper form, then freezes the day's figures.
 
 **Who can do this:** Admin, Finance, or the Project Manager of the report's project — but never the
-person who wrote the report. An Admin can also name job roles that validate, in **Administration →
+person who wrote the report, and never the foreman named on the report. An Admin can also name job roles that validate, in **Administration →
 Project setup → Daily site reports → Validate daily site reports**.
 
 ## Steps
@@ -34,8 +34,9 @@ Project setup → Daily site reports → Validate daily site reports**.
 - **"Waiting for a validator" on a row** — no user with validation permission is active for
   this organisation. An Admin must grant the validation permission to another user; the sole author
   can never validate their own report.
-- **Validate does nothing / is refused** — you are the report's author, or you lack the validation
-  permission. Someone else must validate it.
+- **Validate does nothing / is refused** — you are the report's author or its named foreman, or you lack
+  the validation permission. Someone else must validate it. The named foreman sees neither **Validate**
+  nor **Return**, and the report is not in their **Waiting to validate** view or their waiting list.
 - **The rate looks wrong on a line** — validation freezes the rate in force on the work date. If a
   rate itself is wrong, return the report before validating; after validation, use **Correct**.
 
@@ -50,7 +51,7 @@ Validasi memeriksa jumlah progres, jam kerja, dan foto formulir kertas, lalu mem
 itu.
 
 **Siapa yang bisa melakukannya:** Admin, Keuangan, atau Manajer Proyek proyek laporan tersebut —
-tetapi tidak pernah orang yang menulis laporannya. Admin juga dapat menunjuk jabatan yang memvalidasi, di
+tetapi tidak pernah orang yang menulis laporannya dan tidak pernah mandor yang tercantum pada laporan. Admin juga dapat menunjuk jabatan yang memvalidasi, di
 **Administrasi → Pengaturan proyek → Laporan harian lapangan → Validasi laporan harian lokasi**.
 
 ## Langkah-langkah
@@ -80,8 +81,9 @@ tetapi tidak pernah orang yang menulis laporannya. Admin juga dapat menunjuk jab
 - **"Menunggu validator" pada sebuah baris** — tidak ada pengguna berizin validasi yang aktif di
   organisasi ini. Admin harus memberi izin validasi ke pengguna lain; pembuat laporan tidak pernah
   bisa memvalidasi laporannya sendiri.
-- **Validasi ditolak** — Anda pembuat laporannya, atau belum punya izin validasi. Orang lain yang
-  harus memvalidasi.
+- **Validasi ditolak** — Anda pembuat laporannya atau mandor yang tercantum, atau belum punya izin
+  validasi. Orang lain yang harus memvalidasi. Mandor yang tercantum tidak melihat **Validasi** maupun
+  **Kembalikan**, dan laporannya tidak ada di tampilan **Menunggu validasi** maupun daftar tunggu mereka.
 - **Tarif pada sebuah baris kelihatan salah** — validasi membekukan tarif yang berlaku pada tanggal
   kerja. Bila tarifnya memang salah, kembalikan laporannya sebelum validasi; setelah validasi,
   gunakan **Koreksi**.

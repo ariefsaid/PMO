@@ -43,13 +43,15 @@ export interface DsrReport {
   /** Optional link to a crew, or to a named person when no crew applies (migration 2130); null on older reports. */
   crew_id: string | null;
   person_id: string | null;
+  /** The foreman named on the report (migration 3181); null on a report that names nobody and on older reports. */
+  foreman_person_id?: string | null;
   /** Optional area that overrides the work order's area for the rate (migration 2132). */
   area_id: string | null;
   /** Moves on every save of the report: the revision a later save is based on. */
   updated_at: string;
 }
 /** A list row: the header plus the work order, author and safe directory label of its optional person link. */
-export interface DsrReportListRow extends DsrReport { work_order_label: string; author_name: string | null; crew_name: string | null; person_name: string | null }
+export interface DsrReportListRow extends DsrReport { work_order_label: string; author_name: string | null; crew_name: string | null; person_name: string | null; foreman_name: string | null; idle_minutes: number }
 export interface DsrProgressLine { id: string; position: number; work_order_line_id: string; sub_stage: string | null; quantity: number; unit: string; section_id?: string | null }
 export interface DsrIdlePeriod { id: string; position: number; minutes: number; reason_id: string }
 export interface DsrConsumable { id: string; position: number; stock_item_id: string; quantity: number; unit: string; work_order_line_id?: string | null }
@@ -61,6 +63,8 @@ export interface DsrReportDetail {
   workOrder: DsrWorkOrderRef | null;
   /** The login of the foreman named on the report, read only when the signed-in person is that foreman (people_select). Null otherwise. */
   foremanProfileId?: string | null;
+  /** The names of the foreman and of the person who typed the report, from the member-readable directory and the profile name list. */
+  foremanName?: string | null;
   project?: { id: string; name: string; project_manager_id: string | null; pm: { full_name: string | null } | null } | null;
   progress: DsrProgressLine[];
   idle: DsrIdlePeriod[];
@@ -86,6 +90,8 @@ export interface DsrDraftInput {
   weatherId?: string | null;
   weatherNote?: string | null;
   note?: string | null;
+  /** The foreman (a person of the organisation). Sent only when given: leave it out and the stored foreman stays; null clears it. */
+  foremanPersonId?: string | null;
   /** Link keys are sent only when given: leave them out and the stored link stays; null clears it. */
   crewId?: string | null;
   personId?: string | null;
@@ -104,7 +110,7 @@ export interface DsrQueueRow {
 
 export const DSR_PAGE_SIZE = 50;
 export const SITE_REPORT_PHOTOS_BUCKET = 'site-report-photos';
-const HEADER = 'id, org_id, project_id, work_order_id, work_date, status, version, supersedes_id, superseded_at, correction_reason, author_id, submitted_at, validated_by, validated_at, returned_reason, variant_id, start_time, end_time, total_minutes, weather_id, weather_note, note, crew_id, person_id, area_id, updated_at';
+const HEADER = 'id, org_id, project_id, work_order_id, work_date, status, version, supersedes_id, superseded_at, correction_reason, author_id, submitted_at, validated_by, validated_at, returned_reason, variant_id, start_time, end_time, total_minutes, weather_id, weather_note, note, crew_id, person_id, foreman_person_id, area_id, updated_at';
 
 const fail = (error: { message: string; code?: string }): never => { throw toAppError(error); };
 
@@ -117,7 +123,7 @@ async function rows<T>(query: PromiseLike<{ data: unknown; error: { message: str
 /** FR-DSR-021: newest first with id as the stable tie-break, one bounded page (one extra row says "more"). */
 export async function listReports(filter: DsrListFilter, page = 0): Promise<{ rows: DsrReportListRow[]; hasMore: boolean }> {
   let q = supabase.from('daily_site_reports')
-    .select(`${HEADER}, work_orders(title, wo_number), author:profiles!daily_site_reports_author_id_fkey(full_name), crew:crews(name)`).is('archived_at', null);
+    .select(`${HEADER}, work_orders(title, wo_number), author:profiles!daily_site_reports_author_id_fkey(full_name), crew:crews(name), idle:dsr_idle_periods(minutes)`).is('archived_at', null);
   if (filter.projectId) q = q.eq('project_id', filter.projectId);
   if (filter.workOrderId) q = q.eq('work_order_id', filter.workOrderId);
   if (filter.crewId) q = q.eq('crew_id', filter.crewId);
@@ -126,17 +132,20 @@ export async function listReports(filter: DsrListFilter, page = 0): Promise<{ ro
   if (filter.to) q = q.lte('work_date', filter.to);
   const size = filter.pageSize ?? DSR_PAGE_SIZE;
   const from = page * size;
-  type Raw = DsrReport & { work_orders: { title: string; wo_number: string | null } | null; author: { full_name: string | null } | null; crew: { name: string } | null };
+  type Raw = DsrReport & { work_orders: { title: string; wo_number: string | null } | null; author: { full_name: string | null } | null; crew: { name: string } | null; idle: Array<{ minutes: number }> | null };
   const data = await rows<Raw>(q.order('work_date', { ascending: false }).order('id', { ascending: false }).range(from, from + size));
   const pageRows = data.slice(0, size);
-  const personIds = [...new Set(pageRows.flatMap((r) => r.person_id ? [r.person_id] : []))];
+  // The person link and the foreman are named from the member-readable directory: the id and the name only.
+  const personIds = [...new Set(pageRows.flatMap((r) => [r.person_id, r.foreman_person_id].flatMap((id) => id ? [id] : [])))];
   const people = personIds.length > 0
-    ? await rows<{ id: string; name: string }>(supabase.from('people_directory').select('id, name').in('id', personIds).limit(size))
+    ? await rows<{ id: string; name: string }>(supabase.from('people_directory').select('id, name').in('id', personIds).limit(personIds.length))
     : [];
   const personNames = new Map(people.map((p) => [p.id, p.name]));
-  const list = pageRows.map(({ work_orders: wo, author, crew, ...r }) => ({
+  const list = pageRows.map(({ work_orders: wo, author, crew, idle, ...r }) => ({
+    idle_minutes: (idle ?? []).reduce((sum, i) => sum + i.minutes, 0),
     ...r, work_order_label: wo ? [wo.wo_number, wo.title].filter(Boolean).join(' · ') : '', author_name: author?.full_name ?? null,
     crew_name: crew?.name ?? null, person_name: r.person_id ? personNames.get(r.person_id) ?? null : null,
+    foreman_name: r.foreman_person_id ? personNames.get(r.foreman_person_id) ?? null : null,
   }));
   return { rows: list, hasMore: data.length > size };
 }
@@ -205,13 +214,12 @@ export async function listLinkPeople(): Promise<DsrPersonOption[]> {
   const rows = await fetchAllPages((f, t) => supabase.from('people_directory').select('id, name, code').is('archived_at', null).order('name').order('id').range(f, t));
   return rows as DsrPersonOption[]; // the directory view types every column nullable; the rows are always filled
 }
-/** One person's name for a report that names them (the directory keeps archived people too). */
-export async function personName(id: string): Promise<string | null> {
-  const { data, error } = await supabase.from('people_directory').select('name').eq('id', id).maybeSingle();
-  if (error) fail(error);
-  return (data as { name: string } | null)?.name ?? null;
+/** The people a report may name as its foreman: every person of the organisation, with or without a login. The directory read gives the id and the name, nothing else. */
+export interface DsrForemanChoice { id: string; name: string }
+export async function listForemanChoices(): Promise<DsrForemanChoice[]> {
+  const rows = await fetchAllPages((f, t) => supabase.from('people_directory').select('id, name').is('archived_at', null).order('name').order('id').range(f, t));
+  return rows as DsrForemanChoice[];
 }
-
 const DSR_PICKER_PAGE_SIZE = 25;
 const WORK_ORDER_CHOICE_COLUMNS = 'id, wo_number, title, status';
 
@@ -328,6 +336,7 @@ export async function saveDraft(input: DsrDraftInput): Promise<string> {
       weather_id: input.weatherId || null,
       weather_note: input.weatherNote ?? null,
       note: input.note ?? null,
+      ...(input.foremanPersonId !== undefined ? { foreman_person_id: input.foremanPersonId } : {}),
       ...(input.crewId !== undefined ? { crew_id: input.crewId } : {}),
       ...(input.personId !== undefined ? { person_id: input.personId } : {}),
       ...(input.areaId !== undefined ? { area_id: input.areaId } : {}),

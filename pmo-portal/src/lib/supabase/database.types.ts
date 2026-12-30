@@ -34322,6 +34322,7 @@ export type Database = {
         }
         Returns: undefined
       }
+      dsr_report_foreman_profile: { Args: { p_report: string }; Returns: string }
       dsr_report_hours: { Args: { p_report: string }; Returns: Json }
       dsr_report_revenue: {
         Args: { p_report: string }

@@ -2,7 +2,7 @@
 import type { Catalog } from './types.ts';
 
 export const CATALOG: Catalog = {
-  "version": "218763a85a54",
+  "version": "1348b36ecd1e",
   "entities": [
     {
       "key": "absence_reports",
@@ -7462,6 +7462,15 @@ export const CATALOG: Catalog = {
           }
         },
         {
+          "name": "foreman",
+          "type": "uuid",
+          "required": false,
+          "description": {
+            "en": "foreman",
+            "id": "foreman"
+          }
+        },
+        {
           "name": "area",
           "type": "uuid",
           "required": false,
@@ -7613,6 +7622,7 @@ export const CATALOG: Catalog = {
             "note",
             "crew",
             "person",
+            "foreman",
             "area",
             "progress",
             "idle",

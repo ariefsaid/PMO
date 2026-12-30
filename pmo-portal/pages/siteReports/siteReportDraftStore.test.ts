@@ -12,6 +12,26 @@ const form = { ...EMPTY_SITE_REPORT_FORM, note: 'typed on site' };
 beforeEach(() => window.localStorage.clear());
 
 describe('site report device draft', () => {
+  it('F2 a draft stored before the release loads, and one with a foreman keeps it', () => {
+    saveSiteReportDraft(a, { form, baseSig: 's', baseRevision: null }, 1000);
+    expect(loadSiteReportDraft(a, 1000)?.form.foremanPersonId).toBeUndefined();
+    saveSiteReportDraft(a, { form: { ...form, foremanPersonId: 'f1' }, baseSig: 's', baseRevision: null }, 1000);
+    expect(loadSiteReportDraft(a, 1000)?.form.foremanPersonId).toBe('f1');
+    window.localStorage.setItem(Object.keys(window.localStorage)[0], JSON.stringify({ form: { ...form, foremanPersonId: 5 }, baseSig: 's', baseRevision: null, savedAt: 1000 }));
+    expect(loadSiteReportDraft(a, 1000)).toBeNull();
+  });
+
+  it('F2 the retry id of a create is kept apart for each foreman, and the key without a foreman is the one from before', () => {
+    const base = { orgId: 'o1', userId: 'u1', workOrderId: 'w1', workDate: '2026-01-01' };
+    const none = newReportRequestId(base);
+    const one = newReportRequestId({ ...base, foremanPersonId: 'f1' });
+    const two = newReportRequestId({ ...base, foremanPersonId: 'f2' });
+    expect(new Set([none, one, two]).size).toBe(3);
+    expect(newReportRequestId({ ...base, foremanPersonId: 'f1' })).toBe(one);
+    expect(newReportRequestId({ ...base, foremanPersonId: null })).toBe(none);
+    expect(Object.keys(window.localStorage).some((k) => k.endsWith(':w1:2026-01-01'))).toBe(true);
+  });
+
   it('keeps what was typed and gives it back for the same org, user and report only', () => {
     saveSiteReportDraft(a, { form, baseSig: 's', baseRevision: null }, 1000);
     expect(loadSiteReportDraft(a, 1000)?.form.note).toBe('typed on site');

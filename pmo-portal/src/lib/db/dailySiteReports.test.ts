@@ -82,8 +82,18 @@ describe('AC-SRC crew and person link', () => {
     const page = await dal.listReports({});
     expect(h.calls).toContainEqual(['from', ['people_directory']]);
     expect(h.calls).toContainEqual(['in', ['id', ['person1']]]);
-    expect(h.calls).toContainEqual(['limit', [dal.DSR_PAGE_SIZE]]);
+    expect(h.calls).toContainEqual(['limit', [1]]);
     expect(page.rows[0].person_name).toBe('Roster person');
+  });
+
+  it('reads every person and foreman id the page asks for: 50 reports, 50 persons and 50 foremen', async () => {
+    const reports = Array.from({ length: 50 }, (_, i) => ({ id: `r${i}`, person_id: `p${i}`, foreman_person_id: `f${i}`, work_orders: null, author: null, crew: null }));
+    h.result.value = { data: reports, error: null };
+    h.directoryResult.value = { data: [...reports.map((r) => ({ id: r.person_id, name: `Person ${r.person_id}` })), ...reports.map((r) => ({ id: r.foreman_person_id, name: `Foreman ${r.foreman_person_id}` }))], error: null };
+    const page = await dal.listReports({}, 0);
+    expect(h.calls).toContainEqual(['limit', [100]]);
+    expect(page.rows).toHaveLength(50);
+    expect(page.rows.every((r) => r.person_name === `Person ${r.person_id}` && r.foreman_name === `Foreman ${r.foreman_person_id}`)).toBe(true);
   });
 
   it('AC-SRC-004 a save sends the link keys only when given: leaving them out keeps the stored link', async () => {

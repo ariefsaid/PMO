@@ -257,6 +257,15 @@ const SiteReportRecord: React.FC<{ detail: DsrReportDetail }> = ({ detail }) => 
   else if (report.status === 'submitted') holderProps = waitingLine ? { unavailable: /[.!?]$/.test(waitingLine) ? waitingLine : `${waitingLine}.`, next: t('holder.nextValidate', 'validate the report.') } : null;
   else if (report.status === 'validated') holderProps = {};
 
+  // One filtered list read gives both the other reports of the work order and day and this report's own foreman name.
+  const sameDay = useQuery({
+    queryKey: ['daily-site-reports', currentUser?.org_id, 'same-day', report.work_order_id, report.work_date],
+    queryFn: () => repositories.dailySiteReport.list({ workOrderId: report.work_order_id, from: report.work_date, to: report.work_date, pageSize: 20 }),
+    staleTime: 30_000,
+  });
+  const foremanName = sameDay.data?.rows.find((o) => o.id === report.id)?.foreman_name ?? null;
+  // Other reports of the day: not this report, and none of its own versions (the report it replaces, the correction that replaces it, any replaced version).
+  const otherReports = (sameDay.data?.rows ?? []).filter((o) => o.id !== report.id && !o.superseded_at && o.id !== report.supersedes_id && o.supersedes_id !== report.id);
   const lookups = useDsrLookups(report.work_order_id, report.id, { idle: editable || detail.idle.length > 0, weather: editable || Boolean(report.weather_id), items: false });
   const revenue = useDailySiteReportRevenue(report.id, seeRevenue);
   const woRevenue = useWorkOrderValidatedRevenue(report.work_order_id, seeWorkOrderRevenue);
@@ -610,6 +619,8 @@ const SiteReportRecord: React.FC<{ detail: DsrReportDetail }> = ({ detail }) => 
           <span className="flex flex-wrap items-center gap-x-3 gap-y-1">
             <span>{formatDay(report.work_date)}</span>
             {report.version > 1 && <span>{t('detail.version', { defaultValue: 'Version {{n}}', n: report.version })}</span>}
+            {report.foreman_person_id && <span data-testid="dsr-foreman">{t('detail.foreman', { defaultValue: 'Foreman {{name}}', name: foremanName ?? t('detail.foremanLoading', '…') })}</span>}
+            <span data-testid="dsr-typed-by">{t('detail.typedBy', { defaultValue: 'Typed by {{name}}', name: authorName ?? t('holder.author', 'the author') })}</span>
           </span>
         }
         leading={report.status === 'returned' ? <DecisionNotice tone="returned" data-testid="dsr-returned"
@@ -621,10 +632,10 @@ const SiteReportRecord: React.FC<{ detail: DsrReportDetail }> = ({ detail }) => 
         stats={[
           ...(project ? [{ label: t('holder.project', 'Project'), title: project.name, value: <Link to={`/projects/${project.id}`} className="text-primary-text hover:underline">{project.name}</Link> }] : []),
           seeRevenue
-            ? ratesReady ? { label: t('revenue.day', 'Day revenue'), figure: true, value: <span data-testid="dsr-total">{money(lineRevenue.total)}</span> }
-              : revenue.isError ? { label: t('revenue.day', 'Day revenue'), value: null, state: 'failed' as const, onRetry: () => void revenue.refetch() }
-                : { label: t('revenue.day', 'Day revenue'), value: null, state: 'loading' as const }
-            : { label: t('revenue.day', 'Day revenue'), value: null, state: 'hidden' as const },
+            ? ratesReady ? { label: t('revenue.day', "This report's revenue"), figure: true, value: <span data-testid="dsr-total">{money(lineRevenue.total)}</span> }
+              : revenue.isError ? { label: t('revenue.day', "This report's revenue"), value: null, state: 'failed' as const, onRetry: () => void revenue.refetch() }
+                : { label: t('revenue.day', "This report's revenue"), value: null, state: 'loading' as const }
+            : { label: t('revenue.day', "This report's revenue"), value: null, state: 'hidden' as const },
           ...(detail.workOrder
             ? [seeWorkOrderRevenue
               ? woRevenue.data !== undefined
@@ -652,6 +663,14 @@ const SiteReportRecord: React.FC<{ detail: DsrReportDetail }> = ({ detail }) => 
         )}
         {report.status === 'submitted' && route.isError && (
           <Button variant="outline" size="sm" onClick={() => void route.refetch()}>{t('common:ui.listState.retry', 'Retry')}</Button>
+        )}
+        {otherReports.length > 0 && (
+          <p className="text-sm" data-testid="dsr-other-reports">
+            <span className="text-muted-foreground">{t('detail.otherReports', 'Other reports that day')}: </span>
+            {otherReports.map((o, i) => (
+              <React.Fragment key={o.id}>{i > 0 && ', '}<Link to={`/site-reports/${o.id}`} className="text-primary-text hover:underline">{o.foreman_name ?? t('detail.noForeman', 'No foreman')}</Link>{' · '}<span className="text-muted-foreground">{t(`status:siteReport.${o.status}`, o.status)}</span></React.Fragment>
+            ))}
+          </p>
         )}
         {editable && !hasPaperForm && <p className="text-sm text-muted-foreground" role="status" data-testid="dsr-author-needs-photo">{t('detail.needsPhotoAuthor', 'Add a photo of the paper form before you send. The validator cannot accept the report without it.')}</p>}
         {mayDecide && isNamedForeman && <p className="text-sm text-muted-foreground" data-testid="dsr-foreman-why">{t('detail.foremanCannotValidate', 'You are the foreman named on this report, so another person validates or returns it.')}</p>}
@@ -883,7 +902,8 @@ const SiteReportRecord: React.FC<{ detail: DsrReportDetail }> = ({ detail }) => 
               columns={equipmentColumns}
             />
           )}
-          <p className="mt-3 text-foreground"><span className="text-muted-foreground">{t('people.title', 'People hours')}</span> <span className="tabular-nums">{peopleHours}</span></p>
+          <p className="mt-3 text-sm text-muted-foreground" data-testid="dsr-hours-scope">{t('hours.scope', 'These hours count once for the work order and day, whatever the number of reports.')}</p>
+          <p className="mt-3 text-foreground"><span className="text-muted-foreground">{t('people.dayTitle', 'People hours for the work order and day')}</span> <span className="tabular-nums">{peopleHours}</span></p>
         </RecordSection>
 
         <SiteReportPeopleHours reportId={report.id} workOrderId={report.work_order_id} workDate={report.work_date} />

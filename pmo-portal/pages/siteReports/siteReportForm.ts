@@ -14,6 +14,8 @@ export interface SiteReportForm {
   crewId: string;
   personId: string;
   areaId: string;
+  /** The foreman (migration 3181). Optional so a draft stored before the release still loads; absent means "leave the stored foreman as it is". */
+  foremanPersonId?: string;
   progress: { workOrderLineId: string; subStage: string; quantity: string; sectionId?: string }[];
   idle: { minutes: string; reasonId: string }[];
   consumables: { stockItemId: string; quantity: string; workOrderLineId?: string }[];
@@ -37,6 +39,8 @@ export function siteReportFormFromDetail(d: DsrReportDetail): SiteReportForm {
     crewId: d.report.crew_id ?? '',
     personId: d.report.person_id ?? '',
     areaId: d.report.area_id ?? '',
+    // Left out when nobody is named, so a draft stored before the release has the same signature as a fresh read.
+    ...(d.report.foreman_person_id ? { foremanPersonId: d.report.foreman_person_id } : {}),
     progress: d.progress.map((l) => ({ workOrderLineId: l.work_order_line_id, subStage: l.sub_stage ?? '', quantity: String(l.quantity), ...(l.section_id ? { sectionId: l.section_id } : {}) })),
     idle: d.idle.map((l) => ({ minutes: String(l.minutes), reasonId: l.reason_id })),
     consumables: d.consumables.map((l) => ({ stockItemId: l.stock_item_id, quantity: String(l.quantity), ...(l.work_order_line_id ? { workOrderLineId: l.work_order_line_id } : {}) })),
@@ -87,6 +91,7 @@ export function siteReportDraftInput(
     crewId: f.crewId || null,
     personId: f.crewId ? null : f.personId || null,
     areaId: f.areaId || null,
+    ...(f.foremanPersonId !== undefined ? { foremanPersonId: f.foremanPersonId || null } : {}),
     progress: f.progress.map((l) => ({ workOrderLineId: l.workOrderLineId, subStage: l.subStage.trim() || null, quantity: l.quantity.trim(), ...(l.sectionId !== undefined ? { sectionId: l.sectionId || null } : {}) })),
     idle: f.idle.map((l) => ({ minutes: Number(l.minutes), reasonId: l.reasonId })),
     consumables: f.consumables.map((l) => ({ stockItemId: l.stockItemId, quantity: l.quantity.trim(), ...(l.workOrderLineId ? { workOrderLineId: l.workOrderLineId } : {}) })),
@@ -100,7 +105,7 @@ const num = (v: string) => { const n = Number(v.trim()); return Number.isFinite(
 function canonical(f: SiteReportForm) {
   return {
     startTime: f.startTime, endTime: f.endTime, weatherId: f.weatherId, weatherNote: f.weatherNote.trim(), note: f.note.trim(),
-    crewId: f.crewId, personId: f.crewId ? '' : f.personId, areaId: f.areaId,
+    crewId: f.crewId, personId: f.crewId ? '' : f.personId, areaId: f.areaId, foremanPersonId: f.foremanPersonId ?? '',
     progress: f.progress.map((l) => ({ i: l.workOrderLineId, s: l.subStage.trim(), q: num(l.quantity), sec: l.sectionId ?? '' })),
     idle: f.idle.map((l) => ({ m: num(l.minutes), r: l.reasonId })),
     consumables: f.consumables.map((l) => ({ i: l.stockItemId, q: num(l.quantity), w: l.workOrderLineId ?? '' })),
@@ -112,12 +117,12 @@ export function sameSiteReportContent(a: SiteReportForm, b: SiteReportForm): boo
   return JSON.stringify(canonical(a)) === JSON.stringify(canonical(b));
 }
 
-export type SiteReportDiffKey = 'startTime' | 'endTime' | 'weatherId' | 'weatherNote' | 'note' | 'crewId' | 'personId' | 'areaId' | 'progress' | 'idle' | 'consumables';
+export type SiteReportDiffKey = 'startTime' | 'endTime' | 'weatherId' | 'weatherNote' | 'note' | 'crewId' | 'personId' | 'areaId' | 'foremanPersonId' | 'progress' | 'idle' | 'consumables';
 
 /** The parts of the report that differ, in screen order, for the compare list. */
 export function siteReportDiff(mine: SiteReportForm, theirs: SiteReportForm): SiteReportDiffKey[] {
   const x = canonical(mine) as Record<string, unknown>;
   const y = canonical(theirs) as Record<string, unknown>;
-  return (['startTime', 'endTime', 'weatherId', 'weatherNote', 'note', 'crewId', 'personId', 'areaId', 'progress', 'idle', 'consumables'] as const)
+  return (['startTime', 'endTime', 'weatherId', 'weatherNote', 'note', 'crewId', 'personId', 'areaId', 'foremanPersonId', 'progress', 'idle', 'consumables'] as const)
     .filter((k) => JSON.stringify(x[k]) !== JSON.stringify(y[k]));
 }

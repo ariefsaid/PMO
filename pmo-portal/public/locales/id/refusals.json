@@ -575,6 +575,7 @@
   "HCE_DOCUMENT": "Pilih berkas milik proyek perintah kerja ini yang sudah berisi file.",
   "HCE_LIMIT": "Satu jumlah orang membawa paling banyak 10 berkas. Hapus satu dulu.",
   "AREA_UNKNOWN": "Pilih wilayah dari daftar organisasi Anda.",
+  "FOREMAN_UNKNOWN": "Pilih mandor dari daftar orang di organisasi Anda.",
   "AREA_RATE": "Isi tarif di atas nol, atau kosongkan kolom untuk menghapus tarif wilayah.",
   "AREA_RATE_CATALOGUE": "Baris ini dihargai dari katalog tarif, jadi tarifnya berasal dari katalog, bukan dari wilayah.",
   "WBS_ORDER_NOT_FOUND": "Perintah kerja itu tidak tersedia. Muat ulang halaman lalu coba lagi.",

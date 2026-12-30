@@ -62,6 +62,13 @@ export function siteReportColumns(
       exportValue: (r) => r.crew_name ?? r.person_name ?? '',
     },
     {
+      key: 'foreman',
+      header: t('list.foreman', 'Foreman'),
+      sortKey: 'foreman',
+      cell: (r) => <span data-testid="dsr-foreman-name">{r.foreman_name ?? '—'}</span>,
+      exportValue: (r) => r.foreman_name ?? '',
+    },
+    {
       key: 'author',
       header: t('list.author', 'Author'),
       sortKey: 'author',

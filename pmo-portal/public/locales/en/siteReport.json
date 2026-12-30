@@ -99,7 +99,12 @@
     "discard": "Discard changes",
     "discardTitle": "Discard unsaved changes",
     "discardBody": "The changes you made since the last save are removed from this device. The saved draft and its photos stay.",
-    "discardConfirm": "Discard"
+    "discardConfirm": "Discard",
+    "foreman": "Foreman {{name}}",
+    "foremanLoading": "…",
+    "typedBy": "Typed by {{name}}",
+    "otherReports": "Other reports that day",
+    "noForeman": "No foreman"
   },
   "equipment": {
     "add": "Add usage",
@@ -153,7 +158,8 @@
     "summaryTitle": "Work time and weather",
     "idle": "Idle time",
     "minutesShort_one": "{{count}} min",
-    "minutesShort_other": "{{count}} min"
+    "minutesShort_other": "{{count}} min",
+    "scope": "These hours count once for the work order and day, whatever the number of reports."
   },
   "list": {
     "loadedCount": "{{count}} reports loaded, more available",
@@ -183,7 +189,8 @@
     "groupNone": "Group: None",
     "groupCrew": "Group: Crew",
     "groupStatus": "Group: Status",
-    "groupWorkOrder": "Group: Work order"
+    "groupWorkOrder": "Group: Work order",
+    "foreman": "Foreman"
   },
   "lost": {
     "archived": "Archived",
@@ -195,6 +202,12 @@
   },
   "nav": "Site reports",
   "new": {
+    "foreman": "Foreman",
+    "foremanHelp": "Optional. Each foreman has one report for a work order and day.",
+    "foremenError": "People could not be loaded.",
+    "existsForeman": "{{name}} already has a report for {{date}}.",
+    "existsNoForeman": "A report without a foreman already exists for {{date}}.",
+    "openExisting": "Open report",
     "create": "Start report",
     "date": "Work date",
     "exists": "A report exists for this date",
@@ -286,7 +299,8 @@
     "rowMenu": "Actions for {{name}}",
     "total_one": "Total {{hours}} h, {{count}} person",
     "total_other": "Total {{hours}} h, {{count}} people",
-    "rowActions": "Actions"
+    "rowActions": "Actions",
+    "dayTitle": "People hours for the work order and day"
   },
   "photos": {
     "addForm": "Photo of paper form",
@@ -337,7 +351,7 @@
     "unrated_other": "{{count}} without rate"
   },
   "revenue": {
-    "day": "Day revenue",
+    "day": "This report's revenue",
     "toDate": "Validated to date",
     "qsAccess": "Quantity Surveyors see validated daily report revenue",
     "qsAccessHelp": "Shows frozen rates and amounts for one validated report. Other revenue and cost permissions stay unchanged."
@@ -410,7 +424,9 @@
     "progress": "progress"
   },
   "who": {
-    "title": "Crew and area",
+    "foreman": "Foreman",
+    "foremanHelp": "Each foreman has one report for a work order and day. The foreman cannot validate or return the report.",
+    "title": "Foreman, crew and area",
     "crew": "Crew",
     "noCrew": "No crew",
     "person": "Person (when no crew applies)",
@@ -440,14 +456,28 @@
     "group": {
       "label": "Group by",
       "none": "Group: None",
-      "status": "Group: Status"
+      "status": "Group: Status",
+      "day": "Group: Day"
     },
     "search.placeholder": "Search site reports…",
     "search.ariaLabel": "Search site reports",
     "openRow": "Open the report of {{day}}",
     "noMatchTitle": "No site reports match these filters.",
     "noMatchSub": "Try a different status or clear the search.",
-    "clearFilters": "Clear all filters"
+    "clearFilters": "Clear all filters",
+    "col": {
+      "foreman": "Foreman",
+      "hours": "Hours",
+      "date": "Date",
+      "who": "Crew or person",
+      "author": "Author"
+    },
+    "hm": "{{h}}h {{m}}m",
+    "dayReports_one": "{{count}} report",
+    "dayReports_other": "{{count}} reports",
+    "dayTotal": "Total time {{worked}}",
+    "dayIdle": "idle {{idle}} min",
+    "typedBy": "Typed by {{name}}"
   },
   "conflict": {
     "toastTitle": "Not saved: the report changed",
@@ -467,6 +497,7 @@
       "crewId": "crew",
       "personId": "person",
       "areaId": "area",
+      "foremanPersonId": "foreman",
       "progress": "progress",
       "idle": "idle time",
       "consumables": "consumables"

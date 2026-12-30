@@ -99,7 +99,12 @@
     "discard": "Buang perubahan",
     "discardTitle": "Buang perubahan yang belum disimpan",
     "discardBody": "Perubahan sejak penyimpanan terakhir dihapus dari perangkat ini. Draf yang tersimpan dan fotonya tetap ada.",
-    "discardConfirm": "Buang"
+    "discardConfirm": "Buang",
+    "foreman": "Mandor {{name}}",
+    "foremanLoading": "…",
+    "typedBy": "Diketik oleh {{name}}",
+    "otherReports": "Laporan lain pada hari itu",
+    "noForeman": "Tanpa mandor"
   },
   "equipment": {
     "add": "Tambah pemakaian",
@@ -153,7 +158,8 @@
     "summaryTitle": "Jam kerja dan cuaca",
     "idle": "Waktu menganggur",
     "minutesShort_one": "{{count}} mnt",
-    "minutesShort_other": "{{count}} mnt"
+    "minutesShort_other": "{{count}} mnt",
+    "scope": "Jam ini dihitung sekali untuk perintah kerja dan hari itu, berapa pun jumlah laporannya."
   },
   "list": {
     "loadedCount": "{{count}} laporan dimuat, masih ada lainnya",
@@ -183,7 +189,8 @@
     "groupNone": "Kelompokkan menurut: Tidak ada",
     "groupCrew": "Kelompokkan menurut: Kru",
     "groupStatus": "Kelompokkan menurut: Status",
-    "groupWorkOrder": "Kelompokkan menurut: Perintah kerja"
+    "groupWorkOrder": "Kelompokkan menurut: Perintah kerja",
+    "foreman": "Mandor"
   },
   "lost": {
     "archived": "Diarsipkan",
@@ -195,6 +202,12 @@
   },
   "nav": "Laporan lapangan",
   "new": {
+    "foreman": "Mandor",
+    "foremanHelp": "Opsional. Setiap mandor memiliki satu laporan untuk satu perintah kerja per hari.",
+    "foremenError": "Daftar orang tidak dapat dimuat.",
+    "existsForeman": "{{name}} sudah punya laporan untuk {{date}}.",
+    "existsNoForeman": "Laporan tanpa mandor sudah ada untuk {{date}}.",
+    "openExisting": "Buka laporan",
     "create": "Mulai laporan",
     "date": "Tanggal kerja",
     "exists": "Sudah ada laporan untuk tanggal ini",
@@ -286,7 +299,8 @@
     "rowMenu": "Tindakan untuk {{name}}",
     "total_one": "Total {{hours}} jam, {{count}} orang",
     "total_other": "Total {{hours}} jam, {{count}} orang",
-    "rowActions": "Tindakan"
+    "rowActions": "Tindakan",
+    "dayTitle": "Jam kerja orang untuk perintah kerja dan hari itu"
   },
   "photos": {
     "addForm": "Foto formulir kertas",
@@ -337,7 +351,7 @@
     "unrated_other": "{{count}} tanpa tarif"
   },
   "revenue": {
-    "day": "Pendapatan hari itu",
+    "day": "Pendapatan laporan ini",
     "toDate": "Tervalidasi sampai kini",
     "qsAccess": "Quantity Surveyor melihat pendapatan laporan harian tervalidasi",
     "qsAccessHelp": "Menampilkan tarif dan nilai tetap untuk satu laporan tervalidasi. Izin pendapatan dan biaya lainnya tetap sama."
@@ -410,7 +424,9 @@
     "progress": "kemajuan pekerjaan"
   },
   "who": {
-    "title": "Regu dan wilayah",
+    "foreman": "Mandor",
+    "foremanHelp": "Setiap mandor memiliki satu laporan untuk satu perintah kerja per hari. Mandor tidak dapat memvalidasi atau mengembalikan laporan.",
+    "title": "Mandor, regu dan wilayah",
     "crew": "Regu",
     "noCrew": "Tanpa regu",
     "person": "Orang (bila tidak ada regu)",
@@ -440,14 +456,28 @@
     "group": {
       "label": "Kelompokkan menurut",
       "none": "Kelompokkan menurut: Tidak ada",
-      "status": "Kelompokkan menurut: Status"
+      "status": "Kelompokkan menurut: Status",
+      "day": "Grup: Hari"
     },
     "search.placeholder": "Cari laporan lapangan…",
     "search.ariaLabel": "Cari laporan lapangan",
     "openRow": "Buka laporan tanggal {{day}}",
     "noMatchTitle": "Tidak ada laporan lapangan yang cocok dengan filter ini.",
     "noMatchSub": "Coba status lain atau kosongkan pencarian.",
-    "clearFilters": "Hapus semua filter"
+    "clearFilters": "Hapus semua filter",
+    "col": {
+      "foreman": "Mandor",
+      "hours": "Jam kerja",
+      "date": "Tanggal",
+      "who": "Regu atau orang",
+      "author": "Pembuat"
+    },
+    "hm": "{{h}} j {{m}} m",
+    "dayReports_one": "{{count}} laporan",
+    "dayReports_other": "{{count}} laporan",
+    "dayTotal": "Total {{worked}}",
+    "dayIdle": "menganggur {{idle}} mnt",
+    "typedBy": "Diketik oleh {{name}}"
   },
   "conflict": {
     "toastTitle": "Tidak tersimpan: laporan berubah",
@@ -467,6 +497,7 @@
       "crewId": "regu",
       "personId": "orang",
       "areaId": "wilayah tarif",
+      "foremanPersonId": "mandor",
       "progress": "progres",
       "idle": "waktu menganggur",
       "consumables": "bahan habis pakai"
