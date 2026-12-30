@@ -118,11 +118,18 @@ test('e2e-local.sh pass-through honours E2E_WORKERS (default 2) so a single phas
   assert.equal(syntax.status, 0, `bash -n scripts/e2e-local.sh failed: ${syntax.stderr}`);
 });
 
+test('e2e-local.sh play() forwards its arguments to Playwright and checks the skips', () => {
+  const script = fs.readFileSync(e2eLocal, 'utf8');
+  const play = script.slice(script.indexOf('\nplay() {'), script.indexOf('\n}\n', script.indexOf('\nplay() {')));
+  assert.match(play, /npx playwright test "\$@" \|\| rc=\$\?/);
+  assert.match(play, /check-e2e-skips\.mjs" --partial "\$report" \|\| /);
+});
+
 test('e2e-local.sh pass-through without --project runs chromium then serial, never both at once', () => {
   // Together they overlap: a serial spec's org-wide setting (JOB-PU10-senior's senior approver set) turned AC-IMP-090 red.
   const script = fs.readFileSync(e2eLocal, 'utf8');
   const block = script.slice(script.indexOf('if [ "$#" -gt 0 ]; then'), script.indexOf('echo "[e2e-local] phase 1:'));
-  const lanes = block.split('\n').filter(line => line.trimStart().startsWith('npx playwright test --project=')).map(line => line.match(/--project=(\w+)/)[1]);
+  const lanes = block.split('\n').filter(line => line.trimStart().startsWith('play --project=')).map(line => line.match(/--project=(\w+)/)[1]);
   assert.deepEqual(lanes.slice(0, 2), ['chromium', 'serial']);
   assert.match(block, /\*" --project"\*/, 'an explicit --project must still pass straight through (affected-e2e.mjs --run owns its phases)');
 });
@@ -172,7 +179,7 @@ test('e2e-local.sh no-arg phases 1 and 2 also write to distinct output dirs', ()
   const script = fs.readFileSync(e2eLocal, 'utf8');
   const block = script.slice(script.indexOf('echo "[e2e-local] phase 1:'));
   assert.ok(block.length > 0, 'phase 1 of the no-arg path not found in scripts/e2e-local.sh');
-  const invocations = block.split('\n').filter(line => line.trimStart().startsWith('npx playwright test'));
+  const invocations = block.split('\n').filter(line => line.trimStart().startsWith('play --project='));
   assert.equal(invocations.length, 2, `expected phase 1 + phase 2 invocations, got: ${invocations.join(' | ')}`);
   const outputs = invocations.map(line => (line.match(/--output="?\$(?:\{results_root\}|results_root)\/([^"\s]+)"?/) ?? [])[1]);
   assert.deepEqual(outputs, ['chromium', 'serial'], `the two no-arg phases must not share an outputDir: ${invocations.join(' | ')}`);

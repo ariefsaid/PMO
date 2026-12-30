@@ -5,6 +5,7 @@
 //   node scripts/ci-reds.mjs --self-test
 // It reads the job LOGS: a step with continue-on-error shows "success" in the job although it failed. In v0.57.0 the skip
 // check of `integration-full` failed that way in three rounds, and the red summary was taken for a copy of the other reds.
+import { stripVTControlCharacters } from 'node:util';
 import { execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
@@ -20,7 +21,7 @@ export function redsOf(job, log) {
   let step = 'job start';
   let recent = [];
   for (const raw of log.split('\n')) {
-    const line = raw.replace(/^\uFEFF?\d{4}-\d\d-\d\dT[\d:.]+Z ?/, '').replace(/\x1b\[[0-9;]*[A-Za-z]/g, '').trimEnd();
+    const line = stripVTControlCharacters(raw).replace(/^\uFEFF?\d{4}-\d\d-\d\dT[\d:.]+Z ?/, '').trimEnd();
     const group = line.match(/^##\[group\]Run (.*)/);
     if (group) { step = group[1]; recent = []; continue; }
     if (line.startsWith('##[error]')) {
