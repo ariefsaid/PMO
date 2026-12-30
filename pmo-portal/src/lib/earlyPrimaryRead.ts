@@ -9,7 +9,7 @@ import { wrap } from './repositories/repositoryErrors';
 import { financeHubKey } from './finance/financeHubKey';
 import { inboxKey } from './approvals/inboxKey';
 import { CompanyDashboard, EngineerDashboard } from '@/src/components/dashboard/roleHomes';
-import { myTasksPageQuery, myTasksQuery } from './routeQueries/useMyTasks';
+import { homeTasksQuery, myTasksPageQuery, myTasksQuery } from './routeQueries/useMyTasks';
 import { timesheetVisibleRange, timesheetWeek, timesheetWindowFloor, timesheetsQuery } from './routeQueries/useTimesheets';
 import { companiesPageQuery, contactsPageQuery, companyPageArgs, contactPageArgs } from './routeQueries/useDirectories';
 import { FEATURE_ENV_DEFAULT, type ResolvedFeatureSet } from './features';
@@ -79,6 +79,7 @@ export function prefetchPrimaryRoute(client: QueryClient, href: string, identity
   if (path === '/' && identity.role && homeReadByRole[identity.role] === 'company') CompanyDashboard.preload().catch(() => undefined);
   if (path === '/' && identity.role && homeReadByRole[identity.role] === 'engineer') EngineerDashboard.preload().catch(() => undefined);
   const startMyTasks = () => prefetch(client, identity, { ...myTasksQuery(identity.orgId, identity.userId), queryFn: () => import('./repositories/tasks').then(({ sessionTaskReads }) => sessionTaskReads.listByAssignee(sessionClient(), identity.userId)) });
+  const startHomeTasks = () => prefetch(client, identity, { ...homeTasksQuery(identity.orgId, identity.userId), queryFn: () => import('./repositories/tasks').then(({ sessionTaskReads }) => sessionTaskReads.myHome(sessionClient())) });
   const startPageReads = () => {
     // The Calendar reads the same month whatever its filters are; every other page here starts only without filters.
     if (url.search && path !== '/calendar') return;
@@ -261,12 +262,12 @@ export function prefetchPrimaryRoute(client: QueryClient, href: string, identity
     // The company home's portfolio chain starts from this switch, so it is read with the figures.
     if (homeReadByRole[identity.role] === 'company') void import('./routeQueries/useOrgSwitch').then(({ orgSwitchQuery }) => { if (identity.isCurrent()) void prefetch(client, identity, orgSwitchQuery(identity.orgId, 'managementViews')); }).catch(() => undefined);
     // The manager's "Waits on you" keeps a loading row until the person's own tasks are here.
-    if (homeReadByRole[identity.role] === 'manager') startMyTasks();
+    if (homeReadByRole[identity.role] === 'manager') startHomeTasks();
     // "Waits on you" is on the first screen of both homes, so it does not wait for the figures.
     prefetch(client, identity, { ...homeNeedsQuery(identity.orgId, identity.userId, identity.role), queryFn: () => import('./db/homeNeeds').then(({ readHomeNeeds }) => readHomeNeeds(identity.role ?? undefined, false, sessionClient())) });
   }
   else if (path === '/' && identity.role && homeReadByRole[identity.role] === 'engineer') {
-    startMyTasks();
+    startHomeTasks();
     const fromWeek = timesheetWindowFloor(new Date(), 4);
     prefetch(client, identity, { ...timesheetsQuery(identity.orgId, identity.userId, fromWeek), queryFn: () => import('./repositories/timesheets').then(({ sessionTimesheetReads }) => sessionTimesheetReads.list(sessionClient(), identity.userId, { fromWeek })) });
   }

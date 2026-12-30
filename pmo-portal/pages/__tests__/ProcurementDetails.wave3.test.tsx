@@ -30,7 +30,7 @@ vi.mock('@/src/hooks/useOrgFeatures', () => ({
     refetch: vi.fn(),
   }),
 }));
-import { render as rtlRender, screen, waitFor, within } from '@testing-library/react';
+import { render as rtlRender, screen, fireEvent, waitFor, within } from '@testing-library/react';
 import { QueryClientTestProvider } from '@/test/QueryClientTestProvider';
 // C11: the follow-up task button mounts with its host page now, so every render here runs
 // inside the shared test query client and the button's open-task read is stubbed quiet.
@@ -653,6 +653,22 @@ describe('AC-W3-O3: mark supplier invoiced opens inline capture and performs tra
       expect(amount).toHaveAccessibleDescription(/no more than 2 decimal places/);
       await user.type(screen.getByTestId('vi-ref-input'), 'INV-1{Enter}');
       await waitFor(() => expect(amount).toHaveFocus());
+      expect(mockCaptureVendorInvoice).not.toHaveBeenCalled();
+    });
+
+    it('a date that cannot be read refuses the save and gets the focus, from Enter and from the button', async () => {
+      const user = userEvent.setup();
+      await openRow(user);
+      const date = screen.getByTestId('vi-date-input');
+      // The earlier date stays in the form until the typed text is read, as in a person overtyping it.
+      await user.click(date);
+      fireEvent.change(date, { target: { value: 'not a date' } });
+      await user.click(screen.getByTestId('btn-submit-vi-capture'));
+      await waitFor(() => expect(date).toHaveFocus());
+      expect(date).toHaveAttribute('aria-invalid', 'true');
+      expect(mockCaptureVendorInvoice).not.toHaveBeenCalled();
+      await user.type(screen.getByTestId('vi-ref-input'), 'INV-1{Enter}');
+      await waitFor(() => expect(date).toHaveFocus());
       expect(mockCaptureVendorInvoice).not.toHaveBeenCalled();
     });
 

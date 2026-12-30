@@ -168,7 +168,7 @@ describe('feature namespaces', () => {
         en: { common: { shared: 'Shared English' }, localeSlice: { title: 'English feature' } },
         id: { common: { shared: 'Bersama' }, localeSlice: { title: 'Fitur Indonesia' } },
       },
-      initImmediate: false,
+      initAsync: false,
     });
     const Feature = () => {
       const { t } = useTranslation('localeSlice');

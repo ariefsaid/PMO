@@ -34,7 +34,6 @@ const REMAINING: Record<string, number> = {
   'pages/admin/TaskTemplates.tsx': 3,
   'pages/crews/AttendanceTick.tsx': 1,
   'pages/crews/manpowerErrors.ts': 1,
-  'pages/materialRequests/useMaterialRequestText.ts': 1,
   'pages/project-detail/tabs/CreateFromTemplateDialog.tsx': 1,
   'src/lib/db/usageStandards.ts': 1,
   // Text from the browser, the sign-in service, storage, an accounting system or this app itself.

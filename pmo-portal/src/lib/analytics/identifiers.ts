@@ -17,7 +17,7 @@ export const SEARCH_SURFACE_MODULES = {
   'document-picker': 'billing',
   'equipment-asset-picker': ['equipment', 'workOrders'],
   'equipment-picker': 'equipment',
-  'erp-account-picker': ['administration', 'equipment'],
+  'erp-account-picker': ['administration', 'equipment', 'journals'],
   'erp-company-picker': 'administration',
   'erp-item-picker': ['administration', 'procurement', 'projects', 'salesInvoices', 'workOrders'],
   'erp-project-picker': 'administration',

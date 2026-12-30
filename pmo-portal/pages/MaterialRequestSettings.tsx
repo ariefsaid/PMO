@@ -17,6 +17,7 @@ import { CanWrite, usePermission } from '@/src/auth/usePermission';
 import { useUsers } from '@/src/hooks/useUsers';
 import { useApprovalChain, useDeliveryNoteSettings, useMaterialRequestCutoff, useMaterialRequestMinLead, useMaterialRequestMutations, useStandIns } from '@/src/hooks/useMaterialRequests';
 import type { ChainStepInput } from '@/src/lib/repositories/materialRequests';
+import { moveItem } from '@/src/lib/moveItem';
 import type { Role } from '@/src/auth/AuthContext';
 import { formatDay } from '@/src/lib/format';
 import { baseLevelOf } from '@/src/auth/builtInRoles';
@@ -53,7 +54,7 @@ const ChainEditor: React.FC = () => {
   const staleLine = useStaleSaveLine();
   const change = (next: ChainStepInput[]) => { opened.begin(); setDraft(next); };
   const edit = (i: number, p: Partial<ChainStepInput>) => change(steps.map((s, j) => (j === i ? { ...s, ...p } : s)));
-  const move = (i: number, d: -1 | 1) => { const n = [...steps]; const [x] = n.splice(i, 1); n.splice(i + d, 0, x); change(n); };
+  const move = (i: number, d: -1 | 1) => change(moveItem(steps, i, d));
   const save = async () => {
     setError(null);
     try { await m.setChain.mutateAsync({ steps, openedStepIds: opened.ids }); setDraft(null); opened.clear(); toast(t('settings.chainSaved', 'Approval chain saved'), t('settings.chainSavedSub', 'Requests already sent keep their steps.'), 'success'); }

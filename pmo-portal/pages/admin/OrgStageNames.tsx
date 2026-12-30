@@ -24,8 +24,9 @@ const english = (_k: string, d: string) => d;
 // Pipeline stages in pipeline order (#1793), then the rest in the shared map's order.
 const STAGE_ORDER = [...PIPELINE_STATUSES, ...Object.keys(STATUS_MAP.project).filter((k) => !PIPELINE_STATUSES.includes(k))];
 const WIDE_COLUMNS = '@min-[40rem]:grid-cols-[minmax(0,1fr)_repeat(2,minmax(0,1.2fr))]';
-type Draft = { en: string; id: string };
 type Lang = 'en' | 'id';
+type Draft = Record<Lang, string>;
+const LANGS: Lang[] = ['en', 'id'];
 
 /** The names a stage's draft would show, per language, for the duplicate check across the whole list. */
 function shownName(row: StageNameRow, draft: Draft, lang: Lang, shipped: Record<Lang, (status: string) => string>): string {
@@ -48,7 +49,8 @@ const StageNamesCard: React.FC = () => {
     () => [...(query.data ?? [])].sort((a, b) => STAGE_ORDER.indexOf(a.status) - STAGE_ORDER.indexOf(b.status)),
     [query.data],
   );
-  const [drafts, setDrafts] = useState<Record<string, Draft>>({});
+  // Only the words this person changed. Every other word follows the stored one, so a save cannot put an old one back (#2989).
+  const [drafts, setDrafts] = useState<Record<string, Partial<Draft>>>({});
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [saving, setSaving] = useState(false);
   // The shipped Bahasa wording for the placeholders: the Bahasa catalogue may not be loaded for an English reader yet.
@@ -61,17 +63,18 @@ const StageNamesCard: React.FC = () => {
     id: (status) => shippedStatusLabel('project', status, idT ?? english),
   };
   const saved = (r: StageNameRow): Draft => ({ en: r.label_en ?? '', id: r.label_id ?? '' });
-  const draftOf = (r: StageNameRow): Draft => drafts[r.status] ?? saved(r);
-  const dirty = rows.filter((r) => {
+  const draftOf = (r: StageNameRow): Draft => ({ ...saved(r), ...drafts[r.status] });
+  const changedNames = (r: StageNameRow): Partial<Draft> => {
     const d = draftOf(r), s = saved(r);
-    return d.en.trim() !== s.en || d.id.trim() !== s.id;
-  });
+    return Object.fromEntries(LANGS.filter((lang) => d[lang].trim() !== s[lang]).map((lang) => [lang, d[lang]]));
+  };
+  const dirty = rows.filter((r) => Object.keys(changedNames(r)).length > 0);
 
   const save = async () => {
     const found: Record<string, string> = {};
     for (const r of dirty) {
       const d = draftOf(r);
-      const bad = (['en', 'id'] as const).map((lang) => {
+      const bad = LANGS.map((lang) => {
         const others = rows.filter((o) => o.status !== r.status).map((o) => shownName(o, draftOf(o), lang, shippedBy)).filter(Boolean);
         return validateStageName(d[lang], others);
       }).find(Boolean);
@@ -80,7 +83,7 @@ const StageNamesCard: React.FC = () => {
     setErrors(found);
     if (Object.keys(found).length) return; // nothing is written until every name is acceptable
     setSaving(true);
-    const results = await Promise.allSettled(dirty.map((r) => saveStageName(r.status, draftOf(r))));
+    const results = await Promise.allSettled(dirty.map((r) => saveStageName(r.status, changedNames(r))));
     const failed: Record<string, string> = {};
     results.forEach((res, i) => {
       if (res.status === 'rejected') {
@@ -97,8 +100,11 @@ const StageNamesCard: React.FC = () => {
     }
   };
 
-  const setField = (status: string, row: StageNameRow, lang: Lang, value: string) =>
-    setDrafts((d) => ({ ...d, [status]: { ...(d[status] ?? saved(row)), [lang]: value } }));
+  const setField = (row: StageNameRow, lang: Lang, value: string) =>
+    setDrafts((d) => {
+      const { [lang]: _old, ...rest } = d[row.status] ?? {};
+      return { ...d, [row.status]: value === saved(row)[lang] ? rest : { ...rest, [lang]: value } };
+    });
 
   return (
     <section id="stage-names" tabIndex={-1} className="@container grid scroll-mt-4 gap-3 md:grid-cols-[minmax(0,0.45fr)_minmax(0,0.55fr)] md:gap-6" aria-labelledby="stage-names-heading">
@@ -132,13 +138,13 @@ const StageNamesCard: React.FC = () => {
                         <span aria-hidden="true" className="w-6 shrink-0 text-control text-muted-foreground @min-[40rem]:hidden">EN</span>
                         <TextField hideLabel fullWidth wrapperClassName="min-w-0 flex-1" label={t('admin.stageNames.inputEn', '{{stage}}, English name', { stage: shipped })}
                           placeholder={shippedStatusLabel('project', r.status, english)} aria-invalid={Boolean(err) || undefined}
-                          value={d.en} onChange={(v) => setField(r.status, r, 'en', v)} />
+                          value={d.en} onChange={(v) => setField(r, 'en', v)} />
                       </span>
                       <span className="flex items-center gap-2 @min-[28rem]:col-start-2 @min-[40rem]:col-start-auto">
                         <span aria-hidden="true" className="w-6 shrink-0 text-control text-muted-foreground @min-[40rem]:hidden">ID</span>
                         <TextField hideLabel fullWidth wrapperClassName="min-w-0 flex-1" label={t('admin.stageNames.inputId', '{{stage}}, Bahasa Indonesia name', { stage: shipped })}
                           placeholder={shippedStatusLabel('project', r.status, idT ?? english)} aria-invalid={Boolean(err) || undefined}
-                          value={d.id} onChange={(v) => setField(r.status, r, 'id', v)} />
+                          value={d.id} onChange={(v) => setField(r, 'id', v)} />
                       </span>
                       {err && <div className="col-span-full" data-testid={`stage-name-error-${r.status}`}><FieldError id={`stage-name-error-${r.status}`}>{err}</FieldError></div>}
                     </li>

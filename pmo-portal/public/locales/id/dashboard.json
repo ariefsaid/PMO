@@ -882,6 +882,7 @@
     "chartCollected": "Diterima",
     "invoicedTrendGap": "Data penagihan belum lengkap; jumlah yang diterima tetap ditampilkan.",
     "collectedTrendGap": "Data penerimaan belum lengkap; jumlah yang ditagihkan tetap ditampilkan.",
+    "collectedTrendError": "Jumlah yang diterima tidak dapat dimuat; jumlah yang ditagihkan tetap ditampilkan.",
     "financeRevenueTrend": "Ditagih dan diterima · 6 bulan",
     "financeRevenueTrendError": "Total bulanan tidak dapat dimuat.",
     "reasonTrendUnavailable": "Rangkaian bulanan belum tersedia",

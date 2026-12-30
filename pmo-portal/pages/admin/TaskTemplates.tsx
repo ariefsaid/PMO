@@ -15,6 +15,7 @@ import { ListState } from '@/src/components/blocks/ListState';
 import { ListPage } from '@/src/components/templates/ListPage';
 import { Menu } from '@/src/components/shadcn/menu';
 import { cn } from '@/src/lib/ui/cn';
+import { moveItem } from '@/src/lib/moveItem';
 import { menuItemClass, menuPopupClass, menuPopupOrigin } from '@/src/lib/ui/menuStyles';
 import { usePermission } from '@/src/auth/usePermission';
 import { useJobRoleOptions } from '@/src/hooks/useJobRoleOptions';
@@ -169,13 +170,7 @@ const TemplateEditor: React.FC<{
     ...d,
     tasks: d.tasks.filter((x) => x.key !== key).map((x) => ({ ...x, parentKey: x.parentKey === key ? null : x.parentKey, dependsOn: x.dependsOn.filter((k) => k !== key) })),
   }));
-  const move = (index: number, by: -1 | 1) => setDraft((d) => {
-    if (!d) return d;
-    const tasks = [...d.tasks];
-    const [row] = tasks.splice(index, 1);
-    tasks.splice(index + by, 0, row);
-    return { ...d, tasks };
-  });
+  const move = (index: number, by: -1 | 1) => setDraft((d) => d && { ...d, tasks: moveItem(d.tasks, index, by) });
 
   const ownerOptions = value ? [
     { value: '', label: t('templates.owner.none', 'Unassigned') },

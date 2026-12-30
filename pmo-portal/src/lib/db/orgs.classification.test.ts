@@ -27,6 +27,11 @@ describe('AC-TAG-001 own-org classification option repository DAL', () => {
     expect(h.calls.update).toHaveBeenCalledWith({ service_line_options: ['Engineering'], sector_options: ['Energy'] });
     expect(h.calls.eq).toHaveBeenCalledWith('id', 'org-1');
   });
+  it('sends no column for a list it is not given, so the stored one stays (#2989)', async () => {
+    h.state.results.push({ data: [{ id: 'org-1' }], error: null }, { data: [{ id: 'org-1' }], error: null });
+    await setOrgProjectClassificationOptions({ sectors: ['Energy'] });
+    expect(h.calls.update.mock.calls[0][0]).toStrictEqual({ sector_options: ['Energy'] });
+  });
   it('reports a refused settings write rather than claiming it succeeded', async () => {
     h.state.results.push({ data: [{ id: 'org-1' }], error: null }, { data: [], error: null });
     await expect(setOrgProjectClassificationOptions({ serviceLines: [], sectors: [] })).rejects.toThrow();

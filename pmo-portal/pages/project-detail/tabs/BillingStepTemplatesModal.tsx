@@ -9,6 +9,7 @@ import { ListState } from '@/src/components/blocks/ListState';
 import { Checkbox } from '@/src/components/blocks/Checkbox';
 import { SelectField, TextArea, TextField } from '@/src/components/blocks/fields';
 import { classifyMutationError } from '@/src/lib/classifyMutationError';
+import { moveItem } from '@/src/lib/moveItem';
 import { useDefaultStepTemplate, useStepTemplateMutations, useStepTemplates } from '@/src/hooks/useBillingSteps';
 import { BUILT_IN_ROLES } from '@/src/auth/builtInRoles';
 import { useBuiltInRoleName } from '@/src/hooks/useOrgRoleNames';
@@ -96,7 +97,7 @@ const TemplateForm: React.FC<{ template: StepTemplate | null; onClose: () => voi
               error={errors.targets && !validTarget(row.target) ? t('projectDetail.billing.terms.targetInvalid', 'Enter 1 to 365 days, or leave it empty.') : undefined} />
             <span className="ml-auto flex gap-2">
               {index > 0 && <Button type="button" variant="outline" size="sm" aria-label={t('projectDetail.billing.terms.moveUp', 'Move {{stage}} up', { stage: row.name || index + 1 })}
-                onClick={() => { setRows((rs) => { const a = [...rs]; [a[index - 1], a[index]] = [a[index], a[index - 1]]; return a; }); setDirty(true); }}>{t('projectDetail.billing.terms.up', 'Up')}</Button>}
+                onClick={() => { setRows((rs) => moveItem(rs, index, -1)); setDirty(true); }}>{t('projectDetail.billing.terms.up', 'Up')}</Button>}
               <Button type="button" variant="outline" size="sm" aria-label={t('projectDetail.billing.terms.remove', 'Remove {{stage}}', { stage: row.name || index + 1 })}
                 onClick={() => { setRows((rs) => rs.filter((r) => r.key !== row.key)); setDirty(true); }}>{t('projectDetail.billing.terms.removeShort', 'Remove')}</Button>
             </span>

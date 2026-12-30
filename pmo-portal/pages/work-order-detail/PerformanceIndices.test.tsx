@@ -39,7 +39,7 @@ const read = (rows: PerformanceRow[], extra: Record<string, unknown> = {}) => ({
 });
 const i18n = (lng: 'en' | 'id') => {
   const i = createInstance();
-  void i.init({ lng, fallbackLng: 'en', defaultNS: 'workOrderPva', ns: ['workOrderPva'], initImmediate: false, interpolation: { escapeValue: false },
+  void i.init({ lng, fallbackLng: 'en', defaultNS: 'workOrderPva', ns: ['workOrderPva'], initAsync: false, interpolation: { escapeValue: false },
     resources: { id: { workOrderPva: idPva }, en: { workOrderPva: enPva } }, react: { useSuspense: false } });
   return i;
 };

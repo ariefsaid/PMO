@@ -3,7 +3,7 @@ import { Link } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import { formatDay, formatNumberExact } from '@/src/lib/format';
 import { overdueAgeDays } from '@/src/lib/repositories/revenueDisplay';
-import type { MyTask } from '@/src/hooks/useMyTasks';
+import type { HomeTask, HomeTasks } from '@/src/lib/db/tasks';
 import type { ExpenseClaimWithRefs } from '@/src/lib/db/expenseClaims';
 import type { TimesheetEntryWithProject } from '@/src/lib/db/timesheets';
 import { buttonClasses } from '@/src/components/blocks/ActionButton/buttonClasses';
@@ -87,39 +87,36 @@ export function EngineerTimesheetCard({
 }
 
 /** A task opens in its project's task drawer; a task with no project falls back to My Tasks. */
-const taskHref = (task: MyTask) => task.project_id ? `/projects/${task.project_id}/tasks?open=${encodeURIComponent(task.id)}` : '/my-tasks';
+const taskHref = (task: HomeTask) => task.project_id ? `/projects/${task.project_id}/tasks?open=${encodeURIComponent(task.id)}` : '/my-tasks';
 
 /** My tasks: the most overdue first, at most five, each with how late it is (or when it is due). */
 export function EngineerTasksCard({
-  overdue,
-  dueThisWeek,
-  undated,
+  tasks,
   today,
   dayError,
   loading,
   error,
   onRetry,
 }: PanelState & {
-  overdue: MyTask[];
-  dueThisWeek: MyTask[];
-  /** The person's active tasks while the organisation's day is unknown: listed, never dated. */
-  undated: MyTask[];
+  /** The counts and the rows, already in order; undefined while unread. */
+  tasks: HomeTasks | undefined;
   today: string | null;
   /** The organisation's day could not be read: the rows stay, with the reason and its Retry beside them. */
   dayError: boolean;
 }) {
   const { t } = useTranslation('dashboard');
-  const oldestFirst = [...overdue].sort((a, b) => String(a.end_date).localeCompare(String(b.end_date)));
-  const dueToday = today ? dueThisWeek.filter((task) => task.end_date === today).length : 0;
+  const lateCount = today ? tasks?.late ?? 0 : 0;
+  const dueToday = today ? tasks?.dueToday ?? 0 : 0;
+  const next = tasks?.next ?? [];
   // Without the organisation's day nothing can be called late or due, so the rows are listed undated instead.
-  const urgent = today ? [...oldestFirst, ...dueThisWeek] : undated;
+  const urgent = today ? tasks?.rows ?? [] : next;
   // Nothing late or due this week: the card lists what comes next instead of standing empty.
-  const upcoming = today && urgent.length === 0 ? undated : [];
-  const rows = (urgent.length > 0 ? urgent : upcoming).slice(0, 5);
+  const upcoming = today && urgent.length === 0 ? next : [];
+  const rows = urgent.length > 0 ? urgent : upcoming;
   // Both of the person's own counts, stated where the list starts: overdue in the shared late tone, due today
   // plain; each clause links to the list it counts, with a full 44px target on a phone.
-  const overdueFinding = overdue.length > 0
-    ? <Link to="/my-tasks" data-testid="engineer-tasks-overdue" className={`${findingLinkClass} text-destructive-text`}>{t('home.eng.tasksOverdueFinding', { count: overdue.length, defaultValue_one: '{{count}} overdue', defaultValue_other: '{{count}} overdue' })}</Link>
+  const overdueFinding = lateCount > 0
+    ? <Link to="/my-tasks" data-testid="engineer-tasks-overdue" className={`${findingLinkClass} text-destructive-text`}>{t('home.eng.tasksOverdueFinding', { count: lateCount, defaultValue_one: '{{count}} overdue', defaultValue_other: '{{count}} overdue' })}</Link>
     : null;
   const dueTodayFinding = dueToday > 0
     ? <Link to="/my-tasks" data-testid="engineer-tasks-due-today" className={`${findingLinkClass} text-foreground`}>{t('home.eng.dueTodayFinding', { count: dueToday, defaultValue_one: '{{count}} due today', defaultValue_other: '{{count}} due today' })}</Link>

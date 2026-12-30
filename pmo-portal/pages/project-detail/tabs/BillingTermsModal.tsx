@@ -10,6 +10,7 @@ import { Checkbox } from '@/src/components/blocks/Checkbox';
 import { FieldError } from '@/src/components/blocks/form';
 import { SelectField, TextArea, TextField } from '@/src/components/blocks/fields';
 import { classifyMutationError } from '@/src/lib/classifyMutationError';
+import { moveItem } from '@/src/lib/moveItem';
 import { useLoadTemplateOntoProject, useStepTemplates } from '@/src/hooks/useBillingSteps';
 import { useRoleOptions } from '@/src/hooks/useRoleOptions';
 import { BillingStepTemplatesModal } from './BillingStepTemplatesModal';
@@ -94,7 +95,7 @@ export const BillingTermsModal: React.FC<{ projectId: string; onClose: () => voi
   const update = (key: number, patch: Partial<StageRow>) => { setRows((rs) => (rs ?? []).map((r) => (r.key === key ? { ...r, ...patch } : r))); setDirty(true); };
   // One invoice step per list: marking a step clears the mark elsewhere.
   const markInvoiceStep = (key: number, on: boolean) => { setRows((rs) => (rs ?? []).map((r) => ({ ...r, invoiceStep: r.key === key ? on : on ? false : r.invoiceStep }))); setDirty(true); };
-  const move = (index: number) => { setRows((rs) => { const a = [...(rs ?? [])]; [a[index - 1], a[index]] = [a[index], a[index - 1]]; return a; }); setDirty(true); };
+  const move = (index: number) => { setRows((rs) => moveItem(rs ?? [], index, -1)); setDirty(true); };
   const remove = (key: number) => { setRows((rs) => (rs ?? []).filter((r) => r.key !== key)); setDirty(true); };
   const add = () => { setRows((rs) => [...(rs ?? []), { key: nextKey.current++, ownerRole: '', name: '', clientSide: false, required: '', optional: '', target: '', optionalStage: false, invoiceStep: false }]); setDirty(true); };
 

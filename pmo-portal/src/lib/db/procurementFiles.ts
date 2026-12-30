@@ -81,8 +81,8 @@ const PARENT_COL_BY_PHASE: Record<
 };
 
 /**
- * Phase → its child file table. ⚑ #541: the SINGLE place a phase maps to a table on the patch
- * path. `satisfies Record<ProcPhase, …>` makes it exhaustive, so a new phase added to `ProcPhase`
+ * Phase → its child file table. ⚑ #541: the SINGLE place a phase maps to a table, for
+ * reads, upload records and patches (#2989). `satisfies Record<ProcPhase, …>` makes it exhaustive, so a new phase added to `ProcPhase`
  * fails to compile until it is listed here — it cannot silently inherit a missing write-landed
  * check the way a copied `if (phase === …)` branch would (the deny-list-by-default polarity of #532).
  */
@@ -176,81 +176,15 @@ export async function listProcurementFiles(
   phase: ProcPhase,
   parentId: string,
 ): Promise<ProcurementFileRow[]> {
-  // The three child tables share an identical column shape; the only difference is the
-  // parent-FK column. We branch per-phase so each `.from('<literal>')` resolves to a single
-  // concrete PostgREST table type (a union table collapses chained column args to `never`),
-  // then normalize the rows to the shared `ProcurementFileRow`.
-  const base = (rows: unknown) =>
-    ((rows ?? []) as Record<string, unknown>[]).map((r) => normalizeRow(phase, r));
-
-  if (phase === 'quotation') {
-    const { data, error } = await supabase
-      .from('procurement_quotation_files')
-      .select('*')
-      .eq('quotation_id', parentId)
-      .is('archived_at', null)
-      .order('created_at', { ascending: false });
-    if (error) throwWrite(error);
-    return base(data);
-  }
-  if (phase === 'receipt') {
-    const { data, error } = await supabase
-      .from('procurement_receipt_files')
-      .select('*')
-      .eq('receipt_id', parentId)
-      .is('archived_at', null)
-      .order('created_at', { ascending: false });
-    if (error) throwWrite(error);
-    return base(data);
-  }
-  if (phase === 'purchase_request') {
-    const { data, error } = await supabase
-      .from('purchase_request_files')
-      .select('*')
-      .eq('purchase_request_id', parentId)
-      .is('archived_at', null)
-      .order('created_at', { ascending: false });
-    if (error) throwWrite(error);
-    return base(data);
-  }
-  if (phase === 'rfq') {
-    const { data, error } = await supabase
-      .from('rfq_files')
-      .select('*')
-      .eq('rfq_id', parentId)
-      .is('archived_at', null)
-      .order('created_at', { ascending: false });
-    if (error) throwWrite(error);
-    return base(data);
-  }
-  if (phase === 'purchase_order') {
-    const { data, error } = await supabase
-      .from('purchase_order_files')
-      .select('*')
-      .eq('purchase_order_id', parentId)
-      .is('archived_at', null)
-      .order('created_at', { ascending: false });
-    if (error) throwWrite(error);
-    return base(data);
-  }
-  if (phase === 'payment') {
-    const { data, error } = await supabase
-      .from('payment_files')
-      .select('*')
-      .eq('payment_id', parentId)
-      .is('archived_at', null)
-      .order('created_at', { ascending: false });
-    if (error) throwWrite(error);
-    return base(data);
-  }
   const { data, error } = await supabase
-    .from('procurement_invoice_files')
+    .from(FILE_TABLE_BY_PHASE[phase])
     .select('*')
-    .eq('invoice_id', parentId)
+    // The parent column differs per table, so the union of the tables accepts only a shared column name here.
+    .eq(PARENT_COL_BY_PHASE[phase] as 'id', parentId)
     .is('archived_at', null)
     .order('created_at', { ascending: false });
   if (error) throwWrite(error);
-  return base(data);
+  return ((data ?? []) as Record<string, unknown>[]).map((row) => normalizeRow(phase, row));
 }
 
 /** One record whose files a batched read asks for. */
@@ -334,6 +268,18 @@ export async function prepareUpload(
   return { signedUrl: data.signedUrl, path: data.path, fileId };
 }
 
+/** Insert one file row on the phase's table, under its parent record. */
+async function insertFileRow(phase: ProcPhase, parentId: string, fields: Record<string, string | null>): Promise<ProcurementFileRow> {
+  const row = { [PARENT_COL_BY_PHASE[phase]]: parentId, ...fields };
+  const { data, error } = await supabase
+    .from(FILE_TABLE_BY_PHASE[phase])
+    .insert(row as never)
+    .select()
+    .single();
+  if (error) throwWrite(error);
+  return normalizeRow(phase, data as Record<string, unknown>);
+}
+
 /**
  * Confirm an upload by inserting the child file row (FR-PF-003). org_id is NEVER sent — the
  * column default + the *_write WITH CHECK (incl. the parent-org guard) are the authority.
@@ -346,68 +292,7 @@ export async function confirmUpload(
   title: string | null,
   uploadedById: string | null,
 ): Promise<ProcurementFileRow> {
-  const common = { file_path: path, title: nullable(title), uploaded_by_id: uploadedById };
-  if (phase === 'quotation') {
-    const { data, error } = await supabase
-      .from('procurement_quotation_files')
-      .insert({ quotation_id: parentId, ...common })
-      .select()
-      .single();
-    if (error) throwWrite(error);
-    return normalizeRow(phase, data as Record<string, unknown>);
-  }
-  if (phase === 'receipt') {
-    const { data, error } = await supabase
-      .from('procurement_receipt_files')
-      .insert({ receipt_id: parentId, ...common })
-      .select()
-      .single();
-    if (error) throwWrite(error);
-    return normalizeRow(phase, data as Record<string, unknown>);
-  }
-  if (phase === 'purchase_request') {
-    const { data, error } = await supabase
-      .from('purchase_request_files')
-      .insert({ purchase_request_id: parentId, ...common })
-      .select()
-      .single();
-    if (error) throwWrite(error);
-    return normalizeRow(phase, data as Record<string, unknown>);
-  }
-  if (phase === 'rfq') {
-    const { data, error } = await supabase
-      .from('rfq_files')
-      .insert({ rfq_id: parentId, ...common })
-      .select()
-      .single();
-    if (error) throwWrite(error);
-    return normalizeRow(phase, data as Record<string, unknown>);
-  }
-  if (phase === 'purchase_order') {
-    const { data, error } = await supabase
-      .from('purchase_order_files')
-      .insert({ purchase_order_id: parentId, ...common })
-      .select()
-      .single();
-    if (error) throwWrite(error);
-    return normalizeRow(phase, data as Record<string, unknown>);
-  }
-  if (phase === 'payment') {
-    const { data, error } = await supabase
-      .from('payment_files')
-      .insert({ payment_id: parentId, ...common })
-      .select()
-      .single();
-    if (error) throwWrite(error);
-    return normalizeRow(phase, data as Record<string, unknown>);
-  }
-  const { data, error } = await supabase
-    .from('procurement_invoice_files')
-    .insert({ invoice_id: parentId, ...common })
-    .select()
-    .single();
-  if (error) throwWrite(error);
-  return normalizeRow(phase, data as Record<string, unknown>);
+  return insertFileRow(phase, parentId, { file_path: path, title: nullable(title), uploaded_by_id: uploadedById });
 }
 
 /**
@@ -427,8 +312,7 @@ export async function confirmMicrosoftUpload(
   } catch {
     throw new AppError('Cannot attach this file.', '23514', 'm365-reference-invalid');
   }
-  const row = {
-    [PARENT_COL_BY_PHASE[phase]]: parentId,
+  return insertFileRow(phase, parentId, {
     source: 'onedrive',
     file_path: null,
     ms_drive_id: reference.drive_id,
@@ -437,14 +321,7 @@ export async function confirmMicrosoftUpload(
     ms_item_name: reference.name,
     title: nullable(title),
     uploaded_by_id: uploadedById,
-  };
-  const { data, error } = await supabase
-    .from(FILE_TABLE_BY_PHASE[phase])
-    .insert(row as never)
-    .select()
-    .single();
-  if (error) throwWrite(error);
-  return normalizeRow(phase, data as Record<string, unknown>);
+  });
 }
 
 /**

@@ -366,6 +366,6 @@ export function useSetReorderLevel() {
   const orgId = useAuth().currentUser?.org_id;
   return useMutation({
     mutationFn: (a: { warehouseId: string; itemId: string; level: string | null; quantity?: string | null }) => repositories.stock.reorder.setLevel(a),
-    onSuccess: () => { for (const k of ['stock-below-reorder', 'stock-reorder-suggestion']) void qc.invalidateQueries({ queryKey: [k, orgId] }); },
+    onSuccess: () => { for (const k of ['stock-below-reorder', 'stock-reorder-suggestion', 'stock-on-hand']) void qc.invalidateQueries({ queryKey: [k, orgId] }); },
   });
 }

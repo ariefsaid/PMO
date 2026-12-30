@@ -36,6 +36,17 @@ describe('stockReports DAL', () => {
     expect(h.from).not.toHaveBeenCalled();   // the tag word arrives with the page: no second read
   });
 
+  it('3179 the page read sends the type and the below-level view, and maps the site count and each row\'s level', async () => {
+    h.queue.push({ data: { rows: [{ ...onHandRow('i1'), reorder_level: '100', reorder_quantity: null }, onHandRow('i2')], page: 1, total: 2, all_total: 2, items: 2, warehouses: 1, central: 0, site: 2, tags: [], shared_names: [] }, error: null });
+    const page = await getStockOnHandPage({ kind: 'site', below: true, page: 1, pageSize: 25 });
+    expect(h.rpc).toHaveBeenCalledWith('get_stock_on_hand_page', { p_kind: 'site', p_below: true, p_page: 1, p_page_size: 25 });
+    expect(page.site).toBe(2);
+    expect(page.rows[0]).toMatchObject({ reorderLevel: '100', reorderQuantity: null });
+    expect('reorderLevel' in page.rows[1]).toBe(false);
+    h.queue.push({ data: { rows: [], total: 0 }, error: null });
+    expect('site' in (await getStockOnHandPage({ page: 1, pageSize: 25 }))).toBe(false);   // a server without the count: not known, never 0
+  });
+
   it('reads the stock page using the supplied session client', async () => {
     const scoped = { rpc: vi.fn().mockResolvedValue({ data: { rows: [] }, error: null }) };
     await getStockOnHandPage({ page: 1, pageSize: 25 }, scoped as never);

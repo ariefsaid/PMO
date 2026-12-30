@@ -26,7 +26,7 @@ const renderBoard = () => {
       id: { common: catalogue('id', 'common'), procurementList: catalogue('id', 'procurementList') },
       en: { common: catalogue('en', 'common'), procurementList: catalogue('en', 'procurementList') },
     },
-    initImmediate: false,
+    initAsync: false,
     interpolation: { escapeValue: false },
   });
   return render(

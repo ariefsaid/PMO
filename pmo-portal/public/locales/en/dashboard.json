@@ -882,6 +882,7 @@
     "chartCollected": "Collected",
     "invoicedTrendGap": "Invoiced is incomplete; collected amounts are shown.",
     "collectedTrendGap": "Collected is incomplete; invoiced amounts are shown.",
+    "collectedTrendError": "The collected amounts could not be loaded; invoiced amounts are shown.",
     "financeRevenueTrend": "Invoiced and collected · 6 months",
     "financeRevenueTrendError": "The monthly totals could not be loaded.",
     "reasonTrendUnavailable": "Monthly series aren't available yet",

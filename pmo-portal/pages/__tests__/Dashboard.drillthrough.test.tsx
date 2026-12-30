@@ -86,9 +86,7 @@ vi.mock('@/src/hooks/useManagementPack', () => ({
 vi.mock('@/src/hooks/useExpenseClaims', () => ({
   useExpenseClaims: () => ({ data: { rows: [] }, isPending: false, isError: false, refetch: vi.fn() }),
 }));
-vi.mock('@/src/hooks/useMyTasks', () => ({
-  useMyTasks: () => ({ data: [], isPending: false, isError: false, refetch: vi.fn() }),
-}));
+vi.mock('@/src/hooks/useMyTasks', async () => { const { mockHomeTasks } = await import('@/src/test/homeTasks'); return { useHomeTasks: () => mockHomeTasks({ data: [], isPending: false, isError: false, refetch: vi.fn() }, '2026-06-03') }; });
 vi.mock('@/src/hooks/useDashboard', () => ({
   useDashboard: () => ({ data: dash, isPending: false, isError: false, refetch: vi.fn() }),
   usePMDashboardProjects: () => ({ data: mine ?? [], isPending: false, isError: false, refetch: vi.fn() }),

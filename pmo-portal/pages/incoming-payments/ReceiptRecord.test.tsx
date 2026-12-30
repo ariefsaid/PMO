@@ -228,7 +228,7 @@ describe('ReceiptRecord', () => {
       defaultNS: 'common',
       resources: { en: { common: enCommon }, id: { common: idCommon } },
       interpolation: { escapeValue: false },
-      initImmediate: false,
+      initAsync: false,
       react: { useSuspense: false },
     });
     const receipt = {

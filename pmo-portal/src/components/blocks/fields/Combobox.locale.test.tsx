@@ -29,7 +29,7 @@ function renderIdCombobox(props: Partial<React.ComponentProps<typeof Combobox>> 
     fallbackLng: 'en',
     defaultNS: 'common',
     resources: { id: { common: idCatalogue }, en: { common: enCatalogue } },
-    initImmediate: false,
+    initAsync: false,
   });
   return render(
     <I18nextProvider i18n={i18n}>
@@ -68,7 +68,7 @@ describe('Combobox — translatable scaffold text (#684)', () => {
       fallbackLng: 'en',
       defaultNS: 'common',
       resources: { id: { common: idCatalogue }, en: { common: enCatalogue } },
-      initImmediate: false,
+      initAsync: false,
     });
     const failLoad = vi.fn().mockRejectedValue(new Error('network'));
     render(

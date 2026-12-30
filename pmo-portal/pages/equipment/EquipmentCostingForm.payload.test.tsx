@@ -263,6 +263,6 @@ describe('#2544 EquipmentCostingForm payloads', () => {
     await user.click(screen.getByRole('radio', { name: 'None' }));
     await user.click(screen.getByRole('button', { name: 'Save costing' }));
     expect(onClose).not.toHaveBeenCalled();
-    expect(await screen.findByTestId('entity-modal-save-error')).toHaveTextContent('Version conflict');
+    expect(await screen.findByTestId('entity-modal-save-error')).toHaveTextContent('This changed since you opened it');
   });
 });

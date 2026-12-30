@@ -304,7 +304,7 @@ describe('TaskFormModal priority names (#3090)', () => {
     const user = userEvent.setup();
     const create = vi.fn(async () => undefined);
     const i18n = createInstance();
-    await i18n.use(initReactI18next).init({ lng: 'id', resources: { id: { tasks: idTasks } }, initImmediate: false });
+    await i18n.use(initReactI18next).init({ lng: 'id', resources: { id: { tasks: idTasks } }, initAsync: false });
     render(<I18nextProvider i18n={i18n}><TaskFormModal task={null} projectId="project-1" allTasks={[]}
       onClose={vi.fn()} onCreate={create} onUpdate={vi.fn()} onError={vi.fn()} /></I18nextProvider>);
     await user.type(screen.getByLabelText(/Task name/), 'Cor lantai');

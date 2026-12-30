@@ -38,6 +38,7 @@ function makeI18n(lng: 'en' | 'id') {
   const i18n = i18next.createInstance();
   const bundle = (l: 'en' | 'id') => ({
     common: load(l, 'common'),
+    refusals: load(l, 'refusals'),
     status: load(l, 'status'),
     subcontractCertificates: load(l, 'subcontractCertificates'),
     waitingList: load(l, 'waitingList'),
@@ -45,11 +46,11 @@ function makeI18n(lng: 'en' | 'id') {
   void i18n.init({
     lng,
     fallbackLng: 'en',
-    ns: ['common', 'status', 'subcontractCertificates', 'waitingList'],
+    ns: ['common', 'refusals', 'status', 'subcontractCertificates', 'waitingList'],
     defaultNS: 'common',
     fallbackNS: 'common',
     resources: { en: bundle('en'), id: bundle('id') },
-    initImmediate: false,
+    initAsync: false,
     interpolation: { escapeValue: false },
   });
   return i18n;
@@ -285,6 +286,13 @@ describe('subcontract certificate screen', () => {
     renderPage();
     expect(screen.getByText('The bill was refused')).toBeInTheDocument();
     expect(screen.getByText(/line A cannot be billed: verified 40/)).toBeInTheDocument();
+  });
+  it('#2745 a stored refusal that starts with a known code reads in the language of the reader', () => {
+    h.view = make('approved', { submitted_by: 'u-prep', bill_refusal: 'SPC_LINES_MISMATCH: reworded' });
+    h.userId = 'u-other';
+    renderPage('id');
+    expect(screen.getByText(/Baris sertifikat tidak/)).toBeInTheDocument();
+    expect(screen.queryByText(/reworded|SPC_/)).not.toBeInTheDocument();
   });
   it('AC-SPC-019 billed: frozen figures, a link to the bill, no editing actions', () => {
     h.view = make('billed', { invoice_id: 'inv1', submitted_by: 'u-prep', approved_by: 'u-other' }, derived({ tuples: undefined }));

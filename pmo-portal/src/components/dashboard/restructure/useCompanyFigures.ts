@@ -1,3 +1,4 @@
+import type { Translate } from '@/src/lib/i18n/translate';
 import { parseExactCents, formatExactCents } from '@/src/lib/exactDecimal';
 import { useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -268,7 +269,7 @@ export function amountFromDashboard(rows: Array<{ currency: string; contract_val
 }
 
 export function exactFromDashboard(rows: Array<{ currency: string; contract_value?: number | null; contract_remaining?: number | null; known_amount?: number | null; total_value?: number | null; weighted_value?: number | null }> | undefined,
-  field: 'contract_value' | 'contract_remaining' | 'known_amount' | 'total_value' | 'weighted_value', orgCurrency: string, t: (key: string, fallback: string, options?: Record<string, unknown>) => string): { value: string; exactValue: string } | null {
+  field: 'contract_value' | 'contract_remaining' | 'known_amount' | 'total_value' | 'weighted_value', orgCurrency: string, t: Translate): { value: string; exactValue: string } | null {
   if (!rows || rows.length === 0) return null;
   const amounts = rows.map((row) => ({ currency: row.currency, amount: row[field] ?? null }));
   return currencyFigure(amounts, orgCurrency, t('figures.amountUnknown', 'Amount unavailable'), (currency) => t('figures.currencyUnknown', '{{currency}} amount unknown', { currency }));

@@ -8,10 +8,10 @@ import { MemoryRouter, Route, Routes, useLocation } from 'react-router';
 import { ToastProvider } from '@/src/components/blocks/Toast';
 
 const h = vi.hoisted(() => ({
-  client: { lines: [], events: [], pickups: [] } as unknown, data: [] as unknown[], isLoading: false, isError: false, ownership: 'pmo', synced: true, wo: false,
+  client: { lines: [], events: [], pickups: [] } as unknown, data: [] as unknown[], isLoading: false, isError: false, ownership: 'pmo', synced: true, wo: false, woQuery: null as unknown,
   movements: null as unknown, sources: [] as unknown[], clientPending: false, keeper: true, mayCreate: true, viewOnly: false, create: vi.fn(),
 }));
-vi.mock('@/src/hooks/useOrgSwitch', () => ({ useOrgSwitch: () => ({ data: h.wo }), useModuleOn: () => false }));
+vi.mock('@/src/hooks/useOrgSwitch', () => ({ useOrgSwitch: () => h.woQuery ?? { data: h.wo }, useModuleOn: () => false }));
 vi.mock('@/src/auth/usePermission', () => ({ usePermission: () => () => h.mayCreate }));
 vi.mock('@/src/auth/impersonation', () => ({ useEffectiveRole: () => ({ realRole: 'Engineer', effectiveRole: h.viewOnly ? 'Admin' : 'Engineer' }) }));
 vi.mock('@/src/hooks/useStock', async (importOriginal) => {
@@ -232,6 +232,22 @@ describe('WorkOrderStockBalance', () => {
     h.data = [row()];
     render(<WorkOrderStockBalance workOrderId="wo1" currency="IDR" />);
     expect(screen.queryByText('siteWork.balance.value')).toBeNull();
+  });
+
+  it('says the work-order transfer setting is being read, and offers Retry when that read fails', async () => {
+    h.data = [row()];
+    const refetch = vi.fn();
+    h.woQuery = { data: undefined, isPending: true, isError: false, isFetching: true, refetch };
+    const { unmount } = render(<MemoryRouter><WorkOrderStockBalance workOrderId="wo1" currency="IDR" /></MemoryRouter>);
+    expect(screen.queryByRole('link', { name: 'workOrderTransfer.entry' })).toBeNull();
+    expect(document.querySelector('[aria-busy="true"]')).not.toBeNull();
+    unmount();
+    h.woQuery = { data: undefined, isPending: false, isError: true, isFetching: false, refetch };
+    render(<MemoryRouter><WorkOrderStockBalance workOrderId="wo1" currency="IDR" /></MemoryRouter>);
+    expect(screen.getByText('workOrderTransfer.settingError')).toBeVisible();
+    await userEvent.click(screen.getByRole('button', { name: /retry/i }));
+    expect(refetch).toHaveBeenCalledTimes(1);
+    h.woQuery = null; h.data = [];
   });
 
   it('JOB-1122-6 with transfers between work orders on, the work order stock offers a visible start for the move', () => {
