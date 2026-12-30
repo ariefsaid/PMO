@@ -6813,6 +6813,13 @@
           "ordinal": 29,
           "description": null,
           "select": true
+        },
+        {
+          "name": "foreman_person_id",
+          "udt_name": "uuid",
+          "ordinal": 30,
+          "description": null,
+          "select": true
         }
       ]
     },
@@ -44660,6 +44667,13 @@
     },
     {
       "schema": "public",
+      "name": "check_dsr_foreman_same_org",
+      "arguments": "",
+      "argumentNames": null,
+      "execute": false
+    },
+    {
+      "schema": "public",
       "name": "check_expense_claim_advance_link",
       "arguments": "",
       "argumentNames": null,
@@ -47041,6 +47055,15 @@
         "p"
       ],
       "execute": false
+    },
+    {
+      "schema": "public",
+      "name": "dsr_report_foreman_profile",
+      "arguments": "p_report uuid",
+      "argumentNames": [
+        "p_report"
+      ],
+      "execute": true
     },
     {
       "schema": "public",

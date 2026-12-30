@@ -30,6 +30,19 @@ beforeEach(() => {
   h.directoryResult.value = { data: [], error: null };
 });
 
+describe('INV-3 the foreman on the report read', () => {
+  it('INV-3 getReport returns the login of the named foreman only when the read shows it, and null otherwise', async () => {
+    const row = { id: 'r1', org_id: 'o', foreman: { profile_id: 'u1' }, work_orders: null, project: null, progress: [], idle: [], consumables: [], photos: [], events: [] };
+    h.result.value = { data: row, error: null };
+    const named = await dal.getReport('r1');
+    expect(named?.foremanProfileId).toBe('u1');
+    expect(named?.report).not.toHaveProperty('foreman');
+    expect(h.calls.find(([k]) => k === 'select')?.[1][0]).toContain('foreman:people!daily_site_reports_foreman_person_id_fkey(profile_id)');
+    h.result.value = { data: { ...row, foreman: null }, error: null };
+    expect((await dal.getReport('r1'))?.foremanProfileId).toBeNull();
+  });
+});
+
 describe('AC-DSR-015 list', () => {
   it('AC-DSR-015 filters by project, work order, status and date range, newest first with a stable tie-break', async () => {
     await dal.listReports({ projectId: 'p1', workOrderId: 'w1', status: 'submitted', from: '2026-03-01', to: '2026-03-31' }, 1);
