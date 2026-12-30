@@ -117,8 +117,7 @@ export const ProgressCurveSection: React.FC<Props> = ({
               <ChartTooltip
                 content={(
                   <ChartTooltipContent
-                    indicator="line"
-                    labelFormatter={(value) => formatSCurveAxisDate(Number(value))}
+                    labelFormatter={(_, payload) => formatSCurveAxisDate(Number(payload[0]?.payload?.ts))}
                     formatter={(value, name) => (
                       <span className="flex w-full items-center justify-between gap-4">
                         <span className="flex items-center gap-1.5">
