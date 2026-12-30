@@ -324,7 +324,7 @@ export async function sweepOdooOrg(
         // As recheck: a failed version probe falls back to the stored version; with none it is a failure.
         const versionMajor = (await fetchOdooVersionMajor(r.client)) ?? capabilities?.version_major ?? null;
         if (versionMajor === null) throw new OdooError('unreachable');
-        snapshot = await discoverCapabilities(call, { versionMajor, now: new Date(), deadlineAt: Date.now() + Math.min(DISCOVERY_BUDGET_MS, timeBudget - (Date.now() - started)), parallel: allowsParallelCalls(r.client.baseUrl) });
+        snapshot = await discoverCapabilities(call, { versionMajor, now: new Date(), deadlineAt: Date.now() + Math.min(DISCOVERY_BUDGET_MS, timeBudget - (Date.now() - started)), parallel: allowsParallelCalls(r.client.baseUrl), companyId: r.companyId });
       }
       await recordOdooProbe(sc, orgId, r.config, { ok: true, missing: (snapshot ?? capabilities)?.missing ?? [] }, snapshot);
       return {

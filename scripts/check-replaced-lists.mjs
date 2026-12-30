@@ -71,7 +71,8 @@ export function compare(offenders, allowKeys) {
 /** Reason -> the functions it covers (`name(argument types)`). */
 const GROUPS = {
   'the other system owns the rows (ERP, Odoo): the function mirrors a feed, a snapshot or a link, and no person edits the list': [
-    'admin_change_domain_ownership(uuid,text,text,text,uuid)', 'apply_odoo_ledger_page(uuid,jsonb,text)', 'mark_erp_purchase_documents(jsonb,text,boolean)',
+    'admin_change_domain_ownership(uuid,text,text,text,uuid)', 'apply_odoo_ledger_page(uuid,jsonb,text)', 'apply_odoo_stock_cost_page_with_held(uuid,jsonb,jsonb,text)',
+    'mark_erp_purchase_documents(jsonb,text,boolean)',
     'mark_odoo_ledger_census_seen(uuid,timestamptz,text[])', 'mark_odoo_revenue_census_seen(uuid,text,timestamptz,text[])',
     'mark_odoo_stock_cost_census_seen(uuid,timestamptz,text[])', 'om_material_import(text,integer,jsonb,boolean)', 'open_erp_statement_report_batch(uuid,uuid,jsonb)',
     'operator_set_domain_ownership(uuid,text,text,text)', 'publish_erp_financial_statements(uuid,uuid,uuid)',

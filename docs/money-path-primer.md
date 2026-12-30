@@ -67,7 +67,10 @@ Every audit round has found defects in one of these five buckets. Check yours ag
 `apply_odoo_stock_cost_page` → `odoo_stock_cost_lines` → `refreshActuals({ stockCost })` (`erpnext/actualsSnapshot.ts`) → snapshot rows
 `source_report = 'Odoo stock issue'`. Rows applied and not yet published leave the `ledger-stock-unpublished:odoo` marker, so a pass that
 throws before it publishes is made good by the next one; the hourly stock check runs only after the publish. The check covers every counted
-row, never only the tied ones. Bed facts: `docs/research/2026-11-14-odoo-stock-protocol.md` section 11.
+row, never only the tied ones. A line without an expense account PMO knows (its own, its product's or its category's) waits in
+`odoo_stock_cost_held_lines` (#2340): `apply_odoo_stock_cost_page_with_held` books the page's other lines and stores the waiting ones in one
+transaction, every pass reads the waiting lines again by id, and the stock check says `held` while one waits. The status count and the product names on
+the Odoo ledger card both read that table (#1507). Bed facts: `docs/research/2026-11-14-odoo-stock-protocol.md` section 11.
 
 **The refused-claim write (0682, ERPNext payments).** When a bill's purchase rules refuse a procurement payment's
 claim, the dispatcher's claim wrapper (`claimOutboxForCommit` in

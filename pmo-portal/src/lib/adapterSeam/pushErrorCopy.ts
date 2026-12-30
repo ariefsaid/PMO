@@ -301,6 +301,11 @@ const CODES: Record<string, Entry> = {
     retryable: false,
     remedy: 'Match the unit in the ERP connection settings, then send the item again.',
   },
+  'item-category-missing': {
+    message: 'The ERP has no default product category for goods, so this item was not sent.',
+    retryable: false,
+    remedy: 'Add a top-level product category named Goods in the ERP, then send the item again.',
+  },
   'analytic-plan-unset': {
     message: 'No cost account plan is chosen for projects yet, so this project was not sent.',
     retryable: false,

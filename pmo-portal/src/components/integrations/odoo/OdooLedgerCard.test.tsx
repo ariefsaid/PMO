@@ -59,6 +59,23 @@ describe('OdooLedgerCard', () => {
     await waitFor(() => expect(h.switchBasis).toHaveBeenCalledWith({}));
   });
 
+  it('#1507: says how many issued-material costs wait, instead of "Up to date" and "Matches Odoo"', async () => {
+    h.health.mockResolvedValue(health({ stockCostsHeld: 4 }));
+    mount('Finance');
+    expect(await screen.findByText('4 issued-material costs wait for an expense account')).toBeInTheDocument();
+    expect(screen.queryByText('Up to date')).not.toBeInTheDocument();
+    expect(screen.queryByText('Matches Odoo')).not.toBeInTheDocument();
+  });
+
+  it('#1507: a cost that waits takes "The figures match" away for a role that cannot switch, and keeps who can', async () => {
+    h.health.mockResolvedValue(health({ stockCostsHeld: 3, stockHeld: { lines: 3, productCount: 1, products: ['Sand'] } }));
+    mount('Finance');
+    expect(await screen.findByText('An Admin can move to the Odoo ledger.')).toBeInTheDocument();
+    expect(screen.queryByText(/The figures match/)).not.toBeInTheDocument();
+    await financeTestI18n.changeLanguage('id');
+    expect(await screen.findByText('Admin dapat pindah ke buku besar Odoo.')).toBeInTheDocument();
+  });
+
   it('catching up: the button is disabled and the reason is next to it', async () => {
     h.health.mockResolvedValue(health({ caughtUp: false, state: 'catching-up' }));
     mount('Admin');
@@ -89,6 +106,26 @@ describe('OdooLedgerCard', () => {
     expect(confirm).toBeEnabled();
     await userEvent.click(confirm);
     await waitFor(() => expect(h.switchBasis).toHaveBeenCalledWith({ confirmDifference: true, reason: 'Rounding on one account' }));
+  });
+
+  it.each(['Admin', 'Finance', 'Executive'])('#2340 %s sees by name the products whose stock cost waits, also once the ledger is in use', async (role) => {
+    h.health.mockResolvedValue(health({ stockHeld: { lines: 3, productCount: 2, products: ['Gravel', 'Sand'] } }));
+    mount(role, { onLedger: true });
+    expect(await screen.findByText('Stock cost is held for: Gravel, Sand. Give each product a category or an expense account in Odoo. PMO then adds the cost by itself.')).toBeInTheDocument();
+    await financeTestI18n.changeLanguage('id');
+    expect(await screen.findByText('Biaya stok ditahan untuk: Gravel, Sand. Beri setiap produk kategori atau akun beban di Odoo. PMO kemudian menambahkan biayanya sendiri.')).toBeInTheDocument();
+  });
+
+  it('#2340 says when more products wait than it names, and shows nothing when none wait', async () => {
+    const products = Array.from({ length: 20 }, (_, i) => `P${i + 1}`);
+    h.health.mockResolvedValue(health({ stockHeld: { lines: 40, productCount: 23, products } }));
+    mount('Admin');
+    expect(await screen.findByText(/Stock cost is held for: P1, .*P20 and 3 more\./)).toBeInTheDocument();
+    cleanup();
+    h.health.mockResolvedValue(health({ stockHeld: null }));
+    mount('Admin');
+    await screen.findByText('Matches Odoo');
+    expect(screen.queryByText(/Stock cost is held/)).not.toBeInTheDocument();
   });
 
   it('Finance sees the health and why, but no switch', async () => {

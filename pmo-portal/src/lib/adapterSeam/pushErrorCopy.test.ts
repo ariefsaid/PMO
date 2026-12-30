@@ -235,6 +235,7 @@ describe('describePushError — the refusals Odoo sends raise (#1504 S8-T6)', ()
     ['validation', /refused/i, true],
     ['ambiguous', /two .*match/i, false],
     ['unit-unmapped', /unit/i, false],
+    ['item-category-missing', /category/i, false],
     ['analytic-plan-unset', /plan/i, false],
   ];
   it.each(cases)('%s is classified in plain words, with no token or model name', (code, words, retryable) => {

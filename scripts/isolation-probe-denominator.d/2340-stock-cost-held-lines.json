@@ -1,0 +1,15 @@
+{
+  "tables": [
+    {
+      "table": "odoo_stock_cost_held_lines",
+      "has_org": true,
+      "pk": "id",
+      "columns": "*",
+      "b_read": "own-org-only",
+      "by_id": "applicable"
+    }
+  ],
+  "definer_functions": [
+    "apply_odoo_stock_cost_page_with_held(uuid,jsonb,jsonb,text)"
+  ]
+}

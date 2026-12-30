@@ -162,6 +162,26 @@ describe('odoo ConnectAdapter — sendMaster (lookup-then-create)', () => {
     expect(fake.rows('product.product')[0]).toMatchObject({ default_code: 'SMN-50', name: 'Semen 50 kg', purchase_ok: true, uom_id: 11 });
   });
 
+  it('#2340 item: a product PMO creates always has a category: Odoo\'s own Goods, or All in an older database', async () => {
+    const { fake, adapter } = setup();
+    const goods = fake.rows('product.category').find((c) => c.name === 'Goods')!.id;
+    await adapter.sendMaster('item', { id: 'i-1', code: 'SMN-50', name: 'Semen 50 kg', unit: 'sak' }, 'k');
+    await adapter.sendMaster('item', { id: 'i-2', code: 'PSR', name: 'Pasir' }, 'k');
+    expect(fake.rows('product.product').map((p) => p.categ_id)).toEqual([goods, goods]);
+    const older = setup();
+    older.fake.seed('product.category', older.fake.rows('product.category').map((c) => ({ ...c, name: c.name === 'Goods' ? 'All' : c.name })));
+    await older.adapter.sendMaster('item', { id: 'i-1', code: 'SMN-50', name: 'Semen 50 kg' }, 'k');
+    expect(older.fake.rows('product.product')[0].categ_id).toBe(goods);
+  });
+
+  it('#2340 item: with no such category nothing is created, and the refusal says why', async () => {
+    const { fake, adapter } = setup();
+    // The same names under a parent are the client's own sub-categories, not Odoo's default.
+    fake.seed('product.category', fake.rows('product.category').map((c) => ({ ...c, parent_id: [9, 'Own'] })));
+    await expect(adapter.sendMaster('item', { id: 'i-1', code: 'X', name: 'X' }, 'k')).rejects.toEqual(new AdapterError('commit-rejected', 'item-category-missing'));
+    expect(fake.rows('product.product')).toEqual([]);
+  });
+
   it('item: an unmapped unit is refused before any call', async () => {
     const { adapter, bodies } = setup();
     await expect(adapter.sendMaster('item', { id: 'i-1', code: 'X', name: 'X', unit: 'drum' }, 'k')).rejects.toEqual(new AdapterError('commit-rejected', 'unit-unmapped'));

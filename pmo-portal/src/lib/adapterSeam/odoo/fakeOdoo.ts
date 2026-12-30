@@ -32,6 +32,7 @@ const FIELDS: Record<string, string[]> = {
   'ir.model.fields': ['model', 'name', 'ttype'],
   'account.payment': ['name', 'state', 'memo', 'amount', 'partner_id', 'payment_type', 'partner_type', 'journal_id', 'payment_method_line_id', 'currency_id', 'date', 'move_id', 'reconciled_bill_ids', 'reconciled_invoice_ids', 'is_reconciled', 'is_matched', 'create_date', 'write_date'],
   'account.journal': ['name', 'code', 'type', 'company_id', 'active', 'inbound_payment_method_line_ids', 'outbound_payment_method_line_ids', 'default_account_id', 'write_date'],
+  'account.payment.method.line': ['name', 'journal_id', 'payment_account_id', 'write_date'],
   'account.move': ['name', 'move_type', 'state', 'partner_id', 'ref', 'invoice_date', 'invoice_date_due', 'invoice_line_ids', 'amount_untaxed', 'amount_tax', 'amount_total', 'amount_residual', 'payment_state', 'reversed_entry_id', 'currency_id', 'company_id', 'invoice_origin', 'create_date', 'write_date',
     // #895 manual journal entries (V-ACD1, V-ACD2)
     'date', 'journal_id', 'line_ids', 'reversal_move_ids', 'auto_post'],
@@ -150,6 +151,8 @@ export function createFakeOdoo({ key, doubleValidation = false, today = new Date
   const store = new Map<string, Map<number, Row>>();
   const table = (m: string) => store.get(m) ?? store.set(m, new Map()).get(m)!;
   let clock = 0;
+  // The product categories every Odoo 20 database starts with.
+  ['Goods', 'Expenses', 'Services'].forEach((name, i) => table('product.category').set(i + 1, { id: i + 1, name, parent_id: false }));
   // Odoo numbers ids per model (purchase.order 1 and stock.picking 1 coexist); one shared sequence hid every cross-model id collision.
   const seq = new Map<string, number>();
   const newId = (m: string) => { const id = Math.max(seq.get(m) ?? 0, ...table(m).keys()) + 1; seq.set(m, id); return id; };

@@ -48,9 +48,9 @@ describe('AC-ODA-001 fanOutLine', () => {
     expect(sum(rows, 'debit')).toBe(10000);
   });
 
-  it('a share on an account no project links lands in the unattributed row', () => {
+  it('#1507 a share on an account no project links keeps that account, so it is counted as unlinked', () => {
     const rows = fanOutLine(line({ distribution: { '101': 60, '999': 40 } }), accounts);
-    expect(rows.map((r) => [r.project, r.debit])).toEqual([['101', '600.01'], [null, '400.00']]);
+    expect(rows.map((r) => [r.project, r.debit])).toEqual([['101', '600.01'], ['999', '400.00']]);
   });
 
   it('a distribution over 100 is not trusted: whole line unattributed', () => {

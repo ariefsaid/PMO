@@ -24,6 +24,10 @@ export interface OdooLedgerCheck {
 }
 export interface OdooAmountGroup extends OdooDebitCredit { count: number }
 export interface OdooUnmappedGroup extends OdooAmountGroup { accounts: string[] }
+/** `accounts`: the names of the Odoo cost accounts no project is linked to. */
+export interface OdooUnlinkedGroup extends OdooAmountGroup { accounts?: string[] }
+/** The products of the lines counted in `stockCostsHeld`; their cost is not counted yet. At most 20 names. */
+export interface OdooStockHeld { lines: number; productCount: number; products: string[] }
 export interface OdooLedgerHealth {
   state: OdooLedgerState;
   asOf: string | null;
@@ -34,7 +38,11 @@ export interface OdooLedgerHealth {
   lastGood: OdooLedgerCheck | null;
   unmapped: OdooUnmappedGroup | null;
   unattributed: OdooAmountGroup | null;
-  unlinked: OdooAmountGroup | null;
+  unlinked: OdooUnlinkedGroup | null;
+  /** Issued-material costs PMO holds because no expense account was found for them (#1507). */
+  stockCostsHeld: number;
+  /** The names behind that count, for the whole organisation's ledger only (#2340). */
+  stockHeld: OdooStockHeld | null;
 }
 
 export interface OdooLedgerLine { id: string; date: string | null; moveName: string; account: string; partner: string | null; debit: string; credit: string }
@@ -56,7 +64,8 @@ export interface OdooStatementProvenance {
   lastCheck: { status: OdooCheckStatus; checkedAt: string | null } | null;
   scope: 'company' | 'project';
   unattributed: OdooAmountGroup | null;
-  unlinked: OdooAmountGroup | null;
+  unlinked: OdooUnlinkedGroup | null;
+  stockCostsHeld: number;
   unclassified: { count: number; balance: string } | null;
 }
 export type OdooStatementRead =
@@ -107,6 +116,16 @@ function amountGroup(v: unknown): OdooAmountGroup | null {
   if (!isRec(v)) return bad();
   return { count: num(v.count), ...debitCredit(v) };
 }
+function namedGroup(v: unknown): OdooUnmappedGroup | null {
+  const group = amountGroup(v);
+  return group && { ...group, accounts: isRec(v) && Array.isArray(v.accounts) ? v.accounts.filter((a): a is string => typeof a === 'string') : [] };
+}
+const heldCount = (v: unknown): number => (v === undefined || v === null ? 0 : num(v));
+function stockHeld(v: unknown): OdooStockHeld | null {
+  if (v === null || v === undefined) return null;
+  if (!isRec(v) || !Array.isArray(v.products)) return bad();
+  return { lines: num(v.lines), productCount: num(v.productCount), products: v.products.filter((p): p is string => typeof p === 'string') };
+}
 function check(v: unknown): OdooLedgerCheck | null {
   if (v === null || v === undefined) return null;
   if (!isRec(v) || typeof v.status !== 'string' || !CHECKS.includes(v.status)) return bad();
@@ -128,7 +147,6 @@ export async function getOdooLedgerHealth(projectId?: string): Promise<OdooLedge
   if (projectId !== undefined && !UUID.test(projectId)) throw new AppError(INVALID_INPUT, 'odoo-ledger-invalid-input');
   const d = unwrap(await supabase.rpc('get_odoo_ledger_health', { p_project_id: nullableArg(projectId ?? null) }));
   if (!isRec(d) || typeof d.state !== 'string' || !STATES.includes(d.state) || typeof d.caughtUp !== 'boolean') return bad();
-  const unmapped = amountGroup(d.unmapped);
   return {
     state: d.state as OdooLedgerState,
     asOf: str(d.asOf),
@@ -136,9 +154,11 @@ export async function getOdooLedgerHealth(projectId?: string): Promise<OdooLedge
     lastCensus: str(d.lastCensus),
     check: check(d.check),
     lastGood: check(d.lastGood),
-    unmapped: unmapped && { ...unmapped, accounts: isRec(d.unmapped) && Array.isArray(d.unmapped.accounts) ? d.unmapped.accounts.filter((a): a is string => typeof a === 'string') : [] },
+    unmapped: namedGroup(d.unmapped),
     unattributed: amountGroup(d.unattributed),
-    unlinked: amountGroup(d.unlinked),
+    unlinked: namedGroup(d.unlinked),
+    stockCostsHeld: heldCount(d.stockCostsHeld),
+    stockHeld: stockHeld(d.stockHeld),
   };
 }
 
@@ -193,7 +213,7 @@ function side(v: unknown): OdooStatementSide {
   };
 }
 
-function provenance(v: unknown): OdooStatementProvenance {
+function provenance(v: unknown, stockCostsHeld: number): OdooStatementProvenance {
   if (!isRec(v)) return bad();
   const lc = v.lastCheck;
   const un = v.unclassified;
@@ -203,7 +223,8 @@ function provenance(v: unknown): OdooStatementProvenance {
     lastCheck: isRec(lc) && typeof lc.status === 'string' && CHECKS.includes(lc.status) ? { status: lc.status as OdooCheckStatus, checkedAt: str(lc.checkedAt) } : null,
     scope: v.scope === 'project' ? 'project' : 'company',
     unattributed: amountGroup(v.unattributed),
-    unlinked: amountGroup(v.unlinked),
+    unlinked: namedGroup(v.unlinked),
+    stockCostsHeld,
     unclassified: isRec(un) ? { count: num(un.count), balance: money(un.balance) } : null,
   };
 }
@@ -218,6 +239,7 @@ export async function getOdooStatement(input: GetOdooStatementInput): Promise<Od
   const r = d.result;
   if (d.state !== 'complete' || !isRec(r) || !isRec(r.payload)) return bad();
   const projectTotals = r.viewKind === 'project_totals';
+  const stockCostsHeld = isRec(d.generation) ? heldCount(d.generation.stockCostsHeld) : 0;
   const empty: OdooStatementSide = { columns: [], rows: [], summary: [] };
   return {
     state: 'complete',
@@ -228,7 +250,7 @@ export async function getOdooStatement(input: GetOdooStatementInput): Promise<Od
     // The narrow project reader (Project Manager, Engineer) returns {income, expense, net} per period, shown as one summary row.
     current: projectTotals ? { ...empty, summary: [r.payload.current as OdooStatementRow] } : side(r.payload.current),
     prior: projectTotals ? { ...empty, summary: [r.payload.prior as OdooStatementRow] } : side(r.payload.prior),
-    provenance: projectTotals ? { ledgerAsOf: isRec(d.generation) ? str(d.generation.asOf) : null, caughtUp: null, lastCheck: null, scope: 'project', unattributed: null, unlinked: null, unclassified: null } : provenance(r.provenance),
+    provenance: projectTotals ? { ledgerAsOf: isRec(d.generation) ? str(d.generation.asOf) : null, caughtUp: null, lastCheck: null, scope: 'project', unattributed: null, unlinked: null, stockCostsHeld, unclassified: null } : provenance(r.provenance, stockCostsHeld),
   };
 }
 
