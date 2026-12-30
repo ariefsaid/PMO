@@ -41,6 +41,21 @@ describe('appFileCache build step (#3027)', () => {
     expect(collectPrecacheFiles(path.join(root, 'dist'))).not.toContain('/assets/index-AAAAAAAA.js');
   });
 
+  it('keeps the sign-in page, its own parts and its language files, so a sign-out with no connection can show it (#3201)', () => {
+    const root = fakeBuild({
+      'dist/assets/LoginPage-EEEEEEEE.js': 'import{a}from"./index-AAAAAAAA.js";import{b as c}from"./authFormPrimitives-FFFFFFFF.js";import("./Projects-DDDDDDDD.js")',
+      'dist/assets/authFormPrimitives-FFFFFFFF.js': 'import"./AppVersion-GGGGGGGG.js";', 'dist/assets/AppVersion-GGGGGGGG.js': '1',
+      'dist/catalogues/0123456789ab/en/auth.json': '{}', 'dist/catalogues/0123456789ab/id/auth.json': '{}',
+    });
+    const kept = collectPrecacheFiles(path.join(root, 'dist'));
+    expect(kept).toEqual(expect.arrayContaining([
+      '/assets/LoginPage-EEEEEEEE.js', '/assets/authFormPrimitives-FFFFFFFF.js', '/assets/AppVersion-GGGGGGGG.js',
+      '/catalogues/0123456789ab/en/auth.json', '/catalogues/0123456789ab/id/auth.json',
+    ]));
+    expect(kept).not.toContain('/assets/Projects-DDDDDDDD.js');
+    expect(new Set(kept).size).toBe(kept.length);
+  });
+
   it('AC-PWA-001: only content-hashed addresses count as build files', () => {
     expect(isHashedBuildFile('/assets/index-BQo-AAlk.js')).toBe(true);
     expect(isHashedBuildFile('/assets/plain.js')).toBe(false);
