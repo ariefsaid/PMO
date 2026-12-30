@@ -83,9 +83,9 @@ says why. Nine pairs read more and kept their old limit, so the guard still name
 
 | Pairs | Why the limit did not rise |
 |---|---|
-| Purchase record and its tabs, for an Engineer (5) | The record is refused, and the page asks for it three times |
+| Purchase record and its tabs, for an Engineer (5) | The record is refused, and the page asked for it three times. The shared query rule now keeps a final refusal for one list stale time, so one read is sent. A measured run should lower these five |
 | Purchase record, for Finance (1) | Two runs gave 16 and 18 reads in total |
-| Project documents, for Admin, Executive and Finance (3) | The first content shows late, after shell and history reads. The cause is not known |
+| Project documents, for Admin, Executive and Finance (3) | The health pill (#2133) held the first content back, because the first content waits for every element named loading and the pill waits for the first content. One second of quiet ended the wait, so reads that start after the first content were counted as first reads. The pill placeholder has another name now. A measured run should lower these three |
 
 The ratchet reports a ceiling increase for the raised rows until this baseline is on the base branch. CI only reports it.
 The first phase ends when route content first appears; another card may still be loading or show a settled error. A browser
