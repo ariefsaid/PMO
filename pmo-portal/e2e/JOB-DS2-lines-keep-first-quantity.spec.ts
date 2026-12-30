@@ -103,7 +103,7 @@ test('JOB-DS2 the author changes, removes and restores a line after a return and
     await page.getByRole('button', { name: 'Done' }).click();
     await saveDraft();
     await expect(page.getByTestId('dsr-line-label-0')).toContainText('Changed by author', { timeout: 15_000 });
-    await expect(page.getByTestId('dsr-line-0')).toContainText('Reported 36');
+    await expect(page.getByTestId('dsr-line-reported-0')).toContainText('36');
     await page.getByRole('button', { name: 'Change' }).first().click();
     await page.getByRole('button', { name: 'Delete line' }).click();
     await saveDraft();
