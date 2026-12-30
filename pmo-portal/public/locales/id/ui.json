@@ -167,7 +167,6 @@
     "gateReceipt": "Organisasi Anda mewajibkan penerimaan barang sebelum invoice supplier.",
     "gateApprovalPayment": "Organisasi Anda mewajibkan persetujuan sebelum pembayaran.",
     "purchaseHasJournalLines": "Pembelian yang memiliki baris jurnal tidak dapat dipindahkan ke proyek lain. Minta Finance atau Admin melepas baris itu dulu.",
-    "closeoutIncomplete": "Perintah kerja ini belum dapat ditutup. Selesaikan dulu item penutupan yang wajib.",
     "billingOfficerSteps": "Peran Billing Officer hanya menjalankan langkah penagihan. Minta Finance melakukan ini.",
     "receiptAmount": "Isi jumlah di atas nol, paling banyak 2 desimal.",
     "withheldAmount": "Isi nol atau lebih, paling banyak 2 desimal.",

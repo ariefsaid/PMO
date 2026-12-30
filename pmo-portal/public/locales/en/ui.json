@@ -167,7 +167,6 @@
     "gateReceipt": "Your organization requires a goods receipt before a supplier invoice.",
     "gateApprovalPayment": "Your organization requires an approval before payment.",
     "purchaseHasJournalLines": "A purchase with attached journal lines cannot move to another project. Ask Finance or an Admin to detach the lines first.",
-    "closeoutIncomplete": "This work order cannot close yet. Complete its required close-out items first.",
     "billingOfficerSteps": "The Billing Officer role runs billing steps only. Ask Finance to do this.",
     "receiptAmount": "Enter an amount above zero, with no more than 2 decimals.",
     "withheldAmount": "Enter zero or more, with no more than 2 decimals.",

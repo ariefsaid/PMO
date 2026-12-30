@@ -45,7 +45,6 @@ describe('classifyMutationError in Indonesian (#3878)', () => {
     ['a purchase rule', new AppError('server text', '23514', 'gate_request_before_order'), 'Organisasi Anda mewajibkan permintaan pembelian sebelum pesanan.'],
     ['a purchase with journal lines', new AppError('server text', '23514', 'purchase-move-has-journal-lines'), id.mutationError.purchaseHasJournalLines],
     ['a stale record', new AppError('timesheet entry changed; reload the week', '40001'), id.mutationError.staleDetail],
-    ['an open close-out item', new AppError('server text', '55000', 'closeout-incomplete'), id.mutationError.closeoutIncomplete],
     ['the Billing Officer limit', new AppError('server text', '42501', 'billing-officer-steps-only'), id.mutationError.billingOfficerSteps],
     ['a receipt amount', new AppError('server text', 'receipt-amount-invalid', 'receipt-amount-invalid'), id.mutationError.receiptAmount],
   ])('#2745 %s reads by its code, whatever the database says', (_name, err, detail) => {

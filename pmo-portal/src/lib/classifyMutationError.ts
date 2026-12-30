@@ -218,6 +218,7 @@ const PURCHASE_RULE_DETAILS: ReadonlySet<string> = new Set([
 /**
  * #2745: the app's own sentence for a refusal the database names in its details (or, for a stale save, by SQLSTATE 40001), so
  * the English text of the database is not the second line. A refusal the database does not name still passes its text through.
+ * So does `closeout-incomplete`: only its sentence says how many items are open.
  */
 const NAMED_DETAIL: Record<string, () => string> = {
   gate_request_before_order: () => t('ui:mutationError.gateRequest', 'Your organization requires a purchase request before an order.'),
@@ -225,7 +226,6 @@ const NAMED_DETAIL: Record<string, () => string> = {
   gate_receipt_before_invoice: () => t('ui:mutationError.gateReceipt', 'Your organization requires a goods receipt before a supplier invoice.'),
   gate_approval_before_payment: () => t('ui:mutationError.gateApprovalPayment', 'Your organization requires an approval before payment.'),
   'purchase-move-has-journal-lines': () => t('ui:mutationError.purchaseHasJournalLines', 'A purchase with attached journal lines cannot move to another project. Ask Finance or an Admin to detach the lines first.'),
-  'closeout-incomplete': () => t('ui:mutationError.closeoutIncomplete', 'This work order cannot close yet. Complete its required close-out items first.'),
   'billing-officer-steps-only': () => t('ui:mutationError.billingOfficerSteps', 'The Billing Officer role runs billing steps only. Ask Finance to do this.'),
   'receipt-amount-invalid': () => t('ui:mutationError.receiptAmount', 'Enter an amount above zero, with no more than 2 decimals.'),
   'withheld-amount-invalid': () => t('ui:mutationError.withheldAmount', 'Enter zero or more, with no more than 2 decimals.'),
