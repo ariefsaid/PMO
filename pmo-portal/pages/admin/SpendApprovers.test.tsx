@@ -28,6 +28,10 @@ vi.mock('@/src/lib/repositories', () => ({
     profile: { listOrgProfiles },
   },
 }));
+// Without this the tiers read goes to a real address. When it fails, a second "Retry" button appears.
+vi.mock('@/src/lib/repositories/spendApprovalSettings', () => ({
+  spendApprovalSettingsRepository: { getTiersEnabled: async () => false, setTiersEnabled: vi.fn() },
+}));
 vi.mock('@/src/auth/useAuth', () => ({
   useAuth: () => ({ currentUser: { id: 'u-admin', org_id: 'org-1' } }),
 }));
