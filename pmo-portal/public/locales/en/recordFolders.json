@@ -44,6 +44,8 @@
     "loading": "Loading files…",
     "empty": "This folder is empty.",
     "list": "Files in this folder",
+    "enterNamed": "Show files in {{name}}",
+    "backTo": "Back to {{name}}",
     "openNamed": "Open {{name}}",
     "partial": "Showing the first files only. Open the folder in Microsoft to see the rest.",
     "open": "Open"

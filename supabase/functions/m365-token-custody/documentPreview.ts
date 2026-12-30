@@ -16,7 +16,7 @@ import {
 } from "../_shared/microsoftDocumentPreview.ts";
 import { itemKind } from "../_shared/microsoftDocumentReference.ts";
 import { safeGraphId } from "./graphFolderWrite.ts";
-import { type FolderOutcome, openCallerDocumentPreview, type PreviewOutcome } from "./graphRead.ts";
+import { type DocumentPreviewAccess, type FolderOutcome, openCallerDocumentPreview, type PreviewOutcome } from "./graphRead.ts";
 
 export function parsePreviewRequest(body: unknown): PreviewDocumentRequest | null {
   if (!isRecord(body) || body.action !== "preview_document") return null;
@@ -123,13 +123,44 @@ export function mapPreviewOutcome(outcome: PreviewOutcome, name: string): Handle
   }
 }
 
-/** A folder child is previewable only as a direct FILE child of the referenced folder, in the same drive. */
-function directFileChild(item: Record<string, unknown>, source: Source): string | null {
-  if (itemKind(item) !== "file") return null;
+/** How many folders below the linked one a previewed file may sit: it bounds the Microsoft reads of one preview. */
+const MAX_SUBFOLDER_DEPTH = 10;
+
+/** The id of the folder that holds this item, when that folder is in the linked folder's own drive. */
+function parentInDrive(item: Record<string, unknown>, source: Source): string | null {
   const parent = item.parentReference;
-  if (!isRecord(parent)) return null;
-  if (parent.driveId !== source.driveId || parent.id !== source.itemId) return null; // mutation-witness:preview-child-parent
-  return text(item.name);
+  if (!isRecord(parent) || parent.driveId !== source.driveId) return null;
+  return text(parent.id);
+}
+
+function readFailure(read: Exclude<FolderOutcome, { kind: "ok" }>): HandlerResult {
+  if (read.kind === "forbidden") return ACCESS_DENIED();
+  return read.kind === "unavailable" ? (read.result ?? graphFailed(read.retryAfter)) : NOT_AVAILABLE();
+}
+
+/**
+ * A folder child is previewable only as a FILE inside the referenced folder, in the same drive (#1588). Every
+ * folder between the two is read with the caller's own connection, so one that Microsoft refuses refuses the file.
+ */
+async function fileInsideFolder(
+  access: DocumentPreviewAccess,
+  source: Source,
+  childId: string,
+): Promise<{ name: string } | HandlerResult> {
+  const child = await access.readItem(source.driveId, childId);
+  if (child.kind !== "ok") return readFailure(child);
+  const name = itemKind(child.item) === "file" ? text(child.item.name) : null;
+  if (!name) return NOT_AVAILABLE();
+  let parentId = parentInDrive(child.item, source);
+  for (let depth = 0; parentId; depth += 1) {
+    if (parentId === source.itemId) return { name }; // mutation-witness:preview-child-parent
+    if (depth === MAX_SUBFOLDER_DEPTH) break;
+    const parent = await access.readItem(source.driveId, parentId);
+    if (parent.kind !== "ok") return readFailure(parent);
+    if (itemKind(parent.item) !== "folder") break;
+    parentId = parentInDrive(parent.item, source);
+  }
+  return NOT_AVAILABLE();
 }
 
 export async function handlePreviewDocument(body: unknown, deps: HandlerDeps): Promise<HandlerResult> {
@@ -151,17 +182,9 @@ export async function handlePreviewDocument(body: unknown, deps: HandlerDeps): P
 
   let target = { itemId: source.itemId, name: source.name };
   if (childId) {
-    const read: FolderOutcome = await access.readItem(source.driveId, childId);
-    if (read.kind !== "ok") {
-      return read.kind === "forbidden"
-        ? ACCESS_DENIED()
-        : read.kind === "unavailable"
-        ? (read.result ?? graphFailed(read.retryAfter))
-        : NOT_AVAILABLE();
-    }
-    const name = directFileChild(read.item, source);
-    if (!name) return NOT_AVAILABLE();
-    target = { itemId: childId, name };
+    const file = await fileInsideFolder(access, source, childId);
+    if ("status" in file) return file;
+    target = { itemId: childId, name: file.name };
   }
   return mapPreviewOutcome(await access.previewItem(source.driveId, target.itemId), target.name);
 }

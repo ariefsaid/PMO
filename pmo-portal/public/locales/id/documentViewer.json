@@ -20,6 +20,7 @@
     "consentNeeded": "Hubungkan ulang akun Microsoft Anda untuk melihat pratinjau berkas ini.",
     "notFound": "Berkas ini tidak tersedia. Mungkin sudah dipindahkan atau dihapus.",
     "unsupported": "Pratinjau tidak tersedia untuk jenis berkas ini.",
+    "tooLarge": "Berkas ini terlalu besar untuk dipratinjau. Unduh untuk membacanya.",
     "unavailable": "Pratinjau tidak dapat dimuat. Coba lagi.",
     "noFile": "Tidak ada berkas yang dilampirkan.",
     "rateLimited": "Microsoft sedang sibuk. Coba lagi sebentar lagi."
