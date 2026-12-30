@@ -4,14 +4,15 @@ import { readQuantity, useSubmitError } from './clientMaterialText';
 
 /** The client-material refusal words (spec Errors table): each database rule gets its sentence with the figure it names,
  * an unknown refusal classifies as usual, and typed quantities are validated before an RPC ever sees them. */
+const refused = (message: string, n: string) => Object.assign(new Error(message), { details: JSON.stringify({ n }) });
 const submitError = (err: unknown) => renderHook(() => useSubmitError()).result.current(err);
 
 describe('useSubmitError', () => {
   it('names the figure the database refusal carries', () => {
-    expect(submitError(new Error('CSR_OVER_REQUESTED: Reserved would exceed requested by 25'))).toEqual({ headline: 'Reserved would exceed requested by 25.' });
-    expect(submitError(new Error('CSR_RELEASE_BELOW_COLLECTED: a release of 30 would take reserved below the 40 already collected')).headline)
+    expect(submitError(refused('CSR_OVER_REQUESTED: x', '25'))).toEqual({ headline: 'Reserved would exceed requested by 25.' });
+    expect(submitError(refused('CSR_RELEASE_BELOW_COLLECTED: x', '40')).headline)
       .toBe('A release cannot take reserved below the 40 already collected.');
-    expect(submitError(new Error('CSR_OVER_COLLECT: only 10 is still to collect')).headline).toBe('Only 10 is still to collect.');
+    expect(submitError(refused('CSR_OVER_COLLECT: x', '10')).headline).toBe('Only 10 is still to collect.');
   });
 
   it('every remaining rule carries its own sentence', () => {

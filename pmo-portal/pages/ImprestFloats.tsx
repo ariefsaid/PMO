@@ -15,7 +15,7 @@ import { useToast } from '@/src/components/blocks/Toast';
 import { ListState } from '@/src/components/blocks/ListState';
 import { ExportAllButton } from '@/src/components/export';
 import { CanWrite, usePermission } from '@/src/auth/usePermission';
-import { isMissingImprestLimit } from '@/src/lib/imprestRefusal';
+import { refusalLine, useRefusalText } from '@/src/lib/refusals';
 import { useImprestFloatPages, useImprestPositions, useEstablishFloat } from '@/src/hooks/useImprest';
 import { useGoverningCurrency } from '@/src/hooks/useGoverningCurrency';
 import { useProjectPickerOptions } from '@/src/hooks/useProjects';
@@ -78,6 +78,7 @@ const EstablishFloatModal: React.FC<{ onClose: () => void }> = ({ onClose }) => 
   const { toast } = useToast();
   const navigate = useNavigate();
   const establish = useEstablishFloat();
+  const refusal = useRefusalText();
   // The establishing RPC stamps the organisation's default currency, so that is the limit's unit; never a guessed fallback.
   const governing = useGoverningCurrency({});
   const currency = governing.status === 'ready' ? governing.currency : undefined;
@@ -116,9 +117,9 @@ const EstablishFloatModal: React.FC<{ onClose: () => void }> = ({ onClose }) => 
         onClose();
         navigate(`/imprest/${floatId}`);
       } catch (err) {
-        const known = isMissingImprestLimit(err);
+        const r = refusal(err, { context: { suppressCapture: true } });
         const c = classifyMutationError(err);
-        setSubmitError(known ? { ...c, detail: t('imprest:establish.needsLimit', 'Site cash cannot be set up yet: the organisation has no site cash limit. An Admin sets it in Administration, Spend approvals, Purchase rules.') } : c);
+        setSubmitError(r.known ? { ...c, detail: refusalLine(r) } : c);
       }
     });
   };

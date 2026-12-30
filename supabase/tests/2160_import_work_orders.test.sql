@@ -3,7 +3,15 @@
 -- AC-WOI-005 only the assigned Project Manager or Admin may import; setup workflows are opt-in per organisation.
 begin;
 create extension if not exists pgtap;
-select plan(19);
+select plan(20);
+-- #2745: the figures of a refusal travel in its DETAIL, so the app never reads them out of the sentence.
+create or replace function pg_temp.refusal_figures(p_sql text) returns jsonb language plpgsql as $f$
+declare d text;
+begin
+  execute p_sql; return '"not refused"';
+exception when others then get stacked diagnostics d = pg_exception_detail; return nullif(d, '')::jsonb;
+end $f$;
+grant execute on function pg_temp.refusal_figures(text) to authenticated;
 
 insert into organizations (id, name, default_currency) values
   ('21600000-0000-0000-0000-00000000000a', 'WOI Org',       'IDR'),
@@ -61,6 +69,9 @@ select throws_like($$ select public.import_work_orders('21600000-0000-0000-0000-
   {"title":"Good one","order_value":1,"tax_treatment":"exclusive"},
   {"title":"Bad one","order_value":1,"tax_treatment":"exclusive","lines":[{"boq_item_id":"21600000-0000-0000-0000-000000000701","quantity":-5}]}]'::jsonb) $$,
   'IMPORT_ROW: row 2:%', 'AC-WOI-004 the failing row is named');
+select is(pg_temp.refusal_figures($$ select public.import_work_orders('21600000-0000-0000-0000-0000000000d1', '[
+  {"title":"Good one","order_value":1,"tax_treatment":"exclusive"},
+  {"title":"Bad one","order_value":1,"tax_treatment":"exclusive","lines":[{"boq_item_id":"21600000-0000-0000-0000-000000000701","quantity":-5}]}]'::jsonb) $$)->>'row', '2', '#2745 the refused row number is in the details');
 select is((select count(*)::int from public.work_orders where title in ('Good one','Bad one')), 0, 'AC-WOI-004 nothing is saved when any row fails');
 select throws_like($$ select public.import_work_orders('21600000-0000-0000-0000-0000000000d1', '[{"title":"X","order_value":1,"tax_treatment":"sometimes"}]'::jsonb) $$,
   'IMPORT_ROW: row 1:%', 'AC-WOI-004 an unknown tax treatment is refused with its row');

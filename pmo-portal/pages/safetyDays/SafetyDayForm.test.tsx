@@ -257,12 +257,20 @@ describe('SafetyDayForm', () => {
   });
 
   it('AC-SD-004 a refused lock says what to fix in the reader\'s language, not the database sentence', async () => {
-    h.m.submitDay.mutateAsync.mockRejectedValue(Object.assign(new Error('a checklist item answered no needs a note'), { code: '23514' }));
+    h.m.submitDay.mutateAsync.mockRejectedValue(Object.assign(new Error('SFD_NOTE_MISSING: reworded'), { code: '23514' }));
     const user = userEvent.setup();
     view();
     await confirmLock(user);
     expect(await screen.findByText('A checklist item answered No needs a note. Write the note, then lock again.')).toBeInTheDocument();
-    expect(screen.queryByText(/answered no needs a note$/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/reworded/)).not.toBeInTheDocument();
+  });
+
+  it('#2745 a day that someone else locked first says so and tells the reader to reload', async () => {
+    h.m.submitDay.mutateAsync.mockRejectedValue(Object.assign(new Error('SFD_LOCKED: reworded'), { code: '23514' }));
+    const user = userEvent.setup();
+    view();
+    await confirmLock(user);
+    expect(await screen.findByText('This day is already locked. Reload the page.')).toBeInTheDocument();
   });
 
   it('correct starts a new version with the given reason and navigates to it', async () => {

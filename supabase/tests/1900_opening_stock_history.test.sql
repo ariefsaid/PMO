@@ -7,7 +7,15 @@ create extension if not exists pgtap;
 --   (c) 1901 both entry points, line `-- mut:admin`: skip the Admin check (`if false then`)                                          -> AC-OSH-001 goes red.
 --   (d) 1901 load_stock_opening_history, line `-- mut:idempotent`: skip the replay branch (`if false then`)                          -> AC-OSH-008 goes red.
 --   (e) "balance = sum of movements": in 1901 opening_post_location change the out entry `-l.quantity` to `-l.quantity - 1`          -> AC-OSH-005 / AC-OSH-009 go red.
-select plan(49);
+select plan(50);
+-- #2745: the figures of a refusal travel in its DETAIL, so the app never reads them out of the sentence.
+create or replace function pg_temp.refusal_figures(p_sql text) returns jsonb language plpgsql as $f$
+declare d text;
+begin
+  execute p_sql; return '"not refused"';
+exception when others then get stacked diagnostics d = pg_exception_detail; return nullif(d, '')::jsonb;
+end $f$;
+grant execute on function pg_temp.refusal_figures(text) to authenticated;
 
 insert into organizations (id, name, default_currency, default_timezone) values
   ('19000000-0000-0000-0000-000000000001', 'OSH Org',   'IDR', 'UTC'),
@@ -123,6 +131,7 @@ select is((select message from public.preview_stock_opening_history(current_sett
   'AC-OSH-003 the preview names the out row larger than the balance');
 select throws_ok($$select public.load_stock_opening_history(current_setting('osh.golive')::date, current_setting('osh.b')::jsonb, current_setting('osh.req2')::uuid)$$, 'P0001', 'OPN_OVER_ISSUE: row 2',
   'AC-OSH-003 confirm refuses the whole file with the same code and row');
+select is(pg_temp.refusal_figures($$select public.load_stock_opening_history(current_setting('osh.golive')::date, current_setting('osh.b')::jsonb, current_setting('osh.req2')::uuid)$$), '{"row": "2"}'::jsonb, '#2745 the figures of this refusal are in its details');
 select is((select message from public.preview_stock_opening_history(current_setting('osh.golive')::date, current_setting('osh.d')::jsonb) where verdict = 'refused'), 'OPN_OVER_ISSUE: row 1',
   'AC-OSH-006 an out row dated before the stock came in is refused (rows apply in date order)');
 select is((select string_agg(coalesce(message, 'ok'), ' | ' order by row_no) from public.preview_stock_opening_history(current_setting('osh.golive')::date, current_setting('osh.e')::jsonb)),

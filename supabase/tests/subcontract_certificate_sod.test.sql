@@ -3,7 +3,21 @@
 -- The SoD line and the cap pre-check are mutation-checked in subcontract_certificate_mutation.test.sql (AC-SPC-018).
 begin;
 create extension if not exists pgtap;
-select plan(36);
+select plan(38);
+-- #2745: the figures of a refusal travel in its DETAIL, so the app never reads them out of the sentence.
+create or replace function pg_temp.refusal_figures(p_sql text) returns jsonb language plpgsql as $f$
+declare d text;
+begin
+  execute p_sql; return '"not refused"';
+exception when others then get stacked diagnostics d = pg_exception_detail; return nullif(d, '')::jsonb;
+end $f$;
+grant execute on function pg_temp.refusal_figures(text) to authenticated;
+-- The same, after a set-up that is undone with the refusal.
+create or replace function pg_temp.refusal_after(p_setup text, p_sql text) returns text language plpgsql as $f$
+begin
+  execute p_setup; execute p_sql; return 'not refused';
+exception when others then return sqlstate || ' ' || sqlerrm;
+end $f$;
 
 -- ── shared fixture (the hand-calculation month, spec "Definitions"): org A (multi-member), org B (another tenant). ──
 -- PO quantity 100 and rate 12.00 on every item; vendor V1's crew works work order W1 in March 2026.
@@ -134,7 +148,7 @@ select is((select status from subcontract_certificates where id = pg_temp.cid('m
 select pg_temp.act_as(pg_temp.u('a4'));
 select throws_ok($$ select approve_subcontract_certificate(pg_temp.cid('mar')) $$, '42501', 'only Finance, Executive and Admin approve a certificate', 'AC-SPC-017 a Project Manager cannot approve');
 select pg_temp.act_as(pg_temp.u('a6'));
-select throws_like($$ select approve_subcontract_certificate(pg_temp.cid('mar')) $$, 'line A cannot be approved%',
+select throws_like($$ select approve_subcontract_certificate(pg_temp.cid('mar')) $$, 'SPC_OVER_CAP: line A cannot be approved%',
   'AC-SPC-017 an Executive is an approver (OD-SPC-9, owner default 2026-11-21): past the role gate, stopped only by the bill cap');
 select pg_temp.act_as(pg_temp.u('a5'));
 select throws_ok($$ select approve_subcontract_certificate(pg_temp.cid('mar')) $$, '42501', 'only Finance, Executive and Admin approve a certificate', 'AC-SPC-017 an Engineer cannot approve');
@@ -142,8 +156,15 @@ select pg_temp.act_as(pg_temp.u('b1'));
 select throws_ok($$ select approve_subcontract_certificate(pg_temp.cid('mar')) $$, 'P0002', 'certificate not found', 'AC-SPC-017 another organisation''s Finance sees no such certificate');
 -- AC-SPC-009 over the cap: nothing is signed for 40.
 select pg_temp.act_as(pg_temp.u('a3'));
-select throws_like($$ select approve_subcontract_certificate(pg_temp.cid('mar')) $$, 'line A cannot be approved: verified 0, PO 100.000, billed 0, this certificate 40.000',
+select throws_like($$ select approve_subcontract_certificate(pg_temp.cid('mar')) $$, 'SPC_OVER_CAP: line A cannot be approved: verified 0, PO 100.000, billed 0, this certificate 40.000',
   'AC-SPC-009 approval is refused naming item, verified, PO quantity and billed');
+select is(pg_temp.refusal_figures($$ select approve_subcontract_certificate(pg_temp.cid('mar')) $$),
+  '{"item": "A", "verified": "0", "ordered": "100", "billed": "0", "certified": "40"}'::jsonb, '#2745 the figures of this refusal are in its details');
+reset role;
+select is(pg_temp.refusal_after($$ set local session_replication_role = replica; delete from public.purchase_order_lines where po_id = pg_temp.po() $$,
+  $$ select approve_subcontract_certificate(pg_temp.cid('mar')) $$),
+  'SC001 SPC_CAP_UNREADABLE: the bill cap could not be evaluated (unreadable_po_lines); approval is refused', '#2745 a cap that cannot be read refuses the approval with its own code');
+set local role authenticated;
 select is((select status from subcontract_certificates where id = pg_temp.cid('mar')), 'submitted', 'AC-SPC-009 and it stays submitted');
 reset role;
 select pg_temp.accept(40, 12.5, 3.333);

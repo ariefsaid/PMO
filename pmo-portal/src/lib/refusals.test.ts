@@ -51,22 +51,28 @@ describe('parseRefusal', () => {
       .toEqual({ available: '5', requested: '6' });
     expect(parseRefusal({ message: 'STK_INSUFFICIENT: x', details: 'not json' })?.values).toEqual({});
   });
-  it('reads a figure out of the sentence for the codes whose migration writes no details', () => {
-    expect(parseRefusal({ message: 'ATT_DAY_CEILING: Ana already has 20 hours on WO-1 that day' })?.values)
+  it('#2745 takes every figure from details, never from the sentence', () => {
+    expect(parseRefusal({ message: 'ATT_DAY_CEILING: reworded, 7 hours on WO-9', details: '{"hours":"20","workOrder":"WO-1"}' })?.values)
       .toEqual({ hours: '20', workOrder: 'WO-1' });
+    for (const message of ['ATT_DAY_CEILING: this person already has 20 hours on WO-1 that day', 'HC_DATE_OLD: the earliest date open for a head count is 2026-03-01',
+      'MRQ_OUT_OF_ORDER: step 2 is not the open step', 'RSV_EXCEEDS_FREE: only 6 is free at this location', 'OPN_OVER_ISSUE: row 7', 'CTR_QTY_EXCEEDS_USABLE: only 3 usable']) {
+      expect(parseRefusal({ message })?.values, message).toEqual({});
+    }
+  });
+  it('#2745 writes a date as the person reads dates', () => {
+    expect(parseRefusal({ message: 'HC_DATE_OLD: x', details: '{"date":"2026-03-01"}' })?.values.date).toMatch(/^1 Mar/);
   });
   it('takes the usable tool count from details, so a reworded sentence cannot change it', () => {
     expect(parseRefusal({ message: 'CTR_QTY_EXCEEDS_USABLE: reworded, limit 9', details: '3' })?.values).toEqual({ usable: '3' });
-    expect(parseRefusal({ message: 'CTR_QTY_EXCEEDS_USABLE: only 3 usable' })?.values).toEqual({ usable: '3' });
   });
-  it('AC-SCS-012 reads the claimable headroom out of the claim-cap refusal', () => {
-    expect(parseRefusal({ message: 'CLM_OVER_CAP: only 2 unit still claimable on this work-order line (accepted 3, already claimed 1); lower the quantity or confirm the next acceptance' })?.values)
+  it('AC-SCS-012 reads the claimable headroom of the claim-cap refusal', () => {
+    expect(parseRefusal({ message: 'CLM_OVER_CAP: only 2 unit still claimable on this work-order line (accepted 3, already claimed 1); lower the quantity or confirm the next acceptance', details: '{"headroom":"2"}' })?.values)
       .toEqual({ headroom: '2' });
-    expect(parseRefusal({ message: 'CLM_OVER_CAP: only 0 unit still claimable on this work-order line (ordered 10, already claimed 10); lower the quantity' })?.values)
+    expect(parseRefusal({ message: 'CLM_OVER_CAP: only 0 unit still claimable on this work-order line (ordered 10, already claimed 10); lower the quantity', details: '{"headroom":"0"}' })?.values)
       .toEqual({ headroom: '0' });
   });
-  it('reads the headroom out of the contract-quantity refusal of a claim without a work order', () => {
-    expect(parseRefusal({ message: 'CLM_OVER_CONTRACT: only 2.5 m3 still claimable on this contract line (contract 100, already claimed 97.5); lower the quantity' }))
+  it('reads the headroom of the contract-quantity refusal of a claim without a work order', () => {
+    expect(parseRefusal({ message: 'CLM_OVER_CONTRACT: only 2.5 m3 still claimable on this contract line (contract 100, already claimed 97.5); lower the quantity', details: '{"headroom":"2.5"}' }))
       .toMatchObject({ code: 'CLM_OVER_CONTRACT', values: { headroom: '2.5' } });
   });
   it('is null for anything that is not a refusal', () => {
@@ -110,7 +116,7 @@ describe('refusalText', () => {
       .toMatchObject({ headline: 'That item cannot be planned', detail: 'Choose a live stock item.' });
   });
   it('fills the figures in', () => {
-    expect(refusalText({ message: 'ATT_DAY_CEILING: Ana already has 20 hours on WO-1 that day' }, t).headline).toBe('20 hours on WO-1.');
+    expect(refusalText({ message: 'ATT_DAY_CEILING: x', details: '{"hours":"20","workOrder":"WO-1"}' }, t).headline).toBe('20 hours on WO-1.');
   });
   it('prefers the _figures sentence when the refusal carries figures', () => {
     expect(refusalText({ message: 'STK_INSUFFICIENT: x', details: '{"available":"5","requested":"6"}' }, t).headline)
@@ -133,10 +139,29 @@ describe('refusalText', () => {
   });
 });
 
+describe('#2745 refusals that the app once recognised by their English words', () => {
+  const idT = async () => {
+    const instance = i18next.createInstance();
+    await instance.init({ lng: 'id', resources: { id: { refusals: idRefusals, common: idCommon } } });
+    return instance.t.bind(instance) as TFunction;
+  };
+  it.each(['HC_SOD', 'IMP_LIMIT_MISSING', 'SFD_LOCKED', 'SFD_NOTE_MISSING', 'SPC_OVER_CAP', 'SPC_CAP_UNREADABLE', 'SPC_LINES_MISMATCH'])('%s reads from the catalogue in both languages', async (code) => {
+    const english = refusalText({ code: '23514', message: `${code}: reworded` }, tReal);
+    const indonesian = refusalText({ code: '23514', message: `${code}: reworded` }, await idT());
+    expect([english.known, indonesian.known]).toEqual([true, true]);
+    expect(indonesian.headline).not.toBe(english.headline);
+  });
+  it('a section that cannot be archived names what is open in the reader\'s language', async () => {
+    const err = { code: '23514', message: 'WOS_ARCHIVE_BLOCKED: 2 task(s) of this section are not done', details: '{"tasks":"2","requests":"1"}' };
+    expect(refusalText(err, tReal).detail).toBe('Tasks not done: 2. Material requests still draft or waiting: 1.');
+    expect(refusalText(err, await idT()).detail).toBe('Tugas yang belum selesai: 2. Permintaan material yang masih draf atau menunggu: 1.');
+  });
+});
+
 describe('refusalText: the candidate work order rules (AC-CWO-002..007)', () => {
   const en = (m: string) => refusalText(new Error(m), tReal).headline;
   it('names the unmet checks, and every other rule reads as its sentence', () => {
-    expect(en('CWO_NOT_READY: not ready: medical, badge')).toBe('These required checks are not ready: medical, badge');
+    expect(refusalText({ message: 'CWO_NOT_READY: x', details: '{"names":"medical, badge"}' }, tReal).headline).toBe('These required checks are not ready: medical, badge');
     expect(en('CWO_DECIDED: gone')).toBe('This candidate has already been decided.');
     expect(en('CWO_NA_NOTE: need note')).toBe('Add a note to mark this not applicable.');
     expect(en('CWO_REASON: too long')).toBe('Give a reason of 1 to 500 characters.');
@@ -145,9 +170,9 @@ describe('refusalText: the candidate work order rules (AC-CWO-002..007)', () => 
 });
 
 describe('parseRefusal: stock and reservation rules (FR-STK-080, AC-RSV-002)', () => {
-  it('reads the first number of a reservation refusal, and none when it names none', () => {
-    expect(parseRefusal({ message: 'RSV_EXCEEDS_FREE: only 6 is free at this location' })?.values.n).toBe('6');
-    expect(parseRefusal({ message: 'RSV_NO_BORROW_APPROVER: ask an Admin' })?.values.n).toBe('');
+  it('reads the figure of a reservation refusal, and none when it names none', () => {
+    expect(parseRefusal({ message: 'RSV_EXCEEDS_FREE: only 6 is free at this location', details: '{"n":"6"}' })?.values.n).toBe('6');
+    expect(parseRefusal({ message: 'RSV_NO_BORROW_APPROVER: ask an Admin' })?.values).toEqual({});
   });
   it('reads a stock refusal with the sentence the database wrote', () => {
     expect(parseRefusal({ code: 'P0001', message: 'STK_NOT_FOUND: the unit is not in your organisation' }))
