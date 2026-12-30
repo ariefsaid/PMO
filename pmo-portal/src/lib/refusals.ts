@@ -55,6 +55,18 @@ export function parseRefusal(err: unknown): Refusal | null {
   return { family: m[1], code, text, values };
 }
 
+/**
+ * The figures with the `reason` of a refused row (`IMPORT_ROW`) in the reader's language. The reason is the text of a second
+ * refusal: one that starts with a known code reads from the catalogue, any other keeps its text (#2745).
+ */
+export function reasonInWords(values: Record<string, string>, t: TFunction): Record<string, string> {
+  const inner = parseRefusal({ message: values.reason });
+  if (!inner || !values.reason.startsWith(`${inner.code}:`)) return values;
+  const headline = catalogueSentence(t, `refusals:${inner.code}`, values);
+  const detail = catalogueSentence(t, `refusals:${inner.code}_detail`, values);
+  return { ...values, reason: headline ? refusalLine({ headline, detail }) : inner.text };
+}
+
 /** `known` is true when the sentence is a catalogue sentence for the database's own rule, false for the classifier's copy. */
 export interface RefusalSentence { headline: string; detail: string; known: boolean }
 
@@ -72,7 +84,7 @@ export interface RefusalOptions {
 export function refusalText(err: unknown, t: TFunction, opts: RefusalOptions = {}): RefusalSentence {
   const r = parseRefusal(err);
   if (r) {
-    const vars = { ...r.values, ...opts.values };
+    const vars = reasonInWords({ ...r.values, ...opts.values }, t);
     const figures = Object.keys(r.values).length ? catalogueSentence(t, `refusals:${r.code}_figures`, vars) : '';
     const headline = figures || catalogueSentence(t, `refusals:${r.code}`, vars);
     if (headline) return { headline, detail: catalogueSentence(t, `refusals:${r.code}_detail`, vars), known: true };
