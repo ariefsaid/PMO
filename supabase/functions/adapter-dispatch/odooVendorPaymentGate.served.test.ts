@@ -138,6 +138,7 @@ function routes(unexpected: FetchCall[], caller: string, world: World, odoo: Awa
       const row = [...outbox.values()][0];
       return jsonResponse(row ? { ...row, state: 'committing', claim_generation: 1 } : null);
     }),
+    supabaseRpc('mark_outbox_held', () => { [...outbox.values()][0].state = 'held'; return jsonResponse(1); }),
     supabaseRpc('record_outbox_ref', () => jsonResponse(1)),
     supabaseRpc('confirm_outbox', () => jsonResponse(1)),
     supabaseRpc('surface_action_required', () => jsonResponse(null)),
@@ -255,6 +256,30 @@ describe('AC-OPP-052 a retry of the same payment intent, through the served hand
     assertEquals(retry.unexpected.map((c) => `${c.method} ${c.url.pathname}${c.url.search}`), [], 'every read is mocked');
     assertEquals(retry.status, 200, retry.body);
     assertEquals(odoo.fake.rows('account.payment').length, 1, 'still one payment');
+  });
+
+  it('#2290 a payment Odoo books outside its closed period is held with both dates; a retry pays nothing more; an accepted one shows the ledger date', async () => {
+    const odoo = await odooWorld();
+    odoo.fake.rows('res.company')[0].fiscalyear_lock_date = '2026-12-31';
+    const outbox = new Map<string, Record<string, unknown>>();
+    const pay = () => dispatchAs(PAYER_ID, { billRows: BILL_BY_AUTHOR }, paymentCommand(), { odoo, outbox });
+    const once = () => assertEquals(['create', 'action_post'].map((method) => odoo.fake.calls.filter((c) => c.model === 'account.payment' && c.method === method).length), [1, 1]);
+    const first = await pay();
+    assertEquals([first.status, JSON.parse(first.body)], [409, { error: 'command-held', message: 'posted in the ledger on 2027-01-01, not 2026-12-10' }]);
+    const row = [...outbox.values()][0];
+    for (const state of ['held', 'failed']) {
+      row.state = state;
+      assertEquals((await pay()).status, 409);
+      assertEquals(row.state, 'held');
+      once();
+    }
+    row.state = 'failed';
+    row.payload = { ...(row.payload as Record<string, unknown>), odoo_adopted_ref: `account.payment:${odoo.fake.rows('account.payment')[0].id}` };
+    const accepted = await pay();
+    assertEquals(accepted.status, 200, accepted.body);
+    const mirror = accepted.calls.find((c) => c.method === 'POST' && c.url.pathname === '/rest/v1/payments')!.bodyJson as Record<string, unknown>;
+    assertEquals([mirror.date, mirror.amount], ['2027-01-01', '98.00']);
+    once();
   });
 
   it('a FRESH intent for the same, now settled bill keeps the over-payment refusal', async () => {

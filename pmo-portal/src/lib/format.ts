@@ -360,6 +360,11 @@ export function formatInstantTime(iso: string | null | undefined): string {
   return dateFormatterFor('instantTime', getDateLocale(), { hour: '2-digit', minute: '2-digit', hour12: false, timeZone: getActiveLocale().timezone }).format(parsed);
 }
 
+/** A wall time `HH:mm` that belongs to no instant, written like `formatInstantTime`: "07:00", or "07.00" in Indonesian. */
+export function formatWallTime(value: string): string {
+  return dateFormatterFor('timeOfDay', getDateLocale(), { hour: '2-digit', minute: '2-digit', hour12: false, timeZone: 'UTC' }).format(new Date(`1970-01-01T${value}:00Z`));
+}
+
 /** Calendar date derived from an ISO instant, interpreted in the viewer's resolved timezone. */
 export function formatInstantDate(iso: string | null | undefined): string {
   const parsed = parseInstant(iso);

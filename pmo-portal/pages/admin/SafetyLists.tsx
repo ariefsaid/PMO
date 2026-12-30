@@ -13,137 +13,29 @@ import type { SafetyListKind } from '@/src/lib/db/safetyDays';
 import { useSafetyTargets, useSetSafetyTargets } from '@/src/hooks/useSafetyTargets';
 import { SettingsSaveContext, useSettingsSaveBusy, useSettingsSaveEntry } from '@/src/components/admin/settingsSaveContext';
 import { SettingsChangedMark } from '@/src/components/admin/SettingsChangedMark';
-import { listConflict, saveListItem } from './settingsListConflict';
+import { useKeptListDraft } from './useKeptListDraft';
 import type { SafetyFigureKey, SafetyTargets as Targets } from '@/src/lib/safetyDay';
 import { unitCostFieldText } from '@/src/lib/stockFormat';
 import { normalizeTypedDecimal } from '@/src/lib/format';
-
-type Row = { id: string; label: string; archived_at: string | null };
-type Change =
-  | { key: string; type: 'add'; label: string; error?: string }
-  | { key: string; type: 'rename'; id: string; label: string; error?: string }
-  | { key: string; type: 'archive'; id: string; archived: boolean; error?: string };
 
 function ListEditor({ kind, title, canManage, onDirtyChange }: { kind: SafetyListKind; title: string; canManage: boolean; onDirtyChange: (key: string, dirty: boolean) => void }) {
   const { t } = useTranslation('safety');
   const { toast } = useToast();
   const query = useSafetyList(kind, true);
   const m = useSafetyMutations();
-  const [newLabel, setNewLabel] = useState('');
-  const [editing, setEditing] = useState<{ id: string; label: string } | null>(null);
-  const [error, setError] = useState<string>();
-  const shared = useContext(SettingsSaveContext) !== null;
-  const busy = useSettingsSaveBusy();
-  const [changes, setChanges] = useState<Change[]>([]);
-  const [applied, setApplied] = useState<Change[]>([]);
-  const permission = useRef(canManage);
-  permission.current = canManage;
-
-  const message = (err: unknown) => {
-    const { headline, detail } = classifyMutationError(err);
-    return detail?.includes('duplicate') || headline.toLowerCase().includes('already') ? t('admin.duplicate', 'That entry is already in the list') : (detail || headline);
-  };
-  const stage = (change: Change) => {
-    const normalized = change.type !== 'archive' ? { ...change, label: change.label.trim() } : change;
-    setChanges((old) => [...old.filter((item) => item.key !== normalized.key), normalized]);
-  };
-  const update = (change: Extract<Change, { type: 'rename' | 'archive' }>) =>
-    saveListItem(baseline.current ?? query.data, change, m.updateItem.mutateAsync, query.refetch);
-  const saveDraft = async () => {
-    if (blocked) throw new Error('List is unavailable or changed');
-    const fresh = await query.refetch();
-    if (!permission.current || fresh.isError || !fresh.data || !baseline.current || listConflict(baseline.current, fresh.data, applied)) {
-      if (fresh.data && !fresh.isError && baseline.current && listConflict(baseline.current, fresh.data, applied)) setApplied([]);
-      setError(fresh.isError ? t('admin.loadError', 'The list could not be loaded.') : t('crews:stale', 'Someone changed this since you opened it. Reload and try again.'));
-      throw new Error('List is unavailable or changed');
-    }
-    if (!permission.current) throw new Error('Permission changed');
-    let pending = changes;
-    if (editing) {
-      const added = pending.find((change) => change.type === 'add' && change.key === editing.id);
-      const rename: Change = added?.type === 'add'
-        ? { ...added, label: editing.label.trim(), error: undefined }
-        : { key: `rename-${editing.id}`, type: 'rename', id: editing.id, label: editing.label.trim() };
-      pending = [...pending.filter((change) => change.key !== rename.key), rename];
-    }
-    if (newLabel) pending = [...pending, { key: `add-${crypto.randomUUID()}`, type: 'add', label: newLabel.trim() }];
-    setChanges(pending);
-    setEditing(null);
-    setNewLabel('');
-    let failed = false;
-    for (const change of pending) {
-      if (!permission.current) throw new Error('Permission changed');
-      try {
-        if (change.type === 'add') await m.addItem.mutateAsync({ kind, label: change.label });
-        else {
-          const saved = await update(change);
-          if (query.data) {
-            if (confirmedCache.current?.data !== query.data) confirmedCache.current = { data: query.data, rows: new Map() };
-            confirmedCache.current.rows.set(saved.id, saved);
-          }
-          baseline.current = baseline.current?.map((row) => row.id === saved.id ? { ...row, ...saved } : row);
-        }
-        setChanges((old) => old.filter((item) => item.key !== change.key));
-        setApplied((old) => [...old.filter((item) => item.key !== change.key), change]);
-      } catch (err) {
-        failed = true;
-        setChanges((old) => old.map((item) => item.key === change.key ? { ...item, error: message(err) } : item));
-        break;
-      }
-    }
-    if (failed) throw new Error('List save failed');
-  };
-  const dirtyInput = Boolean(newLabel || editing);
-  const dirty = changes.length > 0 || dirtyInput;
-  const baseline = useRef<readonly NonNullable<typeof query.data>[number][] | undefined>(undefined);
-  if (!dirty) baseline.current = undefined;
-  else if (!baseline.current && query.data && !query.isError) baseline.current = query.data.map((row) => ({ ...row }));
-  const confirmedCache = useRef<{ data: readonly Row[]; rows: Map<string, Row> } | null>(null);
-  if (!dirty) confirmedCache.current = null;
-  const cachedRows = query.data && confirmedCache.current?.data === query.data
-    ? query.data.map((row) => confirmedCache.current?.rows.get(row.id) ?? row) : query.data;
-  const blocked = !canManage || query.isError || !cachedRows || !baseline.current || listConflict(baseline.current, cachedRows, applied);
-  useEffect(() => { onDirtyChange(kind, dirty); }, [onDirtyChange, kind, dirty]);
-  useSettingsSaveEntry(shared ? { dirty, invalid: blocked || Boolean((newLabel && !newLabel.trim()) || (editing && !editing.label.trim())), save: saveDraft, reset: () => { setChanges([]); setNewLabel(''); setEditing(null); setError(undefined); } } : null);
-
-  const lastRows = useRef(query.data);
-  if (query.data) lastRows.current = query.data;
-  useEffect(() => {
-    if (!query.data || query.isError) return;
-    const data = query.data;
-    if (baseline.current) {
-      const known = new Set(baseline.current.map((row) => row.id));
-      const confirmed = data.filter((row) => !known.has(row.id) && applied.some((change) => change.type === 'add' && change.label === row.label));
-      if (confirmed.length) baseline.current = [...baseline.current, ...confirmed.map((row) => ({ ...row }))];
-    }
-    setApplied((old) => {
-      const remaining = old.filter((change) => {
-        if (change.type === 'add') return !data.some((row) => row.label === change.label);
-        const row = data.find((item) => item.id === change.id);
-        if (!row) return true;
-        return change.type === 'rename' ? row.label !== change.label : Boolean(row.archived_at) !== change.archived;
-      });
-      return remaining.length === old.length ? old : remaining;
-    });
-  }, [query.data, query.isError, applied, dirty]);
-
-  // Successful writes remain visible if a refetch fails or returns an older snapshot.
-  const overlays = [...applied, ...changes];
-  const rows = (lastRows.current ?? []).map((item) => {
-    const rename = overlays.filter((c): c is Extract<Change, { type: 'rename' }> => c.type === 'rename' && c.id === item.id).at(-1);
-    const archive = overlays.filter((c): c is Extract<Change, { type: 'archive' }> => c.type === 'archive' && c.id === item.id).at(-1);
-    return { ...item, label: rename?.label ?? item.label, archived_at: archive ? (archive.archived ? 'draft' : null) : item.archived_at };
+  const { shared, busy, error, blocked, count, rows, changes, additions, run, stage, update, loaded, newLabel, setNewLabel, editing, setEditing, dropChange } = useKeptListDraft({
+    query, canManage, countChanges: false,
+    loadError: t('admin.loadError', 'The list could not be loaded.'),
+    add: (label) => m.addItem.mutateAsync({ kind, label }),
+    updateItem: m.updateItem.mutateAsync,
+    message: (err) => {
+      const { headline, detail } = classifyMutationError(err);
+      return detail?.includes('duplicate') || headline.toLowerCase().includes('already') ? t('admin.duplicate', 'That entry is already in the list') : (detail || headline);
+    },
+    onSaved: () => toast(t('admin.saved', 'List saved'), undefined, 'success'),
   });
-  const additions = overlays.filter((c): c is Extract<Change, { type: 'add' }> => c.type === 'add' && (changes.some((pending) => pending.key === c.key) || !rows.some((row) => row.label === c.label)));
-
-  const run = async (work: () => Promise<unknown>, after?: () => void) => {
-    setError(undefined);
-    if (!canManage || query.isError || !query.data) { setError(t('admin.loadError', 'The list could not be loaded.')); return; }
-    try { await work(); after?.(); toast(t('admin.saved', 'List saved'), undefined, 'success'); }
-    catch (err) {
-      setError(message(err));
-    }
-  };
+  const dirty = count > 0;
+  useEffect(() => { onDirtyChange(kind, dirty); }, [onDirtyChange, kind, dirty]);
 
   return (
     <fieldset disabled={busy || !canManage} className="min-w-0 space-y-3" data-testid={`safety-list-${kind}`}>
@@ -151,7 +43,7 @@ function ListEditor({ kind, title, canManage, onDirtyChange }: { kind: SafetyLis
       {dirty && blocked && <FieldError id={`safety-list-blocked-${kind}`}>{!canManage ? t('common:ui.accessDenied.title') : t('crews:stale', 'Someone changed this since you opened it. Reload and try again.')}</FieldError>}
       {error && <FieldError id={`safety-list-error-${kind}`}>{error}</FieldError>}
       {query.isError && <ListState variant="error" title={t('admin.loadError', 'The list could not be loaded.')} onRetry={() => void query.refetch()} />}
-      {!lastRows.current && query.isError ? null : !lastRows.current ? (
+      {!loaded && query.isError ? null : !loaded ? (
         <ListState variant="loading" rows={2} />
       ) : rows.length === 0 && additions.length === 0 ? (
         <p className="text-control text-muted-foreground">{t('admin.empty', 'Nothing listed yet')}</p>
@@ -188,7 +80,7 @@ function ListEditor({ kind, title, canManage, onDirtyChange }: { kind: SafetyLis
               <TextField label={t('admin.renameFor', 'Name for {{name}}', { name: change.label })} hideLabel value={editing.label} onChange={(label) => setEditing({ id: change.key, label })} />
               <Button type="submit" variant="primary" disabled={!editing.label.trim()}>{t('admin.save', 'Save')}</Button>
               <Button type="button" variant="outline" onClick={() => setEditing(null)}>{t('admin.cancel', 'Cancel')}</Button>
-            </form> : <>{change.label}{changes.some((item) => item.key === change.key) && <><Button variant="outline" size="sm" aria-label={`${t('admin.rename', 'Rename')} ${change.label}`} onClick={() => setEditing({ id: change.key, label: change.label })}>{t('admin.rename', 'Rename')}</Button><Button variant="outline" size="sm" onClick={() => setChanges((old) => old.filter((item) => item.key !== change.key))}>{t('admin.cancel', 'Cancel')}</Button></>}</>}
+            </form> : <>{change.label}{changes.some((item) => item.key === change.key) && <><Button variant="outline" size="sm" aria-label={`${t('admin.rename', 'Rename')} ${change.label}`} onClick={() => setEditing({ id: change.key, label: change.label })}>{t('admin.rename', 'Rename')}</Button><Button variant="outline" size="sm" onClick={() => dropChange(change.key)}>{t('admin.cancel', 'Cancel')}</Button></>}</>}
             {change.error && <FieldError id={`safety-list-${change.key}`}>{change.error}</FieldError>}
           </li>)}
         </ul>

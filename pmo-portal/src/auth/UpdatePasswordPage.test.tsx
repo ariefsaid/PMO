@@ -235,6 +235,96 @@ describe('UpdatePasswordPage', () => {
     expect(auth.updateUser).not.toHaveBeenCalled();
   });
 
+  describe('a refused submit points at the field that is wrong (#2082)', () => {
+    async function openForm() {
+      window.history.replaceState({}, '', '/update-password?type=recovery&token=abc');
+      auth.getSession.mockResolvedValue({
+        data: { session: { user: { id: 'u1', user_metadata: {} } } },
+      });
+      renderPage();
+      return {
+        password: await screen.findByLabelText(/new password/i),
+        confirm: screen.getByLabelText(/confirm password/i),
+        submit: screen.getByRole('button', { name: /set new password/i }),
+      };
+    }
+
+    it('empty: the message sits at the password field, which is focused, invalid and described by it', async () => {
+      const { password, confirm, submit } = await openForm();
+      expect(password).not.toHaveAttribute('aria-invalid');
+      await userEvent.click(submit);
+
+      expect(password).toHaveFocus();
+      expect(password).toBeInvalid();
+      expect(password).toHaveAccessibleDescription(/Enter a new password\./);
+      expect(password).toHaveAccessibleDescription(/Use at least 10 characters/);
+      expect(confirm).not.toHaveAttribute('aria-invalid');
+      expect(confirm).not.toHaveAccessibleDescription();
+      // On the page the message comes before the confirm field, not after it.
+      expect(
+        screen.getByRole('alert').compareDocumentPosition(confirm) & Node.DOCUMENT_POSITION_FOLLOWING,
+      ).toBeTruthy();
+    });
+
+    it('different: the confirm field is focused, invalid and described by the message', async () => {
+      const { password, confirm, submit } = await openForm();
+      await userEvent.type(password, 'BrandNewPass1!');
+      await userEvent.type(confirm, 'DifferentPass1!');
+      await userEvent.click(submit);
+
+      expect(confirm).toHaveFocus();
+      expect(confirm).toBeInvalid();
+      expect(confirm).toHaveAccessibleDescription('The two passwords do not match.');
+      expect(password).not.toHaveAttribute('aria-invalid');
+      expect(auth.updateUser).not.toHaveBeenCalled();
+    });
+
+    it('too short: the refusal of the service focuses the password field and describes it', async () => {
+      auth.updateUser.mockResolvedValue({
+        error: { message: 'Password should be at least 10 characters.' },
+      });
+      const { password, confirm, submit } = await openForm();
+      await userEvent.type(password, 'short1');
+      await userEvent.type(confirm, 'short1');
+      await userEvent.click(submit);
+
+      await waitFor(() => expect(password).toHaveFocus());
+      expect(password).toBeInvalid();
+      expect(password).toHaveAccessibleDescription(/Choose a stronger password/);
+      expect(confirm).not.toHaveAttribute('aria-invalid');
+
+      // A second refusal moves the focus again.
+      await userEvent.click(submit);
+      await waitFor(() => expect(password).toHaveFocus());
+      expect(auth.updateUser).toHaveBeenCalledTimes(2);
+    });
+
+    it('a failure that no field caused marks no field', async () => {
+      auth.updateUser.mockResolvedValueOnce({ error: { message: 'Network down' } });
+      const { password, confirm, submit } = await openForm();
+      await userEvent.type(password, 'BrandNewPass1!');
+      await userEvent.type(confirm, 'BrandNewPass1!');
+      await userEvent.click(submit);
+
+      expect(await screen.findByRole('alert')).toBeInTheDocument();
+      expect(password).not.toHaveAttribute('aria-invalid');
+      expect(confirm).not.toHaveAttribute('aria-invalid');
+    });
+
+    it('a corrected password clears the mark and is sent', async () => {
+      auth.updateUser.mockResolvedValueOnce({ error: null });
+      const { password, confirm, submit } = await openForm();
+      await userEvent.click(submit);
+      expect(password).toBeInvalid();
+      await userEvent.type(password, 'BrandNewPass1!');
+      await userEvent.type(confirm, 'BrandNewPass1!');
+      await userEvent.click(submit);
+      await waitFor(() => expect(navigateSpy).toHaveBeenCalledWith('/', { replace: true }));
+      expect(password).not.toHaveAttribute('aria-invalid');
+      expect(screen.queryByRole('alert')).toBeNull();
+    });
+  });
+
   it('a rejected recovery-session read settles on the existing expired view', async () => {
     window.history.replaceState({}, '', '/update-password?type=recovery&token=abc');
     auth.getSession

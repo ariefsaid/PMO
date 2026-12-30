@@ -129,6 +129,11 @@ export function trackBulkImportFailed(module: string, failureClass: string, fail
   });
 }
 
+/** One warning per query key and page load: the shared client held back a read that kept repeating (#3314). */
+export function trackReadRepeatHeld(readName: string): void {
+  analyticsClient.capture('read_repeat_held', { read_name: readName });
+}
+
 export function trackEmptyStateSeen(stateId: string, role: string, module: string): void {
   analyticsClient.capture('empty_state_seen', { state_id: stateId, role, module });
 }

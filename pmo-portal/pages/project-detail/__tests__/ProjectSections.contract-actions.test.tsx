@@ -1,4 +1,5 @@
 import React from 'react';
+import { createRoot } from 'react-dom/client';
 import { render, screen } from '@testing-library/react';
 import { MemoryRouter } from 'react-router';
 import { afterEach, beforeAll, beforeEach, expect, it, vi } from 'vitest';
@@ -114,11 +115,19 @@ beforeEach(() => {
 
 it('offers a new claim while the independent contract tools are still loading', async () => {
   state.billingPending = true;
-  const view = render(<FinanceI18nTestProvider><MemoryRouter><ProjectSections project={project} area='contract' setArea={vi.fn()} isPipeline={false} header={<h1>Alpha</h1>} /></MemoryRouter></FinanceI18nTestProvider>);
+  // Drawn as the browser draws it. React's act() repeats a background draw without end while a part of it still waits (#3512).
+  const actEnvironment = globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean };
+  const before = actEnvironment.IS_REACT_ACT_ENVIRONMENT;
+  actEnvironment.IS_REACT_ACT_ENVIRONMENT = false;
+  const host = document.body.appendChild(document.createElement('div'));
+  const root = createRoot(host);
   try {
+    root.render(<FinanceI18nTestProvider><MemoryRouter><ProjectSections project={project} area='contract' setArea={vi.fn()} isPipeline={false} header={<h1>Alpha</h1>} /></MemoryRouter></FinanceI18nTestProvider>);
     expect(await screen.findByRole('button', { name: 'New claim' })).toBeVisible();
   } finally {
+    root.unmount();
+    host.remove();
     state.billingPending = false;
-    view.unmount();
+    actEnvironment.IS_REACT_ACT_ENVIRONMENT = before;
   }
 });

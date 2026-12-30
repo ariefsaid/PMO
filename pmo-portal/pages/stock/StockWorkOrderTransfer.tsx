@@ -18,6 +18,7 @@ import { parseRefusal } from '@/src/lib/refusals';
 import { Button } from '@/src/components/blocks/ActionButton';
 import { useToast } from '@/src/components/blocks/Toast';
 import { ListState } from '@/src/components/blocks/ListState';
+import { ReadState } from '@/src/components/blocks/ReadState';
 import { FileInput } from '@/src/components/blocks/FileInput';
 import { FormErrorStrip } from '@/src/components/blocks/form';
 import { useStockErrorText } from '@/src/components/stock/useStockErrorText';
@@ -46,7 +47,7 @@ const StockWorkOrderTransfer: React.FC = () => {
   const { toast } = useToast();
   const errorText = useStockErrorText();
   const refresh = useWoTransferRefresh();
-  const enabled = useOrgSwitch('stockWoTransfers').data === true;
+  const enabled = useOrgSwitch('stockWoTransfers');
   const settings = useTransferSettings();
   const orgId = useAuth().currentUser?.org_id ?? '';
   const { realRole, effectiveRole } = useEffectiveRole();
@@ -120,7 +121,8 @@ const StockWorkOrderTransfer: React.FC = () => {
                 : !line.quantity.trim() ? t('form.receiveBar.enterQuantity') : undefined).find(Boolean);
   const frame = (body: React.ReactNode, plain = false) => <ListPage hideHeader={plain} forceFrame={!plain} bodyClassName={plain ? undefined : 'p-3'} sectionNavigation={<StockTabs />}
     title={t('workOrderTransfer.title')} help={<p>{t('workOrderTransfer.intro')}</p>}>{body}</ListPage>;
-  if (!enabled) return frame(<ListState variant="empty" icon="folder" title={t('workOrderTransfer.off.title')} sub={t('workOrderTransfer.off.sub')} />);
+  if (enabled.data === undefined) return frame(<ReadState query={enabled} errorTitle={t('workOrderTransfer.settingError', 'The work-order transfer setting could not be loaded.')} loading={{ rows: 4 }}>{() => null}</ReadState>);
+  if (!enabled.data) return frame(<ListState variant="empty" icon="folder" title={t('workOrderTransfer.off.title')} sub={t('workOrderTransfer.off.sub')} />);
   if (realRole !== effectiveRole) return frame(<><ListState variant="empty" icon="folder" title={t('transfers.viewOnly')} /><FormBar submitLabel={t('workOrderTransfer.move')} cancelLabel={t('actions.cancel')} onCancel={cancelMove} onSubmit={() => {}} disabled reason={t('transfers.viewOnly')} /></>);
 
   const validate = (): boolean => {

@@ -4,6 +4,7 @@ import {
   buildDecisionQueueItems,
   compareDecisionQueueItems,
   formatWeekLabel,
+  groupDecisionQueuePage,
   paginateDecisionQueueItems,
   type DecisionQueueItem,
 } from './decisionQueueItems';
@@ -564,5 +565,22 @@ describe('#3863 — the invoice row names its work order and its author', () => 
     expect(build(entry(), { invoiceAuthorNames: new Map([['u1', null], ['u2', null]]) })[0]).toMatchObject({ requester: '—', projectName: 'Warehouse B' });
     expect(build(entry({ author_user_id: null, author_user_ids: [] }), both)[0].requester).toBe('—');
     expect(build(entry(), { invoiceAuthorNames: new Map([['u1', null], ['u2', 'Agus Pratama']]) })[0].requester).toBe('Agus Pratama');
+  });
+});
+
+describe('groupDecisionQueuePage', () => {
+  const make = (id: string, urgency: DecisionQueueItem['urgency'], own = false) => ({ key: id, urgency, own }) as DecisionQueueItem;
+  const all = [make('a', 'overdue'), make('b', 'overdue'), make('c', 'overdue'), make('d', 'today'), make('e', 'later'), make('mine', 'later', true)];
+  const shape = (from: number, to: number) => groupDecisionQueuePage(all.slice(from, to), all).map((g) => [g.urgency, g.items.map((i) => i.key).join(''), g.total, g.continued]);
+
+  it('cuts the list at each change of urgency, keeps the order and counts the whole list', () => {
+    expect(shape(0, 5)).toEqual([['overdue', 'abc', 3, false], ['today', 'd', 1, false], ['later', 'e', 1, false]]);
+  });
+  it('says when a page starts inside a group', () => {
+    expect(shape(2, 4)).toEqual([['overdue', 'c', 3, true], ['today', 'd', 1, false]]);
+    expect(shape(3, 5)[0]).toEqual(['today', 'd', 1, false]);
+  });
+  it('puts the person’s own claims after the groups, under no line and in no count', () => {
+    expect(shape(4, 6)).toEqual([['later', 'e', 1, false], [null, 'mine', 0, false]]);
   });
 });

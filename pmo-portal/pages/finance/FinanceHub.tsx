@@ -233,6 +233,7 @@ const FinanceHub: React.FC<{ noAccounting?: boolean; deferredAccounting?: React.
         position={finance.position} scope="all" canAct={canAct} isPending={attentionPending} isError={attentionError}
         onRetry={finance.retry} withLayout={(path) => path} orgCurrency={orgCurrency} showOverdueUnknownCount={false}
         projects={new Map((projects.data ?? []).map((project) => [project.id, project]))}
+        projectsRead={{ isPending: projects.isPending, isError: projects.isError, refetch: () => { void projects.refetch(); } }}
       />
       </CardPad>
     </Card>

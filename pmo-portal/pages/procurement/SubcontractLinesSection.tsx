@@ -13,6 +13,8 @@ import { StatusPill } from '@/src/components/blocks/StatusPill';
 import { ListState } from '@/src/components/blocks/ListState';
 import { DataTable, type Column } from '@/src/components/templates/table';
 import { usePermission } from '@/src/auth/usePermission';
+import { WithheldPrice } from '@/src/components/blocks/figures';
+import { useMaySeePrices } from '@/src/hooks/useHidePrices';
 import { useOrgToday } from '@/src/hooks/useOrgToday';
 import { classifyMutationError } from '@/src/lib/classifyMutationError';
 import { formatCurrency, formatDay, formatNumberExact } from '@/src/lib/format';
@@ -54,6 +56,7 @@ export const SubcontractLinesSection: React.FC<SubcontractLinesSectionProps> = (
   const permission = usePermission();
   const may: typeof permission = (...args) => !readOnly && permission(...args);
   const { toast } = useToast();
+  const maySeePrices = useMaySeePrices();
   const position = usePoPosition(poId);
   const issued = (position.data ?? []).length > 0;
   const draft = usePoDraftLines(poId, !position.isPending && !position.isError && !issued);
@@ -136,7 +139,8 @@ export const SubcontractLinesSection: React.FC<SubcontractLinesSectionProps> = (
         {t('subcontract.lines.title', 'Subcontract BoQ lines')}
       </CardHead>
       <CardPad className="flex flex-col gap-3">
-        {!issued && draft.isError ? (
+        {/* The database returns no priced line to this person, so an empty position does not mean that nothing is issued. */}
+        {!issued && !maySeePrices ? <WithheldPrice /> : !issued && draft.isError ? (
           <ListState variant="error" quiet title={t('subcontract.lines.draftLoadError', 'Draft BoQ lines could not be loaded.')} onRetry={() => void draft.refetch()} />
         ) : !issued && draft.isPending ? <ListState variant="loading" rows={2} /> : !issued ? (
           <div className="flex flex-col gap-2">

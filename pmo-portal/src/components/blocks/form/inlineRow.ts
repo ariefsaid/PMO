@@ -6,17 +6,20 @@ import type React from 'react';
  *
  * Enter in a text field saves the row and Esc cancels it. Enter never submits a page form around the row.
  * While `busy`, both keys do nothing, so a row is never saved twice.
+ * `pickerSaves`: for a row whose only field is a picker. Enter on that picker saves while its list is closed; Space and the arrow keys still open the list.
  */
 export function handleInlineRowKeys(
   event: React.KeyboardEvent<HTMLElement>,
-  { busy, onSave, onCancel }: { busy?: (row: string) => boolean; onSave: (row: string) => void; onCancel: (row: string) => void },
+  { busy, onSave, onCancel, pickerSaves = false }: { pickerSaves?: boolean; busy?: (row: string) => boolean; onSave: (row: string) => void; onCancel: (row: string) => void },
 ): void {
   if (event.key !== 'Enter' && event.key !== 'Escape') return;
   // A pop-up list or dialog opened from the row is outside it in the page, so its own Enter and Esc stay with it.
   const target = event.target as HTMLElement;
   const row = target.closest<HTMLElement>('[data-line-row]')?.dataset.lineRow;
   if (!row || event.nativeEvent.isComposing) return;
-  if (event.key === 'Enter' && target.tagName !== 'INPUT') return; // a button or a select keeps its own Enter
+  // A button, a select or an open list keeps its own Enter.
+  const closedPicker = pickerSaves && target.getAttribute('role') === 'combobox' && target.getAttribute('aria-expanded') !== 'true';
+  if (event.key === 'Enter' && target.tagName !== 'INPUT' && !closedPicker) return;
   event.preventDefault();
   // The same Esc must not also close a dialog that this cancel opens.
   if (event.key === 'Escape') event.stopPropagation();

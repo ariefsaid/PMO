@@ -14,11 +14,11 @@ test('Admin enables setup and unlocks work order import', async ({ page }) => {
     if (original === 'true') {
       await toggle.click();
       await page.getByRole('button', { name: 'Save changes' }).click();
-      await expect(page.getByRole('button', { name: 'Save changes' })).toHaveCount(0);
+      await expect(page.getByRole('button', { name: /^(Save changes|Saving…)$/ })).toHaveCount(0);
     }
     await toggle.click();
     await page.getByRole('button', { name: 'Save changes' }).click();
-    await expect(page.getByRole('button', { name: 'Save changes' })).toHaveCount(0);
+    await expect(page.getByRole('button', { name: /^(Save changes|Saving…)$/ })).toHaveCount(0);
     await page.reload();
     await expect(toggle).toHaveAttribute('aria-checked', 'true');
     await page.goto(`/projects/${project}/orders`);
@@ -30,7 +30,7 @@ test('Admin enables setup and unlocks work order import', async ({ page }) => {
     if (await toggle.getAttribute('aria-checked') !== original) {
       await toggle.click();
       await page.getByRole('button', { name: 'Save changes' }).click();
-      await expect(page.getByRole('button', { name: 'Save changes' })).toHaveCount(0);
+      await expect(page.getByRole('button', { name: /^(Save changes|Saving…)$/ })).toHaveCount(0);
     }
   }
 });

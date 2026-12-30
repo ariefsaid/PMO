@@ -22,7 +22,7 @@ export interface PaginationState {
   /** Hold controls while a server read is in flight. */
   disabled?: boolean;
   pageSizes?: number[];
-  /** The caller fixes the page size (a window, not a page): no size text, the position at the left, and arrows alone on a phone. */
+  /** The caller fixes the page size (a window, not a page): no size text and the position at the left. */
   fixedSize?: boolean;
   statusTestId?: string;
   /** Label a partial loaded total without implying the server has counted all rows. */
@@ -31,7 +31,7 @@ export interface PaginationState {
 
 /**
  * The shared table foot for a paged list (#843): "Showing 1 to 50 of 205" at the left, numbered pages with
- * Previous/Next at the right. The page itself is owned by the caller (the address), not by this control.
+ * Previous/Next at the right (arrows alone on a phone). The page itself is owned by the caller (the address), not by this control.
  */
 export const PaginationFooter: React.FC<{ pagination: PaginationState; total: number; shown: number; note?: React.ReactNode }> = ({ pagination, total, shown, note }) => {
   const { t } = useTranslation(['projects', 'ui']);
@@ -67,7 +67,7 @@ export const PaginationFooter: React.FC<{ pagination: PaginationState; total: nu
           <Button variant="ghost" size="sm" className={`${cell} ${page <= 1 ? dead : ''}`} disabled={pagination.disabled || page <= 1}
             aria-label={t('pagination.previousAria', 'Previous page')} onClick={() => onPageChange(page - 1)}>
             <Icon name="chev" aria-hidden className="size-3.5 rotate-180" />
-            <span className={fixedSize ? 'max-sm:hidden' : undefined}>{t('pagination.previous', 'Previous')}</span>
+            <span className="max-sm:hidden">{t('pagination.previous', 'Previous')}</span>
           </Button>
           {pageWindow(page, pageCount, wide ? 1 : 0).map((p, i) => p === 'gap'
             ? <span key={`gap-${i}`} aria-hidden="true" className="px-1 text-muted-foreground">…</span>
@@ -80,7 +80,7 @@ export const PaginationFooter: React.FC<{ pagination: PaginationState; total: nu
             ))}
           <Button variant="ghost" size="sm" className={`${cell} ${page >= pageCount ? dead : ''}`} disabled={pagination.disabled || page >= pageCount}
             aria-label={t('pagination.nextAria', 'Next page')} onClick={() => onPageChange(page + 1)}>
-            <span className={fixedSize ? 'max-sm:hidden' : undefined}>{t('pagination.next', 'Next')}</span>
+            <span className="max-sm:hidden">{t('pagination.next', 'Next')}</span>
             <Icon name="chev" aria-hidden className="size-3.5" />
           </Button>
         </nav>

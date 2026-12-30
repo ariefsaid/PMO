@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useLayoutEffect, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Button } from '@/src/components/blocks/ActionButton';
 import type { OrderedDraft } from './useOrderedDraft';
@@ -29,6 +29,30 @@ export function OrderedListEditor<Item extends { key: number }>({
 }: Props<Item>) {
   const { t } = useTranslation();
   const items = draft.items ?? [];
+  const list = useRef<HTMLOListElement>(null);
+  const addButton = useRef<HTMLButtonElement>(null);
+  /** The row that holds the focus; cleared when the focus moves out of the list. */
+  const focusedKey = useRef<number | null>(null);
+  const shownKeys = useRef<number[]>([]);
+  const keys = items.map((item) => item.key);
+  const keyList = keys.join();
+  // The control that was pressed can go away: a removed row takes its own button with it, and Add turns off at the limit.
+  // The focus then stays in the list instead of falling back to the top of the page (#3546).
+  useLayoutEffect(() => {
+    const before = shownKeys.current;
+    shownKeys.current = keys;
+    const rows = list.current?.children;
+    if (!rows) return;
+    const removedAt = focusedKey.current === null || keys.includes(focusedKey.current) ? -1 : before.indexOf(focusedKey.current);
+    if (removedAt >= 0) {
+      focusedKey.current = null;
+      if (keys.length !== before.length - 1) return; // reloaded or reset, not a removal
+      const buttons = rows[Math.min(removedAt, keys.length - 1)]?.querySelectorAll<HTMLElement>('button:not(:disabled)');
+      (buttons?.[buttons.length - 1] ?? addButton.current)?.focus();
+    } else if (draft.full && before.length > 0 && keys.length === before.length + 1 && [addButton.current, document.body].includes(document.activeElement as HTMLButtonElement)) {
+      rows[rows.length - 1]?.querySelector<HTMLElement>('input:not(:disabled)')?.focus();
+    }
+  }, [keyList]); // eslint-disable-line react-hooks/exhaustive-deps -- only a change of the rows moves the focus
   return (
     <fieldset disabled={busy} className={className}>
       {draft.changed && <div role="status">
@@ -38,11 +62,13 @@ export function OrderedListEditor<Item extends { key: number }>({
       {errors}
       {unavailable ?? <>
         {items.length === 0 && empty}
-        <ol className="space-y-3">
+        <ol ref={list} className="space-y-3"
+          onFocus={(e) => { focusedKey.current = keys[Array.from(e.currentTarget.children).findIndex((row) => row.contains(e.target))] ?? null; }}
+          onBlur={(e) => { if (e.relatedTarget) focusedKey.current = null; }}>
           {items.map((item, index) => <React.Fragment key={item.key}>{renderItem(item, index, items.length)}</React.Fragment>)}
         </ol>
         {readOnlyNote ?? <div className="flex flex-wrap items-center gap-3">
-          <Button type="button" variant="outline" disabled={draft.full} onClick={onAdd}>{addLabel}</Button>
+          <Button ref={addButton} type="button" variant="outline" disabled={draft.full} onClick={onAdd}>{addLabel}</Button>
           {actions}
         </div>}
       </>}

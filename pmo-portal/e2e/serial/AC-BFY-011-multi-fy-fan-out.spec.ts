@@ -32,7 +32,7 @@ import {
   MATERIALS_ACCOUNT,
   ORG_ID,
   accountAmount,
-  activateSelectedVersion,
+  activateDraftVersion,
   budgetIdentityFor,
   cleanupBud,
   listLiveErpBudgets,
@@ -42,7 +42,6 @@ import {
   readErpBudget,
   seedBud,
   seedDraftVersion,
-  selectVersion,
   twoAdjacentFiscalYears,
 } from './_budHelpers';
 
@@ -87,8 +86,7 @@ test.describe('AC-BFY-011: a two-year project finally reaches the ledger — as 
       // ── The user's journey: the same three clicks as a single-year budget. ──
       await login(page, ACTIVATOR_EMAIL);
       await openBudgetTab(page, seeded.projectId);
-      await selectVersion(page, versionName);
-      await activateSelectedVersion(page);
+      await activateDraftVersion(page, { version: 1, name: versionName });
 
       // ── THE GOAL ORACLE: the client's ERP. ──
       const budgets = await listLiveErpBudgets(seeded.erpProject);

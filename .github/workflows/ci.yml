@@ -466,6 +466,15 @@ jobs:
         id: deps
         working-directory: pmo-portal
         run: npm ci
+      # #2963: a PR to dev names the tickets it finishes, or says "Closes none" (docs/ci-push-rules.md).
+      # The script passes a bot's PR, and reads the live text, so a corrected text passes on a re-run.
+      - name: Pull request names its tickets
+        if: ${{ !cancelled() && github.event_name == 'pull_request' && github.base_ref == 'dev' }}
+        working-directory: .
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+        run: node scripts/check-pr-tickets.mjs "$PR_NUMBER"
       # All repository script tests are CI-owned. The database-backed statements
       # proofs run in pgtap after Supabase starts; every other script test runs here.
       # EVERY repo guard (package.json `check:guards` — the same list `npm run verify` runs locally,

@@ -4,6 +4,7 @@
  * (FR-WDT-010..014); nothing here re-sums. The projection is a run-rate of the ACTUAL, never a target (OD-SCOPE-7).
  * Amounts travel as exact decimal strings (see `twoDecimals`).
  */
+import { addDays, shiftMonth } from '@/src/lib/reports/months';
 import { twoDecimals } from '@/src/lib/revenuePlan';
 
 export interface DailyTargetDay {
@@ -112,17 +113,6 @@ export function visibleDays(days: DailyTargetDay[]): DailyTargetDay[] {
   return days.filter((d) => d.working || d.hasTarget || d.listed || d.pendingReports > 0 || !/^0+\.00$/.test(d.actual));
 }
 
-/** The first of the month `by` months from a month (or any ISO date). */
-export function shiftMonth(iso: string, by: number): string {
-  const d = new Date(Date.UTC(Number(iso.slice(0, 4)), Number(iso.slice(5, 7)) - 1 + by, 1));
-  return `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, '0')}-01`;
-}
-
-/** The last day of a month as ISO. */
-export function monthEndOf(iso: string): string {
-  return new Date(Date.UTC(Number(iso.slice(0, 4)), Number(iso.slice(5, 7)), 0)).toISOString().slice(0, 10);
-}
-
 /**
  * The as-of date to ask for when browsing to `month`, given the first-of-month of the organisation's current month:
  * a past month is read whole (its last day), a future month from its first day, the current month as of today (null =
@@ -130,5 +120,5 @@ export function monthEndOf(iso: string): string {
  */
 export function asOfForMonth(month: string, currentMonth: string): string | null {
   if (month === currentMonth) return null;
-  return month < currentMonth ? monthEndOf(month) : month;
+  return month < currentMonth ? addDays(shiftMonth(month, 1), -1) : month;
 }

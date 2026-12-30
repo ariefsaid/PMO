@@ -136,6 +136,8 @@ export function useBudgetVersionActions({ projectId, versions, draftVersion, can
           // BU-1: the new Draft is the version in view, as after "Clone to revise".
           setSelectedVersionId(created.id);
           setBudgetView('actual');
+          // #2426: the person types the amounts next, so the editor opens by itself.
+          setDraftEditorOpen(true);
           setShowNewVersionForm(false);
           setNewVersionName('');
           setPendingConfirm(null);

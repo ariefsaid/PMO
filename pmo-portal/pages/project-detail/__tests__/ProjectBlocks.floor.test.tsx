@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { screen } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router';
 import { renderWithQueryClient } from '@/test/renderWithQueryClient';
@@ -145,6 +145,35 @@ describe('ProjectBlocks floor', () => {
 
     await userEvent.click(screen.getByRole('link', { name: 'Open timeline' }));
     expect(screen.getByTestId('dest')).toHaveTextContent('/projects/p1/tasks?view=timeline');
+  });
+
+  it('#3592: an address that names a phase gives that phase the focus, and Done returns it to Update phases', async () => {
+    const phase = (id: string, name: string) => ({ id, project_id: 'p1', name, sort_order: 0, target_date: '2026-10-14', weight: 1, input_pct: null, task_count: 2, calculated_pct: 40, effective_pct: 40 });
+    milestoneBox.data = [phase('m1', 'Design'), phase('m2', 'Handover')];
+    renderWithQueryClient(<ToastProvider><MemoryRouter initialEntries={['/projects/p1?open=m2']}><DeliveryBlock projectId="p1" /></MemoryRouter></ToastProvider>);
+    await waitFor(() => expect(screen.getByRole('row', { name: /Handover/ })).toHaveFocus());
+    await userEvent.click(screen.getByRole('button', { name: 'Update phases' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Done' }));
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Update phases' })).toHaveFocus());
+  });
+
+  it.each(['Cancel', 'Save'])('#3592: %s in the phase form returns the focus to the button that opened it', async (action) => {
+    milestoneBox.data = [{ id: 'm1', project_id: 'p1', name: 'Design', sort_order: 0, target_date: '2026-10-14', weight: 1, input_pct: null, task_count: 2, calculated_pct: 40, effective_pct: 40 }];
+    milestoneMutations.update.mutateAsync.mockResolvedValue(undefined);
+    const original = window.matchMedia;
+    window.matchMedia = ((q: string) => ({ matches: q.includes('max-width'), media: q, addEventListener: () => {}, removeEventListener: () => {} })) as unknown as typeof window.matchMedia;
+    try {
+      renderWithQueryClient(<ToastProvider><MemoryRouter><DeliveryBlock projectId="p1" /></MemoryRouter></ToastProvider>);
+      await userEvent.click(screen.getByRole('button', { name: 'Update phases' }));
+      await userEvent.click(screen.getByRole('button', { name: 'Edit progress for Design' }));
+      const form = await screen.findByRole('dialog');
+      await userEvent.type(within(form).getByLabelText(/Phase name/), ' 2');
+      await userEvent.click(within(form).getByRole('button', { name: new RegExp(`^${action}`) }));
+      const discard = screen.queryByRole('button', { name: /^Discard/ });
+      if (discard) await userEvent.click(discard);
+      await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+      await waitFor(() => expect(screen.getByRole('button', { name: 'Edit progress for Design' })).toHaveFocus());
+    } finally { window.matchMedia = original; }
   });
 
   it('floor: Update phases opens the phase planner and Done returns to the read view', async () => {

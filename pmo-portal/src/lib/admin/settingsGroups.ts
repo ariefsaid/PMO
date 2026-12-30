@@ -1,5 +1,5 @@
 import type { TFunction } from 'i18next';
-import type { AdministrationSection } from './sectionLabels';
+import type { AdministrationSection } from '@/src/components/shell/navRegistry';
 
 /** The setting groups on the two long setup pages, by job (#1126). The side navigation links to each one. */
 export type SettingsGroupId =

@@ -98,7 +98,7 @@ const StockMovementForm: React.FC<{ aboveLines?: React.ReactNode }> = ({ aboveLi
   const notify = useStockFailureNotice();
   const today = useFxOrgDay(true).day; // org-timezone today: the server refuses a later date (stock_assert_dates)
   const { create } = useStockDocumentMutations();
-  const twoStep = useIsTwoStep(); // #2690: a two-step organisation sends a transfer instead of posting it
+  const twoStep = useIsTwoStep(kindParam === 'transfer'); // #2690: a two-step organisation sends a transfer instead of posting it
 
   const warehouses = useStockWarehouses(false);
   const everyWarehouse = useStockWarehouses(true); // the same read, archived kept: material may have been issued from one since archived

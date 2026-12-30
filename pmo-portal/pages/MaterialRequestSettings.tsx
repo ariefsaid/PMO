@@ -4,7 +4,7 @@ import { SettingsChangedMark } from '@/src/components/admin/SettingsChangedMark'
 import React, { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Checkbox } from '@/src/components/blocks/Checkbox';
-import { Combobox, DateField, SelectField, TextField, personOption } from '@/src/components/blocks/fields';
+import { Combobox, DateField, SelectField, TextField, personOption, TimeField } from '@/src/components/blocks/fields';
 import { Button } from '@/src/components/blocks/ActionButton';
 import { useToast } from '@/src/components/blocks/Toast';
 import { ListState } from '@/src/components/blocks/ListState';
@@ -144,7 +144,7 @@ const CutoffEditor: React.FC = () => {
         {error && <FormErrorStrip>{error}</FormErrorStrip>}
       </>}>
       {!cutoff.isError && <SettingRow label={t('settings.cutoffTime', 'Time')}>
-        <TextField label={t('settings.cutoffTime', 'Time')} hideLabel type="time" value={shown} onChange={setValue} />
+        <TimeField label={t('settings.cutoffTime', 'Time')} hideLabel value={shown} onChange={setValue} />
         <SettingsChangedMark changed={pageSave && changed} />
         {!pageSave && <Button variant="primary" disabled={value === null} loading={m.setCutoff.isPending} onClick={() => { void save().catch(() => undefined); }}>{t('settings.saveCutoff', 'Save cut-off')}</Button>}
       </SettingRow>}

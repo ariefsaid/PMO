@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { useAuth } from '@/src/auth/useAuth';
 import { useEffectiveRole } from '@/src/auth/impersonation';
 import { useBuiltInRoleKey } from '@/src/auth/usePermission';
+import { APPROVER_ROLES } from '@/src/auth/policy';
 import { useExpenseClaimLines, type ExpenseClaimAwaiting } from '@/src/hooks/useExpenseClaims';
 import { useExpenseReceipts } from '@/src/hooks/useExpenseReceipts';
 import { availableExpenseActions } from '@/src/lib/expenses/expenseRules';
@@ -40,7 +41,7 @@ export const ExpenseQueuePreview: React.FC<{ row: ExpenseClaimAwaiting; onDecide
         onRetry={() => { void lines.refetch(); void list.refetch(); }} />
       <DecisionBar><span role="status" className="text-control text-muted-foreground">{t('approvalRow.evidenceNotLoaded', 'Evidence has not loaded. Reload it before you decide.')}</span></DecisionBar>
     </>}
-    {own && realRole && ['Admin', 'Executive', 'Finance', 'Project Manager'].includes(realRole) && builtInRoleKey !== 'billing_officer' ? (
+    {own && realRole && APPROVER_ROLES.includes(realRole) && builtInRoleKey !== 'billing_officer' ? (
       <DecisionBar><div className="flex w-full flex-wrap items-center justify-end gap-x-4 gap-y-2">
         <span className="text-control text-muted-foreground">{t('approvalInbox:ownRequestRule', 'Approving your own request is not allowed.')}</span>
         <div className="flex gap-2"><Button variant="outline" disabled>{t('common:expenses.actions.reject', 'Reject')}</Button><Button variant="primary" disabled>{t('common:expenses.actions.approve', 'Approve')}</Button></div>

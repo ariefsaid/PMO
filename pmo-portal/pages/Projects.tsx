@@ -194,7 +194,7 @@ const Projects: React.FC = () => {
   };
 
   // The table keeps its drawn cells only while it gets the same columns and rows, so both stay the same until their data changes (#3785).
-  const { tableColumns, actualHiddenReason, absenceNote, contractBasisNote, sharedManager, mobileCardTitle, mobileCardDetails } = useMemo(() => projectTableColumns({
+  const { tableColumns, actualHiddenReason, absenceNote, contractBasisNote, sharedManager, cardLines } = useMemo(() => projectTableColumns({
     filtered: displayFiltered, availability, healthPending, deliverySummary, deliveryPending, deliveryError, projectMoney, moneyPending,
     moneyError, canViewMoney, viewerId, isAtRiskActual: displayIsAtRiskActual, isOverBudget, lateDays, onOpen: openFromCell, onPrefetch: prefetchProject, t,
   }), [displayFiltered, availability, healthPending, deliverySummary, deliveryPending, deliveryError, projectMoney, moneyPending, moneyError,
@@ -434,8 +434,7 @@ const Projects: React.FC = () => {
             onSortChange={setSort}
             engine="grid"
             compactRows
-            mobileCardTitle={mobileCardTitle}
-            mobileCardDetails={mobileCardDetails}
+            cardLines={cardLines}
             cardBelow={900}
             rowKey={(p) => p.id}
             rowTarget={(p) => p.id}

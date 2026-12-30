@@ -150,6 +150,21 @@ describe('Document types screen (#2614)', () => {
     expect(h.update).toHaveBeenCalledWith({ id: 't1', input: { name: 'Site pass', notify_roles: ['Admin'], notify_person: false } });
   });
 
+  it.each([
+    [false, 'duplicate key value violates unique constraint "document_types_name_live"', 'A document type with that name already exists'],
+    [false, 'renamed', 'A document type with that name already exists'],
+    [true, 'renamed', 'Jenis dokumen dengan nama itu sudah ada'],
+  ])('#2984 a name already in use says so at the field, whatever the index is called (Bahasa: %s, %s)', async (bahasa, message, sentence) => {
+    const user = userEvent.setup();
+    h.create.mockRejectedValue(Object.assign(new Error(message), { code: '23505' }));
+    renderIt(bahasa);
+    await user.click(screen.getByRole('button', { name: bahasa ? 'Tambah jenis dokumen' : 'Add document type' }));
+    const dialog = within(screen.getByRole('dialog'));
+    await user.type(dialog.getByLabelText(bahasa ? /^Nama/ : /^Name/), 'Safety passport');
+    await user.click(dialog.getByRole('button', { name: bahasa ? 'Simpan jenis dokumen' : 'Save document type' }));
+    expect(await dialog.findByText(sentence)).toBeInTheDocument();
+  });
+
   it('archives after confirming', async () => {
     const user = userEvent.setup();
     renderIt();

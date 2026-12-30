@@ -46,6 +46,12 @@ accounting system.
   some of that cost sits on an account that is not linked to a budget category, because it will not
   then appear in project actuals.
 - Ending a rule leaves the past alone: only cost posted after today stops being attributed.
+- Changing the split of a saved rule also changes past months, back to the date the rule applies from.
+  The form says so before you save. To change only future cost, keep the split, end the rule and add a
+  new rule that starts the day after.
+- When the account tree in your accounting system changes, two rules with an equal score can start to
+  match the same account. The list then marks both rules under **Match**, with both rule names and the
+  account.
 
 ## Common errors and what to do
 
@@ -56,6 +62,8 @@ accounting system.
 - **"Pick a project for every line."** — a percentage row has no project.
 - **"This rule overlaps another rule"** — another rule with equal specificity covers the same cost.
   Narrow one of them by cost centre or party, or change the dates.
+- **"… match the same account … with an equal score."** — only one of the two rules applies to that
+  account. Narrow one of them by cost centre or party, or change the dates.
 - **"This rule has changed since you opened it"** — someone saved a newer version. The list reloads;
   reopen the rule to edit the latest version.
 - **"Cannot be earlier than the day before the start date."** — the end date is before the start.
@@ -121,6 +129,13 @@ Peran lain yang dapat membuka **Administrasi** membaca daftarnya.
   karena biaya itu tidak akan muncul di aktual proyek.
 - Mengakhiri aturan tidak mengubah masa lalu: hanya biaya yang diposting setelah hari ini yang berhenti
   dialokasikan.
+- Mengubah pembagian aturan yang sudah disimpan juga mengubah bulan-bulan yang sudah lewat, sejak
+  tanggal mulai berlakunya aturan. Formulir mengatakannya sebelum Anda menyimpan. Untuk mengubah biaya
+  mendatang saja, biarkan pembagiannya, akhiri aturan itu, lalu tambah aturan baru yang mulai sehari
+  setelahnya.
+- Bila pohon akun di sistem akuntansi Anda berubah, dua aturan dengan skor yang sama bisa mulai cocok
+  dengan akun yang sama. Daftar lalu menandai kedua aturan di **Kecocokan**, dengan kedua nama aturan
+  dan akunnya.
 
 ## Kesalahan umum dan cara mengatasinya
 
@@ -132,6 +147,9 @@ Peran lain yang dapat membuka **Administrasi** membaca daftarnya.
 - **"Pilih proyek untuk setiap baris."** — ada baris persentase tanpa proyek.
 - **"Aturan ini tumpang tindih dengan aturan lain"** — aturan lain dengan kekhususan yang sama
   mencakup biaya yang sama. Persempit salah satunya menurut pusat biaya atau pihak, atau ubah
+  tanggalnya.
+- **"… cocok dengan akun yang sama … dengan skor yang sama."** — hanya salah satu dari kedua aturan itu
+  yang berlaku untuk akun tersebut. Persempit salah satunya menurut pusat biaya atau pihak, atau ubah
   tanggalnya.
 - **"Aturan ini telah berubah sejak Anda membukanya"** — seseorang menyimpan versi yang lebih baru. Daftar
   dimuat ulang; buka lagi aturannya untuk mengubah versi terbaru.

@@ -5,6 +5,7 @@ export type PreviewResult =
   | { mode: 'image'; url: string }
   | { mode: 'pdf'; url: string }
   | { mode: 'embed'; url: string; provider: 'microsoft' | 'office-online' }
+  | { mode: 'text'; text: string }
   | { mode: 'unsupported' };
 
 export type PreviewFailureKind =
@@ -14,6 +15,7 @@ export type PreviewFailureKind =
   | 'consent_needed'
   | 'not_found'
   | 'unsupported'
+  | 'too_large'
   | 'rate_limited'
   | 'unavailable'
   | 'no_file'

@@ -9,6 +9,8 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import React from 'react';
 import { ImpersonationProvider } from '@/src/auth/impersonation';
 import { ToastProvider } from '@/src/components/blocks/Toast';
+import type { MyTasksPageInput } from '@/src/lib/db/tasks';
+import { mockMyTasksPage } from '@/pages/__tests__/myTasksPage';
 
 vi.mock('@/src/auth/useAuth', () => ({
   useAuth: () => ({ currentUser: { id: 'u-self', org_id: 'org-1' }, role: 'Engineer' }),
@@ -16,7 +18,7 @@ vi.mock('@/src/auth/useAuth', () => ({
 
 const h = vi.hoisted(() => ({ tasks: { data: [] as Array<Record<string, unknown>>, isPending: false, isError: false, refetch: vi.fn() } }));
 vi.mock('@/src/hooks/useMyTasks', () => ({
-  useMyTasks: () => h.tasks,
+  useMyTasksPage: (input: MyTasksPageInput) => mockMyTasksPage(h.tasks, input),
   useMyTaskMutations: () => ({ updateStatus: { mutate: vi.fn(), isPending: false } }),
 }));
 vi.mock('@/src/hooks/useTaskLinkedRecords', () => ({ useTaskLinkedRecords: () => ({ data: undefined }) }));

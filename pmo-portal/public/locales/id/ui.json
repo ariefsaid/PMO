@@ -14,6 +14,21 @@
     "workItem": "item pekerjaan",
     "workOrder": "SPK"
   },
+  "timeField": {
+    "open": "Buka jam",
+    "panel": "Jam",
+    "hour": "Jam",
+    "minute": "Menit",
+    "invalid": "Masukkan waktu seperti {{time}}"
+  },
+  "monthField": {
+    "panel": "Bulan",
+    "previousYear": "Tahun sebelumnya",
+    "nextYear": "Tahun berikutnya",
+    "invalid": "Masukkan bulan seperti {{month}}",
+    "beforeMin": "Pilih {{month}} atau bulan setelahnya",
+    "afterMax": "Pilih {{month}} atau bulan sebelumnya"
+  },
   "back": "Kembali",
   "filters": "Filter",
   "tabs": {
@@ -97,7 +112,7 @@
     "trail": "Jejak catatan",
     "back": "Kembali",
     "overview": "Ikhtisar",
-    "openFullPage": "Buka halaman penuh",
+    "openFullPage": "Buka halaman lengkap",
     "updated": "Diperbarui {{when}}"
   },
   "recordHeader": {

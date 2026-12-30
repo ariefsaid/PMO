@@ -105,6 +105,12 @@ describe('PERF-3182 the approvals inbox headers', () => {
     const rows = await dal.listMaterialRequestHeaders(Array.from({ length: 150 }, (_, i) => `id-${i}`));
     expect(rows.map((r) => r.id)).toEqual(['a', 'a']);
   });
+  it('#3568 carries the approval steps in the same request, so the queue can name the next one', async () => {
+    h.result.value = { data: [{ ...header('a'), steps: [{ round: 1, position: 2, role: 'Finance', job_role: 'finance_manager', label: 'Billable change', status: 'waiting' }] }], error: null };
+    const [row] = await dal.listMaterialRequestHeaders(['a']);
+    expect(row.steps).toEqual([{ round: 1, position: 2, role: 'Finance', jobRole: 'finance_manager', label: 'Billable change', status: 'waiting' }]);
+    expect(String((h.calls.select as unknown[]).at(-1))).toContain('steps:material_request_steps!material_request_steps_request_id_fkey(round, position, role, job_role, label, status)');
+  });
   it('fails when any chunk fails, never returning a partial list', async () => {
     h.result.value = { data: null, error: { message: 'boom', code: '500' } };
     await expect(dal.listMaterialRequestHeaders(Array.from({ length: 150 }, (_, i) => `id-${i}`))).rejects.toBeTruthy();
@@ -301,6 +307,10 @@ describe('AC-MRQ-003 refusal keys', () => {
     await expect(dal.getLinePlans('wo1', ['i1', 'i2'])).resolves.toEqual([
       { itemId: 'i1', planQty: 1, priorQty: 0, planSource: null }, { itemId: 'i2', planQty: 1, priorQty: 0, planSource: null },
     ]);
+  });
+  it('#2984 the whole code decides: a longer code is not read as the shorter one, and the wording does not matter', () => {
+    expect(dal.materialRequestRefusal(new Error('MRQ_INVALID_LATER: x'))).toBe('unknown');
+    expect(dal.materialRequestRefusal(new Error('MRQ_CUTOFF: any other wording'))).toBe('cutoff');
   });
   it('a non-error value is unknown, not a crash', () => {
     expect(dal.materialRequestRefusal(null)).toBe('unknown');

@@ -141,3 +141,12 @@ test('UI briefs consolidate proof at source and reserve timing for the candidate
     for(const term of ['scan every use','one browser journey per role job','one comparison per screen type','release candidate']) assert.ok(out.includes(term),term);
   }
 });
+
+test('#3333 a screen report that names a skill as not run goes back', () => {
+  const report = (line) => `Proof: npx vitest run a.test.ts\nUX-Evidence: /tmp/e.json\n${line}\n`;
+  assert.equal(reportRoute(report('Skills not run: taste, impeccable'), { ui: true }).refuse, 'a required skill was not run');
+  assert.equal(reportRoute(report('- **Skill not run:** taste'), { shared: true }).refuse, 'a required skill was not run');
+  assert.equal(reportRoute(report('Skills not run: none'), { ui: true }).refuse, undefined);
+  assert.equal(reportRoute(report('Skills not run:\nAll tests pass'), { ui: true }).refuse, undefined);
+  assert.equal(reportRoute(report('Skills not run: taste')).refuse, undefined);
+});

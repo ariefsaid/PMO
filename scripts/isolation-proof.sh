@@ -2,6 +2,8 @@
 # Standing cross-org isolation proof (#612): throwaway tenants on the LOCAL / CI stack, then
 # scripts/isolation-probe.sh twice — read mode, and write mode (PROBE_A_DISPOSABLE=1) — failing on any leak,
 # probe error, a crashed probe, or a write probe that was skipped for lack of a disposable tenant A.
+# Then three more kinds (#2383), each with its own floor: the database functions (isolation-functions.sql), the files in
+# every storage bucket and the server functions (isolation-access-probe.mjs). It serves the functions for the run.
 #   scripts/with-db-lock.sh scripts/isolation-proof.sh        # run (needs the local stack up)
 #   scripts/isolation-proof.sh --self-test                    # prove the verdict logic can fail
 # Never aimed at a hosted project: it refuses any API or database host that is not this machine.
@@ -19,6 +21,12 @@ B_ORG=a6120000-0000-4000-8000-00000000000b
 # Write mode also tries one insert and one delete on every organisation-scoped table (#2383): 404 of each, counted in the
 # checks and held to their own floor. Read mode defers them all to write mode.
 SKIPS_READ=86 SKIPS_WRITE=0 MIN_CHECKS_READ=1228 MIN_CHECKS_WRITE=2485 MIN_INSERTS_WRITE=404 MIN_DELETES_WRITE=404
+# The kinds of #2383. Files: six actions in each of 19 buckets. Server functions: one check for each call in
+# isolation-server-calls.json. Database functions: the ones called, and the ones whose answer the sweep judged. The
+# sweep reads its list from the catalog, so these two floors leave room for functions that a migration removes.
+MIN_FILES=114 MIN_SERVER=38 MIN_FUNCTIONS=1200 MIN_FUNCTIONS_JUDGED=1040
+# Fixed ports, because the functions run in a container: the stand-in model answers on the first, nothing on the second.
+MODEL_PORT=54399 LEDGER_ORIGIN=http://host.docker.internal:9
 
 # judge <read|write> <probe exit code> <probe output file>: print the counts, return 0 only for a clean run.
 judge(){
@@ -41,6 +49,29 @@ judge(){
   fi
   [ "$bad" = 0 ]
 }
+
+# judge_line <label> <exit code> <log> <summary pattern> <name=min|name=max:N ...>: one number of the pattern for each
+# name. Prints the counts, returns 0 only when the run ended well and every count is inside its bound.
+judge_line(){
+  local label=$1 rc=$2 log=$3 pattern=$4 line bound name want got bad=0 i=0 counts=''; shift 4
+  line=$(grep -E "^$pattern\$" "$log" | tail -1)
+  [ -n "$line" ] || { echo "isolation-proof[$label]: no summary (rc=$rc): crashed or refused to run" >&2; return 1; }
+  for bound in "$@"; do
+    i=$((i+1)); name=${bound%%=*} want=${bound#*=}
+    got=$(sed -E "s/^$pattern\$/\\$i/" <<< "$line"); counts+=" $name=$got"
+    case "$want" in
+      max:*) [ "$got" -le "${want#max:}" ] || { echo "  FAIL: $label: $got $name, above ${want#max:}" >&2; bad=1; } ;;
+      *) [ "$got" -ge "$want" ] || { echo "  FAIL: $label: $got $name, below the floor of $want" >&2; bad=1; } ;;
+    esac
+  done
+  echo "isolation-proof[$label]:$counts (rc=$rc)"
+  [ "$rc" = 0 ] || { echo "  FAIL: $label: exit code $rc" >&2; bad=1; }
+  [ "$bad" = 0 ]
+}
+judge_functions(){ judge_line functions "$1" "$2" '=== functions called: ([0-9]+)  judged: ([0-9]+)  pending: ([0-9]+)  faults: ([0-9]+)  unlisted: ([0-9]+)' \
+  called=$MIN_FUNCTIONS judged=$MIN_FUNCTIONS_JUDGED pending=0 faults=max:0 unlisted=max:0; }
+judge_access(){ judge_line access "$1" "$2" '=== file checks: ([0-9]+)  buckets: ([0-9]+)  server checks: ([0-9]+)  leaks: ([0-9]+)  probe_errors: ([0-9]+)' \
+  files=$MIN_FILES buckets=1 server=$MIN_SERVER leaks=max:0 probe_errors=max:0; }
 
 # Every update, insert and delete deferred by the paired read run must have an actual denial in the write run.
 paired_writes(){
@@ -84,6 +115,17 @@ self_test(){
   printf 'curl: (7) refused\n' > "$d/none"; judge read 2 "$d/none" >/dev/null 2>&1 && { echo 'self-test FAIL: crashed probe passed' >&2; fails=1; }
   printf '=== checks: 40  leaks: 0  probe_errors: 0  skipped: 0\n' > "$d/uncounted"
   judge write 0 "$d/uncounted" >/dev/null 2>&1 && { echo 'self-test FAIL: a result line without insert and delete counts passed' >&2; fails=1; }
+  MIN_FILES=12 MIN_SERVER=3 MIN_FUNCTIONS=9 MIN_FUNCTIONS_JUDGED=7
+  k(){ # k <pass|fail> <functions|access> <exit code> <summary line>
+    printf '%s\n' "$4" > "$d/kind"; "judge_$2" "$3" "$d/kind" >/dev/null 2>&1; local got=$?
+    if { [ "$1" = pass ] && [ $got != 0 ]; } || { [ "$1" = fail ] && [ $got = 0 ]; }; then echo "self-test FAIL: $2 rc=$3 '$4' expected $1" >&2; fails=1; fi
+  }
+  fn(){ printf '=== functions called: %s  judged: %s  pending: %s  faults: %s  unlisted: %s' "$@"; }
+  ac(){ printf '=== file checks: %s  buckets: %s  server checks: %s  leaks: %s  probe_errors: %s' "$@"; }
+  k pass functions 0 "$(fn 9 7 2 0 0)"; k fail functions 0 "$(fn 8 7 1 0 0)"; k fail functions 0 "$(fn 9 6 3 0 0)"   # fewer called or judged
+  k fail functions 0 "$(fn 9 7 1 1 0)"; k fail functions 0 "$(fn 9 7 2 0 1)"; k fail functions 3 "$(fn 9 7 2 0 0)"; k fail functions 0 ''
+  k pass access 0 "$(ac 12 2 3 0 0)"; k fail access 0 "$(ac 11 2 3 0 0)"; k fail access 0 "$(ac 12 2 2 0 0)"         # fewer files or server functions
+  k fail access 0 "$(ac 12 2 3 1 0)"; k fail access 0 "$(ac 12 2 3 0 1)"; k fail access 1 "$(ac 12 2 3 0 0)"; k fail access 0 ''
   local kind
   for kind in update insert delete; do
     printf '  N/A  sample %s — paired write run\n' "$kind" > "$d/paired-read"
@@ -102,26 +144,34 @@ self_test(){
   lo pass db postgresql://postgres:postgres@127.0.0.1:54322/postgres;  lo pass db 'postgres://u@[::1]:54322/postgres'
   lo fail db postgresql://postgres:pw@db.example.supabase.co:5432/postgres;  lo fail db 'postgresql://postgres@127.0.0.1:54322/postgres?host=other.example'
   lo fail db postgresql://127.0.0.1:x@other.example:5432/postgres;  lo fail db ''
-  [ "$fails" = 0 ] && echo "isolation-proof self-test: ok (verdicts redden on leak, error, crash, shrunk probe, check, insert or delete below its floor, skip above the ceiling, skipped write probes; host guard refuses non-loopback)"
+  [ "$fails" = 0 ] && echo "isolation-proof self-test: ok (verdicts redden on leak, error, crash, shrunk probe, check, insert or delete below its floor, skip above the ceiling, skipped write probes, and on each count of the files, the server functions and the database functions; host guard refuses non-loopback)"
   return $fails
 }
 
-[ "${1:-}" != --self-test ] || { self_test; exit $?; }
+[ "${1:-}" != --self-test ] || { self_test && node "$SCRIPT_DIR/isolation-access-probe.mjs" --self-test; exit $?; }
 
 command -v jq >/dev/null && command -v curl >/dev/null || { echo 'isolation-proof: jq and curl are required' >&2; exit 2; }
 # Nothing from the caller's shell may stand in for the local stack's values, and no probe knob may shrink the run.
-unset API_URL ANON_KEY SERVICE_ROLE_KEY DB_URL RPC_ONLY ISOLATION_VALIDATE_ONLY PROBE_A_DISPOSABLE TABLES_JSON PAIRED_READ_WRITE
+unset API_URL ANON_KEY SERVICE_ROLE_KEY DB_URL RPC_ONLY ISOLATION_VALIDATE_ONLY PROBE_A_DISPOSABLE TABLES_JSON PAIRED_READ_WRITE ACCESS_DEBUG
 eval "$(cd "$SCRIPT_DIR/.." && supabase status -o env 2>/dev/null | grep -E '^(API_URL|ANON_KEY|SERVICE_ROLE_KEY|DB_URL)=')"
 for v in API_URL ANON_KEY SERVICE_ROLE_KEY DB_URL; do [ -n "${!v:-}" ] || { echo "isolation-proof: local stack not running ($v missing)" >&2; exit 2; }; done
 local_only api "$API_URL" && local_only db "$DB_URL" || { echo 'isolation-proof: refusing a host that is not this machine' >&2; exit 2; }
 
 if command -v psql >/dev/null; then sql(){ psql "$DB_URL" -X -At -q -v ON_ERROR_STOP=1 "$@"; }
 else sql(){ docker exec -i "${SUPABASE_DB_CONTAINER:-supabase_db_pmo-portal}" psql -U postgres -d postgres -X -At -q -v ON_ERROR_STOP=1 "$@"; }; fi
+# The server functions must answer, so run again inside the script that serves them. The address of the ledger is a closed port.
+if [ "${ISOLATION_SERVED:-}" != 1 ]; then
+  cd "$SCRIPT_DIR/.." && ISOLATION_SERVED=1 EXTERNAL_CONNECT_ENABLED=true SITE_URL=http://127.0.0.1:3000 ERPNEXT_LOCAL_BENCH_ORIGINS=$LEDGER_ORIGIN \
+    LOCAL_BENCH_KEY=isolation LOCAL_BENCH_SECRET=isolation AGENT_MODEL_BASE_URL="http://host.docker.internal:$MODEL_PORT" AGENT_MODEL_API_KEY=local AGENT_MODEL_ID=echo \
+    exec scripts/serve-functions.sh -- "$SCRIPT_DIR/isolation-proof.sh"
+fi
 work=$(mktemp -d "${TMPDIR:-/tmp}/isolation-proof.XXXXXX") || exit 2
 b_password=$(head -c 24 /dev/urandom | base64 | tr -dc 'A-Za-z0-9')Aa1
 fixtures(){ sql -v action="$1" -v b_password="$b_password" < "$SCRIPT_DIR/isolation-fixtures.sql"; }
 cleanup(){
   fixtures down >/dev/null 2>&1
+  # The access probe removes its files itself. After a crash the records of those files go here.
+  sql -c "set session_replication_role = replica; delete from storage.objects where name like '%$A_ORG/%' or name like '%$B_ORG/%'" >/dev/null 2>&1
   left=$(sql -c "select (select count(*) from organizations where id in ('$A_ORG','$B_ORG')) + (select count(*) from auth.users where id in ('a6120000-0000-4000-8000-0000000000a1', 'a6120000-0000-4000-8000-0000000000b1')) + (select count(*) from auth.sessions where user_id = 'a6120000-0000-4000-8000-0000000000b1')" 2>/dev/null)
   rm -rf "$work"
   [ "$left" = 0 ] || { echo "isolation-proof: fixtures not fully removed (left=$left)" >&2; exit 5; }
@@ -163,10 +213,13 @@ end $$;
 rollback;
 SQL
 # Sign B in with its password (never printed).
-code=$(curl -sS -o "$work/login" -w '%{http_code}' -H "apikey: $ANON_KEY" -H 'Content-Type: application/json' \
-  -d "$(jq -nc --arg p "$b_password" '{email:"isolation-proof-b@example.invalid",password:$p}')" "$API_URL/auth/v1/token?grant_type=password")
-[ "$code" = 200 ] || { echo "isolation-proof: B sign-in failed (HTTP $code)" >&2; exit 2; }
-JWT_B=$(jq -er .access_token "$work/login") || exit 2
+sign_in(){
+  code=$(curl -sS -o "$work/login" -w '%{http_code}' -H "apikey: $ANON_KEY" -H 'Content-Type: application/json' \
+    -d "$(jq -nc --arg p "$b_password" '{email:"isolation-proof-b@example.invalid",password:$p}')" "$API_URL/auth/v1/token?grant_type=password")
+  [ "$code" = 200 ] || { echo "isolation-proof: B sign-in failed (HTTP $code)" >&2; exit 2; }
+  JWT_B=$(jq -er .access_token "$work/login") || exit 2
+}
+sign_in
 node "$SCRIPT_DIR/check-isolation-denominator.mjs" --emit "$work/denominator.json" || exit 2
 # One A row id per applicable table the fixtures filled; the probe verifies each belongs to A before using it.
 rows_sql=$(jq -r --arg a "$A_ORG" '[.tables[]|select(.by_id=="applicable" and .has_org)|"select jsonb_build_object('"'"'table'"'"','"'"'\(.table)'"'"','"'"'pk'"'"','"'"'\(.pk)'"'"','"'"'id'"'"',(select \"\(.pk)\" from public.\"\(.table)\" where org_id='"'"'\($a)'"'"' limit 1)) as r"]|join(" union all ")' "$work/denominator.json")
@@ -187,4 +240,24 @@ for mode in read write; do
   { echo "isolation-proof[$mode]: $(grep -E '^=== checks' "$work/$mode.log" | tail -1)"; } >> "${GITHUB_STEP_SUMMARY:-/dev/null}"
 done
 paired_writes "$work/read.log" "$work/write.log" || fail=1
+echo "isolation-proof: tables took ${SECONDS}s"
+
+# kind <functions|access> <log>: print what is wrong, judge the counts, add them to the job summary.
+kind(){
+  grep -E '^(FAULT|UNLISTED|GONE|note:|psql|ERROR)|LEAK|PROBE-ERROR|^Error' "$2"
+  "judge_$1" "$rc" "$2" || fail=1
+  echo "isolation-proof[$1]: $(grep -E '^=== ' "$2" | tail -1)" >> "${GITHUB_STEP_SUMMARY:-/dev/null}"
+  echo "isolation-proof: $1 took $((SECONDS - start))s"
+}
+# The probes above changed A and B, so build both again: the sweep then sees the same rows in every run.
+start=$SECONDS
+fixtures down >/dev/null && fixtures up >/dev/null || exit 2
+sql -v pending="$(cat "$SCRIPT_DIR/isolation-functions-pending.txt")" < "$SCRIPT_DIR/isolation-functions.sql" > "$work/functions.log" 2>&1; rc=$?
+kind functions "$work/functions.log"
+
+start=$SECONDS
+sql < "$SCRIPT_DIR/isolation-access.sql" > "$work/access.json" || exit 2
+sign_in
+ACCESS_JSON="$work/access.json" MODEL_PORT=$MODEL_PORT node "$SCRIPT_DIR/isolation-access-probe.mjs" > "$work/access.log" 2>&1; rc=$?
+kind access "$work/access.log"
 exit $fail

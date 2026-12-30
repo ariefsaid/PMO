@@ -5,7 +5,7 @@ import { likeAny, likeContains } from '@/src/lib/postgrestLike';
 import { fetchAllRowsByKeyset, fetchAllPages } from '@/src/lib/pagedRead';
 import type { Json } from '@/src/lib/supabase/database.types';
 import { maskSelection, priceSource } from '@/src/lib/priceReadPath';
-import { instantMicros } from '@/src/lib/instantMicros';
+import { newestFirst } from '@/src/lib/sortOrder';
 
 /**
  * Subcontractor progress certificates, the rate card and backcharges (#2584, migrations 1135 to 1138).
@@ -374,8 +374,7 @@ export async function searchSubcontractPos(
     }
   }
   const ordered = [...rows.values()];
-  if (merge) ordered.sort((a, b) =>
-    instantMicros(b.created_at) - instantMicros(a.created_at) || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
+  if (merge) ordered.sort(newestFirst);
   const page = ordered.slice(input.offset - start, end - start + 1);
   return { rows: mapSubcontractPoRows(page.slice(0, SUBCONTRACT_PO_SEARCH_PAGE_SIZE)), hasMore: page.length > SUBCONTRACT_PO_SEARCH_PAGE_SIZE };
 }

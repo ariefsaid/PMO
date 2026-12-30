@@ -147,6 +147,17 @@ it('FR-ODC-110 the missing apps are named on the capability step', () => {
   expect(within(item('Odoo apps available')).getByText(`Missing: ${WH}, ${TAX}`)).toBeInTheDocument();
 });
 
+it('#2291 a journal that posts to an outstanding account is named as a note, and the step stays Done', () => {
+  h.conn.data = read({}, { capabilities: { missing: [], outstanding_journals: ['Bank A', 'Cash'] } });
+  render(<OdooSetupChecklist />);
+  expect(within(item('Odoo apps available')).getByText(/These journals do not post payments straight to their own bank or cash account: Bank A, Cash\..*If you reconcile bank statements in Odoo, keep this setting\./)).toBeInTheDocument();
+  expect(doneOf('Odoo apps available')).toBe(true);
+  cleanup();
+  h.conn.data = read({});
+  render(<OdooSetupChecklist />);
+  expect(screen.queryByText(/These journals do not post/)).not.toBeInTheDocument();
+});
+
 it('FR-ODC-110 ERPNext owning companies does not complete the Odoo employ step, and a partial map is not "mapped"', () => {
   h.conn.data = read({ account_defaults: { payable: 1 } });
   h.owned.data = [{ externalTier: 'erpnext', domain: 'companies' }];

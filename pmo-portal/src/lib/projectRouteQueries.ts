@@ -134,6 +134,14 @@ export function projectOverviewQuery(qc: QueryClient, orgId: string | undefined,
   };
 }
 
+/** The counts on the project page's tabs (#2133). A failed read shows no number, so it is not sent again. */
+export const projectTabCountsQuery = (orgId: string | undefined, projectId: string, includeProcurement: boolean) => ({
+  queryKey: ['project-tab-counts', orgId, projectId, includeProcurement],
+  queryFn: () => repositories.projectTabs.counts(projectId, includeProcurement),
+  retry: false,
+  retryOnMount: false,
+});
+
 export const projectBudgetPositionsQuery = (orgId: string | undefined, ids: string[]) => {
   const stableIds = [...new Set(ids)].sort();
   return {

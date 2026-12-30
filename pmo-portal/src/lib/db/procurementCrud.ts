@@ -2,6 +2,7 @@ import { supabase } from '@/src/lib/supabase/client';
 import type { Tables, TablesInsert } from '@/src/lib/supabase/database.types';
 import { arePricesHidden, isHidePricesActive } from '@/src/lib/priceReadPath';
 import { assertWriteLanded, toAppError } from '@/src/lib/appError';
+import { parseRefusal } from '@/src/lib/refusals';
 import { ProcurementError } from './procurementLifecycle';
 import type { BudgetCategory } from '@/src/lib/budget/categoryAccountMap';
 import { assertMicrosoftReference, type MicrosoftReferenceInput } from '@/src/lib/m365/reference';
@@ -168,7 +169,7 @@ export async function updateProcurementVendor(id: string, vendorId: string, byBu
   // A person who orders purchases (not a purchasing manager) names the supplier of an approved purchase through the narrow command.
   if (byBuyer) {
     const { error } = await supabase.rpc('set_procurement_supplier', { p_procurement: id, p_vendor: vendorId });
-    if (error?.message.startsWith('PRC_SUPPLIER_SET')) throw new ProcurementVendorAlreadySetError(toAppError(error).details);
+    if (parseRefusal(error)?.code === 'PRC_SUPPLIER_SET') throw new ProcurementVendorAlreadySetError(toAppError(error).details);
     if (error) throwWrite(error);
     return;
   }

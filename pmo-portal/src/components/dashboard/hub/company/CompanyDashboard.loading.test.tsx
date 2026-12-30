@@ -325,7 +325,9 @@ it('keeps the company waits placeholder quiet while the shell gate disables its 
 it('marks a failed first dashboard read as an error, not as ready content', () => {
   h.reads.dashboard = failed;
   renderAdmin();
-  expect(document.querySelector('[data-first-content]')).toHaveAttribute('data-first-content', 'error');
+  // #3630: no marker at all, as on every other screen, so the sections beside the failure still load.
+  expect(document.querySelector('[data-company-role]')).toBeInTheDocument();
+  expect(document.querySelector('[data-first-content]')).toBeNull();
 });
 
 it('shows the admin company figures while the waiting snapshot is pending, then fills the waiting panel', () => {
@@ -425,6 +427,16 @@ describe('company home loading gates: one read failed', () => {
     expect(within((await screen.findByTestId('project-health'))).getByText('Project health could not be loaded.')).toBeInTheDocument();
     expect(tile('Invoiced')).toHaveTextContent('$1.2M');
     expect((await screen.findByTestId('owed-to-us'))).toHaveTextContent('$40K');
+  });
+
+  it('#2431 a first dashboard read that failed shows the failure in Project health, not endless loading rows, while the page gate is shut', async () => {
+    h.reads.dashboard = failed;
+    renderGated(false, 'overview');
+    const health = await screen.findByTestId('project-health');
+    const failure = within(health).getByRole('alert');
+    expect(failure).toHaveTextContent('Project health could not be loaded.');
+    expect(within(failure).getByRole('button', { name: 'Retry' })).toBeInTheDocument();
+    expect(within(health).queryByTestId('liststate-loading')).toBeNull();
   });
 
   it('failed client invoices say so in Owed to us; the figures band and the supplier side show', async () => {

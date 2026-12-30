@@ -117,6 +117,10 @@ test('AC-EQU-019 log on two projects, approve, set actual-cost basis, see both a
   await expect(machineWeek).toHaveCount(0, { timeout: 15_000 });
 
   // 3. Finance costs the machine by actual cost, shared by logged hours, from the first of last month.
+  // The stack runs no Edge Functions, so the account list the server would send is supplied here.
+  await page.route('**/functions/v1/external-items', (route) => route.fulfill({ json: { source: 'mirror', accounts: [{
+    account: `${run} Depreciation`, accountName: `${run} Depreciation`, accountNumber: null, parentAccount: null, rootType: 'Expense', isGroup: false, disabled: false,
+  }] } }));
   await signIn(page, 'finance@acme.test');
   await page.goto(`/equipment/assets/${assetId}`);
   const usage = page.getByRole('region', { name: 'Usage', exact: true });
@@ -130,7 +134,7 @@ test('AC-EQU-019 log on two projects, approve, set actual-cost basis, see both a
   await page.getByRole('button', { name: 'Change costing' }).click();
   const dialog = page.getByRole('dialog');
   await dialog.getByRole('radio', { name: 'Actual cost by usage' }).check();
-  await dialog.getByRole('textbox', { name: /Ledger account$/ }).fill(`${run} Depreciation`);
+  await pickComboboxOption(dialog, page, /^Ledger account$/, new RegExp(`${run} Depreciation`)); // #3574: chosen from the account list
   await dialog.getByRole('textbox', { name: /Cost centre/ }).fill(`${run} CC`);
   await dialog.getByLabel('Effective from').fill(firstOfLastMonth);
   await dialog.getByRole('button', { name: 'Preview' }).click();

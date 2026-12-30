@@ -36,7 +36,7 @@ test('AC-TX-010: an Admin renames a new term and a role; both persist and reset 
     await term.getByLabel('Singular').fill('waybill');
     await term.getByLabel('Plural').fill('waybills');
     await page.getByRole('button', { name: 'Save changes', exact: true }).click();
-    await expect(page.getByRole('button', { name: 'Save changes', exact: true })).not.toBeVisible();
+    await expect(page.getByRole('button', { name: /^(Save changes|Saving…)$/ })).not.toBeVisible();
     await expect(page.getByText('Changes saved').first()).toBeVisible();
 
     // Role names are one switch away from the terms (the page opens on Terms).
@@ -44,7 +44,7 @@ test('AC-TX-010: an Admin renames a new term and a role; both persist and reset 
     const role = page.getByTestId('role-name-row-storekeeper-en');
     await role.getByLabel('Name').fill('Yard Lead');
     await page.getByRole('button', { name: 'Save changes', exact: true }).click();
-    await expect(page.getByRole('button', { name: 'Save changes', exact: true })).not.toBeVisible();
+    await expect(page.getByRole('button', { name: /^(Save changes|Saving…)$/ })).not.toBeVisible();
     await expect(page.getByText('Changes saved').first()).toBeVisible();
 
     await page.reload();
@@ -54,7 +54,7 @@ test('AC-TX-010: an Admin renames a new term and a role; both persist and reset 
 
     await page.getByTestId('role-name-card-storekeeper').getByRole('button', { name: 'Reset' }).click();
     await page.getByRole('button', { name: 'Save changes', exact: true }).click();
-    await expect(page.getByRole('button', { name: 'Save changes', exact: true })).not.toBeVisible();
+    await expect(page.getByRole('button', { name: /^(Save changes|Saving…)$/ })).not.toBeVisible();
     await expect(page.getByText('Changes saved').first()).toBeVisible();
     await expect(page.getByTestId('role-name-row-storekeeper-en').getByLabel('Name')).toHaveValue('');
   } finally {

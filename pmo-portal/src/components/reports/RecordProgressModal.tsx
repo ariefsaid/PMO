@@ -2,7 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { EntityFormModal } from '@/src/components/templates/EntityFormModal';
 import { FormGrid, useEntityForm, type SubmitError } from '@/src/components/blocks/form';
-import { TextField } from '@/src/components/blocks/fields';
+import { TextField, MonthField } from '@/src/components/blocks/fields';
 import { useToast } from '@/src/components/blocks/Toast';
 import { classifyMutationError } from '@/src/lib/classifyMutationError';
 import { formatNumberExact, parseMoneyInputAtScale } from '@/src/lib/format';
@@ -92,9 +92,8 @@ export const RecordProgressModal: React.FC<RecordProgressModalProps> = ({
       width="sm"
     >
       <FormGrid>
-        <TextField
+        <MonthField
           label={t('managementPack.progressModal.month', 'Month')}
-          type="month"
           required
           {...form.fieldProps('month')}
         />

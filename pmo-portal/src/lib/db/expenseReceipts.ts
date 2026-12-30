@@ -5,7 +5,7 @@ import { fetchAllRowsByKeyset } from '@/src/lib/pagedRead';
 import { sanitizeFilename } from '@/src/lib/storageKey';
 import { signAttachmentUrl } from '@/src/lib/attachments';
 import type { Tables } from '@/src/lib/supabase/database.types';
-import { instantMicros } from '@/src/lib/instantMicros';
+import { newestFirst } from '@/src/lib/sortOrder';
 
 /**
  * Expense receipts (#775, migration 0247 §2/§5): rows in `expense_claim_files`, objects in the private
@@ -35,22 +35,6 @@ export function buildExpenseReceiptPath(orgId: string, claimId: string, fileId: 
   return `${orgId}/${claimId}/${fileId}/${sanitizeFilename(fileName)}`;
 }
 
-/** Byte-wise string compare — `localeCompare` would order ids by locale, not by the value. */
-function compareText(a: string, b: string): number {
-  return a < b ? -1 : a > b ? 1 : 0;
-}
-
-/**
- * Newest first by the ACTUAL instant of `created_at` (never a textual timestamp compare — offsets and
- * microseconds both matter), with `id` ascending as the deterministic tie-break.
- */
-function compareReceiptsNewestFirst(a: ExpenseReceiptRow, b: ExpenseReceiptRow): number {
-  const aAt = instantMicros(a.created_at);
-  const bAt = instantMicros(b.created_at);
-  if (aAt !== bAt) return aAt < bAt ? 1 : -1;
-  return compareText(a.id, b.id);
-}
-
 /**
  * EVERY live (unarchived) receipt of one claim. A one-shot read is capped by PostgREST (`db-max-rows`) with
  * no error, so a claim with more files than one response would silently hide receipts; the scan is keyed on
@@ -68,7 +52,7 @@ export async function listExpenseReceipts(claimId: string): Promise<ExpenseRecei
     const { data, error } = await query.limit(limit);
     return { data, error };
   });
-  return rows.sort(compareReceiptsNewestFirst);
+  return rows.sort(newestFirst);
 }
 
 export type ReceiptRecoveryResult =

@@ -1,6 +1,7 @@
 import { useSettingsSaveEntry } from '@/src/components/admin/settingsSaveContext';
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { ReadState } from '@/src/components/blocks/ReadState';
 import { Switch } from '@/src/components/blocks/Switch';
 import { emailNotificationsRepository } from '@/src/lib/repositories/emailNotifications';
 import { classifyMutationError } from '@/src/lib/classifyMutationError';
@@ -8,7 +9,7 @@ import { classifyMutationError } from '@/src/lib/classifyMutationError';
 /**
  * Profile: a person's own switch for the email copy of their notifications (#2711). On by default; the in-app
  * notification is unaffected. Plain state, not react-query, so the profile page keeps rendering without a query client.
- * Nothing renders until the stored choice is known, and nothing renders if it cannot be read.
+ * The switch shows once the stored choice is known. Until then the card says it is loading, or that the read failed and offers Retry.
  */
 export const EmailOptOutSetting: React.FC = () => {
   const { t } = useTranslation('emailNotifications');
@@ -17,18 +18,29 @@ export const EmailOptOutSetting: React.FC = () => {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  useEffect(() => {
-    let live = true;
-    emailNotificationsRepository.getMyOptOut().then((v) => { if (live) setOptedOut(v); }, () => undefined);
-    return () => { live = false; };
+  const [read, setRead] = useState({ failed: false, reading: true });
+  const live = useRef(true);
+  const load = useCallback(() => {
+    setRead((r) => ({ ...r, reading: true }));
+    emailNotificationsRepository.getMyOptOut().then(
+      (v) => { if (live.current) { setOptedOut(v); setRead({ failed: false, reading: false }); } },
+      () => { if (live.current) setRead({ failed: true, reading: false }); },
+    );
   }, []);
+  useEffect(() => { live.current = true; load(); return () => { live.current = false; }; }, [load]);
 
   const pageSave = useSettingsSaveEntry(optedOut === null ? null : {
     dirty: draftSend !== null && draftSend !== !optedOut, busy,
     reset: () => setDraftSend(null),
     save: async () => { if (draftSend !== null) { if (!await change(draftSend)) throw new Error('Email preference was not saved'); setDraftSend(null); } },
   });
-  if (optedOut === null) return null;
+  if (optedOut === null) return (
+    <section className="rounded-xl border border-border bg-card px-4 py-3" aria-labelledby="email-optout-title">
+      <h2 id="email-optout-title" className="text-control font-medium">{t('optOut.title', 'Email notifications')}</h2>
+      <ReadState quiet query={{ data: undefined, isPending: !read.failed, isError: read.failed, isFetching: read.reading, refetch: load }}
+        errorTitle={t('optOut.loadError', 'Your email setting could not be loaded.')} retryLabel={t('retry', 'Try again')} loading={{ rows: 1 }}>{() => null}</ReadState>
+    </section>
+  );
   const sendEmail = draftSend ?? !optedOut;
   const label = t('optOut.label', 'Send me email notifications');
   const change = (sendEmail: boolean) => {

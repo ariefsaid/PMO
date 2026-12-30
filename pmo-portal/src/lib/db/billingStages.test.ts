@@ -18,8 +18,9 @@ const h = vi.hoisted(() => {
 vi.mock('@/src/lib/supabase/client', () => ({ supabase: { from: h.from, rpc: h.rpc } }));
 
 import {
-  completeBillingStage, getClaimBillingTrace, getBillingReconciliation, getBillingReconciliationPage, listRetentionReleases, scheduleRetentionRelease, setBillingStageTemplate,
-} from './billingStages';
+  completeBillingStage, getClaimBillingTrace, listRetentionReleases, scheduleRetentionRelease, setBillingStageTemplate,
+} from './claimBilling';
+import { getBillingReconciliation, getBillingReconciliationPage } from './billingReconciliation';
 import { AppError } from '@/src/lib/appError';
 
 beforeEach(() => { h.rpc.mockReset(); h.calls.length = 0; for (const k of Object.keys(h.results)) delete h.results[k]; });
@@ -27,7 +28,7 @@ beforeEach(() => { h.rpc.mockReset(); h.calls.length = 0; for (const k of Object
 describe('billing stages DAL', () => {
   it('saves all project terms in one request', async () => {
     h.rpc.mockResolvedValue({ data: null, error: null });
-    const dal = await import('./billingStages');
+    const dal = await import('./claimBilling');
     await dal.setProjectBillingTerms('p1', [{ name: 'Stage', clientSide: false, documents: [] }], 25, 5, 2.5);
     expect(h.rpc).toHaveBeenCalledOnce();
     expect(h.rpc).toHaveBeenCalledWith('set_project_billing_terms', { p_project: 'p1', p_stages: [{ name: 'Stage', client_side: false, documents: [] }], p_day: 25, p_warn_days: 5, p_pct: 2.5 });
@@ -79,7 +80,7 @@ describe('billing stages DAL', () => {
     } };
     h.rpc.mockReturnValue(page);
     const result = await getBillingReconciliationPage('p1', 0);
-    expect(h.rpc).toHaveBeenCalledWith('billing_reconciliation', { p_project: 'p1' });
+    expect(h.rpc).toHaveBeenCalledWith('billing_reconciliation', { p_project: 'p1' }, { count: 'exact' });
     expect(h.calls).toContainEqual({ table: 'billing_reconciliation', op: 'range', args: [0, 50] });
     expect(result.rows).toEqual([expect.objectContaining({ itemCode: 'A', status: 'partly_billed', billedAmount: 400000 })]);
     expect(result.hasMore).toBe(false);
@@ -97,6 +98,16 @@ describe('billing stages DAL', () => {
     expect(summary.is).toHaveBeenCalledWith('progress_qty', null);
     expect(summary.limit).toHaveBeenCalledWith(1);
     expect(h.rpc).toHaveBeenCalledTimes(2);
+  });
+
+  it('answers a page past the end with no lines and the real total, so the screen can go to the last page', async () => {
+    const read = vi.fn((from: number) => Promise.resolve(from === 0
+      ? { data: Array.from({ length: 51 }, (_, i) => ({ boq_item_id: `b${i}`, status: 'unbilled' })), error: null, count: 120 }
+      : { data: null, error: { message: 'Requested range not satisfiable', code: 'PGRST103' }, count: null }));
+    const page = { order: () => page, range: read };
+    h.rpc.mockReturnValue(page);
+    expect(await getBillingReconciliationPage('p1', 9)).toEqual({ rows: [], total: 120, hasMore: false, hasSharedProgress: false });
+    expect(read.mock.calls).toEqual([[450, 500], [0, 50]]);
   });
 
   it('omits the shared-progress lookup where the caller does not display that warning', async () => {
@@ -144,7 +155,7 @@ describe('billing stage targets and optional stages DAL (#2592)', () => {
   });
 
   it('AC-BSX-007 marking a stage not needed sends the reason; a database refusal becomes the code the screen explains', async () => {
-    const dal = await import('./billingStages');
+    const dal = await import('./claimBilling');
     h.rpc.mockResolvedValue({ data: null, error: null });
     await dal.skipBillingStage('s2', 'Not needed here');
     expect(h.rpc).toHaveBeenCalledWith('skip_billing_stage', { p_stage: 's2', p_reason: 'Not needed here' });

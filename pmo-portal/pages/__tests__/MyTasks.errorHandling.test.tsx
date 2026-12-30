@@ -5,6 +5,8 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import React from 'react';
 import { ImpersonationProvider } from '@/src/auth/impersonation';
 import { ToastProvider } from '@/src/components/blocks/Toast';
+import type { MyTasksPageInput } from '@/src/lib/db/tasks';
+import { mockMyTasksPage } from '@/pages/__tests__/myTasksPage';
 
 /**
  * W2-2 — MyTasks silent no-op error handling.
@@ -25,7 +27,7 @@ const { mutateState, toastSpy } = vi.hoisted(() => ({
 }));
 
 vi.mock('@/src/hooks/useMyTasks', () => ({
-  useMyTasks: () => ({
+  useMyTasksPage: (input: MyTasksPageInput) => mockMyTasksPage({
     data: [
       {
         id: 'task-1',
@@ -40,7 +42,7 @@ vi.mock('@/src/hooks/useMyTasks', () => ({
     isPending: false,
     isError: false,
     refetch: vi.fn(),
-  }),
+  }, input),
   useMyTaskMutations: () => ({
     updateStatus: mutateState,
   }),

@@ -78,7 +78,7 @@ export const SalesViewToggle: React.FC<{ m: SalesModel; extra?: React.ComponentP
 
 export const NewProjectButton: React.FC<{ m: SalesModel }> = ({ m, m: { t } }) =>
   m.canCreate ? (
-    <Button variant="primary" onClick={() => m.openRecord('/projects/new', 'projects')}>
+    <Button variant="primary" onClick={() => m.openRecord('/projects/new', 'projects')} data-list-return-focus="sales:new">
       <Icon name="plus" />
       {t('sales.newProject', 'New project')}
     </Button>

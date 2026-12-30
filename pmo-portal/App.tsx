@@ -64,7 +64,7 @@ import { DeferredSurveyHost } from '@/src/components/shell/DeferredSurveyHost';
 import { useAfterFirstData } from '@/src/components/shell/afterFirstDataContext';
 import { useDeferredRoutePreload } from '@/src/components/shell/useDeferredRoutePreload';
 import { afterPaintIdle } from '@/src/lib/afterPaintIdle';
-import { withAccountingGroupCrumb } from '@/pages/admin/settingsGroups';
+import { withAccountingGroupCrumb } from '@/src/lib/admin/settingsGroups';
 
 type RouteTable = typeof import('./appRoutes');
 type RouteDataContext = import('./appRoutes').RouteDataContext;

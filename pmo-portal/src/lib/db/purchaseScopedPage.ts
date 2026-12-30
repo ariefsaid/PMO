@@ -1,5 +1,6 @@
 import { PURCHASE_BATCH_SIZE, PURCHASE_PAGE_SIZE as PAGE_SIZE } from '../purchasePageSizes';
 import { toAppError } from '@/src/lib/appError';
+import { mapBounded } from '@/src/lib/pagedRead';
 import { supabase } from '@/src/lib/supabase/client';
 import { attachRawApprovalRoutes } from './approvalRoutes';
 import type { ProcurementWithRefs } from './procurements';
@@ -84,6 +85,45 @@ export async function getPurchaseScopedPage(input: { cursor?: PurchasePageCursor
     needsYouTotal: data.needs_you_total, mayOrder: data.may_order, mayReadAllCases: data.may_read_all_cases,
     totals: data.totals, filteredTotals: data.filtered_totals, needsYouTotals: data.needs_you_totals,
   };
+}
+
+/** At most this many purchase requests in flight at once: the server works out the whole list for each one. */
+const PARALLEL_BATCHES = 4;
+
+/**
+ * Every row after `from` of an unfiltered list, as one page (#2480). `purchase_list_page` takes the last row of the page
+ * before, so the batches could only run one after the other. Here the start of each batch comes from a small read of the
+ * view the function reads, under the same rights: every 1,000th row after `from`. The person's own list is a part of that view, so at
+ * most 1,000 of its rows lie between two starts and one batch covers them; what two batches both hold is kept once.
+ *
+ * The revision covers every row of the list. If a purchase is added or changed on the way, the page with the other
+ * revision is returned as it is, so the caller sees the change and never a mixed list.
+ */
+export async function getPurchaseScopedRest(first: Pick<PurchaseScopedPage, 'setRevision' | 'filteredTotal'>, from: PurchasePageCursor, loaded: number, client: typeof supabase = supabase, signal?: AbortSignal): Promise<PurchaseScopedPage> {
+  const wanted = first.filteredTotal - loaded;
+  const batch = (cursor: PurchasePageCursor) => getPurchaseScopedPage({ cursor, remainder: true }, client, signal);
+  const offsets = Array.from({ length: Math.max(0, Math.ceil(wanted / PURCHASE_BATCH_SIZE) - 1) }, (_, i) => (i + 1) * PURCHASE_BATCH_SIZE - 1);
+  const starts = (await mapBounded(offsets, PARALLEL_BATCHES, async (offset) => {
+    signal?.throwIfAborted();
+    const query = client.from('procurements_masked' as 'procurements').select('id, created_at')
+      .or(`created_at.lt."${from.createdAt}",and(created_at.eq."${from.createdAt}",id.gt.${from.id})`)
+      .order('created_at', { ascending: false }).order('id', { ascending: true }).range(offset, offset);
+    const { data, error } = await (signal ? query.abortSignal(signal) : query);
+    signal?.throwIfAborted();
+    if (error) throw toAppError(error);
+    return (data ?? []).map((row) => ({ createdAt: row.created_at, id: row.id }));
+  })).flat();
+  const pages = await mapBounded([from, ...starts], PARALLEL_BATCHES, batch);
+  const rows = new Map<string, ProcurementWithRefs>();
+  for (let i = 0; i < pages.length; i++) {
+    const page = pages[i];
+    if (page.setRevision !== first.setRevision) return page;
+    for (const row of page.rows) if (!rows.has(row.id)) rows.set(row.id, row);
+    // A person who sees only part of the view can have more rows after the last start than one batch holds.
+    const last = page.rows.at(-1);
+    if (i === pages.length - 1 && last && rows.size < wanted) pages.push(await batch({ createdAt: last.created_at, id: last.id }));
+  }
+  return { ...pages[0], rows: [...rows.values()] };
 }
 
 /** Fetch subsequent pages with the same scope; reject a truncated or changing set instead of exporting a partial list. */

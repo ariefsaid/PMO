@@ -75,8 +75,8 @@ const TypeForm: React.FC<{ type?: AdminDocumentTypeRow; onClose: () => void; onS
         });
     run.then(() => { toast(t('documentTypes.saved', 'Document type saved'), undefined, 'success'); onClose(); })
       .catch((err: unknown) => {
-        const message = err instanceof Error ? err.message : '';
-        if (message.includes('document_types_name_live')) setNameError(t('documentTypes.dupName', 'A document type with that name already exists'));
+        // The name is the only unique value of a document type, so a 23505 of this save is always a name in use.
+        if ((err as { code?: unknown } | null)?.code === '23505') setNameError(t('documentTypes.dupName', 'A document type with that name already exists'));
         else { const c = classifyMutationError(err); setSubmitError({ headline: c.headline, detail: c.detail }); }
       })
       .finally(() => setSaving(false));

@@ -25,10 +25,15 @@ function normal(v: string): string {
   return nano === null ? `?${v}` : formatCents(nanoToCents(nano));
 }
 
+/** The plain reason when the ledger holds a post on another day than the one sent (also the Odoo money documents', #2290); null when it is the same. */
+export const otherLedgerDate = (sent: string, ledger: string): string | null =>
+  ledger === sent ? null : `posted in the ledger on ${ledger}, not ${sent}`;
+
 export function judgeReadBack(sent: LedgerJournal, read: PostedJournalRead, today: string): ReadBackVerdict {
   if (read.state === 'draft' && sent.date > today) return { kind: 'scheduled' };
   if (read.state !== 'posted') return { kind: 'mismatch', reason: `the ledger holds it as ${read.state}, not posted` };
-  if (read.date !== sent.date) return { kind: 'mismatch', reason: `posted in the ledger on ${read.date}, not ${sent.date}` };
+  const otherDate = otherLedgerDate(sent.date, read.date);
+  if (otherDate) return { kind: 'mismatch', reason: otherDate };
   const debit = sumSide(sent.lines, 'debit');
   const credit = sumSide(sent.lines, 'credit');
   if (normal(read.debit) !== debit || normal(read.credit) !== credit) {

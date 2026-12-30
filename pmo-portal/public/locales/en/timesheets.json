@@ -46,16 +46,10 @@
     "approveDescription": "This approves {{name}}'s submitted week. You can't approve your own timesheet — separation of duties is enforced.",
     "returnDescription": "This sends {{name}}'s week back for changes. They'll need to correct and resubmit it.",
     "returnConfirm": "Return timesheet",
-    "loadError": "The approval queue could not be loaded.",
-    "loadErrorSub": "Something went wrong fetching timesheets awaiting your approval.",
-    "heading": "Team approvals queue",
     "bulkFailedLabel": "These weeks could not be approved",
     "bulkFailedLead": "These weeks could not be approved (separation of duties or stale). They stay selected so you can retry.",
     "selectTimesheets": "Select timesheets",
-    "awaiting": "{{total}} awaiting you",
-    "empty": "Nothing awaiting you",
     "emptySub": "Submitted timesheets from your reports will appear here for review.",
-    "showHours": "Show hours for {{name}}",
     "returnSubject": "{{name}}'s timesheet"
   },
   "discardWeek": {

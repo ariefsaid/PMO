@@ -3,8 +3,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { AuthContext } from '@/src/auth/AuthContext';
 import { paymentChannelRepository as repo } from '@/src/lib/repositories/paymentChannels';
 import { useModuleOn } from '@/src/hooks/useOrgSwitch';
-
-const KEY = 'payment-channels';
+import { PAYMENT_CHANNELS_KEY as KEY, paymentChannelListQuery, paymentChannelsOnQuery } from '@/src/lib/routeQueries/adminReads';
 
 /** The org's id, or nothing while signed out; reads stay disabled until it is known. */
 function useChannelOrgId(): string | undefined {
@@ -15,10 +14,8 @@ function useChannelOrgId(): string | undefined {
 export function usePaymentChannelsOn() {
   const orgId = useChannelOrgId();
   const query = useQuery({
-    queryKey: [KEY, 'enabled', orgId],
-    queryFn: async () => { try { return await repo.enabled(); } catch { return false; } },
+    ...paymentChannelsOnQuery(orgId),
     enabled: Boolean(orgId),
-    staleTime: 5 * 60 * 1000,
   });
   const moduleOn = useModuleOn('modulePurchasingExtras');
   return { on: query.data === true && moduleOn, query };
@@ -27,7 +24,7 @@ export function usePaymentChannelsOn() {
 /** The org's channels (live and archived), read only while the feature is on. */
 export function usePaymentChannelList(enabled: boolean) {
   const orgId = useChannelOrgId();
-  return useQuery({ queryKey: [KEY, 'list', orgId], queryFn: () => repo.list(), enabled: enabled && Boolean(orgId) });
+  return useQuery({ ...paymentChannelListQuery(orgId), enabled: enabled && Boolean(orgId) });
 }
 
 /** One request's channel, read only while the feature is on. */

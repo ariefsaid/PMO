@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeAll } from 'vitest';
+import { afterEach, describe, it, expect, vi, beforeAll } from 'vitest';
 import { render, screen } from '@testing-library/react';
 import { MemoryRouter } from 'react-router';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
@@ -7,8 +7,8 @@ import React from 'react';
 import i18next from 'i18next';
 import stockEn from '@/public/locales/en/stock.json';
 
-const h = vi.hoisted(() => ({ twoStep: false }));
-vi.mock('@/src/hooks/useStockTransfers', () => ({ useIsTwoStep: () => h.twoStep }));
+const h = vi.hoisted(() => ({ twoStep: false, read: null as null | Record<string, unknown> }));
+vi.mock('@/src/hooks/useStockTransfers', () => ({ useTransferSettings: () => h.read ?? { data: { mode: h.twoStep ? 'two_step' : 'one_step' } } }));
 vi.mock('@/src/auth/usePermission', () => ({ usePermission: () => () => false }));
 
 import { StockTabs } from './StockTabs';
@@ -39,5 +39,20 @@ describe('StockTabs Transfers tab (AC-TST-027)', () => {
     h.twoStep = false;
     render(<QueryClientProvider client={new QueryClient()}><AuthContext.Provider value={{} as AuthContextValue}><MemoryRouter initialEntries={['/stock/transfers']}><StockTabs /></MemoryRouter></AuthContext.Provider></QueryClientProvider>);
     expect(screen.queryByRole('link', { name: 'Stock transfers' })).not.toBeInTheDocument();
+  });
+});
+
+describe('#3546 the Transfers tab while the transfer setting is read, or its read failed', () => {
+  afterEach(() => { h.read = null; });
+  it('holds the place of the tab while the setting is read', () => {
+    h.read = { data: undefined, isPending: true, isError: false, isFetching: true };
+    render(wrap(<StockTabs />));
+    expect(screen.getByTestId('transfers-tab-loading')).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'Stock transfers' })).not.toBeInTheDocument();
+  });
+  it('keeps the tab when the setting could not be read; its page names the failure and offers Retry', () => {
+    h.read = { data: undefined, isPending: false, isError: true, isFetching: false };
+    render(wrap(<StockTabs />));
+    expect(screen.getByRole('link', { name: 'Stock transfers' })).toHaveAttribute('href', '/stock/transfers');
   });
 });

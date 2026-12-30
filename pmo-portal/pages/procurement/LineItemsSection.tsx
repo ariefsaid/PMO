@@ -320,7 +320,7 @@ export const LineItemsSection = React.forwardRef<LineItemsSectionHandle, LineIte
       return editable && editingId === it.id ? <div className="space-y-1" data-line-row="edit"><CellInput disabled={!valuesEditable} numeric aria-invalid={editErrors.quantity ? true : undefined} aria-label={`Edit quantity for ${it.name}`} value={editDraft.quantity} onChange={(e) => { setEditDraft((d) => ({ ...d, quantity: e.target.value })); setEditErrors((p) => ({ ...p, quantity: undefined })); }} /><FieldError>{editErrors.quantity}</FieldError></div> : Number(it.quantity);
     } },
     // #2485: a rupiah price needs 13 characters (1.380.000.000) beside its prefix, so the create form gives the price
-    // column that room and pads the input only as far as the currency symbol is wide. The create form's columns sum to
+    // column that room and pads the input only as far as the currency symbol is wide (#2439: 1.500.000.000 beside US$ fits too). The create form's columns sum to
     // 750px (the description keeps the primary column's 240px floor), the form's width at a 1024 screen, so it never
     // scrolls sideways; wider screens scale them evenly.
     // Requesters whose prices are hidden never receive a price editor or price-bearing column.
@@ -329,7 +329,7 @@ export const LineItemsSection = React.forwardRef<LineItemsSectionHandle, LineIte
       if (row.kind === 'add') return <div className="space-y-1" data-add-cell data-line-row="add">
         <div className="relative">
           {currencyKnown && <span aria-hidden="true" className="pointer-events-none absolute left-2 top-1/2 -translate-y-1/2 text-control text-muted-foreground">{currencySymbol(currency)}</span>}
-          <CellInput createForm numeric aria-invalid={addErrors.rate ? true : undefined} aria-label={t('lineItems.newItemUnitPrice', 'New item unit price')} placeholder="0" ref={addRateMask.ref} value={draft.rate} onChange={addRateMask.onChange} className={currencyKnown ? (currencySymbol(currency).length <= 2 ? 'pl-8' : 'pl-11') : undefined} />
+          <CellInput createForm numeric aria-invalid={addErrors.rate ? true : undefined} aria-label={t('lineItems.newItemUnitPrice', 'New item unit price')} placeholder="0" ref={addRateMask.ref} value={draft.rate} onChange={addRateMask.onChange} className={currencyKnown ? (currencySymbol(currency).length <= 2 ? 'pl-8 pr-2' : 'pl-9 pr-2') : undefined} />
         </div>
         <FieldError>{addErrors.rate}</FieldError>
       </div>;

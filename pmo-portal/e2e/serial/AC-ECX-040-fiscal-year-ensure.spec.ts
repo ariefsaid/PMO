@@ -30,6 +30,7 @@ import {
 } from './_ecaHelpers';
 import { runFullSweep } from './_sweepHelpers';
 import { laneIncomplete } from './_laneSettings';
+import { fiscalYearDates } from '../support/fiscalYearSpan';
 
 if (FUNCTIONS_URL && !READY) {
   throw new Error(laneIncomplete('AC-ECX-040'));
@@ -55,14 +56,15 @@ test('AC-ECX-040 served ERPNext fiscal year ensure: sweep creates exactly one ne
   try {
     company = await createBenchCompany(suffix);
 
-    // Seed disposable current fiscal year for this company (2025-12-16 to 2026-12-15, ends in 25 days <= 45 days).
-    // The next year span is 2026-12-16 to 2027-12-15.
+    // Seed disposable current fiscal year for this company (it ends in 10 to 40 days, <= 45 days).
+    // The next year span starts the day after it and runs one full year.
+    const years = fiscalYearDates(new Date());
     const curYearName = `FY-CUR-${suffix}`;
     createdYears.push(curYearName);
     await benchCreate('Fiscal Year', {
       year: curYearName,
-      year_start_date: '2025-12-16',
-      year_end_date: '2026-12-15',
+      year_start_date: years.current.start,
+      year_end_date: years.current.end,
       companies: [{ company }],
     });
 
@@ -85,8 +87,8 @@ test('AC-ECX-040 served ERPNext fiscal year ensure: sweep creates exactly one ne
     expect(nextYear, 'Next fiscal year created').toBeDefined();
     createdYears.push(String(nextYear!.name));
 
-    expect(nextYear!.year_start_date).toBe('2026-12-16');
-    expect(nextYear!.year_end_date).toBe('2027-12-15');
+    expect(nextYear!.year_start_date).toBe(years.next.start);
+    expect(nextYear!.year_end_date).toBe(years.next.end);
 
     // Verify Supabase DB outbox and intent state
     const { data: intents } = await admin
@@ -160,23 +162,24 @@ test('AC-ECX-040 served ERPNext fiscal year ensure: disabled fiscal year flags n
   try {
     company = await createBenchCompany(suffix);
 
-    // Seed current year (2025-12-16 to 2026-12-15)
+    // Seed the current year (it ends in 10 to 40 days)
+    const years = fiscalYearDates(new Date());
     const curYearName = `FY-CUR-${suffix}`;
     createdYears.push(curYearName);
     await benchCreate('Fiscal Year', {
       year: curYearName,
-      year_start_date: '2025-12-16',
-      year_end_date: '2026-12-15',
+      year_start_date: years.current.start,
+      year_end_date: years.current.end,
       companies: [{ company }],
     });
 
-    // Seed a disabled fiscal year for this company covering next span 2026-12-16 to 2027-12-15
+    // Seed a disabled fiscal year for this company covering the next span
     const disYearName = `FY-DIS-${suffix}`;
     createdYears.push(disYearName);
     await benchCreate('Fiscal Year', {
       year: disYearName,
-      year_start_date: '2026-12-16',
-      year_end_date: '2027-12-15',
+      year_start_date: years.next.start,
+      year_end_date: years.next.end,
       companies: [{ company }],
       disabled: 1,
     });

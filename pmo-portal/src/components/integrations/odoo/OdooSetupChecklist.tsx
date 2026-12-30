@@ -193,11 +193,14 @@ export function OdooSetupChecklist() {
   const cfg = read.config;
   const employed = (domain: string) => owned.some((o) => o.externalTier === 'odoo' && o.domain === domain);
   const missing = read.capabilities?.missing ?? [];
+  const offBank = read.capabilities?.outstanding_journals ?? [];
   const allSteps: Array<{ name: string; done: boolean; hint: string; extra?: React.ReactNode; adminOnly?: boolean; info?: boolean }> = [
     { name: t('administration:odoo.checklist.connected', 'Odoo connected'), done: true, hint: t('administration:odoo.checklist.connectedHint', 'PMO can read your Odoo with the stored key.') },
     { name: t('administration:odoo.checklist.activated', 'Company chosen'), done: read.activated, hint: t('administration:odoo.checklist.activatedHint', 'Pick the Odoo company PMO works with.') },
     { name: t('administration:odoo.checklist.capability', 'Odoo apps available'), done: read.activated && read.capabilities !== null && missing.length === 0,
-      hint: missing.length ? t('administration:odoo.checklist.capabilityMissing', 'Missing: {{missing}}', { missing: missing.join(', ') }) : t('administration:odoo.checklist.capabilityHint', 'Checked when the company is chosen and on every re-check.') },
+      hint: missing.length ? t('administration:odoo.checklist.capabilityMissing', 'Missing: {{missing}}', { missing: missing.join(', ') }) : t('administration:odoo.checklist.capabilityHint', 'Checked when the company is chosen and on every re-check.'),
+      // #2291: a note on the check's own step; it never changes Done.
+      extra: offBank.length > 0 ? <span className="break-words text-muted-foreground">{t('administration:odoo.checklist.outstandingJournals', 'These journals do not post payments straight to their own bank or cash account: {{journals}}. A payment then stays out of the bank or cash balance until someone reconciles the bank statement in Odoo. If you reconcile bank statements in Odoo, keep this setting.', { journals: offBank.join(', ') })}</span> : undefined },
     // AC-ODC-080: Done when the saved mapping covers every unit the proposal listed — an org that lists no units needs no unit map. Before the proposal read lands (or if it failed) the saved map must exist on its own.
     { name: t('administration:odoo.checklist.mapOnce', 'Map once'), done: Boolean(cfg.account_defaults && cfg.default_warehouse_id) && (mapProposal ? mapProposal.units.every((u) => u.mapped) : Boolean(cfg.unit_map)), hint: t('administration:odoo.checklist.mapOnceHint', 'Accounts, units and the default warehouse, proposed together and accepted in one step.') },
     { name: t('administration:odoo.checklist.journal', 'Payment journal'), done: Boolean(cfg.default_payment_journal_id), hint: t('administration:odoo.checklist.journalHint', 'The bank or cash journal supplier payments are made from, unless Finance picks another.'),

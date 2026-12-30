@@ -306,7 +306,11 @@
   "costing": {
     "account": "Akun buku besar",
     "accountGroup": "Grup akun (sebagai ganti satu akun)",
+    "accountGroupNoun": "grup akun",
     "accountHelper": "Biaya yang dibukukan ke akun (atau grup akun) ini tanpa proyek dibagi antarproyek menurut pemakaian.",
+    "accountNoConnection": "Perlu koneksi ERPNext yang aktif untuk memilih dari daftar akun.",
+    "accountNotListed": "Tidak ada di daftar akun saat ini. Nilai ini tetap disimpan sampai Anda memilih yang lain.",
+    "accountSearch": "Cari nama atau nomor akun",
     "basis": "Dasar penetapan biaya",
     "change": "Ubah penetapan biaya",
     "changeTitle": "Ubah penetapan biaya untuk {{asset}}",

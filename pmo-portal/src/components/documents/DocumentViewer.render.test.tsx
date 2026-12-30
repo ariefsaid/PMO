@@ -5,7 +5,7 @@ import { storageTarget } from './targets/storage';
 import { findFrame, renderViewer, target } from './testkit';
 import { Harness } from './Harness';
 import { officeViewerUrl } from './renderers';
-import type { PreviewResult } from './types';
+import { PreviewFailure, type PreviewResult } from './types';
 
 async function show(result: PreviewResult, over = {}) {
   const t = target({ name: 'Doc.bin', result, ...over });
@@ -45,6 +45,25 @@ describe('document-preview AC-005 renderers inside the panel', () => {
     expect(screen.getByText('If the preview stays blank, download the file.')).toBeInTheDocument();
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Download' })).toBeInTheDocument();
+  });
+
+  it('#1588 text is shown as text: markup in the file never becomes an element', async () => {
+    await show({ mode: 'text', text: 'item,qty\n<img src=x onerror=alert(1)>,<b>2</b>' }, { download: vi.fn() });
+    const text = await screen.findByRole('region', { name: 'Doc.bin' });
+    expect(text.textContent).toBe('item,qty\n<img src=x onerror=alert(1)>,<b>2</b>');
+    expect(text.children).toHaveLength(0);
+    expect(text).toHaveAttribute('tabindex', '0');
+    expect(screen.getByRole('dialog').querySelector('iframe, img')).toBeNull();
+    expect(screen.getByRole('button', { name: 'Download' })).toBeInTheDocument();
+  });
+
+  it('#1588 a text file over the limit says so, keeps Download and offers no useless Retry', async () => {
+    const t = target({ name: 'Big.csv', load: async () => { throw new PreviewFailure('too_large'); }, download: vi.fn() });
+    renderViewer(<Harness targets={[t]} />);
+    await userEvent.click(screen.getByRole('button', { name: 'Preview Big.csv' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('This file is too large to preview. Download it to read it.');
+    expect(screen.getByRole('button', { name: 'Download' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Retry' })).not.toBeInTheDocument();
   });
 
   it('unsupported renders the copy with Download reachable', async () => {

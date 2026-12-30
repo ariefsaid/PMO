@@ -30,7 +30,7 @@ import {
   MATERIALS_ACCOUNT,
   accountAmount,
   budgetIdentityFor,
-  activateSelectedVersion,
+  activateDraftVersion,
   cleanupBud,
   fiscalYearContaining,
   listLiveErpBudgets,
@@ -39,7 +39,6 @@ import {
   readErpBudget,
   seedBud,
   seedDraftVersion,
-  selectVersion,
 } from './_budHelpers';
 
 const FUNCTIONS_URL = process.env.SUPABASE_FUNCTIONS_URL ?? '';
@@ -81,8 +80,7 @@ test.describe('AC-BUD-030: activating a budget version puts it on the client led
       // ── The user's journey. ──
       await login(page, ACTIVATOR_EMAIL);
       await openBudgetTab(page, seeded.projectId);
-      await selectVersion(page, versionName);
-      await activateSelectedVersion(page);
+      await activateDraftVersion(page, { version: 1, name: versionName });
 
       // PMO's own authority committed.
       const { data: version } = await admin.from('budget_versions').select('status, activated_at').eq('id', versionId).maybeSingle();

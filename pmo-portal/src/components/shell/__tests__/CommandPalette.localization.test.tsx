@@ -9,6 +9,9 @@ import en from '../../../../public/locales/en/common.json';
 import id from '../../../../public/locales/id/common.json';
 import { CommandPalette, type PaletteItem } from '../CommandPalette';
 
+vi.mock('@/src/hooks/useDeliveryRecordSearch', () => ({
+  useDeliveryRecordSearch: () => ({ items: [], isFetching: false, isError: false, hasMore: false, refetch: vi.fn() }),
+}));
 vi.mock('@/src/hooks/useReferenceRecordSearch', () => ({
   useReferenceRecordSearch: () => ({ data: undefined, isFetching: false, isError: false, refetch: vi.fn() }),
 }));

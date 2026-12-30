@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { monthRange, monthStartOf, parseFigures, parseProject, planAmountProblem, revenueGap, twoDecimals } from './revenuePlan';
+import { parseFigures, parseProject, planAmountProblem, revenueGap, twoDecimals } from './revenuePlan';
 
 describe('revenuePlan helpers (#2671)', () => {
   it('AC-WRP-008 the gap reads in words: negative is behind, positive ahead, zero on plan', () => {
@@ -22,11 +22,6 @@ describe('revenuePlan helpers (#2671)', () => {
     expect(planAmountProblem('1.234')).toBe('format');
     expect(planAmountProblem('1000.01')).toBeNull();
     expect(planAmountProblem('0')).toBeNull();
-  });
-  it('lists first-of-month values around a date', () => {
-    expect(monthStartOf('2026-12-15')).toBe('2026-12-01');
-    const r = monthRange('2026-11-21', 1, 2);
-    expect(r).toEqual(['2026-10-01', '2026-11-01', '2026-12-01', '2027-01-01']);
   });
   it('parses the work-order read', () => {
     const f = parseFigures({ work_order_id: 'w', currency: 'IDR', as_of: '2026-12-05', has_plan: true, plan_to_date: '800.00', actual_to_date: '300.00', gap: '-500.00', plan_total: '1200.00', pending_reports: 1,

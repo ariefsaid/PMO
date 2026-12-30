@@ -32,6 +32,7 @@
     }
   },
   "optOut": {
+    "loadError": "Pengaturan email Anda tidak dapat dimuat.",
     "title": "Notifikasi email",
     "description": "Terima email dari PMO tentang persetujuan, item terlambat, dan dokumen yang akan kedaluwarsa. Notifikasi di dalam aplikasi tidak terpengaruh.",
     "label": "Kirim notifikasi email kepada saya",

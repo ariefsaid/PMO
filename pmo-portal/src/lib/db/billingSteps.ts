@@ -1,18 +1,18 @@
 import { supabase } from '@/src/lib/supabase/client';
 import { nullableArg } from './nullableArg';
-import { AppError } from '@/src/lib/appError';
+import { AppError, toAppError } from '@/src/lib/appError';
 import { fetchAllPages, refuseCutList } from '@/src/lib/pagedRead';
-import { setTemplateStepRoles } from './workOrderBillingSteps';
 
 /**
- * Billing steps per claim, templates and the viewer's waiting steps (#2680; migrations 1365-1369). A claim's step is the existing
+ * Billing steps per claim, and step templates (#2680; migrations 1365-1369). A claim's step is the existing
  * `claim_billing_stages` row; every write is a SECURITY DEFINER RPC (no client write grant exists) and every rule lives there. A
  * database refusal names its reason in `details` (e.g. `stage-not-editable`, `claim-invoiced`); that becomes the AppError code.
  */
 
-
 /** A template has at most 20 steps, each with at most 20 checklist items (the tables' checks). */
 const STEP_LIMIT = 20;
+
+export type { WaitingStep } from './billingOverview';
 
 function fail(error: { message: string; code?: string; details?: string | null }): never {
   const detail = typeof error.details === 'string' && /^[a-z][a-z-]*$/.test(error.details) ? error.details : undefined;
@@ -55,20 +55,16 @@ export interface StepPatch {
   optional?: boolean;
 }
 
-export interface WaitingStep {
-  stageId: string;
-  claimId: string;
-  projectId: string;
-  projectName: string;
-  stepName: string;
-  dueOn: string | null;
-  daysOver: number;
-}
-
 export interface OverdueClaimStep {
   claimId: string;
   stepName: string;
   daysOver: number;
+}
+
+export interface TemplateStepRoles {
+  position: number;
+  ownerRoleKey: string | null;
+  hiddenFromRoleKeys: string[];
 }
 
 const stepPayload = (s: StepInput) => ({
@@ -174,16 +170,6 @@ export async function moveClaimStep(stageId: string, newPosition: number): Promi
   if (error) fail(error);
 }
 
-/** The viewer's waiting steps (current steps owned by their role); the server scopes and caps the list. */
-export async function getWaitingSteps(): Promise<WaitingStep[]> {
-  const { data, error } = await supabase.rpc('my_waiting_billing_steps');
-  if (error) fail(error);
-  return refuseCutList(data).map((r) => ({
-    stageId: r.stage_id, claimId: r.claim_id, projectId: r.project_id, projectName: r.project_name,
-    stepName: r.step_name, dueOn: r.due_on, daysOver: Number(r.days_over),
-  }));
-}
-
 /** One overdue current step per claim of a project (the claim list marker). */
 export async function getOverdueStepsByClaim(projectId: string): Promise<OverdueClaimStep[]> {
   const { data, error } = await supabase.rpc('overdue_billing_steps_by_claim', { p_project: projectId });
@@ -191,3 +177,22 @@ export async function getOverdueStepsByClaim(projectId: string): Promise<Overdue
   return refuseCutList(data).map((r) => ({ claimId: r.claim_id, stepName: r.step_name, daysOver: Number(r.days_over) }));
 }
 
+/** The organisation's default billing step template id, or null when none is chosen (then no work order gets a list). */
+export async function getDefaultStepTemplateId(): Promise<string | null> {
+  const { data, error } = await supabase.from('org_billing_step_settings').select('default_template_id').maybeSingle();
+  if (error) throw toAppError(error);
+  return data?.default_template_id ?? null;
+}
+
+export async function setDefaultStepTemplate(templateId: string | null): Promise<void> {
+  const { error } = await supabase.rpc('set_default_billing_step_template', { p_template: nullableArg(templateId) });
+  if (error) throw toAppError(error);
+}
+
+export async function setTemplateStepRoles(templateId: string, roles: TemplateStepRoles[]): Promise<void> {
+  const { error } = await supabase.rpc('set_billing_step_template_roles', {
+    p_template: templateId,
+    p_roles: roles.map((r) => ({ position: r.position, owner_role_key: r.ownerRoleKey, hidden_from_role_keys: r.hiddenFromRoleKeys })),
+  });
+  if (error) throw toAppError(error);
+}

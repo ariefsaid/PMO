@@ -32,6 +32,7 @@
     }
   },
   "optOut": {
+    "loadError": "Your email setting could not be loaded.",
     "title": "Email notifications",
     "description": "Receive emails from PMO about approvals, overdue items and expiring documents. In-app notifications are not affected.",
     "label": "Send me email notifications",

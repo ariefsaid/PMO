@@ -1,6 +1,6 @@
 import React from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { render, screen } from '@testing-library/react';
+import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
@@ -93,5 +93,50 @@ describe('FinanceRevenueTrend', () => {
     await vi.waitFor(() => expect(screen.getByTestId('figures-hidden')).toHaveTextContent(/figure/i));
     expect(link.closest('[data-testid="finance-revenue-trend"]')).not.toBeNull();
     expect(screen.queryByRole('img', { name: /invoiced and collected/i })).not.toBeInTheDocument();
+  });
+
+  describe('one of the two reads is held or fails (#3630)', () => {
+    const chart = () => screen.findByRole('img', { name: /invoiced and collected/i });
+
+    it.each([['paid months', 'payments'], ['billed work', 'invoices']] as const)('%s held: the card is loading and claims no gap', async (_name, held) => {
+      repo[held].mockReturnValue(new Promise(() => {}));
+      renderTrend();
+      await vi.waitFor(() => expect(repo[held]).toHaveBeenCalled());
+      await new Promise((r) => setTimeout(r, 20));
+      expect(screen.getByTestId('liststate-loading')).toBeInTheDocument();
+      expect(screen.queryByTestId('finance-revenue-trend-gap')).toBeNull();
+    });
+
+    it.each([
+      ['paid months', 'payments', 'invoices', 'Collected is incomplete'],
+      ['billed work', 'invoices', 'payments', 'Invoiced is incomplete'],
+    ] as const)('%s failed: the other series stays, and Retry reads the failed one only', async (_name, failed, other, message) => {
+      const good = await repo[failed]();
+      repo[failed].mockReset().mockRejectedValue(new Error('unavailable'));
+      renderTrend();
+      const gap = await screen.findByTestId('finance-revenue-trend-gap');
+      expect(gap).toHaveTextContent(message);
+      expect(await chart()).toBeInTheDocument();
+      let answer!: (rows: unknown) => void;
+      repo[failed].mockReturnValue(new Promise((resolve) => { answer = resolve; }));
+      await userEvent.click(within(gap).getByRole('button', { name: 'Retry' }));
+      // The chart and the message stay on screen while the read runs again.
+      expect(await screen.findByRole('button', { name: 'Trying again…' })).toBeInTheDocument();
+      expect(await chart()).toBeInTheDocument();
+      answer(good);
+      await vi.waitFor(() => expect(screen.queryByTestId('finance-revenue-trend-gap')).toBeNull());
+      expect(repo[failed]).toHaveBeenCalledTimes(2);
+      expect(repo[other]).toHaveBeenCalledTimes(1);
+    });
+
+    it('a failed read keeps the card even when the other series has no activity to draw', async () => {
+      repo.payments.mockRejectedValue(new Error('unavailable'));
+      repo.invoices.mockResolvedValue([]);
+      renderTrend();
+      const gap = await screen.findByTestId('finance-revenue-trend-gap');
+      expect(gap).toHaveTextContent('Collected could not be loaded.');
+      expect(within(gap).getByRole('button', { name: 'Retry' })).toBeInTheDocument();
+      expect(screen.queryByRole('img', { name: /invoiced and collected/i })).toBeNull();
+    });
   });
 });

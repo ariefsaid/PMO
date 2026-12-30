@@ -103,6 +103,17 @@ describe('New project return focus (#3591)', () => {
     await waitFor(() => expect(screen.getAllByRole('button', { name: /new project/i })[0]).toHaveFocus());
   });
 
+  it('Cancel puts focus back on the New project button of the empty list (#3586)', async () => {
+    projectsState.data = [];
+    renderAt('/projects');
+    expect(await screen.findByText('No projects yet')).toBeInTheDocument();
+    const opener = screen.getByRole('button', { name: /new project/i });
+    opener.focus();
+    await userEvent.keyboard('{Enter}');
+    await userEvent.click(await screen.findByRole('button', { name: 'Cancel' }));
+    await waitFor(() => expect(screen.getByRole('button', { name: /new project/i })).toHaveFocus());
+  });
+
   // Main-landmark focus on a route change is AppShell's job (useListReturn.test.tsx AC #879).
   it('opened directly (no opener): Cancel lands on the list without error', async () => {
     renderAt('/projects/new');

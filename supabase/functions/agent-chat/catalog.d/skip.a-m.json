@@ -197,6 +197,10 @@
       "reason": "internal"
     },
     {
+      "table": "erp_account_mirror",
+      "reason": "erp"
+    },
+    {
       "table": "erp_actuals_snapshot",
       "reason": "erp"
     },

@@ -5,7 +5,7 @@ import { useTranslation } from 'react-i18next';
 import type { TFunction } from 'i18next';
 import { UnsavedChangesDialog } from '@/src/components/blocks/dialogs';
 import { FormBar, FormGrid } from '@/src/components/blocks/form';
-import { Combobox, DateField, TextField, type ComboboxOption } from '@/src/components/blocks/fields';
+import { Combobox, DateField, TextField, type ComboboxOption, TimeField } from '@/src/components/blocks/fields';
 import { Button } from '@/src/components/blocks/ActionButton';
 import { useToast } from '@/src/components/blocks/Toast';
 import { ListState } from '@/src/components/blocks/ListState';
@@ -156,7 +156,7 @@ const MeetingCreate: React.FC = () => {
       <FormGrid className="grid-cols-2 sm:grid-cols-4">
         <TextField id={title.id} label={t('meetings.form.title.label', 'Title')} required placeholder={t('meetings.form.title.placeholder', 'e.g. Weekly site coordination')} value={title.value} onChange={title.onChange} onBlur={title.onBlur} error={title.error} fullWidth disabled={Boolean(savedMeetingId) || form.isSubmitting} />
         <DateField id={when.id} label={t('meetings.form.when.label', 'When')} value={when.value.slice(0, 10)} onChange={(day) => when.onChange(`${day}T${when.value.slice(11) || '09:00'}`)} onBlur={when.onBlur} error={when.error} disabled={Boolean(savedMeetingId) || form.isSubmitting} />
-        <TextField label={tCreate('time', 'Time')} type="time" value={when.value.slice(11, 16)} onChange={(time) => when.onChange(`${when.value.slice(0, 10)}T${time}`)} onBlur={when.onBlur} disabled={Boolean(savedMeetingId) || form.isSubmitting} />
+        <TimeField label={tCreate('time', 'Time')} value={when.value.slice(11, 16)} onChange={(time) => when.onChange(`${when.value.slice(0, 10)}T${time}`)} onBlur={when.onBlur} disabled={Boolean(savedMeetingId) || form.isSubmitting} />
         <TextField id={location.id} label={t('meetings.form.location.label', 'Location')} placeholder={t('meetings.form.location.placeholder', 'e.g. Site office, Teams call')} value={location.value} onChange={location.onChange} onBlur={location.onBlur} disabled={Boolean(savedMeetingId) || form.isSubmitting} />
         <ProjectSearchField id={project.id} label={t('meetings.form.project.label', 'Project')} value={project.value} selected={pickedProject} onChange={(projectId, picked) => { setPickedProject(picked); project.onChange(projectId); }} noneLabel={t('meetings.form.project.none', 'No project')} disabled={Boolean(savedMeetingId) || form.isSubmitting} />
       </FormGrid>

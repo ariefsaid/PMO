@@ -8,8 +8,8 @@ import { MAY_ORDER_PURCHASES_KEY } from '@/src/hooks/approvalsQueryKeys';
 export { MAY_ORDER_PURCHASES_KEY };
 
 /** roles-that-decide FR-RTD-009: the built-in roles the organisation lets raise and send purchase orders. */
-export function useOrderJobRoles() {
-  return useOrgQuery([ORDER_JOB_ROLES_KEY], () => repositories.procurement.orderJobRoles(), { staleness: 'session' });
+export function useOrderJobRoles(enabled = true) {
+  return useOrgQuery([ORDER_JOB_ROLES_KEY], () => repositories.procurement.orderJobRoles(), { staleness: 'session', enabled });
 }
 
 /** Whether the signed-in person may order by built-in role: the database gate itself, never a mirror. Unreadable or gated = no. */

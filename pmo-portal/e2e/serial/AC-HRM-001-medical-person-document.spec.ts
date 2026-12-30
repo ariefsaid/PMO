@@ -73,7 +73,7 @@ test('#3856 an Admin links the medical document type, then the HR Officer clears
       await setup.getByRole('button', { name: 'Add item' }).click();
       await setup.getByLabel('Takes its dates from this document').last().selectOption({ label: `${run} check` });
       await setup.getByRole('button', { name: 'Save changes' }).click();
-      await expect(setup.getByRole('button', { name: 'Save changes' })).toHaveCount(0);
+      await expect(setup.getByRole('button', { name: /^(Save changes|Saving…)$/ })).toHaveCount(0);
     } finally {
       await adminContext.close();
     }

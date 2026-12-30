@@ -68,7 +68,7 @@ vi.mock('../ProjectSCurve', () => ({ default: () => null }));
 vi.mock('../tabs/BillingTab', () => ({ default: () => null }));
 vi.mock('../tabs/WorkOrdersTab', () => ({ default: () => null }));
 vi.mock('../tabs/ProcurementTab', () => ({ default: ({ onCountChange }: { onCountChange?: (count: number | null) => void }) => <button type="button" onClick={() => onCountChange?.(4)}>Resolve procurement count</button> }));
-vi.mock('../tabs/TasksTab', () => ({ default: ({ onCountChange }: { onCountChange?: (count: number | null) => void }) => <button type="button" onClick={() => onCountChange?.(5)}>Resolve task count</button> }));
+vi.mock('../tabs/TasksTab', () => ({ default: ({ onCountChange }: { onCountChange?: (count: number | null) => void }) => <><button type="button" onClick={() => onCountChange?.(5)}>Resolve task count</button><button type="button" onClick={() => onCountChange?.(null)}>Lose task count</button></> }));
 vi.mock('../tabs/DocumentsTab', () => ({ default: ({ onCountChange }: { onCountChange?: (count: number | null) => void }) => <button type="button" onClick={() => onCountChange?.(6)}>Resolve document count</button> }));
 vi.mock('../ProjectBlocks', async (importOriginal) => {
   const actual = await importOriginal<typeof import('../ProjectBlocks')>();
@@ -136,6 +136,28 @@ describe('Project contract drawdown (#566 / OD-CR-13)', () => {
     await screen.findByRole('tabpanel', { name: label });
     fireEvent.click(await screen.findByRole('button', { name: reportButton }));
     expect(screen.getByRole('tab', { name: `${label} ${count}` })).toBeInTheDocument();
+  });
+
+  it('#2133 shows the count of every counted tab before one is opened, zero included', () => {
+    renderProjectSections(<ProjectSections project={project} area="materials" setArea={vi.fn()} isPipeline={false} header={<h1>Alpha</h1>} tabCounts={{ procurement: 7, tasks: 8, issues: 0, documents: 9 }} />);
+    for (const name of ['Procurement 7', 'Tasks 8', 'Issues 0', 'Documents 9']) expect(screen.getByRole('tab', { name })).toBeInTheDocument();
+  });
+
+  it('#2133 shows no number for a count that could not be read', () => {
+    renderProjectSections(<ProjectSections project={project} area="materials" setArea={vi.fn()} isPipeline={false} header={<h1>Alpha</h1>} tabCounts={{ tasks: 8 }} />);
+    expect(screen.getByRole('tab', { name: 'Tasks 8' })).toBeInTheDocument();
+    for (const name of ['Procurement', 'Issues', 'Documents']) expect(screen.getByRole('tab', { name })).toBeInTheDocument();
+  });
+
+  it('#2133 the open tab takes its number from its own list, also when that list stops answering', async () => {
+    renderProjectSections(<ProjectSections project={project} area="tasks" setArea={vi.fn()} isPipeline={false} header={<h1>Alpha</h1>} tabCounts={{ tasks: 8 }} />);
+    // The list has not answered yet, so the first count stays.
+    fireEvent.click(await screen.findByRole('button', { name: 'Lose task count' }));
+    expect(screen.getByRole('tab', { name: 'Tasks 8' })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Resolve task count' }));
+    expect(screen.getByRole('tab', { name: 'Tasks 5' })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Lose task count' }));
+    expect(screen.getByRole('tab', { name: 'Tasks' })).toBeInTheDocument();
   });
 });
 

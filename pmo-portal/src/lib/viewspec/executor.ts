@@ -22,6 +22,12 @@ import type { CompiledQuery, ResolvedFilter } from './types';
 
 type Row = Record<string, unknown>;
 
+/** The most rows a list panel reads. */
+const ROW_CAP = 500;
+
+/** A query's rows. `total` is set only when the row cap left rows out (#2480), so the panel can say so. */
+export type ViewRows = unknown[] & { total?: number };
+
 /**
  * Applies in-memory groupBy + aggregate to a flat result set.
  * Returns one object per group (or one object for an ungrouped aggregate).
@@ -119,7 +125,7 @@ function applyFilter(chain: any, filter: ResolvedFilter): any {
  * as .limit(n) before the Supabase call, bounding memory use (OD-3). A total with no
  * limit of its own reads every row instead: a cap there would give a wrong total.
  */
-export async function executeCompiledQuery(compiled: CompiledQuery): Promise<unknown[]> {
+export async function executeCompiledQuery(compiled: CompiledQuery): Promise<ViewRows> {
   const entityEntry = ENTITY_WHITELIST[compiled.entity];
   const tableName = entityEntry.table;
 
@@ -139,9 +145,13 @@ export async function executeCompiledQuery(compiled: CompiledQuery): Promise<unk
     if (compiled.resolvedOrderBy) fetchColumns.add(compiled.resolvedOrderBy.column);
   }
   // Apply filters (FR-VR-023)
+  const columns = [...fetchColumns].join(',');
+  const limit = compiled.limit ?? ROW_CAP;
+  // A list at the cap asks for its exact total in the same request; a smaller limit is the author's own choice.
+  const countsRows = !compiled.resolvedAggregate && limit >= ROW_CAP;
   const filtered = () => compiled.resolvedFilters.reduce(
     applyFilter,
-    db.from(tableName).select([...fetchColumns].join(',')),
+    countsRows ? db.from(tableName).select(columns, { count: 'exact' }) : db.from(tableName).select(columns),
   );
 
   if (wholeSet) {
@@ -164,19 +174,19 @@ export async function executeCompiledQuery(compiled: CompiledQuery): Promise<unk
   // Apply limit (FR-VR-023). The compiler enforces 1–500; default to 500 as a
   // belt-and-suspenders guard so no call ever issues an unbounded PostgREST scan
   // regardless of what the compiler did (OD-3, FR-VR-022).
-  chain = chain.limit(compiled.limit ?? 500);
+  chain = chain.limit(limit);
 
-  const { data, error } = await chain;
+  const { data, error, count } = await chain;
   if (error) {
     throw toAppError(error);
   }
 
   const rows: Row[] = (data as Row[]) ?? [];
 
-  // In-memory groupBy + aggregate (FR-VR-022, OD-3)
-  if (compiled.resolvedAggregate || compiled.resolvedGroupBy) {
+  // In-memory groupBy + aggregate (FR-VR-022, OD-3). A groupBy without an aggregate lists its rows as they are.
+  if (compiled.resolvedAggregate) {
     return applyGroupByAggregate(rows, compiled.resolvedGroupBy, compiled.resolvedAggregate);
   }
 
-  return rows;
+  return countsRows && typeof count === 'number' && count > rows.length ? Object.assign(rows, { total: count }) : rows;
 }

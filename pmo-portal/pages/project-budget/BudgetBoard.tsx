@@ -34,6 +34,7 @@ import { StatusBadge } from '@/src/components/blocks/StatusBadge';
 import { VarianceCell } from '@/src/components/blocks/VarianceCell';
 import { ProgressCell } from '@/src/components/blocks/ProgressCell';
 import { DOT_TONE, type Tone } from '@/src/components/blocks/tone';
+import { FindingChips, type FindingChip } from '@/src/components/dashboard/hub/company/FindingLine';
 
 /**
  * The project budget tab as ONE card, after the approved "Project Budget" reference: title band,
@@ -134,6 +135,12 @@ export interface BudgetBoardSources {
   totalUsed: string;
 }
 
+/** One clause of the finding line. */
+export interface BudgetBoardFinding extends Pick<FindingChip, 'key' | 'text' | 'tone' | 'onPress'> {
+  /** Pressing it filters the categories on this status label. */
+  statusFilter?: string;
+}
+
 export interface BudgetBoardProps {
   title: string;
   /** Currency and tax basis, beside the title. */
@@ -141,8 +148,8 @@ export interface BudgetBoardProps {
   /** The one primary action of the card. */
   primaryAction?: { label: string; onClick: () => void };
   tiles: BudgetTile[];
-  /** A sentence under the tiles (spending with no category). */
-  tilesNote?: string | null;
+  /** The exceptions, worst first, between the title and the figures. */
+  findings?: BudgetBoardFinding[];
   view: 'actual' | 'forecast';
   onViewChange: (view: 'actual' | 'forecast') => void;
   forecastAvailable: boolean;
@@ -208,7 +215,7 @@ function AllCheck({ label }: { label: string }) {
 }
 
 const BudgetBoard: React.FC<BudgetBoardProps> = ({
-  title, unit, primaryAction, tiles, tilesNote, view, onViewChange, forecastAvailable, versions, versionId, onVersionChange,
+  title, unit, primaryAction, tiles, findings = [], view, onViewChange, forecastAvailable, versions, versionId, onVersionChange,
   rows, totals, sources, selected, onSelectedChange, onOpenRow, onExport, onExportSelected, onAdjustSelected,
   aboveGrid, belowGrid, noVersion, forecast,
 }) => {
@@ -625,7 +632,11 @@ const BudgetBoard: React.FC<BudgetBoardProps> = ({
         help={figureHelp}
         primaryAction={primaryAction ? <Button onClick={primaryAction.onClick}>{primaryAction.label}</Button> : undefined}
         summary={narrow ? undefined : figuresSummary}
-        banner={<div className="flex min-w-0 flex-col gap-1 text-control text-muted-foreground"><p>{unit}</p>{tilesNote && <p>{tilesNote}</p>}<FigureHiddenLine /></div>}
+        headerKeepsAction={findings.length > 0}
+        headerSubtitle={findings.length > 0 ? (
+          <FindingChips testId="budget-finding" chips={findings.map(({ statusFilter: status, ...finding }) => ({ ...finding, onPress: status === undefined ? finding.onPress : () => setStatusFilter(status) }))} />
+        ) : undefined}
+        banner={<div className="flex min-w-0 flex-col gap-1 text-control text-muted-foreground"><p>{unit}</p><FigureHiddenLine /></div>}
         viewsConfig={{
           options: [
             { value: 'actual', label: t('projectDetail.budget.budgetVsActual', 'Budget vs actual') },

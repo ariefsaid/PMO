@@ -25,6 +25,7 @@ import { Card } from '@/src/components/blocks/Card';
 import { StatusBarChart } from '@/src/components/dashboard/StatusBarChart';
 import { chartTheme } from '@/src/components/blocks/figures';
 import { registry } from '@/src/lib/viewspec/registry';
+import type { ViewRows } from '@/src/lib/viewspec/executor';
 import type { CompiledPanel } from '@/src/lib/viewspec/types';
 import type { IconName } from '@/src/components/blocks/Icon';
 import { formatDateOnly, formatNumber } from '@/src/lib/format';
@@ -75,7 +76,7 @@ export function HydratedPrimitive({
   listFrame,
 }: {
   panel: CompiledPanel;
-  data: unknown[];
+  data: ViewRows;
   listFrame?: { title: string; description?: string; action?: React.ReactNode; emptyTitle?: string };
 }): React.ReactElement | null {
   const { t } = useTranslation();
@@ -115,13 +116,22 @@ export function HydratedPrimitive({
           header: t(`viewBuilder:fieldLabels.${col}`, humaniseColumnHeader(col).replace(/^./, (letter) => letter.toUpperCase())),
           cell: (row) => formatPrimitiveCellValue(row[col]),
         }));
-      if (listFrame) return <SavedViewTable rows={rows} columns={columns} panelId={panel.id} {...listFrame} />;
+      // The table stops at the row cap. Say so with the words the capped lists use (`ListPage`, #2480).
+      const cutNotice = data.total === undefined ? null : (
+        <p role="status" className="mb-2 text-control text-muted-foreground">
+          {t('common:ui.listPage.showingOf', 'Showing {{count}} of {{total}}', { count: rows.length, total: data.total })}
+        </p>
+      );
+      if (listFrame) return <SavedViewTable rows={rows} columns={columns} panelId={panel.id} notice={cutNotice} {...listFrame} />;
       return (
+        <>
+        {cutNotice}
         <DataTable
           rows={rows}
           columns={columns}
           rowKey={(row) => String(row.id ?? JSON.stringify(row))}
         tableId={`dashboard-${panel.id.toLowerCase().replace(/[^a-z0-9]+/g, '-')}-table`} />
+        </>
       );
     }
     case 'StatTiles': {
@@ -219,10 +229,11 @@ export function HydratedPrimitive({
   }
 }
 
-function SavedViewTable({ rows, columns, panelId, title, description, action, emptyTitle }: {
+function SavedViewTable({ rows, columns, panelId, notice, title, description, action, emptyTitle }: {
   rows: Record<string, unknown>[];
   columns: Column<Record<string, unknown>>[];
   panelId: string;
+  notice: React.ReactNode;
   title: string;
   description?: string;
   action?: React.ReactNode;
@@ -233,7 +244,7 @@ function SavedViewTable({ rows, columns, panelId, title, description, action, em
   const query = search.trim().toLocaleLowerCase();
   const filtered = query ? rows.filter((row) => columns.some((column) => formatPrimitiveCellValue(row[column.key]).toLocaleLowerCase().includes(query))) : rows;
   const label = t('viewBuilder:renderer.searchRows', 'Search results');
-  return <ListPage title={title} count={filtered.length} countLine={t('viewBuilder:renderer.resultCount', { count: filtered.length })} headerSubtitle={description} primaryAction={action}
+  return <ListPage title={title} count={filtered.length} countLine={t('viewBuilder:renderer.resultCount', { count: filtered.length })} headerSubtitle={description} primaryAction={action} banner={notice}
     searchConfig={{ value: search, onChange: setSearch, ariaLabel: label, placeholder: label }}>
     <AutoPagedDataTable rows={filtered} columns={columns} state={rows.length === 0 ? 'empty' : undefined} emptyTitle={emptyTitle} rowKey={(row) => String(row.id ?? JSON.stringify(row))}
       tableId={`dashboard-${panelId.toLowerCase().replace(/[^a-z0-9]+/g, '-')}-table`} />

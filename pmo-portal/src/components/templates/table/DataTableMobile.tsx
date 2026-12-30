@@ -7,6 +7,7 @@ import { cn } from '@/src/lib/ui/cn';
 import { Checkbox } from '@/src/components/blocks/Checkbox';
 import { RowMenu, type RowMenuItem } from './RowMenu';
 import type {
+  CardLines,
   Column,
   DataTableSelection,
 } from './DataTable';
@@ -35,6 +36,49 @@ function stripHiddenClasses(colClassName?: string): string {
     .join(' ');
 }
 
+/** The card is the phone parity of the desktop's whole-row click (#3403): a tap on the card's plain area opens the
+ *  record. The same guard as the desktop <tr> ignores clicks that originate from interactive elements inside the card
+ *  (links, buttons, inputs); the title's activation control, checkbox and rowMenu also stop propagation themselves,
+ *  so this is defence-in-depth for cells like a linked work-order number. */
+function activateFromCard(event: React.MouseEvent, activate: () => void) {
+  if ((event.target as HTMLElement).closest(
+    'button, a, select, input, textarea, label, [role="checkbox"], [role="menuitem"], [contenteditable]'
+  )) return;
+  activate();
+}
+
+/** Line one is the name and the status, with the row's controls at its end; line two is customer, value and progress. */
+function TwoLineBody({ lines, open, controls }: {
+  lines: CardLines;
+  /** Wraps the name in the row's open control. Absent: the name brings its own, or the row does not open. */
+  open?: (name: React.ReactNode) => React.ReactNode;
+  controls: React.ReactNode;
+}) {
+  const facts = [
+    { key: 'customer', fact: lines.customer, className: 'min-w-24 flex-1 text-muted-foreground' },
+    { key: 'value', fact: lines.value, className: 'ms-auto text-right tabular tabular-nums text-foreground' },
+    { key: 'progress', fact: lines.progress, className: 'whitespace-nowrap tabular tabular-nums text-muted-foreground' },
+  ].filter(({ fact }) => fact && !isBlankCell(fact.content));
+  return <>
+    <div data-card-line="1" className="flex min-h-6 items-start gap-2">
+      {/* The name's own link or button covers the whole row (its ::after fills the card), so the hit area is the row
+          and not one 20px line of text. The checkbox and the row's controls sit above it. */}
+      <div className="min-w-0 flex-1 break-words font-semibold [&_:is(a,button)]:min-h-0! [&_:is(a,button)]:after:absolute [&_:is(a,button)]:after:inset-0 [&_:is(a,button)]:after:content-[''] [&_.line-clamp-1]:line-clamp-2">
+        {open ? open(<span className="line-clamp-2">{lines.name}</span>) : lines.name}
+      </div>
+      {!isBlankCell(lines.status) && <div className="shrink-0 [&>.flex-col]:items-end">{lines.status}</div>}
+      {controls}
+    </div>
+    {facts.length > 0 && <dl data-card-line="2" className="flex flex-wrap items-baseline gap-x-3 text-control">
+      {facts.map(({ key, fact, className }) => <div key={key} className={className}>
+        <dt className="sr-only">{fact!.label}</dt>
+        <dd className={key === 'customer' ? 'truncate' : undefined} title={key === 'customer' && typeof fact!.content === 'string' ? fact!.content : undefined}>{fact!.content}</dd>
+      </div>)}
+    </dl>}
+    {!isBlankCell(lines.note) && <div>{lines.note}</div>}
+  </>;
+}
+
 interface DataTableMobileCardProps<Row> {
   row: Row;
   rowId: string;
@@ -55,6 +99,7 @@ interface DataTableMobileCardProps<Row> {
   selectionLabel: (row: Row, primaryColumn?: Column<Row>) => string;
   mobileCardTitle?: (row: Row) => React.ReactNode;
   mobileCardDetails?: (row: Row) => React.ReactNode;
+  cardLines?: (row: Row) => CardLines;
   rowExpander?: (row: Row) => React.ReactNode;
   rowDetail?: (row: Row, card: boolean) => React.ReactNode;
   cardValuesEnd?: boolean;
@@ -81,6 +126,7 @@ function mobileCardPropsEqual<Row>(a: Readonly<DataTableMobileCardProps<Row>>, b
     && a.columns === b.columns
     && a.fingerprint === b.fingerprint
     && a.contentKey === b.contentKey
+    && Boolean(a.cardLines) === Boolean(b.cardLines)
     && a.cardValuesEnd === b.cardValuesEnd
     && a.cardFootColumn === b.cardFootColumn
     && a.cardMenuCorner === b.cardMenuCorner
@@ -115,6 +161,7 @@ function DataTableMobileCardInner<Row>({
   selectionLabel,
   mobileCardTitle,
   mobileCardDetails,
+  cardLines,
   rowExpander,
   rowDetail,
   cardValuesEnd,
@@ -134,6 +181,40 @@ function DataTableMobileCardInner<Row>({
   const footCol = cardFootColumn ? restCols.find((col) => col.key === cardFootColumn) : undefined;
   const dlCols = footCol ? restCols.filter((col) => col !== footCol) : restCols;
   const footContent = footCol ? footCol.cell(row) : null;
+  if (cardLines) {
+    const opens = canActivate && onActivate && titleCol.ownActivation !== true;
+    return (
+      <li
+        id={targetId}
+        data-testid={testId || undefined}
+        tabIndex={targetId ? -1 : undefined}
+        data-record-row=""
+        onClick={onActivate ? (event) => activateFromCard(event, () => onActivate(row)) : undefined}
+        className={cn(
+          'relative px-[var(--table-cell-inset)] py-3 text-control transition-colors',
+          selection && 'grid grid-cols-[16px_minmax(0,1fr)] items-start gap-2',
+          onActivate && 'cursor-pointer active:bg-surface-pressed',
+          selected && 'bg-surface-selected',
+        )}
+      >
+        {selection && <span className="relative z-10 flex h-11 shrink-0 items-center" onClick={(event) => event.stopPropagation()}>
+          <Checkbox checked={isSelected} onChange={(checked) => modelRow.toggleSelected(checked)} label={selectionLabel(row, titleCol)} />
+        </span>}
+        <div className="flex min-w-0 flex-col gap-1">
+          <TwoLineBody
+            lines={cardLines(row)}
+            open={opens ? (name) => <RowOpenControl href={rowHref} label={accessibleRowLabel(row) ?? ''} onActivate={() => onActivate(row)}>{name}</RowOpenControl> : undefined}
+            // 44px controls beside a 24px line: the negative margins give the extra height and the inset back.
+            controls={(rowExpander || menuItems.length > 0) && <div className="relative z-10 -my-2.5 -me-3 flex shrink-0">
+              {rowExpander?.(row)}
+              {menuItems.length > 0 && <RowMenu items={menuItems} onOpenChange={onRowMenuOpenChange} />}
+            </div>}
+          />
+          {rowDetail && <div className="relative z-10 empty:hidden">{rowDetail(row, true)}</div>}
+        </div>
+      </li>
+    );
+  }
   return (
     // data-record-row marks this as ONE record of the list for the rendered UX gate
     // (the retired word budget): record words are data, never chrome. Keep it when
@@ -146,21 +227,7 @@ function DataTableMobileCardInner<Row>({
       data-record-row=""
       onClick={
         onActivate
-          ? (e) => {
-            // The card is the phone parity of the desktop's whole-row click (#3403): a tap on the
-            // card's plain area opens the record. The same guard as the desktop <tr> ignores
-            // clicks that originate from interactive elements inside the card (links, buttons,
-            // inputs); the title's activation control, checkbox and rowMenu also stop
-            // propagation themselves, so this is defence-in-depth for cells like a linked
-            // work-order number.
-            if (
-              (e.target as HTMLElement).closest(
-                'button, a, select, input, textarea, label, [role="checkbox"], [role="menuitem"], [contenteditable]'
-              )
-            )
-              return;
-            onActivate(row);
-          }
+          ? (e) => activateFromCard(e, () => onActivate(row))
           : undefined
       }
       className={cn(
@@ -289,6 +356,7 @@ export interface DataTableMobileProps<Row> {
   totals?: Array<{ key: string; label: React.ReactNode; values?: Record<string, React.ReactNode> }>;
   mobileCardTitle?: (row: Row) => React.ReactNode;
   mobileCardDetails?: (row: Row) => React.ReactNode;
+  cardLines?: (row: Row) => CardLines;
   rowExpander?: (row: Row) => React.ReactNode;
   rowDetail?: (row: Row, card: boolean) => React.ReactNode;
   cardValuesEnd?: boolean;
@@ -324,6 +392,7 @@ export function DataTableMobile<Row>({
   totals,
   mobileCardTitle,
   mobileCardDetails,
+  cardLines,
   rowExpander,
   rowDetail,
   cardValuesEnd,
@@ -413,6 +482,7 @@ export function DataTableMobile<Row>({
               contentKey={rowContentKey(modelRow.original, { onActivate, rowHref, rowMenu, accessibleRowLabel, selectionLabel, rowTarget }, columns[0])}
               mobileCardTitle={mobileCardTitle}
               mobileCardDetails={mobileCardDetails}
+              cardLines={cardLines}
               rowExpander={rowExpander}
               rowDetail={rowDetail}
               cardValuesEnd={cardValuesEnd}

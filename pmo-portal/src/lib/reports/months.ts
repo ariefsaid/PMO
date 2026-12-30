@@ -20,6 +20,20 @@ export function monthStart(day: string): string {
   return `${day.slice(0, 7)}-01`;
 }
 
+/**
+ * The first of the month `by` months from the month holding an ISO day. Text that is no date gives `NaN-NaN-01`;
+ * `addMonths` throws for it.
+ */
+export function shiftMonth(iso: string, by: number): string {
+  const d = new Date(Date.UTC(Number(iso.slice(0, 4)), Number(iso.slice(5, 7)) - 1 + by, 1));
+  return `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, '0')}-01`;
+}
+
+/** First-of-month values from `before` months back to `after` months ahead of an ISO day. */
+export function monthRange(iso: string, before: number, after: number): string[] {
+  return Array.from({ length: before + after + 1 }, (_, i) => shiftMonth(iso, i - before));
+}
+
 export function addMonths(month: string, n: number): string {
   const [y, m] = parts(month);
   return new Date(Date.UTC(y, m - 1 + n, 1)).toISOString().slice(0, 10);
@@ -33,6 +47,17 @@ export function monthsBetween(from: string, to: string): string[] {
 
 export function monthEnd(month: string): string {
   return addDays(addMonths(month, 1), -1);
+}
+
+/** The two-digit last day of a `YYYY-MM` or `YYYY-MM-DD` month. Text that is no date gives `NaN`; `monthEnd` throws for it. */
+export function lastDayOfMonth(month: string): string {
+  const [y, m] = parts(month);
+  return String(new Date(Date.UTC(y, m, 0)).getUTCDate()).padStart(2, '0');
+}
+
+/** The first of the month a Date falls in on the HOST clock. An instant read as a UTC month is `monthStart(d.toISOString())`. */
+export function monthStartOnHostClock(d: Date): string {
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-01`;
 }
 
 /** Inclusive day count, `b >= a`. */

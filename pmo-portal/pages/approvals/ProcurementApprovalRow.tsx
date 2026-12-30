@@ -1,4 +1,4 @@
-import { useDecisionSuccess, useQueueReasonCopy } from '@/src/components/blocks/decisionOutcomeContext';
+import { useDecisionSuccess } from '@/src/components/blocks/decisionOutcomeContext';
 import { DecisionBar } from '@/src/components/blocks/DecisionBar';
 import { useDecisionEvidenceBlocked } from '@/src/components/blocks/decisionBarContext';
 import { projectDisplayName } from '@/src/lib/projectDisplayName';
@@ -9,7 +9,7 @@ import { projectDisplayName } from '@/src/lib/projectDisplayName';
  * expand pattern. A disclosure button reveals:
  *   • DecisionSupportPanel (budget impact)
  *   • Line items from the procurement detail
- *   • Adjacent Approve / Reject actions (staged through ConfirmDialog)
+ *   • Adjacent Approve / Reject actions (each opens the note popover on its button)
  *
  * No navigation away from the inbox. `transition_procurement` RPC is the SoD
  * authority; `can('transition','procurement')` is the UX-only gate (ADR-0016).
@@ -20,7 +20,7 @@ import { useRowReturnState } from '@/src/hooks/useRowReturn';
 import { useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { ProjectNameLink } from '@/src/components/blocks/ProjectNameLink';
-import { ConfirmDialog, ReasonDialog } from '@/src/components/blocks/dialogs';
+import { DecisionPopover } from '@/src/components/blocks/DecisionPopover';
 import { Button } from '@/src/components/blocks/ActionButton';
 import { Icon } from '@/src/components/blocks/Icon';
 import { useToast } from '@/src/components/blocks/Toast';
@@ -35,6 +35,7 @@ import type { ProcurementWithRefs } from '@/src/lib/db/procurements';
 import { formatDay, formatNumberExact, formatTableMoney } from '@/src/lib/format';
 import { classifyMutationError, joinSentences } from '@/src/lib/classifyMutationError';
 import { DecisionSupportPanel } from '@/src/components/procurement/DecisionSupportPanel';
+import { PurchaseApprovalChain } from '@/src/components/procurement/PurchaseApprovalChain';
 import { useAuth } from '@/src/auth/useAuth';
 import { ProcurementFilesSubsection, type EmbeddedProcurementFile } from '@/pages/procurement/ProcurementFilesSubsection';
 import type { ProcPhase } from '@/src/lib/db/procurementFiles';
@@ -56,16 +57,15 @@ export const ProcurementApprovalPreview: React.FC<ProcurementApprovalPreviewProp
   factsShown = false,
 }) => {
   const returnState = useRowReturnState();
-  const { t } = useTranslation('procurement');
+  const { t } = useTranslation(['procurement', 'approvalInbox']);
   const { currentUser } = useAuth();
   const may = usePermission();
   const { toast } = useToast();
   const decided = useDecisionSuccess();
-  const reasonCopy = useQueueReasonCopy('return', row.title);
   const queryClient = useQueryClient();
   const detail = useProcurementDetail(row.id, { lean: true });
   const { transition } = useProcurementMutations(row.id);
-  const [pending, setPending] = useState<PendingAction | null>(null);
+  const [pending, setPending] = useState<{ to: PendingAction; anchor: HTMLElement } | null>(null);
   const [decisionError, setDecisionError] = useState<string | null>(null);
   const [budgetEvidence, setBudgetEvidence] = useState<'ready' | 'loading' | 'error'>('loading');
 
@@ -96,13 +96,13 @@ export const ProcurementApprovalPreview: React.FC<ProcurementApprovalPreviewProp
     return files.length ? [{ phase, parentId: parent.id, files }] : [];
   }));
 
-  const handleConfirm = async (reason?: string) => {
-    if (!pending || evidenceUnavailable || (pending === 'Approved' && ownRequest)) return;
-    const action = pending;
+  const handleConfirm = async (text: string) => {
+    if (!pending || evidenceUnavailable || (pending.to === 'Approved' && ownRequest)) return;
+    const action = pending.to;
     setDecisionError(null);
     try {
       await transition.mutateAsync(
-        { to: action, ...(action === 'Rejected' ? { notes: (reason ?? '').trim() } : {}) },
+        { to: action, ...(text ? { notes: text } : {}) },
       );
       setPending(null);
       queryClient.invalidateQueries({ queryKey: ['procurements', currentUser?.org_id] });
@@ -128,7 +128,7 @@ export const ProcurementApprovalPreview: React.FC<ProcurementApprovalPreviewProp
       <Button
         variant="outline"
         className="max-sm:min-h-11"
-        onClick={() => { setDecisionError(null); setPending('Rejected'); }}
+        onClick={(event) => { setDecisionError(null); setPending({ to: 'Rejected', anchor: event.currentTarget }); }}
         loading={transition.isPending}
         disabled={evidenceUnavailable}
       >
@@ -137,7 +137,7 @@ export const ProcurementApprovalPreview: React.FC<ProcurementApprovalPreviewProp
       <Button
         variant="primary"
         className="max-sm:min-h-11"
-        onClick={() => { setDecisionError(null); setPending('Approved'); }}
+        onClick={(event) => { setDecisionError(null); setPending({ to: 'Approved', anchor: event.currentTarget }); }}
         loading={transition.isPending}
         disabled={evidenceUnavailable || ownRequest}
       >
@@ -150,7 +150,11 @@ export const ProcurementApprovalPreview: React.FC<ProcurementApprovalPreviewProp
   return (
     <>
       <div className={isInline ? 'space-y-3' : 'flex h-full flex-col'}>
-                {ownRequest && <p role="status" className="text-control text-muted-foreground">{t('approvalRow.ownRequest', 'You submitted this request. Another user must approve it.')}</p>}
+        <PurchaseApprovalChain
+          className={isInline ? undefined : 'mb-4 shrink-0'}
+          purchase={detail.data ? { ...detail.data, requested_by_id: row.requested_by_id, approvalRoute: detail.data.approvalRoute ?? row.approvalRoute } : undefined}
+          pending={detail.isPending}
+        />
         {!factsShown && (
         <div className={isInline ? 'space-y-3' : 'border-b border-border bg-background pb-4 max-lg:sticky max-lg:top-0 max-lg:z-10 max-lg:pt-2'}>
           <div className="flex flex-wrap items-start justify-between gap-3">
@@ -277,39 +281,32 @@ export const ProcurementApprovalPreview: React.FC<ProcurementApprovalPreviewProp
               {t('approvalRow.open', 'Open procurement')}
             </Link>}
             {evidenceUnavailable && !detail.isPending && (detail.isError || detailMissing || budgetEvidence === 'error') && <span role="status" className="text-control text-muted-foreground">{t('approvalRow.evidenceNotLoaded', 'Evidence has not loaded. Reload it before you decide.')}</span>}
+            {canTransition && ownRequest && <span className="min-w-0 text-control text-muted-foreground">{t('approvalInbox:popover.ownRequest', 'You cannot approve your own request.')}</span>}
             {actionCluster}
           </div></DecisionBar>
         )}
       </div>
 
-      {pending === 'Approved' && (
-        <ConfirmDialog
+      {/* A refused purchase can be revised and resubmitted, so it reads "Return"; the stored state and the transition payload stay "Rejected". */}
+      {pending && (
+        <DecisionPopover
+          key={pending.to}
           open
-          title={t('approvalRow.approveTitle', 'Approve {{title}}?', { title: row.title })}
-          description={t('approvalRow.approveDescription', 'Approve {{title}} ({{amount}})? This will advance the procurement to the ordering stage.', {
-            title: row.title,
-            amount: money(row.total_value),
-          })}
-          confirmLabel={t('approvalRow.approve', 'Approve')}
+          anchor={pending.anchor}
+          kind={pending.to === 'Approved' ? 'approve' : 'return'}
+          title={pending.to === 'Approved'
+            ? t('approvalRow.approveTitle', 'Approve {{title}}?', { title: row.title })
+            : t('approvalInbox:reason.returnTitle', 'Return {{name}}', { name: row.title })}
+          line={pending.to === 'Approved'
+            ? t('approvalInbox:popover.approveLine', '{{amount}} · moves the purchase to ordering', { amount: money(row.total_value) })
+            : t('approvalInbox:popover.returnLine', '{{amount}} · the person who gets it back sees the reason', { amount: money(row.total_value) })}
+          noteReader={row.requested_by?.full_name}
           loading={transition.isPending}
           error={decisionError}
+          onConfirm={(text) => void handleConfirm(text)}
           onCancel={() => { setPending(null); setDecisionError(null); }}
-          onConfirm={() => handleConfirm()}
         />
       )}
-      {/* The one Return dialog. A refused purchase can be revised and resubmitted, so it reads "Return"; the stored state and the transition payload stay "Rejected". */}
-      <ReasonDialog
-        open={pending === 'Rejected'}
-        kind="return"
-        actionsInlineOnMobile
-        {...reasonCopy}
-        subject={t('approvalRow.rejectSubject', 'purchase request')}
-        context={`${row.title} · ${money(row.total_value)}`}
-        loading={transition.isPending}
-        error={decisionError}
-        onConfirm={(reason) => handleConfirm(reason)}
-        onCancel={() => { setPending(null); setDecisionError(null); }}
-      />
     </>
   );
 };

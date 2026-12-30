@@ -113,6 +113,24 @@ export interface SortState {
   dir: 'asc' | 'desc';
 }
 
+/** One named fact of a phone card's second line. The label is read out, never drawn. Blank content leaves the fact out. */
+export interface CardFact {
+  label: React.ReactNode;
+  content: React.ReactNode;
+}
+
+/** The two lines of a phone list card (#2061): name and status, then customer, value and progress. Every other
+ *  field of the row stays on the record it opens. A price the reader may not see is simply not passed. */
+export interface CardLines {
+  name: React.ReactNode;
+  status?: React.ReactNode;
+  customer?: CardFact;
+  value?: CardFact;
+  progress?: CardFact;
+  /** A blocking reason that only the row states. It sits under the two lines. */
+  note?: React.ReactNode;
+}
+
 export interface DataTableSelection<Row> {
   /** Controlled selection shared across grouped tables when needed. */
   selectedIds: ReadonlySet<string>;
@@ -128,7 +146,7 @@ interface DataTablePropsBase<Row> {
   /**
    * The table's column list. ⚑ **Memoised pages contract (#2102).** A row/card re-renders only
    * when its data, its selection/target flags, a locale switch, or this ARRAY's IDENTITY
-   * changes; `rowMenu`, `onActivate`, `rowLabel`, `mobileCardTitle`, `mobileCardDetails` and
+   * changes; `rowMenu`, `onActivate`, `rowLabel`, `mobileCardTitle`, `mobileCardDetails`, `cardLines` and
    * the `rowKey`/`selectionLabel` closures are compared by PRESENCE only, never by identity.
    * So a cell may read page state (query status, permissions, currency, a "Unavailable" money
    * state) only through the closures it captures while this array is built: if that state can
@@ -158,6 +176,9 @@ interface DataTablePropsBase<Row> {
   /** Compact mobile title and details for record cards that do not need a field-by-field definition list. */
   mobileCardTitle?: (row: Row) => React.ReactNode;
   mobileCardDetails?: (row: Row) => React.ReactNode;
+  /** Phone cards as two-line rows. Replaces `mobileCardTitle` and `mobileCardDetails`. When `rowLabel` is not given,
+   *  `name` draws its own link or button; either way that control's hit area is the whole row. */
+  cardLines?: (row: Row) => CardLines;
   /** `engine="grid"` and cards: a control before the first cell's content (cards: before the row menu) that opens
    *  `rowDetail`. Cells and cards are cached per row, so it must read its open state from context, and be a stable function. */
   rowExpander?: (row: Row) => React.ReactNode;
@@ -358,6 +379,7 @@ export function DataTable<Row>({
   accessibleName,
   mobileCardTitle,
   mobileCardDetails,
+  cardLines,
   rowExpander,
   rowDetail,
   openRowIds,
@@ -755,6 +777,7 @@ export function DataTable<Row>({
           totals={totals}
           mobileCardTitle={mobileCardTitle}
           mobileCardDetails={mobileCardDetails}
+          cardLines={cardLines}
           rowExpander={rowExpander}
           rowDetail={rowDetail}
           cardValuesEnd={cardValuesEnd}

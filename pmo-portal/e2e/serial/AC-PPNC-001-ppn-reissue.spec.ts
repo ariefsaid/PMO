@@ -1,12 +1,13 @@
 // @e2e-isolation: serial — creates ERP money documents and mutates the shared organization ERP binding.
 /** AC-PPNC-001: Finance cancels in PMO, raises a fresh work-order invoice, and a non-author submits it. */
-import { test, expect, type Page } from '@playwright/test';
+import { test, expect, type Locator, type Page } from '@playwright/test';
 import { createClient } from '@supabase/supabase-js';
 import { dispatchCreateRevenue, dispatchTransitionRevenue, SAR_CURRENCY, seedSAR, signInAdmin, signInApprover } from './_sarHelpers';
 import { ownedContextOptions, pickComboboxOption, signIn, waitForFonts } from '../helpers';
 import { assertLocalBenchUrl } from './_benchGuard';
 import { openWorkOrderArea } from '../support/workOrderArea';
 import { laneIncomplete } from './_laneSettings';
+import { clearFeatureOverride, setFeatureOverride } from './_orgFeatureHelpers';
 
 const FUNCTIONS_URL = process.env.SUPABASE_FUNCTIONS_URL ?? '';
 const AUTH_URL = process.env.SUPABASE_URL ?? process.env.VITE_SUPABASE_URL ?? FUNCTIONS_URL;
@@ -53,11 +54,20 @@ async function sendWithRetry(create: (key: string) => Promise<Response>, key: st
   }
   return response;
 }
-const money = (amount: number) => new Intl.NumberFormat('en-US', { style: 'currency', currency: 'IDR', minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(amount);
-const tableAmount = (amount: number) => new RegExp(amount.toLocaleString('en-US').replace(/,/g, '[,.\\s\\u00a0]'));
+/** The whole-unit amount a figure states, and nothing longer: "IDR 0" is not found inside "IDR 1,200,000". */
+const tableAmount = (amount: number) => new RegExp(`IDR\\s${amount.toLocaleString('en-US')}(?![\\d,.])`);
 async function openInvoices(page: Page, customerName: string) {
   await page.goto('/sales-invoices');
   await page.getByRole('searchbox', { name: 'Search sales invoices' }).fill(customerName);
+  // The settled search lands in the address and redraws the rows; a menu opened before that closes again.
+  await expect(page).toHaveURL((url) => url.searchParams.get('q') === customerName);
+}
+/** The invoice row's own "Outstanding" cell, found by its column header. */
+async function outstandingCell(page: Page, row: Locator) {
+  const headers = await page.getByRole('table').filter({ has: row }).getByRole('columnheader').allInnerTexts();
+  const column = headers.findIndex((text) => /^outstanding/i.test(text.trim()));
+  expect(column, `the invoice list has an Outstanding column: ${headers.join(' | ')}`).toBeGreaterThanOrEqual(0);
+  return row.getByRole('cell').nth(column);
 }
 async function invoiceAction(page: Page, invoiceName: string, action: 'Cancel' | 'Submit') {
   const row = page.getByRole('row').filter({ hasText: invoiceName });
@@ -119,6 +129,7 @@ test('AC-PPNC-001 Finance cancels and re-issues with fresh PPN and independent a
   const oldBindings = await snapshot('external_org_bindings', 'external_tier', 'erpnext');
   const oldOwnership = await snapshot('external_domain_ownership', 'domain', 'revenue');
   const oldCustomerRefs = await snapshot('external_refs', 'external_record_id', 'Customer:Spike Customer');
+  const oldRevenueSwitch = await snapshot('org_features', 'feature_key', 'revenue');
   const suffix = `ppnc001-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
   const seeded = await seedSAR(admin, suffix);
   const workOrderId = crypto.randomUUID();
@@ -145,21 +156,22 @@ test('AC-PPNC-001 Finance cancels and re-issues with fresh PPN and independent a
   const projectName = `SPIKE-PROJ-${suffix}`;
   const cleanupFailures: string[] = [];
   async function renderedStage(revenue: number, ar: number, invoiced: number, pending: number, remaining: number) {
+    // Revenue by Project is now the Finance > Reports pack: a project on hand keeps its row, and its invoiced
+    // figure and invoice count say zero when no submitted invoice is left.
     await page.goto('/revenue-by-project');
+    await expect(page).toHaveURL(/\/finance\/reports/);
     await waitForFonts(page);
-    await expect(page.getByRole('heading', { name: 'Revenue by Project', exact: true })).toBeVisible();
-    await expect(page.getByText("Couldn't load revenue data", { exact: true })).toHaveCount(0);
+    await expect(page.getByRole('heading', { name: 'Reports', exact: true })).toBeVisible();
+    await page.getByRole('searchbox', { name: 'Search projects' }).fill(projectName);
     const revenueRow = page.getByRole('row').filter({ hasText: projectName });
-    if (revenue === 0 && ar === 0) {
-      // No submitted invoices means the project has no active revenue row, not a fabricated zero row.
-      await expect(page.getByTestId('dt-table-branch').or(page.getByText('No revenue data yet', { exact: true }))).toBeVisible();
-      await expect(revenueRow).toHaveCount(0);
-    } else {
-      await expect(revenueRow).toBeVisible();
-      await expect(revenueRow.getByRole('cell').nth(2)).toHaveText(money(revenue));
-      await expect(revenueRow.getByRole('cell').nth(3)).toHaveText(money(ar));
-      await expect(revenueRow.getByRole('cell').nth(4)).toHaveText('1');
-    }
+    await expect(revenueRow.getByTestId('pack-cell-invoicedToDate')).toHaveText(tableAmount(revenue));
+    await expect(revenueRow.getByTestId('pack-cell-invoices')).toHaveText(revenue === 0 ? '0' : '1');
+    // What the client still owes is on the receivables list: the one open invoice, or none.
+    await openInvoices(page, customerName);
+    await expect(page.getByRole('row').filter({ hasText: customerName }).first()).toBeVisible();
+    const openRow = page.getByRole('row').filter({ hasText: customerName }).filter({ hasText: 'Unpaid' });
+    await expect(openRow).toHaveCount(ar === 0 ? 0 : 1);
+    if (ar !== 0) await expect(await outstandingCell(page, openRow)).toHaveText(tableAmount(ar));
     await page.goto(`/work-orders/${workOrderId}`);
     await openWorkOrderArea(page, 'billing');
     await waitForFonts(page);
@@ -170,6 +182,8 @@ test('AC-PPNC-001 Finance cancels and re-issues with fresh PPN and independent a
     await expect(billing.getByTestId('billing-pending')).toContainText(tableAmount(pending));
   }
   try {
+    // Once ERPNext owns revenue, the revenue screens show only where the Operator switched them on (FR-PLN-005a).
+    await setFeatureOverride('revenue', true);
     const versions = await bench('method/frappe.utils.change_log.get_versions');
     expect(versions.status).toBe(200);
     const versionBody = await versions.json();
@@ -210,7 +224,7 @@ test('AC-PPNC-001 Finance cancels and re-issues with fresh PPN and independent a
     await openInvoices(page, customerName);
     const originalRow = page.getByRole('row').filter({ hasText: originalName });
     await expect(originalRow).toContainText('Unpaid');
-    await expect(originalRow).toContainText(money(1_332_000));
+    await expect(originalRow).toContainText(tableAmount(1_332_000));
     await renderedStage(1_200_000, 1_332_000, 1_200_000, 0, 3_800_000);
     console.log('S1 PASS: ERP 1; net 1200000; tax 132000; gross/AR 1332000; rendered Unpaid row; revenue/WO invoiced 1200000; remaining 3800000');
 
@@ -244,11 +258,13 @@ test('AC-PPNC-001 Finance cancels and re-issues with fresh PPN and independent a
       expect(route.request().method()).toBe('POST');
       await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ items }) });
     });
+    await page.goto(`/projects/${seeded.projectId}/orders`);
     const workOrderRow = page.getByRole('row').filter({ hasText: `WO-${suffix}` });
-    await workOrderRow.getByRole('button', { name: 'Invoice', exact: true }).click();
+    await workOrderRow.getByRole('button', { name: 'Row actions', exact: true }).click();
+    await page.getByRole('menuitem', { name: 'Raise invoice', exact: true }).click();
     const form = page.getByRole('dialog', { name: 'Invoice this work order', exact: true });
     await pickComboboxOption(form, page, /ERP item/i, /SPIKE-ITEM-1/);
-    await form.getByRole('textbox', { name: /Amount \(excl\. PPN\)/ }).fill('2400000');
+    await form.getByRole('textbox', { name: /Amount \(excl\. tax\)/ }).fill('2400000');
     await form.getByRole('button', { name: 'Create draft invoice', exact: true }).click();
     await expect(form).toBeHidden({ timeout: 60_000 });
     const replacements = await admin.from('sales_invoices').select('id,si_number,status,erp_docstatus,work_order_id').eq('project_id', seeded.projectId).neq('id', originalId);
@@ -285,9 +301,9 @@ test('AC-PPNC-001 Finance cancels and re-issues with fresh PPN and independent a
     const historicalRow = page.getByRole('row').filter({ hasText: originalName });
     const currentRow = page.getByRole('row').filter({ hasText: replacement.si_number! });
     await expect(historicalRow).toContainText('Cancelled');
-    await expect(historicalRow).toContainText(money(1_332_000));
+    await expect(historicalRow).toContainText(tableAmount(1_332_000));
     await expect(currentRow).toContainText('Unpaid');
-    await expect(currentRow).toContainText(money(2_664_000));
+    await expect(currentRow).toContainText(tableAmount(2_664_000));
     await expect(page.getByRole('row').filter({ hasText: customerName })).toHaveCount(2);
     await renderedStage(2_400_000, 2_664_000, 2_400_000, 0, 2_600_000);
     console.log('S3 PASS: original ERP 2/new ERP 1; taxes [{charge_type:On Net Total,rate:11,tax_amount:264000,total:2664000,included_in_print_rate:0}]; separate Cancelled/Unpaid rows; rendered revenue 2400000; AR 2664000; count 1; WO invoiced 2400000/pending 0/remaining 2600000');
@@ -350,6 +366,10 @@ test('AC-PPNC-001 Finance cancels and re-issues with fresh PPN and independent a
     await cleanupAttempt('ERP binding snapshot verification', async () => expect(await snapshot('external_org_bindings', 'external_tier', 'erpnext')).toEqual(oldBindings));
     await cleanupAttempt('revenue ownership snapshot verification', async () => expect(await snapshot('external_domain_ownership', 'domain', 'revenue')).toEqual(oldOwnership));
     await cleanupAttempt('customer reference snapshot verification', async () => expect(await snapshot('external_refs', 'external_record_id', 'Customer:Spike Customer')).toEqual(oldCustomerRefs));
+    await cleanupAttempt('revenue switch restoration', async () => {
+      if (oldRevenueSwitch.length) await setFeatureOverride('revenue', oldRevenueSwitch[0].enabled);
+      else await clearFeatureOverride('revenue');
+    });
     await approverContext.close().catch(() => undefined);
     if (cleanupFailures.length) console.log(`ERP/fixture cleanup incomplete: ${cleanupFailures.length} action(s) require recovery`);
   }

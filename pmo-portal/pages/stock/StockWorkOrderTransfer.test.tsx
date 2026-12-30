@@ -13,12 +13,12 @@ import refusalsEn from '@/public/locales/en/refusals.json';
 import refusalsId from '@/public/locales/id/refusals.json';
 
 const h = vi.hoisted(() => ({
-  enabled: true, settingsError: false, retrySettings: vi.fn(), role: 'Engineer', real: 'Engineer', post: vi.fn(), postWithProof: vi.fn(), navigate: vi.fn(),
+  enabled: true, read: null as null | Record<string, unknown>, settingsError: false, retrySettings: vi.fn(), role: 'Engineer', real: 'Engineer', post: vi.fn(), postWithProof: vi.fn(), navigate: vi.fn(),
   settings: { handoverScope: 'transfers', proofTiming: 'before_posting' } as { handoverScope: string; proofTiming: string },
   noIssued: false, pipeWorkItem: 'e1' as string | null, workItemReads: [] as (string | undefined)[],
 }));
 vi.mock('react-router', async (orig) => ({ ...(await orig<typeof import('react-router')>()), useNavigate: () => h.navigate }));
-vi.mock('@/src/hooks/useOrgSwitch', () => ({ useOrgSwitch: () => ({ data: h.enabled }) }));
+vi.mock('@/src/hooks/useOrgSwitch', () => ({ useOrgSwitch: () => h.read ?? { data: h.enabled } }));
 vi.mock('@/src/hooks/useStockWorkOrderTransfer', () => ({
   useWoTransferRefresh: () => async () => [],
   useProjectWorkOrdersForStock: (p?: string) => ({ data: p ? h.noIssued ? [{ id: 'wd', wo_number: null, title: 'Unnumbered', status: 'Draft' }] : [
@@ -46,7 +46,7 @@ beforeAll(() => { i18next.addResourceBundle('en', 'stock', stockEn, true, true);
 beforeEach(() => {
   vi.clearAllMocks();
   h.noIssued = false; h.pipeWorkItem = 'e1'; h.workItemReads = [];
-  h.enabled = true; h.settingsError = false; h.role = 'Engineer'; h.real = 'Engineer';
+  h.enabled = true; h.read = null; h.settingsError = false; h.role = 'Engineer'; h.real = 'Engineer';
   h.settings = { handoverScope: 'transfers', proofTiming: 'before_posting' };
   h.post.mockResolvedValue('wot-1'); h.postWithProof.mockResolvedValue('wot-1');
 });
@@ -108,6 +108,23 @@ describe('StockWorkOrderTransfer (AC-WOT-016, 017, 019)', () => {
     expect(screen.queryByRole('button', { name: /Move to the other work order/ })).not.toBeInTheDocument();
   });
 
+  it('#3546 while the setting is read the page shows loading, never that transfers are off', () => {
+    h.read = { data: undefined, isPending: true, isError: false, isFetching: true, refetch: vi.fn() };
+    renderPage();
+    expect(screen.getByTestId('liststate-loading')).toBeInTheDocument();
+    expect(screen.queryByText('Work-order transfers are off')).not.toBeInTheDocument();
+    expect(screen.queryByRole('combobox', { name: /Project/ })).not.toBeInTheDocument();
+  });
+  it('#3546 a failed read of the setting names it and Retry reads the setting only', async () => {
+    const refetch = vi.fn();
+    h.read = { data: undefined, isPending: false, isError: true, isFetching: false, refetch };
+    renderPage();
+    expect(screen.getByText('The work-order transfer setting could not be loaded.')).toBeInTheDocument();
+    expect(screen.queryByText('Work-order transfers are off')).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Retry' }));
+    expect(refetch).toHaveBeenCalledOnce();
+    expect(h.retrySettings).not.toHaveBeenCalled();
+  });
   it('#3142 the row number is set apart from the label, never run into it', () => {
     renderPage();
     expect(screen.getByText('Item 1')).toBeInTheDocument();

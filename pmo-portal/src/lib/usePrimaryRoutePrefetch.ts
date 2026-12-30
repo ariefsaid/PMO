@@ -1,6 +1,6 @@
 import { useEffect, useRef } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
-import type { DataRouter, RouterState } from 'react-router';
+import { createPath, type DataRouter, type RouterState } from 'react-router';
 import type { Role } from '@/src/auth/AuthContext';
 import { useAuth } from '@/src/auth/useAuth';
 import { isLightAccount } from '@/src/auth/lightAccount';
@@ -18,6 +18,7 @@ export function usePrimaryRoutePrefetch(router: DataRouter | null, role: Role | 
   const orgId = user?.org_id;
   const profileRole = user?.role;
   const builtInRoleKey = user?.built_in_role;
+  const managerId = user?.manager_id;
   const token = session?.access_token;
   const invitePending = session?.user?.user_metadata?.invite_pending === true;
   const lightAccount = isLightAccount(user);
@@ -28,7 +29,7 @@ export function usePrimaryRoutePrefetch(router: DataRouter | null, role: Role | 
       return;
     }
     const identity = {
-      userId, orgId, token, role, profileRole, builtInRoleKey, invitePending, lightAccount,
+      userId, orgId, token, role, profileRole, builtInRoleKey, managerId, invitePending, lightAccount,
       isCurrent: () => {
         const current = latest.current;
         return !current.auth.loading && !current.auth.profileError
@@ -40,7 +41,7 @@ export function usePrimaryRoutePrefetch(router: DataRouter | null, role: Role | 
     };
     const start = ({ navigation, location }: RouterState) => {
       const next = navigation.location ?? location;
-      prefetchPrimaryRoute(client, next.pathname + next.search, identity);
+      prefetchPrimaryRoute(client, createPath(next), identity);
     };
     const identityKey = JSON.stringify([userId, orgId, token, role, profileRole, builtInRoleKey]);
     if (!initialOnly || initialStarted.current !== identityKey) {
@@ -55,5 +56,5 @@ export function usePrimaryRoutePrefetch(router: DataRouter | null, role: Role | 
           || ((key[0] === 'may-order-purchases' || key[0] === 'purchase-case-read') && key[1] === orgId))) start(router.state);
     });
     return () => { unsubscribeRouter?.(); unsubscribeFeatures(); };
-  }, [router, client, userId, orgId, profileRole, builtInRoleKey, token, role, invitePending, lightAccount, auth.loading, auth.profileError, session, initialOnly]);
+  }, [router, client, userId, orgId, profileRole, builtInRoleKey, managerId, token, role, invitePending, lightAccount, auth.loading, auth.profileError, session, initialOnly]);
 }

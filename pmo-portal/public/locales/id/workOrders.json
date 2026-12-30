@@ -639,6 +639,7 @@
     "costBudget": "Anggaran {{amount}}",
     "cannotTotal": "Tidak dapat dijumlah",
     "ofOrder": "dari {{amount}}",
+    "progressShare": "{{percent}}% selesai",
     "openSteps": "{{count}} terbuka",
     "late": "{{count}} terlambat",
     "tile": {
@@ -665,7 +666,7 @@
     "group": {
       "label": "Kelompokkan menurut"
     },
-    "openFullPage": "Buka halaman penuh"
+    "openFullPage": "Buka halaman lengkap"
   },
   "pageIndex": {
     "label": "Bagian $t(common:terms.clientWorkOrder) ini",

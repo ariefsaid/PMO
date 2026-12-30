@@ -125,6 +125,7 @@
       "capability": "Aplikasi Odoo tersedia",
       "capabilityMissing": "Belum tersedia: {{missing}}",
       "capabilityHint": "Dicek saat perusahaan dipilih dan pada setiap cek ulang.",
+      "outstandingJournals": "Jurnal berikut tidak memposting pembayaran langsung ke akun bank atau kasnya sendiri: {{journals}}. Pembayaran belum masuk ke saldo bank atau kas sampai ada yang merekonsiliasi rekening koran di Odoo. Jika Anda merekonsiliasi rekening koran di Odoo, pertahankan pengaturan ini.",
       "mapOnce": "Petakan sekali",
       "mapOnceHint": "Akun, satuan, dan gudang bawaan diusulkan bersamaan dan diterima dalam satu langkah.",
       "sends": "Pengiriman selesai",
@@ -429,6 +430,7 @@
         "planFirst": "Pilih dulu rencana akun biaya untuk proyek, lalu kirim proyek ini lagi.",
         "projectNumber": "Proyek ini belum punya nomor proyek, sehingga akun biayanya tidak bisa diberi nama. Beri nomor, lalu kirim lagi.",
         "unitUnmapped": "ERP menolak {{noun}} ini: satuannya belum cocok dengan satuan di Odoo.",
+        "categoryMissing": "ERP menolak {{noun}} ini: Odoo tidak punya kategori produk tingkat atas bernama Goods. Tambahkan di Odoo, lalu kirim lagi.",
         "notApplied": "Baris ini tidak dapat diterapkan.",
         "companyGone": "Perusahaan ini sudah tidak ada di PMO.",
         "projectGone": "Proyek ini sudah tidak ada di PMO.",
@@ -539,14 +541,14 @@
     },
     "fiscalYear": {
       "label": "Tahun fiskal berikutnya",
-      "missingRole": "Minta Admin memberikan izin Baca dan Buat pada jenis dokumen Fiscal Year kepada pengguna integrasi di ERPNext. PMO memeriksa kembali pada sinkronisasi berikutnya.",
-      "noCurrentYear": "Minta Admin menambahkan atau mengaktifkan Fiscal Year yang mencakup hari ini di ERPNext dan menetapkannya ke perusahaan yang terhubung. PMO memeriksa kembali pada sinkronisasi berikutnya.",
-      "disabledYear": "Minta Admin meninjau Fiscal Year {{year}} yang nonaktif di ERPNext dan mengaktifkannya hanya jika periodenya sesuai. PMO memeriksa kembali pada sinkronisasi berikutnya.",
-      "held": "Perhatian Operator diperlukan karena PMO tidak dapat mengonfirmasi tahun fiskal berikutnya.",
-      "refused": "Perhatian Operator diperlukan karena PMO tidak dapat membuat tahun fiskal berikutnya.",
-      "refusedNoReason": "Perhatian Operator diperlukan karena PMO tidak dapat membuat tahun fiskal berikutnya.",
-      "ambiguousOverlap": "Minta Admin memperbaiki rentang tanggal dan penetapan perusahaan Fiscal Year di ERPNext agar hanya satu tahun aktif yang berlaku. PMO memeriksa kembali pada sinkronisasi berikutnya.",
-      "reviewSettings": "Minta Admin meninjau pengaturan Fiscal Year di ERPNext untuk perusahaan yang terhubung. PMO memeriksa kembali pada sinkronisasi berikutnya."
+      "missingRole": "Minta Operator platform memberikan izin Baca dan Buat pada jenis dokumen Fiscal Year kepada pengguna integrasi di ERPNext. PMO memeriksa kembali pada sinkronisasi berikutnya.",
+      "noCurrentYear": "Minta Operator platform menambahkan atau mengaktifkan Fiscal Year yang mencakup hari ini di ERPNext dan menetapkannya ke perusahaan yang terhubung. PMO memeriksa kembali pada sinkronisasi berikutnya.",
+      "disabledYear": "Minta Operator platform meninjau Fiscal Year {{year}} yang nonaktif di ERPNext dan mengaktifkannya hanya jika periodenya sesuai. PMO memeriksa kembali pada sinkronisasi berikutnya.",
+      "held": "Perhatian Operator platform diperlukan karena PMO tidak dapat mengonfirmasi tahun fiskal berikutnya.",
+      "refused": "Perhatian Operator platform diperlukan karena PMO tidak dapat membuat tahun fiskal berikutnya.",
+      "refusedNoReason": "Perhatian Operator platform diperlukan karena PMO tidak dapat membuat tahun fiskal berikutnya.",
+      "ambiguousOverlap": "Minta Operator platform memperbaiki rentang tanggal dan penetapan perusahaan Fiscal Year di ERPNext agar hanya satu tahun aktif yang berlaku. PMO memeriksa kembali pada sinkronisasi berikutnya.",
+      "reviewSettings": "Minta Operator platform meninjau pengaturan Fiscal Year di ERPNext untuk perusahaan yang terhubung. PMO memeriksa kembali pada sinkronisasi berikutnya."
     },
     "m365App": {
       "heading": "Aplikasi Microsoft 365",
@@ -853,6 +855,7 @@
       "down": "Turunkan",
       "remove": "Hapus",
       "add": "Tambah titik pemeriksaan",
+      "limit": "Paling banyak 12 titik pemeriksaan.",
       "save": "Simpan titik pemeriksaan",
       "saved": "Titik pemeriksaan disimpan",
       "invalid": {
@@ -912,12 +915,12 @@
     },
     "claimOverCap": {
       "title": "Klaim melebihi kuantitas yang dapat ditagih",
+      "summary": "Menolak baris klaim di atas kuantitas yang masih dapat ditagih. Bila nonaktif, klaim tetap diloloskan dengan peringatan.",
       "loadError": "Pengaturan kuantitas klaim tidak dapat dimuat.",
       "saved": "Pengaturan kuantitas klaim disimpan",
       "helper": "Setiap baris klaim diukur terhadap kuantitas yang masih dapat ditagih pada baris perintah kerja-nya: kuantitas hasil survei bila ada, jika tidak kuantitas yang diterima (BAST), jika tidak kuantitas yang dipesan, dikurangi yang sudah diambil klaim aktif. Hanya peringatan meloloskan klaim dengan peringatan di formulir. Tolak menghentikan klaim sampai kuantitas diturunkan atau penerimaan berikutnya dikonfirmasi.",
       "warn": "Hanya peringatan",
       "block": "Tolak",
-      "adminOnly": "Hanya Admin yang dapat mengubah ini.",
       "turnOn": "Tolak klaim yang melebihi kuantitas yang dapat ditagih",
       "turnOff": "Hanya beri peringatan pada klaim yang melebihi kuantitas yang dapat ditagih"
     },

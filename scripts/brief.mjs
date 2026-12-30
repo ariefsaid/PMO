@@ -79,6 +79,9 @@ export const reportRoute = (text, { ui = false, shared = false } = {}) => {
   const has = (key) => new RegExp(`^${key}:[ \\t]*[^\\s<]`, 'm').test(text);
   if (!has('Proof')) return { refuse: 'no Proof: line with a command' };
   if ((ui || shared) && !has('UX-Evidence')) return { refuse: 'a UI report needs a UX-Evidence: line with a path' };
+  // #3333: a screen built without its design skills goes back; it is never a listed deviation.
+  const skipped = text.match(/^[ \t*_-]*skills?[ \t]+(?:were[ \t]+)?not[ \t]+run[ \t*_:]*(.*)$/im)?.[1].trim();
+  if ((ui || shared) && skipped && !/^(none|no|nothing)\b/i.test(skipped)) return { refuse: 'a required skill was not run' };
   if (text.split('\n').some((l) => REMOVAL.test(l) && !NEGATED.test(l))) return { hold: 'keep the feature until the owner names the removal' };
   if (ui || shared) {
     const scope = shared ? 'shared design and its exceptions' : 'screen';

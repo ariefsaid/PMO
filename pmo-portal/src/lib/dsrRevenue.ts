@@ -1,4 +1,4 @@
-import { formatExactCents } from './exactDecimal';
+import { formatExactCents, mulRound } from './exactDecimal';
 
 /**
  * Daily site report revenue (#1522, FR-DSR-010). Exact decimal arithmetic on bigints, never floats
@@ -27,30 +27,15 @@ export interface DsrRevenue {
   unratedCount: number;
 }
 
-interface Scaled {
-  units: bigint;
-  scale: number;
+/** Text for the decimal module: outer blanks ignored, any signed value refused (as blank). */
+function unsignedText(value: DecimalInput): string {
+  const text = typeof value === 'number' ? String(value) : value.trim();
+  return text.startsWith('-') ? '' : text;
 }
 
-/** A plain non-negative decimal ("12", "0.125") to integer units at its own scale; anything else is null. */
-function parseDecimal(value: DecimalInput): Scaled | null {
-  const text = typeof value === 'number' ? (Number.isFinite(value) ? String(value) : '') : value.trim();
-  const match = /^(\d+)(?:\.(\d+))?$/.exec(text);
-  if (!match) return null;
-  const fraction = match[2] ?? '';
-  return { units: BigInt(match[1] + fraction), scale: fraction.length };
-}
-
-/** quantity x rate in cents, rounded half-up (both inputs are non-negative). */
+/** quantity x rate in cents, rounded half-up (both inputs are non-negative); null when either is not a plain decimal. */
 export function dsrLineAmountCents(quantity: DecimalInput, rate: DecimalInput): bigint | null {
-  const q = parseDecimal(quantity);
-  const r = parseDecimal(rate);
-  if (!q || !r) return null;
-  const product = q.units * r.units;
-  const scale = q.scale + r.scale;
-  if (scale <= 2) return product * 10n ** BigInt(2 - scale);
-  const divisor = 10n ** BigInt(scale - 2);
-  return (product * 2n + divisor) / (divisor * 2n);
+  return mulRound(unsignedText(quantity), unsignedText(rate), 2);
 }
 
 export function dsrReportRevenue(lines: DsrRevenueLineInput[]): DsrRevenue {

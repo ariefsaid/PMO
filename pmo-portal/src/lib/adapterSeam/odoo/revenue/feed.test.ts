@@ -18,6 +18,28 @@ describe('Odoo revenue feed parsing', () => {
     });
   });
 
+  it('#2290 a posted invoice carries the ledger date, so a sweep never restores the date the ledger refused', () => {
+    const date = (over: Record<string, unknown>) => REVENUE_FEED_SPECS['sales-invoice'].parse(move(over))?.attrs.date;
+    expect(date({ date: '2026-12-01' })).toBe('2026-12-01');
+    expect(date({ date: '2026-12-01', state: 'draft' })).toBe('2026-11-01');   // a draft is not in the ledger yet
+    expect(date({ date: '2026-12-01', invoice_date: false })).toBeNull();
+  });
+
+  it('#2290 a receipt carries the date of its ledger entry, read once for the page', async () => {
+    const calls: string[] = [];
+    const base = { payment_type: 'inbound', partner_type: 'customer', amount: 100, date: '2026-11-02', state: 'paid', partner_id: [41, 'Client A'], currency_id: [1, 'IDR'], write_date: '2026-11-02 10:00:00' };
+    const fake = async <T>(model: string, _method: string, body: Record<string, unknown> = {}): Promise<T> => {
+      calls.push(model);
+      if (model === 'ir.model.data') return [] as T;
+      if (model === 'account.move') { expect(body.domain).toEqual([['id', 'in', [900]]]); return [{ id: 900, date: '2026-12-01' }] as T; }
+      return [{ ...base, id: 71, name: 'PAY/71', move_id: [900, 'PBNK1/900'] }, { ...base, id: 72, name: 'PAY/72', move_id: false }] as T;
+    };
+    const spec = REVENUE_FEED_SPECS['incoming-payment'];
+    const { rows } = parsePage(spec, await revenueFeedReaders(fake, spec, 8).read([], 'id asc', 200));
+    expect(rows.map((row) => row.attrs.date)).toEqual(['2026-12-01', '2026-11-02']);
+    expect(calls.filter((model) => model === 'account.move')).toHaveLength(1);
+  });
+
   it('AC-OCI-075 keeps a credit note negative at the database boundary and carries its reversed invoice reference', () => {
     const row = REVENUE_FEED_SPECS['credit-note'].parse(move({
       move_type: 'out_refund', name: 'CN/2026/00051', state: 'posted', reversed_entry_id: [51, 'INV/2026/00051'],

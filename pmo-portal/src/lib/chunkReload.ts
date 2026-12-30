@@ -19,6 +19,34 @@ export function isChunkLoadError(error: unknown): boolean {
   return CHUNK_ERROR_PATTERN.test(message);
 }
 
+declare global {
+  /** Written by the generated code of `src/lib/build/routeRepositoryPreload.ts`, which can import nothing. */
+  var __pmoMissedPageFiles: Set<string> | undefined;
+}
+/** #3289: the failures of the repository files that a page part owns. The page shows without them. */
+globalThis.__pmoMissedPageFiles ??= new Set();
+
+/** True when a read fails on a repository file that its page part had already asked for in vain. */
+export function isMissedPageFile(error: unknown): error is Error {
+  return error instanceof Error && isChunkLoadError(error) && globalThis.__pmoMissedPageFiles?.has(error.message) === true;
+}
+
+/** The waits before the first and the second retry of a failed download. */
+const RETRY_DELAYS_MS = [300, 900];
+
+/** Runs `load` again when its download fails. Any other failure is thrown at once: a repeat cannot repair it. */
+export async function importWithRetry<M>(load: () => Promise<M>): Promise<M> {
+  for (const delay of RETRY_DELAYS_MS) {
+    try {
+      return await load();
+    } catch (error) {
+      if (!isChunkLoadError(error)) throw error;
+      await new Promise((resolve) => setTimeout(resolve, delay));
+    }
+  }
+  return load();
+}
+
 /**
  * Pure predicate: true when `message` looks like a stale-chunk dynamic-import
  * failure AND this session hasn't already reloaded for one (the guard that

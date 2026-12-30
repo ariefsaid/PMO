@@ -12,6 +12,8 @@ import type { AcceptanceAwaitingConfirmationRow } from '@/src/lib/db/workOrderAc
 import type { WaitingDecisionRow } from '@/src/lib/db/waitingDecisions';
 import { formatCurrency, formatDay, formatDayRange, formatDayYear, formatMonthYearShort, formatNumberMax2, formatTableMoney } from '@/src/lib/format';
 import { invoiceGross, invoiceNumber } from '@/src/lib/revenue/nativeInvoice';
+import { budgetCategoryLabel } from '@/src/lib/i18n/budgetCategoryLabel';
+import { nextAfterApproval, type NextAfterApproval, type NextApprovalNames } from '@/src/lib/approvals/nextAfterApproval';
 import { matchesApprovalSearch } from './approvalSearch';
 
 /** Number of decision rows per page in the unified Approvals queue. */
@@ -30,6 +32,12 @@ export type DecisionQueuePayload =
   | { kind: 'imprest'; row: AwaitingPlan | AwaitingReplenishment; subtype: 'plan' | 'replenishment' }
   | { kind: 'work_order_acceptance'; row: AcceptanceAwaitingConfirmationRow }
   | { kind: DatabaseListedKind; row: WaitingDecisionRow };
+
+/** The budget a purchase or an expense claim uses (#3568). `known` = the label is a category, else it states what is missing. */
+export interface DecisionQueueBudget {
+  label: string;
+  known: boolean;
+}
 
 export interface DecisionQueueItem {
   key: string;
@@ -51,6 +59,10 @@ export interface DecisionQueueItem {
   href: string | null;
   searchValues: Array<string | number | null | undefined>;
   payload: DecisionQueuePayload;
+  /** Purchases and expense claims only. */
+  budget?: DecisionQueueBudget;
+  /** Who receives the item after this approval; null or absent = not known, so no line is drawn. */
+  next?: NextAfterApproval;
   /** The person's own claim, listed locked after the items that wait for them. It is never counted, selected or opened by itself. */
   own?: boolean;
 }
@@ -82,6 +94,8 @@ export interface BuildDecisionQueueOptions {
   invoiceAuthorNames?: ReadonlyMap<string, string | null>;
   /** Work order id to number, for the orders this reader may see. */
   invoiceWorkOrderNumbers?: ReadonlyMap<string, string>;
+  /** The role names that word the next recipient. Without them no recipient is named. */
+  nextNames?: NextApprovalNames;
 }
 
 /** The people who prepared the invoice. While any of their names is unread the project name stands in, as it did before. */
@@ -137,7 +151,21 @@ function isImprestPlan(entry: ApprovalPopulationEntry, row: AwaitingPlan | Await
   return entry.key.startsWith('imprest:plan:') || ('month' in row && !('number' in row));
 }
 
-export function mapEntryToDecisionQueueItem(
+function budgetOf(row: { budget_category?: string | null; project_id?: string | null; project?: { name: string } | null }, noActiveBudget: boolean, t: QueueTranslate): DecisionQueueBudget {
+  if (!row.project_id && !row.project) return { label: t('approvalInbox:row.noProjectBudget', 'No project budget'), known: false };
+  if (noActiveBudget) return { label: t('common:uxs02.noActiveBudget', 'No active budget'), known: false };
+  if (!row.budget_category) return { label: t('approvalInbox:row.noBudgetCategory', 'No budget category'), known: false };
+  return { label: budgetCategoryLabel(row.budget_category, t), known: true };
+}
+
+type MapOptions = Pick<BuildDecisionQueueOptions, 'scopeLabels' | 't' | 'now' | 'materialHeadersById' | 'invoiceProjectNames' | 'invoiceAuthorNames' | 'invoiceWorkOrderNumbers' | 'nextNames'>;
+
+export function mapEntryToDecisionQueueItem(entry: ApprovalPopulationEntry, options: MapOptions): DecisionQueueItem | null {
+  const item = mapEntryFacts(entry, options);
+  return item && options.nextNames ? { ...item, next: nextAfterApproval(item.payload, options.nextNames, options.t) } : item;
+}
+
+function mapEntryFacts(
   entry: ApprovalPopulationEntry,
   {
     scopeLabels,
@@ -147,7 +175,7 @@ export function mapEntryToDecisionQueueItem(
     invoiceProjectNames,
     invoiceAuthorNames,
     invoiceWorkOrderNumbers,
-  }: Pick<BuildDecisionQueueOptions, 'scopeLabels' | 't' | 'now' | 'materialHeadersById' | 'invoiceProjectNames' | 'invoiceAuthorNames' | 'invoiceWorkOrderNumbers'>,
+  }: MapOptions,
 ): DecisionQueueItem | null {
   if (!isDecisionQueueKind(entry.kind)) return null;
   const kind = entry.kind;
@@ -185,6 +213,7 @@ export function mapEntryToDecisionQueueItem(
         href: `/procurement/${row.id}`,
         searchValues: [row.title, row.code, row.pr_number, requester, projectName, kindLabel],
         payload: { kind, row },
+        budget: budgetOf(row, row.approvalRoute?.reason === 'no_active_budget', t),
       };
     }
     case 'timesheets': {
@@ -246,6 +275,7 @@ export function mapEntryToDecisionQueueItem(
         href: claim?.id ? `/expenses/${claim.id}` : null,
         searchValues: [code, claim?.title, requester, projectName, kindLabel],
         payload: { kind, row },
+        budget: budgetOf(claim, false, t),
       };
     }
     case 'invoice': {
@@ -519,7 +549,7 @@ export function buildDecisionQueueItems(options: BuildDecisionQueueOptions): Dec
 /** The viewer's own submitted claims as locked rows, in the queue's order, for the all view or the expense view. */
 export function buildOwnClaimQueueItems(
   rows: readonly ExpenseClaimAwaiting[],
-  options: Pick<BuildDecisionQueueOptions, 'scope' | 'search' | 'scopeLabels' | 't' | 'now'>,
+  options: Pick<BuildDecisionQueueOptions, 'scope' | 'search' | 'scopeLabels' | 't' | 'now' | 'nextNames'>,
 ): DecisionQueueItem[] {
   if (options.scope !== 'all' && options.scope !== 'expense') return [];
   const items: DecisionQueueItem[] = [];
@@ -545,4 +575,27 @@ export function paginateDecisionQueueItems(
   const from = slice.length === 0 ? 0 : start + 1;
   const to = slice.length === 0 ? 0 : start + slice.length;
   return { page, pageSize: safeSize, pageCount, total, from, to, items: slice };
+}
+
+export interface DecisionQueueGroup {
+  /** Null for the person's own claims, which follow the groups under no line. */
+  urgency: Urgency | null;
+  items: DecisionQueueItem[];
+  /** Every item of this urgency in the filtered list, on any page. */
+  total: number;
+  /** The page starts inside this group. */
+  continued: boolean;
+}
+
+/** The page's rows cut at each change of urgency. The order is the queue's own, so each urgency is one run. */
+export function groupDecisionQueuePage(page: readonly DecisionQueueItem[], all: readonly DecisionQueueItem[]): DecisionQueueGroup[] {
+  const groups: DecisionQueueGroup[] = [];
+  for (const item of page) {
+    const urgency = item.own ? null : item.urgency;
+    const current = groups[groups.length - 1];
+    if (current && current.urgency === urgency) { current.items.push(item); continue; }
+    const same = urgency === null ? [] : all.filter((entry) => !entry.own && entry.urgency === urgency);
+    groups.push({ urgency, items: [item], total: same.length, continued: same.length > 0 && same[0].key !== item.key });
+  }
+  return groups;
 }

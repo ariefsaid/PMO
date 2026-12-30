@@ -25,6 +25,8 @@ test('JOB-3851B the project control manager finds one contract line by words amo
     ok('contract lines', await db.from('boq_items').insert(Array.from({ length: LINES }, (_, i) => ({
       org_id: ORG_ID, project_id: projectId, item_code: code(i + 1),
       description: i + 1 === TARGET ? 'Rare zebra crossing paint' : `Contract work ${i + 1}`, unit: 'm3', quantity: 100, rate: 10,
+      // The list is in order of creation, so each line has its own time and the target stays off the first page.
+      created_at: new Date(Date.now() - (LINES - i) * 1000).toISOString(),
     }))));
     const quantityOf = async () => Number(
       (need('target line', await db.from('boq_items').select('quantity').eq('project_id', projectId).eq('item_code', code(TARGET)).single()) as unknown as { quantity: number }).quantity,

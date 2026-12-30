@@ -113,8 +113,7 @@
   },
   "approvals": {
     "nextItem": "Next: {{title}}",
-    "openClaim": "Open claim",
-    "reviewDecision": "Review and decide"
+    "openClaim": "Open claim"
   },
   "kind": {
     "advance": "Cash advance"

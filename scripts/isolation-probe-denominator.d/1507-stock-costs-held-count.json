@@ -1,0 +1,5 @@
+{
+  "definer_functions": [
+    "odoo_stock_costs_held()"
+  ]
+}

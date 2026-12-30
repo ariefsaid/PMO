@@ -103,7 +103,7 @@ vi.mock('./approvals/ExpenseQueuePreview', () => ({ ExpenseQueuePreview: () => n
 const databaseState = { data: [] as unknown[], isPending: false, isError: false, refetch: vi.fn() };
 vi.mock('@/src/hooks/useWaitingDecisions', () => ({ useDatabaseWaiting: () => databaseState, useDecisionStanding: () => ({ data: undefined, isPending: false, isError: false }) }));
 const materialState = { data: [] as unknown[], isPending: false, isError: false, refetch: vi.fn() };
-vi.mock('@/src/hooks/useMaterialRequests', () => ({ useWaitingForMe: () => materialState, useMaterialRequestHeaders: () => ({ data: [], isPending: false, isError: false, refetch: vi.fn() }) }));
+vi.mock('@/src/hooks/useMaterialRequests', () => ({ useMaterialRequest: () => ({ data: undefined, isPending: true, isError: false, refetch: () => {} }), useStepPins: () => ({ data: [] }), useWaitingForMe: () => materialState, useMaterialRequestHeaders: () => ({ data: [], isPending: false, isError: false, refetch: vi.fn() }) }));
 vi.mock('@/src/hooks/useMedicalRelease', async (importOriginal) => ({ ...(await importOriginal<typeof import('@/src/hooks/useMedicalRelease')>()), useMedicalReleases: () => ({ data: [], isPending: false, isError: false, refetch: () => undefined }) }));
 vi.mock('@/src/hooks/useImprest', () => ({ useImprestAwaiting: () => imprestState }));
 const leaveState = { data: [] as unknown[], isPending: false, isError: false, enabled: false, prerequisitePending: false, prerequisiteError: false, refetch: vi.fn() };
@@ -324,7 +324,7 @@ describe('Approvals page states', () => {
     queryState.data = [];
     procState.data = [];
     renderPage();
-    expect(screen.getByText(/nothing is waiting on you/i)).toBeInTheDocument();
+    expect(screen.getByText(/nothing waits for you/i)).toBeInTheDocument();
   });
 
   it('AC-NAR-002 (C-1) a customer invoice awaiting the viewer keeps the page out of "all caught up" and counts in the All tab', () => {
@@ -599,6 +599,8 @@ describe('S-18 UX-060: phone width renders the unified queue + preview grammar',
     renderPage('all', false);
 
     const queue = screen.getByTestId('approvals-queue-region');
+    // #2058: on a phone only the first group starts open; its line opens the next one.
+    await userEvent.click(within(queue).getByRole('button', { name: /^Later/ }));
     expect(within(queue).getByRole('button', { name: /Structural steel/i })).toBeInTheDocument();
     expect(within(queue).getByRole('button', { name: /Dave Engineer/i })).toBeInTheDocument();
 

@@ -639,6 +639,7 @@
     "costBudget": "Budget {{amount}}",
     "cannotTotal": "Can't total",
     "ofOrder": "of {{amount}}",
+    "progressShare": "{{percent}}% done",
     "openSteps": "{{count}} open",
     "late": "{{count}} late",
     "tile": {

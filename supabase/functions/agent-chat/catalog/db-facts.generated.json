@@ -19429,6 +19429,59 @@
     },
     {
       "schema": "public",
+      "name": "odoo_stock_cost_held_lines",
+      "kind": "r",
+      "description": null,
+      "primaryKey": [
+        "id"
+      ],
+      "columns": [
+        {
+          "name": "id",
+          "udt_name": "uuid",
+          "ordinal": 1,
+          "description": null,
+          "select": true
+        },
+        {
+          "name": "org_id",
+          "udt_name": "uuid",
+          "ordinal": 2,
+          "description": null,
+          "select": true
+        },
+        {
+          "name": "analytic_line_id",
+          "udt_name": "int8",
+          "ordinal": 3,
+          "description": null,
+          "select": true
+        },
+        {
+          "name": "odoo_product_id",
+          "udt_name": "int8",
+          "ordinal": 4,
+          "description": null,
+          "select": true
+        },
+        {
+          "name": "product_name",
+          "udt_name": "text",
+          "ordinal": 5,
+          "description": null,
+          "select": true
+        },
+        {
+          "name": "source_write_date",
+          "udt_name": "text",
+          "ordinal": 6,
+          "description": null,
+          "select": true
+        }
+      ]
+    },
+    {
+      "schema": "public",
       "name": "odoo_stock_cost_lines",
       "kind": "r",
       "description": null,
@@ -42251,6 +42304,18 @@
     },
     {
       "schema": "public",
+      "name": "apply_odoo_stock_cost_page_with_held",
+      "arguments": "p_org_id uuid, p_rows jsonb, p_held jsonb, p_cursor text",
+      "argumentNames": [
+        "p_org_id",
+        "p_rows",
+        "p_held",
+        "p_cursor"
+      ],
+      "execute": false
+    },
+    {
+      "schema": "public",
       "name": "apply_org_switch_defaults",
       "arguments": "p_org uuid",
       "argumentNames": [
@@ -48903,6 +48968,21 @@
     },
     {
       "schema": "public",
+      "name": "get_project_tab_counts",
+      "arguments": "p_project_id uuid, p_include_procurement boolean DEFAULT false",
+      "argumentNames": [
+        "p_project_id",
+        "p_include_procurement",
+        "project_id",
+        "procurement",
+        "tasks",
+        "issues",
+        "documents"
+      ],
+      "execute": true
+    },
+    {
+      "schema": "public",
       "name": "get_project_vat_editability",
       "arguments": "p_id uuid",
       "argumentNames": [
@@ -53406,6 +53486,24 @@
     },
     {
       "schema": "public",
+      "name": "my_tasks_page",
+      "arguments": "p_queue text DEFAULT 'open'::text, p_status text DEFAULT NULL::text, p_priority text DEFAULT NULL::text, p_work_order text DEFAULT NULL::text, p_project text DEFAULT NULL::text, p_due_by date DEFAULT NULL::date, p_search text DEFAULT NULL::text, p_today date DEFAULT NULL::date, p_page integer DEFAULT 1, p_size integer DEFAULT 50",
+      "argumentNames": [
+        "p_queue",
+        "p_status",
+        "p_priority",
+        "p_work_order",
+        "p_project",
+        "p_due_by",
+        "p_search",
+        "p_today",
+        "p_page",
+        "p_size"
+      ],
+      "execute": true
+    },
+    {
+      "schema": "public",
       "name": "my_waiting_billing_steps",
       "arguments": "",
       "argumentNames": [
@@ -54130,6 +54228,13 @@
         "state"
       ],
       "execute": false
+    },
+    {
+      "schema": "public",
+      "name": "odoo_stock_costs_held",
+      "arguments": "",
+      "argumentNames": null,
+      "execute": true
     },
     {
       "schema": "public",

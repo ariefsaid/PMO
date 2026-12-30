@@ -4,6 +4,7 @@
  * pushed). Their cost reaches Actuals through the GL mirror only, so nothing here is summed into spent/committed.
  */
 import { supabase } from '@/src/lib/supabase/client';
+import { compareText } from '@/src/lib/sortOrder';
 import type { Json } from '@/src/lib/supabase/database.types';
 import { fetchAllRowsByKeyset, type PageResult } from '@/src/lib/pagedRead';
 import { toAppError } from '@/src/lib/appError';
@@ -99,9 +100,7 @@ const byDateDesc = (a: ErpPurchaseRow, b: ErpPurchaseRow) =>
 /** Deterministic final tie for `listLinkedErpDocuments` ONLY — an equal date AND name must not depend on
  *  the order rows happened to arrive in. Deliberately NOT folded into `byDateDesc`: the sibling lists
  *  (`listErpPurchases`/`listErpOrphans`) keep their shipped ordering untouched. */
-const compareIdAsc = (a: ErpPurchaseRow, b: ErpPurchaseRow) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
-
-const byDateDescThenId = (a: ErpPurchaseRow, b: ErpPurchaseRow) => byDateDesc(a, b) || compareIdAsc(a, b);
+const byDateDescThenId = (a: ErpPurchaseRow, b: ErpPurchaseRow) => byDateDesc(a, b) || compareText(a.id, b.id);
 
 /** Submitted documents PMO did not push, linked or not (aging needs both; orphans = procurementId null). Paged past max_rows. */
 export async function listErpPurchases(projectId?: string): Promise<ErpPurchaseRow[]> {
