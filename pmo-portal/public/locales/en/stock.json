@@ -1200,6 +1200,7 @@
     "addAction": "Record proof",
     "chase": {
       "title": "Waiting for proof ({{count}})",
+      "loadError": "Movements waiting for proof could not be loaded.",
       "updated": "Updated {{time}}",
       "waiting_one": "waiting {{count}} day",
       "waiting_other": "waiting {{count}} days",

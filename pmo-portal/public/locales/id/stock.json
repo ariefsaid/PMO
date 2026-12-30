@@ -1200,6 +1200,7 @@
     "addAction": "Catat bukti",
     "chase": {
       "title": "Menunggu bukti ({{count}})",
+      "loadError": "Pergerakan yang menunggu bukti tidak dapat dimuat.",
       "updated": "Diperbarui {{time}}",
       "waiting_one": "menunggu {{count}} hari",
       "waiting_other": "menunggu {{count}} hari",
