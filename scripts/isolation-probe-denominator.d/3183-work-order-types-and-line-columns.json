@@ -1,0 +1,23 @@
+{
+  "tables": [
+    {
+      "table": "work_order_types",
+      "has_org": true,
+      "pk": "id",
+      "columns": "*",
+      "b_read": "own-org-only",
+      "by_id": "applicable"
+    },
+    {
+      "table": "dsr_line_columns",
+      "has_org": true,
+      "pk": "id",
+      "columns": "*",
+      "b_read": "own-org-only",
+      "by_id": "applicable"
+    }
+  ],
+  "definer_functions": [
+    "set_work_order_type_short_name(uuid,uuid,text,boolean,boolean)"
+  ]
+}

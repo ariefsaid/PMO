@@ -553,6 +553,10 @@ insert into public.task_groups (id, org_id, project_id, name)
   select 'a6120000-0000-4000-8000-00000000032a', 'a6120000-0000-4000-8000-00000000000a', project, 'Isolation task group' from _iso_a;
 insert into public.work_order_areas (id, org_id, code, name)
   select 'a6120000-0000-4000-8000-00000000032b', 'a6120000-0000-4000-8000-00000000000a', 'ISO-AREA', 'Isolation area' from _iso_a;
+insert into public.work_order_types (id, org_id, label)
+  select 'a6120000-0000-4000-8000-0000000003b1', 'a6120000-0000-4000-8000-00000000000a', 'Isolation type' from _iso_a;
+insert into public.dsr_line_columns (id, org_id, label, kind)
+  select 'a6120000-0000-4000-8000-0000000003b2', 'a6120000-0000-4000-8000-00000000000a', 'Isolation column', 'text' from _iso_a;
 insert into public.work_order_candidates (id, org_id, project_id, title, offered_on, created_by)
   select 'a6120000-0000-4000-8000-00000000032c', 'a6120000-0000-4000-8000-00000000000a',
          project, 'Isolation candidate work order', current_date, profile from _iso_a;
