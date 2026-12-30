@@ -256,7 +256,7 @@ export async function listWorkOrderStatusesByProject(projectIds: string[]): Prom
   return byProject;
 }
 
-/** A work order as the cross-project list shows it: no money, just what to find and open it by. */
+/** A work order as the cross-project list shows it: what to find and open it by, and its value as the record page reads it. */
 export interface WorkOrderListRow {
   id: string;
   wo_number: string | null;
@@ -265,19 +265,21 @@ export interface WorkOrderListRow {
   project_id: string;
   start_date: string | null;
   end_date: string | null;
+  order_value: number | null;
+  currency: string;
   project_name: string | null;
 }
 
 /**
  * Every work order the reader may see, across projects (the menu's front door). RLS scopes the rows — org_id is NEVER
- * sent. Newest first; money is not selected, so a screen built on this cannot show it.
+ * sent. Newest first. A screen shows `order_value` only when `useMaySeePrices` is true, the work-order page's rule.
  */
 export async function listAllWorkOrders(client: typeof supabase = supabase): Promise<WorkOrderListRow[]> {
   type Raw = Omit<WorkOrderListRow, 'project_name'> & { created_at: string; project: { name: string } | null };
   const rows = await fetchAllRowsByKeyset<Raw>(async (afterId, limit) => {
     let q = client
       .from('work_orders')
-      .select('id, wo_number, title, status, project_id, start_date, end_date, created_at, project:projects!work_orders_project_id_fkey(name)')
+      .select('id, wo_number, title, status, project_id, start_date, end_date, order_value, currency, created_at, project:projects!work_orders_project_id_fkey(name)')
       .order('id', { ascending: true });
     if (afterId !== null) q = q.gt('id', afterId);
     return q.limit(limit);

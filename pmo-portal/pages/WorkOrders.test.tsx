@@ -8,6 +8,7 @@ import { ImpersonationProvider } from '@/src/auth/impersonation';
 import type { Role } from '@/src/auth/AuthContext';
 import { renderWithQueryClient } from '@/test/renderWithQueryClient';
 import type { DashboardRow } from '@/src/lib/workOrderDashboard';
+import { setPricesHidden } from '@/src/lib/priceReadPath';
 
 /** #2805: the work-order dashboard lists every work order with its figures; filters narrow it; a row opens the work order. */
 const h = vi.hoisted(() => ({
@@ -141,8 +142,20 @@ describe('Work orders dashboard', () => {
     expect(screen.queryByText(/\$/)).toBeNull();
     // This role reads only some billing steps, so a late count would be a wrong number. The hidden line names it instead.
     expect(screen.queryByTestId('work-orders-tile-late')).toBeNull();
-    expect(screen.getByTestId('figures-hidden')).toHaveTextContent('6 figures hidden: order value, billed, left to bill, over budget, late, still missing.');
+    expect(screen.getByTestId('figures-hidden')).toHaveTextContent('5 figures hidden: billed, left to bill, over budget, late, still missing.');
     expect(screen.queryByRole('button', { name: /over budget/ })).toBeNull();
+  });
+
+  it('AC-WOD-004 a role that may see prices reads the order value without the invoice right, and a role with hidden prices does not', () => {
+    h.state = { ...h.state, canBilling: false, costState: 'hidden', rows: [row({ billing: null, cost: null, order_value: 5000, currency: 'USD' })] };
+    const page = renderPage();
+    expect(screen.getByRole('columnheader', { name: 'Order value' })).toBeInTheDocument();
+    page.unmount();
+    setPricesHidden(true);
+    renderPage();
+    expect(screen.queryByRole('columnheader', { name: 'Order value' })).toBeNull();
+    expect(screen.queryByText(/\$/)).toBeNull();
+    expect(screen.getByTestId('figures-hidden')).toHaveTextContent('6 figures hidden: order value, billed, left to bill, over budget, late, still missing.');
   });
 
   it('AC-WOD-009 the over-budget tile counts and filters to work orders whose direct cost passed their budget', async () => {

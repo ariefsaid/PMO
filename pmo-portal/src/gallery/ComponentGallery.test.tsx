@@ -36,7 +36,10 @@ describe('component gallery page (#2494)', () => {
     expect(words(document.body)).toContain(sampleFor('en').money.replace(/\s/g, ' '));
     expect(screen.getAllByRole('heading', { level: 1 })[0]).toHaveTextContent(GALLERY_TEXT.en.title);
 
-    await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Bahasa Indonesia' })); });
+    // By its text, not by role and name: that search reads the name of every button on the page, 14 of the test's 17 seconds.
+    const indonesianButton = screen.getByText('Bahasa Indonesia').closest('button');
+    expect(indonesianButton).not.toBeNull();
+    await act(async () => { fireEvent.click(indonesianButton!); });
     expect(failed()).toEqual([]);
     expect(i18next.language).toBe('id');
     expect(screen.getAllByRole('heading', { level: 1 })[0]).toHaveTextContent(GALLERY_TEXT.id.title);

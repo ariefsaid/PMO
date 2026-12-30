@@ -1,5 +1,6 @@
 import { BillingReconciliation } from './BillingReconciliation';
 import { ProjectMoneyScopeContext, useMayViewProjectMoney } from '@/src/hooks/useProjectMoneyScope';
+import { useMaySeePrices } from '@/src/hooks/useHidePrices';
 import React, { useContext, useEffect, useMemo, useRef, useState } from 'react';
 import type { TFunction } from 'i18next';
 import { useTranslation } from 'react-i18next';
@@ -284,6 +285,9 @@ const WorkOrdersTabInner: React.FC<WorkOrdersTabProps & { onNeedLists: () => voi
   const revenueRouteReady = useRevenueRouteReady(revenueMode);
   const canViewBilling = useMayViewProjectMoney();
   const moneyInScope = useContext(ProjectMoneyScopeContext);
+  // The order's own value follows the work-order page's price rule, and never shows outside the reader's money scope.
+  const mayPrices = useMaySeePrices();
+  const canSeeValue = canViewBilling || (mayPrices && moneyInScope);
   // Claims carry billing money: withheld on a project outside the person's money scope (DD-R1125-14).
   const canReadClaims = may('view', 'progressClaim') && moneyInScope;
   const canInvoice = may('create', 'salesInvoice') && revenueRouteReady && Boolean(clientId);
@@ -725,7 +729,7 @@ const WorkOrdersTabInner: React.FC<WorkOrdersTabProps & { onNeedLists: () => voi
     { key: 'title', header: t('projectDetail.workOrders.export.title', 'Title'), cell: (row) => row.title, exportValue: (row) => row.title },
     { key: 'customerPo', header: t('projectDetail.workOrders.export.customerPo', 'Customer PO'), cell: (row) => row.client_po_number ?? '', exportValue: (row) => row.client_po_number ?? '' },
     { key: 'status', header: t('projectDetail.workOrders.export.status', 'Status'), cell: (row) => row.status, exportValue: (row) => row.status },
-    ...(canViewBilling ? [{ key: 'value', header: t('projectDetail.workOrders.export.value', 'Order value'), cell: (row: WorkOrderRow) => row.order_value ?? '', align: 'num' as const, exportValue: (row: WorkOrderRow) => row.order_value ?? '' }] : []),
+    ...(canSeeValue ? [{ key: 'value', header: t('projectDetail.workOrders.export.value', 'Order value'), cell: (row: WorkOrderRow) => row.order_value ?? '', align: 'num' as const, exportValue: (row: WorkOrderRow) => row.order_value ?? '' }] : []),
   ];
   const orderlessInvoices = invoiceRows.filter((invoice) => !invoice.work_order_id);
   const billingSummary = canViewBilling && rows.length > 0 && billing.data && billing.data.length > 0 && billingTotals.complete ? (
@@ -768,7 +772,7 @@ const WorkOrdersTabInner: React.FC<WorkOrdersTabProps & { onNeedLists: () => voi
                   readsError={isError}
                   lineReadsPending={lineReadsPending}
                   lineReadsFailed={lineReadsFailed}
-                  canViewBilling={canViewBilling}
+                  canSeeValue={canSeeValue}
                   openPoDrawer={openPoDrawer}
                   onEdit={setFormFor}
                   onSetValue={setValueFor}
@@ -1021,6 +1025,7 @@ const WorkOrdersTabInner: React.FC<WorkOrdersTabProps & { onNeedLists: () => voi
       {poDrawerFor && <WorkOrderPoDrawer
         row={poDrawerFor}
         canViewBilling={canViewBilling}
+        canSeeValue={canSeeValue}
         currency={currency}
         projectId={projectId}
         onClose={() => { closeOpenRecord(poDrawerFor.id, 'workOrder'); releaseReturn(); }}

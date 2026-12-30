@@ -34,12 +34,14 @@ vi.mock('@/src/hooks/useIsDesktop', () => ({ useIsDesktop: () => true }));
 vi.mock('@/src/components/export/ExportButton', () => ({
   ExportButton: ({ columns }: { columns: Array<{ header: string }> }) => <button type="button" data-testid="work-order-export-columns">{columns.map(({ header }) => header).join(' · ')}</button>,
 }));
+vi.mock('@/src/hooks/useHidePrices', () => ({ useMaySeePrices: () => true }));
 vi.mock('./WorkOrderProjectPanels', () => ({ WorkOrderProjectPanels: () => null }));
 vi.mock('./NewWorkOrderModal', () => ({ NewWorkOrderModal: () => null }));
 vi.mock('../project-detail/WorkOrderImport', () => ({ WorkOrderImport: () => <button type="button">Import work orders</button> }));
 
 import { formatDay } from '@/src/lib/format';
 import { WorkOrdersBoard } from './WorkOrdersBoard';
+import { ProjectMoneyScopeContext } from '@/src/hooks/useProjectMoneyScope';
 
 const row = (id: string, title: string): DashboardRow => ({
   id, wo_number: id.toUpperCase(), title, status: 'Issued', project_id: 'p1', project_name: 'Site', end_date: null,
@@ -79,6 +81,19 @@ describe('project WorkOrdersBoard', () => {
     expect(billing).toHaveTextContent('Planned');
     expect(billing.querySelector('[data-slot="badge"]')).toBeNull();
     expect(row.querySelectorAll('[data-slot="badge"]')).toHaveLength(1);
+  });
+  it('shows the order value without the billing read, but not on a project outside the money scope', () => {
+    h.orders = h.orders.map((order) => ({ ...order, order_value: 750, currency: 'USD' }));
+    const board = (inScope: boolean) => <MemoryRouter><ProjectMoneyScopeContext.Provider value={inScope}>
+      <WorkOrdersBoard projectId="p1" projectCurrency="USD" projectManagerId="pm-1" />
+    </ProjectMoneyScopeContext.Provider></MemoryRouter>;
+    const { unmount } = render(board(true));
+    expect(screen.getByTestId('wo-value-wo-1')).toHaveTextContent('750');
+    unmount();
+    render(board(false));
+    expect(screen.getByText('Bridge work')).toBeInTheDocument();
+    expect(screen.queryByTestId('wo-value-wo-1')).toBeNull();
+    expect(screen.queryByRole('columnheader', { name: /order value/i })).toBeNull();
   });
   it('waits for first content to read billing, or starts it when row actions open', async () => {
     h.canBilling = true;

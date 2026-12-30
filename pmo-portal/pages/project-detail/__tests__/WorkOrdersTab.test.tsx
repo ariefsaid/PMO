@@ -12,6 +12,7 @@
  */
 import { pickOption } from '@/src/test/pickCombobox';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { setPricesHidden } from '@/src/lib/priceReadPath';
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import React from 'react';
@@ -313,6 +314,11 @@ describe('the rows', () => {
     const headers = () => screen.getAllByRole('columnheader').map((h) => h.textContent);
     expect(headers()).toEqual(expect.arrayContaining(['Order', 'Status', 'Customer PO', 'Order date', 'Order value']));
     view.unmount();
+    // Owner ruling, 30 Dec 2026: a role without the invoice right sees the order value too, unless prices are hidden from it.
+    const engineer = renderTab('Engineer');
+    expect(headers()).toContain('Order value');
+    engineer.unmount();
+    setPricesHidden(true);
     renderTab('Engineer');
     expect(headers()).not.toContain('Order value');
   });
