@@ -611,15 +611,11 @@
     },
     "bulk": {
       "approveN": "Setujui {{count}}",
-      "clear": "Bersihkan",
       "confirmDescription": "Ini menyetujui minggu yang dipilih. Anda tidak dapat menyetujui $t(common:terms.timesheet) Anda sendiri. Pemisahan tugas diberlakukan.",
       "confirmTitleMany": "Setujui {{count}} $t(common:terms.timesheet)?",
       "confirmTitleOne": "Setujui 1 $t(common:terms.timesheet)?",
-      "groupLabel": "Setujui massal",
       "hoursUnit": "jam",
       "rowSelect": "Pilih {{week}} milik {{owner}}",
-      "selectAll": "Pilih semua minggu yang dapat disetujui",
-      "selectedCount": "{{count}} dipilih",
       "toast": {
         "allOk": {
           "detail": "{{count}} disetujui",
@@ -986,12 +982,7 @@
       "truncated": "Menampilkan {{count}} uang muka tertua."
     },
     "approvals": {
-      "errorSub": "Pengadaan dan $t(common:terms.timesheet) di bawah tidak terpengaruh.",
-      "errorTitle": "Klaim biaya yang menunggu Anda tidak dapat dimuat.",
-      "heading": "Klaim biaya menunggu Anda ({{count}})",
-      "label": "Klaim biaya menunggu Anda",
       "noReceipts": "Tidak ada bukti terlampir.",
-      "previewEvidence": "Pratinjau bukti klaim",
       "receiptsError": "Bukti tidak dapat dimuat.",
       "receiptsLoading": "Memuat bukti…"
     },

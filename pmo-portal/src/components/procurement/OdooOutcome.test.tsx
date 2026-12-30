@@ -48,6 +48,15 @@ describe('AC-OPP-080 OdooOutcome: plain-words state, age and next step', () => {
     expect(screen.getByTestId('odoo-outcome-next')).toHaveTextContent(next);
   });
 
+  it.each([
+    ['en', 'adapter-held', 'Posted in the ledger on Dec 1, 2026, not Nov 3, 2026.', /Odoo already has it, so do not record it again/],
+    ['id', 'recovery-probe-failed', /^Tercatat di buku besar pada .*2026, bukan .*2026\.$/, /jangan mencatatnya lagi/],
+  ] as const)('#2290 a document held for its ledger date says both dates and that Odoo has it (%s, %s)', (lng, prefix, reason, next) => {
+    renderOutcome({ cls: 'held', asOf: T, reason: `${prefix}: posted in the ledger on 2026-12-01, not 2026-11-03` }, lng);
+    expect(screen.getByTestId('odoo-outcome-reason')).toHaveTextContent(reason);
+    expect(screen.getByTestId('odoo-outcome-next')).toHaveTextContent(next);
+  });
+
   it('an order waiting for approval inside Odoo says so, and that nothing is needed in PMO', () => {
     render(<OdooOutcome outcome={{ cls: 'pending', asOf: T, reason: 'awaiting-approval' }} />);
     expect(screen.getByText('Waiting for approval in Odoo')).toBeInTheDocument();

@@ -113,8 +113,7 @@
   },
   "approvals": {
     "nextItem": "Berikutnya: {{title}}",
-    "openClaim": "Buka klaim",
-    "reviewDecision": "Tinjau dan putuskan"
+    "openClaim": "Buka klaim"
   },
   "kind": {
     "advance": "Uang muka karyawan"

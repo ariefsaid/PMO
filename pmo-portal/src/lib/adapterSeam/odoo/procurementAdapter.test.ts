@@ -43,6 +43,7 @@ function rig({ doubleValidation = false, input = INPUT, ctx = CTX, bill = { inpu
   // the directory the bill's explicit taxes come from, and the hidden per-product default PMO must never rely on
   fake.seed('account.tax', [{ id: 11, name: 'VAT 11%', amount: 11 }, { id: 12, name: 'Withholding 2%', amount: -2 }, { id: 13, name: 'Hidden default 10%', amount: 10 }]);
   fake.seed('product.product', [{ id: 55, name: 'Cable tray', supplier_taxes_id: [13] }, { id: 56, name: 'Bolt', supplier_taxes_id: [13] }]);
+  fake.seed('res.company', [{ id: 1, name: 'Company' }]);   // nothing locked: a bill's later accounting date is Odoo's ordinary rule (#2290)
   let armed: { model: string; method: string; fault: 'transport' | 'lost-response' } | null = null;
   const fetchImpl = ((url: string, init?: RequestInit) => {
     const [model, method] = String(url).split('/').slice(-2);

@@ -312,7 +312,8 @@ async function upsertPaymentMirror(ctx: ReadModelWriterCtx, canonical: PmoRecord
       org_id: ctx.orgId,
       procurement_id: record.procurementId,
       invoice_id: invoiceId,
-      date: record.date ?? null,
+      // #2290: the day Odoo's ledger holds it on, when an Odoo canonical names one; ERPNext's never does.
+      date: (canonical.odoo_ledger_date as string | undefined) ?? record.date ?? null,
       // #910 (DD-VPAY-9, FR-VPAY-009): the pay artifact names its payer — the verified dispatch
       // caller. Undefined on a machine write (sweep finalize/replay) → null; and only HERE: the
       // update path below never writes the column, so a finalize retry/cancel tombstone can never

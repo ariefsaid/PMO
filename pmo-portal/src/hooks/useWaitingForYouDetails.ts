@@ -2,7 +2,7 @@ import { useMemo } from 'react';
 import { useBuiltInRoleKey } from '@/src/auth/usePermission';
 import { useAuth } from '@/src/auth/useAuth';
 import { useEffectiveRole } from '@/src/auth/impersonation';
-import { can } from '@/src/auth/policy';
+import { APPROVER_ROLES, can } from '@/src/auth/policy';
 import { useProcurements } from '@/src/hooks/useProcurements';
 import { useTimesheetsAwaitingApproval } from '@/src/hooks/useTimesheetApproval';
 import { useExpenseClaimsAwaitingDecision } from '@/src/hooks/useExpenseClaims';
@@ -77,7 +77,7 @@ function useLiveWaitingForYou(): WaitingForYou {
   const procurementRole = can('approve', 'procurement', { realRole, builtInRoleKey });
   const procurementAdmin = can('decide', 'procurement', { realRole });
   const invoiceRole = can('transition', 'salesInvoice', { realRole });
-  const expenseRole = ['Admin', 'Executive', 'Finance', 'Project Manager'].includes(realRole ?? '') && builtInRoleKey !== 'billing_officer';
+  const expenseRole = Boolean(realRole && APPROVER_ROLES.includes(realRole)) && builtInRoleKey !== 'billing_officer';
   // Client acceptance (BAST) is confirmable by Admin/Finance only — the same applicability the shipped BAST screen
   // uses to offer its Confirm control (`can('confirm','workOrderAcceptance')`). Not a new gate: the database read
   // enforces the same rule, and a role that cannot confirm issues no read (so it is never reported pending).

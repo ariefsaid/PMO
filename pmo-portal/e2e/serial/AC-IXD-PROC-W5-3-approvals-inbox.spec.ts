@@ -466,7 +466,7 @@ test(
     await expect(bulkDialog).not.toBeVisible({ timeout: 20_000 });
 
     // (The transient "N timesheets approved" toast is asserted at the UNIT level
-    // [ApprovalsQueue.expand-bulk test], not here: on slow CI runners it auto-dismisses before the
+    // [TimesheetBulkApprove test], not here: on slow CI runners it auto-dismisses before the
     // dialog-close wait above resolves, making an e2e toast check racy. Oracles (c) + (d) below
     // prove the bulk approve succeeded server-side.)
 
