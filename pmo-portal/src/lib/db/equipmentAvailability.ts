@@ -1,5 +1,6 @@
 import { supabase } from '@/src/lib/supabase/client';
 import { AppError, toAppError } from '@/src/lib/appError';
+import { fetchAllPages } from '@/src/lib/pagedRead';
 import { assertWritableCurrency } from '@/src/lib/currencyWrite';
 import type { EquipmentStatus } from '@/src/lib/equipmentMetrics';
 
@@ -86,14 +87,8 @@ export async function setOwnership(assetId: string, ownership: 'owned' | 'rented
 }
 export interface RentalTermRow { id: string; vendor_id: string; rate: number; basis: 'hour' | 'day' | 'month'; currency: string; rented_from: string; rented_to: string | null }
 export async function listRentalTerms(assetId: string): Promise<RentalTermRow[]> {
-  const rows: RentalTermRow[] = [];
-  for (let offset = 0; ; offset += 1000) {
-    const { data, error } = await supabase.from('equipment_rental_terms').select('id, vendor_id, rate, basis, currency, rented_from, rented_to').eq('asset_id', assetId).order('rented_from', { ascending: false }).range(offset, offset + 999);
-    if (error) throw toAppError(error);
-    const page = (data ?? []) as RentalTermRow[];
-    rows.push(...page);
-    if (page.length < 1000) return rows;
-  }
+  return (await fetchAllPages((from, to) => supabase.from('equipment_rental_terms').select('id, vendor_id, rate, basis, currency, rented_from, rented_to')
+    .eq('asset_id', assetId).order('rented_from', { ascending: false }).range(from, to))) as RentalTermRow[];
 }
 export async function saveRentalTerm(term: RentalTermInput): Promise<string> {
   assertWritableCurrency(term.currency);

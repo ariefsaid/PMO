@@ -33,6 +33,12 @@ describe('status reads', () => {
     const rows = await listRentalTerms('a');
     expect(rows).toHaveLength(1001);
     expect(rows[1000]).toEqual(last);
+    expect(h.range.mock.calls).toEqual([[0, 999], [1000, 1999]]);
+  });
+
+  it('keeps the code of a refused rental history read (#2989)', async () => {
+    h.range.mockReset().mockResolvedValueOnce({ data: null, error: { message: 'denied', code: '42501' } });
+    await expect(listRentalTerms('a')).rejects.toMatchObject({ code: '42501' });
   });
 
   it('limits the status read to the current equipment page', async () => {
