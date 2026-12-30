@@ -4,7 +4,7 @@ import { MemoryRouter, useLocation } from 'react-router';
 import { IntegrationHealthPanel } from './IntegrationHealthPanel';
 
 const Where = () => <span data-testid="where">{useLocation().pathname}</span>;
-const t = (_key: string, def: string, options?: Record<string, string | number>) =>
+const t = (_key: string, def: string, options?: Record<string, unknown>) =>
   def.replace(/\{\{(\w+)\}\}/g, (_m, k) => String(options?.[k] ?? ''));
 
 describe('AC-2077 integration health links are router links', () => {

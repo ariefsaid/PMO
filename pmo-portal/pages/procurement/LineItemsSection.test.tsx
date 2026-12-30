@@ -153,7 +153,7 @@ describe('AC-PROC-003 LineItemsSection (editable line-items table)', () => {
       defaultNS: 'procurement',
       resources: { en: { procurement: enProcurement }, id: { procurement: idProcurement } },
       interpolation: { escapeValue: false },
-      initImmediate: false,
+      initAsync: false,
       react: { useSuspense: false },
     });
     catalog.connected = true;

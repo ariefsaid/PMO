@@ -87,7 +87,7 @@ function createTerminologyI18n(lng: 'en' | 'id'): I18nInstance {
       fallbackNS: ['common', 'commonPages'],
       ns: [...NAMESPACES],
       resources,
-      initImmediate: false,
+      initAsync: false,
       interpolation: { escapeValue: false },
     });
   return instance;

@@ -101,7 +101,7 @@ describe('cold lazy route catalogue readiness', () => {
     // i18next's own `hasLoadedNamespace` treats "no backend module" as ready (the English source
     // string is the answer). A fence that waits anyway suspends forever, which is exactly what every
     // suite rendering the real AppRoutes against the shared unit instance (no catalogue backend) hit.
-    await i18next.init({ lng: 'en', initImmediate: false });
+    await i18next.init({ lng: 'en', initAsync: false });
     render(<React.Suspense fallback={<p>wait</p>}>
       <RouteCatalogues namespaces={['administration']}><p>page</p></RouteCatalogues>
     </React.Suspense>);

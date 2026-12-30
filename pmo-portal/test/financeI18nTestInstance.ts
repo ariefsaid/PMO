@@ -30,6 +30,6 @@ export const financeTestI18nReady = financeTestI18n.init({
     id: { common: id, commonPages: idPages, finance: idFinance, project: idProject, procurement: idProcurement, projects: idProjects, procurementRecord: idProcurementRecord, status: idStatus, expenseClaims: idExpenseClaims },
   },
   interpolation: { escapeValue: false },
-  initImmediate: false,
+  initAsync: false,
   react: { useSuspense: false },
 });

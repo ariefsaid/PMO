@@ -311,7 +311,7 @@ void i18nextTest.use(initReactI18next).init({
   // resource still resolves to itself (i18next's `resolvedLanguage` skips a language that holds none).
   resources: { en: { common: {}, refusals: refusalsEn }, id: { refusals: refusalsId } },
   defaultNS: 'common',
-  initImmediate: false, // synchronous init — no async gap before the first render
+  initAsync: false, // synchronous init — no async gap before the first render
   interpolation: { escapeValue: false }, // React escapes; double-escaping corrupts "D&B" etc.
 });
 

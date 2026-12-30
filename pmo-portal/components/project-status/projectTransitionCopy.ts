@@ -5,7 +5,7 @@ export const isLostTarget = (to: ProjectStatus) => projectStatusGroup(to) === 'l
 
 /** The status menu's confirm copy, shared with the board drop (moved verbatim from ProjectStatusControl). */
 export function projectConfirmCopy(to: ProjectStatus, t?: TFunction, label: (status: ProjectStatus) => string = (s) => s) {
-  const tr = (key: string, fallback: string, vars?: Record<string, string>) => (t ? t(key, fallback, vars) : fallback.replace(/\{\{(\w+)\}\}/g, (_, k) => vars?.[k] ?? ''));
+  const tr = (key: string, fallback: string, vars?: Record<string, string>) => (t ? t(key, fallback, vars ?? {}) : fallback.replace(/\{\{(\w+)\}\}/g, (_, k) => vars?.[k] ?? ''));
   const status = label(to);
   return isLostTarget(to)
     ? { tone: 'destructive' as const, title: tr('boardDrag:confirm.lostTitle', 'Mark project as lost'),

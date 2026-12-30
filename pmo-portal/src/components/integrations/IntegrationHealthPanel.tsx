@@ -1,3 +1,4 @@
+import type { Translate } from '@/src/lib/i18n/translate';
 import React from 'react';
 import { Button } from '@/src/components/blocks/ActionButton';
 import { Icon } from '@/src/components/blocks/Icon';
@@ -7,7 +8,7 @@ import { Link } from 'react-router';
 interface IntegrationHealthPanelProps {
   state: TierHealthState;
   onRetry: () => void;
-  t: (key: string, def: string, options?: Record<string, string | number>) => string;
+  t: Translate;
 }
 
 /**

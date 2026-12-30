@@ -91,7 +91,7 @@ describe('refusalText', () => {
 
   it('renders configured work-order terminology and the Timesheet label in Indonesian refusals', async () => {
     const instance = i18next.createInstance();
-    await instance.init({ lng: 'id', resources: { id: { refusals: idRefusals, common: { ...idCommon, terms: { ...idCommon.terms, clientWorkOrder: 'SPK khusus' } } } }, initImmediate: false });
+    await instance.init({ lng: 'id', resources: { id: { refusals: idRefusals, common: { ...idCommon, terms: { ...idCommon.terms, clientWorkOrder: 'SPK khusus' } } } }, initAsync: false });
     const translate = instance.t.bind(instance) as TFunction;
     for (const code of ['CSR_ALLOCATION', 'CSR_WORK_ORDER', 'RSV_NOT_FOUND', 'RSV_NO_BORROW_APPROVER', 'RSV_WORK_ORDER', 'STK_WOT_EXCEEDS', 'STK_WOT_INCOMPLETE', 'STK_WOT_LOCATION', 'STK_WOT_OFF', 'STK_WOT_PROJECT', 'STK_WOT_SYSTEM']) {
       expect(refusalText(new Error(`${code}: x`), translate).headline).toContain('SPK khusus');

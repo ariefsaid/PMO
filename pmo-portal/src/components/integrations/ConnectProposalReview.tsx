@@ -1,3 +1,4 @@
+import type { Translate } from '@/src/lib/i18n/translate';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useInfiniteQuery, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
@@ -46,7 +47,6 @@ const MASTER_KINDS: Array<{ kind: ConnectKind; labelKey: string; defaultLabel: s
   { kind: 'account', labelKey: 'integrations.connect.accounts', defaultLabel: 'Accounts', nounKey: 'integrations.connect.nounAccount', nounDefault: 'accounts' },
 ];
 
-type TFunc = (key: string, defaultValue: string, options?: Record<string, unknown>) => string;
 
 /**
  * Plain census line per kind (FR-ECA-002). With open actions the line states every outcome;
@@ -54,7 +54,7 @@ type TFunc = (key: string, defaultValue: string, options?: Record<string, unknow
  * A domain the connected system cannot count yet reads "Not checked in your connected system yet", never 0 (FR-ECA-042).
  */
 function formatCensusLine(
-  t: TFunc,
+  t: Translate,
   row: ConnectCensusRow | undefined,
   kindProposals: ConnectProposal[] = [],
   counts?: { link: number; bringIn: number; send: number; review: number },
@@ -97,14 +97,14 @@ function formatCensusLine(
 }
 
 /** Lower-case kind noun for census sentences (FR-ECA-002's "12 vendors in PMO, …"). */
-function kindNoun(t: TFunc, kind: ConnectKind | string): string {
+function kindNoun(t: Translate, kind: ConnectKind | string): string {
   const found = MASTER_KINDS.find((k) => k.kind === kind);
   return found ? t(found.nounKey, found.nounDefault) : '';
 }
 
 /** Confirm copy stating the counts (FR-ECA-012 / AC-ECA-003). */
 function formatConfirmDescription(
-  t: TFunc,
+  t: Translate,
   counts: { link: number; bringIn: number; send: number; review: number },
 ): string {
   const parts: string[] = [];

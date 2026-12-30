@@ -79,7 +79,7 @@ describe('#3546 DeliveryBlock — only the task read is not usable', () => {
   async function renderBlock(lng: 'en' | 'id' = 'en') {
     const i18n = i18next.createInstance();
     await i18n.init({
-      lng, fallbackLng: 'en', defaultNS: 'common', fallbackNS: 'common', ns: ['common', 'project'], initImmediate: false,
+      lng, fallbackLng: 'en', defaultNS: 'common', fallbackNS: 'common', ns: ['common', 'project'], initAsync: false,
       resources: {
         en: { common: read('en', 'common'), project: read('en', 'project') },
         id: { common: read('id', 'common'), project: read('id', 'project') },

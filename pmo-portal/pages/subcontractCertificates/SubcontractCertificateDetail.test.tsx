@@ -49,7 +49,7 @@ function makeI18n(lng: 'en' | 'id') {
     defaultNS: 'common',
     fallbackNS: 'common',
     resources: { en: bundle('en'), id: bundle('id') },
-    initImmediate: false,
+    initAsync: false,
     interpolation: { escapeValue: false },
   });
   return i18n;

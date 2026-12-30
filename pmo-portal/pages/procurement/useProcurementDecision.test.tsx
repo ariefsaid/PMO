@@ -61,7 +61,7 @@ describe('useProcurementDecision', () => {
 
   it('#3090 says the step it moved to in the screen language', async () => {
     const i18n = createInstance();
-    await i18n.use(initReactI18next).init({ lng: 'id', resources: { id: { common: idCommon, status: idStatus } }, defaultNS: 'common', initImmediate: false });
+    await i18n.use(initReactI18next).init({ lng: 'id', resources: { id: { common: idCommon, status: idStatus } }, defaultNS: 'common', initAsync: false });
     const { hook } = setup(PROC, ({ children }) => <I18nextProvider i18n={i18n}>{children}</I18nextProvider>);
     await act(async () => hook.result.current.onActionClick({ to: 'Received', label: 'x', variant: 'primary' } as never));
     expect(toast).toHaveBeenCalledWith(expect.any(String), 'Dipindahkan ke Penerimaan barang', 'success');
@@ -104,7 +104,7 @@ describe('useProcurementDecision', () => {
 
     it.each([{ language: 'en', resource: en, label: 'Record order' }, { language: 'id', resource: id, label: 'Catat pesanan' }])('uses the header wording in the confirmation in $language', async ({ language, resource, label }) => {
       const i18n = createInstance();
-      await i18n.init({ lng: language, resources: { [language]: { procurementRecord: resource } }, initImmediate: false });
+      await i18n.init({ lng: language, resources: { [language]: { procurementRecord: resource } }, initAsync: false });
       for (const status of ['Approved', 'Quote Selected'] as const) {
         const actions = allowedActions(status, 'Admin', false, false, i18n.t.bind(i18n), true, false, true);
         const main = stateMainAction(status, actions, i18n.t.bind(i18n));

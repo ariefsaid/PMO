@@ -1,3 +1,4 @@
+import type { Translate } from '@/src/lib/i18n/translate';
 import type { InvoiceProjectOption } from '@/src/hooks/useFkOptions';
 import type { BillingKind } from '@/src/lib/billingKind';
 import { parseMoneyInputAtScale } from '@/src/lib/format';
@@ -45,7 +46,7 @@ export const isValidQuantity = (raw: string): boolean => {
 
 export const validate = (
   v: FormValues,
-  t: (key: string, fallback: string, options?: Record<string, unknown>) => string,
+  t: Translate,
   native = false,
   project?: InvoiceProjectOption,
   connected = false,

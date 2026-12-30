@@ -77,7 +77,7 @@ function lineFromCells(c: Record<string, string>) {
 export function makeContractLineImportDescriptor(projectId: string, t?: TFunction, currency?: string): ImportDescriptor<ContractLineImportInput> {
   // LITERAL keys only (the i18n completeness gate scans for them); English fallback when no `t` is given (CLI-parity tests).
   const label = (key: string, fallback: string, params?: Record<string, unknown>) => {
-    if (t) return String(t(key, fallback, params));
+    if (t) return String(t(key, fallback, params ?? {}));
     return params ? fallback.replace(/\{\{(\w+)\}\}/g, (_, name: string) => String(params[name] ?? '')) : fallback;
   };
   // The cell as this reader reads it: the PARSED value, grouped the reader's way ("1,200.5" / "1.200,5"). The file is

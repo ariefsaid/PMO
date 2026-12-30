@@ -84,7 +84,7 @@ describe('BillingSection: billed per month (AC-BPM-005..007)', () => {
   it('AC-BPM-007 reads in Bahasa Indonesia', () => {
     setActiveLocale({ locale: 'id', numberLocale: 'id-ID', timezone: 'UTC' });
     const i18n = createInstance();
-    void i18n.init({ lng: 'id', fallbackLng: 'en', defaultNS: 'workOrders', ns: ['workOrders'], initImmediate: false, interpolation: { escapeValue: false },
+    void i18n.init({ lng: 'id', fallbackLng: 'en', defaultNS: 'workOrders', ns: ['workOrders'], initAsync: false, interpolation: { escapeValue: false },
       resources: { en: { workOrders: enWo }, id: { workOrders: idWo } } });
     render(<I18nextProvider i18n={i18n}><BillingSection billing={billing()} perMonth={perMonth(months())} {...base} /></I18nextProvider>);
     const t = screen.getByTestId('billed-per-month-block').textContent ?? '';
