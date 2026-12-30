@@ -64,12 +64,18 @@ the text, run the failed job again. No new push is needed.
    schema and release acceptance evidence; merging to `main` needs the owner's word.
 5. **Red run:** state the root cause from the log or the trace before any fix. A fix that does not explain the
    failure is rejected. Then ask what else the same cause, or the same unrun step, could hide, and prove that too.
+   The push after a red round is refused until every red step has a written cause, evidence and fix
+   (owner, 30 Dec 2026). Run `node scripts/ci-reds.mjs list <branch>`. It reads the log of every red job and
+   names the notes file to fill in. A summary job such as `integration-full` makes checks of its own, and GitHub
+   shows its failed audits as "success". Read its log like any other. `CI_ROUND_OK` does not waive the notes.
 6. **Second red run on one branch, any cause:** the change that keeps failing comes out of the batch. Do not
    patch a third time.
 7. **One branch open to `dev` at a time.** Only fixes for the pushed batch join the open branch. New work waits for the next batch
    (`docs/burst.md`). The hook refuses a second one without the owner's quoted OK.
 8. **One push per round.** Never push while the branch's CI is running. Batch fixes; no rerun without a change.
 9. **A new test is proven like code:** it has run and passed where CI runs it, or it is not ready.
+10. **A skipped test needs a written reason** in `scripts/check-e2e-skips.mjs`. `scripts/e2e-local.sh` checks this after
+   each lane, on a Mac and on the test box, and CI checks all lanes together.
 
 Fourth round: `CI_ROUND_OK="<the owner's words>" git push ...` after the owner has agreed to it for this branch.
 
