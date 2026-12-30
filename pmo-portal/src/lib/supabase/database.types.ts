@@ -5548,6 +5548,7 @@ export type Database = {
         Row: {
           crew_id: string | null
           description: string | null
+          extra: Json
           frozen_amount: number | null
           frozen_at: string | null
           frozen_rate: number | null
@@ -5558,12 +5559,15 @@ export type Database = {
           origin: string
           position: number
           quantity: number | null
+          remark: string | null
           removed: boolean
           reported_at: string | null
           reported_quantity: number | null
           reported_unit: string | null
           report_id: string
+          scope_of_work: string | null
           section_id: string | null
+          sub_area: string | null
           sub_stage: string | null
           unit: string | null
           work_order_id: string
@@ -5572,6 +5576,7 @@ export type Database = {
         Insert: {
           crew_id?: string | null
           description?: string | null
+          extra?: Json
           frozen_amount?: number | null
           frozen_at?: string | null
           frozen_rate?: number | null
@@ -5582,12 +5587,15 @@ export type Database = {
           origin?: string
           position: number
           quantity?: number | null
+          remark?: string | null
           removed?: boolean
           reported_at?: string | null
           reported_quantity?: number | null
           reported_unit?: string | null
           report_id: string
+          scope_of_work?: string | null
           section_id?: string | null
+          sub_area?: string | null
           sub_stage?: string | null
           unit?: string | null
           work_order_id: string
@@ -5596,6 +5604,7 @@ export type Database = {
         Update: {
           crew_id?: string | null
           description?: string | null
+          extra?: Json
           frozen_amount?: number | null
           frozen_at?: string | null
           frozen_rate?: number | null
@@ -5606,12 +5615,15 @@ export type Database = {
           origin?: string
           position?: number
           quantity?: number | null
+          remark?: string | null
           removed?: boolean
           reported_at?: string | null
           reported_quantity?: number | null
           reported_unit?: string | null
           report_id?: string
+          scope_of_work?: string | null
           section_id?: string | null
+          sub_area?: string | null
           sub_stage?: string | null
           unit?: string | null
           work_order_id?: string
@@ -34468,6 +34480,14 @@ export type Database = {
           rate_id: string
           source: string
         }[]
+      }
+      dsr_check_line_extra: {
+        Args: { p_cols: Json; p_position: number; p_sent: Json; p_stored: Json }
+        Returns: Json
+      }
+      dsr_check_line_text: {
+        Args: { p_key: string; p_line: Json; p_max: number; p_position: number }
+        Returns: string
       }
       dsr_check_progress_description: {
         Args: { p_has_item: boolean; p_line: Json; p_position: number }

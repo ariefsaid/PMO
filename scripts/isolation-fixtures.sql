@@ -255,8 +255,10 @@ update public.people set profile_id = (select id from public.profiles where org_
 update public.daily_site_reports set foreman_person_id = 'a6120000-0000-4000-8000-0000000000f1'
  where id = 'a6120000-0000-4000-8000-0000000000c3';
 -- work_order_id is NOT NULL since #2576 (a trigger stamps it from the report, but triggers are off in replica mode).
-insert into public.dsr_progress_lines (id, org_id, report_id, work_order_id, position, work_order_line_id, quantity, unit)
-values ('a6120000-0000-4000-8000-0000000000c4', 'a6120000-0000-4000-8000-00000000000a', 'a6120000-0000-4000-8000-0000000000c3', 'a6120000-0000-4000-8000-0000000000d2', 1, 'a6120000-0000-4000-8000-0000000000d4', 1, 'each');
+-- It carries a sub area, a scope of work, a remark and one column value (migration 3187), so the proof has a value of the organisation to judge.
+insert into public.dsr_progress_lines (id, org_id, report_id, work_order_id, position, work_order_line_id, quantity, unit, sub_area, scope_of_work, remark, extra)
+values ('a6120000-0000-4000-8000-0000000000c4', 'a6120000-0000-4000-8000-00000000000a', 'a6120000-0000-4000-8000-0000000000c3', 'a6120000-0000-4000-8000-0000000000d2', 1, 'a6120000-0000-4000-8000-0000000000d4', 1, 'each',
+        'iso-sub-area', 'iso-scope', 'iso-remark', '{"a6120000-0000-4000-8000-0000000000cc": "iso-value"}');
 -- A change row for the progress line above, so the isolation proof has a history row of the organisation to judge.
 insert into public.dsr_line_changes (id, org_id, report_id, line_id, position, field, party, round, old_value, new_value)
 values ('a6120000-0000-4000-8000-0000000000c9', 'a6120000-0000-4000-8000-00000000000a', 'a6120000-0000-4000-8000-0000000000c3', 'a6120000-0000-4000-8000-0000000000c4', 1, 'quantity', 'author', 1, '1'::jsonb, '2'::jsonb);
