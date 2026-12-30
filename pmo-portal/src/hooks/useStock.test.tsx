@@ -3,15 +3,16 @@ import { renderHook, waitFor, act } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import React from 'react';
 
-const { documents, master, reports } = vi.hoisted(() => ({
+const { documents, master, reports, reorder } = vi.hoisted(() => ({
   documents: { list: vi.fn(), count: vi.fn(), create: vi.fn(), saveDraft: vi.fn(), post: vi.fn(), cancel: vi.fn() },
   master: { listUnits: vi.fn(), listItems: vi.fn(), listWarehouses: vi.fn(), listItemTagNames: vi.fn() },
   reports: { onHand: vi.fn() },
+  reorder: { setLevel: vi.fn() },
 }));
-vi.mock('@/src/lib/repositories', () => ({ repositories: { stock: { documents, master, reports } } }));
+vi.mock('@/src/lib/repositories', () => ({ repositories: { stock: { documents, master, reports, reorder } } }));
 vi.mock('@/src/auth/useAuth', () => ({ useAuth: () => ({ currentUser: { id: 'u1', org_id: 'org-1' } }) }));
 
-import { useStockOnHand, useStockDocuments, useStockDocumentMutations, useStockItems, useStockUnits, useStockWarehouses } from './useStock';
+import { useSetReorderLevel, useStockOnHand, useStockDocuments, useStockDocumentMutations, useStockItems, useStockUnits, useStockWarehouses } from './useStock';
 
 const fullPage = (n = 50) => Array.from({ length: n }, (_, i) => ({ id: `d${i + 1}`, created_at: `2026-10-01T00:00:${String(i).padStart(2, '0')}Z` }));
 const client = () => new QueryClient({ defaultOptions: { queries: { retry: false } } });
@@ -71,6 +72,18 @@ describe('C8b useStock.ts:133 — a write refreshes the document count with the 
     for (const root of ['stock-on-hand', 'stock-ledger', 'stock-documents', 'stock-documents-count', 'stock-document', 'stock-consumption', 'wo-stock-balance']) {
       expect(keys).toContain(JSON.stringify([root, 'org-1']));
     }
+  });
+});
+
+describe('#2995 a reorder level decides which balances the below-level view shows', () => {
+  it('a changed level refreshes the on-hand pages, not only the worklist', async () => {
+    reorder.setLevel.mockResolvedValue(undefined);
+    const qc = client();
+    const page = ['stock-on-hand', 'org-1', 'page', { below: true, page: 1, pageSize: 25 }];
+    qc.setQueryData(page, { rows: [] });
+    const { result } = renderHook(() => useSetReorderLevel(), { wrapper: ({ children }) => <QueryClientProvider client={qc}>{children}</QueryClientProvider> });
+    await act(async () => { await result.current.mutateAsync({ warehouseId: 'w1', itemId: 'i1', level: '5' }); });
+    expect(qc.getQueryState(page)?.isInvalidated).toBe(true);
   });
 });
 
