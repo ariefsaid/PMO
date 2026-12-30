@@ -1033,6 +1033,22 @@
       "stage": "Tahapan",
       "inputEn": "{{stage}}, nama Inggris",
       "inputId": "{{stage}}, nama Bahasa Indonesia"
+    },
+    "dsrSteps": {
+      "title": "Pengecekan sebelum validasi",
+      "intro": "Jika pengecekan dinyalakan, orang kedua mencocokkan jumlah dengan formulir kertas dan mengoreksinya. Orang ketiga lalu memvalidasi. Jika dimatikan, laporan langsung dari kirim ke validasi.",
+      "loadError": "Pengaturan pengecekan tidak dapat dimuat.",
+      "step": "Orang kedua mengecek setiap laporan sebelum divalidasi",
+      "stepHelp": "Jika dinyalakan, laporan yang menunggu validasi pindah ke pengecekan. Jika dimatikan, laporan yang menunggu pengecekan pindah ke validasi.",
+      "enterLegend": "Peran kerja yang mengisi laporan lapangan harian",
+      "enterHelp": "Admin, tingkat Insinyur, dan Manajer Proyek dari proyek itu selalu dapat mengisi laporan. Peran ini juga dapat mengisi.",
+      "checkLegend": "Peran kerja yang mengecek laporan lapangan harian",
+      "checkHelp": "Jika tidak ada peran dipilih, tingkat Insinyur dan Manajer Proyek dari proyek itu yang mengecek. Jika peran dipilih, hanya peran ini dan Admin yang mengecek. Tidak ada yang mengecek laporan yang ia isi sendiri.",
+      "rolesOff": "Nyalakan peran bawaan di Administrasi > Orang untuk menamai peran kerja yang mengisi atau mengecek.",
+      "revenue": "Pengecek melihat tarif dan pendapatan laporan yang mereka cek",
+      "revenueHelp": "Mati: pengecek yang tidak punya hak lain untuk melihat pendapatan hanya melihat jumlah.",
+      "save": "Simpan",
+      "saved": "Pengaturan pengecekan disimpan"
     }
   },
   "exchangeRates": {

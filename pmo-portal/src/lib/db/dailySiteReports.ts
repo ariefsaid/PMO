@@ -15,7 +15,7 @@ import { isPostgresAuthored42501 } from '@/src/lib/classifyMutationError';
  * from the report row (the expense-receipts pattern). Money comes only from the revenue RPCs, which refuse
  * roles that may not read the rate catalogue. Generated types predate 1004, so this module uses a narrow shape.
  */
-export type DsrStatus = 'draft' | 'submitted' | 'validated' | 'returned';
+export type DsrStatus = 'draft' | 'waiting_check' | 'submitted' | 'validated' | 'returned';
 
 export interface DsrReport {
   id: string;
@@ -33,6 +33,12 @@ export interface DsrReport {
   validated_by: string | null;
   validated_at: string | null;
   returned_reason: string | null;
+  /** The check step (migration 3186). `checked_by`/`checked_at` are the current check mark, null while the report waits for its check. */
+  checked_by?: string | null;
+  checked_at?: string | null;
+  /** Everyone who saved the draft or sent it, and everyone who saved a change at the check or marked the report as checked. They only grow. */
+  entered_by_ids?: string[];
+  checked_by_ids?: string[];
   variant_id: string | null;
   start_time: string | null;
   end_time: string | null;
@@ -112,7 +118,7 @@ export interface DsrDraftInput {
   areaId?: string | null;
   /** `id` is the server id of a line already saved: send it for every such line, so the save keeps the line and its reported quantity. A new line has none. `quantity` empty is an activity line. */
   progress: {
-    id?: string; workOrderLineId?: string; subStage?: string | null; quantity?: string; sectionId?: string | null; description?: string | null;
+    id?: string; workOrderLineId?: string; subStage?: string | null; quantity?: string; unit?: string; sectionId?: string | null; description?: string | null;
     /** Sent only when given: leave a key out and the stored value stays, send null and it is cleared. `extra` is keyed by organisation column id. */
     subArea?: string | null; scopeOfWork?: string | null; remark?: string | null; extra?: Record<string, string | number | null>;
   }[];
@@ -129,7 +135,7 @@ export interface DsrQueueRow {
 
 export const DSR_PAGE_SIZE = 50;
 export const SITE_REPORT_PHOTOS_BUCKET = 'site-report-photos';
-const HEADER = 'id, org_id, project_id, work_order_id, work_date, status, version, supersedes_id, superseded_at, correction_reason, author_id, submitted_at, validated_by, validated_at, returned_reason, variant_id, start_time, end_time, total_minutes, weather_id, weather_note, note, crew_id, person_id, foreman_person_id, area_id, updated_at';
+const HEADER = 'id, org_id, project_id, work_order_id, work_date, status, version, supersedes_id, superseded_at, correction_reason, author_id, submitted_at, validated_by, validated_at, returned_reason, checked_by, checked_at, entered_by_ids, checked_by_ids, variant_id, start_time, end_time, total_minutes, weather_id, weather_note, note, crew_id, person_id, foreman_person_id, area_id, updated_at';
 
 const fail = (error: { message: string; code?: string }): never => { throw toAppError(error); };
 
@@ -169,12 +175,12 @@ export async function listReports(filter: DsrListFilter, page = 0): Promise<{ ro
   return { rows: list, hasMore: data.length > size };
 }
 
-/** The four tab counts in one request; the crew scope follows the list's own filter. */
+/** The five tab counts in one request; the crew scope follows the list's own filter. */
 export async function countReportsByStatus(filter: Pick<DsrListFilter, 'crewId'> = {}): Promise<Record<DsrStatus, number>> {
   const { data, error } = await supabase.rpc('count_daily_reports_by_status', { p_crew_id: filter.crewId });
   if (error) fail(error);
   const row = data?.[0];
-  return { draft: Number(row?.draft ?? 0), submitted: Number(row?.submitted ?? 0), returned: Number(row?.returned ?? 0), validated: Number(row?.validated ?? 0) };
+  return { draft: Number(row?.draft ?? 0), waiting_check: Number(row?.waiting_check ?? 0), submitted: Number(row?.submitted ?? 0), returned: Number(row?.returned ?? 0), validated: Number(row?.validated ?? 0) };
 }
 
 /**
@@ -326,6 +332,19 @@ export async function searchContractItems(input: { workOrderId: string; query: s
   return pickerPage((data ?? []).map(contractItem));
 }
 
+/**
+ * The stage names of the work order's lines on the work date, in their order, by work order line id. The database answers names only
+ * (dsr_item_stages): the people who enter and check reports cannot read the catalogue, and a stage name is not money.
+ */
+export async function listItemStages(workOrderId: string, workDate: string): Promise<Record<string, string[]>> {
+  // The function orders by line id then position, so the pages are stable.
+  const rows = await fetchAllPages<{ work_order_line_id: string; stage: string; position: number }>((from, to) =>
+    supabase.rpc('dsr_item_stages', { p_work_order: workOrderId, p_work_date: workDate }).range(from, to));
+  const out: Record<string, string[]> = {};
+  for (const r of rows) (out[r.work_order_line_id] ??= []).push(r.stage);
+  return out;
+}
+
 /** Read only the named lines, in bounded requests, independent of the current search. */
 export async function getContractItems(workOrderId: string, ids: readonly string[]): Promise<DsrContractItem[]> {
   const uniqueIds = [...new Set(ids)];
@@ -378,6 +397,7 @@ export async function saveDraft(input: DsrDraftInput): Promise<string> {
         work_order_line_id: l.workOrderLineId || null,
         sub_stage: l.subStage || null,
         quantity: l.quantity || null,
+        ...(l.unit ? { unit: l.unit } : {}),
         ...(l.description !== undefined ? { description: l.description || null } : {}),
         ...(l.sectionId !== undefined ? { section_id: l.sectionId || null } : {}),
         ...(l.subArea !== undefined ? { sub_area: l.subArea } : {}),

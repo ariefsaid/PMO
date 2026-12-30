@@ -1,5 +1,6 @@
 import * as dal from '@/src/lib/db/dailySiteReports';
 import { getDailyReportValidateRoles, setDailyReportValidateRoles } from '@/src/lib/db/dailyReportValidateRoles';
+import { getDailyReportSteps, markReportChecked, saveCheck, setDailyReportSteps } from '@/src/lib/db/dsrCheckStep';
 import { getDsrValidationRoute } from '@/src/lib/db/dsrValidationRoute';
 import type { DailySiteReportRepository } from './contracts/dailySiteReports';
 
@@ -18,6 +19,7 @@ export const dailySiteReportRepository: DailySiteReportRepository = {
   getWorkOrderChoice: dal.getWorkOrderChoice,
   searchContractItems: dal.searchContractItems,
   getContractItems: dal.getContractItems,
+  listItemStages: dal.listItemStages,
   listContractItems: dal.listContractItems,
   listLinkPeople: dal.listLinkPeople,
   listForemanChoices: dal.listForemanChoices,
@@ -39,4 +41,8 @@ export const dailySiteReportRepository: DailySiteReportRepository = {
   removePhoto: dal.removePaperFormPhoto,
   photoUrl: dal.photoUrl,
   lineChanges: dal.getLineChanges,
+  steps: getDailyReportSteps,
+  setSteps: setDailyReportSteps,
+  saveCheck,
+  markChecked: markReportChecked,
 };

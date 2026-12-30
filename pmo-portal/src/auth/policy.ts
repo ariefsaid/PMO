@@ -26,6 +26,7 @@ import { isLightRoleKey } from './lightAccount';
 
 export type Action =
   | 'view'
+  | 'check'
   | 'linkWorkOrder'
   | 'requireProof'
   | 'act'
@@ -265,6 +266,9 @@ export interface PolicyContext {
   builtInRoleKey?: string | null;
   /** 2290: built-in job role keys assigned `daily_report_validate` in the caller's organisation (`organizations.daily_report_validate_roles`). */
   dailyReportValidateRoles?: readonly string[] | null;
+  /** 3186: the job roles an Admin named to enter and to check daily site reports. Pass them only while built-in roles are on: the database ignores them otherwise. */
+  dailyReportEnterRoles?: readonly string[] | null;
+  dailyReportCheckRoles?: readonly string[] | null;
   /** Whether the signed-in profile is an active member (default true; false mirrors the DB's is_active_member refusal). */
   activeMember?: boolean;
   /** The database's own ordering-audience answer for the real person (`useMayOrderPurchases`): a buyer reads vendor bills only while it is true. */
@@ -287,6 +291,14 @@ export interface PolicyContext {
     /** The organisation hides prices from this person: the engineer's plan block (it reads cost) is then hidden, as the database refuses the read. */
     pricesHidden?: boolean;
     status?: string | null;
+    /** 3188: the organisation lets a checker read the revenue of the reports they check (`get_daily_report_steps().checker_sees_revenue`). Unknown counts as off. */
+    checkerSeesRevenue?: boolean | null;
+    /** 3186: the people who saved the report's lines, and who checked it. An unknown list closes the checker's revenue. */
+    entered_by_ids?: readonly string[] | null;
+    checked_by?: string | null;
+    checked_by_ids?: readonly string[] | null;
+    /** The caller is the foreman named on the report (the foreman has a login). Unknown closes the checker's revenue. */
+    isForeman?: boolean | null;
     assignee_id?: string | null;
     /** Project task write ownership and saved-view owner for record-scoped checks. */
     externallyOwned?: boolean;
@@ -519,6 +531,28 @@ const activeNonLightAdmin: Predicate = (role, ctx) =>
 /** Stock master data (#1512, 0412): mirrors the RLS - rank >= 20 writes, Admin deletes. UX only; RLS is the authority. */
 const isOwnProjectPm: Predicate = (role, ctx) =>
   role === 'Project Manager' && !!ctx.currentUserId && ctx.record?.project_manager_id === ctx.currentUserId;
+/** 3186 dsr_may_check: Admin always. With no check role named, Engineer level and the project's own manager. With roles named, those holders only. */
+const dsrMayCheck = (role: Role | null, ctx: PolicyContext): boolean => ctx.record?.viewOnly !== true && ctx.activeMember !== false && !isLightRoleKey(ctx.builtInRoleKey) && (
+  role === 'Admin'
+  || (ctx.dailyReportCheckRoles?.length
+    ? Boolean(ctx.builtInRoleKey && ctx.dailyReportCheckRoles.includes(ctx.builtInRoleKey))
+    : role === 'Engineer' || isOwnProjectPm(role, ctx)));
+
+/**
+ * 3188 (REQ-27): with the setting on, a person who may check the report reads its revenue while it waits for their check and after they checked it.
+ * Whoever entered the report, and its foreman, never read it through this arm. Every unknown value closes the arm, as a null closes the database condition.
+ * It does not open "Validated to date": the work order total keeps its own rule.
+ */
+const dsrCheckerRevenue = (role: Role | null, ctx: PolicyContext): boolean => {
+  const r = ctx.record;
+  const uid = ctx.currentUserId;
+  if (!r || !uid || r.checkerSeesRevenue !== true || !dsrMayCheck(role, ctx)) return false;
+  if (typeof r.author_id !== 'string' || !Array.isArray(r.entered_by_ids) || typeof r.isForeman !== 'boolean') return false;
+  if (r.author_id === uid || r.entered_by_ids.includes(uid) || r.isForeman) return false;
+  if (r.status === 'waiting_check') return true;
+  return (r.status === 'submitted' || r.status === 'validated') && (r.checked_by === uid || (Array.isArray(r.checked_by_ids) && r.checked_by_ids.includes(uid)));
+};
+
 const stockMaster = () => ({
   view: allow(ALL),
   create: allowUnlessViewOnly(MASTER_DATA),
@@ -645,7 +679,13 @@ const POLICY: Partial<Record<Entity, Partial<Record<Action, Predicate>>>> = {
     view: allow(ALL),
     // delete ← remove another uploader's paper-form photo from a submitted report (2944's rule; uploaders remove their own).
     delete: allow(ADMIN),
-    create: (role, ctx) => ctx.record?.viewOnly !== true && (has(DSR_ENTER, role) || isOwnProjectPm(role, ctx)),
+    // 3186: a job role an Admin named to enter adds to the people who could enter before.
+    // A field (light) account never enters: dsr_save_draft refuses it. dsr_photo_addable asks for the author or this same right.
+    create: (role, ctx) => ctx.record?.viewOnly !== true && !isLightRoleKey(ctx.builtInRoleKey)
+      && (has(DSR_ENTER, role) || isOwnProjectPm(role, ctx) || Boolean(ctx.builtInRoleKey && ctx.dailyReportEnterRoles?.includes(ctx.builtInRoleKey))),
+    // 3186 dsr_may_check: Admin always. With no check role named, Engineer level and the project's own manager. With roles named, those holders only.
+    // Who else is barred (everyone who entered the report, the named foreman) is the screen's to say, because it names the reason.
+    check: (role, ctx) => dsrMayCheck(role, ctx),
     approve: (role, ctx) =>
       ctx.record?.viewOnly !== true && !!ctx.currentUserId && ctx.record?.author_id !== ctx.currentUserId &&
       dsrValidator(role, ctx),
@@ -659,7 +699,7 @@ const POLICY: Partial<Record<Entity, Partial<Record<Action, Predicate>>>> = {
   },
   // 2046: the Project Control Manager reads revenue on every project of its organisation (dsr_may_see_revenue); it writes none.
   // 3185: the Operational Manager reads it too, on this report and on its work order's validated total only (dsr_may_see_daily_revenue).
-  dailySiteReportRevenue: { view: (role, ctx) => has(DSR_REVENUE, role) || isOwnProjectPm(role, ctx) || holds(ctx, 'project_control_manager') || holds(ctx, 'operational_manager') || (holds(ctx, 'quantity_surveyor') && ctx.record?.status === 'validated' && ctx.record?.qs_report_revenue_enabled === true) },
+  dailySiteReportRevenue: { view: (role, ctx) => has(DSR_REVENUE, role) || isOwnProjectPm(role, ctx) || holds(ctx, 'project_control_manager') || holds(ctx, 'operational_manager') || (holds(ctx, 'quantity_surveyor') && ctx.record?.status === 'validated' && ctx.record?.qs_report_revenue_enabled === true) || dsrCheckerRevenue(role, ctx) },
   /**
    * Daily safety records (#2596, 1410-1414). UX ONLY. Mirrors safety_may_enter: Admin, Engineer, or the project's own PM
    * enter, submit and correct; every active member reads counts; worker names and photos follow OD-DSF-6

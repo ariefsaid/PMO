@@ -1,0 +1,112 @@
+import type { DsrEvent, DsrLineChange } from '@/src/lib/db/dailySiteReports';
+import type { DsrCheckLine } from '@/src/lib/db/dsrCheckStep';
+import type { FormLine } from './siteReportForm';
+
+/**
+ * What the checker changed against the lines the server holds (REQ-16). Only the keys that changed are sent, so a key left out keeps its stored value.
+ * `changed` holds the index of every line of `current` that carries a change, for the count and the label of the line.
+ */
+export interface CheckDiff { lines: DsrCheckLine[]; changed: Map<number, 'added' | 'removed' | 'restored' | 'changed'> }
+
+const same = (a: string, b: string) => (a.trim() === '' || b.trim() === '' ? a.trim() === b.trim() : Number(a) === Number(b));
+
+/**
+ * Lines the checker added that the server already holds (a save landed and its reply was lost, or the page was not refreshed): each typed line without an id
+ * takes the id of an unclaimed stored line the checker added with the same contract item (or the same words) and the same quantity. What the database
+ * holds decides, not the missing id, so a repeat press never adds the same line twice.
+ */
+export function adoptStored(server: FormLine[], typed: FormLine[]): FormLine[] {
+  const claimed = new Set(typed.filter((l) => l.id).map((l) => l.id as string));
+  const free = server.filter((l) => l.id && !claimed.has(l.id as string) && l.origin === 'checker' && !l.removed);
+  return typed.map((l) => {
+    if (l.id || l.removed) return l;
+    const at = free.findIndex((s) => s.workOrderLineId === l.workOrderLineId
+      && (l.workOrderLineId ? true : (s.description ?? '').trim() === (l.description ?? '').trim())
+      && same(s.quantity, l.quantity));
+    if (at < 0) return l;
+    const [hit] = free.splice(at, 1);
+    return { ...l, id: hit.id };
+  });
+}
+
+/** A line added with "Add line" that has neither a contract item nor words: it stops the mark with a message and is never sent. */
+export const isBlankNewLine = (l: FormLine): boolean => !l.id && !l.removed && !l.workOrderLineId && l.description === undefined;
+export function blankNewLines(lines: FormLine[]): number[] {
+  return lines.flatMap((l, i) => (isBlankNewLine(l) ? [i] : []));
+}
+
+export function checkDiff(server: FormLine[], current: FormLine[]): CheckDiff {
+  const byId = new Map(server.filter((l) => l.id).map((l) => [l.id as string, l]));
+  const lines: DsrCheckLine[] = [];
+  const changed: CheckDiff['changed'] = new Map();
+  current.forEach((l, i) => {
+    if (!l.id) {
+      if (l.removed || isBlankNewLine(l)) return;                                                  // a line the checker added and removed again was never saved
+      // Work written without an item is an activity: the words only. A quantity needs a contract item, so the checker adds such a line with an item.
+      if (!l.workOrderLineId && l.description !== undefined) {
+        if (l.description.trim() === '') return;                               // an empty new line is nothing yet
+        lines.push({ description: l.description.trim() });
+      } else lines.push({ workOrderLineId: l.workOrderLineId, subStage: l.subStage.trim() || null, ...(l.quantity.trim() ? { quantity: l.quantity.trim() } : {}) });
+      changed.set(i, 'added');
+      return;
+    }
+    const s = byId.get(l.id);
+    if (!s) return;
+    if (l.removed && !s.removed) { lines.push({ id: l.id, removed: true }); changed.set(i, 'removed'); return; }
+    if (l.removed) return;
+    const p: DsrCheckLine = { id: l.id };
+    if (s.removed) {
+      // Restored: the line goes back with the quantity on the screen, so what the checker sees is what is saved.
+      p.removed = false;
+      if (l.quantity.trim()) p.quantity = l.quantity.trim();
+      if (l.workOrderLineId !== s.workOrderLineId) p.workOrderLineId = l.workOrderLineId || null;
+      lines.push(p);
+      changed.set(i, 'restored');
+      return;
+    }
+    if (l.workOrderLineId !== s.workOrderLineId) p.workOrderLineId = l.workOrderLineId || null;
+    if (l.subStage.trim() !== s.subStage.trim()) p.subStage = l.subStage.trim() || null;
+    if (!same(l.quantity, s.quantity) && l.quantity.trim() !== '') p.quantity = l.quantity.trim();
+    if (Object.keys(p).length > 1) { lines.push(p); changed.set(i, 'changed'); }
+  });
+  return { lines, changed };
+}
+
+/** REQ-43: a line that stays with a quantity above 0 needs its contract item before the report is marked as checked. The answer lists their indexes. */
+export function linesWithoutItem(lines: FormLine[]): number[] {
+  return lines.flatMap((l, i) => (!l.removed && !l.workOrderLineId && Number(l.quantity) > 0 ? [i] : []));
+}
+
+/** The checked quantity of a line with a contract item must be a positive number with at most 3 decimals. Lines without an item and removed lines are not checked here. */
+const QTY = /^\d{1,11}(\.\d{1,3})?$/;
+export function badCheckQuantities(lines: FormLine[]): number[] {
+  return lines.flatMap((l, i) => {
+    if (l.removed || !l.workOrderLineId) return [];
+    const q = l.quantity.trim();
+    return QTY.test(q) && Number(q) > 0 ? [] : [i];
+  });
+}
+
+export interface CheckerNotice { actorId: string | null; actorName: string | null; at: string; reason: string | null; changed: number; total: number }
+
+/**
+ * The one notice of the checker's changes for the validator and for the author after a return: who, when, how many lines and the checker's own reason.
+ * It reads the checker's changes after the last send. When several checks happened (the validator returned the report to the check), the latest check counts.
+ */
+export function checkerNotice(events: DsrEvent[], changes: DsrLineChange[], total: number): CheckerNotice | null {
+  const lastSend = [...events].reverse().find((e) => e.action === 'submitted')?.at ?? '';
+  const checked = [...events].reverse().find((e) => e.action === 'checked' && e.at > lastSend) ?? null;
+  const mine = changes.filter((c) => c.party === 'checker' && c.changed_at > lastSend && (!checked || c.changed_at <= checked.at));
+  if (!checked && mine.length === 0) return null;
+  const round = mine.reduce((m, c) => Math.max(m, c.round), -1);
+  const ofRound = mine.filter((c) => c.round === round);
+  const last = ofRound.reduce<DsrLineChange | null>((a, c) => (a === null || c.changed_at >= a.changed_at ? c : a), null);
+  return {
+    actorId: checked?.actor_id ?? last?.changed_by ?? null,
+    actorName: checked?.actor?.full_name ?? null,
+    at: checked?.at ?? last?.changed_at ?? lastSend,
+    reason: checked?.reason?.trim() || null,
+    changed: new Set(ofRound.map((c) => c.line_id)).size,
+    total,
+  };
+}

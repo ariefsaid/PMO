@@ -1,18 +1,20 @@
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Trash2Icon } from 'lucide-react';
+import { ChevronRightIcon, Trash2Icon } from 'lucide-react';
 import { cn } from '@/src/components/shadcn/cn';
 import { Dialog, DialogOverlay, DialogPopup, DialogPortal, DialogTitle } from '@/src/components/shadcn/dialog';
 import { overlayBackdropClassName, overlayBackdropStyle, overlayMobileContainerClassName } from '@/src/components/blocks/OverlaySurface';
 import { useIsDesktop } from '@/src/hooks/useIsDesktop';
 import { Button } from '@/src/components/blocks/ActionButton';
-import { StatusPill } from '@/src/components/blocks/StatusPill';
+import { LineLabelBadge } from './LineLabelBadge';
 import { InsetSection } from '@/src/components/blocks/RecordSection';
 import { SelectField, TextArea, TextField } from '@/src/components/blocks/fields';
 import type { DsrContractItem, DsrLineChange } from '@/src/lib/db/dailySiteReports';
 import type { LineColumn } from '@/src/lib/db/dsrLineColumns';
 import type { FormLine, SiteReportFormErrors } from './siteReportForm';
 import { lineLabel, lineLabelKey } from './lineLabel';
+import { LinkButton } from './LinkButton';
+import { StageField, type StageLoad } from './StageField';
 import { lineSummary } from './lineFields';
 import { SiteReportLineFields } from './SiteReportLineFields';
 
@@ -44,23 +46,44 @@ export interface SiteReportLinesProps {
   noItems?: boolean;
   /** The organisation's line columns, live and archived. A live one is offered in the editor, and any with a value shows in the row. */
   columns?: LineColumn[];
+  /** The stages of each catalogue item, by catalogue item id. An item with no entry has no stage. */
+  stagesByLine?: Record<string, string[]>;
+  stagesLoad?: StageLoad;
+  onStagesRetry?: () => void;
+  /** Tells the screen which catalogue item's stages a line being edited needs. */
+  onStageNeed?: () => void;
+  /** False until the line history has answered: a removed line then offers no Restore, as nobody knows yet who removed it. */
+  changesReady?: boolean;
 }
 
+const COLS = 'grid-cols-[minmax(0,1fr)_5.5rem_6.5rem_4rem_4.5rem]';
 const isFree = (l: FormLine) => !l.workOrderLineId && l.description !== undefined;
 /** A line that was sent before: it has a first reported quantity or time. */
-const wasSent = (l: FormLine) => l.reportedQuantity !== undefined;
+/** A line that was sent before, or a stored line the checker added: the author's Delete keeps it, struck through, with its label. */
+const wasSent = (l: FormLine) => l.reportedQuantity !== undefined || (l.origin === 'checker' && Boolean(l.id));
 
 export const SiteReportLines: React.FC<SiteReportLinesProps> = ({
-  lines, onChange, errors, errorText, itemById, savedUnit, renderItemPicker, sections, hasSections, amountNode, quantityWithoutItem = false, lineChanges, viewerIsAuthor, noItems = false, columns = [],
+  lines, onChange, errors, errorText, itemById, savedUnit, renderItemPicker, sections, hasSections, amountNode, quantityWithoutItem = false, lineChanges, viewerIsAuthor, noItems = false, columns = [], stagesByLine, stagesLoad, onStagesRetry, onStageNeed, changesReady = true,
 }) => {
   const { t } = useTranslation('siteReport');
   const [open, setOpen] = useState<number | null>(null);
+  // A report that was sent before shows Reported and Checked side by side (sr-returned).
+  const sentMode = lines.some(wasSent);
+  const listRef = useRef<HTMLUListElement>(null);
+  // The stages of the item of the line being edited are read now, not with the page.
+  useEffect(() => {
+    if (open === null) return;
+    const cat = itemById.get(lines[open]?.workOrderLineId ?? '')?.catalogue_item_id;
+    if (cat) onStageNeed?.();
+  }, [open, lines, itemById, onStageNeed]);
   const isDesktop = useIsDesktop();
   const patch = (i: number, p: Partial<FormLine>) => onChange(lines.map((l, j) => (j === i ? { ...l, ...p } : l)));
-  const unitOf = (l: FormLine) => itemById.get(l.workOrderLineId)?.unit || savedUnit(l) || l.reportedUnit || '';
+  const unitOf = (l: FormLine) => itemById.get(l.workOrderLineId)?.unit || savedUnit(l) || l.reportedUnit || l.unit || '';
   const remove = (i: number) => {
     const l = lines[i];
     setOpen(null);
+    // The opener of the sheet goes away: focus returns to the list.
+    window.setTimeout(() => listRef.current?.focus(), 0);
     // A line sent before stays in the list, struck through, with its reported quantity. A line never sent just goes.
     if (wasSent(l)) patch(i, { removed: true, quantity: l.quantity === '' ? '' : '0' });
     else onChange(lines.filter((_, j) => j !== i));
@@ -79,8 +102,11 @@ export const SiteReportLines: React.FC<SiteReportLinesProps> = ({
           error={errorText(`progress.${i}.description`)}
           onChange={(v) => patch(i, { description: v })} />
         {quantityWithoutItem ? (
-          <TextField label={`${t('lines.quantityOptional', 'Quantity done (optional)')}${unit ? ` (${unit})` : ''}`} inputMode="decimal" value={line.quantity}
-            error={errorText(`progress.${i}.quantity`)} onChange={(v) => patch(i, { quantity: v })} />
+          <div className="grid gap-3 sm:grid-cols-2">
+            <TextField label={t('lines.quantityOptional', 'Quantity done (optional)')} inputMode="decimal" value={line.quantity}
+              error={errorText(`progress.${i}.quantity`)} onChange={(v) => patch(i, { quantity: v })} />
+            <TextField label={t('lines.unit', 'Unit')} value={line.unit ?? ''} maxLength={40} error={errorText(`progress.${i}.unit`)} onChange={(v) => patch(i, { unit: v })} />
+          </div>
         ) : null}
         <p className="text-sm text-muted-foreground">{t('lines.activityHelp', 'Without a quantity, this line is recorded as an activity and earns no revenue.')}</p>
       </>
@@ -91,10 +117,11 @@ export const SiteReportLines: React.FC<SiteReportLinesProps> = ({
           <SelectField label={t('progress.section', 'Section')} value={line.sectionId ?? ''} onChange={(v) => patch(i, { sectionId: v })}
             options={[{ value: '', label: t('progress.outsideSections', 'Outside sections') }, ...sections]} />
         )}
-        {(itemById.get(line.workOrderLineId)?.catalogue_item_id || line.subStage) ? (
-          <TextField label={t('progress.stage', 'Sub-stage')} value={line.subStage} onChange={(v) => patch(i, { subStage: v })} />
-        ) : <span aria-hidden />}
-        <TextField label={`${t('progress.quantity', 'Quantity done')}${unit ? ` (${unit})` : ''}`} inputMode="decimal" value={line.quantity}
+        <StageField value={line.subStage} catalogue={Boolean(itemById.get(line.workOrderLineId)?.catalogue_item_id)} load={stagesLoad} onRetry={onStagesRetry} stages={stagesByLine ? (stagesByLine[line.workOrderLineId] ?? []) : undefined} onChange={(v) => patch(i, { subStage: v })} />
+        {wasSent(line) && line.reportedQuantity != null && line.reportedQuantity !== '' && (
+          <TextField label={`${t('check.reported', 'Reported')}${unit ? ` (${unit})` : ''}`} value={String(Number(line.reportedQuantity))} disabled onChange={() => undefined} data-testid={`dsr-line-reported-field-${i}`} />
+        )}
+        <TextField label={`${quantityWithoutItem && wasSent(line) ? t('check.checked', 'Checked quantity') : t('progress.quantity', 'Quantity done')}${unit ? ` (${unit})` : ''}`} inputMode="decimal" value={line.quantity} className="text-right tabular-nums"
           error={errorText(`progress.${i}.quantity`)} onChange={(v) => patch(i, { quantity: v })} />
       </div>
     )}
@@ -106,7 +133,16 @@ export const SiteReportLines: React.FC<SiteReportLinesProps> = ({
     <div className="space-y-3" data-testid="dsr-lines">
       {lines.length > 0 && (
         <InsetSection as="div" variant="plain" flush>
-        <ul className="divide-y divide-border" data-testid="dsr-line-list">
+        {sentMode && isDesktop && (
+          <div className={'grid gap-x-3 border-b border-border bg-surface px-3 py-2 text-muted-foreground ' + COLS} aria-hidden>
+            <span>{t('check.work', 'Work')}</span>
+            <span className="text-right">{t('check.reported', 'Reported')}</span>
+            <span className="text-right">{t('check.checked', 'Checked quantity')}</span>
+            <span>{t('progress.unit', 'Unit')}</span>
+            <span />
+          </div>
+        )}
+        <ul ref={listRef} tabIndex={-1} className="divide-y divide-border outline-none" data-testid="dsr-line-list">
           {lines.map((line, i) => {
             const item = itemById.get(line.workOrderLineId);
             const free = isFree(line);
@@ -116,37 +152,59 @@ export const SiteReportLines: React.FC<SiteReportLinesProps> = ({
               : (item?.description ?? t('progress.itemUnavailable', 'Contract item unavailable'));
             const label = lineLabel(lineChanges, line, viewerIsAuthor);
             const checkerRemoved = Boolean(line.removed) && label.party === 'checker';
+            const badge: { text: string; tone: 'grey' | 'blue' } | null = label.key ? { text: t(lineLabelKey(label.key), label.fallback), tone: label.tone }
+              : line.origin === 'checker' ? { text: t('lines.addedByChecker', 'Added by checker'), tone: 'blue' }
+              : line.removed ? { text: t('lines.removed', 'Removed'), tone: 'grey' } : null;
+            const foremanWords = line.workOrderLineId && (line.description ?? '').trim() ? t('lines.writtenByForeman', { defaultValue: 'Written by the foreman: “{{words}}”', words: (line.description ?? '').trim() }) : null;
             const hasQty = line.quantity.trim() !== '';
             const reported = line.reportedQuantity != null && line.reportedQuantity !== '' ? Number(line.reportedQuantity) : null;
             const changedQty = reported !== null && hasQty && Number(line.quantity) !== reported;
             const detail = lineSummary(line, columns, line.sectionId ? sections.find((s) => s.value === line.sectionId)?.label ?? null : null);
             return (
               <li key={line.id ?? `new-${i}`} data-testid={`dsr-line-${i}`} className={line.removed ? 'bg-muted/40' : undefined}>
-                <div className="flex flex-wrap items-center gap-x-3 gap-y-1 px-3 py-3">
+                {/* On a phone the whole card opens the sheet, and a chevron says so (approved pictures). */}
+                <div className={cn(sentMode && isDesktop ? 'grid items-center gap-x-3 px-3 py-3 ' + COLS : 'flex flex-wrap items-center gap-x-3 gap-y-1 px-3 py-3', !isDesktop && !line.removed && 'cursor-pointer')}
+                  {...(!isDesktop && !line.removed ? {
+                    role: 'button', tabIndex: 0, 'aria-label': t('lines.openLine', { defaultValue: 'Open {{name}}', name }),
+                    onClick: () => setOpen(open === i ? null : i),
+                    onKeyDown: (e: React.KeyboardEvent) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setOpen(open === i ? null : i); } },
+                  } : {})}>
                   <div className="min-w-0 flex-1">
-                    <p className={`font-medium text-foreground ${line.removed ? 'line-through' : ''}`}>{name}</p>
-                    <p className="text-sm text-muted-foreground">
-                      {[free && !hasQty ? t('lines.noQuantity', 'No quantity') : '', detail].filter(Boolean).join(' · ')}
+                    <div className="flex items-start gap-2">
+                      <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-2 gap-y-1">
+                        <p className={`break-words font-medium text-foreground ${line.removed ? 'line-through' : ''}`}>{name}</p>
+                        {badge && <LineLabelBadge tone={badge.tone} testId={`dsr-line-label-${i}`}>{badge.text}</LineLabelBadge>}
+                      </div>
+                      {!isDesktop && !line.removed && <ChevronRightIcon aria-hidden className="mt-0.5 size-4 shrink-0 text-muted-foreground" />}
+                    </div>
+                    <p className={cn('text-sm text-muted-foreground', line.removed && 'line-through')}>
+                      {[free && !hasQty ? t('lines.noQuantity', 'No quantity') : '', foremanWords, detail].filter(Boolean).join(' · ')}
                     </p>
-                    {changedQty && (
-                      <p className="flex items-baseline justify-between gap-3 text-sm text-muted-foreground" data-testid={`dsr-line-reported-${i}`}>
-                        <span>{t('lines.reportedWas', { defaultValue: 'Reported {{quantity}} {{unit}}', quantity: reported, unit }).trim()}</span>
-                        <span className="tabular-nums font-medium text-foreground">{`${Number(line.quantity)} ${unit}`.trim()}</span>
+                    {sentMode && !isDesktop && (
+                      <p className="mt-1 flex items-baseline justify-between gap-3 text-sm text-muted-foreground" data-testid={`dsr-line-reported-${i}`}>
+                        <span>{t('check.reportedValue', { defaultValue: 'Reported {{value}}', value: reported === null ? '—' : `${reported} ${unit}`.trim() })}</span>
+                        <span className={cn('text-foreground', changedQty && 'font-semibold')}>{t('check.checkedValue', { defaultValue: 'Checked {{value}}', value: hasQty ? `${Number(line.quantity)} ${unit}`.trim() : '—' })}</span>
                       </p>
                     )}
-                    {label.key && <p className="text-sm text-muted-foreground" data-testid={`dsr-line-label-${i}`}>{t(lineLabelKey(label.key), label.fallback)}</p>}
+                    {line.removed && !isDesktop && !checkerRemoved && changesReady && (
+                      <LinkButton className="mt-1" onClick={() => { patch(i, { removed: false, quantity: '' }); setOpen(i); }}>{t('lines.restore', 'Restore')}</LinkButton>
+                    )}
                   </div>
-                  {line.origin === 'checker' && !label.key && <StatusPill variant="neutral">{t('lines.addedByChecker', 'Added by checker')}</StatusPill>}
-                  {line.removed && !label.key && <StatusPill variant="neutral">{t('lines.removed', 'Removed')}</StatusPill>}
-                  {!changedQty && <span className="tabular-nums text-foreground">{hasQty ? `${Number(line.quantity)} ${unit}`.trim() : '—'}</span>}
+                  {sentMode && isDesktop ? (
+                    <>
+                      <span className="text-right tabular-nums text-foreground" data-testid={`dsr-line-reported-${i}`}>{reported === null ? '—' : reported}</span>
+                      <span className={cn('text-right tabular-nums text-foreground', changedQty && 'font-semibold')}>{hasQty ? Number(line.quantity) : '—'}</span>
+                      <span className="text-foreground">{unit}</span>
+                    </>
+                  ) : !sentMode && <span className="tabular-nums text-foreground">{hasQty ? `${Number(line.quantity)} ${unit}`.trim() : '—'}</span>}
                   {amountNode(i, line)}
-                  {line.removed ? (
-                    checkerRemoved
-                      ? <span className="text-sm text-muted-foreground" data-testid={`dsr-line-locked-${i}`}>{t('lines.lockedByChecker', 'Removed by the checker')}</span>
-                      : <Button variant="ghost" size="sm" onClick={() => { patch(i, { removed: false, quantity: '' }); setOpen(i); }}>{t('lines.restore', 'Restore')}</Button>
+                  {isDesktop && (line.removed ? (
+                    checkerRemoved || !changesReady
+                      ? <span className="sr-only" data-testid={`dsr-line-locked-${i}`}>{t('lines.lockedByChecker', 'Removed by the checker')}</span>
+                      : <LinkButton className="justify-self-end" onClick={() => { patch(i, { removed: false, quantity: '' }); setOpen(i); }}>{t('lines.restore', 'Restore')}</LinkButton>
                   ) : (
-                    <Button variant="ghost" size="sm" aria-expanded={open === i} onClick={() => setOpen(open === i ? null : i)}>{t('lines.change', 'Change')}</Button>
-                  )}
+                    <LinkButton className="justify-self-end" aria-expanded={open === i} onClick={() => setOpen(open === i ? null : i)}>{t('lines.change', 'Change')}</LinkButton>
+                  ))}
                 </div>
                 {(open === i || (withErrors(i) && !line.removed)) && !line.removed && (isDesktop ? (
                   <div className="space-y-3 border-t border-border bg-muted/30 px-3 py-4" data-testid={`dsr-line-editor-${i}`}>

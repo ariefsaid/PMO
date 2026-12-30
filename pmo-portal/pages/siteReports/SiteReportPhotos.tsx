@@ -38,13 +38,14 @@ export const SiteReportPhotos: React.FC<{
   // only the paper-form photo (the server's rule, dsr_photo_addable). The section offers exactly that, whatever the
   // caller passes; a refusal read on a submitted report says the rule instead of a generic failure.
   const editable = report.status === 'draft' || report.status === 'returned';
-  const allowed = (k: DsrPhoto['kind']) => canWrite && (editable || (report.status === 'submitted' && k === 'paper_form'));
+  const allowed = (k: DsrPhoto['kind']) => canWrite && (editable || (awaiting && k === 'paper_form'));
+  const awaiting = report.status === 'submitted' || report.status === 'waiting_check';
   const writable = allowed('paper_form');
   const submittedNote = () => t('photos.submittedOnly', 'Photos can be added only before the report is submitted.');
   const paperForms = photos.filter((p) => p.kind === 'paper_form').length;
 
   // The database allows its uploader or an Admin, and refuses the last paper-form photo. The control follows.
-  const mayRemove = (p: DsrPhoto) => p.kind === 'paper_form' && report.status === 'submitted' && paperForms > 1
+  const mayRemove = (p: DsrPhoto) => p.kind === 'paper_form' && awaiting && paperForms > 1
     && (isAdmin || (currentUserId !== null && p.uploaded_by_id === currentUserId));
 
   const send = async (file: File) => {

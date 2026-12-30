@@ -14,6 +14,8 @@ interface Props {
   form: Pick<SiteReportForm, 'crewId' | 'personId' | 'areaId' | 'foremanPersonId'>;
   editable: boolean;
   onChange: (patch: Partial<SiteReportForm>) => void;
+  /** Read as plain text, label above value, in the left column of the check and validate screens (sr-check, sr-validate). */
+  plain?: boolean;
 }
 
 /**
@@ -22,7 +24,7 @@ interface Props {
  * work order's area for the rate. The section stays out of the way of a read-only report with no link, and the area choice stays
  * out of the way of an organisation with no areas.
  */
-export const SiteReportWho: React.FC<Props> = ({ form, editable, onChange }) => {
+export const SiteReportWho: React.FC<Props> = ({ form, editable, onChange, plain = false }) => {
   const { t } = useTranslation('siteReport');
   const orgId = useAuth().currentUser?.org_id;
   // The crew and people lists are read when a picker opens, or when a saved choice needs its name (#3757).
@@ -52,6 +54,21 @@ export const SiteReportWho: React.FC<Props> = ({ form, editable, onChange }) => 
   }, [liveAreas, areas, form.areaId]);
   const showArea = areaOptions.length > 0;
   if (!editable && !form.crewId && !form.personId && !form.areaId && !form.foremanPersonId) return null;
+  if (plain) {
+    const facts = [
+      { key: 'foreman', label: t('who.foreman', 'Foreman'), value: foremen.data?.find((f) => f.id === form.foremanPersonId)?.name ?? '—' },
+      ...(form.crewId ? [{ key: 'crew', label: t('who.crew', 'Crew'), value: crews.data?.find((c) => c.id === form.crewId)?.name ?? '—' }] : []),
+      ...(form.personId ? [{ key: 'person', label: t('who.person', 'Person (when no crew applies)'), value: people.data?.find((p) => p.id === form.personId)?.name ?? '—' }] : []),
+      { key: 'area', label: t('who.area', 'Rate area'), value: form.areaId ? (areaOptions.find((a) => a.value === form.areaId)?.label ?? '—') : t('who.areaDefault', "The work order's area") },
+    ];
+    return (
+      <RecordSection title={t('who.title', 'Foreman, crew and area')} data-testid="dsr-who-plain">
+        <dl className="flex flex-wrap gap-x-10 gap-y-3">
+          {facts.map((f) => <div key={f.key}><dt className="text-muted-foreground">{f.label}</dt><dd className="text-foreground">{f.value}</dd></div>)}
+        </dl>
+      </RecordSection>
+    );
+  }
   return (
     <RecordSection title={t('who.title', 'Foreman, crew and area')}>
       <div className="grid gap-3 sm:grid-cols-2">

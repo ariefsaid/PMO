@@ -27,11 +27,15 @@ export interface SiteReportForm {
   progress: FormLine[];
   idle: { minutes: string; reasonId: string }[];
   consumables: { stockItemId: string; quantity: string; workOrderLineId?: string }[];
+  /** The checker's one reason for the changes of a check (REQ-18). Kept with the device copy so an interruption does not lose it; never part of the report's content. */
+  checkReason?: string;
 }
 
 export interface FormLine {
   id?: string; workOrderLineId: string; subStage: string; quantity: string; sectionId?: string; description?: string;
   reportedQuantity?: string | null; reportedUnit?: string | null; removed?: boolean; origin?: 'author' | 'checker';
+  /** The unit of a line without a contract item that has a quantity (the check step is on). A line with an item takes its unit from the item. */
+  unit?: string;
   subArea?: string; scopeOfWork?: string; remark?: string; extra?: Record<string, string>;
 }
 
@@ -65,6 +69,7 @@ export function siteReportFormFromDetail(d: DsrReportDetail): SiteReportForm {
       id: l.id, workOrderLineId: l.work_order_line_id ?? '', subStage: l.sub_stage ?? '', quantity: l.quantity === null || l.quantity === undefined ? '' : String(l.quantity),
       ...(l.section_id ? { sectionId: l.section_id } : {}),
       ...(l.description ? { description: l.description } : {}),
+      ...(!l.work_order_line_id && l.unit ? { unit: l.unit } : {}),
       ...(l.reported_at ? { reportedQuantity: l.reported_quantity === null || l.reported_quantity === undefined ? null : String(l.reported_quantity), reportedUnit: l.reported_unit ?? null } : {}),
       ...(l.removed ? { removed: true } : {}),
       ...(l.origin === 'checker' ? { origin: 'checker' as const } : {}),
@@ -90,7 +95,7 @@ export const columnNumber = (v: string): string | null => (NUMBER.test(v.trim())
  * migration 3187 `progress.<i>.subArea|scopeOfWork|remark` and `progress.<i>.extra.<column id>`. The columns are optional: without them
  * only the standard fields are checked, and the database checks the values of the columns.
  */
-export function validateSiteReportForm(f: SiteReportForm, columns: LineColumn[] = []): SiteReportFormErrors {
+export function validateSiteReportForm(f: SiteReportForm, columns: LineColumn[] = [], opts: { quantityWithoutItem?: boolean } = {}): SiteReportFormErrors {
   const e: SiteReportFormErrors = {};
   f.progress.forEach((l, i) => {
     if (l.removed) return;                                          // a removed line is not sent
@@ -103,7 +108,11 @@ export function validateSiteReportForm(f: SiteReportForm, columns: LineColumn[] 
     } else if (!(l.description ?? '').trim()) {
       e[`progress.${i}.description`] = 'required';                  // no contract item: the foreman's words are the line
     } else if (l.quantity.trim() !== '') {
-      e[`progress.${i}.item`] = 'required';                         // a quantity needs a contract item until the check step is on
+      if (!opts.quantityWithoutItem) e[`progress.${i}.item`] = 'required';   // a quantity needs a contract item until the check step is on
+      else {
+        if (!positive(l.quantity)) e[`progress.${i}.quantity`] = 'positive';
+        if (!(l.unit ?? '').trim()) e[`progress.${i}.unit`] = 'required';
+      }
     }
     if ((l.description ?? '').length > 500) e[`progress.${i}.description`] = 'long';
     if ((l.subArea ?? '').trim().length > 200) e[`progress.${i}.subArea`] = 'long200';
@@ -167,6 +176,7 @@ export function siteReportDraftInput(
       ...(l.workOrderLineId ? { workOrderLineId: l.workOrderLineId } : {}),
       subStage: l.subStage.trim() || null,
       ...(l.quantity.trim() ? { quantity: l.quantity.trim() } : {}),
+      ...(!l.workOrderLineId && l.quantity.trim() && (l.unit ?? '').trim() ? { unit: (l.unit ?? '').trim() } : {}),
       description: (l.description ?? '').trim() || null,   // an empty description is sent as null, so it can be cleared
       ...(l.sectionId !== undefined ? { sectionId: l.sectionId || null } : {}),
       // An empty value is sent as null so it can be cleared. A key the line does not carry is left out, so the stored value stays.
@@ -188,7 +198,7 @@ function canonical(f: SiteReportForm) {
   return {
     startTime: f.startTime, endTime: f.endTime, weatherId: f.weatherId, weatherNote: f.weatherNote.trim(), note: f.note.trim(),
     crewId: f.crewId, personId: f.crewId ? '' : f.personId, areaId: f.areaId, foremanPersonId: f.foremanPersonId ?? '',
-    progress: f.progress.map((l) => ({ id: l.id ?? '', i: l.workOrderLineId, s: l.subStage.trim(), q: num(l.quantity), sec: l.sectionId ?? '', d: (l.description ?? '').trim(), x: l.removed ? 1 : 0,
+    progress: f.progress.map((l) => ({ id: l.id ?? '', i: l.workOrderLineId, s: l.subStage.trim(), q: num(l.quantity), u: (l.unit ?? '').trim(), sec: l.sectionId ?? '', d: (l.description ?? '').trim(), x: l.removed ? 1 : 0,
       sa: (l.subArea ?? '').trim(), sc: (l.scopeOfWork ?? '').trim(), rm: (l.remark ?? '').trim(),
       // A number written 6.0 and the stored 6 are one value, so a save that landed is not mistaken for someone else's.
       ex: Object.entries(l.extra ?? {}).map(([k, v]) => [k, v.trim() === '' ? '' : num(v.trim().replace(/^(-?\d+),(\d+)$/, '$1.$2'))] as const).filter(([, v]) => v !== '').sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)) })),

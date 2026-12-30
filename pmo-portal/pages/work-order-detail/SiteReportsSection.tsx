@@ -45,7 +45,7 @@ export const SiteReportsSection: React.FC<{ workOrderId: string }> = ({ workOrde
     key: 'status',
     label: t('woSection.filter.status', 'Filter by status'),
     kind: 'select' as const,
-    options: statuses.map((value) => ({ value, label: value })),
+    options: statuses.map((value) => ({ value, label: t(`status:siteReport.${value}`, value) })),
   }]), [statuses, t]);
 
   const who = useCallback((r: DsrReportListRow) => r.crew_name
@@ -176,7 +176,7 @@ export const SiteReportsSection: React.FC<{ workOrderId: string }> = ({ workOrde
           rowLabel={(r) => t('woSection.openRow', 'Open the report of {{day}}', { day: formatDay(r.work_date) })}
           onActivate={(r) => navigate(`/site-reports/${r.id}`)}
           hiddenColumns={columnVisibility.hiddenColumns}
-          groupBy={group === 'none' ? undefined : group === 'day' ? (r) => r.work_date : (r) => r.status}
+          groupBy={group === 'none' ? undefined : group === 'day' ? (r) => r.work_date : (r) => t(`status:siteReport.${r.status}`, r.status)}
           groupLabel={group === 'day' ? (key) => <>{dayHeading(key)}<span className="ml-2 font-normal text-muted-foreground">{t('woSection.dayReports', { defaultValue_one: '{{count}} report', defaultValue_other: '{{count}} reports', count: dayCounts.get(key) ?? 0 })}</span></> : undefined}
           groupHeader={group === 'day' ? (_label, dayRows) => {
             const hasHours = dayRows.some((r) => r.total_minutes != null);

@@ -1482,3 +1482,91 @@ describe('AC-QSR-001 validated report-only revenue for Quantity Surveyor', () =>
     expect(can('view', 'dailySiteReportRevenue', { ...ctx, builtInRoleKey: 'planner' })).toBe(false);
   });
 });
+
+describe('3186 the check right (UX mirror of dsr_may_check)', () => {
+  const ctx = (realRole: 'Admin' | 'Engineer' | 'Project Manager' | 'Finance', extra: Record<string, unknown> = {}) =>
+    ({ realRole, currentUserId: 'u1', record: { project_manager_id: 'u1' }, ...extra }) as Parameters<typeof can>[2];
+  it('Admin always checks', () => {
+    expect(can('check', 'dailySiteReport', ctx('Admin', { dailyReportCheckRoles: ['quantity_surveyor'], builtInRoleKey: 'x' }))).toBe(true);
+  });
+  it('with no check role named, Engineer level and the project\'s own manager check, and nobody else', () => {
+    expect(can('check', 'dailySiteReport', ctx('Engineer', { dailyReportCheckRoles: [] }))).toBe(true);
+    expect(can('check', 'dailySiteReport', ctx('Project Manager'))).toBe(true);
+    expect(can('check', 'dailySiteReport', { realRole: 'Project Manager', currentUserId: 'u1', record: { project_manager_id: 'u2' } })).toBe(false);
+    expect(can('check', 'dailySiteReport', ctx('Finance'))).toBe(false);
+  });
+  it('a named check role replaces the fixed rights', () => {
+    const named = { dailyReportCheckRoles: ['quantity_surveyor'] };
+    expect(can('check', 'dailySiteReport', ctx('Engineer', { ...named, builtInRoleKey: 'quantity_surveyor' }))).toBe(true);
+    expect(can('check', 'dailySiteReport', ctx('Engineer', { ...named, builtInRoleKey: 'site_supervisor' }))).toBe(false);
+    expect(can('check', 'dailySiteReport', ctx('Project Manager', named))).toBe(false);
+  });
+  it('a view-as session and an inactive member do not check', () => {
+    expect(can('check', 'dailySiteReport', { realRole: 'Admin', currentUserId: 'u1', record: { viewOnly: true } })).toBe(false);
+    expect(can('check', 'dailySiteReport', ctx('Admin', { activeMember: false }))).toBe(false);
+  });
+  it('a job role named to enter adds to the people who can enter', () => {
+    expect(can('create', 'dailySiteReport', { realRole: 'Finance', builtInRoleKey: 'quantity_surveyor', dailyReportEnterRoles: ['quantity_surveyor'] })).toBe(true);
+    expect(can('create', 'dailySiteReport', { realRole: 'Finance', builtInRoleKey: 'quantity_surveyor', dailyReportEnterRoles: [] })).toBe(false);
+  });
+});
+
+/** 3188 (REQ-27): the revenue of a report for a person who may check it, by setting. Each row changes one thing against the base case. */
+describe('dailySiteReportRevenue.view: the checker arm', () => {
+  type Rec = NonNullable<NonNullable<Parameters<typeof can>[2]>['record']>;
+  const base = (over: Partial<Rec> = {}, ctxOver: Partial<NonNullable<Parameters<typeof can>[2]>> = {}) => ({
+    realRole: 'Engineer' as Role, currentUserId: 'sari',
+    record: { status: 'waiting_check', checkerSeesRevenue: true, author_id: 'wati', entered_by_ids: ['wati'], checked_by: null, checked_by_ids: [], isForeman: false, ...over } as Rec,
+    ...ctxOver,
+  });
+  const cases: [string, Partial<Rec>, Partial<NonNullable<Parameters<typeof can>[2]>>, boolean][] = [
+    ['waiting for the check, setting on, may check', {}, {}, true],
+    ['the setting is off', { checkerSeesRevenue: false }, {}, false],
+    ['the setting is unknown', { checkerSeesRevenue: null }, {}, false],
+    ['the person may not check (a project manager of another project)', { project_manager_id: 'someone-else' }, { realRole: 'Project Manager' }, false],
+    ['the person is the author', { author_id: 'sari' }, {}, false],
+    ['the person is in the people who entered', { entered_by_ids: ['wati', 'sari'] }, {}, false],
+    ['the person is the foreman with a login', { isForeman: true }, {}, false],
+    ['the author is unknown', { author_id: null }, {}, false],
+    ['the list of people who entered is unknown', { entered_by_ids: null }, {}, false],
+    ['the foreman is unknown', { isForeman: null }, {}, false],
+    ['there is no signed-in person', {}, { currentUserId: null }, false],
+    ['submitted and the person checked it', { status: 'submitted', checked_by: 'sari' }, {}, true],
+    ['submitted and the person is among the people who checked', { status: 'submitted', checked_by_ids: ['sari'] }, {}, true],
+    ['validated and the person checked it', { status: 'validated', checked_by: 'sari' }, {}, true],
+    ['submitted and another person checked it', { status: 'submitted', checked_by: 'sinta', checked_by_ids: ['sinta'] }, {}, false],
+    ['submitted and nobody checked it (unknown checkers)', { status: 'submitted', checked_by: null, checked_by_ids: null }, {}, false],
+    ['a draft', { status: 'draft' }, {}, false],
+    ['returned', { status: 'returned', checked_by: 'sari' }, {}, false],
+    ['the check role is named and the person holds it', {}, { builtInRoleKey: 'engineer', dailyReportCheckRoles: ['engineer'] }, true],
+    ['the check role is named and the person does not hold it', {}, { builtInRoleKey: 'planner', dailyReportCheckRoles: ['engineer'] }, false],
+    ['the project manager of the project may check', { project_manager_id: 'sari' }, { realRole: 'Project Manager' }, true],
+  ];
+  it.each(cases)('%s', (_name, over, ctxOver, expected) => {
+    expect(can('view', 'dailySiteReportRevenue', base(over, ctxOver))).toBe(expected);
+  });
+  it('the work order total stays hidden: the screen asks again with the setting cleared', () => {
+    expect(can('view', 'dailySiteReportRevenue', base({ checkerSeesRevenue: false }))).toBe(false);
+  });
+});
+
+describe('a field (light) account never checks and never enters a daily site report', () => {
+  const base = (realRole: 'Admin' | 'Engineer' | 'Project Manager', builtInRoleKey: string | null) =>
+    ({ realRole, builtInRoleKey, currentUserId: 'u1', record: { project_manager_id: 'u1' } }) as Parameters<typeof can>[2];
+  const rows: Array<[string, 'Admin' | 'Engineer' | 'Project Manager', string | null, boolean]> = [
+    ['Admin, no job role', 'Admin', null, true],
+    ['Engineer, no job role', 'Engineer', null, true],
+    ['own Project Manager, no job role', 'Project Manager', null, true],
+    ['Engineer holding the foreman job role', 'Engineer', 'foreman', false],
+    ['Engineer holding the field user job role', 'Engineer', 'field_user', false],
+    ['Admin holding the foreman job role', 'Admin', 'foreman', false],
+    ['own Project Manager holding the field user job role', 'Project Manager', 'field_user', false],
+  ];
+  it.each(rows)('check and create, %s', (_n, role, key, expected) => {
+    expect(can('check', 'dailySiteReport', base(role, key))).toBe(expected);
+    expect(can('create', 'dailySiteReport', base(role, key))).toBe(expected);
+  });
+  it('a named enter role never lets a light account enter', () => {
+    expect(can('create', 'dailySiteReport', { ...base('Engineer', 'foreman'), dailyReportEnterRoles: ['foreman'] } as Parameters<typeof can>[2])).toBe(false);
+  });
+});

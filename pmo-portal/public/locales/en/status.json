@@ -254,7 +254,8 @@
     "draft": "Draft",
     "submitted": "Waiting to validate",
     "returned": "Returned",
-    "validated": "Validated"
+    "validated": "Validated",
+    "waiting_check": "Waiting for check"
   },
   "quantityChange": {
     "draft": "Draft",

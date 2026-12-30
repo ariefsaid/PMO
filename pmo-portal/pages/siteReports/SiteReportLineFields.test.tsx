@@ -87,7 +87,7 @@ describe('line fields in the editor', () => {
     onPhone();
     const user = userEvent.setup();
     render(<Harness initial={[line()]} />);
-    await user.click(screen.getByRole('button', { name: 'Change' }));
+    await user.click(screen.getByRole('button', { name: /^Open / }));
     const sheet = screen.getByTestId('dsr-line-sheet-0');
     for (const name of ['Sub area', 'Scope of work', 'Weld diameter (inch)', 'Line note']) expect(within(sheet).getByRole('textbox', { name: new RegExp(name.replace(/[()]/g, '.')) })).toBeInTheDocument();
   });

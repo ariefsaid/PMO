@@ -1033,6 +1033,22 @@
       "stage": "Stage",
       "inputEn": "{{stage}}, English name",
       "inputId": "{{stage}}, Bahasa Indonesia name"
+    },
+    "dsrSteps": {
+      "title": "Check before validation",
+      "intro": "With the check on, a second person compares the quantities with the paper form and corrects them. A third person then validates. With it off, a report goes from submit to validation.",
+      "loadError": "The check step settings could not be loaded.",
+      "step": "A second person checks every report before it is validated",
+      "stepHelp": "Turning it on moves the reports that wait for validation to the check. Turning it off moves the reports that wait for a check to validation.",
+      "enterLegend": "Job roles that enter daily site reports",
+      "enterHelp": "Admin, Engineer level and a project's own Project Manager can always enter reports. These roles can enter too.",
+      "checkLegend": "Job roles that check daily site reports",
+      "checkHelp": "With no role chosen, Engineer level and a project's own Project Manager check. With roles chosen, only these roles and Admin check. Nobody checks a report they entered.",
+      "rolesOff": "Turn on built-in roles in Administration > People to name job roles that enter or check.",
+      "revenue": "Checkers see the rates and revenue of the reports they check",
+      "revenueHelp": "Off: a checker who has no other right to see revenue sees quantities only.",
+      "save": "Save",
+      "saved": "Check step settings saved"
     }
   },
   "exchangeRates": {

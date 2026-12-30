@@ -4,6 +4,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useAuth } from '@/src/auth/useAuth';
 import { repositories } from '@/src/lib/repositories';
 import type { DsrDraftInput, DsrListFilter, DsrPhoto, DsrReport, DsrStatus } from '@/src/lib/db/dailySiteReports';
+import type { DsrCheckLine } from '@/src/lib/db/dsrCheckStep';
 import { safeTrack, trackJobDone } from '@/src/lib/analytics';
 
 /** #1522 daily site report hooks. Keys are org-scoped (FR-QRY-002); every mutation refreshes the report family. */
@@ -42,7 +43,7 @@ export function useDailySiteReportStatusCounts(
   });
   if (!orgId || !list) return { data: undefined };
   if (partial) return { data: remote.data };
-  const data = { draft: 0, submitted: 0, returned: 0, validated: 0 };
+  const data = { draft: 0, waiting_check: 0, submitted: 0, returned: 0, validated: 0 };
   for (const row of list.rows) data[row.status]++;
   return { data };
 }
@@ -123,6 +124,9 @@ export function useDailySiteReportMutations(projectId?: string) {
     }),
     returnReport: useMutation({ mutationFn: (v: { id: string; reason: string }) => repo().returnReport(v.id, v.reason), ...progressOpts }),
     correct: useMutation({ mutationFn: (v: { id: string; reason: string }) => repo().correct(v.id, v.reason), ...progressOpts }),
+    /** The checker's changes. The reply is the new revision, which the mark that follows is based on. */
+    saveCheck: useMutation({ mutationFn: (v: { id: string; revision: string; lines: DsrCheckLine[] }) => repo().saveCheck(v.id, v.revision, v.lines) }),
+    markChecked: useMutation({ mutationFn: (v: { id: string; revision: string; reason: string | null }) => repo().markChecked(v.id, v.revision, v.reason), ...progressOpts }),
     uploadPhoto: useMutation({
       mutationFn: (v: { report: Pick<DsrReport, 'id' | 'org_id'>; file: File; kind?: DsrPhoto['kind'] }) => repo().uploadPhoto(v.report, v.file, v.kind),
       onSuccess: refreshReports,

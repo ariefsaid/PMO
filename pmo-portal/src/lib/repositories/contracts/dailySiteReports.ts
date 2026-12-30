@@ -3,6 +3,7 @@ import type {
   DsrContractItem, DsrForemanChoice, DsrWorkOrderChoice, DsrDraftInput, DsrListAdminOption, DsrListFilter, DsrListKind, DsrListOption, DsrPersonOption, DsrReportHours, DsrPhoto,
   DsrLineChange, DsrQueueRow, DsrReport, DsrReportDetail, DsrReportListRow, DsrRevenueLineRow, DsrStatus,
 } from '@/src/lib/db/dailySiteReports';
+import type { DsrCheckLine, DsrSteps, DsrStepsInput } from '@/src/lib/db/dsrCheckStep';
 import type { DsrValidationRoute } from '@/src/lib/db/dsrValidationRoute';
 
 /** #1522 daily site report seam (ADR-0017). Every write is a server RPC; org_id never leaves the server. */
@@ -22,6 +23,8 @@ export interface DailySiteReportRepository {
   getWorkOrderChoice(projectId: string, id: string): Promise<DsrWorkOrderChoice | null>;
   searchContractItems(input: { workOrderId: string; query: string; offset: number }): Promise<{ rows: DsrContractItem[]; hasMore: boolean }>;
   getContractItems(workOrderId: string, ids: readonly string[]): Promise<DsrContractItem[]>;
+  /** The stages each catalogue item offers on a date, in order. An item without stages has no entry. */
+  listItemStages(workOrderId: string, workDate: string): Promise<Record<string, string[]>>;
   listContractItems(workOrderId: string): Promise<DsrContractItem[]>;
   /** The people a report may name when no crew applies (member-readable directory). */
   listLinkPeople(): Promise<DsrPersonOption[]>;
@@ -50,4 +53,11 @@ export interface DailySiteReportRepository {
   /** #3297: the database decides who may remove a submitted report's paper-form photo and writes the history entry. */
   removePhoto(photo: Pick<DsrPhoto, 'id' | 'file_path'>): Promise<void>;
   photoUrl(path: string): Promise<string>;
+  /** The check step settings of the organisation. Every active full member reads them. */
+  steps(): Promise<DsrSteps>;
+  /** Admin only. While built-in roles are off the role lists are sent empty. */
+  setSteps(input: DsrStepsInput, builtInRolesEnabled: boolean): Promise<DsrSteps>;
+  /** The checker's changes to the lines of a report that waits for its check. Answers the new revision. */
+  saveCheck(reportId: string, expectedRevision: string, lines: DsrCheckLine[]): Promise<string>;
+  markChecked(reportId: string, expectedRevision: string, reason: string | null): Promise<void>;
 }

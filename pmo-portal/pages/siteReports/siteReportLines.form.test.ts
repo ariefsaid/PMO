@@ -155,3 +155,24 @@ describe('the label of a changed line', () => {
     expect(lineLabel([change({ line_id: 'other' })], line, true).key).toBeNull();
   });
 });
+
+describe('the check step lets a line carry a quantity without a contract item (REQ-08)', () => {
+  const free = (over: Partial<import('./siteReportForm').FormLine>) => ({ ...EMPTY_SITE_REPORT_FORM, progress: [{ workOrderLineId: '', subStage: '', quantity: '4', description: 'Help unload', ...over }] });
+  it('refuses the quantity while the step is off, and names the line', () => {
+    expect(validateSiteReportForm(free({}))).toEqual({ 'progress.0.item': 'required' });
+  });
+  it('accepts a quantity with a unit while the step is on, and asks for the unit and a positive quantity', () => {
+    expect(validateSiteReportForm(free({ unit: 'titik' }), [], { quantityWithoutItem: true })).toEqual({});
+    expect(validateSiteReportForm(free({}), [], { quantityWithoutItem: true })).toEqual({ 'progress.0.unit': 'required' });
+    expect(validateSiteReportForm(free({ quantity: '0', unit: 'titik' }), [], { quantityWithoutItem: true })).toEqual({ 'progress.0.quantity': 'positive' });
+  });
+  it('sends the unit of such a line, and no unit for a line with an item', () => {
+    const f = { ...EMPTY_SITE_REPORT_FORM, progress: [
+      { workOrderLineId: '', subStage: '', quantity: '4', description: 'Help unload', unit: 'titik' },
+      { workOrderLineId: 'w1', subStage: '', quantity: '3', unit: 'x' },
+    ] };
+    const out = siteReportDraftInput(f, { workOrderId: 'w', workDate: '2026-12-30' }).progress;
+    expect(out[0]).toMatchObject({ quantity: '4', unit: 'titik' });
+    expect(out[1]).not.toHaveProperty('unit');
+  });
+});

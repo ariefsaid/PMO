@@ -15,6 +15,7 @@ import { useBuiltInRoleName } from '@/src/hooks/useOrgRoleNames';
 import { useOrgSwitch } from '@/src/hooks/useOrgSwitch';
 import { useRemoteStringDraft } from '@/src/hooks/useRemoteStringDraft';
 import { useRefusalLine } from '@/src/lib/refusals';
+import { DailyReportSteps } from './DailyReportSteps';
 
 /** Field accounts are refused by dsr_may_validate and set_daily_report_validate_roles, so only manager and officer roles are offered. */
 const ASSIGNABLE_ROLES = BUILT_IN_ROLES.filter((r) => r.tier !== 'field');
@@ -142,6 +143,7 @@ const DailyReportValidateRoles: React.FC = () => {
             {error && <FieldError>{error}</FieldError>}
           </>
         )}
+        <DailyReportSteps editable={isAdmin} />
       </div>
     </section>
   );

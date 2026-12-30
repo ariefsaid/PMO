@@ -72,14 +72,22 @@ const h = vi.hoisted(() => ({
   routeError: false,
   routeIdCalls: [] as (string | null | undefined)[],
   sectionReads: [] as (string | undefined)[],
+  stages: {} as Record<string, string[]>,
+  stageReads: [] as boolean[],
+  stagesFail: false,
+  stagesRefetch: vi.fn(),
+  steps: undefined as undefined | { checkStep: boolean; enterRoles: string[]; checkRoles: string[]; validateRoles: string[]; checkerSeesRevenue: boolean; builtInRolesEnabled: boolean },
   m: {
     save: { mutateAsync: vi.fn(), isPending: false }, submit: { mutateAsync: vi.fn(), isPending: false },
     validate: { mutateAsync: vi.fn(), isPending: false }, returnReport: { mutateAsync: vi.fn(), isPending: false },
     withdraw: { mutateAsync: vi.fn(), isPending: false },
     correct: { mutateAsync: vi.fn(), isPending: false }, uploadPhoto: { mutateAsync: vi.fn(), isPending: false },
     removePhoto: { mutateAsync: vi.fn(), isPending: false },
+    saveCheck: { mutateAsync: vi.fn(), isPending: false }, markChecked: { mutateAsync: vi.fn(), isPending: false },
   },
 }));
+vi.mock('@/src/hooks/useItemStages', () => ({ useItemStages: (_w: string, _d: string, enabled: boolean) => { h.stageReads.push(enabled); return { data: enabled && !h.stagesFail ? h.stages : undefined, isError: enabled && h.stagesFail, refetch: h.stagesRefetch }; } }));
+vi.mock('@/src/hooks/useDailyReportSteps', () => ({ useDailyReportSteps: () => { h.pageReads.add('steps'); return { data: h.steps, isPending: false, isError: false }; } }));
 vi.mock('@/src/hooks/useWorkOrderSections', () => ({
   useWorkOrderSectionRollup: (id: string | undefined) => { h.sectionReads.push(id); return { data: [{ sectionId: 'section-a', code: 'A', name: 'Front A', archivedAt: null }] }; },
 }));
@@ -93,7 +101,7 @@ vi.mock('@/src/hooks/useDailySiteReports', () => ({
     });
     return { data: h.observeDetailCache ? cached.data ?? h.detail : h.detail, isPending: h.detailPending, isError: h.detailError, refetch: vi.fn() };
   },
-  useDsrLineChanges: (_id: string, enabled: boolean) => ({ data: enabled ? h.lineChanges : undefined }),
+  useDsrLineChanges: (_id: string, enabled: boolean) => ({ data: enabled ? h.lineChanges : undefined, isSuccess: true }),
   useDailySiteReportRevenue: (_id: string, enabled: boolean) => ({ data: enabled ? h.revenue : undefined, isPending: h.revenuePending, isError: h.revenueError, refetch: h.retryRevenue }),
   useWorkOrderValidatedRevenue: (_id: string, enabled: boolean) => ({ data: enabled ? 140 : undefined }),
   useDsrLookups: (_workOrderId: string, reportId: string, need: { items: boolean }) => {
@@ -204,6 +212,9 @@ beforeEach(() => {
   h.sameDay = []; h.revenuePending = false; h.revenueError = false; h.builtInRoleKey = null; h.supervisedWos = []; h.qsRevenue = true;
   h.userId = 'eng'; h.realRole = 'Engineer'; h.pm = 'pm'; h.pmName = 'Rina Wati'; h.noItems = false; h.equipment = []; h.peopleHours = '8';
   h.route = { routeKind: 'finance_admin', approvers: [] };
+  h.steps = undefined;
+  h.stages = {};
+  h.stageReads = []; h.stagesFail = false; h.stagesRefetch.mockClear();
   h.routeError = false;
   h.routeIdCalls = [];
   h.sectionReads = [];
@@ -227,9 +238,13 @@ describe('site report record — walk fixes', () => {
   it('leads with the returned reason and puts draft save in the actions menu', async () => {
     h.detail = make('returned', { returned_reason: 'Please revise' });
     renderPage();
+    // The reason sits directly under the header and above the lines, and the primary action says "Resubmit" (approved sr-returned).
     const reason = screen.getByTestId('dsr-returned');
-    expect(reason.compareDocumentPosition(screen.getByRole('heading', { level: 1 })) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    expect(screen.getByRole('button', { name: 'Submit' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 1 }).compareDocumentPosition(reason) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(reason.compareDocumentPosition(screen.getByTestId('dsr-progress')) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(reason).toHaveTextContent('Please revise');
+    expect(screen.getByRole('button', { name: 'Resubmit' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Submit' })).toBeNull();
     await userEvent.click(screen.getByRole('button', { name: 'Report actions' }));
     expect(screen.getByRole('menuitem', { name: 'Save draft' })).toBeInTheDocument();
   });
@@ -256,6 +271,12 @@ describe('site report record — walk fixes', () => {
     renderPage();
     expect(h.settingsStrict).toEqual([true]);
     expect([...h.pageReads]).toEqual(expect.arrayContaining(['qsReportRevenue', 'validateRoles']));
+  });
+  it('starts the check step settings while the report is still loading, not after it', () => {
+    h.detail = null;
+    h.detailPending = true;
+    renderPage();
+    expect(h.pageReads).toContain('steps');
   });
   it('starts the name list while the report is still loading (#3019)', () => {
     h.detail = null;
@@ -412,9 +433,9 @@ describe('site report record — walk fixes', () => {
       events: [{ id: 'e3', action: 'photo_removed', actor_id: 'eng', actor: { full_name: 'Budi Santoso' }, reason: 'form-2.jpg', at: '2026-03-11T09:00:00Z' }],
     };
     renderPage();
-    const line = screen.getByText(/Paper-form photo removed/);
+    const line = screen.getByText(/removed a paper form photo/);
     expect(line).toHaveTextContent('Budi Santoso');
-    expect(line).toHaveTextContent('form-2.jpg');
+    expect(line.parentElement).toHaveTextContent('form-2.jpg');
   });
 });
 
@@ -450,15 +471,55 @@ describe('site report record', () => {
     expect(await screen.findByText('Not sent: add a photo of the paper form first')).toBeInTheDocument();
   });
 
-  it('F1-3 a sub-stage is asked only for an item priced from the catalogue: on a hand-priced line it can only remove the rate', async () => {
+  it('F1-3 the stages of the item are a list; an item with no stages shows the field disabled and says there is no stage', async () => {
     h.detail = make('draft');
+    h.stages = { l1: ['Welding 60%', 'Fitting'] };
     renderPage();
-    // two progress lines: W-1 (catalogue item) offers the field, X-9 (priced by hand) does not
+    // two progress lines: W-1 (catalogue item with two stages) offers the list, X-9 (priced by hand) shows the field disabled
     const changes = await screen.findAllByRole('button', { name: 'Change' });
     await userEvent.click(changes[0]);
-    expect(await screen.findAllByLabelText('Sub-stage')).toHaveLength(1);
+    const stage = await screen.findByLabelText('Stage');
+    expect(stage).toBeEnabled();
+    expect(within(stage).getAllByRole('option').map((o) => o.textContent)).toEqual(['No stage chosen', 'Welding 60%', 'Fitting']);
     await userEvent.click(changes[1]);
-    expect(screen.queryAllByLabelText('Sub-stage')).toHaveLength(0);
+    const none = await screen.findByLabelText('Stage');
+    expect(none).toBeDisabled();
+    expect(none).toHaveAttribute('placeholder', 'No stage');
+  });
+
+  it('F1-3 the stage list is read only when a line opens for editing', async () => {
+    h.detail = make('draft');
+    h.stages = { l1: ['Welding 60%', 'Fitting'] };
+    renderPage();
+    const changes = await screen.findAllByRole('button', { name: 'Change' });
+    expect(h.stageReads.every((x) => x === false)).toBe(true);
+    await userEvent.click(changes[0]);
+    await screen.findByLabelText('Stage');
+    expect(h.stageReads).toContain(true);
+  });
+
+  it('F1-3 when the stage list did not load, the form says so, keeps the stored stage and never says there is no stage', async () => {
+    const base = make('draft');
+    h.detail = { ...base, progress: base.progress.map((l, i) => (i === 0 ? { ...l, sub_stage: 'Weld' } : l)) };
+    h.stagesFail = true;
+    renderPage();
+    await userEvent.click((await screen.findAllByRole('button', { name: 'Change' }))[0]);
+    const stage = await screen.findByLabelText('Stage');
+    expect(stage).toBeDisabled();
+    expect(stage).toHaveValue('Weld');
+    expect(stage).toHaveAttribute('placeholder', 'The stage list did not load');
+    expect(screen.queryByPlaceholderText('No stage')).toBeNull();
+    expect(screen.getByText(/The stages could not be read/)).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Load the stages again' }));
+    expect(h.stagesRefetch).toHaveBeenCalled();
+  });
+
+  it('F1-3 a catalogue item with no stages never offers a free stage name', async () => {
+    h.detail = make('draft');
+    renderPage();
+    await userEvent.click((await screen.findAllByRole('button', { name: 'Change' }))[0]);
+    const stage = await screen.findByLabelText('Stage');
+    expect(stage).toBeDisabled();
   });
 
   it('AC-DSR-005 the author is never offered Validate, even as Admin', () => {
@@ -481,9 +542,12 @@ describe('site report record', () => {
     h.detail = make('submitted'); h.userId = 'fin'; h.realRole = 'Finance';
     renderPage();
     const table = within(screen.getByTestId('dsr-progress')).getByRole('table');
-    const welded = (await within(table).findByRole('cell', { name: /^Weld$/ })).closest('tr')!;
-    for (const name of ['Code', 'Name', 'Quantity done', 'Unit', 'Amount']) expect(within(table).getByRole('columnheader', { name })).toBeInTheDocument();
+    const welded = (await within(table).findByText('Weld')).closest('tr')!;
+    // No check ever touched the report: one quantity column, so an organisation without the step reads none of its words.
+    for (const name of ['Work', 'Quantity done', 'Unit', 'Amount']) expect(within(table).getByRole('columnheader', { name })).toBeInTheDocument();
+    expect(within(table).queryByRole('columnheader', { name: /Reported|Checked/ })).toBeNull();
     expect(within(welded).getByRole('cell', { name: /^m$/ })).toBeInTheDocument();
+    expect(within(welded).getByRole('cell', { name: '10' })).toBeInTheDocument();
     expect(h.getItems).toHaveBeenCalledWith('w1', ['l1', 'l2']);
     expect(h.searchItems).not.toHaveBeenCalled();
     expect(h.allItemsRead).not.toHaveBeenCalled();
@@ -511,7 +575,7 @@ describe('site report record', () => {
     expect(screen.getByTestId('dsr-line-note-0')).toHaveTextContent('Hujan siang');
     // no column of its own, so the amount, quantity and unit stay in view
     for (const name of ['Sub area', 'Scope of work', 'Line note', 'Weld diameter (inch)', 'Joint type']) expect(within(table).queryByRole('columnheader', { name })).toBeNull();
-    for (const name of ['Name', 'Quantity done', 'Unit', 'Amount']) expect(within(table).getByRole('columnheader', { name })).toBeInTheDocument();
+    for (const name of ['Work', 'Quantity done', 'Unit', 'Amount']) expect(within(table).getByRole('columnheader', { name })).toBeInTheDocument();
     // a line without a value shows no summary line
     expect(screen.queryByTestId('dsr-line-summary-1')).toBeNull();
   });
@@ -747,7 +811,7 @@ describe('site report record', () => {
     h.m.save.mutateAsync.mockResolvedValue('r1'); h.m.submit.mutateAsync.mockResolvedValue(undefined);
     renderPage();
     expect(screen.getByTestId('dsr-returned')).toHaveTextContent('Quantity looks too high');
-    await userEvent.click(screen.getByRole('button', { name: 'Submit' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Resubmit' }));
     expect(h.m.save.mutateAsync).toHaveBeenCalledWith(expect.objectContaining({ id: 'r1', workOrderId: 'w1' }));
     expect(h.m.submit.mutateAsync).toHaveBeenCalledWith('r1');
   });
@@ -1114,7 +1178,8 @@ describe('#3570 interruption and failed saves on the report form', () => {
     window.localStorage.setItem('pmo:dsr:v1:draft:o1:eng:other-report', 'keep');
     renderPage();
     await editQuantity('14');
-    await userEvent.click(screen.getByRole('button', { name: 'Discard changes' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Report actions' }));
+    await userEvent.click(await screen.findByRole('menuitem', { name: 'Discard changes' }));
     await userEvent.click(within(await screen.findByRole('alertdialog')).getByRole('button', { name: 'Discard' }));
     expect(await quantityField()).toHaveValue('10');
     expect(window.localStorage.getItem('pmo:dsr:v1:draft:o1:eng:r1')).toBeNull();
@@ -1488,7 +1553,8 @@ describe('SiteReportDetail record header', () => {
   it('names the hidden day revenue once, with the fix, for a role that cannot see it', () => {
     h.detail = make('draft');
     renderPage();
-    expect(within(screen.getByTestId('record-header')).getByTestId('record-header-hidden-line')).toHaveTextContent("figures hidden for your role: This report's revenue, Validated to date · Ask an administrator for access");
+    expect(within(screen.getByTestId('record-header')).getByTestId('dsr-revenue-hidden')).toHaveTextContent('Revenue is not shown for your role.');
+    expect(within(screen.getByTestId('record-header')).queryByTestId('record-header-hidden-line')).toBeNull();
   });
 
   it('draws no hidden-figure line for a role that sees the revenue', () => {
@@ -1508,7 +1574,7 @@ describe('second story of the daily sales epic, part (a): lines', () => {
     h.lineChanges = [{ id: 'c1', line_id: 'pl1', field: 'quantity', party: 'author', round: 1, old_value: 12, new_value: 10, changed_by: 'eng', changed_at: '2026-03-10T09:00:00Z' }];
     renderPage();
     expect(await screen.findByTestId('dsr-line-label-0')).toHaveTextContent('Changed by author');
-    expect(screen.getByText(/Reported 12/)).toBeInTheDocument();
+    expect(screen.getByTestId('dsr-line-reported-0')).toHaveTextContent('12');
   });
 
   it('REQ-07 a draft with an activity line saves it with its words, its id and no quantity', async () => {
@@ -1547,9 +1613,271 @@ describe('second story of the daily sales epic, part (a): lines', () => {
     expect(h.photoUrl).not.toHaveBeenCalled();
   });
 
-  it('a validated report reads no line history when no line was sent before', () => {
+  it('the paper form stays beside the lines in every state, because all three people compare against it', async () => {
     h.detail = make('validated');
     renderPage();
+    expect(await screen.findByTestId('dsr-paper-form')).toBeInTheDocument();
+    expect(await screen.findByAltText('Photo of the paper form')).toBeInTheDocument();
+  });
+
+  it('a read-only report with no paper form photo shows no empty panel', () => {
+    h.detail = { ...make('validated'), photos: [] };
+    renderPage();
     expect(screen.queryByTestId('dsr-paper-form')).toBeNull();
+  });
+});
+
+/** Story 3951: the screens of the check step (pictures sr-check, sr-validate, sr-phone, sr-returned). */
+describe('the check step on the site report', () => {
+  const ON = { checkStep: true, enterRoles: [], checkRoles: [], validateRoles: [], checkerSeesRevenue: false, builtInRolesEnabled: false };
+  const reportedLine = (id: string, extra: Record<string, unknown>) => ({ position: 1, sub_stage: null, reported_at: '2026-03-10T09:00:00Z', origin: 'author', ...extra, id }) as unknown as DsrReportDetail['progress'][number];
+  const checkable = (status = 'waiting_check', extra: Partial<DsrReportDetail['report']> = {}): DsrReportDetail => ({
+    ...make(status, { author_id: 'wati', entered_by_ids: ['wati'], checked_by_ids: [], ...extra }),
+    progress: [
+      reportedLine('pl1', { position: 1, work_order_line_id: 'l1', quantity: 36, unit: 'm', reported_quantity: 36, reported_unit: 'm' }),
+      reportedLine('pl2', { position: 2, work_order_line_id: 'l2', quantity: 12, unit: 'ea', reported_quantity: 12, reported_unit: 'ea' }),
+    ],
+    events: [{ id: 'e1', action: 'submitted', actor_id: 'wati', reason: null, at: '2026-03-10T16:30:00Z' }],
+  });
+  /** The report as the server holds it after the checker's save: the quantities the save wrote, the lines it added, the revision it answered. */
+  const stored = (quantities: Record<string, number>, rev: string, extraLines: DsrReportDetail['progress'] = [], status = 'waiting_check', extra: Partial<DsrReportDetail['report']> = {}): DsrReportDetail => {
+    const base = checkable(status, extra);
+    return { ...base, report: { ...base.report, updated_at: rev }, progress: [...base.progress.map((l) => (quantities[l.id] !== undefined ? { ...l, quantity: quantities[l.id] } : l)), ...extraLines] };
+  };
+  const asChecker = () => { h.userId = 'sari'; h.realRole = 'Engineer'; h.steps = ON; h.names = [{ id: 'sari', full_name: 'Sari Wulandari' }, { id: 'wati', full_name: 'Wati Suryani' }]; };
+  const quantity = (name: string) => screen.findByRole('textbox', { name: `Checked quantity, ${name}` });
+
+  it('UJ-2 the checker corrects 36 m to 34 m, gives one reason, and marks the report with the revision the save answered', async () => {
+    asChecker(); h.detail = checkable();
+    h.m.saveCheck.mutateAsync.mockResolvedValue('2026-03-10T11:00:00.5Z'); h.m.markChecked.mutateAsync.mockResolvedValue(undefined);
+    h.getReport.mockResolvedValue(stored({ pl1: 34 }, '2026-03-10T11:00:00.5Z'));
+    renderPage();
+    expect(screen.getByRole('button', { name: 'Mark as checked' })).toBeInTheDocument();
+    expect(screen.getByTestId('dsr-waiting-for')).toHaveTextContent('Waiting for a checker. Next: compare the quantities with the paper form.');
+    const input = await quantity('Weld');
+    expect(screen.getByTestId('dsr-check-reported-0')).toHaveTextContent('36');
+    await userEvent.clear(input); await userEvent.type(input, '34');
+    expect(screen.getByTestId('dsr-check-label-0')).toHaveTextContent('Changed');
+    // No reason yet: nothing is written, and the reason field takes the error.
+    await userEvent.click(screen.getByRole('button', { name: 'Mark as checked' }));
+    expect(h.m.saveCheck.mutateAsync).not.toHaveBeenCalled();
+    expect(screen.getByRole('textbox', { name: /Reason for 1 change/ })).toBeInvalid();
+    await userEvent.type(screen.getByRole('textbox', { name: /Reason for 1 change/ }), 'Measured on site');
+    await userEvent.click(screen.getByRole('button', { name: 'Mark as checked' }));
+    await waitFor(() => expect(h.m.markChecked.mutateAsync).toHaveBeenCalled());
+    expect(h.m.saveCheck.mutateAsync).toHaveBeenCalledWith({ id: 'r1', revision: '2026-03-10T10:00:00Z', lines: [{ id: 'pl1', quantity: '34' }] });
+    expect(h.m.markChecked.mutateAsync).toHaveBeenCalledWith({ id: 'r1', revision: '2026-03-10T11:00:00.5Z', reason: 'Measured on site' });
+  });
+
+  it('the checker writes work without an item as an activity line and it is saved with its words only', async () => {
+    asChecker(); h.detail = checkable();
+    h.m.saveCheck.mutateAsync.mockResolvedValue('2026-03-10T11:00:00.5Z'); h.m.markChecked.mutateAsync.mockResolvedValue(undefined);
+    h.getReport.mockResolvedValue(stored({}, '2026-03-10T11:00:00.5Z', [reportedLine('n1', { position: 3, work_order_line_id: null, description: 'Help unload material', quantity: null, origin: 'checker', reported_at: null })]));
+    renderPage();
+    await quantity('Weld');
+    await userEvent.click(screen.getByTestId('dsr-check-add-free'));
+    await userEvent.type(screen.getByTestId('dsr-check-work-2'), 'Help unload material');
+    expect(screen.getByTestId('dsr-check-label-2')).toHaveTextContent('Added');
+    await userEvent.type(screen.getByRole('textbox', { name: /Reason for 1 change/ }), 'Seen on the paper form');
+    await userEvent.click(screen.getByRole('button', { name: 'Mark as checked' }));
+    await waitFor(() => expect(h.m.markChecked.mutateAsync).toHaveBeenCalled());
+    expect(h.m.saveCheck.mutateAsync).toHaveBeenCalledWith({ id: 'r1', revision: '2026-03-10T10:00:00Z', lines: [{ description: 'Help unload material' }] });
+  });
+
+  it('a mark that fails after a good save never saves the added line a second time', async () => {
+    asChecker(); h.detail = checkable();
+    h.m.saveCheck.mutateAsync.mockResolvedValue('2026-03-10T11:00:00.5Z');
+    h.m.markChecked.mutateAsync.mockRejectedValueOnce(new Error('network')).mockResolvedValue(undefined);
+    h.getReport.mockResolvedValue(stored({}, '2026-03-10T11:00:00.5Z', [reportedLine('n1', { position: 3, work_order_line_id: null, description: 'Help unload material', quantity: null, origin: 'checker', reported_at: null })]));
+    renderPage();
+    await quantity('Weld');
+    await userEvent.click(screen.getByTestId('dsr-check-add-free'));
+    await userEvent.type(screen.getByTestId('dsr-check-work-2'), 'Help unload material');
+    await userEvent.type(screen.getByRole('textbox', { name: /Reason for 1 change/ }), 'Seen on the paper form');
+    await userEvent.click(screen.getByRole('button', { name: 'Mark as checked' }));
+    await waitFor(() => expect(h.m.markChecked.mutateAsync).toHaveBeenCalledTimes(1));
+    await userEvent.click(await screen.findByRole('button', { name: 'Mark as checked' }));
+    await waitFor(() => expect(h.m.markChecked.mutateAsync).toHaveBeenCalledTimes(2));
+    expect(h.m.saveCheck.mutateAsync).toHaveBeenCalledTimes(1);
+  });
+
+  it('shows no check action while the check settings have not answered', () => {
+    asChecker(); h.detail = checkable(); h.steps = undefined;
+    renderPage();
+    expect(screen.queryByRole('button', { name: 'Mark as checked' })).toBeNull();
+  });
+
+  it('a check without changes asks for no reason and saves nothing before the mark', async () => {
+    asChecker(); h.detail = checkable();
+    h.m.markChecked.mutateAsync.mockResolvedValue(undefined);
+    renderPage();
+    await quantity('Weld');
+    expect(screen.queryByRole('textbox', { name: /Reason for/ })).toBeNull();
+    await userEvent.click(screen.getByRole('button', { name: 'Mark as checked' }));
+    await waitFor(() => expect(h.m.markChecked.mutateAsync).toHaveBeenCalledWith({ id: 'r1', revision: '2026-03-10T10:00:00Z', reason: null }));
+    expect(h.m.saveCheck.mutateAsync).not.toHaveBeenCalled();
+  });
+
+  it('REQ-43 a line with a quantity and no contract item shows its picker at once and stops the mark, naming the line', async () => {
+    asChecker();
+    h.detail = { ...checkable(), progress: [reportedLine('pl3', { work_order_line_id: null, description: 'Pasang klem jalur 3', quantity: 12, unit: 'bh', reported_quantity: 12, reported_unit: 'bh' })] };
+    renderPage();
+    expect(await screen.findByTestId('dsr-check-needs-item-0')).toHaveTextContent('Required before the report is marked as checked');
+    expect(screen.getByText('“Pasang klem jalur 3”')).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Mark as checked' }));
+    expect(h.m.markChecked.mutateAsync).not.toHaveBeenCalled();
+    expect((await screen.findAllByText(/“Pasang klem jalur 3” has a quantity and no contract item/)).length).toBeGreaterThan(0);
+  });
+
+  it('REQ-13 the checker removes a line from the row menu, it stays struck through with Restore, and the removal is sent', async () => {
+    asChecker(); h.detail = checkable();
+    h.m.saveCheck.mutateAsync.mockResolvedValue('rev2'); h.m.markChecked.mutateAsync.mockResolvedValue(undefined);
+    renderPage();
+    await quantity('Weld');
+    await userEvent.click(screen.getByRole('button', { name: 'Actions for Weld' }));
+    await userEvent.click(screen.getByRole('menuitem', { name: 'Remove line' }));
+    expect(screen.getByTestId('dsr-check-label-0')).toHaveTextContent('Removed');
+    expect(screen.getByTestId('dsr-check-restore-0')).toBeInTheDocument();
+    await userEvent.type(screen.getByRole('textbox', { name: /Reason for 1 change/ }), 'Not on the form');
+    await userEvent.click(screen.getByRole('button', { name: 'Mark as checked' }));
+    await waitFor(() => expect(h.m.saveCheck.mutateAsync).toHaveBeenCalledWith(expect.objectContaining({ lines: [{ id: 'pl1', removed: true }] })));
+  });
+
+  it('INV-3 the person who entered the report is offered no check and is told why', () => {
+    h.userId = 'wati'; h.realRole = 'Admin'; h.steps = ON; h.detail = checkable();
+    renderPage();
+    expect(screen.queryByRole('button', { name: 'Mark as checked' })).toBeNull();
+    expect(screen.queryByTestId('dsr-check-lines')).toBeNull();
+    expect(screen.getByTestId('dsr-same-person-why')).toHaveTextContent('You entered this report, so another person checks it.');
+  });
+
+  it('the named foreman is offered no check and is told why', () => {
+    h.userId = 'rudi'; h.realRole = 'Engineer'; h.steps = ON;
+    h.detail = { ...checkable(), foremanProfileId: 'rudi' };
+    renderPage();
+    expect(screen.queryByRole('button', { name: 'Mark as checked' })).toBeNull();
+    expect(screen.getByTestId('dsr-foreman-why')).toHaveTextContent('You are the foreman named on this report, so another person checks it.');
+  });
+
+  it('a checker who is not named by the check roles is offered no check', () => {
+    h.userId = 'eng2'; h.realRole = 'Engineer'; h.builtInRoleKey = 'site_supervisor';
+    h.steps = { ...ON, builtInRolesEnabled: true, checkRoles: ['quantity_surveyor'] };
+    h.detail = checkable();
+    renderPage();
+    expect(screen.queryByRole('button', { name: 'Mark as checked' })).toBeNull();
+    expect(screen.getByTestId('dsr-waiting-for')).toHaveTextContent(/Waiting for /);
+  });
+
+  it('REQ-21 the checker returns the report with a reason, after saving the changes in it', async () => {
+    asChecker(); h.detail = checkable();
+    h.m.saveCheck.mutateAsync.mockResolvedValue('rev2'); h.m.returnReport.mutateAsync.mockResolvedValue(undefined);
+    h.getReport.mockResolvedValue(stored({ pl1: 34 }, 'rev2'));
+    renderPage();
+    const input = await quantity('Weld');
+    await userEvent.clear(input); await userEvent.type(input, '34');
+    await userEvent.click(screen.getByRole('button', { name: 'Report actions' }));
+    await userEvent.click(screen.getByRole('menuitem', { name: 'Return' }));
+    await userEvent.type(await screen.findByRole('textbox'), 'Photo is cut off');
+    await userEvent.click(screen.getByRole('button', { name: /^Return/ }));
+    await waitFor(() => expect(h.m.returnReport.mutateAsync).toHaveBeenCalledWith({ id: 'r1', reason: 'Photo is cut off' }));
+    expect(h.m.saveCheck.mutateAsync).toHaveBeenCalledWith(expect.objectContaining({ lines: [{ id: 'pl1', quantity: '34' }] }));
+  });
+
+  it('Conflict: a second checker\'s save is refused and the person gets the choices of today', async () => {
+    asChecker(); h.detail = checkable();
+    h.m.saveCheck.mutateAsync.mockRejectedValue(Object.assign(new Error('DSR_STALE: read the report again'), { code: 'DS002' }));
+    h.getReport.mockResolvedValue({ ...checkable(), report: { ...checkable().report, updated_at: '2026-03-10T10:30:00Z' } });
+    renderPage();
+    const input = await quantity('Weld');
+    await userEvent.clear(input); await userEvent.type(input, '34');
+    await userEvent.type(screen.getByRole('textbox', { name: /Reason for 1 change/ }), 'Measured');
+    await userEvent.click(screen.getByRole('button', { name: 'Mark as checked' }));
+    const conflict = await screen.findByTestId('dsr-conflict');
+    expect(conflict).toHaveTextContent('This report changed while you were editing');
+    expect(within(conflict).getByTestId('dsr-conflict-keep')).toBeInTheDocument();
+    expect(within(conflict).getByTestId('dsr-conflict-theirs')).toBeInTheDocument();
+    expect(h.m.markChecked.mutateAsync).not.toHaveBeenCalled();
+  });
+
+  it('REQ-17 the validator reads one notice of the checker\'s changes and the labelled lines, and may validate', async () => {
+    h.userId = 'budi'; h.realRole = 'Finance'; h.steps = ON; h.names = [{ id: 'sari', full_name: 'Sari Wulandari' }];
+    h.detail = { ...checkable('submitted', { checked_by_ids: ['sari'] }),
+      progress: [
+        reportedLine('pl1', { position: 1, work_order_line_id: 'l1', quantity: 34, unit: 'm', reported_quantity: 36, reported_unit: 'm' }),
+        reportedLine('pl2', { position: 2, work_order_line_id: 'l2', quantity: 12, unit: 'ea', reported_quantity: 12, reported_unit: 'ea' }),
+      ],
+      events: [
+        { id: 'e1', action: 'submitted', actor_id: 'wati', reason: null, at: '2026-03-10T16:30:00Z' },
+        { id: 'e2', action: 'checked', actor_id: 'sari', reason: 'Measured on site', at: '2026-03-11T09:12:00Z', actor: { full_name: 'Sari Wulandari' } },
+      ] };
+    h.lineChanges = [{ id: 'c1', line_id: 'pl1', field: 'quantity', party: 'checker', round: 1, old_value: 36, new_value: 34, changed_by: 'sari', changed_at: '2026-03-11T09:11:00Z' }];
+    renderPage();
+    const notice = await screen.findByTestId('dsr-checker-notice');
+    expect(notice).toHaveTextContent('Sari Wulandari changed 1 of 2 lines');
+    expect(notice).toHaveTextContent('Measured on site');
+    const table = screen.getByTestId('dsr-read-table');
+    for (const name of ['Work', 'Reported', 'Checked', 'Unit', 'Amount']) expect(within(table).getByRole('columnheader', { name })).toBeInTheDocument();
+    expect(screen.getByTestId('dsr-read-reported-0')).toHaveTextContent('36');
+    expect(screen.getByTestId('dsr-read-checked-0')).toHaveTextContent('34');
+    expect(screen.getByTestId('dsr-read-label-0')).toHaveTextContent('Quantity changed');
+    expect(screen.getByRole('button', { name: 'Validate' })).toBeEnabled();
+    // The history lists the check and its values, with the person and the time, and no money.
+    const history = screen.getByTestId('dsr-history');
+    expect(history).toHaveTextContent('Sari Wulandari changed 1 line');
+    await waitFor(() => expect(history).toHaveTextContent('Weld: quantity 36 m → 34 m'));
+  });
+
+  it('INV-3 the person who checked the report is offered no validation and is told why', () => {
+    h.userId = 'sari'; h.realRole = 'Admin'; h.steps = ON;
+    h.detail = checkable('submitted', { checked_by_ids: ['sari'] });
+    renderPage();
+    expect(screen.queryByRole('button', { name: 'Validate' })).toBeNull();
+    expect(screen.getByTestId('dsr-same-person-why')).toHaveTextContent('You checked or changed this report, so another person validates or returns it.');
+  });
+
+  it('INV-3 the person who entered the report is offered no validation, also with the step off', () => {
+    h.userId = 'budi'; h.realRole = 'Finance'; h.detail = checkable('submitted', { entered_by_ids: ['wati', 'budi'] });
+    renderPage();
+    expect(screen.queryByRole('button', { name: 'Validate' })).toBeNull();
+    expect(screen.getByTestId('dsr-same-person-why')).toHaveTextContent('You entered this report');
+  });
+
+  it('REQ-21 the author sees the reason and the checker\'s changes, the reported quantity fixed, and "Resubmit"', async () => {
+    h.userId = 'wati'; h.realRole = 'Engineer'; h.steps = ON; h.names = [{ id: 'sari', full_name: 'Sari Wulandari' }];
+    h.detail = { ...checkable('returned', { returned_reason: 'Photo is cut off' }),
+      progress: [
+        reportedLine('pl1', { position: 1, work_order_line_id: 'l1', quantity: 34, unit: 'm', reported_quantity: 36, reported_unit: 'm' }),
+        reportedLine('pl2', { position: 2, work_order_line_id: 'l2', quantity: 12, unit: 'ea', reported_quantity: 12, reported_unit: 'ea' }),
+      ],
+      events: [
+        { id: 'e1', action: 'submitted', actor_id: 'wati', reason: null, at: '2026-03-10T16:30:00Z' },
+        { id: 'e2', action: 'returned', actor_id: 'sari', reason: 'Photo is cut off', at: '2026-03-11T09:40:00Z', actor: { full_name: 'Sari Wulandari' } },
+      ] };
+    h.lineChanges = [{ id: 'c1', line_id: 'pl1', field: 'quantity', party: 'checker', round: 1, old_value: 36, new_value: 34, changed_by: 'sari', changed_at: '2026-03-11T09:11:00Z' }];
+    renderPage();
+    const returned = screen.getByTestId('dsr-returned');
+    expect(returned).toHaveTextContent('Sari Wulandari returned this report to you');
+    expect(returned).toHaveTextContent('Photo is cut off');
+    expect(await screen.findByTestId('dsr-checker-notice')).toHaveTextContent('Sari Wulandari changed 1 of 2 lines');
+    expect(screen.getByTestId('dsr-reported-help')).toHaveTextContent('Reported is the quantity you first sent');
+    expect(screen.getByTestId('dsr-line-label-0')).toHaveTextContent('Changed by checker');
+    expect(screen.getByRole('button', { name: 'Resubmit' })).toBeInTheDocument();
+    expect(screen.getByTestId('dsr-revenue-hidden')).toBeInTheDocument();
+  });
+
+  it('with the step off, no word of the check shows on a report that waits for validation', () => {
+    h.userId = 'fin'; h.realRole = 'Finance'; h.detail = make('submitted');
+    renderPage();
+    expect(document.body.textContent).not.toMatch(/\b(checked|checker|checkers|checks?|checking)\b/i);
+  });
+
+  it('speaks Bahasa Indonesia in check mode', async () => {
+    asChecker(); h.detail = checkable();
+    renderPage('id');
+    expect(await screen.findByRole('button', { name: 'Tandai sudah dicek' })).toBeInTheDocument();
+    const input = await screen.findByRole('textbox', { name: 'Jumlah dicek, Weld' });
+    await userEvent.clear(input); await userEvent.type(input, '34');
+    expect(await screen.findByRole('textbox', { name: /Alasan untuk 1 perubahan/ })).toBeInTheDocument();
+    expect(screen.getByTestId('dsr-waiting-for')).toHaveTextContent(/Menunggu pengecek\..*mencocokkan jumlah dengan formulir kertas\./);
   });
 });

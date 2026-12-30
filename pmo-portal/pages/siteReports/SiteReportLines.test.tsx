@@ -33,8 +33,9 @@ describe('SiteReportLines', () => {
     const change: DsrLineChange = { id: 'c1', line_id: 'a', field: 'quantity', party: 'author', round: 1, old_value: 36, new_value: 34, changed_by: 'u1', changed_at: '2026-03-10T09:00:00Z' };
     render(<Harness initial={[sent({})]} changes={[change]} />);
     expect(screen.getByText('Steel pipe fabrication')).toBeInTheDocument();
-    expect(screen.getByText('Reported 36 m')).toBeInTheDocument();
-    expect(screen.getByText('34 m')).toBeInTheDocument();
+    // A report sent before shows Reported and Checked as two columns; the checked quantity is bold when it differs.
+    expect(screen.getByTestId('dsr-line-reported-0')).toHaveTextContent('36');
+    expect(screen.getByText('34')).toHaveClass('font-semibold');
     expect(screen.getByTestId('dsr-line-label-0')).toHaveTextContent('Changed by author');
   });
 
@@ -111,7 +112,9 @@ describe('SiteReportLines', () => {
     onPhone();
     const user = userEvent.setup();
     render(<Harness initial={[sent({})]} />);
-    await user.click(screen.getByRole('button', { name: 'Change' }));
+    // The whole card opens the sheet, and a chevron says so: there is no separate Change button on a phone.
+    expect(screen.queryByRole('button', { name: 'Change' })).toBeNull();
+    await user.click(screen.getByRole('button', { name: /Open Steel pipe fabrication/ }));
     const sheet = screen.getByTestId('dsr-line-sheet-0');
     expect(screen.queryByTestId('dsr-line-editor-0')).toBeNull();
     expect(within(sheet).getByText('Progress line')).toBeInTheDocument();
@@ -125,10 +128,39 @@ describe('SiteReportLines', () => {
     const user = userEvent.setup();
     const seen: FormLine[][] = [];
     render(<Harness initial={[sent({})]} onForm={(l) => seen.push(l)} />);
-    await user.click(screen.getByRole('button', { name: 'Change' }));
+    await user.click(screen.getByRole('button', { name: /Open Steel pipe fabrication/ }));
     await user.click(within(screen.getByTestId('dsr-line-sheet-0')).getByRole('button', { name: 'Delete line' }));
     expect(seen.at(-1)?.[0]).toMatchObject({ id: 'a', removed: true });
     expect(screen.queryByTestId('dsr-line-sheet-0')).toBeNull();
+  });
+
+  it('the sheet of a line sent before shows the reported quantity read-only beside the current one, and the stage stays, disabled, when there is none', async () => {
+    onPhone();
+    const user = userEvent.setup();
+    render(<Harness initial={[sent({})]} extra={{ quantityWithoutItem: true }} />);
+    await user.click(screen.getByRole('button', { name: /Open Steel pipe fabrication/ }));
+    const sheet = within(screen.getByTestId('dsr-line-sheet-0'));
+    const reported = sheet.getByLabelText('Reported (m)');
+    expect(reported).toBeDisabled();
+    expect(reported).toHaveValue('36');
+    expect(sheet.getByLabelText('Checked quantity (m)')).toHaveValue('34');
+    expect(sheet.getByLabelText('Stage')).toBeDisabled();
+    expect(sheet.getByLabelText('Stage')).toHaveAttribute('placeholder', 'No stage');
+  });
+
+  it('"Change" is a link in the normal link colour on a desktop', () => {
+    render(<Harness initial={[sent({})]} />);
+    expect(screen.getByRole('button', { name: 'Change' })).toHaveClass('text-primary-text');
+  });
+
+  it('a line without an item that carries a quantity asks for its unit while the check step is on', async () => {
+    const user = userEvent.setup();
+    const seen: FormLine[][] = [];
+    render(<Harness initial={[{ workOrderLineId: '', subStage: '', quantity: '', description: 'Help unload' }]} extra={{ quantityWithoutItem: true }} onForm={(l) => seen.push(l)} />);
+    await user.click(screen.getByRole('button', { name: 'Change' }));
+    await user.type(screen.getByLabelText('Quantity done (optional)'), '4');
+    await user.type(screen.getByLabelText('Unit'), 'titik');
+    expect(seen.at(-1)?.[0]).toMatchObject({ quantity: '4', unit: 'titik' });
   });
 
   it('picture sr-entry: on a desktop the open editor ends with Delete line at the left and Done at the right', async () => {
@@ -140,8 +172,9 @@ describe('SiteReportLines', () => {
     expect(within(editor).getAllByRole('button').map((b) => b.textContent)).toEqual(['Delete line', 'Done']);
   });
 
-  it('a line whose quantity stands at its reported quantity shows no reported line', () => {
+  it('a line whose quantity stands at its reported quantity shows both quantities and no bold', () => {
     render(<Harness initial={[sent({ quantity: '36' })]} />);
-    expect(screen.queryByTestId('dsr-line-reported-0')).toBeNull();
+    expect(screen.getByTestId('dsr-line-reported-0')).toHaveTextContent('36');
+    expect(screen.getAllByText('36')[1]).not.toHaveClass('font-semibold');
   });
 });

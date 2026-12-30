@@ -34535,6 +34535,10 @@ export type Database = {
       dsr_check_possible: { Args: { p_org: string }; Returns: boolean }
       dsr_check_step_on: { Args: { p_org: string }; Returns: boolean }
       dsr_item_label: { Args: { p_item: string }; Returns: Json }
+      dsr_item_stages: {
+        Args: { p_work_date: string; p_work_order: string }
+        Returns: { position: number; stage: string; work_order_line_id: string }[]
+      }
       dsr_log: {
         Args: {
           p_action: string

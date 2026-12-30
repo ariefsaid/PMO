@@ -15,7 +15,7 @@ import type { Column } from '@/src/components/templates/table';
  */
 
 /** The status a report can be in, in the order the list offers them (draft → validated). */
-export const SITE_REPORT_STATUSES: DsrStatus[] = ['draft', 'submitted', 'returned', 'validated'];
+export const SITE_REPORT_STATUSES: DsrStatus[] = ['draft', 'waiting_check', 'submitted', 'returned', 'validated'];
 
 const day = (value: string) => formatDay(value);
 
@@ -90,7 +90,7 @@ export function siteReportColumns(
           <StatusPill record="siteReport" state={r.status} />
         </div>
       ),
-      exportValue: (r) => r.status,
+      exportValue: (r) => statusLabel(t, r.status),
     },
     {
       key: 'waiting',
@@ -119,24 +119,28 @@ export function siteReportColumns(
 /** A report waiting on a validator for more than this many days is late. */
 const LATE_AFTER_DAYS = 1;
 
-/** Whole days from the work date to today, for a report waiting to be validated; null for every other state. */
+/** Whole days from the work date to today, for a report waiting for its check or its validation; null for every other state. */
 export function daysWaiting(r: Pick<DsrReportListRow, 'status' | 'work_date'>, today = orgDayNow()): number | null {
-  if (r.status !== 'submitted') return null;
+  if (r.status !== 'submitted' && r.status !== 'waiting_check') return null;
   const ms = Date.parse(`${today}T00:00:00Z`) - Date.parse(`${r.work_date.slice(0, 10)}T00:00:00Z`);
   return Math.max(0, Math.round(ms / 86_400_000));
 }
 
-const STATUS_DEFAULT: Record<string, string> = { draft: 'Draft', submitted: 'Waiting to validate', returned: 'Returned', validated: 'Validated' };
+const STATUS_DEFAULT: Record<string, string> = { draft: 'Draft', waiting_check: 'Waiting for check', submitted: 'Waiting to validate', returned: 'Returned', validated: 'Validated' };
 const statusLabel = (t: TFunction, s: string) => t(`status:siteReport.${s}`, STATUS_DEFAULT[s] ?? s);
 
-/** The view pills: every report state, with "All reports" first and "To validate" leading the states. */
-export function siteReportViewOptions(t: TFunction, counts?: Record<DsrStatus, number>): Array<{ value: string; label: string; count?: number }> {
-  const statuses = SITE_REPORT_STATUSES.map((s) => ({ value: s, label: statusLabel(t, s), count: counts?.[s] }));
-  const toValidate = statuses.find((s) => s.value === 'submitted')!;
+/**
+ * The view pills: every report state, with "All reports" first and "To validate" leading the states. "Waiting for check" is offered only while the
+ * check step is on (REQ-15): with the step off no word of it shows. It leads the states, because a checker finds work there.
+ */
+export function siteReportViewOptions(t: TFunction, counts?: Record<DsrStatus, number>, checkStep = false): Array<{ value: string; label: string; count?: number }> {
+  const shown = SITE_REPORT_STATUSES.filter((s) => checkStep || s !== 'waiting_check');
+  const statuses = shown.map((s) => ({ value: s, label: statusLabel(t, s), count: counts?.[s] }));
+  const lead = statuses.filter((s) => s.value === 'waiting_check' || s.value === 'submitted');
   return [
-    { value: '', label: t('list.allReports', { defaultValue: 'All reports' }), count: counts ? SITE_REPORT_STATUSES.reduce((n, k) => n + counts[k], 0) : undefined },
-    toValidate,
-    ...statuses.filter((s) => s.value !== 'submitted'),
+    { value: '', label: t('list.allReports', { defaultValue: 'All reports' }), count: counts ? shown.reduce((n, k) => n + counts[k], 0) : undefined },
+    ...lead,
+    ...statuses.filter((s) => !lead.includes(s)),
   ];
 }
 
