@@ -32,7 +32,7 @@ const LEGACY_ANCHORS: Partial<Record<SettingsGroupId, readonly string[]>> = {
   'accounting-posting': ['stock-issue-cost-heading', 'budget-account-map', 'expense-account-map'],
   'projects-numbering': ['org-project-number-pattern', 'org-project-number-pattern-input', 'org-project-classification-heading', 'org-service-lines', 'org-sectors', 'stage-names', 'stage-names-heading'],
   'projects-site': ['site-report-lists', 'site-report-lists-heading', 'daily-report-validate-roles', 'daily-report-validate-roles-heading', 'site-checkpoints', 'site-checkpoints-heading', 'safety-records', 'safety-records-heading', 'non-working-dates', 'non-working-dates-heading', 'attendance-target', 'attendance-target-heading', 'org-performance-indices'],
-  'projects-work-orders': ['revenue-plan-settings', 'revenue-plan-settings-heading', 'work-in-hand-capacity', 'work-in-hand-capacity-heading'],
+  'projects-work-orders': ['work-order-types', 'work-order-types-heading', 'revenue-plan-settings', 'revenue-plan-settings-heading', 'work-in-hand-capacity', 'work-in-hand-capacity-heading'],
   'projects-issues': ['issue-types', 'issue-types-heading', 'issue-closing-report-settings', 'issue-closing-report-heading'],
 };
 

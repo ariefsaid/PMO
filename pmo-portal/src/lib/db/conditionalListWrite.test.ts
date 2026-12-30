@@ -18,7 +18,7 @@ const h = vi.hoisted(() => {
 vi.mock('@/src/lib/supabase/client', () => ({ supabase: { from: h.from } }));
 import { conditionalListWrite } from './conditionalListWrite';
 
-describe.each(['incident_types', 'safety_list_items', 'dsr_idle_reasons', 'dsr_weather_conditions'] as const)('%s conditional list write', (table) => {
+describe.each(['incident_types', 'safety_list_items', 'dsr_idle_reasons', 'dsr_weather_conditions', 'work_order_types'] as const)('%s conditional list write', (table) => {
   it('rejects a remote change after the read and preserves it', async () => {
     h.reset(); const observed = { ...h.row() }; h.change({ label: 'remote' });
     await expect(conditionalListWrite(table, observed, { label: 'local' })).rejects.toThrow('changed or is no longer writable');

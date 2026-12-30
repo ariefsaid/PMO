@@ -487,6 +487,8 @@ const WorkOrderDetail: React.FC = () => {
             meta={<span className="flex flex-wrap items-center gap-x-3 gap-y-1">
               <span>{row.wo_number ?? t('notNumbered', 'Not yet numbered')}</span>
               {row.client_po_number && <span>{t('clientPo', 'Client PO {{po}}', { po: row.client_po_number })}</span>}
+              {row.short_name && <span data-testid="wo-short-name">{t('shortNameMeta', 'Short name {{name}}', { name: row.short_name })}</span>}
+              {row.type_label && <span data-testid="wo-type">{t('typeMeta', 'Type {{type}}', { type: row.type_label })}</span>}
             </span>}
             holder={holderProps ? <RecordHolderLine testId={row.status === 'Issued' ? 'wo-issued-holder' : 'wo-issue-waiting'} {...holderProps} onHistory={() => setHistoryOpen(true)} /> : undefined}
             primaryAction={decision.primaryAction}

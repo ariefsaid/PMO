@@ -902,6 +902,14 @@
       "saved": "Daftar disimpan",
       "duplicate": "Nama itu sudah ada dalam daftar"
     },
+    "workOrderTypes": {
+      "title": "Jenis $t(common:terms.clientWorkOrder)",
+      "helper": "Jenis yang dapat dimiliki sebuah $t(common:terms.clientWorkOrder). Mengarsipkan menyembunyikan jenis dari yang baru; yang sudah memakainya tetap menyimpannya.",
+      "addLabel": "Jenis baru",
+      "saved": "Daftar disimpan",
+      "duplicate": "Nama itu sudah ada di daftar",
+      "loadError": "Daftar tidak dapat dimuat."
+    },
     "hidePrices": {
       "title": "Sembunyikan harga dari peminta",
       "loadError": "Pengaturan sembunyikan harga tidak dapat dimuat.",

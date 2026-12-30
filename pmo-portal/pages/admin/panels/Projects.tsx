@@ -23,6 +23,7 @@ import NonWorkingDatesCard from '../NonWorkingDatesCard';
 import OrgAttendanceTarget from '../OrgAttendanceTarget';
 import OrgPerformanceIndices from '../OrgPerformanceIndices';
 import WorkOrderLists from '../WorkOrderLists';
+import WorkOrderTypes from '../WorkOrderTypes';
 import WorkOrderCloseoutTemplate from '../WorkOrderCloseoutTemplate';
 import RevenuePlanSettings from '../RevenuePlanSettings';
 import OrgWorkInHandCapacity from '../OrgWorkInHandCapacity';
@@ -64,6 +65,7 @@ export default function ProjectsPanel({ label }: PanelProps) {
         </AdminSection>
         <AdminSection hidden={activeGroup !== 'projects-work-orders'} id="projects-work-orders" title={settingsGroupLabel(t, 'projects-work-orders')} description={t('administration:adminShell.settingsGroups.workOrdersDescription', 'Manage work order settings.')}>
           <SettingSlot><WorkOrderLists /></SettingSlot>
+          <SettingSlot><WorkOrderTypes /></SettingSlot>
           <SettingSlot><WorkOrderCloseoutTemplate /></SettingSlot>
           <ModuleGate module="moduleBillingExtras"><SettingSlot><RevenuePlanSettings /></SettingSlot></ModuleGate>
           <SettingSlot><OrgWorkInHandCapacity /></SettingSlot>

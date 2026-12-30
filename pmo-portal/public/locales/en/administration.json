@@ -902,6 +902,14 @@
       "saved": "List saved",
       "duplicate": "That name is already in the list"
     },
+    "workOrderTypes": {
+      "title": "Work order types",
+      "helper": "The types a work order can have. Archiving hides a type from new work orders; work orders that already use it keep it.",
+      "addLabel": "New work order type",
+      "saved": "List saved",
+      "duplicate": "That name is already in the list",
+      "loadError": "The list could not be loaded."
+    },
     "hidePrices": {
       "title": "Hide prices from requesters",
       "loadError": "The hide prices setting could not be loaded.",

@@ -184,9 +184,11 @@ export const listIdleReasons = () => listOptions('dsr_idle_reasons');
 export const listWeatherConditions = () => listOptions('dsr_weather_conditions');
 
 /** #2621 FR-DSR-003/004: the Admin-kept pick lists (idle reasons, weather). RLS lets only an Admin write; org_id is stamped. */
-export type DsrListKind = 'idle' | 'weather';
+export type DsrListKind = 'idle' | 'weather' | 'work-order-type';
 export interface DsrListAdminOption { id: string; label: string; archived_at: string | null }
-const listTable = (kind: DsrListKind) => (kind === 'idle' ? 'dsr_idle_reasons' : 'dsr_weather_conditions') as 'dsr_idle_reasons' | 'dsr_weather_conditions';
+/** The work order type list (#3952) is kept here too: one shape, one editor, one Admin rule (migration 3183). */
+const LIST_TABLES = { idle: 'dsr_idle_reasons', weather: 'dsr_weather_conditions', 'work-order-type': 'work_order_types' } as const;
+const listTable = (kind: DsrListKind) => LIST_TABLES[kind] as 'dsr_idle_reasons' | 'dsr_weather_conditions';
 
 /** Every item including archived ones, so an archived item can be restored. */
 export async function listListItems(kind: DsrListKind): Promise<DsrListAdminOption[]> {

@@ -3,7 +3,7 @@ import { supabase } from '@/src/lib/supabase/client';
 
 export interface ListPreimage { id: string; label: string; archived_at: string | null }
 export type ListPatch = { label: string } | { archived_at: string | null };
-type ListTable = 'incident_types' | 'safety_list_items' | 'dsr_idle_reasons' | 'dsr_weather_conditions';
+type ListTable = 'incident_types' | 'safety_list_items' | 'dsr_idle_reasons' | 'dsr_weather_conditions' | 'work_order_types';
 
 /** Compare the editable preimage in the UPDATE itself, then return the database postimage. */
 export async function conditionalListWrite(table: ListTable, expected: ListPreimage, patch: ListPatch): Promise<ListPreimage> {

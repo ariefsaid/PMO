@@ -44,11 +44,19 @@ interface FormValues {
   endDate: string;
   areaId: string;
   groupId: string;
+  shortName: string;
+  workOrderTypeId: string;
 }
+
+/** The longest short name the database accepts (3183). */
+const SHORT_NAME_MAX = 40;
 
 /** Live entries, plus the one the work order already names (archived or not) so it never silently drops. */
 const pickerOptions = (all: WorkOrderListEntry[], current: string | null | undefined) =>
   all.filter((e) => !e.archived_at || e.id === current).map((e) => ({ value: e.id, label: e.name }));
+/** The same rule for the work order types, which carry one label. */
+const typeOptions = (all: { id: string; label: string; archived_at: string | null }[], current: string | null | undefined) =>
+  all.filter((e) => !e.archived_at || e.id === current).map((e) => ({ value: e.id, label: e.label }));
 
 const validate = (
   v: FormValues,
@@ -62,6 +70,9 @@ const validate = (
   }
   if (!v.title.trim()) {
     errors.title = t('projectDetail.workOrderForm.errors.titleRequired', 'A title is required');
+  }
+  if (v.shortName.trim().length > SHORT_NAME_MAX) {
+    errors.shortName = t('projectDetail.workOrderForm.errors.shortNameLimit', 'A short name has at most {{max}} characters', { max: SHORT_NAME_MAX });
   }
   if (isEdit) return errors;
 
@@ -135,6 +146,8 @@ const WorkOrderFormModal: React.FC<WorkOrderFormModalProps> = ({
       endDate: workOrder?.end_date ?? '',
       areaId: workOrder?.area_id ?? '',
       groupId: workOrder?.group_id ?? '',
+      shortName: workOrder?.short_name ?? '',
+      workOrderTypeId: workOrder?.work_order_type_id ?? '',
     },
     validate: validateWithT,
     idPrefix: 'work-order-form',
@@ -161,23 +174,41 @@ const WorkOrderFormModal: React.FC<WorkOrderFormModalProps> = ({
   const endField = form.fieldProps('endDate');
   const areaField = form.fieldProps('areaId');
   const groupField = form.fieldProps('groupId');
+  const shortNameField = form.fieldProps('shortName');
+  const typeField = form.fieldProps('workOrderTypeId');
   // #2668: the pickers exist only while the organisation keeps such a list (FR-WAG-007).
   const lists = useWorkOrderLists();
   const showAreas = lists.liveAreas.length > 0 || Boolean(workOrder?.area_id);
   const showGroups = lists.liveGroups.length > 0 || Boolean(workOrder?.group_id);
   const areaOptions = pickerOptions(lists.areas, workOrder?.area_id);
   const groupOptions = pickerOptions(lists.groups, workOrder?.group_id);
+  // #3952: the type picker shows only while the organisation keeps a live type, or the work order already names one.
+  const showTypes = (lists.liveTypes ?? []).length > 0 || Boolean(workOrder?.work_order_type_id);
+  const workOrderTypeOptions = typeOptions(lists.types ?? [], workOrder?.work_order_type_id);
 
   const errorSummary = (() => {
     const items: { fieldId: string; message: string }[] = [];
     if (form.errors.projectId) items.push({ fieldId: projectField.id, message: form.errors.projectId });
     if (form.errors.title) items.push({ fieldId: titleField.id, message: form.errors.title });
     if (form.errors.orderValue) items.push({ fieldId: valueField.id, message: form.errors.orderValue });
+    if (form.errors.shortName) items.push({ fieldId: shortNameField.id, message: form.errors.shortName });
     if (form.errors.endDate) items.push({ fieldId: endField.id, message: form.errors.endDate });
     return items.length > 0 ? items : undefined;
   })();
 
   const blankToNull = (s: string) => (s.trim() === '' ? null : s.trim());
+  // Only a value that changed is sent, so a save that touched neither makes no extra call (the writer admits the same people as
+  // the area and group). A new work order with an empty short name and no type sends neither; an edit that clears one sends null.
+  const shortNameAndType = (values: FormValues) => {
+    const shortName = blankToNull(values.shortName);
+    const typeId = blankToNull(values.workOrderTypeId);
+    const shortNameChanged = shortName !== (workOrder?.short_name ?? null);
+    const typeChanged = typeId !== (workOrder?.work_order_type_id ?? null);
+    return {
+      ...(shortNameChanged ? { shortName } : {}),
+      ...(showTypes && typeChanged ? { workOrderTypeId: typeId } : {}),
+    };
+  };
 
   // #559 / AC-ERR-001: a rejected save must leave PERSISTENT evidence in the dialog. The toast
   // auto-dismisses after 4s, ~700px from where the user is looking, after which the modal is
@@ -208,6 +239,7 @@ const WorkOrderFormModal: React.FC<WorkOrderFormModalProps> = ({
             endDate: blankToNull(values.endDate),
             ...(showAreas ? { areaId: blankToNull(values.areaId) } : {}),
             ...(showGroups ? { groupId: blankToNull(values.groupId) } : {}),
+            ...shortNameAndType(values),
           });
           return;
         }
@@ -228,6 +260,7 @@ const WorkOrderFormModal: React.FC<WorkOrderFormModalProps> = ({
           endDate: blankToNull(values.endDate),
           ...(showAreas ? { areaId: blankToNull(values.areaId) } : {}),
           ...(showGroups ? { groupId: blankToNull(values.groupId) } : {}),
+          ...shortNameAndType(values),
           ...(chosenProject ? { currency: chosenProject.currency } : {}),
         };
         if (needsProject) await onCreate?.(input, values.projectId);
@@ -354,6 +387,29 @@ const WorkOrderFormModal: React.FC<WorkOrderFormModalProps> = ({
               onClear={() => groupField.onChange('')}
               placeholder={t('projectDetail.workOrderForm.noGroup', 'No group')}
               loadOptions={() => Promise.resolve(groupOptions)}
+            />
+          )}
+          <TextField
+            id={shortNameField.id}
+            label={t('projectDetail.workOrderForm.shortName', 'Short name')}
+            value={shortNameField.value}
+            onChange={shortNameField.onChange}
+            onBlur={shortNameField.onBlur}
+            error={shortNameField.error}
+            helper={t('projectDetail.workOrderForm.shortNameHelper', 'A name of up to {{max}} characters.', { max: SHORT_NAME_MAX })}
+          />
+          {showTypes && (
+            <Combobox searchSurface="work-order-type-picker" module="workOrders"
+              id={typeField.id}
+              label={t('projectDetail.workOrderForm.type', 'Type')}
+              noun="type"
+              value={typeField.value || null}
+              selectedOption={workOrderTypeOptions.find((o) => o.value === typeField.value) ?? null}
+              onChange={typeField.onChange}
+              clearable
+              onClear={() => typeField.onChange('')}
+              placeholder={t('projectDetail.workOrderForm.noType', 'No type')}
+              loadOptions={() => Promise.resolve(workOrderTypeOptions)}
             />
           )}
           <TextArea

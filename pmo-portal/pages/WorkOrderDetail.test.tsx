@@ -383,6 +383,21 @@ describe('WorkOrderDetail', () => {
     expect(historyCalls).not.toHaveBeenCalled();
   });
 
+  it('#3952 shows the short name and the type in the header when the order has them, and nothing when it has not', async () => {
+    h.wo = q({ ...WO, short_name: 'Jetty fab', type_label: 'Fabrication' });
+    await renderPage();
+    const header = screen.getByTestId('record-header');
+    expect(within(header).getByTestId('wo-short-name')).toHaveTextContent('Short name Jetty fab');
+    expect(within(header).getByTestId('wo-type')).toHaveTextContent('Type Fabrication');
+  });
+
+  it('#3952 a work order without the new values shows neither', async () => {
+    await renderPage();
+    const header = screen.getByTestId('record-header');
+    expect(within(header).queryByTestId('wo-short-name')).toBeNull();
+    expect(within(header).queryByTestId('wo-type')).toBeNull();
+  });
+
   it('shows the name and all four facts without a details toggle', async () => {
     await renderPage();
     const header = screen.getByTestId('record-header');

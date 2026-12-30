@@ -228,6 +228,17 @@ describe('#2619 report hours', () => {
   });
 });
 
+describe('#3952 work order type list', () => {
+  it('the work order type list reads and writes its own table with the same one-label shape', async () => {
+    h.result.value = { data: [{ id: 't1' }], error: null };
+    await dal.listListItems('work-order-type');
+    await dal.addListItem('work-order-type', ' Fabrication ');
+    await dal.setListItemArchived('work-order-type', 't1', true);
+    expect(h.calls.filter(([k]) => k === 'from').map(([, a]) => a[0])).toEqual(['work_order_types', 'work_order_types', 'work_order_types']);
+    expect(h.calls.find(([k]) => k === 'insert')?.[1]).toEqual([{ label: 'Fabrication' }]);
+  });
+});
+
 describe('#2621 site report lists', () => {
   it('the report pickers read only live items; the Admin editor reads archived ones too', async () => {
     h.result.value = { data: [], error: null };

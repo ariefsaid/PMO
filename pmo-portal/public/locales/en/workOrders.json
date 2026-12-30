@@ -59,6 +59,8 @@
   "notFoundSub": "It doesn't exist, or you don't have access to it.",
   "notNumbered": "Not yet numbered",
   "clientPo": "Client PO {{po}}",
+  "shortNameMeta": "Short name {{name}}",
+  "typeMeta": "Type {{type}}",
   "project": "Project",
   "client": "Client",
   "orderValue": "Order value",
