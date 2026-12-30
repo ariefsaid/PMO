@@ -87,7 +87,7 @@ select is((select pg_get_function_result(p.oid) from pg_proc p where p.proname =
 
 -- ── added after the security review: job role, null arguments, missing work order, grants, rate-less stages, the three joins ──
 insert into auth.users (id, email) values ('31910000-0000-0000-0000-000000000019', 'st-named@example.com');
-insert into profiles (id, org_id, full_name, email, role, status, built_in_role) values ('31910000-0000-0000-0000-000000000019', '31910000-0000-0000-0000-0000000000a0', 'ST named', 'st-named@example.com', 'Project Manager', 'active', 'quantity_surveyor');
+insert into profiles (id, org_id, full_name, email, role, status, built_in_role) values ('31910000-0000-0000-0000-000000000019', '31910000-0000-0000-0000-0000000000a0', 'ST named', 'st-named@example.com', 'Project Manager', 'active', 'construction_manager');
 insert into u values ('named', '31910000-0000-0000-0000-000000000019');
 insert into work_orders (id, org_id, project_id, wo_number, title, status, order_value, tax_treatment, tax_amount, currency, start_date, end_date) values
   ('31910000-0000-0000-0000-000000000402', '31910000-0000-0000-0000-0000000000a0', '31910000-0000-0000-0000-0000000000c1', 'WO-2', 'Two', 'Issued', 10000, 'exclusive', 0, 'IDR', '2026-01-01', '2026-12-31');
@@ -123,7 +123,7 @@ exception when others then
   return sqlstate;
 end $$;
 select is(pg_temp.stages_as('named', '2026-05-01'), '42501:you cannot read stages on this', 'S1 a Project Manager of another project, with no job role named for entering, is refused');
-update organizations set built_in_roles_enabled = true, daily_report_enter_roles = array['quantity_surveyor'] where id = '31910000-0000-0000-0000-0000000000a0';
+update organizations set built_in_roles_enabled = true, daily_report_enter_roles = array['construction_manager'] where id = '31910000-0000-0000-0000-0000000000a0';
 select is(pg_temp.stages_as('named', '2026-05-01'), 'Fab#1,Weld#2', 'S1 the same person is let through when the organisation names their job role for entering');
 select is(pg_temp.stages_in('eng', null, '2026-05-01'), '22023', 'S11 a null work order is refused as malformed');
 select is(pg_temp.stages_in('eng', '31910000-0000-0000-0000-000000000401', null), '22023', 'S11 a null date is refused as malformed');
