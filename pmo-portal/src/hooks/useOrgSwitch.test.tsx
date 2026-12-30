@@ -51,4 +51,16 @@ describe('useOrgSwitch (#2746)', () => {
     expect(invalidate).toHaveBeenCalledWith({ queryKey: ['org-setting', 'org-1', 'clearance'] });
     expect(invalidate).toHaveBeenCalledWith({ queryKey: ['clearance'] });
   });
+
+  it('AC-OSM-004 a first read that began before the save does not bring the old value back', async () => {
+    let answerOldRead: (on: boolean) => void = () => {};
+    read.mockImplementationOnce(() => new Promise<boolean>((resolve) => { answerOldRead = resolve; })).mockResolvedValue(true);
+    write.mockResolvedValue(undefined);
+    const qc = client();
+    const { result } = renderHook(() => ({ value: useOrgSwitch('crewLoans').data, set: useSetOrgSwitch('crewLoans') }), { wrapper: wrapper(qc) });
+    let saved: Promise<void> = Promise.resolve();
+    await act(async () => { saved = result.current.set.mutateAsync(true); await new Promise((done) => setTimeout(done, 0)); });
+    await act(async () => { answerOldRead(false); await saved; });
+    await waitFor(() => expect(result.current.value).toBe(true));
+  });
 });

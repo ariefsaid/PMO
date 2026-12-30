@@ -47,9 +47,11 @@ export function useSetOrgSwitch(key: OrgSwitchKey) {
   const orgId = useAuth().currentUser?.org_id;
   return useMutation({
     mutationFn: (on: boolean) => orgSwitchRepository.write(key, on),
-    onSuccess: () => Promise.all([
-      qc.invalidateQueries({ queryKey: orgSwitchKey(orgId, key) }),
-      ...(orgSwitch(key).refreshes ?? []).map((root) => qc.invalidateQueries({ queryKey: [root] })),
-    ]),
+    onSuccess: async () => {
+      const reads = [orgSwitchKey(orgId, key), ...(orgSwitch(key).refreshes ?? []).map((root) => [root])];
+      // A first read that is still open began before the save, and the library would keep its old answer instead of asking again.
+      await Promise.all(reads.map((queryKey) => qc.cancelQueries({ queryKey })));
+      await Promise.all(reads.map((queryKey) => qc.invalidateQueries({ queryKey })));
+    },
   });
 }
