@@ -60,10 +60,11 @@ describe('SubcontractBillLines', () => {
     expect(onChange).toHaveBeenLastCalledWith([{ boqItemId: 'e1', quantity: 5, rate: 100000 }], 500000);
   });
 
-  it('FR-SCA-020 a server SC001 renders the refusal naming the line', () => {
+  it('FR-SCA-020 a server SC001 says what to check, not the words of the database (#2745)', () => {
     const err = new AppError('line L1 cannot be billed: verified 120, PO 100, billed 100, this bill 5', 'SC001');
     const { i18n } = setup([row({})], classifySubcontractBillError(err, i18n_t())?.detail ?? null);
-    expect(screen.getByRole('alert')).toHaveTextContent(/L1 cannot be billed/);
+    expect(screen.getByRole('alert')).toHaveTextContent('Compare each line with the quantity still payable on the order, then try again.');
+    expect(screen.queryByText(/cannot be billed/)).not.toBeInTheDocument();
     expect(classifySubcontractBillError(err, i18n.t.bind(i18n))?.headline).toMatch(/more than the accepted work allows/i);
   });
 
@@ -72,6 +73,7 @@ describe('SubcontractBillLines', () => {
     void i18n.init({ lng: 'en', ns: ['procurement'], defaultNS: 'procurement', resources: { en: { procurement: enProcurement } } });
     const t = i18n.t.bind(i18n);
     expect(classifySubcontractBillError(new AppError('x', 'SC002'), t)?.headline).toMatch(/no issued BoQ lines/i);
+    expect(classifySubcontractBillError(new AppError('server text', 'SC002'), t)?.detail).toBe('Check the order lines of this purchase, then record the bill again.');
     expect(classifySubcontractBillError(new AppError('x', '42501'), t)).toBeNull();
   });
 });

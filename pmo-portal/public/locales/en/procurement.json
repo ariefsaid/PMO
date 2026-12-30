@@ -558,6 +558,8 @@
     },
     "cap": {
       "capRefused": "This bill is more than the accepted work allows",
+      "capRefusedDetail": "Compare each line with the quantity still payable on the order, then try again.",
+      "linesRequiredDetail": "Check the order lines of this purchase, then record the bill again.",
       "linesRequired": "This purchase has no issued BoQ lines to bill against",
       "nothingPayable": "{{code}}: nothing payable — {{verified}} verified, {{po}} on the PO, {{billed}} already billed"
     },
@@ -844,6 +846,8 @@
     "refusal": {
       "ownBill": "You recorded this bill or its lines. A different Admin or Finance user approves its exception.",
       "authorUnknown": "This bill's author is not recorded, so no exception can be approved.",
+      "ownPurchase": "You raised this purchase. A different Admin or Finance user approves its bill exception.",
+      "notRental": "An equipment manager approves exceptions on rental purchases only. Ask an Admin or Finance user.",
       "alreadyApproved": "An exception was already approved for this bill.",
       "notHeld": "This bill is not held, so there is nothing to approve.",
       "reason": "Give a reason of up to 1,000 characters.",
@@ -910,6 +914,10 @@
       "hasPayment": "This bill has a payment. Cancel the payment first.",
       "paymentsExceed": "Payments on this purchase would be more than its remaining bills. Cancel a payment first.",
       "already": "This bill is already voided.",
+      "role": "Your role cannot void a bill. Ask an Admin or Finance user.",
+      "reason": "Give a reason of up to 1,000 characters.",
+      "notFound": "This bill was not found. Reload the page.",
+      "noLines": "Only a subcontract bill with BoQ lines can be voided here.",
       "generic": "The bill could not be voided. Try again."
     }
   },

@@ -558,6 +558,8 @@
     },
     "cap": {
       "capRefused": "Tagihan ini melebihi pekerjaan yang diterima",
+      "capRefusedDetail": "Bandingkan setiap baris dengan jumlah yang masih dapat ditagih pada pesanan, lalu coba lagi.",
+      "linesRequiredDetail": "Periksa baris pesanan pembelian ini, lalu catat tagihannya lagi.",
       "linesRequired": "Pembelian ini tidak punya baris BoQ terbit untuk ditagih",
       "nothingPayable": "{{code}}: tidak ada yang dapat dibayar — {{verified}} terverifikasi, {{po}} di PO, {{billed}} sudah ditagih"
     },
@@ -844,6 +846,8 @@
     "refusal": {
       "ownBill": "Anda mencatat tagihan ini atau barisnya. Admin atau pengguna Keuangan lain yang menyetujui pengecualiannya.",
       "authorUnknown": "Pencatat tagihan ini tidak terekam, sehingga pengecualian tidak dapat disetujui.",
+      "ownPurchase": "Anda membuat pembelian ini. Admin atau pengguna Keuangan lain yang menyetujui pengecualian tagihannya.",
+      "notRental": "Manajer alat hanya menyetujui pengecualian pada pembelian sewa. Minta Admin atau pengguna Keuangan.",
       "alreadyApproved": "Pengecualian untuk tagihan ini sudah disetujui.",
       "notHeld": "Tagihan ini tidak ditahan, jadi tidak ada yang perlu disetujui.",
       "reason": "Berikan alasan hingga 1.000 karakter.",
@@ -910,6 +914,10 @@
       "hasPayment": "Tagihan ini sudah memiliki pembayaran. Batalkan pembayarannya terlebih dahulu.",
       "paymentsExceed": "Pembayaran pada pembelian ini akan melebihi sisa tagihannya. Batalkan salah satu pembayaran terlebih dahulu.",
       "already": "Tagihan ini sudah dibatalkan.",
+      "role": "Peran Anda tidak dapat membatalkan tagihan. Minta pengguna Admin atau Finance.",
+      "reason": "Berikan alasan hingga 1.000 karakter.",
+      "notFound": "Tagihan ini tidak ditemukan. Muat ulang halaman.",
+      "noLines": "Hanya tagihan subkontrak dengan baris BoQ yang dapat dibatalkan di sini.",
       "generic": "Tagihan tidak dapat dibatalkan. Coba lagi."
     }
   },
