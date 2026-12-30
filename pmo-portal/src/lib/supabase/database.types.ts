@@ -4748,11 +4748,15 @@ export type Database = {
           archived_at: string | null
           area_id: string | null
           author_id: string
+          checked_at: string | null
+          checked_by: string | null
+          checked_by_ids: string[]
           client_request_id: string | null
           correction_reason: string | null
           created_at: string
           crew_id: string | null
           end_time: string | null
+          entered_by_ids: string[]
           foreman_person_id: string | null
           id: string
           note: string | null
@@ -4780,11 +4784,15 @@ export type Database = {
           archived_at?: string | null
           area_id?: string | null
           author_id: string
+          checked_at?: string | null
+          checked_by?: string | null
+          checked_by_ids?: string[]
           client_request_id?: string | null
           correction_reason?: string | null
           created_at?: string
           crew_id?: string | null
           end_time?: string | null
+          entered_by_ids?: string[]
           foreman_person_id?: string | null
           id?: string
           note?: string | null
@@ -4812,11 +4820,15 @@ export type Database = {
           archived_at?: string | null
           area_id?: string | null
           author_id?: string
+          checked_at?: string | null
+          checked_by?: string | null
+          checked_by_ids?: string[]
           client_request_id?: string | null
           correction_reason?: string | null
           created_at?: string
           crew_id?: string | null
           end_time?: string | null
+          entered_by_ids?: string[]
           foreman_person_id?: string | null
           id?: string
           note?: string | null
@@ -4851,6 +4863,13 @@ export type Database = {
           {
             foreignKeyName: "daily_site_reports_author_id_fkey"
             columns: ["author_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "daily_site_reports_checked_by_fkey"
+            columns: ["checked_by"]
             isOneToOne: false
             referencedRelation: "profiles"
             referencedColumns: ["id"]
@@ -15234,6 +15253,9 @@ export type Database = {
           clearance_checklist_enabled: boolean
           created_at: string
           crew_loans_enabled: boolean
+          daily_report_check_roles: string[]
+          daily_report_check_step: boolean
+          daily_report_enter_roles: string[]
           daily_report_validate_roles: string[]
           default_currency: string
           default_locale: string
@@ -15243,6 +15265,7 @@ export type Database = {
           discipline_profit_enabled: boolean
           document_warning_days: number[]
           down_payment_item: string | null
+          dsr_checker_sees_revenue: boolean
           dsr_stock_issue: boolean
           dsr_stock_issue_items: string
           equipment_availability_target_pct: number | null
@@ -15309,6 +15332,9 @@ export type Database = {
           clearance_checklist_enabled?: boolean
           created_at?: string
           crew_loans_enabled?: boolean
+          daily_report_check_roles?: string[]
+          daily_report_check_step?: boolean
+          daily_report_enter_roles?: string[]
           daily_report_validate_roles?: string[]
           default_currency?: string
           default_locale?: string
@@ -15318,6 +15344,7 @@ export type Database = {
           discipline_profit_enabled?: boolean
           document_warning_days?: number[]
           down_payment_item?: string | null
+          dsr_checker_sees_revenue?: boolean
           dsr_stock_issue?: boolean
           dsr_stock_issue_items?: string
           equipment_availability_target_pct?: number | null
@@ -15384,6 +15411,9 @@ export type Database = {
           clearance_checklist_enabled?: boolean
           created_at?: string
           crew_loans_enabled?: boolean
+          daily_report_check_roles?: string[]
+          daily_report_check_step?: boolean
+          daily_report_enter_roles?: string[]
           daily_report_validate_roles?: string[]
           default_currency?: string
           default_locale?: string
@@ -15393,6 +15423,7 @@ export type Database = {
           discipline_profit_enabled?: boolean
           document_warning_days?: number[]
           down_payment_item?: string | null
+          dsr_checker_sees_revenue?: boolean
           dsr_stock_issue?: boolean
           dsr_stock_issue_items?: string
           equipment_availability_target_pct?: number | null
@@ -33536,6 +33567,7 @@ export type Database = {
           returned: number
           submitted: number
           validated: number
+          waiting_check: number
         }[]
       }
       create_budget_draft_from_erp: {
@@ -34379,6 +34411,13 @@ export type Database = {
         Args: { p_domain: string; p_org_id: string; p_tier: string }
         Returns: boolean
       }
+      dsr_assert_may_check: {
+        Args: {
+          p_uid: string
+          r: Database["public"]["Tables"]["daily_site_reports"]["Row"]
+        }
+        Returns: undefined
+      }
       dsr_check_consumable_item: {
         Args: {
           p_line: Json
@@ -34473,7 +34512,9 @@ export type Database = {
         Args: { p_has_item: boolean; p_line: Json; p_position: number }
         Returns: string
       }
+      dsr_check_possible: { Args: { p_org: string }; Returns: boolean }
       dsr_check_step_on: { Args: { p_org: string }; Returns: boolean }
+      dsr_item_label: { Args: { p_item: string }; Returns: Json }
       dsr_log: {
         Args: {
           p_action: string
@@ -34487,6 +34528,11 @@ export type Database = {
         Args: { p_field: string; p_line: string; p_new: Json; p_old: Json; p_party: string }
         Returns: undefined
       }
+      dsr_mark_checked: {
+        Args: { p_expected_revision: string; p_reason?: string; p_report: string }
+        Returns: undefined
+      }
+      dsr_may_check: { Args: { p_project: string }; Returns: boolean }
       dsr_may_enter: { Args: { p_project: string }; Returns: boolean }
       dsr_may_see_daily_revenue: { Args: { p_project: string }; Returns: boolean }
       dsr_may_see_revenue: { Args: { p_project: string }; Returns: boolean }
@@ -34529,6 +34575,10 @@ export type Database = {
       }
       dsr_reverse_stock: { Args: { p_report: string }; Returns: string }
       discard_own_empty_draft_document: { Args: { p_doc_id: string }; Returns: undefined }
+      dsr_save_check: {
+        Args: { p_expected_revision: string; p_lines: Json; p_report: string }
+        Returns: string
+      }
       dsr_save_draft: { Args: { p: Json }; Returns: string }
       dsr_seed_default_lists: { Args: { p_org: string }; Returns: undefined }
       dsr_stock_issue_on: { Args: { p_org: string }; Returns: boolean }
@@ -35225,6 +35275,7 @@ export type Database = {
         }[]
       }
       get_built_in_roles_enabled: { Args: never; Returns: boolean }
+      get_daily_report_steps: { Args: never; Returns: Json }
       get_dsr_validation_route: { Args: { p_report_id: string }; Returns: Json }
       get_equipment_plan_approval_route: {
         Args: { p_plan_id: string }
@@ -40923,6 +40974,15 @@ export type Database = {
       set_crew_tool_settings: {
         Args: { p_coordinator: string; p_due_days: number }
         Returns: undefined
+      }
+      set_daily_report_steps: {
+        Args: {
+          p_check_roles: string[]
+          p_check_step: boolean
+          p_checker_sees_revenue: boolean
+          p_enter_roles: string[]
+        }
+        Returns: Json
       }
       set_daily_report_validate_roles: {
         Args: { p_roles: string[] }
