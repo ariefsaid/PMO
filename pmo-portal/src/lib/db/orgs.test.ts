@@ -44,6 +44,7 @@ beforeEach(() => { h.authChange(); invalidateOrgReads(); }); // each case starts
 import { queryClient } from '@/src/lib/queryClient';
 import { invalidateOrgReads } from './orgSettingsBatch';
 import { getOrgDefaultCurrency, getOrgLocaleDefaults, getOrgProjectNumberPattern, getOrgProjectNumberTimezone, setOrgProjectNumberPattern } from './orgs';
+import { DEFAULT_PROJECT_NUMBER_PATTERN } from '@/src/lib/projectNumberPattern';
 
 describe('getOrgDefaultCurrency — org operating currency for rowless figures (FR-L10N-020, OD-CR-5)', () => {
   beforeEach(() => {
@@ -179,5 +180,11 @@ describe('AC-CODE-001 organization project-number pattern DAL', () => {
     expect(h.calls.select).toContain('id');
     expect(h.calls.update).toEqual([{ project_number_pattern: null }]);
     expect(h.calls.eq).toEqual([['id', 'org-1']]);
+  });
+
+  it('stores the default pattern the setup page offers as NULL (#2989)', async () => {
+    h.result.value = { data: [{ id: 'org-1' }], error: null };
+    await setOrgProjectNumberPattern(DEFAULT_PROJECT_NUMBER_PATTERN);
+    expect(h.calls.update).toEqual([{ project_number_pattern: null }]);
   });
 });

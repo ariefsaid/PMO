@@ -4,7 +4,8 @@ export type ProjectNumberPatternValidation =
   | { valid: true }
   | { valid: false; reason: string };
 
-const SYSTEM_DEFAULT = 'PRJ-{YY}-{SEQ4}';
+/** The pattern the database uses when the organisation has none (0231). It is stored as NULL, never as this text. */
+export const DEFAULT_PROJECT_NUMBER_PATTERN = 'PRJ-{YY}-{SEQ4}';
 const REQUIRED_TOKENS = ['CLIENT', 'YY', 'SEQ4'] as const;
 
 /**
@@ -60,7 +61,7 @@ export function projectNumberPatternIssue(pattern: string): ProjectNumberPattern
   if (!pattern.trim()) {
     return { code: 'empty', reason: 'Pattern cannot be empty. Enter a project-number pattern.' };
   }
-  if (pattern === SYSTEM_DEFAULT) return null;
+  if (pattern === DEFAULT_PROJECT_NUMBER_PATTERN) return null;
 
   const counts = new Map<string, number>();
   for (let index = 0; index < pattern.length; index += 1) {

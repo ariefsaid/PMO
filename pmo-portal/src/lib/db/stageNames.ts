@@ -26,10 +26,14 @@ export function validateStageName(name: string, others: readonly string[]): 'too
   return null;
 }
 
-export async function saveStageName(status: string, names: { en: string; id: string }): Promise<void> {
+/** Writes only the languages in `names`: a colleague may have changed the other one since the page loaded (#2989). */
+export async function saveStageName(status: string, names: { en?: string; id?: string }): Promise<void> {
   const { data, error } = await supabase
     .from('pipeline_stage_config')
-    .update({ label_en: names.en.trim() || null, label_id: names.id.trim() || null })
+    .update({
+      ...(names.en !== undefined ? { label_en: names.en.trim() || null } : {}),
+      ...(names.id !== undefined ? { label_id: names.id.trim() || null } : {}),
+    })
     .eq('status', status as ProjectStatus)
     .select('status');
   if (error) throw toAppError(error);

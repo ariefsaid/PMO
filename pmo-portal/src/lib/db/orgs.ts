@@ -196,6 +196,7 @@ export async function getOrgProjectNumberPattern(): Promise<string | null> {
 export async function setOrgProjectNumberPattern(value: string | null): Promise<void> {
   const orgId = await getVisibleOrganizationId('You do not have permission to update this organization setting.');
 
+  // The value of DEFAULT_PROJECT_NUMBER_PATTERN, written here because importing it would add its module to the first load. The test keeps the two equal.
   const normalized = value === 'PRJ-{YY}-{SEQ4}' ? null : value;
   const { data: changed, error: updateError } = await supabase
     .from('organizations')
@@ -271,10 +272,14 @@ export async function getOrgProjectClassificationOptions(): Promise<ProjectClass
   if (!row) throw new Error('Project classification options are not available.');
   return { serviceLines: row.service_line_options, sectors: row.sector_options };
 }
-export async function setOrgProjectClassificationOptions(options: ProjectClassificationOptions): Promise<void> {
+/** Writes only the lists in `options`: a colleague may have changed the other one since the page loaded (#2989). */
+export async function setOrgProjectClassificationOptions(options: Partial<ProjectClassificationOptions>): Promise<void> {
   const orgId = await getVisibleOrganizationId('You do not have permission to change classification options.');
   const { data, error } = await supabase.from('organizations')
-    .update({ service_line_options: options.serviceLines, sector_options: options.sectors })
+    .update({
+      ...(options.serviceLines ? { service_line_options: options.serviceLines } : {}),
+      ...(options.sectors ? { sector_options: options.sectors } : {}),
+    })
     .eq('id', orgId).select('id');
   if (error) throw toAppError(error);
   assertWriteLanded(data, 'You do not have permission to change classification options.');

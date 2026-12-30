@@ -16,8 +16,7 @@ import { Button } from '@/src/components/blocks/ActionButton';
 import { Icon } from '@/src/components/blocks/Icon';
 import { useToast } from '@/src/components/blocks/Toast';
 import { StatusPill } from '@/src/components/blocks/StatusPill';
-import { ListState } from '@/src/components/blocks/ListState';
-import { BackBar } from '@/src/components/shell';
+import { RecordPageState } from '@/src/components/templates/RecordPageState';
 import { usePermission } from '@/src/auth/usePermission';
 import { AuthContext } from '@/src/auth/AuthContext';
 import { canOpenBreadcrumbParent } from '@/src/components/shell/routeMatch';
@@ -114,51 +113,13 @@ const ContactDetail: React.FC = () => {
     );
   }
 
-  // ── Loading ───────────────────────────────────────────────────────────────
-  if (query.isPending) {
-    return (
-      <>
-        <BackBar label={t('contactDetail.backToContacts', 'Contacts')} phoneOnly onBack={goBack} />
-        <div data-testid="contact-loading">
-          <ListState variant="loading" shape="detail" rows={5} />
-        </div>
-      </>
-    );
-  }
-
-  // ── Error (a genuine transient failure — offer Retry) ─────────────────────
-  if (query.isError) {
-    return (
-      <>
-        <BackBar label={t('contactDetail.backToContacts', 'Contacts')} phoneOnly onBack={goBack} />
-        <ListState
-          variant="error"
-          title={t('contactDetail.error.title', 'Contact could not be loaded.')}
-          sub={t('contactDetail.error.sub', 'Something went wrong fetching this contact.')}
-          onRetry={() => query.refetch()}
-        />
-      </>
-    );
-  }
-
-  // ── Not found / no access — a calm empty state ────────────────────────────
+  // Loading, a failed read, or a record that is absent or not visible to this person.
   const contact = query.data;
-  if (!contact) {
+  if (query.isPending || query.isError || !contact) {
     return (
-      <>
-        <BackBar label={t('contactDetail.backToContacts', 'Contacts')} phoneOnly onBack={goBack} />
-        <div data-testid="contact-not-found">
-          <ListState
-            variant="empty"
-            icon="folder"
-            title={t('contactDetail.notFound.title', 'Contact not found')}
-            sub={t(
-              'contactDetail.notFound.sub',
-              "This contact either doesn't exist or isn't visible to you. Return to the directory to find them.",
-            )}
-          />
-        </div>
-      </>
+      <RecordPageState read={query} backLabel={t('contactDetail.backToContacts', 'Contacts')} onBack={goBack} testId="contact"
+        error={{ title: t('contactDetail.error.title', 'Contact could not be loaded.'), sub: t('contactDetail.error.sub', 'Something went wrong fetching this contact.') }}
+        notFound={{ icon: 'folder', title: t('contactDetail.notFound.title', 'Contact not found'), sub: t('contactDetail.notFound.sub', "This contact either doesn't exist or isn't visible to you. Return to the directory to find them.") }} />
     );
   }
 
