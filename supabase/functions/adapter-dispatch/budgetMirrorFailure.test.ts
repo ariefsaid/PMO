@@ -197,3 +197,23 @@ Deno.test('an unexpected reporter exception cannot replace the original gate rej
     });
   } finally { console.error = original; }
 });
+
+// The per-year table has no range column. A failure row that named one was refused by the database, so a failed push left no record.
+Deno.test('a failed version 15 push records its year as failed and signals no lost record', async () => {
+  const seed = twoYearPhasedSeed({
+    fiscalYears: [{ name: '2026', year_start_date: '2026-01-01', year_end_date: '2026-12-31' }],
+    lineItems: [{ id: 'li', category: 'Labor', budgeted_amount: '10.00', fiscal_year: '2026' }],
+    projectStartDate: '2026-01-01', projectEndDate: '2026-12-31',
+    grainByFiscalYear: { '2026': [{ name: 'DESK-BUDGET', docstatus: 1 }] },
+  });
+  const { routes, budgetMirrorRows } = servedRoutes(seed, 15);
+  routes.unshift({ label: 'event', method: 'POST', pathname: '/rest/v1/error_events', response: () => jsonResponse([]) });
+  const jwt = await auth.mintJwt({ sub: USER_ID });
+  await withFetchMock(routes, async ({ calls }) => {
+    const response = await handler(request(jwt));
+    assert(response.status >= 400);
+    await response.body?.cancel();
+    assertEquals(budgetMirrorRows.map((row) => [row.org_id, row.budget_version_id, row.fiscal_year, row.push_state]), [[ORG_ID, VERSION_ID, '2026', 'failed']]);
+    assertEquals(calls.filter((call) => call.url.pathname === '/rest/v1/error_events').length, 0);
+  });
+});
