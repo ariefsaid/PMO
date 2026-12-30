@@ -461,6 +461,7 @@ const VIInlineCapture: React.FC<VIInlineCaptureProps> = ({ busy, onSubmit, onCan
   const showGroupRef = groupRefIsPmoAuthored();
   const [viStatus, setViStatus] = React.useState<'Received' | 'Scheduled'>('Received');
   const [invoiceDate, setInvoiceDate] = React.useState(today);
+  const rowRef = React.useRef<HTMLDivElement>(null);
   const [refNum, setRefNum] = React.useState('');
   const [groupRef, setGroupRef] = React.useState('');
   const [amtStr, setAmtStr] = React.useState('');
@@ -539,6 +540,12 @@ const VIInlineCapture: React.FC<VIInlineCaptureProps> = ({ busy, onSubmit, onCan
       amtMask.ref.current?.focus();
       return;
     }
+    // The date field marks text it could not read; the form still holds the earlier date, which must not be recorded.
+    const dateInput = rowRef.current?.querySelector<HTMLInputElement>(`[data-testid="${VI_FIELD_TEST_IDS.date}"]`);
+    if (dateInput?.getAttribute('aria-invalid') === 'true') {
+      dateInput.focus();
+      return;
+    }
     if (saveOff || !tax) return;
     const ref = refNum.trim() || null;
     const amt = amount.amount;
@@ -567,6 +574,7 @@ const VIInlineCapture: React.FC<VIInlineCaptureProps> = ({ busy, onSubmit, onCan
   return (
     <div
       data-testid="vi-inline-capture"
+      ref={rowRef}
       className="flex flex-col gap-3"
       data-line-row="invoice"
       onKeyDown={(event) => {

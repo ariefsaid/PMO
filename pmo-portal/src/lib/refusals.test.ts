@@ -97,7 +97,7 @@ describe('refusalText', () => {
 
   it('renders configured work-order terminology and the Timesheet label in Indonesian refusals', async () => {
     const instance = i18next.createInstance();
-    await instance.init({ lng: 'id', resources: { id: { refusals: idRefusals, common: { ...idCommon, terms: { ...idCommon.terms, clientWorkOrder: 'SPK khusus' } } } }, initImmediate: false });
+    await instance.init({ lng: 'id', resources: { id: { refusals: idRefusals, common: { ...idCommon, terms: { ...idCommon.terms, clientWorkOrder: 'SPK khusus' } } } }, initAsync: false });
     const translate = instance.t.bind(instance) as TFunction;
     for (const code of ['CSR_ALLOCATION', 'CSR_WORK_ORDER', 'RSV_NOT_FOUND', 'RSV_NO_BORROW_APPROVER', 'RSV_WORK_ORDER', 'STK_WOT_EXCEEDS', 'STK_WOT_INCOMPLETE', 'STK_WOT_LOCATION', 'STK_WOT_OFF', 'STK_WOT_PROJECT', 'STK_WOT_SYSTEM']) {
       expect(refusalText(new Error(`${code}: x`), translate).headline).toContain('SPK khusus');
@@ -155,6 +155,31 @@ describe('#2745 refusals that the app once recognised by their English words', (
     const err = { code: '23514', message: 'WOS_ARCHIVE_BLOCKED: 2 task(s) of this section are not done', details: '{"tasks":"2","requests":"1"}' };
     expect(refusalText(err, tReal).detail).toBe('Tasks not done: 2. Material requests still draft or waiting: 1.');
     expect(refusalText(err, await idT()).detail).toBe('Tugas yang belum selesai: 2. Permintaan material yang masih draf atau menunggu: 1.');
+  });
+});
+
+describe('#2745 the reason inside a refused import row', () => {
+  const row = (reason: string) => ({ code: '23514', message: 'IMPORT_ROW: row 3: reworded', details: JSON.stringify({ row: '3', reason }) });
+  const idT = async () => {
+    const instance = i18next.createInstance();
+    await instance.init({ lng: 'id', resources: { id: { refusals: idRefusals, common: idCommon } } });
+    return instance.t.bind(instance) as TFunction;
+  };
+  it('reads in the language of the reader when it starts with a known code', async () => {
+    const err = row('RSP_PERSON: the responsible person must be an active member of this organisation');
+    expect(refusalText(err, tReal).headline).toBe('Row 3 was refused, so nothing was imported: Choose an active member of this organisation as the responsible person.');
+    expect(refusalText(err, await idT()).headline).toBe('Baris 3 ditolak, jadi tidak ada yang diimpor: Pilih anggota aktif organisasi ini sebagai penanggung jawab.');
+  });
+  it('keeps the second line of the reason', () => {
+    expect(refusalText(row('WO_AREA: x'), tReal).headline).toContain('That check-in area is not valid. Give a latitude');
+  });
+  it('keeps the text when it does not start with a known code', () => {
+    expect(refusalText(row('the work order and contract line must belong to the same project'), tReal).headline)
+      .toBe('Row 3 was refused, so nothing was imported: the work order and contract line must belong to the same project');
+    expect(refusalText(row('see RSP_PERSON: x'), tReal).headline).toContain('see RSP_PERSON: x');
+  });
+  it('drops the prefix of a code that has no sentence', () => {
+    expect(refusalText(row('ZZZ_NEW: something plain'), tReal).headline).toMatch(/: something plain$/);
   });
 });
 

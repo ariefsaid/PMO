@@ -7,7 +7,7 @@ const tasks = vi.hoisted(() => ({
   data: [] as { status: string; end_date: string }[],
   isPending: false, isError: false, isFetched: false, fetchStatus: 'idle', refetch: vi.fn(),
 }));
-vi.mock('@/src/hooks/useMyTasks', () => ({ useMyTasks: () => tasks }));
+vi.mock('@/src/hooks/useMyTasks', async () => { const { mockHomeTasks } = await import('@/src/test/homeTasks'); return { useHomeTasks: () => mockHomeTasks(tasks, '2026-12-16') }; });
 vi.mock('@/src/hooks/useOrgToday', () => ({ useOrgToday: () => '2026-12-16' }));
 
 const retryQueue = vi.fn();

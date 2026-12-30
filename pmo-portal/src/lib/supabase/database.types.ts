@@ -35477,10 +35477,14 @@ export type Database = {
       }
       get_stock_on_hand_page: {
         Args: {
+          p_below?: boolean
           p_include_zero?: boolean
+          p_kind?: string
           p_page?: number
           p_page_size?: number
           p_search?: string
+          p_sort?: string
+          p_sort_dir?: string
           p_tag?: string
           p_warehouse_id?: string
         }
@@ -37380,6 +37384,7 @@ export type Database = {
         }
         Returns: Json
       }
+      my_home_tasks: { Args: { p_today?: string }; Returns: Json }
       my_manpower_to_fill: {
         Args: never
         Returns: {
@@ -42246,6 +42251,26 @@ export type Database = {
       }
       task_domain_externally_owned: {
         Args: { p_project_id: string }
+        Returns: boolean
+      }
+      task_is_due_by: {
+        Args: {
+          p_day: string
+          p_end: string
+          p_status: Database["public"]["Enums"]["task_status"]
+        }
+        Returns: boolean
+      }
+      task_is_late: {
+        Args: {
+          p_end: string
+          p_status: Database["public"]["Enums"]["task_status"]
+          p_today: string
+        }
+        Returns: boolean
+      }
+      task_is_open: {
+        Args: { p_status: Database["public"]["Enums"]["task_status"] }
         Returns: boolean
       }
       task_link_record_ended: {

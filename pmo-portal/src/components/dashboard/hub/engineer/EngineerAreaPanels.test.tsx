@@ -3,6 +3,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { render, screen } from '@testing-library/react';
 import { MemoryRouter } from 'react-router';
 import type { MyTask } from '@/src/hooks/useMyTasks';
+import { answerHomeTasks } from '@/src/test/homeTasks';
 import { EngineerTasksCard } from './EngineerAreaPanels';
 
 const task = (overrides: Partial<MyTask> = {}): MyTask => ({
@@ -16,9 +17,7 @@ describe('Engineer task header findings', () => {
     render(
       <MemoryRouter>
         <EngineerTasksCard
-          overdue={[task()]}
-          dueThisWeek={[task({ id: 'today', end_date: '2026-11-14' })]}
-          undated={[]}
+          tasks={answerHomeTasks([task(), task({ id: 'today', end_date: '2026-11-14' })], '2026-11-14')}
           today="2026-11-14"
           dayError={false}
           loading={false}
@@ -42,7 +41,7 @@ describe('Engineer task header findings', () => {
 describe('Engineer tasks with nothing late or due this week', () => {
   const card = (undated: MyTask[]) => render(
     <MemoryRouter>
-      <EngineerTasksCard overdue={[]} dueThisWeek={[]} undated={undated} today="2026-11-14" dayError={false} loading={false} error={false} onRetry={vi.fn()} />
+      <EngineerTasksCard tasks={answerHomeTasks(undated, '2026-11-14')} today="2026-11-14" dayError={false} loading={false} error={false} onRetry={vi.fn()} />
     </MemoryRouter>,
   );
 

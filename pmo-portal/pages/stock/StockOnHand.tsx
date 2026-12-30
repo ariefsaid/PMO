@@ -22,11 +22,11 @@ import { ProofChaseCard } from '@/src/components/stock/ProofChaseCard';
 import { usePermission } from '@/src/auth/usePermission';
 import { useEffectiveRole } from '@/src/auth/impersonation';
 import { useRequestPurchase } from '@/src/components/stock/useRequestPurchase';
-import { useBelowReorder, useMyStockLocations, useStockOnHand, useStockOnHandPage, useStockWarehouses } from '@/src/hooks/useStock';
+import { useMyStockLocations, useStockOnHandPage, useStockWarehouses } from '@/src/hooks/useStock';
 import { useDebouncedUrlFilters } from '@/src/hooks/useDebouncedUrlFilters';
 import { useStockCurrency } from '@/src/hooks/useStockCurrency';
 import { formatBandMoney } from '@/src/lib/format';
-import { formatQuantity, formatStockValue, sumDecimal } from '@/src/lib/stockFormat';
+import { formatQuantity, formatStockValue } from '@/src/lib/stockFormat';
 import { getNumberLocale } from '@/src/lib/locale/activeLocale';
 import { parseRefusal } from '@/src/lib/refusals';
 import { searchWords } from '@/src/lib/searchWords';
@@ -46,21 +46,6 @@ import { usePageSize } from '@/src/hooks/usePageSize';
 /** The movements under More; receiving and counting have their own buttons (#3860). */
 const MORE_KINDS = ['transfer', 'issue', 'return', 'adjustment'] as const;
 const WAREHOUSE_KINDS = ['central', 'site', 'yard', 'staging', 'vendor', 'transit'] as const;
-const SITE_KINDS: readonly string[] = ['site', 'yard', 'staging'];
-
-/**
- * C18 scan order: item first, then warehouse. The read's own `order by w.code, i.code` groups by
- * warehouse, so one item's stores sit apart in the list and finding "where is this item held" takes
- * one look per warehouse. Codes compare numerically ("ITEM-9" before "ITEM-10"), then names, then ids
- * so the order is total and stable across refetches.
- */
-const compareBalanceRows = (a: StockOnHandRow, b: StockOnHandRow): number =>
-  a.itemCode.localeCompare(b.itemCode, undefined, { numeric: true }) ||
-  a.itemName.localeCompare(b.itemName) ||
-  a.warehouseCode.localeCompare(b.warehouseCode, undefined, { numeric: true }) ||
-  a.warehouseName.localeCompare(b.warehouseName) ||
-  a.itemId.localeCompare(b.itemId) ||
-  a.warehouseId.localeCompare(b.warehouseId);
 
 const StockOnHand: React.FC = () => {
   const { t } = useTranslation('stock');
@@ -89,25 +74,15 @@ const StockOnHand: React.FC = () => {
 
   const warehouses = useStockWarehouses(false);
   const mine = useMyStockLocations(true, { skipAdmin: true });
-  // The worklist always loads: its size is the one thing on this page that waits on someone.
-  const below = useBelowReorder(belowOnly);
-  // The default list is one server page with the whole filtered set's summary (2879). The below-level view merges the worklist
-  // into the balances in the browser, so it keeps reading every balance. So does the type filter: the page read takes no type (#3860).
-  const inBrowser = belowOnly || Boolean(kind);
   const [pageSize, setPageSize] = usePageSize(25);
-  const paged = useStockOnHandPage({
-    ...(warehouseId ? { warehouseId } : {}), ...(includeZero ? { includeZero: true } : {}), ...(committedSearch ? { search: committedSearch } : {}),
-    ...(tag ? { tag } : {}), page: requestedPage, pageSize,
-  }, !inBrowser);
-  const pagedData = inBrowser ? undefined : paged.data;
-  // The page read counts central balances only. Vendor and in-transit balances are not site balances, so while such a location
-  // is open (or closed ones show at zero) and the list runs past one page, the balances are read after the page to count the site ones (#3860).
-  const awayOpen = includeZero || warehouses.data?.some((w) => (w.kind === 'vendor' || w.kind === 'transit') && (!warehouseId || w.id === warehouseId));
-  const onePage = pagedData !== undefined && pagedData.total <= pagedData.rows.length;
-  const full = useStockOnHand({ ...(warehouseId ? { warehouseId } : {}), ...(includeZero || belowOnly ? { includeZero: true } : {}) },
-    inBrowser || (pagedData !== undefined && !onePage && awayOpen === true));
-  const onHand = inBrowser ? full : paged;
-  const resultsPending = !inBrowser && paged.isPlaceholderData;
+  // Every view is one server page with the summary of the whole filtered set (2879, 3179); an export asks for the same filters.
+  const filters = {
+    ...(warehouseId ? { warehouseId } : {}), ...(belowOnly ? { below: true } : includeZero ? { includeZero: true } : {}), ...(committedSearch ? { search: committedSearch } : {}),
+    ...(tag ? { tag } : {}), ...(kind ? { kind } : {}),
+  };
+  const onHand = useStockOnHandPage({ ...filters, page: requestedPage, pageSize });
+  const pagedData = onHand.data;
+  const resultsPending = onHand.isPlaceholderData;
 
   // Reservations (#2693): off until an Admin turns them on; while off nothing below renders or loads.
   const rsvOn = useReservationsEnabled();
@@ -122,49 +97,20 @@ const StockOnHand: React.FC = () => {
   const isKeeper = mine.keepsAny;
   const canMove = may('create', 'stockDocument', { record: { isKeeper, viewOnly: realRole !== effectiveRole } });
 
-  const allRows = useMemo(() => {
-    const have = new Set((full.data ?? []).map((r) => `${r.itemId}:${r.warehouseId}`));
-    const low = new Set((below.data ?? []).map((b) => `${b.itemId}:${b.warehouseId}`));
-    const all = (full.data ?? []).filter((r) => !belowOnly || low.has(`${r.itemId}:${r.warehouseId}`));
-    // A level set on a never-stocked pair is on the worklist but has no balance row: show it at 0 so the two screens agree.
-    if (belowOnly) {
-      const warehouseById = new Map((warehouses.data ?? []).map((x) => [x.id, x]));
-      for (const b of below.data ?? []) {
-        const w = warehouseById.get(b.warehouseId);
-        if (have.has(`${b.itemId}:${b.warehouseId}`) || !w || (warehouseId && warehouseId !== b.warehouseId)) continue;
-        all.push({ itemId: b.itemId, itemCode: b.itemCode, itemName: b.itemName, unitCode: b.unitCode, wholeOnly: false,
-          warehouseId: b.warehouseId, warehouseCode: b.warehouseCode, warehouseName: w.name, warehouseKind: w.kind as StockOnHandRow['warehouseKind'], qtyOnHand: b.qtyOnHand,
-          ...(b.tagName ? { tagName: b.tagName } : {}) });
-      }
-    }
-    return all;
-  }, [full.data, belowOnly, below.data, warehouses.data, warehouseId]);
-
-  const rows = useMemo(() => {
-    const q = committedSearch.toLowerCase();
-    const tagged = tag ? allRows.filter((r) => r.tagName === tag) : allRows;
-    const ofKind = kind ? tagged.filter((r) => r.warehouseKind === kind) : tagged;
-    const visible = q ? ofKind.filter((r) => `${r.itemCode} ${r.itemName} ${r.tagName ?? ''}`.toLowerCase().includes(q)) : ofKind;
-    return [...visible].sort(compareBalanceRows);
-  }, [allRows, committedSearch, tag, kind]);
-  const total = pagedData ? pagedData.total : rows.length;
-  const allTotal = pagedData ? pagedData.allTotal : allRows.length;
-  const page = pagedData ? pagedData.page : Math.min(requestedPage, Math.max(1, Math.ceil(rows.length / pageSize)));
-  const pageRows = useMemo(() => (pagedData ? pagedData.rows : rows.slice((page - 1) * pageSize, page * pageSize)), [pagedData, rows, page, pageSize]);
+  const total = pagedData?.total ?? 0;
+  const allTotal = pagedData?.allTotal ?? 0;
+  const page = pagedData?.page ?? requestedPage;
+  const pageRows = useMemo(() => pagedData?.rows ?? [], [pagedData]);
   // Free and reserved figures of the rows an export reads beyond the page on screen.
   const exportFigures = useRef<Map<string, FreeReservedRow> | null>(null);
   const figureOf = useMemo(() => (figures.data ? withUnreservedFigures(figures.data, pageRows) : new Map<string, FreeReservedRow>()), [figures.data, pageRows]);
-  const tagNames = useMemo(() => [...(pagedData ? pagedData.tags : new Set(allRows.flatMap((r) => (r.tagName ? [r.tagName] : []))))].sort((a, b) => a.localeCompare(b)), [pagedData, allRows]);
+  const tagNames = useMemo(() => [...(pagedData?.tags ?? [])].sort((a, b) => a.localeCompare(b)), [pagedData]);
   // Cost columns follow the DATA, not the role: if the server omitted them they are absent, never a fabricated 0.
-  const showCost = maySeePrices && (pagedData ? pagedData.rows : full.data ?? []).some((r) => r.valueOnHand !== undefined);
+  // A page can hold only never-stocked pairs, which have no value, so the total says it too.
+  const showCost = maySeePrices && (pagedData?.totalValue !== undefined || pageRows.some((r) => r.valueOnHand !== undefined));
 
   // The code is only said when two warehouses share a name.
-  const sharedNames = useMemo(() => {
-    if (pagedData) return new Set(pagedData.sharedNames);
-    const byName = new Map<string, Set<string>>();
-    for (const r of allRows) byName.set(r.warehouseName, (byName.get(r.warehouseName) ?? new Set()).add(r.warehouseId));
-    return new Set([...byName].filter(([, ids]) => ids.size > 1).map(([name]) => name));
-  }, [allRows, pagedData]);
+  const sharedNames = useMemo(() => new Set(pagedData?.sharedNames ?? []), [pagedData]);
 
   // Goods on their way are on hand but nobody can take them yet, so they are never shown as free (#3860).
   const freeCell = useCallback((r: StockOnHandRow) => (r.warehouseKind === 'transit'
@@ -244,12 +190,11 @@ const StockOnHand: React.FC = () => {
     }
     // Only in the below-level view: a restock request is for an item at or below its level.
     if (belowOnly && canRequest) {
-      const belowByPair = new Map((below.data ?? []).map((x) => [`${x.itemId}:${x.warehouseId}`, x]));
       cols.push({
         key: 'request', header: t('requestPurchase.column'), align: 'num',
         cell: (r) => {
-          const b = belowByPair.get(`${r.itemId}:${r.warehouseId}`);
-          return b ? <Button variant="outline" size="sm" aria-label={t('requestPurchase.rowLabel', { item: r.itemCode })} onClick={() => requestPurchase(b, maySeePrices ? r.avgCost : undefined)}>{t('requestPurchase.action')}</Button> : null;
+          const { reorderLevel, reorderQuantity = null } = r;
+          return reorderLevel !== undefined ? <Button variant="outline" size="sm" aria-label={t('requestPurchase.rowLabel', { item: r.itemCode })} onClick={() => requestPurchase({ ...r, reorderLevel, reorderQuantity }, maySeePrices ? r.avgCost : undefined)}>{t('requestPurchase.action')}</Button> : null;
         },
       });
     }
@@ -260,35 +205,31 @@ const StockOnHand: React.FC = () => {
       });
     }
     return cols;
-  }, [t, loc, currency, showCost, maySeePrices, sharedNames, belowOnly, canRequest, below.data, requestPurchase, rsvOn, figureOf, freeCell, mayReserveAt]);
+  }, [t, loc, currency, showCost, maySeePrices, sharedNames, belowOnly, canRequest, requestPurchase, rsvOn, figureOf, freeCell, mayReserveAt]);
 
   const columnVisibility = useColumnVisibility('stock-on-hand', columns);
   const retrying = lookupRecovery(onHand).retrying || lookupRecovery(warehouses).retrying
-    || mine.retryingKeepers || (belowOnly && lookupRecovery(below).retrying);
-  const lookupError = warehouses.isError || mine.isError || (belowOnly && below.isError);
+    || mine.retryingKeepers;
+  const lookupError = warehouses.isError || mine.isError;
   const awaitingRows = onHand.isPending || (resultsPending && pageRows.length === 0);
   const state: 'loading' | 'empty' | 'error' | undefined =
     onHand.isError || lookupError || retrying ? 'error' : awaitingRows ? 'loading' : total === 0 ? 'empty' : undefined;
   const resultsKnown = state === undefined || state === 'empty';
   const tooMany = parseRefusal(onHand.error)?.code === 'STK_TOO_MANY';
-  // #3546: retry only the reads that failed and are idle. Healthy, busy and disabled (off-view worklist, Admin keeper lists) reads are not contacted.
+  // #3546: retry only the reads that failed and are idle. Healthy, busy and disabled (Admin keeper lists) reads are not contacted.
   const retryFailed = () => {
     if (onHand.isError && !onHand.isFetching) void onHand.refetch();
     if (warehouses.isError && !warehouses.isFetching) void warehouses.refetch();
     if (mine.isError) mine.retryKeepers();
-    if (belowOnly && below.isError && !below.isFetching) void below.refetch();
   };
 
-  const centralCount = pagedData ? pagedData.central : rows.filter((r) => r.warehouseKind === 'central').length;
+  const centralCount = pagedData?.central ?? 0;
   // Site, yard and staging only; null while the figure is not known.
-  const siteCount = !pagedData ? rows.filter((r) => SITE_KINDS.includes(r.warehouseKind)).length
-    : onePage ? pagedData.rows.filter((r) => SITE_KINDS.includes(r.warehouseKind)).length
-      : awayOpen === false ? total - centralCount
-        : full.data ? rows.filter((r) => SITE_KINDS.includes(r.warehouseKind)).length : null;
-  const itemCount = pagedData ? pagedData.items : new Set(rows.map((r) => r.itemId)).size;
-  const whCount = pagedData ? pagedData.warehouses : new Set(rows.map((r) => r.warehouseId)).size;
+  const siteCount = pagedData?.site ?? null;
+  const itemCount = pagedData?.items ?? 0;
+  const whCount = pagedData?.warehouses ?? 0;
   // The total of the Value column over the whole filtered list; absent whenever the server left the value off.
-  const totalValue = !showCost ? null : pagedData ? (pagedData.totalValue ?? null) : sumDecimal(rows.flatMap((r) => (r.valueOnHand === undefined ? [] : [r.valueOnHand])));
+  const totalValue = showCost ? (pagedData?.totalValue ?? null) : null;
   const valueIsScoped = Boolean(tag || kind || warehouseId || includeZero || committedSearch || belowOnly);
 
   return (
@@ -339,15 +280,10 @@ const StockOnHand: React.FC = () => {
       // The file holds every balance of the current filter, not the page on screen: the other pages are read when Export is chosen, and a page that fails fails the export.
       exportImport={{ content: <ExportAllButton
         fetchRows={async () => {
-          const every = pagedData
-            ? await readEveryWindow(async (i) => {
-              const window = await repositories.stock.reports.onHandPage({
-                ...(warehouseId ? { warehouseId } : {}), ...(includeZero ? { includeZero: true } : {}), ...(committedSearch ? { search: committedSearch } : {}),
-                ...(tag ? { tag } : {}), page: i + 1, pageSize: 200,
-              });
-              return { rows: window.rows, hasMore: (i + 1) * 200 < window.total };
-            })
-            : rows;
+          const every = await readEveryWindow(async (i) => {
+            const window = await repositories.stock.reports.onHandPage({ ...filters, page: i + 1, pageSize: 200 });
+            return { rows: window.rows, hasMore: (i + 1) * 200 < window.total };
+          });
           exportFigures.current = figures.data ? withUnreservedFigures(figures.data, every) : null;
           return every;
         }}

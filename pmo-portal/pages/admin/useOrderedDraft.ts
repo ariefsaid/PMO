@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { moveItem } from '@/src/lib/moveItem';
 
 interface Options<Saved extends { id?: string }, Item extends { key: number }> {
   query: { data: readonly Saved[] | undefined; isError: boolean };
@@ -60,13 +61,7 @@ export function useOrderedDraft<Saved extends { id?: string }, Item extends { ke
       const item = create(nextKey());
       change((rows) => (rows.length >= max ? rows : [...rows, item]));
     },
-    move: (index: number, by: -1 | 1) => change((rows) => {
-      const to = index + by;
-      if (to < 0 || to >= rows.length) return rows;
-      const next = [...rows];
-      [next[index], next[to]] = [next[to], next[index]];
-      return next;
-    }),
+    move: (index: number, by: -1 | 1) => change((rows) => moveItem(rows, index, by)),
     remove: (index: number) => change((rows) => rows.filter((_, i) => i !== index)),
     /** Call after a successful save with the rows that were sent. An edit made while the save ran stays unsaved. */
     saved: (sent: Item[]) => { if (latest.current === sent) setDirty(false); },

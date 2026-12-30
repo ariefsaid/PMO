@@ -16,6 +16,7 @@ import {
   ORG_PROJECT_NUMBER_PATTERN_KEY,
 } from '@/src/hooks/useOrgProjectNumberPattern';
 import {
+  DEFAULT_PROJECT_NUMBER_PATTERN,
   previewProjectNumber,
   projectNumberPatternIssue,
   projectNumberYear,
@@ -25,8 +26,6 @@ import { classifyMutationError } from '@/src/lib/classifyMutationError';
 import { SettingsSaveContext, useSettingsSaveEntry } from '@/src/components/admin/settingsSaveContext';
 import { FieldError } from '@/src/components/blocks/form';
 import { useUnsavedChangesGuard } from '@/src/hooks/useUnsavedChangesGuard';
-
-const SYSTEM_DEFAULT = 'PRJ-{YY}-{SEQ4}';
 
 /** The token as the pattern writes it (`{SEQ4}`), so the sentence and the field use one notation. */
 const braceToken = (token?: string): string => (token ? '{' + token + '}' : '');
@@ -57,11 +56,11 @@ const OrgProjectNumberPattern: React.FC = () => {
     : null;
   const timezoneReadPending = timezoneQuery.isPending && timezoneQuery.fetchStatus === 'fetching';
   const [draft, setDraft] = useState('');
-  const [savedPattern, setSavedPattern] = useState(SYSTEM_DEFAULT);
+  const [savedPattern, setSavedPattern] = useState(DEFAULT_PROJECT_NUMBER_PATTERN);
   const savedPatternRef = useRef(savedPattern);
   savedPatternRef.current = savedPattern;
   const initializedPattern = useRef(false);
-  const current = data ?? SYSTEM_DEFAULT;
+  const current = data ?? DEFAULT_PROJECT_NUMBER_PATTERN;
   const loadFailed = isError && data === undefined;
   const validation = validateProjectNumberPattern(draft);
   // C4: the sentence explaining the pattern is a catalogue entry (administration, en + id) — it used
@@ -89,7 +88,7 @@ const OrgProjectNumberPattern: React.FC = () => {
 
   useEffect(() => {
     if (isSuccess && data !== undefined) {
-      const next = data ?? SYSTEM_DEFAULT;
+      const next = data ?? DEFAULT_PROJECT_NUMBER_PATTERN;
       if (!initializedPattern.current) {
         initializedPattern.current = true;
         setDraft(next);
@@ -110,7 +109,7 @@ const OrgProjectNumberPattern: React.FC = () => {
   const save = async () => {
     if (!validation.valid || draft === current) return;
     try {
-      await mutation.mutateAsync(draft === SYSTEM_DEFAULT ? null : draft);
+      await mutation.mutateAsync(draft === DEFAULT_PROJECT_NUMBER_PATTERN ? null : draft);
       safeTrack(() => trackJobDone('ADM-5'));
       setSavedPattern(draft);
       if (!saveContext) toast(

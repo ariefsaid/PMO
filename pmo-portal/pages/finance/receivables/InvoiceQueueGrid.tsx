@@ -273,7 +273,8 @@ export function InvoiceQueueGrid<Row>({
         return <span onClick={stop} className="flex justify-end">{rowMenu(row.original.row)}</span>;
       },
     });
-    return defs;
+    // The page hands in new callbacks each time it draws. Drawn as components, the cells would be replaced then, and an open row menu would close.
+    return defs.map((def) => ({ ...def, meta: { ...def.meta, plainCell: true } }));
   }, [columns, allIds, selected, onSelectedChange, selectLabel, openLabel, onOpen, rowName, rowId, groupToneById, nextStep, nextStepHeader, rowMenu, t, columnSizes, roomForArrow, stepWidth]);
 
   const table = useTable<DataGridFeatures, Datum<Row>>({

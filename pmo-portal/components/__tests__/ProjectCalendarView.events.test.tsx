@@ -47,7 +47,7 @@ async function renderLocalizedCalendar(locale: 'en' | 'id', props: React.Compone
     fallbackLng: 'en',
     defaultNS: 'common',
     resources: { en: { common: catalogues.en }, id: { common: catalogues.id } },
-    initImmediate: false,
+    initAsync: false,
   });
   return render(
     <I18nextProvider i18n={i18n}>

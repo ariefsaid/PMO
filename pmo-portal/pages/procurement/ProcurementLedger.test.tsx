@@ -710,7 +710,7 @@ describe('AC-SEC-234: a role that reads no bills or payments is told so, never s
     await i18n.init({
       lng: 'id', fallbackLng: 'en', defaultNS: 'common', fallbackNS: 'common',
       resources: { en: { common: enCommon, procurement: enProcurement }, id: { common: idCommon, procurement: idProcurement } },
-      interpolation: { escapeValue: false }, initImmediate: false, react: { useSuspense: false },
+      interpolation: { escapeValue: false }, initAsync: false, react: { useSuspense: false },
     });
     render(<I18nextProvider i18n={i18n}><MemoryRouter><QueryClientProvider client={new QueryClient()}><ProcurementLedger {...BASE_PROPS} canWrite={false} detail={makeDetail({ status: 'Paid' })} rows={NON_MONEY_ROWS} /></QueryClientProvider></MemoryRouter></I18nextProvider>);
     expect(screen.getByText('Invoice supplier dan pembayaran tidak ditampilkan untuk peran Anda.')).toBeInTheDocument();

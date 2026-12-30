@@ -1,4 +1,10 @@
 {
+  "accountPicker": {
+    "groupNoun": "grup akun",
+    "noConnection": "Perlu koneksi ERPNext yang aktif untuk memilih dari daftar akun.",
+    "notListed": "Tidak ada di daftar akun saat ini. Nilai ini tetap disimpan sampai Anda memilih yang lain.",
+    "search": "Cari nama atau nomor akun"
+  },
   "pickerNoun": {
     "account": "akun",
     "area": "wilayah",
@@ -162,6 +168,20 @@
     "workOrderRule": "Aturan perintah kerja berlaku",
     "workOrderDates": "Tanggal selesai harus sama dengan atau setelah tanggal mulai.",
     "purchaseRule": "Aturan pembelian berlaku",
+    "gateRequest": "Organisasi Anda mewajibkan permintaan pembelian sebelum pesanan.",
+    "gateApprovalOrder": "Organisasi Anda mewajibkan persetujuan sebelum pesanan.",
+    "gateReceipt": "Organisasi Anda mewajibkan penerimaan barang sebelum invoice supplier.",
+    "gateApprovalPayment": "Organisasi Anda mewajibkan persetujuan sebelum pembayaran.",
+    "purchaseHasJournalLines": "Pembelian yang memiliki baris jurnal tidak dapat dipindahkan ke proyek lain. Minta Finance atau Admin melepas baris itu dulu.",
+    "billingOfficerSteps": "Peran Billing Officer hanya menjalankan langkah penagihan. Minta Finance melakukan ini.",
+    "receiptAmount": "Isi jumlah di atas nol, paling banyak 2 desimal.",
+    "withheldAmount": "Isi nol atau lebih, paling banyak 2 desimal.",
+    "invoiceLine": "Setiap baris memerlukan kode barang atau deskripsi paling banyak 140 karakter, kuantitas di atas nol dengan paling banyak 3 desimal, dan tarif nol atau lebih dengan paling banyak 2 desimal.",
+    "invoiceNotReceivable": "Hanya invoice yang sudah disetujui dan belum lunas yang dapat menerima pembayaran.",
+    "vatRateMissing": "Catat tarif PPN bersama nilai kontrak proyek, lalu buat invoice.",
+    "notPmoNative": "Lakukan ini di ERP.",
+    "nativeDraftsOpen": "Setujui atau batalkan invoice itu sebelum ERP mengambil alih invoice klien.",
+    "staleDetail": "Data ini berubah sejak Anda membukanya, jadi tidak ada yang tersimpan. Muat ulang lalu coba lagi.",
     "rejectionComment": "Tambahkan komentar penolakan",
     "rejectionCommentDetail": "Beri tahu pemohon mengapa pembelian ini ditolak, lalu coba lagi.",
     "recordPurchaseOrder": "Catat purchase order sebagai gantinya",

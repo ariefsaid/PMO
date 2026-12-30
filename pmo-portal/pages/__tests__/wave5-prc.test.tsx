@@ -88,9 +88,11 @@ vi.mock('@/src/auth/useAuth', () => ({
     role: 'Project Manager',
   }),
 }));
-vi.mock('@/src/hooks/useMyTasks', () => ({
-  useMyTasks: () => ({ data: [], isPending: false, isError: false, refetch: vi.fn() }),
-}));
+vi.mock('@/src/hooks/useMyTasks', async () => {
+  const { mockHomeTasks } = await import('@/src/test/homeTasks');
+  const query = () => ({ data: [], isPending: false, isError: false, refetch: vi.fn() });
+  return { useMyTasks: query, useHomeTasks: () => mockHomeTasks(query(), '2026-06-03') };
+});
 vi.mock('@/src/hooks/useFxOrgDay', () => ({
   useFxOrgDay: () => ({ day: '2026-06-03', isPending: false, isError: false, retry: vi.fn() }),
 }));

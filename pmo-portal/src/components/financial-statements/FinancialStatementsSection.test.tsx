@@ -73,7 +73,7 @@ function LocaleProvider({ locale, children }: PropsWithChildren<{ locale: Locale
       defaultNS: 'common',
       ns: ['common'],
       resources: localeResources,
-      initImmediate: false,
+      initAsync: false,
       interpolation: { escapeValue: false },
     });
     return created;

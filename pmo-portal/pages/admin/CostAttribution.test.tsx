@@ -20,6 +20,11 @@ const h = vi.hoisted(() => ({
   projectOptions: undefined as { enabled?: boolean } | undefined,
 }));
 vi.mock('@/src/auth/usePermission', () => ({ usePermission: () => () => h.canManage }));
+vi.mock('@/src/hooks/useErpnextBinding', () => ({ useErpnextBinding: () => ({ data: { status: 'active' }, isPending: false, isError: false, refetch: vi.fn() }) }));
+vi.mock('@/src/hooks/useAccountCatalogue', () => ({ useAccountCatalogue: () => ({
+  data: { source: 'mirror', accounts: [{ account: 'Salary - RIS', accountName: 'Salary', accountNumber: null, parentAccount: null, rootType: 'Expense', isGroup: false, disabled: false }] },
+  isPending: false, isError: false, isFetching: false, refetch: vi.fn(),
+}) }));
 vi.mock('@/src/hooks/useOrgCurrency', () => ({ useOrgCurrency: () => 'IDR' }));
 vi.mock('@/src/hooks/useFkOptions', () => ({
   useProjectOptions: (options?: { enabled?: boolean }) => (h.projectOptions = options, {
@@ -69,7 +74,8 @@ async function fillNewRule() {
   await userEvent.click(screen.getByRole('button', { name: 'Add rule' }));
   const dialog = await screen.findByRole('dialog');
   await userEvent.type(within(dialog).getByLabelText(/Rule name/), 'Overhead to Alpha');
-  await userEvent.type(within(dialog).getByLabelText(/^ERP account/), 'Salary - RIS');
+  await userEvent.click(within(dialog).getByRole('combobox', { name: /^ERP account/ }));
+  await userEvent.click(await screen.findByRole('option', { name: /Salary - RIS/ }));
   await userEvent.type(within(dialog).getByLabelText(/Applies from/), '2025-01-01');
   await pickProject('Project', 'Alpha Plant');
   return dialog;
@@ -141,12 +147,13 @@ describe('AC-CAT-014 Cost attribution screen', () => {
     expect(screen.queryByRole('button', { name: /^End / })).toBeNull();
   });
 
-  it('#2092 AC1: the rule form drops spellcheck on the account, cost centre and party codes, not on the party type', async () => {
+  it('#2092 AC1: the rule form drops spellcheck on the cost centre and party codes, not on the party type; the account is chosen, not typed (#3574)', async () => {
     renderScreen();
     await screen.findByText('Engineer payroll');
     await userEvent.click(screen.getByRole('button', { name: 'Add rule' }));
     const dialog = await screen.findByRole('dialog');
-    for (const label of [/^ERP account/, /Cost centre/, /^Party$/]) {
+    expect(within(dialog).getByRole('combobox', { name: /^ERP account/ })).toBeInTheDocument();
+    for (const label of [/Cost centre/, /^Party$/]) {
       expect(within(dialog).getByLabelText(label)).toHaveAttribute('spellcheck', 'false');
     }
     expect(within(dialog).getByLabelText(/Party type/)).not.toHaveAttribute('spellcheck', 'false');

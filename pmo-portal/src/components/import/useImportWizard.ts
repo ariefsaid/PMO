@@ -124,6 +124,8 @@ export function useImportWizard<Input>(descriptor: ImportDescriptor<Input>): Use
   const [mappingSkipped, setMappingSkipped] = useState(false);
   const [fileName, setFileName] = useState<string | null>(null);
   const { t } = useTranslation('import');
+  // Loads the catalogue, so the first refused row already reads in the person's language (#2745).
+  useTranslation('refusals');
   // The file's first sheet as read (child rows not yet folded in) and its second sheet, so the number reading
   // can change both before the fold: preview and commit then read one number.
   const [fileSheet, setFileSheet] = useState<ParsedSheet | null>(null);

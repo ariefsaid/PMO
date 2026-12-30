@@ -6,7 +6,7 @@ import { isLightAccount } from '@/src/auth/lightAccount';
 import { sessionTokenMatchesUser } from './earlyRouteRead';
 import { createSessionReadClient } from './supabase/client';
 import { dashboardKey, homeNeedsKey } from './homeQueryKeys';
-import { myTasksKey } from './myTasksKey';
+import { homeTasksKey } from './myTasksKey';
 import { timesheetWindowFloor, timesheetsKey } from './timesheetWindow';
 import { MONEY_STALE_TIME } from './queryPolicies';
 
@@ -40,10 +40,10 @@ export function InitialHomeRead() {
         && current.session.user.user_metadata?.invite_pending !== true;
     };
     if (kind === 'engineer') void client.prefetchQuery({
-      queryKey: myTasksKey(orgId, userId), retry: false,
+      queryKey: homeTasksKey(orgId, userId), retry: false,
       queryFn: async () => {
         if (!isCurrent()) throw new Error('Session changed');
-        const tasks = await import('./repositories/tasks').then(({ sessionTaskReads }) => sessionTaskReads.listByAssignee(createSessionReadClient(token), userId));
+        const tasks = await import('./repositories/tasks').then(({ sessionTaskReads }) => sessionTaskReads.myHome(createSessionReadClient(token)));
         if (!isCurrent()) throw new Error('Session changed');
         return tasks;
       },

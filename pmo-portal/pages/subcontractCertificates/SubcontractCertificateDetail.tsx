@@ -29,6 +29,7 @@ import { formatCurrencyCents, formatDay, formatMonthYearShort, parseTypedMoneyAt
 import { waitingRoleLabel } from '@/src/lib/approvals/waitingFor';
 import type { CertificateView, ExcludedSource, MeasuredDay } from '@/src/lib/db/subcontractCertificates';
 import { BACKCHARGE_REASON_DEFAULT, REASON_CODES, STATUS_DEFAULT, STATUS_VARIANT } from './certificateUi';
+import { parseRefusal } from '@/src/lib/refusals';
 import { useCertificateErrorText } from './useCertificateErrorText';
 
 import { DataTable, type Column } from '@/src/components/templates/table';
@@ -101,6 +102,8 @@ const CertificateRecord: React.FC<{ view: CertificateView; backLabel: string; on
     ? { holder: approvers, next: t('subcontractCertificates:holder.nextDecide', 'approve it or return it.'), whoCanAct: mayApprove || mayReturn ? null : approvers }
     : c.status === 'billed' || c.status === 'cancelled' ? {} : null;
 
+  // #2745: the certificate keeps the words of the refusal, not its details. A known code is translated; the rest stays as stored.
+  const refusedBill = (message: string, code?: string) => (parseRefusal({ message }) || code === 'SC001' ? errorText({ message, code }) : message);
   const run = async (work: () => Promise<unknown>, success: string) => {
     try { await work(); toast(success, vendor, 'success'); setDialogError(null); return true; } catch (err) {
       const text = errorText(err);
@@ -112,7 +115,7 @@ const CertificateRecord: React.FC<{ view: CertificateView; backLabel: string; on
   const bill = async (date: string, reference: string) => {
     try {
       const result = await m.bill.mutateAsync({ certificateId: c.id, invoiceDate: date, referenceNumber: reference || null });
-      if (result.status === 'refused') { setDialogError(result.message ?? t('subcontractCertificates:errors.other', 'Not saved')); return false; }
+      if (result.status === 'refused') { setDialogError(result.message ? refusedBill(result.message, result.code) : t('subcontractCertificates:errors.other', 'Not saved')); return false; }
       toast(t('subcontractCertificates:toast.billed', 'Bill created'), vendor, 'success');
       return true;
     } catch (err) { setDialogError(errorText(err)); return false; }
@@ -234,7 +237,7 @@ const CertificateRecord: React.FC<{ view: CertificateView; backLabel: string; on
         {sameApprover && <p role="status">{t('subcontractCertificates:errors.needsDifferentApprover', 'A certificate needs a different approver than the person who prepared and submitted it.')}</p>}
       </RecordHeader>}
       >
-      {c.bill_refusal && <ErrBanner title={t('subcontractCertificates:billRefused', 'The bill was refused')} sub={c.bill_refusal} />}
+      {c.bill_refusal && <ErrBanner title={t('subcontractCertificates:billRefused', 'The bill was refused')} sub={refusedBill(c.bill_refusal)} />}
       <RecordStack>
         <RecordSection flush={d.lines.length > 0} title={t('subcontractCertificates:section.lines', 'Measured work at the agreed rates')}>
           {d.lines.length === 0

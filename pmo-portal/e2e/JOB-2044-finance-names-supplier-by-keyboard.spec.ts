@@ -82,7 +82,7 @@ test('JOB-2044 Finance reads a notice, names the missing supplier and mentions a
       const box = drawer.getByRole('textbox', { name: 'Add a comment' });
       await box.focus();
       await page.keyboard.type(`${run} @${colleague.full_name.split(' ')[0]}`);
-      const option = page.getByRole('listbox', { name: 'Mention a colleague' }).getByRole('option', { name: colleague.full_name });
+      const option = page.getByRole('listbox', { name: 'Mention a colleague' }).getByRole('option', { name: colleague.full_name, exact: true });
       await expect(option).toBeVisible({ timeout: 20_000 });
       await page.keyboard.press('ArrowDown');
       await page.keyboard.press('Enter');

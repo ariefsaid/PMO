@@ -16,8 +16,7 @@ import { Button } from '@/src/components/blocks/ActionButton';
 import { Icon } from '@/src/components/blocks/Icon';
 import { useToast } from '@/src/components/blocks/Toast';
 import { StatusPill } from '@/src/components/blocks/StatusPill';
-import { ListState } from '@/src/components/blocks/ListState';
-import { BackBar } from '@/src/components/shell';
+import { RecordPageState } from '@/src/components/templates/RecordPageState';
 import { VendorTaxDefaultsCard } from './company/VendorTaxDefaultsCard';
 import { SupplyRiskCard } from './company/SupplyRiskCard';
 import { CompanyFormModal } from './company/CompanyFormModal';
@@ -157,51 +156,13 @@ const CompanyDetail: React.FC = () => {
     );
   }
 
-  // ── Loading ───────────────────────────────────────────────────────────────
-  if (query.isPending) {
-    return (
-      <>
-        <BackBar label={t('companyDetail.backToCompanies', 'Companies')} phoneOnly onBack={goBack} />
-        <div data-testid="company-loading">
-          <ListState variant="loading" shape="detail" rows={5} />
-        </div>
-      </>
-    );
-  }
-
-  // ── Error (a genuine transient failure — offer Retry) ─────────────────────
-  if (query.isError) {
-    return (
-      <>
-        <BackBar label={t('companyDetail.backToCompanies', 'Companies')} phoneOnly onBack={goBack} />
-        <ListState
-          variant="error"
-          title={t('companyDetail.error.title', 'Company could not be loaded.')}
-          sub={t('companyDetail.error.sub', 'Something went wrong fetching this company.')}
-          onRetry={() => query.refetch()}
-        />
-      </>
-    );
-  }
-
-  // ── Not found / no access — a calm empty state (RLS scoped it out, or a bad id) ──
+  // Loading, a failed read, or a record that is absent or not visible to this person.
   const company = query.data;
-  if (!company) {
+  if (query.isPending || query.isError || !company) {
     return (
-      <>
-        <BackBar label={t('companyDetail.backToCompanies', 'Companies')} phoneOnly onBack={goBack} />
-        <div data-testid="company-not-found">
-          <ListState
-            variant="empty"
-            icon="folder"
-            title={t('companyDetail.notFound.title', 'Company not found')}
-            sub={t(
-              'companyDetail.notFound.sub',
-              "This company either doesn't exist or isn't visible to you. Return to the directory to find it.",
-            )}
-          />
-        </div>
-      </>
+      <RecordPageState read={query} backLabel={t('companyDetail.backToCompanies', 'Companies')} onBack={goBack} testId="company"
+        error={{ title: t('companyDetail.error.title', 'Company could not be loaded.'), sub: t('companyDetail.error.sub', 'Something went wrong fetching this company.') }}
+        notFound={{ icon: 'folder', title: t('companyDetail.notFound.title', 'Company not found'), sub: t('companyDetail.notFound.sub', "This company either doesn't exist or isn't visible to you. Return to the directory to find it.") }} />
     );
   }
 

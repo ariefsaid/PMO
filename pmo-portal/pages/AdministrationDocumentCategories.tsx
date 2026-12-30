@@ -1,5 +1,6 @@
 import { useStaleSaveLine } from '@/src/components/blocks/form/staleSave';
 import { isStaleRefusal } from '@/src/lib/staleRefusal';
+import { moveItem } from '@/src/lib/moveItem';
 import { AdministrationActions } from '@/src/components/admin/AdministrationActions';
 import { SettingsSaveContext, useSettingsSaveBusy, useSettingsSaveEntry } from '@/src/components/admin/settingsSaveContext';
 import { SettingsChangedMark } from '@/src/components/admin/SettingsChangedMark';
@@ -555,11 +556,9 @@ const AdministrationDocumentCategories: React.FC = () => {
 
   const move = (id: string, delta: -1 | 1) => {
     if (!canManageRef.current) return;
-    const ids = live.map((c) => c.id);
-    const from = ids.indexOf(id);
-    const to = from + delta;
-    if (from < 0 || to < 0 || to >= ids.length) return;
-    [ids[from], ids[to]] = [ids[to], ids[from]];
+    const before = live.map((c) => c.id);
+    const ids = moveItem(before, before.indexOf(id), delta);
+    if (ids === before) return;
     if (administrationSave) {
       setReorderError(null);
       setStagedOrder(sameOrder(ids, savedLiveIds) ? null : ids);

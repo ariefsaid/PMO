@@ -11,13 +11,14 @@ const h = vi.hoisted(() => ({
   timing: 'may_follow' as string, role: 'Admin' as string, keepers: [] as { user_id: string; warehouse_id: string }[],
   rows: undefined as ProofStatusRow[] | undefined, proofEnabled: [] as boolean[],
   read: null as null | Record<string, unknown>,
+  proofRead: null as null | Record<string, unknown>,
 }));
 vi.mock('@/src/auth/useAuth', () => ({ useAuth: () => ({ currentUser: { id: 'me', org_id: 'org-1' } }) }));
 vi.mock('@/src/auth/impersonation', () => ({ useEffectiveRole: () => ({ realRole: h.role, effectiveRole: h.role }) }));
 vi.mock('@/src/hooks/useStock', () => ({ useMyStockLocations: () => ((rows: { user_id: string; warehouse_id: string }[], me: string) => { const ids = new Set(rows.filter((k) => k.user_id === me).map((k) => k.warehouse_id)); return { ids, keeps: (id?: string | null) => !!id && ids.has(id), keepsAny: ids.size > 0, isError: false, isPending: false, refetch: () => undefined }; })(h.keepers, 'me') }));
 vi.mock('@/src/hooks/useStockTransfers', () => ({
   useTransferSettings: () => h.read ?? ({ data: { mode: 'one_step', proofTiming: h.timing } }),
-  useProofStatus: (_s: string, enabled: boolean) => { h.proofEnabled.push(enabled); return { data: enabled ? h.rows : undefined, dataUpdatedAt: Date.UTC(2026, 10, 21, 9, 14) }; },
+  useProofStatus: (_s: string, enabled: boolean) => { h.proofEnabled.push(enabled); return enabled && h.proofRead ? h.proofRead : { data: enabled ? h.rows : undefined, dataUpdatedAt: Date.UTC(2026, 10, 21, 9, 14) }; },
 }));
 
 import { ProofChaseCard } from './ProofChaseCard';
@@ -31,7 +32,7 @@ const row = (n: number, over: Partial<ProofStatusRow> = {}): ProofStatusRow => (
 const renderCard = () => render(<MemoryRouter><ProofChaseCard /></MemoryRouter>);
 
 beforeAll(() => { i18next.addResourceBundle('en', 'stock', stockEn, true, true); i18next.addResourceBundle('id', 'stock', stockId, true, true); });
-beforeEach(() => { h.timing = 'may_follow'; h.role = 'Admin'; h.keepers = []; h.rows = [row(3), row(1)]; h.proofEnabled = []; h.read = null; });
+beforeEach(() => { h.timing = 'may_follow'; h.role = 'Admin'; h.keepers = []; h.rows = [row(3), row(1)]; h.proofEnabled = []; h.read = null; h.proofRead = null; });
 
 describe('ProofChaseCard (#2689)', () => {
   it('AC-MAP-001 a keeper sees only movements at a location they keep, oldest first', () => {
@@ -68,6 +69,14 @@ describe('ProofChaseCard (#2689)', () => {
     h.read = { data: undefined, isPending: true, isError: false, isFetching: true, refetch: vi.fn() };
     renderCard();
     expect(screen.getByTestId('liststate-loading')).toBeInTheDocument();
+  });
+  it('a failed read of the proof status names what failed, and Retry reads only that', async () => {
+    const refetch = vi.fn();
+    h.proofRead = { data: undefined, isPending: false, isError: true, isFetching: false, refetch };
+    renderCard();
+    expect(screen.getByText('Movements waiting for proof could not be loaded.')).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Retry' }));
+    expect(refetch).toHaveBeenCalledOnce();
   });
   it('#3546 a person who cannot attach proof sees no failure of the transfer setting', () => {
     h.role = 'Project Manager';

@@ -67,7 +67,7 @@ function createI18n(lng: 'en' | 'id') {
     fallbackLng: 'en',
     defaultNS: 'workOrderPva',
     ns: ['workOrderPva', 'workOrders'],
-    initImmediate: false,
+    initAsync: false,
     interpolation: { escapeValue: false },
     resources: {
       id: { workOrderPva: idPva, workOrders: idWo },

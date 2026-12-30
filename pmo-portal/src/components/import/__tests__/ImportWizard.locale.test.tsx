@@ -46,7 +46,7 @@ function renderWizard(lng: 'en' | 'id') {
       id: { import: catalogue('id', 'import') },
       en: { import: catalogue('en', 'import') },
     },
-    initImmediate: false, // synchronous init — no async gap before the first render
+    initAsync: false, // synchronous init — no async gap before the first render
     interpolation: { escapeValue: false },
   });
   const descriptor = makeContractLineImportDescriptor('p1', i18n.t.bind(i18n), 'USD');

@@ -6,7 +6,8 @@ import { Combobox, SelectField, TextArea, TextField } from '@/src/components/blo
 import { Button } from '@/src/components/blocks/ActionButton';
 import { Icon } from '@/src/components/blocks/Icon';
 import { useToast } from '@/src/components/blocks/Toast';
-import { useSaveJournalDraft, useSubmitJournal } from '@/src/hooks/useJournals';
+import { LedgerAccountPicker } from '@/src/components/accounting/LedgerAccountPicker';
+import { useJournalLedgerSetup, useSaveJournalDraft, useSubmitJournal } from '@/src/hooks/useJournals';
 import { useProjectPickerOptions } from '@/src/hooks/useProjects';
 import { useStaleSaveError } from '@/src/components/blocks/form/staleSave';
 import { repositories } from '@/src/lib/repositories';
@@ -51,6 +52,8 @@ export const JournalFormModal: React.FC<JournalFormModalProps> = ({ draft, curre
   const { toast } = useToast();
   const save = useSaveJournalDraft();
   const submit = useSubmitJournal();
+  // The account list holds ERPNext accounts only: a journal for another ledger, or for none yet, keeps the typed account.
+  const picksAccount = useJournalLedgerSetup().data?.tier === 'erpnext';
   const { data: projects, isPending: projectsPending, isError: projectsError } = useProjectPickerOptions();
   const [draftId, setDraftId] = useState<string | null>(draft?.entry.id ?? null);
   const [submitError, setSubmitError] = useState<SubmitError | null>(null);
@@ -144,7 +147,9 @@ export const JournalFormModal: React.FC<JournalFormModalProps> = ({ draft, curre
             <fieldset key={line.uid} aria-label={t('journals:form.lineN', 'Line {{n}}', { n })}
               className={`m-0 min-w-0 border-0 border-t p-0 pt-4 ${invalid.has(line) ? 'border-destructive' : 'border-border'}`}>
               <div className="grid grid-cols-1 gap-2 sm:grid-cols-[2fr_1fr_1fr]">
-                <TextField label={t('journals:form.account', 'Account')} value={line.account} onChange={(v) => setLine(index, { account: v })} />
+                {picksAccount
+                  ? <LedgerAccountPicker module="journals" kind="account" acceptsNumber label={t('journals:form.account', 'Account')} value={line.account} onChange={(v) => setLine(index, { account: v })} />
+                  : <TextField label={t('journals:form.account', 'Account')} value={line.account} onChange={(v) => setLine(index, { account: v })} />}
                 <TextField label={t('journals:form.debitIn', 'Debit ({{currency}})', { currency })} inputMode="decimal" value={line.debit} onChange={(v) => setLine(index, { debit: v })} />
                 <TextField label={t('journals:form.creditIn', 'Credit ({{currency}})', { currency })} inputMode="decimal" value={line.credit} onChange={(v) => setLine(index, { credit: v })} />
               </div>

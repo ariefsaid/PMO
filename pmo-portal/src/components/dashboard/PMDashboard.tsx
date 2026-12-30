@@ -149,6 +149,7 @@ export const PMDashboard: React.FC = () => {
         const [key, queryOrgId, recordId] = query.queryKey;
         if (queryOrgId !== orgId) return false;
         if (key === 'fx-context' || key === 'fx-org-day') return true;
+        if (key === 'my-tasks') return recordId === userId;
         return typeof recordId === 'string' && key === 'tasks' && assignedProjectIds.has(recordId);
       },
     });
@@ -205,6 +206,8 @@ export const PMDashboard: React.FC = () => {
   if (approvalsCell.failed) {
     waitRows.unshift({ id: 'approvals', count: '', label: t('home.approvalsFailedLabel', 'Approvals waiting for you'), href: '/approvals', tone: 'warn', failed: true, retrying: approvalsCell.retrying });
   }
+  // The rows are ordered by their late tasks, so they are drawn once, when both reads are here.
+  const rowsHold = useHeldFailure(projectsQuery.isError, projectsQuery.isPending || Boolean(needs.pmTasksPending && !projectsQuery.isError), { fetching: projectsQuery.fetchStatus !== 'idle' });
   const projectsHold = useHeldFailure(projectsQuery.isError, projectsQuery.isPending, { fetching: projectsQuery.fetchStatus !== 'idle' });
   const projectsError = projectsHold.failed;
   const projectsPending = projectsHold.pending;
@@ -225,7 +228,7 @@ export const PMDashboard: React.FC = () => {
     <ProjectRows
       title={t('home.myProjects', 'My projects')}
       rows={rows}
-      pending={projectsPending}
+      pending={rowsHold.pending}
       error={projectsError}
       retrying={projectsHold.retrying}
       holdClass="min-h-[378px] max-[899px]:min-h-[706px]"

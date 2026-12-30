@@ -190,7 +190,7 @@ describe('DailyTargetView (#2672)', () => {
   it('AC-WDT-013 renders Bahasa Indonesia strings', () => {
     setActiveLocale({ locale: 'id', numberLocale: 'id-ID', timezone: 'UTC' });
     const i18n = createInstance();
-    void i18n.init({ lng: 'id', fallbackLng: 'en', defaultNS: 'workOrderRevenuePlan', ns: ['workOrderRevenuePlan'], initImmediate: false, interpolation: { escapeValue: false },
+    void i18n.init({ lng: 'id', fallbackLng: 'en', defaultNS: 'workOrderRevenuePlan', ns: ['workOrderRevenuePlan'], initAsync: false, interpolation: { escapeValue: false },
       resources: { id: { workOrderRevenuePlan: idRp }, en: { workOrderRevenuePlan: enRp } }, react: { useSuspense: false } });
     state.query = ok(target());
     render(<I18nextProvider i18n={i18n}><DailyTargetView workOrderId="w" /></I18nextProvider>);

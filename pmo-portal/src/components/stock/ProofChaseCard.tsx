@@ -31,6 +31,7 @@ export const ProofChaseCard: React.FC = () => {
   const canAttach = isAdmin || mine.keepsAny;
   const proof = useProofStatus('outstanding', mayFollow && canAttach);
   if (canAttach && settings.data === undefined) return <ReadState quiet query={settings} errorTitle={t('transferSettings.loadError')} loading={{ rows: 1 }}>{() => null}</ReadState>;
+  if (mayFollow && canAttach && proof.isError && !proof.data) return <ReadState quiet query={proof} errorTitle={t('proof.chase.loadError')} loading={{ rows: 1 }}>{() => null}</ReadState>;
   if (!mayFollow || !canAttach || !proof.data) return null;
   const rows = proof.data
     .filter((r) => r.proofStatus === 'outstanding' && (isAdmin || mine.keeps(r.fromWarehouseId) || mine.keeps(r.toWarehouseId)))

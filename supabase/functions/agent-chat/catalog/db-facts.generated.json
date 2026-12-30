@@ -49222,14 +49222,18 @@
     {
       "schema": "public",
       "name": "get_stock_on_hand_page",
-      "arguments": "p_warehouse_id uuid DEFAULT NULL::uuid, p_include_zero boolean DEFAULT false, p_search text DEFAULT NULL::text, p_tag text DEFAULT NULL::text, p_page integer DEFAULT 1, p_page_size integer DEFAULT 25",
+      "arguments": "p_warehouse_id uuid DEFAULT NULL::uuid, p_include_zero boolean DEFAULT false, p_search text DEFAULT NULL::text, p_tag text DEFAULT NULL::text, p_page integer DEFAULT 1, p_page_size integer DEFAULT 25, p_kind text DEFAULT NULL::text, p_below boolean DEFAULT false, p_sort text DEFAULT NULL::text, p_sort_dir text DEFAULT NULL::text",
       "argumentNames": [
         "p_warehouse_id",
         "p_include_zero",
         "p_search",
         "p_tag",
         "p_page",
-        "p_page_size"
+        "p_page_size",
+        "p_kind",
+        "p_below",
+        "p_sort",
+        "p_sort_dir"
       ],
       "execute": true
     },
@@ -53467,6 +53471,15 @@
       "argumentNames": [
         "p_home_role",
         "p_waits_only"
+      ],
+      "execute": true
+    },
+    {
+      "schema": "public",
+      "name": "my_home_tasks",
+      "arguments": "p_today date DEFAULT NULL::date",
+      "argumentNames": [
+        "p_today"
       ],
       "execute": true
     },
@@ -62809,6 +62822,37 @@
       "arguments": "p_project_id uuid",
       "argumentNames": [
         "p_project_id"
+      ],
+      "execute": true
+    },
+    {
+      "schema": "public",
+      "name": "task_is_due_by",
+      "arguments": "p_status task_status, p_end date, p_day date",
+      "argumentNames": [
+        "p_status",
+        "p_end",
+        "p_day"
+      ],
+      "execute": true
+    },
+    {
+      "schema": "public",
+      "name": "task_is_late",
+      "arguments": "p_status task_status, p_end date, p_today date",
+      "argumentNames": [
+        "p_status",
+        "p_end",
+        "p_today"
+      ],
+      "execute": true
+    },
+    {
+      "schema": "public",
+      "name": "task_is_open",
+      "arguments": "p_status task_status",
+      "argumentNames": [
+        "p_status"
       ],
       "execute": true
     },

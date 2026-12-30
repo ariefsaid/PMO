@@ -11,9 +11,14 @@ export function useReservationSettings() {
   return useQuery({ queryKey: ['stock-reservation-settings', orgId], queryFn: () => repo.settings(), enabled: Boolean(orgId), staleTime: 60_000, retry: false });
 }
 export function useReservationsEnabled(): boolean {
+  return useReservationsRead().on;
+}
+/** The setting's own read beside the answer: `applies` is false where the module is off or an ERP owns the stock, so no part waits on a read it would not use. */
+export function useReservationsRead() {
   const moduleOn = useModuleOn('moduleStock');
   const erpOwnsStock = useStockOwnedByErp();
-  return useReservationSettings().data?.enabled === true && moduleOn && !erpOwnsStock;
+  const settings = useReservationSettings();
+  return { settings, applies: moduleOn && !erpOwnsStock, on: settings.data?.enabled === true && moduleOn && !erpOwnsStock };
 }
 /** Free and reserved for the item-and-location pairs that hold a reservation (every other pair is all free: `withUnreservedFigures`); fetched only while reservations are on. */
 export function useFreeReserved(enabled: boolean, warehouseId?: string) {

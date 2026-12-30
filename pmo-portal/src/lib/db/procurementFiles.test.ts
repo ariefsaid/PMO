@@ -460,3 +460,42 @@ describe('#541 archiveProcurementFile rejects a using-denied 0-row no-op — eve
     );
   });
 });
+
+// #2989: the list and the upload record pick the table and the parent column of each phase.
+describe('#2989 every phase reads and records its own file table', () => {
+  const PHASES: Array<[ProcPhase, string, string]> = [
+    ['quotation', 'procurement_quotation_files', 'quotation_id'],
+    ['receipt', 'procurement_receipt_files', 'receipt_id'],
+    ['invoice', 'procurement_invoice_files', 'invoice_id'],
+    ['purchase_request', 'purchase_request_files', 'purchase_request_id'],
+    ['rfq', 'rfq_files', 'rfq_id'],
+    ['purchase_order', 'purchase_order_files', 'purchase_order_id'],
+    ['payment', 'payment_files', 'payment_id'],
+  ];
+
+  it.each(PHASES)('%s lists the files of its parent, newest first, without the archived ones', async (phase, table, column) => {
+    h.result.value = { data: [{ id: 'f1', org_id: 'o1', [column]: 'p1', file_path: 'p', created_at: 't' }], error: null };
+    const rows = await listProcurementFiles(phase, 'p1');
+    expect(h.calls.from).toEqual([table]);
+    expect(h.calls.select).toEqual(['*']);
+    expect(h.calls.eq).toEqual([[column, 'p1']]);
+    expect(h.calls.is).toEqual([['archived_at', null]]);
+    expect(h.calls.order).toEqual([['created_at', { ascending: false }]]);
+    expect(rows.map((r) => [r.id, r.parent_id])).toEqual([['f1', 'p1']]);
+  });
+
+  it.each(PHASES)('%s records an upload under its parent and never sends org_id', async (phase, table, column) => {
+    h.result.value = { data: { id: 'f1', [column]: 'p1', file_path: 'path', created_at: 't' }, error: null };
+    const row = await confirmUpload(phase, 'p1', 'path', '  ', 'u1');
+    expect(h.calls.from).toEqual([table]);
+    expect(h.calls.insert).toStrictEqual([{ [column]: 'p1', file_path: 'path', title: null, uploaded_by_id: 'u1' }]);
+    expect(h.calls.single).toBe(1);
+    expect(row).toMatchObject({ id: 'f1', parent_id: 'p1' });
+  });
+
+  it.each(PHASES)('%s keeps the code of a refused read and a refused upload record', async (phase) => {
+    h.result.value = { data: null, error: { message: 'denied', code: '42501' } };
+    await expect(listProcurementFiles(phase, 'p1')).rejects.toMatchObject({ code: '42501' });
+    await expect(confirmUpload(phase, 'p1', 'path', null, null)).rejects.toMatchObject({ code: '42501' });
+  });
+});

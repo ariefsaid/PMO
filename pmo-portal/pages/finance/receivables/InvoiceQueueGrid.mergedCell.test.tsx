@@ -66,4 +66,23 @@ describe('receivables queue: the invoice code has its own column', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Open DEMO-SI-240-0001' }));
     expect(onOpen).toHaveBeenCalledWith(rows[0]);
   });
+
+  it('keeps an open row menu open when the page draws again with new callbacks', () => {
+    const page = () => <InvoiceQueueGrid<Row>
+      columns={[{ key: 'client', header: 'Client', cell: (row) => row.name }]}
+      groups={[{ key: 'all', label: '', tone: 'grey', rows }]}
+      rowId={(row) => row.id} rowName={(row) => row.name} onOpen={() => {}} openLabel={(row) => `Open ${row.code}`}
+      selected={new Set()} onSelectedChange={() => {}} selectLabel={(row) => row.name}
+      nextStep={() => ({ label: 'Review', onClick: () => {} })} nextStepHeader="Next step"
+      rowMenu={() => <details><summary>Menu of this row</summary>Assign project</details>} onSortChange={() => {}}
+    />;
+    const { rerender } = render(page());
+    const menu = screen.getByText('Menu of this row').closest('details')!;
+    menu.open = true;
+    const step = screen.getByRole('button', { name: /^Review/ });
+    rerender(page());
+    expect(screen.getByText('Menu of this row').closest('details')).toBe(menu);
+    expect(menu.open).toBe(true);
+    expect(screen.getByRole('button', { name: /^Review/ })).toBe(step);
+  });
 });

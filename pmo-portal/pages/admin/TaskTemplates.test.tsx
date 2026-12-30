@@ -94,6 +94,18 @@ describe('Administration › Task templates (#3194)', () => {
     expect(within(dialog).queryByRole('combobox', { name: 'Create the tasks' })).toBeNull();
   });
 
+  it('saves the tasks in the order they were moved to (#2989)', async () => {
+    const dialog = await openNew();
+    await userEvent.type(within(dialog).getByRole('textbox', { name: /^Name/ }), 'Mobilisation');
+    await addTasks(dialog, ['Mobilise', 'Permit', 'Coat']);
+    expect(within(dialog).getByRole('button', { name: 'Move task 1 up' })).toBeDisabled();
+    expect(within(dialog).getByRole('button', { name: 'Move task 3 down' })).toBeDisabled();
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Move task 3 up' }));
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Move task 1 down' }));
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Save template' }));
+    expect(h.save.mock.calls[0][0].input.tasks.map((task: { name: string }) => task.name)).toEqual(['Coat', 'Mobilise', 'Permit']);
+  });
+
   it('AC-TTPL-020 save sends the whole template: subtask, owners, timing and order', async () => {
     const dialog = await openNew();
     await userEvent.type(within(dialog).getByRole('textbox', { name: /^Name/ }), 'Mobilisation');

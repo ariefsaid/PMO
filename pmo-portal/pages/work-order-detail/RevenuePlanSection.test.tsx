@@ -84,7 +84,7 @@ describe('RevenuePlanSection (#2671)', () => {
   it('AC-WRP-014 renders Bahasa Indonesia strings and Indonesian-formatted money', () => {
     setActiveLocale({ locale: 'id', numberLocale: 'id-ID', timezone: 'UTC' });
     const i18n = createInstance();
-    void i18n.init({ lng: 'id', fallbackLng: 'en', defaultNS: 'workOrderRevenuePlan', ns: ['workOrderRevenuePlan'], initImmediate: false, interpolation: { escapeValue: false },
+    void i18n.init({ lng: 'id', fallbackLng: 'en', defaultNS: 'workOrderRevenuePlan', ns: ['workOrderRevenuePlan'], initAsync: false, interpolation: { escapeValue: false },
       resources: { id: { workOrderRevenuePlan: idRp }, en: { workOrderRevenuePlan: enRp } }, react: { useSuspense: false } });
     state.query = ok(figures({ planToDate: '1500000.00', gap: '-1200000.00' }));
     render(<I18nextProvider i18n={i18n}><RevenuePlanSection workOrderId="w" woLabel="WO-A" frozen={false} /></I18nextProvider>);

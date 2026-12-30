@@ -1,3 +1,4 @@
+import type { Translate } from '@/src/lib/i18n/translate';
 import { formatCurrency } from '@/src/lib/format';
 
 export interface BudgetLineLike {
@@ -151,7 +152,7 @@ export function buildBudgetSummaryRows(input: {
 export function uncategorizedSpendNote(
   amount: number | null,
   currency: string,
-  t: (key: string, fallback: string, options?: Record<string, unknown>) => string,
+  t: Translate,
 ): string {
   return amount === null
     ? t('projectDetail.budget.uncategorizedSpendUnknown', 'Some paid spending has no budget category, so it is not in any category.')

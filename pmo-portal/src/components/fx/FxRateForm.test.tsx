@@ -52,7 +52,7 @@ function renderFormInBahasa() {
     fallbackLng: 'en',
     defaultNS: 'common',
     resources: { id: { common: idCatalogue }, en: { common: enCatalogue } },
-    initImmediate: false,
+    initAsync: false,
   });
   return render(
     <I18nextProvider i18n={i18n}>

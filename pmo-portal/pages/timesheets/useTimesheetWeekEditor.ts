@@ -377,7 +377,7 @@ export function useTimesheetWeekEditor({ currentTimesheet, currentWeekEntries, g
             t('timesheets.toast.rowDeleted.detail', 'Removed this project from the week'), 'success');
         },
         onError: (err) => {
-          toast(t('timesheets.toast.deleteFailed', 'Delete failed'), err.message, 'warning');
+          toast(t('timesheets.toast.deleteFailed', 'Delete failed'), classifyMutationError(err).detail, 'warning');
         },
       }
     );

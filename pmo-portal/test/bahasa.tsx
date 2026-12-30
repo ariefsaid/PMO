@@ -64,7 +64,7 @@ function makeBahasaI18n(locale: 'en' | 'id', namespaces: string[] = []) {
       id: { common: ID, commonPages: ID_PAGES, dashboard: ID_DASHBOARD, finance: ID_FINANCE, financeHub: ID_FINANCE_HUB, procurement: ID_PROCUREMENT, recordFolders: ID_RECORD_FOLDERS, assistantPanel: ID_ASSISTANT_PANEL, project: ID_PROJECT, projects: ID_PROJECTS, sales: ID_SALES, lostReason: ID_LOST_REASON, status: ID_STATUS, incidents: ID_INCIDENTS, administration: ID_ADMINISTRATION, stock: ID_STOCK, timesheets: ID_TIMESHEETS, refusals: ID_REFUSALS, crews: ID_CREWS },
       en: { common: EN, commonPages: EN_PAGES, dashboard: EN_DASHBOARD, finance: EN_FINANCE, financeHub: EN_FINANCE_HUB, procurement: EN_PROCUREMENT, recordFolders: EN_RECORD_FOLDERS, assistantPanel: EN_ASSISTANT_PANEL, project: EN_PROJECT, projects: EN_PROJECTS, sales: EN_SALES, lostReason: EN_LOST_REASON, status: EN_STATUS, incidents: EN_INCIDENTS, administration: EN_ADMINISTRATION, stock: EN_STOCK, timesheets: EN_TIMESHEETS, refusals: EN_REFUSALS, crews: EN_CREWS },
     },
-    initImmediate: false,
+    initAsync: false,
     interpolation: { escapeValue: false },
   });
   // A test names the extra catalogues its page reads (for example 'ui' or 'equipment'); the rest keep the English defaults.

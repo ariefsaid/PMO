@@ -6,6 +6,7 @@
 import { supabase } from '@/src/lib/supabase/client';
 import type { Json } from '@/src/lib/supabase/database.types';
 import { toAppError } from '@/src/lib/appError';
+import { fetchAllPages } from '@/src/lib/pagedRead';
 
 export interface ErpJournalLine {
   erpDoctype: string;
@@ -78,17 +79,9 @@ const toLine = (r: Raw): ErpJournalLine => ({
 
 /** NFR-JEC-002: paged by range past PostgREST's `max_rows` (an unpaged read would silently truncate). The RPC's order
  *  (date, journal, account) is total within one project — (journal, account) is the line key — so pages never repeat or skip. */
-const PAGE = 1000;
 export async function listProjectJournalLines(projectId: string): Promise<ErpJournalLine[]> {
-  const out: Raw[] = [];
-  for (let from = 0; ; from += PAGE) {
-    const { data, error } = await supabase.rpc('project_erp_journal_lines', { p_project_id: projectId }).range(from, from + PAGE - 1);
-    if (error) throw toAppError(error);
-    const page = (data ?? []) as Raw[];
-    out.push(...page);
-    if (page.length < PAGE) break;
-  }
-  return out.map(toLine);
+  const rows = await fetchAllPages((from, to) => supabase.rpc('project_erp_journal_lines', { p_project_id: projectId }).range(from, to));
+  return (rows as Raw[]).map(toLine);
 }
 
 /** FR-JEC-013 — attach (or dry-run) lines; per-row outcomes come back, refusals included. */

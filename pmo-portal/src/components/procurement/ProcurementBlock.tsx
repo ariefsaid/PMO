@@ -1,3 +1,4 @@
+import type { Translate } from '@/src/lib/i18n/translate';
 import { RecordHeaderIcon } from '@/src/components/templates/RecordHeader';
 import { createPortal } from 'react-dom';
 import { ListSummaryTargetContext } from '@/src/components/templates/ListSummaryTargetContext';
@@ -212,7 +213,7 @@ function unpaidVisibleToRole(role: string | null | undefined): boolean {
 }
 
 /** The unpaid balance said once: never the shown amount again, never an unknown balance as a figure. */
-function unpaidText(money: ProcurementMoneyResult, currency: string, t: (key: string, fallback: string, options?: Record<string, unknown>) => string): string | null {
+function unpaidText(money: ProcurementMoneyResult, currency: string, t: Translate): string | null {
   if (money.unpaid.unknown) return t('procurement.unpaidUnknown', 'Unpaid balance not recorded');
   const unpaid = money.unpaid.amount;
   if (unpaid === null || unpaid <= 0) return null;
@@ -263,7 +264,7 @@ function ProcurementBudgetLeft({
   project: NonNullable<ReturnType<typeof useProject>['data']>;
   row: ProcurementWithRefs;
   amount: number;
-  t: (key: string, fallback: string, options?: Record<string, unknown>) => string;
+  t: Translate;
 }) {
   const position = useBudgetPosition(project);
   const category = row.budget_category;

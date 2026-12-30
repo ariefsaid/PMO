@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen, waitFor, within } from '@testing-library/react';
+import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { ToastProvider } from '@/src/components/blocks/Toast';
@@ -30,12 +30,12 @@ vi.mock('@/src/lib/db/stageNames', async (orig) => ({
 }));
 
 import OrgStageNames from './OrgStageNames';
+import type { StageNameRow } from '@/src/lib/status/orgStageNames';
 
-const wrap = () => render(
-  <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
-    <ToastProvider><OrgStageNames /></ToastProvider>
-  </QueryClientProvider>,
-);
+const wrap = () => {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  return { client, ...render(<QueryClientProvider client={client}><ToastProvider><OrgStageNames /></ToastProvider></QueryClientProvider>) };
+};
 
 describe('Administration › stage names (#2906)', () => {
   beforeEach(() => { permissions.manage = true; saveMock.mockReset(); saveMock.mockResolvedValue(undefined); });
@@ -73,8 +73,35 @@ describe('Administration › stage names (#2906)', () => {
     expect(save).toBeEnabled();
     await userEvent.click(save);
     expect(saveMock).toHaveBeenCalledTimes(2);
-    expect(saveMock).toHaveBeenCalledWith('Tender Submitted', { en: 'Bid sent', id: '' });
-    expect(saveMock).toHaveBeenCalledWith('Leads', { en: '', id: 'Calon' });
+    // Only the word that this person changed is sent (#2989).
+    expect(saveMock).toHaveBeenCalledWith('Tender Submitted', { en: 'Bid sent' });
+    expect(saveMock).toHaveBeenCalledWith('Leads', { id: 'Calon' });
+  });
+
+  it('keeps a colleague\'s word: a refetch shows it, and saving the other language does not send it (#2989)', async () => {
+    const { client } = wrap();
+    const leads = await screen.findByTestId('stage-name-row-Leads');
+    const bahasa = within(leads).getByLabelText('Leads, Bahasa Indonesia name');
+    await userEvent.type(within(leads).getByLabelText('Leads, English name'), 'Prospect');
+    act(() => client.setQueriesData<StageNameRow[]>({ queryKey: ['org-stage-names'] }, (rows) =>
+      rows?.map((r) => (r.status === 'Leads' ? { ...r, label_id: 'Prospek' } : r))));
+    await waitFor(() => expect(bahasa).toHaveValue('Prospek'));
+    expect(within(leads).getByLabelText('Leads, English name')).toHaveValue('Prospect');
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }));
+    expect(saveMock).toHaveBeenCalledTimes(1);
+    expect(saveMock).toHaveBeenCalledWith('Leads', { en: 'Prospect' });
+  });
+
+  it('a word typed back to its saved value is not a change, also after a colleague renames it (#2989)', async () => {
+    const { client } = wrap();
+    const row = await screen.findByTestId('stage-name-row-Negotiation');
+    const english = within(row).getByLabelText('Negotiation, English name');
+    await userEvent.type(english, 'X');
+    await userEvent.type(english, '{Backspace}');
+    act(() => client.setQueriesData<StageNameRow[]>({ queryKey: ['org-stage-names'] }, (rows) =>
+      rows?.map((r) => (r.status === 'Negotiation' ? { ...r, label_en: 'Final talks' } : r))));
+    await waitFor(() => expect(english).toHaveValue('Final talks'));
+    expect(screen.getByRole('button', { name: 'Save' })).toBeDisabled();
   });
 
   it('AC-STG-006: a name another stage shows is refused on its row and nothing is saved', async () => {
