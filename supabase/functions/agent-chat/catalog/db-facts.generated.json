@@ -7327,6 +7327,101 @@
     },
     {
       "schema": "public",
+      "name": "dsr_line_changes",
+      "kind": "r",
+      "description": null,
+      "primaryKey": [
+        "id"
+      ],
+      "columns": [
+        {
+          "name": "id",
+          "udt_name": "uuid",
+          "ordinal": 1,
+          "description": null,
+          "select": true
+        },
+        {
+          "name": "org_id",
+          "udt_name": "uuid",
+          "ordinal": 2,
+          "description": null,
+          "select": true
+        },
+        {
+          "name": "report_id",
+          "udt_name": "uuid",
+          "ordinal": 3,
+          "description": null,
+          "select": true
+        },
+        {
+          "name": "line_id",
+          "udt_name": "uuid",
+          "ordinal": 4,
+          "description": null,
+          "select": true
+        },
+        {
+          "name": "position",
+          "udt_name": "int4",
+          "ordinal": 5,
+          "description": null,
+          "select": true
+        },
+        {
+          "name": "field",
+          "udt_name": "text",
+          "ordinal": 6,
+          "description": null,
+          "select": true
+        },
+        {
+          "name": "party",
+          "udt_name": "text",
+          "ordinal": 7,
+          "description": null,
+          "select": true
+        },
+        {
+          "name": "round",
+          "udt_name": "int4",
+          "ordinal": 8,
+          "description": null,
+          "select": true
+        },
+        {
+          "name": "old_value",
+          "udt_name": "jsonb",
+          "ordinal": 9,
+          "description": null,
+          "select": true
+        },
+        {
+          "name": "new_value",
+          "udt_name": "jsonb",
+          "ordinal": 10,
+          "description": null,
+          "select": true
+        },
+        {
+          "name": "changed_by",
+          "udt_name": "uuid",
+          "ordinal": 11,
+          "description": null,
+          "select": true
+        },
+        {
+          "name": "changed_at",
+          "udt_name": "timestamptz",
+          "ordinal": 12,
+          "description": null,
+          "select": true
+        }
+      ]
+    },
+    {
+      "schema": "public",
       "name": "dsr_line_columns",
       "kind": "r",
       "description": null,
@@ -7570,6 +7665,48 @@
           "name": "crew_id",
           "udt_name": "uuid",
           "ordinal": 16,
+          "description": null,
+          "select": true
+        },
+        {
+          "name": "description",
+          "udt_name": "text",
+          "ordinal": 17,
+          "description": null,
+          "select": true
+        },
+        {
+          "name": "reported_quantity",
+          "udt_name": "numeric",
+          "ordinal": 18,
+          "description": null,
+          "select": true
+        },
+        {
+          "name": "reported_unit",
+          "udt_name": "text",
+          "ordinal": 19,
+          "description": null,
+          "select": true
+        },
+        {
+          "name": "reported_at",
+          "udt_name": "timestamptz",
+          "ordinal": 20,
+          "description": null,
+          "select": true
+        },
+        {
+          "name": "origin",
+          "udt_name": "text",
+          "ordinal": 21,
+          "description": null,
+          "select": true
+        },
+        {
+          "name": "removed",
+          "udt_name": "bool",
+          "ordinal": 22,
           "description": null,
           "select": true
         }
@@ -44801,6 +44938,13 @@
     },
     {
       "schema": "public",
+      "name": "check_dsr_line_reported_kept",
+      "arguments": "",
+      "argumentNames": null,
+      "execute": false
+    },
+    {
+      "schema": "public",
       "name": "check_expense_claim_advance_link",
       "arguments": "",
       "argumentNames": null,
@@ -47011,6 +47155,17 @@
     },
     {
       "schema": "public",
+      "name": "dsr_check_progress_description",
+      "arguments": "p_line jsonb, p_position integer, p_has_item boolean",
+      "argumentNames": [
+        "p_line",
+        "p_position",
+        "p_has_item"
+      ],
+      "execute": false
+    },
+    {
+      "schema": "public",
       "name": "dsr_check_progress_item",
       "arguments": "p_report daily_site_reports, p_line jsonb, p_position integer, OUT o_line uuid, OUT o_unit text",
       "argumentNames": [
@@ -47030,6 +47185,15 @@
         "p_report",
         "p_line",
         "p_position"
+      ],
+      "execute": false
+    },
+    {
+      "schema": "public",
+      "name": "dsr_check_step_on",
+      "arguments": "p_org uuid",
+      "argumentNames": [
+        "p_org"
       ],
       "execute": false
     },
@@ -47176,6 +47340,19 @@
       "name": "dsr_post_stock_trigger",
       "arguments": "",
       "argumentNames": null,
+      "execute": false
+    },
+    {
+      "schema": "public",
+      "name": "dsr_record_line_change",
+      "arguments": "p_line uuid, p_field text, p_party text, p_old jsonb, p_new jsonb",
+      "argumentNames": [
+        "p_line",
+        "p_field",
+        "p_party",
+        "p_old",
+        "p_new"
+      ],
       "execute": false
     },
     {
