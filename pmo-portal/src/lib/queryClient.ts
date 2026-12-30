@@ -3,6 +3,7 @@ import { LIST_STALE_TIME } from './queryPolicies';
 import { isReadTimeout } from '@/src/lib/supabase/readTimeoutFetch';
 import { invalidateOrgReads } from '@/src/lib/db/orgSettingsBatch';
 import { viewOnlyGate } from '@/src/auth/viewOnlyGate';
+import { offlineFrame } from '@/src/auth/offlineFrame';
 import { safeTrack } from '@/src/lib/analytics/safeTrack';
 import { isChunkLoadError, isMissedPageFile, reloadOnceForChunkError } from './chunkReload';
 import { guardedRead, releaseHeldReads } from './readRepeatGuard';
@@ -35,9 +36,10 @@ export const queryClient = new QueryClient({
     onError: (error, query) => { if (missesItsFile(error, query)) safeTrack(() => { reloadOnceForChunkError(error.message); }); },
   }),
   // #2794: runs before the mutation function, so a save is refused unsent while an Admin views as a job role.
+  // #3201: the same while the frame shows a stored profile, so a save is not queued for later either.
   // #3314: the two releases run before the save's own handlers, so the reads those refresh are never held back.
   mutationCache: new MutationCache({
-    onMutate: () => viewOnlyGate.assertMayWrite(),
+    onMutate: () => { viewOnlyGate.assertMayWrite(); offlineFrame.assertMayWrite(); },
     onSuccess: releaseHeldReads,
     onError: releaseHeldReads,
   }),

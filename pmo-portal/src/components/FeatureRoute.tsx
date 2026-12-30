@@ -1,6 +1,8 @@
 import React from 'react';
 import { useFeature } from '@/src/auth/useFeature';
 import { useOrgFeatures } from '@/src/hooks/useOrgFeatures';
+import { useOfflineFrame } from '@/src/auth/offlineFrame';
+import { LoadingFallback } from '@/components/LoadingFallback';
 import { FeatureUnavailable } from '@/src/components/FeatureUnavailable';
 import { isCoreFeature } from '@/src/lib/features';
 import type { EntitleableKey } from '@/src/lib/features';
@@ -13,7 +15,8 @@ import type { EntitleableKey } from '@/src/lib/features';
  *
  *   core            → the element immediately (core keys are never gated);
  *   loading         → null: HOLD. No redirect and no element, so a deep-link never flash-denies a
- *                     module the org actually has (AC-ENT-005, kept);
+ *                     module the org actually has (AC-ENT-005, kept). With no connection the hold says that
+ *                     it waits for one (#3201);
  *   read failed     → the unavailable state WITH a retry, and never the words "not on your plan"
  *                     (an unknown answer must not be reported as a plan decision). Only when there
  *                     is NO resolved answer at all: a BACKGROUND refetch that fails leaves the
@@ -32,12 +35,13 @@ export const FeatureRoute: React.FC<{
 }> = ({ feature, element }) => {
   const { data, isLoading, isError, refetch } = useOrgFeatures();
   const enabled = useFeature(feature);
+  const noConnection = useOfflineFrame();
 
   if (isCoreFeature(feature)) return <>{element}</>;
 
   // Hold while the resolved set is in flight, and while it is absent without an error (a disabled
   // query, e.g. before the session is known) — never decide from a missing answer.
-  if (isLoading || (!data && !isError)) return null;
+  if (isLoading || (!data && !isError)) return noConnection ? <LoadingFallback /> : null;
 
   // Error WITH an answer means a background refetch failed: `data` is the last good resolution, so
   // keep deciding from it. Unmounting the route there would discard an in-progress form for a

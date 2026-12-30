@@ -9,6 +9,7 @@ import { ReasonLine } from '@/src/components/blocks/ReasonLine';
 import { InsideListCard } from './insideListCard';
 import { EmptyCreateContext } from './emptyCreate';
 import { fillCopy, loadingCopy } from '@/src/lib/i18n/loading';
+import { useOfflineFrame } from '@/src/auth/offlineFrame';
 
 /** A compact empty message inside an existing activity panel. */
 export const InlineEmptyState: React.FC<React.HTMLAttributes<HTMLParagraphElement>> = ({ className, ...props }) => (
@@ -372,11 +373,12 @@ export const ListState: React.FC<ListStateProps> = ({
   const wait = variant === 'loading' && waiting && shown ? readKey ?? '' : null;
   // The slow copy belongs to the wait that earned it, so a new read never renders the old read's copy.
   const [slowWait, setSlowWait] = useState<string | null>(null);
-  const slowLoading = wait !== null && slowWait === wait;
+  const noConnection = useOfflineFrame();
+  const slowLoading = wait !== null && (noConnection || slowWait === wait);
   // A caller that passes no section still gets a named wait where the panel around it names itself.
   const [inferredSection, setInferredSection] = useState<string | null>(null);
   const slowName = section ?? inferredSection;
-  const slowCopy = slowName ? fillCopy(loadingCopy(ready ? i18n.language : undefined).sectionSlowNamed, { section: slowName }) : loadingCopy().sectionSlow;
+  const slowCopy = noConnection ? loadingCopy(ready ? i18n.language : undefined).waitingConnection : slowName ? fillCopy(loadingCopy(ready ? i18n.language : undefined).sectionSlowNamed, { section: slowName }) : loadingCopy().sectionSlow;
   const resolvedRetryLabel = retryLabel ?? (ready ? t('ui.listState.retry', 'Retry') : 'Retry');
   useEffect(() => {
     const el = loadingRef.current;
