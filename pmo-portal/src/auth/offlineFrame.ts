@@ -1,5 +1,6 @@
 import { useSyncExternalStore } from 'react';
 import { onlineManager } from '@tanstack/react-query';
+import { pendingSignOut } from './pendingSignOut';
 
 /**
  * #3201: on while the app frame is drawn from the stored profile (`lastKnownProfile`), from an open with no connection until
@@ -7,9 +8,12 @@ import { onlineManager } from '@tanstack/react-query';
  * While it is on, no save leaves this device and the cached reads stay paused. The database stays the authority.
  */
 let active = false;
+/** The server answered a check while the browser may still report no connection. */
+let answered = false;
 const listeners = new Set<() => void>();
 
 export const isDeviceOnline = (): boolean => typeof navigator === 'undefined' || navigator.onLine !== false;
+export const hasConnection = (): boolean => answered || isDeviceOnline();
 
 // The words the browser uses for a request without a connection, so each screen shows the message it already has.
 const noConnection = (): TypeError => new TypeError('Failed to fetch');
@@ -31,15 +35,17 @@ function set(on: boolean): void {
       };
     });
   }
-  onlineManager.setOnline(!on && isDeviceOnline());
+  onlineManager.setOnline(!on && hasConnection());
   listeners.forEach((listener) => listener());
 }
 
-/** Resolves when the browser reports a connection, or when the frame ends. */
+const waits = (): boolean => (active || pendingSignOut.read() !== null) && !hasConnection();
+
+/** Resolves when the browser reports a connection or the server answers, or when nothing waits for one any more. */
 function connectionReturned(): Promise<void> {
   return new Promise((resolve) => {
     const check = () => {
-      if (active && !isDeviceOnline()) return;
+      if (waits()) return;
       window.removeEventListener('online', check);
       listeners.delete(check);
       resolve();
@@ -52,12 +58,21 @@ function connectionReturned(): Promise<void> {
 
 const DATA = /\/(rest|functions|storage)\/v1\//;
 const ACCOUNT_WRITE = /\/auth\/v1\/(user|factors|oauth)\b/;
+const RENEWAL = /\/auth\/v1\/token\?.*grant_type=refresh_token/;
 const isSave = (method: string, url: string): boolean =>
   method !== 'GET' && method !== 'HEAD' && (DATA.test(url) || ACCOUNT_WRITE.test(url)) && !/\/rest\/v1\/rpc\/shell_bootstrap\b/.test(url);
 
 export const offlineFrame = {
-  start(): void { set(true); },
+  start(): void { answered = false; set(true); },
   end(): void { set(false); },
+  /** The server answered: a held renewal goes out, whatever the browser reports. */
+  serverAnswered(): void {
+    answered = true;
+    if (!active) onlineManager.setOnline(true);
+    listeners.forEach((listener) => listener());
+  },
+  /** The server did not answer: the next renewal waits again. */
+  serverLost(): void { answered = false; },
   isActive: (): boolean => active,
   subscribe(listener: () => void): () => void {
     listeners.add(listener);
@@ -68,12 +83,11 @@ export const offlineFrame = {
   },
   wrap(inner: typeof fetch): typeof fetch {
     return async (input, init) => {
-      if (!active) return inner(input, init);
       const url = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url;
       const method = (init?.method ?? (input instanceof Request ? input.method : 'GET')).toUpperCase();
-      if (isSave(method, url)) throw noConnection();
+      if (active && isSave(method, url)) throw noConnection();
       // A renewal that fails now makes the auth client refuse to try again for a minute. Send it when it can succeed.
-      if (/\/auth\/v1\/token\?.*grant_type=refresh_token/.test(url)) await connectionReturned();
+      if (RENEWAL.test(url) && waits()) await connectionReturned();
       return inner(input, init);
     };
   },
