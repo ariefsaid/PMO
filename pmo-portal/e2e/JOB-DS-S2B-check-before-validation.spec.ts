@@ -645,6 +645,8 @@ test('JOB-DS-S2B offline draft: a draft stored before line ids existed, of a rep
     await page.getByRole('menuitem', { name: 'Save draft' }).click();
     await expect.poll(async () => Number(need('weld', await svc.from('dsr_progress_lines').select('quantity').eq('id', weld).single()).quantity), { timeout: 20_000 }).toBe(35);
     await page.getByRole('button', { name: 'Resubmit' }).click();
+    await page.waitForTimeout(3000);
+    console.log('OFLTEXT', (await page.locator('[role=status], [role=alert], [data-sonner-toast], [role=dialog]').allInnerTexts()).join(' | ').replace(/\s+/g, ' ').slice(0, 1200));
     await expect(page.getByTestId('dsr-status')).toHaveAttribute('data-status', 'waiting_check', { timeout: 20_000 });
     const rows = need('lines', await svc.from('dsr_progress_lines').select('work_order_line_id, quantity, reported_quantity').eq('report_id', w.reportId).order('position')) as unknown as Array<{ work_order_line_id: string | null; quantity: number; reported_quantity: number | null }>;
     const byLine = (id: string) => rows.filter((r) => r.work_order_line_id === id);
