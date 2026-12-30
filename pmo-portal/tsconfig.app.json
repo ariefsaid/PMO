@@ -196,6 +196,7 @@
     "src/lib/adapterSeam/fiscalYearEnsure.ts",
     "src/lib/adapterSeam/imprestTransfer.ts",
     "src/lib/adapterSeam/ledgerJournalReadBack.ts",
+    "src/lib/adapterSeam/odoo/accountCatalogue.ts",
     "src/lib/adapterSeam/odoo/adapter.ts",
     "src/lib/adapterSeam/odoo/assets/adapter.ts",
     "src/lib/adapterSeam/odoo/assets/bodies.ts",

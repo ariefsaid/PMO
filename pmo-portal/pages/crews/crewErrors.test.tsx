@@ -43,9 +43,9 @@ describe('crew errors', () => {
     expect(crew({ message: 'CRW_ARCHIVE_IN_USE: still in use' })).toContain("End this crew's current and future members");
   });
   it('loan and attendance rules read as their own sentence, with the figures the database names', () => {
-    expect(crew({ message: 'LOAN_HOURS_LOCKED: locked 2026-03-10 for approval' })).toContain('Hours on 10 Mar');
-    expect(crew({ message: 'ATT_DAY_CEILING: Ana already has 26.5 hours on WO-12 that day' })).toContain('26.5 hours on WO-12');
-    expect(crew({ message: 'ATT_DATE_WINDOW: opens 2026-03-01' })).toContain('open for attendance is 1 Mar');
+    expect(crew({ message: 'LOAN_HOURS_LOCKED: x', details: '{"date":"2026-03-10"}' })).toContain('Hours on 10 Mar');
+    expect(crew({ message: 'ATT_DAY_CEILING: x', details: '{"hours":"26.5","workOrder":"WO-12"}' })).toContain('26.5 hours on WO-12');
+    expect(crew({ message: 'ATT_DATE_WINDOW: x', details: '{"date":"2026-03-01"}' })).toContain('open for attendance is 1 Mar');
     expect(crew({ message: 'ATT_LOCKED: day locked' })).toContain('Re-open the timesheet');
   });
   it('a phone clock-in for a crew the person is not in says so, not "refresh"', () => {
@@ -57,7 +57,7 @@ describe('crew errors', () => {
 
 describe('crew tool errors', () => {
   it('AC-CTR-001 names the usable quantity when a report is larger', () => {
-    expect(tool({ code: '23514', message: 'CTR_QTY_EXCEEDS_USABLE: only 3 usable' })).toBe('Only 3 usable. Report that many or fewer.');
+    expect(tool({ code: '23514', message: 'CTR_QTY_EXCEEDS_USABLE: x', details: '3' })).toBe('Only 3 usable. Report that many or fewer.');
   });
   it('AC-CTR-002 explains a duplicate serial, whatever the index is called, and a repeated report', () => {
     for (const message of ['duplicate key value violates unique constraint "crew_tool_lines_serial_live"', 'renamed']) {

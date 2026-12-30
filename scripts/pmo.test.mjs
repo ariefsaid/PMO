@@ -2638,6 +2638,24 @@ test('AC-ROP-012 capture routes preview and reviewed apply through the actual co
   } finally { await fake.close(); fs.rmSync(configDir, { recursive: true, force: true }); }
 });
 
+test('#2286 an unfinished capture apply prints the next command on stderr and leaves the JSON unchanged', async () => {
+  const fake = await fakeSupabase({ handler: ({ url, body, send }) => {
+    if (url.pathname !== '/functions/v1/purchase-capture') return false;
+    send(200, JSON.parse(body).action === 'apply' ? { complete: false, resume: true, results: [{ outcome: 'create', source_ids: ['a', 'b'] }], erp_write: false } : { complete: true });
+    return true;
+  } });
+  const configDir = tmpDir();
+  try {
+    seedCredentials(configDir, fake.url);
+    const request = '11111111-1111-4111-8111-111111111111';
+    const result = await runCli(['purchases', 'capture', '--all', '--apply', '--revision', 'r1', '--request', request, '--url', fake.url], { configDir });
+    assert.equal(result.code, 2, result.err);
+    assert.match(result.err, /covered 2 sources so far and is not finished/);
+    assert.ok(result.err.includes(`purchases capture --all --apply --revision 'r1' --request ${request}`), result.err);
+    assert.deepEqual(result.json, { complete: false, resume: true, results: [{ outcome: 'create', source_ids: ['a', 'b'] }], erp_write: false, report: { complete: true } });
+  } finally { await fake.close(); fs.rmSync(configDir, { recursive: true, force: true }); }
+});
+
 test('AC-ROP-073 preview prints the informational list and the feed guidance without changing the exit status', async () => {
   const answers = [
     { complete: true, revision: 'r', other_unassigned: [{ kind: 'journal', count: 2, total: '2.50' }], unassigned: [], erp_write: false },

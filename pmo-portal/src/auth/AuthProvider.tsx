@@ -5,11 +5,15 @@ import { trackAuthLogoutSucceeded } from '@/src/lib/analytics';
 import { queryClient } from '@/src/lib/queryClient';
 import { invalidateOrgReads } from '@/src/lib/db/orgSettingsBatch';
 import { purgeNonBuildCaches } from '@/src/lib/pwa';
-import { signedOutGate } from './signedOutGate';
+import { pendingSignOut, SIGNED_OUT_KEY, signedOutGate } from './signedOutGate';
 import { AuthContext, type Profile } from './AuthContext';
 import { dropEarlyShellBootstrap, earlyShellBootstrap, readShellBootstrap, seedShellQueries, type ShellBootstrap } from '@/src/lib/db/shellBootstrap';
 import { startEarlyRouteRead } from '@/src/lib/earlyRouteRead';
+import type { OrgLocaleDefaultsRow } from '@/src/lib/repositories';
 import { authStorageKey } from './authStorageKey';
+import { LAST_PROFILE_MAX_AGE_MS, lastKnownProfile } from './lastKnownProfile';
+import { hasConnection, isDeviceOnline, offlineFrame, SERVER_CHECK_MS, serverAnswers } from './offlineFrame';
+import { clearAllFormDrafts } from '@/src/lib/formDraft/store';
 
 type ProfileErrorKind = 'not_provisioned' | 'load_error';
 
@@ -59,6 +63,29 @@ function dropIdentityCache(): void {
   queryClient.clear();
 }
 
+const orgDefaultsKey = (orgId: string) => ['org-locale-defaults', orgId] as const;
+
+/** #3201: keep this good answer for an open with no connection. Read after the start-up facts are seeded. */
+function rememberProfile(profile: Profile | null): void {
+  if (!profile) return lastKnownProfile.remove();
+  const orgDefaults = queryClient.getQueryData<OrgLocaleDefaultsRow>(orgDefaultsKey(profile.org_id))
+    ?? lastKnownProfile.read(profile.id)?.orgDefaults;
+  lastKnownProfile.save(profile, orgDefaults);
+}
+
+/** The session the auth client keeps on this device, read without asking the client to renew it. */
+function storedSession(): Session | null {
+  try {
+    const kept = JSON.parse(window.localStorage.getItem(authStorageKey() ?? '') ?? 'null') as Session | null;
+    return kept?.user?.id && kept.refresh_token ? kept : null;
+  } catch {
+    return null;
+  }
+}
+
+/** Waits before each try of the session check after a connection returns: the first requests of a new connection often fail. */
+const SESSION_CHECK_WAITS_MS = [0, 1_000, 2_000, 4_000];
+
 /**
  * Keep identity-scoped caches honest across an ORG change for the SAME auth user.
  *
@@ -106,6 +133,19 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     roleRef.current = role;
   }, []);
   const mountedRef = useRef(true);
+  // #3201, only while `offlineFrame` is active: confirm the session and read the profile again. Resolves the error, or null.
+  const confirmStoredFrameRef = useRef<() => Promise<string | null>>(async () => null);
+  // #3201: sign out on this device now, and end the session at the server when it answers.
+  const signOutHereRef = useRef<() => void>(() => undefined);
+  // #3201: ends a session that was signed out with no connection, so that a late end cannot remove a new session.
+  const settleSignOutRef = useRef<() => Promise<void>>(async () => undefined);
+  const signingInRef = useRef(false);
+  const closeStoredFrame = useCallback((reason: string) => {
+    lastKnownProfile.remove();
+    setCurrentUser(null);
+    setProfileError(reason);
+    setProfileErrorKind('load_error');
+  }, []);
 
   useEffect(() => {
     mountedRef.current = true;
@@ -134,6 +174,9 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       }
       sessionRef.current = s;
       if (s?.user) signedOutGate.open();
+      // Another user, or nobody: the kept copy goes. A session that only could not be renewed is still on the device.
+      if (nextId) lastKnownProfile.read(nextId); // removes a copy of another user
+      else if (!storedSession()) lastKnownProfile.remove();
       const gen = ++profileGenRef.current;
       setSession(s);
       if (s?.user) {
@@ -143,6 +186,12 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         const earlyRead = !profileLoadedRef.current ? startEarlyRouteRead(path, s.access_token, userId, isCurrent) : undefined;
         const publish = (result: ProfileResult) => {
           if (result.error !== null) {
+            // The connection went away again: the frame keeps waiting for it.
+            if (offlineFrame.isActive() && result.errorKind === 'load_error' && !isDeviceOnline()) return;
+            if (result.errorKind === 'not_provisioned') {
+              lastKnownProfile.remove();
+              offlineFrame.end();
+            }
             setCurrentUser(null);
             setProfileError(result.error);
             setProfileErrorKind(result.errorKind);
@@ -153,10 +202,14 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
             if (isCurrent() && result.profile?.id === userId && result.profile.org_id && window.location.pathname === path) {
               earlyRead?.(queryClient, result.profile.org_id);
             }
+            // Without the start-up facts the stored organisation day is still in the cache: read it again.
+            if (offlineFrame.isActive() && result.profile && !result.boot) void queryClient.invalidateQueries({ queryKey: orgDefaultsKey(result.profile.org_id) });
+            rememberProfile(result.profile);
             profileLoadedRef.current = true;
             setCurrentUser(result.profile);
             setProfileError(null);
             setProfileErrorKind(null);
+            offlineFrame.end();
           }
         };
         let result: ProfileResult;
@@ -177,27 +230,176 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       } else {
         dropEarlyShellBootstrap();
         syncOrgScope(orgIdRef, null);
+        offlineFrame.end();
         setCurrentUser(null);
         setProfileError(null);
         setProfileErrorKind(null);
       }
       if (active) setLoading(false);
     };
+    // #3201: no connection, a session on this device and the last profile of the same user: draw the frame now.
+    // The tokens stay out of the context, so nothing reads with them before the session is confirmed.
+    let expiry: ReturnType<typeof setTimeout> | undefined;
+    // A link that signs a person in brings a new session: wait for it. Otherwise the marked session stays signed out.
+    const signedOutOnOpen = pendingSignOut.covers(storedSession()) && !window.location.hash.includes('access_token=');
+    const openStoredFrame = () => {
+      const kept = isDeviceOnline() || signedOutOnOpen ? null : storedSession();
+      const last = kept && lastKnownProfile.read(kept.user.id);
+      if (!last) return;
+      dropEarlyShellBootstrap();
+      offlineFrame.start();
+      initialized = true;
+      const shown = { ...kept, access_token: '', refresh_token: '' };
+      identityRef.current = kept.user.id;
+      sessionRef.current = shown;
+      orgIdRef.current = last.profile.org_id;
+      roleRef.current = last.profile.role;
+      queryClient.setQueryData(orgDefaultsKey(last.profile.org_id), last.orgDefaults);
+      setSession(shown);
+      setCurrentUser(last.profile);
+      setLoading(false);
+      expiry = setTimeout(() => {
+        if (offlineFrame.isActive()) closeStoredFrame('The stored profile expired');
+      }, last.savedAt + LAST_PROFILE_MAX_AGE_MS - Date.now());
+    };
+    const failed = 'Profile unavailable';
+    const confirmSession = async (): Promise<string | null> => {
+      const waiting = () => active && offlineFrame.isActive() && hasConnection();
+      if (!waiting()) return failed;
+      for (const wait of SESSION_CHECK_WAITS_MS) {
+        if (wait) await new Promise((resolve) => setTimeout(resolve, wait));
+        if (!waiting()) return failed;
+        const { data } = await supabase.auth.getSession();
+        if (!data.session) continue; // not renewed yet; a refused renewal arrives as SIGNED_OUT
+        const { error } = await supabase.auth.getUser();
+        if (!waiting()) return failed;
+        if (!error) {
+          await apply(data.session);
+          return offlineFrame.isActive() ? failed : null;
+        }
+        if (error.status === 401 || error.status === 403) {
+          // The server ended this session or blocked the account. The frame closes first, so a failed sign-out cannot keep it open.
+          signOutHere('local');
+          await endSession();
+          return error.message;
+        }
+      }
+      // While the browser reports no connection the frame keeps waiting for the next answer.
+      if (waiting() && isDeviceOnline()) {
+        setCurrentUser(null);
+        setProfileError(failed);
+        setProfileErrorKind('load_error');
+      }
+      return failed;
+    };
+    let confirming: Promise<string | null> | null = null;
+    let returnedAgain = false;
+    const confirmStoredFrame = (): Promise<string | null> => confirming ??= confirmSession()
+      .catch(() => failed)
+      .finally(() => {
+        confirming = null;
+        if (offlineFrame.isActive()) offlineFrame.serverLost();
+        if (returnedAgain) { returnedAgain = false; void confirmStoredFrame(); }
+      });
+    let ending: Promise<void> | null = null;
+    const endSession = (): Promise<void> => ending ??= (async () => {
+      const { data, error } = await supabase.auth.getSession();
+      if (!data.session && !error && !storedSession()) pendingSignOut.clear();
+      if (!pendingSignOut.covers(data.session)) return; // not renewed yet, already ended, or a new sign-in
+      const scope = pendingSignOut.read()?.scope;
+      const ended = await supabase.auth.signOut({ scope }); // SIGNED_OUT removes the mark
+      if (!ended.error && scope === 'global') trackAuthLogoutSucceeded();
+    })().catch(() => undefined).finally(() => { ending = null; });
+    const waitsForServer = () => active && !signingInRef.current && (offlineFrame.isActive() || pendingSignOut.read() !== null);
+    let checking: Promise<void> | null = null;
+    const checkServer = (): Promise<void> => checking ??= (async () => {
+      if (!waitsForServer()) return;
+      const answers = await serverAnswers();
+      if (!waitsForServer()) return;
+      if (!answers) return offlineFrame.serverLost();
+      offlineFrame.serverAnswered();
+      if (!offlineFrame.isActive()) await endSession();
+      else if (!confirming) void confirmStoredFrame();
+    })().finally(() => { checking = null; });
+    const onCheck = () => { void checkServer(); };
+    // A check that already runs was sent before this moment, so its answer can be old.
+    const checkAfresh = async () => { await checking; await checkServer(); };
+    let checks: ReturnType<typeof setInterval> | undefined;
+    const stopChecks = () => {
+      clearInterval(checks);
+      window.removeEventListener('focus', onCheck);
+      document.removeEventListener('visibilitychange', onCheck);
+    };
+    // Runs only while the app waits for the server, so a person who is online sends nothing.
+    const startChecks = () => {
+      stopChecks();
+      checks = setInterval(() => {
+        if (offlineFrame.isActive() || pendingSignOut.read()) onCheck();
+        else stopChecks();
+      }, SERVER_CHECK_MS);
+      window.addEventListener('focus', onCheck);
+      document.addEventListener('visibilitychange', onCheck);
+      void checkAfresh();
+    };
+    confirmStoredFrameRef.current = async () => {
+      if (!hasConnection()) await checkServer();
+      return confirmStoredFrame();
+    };
+    settleSignOutRef.current = async () => { await checkServer(); await ending; };
+    const cleanUpDevice = () => {
+      // A screen still mounted for a moment must not start a new read.
+      signedOutGate.close();
+      dropEarlyShellBootstrap();
+      void purgeNonBuildCaches();
+      lastKnownProfile.remove();
+    };
+    const showSignedOut = () => {
+      authEventReceived = true;
+      cleanUpDevice();
+      clearAllFormDrafts(); // otherwise this waits for SIGNED_OUT, which comes only when the session has ended
+      void apply(null);
+      startChecks();
+    };
+    const signOutHere = (scope: 'global' | 'local') => {
+      const kept = storedSession();
+      if (kept) pendingSignOut.mark(kept, scope);
+      showSignedOut();
+    };
+    signOutHereRef.current = () => signOutHere('global');
+    const onConnection = () => {
+      if (!offlineFrame.isActive()) return void checkAfresh();
+      if (confirming) returnedAgain = true;
+      else void confirmStoredFrame();
+    };
+    window.addEventListener('online', onConnection);
+    if (signedOutOnOpen) showSignedOut();
+    openStoredFrame();
+    if (offlineFrame.isActive()) startChecks();
     // AUDIT-M11 (2026-07-04 audit): a rejected getSession() must not strand the app on the
     // loading screen forever — treat it as signed-out and let the login flow take over.
     supabase.auth
       .getSession()
-      .then(({ data }) => { if (!authEventReceived) void apply(data.session); })
-      .catch(() => { if (!authEventReceived) void apply(null); });
+      .then(({ data }) => {
+        if (authEventReceived || offlineFrame.isActive()) return;
+        if (pendingSignOut.covers(data.session)) showSignedOut(); // the sign-in link brought no new session
+        else void apply(data.session);
+      })
+      .catch(() => { if (!authEventReceived && !offlineFrame.isActive()) void apply(null); });
     const onAuthEvent = (e: AuthChangeEvent, s: Session | null) => {
       // #3027: nothing but build files may stay on the device after sign-out or an account switch.
       if (e === 'SIGNED_OUT') {
-        // A screen still mounted for a moment must not start a new read.
-        signedOutGate.close();
-        dropEarlyShellBootstrap();
-        void purgeNonBuildCaches();
+        cleanUpDevice();
+        pendingSignOut.clear();
       }
+      const wasSignedOut = pendingSignOut.read() !== null;
+      if (pendingSignOut.covers(s)) return; // the client still renews and reports the session that was signed out
+      if (wasSignedOut && s) offlineFrame.serverAnswered(); // a new sign-in is an answer, whatever the browser reports
       authEventReceived = true;
+      // The frame from the stored copy ends through its own check. "No session" here only means that it could not be renewed.
+      if (offlineFrame.isActive() && e !== 'SIGNED_OUT' && (!s || s.user.id === identityRef.current)) {
+        if (s) void confirmStoredFrame();
+        return;
+      }
       // Supabase also emits SIGNED_IN when the existing session is confirmed on focus.
       // It carries no profile change; explicit refresh and USER_UPDATED/TOKEN_REFRESHED still revalidate.
       if (e === 'SIGNED_IN' && s?.user.id === identityRef.current && profileLoadedRef.current) {
@@ -211,6 +413,8 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     // Another tab clears the session key just before its sign-out broadcast arrives. Treat the cleared key
     // as the sign-out, through the same handler. Act only when the key is still empty when read.
     const onStorage = (e: StorageEvent) => {
+      // Another tab signed out with no connection. The session is still on the device, so only the mark tells.
+      if (e.key === SIGNED_OUT_KEY && pendingSignOut.covers(storedSession())) return showSignedOut();
       const key = authStorageKey();
       if (e.newValue !== null || !key || e.key !== key) return;
       let stillEmpty = false;
@@ -222,14 +426,24 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     return () => {
       active = false;
       mountedRef.current = false;
+      clearTimeout(expiry);
+      stopChecks();
+      window.removeEventListener('online', onConnection);
+      offlineFrame.end();
       window.removeEventListener('storage', onStorage);
       sub.subscription.unsubscribe();
     };
-  }, [syncRole]);
+  }, [syncRole, closeStoredFrame]);
 
   const signInWithPassword = useCallback(async (email: string, password: string) => {
-    const { error } = await supabase.auth.signInWithPassword({ email, password });
-    return { error: error?.message ?? null };
+    if (pendingSignOut.read()) await settleSignOutRef.current();
+    signingInRef.current = true;
+    try {
+      const { error } = await supabase.auth.signInWithPassword({ email, password });
+      return { error: error?.message ?? null };
+    } finally {
+      signingInRef.current = false;
+    }
   }, []);
 
   const signInWithMagicLink = useCallback(async (email: string) => {
@@ -289,6 +503,9 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   }, []);
 
   const signOut = useCallback(async () => {
+    lastKnownProfile.remove();
+    // The server cannot be told now, or the frame still waits for it: do not wait for the auth client either.
+    if (offlineFrame.isActive() || !isDeviceOnline()) return signOutHereRef.current();
     const { error } = await supabase.auth.signOut();
     // auth_logout_succeeded (2026-07-13 wiring plan; FIX 2 — a failed signOut is not a
     // "succeeded" event) — role rides the already-registered super-property (set at
@@ -300,6 +517,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const refreshCurrentUser = useCallback(async () => {
     const userId = sessionRef.current?.user?.id;
     if (!userId) return { error: 'Not signed in' };
+    if (offlineFrame.isActive()) return { error: await confirmStoredFrameRef.current() };
     const gen = ++profileGenRef.current;
     manualRefreshesRef.current += 1;
     dropEarlyShellBootstrap();
@@ -321,6 +539,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       syncOrgScope(orgIdRef, result.profile?.org_id ?? null);
       if (result.profile) syncRole(result.profile.role);
       if (result.boot) seedShellQueries(queryClient, result.boot);
+      rememberProfile(result.profile);
       profileLoadedRef.current = true;
       setCurrentUser(result.profile);
       setProfileError(null);

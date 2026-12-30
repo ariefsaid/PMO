@@ -98,6 +98,14 @@ describe('BudgetOdooActuals strip (FR-ODA-050/052)', () => {
     expect(await screen.findByText('Amounts in IDR')).toBeInTheDocument();
   });
 
+  it('#1507: says how many issued-material costs wait, instead of "Up to date" and "Matches Odoo"', async () => {
+    h.health.mockResolvedValue(health({ stockCostsHeld: 4 }));
+    setup()(<BudgetOdooActuals projectId={PROJECT} />);
+    expect(await screen.findByText('4 issued-material costs wait for an expense account')).toBeInTheDocument();
+    expect(screen.queryByText('Up to date')).not.toBeInTheDocument();
+    expect(screen.queryByText('Matches Odoo')).not.toBeInTheDocument();
+  });
+
   it('falls back to the org currency when the Odoo company has none recorded', async () => {
     h.currency.mockResolvedValue(null);
     h.health.mockResolvedValue(health({ unmapped: { count: 1, debit: '1.00', credit: '0.00', accounts: ['6100'] } }));

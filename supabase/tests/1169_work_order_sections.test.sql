@@ -10,7 +10,15 @@
 -- Every denial asserts the errcode AND the message.
 begin;
 create extension if not exists pgtap;
-select plan(88);
+select plan(89);
+-- #2745: the figures of a refusal travel in its DETAIL, so the app never reads them out of the sentence.
+create or replace function pg_temp.refusal_figures(p_sql text) returns jsonb language plpgsql as $f$
+declare d text;
+begin
+  execute p_sql; return '"not refused"';
+exception when others then get stacked diagnostics d = pg_exception_detail; return nullif(d, '')::jsonb;
+end $f$;
+grant execute on function pg_temp.refusal_figures(text) to authenticated;
 
 -- ── Fixtures ─────────────────────────────────────────────────────────────────────────────────────────────
 insert into organizations (id, name, default_currency) values
@@ -190,6 +198,7 @@ select throws_ok($$ insert into work_order_crews (org_id, work_order_id, crew_id
 -- ── AC-WOS-006: archive blockers; an archived section is refused on a new or moved record ───────────────────
 select throws_ok($$ update work_order_sections set archived_at = now() where id = (select v from wos_ids where k = 'A') $$,
   '23514', 'WOS_ARCHIVE_BLOCKED: 1 task(s) of this section are not done', 'AC-WOS-006 a section with a task not Done is not archived');
+select is(pg_temp.refusal_figures($$ update work_order_sections set archived_at = now() where id = (select v from wos_ids where k = 'A') $$), '{"tasks": "1", "requests": "0"}'::jsonb, '#2745 the figures of this refusal are in its details');
 update tasks set status = 'Done' where id = '25760000-0000-0000-0000-000000000e01';
 select lives_ok($$ update work_order_sections set archived_at = now() where id = (select v from wos_ids where k = 'D') $$,
   'AC-WOS-006 a section with nothing open archives');

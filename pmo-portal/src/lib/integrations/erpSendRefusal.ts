@@ -6,7 +6,7 @@
 export type ErpSendRefusalId =
   | 'gone' | 'person' | 'personOdoo' | 'actor' | 'ambiguous' | 'linked' | 'stuck' | 'refused' | 'held'
   | 'planFirst' | 'projectNumber' | 'notApplied' | 'companyGone' | 'projectGone' | 'internalCompany' | 'changedSince'
-  | 'personGone' | 'itemLinked' | 'unitUnmapped';
+  | 'personGone' | 'itemLinked' | 'unitUnmapped' | 'categoryMissing';
 
 export type ErpSendNoun = 'company' | 'project' | 'item' | 'person' | 'record';
 
@@ -54,6 +54,7 @@ export function parseErpSendRefusal(text: string | null | undefined): ErpSendRef
   const ref = /^The ERP refused this (\w+)(?:: ([\s\S]+)|\. Check it in the ERP, then try again\.)$/.exec(text);
   if (ref) {
     if (ref[2] === 'its unit has no match in Odoo yet') return { ...base, id: 'unitUnmapped', noun: asNoun(ref[1]) };
+    if (ref[2] === 'Odoo has no top-level product category named Goods') return { ...base, id: 'categoryMissing', noun: asNoun(ref[1]) };
     if (ref[2] === 'the project has no project number yet') return { ...base, id: 'projectNumber', noun: asNoun(ref[1]) };
     return { ...base, id: 'refused', noun: asNoun(ref[1]), reason: ref[2] ?? null };
   }

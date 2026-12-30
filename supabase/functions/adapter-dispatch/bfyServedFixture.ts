@@ -378,6 +378,9 @@ export function servedRoutes(seed: ServedSeed, versionMajor = 15, siteUrl = ERP_
       pathname: '/rest/v1/budget_version_erp_mirror',
       response: (call) => {
         const incomingRows = (Array.isArray(call.bodyJson) ? call.bodyJson : [call.bodyJson]) as Array<Record<string, unknown>>;
+        // The real per-year table has no range or account column (0578 added them to the account table only), and PostgREST refuses the row.
+        const stranger = ['to_fiscal_year', 'erp_account', 'budget_intent'].find((column) => incomingRows.some((row) => column in row));
+        if (stranger) return jsonResponse({ code: 'PGRST204', message: `Could not find the '${stranger}' column of 'budget_version_erp_mirror' in the schema cache` }, { status: 400 });
         for (const incoming of incomingRows) {
           const keyOf = (row: Record<string, unknown>) => ['org_id', 'budget_version_id', 'fiscal_year'].map((field) => row[field]).join('|');
           const old = budgetMirrorRows.find((row) => keyOf(row) === keyOf(incoming));

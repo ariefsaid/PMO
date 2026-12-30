@@ -72,6 +72,8 @@ export interface CapabilitySnapshot {
   /** The fleet and maintenance models; absent on a snapshot taken before #1511. Never part of `missing`. */
   assets?: Record<string, ModelProbe>;
   missing: string[];
+  /** #2291: bank and cash journals whose payments do not post straight to the journal's own account. A note, never part of `missing`; absent when there is none. */
+  outstanding_journals?: string[];
 }
 
 /** Which of `models` exist and which of their fields: two directory reads, whatever the model count (#2118). */
@@ -98,12 +100,27 @@ const runAll = async <T>(tasks: Array<() => Promise<T>>, parallel: boolean): Pro
   return out;
 };
 
+/**
+ * #2291: the bank and cash journals in use that have a payment method line posting anywhere but to the journal's own account
+ * (an outstanding account, or none set). Two reads, no write. Codes only (BNK1): every member of the org can read the snapshot, and a journal's name often holds the bank account number.
+ */
+export async function journalsOffBankAccount(call: OdooCall, companyId: number): Promise<string[]> {
+  const idOf = (v: unknown) => (Array.isArray(v) ? v[0] : v);
+  const journals = await call<Array<{ id: number; code: string; default_account_id: unknown }>>('account.journal', 'search_read', {
+    domain: [['type', 'in', ['bank', 'cash']], ['active', '=', true], ['company_id', '=', companyId]], fields: ['code', 'default_account_id'], order: 'id asc' });
+  if (!Array.isArray(journals) || !journals.length) return [];
+  const lines = await call<Array<{ journal_id: unknown; payment_account_id: unknown }>>('account.payment.method.line', 'search_read', {
+    domain: [['journal_id', 'in', journals.map((j) => j.id)]], fields: ['journal_id', 'payment_account_id'] });
+  if (!Array.isArray(lines)) return [];
+  return journals.filter((j) => lines.some((l) => idOf(l.journal_id) === j.id && (!idOf(l.payment_account_id) || idOf(l.payment_account_id) !== idOf(j.default_account_id)))).map((j) => j.code);
+}
+
 /** Discovery's whole-run budget: well inside the edge function's 150 s limit, so a slow Odoo is a `timeout`, not a 504. */
 export const DISCOVERY_BUDGET_MS = 110_000;
 
 export async function discoverCapabilities(
   rawCall: OdooCall,
-  ctx: { versionMajor: number | null; now: Date; deadlineAt?: number; parallel?: boolean },
+  ctx: { versionMajor: number | null; now: Date; deadlineAt?: number; parallel?: boolean; companyId?: number | null },
 ): Promise<CapabilitySnapshot> {
   const call: OdooCall = (model, method, body) => {
     if (ctx.deadlineAt !== undefined && Date.now() > ctx.deadlineAt) throw new OdooError('timeout');
@@ -145,6 +162,11 @@ export async function discoverCapabilities(
   const companies = models['res.company'].read
     ? (await call<{ id: number; name: string }[]>('res.company', 'search_read', { domain: [], fields: ['id', 'name'] })).map(({ id, name }) => ({ id, name }))
     : [];
+  // Two more reads, once the caller names the company PMO works with. Only a note, so a key that cannot read the payment lines still connects.
+  const offBank = !ctx.companyId ? [] : await journalsOffBankAccount(call, ctx.companyId).catch((err: unknown) => {
+    if (err instanceof OdooError) return [];
+    throw err;
+  });
   const v = versionPolicy(ctx.versionMajor, true);
-  return { observed_at: ctx.now.toISOString(), version_major: ctx.versionMajor, untested_version: v.ok && v.untested, companies, models, later, assets, missing };
+  return { observed_at: ctx.now.toISOString(), version_major: ctx.versionMajor, untested_version: v.ok && v.untested, companies, models, later, assets, missing, ...(offBank.length ? { outstanding_journals: offBank } : {}) };
 }

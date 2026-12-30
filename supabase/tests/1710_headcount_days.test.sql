@@ -9,7 +9,15 @@
 --   record_headcount_day: delete the `approved_at is not null` refusal ........................ 'AC-HC-007 ... approved line is final'
 begin;
 create extension if not exists pgtap;
-select plan(38);
+select plan(39);
+-- #2745: the figures of a refusal travel in its DETAIL, so the app never reads them out of the sentence.
+create or replace function pg_temp.refusal_figures(p_sql text) returns jsonb language plpgsql as $f$
+declare d text;
+begin
+  execute p_sql; return '"not refused"';
+exception when others then get stacked diagnostics d = pg_exception_detail; return nullif(d, '')::jsonb;
+end $f$;
+grant execute on function pg_temp.refusal_figures(text) to authenticated;
 
 insert into organizations (id, name, default_currency) values ('17100000-0000-0000-0000-00000000000a', 'Head Count Org', 'IDR'), ('17100000-0000-0000-0000-00000000000b', 'Other Org', 'IDR');
 update organizations set built_in_roles_enabled = true where id = '17100000-0000-0000-0000-00000000000a';
@@ -71,13 +79,14 @@ select throws_ok($$ select public.record_headcount_day('17100000-0000-0000-0000-
 select throws_ok($$ select public.record_headcount_day('17100000-0000-0000-0000-000000000401', '17100000-0000-0000-0000-000000000c01', (select t from d) - 5, '17100000-0000-0000-0000-000000000e01', 501) $$, '22023', 'HC_COUNT: a head count is a whole number from 1 to 500', 'AC-HC-007 a count of 501 is refused');
 select throws_ok($$ select public.record_headcount_day('17100000-0000-0000-0000-000000000401', '17100000-0000-0000-0000-000000000c01', (select t from d) + 1, '17100000-0000-0000-0000-000000000e01', 2) $$, '23514', 'HC_DATE_FUTURE: a head count cannot be recorded for a future date', 'AC-HC-007 a future date is refused');
 select throws_ok($$ select public.record_headcount_day('17100000-0000-0000-0000-000000000401', '17100000-0000-0000-0000-000000000c01', (select t from d) - 30, '17100000-0000-0000-0000-000000000e01', 2) $$, '23514', null, 'AC-HC-007 a date before the back-date limit is refused');
+select is(pg_temp.refusal_figures($$ select public.record_headcount_day('17100000-0000-0000-0000-000000000401', '17100000-0000-0000-0000-000000000c01', (select t from d) - 30, '17100000-0000-0000-0000-000000000e01', 2) $$), jsonb_build_object('date', to_char((select t from d) - (select attendance_backdate_days from public.organizations where id = '17100000-0000-0000-0000-00000000000a'), 'YYYY-MM-DD')), '#2745 the figures of this refusal are in its details');
 select throws_ok($$ select public.record_headcount_day('17100000-0000-0000-0000-000000000401', '17100000-0000-0000-0000-000000000c01', (select t from d) - 5, '17100000-0000-0000-0000-000000000e02', 2) $$, '22023', 'HC_CLASS: choose a labour class that is not archived', 'AC-HC-007 an archived class is refused');
 select lives_ok($$ select public.record_headcount_day('17100000-0000-0000-0000-000000000401', '17100000-0000-0000-0000-000000000c01', (select t from d) - 1, '17100000-0000-0000-0000-000000000e01', 5) $$, 'AC-HC-007 entering the same class again before approval replaces the number');
 select is((select count(*)::int from public.headcount_days where work_date = (select t from d) - 1), 1, 'AC-HC-007 still one line for the day and class');
 select is((select head_count from public.headcount_days where work_date = (select t from d) - 1), 5, 'AC-HC-007 the new number is kept');
-select throws_ok($$ select public.approve_headcount_day((select id from public.headcount_days where work_date = (select t from d) - 1)) $$, '42501', 'separation of duties: the person who entered a head count cannot approve it', 'AC-HC-006 the person who entered a head count cannot approve it');
+select throws_ok($$ select public.approve_headcount_day((select id from public.headcount_days where work_date = (select t from d) - 1)) $$, '42501', 'HC_SOD: the person who entered a head count cannot approve it', 'AC-HC-006 the person who entered a head count cannot approve it');
 select pg_temp.act_as('17100000-0000-0000-0000-0000000000a5');
-select throws_ok($$ select public.approve_headcount_day((select id from public.headcount_days where work_date = (select t from d) - 4)) $$, '42501', 'separation of duties: the person who entered a head count cannot approve it', 'AC-HC-006 the foreman who entered it cannot approve it either');
+select throws_ok($$ select public.approve_headcount_day((select id from public.headcount_days where work_date = (select t from d) - 4)) $$, '42501', 'HC_SOD: the person who entered a head count cannot approve it', 'AC-HC-006 the foreman who entered it cannot approve it either');
 select throws_ok($$ select public.approve_headcount_day((select id from public.headcount_days where work_date = (select t from d) - 3)) $$, '42501', 'not authorized', 'AC-HC-006 a foreman with the Engineer role cannot approve another''s line');
 select pg_temp.act_as('17100000-0000-0000-0000-0000000000a4');
 select throws_ok($$ select public.approve_headcount_day((select id from public.headcount_days where work_date = (select t from d) - 3)) $$, '42501', 'not authorized', 'AC-HC-006 Finance cannot approve');

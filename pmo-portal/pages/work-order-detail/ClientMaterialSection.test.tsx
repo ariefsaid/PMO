@@ -517,7 +517,7 @@ describe('ClientMaterialSection', () => {
 
   it('a refused write from the database reaches the dialog in plain words', async () => {
     const m = h.mutations as { recordRelease: { mutateAsync: ReturnType<typeof vi.fn> } };
-    m.recordRelease.mutateAsync.mockRejectedValue(Object.assign(new Error('CSR_RELEASE_BELOW_COLLECTED: a release of 5 would take reserved below the 50 already collected'), { code: 'P0001' }));
+    m.recordRelease.mutateAsync.mockRejectedValue(Object.assign(new Error('CSR_RELEASE_BELOW_COLLECTED: a release of 5 would take reserved below the 50 already collected'), { code: 'P0001', details: '{"n":"50"}' }));
     renderIt();
     await userEvent.click(screen.getByRole('button', { name: 'Record release' }));
     const dialog = await screen.findByRole('dialog');

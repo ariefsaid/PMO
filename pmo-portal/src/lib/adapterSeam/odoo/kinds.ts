@@ -50,8 +50,9 @@ export interface KindSpec {
 }
 
 export const KIND_SPECS: Record<DirectoryKind, KindSpec> = {
+  // The currency's display name is its ISO code; the id means nothing outside this Odoo (#1507).
   company: { model: 'res.company', fields: ['name', 'currency_id', 'write_date'], company: null,
-    parse: (r) => withAttrs(base(r, r.name, null, false), { currency: m2o(r.currency_id) }) },
+    parse: (r) => withAttrs(base(r, r.name, null, false), { currency: m2oName(r.currency_id) }) },
   partner: { model: 'res.partner', fields: ['name', 'vat', 'ref', 'is_company', 'parent_id', 'active', 'supplier_rank', 'customer_rank', 'write_date'], company: 'company_id',
     parse: (r) => withAttrs(base(r, r.name, r.ref, r.parent_id), { vat: str(r.vat), is_company: r.is_company === true, supplier_rank: Number(r.supplier_rank ?? 0), customer_rank: Number(r.customer_rank ?? 0) }) },
   product: { model: 'product.product', fields: ['default_code', 'name', 'uom_id', 'property_account_income_id', 'purchase_ok', 'sale_ok', 'is_storable', 'active', 'write_date'], company: 'company_id',

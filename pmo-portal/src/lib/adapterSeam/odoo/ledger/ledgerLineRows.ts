@@ -1,5 +1,5 @@
 /**
- * Odoo ledger line → mirror rows (DD-ODA-1/2, FR-ODA-002/003/005). One row per (line × linked project account) plus one
+ * Odoo ledger line → mirror rows (DD-ODA-1/2, FR-ODA-002/003/005). One row per (line × analytic account) plus one
  * unattributed row for the rest, so the rows of a line sum to its debit and credit exactly. PMO splits `debit`/`credit`
  * by the stored percentage; the last row absorbs the rounding remainder. Pure: no I/O, no float.
  */
@@ -52,7 +52,16 @@ export function parseDistributionKey(key: string, accounts: ProjectAccounts): st
   return hits.length === 1 && accounts.get(hits[0])!.length === 1 ? hits[0] : null;
 }
 
-/** Percentage shares per project id (null = unattributed), in first-seen order with the unattributed share last. */
+/**
+ * The account of a well-formed key that names no linked account (#1507): its row keeps the account, so it reads as unlinked and
+ * never as a line without one. ponytail: a key across plans keeps its first account; store the key itself if a client needs them all named.
+ */
+function unlinkedAccount(key: string, accounts: ProjectAccounts): string | null {
+  const ids = key.split(',');
+  return ids.every((id) => /^[1-9]\d*$/.test(id) && !accounts.has(id)) ? ids[0] : null;
+}
+
+/** Percentage shares per analytic account id (null = unattributed), in first-seen order with the unattributed share last. */
 function shares(distribution: LedgerLine['distribution'], accounts: ProjectAccounts): Array<[string | null, bigint]> {
   const byProject = new Map<string | null, bigint>();
   let total = 0n;
@@ -60,7 +69,7 @@ function shares(distribution: LedgerLine['distribution'], accounts: ProjectAccou
     const p = toNano(pct);
     if (p === null || p < 0n) return [[null, HUNDRED]];
     total += p;
-    const id = parseDistributionKey(key, accounts);
+    const id = parseDistributionKey(key, accounts) ?? unlinkedAccount(key, accounts);
     byProject.set(id, (byProject.get(id) ?? 0n) + p);
   }
   // Over 100% cannot be split exactly; show the whole line unattributed rather than invent a split.

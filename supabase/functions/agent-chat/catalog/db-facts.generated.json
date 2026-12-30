@@ -19429,6 +19429,59 @@
     },
     {
       "schema": "public",
+      "name": "odoo_stock_cost_held_lines",
+      "kind": "r",
+      "description": null,
+      "primaryKey": [
+        "id"
+      ],
+      "columns": [
+        {
+          "name": "id",
+          "udt_name": "uuid",
+          "ordinal": 1,
+          "description": null,
+          "select": true
+        },
+        {
+          "name": "org_id",
+          "udt_name": "uuid",
+          "ordinal": 2,
+          "description": null,
+          "select": true
+        },
+        {
+          "name": "analytic_line_id",
+          "udt_name": "int8",
+          "ordinal": 3,
+          "description": null,
+          "select": true
+        },
+        {
+          "name": "odoo_product_id",
+          "udt_name": "int8",
+          "ordinal": 4,
+          "description": null,
+          "select": true
+        },
+        {
+          "name": "product_name",
+          "udt_name": "text",
+          "ordinal": 5,
+          "description": null,
+          "select": true
+        },
+        {
+          "name": "source_write_date",
+          "udt_name": "text",
+          "ordinal": 6,
+          "description": null,
+          "select": true
+        }
+      ]
+    },
+    {
+      "schema": "public",
       "name": "odoo_stock_cost_lines",
       "kind": "r",
       "description": null,
@@ -42251,6 +42304,18 @@
     },
     {
       "schema": "public",
+      "name": "apply_odoo_stock_cost_page_with_held",
+      "arguments": "p_org_id uuid, p_rows jsonb, p_held jsonb, p_cursor text",
+      "argumentNames": [
+        "p_org_id",
+        "p_rows",
+        "p_held",
+        "p_cursor"
+      ],
+      "execute": false
+    },
+    {
+      "schema": "public",
       "name": "apply_org_switch_defaults",
       "arguments": "p_org uuid",
       "argumentNames": [
@@ -44444,6 +44509,16 @@
       "arguments": "p_org uuid",
       "argumentNames": [
         "p_org"
+      ],
+      "execute": false
+    },
+    {
+      "schema": "public",
+      "name": "capture_revision_witness",
+      "arguments": "p_org uuid, p_revision text",
+      "argumentNames": [
+        "p_org",
+        "p_revision"
       ],
       "execute": false
     },
@@ -54166,6 +54241,13 @@
     },
     {
       "schema": "public",
+      "name": "odoo_stock_costs_held",
+      "arguments": "",
+      "argumentNames": null,
+      "execute": true
+    },
+    {
+      "schema": "public",
       "name": "odoo_sweep_tick",
       "arguments": "",
       "argumentNames": null,
@@ -56680,11 +56762,13 @@
     {
       "schema": "public",
       "name": "purchase_capture_ledger_page",
-      "arguments": "p_cursor uuid DEFAULT NULL::uuid, p_limit integer DEFAULT 500, p_project_id uuid DEFAULT NULL::uuid",
+      "arguments": "p_cursor uuid DEFAULT NULL::uuid, p_limit integer DEFAULT 500, p_project_id uuid DEFAULT NULL::uuid, p_revision text DEFAULT NULL::text, p_witness text DEFAULT NULL::text",
       "argumentNames": [
         "p_cursor",
         "p_limit",
-        "p_project_id"
+        "p_project_id",
+        "p_revision",
+        "p_witness"
       ],
       "execute": true
     },

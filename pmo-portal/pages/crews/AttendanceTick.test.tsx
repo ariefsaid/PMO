@@ -271,7 +271,7 @@ describe('attendance tick screen (#2528)', () => {
   it('#3237 a week refused for a day without hours names the date', async () => {
     const user = userEvent.setup();
     h.day.data = people.map((_, i) => ({ id: `a${i}`, worker_id: `w${i + 1}`, status: 'present', hours: 8, overtime_hours: null, reason: null }));
-    h.generate = vi.fn().mockRejectedValue(new AppError('ATT_HOURS_MISSING: the hours for 2026-11-17 are not set yet; set them before the week is submitted', '23514'));
+    h.generate = vi.fn().mockRejectedValue(new AppError('ATT_HOURS_MISSING: the hours for 2026-11-17 are not set yet; set them before the week is submitted', '23514', '{"date":"2026-11-17"}'));
     renderAt();
     await user.click(screen.getByRole('button', { name: 'Send the week for approval' }));
     expect(await screen.findByText(/Ana: The hours for 17 Nov.* are not set yet/)).toBeInTheDocument();

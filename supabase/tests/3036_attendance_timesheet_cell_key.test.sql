@@ -1,7 +1,15 @@
 -- 3036: attendance generation owns its linked line and full composite key without overwriting a manual sibling.
 begin;
 create extension if not exists pgtap;
-select plan(16);
+select plan(17);
+-- #2745: the figures of a refusal travel in its DETAIL, so the app never reads them out of the sentence.
+create or replace function pg_temp.refusal_figures(p_sql text) returns jsonb language plpgsql as $f$
+declare d text;
+begin
+  execute p_sql; return '"not refused"';
+exception when others then get stacked diagnostics d = pg_exception_detail; return nullif(d, '')::jsonb;
+end $f$;
+grant execute on function pg_temp.refusal_figures(text) to authenticated;
 
 insert into organizations (id, name, default_currency, attendance_backdate_days) values
   ('30360000-0000-0000-0000-00000000020a', 'ATS Cell Key Org', 'IDR', 60);
@@ -114,6 +122,7 @@ select is((select hours from timesheet_entries where id = '30360000-0000-0000-00
 
 select throws_like($$ select attendance_generate_timesheet('30360000-0000-0000-0000-000000002f01', pg_temp.week() + 7) $$,
   'ATT_TS_MANUAL_ENTRY:%', '3036 a same-full-key manual line still refuses');
+select is(pg_temp.refusal_figures($$ select attendance_generate_timesheet('30360000-0000-0000-0000-000000002f01', pg_temp.week() + 7) $$), jsonb_build_object('date', to_char(pg_temp.week() + 7, 'YYYY-MM-DD')), '#2745 the figures of this refusal are in its details');
 select is((select hours from timesheet_entries where id = '30360000-0000-0000-0000-000000002721'), 3.00::numeric,
   '3036 refused generation leaves the manual collision hours untouched');
 select is((select jsonb_build_object('work_order_id', work_order_id, 'discipline_id', discipline_id, 'notes', notes)
