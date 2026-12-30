@@ -8,6 +8,8 @@ export interface ColumnChooserItem {
   label: string;
   /** Primary / identity columns stay visible and cannot be unchecked. */
   locked?: boolean;
+  /** Heading of the group this column is listed under. Columns of one group must follow each other. */
+  group?: string;
 }
 
 export interface ListColumnsConfig {
@@ -21,6 +23,8 @@ export interface ListColumnsConfig {
   hidden?: boolean;
   /** Keep the chooser present but inert while list data is loading. */
   pending?: boolean;
+  /** A line under the "n of m columns" count, for a list whose export uses the chosen columns. Setting it adds the count header. */
+  note?: string;
 }
 
 function storageKey(listId: string, userId: string | undefined, version = 1): string {
@@ -162,6 +166,7 @@ export function useColumnVisibility<Row>(
         key: col.key,
         label: columnChooserLabel(col),
         locked: !isColumnHideable(col, index),
+        ...(col.group ? { group: col.group } : {}),
       })),
     [displayColumns],
   );

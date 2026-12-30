@@ -1,0 +1,6 @@
+{
+  "definer_functions": [
+    "daily_sales_page(jsonb)",
+    "daily_sales_totals(jsonb)"
+  ]
+}

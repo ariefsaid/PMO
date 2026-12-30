@@ -628,6 +628,14 @@ describe('two-line phone card (cardLines)', () => {
     expect(first.querySelectorAll('dl')).toHaveLength(1);
   });
 
+  it('valueFirst puts the value at the end of the name line, the progress at the end of line two, and the status on a third line', () => {
+    const [first] = show({ cardLines: (r) => ({ ...lines(r), valueFirst: true }) });
+    expect(line(first, 1)).toHaveTextContent('$125,000');
+    expect(line(first, 1)).not.toHaveTextContent('Active');
+    expect(Array.from(line(first, 2).querySelectorAll('dd')).map((dd) => dd.textContent)).toEqual(['Harbour Authority', '45% done']);
+    expect(first.querySelector('[data-card-line="3"]')).toHaveTextContent('Active');
+  });
+
   it('names each fact for a screen reader only', () => {
     const [first] = show();
     const labels = Array.from(line(first, 2).querySelectorAll('dt'));

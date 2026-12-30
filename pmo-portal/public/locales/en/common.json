@@ -2589,6 +2589,7 @@
       "journals": "Journals",
       "materialRequests": "Material requests",
       "safety": "Safety summary",
+      "dailySales": "Daily sales",
       "siteReports": "Site reports"
     },
     "notifications": {
