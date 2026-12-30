@@ -9,8 +9,8 @@
  *
  * Given a two-year project where one year pushed and the other was blocked by a Desk-authored Budget,
  * When the user opens the Budget tab,
- * Then BOTH years are on screen: the pushed year states its enforcement, and the blocked year has its
- * OWN banner naming ITS fiscal year and its remedy. When the blocking document is cancelled and the
+ * Then BOTH years are on screen in the version row: the pushed year states its enforcement and the blocked
+ * year says "Not sent". "Sources and budget enforcement" gives the blocked year its OWN line with the reason. When the blocking document is cancelled and the
  * push runs again, the surface shows both years enforcing.
  *
  * ⚑ HONEST SCOPE. `budget-unowned-live-occupant` is deliberately NOT retryable (`pushErrorCopy.ts`) —
@@ -100,21 +100,23 @@ test.describe('AC-BFY-026: a fan-out reports one status per year, never one for 
       await login(page, ACTIVATOR_EMAIL);
       await openBudgetTab(page, seeded.projectId);
 
-      const blocked = page.getByRole('alert').filter({ hasText: new RegExp(`Fiscal year ${fy2.name}`, 'i') });
-      await expect(blocked, `the BLOCKED year has its own banner, naming ${fy2.name}`).toHaveCount(1);
-      await expect(blocked, 'and it says what is actually true of that year in ERPNext').toContainText(
-        /not enforcing any budget|still enforcing the previous budget/i,
-      );
+      // At a glance: the version row names each year with its own state.
+      const versions = page.getByRole('region', { name: 'Budget versions' });
+      await expect(versions.getByText(`Enforced by ERPNext · ${fy1.name}`), `the year that DID push is named, not collapsed into the failure`).toBeVisible({ timeout: 20_000 });
+      await expect(versions.getByText(`Not sent · ${fy2.name}`), `the BLOCKED year is named, ${fy2.name}`).toBeVisible();
+
+      // The reason and the remedy: one line per year under "Sources and budget enforcement".
+      const yearLine = (fy: string) => page.getByTestId('budget-erp-notice').locator('> span').filter({ hasText: `(${fy})` });
+      await page.getByText('Sources and budget enforcement').click();
+      const blocked = yearLine(fy2.name);
+      await expect(blocked, `the BLOCKED year has its own line, naming ${fy2.name}`).toHaveCount(1, { timeout: 20_000 });
+      await expect(blocked).toContainText('Not sent');
+      await expect(blocked, 'and it says why that year did not land').toContainText('a budget for this project and fiscal year that PMO did not create');
       await expect(
         blocked.getByRole('button', { name: /retry the push/i }),
-        'Retry is WITHHELD for a failure a retry cannot fix — the remedy is a person cancelling their document',
+        'Retry is WITHHELD for a failure a retry cannot fix — the remedy is a person deciding about that document',
       ).toHaveCount(0);
-
-      // …and the healthy year is stated too, on the same screen, naming ITS year.
-      await expect(
-        page.getByText(new RegExp(`Fiscal year ${fy1.name}`, 'i')),
-        `the year that DID push is reported as well, named — not collapsed into the failure`,
-      ).toBeVisible();
+      await expect(yearLine(fy1.name), 'the healthy year is stated beside it').toContainText('Enforced by ERPNext');
 
       // ── The accountant cancels their document; the push runs again. ──
       await benchCancel('Budget', deskBudget);
@@ -125,11 +127,8 @@ test.describe('AC-BFY-026: a fan-out reports one status per year, never one for 
       // ── The surface follows the ledger: no year is left saying "blocked". ──
       await page.reload();
       await openBudgetTab(page, seeded.projectId);
-      await expect(
-        page.getByRole('alert').filter({ hasText: new RegExp(`Fiscal year ${fy2.name}`, 'i') }),
-        'the blocked banner for that year is gone once the year actually pushed',
-      ).toHaveCount(0);
-      await expect(page.getByText(new RegExp(`Fiscal year ${fy2.name}`, 'i')).first()).toBeVisible();
+      await expect(versions.getByText(`Enforced by ERPNext · ${fy2.name}`), 'that year is enforcing once it actually pushed').toBeVisible({ timeout: 20_000 });
+      await expect(versions.getByText(`Not sent · ${fy2.name}`), 'and no longer says it was not sent').toHaveCount(0);
     } finally {
       if (deskBudget) {
         try {
