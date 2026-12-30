@@ -71,6 +71,19 @@ describe('AC-RTD-014 an approval step can name the built-in role that decides it
     expect(h.setChain).toHaveBeenCalledWith({ steps: [{ role: 'Project Manager', jobRole: null, label: 'Site check', onlyOverPlan: false }], openedStepIds: ['c1'] });
   });
 
+  it('saves the steps in the order they were moved to (#2989)', async () => {
+    h.chain = ['One', 'Two', 'Three'].map((label, i) => ({ id: `c${i + 1}`, position: i + 1, role: 'Finance', jobRole: null, label, onlyOverPlan: false }));
+    mount();
+    const button = (step: number, name: string) => within(screen.getAllByTestId('chain-step')[step]).getByRole('button', { name });
+    expect(button(0, 'Move up')).toBeDisabled();
+    expect(button(2, 'Move down')).toBeDisabled();
+    await userEvent.click(button(2, 'Move up'));
+    await userEvent.click(button(0, 'Move down'));
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }));
+    expect(h.setChain.mock.calls[0][0].steps.map((s: { label: string }) => s.label)).toEqual(['Three', 'One', 'Two']);
+    expect(h.setChain.mock.calls[0][0].openedStepIds).toEqual(['c1', 'c2', 'c3']);
+  });
+
   it('with built-in roles off, a plain step shows no built-in role control; a step that names one shows it disabled with the reason', () => {
     h.builtInOn = false;
     h.chain = [
