@@ -5,8 +5,8 @@
  *
  * Stated money facts, so the oracle is not an accident of fixtures:
  *  - currency IDR (SAR_CURRENCY): the bench company "PMO Smoke Co" bills in IDR (asserted) and the procurement states
- *    IDR; the mirrored bill carries the ERP doc's own currency, so the org's default (USD in the seed) never decides it
- *    and this test never touches `organizations`;
+ *    IDR; the mirrored bill carries the ERP doc's own currency. A bill is payable from PMO only in the org's main
+ *    currency, so the journey sets the org to IDR and puts back what it found;
  *  - VAT flag: the bill's VAT is the chosen template's PPN 11% Add row and nothing else. The project VAT flag
  *    (`projects.subject_to_vat`, OD-TAX-4) gates SALES invoices only, and this procurement has no project, so no
  *    flag is consulted (stated here so the oracle is not an accident of a project default);
@@ -21,7 +21,8 @@
  */
 import { test, expect } from '@playwright/test';
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
-import { SAR_CURRENCY } from './_sarHelpers';
+import { SAR_CURRENCY, signInAdmin, signInApprover } from './_sarHelpers';
+import { captureErpLink, restoreErpLink, type ErpLinkState } from './_erpLinkState';
 import { runFullSweep } from './_sweepHelpers';
 import { assertLocalBenchUrl } from './_benchGuard';
 import { laneIncomplete } from './_laneSettings';
@@ -36,7 +37,6 @@ const BENCH_KEY = process.env.ERPNEXT_BENCH_API_KEY ?? '';
 const BENCH_SECRET = process.env.ERPNEXT_BENCH_API_SECRET ?? '';
 const ORG_ID = process.env.E2E_ORG_ID ?? '00000000-0000-0000-0000-000000000001';
 const ADMIN_EMAIL = 'admin@acme.test';
-const SEED_PASSWORD = 'Passw0rd!dev';
 
 const COMPANY = 'PMO Smoke Co';
 const TAX_PARENT = 'Duties and Taxes - PSC';
@@ -113,6 +113,8 @@ interface Seed { companyId: string; procurementId: string | null; piRecordId: st
 /** Seeds into `s` as it goes, so cleanup removes whatever was created even when a later step throws. */
 async function seed(admin: SupabaseClient, s: Seed): Promise<void> {
   const suffix = `${Date.now()}-${crypto.randomUUID().slice(0, 8)}`;
+  const { data: approver, error: approverErr } = await admin.from('profiles').select('id').eq('email', ADMIN_EMAIL).single();
+  if (approverErr) throw new Error(`approver profile read failed: ${approverErr.message}`);
   const companyId = s.companyId;
   const { error: companyErr } = await admin.from('companies').insert({ id: companyId, org_id: ORG_ID, name: `Spike Supplier ${suffix}`, type: 'Vendor' });
   if (companyErr) throw new Error(`seed companies failed: ${companyErr.message}`);
@@ -122,7 +124,7 @@ async function seed(admin: SupabaseClient, s: Seed): Promise<void> {
   );
   if (refErr) throw new Error(`seed external_refs failed: ${refErr.message}`);
   const { data: proc, error: procErr } = await admin.from('procurements')
-    .insert({ org_id: ORG_ID, title: `AC-VWH-005 case ${suffix}`, vendor_id: companyId, status: 'Ordered', currency: SAR_CURRENCY })
+    .insert({ org_id: ORG_ID, title: `AC-VWH-005 case ${suffix}`, vendor_id: companyId, status: 'Vendor Invoiced', currency: SAR_CURRENCY, approved_by_id: approver.id, approved_total_value: 1110000 })
     .select('id').single();
   if (procErr || !proc) throw new Error(`seed procurements failed: ${procErr?.message}`);
   s.procurementId = (proc as { id: string }).id;
@@ -136,11 +138,12 @@ async function seed(admin: SupabaseClient, s: Seed): Promise<void> {
   const { error: flipErr } = await admin.from('external_domain_ownership')
     .upsert({ org_id: ORG_ID, external_tier: 'erpnext', domain: 'procurement' }, { onConflict: 'org_id,external_tier,domain' });
   if (flipErr) throw new Error(`seed ownership failed: ${flipErr.message}`);
+  // A bill is payable from PMO only in the org's main currency; the seed org is USD and the bench company bills in IDR.
+  const { error: currencyErr } = await admin.from('organizations').update({ default_currency: SAR_CURRENCY }).eq('id', ORG_ID);
+  if (currencyErr) throw new Error(`seed org currency failed: ${currencyErr.message}`);
 }
 
-async function cleanup(admin: SupabaseClient, s: Seed): Promise<void> {
-  await admin.from('external_domain_ownership').delete().eq('org_id', ORG_ID).eq('external_tier', 'erpnext').eq('domain', 'procurement');
-  await admin.from('external_org_bindings').delete().eq('org_id', ORG_ID).eq('external_tier', 'erpnext');
+async function cleanup(admin: SupabaseClient, s: Seed, priorLink: ErpLinkState): Promise<void> {
   if (s.procurementId) {
     await admin.from('payments').delete().eq('procurement_id', s.procurementId);
     await admin.from('procurement_invoices').delete().eq('procurement_id', s.procurementId);
@@ -149,14 +152,13 @@ async function cleanup(admin: SupabaseClient, s: Seed): Promise<void> {
   await admin.from('external_refs').delete().eq('org_id', ORG_ID).eq('domain', 'procurement').in('pmo_record_id', [s.piRecordId, s.peRecordId]);
   await admin.from('external_refs').delete().eq('org_id', ORG_ID).eq('domain', 'companies').eq('pmo_record_id', s.companyId);
   await admin.from('companies').delete().eq('id', s.companyId);
+  await restoreErpLink(admin, priorLink);
 }
 
 test('AC-VWH-005 a bill with PPh withheld is recorded gross with VAT and withholding, paid at the net, and ends Paid in PMO with its cost gross of the withholding', async () => {
   const admin = createClient(AUTH_URL, SERVICE_KEY);
-  const authClient = createClient(AUTH_URL, ANON_KEY);
-  const { data: signIn, error: signInErr } = await authClient.auth.signInWithPassword({ email: ADMIN_EMAIL, password: SEED_PASSWORD });
-  if (signInErr || !signIn.session) throw new Error(`sign-in failed: ${signInErr?.message}`);
-  const token = signIn.session.access_token;
+  const token = await signInAdmin(AUTH_URL, ANON_KEY);
+  const payerToken = await signInApprover(AUTH_URL, ANON_KEY); // Finance pays; the Admin approved the case.
 
   // Bench facts this journey states rather than assumes.
   expect((await readDoc('Company', COMPANY)).default_currency, 'the bench company bills in IDR').toBe(SAR_CURRENCY);
@@ -168,6 +170,7 @@ test('AC-VWH-005 a bill with PPh withheld is recorded gross with VAT and withhol
     .toEqual(TEMPLATE_ROWS.map((r) => [r.account_head, r.rate, r.add_deduct_tax, r.category]));
 
   const s: Seed = { companyId: crypto.randomUUID(), procurementId: null, piRecordId: crypto.randomUUID(), peRecordId: crypto.randomUUID() };
+  const priorLink = await captureErpLink(admin);
   try {
     await seed(admin, s);
     // 1. Record the bill with the withholding template (IDR 1,000,000 net).
@@ -201,7 +204,7 @@ test('AC-VWH-005 a bill with PPh withheld is recorded gross with VAT and withhol
     });
 
     // 4. Pay the vendor the NET.
-    const pe = await dispatch(token, {
+    const pe = await dispatch(payerToken, {
       id: s.peRecordId, procurementId: s.procurementId, vendorId: s.companyId, invoiceId: s.piRecordId,
       erp_doc_kind: 'payment', paid_amount: 1090000,
       references: [{ reference_doctype: 'Purchase Invoice', reference_name: piName, allocated_amount: 1090000 }],
@@ -216,6 +219,6 @@ test('AC-VWH-005 a bill with PPh withheld is recorded gross with VAT and withhol
     const { data: settled } = await bill();
     expect(settled).toMatchObject({ status: 'Paid', erp_outstanding_amount: 0, amount: 1110000, tax_amount: 110000, withheld_amount: 20000 });
   } finally {
-    await cleanup(admin, s);
+    await cleanup(admin, s, priorLink);
   }
 });
