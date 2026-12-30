@@ -202,7 +202,7 @@ export function ErpSetupChecklist(
   const accountLinkNotes = useAccountLinkNotes();
   const incomplete = setup.data ? getErpSetupIncompleteness(setup.data) : null;
   const fiscalYearTask = setup.data ? fiscalYearOperatorTask(setup.data) : null;
-  const hasOutstandingSetup = incomplete ? Object.values(incomplete).some(Boolean) : false;
+  const hasOutstandingSetup = (incomplete ? Object.values(incomplete).some(Boolean) : false) || fiscalYearTask !== null;
   const actionLink =
     'text-sm font-medium text-foreground underline underline-offset-4 break-words';
   return (
