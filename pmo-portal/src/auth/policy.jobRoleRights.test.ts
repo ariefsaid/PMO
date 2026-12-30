@@ -116,6 +116,15 @@ describe('job-role rights (2040–2047)', () => {
     expect(can('view', 'siteCheckpoint', as('Project Manager', 'construction_manager', { record }))).toBe(false);
   });
 
+  it('REQ-25 the Operational Manager reads the site report revenue and Validated to date on every project; other job roles keep their scope', () => {
+    const record = { project_manager_id: 'someone-else', status: 'submitted' };
+    expect(can('view', 'dailySiteReportRevenue', as('Project Manager', 'operational_manager', { record }))).toBe(true);
+    expect(can('view', 'dailySiteReportRevenue', as('Project Manager', 'construction_manager', { record }))).toBe(false);
+    expect(can('view', 'dailySiteReportRevenue', as('Engineer', 'planner', { record }))).toBe(false);
+    // Money reads that REQ-25 does not open stay as they were.
+    expect(can('view', 'siteCheckpoint', as('Project Manager', 'operational_manager', { record }))).toBe(false);
+  });
+
   it('the Quantity Surveyor records surveys and reads claims and steps', () => {
     expect(can('create', 'surveyRecord', as('Engineer', 'quantity_surveyor', { record: { status: 'Issued' } }))).toBe(true);
     expect(can('create', 'surveyRecord', as('Engineer', 'planner', { record: { status: 'Issued' } }))).toBe(false);

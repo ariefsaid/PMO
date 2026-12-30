@@ -6,7 +6,7 @@
 --   mut:dsr_validate_roles_valid .... 'AC-DRVR-002 a field role is refused'
 --   mut:dsr_validate_roles_on ....... 'AC-DRVR-002 naming roles while built-in roles are off is refused'
 --   mut:dsr_validate_org_role ....... 'AC-DRVR-003 a holder of an assigned job role validates another person''s report end-to-end'
---   mut:dsr_queue_revenue_mask ...... 'AC-DRVR-007 dsr_validation_queue masks total_revenue for a validator without revenue permission'
+--   mut:ds_queue_revenue_gate ...... 'AC-DRVR-007 dsr_validation_queue masks total_revenue for a validator without revenue permission'
 --   mut:dsr_route_validate_roles .... 'AC-DRVR-008 sole-Admin author with an assigned safety officer resolves as job_roles instead of nobody'
 -- 2886: the example job role is the safety officer: since 2886 a held site supervisor validates by default, so it no longer stands for an unassigned role.
 begin;

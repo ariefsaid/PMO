@@ -1,0 +1,5 @@
+{
+  "definer_functions": [
+    "dsr_may_see_daily_revenue(uuid)"
+  ]
+}
