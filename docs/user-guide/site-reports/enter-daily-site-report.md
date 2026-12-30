@@ -25,6 +25,10 @@ work order.
      and adds nothing. The lines show as rows. Choose **Change** on a row to edit it and **Done** when you finish.
      To write work that has no contract item, choose **Write work without an item**, then write the work.
      A line without a quantity is recorded as an activity and earns no revenue. A quantity needs a contract item.
+     An **activity line** is work with words only: no quantity, no contract item, no revenue. If you write a quantity on work that has no contract item,
+     the report cannot be validated, and the checker or validator names the line and asks for its contract item. Choose the contract item for that line first.
+     The **Stage** of a line is a list when its contract item has stages. Everyone who may enter or check the report sees the same list, with names only and no amounts.
+     A stage already on the line stays visible. If the list does not load, the field says so, keeps the stage and offers **Load the stages again**.
      The **Paper form** panel beside the lines shows your photo, so you can type from the sheet. On a phone, choose **View paper form**.
      Every line also has an optional **Sub area**, **Scope of work** (each at most 200 characters) and **Line note** (at most 500).
      Your organisation may add its own columns, such as a number "Weld diameter (inch)" or a list "Joint type". They sit beside the **Sub area**.
@@ -124,6 +128,10 @@ perintah kerja.
      menampilkan "Tanpa tarif" dan tidak menambah apa pun. Baris tampil sebagai daftar. Pilih **Ubah** pada sebuah baris untuk
      mengubahnya dan **Selesai** bila sudah. Untuk menulis pekerjaan tanpa item kontrak, pilih **Tulis pekerjaan tanpa item**, lalu
      tulis pekerjaannya. Baris tanpa jumlah tercatat sebagai kegiatan dan tidak menghasilkan pendapatan. Jumlah perlu item kontrak.
+     **Baris kegiatan** adalah pekerjaan yang hanya berupa kata: tanpa jumlah, tanpa item kontrak, tanpa pendapatan. Bila Anda menulis jumlah pada pekerjaan tanpa item kontrak,
+     laporan tidak dapat divalidasi, dan pengecek atau validator menyebut barisnya dan meminta item kontraknya. Pilih dulu item kontrak untuk baris itu.
+     **Tahap** sebuah baris berupa daftar bila item kontraknya punya tahap. Setiap orang yang boleh mengisi atau mengecek laporan melihat daftar yang sama, hanya nama tanpa nilai uang.
+     Tahap yang sudah ada pada baris tetap terlihat. Bila daftar tidak termuat, kolom ini mengatakannya, menyimpan tahapnya dan menawarkan **Muat tahap lagi**.
      Panel **Formulir kertas** di samping baris menampilkan foto Anda, jadi Anda bisa mengetik dari lembar itu. Di ponsel, pilih **Lihat formulir kertas**.
      Setiap baris juga punya **Sub area**, **Lingkup kerja** (masing-masing paling banyak 200 karakter) dan **Catatan baris** (paling banyak 500) yang bersifat opsional.
      Organisasi Anda dapat menambah kolomnya sendiri, misalnya angka "Diameter las (inci)" atau daftar "Jenis sambungan". Kolom itu berada di samping **Sub area**.
