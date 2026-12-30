@@ -812,6 +812,34 @@ export async function listMyTasksPage(input: MyTasksPageInput, client: typeof su
   };
 }
 
+/** A task as a home draws it: its name, its project and when it is due. */
+export type HomeTask = Pick<MyTask, 'id' | 'name' | 'project_id' | 'project_name' | 'end_date'>;
+/** What the homes show of the tasks: exact counts, and only the rows they draw. */
+export interface HomeTasks {
+  /** The organisation's day the counts are for. */
+  today: string;
+  /** The person's own open tasks that are late, and the ones due today. */
+  late: number;
+  dueToday: number;
+  /** The first late tasks, then the ones due this week. */
+  rows: HomeTask[];
+  /** The first open tasks by due date, for a week with nothing late or due. */
+  next: HomeTask[];
+  /** Late tasks of each project the person manages, by project id. A project without late tasks is not in it. */
+  lateByProject: Record<string, number>;
+}
+
+/** The one task read of a home, bounded however long the history is (3180). It shares its rules with My Tasks. */
+export async function getMyHomeTasks(client: typeof supabase = supabase): Promise<HomeTasks> {
+  const { data, error } = await client.rpc('my_home_tasks');
+  if (error) throw toAppError(error);
+  type Row = Omit<HomeTask, 'project_name'> & { project: { name: string; short_name: string | null } | null };
+  const home = data as { today: string; late: number; due_today: number; rows: Row[]; next: Row[]; projects: Record<string, number> } | null;
+  if (!home || !Array.isArray(home.rows) || !Array.isArray(home.next)) throw new AppError('The home tasks were not readable');
+  const toHomeTask = ({ project, ...task }: Row): HomeTask => ({ ...task, project_name: project ? projectDisplayName(project) : null });
+  return { today: home.today, late: home.late, dueToday: home.due_today, rows: home.rows.map(toHomeTask), next: home.next.map(toHomeTask), lateByProject: home.projects };
+}
+
 /** A My Tasks row as the database hands it over, by the full read or by the page read. */
 interface MyTaskRow {
   id: string;

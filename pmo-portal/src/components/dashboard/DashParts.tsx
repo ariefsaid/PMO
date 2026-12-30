@@ -12,8 +12,7 @@ import { useHeldFailure } from '@/src/lib/ui/useHeldFailure';
 import { StatusPill } from '@/src/components/blocks/StatusPill';
 import { cn } from '@/src/lib/ui/cn';
 import { statusLabel, statusTone, toneVariant } from '@/src/lib/status/statusMap';
-import { useMyTasks } from '@/src/hooks/useMyTasks';
-import { useOrgToday } from '@/src/hooks/useOrgToday';
+import { useHomeTasks } from '@/src/hooks/useMyTasks';
 
 /** Colour means exception only: overdue / over budget = red (`lost`), waiting on someone = amber (`warn`), the rest grey. */
 export type DashTone = 'lost' | 'warn' | 'neutral';
@@ -337,13 +336,11 @@ export const DashboardWaitsOnYou: React.FC<{
   calm?: boolean;
 }> = ({ rows, pending = false, error = false, onRetry, title, emptyLabel, testId, lead, actions, className, plain, count, linkCount, band, overdueOnly = false, skeletonRows, tasksEnabled = true, retryTasksWithQueue = false, waiting, readKey, queueComplete, holdClass, missingSources, emptyLink, calm }) => {
   const { t } = useTranslation('dashboard');
-  const tasks = useMyTasks(tasksEnabled);
-  const today = useOrgToday();
+  const tasks = useHomeTasks(tasksEnabled);
 
   const taskRows = useMemo(() => {
-    const open = (tasks.data ?? []).filter((task) => task.status !== 'Done');
-    const overdueCount = open.filter((task) => task.end_date !== null && task.end_date < today).length;
-    const dueTodayCount = open.filter((task) => task.end_date === today).length;
+    const overdueCount = tasks.data?.late ?? 0;
+    const dueTodayCount = tasks.data?.dueToday ?? 0;
     const next: (WaitRow & { count: number })[] = [];
 
     if (overdueCount > 0) {
@@ -365,7 +362,7 @@ export const DashboardWaitsOnYou: React.FC<{
       });
     }
     return next;
-  }, [tasks.data, today, t]);
+  }, [tasks.data, t]);
 
   // With no cached rows a manual retry changes error to pending. isFetched
   // distinguishes that retry from the initial load so the button keeps focus.

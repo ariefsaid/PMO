@@ -98,9 +98,7 @@ vi.mock('@/src/hooks/useWaitingForYouDetails', () => ({
     refetch: vi.fn(),
   }),
 }));
-vi.mock('@/src/hooks/useMyTasks', () => ({
-  useMyTasks: (enabled?: boolean) => { h.taskReadsEnabled.push(enabled); return { data: [], isPending: false, isError: false, refetch: vi.fn() }; },
-}));
+vi.mock('@/src/hooks/useMyTasks', async () => { const { mockHomeTasks } = await import('@/src/test/homeTasks'); return { useHomeTasks: (enabled?: boolean) => { h.taskReadsEnabled.push(enabled); return mockHomeTasks({ data: [], isPending: false, isError: false, refetch: vi.fn() }, '2026-10-27'); } }; });
 
 vi.mock('@/src/hooks/useErpPurchases', () => ({ useErpPurchases: () => ({ data: [], isPending: false, isError: false }) }));
 vi.mock('@/src/hooks/useWorkOrderBilling', () => ({ useUnbilledWorkOrders: (enabled?: boolean) => { h.unbilledReadsEnabled.push(enabled); return { data: { totals: [], incompleteCount: 0 }, isPending: false, isError: false, refetch: vi.fn() }; } }));

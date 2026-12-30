@@ -53466,6 +53466,15 @@
     },
     {
       "schema": "public",
+      "name": "my_home_tasks",
+      "arguments": "p_today date DEFAULT NULL::date",
+      "argumentNames": [
+        "p_today"
+      ],
+      "execute": true
+    },
+    {
+      "schema": "public",
       "name": "my_manpower_to_fill",
       "arguments": "",
       "argumentNames": [
@@ -62801,6 +62810,37 @@
       "arguments": "p_project_id uuid",
       "argumentNames": [
         "p_project_id"
+      ],
+      "execute": true
+    },
+    {
+      "schema": "public",
+      "name": "task_is_due_by",
+      "arguments": "p_status task_status, p_end date, p_day date",
+      "argumentNames": [
+        "p_status",
+        "p_end",
+        "p_day"
+      ],
+      "execute": true
+    },
+    {
+      "schema": "public",
+      "name": "task_is_late",
+      "arguments": "p_status task_status, p_end date, p_today date",
+      "argumentNames": [
+        "p_status",
+        "p_end",
+        "p_today"
+      ],
+      "execute": true
+    },
+    {
+      "schema": "public",
+      "name": "task_is_open",
+      "arguments": "p_status task_status",
+      "argumentNames": [
+        "p_status"
       ],
       "execute": true
     },
