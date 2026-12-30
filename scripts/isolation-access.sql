@@ -31,6 +31,8 @@ do $$ declare c record; m record; j text; cols text; begin
     j := (c.a_row || jsonb_build_object('id', c.b_id))::text;
     -- One person has one timesheet for a week, so A's approved sheet becomes B's own.
     if c.tbl = 'timesheets' then j := replace(j, c.a_row->>'user_id', 'a6120000-0000-4000-8000-0000000000b1'); end if;
+    -- A person with a login of A is copied without it: one login belongs to one live person, so B's copy would meet the unique index of live logins.
+    if c.tbl = 'people' then j := ((j::jsonb) - 'profile_id')::text; end if;
     j := replace(replace(j, 'a6120000-0000-4000-8000-00000000000a', 'a6120000-0000-4000-8000-00000000000b'), 'a6120000-0000-4000-8000-0000000000a1', 'a6120000-0000-4000-8000-0000000000b1');
     for m in select distinct a_id, b_id from _copy where a_id is not null and position(a_id in j) > 0 loop j := replace(j, m.a_id, m.b_id); end loop;
     select string_agg(format('%I', attname), ',' order by attnum) into cols from pg_attribute
