@@ -47363,6 +47363,19 @@
     },
     {
       "schema": "public",
+      "name": "dsr_item_stages",
+      "arguments": "p_work_order uuid, p_work_date date",
+      "argumentNames": [
+        "p_work_order",
+        "p_work_date",
+        "work_order_line_id",
+        "stage",
+        "position"
+      ],
+      "execute": true
+    },
+    {
+      "schema": "public",
       "name": "dsr_line_amount",
       "arguments": "p_quantity numeric, p_rate numeric",
       "argumentNames": [
