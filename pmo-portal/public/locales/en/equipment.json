@@ -306,11 +306,7 @@
   "costing": {
     "account": "Ledger account",
     "accountGroup": "Account group (instead of one account)",
-    "accountGroupNoun": "account group",
     "accountHelper": "Costs posted to this account (or account group) with no project are shared across projects by usage.",
-    "accountNoConnection": "An active ERPNext connection is needed to choose from the account list.",
-    "accountNotListed": "Not in the current account list. It is kept until you choose another.",
-    "accountSearch": "Search account name or number",
     "basis": "Costing basis",
     "change": "Change costing",
     "changeTitle": "Change costing for {{asset}}",

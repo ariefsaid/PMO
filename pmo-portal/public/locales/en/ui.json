@@ -1,4 +1,10 @@
 {
+  "accountPicker": {
+    "groupNoun": "account group",
+    "noConnection": "An active ERPNext connection is needed to choose from the account list.",
+    "notListed": "Not in the current account list. It is kept until you choose another.",
+    "search": "Search account name or number"
+  },
   "pickerNoun": {
     "account": "account",
     "area": "area",

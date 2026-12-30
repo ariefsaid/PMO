@@ -1,4 +1,10 @@
 {
+  "accountPicker": {
+    "groupNoun": "grup akun",
+    "noConnection": "Perlu koneksi ERPNext yang aktif untuk memilih dari daftar akun.",
+    "notListed": "Tidak ada di daftar akun saat ini. Nilai ini tetap disimpan sampai Anda memilih yang lain.",
+    "search": "Cari nama atau nomor akun"
+  },
   "pickerNoun": {
     "account": "akun",
     "area": "wilayah",
