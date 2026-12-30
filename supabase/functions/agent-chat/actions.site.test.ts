@@ -1,5 +1,6 @@
 import { assertEquals } from 'https://deno.land/std@0.224.0/assert/mod.ts';
 import { buildSitePayload } from './catalog/sitePayload.ts';
+import { withStoredLineIds } from './catalog/siteLines.ts';
 import { runStockDraft } from './catalog/customs/stockDraft.ts';
 import { runExpenseClaim } from './catalog/customs/expenseClaim.ts';
 import type { DeputyContext } from '../../../pmo-portal/src/lib/agent/runtime/port.ts';
@@ -141,4 +142,99 @@ Deno.test('#3570 a stale refusal is reported as unsaved and is not replayed', as
   assertEquals(result.code, 'DS002');
   assertEquals(result.message?.includes('Nothing was saved'), true);
   assertEquals(calls.length, 1);
+});
+
+Deno.test('#3951 the site report payload carries the line id and the description, and an activity line has no item or quantity', () => {
+  const payload = buildSitePayload('save_site_report_draft', { ...siteArgs, report: REPORT, progress: [
+    { id: 'line-1', workOrderLineId: 'item-1', quantity: '34' }, { id: 'line-2', description: 'Help unload material' },
+  ] }, 'req') as { p: { progress: Record<string, unknown>[] } };
+  assertEquals(payload.p.progress[0], { id: 'line-1', work_order_line_id: 'item-1', sub_stage: null, quantity: '34' });
+  assertEquals(payload.p.progress[1], { id: 'line-2', work_order_line_id: null, sub_stage: null, quantity: null, description: 'Help unload material' });
+});
+
+Deno.test('#3951 a line without an id takes the id of the stored line with the same item and stage, and an activity line is sent back with all its fields', () => {
+  const stored = [
+    { id: 'a', position: 1, work_order_line_id: 'item-1', description: null, removed: false },
+    { id: 'b', position: 2, work_order_line_id: null, description: 'Help unload material', removed: false, sub_stage: 'Stage B', section_id: 'sec-1' },
+    { id: 'c', position: 3, work_order_line_id: 'item-2', description: null, removed: true },
+  ];
+  const merged = withStoredLineIds([{ workOrderLineId: 'item-1', quantity: '34' }], stored);
+  assertEquals(merged, { lines: [{ workOrderLineId: 'item-1', quantity: '34', id: 'a' }, { id: 'b', description: 'Help unload material', subStage: 'Stage B', sectionId: 'sec-1' }], removed: [] });
+});
+
+Deno.test('#3951 a position alone never gives an id: another item at the same position is a new line and the stored line is named as removed', () => {
+  const stored = [{ id: 'a', position: 1, work_order_line_id: 'item-1', description: null, removed: false }];
+  const out = withStoredLineIds([{ workOrderLineId: 'item-9', quantity: '5' }], stored);
+  assertEquals(out?.lines, [{ workOrderLineId: 'item-9', quantity: '5' }]);
+  assertEquals(out?.removed.map((l) => l.id), ['a']);
+  assertEquals(withStoredLineIds([{ id: 'a', workOrderLineId: 'item-1', quantity: '5' }], stored), { lines: [{ id: 'a', workOrderLineId: 'item-1', quantity: '5' }], removed: [] });
+});
+
+Deno.test('#3951 two lines with the same item match in order only when both sides hold two', () => {
+  const stored = [
+    { id: 'a', position: 1, work_order_line_id: 'item-1', description: null, removed: false },
+    { id: 'b', position: 2, work_order_line_id: 'item-1', description: null, removed: false },
+  ];
+  const two = withStoredLineIds([{ workOrderLineId: 'item-1', quantity: '1' }, { workOrderLineId: 'item-1', quantity: '2' }], stored);
+  assertEquals(two?.lines.map((l) => l.id), ['a', 'b']);
+  const one = withStoredLineIds([{ workOrderLineId: 'item-1', quantity: '1' }], stored);
+  assertEquals(one?.lines, [{ workOrderLineId: 'item-1', quantity: '1' }]);
+  assertEquals(one?.removed.map((l) => l.id), ['a', 'b']);
+});
+
+Deno.test('#3951 lines of the same item with another stage do not take each other\'s ids', () => {
+  const stored = [{ id: 'a', position: 1, work_order_line_id: 'item-1', sub_stage: 'S1', description: null, removed: false }];
+  const out = withStoredLineIds([{ workOrderLineId: 'item-1', subStage: 'S2', quantity: '1' }], stored);
+  assertEquals(out?.lines, [{ workOrderLineId: 'item-1', subStage: 'S2', quantity: '1' }]);
+});
+
+Deno.test('#3951 the assistant adds no line without a contract item or a quantity', () => {
+  assertEquals(withStoredLineIds([{ description: 'Pasang klem', quantity: '3' }], []), null);
+  assertEquals(withStoredLineIds([{ workOrderLineId: 'item-1' }], []), null);
+});
+
+Deno.test('#3951 preparing a change to a report with lines sends the stored line ids', async () => {
+  const ITEM = '33333333-3333-4333-8333-333333333333';
+  const LINE = '44444444-4444-4444-8444-444444444444';
+  const stored = [{ id: LINE, position: 1, work_order_line_id: ITEM, description: null, removed: false }];
+  const ctx = {
+    role: 'Engineer', featureSwitches: {},
+    supabase: { from: (table: string) => ({ select: () => {
+      const q: Record<string, unknown> = {
+        eq: () => q,
+        order: () => ({ limit: async () => ({ data: table === 'dsr_progress_lines' ? stored : null, error: null }) }),
+        maybeSingle: async () => ({ data: table === 'daily_site_reports' ? { updated_at: '2026-01-01T10:00:00Z' } : { title: 'WO' }, error: null }),
+      };
+      return q;
+    } }) },
+  } as unknown as DeputyContext;
+  const prepared = await actAction.prepare!({ name: 'save_site_report_draft', args: { ...siteArgs, report: REPORT, progress: [{ workOrderLineId: ITEM, quantity: '34' }] } }, ctx);
+  if (!prepared.ok) throw new Error('expected a prepared change');
+  assertEquals((prepared.value as { args: { progress: unknown[] } }).args.progress, [{ workOrderLineId: ITEM, quantity: '34', id: LINE }]);
+});
+
+Deno.test('#3951 the text the person approves names each stored line the save will remove, in both languages', async () => {
+  const ITEM = '33333333-3333-4333-8333-333333333333';
+  const OTHER = '55555555-5555-4555-8555-555555555555';
+  const stored = [
+    { id: '44444444-4444-4444-8444-444444444444', position: 1, work_order_line_id: ITEM, description: null, removed: false, work_order_lines: { boq_items: { item_code: 'A1', description: 'Steel pipe' } } },
+    { id: '66666666-6666-4666-8666-666666666666', position: 2, work_order_line_id: OTHER, description: null, removed: false, work_order_lines: { boq_items: { item_code: 'B2', description: 'Cable' } } },
+  ];
+  const ctxFor = (language: string) => ({
+    role: 'Engineer', featureSwitches: {}, language,
+    supabase: { from: (table: string) => ({ select: () => {
+      const q: Record<string, unknown> = {
+        eq: () => q,
+        order: () => ({ limit: async () => ({ data: table === 'dsr_progress_lines' ? stored : null, error: null }) }),
+        maybeSingle: async () => ({ data: table === 'daily_site_reports' ? { updated_at: '2026-01-01T10:00:00Z' } : { title: 'WO', name: 'P' }, error: null }),
+      };
+      return q;
+    } }) },
+  }) as unknown as DeputyContext;
+  const input = { name: 'save_site_report_draft', args: { ...siteArgs, report: REPORT, progress: [{ workOrderLineId: ITEM, quantity: '34' }] } };
+  const en = await actAction.prepare!(input, ctxFor('en'));
+  const id = await actAction.prepare!(input, ctxFor('id'));
+  if (!en.ok || !id.ok) throw new Error('expected a prepared change');
+  assertEquals(en.summary?.endsWith(' Lines that will be removed: B2 · Cable.'), true);
+  assertEquals(id.summary?.endsWith(' Baris yang dihapus: B2 · Cable.'), true);
 });

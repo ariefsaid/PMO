@@ -99,6 +99,9 @@ const GROUPS = {
   'called only by dsr_save_draft, which refuses an older report (DSR_STALE) before it replaces the lines': [
     'dsr_replace_lines(public.daily_site_reports,jsonb)',
   ],
+  'the line history writer: called only by dsr_replace_lines (behind the DSR_STALE check of dsr_save_draft) and by the check functions that carry their own stale check; it keeps one row for each line, field, person and round':[
+    'dsr_record_line_change(uuid,text,text,jsonb,jsonb)',
+  ],
   'writes only the figures it is sent: each form sends the figures its person changed (WorkOrderPlanModal and SectionPlanModal, tested), so a colleague\'s other figures stay (pgTAP 3113); a figure two people both changed is the one-key case above': [
     'set_work_order_plan(uuid,uuid,jsonb)',
   ],

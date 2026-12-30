@@ -1,0 +1,15 @@
+{
+  "tables": [
+    {
+      "table": "dsr_line_changes",
+      "has_org": true,
+      "pk": "id",
+      "columns": "*",
+      "b_read": "own-org-only",
+      "by_id": "applicable"
+    }
+  ],
+  "definer_functions": [
+    "dsr_record_line_change(uuid,text,text,jsonb,jsonb)"
+  ]
+}

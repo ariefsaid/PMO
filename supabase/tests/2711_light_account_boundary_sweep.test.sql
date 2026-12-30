@@ -225,6 +225,7 @@ insert into la_table_allow values
   ('dsr_consumables', 'the existing policy joins a parent whose own rows a field account cannot read'),
   ('dsr_events', 'the existing policy joins a parent whose own rows a field account cannot read'),
   ('dsr_idle_periods', 'the existing policy joins a parent whose own rows a field account cannot read'),
+  ('dsr_line_changes', 'the policy joins a parent whose own rows a field account cannot read'),
   ('dsr_idle_reasons', 'organisation reference or configuration list the shell and roster flows render'),
   ('dsr_photos', 'the existing policy joins a parent whose own rows a field account cannot read'),
   ('dsr_progress_lines', 'written and read by definers only: the signed-in role holds no SELECT grant'),

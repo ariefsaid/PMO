@@ -132,6 +132,27 @@ describe('writes', () => {
       progress: [{ work_order_line_id: 'l1', sub_stage: null, quantity: '10', section_id: 'section-a' }], idle: [{ minutes: 30, reason_id: 'i1' }] });
   });
 
+  it('L1 a save sends the id of each saved line and the words of a line without an item, and never a reported quantity', async () => {
+    h.result.value = { data: 'r1', error: null };
+    await dal.saveDraft({
+      id: 'r1', expectedRevision: 'rev', workOrderId: 'w1', workDate: '2026-03-10',
+      progress: [{ id: 'a', workOrderLineId: 'l1', quantity: '34' }, { id: 'b', description: 'Help unload material' }, { workOrderLineId: 'l2', quantity: '5', description: '' }],
+      idle: [], consumables: [],
+    });
+    const progress = (h.rpcCalls[0] as [string, { p: { progress: Record<string, unknown>[] } }])[1].p.progress;
+    expect(progress).toEqual([
+      { id: 'a', work_order_line_id: 'l1', sub_stage: null, quantity: '34' },
+      { id: 'b', work_order_line_id: null, sub_stage: null, quantity: null, description: 'Help unload material' },
+      { work_order_line_id: 'l2', sub_stage: null, quantity: '5', description: null },
+    ]);
+    expect(JSON.stringify(progress)).not.toMatch(/reported|origin|removed/);
+  });
+
+  it('REQ-17 the history of the lines is read for one report, oldest first', async () => {
+    h.result.value = { data: [{ id: 'c1', line_id: 'a', field: 'quantity', party: 'checker', round: 1, old_value: 36, new_value: 34, changed_by: 'u2', changed_at: '2026-03-10T09:00:00Z' }], error: null };
+    await expect(dal.getLineChanges('r1')).resolves.toEqual([expect.objectContaining({ line_id: 'a', party: 'checker', new_value: 34 })]);
+  });
+
   it('AC-DSR-005 a refusal keeps its Postgres code so the screen can explain it', async () => {
     h.result.value = { data: null, error: { message: 'the author of a report cannot validate it', code: '42501' } };
     const err = await dal.validateReport('r1').catch((e) => e);

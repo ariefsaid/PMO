@@ -48,7 +48,7 @@ describe('site report form', () => {
     expect(input).toEqual({
       id: 'r1', workOrderId: 'w1', workDate: '2026-03-10', startTime: '07:00', endTime: '17:30', weatherId: 'wx1',
       weatherNote: 'Rain after lunch', note: null, crewId: null, personId: null, areaId: null,
-      progress: [{ workOrderLineId: 'l1', subStage: null, quantity: '10' }, { workOrderLineId: 'l2', subStage: 'Weld', quantity: '0.125' }],
+      progress: [{ id: 'p1', workOrderLineId: 'l1', subStage: null, quantity: '10', description: null }, { id: 'p2', workOrderLineId: 'l2', subStage: 'Weld', quantity: '0.125', description: null }],
       idle: [{ minutes: 45, reasonId: 'ir1' }],
       consumables: [{ stockItemId: 's1', quantity: '3.5' }],
     });

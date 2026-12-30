@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import type { DsrReportDetail } from '@/src/lib/db/dailySiteReports';
-import { sameSiteReportContent, siteReportFormFromDetail, type SiteReportForm } from './siteReportForm';
+import { attachLineIds, sameSiteReportContent, siteReportFormFromDetail, type SiteReportForm } from './siteReportForm';
 import { clearSiteReportDraft, loadSiteReportDraft, saveSiteReportDraft } from './siteReportDraftStore';
 
 interface DraftState {
@@ -31,7 +31,9 @@ export function useSiteReportDraft({ orgId, userId, reportId, editable, detail }
   const serverRevision = detail.report.updated_at ?? null;
 
   const build = (): DraftState => {
-    const stored = editable && orgId && userId ? loadSiteReportDraft({ orgId, userId, reportId }) : null;
+    const loaded = editable && orgId && userId ? loadSiteReportDraft({ orgId, userId, reportId }) : null;
+    // A draft stored before line ids existed gets the ids of the server lines with the same item and stage.
+    const stored = loaded ? { ...loaded, form: attachLineIds(loaded.form, serverForm) } : null;
     if (!stored) return { scopeKey, form: serverForm, dirty: false, restored: null, baseSig: serverSig, baseRevision: serverRevision };
     const revisionChanged = serverRevision !== null && stored.baseRevision !== serverRevision;
     // A reload can interrupt the confirmation of an accepted save. If the persisted contents match
