@@ -16,10 +16,20 @@
 --   (1932) drop the own-day test in the decide RPC (mut:decide_self) ............ 'AC-PAY-009 nobody decides the hours of their own day'
 begin;
 create extension if not exists pgtap;
-select plan(59);
+select plan(61);
+-- #2745: the figures of a refusal travel in its DETAIL, so the app never reads them out of the sentence.
+create or replace function pg_temp.refusal_figures(p_sql text) returns jsonb language plpgsql as $f$
+declare d text;
+begin
+  execute p_sql; return '"not refused"';
+exception when others then get stacked diagnostics d = pg_exception_detail; return nullif(d, '')::jsonb;
+end $f$;
+grant execute on function pg_temp.refusal_figures(text) to authenticated;
+create temp table second_window (earliest date); grant select on second_window to authenticated;
 
 insert into organizations (id, name, default_currency, attendance_backdate_days, built_in_roles_enabled) values
   ('17000000-0000-0000-0000-00000000020a', 'PT Org', 'IDR', 60, true);
+insert into second_window select public.equipment_org_today(id) - attendance_backdate_days from organizations where id = '17000000-0000-0000-0000-00000000020a';
 insert into auth.users (id, email) values
   ('17000000-0000-0000-0000-0000000000a1', 'pt-admin@example.com'),
   ('17000000-0000-0000-0000-0000000000a2', 'pt-fc@example.com'),
@@ -102,6 +112,9 @@ select is(attendance_second_record('17000000-0000-0000-0000-000000000401', pg_te
   '[{"worker_id":"17000000-0000-0000-0000-000000000f01","status":"present","hours":5,"note":"survey sheet"},
     {"worker_id":"17000000-0000-0000-0000-000000000f02","status":"present","hours":7.5}]'), 2,
   'AC-PAY-001 the surveyor records second records');
+select is(pg_temp.refusal_figures($$ select attendance_second_record('17000000-0000-0000-0000-000000000401', (select earliest - 1 from second_window),
+  '[{"worker_id":"17000000-0000-0000-0000-000000000f01","status":"present","hours":5}]') $$),
+  jsonb_build_object('date', (select to_char(earliest, 'YYYY-MM-DD') from second_window)), '#2745 the figures of this refusal are in its details');
 select is((select count(*)::int from attendance_second_records where work_date = pg_temp.week() + 1), 2, 'AC-PAY-001 stored apart, one per worker and day');
 -- A surveyor cannot read attendance days (row security), so the day is read as a manager.
 select pg_temp.act_as('17000000-0000-0000-0000-0000000000a4');
@@ -129,6 +142,7 @@ select is((select hours from attendance_days where worker_id = '17000000-0000-00
 select pg_temp.act_as('17000000-0000-0000-0000-0000000000a2');
 select throws_like($$ select attendance_generate_timesheet('17000000-0000-0000-0000-000000000f01', pg_temp.week()) $$,
   'ATT_UNDECIDED:%', 'AC-PAY-003 a no-login week with an undecided day cannot be sent for approval');
+select is(pg_temp.refusal_figures($$ select attendance_generate_timesheet('17000000-0000-0000-0000-000000000f01', pg_temp.week()) $$), jsonb_build_object('date', to_char(pg_temp.week() + 1, 'YYYY-MM-DD')), '#2745 the figures of this refusal are in its details');
 select attendance_record('17000000-0000-0000-0000-000000000401', pg_temp.week() + 1, 'manual_correction',
   '[{"worker_id":"17000000-0000-0000-0000-000000000f01","status":"present","hours":8}]');
 select throws_like($$ select attendance_generate_timesheet('17000000-0000-0000-0000-000000000f01', pg_temp.week()) $$,

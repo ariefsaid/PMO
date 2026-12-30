@@ -229,9 +229,7 @@
     "title": "Kunci hari keselamatan ini?",
     "body": "Setelah dikunci, catatan ini tidak bisa diubah. Hanya koreksi dengan alasan yang bisa mengubahnya.",
     "unchecked": "Belum diperiksa: {{names}}",
-    "needNote": "Tulis catatan untuk jawaban Tidak lebih dulu: {{items}}",
-    "errNote": "Item daftar periksa yang dijawab Tidak harus diberi catatan. Tulis catatannya, lalu kunci lagi.",
-    "errLocked": "Hari ini sudah dikunci. Muat ulang halaman."
+    "needNote": "Tulis catatan untuk jawaban Tidak lebih dulu: {{items}}"
   },
   "targets": {
     "title": "Target keselamatan bulanan",

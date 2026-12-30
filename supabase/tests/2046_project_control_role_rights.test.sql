@@ -163,7 +163,7 @@ select is(pg_temp.err('a8', pg_temp.headcount()), '42501 not authorized', 'RR-PC
 select is(pg_temp.err('b1', pg_temp.headcount()), '42501 not authorized', 'RR-PC-12 an Engineer with no job role still cannot');
 select is(pg_temp.err('a9', pg_temp.headcount()), 'ok', 'RR-PC-11 the Project Administrator records a crew''s head count');
 select is(pg_temp.val('a9', 'select count(*)::text from headcount_days'), '1', 'RR-PC-11 and reads it');
-select is(pg_temp.err('a9', pg_temp.hc('approve')), '42501 separation of duties',
+select is(pg_temp.err('a9', pg_temp.hc('approve')), '42501 HC_SOD',
   'RR-PC-12 the Project Administrator never approves the head count it recorded');
 select is(pg_temp.err('a8', pg_temp.hc('clear')), '42501 not authorized',
   'RR-PC-12 a Quantity Surveyor cannot clear a head count');
@@ -171,7 +171,7 @@ select is((select count(*)::int from headcount_days where work_order_id = '20460
 select is(pg_temp.err('a9', pg_temp.hc('clear')), 'ok', 'RR-PC-11 the Project Administrator clears a head count');
 select is((select count(*)::int from headcount_days where work_order_id = '20460000-0000-0000-0000-000000000031'), 0, 'RR-PC-11 the clear is stored');
 select is(pg_temp.err('a4', pg_temp.headcount()), 'ok', '(a Project Manager records a head count)');
-select is(pg_temp.err('a4', pg_temp.hc('approve')), '42501 separation of duties',
+select is(pg_temp.err('a4', pg_temp.hc('approve')), '42501 HC_SOD',
   'RR-PC-13 a Project Manager, who may approve head counts, is refused approval of one it recorded');
 select is(pg_temp.err('a5', pg_temp.hc('approve')), 'ok',
   'RR-PC-13 another Project Manager approves it');

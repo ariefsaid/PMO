@@ -55,9 +55,7 @@ export const HeadCountSection: React.FC<Props> = ({ crewId, fieldControllerId, w
   const lines = (day.data ?? []).filter((l) => l.crewId === crewId);
   const evidence = useHeadcountEvidence(lines.map((l) => l.id));
   const evidenceUnresolved = evidence.isPending || evidence.isFetching || evidence.isError;
-  const text = (err: unknown) => String((err as { message?: string })?.message ?? '').startsWith('separation of duties')
-    ? t('headCount.sod', 'You entered this head count, so someone else approves it.')
-    : refusalLine(refusal(err));
+  const text = (err: unknown) => refusalLine(refusal(err));
 
   const save = async () => {
     setProblem(null);

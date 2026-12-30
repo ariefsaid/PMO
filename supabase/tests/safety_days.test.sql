@@ -2,7 +2,7 @@
 -- Migrations under test: 1410..1414. AC-DSF-001..007, 009..013, 017. (AC-DSF-008/014/018 are unit tests; 015/016 e2e.)
 begin;
 create extension if not exists pgtap;
-select plan(89);
+select plan(90);
 
 -- ── fixtures (table owner) ───────────────────────────────────────────────────────────────────────
 insert into organizations (id, name, default_currency, default_timezone) values
@@ -180,7 +180,7 @@ set local request.jwt.claims = '{"sub":"25960000-0000-0000-0000-0000000000b2","r
 update safety_checklist_answers set answer = 'no' where id = (select id from safety_checklist_answers where day_id = (select v from ids where k = 'd1') order by position limit 1);
 
 -- ── submit and lock (AC-DSF-004) ────────────────────────────────────────────────────────────────────
-select throws_ok($$select public.submit_safety_day((select v from ids where k = 'd1'))$$, '23514', 'a checklist item answered no needs a note', 'a no without a note blocks submit');
+select throws_ok($$select public.submit_safety_day((select v from ids where k = 'd1'))$$, '23514', 'SFD_NOTE_MISSING: a checklist item answered no needs a note', 'a no without a note blocks submit');
 update safety_checklist_answers set note = 'Fixed on site' where answer = 'no';
 set local request.jwt.claims = '{"sub":"25960000-0000-0000-0000-0000000000b3","role":"authenticated"}';
 select throws_ok($$select public.submit_safety_day((select v from ids where k = 'd1'))$$, '42501', 'not allowed to submit this safety day', 'AC-DSF-004 a non-enterer cannot submit');
@@ -193,6 +193,7 @@ select throws_ok($$select public.submit_safety_day((select v from ids where k = 
 reset role; set local request.jwt.claims = '{}'; update profiles set built_in_role = null where id = '25960000-0000-0000-0000-0000000000b8'; set local role authenticated;
 set local request.jwt.claims = '{"sub":"25960000-0000-0000-0000-0000000000b4","role":"authenticated"}';
 select lives_ok($$select public.submit_safety_day((select v from ids where k = 'd1'))$$, '#3126 an enterer other than the starter locks the day');
+select throws_ok($$select public.submit_safety_day((select v from ids where k = 'd1'))$$, '23514', 'SFD_LOCKED: this safety day is already locked', '#2745 locking a locked day names its code');
 set local request.jwt.claims = '{"sub":"25960000-0000-0000-0000-0000000000b2","role":"authenticated"}';
 select is((select status from safety_days where id = (select v from ids where k = 'd1')), 'locked', 'AC-DSF-004 submitting locks the day');
 
