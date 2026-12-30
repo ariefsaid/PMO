@@ -61,7 +61,7 @@ export async function activate(c: OdooCtx): Promise<Response> {
   // FR-ODC-020/021: activation stores the first capability snapshot and the state it implies, in the same write.
   let capabilities;
   try {
-    capabilities = await discoverCapabilities(bindCall(read.client), { versionMajor, now: new Date(), deadlineAt: Date.now() + DISCOVERY_BUDGET_MS, parallel: allowsParallelCalls(read.client.baseUrl) });
+    capabilities = await discoverCapabilities(bindCall(read.client), { versionMajor, now: new Date(), deadlineAt: Date.now() + DISCOVERY_BUDGET_MS, parallel: allowsParallelCalls(read.client.baseUrl), companyId: chosen.id });
   } catch (err) {
     const errorClass = err instanceof OdooError ? err.errorClass : 'unreachable';
     return odooError(c, errorClass === 'timeout' ? 'Odoo is slow, try again' : 'Odoo did not answer', errorClass, 502);

@@ -66,6 +66,28 @@ describe('LedgerProvenance: reconciliation', () => {
   });
 });
 
+describe('LedgerProvenance: issued-material costs that wait for an account (#1507)', () => {
+  it('says how many wait, and claims neither "Up to date" nor "Matches Odoo"', () => {
+    mount({ check: matches, stockCostsHeld: 3 });
+    expect(screen.getByText('3 issued-material costs wait for an expense account')).toBeInTheDocument();
+    expect(screen.queryByText('Up to date')).not.toBeInTheDocument();
+    expect(screen.queryByText('Matches Odoo')).not.toBeInTheDocument();
+  });
+
+  it('keeps the other states: a stale or unreachable ledger, and a difference, are still said', () => {
+    mount({ state: 'stale', check: { ...matches, status: 'differs' }, stockCostsHeld: 1 });
+    expect(screen.getByText('1 issued-material cost waits for an expense account')).toBeInTheDocument();
+    expect(screen.getByText('Not updated for over 30 minutes')).toBeInTheDocument();
+    expect(screen.getByText('Differs from Odoo')).toBeInTheDocument();
+  });
+
+  it('says nothing when none wait', () => {
+    mount({ check: matches, stockCostsHeld: 0 });
+    expect(screen.queryByText(/issued-material/)).not.toBeInTheDocument();
+    expect(screen.getByText('Up to date')).toBeInTheDocument();
+  });
+});
+
 describe('LedgerProvenance: what is left out (FR-ODA-031)', () => {
   it('lists each reason with its count and amount, separately, and names the unmapped accounts', () => {
     mount({
@@ -78,6 +100,11 @@ describe('LedgerProvenance: what is left out (FR-ODA-031)', () => {
     expect(within(list).getByText(/Accounts without a budget category \(6100, 6200\): debits 1,500\.00, credits 0\.00 \(2 lines\)/)).toBeInTheDocument();
     expect(within(list).getByText(/Belong to no project: debits 20\.00, credits 5\.00 \(3 lines\)/)).toBeInTheDocument();
     expect(within(list).getByText(/In cost accounts no project is linked to: debits 7\.00, credits 0\.00 \(1 line\)/)).toBeInTheDocument();
+  });
+
+  it('names the cost accounts no project is linked to (#1507)', () => {
+    mount({ unlinked: { count: 2, debit: '7.00', credit: '0.00', accounts: ['Head office', '998'] } });
+    expect(screen.getByText(/In cost accounts no project is linked to \(Head office, 998\): debits 7\.00, credits 0\.00 \(2 lines\)/)).toBeInTheDocument();
   });
 
   it('never blends income credits into one signed figure', () => {
@@ -103,7 +130,7 @@ describe('LedgerProvenance: copy (FR-ODA-024)', () => {
     const { container } = mount({
       state: 'stale',
       check: { ...matches, status: 'differs', accounts: [{ account: '5100', pmo: { debit: '1.00', credit: '0.00' }, odoo: { debit: '2.00', credit: '0.00' } }] },
-      unmapped: { count: 1, debit: '1.00', credit: '0.00', accounts: ['6100'] }, unattributed: { count: 1, debit: '1.00', credit: '0.00' }, unlinked: { count: 1, debit: '1.00', credit: '0.00' },
+      unmapped: { count: 1, debit: '1.00', credit: '0.00', accounts: ['6100'] }, unattributed: { count: 1, debit: '1.00', credit: '0.00' }, unlinked: { count: 1, debit: '1.00', credit: '0.00', accounts: ['Head office'] }, stockCostsHeld: 2,
     });
     expect(container.textContent).not.toMatch(/mirror|analytic|\bGL\b|distribution|\bkey\b/i);
   });

@@ -1124,6 +1124,7 @@ Deno.test({
     let po1Id = 0;
     let po2Id = 0;
     let locCustId = 0;
+    let supplierId = 0;
 
     try {
       // 1. Synthetic product category with real_time valuation and average costing (AVCO)
@@ -1163,13 +1164,11 @@ Deno.test({
       });
       productId = pId;
 
-      // Resolve vendor partner and internal stock location
-      const partners = await odoo<Array<{ id: number }>>('res.partner', 'search_read', {
-        domain: [['supplier_rank', '>', 0]],
-        fields: ['id'],
-        limit: 1,
-      });
-      const partnerId = partners.length > 0 ? partners[0].id : 1;
+      // Synthetic vendor: partner 1 is the company itself, never a supplier
+      [supplierId] = await odoo<number[]>('res.partner', 'create', { vals_list: [{ name: `${stamp} vendor`, supplier_rank: 1 }] });
+      const partnerId = supplierId;
+
+      // Resolve internal stock location
 
       const stockLocations = await odoo<Array<{ id: number }>>('stock.location', 'search_read', {
         domain: [['usage', '=', 'internal'], ['company_id', 'in', [companyId, false]]],
@@ -1334,6 +1333,7 @@ Deno.test({
       if (projectId) await odoo('project.project', 'write', { ids: [projectId], vals: { active: false } }).catch(() => {});
       if (productId) await odoo('product.product', 'write', { ids: [productId], vals: { active: false } }).catch(() => {});
       if (locCustId) await odoo('stock.location', 'write', { ids: [locCustId], vals: { active: false } }).catch(() => {});
+      if (supplierId) await odoo('res.partner', 'write', { ids: [supplierId], vals: { active: false } }).catch(() => {});
       if (categId) await odoo('product.category', 'unlink', { ids: [categId] }).catch(() => {});
     }
   },

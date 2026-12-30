@@ -297,6 +297,7 @@ insert into la_table_allow values
   ('odoo_revenue_census_seen', 'written and read by definers only: the signed-in role holds no SELECT grant'),
   ('odoo_stock_cost_census_seen', 'written and read by definers only: the signed-in role holds no SELECT grant'),
   ('odoo_stock_cost_checks', 'the existing policy names management roles the light seats never hold'),
+  ('odoo_stock_cost_held_lines', 'the existing policy names management roles the light seats never hold'),
   ('opening_balance_lines', 'the existing policy names management roles the light seats never hold'),
   ('opening_balances', 'the existing policy names management roles the light seats never hold'),
   ('org_ai_allowance_grants', 'written and read by definers only: the signed-in role holds no SELECT grant'),

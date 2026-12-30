@@ -847,6 +847,8 @@ insert into public.odoo_stock_cost_census_seen (org_id, run_at, line_id)
   values (:a, timestamptz '2026-12-01 00:00+00', 1) on conflict do nothing;
 insert into public.odoo_stock_cost_checks (id, org_id, cutoff, status)
   values ('a6120000-0000-4000-8000-00000000457d', :a, timestamptz '2026-12-01 00:00+00', 'matches') on conflict do nothing;
+insert into public.odoo_stock_cost_held_lines (id, org_id, analytic_line_id, odoo_product_id, product_name, source_write_date)
+  values ('a6120000-0000-4000-8000-0000000045ed', :a, 2, 1, 'iso', '2026-12-01 00:00:00') on conflict do nothing;
 insert into public.stock_document_lines (id, org_id, document_id, line_no, item_id, quantity)
   values ('a6120000-0000-4000-8000-0000000047bd', :a, pg_temp.first_id('stock_documents'), 9001, (select item_id from public.work_order_section_material_plan where id = 'a6120000-0000-4000-8000-00000000021c'), 1) on conflict do nothing;
 insert into public.odoo_stock_cost_lines (id, org_id, analytic_line_id, company_id, odoo_product_id, unit_amount, posting_date, source_write_date, tie_state)
