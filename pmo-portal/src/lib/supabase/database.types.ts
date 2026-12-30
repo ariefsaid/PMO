@@ -5377,6 +5377,47 @@ export type Database = {
           },
         ]
       }
+      dsr_line_columns: {
+        Row: {
+          archived_at: string | null
+          created_at: string
+          id: string
+          kind: string
+          label: string
+          options: Json | null
+          org_id: string
+          sort_order: number
+        }
+        Insert: {
+          archived_at?: string | null
+          created_at?: string
+          id?: string
+          kind: string
+          label: string
+          options?: Json | null
+          org_id?: string
+          sort_order?: number
+        }
+        Update: {
+          archived_at?: string | null
+          created_at?: string
+          id?: string
+          kind?: string
+          label?: string
+          options?: Json | null
+          org_id?: string
+          sort_order?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "dsr_line_columns_org_id_fkey"
+            columns: ["org_id"]
+            isOneToOne: false
+            referencedRelation: "organizations"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       dsr_photos: {
         Row: {
           created_at: string
@@ -28888,6 +28929,38 @@ export type Database = {
           },
         ]
       }
+      work_order_types: {
+        Row: {
+          archived_at: string | null
+          created_at: string
+          id: string
+          label: string
+          org_id: string
+        }
+        Insert: {
+          archived_at?: string | null
+          created_at?: string
+          id?: string
+          label: string
+          org_id?: string
+        }
+        Update: {
+          archived_at?: string | null
+          created_at?: string
+          id?: string
+          label?: string
+          org_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "work_order_types_org_id_fkey"
+            columns: ["org_id"]
+            isOneToOne: false
+            referencedRelation: "organizations"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       work_orders: {
         Row: {
           area_id: string | null
@@ -28923,6 +28996,7 @@ export type Database = {
           over_commit_ack_by: string | null
           project_id: string
           responsible_person_id: string | null
+          short_name: string | null
           site_warehouse_id: string | null
           start_date: string | null
           status: Database["public"]["Enums"]["work_order_status"]
@@ -28934,6 +29008,7 @@ export type Database = {
           tax_treatment: string
           title: string
           wo_number: string | null
+          work_order_type_id: string | null
         }
         Insert: {
           area_id?: string | null
@@ -28969,6 +29044,7 @@ export type Database = {
           over_commit_ack_by?: string | null
           project_id: string
           responsible_person_id?: string | null
+          short_name?: string | null
           site_warehouse_id?: string | null
           start_date?: string | null
           status?: Database["public"]["Enums"]["work_order_status"]
@@ -28980,6 +29056,7 @@ export type Database = {
           tax_treatment: string
           title: string
           wo_number?: string | null
+          work_order_type_id?: string | null
         }
         Update: {
           area_id?: string | null
@@ -29015,6 +29092,7 @@ export type Database = {
           over_commit_ack_by?: string | null
           project_id?: string
           responsible_person_id?: string | null
+          short_name?: string | null
           site_warehouse_id?: string | null
           start_date?: string | null
           status?: Database["public"]["Enums"]["work_order_status"]
@@ -29026,8 +29104,16 @@ export type Database = {
           tax_treatment?: string
           title?: string
           wo_number?: string | null
+          work_order_type_id?: string | null
         }
         Relationships: [
+          {
+            foreignKeyName: "work_orders_type_same_org"
+            columns: ["org_id", "work_order_type_id"]
+            isOneToOne: false
+            referencedRelation: "work_order_types"
+            referencedColumns: ["org_id", "id"]
+          },
           {
             foreignKeyName: "work_orders_area_same_org"
             columns: ["org_id", "area_id"]
@@ -41385,6 +41471,16 @@ export type Database = {
           p_group?: string
           p_set_area?: boolean
           p_set_group?: boolean
+          p_work_order: string
+        }
+        Returns: undefined
+      }
+      set_work_order_type_short_name: {
+        Args: {
+          p_set_short_name?: boolean
+          p_set_type?: boolean
+          p_short_name?: string
+          p_type?: string
           p_work_order: string
         }
         Returns: undefined

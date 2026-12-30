@@ -59,6 +59,8 @@
   "notFoundSub": "$t(common:terms.clientWorkOrder) ini tidak ada, atau Anda tidak memiliki akses.",
   "notNumbered": "Belum bernomor",
   "clientPo": "PO klien {{po}}",
+  "shortNameMeta": "Nama singkat {{name}}",
+  "typeMeta": "Jenis {{type}}",
   "project": "Proyek",
   "client": "Klien",
   "orderValue": "Nilai pesanan",

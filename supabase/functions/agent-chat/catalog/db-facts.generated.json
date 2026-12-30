@@ -7327,6 +7327,73 @@
     },
     {
       "schema": "public",
+      "name": "dsr_line_columns",
+      "kind": "r",
+      "description": null,
+      "primaryKey": [
+        "id"
+      ],
+      "columns": [
+        {
+          "name": "id",
+          "udt_name": "uuid",
+          "ordinal": 1,
+          "description": null,
+          "select": true
+        },
+        {
+          "name": "org_id",
+          "udt_name": "uuid",
+          "ordinal": 2,
+          "description": null,
+          "select": true
+        },
+        {
+          "name": "label",
+          "udt_name": "text",
+          "ordinal": 3,
+          "description": null,
+          "select": true
+        },
+        {
+          "name": "kind",
+          "udt_name": "text",
+          "ordinal": 4,
+          "description": null,
+          "select": true
+        },
+        {
+          "name": "options",
+          "udt_name": "jsonb",
+          "ordinal": 5,
+          "description": null,
+          "select": true
+        },
+        {
+          "name": "sort_order",
+          "udt_name": "int4",
+          "ordinal": 6,
+          "description": null,
+          "select": true
+        },
+        {
+          "name": "archived_at",
+          "udt_name": "timestamptz",
+          "ordinal": 7,
+          "description": null,
+          "select": true
+        },
+        {
+          "name": "created_at",
+          "udt_name": "timestamptz",
+          "ordinal": 8,
+          "description": null,
+          "select": true
+        }
+      ]
+    },
+    {
+      "schema": "public",
       "name": "dsr_photos",
       "kind": "r",
       "description": null,
@@ -41015,6 +41082,52 @@
     },
     {
       "schema": "public",
+      "name": "work_order_types",
+      "kind": "r",
+      "description": null,
+      "primaryKey": [
+        "id"
+      ],
+      "columns": [
+        {
+          "name": "id",
+          "udt_name": "uuid",
+          "ordinal": 1,
+          "description": null,
+          "select": true
+        },
+        {
+          "name": "org_id",
+          "udt_name": "uuid",
+          "ordinal": 2,
+          "description": null,
+          "select": true
+        },
+        {
+          "name": "label",
+          "udt_name": "text",
+          "ordinal": 3,
+          "description": null,
+          "select": true
+        },
+        {
+          "name": "archived_at",
+          "udt_name": "timestamptz",
+          "ordinal": 4,
+          "description": null,
+          "select": true
+        },
+        {
+          "name": "created_at",
+          "udt_name": "timestamptz",
+          "ordinal": 5,
+          "description": null,
+          "select": true
+        }
+      ]
+    },
+    {
+      "schema": "public",
       "name": "work_order_uninvoiced_acceptance",
       "kind": "v",
       "description": "#1640 FR-WOMS-020: per Issued/Closed work order with something not yet submitted-invoiced, the earliest confirmed BAST dated after its latest submitted (non-down-payment) invoice, and the org-local days since it. Derived, never stored.",
@@ -41371,6 +41484,20 @@
           "name": "cancel_reason",
           "udt_name": "text",
           "ordinal": 44,
+          "description": null,
+          "select": true
+        },
+        {
+          "name": "short_name",
+          "udt_name": "text",
+          "ordinal": 45,
+          "description": null,
+          "select": true
+        },
+        {
+          "name": "work_order_type_id",
+          "udt_name": "uuid",
+          "ordinal": 46,
           "description": null,
           "select": true
         }
@@ -44884,6 +45011,13 @@
     },
     {
       "schema": "public",
+      "name": "check_work_order_type_live",
+      "arguments": "",
+      "argumentNames": null,
+      "execute": false
+    },
+    {
+      "schema": "public",
       "name": "checkin_photo_clear",
       "arguments": "p_paths text[]",
       "argumentNames": [
@@ -46928,6 +47062,13 @@
         "p_rate"
       ],
       "execute": true
+    },
+    {
+      "schema": "public",
+      "name": "dsr_line_columns_guard",
+      "arguments": "",
+      "argumentNames": null,
+      "execute": false
     },
     {
       "schema": "public",
@@ -61112,6 +61253,19 @@
       "argumentNames": [
         "p_step",
         "p_enabled"
+      ],
+      "execute": true
+    },
+    {
+      "schema": "public",
+      "name": "set_work_order_type_short_name",
+      "arguments": "p_work_order uuid, p_type uuid DEFAULT NULL::uuid, p_short_name text DEFAULT NULL::text, p_set_type boolean DEFAULT true, p_set_short_name boolean DEFAULT true",
+      "argumentNames": [
+        "p_work_order",
+        "p_type",
+        "p_short_name",
+        "p_set_type",
+        "p_set_short_name"
       ],
       "execute": true
     },

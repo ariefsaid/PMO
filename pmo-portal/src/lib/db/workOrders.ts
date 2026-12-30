@@ -79,6 +79,9 @@ export interface WorkOrderInput {
   endDate: string | null;
   areaId?: string | null;
   groupId?: string | null;
+  /** #3952: written through `set_work_order_type_short_name`. `undefined` leaves a column alone, `null` clears it. */
+  shortName?: string | null;
+  workOrderTypeId?: string | null;
   currency?: string;
 }
 
@@ -97,6 +100,8 @@ export interface WorkOrderPatch {
   endDate: string | null;
   areaId?: string | null;
   groupId?: string | null;
+  shortName?: string | null;
+  workOrderTypeId?: string | null;
 }
 
 /** The value + the basis that describes it — always written as one call (`0197 §5`). */
@@ -324,15 +329,16 @@ export interface WorkOrderCounts {
   materialAlerts: number;
 }
 
-export type WorkOrderRecord = WorkOrderRow & { project: WorkOrderProject | null; responsible_person: { full_name: string | null; status: string } | null; counts: WorkOrderCounts };
+export type WorkOrderRecord = WorkOrderRow & { type_label?: string | null; project: WorkOrderProject | null; responsible_person: { full_name: string | null; status: string } | null; counts: WorkOrderCounts };
 
 const RECORD_SELECT =
   '*, responsible_person:profiles!work_orders_responsible_person_id_fkey(full_name, status), project:projects!work_orders_project_id_fkey(id, name, project_manager_id, pm:profiles!projects_project_manager_id_fkey(full_name), client:companies!projects_client_id_fkey(id, name)),'
-  + ' tasks(count), incident_reports(count), material_installed_usage_alerts(count)';
+  + ' work_order_type:work_order_types!work_orders_type_same_org(label), tasks(count), incident_reports(count), material_installed_usage_alerts(count)';
 
 interface RecordCountRow { count: number }
 interface RecordRow extends WorkOrderRow {
   responsible_person: { full_name: string | null; status: string } | null;
+  work_order_type: { label: string } | null;
   project: WorkOrderProject | null;
   tasks: RecordCountRow[] | null;
   incident_reports: RecordCountRow[] | null;
@@ -342,9 +348,10 @@ interface RecordRow extends WorkOrderRow {
 const countOf = (rows: RecordCountRow[] | null | undefined): number => rows?.[0]?.count ?? 0;
 
 /** The record's own row, with the embeds lifted into the page's shapes so no caller sees a PostgREST detail. */
-function toRecord({ project, tasks, incident_reports, material_installed_usage_alerts, ...row }: RecordRow): WorkOrderRecord {
+function toRecord({ project, work_order_type, tasks, incident_reports, material_installed_usage_alerts, ...row }: RecordRow): WorkOrderRecord {
   return {
     ...row,
+    type_label: work_order_type?.label ?? null,
     project: project ?? null,
     counts: { openTasks: countOf(tasks), openIssues: countOf(incident_reports), materialAlerts: countOf(material_installed_usage_alerts) },
   };
@@ -385,6 +392,22 @@ async function setAreaGroup(id: string, v: { areaId?: string | null; groupId?: s
 }
 
 /**
+ * #3952: the short name and the type are written only through `set_work_order_type_short_name` (3183), for the same reason as
+ * the area and group. A caller that carries neither makes no call.
+ */
+async function setTypeShortName(id: string, v: { shortName?: string | null; workOrderTypeId?: string | null }): Promise<void> {
+  if (v.shortName === undefined && v.workOrderTypeId === undefined) return;
+  const { error } = await supabase.rpc('set_work_order_type_short_name', {
+    p_work_order: id,
+    p_type: v.workOrderTypeId ?? undefined,
+    p_short_name: v.shortName ?? undefined,
+    p_set_type: v.workOrderTypeId !== undefined,
+    p_set_short_name: v.shortName !== undefined,
+  });
+  if (error) throwWrite(error as PostgrestErrorLike);
+}
+
+/**
  * Mint a Draft work order under a project.
  *
  * ⚑ `status` is NOT sent. The column defaults to `'Draft'` and the origination guard refuses any
@@ -419,6 +442,7 @@ export async function createWorkOrder(
   if (error) throwWrite(error);
   const created = data as WorkOrderRow;
   await setAreaGroup(created.id, input);
+  await setTypeShortName(created.id, input);
   return created;
 }
 
@@ -474,6 +498,7 @@ export async function updateWorkOrder(id: string, patch: WorkOrderPatch): Promis
   if (error) throwWrite(error);
   assertWriteLanded(data, 'Work order not found or you do not have permission to edit it.');
   await setAreaGroup(id, patch);
+  await setTypeShortName(id, patch);
 }
 
 /**

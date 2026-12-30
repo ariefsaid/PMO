@@ -1675,11 +1675,16 @@
       "area": "Area",
       "errors": {
         "projectRequired": "Choose the project this work order belongs to",
-        "endBeforeStart": "End date must be on or after the start date."
+        "endBeforeStart": "End date must be on or after the start date.",
+        "shortNameLimit": "A short name has at most {{max}} characters"
       },
       "group": "Group",
       "noArea": "No area",
       "noGroup": "No group",
+      "noType": "No type",
+      "shortName": "Short name",
+      "shortNameHelper": "A name of up to {{max}} characters.",
+      "type": "Type",
       "noProjects": "There is no project to add a work order to yet.",
       "project": "Project",
       "projectPlaceholder": "Choose a project",
