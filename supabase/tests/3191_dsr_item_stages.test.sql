@@ -8,7 +8,7 @@
 --   mut:dsr_stg_org ..... 'S6 ...'
 --   mut:dsr_stg_date .... 'S3 ...'
 --   mut:dsr_stg_proj .... 'S8 a line whose contract item belongs to another project is not listed'
---   mut:dsr_stg_wtorg ... 'S9 weights of another organisation never change the list'
+--   mut:dsr_stg_wtorg ... 'S9 a weight row of another organisation, on the same start date as the own set, never joins the list'
 --   mut:dsr_stg_trim .... 'S10 a stage with outer spaces is not listed'
 --   mut:dsr_stg_null .... no assertion goes red: the active-member check before it already refuses every caller whose role would be null. The coalesce is kept as a second guard.
 --   Box mutation run: right, org and date each turn S1, S6 and S3 red.
@@ -98,7 +98,7 @@ insert into rate_catalogue_stage_weights (org_id, item_id, effective_from, posit
   ('31910000-0000-0000-0000-0000000000a0', '31910000-0000-0000-0000-0000000000d3', '2026-01-01', 1, 'Ok', 50), ('31910000-0000-0000-0000-0000000000a0', '31910000-0000-0000-0000-0000000000d3', '2026-01-01', 2, 'Pad ', 50),
   ('31910000-0000-0000-0000-0000000000a0', '31910000-0000-0000-0000-0000000000d5', '2026-01-01', 1, 'Alien', 100);
 set local session_replication_role = replica;
-insert into rate_catalogue_stage_weights (org_id, item_id, effective_from, position, stage, weight_pct) values ('31910000-0000-0000-0000-0000000000b0', '31910000-0000-0000-0000-0000000000d2', '2026-08-01', 1, 'Leak', 100);
+insert into rate_catalogue_stage_weights (org_id, item_id, effective_from, position, stage, weight_pct) values ('31910000-0000-0000-0000-0000000000b0', '31910000-0000-0000-0000-0000000000d2', '2026-06-01', 4, 'Leak', 100);
 set local session_replication_role = origin;
 insert into boq_items (id, org_id, project_id, item_code, description, unit, quantity, rate, catalogue_item_id, catalogue_variant_id, catalogue_priced_as_of) values
   ('31910000-0000-0000-0000-000000000503', '31910000-0000-0000-0000-0000000000a0', '31910000-0000-0000-0000-0000000000c1', 'L3', 'No rate line', 'm', 100, 1, '31910000-0000-0000-0000-0000000000d3', '31910000-0000-0000-0000-0000000000d1', '2026-01-01'),
@@ -134,6 +134,6 @@ select is(has_function_privilege('authenticated', 'public.dsr_item_stages(uuid, 
 select is(pg_temp.stages_in('eng', '31910000-0000-0000-0000-000000000402', '2026-05-01', '603'), '603:Ok', 'S10 a stage with outer spaces is not listed, the plain one is');
 select is((select count(*)::int from public.dsr_line_rate('31910000-0000-0000-0000-000000000603', 'Ok', null, '2026-05-01')), 0, 'S13 a listed stage does not promise a rate: this item has stages and no rate');
 select is(pg_temp.stages_in('eng', '31910000-0000-0000-0000-000000000402', '2026-05-01', '604'), '<none>', 'S8 a line whose contract item belongs to another project is not listed');
-select is(pg_temp.stages_as('eng', '2026-09-01'), 'Cut#1,Weld#2,Paint#3', 'S9 weights of another organisation never change the list');
+select is(pg_temp.stages_as('eng', '2026-09-01'), 'Cut#1,Weld#2,Paint#3', 'S9 a weight row of another organisation, on the same start date as the own set, never joins the list');
 select * from finish();
 rollback;

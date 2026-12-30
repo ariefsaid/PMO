@@ -14,7 +14,7 @@ import { jobRoleUser } from './support/jobRole';
 import { removeJobOrganization } from './support/jobRoleUser';
 import { chooseStatus } from './support/statusFilter';
 import { asUser, call } from './support/dsrFixtures';
-import { orgToday } from './support/jobJourney';
+import { inDays, orgToday } from './support/jobJourney';
 
 test.setTimeout(420_000);
 
@@ -594,5 +594,63 @@ test('JOB-DS-S2B journey 2 (author after a return): REQ-13 author no action on a
     await saveDraft();
     await expect.poll(async () => Number(need('weld', await svc.from('dsr_progress_lines').select('quantity').eq('id', weldId).single()).quantity), { timeout: 20_000 }).toBe(96);
     expect(Number(need('weld', await svc.from('dsr_progress_lines').select('reported_quantity').eq('id', weldId).single()).reported_quantity)).toBe(36);
+  } finally { await w.cleanup(); }
+});
+
+test('JOB-DS-S2B REQ-15 list: three reports wait, the view shows the three and the count 3, and the view is absent with the step off', async ({ page }) => {
+  const svc = serviceClient('JOB-DS-S2B-req15');
+  const w = await seedWaitingReport(svc, page, 's2bq15');
+  let admin: Awaited<ReturnType<typeof w.mkAdmin>> | null = null;
+  try {
+    const wo = need('report', await svc.from('daily_site_reports').select('work_order_id, foreman_person_id').eq('id', w.reportId).single());
+    for (const day of [inDays(-1), inDays(-2)]) {
+      await call(w.watiDb, 'dsr_save_draft', { p: { work_order_id: wo.work_order_id, work_date: day, foreman_person_id: wo.foreman_person_id, idle: [], consumables: [], progress: [{ work_order_line_id: w.lineId, quantity: '10' }] } });
+    }
+    ok('three wait', await svc.from('daily_site_reports').update({ status: 'waiting_check', submitted_at: new Date().toISOString() }).eq('work_order_id', wo.work_order_id));
+    await w.people.sari.signIn(page);
+    await page.goto('/site-reports');
+    const view = page.getByRole('tab', { name: /^Waiting for check/ }).or(page.getByRole('option', { name: /^Waiting for check/ })).first();
+    await expect(view).toContainText('3', { timeout: 20_000 });
+    await chooseStatus(page, /^Waiting for check/);
+    await expect.poll(async () => page.locator('a[href^="/site-reports/"]').evaluateAll((els) => els.filter((e) => /\/site-reports\/[0-9a-f-]{36}$/.test(e.getAttribute('href') ?? '')).length), { timeout: 20_000 }).toBe(3);
+    // The Admin switches the step off: the view is gone and the three reports wait for validation.
+    admin = await w.mkAdmin();
+    await call(await asUser(admin), 'set_daily_report_steps', { p_check_step: false, p_enter_roles: [], p_check_roles: [], p_checker_sees_revenue: false });
+    await page.goto('/site-reports');
+    await expect(page.getByText(/Waiting for check/)).toHaveCount(0, { timeout: 20_000 });
+    expect(need('moved', await svc.from('daily_site_reports').select('id').eq('work_order_id', wo.work_order_id).eq('status', 'submitted')).length).toBe(3);
+  } finally { await w.cleanup(); if (admin) await admin.cleanup(); }
+});
+
+test('JOB-DS-S2B offline draft: a draft stored before line ids existed, of a report sent once, opens, saves, is sent, and each reported quantity is kept', async ({ page }) => {
+  const svc = serviceClient('JOB-DS-S2B-offline');
+  const w = await seedWaitingReport(svc, page, 's2bofl', true, true);
+  try {
+    const sariDb = await asUser(w.people.sari);
+    const rev = async () => String(need('report', await svc.from('daily_site_reports').select('updated_at').eq('id', w.reportId).single()).updated_at);
+    const weld = need('line', await svc.from('dsr_progress_lines').select('id').eq('report_id', w.reportId).eq('work_order_line_id', w.lineId).single()).id as string;
+    await call(sariDb, 'dsr_save_check', { p_report: w.reportId, p_expected_revision: await rev(), p_lines: [{ id: weld, quantity: '34' }] });
+    await call(sariDb, 'dsr_return', { p_report: w.reportId, p_reason: 'Please look at the weld again' });
+    await w.people.wati.signIn(page);
+    // The device holds a copy typed before line ids existed: the lines carry no id.
+    const baseRevision = await rev();
+    const copy = { form: { startTime: '', endTime: '', weatherId: '', weatherNote: '', note: '', crewId: '', personId: '', areaId: '', progress: [
+      { workOrderLineId: w.lineId, subStage: '', quantity: '35' }, { workOrderLineId: w.line2Id, subStage: '', quantity: '20' }, { workOrderLineId: '', subStage: '', quantity: '12', description: 'Install clamp', unit: 'ea' },
+    ], idle: [], consumables: [] }, baseSig: 'old', baseRevision, savedAt: Date.now() };
+    const ownerId = w.people.wati.id;
+    await page.evaluate(([key, value]) => localStorage.setItem(key, value), [`pmo:dsr:v1:draft:${w.org.id}:${ownerId}:${w.reportId}`, JSON.stringify(copy)]);
+    await page.goto(`/site-reports/${w.reportId}`);
+    await expect(page.getByTestId('dsr-status')).toHaveAttribute('data-status', 'returned', { timeout: 20_000 });
+    await page.getByRole('button', { name: 'Report actions' }).click();
+    await page.getByRole('menuitem', { name: 'Save draft' }).click();
+    await expect.poll(async () => Number(need('weld', await svc.from('dsr_progress_lines').select('quantity').eq('id', weld).single()).quantity), { timeout: 20_000 }).toBe(35);
+    await page.getByRole('button', { name: 'Resubmit' }).click();
+    await expect(page.getByTestId('dsr-status')).toHaveAttribute('data-status', 'waiting_check', { timeout: 20_000 });
+    const rows = need('lines', await svc.from('dsr_progress_lines').select('work_order_line_id, quantity, reported_quantity').eq('report_id', w.reportId).order('position')) as unknown as Array<{ work_order_line_id: string | null; quantity: number; reported_quantity: number | null }>;
+    const byLine = (id: string) => rows.filter((r) => r.work_order_line_id === id);
+    expect(byLine(w.lineId!)).toHaveLength(1);
+    expect(byLine(w.line2Id!)).toHaveLength(1);
+    expect([Number(byLine(w.lineId!)[0].quantity), Number(byLine(w.lineId!)[0].reported_quantity)]).toEqual([35, 36]);
+    expect([Number(byLine(w.line2Id!)[0].quantity), Number(byLine(w.line2Id!)[0].reported_quantity)]).toEqual([20, 20]);
   } finally { await w.cleanup(); }
 });
