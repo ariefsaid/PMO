@@ -616,6 +616,36 @@ describe('site report record', () => {
     expect(screen.queryByRole('button', { name: 'Validate' })).toBeNull();
   });
 
+  it('INV-3 the named foreman who holds the validate right is offered no Validate and is told why', async () => {
+    h.detail = { ...make('submitted'), foremanProfileId: 'fin' }; h.userId = 'fin'; h.realRole = 'Finance';
+    renderPage();
+    expect(screen.queryByRole('button', { name: 'Validate' })).toBeNull();
+    const menu = screen.queryByRole('button', { name: 'Report actions' });
+    if (menu) await userEvent.click(menu);
+    expect(screen.queryByRole('menuitem', { name: 'Return' })).toBeNull();
+    expect(screen.getByTestId('dsr-foreman-why')).toHaveTextContent('You are the foreman named on this report, so another person validates or returns it.');
+  });
+
+  it('INV-3 another validator, and a report with no foreman, keep Validate and Return and show no foreman line', async () => {
+    h.detail = { ...make('submitted'), foremanProfileId: null }; h.userId = 'fin'; h.realRole = 'Finance';
+    const { unmount } = renderPage();
+    expect(screen.getByRole('button', { name: 'Validate' })).toBeEnabled();
+    await userEvent.click(screen.getByRole('button', { name: 'Report actions' }));
+    expect(screen.getByRole('menuitem', { name: 'Return' })).toBeEnabled();
+    expect(screen.queryByTestId('dsr-foreman-why')).toBeNull();
+    unmount();
+    h.detail = { ...make('submitted'), foremanProfileId: 'someone-else' };
+    renderPage();
+    expect(screen.getByRole('button', { name: 'Validate' })).toBeEnabled();
+    expect(screen.queryByTestId('dsr-foreman-why')).toBeNull();
+  });
+
+  it('INV-3 the foreman line reads in Indonesian', () => {
+    h.detail = { ...make('submitted'), foremanProfileId: 'fin' }; h.userId = 'fin'; h.realRole = 'Finance';
+    renderPage('id');
+    expect(screen.getByTestId('dsr-foreman-why')).toHaveTextContent('Anda adalah mandor yang tercantum pada laporan ini');
+  });
+
   it('AC-DSR-008 a returned report shows its reason and lets the author edit and resubmit', async () => {
     h.detail = make('returned', { returned_reason: 'Quantity looks too high' });
     h.m.save.mutateAsync.mockResolvedValue('r1'); h.m.submit.mutateAsync.mockResolvedValue(undefined);

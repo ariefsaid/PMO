@@ -80,6 +80,7 @@
   "detail": {
     "correction": "Correction: {{reason}}",
     "error": "This report could not be loaded.",
+    "foremanCannotValidate": "You are the foreman named on this report, so another person validates or returns it.",
     "needsPhoto": "A photo of the paper form is needed to validate",
     "nobodyCanValidate": "Nobody active can validate this report right now.",
     "notFound": "Report not found",

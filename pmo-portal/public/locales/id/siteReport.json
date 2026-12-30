@@ -80,6 +80,7 @@
   "detail": {
     "correction": "Koreksi: {{reason}}",
     "error": "Laporan ini tidak dapat dimuat.",
+    "foremanCannotValidate": "Anda adalah mandor yang tercantum pada laporan ini, jadi orang lain yang memvalidasi atau mengembalikannya.",
     "needsPhoto": "Foto formulir kertas diperlukan untuk validasi",
     "nobodyCanValidate": "Saat ini tidak ada anggota aktif yang dapat memvalidasi laporan ini.",
     "notFound": "Laporan tidak ditemukan",

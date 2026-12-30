@@ -205,7 +205,11 @@ const SiteReportRecord: React.FC<{ detail: DsrReportDetail }> = ({ detail }) => 
   const showsSections = editable || detail.progress.length > 0;
   const sections = useWorkOrderSectionRollup(showsSections ? report.work_order_id : undefined, showsSections);
   const mayWithdraw = report.status === 'submitted' && report.author_id === userId;
-  const mayValidate = report.status === 'submitted' && can('approve', 'dailySiteReport', ctx);
+  const mayDecide = report.status === 'submitted' && can('approve', 'dailySiteReport', ctx);
+  // INV-3: the foreman named on the report never validates it. The database refuses both validating and returning; the screen offers neither and says why.
+  // The foreman's own row is the only one the read returns for that person, so a match means the signed-in person is the named foreman.
+  const isNamedForeman = detail.foremanProfileId != null && detail.foremanProfileId === userId;
+  const mayValidate = mayDecide && !isNamedForeman;
   // CF-AP-5 starts once per mount: the report shows with validate rights.
   useEffect(() => {
     if (mayValidate) safeTrack(() => trackJobStarted('CF-AP-5'));
@@ -650,6 +654,7 @@ const SiteReportRecord: React.FC<{ detail: DsrReportDetail }> = ({ detail }) => 
           <Button variant="outline" size="sm" onClick={() => void route.refetch()}>{t('common:ui.listState.retry', 'Retry')}</Button>
         )}
         {editable && !hasPaperForm && <p className="text-sm text-muted-foreground" role="status" data-testid="dsr-author-needs-photo">{t('detail.needsPhotoAuthor', 'Add a photo of the paper form before you send. The validator cannot accept the report without it.')}</p>}
+        {mayDecide && isNamedForeman && <p className="text-sm text-muted-foreground" data-testid="dsr-foreman-why">{t('detail.foremanCannotValidate', 'You are the foreman named on this report, so another person validates or returns it.')}</p>}
         {mayValidate && !hasPaperForm && <p className="text-sm text-muted-foreground" data-testid="dsr-validate-why">{t('detail.needsPhoto', 'A photo of the paper form is needed to validate')}</p>}
         {report.superseded_at && <p className="text-foreground">{t('detail.superseded', 'Replaced by a correction')}</p>}
         {report.correction_reason && <p className="text-foreground">{t('detail.correction', { defaultValue: 'Correction: {{reason}}', reason: report.correction_reason })}</p>}

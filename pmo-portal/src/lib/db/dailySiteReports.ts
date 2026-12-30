@@ -59,6 +59,8 @@ export interface DsrWorkOrderRef { label: string; currency: string; orderValue: 
 export interface DsrReportDetail {
   report: DsrReport;
   workOrder: DsrWorkOrderRef | null;
+  /** The login of the foreman named on the report, read only when the signed-in person is that foreman (people_select). Null otherwise. */
+  foremanProfileId?: string | null;
   project?: { id: string; name: string; project_manager_id: string | null; pm: { full_name: string | null } | null } | null;
   progress: DsrProgressLine[];
   idle: DsrIdlePeriod[];
@@ -150,7 +152,7 @@ export async function countReportsByStatus(filter: Pick<DsrListFilter, 'crewId'>
 /** The report with its project, work order and every child list in one read (each embedded table keeps its own RLS). */
 export async function getReport(id: string): Promise<DsrReportDetail | null> {
   const { data, error } = await supabase.from('daily_site_reports')
-    .select(`${HEADER}, work_orders(title, wo_number, currency, order_value), project:projects!daily_site_reports_project_id_fkey(id, name, project_manager_id, pm:profiles!projects_project_manager_id_fkey(full_name)), progress:dsr_progress_lines!dsr_progress_lines_report_id_fkey(id, position, work_order_line_id, sub_stage, quantity, unit, section_id), idle:dsr_idle_periods!dsr_idle_periods_report_id_fkey(id, position, minutes, reason_id), consumables:dsr_consumables!dsr_consumables_report_id_fkey(id, position, stock_item_id, quantity, unit, work_order_line_id), photos:dsr_photos!dsr_photos_report_id_fkey(id, kind, file_path, created_at, uploaded_by_id), events:dsr_events!dsr_events_report_id_fkey(id, action, actor_id, reason, at, actor:profiles!dsr_events_actor_id_fkey(full_name))`)
+    .select(`${HEADER}, foreman:people!daily_site_reports_foreman_person_id_fkey(profile_id), work_orders(title, wo_number, currency, order_value), project:projects!daily_site_reports_project_id_fkey(id, name, project_manager_id, pm:profiles!projects_project_manager_id_fkey(full_name)), progress:dsr_progress_lines!dsr_progress_lines_report_id_fkey(id, position, work_order_line_id, sub_stage, quantity, unit, section_id), idle:dsr_idle_periods!dsr_idle_periods_report_id_fkey(id, position, minutes, reason_id), consumables:dsr_consumables!dsr_consumables_report_id_fkey(id, position, stock_item_id, quantity, unit, work_order_line_id), photos:dsr_photos!dsr_photos_report_id_fkey(id, kind, file_path, created_at, uploaded_by_id), events:dsr_events!dsr_events_report_id_fkey(id, action, actor_id, reason, at, actor:profiles!dsr_events_actor_id_fkey(full_name))`)
     .eq('id', id)
     .order('position', { referencedTable: 'progress' }).order('position', { referencedTable: 'idle' }).order('position', { referencedTable: 'consumables' })
     .order('created_at', { referencedTable: 'photos' }).order('id', { referencedTable: 'photos' })
@@ -158,12 +160,12 @@ export async function getReport(id: string): Promise<DsrReportDetail | null> {
     .maybeSingle();
   if (error) fail(error);
   if (!data) return null;
-  const { work_orders: wo, project, progress, idle, consumables, photos, events, ...report } = data as DsrReport & {
-    project: DsrReportDetail['project']; work_orders: { title: string; wo_number: string | null; currency: string; order_value: number } | null;
+  const { work_orders: wo, foreman, project, progress, idle, consumables, photos, events, ...report } = data as DsrReport & {
+    foreman: { profile_id: string | null } | null; project: DsrReportDetail['project']; work_orders: { title: string; wo_number: string | null; currency: string; order_value: number } | null;
     progress: DsrProgressLine[] | null; idle: DsrIdlePeriod[] | null; consumables: DsrConsumable[] | null; photos: DsrPhoto[] | null; events: DsrEvent[] | null;
   };
   const workOrder = wo ? { label: [wo.wo_number, wo.title].filter(Boolean).join(' · '), currency: wo.currency, orderValue: Number(wo.order_value) } : null;
-  return { report, project: project ?? null, workOrder, progress: progress ?? [], idle: idle ?? [], consumables: consumables ?? [], photos: photos ?? [], events: events ?? [] };
+  return { report, foremanProfileId: foreman?.profile_id ?? null, project: project ?? null, workOrder, progress: progress ?? [], idle: idle ?? [], consumables: consumables ?? [], photos: photos ?? [], events: events ?? [] };
 }
 
 async function listOptions(table: 'dsr_idle_reasons' | 'dsr_weather_conditions'): Promise<DsrListOption[]> {

@@ -4753,6 +4753,7 @@ export type Database = {
           created_at: string
           crew_id: string | null
           end_time: string | null
+          foreman_person_id: string | null
           id: string
           note: string | null
           org_id: string
@@ -4784,6 +4785,7 @@ export type Database = {
           created_at?: string
           crew_id?: string | null
           end_time?: string | null
+          foreman_person_id?: string | null
           id?: string
           note?: string | null
           org_id: string
@@ -4815,6 +4817,7 @@ export type Database = {
           created_at?: string
           crew_id?: string | null
           end_time?: string | null
+          foreman_person_id?: string | null
           id?: string
           note?: string | null
           org_id?: string
@@ -4857,6 +4860,20 @@ export type Database = {
             columns: ["crew_id"]
             isOneToOne: false
             referencedRelation: "crews"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "daily_site_reports_foreman_person_id_fkey"
+            columns: ["foreman_person_id"]
+            isOneToOne: false
+            referencedRelation: "people"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "daily_site_reports_foreman_person_id_fkey"
+            columns: ["foreman_person_id"]
+            isOneToOne: false
+            referencedRelation: "people_directory"
             referencedColumns: ["id"]
           },
           {
