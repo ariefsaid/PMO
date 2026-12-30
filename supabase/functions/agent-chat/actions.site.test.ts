@@ -59,6 +59,38 @@ Deno.test('F2 the site report draft carries the foreman only when given', () => 
   assertEquals('foreman_person_id' in absent.p, false);
 });
 
+Deno.test('#3952 a progress line carries its standard fields only when given: a key left out keeps the stored value, an empty one clears it', () => {
+  const p = buildSitePayload('save_site_report_draft', { workOrder: 'wo', workDate: '2026-01-01', progress: [
+    { id: 'a', subArea: 'Bengkel B', scopeOfWork: '', remark: 'Rain' },
+    { id: 'b' },
+  ], idle: [], consumables: [] }, 'req') as { p: { progress: Record<string, unknown>[] } };
+  assertEquals(p.p.progress[0].sub_area, 'Bengkel B');
+  assertEquals(p.p.progress[0].scope_of_work, null);
+  assertEquals(p.p.progress[0].remark, 'Rain');
+  assertEquals('sub_area' in p.p.progress[1] || 'scope_of_work' in p.p.progress[1] || 'remark' in p.p.progress[1] || 'extra' in p.p.progress[1], false);
+});
+
+Deno.test('#3952 a save by the assistant sends no column values, so the stored ones stay (a missing key keeps them)', () => {
+  const stored = [
+    { id: 'a', position: 1, work_order_line_id: 'item-1', description: null, removed: false, sub_stage: null },
+    { id: 'b', position: 2, work_order_line_id: null, description: 'Help unload material', removed: false, sub_stage: 'Stage B', section_id: 'sec-1' },
+  ];
+  const merged = withStoredLineIds([{ workOrderLineId: 'item-1', quantity: '34' }], stored);
+  const payload = buildSitePayload('save_site_report_draft', { workOrder: 'wo', workDate: '2026-01-01', report: 'r1', expectedRevision: 'rev', progress: merged!.lines, idle: [], consumables: [] }, 'req') as { p: { progress: Record<string, unknown>[] } };
+  assertEquals(payload.p.progress.map((l) => l.id), ['a', 'b']);
+  for (const line of payload.p.progress) for (const key of ['extra', 'sub_area', 'scope_of_work', 'remark']) assertEquals(key in line, false);
+});
+
+Deno.test('#3952 a really new line gets no id and carries no column values', () => {
+  const stored = [{ id: 'a', position: 1, work_order_line_id: 'item-1', description: null, removed: false, sub_stage: null }];
+  const merged = withStoredLineIds([{ workOrderLineId: 'item-1', quantity: '34' }, { workOrderLineId: 'item-2', quantity: '5' }], stored);
+  const payload = buildSitePayload('save_site_report_draft', { workOrder: 'wo', workDate: '2026-01-01', report: 'r1', expectedRevision: 'rev', progress: merged!.lines, idle: [], consumables: [] }, 'req') as { p: { progress: Record<string, unknown>[] } };
+  const fresh = payload.p.progress.find((l) => l.work_order_line_id === 'item-2')!;
+  assertEquals('id' in fresh, false);
+  assertEquals('extra' in fresh, false);
+  assertEquals(payload.p.progress.find((l) => l.work_order_line_id === 'item-1')!.id, 'a');
+});
+
 Deno.test('AC-ACG-030 quantity change maps the app lines and approval id', () => {
   assertEquals(buildSitePayload('raise_quantity_change', { workOrder: 'wo', lines: [{ boqItemId: 'line', requestedQuantity: '2', reason: 'change' }] }, 'request-id'), {
     p_work_order_id: 'wo', p_client_request_id: 'request-id', p_lines: [{ boq_item_id: 'line', requested_quantity: '2', reason: 'change' }], p_note: null,

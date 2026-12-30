@@ -18,6 +18,10 @@ export function buildSitePayload(name: string, args: Values, requestId: string):
       work_order_line_id: line.workOrderLineId ?? null, sub_stage: line.subStage || null, quantity: line.quantity ?? null,
       ...(line.description ? { description: line.description } : {}),
       ...(line.sectionId !== undefined ? { section_id: line.sectionId || null } : {}),
+      // Sent only when given: a key the assistant leaves out keeps the stored value, an empty one clears it.
+      ...(line.subArea !== undefined ? { sub_area: line.subArea || null } : {}),
+      ...(line.scopeOfWork !== undefined ? { scope_of_work: line.scopeOfWork || null } : {}),
+      ...(line.remark !== undefined ? { remark: line.remark || null } : {}),
     })),
     idle: records(args.idle).map((line) => ({ minutes: line.minutes, reason_id: line.reasonId })),
     consumables: records(args.consumables).map((line) => ({ stock_item_id: line.stockItemId, quantity: line.quantity, ...(line.workOrderLineId ? { work_order_line_id: line.workOrderLineId } : {}) })),
