@@ -3,7 +3,7 @@ import { verifyCallerJwt, jwksFromUrl, type JwksResolver } from '../../../pmo-po
 import { serveWithErrorReporting } from '../_shared/serveWithErrorReporting.ts';
 import { captureAdapterForOrg } from '../_shared/captureAdapterForOrg.ts';
 import type { CaptureLedgerEvidence } from '../../../pmo-portal/src/lib/adapterSeam/captureAdapter.ts';
-import { classifyCaptureSources, collectPages, groupCaptureLinesByProject, indexCaptureById, proposeCapture, reconcileCapture, toMinorUnits, type CaptureSource, type CaptureLedgerLine, type CaptureKind } from '../../../pmo-portal/src/lib/adapterSeam/captureHistory.ts';
+import { classifyCaptureSources, collectPages, groupCaptureLinesByProject, groupCaptureSourcesByProject, indexCaptureById, proposeCapture, reconcileCapture, toMinorUnits, type CaptureSource, type CaptureLedgerLine, type CaptureKind } from '../../../pmo-portal/src/lib/adapterSeam/captureHistory.ts';
 
 
 let jwks: JwksResolver | null = null;
@@ -108,9 +108,12 @@ export async function handlePurchaseCaptureRequest(req: Request): Promise<Respon
     if (error || !data || !Array.isArray(data.sources) || typeof data.revision !== 'string') return { supported: false as const, missing: ['source_read_failed'] };
     return { supported: true as const, generation: data.revision as string, items: data.sources as RawDocument[], nextCursor: data.next_cursor as string | null };
   }, { limit: 20 });
+  // Repeating a page's revision and witness lets the next page confirm the revision instead of building it again (#2286).
+  let known: { p_revision?: string; p_witness?: string } = {};
   const ledger = await collectPages<CaptureLedgerEvidence>(async cursor => {
-    const { data, error } = await caller.rpc('purchase_capture_ledger_page', { p_cursor: cursor, p_limit: 500, p_project_id: projectId });
+    const { data, error } = await caller.rpc('purchase_capture_ledger_page', { p_cursor: cursor, p_limit: 500, p_project_id: projectId, ...known });
     if (error || !data || !Array.isArray(data.lines) || typeof data.revision !== 'string') return { supported: false as const, missing: ['ledger_read_failed'] };
+    known = typeof data.witness === 'string' ? { p_revision: data.revision, p_witness: data.witness } : {};
     return { supported: true as const, generation: data.revision as string, items: data.lines.map((row: unknown) => adapter.mapLedger(row)), nextCursor: data.next_cursor as string | null };
   }, { limit: 20, expectedGeneration: docs.generation });
   if (docs.missing.includes('page_limit') || ledger.missing.includes('page_limit')) {
@@ -212,9 +215,12 @@ export async function handlePurchaseCaptureRequest(req: Request): Promise<Respon
     ...assignments.flatMap(item => item.projectId ? [item.projectId] : [])])];
   const projectLines = groupCaptureLinesByProject(projectIds, ledger.items);
   const ledgerById = indexCaptureById(ledger.items);
+  const projectSources = groupCaptureSourcesByProject(projectIds, sources);
+  const projectAssignments = groupCaptureLinesByProject(projectIds, assignments);
   // An invoice with an active decision is listed under that decision, not as unassigned.
   const decided = new Set(assignments.map(item => item.sourceId));
   const reports = projectIds.map(id => {
+    const scoped = projectSources.get(id) ?? [];
     const mappedLines: CaptureLedgerLine[] = [];
     const journalDocs: CaptureSource[] = [];
     for (const line of projectLines.get(id) ?? []) {
@@ -233,7 +239,7 @@ export async function handlePurchaseCaptureRequest(req: Request): Promise<Respon
     }
     const report = reconcileCapture({ scope: { sourceId: binding.id, projectId: id, currency: health?.ledger_currency ?? '', scale: ledgerScale ?? -1,
       accountScope: 'budget_map', generation: docs.generation ?? '', asOf: health?.ledger_started_at ?? '' }, complete: complete && missing.length === 0,
-      documents: [...sources.filter(source => source.projectIds.includes(id)), ...journalDocs], lines: mappedLines, ledgerGeneration: ledger.generation ?? '' });
+      documents: [...scoped, ...journalDocs], lines: mappedLines, ledgerGeneration: ledger.generation ?? '' });
     const mappedById = indexCaptureById(mappedLines);
     const describe = (entry: { id: string; amountMinor: string; reason: string }) => {
       const line = ledgerById.get(entry.id);
@@ -241,12 +247,12 @@ export async function handlePurchaseCaptureRequest(req: Request): Promise<Respon
       return { ...entry, kind: mappedById.get(entry.id)?.kind ?? 'other',
         state: document?.state ?? ((line?.kind ?? 'other') === 'journal' ? 'posted' : 'unknown'), source: line?.reference ?? null };
     };
-    const assigned = assignments.filter(item => item.projectId === id);
+    const assigned = projectAssignments.get(id) ?? [];
     const assignedMinor = assigned.reduce((sum, item) => sum + BigInt(item.placedMinor ?? '0'), 0n);
     // The ERP-tagged ledger total stays as the ERP reports it; the PMO-only placement is shown beside it, never inside it.
     const bridge = assignmentRows !== null && report.ledgerMinor !== null && assigned.length > 0
       ? { erpTaggedMinor: report.ledgerMinor, pmoAssignedMinor: assignedMinor.toString(), pmoReportMinor: (BigInt(report.ledgerMinor) + assignedMinor).toString() } : null;
-    return { ...report, bridge, itemCoverage: { complete: false, missing: [...new Set([...report.itemCoverage.missing, 'line_evidence'])] }, needsUndo: sources.filter(source => source.projectIds.includes(id)).flatMap(source => (source.needsUndo ?? []).map(hold => ({ sourceId: source.id, ...hold }))), remainder: report.remainder.map(describe), excluded: report.excluded.map(describe) };
+    return { ...report, bridge, itemCoverage: { complete: false, missing: [...new Set([...report.itemCoverage.missing, 'line_evidence'])] }, needsUndo: scoped.flatMap(source => (source.needsUndo ?? []).map(hold => ({ sourceId: source.id, ...hold }))), remainder: report.remainder.map(describe), excluded: report.excluded.map(describe) };
   });
   // Only lines of purchase documents block a complete preview when they carry no project. Journals, payments,
   // sales, bank and other lines without a project are listed for information (other_unassigned); a line of

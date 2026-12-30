@@ -744,7 +744,7 @@
     "read_vault_secret(text)",
     "purchase_capture_feed_health()",
     "purchase_capture_assignment_report(uuid)",
-    "purchase_capture_ledger_page(uuid,integer,uuid)",
+    "purchase_capture_ledger_page(uuid,integer,uuid,text,text)",
     "purchase_capture_source_page(uuid,uuid,integer)",
     "recategorise_budget_lines(uuid[],budget_category)",
     "reconcile_odoo_links(uuid)",
