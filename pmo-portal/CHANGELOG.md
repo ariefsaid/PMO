@@ -10,6 +10,23 @@ Each released section pins the full deploy manifest (app sha · DB migration hig
 edge-function state) so "what's in production" is unambiguous. The DB schema version (migration
 high-water mark) moves independently of the product tag.
 
+## [0.57.0](https://github.com/ariefsaid/PMO/compare/v0.56.0...v0.57.0) (2026-12-30)
+
+
+### Features
+
+* work offline, task baselines, clearer refusals and faster first pages ([#3956](https://github.com/ariefsaid/PMO/issues/3956)) ([015b3d6](https://github.com/ariefsaid/PMO/commit/015b3d663c2ede37bb409f9beb5551f3327ffa23))
+
+
+### Bug Fixes
+
+* **odoo:** keep the unlinked cost account on a ledger line and hold only the stock costs that cannot be placed ([#1507](https://github.com/ariefsaid/PMO/issues/1507)) ([ea69bb7](https://github.com/ariefsaid/PMO/commit/ea69bb77b97b93c0cfe1560dc305c2d374336b39))
+* **odoo:** load the Odoo accounts on the account mapping screen ([#1507](https://github.com/ariefsaid/PMO/issues/1507)) ([b16e003](https://github.com/ariefsaid/PMO/commit/b16e003f64e54fe038735f399200ed71369750b8))
+* **odoo:** show held stock costs and unlinked account names in the ledger status ([#1507](https://github.com/ariefsaid/PMO/issues/1507)) ([5e72843](https://github.com/ariefsaid/PMO/commit/5e728433f7c5e56a7dd9531539c4838756ff89a1))
+* **odoo:** store the company currency as its code ([#1507](https://github.com/ariefsaid/PMO/issues/1507)) ([1f49446](https://github.com/ariefsaid/PMO/commit/1f494461c9d726b64453f01cec183f92abed0236))
+* show the order value in the work order list by the same rule as the work order page ([6e0e52b](https://github.com/ariefsaid/PMO/commit/6e0e52b16d7f6b105ee4e2e9a6ca78fc036c64f4))
+* show the order value on the contract tab by the same rule ([537f3fe](https://github.com/ariefsaid/PMO/commit/537f3fecdb7f78abd1514fc9f2b7393d33a3db7a))
+
 ## [0.56.0](https://github.com/ariefsaid/PMO/compare/v0.55.6...v0.56.0) (2026-12-29)
 
 

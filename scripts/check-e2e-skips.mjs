@@ -37,6 +37,12 @@ const ODOO_BED_RESTORE = 'Run under the Odoo and DB locks with the Odoo bed up a
 
 export const ALLOWED_SKIPS = [
   {
+    file: 'layout/component-gallery.layout.spec.ts',
+    reason: 'CI tests the production bundle, which leaves the component gallery out on purpose (src/lib/build/componentGallery.ts).',
+    restore: 'E2E_SERVER=build COMPONENT_GALLERY=1 scripts/e2e-local.sh --project=chromium e2e/layout/component-gallery.layout.spec.ts, or the development server.',
+    verified: '2026-12-30',
+  },
+  {
     file: 'AC-LEG-024-mobile-account-menu.spec.ts',
     reason: 'owner hid legal links from the account menu 2026-10-30',
     restore: 'Unhide the Terms and Privacy links in the account menu.',
