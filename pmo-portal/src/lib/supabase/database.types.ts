@@ -37337,6 +37337,7 @@ export type Database = {
         }
         Returns: Json
       }
+      my_home_tasks: { Args: { p_today?: string }; Returns: Json }
       my_manpower_to_fill: {
         Args: never
         Returns: {
@@ -42196,6 +42197,26 @@ export type Database = {
       }
       task_domain_externally_owned: {
         Args: { p_project_id: string }
+        Returns: boolean
+      }
+      task_is_due_by: {
+        Args: {
+          p_day: string
+          p_end: string
+          p_status: Database["public"]["Enums"]["task_status"]
+        }
+        Returns: boolean
+      }
+      task_is_late: {
+        Args: {
+          p_end: string
+          p_status: Database["public"]["Enums"]["task_status"]
+          p_today: string
+        }
+        Returns: boolean
+      }
+      task_is_open: {
+        Args: { p_status: Database["public"]["Enums"]["task_status"] }
         Returns: boolean
       }
       task_link_record_ended: {
