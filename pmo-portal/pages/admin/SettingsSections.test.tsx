@@ -53,6 +53,7 @@ vi.mock('./RevenuePlanSettings', () => ({ default: () => <p>RevenuePlanSettings<
 vi.mock('./SafetyLists', () => ({ default: () => <p>SafetyLists</p> }));
 vi.mock('./SiteCheckpointTemplate', () => ({ default: () => <p>SiteCheckpointTemplate</p> }));
 vi.mock('./SiteReportLists', () => ({ default: () => <p>SiteReportLists</p> }));
+vi.mock('./LineColumns', () => ({ default: () => <p>LineColumns</p> }));
 vi.mock('./SpendApprovers', () => ({ default: () => <p>SpendApprovers</p> }));
 vi.mock('./StockIssueCostSettings', () => ({ default: () => <p>StockIssueCostSettings</p> }));
 vi.mock('./WorkOrderCloseoutTemplate', () => ({ default: () => <p>WorkOrderCloseoutTemplate</p> }));

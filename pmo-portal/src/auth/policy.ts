@@ -171,6 +171,7 @@ export type Entity =
   | 'setupWorkflowSettings'
   | 'siteReportLists'
   | 'workOrderTypes'
+  | 'lineColumns'
   | 'incidentTypes'
   | 'workOrderRoster'
   | 'equipmentMetrics'
@@ -1374,6 +1375,8 @@ const POLICY: Partial<Record<Entity, Partial<Record<Action, Predicate>>>> = {
   siteReportLists: { manage: allow(ADMIN) },
   // #3952: the work order type list. Mirrors the Admin-only insert/update policies of 3183. UX ONLY.
   workOrderTypes: { manage: allow(ADMIN) },
+  // #3952: the organisation's extra site report line columns. Mirrors the Admin-only insert/update policies of 3183. UX ONLY.
+  lineColumns: { manage: allow(ADMIN) },
   // Issue types: the kept list the issue form picks from. Mirrors the Admin-only insert/update policies of 1820. UX ONLY.
   incidentTypes: { manage: allow(ADMIN) },
   // #2671 dated revenue plan per work order. UX ONLY — wo_revenue_plan_* (1276) and the reads (1277) are the authority

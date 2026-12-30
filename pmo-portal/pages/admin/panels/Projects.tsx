@@ -16,6 +16,7 @@ import CostDisciplines from '../CostDisciplines';
 import CostCategories from '../CostCategories';
 import CostCategoryMapping from '../CostCategoryMapping';
 import SiteReportLists from '../SiteReportLists';
+import LineColumns from '../LineColumns';
 import DailyReportValidateRoles from '../DailyReportValidateRoles';
 import SiteCheckpointTemplate from '../SiteCheckpointTemplate';
 import SafetyLists from '../SafetyLists';
@@ -51,6 +52,7 @@ export default function ProjectsPanel({ label }: PanelProps) {
         </AdminSection>
         <AdminSection hidden={activeGroup !== 'projects-site'} id="projects-site" title={settingsGroupLabel(t, 'projects-site')} description={t('administration:adminShell.settingsGroups.siteDescription', 'Manage daily site report settings.')}>
           <SettingSlot><SiteReportLists /></SettingSlot>
+          <SettingSlot><LineColumns /></SettingSlot>
           <SettingSlot><DailyReportValidateRoles /></SettingSlot>
           <SettingSlot>
             <OrgSwitchSetting setting="qsReportRevenue" deferSave
