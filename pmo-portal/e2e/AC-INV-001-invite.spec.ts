@@ -128,7 +128,8 @@ const EDGE_RUNTIME_SERVED = Boolean(process.env.SUPABASE_FUNCTIONS_URL);
     // row whose User cell carries the email (unique per user).
     const newRow = page.locator('table tbody tr').filter({ hasText: email });
     await expect(newRow).toBeVisible({ timeout: 15_000 });
-    await expect(newRow.getByRole('cell', { name: 'Engineer', exact: true })).toBeVisible();
+    // The cell states the job role and, with the built-in role set on, the access level under it.
+    await expect(newRow.getByRole('cell', { name: /^Engineer( Engineer)?$/ })).toBeVisible();
     await expect(newRow.getByText('Active')).toBeVisible();
   },
 );
