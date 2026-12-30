@@ -20,6 +20,16 @@ const NETWORK_CAP = 2000; // requests kept per test for a slow-journey summary; 
 
 type Json = Record<string, unknown>;
 
+/** A journey can end while the page still reads. A request handler that then answers a closing page throws and would turn a
+ *  passed journey red (30 Dec 2026, AC-DOCTREE-001). Every context therefore drops its handlers just before it closes. */
+function dropLateAnswers(context: BrowserContext) {
+  const close = context.close.bind(context);
+  context.close = async (options) => {
+    await Promise.all([context, ...context.pages()].map((target) => target.unrouteAll({ behavior: 'ignoreErrors' }).catch(() => {})));
+    return close(options);
+  };
+}
+
 export const test = base.extend<{ blankPageDiagnostics: void; slowJourneySummary: void }>({
   blankPageDiagnostics: [
     async ({ browser }, use, testInfo) => {
@@ -75,6 +85,7 @@ export const test = base.extend<{ blankPageDiagnostics: void; slowJourneySummary
       browser.newContext = (async (...args: Parameters<typeof realNewContext>) => {
         const context = await realNewContext(...args);
         watchContext(context);
+        dropLateAnswers(context);
         return context;
       }) as typeof browser.newContext;
 
