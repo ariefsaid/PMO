@@ -6,6 +6,7 @@ import { ConfirmDialog } from '@/src/components/blocks/dialogs';
 import { useToast } from '@/src/components/blocks/Toast';
 import { ListState } from '@/src/components/blocks/ListState';
 import { BackBar } from '@/src/components/shell';
+import { RecordPageState } from '@/src/components/templates/RecordPageState';
 import { useEffectiveRole } from '@/src/auth/impersonation';
 import { useAuth } from '@/src/auth/useAuth';
 import { can as authCan } from '@/src/auth/policy';
@@ -152,32 +153,10 @@ const TaskDetail: React.FC = () => {
     return [{ label: tCommon('shell.nav.myTasks', 'My Tasks'), href: '/my-tasks' }, current];
   }, [meetingId, meetingQuery.data, projectId, projectQuery.data, t, tCommon, task, workOrderId, workOrderQuery.data]);
 
-  if (taskQuery.isPending) {
+  if (taskQuery.isPending || taskQuery.isError || !task) {
     return (
-      <>
-        <BackBar label={backLabel} phoneOnly onBack={goBack} />
-        <ListState variant="loading" shape="detail" rows={5} testId="task-detail-loading" />
-      </>
-    );
-  }
-
-  if (taskQuery.isError) {
-    return (
-      <>
-        <BackBar label={backLabel} phoneOnly onBack={goBack} />
-        <ListState
-          variant="error"
-          title={tTasks('detail.loadFailed', 'This task could not be loaded.')}
-          titleAsPageHeading
-          onRetry={() => void taskQuery.refetch()}
-        />
-      </>
-    );
-  }
-
-  if (!task) {
-    return (
-      <>
+      <RecordPageState read={taskQuery} backLabel={backLabel} onBack={goBack} testId="task-detail"
+        error={{ title: tTasks('detail.loadFailed', 'This task could not be loaded.'), titleAsPageHeading: true }}>
         <BackBar label={backLabel} onBack={goBack} />
         <ListState
           variant="empty"
@@ -186,7 +165,7 @@ const TaskDetail: React.FC = () => {
           title={tTasks('detail.notFoundTitle', 'Task not found')}
           sub={tTasks('detail.notFoundHint', 'This task does not exist or you do not have permission to view it.')}
         />
-      </>
+      </RecordPageState>
     );
   }
 

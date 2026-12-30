@@ -8,7 +8,7 @@ import { ConfirmDialog, UnsavedChangesDialog } from '@/src/components/blocks/dia
 import { Button } from '@/src/components/blocks/ActionButton';
 import { useToast } from '@/src/components/blocks/Toast';
 import { ListState } from '@/src/components/blocks/ListState';
-import { BackBar } from '@/src/components/shell';
+import { RecordPageState } from '@/src/components/templates/RecordPageState';
 import ActionItemModal from '@/src/components/meetings/ActionItemModal';
 import MeetingAttendees from '@/src/components/meetings/MeetingAttendees';
 import MeetingHeader from '@/src/components/meetings/MeetingHeader';
@@ -83,32 +83,10 @@ const MeetingDetail: React.FC = () => {
     return detail ? joinSentences(headline, detail) : headline;
   };
 
-  if (query.isPending) {
+  if (query.isPending || query.isError || !meeting) {
     return (
-      <>
-        <BackBar label={backLabel} phoneOnly onBack={goBack} />
-        <div data-testid="meeting-loading"><ListState variant="loading" shape="detail" rows={5} /></div>
-      </>
-    );
-  }
-
-  if (query.isError) {
-    return (
-      <>
-        <BackBar label={backLabel} phoneOnly onBack={goBack} />
-        <ListState
-          variant="error"
-          title={t('meetingDetail.error.title', 'Meeting could not be loaded.')}
-          sub={t('meetingDetail.error.sub', 'Something went wrong fetching this meeting.')}
-          onRetry={() => query.refetch()}
-        />
-      </>
-    );
-  }
-
-  if (!meeting) {
-    return (
-      <>
+      <RecordPageState read={query} backLabel={backLabel} onBack={goBack} testId="meeting"
+        error={{ title: t('meetingDetail.error.title', 'Meeting could not be loaded.'), sub: t('meetingDetail.error.sub', 'Something went wrong fetching this meeting.') }}>
         <div data-testid="meeting-not-found">
           <ListState
             variant="empty"
@@ -122,7 +100,7 @@ const MeetingDetail: React.FC = () => {
             )}
           />
         </div>
-      </>
+      </RecordPageState>
     );
   }
 

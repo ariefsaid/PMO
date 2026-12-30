@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { afterEach, describe, it, expect, vi, beforeEach } from 'vitest';
 import { act, render as rtlRender, screen, waitFor, within } from '@testing-library/react';
 import { QueryClientTestProvider } from '@/test/QueryClientTestProvider';
 // C11: the follow-up task button mounts with its host page now, so every render here runs
@@ -21,6 +21,7 @@ const money = (v: number, c: string) => formatCurrency(v, c, { precision: 'minor
 
 const h = vi.hoisted(() => ({
   claim: null as unknown,
+  read: { isPending: false, isError: false, refetch: vi.fn() },
   route: null as unknown,
   routeError: false,
   retryRoute: vi.fn(),
@@ -42,7 +43,7 @@ const h = vi.hoisted(() => ({
   },
 }));
 vi.mock('@/src/hooks/useExpenseClaims', () => ({
-  useExpenseClaim: () => ({ data: h.claim && { ...(h.claim as Record<string, unknown>), float: h.floats.find((f) => f.id === (h.claim as Record<string, unknown>).imprest_float_id) ?? null }, isPending: false, isError: false, refetch: vi.fn() }),
+  useExpenseClaim: () => ({ data: h.claim && { ...(h.claim as Record<string, unknown>), float: h.floats.find((f) => f.id === (h.claim as Record<string, unknown>).imprest_float_id) ?? null }, ...h.read }),
   useExpenseClaimLines: () => (h.lines ? { data: h.lines, isPending: false, isError: false, isSuccess: true } : { data: [], isPending: false, isError: false }),
   useExpenseClaimRoute: () => ({ data: h.route, isError: h.routeError, refetch: h.retryRoute }),
   useExpenseAdvanceOutstanding: () => ({ data: h.outstanding, isPending: h.outstandingState === 'loading', isError: h.outstandingState === 'error' }),
@@ -961,5 +962,34 @@ describe('ExpenseClaimDetail record header, second pass', () => {
     expect(header.getByText('Project').parentElement).toHaveTextContent('Overhead');
     expect(header.getByText('Claimant').parentElement).toHaveTextContent('Budi Field');
     expect(header.getAllByText('·').length).toBeGreaterThan(0);
+  });
+});
+
+describe('the record before it can be shown (#2989)', () => {
+  beforeEach(() => { h.claim = null; });
+  afterEach(() => { h.read = { isPending: false, isError: false, refetch: vi.fn() }; });
+
+  it.each([
+    ['loading', { isPending: true, isError: false }],
+    ['error', { isPending: false, isError: true }],
+  ])('the %s state has a Back bar for the phone only', (_n, state) => {
+    h.read = { ...state, refetch: vi.fn() };
+    renderAt();
+    const bar = screen.getByRole('button', { name: /^back to /i }).parentElement!;
+    expect(bar.className).toContain('hidden');
+    expect(bar.className).toContain('max-[1100px]:flex');
+  });
+
+  it('a failed read says so and offers Retry', async () => {
+    h.read = { isPending: false, isError: true, refetch: vi.fn() };
+    renderAt();
+    expect(screen.getByText('This record could not be loaded.')).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: /retry/i }));
+    expect(h.read.refetch).toHaveBeenCalledTimes(1);
+  });
+
+  it('a record that is absent or not visible says Not found', () => {
+    renderAt();
+    expect(screen.getByRole('heading', { name: 'Not found' })).toBeInTheDocument();
   });
 });
