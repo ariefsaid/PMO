@@ -282,6 +282,19 @@ describe('ListPage template', () => {
       expect(screen.queryByRole('button', { name: 'Phone filter' })).toBeNull();
     });
 
+    it('phoneSummaryBelowControls puts the figures under the control row on a phone', () => {
+      phoneOn();
+      renderPage({ phoneControls: <button type="button">Phone filter</button>, phoneSummaryAfterList: false, phoneSummaryBelowControls: true, summary: { exceptions: [{ key: 'a', label: 'Order value', value: 'Rp 1,92 M' }] } });
+      const controls = screen.getByRole('button', { name: 'Phone filter' });
+      const figures = screen.getByText('Order value');
+      expect(controls.compareDocumentPosition(figures) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    });
+
+    it('summaryNoticeBelowSummary puts the notice under the figures', () => {
+      renderPage({ summaryNotice: <p>A notice</p>, summaryNoticeBelowSummary: true, summary: { exceptions: [{ key: 'a', label: 'Order value', value: 'Rp 1,92 M' }] } });
+      expect(screen.getByText('Order value').compareDocumentPosition(screen.getByText('A notice')) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    });
+
     it('keeps the group select as narrow as its label, not as wide as its longest option', () => {
       renderPage({ groupConfig: { label: 'Group by', value: 'none', onChange: () => {}, options: [{ value: 'none', label: 'None' }, { value: 'next', label: 'Group by: Next step in the flow' }] } });
       expect(screen.getByRole('combobox', { name: 'Group by' }).parentElement).toHaveClass('max-w-80');

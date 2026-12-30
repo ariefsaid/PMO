@@ -22,8 +22,8 @@ import { DailySalesExportError, readEveryDailySalesRow } from '@/src/lib/dailySa
 import { ListFilterChips } from '../lists/ListFilterChips';
 import { FILTER_KEYS, hasOtherFilters, readAddress } from './dailySalesAddress';
 import { columnGroupOrder, dailySalesColumns, exportColumnsOf } from './dailySalesColumns';
-import { RevenueCell } from './dailySalesCells';
-import { STATUS_KEY } from './dailySalesWords';
+import { RevenueCell, StatusCell } from './dailySalesCells';
+import { STATUS_KEY, unitLabel } from './dailySalesWords';
 import { dailySalesFilterDefs } from './dailySalesFilters';
 import { DayAmounts } from './DailySalesAmounts';
 import { dailySalesPhoneRows, dailySalesSummary, dayLabel } from './dailySalesSummary';
@@ -31,7 +31,7 @@ import { PhoneFilters } from './PhoneFilters';
 import { PhoneTotal } from './PhoneTotal';
 import { PeriodControl } from './PeriodControl';
 import { wholeMonthOf } from './periodMath';
-import { formatMonthYear } from '@/src/lib/format';
+import { formatMonthYear, formatNumberExact } from '@/src/lib/format';
 
 /** Rows on one screen page. The export reads 1,000 a page. */
 export const DAILY_SALES_PAGE_SIZE = 50;
@@ -139,18 +139,6 @@ const DailySales: React.FC = () => {
     onValidated: () => setParams2({ status: filter.status === 'validated' ? null : 'validated' }),
     onInProcess: () => setParams2({ status: filter.status === 'in_process' ? null : 'in_process' }),
   };
-  const phoneRows = phone ? dailySalesPhoneRows(t, totals, summaryActions) : [];
-  // The totals read failed while the page loaded: one line stands where the figures stand, and its retry reads the totals only.
-  const totalsFailed = totalsQuery.isError && !totals ? (
-    <div role="alert" data-testid="daily-sales-totals-failed" className="flex flex-wrap items-center justify-between gap-2 px-3 py-2 text-control text-muted-foreground">
-      <span className="flex items-center gap-2"><Icon name="alert" className="size-4 shrink-0" aria-hidden="true" />{t('totals.failed')}</span>
-      <Button type="button" variant="outline" size="sm" onClick={() => void totalsQuery.refetch()}>{t('totals.retry')}</Button>
-    </div>
-  ) : undefined;
-  const summary = totalsFailed ?? (phone
-    ? (phoneRows.length > 0 ? <PhoneTotal t={t} rows={phoneRows} findings={findings} /> : findings ? <div className="px-3 py-2">{findings}</div> : undefined)
-    : dailySalesSummary(t, totals, summaryActions));
-
   const hidden = totals?.lines_hidden ?? 0;
   const notice = moneyAccess === 'none' && totals ? (
     <p className="flex items-center gap-2 px-3 py-2 text-control text-muted-foreground" data-testid="daily-sales-no-money"><Icon name="info" className="size-4 shrink-0" aria-hidden="true" />{t('noMoney')}</p>
@@ -161,9 +149,21 @@ const DailySales: React.FC = () => {
     </div>
   ) : undefined;
 
+  const phoneRows = phone ? dailySalesPhoneRows(t, totals, summaryActions) : [];
+  // The totals read failed while the page loaded: one line stands where the figures stand, and its retry reads the totals only.
+  const totalsFailed = totalsQuery.isError && !totals ? (
+    <div role="alert" data-testid="daily-sales-totals-failed" className="flex flex-wrap items-center justify-between gap-2 px-3 py-2 text-control text-muted-foreground">
+      <span className="flex items-center gap-2"><Icon name="alert" className="size-4 shrink-0" aria-hidden="true" />{t('totals.failed')}</span>
+      <Button type="button" variant="outline" size="sm" onClick={() => void totalsQuery.refetch()}>{t('totals.retry')}</Button>
+    </div>
+  ) : undefined;
+  const summary = totalsFailed ?? (phone
+    ? (phoneRows.length > 0 ? <PhoneTotal t={t} rows={phoneRows} findings={findings} notice={notice} /> : findings || notice ? <div className="px-3 py-2">{notice}{findings}</div> : undefined)
+    : dailySalesSummary(t, totals, summaryActions));
+
   const exportButton = (
     <ExportAllButton<DailySalesRow>
-      variant="primary"
+      variant={phone ? 'outline' : 'primary'}
       iconOnly={phone}
       fetchRows={() => readEveryDailySalesRow(filter, (p) => repositories.dailySiteReport.salesPage(p), fresh ? exportCount : null)}
       columns={exportColumns}
@@ -188,6 +188,7 @@ const DailySales: React.FC = () => {
       <PeriodControl from={filter.from} to={filter.to} onChange={(from, to) => setParams2({ from, to })} />
       {!periodOnly && (
         <>
+          <div className="min-w-0 max-w-72 [&_[data-slot=field]]:min-w-0">
           <ProjectSearchField
             label={t('filters.project')}
             value={projectId}
@@ -198,6 +199,7 @@ const DailySales: React.FC = () => {
             compact
             onChange={(id) => setParams2({ project: id, wo: '' })}
           />
+          </div>
           <ListFilterChips
             defs={filterDefs}
             values={{ wo: workOrderId, foreman: filter.foreman_person_id ?? '', crew: filter.crew_id ?? '' }}
@@ -255,19 +257,18 @@ const DailySales: React.FC = () => {
         groupLabel={groupMode === 'date' ? (key) => {
           const day = days.get(key);
           return (
-            <span className="flex w-full flex-wrap items-baseline justify-between gap-x-4 gap-y-1" data-testid={`daily-sales-day-${key}`}>
-              <span><span className="font-medium">{dayLabel(key)}</span><span className="ml-2 font-normal text-muted-foreground">{t('day.lines', { count: day?.lines_all ?? rows.filter((r) => r.work_date === key).length })}</span></span>
-              {moneyAccess !== 'none' && <DayAmounts t={t} day={day} only={dayState} />}
-            </span>
+            <span data-testid={`daily-sales-day-${key}`} className="whitespace-nowrap"><span className="font-medium">{dayLabel(key)}</span><span className="ml-2 font-normal text-muted-foreground max-sm:hidden">{t('day.lines', { count: day?.lines_all ?? rows.filter((r) => r.work_date === key).length })}</span></span>
           );
         } : undefined}
+        groupHeader={groupMode === 'date' && moneyAccess !== 'none' ? (key) => <DayAmounts t={t} day={days.get(key)} only={dayState} phone={phone} /> : undefined}
         cardLines={(r) => ({
           name: r.line_id === null ? t('row.noLines') : r.contract_item_name ?? r.description ?? '—',
-          status: t(STATUS_KEY[r.status]),
+          status: <StatusCell row={r} t={t} />,
+          valueFirst: true,
           customer: { label: t('columns.foreman'), content: [r.foreman_name, r.work_order_label].filter(Boolean).join(' · ') },
           // A lock stands where the amount stands. A person who sees no money gets no money line at all.
           value: moneyAccess === 'none' ? undefined : { label: t('columns.revenue'), content: <RevenueCell row={r} t={t} /> },
-          progress: { label: t('columns.quantity'), content: r.quantity == null ? '—' : `${r.quantity}${r.unit ? ` ${r.unit}` : ''}` },
+          progress: { label: t('columns.quantity'), content: r.quantity == null ? '—' : `${formatNumberExact(r.quantity)}${r.unit ? ` ${unitLabel(r.unit)}` : ''}` },
           note: projectCount > 1 ? r.project_name : undefined,
         })}
       />
@@ -284,7 +285,9 @@ const DailySales: React.FC = () => {
       summaryFlush={phone || Boolean(totalsFailed)}
       phoneControls={phoneControls}
       phoneSummaryAfterList={false}
-      summaryNotice={emptyList ? undefined : notice}
+      phoneSummaryBelowControls
+      summaryNotice={emptyList || phone ? undefined : notice}
+      summaryNoticeBelowSummary
       viewsConfig={emptyList ? undefined : { options: viewOptions, value: status, onChange: (next) => setParams2({ status: next || null }), ariaLabel: t('views.label'), semantics: 'menu' }}
       filterBuilder={filterControls}
       activeFilterCount={activeFilterCount}

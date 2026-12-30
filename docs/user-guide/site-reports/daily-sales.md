@@ -32,7 +32,7 @@ quantities only.
 - A line with no rate shows **No rate** and adds nothing to the totals. A line without a contract item
   or a quantity shows a dash.
 - A validated line whose correction waits shows **Correction waiting**.
-- A report with no line shows one row with its hours and note.
+- A report with no line shows one row with its start and end time and its note.
 - If two currencies are in use, the second one is a second line with a plus sign. PMO never adds them.
 - A Project Manager sees a lock and **Not shown** for the money of projects they do not manage. The
   totals and day headings add the managed projects only, and the caption says how many lines are left
@@ -88,7 +88,7 @@ yang mereka kelola. Peran lain hanya melihat jumlah.
 - Baris tanpa tarif menampilkan **Tanpa tarif** dan tidak menambah total. Baris tanpa item kontrak atau
   tanpa jumlah menampilkan tanda hubung.
 - Baris tervalidasi yang koreksinya menunggu menampilkan **Koreksi menunggu**.
-- Laporan tanpa baris tampil sebagai satu baris dengan jam dan catatannya.
+- Laporan tanpa baris tampil sebagai satu baris dengan jam mulai, jam selesai dan catatannya.
 - Jika dua mata uang dipakai, mata uang kedua tampil di baris kedua dengan tanda plus. PMO tidak pernah
   menjumlahkannya.
 - Manajer Proyek melihat gembok dan **Tidak tampil** untuk uang proyek yang tidak mereka kelola. Total

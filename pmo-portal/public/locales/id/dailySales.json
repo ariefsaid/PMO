@@ -95,7 +95,6 @@
     "total": "Total"
   },
   "row": {
-    "hours": "{{hours}} jam",
     "noItem": "Belum ada item kontrak",
     "noLines": "Laporan tanpa baris",
     "noQuantity": "Tanpa jumlah",

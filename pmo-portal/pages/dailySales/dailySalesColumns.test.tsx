@@ -29,6 +29,13 @@ describe('daily sales file (REQ-34, REQ-36, INV-4)', () => {
     expect(file.header).toContain('Weld diameter (inch)');
   });
 
+  it('REQ-38 writes the own times and the note of a report without lines in the file', () => {
+    const columns = dailySalesColumns(t, options);
+    const file = buildExportRows(SAMPLE_PAGE_SOME.rows, exportColumnsOf(columns, new Set(['times']), t));
+    const item = file.header.indexOf('Contract item');
+    expect(file.body.map((row) => String(row[item]))).toContain('Report without lines · 07:00–11:00 · Hujan lebat');
+  });
+
   it('keeps numbers numbers, and writes 0 as 0, a no-rate line as "No rate" and a dash as a dash', () => {
     const columns = dailySalesColumns(t, options);
     const file = buildExportRows(SAMPLE_PAGE_SOME.rows, exportColumnsOf(columns, new Set(), t));
@@ -84,7 +91,7 @@ describe('daily sales file (REQ-34, REQ-36, INV-4)', () => {
     const lineless = SAMPLE_PAGE_SOME.rows.find((r) => r.line_id === null)!;
     const columns = dailySalesColumns(t, options);
     const file = buildExportRows([lineless, { ...SAMPLE_PAGE_SOME.rows[0], quantity: 0, removed: true }], exportColumnsOf(columns, new Set(), t));
-    expect(file.body[0][file.header.indexOf('Contract item')]).toBe('Report without lines');
+    expect(file.body[0][file.header.indexOf('Contract item')]).toBe('Report without lines · 07:00–11:00 · Hujan lebat');
     expect(file.body[1][file.header.indexOf('Quantity')]).toBe(0);
   });
 });

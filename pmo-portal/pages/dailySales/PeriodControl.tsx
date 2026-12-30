@@ -24,7 +24,7 @@ export const PeriodControl: React.FC<{ from: string; to: string; onChange: (from
     <ButtonGroup aria-label={t('period.label')} data-testid="daily-sales-period">
       <Button type="button" variant="outline" size="sm" aria-label={t('period.previous')} onClick={() => move(-1)}><Icon name="chev" className="size-4 rotate-180" /></Button>
       <Popover>
-        <PopoverTrigger render={<Button type="button" variant="outline" size="sm" data-testid="daily-sales-period-label" />}>
+        <PopoverTrigger render={<Button type="button" variant="outline" size="sm" className="h-8" data-testid="daily-sales-period-label" />}>
           <Icon name="cal" className="size-4" />
           <span>{label}</span>
         </PopoverTrigger>

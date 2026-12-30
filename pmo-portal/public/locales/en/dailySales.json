@@ -95,7 +95,6 @@
     "total": "Totals"
   },
   "row": {
-    "hours": "{{hours}} h",
     "noItem": "No contract item yet",
     "noLines": "Report without lines",
     "noQuantity": "No quantity",

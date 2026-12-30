@@ -21,7 +21,7 @@ const base = (over: RowOver): DailySalesRowBase => ({
   contract_item_name: 'Fabrikasi pipa baja', contract_item_code: 'FAB-01', stage_label: null, description: null,
   sub_area: null, scope_of_work: null, remark: null, reported_quantity: 34, quantity: 34, unit: 'm', removed: false,
   // A key for every active column definition, null when empty.
-  extra: { 'col-weld': null, 'col-sub': null }, hours: null, note: null, ...over,
+  extra: { 'col-weld': null, 'col-sub': null }, note: null, ...over,
 });
 
 /** Money form 3: the caller reads this project. All five keys, always; a missing value is an explicit null. */
@@ -50,7 +50,7 @@ export const SAMPLE_PAGE_SOME: DailySalesPageAnswer = {
     readable({ report_id: 'r3', position: 1, work_date: '2026-10-30', correction_waiting: true, contract_item_name: 'Pasang pipa di rak', quantity: 42, reported_quantity: 42, rate: 480_000, revenue: 20_160_000 }),
     readable({ report_id: 'r3', position: 2, work_date: '2026-10-30', foreman_name: 'Anton Prasetya', contract_item_name: 'Uji tekan jalur 2', quantity: 1, reported_quantity: 1, unit: 'paket', rate: null, revenue: null, no_rate: true }),
     readable({ report_id: 'r4', position: 1, work_date: '2026-10-30', status: 'submitted', foreman_name: 'Joko Susilo', contract_item_name: 'Pasang penyangga pipa', quantity: 320.5, reported_quantity: 330, unit: 'kg', rate: 28_500, revenue: 9_134_250 }),
-    readable({ report_id: 'r5', position: 0, work_date: '2026-10-30', status: 'returned', line_id: null, foreman_name: 'Rudi Hartono', contract_item_name: null, quantity: null, reported_quantity: null, unit: null, rate: null, revenue: null, stage_weight_pct: null, hours: 4, note: 'Hujan lebat', start_time: '07:00', end_time: '11:00' }),
+    readable({ report_id: 'r5', position: 0, work_date: '2026-10-30', status: 'returned', line_id: null, foreman_name: 'Rudi Hartono', contract_item_name: null, quantity: null, reported_quantity: null, unit: null, rate: null, revenue: null, stage_weight_pct: null, note: 'Hujan lebat', start_time: '07:00', end_time: '11:00' }),
   ],
   next_cursor: { work_date: '2026-10-30', report_id: 'r5', position: 0 },
   days: [

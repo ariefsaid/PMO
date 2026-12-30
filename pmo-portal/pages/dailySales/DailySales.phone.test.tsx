@@ -33,6 +33,9 @@ vi.mock('@/src/lib/repositories', () => ({
 }));
 import DailySales from './DailySales';
 
+/** The heading row of a day: its name on the left, its amounts on the right. */
+const dayRow = (key: string) => screen.getByTestId(`daily-sales-day-${key}`).closest('tr, li') as HTMLElement;
+
 const serve = (page: DailySalesPageAnswer, totals: DailySalesTotalsAnswer) => { h.page = page; h.totals = totals; };
 const open = async () => {
   renderAt(<DailySales />);
@@ -66,7 +69,7 @@ describe('daily sales on a phone', () => {
     const card = screen.getAllByText('Bekisting kolom')[0].closest('li, article, div[role="listitem"], tr') as HTMLElement;
     expect(within(card).getByTestId('money-hidden')).toHaveTextContent('Not shown');
     expect(within(card).queryByText(/IDR|No rate/)).toBeNull();
-    expect(screen.getByTestId('daily-sales-day-2026-10-31')).toHaveTextContent('Your projects only');
+    expect(dayRow('2026-10-31')).toHaveTextContent('Your projects only');
     expect(screen.getByTestId('daily-sales-figure-validated')).toHaveTextContent('Validated, your projects');
     expect(screen.getByTestId('daily-sales-figure-validated')).toHaveTextContent('137 of 186 lines');
     // The project stands under the line, as the picture has it.

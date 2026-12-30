@@ -35,14 +35,14 @@ export function ItemCell({ row, t }: { row: DailySalesRow; t: TFunction }) {
   const lineless = row.line_id === null;
   const title = lineless ? t('row.noLines') : row.contract_item_name ?? row.description ?? DASH;
   const sub: React.ReactNode = lineless
-    ? [timeRange(row) || (row.hours != null ? t('row.hours', { hours: row.hours }) : ''), row.note].filter(Boolean).join(' · ') || null
+    ? [timeRange(row), row.note].filter(Boolean).join(' · ') || null
     : row.removed ? <span className="text-destructive-text">{t('row.removed')}</span>
       : row.contract_item_name ? null
         : row.quantity == null ? t('row.noQuantity') : <span className="text-warning-text">{t('row.noItem')}</span>;
   return (
     <span className="flex min-w-0 flex-col">
       <span className={row.removed ? 'line-through' : undefined}>{title}</span>
-      {sub && <span className="text-label text-muted-foreground">{sub}</span>}
+      {sub && <span className="text-control text-muted-foreground">{sub}</span>}
     </span>
   );
 }
@@ -50,7 +50,7 @@ export function ItemCell({ row, t }: { row: DailySalesRow; t: TFunction }) {
 export function StatusCell({ row, t }: { row: DailySalesRow; t: TFunction }) {
   return (
     <span className="flex flex-col items-start gap-1">
-      <StatusPill variant={STATUS_VARIANT[row.status]}>{t(STATUS_KEY[row.status])}</StatusPill>
+      <StatusPill dot variant={STATUS_VARIANT[row.status]}>{t(STATUS_KEY[row.status])}</StatusPill>
       {row.correction_waiting && <span className="text-label text-muted-foreground">{t('status.correctionWaiting')}</span>}
     </span>
   );

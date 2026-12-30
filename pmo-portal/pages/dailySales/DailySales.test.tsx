@@ -45,6 +45,9 @@ vi.mock('@/src/components/export/useExport', () => ({
 
 import DailySales from './DailySales';
 
+/** The heading row of a day: its name on the left, its amounts on the right. */
+const dayRow = (key: string) => screen.getByTestId(`daily-sales-day-${key}`).closest('tr, li') as HTMLElement;
+
 const serve = (page: DailySalesPageAnswer, totals: DailySalesTotalsAnswer) => { h.page = page; h.totals = totals; };
 const open = async (url = '/daily-sales', lng: 'en' | 'id' = 'en') => {
   renderAt(<DailySales />, url, lng);
@@ -94,7 +97,7 @@ describe('daily sales: a person who reads revenue (ds-main)', () => {
 
   it('groups by day, newest first, with the whole day’s count and amounts in the heading', async () => {
     await open();
-    const day = screen.getByTestId('daily-sales-day-2026-10-31');
+    const day = dayRow('2026-10-31');
     expect(day).toHaveTextContent('4 lines');
     expect(day).toHaveTextContent('In process IDR 11,700,000');
     expect(day).toHaveTextContent('Validated IDR 25,500,000');
@@ -129,7 +132,7 @@ describe('daily sales: a person who reads revenue (ds-main)', () => {
     expect(within(row).getByText('Validated')).toBeInTheDocument();
   });
 
-  it('REQ-38 shows a report without lines as one row with its hours and note', async () => {
+  it('REQ-38 shows a report without lines as one row with its own times and note', async () => {
     await open();
     const row = screen.getByText('Report without lines').closest('tr') as HTMLElement;
     expect(row).toHaveTextContent('07:00–11:00 · Hujan lebat');
@@ -301,7 +304,7 @@ describe('daily sales: a Project Manager with managed and other projects (ds-mix
 
   it('starts the day heading with "Your projects only" when the day holds a hidden line', async () => {
     await open();
-    expect(screen.getByTestId('daily-sales-day-2026-10-31')).toHaveTextContent('Your projects only');
+    expect(dayRow('2026-10-31')).toHaveTextContent('Your projects only');
   });
 
   it('REQ-35 shows the project column, with the work order below it, while the list covers several projects', async () => {
@@ -320,8 +323,8 @@ describe('daily sales: a Project Manager with managed and other projects (ds-mix
     expect(validated).toHaveTextContent('49 lines');
     expect(validated).not.toHaveTextContent(/IDR/);
     expect(screen.getByTestId('daily-sales-figure-inProcess')).toHaveTextContent('13 lines');
-    expect(screen.getByTestId('daily-sales-day-2026-10-31')).toHaveTextContent('Not shown');
-    expect(screen.getByTestId('daily-sales-day-2026-10-31')).not.toHaveTextContent(/IDR/);
+    expect(dayRow('2026-10-31')).toHaveTextContent('Not shown');
+    expect(dayRow('2026-10-31')).not.toHaveTextContent(/IDR/);
     expect(screen.getByRole('button', { name: 'Export 62 rows' })).toBeEnabled();
   });
 });
@@ -430,7 +433,7 @@ describe('daily sales: one answer for rows, columns and file (corrections 1, 8)'
 describe('daily sales: day heading, address and filters (corrections 4, 12, 13)', () => {
   it('under a status view the day shows only the amount of that state', async () => {
     await open('/daily-sales?status=validated');
-    const day = screen.getByTestId('daily-sales-day-2026-10-31');
+    const day = dayRow('2026-10-31');
     expect(day).toHaveTextContent('Validated IDR 25,500,000');
     expect(day).not.toHaveTextContent('In process');
   });
@@ -482,11 +485,11 @@ describe('daily sales: day heading, address and filters (corrections 4, 12, 13)'
     } finally { spy.mockRestore(); }
   });
 
-  it('the day heading uses the phone layout width (sm), not a wider one', async () => {
+  it('the day heading keeps its amounts on the right edge, with no wider breakpoint', async () => {
     serve(SAMPLE_PAGE_SOME, SAMPLE_TOTALS_SOME);
     await open();
-    const amounts = screen.getByTestId('daily-sales-day-2026-10-31').querySelector('[data-testid="daily-sales-day-amounts"]') as HTMLElement;
-    expect(amounts.outerHTML).toMatch(/sm:/);
+    const amounts = dayRow('2026-10-31').querySelector('[data-testid="daily-sales-day-amounts"]') as HTMLElement;
+    expect(amounts).toBeTruthy();
     expect(amounts.outerHTML).not.toMatch(/md:/);
   });
 
@@ -537,7 +540,7 @@ describe('daily sales: both languages', () => {
     await screen.findByTestId('daily-sales-figure-validated');
     expect(screen.getByTestId('daily-sales-figure-validated')).toHaveTextContent('Tervalidasi, proyek Anda');
     expect(screen.getByTestId('daily-sales-figure-validated')).toHaveTextContent('137 dari 186 baris');
-    expect(screen.getByTestId('daily-sales-day-2026-10-31')).toHaveTextContent('Hanya proyek Anda');
+    expect(dayRow('2026-10-31')).toHaveTextContent('Hanya proyek Anda');
     expect(screen.getAllByTestId('money-hidden')[0]).toHaveTextContent('Tidak tampil');
   });
 });

@@ -54,11 +54,14 @@ function TwoLineBody({ lines, open, controls }: {
   open?: (name: React.ReactNode) => React.ReactNode;
   controls: React.ReactNode;
 }) {
+  const valueFirst = lines.valueFirst === true;
   const facts = [
     { key: 'customer', fact: lines.customer, className: 'min-w-24 flex-1 text-muted-foreground' },
-    { key: 'value', fact: lines.value, className: 'ms-auto text-right tabular tabular-nums text-foreground' },
-    { key: 'progress', fact: lines.progress, className: 'whitespace-nowrap tabular tabular-nums text-muted-foreground' },
+    ...(valueFirst ? [] : [{ key: 'value', fact: lines.value, className: 'ms-auto text-right tabular tabular-nums text-foreground' }]),
+    { key: 'progress', fact: lines.progress, className: valueFirst ? 'ms-auto whitespace-nowrap tabular tabular-nums text-muted-foreground' : 'whitespace-nowrap tabular tabular-nums text-muted-foreground' },
   ].filter(({ fact }) => fact && !isBlankCell(fact.content));
+  const valueHere = valueFirst && lines.value && !isBlankCell(lines.value.content);
+  const statusHere = !isBlankCell(lines.status);
   return <>
     <div data-card-line="1" className="flex min-h-6 items-start gap-2">
       {/* The name's own link or button covers the whole row (its ::after fills the card), so the hit area is the row
@@ -66,7 +69,8 @@ function TwoLineBody({ lines, open, controls }: {
       <div className="min-w-0 flex-1 break-words font-semibold [&_:is(a,button)]:min-h-0! [&_:is(a,button)]:after:absolute [&_:is(a,button)]:after:inset-0 [&_:is(a,button)]:after:content-[''] [&_.line-clamp-1]:line-clamp-2">
         {open ? open(<span className="line-clamp-2">{lines.name}</span>) : lines.name}
       </div>
-      {!isBlankCell(lines.status) && <div className="shrink-0 [&>.flex-col]:items-end">{lines.status}</div>}
+      {valueHere && <div className="shrink-0 text-right tabular tabular-nums"><span className="sr-only">{lines.value!.label}</span>{lines.value!.content}</div>}
+      {!valueFirst && statusHere && <div className="shrink-0 [&>.flex-col]:items-end">{lines.status}</div>}
       {controls}
     </div>
     {facts.length > 0 && <dl data-card-line="2" className="flex flex-wrap items-baseline gap-x-3 text-control">
@@ -75,6 +79,7 @@ function TwoLineBody({ lines, open, controls }: {
         <dd className={key === 'customer' ? 'truncate' : undefined} title={key === 'customer' && typeof fact!.content === 'string' ? fact!.content : undefined}>{fact!.content}</dd>
       </div>)}
     </dl>}
+    {valueFirst && statusHere && <div data-card-line="3" className="flex flex-wrap items-center gap-x-2">{lines.status}</div>}
     {!isBlankCell(lines.note) && <div>{lines.note}</div>}
   </>;
 }

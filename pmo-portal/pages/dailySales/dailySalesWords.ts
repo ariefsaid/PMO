@@ -12,3 +12,6 @@ export const timeRange = (row: DailySalesRow) => [row.start_time, row.end_time].
 
 /** An amount in the currency of its own row. A readable row always carries one (contract.ts), so no currency is ever guessed. */
 export const amountOf = (row: DailySalesRow, value: number) => (row.currency === undefined ? DASH : formatCurrency(value, row.currency));
+
+/** A unit as the screen writes it: square and cubic units get their superscript. The stored unit and the file keep the code. */
+export const unitLabel = (unit: string | null | undefined): string => (unit ?? '').replace(/^(.*[a-z])2$/i, '$1²').replace(/^(.*[a-z])3$/i, '$1³');

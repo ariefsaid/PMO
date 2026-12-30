@@ -140,6 +140,10 @@ export interface ListPageProps {
   phoneListControls?: React.ReactNode;
   /** On a phone the figure strip follows the list (E09-REQ-20). Default: yes. */
   phoneSummaryAfterList?: boolean;
+  /** On a phone the figure strip sits under the control row and above the list, inside the card. Default: no (it sits above the controls). */
+  phoneSummaryBelowControls?: boolean;
+  /** The notice line sits under the figure strip instead of above it. Default: above. */
+  summaryNoticeBelowSummary?: boolean;
   /** On a phone the primary action stays at the right of the title (the default); pass false to let it drop under a long title. */
   headerActionBesideOnPhone?: boolean;
   /** On a wide screen the layout switch rides the title row beside the page actions, so a long toolbar keeps one row. */
@@ -346,6 +350,8 @@ export const ListPage: React.FC<ListPageProps> = ({
   summaryFlush = false,
   phoneListControls,
   phoneSummaryAfterList: phoneSummaryAfterListProp,
+  phoneSummaryBelowControls = false,
+  summaryNoticeBelowSummary = false,
   headerActionBesideOnPhone = true,
   layoutsInHeader = false,
   searchConfig,
@@ -918,12 +924,14 @@ export const ListPage: React.FC<ListPageProps> = ({
       {!dashboard && sectionNavigation && <div className={hasListChrome ? 'px-3' : undefined}>{sectionNavigation}</div>}
         {description && <p className="max-w-[68ch] border-b px-3 py-2 text-sm text-muted-foreground">{description}</p>}
 
-        {summaryNotice && <div className="min-w-0 border-b px-3 py-2 empty:hidden">{summaryNotice}</div>}
-        {!dashboard && summaryInCard && !(phone && phoneSummaryAfterList) && <ListPageSummary summary={summaryInCard} embedded={embedded} flush={summaryFlush} />}
+        {summaryNotice && !summaryNoticeBelowSummary && <div className="min-w-0 border-b px-3 py-2 empty:hidden">{summaryNotice}</div>}
+        {!dashboard && summaryInCard && !(phone && (phoneSummaryAfterList || phoneSummaryBelowControls)) && <ListPageSummary summary={summaryInCard} embedded={embedded} flush={summaryFlush} />}
         {summaryPortal && !(phone && phoneSummaryAfterList) && <div ref={setSummaryTarget} className="empty:hidden border-b" />}
+        {summaryNotice && summaryNoticeBelowSummary && <div className="min-w-0 border-b px-3 py-2 empty:hidden">{summaryNotice}</div>}
         {banner && <div className="min-w-0 px-3 py-2 empty:hidden">{banner}</div>}
 
         {isAssembled ? renderAssembledToolbar() : renderLegacyToolbar()}
+        {!dashboard && summaryInCard && phone && phoneSummaryBelowControls && !phoneSummaryAfterList && <ListPageSummary summary={summaryInCard} embedded={embedded} flush={summaryFlush} />}
 
         {bulkBar}
 

@@ -2,9 +2,9 @@ import React from 'react';
 import type { TFunction } from 'i18next';
 import type { Column } from '@/src/components/templates/table';
 import { withCurrencyColumn } from '@/src/components/export/withCurrencyColumn';
-import { formatDay } from '@/src/lib/format';
+import { formatDay, formatNumberExact } from '@/src/lib/format';
 import { ItemCell, RateCell, RevenueCell, StatusCell } from './dailySalesCells';
-import { DASH, STATUS_KEY, timeRange } from './dailySalesWords';
+import { DASH, STATUS_KEY, timeRange, unitLabel } from './dailySalesWords';
 import type { DailySalesColumnDef, DailySalesMoneyAccess, DailySalesRow } from '@/src/lib/dailySales/contract';
 
 /**
@@ -40,7 +40,7 @@ export function revenueExport(row: DailySalesRow, t: TFunction): string | number
 }
 
 const stageText = (row: DailySalesRow) => [row.stage_label, row.stage_weight_pct != null ? `${row.stage_weight_pct}%` : null].filter(Boolean).join(' ');
-const quantityOf = (row: DailySalesRow) => (row.quantity == null ? DASH : row.quantity);
+const quantityOf = (row: DailySalesRow) => (row.quantity == null ? DASH : formatNumberExact(row.quantity));
 
 export function dailySalesColumns(t: TFunction, opts: DailySalesColumnOptions): Column<DailySalesRow>[] {
   const group = (g: DailySalesColumnGroup): Pick<Column<DailySalesRow>, 'group'> => ({ group: t(GROUP_KEY[g]) });
@@ -58,7 +58,7 @@ export function dailySalesColumns(t: TFunction, opts: DailySalesColumnOptions): 
   ];
   const place: Column<DailySalesRow>[] = opts.showProject
     ? [{
-      key: 'project', header: t('columns.project'), label: t('columns.project'), ...plain, ...group('report'),
+      key: 'project', header: t('columns.project'), label: t('columns.project'), size: 220, minSize: 200, ...plain, ...group('report'),
       cell: (r) => (<span className="flex min-w-0 flex-col"><span>{r.project_name}</span><span className="text-label text-muted-foreground">{r.work_order_label}</span></span>),
       exportValue: (r) => r.project_name,
     }, {
@@ -69,16 +69,16 @@ export function dailySalesColumns(t: TFunction, opts: DailySalesColumnOptions): 
 
   return [
     ...(opts.showDate ? [{ key: 'date', header: t('columns.date'), kind: 'date' as const, ...plain, hideable: false, cell: (r: DailySalesRow) => formatDay(r.work_date), exportValue: (r: DailySalesRow) => r.work_date }] : []),
-    { key: 'item', header: t('columns.item'), label: t('columns.item'), kind: 'primary', size: 260, ...plain, ...group('item'), cell: (r) => <ItemCell row={r} t={t} />, primaryTitle: (r) => r.contract_item_name ?? r.description ?? '', exportValue: (r) => r.line_id === null ? t('row.noLines') : r.contract_item_name ?? r.description ?? '' },
+    { key: 'item', header: t('columns.item'), label: t('columns.item'), kind: 'primary', size: 260, ...plain, ...group('item'), cell: (r) => <ItemCell row={r} t={t} />, primaryTitle: (r) => r.contract_item_name ?? r.description ?? '', exportValue: (r) => r.line_id === null ? [t('row.noLines'), timeRange(r), r.note].filter(Boolean).join(' · ') : r.contract_item_name ?? r.description ?? '' },
     { key: 'code', header: t('columns.code'), defaultHidden: true, ...plain, ...group('item'), cell: (r) => r.contract_item_code ?? DASH, exportValue: (r) => r.contract_item_code ?? '' },
     { key: 'stage', header: t('columns.stage'), ...plain, ...group('item'), cell: (r) => stageText(r) || '', exportValue: (r) => stageText(r) },
     ...place,
     { key: 'foreman', header: t('columns.foreman'), ...plain, ...group('report'), cell: (r) => r.foreman_name ?? DASH, exportValue: (r) => r.foreman_name ?? '' },
     { key: 'crew', header: t('columns.crew'), defaultHidden: true, ...plain, ...group('report'), cell: (r) => r.crew_name ?? DASH, exportValue: (r) => r.crew_name ?? '' },
     { key: 'times', header: t('columns.times'), defaultHidden: true, ...plain, ...group('report'), cell: (r) => timeRange(r) || DASH, exportValue: (r) => timeRange(r) },
-    { key: 'reported', header: t('columns.reported'), kind: 'number', defaultHidden: opts.moneyAccess !== 'none', ...plain, ...group('item'), cell: (r) => (r.reported_quantity == null ? DASH : r.reported_quantity), exportValue: (r) => r.reported_quantity ?? '' },
+    { key: 'reported', header: t('columns.reported'), kind: 'number', defaultHidden: opts.moneyAccess !== 'none', ...plain, ...group('item'), cell: (r) => (r.reported_quantity == null ? DASH : formatNumberExact(r.reported_quantity)), exportValue: (r) => r.reported_quantity ?? '' },
     { key: 'quantity', header: t('columns.quantity'), kind: 'number', ...plain, ...group('item'), cell: (r) => quantityOf(r), exportValue: (r) => r.quantity ?? '' },
-    { key: 'unit', header: t('columns.unit'), ...plain, ...group('item'), cell: (r) => r.unit ?? '', exportValue: (r) => r.unit ?? '' },
+    { key: 'unit', header: t('columns.unit'), ...plain, ...group('item'), cell: (r) => unitLabel(r.unit), exportValue: (r) => r.unit ?? '' },
     { key: 'subArea', header: t('columns.subArea'), defaultHidden: true, ...plain, ...group('item'), cell: (r) => r.sub_area ?? DASH, exportValue: (r) => r.sub_area ?? '' },
     { key: 'scope', header: t('columns.scope'), defaultHidden: true, ...plain, ...group('item'), cell: (r) => r.scope_of_work ?? DASH, exportValue: (r) => r.scope_of_work ?? '' },
     { key: 'remark', header: t('columns.remark'), defaultHidden: true, ...plain, ...group('item'), cell: (r) => r.remark ?? DASH, exportValue: (r) => r.remark ?? '' },

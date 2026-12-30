@@ -106,7 +106,7 @@ export type DailySalesExtraValue = string | number | null;
 
 /** The fields every row carries, whatever the caller may see of the money. */
 export interface DailySalesRowBase {
-  /** Null for a report in a listed state that has no line (REQ-38): one row with its hours and note. */
+  /** Null for a report in a listed state that has no line (REQ-38): one row with its own start and end time and its note. */
   line_id: string | null;
   report_id: string;
   /** Position of the line in its report, from 1 (the table's own numbering). A report without lines has position 0. */
@@ -144,8 +144,7 @@ export interface DailySalesRowBase {
   /** A key for EVERY active column definition, null when empty. No key for an archived column. */
   extra: Record<string, DailySalesExtraValue>;
 
-  /** Only on a row without a line: the people hours of the report, and its note. */
-  hours: number | null;
+  /** Only on a row without a line: the note of the report. Its own times are `start_time` and `end_time`. */
   note: string | null;
 }
 

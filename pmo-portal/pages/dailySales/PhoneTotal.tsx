@@ -9,7 +9,7 @@ import type { PhoneTotalRow } from './dailySalesSummary';
  * both figures with their exact amount and lines, then the findings, one to a line. The opened part stays in the page,
  * hidden while closed.
  */
-export const PhoneTotal: React.FC<{ t: TFunction; rows: PhoneTotalRow[]; findings: React.ReactNode }> = ({ t, rows, findings }) => {
+export const PhoneTotal: React.FC<{ t: TFunction; rows: PhoneTotalRow[]; findings: React.ReactNode; notice?: React.ReactNode }> = ({ t, rows, findings, notice }) => {
   const [open, setOpen] = useState(false);
   const panel = useId();
   const first = rows[0];
@@ -33,6 +33,7 @@ export const PhoneTotal: React.FC<{ t: TFunction; rows: PhoneTotalRow[]; finding
             <span className="shrink-0 font-medium tabular-nums">{row.amount}</span>
           </button>
         ))}
+        {notice && <div className="pt-1">{notice}</div>}
         {findings}
       </div>
     </div>
