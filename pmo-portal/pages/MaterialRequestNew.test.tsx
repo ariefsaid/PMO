@@ -535,7 +535,7 @@ describe('raise a material request', () => {
 
   it('a refused submit leaves the draft saved and still shows why on the edit screen', async () => {
     h.saveDraft.mutateAsync.mockResolvedValueOnce('r9');
-    h.submit.mutateAsync.mockRejectedValueOnce(new Error('MRQ_CUTOFF: requests for tomorrow close at 12:00; the earliest date you can request is 2026-11-22'));
+    h.submit.mutateAsync.mockRejectedValueOnce(Object.assign(new Error('MRQ_CUTOFF: x'), { details: '{"time":"12:00","date":"2026-11-22"}' }));
     render(<MemoryRouter><ToastProvider><Routes>
       <Route path="/" element={<MaterialRequestNewPage />} />
       <Route path="/material-requests/:requestId/edit" element={<MaterialRequestNewPage />} />
@@ -761,7 +761,7 @@ describe('a returned request opens with what was typed and why it came back (fix
     let reread: () => void = () => {};
     h.rereadGate = new Promise((resolve) => { reread = resolve; });
     onTestFinished(() => { h.rereadGate = undefined; });
-    h.submit.mutateAsync.mockRejectedValueOnce(new Error('MRQ_CUTOFF: requests for tomorrow close at 12:00; the earliest date you can request is 2026-11-22'));
+    h.submit.mutateAsync.mockRejectedValueOnce(Object.assign(new Error('MRQ_CUTOFF: x'), { details: '{"time":"12:00","date":"2026-11-22"}' }));
     render(<MemoryRouter initialEntries={['/material-requests/r1/edit']}><ToastProvider><Routes>
       <Route path="/material-requests/:requestId/edit" element={<MaterialRequestNewPage />} />
       <Route path="*" element={null} />

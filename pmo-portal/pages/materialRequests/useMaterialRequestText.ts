@@ -1,7 +1,7 @@
 import { useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useTerms } from '@/src/lib/i18n/terms';
-import { formatDay } from '@/src/lib/format';
+import { parseRefusal } from '@/src/lib/refusals';
 import { useProfileNames } from '@/src/hooks/useProfileNames';
 import { materialRequestRefusal, type MaterialRequestRefusal, type MaterialRequestStatus, type StepStatus } from '@/src/lib/repositories/materialRequests';
 
@@ -77,8 +77,8 @@ export function useRefusalText(): (err: unknown) => string {
   };
   return (err) => {
     const kind = materialRequestRefusal(err);
-    // The server names the cut-off time and the earliest accepted date (FR-MRQ-014); say both.
-    const m = kind === 'cutoff' ? /close at (\d{2}:\d{2}).*earliest date you can request is (\d{4}-\d{2}-\d{2})/.exec(String((err as { message?: unknown }).message)) : null;
-    return m ? t('refusal.cutoffDated', 'Requests for tomorrow closed at {{time}}. The earliest date you can request is {{date}}.', { time: m[1], date: formatDay(m[2]) }) : copy[kind];
+    // The details carry the cut-off time and the earliest accepted date (FR-MRQ-014, #2745); say both.
+    const { time, date } = (kind === 'cutoff' && parseRefusal(err)?.values) || {};
+    return time && date ? t('refusal.cutoffDated', 'Requests for tomorrow closed at {{time}}. The earliest date you can request is {{date}}.', { time, date }) : copy[kind];
   };
 }
