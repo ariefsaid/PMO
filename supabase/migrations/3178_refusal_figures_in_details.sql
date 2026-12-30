@@ -1105,7 +1105,7 @@ end $function$;
 -- drops: mrq_check_cutoff(time,text,date) | "to_char(p_cutoff, 'HH24:MI'), v_earliest using errcode = 'P0001';" | the same refusal, now with its figures in DETAIL
 -- drops: mrq_check_line_plan(integer,numeric,text,numeric,text,numeric) | "using errcode = '23514';" | the same refusal, now with its figures in DETAIL
 -- drops: mrq_check_line_plan(integer,numeric,text,numeric,text,numeric) | "using errcode = '23514';" | the same refusal, now with its figures in DETAIL
--- drops: mrq_check_line_section_plan(integer,uuid,numeric,text,uuid,uuid) | "using errcode = '23514';" | the same refusal, now with its figures in DETAIL
+-- drops: mrq_check_line_section_plan(integer,uuid,numeric,text,uuid,uuid,numeric,numeric,boolean) | "using errcode = '23514';" | the same refusal, now with its figures in DETAIL
 create or replace function public.mrq_check_cutoff(p_cutoff time, p_tz text, p_needed_by date) returns void
   language plpgsql volatile security invoker set search_path = public, pg_temp as $$
 declare v_earliest date;
