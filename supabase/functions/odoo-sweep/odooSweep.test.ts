@@ -317,6 +317,15 @@ describe('odooSweep — AC-ODC-025 budget and outcomes', () => {
     assert(stored(r.calls)?.capabilities);
   });
 
+  it('#2291 the daily re-discovery looks again at where the connected company\'s bank and cash payments post', async () => {
+    const r = await sweep({ binding: binding({ config: { database: 'db1', odoo_company_id: 1, capabilities: { observed_at: '2026-01-01T00:00:00Z', missing: [], models: {} } } }), prepare: (f) => {
+      f.seed('account.journal', [{ id: 5, name: 'Bank Utama', code: 'BNK1', type: 'bank', company_id: [1, 'Main Co'], default_account_id: [101, 'Bank'] }]);
+      f.seed('account.payment.method.line', [{ id: 1, journal_id: [5, 'Bank Utama'], payment_account_id: [102, 'Outstanding Payments'] }]);
+    } });
+    assertEquals((stored(r.calls)?.capabilities as { outstanding_journals?: string[] }).outstanding_journals, ['BNK1']);
+    assertEquals(stored(r.calls)?.connection.missing, ['l10n_id:ppn']);   // this fixture has no PPN tax; the journal adds nothing
+  });
+
   it('#2118 the daily re-discovery passes the parallel-calls setting into discovery: a self-hosted Odoo gets its access checks together', async () => {
     const h = harness({ binding: binding({ config: { database: 'db1', odoo_company_id: 1, capabilities: { observed_at: '2026-01-01T00:00:00Z', missing: [], models: {} } } }) });
     const peak = trackAccessPeak(h.routes);

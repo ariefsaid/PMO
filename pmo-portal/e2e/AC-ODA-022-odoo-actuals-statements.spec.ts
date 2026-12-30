@@ -12,7 +12,7 @@ test('AC-ODA-022: Finance sees the same Odoo project amount and reconciliation o
   const admin = adminClient();
   const stamp = `ODA022-${Date.now().toString(36)}`;
   let scenario: ScenarioOrg | undefined;
-  let partner = 0, account = 0, analytic = 0, move = 0;
+  let partner = 0, account = 0, analytic = 0, move = 0, otherAccount = 0, laterMove = 0, ageing = 0;
   let financeId = '', budgetId = '';
   try {
     scenario = await provisionOdooOrg(admin, stamp);
@@ -21,9 +21,21 @@ test('AC-ODA-022: Finance sees the same Odoo project amount and reconciliation o
     partner = await make('res.partner', { name: stamp });
     account = await make('account.account', { name: stamp, code: `${Date.now()}`.slice(-8), account_type: 'expense', company_ids: [[6, 0, [company.id]]] });
     analytic = await make('account.analytic.account', { name: stamp, plan_id: scenario.planId, company_id: company.id });
-    move = await make('account.move', { move_type: 'in_invoice', partner_id: partner, invoice_date: orgToday(),
-      invoice_line_ids: [[0, 0, { name: stamp, quantity: 1, price_unit: 234500, account_id: account, tax_ids: [[5, 0, 0]], analytic_distribution: { [analytic]: 100 } }]] });
-    await call('account.move', 'action_post', { ids: [move] });
+    const postBill = async (accountId: number, amount: number, extra: Record<string, unknown>) => {
+      const id = await make('account.move', { move_type: 'in_invoice', partner_id: partner, invoice_date: orgToday(),
+        invoice_line_ids: [[0, 0, { name: stamp, quantity: 1, price_unit: amount, account_id: accountId, tax_ids: [[5, 0, 0]], ...extra }]] });
+      await call('account.move', 'action_post', { ids: [id] });
+      return id;
+    };
+    move = await postBill(account, 234500, { analytic_distribution: { [analytic]: 100 } });
+    // The check compares only lines at least 10 minutes older than the newest one. Odoo sets write_date itself, so a server
+    // action ages this bill's lines, and a later bill on another account is the newest line. A fresh bed then has something to compare.
+    const [model] = await call<Array<{ id: number }>>('ir.model', 'search_read', { domain: [['model', '=', 'account.move']], fields: ['id'], limit: 1 });
+    ageing = await make('ir.actions.server', { name: stamp, model_id: model.id, state: 'code',
+      code: `env.cr.execute("UPDATE account_move_line SET write_date = write_date - interval '20 minutes' WHERE move_id = %s", (${move},))` });
+    await call('ir.actions.server', 'run', { ids: [ageing] });
+    otherAccount = await make('account.account', { name: `${stamp} later`, code: `${Date.now()}`.slice(-8), account_type: 'expense', company_ids: [[6, 0, [company.id]]] });
+    laterMove = await postBill(otherAccount, 1000, {});
     const projectId = crypto.randomUUID();
     await must('project', admin.from('projects').insert({ id: projectId, org_id: orgId, name: stamp, code: stamp, status: 'Ongoing Project' }).select('id'));
     const version = await must('budget', admin.from('budget_versions').insert({ org_id: orgId, project_id: projectId, name: stamp, version: 1, status: 'Draft', currency: company.currency }).select('id').single());
@@ -63,6 +75,9 @@ test('AC-ODA-022: Finance sees the same Odoo project amount and reconciliation o
     if (scenario) {
       if (financeId) { await admin.from('profiles').delete().eq('id', financeId); await admin.auth.admin.deleteUser(financeId); }
       if (budgetId) { await admin.from('budget_line_items').delete().eq('budget_version_id', budgetId); await admin.from('budget_versions').delete().eq('id', budgetId); }
+      if (laterMove) { await scenario.call('account.move', 'button_draft', { ids: [laterMove] }); await scenario.call('account.move', 'unlink', { ids: [laterMove] }); }
+      if (ageing) await scenario.call('ir.actions.server', 'unlink', { ids: [ageing] });
+      if (otherAccount) await scenario.call('account.account', 'unlink', { ids: [otherAccount] });
       if (move) { await scenario.call('account.move', 'button_draft', { ids: [move] }); await scenario.call('account.move', 'unlink', { ids: [move] }); }
       if (analytic) await scenario.call('account.analytic.account', 'unlink', { ids: [analytic] });
       if (account) await scenario.call('account.account', 'unlink', { ids: [account] });

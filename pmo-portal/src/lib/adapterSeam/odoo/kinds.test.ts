@@ -5,7 +5,7 @@ import { companyDomain, DIRECTORY_KINDS, KIND_SPECS, missingForKind, parsePage, 
 const W = '2026-10-31 10:00:00';
 const FIXTURES: Record<DirectoryKind, { raw: Record<string, unknown>; row: Record<string, unknown> }> = {
   company: { raw: { id: 1, name: 'Contoh Konstruksi', currency_id: [12, 'IDR'], write_date: W },
-    row: { external_id: '1', code: null, name: 'Contoh Konstruksi', parent_external_id: null, active: true, attrs: { currency: '12' } } },
+    row: { external_id: '1', code: null, name: 'Contoh Konstruksi', parent_external_id: null, active: true, attrs: { currency: 'IDR' } } },
   partner: { raw: { id: 5, name: 'PT Sinar Baja', vat: '01.234', ref: 'V-1', is_company: true, parent_id: false, active: true, supplier_rank: 2, customer_rank: 0, write_date: W },
     row: { external_id: '5', code: 'V-1', name: 'PT Sinar Baja', parent_external_id: null, active: true, attrs: { vat: '01.234', is_company: true, supplier_rank: 2, customer_rank: 0 } } },
   product: { raw: { id: 7, default_code: 'SEM-50', name: 'Semen 50kg', uom_id: [3, 'Sak'], property_account_income_id: [19, 'Customer Advances'], purchase_ok: true, sale_ok: false, is_storable: true, active: false, write_date: W },

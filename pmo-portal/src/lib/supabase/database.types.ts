@@ -13605,6 +13605,41 @@ export type Database = {
           },
         ]
       }
+      odoo_stock_cost_held_lines: {
+        Row: {
+          analytic_line_id: number
+          id: string
+          odoo_product_id: number
+          org_id: string
+          product_name: string
+          source_write_date: string
+        }
+        Insert: {
+          analytic_line_id: number
+          id?: string
+          odoo_product_id: number
+          org_id: string
+          product_name: string
+          source_write_date: string
+        }
+        Update: {
+          analytic_line_id?: number
+          id?: string
+          odoo_product_id?: number
+          org_id?: string
+          product_name?: string
+          source_write_date?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "odoo_stock_cost_held_lines_org_id_fkey"
+            columns: ["org_id"]
+            isOneToOne: false
+            referencedRelation: "organizations"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       odoo_stock_cost_lines: {
         Row: {
           account: string | null
@@ -31800,6 +31835,10 @@ export type Database = {
         Args: { p_cursor: string; p_org_id: string; p_rows: Json }
         Returns: number
       }
+      apply_odoo_stock_cost_page_with_held: {
+        Args: { p_cursor: string; p_held: Json; p_org_id: string; p_rows: Json }
+        Returns: number
+      }
       apply_org_switch_defaults: { Args: { p_org: string }; Returns: undefined }
       apply_task_template: {
         Args: { p_record: string; p_template: string }
@@ -37676,6 +37715,7 @@ export type Database = {
           state: string
         }[]
       }
+      odoo_stock_costs_held: { Args: never; Returns: number }
       odoo_sweep_tick: { Args: never; Returns: undefined }
       om_material_catalogue_entity: { Args: { p_entity: Json }; Returns: Json }
       om_material_config: { Args: never; Returns: Json }

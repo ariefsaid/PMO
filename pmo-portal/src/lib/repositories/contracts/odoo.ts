@@ -38,7 +38,7 @@ export interface OdooConnectionRead {
   status: string;
   activated: boolean;
   connection: ConnectionRecord | null;
-  capabilities: { missing?: string[]; version_major?: number } | null;
+  capabilities: { missing?: string[]; version_major?: number; outstanding_journals?: string[] } | null;
   config: Record<string, unknown>;
 }
 

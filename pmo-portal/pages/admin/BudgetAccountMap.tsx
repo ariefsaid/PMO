@@ -702,6 +702,10 @@ interface MapFormModalProps {
   onSubmit: (erpAccount: string) => Promise<void>;
 }
 
+/** An ERPNext account id carries its name; an Odoo account is its code alone, so the name is added to tell them apart (#1507). */
+const accountLabel = (account: BudgetPostingAccount) =>
+  account.account === account.accountNumber && account.accountName !== account.account ? `${account.account} - ${account.accountName}` : account.account;
+
 const MapFormModal: React.FC<MapFormModalProps> = ({ shared, canManage, paused, stale, target, hasAccounts, allRows, catalogueAccounts, submitError, onClose, onSubmit }) => {
   const { t } = useTranslation();
   const categoryLabel = (value: string) => accountMapCategoryLabel(value, t);
@@ -788,13 +792,13 @@ const MapFormModal: React.FC<MapFormModalProps> = ({ shared, canManage, paused, 
             value={field.value || null}
             selectedOption={selectedAccount ? {
               value: selectedAccount.account,
-              label: selectedAccount.account,
+              label: accountLabel(selectedAccount),
               sub: selectedAccount.parentAccount ?? selectedAccount.rootType,
             } : null}
             onChange={(value) => field.onChange(value)}
             loadOptions={async () => availableAccounts.map((account) => ({
               value: account.account,
-              label: account.account,
+              label: accountLabel(account),
               sub: account.parentAccount ?? account.rootType,
             }))}
             error={field.error}

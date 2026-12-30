@@ -345,10 +345,10 @@ async function ledgerCase(valuation: Valuation) {
     const pass = async (aheadMs = 0) => {
       await sql(`delete from odoo_stock_cost_checks where org_id = '${orgId}'; delete from odoo_ledger_checks where org_id = '${orgId}';`);
       const result = await runLedgerPass(sc, orgId, odoo, company.id, budget, { now: () => new Date(Date.now() + aheadMs) });
-      if (result.stalled && !result.stockCaughtUp) {
-        // The pass reads every picking_entry line of the company, so a product left without a category or expense account by another bed file holds it.
+      if (result.stockHeld || (result.stalled && !result.stockCaughtUp)) {
+        // The pass reads every picking_entry line of the company, so a product left without a category or expense account by another bed file holds its lines.
         const names = await sql(`select detail->'products' from audit_events where org_id = '${orgId}' and action = 'integration.odoo.stock_cost_held' order by created_at desc limit 1;`);
-        throw new Error(`the stock kind is held on ${result.held} line(s) of products with no category and no expense account: bed debris from another test, not this code. Products: ${names || 'none logged'}. Give them a category in the bed.`);
+        throw new Error(`the stock kind is held on ${result.stockHeld ?? result.held} line(s) of products with no category and no expense account: bed debris from another test, not this code. Products: ${names || 'none logged'}. Give them a category in the bed.`);
       }
       return result;
     };
@@ -364,6 +364,24 @@ async function ledgerCase(valuation: Valuation) {
     /** GL totals of the company: the whole-ledger check's oracle. */
     const glTotals = async () => await odoo<Array<Record<string, any>>>('account.move.line', 'formatted_read_group', { domain: [['company_id', '=', company.id], ['parent_state', '=', 'posted']], groupby: ['account_id'], aggregates: ['debit:sum', 'credit:sum'] });
 
+    // 0. #1507, #2340: while the product has neither a category nor an expense account, its issue waits by name in the held lines table and
+    // counts nowhere. Putting them back touches no analytic line, so only the reading by id of the first pass below can book it.
+    const [product] = await odoo<Array<Record<string, any>>>('product.product', 'read', { ids: [sc_.productId], fields: ['name', ...PRODUCT_EXPENSE_FIELDS] });
+    const idOrFalse = (v: unknown) => (Array.isArray(v) ? v[0] : false);
+    const heldLines = async () => await must(sc.from('odoo_stock_cost_held_lines').select('analytic_line_id,product_name').eq('org_id', orgId).eq('odoo_product_id', sc_.productId));
+    await odoo('product.product', 'write', { ids: [sc_.productId], vals: { categ_id: false, property_account_expense_id: false } });
+    try {
+      const waiting = await runLedgerPass(sc, orgId, odoo, company.id, budget);
+      fact(`[${valuation}] a pass while the product is bare`, { waiting, held: await heldLines(), stored: await stored() });
+      // Products other bed files left bare wait beside this one, so the count is a minimum.
+      assert((waiting.stockHeld ?? 0) >= 1);
+      assertEquals([waiting.stockCaughtUp, waiting.stockCheck], [true, 'held']);
+      assertEquals((await heldLines()).map((r) => [r.analytic_line_id, r.product_name]), [[(await analyticLines(sc_))[0].id, product.name]]);
+      assertEquals([(await stored()).length, (await projectNet()).stock], [0, 0], 'a line that waits is not booked');
+    } finally {
+      await odoo('product.product', 'write', { ids: [sc_.productId], vals: { categ_id: idOrFalse(product.categ_id), property_account_expense_id: idOrFalse(product.property_account_expense_id) } });
+    }
+
     // 1. The first pass: the issue arrives once.
     const gl0 = await glTotals();
     const first = await pass();
@@ -377,6 +395,7 @@ async function ledgerCase(valuation: Valuation) {
     assertEquals(first.check, 'matches', 'the whole-ledger GL check reads matches');
     assertEquals(first.stockCheck, 'matches', 'the stock-cost check reads matches');
     assertEquals(rows1.length, 1);
+    assertEquals(await heldLines(), [], 'and it waits no longer');
     assertEquals([rows1[0].tie_state, rows1[0].stock_document_line_id, rows1[0].double_count_risk, rows1[0].is_cancelled], ['tied', lineId, false, false]);
     const checks = await must(sc.from('odoo_stock_cost_checks').select('status,double_counts').eq('org_id', orgId).order('checked_at', { ascending: false }).limit(1));
     assertEquals([checks[0].status, checks[0].double_counts], ['matches', 0], 'the no-double-count check is clean');
