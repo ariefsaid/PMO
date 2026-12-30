@@ -11,6 +11,7 @@ import { BahasaProvider } from '@/test/bahasa';
 const listChildren = vi.hoisted(() => vi.fn());
 vi.mock('@/src/lib/m365/graphClient', () => ({ listChildren: (...a: unknown[]) => listChildren(...a) }));
 
+import { DocumentViewerContext, type DocumentViewerApi } from '@/src/components/documents/viewerContext';
 import { LinkedFolderFiles } from './LinkedFolderFiles';
 
 const item = (id: string, name: string, kind: 'file' | 'folder', modified: string | null) => ({
@@ -18,7 +19,7 @@ const item = (id: string, name: string, kind: 'file' | 'folder', modified: strin
   web_url: `https://contoso.sharepoint.com/sites/synthetic/Shared%20Documents/${encodeURIComponent(name)}`,
   parent_path: null, content_tag: null, sharepoint_ids: null,
 });
-const ref = { drive_id: 'drive-1', item_id: 'folder-1' };
+const ref = { drive_id: 'drive-1', item_id: 'folder-1', name: 'Handover' };
 let client: QueryClient;
 const tree = () => <QueryClientProvider client={client}><MemoryRouter><LinkedFolderFiles reference={ref} /></MemoryRouter></QueryClientProvider>;
 const mount = () => render(tree());
@@ -88,5 +89,72 @@ describe('#1320 AC-2 LinkedFolderFiles', () => {
     listChildren.mockResolvedValue({ value: [item('a', 'Plan.pdf', 'file', null)], next: { path: '/x' } });
     mount();
     expect(await screen.findByText(/first files/i)).toBeInTheDocument();
+  });
+});
+
+describe('#1588 LinkedFolderFiles browses sub-folders', () => {
+  const TREE: Record<string, ReturnType<typeof item>[]> = {
+    'folder-1': [item('sub', 'Drawings', 'folder', null), item('a', 'Plan.pdf', 'file', null)],
+    sub: [item('deep', 'Level 2', 'folder', null), item('b', 'GA-001.pdf', 'file', null)],
+    deep: [],
+  };
+  const byFolder = () => listChildren.mockImplementation(async (_drive: string, id: string) => ({ value: TREE[id], next: null }));
+  const enter = async (name: string) => userEvent.click(await screen.findByRole('button', { name: `Show files in ${name}` }));
+
+  it('opens a sub-folder in the same list and comes back up one level at a time', async () => {
+    byFolder();
+    mount();
+    expect(await screen.findByText('Plan.pdf')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /^Back to/ })).not.toBeInTheDocument();
+
+    await enter('Drawings');
+    expect(await screen.findByText('GA-001.pdf')).toBeInTheDocument();
+    expect(screen.queryByText('Plan.pdf')).not.toBeInTheDocument();
+    expect(listChildren).toHaveBeenLastCalledWith('drive-1', 'sub');
+    expect(screen.getByRole('button', { name: 'Back to Handover' })).toHaveFocus();
+
+    await enter('Level 2');
+    expect(await screen.findByText('This folder is empty.')).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Back to Drawings' }));
+    expect(await screen.findByText('GA-001.pdf')).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Back to Handover' }));
+    expect(await screen.findByText('Plan.pdf')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /^Back to/ })).not.toBeInTheDocument();
+    expect(document.body).not.toHaveFocus();
+  });
+
+  it('a sub-folder Microsoft refuses says so and still offers the way back up', async () => {
+    byFolder();
+    const { container } = mount();
+    await screen.findByText('Plan.pdf');
+    listChildren.mockRejectedValueOnce(new AppError('RAW-UPSTREAM-BODY', 'SOURCE_ACCESS_DENIED'));
+    await enter('Drawings');
+    await screen.findByRole('alert');
+    expect(document.body.textContent).not.toContain('RAW-UPSTREAM');
+    expect((await axeViolations(container)).blocking).toEqual([]);
+    await userEvent.click(screen.getByRole('button', { name: 'Back to Handover' }));
+    expect(await screen.findByText('Plan.pdf')).toBeInTheDocument();
+  });
+
+  it('previews a file of a sub-folder through the record that links the top folder', async () => {
+    byFolder();
+    const open = vi.fn<DocumentViewerApi['open']>();
+    render(
+      <QueryClientProvider client={client}><MemoryRouter>
+        <DocumentViewerContext.Provider value={{ open, close: vi.fn() }}>
+          <LinkedFolderFiles reference={ref} owner={{ kind: 'procurement', id: 'pd-1' }} />
+        </DocumentViewerContext.Provider>
+      </MemoryRouter></QueryClientProvider>,
+    );
+    await enter('Drawings');
+    await userEvent.click(await screen.findByRole('button', { name: 'Preview GA-001.pdf' }));
+    expect(open.mock.calls[0][0]).toMatchObject({ name: 'GA-001.pdf', key: expect.stringMatching(/^ms:procurement_document:pd-1:/) });
+  });
+
+  it('the folder controls are in Bahasa', async () => {
+    byFolder();
+    render(<QueryClientProvider client={client}><BahasaProvider><MemoryRouter><LinkedFolderFiles reference={ref} /></MemoryRouter></BahasaProvider></QueryClientProvider>);
+    await userEvent.click(await screen.findByRole('button', { name: 'Tampilkan file di Drawings' }));
+    expect(await screen.findByRole('button', { name: 'Kembali ke Handover' })).toBeInTheDocument();
   });
 });

@@ -58,6 +58,12 @@ This choice needs a connected Microsoft 365 account.
 3. Check the **Title** and **Category**, then choose **Add document**. The file stays in
    Microsoft 365.
 
+### Read the files of a linked folder
+
+1. Choose the folder's row in the **Register** view, then **Show files** in the panel.
+2. Choose a sub-folder's name to see its files. The **Back to** button goes up one level.
+3. Choose **Preview** to read a file in PMO, or **Open** to open it in Microsoft 365.
+
 ## What the result looks like
 
 - A message says "Document added", and the document is in the list with the status **Draft**.
@@ -76,7 +82,9 @@ This choice needs a connected Microsoft 365 account.
 - **"The file upload failed, so no document was added."** — your details are still in the form.
   Choose **Add document** to try again.
 - **"Preview isn't available for this file type."** — choose **Download** and open the file on your
-  computer. DWG, DXF, CSV and TXT files have no preview.
+  computer. DWG and DXF files have no preview.
+- **"This file is too large to preview. Download it to read it."** — a TXT or CSV file over 1 MB
+  has no preview. Choose **Download**.
 - **"Connect Microsoft 365 first to browse documents."** — choose **My integrations** and connect
   your account.
 
@@ -144,6 +152,12 @@ Pilihan ini memerlukan akun Microsoft 365 yang terhubung.
 3. Periksa **Judul** dan **Kategori**, lalu pilih **Tambah dokumen**. Berkasnya tetap berada di
    Microsoft 365.
 
+### Baca berkas di folder yang ditautkan
+
+1. Pilih baris folder di tampilan **Daftar**, lalu **Tampilkan file** di panel.
+2. Pilih nama subfolder untuk melihat berkas di dalamnya. Tombol **Kembali ke** naik satu tingkat.
+3. Pilih **Pratinjau** untuk membaca berkas di PMO, atau **Buka** untuk membukanya di Microsoft 365.
+
 ## Hasilnya seperti apa
 
 - Sebuah pesan menyatakan "Dokumen ditambahkan", dan dokumen muncul di daftar dengan status
@@ -166,6 +180,8 @@ Pilihan ini memerlukan akun Microsoft 365 yang terhubung.
 - **"Unggahan berkas gagal, jadi tidak ada dokumen yang ditambahkan."** — detail Anda masih ada di
   formulir. Pilih **Tambah dokumen** untuk mencoba lagi.
 - **"Pratinjau tidak tersedia untuk jenis berkas ini."** — pilih **Unduh** dan buka berkasnya di
-  komputer Anda. Berkas DWG, DXF, CSV, dan TXT tidak punya pratinjau.
+  komputer Anda. Berkas DWG dan DXF tidak punya pratinjau.
+- **"Berkas ini terlalu besar untuk dipratinjau. Unduh untuk membacanya."** — berkas TXT atau CSV
+  di atas 1 MB tidak punya pratinjau. Pilih **Unduh**.
 - **"Hubungkan Microsoft 365 terlebih dahulu untuk menelusuri dokumen."** — pilih **Integrasi
   saya** dan hubungkan akun Anda.
