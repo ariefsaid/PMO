@@ -792,8 +792,9 @@
         ],
         "sourceCall": "const warehouses = useStockWarehouses(false);",
         "read": [
-          "useStockOnHandPage({ ...(warehouseId ? { warehouseId } : {}), ...(includeZero ? { includeZero: true } : {}), ...(committedSearch ? { search: committedSearch } : {}), ...(tag ? { tag } : {}), page: requestedPage, pageSize }, !inBrowser)",
-          "useStockOnHand({ ...(warehouseId ? { warehouseId } : {}), ...(includeZero || belowOnly ? { includeZero: true } : {}) }, inBrowser || (pagedData !== undefined && !onePage && awayOpen === true))"
+          "{ ...(warehouseId ? { warehouseId } : {}), ...(belowOnly ? { below: true } : includeZero ? { includeZero: true } : {}), ...(committedSearch ? { search: committedSearch } : {}), ...(tag ? { tag } : {}), ...(kind ? { kind } : {}) }",
+          "useStockOnHandPage({ ...filters, page: requestedPage, pageSize })",
+          "repositories.stock.reports.onHandPage({ ...filters, page: i + 1, pageSize: 200 })"
         ]
       }
     }
