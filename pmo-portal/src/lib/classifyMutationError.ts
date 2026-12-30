@@ -43,7 +43,7 @@
  */
 import i18next from 'i18next';
 import { safeTrack } from './analytics/safeTrack';
-import { parseRefusal } from './refusals';
+import { parseRefusal, reasonInWords } from './refusals';
 import { catalogueSentence } from './catalogueLookup';
 import { trackSaveFailed, trackBulkImportFailed } from './analytics';
 
@@ -208,12 +208,36 @@ function boundReasonCode(code: string | undefined): string {
  * Only the constraint families whose text is MACHINE-generated are listed — see the module
  * docstring for why app-authored messages are deliberately absent.
  */
-/** The four org purchase rules (0360 `procurement_gate_message`). Their refusal text is server-authored product copy. */
+/** The four org purchase rules (0360 `procurement_gate_message`). The app's words are in `NAMED_DETAIL`. */
 const PURCHASE_RULE_DETAILS: ReadonlySet<string> = new Set([
   'gate_request_before_order', 'gate_approval_before_order', 'gate_receipt_before_invoice', 'gate_approval_before_payment',
   // #1935 (migration 0699): moving a purchase that has attached journal lines; the message names who can detach.
   'purchase-move-has-journal-lines',
 ]);
+
+/**
+ * #2745: the app's own sentence for a refusal the database names in its details (or, for a stale save, by SQLSTATE 40001), so
+ * the English text of the database is not the second line. A refusal the database does not name still passes its text through.
+ */
+const NAMED_DETAIL: Record<string, () => string> = {
+  gate_request_before_order: () => t('ui:mutationError.gateRequest', 'Your organization requires a purchase request before an order.'),
+  gate_approval_before_order: () => t('ui:mutationError.gateApprovalOrder', 'Your organization requires an approval before an order.'),
+  gate_receipt_before_invoice: () => t('ui:mutationError.gateReceipt', 'Your organization requires a goods receipt before a supplier invoice.'),
+  gate_approval_before_payment: () => t('ui:mutationError.gateApprovalPayment', 'Your organization requires an approval before payment.'),
+  'purchase-move-has-journal-lines': () => t('ui:mutationError.purchaseHasJournalLines', 'A purchase with attached journal lines cannot move to another project. Ask Finance or an Admin to detach the lines first.'),
+  'closeout-incomplete': () => t('ui:mutationError.closeoutIncomplete', 'This work order cannot close yet. Complete its required close-out items first.'),
+  'billing-officer-steps-only': () => t('ui:mutationError.billingOfficerSteps', 'The Billing Officer role runs billing steps only. Ask Finance to do this.'),
+  'receipt-amount-invalid': () => t('ui:mutationError.receiptAmount', 'Enter an amount above zero, with no more than 2 decimals.'),
+  'withheld-amount-invalid': () => t('ui:mutationError.withheldAmount', 'Enter zero or more, with no more than 2 decimals.'),
+  'invoice-line-invalid': () => t('ui:mutationError.invoiceLine', 'Each line needs an item code or a description of up to 140 characters, a quantity above zero with no more than 3 decimals, and a rate of zero or more with no more than 2 decimals.'),
+  'invoice-not-receivable': () => t('ui:mutationError.invoiceNotReceivable', 'Only an approved invoice that is not fully paid can take a payment.'),
+  'vat-rate-missing': () => t('ui:mutationError.vatRateMissing', 'Record the VAT rate with the contract value of the project, then create the invoice.'),
+  'not-pmo-native': () => t('ui:mutationError.notPmoNative', 'Do this in the ERP instead.'),
+  'native-drafts-open': () => t('ui:mutationError.nativeDraftsOpen', 'Approve or cancel them before the ERP takes over customer invoices.'),
+  '40001': () => t('ui:mutationError.staleDetail', 'This changed since you opened it, so nothing was saved. Reload and try again.'),
+};
+const namedDetail = (key: string | undefined): string | undefined =>
+  key !== undefined && Object.prototype.hasOwnProperty.call(NAMED_DETAIL, key) ? NAMED_DETAIL[key]() : undefined;
 
 const POSTGRES_GENERATED_DETAIL: Record<string, () => string> = {
   '23514': () => t('ui:mutationError.conflict', 'This change conflicts with the current document state. Refresh and try again.'),
@@ -309,7 +333,9 @@ function refusalDetail(err: unknown): string | undefined {
     void i18next.loadNamespaces('refusals');
     return r.text;
   }
-  const lookup = (key: string) => catalogueSentence(i18next.t.bind(i18next), key, r.values);
+  const translate = i18next.t.bind(i18next);
+  const values = reasonInWords(r.values, translate);
+  const lookup = (key: string) => catalogueSentence(translate, key, values);
   const figures = Object.keys(r.values).length ? lookup(`refusals:${r.code}_figures`) : '';
   return figures || lookup(`refusals:${r.code}`) || r.text;
 }
@@ -408,12 +434,12 @@ export function classifyMutationError(
     : undefined;
   const isPurchaseRule = code === '23514' && databaseDetails !== undefined && PURCHASE_RULE_DETAILS.has(databaseDetails);
   const safeCheckDetail = code === '23514'
-    ? isPurchaseRule
-      ? rawDetail
-      : databaseDetails === 'm365-source-collision'
+    ? databaseDetails === 'm365-source-collision'
       ? t('ui:mutationError.sourceCollision', 'This entry already has a file or link; refresh and clear it before relinking.')
       : POSTGRES_GENERATED_DETAIL['23514']()
     : undefined;
+  // A data helper that moves the name of the refusal into the code has a headline for it, which already states the rule.
+  const headlineSaysIt = code !== undefined && code === databaseDetails && Boolean(overrides && Object.prototype.hasOwnProperty.call(overrides, code));
   const taskRule = isTaskRule(code, rawDetail);
   const openTaskForRecord = code === '23505' && OPEN_TASK_FOR_RECORD.test(rawDetail);
   const rowCheck = rowCheckOf(code, rawDetail);
@@ -422,6 +448,8 @@ export function classifyMutationError(
     ?? (openTaskForRecord ? t('ui:mutationError.openTaskDetail', 'This record already has an open task. Open it instead of creating another.') : undefined)
     ?? rowCheck?.detail
     ?? refusal
+    ?? namedDetail(databaseDetails) ?? namedDetail(code)
+    ?? (headlineSaysIt ? '' : undefined)
     ?? (taskRule ? rawDetail : undefined) ?? safeCheckDetail ?? generated ?? rawDetail;
 
   if (import.meta.env.DEV) {

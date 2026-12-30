@@ -5,7 +5,7 @@ type T = (key: string, fallback: string) => string;
 /**
  * #784: the headline for each machine-readable refusal migration 0275's RPCs return (mapped to the error code by
  * `src/lib/db/revenueNative.ts`). Pass to `classifyMutationError` as its overrides: the headline says what to fix in
- * plain words and the server's own sentence stays the detail. Keyed on the code, never on the message text.
+ * plain words; `classifyMutationError` adds a second line where the headline does not say what to enter (#2745). Keyed on the code, never on the message text.
  */
 export function nativeRevenueHeadlines(t: T): Record<NativeRevenueRefusal, string> {
   return {
