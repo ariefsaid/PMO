@@ -30,6 +30,8 @@ const BRANCH = new RegExp([
 
 /** repo-relative file -> number of tier-name comparisons it holds today. */
 const ALLOWED: Record<string, number> = {
+  // #3574: the account list holds ERPNext accounts only, so a journal for another ledger keeps the typed account.
+  'pmo-portal/pages/journals/JournalFormModal.tsx': 1,
   'pmo-portal/src/components/integrations/IntegrationHealthPanel.tsx': 3,
   // #1941: the per-tier card (7) and the ownership domain cards (2) moved out of IntegrationsView
   // with their tier comparisons — same total.
