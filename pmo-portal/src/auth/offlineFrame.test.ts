@@ -2,10 +2,11 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { onlineManager } from '@tanstack/react-query';
 import { offlineFrame } from './offlineFrame';
+import { SIGNED_OUT_KEY } from './signedOutGate';
 
 const URL_ = 'https://x.supabase.co';
 const setOnline = (on: boolean) => vi.spyOn(window.navigator, 'onLine', 'get').mockReturnValue(on);
-afterEach(() => { vi.restoreAllMocks(); offlineFrame.end(); });
+afterEach(() => { vi.restoreAllMocks(); offlineFrame.end(); offlineFrame.serverLost(); localStorage.clear(); });
 
 describe('offlineFrame: requests while the frame shows a stored profile (#3201)', () => {
   const inner = () => vi.fn(async () => new Response('ok'));
@@ -44,6 +45,44 @@ describe('offlineFrame: requests while the frame shows a stored profile (#3201)'
     window.dispatchEvent(new Event('online'));
     await renewal;
     expect(fetchLike).toHaveBeenCalledTimes(1);
+  });
+
+  it('releases the held renewal when the server answers, whatever the browser reports', async () => {
+    setOnline(false);
+    const fetchLike = inner();
+    offlineFrame.start();
+    const renewal = offlineFrame.wrap(fetchLike)(`${URL_}/auth/v1/token?grant_type=refresh_token`, { method: 'POST' });
+    await Promise.resolve();
+    expect(fetchLike).not.toHaveBeenCalled();
+    offlineFrame.serverAnswered();
+    await renewal;
+    expect(fetchLike).toHaveBeenCalledTimes(1);
+    // The connection went away again: the next renewal waits.
+    offlineFrame.serverLost();
+    void offlineFrame.wrap(fetchLike)(`${URL_}/auth/v1/token?grant_type=refresh_token`, { method: 'POST' });
+    await Promise.resolve();
+    expect(fetchLike).toHaveBeenCalledTimes(1);
+  });
+
+  it('holds the renewal of a signed-out session too, so the session can end as soon as the server answers', async () => {
+    setOnline(false);
+    localStorage.setItem(SIGNED_OUT_KEY, JSON.stringify({ userId: 'u', scope: 'global' }));
+    const fetchLike = inner();
+    const renewal = offlineFrame.wrap(fetchLike)(`${URL_}/auth/v1/token?grant_type=refresh_token`, { method: 'POST' });
+    await Promise.resolve();
+    expect(fetchLike).not.toHaveBeenCalled();
+    offlineFrame.serverAnswered();
+    await renewal;
+    expect(fetchLike).toHaveBeenCalledTimes(1);
+  });
+
+  it('starts the cached reads at the end of the frame when the server answered but the browser reports no connection', () => {
+    setOnline(false);
+    offlineFrame.start();
+    offlineFrame.serverAnswered();
+    expect(onlineManager.isOnline()).toBe(false);
+    offlineFrame.end();
+    expect(onlineManager.isOnline()).toBe(true);
   });
 
   it('keeps cached reads waiting through the browser\'s online event until the frame ends', () => {
