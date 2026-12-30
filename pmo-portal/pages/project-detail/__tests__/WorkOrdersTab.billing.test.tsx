@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
+import { setPricesHidden } from '@/src/lib/priceReadPath';
+import { act, cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import React from 'react';
 import { MemoryRouter, useLocation } from 'react-router';
@@ -306,6 +307,23 @@ describe('WorkOrdersTab — billing by work order (OD-BILL-1)', () => {
     expect(screen.queryByText('Partly invoiced')).not.toBeInTheDocument();
     expect(screen.queryByText(/Still to invoice/)).not.toBeInTheDocument();
     expect(screen.queryByTestId('wo-billing-summary')).not.toBeInTheDocument();
+  });
+
+  it('shows an Engineer the order value, and only while the person may see prices', async () => {
+    h.list.data = [wo({ order_value: 77_123 }), wo({ id: 'wo-2', wo_number: null, title: 'Draft pump', status: 'Draft', order_value: 88_456 })];
+    setPricesHidden(false);
+    try {
+      renderTab('Engineer');
+      expect(screen.getByRole('columnheader', { name: 'Order value' })).toBeInTheDocument();
+      expect(screen.getByText(/88,456/)).toBeInTheDocument();
+      await userEvent.setup().click(screen.getByRole('button', { name: 'View details for WO-1' }));
+      const drawer = within(screen.getByRole('dialog'));
+      expect(drawer.getByText('Order value')).toBeInTheDocument();
+      expect(drawer.getByText(/77,123/)).toBeInTheDocument();
+      expect(drawer.queryByRole('region', { name: 'Billing reconciliation' })).toBeNull();
+      act(() => setPricesHidden(true));
+      expect(document.body).not.toHaveTextContent(/77,123|88,456/);
+    } finally { setPricesHidden(true); }
   });
 
   it('AC-BWO-004 Finance sees each order billing state and remaining-to-invoice figure', async () => {

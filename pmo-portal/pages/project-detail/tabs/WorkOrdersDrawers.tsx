@@ -107,11 +107,12 @@ export const WorkOrderLineDrawer: React.FC<{
 export const WorkOrderPoDrawer: React.FC<{
   row: WorkOrderRow;
   canViewBilling: boolean;
+  canSeeValue: boolean;
   currency: string;
   projectId: string;
   onClose: () => void;
   onEdit: (row: WorkOrderRow) => void;
-}> = ({ row, canViewBilling, currency, projectId, onClose, onEdit }) => {
+}> = ({ row, canViewBilling, canSeeValue, currency, projectId, onClose, onEdit }) => {
   const { t } = useTranslation('project');
   const may = usePermission();
   return <Drawer open width="lg" title={t('projectDetail.workOrders.action.viewPo', 'View customer PO')} subtitle={row.title}
@@ -125,7 +126,7 @@ export const WorkOrderPoDrawer: React.FC<{
       <div><dt className="text-sm text-muted-foreground">{t('projectDetail.workOrders.clientPo', 'Customer PO')}</dt><dd className="mt-1 font-medium">{row.client_po_number ?? '—'}</dd></div>
       {row.order_date && <div><dt className="text-sm text-muted-foreground">{t('projectDetail.workOrders.orderDate', 'Order date')}</dt><dd className="mt-1 font-medium">{formatDay(row.order_date)}</dd></div>}
       {row.description && <div><dt className="text-sm text-muted-foreground">{t('projectDetail.workOrders.description', 'Description')}</dt><dd className="mt-1 whitespace-pre-wrap">{row.description}</dd></div>}
-      {canViewBilling && row.order_value !== null && <div><dt className="text-sm text-muted-foreground">{t('projectDetail.workOrders.orderValue', 'Order value')}</dt><dd className="mt-1 w-fit cursor-help"><Tooltip content={t('projectDetail.workOrders.orderValueSource', 'Source: the customer order value set by an authorized reviewer.') }><span><Figure>{formatCurrency(Number(row.order_value), currency)}</Figure> · {basisNote(row, t)}</span></Tooltip></dd></div>}
+      {canSeeValue && row.order_value !== null && <div><dt className="text-sm text-muted-foreground">{t('projectDetail.workOrders.orderValue', 'Order value')}</dt><dd className="mt-1 w-fit cursor-help"><Tooltip content={t('projectDetail.workOrders.orderValueSource', 'Source: the customer order value set by an authorized reviewer.') }><span><Figure>{formatCurrency(Number(row.order_value), currency)}</Figure> · {basisNote(row, t)}</span></Tooltip></dd></div>}
       {canViewBilling && row.closing_value !== null && <p className="text-control tabular-nums">{t('projectTabs:contractQuantities.workOrders.closing.closedAt', 'Closed at {{amount}} (excl. PPN)', { amount: formatCurrency(Number(row.closing_value), currency), interpolation: { escapeValue: false } })}</p>}
     </dl>
     {canViewBilling && <BillingReconciliation projectId={projectId} workOrderId={row.id} currency={currency} />}
