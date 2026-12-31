@@ -18,6 +18,18 @@ text=Path('scripts/contract-quantities-rollback.test.sql').read_text()
 # to work_order_lines; 1047 / 1046 opening balances reference work_order_acceptances; 1040's dsr_progress_lines
 # references work_order_lines; 1041 holds the functions over 1040's tables.
 dependents=[
+    # The daily report epic (3181 to 3191) adds tables, columns and functions over 1040's daily_site_reports and dsr_progress_lines:
+    # dsr_line_changes holds a key to dsr_progress_lines, and its functions take the report row types. They go first, newest first.
+    'supabase/migrations/rollback/3191_dsr_item_stages_down.sql',
+    'supabase/migrations/rollback/3189_daily_sales_reads_down.sql',
+    'supabase/migrations/rollback/3188_dsr_checker_revenue_down.sql',
+    'supabase/migrations/rollback/3187_dsr_line_fields_down.sql',
+    'supabase/migrations/rollback/3186_dsr_check_step_down.sql',
+    'supabase/migrations/rollback/3185_dsr_daily_revenue_right_down.sql',
+    'supabase/migrations/rollback/3184_dsr_lines_and_money_down.sql',
+    'supabase/migrations/rollback/3183_work_order_types_and_line_columns_down.sql',
+    'supabase/migrations/rollback/3182_dsr_foreman_reports_down.sql',
+    'supabase/migrations/rollback/3181_dsr_foreman_never_validates_down.sql',
     # 3165's check functions take 1040's daily_site_reports row, so they go first.
     'supabase/migrations/rollback/3165_dsr_named_checks_down.sql',
     # 2944's storage delete policy reads 1040's dsr_photos.
