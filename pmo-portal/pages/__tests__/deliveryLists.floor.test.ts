@@ -49,7 +49,7 @@ describe('#3284 each delivery list states its whole floor in one set of builders
     expect(siteReportGroupOptions(t).map((g) => g.value)).toEqual(['none', 'crew', 'status', 'workOrder']);
     // An organisation with no crews offers no crew chip.
     expect(siteReportFilterDefs(t, [])).toEqual([]);
-    expect(SITE_REPORT_STATUSES).toEqual(['draft', 'submitted', 'returned', 'validated']);
+    expect(SITE_REPORT_STATUSES).toEqual(['draft', 'waiting_check', 'submitted', 'returned', 'validated']);
   });
 
   it('/procurement keeps its five chip fields, the segment-gated status options and its complete export', () => {
