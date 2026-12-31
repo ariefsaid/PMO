@@ -9,6 +9,7 @@
 // itself a failure — so the list cannot quietly become "everything".
 //
 // Usage:  node scripts/check-e2e-skips.mjs <report.json> [more.json ...]
+//         node scripts/check-e2e-skips.mjs --partial <report.json>   one part of the suite: an entry that skipped nothing is no fault
 //         node scripts/check-e2e-skips.mjs --self-test
 //
 // ⚑ Pass EVERY lane's report to ONE invocation. Checked per-report, the `serial/` entry looks
@@ -355,13 +356,16 @@ if (isRunAsMain && process.argv[2] === '--self-test') {
 // Importing this module (the self-test, or any harness exercising `audit`) must not run the CLI
 // and must not process.exit — the pure core is only testable if importing it is side-effect free.
 if (isRunAsMain) {
-  const reportPaths = process.argv.slice(2);
+  const partial = process.argv[2] === '--partial';
+  const reportPaths = process.argv.slice(partial ? 3 : 2);
   if (reportPaths.length === 0) {
     console.error('usage: check-e2e-skips.mjs <report.json> [more.json ...]  |  --self-test');
     process.exit(2);
   }
   const reports = reportPaths.map((p) => JSON.parse(readFileSync(p, 'utf8')));
-  const { skipped, unexplained, stale: staleEntries, unverified, aging } = audit(reports);
+  const result = audit(reports);
+  const { skipped, unexplained, unverified, aging } = result;
+  const staleEntries = partial ? [] : result.stale;
 
   for (const s of unexplained) {
     console.error(`✗ UNEXPLAINED SKIP  ${s.file}\n    ${s.title}`);
@@ -377,7 +381,7 @@ if (isRunAsMain) {
   for (const a of aging) {
     console.warn(`⚠ AGING SKIP REASON  ${a.file} — last verified ${a.verified} (> ${VERIFY_WINDOW_DAYS} days). Re-read the spec and re-stamp.`);
   }
-  for (const a of ALLOWED_SKIPS.filter((x) => !staleEntries.includes(x))) {
+  for (const a of ALLOWED_SKIPS.filter((x) => result.used.has(x.file))) {
     console.log(`· allowed skip: ${a.file} — ${a.reason}`);
   }
 

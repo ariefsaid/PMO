@@ -419,6 +419,7 @@ jobs:
           node scripts/check-e2e-skips.mjs --self-test || fail=1
           node scripts/check-browser-shard-inventory.mjs --self-test || fail=1
           node scripts/check-e2e-time-budget.mjs --self-test || fail=1
+          node scripts/ci-reds.mjs --self-test || fail=1
           node scripts/check-slow-journey-files.mjs --self-test || fail=1
           node scripts/check-redirect-targets.mjs --self-test || fail=1
           node scripts/ci-test-scope.mjs --self-test || fail=1
