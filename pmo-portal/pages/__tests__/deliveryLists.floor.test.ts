@@ -39,7 +39,7 @@ const keys = (columns: Array<{ key: string }>) => columns.map((c) => c.key);
 
 describe('#3284 each delivery list states its whole floor in one set of builders', () => {
   it('/site-reports keeps its status pills, crew chip, group options and loaded export columns', () => {
-    expect(keys(siteReportColumns(t, undefined))).toEqual(['workOrder', 'date', 'crew', 'author', 'status', 'waiting']);
+    expect(keys(siteReportColumns(t, undefined))).toEqual(['workOrder', 'date', 'crew', 'foreman', 'author', 'status', 'waiting']);
     const viewOptions = siteReportViewOptions(t);
     expect(viewOptions.map((v) => v.value)).toEqual(['', 'submitted', 'draft', 'returned', 'validated']);
     expect(viewOptions[0]?.label).toBe('All reports');
@@ -49,7 +49,7 @@ describe('#3284 each delivery list states its whole floor in one set of builders
     expect(siteReportGroupOptions(t).map((g) => g.value)).toEqual(['none', 'crew', 'status', 'workOrder']);
     // An organisation with no crews offers no crew chip.
     expect(siteReportFilterDefs(t, [])).toEqual([]);
-    expect(SITE_REPORT_STATUSES).toEqual(['draft', 'submitted', 'returned', 'validated']);
+    expect(SITE_REPORT_STATUSES).toEqual(['draft', 'waiting_check', 'submitted', 'returned', 'validated']);
   });
 
   it('/procurement keeps its five chip fields, the segment-gated status options and its complete export', () => {

@@ -50,16 +50,18 @@ export const CrewPicker: React.FC<{
 /** Person choice for a report that names no crew. The staff code and context come from the roster row already read (the shared `personOption`). */
 export const PersonPicker: React.FC<{
   id?: string; label?: React.ReactNode; value: string; onChange: (personId: string) => void; people: readonly PersonRow[]; read: ReadState; disabled?: boolean; helper?: React.ReactNode;
+  /** The choice is refused: the field takes the error border (the message is drawn elsewhere). */
+  invalid?: boolean;
   /** Called when the list opens, for a caller that reads the people only then. */
   onOpen?: () => void;
-}> = ({ id, label, value, onChange, people, read, disabled, helper, onOpen }) => {
+}> = ({ id, label, value, onChange, people, read, disabled, helper, invalid, onOpen }) => {
   const { t } = useTranslation('siteReport');
   const options = useMemo(() => people.map((p) => personOption(p, t('who.unnamedPerson', 'Unnamed person'))), [people, t]);
   const gone = Boolean(value) && !read.pending && !read.error && !options.some((o) => o.value === value);
   const selectedOption = !value ? null : options.find((o) => o.value === value) ?? { value, label: gone ? t('who.personGone', 'Saved person (no longer on the list)') : t('new.loadingPeople', 'Loading people…') };
   const search = useLocalSearch(options, read, onOpen);
   return (
-    <Combobox searchSurface="site-person-picker" module="people" id={id} label={label ?? t('who.person', 'Person (when no crew applies)')} value={value || null} selectedOption={selectedOption} disabled={disabled} helper={helper}
+    <Combobox searchSurface="site-person-picker" module="people" id={id} label={label ?? t('who.person', 'Person (when no crew applies)')} value={value || null} selectedOption={selectedOption} disabled={disabled} helper={helper} error={invalid || undefined} errorElsewhere
       onChange={(v) => onChange(v)} clearable onClear={() => onChange('')}
       placeholder={t('who.noPerson', 'No person')} searchPlaceholder={t('who.personSearch', 'Search by name or staff code')} noun="person" nounPlural="people"
       serverSearch={search} />

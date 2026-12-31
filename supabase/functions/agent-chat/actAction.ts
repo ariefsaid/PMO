@@ -9,6 +9,7 @@ import { BASE_ACTION_BY_NAME } from './actionCatalog.ts';
 import { dispatchActionForced } from './confirmedAction.ts';
 import { runStockDraft } from './catalog/customs/stockDraft.ts';
 import { runExpenseClaim } from './catalog/customs/expenseClaim.ts';
+import { removedLinesSentence, withStoredLineIds, type StoredLine } from './catalog/siteLines.ts';
 import { prepareTimesheet, validateTimesheetPrepared } from './timesheetPrepared.ts';
 
 type ActInput = { name: string; args: Record<string, unknown> };
@@ -95,6 +96,7 @@ export const actAction: AgentAction & { validate: typeof validate; summarize: (i
       if (route === 'external') return { ok: false, error: { error: EXTERNAL_TASKS_REFUSAL } };
       if (route === 'unknown') return { ok: false, error: { error: 'Unable to resolve the request.' } };
     }
+    let removedLines: StoredLine[] = [];
     if (action.name === 'save_site_report_draft') {
       // The revision the approval is based on is read here, from the stored report, never taken from the model. Changing an existing report without one is refused by the database.
       const { expectedRevision: _ignored, ...rest } = result.value.args;
@@ -105,8 +107,27 @@ export const actAction: AgentAction & { validate: typeof validate; summarize: (i
           revision = row?.updated_at;
         } catch { revision = null; }
         if (typeof revision !== 'string' || !revision) return { ok: false, error: { error: 'Unable to resolve the request.' } };
-        result.value.args = { ...rest, expectedRevision: revision };
-      } else result.value.args = rest;
+        let progress = (Array.isArray(rest.progress) ? rest.progress : []) as Record<string, unknown>[];
+        try {
+          const stored = await (asLoose(ctx.supabase).from('dsr_progress_lines').select('id, position, work_order_line_id, description, removed, sub_stage, section_id, work_order_lines(boq_items(item_code, description))').eq('report_id', rest.report).order('position').limit(500) as unknown as Promise<{ data: StoredLine[] | null; error: unknown }>);   // bounded: the lines of one report; a report holds far fewer than 500
+          if (!stored.error && Array.isArray(stored.data)) {
+            const named = stored.data.map((line) => {
+              const item = (line as { work_order_lines?: { boq_items?: { item_code?: string; description?: string } | null } | null }).work_order_lines?.boq_items;
+              return { ...line, name: item?.description ? [item.item_code, item.description].filter(Boolean).join(' · ') : null };
+            });
+            const merged = withStoredLineIds(progress, named);
+            if (!merged) return { ok: false, error: { error: 'Each new progress line needs a contract item and a quantity.' } };
+            progress = merged.lines;
+            removedLines = merged.removed;
+          }
+        } catch { /* the database refuses a save that would drop a reported quantity */ }
+        result.value.args = { ...rest, progress, expectedRevision: revision };
+      } else {
+        if (Array.isArray(rest.progress) && (rest.progress as Record<string, unknown>[]).some((line) => typeof line.workOrderLineId !== 'string' || !line.quantity)) {
+          return { ok: false, error: { error: 'Each new progress line needs a contract item and a quantity.' } };
+        }
+        result.value.args = rest;
+      }
     }
     const labels: Record<string, string> = {};
     const lookups = [ ['project', 'projects', 'name'], ['workOrder', 'work_orders', 'title'], ['item', 'stock_items', 'name'] ] as const;
@@ -120,7 +141,7 @@ export const actAction: AgentAction & { validate: typeof validate; summarize: (i
       }
     } catch { return { ok: false, error: { error: 'Unable to resolve the request.' } }; }
     const language = (ctx as DeputyContext & { language?: string }).language === 'id' ? 'id' : 'en';
-    const summary = action.summary[language].replace(/\{([^}]+)\}/g, (_, key: string) => labels[key] ?? String(result.value.args[key] ?? ''));
+    const summary = action.summary[language].replace(/\{([^}]+)\}/g, (_, key: string) => labels[key] ?? String(result.value.args[key] ?? '')) + removedLinesSentence(removedLines, language);
     return { ok: true, value: result.value, summary };
   },
   run: async (input, ctx: DeputyContext) => {

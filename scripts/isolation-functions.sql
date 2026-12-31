@@ -184,7 +184,7 @@ begin
       for i in 1..f.pronargs loop
         continue when i = any(idpos) or i > f.pronargs - f.pronargdefaults;
         for v in select q.v from (select distinct m[1] from regexp_matches(f.prosrc, '''([A-Za-z][A-Za-z_ &-]{1,30})''', 'g') m where f.types[i-1] = 'text'::regtype
-                                  union all select x from unnest(array['{}', '[{}]']) x where f.types[i-1] = 'jsonb'::regtype
+                                  union all select x from unnest(array['{}', '[{}]', '{"from":"2000-01-01","to":"2100-01-01"}']) x where f.types[i-1] = 'jsonb'::regtype
                                   union all select 'false' where f.types[i-1] = 'bool'::regtype) q(v) order by q.v limit 40 loop
           try := vals; try[i] := v; got := pg_temp.ask(f, try, seeker);
           if got <> cur then vals := try; cur := got; exit when got !~ '^(22|23|P0001)'; end if;

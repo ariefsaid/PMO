@@ -37,6 +37,7 @@ export const ExpiringDocumentsPage = lazyWithPreload(() => import('./pages/equip
 export const PersonDetailPage = lazyWithPreload(() => import('./pages/equipment/PersonDetail'));
 export const EquipmentAssetDetailPage = lazyWithPreload(() => import('./pages/equipment/EquipmentAssetDetail'));
 export const SiteReportsPage = lazyWithPreload(() => import('./pages/siteReports/SiteReports'));
+export const DailySalesPage = lazyWithPreload(() => import('./pages/dailySales/DailySales'));
 export const SiteReportDetailPage = lazyWithPreload(() => import('./pages/siteReports/SiteReportDetail'));
 export const CrewPunctualityPage = lazyWithPreload(() => import('./pages/siteReports/CrewPunctuality'));
 export const SafetyDayFormPage = lazyWithPreload(() => import('./pages/safetyDays/SafetyDayForm'));
@@ -272,6 +273,7 @@ const PRELOAD_RULES: PreloadRule[] = [
     { path: '/equipment/availability', chunks: [EquipmentAvailabilityPage], namespaces: ['equipment', 'dashboard'], dataCode: () => Promise.all([import('@/src/lib/repositories/equipment'), import('@/src/lib/repositories/equipmentAvailability')]) },
     { path: '/equipment/assets/:assetId', chunks: [EquipmentAssetDetailPage], namespaces: ['equipment'], dataCode: equipmentCode },
     { path: '/site-reports', chunks: [SiteReportsPage], namespaces: ['siteReport', 'emailNotifications'] },
+    { path: '/daily-sales', chunks: [DailySalesPage], namespaces: ['dailySales', 'ui'] },
     { path: '/site-reports/crews', chunks: [CrewPunctualityPage], namespaces: ['siteReport', 'dashboard'] },
     { path: '/site-reports/:reportId', chunks: [SiteReportDetailPage], namespaces: ['siteReport', 'commonPages', 'waitingList', 'refusals'], dataCode: () => import('@/src/lib/repositories/dailySiteReports') },
     { path: '/quantity-changes', chunks: [QuantityChangesPage], namespaces: ['quantityChanges', 'status'], dataCode: () => import('@/src/lib/repositories/quantityChanges') },

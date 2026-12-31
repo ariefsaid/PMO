@@ -6813,6 +6813,41 @@
           "ordinal": 29,
           "description": null,
           "select": true
+        },
+        {
+          "name": "foreman_person_id",
+          "udt_name": "uuid",
+          "ordinal": 30,
+          "description": null,
+          "select": true
+        },
+        {
+          "name": "checked_by",
+          "udt_name": "uuid",
+          "ordinal": 31,
+          "description": null,
+          "select": true
+        },
+        {
+          "name": "checked_at",
+          "udt_name": "timestamptz",
+          "ordinal": 32,
+          "description": null,
+          "select": true
+        },
+        {
+          "name": "entered_by_ids",
+          "udt_name": "_uuid",
+          "ordinal": 33,
+          "description": "Everyone who typed or saved the draft: the author and every other person who saved it. It only grows.",
+          "select": true
+        },
+        {
+          "name": "checked_by_ids",
+          "udt_name": "_uuid",
+          "ordinal": 34,
+          "description": "Everyone who saved a change at the check or marked the report as checked. It only grows and survives a return.",
+          "select": true
         }
       ]
     },
@@ -7320,6 +7355,168 @@
     },
     {
       "schema": "public",
+      "name": "dsr_line_changes",
+      "kind": "r",
+      "description": null,
+      "primaryKey": [
+        "id"
+      ],
+      "columns": [
+        {
+          "name": "id",
+          "udt_name": "uuid",
+          "ordinal": 1,
+          "description": null,
+          "select": true
+        },
+        {
+          "name": "org_id",
+          "udt_name": "uuid",
+          "ordinal": 2,
+          "description": null,
+          "select": true
+        },
+        {
+          "name": "report_id",
+          "udt_name": "uuid",
+          "ordinal": 3,
+          "description": null,
+          "select": true
+        },
+        {
+          "name": "line_id",
+          "udt_name": "uuid",
+          "ordinal": 4,
+          "description": null,
+          "select": true
+        },
+        {
+          "name": "position",
+          "udt_name": "int4",
+          "ordinal": 5,
+          "description": null,
+          "select": true
+        },
+        {
+          "name": "field",
+          "udt_name": "text",
+          "ordinal": 6,
+          "description": null,
+          "select": true
+        },
+        {
+          "name": "party",
+          "udt_name": "text",
+          "ordinal": 7,
+          "description": null,
+          "select": true
+        },
+        {
+          "name": "round",
+          "udt_name": "int4",
+          "ordinal": 8,
+          "description": null,
+          "select": true
+        },
+        {
+          "name": "old_value",
+          "udt_name": "jsonb",
+          "ordinal": 9,
+          "description": null,
+          "select": true
+        },
+        {
+          "name": "new_value",
+          "udt_name": "jsonb",
+          "ordinal": 10,
+          "description": null,
+          "select": true
+        },
+        {
+          "name": "changed_by",
+          "udt_name": "uuid",
+          "ordinal": 11,
+          "description": null,
+          "select": true
+        },
+        {
+          "name": "changed_at",
+          "udt_name": "timestamptz",
+          "ordinal": 12,
+          "description": null,
+          "select": true
+        }
+      ]
+    },
+    {
+      "schema": "public",
+      "name": "dsr_line_columns",
+      "kind": "r",
+      "description": null,
+      "primaryKey": [
+        "id"
+      ],
+      "columns": [
+        {
+          "name": "id",
+          "udt_name": "uuid",
+          "ordinal": 1,
+          "description": null,
+          "select": true
+        },
+        {
+          "name": "org_id",
+          "udt_name": "uuid",
+          "ordinal": 2,
+          "description": null,
+          "select": true
+        },
+        {
+          "name": "label",
+          "udt_name": "text",
+          "ordinal": 3,
+          "description": null,
+          "select": true
+        },
+        {
+          "name": "kind",
+          "udt_name": "text",
+          "ordinal": 4,
+          "description": null,
+          "select": true
+        },
+        {
+          "name": "options",
+          "udt_name": "jsonb",
+          "ordinal": 5,
+          "description": null,
+          "select": true
+        },
+        {
+          "name": "sort_order",
+          "udt_name": "int4",
+          "ordinal": 6,
+          "description": null,
+          "select": true
+        },
+        {
+          "name": "archived_at",
+          "udt_name": "timestamptz",
+          "ordinal": 7,
+          "description": null,
+          "select": true
+        },
+        {
+          "name": "created_at",
+          "udt_name": "timestamptz",
+          "ordinal": 8,
+          "description": null,
+          "select": true
+        }
+      ]
+    },
+    {
+      "schema": "public",
       "name": "dsr_photos",
       "kind": "r",
       "description": null,
@@ -7496,6 +7693,76 @@
           "name": "crew_id",
           "udt_name": "uuid",
           "ordinal": 16,
+          "description": null,
+          "select": true
+        },
+        {
+          "name": "description",
+          "udt_name": "text",
+          "ordinal": 17,
+          "description": null,
+          "select": true
+        },
+        {
+          "name": "reported_quantity",
+          "udt_name": "numeric",
+          "ordinal": 18,
+          "description": null,
+          "select": true
+        },
+        {
+          "name": "reported_unit",
+          "udt_name": "text",
+          "ordinal": 19,
+          "description": null,
+          "select": true
+        },
+        {
+          "name": "reported_at",
+          "udt_name": "timestamptz",
+          "ordinal": 20,
+          "description": null,
+          "select": true
+        },
+        {
+          "name": "origin",
+          "udt_name": "text",
+          "ordinal": 21,
+          "description": null,
+          "select": true
+        },
+        {
+          "name": "removed",
+          "udt_name": "bool",
+          "ordinal": 22,
+          "description": null,
+          "select": true
+        },
+        {
+          "name": "sub_area",
+          "udt_name": "text",
+          "ordinal": 23,
+          "description": null,
+          "select": true
+        },
+        {
+          "name": "scope_of_work",
+          "udt_name": "text",
+          "ordinal": 24,
+          "description": null,
+          "select": true
+        },
+        {
+          "name": "remark",
+          "udt_name": "text",
+          "ordinal": 25,
+          "description": null,
+          "select": true
+        },
+        {
+          "name": "extra",
+          "udt_name": "jsonb",
+          "ordinal": 26,
           "description": null,
           "select": true
         }
@@ -21694,6 +21961,34 @@
           "udt_name": "jsonb",
           "ordinal": 71,
           "description": null,
+          "select": true
+        },
+        {
+          "name": "daily_report_check_step",
+          "udt_name": "bool",
+          "ordinal": 72,
+          "description": "When true a sent daily site report waits for a second person to check it before validation. Default false: reports go from send to validation as before. Written only through set_daily_report_steps.",
+          "select": true
+        },
+        {
+          "name": "daily_report_enter_roles",
+          "udt_name": "_text",
+          "ordinal": 73,
+          "description": "Built-in job role keys whose active holders may enter daily site reports, besides the people who could before (default empty). Written only through set_daily_report_steps.",
+          "select": true
+        },
+        {
+          "name": "daily_report_check_roles",
+          "udt_name": "_text",
+          "ordinal": 74,
+          "description": "Built-in job role keys whose active holders, and Admin, may check daily site reports. A non-empty list replaces the Engineer level and the project's own Project Manager. Written only through set_daily_report_steps.",
+          "select": true
+        },
+        {
+          "name": "dsr_checker_sees_revenue",
+          "udt_name": "bool",
+          "ordinal": 75,
+          "description": "When true a checker sees the rates and revenue of the reports they check (REQ-27). Default false. Written only through set_daily_report_steps.",
           "select": true
         }
       ]
@@ -41008,6 +41303,52 @@
     },
     {
       "schema": "public",
+      "name": "work_order_types",
+      "kind": "r",
+      "description": null,
+      "primaryKey": [
+        "id"
+      ],
+      "columns": [
+        {
+          "name": "id",
+          "udt_name": "uuid",
+          "ordinal": 1,
+          "description": null,
+          "select": true
+        },
+        {
+          "name": "org_id",
+          "udt_name": "uuid",
+          "ordinal": 2,
+          "description": null,
+          "select": true
+        },
+        {
+          "name": "label",
+          "udt_name": "text",
+          "ordinal": 3,
+          "description": null,
+          "select": true
+        },
+        {
+          "name": "archived_at",
+          "udt_name": "timestamptz",
+          "ordinal": 4,
+          "description": null,
+          "select": true
+        },
+        {
+          "name": "created_at",
+          "udt_name": "timestamptz",
+          "ordinal": 5,
+          "description": null,
+          "select": true
+        }
+      ]
+    },
+    {
+      "schema": "public",
       "name": "work_order_uninvoiced_acceptance",
       "kind": "v",
       "description": "#1640 FR-WOMS-020: per Issued/Closed work order with something not yet submitted-invoiced, the earliest confirmed BAST dated after its latest submitted (non-down-payment) invoice, and the org-local days since it. Derived, never stored.",
@@ -41364,6 +41705,20 @@
           "name": "cancel_reason",
           "udt_name": "text",
           "ordinal": 44,
+          "description": null,
+          "select": true
+        },
+        {
+          "name": "short_name",
+          "udt_name": "text",
+          "ordinal": 45,
+          "description": null,
+          "select": true
+        },
+        {
+          "name": "work_order_type_id",
+          "udt_name": "uuid",
+          "ordinal": 46,
           "description": null,
           "select": true
         }
@@ -44660,6 +45015,27 @@
     },
     {
       "schema": "public",
+      "name": "check_dsr_foreman_same_org",
+      "arguments": "",
+      "argumentNames": null,
+      "execute": false
+    },
+    {
+      "schema": "public",
+      "name": "check_dsr_line_reported_kept",
+      "arguments": "",
+      "argumentNames": null,
+      "execute": false
+    },
+    {
+      "schema": "public",
+      "name": "check_dsr_report_people",
+      "arguments": "",
+      "argumentNames": null,
+      "execute": false
+    },
+    {
+      "schema": "public",
       "name": "check_expense_claim_advance_link",
       "arguments": "",
       "argumentNames": null,
@@ -44867,6 +45243,13 @@
       "arguments": "",
       "argumentNames": null,
       "execute": true
+    },
+    {
+      "schema": "public",
+      "name": "check_work_order_type_live",
+      "arguments": "",
+      "argumentNames": null,
+      "execute": false
     },
     {
       "schema": "public",
@@ -45806,6 +46189,7 @@
       "argumentNames": [
         "p_crew_id",
         "draft",
+        "waiting_check",
         "submitted",
         "returned",
         "validated"
@@ -46564,6 +46948,24 @@
     },
     {
       "schema": "public",
+      "name": "daily_sales_page",
+      "arguments": "p jsonb",
+      "argumentNames": [
+        "p"
+      ],
+      "execute": true
+    },
+    {
+      "schema": "public",
+      "name": "daily_sales_totals",
+      "arguments": "p jsonb",
+      "argumentNames": [
+        "p"
+      ],
+      "execute": true
+    },
+    {
+      "schema": "public",
       "name": "deactivate_external_binding",
       "arguments": "p_org_id uuid, p_external_tier text, p_actor_id uuid",
       "argumentNames": [
@@ -46774,6 +47176,16 @@
     },
     {
       "schema": "public",
+      "name": "dsr_assert_may_check",
+      "arguments": "r daily_site_reports, p_uid uuid",
+      "argumentNames": [
+        "r",
+        "p_uid"
+      ],
+      "execute": false
+    },
+    {
+      "schema": "public",
       "name": "dsr_check_consumable_item",
       "arguments": "p_report daily_site_reports, p_line jsonb, p_position integer, OUT o_item uuid, OUT o_unit text",
       "argumentNames": [
@@ -46841,6 +47253,18 @@
     },
     {
       "schema": "public",
+      "name": "dsr_check_line_extra",
+      "arguments": "p_cols jsonb, p_stored jsonb, p_sent jsonb, p_position integer",
+      "argumentNames": [
+        "p_cols",
+        "p_stored",
+        "p_sent",
+        "p_position"
+      ],
+      "execute": false
+    },
+    {
+      "schema": "public",
       "name": "dsr_check_line_quantity",
       "arguments": "p_label text, p_line jsonb, p_position integer",
       "argumentNames": [
@@ -46852,12 +47276,44 @@
     },
     {
       "schema": "public",
+      "name": "dsr_check_line_text",
+      "arguments": "p_line jsonb, p_key text, p_max integer, p_position integer",
+      "argumentNames": [
+        "p_line",
+        "p_key",
+        "p_max",
+        "p_position"
+      ],
+      "execute": false
+    },
+    {
+      "schema": "public",
+      "name": "dsr_check_possible",
+      "arguments": "p_org uuid",
+      "argumentNames": [
+        "p_org"
+      ],
+      "execute": false
+    },
+    {
+      "schema": "public",
       "name": "dsr_check_progress_crew",
       "arguments": "p_report daily_site_reports, p_line jsonb, p_position integer",
       "argumentNames": [
         "p_report",
         "p_line",
         "p_position"
+      ],
+      "execute": false
+    },
+    {
+      "schema": "public",
+      "name": "dsr_check_progress_description",
+      "arguments": "p_line jsonb, p_position integer, p_has_item boolean",
+      "argumentNames": [
+        "p_line",
+        "p_position",
+        "p_has_item"
       ],
       "execute": false
     },
@@ -46887,6 +47343,15 @@
     },
     {
       "schema": "public",
+      "name": "dsr_check_step_on",
+      "arguments": "p_org uuid",
+      "argumentNames": [
+        "p_org"
+      ],
+      "execute": false
+    },
+    {
+      "schema": "public",
       "name": "dsr_correct",
       "arguments": "p_report uuid, p_reason text",
       "argumentNames": [
@@ -46907,6 +47372,28 @@
     },
     {
       "schema": "public",
+      "name": "dsr_item_label",
+      "arguments": "p_item uuid",
+      "argumentNames": [
+        "p_item"
+      ],
+      "execute": false
+    },
+    {
+      "schema": "public",
+      "name": "dsr_item_stages",
+      "arguments": "p_work_order uuid, p_work_date date",
+      "argumentNames": [
+        "p_work_order",
+        "p_work_date",
+        "work_order_line_id",
+        "stage",
+        "position"
+      ],
+      "execute": true
+    },
+    {
+      "schema": "public",
       "name": "dsr_line_amount",
       "arguments": "p_quantity numeric, p_rate numeric",
       "argumentNames": [
@@ -46914,6 +47401,13 @@
         "p_rate"
       ],
       "execute": true
+    },
+    {
+      "schema": "public",
+      "name": "dsr_line_columns_guard",
+      "arguments": "",
+      "argumentNames": null,
+      "execute": false
     },
     {
       "schema": "public",
@@ -46945,7 +47439,36 @@
     },
     {
       "schema": "public",
+      "name": "dsr_mark_checked",
+      "arguments": "p_report uuid, p_expected_revision timestamp with time zone, p_reason text DEFAULT NULL::text",
+      "argumentNames": [
+        "p_report",
+        "p_expected_revision",
+        "p_reason"
+      ],
+      "execute": true
+    },
+    {
+      "schema": "public",
+      "name": "dsr_may_check",
+      "arguments": "p_project uuid",
+      "argumentNames": [
+        "p_project"
+      ],
+      "execute": false
+    },
+    {
+      "schema": "public",
       "name": "dsr_may_enter",
+      "arguments": "p_project uuid",
+      "argumentNames": [
+        "p_project"
+      ],
+      "execute": true
+    },
+    {
+      "schema": "public",
+      "name": "dsr_may_see_daily_revenue",
       "arguments": "p_project uuid",
       "argumentNames": [
         "p_project"
@@ -47025,6 +47548,19 @@
     },
     {
       "schema": "public",
+      "name": "dsr_record_line_change",
+      "arguments": "p_line uuid, p_field text, p_party text, p_old jsonb, p_new jsonb",
+      "argumentNames": [
+        "p_line",
+        "p_field",
+        "p_party",
+        "p_old",
+        "p_new"
+      ],
+      "execute": false
+    },
+    {
+      "schema": "public",
       "name": "dsr_remove_paper_form_photo",
       "arguments": "p_photo uuid",
       "argumentNames": [
@@ -47041,6 +47577,15 @@
         "p"
       ],
       "execute": false
+    },
+    {
+      "schema": "public",
+      "name": "dsr_report_foreman_profile",
+      "arguments": "p_report uuid",
+      "argumentNames": [
+        "p_report"
+      ],
+      "execute": true
     },
     {
       "schema": "public",
@@ -47090,6 +47635,60 @@
         "p_report"
       ],
       "execute": false
+    },
+    {
+      "schema": "public",
+      "name": "dsr_sales_date",
+      "arguments": "p jsonb, k text",
+      "argumentNames": [
+        "p",
+        "k"
+      ],
+      "execute": false
+    },
+    {
+      "schema": "public",
+      "name": "dsr_sales_filter",
+      "arguments": "p jsonb, p_page boolean",
+      "argumentNames": [
+        "p",
+        "p_page",
+        "f_from",
+        "f_to",
+        "f_projects",
+        "f_work_order",
+        "f_foreman",
+        "f_crew",
+        "f_status",
+        "f_no_rate",
+        "f_money_only",
+        "f_cdate",
+        "f_creport",
+        "f_cpos",
+        "f_limit"
+      ],
+      "execute": false
+    },
+    {
+      "schema": "public",
+      "name": "dsr_sales_uuid",
+      "arguments": "p jsonb, k text",
+      "argumentNames": [
+        "p",
+        "k"
+      ],
+      "execute": false
+    },
+    {
+      "schema": "public",
+      "name": "dsr_save_check",
+      "arguments": "p_report uuid, p_expected_revision timestamp with time zone, p_lines jsonb",
+      "argumentNames": [
+        "p_report",
+        "p_expected_revision",
+        "p_lines"
+      ],
+      "execute": true
     },
     {
       "schema": "public",
@@ -48440,6 +49039,13 @@
     },
     {
       "schema": "public",
+      "name": "get_daily_report_steps",
+      "arguments": "",
+      "argumentNames": null,
+      "execute": true
+    },
+    {
+      "schema": "public",
       "name": "get_dsr_validation_route",
       "arguments": "p_report_id uuid",
       "argumentNames": [
@@ -49621,6 +50227,13 @@
     {
       "schema": "public",
       "name": "guard_crew_tool_task",
+      "arguments": "",
+      "argumentNames": null,
+      "execute": false
+    },
+    {
+      "schema": "public",
+      "name": "guard_daily_report_step_roles",
       "arguments": "",
       "argumentNames": null,
       "execute": false
@@ -60136,6 +60749,18 @@
     },
     {
       "schema": "public",
+      "name": "set_daily_report_steps",
+      "arguments": "p_check_step boolean, p_enter_roles text[], p_check_roles text[], p_checker_sees_revenue boolean",
+      "argumentNames": [
+        "p_check_step",
+        "p_enter_roles",
+        "p_check_roles",
+        "p_checker_sees_revenue"
+      ],
+      "execute": true
+    },
+    {
+      "schema": "public",
       "name": "set_daily_report_validate_roles",
       "arguments": "p_roles text[]",
       "argumentNames": [
@@ -61089,6 +61714,19 @@
       "argumentNames": [
         "p_step",
         "p_enabled"
+      ],
+      "execute": true
+    },
+    {
+      "schema": "public",
+      "name": "set_work_order_type_short_name",
+      "arguments": "p_work_order uuid, p_type uuid DEFAULT NULL::uuid, p_short_name text DEFAULT NULL::text, p_set_type boolean DEFAULT true, p_set_short_name boolean DEFAULT true",
+      "argumentNames": [
+        "p_work_order",
+        "p_type",
+        "p_short_name",
+        "p_set_type",
+        "p_set_short_name"
       ],
       "execute": true
     },

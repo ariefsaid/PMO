@@ -161,8 +161,16 @@
       "reason": "internal"
     },
     {
+      "table": "dsr_line_changes",
+      "reason": "internal"
+    },
+    {
       "table": "dsr_idle_periods",
       "reason": "internal"
+    },
+    {
+      "table": "dsr_line_columns",
+      "reason": "config"
     },
     {
       "table": "dsr_photos",

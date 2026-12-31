@@ -85,6 +85,8 @@ test('JOB-PC6 planner sections receive the progress recorded by a field administ
     await page.getByRole('menuitem', { name: 'Save draft' }).click();
     await expect(visibleToast(page, 'Draft saved')).toBeVisible();
     await page.reload();
+    // A saved line is a row: Change opens its fields (approved line rows).
+    await page.getByRole('button', { name: 'Change' }).first().click();
     await expect(contractItem).toHaveText(contractItemLabel);
     const savedProgress = await db.from('dsr_progress_lines').select('work_order_line_id').eq('report_id', reportId).single();
     if (savedProgress.error) throw savedProgress.error;

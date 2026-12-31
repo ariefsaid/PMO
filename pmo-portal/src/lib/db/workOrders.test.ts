@@ -134,6 +134,15 @@ describe('reads', () => {
     expect(select).toContain('material_installed_usage_alerts(count)');
   });
 
+  it('#3952 the record read carries the type name in the same request', async () => {
+    h.result.value = { data: { id: 'wo-1', status: 'Issued', short_name: 'Jetty', work_order_type: { label: 'Fabrication' }, project: null, tasks: [], incident_reports: [], material_installed_usage_alerts: [] }, error: null };
+    await expect(getWorkOrder('wo-1')).resolves.toMatchObject({ short_name: 'Jetty', type_label: 'Fabrication' });
+    expect(h.calls.from.filter((table) => table === 'work_orders')).toHaveLength(1);
+    expect(h.calls.selectArgs.at(-1) as string).toContain('work_order_type:work_order_types!work_orders_type_same_org(label)');
+    h.result.value = { data: { id: 'wo-2', status: 'Issued', work_order_type: null, project: null, tasks: [], incident_reports: [], material_installed_usage_alerts: [] }, error: null };
+    await expect(getWorkOrder('wo-2')).resolves.toMatchObject({ type_label: null });
+  });
+
   it('#3249 the three counts count exactly what the page lists: open tasks, the order’s incidents, open material alerts', async () => {
     h.result.value = { data: { id: 'wo-1', status: 'Issued', project: null, tasks: [], incident_reports: [], material_installed_usage_alerts: [] }, error: null };
     await expect(getWorkOrder('wo-1')).resolves.toMatchObject({ project: null, counts: { openTasks: 0, openIssues: 0, materialAlerts: 0 } });

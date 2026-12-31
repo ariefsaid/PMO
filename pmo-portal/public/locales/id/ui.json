@@ -17,6 +17,7 @@
     "journal": "jurnal",
     "line": "baris",
     "purchaseOrder": "pesanan pembelian",
+    "type": "jenis",
     "workItem": "item pekerjaan",
     "workOrder": "SPK"
   },
@@ -76,7 +77,9 @@
       "resizeColumn": "Ubah lebar kolom {{column}}",
       "scrollLeft": "Gulir kolom ke kiri",
       "scrollRight": "Gulir kolom ke kanan"
-    }
+    },
+    "columnsCount": "{{shown}} dari {{total}} kolom",
+    "defaultColumns": "Bawaan"
   },
   "listPage": {
     "showingWindowMore": "Menampilkan {{from}} sampai {{to}} · {{count}} dimuat, masih ada lainnya",

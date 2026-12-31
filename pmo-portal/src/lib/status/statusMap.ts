@@ -65,8 +65,10 @@ export const STATUS_MAP = {
   },
   siteReport: {
     draft: e('neutral', (t) => t('status:siteReport.draft', 'Draft')),
+    waiting_check: e('waiting', (t) => t('status:siteReport.waiting_check', 'Waiting for check')),
     submitted: e('waiting', (t) => t('status:siteReport.submitted', 'Waiting to validate')),
-    returned: e('waiting', (t) => t('status:siteReport.returned', 'Returned')),
+    // The author holds a returned report: grey, as in the approved picture. Amber is for work that waits for somebody else.
+    returned: e('neutral', (t) => t('status:siteReport.returned', 'Returned')),
     validated: e('done', (t) => t('status:siteReport.validated', 'Validated')),
   },
   expense: {

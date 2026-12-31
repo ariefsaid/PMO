@@ -11,9 +11,14 @@ import { ListFilterChips, type ListFilterDef, type ListFilterValues } from '@/pa
 import { AuthContext } from '@/src/auth/AuthContext';
 import { useDailySiteReports } from '@/src/hooks/useDailySiteReports';
 import type { DsrReportListRow } from '@/src/lib/db/dailySiteReports';
-import { formatDay } from '@/src/lib/format';
+import { formatDay, formatWeekdayLongDayMonth } from '@/src/lib/format';
 
 import { useColumnVisibility, type Column } from '@/src/components/templates/table';
+/** "Wednesday, 30 Dec" for a work date; a value that is not a day stays as it is. */
+const dayHeading = (iso: string): string => {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso);
+  return m ? formatWeekdayLongDayMonth(new Date(+m[1], +m[2] - 1, +m[3])) : iso;
+};
 /** The block keeps the columns chooser per person; a page rendered outside a session has no per-person key. */
 const useColumnViewerId = (): string | undefined => React.useContext(AuthContext)?.currentUser?.id;
 
@@ -32,7 +37,7 @@ export const SiteReportsSection: React.FC<{ workOrderId: string }> = ({ workOrde
   const settled = !list.isPending && !list.isError;
   const [search, setSearch] = useState('');
   const [filters, setFilters] = useState<ListFilterValues>({});
-  const [group, setGroup] = useState<'none' | 'status'>('none');
+  const [group, setGroup] = useState<'none' | 'status' | 'day'>('day');
 
   const statuses = useMemo(() => [...new Set(rows.map((r) => r.status).filter(Boolean))].sort(), [rows]);
 
@@ -40,33 +45,63 @@ export const SiteReportsSection: React.FC<{ workOrderId: string }> = ({ workOrde
     key: 'status',
     label: t('woSection.filter.status', 'Filter by status'),
     kind: 'select' as const,
-    options: statuses.map((value) => ({ value, label: value })),
+    options: statuses.map((value) => ({ value, label: t(`status:siteReport.${value}`, value) })),
   }]), [statuses, t]);
 
   const who = useCallback((r: DsrReportListRow) => r.crew_name
     ? t('list.crewLabel', { defaultValue: 'Crew {{name}}', name: r.crew_name })
     : r.person_name ? t('list.personLabel', { defaultValue: 'Person {{name}}', name: r.person_name }) : '—', [t]);
 
+  /** Hours as the day group shows them: the minutes of the rows the list already read, no read for each day. */
+  const hm = useCallback((m: number) => t('woSection.hm', { defaultValue: '{{h}}h {{m}}m', h: Math.floor(m / 60), m: String(m % 60).padStart(2, '0') }), [t]);
+  const dayCounts = useMemo(() => {
+    const counts = new Map<string, number>();
+    for (const r of rows) counts.set(r.work_date, (counts.get(r.work_date) ?? 0) + 1);
+    return counts;
+  }, [rows]);
+
   const columns: Column<DsrReportListRow>[] = useMemo(() => [
     {
       key: 'work_date',
       header: t('woSection.col.date', 'Date'),
       kind: 'date',
-      cell: (r) => <span className="tabular-nums text-foreground">{formatDay(r.work_date)}</span>,
+      // Each row repeats the day group, so the column is not shown while the list is grouped by day. It stays in the exported file.
+      exportOnly: group === 'day',
+      cell: (r) => group === 'day' ? null : <span className="tabular-nums text-foreground">{formatDay(r.work_date)}</span>,
       exportValue: (r) => r.work_date,
+    },
+    {
+      key: 'foreman_name',
+      header: t('woSection.col.foreman', 'Foreman'),
+      cell: (r) => (
+        <span className="flex min-w-0 flex-col">
+          <span className="truncate text-foreground" data-testid="wo-report-foreman">{r.foreman_name ?? '—'}</span>
+          {r.author_name && <span className="truncate text-muted-foreground" data-testid="wo-report-typed-by">{t('woSection.typedBy', { defaultValue: 'Typed by {{name}}', name: r.author_name })}</span>}
+        </span>
+      ),
+      exportValue: (r) => r.foreman_name ?? '',
     },
     {
       key: 'who',
       header: t('woSection.col.who', 'Crew or person'),
+      // Shown only when a listed report has a crew or a person; it stays in the exported file.
+      exportOnly: !rows.some((r) => r.crew_name || r.person_name),
       cell: (r) => <span className="min-w-0 truncate text-foreground">{who(r)}</span>,
       exportValue: (r) => r.crew_name ?? r.person_name ?? '',
     },
     {
+      key: 'total_minutes',
+      header: t('woSection.col.hours', 'Hours'),
+      cell: (r) => <span className="tabular-nums text-foreground">{r.total_minutes == null ? '—' : hm(r.total_minutes)}</span>,
+      exportValue: (r) => r.total_minutes ?? '',
+    },
+    // The picture moves the typist under the foreman; the data stays in the exported file as its own column.
+    {
       key: 'author_name',
       header: t('woSection.col.author', 'Author'),
-      cell: (r) => <span className="truncate text-muted-foreground">{r.author_name ?? '—'}</span>,
+      exportOnly: true,
+      cell: () => null,
       exportValue: (r) => r.author_name ?? '',
-      colClassName: 'hidden sm:table-cell',
     },
     {
       key: 'status',
@@ -74,14 +109,14 @@ export const SiteReportsSection: React.FC<{ workOrderId: string }> = ({ workOrde
       cell: (r) => <StatusPill record="siteReport" state={r.status} />,
       exportValue: (r) => r.status,
     },
-  ], [t, who]);
+  ], [t, who, hm, group, rows]);
 
   const filtered = useMemo(() => {
     const query = search.trim().toLocaleLowerCase();
     return rows.filter((r) => {
       if (filters.status && r.status !== filters.status) return false;
       if (!query) return true;
-      return [r.crew_name, r.person_name, r.author_name, formatDay(r.work_date)]
+      return [r.foreman_name, r.crew_name, r.person_name, r.author_name, formatDay(r.work_date)]
         .some((value) => value?.toLocaleLowerCase().includes(query));
     });
   }, [filters, rows, search]);
@@ -114,6 +149,7 @@ export const SiteReportsSection: React.FC<{ workOrderId: string }> = ({ workOrde
         onChange: (next) => setGroup(next as typeof group),
         options: [
           { value: 'none', label: t('woSection.group.none', 'Group: None') },
+          { value: 'day', label: t('woSection.group.day', 'Group: Day') },
           { value: 'status', label: t('woSection.group.status', 'Group: Status') },
         ],
       }}
@@ -140,7 +176,15 @@ export const SiteReportsSection: React.FC<{ workOrderId: string }> = ({ workOrde
           rowLabel={(r) => t('woSection.openRow', 'Open the report of {{day}}', { day: formatDay(r.work_date) })}
           onActivate={(r) => navigate(`/site-reports/${r.id}`)}
           hiddenColumns={columnVisibility.hiddenColumns}
-          groupBy={group === 'none' ? undefined : (r) => r.status}
+          groupBy={group === 'none' ? undefined : group === 'day' ? (r) => r.work_date : (r) => t(`status:siteReport.${r.status}`, r.status)}
+          groupLabel={group === 'day' ? (key) => <>{dayHeading(key)}<span className="ml-2 font-normal text-muted-foreground">{t('woSection.dayReports', { defaultValue_one: '{{count}} report', defaultValue_other: '{{count}} reports', count: dayCounts.get(key) ?? 0 })}</span></> : undefined}
+          groupHeader={group === 'day' ? (_label, dayRows) => {
+            const hasHours = dayRows.some((r) => r.total_minutes != null);
+            const worked = dayRows.reduce((sum, r) => sum + (r.total_minutes ?? 0), 0);
+            const idle = dayRows.reduce((sum, r) => sum + (r.idle_minutes ?? 0), 0);
+            const parts = [hasHours ? t('woSection.dayTotal', { defaultValue: 'Total time {{worked}}', worked: hm(worked) }) : null, idle > 0 ? t('woSection.dayIdle', { defaultValue: 'idle {{idle}} min', idle }) : null].filter(Boolean);
+            return parts.length > 0 ? <span className="tabular-nums">{parts.join(' · ')}</span> : null;
+          } : undefined}
           tableId="wo-site-reports"
           state={filtered.length === 0 ? 'empty' : undefined}
           emptyTitle={t('woSection.noMatchTitle', 'No site reports match these filters.')}

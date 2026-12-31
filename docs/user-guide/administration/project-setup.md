@@ -53,6 +53,8 @@ its own **Save** button.
 3. These become the grouping choices on work orders. **Archive** an entry to retire it; the work
    orders already using it keep it.
 
+4. Under **Work order types**, add the types a work order can have (for example Fabrication). Choose **Add**, then **Save changes**. An archived type stays on the work orders that hold it and is not offered on new ones.
+
 ### Issues
 
 1. Under **Issues**, find **Issue types**.
@@ -157,6 +159,8 @@ menyimpannya. Hanya **Tahapan penjualan dan proyek** yang punya tombol **Simpan*
    pilih **Simpan perubahan** di bagian bawah halaman.
 3. Keduanya menjadi pilihan pengelompokan pada perintah kerja. **Arsipkan** entri untuk
    menghentikannya; perintah kerja yang sudah memakainya tetap memilikinya.
+
+4. Di **Jenis perintah kerja**, tambahkan jenis yang dapat dimiliki perintah kerja (misalnya Fabrikasi). Pilih **Tambah**, lalu **Simpan perubahan**. Jenis yang diarsipkan tetap ada pada perintah kerja yang memilikinya dan tidak ditawarkan pada yang baru.
 
 ### Masalah
 

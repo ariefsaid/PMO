@@ -48,10 +48,17 @@ describe('site report form', () => {
     expect(input).toEqual({
       id: 'r1', workOrderId: 'w1', workDate: '2026-03-10', startTime: '07:00', endTime: '17:30', weatherId: 'wx1',
       weatherNote: 'Rain after lunch', note: null, crewId: null, personId: null, areaId: null,
-      progress: [{ workOrderLineId: 'l1', subStage: null, quantity: '10' }, { workOrderLineId: 'l2', subStage: 'Weld', quantity: '0.125' }],
+      progress: [{ id: 'p1', workOrderLineId: 'l1', subStage: null, quantity: '10', description: null }, { id: 'p2', workOrderLineId: 'l2', subStage: 'Weld', quantity: '0.125', description: null }],
       idle: [{ minutes: 45, reasonId: 'ir1' }],
       consumables: [{ stockItemId: 's1', quantity: '3.5' }],
     });
+  });
+
+  it('F2 a report with a foreman sends the foreman back, clearing the picker sends null, and a form from before sends nothing', () => {
+    const named = siteReportFormFromDetail({ ...detail, report: { ...detail.report, foreman_person_id: 'f1' } });
+    expect(siteReportDraftInput(named, { id: 'r1', workOrderId: 'w1', workDate: '2026-03-10' }).foremanPersonId).toBe('f1');
+    expect(siteReportDraftInput({ ...named, foremanPersonId: '' }, { id: 'r1', workOrderId: 'w1', workDate: '2026-03-10' }).foremanPersonId).toBeNull();
+    expect('foremanPersonId' in siteReportDraftInput(siteReportFormFromDetail(detail), { id: 'r1', workOrderId: 'w1', workDate: '2026-03-10' })).toBe(false);
   });
 
   it('flags a missing item, a non-positive quantity, out-of-range minutes and an unknown reason', () => {
@@ -90,6 +97,13 @@ describe('comparing a typed form with the saved report (#3570)', () => {
     const typed = { ...saved, weatherNote: '  Rain after lunch ', progress: saved.progress.map((p) => ({ ...p, quantity: ` ${p.quantity} ` })) };
     expect(sameSiteReportContent(typed, saved)).toBe(true);
     expect(siteReportDiff(typed, saved)).toEqual([]);
+  });
+  it('does not call a saved new line a different line because it had no id yet', () => {
+    const typed = { ...saved, progress: saved.progress.map((p, n) => (n === 0 ? { ...p, id: undefined } : p)) };
+    expect(sameSiteReportContent(typed, saved)).toBe(true);
+    expect(siteReportDiff(typed, saved)).toEqual([]);
+    const swapped = { ...saved, progress: saved.progress.map((p, n) => (n === 1 ? { ...p, id: 'another-line' } : p)) };
+    expect(sameSiteReportContent(swapped, saved)).toBe(false);
   });
   it('names each part that differs, in screen order', () => {
     const other = { ...saved, note: 'changed', endTime: '16:00', progress: [{ ...saved.progress[0], quantity: '11' }, saved.progress[1]] };

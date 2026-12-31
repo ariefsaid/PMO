@@ -9,28 +9,46 @@ const h = vi.hoisted(() => ({
   crewRead: {} as { data?: unknown[]; isPending?: boolean; isError?: boolean },
   people: [{ id: 'p1', name: 'Sari', code: 'P-1' }] as unknown[],
   lists: { areas: [] as unknown[], liveAreas: [] as unknown[] },
-  crewReads: [] as boolean[], peopleReads: 0,
+  crewReads: [] as boolean[], peopleReads: 0, foremanReads: 0,
 }));
 vi.mock('@/src/auth/useAuth', () => ({ useAuth: () => ({ currentUser: { id: 'u1', org_id: 'o1' } }) }));
 vi.mock('@/src/hooks/useCrews', () => ({ useCrews: (enabled: boolean) => { h.crewReads.push(enabled); return { data: h.crews, ...h.crewRead }; } }));
 vi.mock('@/src/hooks/useWorkOrderLists', () => ({ useWorkOrderLists: () => h.lists }));
-vi.mock('@/src/lib/repositories', () => ({ repositories: { dailySiteReport: { listLinkPeople: async () => { h.peopleReads += 1; return h.people; } } } }));
+vi.mock('@/src/lib/repositories', () => ({ repositories: { dailySiteReport: {
+  listLinkPeople: async () => { h.peopleReads += 1; return h.people; },
+  listForemanChoices: async () => { h.foremanReads += 1; return (h.people as Array<{ id: string; name: string }>).map((p) => ({ id: p.id, name: p.name })); },
+} } }));
 
 import { SiteReportWho } from './SiteReportWho';
 
-afterEach(() => { h.crewRead = {}; h.crewReads = []; h.peopleReads = 0; });
+afterEach(() => { h.crewRead = {}; h.crewReads = []; h.peopleReads = 0; h.foremanReads = 0; });
 
 const pickFrom = async (user: ReturnType<typeof userEvent.setup>, field: RegExp, option: RegExp) => {
   await user.click(screen.getByRole('combobox', { name: field }));
   await user.click(await screen.findByRole('option', { name: option }));
 };
 
-const renderIt = (form: { crewId: string; personId: string; areaId: string }, editable = true, onChange = vi.fn()) => {
+const renderIt = (form: { crewId: string; personId: string; areaId: string; foremanPersonId?: string }, editable = true, onChange = vi.fn()) => {
   render(<QueryClientProvider client={new QueryClient()}><SiteReportWho form={form} editable={editable} onChange={onChange} /></QueryClientProvider>);
   return onChange;
 };
 
 describe('SiteReportWho', () => {
+  it('F2 the foreman is read from the directory only when the picker opens, then changed through the form', async () => {
+    const onChange = renderIt({ crewId: '', personId: '', areaId: '' });
+    expect(h.foremanReads).toBe(0);
+    const user = userEvent.setup();
+    await pickFrom(user, /Foreman/, /Sari/);
+    expect(h.foremanReads).toBe(1);
+    expect(onChange).toHaveBeenCalledWith({ foremanPersonId: 'p1' });
+  });
+
+  it('F2 a read-only report shows its foreman, and one without a foreman shows nothing', async () => {
+    renderIt({ crewId: '', personId: '', areaId: '', foremanPersonId: 'p1' }, false);
+    await waitFor(() => expect(screen.getByRole('combobox', { name: /Foreman/ })).toHaveTextContent('Sari'));
+    expect(screen.getByRole('combobox', { name: /Foreman/ })).toBeDisabled();
+  });
+
   it('reads no crews or people until a picker opens, then reads the one that opened (#3757)', async () => {
     renderIt({ crewId: '', personId: '', areaId: '' });
     expect(h.crewReads.every((enabled) => enabled === false)).toBe(true);

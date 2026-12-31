@@ -10236,5 +10236,716 @@
     }
    }
   ]
+ },
+ "exec-daily-sales": {
+  "email": "lf-executive-1@perf.test",
+  "route": "/daily-sales",
+  "calls": [
+   {
+    "method": "GET",
+    "path": "/rest/v1/profiles?select=*&id=eq.{userId}",
+    "headers": {
+     "accept": "application/vnd.pgrst.object+json",
+     "accept-profile": "public"
+    }
+   },
+   {
+    "method": "GET",
+    "path": "/rest/v1/procurements?select=*%2Cproject%3Aprojects%28name%2Cshort_name%2Ccode%29%2Cvendor%3Acompanies%28name%29%2Crequested_by%3Aprofiles%21procurements_requested_by_id_fkey%28full_name%29%2Copen_commitment%3Aprocurement_open_commitment&order=id.asc&limit=1000&status=eq.Requested",
+    "headers": {
+     "accept-profile": "public"
+    }
+   },
+   {
+    "method": "GET",
+    "path": "/rest/v1/timesheets?select=*%2Cowner%3Aprofiles%21timesheets_user_id_fkey%21inner%28full_name%2Cmanager_id%29%2Centries%3Atimesheet_entries%28*%2Cproject%3Aprojects%28name%2Cshort_name%2Ccode%29%29&status=eq.Submitted&user_id=neq.{userId}&order=id.asc&owner.or=%28manager_id.eq.{userId}%2Cmanager_id.is.null%29&limit=1000",
+    "headers": {
+     "accept-profile": "public"
+    }
+   },
+   {
+    "method": "GET",
+    "path": "/rest/v1/expense_claims?select=*%2Crejecter%3Aprofiles%21expense_claims_rejected_by_fkey%28full_name%29%2Cclaimant%3Aprofiles%21expense_claims_claimant_id_fkey%28full_name%29%2Cproject%3Aprojects%28name%2Cshort_name%29%2Cfloat%3Aimprest_floats%28currency%2Ccustodian_id%29&status=eq.Submitted&order=created_at.desc%2Cid.desc&offset=0&limit=201",
+    "headers": {
+     "accept-profile": "public"
+    }
+   },
+   {
+    "method": "GET",
+    "path": "/rest/v1/external_domain_ownership?select=id%2Corg_id%2Cexternal_tier%2Cdomain&order=external_tier.asc",
+    "headers": {
+     "accept-profile": "public"
+    }
+   },
+   {
+    "method": "POST",
+    "path": "/rest/v1/rpc/mrq_waiting_for_me",
+    "headers": {
+     "content-profile": "public",
+     "content-type": "application/json"
+    },
+    "body": "{}"
+   },
+   {
+    "method": "GET",
+    "path": "/rest/v1/organizations?select=leave_requests_enabled%2Cleave_approver_role",
+    "headers": {
+     "accept-profile": "public"
+    }
+   },
+   {
+    "method": "GET",
+    "path": "/rest/v1/organizations?select=module_people_crews&limit=1",
+    "headers": {
+     "accept-profile": "public"
+    }
+   },
+   {
+    "method": "GET",
+    "path": "/rest/v1/imprest_plans?select=*%2Cfloat%3Aimprest_floats%28custodian_id%2Ccurrency%2Cproject%3Aprojects%28name%29%29&status=eq.Submitted&order=submitted_at.asc&limit=200",
+    "headers": {
+     "accept-profile": "public"
+    }
+   },
+   {
+    "method": "GET",
+    "path": "/rest/v1/imprest_replenishments?select=*%2Cfloat%3Aimprest_floats%28custodian_id%2Ccurrency%2Cproject%3Aprojects%28name%29%29&status=in.%28Requested%2CApproved%29&order=requested_at.asc&limit=200",
+    "headers": {
+     "accept-profile": "public"
+    }
+   },
+   {
+    "method": "POST",
+    "path": "/rest/v1/rpc/medical_releases_visible",
+    "headers": {
+     "content-profile": "public",
+     "content-type": "application/json"
+    },
+    "body": "{}"
+   },
+   {
+    "method": "POST",
+    "path": "/rest/v1/rpc/my_waiting_decisions?offset=0&limit=1000",
+    "headers": {
+     "content-profile": "public",
+     "content-type": "application/json"
+    },
+    "body": "{}"
+   },
+   {
+    "method": "GET",
+    "path": "/rest/v1/organizations?select=default_currency%2Cdefault_locale%2Cdefault_number_locale%2Cdefault_timezone&limit=1",
+    "headers": {
+     "accept-profile": "public"
+    }
+   },
+   {
+    "method": "POST",
+    "path": "/rest/v1/rpc/resolved_org_features",
+    "headers": {
+     "content-profile": "public",
+     "content-type": "application/json"
+    },
+    "body": "{}"
+   },
+   {
+    "method": "GET",
+    "path": "/rest/v1/user_views?select=id%2Cuser_id%2Cname%2Cdescription%2Cscope%2Ccreated_at%2Cupdated_at%2Carchived_at&archived_at=is.null&order=id.asc&limit=1000",
+    "headers": {
+     "accept-profile": "public"
+    }
+   },
+   {
+    "method": "POST",
+    "path": "/rest/v1/rpc/safety_records_enabled",
+    "headers": {
+     "content-profile": "public",
+     "content-type": "application/json"
+    },
+    "body": "{}"
+   },
+   {
+    "method": "POST",
+    "path": "/rest/v1/rpc/is_operator",
+    "headers": {
+     "content-profile": "public",
+     "content-type": "application/json"
+    },
+    "body": "{}"
+   },
+   {
+    "method": "POST",
+    "path": "/rest/v1/rpc/actor_may_order_purchases",
+    "headers": {
+     "content-profile": "public",
+     "content-type": "application/json"
+    },
+    "body": "{}"
+   },
+   {
+    "method": "HEAD",
+    "path": "/rest/v1/notifications?select=*&read_at=is.null",
+    "headers": {
+     "prefer": "count=exact",
+     "accept-profile": "public"
+    }
+   },
+   {
+    "method": "POST",
+    "path": "/rest/v1/rpc/get_hide_prices_enabled",
+    "headers": {
+     "content-profile": "public",
+     "content-type": "application/json"
+    },
+    "body": "{}"
+   },
+   {
+    "method": "GET",
+    "path": "/rest/v1/external_project_bindings?select=id%2Corg_id%2Cproject_id%2Cexternal_tier%2Cexternal_container_id%2Cconfig%2Clinked_by%2Clinked_at%2Cdisconnected_at&org_id=eq.{orgId}&disconnected_at=is.null&order=id.asc&offset=0&limit=1000",
+    "headers": {
+     "accept-profile": "public"
+    }
+   },
+   {
+    "method": "GET",
+    "path": "/rest/v1/org_terminology?select=term_key%2Clocale%2Csingular%2Cplural&limit=78",
+    "headers": {
+     "accept-profile": "public"
+    }
+   },
+   {
+    "method": "GET",
+    "path": "/rest/v1/org_role_names?select=role_key%2Clocale%2Cname&limit=100",
+    "headers": {
+     "accept-profile": "public"
+    }
+   },
+   {
+    "method": "POST",
+    "path": "/rest/v1/rpc/get_expense_claim_approval_routes",
+    "headers": {
+     "content-profile": "public",
+     "content-type": "application/json"
+    },
+    "body": "{\"p_ids\":[\"fe251100-0000-0000-0000-000000000001\",\"5eed0000-0000-0000-0000-000000000001\"]}"
+   },
+   {
+    "method": "POST",
+    "path": "/rest/v1/rpc/get_procurement_approval_routes",
+    "headers": {
+     "content-profile": "public",
+     "content-type": "application/json"
+    },
+    "body": "{\"p_ids\":[\"60000000-0000-0000-0000-000000000003\",\"61000000-0000-0000-0000-000000000008\",\"61000000-0000-0000-0000-000000000012\"]}"
+   },
+   {
+    "method": "POST",
+    "path": "/rest/v1/rpc/leave_requests_visible",
+    "headers": {
+     "content-profile": "public",
+     "content-type": "application/json"
+    },
+    "body": "{}"
+   },
+   {
+    "method": "POST",
+    "path": "/rest/v1/rpc/daily_sales_totals",
+    "headers": {
+     "content-profile": "public",
+     "content-type": "application/json"
+    },
+    "body": "{\"p\":{\"from\":\"{monthStart}\",\"to\":\"{monthEnd}\"}}"
+   },
+   {
+    "method": "POST",
+    "path": "/rest/v1/rpc/daily_sales_page",
+    "headers": {
+     "content-profile": "public",
+     "content-type": "application/json"
+    },
+    "body": "{\"p\":{\"from\":\"{monthStart}\",\"to\":\"{monthEnd}\",\"limit\":50}}"
+   }
+  ]
+ },
+ "pm-daily-sales": {
+  "email": "lf-project_manager-1@perf.test",
+  "route": "/daily-sales",
+  "calls": [
+   {
+    "method": "GET",
+    "path": "/rest/v1/profiles?select=*&id=eq.{userId}",
+    "headers": {
+     "accept": "application/vnd.pgrst.object+json",
+     "accept-profile": "public"
+    }
+   },
+   {
+    "method": "GET",
+    "path": "/rest/v1/procurements?select=*%2Cproject%3Aprojects%28name%2Cshort_name%2Ccode%29%2Cvendor%3Acompanies%28name%29%2Crequested_by%3Aprofiles%21procurements_requested_by_id_fkey%28full_name%29%2Copen_commitment%3Aprocurement_open_commitment&order=id.asc&limit=1000&status=eq.Requested",
+    "headers": {
+     "accept-profile": "public"
+    }
+   },
+   {
+    "method": "GET",
+    "path": "/rest/v1/timesheets?select=*%2Cowner%3Aprofiles%21timesheets_user_id_fkey%21inner%28full_name%2Cmanager_id%29%2Centries%3Atimesheet_entries%28*%2Cproject%3Aprojects%28name%2Cshort_name%2Ccode%29%29&status=eq.Submitted&user_id=neq.{userId}&order=id.asc&owner.manager_id=eq.{userId}&limit=1000",
+    "headers": {
+     "accept-profile": "public"
+    }
+   },
+   {
+    "method": "GET",
+    "path": "/rest/v1/expense_claims?select=*%2Crejecter%3Aprofiles%21expense_claims_rejected_by_fkey%28full_name%29%2Cclaimant%3Aprofiles%21expense_claims_claimant_id_fkey%28full_name%29%2Cproject%3Aprojects%28name%2Cshort_name%29%2Cfloat%3Aimprest_floats%28currency%2Ccustodian_id%29&status=eq.Submitted&order=created_at.desc%2Cid.desc&offset=0&limit=201",
+    "headers": {
+     "accept-profile": "public"
+    }
+   },
+   {
+    "method": "GET",
+    "path": "/rest/v1/external_domain_ownership?select=id%2Corg_id%2Cexternal_tier%2Cdomain&order=external_tier.asc",
+    "headers": {
+     "accept-profile": "public"
+    }
+   },
+   {
+    "method": "POST",
+    "path": "/rest/v1/rpc/mrq_waiting_for_me",
+    "headers": {
+     "content-profile": "public",
+     "content-type": "application/json"
+    },
+    "body": "{}"
+   },
+   {
+    "method": "GET",
+    "path": "/rest/v1/organizations?select=leave_requests_enabled%2Cleave_approver_role",
+    "headers": {
+     "accept-profile": "public"
+    }
+   },
+   {
+    "method": "GET",
+    "path": "/rest/v1/organizations?select=module_people_crews&limit=1",
+    "headers": {
+     "accept-profile": "public"
+    }
+   },
+   {
+    "method": "GET",
+    "path": "/rest/v1/imprest_plans?select=*%2Cfloat%3Aimprest_floats%28custodian_id%2Ccurrency%2Cproject%3Aprojects%28name%29%29&status=eq.Submitted&order=submitted_at.asc&limit=200",
+    "headers": {
+     "accept-profile": "public"
+    }
+   },
+   {
+    "method": "GET",
+    "path": "/rest/v1/imprest_replenishments?select=*%2Cfloat%3Aimprest_floats%28custodian_id%2Ccurrency%2Cproject%3Aprojects%28name%29%29&status=in.%28Requested%2CApproved%29&order=requested_at.asc&limit=200",
+    "headers": {
+     "accept-profile": "public"
+    }
+   },
+   {
+    "method": "POST",
+    "path": "/rest/v1/rpc/medical_releases_visible",
+    "headers": {
+     "content-profile": "public",
+     "content-type": "application/json"
+    },
+    "body": "{}"
+   },
+   {
+    "method": "POST",
+    "path": "/rest/v1/rpc/my_waiting_decisions?offset=0&limit=1000",
+    "headers": {
+     "content-profile": "public",
+     "content-type": "application/json"
+    },
+    "body": "{}"
+   },
+   {
+    "method": "POST",
+    "path": "/rest/v1/rpc/resolved_org_features",
+    "headers": {
+     "content-profile": "public",
+     "content-type": "application/json"
+    },
+    "body": "{}"
+   },
+   {
+    "method": "GET",
+    "path": "/rest/v1/user_views?select=id%2Cuser_id%2Cname%2Cdescription%2Cscope%2Ccreated_at%2Cupdated_at%2Carchived_at&archived_at=is.null&order=id.asc&limit=1000",
+    "headers": {
+     "accept-profile": "public"
+    }
+   },
+   {
+    "method": "POST",
+    "path": "/rest/v1/rpc/safety_records_enabled",
+    "headers": {
+     "content-profile": "public",
+     "content-type": "application/json"
+    },
+    "body": "{}"
+   },
+   {
+    "method": "POST",
+    "path": "/rest/v1/rpc/is_operator",
+    "headers": {
+     "content-profile": "public",
+     "content-type": "application/json"
+    },
+    "body": "{}"
+   },
+   {
+    "method": "POST",
+    "path": "/rest/v1/rpc/actor_may_order_purchases",
+    "headers": {
+     "content-profile": "public",
+     "content-type": "application/json"
+    },
+    "body": "{}"
+   },
+   {
+    "method": "HEAD",
+    "path": "/rest/v1/notifications?select=*&read_at=is.null",
+    "headers": {
+     "prefer": "count=exact",
+     "accept-profile": "public"
+    }
+   },
+   {
+    "method": "POST",
+    "path": "/rest/v1/rpc/get_hide_prices_enabled",
+    "headers": {
+     "content-profile": "public",
+     "content-type": "application/json"
+    },
+    "body": "{}"
+   },
+   {
+    "method": "GET",
+    "path": "/rest/v1/external_project_bindings?select=id%2Corg_id%2Cproject_id%2Cexternal_tier%2Cexternal_container_id%2Cconfig%2Clinked_by%2Clinked_at%2Cdisconnected_at&org_id=eq.{orgId}&disconnected_at=is.null&order=id.asc&offset=0&limit=1000",
+    "headers": {
+     "accept-profile": "public"
+    }
+   },
+   {
+    "method": "GET",
+    "path": "/rest/v1/organizations?select=default_currency%2Cdefault_locale%2Cdefault_number_locale%2Cdefault_timezone&limit=1",
+    "headers": {
+     "accept-profile": "public"
+    }
+   },
+   {
+    "method": "GET",
+    "path": "/rest/v1/org_terminology?select=term_key%2Clocale%2Csingular%2Cplural&limit=78",
+    "headers": {
+     "accept-profile": "public"
+    }
+   },
+   {
+    "method": "GET",
+    "path": "/rest/v1/org_role_names?select=role_key%2Clocale%2Cname&limit=100",
+    "headers": {
+     "accept-profile": "public"
+    }
+   },
+   {
+    "method": "GET",
+    "path": "/rest/v1/organizations?select=default_currency%2Cdefault_locale%2Cdefault_number_locale%2Cdefault_timezone&limit=1",
+    "headers": {
+     "accept-profile": "public"
+    }
+   },
+   {
+    "method": "POST",
+    "path": "/rest/v1/rpc/get_procurement_approval_routes",
+    "headers": {
+     "content-profile": "public",
+     "content-type": "application/json"
+    },
+    "body": "{\"p_ids\":[\"60000000-0000-0000-0000-000000000003\",\"61000000-0000-0000-0000-000000000008\",\"61000000-0000-0000-0000-000000000012\"]}"
+   },
+   {
+    "method": "POST",
+    "path": "/rest/v1/rpc/leave_requests_visible",
+    "headers": {
+     "content-profile": "public",
+     "content-type": "application/json"
+    },
+    "body": "{}"
+   },
+   {
+    "method": "POST",
+    "path": "/rest/v1/rpc/get_expense_claim_approval_routes",
+    "headers": {
+     "content-profile": "public",
+     "content-type": "application/json"
+    },
+    "body": "{\"p_ids\":[\"fe251100-0000-0000-0000-000000000001\",\"5eed0000-0000-0000-0000-000000000001\"]}"
+   },
+   {
+    "method": "POST",
+    "path": "/rest/v1/rpc/get_procurement_approval_routes",
+    "headers": {
+     "content-profile": "public",
+     "content-type": "application/json"
+    },
+    "body": "{\"p_ids\":[\"60000000-0000-0000-0000-000000000003\",\"61000000-0000-0000-0000-000000000008\",\"61000000-0000-0000-0000-000000000012\"]}"
+   },
+   {
+    "method": "POST",
+    "path": "/rest/v1/rpc/daily_sales_totals",
+    "headers": {
+     "content-profile": "public",
+     "content-type": "application/json"
+    },
+    "body": "{\"p\":{\"from\":\"{monthStart}\",\"to\":\"{monthEnd}\"}}"
+   },
+   {
+    "method": "POST",
+    "path": "/rest/v1/rpc/daily_sales_page",
+    "headers": {
+     "content-profile": "public",
+     "content-type": "application/json"
+    },
+    "body": "{\"p\":{\"from\":\"{monthStart}\",\"to\":\"{monthEnd}\",\"limit\":50}}"
+   }
+  ]
+ },
+ "site-daily-sales": {
+  "email": "lf-site_supervisor-1@perf.test",
+  "route": "/daily-sales",
+  "calls": [
+   {
+    "method": "GET",
+    "path": "/rest/v1/profiles?select=*&id=eq.{userId}",
+    "headers": {
+     "accept": "application/vnd.pgrst.object+json",
+     "accept-profile": "public"
+    }
+   },
+   {
+    "method": "GET",
+    "path": "/rest/v1/timesheets?select=*%2Cowner%3Aprofiles%21timesheets_user_id_fkey%21inner%28full_name%2Cmanager_id%29%2Centries%3Atimesheet_entries%28*%2Cproject%3Aprojects%28name%2Cshort_name%2Ccode%29%29&status=eq.Submitted&user_id=neq.{userId}&order=id.asc&owner.manager_id=eq.{userId}&limit=1000",
+    "headers": {
+     "accept-profile": "public"
+    }
+   },
+   {
+    "method": "GET",
+    "path": "/rest/v1/expense_claims?select=*%2Crejecter%3Aprofiles%21expense_claims_rejected_by_fkey%28full_name%29%2Cclaimant%3Aprofiles%21expense_claims_claimant_id_fkey%28full_name%29%2Cproject%3Aprojects%28name%2Cshort_name%29%2Cfloat%3Aimprest_floats%28currency%2Ccustodian_id%29&status=eq.Submitted&order=created_at.desc%2Cid.desc&offset=0&limit=201",
+    "headers": {
+     "accept-profile": "public"
+    }
+   },
+   {
+    "method": "GET",
+    "path": "/rest/v1/external_domain_ownership?select=id%2Corg_id%2Cexternal_tier%2Cdomain&order=external_tier.asc",
+    "headers": {
+     "accept-profile": "public"
+    }
+   },
+   {
+    "method": "POST",
+    "path": "/rest/v1/rpc/mrq_waiting_for_me",
+    "headers": {
+     "content-profile": "public",
+     "content-type": "application/json"
+    },
+    "body": "{}"
+   },
+   {
+    "method": "GET",
+    "path": "/rest/v1/organizations?select=leave_requests_enabled%2Cleave_approver_role",
+    "headers": {
+     "accept-profile": "public"
+    }
+   },
+   {
+    "method": "GET",
+    "path": "/rest/v1/organizations?select=module_people_crews&limit=1",
+    "headers": {
+     "accept-profile": "public"
+    }
+   },
+   {
+    "method": "GET",
+    "path": "/rest/v1/imprest_plans?select=*%2Cfloat%3Aimprest_floats%28custodian_id%2Ccurrency%2Cproject%3Aprojects%28name%29%29&status=eq.Submitted&order=submitted_at.asc&limit=200",
+    "headers": {
+     "accept-profile": "public"
+    }
+   },
+   {
+    "method": "GET",
+    "path": "/rest/v1/imprest_replenishments?select=*%2Cfloat%3Aimprest_floats%28custodian_id%2Ccurrency%2Cproject%3Aprojects%28name%29%29&status=in.%28Requested%2CApproved%29&order=requested_at.asc&limit=200",
+    "headers": {
+     "accept-profile": "public"
+    }
+   },
+   {
+    "method": "POST",
+    "path": "/rest/v1/rpc/medical_releases_visible",
+    "headers": {
+     "content-profile": "public",
+     "content-type": "application/json"
+    },
+    "body": "{}"
+   },
+   {
+    "method": "POST",
+    "path": "/rest/v1/rpc/my_waiting_decisions?offset=0&limit=1000",
+    "headers": {
+     "content-profile": "public",
+     "content-type": "application/json"
+    },
+    "body": "{}"
+   },
+   {
+    "method": "POST",
+    "path": "/rest/v1/rpc/resolved_org_features",
+    "headers": {
+     "content-profile": "public",
+     "content-type": "application/json"
+    },
+    "body": "{}"
+   },
+   {
+    "method": "GET",
+    "path": "/rest/v1/user_views?select=id%2Cuser_id%2Cname%2Cdescription%2Cscope%2Ccreated_at%2Cupdated_at%2Carchived_at&archived_at=is.null&order=id.asc&limit=1000",
+    "headers": {
+     "accept-profile": "public"
+    }
+   },
+   {
+    "method": "POST",
+    "path": "/rest/v1/rpc/safety_records_enabled",
+    "headers": {
+     "content-profile": "public",
+     "content-type": "application/json"
+    },
+    "body": "{}"
+   },
+   {
+    "method": "POST",
+    "path": "/rest/v1/rpc/is_operator",
+    "headers": {
+     "content-profile": "public",
+     "content-type": "application/json"
+    },
+    "body": "{}"
+   },
+   {
+    "method": "POST",
+    "path": "/rest/v1/rpc/actor_may_order_purchases",
+    "headers": {
+     "content-profile": "public",
+     "content-type": "application/json"
+    },
+    "body": "{}"
+   },
+   {
+    "method": "POST",
+    "path": "/rest/v1/rpc/my_decision_standing",
+    "headers": {
+     "content-profile": "public",
+     "content-type": "application/json"
+    },
+    "body": "{}"
+   },
+   {
+    "method": "GET",
+    "path": "/rest/v1/timesheets?select=id%2Cowner%3Aprofiles%21timesheets_user_id_fkey%21inner%28manager_id%29&status=eq.Submitted&user_id=neq.{userId}&owner.manager_id=eq.{userId}&limit=1",
+    "headers": {
+     "accept-profile": "public"
+    }
+   },
+   {
+    "method": "GET",
+    "path": "/rest/v1/timesheets?select=id%2Cowner%3Aprofiles%21timesheets_user_id_fkey%21inner%28manager_id%29&status=eq.Approved&user_id=neq.{userId}&week_start_date=gte.{todayMinus91}&owner.manager_id=eq.{userId}&limit=1",
+    "headers": {
+     "accept-profile": "public"
+    }
+   },
+   {
+    "method": "HEAD",
+    "path": "/rest/v1/notifications?select=*&read_at=is.null",
+    "headers": {
+     "prefer": "count=exact",
+     "accept-profile": "public"
+    }
+   },
+   {
+    "method": "POST",
+    "path": "/rest/v1/rpc/get_hide_prices_enabled",
+    "headers": {
+     "content-profile": "public",
+     "content-type": "application/json"
+    },
+    "body": "{}"
+   },
+   {
+    "method": "GET",
+    "path": "/rest/v1/external_project_bindings?select=id%2Corg_id%2Cproject_id%2Cexternal_tier%2Cexternal_container_id%2Cconfig%2Clinked_by%2Clinked_at%2Cdisconnected_at&org_id=eq.{orgId}&disconnected_at=is.null&order=id.asc&offset=0&limit=1000",
+    "headers": {
+     "accept-profile": "public"
+    }
+   },
+   {
+    "method": "GET",
+    "path": "/rest/v1/organizations?select=default_currency%2Cdefault_locale%2Cdefault_number_locale%2Cdefault_timezone&limit=1",
+    "headers": {
+     "accept-profile": "public"
+    }
+   },
+   {
+    "method": "GET",
+    "path": "/rest/v1/org_terminology?select=term_key%2Clocale%2Csingular%2Cplural&limit=78",
+    "headers": {
+     "accept-profile": "public"
+    }
+   },
+   {
+    "method": "GET",
+    "path": "/rest/v1/org_role_names?select=role_key%2Clocale%2Cname&limit=100",
+    "headers": {
+     "accept-profile": "public"
+    }
+   },
+   {
+    "method": "GET",
+    "path": "/rest/v1/organizations?select=default_currency%2Cdefault_locale%2Cdefault_number_locale%2Cdefault_timezone&limit=1",
+    "headers": {
+     "accept-profile": "public"
+    }
+   },
+   {
+    "method": "POST",
+    "path": "/rest/v1/rpc/leave_requests_visible",
+    "headers": {
+     "content-profile": "public",
+     "content-type": "application/json"
+    },
+    "body": "{}"
+   },
+   {
+    "method": "POST",
+    "path": "/rest/v1/rpc/daily_sales_totals",
+    "headers": {
+     "content-profile": "public",
+     "content-type": "application/json"
+    },
+    "body": "{\"p\":{\"from\":\"{monthStart}\",\"to\":\"{monthEnd}\"}}"
+   },
+   {
+    "method": "POST",
+    "path": "/rest/v1/rpc/daily_sales_page",
+    "headers": {
+     "content-profile": "public",
+     "content-type": "application/json"
+    },
+    "body": "{\"p\":{\"from\":\"{monthStart}\",\"to\":\"{monthEnd}\",\"limit\":50}}"
+   }
+  ]
  }
 }

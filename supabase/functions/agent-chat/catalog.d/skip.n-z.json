@@ -381,6 +381,10 @@
       "reason": "settings"
     },
     {
+      "table": "work_order_types",
+      "reason": "config"
+    },
+    {
       "table": "work_order_uninvoiced_acceptance",
       "reason": "internal"
     }

@@ -17,6 +17,7 @@
     "journal": "journal",
     "line": "line",
     "purchaseOrder": "purchase order",
+    "type": "type",
     "workItem": "work item",
     "workOrder": "work order"
   },
@@ -76,7 +77,9 @@
       "resizeColumn": "Resize {{column}} column",
       "scrollLeft": "Scroll columns left",
       "scrollRight": "Scroll columns right"
-    }
+    },
+    "columnsCount": "{{shown}} of {{total}} columns",
+    "defaultColumns": "Default"
   },
   "listPage": {
     "showingWindowMore": "Showing {{from}} to {{to}} · {{count}} loaded, more available",

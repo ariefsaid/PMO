@@ -1,0 +1,6 @@
+# daily site report check step (3185): the checker's save and mark as checked, and the Admin settings and their read; each refuses a field account, asks the caller's own organisation and the project right first.
+dsr_save_check
+dsr_mark_checked
+get_daily_report_steps
+set_daily_report_steps
+dsr_item_stages

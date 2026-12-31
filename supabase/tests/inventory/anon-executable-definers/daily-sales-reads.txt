@@ -1,0 +1,3 @@
+# daily sales reads (3189): the page and the totals; each refuses a field account and a person who is not an active member first, and reads only rows of the caller's own organisation.
+daily_sales_page
+daily_sales_totals

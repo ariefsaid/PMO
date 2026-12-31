@@ -7,6 +7,9 @@
   ],
   "values": [
     { "value": "Status", "reason": "an Indonesian word with the same spelling (KBBI: status)" },
+    { "value": "Sub area", "reason": "a term Indonesian site reports use as written (the approved picture of the entry screen shows \"Sub area\")" },
+    { "value": "Filter", "reason": "an Indonesian word with the same spelling (KBBI: filter); the approved daily sales picture reads \"Filter 1\"" },
+    { "value": "Filter {{count}}", "reason": "an Indonesian word with the same spelling (KBBI: filter); the approved daily sales picture reads \"Filter 1\"" },
     { "value": "Baseline", "reason": "a term Indonesian planners use as written (approved text of #1574)" },
     { "value": "Email", "reason": "a term Indonesian uses as written (brief 11-13 allowlist)" },
     { "value": "Total", "reason": "an Indonesian word with the same spelling (KBBI: total)" },

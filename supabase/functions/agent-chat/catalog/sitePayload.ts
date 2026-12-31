@@ -12,8 +12,17 @@ export function buildSitePayload(name: string, args: Values, requestId: string):
     id: args.report ?? null, ...(args.report && args.expectedRevision ? { expected_revision: args.expectedRevision } : {}), client_request_id: requestId, work_order_id: args.workOrder, work_date: args.workDate,
     variant_id: args.variant ?? null, start_time: args.startTime || null, end_time: args.endTime || null,
     weather_id: args.weather ?? null, weather_note: args.weatherNote ?? null, note: args.note ?? null,
-    ...(args.crew !== undefined ? { crew_id: args.crew } : {}), ...(args.person !== undefined ? { person_id: args.person } : {}), ...(args.area !== undefined ? { area_id: args.area } : {}),
-    progress: records(args.progress).map((line) => ({ work_order_line_id: line.workOrderLineId, sub_stage: line.subStage || null, quantity: line.quantity, ...(line.sectionId !== undefined ? { section_id: line.sectionId || null } : {}) })),
+    ...(args.crew !== undefined ? { crew_id: args.crew } : {}), ...(args.person !== undefined ? { person_id: args.person } : {}), ...(args.foreman !== undefined ? { foreman_person_id: args.foreman } : {}), ...(args.area !== undefined ? { area_id: args.area } : {}),
+    progress: records(args.progress).map((line) => ({
+      ...(line.id ? { id: line.id } : {}),
+      work_order_line_id: line.workOrderLineId ?? null, sub_stage: line.subStage || null, quantity: line.quantity ?? null,
+      ...(line.description ? { description: line.description } : {}),
+      ...(line.sectionId !== undefined ? { section_id: line.sectionId || null } : {}),
+      // Sent only when given: a key the assistant leaves out keeps the stored value, an empty one clears it.
+      ...(line.subArea !== undefined ? { sub_area: line.subArea || null } : {}),
+      ...(line.scopeOfWork !== undefined ? { scope_of_work: line.scopeOfWork || null } : {}),
+      ...(line.remark !== undefined ? { remark: line.remark || null } : {}),
+    })),
     idle: records(args.idle).map((line) => ({ minutes: line.minutes, reason_id: line.reasonId })),
     consumables: records(args.consumables).map((line) => ({ stock_item_id: line.stockItemId, quantity: line.quantity, ...(line.workOrderLineId ? { work_order_line_id: line.workOrderLineId } : {}) })),
   } };

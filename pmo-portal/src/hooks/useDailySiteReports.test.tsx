@@ -76,9 +76,9 @@ it('waits for an all-status page and counts only its complete crew list, includi
   { wrapper: countWrapper(), initialProps: { ready: false, empty: false } });
   expect(result.current.data).toBeUndefined();
   rerender({ ready: true, empty: false });
-  expect(result.current.data).toEqual({ draft: 1, submitted: 2, returned: 1, validated: 0 });
+  expect(result.current.data).toEqual({ draft: 1, waiting_check: 0, submitted: 2, returned: 1, validated: 0 });
   rerender({ ready: true, empty: true });
-  expect(result.current.data).toEqual({ draft: 0, submitted: 0, returned: 0, validated: 0 });
+  expect(result.current.data).toEqual({ draft: 0, waiting_check: 0, submitted: 0, returned: 0, validated: 0 });
   rerender({ ready: false, empty: false });
   expect(result.current.data).toBeUndefined();
   expect(h.countByStatus).not.toHaveBeenCalled();
@@ -97,7 +97,7 @@ it.each([
   await waitFor(() => expect(result.current.data?.submitted).toBe(11));
   expect(h.countByStatus).toHaveBeenCalledWith(crew ? { crewId: crew } : {});
   rerender({ partial: false });
-  expect(result.current.data).toEqual({ draft: 0, submitted: 1, returned: 0, validated: 0 });
+  expect(result.current.data).toEqual({ draft: 0, waiting_check: 0, submitted: 1, returned: 0, validated: 0 });
   expect(h.countByStatus).toHaveBeenCalledTimes(1);
 });
 

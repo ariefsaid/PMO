@@ -181,6 +181,8 @@ export const NAV_REGISTRY: readonly NavEntry[] = [
   // #1522: every member reads site reports; entry and validation gate inside the pages.
   { path: '/site-reports', module: 'site-reports', icon: 'reports', label: 'Site reports', labelKey: 'shell.nav.siteReports', placement: 'Delivery', audience: 'everyone',
     detail: { pattern: '/site-reports/:reportId', param: 'reportId' } },
+  // #3953: daily sales sits below Site reports. Every member may open it; the server decides who sees money.
+  { path: '/daily-sales', module: 'daily-sales', icon: 'cards', label: 'Daily sales', labelKey: 'shell.nav.dailySales', placement: 'Delivery', audience: 'everyone' },
   // #3275: the HR group. Leave and Clearance show only where the organisation switched them on.
   { path: '/people', module: 'people', icon: 'user', label: 'People', labelKey: 'shell.nav.people', placement: 'HR', audience: 'everyone',
     detail: { pattern: '/people/:personId', param: 'personId' } },

@@ -6,7 +6,9 @@
     "save": "Save draft",
     "submit": "Submit",
     "validate": "Validate",
-    "withdraw": "Withdraw"
+    "withdraw": "Withdraw",
+    "markChecked": "Mark as checked",
+    "resubmit": "Resubmit"
   },
   "checkpoints": {
     "confirm": "Record now",
@@ -75,11 +77,16 @@
     "nextFix": "fix the report and send it again.",
     "nextValidate": "validate the report.",
     "project": "Project",
-    "hiddenFix": "Ask an administrator for access"
+    "hiddenFix": "Ask an administrator for access",
+    "nextCheck": "compare the quantities with the paper form.",
+    "waitingForRoles": "Waiting for {{roles}}.",
+    "waitingForChecker": "Waiting for a checker.",
+    "someone": "Someone"
   },
   "detail": {
     "correction": "Correction: {{reason}}",
     "error": "This report could not be loaded.",
+    "foremanCannotValidate": "You are the foreman named on this report, so another person validates or returns it.",
     "needsPhoto": "A photo of the paper form is needed to validate",
     "nobodyCanValidate": "Nobody active can validate this report right now.",
     "notFound": "Report not found",
@@ -98,7 +105,17 @@
     "discard": "Discard changes",
     "discardTitle": "Discard unsaved changes",
     "discardBody": "The changes you made since the last save are removed from this device. The saved draft and its photos stay.",
-    "discardConfirm": "Discard"
+    "discardConfirm": "Discard",
+    "foreman": "Foreman {{name}}",
+    "foremanLoading": "…",
+    "typedBy": "Typed by {{name}}",
+    "otherReports": "Other reports that day",
+    "noForeman": "No foreman",
+    "enteredCannotValidate": "You entered this report, so another person validates or returns it.",
+    "checkedCannotValidate": "You checked or changed this report, so another person validates or returns it.",
+    "foremanCannotCheck": "You are the foreman named on this report, so another person checks it.",
+    "enteredCannotCheck": "You entered this report, so another person checks it.",
+    "revisionUnknown": "Not saved. This screen could not check the report for changes. Your changes are kept on this device. Try again."
   },
   "equipment": {
     "add": "Add usage",
@@ -134,7 +151,50 @@
     "superseded": "Replaced by a correction",
     "title": "History",
     "validated": "Validated",
-    "withdrawn": "Taken back by the author"
+    "withdrawn": "Taken back by the author",
+    "checked": "Checked",
+    "moved_to_check": "Moved to the check when the step was turned on",
+    "moved_to_validation": "Moved to validation when the step was turned off",
+    "returned_to_check": "Returned to the check",
+    "by": {
+      "created": "{{name}} started the report",
+      "submitted": "{{name}} sent the report",
+      "withdrawn": "{{name}} took the report back",
+      "returned": "{{name}} returned the report",
+      "returned_to_check": "{{name}} returned the report to the check",
+      "validated": "{{name}} validated the report",
+      "checked": "{{name}} checked the report",
+      "corrected": "{{name}} started a correction",
+      "superseded": "Replaced by a correction",
+      "photo_removed": "{{name}} removed a paper form photo",
+      "moved_to_check": "Moved to the check when the step was turned on",
+      "moved_to_validation": "Moved to validation when the step was turned off"
+    },
+    "change": {
+      "quantity": "{{line}}: quantity {{from}} → {{to}}",
+      "item": "{{line}}: item chosen",
+      "stage": "{{line}}: stage {{from}} → {{to}}",
+      "added": "{{line}}: added, {{quantity}}",
+      "removed": "{{line}}: removed, {{from}} → {{to}}",
+      "restored": "{{line}}: restored, {{quantity}}",
+      "unit": "{{line}}: unit {{from}} → {{to}}",
+      "description": "{{line}}: work {{from}} → {{to}}",
+      "crew": "{{line}}: crew {{from}} → {{to}}",
+      "section": "{{line}}: section {{from}} → {{to}}",
+      "subArea": "{{line}}: sub area {{from}} → {{to}}",
+      "scopeOfWork": "{{line}}: scope of work {{from}} → {{to}}",
+      "remark": "{{line}}: line note {{from}} → {{to}}",
+      "extra": "{{line}}: {{label}} {{from}} → {{to}}",
+      "column": "column"
+    },
+    "changedLines_one": "{{name}} changed {{count}} line",
+    "changedLines_other": "{{name}} changed {{count}} lines",
+    "changedLine": "{{name}} changed “{{line}}”",
+    "removedLine": "{{name}} removed “{{line}}”",
+    "reasonLine": "Reason: {{reason}}",
+    "reportedLine": "Reported: {{list}}",
+    "fileLine": "File: {{name}}",
+    "empty": "empty"
   },
   "hours": {
     "workTime": "Work time",
@@ -152,7 +212,8 @@
     "summaryTitle": "Work time and weather",
     "idle": "Idle time",
     "minutesShort_one": "{{count}} min",
-    "minutesShort_other": "{{count}} min"
+    "minutesShort_other": "{{count}} min",
+    "scope": "These hours count once for the work order and day, whatever the number of reports."
   },
   "list": {
     "loadedCount": "{{count}} reports loaded, more available",
@@ -182,7 +243,8 @@
     "groupNone": "Group: None",
     "groupCrew": "Group: Crew",
     "groupStatus": "Group: Status",
-    "groupWorkOrder": "Group: Work order"
+    "groupWorkOrder": "Group: Work order",
+    "foreman": "Foreman"
   },
   "lost": {
     "archived": "Archived",
@@ -194,6 +256,12 @@
   },
   "nav": "Site reports",
   "new": {
+    "foreman": "Foreman",
+    "foremanHelp": "Optional. Each foreman has one report for a work order and day.",
+    "foremenError": "People could not be loaded.",
+    "existsForeman": "{{name}} already has a report for {{date}}.",
+    "existsNoForeman": "A report without a foreman already exists for {{date}}.",
+    "openExisting": "Open report",
     "create": "Start report",
     "date": "Work date",
     "exists": "A report exists for this date",
@@ -285,7 +353,8 @@
     "rowMenu": "Actions for {{name}}",
     "total_one": "Total {{hours}} h, {{count}} person",
     "total_other": "Total {{hours}} h, {{count}} people",
-    "rowActions": "Actions"
+    "rowActions": "Actions",
+    "dayTitle": "People hours for the work order and day"
   },
   "photos": {
     "addForm": "Photo of paper form",
@@ -336,10 +405,11 @@
     "unrated_other": "{{count}} without rate"
   },
   "revenue": {
-    "day": "Day revenue",
+    "day": "This report's revenue",
     "toDate": "Validated to date",
     "qsAccess": "Quantity Surveyors see validated daily report revenue",
-    "qsAccessHelp": "Shows frozen rates and amounts for one validated report. Other revenue and cost permissions stay unchanged."
+    "qsAccessHelp": "Shows frozen rates and amounts for one validated report. Other revenue and cost permissions stay unchanged.",
+    "notShown": "Revenue is not shown for your role."
   },
   "stock": {
     "title": "Stock",
@@ -399,7 +469,9 @@
     "notSent": "Not sent: the connection dropped first",
     "notSentDetail": "The report is still here. Submit it again.",
     "needsPhotoFirst": "Not sent: add a photo of the paper form first",
-    "withdrawn": "Report taken back. You can edit it again."
+    "withdrawn": "Report taken back. You can edit it again.",
+    "checked": "Report marked as checked",
+    "submittedCheck": "Sent for check"
   },
   "empty": {
     "detail": "Add at least one of: {{list}}.",
@@ -409,7 +481,9 @@
     "progress": "progress"
   },
   "who": {
-    "title": "Crew and area",
+    "foreman": "Foreman",
+    "foremanHelp": "Each foreman has one report for a work order and day. The foreman cannot validate or return the report.",
+    "title": "Foreman, crew and area",
     "crew": "Crew",
     "noCrew": "No crew",
     "person": "Person (when no crew applies)",
@@ -439,14 +513,28 @@
     "group": {
       "label": "Group by",
       "none": "Group: None",
-      "status": "Group: Status"
+      "status": "Group: Status",
+      "day": "Group: Day"
     },
     "search.placeholder": "Search site reports…",
     "search.ariaLabel": "Search site reports",
     "openRow": "Open the report of {{day}}",
     "noMatchTitle": "No site reports match these filters.",
     "noMatchSub": "Try a different status or clear the search.",
-    "clearFilters": "Clear all filters"
+    "clearFilters": "Clear all filters",
+    "col": {
+      "foreman": "Foreman",
+      "hours": "Hours",
+      "date": "Date",
+      "who": "Crew or person",
+      "author": "Author"
+    },
+    "hm": "{{h}}h {{m}}m",
+    "dayReports_one": "{{count}} report",
+    "dayReports_other": "{{count}} reports",
+    "dayTotal": "Total time {{worked}}",
+    "dayIdle": "idle {{idle}} min",
+    "typedBy": "Typed by {{name}}"
   },
   "conflict": {
     "toastTitle": "Not saved: the report changed",
@@ -466,9 +554,132 @@
       "crewId": "crew",
       "personId": "person",
       "areaId": "area",
+      "foremanPersonId": "foreman",
       "progress": "progress",
       "idle": "idle time",
       "consumables": "consumables"
     }
+  },
+  "lines": {
+    "newLine": "New line",
+    "noQuantity": "No quantity",
+    "change": "Change",
+    "delete": "Delete line",
+    "done": "Done",
+    "restore": "Restore",
+    "removed": "Removed",
+    "work": "Work",
+    "describe": "Say what the work is",
+    "tooLong": "At most 500 characters",
+    "quantityOptional": "Quantity done (optional)",
+    "activityHelp": "Without a quantity, this line is recorded as an activity and earns no revenue.",
+    "writeWork": "Write work without an item",
+    "reportedWas": "Reported {{quantity}} {{unit}}",
+    "lockedByChecker": "Removed by the checker",
+    "removedByYou": "Removed by you",
+    "removedByAuthor": "Removed by author",
+    "removedByChecker": "Removed by checker",
+    "addedByChecker": "Added by checker",
+    "itemChosenByChecker": "Item chosen by checker",
+    "changedByChecker": "Changed by checker",
+    "changedByAuthor": "Changed by author",
+    "sheetTitle": "Progress line",
+    "checkedFor": "Checked quantity, {{name}}",
+    "needsItem": "Required before the report is marked as checked",
+    "rowMenu": "Actions for {{name}}",
+    "chooseItem": "Change contract item",
+    "changeStage": "Change stage",
+    "removeLine": "Remove line",
+    "stage": "Stage",
+    "noStage": "No stage",
+    "addLine": "Add line",
+    "openLine": "Open {{name}}",
+    "addedShort": "Added",
+    "changedShort": "Changed",
+    "actions": "Actions",
+    "unit": "Unit",
+    "edit": "Edit",
+    "reportedHelp": "Reported is the quantity you first sent. It does not change, also after you resubmit.",
+    "writtenByForeman": "Written by the foreman: “{{words}}”",
+    "subArea": "Sub area",
+    "scopeOfWork": "Scope of work",
+    "remark": "Line note",
+    "remarkPlaceholder": "Optional",
+    "notSet": "Not set",
+    "tooLong200": "At most 200 characters",
+    "numberOnly": "Enter a number, for example 6 or 6.5",
+    "columnsFailed": "The extra columns could not be read, so their values are hidden.",
+    "archivedDropped": "The column \"{{column}}\" was archived while you were typing. Its value was not saved. Your other changes are kept: save again.",
+    "noStageChosen": "No stage chosen",
+    "mode": {
+      "checker": {
+        "changed": "Changed",
+        "removed": "Removed",
+        "added": "Added",
+        "item": "Item chosen"
+      },
+      "reader": {
+        "changed": "Quantity changed",
+        "removed": "Removed",
+        "added": "Added",
+        "item": "Item chosen"
+      }
+    },
+    "workPlaceholder": "Write the work",
+    "stagesFailed": "The stage list did not load",
+    "stagesFailedHelp": "The stages could not be read. Check the connection. The stage you wrote stays as it is.",
+    "stagesRetry": "Load the stages again",
+    "stagesLoading": "Loading the stages"
+  },
+  "paper": {
+    "title": "Paper form",
+    "enlarge": "Enlarge",
+    "alt": "Photo of the paper form",
+    "error": "The photo could not be opened.",
+    "loading": "Loading the photo…",
+    "needed": "A photo is needed before the report is sent",
+    "add": "Add a photo of the paper form",
+    "view": "View paper form",
+    "uploadFailed": "The photo could not be added."
+  },
+  "returned": {
+    "title": "{{name}} returned this report to the author",
+    "titleToYou": "{{name}} returned this report to you"
+  },
+  "check": {
+    "work": "Work",
+    "reported": "Reported",
+    "checked": "Checked quantity",
+    "checkedShort": "Checked",
+    "reportedValue": "Reported {{value}}",
+    "checkedValue": "Checked {{value}}",
+    "reasonFor_one": "Reason for {{count}} change",
+    "reasonFor_other": "Reason for {{count}} changes",
+    "reasonRequired": "Required: one reason for your changes",
+    "reasonTitle": "Give a reason",
+    "reasonDetail": "Write one reason for your changes, then mark the report as checked.",
+    "needsItemTitle": "Choose a contract item first",
+    "needsItemDetail": "“{{name}}” has a quantity and no contract item. Choose its contract item, then mark the report as checked.",
+    "notice": "{{name}} changed {{changed}} of {{total}} lines",
+    "noticeNone": "{{name}} checked the report and changed nothing",
+    "blankTitle": "Choose an item for the new line",
+    "blankDetail": "Choose a contract item for the line you added, write the work, or remove the line. Then mark the report as checked.",
+    "reconcileTitle": "Saved, but not confirmed",
+    "reconcileDetail": "Your changes were saved, but this page could not read the report again. Press the button again when the connection is back.",
+    "lost": {
+      "withdrawn": "The author took this report back while you were checking it.",
+      "stepOff": "The check step was switched off while you were checking this report. It now waits for validation.",
+      "checked": "Another person marked this report as checked while you were typing.",
+      "other": "This report changed while you were checking it.",
+      "kept": "What you typed is kept below. Copy it or discard it.",
+      "copy": "Copy",
+      "discard": "Discard"
+    },
+    "newerTitle": "Not marked yet",
+    "newerDetail": "You changed the report while it was being saved. The first changes are saved. The newer change is not saved yet. Look at it, then press the button again.",
+    "settingsFailedTitle": "The check settings did not load",
+    "settingsFailedDetail": "Without them, the check actions stay hidden. Check the connection and try again.",
+    "settingsRetry": "Try again",
+    "settingsFailedListDetail": "Without them, the Waiting for check view and the New report action may be missing. Check the connection and try again."
   }
 }

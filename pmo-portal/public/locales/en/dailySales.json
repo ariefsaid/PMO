@@ -1,0 +1,131 @@
+{
+  "caption": {
+    "hidden": "Money of {{count}} lines from projects you do not manage is not shown and not in the totals. The totals count your projects only.",
+    "showMine": "Show my projects only"
+  },
+  "columns": {
+    "code": "Item code",
+    "crew": "Crew",
+    "date": "Date",
+    "exportNote": "The export file uses these columns.",
+    "foreman": "Foreman",
+    "groupItem": "Item and quantity",
+    "groupMoney": "Money",
+    "groupOrg": "Organisation columns",
+    "groupReport": "Report",
+    "item": "Contract item",
+    "project": "Project",
+    "quantity": "Quantity",
+    "rate": "Rate",
+    "remark": "Remark",
+    "reported": "Reported",
+    "revenue": "Revenue",
+    "scope": "Scope of work",
+    "stage": "Stage",
+    "status": "Status",
+    "subArea": "Sub area",
+    "times": "Start and end",
+    "unit": "Unit",
+    "workOrder": "Work order"
+  },
+  "day": {
+    "inProcess": "In process",
+    "lines": "{{count}} lines",
+    "validated": "Validated",
+    "yourProjectsOnly": "Your projects only"
+  },
+  "export": {
+    "again": "Export again",
+    "done": "The file with {{count}} rows is ready.",
+    "failedConnection": "Only {{read}} of {{total}} rows could be read because the connection was lost.",
+    "failedCount": "The {{read}} rows read are not the {{total}} rows of the filter.",
+    "failedFirst": "The first rows could not be read.",
+    "failedRead": "Only {{read}} of {{total}} rows could be read because the server refused a read.",
+    "failedTitle": "File not created",
+    "label": "Export {{count}} rows",
+    "labelPlain": "Export",
+    "preparing": "Preparing {{count}} rows…"
+  },
+  "figures": {
+    "inProcess": "In process",
+    "lines": "{{count}} lines",
+    "linesOf": "{{shown}} of {{all}} lines",
+    "notShown": "Not shown",
+    "validated": "Validated",
+    "yourProjects": "{{label}}, your projects"
+  },
+  "filters": {
+    "all": "All",
+    "button": "Filter",
+    "buttonCount": "Filter {{count}}",
+    "clear": "Clear filters",
+    "crew": "Crew",
+    "foreman": "Foreman",
+    "found": "{{count}} found",
+    "mineOnly": "Your projects only",
+    "more": "Show more",
+    "project": "Project",
+    "projectAll": "Project: All",
+    "projectValue": "Project: {{name}}",
+    "remove": "Remove filter",
+    "sheetTitle": "Filter",
+    "show": "Show {{count}} rows",
+    "status": "Status",
+    "workOrder": "Work order"
+  },
+  "findings": {
+    "noRate": "{{count}} lines without a rate",
+    "notChecked": "{{count}} lines not checked"
+  },
+  "group": {
+    "date": "Date",
+    "label": "Group by",
+    "none": "No grouping"
+  },
+  "help": "One row for each progress line of the period, with its quantity, rate and revenue. Validated revenue stands apart from revenue in process.",
+  "noMoney": "Rates and revenue are not shown for your role. Ask an administrator for access.",
+  "period": {
+    "from": "From",
+    "label": "Period",
+    "next": "Next month",
+    "previous": "Previous month",
+    "to": "To"
+  },
+  "phone": {
+    "total": "Totals"
+  },
+  "row": {
+    "noItem": "No contract item yet",
+    "noLines": "Report without lines",
+    "noQuantity": "No quantity",
+    "noRate": "No rate",
+    "removed": "Removed by checker"
+  },
+  "states": {
+    "clearFilters": "Clear filters",
+    "emptyFilter": "No lines match this filter",
+    "emptyPeriod": "No reports sent in {{period}}",
+    "error": "Sales lines could not be loaded",
+    "errorKept": "Your filter is kept.",
+    "list": "Sales lines",
+    "openReports": "Open site reports",
+    "retry": "Try again"
+  },
+  "status": {
+    "correctionWaiting": "Correction waiting",
+    "returned": "Returned",
+    "submitted": "Not validated",
+    "validated": "Validated",
+    "waitingCheck": "Not checked"
+  },
+  "title": "Daily sales",
+  "totals": {
+    "failed": "The totals could not be loaded.",
+    "retry": "Try again"
+  },
+  "views": {
+    "all": "All lines",
+    "inProcess": "In process",
+    "label": "Status"
+  }
+}

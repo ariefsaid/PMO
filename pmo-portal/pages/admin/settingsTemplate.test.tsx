@@ -53,10 +53,12 @@ vi.mock('./RevenuePlanSettings', () => ({ default: () => <p>RevenuePlanSettings<
 vi.mock('./SafetyLists', () => ({ default: () => <p>SafetyLists</p> }));
 vi.mock('./SiteCheckpointTemplate', () => ({ default: () => <p>SiteCheckpointTemplate</p> }));
 vi.mock('./SiteReportLists', () => ({ default: () => <p>SiteReportLists</p> }));
+vi.mock('./LineColumns', () => ({ default: () => <p>LineColumns</p> }));
 vi.mock('./SpendApprovers', () => ({ default: () => <p>SpendApprovers</p> }));
 vi.mock('./StockIssueCostSettings', () => ({ default: () => <p>StockIssueCostSettings</p> }));
 vi.mock('./WorkOrderCloseoutTemplate', () => ({ default: () => <p>WorkOrderCloseoutTemplate</p> }));
 vi.mock('./WorkOrderLists', () => ({ default: () => <p>WorkOrderLists</p> }));
+vi.mock('./WorkOrderTypes', () => ({ default: () => <p>WorkOrderTypes</p> }));
 
 import PeoplePanel from './panels/People';
 import AccountingPanel from './panels/Accounting';

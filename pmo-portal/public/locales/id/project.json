@@ -1675,11 +1675,16 @@
       "area": "Wilayah",
       "errors": {
         "projectRequired": "Pilih proyek tempat $t(common:terms.clientWorkOrder) ini berada",
-        "endBeforeStart": "Tanggal selesai harus sama dengan atau setelah tanggal mulai."
+        "endBeforeStart": "Tanggal selesai harus sama dengan atau setelah tanggal mulai.",
+        "shortNameLimit": "Nama singkat paling banyak {{max}} karakter"
       },
       "group": "Grup",
       "noArea": "Tanpa wilayah",
       "noGroup": "Tanpa grup",
+      "noType": "Tanpa jenis",
+      "shortName": "Nama singkat",
+      "shortNameHelper": "Nama hingga {{max}} karakter.",
+      "type": "Jenis",
       "noProjects": "Belum ada proyek untuk ditambahi $t(common:terms.clientWorkOrder).",
       "project": "Proyek",
       "projectPlaceholder": "Pilih proyek",

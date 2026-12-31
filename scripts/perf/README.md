@@ -76,7 +76,7 @@ Observer and drawer-action regression proof: `node --test scripts/perf/first-con
 ## Read ceilings
 
 `docs/perf/read-budget.json` records the measured first-screen and whole-screen data reads for
-all 563 openable role-route pairs. Targets are 8 first / 15 total.
+all 563 openable role-route pairs (the five Daily sales pairs, measured on 31 December 2026, come on top). Targets are 8 first / 15 total.
 All pairs were measured again on 29 December 2026 (#3733). The guard compares with `scripts/perf/read-budget-baseline.json`,
 and `docs/perf/read-budget.json` holds the same limits. A row there with a `reason` is above its 13 December limit, and the reason
 says why. Nine pairs read more and kept their old limit, so the guard still names them:
@@ -144,7 +144,7 @@ Push the branch as `box/<name>`. Then run one command from your worktree:
 TEST_BOX_ALONE=1 scripts/test-box.sh box/<name> run scripts/perf/limited-server.sh check free 100
 ```
 
-The command resets the database of that slot, loads the two large seed files, sets the limits, sends the load of 100 people, prints the report and removes the limits. Use `free-low` for the free size on a bad day. Use `pro` for the paid size. Use `default` for the free size with Supabase's own settings.
+The command resets the database of that slot, loads the two large seed files and the daily sales seed, sets the limits, sends the load of 100 people, prints the report and removes the limits. Use `free-low` for the free size on a bad day. Use `pro` for the paid size. Use `default` for the free size with Supabase's own settings.
 
 | Size | Memory | Settings |
 |---|---|---|

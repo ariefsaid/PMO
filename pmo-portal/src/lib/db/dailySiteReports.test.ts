@@ -30,6 +30,19 @@ beforeEach(() => {
   h.directoryResult.value = { data: [], error: null };
 });
 
+describe('INV-3 the foreman on the report read', () => {
+  it('INV-3 getReport returns the login of the named foreman only when the read shows it, and null otherwise', async () => {
+    const row = { id: 'r1', org_id: 'o', foreman: { profile_id: 'u1' }, work_orders: null, project: null, progress: [], idle: [], consumables: [], photos: [], events: [] };
+    h.result.value = { data: row, error: null };
+    const named = await dal.getReport('r1');
+    expect(named?.foremanProfileId).toBe('u1');
+    expect(named?.report).not.toHaveProperty('foreman');
+    expect(h.calls.find(([k]) => k === 'select')?.[1][0]).toContain('foreman:people!daily_site_reports_foreman_person_id_fkey(profile_id)');
+    h.result.value = { data: { ...row, foreman: null }, error: null };
+    expect((await dal.getReport('r1'))?.foremanProfileId).toBeNull();
+  });
+});
+
 describe('AC-DSR-015 list', () => {
   it('AC-DSR-015 filters by project, work order, status and date range, newest first with a stable tie-break', async () => {
     await dal.listReports({ projectId: 'p1', workOrderId: 'w1', status: 'submitted', from: '2026-03-01', to: '2026-03-31' }, 1);
@@ -69,8 +82,18 @@ describe('AC-SRC crew and person link', () => {
     const page = await dal.listReports({});
     expect(h.calls).toContainEqual(['from', ['people_directory']]);
     expect(h.calls).toContainEqual(['in', ['id', ['person1']]]);
-    expect(h.calls).toContainEqual(['limit', [dal.DSR_PAGE_SIZE]]);
+    expect(h.calls).toContainEqual(['limit', [1]]);
     expect(page.rows[0].person_name).toBe('Roster person');
+  });
+
+  it('reads every person and foreman id the page asks for: 50 reports, 50 persons and 50 foremen', async () => {
+    const reports = Array.from({ length: 50 }, (_, i) => ({ id: `r${i}`, person_id: `p${i}`, foreman_person_id: `f${i}`, work_orders: null, author: null, crew: null }));
+    h.result.value = { data: reports, error: null };
+    h.directoryResult.value = { data: [...reports.map((r) => ({ id: r.person_id, name: `Person ${r.person_id}` })), ...reports.map((r) => ({ id: r.foreman_person_id, name: `Foreman ${r.foreman_person_id}` }))], error: null };
+    const page = await dal.listReports({}, 0);
+    expect(h.calls).toContainEqual(['limit', [100]]);
+    expect(page.rows).toHaveLength(50);
+    expect(page.rows.every((r) => r.person_name === `Person ${r.person_id}` && r.foreman_name === `Foreman ${r.foreman_person_id}`)).toBe(true);
   });
 
   it('AC-SRC-004 a save sends the link keys only when given: leaving them out keeps the stored link', async () => {
@@ -107,6 +130,41 @@ describe('writes', () => {
     expect(args.p).not.toHaveProperty('org_id');
     expect(args.p).toMatchObject({ client_request_id: 'c1', work_order_id: 'w1', start_time: '07:00', end_time: null,
       progress: [{ work_order_line_id: 'l1', sub_stage: null, quantity: '10', section_id: 'section-a' }], idle: [{ minutes: 30, reason_id: 'i1' }] });
+  });
+
+  it('L1 a save sends the id of each saved line and the words of a line without an item, and never a reported quantity', async () => {
+    h.result.value = { data: 'r1', error: null };
+    await dal.saveDraft({
+      id: 'r1', expectedRevision: 'rev', workOrderId: 'w1', workDate: '2026-03-10',
+      progress: [{ id: 'a', workOrderLineId: 'l1', quantity: '34' }, { id: 'b', description: 'Help unload material' }, { workOrderLineId: 'l2', quantity: '5', description: '' }],
+      idle: [], consumables: [],
+    });
+    const progress = (h.rpcCalls[0] as [string, { p: { progress: Record<string, unknown>[] } }])[1].p.progress;
+    expect(progress).toEqual([
+      { id: 'a', work_order_line_id: 'l1', sub_stage: null, quantity: '34' },
+      { id: 'b', work_order_line_id: null, sub_stage: null, quantity: null, description: 'Help unload material' },
+      { work_order_line_id: 'l2', sub_stage: null, quantity: '5', description: null },
+    ]);
+    expect(JSON.stringify(progress)).not.toMatch(/reported|origin|removed/);
+  });
+
+  it('REQ-10 REQ-11 a save sends the standard fields and the column values only when given: a key left out keeps the stored value, null clears it', async () => {
+    h.result.value = { data: 'r1', error: null };
+    await dal.saveDraft({
+      id: 'r1', expectedRevision: 'rev', workOrderId: 'w1', workDate: '2026-03-10', idle: [], consumables: [],
+      progress: [
+        { id: 'a', workOrderLineId: 'l1', quantity: '34', subArea: 'Bengkel B', scopeOfWork: null, remark: 'Hujan', extra: { c1: '6', c2: null } },
+        { id: 'b', workOrderLineId: 'l2', quantity: '5' },
+      ],
+    });
+    const progress = (h.rpcCalls[0] as [string, { p: { progress: Record<string, unknown>[] } }])[1].p.progress;
+    expect(progress[0]).toMatchObject({ sub_area: 'Bengkel B', scope_of_work: null, remark: 'Hujan', extra: { c1: '6', c2: null } });
+    for (const k of ['sub_area', 'scope_of_work', 'remark', 'extra']) expect(progress[1]).not.toHaveProperty(k);
+  });
+
+  it('REQ-17 the history of the lines is read for one report, oldest first', async () => {
+    h.result.value = { data: [{ id: 'c1', line_id: 'a', field: 'quantity', party: 'checker', round: 1, old_value: 36, new_value: 34, changed_by: 'u2', changed_at: '2026-03-10T09:00:00Z' }], error: null };
+    await expect(dal.getLineChanges('r1')).resolves.toEqual([expect.objectContaining({ line_id: 'a', party: 'checker', new_value: 34 })]);
   });
 
   it('AC-DSR-005 a refusal keeps its Postgres code so the screen can explain it', async () => {
@@ -202,6 +260,17 @@ describe('#2619 report hours', () => {
   it('an RPC refusal is raised, not shown as zero hours', async () => {
     h.result.value = { data: null, error: { message: 'report not found', code: 'P0002' } };
     await expect(dal.reportHours('r1')).rejects.toBeInstanceOf(AppError);
+  });
+});
+
+describe('#3952 work order type list', () => {
+  it('the work order type list reads and writes its own table with the same one-label shape', async () => {
+    h.result.value = { data: [{ id: 't1' }], error: null };
+    await dal.listListItems('work-order-type');
+    await dal.addListItem('work-order-type', ' Fabrication ');
+    await dal.setListItemArchived('work-order-type', 't1', true);
+    expect(h.calls.filter(([k]) => k === 'from').map(([, a]) => a[0])).toEqual(['work_order_types', 'work_order_types', 'work_order_types']);
+    expect(h.calls.find(([k]) => k === 'insert')?.[1]).toEqual([{ label: 'Fabrication' }]);
   });
 });
 

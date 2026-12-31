@@ -11,21 +11,23 @@ const h = vi.hoisted(() => ({
   realRole: 'Finance',
   builtInRole: null as string | null,
   validateRoles: [] as string[],
+  stepsFailed: false,
+  stepsRefetch: vi.fn(),
+  steps: undefined as { checkStep: boolean; enterRoles: string[]; builtInRolesEnabled: boolean } | undefined,
   rows: [] as unknown[],
   hasMore: false, listError: false, queueError: false, retryQueue: vi.fn(),
   queue: [] as unknown[],
-  counts: { draft: 1, submitted: 3, returned: 0, validated: 5 } as Record<string, number> | undefined,
+  counts: { draft: 1, waiting_check: 2, submitted: 3, returned: 0, validated: 5 } as Record<string, number> | undefined,
   calls: [] as Array<[unknown, number]>,
   crews: [{ id: 'c1', code: 'CR-1', name: 'Pipe crew' }] as unknown[],
 }));
 vi.mock('@/src/hooks/useCrews', () => ({ useCrews: () => ({ data: h.crews }) }));
 vi.mock('@/src/hooks/useDailySiteReports', () => ({
+  useDailyReportValidateRoles: () => ({ data: h.validateRoles, isPending: false, isError: false }),
+  useDailyReportSteps: () => ({ data: h.steps, isPending: false, isError: h.stepsFailed, refetch: h.stepsRefetch }),
   useDailySiteReports: (filter: unknown, page: number) => { h.calls.push([filter, page]); return { data: { rows: h.rows, hasMore: h.hasMore }, isPending: false, isError: h.listError, refetch: vi.fn() }; },
   useDailySiteReportStatusCounts: () => ({ data: h.counts }),
   useDsrValidationQueue: () => ({ data: h.queue, isPending: false, isError: false, refetch: vi.fn() }),
-}));
-vi.mock('@/src/hooks/useDailyReportValidateRoles', () => ({
-  useDailyReportValidateRoles: () => ({ data: h.validateRoles, isPending: false, isError: false }),
 }));
 vi.mock('@/src/hooks/useScheduledReportsAccess', () => ({ useScheduledReportsAccess: () => ({ canManage: true, isAdmin: true, canEditRow: () => true }) }));
 vi.mock('./NewSiteReportDialog', () => ({ NewSiteReportDialog: () => <div data-testid="new-dialog" /> }));
@@ -38,7 +40,7 @@ import { viewMenu } from '@/src/test/pickView';
 const row = (id: string, status: string, crew_name: string | null = null, person_name: string | null = null) => ({ id, work_date: '2026-03-10', work_order_label: `WO ${id}`, author_name: 'Field One', status, crew_name, person_name });
 const renderAt = (url = '/site-reports') => render(<QueryClientTestProvider><MemoryRouter initialEntries={[url]}><SiteReports /></MemoryRouter></QueryClientTestProvider>);
 
-beforeEach(() => { h.queueError = false; h.realRole = 'Finance'; h.builtInRole = null; h.validateRoles = []; h.rows = []; h.hasMore = false; h.listError = false; h.queue = []; h.calls.length = 0; h.crews = [{ id: 'c1', code: 'CR-1', name: 'Pipe crew' }]; });
+beforeEach(() => { h.queueError = false; h.realRole = 'Finance'; h.builtInRole = null; h.validateRoles = []; h.steps = undefined; h.stepsFailed = false; h.rows = []; h.hasMore = false; h.listError = false; h.queue = []; h.calls.length = 0; h.crews = [{ id: 'c1', code: 'CR-1', name: 'Pipe crew' }]; });
 
 describe('site reports list', () => {
   it('lets a reviewer identify and open each report from its row', () => {
@@ -98,6 +100,46 @@ describe('site reports list', () => {
     expect(within(rowOf(/WO a/)).queryByText('Waiting for a validator')).toBeNull();
     expect(within(rowOf(/WO b/)).getByText('Waiting for a validator')).toBeInTheDocument();
     expect(within(rowOf(/WO b/)).queryByText(/without rate/)).toBeNull();
+  });
+
+  it('REQ-15 the Waiting for check view and its count show while the check step is on', () => {
+    h.steps = { checkStep: true, enterRoles: [], builtInRolesEnabled: true };
+    h.rows = [row('a', 'waiting_check'), row('b', 'draft')];
+    renderAt();
+    expect(within(viewMenu(/^Status$/)).getByRole('option', { name: /Waiting for check/ })).toHaveTextContent('2');
+    expect(within(viewMenu(/^Status$/)).getByRole('option', { name: /All reports/ })).toHaveTextContent('11');
+  });
+
+  it('REQ-15 with the check step off, no view and no count of the check shows, and an old address shows every report', () => {
+    h.steps = { checkStep: false, enterRoles: [], builtInRolesEnabled: true };
+    h.rows = [row('b', 'draft')];
+    renderAt('/site-reports?status=waiting_check');
+    expect(within(viewMenu(/^Status$/)).queryByRole('option', { name: /Waiting for check/ })).toBeNull();
+    expect(within(viewMenu(/^Status$/)).getByRole('option', { name: /All reports/ })).toHaveTextContent('9');
+    expect(h.calls.at(-1)).toEqual([{}, 0]);
+  });
+
+  it('REQ-15 when the check settings cannot be read, an old Waiting for check address shows every report', () => {
+    h.steps = undefined; h.stepsFailed = true;
+    h.rows = [row('b', 'draft')];
+    renderAt('/site-reports?status=waiting_check');
+    expect(h.calls.at(-1)).toEqual([{}, 0]);
+  });
+
+  it('N2 when the check settings cannot be read, the list says so and offers a retry', async () => {
+    h.steps = undefined; h.stepsFailed = true; h.stepsRefetch.mockClear();
+    renderAt();
+    const notice = await screen.findByTestId('dsr-steps-failed');
+    expect(notice).toHaveTextContent('The check settings did not load');
+    await userEvent.click(within(notice).getByRole('button', { name: 'Try again' }));
+    expect(h.stepsRefetch).toHaveBeenCalled();
+  });
+
+  it('REQ-14 a person holding a job role named to enter sees the New report action', () => {
+    h.realRole = 'Finance'; h.builtInRole = 'quantity_surveyor';
+    h.steps = { checkStep: true, enterRoles: ['quantity_surveyor'], builtInRolesEnabled: true };
+    renderAt();
+    expect(screen.getByRole('button', { name: 'New report' })).toBeInTheDocument();
   });
 
   it('groups by work order by default, so the work order shows once and each report is one line', () => {

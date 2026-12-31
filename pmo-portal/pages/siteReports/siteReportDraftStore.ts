@@ -23,6 +23,7 @@ const isForm = (f: unknown): f is SiteReportForm => {
   const x = f as Partial<SiteReportForm> | null;
   return !!x && typeof x === 'object'
     && ['startTime', 'endTime', 'weatherId', 'weatherNote', 'note', 'crewId', 'personId', 'areaId'].every((k) => typeof (x as Record<string, unknown>)[k] === 'string')
+    && (x.foremanPersonId === undefined || typeof x.foremanPersonId === 'string')
     && Array.isArray(x.progress) && Array.isArray(x.idle) && Array.isArray(x.consumables);
 };
 
@@ -51,8 +52,8 @@ export function clearSiteReportDraft(scope: DraftScope): void {
 }
 
 // ── "Start report" request id ────────────────────────────────────────────────
-export interface NewReportScope { orgId: string; userId: string; workOrderId: string; workDate: string }
-const newKey = (s: NewReportScope) => `${PREFIX}:new:${s.orgId}:${s.userId}:${s.workOrderId}:${s.workDate}`;
+export interface NewReportScope { orgId: string; userId: string; workOrderId: string; workDate: string; /** The foreman: a second foreman's create must not replay the first foreman's report. */ foremanPersonId?: string | null }
+const newKey = (s: NewReportScope) => `${PREFIX}:new:${s.orgId}:${s.userId}:${s.workOrderId}:${s.workDate}${s.foremanPersonId ? `:${s.foremanPersonId}` : ''}`;
 
 /** One id per person, work order and date, kept until the create is known to have worked: a retry after a lost reply returns the same report. */
 export function newReportRequestId(scope: NewReportScope): string {
@@ -72,7 +73,7 @@ export function clearNewReportRequestId(scope: NewReportScope): void {
 
 // ── "Start report" choices ───────────────────────────────────────────────────
 /** What the person picked in the Start report dialog, kept so an interruption does not lose it. One per organisation and user. */
-export interface NewReportChoices { projectId: string; project: { id: string; name: string; short_name: string | null; code: string | null } | null; workOrderId: string; workDate: string; crewId: string | null; personId: string }
+export interface NewReportChoices { projectId: string; project: { id: string; name: string; short_name: string | null; code: string | null } | null; workOrderId: string; workDate: string; crewId: string | null; personId: string; foremanPersonId?: string }
 export interface NewReportFormScope { orgId: string; userId: string }
 const choicesKey = (s: NewReportFormScope) => `${PREFIX}:new-choices:${s.orgId}:${s.userId}`;
 
@@ -89,7 +90,7 @@ export function loadNewReportChoices(scope: NewReportFormScope, now = Date.now()
     const p = v.project as NewReportChoices['project'] | undefined;
     const project = p && typeof p.id === 'string' && p.id === v.projectId && typeof p.name === 'string'
       ? { id: p.id, name: p.name, short_name: typeof p.short_name === 'string' ? p.short_name : null, code: typeof p.code === 'string' ? p.code : null } : null;
-    return { projectId: v.projectId!, project, workOrderId: v.workOrderId!, workDate: v.workDate!, crewId: v.crewId ?? null, personId: v.personId! };
+    return { projectId: v.projectId!, project, workOrderId: v.workOrderId!, workDate: v.workDate!, crewId: v.crewId ?? null, personId: v.personId!, ...(typeof v.foremanPersonId === 'string' && v.foremanPersonId ? { foremanPersonId: v.foremanPersonId } : {}) };
   } catch { return null; }
 }
 

@@ -56,6 +56,17 @@ by discipline. The list is the organisation's own.
 3. **Archive** a discipline you no longer use. It leaves the discipline pickers; cost records that
    already name it keep it. Edits and archiving wait for **Save changes** on the page. Other roles see the list read-only.
 
+### Give a work order a short name and a type
+
+A work order can carry a **Short name** (up to 40 characters) and a **Type**. Both are optional. A work order without them stays valid.
+
+1. In **New work order** or **Edit work order**, enter the **Short name**.
+2. Choose a **Type**. The field appears when your Admin has added at least one work order type.
+3. The work order page shows both in the header, after the client reference.
+4. An archived type stays on the work orders that already hold it. A new work order does not offer it.
+
+The people who can create or edit a draft work order can set both. An Admin keeps the list of types in **Administration** → **Project setup** → **Work orders** → **Work order types**. Choose **Add**, then **Save changes**. **Archive** a type to retire it.
+
 ## What the result looks like
 
 The page opens on **Site and scope** and carries the rest as tabs. Each tab has its own address,
@@ -161,6 +172,17 @@ dibaca per disiplin. Daftarnya milik organisasi sendiri.
    **Nama** (hingga 120). Gunakan **Ubah** untuk mengganti nama.
 3. **Arsipkan** disiplin yang tidak dipakai lagi. Ia keluar dari pilihan disiplin; catatan biaya
    yang sudah menyebutnya tetap memakainya. Perubahan dan pengarsipan menunggu **Simpan perubahan** di halaman. Peran lain melihat daftar ini tanpa dapat mengubah.
+
+### Memberi perintah kerja nama singkat dan jenis
+
+Perintah kerja dapat memiliki **Nama singkat** (hingga 40 karakter) dan **Jenis**. Keduanya opsional. Perintah kerja tanpa keduanya tetap sah.
+
+1. Di **Perintah kerja baru** atau **Edit SPK**, isi **Nama singkat**.
+2. Pilih **Jenis**. Kolom ini muncul jika Admin sudah menambahkan setidaknya satu jenis perintah kerja.
+3. Halaman perintah kerja menampilkan keduanya di kepala halaman, setelah referensi klien.
+4. Jenis yang diarsipkan tetap ada pada perintah kerja yang sudah memilikinya. Perintah kerja baru tidak menawarkannya.
+
+Orang yang dapat membuat atau mengubah draf perintah kerja dapat mengisi keduanya. Admin mengelola daftar jenis di **Administrasi** → **Pengaturan proyek** → **Perintah kerja** → **Jenis perintah kerja**. Pilih **Tambah**, lalu **Simpan perubahan**. **Arsipkan** jenis untuk menghentikannya.
 
 ## Bagaimana hasilnya
 

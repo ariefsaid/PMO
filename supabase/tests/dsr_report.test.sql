@@ -213,7 +213,7 @@ select throws_ok($$select public.dsr_return((select v from ids where k = 'r3'), 
 select lives_ok($$select public.dsr_return((select v from ids where k = 'r3'), 'Quantity looks too high')$$, 'AC-DSR-008 the validator returns it');
 set local request.jwt.claims = '{"sub":"15220000-0000-0000-0000-0000000000b1","role":"authenticated"}';
 select lives_ok($$select public.dsr_save_draft(jsonb_build_object('id', (select v from ids where k = 'r3'),
-  'progress', jsonb_build_array(jsonb_build_object('work_order_line_id', '15220000-0000-0000-0000-000000000011', 'quantity', 12)), 'expected_revision', (select updated_at from public.daily_site_reports where id = (select v from ids where k = 'r3'))))$$,
+  'progress', jsonb_build_array(jsonb_build_object('id', (select id from public.dsr_progress_lines where report_id = (select v from ids where k = 'r3') order by position limit 1), 'work_order_line_id', '15220000-0000-0000-0000-000000000011', 'quantity', 12)), 'expected_revision', (select updated_at from public.daily_site_reports where id = (select v from ids where k = 'r3'))))$$,
   'AC-DSR-008 the author edits the returned report');
 select lives_ok($$select public.dsr_submit((select v from ids where k = 'r3'))$$, 'AC-DSR-008 and resubmits');
 select results_eq($$select action from dsr_events where report_id = (select v from ids where k = 'r3') order by at, id$$,
@@ -229,7 +229,7 @@ select throws_ok($$select public.dsr_save_draft(jsonb_build_object('id', (select
 set local request.jwt.claims = '{"sub":"15220000-0000-0000-0000-0000000000b3","role":"authenticated"}';
 insert into ids select 'c1', public.dsr_correct((select v from ids where k = 'r1'), 'Weld quantity was 20');
 select lives_ok($$select public.dsr_save_draft(jsonb_build_object('id', (select v from ids where k = 'c1'),
-  'progress', jsonb_build_array(jsonb_build_object('work_order_line_id', '15220000-0000-0000-0000-000000000011', 'quantity', 20)), 'expected_revision', (select updated_at from public.daily_site_reports where id = (select v from ids where k = 'c1'))))$$,
+  'progress', jsonb_build_array(jsonb_build_object('id', (select id from public.dsr_progress_lines where report_id = (select v from ids where k = 'c1') order by position limit 1), 'work_order_line_id', '15220000-0000-0000-0000-000000000011', 'quantity', 20)), 'expected_revision', (select updated_at from public.daily_site_reports where id = (select v from ids where k = 'c1'))))$$,
   'AC-DSR-009 the corrector edits the new version');
 select public.dsr_submit((select v from ids where k = 'c1'));
 select throws_ok($$select public.dsr_validate((select v from ids where k = 'c1'))$$, '42501', null, 'AC-DSR-009 the corrector cannot validate their own version');

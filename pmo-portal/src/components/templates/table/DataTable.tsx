@@ -73,6 +73,8 @@ export interface Column<Row> {
   hideable?: boolean;
   /** Hide this column by default until the user turns it on in the column chooser. */
   defaultHidden?: boolean;
+  /** The group heading this column is listed under in the column chooser. Columns of one group follow each other. */
+  group?: string;
   /**
    * Extra Tailwind classes applied to both the `<th>` and each `<td>` in this column.
    * Use for responsive hiding, e.g. `"hidden xl:table-cell"`.
@@ -129,6 +131,8 @@ export interface CardLines {
   progress?: CardFact;
   /** A blocking reason that only the row states. It sits under the two lines. */
   note?: React.ReactNode;
+  /** The value stands at the end of the name's line, the progress at the end of the second line, and the status has a third line. Absent: the default two lines. */
+  valueFirst?: boolean;
 }
 
 export interface DataTableSelection<Row> {

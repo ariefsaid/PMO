@@ -254,7 +254,8 @@
     "draft": "Draf",
     "submitted": "Menunggu validasi",
     "returned": "Dikembalikan",
-    "validated": "Tervalidasi"
+    "validated": "Tervalidasi",
+    "waiting_check": "Menunggu pengecekan"
   },
   "quantityChange": {
     "draft": "Draf",

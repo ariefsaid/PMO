@@ -78,6 +78,8 @@ const enterProgress = async (page: Page) => {
   await page.getByRole('button', { name: 'Add progress' }).click();
   await pickComboboxOption(page, page, /^Contract item/, /W-1 · Weld joints/);
   await page.getByLabel(/^Quantity/).fill('12.5');
+  // On a phone the line is a sheet over the page: Done closes it and leaves the line as a row (approved line sheet).
+  await page.getByRole('button', { name: 'Done' }).click();
 };
 const saveDraft = async (page: Page) => {
   await page.getByRole('button', { name: 'Report actions' }).click();
@@ -95,7 +97,7 @@ test('JOB-3590 Save draft without a connection says so at once, and the text rea
   const notice = page.getByTestId('dsr-offline');
   await expect(notice).toHaveText('You are offline. Your changes are not on the server yet. They are kept on this device.', { timeout: 2_000 });
   await expect(notice).toBeInViewport();
-  await expect(page.getByLabel(/^Quantity/)).toHaveValue('12.5');
+  await expect(page.getByTestId('dsr-line-0')).toContainText('12.5');
   expect((await reports())[0].progress).toEqual([]);
 
   await context.setOffline(false);
@@ -144,7 +146,7 @@ test('JOB-3590 a start and a send whose replies are lost, each tried again, leav
   expect((await reports()).map((r) => r.status), 'the server already holds the sent report').toEqual(['submitted']);
   // The report stays on the screen, and says that the send is not confirmed.
   await expect(page.getByTestId('dsr-send-unconfirmed')).toBeVisible();
-  await expect(page.getByLabel(/^Quantity/)).toHaveValue('12.5');
+  await expect(page.getByTestId('dsr-line-0')).toContainText('12.5');
 
   // The connection is back, with no word from the browser about it. The page reads the report again by itself, shows
   // it as sent, and offers no second send.
@@ -184,7 +186,7 @@ test('JOB-3904 a phone that goes offline as the report is sent keeps the report 
   const notice = page.getByTestId('dsr-send-unconfirmed');
   await expect(notice).toHaveText('The send is not confirmed yet. The report may already be sent. This page checks again when the connection is back.', { timeout: 20_000 });
   await expect(notice).toBeInViewport();
-  await expect(page.getByLabel(/^Quantity/)).toHaveValue('12.5');
+  await expect(page.getByTestId('dsr-line-0')).toContainText('12.5');
   await expect(page.getByText('This report could not be loaded.')).toHaveCount(0);
 
   await context.setOffline(false);

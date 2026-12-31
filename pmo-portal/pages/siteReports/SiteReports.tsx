@@ -6,6 +6,7 @@ import { ListPage } from '@/src/components/templates/ListPage';
 import { WindowPaginationFooter } from '@/src/components/templates/table/PaginationFooter';
 import { DSR_PAGE_SIZE } from '@/src/lib/db/dailySiteReports';
 import { Button } from '@/src/components/blocks/ActionButton';
+import { StatusNotice } from '@/src/components/blocks/StatusNotice';
 import { ListState } from '@/src/components/blocks/ListState';
 import { useColumnVisibility } from '@/src/components/templates/table/useColumnVisibility';
 import { ExportAllButton } from '@/src/components/export';
@@ -17,7 +18,8 @@ import { useAuth } from '@/src/auth/useAuth';
 import { useEffectiveRole } from '@/src/auth/impersonation';
 import { can } from '@/src/auth/policy';
 import { useDailySiteReports, useDailySiteReportStatusCounts, useDsrValidationQueue } from '@/src/hooks/useDailySiteReports';
-import { useDailyReportValidateRoles } from '@/src/hooks/useDailyReportValidateRoles';
+import { useDailyReportValidateRoles } from '@/src/hooks/useDailySiteReports';
+import { useDailyReportSteps } from '@/src/hooks/useDailySiteReports';
 import { useCrews } from '@/src/hooks/useCrews';
 import { NewSiteReportDialog } from './NewSiteReportDialog';
 import { CrewsLink } from './CrewsLink';
@@ -49,13 +51,20 @@ const SiteReports: React.FC = () => {
   const [pageSize, setPageSize] = usePageSize(DSR_PAGE_SIZE);
   const [newOpen, setNewOpen] = useState(false);
   const [groupMode, setGroupMode] = useState('workOrder');
-  const status = (SITE_REPORT_STATUSES as string[]).includes(params.get('status') ?? '')
-    ? (params.get('status') as DsrStatus)
+  // The check step settings. Until they answer, the step counts as off: no tab, no word of it.
+  const stepsRead = useDailyReportSteps();
+  const steps = stepsRead.data;
+  const checkStep = steps?.checkStep === true;
+  const asked = params.get('status') ?? '';
+  // "Waiting for check" is a view only while the step is on. Once the settings are read and the step is off, or the read failed, an old address shows every report.
+  const status = (SITE_REPORT_STATUSES as string[]).includes(asked) && (asked !== 'waiting_check' || checkStep || (steps === undefined && !stepsRead.isError))
+    ? (asked as DsrStatus)
     : undefined;
 
   // A PM's own-project check happens per record; at list level the role decides whether the doorway shows.
   const asOwnPm = { realRole, builtInRoleKey, dailyReportValidateRoles, currentUserId: userId, record: { project_manager_id: userId } };
-  const mayEnter = can('create', 'dailySiteReport', asOwnPm);
+  const enterRoles = steps?.builtInRolesEnabled ? steps.enterRoles : undefined;
+  const mayEnter = can('create', 'dailySiteReport', { ...asOwnPm, dailyReportEnterRoles: enterRoles });
   const filter = useMemo<DsrListFilter>(() => ({ ...(status ? { status } : {}), ...(crewId ? { crewId } : {}), ...(pageSize === DSR_PAGE_SIZE ? {} : { pageSize }) }), [status, crewId, pageSize]);
   const mayValidate = can('approve', 'dailySiteReport', { ...asOwnPm, record: { ...asOwnPm.record, author_id: null } });
   const list = useDailySiteReports(filter, page);
@@ -90,7 +99,7 @@ const SiteReports: React.FC = () => {
   // The export always carries the work order column, grouped or not.
   const exportColumns = useMemo(() => siteReportColumns(t, stockFlags), [t, stockFlags]);
   const columnVisibility = useColumnVisibility('siteReports', columns, userId ?? undefined);
-  const totalInView = counts ? (status ? counts[status] : SITE_REPORT_STATUSES.reduce((n, k) => n + counts[k], 0)) : undefined;
+  const totalInView = counts ? (status ? counts[status] : SITE_REPORT_STATUSES.filter((k) => checkStep || k !== 'waiting_check').reduce((n, k) => n + counts[k], 0)) : undefined;
   const exactTotal = reports?.hasMore && totalInView !== undefined && totalInView <= (page + 1) * pageSize
     ? undefined : totalInView ?? (reports && !reports.hasMore ? page * pageSize + reports.rows.length : undefined);
 
@@ -111,7 +120,7 @@ const SiteReports: React.FC = () => {
         ),
       }}
       viewsConfig={{
-        options: siteReportViewOptions(t, counts),
+        options: siteReportViewOptions(t, counts, checkStep),
         value: status ?? '',
         onChange: (next) => setParam('status', next || null),
         ariaLabel: t('list.status', 'Status'),
@@ -137,6 +146,13 @@ const SiteReports: React.FC = () => {
       mobileCountTestId="dsr-mobile-count"
     >
       <div className="space-y-3">
+      {stepsRead.isError && !steps && (
+        <StatusNotice tone="warning" role="alert" data-testid="dsr-steps-failed">
+          <p className="font-medium text-foreground">{t('check.settingsFailedTitle', 'The check settings did not load')}</p>
+          <p>{t('check.settingsFailedListDetail', 'Without them, the Waiting for check view and the New report action may be missing. Check the connection and try again.')}</p>
+          <div className="flex gap-2"><Button variant="outline" size="sm" onClick={() => void stepsRead.refetch()}>{t('check.settingsRetry', 'Try again')}</Button></div>
+        </StatusNotice>
+      )}
       <section aria-label={t('list.title', 'Reports')} className="space-y-3">
         {list.isPending ? (
           <ListState variant="loading" rows={4} />

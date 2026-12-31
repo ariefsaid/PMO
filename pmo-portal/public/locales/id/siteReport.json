@@ -6,7 +6,9 @@
     "save": "Simpan draf",
     "submit": "Kirim",
     "validate": "Validasi",
-    "withdraw": "Tarik kembali"
+    "withdraw": "Tarik kembali",
+    "markChecked": "Tandai sudah dicek",
+    "resubmit": "Kirim ulang"
   },
   "checkpoints": {
     "confirm": "Catat sekarang",
@@ -75,11 +77,16 @@
     "nextFix": "memperbaiki laporan lalu mengirimnya lagi.",
     "nextValidate": "memvalidasi laporan.",
     "project": "Proyek",
-    "hiddenFix": "Minta akses kepada administrator"
+    "hiddenFix": "Minta akses kepada administrator",
+    "nextCheck": "mencocokkan jumlah dengan formulir kertas.",
+    "waitingForRoles": "Menunggu {{roles}}.",
+    "waitingForChecker": "Menunggu pengecek.",
+    "someone": "Seseorang"
   },
   "detail": {
     "correction": "Koreksi: {{reason}}",
     "error": "Laporan ini tidak dapat dimuat.",
+    "foremanCannotValidate": "Anda adalah mandor yang tercantum pada laporan ini, jadi orang lain yang memvalidasi atau mengembalikannya.",
     "needsPhoto": "Foto formulir kertas diperlukan untuk validasi",
     "nobodyCanValidate": "Saat ini tidak ada anggota aktif yang dapat memvalidasi laporan ini.",
     "notFound": "Laporan tidak ditemukan",
@@ -98,7 +105,17 @@
     "discard": "Buang perubahan",
     "discardTitle": "Buang perubahan yang belum disimpan",
     "discardBody": "Perubahan sejak penyimpanan terakhir dihapus dari perangkat ini. Draf yang tersimpan dan fotonya tetap ada.",
-    "discardConfirm": "Buang"
+    "discardConfirm": "Buang",
+    "foreman": "Mandor {{name}}",
+    "foremanLoading": "…",
+    "typedBy": "Diketik oleh {{name}}",
+    "otherReports": "Laporan lain pada hari itu",
+    "noForeman": "Tanpa mandor",
+    "enteredCannotValidate": "Anda mengisi laporan ini, jadi orang lain yang memvalidasi atau mengembalikannya.",
+    "checkedCannotValidate": "Anda mengecek atau mengubah laporan ini, jadi orang lain yang memvalidasi atau mengembalikannya.",
+    "foremanCannotCheck": "Anda adalah mandor yang tercantum pada laporan ini, jadi orang lain yang mengeceknya.",
+    "enteredCannotCheck": "Anda mengisi laporan ini, jadi orang lain yang mengeceknya.",
+    "revisionUnknown": "Belum tersimpan. Layar ini tidak dapat memeriksa perubahan pada laporan. Perubahan Anda tetap ada di perangkat ini. Coba lagi."
   },
   "equipment": {
     "add": "Tambah pemakaian",
@@ -134,7 +151,50 @@
     "superseded": "Diganti oleh koreksi",
     "title": "Riwayat",
     "validated": "Divalidasi",
-    "withdrawn": "Ditarik kembali oleh pembuat"
+    "withdrawn": "Ditarik kembali oleh pembuat",
+    "checked": "Dicek",
+    "moved_to_check": "Dipindah ke pengecekan saat langkah dinyalakan",
+    "moved_to_validation": "Dipindah ke validasi saat langkah dimatikan",
+    "returned_to_check": "Dikembalikan ke pengecekan",
+    "by": {
+      "created": "{{name}} memulai laporan",
+      "submitted": "{{name}} mengirim laporan",
+      "withdrawn": "{{name}} menarik kembali laporan",
+      "returned": "{{name}} mengembalikan laporan",
+      "returned_to_check": "{{name}} mengembalikan laporan ke pengecekan",
+      "validated": "{{name}} memvalidasi laporan",
+      "checked": "{{name}} mengecek laporan",
+      "corrected": "{{name}} memulai koreksi",
+      "superseded": "Diganti oleh koreksi",
+      "photo_removed": "{{name}} menghapus foto formulir kertas",
+      "moved_to_check": "Dipindah ke pengecekan saat langkah dinyalakan",
+      "moved_to_validation": "Dipindah ke validasi saat langkah dimatikan"
+    },
+    "change": {
+      "quantity": "{{line}}: jumlah {{from}} → {{to}}",
+      "item": "{{line}}: item dipilih",
+      "stage": "{{line}}: tahap {{from}} → {{to}}",
+      "added": "{{line}}: ditambah, {{quantity}}",
+      "removed": "{{line}}: dihapus, {{from}} → {{to}}",
+      "restored": "{{line}}: dipulihkan, {{quantity}}",
+      "unit": "{{line}}: satuan {{from}} → {{to}}",
+      "description": "{{line}}: pekerjaan {{from}} → {{to}}",
+      "crew": "{{line}}: regu {{from}} → {{to}}",
+      "section": "{{line}}: bagian {{from}} → {{to}}",
+      "subArea": "{{line}}: Sub area {{from}} → {{to}}",
+      "scopeOfWork": "{{line}}: lingkup kerja {{from}} → {{to}}",
+      "remark": "{{line}}: catatan baris {{from}} → {{to}}",
+      "extra": "{{line}}: {{label}} {{from}} → {{to}}",
+      "column": "kolom"
+    },
+    "changedLines_one": "{{name}} mengubah {{count}} baris",
+    "changedLines_other": "{{name}} mengubah {{count}} baris",
+    "changedLine": "{{name}} mengubah “{{line}}”",
+    "removedLine": "{{name}} menghapus “{{line}}”",
+    "reasonLine": "Alasan: {{reason}}",
+    "reportedLine": "Dilaporkan: {{list}}",
+    "fileLine": "Berkas: {{name}}",
+    "empty": "kosong"
   },
   "hours": {
     "workTime": "Waktu kerja",
@@ -152,7 +212,8 @@
     "summaryTitle": "Jam kerja dan cuaca",
     "idle": "Waktu menganggur",
     "minutesShort_one": "{{count}} mnt",
-    "minutesShort_other": "{{count}} mnt"
+    "minutesShort_other": "{{count}} mnt",
+    "scope": "Jam ini dihitung sekali untuk perintah kerja dan hari itu, berapa pun jumlah laporannya."
   },
   "list": {
     "loadedCount": "{{count}} laporan dimuat, masih ada lainnya",
@@ -182,7 +243,8 @@
     "groupNone": "Kelompokkan menurut: Tidak ada",
     "groupCrew": "Kelompokkan menurut: Kru",
     "groupStatus": "Kelompokkan menurut: Status",
-    "groupWorkOrder": "Kelompokkan menurut: Perintah kerja"
+    "groupWorkOrder": "Kelompokkan menurut: Perintah kerja",
+    "foreman": "Mandor"
   },
   "lost": {
     "archived": "Diarsipkan",
@@ -194,6 +256,12 @@
   },
   "nav": "Laporan lapangan",
   "new": {
+    "foreman": "Mandor",
+    "foremanHelp": "Opsional. Setiap mandor memiliki satu laporan untuk satu perintah kerja per hari.",
+    "foremenError": "Daftar orang tidak dapat dimuat.",
+    "existsForeman": "{{name}} sudah punya laporan untuk {{date}}.",
+    "existsNoForeman": "Laporan tanpa mandor sudah ada untuk {{date}}.",
+    "openExisting": "Buka laporan",
     "create": "Mulai laporan",
     "date": "Tanggal kerja",
     "exists": "Sudah ada laporan untuk tanggal ini",
@@ -285,7 +353,8 @@
     "rowMenu": "Tindakan untuk {{name}}",
     "total_one": "Total {{hours}} jam, {{count}} orang",
     "total_other": "Total {{hours}} jam, {{count}} orang",
-    "rowActions": "Tindakan"
+    "rowActions": "Tindakan",
+    "dayTitle": "Jam kerja orang untuk perintah kerja dan hari itu"
   },
   "photos": {
     "addForm": "Foto formulir kertas",
@@ -336,10 +405,11 @@
     "unrated_other": "{{count}} tanpa tarif"
   },
   "revenue": {
-    "day": "Pendapatan hari itu",
+    "day": "Pendapatan laporan ini",
     "toDate": "Tervalidasi sampai kini",
     "qsAccess": "Quantity Surveyor melihat pendapatan laporan harian tervalidasi",
-    "qsAccessHelp": "Menampilkan tarif dan nilai tetap untuk satu laporan tervalidasi. Izin pendapatan dan biaya lainnya tetap sama."
+    "qsAccessHelp": "Menampilkan tarif dan nilai tetap untuk satu laporan tervalidasi. Izin pendapatan dan biaya lainnya tetap sama.",
+    "notShown": "Pendapatan tidak tampil untuk peran Anda."
   },
   "stock": {
     "title": "Stok",
@@ -399,7 +469,9 @@
     "notSent": "Belum terkirim: koneksi terputus lebih dulu",
     "notSentDetail": "Laporan masih ada di sini. Kirim lagi.",
     "needsPhotoFirst": "Belum terkirim: tambahkan dulu foto formulir kertas",
-    "withdrawn": "Laporan ditarik kembali. Anda bisa mengubahnya lagi."
+    "withdrawn": "Laporan ditarik kembali. Anda bisa mengubahnya lagi.",
+    "checked": "Laporan ditandai sudah dicek",
+    "submittedCheck": "Dikirim untuk pengecekan"
   },
   "empty": {
     "detail": "Isi sedikitnya satu: {{list}}.",
@@ -409,7 +481,9 @@
     "progress": "kemajuan pekerjaan"
   },
   "who": {
-    "title": "Regu dan wilayah",
+    "foreman": "Mandor",
+    "foremanHelp": "Setiap mandor memiliki satu laporan untuk satu perintah kerja per hari. Mandor tidak dapat memvalidasi atau mengembalikan laporan.",
+    "title": "Mandor, regu dan wilayah",
     "crew": "Regu",
     "noCrew": "Tanpa regu",
     "person": "Orang (bila tidak ada regu)",
@@ -439,14 +513,28 @@
     "group": {
       "label": "Kelompokkan menurut",
       "none": "Kelompokkan menurut: Tidak ada",
-      "status": "Kelompokkan menurut: Status"
+      "status": "Kelompokkan menurut: Status",
+      "day": "Grup: Hari"
     },
     "search.placeholder": "Cari laporan lapangan…",
     "search.ariaLabel": "Cari laporan lapangan",
     "openRow": "Buka laporan tanggal {{day}}",
     "noMatchTitle": "Tidak ada laporan lapangan yang cocok dengan filter ini.",
     "noMatchSub": "Coba status lain atau kosongkan pencarian.",
-    "clearFilters": "Hapus semua filter"
+    "clearFilters": "Hapus semua filter",
+    "col": {
+      "foreman": "Mandor",
+      "hours": "Jam kerja",
+      "date": "Tanggal",
+      "who": "Regu atau orang",
+      "author": "Pembuat"
+    },
+    "hm": "{{h}} j {{m}} m",
+    "dayReports_one": "{{count}} laporan",
+    "dayReports_other": "{{count}} laporan",
+    "dayTotal": "Total {{worked}}",
+    "dayIdle": "menganggur {{idle}} mnt",
+    "typedBy": "Diketik oleh {{name}}"
   },
   "conflict": {
     "toastTitle": "Tidak tersimpan: laporan berubah",
@@ -466,9 +554,132 @@
       "crewId": "regu",
       "personId": "orang",
       "areaId": "wilayah tarif",
+      "foremanPersonId": "mandor",
       "progress": "progres",
       "idle": "waktu menganggur",
       "consumables": "bahan habis pakai"
     }
+  },
+  "lines": {
+    "newLine": "Baris baru",
+    "noQuantity": "Tanpa jumlah",
+    "change": "Ubah",
+    "delete": "Hapus baris",
+    "done": "Selesai",
+    "restore": "Pulihkan",
+    "removed": "Dihapus",
+    "work": "Pekerjaan",
+    "describe": "Tulis pekerjaannya",
+    "tooLong": "Paling banyak 500 karakter",
+    "quantityOptional": "Jumlah dikerjakan (opsional)",
+    "activityHelp": "Tanpa jumlah, baris ini tercatat sebagai kegiatan dan tidak menghasilkan pendapatan.",
+    "writeWork": "Tulis pekerjaan tanpa item",
+    "reportedWas": "Dilaporkan {{quantity}} {{unit}}",
+    "lockedByChecker": "Dihapus pengecek",
+    "removedByYou": "Anda hapus",
+    "removedByAuthor": "Dihapus penulis",
+    "removedByChecker": "Dihapus pengecek",
+    "addedByChecker": "Ditambah pengecek",
+    "itemChosenByChecker": "Item dipilih pengecek",
+    "changedByChecker": "Diubah pengecek",
+    "changedByAuthor": "Diubah penulis",
+    "sheetTitle": "Baris progres",
+    "checkedFor": "Jumlah dicek, {{name}}",
+    "needsItem": "Wajib ada sebelum ditandai sudah dicek",
+    "rowMenu": "Tindakan untuk {{name}}",
+    "chooseItem": "Ganti item kontrak",
+    "changeStage": "Ganti tahap",
+    "removeLine": "Hapus baris",
+    "stage": "Tahap",
+    "noStage": "Tidak ada tahap",
+    "addLine": "Tambah baris",
+    "openLine": "Buka {{name}}",
+    "addedShort": "Ditambah",
+    "changedShort": "Diubah",
+    "actions": "Tindakan",
+    "unit": "Satuan",
+    "edit": "Ubah",
+    "reportedHelp": "Dilaporkan adalah jumlah yang pertama Anda kirim. Jumlah ini tidak berubah, juga setelah Anda mengirim ulang.",
+    "writtenByForeman": "Ditulis mandor: “{{words}}”",
+    "subArea": "Sub area",
+    "scopeOfWork": "Lingkup kerja",
+    "remark": "Catatan baris",
+    "remarkPlaceholder": "Opsional",
+    "notSet": "Belum diisi",
+    "tooLong200": "Paling banyak 200 karakter",
+    "numberOnly": "Isi dengan angka, misalnya 6 atau 6,5",
+    "columnsFailed": "Kolom tambahan tidak dapat dibaca, jadi nilainya disembunyikan.",
+    "archivedDropped": "Kolom \"{{column}}\" diarsipkan saat Anda mengetik. Nilainya tidak tersimpan. Perubahan lain tetap ada: simpan lagi.",
+    "noStageChosen": "Belum memilih tahap",
+    "mode": {
+      "checker": {
+        "changed": "Diubah",
+        "removed": "Dihapus",
+        "added": "Ditambah",
+        "item": "Item dipilih"
+      },
+      "reader": {
+        "changed": "Jumlah diubah",
+        "removed": "Dihapus",
+        "added": "Ditambah",
+        "item": "Item dipilih"
+      }
+    },
+    "workPlaceholder": "Tulis pekerjaannya",
+    "stagesFailed": "Daftar tahap tidak termuat",
+    "stagesFailedHelp": "Tahap tidak dapat dibaca. Periksa sambungan. Tahap yang Anda tulis tetap seperti semula.",
+    "stagesRetry": "Muat tahap lagi",
+    "stagesLoading": "Memuat tahap"
+  },
+  "paper": {
+    "title": "Formulir kertas",
+    "enlarge": "Perbesar",
+    "alt": "Foto formulir kertas",
+    "error": "Foto tidak bisa dibuka.",
+    "loading": "Memuat foto…",
+    "needed": "Foto wajib ada sebelum laporan dikirim",
+    "add": "Tambah foto formulir kertas",
+    "view": "Lihat formulir kertas",
+    "uploadFailed": "Foto tidak dapat ditambahkan."
+  },
+  "returned": {
+    "title": "{{name}} mengembalikan laporan ini kepada penulis",
+    "titleToYou": "{{name}} mengembalikan laporan ini kepada Anda"
+  },
+  "check": {
+    "work": "Pekerjaan",
+    "reported": "Dilaporkan",
+    "checked": "Jumlah dicek",
+    "checkedShort": "Dicek",
+    "reportedValue": "Dilaporkan {{value}}",
+    "checkedValue": "Dicek {{value}}",
+    "reasonFor_one": "Alasan untuk {{count}} perubahan",
+    "reasonFor_other": "Alasan untuk {{count}} perubahan",
+    "reasonRequired": "Wajib: satu alasan untuk perubahan Anda",
+    "reasonTitle": "Tulis alasan",
+    "reasonDetail": "Tulis satu alasan untuk perubahan Anda, lalu tandai laporan sudah dicek.",
+    "needsItemTitle": "Pilih item kontrak dulu",
+    "needsItemDetail": "“{{name}}” punya jumlah tetapi belum punya item kontrak. Pilih item kontraknya, lalu tandai laporan sudah dicek.",
+    "notice": "{{name}} mengubah {{changed}} dari {{total}} baris",
+    "noticeNone": "{{name}} mengecek laporan dan tidak mengubah apa pun",
+    "blankTitle": "Pilih item untuk baris baru",
+    "blankDetail": "Pilih item kontrak untuk baris yang Anda tambah, tulis pekerjaannya, atau hapus barisnya. Lalu tandai laporan sudah dicek.",
+    "reconcileTitle": "Tersimpan, belum terkonfirmasi",
+    "reconcileDetail": "Perubahan Anda tersimpan, tetapi halaman ini belum bisa membaca laporan lagi. Tekan tombolnya lagi setelah koneksi kembali.",
+    "lost": {
+      "withdrawn": "Pembuat laporan menarik laporan ini kembali saat Anda mengecek.",
+      "stepOff": "Tahap pengecekan dimatikan saat Anda mengecek laporan ini. Laporan kini menunggu validasi.",
+      "checked": "Orang lain menandai laporan ini sudah dicek saat Anda mengetik.",
+      "other": "Laporan ini berubah saat Anda mengecek.",
+      "kept": "Yang Anda ketik tetap ada di bawah. Salin atau buang.",
+      "copy": "Salin",
+      "discard": "Buang"
+    },
+    "newerTitle": "Belum ditandai",
+    "newerDetail": "Anda mengubah laporan saat sedang disimpan. Perubahan pertama sudah tersimpan. Perubahan yang lebih baru belum tersimpan. Periksa, lalu tekan tombolnya lagi.",
+    "settingsFailedTitle": "Pengaturan pengecekan tidak termuat",
+    "settingsFailedDetail": "Tanpa pengaturan itu, tindakan pengecekan tetap tersembunyi. Periksa sambungan, lalu coba lagi.",
+    "settingsRetry": "Coba lagi",
+    "settingsFailedListDetail": "Tanpa pengaturan itu, tampilan Menunggu pengecekan dan tindakan Laporan baru mungkin tidak ada. Periksa sambungan, lalu coba lagi."
   }
 }

@@ -2,6 +2,7 @@ import { ProjectSearchField, type ProjectChoice } from '@/src/components/project
 import { lookupRecovery } from '@/src/lib/lookupRecovery';
 import { FormGrid } from '@/src/components/blocks/form/Frame';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { Link } from 'react-router';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { EntityFormModal } from '@/src/components/templates/EntityFormModal';
@@ -17,6 +18,7 @@ import { useCrews } from '@/src/hooks/useCrews';
 import { classifyMutationError, joinSentences } from '@/src/lib/classifyMutationError';
 import { safeTrack, trackFormOutcome, trackFormRetried, trackJobStarted } from '@/src/lib/analytics';
 import { orgDayNow as todayIso } from '@/src/hooks/useOrgToday';
+import { formatDay } from '@/src/lib/format';
 import { focusFirstInvalid } from '@/src/components/blocks/form/focusFirstInvalid';
 import { clearNewReportChoices, clearNewReportRequestId, loadNewReportChoices, newReportRequestId, saveNewReportChoices } from './siteReportDraftStore';
 
@@ -44,7 +46,12 @@ export const NewSiteReportDialog: React.FC<{ onClose: () => void; onCreated: (id
   const [workDate, setWorkDate] = useState(saved?.workDate && saved.workDate <= todayIso() ? saved.workDate : todayIso());
   const [pickedCrew, setPickedCrew] = useState<string | null>(saved?.crewId ?? null);
   const [rawPerson, setPickedPerson] = useState(saved?.personId ?? '');
+  const [rawForeman, setForeman] = useState(saved?.foremanPersonId ?? '');
   const [error, setError] = useState<string | null>(null);
+  // The report that already exists for the same foreman, work order and day (REQ-03): the refusal links to it.
+  const [existing, setExisting] = useState<string | null>(null);
+  // The refusal names this foreman's report: the foreman field takes the error border.
+  const [duplicate, setDuplicate] = useState(false);
   const { save } = useDailySiteReportMutations(projectId);
   const queryClient = useQueryClient();
   const orderScope = ['daily-site-reports', orgId, currentUser?.id, 'new', 'work-orders', projectId] as const;
@@ -69,6 +76,14 @@ export const NewSiteReportDialog: React.FC<{ onClose: () => void; onCreated: (id
     staleTime: 300_000,
   });
   const pickedPerson = people.data && !people.data.some((p) => p.id === rawPerson) ? '' : rawPerson;
+  // The foreman: any person of the organisation, with or without a login. The read gives the id and the name only.
+  const foremen = useQuery({
+    queryKey: ['daily-site-reports', orgId, 'new', 'foremen'],
+    queryFn: () => repositories.dailySiteReport.listForemanChoices(),
+    enabled: Boolean(orgId),
+    staleTime: 300_000,
+  });
+  const foremanId = foremen.data && !foremen.data.some((p) => p.id === rawForeman) ? '' : rawForeman;
   const woFailed = Boolean(projectId) && workOrders.isError;
   const woPending = Boolean(projectId) && workOrders.isPending && !workOrders.isError;
   const noOrders = workOrders.isSuccess && workOrders.data.pages[0]?.rows.length === 0;
@@ -83,6 +98,7 @@ export const NewSiteReportDialog: React.FC<{ onClose: () => void; onCreated: (id
   const retryTarget = useRef<{ id: string; button: HTMLButtonElement } | null>(null);
   const orderField = fieldId + '-order';
   const personField = fieldId + '-person';
+  const foremanField = fieldId + '-foreman';
   const crewField = fieldId + '-crew';
   const feedback = (id: string, read: Parameters<typeof lookupRecovery>[0], message: string, loading: string) => {
     const status = lookupRecovery(read);
@@ -116,17 +132,17 @@ export const NewSiteReportDialog: React.FC<{ onClose: () => void; onCreated: (id
   // A saved crew the person can no longer pick (archived, no longer led or visible) falls back to the default; "No crew" stays.
   const crewId = pickedCrew && crews.data && !crews.data.some((c) => c.id === pickedCrew) ? ownCrew : pickedCrew ?? ownCrew;
 
-  const hasChoices = Boolean(projectId || rawWorkOrderId || pickedCrew !== null || rawPerson || workDate !== todayIso());
+  const hasChoices = Boolean(projectId || rawWorkOrderId || pickedCrew !== null || rawPerson || rawForeman || workDate !== todayIso());
   useEffect(() => {
     if (!formScope || !hasChoices) return;
     saveNewReportChoices(formScope, {
       projectId, project: pickedProject && pickedProject.id === projectId ? { id: pickedProject.id, name: pickedProject.name, short_name: pickedProject.short_name ?? null, code: pickedProject.code ?? null } : null,
-      workOrderId: rawWorkOrderId, workDate, crewId: pickedCrew, personId: rawPerson,
+      workOrderId: rawWorkOrderId, workDate, crewId: pickedCrew, personId: rawPerson, foremanPersonId: rawForeman,
     });
-  }, [formScope?.orgId, formScope?.userId, hasChoices, projectId, pickedProject, rawWorkOrderId, workDate, pickedCrew, rawPerson]); // eslint-disable-line react-hooks/exhaustive-deps -- formScope is rebuilt each render, so its org and user ids stand for it
+  }, [formScope?.orgId, formScope?.userId, hasChoices, projectId, pickedProject, rawWorkOrderId, workDate, pickedCrew, rawPerson, rawForeman]); // eslint-disable-line react-hooks/exhaustive-deps -- formScope is rebuilt each render, so its org and user ids stand for it
   const startOver = () => {
     if (formScope) clearNewReportChoices(formScope);
-    setPickedProject(null); setProjectId(''); setWorkOrderId(''); setWorkDate(todayIso()); setPickedCrew(null); setPickedPerson(''); setError(null);
+    setPickedProject(null); setProjectId(''); setWorkOrderId(''); setWorkDate(todayIso()); setPickedCrew(null); setPickedPerson(''); setForeman(''); setError(null); setExisting(null); setDuplicate(false);
   };
 
   const submit = async (e: React.FormEvent) => {
@@ -134,10 +150,10 @@ export const NewSiteReportDialog: React.FC<{ onClose: () => void; onCreated: (id
     if (!workOrderId || !workDate) return;
     if (workDate > todayIso()) { focusFirstInvalid(); return; } // the message is at the field; nothing is sent
     if (error) trackFormRetried('new-site-report', 'site-reports');
-    setError(null);
-    const scope = orgId && currentUser?.id ? { orgId, userId: currentUser.id, workOrderId, workDate } : null;
+    setError(null); setExisting(null); setDuplicate(false);
+    const scope = orgId && currentUser?.id ? { orgId, userId: currentUser.id, workOrderId, workDate, foremanPersonId: foremanId || null } : null;
     try {
-      const id = await save.mutateAsync({ clientRequestId: scope ? newReportRequestId(scope) : crypto.randomUUID(), workOrderId, workDate,
+      const id = await save.mutateAsync({ clientRequestId: scope ? newReportRequestId(scope) : crypto.randomUUID(), workOrderId, workDate, ...(foremanId ? { foremanPersonId: foremanId } : {}),
         ...(crewId ? { crewId } : {}), ...(!crewId && pickedPerson ? { personId: pickedPerson } : {}), progress: [], idle: [], consumables: [] });
       if (scope) clearNewReportRequestId(scope);
       if (formScope) clearNewReportChoices(formScope);
@@ -145,7 +161,16 @@ export const NewSiteReportDialog: React.FC<{ onClose: () => void; onCreated: (id
       onCreated(id);
     } catch (err) {
       const code = (err as { code?: string }).code;
-      if (code === '23505') { if (scope) clearNewReportRequestId(scope); setError(t('new.exists', 'A report exists for this date')); }
+      if (code === '23505') {
+        if (scope) clearNewReportRequestId(scope);
+        const found = (err as { details?: unknown }).details;
+        setExisting(typeof found === 'string' && /^[0-9a-f-]{36}$/i.test(found) ? found : null);
+        setDuplicate(true);
+        const who = foremen.data?.find((p) => p.id === foremanId)?.name;
+        setError(who
+          ? t('new.existsForeman', { defaultValue: '{{name}} already has a report for {{date}}.', name: who, date: formatDay(workDate) })
+          : t('new.existsNoForeman', { defaultValue: 'A report without a foreman already exists for {{date}}.', date: formatDay(workDate) }));
+      }
       else { const { headline, detail } = classifyMutationError(err); setError(detail ? joinSentences(headline, detail) : headline); }
     }
   };
@@ -162,7 +187,7 @@ export const NewSiteReportDialog: React.FC<{ onClose: () => void; onCreated: (id
       appValidates
       submitDisabled={!workOrderId || !workDate}
       loading={save.isPending}
-      submitError={error ? { headline: error } : null}
+      submitError={error ? { headline: error, action: existing ? <Link to={`/site-reports/${existing}`} className="text-primary-text hover:underline" data-testid="dsr-new-existing-link" onClick={onClose}>{t('new.openExisting', 'Open report')}</Link> : undefined } : null}
     >
       <FormGrid className="sm:[grid-template-columns:minmax(0,1fr)]">
       <ProjectSearchField
@@ -202,8 +227,16 @@ export const NewSiteReportDialog: React.FC<{ onClose: () => void; onCreated: (id
             moreLabel: t('new.moreWorkOrders', 'Show more work orders'),
           }}
         />
+        <div className="grid gap-4 sm:grid-cols-2">
         <DateField label={t('new.date', 'Work date')} required value={workDate} onChange={setWorkDate} max={todayIso()}
           error={workDate > todayIso() ? t('new.dateFuture', 'The work date cannot be in the future.') : undefined} />
+        <PersonPicker id={foremanField} label={t('new.foreman', 'Foreman')} value={foremanId} people={foremen.data ?? []}
+          read={{ pending: foremen.isPending, error: foremen.isError, retry: () => { if (!foremen.isFetching) void foremen.refetch(); } }}
+          helper={foremen.isError ? feedback(foremanField, foremen, t('new.foremenError', 'People could not be loaded.'), t('new.loadingPeople', 'Loading people…')) : undefined}
+          invalid={duplicate}
+          onChange={(v) => { setForeman(v); setError(null); setExisting(null); setDuplicate(false); }} />
+        </div>
+        <p className="text-sm text-muted-foreground" id={foremanField + '-help'}>{t('new.foremanHelp', 'Optional. Each foreman has one report for a work order and day.')}</p>
         {/* A loaded empty list hides the picker (no crews to choose); a pending or failed read keeps it, with its own loading or Retry. */}
         {(crews.isPending || crews.isError || (crews.data ?? []).length > 0) && (<>
           <CrewPicker id={crewField} value={crewId} crews={crews.data ?? []}

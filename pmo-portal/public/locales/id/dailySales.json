@@ -1,0 +1,131 @@
+{
+  "caption": {
+    "hidden": "Uang {{count}} baris dari proyek yang tidak Anda kelola tidak tampil dan tidak masuk total. Total hanya menghitung proyek Anda.",
+    "showMine": "Lihat proyek saya saja"
+  },
+  "columns": {
+    "code": "Kode item",
+    "crew": "Regu",
+    "date": "Tanggal",
+    "exportNote": "Berkas ekspor memakai kolom ini.",
+    "foreman": "Mandor",
+    "groupItem": "Item dan jumlah",
+    "groupMoney": "Uang",
+    "groupOrg": "Kolom organisasi",
+    "groupReport": "Laporan",
+    "item": "Item kontrak",
+    "project": "Proyek",
+    "quantity": "Jumlah",
+    "rate": "Tarif",
+    "remark": "Catatan",
+    "reported": "Dilaporkan",
+    "revenue": "Pendapatan",
+    "scope": "Lingkup pekerjaan",
+    "stage": "Tahap",
+    "status": "Status",
+    "subArea": "Subarea",
+    "times": "Mulai dan selesai",
+    "unit": "Satuan",
+    "workOrder": "Perintah kerja"
+  },
+  "day": {
+    "inProcess": "Masih diproses",
+    "lines": "{{count}} baris",
+    "validated": "Tervalidasi",
+    "yourProjectsOnly": "Hanya proyek Anda"
+  },
+  "export": {
+    "again": "Ekspor lagi",
+    "done": "Berkas dengan {{count}} baris sudah siap.",
+    "failedConnection": "Hanya {{read}} dari {{total}} baris terbaca karena koneksi terputus.",
+    "failedCount": "{{read}} baris yang terbaca tidak sama dengan {{total}} baris pada filter.",
+    "failedFirst": "Baris pertama tidak dapat dibaca.",
+    "failedRead": "Hanya {{read}} dari {{total}} baris terbaca karena server menolak satu pembacaan.",
+    "failedTitle": "Berkas tidak dibuat",
+    "label": "Ekspor {{count}} baris",
+    "labelPlain": "Ekspor",
+    "preparing": "Menyiapkan {{count}} baris…"
+  },
+  "figures": {
+    "inProcess": "Masih diproses",
+    "lines": "{{count}} baris",
+    "linesOf": "{{shown}} dari {{all}} baris",
+    "notShown": "Tidak tampil",
+    "validated": "Tervalidasi",
+    "yourProjects": "{{label}}, proyek Anda"
+  },
+  "filters": {
+    "all": "Semua",
+    "button": "Filter",
+    "buttonCount": "Filter {{count}}",
+    "clear": "Hapus filter",
+    "crew": "Regu",
+    "foreman": "Mandor",
+    "found": "{{count}} ditemukan",
+    "mineOnly": "Hanya proyek Anda",
+    "more": "Tampilkan lebih banyak",
+    "project": "Proyek",
+    "projectAll": "Proyek: Semua",
+    "projectValue": "Proyek: {{name}}",
+    "remove": "Hapus filter",
+    "sheetTitle": "Filter",
+    "show": "Tampilkan {{count}} baris",
+    "status": "Status",
+    "workOrder": "Perintah kerja"
+  },
+  "findings": {
+    "noRate": "{{count}} baris tanpa tarif",
+    "notChecked": "{{count}} baris belum dicek"
+  },
+  "group": {
+    "date": "Tanggal",
+    "label": "Kelompok",
+    "none": "Tanpa kelompok"
+  },
+  "help": "Satu baris untuk setiap baris kemajuan pada periode ini, dengan jumlah, tarif, dan pendapatannya. Pendapatan tervalidasi terpisah dari pendapatan yang masih diproses.",
+  "noMoney": "Tarif dan pendapatan tidak tampil untuk peran Anda. Minta akses kepada administrator.",
+  "period": {
+    "from": "Dari",
+    "label": "Periode",
+    "next": "Bulan berikutnya",
+    "previous": "Bulan sebelumnya",
+    "to": "Sampai"
+  },
+  "phone": {
+    "total": "Total"
+  },
+  "row": {
+    "noItem": "Belum ada item kontrak",
+    "noLines": "Laporan tanpa baris",
+    "noQuantity": "Tanpa jumlah",
+    "noRate": "Tanpa tarif",
+    "removed": "Dihapus pengecek"
+  },
+  "states": {
+    "clearFilters": "Hapus filter",
+    "emptyFilter": "Tidak ada baris dengan filter ini",
+    "emptyPeriod": "Belum ada laporan terkirim di {{period}}",
+    "error": "Baris penjualan tidak dapat dimuat",
+    "errorKept": "Filter Anda tetap tersimpan.",
+    "list": "Baris penjualan",
+    "openReports": "Buka laporan lapangan",
+    "retry": "Coba lagi"
+  },
+  "status": {
+    "correctionWaiting": "Koreksi menunggu",
+    "returned": "Dikembalikan",
+    "submitted": "Belum divalidasi",
+    "validated": "Tervalidasi",
+    "waitingCheck": "Belum dicek"
+  },
+  "title": "Penjualan harian",
+  "totals": {
+    "failed": "Total tidak dapat dimuat.",
+    "retry": "Coba lagi"
+  },
+  "views": {
+    "all": "Semua baris",
+    "inProcess": "Masih diproses",
+    "label": "Status"
+  }
+}

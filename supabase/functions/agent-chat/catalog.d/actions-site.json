@@ -282,6 +282,15 @@
           }
         },
         {
+          "name": "foreman",
+          "type": "uuid",
+          "required": false,
+          "description": {
+            "en": "foreman",
+            "id": "foreman"
+          }
+        },
+        {
           "name": "area",
           "type": "uuid",
           "required": false,
@@ -300,9 +309,18 @@
           },
           "items": [
             {
+              "name": "id",
+              "type": "uuid",
+              "required": false,
+              "description": {
+                "en": "Id of a line already saved on the report. Send it for each such line. The system fills it from the saved report when it can.",
+                "id": "Id baris yang sudah tersimpan di laporan. Kirim untuk setiap baris itu. Sistem mengisinya dari laporan tersimpan bila bisa."
+              }
+            },
+            {
               "name": "workOrderLineId",
               "type": "uuid",
-              "required": true,
+              "required": false,
               "description": {
                 "en": "workOrderLineId",
                 "id": "workOrderLineId"
@@ -320,7 +338,7 @@
             {
               "name": "quantity",
               "type": "string",
-              "required": true,
+              "required": false,
               "description": {
                 "en": "quantity",
                 "id": "quantity"
@@ -333,6 +351,46 @@
               "description": {
                 "en": "sectionId",
                 "id": "sectionId"
+              }
+            },
+            {
+              "name": "description",
+              "type": "string",
+              "required": false,
+              "maxLength": 500,
+              "description": {
+                "en": "The foreman's own words. Only for a line already saved without a contract item. A new line needs a contract item and a quantity.",
+                "id": "Kata-kata mandor sendiri. Hanya untuk baris tersimpan tanpa item kontrak. Baris baru perlu item kontrak dan jumlah."
+              }
+            },
+            {
+              "name": "subArea",
+              "type": "string",
+              "required": false,
+              "maxLength": 200,
+              "description": {
+                "en": "Sub area of the line. Leave it out to keep the saved value. An empty text clears it.",
+                "id": "Sub area baris. Jangan dikirim untuk mempertahankan nilai tersimpan. Teks kosong menghapusnya."
+              }
+            },
+            {
+              "name": "scopeOfWork",
+              "type": "string",
+              "required": false,
+              "maxLength": 200,
+              "description": {
+                "en": "Scope of work of the line. Leave it out to keep the saved value. An empty text clears it.",
+                "id": "Lingkup kerja baris. Jangan dikirim untuk mempertahankan nilai tersimpan. Teks kosong menghapusnya."
+              }
+            },
+            {
+              "name": "remark",
+              "type": "string",
+              "required": false,
+              "maxLength": 500,
+              "description": {
+                "en": "Note on the line. Leave it out to keep the saved value. An empty text clears it.",
+                "id": "Catatan pada baris. Jangan dikirim untuk mempertahankan nilai tersimpan. Teks kosong menghapusnya."
               }
             }
           ]
@@ -433,6 +491,7 @@
             "note",
             "crew",
             "person",
+            "foreman",
             "area",
             "progress",
             "idle",
