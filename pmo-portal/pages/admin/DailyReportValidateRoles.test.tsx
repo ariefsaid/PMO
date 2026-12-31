@@ -30,7 +30,7 @@ vi.mock('@/src/lib/repositories', () => ({
     },
   },
 }));
-vi.unmock('@/src/hooks/useDailyReportValidateRoles');
+vi.unmock('@/src/hooks/useDailySiteReports');
 
 import { SettingsSaveProvider, SettingsSaveAction } from '@/src/components/admin/SettingsSave';
 import DailyReportValidateRoles from './DailyReportValidateRoles';

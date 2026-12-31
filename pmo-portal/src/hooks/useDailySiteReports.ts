@@ -1,10 +1,13 @@
 import { siteReportsListQuery } from '@/src/lib/routeQueries/listFirstReads';
 import { siteReportQuery } from '@/src/lib/routeQueries/recordDetails';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useOrgId } from '@/src/hooks/useOrgId';
+import { useOrgQuery } from '@/src/hooks/useOrgQuery';
+import { lineColumnRepository } from '@/src/lib/repositories/dsrLineColumns';
 import { useAuth } from '@/src/auth/useAuth';
 import { repositories } from '@/src/lib/repositories';
 import type { DsrDraftInput, DsrListFilter, DsrPhoto, DsrReport, DsrStatus } from '@/src/lib/db/dailySiteReports';
-import type { DsrCheckLine } from '@/src/lib/db/dsrCheckStep';
+import type { DsrCheckLine, DsrStepsInput } from '@/src/lib/db/dsrCheckStep';
 import { safeTrack, trackJobDone } from '@/src/lib/analytics';
 
 /** #1522 daily site report hooks. Keys are org-scoped (FR-QRY-002); every mutation refreshes the report family. */
@@ -136,4 +139,70 @@ export function useDailySiteReportMutations(projectId?: string) {
       onSuccess: refreshReports,
     }),
   };
+}
+
+// The check step settings and the line columns sit here, in the one file every site report screen already loads (fewer script files on a cold open).
+export const DAILY_REPORT_STEPS_KEY = 'daily-report-steps';
+
+/**
+ * The check step settings (migration 3186): whether the step is on, who enters and checks, and whether checkers see revenue.
+ * While the read has not answered, the step counts as off and the screens show no word of it.
+ */
+export function useDailyReportSteps() {
+  return useOrgQuery([DAILY_REPORT_STEPS_KEY], () => repositories.dailySiteReport.steps(), { staleness: 'live' });
+}
+
+/** Admin only. The reports that wait move with the setting, so every report read and the queues are refreshed. */
+export function useSaveDailyReportSteps() {
+  const qc = useQueryClient();
+  const orgId = useOrgId();
+  return useMutation({
+    mutationFn: (v: { input: DsrStepsInput; builtInRolesEnabled: boolean }) => repositories.dailySiteReport.setSteps(v.input, v.builtInRolesEnabled),
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: [DAILY_REPORT_STEPS_KEY, orgId] });
+      void qc.invalidateQueries({ queryKey: ['daily-site-reports'] });
+      void qc.invalidateQueries({ queryKey: ['dsr-validation-route', orgId] });
+    },
+  });
+}
+
+export const LINE_COLUMNS_KEY = 'dsr-line-columns';
+
+/** #3952: the organisation's extra line columns, live and archived. */
+export function useLineColumns() {
+  return useOrgQuery([LINE_COLUMNS_KEY], () => lineColumnRepository.list(), { staleness: 'live' });
+}
+
+export function useLineColumnMutations() {
+  const qc = useQueryClient();
+  const onSettled = () => qc.invalidateQueries({ queryKey: [LINE_COLUMNS_KEY] });
+  return {
+    create: useMutation({ mutationFn: (input: Parameters<typeof lineColumnRepository.create>[0]) => lineColumnRepository.create(input), onSettled }),
+    update: useMutation({ mutationFn: ({ id, patch }: { id: string; patch: Parameters<typeof lineColumnRepository.update>[1] }) => lineColumnRepository.update(id, patch), onSettled }),
+    setArchived: useMutation({ mutationFn: ({ id, archived }: { id: string; archived: boolean }) => lineColumnRepository.setArchived(id, archived), onSettled }),
+  };
+}
+
+export const DAILY_REPORT_VALIDATE_ROLES_KEY = 'daily-report-validate-roles';
+
+/** 2290: built-in job role keys whose active holders may validate daily site reports in this organisation. */
+export function useDailyReportValidateRoles() {
+  return useOrgQuery(
+    [DAILY_REPORT_VALIDATE_ROLES_KEY],
+    () => repositories.dailySiteReport.validateRoles(),
+    { staleness: 'session' },
+  );
+}
+
+export function useSaveDailyReportValidateRoles() {
+  const qc = useQueryClient();
+  const orgId = useOrgId();
+  return useMutation({
+    mutationFn: (roles: string[]) => repositories.dailySiteReport.setValidateRoles(roles),
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: [DAILY_REPORT_VALIDATE_ROLES_KEY, orgId] });
+      void qc.invalidateQueries({ queryKey: ['daily-site-reports'] });
+      void qc.invalidateQueries({ queryKey: ['dsr-validation-route', orgId] });
+    },
+  });
 }

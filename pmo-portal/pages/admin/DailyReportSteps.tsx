@@ -8,7 +8,7 @@ import { useToast } from '@/src/components/blocks/Toast';
 import { RoleChecklist } from '@/src/components/admin/RoleChecklist';
 import { SettingSwitch } from '@/src/components/admin/SettingSwitch';
 import { useSettingsSaveBusy, useSettingsSaveEntry } from '@/src/components/admin/settingsSaveContext';
-import { useDailyReportSteps, useSaveDailyReportSteps } from '@/src/hooks/useDailyReportSteps';
+import { useDailyReportSteps, useSaveDailyReportSteps } from '@/src/hooks/useDailySiteReports';
 import { useBuiltInRoleName } from '@/src/hooks/useOrgRoleNames';
 import { useRemoteStringDraft } from '@/src/hooks/useRemoteStringDraft';
 import { useRefusalLine } from '@/src/lib/refusals';

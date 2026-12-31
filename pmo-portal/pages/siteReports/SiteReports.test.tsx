@@ -23,14 +23,12 @@ const h = vi.hoisted(() => ({
 }));
 vi.mock('@/src/hooks/useCrews', () => ({ useCrews: () => ({ data: h.crews }) }));
 vi.mock('@/src/hooks/useDailySiteReports', () => ({
+  useDailyReportValidateRoles: () => ({ data: h.validateRoles, isPending: false, isError: false }),
+  useDailyReportSteps: () => ({ data: h.steps, isPending: false, isError: h.stepsFailed, refetch: h.stepsRefetch }),
   useDailySiteReports: (filter: unknown, page: number) => { h.calls.push([filter, page]); return { data: { rows: h.rows, hasMore: h.hasMore }, isPending: false, isError: h.listError, refetch: vi.fn() }; },
   useDailySiteReportStatusCounts: () => ({ data: h.counts }),
   useDsrValidationQueue: () => ({ data: h.queue, isPending: false, isError: false, refetch: vi.fn() }),
 }));
-vi.mock('@/src/hooks/useDailyReportValidateRoles', () => ({
-  useDailyReportValidateRoles: () => ({ data: h.validateRoles, isPending: false, isError: false }),
-}));
-vi.mock('@/src/hooks/useDailyReportSteps', () => ({ useDailyReportSteps: () => ({ data: h.steps, isPending: false, isError: h.stepsFailed, refetch: h.stepsRefetch }) }));
 vi.mock('@/src/hooks/useScheduledReportsAccess', () => ({ useScheduledReportsAccess: () => ({ canManage: true, isAdmin: true, canEditRow: () => true }) }));
 vi.mock('./NewSiteReportDialog', () => ({ NewSiteReportDialog: () => <div data-testid="new-dialog" /> }));
 vi.mock('@/src/auth/useAuth', () => ({ useAuth: () => ({ currentUser: { id: 'u1', org_id: 'o1', built_in_role: h.builtInRole } }) }));

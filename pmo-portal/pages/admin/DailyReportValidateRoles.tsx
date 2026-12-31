@@ -10,7 +10,7 @@ import { Button } from '@/src/components/blocks/ActionButton';
 import { useToast } from '@/src/components/blocks/Toast';
 import { ListState } from '@/src/components/blocks/ListState';
 import { RoleChecklist } from '@/src/components/admin/RoleChecklist';
-import { useDailyReportValidateRoles, useSaveDailyReportValidateRoles } from '@/src/hooks/useDailyReportValidateRoles';
+import { useDailyReportValidateRoles, useSaveDailyReportValidateRoles } from '@/src/hooks/useDailySiteReports';
 import { useBuiltInRoleName } from '@/src/hooks/useOrgRoleNames';
 import { useOrgSwitch } from '@/src/hooks/useOrgSwitch';
 import { useRemoteStringDraft } from '@/src/hooks/useRemoteStringDraft';

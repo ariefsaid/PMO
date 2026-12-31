@@ -28,13 +28,13 @@ vi.mock('@/src/lib/repositories', () => ({
   repositories: { dailySiteReport: { list: async (_filter: unknown, page: number) => (page === 0 ? { rows: h.rows, hasMore: true } : { rows: [h.rows[0]], hasMore: false }) } },
 }));
 vi.mock('@/src/hooks/useCrews', () => ({ useCrews: () => ({ data: h.crews }) }));
-vi.mock('@/src/hooks/useDailySiteReports', () => ({
+vi.mock('@/src/hooks/useDailySiteReports', async (importOriginal) => ({
+  // The steps hook is the real one, as before it moved into this file.
+  ...(await importOriginal<typeof import('@/src/hooks/useDailySiteReports')>()),
+  useDailyReportValidateRoles: () => ({ data: h.validateRoles, isPending: false, isError: false }),
   useDailySiteReports: (filter: unknown, page: number) => { h.calls.push([filter, page]); return { data: { rows: h.rows, hasMore: h.hasMore }, isPending: false, isError: false, refetch: vi.fn() }; },
   useDailySiteReportStatusCounts: () => ({ data: h.counts }),
   useDsrValidationQueue: () => ({ data: [], isPending: false, isError: false, refetch: vi.fn() }),
-}));
-vi.mock('@/src/hooks/useDailyReportValidateRoles', () => ({
-  useDailyReportValidateRoles: () => ({ data: h.validateRoles, isPending: false, isError: false }),
 }));
 vi.mock('./NewSiteReportDialog', () => ({ NewSiteReportDialog: () => <div data-testid="new-dialog" /> }));
 vi.mock('@/src/auth/useAuth', () => ({ useAuth: () => ({ currentUser: { id: 'u1', org_id: 'o1', built_in_role: h.builtInRole } }) }));

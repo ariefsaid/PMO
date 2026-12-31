@@ -8,7 +8,7 @@ import { ListState } from '@/src/components/blocks/ListState';
 import { Table } from '@/src/components/shadcn/table';
 import { useToast } from '@/src/components/blocks/Toast';
 import { usePermission } from '@/src/auth/usePermission';
-import { useLineColumnMutations, useLineColumns } from '@/src/hooks/useLineColumns';
+import { useLineColumnMutations, useLineColumns } from '@/src/hooks/useDailySiteReports';
 import { LINE_COLUMN_LABEL_MAX, LINE_COLUMN_LIMIT, parseChoices, type LineColumn, type LineColumnKind } from '@/src/lib/repositories/dsrLineColumns';
 import { classifyMutationError } from '@/src/lib/classifyMutationError';
 

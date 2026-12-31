@@ -89,11 +89,13 @@ const h = vi.hoisted(() => ({
   },
 }));
 vi.mock('@/src/hooks/useItemStages', () => ({ useItemStages: (_w: string, _d: string, enabled: boolean) => { h.stageReads.push(enabled); return { data: enabled && !h.stagesFail ? h.stages : undefined, isError: enabled && h.stagesFail, refetch: h.stagesRefetch }; } }));
-vi.mock('@/src/hooks/useDailyReportSteps', () => ({ useDailyReportSteps: () => { h.pageReads.add('steps'); return { data: h.steps, isPending: false, isError: h.stepsError, refetch: h.stepsRefetch }; } }));
 vi.mock('@/src/hooks/useWorkOrderSections', () => ({
   useWorkOrderSectionRollup: (id: string | undefined) => { h.sectionReads.push(id); return { data: [{ sectionId: 'section-a', code: 'A', name: 'Front A', archivedAt: null }] }; },
 }));
 vi.mock('@/src/hooks/useDailySiteReports', () => ({
+  useDailyReportValidateRoles: () => (h.pageReads.add('validateRoles'), { data: [] }),
+  useDailyReportSteps: () => { h.pageReads.add('steps'); return { data: h.steps, isPending: false, isError: h.stepsError, refetch: h.stepsRefetch }; },
+  useLineColumns: () => ({ data: h.columnsFail ? undefined : h.columns, isError: h.columnsFail, refetch: h.refetchColumns }),
   useMySupervisedWorkOrders: () => ({ data: h.supervisedWos }),
   useDailySiteReport: (id: string) => {
     const cached = useQuery({
@@ -152,10 +154,8 @@ vi.mock('@/src/lib/repositories', () => ({ repositories: { stock: { master: {
 } } }));
 vi.mock('@/src/auth/useAuth', () => ({ useAuth: () => ({ currentUser: { id: h.userId, org_id: 'o1', built_in_role: h.builtInRoleKey } }) }));
 vi.mock('@/src/hooks/useProfileNames', () => ({ useProfileNames: () => (h.pageReads.add('names'), { data: h.names }) }));
-vi.mock('@/src/hooks/useDailyReportValidateRoles', () => ({ useDailyReportValidateRoles: () => (h.pageReads.add('validateRoles'), { data: [] }) }));
 vi.mock('@/src/auth/impersonation', () => ({ useEffectiveRole: () => ({ realRole: h.realRole, effectiveRole: h.realRole }) }));
 
-vi.mock('@/src/hooks/useLineColumns', () => ({ useLineColumns: () => ({ data: h.columnsFail ? undefined : h.columns, isError: h.columnsFail, refetch: h.refetchColumns }) }));
 vi.mock('@/src/hooks/useOrgSwitch', () => ({ useOrgSwitch: (name: string) => (h.pageReads.add(name), { data: h.qsRevenue }) }));
 vi.mock('@/src/hooks/useDsrStockIssue', async (importOriginal) => ({
   ...await importOriginal<typeof import('@/src/hooks/useDsrStockIssue')>(),

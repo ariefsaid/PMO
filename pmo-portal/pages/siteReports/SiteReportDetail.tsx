@@ -30,8 +30,8 @@ import { useWorkOrderSectionRollup } from '@/src/hooks/useWorkOrderSections';
 import {
   useDailySiteReport, useDailySiteReportMutations, useDailySiteReportRevenue, useDsrLineChanges, useDsrLookups, useMySupervisedWorkOrders, useWorkOrderValidatedRevenue,
 } from '@/src/hooks/useDailySiteReports';
-import { useDailyReportValidateRoles } from '@/src/hooks/useDailyReportValidateRoles';
-import { useDailyReportSteps } from '@/src/hooks/useDailyReportSteps';
+import { useDailyReportValidateRoles } from '@/src/hooks/useDailySiteReports';
+import { useDailyReportSteps } from '@/src/hooks/useDailySiteReports';
 import { useBuiltInRoleName } from '@/src/hooks/useOrgRoleNames';
 import { repositories } from '@/src/lib/repositories';
 import { classifyMutationError, joinSentences } from '@/src/lib/classifyMutationError';
@@ -66,7 +66,7 @@ import SiteReportPeopleHours from './SiteReportPeopleHours';
 import { SiteReportStock, SiteReportStockPreviewView } from './SiteReportStock';
 import { useOrgSwitch } from '@/src/hooks/useOrgSwitch';
 import { useDsrStockSettings, useDsrStockPreviewFacts } from '@/src/hooks/useDsrStockIssue';
-import { useLineColumns } from '@/src/hooks/useLineColumns';
+import { useLineColumns } from '@/src/hooks/useDailySiteReports';
 import { dropUnstoredArchived } from './lineFields';
 import { parseRefusal } from '@/src/lib/refusals';
 import { previewDsrStock } from './stockPreview';
