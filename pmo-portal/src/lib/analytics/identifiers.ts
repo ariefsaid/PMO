@@ -57,6 +57,7 @@ export const SEARCH_SURFACE_MODULES = {
   'work-item-picker': 'stock',
   'work-order-area-picker': 'workOrders',
   'work-order-group-picker': 'workOrders',
+  'work-order-type-picker': 'workOrders',
   'work-order-picker': ['crews', 'equipment', 'incidents', 'material-requests', 'procurement', 'stock', 'tasks', 'workOrders'],
   'companies-list': 'companies',
   'contacts-list': 'contacts',
