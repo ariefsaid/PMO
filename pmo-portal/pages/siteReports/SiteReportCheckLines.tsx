@@ -38,7 +38,6 @@ export interface SiteReportCheckLinesProps {
   renderItemPicker: (index: number, line: FormLine) => React.ReactNode;
   lineChanges: DsrLineChange[];
   /** After a refused mark: lines that still have a quantity and no item, and lines whose quantity is not a positive number. */
-  missingItem: ReadonlySet<number>;
   badQuantity: ReadonlySet<number>;
   reason: string;
   onReason: (v: string) => void;
@@ -58,7 +57,7 @@ const isFree = (l: FormLine) => !l.workOrderLineId && l.description !== undefine
 const isActivity = (l: FormLine) => isFree(l) && l.quantity.trim() === '';
 
 export const SiteReportCheckLines: React.FC<SiteReportCheckLinesProps> = ({
-  lines, onChange, changed, itemById, savedUnit, renderItemPicker, lineChanges, missingItem, badQuantity, reason, onReason, reasonError, changeCount, columns = [], sectionName, stagesByLine, stagesLoad, onStagesRetry, onStageNeed,
+  lines, onChange, changed, itemById, savedUnit, renderItemPicker, lineChanges, badQuantity, reason, onReason, reasonError, changeCount, columns = [], sectionName, stagesByLine, stagesLoad, onStagesRetry, onStageNeed,
 }) => {
   const { t } = useTranslation('siteReport');
   const isDesktop = useIsDesktop();

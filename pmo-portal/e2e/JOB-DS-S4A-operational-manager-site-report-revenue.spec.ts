@@ -14,7 +14,7 @@ test('REQ-25 the Operational Manager reads the revenue and Validated to date of 
   const other = await roleJobUser(admin, 'construction_manager', `${run}-cm`);
   let projectId = '';
   let woId = '';
-  let reportId = '';
+  let reportId: string;
   try {
     // the project is managed by the seeded project manager, not by the Operational Manager
     const fx = await projectWithWorkOrders(admin, run, ['priced progress'], { orderValue: 1000 });

@@ -50,7 +50,7 @@ declare v uuid;
 begin
   perform pg_temp._as(p_by);
   v := public.mrq_save_draft(null,
-    jsonb_build_object('work_order_id', '26860000-0000-0000-0000-000000001401', 'needed_by', '2026-12-30'),
+    jsonb_build_object('work_order_id', '26860000-0000-0000-0000-000000001401', 'needed_by', ((now() at time zone 'Asia/Jakarta')::date + 7)::text),
     jsonb_build_array(jsonb_build_object('item_id', p_item::uuid, 'quantity', p_qty, 'over_plan_reason', p_reason)), null);
   perform public.mrq_submit(v, p_crid);
   return v;

@@ -67,9 +67,8 @@ import { SiteReportStock, SiteReportStockPreviewView } from './SiteReportStock';
 import { useOrgSwitch } from '@/src/hooks/useOrgSwitch';
 import { useDsrStockSettings, useDsrStockPreviewFacts } from '@/src/hooks/useDsrStockIssue';
 import { useLineColumns } from '@/src/hooks/useLineColumns';
-import { dropUnstoredArchived, lineSummary } from './lineFields';
+import { dropUnstoredArchived } from './lineFields';
 import { parseRefusal } from '@/src/lib/refusals';
-import { fieldExportColumns } from './progressExport';
 import { previewDsrStock } from './stockPreview';
 import { lookupRecovery } from '@/src/lib/lookupRecovery';
 import { useSiteReportPickerPages, useSiteReportPickerSearch } from './useSiteReportPickerSearch';
@@ -630,7 +629,6 @@ const SiteReportRecord: React.FC<{ detail: DsrReportDetail }> = ({ detail }) => 
   const changeCount = diff?.lines.length ?? 0;
   const reasonText = form.checkReason ?? '';
   const [showChecks, setShowChecks] = useState(false);
-  const missingItem = new Set(mayCheck && showChecks ? linesWithoutItem(form.progress) : []);
   const badQuantity = new Set(mayCheck && showChecks ? badCheckQuantities(form.progress) : []);
   const reasonMissing = mayCheck && showChecks && changeCount > 0 && reasonText.trim() === '';
   /** One press at a time: a second press between the save and the mark does nothing. */
@@ -1117,7 +1115,6 @@ const SiteReportRecord: React.FC<{ detail: DsrReportDetail }> = ({ detail }) => 
               savedUnit={savedUnit}
               renderItemPicker={(i, line) => pickItem(i, line, undefined)}
               lineChanges={lineChanges}
-              missingItem={missingItem}
               badQuantity={badQuantity}
               reason={reasonText}
               onReason={(v) => update({ checkReason: v })}

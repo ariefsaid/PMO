@@ -95,6 +95,8 @@ test('AC-DSR-013 / FR-WAIT-006 a phone-entered field report reaches the QS queue
   await page.getByRole('button', { name: 'Add progress' }).click();
   await pickComboboxOption(page, page, /^Contract item/, /W-1 · Weld joints/);
   await page.getByLabel(/^Quantity/).fill('12.5');
+  // On a phone the line is a sheet over the page: Done closes it (approved line sheet).
+  await page.getByRole('button', { name: 'Done' }).click();
   // The photo of the paper form (see header: the row stands in for the upload Storage-less CI cannot make).
   const photo = await admin!.from('dsr_photos').insert({ org_id: ORG_ID, report_id: reportId, kind: 'paper_form', file_path: `${ORG_ID}/${reportId}/00000000-0000-4000-8000-000000000013/form.jpg` });
   if (photo.error) throw new Error(`AC-DSR-013 photo row: ${photo.error.message}`);

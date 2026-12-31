@@ -21,8 +21,6 @@ const PNG = Buffer.from(
   'base64',
 );
 
-type Person = Awaited<ReturnType<typeof jobRoleUser>>;
-
 test('JOB-DS-S2B-pictures every state of the check step is drawn with the report of the approved pictures', async ({ page }, testInfo) => {
   page.setDefaultTimeout(30_000);
   const svc = serviceClient('JOB-DS-S2B-pictures');

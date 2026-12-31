@@ -1,3 +1,4 @@
+import { isNoReplyError } from '@/src/lib/classifyMutationError';
 import { readEveryWindow } from '@/src/lib/export';
 import { DAILY_SALES_MAX_LIMIT, type DailySalesCursor, type DailySalesFilter, type DailySalesPageAnswer, type DailySalesPageParams, type DailySalesRow } from './contract';
 
@@ -15,7 +16,8 @@ export class DailySalesExportError extends Error {
 }
 
 const COUNT_MISMATCH = 'The rows read are not the rows of the filter.';
-const looksLikeConnection = (error: unknown) => error instanceof TypeError || /failed to fetch|network|connection|offline/i.test(error instanceof Error ? error.message : String(error));
+// A lost connection is told by the shared helper (the shapes the browser and the Supabase client throw when no reply came), never by wording here.
+const looksLikeConnection = (error: unknown) => error instanceof TypeError || isNoReplyError(error);
 
 /**
  * Reads EVERY row of the filter, 1,000 rows a page by cursor (REQ-34). The first page names how many rows the filter

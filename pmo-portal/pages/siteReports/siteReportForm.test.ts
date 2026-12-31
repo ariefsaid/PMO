@@ -98,6 +98,13 @@ describe('comparing a typed form with the saved report (#3570)', () => {
     expect(sameSiteReportContent(typed, saved)).toBe(true);
     expect(siteReportDiff(typed, saved)).toEqual([]);
   });
+  it('does not call a saved new line a different line because it had no id yet', () => {
+    const typed = { ...saved, progress: saved.progress.map((p, n) => (n === 0 ? { ...p, id: undefined } : p)) };
+    expect(sameSiteReportContent(typed, saved)).toBe(true);
+    expect(siteReportDiff(typed, saved)).toEqual([]);
+    const swapped = { ...saved, progress: saved.progress.map((p, n) => (n === 1 ? { ...p, id: 'another-line' } : p)) };
+    expect(sameSiteReportContent(swapped, saved)).toBe(false);
+  });
   it('names each part that differs, in screen order', () => {
     const other = { ...saved, note: 'changed', endTime: '16:00', progress: [{ ...saved.progress[0], quantity: '11' }, saved.progress[1]] };
     expect(sameSiteReportContent(other, saved)).toBe(false);

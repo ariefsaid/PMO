@@ -29,7 +29,7 @@ async function seedProject(run: string, managerId: string, reports: Array<{ date
   const line = need('allocation', await db.from('work_order_lines').insert({ org_id: ORG_ID, work_order_id: woId, boq_item_id: boq.id, quantity: 1000 }).select('id').single());
   const reportIds: string[] = [];
   for (const r of reports) {
-    const author = (await db.from('profiles').select('id').eq('org_id', ORG_ID).limit(1).single()).data?.id;
+    const author = (await db.from('profiles').select('id').eq('org_id', ORG_ID).neq('id', managerId).order('id').limit(1).single()).data?.id;
     const report = need('report', await db.from('daily_site_reports').insert({
       org_id: ORG_ID, project_id: projectId, work_order_id: woId, work_date: r.date, status: r.status, author_id: author,
       ...(r.status === 'validated' ? { validated_by: managerId, validated_at: new Date().toISOString() } : {}),
