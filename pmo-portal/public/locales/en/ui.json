@@ -17,6 +17,7 @@
     "journal": "journal",
     "line": "line",
     "purchaseOrder": "purchase order",
+    "type": "type",
     "workItem": "work item",
     "workOrder": "work order"
   },

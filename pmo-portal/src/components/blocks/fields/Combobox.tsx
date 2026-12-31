@@ -217,6 +217,7 @@ export const Combobox: React.FC<ComboboxProps> = ({
     journal: t('ui:pickerNoun.journal', 'journal'),
     line: t('ui:pickerNoun.line', 'line'),
     'purchase order': t('ui:pickerNoun.purchaseOrder', 'purchase order'),
+    type: t('ui:pickerNoun.type', 'type'),
     'work item': t('ui:pickerNoun.workItem', 'work item'),
     'work order': t('ui:pickerNoun.workOrder', 'work order'),
   };

@@ -17,6 +17,7 @@
     "journal": "jurnal",
     "line": "baris",
     "purchaseOrder": "pesanan pembelian",
+    "type": "jenis",
     "workItem": "item pekerjaan",
     "workOrder": "SPK"
   },
