@@ -200,11 +200,11 @@ export function siteReportDraftInput(
 const num = (v: string) => { const n = Number(v.trim()); return Number.isFinite(n) ? String(n) : v.trim(); };
 
 /** What the server would store from a form: trimmed text, numbers without trailing zeros, one link (a crew wins). */
-function canonical(f: SiteReportForm) {
+function canonical(f: SiteReportForm, noId: ReadonlySet<number> = new Set()) {
   return {
     startTime: f.startTime, endTime: f.endTime, weatherId: f.weatherId, weatherNote: f.weatherNote.trim(), note: f.note.trim(),
     crewId: f.crewId, personId: f.crewId ? '' : f.personId, areaId: f.areaId, foremanPersonId: f.foremanPersonId ?? '',
-    progress: f.progress.map((l) => ({ id: l.id ?? '', i: l.workOrderLineId, s: l.subStage.trim(), q: num(l.quantity), u: (l.unit ?? '').trim(), sec: l.sectionId ?? '', d: (l.description ?? '').trim(), x: l.removed ? 1 : 0,
+    progress: f.progress.map((l, n) => ({ id: noId.has(n) ? '' : l.id ?? '', i: l.workOrderLineId, s: l.subStage.trim(), q: num(l.quantity), u: (l.unit ?? '').trim(), sec: l.sectionId ?? '', d: (l.description ?? '').trim(), x: l.removed ? 1 : 0,
       sa: (l.subArea ?? '').trim(), sc: (l.scopeOfWork ?? '').trim(), rm: (l.remark ?? '').trim(),
       // A number written 6.0 and the stored 6 are one value, so a save that landed is not mistaken for someone else's.
       ex: Object.entries(l.extra ?? {}).map(([k, v]) => [k, v.trim() === '' ? '' : num(v.trim().replace(/^(-?\d+),(\d+)$/, '$1.$2'))] as const).filter(([, v]) => v !== '').sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)) })),
@@ -215,15 +215,24 @@ function canonical(f: SiteReportForm) {
 
 /** True when both forms would store the same report. Used to tell "my write landed" from "someone else's write". */
 export function sameSiteReportContent(a: SiteReportForm, b: SiteReportForm): boolean {
-  return JSON.stringify(canonical(a)) === JSON.stringify(canonical(b));
+  const [x, y] = canonicalPair(a, b);
+  return JSON.stringify(x) === JSON.stringify(y);
+}
+
+/** A line the author just added has no id until the server stores it. At that position the ids are not compared, so a save that landed is not a conflict. */
+function canonicalPair(a: SiteReportForm, b: SiteReportForm) {
+  const noId = new Set<number>();
+  a.progress.forEach((l, n) => { if (l.id === undefined || b.progress[n]?.id === undefined) noId.add(n); });
+  return [canonical(a, noId), canonical(b, noId)] as const;
 }
 
 export type SiteReportDiffKey = 'startTime' | 'endTime' | 'weatherId' | 'weatherNote' | 'note' | 'crewId' | 'personId' | 'areaId' | 'foremanPersonId' | 'progress' | 'idle' | 'consumables';
 
 /** The parts of the report that differ, in screen order, for the compare list. */
 export function siteReportDiff(mine: SiteReportForm, theirs: SiteReportForm): SiteReportDiffKey[] {
-  const x = canonical(mine) as Record<string, unknown>;
-  const y = canonical(theirs) as Record<string, unknown>;
+  const [cx, cy] = canonicalPair(mine, theirs);
+  const x = cx as Record<string, unknown>;
+  const y = cy as Record<string, unknown>;
   return (['startTime', 'endTime', 'weatherId', 'weatherNote', 'note', 'crewId', 'personId', 'areaId', 'foremanPersonId', 'progress', 'idle', 'consumables'] as const)
     .filter((k) => JSON.stringify(x[k]) !== JSON.stringify(y[k]));
 }
