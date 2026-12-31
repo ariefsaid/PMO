@@ -19,6 +19,7 @@
 -- notify_requester_dsr_returned 1561), compared with the live bodies of a migrated database.
 -- Test: supabase/tests/3186_dsr_check_step.test.sql. Rollback: rollback/3186_dsr_check_step_down.sql.
 
+-- drops: dsr_validation_queue() | "when public.dsr_may_see_daily_revenue(d.project_id) then" | the revenue right is asked once for each project with a waiting report, and the row reads the answer
 -- drops: dsr_may_enter(uuid) | "where p.id = p_project and p.org_id = public.auth_org_id()" | the caller is asked once, as the slow-sql guard requires
 -- drops: dsr_may_enter(uuid) | "or (public.auth_role() = 'Project Manager' and p.project_manager_id = auth.uid()))), false)" | the job roles an Admin names add to the people who can enter
 -- drops: dsr_submit(uuid) | "declare v_org uuid; r public.daily_site_reports; v_missing text[] := array[]::text[];" | the caller and the step setting are read once
@@ -620,14 +621,19 @@ CREATE OR REPLACE FUNCTION public.dsr_validation_queue()
  STABLE SECURITY DEFINER
  SET search_path = public, pg_temp
 AS $function$
+declare v_readable uuid[];
 begin
   perform public.assert_not_light();
   perform public.dsr_require_member();
+  -- The revenue right is asked once for each project that has a report waiting, not once for each report (the same answer, at a third of the cost).
+  select coalesce(array_agg(j.project_id), '{}'::uuid[]) into v_readable from (select distinct d0.project_id from public.daily_site_reports d0
+    where d0.org_id = (select public.auth_org_id()) and d0.status = 'submitted' and d0.archived_at is null offset 0) j
+   where public.dsr_may_see_daily_revenue(j.project_id);                                              -- mut:ds_queue_revenue_gate
   return query
   select d.id, d.project_id, d.work_order_id, coalesce(w.wo_number || ' · ', '') || w.title, d.work_date, d.author_id,
          a.full_name, d.submitted_at,
          case
-           when public.dsr_may_see_daily_revenue(d.project_id) then -- mut:ds_queue_revenue_gate
+           when d.project_id = any (v_readable) then
              coalesce((select sum(public.dsr_line_amount(l.quantity, v.rate)) from public.dsr_progress_lines l
                        left join lateral public.dsr_line_rate(l.work_order_line_id, l.sub_stage, d.variant_id, d.work_date, d.area_id) v on true
                        where l.report_id = d.id), 0)

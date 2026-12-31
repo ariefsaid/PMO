@@ -138,6 +138,7 @@ begin
   return n.id;
 end $function$;
 
+drop function if exists public.get_work_order_effective_hours(uuid, date, date);
 create function public.get_work_order_effective_hours(p_work_order uuid, p_from date, p_to date)
 returns table (work_date date, worked_minutes integer, stopped_minutes integer, effective_minutes integer, has_times boolean)
 language plpgsql stable security invoker set search_path = public, pg_temp
