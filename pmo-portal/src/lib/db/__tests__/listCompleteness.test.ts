@@ -33,6 +33,7 @@ function seed(rows: Record<string, unknown>[]) {
         return query;
       },
       eq: () => query,
+      neq: () => query,
       is: () => query,
       order: () => query,
       in: (column: string, ids: string[]) => {
