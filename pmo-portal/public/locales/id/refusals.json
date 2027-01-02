@@ -117,7 +117,7 @@
   "DP_PERIOD": "Pilih periode paling lama 366 hari, dengan tanggal awal sebelum tanggal akhir.",
   "DP_ROLE": "Peran Anda tidak dapat melakukan ini. Hubungi administrator Anda.",
   "DP_STALE": "Orang lain sudah mengubah ini. Muat ulang halaman lalu coba lagi.",
-  "DP_VENDOR_WORKER": "Orang ini milik vendor, jadi tidak punya proyek asal.",
+  "DP_VENDOR_WORKER": "Orang ini milik vendor, jadi tidak punya proyek penempatan.",
   "DRS_FORBIDDEN": "Peran Anda tidak dapat menetapkan lokasi lapangan $t(common:terms.clientWorkOrder).",
   "DRS_LOCATION": "Pilih lokasi lapangan, yard, atau staging yang terbuka milik proyek $t(common:terms.clientWorkOrder) ini.",
   "DRS_REVERSAL_FAILED": "Pengeluaran stok sebelumnya tidak bisa dikembalikan. Hubungi administrator Anda.",

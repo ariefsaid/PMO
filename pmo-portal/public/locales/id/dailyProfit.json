@@ -1,0 +1,215 @@
+{
+  "billCover": {
+    "asset": "Alat",
+    "from": "Hari pertama",
+    "fuel": "BBM",
+    "help": "Sebutkan alat dan harinya, agar tagihan ini menggantikan perkiraan pada hari itu.",
+    "prefilled": "Diisi dari tanggal sewa pada pembelian",
+    "remove": "Hapus",
+    "title": "Cakupan tagihan ini",
+    "to": "Hari terakhir"
+  },
+  "calendar": {
+    "hoursOfDay": "Jam dalam satu hari kerja",
+    "nonWorkingDates": "Tanggal libur kerja",
+    "title": "Kalender kerja",
+    "weekdays": "Hari kerja dalam seminggu",
+    "workingDaysOfMonth": "{{count}} hari kerja pada {{month}}"
+  },
+  "cols": {
+    "date": "Tanggal",
+    "fixed": "Biaya tetap",
+    "margin": "Margin laba",
+    "profit": "Laba",
+    "revenue": "Pendapatan",
+    "status": "Status hari",
+    "variable": "Biaya variabel"
+  },
+  "costGroups": {
+    "changed": "Diubah dari {{name}}",
+    "erpOnly": {
+      "help": "Biaya di akun ini tampil sebagai satu total dengan tanggalnya dan tidak dihitung per hari. Jangan masukkan akun yang biayanya sudah dihitung per hari oleh PMO, agar tidak terhitung dua kali.",
+      "label": "Akun buku besar yang masuk \"Tidak termasuk laba harian\""
+    },
+    "help": "Tanda menentukan kolom sebuah biaya. Jumlah dan laba tidak berubah.",
+    "mark": "Tetap atau variabel",
+    "name": "Nama",
+    "title": "Kelompok biaya laba harian"
+  },
+  "day": {
+    "billWaitsForDays": "Tagihan ini menunggu hari yang dicakupnya",
+    "changeCause": {
+      "bill": "Tagihan datang",
+      "record": "Catatan berubah",
+      "revenue": "Pendapatan berubah",
+      "setup": "Pengaturan biaya berubah"
+    },
+    "changes": "Perubahan setelah hari itu",
+    "machinesTotal": "{{count}} alat",
+    "noPayAccess": "Nama dan upah tidak ditampilkan untuk peran Anda.",
+    "now": "Sekarang {{amount}}",
+    "peopleTotal": "{{count}} orang",
+    "records": "Catatan",
+    "title": "Hari {{date}}",
+    "was": "Sebelumnya {{amount}}"
+  },
+  "error": {
+    "DP_BAD_AMOUNT": "Isi jumlah di atas 0 dengan paling banyak 2 desimal. Harga per liter boleh 4 desimal.",
+    "DP_BAD_DATE": "Isi tanggal antara tahun 2000 dan 2100.",
+    "DP_NOT_FOUND": "Data ini tidak ditemukan. Mungkin sudah dihapus; muat ulang halaman.",
+    "DP_NOT_OWNED": "Alat ini disewa. Biayanya berasal dari ketentuan sewa, jadi tidak punya biaya bulanan.",
+    "DP_PERIOD": "Pilih periode paling lama 366 hari, dengan tanggal awal sebelum tanggal akhir.",
+    "DP_ROLE": "Peran Anda tidak dapat melakukan ini. Hubungi administrator Anda.",
+    "DP_STALE": "Orang lain sudah mengubah ini. Muat ulang halaman lalu coba lagi.",
+    "DP_VENDOR_WORKER": "Orang ini milik vendor, jadi tidak punya proyek penempatan."
+  },
+  "fuel": {
+    "daysUsed": "Dipakai untuk {{count}} hari",
+    "items": {
+      "help": "Barang stok yang berupa BBM. Pengeluarannya dihitung sebagai biaya BBM, tidak pernah sebagai material, pada kedua metode. Pada \"harga per liter\" barang ini tidak dihitung, karena liter dikali harga yang dihitung.",
+      "label": "Barang BBM di stok"
+    },
+    "method": "Cara menghitung biaya BBM",
+    "methodPrice": "Berdasarkan harga per liter",
+    "methodStock": "Berdasarkan pengeluaran stok",
+    "newPrice": "Harga baru",
+    "prices": "Harga per liter",
+    "title": "Biaya BBM"
+  },
+  "groups": {
+    "expenses": "Biaya lapangan",
+    "fuel": "BBM",
+    "machines_day_hour": "Alat sewa harian atau per jam",
+    "machines_monthly": "Alat milik sendiri atau sewa bulanan",
+    "materials": "Material dan barang habis pakai",
+    "people_day_hour": "Orang dengan upah harian atau per jam",
+    "people_monthly": "Orang dengan upah bulanan",
+    "subcontractors": "Subkontraktor"
+  },
+  "home": {
+    "current": "{{project}} sejak {{date}}",
+    "empty": "Belum ada proyek penempatan",
+    "futureNote": "Proyek baru menanggung biaya mulai {{date}}.",
+    "help": "Proyek yang menanggung biaya pada hari kerja tanpa catatan lapangan.",
+    "history": "Proyek penempatan sebelumnya",
+    "import": {
+      "columnProject": "Proyek penempatan",
+      "columnStart": "Mulai proyek penempatan",
+      "confirm": "Simpan {{count}} baris",
+      "effect": {
+        "changed": "{{project}} menanggung biaya mulai {{date}}. {{earlier}} menanggung biaya sampai {{until}}.",
+        "new": "{{project}} menanggung biaya mulai {{date}}",
+        "unchanged": "Tidak ada yang berubah"
+      },
+      "reason": {
+        "bad_start": "Tanggal mulai tidak valid",
+        "no_right": "Peran Anda tidak boleh mengatur proyek penempatan",
+        "not_after_current": "Tanggal mulai harus {{date}} atau setelahnya",
+        "project_closed": "Proyek sudah ditutup",
+        "project_missing": "Proyek penempatan belum diisi",
+        "start_missing": "Mulai proyek penempatan belum diisi",
+        "unknown_person": "Orang atau alat tidak ditemukan",
+        "unknown_project": "Proyek tidak ditemukan",
+        "vendor_worker": "Pekerja milik vendor tidak punya proyek penempatan"
+      },
+      "result": {
+        "changed": "Berubah",
+        "new": "Baru",
+        "refused": "Ditolak",
+        "unchanged": "Tidak berubah"
+      }
+    },
+    "move": "Pindahkan ke proyek lain",
+    "pastWarning": "Tanggal mulai ini sudah lewat. Biaya {{count}} hari yang lalu pindah ke proyek baru.",
+    "refusedDate": "Tanggal mulai harus {{date}} atau setelahnya.",
+    "title": "Proyek penempatan"
+  },
+  "leftOut": {
+    "reason": {
+      "no_cost": "Belum ada biaya",
+      "no_cost_no_home": "Belum ada biaya dan proyek penempatan",
+      "no_rate": "Belum ada tarif upah",
+      "no_rate_no_home": "Belum ada tarif upah dan proyek penempatan",
+      "no_record_no_home": "Tidak ada catatan dan proyek penempatan",
+      "uncharged_days": "Beberapa hari kerja tidak masuk proyek mana pun"
+    },
+    "title": "Orang dan alat tanpa biaya harian",
+    "unusedCounts": "{{people}} orang dan {{machines}} alat tidak punya catatan pada hari ini",
+    "vendorNote": "Pekerja milik vendor tidak masuk daftar. Biayanya berasal dari vendor."
+  },
+  "list": {
+    "empty": "Tidak ada proyek untuk periode ini",
+    "lossDays": "Hari rugi",
+    "title": "Proyek berdampingan",
+    "trend": "Tren"
+  },
+  "marks": {
+    "fixed": "Tetap",
+    "variable": "Variabel"
+  },
+  "monthlyCost": {
+    "current": "{{amount}} per bulan sejak {{date}}",
+    "history": "Biaya bulanan sebelumnya",
+    "new": "Biaya bulanan baru",
+    "perWorkingDay": "Sekitar {{amount}} per hari kerja bulan ini",
+    "rentedReadOnly": "Alat ini disewa. Biayanya berasal dari ketentuan sewa.",
+    "title": "Biaya bulanan",
+    "usedFor": "Hanya dipakai untuk laba harian. Nilai buku tidak berubah."
+  },
+  "notice": {
+    "advances": "{{count}} uang muka belum diselesaikan: {{amount}}. Jumlah ini tidak masuk laba.",
+    "billsWithoutDay": "{{count}} tagihan belum punya hari untuk dihitung",
+    "foreign": "{{amount}} dalam mata uang lain tidak masuk laba. Nilainya sekitar {{equivalent}}.",
+    "foreignNoRate": "{{amount}} dalam mata uang lain tidak masuk laba. Tidak ada kurs untuk hari itu.",
+    "leftOut": "{{people}} orang dan {{machines}} alat belum masuk biaya harian mana pun",
+    "leftOutLink": "Lihat daftarnya",
+    "lock": "Biaya orang ditampilkan sebagai total, karena peran Anda tidak melihat upah.",
+    "mismatch": "Proyek ini memakai mata uang yang berbeda dari organisasi, jadi laba tidak ditampilkan.",
+    "notInDailyProfit": "Tidak termasuk laba harian: {{amount}} sampai {{date}}",
+    "notShown": "Tidak ditampilkan",
+    "rentalBillsWaiting": "{{count}} tagihan sewa belum menyebut alat dan harinya"
+  },
+  "page": {
+    "allDays": "Semua hari",
+    "chooseProject": "Pilih proyek",
+    "columns": "Kolom",
+    "export": "Ekspor {{count}} hari",
+    "help": "Laba setiap hari: pendapatan tervalidasi dikurangi biaya hari itu. Biaya tanpa tagihan adalah perkiraan sampai tagihannya datang.",
+    "periodMonth": "Bulan",
+    "periodRange": "Tanggal awal dan akhir",
+    "title": "Laba harian"
+  },
+  "state": {
+    "complete": "Lengkap",
+    "costIncomplete": "Biaya belum lengkap",
+    "estimate": "{{amount}} masih perkiraan",
+    "expected": "Perkiraan laba {{amount}}",
+    "failed": "Tidak dapat dibaca",
+    "loss": "Rugi",
+    "noPriceNote": "{{count}} catatan belum punya harga atau tarif",
+    "noReport": "Tidak ada laporan",
+    "nonWorking": "Hari libur kerja",
+    "nonWorkingWithRevenue": "Hari libur kerja dengan pendapatan",
+    "notComplete": "Belum lengkap",
+    "revenueNoRate": "Satu baris pekerjaan belum punya tarif"
+  },
+  "summary": {
+    "average": "Rata-rata per hari",
+    "best": "Hari terbaik",
+    "completeDays": "{{count}} hari lengkap",
+    "estimate": "Perkiraan yang menunggu tagihan",
+    "fixed": "Biaya tetap",
+    "lossDays": "Hari rugi",
+    "noReportDays": "{{count}} hari tanpa laporan, biaya {{amount}}",
+    "profit": "Laba periode",
+    "revenue": "Pendapatan",
+    "trend": "7 hari lengkap terakhir",
+    "trendNegative": "Di bawah nol",
+    "trendNotEnough": "Hari belum cukup",
+    "trendPositive": "Di atas nol",
+    "unknownBecauseFailed": "Tidak ada total, karena {{count}} hari tidak dapat dibaca",
+    "unusedCapacity": "Kapasitas tak terpakai",
+    "variable": "Biaya variabel",
+    "worst": "Hari terburuk"
+  }
+}

@@ -1,0 +1,215 @@
+{
+  "billCover": {
+    "asset": "Machine",
+    "from": "First day",
+    "fuel": "Fuel",
+    "help": "Name the machine and the days, so that this bill replaces the estimate of those days.",
+    "prefilled": "Filled in from the rental dates of the purchase",
+    "remove": "Remove",
+    "title": "What this bill covers",
+    "to": "Last day"
+  },
+  "calendar": {
+    "hoursOfDay": "Hours of a working day",
+    "nonWorkingDates": "Non-working dates",
+    "title": "Working calendar",
+    "weekdays": "Working weekdays",
+    "workingDaysOfMonth": "{{count}} working days in {{month}}"
+  },
+  "cols": {
+    "date": "Date",
+    "fixed": "Fixed cost",
+    "margin": "Margin",
+    "profit": "Profit",
+    "revenue": "Revenue",
+    "status": "Status",
+    "variable": "Variable cost"
+  },
+  "costGroups": {
+    "changed": "Changed from {{name}}",
+    "erpOnly": {
+      "help": "Cost in these accounts shows as one total with its date and is not counted by day. Do not list an account whose cost PMO already counts by day, or it counts twice.",
+      "label": "Ledger accounts counted as \"Not in daily profit\""
+    },
+    "help": "The mark decides the column of a cost. It changes no amount and no profit.",
+    "mark": "Fixed or variable",
+    "name": "Name",
+    "title": "Cost groups of daily profit"
+  },
+  "day": {
+    "billWaitsForDays": "This bill waits for the days it covers",
+    "changeCause": {
+      "bill": "A bill arrived",
+      "record": "A record changed",
+      "revenue": "The revenue changed",
+      "setup": "A cost setting changed"
+    },
+    "changes": "Changes after the day",
+    "machinesTotal": "{{count}} machines",
+    "noPayAccess": "Names and pay are not shown for your role.",
+    "now": "Now {{amount}}",
+    "peopleTotal": "{{count}} people",
+    "records": "Records",
+    "title": "Day of {{date}}",
+    "was": "Was {{amount}}"
+  },
+  "error": {
+    "DP_BAD_AMOUNT": "Enter an amount above 0 with at most 2 decimals. A price per litre can have 4.",
+    "DP_BAD_DATE": "Enter a date between 2000 and 2100.",
+    "DP_NOT_FOUND": "This record was not found. It may have been removed; refresh the page.",
+    "DP_NOT_OWNED": "This machine is rented. Its cost comes from the rental terms, so it has no monthly cost.",
+    "DP_PERIOD": "Choose a period of at most 366 days, with the start before the end.",
+    "DP_ROLE": "Your role cannot do this. Ask your administrator.",
+    "DP_STALE": "Someone else changed this. Refresh the page and try again.",
+    "DP_VENDOR_WORKER": "This person belongs to a vendor, so they have no home project."
+  },
+  "fuel": {
+    "daysUsed": "Used for {{count}} days",
+    "items": {
+      "help": "Stock items that are fuel. Their issues count as fuel cost, never as materials, under both methods. Under \"price per litre\" they are left out, because litres times the price count instead.",
+      "label": "Fuel items in stock"
+    },
+    "method": "How fuel cost is counted",
+    "methodPrice": "By price per litre",
+    "methodStock": "By stock issue",
+    "newPrice": "New price",
+    "prices": "Price per litre",
+    "title": "Fuel cost"
+  },
+  "groups": {
+    "expenses": "Site expenses",
+    "fuel": "Fuel",
+    "machines_day_hour": "Machines rented by the day or hour",
+    "machines_monthly": "Machines, owned or rented by the month",
+    "materials": "Materials and consumables",
+    "people_day_hour": "People paid by the day or hour",
+    "people_monthly": "People paid monthly",
+    "subcontractors": "Subcontractors"
+  },
+  "home": {
+    "current": "{{project}} since {{date}}",
+    "empty": "No home project yet",
+    "futureNote": "The new project pays from {{date}}.",
+    "help": "The project that pays on a working day without a field record.",
+    "history": "Earlier home projects",
+    "import": {
+      "columnProject": "Home project",
+      "columnStart": "Home project start",
+      "confirm": "Save {{count}} rows",
+      "effect": {
+        "changed": "{{project}} pays from {{date}}. {{earlier}} pays until {{until}}.",
+        "new": "{{project}} pays from {{date}}",
+        "unchanged": "Nothing changes"
+      },
+      "reason": {
+        "bad_start": "Start date is not valid",
+        "no_right": "Your role may not set a home project",
+        "not_after_current": "Start must be {{date}} or later",
+        "project_closed": "Project is closed",
+        "project_missing": "Home project is missing",
+        "start_missing": "Home project start is missing",
+        "unknown_person": "No such person or machine",
+        "unknown_project": "Project not found",
+        "vendor_worker": "A vendor's worker has no home project"
+      },
+      "result": {
+        "changed": "Changed",
+        "new": "New",
+        "refused": "Refused",
+        "unchanged": "No change"
+      }
+    },
+    "move": "Move to another project",
+    "pastWarning": "This start is in the past. The cost of {{count}} past days moves to the new project.",
+    "refusedDate": "The start must be {{date}} or later.",
+    "title": "Home project"
+  },
+  "leftOut": {
+    "reason": {
+      "no_cost": "No cost",
+      "no_cost_no_home": "No cost and no home project",
+      "no_rate": "No pay rate",
+      "no_rate_no_home": "No pay rate and no home project",
+      "no_record_no_home": "No record and no home project",
+      "uncharged_days": "Some working days belong to no project"
+    },
+    "title": "People and machines without a daily cost",
+    "unusedCounts": "{{people}} people and {{machines}} machines had no record this day",
+    "vendorNote": "A vendor's workers are not listed. Their cost comes from the vendor."
+  },
+  "list": {
+    "empty": "No project to show for this period",
+    "lossDays": "Loss days",
+    "title": "Projects side by side",
+    "trend": "Trend"
+  },
+  "marks": {
+    "fixed": "Fixed",
+    "variable": "Variable"
+  },
+  "monthlyCost": {
+    "current": "{{amount}} a month since {{date}}",
+    "history": "Earlier monthly costs",
+    "new": "New monthly cost",
+    "perWorkingDay": "About {{amount}} a working day this month",
+    "rentedReadOnly": "This machine is rented. Its cost comes from the rental terms.",
+    "title": "Monthly cost",
+    "usedFor": "Used for daily profit only. It does not change the book value."
+  },
+  "notice": {
+    "advances": "{{count}} cash advances are not settled: {{amount}}. They are not in the profit.",
+    "billsWithoutDay": "{{count}} bills have no day to count on",
+    "foreign": "{{amount}} in another currency is not in the profit. It is about {{equivalent}}.",
+    "foreignNoRate": "{{amount}} in another currency is not in the profit. There is no exchange rate for that day.",
+    "leftOut": "{{people}} people and {{machines}} machines are not in any daily cost",
+    "leftOutLink": "Show the list",
+    "lock": "People cost is shown as a total, because your role does not see pay.",
+    "mismatch": "This project uses another currency than the organisation, so no profit is shown.",
+    "notInDailyProfit": "Not in daily profit: {{amount}} until {{date}}",
+    "notShown": "Not shown",
+    "rentalBillsWaiting": "{{count}} rental bills do not name a machine and its days yet"
+  },
+  "page": {
+    "allDays": "All days",
+    "chooseProject": "Choose a project",
+    "columns": "Columns",
+    "export": "Export {{count}} days",
+    "help": "The profit of each day: validated revenue minus the cost of that day. Costs without a bill are estimates until the bill arrives.",
+    "periodMonth": "Month",
+    "periodRange": "Start and end date",
+    "title": "Daily profit"
+  },
+  "state": {
+    "complete": "Complete",
+    "costIncomplete": "Cost incomplete",
+    "estimate": "{{amount}} is an estimate",
+    "expected": "Expected profit {{amount}}",
+    "failed": "Could not be read",
+    "loss": "Loss",
+    "noPriceNote": "{{count}} records have no price or rate",
+    "noReport": "No report",
+    "nonWorking": "Non-working day",
+    "nonWorkingWithRevenue": "Non-working day with revenue",
+    "notComplete": "Not complete",
+    "revenueNoRate": "A line of work has no rate"
+  },
+  "summary": {
+    "average": "Average of a day",
+    "best": "Best day",
+    "completeDays": "{{count}} complete days",
+    "estimate": "Estimates waiting for a bill",
+    "fixed": "Fixed cost",
+    "lossDays": "Loss days",
+    "noReportDays": "{{count}} days without a report, cost {{amount}}",
+    "profit": "Profit of the period",
+    "revenue": "Revenue",
+    "trend": "Last 7 complete days",
+    "trendNegative": "Below zero",
+    "trendNotEnough": "Not enough days",
+    "trendPositive": "Above zero",
+    "unknownBecauseFailed": "No total, because {{count}} days could not be read",
+    "unusedCapacity": "Unused capacity",
+    "variable": "Variable cost",
+    "worst": "Worst day"
+  }
+}
