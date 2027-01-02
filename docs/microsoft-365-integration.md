@@ -61,7 +61,7 @@ Legend — **Consent:** U=per-user delegated consent · A=org-admin consent · V
 ### 3.2 Documents (OneDrive / SharePoint)
 | Feature | What | Value | Consent | Effort |
 |---|---|---|---|---|
-| **OneDrive doc linking** (link/reference model) — 📄 **[SPEC WRITTEN, not built](specs/m365-onedrive-doc-linking.spec.md)** | Attach Graph driveItem refs to `project_documents`; Microsoft stays the permission authority | No file duplication; inherits M365 access control | U | M |
+| **OneDrive doc linking** (link/reference model) — **built**, see the Documents tab of a project | Attach Graph driveItem refs to `project_documents`; Microsoft stays the permission authority | No file duplication; inherits M365 access control | U | M |
 | In-app browse/preview via Graph | List/preview SharePoint/OneDrive files inside the project | Seamless, but owns token lifecycle | U | L |
 | ~~Import/copy into Supabase Storage~~ | (Rejected for M365 clients — duplicates their source of truth) | — | — | — |
 
@@ -109,15 +109,7 @@ not per-feature.
    JIT-vs-invite). Small, unblocks everything.
 2. **Phase 1 — OneDrive doc linking (link/reference model).** Highest value, lowest risk, follows
    ADR-0055. First real M365 feature in a client's hands.
-   > **Status 2026-07-29:** the *enabling runtime* (Graph token custody) is BUILT + 4-round
-   > security-hardened + MERGED to `dev`, and the Connect UI is wired — see
-   > the pinned GitHub Roadmap issue (#1571) for current status. The doc-linking feature
-   > itself is **specified but NOT built**: [`docs/specs/m365-onedrive-doc-linking.spec.md`](specs/m365-onedrive-doc-linking.spec.md).
-   > **Both original gates are CLOSED:** a real live Microsoft connection completed **2026-07-24**, and the
-   > ADR-0060 live security-auditor pass ran the same day (finding HIGH-A1, fixed in `#365`). **One narrower
-   > gate remains:** that connect proved only the *connect* leg — `graph_proxy` has still never decrypted a
-   > real token, and doc-linking's browse step *is* `graph_proxy`. Needed: one post-fix reconnect + one
-   > `graph_proxy` GET.
+   > **Built.** The Documents tab of a project and the files of a purchase hold links to OneDrive files.
 3. **Phase 2 — Teams outbound notifications** (Adaptive Cards over the existing automations tier).
 4. **Phase 3 — Teams actionable approvals + Teams LLM assistant.** The monetizing pair; needs the
    Teams app package (custom-upload per client until store listing).
