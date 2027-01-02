@@ -37,7 +37,7 @@ insert into t values
   ('name', 'id s, name s'), ('required', 'id s, kind s, name s, min_amount n?, note s?, tax_document b, sort n'),
   ('settings', 'enabled b, ready b, erp_owned b, erp_ready b, number_prefix s, number_width n, next_number n, number_used n?, skip_project_approval b, documents_check_on b, tax_check_on b, fast_track_enabled b, required_documents a, step_people o'),
   ('waiting', 'step s, opened_at s, holders a'),
-  ('list row', 'id s, number s?, status s, origin s, handling s, description s?, doc_kind s?, invoice_number s?, supplier_id s?, supplier_name s?, project_id s?, project_name s?, procurement_id s?, requester_id s?, requester_name s?, amount n?, currency s?, sent_at s?, created_at s, wanted_payment_date s?, waiting a, stuck b, payment_state s?'),
+  ('list row', 'id s, number s?, status s, origin s, handling s, description s?, doc_kind s?, invoice_number s?, supplier_id s?, supplier_name s?, project_id s?, project_name s?, procurement_id s?, requester_id s?, requester_name s?, total n?, currency s?, sent_at s?, created_at s, wanted_payment_date s?, waiting a, stuck b, payment_state s?'),
   ('purchase', 'id s, code s?, title s, status s, project_id s?, project_name s?, supplier_id s?, supplier_name s?, currency s, payment_channel_id s?, budget_category s?, approved_total n?, billed_total n?'),
   ('context', 'purchase o?, required_documents a, channels a?, fast_track_enabled b, subcontract_capture_required b, default_currency s, paused b'),
   ('detail', 'request o, steps a, documents a, files a, events a, holders a, match_lines a, similar_bills a, order_comparison o?, paid_amount n, paused b, stuck b, may o'),

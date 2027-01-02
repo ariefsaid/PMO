@@ -4,6 +4,7 @@
 -- MUTATION NOTES: each tag in 3235 was broken once, and a named assertion of this file went red.
 --   mut:list_search / list_paid / detail_purchase ... 'the list is filtered by search', 'the list shows a part payment', 'the detail names its purchase' (3269)
 --   mut:skip_approved ........ 'received: an unapproved purchase skips nothing' (3241)
+--   mut:list_total ... 'the total of the list with the amounts ...'
 --   mut:list_prices / detail_prices / detail_event_prices ... 'a reader who may not see prices gets null for each amount in the list, the detail and its events'
 --   mut:context_prices ....... 'a person who may not see prices gets no billed_total'
 -- mut:save_retry and mut:live_bill have a second guard behind them: the unique client id, and the ERP cancel date that a void always sets.
@@ -397,11 +398,17 @@ update projects set project_manager_id = pg_temp.i('a6') where id = pg_temp.i('8
 create function pg_temp.amounts(u text) returns text language plpgsql as $$
 declare d jsonb := pg_temp.as(u, format('select payment_request_detail(%L)::text', pg_temp.g('hp')))::jsonb; l jsonb := pg_temp.as(u, 'select payment_requests_list(''{"group": "done"}'')::text')::jsonb;
 begin
-  return concat_ws(' / ', coalesce(jsonb_path_query_first(l, '$.rows[*] ? (@.id == $id).amount', jsonb_build_object('id', pg_temp.g('hp'))) #>> '{}', '-'), concat_ws(' ', coalesce(d #>> '{request,amount}', '-'), coalesce(d #>> '{request,tax_amount}', '-')),
+  return concat_ws(' / ', coalesce(jsonb_path_query_first(l, '$.rows[*] ? (@.id == $id).total', jsonb_build_object('id', pg_temp.g('hp'))) #>> '{}', '-'), concat_ws(' ', coalesce(d #>> '{request,amount}', '-'), coalesce(d #>> '{request,tax_amount}', '-')),
     coalesce(d #>> '{steps,0,tax_amount}', '-'), (select string_agg(coalesce(nullif(e #> array['data', k], 'null') #>> '{}', '-'), ' ' order by k) from jsonb_array_elements(d -> 'events') e, unnest(array['amount', 'lines', 'tax_amount', 'withheld_amount']) k where e ->> 'kind' = 'tax_chosen'),
     coalesce(d ->> 'paid_amount', '-'), coalesce(nullif(d -> 'order_comparison', 'null')::text, '-'));
 end $$;
 select is(pg_temp.amounts('a6') not like '-%', true, 'without the setting every reader reads the amounts');
+-- The list shows what the supplier asks for: the tax is added to an amount before tax, and it is inside an inclusive amount.
+create function pg_temp.total(f jsonb) returns text language plpgsql as $$
+declare v uuid := pg_temp.on('c1', f); begin return jsonb_path_query_first(pg_temp.as('a5', 'select payment_requests_list(''{"status": "draft"}'')::text')::jsonb, '$.rows[*] ? (@.id == $id).total', jsonb_build_object('id', v)) #>> '{}'; end $$;
+select is(pg_temp.total(f), t, 'the total of the list with the amounts ' || f::text) from (values
+  ('{"amount": 100, "tax_treatment": "exclusive", "tax_amount": 11}'::jsonb, '111.00'), ('{"amount": 100, "tax_treatment": "inclusive", "tax_amount": 11}', '100.00'),
+  ('{"amount": 100, "tax_treatment": "exclusive", "tax_amount": 0}', '100.00'), ('{"amount": null}', null)) x(f, t);
 update organizations set hide_prices_from_requesters = true where id = pg_temp.i('0a');
 select is(pg_temp.amounts('a6'), '- / - - / - / - - - - / - / -', 'a reader who may not see prices gets null for each amount in the list, the detail and its events');
 select is(pg_temp.as('a6', format('select concat_ws('' '', r #>> ''{steps,0,tax_type}'', r #> ''{steps,0}'' ? ''facts_hash'', r #>> ''{steps,0,facts_hash}'', r #>> ''{request,currency}'') from payment_request_detail(%L) r', pg_temp.g('hp'))), 'pph23 t IDR', 'and still reads the rest');

@@ -190,7 +190,9 @@ export interface PaymentRequestListRow {
   id: string; number: string | null; status: PaymentRequestStatus; origin: 'native' | 'imported'; handling: PaymentRequestHandling;
   description: string | null; doc_kind: PaymentRequestDocKind | null; invoice_number: string | null;
   supplier_id: string | null; supplier_name: string | null; project_id: string | null; project_name: string | null; procurement_id: string | null;
-  requester_id: string | null; requester_name: string | null; amount: number | null; currency: string | null;
+  requester_id: string | null; requester_name: string | null;
+  /** What the supplier asks for, the tax included. Null without an amount, or when the caller may not see prices. */
+  total: number | null; currency: string | null;
   sent_at: string | null; created_at: string; wanted_payment_date: string | null;
   /** The open steps with their people. Empty when no step is open. */
   waiting: WaitingStepOfRequest[];
