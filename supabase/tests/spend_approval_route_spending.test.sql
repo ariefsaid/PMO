@@ -456,12 +456,13 @@ select is((select count(*)::int from get_procurement_approval_routes(array(selec
 -- ── Structure: the figure readers and the logic are reached only from the route, the two list RPCs and the waiting list of payment requests.
 -- payment_request_project_holders_many is allowed: it only lists who waits. Every decision asks payment_request_step_holders, which asks the route.
 -- It is a definer for internal use, so the definer assertion below leaves it out on purpose.
+-- spend_requests_waiting_for_others is allowed: it only says which waiting rows the home list and the waiting count leave out. It reads no figure itself and decides nothing.
 reset role;
 select is((select array_agg(proname::text order by proname) from pg_proc
             where pronamespace = 'public'::regnamespace and prosrc like '%spend_approval_route_from_figures%'
               and proname <> 'spend_approval_route_from_figures'),
-  array['get_expense_claim_approval_routes', 'get_procurement_approval_routes', 'payment_request_project_holders_many', 'spend_approval_route'],
-  'AC-APR-054: only the route, the two list RPCs and the waiting list of payment requests call the figures-taking logic');
+  array['get_expense_claim_approval_routes', 'get_procurement_approval_routes', 'payment_request_project_holders_many', 'spend_approval_route', 'spend_requests_waiting_for_others'],
+  'AC-APR-054: only the route, the two list RPCs, the waiting list of payment requests and the home list''s question (3391) call the figures-taking logic');
 select is((select array_agg(proname::text order by proname) from pg_proc
             where pronamespace = 'public'::regnamespace
               and (prosrc like '%spend_approval_project_figures%' or prosrc like '%spend_approval_line_figures%')
