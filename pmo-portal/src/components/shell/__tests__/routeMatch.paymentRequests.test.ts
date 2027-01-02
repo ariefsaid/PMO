@@ -11,9 +11,9 @@ describe('the page that each payment request notice opens', () => {
     ['/payment-requests', '/procurement', ['Procurement', 'Payment requests']],
     ['/payment-requests/new', '/procurement', ['Procurement', 'Payment requests']],
     ['/payment-requests/r1', '/procurement', ['Procurement', 'Payment requests']],
-    ['/finance/payment-lists', '/finance', ['Finance', 'Payment lists']],
-    ['/finance/payment-lists/l1', '/finance', ['Finance', 'Payment lists']],
-  ])('%s lights its parent in the rail and never reads "Not found"', (path, parent, labels) => {
+    ['/finance/payment-lists', '/finance/payment-lists', ['Finance', 'Payment lists']],
+    ['/finance/payment-lists/l1', '/finance/payment-lists', ['Finance', 'Payment lists']],
+  ])('%s lights its entry in the rail and never reads "Not found"', (path, parent, labels) => {
     expect(railParentForPath(path)).toBe(parent);
     expect(breadcrumbForPath(path).map((crumb) => crumb.label)).toEqual(labels);
   });
