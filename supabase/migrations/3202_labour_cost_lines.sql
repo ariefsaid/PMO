@@ -8,7 +8,8 @@
 --   p_from and p_to cut the output, never the person's day. p_sources reads only the named sources. p_lock_org is for the history
 --   lock: it reads that organisation whatever the switch says and without a signed-in user.
 --   labour_cost_priced_lines and labour_cost_class_lines read it. So do labour_class_locked and labour_rate_locked.
--- Plans are made for the given arguments (force_custom_plan), so one project reads through its own index.
+-- Plans are made for the given arguments (force_custom_plan), so one project reads through its own index. The rate of a person is
+-- looked up once for each day on which a rate or a class can change, not for each day worked. People are read before the hours.
 -- Proven by supabase/tests/3202_labour_cost_lines.test.sql, with the bodies before this migration as the reference.
 -- Reverse: supabase/migrations/rollback/3202_labour_cost_lines_down.sql.
 
@@ -40,6 +41,8 @@ language plpgsql stable security definer set search_path = public, pg_temp set p
 declare
   v_org uuid := coalesce(p_lock_org, public.auth_org_id());
   v_logins uuid[];
+  v_sheet_people uuid[];
+  v_site_people uuid[];
 begin
   if p_lock_org is null and not public.labour_cost_enabled(v_org) then return; end if;
   -- A person is their people row and their login: p_workers takes either one.
@@ -47,53 +50,76 @@ begin
     v_logins := p_workers || array(select w.profile_id from public.people w where w.org_id = v_org and w.id = any(p_workers) and w.profile_id is not null);
   end if;
 
-  return query
-  with sheet_days as materialized (
-    select distinct t.user_id, e.entry_date
+  -- The people who have a line to price. Two reads before the main one, so that its plan knows how many people there are.
+  v_sheet_people := array(
+    select distinct t.user_id
       from public.timesheet_entries e join public.timesheets t on t.id = e.timesheet_id
      where e.org_id = v_org and t.org_id = v_org and t.status = 'Approved' and e.hours > 0
        and (p_sources is null or 'timesheet_entry' = any(p_sources))
        and (p_projects is null or e.project_id = any(p_projects)) and (p_workers is null or t.user_id = any(v_logins))
        and (p_from is null or e.entry_date >= p_from) and (p_to is null or e.entry_date <= p_to)
-  ), site_days as materialized (
-    select distinct a.worker_id, a.work_date
+  );
+  v_site_people := array(
+    select distinct a.worker_id
       from public.attendance_days a
      where a.org_id = v_org and a.status = 'present' and a.approved_at is not null and a.timesheet_entry_id is null
        and (p_sources is null or 'attendance_day' = any(p_sources))
        and (p_projects is null or a.project_id = any(p_projects)) and (p_workers is null or a.worker_id = any(p_workers))
        and (p_from is null or a.work_date >= p_from) and (p_to is null or a.work_date <= p_to)
-  ), booked as materialized (
+       and not exists (select 1 from public.people w where w.id = a.worker_id and w.kind = 'vendor')                         -- mut:vendor
+  );
+
+  return query
+  with booked as materialized (
     -- A timesheet wins over attendance on one project and day.
     select w.id, e.project_id, e.entry_date
       from public.people w
       join public.timesheets t on t.user_id = w.profile_id and t.status = 'Approved' and t.org_id = v_org
       join public.timesheet_entries e on e.timesheet_id = t.id and e.hours > 0 and e.org_id = v_org
-     where w.id in (select d.worker_id from site_days d) and e.project_id is not null and e.entry_date is not null
-  ), lines as materialized (
+     where w.id = any(v_site_people) and e.project_id is not null and e.entry_date is not null
+  ), lines as (
     -- Every project's line of a person's day, because overtime runs across projects. person = the login of a timesheet, the
     -- people row of an attendance day.
     select 'timesheet_entry'::text as source, e.id as record_id, e.project_id, e.work_order_id, e.discipline_id, e.entry_date as work_date,
            t.user_id as person, e.hours::numeric as hours
-      from sheet_days d
-      join public.timesheets t on t.user_id = d.user_id and t.org_id = v_org and t.status = 'Approved'
-      join public.timesheet_entries e on e.timesheet_id = t.id and e.entry_date = d.entry_date and e.org_id = v_org and e.hours > 0
+      from public.timesheets t
+      join public.timesheet_entries e on e.timesheet_id = t.id and e.org_id = v_org and e.hours > 0
+     where t.user_id = any(v_sheet_people) and t.org_id = v_org and t.status = 'Approved'
+       and e.entry_date is not null and (p_from is null or e.entry_date >= p_from) and (p_to is null or e.entry_date <= p_to)
     union all
     select 'attendance_day', a.id, a.project_id, a.work_order_id, c.discipline_id, a.work_date,
            a.worker_id, a.hours + coalesce(a.overtime_hours, 0)
-      from site_days d
-      join public.attendance_days a on a.worker_id = d.worker_id and a.work_date = d.work_date
+      from public.attendance_days a
       left join public.crews c on c.id = a.crew_id
-     where a.org_id = v_org and a.status = 'present' and a.approved_at is not null and a.timesheet_entry_id is null
-       and a.hours + coalesce(a.overtime_hours, 0) > 0
+     where a.worker_id = any(v_site_people)
+       and a.org_id = v_org and a.status = 'present' and a.approved_at is not null and a.timesheet_entry_id is null
+       and a.hours + coalesce(a.overtime_hours, 0) > 0 and (p_from is null or a.work_date >= p_from) and (p_to is null or a.work_date <= p_to)
        and (a.worker_id, a.project_id, a.work_date) not in (select b.id, b.project_id, b.entry_date from booked b)
-       and not exists (select 1 from public.people w where w.id = a.worker_id and w.kind = 'vendor')                         -- mut:vendor
-  ), days as materialized (
-    select distinct l.source, l.person, l.work_date from lines l
   ), own as materialized (
     select k.person, k.rank, k.rate_id as id, k.effective_from, k.effective_to from public.labour_own_rate_persons(v_org) k
+  ), asked as materialized (
+    select 'timesheet_entry'::text as source, unnest(v_sheet_people) as person union all select 'attendance_day', unnest(v_site_people)
+  ), days as materialized (
+    -- The price of a person's hour changes only on a day when a rate or a class assignment starts, or on the day after it
+    -- ends. So the rate is looked up once for each such day, and it holds until the next one.
+    select x.source, x.person, x.on_day as work_date, lead(x.on_day) over (partition by x.source, x.person order by x.on_day) as until_day
+      from (
+        select k.source, k.person, d.on_day
+          from asked k join own o on o.person = k.person cross join lateral (values (o.effective_from), (o.effective_to + 1)) d(on_day)
+        union
+        select k.source, k.person, d.on_day
+          from asked k join public.labour_class_assignments a on a.worker_id = k.person and a.org_id = v_org and a.archived_at is null
+         cross join lateral (values (a.effective_from), (a.effective_to + 1)) d(on_day)
+         where k.source = 'attendance_day'
+        union
+        select k.source, k.person, d.on_day
+          from asked k join public.labour_cost_rates r on r.org_id = v_org and r.archived_at is null
+           and r.subject_kind = case k.source when 'timesheet_entry' then 'role' else 'class' end
+         cross join lateral (values (r.effective_from), (r.effective_to + 1)) d(on_day)
+      ) x where x.on_day is not null
   ), classed as materialized (
     -- labour_class_for, for all the days at once: the newest class assignment in force on each day.
-    select distinct on (d.person, d.work_date) d.person, d.work_date, a.class_id
+    select distinct on (d.person, d.work_date) d.person, d.work_date, d.until_day, a.class_id
       from days d
       join public.labour_class_assignments a on a.worker_id = d.person and a.org_id = v_org and a.archived_at is null
        and a.effective_from <= d.work_date and (a.effective_to is null or a.effective_to >= d.work_date)
@@ -101,27 +127,27 @@ begin
      order by d.person, d.work_date, a.effective_from desc
   ), priced as materialized (
     -- One rate for each person's day: the own rate, else the role rate (timesheet) or the class rate (attendance).
-    select distinct on (x.source, x.person, x.work_date) x.source, x.person, x.work_date, x.rate_source, r.id, r.class_id,
+    select distinct on (x.source, x.person, x.work_date) x.source, x.person, x.work_date, x.until_day, x.rate_source, r.id, r.class_id,
            case r.basis when 'hourly' then r.amount when 'daily' then r.amount / r.day_hours else r.amount / r.month_hours end as hourly,
            r.overtime_multiplier, r.day_hours
       from (
-        select d.source, d.person, d.work_date, 'own'::text as rate_source, o.rank, o.id, o.effective_from                 -- mut:own_first
+        select d.source, d.person, d.work_date, d.until_day, 'own'::text as rate_source, o.rank, o.id, o.effective_from                 -- mut:own_first
           from days d join own o on o.person = d.person and o.effective_from <= d.work_date and (o.effective_to is null or o.effective_to >= d.work_date)
         union all
-        select d.source, d.person, d.work_date, 'role', 5, r.id, r.effective_from
+        select d.source, d.person, d.work_date, d.until_day, 'role', 5, r.id, r.effective_from
           from days d join public.profiles p on p.id = d.person and p.org_id = v_org
           join public.labour_cost_rates r on r.org_id = v_org and r.subject_kind = 'role' and r.role_key = p.role::text and r.archived_at is null
            and r.effective_from <= d.work_date and (r.effective_to is null or r.effective_to >= d.work_date)
          where d.source = 'timesheet_entry'
         union all
-        select 'attendance_day', d.person, d.work_date, 'class', 5, r.id, r.effective_from
+        select 'attendance_day', d.person, d.work_date, d.until_day, 'class', 5, r.id, r.effective_from
           from classed d
           join public.labour_cost_rates r on r.org_id = v_org and r.subject_kind = 'class' and r.class_id = d.class_id and r.archived_at is null
            and r.effective_from <= d.work_date and (r.effective_to is null or r.effective_to >= d.work_date)
       ) x join public.labour_cost_rates r on r.id = x.id
      order by x.source, x.person, x.work_date, x.rank, x.effective_from desc, x.id
   ), cum as (
-    select l.*, coalesce(sum(l.hours) over (partition by l.source, l.person, l.work_date
+    select l.*, coalesce(sum(l.hours) over (partition by l.person, l.work_date, l.source
              order by l.project_id, l.record_id rows between unbounded preceding and 1 preceding), 0) as prior
       from lines l
   )
@@ -130,7 +156,7 @@ begin
          case when c.source = 'timesheet_entry' then c.person else w.profile_id end, c.hours,
          round(r.hourly * (g.regular + (c.hours - g.regular) * r.overtime_multiplier), 2), r.id, r.rate_source
     from cum c
-    left join priced r on r.source = c.source and r.person = c.person and r.work_date = c.work_date
+    left join priced r on r.source = c.source and r.person = c.person and r.work_date <= c.work_date and (r.until_day is null or r.until_day > c.work_date)
    cross join lateral (select greatest(0, least(c.hours, r.day_hours - c.prior)) as regular) g
     left join (select distinct on (k.person) k.person, k.id, k.profile_id from (
                  select p.id as person, p.id, p.profile_id, p.archived_at from public.people p where p.org_id = v_org
