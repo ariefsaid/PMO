@@ -3,12 +3,15 @@
  * Compare the daily profit of one project with hand-checked figures, and list every difference by day and cost group (REQ-46). Or print the
  * settings that form the cost of a day, so that two organisations on one build can be put side by side (REQ-47).
  *
- *   node scripts/daily-profit-compare.mjs --page <page.json> --checked <file.xlsx|file.csv> --columns <columns.json> --out <list.csv> [--reasons <file>]
- *   node scripts/daily-profit-compare.mjs --settings <settings.json>
+ *   node scripts/daily-profit-compare.mjs --page <page.json> --checked <file.xlsx|file.csv> --columns <columns.json> --out <list.csv> --build <commit> [--reasons <file>]
+ *   node scripts/daily-profit-compare.mjs --settings <settings.json> --build <commit> [--same-build-as <commit>]
  *
  * The comparison, the reading of the checked file, the list and the exit codes are those of scripts/compare-daily-sales.mjs. Its other options
  * work here too: --checked-sheet, --checked-heading-row, --checked-separator, --checked-numbers, --no-amount. Its header explains them.
  * Keep real files outside this repository: it is public.
+ *
+ * --build is the commit of the app and database that gave the answer, and not the commit of this script. The tool prints it. --same-build-as is the
+ * commit of the first organisation's run: with another commit the tool ends with code 2, because the two runs then prove nothing together.
  *
  * --page is the saved answer of daily_profit_page. The checked file has one row for each day and one column for each figure. --columns names them,
  * the app's figure on the left and the heading of the checked file on the right:
@@ -109,6 +112,7 @@ async function compare(pageFile, columnsFile, rest, { out, err }) {
     fs.writeFileSync(mappingFile, JSON.stringify(mapping));
     const code = await compareFiles(['--app', appFile, '--app-numbers', 'dot', '--no-amount', '', '--columns', mappingFile, ...rest], { out, err });
     if (code < 2 && left.length > 0) out(`Not compared, because the columns file does not name them: ${left.join(', ')}.`);
+    if (code < 2) out('Acceptance of the reasons by the customer: open. This tool does not record it.');
     if (code === 1) out(['Known reasons, for the column Reason:', ...KNOWN_REASONS.map((reason) => `  ${reason}`)].join('\n'));
     return code;
   } finally {
@@ -135,11 +139,20 @@ function settingLines({ setup, organization, weekdays, nonWorkingDates }) {
   ].sort(); // by character code, so the order is the same on every computer
 }
 
+/** The commit that the caller names. The tool cannot know which build gave a saved answer. */
+function takeBuild(rest, out) {
+  const build = take(rest, 'build'), first = take(rest, 'same-build-as');
+  if (!/^[0-9a-f]{7,40}$/.test(build ?? '')) throw new InputError(['--build is needed: the commit of the build that gave the answer']);
+  if (first !== undefined && !(first.length >= 7 && (build.startsWith(first) || first.startsWith(build)))) throw new InputError([`the builds differ: ${build} and ${first}`]);
+  out(`Build: ${build}${first === undefined ? '' : ', the same as the first run'}`);
+}
+
 export async function main(argv, { out = console.log, err = console.error } = {}) {
   try {
     const rest = [...argv];
     const settingsFile = take(rest, 'settings');
     if (settingsFile !== undefined) {
+      takeBuild(rest, out);
       if (rest.length > 0) throw new InputError(['--settings stands alone']);
       const settings = readJson('settings', settingsFile);
       let lines;
@@ -151,6 +164,7 @@ export async function main(argv, { out = console.log, err = console.error } = {}
     const problems = [[page, 'page'], [columns, 'columns']].filter(([file]) => file === undefined).map(([, name]) => `--${name} is needed`);
     if (rest.some((a) => /^--(app|app-numbers|language)(=|$)/.test(a))) problems.push('--app, --app-numbers and --language belong to the daily sales tool: the app side is --page');
     if (problems.length > 0) throw new InputError(problems);
+    takeBuild(rest, out);
     return await compare(page, columns, rest, { out, err });
   } catch (e) {
     if (!(e instanceof InputError)) throw e;

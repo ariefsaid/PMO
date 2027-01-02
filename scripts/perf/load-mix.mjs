@@ -167,10 +167,14 @@ export function mixVars(dv) {
   return { lastMonthEnd, profitDay: day(at), weekStartMinus4: day(today - ((new Date(today).getUTCDay() + 6) % 7 + 28) * 864e5) };
 }
 
-// The daily profit reads answer 200 when a part of the cost could not be read, and say it in the answer. The list says it with an empty total.
+// The daily profit reads answer 200 when a part of the cost could not be read, and say it in the answer. The list says it with rows and an empty total.
 const PROFIT_RPC = /\brpc\/(daily_profit_\w+)/;
 export function failedRead(c, body) {
-  return PROFIT_RPC.test(c.path) && (/"failed":\s*true/.test(body) || /"total":\s*\{"profit":\s*null,\s*"revenue":\s*null\}/.test(body));
+  if (!PROFIT_RPC.test(c.path)) return false;
+  if (/"failed":\s*true/.test(body)) return true;
+  let answer;
+  try { answer = JSON.parse(body); } catch { return true; }
+  return answer?.rows?.length > 0 && answer.total?.profit === null && answer.total.revenue === null;
 }
 
 // The samples of each daily profit read, over every screen that makes it.

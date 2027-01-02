@@ -126,6 +126,10 @@ test('failedRead: a daily profit answer that says a part failed is a failure, al
   assert.equal(failedRead(rpc('daily_profit_page'), '{"days": [{"failed": false}]}'), false);
   assert.equal(failedRead(rpc('daily_profit_projects'), '{"rows": [{"profit": null}], "total": {"profit": null, "revenue": null}}'), true);
   assert.equal(failedRead(rpc('daily_profit_projects'), '{"rows": [{"profit": null}], "total": {"profit": -5, "revenue": 3}}'), false);
+  const total = '"total": {"margin": null, "revenue": null, "profit": null, "lossDays": 0, "notCompleteDays": 0}';
+  assert.equal(failedRead(rpc('daily_profit_projects'), `{"rows": [{"profit": null}], ${total}}`), true, 'the whole total, in any order');
+  assert.equal(failedRead(rpc('daily_profit_projects'), `{"rows": [], ${total}}`), false, 'a period without projects has no total');
+  assert.equal(failedRead(rpc('daily_profit_page'), '{"days": ['), true, 'an answer that breaks off');
   assert.equal(failedRead(rpc('daily_sales_page'), '{"failed": true}'), false);
 });
 test('profitReads: one row for each daily profit read, over every screen that makes it', () => {

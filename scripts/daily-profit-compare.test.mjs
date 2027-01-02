@@ -39,6 +39,7 @@ async function workbook(file, rows) {
 }
 const csv = (rows, separator = ',') => rows.map((r) => r.join(separator)).join('\r\n') + '\r\n';
 
+const BUILD = 'abc1234';
 async function run(t, { page = PAGE, columns = COLUMNS, checked = CHECKED, checkedCsv, reasons, args = [] } = {}) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'profit-'));
   t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
@@ -49,7 +50,7 @@ async function run(t, { page = PAGE, columns = COLUMNS, checked = CHECKED, check
   if (checkedCsv) fs.writeFileSync(file, checkedCsv); else await workbook(file, checked);
   if (reasons) fs.writeFileSync(at('reasons.csv'), csv([['Line', 'Field', 'Reason'], ...reasons]));
   const out = [], err = [];
-  const code = await main(['--page', at('page.json'), '--checked', file, '--columns', at('columns.json'), '--out', at('list.csv'), ...(reasons ? ['--reasons', at('reasons.csv')] : []), ...args],
+  const code = await main(['--page', at('page.json'), '--checked', file, '--columns', at('columns.json'), '--out', at('list.csv'), '--build', BUILD, ...(reasons ? ['--reasons', at('reasons.csv')] : []), ...args],
     { out: (s) => out.push(s), err: (s) => err.push(s) });
   return { code, out: out.join('\n'), err: err.join('\n'), list: fs.existsSync(at('list.csv')) ? fs.readFileSync(at('list.csv'), 'utf8').replace(/^\uFEFF/, '').trimEnd().split('\r\n').slice(1) : null };
 }
@@ -128,7 +129,7 @@ test('REQ-47 the settings of two organisations differ only in the lines that dif
   const print = async (settings) => {
     fs.writeFileSync(file, JSON.stringify(settings));
     const out = [], err = [];
-    const code = await main(['--settings', file], { out: (s) => out.push(s), err: (s) => err.push(s) });
+    const code = await main(['--settings', file, '--build', BUILD], { out: (s) => out.push(s), err: (s) => err.push(s) });
     return { code, lines: out.join('\n').split('\n'), err: err.join('\n') };
   };
   const one = {
@@ -146,4 +147,19 @@ test('REQ-47 the settings of two organisations differ only in the lines that dif
   const bad = await print({ setup: {} });
   assert.equal(bad.code, 2);
   assert.match(bad.err, /does not have the form/);
+});
+
+test('the run names its build, and two runs of different builds do not count together', async (t) => {
+  assert.match((await run(t)).out, /^Build: abc1234$/m);
+  assert.match((await run(t, { args: ['--same-build-as', 'abc12345'] })).out, /^Build: abc1234, the same as the first run$/m);
+  const other = await run(t, { args: ['--same-build-as', 'def5678'] });
+  assert.equal(other.code, 2);
+  assert.match(other.err, /the builds differ/);
+  const err = [];
+  assert.equal(await main(['--settings', 'none.json'], { out: () => {}, err: (s) => err.push(s) }), 2);
+  assert.match(err.join('\n'), /--build is needed/);
+});
+
+test('each finished comparison says that the customer has not accepted the reasons', async (t) => {
+  assert.match((await run(t)).out, /Acceptance of the reasons by the customer: open/);
 });
