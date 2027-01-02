@@ -1,3 +1,4 @@
+import type { StatusNoticeProps } from '@/src/components/blocks/StatusNotice';
 import { formatCurrency, formatNumberExact } from '@/src/lib/format';
 import { netOf } from '@/src/lib/vendorWithholding';
 import type { PaymentRequestDetail, PaymentRequestFields, PaymentRequestStep } from '@/src/lib/paymentRequests/contract';
@@ -107,3 +108,10 @@ export const exactMoney = (value: number, currency: string | null): string => (c
 
 /** The settings card "Steps and people" (`StepSettingsSection`). */
 export const STEP_SETTINGS_PATH = '/administration/accounting#payment-request-steps';
+
+/** How the request page draws a `StatusNotice`: its role, its size and the colours of the step badges. */
+export const STEP_NOTICE = {
+  plain: { tone: 'plain', density: 'roomy', role: 'status', className: 'w-full break-words' },
+  warning: { tone: 'warning', density: 'roomy', foreground: true, role: 'status', className: 'w-full break-words border-hl-badge-warning-line bg-waiting-surface' },
+  error: { tone: 'error', density: 'roomy', foreground: true, role: 'alert', className: 'w-full break-words border-hl-badge-danger-line bg-status-danger-surface' },
+} as const satisfies Record<string, StatusNoticeProps>;
