@@ -18,7 +18,7 @@
 --   mut:dpr_records_pay / dpr_expense_text / dpr_changes_mask ..................... 'INV-4 without the pay right the answers hold no ...'
 begin;
 create extension if not exists pgtap;
-select plan(87);
+select plan(88);
 
 create function pg_temp.i(s text) returns uuid language sql immutable as $$ select ('32920000-0000-0000-0000-00000000' || s)::uuid $$;
 
@@ -368,6 +368,8 @@ select is((select (j ->> 'peopleCount') || ' ' || (select string_agg((r ->> 'nam
 select is((select string_agg(distinct (j ->> 'peopleCount') || (j ->> 'machineCount') || (j ->> 'peopleListed') || (j ->> 'people'), ', ') from (select pg_temp.left_out(k) j from unnest(array['00a4', '00a6', '00a7']) k) x), '11false[]', 'INV-4 a Project Manager gets the counts of the left-out list only');
 select is(pg_temp.page('00a4', '1001', '2026-09-01', '2026-09-30') -> 'leftOut' || (pg_temp.page('00a1', '1001', '2026-09-01', '2026-09-30') -> 'leftOut' -> 'people'), '[{"people": 1, "machines": 1}, 4]'::jsonb, 'REQ-11 the page shows the count that the reader finds in the list');
 select is((select (j ->> 'machinesListed') || ' ' || (j ->> 'peopleListed') || ' ' || jsonb_array_length(j -> 'machines') from (select pg_temp.left_out('00b1') j) x), 'true false 1', 'REQ-11 the Equipment Manager lists machines and no people');
+select is((select (j ->> 'peopleCount') || ' ' || (j ->> 'machineCount') || ' ' || (j ->> 'people') || ' ' || (j ->> 'machines') || ' ' || (j ->> 'peopleListed') || (j ->> 'machinesListed') from (select pg_temp.left_out('00c1') j) x),
+  '0 0 [] [] truetrue', 'INV-2 the Admin of another organisation finds none of the people and machines of this one');
 
 -- ── the cost that exists only in the ledger ─────────────────────────────────────────────────────────
 set local session_replication_role = replica;
