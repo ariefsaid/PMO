@@ -55741,6 +55741,28 @@
     },
     {
       "schema": "public",
+      "name": "labour_hour_lines",
+      "arguments": "p_org uuid, p_logins uuid[], p_workers uuid[], p_from date, p_to date",
+      "argumentNames": [
+        "p_org",
+        "p_logins",
+        "p_workers",
+        "p_from",
+        "p_to",
+        "source",
+        "record_id",
+        "project_id",
+        "work_order_id",
+        "discipline_id",
+        "crew_id",
+        "work_date",
+        "person",
+        "hours"
+      ],
+      "execute": false
+    },
+    {
+      "schema": "public",
       "name": "labour_hour_price",
       "arguments": "p_basis text, p_amount numeric, p_day_hours numeric, p_month_hours numeric",
       "argumentNames": [
@@ -55753,6 +55775,27 @@
     },
     {
       "schema": "public",
+      "name": "labour_hour_prices",
+      "arguments": "p_org uuid, p_logins uuid[], p_workers uuid[]",
+      "argumentNames": [
+        "p_org",
+        "p_logins",
+        "p_workers",
+        "source",
+        "person",
+        "from_day",
+        "until_day",
+        "rate_source",
+        "rate_id",
+        "class_id",
+        "hourly",
+        "overtime_multiplier",
+        "day_hours"
+      ],
+      "execute": false
+    },
+    {
+      "schema": "public",
       "name": "labour_last_approved_day",
       "arguments": "p_org uuid, p_keys uuid[], p_from date, p_to date",
       "argumentNames": [
@@ -55760,6 +55803,19 @@
         "p_keys",
         "p_from",
         "p_to"
+      ],
+      "execute": false
+    },
+    {
+      "schema": "public",
+      "name": "labour_line_amount",
+      "arguments": "p_hourly numeric, p_hours numeric, p_prior numeric, p_day_hours numeric, p_multiplier numeric",
+      "argumentNames": [
+        "p_hourly",
+        "p_hours",
+        "p_prior",
+        "p_day_hours",
+        "p_multiplier"
       ],
       "execute": false
     },
@@ -55891,6 +55947,18 @@
         "p_profile"
       ],
       "execute": true
+    },
+    {
+      "schema": "public",
+      "name": "labour_person_rows",
+      "arguments": "p_org uuid",
+      "argumentNames": [
+        "p_org",
+        "person",
+        "id",
+        "profile_id"
+      ],
+      "execute": false
     },
     {
       "schema": "public",
