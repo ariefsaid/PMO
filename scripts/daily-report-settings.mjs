@@ -125,8 +125,10 @@ function isPublicKey(key) {
  * A local address that forwards would carry the password to another computer, so a redirect is refused. A failed connection
  * is answered as an error, because the client library prints a thrown one with the address in it.
  */
-async function fetchLocal(input, init) {
-  try { return await fetch(input, { ...init, redirect: 'error' }); } catch {
+const REQUEST_TIMEOUT_MS = 30_000;
+export async function fetchLocal(input, init = {}, timeout = REQUEST_TIMEOUT_MS) {
+  const signal = AbortSignal.any([AbortSignal.timeout(timeout), ...(init.signal ? [init.signal] : [])]);
+  try { return await fetch(input, { ...init, signal, redirect: 'error' }); } catch {
     // The library gives the code on only for a status below 500.
     return Response.json({ code: 'no_connection', error_code: 'no_connection', message: 'no connection' }, { status: 421 });
   }

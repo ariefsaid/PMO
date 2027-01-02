@@ -2,9 +2,8 @@
 
 - **Owner-requested** (2026-07-14 grill, this session). Durable home of the M365 integration vision.
 - **Status:** living document. Auth layer (SSO) shipped; everything below the auth line is proposed.
-- **▶ Continuing this work?** Live status + the exact next action are in the M365 entry at the top of
-  **[`docs/backlog.md`](backlog.md)** (the read-first status doc); the Phase-0 build detail is in the
-  spec/plan below and ADR-0060's Phase-0 follow-ups.
+- **▶ Continuing this work?** Current status and open work live in the pinned GitHub Roadmap issue (#1571);
+  the Phase-0 build detail is in the spec/plan below and ADR-0060's Phase-0 follow-ups.
 - **Controlling ADRs:** [ADR-0063](adr/0063-microsoft-365-integration-architecture.md) (integration
   architecture), [ADR-0064](adr/0064-entra-app-registration-topology.md) (Entra app topology).
   **Related:** ADR-0055 (external adapters — the pattern Graph *data* features follow), ADR-0049
@@ -62,7 +61,7 @@ Legend — **Consent:** U=per-user delegated consent · A=org-admin consent · V
 ### 3.2 Documents (OneDrive / SharePoint)
 | Feature | What | Value | Consent | Effort |
 |---|---|---|---|---|
-| **OneDrive doc linking** (link/reference model) — 📄 **[SPEC WRITTEN, not built](specs/m365-onedrive-doc-linking.spec.md)** | Attach Graph driveItem refs to `project_documents`; Microsoft stays the permission authority | No file duplication; inherits M365 access control | U | M |
+| **OneDrive doc linking** (link/reference model) — **built**, see the Documents tab of a project | Attach Graph driveItem refs to `project_documents`; Microsoft stays the permission authority | No file duplication; inherits M365 access control | U | M |
 | In-app browse/preview via Graph | List/preview SharePoint/OneDrive files inside the project | Seamless, but owns token lifecycle | U | L |
 | ~~Import/copy into Supabase Storage~~ | (Rejected for M365 clients — duplicates their source of truth) | — | — | — |
 
@@ -110,15 +109,7 @@ not per-feature.
    JIT-vs-invite). Small, unblocks everything.
 2. **Phase 1 — OneDrive doc linking (link/reference model).** Highest value, lowest risk, follows
    ADR-0055. First real M365 feature in a client's hands.
-   > **Status 2026-07-29:** the *enabling runtime* (Graph token custody) is BUILT + 4-round
-   > security-hardened + MERGED to `dev`, and the Connect UI is wired — see the M365 status **table** in
-   > [`docs/backlog.md`](backlog.md) § M365 for the live state (the only current copy; everything else points there). The doc-linking feature
-   > itself is **specified but NOT built**: [`docs/specs/m365-onedrive-doc-linking.spec.md`](specs/m365-onedrive-doc-linking.spec.md).
-   > **Both original gates are CLOSED:** a real live Microsoft connection completed **2026-07-24**, and the
-   > ADR-0060 live security-auditor pass ran the same day (finding HIGH-A1, fixed in `#365`). **One narrower
-   > gate remains:** that connect proved only the *connect* leg — `graph_proxy` has still never decrypted a
-   > real token, and doc-linking's browse step *is* `graph_proxy`. Needed: one post-fix reconnect + one
-   > `graph_proxy` GET.
+   > **Built.** The Documents tab of a project and the files of a purchase hold links to OneDrive files.
 3. **Phase 2 — Teams outbound notifications** (Adaptive Cards over the existing automations tier).
 4. **Phase 3 — Teams actionable approvals + Teams LLM assistant.** The monetizing pair; needs the
    Teams app package (custom-upload per client until store listing).

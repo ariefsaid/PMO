@@ -2,6 +2,7 @@
 import { test, expect } from '@playwright/test';
 import { createClient } from '@supabase/supabase-js';
 import { signIn, pickComboboxOption, requireServiceRoleKey, visibleToast } from './helpers';
+import { expectJobEvents, installJobTap } from './support/jobAnalytics';
 
 /**
  * AC-RAM-001 (#688) — the ONE curated cross-stack journey for the RIS Admin route (ADR-0010):
@@ -50,6 +51,7 @@ test('AC-RAM-001: a RIS Admin goes from organization setup to a first project, o
 }) => {
   const name = `${NAME_PREFIX}${Date.now()}`;
   await page.setViewportSize({ width: 1280, height: 800 });
+  await installJobTap(page);
   await signIn(page, ADMIN);
 
   // 1 — Setup: Administration opens on Users; the Admin checks Organization integrations.
@@ -72,10 +74,12 @@ test('AC-RAM-001: a RIS Admin goes from organization setup to a first project, o
   await page.getByRole('button', { name: /new project/i }).first().click();
   await page.getByLabel(/project name/i).fill(name);
   await pickComboboxOption(page, page, /client company/i, /^Meridian Steelworks/);
+  await expectJobEvents(page, 'ADM-3', ['user_job_started']);
   await page.getByRole('button', { name: /^Create project$/i }).click();
   await expect(page).toHaveURL(/\/projects\/[0-9a-f-]{36}$/u, { timeout: 15_000 });
   // GOAL: success names the created record, and the app opens the new record directly (FR-RAM-009 / AC-RAM-006).
   await expect(visibleToast(page, 'Project created')).toContainText(name);
+  await expectJobEvents(page, 'ADM-3', ['user_job_started', 'user_job_done']);
 
   // 4 — GOAL: the canonical record, in its pipeline lens, opened directly (no detour through Sales).
   await expect(page).toHaveURL(/\/projects\/[0-9a-f-]+/);

@@ -238,7 +238,7 @@ const StockMovementForm: React.FC<{ aboveLines?: React.ReactNode }> = ({ aboveLi
         : kind === 'transfer' && !toWarehouseId ? t('form.bar.pickDestinationWarehouse')
           : needsProject && !projectId ? t('form.bar.pickProject')
             : linesPending ? t('form.receiveBar.linesLoading')
-              : linesError ? (onlyTagsFailed ? t('form.receiveBar.tagsFailed', 'Stock tags have not loaded') : t('form.receiveBar.linesFailed'))
+              : linesError ? t('form.receiveBar.linesFailed')
                 : lines.map((line) => kind === 'return' && !line.sourceLineId ? t('form.bar.pickIssueLine')
                   : kind !== 'return' && !line.itemId ? t('form.receiveBar.pickItem')
                     : kind === 'issue' && !line.boqItemId ? t('form.bar.pickWorkItem')

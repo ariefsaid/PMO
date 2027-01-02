@@ -14,6 +14,7 @@ import type { WorkOrderRow, WorkOrderInput, WorkOrderPatch } from '@/src/lib/db/
 import { DateField } from '@/src/components/blocks/fields';
 import type { WorkOrderProjectChoice } from '@/src/hooks/useWorkOrderProjectChoices';
 import { useWorkOrderLists } from '@/src/hooks/useWorkOrderLists';
+import { SHORT_NAME_MAX, WorkOrderNameTypeFields } from '@/src/components/WorkOrderListsProvider';
 import type { WorkOrderListEntry } from '@/src/lib/db/workOrderLists';
 
 /**
@@ -47,9 +48,6 @@ interface FormValues {
   shortName: string;
   workOrderTypeId: string;
 }
-
-/** The longest short name the database accepts (3183). */
-const SHORT_NAME_MAX = 40;
 
 /** Live entries, plus the one the work order already names (archived or not) so it never silently drops. */
 const pickerOptions = (all: WorkOrderListEntry[], current: string | null | undefined) =>
@@ -389,29 +387,16 @@ const WorkOrderFormModal: React.FC<WorkOrderFormModalProps> = ({
               loadOptions={() => Promise.resolve(groupOptions)}
             />
           )}
-          <TextField
-            id={shortNameField.id}
-            label={t('projectDetail.workOrderForm.shortName', 'Short name')}
-            value={shortNameField.value}
-            onChange={shortNameField.onChange}
-            onBlur={shortNameField.onBlur}
-            error={shortNameField.error}
-            helper={t('projectDetail.workOrderForm.shortNameHelper', 'A name of up to {{max}} characters.', { max: SHORT_NAME_MAX })}
+          <WorkOrderNameTypeFields
+            words={{
+              shortName: t('projectDetail.workOrderForm.shortName', 'Short name'),
+              helper: t('projectDetail.workOrderForm.shortNameHelper', 'A name of up to {{max}} characters.', { max: SHORT_NAME_MAX }),
+              type: t('projectDetail.workOrderForm.type', 'Type'),
+              noType: t('projectDetail.workOrderForm.noType', 'No type'),
+            }}
+            shortName={shortNameField}
+            type={showTypes ? { ...typeField, options: workOrderTypeOptions, selected: workOrderTypeOptions.find((o) => o.value === typeField.value) ?? null } : undefined}
           />
-          {showTypes && (
-            <Combobox searchSurface="work-order-type-picker" module="workOrders"
-              id={typeField.id}
-              label={t('projectDetail.workOrderForm.type', 'Type')}
-              noun="type"
-              value={typeField.value || null}
-              selectedOption={workOrderTypeOptions.find((o) => o.value === typeField.value) ?? null}
-              onChange={typeField.onChange}
-              clearable
-              onClear={() => typeField.onChange('')}
-              placeholder={t('projectDetail.workOrderForm.noType', 'No type')}
-              loadOptions={() => Promise.resolve(workOrderTypeOptions)}
-            />
-          )}
           <TextArea
             id={descField.id}
             label={t('projectDetail.workOrderForm.description', 'Scope')}

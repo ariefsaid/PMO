@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { renderHook, waitFor, act } from '@testing-library/react';
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { onlineManager, QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import React from 'react';
 
 /**
@@ -22,6 +22,7 @@ const { workOrder } = vi.hoisted(() => ({
     create: vi.fn(),
     update: vi.fn(),
     setValue: vi.fn(),
+    setTypeShortName: vi.fn(),
     transition: vi.fn(),
     cancel: vi.fn(),
     reopen: vi.fn(),
@@ -35,6 +36,7 @@ vi.mock('@/src/auth/useAuth', () => ({
 }));
 
 import { useProjectWorkOrders, useProjectDrawdown, useWorkOrderMutations } from './useWorkOrders';
+import { useWorkOrder } from './useWorkOrderRecord';
 
 const wrap = (client: QueryClient) =>
   function Wrapper({ children }: { children: React.ReactNode }) {
@@ -58,6 +60,7 @@ beforeEach(() => {
   workOrder.create.mockResolvedValue({ id: 'wo-2' });
   workOrder.update.mockResolvedValue(undefined);
   workOrder.setValue.mockResolvedValue(undefined);
+  workOrder.setTypeShortName.mockReset().mockResolvedValue(undefined);
   workOrder.transition.mockResolvedValue(undefined);
   workOrder.cancel.mockResolvedValue(undefined);
   workOrder.reopen.mockResolvedValue(undefined);
@@ -163,5 +166,36 @@ describe('the over-commit acknowledgement is omitted, never defaulted', () => {
       });
     });
     expect(workOrder.transition).toHaveBeenCalledWith('wo-1', 'Issued', { overCommitAck: true });
+  });
+});
+
+describe('#3952 the short name and the type after issue', () => {
+  it('sends the changed value only and refreshes the record, the lists and the history', async () => {
+    const client = freshClient();
+    const invalidate = vi.spyOn(client, 'invalidateQueries');
+    const { result } = renderHook(() => useWorkOrderMutations('p1'), { wrapper: wrap(client) });
+    await act(async () => { await result.current.setNameType.mutateAsync({ id: 'wo-1', shortName: 'Jetty' }); });
+    expect(workOrder.setTypeShortName.mock.calls).toEqual([['wo-1', { shortName: 'Jetty' }]]);
+    const keys = invalidate.mock.calls.map(([filters]) => filters?.queryKey);
+    expect(keys).toEqual(expect.arrayContaining([['work-order', 'org-1'], ['work-orders', 'org-1'], ['record-history', 'org-1']]));
+  });
+
+  it('is done only when the open record shows the saved values', async () => {
+    const client = freshClient();
+    workOrder.get.mockReset().mockResolvedValueOnce({ id: 'wo-1', short_name: null }).mockResolvedValue({ id: 'wo-1', short_name: 'Jetty' });
+    const { result } = renderHook(() => ({ record: useWorkOrder('wo-1'), write: useWorkOrderMutations('p1') }), { wrapper: wrap(client) });
+    await waitFor(() => expect(result.current.record.data).toBeTruthy());
+    await act(async () => { await result.current.write.setNameType.mutateAsync({ id: 'wo-1', shortName: 'Jetty' }); });
+    expect(client.getQueryData(['work-order', 'org-1', 'wo-1'])).toMatchObject({ short_name: 'Jetty' });
+  });
+
+  it('fails at once without a connection instead of waiting for one', async () => {
+    const client = freshClient();
+    onlineManager.setOnline(false);
+    try {
+      workOrder.setTypeShortName.mockRejectedValue(new TypeError('Failed to fetch'));
+      const { result } = renderHook(() => useWorkOrderMutations('p1'), { wrapper: wrap(client) });
+      await act(async () => { await expect(result.current.setNameType.mutateAsync({ id: 'wo-1', shortName: 'Jetty' })).rejects.toThrow('Failed to fetch'); });
+    } finally { onlineManager.setOnline(true); }
   });
 });

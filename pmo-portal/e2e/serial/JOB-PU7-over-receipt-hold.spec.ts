@@ -7,6 +7,7 @@
 import { openPurchaseMenu } from '../helpers';
 import { expect, test } from '@playwright/test';
 import { createProcurementFixture, type ProcurementFixture } from '../procurement-fixture';
+import { expectJobEvents, installJobTap } from '../support/jobAnalytics';
 import { roleJobUser } from '../support/roleJobUser';
 import { ORG_ID, need, ok, runId, serviceClient, sqlAsOwner } from '../support/jobFixtures';
 import { orgToday } from '../support/jobJourney';
@@ -141,6 +142,7 @@ test('JOB-PU7 the over-receipt bill is held, the officer cannot approve it, and 
   await closeMatch(page);
 
   // The Finance Manager approves it with a reason; the hold lifts and the record names who and why.
+  await installJobTap(page);
   await manager.signIn(page);
   await page.goto(purchase.url);
   await expect(page.getByTestId('procurement-loading')).not.toBeVisible({ timeout: 15_000 });
@@ -148,10 +150,14 @@ test('JOB-PU7 the over-receipt bill is held, the officer cannot approve it, and 
   await page.getByRole('button', { name: 'Approve exception' }).click();
   const approve = page.getByRole('dialog', { name: /Approve an exception for/ });
   await approve.getByLabel('Reason').fill(REASON);
+  await expectJobEvents(page, 'CF-FIN-4', ['user_job_started']);
   await approve.getByRole('button', { name: 'Approve exception' }).click();
   await expect(page.getByTestId('bill-match')).toContainText('Exception approved', { timeout: 20_000 });
   await expect(page.getByTestId('bill-match-exception')).toContainText(MANAGER_NAME);
   await expect(page.getByTestId('bill-match-exception')).toContainText(REASON);
+  await expectJobEvents(page, 'CF-FIN-4', ['user_job_started', 'user_job_done']);
+  // No event of the exception carries its reason, the bill's amount or the person.
+  expect(await page.evaluate(() => JSON.stringify((window as unknown as { __pmoAnalyticsTap: unknown[] }).__pmoAnalyticsTap))).not.toMatch(new RegExp(`${REASON}|${MANAGER_NAME}|\\b12000\\b|${manager.email}`));
   await closeMatch(page);
   await expect(page.locator('[data-testid^="bill-match-held-"]')).toHaveCount(0);
 });

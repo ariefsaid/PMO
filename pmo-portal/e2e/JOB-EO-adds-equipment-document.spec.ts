@@ -6,6 +6,7 @@
 import { test, expect } from '@playwright/test';
 import { inDays, need, ORG_ID, serviceClient } from './support/jobJourney';
 import { signIn, waitForFonts } from './helpers';
+import { expectJobEvents, installJobTap } from './support/jobAnalytics';
 import { roleJobUser } from './support/roleJobUser';
 import { runId } from './support/jobFixtures';
 
@@ -29,6 +30,7 @@ test.afterEach(async () => {
 });
 
 test('AC-EO-ADD-001 the equipment officer adds a document with an expiry date to a unit', async ({ page, browser }) => {
+  await installJobTap(page);
   await officer.signIn(page);
   await page.goto(`/equipment/assets/${assetId}`);
   await expect(page.getByText('No documents on this record', { exact: true })).toBeVisible({ timeout: 20_000 });
@@ -39,9 +41,11 @@ test('AC-EO-ADD-001 the equipment officer adds a document with an expiry date to
   await form.getByLabel(/^Issue date/).fill(inDays(-30));
   await form.getByLabel(/^Expiry date/).fill(inDays(300));
   await form.getByLabel(/^Kept at/).fill('Site office');
+  await expectJobEvents(page, 'CF-EQ-5', ['user_job_started']);
   await form.getByRole('button', { name: 'Save document' }).click();
   await expect(page.getByRole('status').filter({ hasText: 'Document saved' })).toBeVisible({ timeout: 20_000 });
   await expect(form).not.toBeVisible();
+  await expectJobEvents(page, 'CF-EQ-5', ['user_job_started', 'user_job_done']);
   await page.reload();
   await expect(page.getByRole('row', { name: new RegExp(`${run} permit.*PRM-77`) })).toBeVisible({ timeout: 20_000 });
   // #3849: at 1280 px Archive is on screen without a sideways scroll, and it opens its confirmation. The officer may
