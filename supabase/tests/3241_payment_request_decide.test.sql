@@ -10,6 +10,8 @@
 --   take over ........ mut:pr_take_role, pr_take_state, pr_take_active
 --   link order ....... mut:pr_link_role, pr_link_state, pr_link_org, pr_link_mismatch, pr_link_approved, pr_link_erp_one
 --   similar bills .... mut:pr_similar_viewer
+--   prices ........... mut:pr_order_prices, pr_lines_prices. pr_order_own: 'the order comparison leaves the own bill out'
+--   the send ......... mut:pr_send_no_approver: 'a request that nobody can decide is refused' (3235). mut:pr_may_decide: 'the detail names the step that the caller may decide' (3269)
 -- mut:pr_lock_purchase is proved by scripts/test-payment-request-concurrency.sh.
 begin;
 create extension if not exists pgtap;
@@ -225,6 +227,9 @@ select pg_temp.request('r12', 'p10', '{"amount":101}') is not null as request;
 select is(pg_temp.steps('r12'), 'project waiting', 'received: another open request takes its part first');
 update payment_requests set amount = 100 where id = pg_temp.i('r12');
 select is(payment_request_project_covered(pg_temp.i('r12')), true, 'received: the part that is left is covered');
+update payment_requests set currency = 'USD' where id = pg_temp.i('r12');
+select is(payment_request_project_covered(pg_temp.i('r12')), false, 'received: a request in another currency skips nothing');
+update payment_requests set currency = 'IDR' where id = pg_temp.i('r12');
 select pg_temp.bill('d10', 'p10', 1) is not null as billed;
 select is(payment_request_project_covered(pg_temp.i('r12')), false, 'received: a live bill takes its part too');
 delete from procurement_invoices where id = pg_temp.i('d10');
@@ -338,10 +343,29 @@ select is((select string_agg(k || ' ' || pg_temp.shown(k), ', ' order by k) from
 select is(pg_temp.try('f1', format('select payment_request_detail(%L) -> ''similar_bills'' -> 0', pg_temp.i('r14')))::jsonb,
   jsonb_build_object('kind', 'bill', 'id', pg_temp.i('m1'), 'procurement_id', pg_temp.i('p14'), 'number', 'VI-m1', 'supplier_name', 'Supplier One', 'invoice_number', null,
     'invoice_date', '2027-01-01', 'amount', 100.00, 'currency', 'IDR'), 'similar bills: each has the facts of SimilarBill in contract.ts');
+-- The prices of the purchase stay hidden from a holder who may not see prices. The amounts of the request and its item lines do not.
+insert into procurement_items (id, org_id, procurement_id, name, quantity, rate) select pg_temp.i('hp-item'), pg_temp.i('org'), (pg_temp.req('r14')).procurement_id, 'Pipe', 1, 50;
+insert into payment_request_match_lines (org_id, request_id, item_id, quantity, rate, recorded_by) values (pg_temp.i('org'), pg_temp.i('r14'), pg_temp.i('hp-item'), 1, 50, pg_temp.i('f1'));
+update payment_request_steps set holder_ids = holder_ids || array[pg_temp.i('e2')] where request_id = pg_temp.i('r14') and step = 'documents';
+do $$ begin perform payment_request_refresh_readers(pg_temp.i('r14')); end $$;
+update projects set project_manager_id = pg_temp.i('fu') where id = (pg_temp.req('r14')).project_id;
+update profiles set built_in_role = null where id = pg_temp.i('fu');
+create function pg_temp.hidden(u text) returns text language plpgsql as $$
+declare d jsonb; begin perform pg_temp.act(u); d := payment_request_detail(pg_temp.i('r14')); perform pg_temp.act(null);
+  return concat_ws(' ', 'amount', coalesce(d #>> '{request,amount}', '-'), 'line', coalesce(d #>> '{match_lines,0,rate}', '-'), 'similar', jsonb_array_length(d -> 'similar_bills'), coalesce(d #>> '{similar_bills,0,amount}', '-'), 'order', coalesce(d #>> '{order_comparison,approved_total}', '-')); end $$;
+select is(pg_temp.hidden('e2'), 'amount 100.00 line 50 similar 1 100.00 order 1000.00', 'prices: a holder reads the order and the similar bill while prices are not hidden');
+update organizations set hide_prices_from_requesters = true where id = pg_temp.i('org');
+select is(pg_temp.hidden('e2'), 'amount 100.00 line 50 similar 1 - order -', 'prices: a holder who may not see prices reads the amounts of the request only');
+select is(pg_temp.hidden('en'), 'amount 100.00 line 50 similar 0 - order -', 'prices: so does the requester');
+select is(pg_temp.hidden('fu'), 'amount - line - similar 0 - order -', 'prices: another reader who may not see prices reads no amount');
+select is(pg_temp.hidden('f1'), 'amount 100.00 line 50 similar 1 100.00 order 1000.00', 'prices: Finance reads all of them');
+update organizations set hide_prices_from_requesters = false where id = pg_temp.i('org');
 
 select is((select coalesce(string_agg(p.proname, ', '), '') from pg_proc p where p.pronamespace = 'public'::regnamespace
             and p.proname in ('payment_request_lock', 'payment_request_current_steps', 'payment_request_net', 'payment_request_live_bill_net', 'payment_request_project_covered', 'payment_request_open_next',
                               'payment_request_assert_tax', 'payment_request_assert_bill_fits', 'payment_request_similar_bills')
             and (has_function_privilege('authenticated', p.oid, 'execute') or has_function_privilege('anon', p.oid, 'execute') or has_function_privilege('service_role', p.oid, 'execute'))), '', 'no role calls an internal part');
+select is((select x #>> '{order_comparison,billed_total}' || ' ' || (x #>> '{order_comparison,this_request}') from (select pg_temp.act('f1'), payment_request_detail(pg_temp.i('r1')) as x) y), '0.00 100.00', 'the order comparison leaves the own bill out');
+select pg_temp.act(null);
 select * from finish();
 rollback;

@@ -1,5 +1,5 @@
 -- Payment requests, second story: the files of the requests behind the bills of one purchase.
--- The files stay on the request. The caller must read both the purchase (the rules of its row policies) and the request. A replaced file is left out.
+-- The files stay on the request. The caller must read both the purchase (the rules of its row policies) and the amounts of the request, because the files show them. A replaced file is left out.
 -- Test: supabase/tests/3246_payment_request_bill_files.test.sql. Rollback: rollback/3246_payment_request_bill_files_down.sql.
 -- drops: payment_request_bill_files(uuid) | "raise exception 'PR_NOT_BUILT: this function is not built yet' using errcode = '0A000';" | the stub body
 
@@ -22,6 +22,7 @@ begin
              'name', f.name, 'size', f.size, 'mime', f.mime, 'uploaded_at', f.uploaded_at) order by r.number, f.uploaded_at, f.id), '[]')
             from public.procurement_invoices i
             join public.payment_requests r on r.id = i.payment_request_id and public.payment_request_actor_reads(r.id)                      -- mut:pr_files_reader
+                                         and r.id in (select public.payment_request_priced())                           -- mut:pr_files_prices
             join public.payment_request_files f on f.request_id = r.id
            where i.procurement_id = p_procurement_id
              and not exists (select 1 from public.payment_request_files n where n.request_id = r.id and n.replaces_file_id = f.id));        -- mut:pr_files_replaced
