@@ -14,6 +14,7 @@ const h = vi.hoisted(() => ({
   askedPva: [] as boolean[], askedRevenue: [] as boolean[], askedDisciplines: [] as boolean[],
   lookupError: false, retryLookup: vi.fn(),
 }));
+vi.mock('@/src/hooks/useOrgCurrency', () => ({ useOrgCurrencyState: () => ({ currency: 'IDR', isResolved: true, isError: false }) }));
 vi.mock('@/src/hooks/useOrgSwitch', () => ({ useOrgSwitch: () => h.setting }));
 vi.mock('@/src/hooks/useDisciplineProfit', () => ({
   useDisciplineRevenue: (_p: string, enabled: boolean) => { h.askedRevenue.push(enabled); return h.revenue; },
@@ -217,5 +218,5 @@ it('says how much labour the cost includes, only while labour counts', () => {
   expect(screen.queryByTestId('labour-included')).toBeNull();
   (h.pva.data as Record<string, unknown>).labour = { from: '2026-10-01', amount: '40.00', hours: '4', unpriced_hours: '0', unknown: false };
   view.rerender(<EarnedBilledProfit projectId="p1" key="2" />);
-  expect(screen.getByTestId('labour-included').textContent).toMatch(/^Project cost includes labour .*40.*, hours times rate\.$/);
+  expect(screen.getByTestId('labour-included').textContent).toMatch(/^Project cost includes labour (Rp|IDR).*40.*, hours times rate\.$/);
 });

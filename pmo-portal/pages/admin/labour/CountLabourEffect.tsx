@@ -166,7 +166,7 @@ export default function CountLabourEffect({ canManage }: { canManage: boolean })
               : <span className="text-warning-foreground">{t('counting.over', { count: over, defaultValue_one: '{{count}} project over budget', defaultValue_other: '{{count}} projects over budget' })}</span> },
         ]} /></FigureBandPanel>
 
-        {figures && changedCount === 0 && <ReasonLine>{t('counting.noPricedHours', 'No hours with a price since {{date}}', { date: day })}</ReasonLine>}
+        {figures && changedCount === 0 && rows.every((p) => p.labour !== null) && <ReasonLine>{t('counting.noPricedHours', 'No hours with a price since {{date}}', { date: day })}</ReasonLine>}
         {rows.some((p) => Number(p.labour) > 0) && <Notice tone="warning" title={t('counting.lessLeft', 'Less budget is left')}>
           <p>{t('counting.lessLeftDetail', 'The next purchase may need a higher approver.')}</p>
         </Notice>}

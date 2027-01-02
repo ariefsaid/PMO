@@ -75,7 +75,7 @@ export function BudgetSpendingRecords({ projectId, category, ledgerBasis, spent,
               <span className="text-warning-text">
                 {may('manage', 'labourCost')
                   ? <>{t('budgetRecords.labour.unpriced', { count: labour.unpricedHours, hours: formatNumberExact(labour.unpricedHours), defaultValue_one: '{{hours}} hour has no rate yet.', defaultValue_other: '{{hours}} hours have no rate yet.' })}{' '}
-                    <Link to="/administration/labour-cost" className={RECORD_LINK}>{t('budgetRecords.labour.openPeople', 'See the people without a rate')}</Link></>
+                    <Link to="/administration/labour-cost?view=unpriced" className={RECORD_LINK}>{t('budgetRecords.labour.openPeople', 'See the people without a rate')}</Link></>
                   : t('budgetRecords.labour.unpricedOther', { count: labour.unpricedHours, hours: formatNumberExact(labour.unpricedHours), defaultValue_one: '{{hours}} hour has no rate yet. Finance fills in the rate.', defaultValue_other: '{{hours}} hours have no rate yet. Finance fills in the rate.' })}
               </span>
               <span className="text-muted-foreground">{t('budgetRecords.labour.notCounted', 'Not counted yet')}</span>

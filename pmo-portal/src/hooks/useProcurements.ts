@@ -1,4 +1,4 @@
-import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useQuery } from '@tanstack/react-query';
 import { useAuth } from '@/src/auth/useAuth';
 import { useExternalDomainOwnership } from '@/src/hooks/useExternalDomainOwnership';
 import { repositories, type ProcurementWithRefs, type ProjectCommittedSpend } from '@/src/lib/repositories';
@@ -75,7 +75,8 @@ export function useProjectCommittedSpend(projectId: string | null | undefined, i
     queryFn: () => repositories.procurement.getProjectCommittedSpend(projectId as string),
     enabled: Boolean(orgId && projectId),
   });
-  const labour = useQueryClient().getQueryData<ProjectFinances>(projectFinancesQuery(orgId, projectId ?? '').queryKey)?.actuals?.labour;
+  // Reads the cache only, and follows it: the label changes when the project's finances arrive.
+  const labour = useQuery<ProjectFinances>({ ...projectFinancesQuery(orgId, projectId ?? ''), enabled: false }).data?.actuals?.labour;
   const ownership = useExternalDomainOwnership(includeOwnership);
   const ledger = useOrgReadsErpLedger(includeOwnership);
   const commitmentSource: CommitmentSource | undefined = !includeOwnership

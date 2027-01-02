@@ -5,6 +5,7 @@ import { ListState } from '@/src/components/blocks/ListState';
 import { usePermission } from '@/src/auth/usePermission';
 import { formatExactMoney } from '@/src/lib/format';
 import { getNumberLocale } from '@/src/lib/locale/activeLocale';
+import { useOrgCurrencyState } from '@/src/hooks/useOrgCurrency';
 import { useProjectPlanVsActual } from '@/src/hooks/useWorkOrderPlanVsActual';
 import { useCostDisciplines } from '@/src/hooks/useWorkOrderCosts';
 import { useDisciplineRevenue } from '@/src/hooks/useDisciplineProfit';
@@ -32,6 +33,8 @@ const EarnedBilledProfit: React.FC<{ projectId: string }> = ({ projectId }) => {
   // rule, and the hooks' own contracts). The switch read is session-cached, so a warm mount of an
   // on-organisation resolves it from cache and the reads still start at once; an off-organisation
   // pays none of them for a panel it will never see.
+  // Labour that could be added is always in the organisation's currency.
+  const org = useOrgCurrencyState();
   const pva = useProjectPlanVsActual(projectId, on);
   const eb = useWorkOrderEarnedBilled(projectId, on);
   const revenue = useDisciplineRevenue(projectId, on);
@@ -170,7 +173,7 @@ const EarnedBilledProfit: React.FC<{ projectId: string }> = ({ projectId }) => {
         <p className="mb-2 text-sm text-muted-foreground">{t('earnedBilled.note', 'Earned is validated daily progress at the contract rate. Billed is claims and invoices, excluding tax.')}</p>
         {body}
         {!profit.restricted && disciplineBody}
-        {!profit.restricted && <LabourIncludedNote labour={pva.data.labour} currency={profit.currencies[0]?.currency ?? null} />}
+        {!profit.restricted && <LabourIncludedNote labour={pva.data.labour} currency={org.isResolved ? org.currency : null} />}
       </CardPad>
     </Card>
   );

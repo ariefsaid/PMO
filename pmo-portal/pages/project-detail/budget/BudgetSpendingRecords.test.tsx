@@ -87,7 +87,7 @@ describe('labour in project cost', () => {
   it('gives Admin and Finance a link to the people without a rate, and another reader the person who fills it in', () => {
     const { unmount } = labor();
     expect(screen.getByText(/12 hours have no rate yet/)).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'See the people without a rate' })).toHaveAttribute('href', '/administration/labour-cost');
+    expect(screen.getByRole('link', { name: 'See the people without a rate' })).toHaveAttribute('href', '/administration/labour-cost?view=unpriced');
     unmount();
     auth.manage = false;
     labor();

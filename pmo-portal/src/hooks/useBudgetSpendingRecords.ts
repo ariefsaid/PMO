@@ -7,6 +7,7 @@ import { repositories } from '@/src/lib/repositories';
 import { workOrderFinanceRepository } from '@/src/lib/repositories/workOrderFinance';
 import { useProjectFinances } from '@/src/hooks/useProjectFinances';
 import { earlierLabour } from '@/src/lib/workOrderPlanVsActual';
+import { useOrgCurrencyState } from '@/src/hooks/useOrgCurrency';
 import { labourSpending, spendingRecords, timeCostRecords } from '@/src/lib/budget/spendingRecords';
 
 /**
@@ -19,6 +20,7 @@ export function useBudgetSpendingRecords(projectId: string, category: string, pm
   const canSeePurchases = may('view', 'procurement');
   // The Budget tab's own finances reading, from the cache: it says whether labour is part of Spent, and since when.
   const finances = useProjectFinances(projectId, { enabled: false });
+  const org = useOrgCurrencyState();
   const counted = category === 'Labor' ? finances.data?.actuals?.labour : undefined;
   const wantsTime = category === 'Labor' && !counted && may('view', 'labourCost');
   const claimFilters = { projectId, kind: 'claim' as const, ...(pmoBasis ? { status: 'Paid' as const } : {}) };
@@ -39,8 +41,13 @@ export function useBudgetSpendingRecords(projectId: string, category: string, pm
   const time = useMemo(() => (wantsTime ? timeCostRecords(costs.data ?? [], workOrders.data ?? []) : []), [wantsTime, costs.data, workOrders.data]);
   const labour = useMemo(() => (counted ? {
     from: counted.from, unknown: counted.unknown, unpricedHours: Number(counted.unpriced_hours),
-    ...labourSpending(costs.data ?? [], workOrders.data ?? []), earlier: earlierLabour(costs.data ?? []),
-  } : null), [counted, costs.data, workOrders.data]);
+    ...labourSpending(costs.data ?? [], workOrders.data ?? []),
+    // The total is the finances' own figure, so it stays right for a reader whose cost lines are refused.
+    ...(counted.amount === null ? {} : { amount: Number(counted.amount) }),
+    // Rates are in the organisation's currency, also when no cost line of this project says so.
+    ...(org.isResolved ? { currency: org.currency } : {}),
+    earlier: earlierLabour(costs.data ?? []),
+  } : null), [counted, costs.data, workOrders.data, org.isResolved, org.currency]);
   return {
     records,
     time,

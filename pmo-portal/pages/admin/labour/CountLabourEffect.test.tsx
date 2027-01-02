@@ -161,6 +161,13 @@ describe('states of the page', () => {
     expect(screen.getByRole('button', { name: 'Count labour in project cost' })).toBeEnabled();
   });
 
+  it('does not say that there are no priced hours when a project in another currency has some', async () => {
+    h.repo.effect.mockResolvedValue({ currency: 'IDR', fingerprint: 'f1', projects: PROJECTS.filter((p) => p.labour === null) });
+    setup();
+    expect(await screen.findByText('Fasilitas Ekspor')).toBeVisible();
+    expect(screen.queryByText(/^No hours with a price/)).toBeNull();
+  });
+
   it('read failed: shows no figure at all, and can be tried again', async () => {
     h.repo.effect.mockRejectedValueOnce(new Error('down'));
     const user = setup();

@@ -13,6 +13,7 @@ vi.mock('@/src/hooks/useOrgQuery', () => ({ useOrgQuery: (key: unknown[], _fn: u
 } }));
 vi.mock('@/src/hooks/useProcurements', () => ({ useProjectProcurements: () => settled([]) }));
 vi.mock('@/src/hooks/useWorkOrders', () => ({ useProjectWorkOrderNames: (_: string, enabled: boolean) => { h.namesEnabled.push(enabled); return settled([{ id: 'w1', wo_number: 'WO-1', title: 'Quay' }]); } }));
+vi.mock('@/src/hooks/useOrgCurrency', () => ({ useOrgCurrencyState: () => ({ currency: 'IDR', isResolved: true, isError: false }) }));
 vi.mock('@/src/hooks/useProjectFinances', () => ({ useProjectFinances: (_: string, o: unknown) => { h.financeReads.push(o); return { data: { actuals: { labour: h.labour } } }; } }));
 vi.mock('@/src/lib/repositories', () => ({ repositories: {} }));
 vi.mock('@/src/lib/repositories/workOrderFinance', () => ({ workOrderFinanceRepository: {} }));
@@ -40,6 +41,12 @@ it('gives a Project Manager the labour by work order, and the earlier labour wit
     earlier: { hours: 6, unpricedHours: 0, amount: '30.00', currency: 'IDR' },
   });
   expect(result.current.time).toEqual([]);
+});
+
+it('takes the total and the currency from the finances when the cost lines say nothing', () => {
+  h.labour = { from: '2026-10-01', amount: '105.00', hours: '20', unpriced_hours: '0', unknown: false };
+  h.lines = [];
+  expect(renderHook(() => useBudgetSpendingRecords('p1', 'Labor', true)).result.current.labour).toMatchObject({ amount: 105, currency: 'IDR', orders: [] });
 });
 
 it('keeps every other category as it is, and the time cost apart while labour is not counted', () => {
