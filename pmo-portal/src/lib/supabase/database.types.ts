@@ -9822,6 +9822,7 @@ export type Database = {
           expense_type: Database["public"]["Enums"]["expense_type"]
           id: string
           org_id: string
+          procurement_id: string | null
         }
         Insert: {
           amount: number
@@ -9832,6 +9833,7 @@ export type Database = {
           expense_type: Database["public"]["Enums"]["expense_type"]
           id?: string
           org_id?: string
+          procurement_id?: string | null
         }
         Update: {
           amount?: number
@@ -9842,6 +9844,7 @@ export type Database = {
           expense_type?: Database["public"]["Enums"]["expense_type"]
           id?: string
           org_id?: string
+          procurement_id?: string | null
         }
         Relationships: [
           {
@@ -9857,6 +9860,20 @@ export type Database = {
             isOneToOne: false
             referencedRelation: "organizations"
             referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "expense_claim_lines_procurement_fk"
+            columns: ["org_id", "procurement_id"]
+            isOneToOne: false
+            referencedRelation: "procurements"
+            referencedColumns: ["org_id", "id"]
+          },
+          {
+            foreignKeyName: "expense_claim_lines_procurement_fk"
+            columns: ["org_id", "procurement_id"]
+            isOneToOne: false
+            referencedRelation: "procurements_masked"
+            referencedColumns: ["org_id", "id"]
           },
         ]
       }
@@ -35262,6 +35279,15 @@ export type Database = {
           reason: string
           records: number
         }[]
+      }
+      dp_lines_paid_by_purchase: {
+        Args: {
+          p_from: string
+          p_org: string
+          p_projects: string[]
+          p_to: string
+        }
+        Returns: string[]
       }
       dp_live_bills: {
         Args: { p_invoices: string[]; p_org: string }

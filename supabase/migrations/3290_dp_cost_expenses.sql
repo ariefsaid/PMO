@@ -1,5 +1,6 @@
 -- 3290_dp_cost_expenses.sql — daily profit: the cost of expense claims. An approved or paid claim costs on the expense date of each line.
 -- The handover of an advance is never a cost: the claim that spends it is. A claim that waits for approval is shown apart.
+-- A line that names a purchase with a counted cost adds nothing (3280).
 -- A claim whose lines do not add up to its amount is marked on the day of its approval, because the rest has no expense date.
 -- Internal function. It filters on p_org and no client role may call it.
 -- Test: supabase/tests/3288_dp_cost_variable.test.sql. Rollback: rollback/3290_dp_cost_expenses_down.sql.
@@ -18,6 +19,7 @@ begin
     select public.dp_cost_entry(c.project_id, l.expense_date, 'expenses', c.currency, c.project_currency, c.org_currency,
              case when c.counts then l.amount else 0 end, 0, case when c.counts then 0 else l.amount end) as e
       from claim c join public.expense_claim_lines l on l.claim_id = c.id and l.org_id = p_org where l.expense_date between p_from and p_to
+       and l.id <> all (array(select public.dp_lines_paid_by_purchase(p_org, p_projects, p_from, p_to)))  -- mut:dp_line_linked. 3280: the purchase carries the spending
     union all
     select public.dp_cost_entry(c.project_id, c.approved_on, 'expenses', c.currency, c.project_currency, c.org_currency, p_missing => 1)
       from claim c where c.counts and c.approved_on between p_from and p_to
