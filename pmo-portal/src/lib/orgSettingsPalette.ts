@@ -16,7 +16,7 @@ export function buildSettingsPaletteItems(
   t: TFunction, i18n: I18n, role: Role | undefined, navigate: (to: string) => void,
 ): PaletteItem[] {
   if (!role) return [];
-  const mine = orgSettingKeys.filter((k) => !('hiddenWhileOff' in ORG_SETTINGS[k]) && (ORG_SETTINGS[k].writers as readonly Role[]).includes(role));
+  const mine = orgSettingKeys.filter((k) => (ORG_SETTINGS[k].writers as readonly Role[]).includes(role));
   const seeAll = can('view', 'user', { realRole: role });
   if (mine.length === 0 && !seeAll) return [];
   const here = orgSettingText(t);
