@@ -39,8 +39,9 @@ PMO supports contract- and project-based organisations. The React 19, Vite and T
 - Read `docs/e2e-parallel-conventions.md` for browser tests and `docs/runbooks/test-runs.md` for heavy runs, locks and the test box.
 - Run database and browser tests on the test box. Push a `box/<name>` branch without a PR or CI, then use `scripts/test-box.sh box/<name> db` or `scripts/test-box.sh box/<name> e2e`. Wrap every local database command in `scripts/with-db-lock.sh`. Batch workers run only their own unit tests and `npm run check:guards`.
 - Use `npm run e2e` for all three browser lanes. Bare Playwright can overlap tests that require isolation.
-- Before pushing, run `scripts/prove.sh` for the fast checks and commit stamp. Follow `docs/ci-push-rules.md` for push rules and authorised hotfixes. CI supplies the full proof. A fourth round requires the owner's words.
-- Prove new browser journeys before `dev`. Run integrated browser proof against the pinned merged revision. Use the pre-merge dev SHA as `PROVE_BASE` for affected checks with `scripts/prove.sh --box`.
+- Before pushing, run `scripts/prove.sh` for the fast checks and commit stamp. Follow `docs/ci-push-rules.md` for push rules and authorised hotfixes. CI supplies the full proof.
+- CI limits: one batch to `dev`, at most three rounds. Then `main`, at most three rounds. A fourth round needs the owner's words.
+- `dev` needs no browser tests. Run them on the merged `dev` before the pull request to `main`. Use the pre-merge dev SHA as `PROVE_BASE` for affected checks with `scripts/prove.sh --box`.
 - Apply production schema changes through `scripts/db-push-prod.sh` only after production approval. Keep `seed.sql` local. Obtain secrets through `op-get.sh`. Never read token or `.env` files.
 
 ## Conventions that differ from defaults

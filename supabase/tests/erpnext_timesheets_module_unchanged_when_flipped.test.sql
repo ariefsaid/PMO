@@ -105,12 +105,14 @@ select is(
 -- `a0_timesheet_work_orders_to_submit` (3024) is admitted on the same terms: it refuses submission while
 -- a same-org project with a live work order still has an unattributed entry; it is a local invariant
 -- over timesheets, timesheet_entries and work_orders only.
+-- `labour_cost_days_mark_*` (3226) are admitted on the same terms: they note which dates of the labour sums
+-- must be added up again. They read no `external_domain_ownership`, call no adapter and touch no outbox.
 -- (`information_schema.triggers` yields one row per event, hence `distinct`.)
 select is(
   (select string_agg(distinct trigger_name, ',' order by trigger_name)
      from information_schema.triggers
     where event_object_schema = 'public' and event_object_table = 'timesheets'),
-  'a0_timesheet_work_orders_to_submit,a1_timesheets_attendance_sod,require_timesheet_rejection_reason_trigger,timesheets_audit_insert,timesheets_notify_transition_trg,timesheets_origination_guard,timesheets_stamp_org_id,timesheets_week_start_bounds,z9_timesheets_attendance_lock',
+  'a0_timesheet_work_orders_to_submit,a1_timesheets_attendance_sod,labour_cost_days_mark_delete,labour_cost_days_mark_update,require_timesheet_rejection_reason_trigger,timesheets_audit_insert,timesheets_notify_transition_trg,timesheets_origination_guard,timesheets_stamp_org_id,timesheets_week_start_bounds,z9_timesheets_attendance_lock',
   'AC-TSP-004: no ERP-driven trigger on timesheets (org_id stamp + the local week-bounds, origination, audit and work-order guards only)');
 -- `timesheet_entries_stamp_org_id_2_direct_mutation` (3025, renamed in 3037 to fire after the
 -- work-order guard) refuses direct client updates/deletes of entries unless callers use the guarded
@@ -122,7 +124,7 @@ select is(
   (select string_agg(distinct trigger_name, ',' order by trigger_name)
      from information_schema.triggers
     where event_object_schema = 'public' and event_object_table = 'timesheet_entries'),
-  'timesheet_entries_stamp_org_id,timesheet_entries_stamp_org_id_1_work_order_required,timesheet_entries_stamp_org_id_2_direct_mutation,timesheet_entries_week_bounds,zz_cost_attribution_audit,zz_cost_attribution_check',
+  'labour_cost_days_mark_delete,labour_cost_days_mark_insert,labour_cost_days_mark_update,timesheet_entries_stamp_org_id,timesheet_entries_stamp_org_id_1_work_order_required,timesheet_entries_stamp_org_id_2_direct_mutation,timesheet_entries_week_bounds,zz_cost_attribution_audit,zz_cost_attribution_check',
   'AC-TSP-004: no ERP-driven trigger on timesheet_entries (org_id stamp + the local week-bounds, direct-mutation and work-order guards only)');
 
 -- ── B) Behavior parity — the shipped assertions re-run under a FLIPPED org ───────────────────────────

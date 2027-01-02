@@ -23,8 +23,8 @@ the fan-out in steps 1, 2 and 5.
 4. **Fast checks, then one push.** `scripts/prove.sh` runs guards, typecheck and both lints, and
    lists every red at the end. Fix them all, push the batch branch
    and open the PR to `dev`. CI is the full proof for the dev merge. Name one release agent
-   to own exact-head CI disposition and merging. New journeys run once in a browser before dev
-   under `docs/ci-push-rules.md`; general integrated browser proof follows the dev merge.
+   to own exact-head CI disposition and merging. No browser test holds
+   the merge to dev: new journeys and the whole suite run on the merged dev, before `main`.
 5. **Collect the whole list.** Let CI finish. Every CI step runs after an earlier red,
    so one round shows every red. A red never restarts a run that is still going. Diagnose each
    cause before changing code; an independent box run does not delay CI disposition.

@@ -4,8 +4,9 @@
 --   The masked groups of a Project Manager are split by it.
 --   work_order_cost_amounts_unrounded: the project actual holds labour now, so labour leaves it before "unassigned" is worked out.
 --   A figure that must equal project cost leaves the flagged rows out: work_order_cost_category_rollup, work_order_dashboard_costs (and
---   project_orders_table, which reads it), project_work_order_panels.
---   Performance and idle cost keep all labour. work_order_cost_tab_bundle and project_plan_actual_sources pass the flag on.
+--   project_orders_table, which reads it).
+--   Performance and idle cost keep all labour. work_order_cost_tab_bundle, project_plan_actual_sources and project_work_order_panels pass
+--   the flag on: the app shows that labour on its own line and adds it to no total.
 -- Proven by supabase/tests/3223_work_order_labour_start.test.sql. Reverse: rollback/3223_work_order_labour_start_down.sql.
 -- drops: project_work_order_panels(uuid,boolean,boolean,boolean) | "where d.org_id = public.auth_org_id() and d.archived_at is null" | the same line, with the caller read once
 -- drops: project_work_order_panels(uuid,boolean,boolean,boolean) | "where s.org_id = public.auth_org_id()" | the same line, with the caller read once
@@ -495,7 +496,6 @@ begin
     'costAmounts', case when v_cost then (
       select coalesce(jsonb_agg(to_jsonb(c) order by c.record_id, c.source), '[]'::jsonb)
       from public.work_order_cost_amounts(p_project_id) c
-      where not c.before_start   -- 3223: these rows stand beside the project finances below, so they add up to the same cost   -- mut:panels_start
     ) end,
     'planLines', case when v_cost then (
       select coalesce(jsonb_agg(jsonb_build_object(

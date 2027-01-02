@@ -11,7 +11,11 @@ create extension if not exists dblink with schema extensions;
 select plan(10);
 \ir fixtures/322x_labour_seed.inc
 select pg_temp.act_as('a1');
-create temp table seen as select labour_count_effect('on', '2026-10-01', false)->>'fingerprint' as f, labour_count_effect('on', '2026-10-02', false)->>'fingerprint' as later;
+-- A preview holds the lock until its transaction ends. Here it ends at the savepoint.
+savepoint previews;
+select labour_count_effect('on', '2026-10-01', false)->>'fingerprint' as f, labour_count_effect('on', '2026-10-02', false)->>'fingerprint' as later \gset
+rollback to previews;
+create temp table seen as select :'f'::text as f, :'later'::text as later;
 
 select dblink_connect('lcm', format('dbname=%s user=%s password=postgres host=%s port=%s', current_database(), current_user,
   coalesce(host(inet_server_addr()), 'supabase_db_pmo-portal'), coalesce(inet_server_port(), 5432)));
