@@ -315,9 +315,19 @@ create function public.dp_cost_groups(p_org uuid) returns table (group_key text,
 $$;
 comment on function public.dp_cost_groups(uuid) is 'The eight cost groups of an organisation with their names and marks. The setup, the page and the day figures read it.';
 
-revoke all on function public.daily_profit_sees_pay(), public.dp_may_read(uuid), public.dp_may_write_people_home(), public.dp_may_record_bill(uuid),
-  public.dp_split_amount(numeric, numeric[]), public.dp_month_part(numeric, integer, boolean, boolean), public.org_working_days(uuid, date, date),
-  public.dp_cost_groups(uuid) from public, anon, authenticated;
-grant execute on function public.daily_profit_sees_pay(), public.dp_may_read(uuid), public.dp_may_write_people_home(), public.dp_may_record_bill(uuid),
-  public.dp_split_amount(numeric, numeric[]), public.dp_month_part(numeric, integer, boolean, boolean), public.org_working_days(uuid, date, date),
-  public.dp_cost_groups(uuid) to service_role;
+revoke all on function public.daily_profit_sees_pay() from public, anon, authenticated;
+revoke all on function public.dp_may_read(uuid) from public, anon, authenticated;
+revoke all on function public.dp_may_write_people_home() from public, anon, authenticated;
+revoke all on function public.dp_may_record_bill(uuid) from public, anon, authenticated;
+revoke all on function public.dp_split_amount(numeric, numeric[]) from public, anon, authenticated;
+revoke all on function public.dp_month_part(numeric, integer, boolean, boolean) from public, anon, authenticated;
+revoke all on function public.org_working_days(uuid, date, date) from public, anon, authenticated;
+revoke all on function public.dp_cost_groups(uuid) from public, anon, authenticated;
+grant execute on function public.daily_profit_sees_pay() to service_role;
+grant execute on function public.dp_may_read(uuid) to service_role;
+grant execute on function public.dp_may_write_people_home() to service_role;
+grant execute on function public.dp_may_record_bill(uuid) to service_role;
+grant execute on function public.dp_split_amount(numeric, numeric[]) to service_role;
+grant execute on function public.dp_month_part(numeric, integer, boolean, boolean) to service_role;
+grant execute on function public.org_working_days(uuid, date, date) to service_role;
+grant execute on function public.dp_cost_groups(uuid) to service_role;

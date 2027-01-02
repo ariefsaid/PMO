@@ -30,9 +30,9 @@ export interface NavItem {
 
 /**
  * The rail's destinations, derived from the one navigation registry (#2986): every entry except the
- * Administration foot, in registry order. Role, feature and real-role gates only remove entries.
+ * Administration foot and the hidden ones, in registry order. Role, feature and real-role gates only remove entries.
  */
-export const ALL_ITEMS: NavItem[] = NAV_REGISTRY.filter(({ placement }) => placement !== 'foot').map((entry) => ({
+export const ALL_ITEMS: NavItem[] = NAV_REGISTRY.filter(({ placement, hidden }) => placement !== 'foot' && !hidden).map((entry) => ({
   to: entry.path,
   text: entry.label,
   icon: entry.icon,
