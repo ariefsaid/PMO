@@ -18,7 +18,7 @@ import { useStockItems, useStockItemsByIds } from '@/src/hooks/useStock';
 import { formatCurrencyDecimal4, formatDayYear, parseMoneyInputAtScale } from '@/src/lib/format';
 import { getNumberLocale } from '@/src/lib/locale/activeLocale';
 import { useRefusalLine, useRefusalText } from '@/src/lib/refusals';
-import { addDaysIso } from '@/src/lib/rentalPeriod';
+import { addDays } from '@/src/lib/reports/months';
 import type { DailyProfitSetup } from '@/src/lib/dailyProfit/contract';
 
 type FuelPrice = DailyProfitSetup['fuelPrices'][number];
@@ -129,7 +129,7 @@ const FuelPriceCard: React.FC = () => {
                   {prices.map((one, i) => (
                     <li key={one.id} data-testid={`fuel-price-${one.id}`} className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 py-2">
                       <span className="grid min-w-28"><span className="font-medium">{formatDayYear(one.startsOn)}</span>
-                        <span className="text-muted-foreground">{i === 0 ? t(one.startsOn > today ? 'fuel.notStarted' : 'fuel.now') : t('fuel.until', { date: formatDayYear(addDaysIso(prices[i - 1].startsOn, -1)) })}</span></span>
+                        <span className="text-muted-foreground">{i === 0 ? t(one.startsOn > today ? 'fuel.notStarted' : 'fuel.now') : t('fuel.until', { date: formatDayYear(addDays(prices[i - 1].startsOn, -1)) })}</span></span>
                       <span className="tabular-nums">{formatCurrencyDecimal4(String(one.pricePerLitre), one.currency, getNumberLocale())}</span>
                       <span className="text-muted-foreground">{t('fuel.daysUsed', { count: one.daysUsed })}</span>
                       <Button variant="outline" size="sm" className="max-sm:min-h-11" aria-label={t('fuel.removePrice', { date: formatDayYear(one.startsOn) })} onClick={() => { setRemoveError(undefined); setRemoving(one); }}>{t('fuel.remove')}</Button>

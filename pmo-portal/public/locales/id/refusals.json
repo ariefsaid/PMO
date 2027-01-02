@@ -678,5 +678,8 @@
   "SPC_OVER_CAP": "Ini melebihi berita acara yang ditandatangani dan purchase order.",
   "SPC_OVER_CAP_figures": "Item {{item}} tidak bisa disetujui: terverifikasi {{verified}}, purchase order {{ordered}}, sudah ditagih {{billed}}, sertifikat ini {{certified}}.",
   "SPC_CAP_UNREADABLE": "Batas sertifikat ini tidak bisa diperiksa, jadi belum bisa disetujui. Pastikan purchase order punya baris terbit untuk setiap item, lalu coba lagi.",
-  "SPC_LINES_MISMATCH": "Baris sertifikat tidak sama dengan jumlah totalnya, jadi belum bisa ditagih. Minta Admin memeriksa sertifikat ini."
+  "SPC_LINES_MISMATCH": "Baris sertifikat tidak sama dengan jumlah totalnya, jadi belum bisa ditagih. Minta Admin memeriksa sertifikat ini.",
+  "EXPL_CLAIM_PROJECT": "Satu rincian klaim ini menyebut pembelian dari proyek saat ini. Hapus pembelian dari rincian itu, lalu ubah proyeknya.",
+  "EXPL_PURCHASE_NOT_FOUND": "Pembelian ini tidak ada, atau Anda tidak dapat membukanya. Pilih pembelian lain.",
+  "EXPL_PURCHASE_PROJECT": "Pilih pembelian dari proyek klaim ini."
 }

@@ -32,18 +32,18 @@ function RateImport({ onClose }: { onClose: () => void }) {
 /**
  * "Import rates" on Administration, Labour cost: the cost rate of each person from one spreadsheet. Shown to whoever may
  * change labour cost (Admin and Finance). This is for clarity only: the database function refuses everyone else.
+ * The page draws the window outside its header. The header is drawn again when a phone is turned, and the chosen file must stay.
  */
-export function RateImportButton() {
+export function useRateImport() {
   const { t } = useTranslation('labourCost');
   const [open, setOpen] = useState(false);
-  return (
-    <CanWrite action="manage" entity="labourCost">
+  return {
+    importButton: <CanWrite action="manage" entity="labourCost">
       <Button variant="outline" onClick={() => setOpen(true)}>
         <Icon name="upload" />
-        {/* On a phone the icon leaves the page title its room; the name stays for a screen reader. */}
-        <span className="max-sm:sr-only">{t('labourCost:import.button', 'Import rates')}</span>
+        {t('labourCost:import.button', 'Import rates')}
       </Button>
-      {open && <RateImport onClose={() => setOpen(false)} />}
-    </CanWrite>
-  );
+    </CanWrite>,
+    importWindow: open && <RateImport onClose={() => setOpen(false)} />,
+  };
 }

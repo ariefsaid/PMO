@@ -117,5 +117,17 @@
   },
   "kind": {
     "advance": "Cash advance"
+  },
+  "purchase": {
+    "label": "Purchase",
+    "help": "Name the purchase that this line paid. The cost then counts once in daily profit.",
+    "none": "No purchase",
+    "noun": "purchase",
+    "nounPlural": "purchases",
+    "search": "Search by number or title",
+    "more": "Show more purchases",
+    "otherProject": "This purchase belongs to another project. Choose a purchase of this project, or remove it.",
+    "named": "A purchase that you cannot open",
+    "shown": "Purchase: {{purchase}}"
   }
 }
