@@ -19,6 +19,7 @@ create function public.payment_request_highest_number(p_org uuid, p_prefix text)
 $$;
 revoke all on function public.payment_request_highest_number(uuid, text) from public, anon, authenticated, service_role;
 
+-- The roles that open the setup page in Administration read the settings. Only an Admin saves them.
 create or replace function public.payment_request_settings_read() returns jsonb
   language plpgsql stable security definer set search_path = public, pg_temp as $$
 declare v_org uuid := public.auth_org_id(); s public.payment_request_settings;
@@ -26,7 +27,7 @@ begin
   perform public.assert_not_light();
   perform public.assert_is_active_member();
   perform public.assert_feature_on((select public.auth_org_id()), 'procurement');
-  if public.auth_role() is distinct from 'Admin' then raise exception 'not authorized' using errcode = '42501'; end if;                 -- mut:settings_read_admin
+  if coalesce(public.auth_role()::text, '') not in ('Admin', 'Executive') then raise exception 'not authorized' using errcode = '42501'; end if; -- mut:settings_read_role
   select * into s from public.payment_request_settings x where x.org_id = v_org;
   return jsonb_build_object(
     'enabled', (select o.payment_requests_enabled from public.organizations o where o.id = v_org),

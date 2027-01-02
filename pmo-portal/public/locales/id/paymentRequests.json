@@ -1,22 +1,22 @@
 {
   "setting": {
     "name": "Permintaan pembayaran",
-    "summary": "Memungkinkan anggota meminta Keuangan membayar tagihan pemasok, lalu memasukkan tagihan yang disetujui ke daftar pembayaran."
+    "summary": "Memungkinkan anggota meminta Keuangan membayar invoice supplier, lalu memasukkan invoice yang disetujui ke daftar pembayaran."
   },
   "term": {
     "request": "Permintaan pembayaran",
     "requests": "Permintaan pembayaran",
     "number": "Nomor permintaan",
     "requester": "Pemohon",
-    "supplier": "Pemasok",
+    "supplier": "Supplier",
     "project": "Proyek",
     "overhead": "Biaya umum",
     "description": "Keterangan",
     "amount": "Jumlah",
     "amountBeforeTax": "Jumlah sebelum pajak",
     "taxAmount": "Jumlah pajak",
-    "invoiceNumber": "Nomor tagihan",
-    "invoiceDate": "Tanggal tagihan",
+    "invoiceNumber": "Nomor invoice",
+    "invoiceDate": "Tanggal invoice",
     "category": "Kategori biaya",
     "channel": "Saluran pembayaran",
     "wantedDate": "Tanggal pembayaran yang diinginkan",
@@ -39,7 +39,7 @@
     "imported": "Diimpor"
   },
   "handling": {
-    "normal": "Normal",
+    "normal": "Biasa",
     "urgent": "Mendesak",
     "fast_track": "Jalur cepat"
   },
@@ -87,8 +87,8 @@
     "step_returned": "Dikembalikan dengan komentar",
     "step_skipped": "Langkah dilewati",
     "approved": "Disetujui",
-    "bill_created": "Tagihan dibuat",
-    "bill_linked": "Tagihan ditautkan dari sistem yang terhubung",
+    "bill_created": "Invoice dibuat",
+    "bill_linked": "Invoice ditautkan dari sistem yang terhubung",
     "rejected": "Ditolak",
     "cancelled": "Dibatalkan",
     "holders_changed": "Langkah dipindahkan ke orang lain",
@@ -96,7 +96,7 @@
     "order_linked": "Dipindahkan ke pesanan lain",
     "route_changed": "Penanganan diubah",
     "tax_chosen": "Pajak yang dipotong dipilih",
-    "direct_bill_recorded": "Tagihan dicatat tanpa permintaan",
+    "direct_bill_recorded": "Invoice dicatat tanpa permintaan",
     "paid": "Dibayar",
     "imported": "Diimpor"
   },
@@ -128,7 +128,7 @@
     "not_now": "Belum sekarang"
   },
   "sourceKind": {
-    "bill": "Tagihan pemasok",
+    "bill": "Invoice supplier",
     "claim": "Klaim biaya"
   },
   "paymentState": {
