@@ -138,7 +138,11 @@
 -- drops: work_order_cost_amounts_from_finances(uuid,text,numeric,numeric,jsonb) | "and x.status = 'Paid' and coalesce(x.erp_docstatus, 1) <> 2 and x.erp_cancelled_at is null)" | the paid amount comes from project_purchases_paid, and the steps are stored
 -- drops: work_order_cost_amounts_from_finances(uuid,text,numeric,numeric,jsonb) | "), linked as (" | the paid amount comes from project_purchases_paid, and the steps are stored
 -- drops: work_order_cost_amounts_from_finances(uuid,text,numeric,numeric,jsonb) | "), bill_amounts as (" | the paid amount comes from project_purchases_paid, and the steps are stored
+-- drops: work_order_cost_amounts_from_finances(uuid,text,numeric,numeric,jsonb) | "i.invoice_date, i.vi_number, i.currency as bill_currency," | the paid amount comes from project_purchases_paid, and the steps are stored
 -- drops: work_order_cost_amounts_from_finances(uuid,text,numeric,numeric,jsonb) | "), bill_totals as (" | the paid amount comes from project_purchases_paid, and the steps are stored
+-- drops: work_order_cost_amounts_from_finances(uuid,text,numeric,numeric,jsonb) | "select pr.id, pr.paid, pr.currency, coalesce(pr.code, pr.title) as reference," | the paid amount comes from project_purchases_paid, and the steps are stored
+-- drops: work_order_cost_amounts_from_finances(uuid,text,numeric,numeric,jsonb) | "select array_agg(b.id), array_agg(b.procurement_id), array_agg(b.work_order_id), array_agg(b.discipline_id), array_agg(b.invoice_date), array_agg(b.vi_number), array_agg(b.bill_currency), array_agg(b.cost)" | the paid amount comes from project_purchases_paid, and the steps are stored
+-- drops: work_order_cost_amounts_from_finances(uuid,text,numeric,numeric,jsonb) | "select array_agg(r.id), array_agg(r.work_order_id), array_agg(r.discipline_id), array_agg(r.reference), array_agg(r.currency), array_agg(r.cost)" | the paid amount comes from project_purchases_paid, and the steps are stored
 -- drops: work_order_cost_amounts_from_finances(uuid,text,numeric,numeric,jsonb) | "), remainders as (" | the paid amount comes from project_purchases_paid, and the steps are stored
 
 -- One row for each purchase with a confirmed payment. `paid` is null when it is unknown. A purchase without invoices has no row in `invoiced`, and its payments count whole.
@@ -760,8 +764,9 @@ begin
 
   -- 3325: with a connected ledger the purchases are not read, as before: every row that they give asks for `not v_erp`.
   if not v_erp then
+  -- 3385: `place` is the place of a row in its table. The bills and the purchases come out in that order, as they did when the tables were read from start to end.
   with purchase as materialized (
-    select p.id, p.org_id, p.currency, p.code, p.title, x.paid
+    select p.id, p.org_id, p.currency, p.code, p.title, p.ctid as place, x.paid
       from public.project_purchases_paid(p_project_id) x join public.procurements p on p.id = x.procurement_id   -- mut:paid_cost
      where p.project_id = p_project_id and p.org_id = v_org and p.origin is distinct from 'erp_link'
        and p.id <> all (v_stocked)
@@ -779,7 +784,7 @@ begin
            case when i.work_order_id is not null then i.discipline_id
                 when po.work_order_id is not null then po.discipline_id
                 when gr.work_order_id is not null then gr.discipline_id else rq.discipline_id end as discipline_id,
-           i.invoice_date, i.vi_number, i.currency as bill_currency,
+           i.invoice_date, i.vi_number, i.currency as bill_currency, i.ctid as place,
            case when l.unreadable or pr.paid is null
                   or i.currency is distinct from pr.currency or i.amount is null
                   or i.amount::text in ('NaN', 'Infinity', '-Infinity') then null::numeric
@@ -806,7 +811,7 @@ begin
     select b.procurement_id, case when count(*) filter (where b.cost is null) > 0 then null else sum(b.cost) end as cost
       from bill_amounts b group by b.procurement_id
   ), remainders as materialized (
-    select pr.id, pr.paid, pr.currency, coalesce(pr.code, pr.title) as reference,
+    select pr.id, pr.place, pr.paid, pr.currency, coalesce(pr.code, pr.title) as reference,
            case when pr.paid is null then null when bt.procurement_id is not null and bt.cost is null then pr.paid
                 else pr.paid - coalesce(bt.cost, 0) end as cost,
            case when bt.procurement_id is not null and bt.cost is null then null else docs.work_order_id end as work_order_id,
@@ -829,10 +834,10 @@ begin
           ) d
       ) docs on true
   ), bills as (
-    select array_agg(b.id), array_agg(b.procurement_id), array_agg(b.work_order_id), array_agg(b.discipline_id), array_agg(b.invoice_date), array_agg(b.vi_number), array_agg(b.bill_currency), array_agg(b.cost)
+    select array_agg(b.id order by b.place), array_agg(b.procurement_id order by b.place), array_agg(b.work_order_id order by b.place), array_agg(b.discipline_id order by b.place), array_agg(b.invoice_date order by b.place), array_agg(b.vi_number order by b.place), array_agg(b.bill_currency order by b.place), array_agg(b.cost order by b.place)
       from bill_amounts b
   ), rests as (
-    select array_agg(r.id), array_agg(r.work_order_id), array_agg(r.discipline_id), array_agg(r.reference), array_agg(r.currency), array_agg(r.cost)
+    select array_agg(r.id order by r.place), array_agg(r.work_order_id order by r.place), array_agg(r.discipline_id order by r.place), array_agg(r.reference order by r.place), array_agg(r.currency order by r.place), array_agg(r.cost order by r.place)
       from remainders r
   )
   select bills.*, rests.* into b_id, b_purchase, b_order, b_discipline, b_day, b_number, b_currency, b_cost,

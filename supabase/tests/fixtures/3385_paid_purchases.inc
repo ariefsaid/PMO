@@ -21,7 +21,7 @@ insert into procurements (id, org_id, code, title, status, total_value, approved
          pg_temp.lid('a6'), case when w is not null then pg_temp.lid(w) end, pg_temp.lid('c9'), origin from paid_case;
 insert into procurement_invoices (id, org_id, procurement_id, vi_number, invoice_date, status, amount, tax_treatment, tax_amount, withheld_amount, currency, work_order_id)
   select pg_temp.lid('e1' || k), pg_temp.lid('a'), pg_temp.lid('e0' || k), 'VI-V' || k, '2026-10-08', 'Paid', billed, treatment, tax, withheld, ic, case when w is not null then pg_temp.lid(w) end
-    from paid_case where treatment is not null;
+    from paid_case where treatment is not null order by k desc;   -- stored from the last id to the first, so that the order of the table is not the order of the ids
 -- a cancelled invoice beside the good one of v2, which does not count
 insert into procurement_invoices (id, org_id, procurement_id, vi_number, invoice_date, status, amount, tax_treatment, tax_amount, currency, erp_docstatus, erp_cancelled_at)
   values (pg_temp.lid('e1e'), pg_temp.lid('a'), pg_temp.lid('e02'), 'VI-V2X', '2026-10-09', 'Paid', 99999999, 'exclusive', 0, 'USD', 2, now());

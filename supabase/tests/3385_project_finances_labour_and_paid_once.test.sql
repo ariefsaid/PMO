@@ -7,11 +7,12 @@
 --   ask procurement_paid_pre_tax(p) for each purchase at mut:paid_cost ............................ 'ONCE-3 ...'
 --   drop "materialized" at mut:invoices_once ...................................................... 'ONCE-4 ...'
 --   join at mut:no_invoice without `left` ......................................................... 'PAID-1 ...', 'PAID-2 ...'
+--   order the bills by id at `order by b.place` ................................................... 'PAID-6 ...'
 --   drop the purchases from the ledger from project_finance_actuals_with_labour or the cost lines .. 'PAID-3 ...', 'PAID-4 ...'
 \set pfx 3385
 begin;
 create extension if not exists pgtap;
-select plan(29);
+select plan(30);
 \ir fixtures/322x_labour_seed.inc
 \ir fixtures/332x_cost_steps.inc
 \ir fixtures/3385_paid_purchases.inc
@@ -54,6 +55,10 @@ select is((select sum(x.amount::numeric) from work_order_cost_amounts(pg_temp.li
 select is((select string_agg(pg_temp.tail(x.record_id) || ' ' || coalesce(x.amount, 'unknown') || ' ' || x.reason, ', ' order by x.source, x.record_id)
     from work_order_cost_amounts(pg_temp.lid('c2')) x where x.source in ('vendor_bill', 'purchase_balance')),
   'e08 unknown unassigned, e09 unknown unassigned, e0a 120000.00 unassigned, e18 unknown unresolved-direct, e19 unknown unresolved-direct, e1a unknown unresolved-direct', 'PAID-5 and those of c2 state what is unknown');
+
+-- the cost lines have no order of their own, so a reader gets the bills in the order of the table. The fixture stores the last id first.
+select is((select array_agg(x.record_id order by x.n) from work_order_cost_amounts(pg_temp.lid('c1')) with ordinality x(source, record_id, a, b, c, d, e, f, amount, h, i, j, k, l, m, n) where x.source = 'vendor_bill' and x.amount is not null),
+  (select array_agg(i.id order by i.ctid) from procurement_invoices i where i.id in (select y.record_id from work_order_cost_amounts(pg_temp.lid('c1')) y where y.source = 'vendor_bill' and y.amount is not null)), 'PAID-6 the paid bills come in the order of their table');
 
 -- ── the same answer with the labour of the caller ───────────────────────────────────────────────────
 -- as one text: the spending that the finances state, and the spending on its own
