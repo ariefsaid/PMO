@@ -1,0 +1,248 @@
+-- 3306_claim_link_in_costs.test.sql — project cost, work order cost and the approval figures count a purchase and the claim line that names it once.
+-- Migrations under test: 3306 (the link, project cost, the approval figures) and 3309 (work order cost).
+-- The rule: a line that names a purchase adds nothing in a figure where that purchase counts. Until then the line counts.
+-- MUTATION NOTES (break the rule in the migration; the named assertion must go red; restore):
+--   mut:link_project_cost ... 'linked: the purchase counts and the line adds nothing'
+--   mut:link_erp_link ....... 'a purchase that only the accounting system holds does not count here, so the line counts'
+--   mut:link_zero ........... 'a payment of zero is no cost, so the line counts'
+--   mut:link_stock .......... 'goods in stock: the issue carries the purchase and the line adds nothing'
+--   mut:link_whole_claim .... 'a claim that adds nothing leaves every category known'
+--   mut:link_approval_open .. 'approval: an open order carries an approved claim'
+--   mut:link_approval_paid .. 'approval: an open order carries a paid claim'
+--   mut:link_approval_line .. 'approval, budget line: an open order carries an approved claim'
+--   mut:link_approval_hold .. 'approval: an approved request carries the claim'
+--   mut:link_approval_role .. 'a person without approval authority reads no line'
+--   mut:link_wo_any ......... 'a purchase of another work order: that order has the cost and this one has none'
+--   mut:link_wo_none ........ 'a purchase of no work order: the work order counts the line'
+--   mut:link_wo_overlap ..... 'an approved claim on a purchase of no work order: the page counts the spending once'
+--   mut:link_wo_shown ....... 'the record stays in the list without an amount'
+--   mut:link_wo_performance . 'performance: the actual cost leaves out the line of the counted purchase'
+--   mut:link_wo_left_out .... 'left out: a waiting claim on a counted purchase brings no cost'
+--   mut:link_labour_check ... 'the salary check leaves out a claim that adds nothing'
+begin;
+create extension if not exists pgtap;
+select plan(67);
+
+-- ── fixture ─────────────────────────────────────────────────────────────────────────────────────────
+create function pg_temp.u(k text) returns uuid language sql immutable as $$ select md5('cl3306-' || k)::uuid $$;
+create function pg_temp.act_as(k text) returns void language sql as $$
+  select set_config('request.jwt.claims', json_build_object('sub', pg_temp.u(k), 'role', 'authenticated')::text, true) $$;
+set local session_replication_role = replica;   -- the readers are under test, not the create path of each record
+insert into organizations (id, name, default_currency, default_timezone, performance_indices_enabled) values
+  (pg_temp.u('org'), 'Link Org', 'IDR', 'UTC', true), (pg_temp.u('org2'), 'Link Other', 'IDR', 'UTC', false);
+insert into org_plans (org_id, plan_id) values (pg_temp.u('org'), 'enterprise'), (pg_temp.u('org2'), 'enterprise');
+insert into auth.users (id, email) select pg_temp.u(k), 'cl3306-' || k || '@example.invalid' from unnest(array['fin','eng','pm','pm2','other']) k;
+insert into profiles (id, org_id, full_name, email, role, status) values
+  (pg_temp.u('fin'), pg_temp.u('org'), 'Made-up Finance', 'cl3306-fin@example.invalid', 'Finance', 'active'),
+  (pg_temp.u('eng'), pg_temp.u('org'), 'Made-up Claimant', 'cl3306-eng@example.invalid', 'Engineer', 'active'),
+  (pg_temp.u('pm'), pg_temp.u('org'), 'Made-up Manager', 'cl3306-pm@example.invalid', 'Project Manager', 'active'),
+  (pg_temp.u('pm2'), pg_temp.u('org'), 'Made-up Second Manager', 'cl3306-pm2@example.invalid', 'Project Manager', 'active'),
+  (pg_temp.u('other'), pg_temp.u('org2'), 'Made-up Stranger', 'cl3306-other@example.invalid', 'Admin', 'active');
+insert into stock_issue_cost_settings (org_id, effective_on) values (pg_temp.u('org'), '2026-01-01');
+
+-- one project with an active budget and two issued work orders, k1 and k2
+create function pg_temp.project(k text) returns void language sql as $$
+  insert into projects (id, org_id, pmo_project_number, name, status, project_manager_id, currency) values (pg_temp.u(k), pg_temp.u('org'), 'CL-' || k, 'Link ' || k, 'Ongoing Project', pg_temp.u('pm'), 'IDR');
+  insert into budget_versions (id, org_id, project_id, version, name, status, currency) values (pg_temp.u(k || 'b'), pg_temp.u('org'), pg_temp.u(k), 1, 'v1', 'Active', 'IDR');
+  insert into budget_line_items (org_id, budget_version_id, category, description, budgeted_amount) values (pg_temp.u('org'), pg_temp.u(k || 'b'), 'Materials', 'made up', 9000);
+  insert into work_orders (id, org_id, project_id, title, status, order_value, tax_treatment, tax_amount, currency)
+  select pg_temp.u(k || n), pg_temp.u('org'), pg_temp.u(k), k || n, 'Issued', 5000, 'exclusive', 0, 'IDR' from generate_series(1, 2) n $$;
+create function pg_temp.pay(k text, paid numeric, wo text default null, day date default '2026-05-10') returns void language sql as $$
+  insert into procurement_invoices (id, org_id, procurement_id, status, invoice_date, amount, currency, tax_treatment, tax_amount, work_order_id, vi_number)
+  select pg_temp.u(k || 'bill'), pg_temp.u('org'), pg_temp.u(k), 'Received', day, paid, 'IDR', 'exclusive', 0, pg_temp.u(wo), k where paid <> 0;
+  insert into payments (org_id, procurement_id, invoice_id, status, date, amount, currency)
+  values (pg_temp.u('org'), pg_temp.u(k), case when paid <> 0 then pg_temp.u(k || 'bill') end, 'Paid', day, paid, 'IDR') $$;
+-- a purchase. paid: one payment, which a bill carries. wo: the work order of that bill
+create function pg_temp.buy(k text, prj text, paid numeric default null, wo text default null, st text default 'Ordered', total numeric default 1000,
+                            day date default '2026-05-10', cat text default 'Materials', org text default null) returns void language sql as $$
+  insert into procurements (id, org_id, title, status, total_value, project_id, currency, budget_category, origin)
+  values (pg_temp.u(k), pg_temp.u('org'), k, st::procurement_status, total, pg_temp.u(prj), 'IDR', cat::budget_category, org);
+  select pg_temp.pay(k, paid, wo, day) where paid is not null $$;
+-- a claim with lines [[amount, purchase], ...]
+create function pg_temp.claim(k text, prj text, lines jsonb, st text default 'Paid', wo text default null, day date default '2026-06-10', cat text default 'Materials') returns void language sql as $$
+  insert into expense_claims (id, org_id, kind, claimant_id, project_id, budget_category, title, amount, currency, status, submitted_at, approved_at, paid_at, paid_on, work_order_id, claim_number)
+  values (pg_temp.u(k), pg_temp.u('org'), 'claim', pg_temp.u('eng'), pg_temp.u(prj), cat::budget_category, k, (select sum((e ->> 0)::numeric) from jsonb_array_elements(lines) e), 'IDR', st::expense_claim_status,
+          now(), now(), case when st = 'Paid' then now() end, case when st = 'Paid' then day end, pg_temp.u(wo), k);
+  insert into expense_claim_lines (id, org_id, claim_id, expense_date, expense_type, description, amount, procurement_id)
+  select pg_temp.u(k || n), pg_temp.u('org'), pg_temp.u(k), day, 'Other', 'made up', (e ->> 0)::numeric, pg_temp.u(e ->> 1) from jsonb_array_elements(lines) with ordinality x(e, n) $$;
+create function pg_temp.step(k text, st text) returns void language sql as $$
+  update expense_claims set status = st::expense_claim_status, paid_on = case when st = 'Paid' then date '2026-06-10' end, paid_at = case when st = 'Paid' then now() end where id = pg_temp.u(k) $$;
+
+-- ── the figures, as Finance reads them ──────────────────────────────────────────────────────────────
+create function pg_temp.one(variadic v numeric[]) returns text language sql immutable as $$ select string_agg(distinct coalesce(trim_scale(round(x, 2))::text, 'unknown'), ' / ') from unnest(v) x $$;
+-- project cost: the project page, the spent position, the list of projects and the budget table give one number
+create function pg_temp.cost(prj text) returns text language sql as $$
+  select pg_temp.one((select sum(source_sum) from project_finance_actuals(pg_temp.u(prj))), (select amount from project_pmo_spent_position(pg_temp.u(prj))),
+                     (select spent from project_pmo_positions(array[pg_temp.u(prj)])), (select coalesce(sum(amount), 0) from project_pmo_paid_by_category(pg_temp.u(prj)))) $$;
+-- work order cost: the cost rows, the board, the cost categories and the performance indices give one number
+create function pg_temp.wo(prj text, n int default 1) returns text language sql as $$
+  select pg_temp.one(
+    (select coalesce(sum(amount::numeric), 0) from work_order_cost_amounts(pg_temp.u(prj)) where work_order_id = pg_temp.u(prj || n) and reason in ('counted', 'unresolved-direct')),
+    (select (e ->> 'direct')::numeric from jsonb_array_elements(work_order_dashboard_costs(array[pg_temp.u(prj)])) e where e ->> 'workOrderId' = pg_temp.u(prj || n)::text),
+    (select coalesce((r -> 'uncategorised' ->> 'actual')::numeric, 0) from work_order_cost_category_rollup(pg_temp.u(prj || n)) r),
+    (select (e ->> 'ac')::numeric from jsonb_array_elements(get_work_order_performance(pg_temp.u(prj), '2027-06-30') -> 'rows') e where e ->> 'work_order_id' = pg_temp.u(prj || n)::text),
+    (select (e ->> 'ac')::numeric from jsonb_array_elements(work_order_cost_tab_bundle(pg_temp.u(prj), false, true, '2027-06-30') -> 'performance' -> 'data' -> 'rows') e where e ->> 'work_order_id' = pg_temp.u(prj || n)::text)) $$;
+-- the total of the cost page, and its part without a work order
+create function pg_temp.page(prj text) returns text language sql as $$
+  select trim_scale(coalesce(sum(amount::numeric), 0)) || ', no work order ' || trim_scale(coalesce(sum(amount::numeric) filter (where work_order_id is null), 0))
+    from work_order_cost_amounts(pg_temp.u(prj)) where reason in ('counted', 'unassigned') $$;
+create function pg_temp.record(prj text, claim text) returns text language sql as $$
+  select string_agg(reason || ' ' || coalesce(trim_scale(amount::numeric)::text, 'no amount'), ', ') from work_order_cost_amounts(pg_temp.u(prj)) where source = 'expense_claim' and record_id = pg_temp.u(claim) $$;
+-- the approval figures: all that is used of the project, and of its budget line Materials
+create function pg_temp.used(prj text) returns text language sql as $$
+  select 'project ' || trim_scale((f.figures ->> 'proj_spent')::numeric + (f.figures ->> 'proj_open')::numeric + (f.figures ->> 'proj_reserved')::numeric) || ', line '
+      || trim_scale(coalesce((f.figures -> 'recorded' -> 'Materials' ->> 'amount')::numeric, 0) + coalesce((select (l.figures ->> 'other_used')::numeric from spend_approval_line_figures(array[pg_temp.u(prj)]) l where l.category = 'Materials'), 0))
+    from spend_approval_project_figures(array[pg_temp.u(prj)]) f $$;
+
+-- ── linked and not linked ───────────────────────────────────────────────────────────────────────────
+select pg_temp.project(k) from unnest(array['free','link','first','wait','gone','gonepaid','part','more','less','two','pair','zero','erp','stock','nocat','year','order2','none','nonewait','nonemore','nonepart','labour','hold','open','draft','left']) k;
+select pg_temp.buy('freep', 'free', 1000, 'free1'), pg_temp.claim('freec', 'free', '[[1000, null]]', 'Paid', 'free1');
+select pg_temp.buy('linkp', 'link', 1000, 'link1'), pg_temp.claim('linkc', 'link', '[[1000, "linkp"]]', 'Paid', 'link1');
+set local role authenticated;
+select pg_temp.act_as('fin');
+select is(pg_temp.cost('free'), '2000', 'not linked: project cost adds both');
+select is(pg_temp.wo('free'), '2000', 'not linked: work order cost adds both');
+select is(pg_temp.page('free'), '2000, no work order 0', 'not linked: the cost page adds both');
+select is(pg_temp.record('free', 'freec'), 'counted 1000', 'not linked: the record shows its amount');
+select is(pg_temp.cost('link'), '1000', 'linked: the purchase counts and the line adds nothing');
+select is(pg_temp.wo('link'), '1000', 'linked: work order cost counts the purchase only');
+select is(pg_temp.page('link'), '1000, no work order 0', 'linked: the cost page counts the spending once');
+select is(pg_temp.record('link', 'linkc'), 'outside-basis no amount', 'the record stays in the list without an amount');
+select is((select trim_scale(recorded) from get_budget_comparison(pg_temp.u('link')) where category = 'Materials'), 1000::numeric, 'plan against actual counts the spending once');
+select is((select trim_scale((e.sources -> 'finances' -> 'data' -> 'actuals' ->> 'total')::numeric) from project_plan_actual_sources(array[pg_temp.u('link')]) e), 1000::numeric, 'the plan against actual of several projects counts it once');
+
+-- ── the order of events ─────────────────────────────────────────────────────────────────────────────
+reset role;
+select pg_temp.buy('firstp', 'first'), pg_temp.claim('firstc', 'first', '[[1000, "firstp"]]', 'Paid', 'first1');
+select pg_temp.buy('waitp', 'wait', 1000, 'wait1'), pg_temp.claim('waitc', 'wait', '[[1000, "waitp"]]', 'Submitted', 'wait1');
+set local role authenticated;
+select is(pg_temp.cost('first'), '1000', 'the claim is paid first: the line counts while the purchase does not');
+select is(pg_temp.wo('first'), '1000', 'the claim is paid first: the work order counts the line');
+select is(pg_temp.record('first', 'firstc'), 'counted 1000', 'the claim is paid first: the record shows its amount');
+reset role; select pg_temp.pay('firstp', 1000, 'first1'); set local role authenticated;
+select is(pg_temp.cost('first'), '1000', 'the purchase is paid after the claim: the purchase takes over');
+select is(pg_temp.wo('first'), '1000', 'the purchase is paid after the claim: the work order counts once');
+select is(pg_temp.record('first', 'firstc'), 'outside-basis no amount', 'the purchase is paid after the claim: the line adds nothing now');
+select is(pg_temp.cost('wait') || ' ' || pg_temp.wo('wait'), '1000 1000', 'the purchase first, the claim waits: one cost');
+reset role; select pg_temp.step('waitc', 'Approved'); set local role authenticated;
+select is(pg_temp.cost('wait') || ' ' || pg_temp.wo('wait') || ' ' || pg_temp.page('wait'), '1000 1000 1000, no work order 0', 'the purchase first, the claim is approved: one cost');
+reset role; select pg_temp.step('waitc', 'Paid'); set local role authenticated;
+select is(pg_temp.cost('wait') || ' ' || pg_temp.wo('wait') || ' ' || pg_temp.page('wait'), '1000 1000 1000, no work order 0', 'the purchase first, the claim is paid: one cost');
+
+-- ── cancelled, partly paid, higher, lower ───────────────────────────────────────────────────────────
+reset role;
+select pg_temp.buy('gonep', 'gone', st => 'Cancelled'), pg_temp.claim('gonec', 'gone', '[[1000, "gonep"]]', 'Paid', 'gone1');
+select pg_temp.buy('gonepaidp', 'gonepaid', 300, 'gonepaid1', 'Cancelled'), pg_temp.claim('gonepaidc', 'gonepaid', '[[1000, "gonepaidp"]]', 'Paid', 'gonepaid1');
+select pg_temp.buy('partp', 'part', 400, 'part1'), pg_temp.claim('partc', 'part', '[[1000, "partp"]]', 'Paid', 'part1');
+select pg_temp.buy('morep', 'more', 1000, 'more1'), pg_temp.claim('morec', 'more', '[[1200, "morep"]]', 'Paid', 'more1');
+select pg_temp.buy('lessp', 'less', 1000, 'less1'), pg_temp.claim('lessc', 'less', '[[700, "lessp"]]', 'Paid', 'less1');
+select pg_temp.buy('twop', 'two', 1000, 'two1'), pg_temp.claim('twoc', 'two', '[[600, "twop"], [400, "twop"], [50, null]]', 'Paid', 'two1');
+select pg_temp.buy('pairp', 'pair', 1000, 'pair1'), pg_temp.buy('pairq', 'pair'), pg_temp.claim('pairc', 'pair', '[[1000, "pairp"], [30, "pairq"]]', 'Paid', 'pair1'), pg_temp.claim('paird', 'pair', '[[5, "pairp"]]', 'Paid', 'pair1');
+select pg_temp.buy('zerop', 'zero', 0), pg_temp.claim('zeroc', 'zero', '[[1000, "zerop"]]', 'Paid', 'zero1');
+select pg_temp.buy('erpp', 'erp', 1000, null, org => 'erp_link'), pg_temp.claim('erpc', 'erp', '[[1000, "erpp"]]', 'Paid', 'erp1');
+set local role authenticated;
+select is(pg_temp.cost('gone') || ' ' || pg_temp.wo('gone'), '1000 1000', 'a cancelled purchase without a payment does not count, so the line counts');
+select is(pg_temp.cost('gonepaid') || ' ' || pg_temp.wo('gonepaid'), '300 300', 'a cancelled purchase with a payment counts its payment, so the line adds nothing');
+select is(pg_temp.cost('part') || ' ' || pg_temp.wo('part'), '400 400', 'a purchase that is partly paid counts what was paid, and the line adds nothing');
+select is(pg_temp.cost('more') || ' ' || pg_temp.wo('more') || ' ' || pg_temp.page('more'), '1000 1000 1000, no work order 0', 'a claim higher than the purchase: the amount of the purchase counts');
+select is(pg_temp.cost('less') || ' ' || pg_temp.wo('less') || ' ' || pg_temp.page('less'), '1000 1000 1000, no work order 0', 'a claim lower than the purchase: the amount of the purchase counts');
+select is(pg_temp.cost('two') || ' ' || pg_temp.wo('two') || ' ' || pg_temp.page('two'), '1050 1050 1050, no work order 0', 'two lines on one purchase add nothing, and the line without a purchase counts');
+select is(pg_temp.record('two', 'twoc'), 'counted 50', 'the record shows the part that counts');
+select is(pg_temp.cost('pair') || ' ' || pg_temp.wo('pair'), '1030 1030', 'each line asks its own purchase, also over two claims');
+select is(pg_temp.cost('zero') || ' ' || pg_temp.wo('zero'), '1000 1000', 'a payment of zero is no cost, so the line counts');
+select is(pg_temp.cost('erp') || ' ' || pg_temp.wo('erp'), '1000 1000', 'a purchase that only the accounting system holds does not count here, so the line counts');
+
+-- ── goods in stock, categories and years ────────────────────────────────────────────────────────────
+reset role;
+select pg_temp.buy('stockp', 'stock'), pg_temp.claim('stockc', 'stock', '[[1000, "stockp"]]', 'Paid', 'stock1');
+select pg_temp.buy('nocatp', 'nocat', 1000, 'nocat1'), pg_temp.claim('nocatc', 'nocat', '[[1000, "nocatp"]]', 'Paid', 'nocat1', cat => null);
+select pg_temp.buy('yearp', 'year', 1000, 'year1', day => '2025-05-10'), pg_temp.claim('yearc', 'year', '[[1000, "yearp"]]', 'Paid', 'year1');
+insert into stock_documents (id, org_id, number, kind, status, warehouse_id, project_id, work_order_id, procurement_id, occurred_on, created_by, posted_by, posted_at) values
+  (pg_temp.u('rcv'), pg_temp.u('org'), 'rcv', 'receive', 'Posted', pg_temp.u('wh'), null, null, pg_temp.u('stockp'), '2026-05-12', pg_temp.u('fin'), pg_temp.u('fin'), now()),
+  (pg_temp.u('iss'), pg_temp.u('org'), 'iss', 'issue', 'Posted', pg_temp.u('wh'), pg_temp.u('stock'), pg_temp.u('stock1'), null, '2026-05-14', pg_temp.u('fin'), pg_temp.u('fin'), now());
+insert into stock_ledger (org_id, document_id, line_id, item_id, warehouse_id, project_id, kind, qty_delta, value_delta, qty_after, value_after, occurred_on, posted_by)
+values (pg_temp.u('org'), pg_temp.u('iss'), pg_temp.u('issl'), pg_temp.u('item'), pg_temp.u('wh'), pg_temp.u('stock'), 'issue', -1, -1000, 0, 0, '2026-05-14', pg_temp.u('fin'));
+set local role authenticated;
+select is(pg_temp.cost('stock') || ' ' || pg_temp.wo('stock'), '1000 1000', 'goods in stock: the issue carries the purchase and the line adds nothing');
+select is((select count(*)::int from project_finance_actuals(pg_temp.u('nocat')) where category is null), 0, 'a claim that adds nothing leaves every category known');
+select is((select trim_scale(actuals_to_date) from project_finance_actuals(pg_temp.u('nocat')) where category = 'Materials'), 1000::numeric, 'the category of the purchase holds the cost');
+select is((select coalesce(sum(amount), 0) from project_pmo_paid_by_category(pg_temp.u('year'), '2025-01-01', '2025-12-31')), 1000::numeric, 'the year of the purchase holds the cost');
+select is((select coalesce(sum(amount), 0) from project_pmo_paid_by_category(pg_temp.u('year'), '2026-01-01', '2026-12-31')), 0::numeric, 'the year of the claim holds no second cost');
+
+-- ── a purchase of another work order, or of none ────────────────────────────────────────────────────
+reset role;
+select pg_temp.buy('order2p', 'order2', 1000, 'order22'), pg_temp.claim('order2c', 'order2', '[[1000, "order2p"]]', 'Paid', 'order21');
+select pg_temp.buy('nonep', 'none', 1000), pg_temp.claim('nonec', 'none', '[[1000, "nonep"]]', 'Paid', 'none1');
+select pg_temp.buy('nonewaitp', 'nonewait', 1000), pg_temp.claim('nonewaitc', 'nonewait', '[[1000, "nonewaitp"]]', 'Approved', 'nonewait1');
+select pg_temp.buy('nonemorep', 'nonemore', 1000), pg_temp.claim('nonemorec', 'nonemore', '[[1200, "nonemorep"]]', 'Paid', 'nonemore1');
+select pg_temp.buy('nonepartp', 'nonepart', 600), pg_temp.buy('nonepartq', 'nonepart', 200, 'nonepart2'),
+       pg_temp.claim('nonepartc', 'nonepart', '[[600, "nonepartp"], [200, "nonepartq"], [40, null]]', 'Approved', 'nonepart1');
+set local role authenticated;
+select is(pg_temp.cost('order2') || ' ' || pg_temp.wo('order2', 1) || ' ' || pg_temp.wo('order2', 2), '1000 0 1000', 'a purchase of another work order: that order has the cost and this one has none');
+select is(pg_temp.page('order2'), '1000, no work order 0', 'a purchase of another work order: the page counts the spending once');
+select is(pg_temp.cost('none') || ' ' || pg_temp.wo('none'), '1000 1000', 'a purchase of no work order: the work order counts the line');
+select is(pg_temp.page('none'), '1000, no work order 0', 'a purchase of no work order: the page counts the spending once');
+select is(pg_temp.cost('nonewait') || ' ' || pg_temp.wo('nonewait') || ' ' || pg_temp.page('nonewait'), '1000 1000 1000, no work order 0', 'an approved claim on a purchase of no work order: the page counts the spending once');
+select is(pg_temp.cost('nonemore') || ' ' || pg_temp.wo('nonemore') || ' ' || pg_temp.page('nonemore'), '1000 1200 1000, no work order -200', 'a higher claim on a purchase of no work order: the work order has the claim, the project has the purchase');
+select is(pg_temp.cost('nonepart') || ' ' || pg_temp.wo('nonepart', 1) || ' ' || pg_temp.wo('nonepart', 2), '800 640 200', 'an approved claim on several purchases: each line asks its own purchase');
+select is(pg_temp.page('nonepart'), '840, no work order 0', 'an approved claim on several purchases: the page adds only the line without a purchase');
+
+-- ── the approval figures ────────────────────────────────────────────────────────────────────────────
+reset role;
+select pg_temp.buy('openp', 'open'), pg_temp.claim('openc', 'open', '[[1000, "openp"], [60, null]]', 'Approved');
+select pg_temp.buy('holdp', 'hold', st => 'Approved'), pg_temp.claim('holdc', 'hold', '[[1000, "holdp"]]', 'Approved');
+select pg_temp.buy('draftp', 'draft', st => 'Draft'), pg_temp.claim('draftc', 'draft', '[[1000, "draftp"]]', 'Approved');
+set local role authenticated;
+select is(pg_temp.used('open'), 'project 1060, line 1060', 'approval: an open order carries an approved claim');
+select is((select trim_scale((figures ->> 'other_used')::numeric) from spend_approval_line_figures(array[pg_temp.u('open')]) where category = 'Materials'), 1060::numeric, 'approval, budget line: an open order carries an approved claim');
+reset role; select pg_temp.step('openc', 'Paid'); set local role authenticated;
+select is(pg_temp.used('open'), 'project 1060, line 1060', 'approval: an open order carries a paid claim');
+reset role; select pg_temp.pay('openp', 1000); set local role authenticated;
+select is(pg_temp.used('open'), 'project 1060, line 1060', 'approval: the paid purchase carries the claim');
+select is(pg_temp.used('hold'), 'project 1000, line 1000', 'approval: an approved request carries the claim');
+reset role; select pg_temp.step('holdc', 'Paid'); set local role authenticated;
+select is(pg_temp.used('hold'), 'project 1000, line 1000', 'approval: an approved request carries a paid claim');
+select is(pg_temp.used('draft'), 'project 1000, line 1000', 'approval: a draft purchase does not count, so the claim counts');
+select is(pg_temp.used('free'), 'project 2000, line 2000', 'approval: a claim without a purchase counts beside it');
+select pg_temp.act_as('pm');
+select is(pg_temp.used('open') || '; ' || pg_temp.used('hold'), 'project 1060, line 1060; project 1000, line 1000', 'approval: the Project Manager reads the same figures');
+
+-- ── the cost that is left out, and the salary check ─────────────────────────────────────────────────
+reset role;
+select pg_temp.buy('leftp', 'left', 1000, 'left2'), pg_temp.buy('leftq', 'left'), pg_temp.claim('leftc', 'left', '[[1000, "leftp"]]', 'Submitted', 'left1'),
+       pg_temp.claim('leftd', 'left', '[[20, "leftp"], [30, "leftq"], [7, null]]', 'Submitted', 'left1');
+select pg_temp.buy('labourp', 'labour', 1000, 'labour1', cat => 'Labor'), pg_temp.claim('labourc', 'labour', '[[1000, "labourp"]]', 'Paid', 'labour1', cat => 'Labor'), pg_temp.claim('labourd', 'labour', '[[80, null]]', 'Paid', cat => 'Labor');
+set local role authenticated; select pg_temp.act_as('fin');
+select is((select e - 'kind' from jsonb_array_elements(work_order_cost_left_out(pg_temp.u('left1')) -> 'items') e where e ->> 'kind' = 'unapproved_claim'),
+          '{"count": 1, "total": "37.00", "currency": "IDR"}'::jsonb, 'left out: a waiting claim on a counted purchase brings no cost');
+select is((select labour_count_double_check('2026-01-01') ->> 'total'), '1080.00', 'the salary check leaves out a claim that adds nothing');
+select is((select (labour_count_double_check('2026-01-01') ->> 'count')::int), 2, 'the salary check counts the records with a cost');
+
+-- ── who reads what ──────────────────────────────────────────────────────────────────────────────────
+select is((select count(*)::int from claim_lines_in_spend_approval(array[pg_temp.u('link')])), 1, 'Finance reads which line its purchase carries');
+select pg_temp.act_as('eng');
+select is((select count(*)::int from claim_lines_in_spend_approval(array[pg_temp.u('link')])), 0, 'a person without approval authority reads no line');
+select throws_ok(format('select * from project_finance_actuals(%L)', pg_temp.u('link')), '42501', null, 'an Engineer still reads no project cost');
+select throws_ok(format('select * from work_order_cost_amounts(%L)', pg_temp.u('link')), '42501', null, 'an Engineer still reads no work order cost');
+select pg_temp.act_as('other');
+select is((select count(*)::int from claim_lines_in_spend_approval(array[pg_temp.u('link')])), 0, 'another organisation reads no line');
+select pg_temp.act_as('pm2');
+select is((select count(*)::int from project_pmo_positions(array[pg_temp.u('link')])), 0, 'a Project Manager still reads no cost of a project they do not manage');
+select pg_temp.act_as('pm');
+select is(pg_temp.cost('link'), '1000', 'the Project Manager reads the same project cost');
+reset role;
+select is((select string_agg(f::regprocedure::text, ', ') from unnest(array['claim_line_purchases(uuid,uuid[])', 'claim_lines_in_project_cost(uuid[])', 'claim_lines_in_work_order_cost(uuid,uuid[],uuid[])']) f
+            where has_function_privilege('authenticated', f::regprocedure, 'execute') or has_function_privilege('anon', f::regprocedure, 'execute')), null, 'no client calls the inner functions');
+select ok(not has_function_privilege('anon', 'public.claim_lines_in_spend_approval(uuid[])', 'execute'), 'a visitor calls none of them');
+
+-- ── an accounting system that holds the ledger ──────────────────────────────────────────────────────
+insert into external_org_bindings (org_id, external_tier, site_url, secret_ref, status) values (pg_temp.u('org'), 'erpnext', 'https://ledger.invalid', 'MADE_UP_NAME', 'active');
+select is(org_reads_erp_ledger(), true, 'the accounting system holds the ledger now');
+set local role authenticated; select pg_temp.act_as('fin');
+select is(pg_temp.record('link', 'linkc'), 'not-posted no amount', 'with a ledger: the work order counts a claim when its posting is there, as before');
+select is((select (figures ->> 'proj_spent') from spend_approval_project_figures(array[pg_temp.u('link')])), null, 'with a ledger: no synced figure stays unknown, as before');
+select is((select count(*)::int from claim_lines_in_spend_approval(array[pg_temp.u('link')])), 0, 'with a ledger: the ledger decides, and the link removes nothing');
+reset role;
+
+select * from finish();
+rollback;
