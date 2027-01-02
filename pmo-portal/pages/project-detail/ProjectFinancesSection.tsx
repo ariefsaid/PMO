@@ -18,7 +18,7 @@ import { formatExactMoney, formatDay } from '@/src/lib/format';
 import { getNumberLocale } from '@/src/lib/locale/activeLocale';
 import { budgetCategoryLabel } from '@/src/lib/i18n/budgetCategoryLabel';
 import FxEquivalent from '@/src/components/fx/FxEquivalent';
-import { LabourIncludedNote } from './LabourIncludedNote';
+import { LabourIncludedNote } from './LabourInCost';
 import { ProjectEquipmentPanel } from './ProjectEquipmentPanel';
 import { FIGURE_LINE_CLASS } from '@/src/components/blocks/figures';
 

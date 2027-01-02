@@ -3,7 +3,7 @@ import { render, screen } from '@testing-library/react';
 import { setActiveLocale } from '@/src/lib/locale/activeLocale';
 const h = vi.hoisted(() => ({ prices: true }));
 vi.mock('@/src/hooks/useHidePrices', () => ({ useMaySeePrices: () => h.prices }));
-import { EarlierLabourLine } from './EarlierLabourLine';
+import { EarlierLabourLine } from './LabourInCost';
 
 const labour = { hours: 310, unpricedHours: 0, amount: '29500000.00', currency: 'IDR' };
 beforeEach(() => { h.prices = true; vi.useFakeTimers({ now: new Date('2026-11-15T00:00:00Z'), toFake: ['Date'] }); setActiveLocale({ locale: 'en', numberLocale: 'en-US', timezone: 'UTC' }); });

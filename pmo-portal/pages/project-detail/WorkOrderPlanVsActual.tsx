@@ -29,7 +29,7 @@ import WorkOrderPlanModal from './WorkOrderPlanModal';
 import SharedCostSplitModal from './SharedCostSplitModal';
 import { cn } from '@/src/lib/ui/cn';
 import { PvaTable, type PvaCell, type PvaRow } from './PvaTable';
-import { EarlierLabourLine } from './EarlierLabourLine';
+import { EarlierLabourLine } from './LabourInCost';
 import { LabourByClass } from '../work-order-detail/LabourByClass';
 import { IdleCostBlock } from '../work-order-detail/IdleCostBlock';
 

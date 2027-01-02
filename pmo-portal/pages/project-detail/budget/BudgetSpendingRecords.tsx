@@ -9,7 +9,7 @@ import { useBudgetSpendingRecords } from '@/src/hooks/useBudgetSpendingRecords';
 import { unexplainedSpending, type SpendingRecord, type SpendingRecordKind } from '@/src/lib/budget/spendingRecords';
 import { usePermission } from '@/src/auth/usePermission';
 import { useIsDesktop } from '@/src/hooks/useIsDesktop';
-import { EarlierLabourLine } from '../EarlierLabourLine';
+import { EarlierLabourLine } from '../LabourInCost';
 import { budgetCategoryLabel } from '@/src/lib/i18n/budgetCategoryLabel';
 import { formatCurrency, formatDay, formatNumberExact } from '@/src/lib/format';
 
