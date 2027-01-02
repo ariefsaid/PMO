@@ -214,6 +214,8 @@ export const NAV_REGISTRY: readonly NavEntry[] = [
     realRoleOnly: true, audience: MONEY, permission: ['view', 'finance'] },
   { path: '/finance/payables', module: 'finance-payables', icon: 'payments', label: 'Payables', labelKey: 'shell.nav.payables', placement: 'Finance', feature: 'procurement',
     realRoleOnly: true, audience: MONEY, permission: ['view', 'finance'] },
+  { path: '/finance/payment-lists', module: 'finance-payment-lists', icon: 'clipboard-check', label: 'Payment lists', labelKey: 'shell.nav.paymentLists', placement: 'Finance', feature: 'procurement',
+    realRoleOnly: true, audience: MONEY, detail: { pattern: '/finance/payment-lists/:id', param: 'id' }, permission: ['view', 'paymentList'] },
   { path: '/finance/reports', module: 'finance-reports', icon: 'chart-column', label: 'Reports', labelKey: 'shell.nav.financeReports', placement: 'Finance', feature: 'management_pack',
     realRoleOnly: true, audience: MONEY, permission: ['view', 'finance'] },
   { path: '/finance/statements', module: 'finance-statements', icon: 'statements', label: 'Statements', labelKey: 'shell.nav.statements', placement: 'Finance', feature: 'financial_statements',
@@ -227,6 +229,9 @@ export const NAV_REGISTRY: readonly NavEntry[] = [
   // #775: every member files their own claims; RLS scopes reads.
   { path: '/expenses', module: 'expenses', icon: 'expenses', label: 'Expenses', labelKey: 'shell.nav.expenses', placement: 'My work', audience: 'everyone',
     detail: { pattern: '/expenses/:claimId', param: 'claimId' } },
+  // In the menu only while the organisation switched payment requests on. Every full account asks; RLS scopes reads.
+  { path: '/payment-requests', module: 'payment-requests', icon: 'invoices', label: 'Payment requests', labelKey: 'shell.nav.paymentRequests', placement: 'My work', feature: 'procurement', audience: 'everyone',
+    detail: { pattern: '/payment-requests/:id', param: 'id' }, permission: ['view', 'paymentRequest'] },
   // #1515: floats are visible to approval rank; Engineers see none.
   { path: '/imprest', module: 'imprest', icon: 'site-cash', label: 'Site cash', labelKey: 'shell.nav.siteCash', placement: 'My work', feature: 'imprest', audience: MASTER_DATA,
     detail: { pattern: '/imprest/:floatId', param: 'floatId' }, permission: ['view', 'imprestFloat'] },

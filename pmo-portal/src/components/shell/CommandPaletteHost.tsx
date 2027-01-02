@@ -2,6 +2,7 @@ import { useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router';
 import { CommandPalette, type PaletteItem } from './CommandPalette';
+import { useMenuSwitchOn } from '@/src/hooks/useMenuSwitchOn';
 import { modulesForRoleWithOperator } from './routeMatch';
 import { useRecordSearch } from '@/src/hooks/useRecordSearch';
 import { usePermission } from '@/src/auth/usePermission';
@@ -38,14 +39,17 @@ export function CommandPaletteHost({
   const navigate = useNavigate();
   const recordSearch = useRecordSearch(navigate, { enabled: open });
   const may = usePermission();
+  const paymentRequestsEnabled = useMenuSwitchOn('paymentRequests');
 
   const openModules = useMemo(
     () => (realRole ? modulesForRoleWithOperator(realRole as UserRole, isOperator) : [])
         .filter((module) => !module.feature || (orgFeatures?.[module.feature] ?? FEATURE_ENV_DEFAULT[module.feature]) === true)
         .filter((module) => !module.unlessFeature || (orgFeatures?.[module.unlessFeature] ?? FEATURE_ENV_DEFAULT[module.unlessFeature]) !== true)
         .filter((module) => module.module !== 'views' || userViewsEntitled)
+        // Payment requests have no entry and no shortcut while the organisation keeps them off.
+        .filter((module) => (module.path !== '/payment-requests' && module.path !== '/finance/payment-lists') || paymentRequestsEnabled)
         .filter((module) => !module.permission || may(module.permission[0], module.permission[1])),
-    [realRole, isOperator, orgFeatures, userViewsEntitled, may],
+    [realRole, isOperator, orgFeatures, userViewsEntitled, may, paymentRequestsEnabled],
   );
   const listOpen = (path: string) => openModules.some((module) => module.path === path);
 

@@ -10,6 +10,7 @@ import { cn } from '@/src/lib/ui/cn';
 import { Icon } from '@/src/components/blocks/Icon';
 import { useLeaveEnabled } from '@/src/hooks/useLeaveEnabled';
 import { useClearanceMenuOn } from '@/src/hooks/useClearanceMenuOn';
+import { useMenuSwitchOn } from '@/src/hooks/useMenuSwitchOn';
 import { useSafetyMenuOn } from '@/src/hooks/useSafetyMenuOn';
 import { useTerms } from '@/src/lib/i18n/terms';
 import { useBuiltInRoleKey, usePermission } from '@/src/auth/usePermission';
@@ -223,6 +224,7 @@ const RailContent: React.FC<RailProps & { hasEligibleTimesheets?: boolean }> = (
   const safetyEnabled = useSafetyMenuOn(afterFirstData);
   // #3275: clearance joins the rail only where the organisation switched its checklist on.
   const clearanceEnabled = useClearanceMenuOn(afterFirstData);
+  const paymentRequestsEnabled = useMenuSwitchOn('paymentRequests', afterFirstData);
   const terms = useTerms();
   // The person's function (HR, safety, stock…) orders the menu by what they do daily; absent for a legacy account.
   const authCtx = useContext(AuthContext);
@@ -285,7 +287,7 @@ const RailContent: React.FC<RailProps & { hasEligibleTimesheets?: boolean }> = (
     };
   }, []);
 
-  const items = role ? visibleNavItems({ role, realRole: realRoleValue, featureEnabled, canViewStatements, userViewsEnabled, hasEligibleTimesheets, leaveEnabled, clearanceEnabled, safetyEnabled, mayOrderPurchases, may: mayMenu }) : [];
+  const items = role ? visibleNavItems({ role, realRole: realRoleValue, featureEnabled, canViewStatements, userViewsEnabled, hasEligibleTimesheets, leaveEnabled, clearanceEnabled, safetyEnabled, paymentRequestsEnabled, mayOrderPurchases, may: mayMenu }) : [];
   // An item can arrive after its entitlement read, so a page's group falls back to the full list: a late item is not a new landing.
   const holdsPage = (item: NavItem) =>
     item.group && (pathInItem(location.pathname, item.to) || railParentForPath(location.pathname) === item.to);
@@ -392,6 +394,7 @@ const RailContent: React.FC<RailProps & { hasEligibleTimesheets?: boolean }> = (
     '/stock': t('shell.nav.stock', 'Stock'),
     '/timesheets': t('shell.nav.timesheets', 'Timesheets'),
     '/expenses': t('shell.nav.expenses', 'Expenses'),
+    '/payment-requests': t('shell.nav.paymentRequests', 'Payment requests'),
     '/imprest': t('shell.nav.siteCash', 'Site cash'),
     '/material-requests': t('shell.nav.materialRequests', 'Material requests'),
     '/equipment': t('shell.nav.equipment', 'Equipment'),
@@ -410,6 +413,7 @@ const RailContent: React.FC<RailProps & { hasEligibleTimesheets?: boolean }> = (
     '/finance': t('shell.nav.finance', 'Finance'),
     '/finance/receivables': t('shell.nav.receivables', 'Receivables'),
     '/finance/payables': t('shell.nav.payables', 'Payables'),
+    '/finance/payment-lists': t('shell.nav.paymentLists', 'Payment lists'),
     '/finance/reports': t('shell.nav.financeReports', 'Reports'),
     '/finance/statements': t('shell.nav.statements', 'Statements'),
     '/journals': t('shell.nav.journals', 'Journals'),

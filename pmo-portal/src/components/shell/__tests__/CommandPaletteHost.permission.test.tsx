@@ -4,6 +4,8 @@ import { render, screen } from '@testing-library/react';
 import { MemoryRouter } from 'react-router';
 
 const gate = vi.hoisted(() => ({ admit: false, reports: false }));
+const menuSwitch = vi.hoisted(() => ({ on: false }));
+vi.mock('@/src/hooks/useMenuSwitchOn', () => ({ useMenuSwitchOn: () => menuSwitch.on }));
 vi.mock('@/src/auth/usePermission', () => ({
   usePermission: () => (action: string, entity: string) =>
     entity === 'scheduledReport' ? gate.reports : !(action === 'view' && entity === 'billingPlan') || gate.admit,
@@ -19,7 +21,7 @@ import { UserRole } from '@/types';
 const renderHost = (realRole = UserRole.ProjectManager) => render(
   <MemoryRouter>
     <CommandPaletteHost open onClose={() => {}} returnFocusTo={null} realRole={realRole} isOperator={false}
-      needsOperatorRecovery={false} orgFeatures={{ revenue: true }} userViewsEntitled={false} userViewsList={[]} />
+      needsOperatorRecovery={false} orgFeatures={{ revenue: true, procurement: true }} userViewsEntitled={false} userViewsList={[]} />
   </MemoryRouter>,
 );
 
@@ -43,5 +45,15 @@ describe('command palette offers a gated page only to a reader its gate admits (
     renderHost(UserRole.Engineer);
     expect(screen.getByText('nav-administration-scheduled-reports')).toBeTruthy();
     gate.reports = false;
+  });
+});
+
+describe('command palette and the payment request switch', () => {
+  it.each([[true, true], [false, false]])('offers the request list and the payment lists only while the switch is on (%s)', (on, listed) => {
+    menuSwitch.on = on;
+    renderHost(UserRole.Finance);
+    expect(screen.queryByText('nav-payment-requests') !== null).toBe(listed);
+    expect(screen.queryByText('nav-finance-payment-lists') !== null).toBe(listed);
+    menuSwitch.on = false;
   });
 });

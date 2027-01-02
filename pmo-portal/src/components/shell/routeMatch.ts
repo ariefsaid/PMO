@@ -499,6 +499,8 @@ export function breadcrumbForPath(
                 ? { label: 'New meeting', i18nKey: 'meetings.form.newTitle' } // i18n-exempt: fallback label is replaced from i18nKey at render
                 : pathname === '/expenses/new'
                   ? { label: 'New expense claim', i18nKey: 'expenses.form.claimTitle' } // i18n-exempt: fallback label is replaced from i18nKey at render
+                  : pathname === '/payment-requests/new'
+                  ? { label: 'Request payment', i18nKey: 'paymentRequests:form.title' } // i18n-exempt: fallback label is replaced from i18nKey at render
                   : pathname === '/material-requests/new'
                     ? { label: 'New request', i18nKey: 'materialRequests:form.crumb' } // i18n-exempt: fallback label is replaced from i18nKey at render
                     : pathname === '/material-requests/settings'
@@ -557,6 +559,7 @@ export interface RecordLists {
   meetings?: { id: string; title: string }[];
   /** Expense claims resolve from the detail query cache; no additional list read. */
   expenses?: { id: string; claim_number?: string | null; title?: string | null }[];
+  paymentRequests?: { id: string; number: string | null; description: string | null }[];
   /** #1515: site floats resolve from the cached float list; the label is the project name. */
   imprestFloats?: { id: string; name: string }[];
   /** #1519: equipment assets resolve from the cached asset list; the label is the asset name. */
@@ -695,6 +698,12 @@ export function recordLabelForPath(
   if (expenseId) {
     const claim = lists.expenses?.find((item) => item.id === expenseId);
     return claim?.claim_number || claim?.title || undefined;
+  }
+
+  const paymentRequestId = idFrom('/payment-requests');
+  if (paymentRequestId) {
+    const request = lists.paymentRequests?.find((item) => item.id === paymentRequestId);
+    return request?.description || request?.number || undefined;
   }
 
   const equipmentAssetId = idFrom('/equipment/assets');
