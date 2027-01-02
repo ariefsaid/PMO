@@ -15,6 +15,7 @@ vi.mock('@/src/auth/usePermission', async () => {
   const { can } = await vi.importActual<typeof import('@/src/auth/policy')>('@/src/auth/policy');
   return { usePermission: () => (action: never, entity: never) => can(action, entity, { realRole: h.role } as never) };
 });
+import { MobileToolbarDisclosure } from '@/src/components/blocks/MobileToolbarDisclosure';
 import { ExportPeriod } from './ExportPeriod';
 
 const row = (over: object) => ({
@@ -112,6 +113,16 @@ describe('export of a period', () => {
 });
 
 describe('monthly counts', () => {
+  it('stays open when the host keeps the menu in its own "Export & import" panel', async () => {
+    h.rpc.mockResolvedValue({ error: null, data: { month: '2026-11-01', from_request: 1, direct: 1, paid_without_document: 0, direct_payments: [] } });
+    render(<MemoryRouter><QueryClientProvider client={new QueryClient()}><MobileToolbarDisclosure label="Export & import"><ExportPeriod /></MobileToolbarDisclosure></QueryClientProvider></MemoryRouter>);
+    const user = userEvent.setup();
+    await user.click(screen.getByRole('button', { name: 'Export & import' }));
+    await user.click(await screen.findByRole('button', { name: 'More payment request actions' }));
+    await user.click(await screen.findByRole('menuitem', { name: 'Monthly counts' }));
+    expect(await screen.findByRole('table', { name: 'Monthly counts' })).toBeInTheDocument();
+  });
+
   it('shows the last three months, the share and the paid requests without a required document', async () => {
     h.role = 'Executive';
     const counts: Record<string, [number, number, number]> = { '2026-11-01': [33, 8, 0], '2026-10-01': [0, 0, 0], '2026-09-01': [9, 21, 1] };

@@ -2,7 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { useInfiniteQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router';
-import { Loader2Icon } from 'lucide-react';
+import { EllipsisIcon, Loader2Icon } from 'lucide-react';
 import { usePermission } from '@/src/auth/usePermission';
 import { Button } from '@/src/components/blocks/ActionButton';
 import { MonthField } from '@/src/components/blocks/fields/MonthField';
@@ -11,7 +11,9 @@ import { Icon } from '@/src/components/blocks/Icon';
 import { StatusNotice } from '@/src/components/blocks/StatusNotice';
 import { useExport } from '@/src/components/export/useExport';
 import { FormGrid } from '@/src/components/blocks/form';
-import { RowMenu, type Column, type RowMenuItem } from '@/src/components/templates/table';
+import { Button as IconButton } from '@/src/components/shadcn/button';
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/src/components/shadcn/dropdown-menu';
+import type { Column } from '@/src/components/templates/table';
 import { useOrgId } from '@/src/hooks/useOrgId';
 import { useOrgSwitch } from '@/src/hooks/useOrgSwitch';
 import { useOrgToday } from '@/src/hooks/useOrgToday';
@@ -150,7 +152,7 @@ export const ExportPeriod: React.FC = () => {
   const [open, setOpen] = useState<'export' | 'counts' | null>(null);
   const on = useOrgSwitch('paymentRequests').data === true;
   if (!on) return null;
-  const menu: RowMenuItem[] = [
+  const menu = [
     ...(may('view', 'paymentList') ? [{ label: t('paymentRequestsImport:counts.title', 'Monthly counts'), onClick: () => setOpen('counts') }] : []),
     ...(may('manage', 'paymentRequest') ? [{ label: t('paymentRequestsImport:history.menu', 'Import history'), onClick: () => void navigate('/administration/setup-workflows#payment-history') }] : []),
   ];
@@ -158,7 +160,14 @@ export const ExportPeriod: React.FC = () => {
     <>
       {/* The same people who record a payment export the period (Finance and Admin). The database function refuses everyone else. */}
       {may('pay', 'paymentList') && <Button variant="outline" onClick={() => setOpen('export')}>{t('paymentRequestsImport:export.title', 'Export a period')}</Button>}
-      {menu.length > 0 && <RowMenu items={menu} ariaLabel={t('paymentRequestsImport:menu', 'More payment request actions')} />}
+      {menu.length > 0 && (
+        <DropdownMenu>
+          <DropdownMenuTrigger render={<IconButton variant="ghost" size="icon" className="touch-target" aria-label={t('paymentRequestsImport:menu', 'More payment request actions')} />}><EllipsisIcon /></DropdownMenuTrigger>
+          <DropdownMenuContent align="end" className="w-auto min-w-40">
+            {menu.map((item) => <DropdownMenuItem key={item.label} onClick={item.onClick}>{item.label}</DropdownMenuItem>)}
+          </DropdownMenuContent>
+        </DropdownMenu>
+      )}
       {open === 'export' && <ExportDialog onClose={() => setOpen(null)} />}
       {open === 'counts' && <MonthlyCounts onClose={() => setOpen(null)} />}
     </>
