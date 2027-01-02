@@ -36475,6 +36475,16 @@ export type Database = {
         Args: { p_domain: string; p_org_id: string; p_tier: string }
         Returns: boolean
       }
+      dp_certificate_work: {
+        Args: { p_certificates: string[]; p_org: string }
+        Returns: {
+          amount: number
+          batch_id: string
+          certificate_id: string
+          line_id: string
+          work_date: string
+        }[]
+      }
       dp_cost_core: {
         Args: {
           p_from: string
@@ -36497,6 +36507,16 @@ export type Database = {
           p_projects: string[]
           p_to: string
         }
+        Returns: Database["public"]["CompositeTypes"]["dp_cost_row"][]
+        SetofOptions: {
+          from: "*"
+          to: "dp_cost_row"
+          isOneToOne: false
+          isSetofReturn: true
+        }
+      }
+      dp_cost_fold: {
+        Args: { p_rows: Database["public"]["CompositeTypes"]["dp_cost_row"][] }
         Returns: Database["public"]["CompositeTypes"]["dp_cost_row"][]
         SetofOptions: {
           from: "*"
@@ -36589,6 +36609,7 @@ export type Database = {
           isSetofReturn: true
         }
       }
+      dp_currency_sum: { Args: { p_parts: Json[] }; Returns: Json }
       dp_day_figures: {
         Args: {
           p_from: string
@@ -36640,6 +36661,19 @@ export type Database = {
         Returns: {
           amount: number
           as_of: string
+        }[]
+      }
+      dp_goods_cost: {
+        Args: {
+          p_from: string
+          p_org: string
+          p_projects: string[]
+          p_purchases: string[]
+          p_to: string
+        }
+        Returns: {
+          entry: Database["public"]["CompositeTypes"]["dp_cost_row"]
+          procurement_id: string
         }[]
       }
       dp_home_answer: {
@@ -36777,6 +36811,25 @@ export type Database = {
           valid_from: string
           valid_to: string
           worker_id: string
+        }[]
+      }
+      dp_placed_work: {
+        Args: {
+          p_certificates: string[]
+          p_from: string
+          p_org: string
+          p_projects: string[]
+          p_to: string
+        }
+        Returns: {
+          amount: number
+          batch_id: string
+          certificate_id: string
+          line_id: string
+          project_id: string
+          validated: boolean
+          vendor_id: string
+          work_date: string
         }[]
       }
       dp_project_takes_homes: {
