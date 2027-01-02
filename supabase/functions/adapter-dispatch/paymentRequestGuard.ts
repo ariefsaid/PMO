@@ -5,10 +5,9 @@
 // Both fail closed: a missing answer, an error or a timeout refuses. The database decides and the payload never does: the actor is the verified
 // JWT subject (or the stored actor of a replay), and the facts of a bill come from payment_request_erp_bill_facts under the caller's own token.
 import type { AdapterCommand, PmoRecord } from '../../../pmo-portal/src/lib/adapterSeam/contract.ts';
-import { ODOO_TIER } from '../../../pmo-portal/src/lib/adapterSeam/odoo/connectAdapter.ts';
 import { requestBillTaxesMatch } from '../../../pmo-portal/src/lib/adapterSeam/odoo/procurementAdapter.ts';
 import {
-  isPaymentRequestBill, parsePaymentRequestBill, paymentRequestBillCommand, paymentRequestBillForTier,
+  billTaxesAreDirectoryIds, isPaymentRequestBill, parsePaymentRequestBill, paymentRequestBillCommand, paymentRequestBillForTier,
   type PaymentRequestBillCommand, type PaymentRequestBillFacts,
 } from '../../../pmo-portal/src/lib/adapterSeam/paymentRequestBill.ts';
 
@@ -22,7 +21,7 @@ interface Query {
   in(column: string, values: string[]): { limit(rows: number): PromiseLike<Answer> };
   maybeSingle(): PromiseLike<Answer>;
 }
-/** The service client: the stored command, the mirrored Odoo taxes and the history of the request. */
+/** The service client: the stored command, the mirrored tax directory and the history of the request. */
 export interface PaymentRequestClient {
   from(table: string): { select(columns: string): Query; insert(row: Record<string, unknown>): PromiseLike<{ error: unknown }> };
 }
@@ -81,18 +80,18 @@ export async function enforcePaymentRequestPayer(
 const CHECK_FAILED = refused(422, 'payment-request-check-failed');
 const FACTS_STATUS: Readonly<Record<string, number>> = { '42501': 403, P0002: 404, '23514': 422, P0001: 422 };
 
-/** The fields that make two commands the same bill. The chosen Odoo taxes are not among them: they were checked when the command was stored. */
+/** The fields that make two commands the same bill. The chosen directory taxes are not among them: they were checked when the command was stored. */
 function billIdentity(bill: PaymentRequestBillCommand): string {
   const { vatAmount, withheldAmount, pphType } = bill.taxAmounts;
   return JSON.stringify([bill.paymentRequestId, bill.procurementId, bill.amount, bill.currency, vatAmount, withheldAmount, pphType]);
 }
 
-/** True when the chosen Odoo taxes, at the rates of the mirrored directory, give the VAT and the withheld tax of the request. */
-async function chosenTaxesMatch(client: PaymentRequestClient, orgId: string, bill: PaymentRequestBillCommand, timeoutMs: number): Promise<boolean> {
+/** True when the chosen taxes, at the rates of the mirrored directory, give the VAT and the withheld tax of the request. */
+async function chosenTaxesMatch(client: PaymentRequestClient, orgId: string, tier: string, bill: PaymentRequestBillCommand, timeoutMs: number): Promise<boolean> {
   const ids = bill.taxAmounts.taxIds ?? [];
   if (ids.length === 0) return requestBillTaxesMatch(bill, []);
   const answer = await answerOf(() => client.from('external_master_records').select('external_id,attrs')
-    .eq('org_id', orgId).eq('external_tier', ODOO_TIER).eq('kind', 'tax').in('external_id', ids)
+    .eq('org_id', orgId).eq('external_tier', tier).eq('kind', 'tax').in('external_id', ids)
     .limit(ids.length), timeoutMs); // bounded: one row per chosen id, and a missing row is refused below
   if (!answer || answer.error || !Array.isArray(answer.data)) return false;
   const rows = answer.data as Array<{ external_id: string; attrs: { amount?: unknown } | null }>;
@@ -129,7 +128,7 @@ export async function preparePaymentRequestBill(args: {
   const taxIds = (sent.taxAmounts as { taxIds?: string[] } | null | undefined)?.taxIds;
   let bill: PaymentRequestBillCommand;
   try {
-    bill = paymentRequestBillCommand(facts.data as PaymentRequestBillFacts, tier === ODOO_TIER ? taxIds : undefined);
+    bill = paymentRequestBillCommand(facts.data as PaymentRequestBillFacts, billTaxesAreDirectoryIds(tier) ? taxIds : undefined);
   } catch (error) {
     return refused(422, (error as Error).message);
   }
@@ -145,7 +144,7 @@ export async function preparePaymentRequestBill(args: {
       return refused(422, 'idempotency-key-payload-mismatch');
     }
     stored = saved.payload;
-  } else if (tier === ODOO_TIER && !(await chosenTaxesMatch(serviceClient, orgId, bill, timeoutMs))) {
+  } else if (billTaxesAreDirectoryIds(tier) && !(await chosenTaxesMatch(serviceClient, orgId, tier, bill, timeoutMs))) {
     // Before the command is stored, because a stored command keeps its taxes.
     return refused(422, 'payment request bill: the chosen taxes do not give the VAT and the withheld tax of the request');
   }

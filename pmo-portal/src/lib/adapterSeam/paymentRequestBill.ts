@@ -107,6 +107,10 @@ export function paymentRequestBillCommand(facts: PaymentRequestBillFacts, taxIds
   });
 }
 
+/** How each ERP takes the tax of a request bill: the amounts themselves, or the ids of taxes in its own directory. */
+const BILL_TAXES: Readonly<Record<string, 'amounts' | 'directory-ids'>> = { erpnext: 'amounts', odoo: 'directory-ids' };
+export const billTaxesAreDirectoryIds = (tier: string): boolean => BILL_TAXES[tier] === 'directory-ids';
+
 /**
  * The same command with the field names that the resolvers of one ERP read. ERPNext takes the amounts; Odoo takes tax ids, and refuses a bill
  * that carries an amount field. An Odoo bill without a tax says so, or the default taxes of the organisation would be added.
@@ -117,7 +121,7 @@ export function paymentRequestBillForTier(command: PaymentRequestBillCommand, ti
   return {
     ...command,
     ...(command.invoiceNumber ? { referenceNumber: command.invoiceNumber } : {}),
-    ...(tier === 'odoo' ? { ...(taxIds || noTax ? { taxIds: taxIds ?? [] } : {}) } : { vatAmount, withheldAmount, pphType }),
+    ...(billTaxesAreDirectoryIds(tier) ? { ...(taxIds || noTax ? { taxIds: taxIds ?? [] } : {}) } : { vatAmount, withheldAmount, pphType }),
   };
 }
 
