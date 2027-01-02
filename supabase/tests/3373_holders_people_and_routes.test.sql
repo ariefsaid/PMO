@@ -62,7 +62,9 @@ begin
   return n;
 end $$;
 select is(pg_temp.rows_of('ex') || ' ' || pg_temp.rows_of('f2'), '12 12', 'the Executive and a Finance member see the twelve requests');
+set local session_replication_role = replica;
 delete from payment_request_steps where org_id = pg_temp.i('org') and step = 'project';
+set local session_replication_role = origin;
 select is((select string_agg(k || ' ' || pg_temp.rows_of(k), ', ' order by k) from barred), 'bo 0, ds 0, lt 0, xb 0, xl 0, xs 0', 'they see no waiting row, although each step names them');
 
 -- ── one project, another category, another currency ────────────────────────────────────────────────

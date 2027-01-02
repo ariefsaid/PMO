@@ -6,7 +6,8 @@
 --   between turned into < ends_on ................ 'the last day ...'
 --   mut:standin_not_requester removed ............ 'a person who asks for the spending ...'
 --   mut:standin_not_purchase_requester removed ... 'a person who raised the purchase ...'
---   3373, mut:holder_not_requester and mut:pr_holder_requester, the requester left in ... 'the requester of the payment request ...'
+--   3373, the requester lines of mut:holder_not_requester and mut:pr_holder_requester, both removed ... 'the requester of the payment request ...'
+--   (one of the two alone does not turn it red: each of them holds the rule)
 begin;
 create extension if not exists pgtap;
 select plan(9);
