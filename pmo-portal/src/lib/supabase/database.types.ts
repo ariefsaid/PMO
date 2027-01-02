@@ -33884,6 +33884,10 @@ export type Database = {
         Returns: boolean
       }
       actor_shown_prices: { Args: never; Returns: boolean }
+      actor_task_issue_work_orders: {
+        Args: { p_work_orders: string[] }
+        Returns: string[]
+      }
       actor_writes_procurement: {
         Args: { p_procurement: string }
         Returns: boolean
@@ -36404,6 +36408,10 @@ export type Database = {
       }
       daily_profit_settle_all: { Args: never; Returns: number }
       daily_report_may_decide: { Args: { p_record: string }; Returns: boolean }
+      daily_reports_may_decide: {
+        Args: { p_records: string[] }
+        Returns: string[]
+      }
       daily_sales_page: { Args: { p: Json }; Returns: Json }
       daily_sales_totals: { Args: { p: Json }; Returns: Json }
       deactivate_external_binding: {
@@ -41610,6 +41618,16 @@ export type Database = {
           procurement_id: string
         }[]
       }
+      payment_bill_net: {
+        Args: {
+          p_amount: number
+          p_deduction: number
+          p_tax_amount: number
+          p_tax_treatment: string
+          p_withheld: number
+        }
+        Returns: number
+      }
       payment_channel_on: { Args: { p_org: string }; Returns: boolean }
       people_home_project_apply: { Args: { p_rows: Json }; Returns: Json }
       people_home_project_check: { Args: { p_rows: Json }; Returns: Json }
@@ -45633,6 +45651,10 @@ export type Database = {
       submit_subcontract_certificate: {
         Args: { p_certificate: string }
         Returns: undefined
+      }
+      supervisor_lendable_crews: {
+        Args: { p_crews: string[] }
+        Returns: string[]
       }
       supplier_open_balances: {
         Args: { p_vendor?: string }
