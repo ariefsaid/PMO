@@ -60,7 +60,8 @@ function GroupRows({ t, group, cell, records, cost, largest, pay, currency, onRe
   const [all, setAll] = useState(false);
   const people = cell.peopleCount !== null;
   const closed = people && !pay;
-  const list = closed ? [] : ordered(records);
+  // A total row of a group repeats the amount that the group already shows.
+  const list = closed ? [] : ordered(records.filter((r) => r.kind !== 'people_total' && r.kind !== 'machine_total'));
   const shown = all ? list : list.slice(0, FIRST_RECORDS);
   const unused = peopleAndMachines(t, cell.unusedPeople ?? 0, cell.unusedMachines ?? 0);
   return (
