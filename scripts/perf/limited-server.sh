@@ -86,6 +86,8 @@ case "${1:-}" in
     docker exec -i "$db" psql -U postgres -qX < <(cat scripts/perf/daily-sales-seed.sql scripts/perf/daily-profit-seed.sql) | tail -2
     # 20,000 payment requests with their lists: the load opens those screens too, and stops when the lists are missing.
     docker exec -i "$db" psql -U postgres -qX < scripts/perf/payment-requests-seed.sql > /dev/null
+    # The harder state: named approvers of spending.
+    docker exec -i "$db" psql -h localhost -U supabase_admin -d postgres -qX < scripts/perf/zz-named.sql
     sql -c 'vacuum analyze' 2>/dev/null
     # `supabase status` needs the API container that the limits replace, so read it first.
     status="$(supabase status -o env 2>/dev/null)"
@@ -95,11 +97,13 @@ case "${1:-}" in
     # a large part to disk at once and stands still for some seconds. That happens once, so it must be over before the measurement.
     load() { node scripts/perf/load-mix.mjs --users "$users" --url "$(sed -n 's/^API_URL="\(.*\)"/\1/p' <<<"$status")" --db "$stack" "$@"; }
     memory() { root "echo \"memory $1: \$((\$(cat $group/memory.current) / 1048576)) MB in use, \$((\$(cat $group/memory.swap.current) / 1048576)) MB on disk\""; }
+    procs() { root 'for p in $(cat '$group'/cgroup.procs); do awk "/^Name/{n=\$2} /^VmSwap/{s=\$2} /^RssAnon/{r=\$2} END{print \"process\", n, int(r/1024), \"MB in use,\", int(s/1024), \"MB on disk\"}" /proc/$p/status; done | sort -k3 -n -r | head -8' || true; }
     load --ramp 60 --duration 150 --out "/tmp/limited-warm-up" >/dev/null
-    memory "after the warm-up"
+    memory "after the warm-up"; procs
     # One pause of about 4 s, when the server reads memory back from disk, is 1% to 3% of a run of two minutes. Bad settings give 80% or more.
     load --ramp 20 --duration 120 --max-late 5 --out "${LIMITED_OUT:-/tmp/limited-$size-$users}" || result=$?
-    memory "at the end"
+    memory "at the end"; procs
+    [ "$size" != free ] || bash scripts/perf/zz-split.sh || true
     exit "${result:-0}"
     ;;
   free|free-low|pro|default) limit "$1" ;;
