@@ -85,3 +85,8 @@ export default function ProjectsPanel({ label }: PanelProps) {
     </div>
   );
 }
+
+/** Administration › Fuel price, for Finance. It shares the chunk of Project setup, which shows the same card to an Admin. */
+export function FuelPricePanel() {
+  return <div data-testid="administration-panel-fuel-price" className="min-w-0"><FuelPriceCard /></div>;
+}

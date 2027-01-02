@@ -3,6 +3,7 @@
 -- refuses a Project Administrator, and an Operational Manager who did not raise it, on a purchase without a project, as the bill does.
 -- A machine has one row for one bill. Without a group, the rental terms of the machine on those days say how it is rented, so a person who
 -- cannot read the terms states the days too. The save takes the id of 3275.
+-- get_dp_bill_covers also answers the days of each saved hourly rental check of the bill (check true): the cost of a day counts them too.
 -- Test: supabase/tests/3275_setup_writers.test.sql. Rollback: rollback/3278_dp_bill_cover_writers_down.sql.
 -- drops: save_dp_bill_cover(jsonb) | "return '{\"id\": null}'::jsonb;" | The empty answer of 3271 gives way to the saved row.
 -- drops: save_dp_bill_cover(jsonb) | "select i.procurement_id into v_purchase from public.procurement_invoices i" | The same read, which keeps the bill too.
@@ -100,7 +101,11 @@ begin
   if not public.dp_may_record_bill(v_purchase) then
     raise exception 'DP_ROLE: you have no right to read this' using errcode = '42501';
   end if;
-  return (select coalesce(jsonb_agg(jsonb_build_object('id', c.id, 'groupKey', c.group_key, 'assetId', c.asset_id, 'coverFrom', c.cover_from, 'coverTo', c.cover_to)
+  return (select coalesce(jsonb_agg(jsonb_build_object('id', c.id, 'groupKey', c.group_key, 'assetId', c.asset_id, 'coverFrom', c.cover_from, 'coverTo', c.cover_to, 'check', c.by_check)
                                     order by c.cover_from, c.group_key, c.id), '[]'::jsonb)
-            from public.dp_bill_covers c where c.invoice_id = p_invoice);
+            from (select b.id, b.group_key, b.asset_id, b.cover_from, b.cover_to, false as by_check from public.dp_bill_covers b where b.invoice_id = p_invoice
+                  union all
+                  (select distinct on (k.asset_id, k.period_from, k.period_to) k.id, 'machines_day_hour', k.asset_id, k.period_from, k.period_to, true  -- mut:dp_bill_check_days
+                     from public.hourly_rental_checks k where k.invoice_id = p_invoice
+                    order by k.asset_id, k.period_from, k.period_to, k.created_at desc, k.id)) c);
 end $$;

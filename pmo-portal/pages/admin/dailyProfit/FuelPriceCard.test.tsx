@@ -140,9 +140,9 @@ describe('fuel items in stock (REQ-22, REQ-24)', () => {
     expect(screen.getByText(/never as materials, under both methods/)).toBeTruthy();
     await userEvent.click(screen.getByRole('combobox', { name: 'Add a fuel item' }));
     await userEvent.click(await screen.findByRole('option', { name: /Petrol/ }));
-    await waitFor(() => expect(s.saveSettings).toHaveBeenLastCalledWith({ fuelItemIds: ['i1', 'i2'] }));
+    await waitFor(() => expect(s.saveSettings).toHaveBeenLastCalledWith({ fuelItemIds: ['i1', 'i2'], fuelItemIdsBefore: ['i1'] }));
     await userEvent.click(screen.getByRole('button', { name: 'Remove Diesel B35' }));
-    await waitFor(() => expect(s.saveSettings).toHaveBeenLastCalledWith({ fuelItemIds: [] }));
+    await waitFor(() => expect(s.saveSettings).toHaveBeenLastCalledWith({ fuelItemIds: [], fuelItemIdsBefore: ['i1'] }));
   });
   it('offers no item that is on the list already', async () => {
     serve({ fuelItemIds: ['i2'] });

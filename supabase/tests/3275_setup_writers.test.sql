@@ -20,7 +20,7 @@
 --   mut:dp_import_after .......... 'REQ-09 each import reason'
 begin;
 create extension if not exists pgtap;
-select plan(117);
+select plan(118);
 
 -- ── fixture: two organisations, one person for each right ───────────────────────────────────────────
 insert into organizations (id, name, default_currency, default_timezone, built_in_roles_enabled) values
@@ -409,6 +409,18 @@ select is((select (select string_agg(right(x::text, 3), ',' order by x) from unn
 select is(pg_temp.settings('a1', '{"fuel_item_ids":[],"fuel_item_ids_before":"x"}') || ', ' || pg_temp.settings('a2', '{"fuel_method":"price","erp_only_accounts_before":[]}'), '22023 the daily profit settings are malformed, ok', 'the list before is a list, and alone it changes nothing');
 select is(pg_temp.grp('{"group_key":"fuel","name":"Diesel"}') || ' ' || pg_temp.grp('{"group_key":"fuel","mark":"fixed"}') || ' ' || pg_temp.grp('{"group_key":"materials","name":"Goods"}'), 'ok ok ok', 'REQ-38 a name or a mark is saved alone');
 select is((select string_agg(name || ' ' || mark, ', ' order by sort) from dp_cost_groups(pg_temp.id('00a')::uuid) where name is not null), 'Diesel fixed, Goods variable', 'REQ-38 a name and a mark that two people save both stay, and what is not sent keeps its value');
+-- the days that a saved hourly rental check covers count as the days of the bill, so the bill shows them
+set local session_replication_role = replica;
+delete from dp_bill_covers; delete from hourly_rental_checks;
+insert into dp_bill_covers (org_id, invoice_id, group_key, asset_id, cover_from, cover_to) values (pg_temp.id('00a')::uuid, pg_temp.id('b01')::uuid, 'fuel', null, '2026-10-01', '2026-10-15');
+insert into hourly_rental_checks (id, org_id, asset_id, period_from, period_to, result, created_by, invoice_id, created_at) values
+  (pg_temp.id('8c1')::uuid, pg_temp.id('00a')::uuid, pg_temp.id('e02')::uuid, '2026-09-01', '2026-09-30', '{"state":"disputed"}', pg_temp.id('0a1')::uuid, pg_temp.id('b01')::uuid, now() - interval '1 day'),
+  (pg_temp.id('8c2')::uuid, pg_temp.id('00a')::uuid, pg_temp.id('e02')::uuid, '2026-09-01', '2026-09-30', '{"state":"checked"}', pg_temp.id('0a1')::uuid, pg_temp.id('b01')::uuid, now()),
+  (pg_temp.id('8c3')::uuid, pg_temp.id('00a')::uuid, pg_temp.id('e02')::uuid, '2026-08-01', '2026-08-31', '{"state":"checked"}', pg_temp.id('0a1')::uuid, pg_temp.id('b09')::uuid, now());
+set local session_replication_role = origin;
+select is(pg_temp.val('b3', $$select string_agg(concat_ws(' ', right(x ->> 'id', 3), x ->> 'groupKey', right(x ->> 'assetId', 3), x ->> 'coverFrom', x ->> 'coverTo', x ->> 'check'), ', ' order by n) from jsonb_array_elements(public.get_dp_bill_covers('32750000-0000-0000-0000-000000000b01')) with ordinality j(x, n)$$),
+  '8c2 machines_day_hour e02 2026-09-01 2026-09-30 true, ' || (select right(id::text, 3) from dp_bill_covers) || ' fuel 2026-10-01 2026-10-15 false', 'REQ-26 a bill shows the days of its hourly rental check with the machine, once for one period, checked or disputed');
+
 -- a bill has one row for one machine, and the rental terms on the billed days say how the machine is rented
 delete from dp_bill_covers;
 set local session_replication_role = replica;

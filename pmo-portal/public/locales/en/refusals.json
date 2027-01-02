@@ -117,7 +117,7 @@
   "DP_NOT_OWNED": "This machine is rented. Its cost comes from the rental terms, so it has no monthly cost.",
   "DP_PERIOD": "Choose a period of at most 366 days, with the start before the end.",
   "DP_ROLE": "Your role cannot do this. Ask your administrator.",
-  "DP_STALE": "Someone else changed this. Refresh the page and try again.",
+  "DP_STALE": "Someone else changed this meanwhile. Check the new values, then save again.",
   "DP_VENDOR_WORKER": "This person belongs to a vendor, so they have no home project.",
   "DRS_FORBIDDEN": "Your role cannot set a work order's site location.",
   "DRS_LOCATION": "Choose an open site, yard or staging location of this work order's project.",

@@ -13,7 +13,6 @@ import {
   type CreateInvoiceInput,
   type CaptureVendorInvoiceInput,
 } from '@/src/lib/repositories';
-import type { BillCoverInput } from '@/src/lib/db/procurementLifecycle';
 import { useOrgQuery } from '@/src/hooks/useOrgQuery';
 import { routeDomainWrite } from '@/src/lib/adapterSeam/ownershipCache';
 import {
@@ -30,6 +29,8 @@ import { useStartRecordFolder } from '@/src/hooks/useStartRecordFolder';
 import { subcontractKeys } from '@/src/hooks/useSubcontract';
 import { procurementDetailQuery } from '@/src/lib/routeQueries/recordDetails';
 import { procurementDetailKey, cachedProcurementProjectId, invalidateProcurementCase } from '@/src/hooks/procurementQueryKeys';
+
+type BillCoverInput = Parameters<typeof repositories.procurement.saveBillCover>[0];
 
 // ---------------------------------------------------------------------------
 // Query key factory — org-scoped (mirrors useBudget pattern, AC-816)
@@ -306,8 +307,9 @@ export function useBillCoverMutations(invoiceId: string) {
     void queryClient.invalidateQueries({ queryKey: ['daily-profit', orgId] });
     return queryClient.invalidateQueries({ queryKey: [BILL_COVERS, orgId, invoiceId] });
   };
+  const onError = () => void queryClient.invalidateQueries({ queryKey: [BILL_COVERS, orgId, invoiceId] });
   return {
-    save: useMutation<void, Error, Omit<BillCoverInput, 'invoiceId'>>({ mutationFn: (input) => repositories.procurement.saveBillCover({ ...input, invoiceId }), onSuccess }),
-    remove: useMutation<void, Error, string>({ mutationFn: (id) => repositories.procurement.removeBillCover(id), onSuccess }),
+    save: useMutation<void, Error, Omit<BillCoverInput, 'invoiceId'>>({ mutationFn: (input) => repositories.procurement.saveBillCover({ ...input, invoiceId }), onSuccess, onError }),
+    remove: useMutation<void, Error, string>({ mutationFn: (id) => repositories.procurement.removeBillCover(id), onSuccess, onError }),
   };
 }

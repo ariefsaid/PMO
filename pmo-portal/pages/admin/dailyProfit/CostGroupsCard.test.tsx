@@ -50,14 +50,14 @@ describe('cost groups of daily profit (REQ-38)', () => {
     expect(row('people_monthly').getByRole('combobox')).toHaveValue('fixed');
     expect(row('fuel').getByRole('combobox')).toHaveValue('variable');
   });
-  it('marks a changed row and saves that row alone with the page', async () => {
+  it('marks a changed row and saves only what changed in it with the page', async () => {
     render(card());
     await userEvent.selectOptions(row('subcontractors').getByRole('combobox'), 'fixed');
     expect(row('subcontractors').getByText('Changed')).toBeTruthy();
     expect(row('fuel').queryByText('Changed')).toBeNull();
     expect(s.saveGroup).not.toHaveBeenCalled();
     await save();
-    await waitFor(() => expect(s.saveGroup.mock.calls).toEqual([[{ key: 'subcontractors', name: null, mark: 'fixed' }]]));
+    await waitFor(() => expect(s.saveGroup.mock.calls).toEqual([[{ key: 'subcontractors', mark: 'fixed' }]]));
   });
   it('saves a new name, and gives back the name of the app when the field is emptied', async () => {
     serve({ groups: groups({ fuel: { name: 'Diesel' } }) });
@@ -69,7 +69,7 @@ describe('cost groups of daily profit (REQ-38)', () => {
     const expenses = row('expenses').getByRole('textbox');
     await userEvent.clear(expenses); await userEvent.type(expenses, '  Camp costs ');
     await save();
-    await waitFor(() => expect(s.saveGroup.mock.calls).toEqual([[{ key: 'fuel', name: null, mark: 'variable' }], [{ key: 'expenses', name: 'Camp costs', mark: 'variable' }]]));
+    await waitFor(() => expect(s.saveGroup.mock.calls).toEqual([[{ key: 'fuel', name: null }], [{ key: 'expenses', name: 'Camp costs' }]]));
   });
   it('a value that is set back leaves nothing to save, and Reset drops the rest', async () => {
     render(card());
@@ -135,7 +135,16 @@ describe('ledger accounts that are not in daily profit (REQ-44)', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Remove 5100 - Travel - DC' }));
     expect(s.saveSettings).not.toHaveBeenCalled();
     await save();
-    await waitFor(() => expect(s.saveSettings.mock.calls).toEqual([[{ erpOnlyAccounts: ['5200 - Rent - DC'] }]]));
+    await waitFor(() => expect(s.saveSettings.mock.calls).toEqual([[{ erpOnlyAccounts: ['5200 - Rent - DC'], erpOnlyAccountsBefore: ['5100 - Travel - DC'] }]]));
     expect(s.saveGroup).not.toHaveBeenCalled();
+  });
+  it('sends the list that the person started from, also when another person changed it meanwhile', async () => {
+    serve({ erpConnected: true, accounts: ['5100 - Travel - DC'] });
+    const { rerender } = render(card());
+    await userEvent.click(screen.getByRole('button', { name: 'Add a ledger account' }));
+    serve({ erpConnected: true, accounts: ['5100 - Travel - DC', '5300 - Camp - DC'] });
+    rerender(card());
+    await save();
+    await waitFor(() => expect(s.saveSettings).toHaveBeenCalledWith({ erpOnlyAccounts: ['5100 - Travel - DC', '5200 - Rent - DC'], erpOnlyAccountsBefore: ['5100 - Travel - DC'] }));
   });
 });

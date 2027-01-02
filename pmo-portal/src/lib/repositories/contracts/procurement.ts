@@ -1,5 +1,6 @@
 /** Procurement case and phase-file repository contracts. */
 import type { CommandIntent } from './commandIntent';
+import type { BillCoverRow } from '@/src/lib/dailyProfit/contract';
 import type { MicrosoftReferenceInput } from '@/src/lib/m365/reference';
 import type { ProcurementWithRefs, ProjectCommittedSpend, ProjectReservedSpend, SupplierPayablesTotal } from '@/src/lib/db/procurements';
 import type {
@@ -9,7 +10,6 @@ import type {
   ProcurementInvoiceRow,
   CreateInvoiceInput,
   CaptureVendorInvoiceInput,
-  BillCover,
   BillCoverInput,
 } from '@/src/lib/db/procurementLifecycle';
 import type { PurchaseRequestRow, RfqRow, PurchaseOrderRow, PaymentRow } from '@/src/lib/db/procurementRecords';
@@ -88,7 +88,7 @@ export interface ProcurementRepository {
    */
   captureVendorInvoice(input: CaptureVendorInvoiceInput): Promise<ProcurementInvoiceRow>;
   /** The days that a rental or fuel bill covers (daily profit). PMO-owned in every organisation. */
-  billCovers(invoiceId: string): Promise<BillCover[]>;
+  billCovers(invoiceId: string): Promise<BillCoverRow[]>;
   saveBillCover(input: BillCoverInput): Promise<void>;
   removeBillCover(id: string): Promise<void>;
   /** The stock items that the organisation named as fuel. */

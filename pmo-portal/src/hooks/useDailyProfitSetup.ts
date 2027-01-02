@@ -15,10 +15,12 @@ export function useDailyProfitSetupMutations() {
   const orgId = useOrgId();
   const qc = useQueryClient();
   const onSuccess = () => qc.invalidateQueries({ queryKey: ['daily-profit', orgId] });
+  /** A refusal can mean that another person changed the settings. */
+  const onError = () => void qc.invalidateQueries({ queryKey: setupKey(orgId) });
   return {
-    saveSettings: useMutation({ mutationFn: dailyProfitSetupRepository.saveSettings, onSuccess }),
-    saveGroup: useMutation({ mutationFn: dailyProfitSetupRepository.saveGroup, onSuccess }),
-    saveFuelPrice: useMutation({ mutationFn: dailyProfitSetupRepository.saveFuelPrice, onSuccess }),
-    archiveFuelPrice: useMutation({ mutationFn: dailyProfitSetupRepository.archiveFuelPrice, onSuccess }),
+    saveSettings: useMutation({ mutationFn: dailyProfitSetupRepository.saveSettings, onSuccess, onError }),
+    saveGroup: useMutation({ mutationFn: dailyProfitSetupRepository.saveGroup, onSuccess, onError }),
+    saveFuelPrice: useMutation({ mutationFn: dailyProfitSetupRepository.saveFuelPrice, onSuccess, onError }),
+    archiveFuelPrice: useMutation({ mutationFn: dailyProfitSetupRepository.archiveFuelPrice, onSuccess, onError }),
   };
 }

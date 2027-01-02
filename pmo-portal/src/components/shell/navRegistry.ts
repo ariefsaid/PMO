@@ -83,6 +83,8 @@ const ADMINISTRATION_ENTRIES = [
   { id: 'document-categories', label: 'Document categories', labelKey: 'administration:documentCategories.nav', group: 'setup', audience: 'organization', navPermission: 'documentCategories', gate: 'documentCategories' },
   { id: 'exchange-rates', label: 'Exchange rates', labelKey: 'admin.nav.exchangeRates', group: 'setup', audience: 'finance', navPermission: 'fx', gate: 'fx' },
   { id: 'labour-cost', label: 'Labour cost', labelKey: 'administration:labourCost.title', group: 'setup', audience: 'finance', navPermission: 'labourCost', gate: 'labourCost' },
+  // The card of Project setup on its own page, for Finance: an Admin finds it in Project setup.
+  { id: 'fuel-price', label: 'Fuel price', labelKey: 'administration:fuelPrice.title', group: 'setup', audience: 'finance', navPermission: 'fuelPrice', gate: 'fuelPrice' },
   { id: 'cost-attribution', label: 'Cost attribution', labelKey: 'costAttribution:title', group: 'setup', audience: 'finance', navPermission: 'costAttribution' },
   { id: 'scheduled-reports', label: 'Scheduled reports', labelKey: 'emailNotifications:scheduled.title', group: 'connections', audience: 'scheduled', navPermission: 'scheduledReports', gate: 'scheduledReports' },
   { id: 'usage', label: 'Usage', labelKey: 'admin.nav.usage', group: 'platform', audience: 'operator' },
@@ -100,6 +102,7 @@ export interface AdministrationAccess {
   canFx: boolean;
   canManageCostAttribution: boolean;
   canViewLabourCost: boolean;
+  canManageFuelPrice: boolean;
   canManageDocumentCategories: boolean;
   canManageTaskTemplates: boolean;
   canManageScheduledReports: boolean;
@@ -113,6 +116,7 @@ export function administrationNavigationSections(access: AdministrationAccess): 
       if (entry.audience === 'people') return !('financeRequiresPeople' in entry) || access.canViewPeople;
       if (entry.audience !== 'finance') return false;
       if (entry.navPermission === 'labourCost') return access.canViewLabourCost;
+      if (entry.navPermission === 'fuelPrice') return access.canManageFuelPrice;
       return entry.navPermission !== 'costAttribution' || access.canManageCostAttribution;
     }
     if (!access.isAdminViewer && !access.isOperator) {
@@ -123,6 +127,7 @@ export function administrationNavigationSections(access: AdministrationAccess): 
       case 'fx': return access.canFx;
       case 'costAttribution': return access.isAdminViewer || access.canManageCostAttribution;
       case 'labourCost': return access.canViewLabourCost;
+      case 'fuelPrice': return false;
       case 'documentCategories': return access.canManageDocumentCategories;
       case 'taskTemplates': return access.canManageTaskTemplates;
       case 'scheduledReports': return access.canManageScheduledReports;
@@ -140,6 +145,7 @@ export function canEnterAdministrationSection(section: AdministrationSection, ac
     (entry.audience === 'scheduled' && access.canManageScheduledReports) ||
     (access.isFinance && 'navPermission' in entry && entry.navPermission === 'fx' && access.canFx) ||
     (access.isFinance && 'navPermission' in entry && entry.navPermission === 'labourCost' && access.canViewLabourCost) ||
+    (access.isFinance && 'navPermission' in entry && entry.navPermission === 'fuelPrice' && access.canManageFuelPrice) ||
     (access.isFinance && 'navPermission' in entry && entry.navPermission === 'costAttribution' && access.canManageCostAttribution);
 }
 
@@ -189,7 +195,7 @@ export const NAV_REGISTRY: readonly NavEntry[] = [
   // #3953: daily sales sits below Site reports. Every member may open it; the server decides who sees money.
   { path: '/daily-sales', module: 'daily-sales', icon: 'cards', label: 'Daily sales', labelKey: 'shell.nav.dailySales', placement: 'Delivery', audience: 'everyone' },
   // Daily profit sits below Daily sales. The server decides who reads a project.
-  { path: '/daily-profit', module: 'daily-profit', icon: 'cards', label: 'Daily profit', labelKey: 'shell.nav.dailyProfit', placement: 'Delivery', audience: MASTER_DATA },
+  { path: '/daily-profit', module: 'daily-profit', icon: 'pipeline', label: 'Daily profit', labelKey: 'shell.nav.dailyProfit', placement: 'Delivery', audience: MASTER_DATA },
   // #3275: the HR group. Leave and Clearance show only where the organisation switched them on.
   { path: '/people', module: 'people', icon: 'user', label: 'People', labelKey: 'shell.nav.people', placement: 'HR', audience: 'everyone',
     detail: { pattern: '/people/:personId', param: 'personId' } },

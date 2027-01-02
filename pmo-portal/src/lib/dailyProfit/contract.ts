@@ -138,9 +138,9 @@ export interface HomeProjectRow { id: string; projectId: string | null; projectN
 /** One monthly cost of an owned machine, newest start first. `endsOn` null: still in force. */
 export interface MonthlyCostRow { id: string; startsOn: string; endsOn: string | null; amount: number; currency: string }
 
-/** The days of a machine or of fuel that one bill covers. Fuel names no machine. */
+/** The days of a machine or of fuel that one bill covers. Fuel names no machine. `check`: the days of a saved hourly rental check, which is changed there. */
 export type BillCoverGroup = Extract<CostGroupKey, 'machines_monthly' | 'machines_day_hour' | 'fuel'>;
-export interface BillCoverRow { id: string; groupKey: BillCoverGroup; assetId: string | null; coverFrom: string; coverTo: string }
+export interface BillCoverRow { id: string; groupKey: BillCoverGroup; assetId: string | null; coverFrom: string; coverTo: string; check: boolean }
 
 /** The home project part of the two imports: one answer for each row sent, in the order sent. */
 export type HomeProjectImportReason = 'unknown_person' | 'vendor_worker' | 'unknown_project' | 'project_closed'

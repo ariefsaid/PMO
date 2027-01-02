@@ -29,12 +29,13 @@ export function useHomeProjects(kind: HomeProjectKind, id: string) {
   });
 }
 
-/** Move a person or a machine, or cancel a move that has not started. The save waits for the history on the record only. */
+/** Move a person or a machine, or cancel a move that has not started. The save waits for the history on the record only.
+ *  A refusal reads the history again: another person may have changed it. */
 export function useHomeProjectMutations(kind: HomeProjectKind, id: string) {
   const qc = useQueryClient();
   const orgId = useAuth().currentUser?.org_id;
   const reread = () => qc.invalidateQueries({ queryKey: ['home-project', orgId, kind, id] });
-  const after = { onSuccess: () => { void qc.invalidateQueries({ queryKey: ['daily-profit'] }); return reread(); } };
+  const after = { onSuccess: () => { void qc.invalidateQueries({ queryKey: ['daily-profit'] }); return reread(); }, onError: () => void reread() };
   return {
     save: useMutation({ mutationFn: (move: HomeProjectMove) => CALLS[kind].save(id, move), ...after }),
     cancel: useMutation({ mutationFn: (row: string) => CALLS[kind].cancel(row), ...after }),

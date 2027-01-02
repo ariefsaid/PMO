@@ -148,13 +148,13 @@ const FuelPriceCard: React.FC = () => {
                   {itemIds.map((id) => (
                     <RemovableListItem key={id}>
                       <span className="min-w-0 flex-1 break-words">{itemName(id)}</span>
-                      <Button variant="ghost" size="sm" className="max-sm:min-h-11" disabled={busy} aria-label={t('fuel.items.remove', { item: itemName(id) })} onClick={() => void save({ fuelItemIds: itemIds.filter((one) => one !== id) })}>{t('fuel.remove')}</Button>
+                      <Button variant="ghost" size="sm" className="max-sm:min-h-11" disabled={busy} aria-label={t('fuel.items.remove', { item: itemName(id) })} onClick={() => void save({ fuelItemIds: itemIds.filter((one) => one !== id), fuelItemIdsBefore: itemIds })}>{t('fuel.remove')}</Button>
                     </RemovableListItem>
                   ))}
                 </ul>
               )}
             <div className="w-full max-w-md">
-              <Combobox searchSurface="stock-item-picker" module="administration" label={t('fuel.items.add')} value={null} onChange={(id) => void save({ fuelItemIds: [...itemIds, id] })}
+              <Combobox searchSurface="stock-item-picker" module="administration" label={t('fuel.items.add')} value={null} onChange={(id) => void save({ fuelItemIds: [...itemIds, id], fuelItemIdsBefore: itemIds })}
                 loadOptions={async () => (catalogue.data ?? []).filter((item) => !itemIds.includes(item.id)).map((item) => ({ value: item.id, label: item.name, sub: item.code }))}
                 statusOverride={catalogue.isError ? 'error' : catalogue.data ? undefined : 'loading'} onRetry={() => void catalogue.refetch()}
                 placeholder={t('fuel.items.placeholder')} searchPlaceholder={t('fuel.items.search')} noun={t('fuel.items.noun')} />

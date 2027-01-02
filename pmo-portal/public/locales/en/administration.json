@@ -1324,6 +1324,10 @@
     "daysSave": "Save warning days",
     "medicalNotice": "Expiry warnings go to the people team and direct manager. The worker is told after release is approved."
   },
+  "fuelPrice": {
+    "title": "Fuel price",
+    "denied": "Fuel price is open to an Admin and Finance."
+  },
   "labourCost": {
     "title": "Labour cost",
     "intro": "Turn approved timesheet hours into cost in money on each work order, at a cost rate you set for a person or a role. This is cost only, not pay.",

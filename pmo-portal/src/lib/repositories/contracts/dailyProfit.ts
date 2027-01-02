@@ -13,12 +13,15 @@ export interface DailyProfitRepository {
 }
 
 /** The settings of the cost group and fuel price cards. Only the Project setup panel loads them. */
+/** A list goes with the list that the card showed, so the server changes only what this person changed. */
+export type DailyProfitSettingsInput = Partial<Pick<DailyProfitSetup['settings'], 'fuelMethod' | 'fuelItemIds' | 'erpOnlyAccounts'>> & { fuelItemIdsBefore?: string[]; erpOnlyAccountsBefore?: string[] };
+
 export interface DailyProfitSetupRepository {
   setup(): Promise<DailyProfitSetup>;
   /** Saves only the named settings. The ledger accounts are Admin only. */
-  saveSettings(p: Partial<Pick<DailyProfitSetup['settings'], 'fuelMethod' | 'fuelItemIds' | 'erpOnlyAccounts'>>): Promise<void>;
-  /** A null name gives back the name of the app. */
-  saveGroup(p: { key: CostGroupKey; name: string | null; mark: CostMark }): Promise<void>;
+  saveSettings(p: DailyProfitSettingsInput): Promise<void>;
+  /** Only the named field changes. A null name gives back the name of the app. */
+  saveGroup(p: { key: CostGroupKey; name?: string | null; mark?: CostMark }): Promise<void>;
   saveFuelPrice(p: { startsOn: string; pricePerLitre: number; currency: string }): Promise<void>;
   archiveFuelPrice(id: string): Promise<void>;
 }
