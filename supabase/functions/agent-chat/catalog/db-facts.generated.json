@@ -14268,6 +14268,13 @@
           "ordinal": 8,
           "description": null,
           "select": true
+        },
+        {
+          "name": "procurement_id",
+          "udt_name": "uuid",
+          "ordinal": 9,
+          "description": "The purchase that this line paid. Daily profit then counts the spending once. Null: the line paid no purchase of the app.",
+          "select": true
         }
       ]
     },
@@ -45784,6 +45791,20 @@
     },
     {
       "schema": "public",
+      "name": "check_expense_claim_project_purchases",
+      "arguments": "",
+      "argumentNames": null,
+      "execute": false
+    },
+    {
+      "schema": "public",
+      "name": "check_expense_line_purchase",
+      "arguments": "",
+      "argumentNames": null,
+      "execute": false
+    },
+    {
+      "schema": "public",
       "name": "check_hourly_rental",
       "arguments": "p_asset uuid, p_from date, p_to date, p_contracted numeric, p_invoice numeric, p_broken jsonb, p_state text DEFAULT NULL::text, p_invoice_id uuid DEFAULT NULL::uuid, p_note text DEFAULT NULL::text",
       "argumentNames": [
@@ -47987,6 +48008,31 @@
     },
     {
       "schema": "public",
+      "name": "dp_bills",
+      "arguments": "p_org uuid, p_projects uuid[]",
+      "argumentNames": [
+        "p_org",
+        "p_projects",
+        "invoice_id",
+        "procurement_id",
+        "project_id",
+        "certificate_id",
+        "vendor_id",
+        "currency",
+        "is_foreign",
+        "is_rental",
+        "is_subcontract",
+        "bill_day",
+        "pre_tax",
+        "payable",
+        "payment_day",
+        "has_machine_days",
+        "has_fuel_days"
+      ],
+      "execute": false
+    },
+    {
+      "schema": "public",
       "name": "dp_certificate_work",
       "arguments": "p_org uuid, p_certificates uuid[]",
       "argumentNames": [
@@ -48366,13 +48412,25 @@
     },
     {
       "schema": "public",
-      "name": "dp_live_bills",
-      "arguments": "p_org uuid, p_projects uuid[], p_purchases uuid[] DEFAULT NULL::uuid[], p_invoices uuid[] DEFAULT NULL::uuid[]",
+      "name": "dp_lines_paid_by_purchase",
+      "arguments": "p_org uuid, p_projects uuid[], p_from date, p_to date",
       "argumentNames": [
         "p_org",
         "p_projects",
-        "p_purchases",
+        "p_from",
+        "p_to"
+      ],
+      "execute": false
+    },
+    {
+      "schema": "public",
+      "name": "dp_live_bills",
+      "arguments": "p_org uuid, p_invoices uuid[] DEFAULT NULL::uuid[], p_projects uuid[] DEFAULT NULL::uuid[], p_purchases uuid[] DEFAULT NULL::uuid[]",
+      "argumentNames": [
+        "p_org",
         "p_invoices",
+        "p_projects",
+        "p_purchases",
         "invoice_id",
         "procurement_id",
         "project_id",

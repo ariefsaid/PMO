@@ -41,7 +41,7 @@ begin
     v_buys := array(select distinct i.procurement_id from public.procurement_items i where i.org_id = p_org and i.procurement_id = any(v_buys) and i.stock_item_id = any(v_fuel));
   end if;
   return query
-  with bill as materialized (select * from public.dp_live_bills(p_org, null, v_buys)),
+  with bill as materialized (select * from public.dp_live_bills(p_org, null, null, v_buys)),
   receipt as materialized (
     select r.id, r.procurement_id, r.status = 'Complete' as complete, coalesce(r.receipt_date, public.org_date(p_org, r.created_at)) as day,
            exists (select 1 from public.procurement_receipt_lines l where l.receipt_id = r.id and l.org_id = p_org) as lined
@@ -149,7 +149,7 @@ declare
   v_buys uuid[] := array(select distinct y.procurement_id from public.dp_live_payments(p_org, p_projects) y where y.day between p_from and p_to);
 begin
   return query
-  with bill as materialized (select b.* from public.dp_live_bills(p_org, p_projects, v_buys) b where not b.is_posted_elsewhere),
+  with bill as materialized (select b.* from public.dp_live_bills(p_org, null, p_projects, v_buys) b where not b.is_posted_elsewhere),
   pj as (select p.id, p.currency, o.default_currency as org_currency from public.projects p join public.organizations o on o.id = p.org_id where p.org_id = p_org and p.id = any(p_projects)),
   entry as (
     -- issues and returns of the project, and counts of its work orders, at stock cost. Stock is valued in the currency of the organisation
