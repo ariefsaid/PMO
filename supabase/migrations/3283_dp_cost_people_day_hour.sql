@@ -7,6 +7,8 @@
 --     pending_amount: submitted hours times the hourly equivalent of the day's rate, without overtime. Hours that also wait in a timesheet,
 --     or that are already approved on the same project and day, count once. A head count that waits: its cost after the approval. The hours of a
 --     login without a people row take the rate that people cost gives the login (labour_rate_for), by the month too. It has no home project.
+--     A waiting timesheet takes the own rate, else the role rate, and waiting attendance the own rate, else the class rate, as labour_cost_lines
+--     prices them after the approval. The class is asked only for attendance on a day with a role rate by the day or hour.
 --     A waiting record without a rate adds to missing_count. Hours of a person paid by the month have a rate and add nothing.
 --   Labour rates are in the currency of the organisation, so a project in another currency has its amounts left out and stated. A record that waits
 --   there adds to foreign_count, and its amount is not stated.
@@ -95,11 +97,11 @@ begin
       join public.headcount_days h on h.id = l.record_id left join public.crews k on k.id = h.crew_id
      where $7 and k.kind is distinct from 'vendor'                                                                                      -- mut:dpd_vendor_crew
   ), waits as materialized (
-    select t.user_id as person, e.project_id, e.entry_date as work_date, e.hours, true as sheet
+    select t.user_id as person, e.project_id, e.entry_date as work_date, e.hours, true as sheet, null::uuid as worker
       from public.timesheet_entries e join public.timesheets t on t.id = e.timesheet_id and t.org_id = $1
      where e.org_id = $1 and e.project_id = any($5) and e.entry_date between $3 and $4 and t.status = 'Submitted' and e.hours > 0
     union all
-    select who.person, a.project_id, a.work_date, a.hours + coalesce(a.overtime_hours, 0), false
+    select who.person, a.project_id, a.work_date, a.hours + coalesce(a.overtime_hours, 0), false, a.worker_id
       from public.attendance_days a join who on who.id = a.worker_id
      where a.org_id = $1 and a.project_id = any($5) and a.work_date between $3 and $4 and a.status = 'present'
        and a.submitted_at is not null and a.approved_at is null and a.timesheet_entry_id is null and a.hours + coalesce(a.overtime_hours, 0) > 0
@@ -113,10 +115,25 @@ begin
     select d.person, d.from_day, d.to_day, public.labour_hour_price(r.basis, r.amount, r.day_hours, r.month_hours) as hourly
       from (select distinct w.person, g.from_day, g.to_day from waits w join rate_ranges g on w.work_date between g.from_day and g.to_day where w.person = any($6)) d
       left join lateral public.labour_rate_for($1, d.person, d.from_day) r on true                                                       -- mut:dpd_bare_waits
+  ), class_waits as materialized (   -- waiting attendance on a day with a role rate by the day or hour, which prices timesheets only
+    select w.worker, w.work_date from waits w join spans s on s.person = w.person and w.work_date between s.from_day and s.to_day where not w.sheet and s.source = 'role' and s.hourly is not null
+  ), class_days as (   -- the days on which the class of the person or a rate of that class starts or ends
+    select distinct k.worker, $3 as day from class_waits k
+    union select a.worker_id, x.day from public.labour_class_assignments a
+            left join public.labour_cost_rates r on r.org_id = $1 and r.subject_kind = 'class' and r.class_id = a.class_id and r.archived_at is null
+           cross join lateral (values (a.effective_from), (a.effective_to + 1), (r.effective_from), (r.effective_to + 1)) x(day)
+           where a.org_id = $1 and a.archived_at is null and a.worker_id in (select k.worker from class_waits k) and x.day > $3 and x.day <= $4   -- mut:dpd_class_days
+  ), class_ranges as materialized (
+    select d.worker, d.day as from_day, coalesce(lead(d.day) over (partition by d.worker order by d.day) - 1, $4) as to_day from class_days d
+  ), class_prices as materialized (   -- asked once for each person and range, not once for each record
+    select g.worker, g.from_day, g.to_day, public.labour_hour_price(r.basis, r.amount, r.day_hours, r.month_hours) as hourly
+      from class_ranges g cross join lateral public.labour_class_for($1, g.worker, g.from_day) a cross join lateral public.labour_class_rate_for($1, a.class_id, g.from_day) r
+     where exists (select 1 from class_waits k where k.worker = g.worker and k.work_date between g.from_day and g.to_day)
   ), waiting as (   -- pending null: no rate
     -- hours of a person, project and day that are approved, or wait in a timesheet too, are the same hours
-    select w.project_id, w.work_date, round(w.hours * s.hourly, 2) as pending
+    select w.project_id, w.work_date, round(w.hours * case when s.source = 'own' or s.source = case when w.sheet then 'role' else 'class' end then s.hourly else k.hourly end, 2) as pending   -- mut:dpd_wait_source
       from waits w join spans s on s.person = w.person and w.work_date between s.from_day and s.to_day and (s.hourly is not null or s.basis is null)      -- mut:dpd_wait_missing
+      left join class_prices k on s.source = 'role' and k.worker = w.worker and w.work_date between k.from_day and k.to_day                     -- mut:dpd_wait_class
      where not exists (select 1 from lines l where l.person = w.person and l.work_date = w.work_date and l.project_id = w.project_id)
        and (w.sheet or not exists (select 1 from waits s where s.sheet and s.person = w.person and s.project_id = w.project_id and s.work_date = w.work_date))  -- mut:dpd_wait_once
     union all

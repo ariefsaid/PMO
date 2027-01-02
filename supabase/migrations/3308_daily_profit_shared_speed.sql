@@ -263,7 +263,7 @@ begin
    where $6 is null or c.project_id = any($6)
 $q$ using v_org, v_site_people, p_from, p_to, v_sheet_people, p_projects;
   end if;
-  if p_workers is not null or 'headcount_day' <> all(p_sources) then return; end if;
+  if p_workers is not null or (p_sources is not null and ('headcount_day' = any(p_sources)) is not true) then return; end if;
   return query
   -- 1722: approved head-count lines (docs/specs/guard-headcount.spec.md FR-HC-005), at count x the daily equivalent of the class
   -- rate of the date, no overtime. Hours are PERSON-HOURS (count x the rate's day length). No person. No hours without a rate.

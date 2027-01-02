@@ -29,6 +29,25 @@ describe('spendingRecords', () => {
     ]);
   });
 
+  it('lists only the part of each paid claim counted in Spent', () => {
+    const claims = [claim({ amount: 100 }), claim({ id: 'c2', amount: 20 }), claim({ id: 'c3', amount: 5 })];
+    const carriedClaims = [{ claim_id: 'c1', amount: '40.00' }, { claim_id: 'c2', amount: '20.00' }];
+    const rows = read({ claims, carriedClaims });
+    expect(rows.map((row) => [row.key, row.amount])).toEqual([['claim:c1', 60], ['claim:c3', 5]]);
+    expect(unexplainedSpending(65, 'EUR', rows)).toBe(0);
+    expect(read({ claims, carriedClaims, pmoBasis: false }).map((row) => row.amount)).toEqual([100, 20, 5]);
+  });
+
+  it('keeps the whole amount of a claim that no counted purchase carries, and drops none by another claim\'s line', () => {
+    const rows = read({ claims: [claim({ amount: 30 })], carriedClaims: [{ claim_id: 'other', amount: '30.00' }] });
+    expect(rows.map((row) => row.amount)).toEqual([30]);
+  });
+
+  it('subtracts in exact money', () => {
+    const rows = read({ claims: [claim({ amount: 0.3 })], carriedClaims: [{ claim_id: 'c1', amount: '0.10' }] });
+    expect(rows.map((row) => row.amount)).toEqual([0.2]);
+  });
+
   it('never lists an invoice or a purchase that is not in the person\'s own purchase list', () => {
     expect(read({ costLines: [cost(), cost({ source: 'purchase_balance', recordId: 'p1' })] })).toEqual([]);
   });

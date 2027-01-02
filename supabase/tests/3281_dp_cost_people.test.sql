@@ -8,7 +8,7 @@
 --   mut:dpp_currency ......... 'PPL-014 ...'      mut:dpp_siblings ...... 'PPL-016 ...'
 begin;
 create extension if not exists pgtap;
-select plan(35);
+select plan(36);
 
 insert into organizations (id, name, default_currency, default_timezone) values
   ('32810000-0000-0000-0000-00000000000a', 'People Cost Org', 'IDR', 'Asia/Jakarta'), ('32810000-0000-0000-0000-00000000000b', 'Other Org', 'IDR', 'Asia/Jakarta');
@@ -192,5 +192,9 @@ select lives_ok($$select * from public.dp_cost_people(pg_temp.id('a'), array[pg_
 select is((select count(*)::int from public.dp_cost_people(pg_temp.id('a'), array[pg_temp.id('c01'), pg_temp.id('c03')], '2026-12-01', '2026-12-31') where group_key = 'people_monthly'), 0, 'PPL-020 a month without a working day has no monthly cost');
 select is((select string_agg(has_function_privilege(r, f, 'execute')::text, ',') from unnest(array['anon', 'authenticated']) r, unnest(array['public.dp_people_places(uuid,uuid[],date,date)', 'public.dp_cost_people(uuid,uuid[],date,date)',
   'public.dp_person_rate_segments(uuid,uuid[],date,date)']) f where to_regprocedure(f) is not null and has_function_privilege(r, f, 'execute')), null, 'PPL-021 no client role calls a function that names a person');
+-- each kind of record is priced by its own order of rates, so a range says which rate it has
+select is((select string_agg(distinct coalesce(s.source, 'none') || ' ' || (s.source is not distinct from g.source), ', ' order by coalesce(s.source, 'none') || ' ' || (s.source is not distinct from g.source))
+             from people p cross join lateral public.dp_person_spans(pg_temp.id('a'), array[p.id], '2026-10-01', '2026-10-31') s left join seg g on g.worker_id = p.id and s.from_day between g.valid_from and g.valid_to
+            where p.org_id = pg_temp.id('a') and p.code like 'SEG-%'), 'class true, none true, own true, role true', 'PPL-022 a range has the source of its rate');
 select * from finish();
 rollback;
