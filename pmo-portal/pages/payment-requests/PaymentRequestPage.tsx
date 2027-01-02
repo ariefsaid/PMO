@@ -233,7 +233,9 @@ const RequestRecord: React.FC<{ detail: PaymentRequestDetail }> = ({ detail }) =
     { label: t('term.category', 'Budget category'), value: request.budget_category ? budgetCategoryLabel(request.budget_category, t) : '—' },
     ...(request.payment_channel_name ? [{ label: t('term.channel', 'Payment channel'), value: request.payment_channel_name }] : []),
   ];
-  const documentRows = <RequiredDocumentRows documents={detail.documents} files={detail.files} requestId={request.id} canEdit={false} onView={setChosen} openFileId={viewed?.id} />;
+  const documentRows = detail.documents.length + detail.files.length === 0
+    ? <p className="px-[var(--space-content-inset)] pb-3 text-sm text-muted-foreground">{t('documents.noneRequired', 'No document is required for this request.')}</p>
+    : <RequiredDocumentRows documents={detail.documents} files={detail.files} requestId={request.id} canEdit={false} onView={setChosen} openFileId={viewed?.id} />;
   const viewedDocument = viewed && detail.documents.find((d) => d.file_ids.includes(viewed.id))?.name;
   const count = (n: number) => <span className="text-sm text-muted-foreground">{n}</span>;
 

@@ -162,7 +162,7 @@ test('JOB-PR-S5 an Admin loads the history of the old system and sees what happe
       : route.fulfill({ status: 200, headers: { 'access-control-allow-origin': '*' }, json: { checked: 4, reached: 2, not_reached: 2, remaining: 0 } })));
 
     await own.person.signIn(page);
-    await page.goto('/administration/accounting#payment-history');
+    await page.goto('/administration/accounting#payment-request-history');
     await page.getByRole('button', { name: 'Import history' }).click();
     await page.getByRole('textbox', { name: /allowed document hosts/i }).fill('files.example.test');
     await page.getByRole('button', { name: 'Next', exact: true }).click();

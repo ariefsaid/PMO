@@ -202,6 +202,10 @@ describe('the request form', () => {
 });
 
 describe('the request page', () => {
+  it('a request that needs no document says so, without an empty card', async () => {
+    open('/payment-requests/r1');
+    expect(await screen.findByText('No document is required for this request.')).toBeInTheDocument();
+  });
   it('REQ-21 names the holder, and hides the cancel that the read does not allow', async () => {
     open('/payment-requests/r1');
     expect(await screen.findByTestId('request-holder')).toHaveTextContent('Budi');

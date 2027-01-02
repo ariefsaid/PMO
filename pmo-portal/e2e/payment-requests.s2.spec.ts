@@ -124,7 +124,9 @@ test('the people named for the steps return, correct, check and approve a paymen
     await rina.goto(`/payment-requests/${id}`);
     await expect(rina.getByText('Lina returned this request to you')).toBeVisible({ timeout: 30_000 });
     await expect(rina.getByText(/The handover record has no stamp\./).first()).toBeVisible();
-    await rina.locator('input[type="file"]').first().setInputFiles({ name: 'handover-stamped.pdf', mimeType: 'application/pdf', buffer: PDF });
+    await rina.getByRole('button', { name: 'Actions for handover.pdf' }).click();
+    const [chooser] = await Promise.all([rina.waitForEvent('filechooser'), rina.getByRole('menuitem', { name: 'Replace' }).click()]);
+    await chooser.setFiles({ name: 'handover-stamped.pdf', mimeType: 'application/pdf', buffer: PDF });
     await expect(rina.getByText('handover-stamped.pdf').first()).toBeVisible({ timeout: 30_000 });
     await rina.getByRole('button', { name: 'Send again' }).first().click();
     await expect.poll(statusOf(s, id)).toBe('waiting');
@@ -236,7 +238,7 @@ test('an Admin names who checks the documents, and the waiting request moves to 
     const dewi = await as(browser, s.people.dewi);
     await dewi.goto('/administration/accounting#payment-request-steps');
     await expect(dewi.getByRole('heading', { name: 'Steps and people' })).toBeVisible({ timeout: 30_000 });
-    await expect(dewi.getByText('Only an Admin can change this.').first()).toBeVisible();
+    await expect(dewi.getByText('Only an Admin can change this.').filter({ visible: true }).first()).toBeVisible();
     await expect(dewi.getByRole('button', { name: /^Add a person, / })).toHaveCount(0);
     await dodi.goto('/administration/accounting');
     await expect(dodi.getByText("You don't have access.")).toBeVisible({ timeout: 30_000 });

@@ -29,7 +29,7 @@ export const settingsGroupLabel = (t: TFunction, id: SettingsGroupId): string =>
 const LEGACY_ANCHORS: Partial<Record<SettingsGroupId, readonly string[]>> = {
   'accounting-tax': ['org-tax-default', 'org-tax-default-select', 'org-fiscal-year', 'org-fiscal-year-heading', 'org-fiscal-year-select', 'withholding-account-heading', 'vendor-tax-accounts-heading', 'down-payment-item-heading'],
   'accounting-approvals': ['spend-approvers', 'procurement-gates-heading', 'org-three-way-match', 'three-way-match-heading', 'org-claim-over-cap', 'org-claim-over-cap-heading', 'work-order-checklist'],
-  'accounting-payment-requests': ['payment-requests', 'payment-request-steps', 'payment-history'],
+  'accounting-payment-requests': ['payment-requests', 'payment-request-steps', 'payment-request-history'],
   'accounting-orders': ['org-hide-prices', 'org-hide-prices-heading', 'order-roles-heading', 'po-print-settings-heading', 'payment-channels-heading', 'line-planning-heading', 'order-needed-by-heading'],
   'accounting-posting': ['stock-issue-cost-heading', 'budget-account-map', 'expense-account-map'],
   'projects-numbering': ['org-project-number-pattern', 'org-project-number-pattern-input', 'org-project-classification-heading', 'org-service-lines', 'org-sectors', 'stage-names', 'stage-names-heading'],
