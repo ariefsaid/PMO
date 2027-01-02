@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-const h = vi.hoisted(() => ({ create: vi.fn(), updateFields: vi.fn(), createAsset: vi.fn(), createRented: vi.fn() }));
+const h = vi.hoisted(() => ({ create: vi.fn(), updateFields: vi.fn(), createAsset: vi.fn(), createRented: vi.fn(), personRow: vi.fn(), machineRow: vi.fn() }));
 vi.mock('@/src/lib/repositories', () => ({ repositories: {
-  people: { create: h.create, updateFields: h.updateFields }, equipment: { createAsset: h.createAsset }, equipmentAvailability: { createRentedAsset: h.createRented },
+  people: { create: h.create, updateFields: h.updateFields, saveImportRow: h.personRow }, equipment: { createAsset: h.createAsset, saveImportRow: h.machineRow }, equipmentAvailability: { createRentedAsset: h.createRented },
 } }));
 import { AppError } from '@/src/lib/appError';
 import type { PersonListRow } from '@/src/lib/db/people';
@@ -16,6 +16,13 @@ const answer = (over: Partial<HomeProjectImportAnswer> = {}): HomeProjectImportA
 const home = { check: vi.fn(), apply: vi.fn() };
 /** The server answers every row it is sent with the same decision. */
 const replies = (over: Partial<HomeProjectImportAnswer>) => async (rows: HomeProjectImportRow[]) => rows.map((r) => answer({ ...over, index: r.index }));
+/** The one save of a row: the home project is answered as `home.apply` answers it, and a refusal saves nothing. */
+const together = async (record: { id?: string; code: string }, row: HomeProjectImportRow) => {
+  const [home1] = await home.apply([row]) as HomeProjectImportAnswer[];
+  return { id: home1.case === 'refused' ? null : record.id ?? `made ${record.code}`, home: home1 };
+};
+const noWrite = () => { for (const write of [h.create, h.updateFields, h.createAsset, h.createRented, h.personRow, h.machineRow, home.apply]) expect(write).not.toHaveBeenCalled(); };
+const noHalf = () => { for (const write of [h.create, h.updateFields, h.createAsset, h.createRented]) expect(write).not.toHaveBeenCalled(); };
 const register: PersonListRow[] = [];
 const ana: PersonListRow = { id: 'a', code: 'K-0001', name: 'Ana', job_title: 'Welder', profile_id: null, manager_id: null, archived_at: null };
 const people = (withHome = true) => makePeopleImportDescriptor({ people: async () => [...register], managers: [], ...(withHome ? { homeProject: home } : {}) });
@@ -28,6 +35,7 @@ beforeEach(() => {
   register.splice(0, register.length, ana);
   h.create.mockResolvedValue({}); h.updateFields.mockResolvedValue(undefined); h.createAsset.mockResolvedValue({}); h.createRented.mockResolvedValue({});
   home.check.mockImplementation(replies({})); home.apply.mockImplementation(replies({}));
+  h.personRow.mockImplementation(together); h.machineRow.mockImplementation(together);
 });
 
 describe('the two columns', () => {
@@ -66,7 +74,7 @@ describe.each([['people', () => people().serverRows!, person, 'K-0099'], ['equip
     const sent = [row({ code: newCode })];
     expect(await rows().check(sent)).toEqual([{ index: 0, case: 'refused', effect: text }]);
     expect(await rows().save(sent)).toEqual([{ index: 0, case: 'refused', effect: text }]);
-    for (const write of [h.create, h.updateFields, h.createAsset, home.apply]) expect(write).not.toHaveBeenCalled();
+    noWrite();
   });
   it('a change names the earlier project and the last day it carries', async () => {
     home.check.mockImplementation(replies({ case: 'changed', earlier_project: 'South Warehouse', ends_on: '2025-10-31' }));
@@ -79,7 +87,7 @@ describe.each([['people', () => people().serverRows!, person, 'K-0099'], ['equip
       { index: 0, code: row().cells.code, project_code: 'PRJ-1', starts_on: '2026-11-01', new_person: false },
       { index: 1, code: newCode, project_code: 'PRJ-1', starts_on: '2026-11-01', new_person: true },
     ]);
-    for (const write of [h.create, h.updateFields, h.createAsset, home.apply]) expect(write).not.toHaveBeenCalled();
+    noWrite();
   });
   it('a row with both cells empty changes no home project and asks the server nothing', async () => {
     const [out] = await rows().check([row({ homeProject: ' ', homeProjectFrom: '' })]);
@@ -122,14 +130,40 @@ describe('the worse of the two parts decides', () => {
 });
 
 describe('the save', () => {
-  it('adds the person first and then the home project, one row at a time', async () => {
-    const order: string[] = [];
-    h.create.mockImplementation(async (i: { code: string }) => { order.push(`person ${i.code}`); return { id: i.code }; });
-    home.apply.mockImplementation(async (rows: HomeProjectImportRow[]) => { order.push(`home ${rows[0].code}`); return rows.map((r) => answer({ index: r.index })); });
-    const out = await people().serverRows!.save([person({ code: 'K-8' }), person({ code: 'K-9' }, 1)]);
+  it('saves the new person and the home project in one call, one row at a time', async () => {
+    const out = await people().serverRows!.save([person({ code: 'K-8', job_title: 'Welder' }), person({ code: 'K-9' }, 1)]);
     expect(out.map((o) => o.case)).toEqual(['new', 'new']);
-    expect(order).toEqual(['person K-8', 'home K-8', 'person K-9', 'home K-9']);
-    expect(home.apply).toHaveBeenLastCalledWith([expect.objectContaining({ code: 'K-9', new_person: false })]);
+    expect(h.personRow.mock.calls).toEqual([
+      [{ code: 'K-8', name: 'Ana', job_title: 'Welder' }, { index: 0, code: 'K-8', project_code: 'PRJ-1', starts_on: '2026-11-01', new_person: false }],
+      [{ code: 'K-9', name: 'Ana' }, { index: 1, code: 'K-9', project_code: 'PRJ-1', starts_on: '2026-11-01', new_person: false }],
+    ]);
+    noHalf();
+  });
+  it('saves the changed fields of a person and the home project in one call', async () => {
+    await people().serverRows!.save([person({ name: 'Ana Putri' })]);
+    expect(h.personRow.mock.calls).toEqual([[{ id: 'a', code: 'K-0001', name: 'Ana Putri' }, expect.objectContaining({ code: 'K-0001', project_code: 'PRJ-1' })]]);
+    noHalf();
+  });
+  it('a person without a change gets only the home project', async () => {
+    await people().serverRows!.save([person()]);
+    expect(home.apply).toHaveBeenCalledTimes(1);
+    expect(h.personRow).not.toHaveBeenCalled();
+    noHalf();
+  });
+  it('a rented machine goes with its first terms in the same call', async () => {
+    await machines().serverRows!.save([machine({ code: 'EX-02', ownership: 'rented', vendor: 'Rent Co', rate: '1500000', basis: 'month', currency: 'idr', rentedFrom: '2026-10-01' })]);
+    expect(h.machineRow.mock.calls).toEqual([[
+      { code: 'EX-02', name: 'Digger', default_unit: 'hours', rental: { vendor_id: 'v1', rate: '1500000', basis: 'month', currency: 'IDR', rented_from: '2026-10-01', rented_to: null } },
+      expect.objectContaining({ code: 'EX-02', project_code: 'PRJ-1' }),
+    ]]);
+    noHalf();
+  });
+  it('a row without a home project keeps its own save', async () => {
+    await people().serverRows!.save([person({ code: 'K-9', homeProject: '', homeProjectFrom: '' })]);
+    await machines().serverRows!.save([machine({ code: 'EX-02', homeProject: '', homeProjectFrom: '' })]);
+    expect(h.create).toHaveBeenCalledWith({ code: 'K-9', name: 'Ana' });
+    expect(h.createAsset).toHaveBeenCalledWith({ code: 'EX-02', name: 'Digger', default_unit: 'hours' });
+    for (const write of [h.personRow, h.machineRow, home.apply]) expect(write).not.toHaveBeenCalled();
   });
   it('updates a changed person and leaves an unchanged one alone', async () => {
     await people().serverRows!.save([person({ name: 'Ana Putri', homeProject: '', homeProjectFrom: '' })]);
@@ -138,35 +172,39 @@ describe('the save', () => {
   });
   it('a machine that exists gets its home project and is not created again; a new one is created', async () => {
     await machines().serverRows!.save([machine(), machine({ code: 'EX-02' }, 1)]);
-    expect(h.createAsset).toHaveBeenCalledTimes(1);
-    expect(h.createAsset).toHaveBeenCalledWith({ code: 'EX-02', name: 'Digger', default_unit: 'hours' });
+    expect(h.machineRow.mock.calls).toEqual([[{ code: 'EX-02', name: 'Digger', default_unit: 'hours', rental: null }, expect.objectContaining({ code: 'EX-02' })]]);
+    noHalf();
     expect(home.apply).toHaveBeenCalledTimes(2);
   });
   it('a save sent again answers unchanged for what the first try saved', async () => {
-    h.create.mockImplementation(async (i: { code: string; name: string }) => { register.push({ ...ana, id: i.code, ...i }); return { id: i.code }; });
+    h.personRow.mockImplementation(async (i: { code: string; name: string }, row: HomeProjectImportRow) => { register.push({ ...ana, id: i.code, ...i }); return together(i, row); });
     const saved = new Set<string>();
     home.check.mockImplementation(async (rows: HomeProjectImportRow[]) => rows.map((r) => answer({ index: r.index, case: saved.has(r.code) ? 'unchanged' : 'new' })));
     home.apply.mockImplementation(async (rows: HomeProjectImportRow[]) => { rows.forEach((r) => saved.add(r.code)); return rows.map((r) => answer({ index: r.index })); });
     const sent = [person({ code: 'K-9', name: 'Budi' })];
     expect((await people().serverRows!.save(sent))[0].case).toBe('new');
     expect((await people().serverRows!.save(sent))[0]).toEqual({ index: 0, case: 'unchanged', effect: 'Nothing changes' });
-    expect(h.create).toHaveBeenCalledTimes(1);
+    expect(h.personRow).toHaveBeenCalledTimes(1);
   });
   it('a row the database refuses is refused with its reason, and the rows after it are saved', async () => {
-    h.create.mockRejectedValueOnce(new AppError('duplicate key value', '23505'));
+    h.personRow.mockRejectedValueOnce(new AppError('duplicate key value', '23505'));
     const out = await people().serverRows!.save([person({ code: 'K-8' }), person({ code: 'K-9' }, 1)]);
     expect(out.map((o) => o.case)).toEqual(['refused', 'new']);
     expect(out[0].effect).not.toBe('');
     expect(home.apply).toHaveBeenCalledTimes(1);
   });
   it('a lost connection stops the call, so the wizard can send it again', async () => {
-    h.create.mockRejectedValueOnce(new TypeError('Failed to fetch'));
+    h.personRow.mockRejectedValueOnce(new TypeError('Failed to fetch'));
     await expect(people().serverRows!.save([person({ code: 'K-8' })])).rejects.toThrow('Failed to fetch');
   });
-  it('says so when the person is saved and the home project is refused at the last moment', async () => {
+  it.each([
+    ['a new person', () => people(), person({ code: 'K-9' }), h.personRow], ['a changed person', () => people(), person({ name: 'Ana Putri' }), h.personRow],
+    ['a new machine', () => machines(), machine({ code: 'EX-9' }), h.machineRow],
+  ] as const)('a home project refused at the last moment leaves neither half changed: %s', async (_name, make, row, save) => {
     home.apply.mockImplementation(replies({ case: 'refused', reason: 'project_closed' }));
-    const [out] = await people().serverRows!.save([person({ code: 'K-9' })]);
-    expect(out).toEqual({ index: 0, case: 'refused', effect: 'Saved without the home project. Project is closed' });
+    expect(await make().serverRows!.save([row])).toEqual([{ index: 0, case: 'refused', effect: 'Project is closed' }]);
+    expect(save).toHaveBeenCalledTimes(1);
+    noHalf();
   });
 });
 
@@ -186,13 +224,24 @@ describe('two starts of one person in one file', () => {
     expect(out[1]).toMatchObject({ case: 'changed', effect: expect.not.stringContaining('Adds this person') });
     expect(home.check).toHaveBeenLastCalledWith([expect.objectContaining({ new_person: true }), expect.objectContaining({ new_person: true })]);
     await people().serverRows!.save(twice());
-    expect(h.create).toHaveBeenCalledTimes(1);
+    expect(h.personRow).toHaveBeenCalledTimes(1);
     expect(home.apply).toHaveBeenCalledTimes(2);
   });
   it('a later row that changes a person the file added updates that person', async () => {
-    h.create.mockResolvedValue({ id: 'made' });
     await people().serverRows!.save(twice({ job_title: 'Foreman' }));
-    expect(h.updateFields).toHaveBeenCalledWith('made', { job_title: 'Foreman' });
+    expect(h.personRow).toHaveBeenLastCalledWith({ id: 'made K-9', code: 'K-9', job_title: 'Foreman' }, expect.objectContaining({ project_code: 'PRJ-2' }));
+    noHalf();
+  });
+  it('a later row without a home project updates the person the file added', async () => {
+    await people().serverRows!.save([person({ code: 'K-9', name: 'Budi' }), person({ code: 'K-9', name: 'Budi Santo', homeProject: '', homeProjectFrom: '' }, 1)]);
+    expect(h.updateFields).toHaveBeenCalledWith('made K-9', { name: 'Budi Santo' });
+  });
+  it('a person whose first row is refused at the last moment is added by the next row', async () => {
+    home.apply.mockImplementationOnce(replies({ case: 'refused', reason: 'project_closed' }));
+    const out = await people().serverRows!.save(twice());
+    expect(out.map((o) => [o.index, o.case])).toEqual([[0, 'refused'], [1, 'new']]);
+    expect(out[1].effect).toContain('Adds this person');
+    expect(h.personRow).toHaveBeenLastCalledWith({ code: 'k-9', name: 'Budi' }, expect.objectContaining({ project_code: 'PRJ-2' }));
   });
   it('a person whose first row is refused is added by the next row', async () => {
     home.check.mockImplementation(async (rows: HomeProjectImportRow[]) => rows.map((r, i) => answer({ index: r.index, ...(i ? {} : { case: 'refused', reason: 'unknown_project' }) })));
@@ -202,6 +251,7 @@ describe('two starts of one person in one file', () => {
   });
   it('add the machine once', async () => {
     await machines().serverRows!.save([machine({ code: 'EX-9', homeProjectFrom: '2026-08-01' }), machine({ code: 'ex-9' }, 1)]);
-    expect(h.createAsset).toHaveBeenCalledTimes(1);
+    expect(h.machineRow).toHaveBeenCalledTimes(1);
+    expect(home.apply).toHaveBeenCalledTimes(2);
   });
 });
