@@ -125,7 +125,10 @@ test('the people named for the steps return, correct, check and approve a paymen
     await rina.goto(`/payment-requests/${id}`);
     await expect(rina.getByText('Lina returned this request to you')).toBeVisible({ timeout: 30_000 });
     await expect(rina.getByText(/The handover record has no stamp\./).first()).toBeVisible();
-    await rina.locator('input[type="file"]').first().setInputFiles({ name: 'handover-stamped.pdf', mimeType: 'application/pdf', buffer: PDF });
+    await rina.getByRole('button', { name: 'Actions for handover.pdf' }).first().click();
+    const chooser = rina.waitForEvent('filechooser');
+    await rina.getByRole('menuitem', { name: 'Replace', exact: true }).click();
+    await (await chooser).setFiles({ name: 'handover-stamped.pdf', mimeType: 'application/pdf', buffer: PDF });
     await expect(rina.getByText('handover-stamped.pdf').first()).toBeVisible({ timeout: 30_000 });
     await rina.getByRole('button', { name: 'Send again' }).first().click();
     await expect.poll(statusOf(s, id)).toBe('waiting');
@@ -200,8 +203,13 @@ test('an Executive approves a fast track request on a phone, and another Finance
       await expect(form.getByLabel(/Amount paid now/)).toHaveValue(/1[.,]090[.,]000/);
     });
     await expect.poll(paidAmounts(s), { timeout: 30_000 }).toEqual([1_090_000]);
-    // The withheld tax goes to the state, so nothing is left unpaid to the supplier.
+    // Mark as Paid names what the supplier receives. The withheld tax goes to the state, so nothing is left unpaid to the supplier.
     await budi.goto(`/procurement/${s.purchase}`);
+    await budi.getByRole('button', { name: 'Record payment', exact: true }).click();
+    const confirm = budi.getByRole('dialog');
+    await expect(confirm).toContainText('Record IDR 1,090,000 as paid?', { timeout: 30_000 });
+    await confirm.getByRole('button', { name: 'Mark as Paid', exact: true }).click();
+    await expect(budi.getByTestId('procurement-status-badge')).toHaveAttribute('data-status', 'Paid', { timeout: 30_000 });
     const money = budi.getByTestId('procurement-money-summary');
     await expect(money).toContainText('1,090,000', { timeout: 30_000 });
     await expect(money).not.toContainText('Unpaid');
@@ -222,7 +230,7 @@ test('an Admin names who checks the documents, and the waiting request moves to 
     await openFromApprovals(dodi); // nobody is named, so every Finance user holds the checks
 
     const admin = await as(browser, s.people.admin);
-    await admin.goto('/administration/setup-workflows#payment-request-steps');
+    await admin.goto('/administration/accounting#payment-request-steps');
     for (const [step, name] of [['documents', 'Lina'], ['tax', 'Lina']] as const) {
       const row = admin.getByTestId(`step-setting-${step}`);
       await row.getByRole('button', { name: /^Add a person, / }).click({ timeout: 30_000 });
@@ -240,9 +248,9 @@ test('an Admin names who checks the documents, and the waiting request moves to 
 
     // An Executive opens the page and changes nothing. Finance does not open it.
     const dewi = await as(browser, s.people.dewi);
-    await dewi.goto('/administration/setup-workflows#payment-request-steps');
+    await dewi.goto('/administration/accounting#payment-request-steps');
     await expect(dewi.getByRole('heading', { name: 'Steps and people' })).toBeVisible({ timeout: 30_000 });
-    await expect(dewi.getByText('Only an Admin can change this.').first()).toBeVisible();
+    await expect(dewi.getByRole('region', { name: 'Steps and people' }).getByText('Only an Admin can change this.')).toBeVisible();
     await expect(dewi.getByRole('button', { name: /^Add a person, / })).toHaveCount(0);
     await dodi.goto('/administration/setup-workflows');
     await expect(dodi.getByText("You don't have access.")).toBeVisible({ timeout: 30_000 });
