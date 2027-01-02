@@ -195,7 +195,8 @@ for (const viewport of VIEWPORTS) {
 
       const base = new URL(page.url()).pathname.replace(/\/$/, '');
       await page.goto(`${base}/procurement`);
-      await expect(page.getByRole('button', { name: 'Row actions' }).last()).toBeVisible();
+      // A full page load fetches every code file again; on a busy machine that alone passes the default 5 s.
+      await expect(page.getByRole('button', { name: 'Row actions' }).last()).toBeVisible({ timeout: 20_000 });
       await waitForFonts(page);
 
       const lastActions = page.getByRole('button', { name: 'Row actions' }).last();
