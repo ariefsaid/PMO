@@ -3,7 +3,7 @@
 --   4 the left-out list of a reader without the pay right      5 days after today
 -- Every name and amount is made up.
 -- MUTATION NOTES (break the tagged line; the named assertion must go red; restore):
---   mut:dp_fuel_direct ...... 'FUEL-1 ...', 'FUEL-2 ...'          mut:dp_bill_live ........ 'BILL-1 ...'
+--   mut:dp_fuel_direct ...... 'FUEL-1 ...', 'FUEL-2 ...'          mut:dp_bill_live ........ 'BILL-1 ...' (the docstatus and the erp_cancelled_at part; a voided bill always has erp_cancelled_at)
 --   mut:dpr_left_rate ....... 'LEFT-3 ...'                        mut:dpr_left_reason ..... 'LEFT-1 ...'
 --   mut:dpr_today ........... 'DAY-1 ...' to 'DAY-7 ...'          mut:dpr_day_today ....... 'DAY-8 ...'
 begin;

@@ -21,10 +21,10 @@ begin
   v_open := array(
     select w.id from public.people w
      where w.org_id = p_org and w.kind = 'own' and coalesce(w.profile_id, w.id) in (
-       select h.person from public.dp_people_homes(p_org, v_workers, p_from, p_to) h where h.home_project_id is null
+       select h.person from public.dp_people_homes(p_org, v_workers, p_from, p_to) h where h.home_project_id is null            -- mut:dpl_open
        union all
        select coalesce(u.profile_id, u.id) from public.people u where u.org_id = p_org and u.kind = 'own'
-          and u.id not in (select s.worker_id from public.dp_person_rate_segments(p_org, v_workers, p_from, p_to) s)));
+          and u.id not in (select s.worker_id from public.dp_person_rate_segments(p_org, v_workers, p_from, p_to) s)));         -- mut:dpl_unrated
   return query
   with judged as (
     select d.person, coalesce(sum(cardinality(d.projects)), 0)::integer as records, bool_or(d.home_project_id is not null) as homed, bool_or(d.basis is not null) as rated,
