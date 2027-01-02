@@ -1,5 +1,5 @@
 -- 3352: one function adds the valid bills of a purchase. The room of a payment request and the ceiling of a payment both ask it.
--- Mutations in 3352: each of mut:sum_voided, mut:sum_cancelled, mut:sum_amended and mut:sum_linked -> 'the sum of every kind of bill'.
+-- Mutations in 3352: each of mut:sum_cancelled, mut:sum_amended and mut:sum_linked -> 'the sum of every kind of bill'.
 begin;
 create extension if not exists pgtap;
 select plan(12);
@@ -19,7 +19,7 @@ insert into procurements (id, org_id, code, title, requested_by_id, status, tota
 select pg_temp.i(k), pg_temp.i('0a'), 'B-' || k, t, pg_temp.i('a5'), 'Vendor Invoiced', 500, ap, 'PR-' || k, 'IDR' from (values
   ('d1', 'Every kind of bill', 400), ('d2', 'No bill', 400), ('d3', 'Only a voided bill', 400), ('d4', 'Above', 50), ('d5', 'No approved amount', null), ('d6', 'Other currency', 400)) x(k, t, ap);
 insert into procurement_invoices (id, org_id, procurement_id, reference_number, status, invoice_date, amount, currency, tax_treatment, tax_amount, vi_number, erp_docstatus, erp_cancelled_at, erp_amended_from, voided_at, void_reason, voided_by)
-select pg_temp.i(k), pg_temp.i('0a'), pg_temp.i(p), 'INV-' || k, 'Received', '2026-01-01', a, c, tt, t, vi, ds, case when ca then now() end, am,
+select pg_temp.i(k), pg_temp.i('0a'), pg_temp.i(p), 'INV-' || k, 'Received', '2026-01-01', a, c, tt, t, vi, ds, case when ca or vo then now() end, am,
        case when vo then now() end, case when vo then 'Wrong bill' end, case when vo then pg_temp.i('a4') end from (values
   ('e1', 'd1', 111, 'IDR', 'inclusive', 11, null,   null, false, null,   false), ('e2', 'd1', 50,  'IDR', 'exclusive', 5, null,   1,    false, null,   false),
   ('e3', 'd1', 7,   'IDR', 'inclusive', 0,  null,   2,    false, null,   false), ('e4', 'd1', 9,   'IDR', 'inclusive', 0, null,   1,    true,  null,   false),
@@ -38,10 +38,10 @@ begin
   perform pg_temp.act(u);
   return trim_scale(payment_request_live_bill_net(pg_temp.i(p))) || ' / ' || coalesce((select concat_ws(' ', trim_scale(billed_net), ok, reason) from procurement_payment_within_ceiling(pg_temp.i(p))), 'no answer');
 end $$;
--- Live: 100 + 50 + 20 + 100 + 6 = 276. The ceiling also counts the voided bill of 4.
-select is(pg_temp.both('a4', 'd1'), '276 / 280 t', 'the sum of every kind of bill: only the ceiling counts a voided bill');
+-- 100 + 50 + 20 + 100 + 6 = 276. Out: the cancelled bills, the replaced one, the voided one, the cancelled linked one and the linked order.
+select is(pg_temp.both('a4', 'd1'), '276 / 276 t', 'the sum of every kind of bill');
 select is(pg_temp.both('a4', 'd2'), '0 / 500 f vendor bill exceeds approved amount', 'without a bill the ceiling takes the value of the purchase, and the sum is zero');
-select is(pg_temp.both('a4', 'd3'), '0 / 60 t', 'a purchase with only a voided bill');
+select is(pg_temp.both('a4', 'd3'), '0 / 500 f vendor bill exceeds approved amount', 'a voided bill counts as no bill');
 select is(pg_temp.both('a4', 'd4'), '60 / 60 f vendor bill exceeds approved amount', 'a bill above the approved amount');
 select is(pg_temp.both('a4', 'd5'), '60 / 60 f approved amount is missing', 'a purchase without an approved amount');
 select is(pg_temp.both('a4', 'd6'), '60 / f bill currency differs from procurement currency', 'a bill in another currency');

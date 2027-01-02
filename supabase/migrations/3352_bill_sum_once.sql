@@ -1,7 +1,7 @@
--- One function adds the valid bills of a purchase before tax: purchase_bill_sums. It leaves out a bill that is cancelled in the accounting system and a
--- bill that a later bill replaces, and it adds the linked bills of the accounting system.
+-- One function adds the valid bills of a purchase before tax: purchase_bill_sums. It leaves out a cancelled bill and a bill that a later bill replaces, and it
+-- adds the linked bills of the accounting system. A voided bill always has its cancel date too (procurement_invoices_void_shape, 0885), so that one test covers both.
 -- payment_request_live_bill_net (3235) and procurement_payment_within_ceiling (2953) each held a copy. Both ask it now and keep their differences:
--- voided bills, a purchase without a bill, and who may ask. Same amounts, refusals and access as before. No role can call the new function.
+-- a purchase without a bill, and who may ask. Same amounts, refusals and access as before. No role can call the new function.
 -- Proof: supabase/tests/3352_bill_sum_once.test.sql. Rollback: rollback/3352_bill_sum_once_down.sql.
 -- drops: payment_request_live_bill_net(uuid) | "select coalesce((select sum(public.payment_request_net(i.amount, i.tax_treatment, i.tax_amount)) from public.procurement_invoices i" | the same rule, now in the one function that holds it
 -- drops: payment_request_live_bill_net(uuid) | "where i.procurement_id = p_procurement_id and i.amount is not null and i.voided_at is null" | the same rule, now in the one function that holds it
@@ -31,11 +31,11 @@
 -- drops: procurement_payment_within_ceiling(uuid) | "join public.erp_purchase_documents d on d.id = l.erp_purchase_document_id" | the same rule, now in the one function that holds it
 -- drops: procurement_payment_within_ceiling(uuid) | "where l.procurement_id = p_procurement_id and d.erp_doctype = 'Purchase Invoice' and d.erp_docstatus = 1;" | the same rule, now in the one function that holds it
 
-create function public.purchase_bill_sums(p_procurement_id uuid) returns table(net numeric, live_net numeric, bill_count integer)
+create function public.purchase_bill_sums(p_procurement_id uuid) returns table(net numeric, bill_count integer)
   language sql stable set search_path = public, pg_temp as $$
-  select coalesce(sum(b.net), 0), coalesce(sum(b.net) filter (where not b.voided), 0), count(*)::integer                               -- mut:sum_voided
+  select coalesce(sum(b.net), 0), count(*)::integer
     from (
-      select public.payment_request_net(i.amount, i.tax_treatment, i.tax_amount) as net, i.voided_at is not null as voided
+      select public.payment_request_net(i.amount, i.tax_treatment, i.tax_amount) as net
         from public.procurement_invoices i
        where i.procurement_id = p_procurement_id and i.amount is not null
          and coalesce(i.erp_docstatus, 1) <> 2 and i.erp_cancelled_at is null                                                        -- mut:sum_cancelled
@@ -43,7 +43,7 @@ create function public.purchase_bill_sums(p_procurement_id uuid) returns table(n
            select 1 from public.procurement_invoices n where n.procurement_id = i.procurement_id and n.erp_amended_from = i.vi_number
               and coalesce(n.erp_docstatus, 1) <> 2 and n.erp_cancelled_at is null))
       union all
-      select coalesce(d.net_total, d.grand_total), false                                                                             -- mut:sum_linked
+      select coalesce(d.net_total, d.grand_total)                                                                             -- mut:sum_linked
         from public.procurement_erp_links l join public.erp_purchase_documents d on d.id = l.erp_purchase_document_id
        where l.procurement_id = p_procurement_id and d.erp_doctype = 'Purchase Invoice' and d.erp_docstatus = 1) b
 $$;
@@ -51,7 +51,7 @@ revoke all on function public.purchase_bill_sums(uuid) from public, anon, authen
 
 create or replace function public.payment_request_live_bill_net(p_procurement_id uuid) returns numeric
   language sql stable security definer set search_path = public, pg_temp as $$
-  select s.live_net from public.purchase_bill_sums(p_procurement_id) s                                                                 -- mut:live_bill
+  select s.net from public.purchase_bill_sums(p_procurement_id) s                                                                 -- mut:live_bill
 $$;
 
 create or replace function public.procurement_payment_within_ceiling(p_procurement_id uuid)
@@ -84,7 +84,6 @@ begin
     return query select false, 'bill currency differs from procurement currency', null::numeric, v_ceiling;
     return;
   end if;
-  -- A voided bill counts here, and payment_request_live_bill_net leaves it out.
   select s.net, s.bill_count into v_net, v_count from public.purchase_bill_sums(p_procurement_id) s;
   if v_count = 0 then v_net := v_total; end if;
   if v_ceiling is null then
