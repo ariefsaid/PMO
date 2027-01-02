@@ -2,6 +2,8 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { render, screen, within, fireEvent, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import React from 'react';
+import { MemoryRouter } from 'react-router';
+import { QueryClientTestProvider } from '@/test/QueryClientTestProvider';
 import { ToastProvider } from '@/src/components/blocks/Toast';
 import { formatCurrency } from '@/src/lib/format';
 
@@ -10,7 +12,13 @@ const h = vi.hoisted(() => ({
   updateLine: { mutateAsync: vi.fn(), isPending: false },
   removeLine: { mutateAsync: vi.fn(), isPending: false },
 }));
-vi.mock('@/src/hooks/useExpenseClaims', () => ({ useExpenseClaimMutations: () => h }));
+vi.mock('@/src/hooks/useExpenseClaims', () => ({
+  useExpenseClaimMutations: () => h,
+  useClaimPurchases: () => ({ isPending: false, data: new Map([['p1', { id: 'p1', number: 'PO-1', title: 'Cable' }]]) }),
+}));
+vi.mock('@/src/auth/useFeature', () => ({ useFeature: () => true }));
+vi.mock('@/src/auth/useAuth', () => ({ useAuth: () => ({ currentUser: { id: 'u1', org_id: 'o' } }) }));
+vi.mock('@/src/lib/repositories/expenseClaims', () => ({ claimPurchaseReads: { search: async () => ({ rows: [{ id: 'p2', number: 'PO-2', title: 'Paint' }], hasMore: false }) } }));
 
 import { ExpenseLinesCard } from './ExpenseLinesCard';
 
@@ -164,5 +172,47 @@ describe('floor: expense line controls', () => {
     await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull());
     expect(screen.getByText('Taxi')).toBeInTheDocument();
     expect(h.removeLine.mutateAsync).not.toHaveBeenCalled();
+  });
+});
+
+describe('the purchase of a line (3280)', () => {
+  const LINKED = { ...LINE, procurement_id: 'p1' };
+  const renderClaim = (line: unknown, projectId: string | null = 'proj-1', editable = true) => render(
+    <QueryClientTestProvider><MemoryRouter><ToastProvider>
+      <ExpenseLinesCard claimId="c1" projectId={projectId} lines={[line] as never} isPending={false} isError={false} onRetry={vi.fn()} currency="IDR" editable={editable} />
+    </ToastProvider></MemoryRouter></QueryClientTestProvider>);
+  const openEdit = async () => {
+    await userEvent.click(screen.getByRole('button', { name: 'Line actions: Taxi' }));
+    await userEvent.click(await screen.findByRole('menuitem', { name: 'Edit' }));
+    return screen.findByRole('dialog');
+  };
+
+  it('shows the purchase as a link under the description', () => {
+    renderClaim(LINKED, 'proj-1', false);
+    expect(screen.getByRole('link', { name: 'Purchase: PO-1 · Cable' })).toHaveAttribute('href', '/procurement/p1');
+  });
+  it('an edit that leaves the purchase alone does not write it', async () => {
+    renderClaim(LINKED);
+    const dialog = await openEdit();
+    await userEvent.type(within(dialog).getByLabelText(/Description/), ' home');
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Save line' }));
+    expect(h.updateLine.mutateAsync).toHaveBeenCalledWith({ id: 'l1', input: { expenseDate: '2026-10-01', expenseType: 'Travel', description: 'Taxi home', amount: 150000 } });
+  });
+  it('an edit names another purchase, and another one takes it away', async () => {
+    renderClaim(LINKED);
+    let dialog = await openEdit();
+    await userEvent.click(within(dialog).getByRole('combobox', { name: /Purchase/ }));
+    await userEvent.click(await screen.findByRole('option', { name: /PO-2 · Paint/ }));
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Save line' }));
+    expect(h.updateLine.mutateAsync.mock.calls[0][0].input).toMatchObject({ procurementId: 'p2' });
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    dialog = await openEdit();
+    await userEvent.click(within(dialog).getByRole('button', { name: /clear/i }));
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Save line' }));
+    expect(h.updateLine.mutateAsync.mock.calls[1][0].input).toMatchObject({ procurementId: null });
+  });
+  it('a claim without a project offers no purchase', async () => {
+    renderClaim(LINE, null);
+    expect(within(await openEdit()).queryByRole('combobox', { name: /Purchase/ })).toBeNull();
   });
 });

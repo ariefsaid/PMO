@@ -117,5 +117,17 @@
   },
   "kind": {
     "advance": "Uang muka karyawan"
+  },
+  "purchase": {
+    "label": "Pembelian",
+    "help": "Sebutkan pembelian yang dibayar oleh rincian ini. Biayanya lalu dihitung satu kali dalam laba harian.",
+    "none": "Tanpa pembelian",
+    "noun": "pembelian",
+    "nounPlural": "pembelian",
+    "search": "Cari menurut nomor atau judul",
+    "more": "Tampilkan pembelian lainnya",
+    "otherProject": "Pembelian ini milik proyek lain. Pilih pembelian dari proyek ini, atau hapus.",
+    "named": "Pembelian yang tidak dapat Anda buka",
+    "shown": "Pembelian: {{purchase}}"
   }
 }
