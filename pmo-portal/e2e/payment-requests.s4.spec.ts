@@ -69,10 +69,13 @@ async function savedRows(page: Page, button: Locator): Promise<string[][]> {
   const sheet = book.worksheets[0];
   return Array.from({ length: sheet.rowCount }, (_, at) => Array.from({ length: sheet.columnCount }, (_cell, column) => sheet.getRow(at + 1).getCell(column + 1).text));
 }
-/** Clicks a button of the "Export & import" menu, and opens the menu first when it is closed. */
-async function openFrom(menu: Locator, button: Locator) {
-  if (await menu.getAttribute('aria-expanded') !== 'true') await menu.click();
-  await button.click();
+/** Clicks an action of the list header. A narrow header keeps these actions in its "Export & import" panel, so this opens the panel when it must. */
+async function fromHeader(page: Page, name: string) {
+  const action = page.getByRole('button', { name, exact: true });
+  const panel = page.getByRole('button', { name: 'Export & import', exact: true });
+  await expect(action.or(panel).first()).toBeVisible({ timeout: 20_000 });
+  if (!await action.isVisible()) await panel.click();
+  await action.click();
 }
 const column = (rows: string[][], header: string) => rows.slice(1).map((cells) => cells[rows[0].indexOf(header)]);
 const figure = (dialog: Locator, label: string) => dialog.getByText(label, { exact: true }).locator('xpath=following-sibling::*[1]');
@@ -100,12 +103,10 @@ test('JOB-PR-S4 Finance imports references, exports the period with them and rea
   try {
     await requestAndDirectPurchase(own);
     await own.person.signIn(page);
-    await page.goto('/finance/payables');
+    await page.goto('/payment-requests');
 
     // Two good rows and one number that does not exist. The preview saves nothing.
-    const files = page.getByRole('button', { name: 'Export & import' });
-    await files.click();
-    await page.getByRole('button', { name: 'Import references' }).click();
+    await fromHeader(page, 'Import references');
     const wizard = page.getByRole('dialog', { name: WIZARD });
     await wizard.getByLabel(/choose an \.xlsx file/i).setInputFiles(await fileOf([
       ['Request number', 'Accounting reference', 'Kind'], ['PP-0001', 'ACC-1', ''], ['PP-0001', 'ACC-2', 'bill'], ['PP-9999', 'ACC-3', ''],
@@ -117,7 +118,7 @@ test('JOB-PR-S4 Finance imports references, exports the period with them and rea
     await expect(wizard).toHaveCount(0);
 
     // Every request, bill and payment of this month is in the file, with the reference where one is stored.
-    await openFrom(files, page.getByRole('button', { name: 'Export a period' }));
+    await fromHeader(page, 'Export a period');
     const dialog = page.getByRole('dialog', { name: 'Export a period' });
     await expect(figure(dialog, 'Rows')).toHaveText('5', { timeout: 30_000 });
     await expect(figure(dialog, 'Requests')).toHaveText('1');
@@ -134,7 +135,7 @@ test('JOB-PR-S4 Finance imports references, exports the period with them and rea
     ]);
 
     // One payment of this month came from a request and one did not.
-    await openFrom(files, page.getByRole('button', { name: 'More payment request actions' }));
+    await fromHeader(page, 'More payment request actions');
     await page.getByRole('menuitem', { name: 'Monthly counts' }).click();
     const counts = page.getByRole('table', { name: 'Monthly counts' });
     await expect(counts.getByRole('row').nth(1)).toContainText('50%', { timeout: 20_000 });

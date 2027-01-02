@@ -2,7 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { useInfiniteQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router';
-import { EllipsisIcon, Loader2Icon } from 'lucide-react';
+import { ChartColumnIcon, ClockIcon, EllipsisIcon, Loader2Icon } from 'lucide-react';
 import { usePermission } from '@/src/auth/usePermission';
 import { Button } from '@/src/components/blocks/ActionButton';
 import { MonthField } from '@/src/components/blocks/fields/MonthField';
@@ -145,7 +145,7 @@ function ExportDialog({ onClose }: { onClose: () => void }) {
   );
 }
 
-/** The export of payments for a period (`exportRows`), and the menu with the monthly counts. Host: `pages/finance/PayablesPage.tsx`. */
+/** The export of payments for a period (`exportRows`), and the menu with the monthly counts. Host: the header of `PaymentRequestList`. */
 export const ExportPeriod: React.FC = () => {
   const { t } = useTranslation('paymentRequestsImport');
   const may = usePermission();
@@ -154,8 +154,8 @@ export const ExportPeriod: React.FC = () => {
   const on = useOrgSwitch('paymentRequests').data === true;
   if (!on) return null;
   const menu = [
-    ...(may('view', 'paymentList') ? [{ label: t('paymentRequestsImport:counts.title', 'Monthly counts'), onClick: () => setOpen('counts') }] : []),
-    ...(may('manage', 'paymentRequest') ? [{ label: t('paymentRequestsImport:history.menu', 'Import history'), onClick: () => void navigate('/administration/setup-workflows#payment-history') }] : []),
+    ...(may('view', 'paymentList') ? [{ icon: <ChartColumnIcon />, label: t('paymentRequestsImport:counts.title', 'Monthly counts'), onClick: () => setOpen('counts') }] : []),
+    ...(may('manage', 'paymentRequest') ? [{ icon: <ClockIcon />, label: t('paymentRequestsImport:history.menu', 'Import history'), onClick: () => void navigate('/administration/setup-workflows#payment-history') }] : []),
   ];
   return (
     <>
@@ -163,9 +163,9 @@ export const ExportPeriod: React.FC = () => {
       {may('pay', 'paymentList') && <Button variant="outline" onClick={() => setOpen('export')}>{t('paymentRequestsImport:export.title', 'Export a period')}</Button>}
       {menu.length > 0 && (
         <DropdownMenu>
-          <DropdownMenuTrigger render={<IconButton variant="ghost" size="icon" className="touch-target" aria-label={t('paymentRequestsImport:menu', 'More payment request actions')} />}><EllipsisIcon /></DropdownMenuTrigger>
+          <DropdownMenuTrigger render={<IconButton variant="outline" size="icon" className="touch-target" aria-label={t('paymentRequestsImport:menu', 'More payment request actions')} />}><EllipsisIcon /></DropdownMenuTrigger>
           <DropdownMenuContent align="end" className="w-auto min-w-40">
-            {menu.map((item) => <DropdownMenuItem key={item.label} onClick={item.onClick}>{item.label}</DropdownMenuItem>)}
+            {menu.map((item) => <DropdownMenuItem key={item.label} onClick={item.onClick}>{item.icon}{item.label}</DropdownMenuItem>)}
           </DropdownMenuContent>
         </DropdownMenu>
       )}

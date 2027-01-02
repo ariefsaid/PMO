@@ -14,7 +14,7 @@ function ReferenceWizard({ onClose }: { onClose: () => void }) {
   return <ImportWizard descriptor={descriptor} onClose={onClose} />;
 }
 
-/** The import of accounting references. Host: `pages/finance/PayablesPage.tsx`. */
+/** The import of accounting references. Host: the header of `PaymentRequestList`. */
 export const ReferenceImport: React.FC = () => {
   const { t } = useTranslation('paymentRequestsImport');
   const [open, setOpen] = useState(false);
