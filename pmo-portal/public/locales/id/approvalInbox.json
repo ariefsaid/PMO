@@ -176,6 +176,8 @@
       "stock_writeoff": "dokumen stok",
       "attendance_decision": "laporan lapangan",
       "order_receiving": "penerimaan",
+      "payment_request": "permintaan pembayaran",
+      "payment_list": "daftar pembayaran",
       "imprest": "kas lapangan"
     }
   },

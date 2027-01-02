@@ -1,0 +1,25 @@
+-- Rollback of 3231: its functions go. Roll back the later migrations of the epic first.
+drop function public.payment_request_project_holders(uuid);
+drop function public.payment_request_mint_number(uuid);
+drop function public.payment_request_subcontract_capture_required(uuid);
+drop function public.payment_request_channels_shown(uuid);
+drop function public.payment_request_may_cancel(uuid, uuid);
+drop function public.payment_request_duplicate_active(uuid);
+drop function public.payment_request_assert_no_duplicate_invoice(uuid, uuid, text, text, uuid, text, uuid);
+drop function public.payment_request_settings_read();
+drop function public.payment_request_context(uuid, uuid, text, numeric);
+drop function public.payment_request_detail(uuid);
+drop function public.payment_requests_list(jsonb, jsonb, integer);
+drop function public.payment_request_cancel(uuid, text);
+drop function public.payment_request_send(uuid);
+drop function public.payment_request_detach_from_document(uuid, uuid);
+drop function public.payment_request_attach(uuid, text, text, bigint, text, uuid[], uuid);
+drop function public.payment_request_save_draft(jsonb, uuid, uuid);
+drop function public.payment_required_document_archive(uuid);
+drop function public.payment_required_document_save(text, text, numeric, text, boolean, integer, uuid);
+drop function public.set_payment_request_settings(boolean, text, integer, bigint, boolean, boolean, boolean, boolean);
+drop function public.payment_request_purchase_state_refusal(uuid, public.procurement_status, uuid);
+drop function public.payment_request_duplicate_blocks(text, text, text, boolean);
+drop function public.payment_request_person_may_hold(uuid);
+drop function public.payment_request_require_on();
+drop function public.payment_request_off_reason(uuid);

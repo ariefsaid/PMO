@@ -99,6 +99,8 @@ import { RecordHistory } from '@/src/components/history/RecordHistory';
 import { ProcurementOverview } from './procurement/ProcurementOverview';
 import { PanelCard } from '@/src/components/blocks/PanelCard';
 import { handleInlineRowKeys } from '@/src/components/blocks/form/inlineRow';
+import { RequestPaymentAction } from './payment-requests/slots/RequestPaymentAction';
+import { TaxChooser } from './payment-requests/slots/TaxChooser';
 import { RecordCaptureForm, type CreateRecordInput, type RecordKind } from './procurement/RecordCaptureForm';
 import { DecisionSupportPanel } from '@/src/components/procurement/DecisionSupportPanel';
 import { PANEL_VISIBLE_STATUSES } from '@/src/lib/procurement/computeBudgetSignal';
@@ -1025,6 +1027,7 @@ const ProcurementDetails: React.FC = () => {
   // actions, the supplier risk note, the follow-up task action, and what the accounting system has not settled.
   // A flat band between the facts and the tabs, with no border or corners of its own (the record header picture).
   const stageRow = <div data-testid="procurement-stage-row" className="px-4 pb-3"><StageTrackerWithReceived procurement={p} linkedDocuments={linkedDocs} isEngineer={isEngineer} mayReadQuantities={!isEngineer || mayOrderByRole} /></div>;
+  const onlyBillId = p.invoices?.length === 1 ? p.invoices[0].id : null;
   const procurementBand = (
     <div data-testid="procurement-band" className="mb-4 flex flex-col gap-4 empty:hidden">
       {decidesHere && decisionAside && (
@@ -1039,6 +1042,7 @@ const ProcurementDetails: React.FC = () => {
         </div>
       )}
       <OdooCaseStatus procurementId={p.id} />
+      <RequestPaymentAction procurementId={p.id} projectId={p.project_id} status={p.status} placement="record" />
     </div>
   );
 
@@ -1242,6 +1246,7 @@ const ProcurementDetails: React.FC = () => {
       </div>
 
       {captureKind && <RecordSection className="mt-[var(--space-section)]" data-testid="procurement-record-capture" title={recordKindLabels[captureKind]} actions={<Button variant="outline" size="sm" onClick={() => guardCaptureLeave(closeCapture)}>{t('procurementRecord:close', 'Close')}</Button>}>
+        {captureKind === 'payment' && <TaxChooser procurementId={p.id} invoiceId={onlyBillId} />}
         <RecordCaptureForm
           kind={captureKind}
           onCreate={createCapturedRecord}
@@ -1363,7 +1368,9 @@ const ProcurementDetails: React.FC = () => {
         }
         description={
           pendingConfirm?.kind === 'transition'
-            ? pendingConfirm.description
+            ? pendingConfirm.to === 'Paid'
+              ? <>{pendingConfirm.description}<TaxChooser procurementId={p.id} invoiceId={onlyBillId} /></>
+              : pendingConfirm.description
             : pendingConfirm?.kind === 'createGR'
               ? t(
                   'procurementDetail.confirm.grBody',

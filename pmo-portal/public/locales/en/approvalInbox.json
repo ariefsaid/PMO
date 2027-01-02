@@ -176,6 +176,8 @@
       "stock_writeoff": "stock document",
       "attendance_decision": "site report",
       "order_receiving": "receiving",
+      "payment_request": "payment request",
+      "payment_list": "payment list",
       "imprest": "site cash"
     }
   },

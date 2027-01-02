@@ -1,0 +1,77 @@
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { describe, expect, it } from 'vitest';
+import refusalsEn from '@/public/locales/en/refusals.json';
+import refusalsId from '@/public/locales/id/refusals.json';
+import wordsEn from '@/public/locales/en/paymentRequests.json';
+import wordsId from '@/public/locales/id/paymentRequests.json';
+import {
+  CLIENT_FUNCTIONS, DEFAULT_NEXT_NUMBER, DEFAULT_NUMBER_WIDTH, DOC_KINDS, LIST_DECISIONS, LIST_EVENT_KINDS, LIST_SOURCE_KINDS, LIST_STATUSES, NAMED_STEPS,
+  PURCHASE_GATES, READER_REASONS, REFERENCE_ENTITIES, REFUSAL_CODES, REQUEST_EVENT_KINDS, REQUEST_HANDLINGS, REQUEST_STATUSES, REQUEST_STEPS,
+  SERVICE_FUNCTIONS, STEP_STATUSES, WITHHELD_TAX_TYPES,
+} from './contract';
+
+const MIGRATIONS = path.join(fileURLToPath(new URL('../../..', import.meta.url)), '../supabase/migrations');
+const read = (...numbers: string[]) => fs.readdirSync(MIGRATIONS).filter((file) => numbers.some((n) => file.startsWith(`${n}_`))).map((file) => fs.readFileSync(path.join(MIGRATIONS, file), 'utf8')).join('\n');
+const tables = read('3230', '3238', '3248', '3256', '3261');
+const stubs = read('3231', '3239', '3249', '3257', '3262', '3267');
+const granted = (role: string) => [...stubs.matchAll(new RegExp(`^grant execute on function public\\.(\\w+)\\([^)]*\\) to ${role};`, 'gm'))].map((m) => m[1]).sort();
+/** The values of each `check (<column> in (…))` of one table. */
+const checkOf = (table: string, column: string): string[] => {
+  const body = tables.split(`create table public.${table} (`)[1].split('\n);')[0];
+  const list = new RegExp(`\\b${column} in \\(([^)]*)\\)`).exec(body);
+  return [...list![1].matchAll(/'(\w+)'/g)].map((m) => m[1]);
+};
+const sorted = (values: readonly string[]) => [...values].sort();
+
+describe('the payment request contract agrees with the database', () => {
+  it('names every function that a signed-in person may call, and no other', () => {
+    const named = Object.values(CLIENT_FUNCTIONS).flatMap((group) => Object.values(group));
+    expect(named.length).toBeGreaterThan(40);
+    expect(sorted(named)).toEqual(granted('authenticated'));
+  });
+
+  it('names every function of the service role, and no other', () => {
+    expect(sorted(Object.values(SERVICE_FUNCTIONS))).toEqual(granted('service_role'));
+  });
+
+  it.each([
+    ['payment_requests', 'status', REQUEST_STATUSES], ['payment_requests', 'doc_kind', DOC_KINDS], ['payment_requests', 'handling', REQUEST_HANDLINGS],
+    ['payment_required_documents', 'kind', DOC_KINDS], ['payment_request_steps', 'step', REQUEST_STEPS], ['payment_request_steps', 'status', STEP_STATUSES],
+    ['payment_request_steps', 'tax_type', WITHHELD_TAX_TYPES], ['payment_request_readers', 'reason', READER_REASONS], ['payment_request_step_people', 'step', NAMED_STEPS],
+    ['payment_lists', 'status', LIST_STATUSES], ['payment_list_lines', 'source_kind', LIST_SOURCE_KINDS], ['payment_list_lines', 'decision', LIST_DECISIONS],
+    ['accounting_references', 'entity_type', REFERENCE_ENTITIES],
+  ] as const)('the values of %s.%s are the values of its check', (table, column, values) => {
+    expect([...values]).toEqual(checkOf(table, column));
+  });
+
+  it('the settings of an organisation with no row are the column defaults', () => {
+    expect(tables).toContain(`number_width          integer not null default ${DEFAULT_NUMBER_WIDTH} `);
+    expect(tables).toContain(`next_number           bigint not null default ${DEFAULT_NEXT_NUMBER} `);
+  });
+
+  it('names every refusal code that the database functions state, and no other', () => {
+    expect(sorted(REFUSAL_CODES)).toEqual(sorted([...new Set([...stubs.matchAll(/\bPR_[A-Z]+(?:_[A-Z]+)*\b/g)].map((m) => m[0]))]));
+  });
+
+  it('names every purchase gate that the purchase state rule answers', () => {
+    expect(sorted(PURCHASE_GATES)).toEqual(sorted([...new Set([...stubs.matchAll(/'PR_GATE: (\w+)'/g)].map((m) => m[1]))]));
+  });
+});
+
+describe('the payment request words, in English and Indonesian', () => {
+  it.each([['en', refusalsEn], ['id', refusalsId]] as const)('every refusal code has a sentence in %s', (_language, catalogue) => {
+    expect(REFUSAL_CODES.filter((code) => !(catalogue as Record<string, string>)[code])).toEqual([]);
+  });
+
+  it.each([['en', wordsEn], ['id', wordsId]] as const)('every value a screen shows has its word in %s', (_language, words) => {
+    const expected = {
+      gate: PURCHASE_GATES, status: REQUEST_STATUSES, handling: REQUEST_HANDLINGS, docKind: DOC_KINDS, step: REQUEST_STEPS, stepStatus: STEP_STATUSES,
+      event: REQUEST_EVENT_KINDS, listStatus: LIST_STATUSES, listEvent: LIST_EVENT_KINDS, taxType: WITHHELD_TAX_TYPES,
+    };
+    for (const [group, values] of Object.entries(expected)) {
+      expect(Object.keys((words as unknown as Record<string, Record<string, string>>)[group]).sort(), group).toEqual(sorted(values));
+    }
+  });
+});

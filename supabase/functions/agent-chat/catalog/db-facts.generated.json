@@ -69,6 +69,133 @@
     },
     {
       "schema": "public",
+      "name": "accounting_reference_events",
+      "kind": "r",
+      "description": null,
+      "primaryKey": [
+        "id"
+      ],
+      "columns": [
+        {
+          "name": "id",
+          "udt_name": "uuid",
+          "ordinal": 1,
+          "description": null,
+          "select": false
+        },
+        {
+          "name": "org_id",
+          "udt_name": "uuid",
+          "ordinal": 2,
+          "description": null,
+          "select": false
+        },
+        {
+          "name": "entity_type",
+          "udt_name": "text",
+          "ordinal": 3,
+          "description": null,
+          "select": false
+        },
+        {
+          "name": "entity_id",
+          "udt_name": "uuid",
+          "ordinal": 4,
+          "description": null,
+          "select": false
+        },
+        {
+          "name": "old_reference",
+          "udt_name": "text",
+          "ordinal": 5,
+          "description": null,
+          "select": false
+        },
+        {
+          "name": "new_reference",
+          "udt_name": "text",
+          "ordinal": 6,
+          "description": null,
+          "select": false
+        },
+        {
+          "name": "actor_id",
+          "udt_name": "uuid",
+          "ordinal": 7,
+          "description": null,
+          "select": false
+        },
+        {
+          "name": "at",
+          "udt_name": "timestamptz",
+          "ordinal": 8,
+          "description": null,
+          "select": false
+        }
+      ]
+    },
+    {
+      "schema": "public",
+      "name": "accounting_references",
+      "kind": "r",
+      "description": null,
+      "primaryKey": [
+        "id"
+      ],
+      "columns": [
+        {
+          "name": "id",
+          "udt_name": "uuid",
+          "ordinal": 1,
+          "description": null,
+          "select": false
+        },
+        {
+          "name": "org_id",
+          "udt_name": "uuid",
+          "ordinal": 2,
+          "description": null,
+          "select": false
+        },
+        {
+          "name": "entity_type",
+          "udt_name": "text",
+          "ordinal": 3,
+          "description": null,
+          "select": false
+        },
+        {
+          "name": "entity_id",
+          "udt_name": "uuid",
+          "ordinal": 4,
+          "description": null,
+          "select": false
+        },
+        {
+          "name": "reference",
+          "udt_name": "text",
+          "ordinal": 5,
+          "description": null,
+          "select": false
+        },
+        {
+          "name": "set_by",
+          "udt_name": "uuid",
+          "ordinal": 6,
+          "description": null,
+          "select": false
+        },
+        {
+          "name": "set_at",
+          "udt_name": "timestamptz",
+          "ordinal": 7,
+          "description": null,
+          "select": false
+        }
+      ]
+    },
+    {
+      "schema": "public",
       "name": "agent_attachments",
       "kind": "r",
       "description": null,
@@ -21990,6 +22117,13 @@
           "ordinal": 75,
           "description": "When true a checker sees the rates and revenue of the reports they check (REQ-27). Default false. Written only through set_daily_report_steps.",
           "select": true
+        },
+        {
+          "name": "payment_requests_enabled",
+          "udt_name": "bool",
+          "ordinal": 76,
+          "description": null,
+          "select": true
         }
       ]
     },
@@ -22916,6 +23050,1501 @@
           "ordinal": 15,
           "description": null,
           "select": true
+        }
+      ]
+    },
+    {
+      "schema": "public",
+      "name": "payment_list_events",
+      "kind": "r",
+      "description": null,
+      "primaryKey": [
+        "id"
+      ],
+      "columns": [
+        {
+          "name": "id",
+          "udt_name": "uuid",
+          "ordinal": 1,
+          "description": null,
+          "select": false
+        },
+        {
+          "name": "org_id",
+          "udt_name": "uuid",
+          "ordinal": 2,
+          "description": null,
+          "select": false
+        },
+        {
+          "name": "list_id",
+          "udt_name": "uuid",
+          "ordinal": 3,
+          "description": null,
+          "select": false
+        },
+        {
+          "name": "line_id",
+          "udt_name": "uuid",
+          "ordinal": 4,
+          "description": null,
+          "select": false
+        },
+        {
+          "name": "kind",
+          "udt_name": "text",
+          "ordinal": 5,
+          "description": null,
+          "select": false
+        },
+        {
+          "name": "actor_id",
+          "udt_name": "uuid",
+          "ordinal": 6,
+          "description": null,
+          "select": false
+        },
+        {
+          "name": "at",
+          "udt_name": "timestamptz",
+          "ordinal": 7,
+          "description": null,
+          "select": false
+        },
+        {
+          "name": "comment",
+          "udt_name": "text",
+          "ordinal": 8,
+          "description": null,
+          "select": false
+        },
+        {
+          "name": "data",
+          "udt_name": "jsonb",
+          "ordinal": 9,
+          "description": null,
+          "select": false
+        }
+      ]
+    },
+    {
+      "schema": "public",
+      "name": "payment_list_lines",
+      "kind": "r",
+      "description": null,
+      "primaryKey": [
+        "id"
+      ],
+      "columns": [
+        {
+          "name": "id",
+          "udt_name": "uuid",
+          "ordinal": 1,
+          "description": null,
+          "select": false
+        },
+        {
+          "name": "org_id",
+          "udt_name": "uuid",
+          "ordinal": 2,
+          "description": null,
+          "select": false
+        },
+        {
+          "name": "list_id",
+          "udt_name": "uuid",
+          "ordinal": 3,
+          "description": null,
+          "select": false
+        },
+        {
+          "name": "source_kind",
+          "udt_name": "text",
+          "ordinal": 4,
+          "description": null,
+          "select": false
+        },
+        {
+          "name": "source_id",
+          "udt_name": "uuid",
+          "ordinal": 5,
+          "description": null,
+          "select": false
+        },
+        {
+          "name": "position",
+          "udt_name": "int4",
+          "ordinal": 6,
+          "description": null,
+          "select": false
+        },
+        {
+          "name": "planned_date",
+          "udt_name": "date",
+          "ordinal": 7,
+          "description": null,
+          "select": false
+        },
+        {
+          "name": "decision",
+          "udt_name": "text",
+          "ordinal": 8,
+          "description": null,
+          "select": false
+        },
+        {
+          "name": "comment",
+          "udt_name": "text",
+          "ordinal": 9,
+          "description": null,
+          "select": false
+        },
+        {
+          "name": "active",
+          "udt_name": "bool",
+          "ordinal": 10,
+          "description": null,
+          "select": false
+        },
+        {
+          "name": "paid_at",
+          "udt_name": "timestamptz",
+          "ordinal": 11,
+          "description": null,
+          "select": false
+        },
+        {
+          "name": "payment_id",
+          "udt_name": "uuid",
+          "ordinal": 12,
+          "description": null,
+          "select": false
+        },
+        {
+          "name": "reference",
+          "udt_name": "text",
+          "ordinal": 13,
+          "description": null,
+          "select": false
+        },
+        {
+          "name": "created_at",
+          "udt_name": "timestamptz",
+          "ordinal": 14,
+          "description": null,
+          "select": false
+        }
+      ]
+    },
+    {
+      "schema": "public",
+      "name": "payment_lists",
+      "kind": "r",
+      "description": null,
+      "primaryKey": [
+        "id"
+      ],
+      "columns": [
+        {
+          "name": "id",
+          "udt_name": "uuid",
+          "ordinal": 1,
+          "description": null,
+          "select": false
+        },
+        {
+          "name": "org_id",
+          "udt_name": "uuid",
+          "ordinal": 2,
+          "description": null,
+          "select": false
+        },
+        {
+          "name": "title",
+          "udt_name": "text",
+          "ordinal": 3,
+          "description": null,
+          "select": false
+        },
+        {
+          "name": "planned_date",
+          "udt_name": "date",
+          "ordinal": 4,
+          "description": null,
+          "select": false
+        },
+        {
+          "name": "status",
+          "udt_name": "text",
+          "ordinal": 5,
+          "description": null,
+          "select": false
+        },
+        {
+          "name": "created_by",
+          "udt_name": "uuid",
+          "ordinal": 6,
+          "description": null,
+          "select": false
+        },
+        {
+          "name": "decider_id",
+          "udt_name": "uuid",
+          "ordinal": 7,
+          "description": null,
+          "select": false
+        },
+        {
+          "name": "sender_id",
+          "udt_name": "uuid",
+          "ordinal": 8,
+          "description": null,
+          "select": false
+        },
+        {
+          "name": "sent_at",
+          "udt_name": "timestamptz",
+          "ordinal": 9,
+          "description": null,
+          "select": false
+        },
+        {
+          "name": "decided_at",
+          "udt_name": "timestamptz",
+          "ordinal": 10,
+          "description": null,
+          "select": false
+        },
+        {
+          "name": "created_at",
+          "udt_name": "timestamptz",
+          "ordinal": 11,
+          "description": null,
+          "select": false
+        },
+        {
+          "name": "updated_at",
+          "udt_name": "timestamptz",
+          "ordinal": 12,
+          "description": null,
+          "select": false
+        }
+      ]
+    },
+    {
+      "schema": "public",
+      "name": "payment_request_document_files",
+      "kind": "r",
+      "description": null,
+      "primaryKey": [
+        "id"
+      ],
+      "columns": [
+        {
+          "name": "id",
+          "udt_name": "uuid",
+          "ordinal": 1,
+          "description": null,
+          "select": false
+        },
+        {
+          "name": "org_id",
+          "udt_name": "uuid",
+          "ordinal": 2,
+          "description": null,
+          "select": false
+        },
+        {
+          "name": "document_id",
+          "udt_name": "uuid",
+          "ordinal": 3,
+          "description": null,
+          "select": false
+        },
+        {
+          "name": "file_id",
+          "udt_name": "uuid",
+          "ordinal": 4,
+          "description": null,
+          "select": false
+        },
+        {
+          "name": "linked_at",
+          "udt_name": "timestamptz",
+          "ordinal": 5,
+          "description": null,
+          "select": false
+        },
+        {
+          "name": "unlinked_at",
+          "udt_name": "timestamptz",
+          "ordinal": 6,
+          "description": null,
+          "select": false
+        }
+      ]
+    },
+    {
+      "schema": "public",
+      "name": "payment_request_documents",
+      "kind": "r",
+      "description": null,
+      "primaryKey": [
+        "id"
+      ],
+      "columns": [
+        {
+          "name": "id",
+          "udt_name": "uuid",
+          "ordinal": 1,
+          "description": null,
+          "select": false
+        },
+        {
+          "name": "org_id",
+          "udt_name": "uuid",
+          "ordinal": 2,
+          "description": null,
+          "select": false
+        },
+        {
+          "name": "request_id",
+          "udt_name": "uuid",
+          "ordinal": 3,
+          "description": null,
+          "select": false
+        },
+        {
+          "name": "required_document_id",
+          "udt_name": "uuid",
+          "ordinal": 4,
+          "description": null,
+          "select": false
+        },
+        {
+          "name": "name",
+          "udt_name": "text",
+          "ordinal": 5,
+          "description": null,
+          "select": false
+        },
+        {
+          "name": "note",
+          "udt_name": "text",
+          "ordinal": 6,
+          "description": null,
+          "select": false
+        },
+        {
+          "name": "tax_document",
+          "udt_name": "bool",
+          "ordinal": 7,
+          "description": null,
+          "select": false
+        },
+        {
+          "name": "sort",
+          "udt_name": "int4",
+          "ordinal": 8,
+          "description": null,
+          "select": false
+        }
+      ]
+    },
+    {
+      "schema": "public",
+      "name": "payment_request_erp_release",
+      "kind": "r",
+      "description": null,
+      "primaryKey": [
+        "kind"
+      ],
+      "columns": [
+        {
+          "name": "kind",
+          "udt_name": "text",
+          "ordinal": 1,
+          "description": null,
+          "select": false
+        },
+        {
+          "name": "ready",
+          "udt_name": "bool",
+          "ordinal": 2,
+          "description": null,
+          "select": false
+        },
+        {
+          "name": "proved_at",
+          "udt_name": "timestamptz",
+          "ordinal": 3,
+          "description": null,
+          "select": false
+        }
+      ]
+    },
+    {
+      "schema": "public",
+      "name": "payment_request_events",
+      "kind": "r",
+      "description": null,
+      "primaryKey": [
+        "id"
+      ],
+      "columns": [
+        {
+          "name": "id",
+          "udt_name": "uuid",
+          "ordinal": 1,
+          "description": null,
+          "select": false
+        },
+        {
+          "name": "org_id",
+          "udt_name": "uuid",
+          "ordinal": 2,
+          "description": null,
+          "select": false
+        },
+        {
+          "name": "request_id",
+          "udt_name": "uuid",
+          "ordinal": 3,
+          "description": null,
+          "select": false
+        },
+        {
+          "name": "kind",
+          "udt_name": "text",
+          "ordinal": 4,
+          "description": null,
+          "select": false
+        },
+        {
+          "name": "actor_id",
+          "udt_name": "uuid",
+          "ordinal": 5,
+          "description": null,
+          "select": false
+        },
+        {
+          "name": "at",
+          "udt_name": "timestamptz",
+          "ordinal": 6,
+          "description": null,
+          "select": false
+        },
+        {
+          "name": "comment",
+          "udt_name": "text",
+          "ordinal": 7,
+          "description": null,
+          "select": false
+        },
+        {
+          "name": "data",
+          "udt_name": "jsonb",
+          "ordinal": 8,
+          "description": null,
+          "select": false
+        }
+      ]
+    },
+    {
+      "schema": "public",
+      "name": "payment_request_files",
+      "kind": "r",
+      "description": null,
+      "primaryKey": [
+        "id"
+      ],
+      "columns": [
+        {
+          "name": "id",
+          "udt_name": "uuid",
+          "ordinal": 1,
+          "description": null,
+          "select": false
+        },
+        {
+          "name": "org_id",
+          "udt_name": "uuid",
+          "ordinal": 2,
+          "description": null,
+          "select": false
+        },
+        {
+          "name": "request_id",
+          "udt_name": "uuid",
+          "ordinal": 3,
+          "description": null,
+          "select": false
+        },
+        {
+          "name": "path",
+          "udt_name": "text",
+          "ordinal": 4,
+          "description": null,
+          "select": false
+        },
+        {
+          "name": "name",
+          "udt_name": "text",
+          "ordinal": 5,
+          "description": null,
+          "select": false
+        },
+        {
+          "name": "size",
+          "udt_name": "int8",
+          "ordinal": 6,
+          "description": null,
+          "select": false
+        },
+        {
+          "name": "mime",
+          "udt_name": "text",
+          "ordinal": 7,
+          "description": null,
+          "select": false
+        },
+        {
+          "name": "uploaded_by",
+          "udt_name": "uuid",
+          "ordinal": 8,
+          "description": null,
+          "select": false
+        },
+        {
+          "name": "uploaded_at",
+          "udt_name": "timestamptz",
+          "ordinal": 9,
+          "description": null,
+          "select": false
+        },
+        {
+          "name": "replaces_file_id",
+          "udt_name": "uuid",
+          "ordinal": 10,
+          "description": null,
+          "select": false
+        }
+      ]
+    },
+    {
+      "schema": "public",
+      "name": "payment_request_import_batches",
+      "kind": "r",
+      "description": null,
+      "primaryKey": [
+        "id"
+      ],
+      "columns": [
+        {
+          "name": "id",
+          "udt_name": "uuid",
+          "ordinal": 1,
+          "description": null,
+          "select": false
+        },
+        {
+          "name": "org_id",
+          "udt_name": "uuid",
+          "ordinal": 2,
+          "description": null,
+          "select": false
+        },
+        {
+          "name": "created_by",
+          "udt_name": "uuid",
+          "ordinal": 3,
+          "description": null,
+          "select": false
+        },
+        {
+          "name": "created_at",
+          "udt_name": "timestamptz",
+          "ordinal": 4,
+          "description": null,
+          "select": false
+        },
+        {
+          "name": "allowed_hosts",
+          "udt_name": "_text",
+          "ordinal": 5,
+          "description": null,
+          "select": false
+        }
+      ]
+    },
+    {
+      "schema": "public",
+      "name": "payment_request_import_links",
+      "kind": "r",
+      "description": null,
+      "primaryKey": [
+        "id"
+      ],
+      "columns": [
+        {
+          "name": "id",
+          "udt_name": "uuid",
+          "ordinal": 1,
+          "description": null,
+          "select": false
+        },
+        {
+          "name": "org_id",
+          "udt_name": "uuid",
+          "ordinal": 2,
+          "description": null,
+          "select": false
+        },
+        {
+          "name": "request_id",
+          "udt_name": "uuid",
+          "ordinal": 3,
+          "description": null,
+          "select": false
+        },
+        {
+          "name": "url",
+          "udt_name": "text",
+          "ordinal": 4,
+          "description": null,
+          "select": false
+        },
+        {
+          "name": "state",
+          "udt_name": "text",
+          "ordinal": 5,
+          "description": null,
+          "select": false
+        },
+        {
+          "name": "checked_at",
+          "udt_name": "timestamptz",
+          "ordinal": 6,
+          "description": null,
+          "select": false
+        },
+        {
+          "name": "reason",
+          "udt_name": "text",
+          "ordinal": 7,
+          "description": null,
+          "select": false
+        }
+      ]
+    },
+    {
+      "schema": "public",
+      "name": "payment_request_import_rows",
+      "kind": "r",
+      "description": null,
+      "primaryKey": [
+        "id"
+      ],
+      "columns": [
+        {
+          "name": "id",
+          "udt_name": "uuid",
+          "ordinal": 1,
+          "description": null,
+          "select": false
+        },
+        {
+          "name": "org_id",
+          "udt_name": "uuid",
+          "ordinal": 2,
+          "description": null,
+          "select": false
+        },
+        {
+          "name": "batch_id",
+          "udt_name": "uuid",
+          "ordinal": 3,
+          "description": null,
+          "select": false
+        },
+        {
+          "name": "n",
+          "udt_name": "int4",
+          "ordinal": 4,
+          "description": null,
+          "select": false
+        },
+        {
+          "name": "source_row_id",
+          "udt_name": "text",
+          "ordinal": 5,
+          "description": null,
+          "select": false
+        },
+        {
+          "name": "outcome",
+          "udt_name": "text",
+          "ordinal": 6,
+          "description": null,
+          "select": false
+        },
+        {
+          "name": "reason",
+          "udt_name": "text",
+          "ordinal": 7,
+          "description": null,
+          "select": false
+        },
+        {
+          "name": "request_id",
+          "udt_name": "uuid",
+          "ordinal": 8,
+          "description": null,
+          "select": false
+        },
+        {
+          "name": "project_code",
+          "udt_name": "text",
+          "ordinal": 9,
+          "description": null,
+          "select": false
+        },
+        {
+          "name": "currency",
+          "udt_name": "text",
+          "ordinal": 10,
+          "description": null,
+          "select": false
+        },
+        {
+          "name": "source_amount",
+          "udt_name": "numeric",
+          "ordinal": 11,
+          "description": null,
+          "select": false
+        }
+      ]
+    },
+    {
+      "schema": "public",
+      "name": "payment_request_match_lines",
+      "kind": "r",
+      "description": null,
+      "primaryKey": [
+        "request_id",
+        "item_id"
+      ],
+      "columns": [
+        {
+          "name": "org_id",
+          "udt_name": "uuid",
+          "ordinal": 1,
+          "description": null,
+          "select": false
+        },
+        {
+          "name": "request_id",
+          "udt_name": "uuid",
+          "ordinal": 2,
+          "description": null,
+          "select": false
+        },
+        {
+          "name": "item_id",
+          "udt_name": "uuid",
+          "ordinal": 3,
+          "description": null,
+          "select": false
+        },
+        {
+          "name": "quantity",
+          "udt_name": "numeric",
+          "ordinal": 4,
+          "description": null,
+          "select": false
+        },
+        {
+          "name": "rate",
+          "udt_name": "numeric",
+          "ordinal": 5,
+          "description": null,
+          "select": false
+        },
+        {
+          "name": "recorded_by",
+          "udt_name": "uuid",
+          "ordinal": 6,
+          "description": null,
+          "select": false
+        },
+        {
+          "name": "recorded_at",
+          "udt_name": "timestamptz",
+          "ordinal": 7,
+          "description": null,
+          "select": false
+        }
+      ]
+    },
+    {
+      "schema": "public",
+      "name": "payment_request_readers",
+      "kind": "r",
+      "description": null,
+      "primaryKey": [
+        "request_id",
+        "user_id",
+        "reason"
+      ],
+      "columns": [
+        {
+          "name": "org_id",
+          "udt_name": "uuid",
+          "ordinal": 1,
+          "description": null,
+          "select": false
+        },
+        {
+          "name": "request_id",
+          "udt_name": "uuid",
+          "ordinal": 2,
+          "description": null,
+          "select": false
+        },
+        {
+          "name": "user_id",
+          "udt_name": "uuid",
+          "ordinal": 3,
+          "description": null,
+          "select": false
+        },
+        {
+          "name": "reason",
+          "udt_name": "text",
+          "ordinal": 4,
+          "description": null,
+          "select": false
+        }
+      ]
+    },
+    {
+      "schema": "public",
+      "name": "payment_request_release",
+      "kind": "r",
+      "description": null,
+      "primaryKey": [
+        "id"
+      ],
+      "columns": [
+        {
+          "name": "id",
+          "udt_name": "bool",
+          "ordinal": 1,
+          "description": null,
+          "select": false
+        },
+        {
+          "name": "checks_ready",
+          "udt_name": "bool",
+          "ordinal": 2,
+          "description": null,
+          "select": false
+        }
+      ]
+    },
+    {
+      "schema": "public",
+      "name": "payment_request_settings",
+      "kind": "r",
+      "description": null,
+      "primaryKey": [
+        "org_id"
+      ],
+      "columns": [
+        {
+          "name": "org_id",
+          "udt_name": "uuid",
+          "ordinal": 1,
+          "description": null,
+          "select": false
+        },
+        {
+          "name": "fast_track_enabled",
+          "udt_name": "bool",
+          "ordinal": 2,
+          "description": null,
+          "select": false
+        },
+        {
+          "name": "skip_project_approval",
+          "udt_name": "bool",
+          "ordinal": 3,
+          "description": null,
+          "select": false
+        },
+        {
+          "name": "documents_check_on",
+          "udt_name": "bool",
+          "ordinal": 4,
+          "description": null,
+          "select": false
+        },
+        {
+          "name": "tax_check_on",
+          "udt_name": "bool",
+          "ordinal": 5,
+          "description": null,
+          "select": false
+        },
+        {
+          "name": "number_prefix",
+          "udt_name": "text",
+          "ordinal": 6,
+          "description": null,
+          "select": false
+        },
+        {
+          "name": "number_width",
+          "udt_name": "int4",
+          "ordinal": 7,
+          "description": null,
+          "select": false
+        },
+        {
+          "name": "next_number",
+          "udt_name": "int8",
+          "ordinal": 8,
+          "description": null,
+          "select": false
+        }
+      ]
+    },
+    {
+      "schema": "public",
+      "name": "payment_request_step_people",
+      "kind": "r",
+      "description": null,
+      "primaryKey": [
+        "org_id",
+        "step",
+        "user_id"
+      ],
+      "columns": [
+        {
+          "name": "org_id",
+          "udt_name": "uuid",
+          "ordinal": 1,
+          "description": null,
+          "select": false
+        },
+        {
+          "name": "step",
+          "udt_name": "text",
+          "ordinal": 2,
+          "description": null,
+          "select": false
+        },
+        {
+          "name": "user_id",
+          "udt_name": "uuid",
+          "ordinal": 3,
+          "description": null,
+          "select": false
+        }
+      ]
+    },
+    {
+      "schema": "public",
+      "name": "payment_request_steps",
+      "kind": "r",
+      "description": null,
+      "primaryKey": [
+        "id"
+      ],
+      "columns": [
+        {
+          "name": "id",
+          "udt_name": "uuid",
+          "ordinal": 1,
+          "description": null,
+          "select": false
+        },
+        {
+          "name": "org_id",
+          "udt_name": "uuid",
+          "ordinal": 2,
+          "description": null,
+          "select": false
+        },
+        {
+          "name": "request_id",
+          "udt_name": "uuid",
+          "ordinal": 3,
+          "description": null,
+          "select": false
+        },
+        {
+          "name": "round",
+          "udt_name": "int4",
+          "ordinal": 4,
+          "description": null,
+          "select": false
+        },
+        {
+          "name": "step",
+          "udt_name": "text",
+          "ordinal": 5,
+          "description": null,
+          "select": false
+        },
+        {
+          "name": "status",
+          "udt_name": "text",
+          "ordinal": 6,
+          "description": null,
+          "select": false
+        },
+        {
+          "name": "holder_ids",
+          "udt_name": "_uuid",
+          "ordinal": 7,
+          "description": null,
+          "select": false
+        },
+        {
+          "name": "opened_at",
+          "udt_name": "timestamptz",
+          "ordinal": 8,
+          "description": null,
+          "select": false
+        },
+        {
+          "name": "decided_by",
+          "udt_name": "uuid",
+          "ordinal": 9,
+          "description": null,
+          "select": false
+        },
+        {
+          "name": "decided_at",
+          "udt_name": "timestamptz",
+          "ordinal": 10,
+          "description": null,
+          "select": false
+        },
+        {
+          "name": "comment",
+          "udt_name": "text",
+          "ordinal": 11,
+          "description": null,
+          "select": false
+        },
+        {
+          "name": "facts_hash",
+          "udt_name": "text",
+          "ordinal": 12,
+          "description": null,
+          "select": false
+        },
+        {
+          "name": "tax_type",
+          "udt_name": "text",
+          "ordinal": 13,
+          "description": null,
+          "select": false
+        },
+        {
+          "name": "tax_amount",
+          "udt_name": "numeric",
+          "ordinal": 14,
+          "description": null,
+          "select": false
+        }
+      ]
+    },
+    {
+      "schema": "public",
+      "name": "payment_requests",
+      "kind": "r",
+      "description": null,
+      "primaryKey": [
+        "id"
+      ],
+      "columns": [
+        {
+          "name": "id",
+          "udt_name": "uuid",
+          "ordinal": 1,
+          "description": null,
+          "select": false
+        },
+        {
+          "name": "org_id",
+          "udt_name": "uuid",
+          "ordinal": 2,
+          "description": null,
+          "select": false
+        },
+        {
+          "name": "number",
+          "udt_name": "text",
+          "ordinal": 3,
+          "description": null,
+          "select": false
+        },
+        {
+          "name": "status",
+          "udt_name": "text",
+          "ordinal": 4,
+          "description": null,
+          "select": false
+        },
+        {
+          "name": "origin",
+          "udt_name": "text",
+          "ordinal": 5,
+          "description": null,
+          "select": false
+        },
+        {
+          "name": "requester_id",
+          "udt_name": "uuid",
+          "ordinal": 6,
+          "description": null,
+          "select": false
+        },
+        {
+          "name": "project_id",
+          "udt_name": "uuid",
+          "ordinal": 7,
+          "description": null,
+          "select": false
+        },
+        {
+          "name": "procurement_id",
+          "udt_name": "uuid",
+          "ordinal": 8,
+          "description": null,
+          "select": false
+        },
+        {
+          "name": "purchase_made_by_request",
+          "udt_name": "bool",
+          "ordinal": 9,
+          "description": null,
+          "select": false
+        },
+        {
+          "name": "supplier_id",
+          "udt_name": "uuid",
+          "ordinal": 10,
+          "description": null,
+          "select": false
+        },
+        {
+          "name": "new_supplier_name",
+          "udt_name": "text",
+          "ordinal": 11,
+          "description": null,
+          "select": false
+        },
+        {
+          "name": "doc_kind",
+          "udt_name": "text",
+          "ordinal": 12,
+          "description": null,
+          "select": false
+        },
+        {
+          "name": "invoice_number",
+          "udt_name": "text",
+          "ordinal": 13,
+          "description": null,
+          "select": false
+        },
+        {
+          "name": "no_number_kind",
+          "udt_name": "text",
+          "ordinal": 14,
+          "description": null,
+          "select": false
+        },
+        {
+          "name": "invoice_date",
+          "udt_name": "date",
+          "ordinal": 15,
+          "description": null,
+          "select": false
+        },
+        {
+          "name": "amount",
+          "udt_name": "numeric",
+          "ordinal": 16,
+          "description": null,
+          "select": false
+        },
+        {
+          "name": "tax_treatment",
+          "udt_name": "text",
+          "ordinal": 17,
+          "description": null,
+          "select": false
+        },
+        {
+          "name": "tax_amount",
+          "udt_name": "numeric",
+          "ordinal": 18,
+          "description": null,
+          "select": false
+        },
+        {
+          "name": "currency",
+          "udt_name": "text",
+          "ordinal": 19,
+          "description": null,
+          "select": false
+        },
+        {
+          "name": "budget_category",
+          "udt_name": "budget_category",
+          "ordinal": 20,
+          "description": null,
+          "select": false
+        },
+        {
+          "name": "payment_channel_id",
+          "udt_name": "uuid",
+          "ordinal": 21,
+          "description": null,
+          "select": false
+        },
+        {
+          "name": "description",
+          "udt_name": "text",
+          "ordinal": 22,
+          "description": null,
+          "select": false
+        },
+        {
+          "name": "wanted_payment_date",
+          "udt_name": "date",
+          "ordinal": 23,
+          "description": null,
+          "select": false
+        },
+        {
+          "name": "handling",
+          "udt_name": "text",
+          "ordinal": 24,
+          "description": null,
+          "select": false
+        },
+        {
+          "name": "handling_reason",
+          "udt_name": "text",
+          "ordinal": 25,
+          "description": null,
+          "select": false
+        },
+        {
+          "name": "round",
+          "udt_name": "int4",
+          "ordinal": 26,
+          "description": null,
+          "select": false
+        },
+        {
+          "name": "bill_id",
+          "udt_name": "uuid",
+          "ordinal": 27,
+          "description": null,
+          "select": false
+        },
+        {
+          "name": "bill_state",
+          "udt_name": "text",
+          "ordinal": 28,
+          "description": null,
+          "select": false
+        },
+        {
+          "name": "fast_track_checker_id",
+          "udt_name": "uuid",
+          "ordinal": 29,
+          "description": null,
+          "select": false
+        },
+        {
+          "name": "finance_approver_id",
+          "udt_name": "uuid",
+          "ordinal": 30,
+          "description": null,
+          "select": false
+        },
+        {
+          "name": "tax_confirmed_at",
+          "udt_name": "timestamptz",
+          "ordinal": 31,
+          "description": null,
+          "select": false
+        },
+        {
+          "name": "client_request_id",
+          "udt_name": "uuid",
+          "ordinal": 32,
+          "description": null,
+          "select": false
+        },
+        {
+          "name": "sent_at",
+          "udt_name": "timestamptz",
+          "ordinal": 33,
+          "description": null,
+          "select": false
+        },
+        {
+          "name": "created_at",
+          "udt_name": "timestamptz",
+          "ordinal": 34,
+          "description": null,
+          "select": false
+        },
+        {
+          "name": "updated_at",
+          "udt_name": "timestamptz",
+          "ordinal": 35,
+          "description": null,
+          "select": false
+        },
+        {
+          "name": "import_key",
+          "udt_name": "text",
+          "ordinal": 36,
+          "description": null,
+          "select": false
+        },
+        {
+          "name": "import_batch_id",
+          "udt_name": "uuid",
+          "ordinal": 37,
+          "description": null,
+          "select": false
+        },
+        {
+          "name": "imported_at",
+          "udt_name": "timestamptz",
+          "ordinal": 38,
+          "description": null,
+          "select": false
+        },
+        {
+          "name": "imported_requester_name",
+          "udt_name": "text",
+          "ordinal": 39,
+          "description": null,
+          "select": false
+        },
+        {
+          "name": "imported_supplier_name",
+          "udt_name": "text",
+          "ordinal": 40,
+          "description": null,
+          "select": false
+        },
+        {
+          "name": "imported_status",
+          "udt_name": "text",
+          "ordinal": 41,
+          "description": null,
+          "select": false
+        },
+        {
+          "name": "imported_people",
+          "udt_name": "jsonb",
+          "ordinal": 42,
+          "description": null,
+          "select": false
+        }
+      ]
+    },
+    {
+      "schema": "public",
+      "name": "payment_required_documents",
+      "kind": "r",
+      "description": null,
+      "primaryKey": [
+        "id"
+      ],
+      "columns": [
+        {
+          "name": "id",
+          "udt_name": "uuid",
+          "ordinal": 1,
+          "description": null,
+          "select": false
+        },
+        {
+          "name": "org_id",
+          "udt_name": "uuid",
+          "ordinal": 2,
+          "description": null,
+          "select": false
+        },
+        {
+          "name": "kind",
+          "udt_name": "text",
+          "ordinal": 3,
+          "description": null,
+          "select": false
+        },
+        {
+          "name": "name",
+          "udt_name": "text",
+          "ordinal": 4,
+          "description": null,
+          "select": false
+        },
+        {
+          "name": "min_amount",
+          "udt_name": "numeric",
+          "ordinal": 5,
+          "description": null,
+          "select": false
+        },
+        {
+          "name": "note",
+          "udt_name": "text",
+          "ordinal": 6,
+          "description": null,
+          "select": false
+        },
+        {
+          "name": "tax_document",
+          "udt_name": "bool",
+          "ordinal": 7,
+          "description": null,
+          "select": false
+        },
+        {
+          "name": "sort",
+          "udt_name": "int4",
+          "ordinal": 8,
+          "description": null,
+          "select": false
+        },
+        {
+          "name": "archived_at",
+          "udt_name": "timestamptz",
+          "ordinal": 9,
+          "description": null,
+          "select": false
+        },
+        {
+          "name": "created_at",
+          "udt_name": "timestamptz",
+          "ordinal": 10,
+          "description": null,
+          "select": false
         }
       ]
     },
@@ -25095,6 +26724,13 @@
           "name": "certificate_id",
           "udt_name": "uuid",
           "ordinal": 43,
+          "description": null,
+          "select": true
+        },
+        {
+          "name": "payment_request_id",
+          "udt_name": "uuid",
+          "ordinal": 44,
           "description": null,
           "select": true
         }
@@ -41947,6 +43583,35 @@
     },
     {
       "schema": "public",
+      "name": "accounting_reference_import_preview",
+      "arguments": "p_rows jsonb",
+      "argumentNames": [
+        "p_rows"
+      ],
+      "execute": true
+    },
+    {
+      "schema": "public",
+      "name": "accounting_reference_import_save",
+      "arguments": "p_rows jsonb",
+      "argumentNames": [
+        "p_rows"
+      ],
+      "execute": true
+    },
+    {
+      "schema": "public",
+      "name": "accounting_reference_set",
+      "arguments": "p_entity_type text, p_entity_id uuid, p_reference text",
+      "argumentNames": [
+        "p_entity_type",
+        "p_entity_id",
+        "p_reference"
+      ],
+      "execute": true
+    },
+    {
+      "schema": "public",
       "name": "activate_budget_version",
       "arguments": "version_id uuid",
       "argumentNames": [
@@ -55348,6 +57013,16 @@
     },
     {
       "schema": "public",
+      "name": "operator_set_payment_request_erp_ready",
+      "arguments": "p_kind text, p_ready boolean",
+      "argumentNames": [
+        "p_kind",
+        "p_ready"
+      ],
+      "execute": false
+    },
+    {
+      "schema": "public",
       "name": "operator_set_plan_feature",
       "arguments": "p_plan_id text, p_key text, p_enabled boolean",
       "argumentNames": [
@@ -55815,6 +57490,597 @@
         "p_org"
       ],
       "execute": false
+    },
+    {
+      "schema": "public",
+      "name": "payment_export_rows",
+      "arguments": "p_from date, p_to date, p_cursor jsonb DEFAULT NULL::jsonb",
+      "argumentNames": [
+        "p_from",
+        "p_to",
+        "p_cursor"
+      ],
+      "execute": true
+    },
+    {
+      "schema": "public",
+      "name": "payment_list_add_from_purchases",
+      "arguments": "p_list_id uuid, p_purchase_ids uuid[]",
+      "argumentNames": [
+        "p_list_id",
+        "p_purchase_ids"
+      ],
+      "execute": true
+    },
+    {
+      "schema": "public",
+      "name": "payment_list_add_items",
+      "arguments": "p_list_id uuid, p_items jsonb",
+      "argumentNames": [
+        "p_list_id",
+        "p_items"
+      ],
+      "execute": true
+    },
+    {
+      "schema": "public",
+      "name": "payment_list_candidates",
+      "arguments": "p_list_id uuid, p_search text DEFAULT NULL::text, p_cursor jsonb DEFAULT NULL::jsonb",
+      "argumentNames": [
+        "p_list_id",
+        "p_search",
+        "p_cursor"
+      ],
+      "execute": true
+    },
+    {
+      "schema": "public",
+      "name": "payment_list_create",
+      "arguments": "p_title text, p_planned_date date DEFAULT NULL::date",
+      "argumentNames": [
+        "p_title",
+        "p_planned_date"
+      ],
+      "execute": true
+    },
+    {
+      "schema": "public",
+      "name": "payment_list_decide",
+      "arguments": "p_line_id uuid, p_decision text, p_comment text DEFAULT NULL::text",
+      "argumentNames": [
+        "p_line_id",
+        "p_decision",
+        "p_comment"
+      ],
+      "execute": true
+    },
+    {
+      "schema": "public",
+      "name": "payment_list_detail",
+      "arguments": "p_list_id uuid",
+      "argumentNames": [
+        "p_list_id"
+      ],
+      "execute": true
+    },
+    {
+      "schema": "public",
+      "name": "payment_list_index",
+      "arguments": "p_cursor jsonb DEFAULT NULL::jsonb, p_limit integer DEFAULT 200",
+      "argumentNames": [
+        "p_cursor",
+        "p_limit"
+      ],
+      "execute": true
+    },
+    {
+      "schema": "public",
+      "name": "payment_list_mark_rest_pay",
+      "arguments": "p_list_id uuid",
+      "argumentNames": [
+        "p_list_id"
+      ],
+      "execute": true
+    },
+    {
+      "schema": "public",
+      "name": "payment_list_move",
+      "arguments": "p_line_id uuid, p_position integer",
+      "argumentNames": [
+        "p_line_id",
+        "p_position"
+      ],
+      "execute": true
+    },
+    {
+      "schema": "public",
+      "name": "payment_list_recall",
+      "arguments": "p_list_id uuid",
+      "argumentNames": [
+        "p_list_id"
+      ],
+      "execute": true
+    },
+    {
+      "schema": "public",
+      "name": "payment_list_record_payment",
+      "arguments": "p_line_id uuid, p_date date, p_reference text, p_amount numeric",
+      "argumentNames": [
+        "p_line_id",
+        "p_date",
+        "p_reference",
+        "p_amount"
+      ],
+      "execute": true
+    },
+    {
+      "schema": "public",
+      "name": "payment_list_remove",
+      "arguments": "p_line_id uuid",
+      "argumentNames": [
+        "p_line_id"
+      ],
+      "execute": true
+    },
+    {
+      "schema": "public",
+      "name": "payment_list_send",
+      "arguments": "p_list_id uuid, p_decider_id uuid",
+      "argumentNames": [
+        "p_list_id",
+        "p_decider_id"
+      ],
+      "execute": true
+    },
+    {
+      "schema": "public",
+      "name": "payment_list_set_date",
+      "arguments": "p_line_id uuid, p_planned_date date",
+      "argumentNames": [
+        "p_line_id",
+        "p_planned_date"
+      ],
+      "execute": true
+    },
+    {
+      "schema": "public",
+      "name": "payment_request_assert_no_duplicate_invoice",
+      "arguments": "p_org uuid, p_supplier_id uuid, p_new_supplier_name text, p_invoice_number text, p_procurement_id uuid, p_route text, p_except_request_id uuid DEFAULT NULL::uuid",
+      "argumentNames": [
+        "p_org",
+        "p_supplier_id",
+        "p_new_supplier_name",
+        "p_invoice_number",
+        "p_procurement_id",
+        "p_route",
+        "p_except_request_id"
+      ],
+      "execute": false
+    },
+    {
+      "schema": "public",
+      "name": "payment_request_attach",
+      "arguments": "p_request_id uuid, p_path text, p_name text, p_size bigint, p_mime text, p_document_ids uuid[] DEFAULT '{}'::uuid[], p_replaces_file_id uuid DEFAULT NULL::uuid",
+      "argumentNames": [
+        "p_request_id",
+        "p_path",
+        "p_name",
+        "p_size",
+        "p_mime",
+        "p_document_ids",
+        "p_replaces_file_id"
+      ],
+      "execute": true
+    },
+    {
+      "schema": "public",
+      "name": "payment_request_bill_files",
+      "arguments": "p_procurement_id uuid",
+      "argumentNames": [
+        "p_procurement_id"
+      ],
+      "execute": true
+    },
+    {
+      "schema": "public",
+      "name": "payment_request_bill_open_amount",
+      "arguments": "p_invoice_id uuid",
+      "argumentNames": [
+        "p_invoice_id"
+      ],
+      "execute": false
+    },
+    {
+      "schema": "public",
+      "name": "payment_request_cancel",
+      "arguments": "p_request_id uuid, p_reason text DEFAULT NULL::text",
+      "argumentNames": [
+        "p_request_id",
+        "p_reason"
+      ],
+      "execute": true
+    },
+    {
+      "schema": "public",
+      "name": "payment_request_channels_shown",
+      "arguments": "p_org uuid",
+      "argumentNames": [
+        "p_org"
+      ],
+      "execute": false
+    },
+    {
+      "schema": "public",
+      "name": "payment_request_context",
+      "arguments": "p_procurement_id uuid DEFAULT NULL::uuid, p_project_id uuid DEFAULT NULL::uuid, p_doc_kind text DEFAULT NULL::text, p_amount numeric DEFAULT NULL::numeric",
+      "argumentNames": [
+        "p_procurement_id",
+        "p_project_id",
+        "p_doc_kind",
+        "p_amount"
+      ],
+      "execute": true
+    },
+    {
+      "schema": "public",
+      "name": "payment_request_decide",
+      "arguments": "p_step_id uuid, p_decision text, p_comment text DEFAULT NULL::text, p_tax_type text DEFAULT NULL::text, p_tax_amount numeric DEFAULT NULL::numeric",
+      "argumentNames": [
+        "p_step_id",
+        "p_decision",
+        "p_comment",
+        "p_tax_type",
+        "p_tax_amount"
+      ],
+      "execute": true
+    },
+    {
+      "schema": "public",
+      "name": "payment_request_detach_from_document",
+      "arguments": "p_document_id uuid, p_file_id uuid",
+      "argumentNames": [
+        "p_document_id",
+        "p_file_id"
+      ],
+      "execute": true
+    },
+    {
+      "schema": "public",
+      "name": "payment_request_detail",
+      "arguments": "p_request_id uuid",
+      "argumentNames": [
+        "p_request_id"
+      ],
+      "execute": true
+    },
+    {
+      "schema": "public",
+      "name": "payment_request_duplicate_active",
+      "arguments": "p_org uuid",
+      "argumentNames": [
+        "p_org"
+      ],
+      "execute": false
+    },
+    {
+      "schema": "public",
+      "name": "payment_request_duplicate_blocks",
+      "arguments": "p_match_kind text, p_match_state text, p_route text, p_same_purchase boolean",
+      "argumentNames": [
+        "p_match_kind",
+        "p_match_state",
+        "p_route",
+        "p_same_purchase"
+      ],
+      "execute": false
+    },
+    {
+      "schema": "public",
+      "name": "payment_request_erp_bill_facts",
+      "arguments": "p_request_id uuid",
+      "argumentNames": [
+        "p_request_id"
+      ],
+      "execute": true
+    },
+    {
+      "schema": "public",
+      "name": "payment_request_fast_track_bills",
+      "arguments": "",
+      "argumentNames": null,
+      "execute": true
+    },
+    {
+      "schema": "public",
+      "name": "payment_request_import_preview",
+      "arguments": "p_rows jsonb",
+      "argumentNames": [
+        "p_rows"
+      ],
+      "execute": true
+    },
+    {
+      "schema": "public",
+      "name": "payment_request_import_result",
+      "arguments": "p_batch_id uuid",
+      "argumentNames": [
+        "p_batch_id"
+      ],
+      "execute": true
+    },
+    {
+      "schema": "public",
+      "name": "payment_request_import_save",
+      "arguments": "p_rows jsonb, p_batch_id uuid DEFAULT NULL::uuid, p_allowed_hosts text[] DEFAULT '{}'::text[]",
+      "argumentNames": [
+        "p_rows",
+        "p_batch_id",
+        "p_allowed_hosts"
+      ],
+      "execute": true
+    },
+    {
+      "schema": "public",
+      "name": "payment_request_kr_counts",
+      "arguments": "p_month date",
+      "argumentNames": [
+        "p_month"
+      ],
+      "execute": true
+    },
+    {
+      "schema": "public",
+      "name": "payment_request_link_erp_bill",
+      "arguments": "p_request_id uuid, p_invoice_id uuid",
+      "argumentNames": [
+        "p_request_id",
+        "p_invoice_id"
+      ],
+      "execute": false
+    },
+    {
+      "schema": "public",
+      "name": "payment_request_link_order",
+      "arguments": "p_request_id uuid, p_procurement_id uuid",
+      "argumentNames": [
+        "p_request_id",
+        "p_procurement_id"
+      ],
+      "execute": true
+    },
+    {
+      "schema": "public",
+      "name": "payment_request_make_bill",
+      "arguments": "p_request_id uuid",
+      "argumentNames": [
+        "p_request_id"
+      ],
+      "execute": false
+    },
+    {
+      "schema": "public",
+      "name": "payment_request_may_cancel",
+      "arguments": "p_request_id uuid, p_user uuid",
+      "argumentNames": [
+        "p_request_id",
+        "p_user"
+      ],
+      "execute": false
+    },
+    {
+      "schema": "public",
+      "name": "payment_request_mint_number",
+      "arguments": "p_org uuid",
+      "argumentNames": [
+        "p_org"
+      ],
+      "execute": false
+    },
+    {
+      "schema": "public",
+      "name": "payment_request_move_route",
+      "arguments": "p_request_id uuid, p_handling text, p_reason text",
+      "argumentNames": [
+        "p_request_id",
+        "p_handling",
+        "p_reason"
+      ],
+      "execute": true
+    },
+    {
+      "schema": "public",
+      "name": "payment_request_off_reason",
+      "arguments": "p_org uuid",
+      "argumentNames": [
+        "p_org"
+      ],
+      "execute": false
+    },
+    {
+      "schema": "public",
+      "name": "payment_request_payer_refusal",
+      "arguments": "p_procurement_id uuid, p_invoice_id uuid, p_actor uuid",
+      "argumentNames": [
+        "p_procurement_id",
+        "p_invoice_id",
+        "p_actor"
+      ],
+      "execute": false
+    },
+    {
+      "schema": "public",
+      "name": "payment_request_person_may_hold",
+      "arguments": "p_user uuid",
+      "argumentNames": [
+        "p_user"
+      ],
+      "execute": false
+    },
+    {
+      "schema": "public",
+      "name": "payment_request_project_holders",
+      "arguments": "p_request_id uuid",
+      "argumentNames": [
+        "p_request_id"
+      ],
+      "execute": false
+    },
+    {
+      "schema": "public",
+      "name": "payment_request_purchase_state_refusal",
+      "arguments": "p_procurement_id uuid, p_step procurement_status, p_org uuid",
+      "argumentNames": [
+        "p_procurement_id",
+        "p_step",
+        "p_org"
+      ],
+      "execute": false
+    },
+    {
+      "schema": "public",
+      "name": "payment_request_received_value",
+      "arguments": "p_procurement_id uuid",
+      "argumentNames": [
+        "p_procurement_id"
+      ],
+      "execute": false
+    },
+    {
+      "schema": "public",
+      "name": "payment_request_record_match_lines",
+      "arguments": "p_request_id uuid, p_lines jsonb, p_expected jsonb DEFAULT NULL::jsonb",
+      "argumentNames": [
+        "p_request_id",
+        "p_lines",
+        "p_expected"
+      ],
+      "execute": true
+    },
+    {
+      "schema": "public",
+      "name": "payment_request_refresh_holders",
+      "arguments": "",
+      "argumentNames": null,
+      "execute": true
+    },
+    {
+      "schema": "public",
+      "name": "payment_request_require_on",
+      "arguments": "",
+      "argumentNames": null,
+      "execute": false
+    },
+    {
+      "schema": "public",
+      "name": "payment_request_save_draft",
+      "arguments": "p_fields jsonb, p_request_id uuid DEFAULT NULL::uuid, p_client_request_id uuid DEFAULT NULL::uuid",
+      "argumentNames": [
+        "p_fields",
+        "p_request_id",
+        "p_client_request_id"
+      ],
+      "execute": true
+    },
+    {
+      "schema": "public",
+      "name": "payment_request_send",
+      "arguments": "p_request_id uuid",
+      "argumentNames": [
+        "p_request_id"
+      ],
+      "execute": true
+    },
+    {
+      "schema": "public",
+      "name": "payment_request_set_first_payment_tax",
+      "arguments": "p_invoice_id uuid, p_withheld_type text DEFAULT NULL::text, p_withheld_amount numeric DEFAULT 0",
+      "argumentNames": [
+        "p_invoice_id",
+        "p_withheld_type",
+        "p_withheld_amount"
+      ],
+      "execute": true
+    },
+    {
+      "schema": "public",
+      "name": "payment_request_settings_read",
+      "arguments": "",
+      "argumentNames": null,
+      "execute": true
+    },
+    {
+      "schema": "public",
+      "name": "payment_request_step_facts",
+      "arguments": "p_request_id uuid, p_step text",
+      "argumentNames": [
+        "p_request_id",
+        "p_step"
+      ],
+      "execute": false
+    },
+    {
+      "schema": "public",
+      "name": "payment_request_step_people_save",
+      "arguments": "p_step text, p_user_ids uuid[], p_expected_user_ids uuid[] DEFAULT NULL::uuid[]",
+      "argumentNames": [
+        "p_step",
+        "p_user_ids",
+        "p_expected_user_ids"
+      ],
+      "execute": true
+    },
+    {
+      "schema": "public",
+      "name": "payment_request_subcontract_capture_required",
+      "arguments": "p_procurement_id uuid",
+      "argumentNames": [
+        "p_procurement_id"
+      ],
+      "execute": false
+    },
+    {
+      "schema": "public",
+      "name": "payment_request_take_over",
+      "arguments": "p_request_id uuid",
+      "argumentNames": [
+        "p_request_id"
+      ],
+      "execute": true
+    },
+    {
+      "schema": "public",
+      "name": "payment_requests_list",
+      "arguments": "p_filter jsonb DEFAULT '{}'::jsonb, p_cursor jsonb DEFAULT NULL::jsonb, p_limit integer DEFAULT 200",
+      "argumentNames": [
+        "p_filter",
+        "p_cursor",
+        "p_limit"
+      ],
+      "execute": true
+    },
+    {
+      "schema": "public",
+      "name": "payment_required_document_archive",
+      "arguments": "p_id uuid",
+      "argumentNames": [
+        "p_id"
+      ],
+      "execute": true
+    },
+    {
+      "schema": "public",
+      "name": "payment_required_document_save",
+      "arguments": "p_kind text, p_name text, p_min_amount numeric DEFAULT NULL::numeric, p_note text DEFAULT ''::text, p_tax_document boolean DEFAULT false, p_sort integer DEFAULT 0, p_id uuid DEFAULT NULL::uuid",
+      "argumentNames": [
+        "p_kind",
+        "p_name",
+        "p_min_amount",
+        "p_note",
+        "p_tax_document",
+        "p_sort",
+        "p_id"
+      ],
+      "execute": true
     },
     {
       "schema": "public",
@@ -61128,6 +63394,22 @@
       "arguments": "p_enabled boolean",
       "argumentNames": [
         "p_enabled"
+      ],
+      "execute": true
+    },
+    {
+      "schema": "public",
+      "name": "set_payment_request_settings",
+      "arguments": "p_enabled boolean DEFAULT NULL::boolean, p_number_prefix text DEFAULT NULL::text, p_number_width integer DEFAULT NULL::integer, p_next_number bigint DEFAULT NULL::bigint, p_skip_project_approval boolean DEFAULT NULL::boolean, p_documents_check_on boolean DEFAULT NULL::boolean, p_tax_check_on boolean DEFAULT NULL::boolean, p_fast_track_enabled boolean DEFAULT NULL::boolean",
+      "argumentNames": [
+        "p_enabled",
+        "p_number_prefix",
+        "p_number_width",
+        "p_next_number",
+        "p_skip_project_approval",
+        "p_documents_check_on",
+        "p_tax_check_on",
+        "p_fast_track_enabled"
       ],
       "execute": true
     },

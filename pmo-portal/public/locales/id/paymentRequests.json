@@ -1,0 +1,145 @@
+{
+  "setting": {
+    "name": "Permintaan pembayaran",
+    "summary": "Memungkinkan anggota meminta Keuangan membayar tagihan pemasok, lalu memasukkan tagihan yang disetujui ke daftar pembayaran."
+  },
+  "term": {
+    "request": "Permintaan pembayaran",
+    "requests": "Permintaan pembayaran",
+    "number": "Nomor permintaan",
+    "requester": "Pemohon",
+    "supplier": "Pemasok",
+    "project": "Proyek",
+    "overhead": "Biaya umum",
+    "description": "Keterangan",
+    "amount": "Jumlah",
+    "amountBeforeTax": "Jumlah sebelum pajak",
+    "taxAmount": "Jumlah pajak",
+    "invoiceNumber": "Nomor tagihan",
+    "invoiceDate": "Tanggal tagihan",
+    "category": "Kategori biaya",
+    "channel": "Saluran pembayaran",
+    "wantedDate": "Tanggal pembayaran yang diinginkan",
+    "reason": "Alasan",
+    "documents": "Dokumen",
+    "history": "Riwayat",
+    "list": "Daftar pembayaran",
+    "lists": "Daftar pembayaran",
+    "plannedDate": "Rencana tanggal pembayaran",
+    "bankReference": "Referensi bank",
+    "accountingReference": "Referensi akuntansi"
+  },
+  "status": {
+    "draft": "Draf",
+    "waiting": "Menunggu persetujuan",
+    "returned": "Dikembalikan",
+    "approved": "Disetujui",
+    "rejected": "Ditolak",
+    "cancelled": "Dibatalkan",
+    "imported": "Diimpor"
+  },
+  "handling": {
+    "normal": "Normal",
+    "urgent": "Mendesak",
+    "fast_track": "Jalur cepat"
+  },
+  "docKind": {
+    "goods": "Barang",
+    "service": "Jasa",
+    "rental": "Sewa"
+  },
+  "step": {
+    "project": "Persetujuan proyek",
+    "documents": "Pemeriksaan dokumen",
+    "tax": "Pemeriksaan pajak",
+    "finance": "Persetujuan Keuangan",
+    "fast_track": "Pemeriksaan jalur cepat"
+  },
+  "stepStatus": {
+    "waiting": "Menunggu",
+    "done": "Selesai",
+    "skipped": "Dilewati",
+    "returned": "Dikembalikan",
+    "cancelled": "Dibatalkan",
+    "not_used": "Tidak dipakai"
+  },
+  "taxType": {
+    "pph23": "PPh 23",
+    "pph4_2": "PPh 4(2)"
+  },
+  "gate": {
+    "purchase_closed": "Pembelian sudah ditutup atau dibatalkan.",
+    "awaiting_approval": "Pembelian masih menunggu persetujuan.",
+    "gate_approval_before_order": "Pembelian harus disetujui terlebih dahulu.",
+    "gate_request_before_order": "Pembelian harus memiliki permintaan pembelian terlebih dahulu.",
+    "gate_receipt_before_invoice": "Pembelian harus memiliki penerimaan terlebih dahulu.",
+    "gate_approval_before_payment": "Pembelian harus disetujui sebelum dibayar."
+  },
+  "event": {
+    "created": "Dibuat",
+    "sent": "Dikirim untuk persetujuan",
+    "sent_again": "Dikirim kembali",
+    "file_added": "Berkas ditambahkan",
+    "file_replaced": "Berkas diganti",
+    "file_unlinked": "Berkas dilepas dari dokumen",
+    "match_lines_recorded": "Item dicatat",
+    "step_approved": "Langkah disetujui",
+    "step_returned": "Dikembalikan dengan komentar",
+    "step_skipped": "Langkah dilewati",
+    "approved": "Disetujui",
+    "bill_created": "Tagihan dibuat",
+    "bill_linked": "Tagihan ditautkan dari sistem yang terhubung",
+    "rejected": "Ditolak",
+    "cancelled": "Dibatalkan",
+    "holders_changed": "Langkah dipindahkan ke orang lain",
+    "taken_over": "Diambil alih oleh Keuangan",
+    "order_linked": "Dipindahkan ke pesanan lain",
+    "route_changed": "Penanganan diubah",
+    "tax_chosen": "Pajak yang dipotong dipilih",
+    "direct_bill_recorded": "Tagihan dicatat tanpa permintaan",
+    "paid": "Dibayar",
+    "imported": "Diimpor"
+  },
+  "listStatus": {
+    "draft": "Draf",
+    "sent": "Menunggu keputusan",
+    "decided": "Diputuskan",
+    "ready": "Siap dibayar",
+    "done": "Selesai",
+    "recalled": "Ditarik kembali",
+    "cancelled": "Dibatalkan"
+  },
+  "listEvent": {
+    "created": "Dibuat",
+    "line_added": "Baris ditambahkan",
+    "line_removed": "Baris dihapus",
+    "line_moved": "Urutan diubah",
+    "date_set": "Rencana tanggal diubah",
+    "sent": "Dikirim untuk diputuskan",
+    "recalled": "Ditarik kembali",
+    "line_decided": "Baris diputuskan",
+    "decided": "Semua baris diputuskan",
+    "line_paid": "Pembayaran dicatat",
+    "done": "Selesai",
+    "cancelled": "Dibatalkan"
+  },
+  "decision": {
+    "pay": "Bayar",
+    "not_now": "Belum sekarang"
+  },
+  "sourceKind": {
+    "bill": "Tagihan pemasok",
+    "claim": "Klaim biaya"
+  },
+  "paymentState": {
+    "unpaid": "Belum dibayar",
+    "part_paid": "Dibayar sebagian",
+    "paid": "Dibayar"
+  },
+  "readerReason": {
+    "requester": "Pemohon",
+    "holder": "Memegang langkah yang terbuka",
+    "decider": "Memutuskan sebuah langkah",
+    "project_manager": "Manajer proyek"
+  }
+}

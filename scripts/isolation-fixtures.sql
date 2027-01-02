@@ -968,6 +968,25 @@ insert into public.org_role_names (org_id, role_key, locale, name)
   select :a, key, 'en', 'Isolation role' from public.built_in_roles order by key limit 1 on conflict do nothing;
 insert into public.org_terminology (org_id, term_key, locale, singular, plural)
   values (:a, 'project', 'en', 'Isolation', 'Isolations') on conflict do nothing;
+-- Payment requests (3230 to 3261): one row of each table that has its own id. Nothing reads them, and the switch stays off.
+insert into public.payment_required_documents (id, org_id, kind, name) values ('a6120000-0000-4000-8000-000000005001', :a, 'goods', 'Isolation document') on conflict do nothing;
+insert into public.payment_requests (id, org_id, requester_id) values ('a6120000-0000-4000-8000-000000005002', :a, pg_temp.first_id('profiles')) on conflict do nothing;
+insert into public.payment_request_documents (id, org_id, request_id, required_document_id, name)
+  values ('a6120000-0000-4000-8000-000000005003', :a, 'a6120000-0000-4000-8000-000000005002', 'a6120000-0000-4000-8000-000000005001', 'iso') on conflict do nothing;
+insert into public.payment_request_files (id, org_id, request_id, path, name, size, mime)
+  values ('a6120000-0000-4000-8000-000000005004', :a, 'a6120000-0000-4000-8000-000000005002', 'iso', 'iso', 1, 'application/pdf') on conflict do nothing;
+insert into public.payment_request_document_files (id, org_id, document_id, file_id) values ('a6120000-0000-4000-8000-000000005005', :a, 'a6120000-0000-4000-8000-000000005003', 'a6120000-0000-4000-8000-000000005004') on conflict do nothing;
+insert into public.payment_request_steps (id, org_id, request_id, round, step) values ('a6120000-0000-4000-8000-000000005006', :a, 'a6120000-0000-4000-8000-000000005002', 1, 'finance') on conflict do nothing;
+insert into public.payment_request_events (id, org_id, request_id, kind) values ('a6120000-0000-4000-8000-000000005007', :a, 'a6120000-0000-4000-8000-000000005002', 'created') on conflict do nothing;
+insert into public.payment_lists (id, org_id, title) values ('a6120000-0000-4000-8000-000000005008', :a, 'Isolation list') on conflict do nothing;
+insert into public.payment_list_lines (id, org_id, list_id, source_kind, source_id, position)
+  values ('a6120000-0000-4000-8000-000000005009', :a, 'a6120000-0000-4000-8000-000000005008', 'bill', pg_temp.first_id('procurement_invoices'), 1) on conflict do nothing;
+insert into public.payment_list_events (id, org_id, list_id, kind) values ('a6120000-0000-4000-8000-00000000500a', :a, 'a6120000-0000-4000-8000-000000005008', 'created') on conflict do nothing;
+insert into public.accounting_references (id, org_id, entity_type, entity_id, reference) values ('a6120000-0000-4000-8000-00000000500b', :a, 'request', 'a6120000-0000-4000-8000-000000005002', 'iso') on conflict do nothing;
+insert into public.accounting_reference_events (id, org_id, entity_type, entity_id, new_reference) values ('a6120000-0000-4000-8000-00000000500c', :a, 'request', 'a6120000-0000-4000-8000-000000005002', 'iso') on conflict do nothing;
+insert into public.payment_request_import_batches (id, org_id) values ('a6120000-0000-4000-8000-00000000500d', :a) on conflict do nothing;
+insert into public.payment_request_import_rows (id, org_id, batch_id, n, outcome) values ('a6120000-0000-4000-8000-00000000500e', :a, 'a6120000-0000-4000-8000-00000000500d', 1, 'loaded') on conflict do nothing;
+insert into public.payment_request_import_links (id, org_id, request_id, url) values ('a6120000-0000-4000-8000-00000000500f', :a, 'a6120000-0000-4000-8000-000000005002', 'https://example.test/iso') on conflict do nothing;
 select 'ISO-COPY-SKIPPED ' || tbl || ': ' || why from _iso_skipped order by tbl;
 \endif
 
