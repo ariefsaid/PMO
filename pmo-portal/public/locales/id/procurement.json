@@ -398,6 +398,7 @@
     "notCompared": "Mata uang berbeda: tidak dibandingkan dengan anggaran",
     "budgetUsed": "Anggaran terpakai",
     "budgetUsedBasis": "Pengeluaran tercatat, sebelum pajak",
+    "budgetUsedBasisLabour": "Terpakai, termasuk tenaga kerja",
     "budgetUsedUnknown": "Anggaran terpakai tidak diketahui atau tidak tersedia.",
     "amountUnavailable": "Perbandingan anggaran tidak tersedia untuk jumlah ini.",
     "currencyUnavailable": "Perbandingan anggaran tidak tersedia untuk mata uang ini.",

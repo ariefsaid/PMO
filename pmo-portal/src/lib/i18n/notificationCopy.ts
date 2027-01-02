@@ -134,6 +134,7 @@ function notificationBodyText(row: NotificationCopy, t: TFunction): string | nul
         subject: text('subject', ''), type: text('type', ''), date: expiresOn ? formatIsoDay(expiresOn) : '',
       });
     }
+    case 'labourCountAutoOff': return t('notifications:labourCountAutoOff', 'Your organisation now reads the ledger of an accounting system.');
     case 'literal': {
       if (row.body === null) return null;
       const rawBody = text('body', row.body);

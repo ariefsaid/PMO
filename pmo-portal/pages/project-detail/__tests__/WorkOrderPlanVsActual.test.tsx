@@ -1,6 +1,7 @@
 import React from 'react';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, fireEvent, within } from '@testing-library/react';
+import { formatDay } from '@/src/lib/format';
 import { rollupProject, type CostAmountLine, type PvaWorkOrder, type PlanLine, type SplitPercent } from '@/src/lib/workOrderPlanVsActual';
 
 /**
@@ -72,6 +73,34 @@ describe('WorkOrderPlanVsActual', () => {
     expect(within(screen.getByTestId('wo-pva-margin-row-A')).getByTestId('wo-pva-result').textContent).toMatch(/340/);
     expect(screen.getByTestId('wo-pva-total-cost-IDR').textContent).toMatch(/1[.,]100/);
     expect(screen.getAllByTestId('wo-pva-basis-note')[0].textContent).toMatch(/share of direct cost/);
+  });
+
+  it('puts labour before the start date on one line under the total, and no total changes', () => {
+    const hours = (workOrderId: string | null, amount: string | null, quantity: number, beforeStart = false) => line({ source: 'timesheet_entry', workOrderId, amount, quantity, quantityUnit: 'hours', personId: 'u1',
+      currency: amount === null ? null : 'IDR', reason: amount === null ? 'no-rate' : 'counted', ...(beforeStart ? { beforeStart } : {}) });
+    const show = (lines: CostAmountLine[]) => {
+      setData({ workOrders: [wo('A', 'WO-1'), wo('B', 'WO-2')], lines });
+      h.query = { ...h.query, data: { ...(h.query.data as object), costLines: lines, labour: { from: '2026-10-01', amount: '400.00', hours: '8', unpriced_hours: '0', unknown: false } } };
+      return render(<WorkOrderPlanVsActual projectId="p1" />, { wrapper: MemoryRouter });
+    };
+    const cost = [line({ workOrderId: 'A', amount: '600.00' }), hours('B', '400.00', 8)];
+    const first = show(cost);
+    const totals = () => [screen.getByTestId('wo-pva-total-IDR').textContent, screen.getByTestId('wo-pva-total-cost-IDR').textContent];
+    const before = totals();
+    expect(screen.queryByTestId('wo-pva-earlier-labour')).toBeNull();
+    first.unmount();
+    const second = show([...cost, hours('A', '300.00', 250, true), hours(null, '20.00', 60, true)]);
+    expect(totals()).toEqual(before);
+    const row = screen.getByTestId('wo-pva-earlier-labour-title').closest('tr') as HTMLElement;
+    const cells = [...row.querySelectorAll('td')].map((td) => td.textContent);
+    expect(cells[0]).toBe(`Labour before ${formatDay('2026-10-01')}`);
+    expect(cells[2]).toMatch(/320/);
+    expect(cells[4]).toBe('—');
+    expect(screen.getByTestId('wo-pva-earlier-labour').textContent).toBe('310 hours. Not counted in project cost.');
+    second.unmount();
+    show([...cost, hours('A', '300.00', 270, true), hours(null, null, 40, true)]);
+    expect(screen.getByTestId('wo-pva-earlier-labour-amount').textContent).toBe('Unknown');
+    expect(screen.getByTestId('wo-pva-earlier-labour').textContent).toBe('310 hours, 40 hours without a rate. Not counted in project cost.');
   });
 
   it('AC-WPVA-007 says a saved split is stale and that the default is used', () => {

@@ -16,7 +16,7 @@ vi.mock('@/src/lib/supabase/client', () => {
   chain.then = (resolve: (v: unknown) => unknown) => resolve({ data: [{ id: 'wo-1' }], error: null });
   return { supabase: { from: () => chain, rpc: h.rpc } };
 });
-import { createWorkOrder, updateWorkOrder } from './workOrders';
+import { createWorkOrder, setTypeShortName, updateWorkOrder } from './workOrders';
 
 const base = { title: 'T', clientPoNumber: null, description: null, orderDate: null, startDate: null, endDate: null };
 beforeEach(() => { h.rpc.mockReset().mockResolvedValue({ data: null, error: null }); h.insertBody.mockReset(); h.updateBody.mockReset(); });
@@ -43,5 +43,21 @@ describe('work-order type and short name writes', () => {
   it('a work order that carries area, group, type and short name makes one call for each pair', async () => {
     await updateWorkOrder('wo-1', { ...base, areaId: 'a1', workOrderTypeId: 't1' });
     expect(h.rpc.mock.calls.map((c) => c[0])).toEqual(['set_work_order_area_group', 'set_work_order_type_short_name']);
+  });
+
+  it('after issue: one call carries both values and touches no column of the order itself', async () => {
+    await setTypeShortName('wo-1', { shortName: 'Jetty fab', workOrderTypeId: 't1' });
+    expect(h.rpc.mock.calls).toEqual([['set_work_order_type_short_name', { p_work_order: 'wo-1', p_type: 't1', p_short_name: 'Jetty fab', p_set_type: true, p_set_short_name: true }]]);
+    expect(h.updateBody).not.toHaveBeenCalled();
+  });
+
+  it('after issue: clearing the type alone leaves the short name alone', async () => {
+    await setTypeShortName('wo-1', { workOrderTypeId: null });
+    expect(h.rpc).toHaveBeenCalledWith('set_work_order_type_short_name', { p_work_order: 'wo-1', p_type: undefined, p_short_name: undefined, p_set_type: true, p_set_short_name: false });
+  });
+
+  it('keeps the refusal code, so the screen can name the cause', async () => {
+    h.rpc.mockResolvedValue({ data: null, error: { code: '23514', message: 'WO_TYPE_ARCHIVED: the work order type is archived' } });
+    await expect(setTypeShortName('wo-1', { workOrderTypeId: 't1' })).rejects.toMatchObject({ code: '23514', message: expect.stringContaining('WO_TYPE_ARCHIVED') });
   });
 });

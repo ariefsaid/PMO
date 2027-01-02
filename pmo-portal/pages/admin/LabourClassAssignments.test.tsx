@@ -31,7 +31,12 @@ vi.mock('@/src/hooks/useLabourCost', () => ({
 import LabourClassAssignments from './LabourClassAssignments';
 
 const classes = [{ id: 'c1', code: 'direct', name: 'Direct', archivedAt: null }, { id: 'c2', code: 'guard', name: 'Guard', archivedAt: null }];
-const row = { id: 'a1', workerId: 'w1', workerName: 'Budi Santoso', classId: 'c2', effectiveFrom: '2026-11-01', effectiveTo: null };
+const row = { id: 'a1', workerId: 'w1', workerName: 'Budi Santoso', vendor: false, classId: 'c2', effectiveFrom: '2026-11-01', effectiveTo: null };
+const choose = async (user: ReturnType<typeof userEvent.setup>, item: string) => {
+  const line = within(screen.getByTestId('labour-class-assignments')).getByText('Budi Santoso').closest('tr') as HTMLElement;
+  await user.click(within(line).getByRole('button', { name: 'Row actions' }));
+  await user.click(await screen.findByRole('menuitem', { name: item }));
+};
 const setup = (canManage = true) => {
   render(<QueryClientProvider client={new QueryClient()}><ToastProvider><LabourClassAssignments classes={classes} canManage={canManage} /></ToastProvider></QueryClientProvider>);
   return userEvent.setup();
@@ -46,7 +51,7 @@ describe('AC-NLL-014 crew member classes', () => {
   it('lists each person with their class and period', () => {
     setup();
     const list = screen.getByTestId('labour-class-assignments');
-    expect(list).toHaveRole('table');
+    expect(within(list).getByRole('table', { name: 'Crew member classes' })).toBeVisible();
     expect(within(list).getByRole('columnheader', { name: 'Person' })).toBeVisible();
     expect(within(list).getByText('Budi Santoso')).toBeTruthy();
     expect(within(list).getByText('Guard')).toBeTruthy();
@@ -99,7 +104,7 @@ describe('AC-NLL-014 crew member classes', () => {
 
   it('ends an assignment on a chosen last day', async () => {
     const user = setup();
-    await user.click(screen.getByRole('button', { name: 'End Budi Santoso' }));
+    await choose(user, 'End');
     const dialog = screen.getByRole('dialog');
     await user.type(within(dialog).getByLabelText(/Last day/), '2026-11-30');
     await user.click(within(dialog).getByRole('button', { name: 'End' }));
@@ -109,7 +114,7 @@ describe('AC-NLL-014 crew member classes', () => {
   it('archiving one that already costs approved days shows what to do instead (English)', async () => {
     h.repo.archiveAssignment.mockRejectedValue(Object.assign(new Error('LCM_CLASS_LOCKED: days are already costed by this class'), { code: '23514' }));
     const user = setup();
-    await user.click(screen.getByRole('button', { name: 'Archive Budi Santoso' }));
+    await choose(user, 'Archive');
     await user.click(screen.getByRole('button', { name: 'Archive class' }));
     expect((await screen.findAllByText(refusalsEn.LCM_CLASS_LOCKED)).length).toBeGreaterThan(0);
   });
@@ -121,15 +126,27 @@ describe('AC-NLL-014 crew member classes', () => {
     await i18n.changeLanguage('id');
     h.repo.archiveAssignment.mockRejectedValue(Object.assign(new Error('LCM_CLASS_LOCKED: days are already costed by this class'), { code: '23514' }));
     const user = setup();
-    await user.click(screen.getByRole('button', { name: /Arsipkan Budi Santoso/ }));
+    await choose(user, 'Arsipkan');
     await user.click(screen.getByRole('button', { name: 'Arsipkan kelas' }));
     expect((await screen.findAllByText(refusalsId.LCM_CLASS_LOCKED)).length).toBeGreaterThan(0);
+  });
+
+  it("a vendor's worker keeps the row and the class, says it is not priced, and keeps its actions", async () => {
+    h.assignments = [row, { ...row, id: 'a2', workerId: 'w9', workerName: 'Vendor Worker', vendor: true }];
+    const user = setup();
+    const line = screen.getByText('Vendor Worker').closest('tr') as HTMLElement;
+    expect(within(line).getByText('Not priced')).toBeVisible();
+    expect(within(line).getByText("Vendor's worker. No rate and no labour cost.")).toBeVisible();
+    expect(within(line).getByText('Guard')).toBeVisible();
+    expect(screen.getAllByText('Not priced')).toHaveLength(1);
+    await user.click(within(line).getByRole('button', { name: 'Row actions' }));
+    expect((await screen.findAllByRole('menuitem')).map((x) => x.textContent)).toEqual(['End', 'Archive']);
   });
 
   it('a reader who cannot manage sees the list and no actions', () => {
     setup(false);
     expect(screen.getByText('Budi Santoso')).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Assign a class' })).toBeNull();
-    expect(screen.queryByRole('button', { name: 'End Budi Santoso' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Row actions' })).toBeNull();
   });
 });

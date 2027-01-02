@@ -391,11 +391,15 @@ async function setAreaGroup(id: string, v: { areaId?: string | null; groupId?: s
   if (error) throwWrite(error as PostgrestErrorLike);
 }
 
+/** `undefined` leaves a value alone, `null` clears it. */
+export interface WorkOrderNameTypeInput { shortName?: string | null; workOrderTypeId?: string | null }
+
 /**
  * #3952: the short name and the type are written only through `set_work_order_type_short_name` (3183), for the same reason as
- * the area and group. A caller that carries neither makes no call.
+ * the area and group. A caller that carries neither makes no call. It works at every status, so the work order page calls it
+ * alone after issue.
  */
-async function setTypeShortName(id: string, v: { shortName?: string | null; workOrderTypeId?: string | null }): Promise<void> {
+export async function setTypeShortName(id: string, v: WorkOrderNameTypeInput): Promise<void> {
   if (v.shortName === undefined && v.workOrderTypeId === undefined) return;
   const { error } = await supabase.rpc('set_work_order_type_short_name', {
     p_work_order: id,

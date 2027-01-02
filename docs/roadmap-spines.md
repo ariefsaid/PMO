@@ -11,8 +11,8 @@ applies equally to civil, MEP, facilities, and any professional-services contrac
 This document is the **durable home of the spine model**: what the 9 core business processes
 are, which are built, which are missing, how they relate, and the recommended build sequence.
 It is a **strategic/orientation reference**, not a status tracker. The live status of open
-work, deferred items, and the next-build queue lives in **`docs/backlog.md`** — read that
-first for current state.
+work, deferred items, and the next-build queue lives in the pinned GitHub Roadmap issue (#1571).
+Read that issue first for current state.
 
 ---
 
@@ -63,7 +63,7 @@ flowchart LR
 ```
 
 > **Note — cross-cutting infra** (Reports, RBAC config engine, multi-tenancy, file storage)
-> are NOT spines — they are platform concerns tracked in `docs/backlog.md`.
+> are NOT spines — they are platform concerns tracked in GitHub issues (see Roadmap issue #1571).
 >
 > **Spine 9 (Service / O&M)** is industry-variable (solar O&M, facilities maintenance,
 > equipment service). It is NOT part of spine 3 (Delivery): Delivery is finite and ends at
@@ -108,7 +108,7 @@ flowchart LR
 
 ### Gap tier — ranked
 
-Legend: delta size S/M/L (schema + UI combined); "tracked" = already in `docs/backlog.md`
+Legend: delta size S/M/L (schema + UI combined); "tracked" = already in GitHub issues or an OD-* seam
 DEFERRED or an OD-* seam — listed for completeness, not re-litigated.
 
 | # | Gap | Why contractors need it (general) | Delta | Seam it extends | Tracked? |
@@ -137,7 +137,7 @@ opportunities split (ADR-0020 deferred end-state).
 
 ## 4. Sequencing recommendation
 
-> ⚑ **Dated assessment (June 2026).** T1 (delivery), T4 (companies) and most of T2 (AR) have shipped since; read the section as the reasoning that set the order, not as current gaps — `docs/backlog.md` is the status.
+> ⚑ **Dated assessment (June 2026).** T1 (delivery), T4 (companies) and most of T2 (AR) have shipped since; read the section as the reasoning that set the order, not as current gaps. Check GitHub Roadmap issue #1571 for current status.
 
 ### Top-5 tracks
 

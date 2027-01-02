@@ -5,9 +5,11 @@
 // Decoys must never be offered: an archived machine and a Declined project share the code prefix. The machine is an hours machine, so the stored unit is hours.
 // One explicit failure and correction: 25 hours is refused in words (one entry holds at most 24 hours) and stores nothing; 7.5 is then saved.
 // Stored readback (service role): project id, machine id, work date (organisation day), quantity, unit, author. Then reload: the same row and value come back.
+// ENG-10 events: each typed value sends one start, the refused one sends no done, and the done comes only after the held save is let go.
 // Not proven here: the approval step (another job), and the 25-row page size itself (unit tests own it); this spec only needs the match count to exceed it.
 // Command (native box, root supplies the frozen ref): scripts/test-box.sh <ref> e2e e2e/JOB-3551-EQH-engineer-logs-equipment-hours.spec.ts --project=chromium
 import { test, expect } from '@playwright/test';
+import { expectDoneOnlyAfterSave, expectJobEvents, installJobTap } from './support/jobAnalytics';
 import { ORG_ID, need, ok, runId, serviceClient } from './support/jobFixtures';
 import { orgToday } from './support/jobJourney';
 import { roleJobUser } from './support/roleJobUser';
@@ -57,6 +59,7 @@ test('JOB-3551-EQH Engineer finds the wanted project and machine past the first 
     extraAssets.push(decoyAsset.id as string);
 
     // Normal entry: sign in, Equipment in the navigation, then the Hours log.
+    await installJobTap(page);
     await engineer.signIn(page);
     await page.getByRole('navigation').getByRole('link', { name: 'Equipment', exact: true }).first().click();
     await page.getByRole('link', { name: 'Hours log' }).click();
@@ -94,6 +97,7 @@ test('JOB-3551-EQH Engineer finds the wanted project and machine past the first 
 
     // Failure first: 25 hours is refused in words and nothing is stored.
     const cell = page.getByRole('textbox', { name: new RegExp(`${escape(wantedProject.name as string)} · ${escape(formatDay(day))}, hours`) });
+    await expectJobEvents(page, 'ENG-10', []);
     await cell.fill('25');
     await cell.press('Tab');
     await expect(page.getByText(/One entry holds at most 24 hours/)).toBeVisible({ timeout: 15_000 });
@@ -102,7 +106,7 @@ test('JOB-3551-EQH Engineer finds the wanted project and machine past the first 
 
     // Correction: 7.5 hours is saved.
     await cell.fill('7.5');
-    await cell.press('Tab');
+    await expectDoneOnlyAfterSave(page, 'ENG-10', 'rpc/save_equipment_usage', () => cell.press('Tab'), { startsBefore: 1, starts: 2 });
     await expect.poll(async () => {
       const r = await svc.from('equipment_usage_entries').select('project_id, asset_id, work_date, quantity, unit, kind, author_id').eq('asset_id', wantedAsset.id as string);
       return JSON.stringify((r.data ?? []).map((e) => [e.project_id, e.asset_id, e.work_date, Number(e.quantity), e.unit, e.kind, e.author_id]));

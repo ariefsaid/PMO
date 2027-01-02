@@ -115,7 +115,7 @@ describe('Application route table', () => {
     const paths = [
       '/administration', '/administration/users', '/administration/integrations',
       '/administration/accounting', '/administration/credits', '/administration/usage',
-      '/administration/features', '/administration/exchange-rates', '/administration/cost-attribution',
+      '/administration/features', '/administration/exchange-rates', '/administration/labour-cost', '/administration/cost-attribution',
     ];
     for (const path of paths) {
       const route = matchRoutes(appRouteConfig, path)?.at(-1)?.route;

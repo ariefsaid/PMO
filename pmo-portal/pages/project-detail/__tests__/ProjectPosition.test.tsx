@@ -254,6 +254,17 @@ describe('project money position', () => {
     expect(screen.getByText(`IDR 1,235 paid has no budget category, so it is not in any category.`)).toBeInTheDocument();
   });
 
+  it('gives labour its own row when it counts and no budget was set for it, also before any hour has a rate', () => {
+    state.versions = [budgetVersion([{ category: 'Materials', budgeted_amount: '100' }])];
+    const labour = { from: '2026-10-01', amount: '0.00', hours: '12', unpriced_hours: '12', unknown: false };
+    state.finances = { actuals: { ...(actuals([{ category: 'Materials', mapped: true, amount: '60' }]) as { actuals: object }).actuals, labour } };
+    state.budgetPosition = budgetPosition({ spent: '60', consumption: '60', usedRatio: '0.6', usedPercent: '60', consumptionVariance: '-40', atRisk: false });
+    const { result } = renderHook(() => useBudgetPosition(project()));
+    expect(result.current.rows).toEqual([{ category: 'Materials', budget: 100, actual: 60 }, { category: 'Labor', budget: 0, actual: 0 }]);
+    expect(result.current.unknown).toBe(0);
+    expect(result.current.labour).toEqual(labour);
+  });
+
   it('includes paid spending in categories without a budget line', () => {
     state.versions = [budgetVersion([{ category: 'Labor', budgeted_amount: '100' }])];
     state.finances = actuals([

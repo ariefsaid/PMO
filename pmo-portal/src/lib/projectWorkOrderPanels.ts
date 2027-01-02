@@ -37,7 +37,7 @@ export function projectWorkOrderPanelsQuery(
           read.costAmounts,
           read.planLines,
           read.split,
-          read.finances?.invoices ?? null,
+          read.finances,
         ));
       }
       if (flags.discipline) {

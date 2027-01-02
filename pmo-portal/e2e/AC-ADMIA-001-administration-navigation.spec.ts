@@ -81,6 +81,7 @@ const EXPECTED_ORGANIZATION_LINKS = [
   'Monthly equipment plan',
   'Equipment targets',
   'Task templates', // #3194: an Admin-only setup destination
+  'Labour cost',
   'Cost attribution',
   // #2746: All settings overview route front door for an Admin viewer.
   'All settings',

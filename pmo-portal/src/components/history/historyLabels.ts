@@ -72,6 +72,7 @@ export function fieldLabels(t: TFunction): Record<string, string> {
     short_name: t('history.field.short_name', 'Short name'),
     client_number_segment: t('history.field.client_number_segment', 'Client number segment'),
     type: t('history.field.type', 'Type'),
+    work_order_type_id: t('history.field.type', 'Type'),
     company_id: t('history.field.company_id', 'Company'),
     full_name: t('history.field.full_name', 'Full name'),
     approval_notes: t('history.field.approval_notes', 'Approval notes'),

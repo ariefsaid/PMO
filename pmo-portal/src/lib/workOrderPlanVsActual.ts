@@ -44,13 +44,15 @@ export interface CostAmountLine {
   personId: string | null;
   /** #2670: the labour class of a priced timesheet line or attendance day (null/absent for every other line). */
   labourClassId?: string | null;
+  /** Labour worked before the start date of labour in project cost: hours as always, never project cost. */
+  beforeStart?: boolean;
   /** MP3.12: trusted org-owned work-order cost category UUID from the read; null/absent means unclassified. */
   categoryId?: string | null;
 }
 
 /** Stable identity for a cost line in explicit trusted category associations. */
-export function costLineKey(line: Pick<CostAmountLine, 'source' | 'recordId' | 'workOrderId' | 'disciplineId' | 'occurredOn' | 'reference' | 'labourClassId'>): string {
-  return JSON.stringify([line.source, line.recordId, line.workOrderId, line.disciplineId, line.labourClassId ?? null, line.occurredOn, line.reference]);
+export function costLineKey(line: Pick<CostAmountLine, 'source' | 'recordId' | 'workOrderId' | 'disciplineId' | 'occurredOn' | 'reference' | 'labourClassId' | 'beforeStart'>): string {
+  return JSON.stringify([line.source, line.recordId, line.workOrderId, line.disciplineId, line.labourClassId ?? null, line.occurredOn, line.reference, ...(line.beforeStart ? ['before-start'] : [])]);
 }
 
 /** One organisation-owned work-order cost category from the authoritative grouped read. */
@@ -106,7 +108,7 @@ export interface WorkOrderCategoryBreakdown {
 
 /** #2670: priced labour of one work order for one class, in the work order's currency. */
 /** One class's priced labour; `classId` null = class-priced money a Project Manager reads without class or hours (1933). */
-export interface LabourFigure { classId: string | null; hours: number | null; amount: ExactMoney }
+export interface LabourFigure { classId: string | null; hours: number | null; amount: ExactMoney; /** The group without a class also holds timesheets, not crew and head count alone. */ withTimesheets?: true }
 
 export interface PvaWorkOrder {
   id: string;
@@ -235,9 +237,11 @@ export interface DisciplineFigures {
   planIndirect: ExactMoney | null;
 }
 
+export const isLabourSource = (source: FinanceCostSource): boolean => source === 'timesheet_entry' || source === 'attendance_day' || source === 'headcount_day';
+
 export type DirectCategory = 'labour' | 'equipment' | 'material' | 'invoice' | 'claims' | 'other';
 export const categoryOfSource = (source: FinanceCostSource): DirectCategory => {
-  if (source === 'timesheet_entry' || source === 'attendance_day' || source === 'headcount_day') return 'labour';
+  if (isLabourSource(source)) return 'labour';
   if (source === 'equipment_usage') return 'equipment';
   if (source === 'vendor_bill') return 'invoice';
   if (source === 'stock_document') return 'material';
@@ -267,7 +271,7 @@ export interface WorkOrderFigures {
   crewSize: number;
   /** Timesheet hours on weeks not yet approved (Draft, Submitted or Rejected): named apart, never counted. */
   pendingCrewHours: number;
-  /** Hours on the work order with no rate set: carried as hours, never in the money. */
+  /** Hours on the work order with no rate set: carried as hours, never in the money. Hours before the start date are named on their own line. */
   uncostedHours: number;
   plan: { direct_budget: ExactMoney | null; indirect_budget: ExactMoney | null; equipment_hours: number | null; crew_hours: number | null };
   lines: CostAmountLine[];
@@ -343,9 +347,11 @@ export function wholeOrderPlanFigures(plans: readonly PlanLine[], workOrderId: s
 
 export function rollupProject(input: RollupInput): ProjectRollup {
   const { workOrders, lines, plans, split, restricted } = input;
-  const counted = lines.filter((l) => l.reason === 'counted');
-  const directRows = lines.filter((l) => l.reason === 'counted' || l.reason === 'unresolved-direct');
-  const projectCosts = lines.filter((l) => l.reason === 'counted' || l.reason === 'unassigned' || l.reason === 'split-when-custom');
+  // Labour before the start date keeps its hours and its class; it is in no cost, direct, shared or total.
+  const costLines = lines.filter((l) => !l.beforeStart);
+  const counted = costLines.filter((l) => l.reason === 'counted');
+  const directRows = costLines.filter((l) => l.reason === 'counted' || l.reason === 'unresolved-direct');
+  const projectCosts = costLines.filter((l) => l.reason === 'counted' || l.reason === 'unassigned' || l.reason === 'split-when-custom');
   const cents = (l: CostAmountLine) => moneyUnits(l.amount);
 
   const planFor = (woId: string): WorkOrderFigures['plan'] => {
@@ -375,7 +381,7 @@ export function rollupProject(input: RollupInput): ProjectRollup {
       crewHours: sumHours(crew.map((l) => l.quantity ?? 0)),
       crewSize: new Set(crew.filter((l) => (l.quantity ?? 0) > 0).map((l) => l.personId).filter(Boolean)).size,
       pendingCrewHours: sumHours(timesheet.filter((l) => l.reason === 'not-posted').map((l) => l.quantity ?? 0)),
-      uncostedHours: sumHours(woLines.filter((l) => l.reason === 'no-rate' && l.quantityUnit === 'hours').map((l) => l.quantity ?? 0)),
+      uncostedHours: sumHours(woLines.filter((l) => l.reason === 'no-rate' && !l.beforeStart && l.quantityUnit === 'hours').map((l) => l.quantity ?? 0)),
     };
   };
 
@@ -545,11 +551,15 @@ export function rollupProject(input: RollupInput): ProjectRollup {
 
     const labourByClass = new Map<string, { hours: number; cents: bigint }>();
     let unclassed: bigint | null = null;
-    for (const l of own) {
-      if (l.source !== 'timesheet_entry' && l.source !== 'attendance_day' && l.source !== 'headcount_day') continue;
+    let withTimesheets = false;
+    // Every counted hour of the work order, also one before the start date: a class shows the work that was done.
+    for (const l of woLines) {
+      if (!isLabourSource(l.source) || l.reason !== 'counted' || l.currency !== w.currency) continue;
       if (!l.labourClassId) {
-        // A Project Manager's class-priced money (1933): counted, no record, no class. Shown as one line with no hours.
-        if (l.source !== 'timesheet_entry' && l.reason === 'counted' && l.recordId === null) unclassed = (unclassed ?? 0n) + (moneyUnits(l.amount) ?? 0n);
+        // A Project Manager's money (1933): no record, no class. Shown as one line with no hours.
+        if (l.recordId !== null) continue;
+        unclassed = (unclassed ?? 0n) + (moneyUnits(l.amount) ?? 0n);
+        withTimesheets ||= l.source === 'timesheet_entry';
         continue;
       }
       const cur = labourByClass.get(l.labourClassId) ?? { hours: 0, cents: 0n };
@@ -559,7 +569,7 @@ export function rollupProject(input: RollupInput): ProjectRollup {
     }
     const labour: LabourFigure[] = [...labourByClass.entries()].sort(([x], [y]) => x.localeCompare(y))
       .map(([classId, v]): LabourFigure => ({ classId, hours: sumHours([v.hours]), amount: moneyText(v.cents) }));
-    if (unclassed !== null) labour.push({ classId: null, hours: null, amount: moneyText(unclassed) });
+    if (unclassed !== null) labour.push({ classId: null, hours: null, amount: moneyText(unclassed), ...(withTimesheets ? { withTimesheets } : {}) });
 
     const comparable = others.length === 0;
     const directMargin = marginOf(w.currency, w.revenue, w.revenueComplete, d, comparable);
@@ -601,6 +611,39 @@ export function rollupProject(input: RollupInput): ProjectRollup {
     disciplines: [...projectDisciplines.values()].map((x) => ({ disciplineId: x.disciplineId, currency: x.currency, direct: text(x.direct), allocated: text(x.allocated), planDirect: text(x.planDirect), planIndirect: text(x.planIndirect) })),
     totals,
     sharedLines: lines.filter((l) => l.workOrderId === null && l.reason !== 'other-revenue'),
+  };
+}
+
+// ── labour before the start date ───────────────────────────────────────────────────────────────────
+
+/** Labour before the start date, for any set of cost rows (a project, or one work order). */
+export interface EarlierLabour {
+  hours: number;
+  /** The part of `hours` with no rate. */
+  unpricedHours: number;
+  /** Null when any of these hours has no rate: a part of the amount is never shown as the amount. */
+  amount: ExactMoney | null;
+  currency: string | null;
+}
+
+/** An approved hour before the start date; a timesheet nobody has approved is not labour yet. */
+export const isEarlierLabour = (line: CostAmountLine): boolean =>
+  line.beforeStart === true && isLabourSource(line.source) && line.reason !== 'not-posted';
+
+/** The one answer for the project page, the work order page, the budget records and a phone; null when no hour is left before the date. */
+export function earlierLabour(lines: readonly CostAmountLine[]): EarlierLabour | null {
+  const own = lines.filter(isEarlierLabour);
+  if (own.length === 0) return null;
+  const unpriced = own.filter((l) => l.reason === 'no-rate');
+  // A grouped row carries its money on one row and its hours on another ('hours-only'), so each is added once.
+  const priced = own.filter((l) => l.reason === 'counted');
+  const currencies = new Set(priced.map((l) => l.currency));
+  const known = unpriced.length === 0 && currencies.size === 1;
+  return {
+    hours: sumHours(own.map((l) => l.quantity ?? 0)),
+    unpricedHours: sumHours(unpriced.map((l) => l.quantity ?? 0)),
+    amount: known ? text(sumOrNull(priced.map((l) => moneyUnits(l.amount)))) : null,
+    currency: currencies.size === 1 ? [...currencies][0] : null,
   };
 }
 

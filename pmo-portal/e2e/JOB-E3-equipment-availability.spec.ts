@@ -6,6 +6,7 @@
  * Partly built: no target (85%) comparison is shown, so no pass/fail against a target is asserted.
  */
 import { test, expect } from '@playwright/test';
+import { expectJobEvents, installJobTap } from './support/jobAnalytics';
 import { roleJobUser } from './support/roleJobUser';
 import { need, ORG_ID, serviceClient } from './support/jobJourney';
 
@@ -30,14 +31,17 @@ test.afterEach(async () => {
 });
 
 test('JOB-E3 a crane worked 20 days and broken 5 reads 80% physical availability for the month', async ({ page }) => {
+  await installJobTap(page);
   await officer.signIn(page);
   await page.goto('/equipment/availability');
   await expect(page.getByRole('heading', { name: 'This month' })).toBeVisible({ timeout: 20_000 });
+  await expectJobEvents(page, 'CF-EQ-2', ['user_job_started']);
   await page.getByLabel('Metric interval').selectOption('month');
   await page.getByLabel('Metric period from').fill('2026-09-01');
   await page.getByLabel('Metric period to').fill('2026-09-30');
   const row = page.getByRole('table', { name: 'This month' }).getByRole('row').filter({ has: page.getByRole('rowheader', { name: code }) });
   await expect(row).toBeVisible({ timeout: 20_000 });
+  await expectJobEvents(page, 'CF-EQ-2', ['user_job_started', 'user_job_done']);
   // The percentage reads with its days, so the figure can be checked against the month (E3).
   await expect(row.getByRole('cell', { name: /^80(\.0)?%$/ })).toBeVisible();
   await expect(row.getByRole('cell', { name: '20 of 25 days', exact: true })).toBeVisible();
