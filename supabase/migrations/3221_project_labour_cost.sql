@@ -41,6 +41,8 @@ language sql stable security definer set search_path = public, pg_temp as $$
            array(select x.id from unnest(p_projects) as x(id) where public.project_money_in_scope(x.id)), p_from, p_to) k   -- mut:labour_scope
    where public.assert_not_light() and (select public.is_active_member())
      and coalesce((select public.auth_role()) in ('Admin', 'Executive', 'Finance', 'Project Manager'), false)   -- mut:labour_role
+     -- the gate again, so that an organisation that does not count labour pays for no scope check of its projects
+     and (select public.labour_project_cost_from((select public.auth_org_id()))) is not null
 $$;
 
 create function public.project_labour_cost(p_projects uuid[], p_from date, p_to date)

@@ -1,5 +1,4 @@
 -- The data that the files 3240 to 3247 share. Each file reads it inside its own transaction, as the owner of the database, so nothing stays.
--- Two functions of the first story are replaced here by a plain answer, and only while they still refuse with PR_NOT_BUILT.
 create function pg_temp.i(s text) returns uuid language sql immutable as $$ select md5('payment-request-3240-' || s)::uuid $$;
 create function pg_temp.act(u text) returns void language sql as $$
   select set_config('request.jwt.claims', case when u is null then '' else json_build_object('sub', pg_temp.i(u), 'role', 'authenticated')::text end, true) $$;
@@ -31,22 +30,6 @@ begin
   perform pg_temp.act(null);
   return v;
 end $$;
-
-do $standin$
-begin
-  if (select prosrc from pg_proc where oid = 'public.payment_request_project_holders(uuid)'::regprocedure) like '%PR_NOT_BUILT%' then
-    create or replace function public.payment_request_project_holders(p_request_id uuid) returns uuid[]
-      language sql stable security definer set search_path = public, pg_temp as $f$
-      select coalesce(array_agg(s.profile_id order by s.profile_id), '{}') from public.payment_requests r
-        join public.spend_approvers s on s.org_id = r.org_id and s.project_id = r.project_id
-       where r.id = p_request_id and public.payment_request_person_may_hold(s.profile_id) $f$;
-  end if;
-  if (select prosrc from pg_proc where oid = 'public.payment_request_subcontract_capture_required(uuid)'::regprocedure) like '%PR_NOT_BUILT%' then
-    create or replace function public.payment_request_subcontract_capture_required(p_procurement_id uuid) returns boolean
-      language sql stable security definer set search_path = public, pg_temp as $f$
-      select p.is_subcontract from public.procurements p where p.id = p_procurement_id $f$;
-  end if;
-end $standin$;
 
 insert into organizations (id, name, default_currency, default_timezone, built_in_roles_enabled) values
   (pg_temp.i('org'), 'Requests Org', 'IDR', 'UTC', true), (pg_temp.i('other'), 'Requests Other', 'IDR', 'UTC', true);
@@ -91,6 +74,17 @@ begin
   set local session_replication_role = origin;
   return pg_temp.i(k);
 end $$;
+-- Makes a purchase a subcontract with one item line on its order, so its bills go through subcontract capture. Or takes that back.
+create function pg_temp.subcontract(p text, is_one boolean) returns void language plpgsql as $$
+begin
+  set local session_replication_role = replica;
+  update procurements set is_subcontract = is_one where id = pg_temp.i(p);
+  if is_one then
+    insert into purchase_orders (id, org_id, procurement_id, po_number, status, currency) values (pg_temp.i(p || '-po'), pg_temp.i('org'), pg_temp.i(p), 'PO-' || p, 'Issued', 'IDR') on conflict do nothing;
+    insert into purchase_order_lines (id, org_id, po_id, revision, boq_item_id, quantity, rate, unit) values (pg_temp.i(p || '-pol'), pg_temp.i('org'), pg_temp.i(p || '-po'), 1, pg_temp.i('boq'), 1, 1, 'ls') on conflict do nothing;
+  end if;
+  set local session_replication_role = origin;
+end $$;
 -- A direct bill on a purchase.
 create function pg_temp.bill(k text, p text, a numeric, c jsonb default '{}') returns uuid language plpgsql as $$
 begin
@@ -120,7 +114,8 @@ end $$;
 -- Puts a new file on a document in place of the old one.
 create function pg_temp.file(k text, d text, f text) returns void language sql as $$
   update payment_request_document_files set unlinked_at = clock_timestamp() where document_id = pg_temp.i(k || '-' || d) and unlinked_at is null;
-  insert into payment_request_files (id, org_id, request_id, path, name, size, mime) values (pg_temp.i(k || '-' || f), pg_temp.i('org'), pg_temp.i(k), k || '/' || f, f || '.pdf', 10, 'application/pdf');
+  insert into payment_request_files (id, org_id, request_id, path, name, size, mime, replaces_file_id) values (pg_temp.i(k || '-' || f), pg_temp.i('org'), pg_temp.i(k), k || '/' || f, f || '.pdf', 10, 'application/pdf',
+    (select l.file_id from payment_request_document_files l where l.document_id = pg_temp.i(k || '-' || d) order by l.unlinked_at desc nulls last limit 1));
   insert into payment_request_document_files (org_id, document_id, file_id) values (pg_temp.i('org'), pg_temp.i(k || '-' || d), pg_temp.i(k || '-' || f)) $$;
 -- What a send does with the steps: a new round, then the steps that are due.
 create function pg_temp.open(k text) returns void language plpgsql as $$

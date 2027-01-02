@@ -79,6 +79,14 @@ test('finance sets an own rate for a person without a login', async ({ page }) =
     await expect(form).toBeHidden({ timeout: 20_000 });
     await expect(panel.getByTestId('labour-rate-history').getByRole('listitem')).toHaveCount(2);
     await expect(panel.getByTestId('labour-rate-history')).toContainText('Used for 16 hours');
+
+    // The new rate priced nothing yet, so it can be archived. The rate that priced the hours can only be ended.
+    await panel.getByRole('button', { name: `Actions for the rate from ${formatDay(inDays(-14))}` }).click();
+    await page.getByRole('menuitem', { name: 'Archive', exact: true }).click();
+    await page.getByRole('button', { name: 'Archive rate' }).click();
+    await expect(panel.getByTestId('labour-rate-history').getByRole('listitem')).toHaveCount(1, { timeout: 20_000 });
+    await panel.getByRole('button', { name: `Actions for the rate from ${formatDay(first)}` }).click();
+    await expect(page.getByRole('menuitem')).toHaveText(['End']);
   } finally {
     removeJobOrganization(org.id);
     await finance.remove();

@@ -1,5 +1,8 @@
 -- 3253_payment_list_reads.test.sql. Migration under test: 3253_payment_list_reads.sql.
 -- The picker, the page of lists and one list with its lines, totals and rights. MUTATION NOTES (break the tagged line in 3253; restore):
+--   mut:read_payable_channel ..... 'and so is the channel of each line'
+--   mut:read_on_list ............. 'the picker names the decided list that holds the rest of a bill'
+--   mut:read_line_open ........... 'a paid line keeps its amount and its day, and a part-paid line shows what is left'
 --   mut:read_sibling ............. 'the picker says which bill is held and which waits for a held bill'
 --   mut:read_removed ............. 'a removed line is in no read'
 --   mut:read_amount .............. 'a Not now line keeps its amount and a part-paid line its full amount'
@@ -146,6 +149,7 @@ select is(pg_temp.sums(pg_temp.det('00a4', 'L'), 'projects', 'project_name'), 'S
 select is(pg_temp.sums(pg_temp.det('00a4', 'L'), 'channels', 'payment_channel_name'), 'Bank one IDR 300, Bank two IDR 50, Bank two USD 55, IDR 120', 'totals are for each channel and currency');
 update org_payment_channel_settings set enabled = false where org_id = pg_temp.i('000a');
 select is(pg_temp.det('00a4', 'L') -> 'totals' -> 'channels', 'null', 'channel totals are absent when the organisation uses no channels');
+select is((select count(*)::int from jsonb_array_elements(pg_temp.det('00a4', 'L') -> 'lines') r where coalesce(r ->> 'payment_channel_id', r ->> 'payment_channel_name') is not null), 0, 'and so is the channel of each line');
 update org_payment_channel_settings set enabled = true where org_id = pg_temp.i('000a');
 
 -- ── who opens it, and what they may do ─────────────────────────────────────────────────────────────
