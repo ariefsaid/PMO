@@ -115,7 +115,7 @@ export interface DailyProfitChange {
 
 export interface LeftOutList {
   peopleCount: number; machineCount: number;              // always returned
-  people: { id: string; name: string; code: string; reason: 'no_rate' | 'no_rate_no_home' | 'no_record_no_home' | 'uncharged_days'; records: number }[];
+  people: { id: string; name: string; code: string; reason: 'no_rate' | 'no_rate_no_home' | 'no_record_no_home' | 'no_home' | 'uncharged_days'; records: number }[];   // no_home: for a reader without the pay right, who learns nothing about rates
   machines: { id: string; name: string; code: string; reason: 'no_cost' | 'no_cost_no_home' | 'no_record_no_home' | 'uncharged_days'; records: number }[];
   peopleListed: boolean; machinesListed: boolean;         // rows come back only for the right named in Access
 }

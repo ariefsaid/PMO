@@ -126,7 +126,7 @@ export function parseLeftOut(data: unknown): LeftOutList {
   const row = (...reasons: string[]) => listOf(shape({ id: text, name: text, code: text, reason: oneOf(...reasons), records: num }));
   return checked(data, 'left out', shape({
     peopleCount: num, machineCount: num, peopleListed: flag, machinesListed: flag,
-    people: row('no_rate', 'no_rate_no_home', 'no_record_no_home', 'uncharged_days'),
+    people: row('no_rate', 'no_rate_no_home', 'no_record_no_home', 'no_home', 'uncharged_days'),
     machines: row('no_cost', 'no_cost_no_home', 'no_record_no_home', 'uncharged_days'),
   }));
 }

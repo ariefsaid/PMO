@@ -130,6 +130,7 @@
       "no_cost_no_home": "No cost and no home project",
       "no_rate": "No pay rate",
       "no_rate_no_home": "No pay rate and no home project",
+      "no_home": "No home project",
       "no_record_no_home": "No record and no home project",
       "uncharged_days": "Some working days belong to no project"
     },

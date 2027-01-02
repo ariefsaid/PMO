@@ -130,6 +130,7 @@
       "no_cost_no_home": "Belum ada biaya dan proyek penempatan",
       "no_rate": "Belum ada tarif upah",
       "no_rate_no_home": "Belum ada tarif upah dan proyek penempatan",
+      "no_home": "Belum ada proyek penempatan",
       "no_record_no_home": "Tidak ada catatan dan proyek penempatan",
       "uncharged_days": "Beberapa hari kerja tidak masuk proyek mana pun"
     },
