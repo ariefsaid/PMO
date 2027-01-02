@@ -6,7 +6,8 @@ import { TEXT_LIMITS, type PaymentRequestDetail } from '@/src/lib/paymentRequest
 import { useStepEntry } from './stepEntry';
 import { exactMoney, heldStep, requestMoney } from './stepModel';
 import { Fact, Figures } from './stepParts';
-import { useWithheldTax, WithheldTaxFields } from './withheldTax';
+import { useWithheldTax } from './useWithheldTax';
+import { WithheldTaxFields } from './withheldTax';
 
 export interface TaxCheckProps {
   detail: PaymentRequestDetail;

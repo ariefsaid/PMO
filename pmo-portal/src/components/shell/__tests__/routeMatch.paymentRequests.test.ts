@@ -8,9 +8,9 @@ describe('the page that each payment request notice opens', () => {
     expect(entityRoute({ type: 'payment_list', id: 'l1', label: 'January' })).toBe('/finance/payment-lists/l1');
   });
   it.each([
-    ['/finance/payment-lists', '/finance', ['Finance', 'Payment lists']],
-    ['/finance/payment-lists/l1', '/finance', ['Finance', 'Payment lists']],
-  ])('%s lights its parent in the rail and never reads "Not found"', (path, parent, labels) => {
+    ['/finance/payment-lists', '/finance/payment-lists', ['Finance', 'Payment lists']],
+    ['/finance/payment-lists/l1', '/finance/payment-lists', ['Finance', 'Payment lists']],
+  ])('%s lights its entry in the rail and never reads "Not found"', (path, parent, labels) => {
     expect(railParentForPath(path)).toBe(parent);
     expect(breadcrumbForPath(path).map((crumb) => crumb.label)).toEqual(labels);
   });

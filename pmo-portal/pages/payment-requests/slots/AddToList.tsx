@@ -37,10 +37,11 @@ const AnswerDialog: React.FC<{ answer: Answer; onClose: () => void }> = ({ answe
   const held = nothing ? [] : (now.data?.lines ?? []).filter((line) => line.hold === 'held' && line.procurement_id !== null && answer.purchaseIds.includes(line.procurement_id));
   const title = nothing ? t('add.nothing') : t('add.done', { added: answer.added, purchases: answer.purchases });
   const where = t('add.now', { list: list.title, total: now.data?.lines.length ?? list.count + answer.added });
+  const all = !nothing && skipped.length === 0 && held.length === 0;
   const openLink = <Link to={`/finance/payment-lists/${list.id}`} className={buttonClasses('primary')}>{t('add.open')}</Link>;
   return (
-    <ListDialog title={title} onClose={onClose} footer={nothing ? <Button onClick={onClose}>{t('close')}</Button> : <><Button variant="ghost" onClick={onClose}>{t('close')}</Button>{openLink}</>}>
-      {!nothing && <p className="text-muted-foreground">{where}</p>}
+    <ListDialog title={title} titleHidden={all} onClose={onClose} footer={nothing ? <Button onClick={onClose}>{t('close')}</Button> : <><Button variant="ghost" onClick={onClose}>{t('close')}</Button>{openLink}</>}>
+      {all ? <ListNotice tone="plain" icon="check" title={title}><p>{where}</p></ListNotice> : !nothing && <p className="text-muted-foreground">{where}</p>}
       {held.map((line) => <ListNotice key={line.id} tone="plain" icon="info" title={t('add.heldTitle', { bill: line.title })}><p>{t('add.heldText')}</p></ListNotice>)}
       <SkippedBills heading={!nothing} skipped={skipped.map((bill) => ({ ...bill, id: bill.invoice_id }))} />
     </ListDialog>

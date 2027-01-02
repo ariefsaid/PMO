@@ -60,6 +60,8 @@ describe('adding the bills of purchases to a list', () => {
     await choose(/List 12 Nov/);
     const dialog = within(await screen.findByRole('dialog', { name: 'Added 3 bills from 2 purchases' }));
     expect(dialog.queryByRole('table')).not.toBeInTheDocument();
+    expect(dialog.getByRole('status')).toHaveTextContent('Added 3 bills from 2 purchases');
+    expect(dialog.getByRole('status')).toHaveTextContent('List 12 Nov. Now 15 bills.');
     expect(dialog.getByRole('link', { name: 'Open the list' })).toHaveAttribute('href', '/finance/payment-lists/list-1');
   });
 

@@ -201,19 +201,18 @@ describe('a payment without a request', () => {
 });
 
 describe('FastTrackLabel', () => {
-  it('marks the purchase and its estimated tax, and nothing on another purchase', () => {
+  it('marks the purchase, leaves the estimate to the row, and marks nothing on another purchase', () => {
     const { unmount } = draw(<FastTrackLabel procurementId="p" />);
     expect(screen.getByText('Fast track')).toBeInTheDocument();
-    expect(screen.getByText('Estimated')).toBeInTheDocument();
+    expect(screen.queryByText('Estimated')).not.toBeInTheDocument();
     unmount();
     draw(<FastTrackLabel procurementId="other" />);
     expect(screen.queryByText('Fast track')).not.toBeInTheDocument();
   });
-  it('drops the estimate when the tax is chosen', () => {
+  it('stays when the tax is chosen', () => {
     h.fast = [fastBill('b1', true)];
     draw(<FastTrackLabel procurementId="p" />);
     expect(screen.getByText('Fast track')).toBeInTheDocument();
-    expect(screen.queryByText('Estimated')).not.toBeInTheDocument();
   });
 });
 
