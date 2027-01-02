@@ -15,7 +15,13 @@ export interface HomeProjectCalls {
   apply: (rows: HomeProjectImportRow[]) => Promise<HomeProjectImportAnswer[]>;
 }
 /** What the import does with the person or the machine of a row, before its home project. */
-export interface SubjectPart { case: RowCase; effect: string; save?: () => Promise<unknown> }
+export interface SubjectPart {
+  case: RowCase; effect: string; save?: () => Promise<unknown>;
+  /** This row is saved, so the next row of the same person or machine sees its values. */
+  accept?: () => void;
+}
+/** The saved records, read once for each call. `isNew`: no live record has the code of this row. */
+export interface Subjects { isNew: (cells: Cells) => boolean; decide: (cells: Cells) => SubjectPart }
 
 /** Small enough that an interrupted save keeps most of its progress. The database takes at most 500 rows in one call. */
 const ROWS_PER_CALL = 200;
@@ -39,9 +45,9 @@ export const HOME_PROJECT_EXAMPLE = { homeProject: 'PRJ-0001', homeProjectFrom: 
 
 /**
  * The rows of an import with a home project: the person or machine part is decided here, the home project part by the
- * database, and the worse of the two is the case of the row. `readSubjects` reads the saved records once for each call.
+ * database, and the worse of the two is the case of the row. Rows of one code are decided in order: the second sees the first.
  */
-export function homeProjectRows(calls: HomeProjectCalls, readSubjects: () => Promise<(cells: Cells) => SubjectPart>, t?: TFunction): ServerRows {
+export function homeProjectRows(calls: HomeProjectCalls, readSubjects: () => Promise<Subjects>, t?: TFunction): ServerRows {
   const L = labelOf(t);
   const fill = (key: string, english: string, values: Record<string, string>) =>
     (t ? String(t(key, { ...values, defaultValue: english, interpolation: { escapeValue: false } })) : english.replace(/\{\{(\w+)\}\}/g, (_, name: string) => values[name] ?? ''));
@@ -81,13 +87,17 @@ export function homeProjectRows(calls: HomeProjectCalls, readSubjects: () => Pro
     return { index, case: verdict, effect: said.join(' · ') || nothing };
   };
   const decide = async (rows: ServerRow[]) => {
-    const subjectOf = await readSubjects();
-    const parts = rows.map((row) => ({ row, part: subjectOf(row.cells) }));
-    const sent = new Map(parts.filter(({ row }) => orNull(row.cells.homeProject) || orNull(row.cells.homeProjectFrom)).map(({ row, part }): [number, HomeProjectImportRow] => [row.index, {
-      index: row.index, code: row.cells.code.trim(), project_code: orNull(row.cells.homeProject), starts_on: orNull(row.cells.homeProjectFrom), new_person: part.case === 'new',
+    const subjects = await readSubjects();
+    const sent = new Map(rows.filter((row) => orNull(row.cells.homeProject) || orNull(row.cells.homeProjectFrom)).map((row): [number, HomeProjectImportRow] => [row.index, {
+      index: row.index, code: row.cells.code.trim(), project_code: orNull(row.cells.homeProject), starts_on: orNull(row.cells.homeProjectFrom), new_person: subjects.isNew(row.cells),
     }]));
     const answers = await ask(calls.check, [...sent.values()]);
-    return parts.map(({ row, part }) => ({ index: row.index, part, sent: sent.get(row.index), answer: answers.get(row.index), now: outcome(row.index, part, answers.get(row.index), sent.get(row.index)) }));
+    return rows.map((row) => {
+      const part = subjects.decide(row.cells);
+      const now = outcome(row.index, part, answers.get(row.index), sent.get(row.index));
+      if (now.case !== 'refused') part.accept?.();
+      return { index: row.index, part, sent: sent.get(row.index), answer: answers.get(row.index), now };
+    });
   };
 
   return {
@@ -207,18 +217,28 @@ export function makePeopleImportDescriptor(deps: PeopleImportDeps, t?: TFunction
   };
   const create = (input: PeopleImportInput) => repositories.people.create(input);
   /** The same match, changes and writes as the preview without home projects. */
-  const readPeople = async () => {
-    const records = new Map(await matchExisting.load());
-    return (c: Cells): SubjectPart => {
-      const record = records.get(matchExisting.keyOf(c));
+  const readPeople = async (): Promise<Subjects> => {
+    /** `saved.id` is filled when this import adds the person, so a later row of the file can update them. */
+    const people = new Map((await matchExisting.load()).map(([key, record]) => [key, { record: record as PersonListRow, saved: { id: (record as PersonListRow).id } }]));
+    const isNew = (c: Cells) => !people.has(matchExisting.keyOf(c));
+    const decide = (c: Cells): SubjectPart => {
+      const known = people.get(matchExisting.keyOf(c));
+      const record = known?.record;
+      const saved = known?.saved ?? { id: '' };
+      const accept = () => {
+        const { name, job_title = record?.job_title ?? null, manager_id = record?.manager_id ?? null } = toInput(c);
+        people.set(matchExisting.keyOf(c), { saved, record: { id: saved.id, code: c.code.trim(), profile_id: null, archived_at: null, ...record, name, job_title, manager_id } });
+      };
       const refused = matchExisting.refuse?.(record, c);
       if (refused) return { case: 'refused', effect: Object.values(refused).join(' ') };
-      if (record === undefined) return { case: 'new', effect: L('dailyProfit:home.import.effect.addPerson', 'Adds this person'), save: () => create(toInput(c)) };
+      if (record === undefined) return { case: 'new', effect: L('dailyProfit:home.import.effect.addPerson', 'Adds this person'), accept,
+        save: async () => { saved.id = (await create(toInput(c))).id; } };
       const changes = matchExisting.changes(record, c);
       if (changes.length === 0) return { case: 'unchanged', effect: '' };
-      return { case: 'changed', save: () => matchExisting.update(record, c),
+      return { case: 'changed', accept, save: () => matchExisting.update({ ...record, id: saved.id }, c),
         effect: changes.map(({ field, from, to }) => (t ? String(t('dailyProfit:home.import.effect.change', '{{field}}: {{from}} → {{to}}', { field, from: from || '—', to, interpolation: { escapeValue: false } })) : `${field}: ${from || '—'} → ${to}`)).join(', ') };
     };
+    return { isNew, decide };
   };
 
   return {
@@ -237,8 +257,10 @@ export function makePeopleImportDescriptor(deps: PeopleImportDeps, t?: TFunction
     validateSheet: (rows) => {
       const first = new Map<string, number>();
       return rows.map((c, i) => {
-        const key = norm(c.code);
+        let key = norm(c.code);
         if (key === '') return {};
+        // With a home project a person may have a row for each start.
+        if (deps.homeProject) key = `${key}|${(c.homeProjectFrom ?? '').trim()}`;
         const at = first.get(key);
         if (at === undefined) { first.set(key, i); return {}; }
         return { code: L('import:people.error.repeat', 'This employee code already appears in row {n}.').replace('{n}', String(at + 2)) };
