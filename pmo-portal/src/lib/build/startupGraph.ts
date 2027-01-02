@@ -21,6 +21,8 @@ export const SMALL_SHARED = [
   '/src/hooks/useOpenParam.ts', '/src/components/blocks/SectionHeader.tsx', '/pages/work-order-detail/materialSections.ts',
   '/src/lib/ui/metaLine.tsx', '/pages/work-order-detail/planApproval.ts', '/src/lib/billingStages.ts', '/src/components/blocks/LateText.tsx', '/src/lib/ui/readStateModel.ts',
   '/pages/equipment/equipmentWeek.ts', '/src/components/dashboard/restructure/currencyOrder.ts', '/src/lib/tasks/taskPriorityLabel.ts',
+  // The hooks of purchases and payment requests serve five pages. The two files before them are what they need.
+  '/src/lib/adapterSeam/pendingPush.ts', '/src/hooks/procurementQueryKeys.ts', '/src/hooks/useProcurementRecords.ts',
 ];
 /**
  * #3617: the route table (appRoutes.tsx) and what it imports statically, less the startup set. Every signed-in page
