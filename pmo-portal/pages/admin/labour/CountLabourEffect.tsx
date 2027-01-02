@@ -69,7 +69,8 @@ export default function CountLabourEffect({ canManage }: { canManage: boolean })
   const leave = () => navigate(countLabourAddress(null, params));
   const title = stopping ? t('counting.titleStop', 'Stop counting labour in project cost')
     : counted ? t('counting.titleMove', 'Change the start date of labour in project cost') : t('counting.title', 'Count labour in project cost');
-  const crumbs = <Breadcrumb parts={[{ label: t('counting.labourCost', 'Labour cost'), onClick: leave }, { label: t('counting.projectCost', 'Project cost') }]} />;
+  // The key on the last part keeps the way back visible on a phone.
+  const crumbs = <Breadcrumb parts={[{ label: t('counting.labourCost', 'Labour cost'), onClick: leave }, { label: t('counting.projectCost', 'Project cost'), i18nKey: 'labourCost:counting.projectCost' }]} />;
 
   if (!canManage || (state.data && !possible)) {
     return <div className="space-y-4">{crumbs}<SettingsSection title={title} hideTitle><CountLabourSetting canManage={canManage} /></SettingsSection></div>;
@@ -119,7 +120,7 @@ export default function CountLabourEffect({ canManage }: { canManage: boolean })
     { key: 'now', header: t('counting.projects.now', 'Cost now'), kind: 'money', cell: (p) => money(p.costNow, p.currency) },
     { key: 'labour', header: t('counting.projects.labour', 'Labour'), kind: 'money', cell: (p) => signed(p.labour, p.currency, p.currency !== currency) ?? money(null, p.currency) },
     { key: 'after', header: t('counting.projects.after', 'Cost after'), kind: 'money', cell: (p) => <span className="font-semibold">{money(p.costAfter, p.currency)}</span> },
-    { key: 'left', header: t('counting.projects.left', 'Budget left after'), kind: 'money', cell: (p) => p.leftAfter === null && p.costAfter !== null && p.currency === currency
+    { key: 'left', header: t('counting.projects.left', 'Budget left after'), kind: 'money', size: 150, cell: (p) => p.leftAfter === null && p.costAfter !== null && p.currency === currency
       ? <span className="text-muted-foreground">{t('counting.projects.noBudget', 'No budget')}</span>
       : <VarianceCell value={p.leftAfter === null ? null : Number(p.leftAfter)} className="px-0 data-negative:px-1.5">{money(p.leftAfter, p.currency)}</VarianceCell> },
     { key: 'unpriced', header: t('counting.projects.unpriced', 'Hours without a rate'), kind: 'number', cell: (p) => <span className={Number(p.unpricedHours) > 0 ? 'text-warning-foreground' : 'text-muted-foreground'}>
