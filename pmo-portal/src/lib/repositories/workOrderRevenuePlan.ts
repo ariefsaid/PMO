@@ -9,7 +9,6 @@ export type { RevenuePlanSettings } from '@/src/lib/db/workOrderRevenuePlan';
 
 export const workOrderRevenuePlanRepository = {
   settings: () => wrap(() => db.getRevenuePlanSettings()),
-  setSettings: (enabled: boolean, weekdays: number[]) => wrap(() => db.setRevenuePlanSettings(enabled, weekdays)),
   forWorkOrder: (workOrderId: string, asOf?: string) => wrap(() => db.getWorkOrderRevenuePlan(workOrderId, asOf)),
   forProject: (projectId: string, asOf?: string) => wrap(() => db.getProjectRevenuePlan(projectId, asOf)),
   setDay: (workOrderId: string, date: string, amount: string) => wrap(() => db.setPlanDay(workOrderId, date, amount)),

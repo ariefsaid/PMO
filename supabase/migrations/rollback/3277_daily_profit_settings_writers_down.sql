@@ -53,3 +53,4 @@ begin
   end if;
   return '{"id": null}'::jsonb;
 end $$;
+drop function if exists public.dp_list_after(text[], text[], jsonb);

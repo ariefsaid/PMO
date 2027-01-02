@@ -59,32 +59,6 @@ export function usePeopleMutations() {
   return { create, update, markLeft };
 }
 
-const homeProjectKey = (orgId: string | undefined, personId: string) => ['people-home-project', orgId, personId] as const;
-
-/** The home projects of one person, newest start first. */
-export function usePersonHomeProjects(personId: string) {
-  const orgId = useAuth().currentUser?.org_id;
-  return useQuery({
-    queryKey: homeProjectKey(orgId, personId),
-    queryFn: () => repositories.people.listHomeProjects(personId),
-    enabled: Boolean(orgId && personId),
-  });
-}
-
-/** Move a person, or cancel a move that has not started. The save waits for the history on the record only. */
-export function usePersonHomeProjectMutations(personId: string) {
-  const qc = useQueryClient();
-  const orgId = useAuth().currentUser?.org_id;
-  const refresh = () => {
-    void qc.invalidateQueries({ queryKey: ['daily-profit'] });
-    return qc.invalidateQueries({ queryKey: homeProjectKey(orgId, personId) });
-  };
-  return {
-    save: useMutation({ mutationFn: (v: { projectId: string; startsOn: string }) => repositories.people.saveHomeProject({ personId, ...v }), onSuccess: refresh }),
-    cancel: useMutation({ mutationFn: (id: string) => repositories.people.cancelHomeProject(id), onSuccess: refresh }),
-  };
-}
-
 /** The people no daily cost counts in the month of `today`, the period the left-out list opens with. It sits under the daily profit key, so a new home project counts again. */
 export function usePeopleLeftOut(today: string, enabled: boolean) {
   const from = monthStart(today);

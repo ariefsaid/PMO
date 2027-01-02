@@ -4,8 +4,8 @@
     "asset": "Machine",
     "change": "Change days",
     "changeRow": "Change its row",
-    "checkHelp": "The hourly rental check covers these days already. Change them in that check.",
-    "checkMachine": "Machine of the rental check",
+    "checkHelp": "Days from the hourly rental check are changed in that check.",
+    "checkOpen": "Open rental checks",
     "checkSource": "From the hourly rental check",
     "dayCount_one": "{{count}} day",
     "dayCount_other": "{{count}} days",
@@ -33,8 +33,6 @@
     "remove": "Remove days",
     "removeHelp": "The days of {{name}} leave this bill. The cost of those days becomes an estimate again.",
     "save": "Save days",
-    "termsFailed": "The rental terms of {{machine}} could not be read. They say which cost this bill replaces, so nothing is saved until they are read.",
-    "termsMissing": "No rental terms of {{machine}} that you can see cover these days. They say which cost this bill replaces, so nothing is saved without them.",
     "title": "Days of this bill",
     "to": "To",
     "toBeforeFrom": "The last day is before the first day. The earliest is {{day}}.",
@@ -44,7 +42,7 @@
   "calendar": {
     "daysInRecords": "Records in days",
     "help": "Used for the monthly cost per day and the revenue plan. Applies also when the revenue plan is off.",
-    "hoursHelp": "Attendance recorded in days is divided over projects by hours with this number. Equipment availability counts with it too.",
+    "hoursHelp": "Machine use recorded in days becomes hours with this number, to divide a day over projects. Equipment availability counts with it too.",
     "hoursLoadError": "The hours could not be loaded.",
     "hoursOfDay": "Hours in one day of a record",
     "hoursRange": "Enter more than 0 and at most 24 hours, with at most 2 decimals.",
@@ -149,15 +147,9 @@
     "waitsReports_other": "{{count}} site reports wait for validation."
   },
   "error": {
-    "DP_BAD_AMOUNT": "Enter an amount above 0 with at most 2 decimals. A price per litre can have 4.",
-    "DP_BAD_DATE": "Enter a date between 2000 and 2100.",
     "DP_NOT_FOUND": "This record was not found. It may have been removed; refresh the page.",
-    "DP_NOT_FUTURE": "Only a move that has not started can be cancelled",
-    "DP_NOT_OWNED": "This machine is rented. Its cost comes from the rental terms, so it has no monthly cost.",
     "DP_PERIOD": "Choose a period of at most 366 days, with the start before the end.",
-    "DP_ROLE": "Your role cannot do this. Ask your administrator.",
-    "DP_STALE": "Someone else changed this. Refresh the page and try again.",
-    "DP_VENDOR_WORKER": "This person belongs to a vendor, so they have no home project."
+    "DP_ROLE": "Your role cannot do this. Ask your administrator."
   },
   "fuel": {
     "badPrice": "Enter a price above 0 with at most 4 decimals.",
@@ -211,6 +203,7 @@
     "subcontractors": "Subcontractors"
   },
   "home": {
+    "alreadyCancelled": "This move is already cancelled.",
     "cancelled": "Move cancelled",
     "closedProject": "This project is closed or no longer exists. Choose another project.",
     "columnBy": "Changed by",
@@ -219,7 +212,7 @@
     "columnUntil": "End",
     "current": "Current home project",
     "earliest": "The current home project started {{date}}. Earliest {{first}}.",
-    "earliestPlanned": "A move is planned for {{date}}. Earliest {{first}}.",
+    "earliestPlanned": "A move to {{project}} is planned from {{date}}. Earliest {{first}}. For an earlier date, cancel that move first.",
     "empty": "No home project yet",
     "emptyMachine": "Without a field record and without a home project, the cost of a working day is charged to no project. This machine is on the list of what is not counted.",
     "emptyPerson": "Without a field record and without a home project, the cost of a working day is charged to no project. This person is on the list of what is not counted.",
@@ -276,7 +269,6 @@
     "moveTitle": "Move home project",
     "moved": "Home project saved",
     "none": "No project yet",
-    "notFuture": "This move has started, so it cannot be cancelled. Move to another project instead.",
     "now": "Now",
     "nowNone": "No home project now",
     "pastTitle": "Days already calculated change",
@@ -365,7 +357,7 @@
     "columnUsed": "Used",
     "current": "Current monthly cost",
     "earliest": "The monthly cost started {{date}}. Earliest {{first}}.",
-    "earliestPlanned": "A cost is planned from {{date}}. Earliest {{first}}.",
+    "earliestPlanned": "A monthly cost is planned from {{date}}. Earliest {{first}}.",
     "empty": "No monthly cost yet",
     "emptyBody": "Without a monthly cost, the working days of this machine carry no cost. This machine is on the list of what is not counted.",
     "formTitle": "New monthly cost",

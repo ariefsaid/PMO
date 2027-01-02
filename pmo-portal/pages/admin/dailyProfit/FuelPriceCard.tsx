@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { usePermission } from '@/src/auth/usePermission';
 import { Button } from '@/src/components/blocks/ActionButton';
@@ -9,6 +9,7 @@ import { useToast } from '@/src/components/blocks/Toast';
 import { ConfirmDialog } from '@/src/components/blocks/dialogs';
 import { Combobox, DateField, NumberField, SelectField } from '@/src/components/blocks/fields';
 import { FormGrid, type SubmitError } from '@/src/components/blocks/form';
+import { focusAfterRow } from '@/src/components/blocks/form/inlineRow';
 import { focusFirstInvalid } from '@/src/components/blocks/form/focusFirstInvalid';
 import { EntityFormModal } from '@/src/components/templates/EntityFormModal';
 import { useDailyProfitSetup, useDailyProfitSetupMutations } from '@/src/hooks/useDailyProfitSetup';
@@ -75,10 +76,15 @@ const FuelPriceCard: React.FC = () => {
   const setup = useDailyProfitSetup(may);
   const m = useDailyProfitSetupMutations();
   const refusal = useRefusalLine();
+  const newPriceRef = useRef<HTMLButtonElement>(null);
+  const itemsRef = useRef<HTMLDivElement>(null);
   const [adding, setAdding] = useState(false);
   const [removing, setRemoving] = useState<FuelPrice | null>(null);
   const [removeError, setRemoveError] = useState<string>();
   const [error, setError] = useState<string>();
+  // The button of a removed item leaves with its row, so focus goes to the field that adds one.
+  const [listSaves, setListSaves] = useState(0);
+  useEffect(() => { if (listSaves) focusAfterRow(() => itemsRef.current?.querySelector<HTMLElement>('button, [role="combobox"]')); }, [listSaves]);
   const settings = setup.data?.settings;
   const itemIds = settings?.fuelItemIds ?? [];
   const items = useStockItemsByIds(itemIds);
@@ -90,6 +96,7 @@ const FuelPriceCard: React.FC = () => {
     if (busy) return;
     setError(undefined);
     try { await m.saveSettings.mutateAsync(patch); toast(t('fuel.saved'), undefined, 'success'); } catch (err) { setError(refusal(err)); }
+    setListSaves((n) => n + 1);
   };
   const remove = async () => {
     if (!removing) return;
@@ -137,7 +144,7 @@ const FuelPriceCard: React.FC = () => {
                   ))}
                 </ul>
               )}
-              <Button variant="outline" className="max-sm:min-h-11" onClick={() => setAdding(true)}>{t('fuel.newPrice')}</Button>
+              <Button variant="outline" className="max-sm:min-h-11" ref={newPriceRef} onClick={() => setAdding(true)}>{t('fuel.newPrice')}</Button>
             </SettingRow>
           )}
           <SettingRow className={`${rowClass} pb-0`} label={t('fuel.items.label')} help={t('fuel.items.help')}>
@@ -148,13 +155,13 @@ const FuelPriceCard: React.FC = () => {
                   {itemIds.map((id) => (
                     <RemovableListItem key={id}>
                       <span className="min-w-0 flex-1 break-words">{itemName(id)}</span>
-                      <Button variant="ghost" size="sm" className="max-sm:min-h-11" disabled={busy} aria-label={t('fuel.items.remove', { item: itemName(id) })} onClick={() => void save({ fuelItemIds: itemIds.filter((one) => one !== id) })}>{t('fuel.remove')}</Button>
+                      <Button variant="ghost" size="sm" className="max-sm:min-h-11" disabled={busy} aria-label={t('fuel.items.remove', { item: itemName(id) })} onClick={() => void save({ fuelItemIds: itemIds.filter((one) => one !== id), fuelItemIdsBefore: itemIds })}>{t('fuel.remove')}</Button>
                     </RemovableListItem>
                   ))}
                 </ul>
               )}
-            <div className="w-full max-w-md">
-              <Combobox searchSurface="stock-item-picker" module="administration" label={t('fuel.items.add')} value={null} onChange={(id) => void save({ fuelItemIds: [...itemIds, id] })}
+            <div ref={itemsRef} className="w-full max-w-md">
+              <Combobox searchSurface="stock-item-picker" module="administration" label={t('fuel.items.add')} value={null} onChange={(id) => void save({ fuelItemIds: [...itemIds, id], fuelItemIdsBefore: itemIds })}
                 loadOptions={async () => (catalogue.data ?? []).filter((item) => !itemIds.includes(item.id)).map((item) => ({ value: item.id, label: item.name, sub: item.code }))}
                 statusOverride={catalogue.isError ? 'error' : catalogue.data ? undefined : 'loading'} onRetry={() => void catalogue.refetch()}
                 placeholder={t('fuel.items.placeholder')} searchPlaceholder={t('fuel.items.search')} noun={t('fuel.items.noun')} />
@@ -164,7 +171,7 @@ const FuelPriceCard: React.FC = () => {
       {adding && <NewPriceForm prices={prices} saving={m.saveFuelPrice.isPending} onClose={() => setAdding(false)}
         onSave={async (price) => { await m.saveFuelPrice.mutateAsync(price); setAdding(false); toast(t('fuel.priceSaved'), undefined, 'success'); }} />}
       <ConfirmDialog open={removing !== null} title={t('fuel.removeTitle')} description={t('fuel.removeBody')} confirmLabel={t('fuel.remove')}
-        loading={m.archiveFuelPrice.isPending} error={removeError} onConfirm={() => void remove()} onCancel={() => setRemoving(null)} />
+        loading={m.archiveFuelPrice.isPending} error={removeError} restoreFocusFallback={() => newPriceRef.current} onConfirm={() => void remove()} onCancel={() => setRemoving(null)} />
     </section>
   );
 };

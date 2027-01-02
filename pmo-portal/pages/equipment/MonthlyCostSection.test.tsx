@@ -112,6 +112,20 @@ describe('monthly cost of an owned machine', () => {
     expect(section()).toHaveTextContent(/25,000,000 per month from 1 Nov/);
     expect(within(section()).getByRole('row', { name: /25,000,000/ })).toHaveTextContent('Not used yet');
   });
+  it('a start before a planned cost names that cost', async () => {
+    h.q = ready([cost({ id: 'c2', startsOn: '2026-11-01', amount: 25_000_000 }), cost({ endsOn: '2026-10-31' })]);
+    draw();
+    const dialog = await openForm('24000000', '20 Oct 2026');
+    expect(within(dialog).getByRole('alert')).toHaveTextContent('A monthly cost is planned from 1 Nov. Earliest 2 Nov.');
+  });
+  it('focus goes to the new cost button after the first cost is saved', async () => {
+    h.q = ready([]);
+    h.save.mockImplementation(async () => { h.q = ready([cost({})]); });
+    draw();
+    const dialog = await openForm('24000000', '1 Jul 2026');
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Save cost' }));
+    await waitFor(() => expect(within(section()).getByRole('button', { name: 'New cost' })).toHaveFocus());
+  });
   it('without a cost it says what that means and offers the form', async () => {
     h.q = ready([]);
     draw();

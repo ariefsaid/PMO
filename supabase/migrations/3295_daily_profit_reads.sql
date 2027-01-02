@@ -19,16 +19,10 @@
 -- With "days": true the list also gives the days of each project and the pay right of the reader. The export asks for it, and the
 -- screen does not (REQ-42). One pass of dp_period reads the days of all projects, and dp_day_json masks them as it does on the page.
 --
--- get_dp_bill_covers answers for the section "Days of this bill" (REQ-26): the days of the bill, and the lines of its purchase that are fuel. The
--- person who may record the bill may not be a reader of the daily profit settings, so the answer names the lines and no setting.
---
 -- New internal functions: dp_read_date, dp_read_period, dp_read_days, dp_read_project, dp_unused_counts, dp_day_json, dp_period, dp_left_out_seen.
 -- Test: supabase/tests/3292_dp_reads.test.sql. Rollback: rollback/3295_daily_profit_reads_down.sql.
 --
 -- The empty body of 3271 goes:
--- drops: get_dp_bill_covers(uuid) | "return (select coalesce(jsonb_agg(jsonb_build_object('id', c.id, 'groupKey', c.group_key, 'assetId', c.asset_id, 'coverFrom', c.cover_from, 'coverTo', c.cover_to)" | the same rows stand under the key covers
--- drops: get_dp_bill_covers(uuid) | "order by c.cover_from, c.group_key, c.id), '[]'::jsonb)" | the same order stands under the key covers
--- drops: get_dp_bill_covers(uuid) | "from public.dp_bill_covers c where c.invoice_id = p_invoice);" | the same read stands under the key covers
 -- drops: daily_profit_left_out(jsonb) | "declare v_pay boolean;" | the empty answer is replaced by the figures
 -- drops: daily_profit_left_out(jsonb) | "return jsonb_build_object('peopleCount', 0, 'machineCount', 0, 'people', '[]'::jsonb, 'machines', '[]'::jsonb," | the empty answer is replaced by the figures
 -- drops: daily_profit_left_out(jsonb) | "'peopleListed', v_pay or public.actor_may_write_people()," | the empty answer is replaced by the figures
@@ -330,25 +324,4 @@ begin
       'machines', coalesce((select jsonb_agg(jsonb_build_object('id', m.id, 'name', m.name, 'code', m.code, 'reason', m.reason, 'records', m.records) order by m.name, m.id)
                               from machines m where v_machines), '[]'::jsonb),
       'peopleListed', v_people, 'machinesListed', v_machines));
-end $$;
-
--- ── the days of a bill ──────────────────────────────────────────────────────────────────────────────
-create or replace function public.get_dp_bill_covers(p_invoice uuid) returns jsonb
-  language plpgsql stable security definer set search_path = public, pg_temp as $$
-declare v_purchase uuid;
-begin
-  perform public.assert_not_light();
-  perform public.assert_is_active_member();
-  select i.procurement_id into v_purchase from public.procurement_invoices i where i.id = p_invoice and i.org_id = (select public.auth_org_id());
-  if not found then raise exception 'DP_NOT_FOUND: this bill does not exist' using errcode = 'P0002'; end if;
-  if not public.dp_may_record_bill(v_purchase) then
-    raise exception 'DP_ROLE: you have no right to read this' using errcode = '42501';
-  end if;
-  return jsonb_build_object(
-    'covers', (select coalesce(jsonb_agg(jsonb_build_object('id', c.id, 'groupKey', c.group_key, 'assetId', c.asset_id, 'coverFrom', c.cover_from, 'coverTo', c.cover_to)
-                                         order by c.cover_from, c.group_key, c.id), '[]'::jsonb)
-                 from public.dp_bill_covers c where c.invoice_id = p_invoice),
-    'fuelLineIds', (select coalesce(jsonb_agg(l.id order by l.id), '[]'::jsonb)
-                      from public.procurement_items l join public.daily_profit_settings s on s.org_id = l.org_id
-                     where l.procurement_id = v_purchase and l.stock_item_id = any (s.fuel_item_ids)));             -- mut:dpr_fuel_lines
 end $$;

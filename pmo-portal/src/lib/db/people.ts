@@ -183,8 +183,9 @@ export async function listPersonHomeProjects(personId: string): Promise<HomeProj
   if (error) fail(error);
   return listWith<HomeProjectRow>(data, 'id', 'projectId', 'projectName', 'startsOn', 'changedBy', 'changedAt');
 }
+/** A new move: the server refuses a day that has one already (`id` null), so nobody replaces the move of another person. */
 export async function savePersonHomeProject(input: PersonHomeProjectInput): Promise<void> {
-  const { error } = await supabase.rpc('save_people_home_project', { p: { worker_id: input.personId, project_id: input.projectId, starts_on: input.startsOn } });
+  const { error } = await supabase.rpc('save_people_home_project', { p: { worker_id: input.personId, project_id: input.projectId, starts_on: input.startsOn, id: null } });
   if (error) fail(error);
 }
 /** Only a move that has not started yet. */

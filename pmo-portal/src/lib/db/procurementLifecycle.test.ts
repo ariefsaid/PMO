@@ -549,10 +549,10 @@ describe('isPreCutoverProcurement (FR-ECA-030)', () => {
 });
 
 describe('the days that a bill covers (daily profit, REQ-26)', () => {
-  const row = { id: 'c1', groupKey: 'machines_monthly', assetId: 'a1', coverFrom: '2026-10-01', coverTo: '2026-10-31' };
+  const row = { id: 'c1', groupKey: 'machines_monthly', assetId: 'a1', coverFrom: '2026-10-01', coverTo: '2026-10-31', check: false };
 
   it('reads the days of one bill, and which lines of its purchase are fuel', async () => {
-    const answer = { covers: [row, { ...row, id: 'c2', groupKey: 'fuel', assetId: null }], fuelLineIds: ['line-1'] };
+    const answer = { covers: [row, { ...row, id: 'c2', groupKey: 'fuel', assetId: null }, { ...row, id: 'k1', check: true }], fuelLineIds: ['line-1'] };
     makeRpcBuilder({ data: answer, error: null });
     await expect(billCovers('i1')).resolves.toEqual(answer);
     expect(mockRpc).toHaveBeenCalledWith('get_dp_bill_covers', { p_invoice: 'i1' });
@@ -567,8 +567,10 @@ describe('the days that a bill covers (daily profit, REQ-26)', () => {
 
   it('sends the days without an organisation, and keeps the refusal code', async () => {
     makeRpcBuilder({ data: { id: null }, error: null });
-    await saveBillCover({ invoiceId: 'i1', groupKey: 'fuel', assetId: null, coverFrom: '2026-10-01', coverTo: '2026-10-31' });
-    expect(mockRpc).toHaveBeenCalledWith('save_dp_bill_cover', { p: { invoice_id: 'i1', group_key: 'fuel', asset_id: null, cover_from: '2026-10-01', cover_to: '2026-10-31' } });
+    await saveBillCover({ invoiceId: 'i1', id: null, groupKey: 'fuel', assetId: null, coverFrom: '2026-10-01', coverTo: '2026-10-31' });
+    expect(mockRpc).toHaveBeenCalledWith('save_dp_bill_cover', { p: { invoice_id: 'i1', id: null, group_key: 'fuel', asset_id: null, cover_from: '2026-10-01', cover_to: '2026-10-31' } });
+    await saveBillCover({ invoiceId: 'i1', id: 'c1', assetId: 'a1', coverFrom: '2026-10-01', coverTo: '2026-10-31' });
+    expect(mockRpc).toHaveBeenLastCalledWith('save_dp_bill_cover', { p: { invoice_id: 'i1', id: 'c1', asset_id: 'a1', cover_from: '2026-10-01', cover_to: '2026-10-31' } });
     makeRpcBuilder({ data: null, error: { message: 'DP_ROLE: no right', code: '42501' } });
     await expect(removeBillCover('c1')).rejects.toMatchObject({ code: '42501', message: 'DP_ROLE: no right' });
   });

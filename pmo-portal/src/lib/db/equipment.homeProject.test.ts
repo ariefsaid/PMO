@@ -16,17 +16,17 @@ describe('home project and monthly cost of a machine (REQ-05 to REQ-09)', () => 
     expect(await listAssetMonthlyCosts('a1')).toEqual([]);
     expect(h.calls).toEqual([['get_equipment_home_projects', { p_asset: 'a1' }], ['get_equipment_monthly_costs', { p_asset: 'a1' }]]);
   });
-  it('saves and cancels one move', async () => {
+  it('saves one move as a new row, and cancels one', async () => {
     await saveAssetHomeProject({ assetId: 'a1', projectId: 'p2', startsOn: '2026-11-01' });
     await cancelAssetHomeProject('h2');
     expect(h.calls).toEqual([
-      ['save_equipment_home_project', { p: { asset_id: 'a1', project_id: 'p2', starts_on: '2026-11-01' } }],
+      ['save_equipment_home_project', { p: { asset_id: 'a1', project_id: 'p2', starts_on: '2026-11-01', id: null } }],
       ['cancel_equipment_home_project', { p_id: 'h2' }],
     ]);
   });
-  it('sends a monthly cost as exact text with its currency', async () => {
+  it('sends a monthly cost as a new row, as exact text with its currency', async () => {
     await saveAssetMonthlyCost({ assetId: 'a1', startsOn: '2026-11-01', amount: '23760000.50', currency: 'IDR' });
-    expect(h.calls).toEqual([['save_equipment_monthly_cost', { p: { asset_id: 'a1', starts_on: '2026-11-01', amount: '23760000.50', currency: 'IDR' } }]]);
+    expect(h.calls).toEqual([['save_equipment_monthly_cost', { p: { asset_id: 'a1', starts_on: '2026-11-01', amount: '23760000.50', currency: 'IDR', id: null } }]]);
   });
   it('sends the import rows to the check and to the save, and refuses an answer that is no list', async () => {
     const rows = [{ index: 0, code: 'EX-1', project_code: 'PRJ-1', starts_on: '2026-11-01', new_person: false }];

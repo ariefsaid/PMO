@@ -1,4 +1,4 @@
-import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useInfiniteQuery, useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
 import { repositories } from '@/src/lib/repositories';
 import { useOrgId } from '@/src/hooks/useOrgId';
 import { equipmentAllocationsQuery, equipmentAssetPagesQuery, equipmentAssetQuery, equipmentCostingQuery, equipmentUsageTotalsQuery } from '@/src/lib/routeQueries/equipmentReads';
@@ -88,11 +88,12 @@ export function useEquipmentAllocations(q: { assetId?: string; projectId?: strin
 
 
 /** Every write refreshes every equipment read plus the project's finances: one set of facts on screens that sit side by side. */
-function useEquipmentMutation<A, R>(fn: (a: A) => Promise<R>, opts: { roots?: readonly string[]; deferInvalidate?: boolean } = {}) {
+function useEquipmentMutation<A, R>(fn: (a: A) => Promise<R>, opts: { roots?: readonly string[]; deferInvalidate?: boolean; onError?: (qc: QueryClient) => void } = {}) {
   const qc = useQueryClient();
   const roots = opts.roots ?? EQUIPMENT_QUERY_ROOTS;
   return useMutation({
     mutationFn: fn,
+    onError: () => opts.onError?.(qc),
     onSuccess: () => {
       if (opts.deferInvalidate) return;
       for (const root of [...roots, PROJECT_FINANCES_ROOT]) void qc.invalidateQueries({ queryKey: [root] });
@@ -145,15 +146,6 @@ export const useEndCosting = () =>
 export const usePreviewCosting = () =>
   useMutation({ mutationFn: (draft: CostingDraft) => repositories.equipment.previewCosting(draft) });
 
-/** The home projects of one machine, newest start first. */
-export function useAssetHomeProjects(assetId: string) {
-  const orgId = useOrgId();
-  return useQuery({
-    queryKey: ['equipment-home-project', orgId, assetId],
-    queryFn: () => repositories.equipment.listHomeProjects(assetId),
-    enabled: Boolean(orgId && assetId),
-  });
-}
 /** The monthly costs of one owned machine, newest start first. */
 export function useAssetMonthlyCosts(assetId: string) {
   const orgId = useOrgId();
@@ -163,14 +155,9 @@ export function useAssetMonthlyCosts(assetId: string) {
     enabled: Boolean(orgId && assetId),
   });
 }
-const HOME_PROJECT_ROOTS = ['equipment-home-project', 'daily-profit'] as const;
-export const useSaveAssetHomeProject = () =>
-  useEquipmentMutation((input: Parameters<typeof repositories.equipment.saveHomeProject>[0]) => repositories.equipment.saveHomeProject(input), { roots: HOME_PROJECT_ROOTS });
-export const useCancelAssetHomeProject = () =>
-  useEquipmentMutation((id: string) => repositories.equipment.cancelHomeProject(id), { roots: HOME_PROJECT_ROOTS });
 export const useSaveAssetMonthlyCost = () =>
   useEquipmentMutation((input: Parameters<typeof repositories.equipment.saveMonthlyCost>[0]) => repositories.equipment.saveMonthlyCost(input),
-    { roots: ['equipment-monthly-cost', 'daily-profit'] });
+    { roots: ['equipment-monthly-cost', 'daily-profit'], onError: (qc) => void qc.invalidateQueries({ queryKey: ['equipment-monthly-cost'] }) });
 /** The machines no daily cost counts in the month of `today`, the period the left-out list opens with. It sits under the daily profit key, so a new home project counts again. */
 export function useMachinesLeftOut(today: string, enabled: boolean) {
   const from = monthStart(today);

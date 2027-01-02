@@ -245,6 +245,7 @@ const ROUTE_PATTERNS: readonly RoutePattern[] = [
   { segments: ['administration', 'clearance', ':personId'], route: '/administration/clearance/:personId', page_type: 'record' },
   { segments: ['administration', 'exchange-rates'], route: '/administration/exchange-rates', page_type: 'list' },
   { segments: ['administration', 'labour-cost'], route: '/administration/labour-cost', page_type: 'list' },
+  { segments: ['administration', 'fuel-price'], route: '/administration/fuel-price', page_type: 'form' },
   { segments: ['administration', 'cost-attribution'], route: '/administration/cost-attribution', page_type: 'form' },
   { segments: ['administration', 'terminology'], route: '/administration/terminology', page_type: 'form' },
   { segments: ['administration', 'scheduled-reports'], route: '/administration/scheduled-reports', page_type: 'list' },
