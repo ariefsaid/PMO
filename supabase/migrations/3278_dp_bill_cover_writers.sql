@@ -11,6 +11,7 @@
 -- drops: save_dp_bill_cover(jsonb) | "select i.procurement_id into v_purchase from public.procurement_invoices i" | The same read, which keeps the bill too.
 -- drops: save_dp_bill_cover(jsonb) | "where i.id = (p ->> 'invoice_id')::uuid and i.org_id = (select public.auth_org_id());" | The same test, with the organisation in a variable.
 -- drops: dp_may_record_bill(uuid) | "or ((select public.actor_holds_job_role('project_administrator')) and (select public.actor_shown_prices()) and x.approved_by_id is not null))), false)" | The same arm. Two conditions follow it, so it closes one bracket less.
+-- drops: get_dp_bill_covers(uuid) | "perform 1 from public.procurements x where x.id = p_procurement and x.org_id = (select public.auth_org_id());" | The organisation is read once into a variable.
 -- drops: get_dp_bill_covers(uuid) | "return '[]'::jsonb;" | The empty answer of 3271 gives way to the rows.
 -- drops: remove_dp_bill_cover(uuid) | "select i.procurement_id into v_purchase from public.dp_bill_covers c join public.procurement_invoices i on i.id = c.invoice_id" | The same read, which keeps the bill and the group for the audit log.
 -- drops: remove_dp_bill_cover(uuid) | "where c.id = p_id and c.org_id = (select public.auth_org_id());" | The same test, with the organisation in a variable.
@@ -95,26 +96,38 @@ begin
     jsonb_build_object('invoice_id', v_row.invoice_id, 'group_key', v_row.group_key, 'asset_id', v_row.asset_id, 'cover_from', v_row.cover_from, 'cover_to', v_row.cover_to));
 end $$;
 
-create or replace function public.get_dp_bill_covers(p_invoice uuid) returns jsonb
+create or replace function public.get_dp_bill_covers(p_procurement uuid) returns jsonb
   language plpgsql stable security definer set search_path = public, pg_temp as $$
-declare v_purchase uuid;
+declare v_org uuid;
 begin
   perform public.assert_not_light();
   perform public.assert_is_active_member();
-  select i.procurement_id into v_purchase from public.procurement_invoices i where i.id = p_invoice and i.org_id = (select public.auth_org_id());
-  if not found then raise exception 'DP_NOT_FOUND: this bill does not exist' using errcode = 'P0002'; end if;
-  if not public.dp_may_record_bill(v_purchase) then
+  v_org := public.auth_org_id();
+  perform 1 from public.procurements x where x.id = p_procurement and x.org_id = v_org;
+  if not found then raise exception 'DP_NOT_FOUND: this purchase does not exist' using errcode = 'P0002'; end if;
+  if not public.dp_may_record_bill(p_procurement) then
     raise exception 'DP_ROLE: you have no right to read this' using errcode = '42501';
   end if;
   return jsonb_build_object(
-    'covers', (select coalesce(jsonb_agg(jsonb_build_object('id', c.id, 'groupKey', c.group_key, 'assetId', c.asset_id, 'coverFrom', c.cover_from, 'coverTo', c.cover_to, 'check', c.by_check)
-                                         order by c.cover_from, c.group_key, c.id), '[]'::jsonb)
-                 from (select b.id, b.group_key, b.asset_id, b.cover_from, b.cover_to, false as by_check from public.dp_bill_covers b where b.invoice_id = p_invoice
-                       union all
-                       (select distinct on (k.asset_id, k.period_from, k.period_to) k.id, 'machines_day_hour', k.asset_id, k.period_from, k.period_to, true  -- mut:dp_bill_check_days
-                          from public.hourly_rental_checks k where k.invoice_id = p_invoice
-                         order by k.asset_id, k.period_from, k.period_to, k.created_at desc, k.id)) c),
+    'covers', (with bills as (
+                  select i.id from public.procurement_invoices i
+                   where i.procurement_id = p_procurement and i.org_id = v_org
+                     and i.voided_at is null and i.erp_cancelled_at is null
+                     and coalesce(i.erp_docstatus, 1) <> 2 and i.amount is not null
+                ), cover_rows as (
+                  select b.id, b.invoice_id, b.group_key, b.asset_id, b.cover_from, b.cover_to, false as by_check
+                    from public.dp_bill_covers b join bills i on i.id = b.invoice_id where b.org_id = v_org
+                  union all
+                  (select distinct on (k.invoice_id, k.asset_id, k.period_from, k.period_to)
+                          k.id, k.invoice_id, 'machines_day_hour', k.asset_id, k.period_from, k.period_to, true  -- mut:dp_bill_check_days
+                     from public.hourly_rental_checks k join bills i on i.id = k.invoice_id where k.org_id = v_org
+                    order by k.invoice_id, k.asset_id, k.period_from, k.period_to, k.created_at desc, k.id)
+                )
+                select coalesce(jsonb_agg(jsonb_build_object('id', c.id, 'invoiceId', c.invoice_id, 'groupKey', c.group_key,
+                    'assetId', c.asset_id, 'assetCode', a.code, 'assetName', a.name, 'coverFrom', c.cover_from,
+                    'coverTo', c.cover_to, 'check', c.by_check) order by c.cover_from, c.group_key, c.id), '[]'::jsonb)
+                  from cover_rows c left join public.equipment_assets a on a.id = c.asset_id and a.org_id = v_org),
     'fuelLineIds', (select coalesce(jsonb_agg(l.id order by l.id), '[]'::jsonb)
                       from public.procurement_items l join public.daily_profit_settings s on s.org_id = l.org_id
-                     where l.procurement_id = v_purchase and l.stock_item_id = any (s.fuel_item_ids)));             -- mut:dpr_fuel_lines
+                     where l.procurement_id = p_procurement and l.org_id = v_org and l.stock_item_id = any (s.fuel_item_ids))); -- mut:dpr_fuel_lines
 end $$;

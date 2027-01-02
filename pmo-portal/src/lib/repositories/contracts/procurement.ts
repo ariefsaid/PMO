@@ -89,7 +89,7 @@ export interface ProcurementRepository {
    */
   captureVendorInvoice(input: CaptureVendorInvoiceInput): Promise<ProcurementInvoiceRow>;
   /** The days that a rental or fuel bill covers (daily profit). PMO-owned in every organisation. */
-  billCovers(invoiceId: string): Promise<BillCovers>;
+  billCovers(procurementId: string): Promise<BillCovers>;
   saveBillCover(input: BillCoverInput): Promise<void>;
   removeBillCover(id: string): Promise<void>;
   listByVendor(vendorId: string, signal?: AbortSignal): Promise<ProcurementWithRefs[]>;

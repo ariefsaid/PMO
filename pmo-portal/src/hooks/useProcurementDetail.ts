@@ -289,20 +289,20 @@ export function useProcurementBulkTransition() {
 
 const BILL_COVERS = 'bill-covers';
 
-/** The days that one rental or fuel bill covers (daily profit). Read where the section shows, after the page has its content. */
-export function useBillCovers(invoiceId: string) {
-  return useOrgQuery([BILL_COVERS, invoiceId], () => repositories.procurement.billCovers(invoiceId));
+/** The days of all live bills of a purchase, read once where their sections show. */
+export function useBillCovers(procurementId: string) {
+  return useOrgQuery([BILL_COVERS, procurementId], () => repositories.procurement.billCovers(procurementId));
 }
 
 /** Saves or removes the days of a bill. The daily profit of those days changes with it. */
-export function useBillCoverMutations(invoiceId: string) {
+export function useBillCoverMutations(invoiceId: string, procurementId: string) {
   const queryClient = useQueryClient();
   const orgId = useAuth().currentUser?.org_id;
   const onSuccess = () => {
     void queryClient.invalidateQueries({ queryKey: ['daily-profit', orgId] });
-    return queryClient.invalidateQueries({ queryKey: [BILL_COVERS, orgId, invoiceId] });
+    return queryClient.invalidateQueries({ queryKey: [BILL_COVERS, orgId, procurementId] });
   };
-  const onError = () => void queryClient.invalidateQueries({ queryKey: [BILL_COVERS, orgId, invoiceId] });
+  const onError = () => void queryClient.invalidateQueries({ queryKey: [BILL_COVERS, orgId, procurementId] });
   // Without a connection a save fails at once with its own message. It does not wait to be sent later.
   return {
     save: useMutation<void, Error, Omit<BillCoverInput, 'invoiceId'>>({ mutationFn: (input) => repositories.procurement.saveBillCover({ ...input, invoiceId }), networkMode: 'always', onSuccess, onError }),

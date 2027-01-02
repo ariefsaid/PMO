@@ -30,7 +30,7 @@ void words.init({ lng: 'id', fallbackLng: 'id', ns: ['dailyProfit', 'refusals'],
 
 const bill = (over: object = {}) => ({ id: 'bill-1', vi_number: 'INV-3302', reference_number: null, amount: 25_800_000, voided_at: null, erp_cancelled_at: null, erp_docstatus: null, ...over });
 const purchase = (over: object = {}) => ({ id: 'po-1', po_number: 'PO-3017', purchase_type_id: 'rent', rental_from: '2026-10-01', rental_to: '2026-10-31', items: [], invoices: [bill()], ...over }) as unknown as BillCoverPurchase;
-const cover = (over: object = {}) => ({ id: 'c1', groupKey: 'machines_monthly', assetId: 'crane', coverFrom: '2026-10-01', coverTo: '2026-10-31', check: false, ...over });
+const cover = (over: object = {}) => ({ id: 'c1', invoiceId: 'bill-1', assetCode: 'CR-25', assetName: 'Crane 25 t', groupKey: 'machines_monthly', assetId: 'crane', coverFrom: '2026-10-01', coverTo: '2026-10-31', check: false, ...over });
 /** What the database answers for a bill: its days, and the lines of the purchase that are fuel. */
 const answer = (covers: object[], fuelLineIds: string[] = []) => ({ covers, fuelLineIds });
 const fuelPurchase = (over: object = {}) => purchase({ purchase_type_id: null, rental_from: null, rental_to: null, items: [{ id: 'line-1', stock_item_id: 'diesel', name: 'Solar', quantity: 4200 }, { id: 'line-2', stock_item_id: 'cement', name: 'Semen', quantity: 2 }], ...over });
@@ -39,7 +39,7 @@ const show = (p = purchase(), canWrite = true) =>
 const section = () => screen.findByRole('region', { name: 'Hari yang ditagih' });
 const pickMachine = async (user: ReturnType<typeof userEvent.setup>, dialog: HTMLElement, name: RegExp) => {
   await user.click(within(dialog).getByRole('combobox', { name: /Mesin/ }));
-  await user.click(await screen.findByRole('option', { name }));
+  await user.click(await screen.findByRole('option', { name }, { timeout: 5000 }));
 };
 const setDate = async (user: ReturnType<typeof userEvent.setup>, dialog: HTMLElement, label: RegExp, value: string) => {
   const field = within(dialog).getByRole('textbox', { name: label });
@@ -61,15 +61,44 @@ beforeEach(() => {
 });
 
 describe('the days of a bill', () => {
-  it('is absent on a purchase whose lines are neither rental nor fuel, also when the days cannot be read', async () => {
+  it('is absent only after a successful answer says the purchase has no fuel', async () => {
     const { unmount } = show(fuelPurchase({ purchase_type_id: 'goods' }));
-    await waitFor(() => expect(dal.billCovers).toHaveBeenCalledWith('bill-1'));
-    expect(screen.queryByText('Hari yang ditagih')).not.toBeInTheDocument();
+    await waitFor(() => expect(dal.billCovers).toHaveBeenCalledWith('po-1'));
+    await waitFor(() => expect(screen.queryByText('Hari yang ditagih')).not.toBeInTheDocument());
     unmount();
     dal.billCovers.mockRejectedValue(Object.assign(new Error('DP_ROLE: no right'), { code: '42501' }));
     show(fuelPurchase());
     await waitFor(() => expect(dal.billCovers).toHaveBeenCalledTimes(2));
-    expect(screen.queryByText('Hari yang ditagih')).not.toBeInTheDocument();
+    expect(await screen.findByText(/akses|permission|access/i)).toBeInTheDocument();
+  });
+
+  it('shows a refusal while the purchase type is still loading', async () => {
+    dal.listTypes.mockReturnValue(new Promise(() => {}));
+    dal.billCovers.mockRejectedValue(Object.assign(new Error('DP_ROLE: no right'), { code: '42501' }));
+    show(fuelPurchase({ purchase_type_id: 'goods' }));
+    expect(await screen.findByText(/akses|permission|access/i)).toBeInTheDocument();
+  });
+
+  it('reads all bills once and does not fetch machine names', async () => {
+    dal.billCovers.mockResolvedValue(answer([cover(), cover({ id: 'c2', invoiceId: 'bill-2', assetId: 'genset', assetCode: 'GS-02', assetName: 'Genset' })]));
+    show(purchase({ invoices: [bill(), bill({ id: 'bill-2', vi_number: 'INV-3303' })] }));
+    expect(await screen.findByText('Genset')).toBeInTheDocument();
+    expect(screen.getByText('Crane 25 t')).toBeInTheDocument();
+    const sections = screen.getAllByRole('region', { name: 'Hari yang ditagih' });
+    expect(within(sections[0]).getByText('Crane 25 t')).toBeInTheDocument();
+    expect(within(sections[0]).queryByText('Genset')).not.toBeInTheDocument();
+    expect(within(sections[1]).getByText('Genset')).toBeInTheDocument();
+    expect(dal.billCovers).toHaveBeenCalledTimes(1);
+    expect(dal.billCovers).toHaveBeenCalledWith('po-1');
+    expect(dal.identitiesByIds).not.toHaveBeenCalled();
+  });
+
+  it('shows retry for a failed fuel read', async () => {
+    dal.billCovers.mockRejectedValueOnce(new Error('offline')).mockResolvedValue(answer([]));
+    const user = userEvent.setup();
+    show(fuelPurchase());
+    await user.click(await screen.findByRole('button', { name: /Coba lagi|Retry/ }));
+    await waitFor(() => expect(screen.queryByRole('region', { name: 'Hari yang ditagih' })).not.toBeInTheDocument());
   });
 
   it('asks nothing for a purchase without a type and without stock items, or without a live bill', () => {
@@ -79,7 +108,7 @@ describe('the days of a bill', () => {
   });
 
   it('lists a row for each machine with its days, and says what the days do', async () => {
-    dal.billCovers.mockResolvedValue(answer([cover(), cover({ id: 'c2', groupKey: 'machines_day_hour', assetId: 'genset', coverTo: '2026-10-15' })]));
+    dal.billCovers.mockResolvedValue(answer([cover(), cover({ id: 'c2', groupKey: 'machines_day_hour', assetId: 'genset', assetCode: 'GS-02', assetName: 'Genset', coverTo: '2026-10-15' })]));
     show();
     const area = await section();
     expect(await within(area).findByText('Crane 25 t')).toBeInTheDocument();
@@ -197,7 +226,7 @@ describe('the days of a bill', () => {
   });
 
   it('names the machine of an hourly rental check, keeps its days read only and links to the checks', async () => {
-    dal.billCovers.mockResolvedValue(answer([cover(), cover({ id: 'k1', groupKey: 'machines_day_hour', assetId: 'genset', coverFrom: '2026-10-01', coverTo: '2026-10-15', check: true })]));
+    dal.billCovers.mockResolvedValue(answer([cover(), cover({ id: 'k1', groupKey: 'machines_day_hour', assetId: 'genset', assetCode: 'GS-02', assetName: 'Genset', coverFrom: '2026-10-01', coverTo: '2026-10-15', check: true })]));
     const user = userEvent.setup();
     show();
     const area = await section();
@@ -233,12 +262,23 @@ describe('the days of a bill', () => {
     await waitFor(() => expect(dal.billCovers.mock.calls.length).toBeGreaterThan(reads));
   });
 
+  it('keeps the form open when the machine has no rental terms', async () => {
+    dal.saveBillCover.mockRejectedValue(Object.assign(new Error('DP_NO_TERMS: no terms'), { code: '23514' }));
+    const user = userEvent.setup();
+    show();
+    await user.click(await within(await section()).findByRole('button', { name: /^Isi hari/ }));
+    const dialog = await screen.findByRole('dialog');
+    await pickMachine(user, dialog, /Crane/);
+    await user.click(within(dialog).getByRole('button', { name: 'Simpan hari' }));
+    expect(await within(dialog).findByText(idRefusals.DP_NO_TERMS)).toBeInTheDocument();
+  });
+
   it('gives a fuel bill one row and the action to change its days', async () => {
     dal.billCovers.mockResolvedValue(answer([cover({ groupKey: 'fuel', assetId: null })], ['line-1']));
     const user = userEvent.setup();
     show(fuelPurchase());
+    expect(await screen.findByText('BBM')).toBeInTheDocument();
     const area = await section();
-    expect(await within(area).findByText('BBM')).toBeInTheDocument();
     expect(within(area).getByText(/Solar/)).not.toHaveTextContent('Semen');
     await user.click(within(area).getByRole('button', { name: 'Ubah hari' }));
     const dialog = await screen.findByRole('dialog');

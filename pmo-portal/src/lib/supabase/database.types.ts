@@ -36404,7 +36404,7 @@ export type Database = {
       get_built_in_roles_enabled: { Args: never; Returns: boolean }
       get_daily_profit_setup: { Args: never; Returns: Json }
       get_daily_report_steps: { Args: never; Returns: Json }
-      get_dp_bill_covers: { Args: { p_invoice: string }; Returns: Json }
+      get_dp_bill_covers: { Args: { p_procurement: string }; Returns: Json }
       get_dsr_validation_route: { Args: { p_report_id: string }; Returns: Json }
       get_equipment_home_projects: { Args: { p_asset: string }; Returns: Json }
       get_equipment_monthly_costs: { Args: { p_asset: string }; Returns: Json }

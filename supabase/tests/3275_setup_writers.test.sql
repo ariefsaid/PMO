@@ -20,7 +20,7 @@
 --   mut:dp_import_after .......... 'REQ-09 each import reason'
 begin;
 create extension if not exists pgtap;
-select plan(119);
+select plan(121);
 
 -- ── fixture: two organisations, one person for each right ───────────────────────────────────────────
 insert into organizations (id, name, default_currency, default_timezone, built_in_roles_enabled) values
@@ -290,7 +290,7 @@ delete from dp_bill_covers;
 create function pg_temp.cover(p_user text, p_bill text, p_group text, p_asset text, p_from text, p_to text) returns text language sql as $$
   select pg_temp.call(p_user, format('select public.save_dp_bill_cover(%L)', jsonb_build_object('invoice_id', pg_temp.id(p_bill), 'group_key', p_group, 'asset_id', pg_temp.id(p_asset), 'cover_from', p_from, 'cover_to', p_to))) $$;
 select is(pg_temp.cover('a2', 'b01', 'fuel', null, '2026-10-01', '2026-10-31') || ' ' || pg_temp.cover('a2', 'b01', 'machines_monthly', 'e02', '2026-09-01', '2026-09-30') || ' ' || pg_temp.cover('a2', 'b01', 'fuel', null, '2026-10-01', '2026-10-15'), 'ok ok ok', 'REQ-26 Finance states the days of a bill');
-select is(pg_temp.val('a2', $$select string_agg(concat_ws(' ', x ->> 'groupKey', right(x ->> 'assetId', 3), x ->> 'coverFrom', x ->> 'coverTo', x ? 'id'), ', ' order by n) from jsonb_array_elements(public.get_dp_bill_covers('32750000-0000-0000-0000-000000000b01') -> 'covers') with ordinality j(x, n)$$),
+select is(pg_temp.val('a2', $$select string_agg(concat_ws(' ', x ->> 'groupKey', right(x ->> 'assetId', 3), x ->> 'coverFrom', x ->> 'coverTo', x ? 'id'), ', ' order by n) from jsonb_array_elements(public.get_dp_bill_covers('32750000-0000-0000-0000-000000000a01') -> 'covers') with ordinality j(x, n)$$),
   'machines_monthly e02 2026-09-01 2026-09-30 t, fuel 2026-10-01 2026-10-15 t', 'REQ-26 the same bill, group and machine replaces the days, and the earliest day comes first');
 select is(pg_temp.cover('a2', 'b01', 'machines_monthly', null, '2026-10-01', '2026-10-31') || ', ' || pg_temp.cover('a2', 'b01', 'fuel', 'e02', '2026-10-01', '2026-10-31') || ', ' || pg_temp.cover('a2', 'b01', 'lunch', null, '2026-10-01', '2026-10-31'),
   'P0002 DP_NOT_FOUND, P0002 DP_NOT_FOUND, P0002 DP_NOT_FOUND', 'REQ-26 a rent bill names a machine, a fuel bill names none, and there is no other group');
@@ -302,7 +302,7 @@ create function pg_temp.bill(p_user text, p_purchase text) returns text language
 create temp table bill_rights as select w.label, n, pg_temp.bill(w.k, 'a0' || n) not like '42501 %' as bill, pg_temp.call(w.k, pg_temp.sql_of((select call from writes where fn = 'save cover'), 'b0' || n), false) = 'ok' as cover from who w, unnest('{1,2,3,9}'::int[]) n;
 select is((select string_agg(label || ' ' || n || ' bill ' || bill || ' cover ' || cover, ', ') from bill_rights where bill <> cover), null, 'REQ-26 the people who state the days of a bill are the people who may record it');
 select is((select string_agg(distinct bill::text, ',') from bill_rights where n = 1) || ' ' || (select string_agg(distinct bill::text, ',') from bill_rights where n = 2), 'false,true false,true', 'REQ-26 the comparison saw both answers');
-select is(pg_temp.call('a7', $$select public.get_dp_bill_covers('32750000-0000-0000-0000-000000000b03')$$) || ', ' || pg_temp.call('a4', $$select public.get_dp_bill_covers('32750000-0000-0000-0000-000000000b03')$$), '42501 DP_ROLE, ok', 'an Operational Manager reads no cover of a purchase without a project');
+select is(pg_temp.call('a7', $$select public.get_dp_bill_covers('32750000-0000-0000-0000-000000000a03')$$) || ', ' || pg_temp.call('a4', $$select public.get_dp_bill_covers('32750000-0000-0000-0000-000000000a03')$$), '42501 DP_ROLE, ok', 'an Operational Manager reads no cover of a purchase without a project');
 select is((select string_agg(label, ', ' order by label) from bill_rights where n = 3 and cover), 'Admin, Equipment Manager, Executive, Finance, PCM, PM', 'REQ-26 a purchase without a project takes no cover from a Project Administrator or an Operational Manager');
 select is((select string_agg(pg_temp.call('a2', format('select public.remove_dp_bill_cover(%L)', id)), ' ') from dp_bill_covers), 'ok ok', 'REQ-26 Finance removes a cover');
 select is((select count(*) from dp_bill_covers), 0::bigint, 'REQ-26 a removed cover is gone');
@@ -418,8 +418,21 @@ insert into hourly_rental_checks (id, org_id, asset_id, period_from, period_to, 
   (pg_temp.id('8c2')::uuid, pg_temp.id('00a')::uuid, pg_temp.id('e02')::uuid, '2026-09-01', '2026-09-30', '{"state":"checked"}', pg_temp.id('0a1')::uuid, pg_temp.id('b01')::uuid, now()),
   (pg_temp.id('8c3')::uuid, pg_temp.id('00a')::uuid, pg_temp.id('e02')::uuid, '2026-08-01', '2026-08-31', '{"state":"checked"}', pg_temp.id('0a1')::uuid, pg_temp.id('b09')::uuid, now());
 set local session_replication_role = origin;
-select is(pg_temp.val('b3', $$select string_agg(concat_ws(' ', right(x ->> 'id', 3), x ->> 'groupKey', right(x ->> 'assetId', 3), x ->> 'coverFrom', x ->> 'coverTo', x ->> 'check'), ', ' order by n) from jsonb_array_elements(public.get_dp_bill_covers('32750000-0000-0000-0000-000000000b01') -> 'covers') with ordinality j(x, n)$$),
+select is(pg_temp.val('b3', $$select string_agg(concat_ws(' ', right(x ->> 'id', 3), x ->> 'groupKey', right(x ->> 'assetId', 3), x ->> 'coverFrom', x ->> 'coverTo', x ->> 'check'), ', ' order by n) from jsonb_array_elements(public.get_dp_bill_covers('32750000-0000-0000-0000-000000000a01') -> 'covers') with ordinality j(x, n)$$),
   '8c2 machines_day_hour e02 2026-09-01 2026-09-30 true, ' || (select right(id::text, 3) from dp_bill_covers) || ' fuel 2026-10-01 2026-10-15 false', 'REQ-26 a bill shows the days of its hourly rental check with the machine, once for one period, checked or disputed');
+
+-- One purchase read returns each live bill, with its machine identity, but no voided bill.
+set local session_replication_role = replica;
+insert into procurement_invoices (id, org_id, procurement_id, status, invoice_date, vi_number, amount, currency, tax_treatment, tax_amount, voided_at) values
+  (pg_temp.id('b04')::uuid, pg_temp.id('00a')::uuid, pg_temp.id('a01')::uuid, 'Received', '2026-10-31', 'DPS-VI-4', 10, 'IDR', 'exclusive', 0, null),
+  (pg_temp.id('b05')::uuid, pg_temp.id('00a')::uuid, pg_temp.id('a01')::uuid, 'Received', '2026-10-31', 'DPS-VI-5', 10, 'IDR', 'exclusive', 0, now());
+insert into dp_bill_covers (org_id, invoice_id, group_key, asset_id, cover_from, cover_to) values
+  (pg_temp.id('00a')::uuid, pg_temp.id('b04')::uuid, 'machines_monthly', pg_temp.id('e02')::uuid, '2026-11-01', '2026-11-30'),
+  (pg_temp.id('00a')::uuid, pg_temp.id('b05')::uuid, 'fuel', null, '2026-12-01', '2026-12-31');
+set local session_replication_role = origin;
+select is(pg_temp.val('a2', $$select string_agg(right(x ->> 'invoiceId', 3) || ':' || coalesce(x ->> 'assetCode', '-') || ':' || coalesce(x ->> 'assetName', '-'), ', ' order by n) from jsonb_array_elements(public.get_dp_bill_covers('32750000-0000-0000-0000-000000000a01') -> 'covers') with ordinality j(x,n)$$),
+  'b01:DPS-M2:Rented roller, b01:-:-, b04:DPS-M2:Rented roller', 'one purchase read includes each live bill and machine identity in day order');
+select is(pg_temp.call('a2', $$select public.get_dp_bill_covers('32750000-0000-0000-0000-000000000a09')$$), 'P0002 DP_NOT_FOUND', 'another organisation purchase is not found');
 
 -- a bill has one row for one machine, and the rental terms on the billed days say how the machine is rented
 delete from dp_bill_covers;
