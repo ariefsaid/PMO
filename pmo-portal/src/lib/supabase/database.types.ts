@@ -36483,6 +36483,16 @@ export type Database = {
         Args: { p_domain: string; p_org_id: string; p_tier: string }
         Returns: boolean
       }
+      dp_certificate_work: {
+        Args: { p_certificates: string[]; p_org: string }
+        Returns: {
+          amount: number
+          batch_id: string
+          certificate_id: string
+          line_id: string
+          work_date: string
+        }[]
+      }
       dp_cost_core: {
         Args: {
           p_from: string
@@ -36505,6 +36515,16 @@ export type Database = {
           p_projects: string[]
           p_to: string
         }
+        Returns: Database["public"]["CompositeTypes"]["dp_cost_row"][]
+        SetofOptions: {
+          from: "*"
+          to: "dp_cost_row"
+          isOneToOne: false
+          isSetofReturn: true
+        }
+      }
+      dp_cost_fold: {
+        Args: { p_rows: Database["public"]["CompositeTypes"]["dp_cost_row"][] }
         Returns: Database["public"]["CompositeTypes"]["dp_cost_row"][]
         SetofOptions: {
           from: "*"
@@ -36597,6 +36617,7 @@ export type Database = {
           isSetofReturn: true
         }
       }
+      dp_currency_sum: { Args: { p_parts: Json[] }; Returns: Json }
       dp_day_figures: {
         Args: {
           p_from: string
@@ -36648,6 +36669,19 @@ export type Database = {
         Returns: {
           amount: number
           as_of: string
+        }[]
+      }
+      dp_goods_cost: {
+        Args: {
+          p_from: string
+          p_org: string
+          p_projects: string[]
+          p_purchases: string[]
+          p_to: string
+        }
+        Returns: {
+          entry: Database["public"]["CompositeTypes"]["dp_cost_row"]
+          procurement_id: string
         }[]
       }
       dp_home_answer: {
@@ -36785,6 +36819,25 @@ export type Database = {
           valid_from: string
           valid_to: string
           worker_id: string
+        }[]
+      }
+      dp_placed_work: {
+        Args: {
+          p_certificates: string[]
+          p_from: string
+          p_org: string
+          p_projects: string[]
+          p_to: string
+        }
+        Returns: {
+          amount: number
+          batch_id: string
+          certificate_id: string
+          line_id: string
+          project_id: string
+          validated: boolean
+          vendor_id: string
+          work_date: string
         }[]
       }
       dp_project_takes_homes: {
@@ -37994,6 +38047,59 @@ export type Database = {
           reason: string
           request_amount: number
           route: string
+        }[]
+      }
+      labour_hour_lines: {
+        Args: {
+          p_from: string
+          p_logins: string[]
+          p_org: string
+          p_to: string
+          p_workers: string[]
+        }
+        Returns: {
+          crew_id: string
+          discipline_id: string
+          hours: number
+          person: string
+          project_id: string
+          record_id: string
+          source: string
+          work_date: string
+          work_order_id: string
+        }[]
+      }
+      labour_hour_prices: {
+        Args: { p_logins: string[]; p_org: string; p_workers: string[] }
+        Returns: {
+          class_id: string
+          day_hours: number
+          from_day: string
+          hourly: number
+          overtime_multiplier: number
+          person: string
+          rate_id: string
+          rate_source: string
+          source: string
+          until_day: string
+        }[]
+      }
+      labour_line_amount: {
+        Args: {
+          p_day_hours: number
+          p_hourly: number
+          p_hours: number
+          p_multiplier: number
+          p_prior: number
+        }
+        Returns: number
+      }
+      labour_person_rows: {
+        Args: { p_org: string }
+        Returns: {
+          id: string
+          person: string
+          profile_id: string
         }[]
       }
       mrq_check_cutoff: {
@@ -42272,6 +42378,26 @@ export type Database = {
           tagged_to_date: number
         }[]
       }
+      project_finance_actuals_with_labour: {
+        Args: {
+          p_labour_amount: number
+          p_labour_as_of: string
+          p_labour_category: Database["public"]["Enums"]["budget_category"]
+          p_labour_given: boolean
+          p_project_id: string
+        }
+        Returns: {
+          actuals_as_of: string
+          actuals_to_date: number
+          attributed_to_date: number
+          category: Database["public"]["Enums"]["budget_category"]
+          equipment_charge_to_date: number
+          has_rows: boolean
+          mapped: boolean
+          source_sum: number
+          tagged_to_date: number
+        }[]
+      }
       project_invoice_vat_lock_reason: {
         Args: { p_org: string; p_project: string }
         Returns: string
@@ -42440,6 +42566,17 @@ export type Database = {
         Returns: {
           amount: number
           complete: boolean
+        }[]
+      }
+      project_purchases_paid: {
+        Args: { p_project_id: string }
+        Returns: {
+          actuals_as_of: string
+          category: Database["public"]["Enums"]["budget_category"]
+          currency: string
+          origin: string
+          paid: number
+          procurement_id: string
         }[]
       }
       project_reserved_position: {
