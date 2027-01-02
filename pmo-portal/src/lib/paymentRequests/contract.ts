@@ -40,7 +40,7 @@ export const READER_REASONS = ['requester', 'holder', 'decider', 'project_manage
 export type PaymentRequestReaderReason = (typeof READER_REASONS)[number];
 export const WITHHELD_TAX_TYPES = ['pph23', 'pph4_2'] as const;
 export type WithheldTaxType = (typeof WITHHELD_TAX_TYPES)[number];
-export const LIST_STATUSES = ['draft', 'sent', 'decided', 'ready', 'done', 'recalled', 'cancelled'] as const;
+export const LIST_STATUSES = ['draft', 'sent', 'ready', 'done', 'recalled'] as const;
 export type PaymentListStatus = (typeof LIST_STATUSES)[number];
 export const LIST_SOURCE_KINDS = ['bill', 'claim'] as const;
 export type PaymentListSourceKind = (typeof LIST_SOURCE_KINDS)[number];
@@ -51,15 +51,18 @@ export type AccountingReferenceEntity = (typeof REFERENCE_ENTITIES)[number];
 export type TaxTreatment = 'inclusive' | 'exclusive';
 export type BudgetCategory = Enums<'budget_category'>;
 
-/** `payment_request_events.kind`. The functions write these kinds and no other, and the history has one text for each. */
+/** `payment_request_events.kind`. The functions and the ERP dispatch write these kinds and no other, and the history has one text for each. */
 export const REQUEST_EVENT_KINDS = [
   'created', 'sent', 'sent_again', 'file_added', 'file_replaced', 'file_unlinked', 'match_lines_recorded', 'step_approved', 'step_returned',
   'step_skipped', 'approved', 'bill_created', 'bill_linked', 'rejected', 'cancelled', 'holders_changed', 'taken_over', 'order_linked',
-  'route_changed', 'tax_chosen', 'direct_bill_recorded', 'paid', 'imported',
+  'route_changed', 'tax_chosen', 'direct_bill_recorded', 'paid', 'imported', 'bill_sent', 'bill_sent_again',
 ] as const;
 export type PaymentRequestEventKind = (typeof REQUEST_EVENT_KINDS)[number];
 /** `payment_list_events.kind`. */
-export const LIST_EVENT_KINDS = ['created', 'line_added', 'line_removed', 'line_moved', 'date_set', 'sent', 'recalled', 'line_decided', 'decided', 'line_paid', 'done', 'cancelled'] as const;
+export const LIST_EVENT_KINDS = [
+  'created', 'line_added', 'line_removed', 'line_moved', 'line_dated', 'date_set', 'rest_moved', 'sent', 'recalled', 'line_decided', 'rest_marked_pay',
+  'decided', 'line_paid', 'done',
+] as const;
 export type PaymentListEventKind = (typeof LIST_EVENT_KINDS)[number];
 
 /** Every refusal code of the epic. The text of each is `refusals:<CODE>` in English and Indonesian. */
@@ -67,10 +70,11 @@ export const REFUSAL_CODES = [
   'PR_NOT_BUILT', 'PR_OFF', 'PR_ERP_OWNED', 'PR_NOT_READY', 'PR_NUMBER_USED', 'PR_FAST_ERP', 'PR_FAST_OFF', 'PR_SKIP_NEEDS_CHECKS',
   'PR_BAD_STATE', 'PR_CHANGED', 'PR_INCOMPLETE', 'PR_MISSING_DOCUMENT', 'PR_DUPLICATE_INVOICE', 'PR_ABOVE_APPROVED', 'PR_GATE',
   'PR_PURCHASE_UNKNOWN', 'PR_SUBCONTRACT_CAPTURE', 'PR_NEEDS_SUPPLIER', 'PR_REASON_REQUIRED', 'PR_COMMENT_REQUIRED', 'PR_CURRENCY',
-  'PR_NO_APPROVER', 'PR_ERP_ONE_BILL', 'PR_FILE_PATH', 'PR_FILE_SIZE', 'PR_SELF', 'PR_NOT_HOLDER', 'PR_SECOND_PERSON', 'PR_MATCH_OFF',
+  'PR_NO_APPROVER', 'PR_ERP_ONE_BILL', 'PR_ERP_NO_ACCOUNT', 'PR_FILE_PATH', 'PR_FILE_SIZE', 'PR_SELF', 'PR_NOT_HOLDER', 'PR_SECOND_PERSON', 'PR_MATCH_OFF',
   'PR_MATCH_LINE', 'PR_CANNOT_HOLD', 'PR_REQUESTER_ACTIVE', 'PR_ORDER_MISMATCH', 'PR_ORDER_NOT_APPROVED', 'PR_TAX_TYPE', 'PR_TAX_NOT_CHOSEN',
-  'PR_PAYER_REQUESTER', 'PR_PAYER_APPROVER', 'PR_BILL_PENDING', 'PR_BILL_MISMATCH', 'PR_LIST_STATE', 'PR_LIST_EMPTY', 'PR_LIST_DECIDER',
-  'PR_LIST_NOT_DECIDED', 'PR_LIST_NOT_PAY', 'PR_BILL_OVER_OPEN',
+  'PR_PAYER_REQUESTER', 'PR_PAYER_APPROVER', 'PR_BILL_PENDING', 'PR_BILL_MISMATCH', 'PR_BILL_LINKED', 'PR_ERP_TAX_SETUP',
+  'PR_LIST_STATE', 'PR_LIST_EMPTY', 'PR_LIST_DECIDER',
+  'PR_LIST_NOT_DECIDED', 'PR_LIST_NOT_PAY', 'PR_LIST_CHANGED', 'PR_BILL_OVER_OPEN',
 ] as const;
 export type PaymentRequestRefusalCode = (typeof REFUSAL_CODES)[number];
 /** The gate that `PR_GATE: <gate>` names. The text of each is `paymentRequests:gate.<gate>`. */
@@ -94,7 +98,7 @@ export const CLIENT_FUNCTIONS = {
   },
   paymentLists: {
     create: 'payment_list_create', addFromPurchases: 'payment_list_add_from_purchases', addItems: 'payment_list_add_items',
-    remove: 'payment_list_remove', move: 'payment_list_move', setDate: 'payment_list_set_date', send: 'payment_list_send',
+    remove: 'payment_list_remove', move: 'payment_list_move', setDate: 'payment_list_set_date', setPlannedDate: 'payment_list_set_planned_date', send: 'payment_list_send',
     recall: 'payment_list_recall', decide: 'payment_list_decide', markRestPay: 'payment_list_mark_rest_pay',
     recordPayment: 'payment_list_record_payment', candidates: 'payment_list_candidates', list: 'payment_list_index', get: 'payment_list_detail',
   },
@@ -105,7 +109,7 @@ export const CLIENT_FUNCTIONS = {
 } as const;
 /** The functions only the service role may call: the ERP dispatch and the operator. */
 export const SERVICE_FUNCTIONS = {
-  payerRefusal: 'payment_request_payer_refusal', linkErpBill: 'payment_request_link_erp_bill', setErpReady: 'operator_set_payment_request_erp_ready',
+  payerRefusal: 'payment_request_payer_refusal', erpBillRefusal: 'payment_request_erp_bill_refusal', linkErpBill: 'payment_request_link_erp_bill', setErpReady: 'operator_set_payment_request_erp_ready',
 } as const;
 
 // ── rows ────────────────────────────────────────────────────────────────────────────────────────────────────
@@ -184,13 +188,16 @@ export type PaymentRequestListGroup = (typeof REQUEST_LIST_GROUPS)[number];
 export type PaymentRequestListFilter = {
   group?: PaymentRequestListGroup; search?: string; project_id?: string; supplier_id?: string; requester_id?: string; handling?: PaymentRequestHandling; status?: PaymentRequestStatus;
 };
-export type PaymentRequestListCursor = { at: string; id: string };
+/** The last row of a page. `rank` is the priority that it had there. */
+export type PaymentRequestListCursor = { rank: number; at: string; id: string };
 export interface WaitingStepOfRequest { step: PaymentRequestStep; opened_at: string; holders: PersonName[] }
 export interface PaymentRequestListRow {
   id: string; number: string | null; status: PaymentRequestStatus; origin: 'native' | 'imported'; handling: PaymentRequestHandling;
   description: string | null; doc_kind: PaymentRequestDocKind | null; invoice_number: string | null;
   supplier_id: string | null; supplier_name: string | null; project_id: string | null; project_name: string | null; procurement_id: string | null;
-  requester_id: string | null; requester_name: string | null; amount: number | null; currency: string | null;
+  requester_id: string | null; requester_name: string | null;
+  /** What the supplier asks for, the tax included. Null without an amount, or when the caller may not see prices. */
+  total: number | null; currency: string | null;
   sent_at: string | null; created_at: string; wanted_payment_date: string | null;
   /** The open steps with their people. Empty when no step is open. */
   waiting: WaitingStepOfRequest[];
@@ -221,9 +228,22 @@ export interface PaymentRequestContext {
 
 export interface SimilarBill { kind: 'request' | 'bill'; id: string; procurement_id: string | null; number: string | null; supplier_name: string | null; invoice_number: string | null; invoice_date: string | null; amount: number | null; currency: string | null }
 export interface OrderComparison { approved_total: number | null; billed_total: number; received_value: number; this_request: number; currency: string }
+/** `message` is for a reader of the commands to that system. The totals are after the withheld tax, and null without the price right. */
+export interface BillPush { state: 'waiting' | 'not_created' | 'amount_differs'; message: string | null; request_total: number | null; bill_total: number | null }
+export interface TaxChoice { withheld_type: WithheldTaxType | null; withheld_amount: number | null; at: string; by_id: string | null; by_name: string | null }
+/** Why a person who holds the fast track step cannot approve now. */
+export const FAST_TRACK_BLOCKS = ['paused', 'own_request', 'not_eligible', 'erp_owned', 'purchase_closed', 'purchase_waiting', 'needs_purchase_approver'] as const;
+export type FastTrackBlock = (typeof FAST_TRACK_BLOCKS)[number];
+/** One change of an accounting reference. `new_reference` is null when the reference was removed. */
+export interface AccountingReferenceChange { id: string; entity_type: AccountingReferenceEntity; old_reference: string | null; new_reference: string | null; actor_name: string | null; at: string }
+/** The stored references of a request, its live invoice and the payments of that invoice, with every change of them, oldest first. */
+export interface RequestReferences { request: string | null; bill: string | null; payments: { payment_id: string; reference: string | null }[]; events: AccountingReferenceChange[] }
+/** A stored reference of an invoice or a payment of a purchase, as the purchase itself gives it. */
+export interface PurchaseAccountingReference { entity_type: 'bill' | 'payment'; entity_id: string; reference: string }
 export interface PaymentRequestDetail {
-  request: PaymentRequestRow & { requester_name: string | null; project_name: string | null; supplier_name: string | null; supplier_has_tax_number: boolean | null; payment_channel_name: string | null; procurement_code: string | null; procurement_title: string | null };
-  steps: (PaymentRequestStepRow & { decided_by_name: string | null })[];
+  request: PaymentRequestRow & { requester_name: string | null; project_name: string | null; supplier_name: string | null; supplier_has_tax_number: boolean | null; /** Null when the caller may not read it, or when none is recorded. */ supplier_tax_number: string | null; payment_channel_name: string | null; procurement_code: string | null; procurement_title: string | null };
+  /** `seen` names the values that a waiting step decides on. Only a person who may decide the step gets it. The decision sends it back. */
+  steps: (PaymentRequestStepRow & { decided_by_name: string | null; seen: string | null })[];
   /** `file_ids` are the live links only. */
   documents: (PaymentRequestDocumentRow & { file_ids: string[] })[];
   /** Every file, the replaced ones too. */
@@ -232,11 +252,20 @@ export interface PaymentRequestDetail {
   /** The people who hold an open step. */
   holders: WaitingStepOfRequest[];
   match_lines: PaymentRequestMatchLineRow[];
+  /** What was received of each item of the purchase, 0 included. For the person who enters the match lines. Empty for everyone else. */
+  received_items: { item_id: string; quantity: number }[];
   /** For a person who holds a check. Empty for everyone else. */
   similar_bills: SimilarBill[];
   /** Null when the caller may not see prices, or when the request has no order. */
   order_comparison: OrderComparison | null;
+  /** The bill of an approved request in a connected system. Null while none is expected. */
+  bill_push: BillPush | null;
+  /** Who chose the withheld tax and when: the tax check, or the payer of a fast track bill. Null while it is not chosen. */
+  tax_choice: TaxChoice | null;
+  /** The project approval waits, the rule that skips it is on, and the order has no received value. */
+  received_value_missing: boolean;
   paid_amount: number; paused: boolean; stuck: boolean;
+  references: RequestReferences;
   /** What the caller may do now. The server decides again at the write. */
   may: PaymentRequestMay;
 }
@@ -244,13 +273,16 @@ export interface PaymentRequestMay {
   edit: boolean; send: boolean; cancel: boolean;
   /** The open step that the caller holds, or null. */
   decide_step_id: string | null;
+  /** Null when nothing is in the way, and for a person who does not hold the fast track step. */
+  fast_track_blocked: FastTrackBlock | null;
   record_match_lines: boolean; take_over: boolean; link_order: boolean; move_route: boolean; set_first_payment_tax: boolean; set_reference: boolean;
 }
 
 // ── steps ───────────────────────────────────────────────────────────────────────────────────────────────────
 
 /** `taxType` and `taxAmount` belong to the tax step only. */
-export interface DecideStepInput { stepId: string; decision: 'approve' | 'return'; comment?: string | null; taxType?: WithheldTaxType | null; taxAmount?: number | null }
+/** `seen` is the text of the step on the page. Another text now refuses the decision with PR_CHANGED. */
+export interface DecideStepInput { stepId: string; decision: 'approve' | 'return'; seen: string; comment?: string | null; taxType?: WithheldTaxType | null; taxAmount?: number | null }
 export interface DecideStepAnswer { request_id: string; status: PaymentRequestStatus; bill_id: string | null; bill_state: 'to_push' | 'done' | null; opened_steps: PaymentRequestStep[] }
 export type MatchLineInput = { item_id: string; quantity: number; rate: number };
 export interface RefreshHoldersAnswer { updated: number; stuck_request_ids: string[] }
@@ -261,18 +293,21 @@ export interface RequestBillFile { invoice_id: string; request_id: string; numbe
 export interface PaymentRequestErpBillFacts {
   request_id: string; procurement_id: string; amount: number; tax_treatment: TaxTreatment; tax_amount: number; withheld_type: WithheldTaxType | null;
   withheld_amount: number; invoice_number: string | null; invoice_date: string | null; currency: string; description: string;
+  /** The account of the one line of a request without an order. Null when the bill takes the item of an order. */
+  expense_account: string | null;
 }
 
 // ── payment lists ───────────────────────────────────────────────────────────────────────────────────────────
 
 export type PaymentListItemInput = { source_kind: PaymentListSourceKind; source_id: string };
 export type PaymentListSkipReason = 'on_other_list' | 'nothing_open' | 'not_live';
-export interface AddFromPurchasesAnswer { added: number; purchases: number; skipped: { invoice_id: string; procurement_id: string; title: string; reason: PaymentListSkipReason; list_title: string | null }[] }
-export interface AddItemsAnswer { added: number; skipped: { source_kind: PaymentListSourceKind; source_id: string; title: string; reason: PaymentListSkipReason; list_title: string | null }[] }
+export interface AddFromPurchasesAnswer { added: number; purchases: number; skipped: { invoice_id: string; procurement_id: string; title: string; number: string | null; reason: PaymentListSkipReason; list_title: string | null }[] }
+export interface AddItemsAnswer { added: number; skipped: { source_kind: PaymentListSourceKind; source_id: string; title: string; number: string | null; reason: PaymentListSkipReason; list_title: string | null }[] }
 export interface ListStatusAnswer { list_id: string; status: PaymentListStatus }
 export interface DecideLineAnswer { line_id: string; list_id: string; status: PaymentListStatus; undecided: number }
 export interface MarkRestPayAnswer extends ListStatusAnswer { marked: number }
-export interface RecordListPaymentInput { lineId: string; date: string; reference: string; amount: number }
+/** `openAmount` is the open amount of the line that the person saw. When it changed since, the payment is refused with `PR_LIST_CHANGED`. */
+export interface RecordListPaymentInput { lineId: string; date: string; reference: string; amount: number; openAmount: number }
 /** `payment_id` is null for a claim. */
 export interface RecordListPaymentAnswer { payment_id: string | null; line_open_amount: number; list_status: PaymentListStatus }
 /** `held`: this bill does not agree with its order. `sibling_held`: another bill of the same purchase is held. Both may be added, not paid. */
@@ -283,6 +318,8 @@ export interface PayableFacts {
   project_id: string | null; project_name: string | null; payment_channel_id: string | null; payment_channel_name: string | null;
   invoice_number: string | null; invoice_date: string | null; request_id: string | null; request_number: string | null;
   open_amount: number; currency: string; hold: PaymentHold;
+  /** `tax_open`: the bill came by the fast track and nobody confirmed its withheld tax, so the amount is an estimate. */
+  urgent: boolean; fast_track: boolean; tax_open: boolean;
 }
 /** `postponed_by` is the title of the last list that marked it Not now. */
 export interface PaymentListCandidate extends PayableFacts { postponed_by: string | null; on_list_title: string | null }
@@ -290,7 +327,9 @@ export type PaymentListCandidateCursor = { invoice_date: string | null; id: stri
 export interface PaymentListCandidatePage { rows: PaymentListCandidate[]; next_cursor: PaymentListCandidateCursor | null }
 export interface CurrencyTotal { currency: string; amount: number }
 export interface PaymentListIndexRow extends Pick<PaymentListRow, 'id' | 'title' | 'planned_date' | 'status' | 'created_at' | 'sent_at' | 'decided_at'> {
-  line_count: number; paid_count: number; totals: CurrencyTotal[]; decider_name: string | null; sender_name: string | null;
+  line_count: number; paid_count: number; totals: CurrencyTotal[]; created_by_name: string | null; decider_name: string | null; sender_name: string | null;
+  /** The job role of the decider: a built-in role, or the access level of a person without one. */
+  decider_role: string | null;
 }
 export type PaymentListCursor = { created_at: string; id: string };
 export interface PaymentListIndexPage { rows: PaymentListIndexRow[]; paused: boolean; next_cursor: PaymentListCursor | null }
@@ -306,23 +345,25 @@ export interface PaymentListTotals {
   channels: (CurrencyTotal & { payment_channel_id: string | null; payment_channel_name: string | null })[] | null;
 }
 export interface PaymentListDetail {
-  list: PaymentListRow & { created_by_name: string | null; decider_name: string | null; sender_name: string | null };
+  list: PaymentListRow & { created_by_name: string | null; decider_name: string | null; decider_role: string | null; sender_name: string | null };
   lines: PaymentListLine[]; totals: PaymentListTotals; events: (PaymentListEventRow & { actor_name: string | null })[];
   /** The people who may decide this list: an Executive or Admin who did not send it and requested none of its payments. */
   decider_choices: PersonName[]; paused: boolean;
-  may: { edit: boolean; send: boolean; recall: boolean; decide: boolean; pay: boolean };
+  may: { edit: boolean; send: boolean; recall: boolean; decide: boolean; pay: boolean; /** Finance, on a draft and on a decided list. */ remove_line: boolean };
 }
 
 // ── references, export and counts ───────────────────────────────────────────────────────────────────────────
 
 /** `n` is the row number in the file. A missing entity means `request`. */
 export type AccountingReferenceImportRow = { n: number; request_number: string | null; accounting_reference: string | null; entity?: string | null };
-export const REFERENCE_IMPORT_REASONS = ['number_unknown', 'reference_blank', 'reference_too_long', 'entity_unknown'] as const;
+export const REFERENCE_IMPORT_REASONS = ['number_unknown', 'reference_blank', 'reference_too_long', 'entity_unknown', 'repeated_in_file'] as const;
 export type AccountingReferenceImportReason = (typeof REFERENCE_IMPORT_REASONS)[number];
 export interface AccountingReferenceImportOutcome { n: number; case: 'new' | 'changed' | 'unchanged' | 'refused'; reason: AccountingReferenceImportReason | null }
 export interface PaymentExportRow {
   route: 'request' | 'direct' | 'imported'; entity: AccountingReferenceEntity; id: string; number: string | null; date: string | null; project_name: string | null;
   supplier_name: string | null; procurement_code: string | null; request_number: string | null; invoice_number: string | null; description: string | null;
+  /** The live files of the record itself. */
+  supplier_tax_number: string | null; budget_category: PaymentRequestRow['budget_category']; file_names: string[];
   amount: number | null; tax_amount: number | null; withheld_amount: number | null; currency: string | null; status: string; requester_name: string | null;
   recorded_by_name: string | null; payment_channel_name: string | null; accounting_reference: string | null;
 }
@@ -350,7 +391,8 @@ export interface PaymentHistoryImportOutcome { n: number; case: 'new' | 'unchang
 export interface PaymentHistorySaveInput { rows: readonly PaymentHistoryImportRow[]; batchId?: string | null; allowedHosts?: readonly string[] }
 export interface PaymentHistorySaveAnswer { batch_id: string; rows: PaymentHistoryImportOutcome[] }
 export interface PaymentHistoryImportResult {
-  batch_id: string;
+  /** Null, with no rows, when the last import is asked for and the organisation has none. */
+  batch_id: string | null; created_at: string | null; created_by_name: string | null;
   rows: { n: number; source_row_id: string | null; outcome: 'loaded' | 'unchanged' | 'refused' | 'left_out'; reason: PaymentHistoryImportReason | null; request_id: string | null }[];
   links: { request_id: string; number: string; url: string; reason: 'host_not_allowed' | 'timeout' | 'status' | 'private_address' }[];
   totals: { project_code: string | null; currency: string; source_amount: number; stored_amount: number }[];
@@ -379,29 +421,35 @@ export interface PaymentRequestRepository {
   send(id: string): Promise<SendRequestAnswer>;
   cancel(id: string, reason?: string | null): Promise<CancelRequestAnswer>;
   decide(input: DecideStepInput): Promise<DecideStepAnswer>;
-  recordMatchLines(requestId: string, lines: readonly MatchLineInput[], expected?: readonly MatchLineInput[] | null): Promise<void>;
+  /** Returns the `seen` of the step with these lines, for the decision that follows. */
+  recordMatchLines(requestId: string, lines: readonly MatchLineInput[], seen: string): Promise<string>;
   saveStepPeople(step: PaymentRequestNamedStep, userIds: readonly string[], expectedUserIds?: readonly string[] | null): Promise<StepPeopleAnswer>;
   refreshHolders(): Promise<RefreshHoldersAnswer>;
   takeOver(id: string): Promise<void>;
   linkOrder(id: string, procurementId: string): Promise<LinkOrderAnswer>;
   moveRoute(id: string, handling: PaymentRequestHandling, reason: string): Promise<MoveRouteAnswer>;
+  /** Allowed while payment requests are off, so that a fast track bill can still be paid. */
   setFirstPaymentTax(invoiceId: string, withheldType: WithheldTaxType | null, withheldAmount: number): Promise<void>;
   fastTrackBills(): Promise<FastTrackBill[]>;
   billFiles(procurementId: string): Promise<RequestBillFile[]>;
   erpBillFacts(id: string): Promise<PaymentRequestErpBillFacts>;
   importPreview(rows: readonly PaymentHistoryImportRow[]): Promise<PaymentHistoryImportOutcome[]>;
   importSave(input: PaymentHistorySaveInput): Promise<PaymentHistorySaveAnswer>;
-  importResult(batchId: string): Promise<PaymentHistoryImportResult>;
+  /** Null asks for the last import of the organisation. */
+  importResult(batchId: string | null): Promise<PaymentHistoryImportResult>;
 }
 export interface PaymentListRepository {
   /** Answers the id. */
   create(title: string, plannedDate?: string | null): Promise<string>;
   addFromPurchases(listId: string, purchaseIds: readonly string[]): Promise<AddFromPurchasesAnswer>;
   addItems(listId: string, items: readonly PaymentListItemInput[]): Promise<AddItemsAnswer>;
-  remove(lineId: string): Promise<void>;
+  /** A decided list asks for a comment. */
+  remove(lineId: string, comment?: string | null): Promise<void>;
   /** The first line has position 1. */
   move(lineId: string, position: number): Promise<void>;
   setDate(lineId: string, plannedDate: string | null): Promise<void>;
+  /** The planned date of the whole list. A line with a date of its own keeps it. */
+  setPlannedDate(listId: string, plannedDate: string | null): Promise<void>;
   send(listId: string, deciderId: string): Promise<ListStatusAnswer>;
   recall(listId: string): Promise<ListStatusAnswer>;
   decide(lineId: string, decision: PaymentListDecision, comment?: string | null): Promise<DecideLineAnswer>;

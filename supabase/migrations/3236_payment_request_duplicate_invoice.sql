@@ -1,14 +1,15 @@
 -- Payment requests: one supplier invoice is entered once.
 -- payment_request_assert_no_duplicate_invoice finds every request and every live bill of the organisation with the same supplier and number, in any
 -- letter case, and asks payment_request_duplicate_blocks (3231) for each. That function is the only place of the rule.
---   A supplier is the same when the record is the same, or the name when one side has no record yet.
---   A live bill is not voided and not cancelled in the ERP. An approved request is known by its bill; only while it waits for an ERP bill does it
+--   An invoice is the same when payment_request_invoice_key (3230) is: by the supplier record, or by the supplier name when one side has no record yet.
+--   A bill of the same purchase without a supplier counts as well.
+--   A live bill is not voided, not cancelled in the ERP and not on a rejected or cancelled purchase. An approved request is known by its bill; only while it waits for an ERP bill does it
 --   count itself. An imported request is history and does not count.
 --   The lock is on organisation and number, without the supplier, because a supplier can be a record on one side and a name on the other.
 --   The purchase row is locked before it (the lock order of the epic), so a bill and a send on one purchase cannot wait for each other.
 -- create_procurement_invoice (2953 body, four lines added and one test wrapped in a select) asks it before the insert, so capture_vendor_invoice and capture_subcontract_vendor_invoice
 -- are covered too. It does nothing in an organisation whose payment requests are off, for a blank number, for a purchase with no supplier, and for a
--- row with an import key. ERP mirror rows and the bulk history import do not pass here.
+-- row of a registered import run. ERP mirror rows and the bulk history import do not pass here.
 -- drops: payment_request_assert_no_duplicate_invoice(uuid,uuid,text,text,uuid,text,uuid) | "raise exception 'PR_NOT_BUILT: this function is not built yet' using errcode = '0A000';" | the stub body
 -- drops: payment_request_duplicate_active(uuid) | "raise exception 'PR_NOT_BUILT: this function is not built yet' using errcode = '0A000';" | the stub body
 -- drops: create_procurement_invoice(uuid,procurement_invoice_status,date,text,numeric,text,uuid,timestamptz,text,numeric,numeric,text,integer,integer,text,numeric,text) | "if v_org is distinct from auth_org_id()" | the same test, asked once (check:slow-sql)
@@ -24,7 +25,7 @@ end $$;
 
 create or replace function public.payment_request_assert_no_duplicate_invoice(p_org uuid, p_supplier_id uuid, p_new_supplier_name text, p_invoice_number text, p_procurement_id uuid, p_route text, p_except_request_id uuid default null) returns void
   language plpgsql volatile security definer set search_path = public, pg_temp as $$
-declare v_number text := lower(nullif(btrim(p_invoice_number), '')); v_name text; m record; v_answer text; v_shown text;
+declare v_number text := lower(nullif(btrim(p_invoice_number), '')); v_key text := public.payment_request_invoice_key(p_supplier_id, p_new_supplier_name, p_invoice_number); v_name text; m record; v_answer text; v_shown text;
 begin
   if v_number is null or not public.payment_request_duplicate_active(p_org) then return; end if;
   v_name := lower(btrim(coalesce((select c.name from public.companies c where c.id = p_supplier_id and c.org_id = p_org), p_new_supplier_name)));
@@ -32,18 +33,22 @@ begin
   perform 1 from public.procurements p where p.id = p_procurement_id for update;
   perform pg_advisory_xact_lock(hashtextextended('payment-request-invoice:' || p_org::text || ':' || v_number, 0));                     -- mut:duplicate_lock
   for m in
-    select 'request' as kind, r.status as state, r.id as request_id, r.number, r.procurement_id
-      from public.payment_requests r left join public.companies c on c.id = r.supplier_id
-     where r.org_id = p_org and lower(btrim(r.invoice_number)) = v_number and r.id is distinct from p_except_request_id                 -- mut:duplicate_case
-       and (r.status in ('draft', 'waiting', 'returned', 'rejected', 'cancelled') or r.status = 'approved' and r.bill_id is null)
-       and (r.supplier_id = p_supplier_id
-            or (r.supplier_id is null or p_supplier_id is null) and lower(btrim(coalesce(c.name, r.new_supplier_name))) = v_name)       -- mut:duplicate_name
-    union all
-    select 'bill', 'live', null, null, i.procurement_id
-      from public.procurement_invoices i join public.procurements p on p.id = i.procurement_id left join public.companies c on c.id = p.vendor_id
-     where i.org_id = p_org and lower(btrim(i.reference_number)) = v_number and i.voided_at is null                                     -- mut:duplicate_live
-       and coalesce(i.erp_docstatus, 1) <> 2 and i.erp_cancelled_at is null
-       and (p.vendor_id = p_supplier_id or p_supplier_id is null and lower(btrim(c.name)) = v_name)
+    select x.kind, x.state, x.request_id, x.number, x.procurement_id from (
+      select 'request' as kind, r.status as state, r.id as request_id, r.number, r.procurement_id, r.supplier_id, r.new_supplier_name, r.invoice_number
+        from public.payment_requests r
+       where r.org_id = p_org and r.id is distinct from p_except_request_id
+         and (r.status in ('draft', 'waiting', 'returned', 'rejected', 'cancelled') or r.status = 'approved' and r.bill_id is null)
+      union all
+      select 'bill', 'live', null, null, i.procurement_id, p.vendor_id, null, i.reference_number
+        from public.procurement_invoices i join public.procurements p on p.id = i.procurement_id
+       where i.org_id = p_org and lower(btrim(i.reference_number)) = v_number and i.voided_at is null                                   -- mut:duplicate_live
+         and coalesce(i.erp_docstatus, 1) <> 2 and i.erp_cancelled_at is null
+         and p.status not in ('Rejected', 'Cancelled')) x                                                                               -- mut:duplicate_closed
+      left join public.companies c on c.id = x.supplier_id
+     where public.payment_request_invoice_key(x.supplier_id, x.new_supplier_name, x.invoice_number) = v_key                             -- mut:duplicate_case
+        or (x.supplier_id is null or p_supplier_id is null)
+           and public.payment_request_invoice_key(null, coalesce(c.name, x.new_supplier_name), x.invoice_number) = public.payment_request_invoice_key(null, v_name, p_invoice_number)   -- mut:duplicate_name
+        or x.kind = 'bill' and x.supplier_id is null and x.procurement_id = p_procurement_id                                           -- mut:duplicate_no_supplier
   loop
     v_answer := public.payment_request_duplicate_blocks(m.kind, m.state, p_route, coalesce(m.procurement_id = p_procurement_id, false));
     if v_answer = 'allow_event' then
@@ -105,7 +110,8 @@ begin
     raise exception 'a vendor invoice that withholds tax must state the withholding type: pph23 or pph4_2'
       using errcode = 'P0001';
   end if;
-  if p_import_key is null then                                                                           -- 3236: booked history is not checked
+  -- 3236: booked history is not checked. It comes from a run of start_procurement_import_run (0399). A key alone frees nothing.
+  if p_import_key is null or not exists (select 1 from public.procurement_import_runs r where r.id = p_import_batch_id and r.org_id = v_org and r.identity_version = 2) then   -- 3236 mut:direct_bill_import
     perform public.payment_request_assert_no_duplicate_invoice(v_org, (select x.vendor_id from public.procurements x where x.id = p_procurement_id), null,
       p_reference_number, p_procurement_id, 'direct_bill');                                              -- 3236 mut:direct_bill_checked
   end if;                                                                                                -- 3236

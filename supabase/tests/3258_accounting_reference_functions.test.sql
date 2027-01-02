@@ -5,10 +5,19 @@
 --   mut:ar_rows_limit ....... 'a file goes in calls of at most 500 rows'
 --   mut:ar_rows_org ......... 'a number of another organisation is unknown'
 --   mut:ar_one_payment ...... 'a request with two payments has no single payment'
+--   mut:ar_pay_number ....... 'each part payment of a request takes its reference by the payment number'
+--   mut:ar_pay_live / pay_request ... 'a payment that is not paid, a cancelled one, one without a request and one of another organisation have no known number'
+--   mut:ar_pay_single ....... 'a payment number that stands on two payments names no single one'
 --   mut:ar_kind / number / target / repeated / blank / long ... 'every row is answered with its case and its code'
 --   mut:ar_case ............. 'a second save of the same rows answers unchanged for each'
 --   mut:ar_set_role / preview_role / save_role ... 'only Finance and an Admin ...'
 --   mut:ar_set_request / set_bill / set_payment .. 'a record of another organisation is not found'
+--   mut:ar_target_bill ...... 'a closed bill is no longer the bill of its request'
+--   mut:ar_target_payment ... 'a payment that was taken back is no payment of the request'
+--   mut:ar_history .......... 'the history keeps each change of the request, its bills and their payments'
+--   mut:ar_purchase_org ..... 'a purchase of another organisation gives no reference'
+--   mut:ar_purchase_reader .. 'a reader of the request sees the references of its bill and its payments on the purchase'
+--   mut:ar_purchase_role .... 'Finance and an Admin see every reference of a purchase'
 begin;
 create extension if not exists pgtap;
 select no_plan();
@@ -120,9 +129,25 @@ select is(pg_temp.short(pg_temp.file('00a4', 'save', rows)), '1 unchanged, 2 unc
   'a second save of the same rows answers unchanged for each') from f;
 select is((select count(*) from accounting_reference_events), (select c from n), 'and adds nothing');
 set local session_replication_role = replica;
-insert into payments (org_id, procurement_id, invoice_id, status, date, amount, currency) values (pg_temp.i('000a'), pg_temp.i('0c03'), pg_temp.i('0e04'), 'Paid', '2026-01-13', 50, 'IDR');
+insert into payments (id, org_id, procurement_id, invoice_id, pay_number, status, date, amount, currency, erp_cancelled_at) values
+  (pg_temp.i('0d11'), pg_temp.i('000a'), pg_temp.i('0c03'), pg_temp.i('0e04'), 'PAY-11', 'Paid', '2026-01-13', 20, 'IDR', null), (pg_temp.i('0d12'), pg_temp.i('000a'), pg_temp.i('0c03'), null, 'PAY-12', 'Paid', '2026-01-14', 20, 'IDR', null),
+  (pg_temp.i('0d13'), pg_temp.i('000a'), pg_temp.i('0c03'), pg_temp.i('0e04'), 'PAY-13', 'Scheduled', '2026-01-15', 5, 'IDR', null), (pg_temp.i('0d14'), pg_temp.i('000a'), pg_temp.i('0c03'), pg_temp.i('0e04'), 'PAY-14', 'Paid', '2026-01-15', 5, 'IDR', now()),
+  (pg_temp.i('0d15'), pg_temp.i('000a'), pg_temp.i('0c04'), pg_temp.i('0e06'), 'PAY-15', 'Paid', '2026-01-15', 5, 'IDR', null), (pg_temp.i('0d16'), pg_temp.i('000b'), pg_temp.i('0c0b'), null, 'PAY-16', 'Paid', '2026-01-15', 5, 'IDR', null),
+  (pg_temp.i('0d17'), pg_temp.i('000a'), pg_temp.i('0c03'), pg_temp.i('0e04'), 'PAY-17', 'Paid', '2026-01-15', 5, 'IDR', null), (pg_temp.i('0d18'), pg_temp.i('000a'), pg_temp.i('0c03'), pg_temp.i('0e04'), 'PAY-17', 'Paid', '2026-01-15', 5, 'IDR', null);
 set local session_replication_role = origin;
 select is(pg_temp.short(pg_temp.file('00a4', 'preview', '[{"n": 1, "request_number": "REQ-1", "accounting_reference": "GL-12", "entity": "payment"}]')), '1 refused entity_unknown', 'a request with two payments has no single payment');
+create function pg_temp.pay(n int, number text, ref text, kind text default 'payment') returns jsonb language sql as $$ select jsonb_build_object('n', n, 'request_number', number, 'accounting_reference', ref, 'entity', kind) $$;
+select is(pg_temp.short(pg_temp.file('00a4', 'save', jsonb_build_array(pg_temp.pay(1, 'PAY-11', 'GL-31'), pg_temp.pay(2, ' PAY-12 ', 'GL-32')))), '1 new, 2 new', 'each part payment of a request takes its reference by the payment number');
+select is((select string_agg(right(entity_id::text, 4) || ' ' || reference, ', ' order by reference) from accounting_references where entity_type = 'payment' and reference like 'GL-3%'), '0d11 GL-31, 0d12 GL-32', 'and the reference stands on that payment');
+select is(pg_temp.short(pg_temp.file('00a4', 'preview', jsonb_build_array(pg_temp.pay(1, 'PAY-13', 'G'), pg_temp.pay(2, 'PAY-14', 'G'), pg_temp.pay(3, 'PAY-15', 'G'), pg_temp.pay(4, 'PAY-16', 'G'), pg_temp.pay(5, 'PAY-11', 'G', 'bill')))),
+  '1 refused number_unknown, 2 refused number_unknown, 3 refused number_unknown, 4 refused number_unknown, 5 refused number_unknown', 'a payment that is not paid, a cancelled one, one without a request and one of another organisation have no known number');
+select is(pg_temp.short(pg_temp.file('00a4', 'preview', jsonb_build_array(pg_temp.pay(1, 'PAY-17', 'G')))), '1 refused entity_unknown', 'a payment number that stands on two payments names no single one');
+savepoint one_payment;
+set local session_replication_role = replica;
+delete from payments where procurement_id = pg_temp.i('0c03') and id <> pg_temp.i('0d11');
+set local session_replication_role = origin;
+select is(pg_temp.short(pg_temp.file('00a4', 'preview', jsonb_build_array(pg_temp.pay(1, 'REQ-1', 'G'), pg_temp.pay(2, 'PAY-11', 'H')))), '1 changed, 2 refused repeated_in_file', 'one payment named by its request and by its own number is there twice');
+rollback to savepoint one_payment;
 select is(pg_temp.file('00a4', c, j), '22023', 'a file goes in calls of 1 to 500 rows, each with its number: ' || left(coalesce(j::text, 'none'), 30)) from unnest(array['preview', 'save']) c
   cross join (values ('[]'::jsonb), ('{}'), (null), ('[{"request_number": "REQ-1"}]'), ((select jsonb_agg(jsonb_build_object('n', g, 'request_number', 'REQ-1')) from generate_series(1, 501) g))) x(j);
 
@@ -137,6 +162,44 @@ select is(pg_temp.set_ref('00a4', 'bill', '0e01', 'X') || ' ' || (select pg_temp
 select is(left(pg_temp.short((select pg_temp.file('00a4', 'preview', rows) from f)), 11), '1 unchanged', 'the preview still answers');
 select is(pg_temp.run('00a4', q), '42501', 'a direct write is refused: ' || q) from unnest(array['delete from accounting_references returning 1', 'insert into accounting_reference_events default values returning 1']) q;
 select is(has_function_privilege('authenticated', f, 'execute'), false, 'a client cannot call ' || f) from unnest(array['public.accounting_reference_store(uuid,text,uuid,text)', 'public.accounting_reference_rows(uuid,jsonb)']) f;
+
+-- ── what the request and the purchase answer ───────────────────────────────────────────────────────
+update organizations set payment_requests_enabled = true where id = pg_temp.i('000a');
+delete from accounting_references; delete from accounting_reference_events;
+delete from payments where procurement_id = pg_temp.i('0c03') and id <> pg_temp.i('0d04');
+create function pg_temp.req(u text, k text default '0901') returns jsonb language plpgsql volatile as $$
+declare a text := pg_temp.run(u, format('select payment_request_detail(%L) -> ''references''', pg_temp.i(k))); begin return case when a ~ '^[0-9A-Z]{5}$' then to_jsonb(a) else a::jsonb end; end $$;
+-- The references of a purchase as the purchase page reads them, through the table and through the view without prices.
+create function pg_temp.buy(u text, p text, src text default 'procurements') returns text language sql volatile as $$
+  select pg_temp.run(u, format($q$select coalesce(string_agg((r ->> 'entity_type') || ' ' || right(r ->> 'entity_id', 4) || ' ' || (r ->> 'reference'), ', ' order by r ->> 'entity_type', r ->> 'entity_id'), 'none')
+    from %I x left join lateral jsonb_array_elements(x.%I) r on true where x.id = %L$q$, src, replace(src, 'procurements', 'procurement_accounting_references'), pg_temp.i(p))) $$;
+select is(pg_temp.req('00a4'), jsonb_build_object('request', null, 'bill', null, 'payments', jsonb_build_array(jsonb_build_object('payment_id', pg_temp.i('0d04'), 'reference', null)), 'events', '[]'::jsonb),
+  'a request without a reference names its payment and nothing else');
+select is(pg_temp.req('00a5', '0902'), '{"request": null, "bill": null, "payments": [], "events": []}', 'a request without a bill has no reference');
+select pg_temp.set_ref('00a4', 'request', '0901', 'RQ-1'), pg_temp.set_ref('00a4', 'bill', '0e04', 'GL-4'), pg_temp.set_ref('00a1', 'payment', '0d04', 'PY-4'), pg_temp.set_ref('00a1', 'payment', '0d04', ''), pg_temp.set_ref('00a4', 'payment', '0d04', 'PY-5'),
+  pg_temp.set_ref('00a4', 'bill', '0e01', 'GL-1'), pg_temp.set_ref('00a4', 'payment', '0d07', 'PY-7');
+select is(pg_temp.req(u) - 'events', jsonb_build_object('request', 'RQ-1', 'bill', 'GL-4', 'payments', jsonb_build_array(jsonb_build_object('payment_id', pg_temp.i('0d04'), 'reference', 'PY-5'))),
+  'each reader of the request sees the reference of the request, its bill and its payment: ' || u) from unnest(array['00a1', '00a4', '00a7']) u;
+select is(pg_temp.req('00b1'), '"P0002"', 'a person of another organisation does not find the request');
+select is((select string_agg(concat_ws(' ', e ->> 'entity_type', coalesce(e ->> 'old_reference', '-'), coalesce(e ->> 'new_reference', '-'), e ->> 'actor_name'), ', ' order by o) from jsonb_array_elements(pg_temp.req('00a7') -> 'events') with ordinality x(e, o)),
+  'request - RQ-1 Finance, bill - GL-4 Finance, payment - PY-4 Admin, payment PY-4 - Admin, payment - PY-5 Finance', 'the history keeps each change of the request, its bills and their payments, oldest first');
+
+select is(pg_temp.buy(u, '0c03', s), 'bill 0e04 GL-4, payment 0d04 PY-5', 'Finance, an Admin and a reader of the request see the references of the purchase: ' || u || ' ' || s)
+  from unnest(array['00a1', '00a4', '00a7']) u, unnest(array['procurements', 'procurements_masked']) s;
+select is(pg_temp.buy('00a5', '0c03'), 'none', 'a reader of the purchase who may not read its request sees no reference');
+select is(pg_temp.buy('00a4', '0c01') || ', ' || pg_temp.buy('00a4', '0c05'), 'bill 0e01 GL-1, payment 0d07 PY-7', 'Finance sees the reference of a bill and a payment without a request');
+select is(pg_temp.buy('00a5', '0c01'), 'none', 'a bill without a request shows its reference to nobody else');
+select is(pg_temp.run('00b1', format('select procurement_accounting_references(jsonb_populate_record(null::procurements, %L))', jsonb_build_object('id', pg_temp.i('0c03')))), '[]', 'a purchase of another organisation gives no reference');
+select is((pg_temp.run(u, format('select count(*) from procurements where id = %L', pg_temp.i('0c03')))), '0', 'a person who is refused by the function reads no purchase: ' || u) from unnest(array['00a8', '00a9']) u;
+select is(pg_temp.run('00a8', format('select %s(jsonb_populate_record(null::%I, %L))', fn, src, jsonb_build_object('id', pg_temp.i('0c03')))), '42501', 'a field account is refused by the column itself: ' || fn)
+  from (values ('procurement_accounting_references', 'procurements'), ('procurement_accounting_references_masked', 'procurements_masked')) x(fn, src);
+set local session_replication_role = replica;
+update payments set erp_cancelled_at = now() where id = pg_temp.i('0d04');
+select is(pg_temp.req('00a4') -> 'payments', '[]', 'a payment that was taken back is no payment of the request');
+update procurement_invoices set erp_cancelled_at = now() where id = pg_temp.i('0e04');
+select is(pg_temp.req('00a4') -> 'bill', 'null', 'a closed bill is no longer the bill of its request');
+select is(jsonb_array_length(pg_temp.req('00a4') -> 'events'), 5, 'the history of a closed bill stays');
+set local session_replication_role = origin;
 
 select * from finish();
 rollback;

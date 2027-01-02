@@ -104,8 +104,12 @@ function useLiveWaitingForYou(): WaitingForYou {
   const database = withoutDataLayer(() => useDatabaseWaiting(orgId, userId, signedIn), UNKNOWN as QueryRead<WaitingDecisionRow[]>);
   /* eslint-enable react-hooks/rules-of-hooks */
 
+  const databasePending = signedIn && database.isPending;
+
   const entries = useMemo<ApprovalPopulationEntry[]>(() => {
-    const procurementRows = procurementRole ? pendingProcurementApprovals(procurements.data, userId, procurementAdmin) : [];
+    // One decision is one row: the database names the purchase that a waiting payment request decides, so no purchase is listed before it has answered.
+    const asked = new Set((database.data ?? []).map((row) => row.purchaseId));
+    const procurementRows = procurementRole && !databasePending ? pendingProcurementApprovals(procurements.data, userId, procurementAdmin).filter((row) => !asked.has(row.id)) : [];
     const expenseRows = expenseRole ? claimsAwaitingViewer(expenses.data ?? [], userId, realRole) : [];
     const imprestData = imprest.data;
     const imprestEntries: ApprovalPopulationEntry[] = [
@@ -134,13 +138,13 @@ function useLiveWaitingForYou(): WaitingForYou {
     };
     for (const row of database.data ?? []) byKind[row.kind].push({ key: `${row.kind}:${row.recordId}`, kind: row.kind, createdAt: row.createdAt, row });
     return WAITING_KINDS.flatMap((kind) => byKind[kind]);
-  }, [bast.data, builtInRoleKey, database.data, expenseRole, expenses.data, imprest.data, invoiceRole, invoices.enabled, invoices.rows, leave.data, leave.enabled, material.data, procurementAdmin, release.data, procurementRole, procurements.data, realRole, timesheets.data, userId]);
+  }, [bast.data, builtInRoleKey, database.data, databasePending, expenseRole, expenses.data, imprest.data, invoiceRole, invoices.enabled, invoices.rows, leave.data, leave.enabled, material.data, procurementAdmin, release.data, procurementRole, procurements.data, realRole, timesheets.data, userId]);
 
   const population = useMemo(() => approvalPopulation(entries, 'all'), [entries]);
 
   // A kind that does not apply to this viewer is not "pending": a disabled query stays pending by convention.
   const state: Record<WaitingKind, { pending: boolean; error: boolean }> = {
-    procurement: { pending: procurementRole && procurements.isPending, error: procurementRole && procurements.isError },
+    procurement: { pending: procurementRole && (procurements.isPending || databasePending), error: procurementRole && procurements.isError },
     timesheets: { pending: signedIn && timesheets.isPending, error: timesheets.isError },
     expense: { pending: expenseRole && expenses.isPending, error: expenseRole && expenses.isError },
     invoice: { pending: invoiceRole && invoices.isPending, error: invoiceRole && invoices.isError },
@@ -155,20 +159,20 @@ function useLiveWaitingForYou(): WaitingForYou {
       error: signedIn && can('view', 'imprestPlan', { realRole }) && imprest.enabled && imprest.isError,
     },
     medical_release: { pending: signedIn && release.isPending, error: release.isError },
-    daily_report: { pending: signedIn && database.isPending, error: database.isError },
-    work_order_issue: { pending: signedIn && database.isPending, error: database.isError },
-    delivery_record: { pending: signedIn && database.isPending, error: database.isError },
+    daily_report: { pending: databasePending, error: database.isError },
+    work_order_issue: { pending: databasePending, error: database.isError },
+    delivery_record: { pending: databasePending, error: database.isError },
     work_order_acceptance: { pending: signedIn && bastApplicable && bast.isPending, error: signedIn && bastApplicable && bast.isError },
-    transfer_receipt: { pending: signedIn && database.isPending, error: database.isError },
-    quantity_change: { pending: signedIn && database.isPending, error: database.isError },
-    certificate: { pending: signedIn && database.isPending, error: database.isError },
-    equipment_plan: { pending: signedIn && database.isPending, error: database.isError },
-    check_in: { pending: signedIn && database.isPending, error: database.isError },
-    stock_writeoff: { pending: signedIn && database.isPending, error: database.isError },
-    attendance_decision: { pending: signedIn && database.isPending, error: database.isError },
-    order_receiving: { pending: signedIn && database.isPending, error: database.isError },
-    payment_request: { pending: signedIn && database.isPending, error: database.isError },
-    payment_list: { pending: signedIn && database.isPending, error: database.isError },
+    transfer_receipt: { pending: databasePending, error: database.isError },
+    quantity_change: { pending: databasePending, error: database.isError },
+    certificate: { pending: databasePending, error: database.isError },
+    equipment_plan: { pending: databasePending, error: database.isError },
+    check_in: { pending: databasePending, error: database.isError },
+    stock_writeoff: { pending: databasePending, error: database.isError },
+    attendance_decision: { pending: databasePending, error: database.isError },
+    order_receiving: { pending: databasePending, error: database.isError },
+    payment_request: { pending: databasePending, error: database.isError },
+    payment_list: { pending: databasePending, error: database.isError },
   };
   const pendingKinds = WAITING_KINDS.filter((kind) => state[kind].pending);
   const failedKinds = WAITING_KINDS.filter((kind) => state[kind].error);

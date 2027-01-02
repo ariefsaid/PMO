@@ -24,12 +24,13 @@ type ResultRow = PaymentHistoryImportResult['rows'][number];
 type Total = PaymentHistoryImportResult['totals'][number];
 type DeadLink = PaymentHistoryImportResult['links'][number];
 const XLSX_MIME = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
-const isNotLoaded = (row: ResultRow) => row.outcome === 'refused' || row.outcome === 'left_out';
+// eslint-disable-next-line react-refresh/only-export-components -- the card under the dialog asks the same
+export const isNotLoaded = (row: ResultRow) => row.outcome === 'refused' || row.outcome === 'left_out';
 
-/** How many of the source rows got each outcome. A loaded row is a history record or a draft, by its status in the file. */
+/** How many of the source rows got each outcome. A loaded row is a history record or a draft, by its status in the file, so those two need the session. */
 // eslint-disable-next-line react-refresh/only-export-components -- the card under the dialog counts the same rows
-export function historyCounts(result: PaymentHistoryImportResult, session: HistoryImportSession) {
-  const source = new Map(session.rows.map((row) => [row.n, row]));
+export function historyCounts(result: PaymentHistoryImportResult, session?: HistoryImportSession) {
+  const source = new Map(session?.rows.map((row) => [row.n, row]));
   const loaded = result.rows.filter((row) => row.outcome === 'loaded');
   const drafts = loaded.filter((row) => historyStateOf(source.get(row.n)?.status ?? null) === 'open').length;
   const of = (outcome: ResultRow['outcome']) => result.rows.filter((row) => row.outcome === outcome).length;
@@ -167,6 +168,7 @@ const NOTE_TONE: Partial<Record<ResultRow['outcome'], string>> = { refused: 'tex
 
 function ResultBody({ result, counts, session, links }: { result: PaymentHistoryImportResult; counts: ReturnType<typeof historyCounts>; session: HistoryImportSession; links: LinkCheck }) {
   const { t } = useTranslation('paymentRequestsImport');
+  const [page, setPage] = useState(1);
   const { label, effect, overhead } = paymentHistoryWords(t);
   const source = new Map(session.rows.map((row) => [row.n, row]));
   const from = (row: ResultRow): PaymentHistoryImportRow | undefined => source.get(row.n);
@@ -238,6 +240,7 @@ function ResultBody({ result, counts, session, links }: { result: PaymentHistory
           mobileCardTitle={(row) => row.number} accessibleName={t('paymentRequestsImport:history.dead.title', 'Document links that were not reached')} tableId="payment-history-links" /> : null)}
       {section(t('paymentRequestsImport:history.every', 'Every row in the file'), null,
         <DataTable rows={result.rows} columns={rowColumns} rowKey={(row) => String(row.n)} sortable={false} paginateRows
+          total={result.rows.length} pagination={{ page, pageSize: 10, onPageChange: setPage }}
           mobileCardTitle={(row) => t('paymentRequestsImport:history.rowNumber', 'Row {{n}}', { n: row.n })} accessibleName={t('paymentRequestsImport:history.every', 'Every row in the file')} tableId="payment-history-rows" />)}
     </div>
   );

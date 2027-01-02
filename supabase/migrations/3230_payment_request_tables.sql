@@ -102,9 +102,18 @@ create table public.payment_requests (
         and tax_treatment is not null and currency is not null and description is not null)),
   constraint payment_requests_approved_bill check (status <> 'approved' or bill_id is not null or bill_state is not distinct from 'to_push')
 );
--- One open request for each supplier invoice. The supplier is the record, or the typed name while no record exists.
+-- What one supplier invoice is: a supplier and its number, in any letter case. The supplier is the record, or the typed name while no record exists.
+-- The unique index here and payment_request_assert_no_duplicate_invoice (3236) ask this one rule. The service role may run it, because a write to the
+-- table runs it for the index.
+create function public.payment_request_invoice_key(p_supplier_id uuid, p_new_supplier_name text, p_invoice_number text) returns text
+  language sql immutable set search_path = public, pg_temp as $$
+  select coalesce(p_supplier_id::text, 'new:' || lower(btrim(p_new_supplier_name))) || ':' || lower(btrim(p_invoice_number))
+$$;
+revoke all on function public.payment_request_invoice_key(uuid, text, text) from public, anon, authenticated;
+grant execute on function public.payment_request_invoice_key(uuid, text, text) to service_role;
+-- One open request for each supplier invoice.
 create unique index payment_requests_open_invoice_uq on public.payment_requests
-  (org_id, (coalesce(supplier_id::text, 'new:' || lower(btrim(new_supplier_name)))), (lower(btrim(invoice_number))))
+  (org_id, (public.payment_request_invoice_key(supplier_id, new_supplier_name, invoice_number)))
   where status in ('waiting', 'returned') and invoice_number is not null;
 
 -- The required documents of one request: they follow the settings while it is a draft and are fixed at the first send.

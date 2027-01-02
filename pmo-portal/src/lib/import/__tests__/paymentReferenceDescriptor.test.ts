@@ -61,6 +61,13 @@ describe('import of accounting references', () => {
     expect(indonesian[5].display).toEqual({});
   });
 
+  it('tells in the template that a part payment stands under its own number, and says when one record is there twice', async () => {
+    for (const d of [make(), make('id')]) expect(d.fields.find((f) => String(f.key) === 'requestNumber')?.hint).toMatch(/payment number|nomor pembayaran/);
+    answers([2, 'new', null], [3, 'refused', 'repeated_in_file']);
+    const answer = await make().serverRows!.check([row(0, 'PP-1', 'A-1', 'payment'), row(1, 'PAY-1', 'A-2', 'payment')]);
+    expect(answer[1].effect).toBe('Same record as another row in this file');
+  });
+
   it('saves through the save function and names the count on the button', async () => {
     calls.importSave.mockResolvedValue([{ n: 2, case: 'new', reason: null }]);
     const d = make();
@@ -75,4 +82,8 @@ describe('import of accounting references', () => {
     const cells = rowToCells(keys.map((key) => d.template!.example[key]), d.fields, Object.fromEntries(keys.map((key, i) => [key, i])));
     expect(d.toInput(cells)).toEqual({ n: 2, request_number: 'PP-0001', accounting_reference: 'ACC-2026-0001', entity: 'request' });
   });
+});
+
+it('allows 20,000 accounting reference rows', () => {
+  expect(make().maxRows).toBe(20000);
 });

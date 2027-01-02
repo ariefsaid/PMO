@@ -404,6 +404,7 @@ const RailContent: React.FC<RailProps & { hasEligibleTimesheets?: boolean }> = (
     '/finance/billing-plan': t('shell.nav.billingPlan', 'Billing plan'),
     '/site-reports': t('shell.nav.siteReports', 'Site reports'),
     '/daily-sales': t('shell.nav.dailySales', 'Daily sales'),
+    '/daily-profit': t('shell.nav.dailyProfit', 'Daily profit'),
     '/people': t('shell.nav.people', 'People'),
     '/crews': t('shell.nav.crews', 'Crews'),
     '/leave': t('shell.nav.leave', 'Leave'),

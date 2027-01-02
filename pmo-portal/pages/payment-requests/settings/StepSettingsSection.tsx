@@ -33,7 +33,7 @@ const INPUT_OF = { documents_check_on: 'documentsCheckOn', tax_check_on: 'taxChe
 const idsOf = (people: readonly PersonName[]) => people.map((person) => person.id);
 const sameIds = (a: readonly PersonName[], b: readonly PersonName[]) => a.length === b.length && a.every((person) => b.some((other) => other.id === person.id));
 
-/** The people of each step and the fast track (`saveStepPeople`, `refreshHolders`). Host: `pages/admin/panels/SetupWorkflows.tsx`. */
+/** The people of each step and the fast track (`saveStepPeople`, `refreshHolders`). Host: `pages/admin/panels/AccountingLater.tsx`. */
 export const StepSettingsSection: React.FC = () => {
   const { t } = useTranslation(['paymentRequestsSteps', 'administration']);
   const settings = usePaymentRequestSettings();

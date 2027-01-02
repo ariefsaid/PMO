@@ -38,7 +38,7 @@ export const LinkOrder: React.FC<LinkOrderProps> = ({ detail }) => {
         <Row label={t('link.purchase', 'Purchase')} action={canLink && !noSupplier ? <Button variant="outline" onClick={() => setOpen(true)}>{t('link.action', 'Link to an order')}</Button> : null}>
           {request.procurement_title ?? request.procurement_code ?? '—'}{request.purchase_made_by_request && <StatusBadge>{t('link.noOrder', 'No order')}</StatusBadge>}
         </Row>
-        <Row label={t('link.supplier', 'Supplier')} action={noSupplier && request.procurement_id ? <Link to={`/procurement/${request.procurement_id}`} className="font-medium text-primary-text hover:underline">{t('link.register', 'Register or choose')}</Link> : null}>
+        <Row label={t('link.supplier', 'Supplier')} action={noSupplier && request.procurement_id ? <Link to={`/procurement/${request.procurement_id}`} className="font-medium text-primary-text hover:underline max-sm:inline-flex max-sm:min-h-11 max-sm:items-center">{t('link.register', 'Register or choose')}</Link> : null}>
           {request.supplier_name ?? request.new_supplier_name ?? '—'}{noSupplier && <StatusBadge tone="warning">{t('link.notRegistered', 'Not registered')}</StatusBadge>}
         </Row>
       </div>

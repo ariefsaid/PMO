@@ -11,5 +11,5 @@ drop function public.payment_request_link_order(uuid, uuid);
 drop function public.payment_request_take_over(uuid);
 drop function public.payment_request_refresh_holders();
 drop function public.payment_request_step_people_save(text, uuid[], uuid[]);
-drop function public.payment_request_record_match_lines(uuid, jsonb, jsonb);
-drop function public.payment_request_decide(uuid, text, text, text, numeric);
+drop function public.payment_request_record_match_lines(uuid, jsonb, text);
+drop function public.payment_request_decide(uuid, text, text, text, text, numeric);

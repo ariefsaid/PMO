@@ -5,16 +5,15 @@ import { MemoryRouter } from 'react-router';
 import { ToastProvider } from '@/src/components/blocks/Toast';
 import { detail, line, mutationSpies, pages, refusal, shownAlert } from './paymentLists.testkit';
 
-const calls = vi.hoisted(() => ({ m: {} as never as ReturnType<typeof import('./paymentLists.testkit').mutationSpies>, fast: [] as object[], urgent: [] as object[], asked: vi.fn() }));
+const calls = vi.hoisted(() => ({ m: {} as never as ReturnType<typeof import('./paymentLists.testkit').mutationSpies> }));
 vi.mock('@/src/hooks/useProcurementRecords', () => ({
-  usePaymentListMutations: () => calls.m, useFastTrackBills: () => ({ data: calls.fast }), usePaymentListCandidates: () => pages([]),
-  usePaymentRequests: (...args: unknown[]) => { calls.asked(...args); return pages(calls.urgent); },
+  usePaymentListMutations: () => calls.m, usePaymentListCandidates: () => pages([]),
 }));
 import { ListBuild } from './ListBuild';
 
 const show = (d = detail('draft', [line(1), line(2), line(3)], { decider_choices: [{ id: 'dewi', name: 'Dewi Lestari' }, { id: 'eka', name: 'Eka Putra' }] })) =>
   render(<MemoryRouter><ToastProvider><ListBuild detail={d} /></ToastProvider></MemoryRouter>);
-beforeEach(() => { calls.m = mutationSpies(); calls.fast = []; calls.urgent = []; calls.asked.mockClear(); });
+beforeEach(() => { calls.m = mutationSpies(); });
 const rowMenu = async (name: string, item: string) => {
   await userEvent.click(screen.getByRole('button', { name }));
   await userEvent.click(await screen.findByRole('menuitem', { name: item }));
@@ -35,30 +34,6 @@ describe('building a payment list', () => {
     expect(screen.getByText('Per project')).toBeInTheDocument();
     expect(screen.queryByText('Per payment channel')).not.toBeInTheDocument();
     expect(screen.queryByRole('columnheader', { name: 'Channel' })).not.toBeInTheDocument();
-  });
-
-  it('marks the bill of an urgent request, and keeps the fast track mark after the tax is confirmed', () => {
-    calls.urgent = [{ id: 'r1' }];
-    calls.fast = [{ invoice_id: 'b2', tax_confirmed: true }, { invoice_id: 'b3', tax_confirmed: false }];
-    show(detail('draft', [line(1, { request_id: 'r1' }), line(2, { request_id: 'r2' }), line(3, { request_id: 'r3' })]));
-    const row = (id: string) => within(screen.getByTestId(`list-line-${id}`));
-    expect(row('l1').getByText('Urgent')).toBeInTheDocument();
-    expect(row('l1').queryByText('Fast track')).not.toBeInTheDocument();
-    expect(row('l2').queryByText('Urgent')).not.toBeInTheDocument();
-    expect(row('l2').getByText('Fast track')).toBeInTheDocument();
-    expect(row('l2').queryByText(/Estimate/)).not.toBeInTheDocument();
-    expect(row('l3').getByText(/Estimate/)).toBeInTheDocument();
-    expect(calls.asked).toHaveBeenCalledWith({ handling: 'urgent', status: 'approved' }, true);
-  });
-
-  it('asks for no urgent request when no bill came from a request', () => {
-    show();
-    expect(calls.asked).toHaveBeenCalledWith({ handling: 'urgent', status: 'approved' }, false);
-  });
-
-  it('calls a bill without a project overhead, as the request form does', () => {
-    show(detail('draft', [line(1, { project_id: null, project_name: null })]));
-    expect(screen.getAllByText('Overhead')).toHaveLength(2);
   });
 
   it('moves a row by its menu and says its new place', async () => {
@@ -88,11 +63,28 @@ describe('building a payment list', () => {
   it('gives a row its own planned date', async () => {
     show();
     await rowMenu('Actions for Bill 1', 'Change the planned date');
-    const field = await screen.findByLabelText(/Planned date/);
+    const field = within(await screen.findByRole('dialog')).getByLabelText(/Planned date/);
     fireEvent.change(field, { target: { value: '16 Nov 2026' } });
     fireEvent.blur(field);
     await userEvent.click(screen.getByRole('button', { name: 'Save' }));
     expect(calls.m.setDate.mutateAsync).toHaveBeenCalledWith({ lineId: 'l1', plannedDate: '2026-11-16' });
+  });
+
+  const setListDay = (text: string) => { const field = screen.getByRole('textbox', { name: 'Planned date' }); fireEvent.change(field, { target: { value: text } }); fireEvent.blur(field); return field; };
+  it('changes the planned date of the list', () => {
+    show();
+    expect(screen.getByRole('textbox', { name: 'Planned date' })).toHaveValue('12 Nov 2026');
+    setListDay('16 Nov 2026');
+    expect(calls.m.setPlannedDate.mutateAsync).toHaveBeenCalledWith({ listId: 'list-1', plannedDate: '2026-11-16' });
+    setListDay('');
+    expect(calls.m.setPlannedDate.mutateAsync).toHaveBeenLastCalledWith({ listId: 'list-1', plannedDate: null });
+  });
+
+  it('puts the stored date back when the change is refused', async () => {
+    calls.m.setPlannedDate.mutateAsync.mockRejectedValue(refusal('PR_LIST_STATE'));
+    show();
+    const field = setListDay('16 Nov 2026');
+    await waitFor(() => expect(field).toHaveValue('12 Nov 2026'));
   });
 
   it('does not send before a person is chosen, and says why', async () => {
@@ -106,11 +98,11 @@ describe('building a payment list', () => {
   });
 
   it('names the line when the chosen person asked for its payment', async () => {
-    calls.m.send.mutateAsync.mockRejectedValue(refusal('PR_LIST_DECIDER', { reason: 'requester', line: 'l2' }));
+    calls.m.send.mutateAsync.mockRejectedValue(refusal('PR_LIST_DECIDER', { reason: 'requester', line: 'INV-2 · Bill 2' }));
     show();
     await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Decided by' }), 'dewi');
     await userEvent.click(screen.getByRole('button', { name: 'Send 3 bills to Dewi' }));
-    expect(await shownAlert()).toHaveTextContent('Dewi Lestari asked for payment of Bill 2. Choose another person, or remove the line.');
+    expect(await shownAlert()).toHaveTextContent('Dewi Lestari asked for payment of INV-2 · Bill 2. Choose another person, or remove the line.');
   });
 
   it('marks a held bill, and the other bill of its purchase as blocked by it', () => {
@@ -129,12 +121,20 @@ describe('building a payment list', () => {
   });
 
   it('marks a fast track bill without a chosen tax as an estimate', () => {
-    calls.fast = [{ invoice_id: 'b1', procurement_id: 'p1', request_id: 'r', number: 'PP-1', tax_confirmed: false, estimated_withheld: null, estimated_withheld_type: null }];
-    show();
+    show(detail('draft', [line(1, { fast_track: true, tax_open: true }), line(2), line(3, { fast_track: true })]));
     const first = within(screen.getByTestId('list-line-l1'));
     expect(first.getByText('Fast track')).toBeInTheDocument();
     expect(first.getByText('Estimated, tax not confirmed')).toBeInTheDocument();
     expect(within(screen.getByTestId('list-line-l2')).queryByText('Fast track')).not.toBeInTheDocument();
+    const confirmed = within(screen.getByTestId('list-line-l3'));
+    expect(confirmed.getByText('Fast track')).toBeInTheDocument();
+    expect(confirmed.queryByText('Estimated, tax not confirmed')).not.toBeInTheDocument();
+  });
+
+  it('marks an urgent bill', () => {
+    show(detail('draft', [line(1, { urgent: true }), line(2)]));
+    expect(within(screen.getByTestId('list-line-l1')).getByText('Urgent')).toBeInTheDocument();
+    expect(within(screen.getByTestId('list-line-l2')).queryByText('Urgent')).not.toBeInTheDocument();
   });
 
   it('offers no action to a person who may only read the draft', () => {

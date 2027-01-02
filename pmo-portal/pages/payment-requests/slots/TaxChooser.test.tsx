@@ -1,3 +1,4 @@
+import React from 'react';
 import { act, fireEvent, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -13,9 +14,10 @@ vi.mock('@/src/hooks/useProcurementRecords', () => ({
 vi.mock('@/src/auth/useAuth', () => ({ useAuth: () => ({ currentUser: { id: 'me', org_id: 'o' } }) }));
 import { ToastProvider } from '@/src/components/blocks/Toast';
 import { RecordCaptureForm } from '@/pages/procurement/RecordCaptureForm';
-import { collectStepEntries, paymentTaxKey, useStepReason } from '../steps/stepEntry';
+import { collectStepEntries, paidStepTaxKey, paymentTaxKey, useSharePaymentBill, useStepReason } from '../steps/stepEntry';
 import { draw } from '../steps/testWrap';
 import { FastTrackLabel } from './FastTrackLabel';
+import { MarkPaidBody } from './MarkPaidBody';
 import { TaxChooser } from './TaxChooser';
 
 vi.mock('@/src/hooks/useOrgFeatures', () => ({ useOrgFeatures: () => ({ data: { procurement: true }, isLoading: false, isError: false, refetch: vi.fn() }) }));
@@ -36,7 +38,7 @@ beforeEach(() => { vi.clearAllMocks(); h.role = 'Finance'; h.pending = false; h.
 describe('the tax at the first payment of a fast track bill', () => {
   it('chooses nothing, shows the rate of the supplier, and keeps the save inactive with its reason', () => {
     form();
-    expect(screen.getAllByRole('radio').some((radio) => (radio as HTMLInputElement).checked)).toBe(false);
+    for (const radio of screen.getAllByRole('radio')) expect(radio).not.toBeChecked();
     expect(screen.getByText(/Supplier rate: PPh 23, 2%/)).toBeInTheDocument();
     expect(saveButton()).toBeDisabled();
     expect(saveButton()).toHaveAccessibleDescription('Choose the withheld tax');
@@ -52,6 +54,16 @@ describe('the tax at the first payment of a fast track bill', () => {
     expect(h.save).toHaveBeenCalledWith({ invoiceId: 'b1', withheldType: 'pph23', withheldAmount: 20_000 });
     expect(h.save.mock.invocationCallOrder[0]).toBeLessThan(create.mock.invocationCallOrder[0]);
     expect(create).toHaveBeenCalledWith(expect.objectContaining({ invoiceId: 'b1', amount: 1_090_000, referenceNumber: 'TRF-1' }));
+  });
+  it('fills the withheld amount when the supplier rate arrives after the choice', async () => {
+    h.rate = null;
+    const Late = () => { const [, draw] = React.useReducer((n: number) => n + 1, 0); return <><button onClick={draw}>rate arrives</button><TaxChooser procurementId="p" invoiceId="b1" /></>; };
+    draw(<Late />);
+    await userEvent.click(screen.getByRole('radio', { name: 'PPh 23' }));
+    expect(screen.getByLabelText(/Withheld amount/)).toHaveValue('');
+    h.rate = { pphType: 'pph23', pphRate: 2 };
+    await userEvent.click(screen.getByRole('button', { name: 'rate arrives' }));
+    expect((screen.getByLabelText(/Withheld amount/) as HTMLInputElement).value.replace(/\D/g, '')).toBe('20000');
   });
   it('a lower amount that the person typed stays when the tax changes', async () => {
     form();
@@ -105,9 +117,10 @@ describe('a bill whose tax is decided', () => {
   });
   it('with an earlier payment shows what was paid and what remains for the supplier', () => {
     h.fast = [fastBill('b1', true)];
-    use([bill('b1', { withheld_amount: 20_000, withheld_pph_type: 'pph23' })], [{ id: 'y', invoice_id: 'b1', amount: 300_000, status: 'Paid' }]);
+    use([bill('b1', { withheld_amount: 20_000, withheld_pph_type: 'pph23' })], [{ id: 'y', invoice_id: 'b1', amount: 300_000, status: 'Paid', date: '2026-01-09' }]);
     form();
     expect(screen.getByText('Already paid')).toBeInTheDocument();
+    expect(screen.getByText(/^recorded .*Jan/)).toBeInTheDocument();
     expect(screen.getByText('Left for the supplier')).toBeInTheDocument();
     expect(amountNow().value.replace(/\D/g, '')).toBe('790000');
   });
@@ -139,6 +152,55 @@ describe('a purchase with more bills', () => {
   });
 });
 
+describe('the Paid step of a purchase', () => {
+  const payment = (invoice_id: string | null, status: string) => ({ id: `y-${invoice_id}-${status}`, invoice_id, amount: 500_000, status });
+  const Reason = () => <p data-testid="reason">{useStepReason(paidStepTaxKey('p')) ?? 'none'}</p>;
+  const paidStep = (invoiceId: string | null = null) => draw(<><TaxChooser procurementId="p" invoiceId={invoiceId} paidStep /><Reason /></>);
+  beforeEach(() => use([bill('b1', { payment_request_id: null }), bill('b2')]));
+
+  it('asks no tax of a bill that this person may not pay, so the direct bill can be paid', () => {
+    h.fast = [{ ...fastBill('b2'), may_choose_tax: false }];
+    paidStep();
+    expect(screen.queryByRole('radio')).not.toBeInTheDocument();
+    expect(screen.getByTestId('reason')).toHaveTextContent('none');
+  });
+  it('asks the tax of a bill that it pays and that this person may pay, and saves it', async () => {
+    h.fast = [{ ...fastBill('b2'), may_choose_tax: true }];
+    paidStep();
+    expect(screen.getByTestId('reason')).toHaveTextContent('Choose the withheld tax');
+    await userEvent.click(screen.getByRole('radio', { name: 'None' }));
+    await act(async () => { await collectStepEntries(paidStepTaxKey('p')); });
+    expect(h.save).toHaveBeenCalledWith({ invoiceId: 'b2', withheldType: null, withheldAmount: 0 });
+  });
+  it.each([
+    ['only the direct bill has a planned payment', [payment('b1', 'Scheduled')], 0],
+    ['the planned payment covers the whole purchase', [payment(null, 'Scheduled')], 1],
+    ['every payment is made', [payment('b1', 'Paid')], 0],
+  ])('pays the planned payments when the purchase has payments: %s', (_name, payments, groups) => {
+    h.fast = [fastBill('b2')];
+    use([bill('b1', { payment_request_id: null }), bill('b2')], payments);
+    paidStep();
+    expect(screen.queryAllByRole('radiogroup')).toHaveLength(groups);
+  });
+  it('does not wait for the tax of the bill that an open payment form names', () => {
+    use([bill('b1', { payment_request_id: null }), bill('b2')], [payment('b1', 'Scheduled')]);
+    h.fast = [fastBill('b2')];
+    const Form = () => { useSharePaymentBill('p', 'b2'); return <TaxChooser procurementId="p" invoiceId={null} />; };
+    draw(<><Form /><TaxChooser procurementId="p" invoiceId={null} paidStep /><Reason /></>);
+    expect(screen.getAllByRole('radiogroup')).toHaveLength(1);
+    expect(screen.getByTestId('reason')).toHaveTextContent('none');
+  });
+});
+
+describe('the payment form of a bill that this person may not pay', () => {
+  it('asks no tax and shows none as decided', () => {
+    h.fast = [{ ...fastBill('b1'), may_choose_tax: false }];
+    form();
+    expect(screen.queryByRole('radio')).not.toBeInTheDocument();
+    expect(screen.queryByText('Withheld tax')).not.toBeInTheDocument();
+  });
+});
+
 describe('a payment without a request', () => {
   it('stays as it is, and a role that may not read the fast track does not ask for it', () => {
     h.role = 'Engineer';
@@ -163,5 +225,30 @@ describe('FastTrackLabel', () => {
     h.fast = [fastBill('b1', true)];
     draw(<FastTrackLabel procurementId="p" />);
     expect(screen.getByText('Fast track')).toBeInTheDocument();
+  });
+});
+
+describe('the text of Mark as Paid', () => {
+  const confirm = (invoiceId: string | null = 'b1') => draw(<><div data-testid="body"><MarkPaidBody purchase={h.detail as never} /></div><TaxChooser procurementId="p" invoiceId={invoiceId} paidStep /></>);
+  const body = () => screen.getByTestId('body').textContent?.replace(/\u00a0/g, ' ');
+  it('names no amount before the tax is chosen, and then what the supplier receives', async () => {
+    confirm();
+    expect(body()).toBe('Choose the withheld tax. It decides the amount that the supplier receives.');
+    await userEvent.click(screen.getByRole('radio', { name: 'PPh 23' }));
+    expect(body()).toBe('Record IDR 1,090,000 as paid? This records payment evidence; it does not transfer funds.');
+    await userEvent.click(screen.getByRole('radio', { name: 'None' }));
+    expect(body()).toContain('Record IDR 1,110,000 as paid?');
+  });
+  it('adds the bills of one purchase, each with its own tax', async () => {
+    h.fast = [fastBill('b1'), fastBill('b2', true)];
+    use([bill('b1'), bill('b2', { withheld_amount: 15_000 })]);
+    confirm(null);
+    await userEvent.click(screen.getByRole('radio', { name: 'PPh 23' }));
+    expect(body()).toContain('Record IDR 2,185,000 as paid?');
+  });
+  it('a purchase without a payment request names the amount at once', () => {
+    use([bill('b1', { payment_request_id: null, withheld_amount: 20_000 })]);
+    confirm();
+    expect(body()).toContain('Record IDR 1,090,000 as paid?');
   });
 });

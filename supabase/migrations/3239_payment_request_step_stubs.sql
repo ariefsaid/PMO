@@ -10,15 +10,17 @@
 -- Built by: DB-2, 3241.
 -- Who: a holder of the step who still passes payment_request_person_may_hold; for the project step an approver of the spend route, or an
 --   Admin with an audit entry.
--- p_decision is approve or return. p_tax_type (pph23, pph4_2 or null) and p_tax_amount belong to the tax step only. A return needs a
+-- p_decision is approve or return. p_seen is the text that payment_request_detail gave with the step. It names the values that the person read.
+-- p_tax_type (pph23, pph4_2 or null) and p_tax_amount belong to the tax step only. A return needs a
 --   comment.
 -- The Finance approval and the fast track check make the one bill in the same transaction. In an ERP organisation bill_state becomes
---   to_push.
+--   to_push. When the received value no longer covers a request whose project step was skipped, the Finance approval opens that step instead: the
+--   status stays waiting and opened_steps names the project.
 -- Returns: {request_id, status, bill_id, bill_state, opened_steps: [step]}.
 -- Refuses: PR_OFF, PR_ERP_OWNED, PR_SELF, PR_NOT_HOLDER, PR_SECOND_PERSON, PR_GATE, PR_PURCHASE_UNKNOWN, PR_ABOVE_APPROVED,
---   PR_COMMENT_REQUIRED (a return, or a supplier without a tax number), PR_BAD_STATE, PR_MISSING_DOCUMENT, PR_CURRENCY,
+--   PR_COMMENT_REQUIRED (a return, or a supplier without a tax number), PR_BAD_STATE, PR_CHANGED (p_seen is not the text of now), PR_MISSING_DOCUMENT, PR_CURRENCY,
 --   PR_SUBCONTRACT_CAPTURE, PR_NEEDS_SUPPLIER.
-create function public.payment_request_decide(p_step_id uuid, p_decision text, p_comment text default null, p_tax_type text default null, p_tax_amount numeric default null) returns jsonb
+create function public.payment_request_decide(p_step_id uuid, p_decision text, p_seen text, p_comment text default null, p_tax_type text default null, p_tax_amount numeric default null) returns jsonb
   language plpgsql volatile security definer set search_path = public, pg_temp as $$
 begin
   perform public.assert_not_light();
@@ -26,17 +28,17 @@ begin
   perform public.assert_feature_on((select public.auth_org_id()), 'procurement');
   raise exception 'PR_NOT_BUILT: this function is not built yet' using errcode = '0A000';
 end $$;
-revoke all on function public.payment_request_decide(uuid, text, text, text, numeric) from public, anon, authenticated, service_role;
-grant execute on function public.payment_request_decide(uuid, text, text, text, numeric) to authenticated;
+revoke all on function public.payment_request_decide(uuid, text, text, text, text, numeric) from public, anon, authenticated, service_role;
+grant execute on function public.payment_request_decide(uuid, text, text, text, text, numeric) to authenticated;
 
 -- ── payment_request_record_match_lines ─────────────────────────────────────────────────────────────────────
 -- Built by: DB-2, 3241.
 -- Who: a holder of the documents step, or of the Finance step when the documents check is off.
--- Replaces the lines kept on the request. p_lines is [{item_id, quantity, rate}]. p_expected is the lines that the caller opened.
--- Returns: nothing.
+-- Replaces the lines kept on the request. p_lines is [{item_id, quantity, rate}]. p_seen is the text of the step that the caller opened.
+-- Returns: the text of the step with these lines, for the decision that follows.
 -- Refuses: PR_OFF, PR_ERP_OWNED, PR_NOT_HOLDER, PR_BAD_STATE, PR_MATCH_OFF (match off, subcontract, record-only or ERP), PR_MATCH_LINE (an
 --   item that is not on the purchase, or unreadable lines), PR_CHANGED.
-create function public.payment_request_record_match_lines(p_request_id uuid, p_lines jsonb, p_expected jsonb default null) returns void
+create function public.payment_request_record_match_lines(p_request_id uuid, p_lines jsonb, p_seen text) returns text
   language plpgsql volatile security definer set search_path = public, pg_temp as $$
 begin
   perform public.assert_not_light();
@@ -44,8 +46,8 @@ begin
   perform public.assert_feature_on((select public.auth_org_id()), 'procurement');
   raise exception 'PR_NOT_BUILT: this function is not built yet' using errcode = '0A000';
 end $$;
-revoke all on function public.payment_request_record_match_lines(uuid, jsonb, jsonb) from public, anon, authenticated, service_role;
-grant execute on function public.payment_request_record_match_lines(uuid, jsonb, jsonb) to authenticated;
+revoke all on function public.payment_request_record_match_lines(uuid, jsonb, text) from public, anon, authenticated, service_role;
+grant execute on function public.payment_request_record_match_lines(uuid, jsonb, text) to authenticated;
 
 -- ── payment_request_step_people_save ───────────────────────────────────────────────────────────────────────
 -- Built by: DB-2, 3240.
@@ -86,7 +88,8 @@ grant execute on function public.payment_request_refresh_holders() to authentica
 -- ── payment_request_take_over ──────────────────────────────────────────────────────────────────────────────
 -- Built by: DB-2, 3241.
 -- Who: Finance.
--- The caller becomes the requester of a returned request whose requester is no longer active.
+-- The caller becomes the requester of a returned request whose requester is no longer active. Each step that the caller decided is asked again at
+--   the next send. An earlier requester stays barred from paying the bill.
 -- Returns: nothing.
 -- Refuses: PR_OFF, PR_ERP_OWNED, PR_BAD_STATE, PR_REQUESTER_ACTIVE.
 create function public.payment_request_take_over(p_request_id uuid) returns void
@@ -103,8 +106,8 @@ grant execute on function public.payment_request_take_over(uuid) to authenticate
 -- ── payment_request_link_order ─────────────────────────────────────────────────────────────────────────────
 -- Built by: DB-2, 3241.
 -- Who: Finance.
--- Moves the request from the purchase it made to the real order, cancels the purchase it made and repeats the check against the approved
---   total.
+-- Moves the request from the purchase it made to the real order and repeats the check against the approved total. The purchase it made is cancelled
+--   when payment_request_cancel would cancel it too. The project approval stays while its facts are the same, and the documents check repeats.
 -- Returns: {request_id, procurement_id, previous_purchase: 'cancelled' | 'kept'}.
 -- Refuses: PR_OFF, PR_ERP_OWNED, PR_BAD_STATE, PR_ORDER_MISMATCH (another supplier or project), PR_ORDER_NOT_APPROVED, PR_NEEDS_SUPPLIER,
 --   PR_ABOVE_APPROVED, PR_GATE, PR_PURCHASE_UNKNOWN, PR_SUBCONTRACT_CAPTURE, PR_CURRENCY, PR_ERP_ONE_BILL.
@@ -140,9 +143,9 @@ grant execute on function public.payment_request_move_route(uuid, text, text) to
 -- Built by: DB-2, 3242.
 -- Who: Finance and Admin.
 -- Writes the withheld type (pph23, pph4_2 or null for none) and amount on a fast track bill and sets tax_confirmed_at. It can change them
---   while the bill has no payment.
+--   while the bill has no payment. It does not need the switch to be on, so that a fast track bill can still be paid.
 -- Returns: nothing.
--- Refuses: PR_OFF, PR_ERP_OWNED, PR_BAD_STATE (not a fast track bill, or it has a payment), PR_TAX_TYPE, and the codes of
+-- Refuses: PR_ERP_OWNED, PR_BAD_STATE (not a fast track bill, or it has a payment), PR_TAX_TYPE, and the codes of
 --   payment_request_payer_refusal except PR_TAX_NOT_CHOSEN.
 create function public.payment_request_set_first_payment_tax(p_invoice_id uuid, p_withheld_type text default null, p_withheld_amount numeric default 0) returns void
   language plpgsql volatile security definer set search_path = public, pg_temp as $$

@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { render, screen, waitFor } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { ToastProvider } from '@/src/components/blocks/Toast';
 import { line, mutationSpies, pages, refusal, shownAlert } from './paymentLists.testkit';
@@ -12,7 +12,7 @@ const free = { postponed_by: null, on_list_title: null };
 const onClose = vi.fn();
 const show = () => render(<ToastProvider><BillPicker listId="list-1" onClose={onClose} /></ToastProvider>);
 beforeEach(() => {
-  calls.m = mutationSpies(); calls.search.mockClear(); onClose.mockClear();
+  calls.m = mutationSpies(); calls.m.addItems.mutateAsync.mockResolvedValue({ added: 1, skipped: [] }); calls.search.mockClear(); onClose.mockClear();
   calls.read = pages([{ ...line(1), ...free }, { ...line(2), ...free, source_kind: 'claim' }, { ...line(3), ...free, postponed_by: '5 Nov' }, { ...line(4), ...free, on_list_title: '5 Nov' }, { ...line(5), ...free, hold: 'sibling_held' }]);
 });
 
@@ -32,10 +32,28 @@ describe('choosing bills for a list', () => {
     expect(screen.getByRole('checkbox', { name: 'Choose Bill 3' })).not.toHaveAttribute('aria-disabled', 'true');
   });
 
-  it('does not let a person choose a bill of another list, and names that list', () => {
+  it('offers the rest of a partly paid bill, and names the list that holds it', async () => {
     show();
     expect(screen.getByText(/Already on list 5 Nov/)).toBeInTheDocument();
-    expect(screen.getByRole('checkbox', { name: 'Choose Bill 4' })).toHaveAttribute('aria-disabled', 'true');
+    await userEvent.click(screen.getByRole('checkbox', { name: 'Choose Bill 4' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Add 1' }));
+    expect(calls.m.addItems.mutateAsync).toHaveBeenCalledWith({ listId: 'list-1', items: [{ source_kind: 'bill', source_id: 'b4' }] });
+  });
+
+  it('stays open with the bills that were left out, each with its reason, until all are added', async () => {
+    calls.m.addItems.mutateAsync.mockResolvedValueOnce({ added: 1, skipped: [{ source_kind: 'bill', source_id: 'b3', title: 'Bill 3', reason: 'on_other_list', list_title: '19 Nov' }] });
+    show();
+    await userEvent.click(screen.getByRole('checkbox', { name: 'Choose Bill 1' }));
+    await userEvent.click(screen.getByRole('checkbox', { name: 'Choose Bill 3' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Add 2' }));
+    const left = within(await screen.findByRole('table', { name: '1 bill left out' }));
+    expect(within(left.getByText('Bill 3').closest('tr')!).getByText('Already on list 19 Nov. Finance can take it off that list while it is unpaid.')).toBeInTheDocument();
+    expect(screen.getByText('1 added to the list')).toBeInTheDocument();
+    expect(onClose).not.toHaveBeenCalled();
+    expect(screen.getByRole('checkbox', { name: 'Choose Bill 1' })).not.toBeChecked();
+    await userEvent.click(screen.getByRole('checkbox', { name: 'Choose Bill 5' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Add 1' }));
+    await waitFor(() => expect(onClose).toHaveBeenCalled());
   });
 
   it('keeps a blocked bill open to choose and says what follows', async () => {

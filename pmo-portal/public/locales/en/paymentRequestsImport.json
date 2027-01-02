@@ -10,7 +10,8 @@
       "blank": "Reference is empty",
       "noRecord": "This request has no single invoice or payment of this kind",
       "kind": "Kind is not known. Enter request, bill or payment",
-      "repeated": "Same number and kind as row {{row}}"
+      "repeated": "Same number and kind as row {{row}}",
+      "repeatedRecord": "Same record as another row in this file"
     },
     "tooLong": "The reference is too long. Use up to {{max}} characters.",
     "effect": {
@@ -26,6 +27,7 @@
       "kind": "Kind"
     },
     "hint": {
+      "number": "A payment of a request with several payments: enter the payment number.",
       "kind": "request, bill or payment. Blank means request."
     },
     "result": {
@@ -153,13 +155,14 @@
     "every": "Every row in the file",
     "rowNumber": "Row {{n}}",
     "last": "Last import",
+    "lastBy": "{{date}}, by {{name}}",
     "see": "See the result and the total per project",
     "downloadShort": "Download the refused rows",
     "card": "History from the old system",
     "cardSub": "Load earlier requests into PMO as records, so the old system can be closed. Only an Admin.",
     "button": "Import history",
     "buttonHelp": "A finished request becomes a read-only record with no cost, invoice or payment. An open request becomes a draft. The next automatic number does not change.",
-    "fileKind": ".xlsx file with a header row",
+    "fileKind": ".xlsx or .csv file with a header row",
     "menu": "Import history"
   },
   "tryAgain": "Try again",
@@ -209,6 +212,7 @@
       "origin": "Origin",
       "date": "Date",
       "supplier": "Supplier",
+      "taxNumber": "Supplier tax number",
       "invoice": "Invoice number",
       "request": "Request number",
       "purchase": "Purchase",
@@ -218,7 +222,9 @@
       "withheld": "Withheld tax",
       "currency": "Currency",
       "project": "Project",
-      "reference": "Accounting reference"
+      "category": "Budget category",
+      "reference": "Accounting reference",
+      "files": "Files"
     },
     "title": "Export a period",
     "sub": "One .xlsx file with the requests, invoices and payments of this period.",

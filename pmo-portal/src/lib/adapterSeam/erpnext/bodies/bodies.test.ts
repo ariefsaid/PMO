@@ -458,6 +458,17 @@ describe('the bill of a payment request', () => {
     const body = piToBody(rec({ ...command, items: one, taxes, taxesFromAmounts: true }), CTX) as { items: unknown[] };
     expect(body.items).toEqual([{ item_code: 'PUMP', qty: 4, rate: 25, description: 'First half', purchase_order: 'PUR-ORD-2026-00001', po_detail: 'po-line-1' }]);
   });
+  it('without an order has one line without an item code, on the expense account of the request', () => {
+    const own = [{ item_code: 'First half', qty: 1, rate: 111 }];
+    const line = { item_name: 'First half', description: 'First half', qty: 1, rate: 100, expense_account: 'Materials - SC' };
+    const sent = (change: object) => (piToBody(rec({ ...command, expenseAccount: 'Materials - SC', items: own, taxes, taxesFromAmounts: true, ...change }), CTX) as { items: unknown[] }).items;
+    expect(sent({})).toEqual([expect.objectContaining(line)]);
+    expect(sent({})[0]).not.toHaveProperty('item_code');
+    expect(sent({})[0]).not.toHaveProperty('purchase_order');
+    // An ERPNext item name holds 140 characters; the description keeps the whole text.
+    expect(sent({ description: 'x'.repeat(200) })).toEqual([expect.objectContaining({ item_name: 'x'.repeat(140), description: 'x'.repeat(200) })]);
+    expect(() => sent({ taxes: undefined })).toThrow(/payment request bill/);
+  });
   it('is refused when it is damaged, or when ERPNext would add its own default taxes', () => {
     expect(() => piToBody(rec({ ...command, amount: 0, items, taxes, taxesFromAmounts: true }), CTX)).toThrow(/payment request bill/);
     expect(() => piToBody(rec({ ...command, items }), CTX)).toThrow(/payment request bill/);

@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { addBuilderFilter } from '@/pages/__tests__/projectFilterBuilder.helpers';
 import React from 'react';
 import { cleanup, render, screen, within } from '@testing-library/react';
@@ -23,7 +24,7 @@ const state = vi.hoisted(() => ({
   refetchErp: vi.fn(),
   retryOrgDay: vi.fn(),
   matchOn: false,
-  holds: null as Map<string, boolean> | null,
+  holds: null as Map<string, string> | null,
   fastTrack: [] as Array<{ procurement_id: string; tax_confirmed: boolean }>,
 }));
 
@@ -725,7 +726,7 @@ describe('#3232 payables bill status — column and filter', () => {
 
   it('the status column names held, scheduled and awaiting payment', () => {
     const base = payablesFixture();
-    state.holds = new Map([['p-held', true]]);
+    state.holds = new Map([['p-held', 'INV-7']]);
     renderPage('Finance', {
       ...base,
       payables: [
@@ -736,16 +737,21 @@ describe('#3232 payables bill status — column and filter', () => {
     });
 
     expect(screen.getByRole('row', { name: /Bumi Rental/ })).toHaveTextContent('Held');
-    expect(screen.getByRole('row', { name: /Bumi Rental/ })).toHaveTextContent('Held by the match');
+    expect(screen.getByRole('row', { name: /Bumi Rental/ })).toHaveTextContent('INV-7 is held by the match');
     expect(screen.getByRole('row', { name: /Cahaya Works/ })).toHaveTextContent('Scheduled');
     expect(screen.getByRole('row', { name: /Sinar Supplier/ })).toHaveTextContent('Awaiting payment');
   });
 
+  it('says Tunda and Supplier in Indonesian', () => {
+    const { hub } = JSON.parse(readFileSync('public/locales/id/financeHub.json', 'utf8'));
+    expect([hub.fix.payables.status.held, hub.supplier]).toEqual(['Tunda', 'Supplier']);
+  });
+
   it('says that the other bills of a held purchase wait too', () => {
-    state.holds = new Map([['p-held', true]]);
+    state.holds = new Map([['p-held', 'INV-7']]);
     const bill = { invoice_date: '2026-06-10', amount: 2_000_000, erp_outstanding_amount: null, status: null };
     renderPage('Finance', rowWith(payablesFixture(), 'p-held', 'Bumi Rental', [bill, bill]));
-    expect(screen.getByRole('row', { name: /Bumi Rental/ })).toHaveTextContent('One bill is on hold. The other bills of this purchase are blocked');
+    expect(screen.getByRole('row', { name: /Bumi Rental/ })).toHaveTextContent('INV-7 is on hold. The other bills of this purchase are blocked');
   });
 
   it('counts the bills of a purchase that has more than one', () => {
@@ -767,7 +773,7 @@ describe('#3232 payables bill status — column and filter', () => {
   it('filters to one status from the Status chip, which owns its value in the URL', async () => {
     const user = userEvent.setup();
     const base = payablesFixture();
-    state.holds = new Map([['p-held', true]]);
+    state.holds = new Map([['p-held', 'INV-7']]);
     renderPage('Finance', {
       ...base,
       payables: [...rowWith(base, 'p-held', 'Bumi Rental').payables, ...rowWith(base, 'p-await', 'Sinar Supplier').payables],
@@ -790,7 +796,7 @@ describe('#3232 payables bill status — column and filter', () => {
 
   it('an empty status filter names the absent thing, not the search', async () => {
     const user = userEvent.setup();
-    state.holds = new Map([['procurement-1', true]]);
+    state.holds = new Map([['procurement-1', 'INV-7']]);
     renderPage('Finance');
 
     await addBuilderFilter(user, 'Status', { value: 'Scheduled' });

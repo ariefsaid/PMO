@@ -21,8 +21,8 @@ create function pg_temp.steps(p_k text) returns text language sql as $$
                     order by array_position(array['fast_track', 'project', 'documents', 'tax', 'finance'], s.step))
     from payment_request_steps s join payment_requests r on r.id = s.request_id where r.id = pg_temp.r(p_k) and s.round = r.round $$;
 create function pg_temp.decide(u text, p_k text, p_step text, p_decision text default 'approve', p_comment text default null, p_type text default null, p_tax numeric default null) returns text language sql as $$
-  select pg_temp.as(u, format('select payment_request_decide(%L, %L, %L, %L, %L) ->> ''status''', (select s.id from payment_request_steps s join payment_requests r on r.id = s.request_id
-    where r.id = pg_temp.r(p_k) and s.round = r.round and s.step = p_step and s.status = 'waiting'), p_decision, p_comment, p_type, p_tax)) $$;
+  select pg_temp.as(u, format('select payment_request_decide(%L, %L, %L, %L, %L, %L) ->> ''status''', (select s.id from payment_request_steps s join payment_requests r on r.id = s.request_id
+    where r.id = pg_temp.r(p_k) and s.round = r.round and s.step = p_step and s.status = 'waiting'), p_decision, payment_request_step_seen(pg_temp.r(p_k), p_step), p_comment, p_type, p_tax)) $$;
 -- What waits for a person: the kinds of the waiting list, and the number in the menu.
 create function pg_temp.waits(u text) returns text language sql as $$
   select pg_temp.as(u, 'select coalesce(string_agg(w.kind, '','' order by w.kind), ''nothing'') from my_waiting_decisions() w') || ' ' || pg_temp.as(u, 'select my_waiting_for_you_count()::text') $$;
@@ -119,7 +119,7 @@ select is(pg_temp.as('aa', format('select count(*)::text from jsonb_array_elemen
 select is(pg_temp.as('aa', format('select payment_list_add_items(%L, %L) ->> ''added''', pg_temp.r('list'), (select jsonb_agg(jsonb_build_object('source_kind', 'bill', 'source_id', pg_temp.fact(pg_temp.r(k), 'bill_id')) order by k) from unnest(array['one', 'two', 'three']) k))), '3', 'list: Finance adds them');
 select is(pg_temp.as('aa', format('select payment_list_send(%L, %L) ->> ''status''', pg_temp.r('list'), pg_temp.i('a2'))), 'sent', 'list: and sends the list to the Executive');
 select is(pg_temp.waits('a2'), 'payment_list 1', 'list: which waits for that person');
-select is(pg_temp.as('aa', format('select payment_list_record_payment(%L, ''2027-01-08'', ''TRF-1'', 900) ->> ''list_status''', pg_temp.line('aa', 'one') ->> 'id')), '23514 PR_LIST_NOT_DECIDED:', 'list: no line is paid before the decision');
+select is(pg_temp.as('aa', format('select payment_list_record_payment(%L, ''2027-01-08'', ''TRF-1'', 900, 900) ->> ''list_status''', pg_temp.line('aa', 'one') ->> 'id')), '23514 PR_LIST_NOT_DECIDED:', 'list: no line is paid before the decision');
 select is(pg_temp.as('a2', format('select payment_list_decide(%L, ''pay'') ->> ''status''', pg_temp.line('a2', 'one') ->> 'id')), 'sent', 'list: the Executive marks one line');
 select is(pg_temp.as('a2', format('select (payment_list_mark_rest_pay(%L) is not null)::text', pg_temp.r('list'))), 'true', 'list: and then the rest');
 select is((select status from payment_lists where id = pg_temp.r('list')) || ' ' || pg_temp.waits('a2'), 'ready nothing 0', 'list: which makes the list ready, and nothing waits for that person');
@@ -128,7 +128,7 @@ select is((select string_agg(k || ' ' || case when pg_temp.line('a4', k) is null
 select is((select string_agg(k || ' ' || case when pg_temp.line('aa', k) is null then 'no line' else coalesce(left(pg_temp.line('aa', k) ->> 'pay_refusal', 17), 'pays') end, ', ' order by k) from unnest(array['one', 'two', 'three']) k),
   'one pays, three pays, two PR_PAYER_APPROVER', 'list: and the other person of Finance pays the rest');
 create function pg_temp.pay(u text, p_k text) returns text language sql as $$
-  select pg_temp.as(u, format('select (payment_list_record_payment(%L, ''2027-01-08'', %L, %s) is not null)::text', x ->> 'id', 'TRF-' || p_k, x ->> 'open_amount')) from pg_temp.line(u, p_k) x $$;
+  select pg_temp.as(u, format('select (payment_list_record_payment(%L, ''2027-01-08'', %L, %s, %s) is not null)::text', x ->> 'id', 'TRF-' || p_k, x ->> 'open_amount', x ->> 'open_amount')) from pg_temp.line(u, p_k) x $$;
 select is(pg_temp.pay('aa', 'one') || ' ' || pg_temp.pay('a4', 'two') || ' ' || pg_temp.pay('aa', 'three'), 'true true true', 'list: the three lines are paid');
 select is((select string_agg(concat_ws(' ', k, left(x ->> 'paid_at', 10), x ->> 'reference', (x ->> 'paid_amount')::numeric::int, (x ->> 'open_amount')::numeric::int, (select y.status from payments y where y.id = (select l.payment_id from payment_list_lines l where l.id = (x ->> 'id')::uuid))), ', ' order by k)
              from unnest(array['one', 'two', 'three']) k, pg_temp.line('aa', k) x),

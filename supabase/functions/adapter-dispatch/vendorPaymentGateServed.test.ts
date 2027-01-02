@@ -106,6 +106,10 @@ interface World {
   paymentAllowed?: string | null;
   /** What payment_request_payer_refusal answers: the reason, or null (no payment request refuses this payer). */
   payer?: { status?: number; body: unknown };
+  /** What procurement_amount_approver answers about the caller. */
+  amountApprover?: boolean;
+  /** The payment is in the ERP already. */
+  recorded?: boolean;
   /** An HTTP status the payment-rule RPC fails with (the rule cannot be evaluated). */
   paymentAllowedStatus?: number;
   /** The outbox claim's named refusal (0368/0373): the rules in force when the queued payment is claimed refuse it. */
@@ -165,7 +169,8 @@ function routes(unexpected: FetchCall[], caller: string, ceilingOk = true, amoun
         ? objectResponse({ external_record_id: `Supplier:Demo Supplier` })
         : eqParam(call, 'pmo_record_id') === INV_ID
           ? objectResponse({ external_record_id: PI_NAME })
-          : nullObjectResponse()),
+          // A change acts on a payment that the ERP has; a create names one that it does not have.
+          : world.recorded ? objectResponse({ external_record_id: PE_NAME }) : nullObjectResponse()),
     {
       label: 'outbox read', method: 'GET', pathname: '/rest/v1/external_command_outbox',
       response: (call) => {
@@ -225,6 +230,8 @@ function routes(unexpected: FetchCall[], caller: string, ceilingOk = true, amoun
     supabaseRpc('record_outbox_ref', () => jsonResponse(1)),
     supabaseRpc('confirm_outbox', () => jsonResponse(1)),
     supabaseRpc('surface_action_required', () => jsonResponse(null)),
+    supabaseRpc('procurement_amount_approver', () => jsonResponse(world.amountApprover ?? false)),
+    supabaseSelect('payments', () => objectResponse({ procurement_id: PROC_ID, invoice_id: INV_ID })),
     { label: 'payments mirror', pathname: '/rest/v1/payments', response: () => jsonResponse([]) },
     { label: 'notifications', pathname: '/rest/v1/notifications', response: () => jsonResponse([]) },
     {
@@ -346,6 +353,36 @@ describe('#910 — the vendor-payment SoD gate through the SERVED adapter-dispat
       assertEquals(r.calls.filter((c) => c.url.host === ERP_HOST).length, 0, 'nothing touched ERPNext');
     });
   }
+
+  // Every command that can release money again asks who pays; a cancel takes money back.
+  const change = (operation: string, verb?: string) => {
+    const command = paymentCreateCommand();
+    return { ...command, operation, idempotencyKey: 'cccccccc-cccc-4ccc-8ccc-000000000912',
+      record: { ...(command.record as Record<string, unknown>), references: undefined, externalRecordId: PE_NAME, ...(verb ? { verb } : {}) } };
+  };
+  for (const [what, operation, verb] of [['an update', 'update', undefined], ['a submit', 'transition', 'submit'], ['an amend', 'transition', 'amend']] as const) {
+    for (const [who, world, text] of [
+      ['the person who requested it', { payer: { body: 'PR_PAYER_REQUESTER: a sentence' } }, 'PR_PAYER_REQUESTER: a sentence'],
+      ['the person who approved it', { payer: { body: 'PR_PAYER_APPROVER: a sentence' } }, 'PR_PAYER_APPROVER: a sentence'],
+      ['the approver of the purchase', { amountApprover: true }, 'separation of duties: approver cannot pay own procurement'],
+    ] as const) {
+      it(`${what} of a payment is refused for ${who}, before any outbox row`, async () => {
+        const r = await dispatchAs(PAYER_ID, { ...world, recorded: true }, change(operation, verb));
+        assertEquals(r.status, 403, r.body);
+        assertEquals(JSON.parse(r.body), { error: 'commit-rejected', message: text });
+        assertEquals(r.calls.filter((c) => c.method === 'POST' && c.url.pathname.includes('external_command_outbox')).length, 0);
+        assertEquals(r.calls.filter((c) => c.url.host === ERP_HOST).length, 0, 'nothing touched ERPNext');
+      });
+    }
+  }
+  it('another person changes a payment, and a cancel asks nothing about the payer', async () => {
+    const refused = { payer: { body: 'PR_PAYER_REQUESTER: a sentence' }, amountApprover: true };
+    for (const [world, command] of [[{}, change('transition', 'submit')], [refused, change('transition', 'cancel')]] as const) {
+      const r = await dispatchAs(PAYER_ID, { ...world, recorded: true }, command);
+      assertEquals(r.status, 200, r.body);
+      assertEquals(r.calls.filter((c) => c.url.pathname === '/rest/v1/rpc/payment_request_payer_refusal').length, command.record.verb === 'cancel' ? 0 : 1);
+    }
+  });
 
   it('a lost ERPNext Payment Entry POST response leaves the outbox in flight and refuses a second intent for the same bill', async () => {
     const shared = newSharedWorld();

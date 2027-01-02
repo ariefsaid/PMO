@@ -1,7 +1,8 @@
 // @e2e-isolation: self-isolated — every test owns one organisation with its people, project, supplier, purchase and settings, and deletes that organisation in finally.
 // Payment requests, the steps of the second story, each done by the person who holds the step:
-// 1. The project manager approves, Lina returns the request, Rina replaces the file and sends again, Lina and Dodi check, Tono approves and the invoice exists.
-// 2. Dewi approves a fast track request on a phone. Another Finance user pays and has to choose the tax first.
+// 1. The project manager approves, Dodi checks the tax, Lina returns the request, Rina replaces the file and sends again. Only Lina checks again, Tono
+//    presses Approve twice and one invoice exists.
+// 2. Dewi approves a fast track request on a phone and is not asked for a tax. Another Finance user pays and has to choose the tax first.
 // 3. An Admin names the people of a step, and the named person finds the request in Approvals while the others do not.
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import { expect, test, type Browser, type Page } from '@playwright/test';
@@ -83,6 +84,7 @@ const openFromApprovals = async (page: Page) => {
   const row = page.getByText(new RegExp(`· ${DESCRIPTION}$`)).first();
   await expect(row).toBeVisible({ timeout: 30_000 });
   await row.click();
+  await expect(page.getByTestId('payment-request-facts').first()).toContainText(/Rina · Steps project .*1,110,000/);
   await page.getByRole('link', { name: /^Open payment request/ }).first().click();
 };
 const noRequestWaits = async (page: Page) => {
@@ -108,6 +110,16 @@ test('the people named for the steps return, correct, check and approve a paymen
     await pm.getByRole('button', { name: 'Approve', exact: true }).first().click();
     await expect.poll(stepIs(s, id, 'project')).toBe('done');
 
+    // Dodi checks the tax first and has to choose it before the check can be finished.
+    const dodi = await as(browser, s.people.dodi);
+    await openFromApprovals(dodi);
+    const taxChecked = dodi.getByRole('button', { name: 'Tax checked' }).first();
+    await expect(taxChecked).toBeDisabled();
+    await dodi.getByText('PPh 23', { exact: true }).click();
+    await taxChecked.click();
+    await expect.poll(stepIs(s, id, 'tax')).toBe('done');
+    const taxDecision = await rowsOf(s, id, 'tax');
+
     // Lina holds the document check.
     const lina = await as(browser, s.people.lina);
     await openFromApprovals(lina);
@@ -124,28 +136,25 @@ test('the people named for the steps return, correct, check and approve a paymen
     await rina.goto(`/payment-requests/${id}`);
     await expect(rina.getByText('Lina returned this request to you')).toBeVisible({ timeout: 30_000 });
     await expect(rina.getByText(/The handover record has no stamp\./).first()).toBeVisible();
-    await rina.locator('input[type="file"]').first().setInputFiles({ name: 'handover-stamped.pdf', mimeType: 'application/pdf', buffer: PDF });
+    await rina.getByRole('button', { name: 'Actions for handover.pdf' }).first().click();
+    const chooser = rina.waitForEvent('filechooser');
+    await rina.getByRole('menuitem', { name: 'Replace', exact: true }).click();
+    await (await chooser).setFiles({ name: 'handover-stamped.pdf', mimeType: 'application/pdf', buffer: PDF });
     await expect(rina.getByText('handover-stamped.pdf').first()).toBeVisible({ timeout: 30_000 });
     await rina.getByRole('button', { name: 'Send again' }).first().click();
     await expect.poll(statusOf(s, id)).toBe('waiting');
     expect(await stepIs(s, id, 'documents')()).toBe('waiting');
+    expect(await rowsOf(s, id, 'tax')).toEqual(taxDecision); // the decision of Dodi stays, with its person, its time and its tax
+    await noRequestWaits(dodi);
 
     await openFromApprovals(lina);
     await lina.getByRole('button', { name: 'Documents complete' }).first().click();
     await expect.poll(stepIs(s, id, 'documents')).toBe('done');
 
-    // Dodi has to choose the tax before the check can be finished.
-    const dodi = await as(browser, s.people.dodi);
-    await openFromApprovals(dodi);
-    const taxChecked = dodi.getByRole('button', { name: 'Tax checked' }).first();
-    await expect(taxChecked).toBeDisabled();
-    await dodi.getByText('PPh 23', { exact: true }).click();
-    await taxChecked.click();
-    await expect.poll(stepIs(s, id, 'tax')).toBe('done');
-
     const tono = await as(browser, s.people.tono);
     await openFromApprovals(tono);
-    await tono.getByRole('button', { name: 'Approve and create invoice' }).first().click();
+    // A double press decides once: one bill.
+    await tono.getByRole('button', { name: 'Approve and create invoice' }).first().dblclick();
     await expect.poll(statusOf(s, id)).toBe('approved');
     const bills = need('bills', await s.db.from('procurement_invoices').select('amount, tax_amount, withheld_amount, withheld_pph_type').eq('payment_request_id', id));
     expect(bills.map((b) => [Number(b.amount), Number(b.tax_amount), Number(b.withheld_amount), b.withheld_pph_type])).toEqual([[1_000_000, 110_000, 20_000, 'pph23']]);
@@ -163,6 +172,9 @@ test('the people named for the steps return, correct, check and approve a paymen
   } finally { await s.remove(); }
 });
 
+/** Every row of one step, with its decision. */
+const rowsOf = async (s: Scene, id: string, step: string) =>
+  need('steps', await s.db.from('payment_request_steps').select('id, status, round, decided_by, decided_at, tax_type, tax_amount').eq('request_id', id).eq('step', step).order('opened_at'));
 const paidAmounts = (s: Scene) => async () => need('payments', await s.db.from('payments').select('amount').eq('procurement_id', s.purchase)).map((p) => Number(p.amount));
 async function recordPayment(page: Page, s: Scene, before: (form: ReturnType<Page['getByTestId']>) => Promise<void>) {
   await page.goto(`/procurement/${s.purchase}`);
@@ -183,13 +195,17 @@ test('an Executive approves a fast track request on a phone, and another Finance
     await openFromApprovals(dewi);
     await expect(dewi.getByText('One check replaces all other steps')).toBeVisible({ timeout: 30_000 });
     await expect(dewi.getByText(/The crane leaves tomorrow/).first()).toBeVisible();
+    // The estimate is text. The person who pays chooses the tax, so the check asks nothing about it.
+    await expect(dewi.getByText('Estimated payment')).toBeVisible();
+    await expect(dewi.getByRole('radio')).toHaveCount(0);
+    await expect(dewi.getByLabel(/Withheld amount/)).toHaveCount(0);
     await dewi.getByRole('button', { name: 'Approve', exact: true }).last().click();
     await expect.poll(statusOf(s, id)).toBe('approved');
 
     const budi = await as(browser, s.people.budi);
     await budi.goto('/finance/payables');
     await expect(budi.getByText('Fast track', { exact: true }).first()).toBeVisible({ timeout: 30_000 });
-    await expect(budi.getByText('Estimated', { exact: true }).first()).toBeVisible();
+    await expect(budi.getByText('Estimated, tax not confirmed', { exact: true }).first()).toBeVisible();
     await recordPayment(budi, s, async (form) => {
       await expect(form.getByTestId('payment-save-btn')).toBeDisabled();
       await expect(form.getByTestId('payment-save-btn')).toHaveAccessibleDescription('Choose the withheld tax');
@@ -199,6 +215,11 @@ test('an Executive approves a fast track request on a phone, and another Finance
       await expect(form.getByLabel(/Amount paid now/)).toHaveValue(/1[.,]090[.,]000/);
     });
     await expect.poll(paidAmounts(s), { timeout: 30_000 }).toEqual([1_090_000]);
+    // The withheld tax goes to the state, so nothing is left unpaid to the supplier.
+    await budi.goto(`/procurement/${s.purchase}`);
+    const money = budi.getByTestId('procurement-money-summary');
+    await expect(money).toContainText('1,090,000', { timeout: 30_000 });
+    await expect(money).not.toContainText('Unpaid');
     const bill = need('bill', await s.db.from('procurement_invoices').select('withheld_amount, withheld_pph_type').eq('payment_request_id', id).single());
     expect([Number(bill.withheld_amount), bill.withheld_pph_type]).toEqual([20_000, 'pph23']);
   } finally { await s.remove(); }
@@ -216,7 +237,7 @@ test('an Admin names who checks the documents, and the waiting request moves to 
     await openFromApprovals(dodi); // nobody is named, so every Finance user holds the checks
 
     const admin = await as(browser, s.people.admin);
-    await admin.goto('/administration/setup-workflows#payment-request-steps');
+    await admin.goto('/administration/accounting#payment-request-steps');
     for (const [step, name] of [['documents', 'Lina'], ['tax', 'Lina']] as const) {
       const row = admin.getByTestId(`step-setting-${step}`);
       await row.getByRole('button', { name: /^Add a person, / }).click({ timeout: 30_000 });
@@ -234,11 +255,11 @@ test('an Admin names who checks the documents, and the waiting request moves to 
 
     // An Executive opens the page and changes nothing. Finance does not open it.
     const dewi = await as(browser, s.people.dewi);
-    await dewi.goto('/administration/setup-workflows#payment-request-steps');
+    await dewi.goto('/administration/accounting#payment-request-steps');
     await expect(dewi.getByRole('heading', { name: 'Steps and people' })).toBeVisible({ timeout: 30_000 });
-    await expect(dewi.getByText('Only an Admin can change this.').first()).toBeVisible();
+    await expect(dewi.getByRole('region', { name: 'Steps and people' }).getByText('Only an Admin can change this.')).toBeVisible();
     await expect(dewi.getByRole('button', { name: /^Add a person, / })).toHaveCount(0);
-    await dodi.goto('/administration/setup-workflows');
+    await dodi.goto('/administration/accounting');
     await expect(dodi.getByText("You don't have access.")).toBeVisible({ timeout: 30_000 });
   } finally { await s.remove(); }
 });

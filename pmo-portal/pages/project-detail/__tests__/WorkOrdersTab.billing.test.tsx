@@ -7,6 +7,7 @@ import { MemoryRouter, useLocation } from 'react-router';
 import { ToastProvider } from '@/src/components/blocks/Toast';
 import { DocumentViewerContext, type DocumentViewerApi } from '@/src/components/documents';
 import { findToastAnnouncement } from '@/src/components/ui/__tests__/toastTestQueries';
+import { jobTap, resetJobTap } from '@/src/test/jobTap';
 import type { Role } from '@/src/auth/AuthContext';
 import type { WorkOrderRow } from '@/src/lib/db/workOrders';
 import type { WorkOrderBillingRow } from '@/src/lib/db/workOrderBilling';
@@ -826,6 +827,35 @@ describe('WorkOrdersTab — a claim is billed in PMO when no ERP owns revenue (#
     expect(h.m.raiseNativeInvoice.mutateAsync).toHaveBeenCalledExactlyOnceWith('claim-1');
     expect(h.m.raiseInvoice.mutateAsync).not.toHaveBeenCalled();
     expect(await findToastAnnouncement('status', 'Invoice drafted in PMO')).toBeInTheDocument();
+  });
+
+  it('E13 AR-1 CF-FIN-3 start when the confirmation opens and are done after the invoice saves', async () => {
+    let saved = () => {};
+    h.m.raiseNativeInvoice.mutateAsync.mockReturnValue(new Promise<void>((resolve) => { saved = resolve; }));
+    resetJobTap();
+    const user = userEvent.setup();
+    renderTab();
+    await rowActions(user);
+    expect(jobTap()).toEqual([]);
+    await user.click(await screen.findByRole('menuitem', { name: 'Raise invoice' }));
+    expect(jobTap()).toEqual(['started:AR-1', 'started:CF-FIN-3']);
+    await user.click(screen.getByRole('button', { name: 'Create invoice' }));
+    expect(h.m.raiseNativeInvoice.mutateAsync).toHaveBeenCalledTimes(1);
+    expect(jobTap()).toEqual(['started:AR-1', 'started:CF-FIN-3']);
+    await act(async () => saved());
+    expect(jobTap()).toEqual(['started:AR-1', 'started:CF-FIN-3', 'done:AR-1', 'done:CF-FIN-3']);
+  });
+
+  it('E13 AR-1 CF-FIN-3 a refused invoice sends no done', async () => {
+    h.m.raiseNativeInvoice.mutateAsync.mockRejectedValue(new Error('refused'));
+    resetJobTap();
+    const user = userEvent.setup();
+    renderTab();
+    await rowActions(user);
+    await user.click(await screen.findByRole('menuitem', { name: 'Raise invoice' }));
+    await user.click(screen.getByRole('button', { name: 'Create invoice' }));
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: "Create this claim's invoice?" })).toBeNull());
+    expect(jobTap()).toEqual(['started:AR-1', 'started:CF-FIN-3']);
   });
 
   it('names a claim recovered in full in plain words', async () => {

@@ -2,6 +2,10 @@
 -- A list is built from purchases, bills and claims, sent to one decider, recalled until the decision, and decided line by line.
 -- MUTATION NOTES (break the tagged line in 3251; the named assertion must go red; restore):
 --   mut:pl_rest_event ...... 'Mark the rest Pay writes one event for each line with its amount'
+--   mut:pl_rest_mark ....... 'and one event that says how many lines it marked'
+--   mut:pl_recall_lock ..... 'a recall takes the lock of an addition'
+--   mut:pl_add_number ...... 'the answer names the number of each bill that was not added'
+--   mut:pl_plan_state ...... 'a sent list takes no change: payment_list_set_planned_date'
 --   mut:pl_add_rest_event .. 'the first list tells to which list the rest of a bill went'
 --   mut:pl_addp_keys ....... 'the answer of adding purchases has the keys of its type' (3269)
 --   mut:pl_open_* is in 3235. gross / withheld / deduction / live / paid_only / fifo / unnamed ... 'the open amount of each bill'
@@ -108,6 +112,19 @@ select is(public.payment_request_bill_open_amount(pg_temp.i(b)), null, 'a bill t
 set local session_replication_role = replica; delete from procurement_invoices where id in (pg_temp.i('0e0c'), pg_temp.i('0e0d')); set local session_replication_role = origin;
 select is((select has_function_privilege(r, 'public.payment_request_bill_open_amount(uuid)', 'execute')), false, r || ' cannot call the open amount') from unnest(array['anon', 'authenticated']) r;
 
+-- ── a recall and an addition ───────────────────────────────────────────────────────────────────────
+-- Nothing was added in this transaction yet, so the lock that is found is the lock of the recall.
+create function pg_temp.add_lock() returns boolean language sql as $$
+  select exists (select 1 from pg_locks k where k.locktype = 'advisory' and k.pid = pg_backend_pid() and k.granted
+                    and (k.classid::bigint << 32 | k.objid::bigint) = hashtextextended('payment-list-add:' || pg_temp.i('000a')::text, 0)) $$;
+insert into payment_lists (id, org_id, title, status, created_by, sender_id, decider_id, sent_at) values (pg_temp.i('0701'), pg_temp.i('000a'), 'Sent before', 'sent', pg_temp.i('00a4'), pg_temp.i('00a4'), pg_temp.i('00a7'), now());
+select is(pg_temp.add_lock(), false, 'no addition ran in this transaction yet');
+select pg_temp.run('00a4', format('select payment_list_recall(%L)', pg_temp.i('0701')));
+select is(pg_temp.add_lock(), true, 'a recall takes the lock of an addition');
+select ok((select position('payment_list_lock(' in prosrc) between 1 and position('payment_list_add_lock(' in prosrc) and position('payment_list_add_lock(' in prosrc) < position('from public.payment_list_lines' in prosrc)
+             from pg_proc where oid = 'public.payment_list_recall(uuid)'::regprocedure), 'a recall locks the list first, then the additions, and then reads the lines, as an addition does');
+delete from payment_lists where id = pg_temp.i('0701');
+
 -- ── a list is built ────────────────────────────────────────────────────────────────────────────────
 select is(pg_temp.run(u, $$ select 'made' from payment_list_create('A list') $$), w, 'only Finance makes a list: ' || u) from (values
   ('00a1', '42501'), ('00a2', '42501'), ('00a3', '42501'), ('00a5', '42501'), ('00a8', '42501'), ('00a9', '42501'), ('00b1', 'made'), ('00a4', 'made')) x(u, w);
@@ -118,18 +135,18 @@ select is((select title || ' ' || planned_date || ' ' || status || ' ' || (creat
 select is(pg_temp.run('00a4', format('select payment_list_add_from_purchases(%L, %L)', pg_temp.m('L'), array[pg_temp.i('0c02'), pg_temp.i('0c01'), pg_temp.i('0c04'), pg_temp.i('0c02')]))::jsonb #- '{skipped}',
   '{"added": 3, "purchases": 2}', 'every open bill of the purchases is added once, in the order of the purchases');
 select is(pg_temp.shape('L'), '0e03:1 0e01:2 0e02:3', 'the lines stand in the order of the purchases, the oldest bill first');
-select is((select string_agg((s ->> 'reason') || ' ' || (s ->> 'title') || ' ' || right(s ->> 'invoice_id', 4), ', ' order by s ->> 'invoice_id')
+select is((select string_agg((s ->> 'reason') || ' ' || (s ->> 'title') || ' ' || (s ->> 'number') || ' ' || right(s ->> 'invoice_id', 4), ', ' order by s ->> 'invoice_id')
             from jsonb_array_elements(pg_temp.run('00a4', format('select payment_list_add_from_purchases(%L, %L)', pg_temp.m('L'), array[pg_temp.i('0c04'), pg_temp.i('0c05')]))::jsonb -> 'skipped') s),
-  'not_live Closed bills 0e05, nothing_open Closed bills 0e06, nothing_open Paid in part 0e07', 'the answer names each bill that was not added and why');
+  'not_live Closed bills INV-0e05 0e05, nothing_open Closed bills INV-0e06 0e06, nothing_open Paid in part INV-0e07 0e07', 'the answer names each bill that was not added, its number and why');
 select is(pg_temp.shape('L'), '0e03:1 0e01:2 0e02:3 0e08:4', 'the open bill of a purchase that was paid in part is added');
 select is(pg_temp.run('00a6', format('select payment_list_add_from_purchases(%L, %L)', pg_temp.m('M'), array[pg_temp.i('0c01'), pg_temp.i('0c03')]))::jsonb,
   jsonb_build_object('added', 1, 'purchases', 1, 'skipped', jsonb_build_array(
-    jsonb_build_object('invoice_id', pg_temp.i('0e01'), 'procurement_id', pg_temp.i('0c01'), 'title', 'Two bills', 'reason', 'on_other_list', 'list_title', 'January'),
-    jsonb_build_object('invoice_id', pg_temp.i('0e02'), 'procurement_id', pg_temp.i('0c01'), 'title', 'Two bills', 'reason', 'on_other_list', 'list_title', 'January'))),
+    jsonb_build_object('invoice_id', pg_temp.i('0e01'), 'procurement_id', pg_temp.i('0c01'), 'title', 'Two bills', 'number', 'INV-0e01', 'reason', 'on_other_list', 'list_title', 'January'),
+    jsonb_build_object('invoice_id', pg_temp.i('0e02'), 'procurement_id', pg_temp.i('0c01'), 'title', 'Two bills', 'number', 'INV-0e02', 'reason', 'on_other_list', 'list_title', 'January'))),
   'a bill on another open list is skipped and the answer names that list');
 select is(pg_temp.run('00a4', format('select payment_list_add_items(%L, %L)', pg_temp.m('L'), jsonb_build_array(
     jsonb_build_object('source_kind', 'claim', 'source_id', pg_temp.i('0801')), jsonb_build_object('source_kind', 'claim', 'source_id', pg_temp.i('0802')))))::jsonb #- '{skipped,0,source_id}',
-  '{"added": 1, "skipped": [{"source_kind": "claim", "title": "Lunch", "reason": "not_live", "list_title": null}]}', 'an approved claim is added and a submitted claim is not');
+  '{"added": 1, "skipped": [{"source_kind": "claim", "title": "Lunch", "number": "EXP-2", "reason": "not_live", "list_title": null}]}', 'an approved claim is added and a submitted claim is not');
 select is(pg_temp.run('00a4', q), 'P0002', 'a bill, claim or purchase of another organisation is not found') from (values
   (format('select payment_list_add_from_purchases(%L, %L)', pg_temp.m('L'), array[pg_temp.i('0c0b')])), (format('select payment_list_add_from_purchases(%L, %L)', pg_temp.m('L'), array[pg_temp.i('0fff')])),
   (format('select payment_list_add_from_purchases(%L, %L)', pg_temp.m('L'), array[pg_temp.i('0c0c')])),
@@ -159,6 +176,12 @@ select is(pg_temp.shape('L'), '0e01:1 0e08:2 0e02:3 0801:4 0e03:5', 'a position 
 select is(pg_temp.run('00a4', format('select payment_list_move(%L, 0)', pg_temp.line('L', '0e03'))), '22023', 'a position is 1 or higher');
 select is(pg_temp.run('00a4', format('select payment_list_set_date(%L, %L)', pg_temp.line('L', '0e01'), '2026-02-02')), '', 'Finance sets the day of a line');
 select is((select planned_date from payment_list_lines where id = pg_temp.line('L', '0e01')), '2026-02-02', 'the line keeps its own day');
+select is(pg_temp.run('00a4', format('select payment_list_set_planned_date(%L, %L)', pg_temp.m('L'), '2026-02-05')), '', 'Finance changes the planned date of a list');
+select is((select planned_date from payment_lists where id = pg_temp.m('L')), '2026-02-05', 'the list has the new date');
+select is((select string_agg(e.kind || ' ' || (e.data ->> 'planned_date') || ' ' || (e.line_id is null), ', ' order by e.at, e.id) from payment_list_events e where e.list_id = pg_temp.m('L') and e.data ? 'planned_date'),
+  'line_dated 2026-02-02 false, date_set 2026-02-05 true', 'the history tells the date of a line from the date of the list');
+select is(pg_temp.run('00a4', format('select payment_list_set_planned_date(%L, null)', pg_temp.m('M'))), '', 'the planned date is cleared');
+select is((select planned_date from payment_lists where id = pg_temp.m('M')), null, 'and the list has no date');
 select is(pg_temp.run('00a4', format('select payment_list_remove(%L)', pg_temp.line('L', '0e08'))), '', 'Finance removes a line');
 select is(pg_temp.shape('L'), '0e01:1 0e02:2 0801:3 0e03:4', 'a removed line leaves no gap');
 select is(pg_temp.run('00a4', format('select payment_list_remove(%L)', pg_temp.line('L', '0e08'))), 'P0002', 'a removed line is gone');
@@ -171,6 +194,7 @@ insert into calls values
   ('payment_list_add_from_purchases', format('select payment_list_add_from_purchases(%L, %L)', pg_temp.m('L'), array[pg_temp.i('0c06')])),
   ('payment_list_add_items', format('select payment_list_add_items(%L, %L)', pg_temp.m('L'), jsonb_build_array(jsonb_build_object('source_kind', 'bill', 'source_id', pg_temp.i('0e09'))))),
   ('payment_list_remove', format('select payment_list_remove(%L)', pg_temp.line('L', '0e01'))), ('payment_list_move', format('select payment_list_move(%L, 1)', pg_temp.line('L', '0e02'))),
+  ('payment_list_set_planned_date', format('select payment_list_set_planned_date(%L, null)', pg_temp.m('L'))),
   ('payment_list_set_date', format('select payment_list_set_date(%L, null)', pg_temp.line('L', '0e01'))), ('payment_list_send', format('select payment_list_send(%L, %L)', pg_temp.m('L'), pg_temp.i('00a2')));
 select is(pg_temp.run(u, c.q), '42501', format('only Finance calls %s: not %s', c.f, u)) from calls c cross join unnest(array['00a1', '00a2', '00a3', '00a5', '00a8', '00a9']) u;
 select is(pg_temp.run('00b1', c.q), 'P0002', 'Finance of another organisation finds no list: ' || c.f) from calls c;
@@ -267,7 +291,8 @@ select is(pg_temp.status('L'), 'ready', 'the first list still has lines to pay')
 -- Every step is in the history with the person.
 select is((select jsonb_agg(e.data order by l.source_id) from payment_list_events e join payment_list_lines l on l.id = e.line_id where e.list_id = pg_temp.m('L') and e.kind = 'line_decided' and l.source_id = pg_temp.i('0e01') and e.data ->> 'decision' = 'pay'),
   '[{"decision": "pay", "amount": 100.00}]', 'Mark the rest Pay writes one event for each line with its amount');
-select is((select e.data ->> 'moved_to' from payment_list_events e where e.list_id = pg_temp.m('L') and e.kind = 'line_removed' and e.data ? 'moved_to'), pg_temp.m('N')::text, 'the first list tells to which list the rest of a bill went');
+select is((select string_agg(e.data ->> 'marked', ',') from payment_list_events e where e.list_id = pg_temp.m('L') and e.kind = 'rest_marked_pay' and e.line_id is null), '3', 'and one event that says how many lines it marked');
+select is((select e.data ->> 'moved_to' from payment_list_events e where e.list_id = pg_temp.m('L') and e.kind = 'rest_moved'), pg_temp.m('N')::text, 'the first list tells to which list the rest of a bill went');
 select is((select string_agg(kind, ' ' order by at, id) from payment_list_events where list_id = pg_temp.m('Z')), 'created line_added sent line_decided decided done', 'the history names every step');
 select is((select count(*)::int from payment_list_events where org_id = pg_temp.i('000a') and actor_id is null), 0, 'every step has its person');
 -- A direct write is refused.

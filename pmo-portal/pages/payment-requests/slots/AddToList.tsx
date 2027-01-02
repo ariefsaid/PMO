@@ -8,15 +8,15 @@ import { Icon } from '@/src/components/blocks/Icon';
 import { ListState } from '@/src/components/blocks/ListState';
 import { Popover, PopoverContent, PopoverTrigger } from '@/src/components/shadcn/popover';
 import { Separator } from '@/src/components/shadcn/separator';
-import { Table, TableBody, TableCell, TableRow } from '@/src/components/shadcn/table';
 import { usePermission } from '@/src/auth/usePermission';
 import { usePaymentList, usePaymentListMutations, usePaymentLists } from '@/src/hooks/useProcurementRecords';
 import { useOrgSwitch } from '@/src/hooks/useOrgSwitch';
 import type { AddFromPurchasesAnswer } from '@/src/lib/paymentRequests/contract';
 import { parseRefusal, refusalLine, useRefusalText } from '@/src/lib/refusals';
 import { isDraft } from '../lists/listModel';
-import { LINE_CELL, LineHead, ListDialog, ListNotice } from '../lists/listParts';
+import { ListDialog, ListNotice } from '../lists/listParts';
 import { NewListDialog } from '../lists/NewListDialog';
+import { SkippedBills } from '../lists/SkippedBills';
 
 export interface AddToListProps {
   purchaseIds: readonly string[];
@@ -39,24 +39,11 @@ const AnswerDialog: React.FC<{ answer: Answer; onClose: () => void }> = ({ answe
   const where = t('add.now', { list: list.title, total: now.data?.lines.length ?? list.count + answer.added });
   const all = !nothing && skipped.length === 0 && held.length === 0;
   const openLink = <Link to={`/finance/payment-lists/${list.id}`} className={buttonClasses('primary')}>{t('add.open')}</Link>;
-  const why = (bill: Answer['skipped'][number]) => (bill.reason === 'on_other_list' ? t('add.onList', { list: bill.list_title ?? '' }) : bill.reason === 'nothing_open' ? t('add.nothingOpen') : t('add.notLive'));
   return (
     <ListDialog title={title} titleHidden={all} onClose={onClose} footer={nothing ? <Button onClick={onClose}>{t('close')}</Button> : <><Button variant="ghost" onClick={onClose}>{t('close')}</Button>{openLink}</>}>
       {all ? <ListNotice tone="plain" icon="check" title={title}><p>{where}</p></ListNotice> : !nothing && <p className="text-muted-foreground">{where}</p>}
       {held.map((line) => <ListNotice key={line.id} tone="plain" icon="info" title={t('add.heldTitle', { bill: line.title })}><p>{t('add.heldText')}</p></ListNotice>)}
-      {skipped.length > 0 && (
-        <section className="grid gap-2">
-          {!nothing && <h3 className="font-semibold">{t('add.left', { count: skipped.length })}</h3>}
-          <div className="overflow-hidden rounded-lg ring-1 ring-border">
-            <Table aria-label={t('add.left', { count: skipped.length })}>
-              <LineHead columns={[{ key: 'bill', label: t('add.bill') }, { key: 'reason', label: t('add.reason'), className: 'w-1/2' }]} />
-              <TableBody>
-                {skipped.map((bill) => <TableRow key={bill.invoice_id}><TableCell className={`${LINE_CELL} break-words font-medium`}>{bill.title}</TableCell><TableCell className={LINE_CELL}>{why(bill)}</TableCell></TableRow>)}
-              </TableBody>
-            </Table>
-          </div>
-        </section>
-      )}
+      <SkippedBills heading={!nothing} skipped={skipped.map((bill) => ({ ...bill, id: bill.invoice_id }))} />
     </ListDialog>
   );
 };
@@ -103,7 +90,7 @@ export const AddToList: React.FC<AddToListProps> = ({ purchaseIds, onAdded }) =>
               {drafts.length > 0 && <div className="max-h-72 overflow-y-auto">
                 {drafts.map((row) => (
                   <button key={row.id} type="button" disabled={busy} className={ITEM} onClick={() => void add({ id: row.id, title: row.title, count: row.line_count })}>
-                    <span className="min-w-0"><span className="block break-words font-medium">{t('shortTitle', { title: row.title })}</span>{' '}<span className="block break-words text-muted-foreground">{[t('add.draft'), t('bills', { count: row.line_count }), row.sender_name].filter(Boolean).join(' · ')}</span></span>
+                    <span className="min-w-0"><span className="block break-words font-medium">{t('shortTitle', { title: row.title })}</span>{' '}<span className="block break-words text-muted-foreground">{[t('add.draft'), t('bills', { count: row.line_count }), row.sender_name ?? row.created_by_name].filter(Boolean).join(' · ')}</span></span>
                   </button>
                 ))}
               </div>}

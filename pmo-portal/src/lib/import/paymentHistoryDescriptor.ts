@@ -3,14 +3,12 @@ import type { PaymentHistoryImportOutcome, PaymentHistoryImportRow, PaymentReque
 import { isValidCalendarDate } from '@/src/lib/export/cellType';
 import { formatDay, parseNeutralMoneyInputAtScale } from '@/src/lib/format';
 import type { ImportDescriptor, RowOutcome, ServerRow } from './types';
-import { keyText, labelOf, makeField } from './importShared';
+import { fillOf, keyText, labelOf, makeField, orNull, PAYMENT_IMPORT_ROWS_PER_CALL } from './importShared';
 import { PAYMENT_IMPORT_MAX_ROWS } from './paymentReferenceDescriptor';
 
 // second-upload: the database answers "unchanged" for a source row that is already loaded, and the wizard does not send that row to load it.
 type Cells = Record<string, string>;
 
-/** Small enough that an interrupted save keeps most of its progress. The database takes at most 500 rows in one call. */
-const ROWS_PER_CALL = 200;
 
 const CLOSED_WORDS = ['paid', 'lunas', 'rejected', 'ditolak', 'cancelled', 'dibatalkan'];
 const OPEN_WORDS = ['open', 'menunggu'];
@@ -18,7 +16,6 @@ const OPEN_WORDS = ['open', 'menunggu'];
 export const historyStateOf = (status: string | null): 'closed' | 'open' | null =>
   CLOSED_WORDS.includes(keyText(status)) ? 'closed' : OPEN_WORDS.includes(keyText(status)) ? 'open' : null;
 
-const orNull = (raw: string | undefined) => (raw ?? '').trim() || null;
 const listOf = (raw: string | undefined) => (raw ?? '').split('|').map((part) => part.trim()).filter(Boolean);
 /** Plain decimal text. A cell that cannot be read with certainty goes as it is written, and the database refuses it. */
 const amountText = (raw: string | undefined) => {
@@ -66,7 +63,7 @@ const PLAIN_AMOUNT = /^\d{1,12}(\.\d{1,2})?$/;
 /** The words of the preview and of the result: the columns, why a row is not loaded and what a loaded row becomes. */
 export function paymentHistoryWords(t?: TFunction, nextNumber?: string) {
   const L = labelOf(t);
-  const fill = (key: string, english: string, values: Record<string, string | number>) => (t ? String(t(key, english, values)) : english);
+  const fill = fillOf(t);
   const label: Record<Exclude<keyof PaymentHistoryImportRow, 'n'>, string> = {
     source_row_id: L('paymentRequestsImport:history.field.sourceRowId', 'Source key'),
     request_number: L('paymentRequestsImport:history.field.requestNumber', 'Old number'),
@@ -157,6 +154,7 @@ export function makePaymentHistoryImportDescriptor(
     entityDisplay: L('paymentRequestsImport:history.entity', 'request history'),
     entityDisplayOne: L('paymentRequestsImport:history.entity', 'request history'),
     maxRows: PAYMENT_IMPORT_MAX_ROWS,
+    allowCsv: true,
     template: {
       version: 1,
       example: {
@@ -185,7 +183,8 @@ export function makePaymentHistoryImportDescriptor(
       F('documentLinks', 'document_links', ['Document links', 'Tautan dokumen'], false, { ...hidden, hint: L('paymentRequestsImport:history.hint.list', 'Put | between two values') }),
     ],
     serverRows: {
-      batchSize: ROWS_PER_CALL,
+      finishWithoutChanges: true,
+      batchSize: PAYMENT_IMPORT_ROWS_PER_CALL,
       groupOf: (cells) => (cells.sourceRowId ?? '').trim(),
       check: async (sent) => {
         const rows = sent.map(toRow);
@@ -200,13 +199,13 @@ export function makePaymentHistoryImportDescriptor(
       save: async (sent) => {
         const { batchId, allowedHosts } = session;
         const rows = sent.map(toRow);
-        const saved = await calls.importSave({ rows, batchId, allowedHosts });
+        const saved = rows.length > 0 ? await calls.importSave({ rows, batchId, allowedHosts }) : { rows: [] };
         rows.forEach((row) => session.sent.add(row.n));
         // A repeated key is refused only when the good row with that key is stored first, so the other rows wait for the last call.
         if (session.rows.every((row) => !agreed(row) || session.sent.has(row.n))) {
           const others = session.rows.filter((row) => !agreed(row));
-          for (let from = 0; from < others.length; from += ROWS_PER_CALL) {
-            await calls.importSave({ rows: others.slice(from, from + ROWS_PER_CALL), batchId, allowedHosts });
+          for (let from = 0; from < others.length; from += PAYMENT_IMPORT_ROWS_PER_CALL) {
+            await calls.importSave({ rows: others.slice(from, from + PAYMENT_IMPORT_ROWS_PER_CALL), batchId, allowedHosts });
           }
         }
         return answerTo(rows, saved.rows);

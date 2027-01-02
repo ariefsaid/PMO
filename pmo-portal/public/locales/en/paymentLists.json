@@ -12,7 +12,6 @@
   "noProject": "Overhead",
   "noChannel": "No channel",
   "held": "On hold",
-  "heldSub": "Held by the match",
   "blocked": "Blocked",
   "blockedBy": "{{bill}} of this purchase is on hold",
   "blockedByOther": "Another bill of this purchase is on hold",
@@ -26,8 +25,6 @@
   "readFailedSub": "The connection or the server has a problem.",
   "notFound": "Payment list not found",
   "notFoundSub": "It does not exist, or you do not have access to it.",
-  "off": "Payment lists are off in this organisation",
-  "offSub": "Ask an Admin to turn on payment requests.",
   "actionFailed": "The change was not saved",
   "index": {
     "empty": "No payment lists yet",
@@ -54,7 +51,6 @@
     "proposed": "Proposed by {{name}}, {{date}}.",
     "decidedBy": "Decided by {{name}}, {{date}}.",
     "finished": "Every payment is recorded.",
-    "cancelled": "This list is cancelled.",
     "recall": "Recall the list",
     "recallText": "The list becomes a draft again. Decisions that were already given are removed, and {{name}} gets a notice.",
     "recallDo": "Recall",
@@ -150,6 +146,13 @@
     "recordFor": "Record payment of {{bill}}",
     "filling": "Being filled in",
     "unpaid": "Not paid yet",
+    "ended": "Nothing is left to pay on this list",
+    "takeOff": "Take off the list",
+    "takeText": "The bill is free for another list. The history keeps your comment.",
+    "takeWhy": "Why does it leave the list?",
+    "takeNeed": "Write why it leaves the list",
+    "takeDone": "{{bill}} is off the list",
+    "takeFail": "The line stays on the list",
     "date": "Payment date",
     "reference": "Bank reference",
     "amount": "Amount",
@@ -168,7 +171,18 @@
     "needDate": "Enter the payment date",
     "needReference": "Enter the bank reference",
     "needAmount": "Enter an amount above zero",
-    "aboveOpen": "At most {{amount}} is left on this bill"
+    "aboveOpen": "At most {{amount}} is left on this bill",
+    "partly": "Partly paid",
+    "paidHere": "{{paid}} paid from this list",
+    "restOn": "The rest is on list {{list}}",
+    "restOther": "The rest is on another list",
+    "lost": "The connection was lost",
+    "lostUnknown": "It is not known whether the payment is recorded.",
+    "lostNone": "No payment is recorded for this line. What you typed is still here.",
+    "lostPart": "Recorded now: {{paid}} paid, {{open}} left.",
+    "checkAgain": "Check again",
+    "checkFirst": "Check what is recorded first",
+    "recordedNow": "The payment of {{bill}} is recorded"
   },
   "picker": {
     "search": "Search a supplier, request or claim",
@@ -183,7 +197,9 @@
     "noMatch": "No bill or claim matches this search",
     "failed": "Bills and claims could not be loaded",
     "more": "Show more",
-    "notAdded": "Nothing was added"
+    "notAdded": "Nothing was added",
+    "added_one": "{{count}} added to the list",
+    "added_other": "{{count}} added to the list"
   },
   "add": {
     "button": "Add to list",
@@ -199,7 +215,7 @@
     "left_other": "{{count}} bills left out",
     "bill": "Bill",
     "reason": "Reason",
-    "onList": "Already on list {{list}}",
+    "onList": "Already on list {{list}}. Finance can take it off that list while it is unpaid.",
     "nothingOpen": "No amount left to pay",
     "notLive": "Cancelled",
     "heldTitle": "{{bill}} is held by the match",
@@ -213,6 +229,7 @@
     "foot": "Only unpaid bills go on the list."
   },
   "payables": {
-    "held": "One bill is on hold. The other bills of this purchase are blocked"
+    "held": "{{bill}} is on hold. The other bills of this purchase are blocked",
+    "heldOnly": "{{bill}} is held by the match"
   }
 }

@@ -2,6 +2,7 @@ import { supabase } from '@/src/lib/supabase/client';
 import { assertWriteLanded, toAppError } from '@/src/lib/appError';
 import { fetchAllByIds, fetchAllRowsByKeyset } from '@/src/lib/pagedRead';
 import { likeAny, likeContains } from '@/src/lib/postgrestLike';
+import { priceSource } from '@/src/lib/priceReadPath';
 import type { Database, Tables, TablesInsert, TablesUpdate } from '@/src/lib/supabase/database.types';
 import type { ApprovalRoute } from '@/src/lib/procurement/approvalRoute';
 import { compareInstants, compareText } from '@/src/lib/sortOrder';
@@ -69,7 +70,12 @@ export interface ExpenseLineInput {
   expenseType: ExpenseType;
   description: string;
   amount: number;
+  /** The purchase that the line paid (migration 3280), so daily profit counts the spending once. Omitted = not written; null = taken away. */
+  procurementId?: string | null;
 }
+
+/** A purchase as the claim form and the claim name it: no price. */
+export interface ClaimPurchase { id: string; number: string | null; title: string }
 
 /** `isException` (0426): a Submitted float record above the month's plan; its route is already the senior one. */
 export type ExpenseClaimRoute = Omit<ApprovalRoute, 'procurementId'> & { claimId: string; isException: boolean };
@@ -259,10 +265,33 @@ export async function updateExpenseClaim(id: string, kind: ExpenseKind, patch: E
   assertWriteLanded(data, 'Expense claim not found, or it can no longer be edited.');
 }
 
+const purchaseColumn = (input: ExpenseLineInput) => (input.procurementId === undefined ? {} : { procurement_id: input.procurementId });
+
+const CLAIM_PURCHASE_COLUMNS = 'id, po_number, pr_number, code, title';
+const claimPurchase = (r: { id: string; po_number: string | null; pr_number: string | null; code: string | null; title: string }): ClaimPurchase =>
+  ({ id: r.id, number: r.po_number ?? r.pr_number ?? r.code, title: r.title });
+export const CLAIM_PURCHASE_PAGE = 25;
+
+/** One page of the purchases of a project that the person can read, newest first. The server filters by number or title. */
+export async function searchClaimPurchases(projectId: string, term: string, offset: number): Promise<{ rows: ClaimPurchase[]; hasMore: boolean }> {
+  let query = supabase.from(priceSource('procurements') as 'procurements').select(CLAIM_PURCHASE_COLUMNS).eq('project_id', projectId);
+  if (term) query = query.or(['title', 'po_number', 'pr_number', 'code'].map((column) => `${column}.ilike.${likeAny(term)}`).join(','));
+  const { data, error } = await query.order('created_at', { ascending: false }).order('id', { ascending: true }).range(offset, offset + CLAIM_PURCHASE_PAGE);
+  if (error) throwWrite(error);
+  const rows = data ?? [];
+  return { rows: rows.slice(0, CLAIM_PURCHASE_PAGE).map(claimPurchase), hasMore: rows.length > CLAIM_PURCHASE_PAGE };
+}
+
+/** The named purchases of a claim. A purchase that the person cannot read is absent. */
+export async function listClaimPurchases(ids: string[]): Promise<ClaimPurchase[]> {
+  const rows = await fetchAllByIds(ids, (group) => supabase.from(priceSource('procurements') as 'procurements').select(CLAIM_PURCHASE_COLUMNS).in('id', group));
+  return rows.map(claimPurchase);
+}
+
 export async function addExpenseLine(claimId: string, input: ExpenseLineInput): Promise<ExpenseClaimLineRow> {
   const { data, error } = await supabase
     .from('expense_claim_lines')
-    .insert({ claim_id: claimId, expense_date: input.expenseDate, expense_type: input.expenseType, description: input.description, amount: input.amount })
+    .insert({ claim_id: claimId, expense_date: input.expenseDate, expense_type: input.expenseType, description: input.description, amount: input.amount, ...purchaseColumn(input) })
     .select()
     .single();
   if (error) throwWrite(error);
@@ -272,7 +301,7 @@ export async function addExpenseLine(claimId: string, input: ExpenseLineInput): 
 export async function updateExpenseLine(id: string, input: ExpenseLineInput): Promise<void> {
   const { data, error } = await supabase
     .from('expense_claim_lines')
-    .update({ expense_date: input.expenseDate, expense_type: input.expenseType, description: input.description, amount: input.amount })
+    .update({ expense_date: input.expenseDate, expense_type: input.expenseType, description: input.description, amount: input.amount, ...purchaseColumn(input) })
     .eq('id', id)
     .select('id');
   if (error) throwWrite(error);

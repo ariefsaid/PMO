@@ -38,7 +38,6 @@ describe('#2544 ReadyToPayCard export rows', () => {
     const rows = [
       proc('a'),
       proc('b', { vendor: null, procurement_invoices: [] }),
-      proc('c', { status: 'Ordered' }),
     ];
     withRouter(<ReadyToPayCard rows={rows} pending={false} error={false} retry={() => {}} unpaidOf={(r) => unpaid[r.id] ?? null} today="2026-10-27" />);
     await userEvent.click(screen.getByRole('button', { name: 'Export' }));

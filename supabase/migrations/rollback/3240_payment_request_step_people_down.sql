@@ -23,6 +23,6 @@ drop function public.payment_request_notify_stuck(uuid);
 drop function public.payment_request_notify(uuid, uuid[], text, text, text);
 drop function public.payment_request_refresh_readers(uuid);
 drop function public.payment_request_actor_reads(uuid);
-drop function public.payment_request_person_may_decide(text, uuid);
+drop function public.payment_request_decider(uuid, text);
 drop function public.payment_request_step_holders(uuid, text);
 drop function public.payment_request_step_team(uuid, text);

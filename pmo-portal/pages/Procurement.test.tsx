@@ -7,6 +7,7 @@ import React from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { ToastProvider } from '@/src/components/blocks/Toast';
 import { BahasaProvider } from '@/test/bahasa';
+import { jobTap, resetJobTap } from '@/src/test/jobTap';
 import Procurement from './Procurement';
 
 const seed = [
@@ -458,6 +459,14 @@ describe('Procurement index — New procurement gating (AC-PROC-006)', () => {
     await userEvent.click(within(screen.getByTestId('list-page-header')).getByRole('button', { name: /new procurement/i }));
     expect(screen.getByTestId('route-path')).toHaveTextContent('/procurement/new');
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  });
+
+  it('E13 ENG-3 ENG-4 do not start from the procurement list, which names no project', async () => {
+    resetJobTap();
+    renderPage();
+    await userEvent.click(within(screen.getByTestId('list-page-header')).getByRole('button', { name: /new procurement/i }));
+    expect(screen.getByTestId('route-path')).toHaveTextContent('/procurement/new');
+    expect(jobTap()).toEqual([]);
   });
 
   it('AC-PROC1-007: legacy create deep links preserve project context and redirect to the new page', async () => {

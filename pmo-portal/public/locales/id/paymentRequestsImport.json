@@ -10,7 +10,8 @@
       "blank": "Referensi kosong",
       "noRecord": "Permintaan ini tidak memiliki satu invoice atau pembayaran dari jenis ini",
       "kind": "Jenis tidak dikenal. Isi request, bill atau payment",
-      "repeated": "Nomor dan jenis sama dengan baris {{row}}"
+      "repeated": "Nomor dan jenis sama dengan baris {{row}}",
+      "repeatedRecord": "Catatan yang sama dengan baris lain di berkas ini"
     },
     "tooLong": "Referensi terlalu panjang. Gunakan sampai {{max}} karakter.",
     "effect": {
@@ -26,6 +27,7 @@
       "kind": "Jenis"
     },
     "hint": {
+      "number": "Pembayaran dari permintaan dengan beberapa pembayaran: isi nomor pembayaran.",
       "kind": "request, bill atau payment. Kosong berarti request."
     },
     "result": {
@@ -153,13 +155,14 @@
     "every": "Setiap baris di file",
     "rowNumber": "Baris {{n}}",
     "last": "Impor terakhir",
+    "lastBy": "{{date}}, oleh {{name}}",
     "see": "Lihat hasil dan total per proyek",
     "downloadShort": "Unduh baris yang ditolak",
     "card": "Riwayat dari sistem lama",
     "cardSub": "Muat permintaan lama ke PMO sebagai catatan, supaya sistem lama dapat ditutup. Hanya Admin.",
     "button": "Impor riwayat",
     "buttonHelp": "Permintaan yang sudah selesai menjadi catatan hanya baca tanpa biaya, invoice atau pembayaran. Permintaan yang masih terbuka menjadi draf. Nomor otomatis berikutnya tidak berubah.",
-    "fileKind": "File .xlsx dengan baris judul",
+    "fileKind": "File .xlsx atau .csv dengan baris judul",
     "menu": "Riwayat impor"
   },
   "tryAgain": "Coba lagi",
@@ -209,6 +212,7 @@
       "origin": "Asal",
       "date": "Tanggal",
       "supplier": "Supplier",
+      "taxNumber": "NPWP supplier",
       "invoice": "Nomor invoice",
       "request": "Nomor permintaan",
       "purchase": "Pengadaan",
@@ -218,7 +222,9 @@
       "withheld": "Pajak dipotong",
       "currency": "Mata uang",
       "project": "Proyek",
-      "reference": "Referensi akuntansi"
+      "category": "Kategori anggaran",
+      "reference": "Referensi akuntansi",
+      "files": "File"
     },
     "title": "Ekspor periode",
     "sub": "Satu file .xlsx berisi permintaan, invoice dan pembayaran periode ini.",

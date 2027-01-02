@@ -3,7 +3,8 @@
 -- Rejected: a request that made this purchase and waits is rejected. A returned request stays with its requester. Cancelled: every open request on the purchase is cancelled. An approved request stays.
 -- The request functions change the purchase themselves with pmo.payment_request_internal set, and then the trigger does nothing.
 -- It acts only on a request that is still open, so a repeated event changes nothing.
--- New internal part, no client role may call it: payment_request_purchase_event.
+-- A new project manager on a project holds the waiting project steps of its requests, is told, and reads them. The earlier one leaves.
+-- New internal parts, no client role may call them: payment_request_purchase_event, payment_request_manager_event.
 -- Test: supabase/tests/3245_payment_request_purchase_events.test.sql. Rollback: rollback/3245_payment_request_purchase_events_down.sql.
 
 create function public.payment_request_purchase_event() returns trigger
@@ -38,3 +39,15 @@ revoke all on function public.payment_request_purchase_event() from public, anon
 create trigger payment_request_purchase_event after update of status on public.procurements
   for each row when (old.status is distinct from new.status and new.status in ('Approved', 'Rejected', 'Cancelled'))
   execute function public.payment_request_purchase_event();
+
+create function public.payment_request_manager_event() returns trigger
+  language plpgsql security definer set search_path = public, pg_temp as $$
+begin
+  perform public.payment_request_recompute_holders(r.org_id, r.id) from public.payment_requests r
+    where r.project_id = new.id and r.status in ('waiting', 'returned') order by r.id;                                                       -- mut:pr_event_manager
+  return null;
+end $$;
+revoke all on function public.payment_request_manager_event() from public, anon, authenticated, service_role;
+create trigger payment_request_manager_event after update of project_manager_id on public.projects
+  for each row when (old.project_manager_id is distinct from new.project_manager_id)
+  execute function public.payment_request_manager_event();

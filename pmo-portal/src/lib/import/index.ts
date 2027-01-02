@@ -16,7 +16,7 @@ export {
   type ServerRow,
   type ServerRows,
 } from './types';
-export { parseWorkbook, parseSecondSheet } from './parseWorkbook';
+export { parseWorkbook, parseSecondSheet, parseCsv } from './parseWorkbook';
 export { parsePastedRows } from './parsePaste';
 export { findAmbiguousNumbers, applyNumberReading, isAmbiguousNumberText, readingsOf, type NumberReading, type AmbiguousNumbers } from './numberReading';
 export { autoMap } from './autoMap';

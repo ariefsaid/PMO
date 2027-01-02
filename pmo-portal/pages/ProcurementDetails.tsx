@@ -100,17 +100,19 @@ import { ProcurementOverview } from './procurement/ProcurementOverview';
 import { PanelCard } from '@/src/components/blocks/PanelCard';
 import { handleInlineRowKeys } from '@/src/components/blocks/form/inlineRow';
 import { PurchaseRequests } from './payment-requests/PurchaseRequests';
-import { purchaseActions } from './payment-requests/purchaseRequests';
+import { purchaseActions } from './payment-requests/purchasePayState';
 import { RequestPaymentAction } from './payment-requests/slots/RequestPaymentAction';
 import { useMayRequestPayment } from './payment-requests/useMayRequestPayment';
+import { PaidBillReference } from './payment-requests/slots/PurchaseReference';
 import { TaxChooser } from './payment-requests/slots/TaxChooser';
-import { collectStepEntries, paymentTaxKey, useStepReason } from './payment-requests/steps/stepEntry';
+import { collectStepEntries, paidStepTaxKey, useStepReason } from './payment-requests/steps/stepEntry';
 import { RecordCaptureForm, type CreateRecordInput, type RecordKind } from './procurement/RecordCaptureForm';
 import { DecisionSupportPanel } from '@/src/components/procurement/DecisionSupportPanel';
 import { PANEL_VISIBLE_STATUSES } from '@/src/lib/procurement/computeBudgetSignal';
 import { ProcurementBudgetSignal, ProcurementMoneySummary, ProcurementTimeline, StageTrackerWithReceived } from './procurement/detail/ProcurementDetailPanels';
 import type { ErpPurchaseRow } from '@/src/lib/repositories/erpPurchases';
 import { selectedQuotation } from '../components/procurement';
+import { BillCoverSections } from './procurement/BillCoverSection';
 import { PaymentChannelSection } from './procurement/PaymentChannelSection';
 import { ProcurementStatusPill } from '@/src/components/procurement/ProcurementStatusPill';
 import { stageForStatus } from '@/src/lib/procurement/stage';
@@ -400,7 +402,7 @@ const ProcurementDetails: React.FC = () => {
       replace: true,
       state: withTabSwitchNavState(location.state),
     });
-  const payTaxReason = useStepReason(procurementId ? paymentTaxKey(procurementId) : null);
+  const payTaxReason = useStepReason(procurementId ? paidStepTaxKey(procurementId) : null);
   const { pendingConfirm, setPendingConfirm, onActionClick, commitConfirm, recordOrder, supplierSaved, submitVICapture, confirmInFlight } =
     useProcurementDecision(detailQuery.data, mutations, {
       setTab, notesInput, setNotesInput, setMutationError, setShowCreateGR, setShowCreateVI, setShowVICapture, setCaptureKind,
@@ -1206,6 +1208,8 @@ const ProcurementDetails: React.FC = () => {
               itemsNet={itemsNetTotal(p.items)}
               gates={gates}
             /> : null}
+            {/* Daily profit: the days that a rental or fuel bill covers. Read after the page has its content. */}
+            {afterFirstData && <BillCoverSections purchase={p} canWrite={canRecordVendorBill && !readOnlyDecision} />}
             {/* The library dialog, drawn in its place in the tab: the record behind it stays readable, so it is not modal. */}
             <div ref={setVendorDialogHost} className="empty:hidden" />
             <Dialog open={vendorPickerOpen && canSetVendor} onOpenChange={setVendorPickerOpen} modal={false} disablePointerDismissal>
@@ -1262,7 +1266,7 @@ const ProcurementDetails: React.FC = () => {
       </div>
 
       {captureKind && <RecordSection className="mt-[var(--space-section)]" data-testid="procurement-record-capture" title={recordKindLabels[captureKind]} actions={<Button variant="outline" size="sm" onClick={() => guardCaptureLeave(closeCapture)}>{t('procurementRecord:close', 'Close')}</Button>}>
-        {captureKind === 'payment' && <TaxChooser procurementId={p.id} invoiceId={onlyBillId} />}
+        {captureKind === 'payment' && <><TaxChooser procurementId={p.id} invoiceId={onlyBillId} /><PaidBillReference purchase={p} invoiceId={onlyBillId} /></>}
         <RecordCaptureForm
           kind={captureKind}
           onCreate={createCapturedRecord}
@@ -1385,7 +1389,7 @@ const ProcurementDetails: React.FC = () => {
         description={
           pendingConfirm?.kind === 'transition'
             ? pendingConfirm.to === 'Paid'
-              ? <>{pendingConfirm.description}<div className="mt-4 empty:hidden"><TaxChooser procurementId={p.id} invoiceId={onlyBillId} /></div>{payTaxReason && <p className="text-muted-foreground">{payTaxReason}</p>}</>
+              ? <>{pendingConfirm.description}<div className="mt-4 empty:hidden"><TaxChooser procurementId={p.id} invoiceId={onlyBillId} paidStep /><PaidBillReference purchase={p} invoiceId={onlyBillId} /></div>{payTaxReason && <p className="text-muted-foreground">{payTaxReason}</p>}</>
               : pendingConfirm.description
             : pendingConfirm?.kind === 'createGR'
               ? t(
@@ -1416,7 +1420,7 @@ const ProcurementDetails: React.FC = () => {
           setPendingConfirm(null);
         }}
         confirmDisabled={confirmsPaid && payTaxReason !== null}
-        onConfirm={() => void (confirmsPaid ? collectStepEntries(paymentTaxKey(p.id)) : Promise.resolve()).then(() => commitConfirm(), onMutationError)}
+        onConfirm={() => void (confirmsPaid ? collectStepEntries(paidStepTaxKey(p.id)) : Promise.resolve()).then(() => commitConfirm(), onMutationError)}
       />
 
       <ConfirmDialog

@@ -275,7 +275,9 @@ test('AC-PRQ-ERP-001 a request for a part of an ordered purchase makes one ERPNe
 });
 
 test('AC-PRQ-ERP-002 a request without an order approves its purchase, then makes one ERPNext invoice of the request amount', async () => {
-  const request = await send('engineer', null);
+  const account = need('push account', await admin.from('budget_category_account_map').select('erp_account')
+    .eq('org_id', ORG_ID).eq('category', 'Materials').eq('is_push_target', true).single()).erp_account as string;
+  const request = await send('engineer', null, { budget_category: 'Materials' });
   await approve(request, 'finance');
   expect(need('purchase', await admin.from('procurements').select('status,approved_by_id').eq('id', request.purchaseId).single()), 'the purchase of the request is approved')
     .toMatchObject({ status: 'Approved', approved_by_id: ids.pm });
@@ -283,6 +285,10 @@ test('AC-PRQ-ERP-002 a request without an order approves its purchase, then make
   expect(answer.status, `the bill of the request: ${JSON.stringify(answer.body)}`).toBe(200);
   const { bill, invoice } = await expectOneBill(request);
   expect(invoice).toMatchObject({ supplier: SUPPLIER, currency: SAR_CURRENCY, bill_no: request.invoiceNumber, net_total: PART, grand_total: PART });
+  expect(invoice.items, 'one line on the account of the budget category, without an item').toEqual([expect.objectContaining({
+    item_name: 'Two pumps for the site office', description: 'Two pumps for the site office', qty: 1, rate: PART, amount: PART, expense_account: account,
+  })]);
+  expect((invoice.items as Json[])[0].item_code ?? null).toBeNull();
   expect(bill).toMatchObject({ amount: PART, currency: SAR_CURRENCY });
 });
 
@@ -347,4 +353,16 @@ test('AC-PRQ-ERP-009 a second request for the same purchase is refused at send',
   expect(refused.error?.message).toMatch(/^PR_ERP_ONE_BILL:/);
   expect(await requestRow(second.id), 'the second request stays a draft').toMatchObject({ status: 'draft', bill_id: null });
   await expectOneBill(request);
+});
+
+test('AC-PRQ-ERP-010 a request without an order is refused at send while its budget category has no account', async () => {
+  const category = 'Vehicle';
+  const rows = await admin.from('budget_category_account_map').select('id').eq('org_id', ORG_ID).eq('category', category);
+  expect(need('accounts', rows), 'the category has no account').toEqual([]);
+  const request = await draft('engineer', null, { budget_category: category, description: `${run} without an account` });
+  const refused = await people.engineer.rpc('payment_request_send', { p_request_id: request.id });
+  expect(refused.error?.message).toMatch(/^PR_ERP_NO_ACCOUNT:/);
+  expect(JSON.parse(refused.error!.details), 'the refusal names the category').toEqual({ category });
+  expect(await requestRow(request.id), 'the request stays a draft').toMatchObject({ status: 'draft', bill_id: null });
+  expect(need('purchases', await admin.from('procurements').select('id').eq('org_id', ORG_ID).eq('title', `${run} without an account`)), 'no purchase is made').toEqual([]);
 });

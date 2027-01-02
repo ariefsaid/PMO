@@ -1,4 +1,4 @@
-import { beforeEach, expect, it, vi } from 'vitest';
+import { beforeAll, beforeEach, expect, it, vi } from 'vitest';
 import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router';
@@ -15,6 +15,9 @@ vi.mock('@/src/auth/usePermission', async () => {
   };
 });
 import { ReferenceImport } from './ReferenceImport';
+
+// The wizard loads on the first click. Its file is read before the tests, so a test waits for the screen only.
+beforeAll(async () => { await import('@/src/components/import/ImportWizard'); });
 
 interface Sent { n: number; request_number: string }
 function setup() {
@@ -37,7 +40,7 @@ it.each([['Finance', true, true], ['Admin', true, true], ['Executive', true, fal
 it('checks the rows without a save, then saves only the good row', async () => {
   const user = setup();
   await user.click(screen.getByRole('button', { name: 'Import references' }));
-  const dialog = screen.getByRole('dialog', { name: 'Import accounting references' });
+  const dialog = await screen.findByRole('dialog', { name: 'Import accounting references' });
   await user.click(within(dialog).getByLabelText(/paste rows/i));
   await user.paste('Request number\tAccounting reference\nPP-1\tACC-1\nPP-9\tACC-2');
   await user.click(within(dialog).getByRole('button', { name: 'Use pasted rows' }));

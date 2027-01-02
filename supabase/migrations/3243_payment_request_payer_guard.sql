@@ -1,14 +1,20 @@
 -- Payment requests, second story: who may not pay a bill that a payment request made.
--- The requester and the person who approved (Finance approval or fast track check) do not pay that bill. An Admin is not exempt. A bill that nobody
+-- The requester, each earlier requester of a request that was taken over, and the person who approved (Finance approval or fast track check) do not pay that bill. An Admin is not exempt. A bill that nobody
 -- requested has none of these rules. The rule does not read the switch: it stays when an organisation turns payment requests off.
 -- Every payment passes the trigger on payments, for each way to record one. A write without a signed-in person is the mirror of a connected system
 -- and passes: the payer was asked before the document left.
+-- On a purchase that has a bill of a request, a payment that names a bill, planned or paid, is at most what is open on that bill. So money for a direct
+-- bill never pays the request bill beside it. A purchase without a request keeps the limits that it has.
 -- transition_procurement is restated from 2953 with one new branch before the Paid branch: a purchase that has a bill of a request goes through
 -- payment_request_pay_step. Every other purchase keeps the Paid branch of 2953. One line asks for the organisation of the caller in the form that
 -- check-slow-sql requires, with the same answer.
--- New internal parts, no client role may call them: payment_request_purchase_has_bill, payment_request_pay_step, payment_request_payment_guard.
+-- A bill that the person may not pay keeps the purchase open, so the Paid step leaves no Scheduled payment on a purchase that it marks as Paid.
+-- procurement_evidenced_step is restated from 0868 with that rule: a payment alone is no evidence of Paid while a request bill waits for its money.
+-- New internal parts, no client role may call them: payment_request_bill_open_amount, payment_request_purchase_has_bill, payment_request_keeps_purchase_open, payment_request_pay_refusal,
+-- payment_request_raise_refusal, payment_request_pay_step, payment_request_payment_guard.
 -- Test: supabase/tests/3243_payment_request_payer_guard.test.sql. Rollback: rollback/3243_payment_request_payer_guard_down.sql.
 -- drops: transition_procurement(uuid,procurement_status,text) | "if v_org is distinct from auth_org_id() then raise exception 'not authorized' using errcode = '42501'; end if;" | the same test with (select public.auth_org_id())
+-- drops: procurement_evidenced_step(uuid) | "and coalesce(pay.erp_docstatus,1)<>2 and pay.erp_cancelled_at is null)" | the same test, and the purchase is not kept open by a payment request
 -- drops: payment_request_payer_refusal(uuid,uuid,uuid) | "raise exception 'PR_NOT_BUILT: this function is not built yet' using errcode = '0A000';" | the stub body
 
 -- ── payment_request_payer_refusal ──────────────────────────────────────────────────────────────────
@@ -17,7 +23,7 @@ create or replace function public.payment_request_payer_refusal(p_procurement_id
 declare v_code text;
 begin
   select case
-           when r.requester_id = p_actor then 'PR_PAYER_REQUESTER: you requested this payment'                                              -- mut:pr_payer_requester
+           when public.payment_request_requested_by(r.id, p_actor) then 'PR_PAYER_REQUESTER: you requested this payment'                    -- mut:pr_payer_requester
            when p_actor in (r.finance_approver_id, r.fast_track_checker_id) then 'PR_PAYER_APPROVER: you approved this payment request'     -- mut:pr_payer_approver
            else 'PR_TAX_NOT_CHOSEN: choose the withheld tax of this bill first' end
     into v_code
@@ -25,9 +31,9 @@ begin
     join public.payment_requests r on r.id = i.payment_request_id
    where i.procurement_id = p_procurement_id and (i.id = p_invoice_id or p_invoice_id is null)                                              -- mut:pr_payer_null_bill
      and i.voided_at is null and coalesce(i.erp_docstatus, 1) <> 2 and i.erp_cancelled_at is null
-     and (r.requester_id = p_actor or coalesce(p_actor in (r.finance_approver_id, r.fast_track_checker_id), false)
+     and (public.payment_request_requested_by(r.id, p_actor) or coalesce(p_actor in (r.finance_approver_id, r.fast_track_checker_id), false)
           or (r.handling = 'fast_track' and r.tax_confirmed_at is null))                                                                    -- mut:pr_payer_tax
-   order by (r.requester_id = p_actor) desc nulls last, coalesce(p_actor in (r.finance_approver_id, r.fast_track_checker_id), false) desc limit 1;
+   order by public.payment_request_requested_by(r.id, p_actor) desc, coalesce(p_actor in (r.finance_approver_id, r.fast_track_checker_id), false) desc limit 1;
   if v_code is not null then return v_code; end if;
   -- A request that is approved and has no bill yet: a payment without a bill, or of a mirrored bill that no request claims, could pay it unseen.
   if exists (select 1 from public.payment_requests r where r.procurement_id = p_procurement_id and r.status = 'approved' and r.bill_state = 'to_push')
@@ -38,16 +44,44 @@ begin
   return null;
 end $$;
 
+-- Raises a refusal of a payment. Null is no refusal. A person who may not pay is not authorized; each other reason is a rule of the record.
+create function public.payment_request_raise_refusal(p_why text) returns void
+  language plpgsql immutable set search_path = public, pg_temp as $$
+begin
+  if p_why is not null then
+    raise exception '%', p_why using errcode = case when split_part(p_why, ':', 1) in ('PR_PAYER_REQUESTER', 'PR_PAYER_APPROVER') then '42501' else '23514' end;
+  end if;
+end $$;
+revoke all on function public.payment_request_raise_refusal(text) from public, anon, authenticated, service_role;
+
+-- The open amount of one bill, by the rule of payment_list_open_amounts. Null for a bill that is closed.
+create function public.payment_request_bill_open_amount(p_invoice_id uuid) returns numeric
+  language plpgsql stable security definer set search_path = public, pg_temp as $$
+begin
+  return (select o.open_amount
+            from public.procurement_invoices i
+           cross join lateral public.payment_list_open_amounts(i.org_id, array[i.procurement_id]) o
+           where i.id = p_invoice_id and o.invoice_id = i.id);
+end $$;
+revoke all on function public.payment_request_bill_open_amount(uuid) from public, anon, authenticated, service_role;
+
 -- ── the guard on payments ──────────────────────────────────────────────────────────────────────────
 create function public.payment_request_payment_guard() returns trigger
   language plpgsql security definer set search_path = public, pg_temp as $$
-declare v_reason text;
+declare v_open numeric; v_planned numeric := 0;
 begin
   if auth.uid() is null or (tg_op = 'UPDATE' and not (new.status = 'Paid' and old.status is distinct from 'Paid')) then return new; end if;
   perform 1 from public.procurements p where p.id = new.procurement_id for update;
-  v_reason := public.payment_request_payer_refusal(new.procurement_id, new.invoice_id, auth.uid());
-  if v_reason is not null then
-    raise exception '%', v_reason using errcode = case when v_reason like 'PR\_PAYER%' then '42501' else '23514' end; end if;               -- mut:pr_payer_trigger
+  perform public.payment_request_raise_refusal(public.payment_request_payer_refusal(new.procurement_id, new.invoice_id, auth.uid()));       -- mut:pr_payer_trigger
+  if new.invoice_id is null or not public.payment_request_purchase_has_bill(new.procurement_id) then return new; end if;                     -- mut:pr_over_scope
+  -- What is open counts the Paid payments. A payment that is planned also leaves room for the other planned payments of the bill.
+  v_open := public.payment_request_bill_open_amount(new.invoice_id);
+  if new.status is distinct from 'Paid' then
+    select coalesce(sum(y.amount), 0) into v_planned from public.payments y
+     where y.invoice_id = new.invoice_id and y.status = 'Scheduled' and y.id is distinct from new.id;                                        -- mut:pr_over_planned
+  end if;
+  if new.amount > v_open - v_planned then                                                                                                    -- mut:pr_over_open
+    raise exception 'PR_BILL_OVER_OPEN: the amount is above the open amount of the bill' using errcode = '23514'; end if;
   return new;
 end $$;
 revoke all on function public.payment_request_payment_guard() from public, anon, authenticated, service_role;
@@ -63,49 +97,111 @@ create function public.payment_request_purchase_has_bill(p_procurement_id uuid) 
 $$;
 revoke all on function public.payment_request_purchase_has_bill(uuid) from public, anon, authenticated, service_role;
 
--- Pays what the caller may pay and leaves the rest. A purchase where the caller may pay nothing is refused with the reason.
--- With scheduled payments: each one the caller may pay becomes Paid. Without any payment: one payment for the purchase when the caller may pay every
--- bill, else one payment for each bill that the caller may pay, because a payment without a bill would cover the others too.
-create function public.payment_request_pay_step(p_procurement_id uuid) returns void
-  language plpgsql volatile security definer set search_path = public, pg_temp as $$
-declare p public.procurements; v_today date; v_reason text; v_refused text; v_paid integer := 0; x record;
+-- A purchase with a request stays open while a request bill waits for its money, a bill is on its way or a payment is still planned.
+create function public.payment_request_keeps_purchase_open(p_procurement_id uuid) returns boolean
+  language sql stable security definer set search_path = public, pg_temp as $$
+  select public.payment_request_purchase_has_bill(p_procurement_id) and (                                                                    -- mut:pr_keeps_open
+         exists (select 1 from public.payments y where y.procurement_id = p_procurement_id and y.status = 'Scheduled')
+      or exists (select 1 from public.payment_requests r where r.procurement_id = p_procurement_id and r.status = 'approved' and r.bill_state = 'to_push')
+      or exists (select 1 from public.procurement_invoices i where i.procurement_id = p_procurement_id and i.payment_request_id is not null
+                    and public.payment_request_bill_open_amount(i.id) > 0))
+$$;
+revoke all on function public.payment_request_keeps_purchase_open(uuid) from public, anon, authenticated, service_role;
+
+create or replace function public.procurement_evidenced_step(p_procurement_id uuid) returns public.procurement_status
+language sql stable security definer set search_path=public,pg_catalog,pg_temp as $$
+  with linked as (
+    select d.erp_doctype from public.procurement_erp_links l
+      join public.erp_purchase_documents d on d.id=l.erp_purchase_document_id and d.org_id=l.org_id
+     where l.procurement_id=p_procurement_id and d.erp_docstatus=1),
+  captured as (select 1 from public.erp_purchase_captures c join public.procurements p on p.id=c.procurement_id and p.org_id=c.org_id
+    where c.procurement_id=p_procurement_id and c.kind='supplier_invoice' and c.undone_at is null and p.record_only)
+  select case
+    when exists(select 1 from captured) then
+      case when public.captured_invoice_fully_settled(p_procurement_id) then 'Paid'::public.procurement_status
+        when exists(select 1 from linked where erp_doctype='Purchase Invoice') then 'Vendor Invoiced'::public.procurement_status
+        else null end
+    when exists (select 1 from public.payments pay where pay.procurement_id=p_procurement_id and pay.status='Paid'
+                   and coalesce(pay.erp_docstatus,1)<>2 and pay.erp_cancelled_at is null and not public.payment_request_keeps_purchase_open(p_procurement_id))
+      or exists (select 1 from linked where erp_doctype='Payment Entry') then 'Paid'::public.procurement_status
+    when exists (select 1 from public.procurement_invoices i where i.procurement_id=p_procurement_id
+                   and coalesce(i.erp_docstatus,1)<>2 and i.erp_cancelled_at is null)
+      or exists (select 1 from linked where erp_doctype='Purchase Invoice') then 'Vendor Invoiced'::public.procurement_status
+    when exists (select 1 from public.procurement_receipts r where r.procurement_id=p_procurement_id)
+      or exists (select 1 from linked where erp_doctype='Purchase Receipt') then 'Received'::public.procurement_status
+    when exists (select 1 from public.purchase_orders po where po.procurement_id=p_procurement_id)
+      or exists (select 1 from linked where erp_doctype='Purchase Order') then 'Ordered'::public.procurement_status
+    else null end
+$$;
+-- Why p_actor may not pay this bill now, as CODE: sentence, or null. It holds the guards of the purchase too, for a payment that does not move the
+-- purchase to Paid. A payment list shows the same answer on the line before the payment.
+create function public.payment_request_pay_refusal(p_org uuid, p_procurement_id uuid, p_invoice_id uuid, p_actor uuid) returns text
+  language plpgsql stable set search_path = public, pg_temp as $$
+declare v_why text; v_bill_currency text; v_currency text; v_approved numeric;
 begin
+  v_why := public.payment_request_payer_refusal(p_procurement_id, p_invoice_id, p_actor);                                             -- mut:pr_pay_payer
+  if v_why is not null then return v_why; end if;
+  v_why := public.payment_request_purchase_state_refusal(p_procurement_id, 'Paid', p_org);                                            -- mut:pr_pay_gate
+  if v_why is not null then return v_why; end if;
+  v_why := public.procurement_payment_allowed(p_procurement_id);                                                                      -- mut:pr_pay_allowed
+  if v_why is not null then return 'PR_GATE: ' || v_why; end if;
+  if public.procurement_amount_approver(p_procurement_id, p_actor) then                                                               -- mut:pr_pay_approver
+    return 'PR_PAYER_APPROVER: the person who approved the amount of the purchase does not pay it';
+  end if;
+  select i.currency, p.currency, p.approved_total_value into v_bill_currency, v_currency, v_approved
+    from public.procurement_invoices i join public.procurements p on p.id = i.procurement_id where i.id = p_invoice_id;
+  if v_bill_currency is distinct from v_currency then                                                                                -- mut:pr_pay_currency
+    return 'PR_CURRENCY: the bill and its purchase have different currencies';
+  end if;
+  if v_approved is not null and not coalesce((select c.ok from public.procurement_payment_within_ceiling(p_procurement_id) c), false) then   -- mut:pr_pay_ceiling
+    return 'PR_ABOVE_APPROVED: the bills of the purchase are above its approved amount';
+  end if;
+  return null;
+end $$;
+revoke all on function public.payment_request_pay_refusal(uuid, uuid, uuid, uuid) from public, anon, authenticated, service_role;
+-- Pays every Scheduled payment and every bill that the caller may pay, and leaves the rest. A purchase where the caller may pay nothing is refused with
+-- the reason. A purchase without any payment gets one for each bill that the caller may pay, or one for the purchase when the caller may pay every bill:
+-- that one names the bill when there is one. On a purchase with payments, a bill of a request that has none is paid too, because it keeps the purchase
+-- open. Each amount is the open amount of the bill.
+create function public.payment_request_pay_step(p_procurement_id uuid, p_every_bill boolean) returns void
+  language plpgsql volatile security definer set search_path = public, pg_temp as $$
+declare p public.procurements; v_uid uuid := auth.uid(); v_today date; v_reason text; v_refused text; v_paid integer := 0; x record;
+begin
+  perform public.payment_request_refuse_billing_officer('records payments');                                                                -- mut:pr_step_billing
   select * into p from public.procurements y where y.id = p_procurement_id;
   v_today := public.native_org_today(p.org_id);
-  if exists (select 1 from public.payments y where y.procurement_id = p.id) then
-    for x in select y.id, y.invoice_id from public.payments y where y.procurement_id = p.id and y.status = 'Scheduled' order by y.created_at, y.id loop
-      v_reason := public.payment_request_payer_refusal(p.id, x.invoice_id, auth.uid());
-      if v_reason is null then                                                                                                               -- mut:pr_step_scheduled
-        update public.payments set status = 'Paid', date = coalesce(date, v_today) where id = x.id;
-        v_paid := v_paid + 1;
-      else v_refused := coalesce(v_refused, v_reason); end if;
-    end loop;
-    if v_paid = 0 and v_refused is null then v_refused := public.payment_request_payer_refusal(p.id, null, auth.uid()); end if;              -- mut:pr_step_no_scheduled
-  elsif public.payment_request_payer_refusal(p.id, null, auth.uid()) is null then
+  if p_every_bill and not exists (select 1 from public.payments y where y.procurement_id = p.id) then
     insert into public.payments (procurement_id, invoice_id, pay_number, status, date, amount, currency)
-    select p.id, case when count(*) = 1 then (array_agg(i.id))[1] end, public.next_procurement_doc_number(p.org_id, 'PAY'), 'Paid', v_today,
-           sum(i.amount + case when i.tax_treatment = 'exclusive' then coalesce(i.tax_amount, 0) else 0 end - coalesce(i.withheld_amount, 0)), p.currency
-      from public.procurement_invoices i
-     where i.procurement_id = p.id and i.amount is not null and i.voided_at is null and coalesce(i.erp_docstatus, 1) <> 2 and i.erp_cancelled_at is null;
-    v_paid := 1;
-  else
-    for x in select i.id, i.amount + case when i.tax_treatment = 'exclusive' then coalesce(i.tax_amount, 0) else 0 end - coalesce(i.withheld_amount, 0) as owed
-               from public.procurement_invoices i
-              where i.procurement_id = p.id and i.amount is not null and i.voided_at is null and coalesce(i.erp_docstatus, 1) <> 2 and i.erp_cancelled_at is null
-              order by i.created_at, i.id loop
-      v_reason := public.payment_request_payer_refusal(p.id, x.id, auth.uid());
-      if v_reason is null then                                                                                                               -- mut:pr_step_bills
-        insert into public.payments (procurement_id, invoice_id, pay_number, status, date, amount, currency)
-        values (p.id, x.id, public.next_procurement_doc_number(p.org_id, 'PAY'), 'Paid', v_today, x.owed, p.currency);
-        v_paid := v_paid + 1;
-      else v_refused := coalesce(v_refused, v_reason); end if;
-    end loop;
-    v_refused := coalesce(v_refused, public.payment_request_payer_refusal(p.id, null, auth.uid()));
+    select p.id, case when count(*) = 1 then (array_agg(o.invoice_id))[1] end, public.next_procurement_doc_number(p.org_id, 'PAY'), 'Paid', v_today, sum(o.open_amount), p.currency
+      from public.payment_list_open_amounts(p.org_id, array[p.id]) o where o.open_amount > 0 having count(*) > 0;
+    return;
   end if;
-  if v_paid = 0 and v_refused is not null then                                                                                              -- mut:pr_step_refuse
-    raise exception '%', v_refused using errcode = case when v_refused like 'PR\_PAYER%' then '42501' else '23514' end; end if;
+  for x in select w.* from (
+    select y.id as payment_id, y.invoice_id, null::numeric as owed, y.created_at as made from public.payments y where y.procurement_id = p.id and y.status = 'Scheduled'
+    union all
+    select null, o.invoice_id, o.open_amount, i.created_at
+      from public.payment_list_open_amounts(p.org_id, array[p.id]) o join public.procurement_invoices i on i.id = o.invoice_id
+     where o.open_amount > 0
+       and not exists (select 1 from public.payments y where y.procurement_id = p.id                                                        -- mut:pr_step_bills
+                          and (i.payment_request_id is null or y.invoice_id = o.invoice_id or y.invoice_id is null))
+    ) w order by w.payment_id is null, w.made, w.payment_id, w.invoice_id
+  loop
+    v_reason := public.payment_request_payer_refusal(p.id, x.invoice_id, v_uid);                                                            -- mut:pr_step_scheduled
+    if v_reason is not null then v_refused := coalesce(v_refused, v_reason); continue; end if;
+    if not p_every_bill then perform public.payment_request_raise_refusal(public.payment_request_pay_refusal(p.org_id, p.id, x.invoice_id, v_uid)); end if;   -- mut:pr_step_guards
+    if x.payment_id is not null then
+      update public.payments set status = 'Paid', date = coalesce(date, v_today) where id = x.payment_id;
+    else
+      insert into public.payments (procurement_id, invoice_id, pay_number, status, date, amount, currency)
+      values (p.id, x.invoice_id, public.next_procurement_doc_number(p.org_id, 'PAY'), 'Paid', v_today, x.owed, p.currency);
+    end if;
+    v_paid := v_paid + 1;
+  end loop;
+  if v_paid = 0 then                                                                                                                        -- mut:pr_step_refuse
+    perform public.payment_request_raise_refusal(coalesce(v_refused, public.payment_request_payer_refusal(p.id, null, v_uid)));
+  end if;
 end $$;
-revoke all on function public.payment_request_pay_step(uuid) from public, anon, authenticated, service_role;
+revoke all on function public.payment_request_pay_step(uuid, boolean) from public, anon, authenticated, service_role;
 
 -- ── transition_procurement ─────────────────────────────────────────────────────────────────────────
 create or replace function public.transition_procurement(p_id uuid, p_to procurement_status, p_notes text default null)
@@ -289,6 +385,13 @@ begin
      order by r.created_at limit 1 for update;
   end if;
 
+  -- 3243: a bill of a payment request that this person may not pay keeps the purchase open. What the person may pay is paid.
+  if p_to = 'Paid' and public.payment_request_purchase_has_bill(p_id)
+     and public.payment_request_payer_refusal(p_id, null, v_uid) is not null then                       -- mut:pr_paid_open
+    perform public.payment_request_pay_step(p_id, false);
+    return;
+  end if;
+
   update public.procurements set
     status             = p_to,
     pr_number          = case when p_to = 'Requested' then coalesce(pr_number, v_pr_no, next_procurement_doc_number(org_id, 'PR')) else pr_number end,
@@ -316,7 +419,7 @@ begin
       from public.procurements p
      where p.id = p_id and not exists (select 1 from public.purchase_orders po where po.procurement_id = p_id and po.po_number = p.po_number);
   elsif p_to = 'Paid' and public.payment_request_purchase_has_bill(p_id) then                          -- mut:pr_paid_branch
-    perform public.payment_request_pay_step(p_id);   -- 3243: a bill of a payment request is paid only by a person who may pay it
+    perform public.payment_request_pay_step(p_id, true);   -- 3243: a bill of a payment request is paid only by a person who may pay it
   elsif p_to = 'Paid' then
     update public.payments set status = 'Paid', date = coalesce(date, public.native_org_today(v_org))
      where procurement_id = p_id and status = 'Scheduled';

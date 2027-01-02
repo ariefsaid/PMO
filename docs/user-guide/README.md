@@ -40,6 +40,7 @@ Each guide page lists the roles that can do the job, and describes only what you
 | [Validate daily site reports](site-reports/validate-daily-site-reports.md) | Check submitted site reports, validate or return them |
 | [Check daily site reports](site-reports/check-daily-site-reports.md) | With the check step on, compare a report with the paper form, correct quantities and mark it checked |
 | [See daily sales and export them](site-reports/daily-sales.md) | List the progress lines of a period with their quantity, rate and revenue, and export the same list |
+| [See daily profit](site-reports/daily-profit.md) | See the profit of each day of a project, find a loss day and its cause, and compare projects |
 | [File and close site issues](site-issues/file-and-close-site-issues.md) | Raise a problem from your phone with a photo, name who must fix it and by when, close it with proof |
 | [Set up crews and rosters](crews/set-up-crews-and-roster.md) | Create crews, place people in them, and roster crews onto work orders |
 | [Record daily attendance](crews/record-daily-attendance.md) | Tick the crew's day on a work order, send the week, approve it |
@@ -78,6 +79,7 @@ Each guide page lists the roles that can do the job, and describes only what you
 ### Everyday work
 
 - [The approvals inbox](approvals/the-approvals-inbox.md)
+- [Check and approve a payment request](approvals/check-and-approve-a-payment-request.md)
 - [Approve timesheets](timesheets/approve-timesheets.md)
 - [Fill in and submit a timesheet week](timesheets/fill-and-submit-week.md)
 - [Calendar](my-work/calendar.md)
@@ -124,6 +126,7 @@ Each guide page lists the roles that can do the job, and describes only what you
 
 - [Act on a restock request](purchasing/act-on-a-restock-request.md)
 - [Add or correct a supplier](purchasing/add-or-correct-a-supplier.md)
+- [Ask for a payment](purchasing/ask-for-payment.md)
 - [Check the budget before approving a purchase](purchasing/check-budget-before-approving.md)
 - [Get quotes and place the order](purchasing/get-quotes-and-place-the-order.md)
 - [See late and incomplete orders](purchasing/late-and-incomplete-orders.md)
@@ -138,6 +141,7 @@ Each guide page lists the roles that can do the job, and describes only what you
 
 ### Finance
 
+- [Accounting references, and exporting a period](finance/accounting-references-and-export.md)
 - [Approve an invoice someone else prepared](finance/approve-an-invoice.md)
 - [Billing board: claims by step and age](finance/billing-board.md)
 - [Billing plan: what to claim this month](finance/billing-plan.md)
@@ -147,6 +151,7 @@ Each guide page lists the roles that can do the job, and describes only what you
 - [Down payments and recovery](finance/down-payments-and-recovery.md)
 - [The Finance home](finance/finance-home.md)
 - [Journals with a maker and an approver](finance/journals.md)
+- [Make, decide and pay a payment list](finance/make-and-decide-a-payment-list.md)
 - [Management figures, and exporting them](finance/management-figures-and-export.md)
 - [Opening balances](finance/opening-balances.md)
 - [Raise an invoice from a claim](finance/raise-an-invoice-from-a-claim.md)
@@ -168,6 +173,7 @@ Each guide page lists the roles that can do the job, and describes only what you
 - [Connect the services your organisation works with](administration/integrations.md)
 - [Turn modules on or off, and read your plan](administration/modules-and-plan.md)
 - [Keep numbering, currency and exchange rates right](administration/numbering-currency-and-exchange-rates.md)
+- [Set up payment requests](administration/set-up-payment-requests.md)
 - [Set up projects, stages, disciplines and the lists your teams choose from](administration/project-setup.md)
 - [Find out who changed a record and when](administration/record-history.md)
 - [Build a saved view, and ask the assistant](administration/saved-views-and-assistant.md)

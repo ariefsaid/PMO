@@ -75,6 +75,8 @@ export interface ImportDescriptor<Input> {
   fields: ImportField<Input>[];
   /** OPTIONAL row cap for this entity's sheet; ABSENT → `MAX_IMPORT_ROWS`. A large reference list (the rate catalogue, #2520) sets it. */
   maxRows?: number;
+  /** Accept UTF-8 CSV as well as workbooks. */
+  allowCsv?: boolean;
   /**
    * OPTIONAL cross-field row rule, run after every per-cell `validate` (#513).
    *
@@ -186,6 +188,8 @@ export interface RowOutcome {
 }
 
 export interface ServerRows {
+  /** Permit finishing when every row is unchanged or refused. */
+  finishWithoutChanges?: boolean;
   /** Rows per call, at most. Only a group larger than this goes over it, in a call of its own. */
   batchSize: number;
   /** Rows of one group stay in one call, in file order. */

@@ -1,0 +1,6 @@
+{
+  "definer_functions": [
+    "dp_lines_paid_by_purchase(uuid,uuid[],date,date)",
+    "dp_purchases_with_cost(uuid,uuid[],date)"
+  ]
+}

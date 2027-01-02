@@ -156,10 +156,11 @@ describe('needs-you dashboard selectors', () => {
     const result = selectSupplierInvoices([
       { status: 'Vendor Invoiced', currency: 'USD', total_value: 100, procurement_invoices: [{ amount: 125 }], payments: [] },
       { status: 'Vendor Invoiced', currency: 'USD', total_value: 100, procurement_invoices: [{ amount: null }], payments: [] },
-      { status: 'Paid', currency: 'USD', total_value: 500, procurement_invoices: [{ amount: 500 }], payments: [] },
+      { status: 'Paid', currency: 'USD', total_value: 500, procurement_invoices: [{ amount: 500 }], payments: [{ amount: 500, status: 'Paid' }] },
+      { status: 'Paid', currency: 'EUR', total_value: 300, procurement_invoices: [{ amount: 100 }, { amount: 200 }], payments: [{ amount: 40, status: 'Paid' }] },
     ] as never[]);
 
-    expect(result).toEqual({ count: 2, knownTotals: [{ currency: 'USD', amount: 125 }], unknownBalances: 1 });
+    expect(result).toEqual({ count: 3, knownTotals: [{ currency: 'USD', amount: 125 }, { currency: 'EUR', amount: 260 }], unknownBalances: 1 });
   });
 
   it('SEC-RS-2: owed to suppliers is the unpaid supplier invoice balance, as on the Procurement list', () => {

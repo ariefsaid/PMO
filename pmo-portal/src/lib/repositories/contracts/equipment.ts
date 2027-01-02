@@ -31,4 +31,14 @@ export interface EquipmentRepository {
   listAssetMatches: typeof dal.listAssetMatches;
   acceptAssetMatches: typeof dal.acceptAssetMatches;
   sendEquipmentCommand: typeof dal.sendEquipmentCommand;
+  listHomeProjects: typeof dal.listAssetHomeProjects;
+  saveHomeProject: typeof dal.saveAssetHomeProject;
+  cancelHomeProject: typeof dal.cancelAssetHomeProject;
+  listMonthlyCosts: typeof dal.listAssetMonthlyCosts;
+  saveMonthlyCost: typeof dal.saveAssetMonthlyCost;
+  endMonthlyCost: typeof dal.endAssetMonthlyCost;
+  checkHomeProjects: typeof dal.checkAssetHomeProjects;
+  applyHomeProjects: typeof dal.applyAssetHomeProjects;
+  saveImportRow: typeof dal.saveAssetImportRow;
+  leftOut: typeof dal.machinesLeftOut;
 }

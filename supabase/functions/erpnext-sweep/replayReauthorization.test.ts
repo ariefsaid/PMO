@@ -64,6 +64,8 @@ function fakeServiceClient(opts: {
   preCutover?: boolean | null;
   /** What `payment_request_payer_refusal` answers: the reason, or null (no payment request refuses this payer). */
   payer?: string | null;
+  /** What `payment_request_erp_bill_refusal` answers: the reason, or null. */
+  bill?: string | null;
   /** #1680: what an UPDATE resolves to (supabase-js reports a failure in `error`, it does not throw). */
   updateError?: { message: string; code?: string } | null;
 }) {
@@ -111,6 +113,7 @@ function fakeServiceClient(opts: {
       }
       if (fn === 'billing_officer_key_held') return Promise.resolve({ data: false, error: null }); // 2895: the actor holds no key
       if (fn === 'pre_cutover_procurement') return Promise.resolve({ data: opts.preCutover === undefined ? false : opts.preCutover, error: null });
+      if (fn === 'payment_request_erp_bill_refusal') return Promise.resolve({ data: opts.bill ?? null, error: null });
       if (fn === 'payment_request_payer_refusal') return Promise.resolve({ data: opts.payer ?? null, error: null });
       return Promise.resolve({ data: null, error: { message: `unexpected rpc ${fn}` } });
     },
@@ -279,6 +282,15 @@ for (const code of ['PR_PAYER_REQUESTER', 'PR_PAYER_APPROVER']) {
     const { error, envReads } = await buildAndCatch(client, stepRow('pending'));
     assert((error as { code?: string })?.code === 'commit-rejected' && error!.message.includes(code), `expected the payer refusal, got: ${error?.message}`);
     assert(rpcCalls.some((c) => c.fn === 'payment_request_payer_refusal' && c.args.p_actor === ACTOR && c.args.p_invoice_id === 'inv-1'), 'asks for the stored actor');
+    assert(envReads === 0, 'refused before credential resolution: no ERP call');
+  });
+}
+
+for (const code of ['PR_ERP_OWNED', 'PR_ERP_ONE_BILL', 'PR_BILL_LINKED']) {
+  Deno.test(`a queued bill that the database refuses (${code}) is never replayed to the ERP`, async () => {
+    const { client } = fakeServiceClient({ actorUserId: ACTOR, payload: stepPayload('purchase-invoice'), bill: `${code}: a sentence` });
+    const { error, envReads } = await buildAndCatch(client, stepRow('pending'));
+    assert((error as { code?: string })?.code === 'commit-rejected' && error!.message.includes(code), `expected the bill refusal, got: ${error?.message}`);
     assert(envReads === 0, 'refused before credential resolution: no ERP call');
   });
 }

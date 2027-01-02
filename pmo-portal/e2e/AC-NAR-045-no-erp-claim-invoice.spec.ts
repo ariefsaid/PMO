@@ -3,13 +3,14 @@
  * AC-NAR-045 — #2465, the one cross-stack journey for billing a progress claim without an ERP. Finance makes a claim from the
  * project's contract lines, attaches its evidence and creates its invoice in PMO; the invoice is a Draft that the claim's
  * author cannot approve; an Admin reads it on the Approvals queue and approves it (the second person); Finance records the
- * payment. Goal oracle: the project's billed work moves once (when the invoice is approved), and paying it does not move it again.
+ * payment. JOB-E13: the claim's invoice sends AR-1 and CF-FIN-3, the approval from the queue sends AR-2. Goal oracle: the project's billed work moves once (when the invoice is approved), and paying it does not move it again.
  */
 import { test, expect, type Page } from '@playwright/test';
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import { randomUUID } from 'node:crypto';
 import { loadEnv } from 'vite';
 import { signIn, requireServiceRoleKey, pickComboboxOption } from './helpers';
+import { expectDoneOnlyAfterSave, installJobTap } from './support/jobAnalytics';
 import { requireMatchingLocalSupabaseUrls } from '../src/lib/testing/localSupabaseUrl';
 
 const ORG_ID = process.env.E2E_ORG_ID ?? '00000000-0000-0000-0000-000000000001';
@@ -103,6 +104,7 @@ async function billedWork(page: Page): Promise<string> {
 
 test('AC-NAR-045 a no-ERP org bills a progress claim: claim, evidence, PMO invoice, a second person approves, payment received, billed work moves once', async ({ page }) => {
   // Finance makes the claim from the contract lines: 4 km of 10 → 200,000 excl. PPN.
+  await installJobTap(page);
   await signIn(page, 'finance@acme.test');
   expect(await billedWork(page)).toBe('0');
   await page.getByRole('button', { name: localized('New claim', 'Tagihan baru') }).click();
@@ -122,7 +124,7 @@ test('AC-NAR-045 a no-ERP org bills a progress claim: claim, evidence, PMO invoi
   await page.getByRole('menuitem', { name: localized('Raise invoice', 'Terbitkan invoice') }).click();
   const confirm = page.getByRole('dialog', { name: localized("Create this claim's invoice\\?", 'Buat invoice tagihan ini\\?') });
   await expect(confirm).toContainText(/(?:A draft invoice is created in PMO|Draf invoice dibuat di PMO)/);
-  await confirm.getByRole('button', { name: localized('Create invoice', 'Buat invoice') }).click();
+  await expectDoneOnlyAfterSave(page, ['AR-1', 'CF-FIN-3'], 'rpc/create_native_progress_claim_invoice', () => confirm.getByRole('button', { name: localized('Create invoice', 'Buat invoice') }).click());
   await expect(confirm).toBeHidden({ timeout: 15_000 });
   // A Draft bills no work yet.
   expect(await billedWork(page)).toBe('0');
@@ -142,7 +144,7 @@ test('AC-NAR-045 a no-ERP org bills a progress claim: claim, evidence, PMO invoi
   await page.getByTestId('decision-bar').getByRole('button', { name: localized('Approve', 'Setujui') }).click();
   // The open dialog already hides the queue row, so wait for the server's answer too, before the session or page changes.
   const approved = page.waitForResponse((response) => response.url().includes('/rpc/transition_native_sales_invoice'));
-  await page.getByRole('button', { name: localized('Approve invoice', 'Setujui invoice|Setujui faktur') }).click();
+  await expectDoneOnlyAfterSave(page, 'AR-2', 'rpc/transition_native_sales_invoice', () => page.getByRole('button', { name: localized('Approve invoice', 'Setujui invoice|Setujui faktur') }).click());
   expect((await approved).ok()).toBe(true);
   await expect(queueRow).toHaveCount(0, { timeout: 15_000 });
 

@@ -145,12 +145,32 @@
       "reason": "internal"
     },
     {
+      "table": "daily_cost_groups",
+      "reason": "settings"
+    },
+    {
+      "table": "daily_profit_changes",
+      "reason": "internal"
+    },
+    {
+      "table": "daily_profit_seals",
+      "reason": "internal"
+    },
+    {
+      "table": "daily_profit_settings",
+      "reason": "settings"
+    },
+    {
       "table": "document_category_roles",
       "reason": "settings"
     },
     {
       "table": "document_types",
       "reason": "config"
+    },
+    {
+      "table": "dp_bill_covers",
+      "reason": "internal"
     },
     {
       "table": "dsr_consumables",
@@ -194,6 +214,14 @@
     },
     {
       "table": "email_user_prefs",
+      "reason": "settings"
+    },
+    {
+      "table": "equipment_home_projects",
+      "reason": "settings"
+    },
+    {
+      "table": "equipment_monthly_costs",
       "reason": "settings"
     },
     {
@@ -275,6 +303,10 @@
     {
       "table": "external_sync_watermarks",
       "reason": "sync"
+    },
+    {
+      "table": "fuel_prices",
+      "reason": "settings"
     },
     {
       "table": "headcount_day_documents",

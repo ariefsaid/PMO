@@ -69,8 +69,8 @@ describe('payment request writes', () => {
   it.each([
     ['saveDraft', { fields: { amount: 1 }, requestId: 'r' }, [{ amount: 1 }, { requestId: 'r' }]], ['attach', { requestId: 'r' }, [{ requestId: 'r' }]],
     ['upload', { requestId: 'r', file: 'f' }, [{ orgId: 'org-1', requestId: 'r', file: 'f' }]], ['detach', { documentId: 'd', fileId: 'f' }, ['d', 'f']],
-    ['send', 'r', ['r']], ['cancel', { id: 'r', reason: 'x' }, ['r', 'x']], ['decide', { stepId: 's', decision: 'approve' }, [{ stepId: 's', decision: 'approve' }]],
-    ['recordMatchLines', { requestId: 'r', lines: [], expected: [] }, ['r', [], []]], ['takeOver', 'r', ['r']], ['linkOrder', { id: 'r', procurementId: 'p' }, ['r', 'p']],
+    ['send', 'r', ['r']], ['cancel', { id: 'r', reason: 'x' }, ['r', 'x']], ['decide', { stepId: 's', decision: 'approve', seen: 'h' }, [{ stepId: 's', decision: 'approve', seen: 'h' }]],
+    ['recordMatchLines', { requestId: 'r', lines: [], seen: 'h' }, ['r', [], 'h']], ['takeOver', 'r', ['r']], ['linkOrder', { id: 'r', procurementId: 'p' }, ['r', 'p']],
     ['moveRoute', { id: 'r', handling: 'urgent', reason: 'x' }, ['r', 'urgent', 'x']], ['setFirstPaymentTax', { invoiceId: 'b', withheldType: null, withheldAmount: 0 }, ['b', null, 0]],
     ['saveSettings', { enabled: true }, [{ enabled: true }]], ['saveRequiredDocument', { kind: 'goods', name: 'x' }, [{ kind: 'goods', name: 'x' }]], ['archiveRequiredDocument', 'd', ['d']],
     ['saveStepPeople', { step: 'tax', userIds: [], expectedUserIds: ['u'] }, ['tax', [], ['u']]], ['refreshHolders', undefined, []],
@@ -85,7 +85,7 @@ describe('payment request writes', () => {
 
   it.each([
     ['create', { title: 't', plannedDate: null }, ['t', null]], ['addFromPurchases', { listId: 'l', purchaseIds: ['p'] }, ['l', ['p']]], ['addItems', { listId: 'l', items: [] }, ['l', []]],
-    ['remove', 'n', ['n']], ['move', { lineId: 'n', position: 2 }, ['n', 2]], ['setDate', { lineId: 'n', plannedDate: null }, ['n', null]], ['send', { listId: 'l', deciderId: 'u' }, ['l', 'u']],
+    ['remove', { lineId: 'n', comment: 'Withdrawn' }, ['n', 'Withdrawn']], ['move', { lineId: 'n', position: 2 }, ['n', 2]], ['setDate', { lineId: 'n', plannedDate: null }, ['n', null]], ['setPlannedDate', { listId: 'l', plannedDate: null }, ['l', null]], ['send', { listId: 'l', deciderId: 'u' }, ['l', 'u']],
     ['recall', 'l', ['l']], ['decide', { lineId: 'n', decision: 'pay' }, ['n', 'pay', undefined]], ['markRestPay', 'l', ['l']], ['recordPayment', { lineId: 'n' }, [{ lineId: 'n' }]],
   ] as const)('a list write calls paymentLists.%s and refreshes the lists', async (method, input, args) => {
     const refreshed = await write(() => hooks.usePaymentListMutations()[method] as never, input);

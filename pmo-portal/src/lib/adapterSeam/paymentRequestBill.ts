@@ -2,7 +2,7 @@
  * The bill of an approved payment request, as a command to the ERP that owns supplier bills.
  *
  * A direct bill is built from the lines of its purchase. A request can be for a part of the purchase, so its bill has one line for the net
- * amount of the request. The request id is the record id and the idempotency key of the command: a retry continues the same command and never
+ * amount of the request. A request without an order names no ERP item, so that line names an expense account instead. The request id is the record id and the idempotency key of the command: a retry continues the same command and never
  * makes a second bill. The screen and the dispatch build the command with the same function; the dispatch builds it from the database.
  *
  * Pure, no I/O: the browser and the edge functions both import it.
@@ -25,6 +25,8 @@ export interface PaymentRequestBillFacts {
   invoice_date: string | null;
   currency: string;
   description: string | null;
+  /** The account of a request without an order. Only the database states it: the dispatch reads the facts again. */
+  expense_account?: string | null;
 }
 
 export interface PaymentRequestBillTaxes {
@@ -47,6 +49,8 @@ export interface PaymentRequestBillCommand {
   invoiceNumber: string | null;
   invoiceDate: string | null;
   description: string | null;
+  /** The one line names this account and no item. */
+  expenseAccount?: string;
 }
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
@@ -83,13 +87,16 @@ export function parsePaymentRequestBill(record: Record<string, unknown>): Paymen
   if (withheld > 0 && pphType === null) refuse('the withheld tax has no type');
   const taxIds = taxes.taxIds;
   if (taxIds !== undefined && !(Array.isArray(taxIds) && taxIds.every((id) => typeof id === 'string' && /^\d+$/.test(id)))) refuse('a chosen tax is not valid');
+  const description = text(record.description);
+  const expenseAccount = text(record.expenseAccount);
+  if (record.expenseAccount !== undefined && !(expenseAccount && description)) refuse('a line without an item needs an account and a text');
   return {
     erp_doc_kind: 'purchase-invoice', paymentRequestId, procurementId, amount: net / 100, currency,
     taxAmounts: {
       vatAmount: taxes.vatAmount as number, withheldAmount: taxes.withheldAmount as number, pphType: withheld > 0 ? pphType as WithheldType : null,
       ...(taxIds === undefined ? {} : { taxIds: taxIds as string[] }),
     },
-    invoiceNumber: text(record.invoiceNumber), invoiceDate: text(record.invoiceDate), description: text(record.description),
+    invoiceNumber: text(record.invoiceNumber), invoiceDate: text(record.invoiceDate), description, ...(expenseAccount ? { expenseAccount } : {}),
   };
 }
 
@@ -104,6 +111,7 @@ export function paymentRequestBillCommand(facts: PaymentRequestBillFacts, taxIds
     amount: (facts.tax_treatment === 'inclusive' ? amount - vat : amount) / 100, currency: facts.currency,
     taxAmounts: { vatAmount: facts.tax_amount, withheldAmount: facts.withheld_amount, pphType: facts.withheld_type, ...(taxIds ? { taxIds } : {}) },
     invoiceNumber: facts.invoice_number, invoiceDate: facts.invoice_date, description: facts.description,
+    ...(facts.expense_account == null ? {} : { expenseAccount: facts.expense_account }),
   });
 }
 

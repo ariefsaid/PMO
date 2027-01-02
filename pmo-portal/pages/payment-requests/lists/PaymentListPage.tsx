@@ -14,7 +14,6 @@ import { ConfirmDialog } from '@/src/components/blocks/dialogs';
 import { useAuth } from '@/src/auth/useAuth';
 import { usePaymentList, usePaymentListMutations } from '@/src/hooks/useProcurementRecords';
 import { useIsNarrow } from '@/src/hooks/useIsNarrow';
-import { useOrgSwitch } from '@/src/hooks/useOrgSwitch';
 import { formatDay } from '@/src/lib/format';
 import type { PaymentListDetail } from '@/src/lib/paymentRequests/contract';
 import { refusalLine, useRefusalText } from '@/src/lib/refusals';
@@ -23,6 +22,7 @@ import { ListBuild } from './ListBuild';
 import { ListDecide } from './ListDecide';
 import { LIST_TONE, isDraft } from './listModel';
 import { ListPay } from './ListPay';
+import { useDeciderRoleName } from './lineFacts';
 
 const INDEX = '/finance/payment-lists';
 
@@ -30,12 +30,12 @@ const INDEX = '/finance/payment-lists';
 const HolderLine: React.FC<{ detail: PaymentListDetail }> = ({ detail: { list } }) => {
   const { t } = useTranslation('paymentLists');
   const me = useAuth().currentUser?.id;
+  const roleName = useDeciderRoleName();
   const decided = list.decider_name && list.decided_at ? ` ${t('head.decidedBy', { name: list.decider_name, date: formatDay(list.decided_at) })}` : '';
   const proposed = list.sender_name && list.sent_at ? ` ${t('head.proposed', { name: list.sender_name, date: formatDay(list.sent_at) })}` : '';
   if (isDraft(list.status)) return <RecordHolderLine unavailable={list.created_by_name ? t('head.heldByPerson', { name: list.created_by_name }) : t('head.heldByFinance')} next={t('head.nextSend')} />;
-  if (list.status === 'sent') return <RecordHolderLine unavailable={<>{t('head.waitingFor')} <strong className="font-semibold">{list.decider_id === me ? t('head.you') : list.decider_name}</strong>.{proposed}</>} />;
+  if (list.status === 'sent') return <RecordHolderLine unavailable={<>{t('head.waitingFor')} <strong className="font-semibold">{list.decider_id === me ? t('head.you') : list.decider_name}</strong>{list.decider_id !== me && list.decider_role && `, ${roleName(list.decider_role)}`}.{proposed}</>} />;
   if (list.status === 'done') return <RecordHolderLine unavailable={<>{t('head.finished')}{decided}</>} />;
-  if (list.status === 'cancelled') return <RecordHolderLine unavailable={t('head.cancelled')} />;
   return <RecordHolderLine unavailable={<>{t('head.heldByFinance')}{decided}</>} />;
 };
 
@@ -109,16 +109,15 @@ export const PaymentListPage: React.FC = () => {
   const { t } = useTranslation('paymentLists');
   const { id } = useParams();
   const navigate = useNavigate();
-  const onOff = useOrgSwitch('paymentRequests');
-  const read = usePaymentList(id, onOff.data === true);
+  // A list stays readable while payment requests are off: the answer says so and allows no action.
+  const read = usePaymentList(id);
   const onBack = () => navigate(INDEX);
-  if (read.data && onOff.data) return <ListRecord key={read.data.list.id} detail={read.data} onBack={onBack} />;
-  const failed = onOff.isError ? onOff : read;
+  if (read.data) return <ListRecord key={read.data.list.id} detail={read.data} onBack={onBack} />;
   return (
     <RecordPageState
-      read={{ isPending: onOff.data === undefined ? !onOff.isError : onOff.data && read.isPending, isError: onOff.isError || (Boolean(onOff.data) && read.isError), refetch: () => failed.refetch() }}
+      read={read}
       backLabel={t('title')} onBack={onBack} testId="payment-list" error={{ title: t('readFailed'), sub: t('readFailedSub'), titleAsPageHeading: true }}
-      notFound={onOff.data === false ? { icon: 'lock', title: t('off'), sub: t('offSub') } : { icon: 'payments', title: t('notFound'), sub: t('notFoundSub') }}
+      notFound={{ icon: 'payments', title: t('notFound'), sub: t('notFoundSub') }}
     />
   );
 };

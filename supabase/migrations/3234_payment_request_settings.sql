@@ -19,6 +19,7 @@ create function public.payment_request_highest_number(p_org uuid, p_prefix text)
 $$;
 revoke all on function public.payment_request_highest_number(uuid, text) from public, anon, authenticated, service_role;
 
+-- The roles that open the setup page in Administration read the settings. Only an Admin saves them.
 create or replace function public.payment_request_settings_read() returns jsonb
   language plpgsql stable security definer set search_path = public, pg_temp as $$
 declare v_org uuid := public.auth_org_id(); s public.payment_request_settings;
@@ -26,7 +27,7 @@ begin
   perform public.assert_not_light();
   perform public.assert_is_active_member();
   perform public.assert_feature_on((select public.auth_org_id()), 'procurement');
-  if public.auth_role() is distinct from 'Admin' then raise exception 'not authorized' using errcode = '42501'; end if;                 -- mut:settings_read_admin
+  if coalesce(public.auth_role()::text, '') not in ('Admin', 'Executive') then raise exception 'not authorized' using errcode = '42501'; end if; -- mut:settings_read_role
   select * into s from public.payment_request_settings x where x.org_id = v_org;
   return jsonb_build_object(
     'enabled', (select o.payment_requests_enabled from public.organizations o where o.id = v_org),
@@ -73,7 +74,8 @@ begin
   if p_fast_track_enabled and public.domain_externally_owned(v_org, 'procurement') then                                                 -- mut:fast_erp
     raise exception 'PR_FAST_ERP: the fast track is not available while a connected system owns purchases' using errcode = '23514';
   end if;
-  select x.payment_requests_enabled into v_was from public.organizations x where x.id = v_org for update;
+  -- FOR NO KEY UPDATE: a send adds rows that point at the organisation, and neither of the two waits for the other on this row.
+  select x.payment_requests_enabled into v_was from public.organizations x where x.id = v_org for no key update;                        -- mut:settings_org_lock
   if p_enabled is not null and p_enabled is distinct from v_was then
     if p_enabled and not coalesce((select r.checks_ready from public.payment_request_release r), false) then                            -- mut:not_ready
       raise exception 'PR_NOT_READY: payment requests cannot be turned on before their checks exist' using errcode = 'P0001';

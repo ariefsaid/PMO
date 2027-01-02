@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { purchaseActions, purchaseStateAllows } from './purchaseRequests';
+import { purchaseActions, purchaseStateAllows } from './purchasePayState';
 
 const OFF = { request_before_order: false, approval_before_order: false, approval_before_payment: false, receipt_before_invoice: false };
 const ready = { status: 'Received', approved: true, hasRequest: true, hasReceipt: true };

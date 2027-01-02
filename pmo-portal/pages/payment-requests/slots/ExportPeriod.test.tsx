@@ -21,7 +21,7 @@ import { ExportPeriod } from './ExportPeriod';
 const row = (over: object) => ({
   route: 'request', entity: 'request', id: crypto.randomUUID(), number: 'PP-1', date: '2026-11-03', project_name: 'Project One', supplier_name: 'Supplier One', procurement_code: 'PRC-1', request_number: 'PP-1',
   invoice_number: 'INV-1', description: 'Crane', amount: 1000, tax_amount: 110, withheld_amount: 20, currency: 'IDR', status: 'approved', requester_name: null, recorded_by_name: null, payment_channel_name: null,
-  accounting_reference: 'ACC-1', ...over,
+  accounting_reference: 'ACC-1', supplier_tax_number: '01.234', budget_category: 'Materials', file_names: ['a.pdf', 'b.pdf'], ...over,
 });
 const cursor = { date: '2026-11-03', entity: 'bill', id: 'x' };
 const Address = () => { const at = useLocation(); return <output>{at.pathname}{at.hash}</output>; };
@@ -67,7 +67,7 @@ describe('entry points', () => {
     const user = setup();
     await user.click(screen.getByRole('button', { name: 'More payment request actions' }));
     await user.click(await screen.findByRole('menuitem', { name: 'Import history' }));
-    expect(screen.getByRole('status')).toHaveTextContent('/administration/setup-workflows#payment-history');
+    expect(screen.getByRole('status')).toHaveTextContent('/administration/accounting#payment-history');
   });
 });
 
@@ -85,9 +85,10 @@ describe('export of a period', () => {
     await user.click(within(dialog).getByRole('button', { name: 'Export .xlsx' }));
     await waitFor(() => expect(h.file).toHaveBeenCalledTimes(1));
     const [header, request, bill, payment] = await savedSheet();
-    expect(header).toEqual(['Number', 'Kind', 'Origin', 'Date', 'Supplier', 'Invoice number', 'Request number', 'Purchase', 'Description', 'Amount', 'Tax', 'Withheld tax', 'Currency', 'Project', 'Accounting reference']);
+    expect(header).toEqual(['Number', 'Kind', 'Origin', 'Date', 'Supplier', 'Supplier tax number', 'Invoice number', 'Request number', 'Purchase', 'Description', 'Amount', 'Tax', 'Withheld tax', 'Currency', 'Project', 'Budget category', 'Accounting reference', 'Files']);
+    expect([request[5], request[15], request[17]]).toEqual(['01.234', 'Materials', 'a.pdf, b.pdf']);
     expect([request.slice(0, 3), bill.slice(0, 3), payment.slice(0, 3)]).toEqual([['PP-1', 'Request', 'Request'], ['VI-1', 'Invoice', 'Request'], ['TRF-1', 'Payment', 'Direct']]);
-    expect([payment[4], payment[9]]).toEqual(["'=SUM(A1)", 890.5]);
+    expect([payment[4], payment[10]]).toEqual(["'=SUM(A1)", 890.5]);
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
   });
 

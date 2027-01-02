@@ -18,10 +18,11 @@ export function currentSteps(steps: readonly StepRow[]): Map<PaymentRequestStep,
   return latest;
 }
 
+/** A step with the text that its decision sends back. */
+export type HeldStep = StepRow & { seen: string };
 /** The step that this person may decide now, or null. */
-export function heldStep(detail: PaymentRequestDetail): StepRow | null {
-  const id = detail.may.decide_step_id;
-  return id ? detail.steps.find((row) => row.id === id) ?? null : null;
+export function heldStep(detail: PaymentRequestDetail): HeldStep | null {
+  return detail.steps.find((row): row is HeldStep => row.id === detail.may.decide_step_id && row.seen !== null) ?? null;
 }
 
 export interface RequestMoney { net: number; tax: number; total: number }
@@ -31,17 +32,6 @@ export function requestMoney(request: Pick<PaymentRequestDetail['request'], 'amo
   const tax = request.tax_amount ?? 0;
   const net = netOf(amount, request.tax_treatment === 'inclusive' ? 'inclusive' : 'exclusive', tax);
   return { net, tax, total: request.tax_treatment === 'inclusive' ? amount : (Math.round(amount * 100) + Math.round(tax * 100)) / 100 };
-}
-
-/** The withheld tax that is decided: by the tax check, or by the payer of a fast track bill. Null while it is not decided. */
-export function decidedTax(detail: PaymentRequestDetail): { type: StepRow['tax_type']; amount: number } | null {
-  if (detail.request.handling === 'fast_track') {
-    const chosen = detail.events.find((event) => event.kind === 'tax_chosen');
-    if (!chosen) return null;
-    return { type: (chosen.data.withheld_type as StepRow['tax_type']) ?? null, amount: Number(chosen.data.withheld_amount ?? 0) };
-  }
-  const row = currentSteps(detail.steps).get('tax');
-  return row?.status === 'done' ? { type: row.tax_type, amount: row.tax_amount ?? 0 } : null;
 }
 
 const closedBy = { cancelled: 'cancelled', rejected: 'rejected' } as const;
@@ -60,7 +50,7 @@ export function stepsOfRequest(detail: PaymentRequestDetail): RequestStep[] {
     if (row && (row.status === 'waiting' || row.status === 'returned')) return [{ key, state: row.status, row }];
     return [{ key, state: 'upcoming', row }];
   });
-  const due = Math.round((requestMoney(request).total - (decidedTax(detail)?.amount ?? 0)) * 100);
+  const due = Math.round((requestMoney(request).total - (detail.tax_choice?.withheld_amount ?? 0)) * 100);
   const payment: StepView = closed ? 'cancelled' : request.status !== 'approved' ? 'upcoming' : Math.round(detail.paid_amount * 100) >= due ? 'done' : 'waiting';
   return [...steps, { key: 'payment', state: payment, row: null }];
 }
@@ -81,7 +71,7 @@ export type RepeatReason = { kind: 'document'; name: string } | { kind: 'facts' 
 export interface ResendStep { step: PaymentRequestStep; repeats: boolean; reason: RepeatReason }
 
 const FACTS: Record<'project' | 'documents' | 'tax', readonly (keyof PaymentRequestFields)[]> = {
-  project: ['procurement_id', 'amount', 'currency', 'supplier_id', 'new_supplier_name', 'budget_category'],
+  project: ['procurement_id', 'amount', 'currency', 'supplier_id', 'new_supplier_name', 'budget_category', 'tax_treatment', 'tax_amount'],
   documents: ['invoice_number', 'invoice_date', 'amount'],
   tax: ['amount', 'tax_treatment', 'tax_amount', 'supplier_id', 'new_supplier_name'],
 };
@@ -116,4 +106,4 @@ export function stepsAfterResend(detail: PaymentRequestDetail, changes: ResendCh
 export const exactMoney = (value: number, currency: string | null): string => (currency ? formatCurrency(value, currency, { precision: Number.isInteger(value) ? 'whole' : 'minor' }) : formatNumberExact(value));
 
 /** The settings card "Steps and people" (`StepSettingsSection`). */
-export const STEP_SETTINGS_PATH = '/administration/setup-workflows#payment-request-steps';
+export const STEP_SETTINGS_PATH = '/administration/accounting#payment-request-steps';

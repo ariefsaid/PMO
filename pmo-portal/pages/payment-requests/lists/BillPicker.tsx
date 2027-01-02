@@ -8,10 +8,11 @@ import { Input } from '@/src/components/shadcn/input';
 import { Table, TableBody, TableCell, TableRow } from '@/src/components/shadcn/table';
 import { usePaymentListCandidates, usePaymentListMutations } from '@/src/hooks/useProcurementRecords';
 import { formatTableMoney } from '@/src/lib/format';
-import type { PaymentListCandidate } from '@/src/lib/paymentRequests/contract';
+import type { AddItemsAnswer, PaymentListCandidate } from '@/src/lib/paymentRequests/contract';
 import { refusalLine, useRefusalText } from '@/src/lib/refusals';
 import { useLineAge, useLineParty } from './lineFacts';
 import { HoldBadge, LINE_CELL, LineHead, ListDialog, ListNotice } from './listParts';
+import { SkippedBills } from './SkippedBills';
 
 export interface BillPickerProps {
   listId: string;
@@ -39,6 +40,8 @@ export const BillPicker: React.FC<BillPickerProps> = ({ listId, onClose }) => {
   const [chosen, setChosen] = useState<ReadonlyMap<string, PaymentListCandidate>>(new Map());
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // The last addition that left bills out. The picker stays open with it until an addition takes every chosen bill.
+  const [answer, setAnswer] = useState<AddItemsAnswer | null>(null);
   const rows = read.data?.pages.flatMap((page) => page.rows) ?? [];
   const party = useLineParty(rows);
   const toggle = (row: PaymentListCandidate) => setChosen((now) => {
@@ -49,13 +52,15 @@ export const BillPicker: React.FC<BillPickerProps> = ({ listId, onClose }) => {
   const add = async () => {
     setBusy(true); setError(null);
     try {
-      await addItems.mutateAsync({ listId, items: [...chosen.values()].map(({ source_kind, source_id }) => ({ source_kind, source_id })) });
-      onClose();
-    } catch (err) { setError(refusalLine(refused(err))); setBusy(false); }
+      const result = await addItems.mutateAsync({ listId, items: [...chosen.values()].map(({ source_kind, source_id }) => ({ source_kind, source_id })) });
+      if (result.skipped.length === 0) { onClose(); return; }
+      setAnswer(result); setChosen(new Map());
+    } catch (err) { setError(refusalLine(refused(err))); }
+    setBusy(false);
   };
   return (
     <ListDialog title={t('build.add')} wide onClose={onClose} busy={busy} footer={<>
-      <Button variant="ghost" onClick={onClose} disabled={busy}>{t('cancel')}</Button>
+      <Button variant="ghost" onClick={onClose} disabled={busy}>{answer ? t('close') : t('cancel')}</Button>
       <Button onClick={() => void add()} loading={busy} disabled={chosen.size === 0}>{chosen.size ? t('picker.add', { count: chosen.size }) : t('picker.addNone')}</Button>
     </>}>
       <div className="relative">
@@ -63,6 +68,12 @@ export const BillPicker: React.FC<BillPickerProps> = ({ listId, onClose }) => {
         <Input type="search" value={search} onChange={(e) => setSearch(e.target.value)} aria-label={t('picker.search')} placeholder={t('picker.search')} autoComplete="off" className="pl-11 max-sm:pl-10 max-sm:pr-2 max-sm:placeholder:text-control" />
       </div>
       {error && <ListNotice tone="error" icon="alert" title={t('picker.notAdded')}><p>{error}</p></ListNotice>}
+      {answer && (
+        <div role="status" className="grid gap-2">
+          <p>{answer.added ? t('picker.added', { count: answer.added }) : t('picker.notAdded')}</p>
+          <SkippedBills skipped={answer.skipped.map((bill) => ({ ...bill, id: `${bill.source_kind}:${bill.source_id}` }))} />
+        </div>
+      )}
       {read.isPending ? <ListState variant="loading" rows={4} />
         : read.isError ? <ListState variant="error" title={t('picker.failed')} onRetry={() => void read.refetch()} />
         : rows.length === 0 ? <ListState variant="empty" icon="inbox" title={query ? t('picker.noMatch') : t('picker.empty')} />
@@ -74,11 +85,11 @@ export const BillPicker: React.FC<BillPickerProps> = ({ listId, onClose }) => {
             ]} />
             <TableBody>
               {rows.map((row) => {
-                const taken = row.on_list_title !== null;
-                const where = taken ? t('picker.onList', { list: row.on_list_title }) : row.postponed_by ? t('picker.postponed', { list: row.postponed_by }) : null;
+                // The rest of a partly paid bill stands on a decided list and may move to this one, so the name of that list blocks nothing.
+                const where = row.on_list_title !== null ? t('picker.onList', { list: row.on_list_title }) : row.postponed_by ? t('picker.postponed', { list: row.postponed_by }) : null;
                 return (
                   <TableRow key={keyOf(row)}>
-                    <TableCell className={LINE_CELL}><Checkbox checked={chosen.has(keyOf(row))} disabled={taken} onChange={() => toggle(row)} label={t('picker.select', { bill: row.title })} className="max-sm:after:-inset-3.5" /></TableCell>
+                    <TableCell className={LINE_CELL}><Checkbox checked={chosen.has(keyOf(row))} onChange={() => toggle(row)} label={t('picker.select', { bill: row.title })} className="max-sm:after:-inset-3.5" /></TableCell>
                     <TableCell className={LINE_CELL}>
                       <span className="block break-words font-medium">{row.title}</span>
                       <span className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-muted-foreground">{where ? `${row.payee_name} · ${where}` : party(row)}<span className="sm:hidden">{age(row)}</span><HoldBadge hold={row.hold} /></span>

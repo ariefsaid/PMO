@@ -1,11 +1,11 @@
 // @e2e-isolation: self-isolated — the purchase and timesheet tests own their login, project and records and delete them; the document test only reads, with synthetic linked rows and a mocked Microsoft.
-/** JOB-E13 field lane: an Engineer looks up their purchase request (ENG-5), fixes a returned week (ENG-2) and opens a project document (ENG-12). Each job sends one start and one done. */
+/** JOB-E13 field lane: an Engineer looks up their purchase request (ENG-5), requests a purchase from the project (ENG-3), fixes a returned week (ENG-2) and opens a project document (ENG-12). Each job sends one start and one done. */
 import { test, expect } from '@playwright/test';
 import { signIn } from './helpers';
 import { documentRow, openDocumentsTab, openRowMenu } from './document-file-upload.helpers';
 import { createProcurementFixture } from './procurement-fixture';
 import { expectDoneOnlyAfterSave, expectJobEvents, installJobTap } from './support/jobAnalytics';
-import { cleanupAll, dropProject, need, ok, ORG_ID, ownProject, PM_ID, runId, serviceClient } from './support/jobFixtures';
+import { cleanupAll, dropProject, need, ok, ORG_ID, ownProject, PM_ID, runId, serviceClient, sqlAsOwner } from './support/jobFixtures';
 import { mockCustody, NORMAL_TITLE, seedLinkedRows } from './support/m365-documents-mocks';
 import { roleJobUser } from './support/roleJobUser';
 
@@ -28,6 +28,38 @@ test('JOB-E13 ENG-5 an Engineer opens their approved purchase request to see whe
     await expectJobEvents(page, 'ENG-5', ['user_job_started', 'user_job_done']);
   } finally {
     await request?.cleanup();
+    if (projectId) await dropProject(db, projectId);
+    await engineer.cleanup();
+  }
+});
+
+test('JOB-E13 ENG-3 an Engineer requests a purchase from the project and sends it to its approver', async ({ page }) => {
+  const db = serviceClient('JOB-E13 ENG-3');
+  const run = runId('e13eng3');
+  const engineer = await roleJobUser(db, 'engineer', `${run}-eng`);
+  let projectId = ''; let requestId = '';
+  try {
+    projectId = await ownProject(db, `${run} project`, PM_ID);
+    await installJobTap(page);
+    await engineer.signIn(page);
+    await page.goto(`/projects/${projectId}/procurement`);
+    await page.getByRole('button', { name: 'New procurement', exact: true }).first().click(); // the header; the empty list repeats it
+    await expect(page).toHaveURL(new RegExp(`/procurement/new\\?project=${projectId}`));
+    await expectJobEvents(page, 'ENG-3', ['user_job_started']);
+    await page.getByLabel(/^title/i).fill(run);
+    await page.getByLabel('New item description').fill('Pipe');
+    await page.getByLabel('New item quantity').fill('2');
+    await page.getByLabel('New item unit price').fill('10');
+    await page.getByRole('button', { name: 'Save draft' }).click();
+    await expect(page.getByTestId('procurement-status-badge')).toHaveAttribute('data-status', 'Draft', { timeout: 30_000 });
+    requestId = page.url().match(/\/procurement\/([0-9a-f-]{36})/)![1];
+    await expectDoneOnlyAfterSave(page, 'ENG-3', 'rpc/transition_procurement', () => page.getByRole('button', { name: 'Submit for approval' }).click());
+    await expect(page.getByTestId('procurement-status-badge')).toHaveAttribute('data-status', 'Requested', { timeout: 15_000 });
+    expect(need('request', await db.from('procurements').select('status, project_id, requested_by_id').eq('id', requestId).single()))
+      .toEqual({ status: 'Requested', project_id: projectId, requested_by_id: engineer.id });
+  } finally {
+    if (requestId) sqlAsOwner(`delete from public.procurement_create_intents where procurement_id = '${requestId}'; delete from public.purchase_requests where procurement_id = '${requestId}';
+      delete from public.procurement_items where procurement_id = '${requestId}'; delete from public.procurement_status_events where procurement_id = '${requestId}'; delete from public.procurements where id = '${requestId}';`);
     if (projectId) await dropProject(db, projectId);
     await engineer.cleanup();
   }

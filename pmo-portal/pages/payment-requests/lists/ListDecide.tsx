@@ -9,7 +9,7 @@ import { TextArea } from '@/src/components/blocks/fields/TextArea';
 import { Card } from '@/src/components/shadcn/card';
 import { Table, TableBody, TableCell, TableRow } from '@/src/components/shadcn/table';
 import { useAuth } from '@/src/auth/useAuth';
-import { usePaymentListMutations } from '@/src/hooks/useProcurementRecords';
+import { usePaymentList, usePaymentListMutations } from '@/src/hooks/useProcurementRecords';
 import { useIsNarrow } from '@/src/hooks/useIsNarrow';
 import { isNoReplyError } from '@/src/lib/classifyMutationError';
 import { useFormDraft } from '@/src/lib/formDraft/useFormDraft';
@@ -18,7 +18,7 @@ import type { PaymentListDetail, PaymentListLine, TEXT_LIMITS } from '@/src/lib/
 import { parseRefusal, refusalLine, useRefusalText } from '@/src/lib/refusals';
 import { DecisionToggle } from './DecisionToggle';
 import { choiceOf, decisionCalls, groupLines, lineAmount, sumLines, type Choice, type Choices, type Decided, isChoices, showsChannels } from './listModel';
-import { useLineFlags, useLineAge } from './lineFacts';
+import { useLineAge } from './lineFacts';
 import { BarRows, BillCardFacts, BillCell, FigureCell, LINE_CELL, LINE_TABLE, LineHead, ListDialog, ListNotice, ProjectName } from './listParts';
 
 /** The limit of the contract. The compiler holds the number to it, and the page does not load the contract file for one number. */
@@ -55,7 +55,8 @@ export const ListDecide: React.FC<ListDecideProps> = ({ detail }) => {
   const age = useLineAge();
   const phone = useIsNarrow();
   const { decide, markRestPay } = usePaymentListMutations();
-  const flags = useLineFlags(detail.lines);
+  // Read only at the moment of the send.
+  const stored = usePaymentList(list.id, false);
   const [choices, setChoices] = useState<Choices>({});
   const [commenting, setCommenting] = useState<PaymentListLine | null>(null);
   const [sending, setSending] = useState(false);
@@ -78,10 +79,12 @@ export const ListDecide: React.FC<ListDecideProps> = ({ detail }) => {
 
   const send = async () => {
     setSending(true); setFailure(null);
-    const { single, rest } = decisionCalls(lines, choices);
     try {
       // Without a connection the call would wait unseen and run later. The person hears it now and sends again.
       if (navigator.onLine === false) throw new TypeError('Failed to fetch');
+      // An earlier try may have arrived in part, so what the page shows is compared with what the database holds now.
+      const { data } = await stored.refetch({ throwOnError: true });
+      const { single, rest } = decisionCalls(data?.lines ?? lines, Object.fromEntries(lines.map((line) => [line.id, { decision: of(line).decision ?? undefined, comment: of(line).comment }])));
       for (const call of single) await decide.mutateAsync(call);
       if (rest) await markRestPay.mutateAsync(list.id);
       kept.clear(); setChoices({});
@@ -129,7 +132,7 @@ export const ListDecide: React.FC<ListDecideProps> = ({ detail }) => {
           </Card>
           {lines.map((line) => (
             <Card key={line.id} data-testid={`list-line-${line.id}`} className="gap-2 px-4 py-3">
-              <BillCardFacts line={line} lines={lines} flags={flags(line)} amount={lineAmount(line)} comment={of(line).comment} />
+              <BillCardFacts line={line} lines={lines} amount={lineAmount(line)} comment={of(line).comment} />
               {may.decide
                 ? <div className="flex gap-2"><DecisionToggle large bill={line.title} value={of(line).decision} onChange={(decision) => set(line, { decision })} disabled={sending} />{commentButton(line, true)}</div>
                 : <span className="text-control font-medium">{readDecision(line)}</span>}
@@ -152,7 +155,7 @@ export const ListDecide: React.FC<ListDecideProps> = ({ detail }) => {
                 {lines.map((line) => (
                   <TableRow key={line.id} data-testid={`list-line-${line.id}`}>
                     <TableCell className={`${LINE_CELL} tabular-nums text-muted-foreground`}>{line.position}</TableCell>
-                    <TableCell className={LINE_CELL}><BillCell line={line} lines={lines} flags={flags(line)} comment={of(line).comment} /></TableCell>
+                    <TableCell className={LINE_CELL}><BillCell line={line} lines={lines} comment={of(line).comment} /></TableCell>
                     <TableCell className={LINE_CELL}><ProjectName line={line} /></TableCell>
                     <TableCell className={LINE_CELL}>{age(line)}</TableCell>
                     <TableCell className={`${LINE_CELL} text-right whitespace-nowrap tabular-nums`}>{formatTableMoney(lineAmount(line), line.currency)}</TableCell>

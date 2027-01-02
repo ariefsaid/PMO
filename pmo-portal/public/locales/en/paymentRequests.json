@@ -88,6 +88,8 @@
     "step_skipped": "Step skipped",
     "approved": "Approved",
     "bill_created": "Bill created",
+    "bill_sent": "Bill sent to the connected system",
+    "bill_sent_again": "Bill sent to the connected system again",
     "bill_linked": "Bill linked from the connected system",
     "rejected": "Rejected",
     "cancelled": "Cancelled",
@@ -98,16 +100,16 @@
     "tax_chosen": "Withheld tax chosen",
     "direct_bill_recorded": "Bill recorded without a request",
     "paid": "Paid",
-    "imported": "Imported"
+    "imported": "Imported",
+    "bill_sent": "Bill sent to the connected system",
+    "bill_sent_again": "Bill sent again to the connected system"
   },
   "listStatus": {
     "draft": "Draft",
     "sent": "Waiting for a decision",
-    "decided": "Decided",
     "ready": "Ready to pay",
     "done": "Done",
-    "recalled": "Recalled",
-    "cancelled": "Cancelled"
+    "recalled": "Recalled"
   },
   "listEvent": {
     "created": "Created",
@@ -121,7 +123,9 @@
     "decided": "Every line decided",
     "line_paid": "Payment recorded",
     "done": "Done",
-    "cancelled": "Cancelled"
+    "line_dated": "Planned date of a line changed",
+    "rest_moved": "Rest of a line moved to another list",
+    "rest_marked_pay": "The rest marked Pay"
   },
   "decision": {
     "pay": "Pay",
@@ -170,7 +174,11 @@
     "version": "version {{version}}",
     "view": "View",
     "viewFile": "View {{file}}",
-    "wrongType": "{{file}} has a file type that cannot be attached."
+    "wrongType": "{{file}} has a file type that cannot be attached.",
+    "viewVersion": "View version {{version}}",
+    "notUploaded": "Not uploaded",
+    "open": "Open now",
+    "enlarge": "Enlarge"
   },
   "form": {
     "aboveText": "Ask for approval of the new amount in the purchase, then send again. This draft is saved.",
@@ -184,7 +192,7 @@
     "currency": "Currency",
     "duplicate": "Invoice {{invoice}} of {{supplier}} is already recorded or requested.",
     "duplicateIn": "Invoice {{invoice}} of {{supplier}} is already in",
-    "fastHelp": "One check by Finance or an Executive replaces the other steps.",
+    "fastHelp": "One Executive or Finance approver checks this request, then Finance pays it.",
     "handling": "Handling",
     "invoice": "Invoice",
     "kind": "Type",
@@ -226,7 +234,15 @@
     "title": "Request payment",
     "total": "Invoice total",
     "urgentHelp": "It stands first in every queue. Every check still runs.",
-    "new": "New request"
+    "new": "New request",
+    "badAmount": "Enter an amount with at most 2 decimal places",
+    "checkAgain": "Check again",
+    "newSupplierReturned": "{{name}} is not registered yet. Choose its record after Finance registers it.",
+    "save": "Save",
+    "savedReturned": "Changes saved",
+    "unknownTitle": "It is not known whether the request was sent",
+    "unknownText": "The connection was lost before the answer came. Your fields and files are still on this device.",
+    "captureLines": "This purchase uses work lines and revisions."
   },
   "history": {
     "approvedDocuments": "{{name}}: documents complete",
@@ -241,10 +257,20 @@
     "directBill": "{{name}} recorded the supplier invoice without this request",
     "empty": "Nothing has happened yet.",
     "imported": "{{name}} imported it",
-    "newVersion": "{{file}} is version {{version}}",
+    "newVersion": "{{file}} replaced with version {{version}}",
     "orderLinked": "{{name}} linked it to an order",
     "other": "{{name}} changed the request",
     "paid": "{{name}} recorded the payment",
+    "referenceSet": {
+      "request": "{{name}} set the accounting reference of the request: {{reference}}",
+      "bill": "{{name}} set the accounting reference of the invoice: {{reference}}",
+      "payment": "{{name}} set the accounting reference of a payment: {{reference}}"
+    },
+    "referenceRemoved": {
+      "request": "{{name}} removed the accounting reference of the request",
+      "bill": "{{name}} removed the accounting reference of the invoice",
+      "payment": "{{name}} removed the accounting reference of a payment"
+    },
     "rejected": "{{name}} rejected it",
     "replaced": "{{name}} replaced a file: {{file}}, version {{version}}",
     "returned": "{{name}} returned it",
@@ -255,7 +281,10 @@
     "takenOver": "{{name}} took over the request",
     "taxChosen": "{{name}} chose the withheld tax",
     "files_one": "{{count}} document",
-    "files_other": "{{count}} documents"
+    "files_other": "{{count}} documents",
+    "viewBefore": "View {{file}}, version {{version}}",
+    "sentFast": "{{name}} sent it on the fast track",
+    "noTax": "No withheld tax"
   },
   "list": {
     "clear": "Clear all filters",
@@ -331,8 +360,19 @@
     "untitled": "Request without a description",
     "vat": "VAT",
     "waitsFor": "{{step}}: waiting for",
-    "waitsForYou": "Waiting for you: {{step}}, since {{date}}.",
-    "wanted": "Wanted by"
+    "wanted": "Wanted by",
+    "holderWaits": "Waiting for {{names}}, since {{date}}",
+    "steps": "Steps",
+    "ownTextOthers": "{{name}} or another checker checks it.",
+    "waitsForLead": "Waiting for",
+    "you": "you",
+    "orOthers": " or {{names}}",
+    "forStep": " for the {{step}}",
+    "cannotPay": "After you approve, you cannot record its payment.",
+    "alsoLines": "The document check is off, so you also enter the invoice lines.",
+    "filledIn": "Filled in by the requester",
+    "erpTitle": "The invoice is being created in the ERP",
+    "erpText": "The invoice links itself to this request when it is ready. The payment waits for it."
   },
   "paused": {
     "text": "A connected system owns supplier invoices in this organisation. You can read requests. Finance can cancel the open ones.",
@@ -344,6 +384,10 @@
   },
   "state": {
     "checked": "Checked by Finance",
-    "waitingPayment": "Waiting for payment"
+    "waitingPayment": "Waiting for payment",
+    "waitingCheck": "Waiting for a check",
+    "waitingYou": "Waiting for you",
+    "creatingInvoice": "Creating the invoice",
+    "paused": "Paused"
   }
 }

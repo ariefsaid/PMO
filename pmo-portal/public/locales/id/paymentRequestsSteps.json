@@ -9,12 +9,13 @@
     "lowerTax": "Kurangi pajak dipotong",
     "referenceRequired": "Isi referensi bank.",
     "amountRequired": "Isi jumlah.",
-    "now": "Jumlah dibayar sekarang"
+    "now": "Jumlah dibayar sekarang",
+    "amountAfterTax": "Pilih pajak dipotong. Pajak itu menentukan jumlah yang diterima supplier.",
+    "recordedOn": "dicatat {{date}}"
   },
   "amounts": {
     "total": "Total invoice",
     "paid": "Dibayar ke supplier",
-    "estimated": "Perkiraan",
     "estimatedTax": "Perkiraan {{type}}, {{rate}}%",
     "withheld": "Pajak dipotong",
     "notKnown": "Belum diketahui",
@@ -31,7 +32,11 @@
     "estimateNote": "PPh dihitung dari tarif supplier. Keuangan memastikannya saat membayar.",
     "unknownNote": "Supplier ini belum punya tarif. Keuangan memilih pajaknya saat membayar.",
     "beforeTaxNote": "Pesanan dan penerimaan dihitung sebelum pajak.",
-    "title": "Yang akan dibayar"
+    "title": "Yang akan dibayar",
+    "chosenBy": "Pajak dipotong dipilih oleh {{name}}, {{date}}",
+    "cannotPay": "Setelah menyetujui, Anda tidak dapat mencatat pembayarannya.",
+    "wanted": "Diminta dibayar",
+    "invoice": "Jumlah invoice"
   },
   "tax": {
     "none": "Tidak ada",
@@ -68,7 +73,17 @@
     "reason": "Alasan {{name}}: “{{reason}}”",
     "ownTitle": "Anda yang mengajukan permintaan ini",
     "own": "Eksekutif atau penyetuju Keuangan lain yang memeriksanya.",
-    "otherTitle": "{{names}} yang memeriksa permintaan ini"
+    "otherTitle": "{{names}} yang memeriksa permintaan ini",
+    "blockedTitle": "Anda belum dapat menyetujui permintaan ini",
+    "blocked": {
+      "paused": "Permintaan pembayaran sedang dijeda di organisasi ini.",
+      "own_request": "Anda yang mengajukan permintaan ini. Orang lain yang memeriksanya.",
+      "not_eligible": "Peran Anda atau pengaturan langkah berubah. Eksekutif atau penyetuju Keuangan yang memeriksanya.",
+      "erp_owned": "ERP mengelola pengadaan, sehingga jalur cepat tidak dapat membuat invoice. Kembalikan permintaan atau pakai langkah biasa.",
+      "purchase_closed": "Pengadaannya ditolak atau dibatalkan.",
+      "purchase_waiting": "Pengadaannya belum disetujui. Setujui pengadaan itu dulu, lalu periksa permintaan ini.",
+      "needs_purchase_approver": "Pengadaannya belum disetujui, dan Anda bukan penyetuju pengadaan itu. Penyetuju pengadaan yang memeriksa permintaan ini."
+    }
   },
   "settings": {
     "title": "Langkah dan orang",
@@ -102,10 +117,14 @@
     "people": "orang"
   },
   "messages": {
-    "stuckTitle": "Permintaan ini menunggu penyetuju lain",
-    "stuck": "Satu-satunya penyetuju adalah pemohonnya. Admin perlu menunjuk orang lain.",
-    "openSettings": "Buka pengaturan langkah",
-    "secondPerson": "Anda sudah menyelesaikan kedua pemeriksaan. Satu permintaan perlu keputusan dua orang."
+    "secondPerson": "Anda sudah menyelesaikan kedua pemeriksaan. Satu permintaan perlu keputusan dua orang.",
+    "notCreatedTitle": "ERP tidak membuat invoice",
+    "erpMessage": "“{{message}}”",
+    "notCreated": "Penyetuju Keuangan atau Admin mengirimnya lagi.",
+    "amountDiffersTitle": "Jumlah invoice di ERP berbeda",
+    "amountDiffers": "Permintaan: {{request}}. ERP: {{bill}}. Keduanya setelah pajak dipotong.",
+    "taxChosen": "{{type}} dipotong: {{amount}}",
+    "noTax": "Tidak ada pajak dipotong"
   },
   "refusal": {
     "secondPersonTitle": "Orang lain harus memberi {{step}}",
@@ -116,9 +135,12 @@
     "decidedBy": "{{name}} lebih dulu memutuskan langkah ini",
     "changedTitle": "Permintaan ini berubah saat Anda membacanya",
     "changed": "Halaman menampilkan keadaan terbaru. Tidak ada yang tersimpan.",
-    "gateReceipt": "Organisasi Anda membutuhkan penerimaan barang sebelum invoice. Catat penerimaan dulu.",
-    "gateApproval": "Pengadaan {{purchase}} belum disetujui. Invoice dapat dibuat setelah pengadaan disetujui.",
-    "currency": "Mata uang permintaan ({{request}}) berbeda dari pesanan ({{order}}). Kembalikan kepada pemohon untuk diperbaiki."
+    "gateReceipt": "Organisasi Anda mewajibkan penerimaan barang sebelum invoice. Catat penerimaan dulu.",
+    "gateApproval": "Pengadaan {{purchase}} belum disetujui. Invoice baru dapat dibuat setelah pengadaan disetujui.",
+    "currency": "Mata uang permintaan ({{request}}) berbeda dari pesanan ({{order}}). Kembalikan kepada pemohon untuk diperbaiki.",
+    "currencyTitle": "Belum bisa disetujui",
+    "readAgain": "Permintaan ini berubah. Baca lagi.",
+    "stillHere": "Orang lain mengubah permintaan ini. Tidak ada yang tersimpan, dan isian Anda tetap ada di sini."
   },
   "takeOver": {
     "title": "{{name}} tidak aktif lagi",
@@ -157,7 +179,7 @@
     "decided": "{{name}}, {{date}}",
     "payment": "Pembayaran",
     "paid": "Dibayar",
-    "waitsForErp": "Menunggu invoice dari ERP",
+    "waitsForErp": "Menunggu invoice dibuat di ERP",
     "waitsForFinance": "Menunggu Keuangan sejak {{date}}",
     "skipped": "Tidak perlu: pesanan disetujui dan sudah diterima",
     "returnedBy": "Dikembalikan {{name}}, {{date}}",
@@ -165,7 +187,12 @@
     "noHolder": "Tidak ada penyetuju lain",
     "waitsFor": "Menunggu {{names}} sejak {{date}}",
     "notStarted": "Belum mulai",
-    "label": "Langkah permintaan ini"
+    "label": "Langkah permintaan ini",
+    "notCreated": "Invoice belum dibuat di ERP",
+    "amountDiffers": "Jumlah di ERP berbeda",
+    "neverStarted": "Tidak dimulai",
+    "waitsSince": "Menunggu sejak {{date}}",
+    "wanted": "Diminta {{date}}"
   },
   "similar": {
     "title": "Invoice serupa tanpa nomor",
@@ -174,16 +201,6 @@
     "decide": "Anda memutuskan: lanjut atau kembalikan."
   },
   "returned": {
-    "needDescription": "Isi keterangan",
-    "needKind": "Isi jenis dokumen",
-    "needNumber": "Isi nomor invoice",
-    "needDate": "Isi tanggal invoice",
-    "needAmount": "Isi jumlah",
-    "needTreatment": "Pilih perlakuan pajak",
-    "needTax": "Perbaiki jumlah pajak",
-    "needReason": "Isi alasan",
-    "needFile": "Lampirkan {{document}}",
-    "badAmount": "Isi jumlah dengan paling banyak 2 angka desimal.",
     "documentChanged": "{{document}} diganti",
     "factsChanged": "Anda mengubah isi yang diperiksa",
     "unfinishedTogether": "Belum selesai, berjalan bersamaan",
@@ -193,44 +210,12 @@
     "title": "{{name}} mengembalikan permintaan ini kepada Anda",
     "quote": "“{{comment}}”",
     "after": "Setelah dikirim ulang",
-    "stays": "{{step}} tetap berlaku",
-    "project": "Proyek",
-    "overhead": "Overhead",
-    "category": "Kategori anggaran",
-    "docKind": "Jenis",
-    "newSupplier": "{{name}} belum terdaftar. Pilih datanya setelah Keuangan mendaftarkannya.",
-    "invoice": "Invoice",
-    "description": "Keterangan",
-    "kindOfDocument": "Jenis dokumen",
-    "number": "Nomor invoice",
-    "date": "Tanggal invoice",
-    "noNumber": "Dokumen ini tidak punya nomor",
-    "amount": "Jumlah",
-    "treatment": "Perlakuan pajak",
-    "choose": "Pilih",
-    "exclusive": "Belum termasuk PPN",
-    "inclusive": "Sudah termasuk PPN",
-    "tax": "Jumlah pajak",
-    "payment": "Pembayaran",
-    "channel": "Kanal pembayaran",
-    "noChannel": "Belum dipilih",
-    "wanted": "Tanggal bayar yang diminta",
-    "handling": "Penanganan",
-    "normal": "Biasa",
-    "urgent": "Mendesak",
-    "refused": "Tidak terkirim",
-    "send": "Kirim ulang",
-    "cancel": "Batalkan permintaan",
-    "save": "Simpan",
-    "cancelTitle": "Batalkan {{request}}?",
-    "cancelText": "Langkah yang berjalan ditutup dan pemeriksa diberi tahu. Berkas dan riwayat tetap tersimpan. Permintaan yang dibatalkan tidak dapat dibuka lagi.",
-    "keep": "Tidak jadi"
+    "stays": "{{step}} tetap berlaku"
   },
   "lines": {
     "correct": "Perbaiki baris invoice",
     "atLeastOne": "Sisakan paling sedikit satu baris invoice",
     "match": "Cocok",
-    "unknown": "Diperiksa saat invoice dibuat",
     "empty": "Belum diisi",
     "overReceived": "Melebihi diterima",
     "overOrdered": "Melebihi pesanan",
@@ -252,7 +237,10 @@
     "heldTitle": "Invoice akan ditahan oleh pencocokan",
     "held": "Anda tetap dapat menyelesaikan pemeriksaan. Pembayaran pengadaan ini menunggu sampai cocok atau Admin atau Keuangan lain menyetujui pengecualian.",
     "noneTitle": "Tanpa baris, invoice dibuat lalu ditahan",
-    "none": "Invoice tanpa baris ditahan oleh pencocokan tiga arah dan pembayarannya menunggu. Persetujuan tidak ditolak."
+    "none": "Invoice tanpa baris ditahan oleh pencocokan tiga arah dan pembayarannya menunggu. Persetujuan tidak ditolak.",
+    "changedTitle": "Orang lain menyimpan baris invoice yang berbeda",
+    "changed": "Baris Anda belum tersimpan. Baris baru menggantikannya saat Anda memuatnya.",
+    "loadNew": "Muat baris baru"
   },
   "project": {
     "noReceiptsTitle": "Nilai penerimaan belum dicatat",

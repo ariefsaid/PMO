@@ -1,0 +1,5 @@
+# daily profit set-up (3276): SECURITY DEFINER calls made under a member's JWT. Each refuses a field account and a person who is not an
+# active member first, then asks for the right of the save, and removes only a row of the caller's own organisation.
+# Proven by supabase/tests/3275_setup_writers.test.sql.
+cancel_people_home_project
+cancel_equipment_home_project

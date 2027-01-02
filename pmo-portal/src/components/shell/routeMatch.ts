@@ -102,15 +102,13 @@ export const RAIL_PARENT_FOR_PATH: Record<string, string> = {
   '/projects/work-in-hand': '/projects',
   // #2584: progress certificates are reached from Procurement and belong to it.
   '/subcontract-certificates': '/procurement',
-  // Payment requests are reached from Procurement, payment lists from Finance.
-  '/payment-requests': '/procurement',
-  '/payment-requests/new': '/procurement',
+  // Payment lists are reached from Finance.
   '/finance/payment-lists': '/finance',
 };
 
 /** The lists whose records open under `<list>/<id>`. A record reads as `<parent> > <list>`. */
 const recordListForPath = (pathname: string): string | undefined =>
-  /^(\/subcontract-certificates|\/payment-requests|\/finance\/payment-lists)\/[^/]+$/.exec(pathname)?.[1];
+  /^(\/subcontract-certificates|\/finance\/payment-lists)\/[^/]+$/.exec(pathname)?.[1];
 
 /** Finance record routes remain addressable while their list parent is the Receivables area. */
 export function railParentForPath(pathname: string): string | undefined {
@@ -161,7 +159,6 @@ export const CHILD_PAGE_CRUMB: Record<string, { label: string; i18nKey: string }
   '/site-reports/crews': { label: 'Crews on time', i18nKey: 'siteReport:crews.title' }, // i18n-exempt: translated at render
   '/projects/work-in-hand': { label: 'Work in hand', i18nKey: 'workInHand:title' }, // i18n-exempt: translated at render
   '/subcontract-certificates': { label: 'Progress certificates', i18nKey: 'subcontractCertificates:title' }, // i18n-exempt: translated at render
-  '/payment-requests': { label: 'Payment requests', i18nKey: 'paymentRequests:term.requests' }, // i18n-exempt: translated at render
   '/finance/payment-lists': { label: 'Payment lists', i18nKey: 'paymentRequests:term.lists' }, // i18n-exempt: translated at render
 };
 
@@ -188,7 +185,7 @@ const administrationBreadcrumbForPath = (
   const sectionKey =
     ADMINISTRATION_SECTION_I18N_KEY[section as keyof typeof ADMINISTRATION_SECTION_I18N_KEY] ??
     ADMINISTRATION_SECTION_I18N_KEY.users;
-  const parentPath = section === 'exchange-rates' || section === 'labour-cost' || section === 'cost-attribution' ? '/administration/exchange-rates' : '/administration/users';
+  const parentPath = section === 'exchange-rates' || section === 'labour-cost' || section === 'fuel-price' || section === 'cost-attribution' ? '/administration/exchange-rates' : '/administration/users';
   return [
     {
       label: parentLabel,
@@ -317,7 +314,7 @@ export function breadcrumbForPath(
     ];
   }
 
-  // A certificate reads as Procurement > Progress certificates, and a payment request or list in the same way; the record header names the record itself.
+  // A certificate reads as Procurement > Progress certificates, and a payment list in the same way; the record header names the record itself.
   const list = recordListForPath(pathname);
   if (list) {
     const parent = MODULES.find((m) => m.path === RAIL_PARENT_FOR_PATH[list]);

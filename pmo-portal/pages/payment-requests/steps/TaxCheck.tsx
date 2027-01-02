@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { TextArea } from '@/src/components/blocks/fields';
+import { TextField } from '@/src/components/blocks/fields';
 import { RecordSection } from '@/src/components/blocks/RecordSection';
 import { TEXT_LIMITS, type PaymentRequestDetail } from '@/src/lib/paymentRequests/contract';
 import { useStepEntry } from './stepEntry';
@@ -37,8 +37,7 @@ const TaxPanel: React.FC<{ detail: PaymentRequestDetail; stepId: string }> = ({ 
     <RecordSection title={t('tax.title', 'Withheld tax')} data-testid="tax-check">
       <div className="grid gap-4">
         <dl className="flex flex-wrap gap-x-10 gap-y-3">
-          {/* The read says whether the supplier has a tax number. The number itself stands on the supplier's page. */}
-          <Fact label={t('tax.supplierNumber', 'Supplier tax number')}>{noNumber ? t('tax.noNumber', 'None on record') : request.supplier_has_tax_number ? t('tax.hasNumber', 'On record') : t('tax.unknownNumber', 'Not known')}</Fact>
+          <Fact label={t('tax.supplierNumber', 'Supplier tax number')}>{request.supplier_tax_number ?? (noNumber ? t('tax.noNumber', 'None on record') : request.supplier_has_tax_number ? t('tax.hasNumber', 'On record') : t('tax.unknownNumber', 'Not known'))}</Fact>
           <Fact label={t('amounts.net', 'Before tax')}>{show(money.net)}</Fact>
           <Fact label={t('amounts.vat', 'VAT')}>{show(money.tax)}</Fact>
         </dl>
@@ -48,7 +47,7 @@ const TaxPanel: React.FC<{ detail: PaymentRequestDetail; stepId: string }> = ({ 
           { key: 'withheld', label: t('amounts.withheld', 'Withheld tax'), value: withheld === null ? '—' : withheld === 0 ? show(0) : `−${show(withheld)}` },
           { key: 'paid', label: t('amounts.paid', 'Paid to supplier'), value: withheld === null ? '—' : show((Math.round(money.total * 100) - Math.round(withheld * 100)) / 100), total: true },
         ]} />
-        <TextArea rows={1} maxLength={TEXT_LIMITS.comment} required={noNumber} value={comment} onChange={setComment} placeholder={t('tax.commentPlaceholder', 'The requester can read it')}
+        <TextField maxLength={TEXT_LIMITS.comment} required={noNumber} value={comment} onChange={setComment} placeholder={t('tax.commentPlaceholder', 'The requester can read it')}
           label={noNumber ? t('tax.comment', 'Comment') : <>{t('tax.comment', 'Comment')} <span className="font-normal text-muted-foreground">{t('tax.optional', '(optional)')}</span></>} />
       </div>
     </RecordSection>

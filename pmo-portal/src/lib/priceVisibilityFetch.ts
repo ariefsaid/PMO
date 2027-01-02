@@ -1,6 +1,6 @@
-import { getPriceVisibility, maskSelection, MASKABLE_FUNCTIONS, MASKABLE_TABLES, waitForPriceVisibility } from './priceReadPath';
+import { getPriceVisibility, maskSelection, MASKABLE_COLUMNS, MASKABLE_FUNCTIONS, MASKABLE_TABLES, waitForPriceVisibility } from './priceReadPath';
 
-const tables = [...MASKABLE_TABLES, ...MASKABLE_FUNCTIONS, 'procurement_open_commitment'].join('|');
+const tables = [...MASKABLE_TABLES, ...MASKABLE_FUNCTIONS, ...MASKABLE_COLUMNS].join('|');
 const bearing = new RegExp(`\\b(${tables})(?:_masked)?\\b`);
 const masked = new RegExp(`\\b(${tables})_masked\\b`, 'g');
 const maskedPath = new RegExp(`(?:rpc/)?(${tables})_masked$`);

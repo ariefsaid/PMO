@@ -107,6 +107,11 @@ set local session_replication_role = origin;
 select is(pg_temp.fast('f1'), 'N-r3 true, N-r4 false', 'bills: a bill that is paid in part stays');
 update payments set amount = 109 where status = 'Paid' and invoice_id = (pg_temp.req('r3')).bill_id;
 select is(pg_temp.fast('f1'), 'N-r4 false', 'bills: a paid bill leaves the list');
+set local session_replication_role = replica;
+update payments set amount = 100 where status = 'Paid' and invoice_id = (pg_temp.req('r3')).bill_id;
+update procurement_invoices set deduction_amount = 9 where id = (pg_temp.req('r3')).bill_id;
+set local session_replication_role = origin;
+select is(pg_temp.fast('f1'), 'N-r4 false', 'bills: nothing is open when only a back-charge is left');
 update organizations set payment_requests_enabled = false where id = pg_temp.i('org');
 select is(pg_temp.fast('f1'), 'N-r4 false', 'bills: the list does not need payment requests to be on');
 

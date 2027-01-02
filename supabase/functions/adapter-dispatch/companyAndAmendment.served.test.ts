@@ -91,11 +91,14 @@ function routes(unexpected: FetchCall[], world: World): MockRoute[] {
     supabaseRpc('org_has_active_erpnext_binding', () => jsonResponse(true)),
     supabaseRpc('actor_authorization_state', () => jsonResponse({ role: 'Admin', active: true })),
     supabaseRpc('pre_cutover_procurement', () => jsonResponse(false)),
+    supabaseRpc('payment_request_erp_bill_refusal', () => jsonResponse(null)), // no payment request on this purchase
     supabaseRpc('linked_step_state', () => jsonResponse('new_step')),
     supabaseRpc('record_only_step_refusal', () => jsonResponse(null)),
     supabaseRpc('procurement_gate_violation', () => jsonResponse(null)),
     supabaseRpc('payment_request_payer_refusal', () => jsonResponse(null)), // no payment request on this purchase
     supabaseRpc('procurement_payment_allowed', () => jsonResponse(null)),
+    supabaseRpc('procurement_amount_approver', () => jsonResponse(false)),
+    supabaseSelect('payments', (call) => call.method === 'GET' && call.url.searchParams.get('select') === 'procurement_id,invoice_id' ? objectResponse({ procurement_id: PROC_ID, invoice_id: BILL_ID }) : jsonResponse([])),
     supabaseRpc('procurement_payment_within_ceiling', () => jsonResponse([{ ok: true, reason: null, billed_net: 100, approved_amount: 100 }])),
     supabaseRpc('approved_timesheet_for_push', () => jsonResponse([{
       timesheet_id: RECORD_ID, user_id: USER_ID, approved_at: '2026-11-20T10:00:00.000000+00:00',

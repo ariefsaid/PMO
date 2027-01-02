@@ -5,7 +5,8 @@
 -- is refused or left out. warning is number_ahead_of_counter on a new row whose number the counter of the organisation has not reached. The counter never moves.
 -- A closed row becomes a request with the status imported. An open row becomes a draft that a member sends. Its requester is the one active member with
 -- that full name, or the importing Admin. An open row that a member entered by hand already (same supplier and invoice number) is left out
--- with the reason already_entered. A key that is stored already is unchanged, so a call or a file that is sent again adds nothing.
+-- with the reason already_entered. A key that is stored already is unchanged, so a call or a file that is sent again adds nothing,
+-- and a batch takes a known key once.
 -- The client makes one batch id for a file and sends it with each call. The batch keeps the outcome of each source row and the hosts for the link check.
 -- New internal parts, closed to every role: payment_request_import_rows_judged, payment_request_import_store.
 -- drops: payment_request_import_preview(jsonb) | "raise exception 'PR_NOT_BUILT: this function is not built yet' using errcode = '0A000';" | the stub body
@@ -55,7 +56,7 @@ begin
     select z.place, z.s, k.id as stored_id, j.id as project_id, c.id as supplier_id,
            exists (select 1 from public.payment_requests q where q.org_id = p_org and q.number = z.s ->> 'request_number') as number_used,                          -- mut:im_number_org
            exists (select 1 from public.payment_request_import_rows w where w.batch_id = p_batch_id and w.source_row_id = z.s ->> 'source_row_id'
-                      and w.outcome = 'loaded' and w.n <> (z.s ->> 'n')::integer) as other_row,                                                             -- mut:im_other_call
+                      and w.outcome in ('loaded', 'unchanged') and w.n <> (z.s ->> 'n')::integer) as other_row,                                             -- mut:im_other_call
            exists (select 1 from entered y where y.supplier = lower(z.s ->> 'supplier_name') and y.invoice = lower(z.s ->> 'invoice_number')) as by_hand   -- mut:im_entered_supplier
       from source z
       left join public.payment_requests k on k.org_id = p_org and k.import_key = z.s ->> 'source_row_id'                                                            -- mut:im_key_org

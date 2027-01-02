@@ -12,7 +12,6 @@
   "noProject": "Overhead",
   "noChannel": "Tanpa kanal",
   "held": "Ditahan",
-  "heldSub": "Ditahan pencocokan",
   "blocked": "Diblokir",
   "blockedBy": "{{bill}} pembelian ini ditahan",
   "blockedByOther": "Tagihan lain pembelian ini ditahan",
@@ -26,8 +25,6 @@
   "readFailedSub": "Koneksi atau server bermasalah.",
   "notFound": "Daftar pembayaran tidak ditemukan",
   "notFoundSub": "Daftar ini tidak ada, atau Anda tidak memiliki akses.",
-  "off": "Daftar pembayaran tidak aktif di organisasi ini",
-  "offSub": "Minta Admin mengaktifkan permintaan pembayaran.",
   "actionFailed": "Perubahan belum tersimpan",
   "index": {
     "empty": "Belum ada daftar pembayaran",
@@ -54,7 +51,6 @@
     "proposed": "Diusulkan {{name}}, {{date}}.",
     "decidedBy": "Diputuskan {{name}}, {{date}}.",
     "finished": "Semua pembayaran sudah dicatat.",
-    "cancelled": "Daftar ini dibatalkan.",
     "recall": "Tarik kembali daftar",
     "recallText": "Daftar menjadi draf lagi. Keputusan yang sudah diberikan dihapus, dan {{name}} mendapat pemberitahuan.",
     "recallDo": "Tarik kembali",
@@ -150,6 +146,13 @@
     "recordFor": "Catat pembayaran {{bill}}",
     "filling": "Sedang diisi",
     "unpaid": "Belum dibayar",
+    "ended": "Tidak ada lagi yang harus dibayar di daftar ini",
+    "takeOff": "Keluarkan dari daftar",
+    "takeText": "Tagihan ini dapat dimasukkan ke daftar lain. Riwayat menyimpan komentar Anda.",
+    "takeWhy": "Mengapa dikeluarkan dari daftar?",
+    "takeNeed": "Tulis alasan mengeluarkannya dari daftar",
+    "takeDone": "{{bill}} sudah keluar dari daftar",
+    "takeFail": "Baris ini tetap di daftar",
     "date": "Tanggal bayar",
     "reference": "Referensi bank",
     "amount": "Jumlah",
@@ -168,7 +171,18 @@
     "needDate": "Isi tanggal bayar",
     "needReference": "Isi referensi bank",
     "needAmount": "Isi jumlah lebih dari nol",
-    "aboveOpen": "Sisa tagihan ini paling banyak {{amount}}"
+    "aboveOpen": "Sisa tagihan ini paling banyak {{amount}}",
+    "partly": "Dibayar sebagian",
+    "paidHere": "{{paid}} dibayar dari daftar ini",
+    "restOn": "Sisanya di daftar {{list}}",
+    "restOther": "Sisanya di daftar lain",
+    "lost": "Koneksi terputus",
+    "lostUnknown": "Belum diketahui apakah pembayaran sudah tercatat.",
+    "lostNone": "Belum ada pembayaran tercatat untuk baris ini. Isian Anda tetap ada.",
+    "lostPart": "Tercatat sekarang: {{paid}} dibayar, sisa {{open}}.",
+    "checkAgain": "Periksa lagi",
+    "checkFirst": "Periksa dulu apa yang sudah tercatat",
+    "recordedNow": "Pembayaran {{bill}} sudah tercatat"
   },
   "picker": {
     "search": "Cari supplier, permintaan atau klaim",
@@ -183,7 +197,9 @@
     "noMatch": "Tidak ada tagihan atau klaim yang cocok",
     "failed": "Tagihan dan klaim tidak dapat dimuat",
     "more": "Tampilkan lagi",
-    "notAdded": "Belum ditambahkan"
+    "notAdded": "Belum ditambahkan",
+    "added_one": "{{count}} ditambahkan ke daftar",
+    "added_other": "{{count}} ditambahkan ke daftar"
   },
   "add": {
     "button": "Masukkan ke daftar",
@@ -199,7 +215,7 @@
     "left_other": "{{count}} tagihan dilewati",
     "bill": "Tagihan",
     "reason": "Alasan",
-    "onList": "Sudah di daftar {{list}}",
+    "onList": "Sudah ada di daftar {{list}}. Keuangan dapat mengeluarkannya dari daftar itu selama belum dibayar.",
     "nothingOpen": "Tidak ada sisa untuk dibayar",
     "notLive": "Dibatalkan",
     "heldTitle": "{{bill}} ditahan pencocokan",
@@ -213,6 +229,7 @@
     "foot": "Hanya tagihan yang belum dilunasi ikut masuk daftar."
   },
   "payables": {
-    "held": "Satu tagihan ditahan. Tagihan lain pembelian ini diblokir"
+    "held": "Tunda: {{bill}}. Tagihan lain pembelian ini diblokir",
+    "heldOnly": "Tunda oleh pencocokan: {{bill}}"
   }
 }

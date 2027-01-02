@@ -65,11 +65,11 @@ export const sendRequest: Requests['send'] = (id) => answerOf(supabase.rpc('paym
 export const cancelRequest: Requests['cancel'] = (id, reason) => answerOf(supabase.rpc('payment_request_cancel', { p_request_id: id, p_reason: reason ?? undefined }), ['id', 'status']);
 
 export const decideStep: Requests['decide'] = (input) => answerOf(supabase.rpc('payment_request_decide', {
-  p_step_id: input.stepId, p_decision: input.decision, p_comment: input.comment ?? undefined, p_tax_type: input.taxType ?? undefined, p_tax_amount: input.taxAmount ?? undefined,
+  p_step_id: input.stepId, p_decision: input.decision, p_seen: input.seen, p_comment: input.comment ?? undefined, p_tax_type: input.taxType ?? undefined, p_tax_amount: input.taxAmount ?? undefined,
 }), ['request_id', 'status']);
 
-export const recordMatchLines: Requests['recordMatchLines'] = (requestId, lines, expected) => done(supabase.rpc('payment_request_record_match_lines', {
-  p_request_id: requestId, p_lines: [...lines], p_expected: expected ? [...expected] : undefined,
+export const recordMatchLines: Requests['recordMatchLines'] = (requestId, lines, seen) => idOf(supabase.rpc('payment_request_record_match_lines', {
+  p_request_id: requestId, p_lines: [...lines], p_seen: seen,
 }));
 
 export const saveStepPeople: Requests['saveStepPeople'] = (step, userIds, expectedUserIds) => answerOf(supabase.rpc('payment_request_step_people_save', {
@@ -94,4 +94,5 @@ export const saveHistoryImport: Requests['importSave'] = (input) => answerOf(sup
   p_rows: [...input.rows], p_batch_id: input.batchId ?? undefined, p_allowed_hosts: input.allowedHosts ? [...input.allowedHosts] : undefined,
 }), ['batch_id', 'rows']);
 export const readHistoryImportResult: Requests['importResult'] = (batchId) => answerOf(
-  supabase.rpc('payment_request_import_result', { p_batch_id: batchId }), ['batch_id', 'rows', 'links', 'totals']);
+  // NULL is intended: it asks for the last import. The generated type has no nullable argument.
+  supabase.rpc('payment_request_import_result', { p_batch_id: batchId as string }), ['batch_id', 'created_at', 'created_by_name', 'rows', 'links', 'totals']);

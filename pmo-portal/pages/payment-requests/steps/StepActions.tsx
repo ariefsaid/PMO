@@ -9,7 +9,7 @@ import { useIsNarrow } from '@/src/hooks/useIsNarrow';
 import { useOrgId } from '@/src/hooks/useOrgId';
 import { paymentRequestKeys, usePaymentRequestMutations } from '@/src/hooks/useProcurementRecords';
 import { TEXT_LIMITS, type PaymentRequestDetail, type PaymentRequestStep } from '@/src/lib/paymentRequests/contract';
-import { useRefusalLine } from '@/src/lib/refusals';
+import { parseRefusal, useRefusalLine } from '@/src/lib/refusals';
 import { collectStepEntries, setStepRefusal, useStepReason } from './stepEntry';
 import { heldStep } from './stepModel';
 
@@ -47,7 +47,7 @@ export const StepActions: React.FC<StepActionsProps> = ({ detail }) => {
     setWorking('approve');
     setStepRefusal(requestId, null);
     try {
-      await decide.mutateAsync({ stepId: held.id, decision: 'approve', ...await collectStepEntries(held.id) });
+      await decide.mutateAsync({ stepId: held.id, decision: 'approve', seen: held.seen, ...await collectStepEntries(held.id) });
     } catch (error) {
       refused(error);
     } finally {
@@ -59,10 +59,10 @@ export const StepActions: React.FC<StepActionsProps> = ({ detail }) => {
     setReturnError(null);
     setStepRefusal(requestId, null);
     try {
-      await decide.mutateAsync({ stepId: held.id, decision: 'return', comment });
+      await decide.mutateAsync({ stepId: held.id, decision: 'return', seen: held.seen, comment });
       setReturning(false);
     } catch (error) {
-      setReturnError(line(error));
+      setReturnError(parseRefusal(error)?.code === 'PR_CHANGED' ? t('refusal.readAgain', 'This request changed. Read it again.') : line(error));
       refused(error);
     } finally {
       setWorking(null);

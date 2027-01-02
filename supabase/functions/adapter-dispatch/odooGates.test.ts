@@ -103,6 +103,7 @@ function routes(unexpected: FetchCall[], caller: string, world: World): MockRout
     supabaseRpc('actor_holds_job_role', () => jsonResponse(false)),
     supabaseRpc('billing_officer_key_held', () => jsonResponse(false)),
     supabaseRpc('pre_cutover_procurement', () => jsonResponse(false)),
+    supabaseRpc('payment_request_erp_bill_refusal', () => jsonResponse(null)), // no payment request on this purchase
     supabaseRpc('linked_step_state', () => jsonResponse('not_applicable')),
     supabaseRpc('record_only_step_refusal', () => jsonResponse(null)),
     supabaseRpc('procurement_gate_violation', () => jsonResponse(world.gateViolation ?? null)),

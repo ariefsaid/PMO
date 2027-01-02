@@ -74,7 +74,10 @@ test('JOB-PC13 a project control manager marks the close-out certificates done a
     await expect(finalOrder).toBeVisible();
     await finalOrder.getByRole('button', { name: 'Row actions', exact: true }).click();
     await page.getByRole('menuitem', { name: 'Close order' }).click();
+    // Leaving the page before the answer aborts the save.
+    const closed = page.waitForResponse((response) => response.url().includes('/rpc/transition_work_order'));
     await page.getByRole('button', { name: 'Close work order' }).click();
+    expect((await closed).ok()).toBe(true);
     await page.goto(`/work-orders/${woId}`);
     await openWorkOrderArea(page, 'checks');
     await expect(page.getByTestId('record-header')).toContainText('Closed', { timeout: 30_000 });

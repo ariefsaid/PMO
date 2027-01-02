@@ -6,6 +6,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import type { Role } from '@/src/auth/AuthContext';
 import { ToastProvider } from '@/src/components/blocks/Toast';
 import { formatCurrency } from '@/src/lib/format';
+import { jobTap, resetJobTap } from '@/src/test/jobTap';
 import { MemoryRouter, useLocation } from 'react-router';
 import { ProcurementBlock } from '@/src/components/procurement/ProcurementBlock';
 
@@ -158,6 +159,20 @@ describe('project procurement tab', () => {
     renderTab('Engineer');
     await userEvent.click(screen.getAllByRole('button', { name: /new procurement/i })[0]);
     expect(mockNavigate).toHaveBeenCalledWith('/procurement/new?project=proj-abc');
+  });
+
+  it.each([
+    ['the page header', 'page header', [] as unknown[]],
+    ['the empty state', 'empty state', [] as unknown[]],
+    ['the header over a list', 'page header', [procurement('Network equipment', 'Approved')]],
+  ])('E13 ENG-3 ENG-4 start once at New procurement in %s', async (_name, place, rows) => {
+    procState.data = rows;
+    resetJobTap();
+    renderTab('Engineer');
+    const buttons = screen.getAllByRole('button', { name: /new procurement/i });
+    expect(jobTap()).toEqual([]);
+    await userEvent.click(place === 'empty state' ? buttons[buttons.length - 1] : buttons[0]);
+    expect(jobTap()).toEqual(['started:ENG-3', 'started:ENG-4']);
   });
 
   it('AC-S19-003: an approved request shows its approval state and next step without inline lifecycle pips', () => {

@@ -10,7 +10,10 @@ import { financeTestI18n } from '@/test/financeI18nTestInstance';
 import { AppError } from '@/src/lib/appError';
 
 const h = vi.hoisted(() => ({ getConnection: vi.fn(), reads: vi.fn(), health: vi.fn(), lines: vi.fn(), linked: vi.fn(), currency: vi.fn() }));
-vi.mock('@/src/hooks/useOrgCurrency', () => ({ useOrgCurrency: () => 'USD' }));
+vi.mock('@/src/hooks/useOrgCurrency', () => ({
+  useOrgCurrency: () => 'USD',
+  useOrgCurrencyState: () => ({ currency: 'USD', isResolved: true, isError: false }),
+}));
 vi.mock('@/src/auth/useAuth', () => ({ useAuth: () => ({ currentUser: { id: 'u1', org_id: 'org-1' } }) }));
 vi.mock('@/src/lib/repositories', () => ({
   repositories: {

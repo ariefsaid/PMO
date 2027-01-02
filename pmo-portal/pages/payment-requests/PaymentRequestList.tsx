@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { Link, useNavigate } from 'react-router';
 import { useAuth } from '@/src/auth/useAuth';
 import { usePermission } from '@/src/auth/usePermission';
+import { useOrgSwitch } from '@/src/hooks/useOrgSwitch';
 import { Button } from '@/src/components/blocks/ActionButton';
 import { buttonClasses } from '@/src/components/blocks/ActionButton/buttonClasses';
 import { Icon } from '@/src/components/blocks/Icon';
@@ -34,7 +35,11 @@ export const PaymentRequestList: React.FC = () => {
   const { t } = useTranslation(['paymentRequests', 'ui']);
   const navigate = useNavigate();
   const me = useAuth().currentUser?.id;
-  const canAsk = usePermission()('create', 'paymentRequest');
+  const may = usePermission();
+  const canAsk = may('create', 'paymentRequest');
+  // Each part of the panel asks for its own right. Without one of them the panel is empty, so it stays away.
+  const filesOn = useOrgSwitch('paymentRequests').data === true;
+  const maySeeFiles = filesOn && may('view', 'paymentList');
   const { values, setFilters, clear } = useUrlFilters(FILTER_KEYS);
   const set = (next: Partial<Record<(typeof FILTER_KEYS)[number], string>>) => setFilters({ page: '', ...next }, { replace: true });
   const [pageSize, setPageSize] = usePageSize(PAGE_SIZE);
@@ -95,7 +100,7 @@ export const PaymentRequestList: React.FC = () => {
   };
   const handlingBadge = (r: PaymentRequestListRow) => r.handling !== 'normal' && <StatusPill variant="warn">{t(`handling.${r.handling}`, r.handling)}</StatusPill>;
   const under = (r: PaymentRequestListRow) => [r.supplier_name, r.number ?? r.invoice_number].filter(Boolean).join(' · ');
-  const amount = (r: PaymentRequestListRow) => (r.amount === null || !r.currency ? '—' : formatCurrency(Number(r.amount), r.currency));
+  const amount = (r: PaymentRequestListRow) => (r.total === null || !r.currency ? '—' : formatCurrency(Number(r.total), r.currency));
 
   const columns: Column<PaymentRequestListRow>[] = [
     {
@@ -108,7 +113,7 @@ export const PaymentRequestList: React.FC = () => {
     { key: 'step', header: t('list.step', 'Step'), cell: stepOf },
     { key: 'waiting', header: t('list.waiting', 'Waiting'), cell: (r) => waited(r) ?? '—' },
     { key: 'wanted', header: t('page.wanted', 'Wanted by'), defaultHidden: true, cell: (r) => (r.wanted_payment_date ? formatDay(r.wanted_payment_date) : '—') },
-    { key: 'amount', header: t('term.amount', 'Amount'), align: 'num', cell: (r) => <span className="tabular-nums">{amount(r)}</span>, exportValue: (r) => Number(r.amount ?? 0), exportType: 'number' },
+    { key: 'amount', header: t('term.amount', 'Amount'), align: 'num', cell: (r) => <span className="tabular-nums">{amount(r)}</span>, exportValue: (r) => Number(r.total ?? 0), exportType: 'number' },
   ];
   const columnVisibility = useColumnVisibility('payment-requests', columns);
 
@@ -145,8 +150,8 @@ export const PaymentRequestList: React.FC = () => {
     <ListPage
       title={t('setting.name', 'Payment requests')}
       headerSubtitle={findings.length > 0 ? <span data-testid="request-findings" className="flex flex-wrap items-center gap-x-2">{findings.map((f, i) => <React.Fragment key={i}>{i > 0 && <span aria-hidden className="text-muted-foreground">·</span>}{f}</React.Fragment>)}</span> : undefined}
-      headerSecondaryActions={<><ReferenceImport /><ExportPeriod /></>}
-      primaryAction={canCreate && !empty ? <Link to="/payment-requests/new" className={buttonClasses('primary', 'sm')}><Icon name="plus" />{ask}</Link> : undefined}
+      exportImport={maySeeFiles ? { content: <><ReferenceImport /><ExportPeriod /></> } : undefined}
+      primaryAction={list.isPending ? canAsk && <Button type="button" variant="primary" size="sm" disabled><Icon name="plus" />{ask}</Button> : pages && canCreate && !empty ? <Link to="/payment-requests/new" className={buttonClasses('primary', 'sm')}><Icon name="plus" />{ask}</Link> : undefined}
       banner={<PausedNotice paused={pages?.[0]?.paused ?? false} />}
       forceFrame bodyInset={false}
       viewsConfig={empty ? undefined : {

@@ -1,4 +1,4 @@
-// @e2e-isolation: self-isolated — its own organisation with payment requests on, two Finance users, one Executive, one requester, projects, purchases and received bills; one browser context per person; deletes the organisation and its users in finally.
+// @e2e-isolation: self-isolated — its own organisation with payment requests on, two Finance users, one Billing Officer, one Executive, one requester, projects, purchases and received bills; one browser context per person; deletes the organisation and its users in finally.
 // UJ-3 (Finance, Executive). Goal: Finance builds one list of what to pay and sends it, the named person decides each line, and another Finance user records each payment.
 import { test, expect, type Browser, type Locator, type Page } from '@playwright/test';
 import { waitForFonts } from './helpers';
@@ -9,7 +9,7 @@ import { removeJobOrganization } from './support/jobRoleUser';
 test.setTimeout(240_000);
 
 const WHO = 'payment lists';
-type Bill = { title: string; amounts: number[]; project?: 'Plant' | 'Warehouse'; paid?: number; /** The bill came from a fast track request, so nobody chose its withheld tax yet. */ fast?: boolean };
+type Bill = { title: string; amounts: number[]; project?: 'Plant' | 'Warehouse'; paid?: number; currency?: 'USD'; /** The bill came from a fast track request and nobody chose its tax. */ fastTrack?: boolean };
 
 const quote = (value: string | null) => (value === null ? 'null' : `'${value}'`);
 const money = (amount: number) => `IDR ${amount.toLocaleString('en-US')}`;
@@ -25,29 +25,32 @@ async function paymentOrg(browser: Browser, bills: Bill[]) {
   const person = (displayName: string, jobRole: string) => jobRoleUser({ service: db, org: org.id, jobRole, displayName });
   const builder = await person('Builder Finance', 'finance_officer');
   const payer = await person('Payer Finance', 'finance_officer');
+  const billing = await person('Billing Officer', 'billing_officer');
   const executive = await person('Deciding Executive', 'executive');
   const requester = await person('Requesting Manager', 'project_manager');
   const project = {} as Record<'Plant' | 'Warehouse', string>;
   for (const name of ['Plant', 'Warehouse'] as const) {
     project[name] = must('project', await db.from('projects').insert({ org_id: org.id, name, status: 'Ongoing Project', currency: 'IDR', project_manager_id: requester.id }).select('id').single()).id;
   }
-  const vendor = must('supplier', await db.from('companies').insert({ org_id: org.id, name: `Supplier ${suffix}`, type: 'Vendor', default_pph_type: 'pph23', default_pph_rate: 2 }).select('id').single());
+  const vendor = must('supplier', await db.from('companies').insert({ org_id: org.id, name: `Supplier ${suffix}`, type: 'Vendor' }).select('id').single());
   // Bills that Finance already received: the steps before this job belong to other journeys.
   const rows = bills.map((bill, index) => {
     const id = crypto.randomUUID();
+    const currency = bill.currency ?? 'IDR';
+    const request = bill.fastTrack ? crypto.randomUUID() : null;
     const total = bill.amounts.reduce((sum, amount) => sum + amount, 0);
     return `insert into procurements (id, org_id, code, title, requested_by_id, project_id, vendor_id, status, total_value, approved_total_value, approved_by_id, currency)
-      values ('${id}', '${org.id}', 'PL-${index}-${suffix}', '${bill.title}', '${requester.id}', ${quote(bill.project ? project[bill.project] : null)}, '${vendor.id}', 'Vendor Invoiced', ${total}, ${total}, '${executive.id}', 'IDR');
-      ${bill.amounts.map((amount, n) => { const invoice = crypto.randomUUID(); const request = bill.fast ? crypto.randomUUID() : null; return `${request ? `insert into payment_requests (id, org_id, number, status, requester_id, project_id, procurement_id, supplier_id, doc_kind, invoice_number, invoice_date, amount, tax_treatment, tax_amount, currency, description, handling, handling_reason, round, bill_id, bill_state, finance_approver_id, sent_at)
-        values ('${request}', '${org.id}', 'PR-${index}-${n}', 'approved', '${requester.id}', ${quote(bill.project ? project[bill.project] : null)}, '${id}', '${vendor.id}', 'service', 'INV-${index}-${n}', '${inDays(-10 - index)}', ${amount}, 'inclusive', 0, 'IDR', '${bill.title}', 'fast_track', 'Needed today', 1, '${invoice}', 'done', '${executive.id}', now());` : ''}
-        insert into procurement_invoices (id, org_id, procurement_id, reference_number, vi_number, status, invoice_date, amount, currency, tax_treatment, tax_amount, payment_request_id)
-        values ('${invoice}', '${org.id}', '${id}', 'INV-${index}-${n}', 'INV-${index}-${n}', '${bill.paid === n ? 'Paid' : 'Received'}', '${inDays(-10 - index)}', ${amount}, 'IDR', 'inclusive', 0, ${quote(request)});
-        ${bill.paid === n ? `insert into payments (org_id, procurement_id, invoice_id, status, date, amount, currency) values ('${org.id}', '${id}', '${invoice}', 'Paid', '${inDays(-1)}', ${amount}, 'IDR');` : ''}`; }).join('\n')}`;
+      values ('${id}', '${org.id}', 'PL-${index}-${suffix}', '${bill.title}', '${requester.id}', ${quote(bill.project ? project[bill.project] : null)}, '${vendor.id}', 'Vendor Invoiced', ${total}, ${total}, '${executive.id}', '${currency}');
+      ${bill.amounts.map((amount, n) => { const invoice = crypto.randomUUID(); return `insert into procurement_invoices (id, org_id, procurement_id, reference_number, vi_number, status, invoice_date, amount, currency, tax_treatment, tax_amount, payment_request_id)
+        values ('${invoice}', '${org.id}', '${id}', 'INV-${index}-${n}', 'INV-${index}-${n}', '${bill.paid === n ? 'Paid' : 'Received'}', '${inDays(-10 - index)}', ${amount}, '${currency}', 'inclusive', 0, ${quote(request)});
+        ${bill.paid === n ? `insert into payments (org_id, procurement_id, invoice_id, status, date, amount, currency) values ('${org.id}', '${id}', '${invoice}', 'Paid', '${inDays(-1)}', ${amount}, '${currency}');` : ''}
+        ${request ? `insert into payment_requests (id, org_id, number, status, requester_id, procurement_id, supplier_id, doc_kind, invoice_number, invoice_date, amount, tax_treatment, currency, description, handling, handling_reason, round, bill_id, bill_state, sent_at)
+          values ('${request}', '${org.id}', 'FT-${index}-${suffix}', 'approved', '${requester.id}', '${id}', '${vendor.id}', 'rental', 'INV-${index}-${n}', '${inDays(-10 - index)}', ${amount}, 'inclusive', '${currency}', '${bill.title}', 'fast_track', 'Needed tomorrow', 1, '${invoice}', 'done', now());` : ''}`; }).join('\n')}`;
   });
   sql(`set session_replication_role = replica;\n${rows.join('\n')}`);
   const contexts: Awaited<ReturnType<Browser['newContext']>>[] = [];
   return {
-    db, org: org.id, builder, payer, executive,
+    db, org: org.id, builder, payer, billing, executive,
     async open(who: typeof builder, viewport = { width: 1440, height: 900 }) {
       const context = await browser.newContext({ viewport });
       contexts.push(context);
@@ -58,7 +61,7 @@ async function paymentOrg(browser: Browser, bills: Bill[]) {
     async remove() {
       for (const context of contexts) await context.close();
       removeJobOrganization(org.id);
-      for (const who of [builder, payer, executive, requester]) await who.cleanup();
+      for (const who of [builder, payer, billing, executive, requester]) await who.cleanup();
     },
   };
 }
@@ -185,39 +188,6 @@ test('UJ-3 Finance sends 12 bills, the Executive decides each one, and another F
   } finally { await world.remove(); }
 });
 
-test('Finance pays a fast track bill from a list only after choosing the withheld tax', async ({ browser }) => {
-  const world = await paymentOrg(browser, [{ title: 'Crane rental', amounts: [10_000_000], project: 'Plant', fast: true }]);
-  try {
-    const building = await world.open(world.builder);
-    await newList(building, inDays(2));
-    await addBills(building, ['Crane rental']);
-    await sendTo(building, 'Deciding Executive', 1);
-    const list = new URL(building.url()).pathname;
-    const deciding = await world.open(world.executive);
-    await deciding.goto(list);
-    await lineOf(deciding, 'Crane rental').getByRole('radio', { name: 'Pay', exact: true }).click({ timeout: 20_000 });
-    await deciding.getByRole('button', { name: 'Send the decision' }).click();
-    await expect(deciding.getByText('Ready to pay').first()).toBeVisible({ timeout: 20_000 });
-
-    const paying = await world.open(world.payer);
-    await paying.goto(list);
-    await expect(lineOf(paying, 'Crane rental')).toContainText('Estimated, tax not confirmed', { timeout: 20_000 });
-    await lineOf(paying, 'Crane rental').getByRole('button', { name: /^Record payment/ }).click();
-    await paying.getByRole('textbox', { name: /Bank reference/ }).fill('TRF-FAST');
-    await expect(paying.getByRole('button', { name: 'Save payment' })).toBeDisabled();
-    await paying.getByText('PPh 23', { exact: true }).click();
-    await expect(paying.getByRole('textbox', { name: /^Amount/ })).toHaveValue('9,800,000');
-    await paying.getByRole('button', { name: 'Save payment' }).click();
-    await expect(lineOf(paying, 'Crane rental')).toContainText('Reference TRF-FAST', { timeout: 20_000 });
-    await expect(paying.getByText('Done', { exact: true }).first()).toBeVisible({ timeout: 20_000 });
-
-    const payments = need(WHO)('payments', await world.db.from('payments').select('amount').eq('org_id', world.org));
-    expect(payments.map((row) => Number(row.amount))).toEqual([9_800_000]);
-    const bills = need(WHO)('bills', await world.db.from('procurement_invoices').select('withheld_amount, withheld_pph_type').eq('org_id', world.org));
-    expect(bills).toEqual([{ withheld_amount: 200_000, withheld_pph_type: 'pph23' }]);
-  } finally { await world.remove(); }
-});
-
 test('Finance adds purchases to a list from Payables and reads which bills were left out', async ({ browser }) => {
   const world = await paymentOrg(browser, [
     { title: 'Three bills', amounts: [4_000_000, 2_000_000, 1_000_000], paid: 2, project: 'Plant' },
@@ -272,5 +242,191 @@ test('the Executive decides on a phone: targets are 44 pixels high and the total
     await expect.poll(() => phone.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
     await phone.getByRole('button', { name: 'Send the decision' }).click();
     await expect(phone.getByText('Ready to pay').first()).toBeVisible({ timeout: 20_000 });
+  } finally { await world.remove(); }
+});
+
+test('Finance takes an unpaid bill off a decided list, a payment on the purchase ends its line, and the Billing Officer sees no list', async ({ browser }) => {
+  const world = await paymentOrg(browser, [
+    { title: 'Withdrawn bill', amounts: [4_000_000], project: 'Plant' }, { title: 'Bill paid elsewhere', amounts: [3_000_000], project: 'Plant' }, { title: 'Last bill', amounts: [2_000_000] },
+  ]);
+  const titles = ['Withdrawn bill', 'Bill paid elsewhere', 'Last bill'];
+  try {
+    const building = await world.open(world.builder);
+    await newList(building, inDays(3));
+    await addBills(building, titles);
+    await sendTo(building, 'Deciding Executive', 3);
+    const list = new URL(building.url()).pathname;
+    const deciding = await world.open(world.executive);
+    await deciding.goto(list);
+    await deciding.getByRole('button', { name: 'Mark the rest Pay' }).click({ timeout: 20_000 });
+    await deciding.getByRole('button', { name: 'Send the decision' }).click();
+    await expect(deciding.getByText('Ready to pay').first()).toBeVisible({ timeout: 20_000 });
+
+    // 1. Finance takes one bill off the decided list. The reason is required and the history keeps it.
+    const paying = await world.open(world.payer);
+    await paying.goto(list);
+    await expect(lines(paying)).toHaveCount(3, { timeout: 20_000 });
+    await lineOf(paying, 'Withdrawn bill').getByRole('button', { name: 'Actions for Withdrawn bill' }).click();
+    await paying.getByRole('menuitem', { name: 'Take off the list' }).click();
+    const dialog = paying.getByRole('dialog', { name: 'Withdrawn bill' });
+    await dialog.getByRole('button', { name: 'Take off the list' }).click();
+    await expect(dialog.getByText('Write why it leaves the list')).toBeVisible();
+    await dialog.getByRole('textbox', { name: /Why does it leave the list/ }).fill('The supplier withdrew it');
+    await dialog.getByRole('button', { name: 'Take off the list' }).click();
+    await expect(lines(paying)).toHaveCount(2, { timeout: 20_000 });
+
+    // 2. The purchase of another line is paid on its own page while the payer has the form open. The line has ended, so nothing is paid twice.
+    await lineOf(paying, 'Bill paid elsewhere').getByRole('button', { name: /^Record payment/ }).click();
+    await paying.getByRole('textbox', { name: /Bank reference/ }).fill('TRF-TWICE');
+    const must = need(WHO);
+    const purchase = must('purchase', await world.db.from('procurements').select('id').eq('org_id', world.org).eq('title', 'Bill paid elsewhere').single()).id;
+    sql(`insert into payments (org_id, procurement_id, invoice_id, status, date, amount, currency) select org_id, procurement_id, id, 'Paid', '${inDays(0)}', amount, currency from procurement_invoices where procurement_id = '${purchase}'`);
+    await paying.getByRole('button', { name: 'Save payment' }).click();
+    await expect(lineOf(paying, 'Bill paid elsewhere')).toContainText('Nothing is left to pay on this list', { timeout: 20_000 });
+    expect(must('payments', await world.db.from('payments').select('id').eq('procurement_id', purchase))).toHaveLength(1);
+
+    // 3. The last payment finishes the list.
+    await lineOf(paying, 'Last bill').getByRole('button', { name: /^Record payment/ }).click();
+    await paying.getByRole('textbox', { name: /Bank reference/ }).fill('TRF-LAST');
+    await paying.getByRole('button', { name: 'Save payment' }).click();
+    await expect(paying.getByText('Done', { exact: true }).first()).toBeVisible({ timeout: 20_000 });
+    const removed = must('events', await world.db.from('payment_list_events').select('comment, actor_id').eq('org_id', world.org).eq('kind', 'line_removed'));
+    expect(removed).toEqual([{ comment: 'The supplier withdrew it', actor_id: world.payer.id }]);
+
+    // 4. The bill is free: the builder puts it on a new list.
+    await newList(building, inDays(10));
+    await addBills(building, ['Withdrawn bill']);
+    await expect(lines(building)).toHaveCount(1, { timeout: 20_000 });
+
+    // 5. The Billing Officer reads no payment: no menu entry, and no list behind its address. Payment requests stay, as for every account.
+    await expect(paying.getByRole('link', { name: 'Payment lists', exact: true }).first()).toBeVisible();
+    const billing = await world.open(world.billing);
+    await expect(billing.getByRole('link', { name: 'Payment requests', exact: true }).first()).toBeVisible({ timeout: 20_000 });
+    await expect(billing.getByRole('link', { name: 'Payment lists', exact: true })).toHaveCount(0);
+    for (const address of ['/finance/payment-lists', list]) {
+      await billing.goto(address);
+      await expect(billing.getByText('Finance is available to Finance, Executive and Admin roles.')).toBeVisible({ timeout: 20_000 });
+      await expect(lines(billing)).toHaveCount(0);
+    }
+  } finally { await world.remove(); }
+});
+
+/** The executive decides every line Pay. */
+async function payAll(page: Page, list: string) {
+  await page.goto(list);
+  await page.getByRole('button', { name: 'Mark the rest Pay' }).click({ timeout: 20_000 });
+  await page.getByRole('button', { name: 'Send the decision' }).click();
+  await expect(page.getByText('Ready to pay').first()).toBeVisible({ timeout: 20_000 });
+}
+
+test('another Finance user chooses the tax of a fast track line and pays it with one Save', async ({ browser }) => {
+  const world = await paymentOrg(browser, [{ title: 'Crane rental', amounts: [1_000_000], fastTrack: true }]);
+  try {
+    const building = await world.open(world.builder);
+    await newList(building, inDays(1));
+    await addBills(building, ['Crane rental']);
+    await sendTo(building, 'Deciding Executive', 1);
+    const list = new URL(building.url()).pathname;
+    await payAll(await world.open(world.executive), list);
+
+    const paying = await world.open(world.payer);
+    await paying.goto(list);
+    await expect(lineOf(paying, 'Crane rental')).toContainText('Estimated, tax not confirmed', { timeout: 20_000 });
+    await lineOf(paying, 'Crane rental').getByRole('button', { name: /^Record payment/ }).click();
+    const form = paying.getByTestId('pay-form');
+    await expect(form.getByRole('button', { name: 'Save payment' })).toBeDisabled();
+    await form.getByText('PPh 23', { exact: true }).click({ timeout: 20_000 });
+    await form.getByRole('textbox', { name: /Withheld amount/ }).fill('20000');
+    await expect(form.getByRole('textbox', { name: /^Amount/ })).toHaveValue('980,000');
+    await form.getByRole('textbox', { name: /Bank reference/ }).fill('TRF-TAX');
+    await form.getByRole('button', { name: 'Save payment' }).click();
+    await expect(lineOf(paying, 'Crane rental')).toContainText('Reference TRF-TAX', { timeout: 20_000 });
+    await expect(lineOf(paying, 'Crane rental')).not.toContainText('Estimated');
+    await expect(paying.getByText('Done', { exact: true }).first()).toBeVisible({ timeout: 20_000 });
+
+    const must = need(WHO);
+    const bill = must('bill', await world.db.from('procurement_invoices').select('withheld_amount, withheld_pph_type').eq('org_id', world.org).single());
+    expect(bill).toEqual({ withheld_amount: 20_000, withheld_pph_type: 'pph23' });
+    const payments = must('payments', await world.db.from('payments').select('status, amount').eq('org_id', world.org));
+    expect(payments).toEqual([{ status: 'Paid', amount: 980_000 }]);
+  } finally { await world.remove(); }
+});
+
+test('the totals of a list keep two projects and two currencies apart', async ({ browser }) => {
+  const world = await paymentOrg(browser, [
+    { title: 'Plant steel', amounts: [4_000_000], project: 'Plant' }, { title: 'Plant cable', amounts: [1_000_000], project: 'Plant' },
+    { title: 'Warehouse sand', amounts: [2_000_000], project: 'Warehouse' }, { title: 'Warehouse pump', amounts: [5_300], project: 'Warehouse', currency: 'USD' },
+  ]);
+  try {
+    const building = await world.open(world.builder);
+    await newList(building, inDays(1));
+    await addBills(building, ['Plant steel', 'Plant cable', 'Warehouse sand', 'Warehouse pump']);
+    await expect(figure(building, 'total-proposed')).toContainText(money(7_000_000), { timeout: 20_000 });
+    await expect(figure(building, 'total-proposed')).toContainText('+ USD 5,300');
+    const perProject = building.getByRole('region', { name: 'Per project' }).getByRole('listitem');
+    await expect(perProject).toHaveCount(3);
+    await expect(perProject.filter({ hasText: 'Plant' })).toContainText(money(5_000_000));
+    await expect(perProject.filter({ hasText: 'Warehouse' }).filter({ hasText: 'IDR' })).toContainText(money(2_000_000));
+    await expect(perProject.filter({ hasText: 'Warehouse' }).filter({ hasText: '$' })).toContainText('$5,300');
+    await sendTo(building, 'Deciding Executive', 4);
+
+    const deciding = await world.open(world.executive);
+    await deciding.goto(new URL(building.url()).pathname);
+    for (const title of ['Plant steel', 'Warehouse pump']) await lineOf(deciding, title).getByRole('radio', { name: 'Pay', exact: true }).click({ timeout: 20_000 });
+    await expect(figure(deciding, 'total-pay')).toContainText('IDR 4,000,000');
+    await expect(figure(deciding, 'total-pay')).toContainText('USD 5,300');
+    await expect(figure(deciding, 'total-undecided')).toContainText(money(3_000_000));
+  } finally { await world.remove(); }
+});
+
+test('a drag, a typed position and the keyboard each give the same order', async ({ browser }) => {
+  const world = await paymentOrg(browser, ['Order A', 'Order B', 'Order C'].map((title) => ({ title, amounts: [1_000_000] })));
+  try {
+    const page = await world.open(world.builder);
+    await newList(page, inDays(1));
+    await addBills(page, ['Order A', 'Order B', 'Order C']);
+    const start = ['Order A', 'Order B', 'Order C'];
+    const target = ['Order C', 'Order A', 'Order B'];
+    /** The order on the page, and the order after the page is loaded again. */
+    const orderIs = async (order: string[]) => {
+      const shown = () => lines(page).locator('.font-medium').filter({ hasText: /^Order [ABC]$/ }).allTextContents();
+      await expect.poll(shown, { timeout: 20_000 }).toEqual(order);
+      await expect.poll(async () => need(WHO)('lines', await world.db.from('payment_list_lines').select('position').eq('org_id', world.org).eq('active', true).order('position')).map((row) => row.position)).toEqual([1, 2, 3]);
+      await page.reload();
+      await expect.poll(shown, { timeout: 20_000 }).toEqual(order);
+    };
+    const type = async (title: string, position: string) => {
+      const field = lineOf(page, title).getByRole('textbox', { name: `Priority of ${title}` });
+      await field.fill(position);
+      await field.press('Enter');
+      await expect(page.getByTestId('order-status')).toHaveText(`${title} is now number ${position}.`, { timeout: 20_000 });
+    };
+    await orderIs(start);
+
+    const grip = await lineOf(page, 'Order C').locator('[data-testid^="drag-"]').boundingBox();
+    const first = await lineOf(page, 'Order A').boundingBox();
+    if (!grip || !first) throw new Error('the draft shows no grip or no first line');
+    await page.mouse.move(grip.x + grip.width / 2, grip.y + grip.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(first.x + 20, first.y + first.height / 2, { steps: 6 });
+    await page.mouse.move(first.x + 20, first.y + 4, { steps: 4 });
+    await page.mouse.up();
+    await expect(page.getByTestId('order-status')).toHaveText('Order C is now number 1.', { timeout: 20_000 });
+    await orderIs(target);
+
+    await type('Order C', '3');
+    await orderIs(start);
+    await type('Order C', '1');
+    await orderIs(target);
+
+    await type('Order C', '3');
+    await orderIs(start);
+    for (const position of [2, 1]) {
+      await page.getByRole('button', { name: 'Actions for Order C' }).focus();
+      await page.keyboard.press('Enter');
+      await page.getByRole('menuitem', { name: 'Move up' }).press('Enter');
+      await expect(page.getByTestId('order-status')).toHaveText(`Order C is now number ${position}.`, { timeout: 20_000 });
+    }
+    await orderIs(target);
   } finally { await world.remove(); }
 });

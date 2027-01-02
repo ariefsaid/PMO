@@ -13,7 +13,7 @@ import { formatTableMoney } from '@/src/lib/format';
 import type { PayableFacts, PaymentListLine } from '@/src/lib/paymentRequests/contract';
 import type { GroupSum, MoneySum } from './listModel';
 import { heldSibling } from './listModel';
-import { useLineAge, useLineParty, type LineFlags } from './lineFacts';
+import { useLineAge, useLineParty } from './lineFacts';
 
 export const HoldBadge: React.FC<{ hold: PayableFacts['hold'] }> = ({ hold }) => {
   const { t } = useTranslation('paymentLists');
@@ -22,18 +22,18 @@ export const HoldBadge: React.FC<{ hold: PayableFacts['hold'] }> = ({ hold }) =>
 };
 
 /** The marks of a line: urgent, on hold, blocked, fast track. Each has a word and an icon. */
-export const LineMarks: React.FC<{ line: PaymentListLine; flags: LineFlags }> = ({ line, flags }) => {
+export const LineMarks: React.FC<{ line: PaymentListLine }> = ({ line }) => {
   const { t } = useTranslation('paymentLists');
-  return <>{flags.urgent && <StatusBadge tone="warning">{t('urgent')}</StatusBadge>}<HoldBadge hold={line.hold} />{flags.fast && <StatusBadge tone="warning">{t('fastTrack')}</StatusBadge>}</>;
+  return <>{line.urgent && <StatusBadge tone="warning">{t('urgent')}</StatusBadge>}<HoldBadge hold={line.hold} />{line.fast_track && <StatusBadge tone="warning">{t('fastTrack')}</StatusBadge>}</>;
 };
 
 /** Why a line has a mark: the held bill of its purchase, or a tax that nobody confirmed yet. */
-export const LineNotes: React.FC<{ line: PaymentListLine; lines: readonly PaymentListLine[]; flags: LineFlags }> = ({ line, lines, flags }) => {
+export const LineNotes: React.FC<{ line: PaymentListLine; lines: readonly PaymentListLine[] }> = ({ line, lines }) => {
   const { t } = useTranslation('paymentLists');
   const held = line.hold === 'sibling_held' ? heldSibling(line, lines) : undefined;
   const notes = [
     line.hold === 'sibling_held' && (held ? t('blockedBy', { bill: held.invoice_number ?? held.title }) : t('blockedByOther')),
-    flags.estimated && t('estimated'),
+    line.tax_open && t('estimated'),
   ].filter(Boolean);
   return <>{notes.map((note) => <span key={String(note)} className="block text-muted-foreground">{note}</span>)}</>;
 };
@@ -43,29 +43,29 @@ export const LineComment: React.FC<{ comment: string }> = ({ comment }) => (comm
 ) : null);
 
 /** The bill cell: title and marks, then the supplier and the number, then the notes. */
-export const BillCell: React.FC<{ line: PaymentListLine; lines: readonly PaymentListLine[]; flags: LineFlags; comment?: string }> = ({ line, lines, flags, comment = '' }) => {
+export const BillCell: React.FC<{ line: PaymentListLine; lines: readonly PaymentListLine[]; comment?: string }> = ({ line, lines, comment = '' }) => {
   const party = useLineParty(lines);
   return (
     <div className="min-w-0 text-control">
-      <span className="flex min-w-0 flex-wrap items-center gap-x-2.5 gap-y-1"><span className="min-w-0 break-words font-medium">{line.title}</span><LineMarks line={line} flags={flags} /></span>
+      <span className="flex min-w-0 flex-wrap items-center gap-x-2.5 gap-y-1"><span className="min-w-0 break-words font-medium">{line.title}</span><LineMarks line={line} /></span>
       <span className="block break-words text-muted-foreground">{party(line)}</span>
-      <LineNotes line={line} lines={lines} flags={flags} />
+      <LineNotes line={line} lines={lines} />
       <LineComment comment={comment} />
     </div>
   );
 };
 
 /** The same facts on a phone card: the amount sits beside the title, the marks get their own line. */
-export const BillCardFacts: React.FC<{ line: PaymentListLine; lines: readonly PaymentListLine[]; flags: LineFlags; amount: number; comment?: string }> = ({ line, lines, flags, amount, comment = '' }) => {
+export const BillCardFacts: React.FC<{ line: PaymentListLine; lines: readonly PaymentListLine[]; amount: number; comment?: string }> = ({ line, lines, amount, comment = '' }) => {
   const age = useLineAge();
-  const marked = line.hold || flags.urgent || flags.fast;
+  const marked = line.urgent || line.hold || line.fast_track;
   return (
     <div className="grid min-w-0 gap-1.5 text-control">
       <div className="flex items-start justify-between gap-3 font-medium"><span className="min-w-0 break-words">{line.title}</span><span className="shrink-0 tabular-nums">{formatTableMoney(amount, line.currency)}</span></div>
       <span className="text-muted-foreground">{[line.payee_name, age(line)].filter(Boolean).join(' · ')}</span>
       <ProjectName line={line} muted />
-      {marked && <span className="flex flex-wrap gap-2"><LineMarks line={line} flags={flags} /></span>}
-      <LineNotes line={line} lines={lines} flags={flags} />
+      {marked && <span className="flex flex-wrap gap-2"><LineMarks line={line} /></span>}
+      <LineNotes line={line} lines={lines} />
       <LineComment comment={comment} />
     </div>
   );

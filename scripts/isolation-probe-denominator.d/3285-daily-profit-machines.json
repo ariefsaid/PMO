@@ -1,0 +1,7 @@
+{
+  "tables": [],
+  "definer_functions": [
+    "dp_live_bills(uuid,uuid[],uuid[],uuid[])",
+    "dp_machine_days(uuid,uuid[],date,date)"
+  ]
+}

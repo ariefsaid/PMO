@@ -210,6 +210,7 @@ grant execute on function public.payment_required_document_archive(uuid) to auth
 -- Who: any active member with a full account; an existing request only by its requester.
 -- Creates a draft, or updates the facts of the caller's own draft or returned request. p_fields is PaymentRequestFields: a key that is
 --   missing keeps its value, a key that is null clears it.
+-- A returned request that moves to another purchase loses its item lines.
 -- p_client_request_id makes a retry return the first draft. While the request is a draft its required documents follow the kind and the
 --   amount.
 -- Returns: {id, status, updated_at, documents: [{id, required_document_id, name, note, tax_document, sort}]}.
@@ -271,7 +272,9 @@ grant execute on function public.payment_request_detach_from_document(uuid, uuid
 -- Refuses: PR_OFF, PR_ERP_OWNED, PR_BAD_STATE, PR_INCOMPLETE (a fact is missing; details {field}), PR_MISSING_DOCUMENT (details
 --   {document}), PR_DUPLICATE_INVOICE (details {number} when the caller may read that request), PR_ABOVE_APPROVED, PR_GATE,
 --   PR_PURCHASE_UNKNOWN, PR_SUBCONTRACT_CAPTURE, PR_NEEDS_SUPPLIER, PR_REASON_REQUIRED (urgent or fast track), PR_FAST_OFF, PR_CURRENCY,
---   PR_NO_APPROVER, PR_ERP_ONE_BILL.
+--   PR_ERP_ONE_BILL. PR_NO_APPROVER (details {step}) is the answer of the call with the status 400, so the notice to the Admins stays.
+--   PR_ERP_NO_ACCOUNT (an ERP owns purchases, the request has no order and its budget category has no
+--   account; details {category}).
 create function public.payment_request_send(p_request_id uuid) returns jsonb
   language plpgsql volatile security definer set search_path = public, pg_temp as $$
 begin
@@ -288,7 +291,7 @@ grant execute on function public.payment_request_send(uuid) to authenticated;
 -- Who: the persons payment_request_may_cancel admits.
 -- Cancels a request before the Finance approval and closes its open steps. It also works while the organisation is paused, so it does not
 --   call payment_request_require_on.
--- A purchase that the request made is cancelled with it when it has no order, receipt, bill or payment and the caller may cancel it.
+-- A purchase that the request made is cancelled with it when nothing is recorded on it, no other open request is on it and the caller may cancel it.
 --   Otherwise it stays and the project approvers are told.
 -- Returns: {id, status, purchase: 'cancelled' | 'kept' | 'none'}.
 -- Refuses: PR_BAD_STATE (approved, rejected, cancelled or imported).
@@ -306,7 +309,7 @@ grant execute on function public.payment_request_cancel(uuid, text) to authentic
 -- ── payment_requests_list ──────────────────────────────────────────────────────────────────────────────────
 -- Built by: DB-1, 3235.
 -- Who: a reader of each request.
--- One page of the requests that the caller may read, newest first. p_filter is PaymentRequestListFilter. p_limit is 1 to 1000. It does not
+-- One page of the requests that the caller may read: urgent first, fast track next, then the rest, each from the oldest. p_filter is PaymentRequestListFilter. p_limit is 1 to 1000. It does not
 --   need the switch to be on.
 -- Returns: PaymentRequestListPage: {rows: [PaymentRequestListRow], counts: {all, mine, waiting_for_me, returned, done}, paused,
 --   next_cursor}.
@@ -326,8 +329,9 @@ grant execute on function public.payment_requests_list(jsonb, jsonb, integer) to
 -- Built by: DB-1, 3235 (DB-2 adds the keys of the second story).
 -- Who: a reader of the request.
 -- Everything the request page shows, in one value. It does not need the switch to be on.
--- Returns: PaymentRequestDetail: {request, steps, documents, files, events, holders, match_lines, similar_bills, order_comparison,
---   paid_amount, paused, stuck, may}. order_comparison is null when the caller may not see prices.
+-- Returns: PaymentRequestDetail: {request, steps, documents, files, events, holders, match_lines, received_items, similar_bills,
+--   order_comparison, bill_push, tax_choice, received_value_missing, paid_amount, paused, stuck, may}. order_comparison is null when the caller may not see prices.
+--   A waiting step has seen for a person who may decide it: the text that payment_request_decide takes as p_seen.
 -- Refuses: none of its own. Not a reader: P0002.
 create function public.payment_request_detail(p_request_id uuid) returns jsonb
   language plpgsql stable security definer set search_path = public, pg_temp as $$
@@ -360,11 +364,11 @@ grant execute on function public.payment_request_context(uuid, uuid, text, numer
 
 -- ── payment_request_settings_read ──────────────────────────────────────────────────────────────────────────
 -- Built by: DB-1, 3234.
--- Who: Admin.
+-- Who: Admin and Executive, the roles that open the setup page in Administration. Only an Admin saves.
 -- The settings section in one value.
 -- Returns: PaymentRequestSettings: {enabled, ready, erp_owned, erp_ready, number_prefix, number_width, next_number, number_used,
 --   skip_project_approval, documents_check_on, tax_check_on, fast_track_enabled, required_documents, step_people}.
--- Refuses: none of its own. Not Admin: 42501.
+-- Refuses: none of its own. Another role: 42501.
 create function public.payment_request_settings_read() returns jsonb
   language plpgsql stable security definer set search_path = public, pg_temp as $$
 begin

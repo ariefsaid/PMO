@@ -22,6 +22,22 @@ export function requestBadge(r: { status: PaymentRequestStatus; waiting: readonl
   return { variant: r.status === 'rejected' ? 'lost' : 'neutral', label: t(`paymentRequests:status.${r.status}`, r.status) };
 }
 
+/**
+ * The badge in the header of one request. The steps below it name the open step, so the badge says who acts. On a phone the person who
+ * decides sees no steps, so the badge names the step there. Lists keep the name of the step (`requestBadge`).
+ */
+export function pageBadge(r: Parameters<typeof requestBadge>[0] & { paused: boolean; creatingInvoice: boolean; phoneStep: WaitingStepOfRequest['step'] | undefined }, t: TFunction): RequestBadge {
+  if (r.status === 'waiting') {
+    if (r.paused) return { variant: 'warn', label: t('paymentRequests:state.paused', 'Paused') };
+    if (r.phoneStep) return r.phoneStep === 'fast_track' ? { variant: 'warn', label: t('paymentRequests:state.waitingYou', 'Waiting for you') } : stepBadge(r.phoneStep, t);
+    const step = r.waiting[0]?.step;
+    if (step === 'fast_track') return { variant: 'warn', label: t('paymentRequests:state.waitingCheck', 'Waiting for a check') };
+    if (step === 'project' || step === 'finance') return { variant: 'warn', label: t('paymentRequests:status.waiting', 'Waiting for approval') };
+  }
+  if (r.status === 'approved' && r.creatingInvoice) return { variant: 'warn', label: t('paymentRequests:state.creatingInvoice', 'Creating the invoice') };
+  return requestBadge(r, t);
+}
+
 export const LIST_GROUPS = ['for_me', 'for_others', 'returned', 'approved', 'draft', 'closed'] as const;
 export type ListGroup = (typeof LIST_GROUPS)[number];
 

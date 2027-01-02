@@ -3,7 +3,7 @@
  "components/ProcurementBoard.tsx": 4,
  "pages/AdminUsers.tsx": 1,
  "pages/Administration.tsx": 4,
- "pages/Approvals.tsx": 2,
+ "pages/Approvals.tsx": 1,
  "pages/ExecutiveDashboard.tsx": 4,
  "pages/ImprestFloats.tsx": 1,
  "pages/IncidentDetail.tsx": 1,

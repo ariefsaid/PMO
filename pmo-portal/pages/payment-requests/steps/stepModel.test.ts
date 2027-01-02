@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { currentSteps, heldStep, requestMoney, stepsOfRequest, stepsAfterResend } from './stepModel';
+import { settingsGroupForHash } from '@/src/lib/admin/settingsGroups';
+import { currentSteps, heldStep, requestMoney, STEP_SETTINGS_PATH, stepsOfRequest, stepsAfterResend } from './stepModel';
 import { detailOf, step } from './testDetail';
 
 describe('the steps of a request', () => {
@@ -21,8 +22,9 @@ describe('the steps of a request', () => {
     expect(currentSteps(steps).get('documents')?.id).toBe('c');
   });
   it('the payment waits after the approval and is done when nothing is left to pay', () => {
-    const steps = [step('finance', 'done', { decided_at: '2026-11-05T00:00:00Z', tax_amount: null }), step('tax', 'done', { tax_type: 'pph23', tax_amount: 20 })];
-    const last = (paid: number) => stepsOfRequest(detailOf({ request: { status: 'approved' }, steps, paid_amount: paid })).at(-1)?.state;
+    const steps = [step('finance', 'done', { decided_at: '2026-11-05T00:00:00Z' }), step('tax', 'done')];
+    const tax_choice = { withheld_type: 'pph23', withheld_amount: 20, at: '2026-11-04T00:00:00Z', by_id: 'u-2', by_name: 'Lina' } as const;
+    const last = (paid: number) => stepsOfRequest(detailOf({ request: { status: 'approved' }, steps, tax_choice, paid_amount: paid })).at(-1)?.state;
     expect(last(0)).toBe('waiting');
     expect(last(1089)).toBe('waiting');
     expect(last(1090)).toBe('done');
@@ -55,6 +57,13 @@ describe('what repeats after a returned request is sent again', () => {
     const rows = stepsAfterResend(detailOf({ request: { status: 'returned' }, steps }), none);
     expect(rows.map((r) => [r.step, r.repeats])).toEqual([['documents', true], ['tax', true], ['project', false]]);
   });
+  it('repeats the project approval and the tax check when the tax of the invoice changes', () => {
+    const done = [step('project', 'done'), step('documents', 'done'), step('tax', 'done'), step('finance', 'returned')];
+    for (const fields of [{ tax_amount: 9 }, { tax_treatment: 'inclusive' as const }]) {
+      const rows = stepsAfterResend(detailOf({ request: { status: 'returned' }, steps: done }), { fields, replacedDocuments: [] });
+      expect(rows.map((r) => [r.step, r.repeats])).toEqual([['project', true], ['tax', true], ['finance', true], ['documents', false]]);
+    }
+  });
   it('repeats the project approval and both checks when the amount changes', () => {
     const done = [step('project', 'done'), step('documents', 'done'), step('tax', 'done'), step('finance', 'returned')];
     const detail = detailOf({ request: { status: 'returned' }, steps: done });
@@ -70,5 +79,13 @@ describe('what repeats after a returned request is sent again', () => {
   it('leaves out a check that is off, and a fast track request repeats its one check', () => {
     expect(stepsAfterResend(detailOf({ request: { status: 'returned' }, steps: [step('project', 'done'), step('documents', 'not_used'), step('tax', 'returned')] }), none).map((r) => r.step)).toEqual(['tax', 'project']);
     expect(stepsAfterResend(detailOf({ request: { status: 'returned', handling: 'fast_track' }, steps: [step('fast_track', 'returned')] }), none).map((r) => r.step)).toEqual(['fast_track']);
+  });
+});
+
+describe('the address of the step settings', () => {
+  it('opens the payment request group of Administration, which holds the card', () => {
+    const [path, anchor] = STEP_SETTINGS_PATH.split('#');
+    expect(path).toBe('/administration/accounting');
+    expect(settingsGroupForHash('accounting', anchor)).toBe('accounting-payment-requests');
   });
 });

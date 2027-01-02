@@ -88,6 +88,8 @@
     "step_skipped": "Langkah dilewati",
     "approved": "Disetujui",
     "bill_created": "Invoice dibuat",
+    "bill_sent": "Invoice dikirim ke sistem yang terhubung",
+    "bill_sent_again": "Invoice dikirim lagi ke sistem yang terhubung",
     "bill_linked": "Invoice ditautkan dari sistem yang terhubung",
     "rejected": "Ditolak",
     "cancelled": "Dibatalkan",
@@ -98,16 +100,16 @@
     "tax_chosen": "Pajak yang dipotong dipilih",
     "direct_bill_recorded": "Invoice dicatat tanpa permintaan",
     "paid": "Dibayar",
-    "imported": "Diimpor"
+    "imported": "Diimpor",
+    "bill_sent": "Invoice dikirim ke sistem yang terhubung",
+    "bill_sent_again": "Invoice dikirim lagi ke sistem yang terhubung"
   },
   "listStatus": {
     "draft": "Draf",
     "sent": "Menunggu keputusan",
-    "decided": "Diputuskan",
     "ready": "Siap dibayar",
     "done": "Selesai",
-    "recalled": "Ditarik kembali",
-    "cancelled": "Dibatalkan"
+    "recalled": "Ditarik kembali"
   },
   "listEvent": {
     "created": "Dibuat",
@@ -121,7 +123,9 @@
     "decided": "Semua baris diputuskan",
     "line_paid": "Pembayaran dicatat",
     "done": "Selesai",
-    "cancelled": "Dibatalkan"
+    "line_dated": "Rencana tanggal baris diubah",
+    "rest_moved": "Sisa baris dipindahkan ke daftar lain",
+    "rest_marked_pay": "Sisanya ditandai Bayar"
   },
   "decision": {
     "pay": "Bayar",
@@ -170,7 +174,11 @@
     "version": "versi {{version}}",
     "view": "Lihat",
     "viewFile": "Lihat {{file}}",
-    "wrongType": "Jenis berkas {{file}} tidak dapat dilampirkan."
+    "wrongType": "Jenis berkas {{file}} tidak dapat dilampirkan.",
+    "viewVersion": "Lihat versi {{version}}",
+    "notUploaded": "Gagal diunggah",
+    "open": "Sedang dibuka",
+    "enlarge": "Perbesar"
   },
   "form": {
     "aboveText": "Minta persetujuan jumlah baru di pengadaan, lalu kirim lagi. Draf ini tersimpan.",
@@ -184,7 +192,7 @@
     "currency": "Mata uang",
     "duplicate": "Invoice {{invoice}} dari {{supplier}} sudah dicatat atau diminta.",
     "duplicateIn": "Invoice {{invoice}} dari {{supplier}} sudah ada di",
-    "fastHelp": "Satu pemeriksaan oleh Keuangan atau Eksekutif menggantikan langkah lainnya.",
+    "fastHelp": "Satu Eksekutif atau penyetuju Keuangan memeriksa permintaan ini, lalu Keuangan membayarnya.",
     "handling": "Penanganan",
     "invoice": "Invoice",
     "kind": "Jenis",
@@ -226,11 +234,19 @@
     "title": "Minta pembayaran",
     "total": "Total invoice",
     "urgentHelp": "Muncul paling atas di setiap antrean. Semua pemeriksaan tetap berjalan.",
-    "new": "Permintaan baru"
+    "new": "Permintaan baru",
+    "badAmount": "Isi jumlah dengan paling banyak 2 angka desimal",
+    "checkAgain": "Periksa lagi",
+    "newSupplierReturned": "{{name}} belum terdaftar. Pilih datanya setelah Keuangan mendaftarkannya.",
+    "save": "Simpan",
+    "savedReturned": "Perubahan tersimpan",
+    "unknownTitle": "Belum diketahui apakah permintaan sudah terkirim",
+    "unknownText": "Koneksi terputus sebelum jawaban diterima. Isian dan berkas Anda masih ada di perangkat ini.",
+    "captureLines": "Pengadaan ini memakai baris pekerjaan dan revisi."
   },
   "history": {
     "approvedDocuments": "{{name}}: dokumen lengkap",
-    "approvedFast": "{{name}} menyetujui di jalur cepat",
+    "approvedFast": "{{name}} menyetujui lewat jalur cepat",
     "approvedFinance": "{{name}} menyetujui dan membuat invoice",
     "approvedProject": "{{name}} menyetujui untuk proyek",
     "approvedTax": "{{name}}: pajak sudah diperiksa",
@@ -241,10 +257,20 @@
     "directBill": "{{name}} mencatat invoice supplier tanpa permintaan ini",
     "empty": "Belum ada kejadian.",
     "imported": "{{name}} mengimpor permintaan",
-    "newVersion": "{{file}} versi {{version}}",
+    "newVersion": "{{file}} diganti dengan versi {{version}}",
     "orderLinked": "{{name}} menautkannya ke pesanan",
     "other": "{{name}} mengubah permintaan",
     "paid": "{{name}} mencatat pembayaran",
+    "referenceSet": {
+      "request": "{{name}} mengisi referensi akuntansi permintaan: {{reference}}",
+      "bill": "{{name}} mengisi referensi akuntansi invoice: {{reference}}",
+      "payment": "{{name}} mengisi referensi akuntansi pembayaran: {{reference}}"
+    },
+    "referenceRemoved": {
+      "request": "{{name}} menghapus referensi akuntansi permintaan",
+      "bill": "{{name}} menghapus referensi akuntansi invoice",
+      "payment": "{{name}} menghapus referensi akuntansi pembayaran"
+    },
     "rejected": "{{name}} menolak",
     "replaced": "{{name}} mengganti berkas: {{file}}, versi {{version}}",
     "returned": "{{name}} mengembalikan",
@@ -255,7 +281,10 @@
     "takenOver": "{{name}} mengambil alih permintaan",
     "taxChosen": "{{name}} memilih pajak yang dipotong",
     "files_one": "{{count}} dokumen",
-    "files_other": "{{count}} dokumen"
+    "files_other": "{{count}} dokumen",
+    "viewBefore": "Lihat {{file}}, versi {{version}}",
+    "sentFast": "{{name}} mengirim lewat jalur cepat",
+    "noTax": "Tanpa pajak dipotong"
   },
   "list": {
     "clear": "Hapus semua filter",
@@ -331,8 +360,19 @@
     "untitled": "Permintaan tanpa keterangan",
     "vat": "PPN",
     "waitsFor": "{{step}}: menunggu",
-    "waitsForYou": "Menunggu Anda: {{step}}, sejak {{date}}.",
-    "wanted": "Diminta dibayar"
+    "wanted": "Diminta dibayar",
+    "holderWaits": "Menunggu {{names}}, sejak {{date}}",
+    "steps": "Langkah",
+    "ownTextOthers": "{{name}} atau pemeriksa lain yang memeriksanya.",
+    "waitsForLead": "Menunggu",
+    "you": "Anda",
+    "orOthers": " atau {{names}}",
+    "forStep": " untuk {{step}}",
+    "cannotPay": "Setelah menyetujui, Anda tidak dapat mencatat pembayarannya.",
+    "alsoLines": "Pemeriksaan dokumen mati, jadi Anda juga memasukkan baris invoice.",
+    "filledIn": "Diisi pemohon",
+    "erpTitle": "Invoice sedang dibuat di ERP",
+    "erpText": "Invoice terhubung sendiri ke permintaan ini setelah jadi. Pembayaran menunggu invoice itu."
   },
   "paused": {
     "text": "Invoice supplier organisasi ini dimiliki sistem yang terhubung. Anda dapat membaca permintaan. Keuangan dapat membatalkan yang masih berjalan.",
@@ -344,6 +384,10 @@
   },
   "state": {
     "checked": "Diperiksa Keuangan",
-    "waitingPayment": "Menunggu pembayaran"
+    "waitingPayment": "Menunggu pembayaran",
+    "waitingCheck": "Menunggu pemeriksaan",
+    "waitingYou": "Menunggu Anda",
+    "creatingInvoice": "Membuat invoice",
+    "paused": "Dijeda"
   }
 }

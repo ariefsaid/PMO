@@ -30,6 +30,8 @@ const PI_HEADER = { name: ERP_PI, docstatus: 1, grand_total: 300000, total_taxes
 
 interface World {
   facts?: { status: number; body: unknown };
+  /** The purchase was made by the request: one line with its description, which is no ERP item. */
+  ownPurchase?: boolean;
   /** ERPNext refuses the next insert. */
   refuseInsert?: boolean;
   /** The link function fails once. */
@@ -38,8 +40,16 @@ interface World {
   invoices: Map<string, Record<string, unknown>>;
   /** What linked_step_state answers. */
   step: string;
+  /** What payment_request_erp_bill_refusal answers: null lets the bill go on. */
+  billRefusal?: string | null;
+  /** The outbox refuses the next insert. */
+  refuseStore?: boolean;
+  /** The history refuses each write. */
+  historyFails?: boolean;
+  /** Each write in its order: 'stored', 'history' or 'erp'. */
+  order: string[];
 }
-const newWorld = (over: Partial<World> = {}): World => ({ outbox: new Map(), invoices: new Map(), step: 'new_step', ...over });
+const newWorld = (over: Partial<World> = {}): World => ({ outbox: new Map(), invoices: new Map(), step: 'new_step', order: [], ...over });
 const keyOf = (call: FetchCall) => `${call.url.searchParams.get('pmo_record_id')?.slice(3)}|${call.url.searchParams.get('idempotency_key')?.slice(3)}`;
 
 function routes(unexpected: FetchCall[], w: World): MockRoute[] {
@@ -54,11 +64,17 @@ function routes(unexpected: FetchCall[], w: World): MockRoute[] {
       w.linkFails = false;
       return jsonResponse({ code: '57014', message: 'canceling statement' }, { status: 500 });
     }),
-    { label: 'history', method: 'POST', pathname: '/rest/v1/payment_request_events', response: () => new Response(null, { status: 201 }) },
+    supabaseRpc('payment_request_erp_bill_refusal', () => jsonResponse(w.billRefusal ?? null)),
+    { label: 'history', method: 'POST', pathname: '/rest/v1/payment_request_events', response: () => {
+      w.order.push('history');
+      return w.historyFails ? jsonResponse({ code: '57014', message: 'canceling statement' }, { status: 500 }) : new Response(null, { status: 201 });
+    } },
     supabaseRpc('linked_step_state', () => jsonResponse(w.step)),
     { label: 'outbox read', method: 'GET', pathname: '/rest/v1/external_command_outbox',
       response: (call) => one(call.url.searchParams.has('id') ? current() : w.outbox.get(keyOf(call))) },
     supabaseRpc('insert_procurement_outbox_pending', (call) => {
+      if (w.refuseStore) return jsonResponse({ code: 'P0001', message: 'the purchase changed' }, { status: 400 });
+      w.order.push('stored');
       const a = call.bodyJson as Record<string, unknown>;
       const row = outboxRow({ org_id: a.p_org, domain: 'procurement', pmo_record_id: a.p_record_id, idempotency_key: a.p_key, external_tier: a.p_tier, operation: a.p_operation,
         payload: a.p_payload, payload_digest: a.p_digest, actor_user_id: a.p_actor });
@@ -66,6 +82,8 @@ function routes(unexpected: FetchCall[], w: World): MockRoute[] {
       return one(row);
     }),
     { label: 'outbox insert', method: 'POST', pathname: '/rest/v1/external_command_outbox', response: (call) => {
+      if (w.refuseStore) return jsonResponse({ code: 'P0001', message: 'the purchase changed' }, { status: 400 });
+      w.order.push('stored');
       const row = outboxRow(call.bodyJson as Record<string, unknown>);
       w.outbox.set(`${row.pmo_record_id}|${row.idempotency_key}`, row);
       return one(row);
@@ -91,11 +109,12 @@ function routes(unexpected: FetchCall[], w: World): MockRoute[] {
       { name: 'DEMO-ITEM', disabled: 0, is_sales_item: 0, is_purchase_item: 1 }, { name: 'FREIGHT', disabled: 0, is_sales_item: 0, is_purchase_item: 1 }] }) },
     { label: 'ERP tax templates (none)', host: ERP_HOST, pathname: '/api/resource/Purchase%20Taxes%20and%20Charges%20Template', response: () => jsonResponse({ data: [] }) },
     // The purchase has two lines worth 1,050,000. The request bills 300,000 of it.
-    { label: 'purchase lines', method: 'GET', pathname: '/rest/v1/procurement_items', response: () => jsonResponse([
+    { label: 'purchase lines', method: 'GET', pathname: '/rest/v1/procurement_items', response: () => jsonResponse(w.ownPurchase ? [{ id: 'i1', name: 'First half', quantity: 1, rate: 300000 }] : [
       { id: 'i1', name: 'DEMO-ITEM', item_code: 'DEMO-ITEM', erp_item_code: 'DEMO-ITEM', quantity: 1, rate: 1000000, unit: 'Unit' },
       { id: 'i2', name: 'FREIGHT', item_code: 'FREIGHT', erp_item_code: 'FREIGHT', quantity: 1, rate: 50000, unit: 'Unit' }]) },
     { label: 'ERP bill list / create', host: ERP_HOST, pathname: '/api/resource/Purchase%20Invoice', response: (call) => {
       if (call.method !== 'POST') return jsonResponse({ data: [] });
+      w.order.push('erp');
       if (w.refuseInsert) { w.refuseInsert = false; return jsonResponse({ exc_type: 'ValidationError', message: 'closed period' }, { status: 417 }); }
       return jsonResponse({ data: { ...(call.bodyJson as Record<string, unknown>), ...PI_HEADER, docstatus: 0 } });
     } },
@@ -106,12 +125,12 @@ function routes(unexpected: FetchCall[], w: World): MockRoute[] {
 }
 
 const BILL = { id: REQUEST, erp_doc_kind: 'purchase-invoice', paymentRequestId: REQUEST, procurementId: PROC_ID, amount: 300000 };
-async function press(w: World, record: Record<string, unknown> = BILL, key = REQUEST) {
+async function press(w: World, record: Record<string, unknown> = BILL, key = REQUEST, operation = 'create') {
   const unexpected: FetchCall[] = [];
   return await withFetchMock(routes(unexpected, w), async ({ calls }) => {
     const res = await servedHandler!(new Request('http://edge.test/adapter-dispatch', {
       method: 'POST', headers: { authorization: `Bearer ${await auth.mintJwt({ sub: USER_ID })}`, 'content-type': 'application/json' },
-      body: JSON.stringify({ domain: 'procurement', operation: 'create', idempotencyKey: key, record }),
+      body: JSON.stringify({ domain: 'procurement', operation, idempotencyKey: key, record }),
     }));
     const body = await res.text();
     const posts = (path: string) => calls.filter((c) => c.method === 'POST' && c.url.pathname === path).map((c) => c.bodyJson as Record<string, unknown>);
@@ -119,6 +138,7 @@ async function press(w: World, record: Record<string, unknown> = BILL, key = REQ
       status: res.status, body, unexpected: unexpected.map((c) => `${c.method} ${c.url.pathname}${c.url.search}`),
       bills: posts('/api/resource/Purchase%20Invoice'), stored: [...posts('/rest/v1/external_command_outbox'), ...posts('/rest/v1/rpc/insert_procurement_outbox_pending')], links: posts('/rest/v1/rpc/payment_request_link_erp_bill'),
       history: posts('/rest/v1/payment_request_events'), steps: posts('/rest/v1/rpc/linked_step_state'),
+      asked: posts('/rest/v1/rpc/payment_request_erp_bill_refusal'), erpCalls: calls.filter((c) => c.url.host === ERP_HOST).length,
     };
   });
 }
@@ -135,6 +155,15 @@ describe('the ERP bill of a payment request through the served adapter-dispatch'
     assertEquals(r.links, [{ p_request_id: REQUEST, p_invoice_id: REQUEST }]);
     assertEquals(r.history, [{ org_id: ORG_ID, request_id: REQUEST, kind: 'bill_sent', actor_id: USER_ID, data: {} }]);
     assertEquals(w.invoices.size, 1);
+  });
+
+  it('a request without an order goes to the ERP as one line on the account of the database, without an item', async () => {
+    const w = newWorld({ ownPurchase: true, facts: { status: 200, body: { ...FACTS, expense_account: 'Materials - SC' } } });
+    const r = await press(w, { ...BILL, expenseAccount: 'Chosen by the caller', items: [{ item_code: 'DEMO-ITEM', qty: 9, rate: 9 }] });
+    assertEquals([r.unexpected, r.status], [[], 200], r.body);
+    const [line, ...more] = r.bills[0].items as Array<Record<string, unknown>>;
+    assertEquals([line.item_code, line.item_name, line.qty, line.rate, line.expense_account, more], [undefined, 'First half', 1, 300000, 'Materials - SC', []]);
+    assertEquals(r.links, [{ p_request_id: REQUEST, p_invoice_id: REQUEST }]);
   });
 
   it('a failed command is sent again with the same key and the same amounts, and leaves one bill', async () => {
@@ -193,10 +222,70 @@ describe('the ERP bill of a payment request through the served adapter-dispatch'
     });
   }
 
-  it('a direct bill asks nothing about payment requests', async () => {
-    const r = await press(newWorld(), { id: OTHER, erp_doc_kind: 'purchase-invoice', procurementId: PROC_ID, items: [{ item_code: 'DEMO-ITEM', qty: 1, rate: 1000000 }] }, OTHER);
+  // ── the rule for each bill command ──
+  const DIRECT = { id: OTHER, erp_doc_kind: 'purchase-invoice', procurementId: PROC_ID, items: [{ item_code: 'DEMO-ITEM', qty: 1, rate: 1000000 }] };
+  const LINKED = 'PR_BILL_LINKED: a payment request made this bill';
+  const ONE = 'PR_ERP_ONE_BILL: the purchase takes one bill in the connected system';
+
+  it('a direct bill that the database lets through goes on as it was sent', async () => {
+    const r = await press(newWorld(), DIRECT, OTHER);
     assertEquals(r.status, 200, r.body);
+    assertEquals(r.asked, [{ p_org_id: ORG_ID, p_creates: true, p_record_id: OTHER, p_key: OTHER, p_procurement_id: PROC_ID, p_payment_request_id: null }]);
     assertEquals([r.links.length, r.history.length, r.steps.length], [0, 0, 1]);
     assertEquals((r.bills[0].items as unknown[]), [{ item_code: 'DEMO-ITEM', qty: 1, rate: 1000000 }]);
+  });
+
+  for (const [what, operation, record, key, refusal] of [
+    ['a direct bill on a purchase with a request', 'create', DIRECT, OTHER, ONE],
+    ['a direct bill with the key of a request', 'create', DIRECT, REQUEST, LINKED],
+    ['a new create of the bill of a request', 'create', { ...DIRECT, id: REQUEST }, OTHER, LINKED],
+    ['an update of the bill of a request', 'update', { ...DIRECT, id: REQUEST, externalRecordId: ERP_PI }, OTHER, LINKED],
+    ['an amend of the bill of a request', 'transition', { ...DIRECT, id: REQUEST, externalRecordId: ERP_PI, verb: 'amend' }, OTHER, LINKED],
+  ] as const) {
+    it(`is refused before a command is stored: ${what}`, async () => {
+      const r = await press(newWorld({ billRefusal: refusal, step: 'already_in_erp' }), record, key, operation);
+      assertEquals(r.status, 422, r.body);
+      assertEquals(JSON.parse(r.body), { error: 'commit-rejected', message: refusal });
+      assertEquals([r.stored.length, r.erpCalls, r.history.length], [0, 0, 0]);
+      assertEquals([r.asked[0].p_record_id, r.asked[0].p_key, r.asked[0].p_creates], [record.id, key, operation === 'create']);
+    });
+  }
+
+  it('the bill of a request can be cancelled under the rules of every bill', async () => {
+    const r = await press(newWorld({ billRefusal: LINKED }), { id: REQUEST, erp_doc_kind: 'purchase-invoice', procurementId: PROC_ID, externalRecordId: ERP_PI, verb: 'cancel' }, OTHER, 'transition');
+    assertEquals(r.asked, []);
+    assert(!r.body.includes('PR_BILL_LINKED'), r.body);
+  });
+
+  it('a queued request bill asks the rule again when it is pressed again, and a bill that is in the ERP does not', async () => {
+    const w = newWorld({ refuseInsert: true });
+    const first = await press(w);
+    assertEquals(first.asked.map((a) => [a.p_creates, a.p_payment_request_id]), [[true, REQUEST]]);
+    w.billRefusal = 'PR_ERP_OWNED: a connected system owns purchases in this organisation';
+    const refused = await press(w);
+    assertEquals([refused.status, refused.erpCalls, refused.history.length], [422, 0, 0], refused.body);
+    w.billRefusal = null;
+    w.linkFails = true;
+    await press(w);
+    w.billRefusal = ONE;
+    const linked = await press(w);
+    assertEquals([linked.status, linked.asked.length, linked.links.length], [200, 0, 1], linked.body);
+  });
+
+  // ── the history of a press ──
+  it('the history records a bill after its command is stored and before the ERP gets it', async () => {
+    const w = newWorld();
+    await press(w);
+    assertEquals(w.order, ['stored', 'history', 'erp']);
+  });
+  it('a command that the outbox refuses leaves no event', async () => {
+    const r = await press(newWorld({ refuseStore: true }));
+    assert(r.status >= 400, r.body);
+    assertEquals([r.history.length, r.bills.length], [0, 0]);
+  });
+  it('a press that the history cannot record reaches no ERP', async () => {
+    const r = await press(newWorld({ historyFails: true }));
+    assertEquals([r.status, r.bills.length], [422, 0], r.body);
+    assert(r.body.includes('payment-request-check-failed'), r.body);
   });
 });

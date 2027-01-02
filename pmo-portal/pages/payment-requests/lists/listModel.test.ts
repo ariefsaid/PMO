@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { line } from './paymentLists.testkit';
-import { decisionCalls, dropPosition, groupLines, heldSibling, sumLines } from './listModel';
+import { decisionCalls, dropPosition, groupLines, heldSibling, lineStanding, movedToList, sumLines } from './listModel';
 
 describe('payment list sums', () => {
   it('never adds two currencies, and puts the currency with the most lines first', () => {
@@ -36,6 +36,28 @@ describe('the calls of one decision', () => {
 
   it('sends a change of a line that the database already holds', () => {
     expect(decisionCalls(lines, { l4: { decision: 'pay', comment: '' } }).single).toEqual([{ lineId: 'l4', decision: 'pay', comment: null }]);
+  });
+
+  it('sends the changes of decided lines before the lines without a decision, because the last open line closes the list', () => {
+    const calls = decisionCalls(lines, { l1: { decision: 'not_now' }, l2: { decision: 'not_now' }, l3: { decision: 'not_now' }, l4: { decision: 'pay', comment: '' } });
+    expect(calls.single.map((call) => call.lineId)).toEqual(['l4', 'l1', 'l2', 'l3']);
+    expect(calls.rest).toBe(false);
+  });
+});
+
+describe('how a Pay line stands', () => {
+  const pay = { decision: 'pay' } as const;
+  it('is paid only with the day of its last payment', () => {
+    expect(lineStanding(line(1, { ...pay, active: false, open_amount: 0, paid_amount: 1000, paid_at: '2026-11-12T03:00:00Z' }))).toBe('paid');
+    expect(lineStanding(line(1, { ...pay, active: false, open_amount: 0, paid_amount: 600 }))).toBe('ended');
+    expect(lineStanding(line(1, { ...pay, open_amount: 400, paid_amount: 600 }))).toBe('open');
+  });
+
+  it('finds the list that took the rest of a line, the last one when it moved again', () => {
+    const event = (line_id: string, at: string, data: object) => ({ id: at, kind: 'line_removed', line_id, at, data }) as never;
+    const events = [event('l1', '2026-11-13', { moved_to: 'b' }), event('l1', '2026-11-12', { moved_to: 'a' }), event('l2', '2026-11-14', { moved_to: 'c' }), event('l3', '2026-11-14', {})];
+    expect(movedToList('l1', events)).toBe('b');
+    expect(movedToList('l3', events)).toBeNull();
   });
 });
 

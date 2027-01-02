@@ -156,6 +156,7 @@ const WorkOrderPlanVsActual: React.FC<Props> = ({ projectId }) => {
     unassigned: t('reason.unassigned', 'Not assigned to a work order'),
     'split-when-custom': t('reason.splitWhenCustom', 'Split only when a custom split is set'),
     'outside-basis': t('reason.outsideBasis', 'Not part of project actuals'),
+    'counted-with-purchase': t('reason.countedWithPurchase', 'Counted with its purchase'),
     'unresolved-direct': t('reason.unresolvedDirect', 'Work-order cost cannot be determined'),
     'other-revenue': t('reason.otherRevenue', 'Other billed work'),
     'hours-only': t('reason.hoursOnly', 'Crew hours, cost in the labour total'),

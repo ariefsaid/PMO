@@ -56,10 +56,12 @@ describe('labour in project cost: data access (REQ-13, REQ-16, REQ-17)', () => {
   });
 
   it('reads the records to check', async () => {
-    answer({ count: 1, total: '38500000.00', rows: [{ kind: 'purchase', id: 'b1', project_id: 'p1', project_name: 'North Works', title: 'Formwork', party: null, paid_on: '2026-10-24', amount: '38500000.00' }] });
+    answer({ count: 2, total: '38500000.00', rows: [{ kind: 'purchase', id: 'b1', project_id: 'p1', project_name: 'North Works', title: 'Formwork', party: null, paid_on: '2026-10-24', amount: '38500000.00', counted_with_purchase: false },
+      { kind: 'claim', id: 'c1', project_id: 'p1', project_name: 'North Works', title: 'Formwork in cash', party: null, paid_on: null, amount: '0.00', counted_with_purchase: true }] });
     await expect(getLabourCountDoubleCheck('2026-10-01')).resolves.toEqual({
-      count: 1, total: '38500000.00',
-      rows: [{ kind: 'purchase', id: 'b1', projectName: 'North Works', title: 'Formwork', party: null, paidOn: '2026-10-24', amount: '38500000.00' }],
+      count: 2, total: '38500000.00',
+      rows: [{ kind: 'purchase', id: 'b1', projectName: 'North Works', title: 'Formwork', party: null, paidOn: '2026-10-24', amount: '38500000.00', countedWithPurchase: false },
+        { kind: 'claim', id: 'c1', projectName: 'North Works', title: 'Formwork in cash', party: null, paidOn: null, amount: '0.00', countedWithPurchase: true }],
     });
     expect(h.rpc).toHaveBeenCalledWith('labour_count_double_check', { p_from: '2026-10-01' });
   });

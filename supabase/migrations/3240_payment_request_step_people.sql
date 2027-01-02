@@ -4,7 +4,7 @@
 -- An Operational Manager reads no overhead of another person, so that job role holds no step of a request without a project.
 -- Names that no longer pass payment_request_person_may_hold are left out, and they do not bring the default back: the step then has no holder and the
 -- Admins are told.
--- New internal parts, no client role may call them: payment_request_step_team, payment_request_step_holders, payment_request_person_may_decide, payment_request_actor_reads,
+-- New internal parts, no client role may call them: payment_request_step_team, payment_request_step_holders, payment_request_decider, payment_request_actor_reads,
 -- payment_request_notify, payment_request_notify_stuck, payment_request_refresh_readers, payment_request_open_step, payment_request_recompute_holders.
 -- Test: supabase/tests/3240_payment_request_step_people.test.sql. Rollback: rollback/3240_payment_request_step_people_down.sql.
 -- drops: payment_request_step_people_save(text,uuid[],uuid[]) | "raise exception 'PR_NOT_BUILT: this function is not built yet' using errcode = '0A000';" | the stub body
@@ -25,9 +25,9 @@ revoke all on function public.payment_request_step_team(uuid, text) from public,
 
 create function public.payment_request_step_holders(p_request_id uuid, p_step text) returns uuid[]
   language plpgsql stable security definer set search_path = public, pg_temp as $$
-declare r public.payment_requests; v uuid[];
+declare r record; v uuid[];
 begin
-  select * into r from public.payment_requests where id = p_request_id;
+  select x.org_id, x.requester_id, x.project_id into r from public.payment_requests x where id = p_request_id;
   v := case p_step
     when 'project' then public.payment_request_project_holders(p_request_id)
     when 'fast_track' then public.payment_request_step_team(r.org_id, 'finance')
@@ -39,15 +39,15 @@ begin
 end $$;
 revoke all on function public.payment_request_step_holders(uuid, text) from public, anon, authenticated, service_role;
 
--- Whether this person may still decide a step of this kind, asked at the moment of the decision. It does not say that they hold the step.
-create function public.payment_request_person_may_decide(p_step text, p_user uuid) returns boolean
+-- As what the signed-in person decides this step now: holder, break_glass for an Admin on the project step, or null. holder_ids of the step is the list
+-- for the notices and for reading. It gives no right to decide.
+create function public.payment_request_decider(p_request_id uuid, p_step text) returns text
   language sql stable security definer set search_path = public, pg_temp as $$
-  select public.payment_request_person_may_hold(p_user)
-     and (p_step <> 'fast_track' or exists (
-       select 1 from public.profiles p where p.id = p_user
-          and (p.role = 'Executive' or p.id = any (public.payment_request_step_team(p.org_id, 'finance')))))                                -- mut:pr_fast_eligible
+  select case when (select auth.uid()) = any (public.payment_request_step_holders(p_request_id, p_step)) then 'holder'                       -- mut:pr_holder_now
+              when p_step = 'project' and (select public.auth_role()) = 'Admin' and public.payment_request_person_may_hold((select auth.uid()))    -- mut:pr_break_glass
+                   and (select r.org_id from public.payment_requests r where r.id = p_request_id) = (select public.auth_org_id()) then 'break_glass' end
 $$;
-revoke all on function public.payment_request_person_may_decide(text, uuid) from public, anon, authenticated, service_role;
+revoke all on function public.payment_request_decider(uuid, text) from public, anon, authenticated, service_role;
 
 -- ── who reads a request ────────────────────────────────────────────────────────────────────────────
 -- Whether the signed-in person reads this request: the rule of payment_request_readable (3232).

@@ -5,6 +5,7 @@
 --   mut:pr_files_reader .................. 'a person who reads the purchase but not the request sees no file'
 --   mut:pr_files_prices .................. 'a reader who may not see prices gets no file'
 --   mut:pr_files_replaced ................ 'a replaced file is left out'
+--   mut:pr_files_in_use .................. 'a file that serves two documents stays while one of them uses it'
 begin;
 create extension if not exists pgtap;
 select no_plan();
@@ -26,5 +27,11 @@ delete from payment_request_readers where user_id = pg_temp.i('pm') and reason i
 select is(pg_temp.files('pm', 'p1'), 'r1/f2 r1/f3', 'the manager of the project reads the files');
 insert into order_receiving_settings (org_id, enabled) values (pg_temp.i('org'), true);
 select is(pg_temp.files('pm', 'p1'), 'ok', 'a reader who may not see prices gets no file');
+-- f2 serves both documents. f4 takes its place in one of them.
+insert into payment_request_document_files (org_id, document_id, file_id) values (pg_temp.i('org'), pg_temp.i('r1-d1'), pg_temp.i('r1-f2'));
+select pg_temp.file('r1', 'd2', 'f4');
+select is(pg_temp.files('f1', 'p1'), 'r1/f2 r1/f3 r1/f4', 'a file that serves two documents stays while one of them uses it');
+update payment_request_document_files set unlinked_at = clock_timestamp() where file_id = pg_temp.i('r1-f2') and unlinked_at is null;
+select is(pg_temp.files('f1', 'p1'), 'r1/f3 r1/f4', 'and is left out when none does');
 select * from finish();
 rollback;

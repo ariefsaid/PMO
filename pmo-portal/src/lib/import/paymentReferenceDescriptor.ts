@@ -1,17 +1,14 @@
 import type { TFunction } from 'i18next';
 import { TEXT_LIMITS, type AccountingReferenceImportOutcome, type AccountingReferenceImportRow, type AccountingReferenceRepository } from '@/src/lib/paymentRequests/contract';
 import type { ImportDescriptor, RowOutcome, ServerRow } from './types';
-import { keyText, labelOf, makeField } from './importShared';
+import { fillOf, keyText, labelOf, makeField, orNull, PAYMENT_IMPORT_ROWS_PER_CALL } from './importShared';
 
 // second-upload: the database answers "unchanged" for a reference that is already stored, and the wizard does not send that row.
-export const PAYMENT_IMPORT_MAX_ROWS = 5000;
-/** Small enough that an interrupted save keeps most of its progress. The database takes at most 500 rows in one call. */
-const ROWS_PER_CALL = 200;
+export const PAYMENT_IMPORT_MAX_ROWS = 20000;
 /** The words of the file for the record that takes the reference. They are the same in both languages. */
 const KINDS = ['request', 'bill', 'payment'] as const;
 type Kind = (typeof KINDS)[number];
 
-const orNull = (raw: string | undefined) => (raw ?? '').trim() || null;
 /** A blank kind is a request. Null is a word that the file may not use. */
 const kindOf = (raw: string | null | undefined): Kind | null => KINDS.find((kind) => kind === (keyText(raw) || 'request')) ?? null;
 const groupOf = (number: string | null | undefined, entity: string | null | undefined) => `${keyText(number)}|${keyText(entity) || 'request'}`;
@@ -21,12 +18,12 @@ const toRow = ({ index, cells }: ServerRow): AccountingReferenceImportRow => ({
   request_number: orNull(cells.requestNumber), accounting_reference: orNull(cells.reference), entity: orNull(cells.entity),
 });
 
-/** Import of accounting references by request number. The database decides each row, at the preview and at the save. */
+/** Import of accounting references by request number, or by payment number for a part payment. The database decides each row, at the preview and at the save. */
 export function makePaymentReferenceImportDescriptor(
   calls: Pick<AccountingReferenceRepository, 'importPreview' | 'importSave'>, t?: TFunction,
 ): ImportDescriptor<AccountingReferenceImportRow> {
   const L = labelOf(t);
-  const fill = (key: string, english: string, values: Record<string, string | number>) => (t ? String(t(key, english, values)) : english);
+  const fill = fillOf(t);
   const kindWord = (kind: Kind) => ({
     request: L('paymentRequestsImport:kind.request', 'Request'),
     bill: L('paymentRequestsImport:kind.bill', 'Invoice'),
@@ -44,7 +41,9 @@ export function makePaymentReferenceImportDescriptor(
         : L('paymentRequestsImport:reference.refused.kind', 'Kind is not known. Enter request, bill or payment');
       case 'repeated_in_file': {
         const first = sent.find((other) => groupOf(other.request_number, other.entity) === groupOf(row.request_number, row.entity));
-        return fill('paymentRequestsImport:reference.refused.repeated', 'Same number and kind as row {{row}}', { row: first?.n ?? row.n });
+        // A payment can stand in the file by its request and by its own number, so the two rows need not have one number.
+        return first && first.n !== row.n ? fill('paymentRequestsImport:reference.refused.repeated', 'Same number and kind as row {{row}}', { row: first.n })
+          : L('paymentRequestsImport:reference.refused.repeatedRecord', 'Same record as another row in this file');
       }
       default: return L('paymentRequestsImport:refusedOther', 'This row cannot be saved');
     }
@@ -79,15 +78,17 @@ export function makePaymentReferenceImportDescriptor(
     entityDisplay: L('paymentRequestsImport:reference.entity', 'accounting references'),
     entityDisplayOne: L('paymentRequestsImport:reference.entityOne', 'accounting reference'),
     maxRows: PAYMENT_IMPORT_MAX_ROWS,
+    allowCsv: true,
     template: { version: 1, example: { requestNumber: 'PP-0001', reference: 'ACC-2026-0001', entity: 'request' }, lists: { entity: [...KINDS] } },
     fields: [
-      F('requestNumber', L('paymentRequestsImport:reference.field.number', 'Request number'), ['request_number', 'Request number', 'Nomor permintaan', 'No. permintaan'], true, { previewSize: 170 }),
+      F('requestNumber', L('paymentRequestsImport:reference.field.number', 'Request number'), ['request_number', 'Request number', 'Nomor permintaan', 'No. permintaan'], true,
+        { previewSize: 170, hint: L('paymentRequestsImport:reference.hint.number', 'A payment of a request with several payments: enter the payment number.') }),
       F('reference', L('paymentRequestsImport:reference.field.reference', 'Accounting reference'), ['accounting_reference', 'Accounting reference', 'Referensi akuntansi', 'Reference', 'Referensi'], true, { previewSize: 190 }),
       F('entity', L('paymentRequestsImport:reference.field.kind', 'Kind'), ['entity', 'Kind', 'Jenis', 'For', 'Untuk'], false,
         { previewSize: 120, hint: L('paymentRequestsImport:reference.hint.kind', 'request, bill or payment. Blank means request.') }),
     ],
     serverRows: {
-      batchSize: ROWS_PER_CALL,
+      batchSize: PAYMENT_IMPORT_ROWS_PER_CALL,
       groupOf: (cells) => groupOf(cells.requestNumber, cells.entity),
       check: decide(calls.importPreview),
       save: decide(calls.importSave),

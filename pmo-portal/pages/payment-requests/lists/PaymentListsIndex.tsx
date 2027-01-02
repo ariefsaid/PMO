@@ -10,7 +10,6 @@ import { ListState } from '@/src/components/blocks/ListState';
 import { StatusBadge } from '@/src/components/blocks/StatusBadge';
 import { usePermission } from '@/src/auth/usePermission';
 import { usePaymentLists } from '@/src/hooks/useProcurementRecords';
-import { useOrgSwitch } from '@/src/hooks/useOrgSwitch';
 import { formatTableMoney } from '@/src/lib/format';
 import type { PaymentListIndexRow } from '@/src/lib/paymentRequests/contract';
 import { PausedNotice } from '../PausedNotice';
@@ -24,21 +23,21 @@ export const PaymentListsIndex: React.FC = () => {
   const { t } = useTranslation('paymentLists');
   const { t: shared } = useTranslation('paymentRequests');
   const navigate = useNavigate();
-  const canCreate = usePermission()('create', 'paymentList');
-  const onOff = useOrgSwitch('paymentRequests');
-  const read = usePaymentLists(onOff.data === true);
+  // The lists stay readable while payment requests are off: the answer says that they are paused.
+  const read = usePaymentLists();
   const [creating, setCreating] = useState(false);
   const rows = read.data?.pages.flatMap((page) => page.rows) ?? [];
   const paused = read.data?.pages[0]?.paused ?? false;
-  const failed = onOff.isError || read.isError;
-  const loading = !failed && (onOff.data === undefined || read.isPending);
+  const canCreate = usePermission()('create', 'paymentList') && !paused;
+  const failed = read.isError;
+  const loading = read.isPending;
 
   const empty = !loading && !failed && rows.length === 0;
 
   const columns = useMemo<Column<PaymentListIndexRow>[]>(() => [
     {
       key: 'list', header: t('index.list'), kind: 'text', rowHeader: true,
-      cell: (row) => <div className="min-w-0 text-control"><span className="block break-words font-medium">{row.title}</span><span className="block break-words font-normal text-muted-foreground">{[t('bills', { count: row.line_count }), row.sender_name].filter(Boolean).join(' · ')}</span></div>,
+      cell: (row) => <div className="min-w-0 text-control"><span className="block break-words font-medium">{row.title}</span><span className="block break-words font-normal text-muted-foreground">{[t('bills', { count: row.line_count }), row.sender_name ?? row.created_by_name].filter(Boolean).join(' · ')}</span></div>,
     },
     {
       key: 'status', header: t('index.status'), kind: 'status', size: 190,
@@ -50,7 +49,6 @@ export const PaymentListsIndex: React.FC = () => {
     },
   ], [t, shared]);
 
-  if (onOff.data === false) return <ListPage title={t('title')}><ListState variant="empty" icon="lock" title={t('off')} sub={t('offSub')} /></ListPage>;
   return (
     <ListPage
       title={t('title')}
@@ -70,12 +68,12 @@ export const PaymentListsIndex: React.FC = () => {
           onActivate={(row) => navigate(pathOf(row.id))}
           cardLines={(row) => ({
             name: row.title, status: columns[1].cell(row), value: { content: columns[2].cell(row), label: t('index.amount') },
-            customer: { content: [t('bills', { count: row.line_count }), row.sender_name].filter(Boolean).join(' · '), label: t('index.list') },
+            customer: { content: [t('bills', { count: row.line_count }), row.sender_name ?? row.created_by_name].filter(Boolean).join(' · '), label: t('index.list') },
           })}
           state={loading ? 'loading' : failed ? 'error' : undefined}
           errorTitle={t('index.failed')}
           errorSub={t('readFailedSub')}
-          onRetry={() => void (onOff.isError ? onOff.refetch() : read.refetch())}
+          onRetry={() => void read.refetch()}
           hasMore={read.hasNextPage}
           onLoadMore={() => void read.fetchNextPage()}
           isLoadingMore={read.isFetchingNextPage}

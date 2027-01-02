@@ -62,7 +62,7 @@ export async function cleanupAll(admin: SupabaseClient, steps: [table: string, c
   if (failures.length) throw new Error(`cleanup failed: ${failures.join('; ')}`);
 }
 
-const FINANCE_ID = '00000000-0000-0000-0000-0000000000a3';
+export const FINANCE_ID = '00000000-0000-0000-0000-0000000000a3';
 /** Docker container of the local Supabase database the owner-SQL helpers run against; PMO_E2E_DB_CONTAINER retargets them at a second local stack (issue 3218). */
 export function e2eDbContainer(): string {
   return process.env.PMO_E2E_DB_CONTAINER?.trim() || 'supabase_db_pmo-portal';

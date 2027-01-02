@@ -1,17 +1,66 @@
 -- Payment requests, second story: the requests and the payment lists that wait for the caller.
 -- my_waiting_decisions is restated from 3186 with two more kinds, payment_request and payment_list. The waiting count, the Home list and the chips
--- read this one function. A fast track request comes first. Both kinds are empty while payment requests are off in the organisation.
+-- read this one function. Urgent requests come first, fast track requests next (payment_request_rank, 3235). Both kinds are empty while payment requests are off in the organisation.
 -- ONE ROW FOR ONE DECISION. A request without an order makes a purchase, and both wait for the same approver. A person who holds the waiting project step
--- or fast track step of the request sees the request only. A person who sees only the purchase keeps the purchase. payment_request_waiting_purchases
--- names those purchases, as the caller and under row security, and the count (3118), the Home list (3180) and the Approvals list (2911) leave them out.
+-- or fast track step of the request sees the request only, when that decision approves the purchase too (payment_request_approves_purchase). A person
+-- who sees only the purchase keeps the purchase. The row of the request names that purchase (purchase_id), and the count (3118), the Home list (3180),
+-- the Approvals list (2911) and the Approvals page leave it out.
+-- changes, so the function is dropped and made again with the same grants. The other kinds leave the new columns null.
 -- Test: supabase/tests/3244_payment_request_waiting_rows.test.sql. Rollback: rollback/3244_payment_request_waiting_rows_down.sql.
--- drops: my_waiting_decisions() | "order by waiting.created_at asc nulls last, waiting.kind asc, waiting.record_id asc;" | the fast track requests come first; the rest keeps its order
--- drops: my_waiting_for_you_count() | "v_total := v_total + (select count(*) from public.my_waiting_decisions());" | the same read, which now also gives the ids of the payment requests
+-- drops: my_waiting_decisions() | "order by waiting.created_at asc nulls last, waiting.kind asc, waiting.record_id asc;" | the urgent and the fast track requests come first; the rest keeps its order
+-- drops: my_waiting_decisions() | "select waiting.kind, waiting.record_id, waiting.project_id, waiting.title, waiting.created_at" | the same columns, and five more for a payment request
+-- drops: my_waiting_decisions() | ") as waiting(kind, record_id, project_id, title, created_at)" | the same five columns are named w, and payment_request_waiting_decisions adds its own rows
+-- drops: my_waiting_for_you_count() | "v_total := v_total + (select count(*) from public.my_waiting_decisions());" | the same read, which now also gives the purchases to leave out
+-- drops: my_home_needs(user_role,boolean) | "'title', r.title, 'createdAt', r.created_at))), '[]') into v_part" | the same row with the facts of a request, and the purchases to leave out
+-- drops: approvals_inbox(user_role) | "select coalesce(jsonb_agg(to_jsonb(r)), '[]') into v_part from public.my_waiting_decisions() r;" | the same read, which now also gives the purchases to leave out
 -- drops: approvals_inbox(user_role) | "into v_part, v_ids;" | the same line with the purchases to leave out
 -- drops: approvals_inbox(user_role) | "v_window date := ((now() at time zone 'UTC')::date - 90);" | the 90 days end on the day of the organisation, as check-org-today requires
 
-create or replace function public.my_waiting_decisions()
-  returns table (kind text, record_id uuid, project_id uuid, title text, created_at timestamptz)
+-- The requests and the lists that wait for the caller, with what a row shows. One set for the whole read. It is a function of its own, so a connection
+-- prepares these queries only when payment requests are on and, for the requests, only when the caller is on a waiting step.
+create function public.payment_request_waiting_decisions(p_org uuid, p_uid uuid, p_role user_role)
+  returns table (kind text, record_id uuid, project_id uuid, title text, created_at timestamptz,
+                 requester_name text, amount numeric, currency text, project_name text, purchase_id uuid, rank integer)
+  language plpgsql stable security definer set search_path = public, pg_temp as $$
+begin
+  if public.payment_request_off_reason(p_org) is not null then return; end if;                                                              -- mut:pr_wait_off
+  -- payment_list: a list that was sent to the caller
+  if p_role in ('Executive', 'Admin') then                                                                                                 -- mut:pr_wait_list
+    return query
+    select 'payment_list'::text, pl.id, null::uuid, pl.title::text, pl.sent_at, null::text, null::numeric, null::text, null::text, null::uuid, public.payment_request_rank(null, null)
+      from public.payment_lists pl
+     where pl.org_id = p_org and pl.status = 'sent' and pl.decider_id = p_uid;
+  end if;
+  if not exists (select 1 from public.payment_request_steps s where s.org_id = p_org and s.status = 'waiting' and p_uid = any (s.holder_ids)) then return; end if;
+  -- payment_request: one row for each request, also when the caller holds two of its steps. The step names its holders, and each of them must still be
+  -- one. purchase_id is the purchase that the project step or the fast track step decides together with the request.
+  return query
+  with held as materialized (
+    select s.request_id, min(s.opened_at) filter (where public.payment_request_decider(s.request_id, s.step) = 'holder') as opened_at,      -- mut:pr_wait_decide
+           bool_or(s.step in ('project', 'fast_track')) as with_purchase                                                                   -- mut:pr_one_row_step
+      from public.payment_request_steps s
+     where s.org_id = p_org and s.status = 'waiting' and p_uid = any (s.holder_ids)                                                         -- mut:pr_wait_holder
+       and s.request_id in (select r.id from public.payment_requests r where r.org_id = p_org and r.status = 'waiting')                     -- mut:pr_wait_status
+     group by s.request_id)
+  select 'payment_request'::text, q.id, q.project_id, concat_ws(' · ', q.number, q.description)::text, h.opened_at, pf.full_name,
+         case when q.id in (select public.payment_request_priced())                                                                        -- mut:pr_wait_amount
+              then q.amount + case when q.tax_treatment = 'exclusive' then coalesce(q.tax_amount, 0) else 0 end end,
+         q.currency, pj.name,
+         case when h.with_purchase and public.payment_request_approves_purchase(q.purchase_made_by_request, p.total_value, q.amount) then q.procurement_id end,   -- mut:pr_one_row_approves
+         public.payment_request_rank(q.status, q.handling)
+    from held h
+    join public.payment_requests q on q.id = h.request_id
+    left join public.profiles pf on pf.id = q.requester_id
+    left join public.projects pj on pj.id = q.project_id
+    left join public.procurements p on p.id = q.procurement_id
+   where h.opened_at is not null;
+end $$;
+revoke all on function public.payment_request_waiting_decisions(uuid, uuid, user_role) from public, anon, authenticated, service_role;
+
+drop function public.my_waiting_decisions();
+create function public.my_waiting_decisions()
+  returns table (kind text, record_id uuid, project_id uuid, title text, created_at timestamptz,
+                 requester_name text, amount numeric, currency text, project_name text, purchase_id uuid)
   language plpgsql stable security definer set search_path = public, pg_temp as $$
 declare v_org uuid := public.auth_org_id(); v_uid uuid := auth.uid(); v_role user_role := public.auth_role();
   v_persons uuid[] := (select coalesce(array_agg(pe.id), '{}'::uuid[]) from public.people pe where pe.profile_id = v_uid);   -- the caller's own person ids, read once
@@ -40,11 +89,6 @@ begin
              where w.org_id = v_org and w.status = 'Draft'
              order by (coalesce(w.order_value, 0) <= 0), (w.order_value_set_at is not null), w.order_value_set_by, w.id) g
      where public.work_order_issue_may_decide(g.id)
-  ), pr_ok as materialized (
-    -- 3244: whether the caller still may decide a step depends on the kind of step only. The rows name the caller as a holder.
-    select k.step from unnest(array['project', 'documents', 'tax', 'finance', 'fast_track']) as k(step)
-     where public.payment_request_off_reason(v_org) is null                                                                                -- mut:pr_wait_off
-       and public.payment_request_person_may_decide(k.step, v_uid)                                                                         -- mut:pr_wait_decide
   ), dl_ok as materialized (
     select g.requester
       from (select distinct on (pr.requested_by_id) pr.requested_by_id as requester, pr.id
@@ -53,8 +97,10 @@ begin
              order by pr.requested_by_id, pr.id) g
      where public.delivery_record_may_decide(g.id)
   )
-  select waiting.kind, waiting.record_id, waiting.project_id, waiting.title, waiting.created_at
+  select waiting.kind, waiting.record_id, waiting.project_id, waiting.title, waiting.created_at,
+         waiting.requester_name, waiting.amount, waiting.currency, waiting.project_name, waiting.purchase_id
     from (
+  select w.*, null::text, null::numeric, null::text, null::text, null::uuid, public.payment_request_rank(null, null) from (
   -- daily_report
   select 'daily_report'::text, d.id, d.project_id,
          (coalesce(w.wo_number || ' · ', '') || w.title || ' · ' || to_char(d.work_date, 'YYYY-MM-DD'))::text,
@@ -162,37 +208,15 @@ begin
     join public.work_orders w on w.id = q.work_order_id
     join public.people pe on pe.id = q.worker_id
    where q.org_id = v_org and q.status = 'pending' and public.phone_check_in_may_decide(q.id)
+    ) as w(kind, record_id, project_id, title, created_at)
   union all
-  -- payment_request: one row for each request, also when the caller holds two of its steps
-  select 'payment_request'::text, q.id, q.project_id, concat_ws(' · ', q.number, q.description)::text, min(ps.opened_at)
-    from public.payment_request_steps ps
-    join pr_ok on pr_ok.step = ps.step
-    join public.payment_requests q on q.id = ps.request_id and q.status = 'waiting'                                                         -- mut:pr_wait_status
-   where ps.org_id = v_org and ps.status = 'waiting' and v_uid = any (ps.holder_ids) and q.requester_id is distinct from v_uid              -- mut:pr_wait_holder
-   group by q.id, q.project_id, q.number, q.description
-  union all
-  -- payment_list: a list that was sent to the caller
-  select 'payment_list'::text, pl.id, null::uuid, pl.title::text, pl.sent_at
-    from public.payment_lists pl
-   where pl.org_id = v_org and pl.status = 'sent' and pl.decider_id = v_uid and v_role in ('Executive', 'Admin')                            -- mut:pr_wait_list
-     and public.payment_request_off_reason(v_org) is null
-    ) as waiting(kind, record_id, project_id, title, created_at)
-   order by (waiting.kind = 'payment_request' and exists (select 1 from public.payment_requests f where f.id = waiting.record_id and f.handling = 'fast_track')) desc,  -- mut:pr_wait_fast
-            waiting.created_at asc nulls last, waiting.kind asc, waiting.record_id asc;
+  select q.* from public.payment_request_waiting_decisions(v_org, v_uid, v_role) q
+    ) as waiting(kind, record_id, project_id, title, created_at, requester_name, amount, currency, project_name, purchase_id, rank)
+   order by waiting.rank, waiting.created_at asc nulls last, waiting.kind asc, waiting.record_id asc;                                          -- mut:pr_wait_rank
 end; $$;
 
--- ── one row for one decision ───────────────────────────────────────────────────────────────────────
--- p_request_ids are the payment requests that my_waiting_decisions() gives the caller. Returns the purchases of those whose project step or fast track
--- step waits for the caller.
-create function public.payment_request_waiting_purchases(p_request_ids uuid[]) returns uuid[]
-  language sql stable security invoker set search_path = public, pg_temp as $$
-  select coalesce(array_agg(distinct q.procurement_id), '{}') from public.payment_requests q
-    join public.payment_request_steps s on s.request_id = q.id
-   where q.id = any (p_request_ids) and q.procurement_id is not null and s.status = 'waiting' and s.step in ('project', 'fast_track')         -- mut:pr_one_row_step
-     and (select auth.uid()) = any (s.holder_ids)
-$$;
-revoke all on function public.payment_request_waiting_purchases(uuid[]) from public, anon, service_role;
-grant execute on function public.payment_request_waiting_purchases(uuid[]) to authenticated;
+revoke all on function public.my_waiting_decisions() from public, anon;
+grant execute on function public.my_waiting_decisions() to authenticated, service_role;
 
 CREATE OR REPLACE FUNCTION public.my_waiting_for_you_count()
  RETURNS integer
@@ -207,7 +231,6 @@ declare
   v_rev_tier text;
   v_total integer := 0;
   v_decisions integer;
-  v_requests uuid[];      -- 3244: the payment requests that wait for the viewer
   v_asked uuid[];         -- 3244: the purchases that the viewer decides through such a request
 begin
   -- A light account or an inactive member sees no waiting list (1209, 2765): the reads behind the
@@ -226,9 +249,8 @@ begin
   -- the eleven database-listed kinds (daily_report, work_order_issue, delivery_record,
   -- transfer_receipt, quantity_change, certificate, equipment_plan, check_in, stock_writeoff,
   -- attendance_decision, order_receiving)
-  select count(*), array_agg(d.record_id) filter (where d.kind = 'payment_request') into v_decisions, v_requests from public.my_waiting_decisions() d;
+  select count(*), coalesce(array_agg(d.purchase_id) filter (where d.purchase_id is not null), '{}') into v_decisions, v_asked from public.my_waiting_decisions() d;
   v_total := v_total + v_decisions;
-  v_asked := public.payment_request_waiting_purchases(v_requests);
 
   -- client acceptance (BAST): Admin/Finance on a Draft acceptance of an Issued work order; the
   -- preparer waits unless they are the sole active member — the RPC's own rule, counted not restated
@@ -433,10 +455,11 @@ begin
     select coalesce(jsonb_agg(jsonb_build_object('key', r.kind || ':' || r.record_id,
       'kind', r.kind, 'createdAt', r.created_at, 'row', jsonb_build_object(
       'kind', r.kind, 'recordId', r.record_id, 'projectId', r.project_id,
-      'title', r.title, 'createdAt', r.created_at))), '[]') into v_part
+      'title', r.title, 'createdAt', r.created_at) || case when r.kind = 'payment_request' then jsonb_build_object('requesterName', r.requester_name,
+      'amount', r.amount, 'currency', r.currency, 'projectName', r.project_name, 'purchaseId', r.purchase_id) else '{}' end)), '[]'),
+      coalesce(array_agg(r.purchase_id) filter (where r.purchase_id is not null), '{}') into v_part, v_asked
     from public.my_waiting_decisions() r;
     v_entries := v_entries || v_part;
-    v_asked := public.payment_request_waiting_purchases(array(select (e -> 'row' ->> 'recordId')::uuid from jsonb_array_elements(v_part) e where e ->> 'kind' = 'payment_request'));
   exception when others then v_failed := v_failed || '"database"'::jsonb; end;
 
   begin
@@ -904,9 +927,8 @@ begin
 
   -- ── kinds that are already database functions: their rows, untouched ───────────────────────
   begin
-    select coalesce(jsonb_agg(to_jsonb(r)), '[]') into v_part from public.my_waiting_decisions() r;
+    select coalesce(jsonb_agg(to_jsonb(r)), '[]'), coalesce(array_agg(r.purchase_id) filter (where r.purchase_id is not null), '{}') into v_part, v_asked from public.my_waiting_decisions() r;
     v_out := v_out || jsonb_build_object('decisions', v_part);
-    v_asked := public.payment_request_waiting_purchases(array(select (e ->> 'record_id')::uuid from jsonb_array_elements(v_part) e where e ->> 'kind' = 'payment_request'));
   exception when others then v_failed := v_failed || '"decisions"'::jsonb; end;
 
   begin

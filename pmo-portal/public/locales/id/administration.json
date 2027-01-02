@@ -1,4 +1,18 @@
 {
+  "settingItem": {
+    "dailyProfitGroups": {
+      "name": "Kelompok biaya laba harian",
+      "summary": "Memberi nama setiap kelompok biaya dan menandainya sebagai tetap atau variabel."
+    },
+    "fuelPrice": {
+      "name": "Harga BBM",
+      "summary": "Memilih cara menghitung biaya BBM dan menetapkan harga per liter."
+    },
+    "workingCalendar": {
+      "name": "Kalender hari kerja",
+      "summary": "Menetapkan hari kerja dalam seminggu, tanggal libur, dan jumlah jam dalam satu hari kerja."
+    }
+  },
   "urlInvalid": "Masukkan alamat web lengkap, misalnya https://example.com.",
   "purchaseDraftHeld": "Perubahan yang belum disimpan disimpan sementara hingga pengaturan ini tersedia lagi atau Anda mengatur ulang.",
   "printSettingsConflict": "Pengaturan cetak pesanan pembelian berubah. Atur ulang untuk meninjau nilai terbaru.",
@@ -1323,6 +1337,10 @@
     "daysHelp": "Sampai 5 nilai, misalnya 30, 14, 7.",
     "daysSave": "Simpan hari peringatan",
     "medicalNotice": "Peringatan kedaluwarsa diterima tim SDM dan atasan langsung. Pekerja diberi tahu setelah izin disetujui."
+  },
+  "fuelPrice": {
+    "title": "Harga BBM",
+    "denied": "Harga BBM terbuka untuk Admin dan Keuangan."
   },
   "labourCost": {
     "title": "Biaya tenaga kerja",
