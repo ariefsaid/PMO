@@ -28,6 +28,7 @@
 -- drops: daily_profit_day(jsonb) | "declare v_org uuid; v_date date;" | the empty answer is replaced by the figures
 -- drops: daily_profit_day(jsonb) | "if not public.dp_may_read((p ->> 'project_id')::uuid) then" | the empty answer is replaced by the figures
 -- drops: daily_profit_day(jsonb) | "raise exception 'DP_ROLE: you have no right to read this' using errcode = '42501';" | the empty answer is replaced by the figures
+-- drops: daily_profit_day(jsonb) | "end if;" | the empty answer is replaced by the figures
 -- drops: daily_profit_day(jsonb) | "v_date := (p ->> 'date')::date;" | the empty answer is replaced by the figures
 -- drops: daily_profit_day(jsonb) | "'payAccess', case when public.daily_profit_sees_pay() then 'full' else 'total' end," | the empty answer is replaced by the figures
 -- drops: daily_profit_day(jsonb) | "'cells', (select jsonb_build_object(" | the empty answer is replaced by the figures
