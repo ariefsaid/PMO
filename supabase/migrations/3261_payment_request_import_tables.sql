@@ -64,3 +64,13 @@ begin
     execute format('create trigger %I before insert on public.%I for each row execute function public.stamp_org_id()', t || '_stamp_org_id', t);
   end loop;
 end $lock$;
+
+-- The Operational Manager writes nothing that belongs to a purchase they may not read: each table whose keys lead to a purchase
+-- carries the write guard of 2952.
+do $guard$
+declare t text;
+begin
+  foreach t in array array['payment_request_import_rows', 'payment_request_import_links'] loop
+    execute format('create trigger zz_opm_spend_guard before insert or update or delete on public.%I for each row execute function public.opm_spend_write_guard()', t);
+  end loop;
+end $guard$;

@@ -202,3 +202,13 @@ begin
     end if;
   end loop;
 end $lock$;
+
+-- The Operational Manager writes nothing that belongs to a purchase they may not read: each table whose keys lead to a purchase
+-- carries the write guard of 2952.
+do $guard$
+declare t text;
+begin
+  foreach t in array array['payment_requests', 'payment_request_documents', 'payment_request_files', 'payment_request_document_files', 'payment_request_steps', 'payment_request_events', 'payment_request_readers'] loop
+    execute format('create trigger zz_opm_spend_guard before insert or update or delete on public.%I for each row execute function public.opm_spend_write_guard()', t);
+  end loop;
+end $guard$;
