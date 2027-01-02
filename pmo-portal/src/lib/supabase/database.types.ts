@@ -40723,6 +40723,13 @@ export type Database = {
           sources: Json
         }[]
       }
+      project_plan_actual_sources_read: {
+        Args: { p_cost_sums: boolean; p_project_ids: string[] }
+        Returns: {
+          project_id: string
+          sources: Json
+        }[]
+      }
       project_pmo_commitment_position: {
         Args: { p_project_id: string }
         Returns: {

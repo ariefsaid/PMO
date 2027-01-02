@@ -24,7 +24,7 @@ create temp table sides (reader text, side text);
 insert into sides values
   ('work_order_cost_category_rollup', 'leaves out'), ('work_order_dashboard_costs', 'leaves out'), ('project_orders_table', 'leaves out'), ('project_work_order_panels', 'passes on'),
   ('get_work_order_performance', 'keeps'), ('work_order_performance_from_input', 'keeps'), ('work_order_idle_cost', 'keeps'), ('work_order_idle_cost_from_input', 'keeps'),
-  ('work_order_cost_tab_bundle', 'passes on'), ('project_plan_actual_sources', 'passes on'), ('get_projects_plan_actual_sources', 'passes on'), ('management_pack_earned_billed', 'passes on'),
+  ('work_order_cost_tab_bundle', 'passes on'), ('project_plan_actual_sources', 'passes on'), ('project_plan_actual_sources_read', 'passes on'), ('get_projects_plan_actual_sources', 'passes on'), ('management_pack_earned_billed', 'passes on'),
   -- these two name the function in a comment only: paid bills and records, no labour
   ('tpi_costs', 'no labour'), ('work_order_cost_left_out', 'no labour');
 create temp table figures (counted boolean, u text, reader text, value text);
@@ -98,7 +98,7 @@ select is((select string_agg(pg_temp.tail((r->>'record_id')::uuid), ' ' order by
   'WLS-007 and so do the sources of plan and actual');
 select is((select string_agg(f.proname, ', ' order by f.proname) from (
     select p.proname from pg_proc p where p.pronamespace = 'public'::regnamespace
-       and p.prosrc ~ '\m(work_order_cost_amounts|work_order_dashboard_costs|work_order_performance_from_input|work_order_idle_cost_from_input|project_plan_actual_sources|get_projects_plan_actual_sources|work_order_cost_tab_bundle|project_work_order_panels)\M'
+       and p.prosrc ~ '\m(work_order_cost_amounts|work_order_dashboard_costs|work_order_performance_from_input|work_order_idle_cost_from_input|project_plan_actual_sources|project_plan_actual_sources_read|get_projects_plan_actual_sources|work_order_cost_tab_bundle|project_work_order_panels)\M'
        and p.proname not like 'work_order_cost_amounts%') f where f.proname not in (select reader from sides)), null, 'WLS-008 every function that reads these rows has a side here');
 
 -- the Orders tab of the project: every row, and the rows without the flag add up to the project cost
