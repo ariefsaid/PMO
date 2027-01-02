@@ -101,7 +101,7 @@ const FuelPriceCard: React.FC = () => {
   const remove = async () => {
     if (!removing) return;
     setRemoveError(undefined);
-    try { await m.archiveFuelPrice.mutateAsync(removing.id); setRemoving(null); toast(t('fuel.removed'), undefined, 'success'); } catch (err) { setRemoveError(refusal(err)); }
+    try { await m.archiveFuelPrice.mutateAsync(removing.id); setRemoving(null); toast(t('fuel.archived'), undefined, 'success'); } catch (err) { setRemoveError(refusal(err)); }
   };
   const prices = setup.data?.fuelPrices ?? [];
   const today = orgDayNow();
@@ -139,7 +139,7 @@ const FuelPriceCard: React.FC = () => {
                         <span className="text-muted-foreground">{i === 0 ? t(one.startsOn > today ? 'fuel.notStarted' : 'fuel.now') : t('fuel.until', { date: formatDayYear(addDays(prices[i - 1].startsOn, -1)) })}</span></span>
                       <span className="tabular-nums">{formatCurrencyDecimal4(String(one.pricePerLitre), one.currency, getNumberLocale())}</span>
                       <span className="text-muted-foreground">{t('fuel.daysUsed', { count: one.daysUsed })}</span>
-                      <Button variant="outline" size="sm" className="max-sm:min-h-11" aria-label={t('fuel.removePrice', { date: formatDayYear(one.startsOn) })} onClick={() => { setRemoveError(undefined); setRemoving(one); }}>{t('fuel.remove')}</Button>
+                      <Button variant="outline" size="sm" className="max-sm:min-h-11" aria-label={t('fuel.archivePrice', { date: formatDayYear(one.startsOn) })} onClick={() => { setRemoveError(undefined); setRemoving(one); }}>{t('fuel.archive')}</Button>
                     </li>
                   ))}
                 </ul>
@@ -170,7 +170,7 @@ const FuelPriceCard: React.FC = () => {
         </>}
       {adding && <NewPriceForm prices={prices} saving={m.saveFuelPrice.isPending} onClose={() => setAdding(false)}
         onSave={async (price) => { await m.saveFuelPrice.mutateAsync(price); setAdding(false); toast(t('fuel.priceSaved'), undefined, 'success'); }} />}
-      <ConfirmDialog open={removing !== null} title={t('fuel.removeTitle')} description={t('fuel.removeBody')} confirmLabel={t('fuel.remove')}
+      <ConfirmDialog open={removing !== null} title={t('fuel.archiveTitle')} description={t('fuel.archiveBody')} confirmLabel={t('fuel.archive')}
         loading={m.archiveFuelPrice.isPending} error={removeError} restoreFocusFallback={() => newPriceRef.current} onConfirm={() => void remove()} onCancel={() => setRemoving(null)} />
     </section>
   );

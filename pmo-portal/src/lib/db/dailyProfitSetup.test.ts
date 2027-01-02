@@ -7,9 +7,9 @@ import { saveDailyCostGroup, saveDailyProfitSettings, saveFuelPrice } from './da
 
 beforeEach(() => { h.calls = []; });
 
-it('a new fuel price is sent as a new row, so the price of another person from the same day is not replaced', async () => {
+it('a new fuel price sends its start, price and currency without updating in place', async () => {
   await saveFuelPrice({ startsOn: '2026-11-01', pricePerLitre: 20000, currency: 'IDR' });
-  expect(h.calls).toEqual([['save_fuel_price', { p: { starts_on: '2026-11-01', price_per_litre: 20000, currency: 'IDR', id: null } }]]);
+  expect(h.calls).toEqual([['save_fuel_price', { p: { starts_on: '2026-11-01', price_per_litre: 20000, currency: 'IDR' } }]]);
 });
 it('a changed list goes with the list that the card showed, and a setting that is not named is not sent', async () => {
   await saveDailyProfitSettings({ fuelItemIds: ['i1', 'i2'], fuelItemIdsBefore: ['i1'] });

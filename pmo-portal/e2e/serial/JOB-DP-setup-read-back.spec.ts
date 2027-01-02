@@ -96,10 +96,10 @@ test('JOB-DP-5 a Finance Officer prices fuel per litre from the Administration m
         await expect(fuel.getByText(/Used for 1 day/)).toBeVisible();
         await expect(group(await dayOf(page, south.id), 'fuel')).toContainText('25');
       });
-      await test.step('a removed price leaves the day without a price, and focus goes to the next action', async () => {
+      await test.step('an archived price leaves the day without a price, and focus goes to the next action', async () => {
         await page.goto('/administration/fuel-price');
-        await fuel.getByRole('button', { name: /^Remove the price from/ }).click();
-        await page.getByRole('dialog').getByRole('button', { name: 'Remove', exact: true }).click();
+        await fuel.getByRole('button', { name: /^Archive the price from/ }).click();
+        await page.getByRole('dialog').getByRole('button', { name: 'Archive', exact: true }).click();
         await expect(fuel.getByRole('button', { name: 'New price' })).toBeFocused();
         await expect(group(await dayOf(page, south.id), 'fuel')).toContainText('without a price');
       });

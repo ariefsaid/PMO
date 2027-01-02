@@ -12,16 +12,17 @@
 --   mut:dp_cancel_future ......... 'REQ-08 a move that has started cannot be cancelled'
 --   mut:dp_home_read ............. 'INV-4 the home projects of a person follow the rule of reading the person'
 --   mut:dp_fuel_prices_shown ..... 'a reader whose prices are hidden gets no fuel price'
+--   mut:dp_fuel_no_overwrite ..... 'REQ-24 an active fuel price on the same start is never overwritten'
 --   mut:dp_bill_pa_project ....... 'REQ-26 the people who state the days of a bill are the people who may record it'
 --   mut:dp_bill_opm_spend ........ 'an Operational Manager reads no cover of a purchase without a project'
---   mut:dp_stale_cost, mut:dp_stale_fuel, mut:dp_stale_cover .. 'a save that would replace a row which the form did not show is refused as changed'
+--   mut:dp_stale_cost, mut:dp_stale_cover .. 'a save that would replace a row which the form did not show is refused as changed'
 --   mut:dp_list_items, mut:dp_list_accounts .. 'two people who change one list both keep their change'
 --   mut:dp_bill_one_machine ...... 'REQ-26 another group does not add a second row of the machine'
 --   mut:dp_import_right .......... 'INV-4 a Project Manager imports people and no home project, in the check'
 --   mut:dp_import_after .......... 'REQ-09 each import reason'
 begin;
 create extension if not exists pgtap;
-select plan(124);
+select plan(128);
 
 -- ── fixture: two organisations, one person for each right ───────────────────────────────────────────
 insert into organizations (id, name, default_currency, default_timezone, built_in_roles_enabled) values
@@ -284,14 +285,31 @@ select is((select string_agg(a.action, ', ' order by a.action) from audit_events
 
 -- ── settings, fuel prices and cost groups ───────────────────────────────────────────────────────────
 delete from fuel_prices;
-create function pg_temp.fuel(p_start text, p_price text, p_user text default 'a2') returns text language sql as $$
-  select pg_temp.call(p_user, format('select public.save_fuel_price(%L)', jsonb_build_object('starts_on', p_start, 'price_per_litre', p_price, 'currency', 'IDR'))) $$;
-select is(pg_temp.fuel('2026-10-01', '14000') || ' ' || pg_temp.fuel('2026-11-01', '14500.1234') || ' ' || pg_temp.fuel('2026-10-01', '13900') || ' ' || pg_temp.fuel('2026-10-01', '9', 'c1'), 'ok ok ok ok', 'REQ-24 Finance enters a price per litre by start date');
+create function pg_temp.fuel(p_start text, p_price text, p_user text default 'a2', p_currency text default 'IDR') returns text language sql as $$
+  select pg_temp.call(p_user, format('select public.save_fuel_price(%L)', jsonb_build_object('starts_on', p_start, 'price_per_litre', p_price, 'currency', p_currency))) $$;
+create function pg_temp.fuel_detail(p_start text, p_price text, p_user text default 'a2', p_currency text default 'IDR') returns text language sql as $$
+  select pg_temp.call_detail(p_user, format('select public.save_fuel_price(%L)', jsonb_build_object('starts_on', p_start, 'price_per_litre', p_price, 'currency', p_currency))) $$;
+create function pg_temp.fuel_id(p_start text, p_price text, p_user text default 'a2', p_currency text default 'IDR') returns text language sql as $$
+  select pg_temp.val(p_user, format('select public.save_fuel_price(%L) ->> ''id''', jsonb_build_object('starts_on', p_start, 'price_per_litre', p_price, 'currency', p_currency))) $$;
+select is(pg_temp.fuel('2026-10-01', '14000') || ' ' || pg_temp.fuel('2026-11-01', '14500.1234') || ' ' || pg_temp.fuel('2026-10-01', '9', 'c1'), 'ok ok ok', 'REQ-24 Finance enters a price per litre by start date');
+select is(pg_temp.fuel_detail('2026-10-01', '13900') || ', ' || pg_temp.fuel_detail('2026-10-01', '14000', 'a2', 'USD'),
+  '23505 DP_FUEL_PRICE_EXISTS 2026-10-01, 23505 DP_FUEL_PRICE_EXISTS 2026-10-01',
+  'REQ-24 an active fuel price on the same start is never overwritten');
+create temp table before_repeat_fuel as select count(*) as a from audit_events;
+select is(
+  (pg_temp.fuel_id('2026-10-01', '14000') = (select id::text from fuel_prices where org_id = pg_temp.id('00a')::uuid and starts_on = '2026-10-01' and archived_at is null))::text || ' ' ||
+  ((select count(*) from audit_events) = (select a from before_repeat_fuel))::text,
+  'true true', 'REQ-24 saving the same fuel price and currency on the same start changes nothing');
 select is(pg_temp.val('a3', $$select string_agg(x ->> 'startsOn' || ' ' || (x ->> 'pricePerLitre') || ' ' || (x ->> 'currency') || ' ' || (x ->> 'daysUsed'), ', ' order by n) from jsonb_array_elements(public.get_daily_profit_setup() -> 'fuelPrices') with ordinality j(x, n)$$),
-  '2026-11-01 14500.1234 IDR 1, 2026-10-01 13900.0000 IDR 2', 'REQ-24 the same start replaces the price, and each price states the days with approved litres that it prices');
+  '2026-11-01 14500.1234 IDR 1, 2026-10-01 14000.0000 IDR 2', 'REQ-24 the earlier price stays intact, and each price states the days with approved litres that it prices');
 select is((select string_agg(distinct pg_temp.fuel('2026-10-01', a), ', ') from unnest(array['0', '-1', '1.00001', 'NaN', '10000000000', 'x', null]) a) || ', ' || pg_temp.fuel('2026-13-01', '5'), '23514 DP_BAD_AMOUNT, 23514 DP_BAD_DATE', 'REQ-24 a price is above 0 with at most 4 decimals, from a real date');
 select is((select string_agg(pg_temp.call('a2', format('select public.archive_fuel_price(%L)', id)), ' ') from fuel_prices where starts_on = '2026-11-01'), 'ok', 'REQ-24 Finance archives a price');
 select is((select pg_temp.call('a2', format('select public.archive_fuel_price(%L)', id)) from fuel_prices where starts_on = '2026-11-01'), 'P0002 DP_NOT_FOUND', 'REQ-24 an archived price is gone');
+select is(
+  pg_temp.fuel('2026-11-01', '14800') || ' ' ||
+  (select count(*) from fuel_prices where org_id = pg_temp.id('00a')::uuid and starts_on = '2026-11-01') || ' ' ||
+  (select string_agg(pg_temp.call('a2', format('select public.archive_fuel_price(%L)', id)), ' ') from fuel_prices where org_id = pg_temp.id('00a')::uuid and starts_on = '2026-11-01' and archived_at is null),
+  'ok 2 ok', 'REQ-24 after archiving an earlier price, a new price can be added on that start date');
 select is(pg_temp.val('a1', $$select string_agg(x ->> 'startsOn' || ' ' || (x ->> 'daysUsed'), ', ') from jsonb_array_elements(public.get_daily_profit_setup() -> 'fuelPrices') x$$), '2026-10-01 3', 'REQ-24 the earlier price then prices the later days');
 
 create function pg_temp.settings(p_user text, p jsonb) returns text language sql as $$ select pg_temp.call(p_user, format('select public.save_daily_profit_settings(%L)', p)) $$;
@@ -419,7 +437,6 @@ delete from people_home_projects; delete from equipment_home_projects; delete fr
 create temp table forms (fn text primary key, p jsonb, tbl text, shown text);
 insert into forms values
   ('save_equipment_monthly_cost', jsonb_build_object('asset_id', pg_temp.id('e01'), 'starts_on', '2027-04-01', 'amount', 5, 'currency', 'IDR'), 'equipment_monthly_costs', 'amount'),
-  ('save_fuel_price', jsonb_build_object('starts_on', '2027-04-01', 'price_per_litre', 5, 'currency', 'IDR'), 'fuel_prices', 'price_per_litre'),
   ('save_dp_bill_cover', jsonb_build_object('invoice_id', pg_temp.id('b01'), 'group_key', 'machines_monthly', 'asset_id', pg_temp.id('e02'), 'cover_from', '2026-09-01', 'cover_to', '2026-09-30'), 'dp_bill_covers', 'cover_to');
 create function pg_temp.form(p_fn text, p_more jsonb) returns text language sql as $$ select pg_temp.call('a1', format('select public.%I(%L)', p_fn, (select p from forms where fn = p_fn) || p_more)) $$;
 create function pg_temp.saved(p_fn text, p_column text) returns text language plpgsql as $$
@@ -442,6 +459,13 @@ select is(
   (select count(*) from people_home_projects where project_id = pg_temp.id('c01')::uuid) || ' ' || (select count(*) from equipment_home_projects where project_id = pg_temp.id('c01')::uuid),
   'ok ok, 23514 DP_HOME_NOT_AFTER 2027-04-02, 23514 DP_HOME_NOT_AFTER 2027-04-02, 1 1',
   'a second home project save on the same start with another project is refused and leaves the first row intact');
+-- a fuel price never overwrites an active row on the same start: a second save with another price gets DP_FUEL_PRICE_EXISTS
+select is(
+  pg_temp.fuel('2027-04-01', '5', 'a1') || ', ' ||
+  pg_temp.fuel_detail('2027-04-01', '9', 'a1') || ', ' ||
+  (select string_agg(price_per_litre::text, ',') from fuel_prices where org_id = pg_temp.id('00a')::uuid and archived_at is null),
+  'ok, 23505 DP_FUEL_PRICE_EXISTS 2027-04-01, 5.0000',
+  'a second fuel price on the same start with another amount is refused and leaves the first price intact');
 -- a list: each person sends the list that the card showed, so both changes stay
 set local session_replication_role = replica;
 insert into stock_items (id, org_id, code, name, unit_id) select pg_temp.id('61' || n)::uuid, pg_temp.id('00a')::uuid, 'DPS-G' || n, 'Fuel ' || n, gen_random_uuid() from generate_series(1, 3) n;
