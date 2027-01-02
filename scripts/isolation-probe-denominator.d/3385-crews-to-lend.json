@@ -1,0 +1,6 @@
+{
+  "definer_functions": [
+    "actor_task_issue_work_orders(uuid[])",
+    "supervisor_lendable_crews(uuid[])"
+  ]
+}
