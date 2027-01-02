@@ -137,6 +137,7 @@ create temp table bad (why text primary key, changes jsonb, code text, det jsonb
 insert into bad values
   ('without a kind', '{"doc_kind": null}', 'PR_INCOMPLETE:', '{"field": "doc_kind"}'), ('without an amount', '{"amount": null}', 'PR_INCOMPLETE:', '{"field": "amount"}'),
   ('without a tax treatment', '{"tax_treatment": null}', 'PR_INCOMPLETE:', '{"field": "tax_treatment"}'), ('with tax as high as the amount', '{"tax_amount": 100}', 'PR_INCOMPLETE:', '{"field": "tax_amount"}'),
+  ('with an amount that is all tax', '{"amount": 0.01, "tax_amount": 0.01}', 'PR_INCOMPLETE:', '{"field": "tax_amount"}'), ('with more tax in the amount than a rate of 100 percent gives', '{"tax_amount": 50.01}', 'PR_INCOMPLETE:', '{"field": "tax_amount"}'), ('with more tax on top than a rate of 100 percent gives', '{"tax_treatment": "exclusive", "tax_amount": 100.01}', 'PR_INCOMPLETE:', '{"field": "tax_amount"}'),
   ('without a description', '{"description": "  "}', 'PR_INCOMPLETE:', '{"field": "description"}'),
   ('without a number and without the kind of paper', '{"invoice_number": " "}', 'PR_INCOMPLETE:', '{"field": "no_number_kind"}'),
   ('without a number and without a date', '{"invoice_number": null, "no_number_kind": "receipt", "invoice_date": null}', 'PR_INCOMPLETE:', '{"field": "invoice_date"}'),
@@ -146,7 +147,7 @@ select is(pg_temp.send('a5', pg_temp.draft('a5', b.changes)), '23514 ' || b.code
 select is(pg_temp.detail('a5', format('select payment_request_send(%L)', pg_temp.draft('a5', b.changes))), b.det, 'the refusal names the field: ' || b.why) from bad b where b.det is not null order by b.why;
 select matches(pg_temp.send('a5', pg_temp.draft('a5', b.c)), '^[0-9]{4}$', 'a send is accepted ' || b.why) from (values
   ('without a number but with the kind of paper and its date', '{"invoice_number": null, "no_number_kind": "receipt"}'::jsonb), ('with a supplier that has no record yet', '{"supplier_id": null, "new_supplier_name": "Supplier New"}'),
-  ('with tax on top of the amount', '{"tax_treatment": "exclusive", "tax_amount": 100}'), ('urgent with a reason', '{"handling": "urgent", "handling_reason": "The site stands still", "description": "Urgent pump"}')) b(why, c);
+  ('with tax on top of the amount', '{"tax_treatment": "exclusive", "tax_amount": 100}'), ('with half of the amount as tax', '{"tax_amount": 50}'), ('urgent with a reason', '{"handling": "urgent", "handling_reason": "The site stands still", "description": "Urgent pump"}')) b(why, c);
 update payment_request_settings set fast_track_enabled = true where org_id = pg_temp.i('0a');
 select pg_temp.keep('fast', pg_temp.draft('a5', '{"handling": "fast_track", "handling_reason": "Now"}')::text);
 select matches(pg_temp.send('a5', pg_temp.g('fast')::uuid), '^[0-9]{4}$', 'the fast track is accepted while it is on');
@@ -171,6 +172,14 @@ select is(pg_temp.send('a5', pg_temp.g('half')::uuid), 'P0001 stop', 'a failure 
 drop trigger prq_fail on payment_request_steps;
 select is((select count(*)::int from procurements where title = 'Half a crane'), 0, 'it leaves no purchase');
 select is((select next_number::text from payment_request_settings where org_id = pg_temp.i('0a')) || pg_temp.fact(pg_temp.g('half')::uuid, 'status'), pg_temp.g('next') || 'draft', 'it leaves no number and the draft stays a draft');
+-- The purchase that a request made has no supplier while the supplier has no record. It takes the supplier of the request at the next send.
+select pg_temp.keep('ns', pg_temp.draft('a5', '{"supplier_id": null, "new_supplier_name": "Supplier New", "description": "A tower"}')::text);
+select pg_temp.send('a5', pg_temp.g('ns')::uuid);
+select is((select pg_temp.as('a3', format('select payment_request_decide(%L, ''approve'', %L)->>''status''', s.id, payment_request_step_seen(s.request_id, 'project'))) from payment_request_steps s where s.request_id = pg_temp.g('ns')::uuid), 'waiting', 'a purchase without a supplier is approved');
+select pg_temp.returned(pg_temp.g('ns')::uuid);
+select pg_temp.save('a5', pg_temp.g('ns')::uuid, jsonb_build_object('supplier_id', pg_temp.i('d1'), 'new_supplier_name', null));
+select matches(pg_temp.send('a5', pg_temp.g('ns')::uuid), '^[0-9]{4}$', 'the request goes out again with the supplier');
+select is((select string_agg(right(vendor_id::text, 2) || ' ' || status, '; ') from procurements where title = 'A tower'), 'd1 Approved', 'and its approved purchase has the supplier of the request');
 -- The state of an existing purchase, for every caller.
 select is(pg_temp.send('a5', pg_temp.on(c)), w, 'a send on ' || why) from (values ('c2', '23514 PR_GATE: awaiting_approval', 'a purchase that waits for approval'), ('c9', '23514 PR_GATE: purchase_closed', 'a rejected purchase'),
   ('c8', '23514 PR_GATE: awaiting_approval', 'an order without a recorded approval')) v(c, w, why);
@@ -234,7 +243,7 @@ select matches(pg_temp.send('a5', pg_temp.draft('a5', jsonb_build_object('invoic
 create function pg_temp.holders(r uuid) returns text language sql as $$
   select string_agg(step || ' ' || array_to_string(array(select right(h::text, 2) from unnest(holder_ids) h order by 1), ','), '; ' order by step) from payment_request_steps where request_id = r and status = 'waiting' $$;
 create function pg_temp.decided(r uuid, p_step text) returns text[] language sql as $$
-  select array(select jsonb_array_elements_text(pg_temp.as(right(s.holder_ids[1]::text, 2), format('select payment_request_decide(%L, ''approve'', ''Checked'')->>''opened_steps''', s.id))::jsonb))
+  select array(select jsonb_array_elements_text(pg_temp.as(right(s.holder_ids[1]::text, 2), format('select payment_request_decide(%L, ''approve'', %L, ''Checked'')->>''opened_steps''', s.id, payment_request_step_seen(r, p_step)))::jsonb))
     from payment_request_steps s where s.request_id = r and s.step = p_step and s.status = 'waiting' $$;
 select is(pg_temp.told('Payment request waiting for you', pg_temp.g('none')::uuid), 'a3', 'the approver gets a notice, and nobody else');
 select is((select string_agg(right(user_id::text, 2) || ' ' || reason, ', ' order by user_id, reason) from payment_request_readers where request_id = pg_temp.g('none')::uuid), 'a3 holder, a3 project_manager, a5 requester', 'the requester, the approver and the project manager are readers');

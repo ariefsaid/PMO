@@ -379,7 +379,10 @@ begin
 
   v_net := public.payment_request_net(r.amount, r.tax_treatment, r.tax_amount);
   v_missing := case when r.doc_kind is null then 'doc_kind' when r.amount is null then 'amount' when r.tax_treatment is null then 'tax_treatment'
-                    when not v_net > 0 then 'tax_amount' when r.currency is null then 'currency' when r.description is null then 'description'  -- mut:send_net
+                    when not v_net > 0 then 'tax_amount'                                                                                -- mut:send_net
+                    -- The limit of the tax on a bill: a rate of 100 percent, on top of the amount or inside it.
+                    when r.tax_amount > public.calculate_standalone_tax_amount(r.amount, r.tax_treatment, 100, 1, 1) then 'tax_amount'  -- mut:send_tax_limit
+                    when r.currency is null then 'currency' when r.description is null then 'description'
                     when r.invoice_number is null and r.no_number_kind is null then 'no_number_kind'                                    -- mut:send_no_number
                     when r.invoice_number is null and r.invoice_date is null then 'invoice_date' end;
   if v_missing is not null then                                                                                                         -- mut:send_incomplete
@@ -437,6 +440,10 @@ begin
     perform public.transition_procurement(v_new, 'Requested', null);                                                                    -- mut:send_purchase_approval
     perform set_config('pmo.payment_request_internal', '', true);
     r.procurement_id := v_new; r.purchase_made_by_request := true;
+  elsif r.purchase_made_by_request and p.vendor_id is null and r.supplier_id is not null then                                           -- mut:send_own_supplier
+    perform set_config('pmo.payment_request_internal', 'on', true);
+    update public.procurements x set vendor_id = r.supplier_id where x.id = p.id;
+    perform set_config('pmo.payment_request_internal', '', true);
   end if;
 
   if r.number is null then r.number := public.payment_request_mint_number(v_org); end if;                                               -- mut:send_keeps_number
@@ -584,7 +591,7 @@ end $$;
 -- The keys of PaymentRequestDetail that belong to the second story: nobody decides a step yet.
 create function public.payment_request_detail_checks(p_request_id uuid, p_paused boolean) returns jsonb
   language sql stable set search_path = public, pg_temp as $$
-  select jsonb_build_object('match_lines', '[]'::jsonb, 'similar_bills', '[]'::jsonb, 'order_comparison', null,
+  select jsonb_build_object('match_lines', '[]'::jsonb, 'similar_bills', '[]'::jsonb, 'order_comparison', null, 'seen', '{}'::jsonb,
     'may', jsonb_build_object('decide_step_id', null, 'record_match_lines', false, 'take_over', false, 'link_order', false, 'move_route', false, 'set_first_payment_tax', false))
 $$;
 revoke all on function public.payment_request_detail_checks(uuid, boolean) from public, anon, authenticated, service_role;
@@ -617,7 +624,7 @@ begin
       'payment_channel_name', (select c.name from public.org_payment_channels c where c.id = r.payment_channel_id),
       'procurement_code', (select m.code from public.procurements_masked m where m.id = r.procurement_id),                              -- mut:detail_purchase
       'procurement_title', (select m.title from public.procurements_masked m where m.id = r.procurement_id)),
-    'steps', coalesce((select jsonb_agg(to_jsonb(s) || jsonb_build_object('decided_by_name', (select p.full_name from public.profiles p where p.id = s.decided_by))
+    'steps', coalesce((select jsonb_agg(to_jsonb(s) || jsonb_build_object('decided_by_name', (select p.full_name from public.profiles p where p.id = s.decided_by), 'seen', v_checks -> 'seen' -> s.id::text)
                          || case when v_priced then '{}'::jsonb else '{"tax_amount": null, "facts_hash": null}'::jsonb end order by s.round, s.opened_at, s.step)
                          from public.payment_request_steps s where s.request_id = r.id), '[]'::jsonb),
     'documents', coalesce((select jsonb_agg(to_jsonb(d) || jsonb_build_object('file_ids', coalesce((select jsonb_agg(l.file_id order by l.linked_at, l.id)
