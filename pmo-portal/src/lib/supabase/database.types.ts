@@ -35155,6 +35155,21 @@ export type Database = {
           worker_id: string
         }[]
       }
+      dp_people_places: {
+        Args: {
+          p_from: string
+          p_org: string
+          p_to: string
+          p_workers: string[]
+        }
+        Returns: {
+          home_project_id: string
+          hours: number[]
+          person: string
+          projects: string[]
+          work_date: string
+        }[]
+      }
       dp_person_rate_segments: {
         Args: {
           p_from: string

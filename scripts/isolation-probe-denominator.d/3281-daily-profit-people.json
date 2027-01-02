@@ -1,0 +1,6 @@
+{
+  "tables": [],
+  "definer_functions": [
+    "dp_people_places(uuid,uuid[],date,date)"
+  ]
+}

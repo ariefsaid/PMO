@@ -48127,6 +48127,23 @@
     },
     {
       "schema": "public",
+      "name": "dp_people_places",
+      "arguments": "p_org uuid, p_workers uuid[], p_from date, p_to date",
+      "argumentNames": [
+        "p_org",
+        "p_workers",
+        "p_from",
+        "p_to",
+        "person",
+        "work_date",
+        "home_project_id",
+        "projects",
+        "hours"
+      ],
+      "execute": false
+    },
+    {
+      "schema": "public",
       "name": "dp_person_rate_segments",
       "arguments": "p_org uuid, p_workers uuid[], p_from date, p_to date",
       "argumentNames": [
