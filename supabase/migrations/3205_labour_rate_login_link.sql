@@ -1,7 +1,8 @@
 -- 3205_labour_rate_login_link.sql — own labour rates follow a login that is linked to a person, or taken away (ADR-0120, amendment).
 --   Linked: the login's own rates move to the person. On the same start date the person's rate wins and the login's rate is
 --   archived with a change row. A rate whose move or archive would change a settled hour stays on the login, where the lookup
---   still finds it. Where one rate runs on past the other, the earlier one ends the day before, so a day has one own rate.
+--   still finds it. It ends on the last settled day that it priced, so the person's rate prices every later day. Without such a day, and
+--   with an own rate of the person on its days, it is archived. Where one rate runs on past the other, the earlier one ends the day before, so a day has one own rate.
 --   Taken away: a person's rate that priced approved timesheets of the login stays on the login too, up to the last of those days.
 --   So the settled timesheets keep their price. When the login is linked again, that copy has the same start and is archived.
 --   A settled hour never changes its price through a link. When the rates of the two sides would change one, the link is refused with
@@ -74,7 +75,18 @@ begin
           end loop;
         end if;
         if public.labour_settled_changed(new.org_id, v_keys, null, null, v_before) is not null then raise exception using errcode = 'LCM00'; end if;   -- mut:settled
-      exception when sqlstate 'LCM00' then null;                                                      -- it stays on the login
+      exception when sqlstate 'LCM00' then                                                             -- it stays on the login
+        select max(l.work_date) into v_last from public.labour_cost_lines(p_workers => v_keys, p_lock_org => new.org_id) l where l.rate_id = r.id;
+        if v_last < coalesce(r.effective_to, 'infinity') then                                          -- mut:kept_ends
+          update public.labour_cost_rates set effective_to = v_last where id = r.id;
+          perform public.labour_record_change(new.org_id, v_actor, 'rate_ended', null, new.profile_id, r.id,
+            jsonb_build_object('effective_from', r.effective_from, 'effective_to', v_last, 'previous_effective_to', r.effective_to, 'reason', 'login_linked'));
+        elsif v_last is null and exists (select 1 from public.labour_cost_rates x where x.org_id = new.org_id and x.worker_id = any(v_keys) and x.archived_at is null
+                                            and x.effective_from <= coalesce(r.effective_to, 'infinity') and coalesce(x.effective_to, 'infinity') >= r.effective_from) then   -- mut:kept_unused
+          update public.labour_cost_rates set archived_at = now() where id = r.id;
+          perform public.labour_record_change(new.org_id, v_actor, 'rate_archived', null, new.profile_id, r.id,
+            jsonb_build_object('effective_from', r.effective_from, 'effective_to', r.effective_to, 'class_id', r.class_id, 'basis', r.basis, 'reason', 'login_linked'));
+        end if;
       end;
     end loop;
   end if;
