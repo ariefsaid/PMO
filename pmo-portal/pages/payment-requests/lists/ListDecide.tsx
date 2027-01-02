@@ -1,7 +1,6 @@
 import React, { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { MobileActionBar } from '@/src/components/templates/MobileActionBar';
-import { Figure } from '@/src/components/blocks/figures';
 import { Button } from '@/src/components/blocks/ActionButton';
 import { Icon } from '@/src/components/blocks/Icon';
 import { DisclosurePanel } from '@/src/components/blocks/DisclosurePanel';
@@ -126,9 +125,7 @@ export const ListDecide: React.FC<ListDecideProps> = ({ detail }) => {
         <div className="grid gap-3">
           {!may.decide && notice}
           <Card className="gap-0 px-4 py-3 text-control">
-            {sumLines(lines).map((sum, i) => (
-              <div key={sum.currency} className="flex items-baseline justify-between gap-3"><span className="text-muted-foreground">{i === 0 ? t('total.proposed') : ''}</span><Figure className="text-foreground">{formatTableMoney(sum.amount, sum.currency)}</Figure></div>
-            ))}
+            <FigureCell testId="total-proposed" label={t('total.proposed')} sums={sumLines(lines)} currency={currency} className="p-0" />
             <DisclosurePanel label={<span className="font-normal">{t('total.both')}</span>} spacious endArrow className="mt-2 rounded-none border-0 border-t px-0 pb-0"><div className="-mx-4">{bars}</div></DisclosurePanel>
           </Card>
           {lines.map((line) => (

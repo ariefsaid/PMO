@@ -2,7 +2,7 @@
 import React from 'react';
 import { useTranslation } from 'react-i18next';
 import { LockIcon } from 'lucide-react';
-import { Figure } from '@/src/components/blocks/figures';
+import { FigureCard } from '@/src/components/blocks/FigureCard';
 import { Icon, type IconName } from '@/src/components/blocks/Icon';
 import { StatusBadge } from '@/src/components/blocks/StatusBadge';
 import { StatusNotice, type StatusNoticeProps } from '@/src/components/blocks/StatusNotice';
@@ -81,12 +81,10 @@ export const FigureCell: React.FC<{ label: string; sums: MoneySum[]; currency: s
   const { t } = useTranslation('paymentLists');
   const [main = { currency, amount: 0, count: 0 }, ...others] = sums;
   return (
-    <div data-testid={testId} className={cn('min-w-0 px-4 py-3 text-control', className)}>
-      <p className="text-muted-foreground">{label}</p>
-      <p><Figure className="text-foreground">{formatTableMoney(main.amount, main.currency)}</Figure></p>
-      <p className="text-muted-foreground">{of === undefined ? t('bills', { count: main.count }) : t('billsOf', { n: main.count, count: of })}</p>
-      {others.map((sum) => <p key={sum.currency}>{`+ ${formatTableMoney(sum.amount, sum.currency, { code: true })}`}<span className="text-muted-foreground">{` · ${t('bills', { count: sum.count })}`}</span></p>)}
-    </div>
+    <FigureCard plain testId={testId} className={className} label={label} value={formatTableMoney(main.amount, main.currency)} caption={<>
+      {of === undefined ? t('bills', { count: main.count }) : t('billsOf', { n: main.count, count: of })}
+      {others.map((sum) => <span key={sum.currency} className="block"><span className="text-foreground">{`+ ${formatTableMoney(sum.amount, sum.currency, { code: true })}`}</span>{` · ${t('bills', { count: sum.count })}`}</span>)}
+    </>} />
   );
 };
 
