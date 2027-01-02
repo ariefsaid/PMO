@@ -214,7 +214,7 @@ begin
   )
   select coalesce(jsonb_agg(jsonb_build_object('groupKey', s.group_key, 'kind', s.kind, 'recordId', s.record_id, 'label', s.label, 'hours', s.hours,
            'amount', case when p_pay or not s.unused then s.amount end,                                            -- mut:dpr_unused_machine
-           'isEstimate', s.is_estimate, 'unused', s.unused, 'missing', s.missing, 'foreign', s.is_foreign, 'countedWithPurchase', s.kind = 'expense' and s.n = 1000001)
+           'isEstimate', s.is_estimate, 'unused', s.unused, 'missing', s.missing, 'foreign', s.is_foreign)
            order by g.sort, s.n >= 1000000, s.amount desc nulls last, s.label, s.record_id), '[]'::jsonb)
     from settled s join public.dp_cost_groups(p_org) g on g.group_key = s.group_key);
 end $$;

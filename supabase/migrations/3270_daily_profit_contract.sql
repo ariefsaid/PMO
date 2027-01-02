@@ -209,7 +209,9 @@ begin
     execute format('alter table public.%I enable row level security', t);
     execute format('alter table public.%I force row level security', t);
     execute format('revoke all on public.%I from public, anon, authenticated', t);
-    execute format('grant all on public.%I to service_role', t);
+    execute format('revoke all on public.%I from service_role', t);
+    -- the nightly record alone writes the two history tables, with the rights of its owner (3298)
+    execute format('grant %s on public.%I to service_role', case when t in ('daily_profit_seals', 'daily_profit_changes') then 'select' else 'all' end, t);
     execute format('create policy light_account_deny_select on public.%I as restrictive for select to authenticated using ((select public.actor_is_light()) is not true)', t);
     if t not in ('daily_profit_seals', 'daily_profit_changes') then
       execute format('create trigger %I before insert on public.%I for each row execute function public.stamp_org_id()', t || '_stamp_org_id', t);
