@@ -29,6 +29,8 @@ export interface ModuleDef {
   feature?: OrgFeatureKey;
   /** Show this destination only while the entitlement is OFF (e.g. the Suppliers doorway). */
   unlessFeature?: OrgFeatureKey;
+  /** The breadcrumb names this module, and the palette does not offer it. */
+  hidden?: boolean;
 }
 
 /**
@@ -45,6 +47,7 @@ export const MODULES: ModuleDef[] = NAV_REGISTRY.map((entry) => ({
   ...(entry.audience === 'everyone' ? {} : { roles: [...entry.audience] }),
   ...(entry.feature ? { feature: entry.feature } : {}),
   ...(entry.unlessFeature ? { unlessFeature: entry.unlessFeature } : {}),
+  ...(entry.hidden ? { hidden: true } : {}),
   ...(entry.permission && entry.paletteChecksPermission ? { permission: entry.permission } : {}),
 }));
 

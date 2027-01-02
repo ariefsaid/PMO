@@ -326,3 +326,4 @@ const DailySales: React.FC = () => {
 };
 
 export default DailySales;
+export { DailyProfitScreen } from './dailyProfit/DailyProfitScreen';

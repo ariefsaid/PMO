@@ -55,7 +55,7 @@ const MODULE_NAV_GROUP: Readonly<Record<string, NavGroup>> = {
   // Delivery
   projects: 'delivery', 'work-orders': 'delivery', procurement: 'delivery', 'purchase-types': 'delivery',
   stock: 'delivery', equipment: 'delivery', 'equipment-plans': 'delivery', safety: 'delivery',
-  'safety-days': 'delivery', 'site-reports': 'delivery', 'daily-sales': 'delivery', 'quantity-changes': 'delivery',
+  'safety-days': 'delivery', 'site-reports': 'delivery', 'daily-sales': 'delivery', 'daily-profit': 'delivery', 'quantity-changes': 'delivery',
   'subcontract-certificates': 'delivery', incidents: 'delivery', meetings: 'delivery', calendar: 'delivery',
   // Approvals and master data sit above the rail's groups (the person's queue; shared vocabulary lists), so they carry none.
   // Sales
@@ -170,6 +170,7 @@ const ROUTE_PATTERNS: readonly RoutePattern[] = [
   { segments: ['safety-days', ':dayId'], route: '/safety-days/:dayId', page_type: 'record' },
   { segments: ['site-reports'], route: '/site-reports', page_type: 'list' },
   { segments: ['daily-sales'], route: '/daily-sales', page_type: 'list' },
+  { segments: ['daily-profit'], route: '/daily-profit', page_type: 'list' },
   { segments: ['site-reports', 'crews'], route: '/site-reports/crews', page_type: 'list' },
   { segments: ['site-reports', ':reportId'], route: '/site-reports/:reportId', page_type: 'record' },
   { segments: ['quantity-changes'], route: '/quantity-changes', page_type: 'list' },

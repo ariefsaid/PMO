@@ -56,7 +56,7 @@ export const SECTION_NAMESPACES: Partial<Record<AdministrationSection, readonly 
   'equipment-targets': ['equipment'],
   modules: ['finance', 'materialRequests'],
   accounting: ['billingSteps'],
-  projects: ['closeout', 'crews', 'refusals', 'siteReport', 'workInHand', 'workOrderCost', 'workOrderRevenuePlan', 'workOrders'],
+  projects: ['closeout', 'crews', 'dailyProfit', 'refusals', 'siteReport', 'workInHand', 'workOrderCost', 'workOrderRevenuePlan', 'workOrders'],
 };
 
 /** A path segment from `/administration/:section`, or nothing when it is not a section this build has. */
