@@ -198,6 +198,8 @@ for (const viewport of VIEWPORTS) {
       await expect(page.getByRole('button', { name: 'Row actions' }).last()).toBeVisible();
       await waitForFonts(page);
 
+      // The phone list draws three cards first and marks itself busy until the last one is there.
+      await expect(page.getByRole('main').locator('[data-dt-cards][aria-busy="true"]')).toHaveCount(0);
       const lastActions = page.getByRole('button', { name: 'Row actions' }).last();
       await alignToViewportBottom(lastActions);
       await lastActions.click();
@@ -238,7 +240,11 @@ for (const viewport of VIEWPORTS) {
         await expect(editor).toBeVisible({ timeout: 20_000 });
         await waitForFonts(page);
 
-        const editButton = editor.getByRole('button', { name: 'Edit line item Materials' }).last();
+        // The phone list draws three cards first and the others in the next frames, so "the last line" is only known once
+        // all 14 are there.
+        const editButtons = editor.getByRole('button', { name: 'Edit line item Materials' });
+        await expect(editButtons).toHaveCount(14);
+        const editButton = editButtons.last();
         await alignToViewportBottom(editButton);
         await editButton.click();
         await editor.getByLabel('Amount').fill('250');
