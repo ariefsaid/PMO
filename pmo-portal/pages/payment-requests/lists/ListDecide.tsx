@@ -14,12 +14,15 @@ import { useIsNarrow } from '@/src/hooks/useIsNarrow';
 import { isNoReplyError } from '@/src/lib/classifyMutationError';
 import { useFormDraft } from '@/src/lib/formDraft/useFormDraft';
 import { formatTableMoney } from '@/src/lib/format';
-import { TEXT_LIMITS, type PaymentListDetail, type PaymentListLine } from '@/src/lib/paymentRequests/contract';
+import type { PaymentListDetail, PaymentListLine, TEXT_LIMITS } from '@/src/lib/paymentRequests/contract';
 import { parseRefusal, refusalLine, useRefusalText } from '@/src/lib/refusals';
 import { DecisionToggle } from './DecisionToggle';
 import { choiceOf, decisionCalls, groupLines, lineAmount, sumLines, type Choice, type Choices, type Decided, isChoices, showsChannels } from './listModel';
 import { useEstimatedBills, useLineAge } from './lineFacts';
 import { BarRows, BillCardFacts, BillCell, FigureCell, LINE_CELL, LINE_TABLE, LineHead, ListDialog, ListNotice, ProjectName } from './listParts';
+
+/** The limit of the contract. The compiler holds the number to it, and the page does not load the contract file for one number. */
+const COMMENT_LIMIT: (typeof TEXT_LIMITS)['comment'] = 1000;
 
 export interface ListDecideProps {
   detail: PaymentListDetail;
@@ -36,7 +39,7 @@ const CommentDialog: React.FC<{ line: PaymentListLine; start: Decided; onClose: 
     </>}>
       <p className="text-muted-foreground">{`${line.payee_name} · ${formatTableMoney(lineAmount(line), line.currency)}`}</p>
       <div className="flex"><DecisionToggle bill={line.title} value={decision} onChange={setDecision} /></div>
-      <TextArea id="payment-line-comment" rows={2} maxLength={TEXT_LIMITS.comment} value={comment} onChange={setComment}
+      <TextArea id="payment-line-comment" rows={2} maxLength={COMMENT_LIMIT} value={comment} onChange={setComment}
         label={<>{t('decide.commentField')} <span className="font-normal text-muted-foreground">{t('decide.optional')}</span></>} />
     </ListDialog>
   );
