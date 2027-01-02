@@ -115,6 +115,5 @@ export function stepsAfterResend(detail: PaymentRequestDetail, changes: ResendCh
 /** An amount that a person decides on: the cents show when there are any. Without a currency it is the plain number. */
 export const exactMoney = (value: number, currency: string | null): string => (currency ? formatCurrency(value, currency, { precision: Number.isInteger(value) ? 'whole' : 'minor' }) : formatNumberExact(value));
 
-/** The settings card "Steps and people". */
-export const STEP_SETTINGS_ID = 'payment-request-steps';
-export const STEP_SETTINGS_PATH = `/administration/setup-workflows#${STEP_SETTINGS_ID}`;
+/** The settings card "Steps and people" (`StepSettingsSection`). */
+export const STEP_SETTINGS_PATH = '/administration/setup-workflows#payment-request-steps';

@@ -13,6 +13,7 @@ vi.mock('@/src/hooks/useProcurementRecords', () => ({
   usePaymentRequestSettings: () => h.refused ? { data: undefined, isPending: false, isError: true, error: Object.assign(new Error('not authorized'), { code: '42501' }) } : { data: h.settings, isPending: false, isError: false },
   usePaymentRequestMutations: () => ({ saveSettings: { mutateAsync: h.save }, saveStepPeople: { mutateAsync: h.people }, refreshHolders: { mutateAsync: h.refresh } }),
 }));
+import { STEP_SETTINGS_PATH } from '../steps/stepModel';
 import { StepSettingsSection } from './StepSettingsSection';
 import { draw } from '../steps/testWrap';
 
@@ -96,5 +97,9 @@ describe('StepSettingsSection', () => {
     draw(<StepSettingsSection />);
     expect(screen.getByText('Only an Admin can change this.')).toBeInTheDocument();
     expect(screen.queryByText(/could not be loaded/)).not.toBeInTheDocument();
+  });
+  it('stands at the anchor that the request page links to', () => {
+    draw(<StepSettingsSection />);
+    expect(document.getElementById(STEP_SETTINGS_PATH.split('#')[1])).toBeInTheDocument();
   });
 });
