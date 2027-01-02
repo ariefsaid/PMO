@@ -35,7 +35,7 @@ export async function getDashboardWorkOrderCosts(projectIds: readonly string[] |
 
 const v = wireValidator('Work-order cost read', 'malformed-response');
 const SOURCES: readonly FinanceCostSource[] = ['purchase_request', 'purchase_order', 'goods_receipt', 'vendor_bill', 'timesheet_entry', 'stock_document', 'equipment_usage', 'expense_claim', 'attendance_day', 'headcount_day', 'project_actuals', 'purchase_balance', 'other_revenue'];
-const REASONS: readonly CostReason[] = ['counted', 'commitment', 'stocked', 'transfer', 'no-rate', 'not-posted', 'unassigned', 'split-when-custom', 'outside-basis', 'unresolved-direct', 'other-revenue', 'hours-only'];
+const REASONS: readonly CostReason[] = ['counted', 'commitment', 'stocked', 'transfer', 'no-rate', 'not-posted', 'unassigned', 'split-when-custom', 'outside-basis', 'unresolved-direct', 'other-revenue', 'hours-only', 'counted-with-purchase'];
 const KINDS: readonly PlanKind[] = ['direct_budget', 'indirect_budget', 'equipment_hours', 'crew_hours'];
 
 /** One cost record as `work_order_cost_amounts` returns it. `record_id` is null on a Project Manager's aggregated labour row. */

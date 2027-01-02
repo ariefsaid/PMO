@@ -59,6 +59,9 @@ project's positive direct cost. To set your own split:
 - **Crew hours** and **People with hours** count approved timesheet weeks only. Hours on a week
   not yet approved (draft, submitted or rejected) are not counted; a line says how many:
   *⟨n⟩ h on timesheets not yet approved are not counted.*
+- When a line of an expense claim names a purchase that counts in a work order of the project, the line adds nothing
+  and the amount of the purchase counts, also when the claim is higher or lower. When the purchase counts in no work
+  order, the line counts in the work order of the claim, and the project total still counts the spending once.
 - Every figure can show its **basis** — the cost records behind it — on demand.
 - Shared cost with no basis yet shows as **Not assigned** until a valid custom split is saved.
 - Project totals always equal today's project totals: every cost record appears exactly once,
@@ -143,6 +146,10 @@ langsung positifnya. Untuk menetapkan pembagian sendiri:
 - **Jam kru** dan **Orang yang mencatat jam** hanya menghitung minggu timesheet yang disetujui. Jam pada
   minggu yang belum disetujui (draf, diajukan, atau ditolak) tidak dihitung; satu baris menyebut
   jumlahnya: *⟨n⟩ jam pada timesheet yang belum disetujui tidak dihitung.*
+- Bila satu baris klaim biaya menyebut pembelian yang dihitung dalam perintah kerja proyek itu, baris
+  tersebut tidak menambah biaya dan yang dihitung adalah jumlah pembelian, juga bila klaimnya lebih besar
+  atau lebih kecil. Bila pembelian itu tidak dihitung dalam perintah kerja mana pun, baris tersebut
+  dihitung dalam perintah kerja klaimnya, dan total proyek tetap menghitung pengeluaran itu satu kali.
 - Tiap angka dapat menampilkan **dasarnya** — catatan biaya di baliknya — sesuai permintaan.
 - Biaya bersama tanpa dasar menampilkan **Belum dialokasikan** sampai pembagian khusus yang
   sah disimpan.

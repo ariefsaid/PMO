@@ -4376,3 +4376,21 @@ Two rules follow from the specification. The delivery team chose them on 2027-01
 |---|---|
 | A day that fails to read | The totals of the period read "Not shown". They never show a partial sum. |
 | People and machines not counted | The HR Officer sees only people whose home project is missing. That list never says who has no rate. |
+
+## OD-DP-2 — Project cost and work order cost count a purchase and its linked claim once (owner, 2027-01-02)
+
+The owner said: "use the same field in both costs". The field is the purchase on the line of an expense claim. Daily profit already
+reads it. This is a separate change from daily profit, so OD-DP-1 stays as it is.
+
+| Case | What counts |
+|---|---|
+| The purchase counts in the figure | The purchase. The claim line adds nothing. |
+| The purchase does not count yet | The claim line, as before. |
+| The claim is higher or lower than the purchase | The amount of the purchase. |
+| The line names no purchase | The claim line, as before. |
+| The purchase counts in a work order of the project | That work order holds the cost. The claim line adds nothing to any work order. |
+| The purchase counts in no work order | The work order of the claim holds the line. Project cost still counts the spending once. |
+| The project reads the ledger of the accounting system | The ledger. The link changes nothing. |
+
+Each figure asks its own rule whether a purchase counts. One database function, `claim_line_purchases`, gives the link to all of them.
+Who can read a figure does not change.

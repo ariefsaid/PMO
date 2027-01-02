@@ -1,0 +1,5 @@
+{
+  "definer_functions": [
+    "claim_lines_in_spend_approval(uuid[])"
+  ]
+}

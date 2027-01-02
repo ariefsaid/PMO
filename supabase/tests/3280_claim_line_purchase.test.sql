@@ -361,8 +361,8 @@ select is((select string_agg(r ->> 'label' || ' ' || coalesce(r ->> 'amount', '-
              from jsonb_array_elements(dp_day_records(pg_temp.u('org'), pg_temp.u('p5'), '2026-10-12', true, (select to_jsonb(f) -> 'by_group' from dp_day_figures(pg_temp.u('org'), array[pg_temp.u('p5')], '2026-10-12', '2026-10-12') f))) with ordinality x(r, o)),
   'Other · made up 7.00 false; Other · made up - true; Other · made up - true', 'the opened day shows the line as counted with its purchase, without an amount');
 
--- ── no other figure changes ─────────────────────────────────────────────────────────────────────────
--- The pair of purchase and claim counts twice in these figures with and without the link. This test pins that the link changes nothing.
+-- ── the other cost figures follow the link too (3306, 3309) ─────────────────────────────────────────
+-- Without the link the purchase and the claim both count. With it the paid purchase counts and the claim line adds nothing.
 select pg_temp.project('o1'), pg_temp.buy('o1b', 'o1', '[{"k":"a","q":10,"r":100}]'), pg_temp.bill('o1i', 'o1b', '2026-10-04', 1000, '{"a":[10,100]}'), pg_temp.pay('o1b', '2026-10-05', 1000, 'o1i'), pg_temp.claim('o1c', 'o1', null, 'Paid'), pg_temp.wo('o1w', 'o1');
 update procurements set work_order_id = pg_temp.u('o1w'), budget_category = 'Materials', status = 'Paid' where id = pg_temp.u('o1b');
 update procurement_invoices set work_order_id = pg_temp.u('o1w') where id = pg_temp.u('o1i');
@@ -376,8 +376,8 @@ set local session_replication_role = replica;
 update expense_claim_lines set procurement_id = pg_temp.u('o1b') where claim_id = pg_temp.u('o1c');
 set local session_replication_role = origin;
 select is(pg_temp.got('o1'), 'materials 1000', 'fixture: daily profit counts the linked pair once');
-select is(get_project_finances(pg_temp.u('o1')), (select project_cost from before_link), 'project cost is the same before and after the link');
-select is((select jsonb_agg(to_jsonb(w) order by to_jsonb(w)::text) from work_order_cost_amounts(pg_temp.u('o1')) w), (select order_cost from before_link), 'work order cost is the same before and after the link');
+select is((get_project_finances(pg_temp.u('o1')) -> 'actuals' ->> 'total')::numeric, 1000.00, 'project cost holds the spending once after the link');
+select is((select sum(w.amount::numeric) from work_order_cost_amounts(pg_temp.u('o1')) w where w.work_order_id = pg_temp.u('o1w')), 1000.00, 'work order cost holds the spending once after the link');
 
 -- ── the purchases with a cost, without any claim ────────────────────────────────────────────────────
 select is((select string_agg(k, ' ' order by k) from unnest(array['p1b', 'p2b', 'c1b', 'c2b', 'c3b', 'm1b']) k where pg_temp.u(k) in (
