@@ -1,0 +1,28 @@
+# daily profit contract (3271): SECURITY DEFINER calls made under a member's JWT. Each refuses a field account and a person who is not an
+# active member first, then asks for its own right, and reads and writes only rows of the caller's own organisation.
+# Proven by supabase/tests/3270_daily_profit_contract.test.sql.
+daily_profit_page
+daily_profit_projects
+daily_profit_day
+daily_profit_changes
+daily_profit_left_out
+get_daily_profit_setup
+get_people_home_projects
+get_equipment_home_projects
+get_equipment_monthly_costs
+get_dp_bill_covers
+save_equipment_monthly_cost
+end_equipment_monthly_cost
+save_people_home_project
+save_equipment_home_project
+save_fuel_price
+archive_fuel_price
+save_daily_profit_settings
+save_daily_cost_group
+save_dp_bill_cover
+remove_dp_bill_cover
+set_work_weekdays
+people_home_project_check
+people_home_project_apply
+equipment_home_project_check
+equipment_home_project_apply

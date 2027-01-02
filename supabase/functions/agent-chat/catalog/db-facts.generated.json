@@ -6604,6 +6604,276 @@
     },
     {
       "schema": "public",
+      "name": "daily_cost_groups",
+      "kind": "r",
+      "description": null,
+      "primaryKey": [
+        "org_id",
+        "group_key"
+      ],
+      "columns": [
+        {
+          "name": "org_id",
+          "udt_name": "uuid",
+          "ordinal": 1,
+          "description": null,
+          "select": false
+        },
+        {
+          "name": "group_key",
+          "udt_name": "text",
+          "ordinal": 2,
+          "description": null,
+          "select": false
+        },
+        {
+          "name": "name",
+          "udt_name": "text",
+          "ordinal": 3,
+          "description": null,
+          "select": false
+        },
+        {
+          "name": "mark",
+          "udt_name": "text",
+          "ordinal": 4,
+          "description": null,
+          "select": false
+        },
+        {
+          "name": "updated_by",
+          "udt_name": "uuid",
+          "ordinal": 5,
+          "description": null,
+          "select": false
+        },
+        {
+          "name": "updated_at",
+          "udt_name": "timestamptz",
+          "ordinal": 6,
+          "description": null,
+          "select": false
+        }
+      ]
+    },
+    {
+      "schema": "public",
+      "name": "daily_profit_changes",
+      "kind": "r",
+      "description": null,
+      "primaryKey": [
+        "id"
+      ],
+      "columns": [
+        {
+          "name": "id",
+          "udt_name": "uuid",
+          "ordinal": 1,
+          "description": null,
+          "select": false
+        },
+        {
+          "name": "org_id",
+          "udt_name": "uuid",
+          "ordinal": 2,
+          "description": null,
+          "select": false
+        },
+        {
+          "name": "project_id",
+          "udt_name": "uuid",
+          "ordinal": 3,
+          "description": null,
+          "select": false
+        },
+        {
+          "name": "work_date",
+          "udt_name": "date",
+          "ordinal": 4,
+          "description": null,
+          "select": false
+        },
+        {
+          "name": "settled_at",
+          "udt_name": "timestamptz",
+          "ordinal": 5,
+          "description": null,
+          "select": false
+        },
+        {
+          "name": "old_profit",
+          "udt_name": "numeric",
+          "ordinal": 6,
+          "description": null,
+          "select": false
+        },
+        {
+          "name": "new_profit",
+          "udt_name": "numeric",
+          "ordinal": 7,
+          "description": null,
+          "select": false
+        },
+        {
+          "name": "causes",
+          "udt_name": "_text",
+          "ordinal": 8,
+          "description": null,
+          "select": false
+        },
+        {
+          "name": "groups",
+          "udt_name": "jsonb",
+          "ordinal": 9,
+          "description": null,
+          "select": false
+        }
+      ]
+    },
+    {
+      "schema": "public",
+      "name": "daily_profit_seals",
+      "kind": "r",
+      "description": null,
+      "primaryKey": [
+        "project_id",
+        "work_date"
+      ],
+      "columns": [
+        {
+          "name": "org_id",
+          "udt_name": "uuid",
+          "ordinal": 1,
+          "description": null,
+          "select": false
+        },
+        {
+          "name": "project_id",
+          "udt_name": "uuid",
+          "ordinal": 2,
+          "description": null,
+          "select": false
+        },
+        {
+          "name": "work_date",
+          "udt_name": "date",
+          "ordinal": 3,
+          "description": null,
+          "select": false
+        },
+        {
+          "name": "revenue",
+          "udt_name": "numeric",
+          "ordinal": 4,
+          "description": null,
+          "select": false
+        },
+        {
+          "name": "fixed",
+          "udt_name": "numeric",
+          "ordinal": 5,
+          "description": null,
+          "select": false
+        },
+        {
+          "name": "variable",
+          "udt_name": "numeric",
+          "ordinal": 6,
+          "description": null,
+          "select": false
+        },
+        {
+          "name": "profit",
+          "udt_name": "numeric",
+          "ordinal": 7,
+          "description": null,
+          "select": false
+        },
+        {
+          "name": "profit_shown",
+          "udt_name": "bool",
+          "ordinal": 8,
+          "description": null,
+          "select": false
+        },
+        {
+          "name": "complete",
+          "udt_name": "bool",
+          "ordinal": 9,
+          "description": null,
+          "select": false
+        },
+        {
+          "name": "groups",
+          "udt_name": "jsonb",
+          "ordinal": 10,
+          "description": null,
+          "select": false
+        },
+        {
+          "name": "sealed_at",
+          "udt_name": "timestamptz",
+          "ordinal": 11,
+          "description": null,
+          "select": false
+        }
+      ]
+    },
+    {
+      "schema": "public",
+      "name": "daily_profit_settings",
+      "kind": "r",
+      "description": null,
+      "primaryKey": [
+        "org_id"
+      ],
+      "columns": [
+        {
+          "name": "org_id",
+          "udt_name": "uuid",
+          "ordinal": 1,
+          "description": null,
+          "select": false
+        },
+        {
+          "name": "fuel_method",
+          "udt_name": "text",
+          "ordinal": 2,
+          "description": null,
+          "select": false
+        },
+        {
+          "name": "fuel_item_ids",
+          "udt_name": "_uuid",
+          "ordinal": 3,
+          "description": null,
+          "select": false
+        },
+        {
+          "name": "erp_only_accounts",
+          "udt_name": "_text",
+          "ordinal": 4,
+          "description": null,
+          "select": false
+        },
+        {
+          "name": "updated_by",
+          "udt_name": "uuid",
+          "ordinal": 5,
+          "description": null,
+          "select": false
+        },
+        {
+          "name": "updated_at",
+          "udt_name": "timestamptz",
+          "ordinal": 6,
+          "description": null,
+          "select": false
+        }
+      ]
+    },
+    {
+      "schema": "public",
       "name": "daily_site_reports",
       "kind": "r",
       "description": null,
@@ -7124,6 +7394,80 @@
           "ordinal": 5,
           "description": null,
           "select": true
+        }
+      ]
+    },
+    {
+      "schema": "public",
+      "name": "dp_bill_covers",
+      "kind": "r",
+      "description": null,
+      "primaryKey": [
+        "id"
+      ],
+      "columns": [
+        {
+          "name": "id",
+          "udt_name": "uuid",
+          "ordinal": 1,
+          "description": null,
+          "select": false
+        },
+        {
+          "name": "org_id",
+          "udt_name": "uuid",
+          "ordinal": 2,
+          "description": null,
+          "select": false
+        },
+        {
+          "name": "invoice_id",
+          "udt_name": "uuid",
+          "ordinal": 3,
+          "description": null,
+          "select": false
+        },
+        {
+          "name": "group_key",
+          "udt_name": "text",
+          "ordinal": 4,
+          "description": null,
+          "select": false
+        },
+        {
+          "name": "asset_id",
+          "udt_name": "uuid",
+          "ordinal": 5,
+          "description": null,
+          "select": false
+        },
+        {
+          "name": "cover_from",
+          "udt_name": "date",
+          "ordinal": 6,
+          "description": null,
+          "select": false
+        },
+        {
+          "name": "cover_to",
+          "udt_name": "date",
+          "ordinal": 7,
+          "description": null,
+          "select": false
+        },
+        {
+          "name": "created_by",
+          "udt_name": "uuid",
+          "ordinal": 8,
+          "description": null,
+          "select": false
+        },
+        {
+          "name": "created_at",
+          "udt_name": "timestamptz",
+          "ordinal": 9,
+          "description": null,
+          "select": false
         }
       ]
     },
@@ -8708,6 +9052,147 @@
           "name": "created_at",
           "udt_name": "timestamptz",
           "ordinal": 6,
+          "description": null,
+          "select": false
+        }
+      ]
+    },
+    {
+      "schema": "public",
+      "name": "equipment_home_projects",
+      "kind": "r",
+      "description": null,
+      "primaryKey": [
+        "id"
+      ],
+      "columns": [
+        {
+          "name": "id",
+          "udt_name": "uuid",
+          "ordinal": 1,
+          "description": null,
+          "select": false
+        },
+        {
+          "name": "org_id",
+          "udt_name": "uuid",
+          "ordinal": 2,
+          "description": null,
+          "select": false
+        },
+        {
+          "name": "asset_id",
+          "udt_name": "uuid",
+          "ordinal": 3,
+          "description": null,
+          "select": false
+        },
+        {
+          "name": "project_id",
+          "udt_name": "uuid",
+          "ordinal": 4,
+          "description": null,
+          "select": false
+        },
+        {
+          "name": "starts_on",
+          "udt_name": "date",
+          "ordinal": 5,
+          "description": null,
+          "select": false
+        },
+        {
+          "name": "created_by",
+          "udt_name": "uuid",
+          "ordinal": 6,
+          "description": null,
+          "select": false
+        },
+        {
+          "name": "created_at",
+          "udt_name": "timestamptz",
+          "ordinal": 7,
+          "description": null,
+          "select": false
+        }
+      ]
+    },
+    {
+      "schema": "public",
+      "name": "equipment_monthly_costs",
+      "kind": "r",
+      "description": null,
+      "primaryKey": [
+        "id"
+      ],
+      "columns": [
+        {
+          "name": "id",
+          "udt_name": "uuid",
+          "ordinal": 1,
+          "description": null,
+          "select": false
+        },
+        {
+          "name": "org_id",
+          "udt_name": "uuid",
+          "ordinal": 2,
+          "description": null,
+          "select": false
+        },
+        {
+          "name": "asset_id",
+          "udt_name": "uuid",
+          "ordinal": 3,
+          "description": null,
+          "select": false
+        },
+        {
+          "name": "starts_on",
+          "udt_name": "date",
+          "ordinal": 4,
+          "description": null,
+          "select": false
+        },
+        {
+          "name": "ends_on",
+          "udt_name": "date",
+          "ordinal": 5,
+          "description": null,
+          "select": false
+        },
+        {
+          "name": "amount",
+          "udt_name": "numeric",
+          "ordinal": 6,
+          "description": null,
+          "select": false
+        },
+        {
+          "name": "currency",
+          "udt_name": "text",
+          "ordinal": 7,
+          "description": null,
+          "select": false
+        },
+        {
+          "name": "created_by",
+          "udt_name": "uuid",
+          "ordinal": 8,
+          "description": null,
+          "select": false
+        },
+        {
+          "name": "created_at",
+          "udt_name": "timestamptz",
+          "ordinal": 9,
+          "description": null,
+          "select": false
+        },
+        {
+          "name": "archived_at",
+          "udt_name": "timestamptz",
+          "ordinal": 10,
           "description": null,
           "select": false
         }
@@ -15138,6 +15623,73 @@
     },
     {
       "schema": "public",
+      "name": "fuel_prices",
+      "kind": "r",
+      "description": null,
+      "primaryKey": [
+        "id"
+      ],
+      "columns": [
+        {
+          "name": "id",
+          "udt_name": "uuid",
+          "ordinal": 1,
+          "description": null,
+          "select": false
+        },
+        {
+          "name": "org_id",
+          "udt_name": "uuid",
+          "ordinal": 2,
+          "description": null,
+          "select": false
+        },
+        {
+          "name": "starts_on",
+          "udt_name": "date",
+          "ordinal": 3,
+          "description": null,
+          "select": false
+        },
+        {
+          "name": "price_per_litre",
+          "udt_name": "numeric",
+          "ordinal": 4,
+          "description": null,
+          "select": false
+        },
+        {
+          "name": "currency",
+          "udt_name": "text",
+          "ordinal": 5,
+          "description": null,
+          "select": false
+        },
+        {
+          "name": "created_by",
+          "udt_name": "uuid",
+          "ordinal": 6,
+          "description": null,
+          "select": false
+        },
+        {
+          "name": "created_at",
+          "udt_name": "timestamptz",
+          "ordinal": 7,
+          "description": null,
+          "select": false
+        },
+        {
+          "name": "archived_at",
+          "udt_name": "timestamptz",
+          "ordinal": 8,
+          "description": null,
+          "select": false
+        }
+      ]
+    },
+    {
+      "schema": "public",
       "name": "fx_rates",
       "kind": "r",
       "description": null,
@@ -17510,6 +18062,13 @@
           "name": "created_at",
           "udt_name": "timestamptz",
           "ordinal": 16,
+          "description": null,
+          "select": true
+        },
+        {
+          "name": "worker_id",
+          "udt_name": "uuid",
+          "ordinal": 17,
           "description": null,
           "select": true
         }
@@ -23432,6 +23991,66 @@
           "ordinal": 5,
           "description": null,
           "select": true
+        }
+      ]
+    },
+    {
+      "schema": "public",
+      "name": "people_home_projects",
+      "kind": "r",
+      "description": null,
+      "primaryKey": [
+        "id"
+      ],
+      "columns": [
+        {
+          "name": "id",
+          "udt_name": "uuid",
+          "ordinal": 1,
+          "description": null,
+          "select": false
+        },
+        {
+          "name": "org_id",
+          "udt_name": "uuid",
+          "ordinal": 2,
+          "description": null,
+          "select": false
+        },
+        {
+          "name": "worker_id",
+          "udt_name": "uuid",
+          "ordinal": 3,
+          "description": null,
+          "select": false
+        },
+        {
+          "name": "project_id",
+          "udt_name": "uuid",
+          "ordinal": 4,
+          "description": null,
+          "select": false
+        },
+        {
+          "name": "starts_on",
+          "udt_name": "date",
+          "ordinal": 5,
+          "description": null,
+          "select": false
+        },
+        {
+          "name": "created_by",
+          "udt_name": "uuid",
+          "ordinal": 6,
+          "description": null,
+          "select": false
+        },
+        {
+          "name": "created_at",
+          "udt_name": "timestamptz",
+          "ordinal": 7,
+          "description": null,
+          "select": false
         }
       ]
     },
@@ -42852,6 +43471,15 @@
     },
     {
       "schema": "public",
+      "name": "archive_fuel_price",
+      "arguments": "p_id uuid",
+      "argumentNames": [
+        "p_id"
+      ],
+      "execute": true
+    },
+    {
+      "schema": "public",
       "name": "archive_labour_assignment_if_current",
       "arguments": "p_expected jsonb, p_expected_intervals jsonb",
       "argumentNames": [
@@ -46939,6 +47567,76 @@
     },
     {
       "schema": "public",
+      "name": "daily_profit_changes",
+      "arguments": "p jsonb",
+      "argumentNames": [
+        "p"
+      ],
+      "execute": true
+    },
+    {
+      "schema": "public",
+      "name": "daily_profit_day",
+      "arguments": "p jsonb",
+      "argumentNames": [
+        "p"
+      ],
+      "execute": true
+    },
+    {
+      "schema": "public",
+      "name": "daily_profit_left_out",
+      "arguments": "p jsonb",
+      "argumentNames": [
+        "p"
+      ],
+      "execute": true
+    },
+    {
+      "schema": "public",
+      "name": "daily_profit_page",
+      "arguments": "p jsonb",
+      "argumentNames": [
+        "p"
+      ],
+      "execute": true
+    },
+    {
+      "schema": "public",
+      "name": "daily_profit_projects",
+      "arguments": "p jsonb",
+      "argumentNames": [
+        "p"
+      ],
+      "execute": true
+    },
+    {
+      "schema": "public",
+      "name": "daily_profit_sees_pay",
+      "arguments": "",
+      "argumentNames": null,
+      "execute": false
+    },
+    {
+      "schema": "public",
+      "name": "daily_profit_settle",
+      "arguments": "p_org uuid, p_from date, p_to date",
+      "argumentNames": [
+        "p_org",
+        "p_from",
+        "p_to"
+      ],
+      "execute": false
+    },
+    {
+      "schema": "public",
+      "name": "daily_profit_settle_all",
+      "arguments": "",
+      "argumentNames": null,
+      "execute": false
+    },
+    {
+      "schema": "public",
       "name": "daily_report_may_decide",
       "arguments": "p_record uuid",
       "argumentNames": [
@@ -47173,6 +47871,336 @@
         "p_tier"
       ],
       "execute": true
+    },
+    {
+      "schema": "public",
+      "name": "dp_assert_same_org",
+      "arguments": "",
+      "argumentNames": null,
+      "execute": false
+    },
+    {
+      "schema": "public",
+      "name": "dp_cost_core",
+      "arguments": "p_org uuid, p_projects uuid[], p_from date, p_to date",
+      "argumentNames": [
+        "p_org",
+        "p_projects",
+        "p_from",
+        "p_to"
+      ],
+      "execute": false
+    },
+    {
+      "schema": "public",
+      "name": "dp_cost_expenses",
+      "arguments": "p_org uuid, p_projects uuid[], p_from date, p_to date",
+      "argumentNames": [
+        "p_org",
+        "p_projects",
+        "p_from",
+        "p_to"
+      ],
+      "execute": false
+    },
+    {
+      "schema": "public",
+      "name": "dp_cost_fuel",
+      "arguments": "p_org uuid, p_projects uuid[], p_from date, p_to date",
+      "argumentNames": [
+        "p_org",
+        "p_projects",
+        "p_from",
+        "p_to"
+      ],
+      "execute": false
+    },
+    {
+      "schema": "public",
+      "name": "dp_cost_groups",
+      "arguments": "p_org uuid",
+      "argumentNames": [
+        "p_org",
+        "group_key",
+        "name",
+        "mark",
+        "sort"
+      ],
+      "execute": false
+    },
+    {
+      "schema": "public",
+      "name": "dp_cost_machines",
+      "arguments": "p_org uuid, p_projects uuid[], p_from date, p_to date",
+      "argumentNames": [
+        "p_org",
+        "p_projects",
+        "p_from",
+        "p_to"
+      ],
+      "execute": false
+    },
+    {
+      "schema": "public",
+      "name": "dp_cost_materials",
+      "arguments": "p_org uuid, p_projects uuid[], p_from date, p_to date",
+      "argumentNames": [
+        "p_org",
+        "p_projects",
+        "p_from",
+        "p_to"
+      ],
+      "execute": false
+    },
+    {
+      "schema": "public",
+      "name": "dp_cost_people",
+      "arguments": "p_org uuid, p_projects uuid[], p_from date, p_to date",
+      "argumentNames": [
+        "p_org",
+        "p_projects",
+        "p_from",
+        "p_to"
+      ],
+      "execute": false
+    },
+    {
+      "schema": "public",
+      "name": "dp_cost_subcontract",
+      "arguments": "p_org uuid, p_projects uuid[], p_from date, p_to date",
+      "argumentNames": [
+        "p_org",
+        "p_projects",
+        "p_from",
+        "p_to"
+      ],
+      "execute": false
+    },
+    {
+      "schema": "public",
+      "name": "dp_day_figures",
+      "arguments": "p_org uuid, p_projects uuid[], p_from date, p_to date",
+      "argumentNames": [
+        "p_org",
+        "p_projects",
+        "p_from",
+        "p_to",
+        "project_id",
+        "work_date",
+        "working",
+        "state",
+        "cost_incomplete",
+        "revenue_missing_count",
+        "failed",
+        "revenue_validated",
+        "revenue_waiting",
+        "fixed",
+        "variable",
+        "unused",
+        "estimate",
+        "pending",
+        "profit",
+        "expected_profit",
+        "counted",
+        "by_group"
+      ],
+      "execute": false
+    },
+    {
+      "schema": "public",
+      "name": "dp_day_state",
+      "arguments": "p_org uuid, p_projects uuid[], p_from date, p_to date",
+      "argumentNames": [
+        "p_org",
+        "p_projects",
+        "p_from",
+        "p_to",
+        "project_id",
+        "work_date",
+        "has_validated",
+        "pending_reports",
+        "pending_attendance",
+        "pending_timesheets",
+        "pending_machine_use",
+        "complete"
+      ],
+      "execute": false
+    },
+    {
+      "schema": "public",
+      "name": "dp_erp_only_total",
+      "arguments": "p_org uuid, p_project uuid, p_from date, p_to date",
+      "argumentNames": [
+        "p_org",
+        "p_project",
+        "p_from",
+        "p_to",
+        "amount",
+        "as_of"
+      ],
+      "execute": false
+    },
+    {
+      "schema": "public",
+      "name": "dp_left_out_machines",
+      "arguments": "p_org uuid, p_from date, p_to date",
+      "argumentNames": [
+        "p_org",
+        "p_from",
+        "p_to",
+        "id",
+        "name",
+        "code",
+        "reason",
+        "records"
+      ],
+      "execute": false
+    },
+    {
+      "schema": "public",
+      "name": "dp_left_out_people",
+      "arguments": "p_org uuid, p_from date, p_to date",
+      "argumentNames": [
+        "p_org",
+        "p_from",
+        "p_to",
+        "id",
+        "name",
+        "code",
+        "reason",
+        "records"
+      ],
+      "execute": false
+    },
+    {
+      "schema": "public",
+      "name": "dp_may_read",
+      "arguments": "p_project uuid",
+      "argumentNames": [
+        "p_project"
+      ],
+      "execute": false
+    },
+    {
+      "schema": "public",
+      "name": "dp_may_record_bill",
+      "arguments": "p_procurement uuid",
+      "argumentNames": [
+        "p_procurement"
+      ],
+      "execute": false
+    },
+    {
+      "schema": "public",
+      "name": "dp_may_write_people_home",
+      "arguments": "",
+      "argumentNames": null,
+      "execute": false
+    },
+    {
+      "schema": "public",
+      "name": "dp_month_part",
+      "arguments": "p_monthly numeric, p_working_days integer, p_is_last boolean, p_whole_month boolean",
+      "argumentNames": [
+        "p_monthly",
+        "p_working_days",
+        "p_is_last",
+        "p_whole_month"
+      ],
+      "execute": false
+    },
+    {
+      "schema": "public",
+      "name": "dp_people_hours",
+      "arguments": "p_org uuid, p_workers uuid[], p_from date, p_to date",
+      "argumentNames": [
+        "p_org",
+        "p_workers",
+        "p_from",
+        "p_to",
+        "worker_id",
+        "project_id",
+        "work_date",
+        "hours"
+      ],
+      "execute": false
+    },
+    {
+      "schema": "public",
+      "name": "dp_person_rate_segments",
+      "arguments": "p_org uuid, p_workers uuid[], p_from date, p_to date",
+      "argumentNames": [
+        "p_org",
+        "p_workers",
+        "p_from",
+        "p_to",
+        "worker_id",
+        "valid_from",
+        "valid_to",
+        "basis",
+        "amount",
+        "day_hours",
+        "month_hours",
+        "overtime_multiplier",
+        "source"
+      ],
+      "execute": false
+    },
+    {
+      "schema": "public",
+      "name": "dp_revenue_days",
+      "arguments": "p_org uuid, p_projects uuid[], p_from date, p_to date",
+      "argumentNames": [
+        "p_org",
+        "p_projects",
+        "p_from",
+        "p_to",
+        "project_id",
+        "work_date",
+        "validated",
+        "waiting",
+        "foreign_revenue_count",
+        "no_rate_count"
+      ],
+      "execute": false
+    },
+    {
+      "schema": "public",
+      "name": "dp_split_amount",
+      "arguments": "p_amount numeric, p_weights numeric[]",
+      "argumentNames": [
+        "p_amount",
+        "p_weights"
+      ],
+      "execute": false
+    },
+    {
+      "schema": "public",
+      "name": "dp_unsettled_advances",
+      "arguments": "p_org uuid, p_project uuid",
+      "argumentNames": [
+        "p_org",
+        "p_project",
+        "currency",
+        "advance_count",
+        "outstanding"
+      ],
+      "execute": false
+    },
+    {
+      "schema": "public",
+      "name": "dp_waiting_bills",
+      "arguments": "p_org uuid, p_projects uuid[], p_from date, p_to date",
+      "argumentNames": [
+        "p_org",
+        "p_projects",
+        "p_from",
+        "p_to",
+        "project_id",
+        "rental_bills_waiting",
+        "bills_without_day"
+      ],
+      "execute": false
     },
     {
       "schema": "public",
@@ -47845,6 +48873,16 @@
     },
     {
       "schema": "public",
+      "name": "end_equipment_monthly_cost",
+      "arguments": "p_id uuid, p_ends_on date",
+      "argumentNames": [
+        "p_id",
+        "p_ends_on"
+      ],
+      "execute": true
+    },
+    {
+      "schema": "public",
       "name": "end_equipment_rental_term",
       "arguments": "p_id uuid, p_to date",
       "argumentNames": [
@@ -48251,6 +49289,24 @@
         "rate_unit"
       ],
       "execute": false
+    },
+    {
+      "schema": "public",
+      "name": "equipment_home_project_apply",
+      "arguments": "p_rows jsonb",
+      "argumentNames": [
+        "p_rows"
+      ],
+      "execute": true
+    },
+    {
+      "schema": "public",
+      "name": "equipment_home_project_check",
+      "arguments": "p_rows jsonb",
+      "argumentNames": [
+        "p_rows"
+      ],
+      "execute": true
     },
     {
       "schema": "public",
@@ -49039,9 +50095,25 @@
     },
     {
       "schema": "public",
+      "name": "get_daily_profit_setup",
+      "arguments": "",
+      "argumentNames": null,
+      "execute": true
+    },
+    {
+      "schema": "public",
       "name": "get_daily_report_steps",
       "arguments": "",
       "argumentNames": null,
+      "execute": true
+    },
+    {
+      "schema": "public",
+      "name": "get_dp_bill_covers",
+      "arguments": "p_invoice uuid",
+      "argumentNames": [
+        "p_invoice"
+      ],
       "execute": true
     },
     {
@@ -49050,6 +50122,24 @@
       "arguments": "p_report_id uuid",
       "argumentNames": [
         "p_report_id"
+      ],
+      "execute": true
+    },
+    {
+      "schema": "public",
+      "name": "get_equipment_home_projects",
+      "arguments": "p_asset uuid",
+      "argumentNames": [
+        "p_asset"
+      ],
+      "execute": true
+    },
+    {
+      "schema": "public",
+      "name": "get_equipment_monthly_costs",
+      "arguments": "p_asset uuid",
+      "argumentNames": [
+        "p_asset"
       ],
       "execute": true
     },
@@ -49427,6 +50517,15 @@
         "total",
         "receipt_count",
         "unknown_count"
+      ],
+      "execute": true
+    },
+    {
+      "schema": "public",
+      "name": "get_people_home_projects",
+      "arguments": "p_worker uuid",
+      "argumentNames": [
+        "p_worker"
       ],
       "execute": true
     },
@@ -51820,6 +52919,18 @@
         "hours",
         "amount",
         "person_id"
+      ],
+      "execute": false
+    },
+    {
+      "schema": "public",
+      "name": "labour_own_rate_for",
+      "arguments": "p_org uuid, p_worker uuid, p_profile uuid, p_date date",
+      "argumentNames": [
+        "p_org",
+        "p_worker",
+        "p_profile",
+        "p_date"
       ],
       "execute": false
     },
@@ -55711,6 +56822,22 @@
     },
     {
       "schema": "public",
+      "name": "org_working_days",
+      "arguments": "p_org uuid, p_from date, p_to date",
+      "argumentNames": [
+        "p_org",
+        "p_from",
+        "p_to",
+        "day",
+        "is_working",
+        "working_days_in_month",
+        "is_last_working_day",
+        "label"
+      ],
+      "execute": false
+    },
+    {
+      "schema": "public",
       "name": "organization_id_by_name",
       "arguments": "p_name text",
       "argumentNames": [
@@ -55836,6 +56963,24 @@
       "arguments": "",
       "argumentNames": null,
       "execute": false
+    },
+    {
+      "schema": "public",
+      "name": "people_home_project_apply",
+      "arguments": "p_rows jsonb",
+      "argumentNames": [
+        "p_rows"
+      ],
+      "execute": true
+    },
+    {
+      "schema": "public",
+      "name": "people_home_project_check",
+      "arguments": "p_rows jsonb",
+      "argumentNames": [
+        "p_rows"
+      ],
+      "execute": true
     },
     {
       "schema": "public",
@@ -58837,6 +59982,15 @@
     },
     {
       "schema": "public",
+      "name": "remove_dp_bill_cover",
+      "arguments": "p_id uuid",
+      "argumentNames": [
+        "p_id"
+      ],
+      "execute": true
+    },
+    {
+      "schema": "public",
       "name": "remove_erp_statement_published_context",
       "arguments": "",
       "argumentNames": null,
@@ -60092,10 +61246,55 @@
     },
     {
       "schema": "public",
+      "name": "save_daily_cost_group",
+      "arguments": "p jsonb",
+      "argumentNames": [
+        "p"
+      ],
+      "execute": true
+    },
+    {
+      "schema": "public",
+      "name": "save_daily_profit_settings",
+      "arguments": "p jsonb",
+      "argumentNames": [
+        "p"
+      ],
+      "execute": true
+    },
+    {
+      "schema": "public",
+      "name": "save_dp_bill_cover",
+      "arguments": "p jsonb",
+      "argumentNames": [
+        "p"
+      ],
+      "execute": true
+    },
+    {
+      "schema": "public",
       "name": "save_equipment_costing",
       "arguments": "p_setting jsonb",
       "argumentNames": [
         "p_setting"
+      ],
+      "execute": true
+    },
+    {
+      "schema": "public",
+      "name": "save_equipment_home_project",
+      "arguments": "p jsonb",
+      "argumentNames": [
+        "p"
+      ],
+      "execute": true
+    },
+    {
+      "schema": "public",
+      "name": "save_equipment_monthly_cost",
+      "arguments": "p jsonb",
+      "argumentNames": [
+        "p"
       ],
       "execute": true
     },
@@ -60127,6 +61326,15 @@
       "arguments": "p_entry jsonb",
       "argumentNames": [
         "p_entry"
+      ],
+      "execute": true
+    },
+    {
+      "schema": "public",
+      "name": "save_fuel_price",
+      "arguments": "p jsonb",
+      "argumentNames": [
+        "p"
       ],
       "execute": true
     },
@@ -60216,6 +61424,15 @@
       "argumentNames": [
         "p_id",
         "p_name"
+      ],
+      "execute": true
+    },
+    {
+      "schema": "public",
+      "name": "save_people_home_project",
+      "arguments": "p jsonb",
+      "argumentNames": [
+        "p"
       ],
       "execute": true
     },
@@ -61742,6 +62959,15 @@
         "p_tax_rate",
         "p_tax_base_numerator",
         "p_tax_base_denominator"
+      ],
+      "execute": true
+    },
+    {
+      "schema": "public",
+      "name": "set_work_weekdays",
+      "arguments": "p_weekdays smallint[]",
+      "argumentNames": [
+        "p_weekdays"
       ],
       "execute": true
     },

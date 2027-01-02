@@ -1,0 +1,128 @@
+{
+  "tables": [
+    {
+      "table": "equipment_monthly_costs",
+      "has_org": true,
+      "pk": "id",
+      "columns": "*",
+      "b_read": "none",
+      "by_id": "n/a: no API role has table privileges"
+    },
+    {
+      "table": "people_home_projects",
+      "has_org": true,
+      "pk": "id",
+      "columns": "*",
+      "b_read": "none",
+      "by_id": "n/a: no API role has table privileges"
+    },
+    {
+      "table": "equipment_home_projects",
+      "has_org": true,
+      "pk": "id",
+      "columns": "*",
+      "b_read": "none",
+      "by_id": "n/a: no API role has table privileges"
+    },
+    {
+      "table": "daily_profit_settings",
+      "has_org": true,
+      "pk": "org_id",
+      "columns": "*",
+      "b_read": "none",
+      "by_id": "n/a: no API role has table privileges"
+    },
+    {
+      "table": "fuel_prices",
+      "has_org": true,
+      "pk": "id",
+      "columns": "*",
+      "b_read": "none",
+      "by_id": "n/a: no API role has table privileges"
+    },
+    {
+      "table": "daily_cost_groups",
+      "has_org": true,
+      "pk": "org_id",
+      "columns": "*",
+      "b_read": "none",
+      "by_id": "n/a: no API role has table privileges"
+    },
+    {
+      "table": "daily_profit_seals",
+      "has_org": true,
+      "pk": "project_id",
+      "columns": "*",
+      "b_read": "none",
+      "by_id": "n/a: no API role has table privileges"
+    },
+    {
+      "table": "daily_profit_changes",
+      "has_org": true,
+      "pk": "id",
+      "columns": "*",
+      "b_read": "none",
+      "by_id": "n/a: no API role has table privileges"
+    },
+    {
+      "table": "dp_bill_covers",
+      "has_org": true,
+      "pk": "id",
+      "columns": "*",
+      "b_read": "none",
+      "by_id": "n/a: no API role has table privileges"
+    }
+  ],
+  "definer_functions": [
+    "archive_fuel_price(uuid)",
+    "daily_profit_changes(jsonb)",
+    "daily_profit_day(jsonb)",
+    "daily_profit_left_out(jsonb)",
+    "daily_profit_page(jsonb)",
+    "daily_profit_projects(jsonb)",
+    "daily_profit_sees_pay()",
+    "daily_profit_settle(uuid,date,date)",
+    "daily_profit_settle_all()",
+    "dp_cost_core(uuid,uuid[],date,date)",
+    "dp_cost_expenses(uuid,uuid[],date,date)",
+    "dp_cost_fuel(uuid,uuid[],date,date)",
+    "dp_cost_groups(uuid)",
+    "dp_cost_machines(uuid,uuid[],date,date)",
+    "dp_cost_materials(uuid,uuid[],date,date)",
+    "dp_cost_people(uuid,uuid[],date,date)",
+    "dp_cost_subcontract(uuid,uuid[],date,date)",
+    "dp_day_figures(uuid,uuid[],date,date)",
+    "dp_day_state(uuid,uuid[],date,date)",
+    "dp_erp_only_total(uuid,uuid,date,date)",
+    "dp_left_out_machines(uuid,date,date)",
+    "dp_left_out_people(uuid,date,date)",
+    "dp_may_read(uuid)",
+    "dp_may_record_bill(uuid)",
+    "dp_may_write_people_home()",
+    "dp_people_hours(uuid,uuid[],date,date)",
+    "dp_person_rate_segments(uuid,uuid[],date,date)",
+    "dp_revenue_days(uuid,uuid[],date,date)",
+    "dp_unsettled_advances(uuid,uuid)",
+    "dp_waiting_bills(uuid,uuid[],date,date)",
+    "end_equipment_monthly_cost(uuid,date)",
+    "equipment_home_project_apply(jsonb)",
+    "equipment_home_project_check(jsonb)",
+    "get_daily_profit_setup()",
+    "get_dp_bill_covers(uuid)",
+    "get_equipment_home_projects(uuid)",
+    "get_equipment_monthly_costs(uuid)",
+    "get_people_home_projects(uuid)",
+    "org_working_days(uuid,date,date)",
+    "people_home_project_apply(jsonb)",
+    "people_home_project_check(jsonb)",
+    "remove_dp_bill_cover(uuid)",
+    "save_daily_cost_group(jsonb)",
+    "save_daily_profit_settings(jsonb)",
+    "save_dp_bill_cover(jsonb)",
+    "save_equipment_home_project(jsonb)",
+    "save_equipment_monthly_cost(jsonb)",
+    "save_fuel_price(jsonb)",
+    "save_people_home_project(jsonb)",
+    "set_work_weekdays(smallint[])"
+  ]
+}
