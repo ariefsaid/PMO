@@ -1,0 +1,69 @@
+{
+  "import": {
+    "button": "Impor tarif",
+    "entity": "tarif",
+    "entityOne": "tarif",
+    "save_one": "Simpan {{count}} tarif",
+    "save_other": "Simpan {{count}} tarif",
+    "field": {
+      "code": "Kode",
+      "basis": "Tarif per",
+      "amount": "Jumlah",
+      "start": "Tanggal mulai",
+      "class": "Kelas tenaga kerja",
+      "overtime": "Pengali lembur",
+      "dayHours": "Jam per hari",
+      "monthHours": "Jam per bulan"
+    },
+    "hint": {
+      "code": "Kode orang di daftar personel.",
+      "basis": "jam, hari, atau bulan",
+      "amount": "Di atas 0, paling banyak 2 desimal.",
+      "start": "Tahun-bulan-tanggal, misalnya 2026-12-01.",
+      "class": "Kosong berarti kelas orang itu pada tanggal mulai.",
+      "overtime": "Dari 1 sampai 5. Kosong berarti 1.",
+      "dayHours": "Dari 1 sampai 24. Kosong berarti 8.",
+      "monthHours": "Dari 1 sampai 744. Kosong berarti 173."
+    },
+    "basis": {
+      "hourly": "jam",
+      "daily": "hari",
+      "monthly": "bulan"
+    },
+    "rate": {
+      "hourly": "{{amount}} per jam",
+      "daily": "{{amount}} per hari",
+      "monthly": "{{amount}} per bulan"
+    },
+    "effect": {
+      "ends": "{{rate}} berakhir {{date}}",
+      "replacesClass": "Menggantikan tarif kelas {{name}}",
+      "replacesRole": "Menggantikan tarif peran {{name}}",
+      "replacesOwn": "Menggantikan tarif saat ini",
+      "first": "Tarif pertama",
+      "unchanged": "Sudah tersimpan"
+    },
+    "refused": {
+      "codeMissing": "Kode belum diisi",
+      "unknownPerson": "Kode {{code}} tidak ada di daftar personel",
+      "vendorWorker": "Orang ini bekerja untuk vendor. Tagihan vendor adalah biayanya",
+      "repeatedRow": "Orang dan tanggal sama dengan baris {{row}}. Kedua baris ditolak",
+      "basis": "\"Tarif per\" harus jam, hari, atau bulan",
+      "amount": "Jumlah tidak valid",
+      "start": "Tanggal mulai tidak valid",
+      "classMissing": "Kelas belum ada di file dan di daftar personel",
+      "classUnknown": "Kelas \"{{name}}\" tidak ada",
+      "overtime": "Pengali lembur harus dari 1 sampai 5",
+      "dayHours": "Jam per hari harus dari 1 sampai 24",
+      "monthHours": "Jam per bulan harus dari 1 sampai 744",
+      "settledHours": "Jam sampai {{until}} sudah punya harga. Paling awal {{first}}",
+      "other": "Baris ini tidak dapat disimpan"
+    },
+    "result": {
+      "new": "Tarif baru disimpan",
+      "changed": "Tarif diganti",
+      "unchanged": "Tidak berubah",
+      "refused": "Ditolak"
+    }
+  }
+}
