@@ -35,7 +35,8 @@ export function parseLog(text) {
   return out.map(({ sql, params }) => {
     const values = {};
     for (const [, n, v] of params.matchAll(/\$(\d+) = (NULL|'(?:[^']|'')*')/g)) values[n] = v;
-    return sql.replace(/\$(\d+)\b/g, (all, n) => values[n] ?? all);
+    // The API sends the body of a call as json. A value that is written in has no type, so this says it.
+    return sql.replace('SELECT $1 AS json_data', 'SELECT $1::json AS json_data').replace(/\$(\d+)\b/g, (all, n) => values[n] ?? all);
   });
 }
 
@@ -149,6 +150,8 @@ async function main(argv) {
   const [all] = await Promise.all([session(ready, args.runs),
     ...Array.from({ length: args.jobs }, async () => { for (let r; (r = queue.shift());) Object.assign(r, await session([r], args.runs)); })]);
   const reads = list.map(({ role, name, screen, status, error, total, plans, cache, private: priv, peak }) => ({ role, name, screen, status, error, total, plans, cache, private: priv, peak }));
+  const failed = list.filter((r) => r.status < 400 && (r.error || !r.sql));
+  if (failed.length) { console.error(`${failed.length} reads answered in the API and failed here: ${failed[0].name}: ${failed[0].error ?? 'no statement found in the log'}`); process.exitCode = 1; }
   if (args.json) fs.writeFileSync(args.json, JSON.stringify({ all, reads }, null, 1));
   console.log([row(['Role', 'Read', 'total MB', 'plans MB', 'cache MB', 'private MB', 'peak MB']), row(['---', '---', '---:', '---:', '---:', '---:', '---:']),
     ...reads.sort((a, b) => (b.total ?? -1) - (a.total ?? -1)).map((r) => row([r.role, r.name, r.total ?? `status ${r.status}`, r.plans ?? '', r.cache ?? '', r.private ?? '', r.error ?? r.peak ?? ''])),
