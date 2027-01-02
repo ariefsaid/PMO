@@ -88,17 +88,17 @@ insert into companies (id, org_id, name, type) values (pg_temp.i('0f02'), pg_tem
 set local session_replication_role = origin;
 -- A row of the file: the given cells over a complete row.
 create function pg_temp.r(i int, c jsonb default '{}') returns jsonb language sql as $$
-  select jsonb_build_object('index', i, 'source_row_id', 'H-' || i, 'request_number', 'OLD-' || i, 'status', 'Paid', 'requested_on', '2026-03-02', 'requester_name', 'Person One', 'supplier_name', 'Supplier Alpha',
+  select jsonb_build_object('n', i + 1, 'source_row_id', 'H-' || i, 'request_number', 'OLD-' || i, 'status', 'Paid', 'requested_on', '2026-03-02', 'requester_name', 'Person One', 'supplier_name', 'Supplier Alpha',
     'amount', '100', 'currency', 'IDR', 'description', 'Rental of lifting equipment') || c $$;
 create function pg_temp.pre(u text, rows jsonb) returns text language sql volatile as $$ select pg_temp.run(u, format('select payment_request_import_preview(%L)', rows)) $$;
 create function pg_temp.sav(u text, rows jsonb, b uuid default pg_temp.i('0101'), h text[] default '{}') returns text language sql volatile as $$ select pg_temp.run(u, format('select payment_request_import_save(%L, %L, %L)', rows, b, h)) $$;
 create function pg_temp.short(j text) returns text language sql as $$
-  select string_agg((a ->> 'index') || ' ' || (a ->> 'case') || coalesce(' ' || (a ->> 'code'), ''), ', ' order by n)
+  select string_agg((a ->> 'n') || ' ' || (a ->> 'case') || coalesce(' ' || (a ->> 'reason'), '') || coalesce(' ' || (a ->> 'warning'), ''), ', ' order by n)
     from jsonb_array_elements(case when jsonb_typeof(j::jsonb) = 'object' then j::jsonb -> 'rows' else j::jsonb end) with ordinality x(a, n) $$;
 insert into projects (id, org_id, name, code, status) values (pg_temp.i('0a0b'), pg_temp.i('000b'), 'Other site', 'P-9', 'Ongoing Project');
 
 -- ── one answer for each row ────────────────────────────────────────────────────────────────────────
-select is(pg_temp.short(pg_temp.pre('00a1', jsonb_build_array(pg_temp.r(7, c)))), '7 ' || w, 'every row is answered with its reason: ' || why) from (values
+select is(pg_temp.short(pg_temp.pre('00a1', jsonb_build_array(pg_temp.r(7, c)))), '8 ' || w, 'every row is answered with its reason: ' || why) from (values
   ('{}'::jsonb, 'new', 'a complete row'), ('{"source_row_id": " "}', 'refused required_blank', 'no source row id'), ('{"request_number": null}', 'refused required_blank', 'no number'), ('{"status": ""}', 'refused required_blank', 'no status'),
   ('{"requested_on": ""}', 'refused required_blank', 'no day'), ('{"requester_name": ""}', 'refused required_blank', 'no requester'), ('{"supplier_name": ""}', 'refused required_blank', 'no supplier'), ('{"amount": ""}', 'refused required_blank', 'no amount'),
   ('{"currency": ""}', 'refused required_blank', 'no currency'), ('{"description": ""}', 'refused required_blank', 'no description'),
@@ -111,37 +111,38 @@ select is(pg_temp.short(pg_temp.pre('00a1', jsonb_build_array(pg_temp.r(7, c))))
   ('{"amount": "NaN"}', 'refused amount_invalid', 'no number'), ('{"amount": 12.5}', 'new', 'a number cell'), ('{"tax_amount": "x"}', 'refused amount_invalid', 'a bad tax amount'),
   ('{"currency": "RUPIAH"}', 'refused currency_invalid', 'a currency name'), ('{"currency": "usd"}', 'new', 'a currency in small letters'),
   (jsonb_build_object('description', repeat('x', 201)), 'refused text_too_long', 'a long description'), (jsonb_build_object('request_number', repeat('x', 61)), 'refused text_too_long', 'a long number'),
-  (jsonb_build_object('document_links', 'https://a.example/' || repeat('x', 2000)), 'refused text_too_long', 'a long address'),
+  (jsonb_build_object('document_links', jsonb_build_array('https://a.example/' || repeat('x', 2000))), 'refused text_too_long', 'a long address'),
   ('{"request_number": "REQ-2"}', 'refused number_taken', 'a number in use'), ('{"request_number": "OLD-0001"}', 'new', 'a number that another organisation uses'),
   ('{"request_number": "REQ-49"}', 'new', 'a number below the counter'), ('{"request_number": "REQ-0050"}', 'new number_ahead_of_counter', 'a number that the counter has not reached is a warning'),
-  ('{"status": "Open", "invoice_number": " hand-1 "}', 'refused already_entered', 'an open row that was entered by hand as a request'),
-  ('{"status": "Open", "invoice_number": "HAND-2", "supplier_name": "new supplier"}', 'refused already_entered', 'an open row that was entered by hand as a draft'),
+  ('{"status": "Open", "invoice_number": " hand-1 "}', 'left_out already_entered', 'an open row that was entered by hand as a request'),
+  ('{"status": "Open", "invoice_number": "HAND-2", "supplier_name": "new supplier"}', 'left_out already_entered', 'an open row that was entered by hand as a draft'),
   ('{"status": "Open", "invoice_number": "HAND-2"}', 'new', 'the same number of another supplier'), ('{"status": "Open", "invoice_number": "HAND-3"}', 'new', 'a cancelled request does not stand in the way'),
-  ('{"status": "Open", "invoice_number": "INV-0e01"}', 'refused already_entered', 'an open row that was entered by hand as a bill'), ('{"status": "Open", "invoice_number": "INV-0e05"}', 'new', 'a voided bill does not stand in the way'),
+  ('{"status": "Open", "invoice_number": "INV-0e01"}', 'left_out already_entered', 'an open row that was entered by hand as a bill'), ('{"status": "Open", "invoice_number": "INV-0e05"}', 'new', 'a voided bill does not stand in the way'),
   ('{"status": "Paid", "invoice_number": "HAND-1"}', 'new', 'a closed row is history and is loaded')) x(c, w, why);
-select is(pg_temp.short(pg_temp.pre('00a1', jsonb_build_array(pg_temp.r(0), pg_temp.r(1, '{"source_row_id": "H-0"}'), pg_temp.r(2, '{"request_number": "OLD-0"}')))), '0 new, 1 refused duplicate_in_file, 2 refused number_taken', 'a repeated key and a repeated number in one file');
+select is(pg_temp.short(pg_temp.pre('00a1', jsonb_build_array(pg_temp.r(0), pg_temp.r(1, '{"source_row_id": "H-0"}'), pg_temp.r(2, '{"request_number": "OLD-0"}')))), '1 new, 2 refused duplicate_in_file, 3 refused number_taken', 'a repeated key and a repeated number in one file');
 select is((select count(*)::int from payment_requests where origin = 'imported') + (select count(*)::int from payment_request_import_batches), 0, 'the preview writes nothing');
-select is(pg_temp.run('00a1', format('select %s(%L)', f, j)), '22023', f || ' takes 1 to 500 rows, each with its index') from unnest(array['payment_request_import_preview', 'payment_request_import_save']) f
+select is(pg_temp.run('00a1', format('select %s(%L)', f, j)), '22023', f || ' takes 1 to 500 rows, each with its number') from unnest(array['payment_request_import_preview', 'payment_request_import_save']) f
   cross join (values ('[]'::jsonb), ('{}'), (null), ('[{"source_row_id": "x"}]'), ((select jsonb_agg(pg_temp.r(g)) from generate_series(0, 500) g))) x(j);
+select is(pg_temp.pre('00a1', jsonb_build_array(pg_temp.r(0, jsonb_build_object(k, 'one text')))), '22023', 'the approvers and the links of a row are lists: ' || k) from unnest(array['approver_names', 'document_links']) k;
 
 savepoint cancelled_in_the_other_system;
 set local session_replication_role = replica;
 update procurement_invoices set erp_docstatus = 2 where id = pg_temp.i('0e01');
 set local session_replication_role = origin;
-select is(pg_temp.short(pg_temp.pre('00a1', jsonb_build_array(pg_temp.r(0, '{"status": "Open", "invoice_number": "INV-0e01"}')))), '0 new', 'a bill that the other system cancelled does not stand in the way');
+select is(pg_temp.short(pg_temp.pre('00a1', jsonb_build_array(pg_temp.r(0, '{"status": "Open", "invoice_number": "INV-0e01"}')))), '1 new', 'a bill that the other system cancelled does not stand in the way');
 rollback to savepoint cancelled_in_the_other_system;
 
 -- ── the save ───────────────────────────────────────────────────────────────────────────────────────
 create temp table figures as select (select count(*) from procurement_invoices) as bills, (select count(*) from payments) as payments, (select count(*) from procurements) as purchases, (select count(*) from companies) as companies,
   (select count(*) from profiles) as people, (select sum(total_value) from procurements) as cost, (select next_number from payment_request_settings where org_id = pg_temp.i('000a')) as next_number, (select count(*) from notifications) as notices;
 create temp table f as select jsonb_build_array(
-  pg_temp.r(0, '{"project_code": "P-1", "supplier_name": "supplier alpha", "invoice_number": "OLD-INV", "invoice_date": "2026-03-01", "tax_amount": "9.5", "approver_names": "Person Two | Person Three", "decided_on": "2026-03-03", "paid_on": "2026-03-04",
-                 "document_links": "https://files.example.test/a.pdf | https://files.example.test/b.pdf|https://files.example.test/a.pdf"}'),
+  pg_temp.r(0, '{"project_code": "P-1", "supplier_name": "supplier alpha", "invoice_number": "OLD-INV", "invoice_date": "2026-03-01", "tax_amount": "9.5", "approver_names": ["Person Two ", " Person Three"], "decided_on": "2026-03-03", "paid_on": "2026-03-04",
+                 "document_links": ["https://files.example.test/a.pdf", " https://files.example.test/b.pdf", "https://files.example.test/a.pdf"]}'),
   pg_temp.r(1, '{"status": "Open", "requester_name": "REQUESTER", "supplier_name": "Supplier Beta"}'), pg_temp.r(2, '{"status": "Open", "requester_name": "Nobody Here", "currency": "usd"}'),
   pg_temp.r(3, '{"status": "Open", "invoice_number": "HAND-1", "amount": "10"}'), pg_temp.r(4, '{"amount": "zero"}'), pg_temp.r(5, '{"supplier_name": "Twin", "status": "Ditolak"}'), pg_temp.r(6, '{"source_row_id": "H-0"}')) as rows;
 create temp table seen as select pg_temp.short(pg_temp.pre('00a1', rows)) as answer from f;
-select is(pg_temp.short(pg_temp.sav('00a1', rows, h => array['Files.Example.Test', ' files.example.test'])), '0 new, 1 new, 2 new, 3 refused already_entered, 4 refused amount_invalid, 5 new, 6 refused duplicate_in_file', 'each good row is saved on its own') from f;
-select is((select answer from seen), '0 new, 1 new, 2 new, 3 refused already_entered, 4 refused amount_invalid, 5 new, 6 refused duplicate_in_file', 'the preview gave the same answers');
+select is(pg_temp.short(pg_temp.sav('00a1', rows, h => array['Files.Example.Test', ' files.example.test'])), '1 new, 2 new, 3 new, 4 left_out already_entered, 5 refused amount_invalid, 6 new, 7 refused duplicate_in_file', 'each good row is saved on its own') from f;
+select is((select answer from seen), '1 new, 2 new, 3 new, 4 left_out already_entered, 5 refused amount_invalid, 6 new, 7 refused duplicate_in_file', 'the preview gave the same answers');
 select is((select string_agg(concat_ws(' ', number, status, imported_status, coalesce(right(requester_id::text, 4), 'no requester'), coalesce(right(supplier_id::text, 4), 'no supplier'), new_supplier_name, amount, currency), ', ' order by number) from payment_requests where origin = 'imported'),
   'OLD-0 imported paid no requester 0f01 100.00 IDR, OLD-1 draft open 00a5 no supplier Supplier Beta 100.00 IDR, OLD-2 draft open 00a1 0f01 100.00 USD, OLD-5 imported rejected no requester no supplier 100.00 IDR',
   'a closed row is a record, an open row is a draft. The requester is the one member with that name or the Admin, and a supplier is set by its exact name');
@@ -162,17 +163,17 @@ select is((select row(f.*)::text from figures f), (select row((select count(*) f
 
 -- ── sent again ─────────────────────────────────────────────────────────────────────────────────────
 create temp table size as select (select count(*) from payment_requests) as a, (select count(*) from payment_request_import_links) as b, (select count(*) from payment_request_events) as c, (select count(*) from payment_request_import_batches) as d;
-select is(pg_temp.short(pg_temp.sav('00a1', rows, h => array['other.example.test'])), '0 unchanged, 1 unchanged, 2 unchanged, 3 refused already_entered, 4 refused amount_invalid, 5 unchanged, 6 refused duplicate_in_file', 'a second save of the same rows answers unchanged for each') from f;
+select is(pg_temp.short(pg_temp.sav('00a1', rows, h => array['other.example.test'])), '1 unchanged, 2 unchanged, 3 unchanged, 4 left_out already_entered, 5 refused amount_invalid, 6 unchanged, 7 refused duplicate_in_file', 'a second save of the same rows answers unchanged for each') from f;
 select is((select row(s.*)::text from size s), (select row((select count(*) from payment_requests), (select count(*) from payment_request_import_links), (select count(*) from payment_request_events), (select count(*) from payment_request_import_batches))::text), 'and adds nothing');
 select is((select string_agg(outcome, ' ' order by n) from payment_request_import_rows where batch_id = pg_temp.i('0101')), 'loaded loaded loaded left_out refused loaded refused', 'a call that is sent again keeps the outcome of the first');
 select is((select allowed_hosts from payment_request_import_batches where id = pg_temp.i('0101')), array['files.example.test'], 'and the hosts of the first');
-select is(pg_temp.short(pg_temp.sav('00a1', jsonb_build_array(pg_temp.r(4), pg_temp.r(8, '{"source_row_id": "H-5"}')))), '4 new, 8 refused duplicate_in_file', 'the next call of a file: a corrected row is loaded, and a key of an earlier call is a repeat in the file');
+select is(pg_temp.short(pg_temp.sav('00a1', jsonb_build_array(pg_temp.r(4), pg_temp.r(8, '{"source_row_id": "H-5"}')))), '5 new, 9 refused duplicate_in_file', 'the next call of a file: a corrected row is loaded, and a key of an earlier call is a repeat in the file');
 select is((select count(*)::int from payment_request_import_batches), 1, 'several calls of one file are one import');
-select is(pg_temp.short(pg_temp.sav('00a1', rows, pg_temp.i('0102'))), '0 unchanged, 1 unchanged, 2 unchanged, 3 refused already_entered, 4 unchanged, 5 unchanged, 6 refused duplicate_in_file', 'the same file in a new import adds nothing') from f;
+select is(pg_temp.short(pg_temp.sav('00a1', rows, pg_temp.i('0102'))), '1 unchanged, 2 unchanged, 3 unchanged, 4 left_out already_entered, 5 unchanged, 6 unchanged, 7 refused duplicate_in_file', 'the same file in a new import adds nothing') from f;
 select is((select string_agg(outcome, ' ' order by n) from payment_request_import_rows where batch_id = pg_temp.i('0102')), 'unchanged unchanged unchanged left_out unchanged unchanged refused', 'and its rows say so');
 create temp table alone as select (pg_temp.sav('00a1', jsonb_build_array(pg_temp.r(20)), null)::jsonb ->> 'batch_id')::uuid as id;
 select is((select id from alone), (select id from payment_request_import_batches where id not in (pg_temp.i('0101'), pg_temp.i('0102'))), 'a call without a batch id starts an import');
-select is(pg_temp.short(pg_temp.pre('00a1', jsonb_build_array(pg_temp.r(50, '{"status": "Open", "invoice_number": "OLD-INV"}')))), '50 new', 'a record of the history is not entered by hand');
+select is(pg_temp.short(pg_temp.pre('00a1', jsonb_build_array(pg_temp.r(50, '{"status": "Open", "invoice_number": "OLD-INV"}')))), '51 new', 'a record of the history is not entered by hand');
 -- Two members with one name: nobody is chosen.
 update profiles set full_name = 'Requester' where id = pg_temp.i('00a3');
 select pg_temp.sav('00a1', jsonb_build_array(pg_temp.r(30, '{"status": "Open", "requester_name": "Requester"}'), pg_temp.r(31, '{"status": "Open", "requester_name": "Finance left"}'), pg_temp.r(32, '{"status": "Open", "requester_name": "Other"}')));
@@ -182,11 +183,11 @@ select is((select string_agg(right(requester_id::text, 4), ' ' order by number) 
 select is(pg_temp.pre(u, rows) || ' ' || pg_temp.sav(u, rows), '42501 42501', 'only an Admin imports: not ' || u) from f cross join unnest(array['00a2', '00a3', '00a4', '00a5', '00a8', '00a9', '00b1']) u;
 update profiles set role = 'Admin' where id = pg_temp.i('00b1');
 select is(pg_temp.sav('00b1', rows), 'P0002', 'a batch of another organisation is not found') from f;
-select is(pg_temp.short(pg_temp.pre('00b1', jsonb_build_array(pg_temp.r(0)))), '0 new', 'the records of another organisation play no part');
+select is(pg_temp.short(pg_temp.pre('00b1', jsonb_build_array(pg_temp.r(0)))), '1 new', 'the records of another organisation play no part');
 select is(pg_temp.sav('00a1', jsonb_build_array(pg_temp.r(40)), pg_temp.i('0103'), array[h]), '22023', 'an allowed host is a name: not ' || h) from unnest(array['https://files.example.test', 'files.example.test/x', '*.example.test', 'localhost', 'a b.test']) h;
 update organizations set payment_requests_enabled = false where id = pg_temp.i('000a');
 select is(pg_temp.sav('00a1', rows), 'P0001 PR_OFF', 'nothing is imported while payment requests are off') from f;
-select is(pg_temp.short(pg_temp.pre('00a1', jsonb_build_array(pg_temp.r(41)))), '41 new', 'the preview still answers');
+select is(pg_temp.short(pg_temp.pre('00a1', jsonb_build_array(pg_temp.r(41)))), '42 new', 'the preview still answers');
 select is(pg_temp.run('00a1', q), '42501', 'a direct write is refused: ' || q) from unnest(array['insert into payment_request_import_batches default values returning 1', 'delete from payment_request_import_rows returning 1', 'update payment_request_import_links set state = ''reached'' returning 1']) q;
 select is(has_function_privilege('authenticated', f, 'execute'), false, 'a client cannot call ' || f) from unnest(array['public.payment_request_import_rows_judged(uuid,jsonb,uuid)', 'public.payment_request_import_store(uuid,uuid,jsonb,uuid,uuid,text)']) f;
 

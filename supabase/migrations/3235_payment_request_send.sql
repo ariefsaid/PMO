@@ -14,7 +14,10 @@
 -- pmo.payment_request_internal is 'on' while a function of this epic changes a purchase. The trigger on procurements then does nothing, because
 -- the function records the result itself. The setting gives no right.
 -- Text in the history of a system step is a code in data.reason, never a sentence, so the screen can word it.
--- Event kinds written here: created, sent, file_added, file_unlinked, cancelled, rejected.
+-- Event kinds written here: created, sent, sent_again, file_added, file_replaced, file_unlinked, cancelled, rejected.
+-- READS. The list, the detail and the context answer the types of contract.ts. An amount that the caller may not read is null (payment_request_priced),
+-- and so are the amounts in the data of an event and the hash of the facts. What the purchase has ordered, received and billed follows the price
+-- right alone. payment_request_detail_checks holds the keys of the second story, which restates that one function.
 -- drops: payment_request_save_draft(jsonb,uuid,uuid) | "raise exception 'PR_NOT_BUILT: this function is not built yet' using errcode = '0A000';" | the stub body
 -- drops: payment_request_attach(uuid,text,text,bigint,text,uuid[],uuid) | "raise exception 'PR_NOT_BUILT: this function is not built yet' using errcode = '0A000';" | the stub body
 -- drops: payment_request_detach_from_document(uuid,uuid) | "raise exception 'PR_NOT_BUILT: this function is not built yet' using errcode = '0A000';" | the stub body
@@ -57,6 +60,46 @@ create function public.payment_request_live_bill_net(p_procurement_id uuid) retu
                     where l.procurement_id = p_procurement_id and d.erp_doctype = 'Purchase Invoice' and d.erp_docstatus = 1), 0)
 $$;
 revoke all on function public.payment_request_live_bill_net(uuid) from public, anon, authenticated, service_role;
+
+-- Every live bill of the purchases with what the supplier receives for it (gross less withheld tax and back-charges) and what is still open, in one
+-- read. Back-charges are in it because guard_payment_net_of_deduction (1186) never lets that part be paid. A Paid payment without a bill applies to
+-- the oldest bills first. A bill without an amount has nothing open. Currencies are never mixed, as in create_payment.
+create function public.payment_list_open_amounts(p_org uuid, p_purchases uuid[])
+ returns table (invoice_id uuid, procurement_id uuid, open_amount numeric, net_amount numeric)
+  language sql stable set search_path = public, pg_temp as $$
+  with bill as materialized (
+    select i.id, i.procurement_id, i.invoice_date, i.currency,
+           i.amount + case when i.tax_treatment = 'exclusive' then i.tax_amount else 0 end                                            -- mut:pl_open_gross
+             - i.withheld_amount                                                                                                      -- mut:pl_open_withheld
+             - i.deduction_amount as net                                                                                              -- mut:pl_open_deduction
+      from public.procurement_invoices i
+     where i.procurement_id = any (p_purchases) and i.org_id = p_org
+       and i.voided_at is null and coalesce(i.erp_docstatus, 1) <> 2 and i.erp_cancelled_at is null),                                 -- mut:pl_open_live
+  paid as materialized (
+    select y.procurement_id, y.invoice_id, y.currency, sum(y.amount) as amount
+      from public.payments y
+     where y.procurement_id = any (p_purchases) and y.org_id = p_org and y.status = 'Paid'                                            -- mut:pl_open_paid_only
+       and coalesce(y.erp_docstatus, 1) <> 2 and y.erp_cancelled_at is null
+     group by y.procurement_id, y.invoice_id, y.currency),
+  own as (
+    select b.*, greatest(b.net - coalesce(p.amount, 0), 0) as rest
+      from bill b left join paid p on p.invoice_id = b.id and p.currency = b.currency),
+  queue as (
+    select o.*, coalesce(sum(o.rest) over (partition by o.procurement_id, o.currency order by o.invoice_date nulls last, o.id         -- mut:pl_open_fifo
+                                           rows between unbounded preceding and 1 preceding), 0) as before
+      from own o)
+  select q.id, q.procurement_id, q.rest - least(q.rest, greatest(coalesce(u.amount, 0) - q.before, 0)), q.net                          -- mut:pl_open_unnamed
+    from queue q left join paid u on u.invoice_id is null and u.procurement_id = q.procurement_id and u.currency = q.currency
+$$;
+revoke all on function public.payment_list_open_amounts(uuid, uuid[]) from public, anon, authenticated, service_role;
+
+-- Whether the record of the supplier has a tax number: the one that the company page keeps, or the one that a connected system sent.
+create function public.payment_request_supplier_has_tax_number(p_company_id uuid) returns boolean
+  language sql stable set search_path = public, pg_temp as $$
+  select exists (select 1 from public.company_tax_numbers t where t.company_id = p_company_id)
+      or exists (select 1 from public.companies c where c.id = p_company_id and nullif(btrim(c.erp_tax_id), '') is not null)
+$$;
+revoke all on function public.payment_request_supplier_has_tax_number(uuid) from public, anon, authenticated, service_role;
 
 create or replace function public.payment_request_channels_shown(p_org uuid) returns boolean
   language plpgsql stable security definer set search_path = public, pg_temp as $$
@@ -157,7 +200,7 @@ declare r public.payment_requests; v_open numeric;
 begin
   select * into r from public.payment_requests x where x.id = p_request_id;
   if not coalesce((select s.skip_project_approval from public.payment_request_settings s where s.org_id = r.org_id), false)             -- mut:skip_setting
-     or not exists (select 1 from public.procurements p where p.id = r.procurement_id and p.approved_by_id is not null
+     or not exists (select 1 from public.procurements p where p.id = r.procurement_id and p.approved_by_id is not null and p.currency = r.currency   -- mut:skip_approved
                        and p.status not in ('Draft', 'Requested', 'Rejected', 'Cancelled')) then return false; end if;
   v_open := public.payment_request_received_value(r.procurement_id) - public.payment_request_live_bill_net(r.procurement_id)
           - coalesce((select sum(public.payment_request_net(o.amount, o.tax_treatment, o.tax_amount)) from public.payment_requests o
@@ -374,7 +417,7 @@ begin
   if v_file is null then
     insert into public.payment_request_files (org_id, request_id, path, name, size, mime, uploaded_by, replaces_file_id)
     values (r.org_id, r.id, p_path, p_name, v_size, p_mime, auth.uid(), p_replaces_file_id) returning id into v_file;
-    perform public.payment_request_log(r, 'file_added', null, jsonb_strip_nulls(jsonb_build_object('file_id', v_file, 'name', p_name, 'replaces_file_id', p_replaces_file_id)));
+    perform public.payment_request_log(r, case when p_replaces_file_id is null then 'file_added' else 'file_replaced' end, null, jsonb_strip_nulls(jsonb_build_object('file_id', v_file, 'name', p_name, 'replaces_file_id', p_replaces_file_id)));
   end if;
   if p_replaces_file_id is not null and p_replaces_file_id <> v_file then
     if cardinality(v_docs) = 0 then
@@ -488,7 +531,7 @@ begin
          currency = r.currency, updated_at = clock_timestamp()
    where x.id = r.id returning * into r;
   v_steps := public.payment_request_open_steps(r.id);
-  perform public.payment_request_log(r, 'sent', null, jsonb_strip_nulls(jsonb_build_object('round', r.round, 'steps', to_jsonb(v_steps), 'handling', r.handling,
+  perform public.payment_request_log(r, case when r.round = 1 then 'sent' else 'sent_again' end, null, jsonb_strip_nulls(jsonb_build_object('round', r.round, 'steps', to_jsonb(v_steps), 'handling', r.handling,
     'handling_reason', r.handling_reason, 'replaced_procurement_id', v_replaced)));
   return jsonb_build_object('id', r.id, 'number', r.number, 'status', r.status, 'round', r.round, 'procurement_id', r.procurement_id);
 end $$;
@@ -538,7 +581,7 @@ begin
 end $$;
 
 -- ── a purchase that closes ─────────────────────────────────────────────────────────────────────────
--- A rejected purchase rejects the waiting request that made it. A cancelled purchase cancels every open request on it. It runs under the lock of
+-- A rejected purchase rejects the open request that made it. A cancelled purchase cancels every open request on it. It runs under the lock of
 -- the purchase, on the expected state only, and also for the ERP feed, so it calls nothing that the service role may not call.
 create function public.payment_request_on_purchase_closed() returns trigger
   language plpgsql set search_path = public, pg_temp as $$
@@ -547,13 +590,13 @@ begin
   if coalesce(current_setting('pmo.payment_request_internal', true), '') = 'on' then return null; end if;                               -- mut:trigger_internal
   for v in update public.payment_requests r set status = v_to, updated_at = clock_timestamp()
             where r.procurement_id = new.id and r.org_id = new.org_id and r.bill_id is null
-              and (v_to = 'rejected' and r.purchase_made_by_request and r.status = 'waiting' or v_to = 'cancelled' and r.status in ('waiting', 'returned'))  -- mut:trigger_which
+              and r.status in ('waiting', 'returned') and (v_to = 'cancelled' or r.purchase_made_by_request)                            -- mut:trigger_which
             returning r.* loop
     update public.payment_request_steps s set status = 'cancelled' where s.request_id = v.id and s.status = 'waiting';
     insert into public.payment_request_events (org_id, request_id, kind, actor_id, comment, data)
     values (v.org_id, v.id, v_to, auth.uid(), left(case when v_to = 'rejected' then nullif(btrim(new.rejection_notes), '') end, 1000), jsonb_build_object('reason', 'purchase_' || v_to));
     if v_to = 'rejected' then
-      perform public.notify_workflow_user(v.org_id, v.requester_id, 'Your payment request was rejected', v.description, 'warning', 'payment_request', v.id, v.number);
+      perform public.notify_workflow_user(v.org_id, v.requester_id, 'Your payment request was rejected', coalesce(left(nullif(btrim(new.rejection_notes), ''), 1000), v.description), 'warning', 'payment_request', v.id, v.number);
     else
       perform public.notify_workflow_user(v.org_id, v.requester_id, 'Your payment request was cancelled with its purchase', v.description, 'warning', 'payment_request', v.id, v.number);
     end if;
@@ -565,25 +608,43 @@ create trigger zz_payment_request_purchase_closed after update of status on publ
   for each row when (new.status in ('Rejected', 'Cancelled') and old.status is distinct from new.status) execute function public.payment_request_on_purchase_closed();
 
 -- ── reads ──────────────────────────────────────────────────────────────────────────────────────────
--- p_filter: {group: all | mine | waiting_for_me | returned | done, project_id, procurement_id, supplier_id}. Urgent requests that wait come first,
--- then the newest. The counts cover everything the caller may read.
+-- The open steps of the requests, each with the people who may take it now. stuck: nobody may take one of them.
+create function public.payment_request_waiting(p_ids uuid[]) returns table (request_id uuid, waiting jsonb, stuck boolean)
+  language sql stable set search_path = public, pg_temp as $$
+  with s as materialized (
+    select x.request_id, x.step, x.opened_at, x.holder_ids from public.payment_request_steps x where x.request_id = any (p_ids) and x.status = 'waiting'),
+  h as materialized (
+    select p.id, p.full_name from public.profiles p where p.id in (select i from s cross join unnest(s.holder_ids) i) and public.payment_request_person_may_hold(p.id)),   -- mut:detail_stuck
+  o as (
+    select s.request_id, s.step, s.opened_at, coalesce((select jsonb_agg(jsonb_build_object('id', h.id, 'name', h.full_name) order by h.full_name, h.id)
+                                                          from h where h.id = any (s.holder_ids)), '[]'::jsonb) as holders from s)
+  select o.request_id, jsonb_agg(jsonb_build_object('step', o.step, 'opened_at', o.opened_at, 'holders', o.holders) order by o.opened_at, o.step), bool_or(o.holders = '[]'::jsonb)
+    from o group by o.request_id
+$$;
+revoke all on function public.payment_request_waiting(uuid[]) from public, anon, authenticated, service_role;
+
+-- p_filter is PaymentRequestListFilter, and procurement_id. search reads the number, the description, the invoice number and the names of the supplier,
+-- the project and the requester. Urgent requests that wait come first, then the newest. The cursor is the last row of the page. The counts cover
+-- everything the caller may read.
 create or replace function public.payment_requests_list(p_filter jsonb default '{}', p_cursor jsonb default null, p_limit integer default 200) returns jsonb
   language plpgsql stable security definer set search_path = public, pg_temp as $$
 declare v_org uuid := public.auth_org_id(); v_uid uuid := auth.uid(); v_group text := coalesce(p_filter ->> 'group', 'all'); v_limit integer := coalesce(p_limit, 200);
-        v_project uuid := (p_filter ->> 'project_id')::uuid; v_purchase uuid := (p_filter ->> 'procurement_id')::uuid; v_supplier uuid := (p_filter ->> 'supplier_id')::uuid; v_out jsonb;
+        v_project uuid := (p_filter ->> 'project_id')::uuid; v_purchase uuid := (p_filter ->> 'procurement_id')::uuid; v_supplier uuid := (p_filter ->> 'supplier_id')::uuid;
+        v_requester uuid := (p_filter ->> 'requester_id')::uuid; v_handling text := p_filter ->> 'handling'; v_status text := p_filter ->> 'status';
+        v_find text := nullif(lower(btrim(p_filter ->> 'search')), ''); v_out jsonb;
 begin
   perform public.assert_not_light();
   perform public.assert_is_active_member();
   perform public.assert_feature_on((select public.auth_org_id()), 'procurement');
   if v_limit not between 1 and 1000 or v_group not in ('all', 'mine', 'waiting_for_me', 'returned', 'done')
-     or exists (select 1 from jsonb_object_keys(coalesce(p_filter, '{}'::jsonb)) k where k not in ('group', 'project_id', 'procurement_id', 'supplier_id')) then
+     or exists (select 1 from jsonb_object_keys(coalesce(p_filter, '{}'::jsonb)) k
+                 where k not in ('group', 'search', 'project_id', 'procurement_id', 'supplier_id', 'requester_id', 'handling', 'status')) then
     raise exception 'unknown filter or limit' using errcode = '22023';
   end if;
   with w as materialized (
-    select s.request_id, bool_or(v_uid = any (s.holder_ids)) as me, min(s.opened_at) as since, array_agg(s.step order by s.step) as steps
-      from public.payment_request_steps s where s.org_id = v_org and s.status = 'waiting' group by s.request_id
+    select s.request_id, bool_or(v_uid = any (s.holder_ids)) as me from public.payment_request_steps s where s.org_id = v_org and s.status = 'waiting' group by s.request_id
   ), a as materialized (
-    select r.id, r.requester_id, r.status, r.project_id, r.procurement_id, r.supplier_id, (r.status = 'waiting' and r.handling = 'urgent')::int as urgent,   -- mut:list_urgent
+    select r.id, r.requester_id, r.status, r.handling, r.project_id, r.procurement_id, r.supplier_id, (r.status = 'waiting' and r.handling = 'urgent')::int as urgent,   -- mut:list_urgent
            coalesce(r.sent_at, r.created_at) as at, r.status = 'waiting' and coalesce(w.me, false) as waiting_for_me
       from public.payment_requests r left join w on w.request_id = r.id
      where r.org_id = v_org and r.id in (select public.payment_request_readable())                                                      -- mut:list_readers
@@ -592,31 +653,50 @@ begin
      where case v_group when 'mine' then a.requester_id = v_uid when 'waiting_for_me' then a.waiting_for_me when 'returned' then a.status = 'returned'
                         when 'done' then a.status in ('approved', 'rejected', 'cancelled', 'imported') else true end
        and (v_project is null or a.project_id = v_project) and (v_purchase is null or a.procurement_id = v_purchase) and (v_supplier is null or a.supplier_id = v_supplier)
-       and (p_cursor is null or (a.urgent, a.at, a.id) < ((p_cursor ->> 'urgent')::int, (p_cursor ->> 'at')::timestamptz, (p_cursor ->> 'id')::uuid))
+       and (v_requester is null or a.requester_id = v_requester) and (v_handling is null or a.handling = v_handling) and (v_status is null or a.status = v_status)
+       and (v_find is null or exists (                                                                                                  -- mut:list_search
+             select 1 from public.payment_requests r left join public.companies c on c.id = r.supplier_id left join public.projects j on j.id = r.project_id
+               left join public.profiles q on q.id = r.requester_id
+              where r.id = a.id and position(v_find in lower(concat_ws(' ', r.number, r.description, r.invoice_number, coalesce(c.name, r.new_supplier_name, r.imported_supplier_name),
+                                                                       j.name, coalesce(q.full_name, r.imported_requester_name)))) > 0))
+       and (p_cursor is null or (a.urgent, a.at, a.id) < (coalesce((select z.urgent from a z where z.id = (p_cursor ->> 'id')::uuid), 0),   -- mut:list_cursor
+                                                          (p_cursor ->> 'at')::timestamptz, (p_cursor ->> 'id')::uuid))
      order by a.urgent desc, a.at desc, a.id desc limit v_limit + 1
-  ), shown as (select * from page order by urgent desc, at desc, id desc limit v_limit)
+  ), shown as materialized (select * from page order by urgent desc, at desc, id desc limit v_limit),
+  step as materialized (select x.* from public.payment_request_waiting(array(select s.id from shown s)) x),
+  bill as materialized (
+    select o.* from public.payment_list_open_amounts(v_org, array(select distinct r.procurement_id from shown s join public.payment_requests r on r.id = s.id where r.bill_id is not null)) o)
   select jsonb_build_object(
     'rows', coalesce((select jsonb_agg(jsonb_build_object('id', r.id, 'number', r.number, 'status', r.status, 'origin', r.origin, 'handling', r.handling,
-        'requester_id', r.requester_id, 'requester_name', q.full_name, 'project_id', r.project_id, 'project_name', j.name, 'procurement_id', r.procurement_id,
-        'supplier_id', r.supplier_id, 'supplier_name', coalesce(c.name, r.new_supplier_name), 'invoice_number', r.invoice_number, 'doc_kind', r.doc_kind,
-        'amount', r.amount, 'tax_treatment', r.tax_treatment, 'tax_amount', r.tax_amount, 'currency', r.currency, 'description', r.description,
-        'wanted_payment_date', r.wanted_payment_date, 'sent_at', r.sent_at, 'created_at', r.created_at, 'updated_at', r.updated_at, 'bill_id', r.bill_id,
-        'steps', coalesce(to_jsonb(w.steps), '[]'::jsonb), 'waiting_since', w.since, 'waiting_for_me', s.waiting_for_me,
-        'holders', coalesce((select jsonb_agg(distinct h.full_name) from public.payment_request_steps x cross join unnest(x.holder_ids) i(id) join public.profiles h on h.id = i.id
-                              where x.request_id = r.id and x.status = 'waiting'), '[]'::jsonb)) order by s.urgent desc, s.at desc, s.id desc)
-      from shown s join public.payment_requests r on r.id = s.id left join w on w.request_id = s.id left join public.profiles q on q.id = r.requester_id
-      left join public.projects j on j.id = r.project_id left join public.companies c on c.id = r.supplier_id), '[]'::jsonb),
+        'description', r.description, 'doc_kind', r.doc_kind, 'invoice_number', r.invoice_number, 'supplier_id', r.supplier_id,
+        'supplier_name', coalesce(c.name, r.new_supplier_name, r.imported_supplier_name), 'project_id', r.project_id, 'project_name', j.name, 'procurement_id', r.procurement_id,
+        'requester_id', r.requester_id, 'requester_name', coalesce(q.full_name, r.imported_requester_name),
+        'amount', case when r.id in (select public.payment_request_priced()) then r.amount end, 'currency', r.currency,                 -- mut:list_prices
+        'sent_at', r.sent_at, 'created_at', r.created_at, 'wanted_payment_date', r.wanted_payment_date,
+        'waiting', coalesce(x.waiting, '[]'::jsonb), 'stuck', r.status = 'waiting' and coalesce(x.stuck, false),
+        'payment_state', case when b.open_amount <= 0 then 'paid' when b.open_amount < b.net_amount then 'part_paid' when b.open_amount is not null then 'unpaid' end)   -- mut:list_paid
+        order by s.urgent desc, s.at desc, s.id desc)
+      from shown s join public.payment_requests r on r.id = s.id left join step x on x.request_id = s.id left join public.profiles q on q.id = r.requester_id
+      left join public.projects j on j.id = r.project_id left join public.companies c on c.id = r.supplier_id left join bill b on b.invoice_id = r.bill_id), '[]'::jsonb),
     'counts', (select jsonb_build_object('all', count(*), 'mine', count(*) filter (where a.requester_id = v_uid), 'waiting_for_me', count(*) filter (where a.waiting_for_me),
         'returned', count(*) filter (where a.status = 'returned'), 'done', count(*) filter (where a.status in ('approved', 'rejected', 'cancelled', 'imported'))) from a),
     'next_cursor', case when (select count(*) from page) > v_limit then
-        (select jsonb_build_object('urgent', s.urgent, 'at', s.at, 'id', s.id) from shown s order by s.urgent, s.at, s.id limit 1) end)
+        (select jsonb_build_object('at', s.at, 'id', s.id) from shown s order by s.urgent, s.at, s.id limit 1) end)
     into v_out;
   return v_out || jsonb_build_object('paused', public.payment_request_off_reason(v_org) is not null);
 end $$;
 
+-- The keys of PaymentRequestDetail that belong to the second story: nobody decides a step yet.
+create function public.payment_request_detail_checks(p_request_id uuid, p_paused boolean) returns jsonb
+  language sql stable set search_path = public, pg_temp as $$
+  select jsonb_build_object('match_lines', '[]'::jsonb, 'similar_bills', '[]'::jsonb, 'order_comparison', null,
+    'may', jsonb_build_object('decide_step_id', null, 'record_match_lines', false, 'take_over', false, 'link_order', false, 'move_route', false, 'set_first_payment_tax', false))
+$$;
+revoke all on function public.payment_request_detail_checks(uuid, boolean) from public, anon, authenticated, service_role;
+
 create or replace function public.payment_request_detail(p_request_id uuid) returns jsonb
   language plpgsql stable security definer set search_path = public, pg_temp as $$
-declare r public.payment_requests; v_uid uuid := auth.uid(); v_paused boolean;
+declare r public.payment_requests; w record; v_uid uuid := auth.uid(); v_paused boolean; v_priced boolean; v_checks jsonb; v_paid numeric;
 begin
   perform public.assert_not_light();
   perform public.assert_is_active_member();
@@ -624,38 +704,44 @@ begin
   select x.* into r from public.payment_requests x where x.id in (select public.payment_request_readable(p_request_id));                -- mut:detail_reader
   if r.id is null then raise exception 'payment request not found' using errcode = 'P0002'; end if;
   v_paused := public.payment_request_off_reason(r.org_id) is not null;
+  v_priced := exists (select 1 from public.payment_request_priced(r.id));                                                               -- mut:detail_prices
+  v_checks := public.payment_request_detail_checks(r.id, v_paused);
+  select * into w from public.payment_request_waiting(array[r.id]);
+  if v_priced then
+    select o.net_amount - o.open_amount into v_paid from public.payment_list_open_amounts(r.org_id, array[r.procurement_id]) o where o.invoice_id = r.bill_id;
+    v_paid := coalesce(v_paid, 0);
+  else
+    r.amount := null; r.tax_amount := null;
+  end if;
   return jsonb_build_object(
-    'request', to_jsonb(r) - array['org_id', 'client_request_id', 'import_key', 'import_batch_id'] || jsonb_build_object(
-      'requester_name', (select p.full_name from public.profiles p where p.id = r.requester_id),
+    'request', to_jsonb(r) || jsonb_build_object(
+      'requester_name', coalesce((select p.full_name from public.profiles p where p.id = r.requester_id), r.imported_requester_name),
       'project_name', (select p.name from public.projects p where p.id = r.project_id),
-      'supplier_name', coalesce((select c.name from public.companies c where c.id = r.supplier_id), r.new_supplier_name),
+      'supplier_name', coalesce((select c.name from public.companies c where c.id = r.supplier_id), r.new_supplier_name, r.imported_supplier_name),
+      'supplier_has_tax_number', case when r.supplier_id is not null then public.payment_request_supplier_has_tax_number(r.supplier_id) end,
       'payment_channel_name', (select c.name from public.org_payment_channels c where c.id = r.payment_channel_id),
-      'purchase', (select jsonb_build_object('id', m.id, 'code', m.code, 'title', m.title, 'status', m.status, 'pr_number', m.pr_number, 'po_number', m.po_number)
-                     from public.procurements_masked m where m.id = r.procurement_id)),
-    'steps', coalesce((select jsonb_agg(to_jsonb(s) - array['org_id', 'request_id', 'facts_hash'] || jsonb_build_object(
-                         'decided_by_name', (select p.full_name from public.profiles p where p.id = s.decided_by)) order by s.round, s.opened_at, s.step)
+      'procurement_code', (select m.code from public.procurements_masked m where m.id = r.procurement_id),                              -- mut:detail_purchase
+      'procurement_title', (select m.title from public.procurements_masked m where m.id = r.procurement_id)),
+    'steps', coalesce((select jsonb_agg(to_jsonb(s) || jsonb_build_object('decided_by_name', (select p.full_name from public.profiles p where p.id = s.decided_by))
+                         || case when v_priced then '{}'::jsonb else '{"tax_amount": null, "facts_hash": null}'::jsonb end order by s.round, s.opened_at, s.step)
                          from public.payment_request_steps s where s.request_id = r.id), '[]'::jsonb),
-    'documents', coalesce((select jsonb_agg(jsonb_build_object('id', d.id, 'required_document_id', d.required_document_id, 'name', d.name, 'note', d.note,
-                             'tax_document', d.tax_document, 'sort', d.sort, 'file_ids', coalesce((select jsonb_agg(l.file_id order by l.linked_at, l.id)
+    'documents', coalesce((select jsonb_agg(to_jsonb(d) || jsonb_build_object('file_ids', coalesce((select jsonb_agg(l.file_id order by l.linked_at, l.id)
                                from public.payment_request_document_files l where l.document_id = d.id and l.unlinked_at is null), '[]'::jsonb)) order by d.sort, d.name, d.id)
                              from public.payment_request_documents d where d.request_id = r.id), '[]'::jsonb),
-    'files', coalesce((select jsonb_agg(to_jsonb(f) - array['org_id', 'request_id'] || jsonb_build_object(
-                         'uploaded_by_name', (select p.full_name from public.profiles p where p.id = f.uploaded_by)) order by f.uploaded_at, f.id)
+    'files', coalesce((select jsonb_agg(to_jsonb(f) || jsonb_build_object('uploaded_by_name', (select p.full_name from public.profiles p where p.id = f.uploaded_by)) order by f.uploaded_at, f.id)
                          from public.payment_request_files f where f.request_id = r.id), '[]'::jsonb),
-    'events', coalesce((select jsonb_agg(to_jsonb(e) - array['org_id', 'request_id'] || jsonb_build_object(
-                          'actor_name', (select p.full_name from public.profiles p where p.id = e.actor_id)) order by e.at, e.id)
+    'events', coalesce((select jsonb_agg(to_jsonb(e) || jsonb_build_object('actor_name', (select p.full_name from public.profiles p where p.id = e.actor_id))
+                          || case when v_priced then '{}'::jsonb else jsonb_build_object('data', e.data || coalesce((
+                               select jsonb_object_agg(k, null) from unnest(array['amount', 'tax_amount', 'withheld_amount', 'lines']) k where e.data ? k), '{}'::jsonb)) end order by e.at, e.id)   -- mut:detail_event_prices
                           from public.payment_request_events e where e.request_id = r.id), '[]'::jsonb),
-    'holders', coalesce((select jsonb_agg(jsonb_build_object('step_id', s.id, 'step', s.step, 'user_id', p.id, 'name', p.full_name, 'since', s.opened_at) order by s.step, p.full_name, p.id)
-                           from public.payment_request_steps s cross join unnest(s.holder_ids) h(id) join public.profiles p on p.id = h.id
-                          where s.request_id = r.id and s.status = 'waiting' and public.payment_request_person_may_hold(p.id)), '[]'::jsonb),
-    'match_lines', '[]'::jsonb, 'similar_bills', '[]'::jsonb, 'order_comparison', null,
-    'paid_amount', coalesce((select sum(y.amount) from public.payments y where y.invoice_id = r.bill_id and y.status = 'Paid'), 0),
-    'paused', v_paused,
-    'stuck', r.status = 'waiting' and exists (select 1 from public.payment_request_steps s where s.request_id = r.id and s.status = 'waiting'
-               and not exists (select 1 from unnest(s.holder_ids) h(id) where public.payment_request_person_may_hold(h.id))),           -- mut:detail_stuck
-    'may', jsonb_build_object('edit', r.requester_id = v_uid and r.status in ('draft', 'returned') and not v_paused,
-                              'send', r.requester_id = v_uid and r.status in ('draft', 'returned') and not v_paused,
-                              'cancel', public.payment_request_may_cancel(r.id, v_uid)));
+    'holders', coalesce(w.waiting, '[]'::jsonb),
+    'match_lines', v_checks -> 'match_lines', 'similar_bills', v_checks -> 'similar_bills', 'order_comparison', v_checks -> 'order_comparison',
+    'paid_amount', v_paid, 'paused', v_paused, 'stuck', r.status = 'waiting' and coalesce(w.stuck, false),
+    'may', (v_checks -> 'may') || jsonb_build_object(
+      'edit', r.requester_id is not distinct from v_uid and r.status in ('draft', 'returned') and not v_paused,
+      'send', r.requester_id is not distinct from v_uid and r.status in ('draft', 'returned') and not v_paused,
+      'cancel', public.payment_request_may_cancel(r.id, v_uid),
+      'set_reference', r.number is not null and not v_paused and coalesce(public.auth_role() in ('Finance', 'Admin'), false)));
 end $$;
 
 create or replace function public.payment_request_context(p_procurement_id uuid default null, p_project_id uuid default null, p_doc_kind text default null, p_amount numeric default null) returns jsonb
@@ -666,10 +752,10 @@ begin
   perform public.assert_is_active_member();
   perform public.assert_feature_on((select public.auth_org_id()), 'procurement');
   if p_procurement_id is not null then
-    select jsonb_build_object('id', m.id, 'code', m.code, 'title', m.title, 'status', m.status, 'pr_number', m.pr_number, 'po_number', m.po_number, 'project_id', m.project_id,
+    select jsonb_build_object('id', m.id, 'code', m.code, 'title', m.title, 'status', m.status, 'project_id', m.project_id,
              'project_name', j.name, 'supplier_id', m.vendor_id, 'supplier_name', c.name, 'currency', m.currency, 'budget_category', m.budget_category,
-             'payment_channel_id', case when public.payment_request_channels_shown(v_org) then p.payment_channel_id end, 'approved_amount', m.approved_total_value,
-             'billed_amount', case when public.actor_may_see_prices_now() then public.payment_request_live_bill_net(m.id) end)          -- mut:context_prices
+             'payment_channel_id', case when public.payment_request_channels_shown(v_org) then p.payment_channel_id end, 'approved_total', m.approved_total_value,
+             'billed_total', case when public.actor_may_see_prices_now() then public.payment_request_live_bill_net(m.id) end)          -- mut:context_prices
       into v_purchase
       from public.procurements_masked m join public.procurements p on p.id = m.id left join public.projects j on j.id = m.project_id left join public.companies c on c.id = m.vendor_id
      where m.id = p_procurement_id;                                                                                                     -- mut:context_reads

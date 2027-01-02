@@ -11,7 +11,6 @@ select no_plan();
 create function pg_temp.files(u text, p text) returns text language sql as $$
   select pg_temp.try(u, format('select string_agg(x ->> ''path'', '' '' order by x ->> ''path'') from jsonb_array_elements(payment_request_bill_files(%L)) x', pg_temp.i(p))) $$;
 do $$ begin perform pg_temp.purchase('p1'), pg_temp.request('r1', 'p1'), pg_temp.file('r1', 'd1', 'f3'), pg_temp.to_finance('r1'), pg_temp.ask('f3', pg_temp.decide('r1', 'finance')), pg_temp.request('r2', 'p1'), pg_temp.bill('d1', 'p1', 5); end $$;
-update payment_request_files set replaces_file_id = pg_temp.i('r1-f1') where id = pg_temp.i('r1-f3');
 select is((select string_agg(k || ' ' || pg_temp.files(k, 'p1'), ', ' order by k) from unnest(array['ad', 'en', 'ex', 'f1', 'pm']) k), 'ad r1/f2 r1/f3, en r1/f2 r1/f3, ex r1/f2 r1/f3, f1 r1/f2 r1/f3, pm r1/f2 r1/f3', 'a replaced file is left out, and so are the files of a request without a bill');
 select is(pg_temp.files('pa', 'p1') || ' ' || pg_temp.files('pm2', 'p1'), 'ok ok', 'a person who reads the purchase but not the request sees no file');
 select is((select string_agg(k || ' ' || pg_temp.files(k, 'p1'), ', ' order by k) from unnest(array['e2', 'fu', 'fx', 'oa', 'of']) k), 'e2 P0002 purchase not found, fu 42501 LIGHT_ACCOUNT, fx 42501 INACTIVE, oa P0002 purchase not found, of P0002 purchase not found', 'a person who does not read the purchase is refused');

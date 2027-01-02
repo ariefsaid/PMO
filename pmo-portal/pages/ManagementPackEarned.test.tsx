@@ -47,6 +47,16 @@ describe('ManagementPackEarned', () => {
     expect(screen.getByTestId('pack-earned-row-p1-USD-marginBilled').textContent).toMatch(/^Loss of .*10/);
   });
 
+  it('says that the cost includes labour only while labour counts', () => {
+    setData([row()]);
+    const view = render(<ManagementPackEarned />);
+    expect(screen.queryByTestId('labour-included')).toBeNull();
+    view.unmount();
+    (h.read.data as { rollups: Record<string, Record<string, unknown>> }).rollups.p1.labour = { from: '2026-10-01', amount: '40.00', hours: '4', unpriced_hours: '0', unknown: false };
+    render(<ManagementPackEarned />);
+    expect(screen.getByTestId('labour-included').textContent).toBe('Cost includes labour, hours times rate.');
+  });
+
   it('AC-EBR-004 a project with work orders lacking progress reads incomplete in words', () => {
     setData([row({ workOrders: 2, workOrdersWithoutProgress: 1 })]);
     render(<ManagementPackEarned />);

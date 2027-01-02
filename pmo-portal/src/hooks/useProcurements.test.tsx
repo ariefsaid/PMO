@@ -1,5 +1,5 @@
 import { beforeEach, describe, it, expect, vi } from 'vitest';
-import { renderHook, waitFor } from '@testing-library/react';
+import { act, renderHook, waitFor } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import React from 'react';
 
@@ -152,6 +152,22 @@ describe('useProjectCommittedSpend (AC-IXD-PROC-W5-2, DD-MONEY-3)', () => {
     expect(result.current.otherCurrencies).toEqual([{ currency: 'EUR', amount: 900 }]);
     expect(result.current.commitmentSource).toBe('pmo');
     expect(getProjectCommittedSpend).toHaveBeenCalledWith('proj-1');
+  });
+
+  it.each([[undefined, false], [{ unknown: false }, true], [{ unknown: true }, false]])('says that spending includes labour only from finances this session already holds (%o)', (labour, expected) => {
+    const client = new QueryClient();
+    client.setQueryData(['project-finances', 'org-1', 'proj-1'], { actuals: { labour } });
+    const wrapper = ({ children }: { children: React.ReactNode }) => <QueryClientProvider client={client}>{children}</QueryClientProvider>;
+    expect(renderHook(() => useProjectCommittedSpend('proj-1', true), { wrapper }).result.current.spendingIncludesLabour).toBe(expected);
+  });
+
+  it('says that spending includes labour as soon as the finances arrive', async () => {
+    const client = new QueryClient();
+    const wrapper = ({ children }: { children: React.ReactNode }) => <QueryClientProvider client={client}>{children}</QueryClientProvider>;
+    const { result } = renderHook(() => useProjectCommittedSpend('proj-1', true), { wrapper });
+    expect(result.current.spendingIncludesLabour).toBe(false);
+    act(() => { client.setQueryData(['project-finances', 'org-1', 'proj-1'], { actuals: { labour: { unknown: false } } }); });
+    await waitFor(() => expect(result.current.spendingIncludesLabour).toBe(true));
   });
 
   it('marks ERP-owned procurement as not tracked in PMO rather than treating zero as all commitments', async () => {

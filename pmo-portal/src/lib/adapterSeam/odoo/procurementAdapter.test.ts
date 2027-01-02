@@ -3,7 +3,8 @@ import type { AdapterCommand } from '../contract.ts';
 import { bindCall } from './client.ts';
 import { createFakeOdoo } from './fakeOdoo.ts';
 import type { OrderCtx, OrderInput } from './purchase/orderBody.ts';
-import { createOdooProcurementAdapter, recoverBill, recoverOrder, recoverRevise } from './procurementAdapter.ts';
+import { createOdooProcurementAdapter, recoverBill, recoverOrder, recoverRevise, requestBillTaxesMatch } from './procurementAdapter.ts';
+import { paymentRequestBillCommand, paymentRequestBillForTier } from '../paymentRequestBill.ts';
 import { expectedBillTotal, type BillCtx, type BillInput, type BillTax } from './purchase/billBody.ts';
 import type { BillExpect } from './purchase/billReadBack.ts';
 import { parseOdooExternalRef } from './purchase/anchors.ts';
@@ -544,5 +545,71 @@ describe('Odoo ids are per model: a bill and an order can be the same number', (
     await r.attempt();   // order 1000 with identifier po_<id>
     r.fake.seed('ir.model.data', [{ module: 'pmo', name: `bill_${BILL_ID.replaceAll('-', '_')}`, model: 'purchase.order', res_id: 1000 }]);   // a mis-modelled identifier
     expect(await recoverBill(r.call, billCommand().record, undefined, billExpect())).toBeNull();
+  });
+});
+
+describe('the bill of a payment request', () => {
+  const facts = {
+    request_id: BILL_ID, procurement_id: '32680000-0000-4000-8000-000000000c01', amount: 100, tax_treatment: 'exclusive' as const, tax_amount: 11,
+    withheld_type: 'pph23' as const, withheld_amount: 2, invoice_number: 'INV-77', invoice_date: '2026-12-05', currency: 'IDR', description: 'First half',
+  };
+  const requestBill = (over = {}) => billCommand(paymentRequestBillForTier(paymentRequestBillCommand({ ...facts, ...over }, ['11', '12']), 'odoo'));
+  const lines = (r: ReturnType<typeof rig>) => r.fake.rows('account.move.line').filter((l) => l.display_type === 'product');
+
+  it('has one line for the net amount, and the total of the request', async () => {
+    const r = rig();
+    const result = await r.attemptBill(requestBill());
+    expect(r.fake.rows('account.move')).toHaveLength(1);
+    expect(r.fake.rows('account.move')[0]).toMatchObject({ state: 'posted', ref: 'INV-77', amount_untaxed: 100, amount_total: 109 });
+    expect(lines(r).map((l) => [l.product_id, l.name, l.quantity, l.price_unit, l.purchase_line_id])).toEqual([[55, 'First half', 1, 100, false]]);
+    expect(result.canonical).toMatchObject({ amount: '111.00', tax_amount: '11.00', withheld_amount: '2.00', pmo_amount: '109.00' });
+    expect(result.canonical).not.toHaveProperty('odoo_outcome');
+  });
+
+  it('a second attempt adopts the same bill and judges it by the request, not by the purchase', async () => {
+    const r = rig();
+    const first = await r.attemptBill(requestBill());
+    const second = await r.attemptBill(requestBill());
+    expect(second).toEqual(first);
+    expect(r.count('account.move', 'create')).toBe(1);
+    expect(second.canonical).not.toHaveProperty('odoo_outcome');
+  });
+
+  it('a lost response on the create is looked for with the amount and the one line of the request, and held', async () => {
+    const r = rig();
+    r.arm('account.move', 'create', 'lost-response');
+    await expect(r.attemptBill(requestBill())).rejects.toMatchObject({ code: 'external-unreachable' });
+    await expect(r.attemptBill(requestBill())).rejects.toMatchObject({ message: 'ambiguous-anchor' });
+    expect(r.count('account.move', 'create')).toBe(1);
+  });
+
+  it.each([['other VAT', { tax_amount: 12 }], ['other withheld tax', { withheld_amount: 3 }], ['the same total with other taxes', { tax_amount: 12, withheld_amount: 3 }]])(
+    'taxes that do not give the amounts of the request are refused before any Odoo call: %s', async (_why, over) => {
+      const r = rig();
+      await expect(r.adapter.commit(requestBill(over))).rejects.toMatchObject({ code: 'commit-rejected', message: expect.stringContaining('taxes') });
+      expect(r.fake.calls).toEqual([]);
+    });
+
+  it('the chosen rates must give exactly the VAT and the withheld tax', () => {
+    const command = paymentRequestBillCommand(facts);
+    expect(requestBillTaxesMatch(command, [{ rate: 11 }, { rate: -2 }])).toBe(true);
+    expect(requestBillTaxesMatch(command, [{ rate: 11 }])).toBe(false);
+    expect(requestBillTaxesMatch(command, [{ rate: 9 }])).toBe(false);
+    expect(requestBillTaxesMatch(command, [])).toBe(false);
+  });
+
+  it('a bill without a payment request keeps its body, byte for byte, whatever else the command carries', async () => {
+    const { paymentRequestId: _id, ...rest } = requestBill().record;
+    for (const over of [{}, { ...rest, id: BILL_ID }]) {
+      const r = rig();
+      const sent: unknown[] = [];
+      const call = ((model: string, method: string, body?: Record<string, unknown>) => {
+        if (model === 'account.move' && method === 'create') sent.push(body);
+        return r.call(model, method, body);
+      }) as typeof r.call;
+      const unused = () => Promise.reject(new Error('not used'));
+      await createOdooProcurementAdapter({ call, resolveOrder: unused, resolveRevise: unused, resolveBill: async () => ({ input: BILL_INPUT, ctx: BILL_CTX }) }).commit(billCommand(over));
+      expect(sent.map((b) => JSON.stringify(b))).toEqual(['{"vals_list":[{"move_type":"in_invoice","partner_id":9,"company_id":1,"currency_id":12,"ref":"INV-77","invoice_date":"2026-12-05","invoice_line_ids":[[0,0,{"product_id":55,"name":"Cable tray","quantity":4,"price_unit":10,"tax_ids":[[6,0,[11,12]]],"analytic_distribution":{"101":100},"purchase_line_id":201}],[0,0,{"product_id":56,"name":"Bolt","quantity":2,"price_unit":5,"tax_ids":[[6,0,[11,12]]],"analytic_distribution":{"101":100}}]]}]}']);
+    }
   });
 });

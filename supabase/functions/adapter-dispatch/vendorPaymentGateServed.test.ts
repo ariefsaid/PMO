@@ -104,6 +104,8 @@ interface World {
   gateViolation?: string | null;
   /** What the database's payment rule (procurement_payment_allowed, 0368) answers: a reason code, or null = allowed. */
   paymentAllowed?: string | null;
+  /** What payment_request_payer_refusal answers: the reason, or null (no payment request refuses this payer). */
+  payer?: { status?: number; body: unknown };
   /** An HTTP status the payment-rule RPC fails with (the rule cannot be evaluated). */
   paymentAllowedStatus?: number;
   /** The outbox claim's named refusal (0368/0373): the rules in force when the queued payment is claimed refuse it. */
@@ -137,6 +139,7 @@ function routes(unexpected: FetchCall[], caller: string, ceilingOk = true, amoun
     supabaseRpc('procurement_payment_allowed', () => world.paymentAllowedStatus
       ? jsonResponse({ message: 'rule unavailable' }, { status: world.paymentAllowedStatus })
       : jsonResponse(world.paymentAllowed ?? null)),
+    supabaseRpc('payment_request_payer_refusal', () => jsonResponse(world.payer?.body ?? null, { status: world.payer?.status ?? 200 })),
     supabaseRpc('read_vault_secret', () => jsonResponse(null)),
     supabaseSelect('external_org_bindings', () => objectResponse({
       site_url: ERP_SITE_URL, secret_ref: SECRET_REF, activated_at: '2026-01-01T00:00:00+00:00', version_major: 15,
@@ -326,6 +329,23 @@ describe('#910 — the vendor-payment SoD gate through the SERVED adapter-dispat
     assertEquals(paymentPayload.pi_names, [PI_NAME]);
     assertEquals(paymentPayload.si_names, []);
   });
+
+  for (const [why, payer, status, text] of [
+    ['the person who requested it', { body: 'PR_PAYER_REQUESTER: a sentence' }, 403, 'PR_PAYER_REQUESTER: a sentence'],
+    ['the person who approved it', { body: 'PR_PAYER_APPROVER: a sentence' }, 403, 'PR_PAYER_APPROVER: a sentence'],
+    ['a bill that is not ready', { body: 'PR_BILL_PENDING: a sentence' }, 422, 'PR_BILL_PENDING: a sentence'],
+    ['a payer check that fails', { status: 500, body: { code: '0A000', message: 'PR_NOT_BUILT' } }, 422, 'payment-request-payer-check-failed'],
+  ] as const) {
+    it(`a payment of a payment request bill is refused for ${why}, before any outbox row`, async () => {
+      const r = await dispatchAs(PAYER_ID, { payer });
+      assertEquals(r.status, status, r.body);
+      assertEquals(JSON.parse(r.body), { error: 'commit-rejected', message: text });
+      const asked = r.calls.filter((c) => c.url.pathname === '/rest/v1/rpc/payment_request_payer_refusal').map((c) => c.bodyJson);
+      assertEquals(asked, [{ p_procurement_id: PROC_ID, p_invoice_id: INV_ID, p_actor: PAYER_ID }]);
+      assertEquals(r.calls.filter((c) => c.method === 'POST' && c.url.pathname === '/rest/v1/external_command_outbox').length, 0);
+      assertEquals(r.calls.filter((c) => c.url.host === ERP_HOST).length, 0, 'nothing touched ERPNext');
+    });
+  }
 
   it('a lost ERPNext Payment Entry POST response leaves the outbox in flight and refuses a second intent for the same bill', async () => {
     const shared = newSharedWorld();

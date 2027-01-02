@@ -149,7 +149,7 @@ select pg_temp.keep('n', pg_temp.send('a5', pg_temp.g('none')::uuid));
 select is((select string_agg(title || ' ' || status || ' ' || total_value || ' ' || right(requested_by_id::text, 2) || ' ' || right(vendor_id::text, 2) || ' ' || coalesce(approved_by_id::text, 'not approved'), '; ') from procurements where title = 'A crane'),
   'A crane Requested 750.00 a5 d1 not approved', 'a request without a purchase makes one purchase, and it waits for approval');
 select is(pg_temp.fact(pg_temp.g('none')::uuid, 'purchase_made_by_request') || (pg_temp.fact(pg_temp.g('none')::uuid, 'procurement_id') = (select id::text from procurements where title = 'A crane')), 'truetrue', 'the request knows that it made it');
-select is(pg_temp.as('a5', format('select (payment_request_detail(%L)->''holders'')::jsonb @> ''[{"step": "project", "name": "Manager of the project"}]''', pg_temp.g('none'))), 'true', 'the request names its approver');
+select is(pg_temp.as('a5', format('select (payment_request_detail(%L)->''holders'')::jsonb @> ''[{"step": "project", "holders": [{"name": "Manager of the project"}]}]''', pg_temp.g('none'))), 'true', 'the request names its approver');
 select is(pg_temp.save('a5', pg_temp.g('none')::uuid, '{"amount": 1}'), '23514 PR_BAD_STATE:', 'a request that waits cannot be changed');
 select is(pg_temp.send('a5', pg_temp.g('none')::uuid), '23514 PR_BAD_STATE:', 'a request that waits cannot be sent again');
 -- A failure after the purchase was made leaves nothing.
@@ -227,7 +227,7 @@ create function pg_temp.decided(r uuid, p_step text) returns text[] language sql
   update payment_request_steps set status = 'done', decided_by = holder_ids[1], decided_at = now(), facts_hash = 'h1' where request_id = r and step = p_step and status = 'waiting';
   select payment_request_open_steps(r) $$;
 select is(pg_temp.told('Payment request waiting for you', pg_temp.g('none')::uuid), 'a3', 'the approver gets a notice, and nobody else');
-select is((select string_agg(right(user_id::text, 2) || ' ' || reason, ', ' order by user_id) from payment_request_readers where request_id = pg_temp.g('none')::uuid), 'a3 holder, a5 requester', 'the requester and the approver are readers');
+select is((select string_agg(right(user_id::text, 2) || ' ' || reason, ', ' order by user_id, reason) from payment_request_readers where request_id = pg_temp.g('none')::uuid), 'a3 holder, a3 project_manager, a5 requester', 'the requester and the approver are readers');
 -- The facts of a step can be read once the second story is built. Here they are fixed, so the steps follow each other.
 create or replace function payment_request_step_facts(p_request_id uuid, p_step text) returns text language plpgsql stable security definer set search_path = public, pg_temp as $$ begin return 'h1'; end $$;
 select is(pg_temp.decided(pg_temp.g('none')::uuid, 'project'), array['documents', 'tax'], 'after the approval the documents and the tax are checked together');
@@ -248,7 +248,7 @@ select is(pg_temp.fact(pg_temp.g('s1')::uuid, 'round') || ' ' || pg_temp.holders
 create or replace function payment_request_step_facts(p_request_id uuid, p_step text) returns text language plpgsql stable security definer set search_path = public, pg_temp as $$ begin return 'h2'; end $$;
 select pg_temp.returned(pg_temp.g('s1')::uuid); select pg_temp.send('a6', pg_temp.g('s1')::uuid);
 select matches(pg_temp.holders(pg_temp.g('s1')::uuid), '^project ', 'the approval is asked again because its facts changed');
-create or replace function payment_request_step_facts(p_request_id uuid, p_step text) returns text language plpgsql stable security definer set search_path = public, pg_temp as $$ begin raise exception 'PR_NOT_BUILT: x' using errcode = '0A000'; end $$;
+create or replace function payment_request_step_facts(p_request_id uuid, p_step text) returns text language plpgsql stable security definer set search_path = public, pg_temp as $$ begin return null; end $$;
 select pg_temp.returned(pg_temp.g('s1')::uuid); select pg_temp.send('a6', pg_temp.g('s1')::uuid);
 select matches(pg_temp.holders(pg_temp.g('s1')::uuid), '^project ', 'facts that cannot be read count as changed');
 -- The skip rule: the order is approved and the recorded receipt covers the request and what is open.
@@ -257,7 +257,7 @@ create function pg_temp.opened(a numeric) returns text language plpgsql as $$ de
   return (select string_agg(step || ' ' || status, ', ' order by step) from payment_request_steps where request_id = r); end $$;
 select is(pg_temp.opened(20), 'project waiting', 'without the skip rule the approval is asked');
 update payment_request_settings set skip_project_approval = true where org_id = pg_temp.i('0a');
-select is(pg_temp.opened(70), 'project skipped, tax waiting', 'the receipt covers the request: 100 received, 30 open, 70 asked');
+select is(pg_temp.opened(70), 'documents not_used, project skipped, tax waiting', 'the receipt covers the request: 100 received, 30 open, 70 asked');
 select is(pg_temp.opened(0.01), 'project waiting', 'the other open requests use the receipt too');
 update payment_request_settings set skip_project_approval = false, documents_check_on = true where org_id = pg_temp.i('0a');
 -- Who approves.
@@ -353,7 +353,7 @@ select is(pg_temp.as('a5', 'select payment_requests_list(''{}'', null, 1001)::te
 create function pg_temp.pages(u text, n int) returns jsonb language plpgsql as $$ declare c jsonb; o jsonb := '[]'; v jsonb; begin
   loop v := pg_temp.as(u, format('select payment_requests_list(''{}'', %L, %s)', c, n))::jsonb; o := o || jsonb_path_query_array(v, '$.rows[*].id'); c := nullif(v -> 'next_cursor', 'null'); exit when c is null; end loop; return o; end $$;
 select is(pg_temp.pages('a4', 3), pg_temp.list('a4'), 'the pages together are the list, each request once and in order');
-select is(pg_temp.as(p.k, format('select (payment_request_context(%L)->''purchase''->>''approved_amount'') || '' '' || (payment_request_context(%1$L)->''purchase''->>''billed_amount'')', pg_temp.i('c1'))), '1000.00 600.00', 'the form shows the approved and the billed amount to: ' || p.name)
+select is(pg_temp.as(p.k, format('select (payment_request_context(%L)->''purchase''->>''approved_total'') || '' '' || (payment_request_context(%1$L)->''purchase''->>''billed_total'')', pg_temp.i('c1'))), '1000.00 600.00', 'the form shows the approved and the billed amount to: ' || p.name)
   from who p where p.k in ('a1', 'a2', 'a3', 'a4', 'a5') order by p.k;
 select is(pg_temp.as('b4', format('select payment_request_context(%L)::text', pg_temp.i('c1'))), 'P0002 purchase', 'the purchase of another organisation is not found');
 select is(pg_temp.as('a5', format('select payment_request_context(null, %L)::text', pg_temp.i('82'))), 'P0002 project', 'the project of another organisation is not found');

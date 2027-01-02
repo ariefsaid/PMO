@@ -106,15 +106,21 @@ select is(pg_temp.short(pg_temp.ex('00a4', '2026-02-01', '2026-02-28')),
 select is(pg_temp.ex('00a1', '2026-02-01', '2026-02-28'), pg_temp.ex('00a4', '2026-02-01', '2026-02-28'), 'an Admin exports the same');
 select is(pg_temp.short(pg_temp.ex('00a4', '2026-02-10', '2026-02-10')), '2026-02-10 payment 0d01 request', 'the first and the last day belong to the period');
 create function pg_temp.row(id text) returns jsonb language sql volatile as $$ select r - 'id' from jsonb_array_elements(pg_temp.ex('00a4', '2026-02-01', '2026-02-28')::jsonb -> 'rows') r where r ->> 'id' = pg_temp.i(id)::text $$;
-select is(pg_temp.row('0901'), '{"entity": "request", "date": "2026-02-01", "route": "request", "request_number": "REQ-1", "number": "REQ-1", "invoice_number": null, "invoice_date": null, "status": "approved",
-  "purchase_code": "PL-0c03", "supplier_name": "Supplier Alpha", "supplier_tax_number": "01.234.567.8-901.000", "project_code": "P-3", "project_name": "Site 3", "category": "Materials", "amount": 80.00, "tax_treatment": "inclusive",
-  "tax_amount": 0.00, "withheld_amount": null, "currency": "IDR", "payment_reference": null, "accounting_reference": null, "file_names": ["invoice.pdf"]}'::jsonb, 'a request row has its supplier, tax number, project and its current files');
-select is(pg_temp.row('0e04'), '{"entity": "bill", "date": "2026-02-02", "route": "request", "request_number": "REQ-1", "number": "VI-4", "invoice_number": "INV-0e04", "invoice_date": "2026-02-02", "status": "Received",
-  "purchase_code": "PL-0c03", "supplier_name": "Supplier Alpha", "supplier_tax_number": "01.234.567.8-901.000", "project_code": "P-3", "project_name": "Site 3", "category": null, "amount": 80.00, "tax_treatment": "inclusive",
-  "tax_amount": 0.00, "withheld_amount": 2.00, "currency": "IDR", "payment_reference": null, "accounting_reference": "GL-4", "file_names": ["bill.pdf"]}'::jsonb, 'a bill row has its tax, its withheld tax and its accounting reference');
-select is(pg_temp.row('0d01') - 'supplier_name' - 'supplier_tax_number' - 'project_name' - 'category', '{"entity": "payment", "date": "2026-02-10", "route": "request", "request_number": "REQ-1", "number": "PAY-1", "invoice_number": "INV-0e04",
-  "invoice_date": "2026-02-02", "status": "Paid", "purchase_code": "PL-0c03", "project_code": "P-3", "amount": 78.00, "tax_treatment": null, "tax_amount": null, "withheld_amount": null, "currency": "IDR", "payment_reference": "TRX-1",
-  "accounting_reference": null, "file_names": ["proof.pdf"]}'::jsonb, 'a payment row has its bill and its reference');
+insert into org_payment_channel_settings (org_id, enabled, enabled_at, updated_by) values (pg_temp.i('000a'), true, now(), pg_temp.i('00a1')) on conflict (org_id) do update set enabled = true;
+set local session_replication_role = replica;
+update payment_requests set payment_channel_id = (select id from org_payment_channels where org_id = pg_temp.i('000a') and name = 'Bank one') where id = pg_temp.i('0901');
+set local session_replication_role = origin;
+select is(pg_temp.row('0901'), '{"route": "request", "entity": "request", "number": "REQ-1", "date": "2026-02-01", "project_name": "Site 3", "supplier_name": "Supplier Alpha", "procurement_code": "PL-0c03", "request_number": "REQ-1",
+  "invoice_number": null, "description": "A pump", "amount": 80.00, "tax_amount": 0.00, "withheld_amount": null, "currency": "IDR", "status": "approved", "requester_name": "Requester", "recorded_by_name": null,
+  "payment_channel_name": "Bank one", "accounting_reference": null}'::jsonb, 'a request row has its supplier, project, requester and channel');
+select is(pg_temp.row('0e04'), '{"route": "request", "entity": "bill", "number": "VI-4", "date": "2026-02-02", "project_name": "Site 3", "supplier_name": "Supplier Alpha", "procurement_code": "PL-0c03", "request_number": "REQ-1",
+  "invoice_number": "INV-0e04", "description": "From a request", "amount": 80.00, "tax_amount": 0.00, "withheld_amount": 2.00, "currency": "IDR", "status": "Received", "requester_name": "Requester", "recorded_by_name": null,
+  "payment_channel_name": null, "accounting_reference": "GL-4"}'::jsonb, 'a bill row has its tax, its withheld tax and its accounting reference');
+select is(pg_temp.row('0d01'), '{"route": "request", "entity": "payment", "number": "PAY-1", "date": "2026-02-10", "project_name": "Site 3", "supplier_name": "Supplier Alpha", "procurement_code": "PL-0c03", "request_number": "REQ-1",
+  "invoice_number": "INV-0e04", "description": "From a request", "amount": 78.00, "tax_amount": null, "withheld_amount": null, "currency": "IDR", "status": "Paid", "requester_name": "Requester", "recorded_by_name": "Finance",
+  "payment_channel_name": null, "accounting_reference": null}'::jsonb, 'a payment row has its bill and the person who recorded it');
+update org_payment_channel_settings set enabled = false where org_id = pg_temp.i('000a');
+select is(pg_temp.row('0901') -> 'payment_channel_name', 'null', 'an organisation without payment channels exports no channel');
 select is(pg_temp.row('0902') ->> 'supplier_name', 'Old Supplier', 'a record of the history keeps the supplier name of its source');
 select is(pg_temp.ex(u, '2026-02-01', '2026-02-28'), '42501', 'only Finance and an Admin export: not ' || u) from unnest(array['00a2', '00a3', '00a5', '00a8', '00a9']) u;
 select is(pg_temp.short(pg_temp.ex('00b1', '2026-02-01', '2026-02-28')), '2026-02-10 payment 0d0b direct', 'another organisation exports only its own records');

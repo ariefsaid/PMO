@@ -11,7 +11,7 @@
 -- The requester of a line is the requester of its request. For a bill without a request it is the requester of the purchase, for a claim the claimant.
 -- Locks: a list row is locked before its lines change. Additions of one organisation go one after the other, and payment_list_lines_active_uq holds the
 -- rule that a bill or a claim is active on one list.
--- New internal parts, closed to every role: payment_list_open_amounts, payment_list_item_facts, payment_list_lock, payment_list_may_read,
+-- New internal parts, closed to every role: payment_list_item_facts, payment_list_lock, payment_list_may_read,
 -- payment_list_log, payment_list_finish, payment_list_decider_refusal, payment_list_add_sources, payment_list_close_decision.
 -- drops: payment_list_create(text,date) | "raise exception 'PR_NOT_BUILT: this function is not built yet' using errcode = '0A000';" | the stub body
 -- drops: payment_list_add_from_purchases(uuid,uuid[]) | "raise exception 'PR_NOT_BUILT: this function is not built yet' using errcode = '0A000';" | the stub body
@@ -27,36 +27,6 @@
 -- Test: supabase/tests/3251_payment_list_functions.test.sql. Rollback: rollback/3251_payment_list_functions_down.sql.
 
 -- ── the open amount ────────────────────────────────────────────────────────────────────────────────
--- Every live bill of the purchases, in one read. A bill without an amount has nothing open. Currencies are never mixed, as in create_payment.
-create function public.payment_list_open_amounts(p_org uuid, p_purchases uuid[])
- returns table (invoice_id uuid, procurement_id uuid, open_amount numeric)
-  language sql stable set search_path = public, pg_temp as $$
-  with bill as materialized (
-    select i.id, i.procurement_id, i.invoice_date, i.currency,
-           i.amount + case when i.tax_treatment = 'exclusive' then i.tax_amount else 0 end                                            -- mut:pl_open_gross
-             - i.withheld_amount                                                                                                      -- mut:pl_open_withheld
-             - i.deduction_amount as net                                                                                              -- mut:pl_open_deduction
-      from public.procurement_invoices i
-     where i.procurement_id = any (p_purchases) and i.org_id = p_org
-       and i.voided_at is null and coalesce(i.erp_docstatus, 1) <> 2 and i.erp_cancelled_at is null),                                 -- mut:pl_open_live
-  paid as materialized (
-    select y.procurement_id, y.invoice_id, y.currency, sum(y.amount) as amount
-      from public.payments y
-     where y.procurement_id = any (p_purchases) and y.org_id = p_org and y.status = 'Paid'                                            -- mut:pl_open_paid_only
-       and coalesce(y.erp_docstatus, 1) <> 2 and y.erp_cancelled_at is null
-     group by y.procurement_id, y.invoice_id, y.currency),
-  own as (
-    select b.*, greatest(b.net - coalesce(p.amount, 0), 0) as rest
-      from bill b left join paid p on p.invoice_id = b.id and p.currency = b.currency),
-  queue as (
-    select o.*, coalesce(sum(o.rest) over (partition by o.procurement_id, o.currency order by o.invoice_date nulls last, o.id         -- mut:pl_open_fifo
-                                           rows between unbounded preceding and 1 preceding), 0) as before
-      from own o)
-  select q.id, q.procurement_id, q.rest - least(q.rest, greatest(coalesce(u.amount, 0) - q.before, 0))                                -- mut:pl_open_unnamed
-    from queue q left join paid u on u.invoice_id is null and u.procurement_id = q.procurement_id and u.currency = q.currency
-$$;
-revoke all on function public.payment_list_open_amounts(uuid, uuid[]) from public, anon, authenticated, service_role;
-
 create or replace function public.payment_request_bill_open_amount(p_invoice_id uuid) returns numeric
   language plpgsql stable security definer set search_path = public, pg_temp as $$
 begin
@@ -122,7 +92,7 @@ revoke all on function public.payment_list_lock(uuid, text[]) from public, anon,
 -- Whether the caller reads the list: the rule of the policy payment_lists_select (3250).
 create function public.payment_list_may_read(p_list public.payment_lists) returns boolean
   language sql stable set search_path = public, pg_temp as $$
-  select coalesce(p_list.org_id = (select public.auth_org_id()) and (select public.is_active_member()) and (select public.actor_shown_prices())
+  select coalesce(p_list.org_id = (select public.auth_org_id()) and (select public.is_active_member()) and (select public.actor_may_see_prices_now())
     and ((select public.auth_role()) in ('Finance', 'Executive', 'Admin') or (select auth.uid()) in (p_list.decider_id, p_list.sender_id)), false)
 $$;
 revoke all on function public.payment_list_may_read(public.payment_lists) from public, anon, authenticated, service_role;
@@ -179,7 +149,8 @@ begin
 end $$;
 revoke all on function public.payment_list_decider_refusal(uuid, uuid, uuid, uuid) from public, anon, authenticated, service_role;
 
--- Adds bills and claims in the order of the input. Returns {added, skipped: [{source_kind, source_id, procurement_id, title, reason, list_title}]}.
+-- Adds bills and claims in the order of the input. Returns {added, purchases, skipped: [{source_kind, source_id, procurement_id, title, reason, list_title}]}.
+-- The two functions of the contract take the keys that each answers.
 -- A bill that is on another open list stays there and the answer names that list. The exception is a bill of which a part was paid from a decided
 -- list: its rest moves to this list, where it needs a new decision.
 create function public.payment_list_add_sources(p_org uuid, p_list_id uuid, p_kinds text[], p_ids uuid[]) returns jsonb
@@ -216,7 +187,7 @@ begin
           perform 1 from public.payment_lists p where p.id = v_other.list_id for update;      -- the lock order of a payment: the list, then its line
           if coalesce(public.payment_request_bill_open_amount(f.source_id), 0) <= 0 then v_reason := 'nothing_open'; exit; end if;   -- paid while this call waited
           update public.payment_list_lines set active = false where id = v_other.id and active;
-          perform public.payment_list_log(p_org, v_other.list_id, v_other.id, 'rest_moved', null, jsonb_build_object('list_id', p_list_id));
+          perform public.payment_list_log(p_org, v_other.list_id, v_other.id, 'line_removed', null, jsonb_build_object('moved_to', p_list_id));   -- mut:pl_add_rest_event
           perform public.payment_list_finish(p_org, v_other.list_id);
         else
           exit;
@@ -235,8 +206,8 @@ begin
       perform public.payment_list_log(p_org, p_list_id, v_line, 'line_added');
       v_line := null;
     else
-      v_skipped := v_skipped || jsonb_build_object('source_kind', f.source_kind, 'source_id', f.source_id, 'invoice_id', case when f.source_kind = 'bill' then f.source_id end,
-        'procurement_id', f.procurement_id, 'title', f.title, 'number', f.number, 'reason', v_reason, 'list_title', v_list);
+      v_skipped := v_skipped || jsonb_build_object('source_kind', f.source_kind, 'source_id', f.source_id, 'procurement_id', f.procurement_id, 'title', f.title,
+        'reason', v_reason, 'list_title', v_list);
     end if;
   end loop;
   return jsonb_build_object('added', v_added, 'purchases', (select count(distinct u) from unnest(v_purchases) u), 'skipped', v_skipped);
@@ -275,7 +246,7 @@ end $$;
 
 create or replace function public.payment_list_add_from_purchases(p_list_id uuid, p_purchase_ids uuid[]) returns jsonb
   language plpgsql volatile security definer set search_path = public, pg_temp as $$
-declare v_list public.payment_lists; v_ids uuid[];
+declare v_list public.payment_lists; v_ids uuid[]; v_answer jsonb;
 begin
   perform public.assert_not_light();
   perform public.assert_is_active_member();
@@ -290,12 +261,14 @@ begin
   end if;
   v_ids := array(select i.id from (select u.id, min(u.n) as n from unnest(p_purchase_ids) with ordinality u(id, n) group by u.id) s
                    join public.procurement_invoices i on i.procurement_id = s.id order by s.n, i.invoice_date nulls last, i.id);
-  return public.payment_list_add_sources(v_list.org_id, v_list.id, array_fill('bill'::text, array[cardinality(v_ids)]), v_ids);
+  v_answer := public.payment_list_add_sources(v_list.org_id, v_list.id, array_fill('bill'::text, array[cardinality(v_ids)]), v_ids);
+  return v_answer || jsonb_build_object('skipped', coalesce((                                                                         -- mut:pl_addp_keys
+    select jsonb_agg(e - 'source_kind' - 'source_id' || jsonb_build_object('invoice_id', e -> 'source_id') order by n) from jsonb_array_elements(v_answer -> 'skipped') with ordinality x(e, n)), '[]'::jsonb));
 end $$;
 
 create or replace function public.payment_list_add_items(p_list_id uuid, p_items jsonb) returns jsonb
   language plpgsql volatile security definer set search_path = public, pg_temp as $$
-declare v_list public.payment_lists; v_kinds text[]; v_ids uuid[];
+declare v_list public.payment_lists; v_kinds text[]; v_ids uuid[]; v_answer jsonb;
 begin
   perform public.assert_not_light();
   perform public.assert_is_active_member();
@@ -308,7 +281,9 @@ begin
   v_list := public.payment_list_lock(p_list_id, array['draft', 'recalled']);
   select array_agg(e ->> 'source_kind' order by n), array_agg((e ->> 'source_id')::uuid order by n) into v_kinds, v_ids
     from jsonb_array_elements(p_items) with ordinality x(e, n);
-  return public.payment_list_add_sources(v_list.org_id, v_list.id, v_kinds, v_ids) - 'purchases';
+  v_answer := public.payment_list_add_sources(v_list.org_id, v_list.id, v_kinds, v_ids) - 'purchases';
+  return v_answer || jsonb_build_object('skipped', coalesce((
+    select jsonb_agg(e - 'procurement_id' order by n) from jsonb_array_elements(v_answer -> 'skipped') with ordinality x(e, n)), '[]'::jsonb));
 end $$;
 
 create or replace function public.payment_list_remove(p_line_id uuid) returns void
@@ -365,7 +340,7 @@ begin
   v_list := public.payment_list_lock((select l.list_id from public.payment_list_lines l where l.id = p_line_id), array['draft', 'recalled']);
   update public.payment_list_lines set planned_date = p_planned_date where id = p_line_id and active;
   if not found then raise exception 'payment list line not found' using errcode = 'P0002'; end if;
-  perform public.payment_list_log(v_list.org_id, v_list.id, p_line_id, 'line_dated', null, jsonb_build_object('planned_date', p_planned_date));
+  perform public.payment_list_log(v_list.org_id, v_list.id, p_line_id, 'date_set', null, jsonb_build_object('planned_date', p_planned_date));
 end $$;
 
 -- ── send and recall ────────────────────────────────────────────────────────────────────────────────
@@ -471,9 +446,15 @@ begin
     raise exception 'PR_LIST_DECIDER: this person may not decide the payment list' using errcode = '42501', detail = v_why::text;
   end if;
   v_list := public.payment_list_lock(v_list.id, array['sent']);                                                                       -- mut:pl_rest_state
-  update public.payment_list_lines set decision = 'pay' where list_id = v_list.id and active and decision is null;                    -- mut:pl_rest_empty_only
+  with marked as (
+    update public.payment_list_lines set decision = 'pay' where list_id = v_list.id and active and decision is null                   -- mut:pl_rest_empty_only
+    returning id, source_kind, source_id)
+  insert into public.payment_list_events (org_id, list_id, line_id, kind, actor_id, data)                                            -- each line has its own decision, as in payment_list_decide
+  select v_list.org_id, v_list.id, m.id, 'line_decided', v_uid, jsonb_build_object('decision', 'pay', 'amount', f.open_amount)        -- mut:pl_rest_event
+    from marked m join public.payment_list_item_facts(v_list.org_id, array(select b.source_id from marked b where b.source_kind = 'bill'),
+                                                      array(select c.source_id from marked c where c.source_kind = 'claim')) f
+      on f.source_kind = m.source_kind and f.source_id = m.source_id;
   get diagnostics v_marked = row_count;
-  perform public.payment_list_log(v_list.org_id, v_list.id, null, 'rest_marked_pay', null, jsonb_build_object('marked', v_marked));
   v_status := public.payment_list_close_decision(v_list);
   return jsonb_build_object('list_id', v_list.id, 'status', v_status, 'marked', v_marked);
 end $$;

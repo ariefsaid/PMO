@@ -57,6 +57,7 @@ import { assertNotPreCutover } from '../../../pmo-portal/src/lib/adapterSeam/cut
 import { canonicalCommandDigest } from './moneyOutboxDeps.ts';
 import { authorizeClickUpTaskCommand } from './taskAuthorization.ts';
 import { enforcePaymentGate, isProcurementPaymentCreate } from './paymentGate.ts';
+import { enforcePaymentRequestPayer, preparePaymentRequestBill } from './paymentRequestGuard.ts';
 import { checkOdooPaymentGate } from './odooPaymentGate.ts';
 import { checkSiProjectGate } from './projectGateGuard.ts';
 import { checkProcurementGate } from './procurementGateGuard.ts';
@@ -658,7 +659,15 @@ serveWithErrorReporting('adapter-dispatch', async (req: Request): Promise<Respon
     }
   }
 
-  if (command.domain === 'procurement' && String(command.operation) === 'create') {
+  // The bill of a payment request is built from the database. A retry continues its stored command, so the ERP never gets a second bill.
+  const requestBill = await preparePaymentRequestBill({
+    callerClient: callerClient as never, serviceClient: serviceClient as never, orgId, userId, tier: employedTier ?? '', command,
+  });
+  if (!requestBill.ok) {
+    return new Response(JSON.stringify({ error: 'commit-rejected', message: requestBill.message }), { status: requestBill.status, headers });
+  }
+
+  if (command.domain === 'procurement' && String(command.operation) === 'create' && !requestBill.stored) {
     const record = command.record as { procurementId?: unknown; erp_doc_kind?: unknown };
     if (record.erp_doc_kind === 'goods-receipt' || record.erp_doc_kind === 'purchase-invoice') {
       const { data, error } = await serviceClient.rpc('linked_step_state', {
@@ -772,6 +781,11 @@ serveWithErrorReporting('adapter-dispatch', async (req: Request): Promise<Respon
         status: paymentGate.status,
         headers,
       });
+    }
+    // The person who requested or approved a payment request never pays its bill; an Admin is not exempt.
+    const payer = await enforcePaymentRequestPayer(serviceClient as never, command.record, userId);
+    if (!payer.ok) {
+      return new Response(JSON.stringify({ error: 'commit-rejected', message: payer.message }), { status: payer.status, headers });
     }
   }
 
@@ -955,7 +969,7 @@ serveWithErrorReporting('adapter-dispatch', async (req: Request): Promise<Respon
       budgetVersionMajor,
       headers,
       outboxRecordId,
-      capturedReplayPayload,
+      capturedReplayPayload: capturedReplayPayload ?? requestBill.stored,
       capturedReplayBeforeClaim,
       capturedReplayAfterClaim,
       releaseSubmitClearance,

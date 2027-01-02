@@ -15,12 +15,12 @@ select no_plan();
 \ir 3232_payment_request_fixture.inc
 -- The answer for an invoice: ok, event when the matching request got one, or the code.
 create function pg_temp.ask(p_number text, p_route text, p_purchase uuid default null, p_supplier uuid default pg_temp.i('d1'), p_name text default null, u text default 'a4') returns text language plpgsql as $$
-declare n bigint := (select count(*) from payment_request_events where kind = 'direct_bill');
+declare n bigint := (select count(*) from payment_request_events where kind = 'direct_bill_recorded');
 begin
   perform pg_temp.act(pg_temp.i(u));
   perform payment_request_assert_no_duplicate_invoice(pg_temp.i('0a'), p_supplier, p_name, p_number, p_purchase, p_route);
   perform pg_temp.act(null);
-  return case when (select count(*) from payment_request_events where kind = 'direct_bill') > n then 'allow_event' else 'ignore' end;
+  return case when (select count(*) from payment_request_events where kind = 'direct_bill_recorded') > n then 'allow_event' else 'ignore' end;
 exception when check_violation then perform pg_temp.act(null); return case when sqlerrm like 'PR\_DUPLICATE\_INVOICE:%' then 'block' else sqlerrm end;
 end $$;
 create function pg_temp.request(p_state text, p_number text, p_purchase uuid default null, p_supplier uuid default pg_temp.i('d1'), p_name text default null, u text default 'a5') returns uuid language sql as $$

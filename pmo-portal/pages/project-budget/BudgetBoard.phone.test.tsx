@@ -39,4 +39,10 @@ describe('BudgetBoard on a phone', () => {
       expect(screen.getByText(name)).not.toHaveClass('truncate');
     }
   });
+
+  it('names the hours that the spent amount leaves out, only when there are any', () => {
+    vi.stubGlobal('matchMedia', vi.fn().mockReturnValue({ matches: false, addEventListener: vi.fn(), removeEventListener: vi.fn(), addListener: vi.fn(), removeListener: vi.fn() }));
+    render(<MemoryRouter><BudgetBoard {...props} rows={[row({ spentNote: '12 hours without a rate, not counted' }), row({ id: 'plant', name: 'Plant' })]} /></MemoryRouter>);
+    expect(screen.getAllByText('12 hours without a rate, not counted')).toHaveLength(1);
+  });
 });

@@ -19,6 +19,7 @@ import {
   planVariance,
   wholeOrderPlanFigures,
   isPlanPortion,
+  earlierLabour,
   type CostAmountLine,
   type PvaWorkOrder,
   type WorkOrderFigures,
@@ -28,6 +29,7 @@ import WorkOrderPlanModal from './WorkOrderPlanModal';
 import SharedCostSplitModal from './SharedCostSplitModal';
 import { cn } from '@/src/lib/ui/cn';
 import { PvaTable, type PvaCell, type PvaRow } from './PvaTable';
+import { EarlierLabourLine } from './LabourInCost';
 import { LabourByClass } from '../work-order-detail/LabourByClass';
 import { IdleCostBlock } from '../work-order-detail/IdleCostBlock';
 
@@ -144,7 +146,7 @@ const WorkOrderPlanVsActual: React.FC<Props> = ({ projectId }) => {
   // FR-WPVA-012: crew hours are Approved weeks only; hours on a week not yet approved are named, never counted.
   const pendingText = (hours: number) => t('pendingCrewHours', '{{hours}} h on timesheets not yet approved are not counted.', { hours: formatNumberExact(hours) });
 
-  const reasonText = (l: CostAmountLine) => ({
+  const reasonText = (l: CostAmountLine) => l.beforeStart && l.reason === 'counted' ? t('reason.beforeStart', 'Not counted in project cost') : ({
     counted: t('reason.counted', 'Counted'),
     commitment: t('reason.commitment', 'Commitment, not summed (its bill carries the cost)'),
     stocked: t('reason.stocked', 'Bought into stock, counted when issued'),
@@ -236,7 +238,8 @@ const WorkOrderPlanVsActual: React.FC<Props> = ({ projectId }) => {
               ])} />
           </section>
         )}
-        {f.labour && f.labour.length > 0 && <LabourByClass labour={f.labour} currency={w.currency} testId={`wo-pva-labour-${w.id}`} />}
+        {f.labour && f.labour.length > 0 && <LabourByClass labour={f.labour} withEarlier={earlierLabour(f.lines) !== null} currency={w.currency} testId={`wo-pva-labour-${w.id}`} />}
+        <EarlierLabourLine labour={earlierLabour(f.lines)} from={data.labour?.from} testId={`wo-pva-drawer-earlier-${w.id}`} inset="" />
         <IdleCostBlock projectId={projectId} workOrderId={w.id} testId={`wo-pva-idle-${w.id}`} />
         <details className="border-t border-border pt-4">
           <summary className="cursor-pointer font-semibold">{t('basisCaption', 'Cost records behind these figures')} <span className="font-normal text-muted-foreground">({formatNumberExact(f.lines.length)})</span></summary>
@@ -329,6 +332,8 @@ const WorkOrderPlanVsActual: React.FC<Props> = ({ projectId }) => {
     ]),
   ];
 
+  // One line under the total, never in it: approved labour before the start date of labour in project cost.
+  const earlier = earlierLabour(data.costLines ?? []);
   const hours = rollup.hours;
   const showDays = (hours?.equipmentDays ?? 0) > 0 || live.some((w) => (figures.get(w.id)?.equipmentDays ?? 0) > 0);
   const hoursColumns = [...legColumns('eq'), ...legColumns('crew'), { key: 'people', label: t('crewSize', 'People with hours') },
@@ -378,11 +383,15 @@ const WorkOrderPlanVsActual: React.FC<Props> = ({ projectId }) => {
                   rows={live.map((w) => ({ key: w.id, testId: `wo-pva-row-${w.id}`, head: woHead(w), action: planAction(w),
                     cells: [w.orderValue == null ? cell('—', true) : cell(money(w.orderValue, w.currency), false, 'wo-pva-order-value')] }))} />
               </div>
+              <EarlierLabourLine labour={earlier} from={data.labour?.from} testId="wo-pva-earlier-labour" />
               {pendingNote}
             </>
           : (workOrders.length > 0 || rollup.totals.length > 0) && <>
-              <PvaTable caption={title} firstColumn={t('col.workOrder', 'Work order')} groups={legGroups} columns={[...legColumns('direct'), ...legColumns('shared')]}
-                actionsLabel={t('col.actions', 'Actions')} rows={costRows} />
+              <EarlierLabourLine labour={earlier} from={data.labour?.from} testId="wo-pva-earlier-labour" inset="px-4 md:px-3">{(cells) => (
+                <PvaTable caption={title} firstColumn={t('col.workOrder', 'Work order')} groups={legGroups} columns={[...legColumns('direct'), ...legColumns('shared')]}
+                  actionsLabel={t('col.actions', 'Actions')} rows={costRows}
+                  band={cells && { label: cells.title, values: { 'direct-actual': cells.amount, 'shared-actual': cells.marker } }} />
+              )}</EarlierLabourLine>
               {rollup.totals.filter((tot) => tot.total !== null && !allCostUnassigned(tot)).map((tot) => (
                 <p key={tot.currency} className="mt-3 flex flex-wrap justify-between gap-x-6 border-t border-border pt-3 text-control font-semibold" data-testid={`wo-pva-total-cost-${tot.currency}`}>
                   <span>{multiCurrency ? `${t('totalCost', 'Total cost, direct and shared')} (${tot.currency})` : t('totalCost', 'Total cost, direct and shared')}</span>
