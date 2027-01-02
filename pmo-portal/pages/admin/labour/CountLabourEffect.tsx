@@ -193,6 +193,6 @@ export default function CountLabourEffect({ canManage }: { canManage: boolean })
       </>}
 
     <FormBar submitLabel={confirmLabel} onSubmit={confirm} onCancel={leave} loading={save.isPending} disabled={inactive !== undefined}
-      reason={inactive ?? (!stopping ? t('counting.why.nothingYet', 'Nothing has changed yet') : change.moneyOff ? undefined : t('counting.why.workOrders', 'Work order cost does not change'))} />
+      reason={inactive ?? (stopping ? undefined : t('counting.why.nothingYet', 'Nothing has changed yet'))} />
   </div>;
 }
