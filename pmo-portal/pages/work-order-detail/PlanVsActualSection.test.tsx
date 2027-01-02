@@ -8,7 +8,7 @@ import { createInstance } from 'i18next';
 import idPva from '../../public/locales/id/workOrderPva.json';
 import idCommon from '../../public/locales/id/common.json';
 import enPva from '../../public/locales/en/workOrderPva.json';
-import { formatTableMoney } from '@/src/lib/format';
+import { formatDay, formatTableMoney } from '@/src/lib/format';
 import { setActiveLocale } from '@/src/lib/locale/activeLocale';
 import { rollupProject, UNCLASSIFIED_CATEGORY_ID, type CostAmountLine, type PvaWorkOrder, type PlanLine, type WorkOrderCategoryGrouping } from '@/src/lib/workOrderPlanVsActual';
 import { PlanVsActualSection, CategoryBreakdown } from './PlanVsActualSection';
@@ -70,6 +70,39 @@ describe('PlanVsActualSection', () => {
     expect(screen.getAllByText('Biaya bersama').length).toBeGreaterThan(0);
     expect(screen.getByTestId('wo-page-pva-direct').textContent).toMatch(/1\.500\.000/);
   });
+  describe('labour before the start date', () => {
+    const labour = { from: '2026-10-01', amount: '400.00', hours: '8', unpriced_hours: '0', unknown: false };
+    const hours = (workOrderId: string, amount: string | null, quantity: number, beforeStart = false) => line({ source: 'timesheet_entry', workOrderId, amount, quantity, quantityUnit: 'hours', personId: 'u1',
+      currency: amount === null ? null : 'IDR', reason: amount === null ? 'no-rate' : 'counted', labourClassId: amount === null ? null : 'k', ...(beforeStart ? { beforeStart } : {}) });
+    const show = (lines: CostAmountLine[]) => render(<MemoryRouter><QueryClientProvider client={new QueryClient()}><PlanVsActualSection workOrderId="A" query={ok({ ...data([wo('A', 'WO-1'), wo('B', 'WO-2')], lines), labour } as never)} disciplines={discs} /></QueryClientProvider></MemoryRouter>);
+
+    it('stands under the category table with its own hours and amount, and the cost does not change', () => {
+      show([hours('A', '400.00', 8), hours('A', '300.00', 6, true)]);
+      const row = screen.getByTestId('wo-page-pva-earlier-labour-title').closest('tr') as HTMLElement;
+      expect(row.textContent).toContain(`Labour before ${formatDay('2026-10-01')}`);
+      expect(row.textContent).toContain(formatTableMoney('300.00', 'IDR'));
+      expect(screen.getByTestId('wo-page-pva-earlier-labour').textContent).toBe('6 hours. Not counted in project cost.');
+      expect(screen.getByTestId('wo-page-pva-direct').textContent).toBe(formatTableMoney('400.00', 'IDR'));
+      expect(screen.getByText(/It includes the labour before the start date/)).toBeInTheDocument();
+    });
+    it('says Unknown and names the hours when one earlier hour has no rate', () => {
+      show([hours('A', '300.00', 270, true), hours('A', null, 40, true)]);
+      expect(screen.getByTestId('wo-page-pva-earlier-labour-amount').textContent).toBe('Unknown');
+      expect(screen.getByTestId('wo-page-pva-earlier-labour').textContent).toContain('310 hours, 40 hours without a rate. Not counted in project cost.');
+    });
+    it('draws no line on a work order with no earlier hours', () => {
+      show([hours('A', '400.00', 8), hours('B', '300.00', 6, true)]);
+      expect(screen.queryByTestId('wo-page-pva-earlier-labour')).toBeNull();
+    });
+    it('on a phone is a heading with the amount, and one sentence, outside the category list', () => {
+      viewport.desktop = false;
+      show([hours('A', '400.00', 8), hours('A', '300.00', 6, true)]);
+      const block = screen.getByTestId('wo-page-pva-earlier-labour');
+      expect(block.textContent).toBe(`Labour before ${formatDay('2026-10-01')}${formatTableMoney('300.00', 'IDR')}6 hours. Not counted in project cost.`);
+      expect(screen.getByTestId('wo-page-pva-categories').contains(block)).toBe(false);
+    });
+  });
+
   it('shows a loading state', () => {
     render(<PlanVsActualSection workOrderId="A" query={{ isPending: true, isError: false, refetch: vi.fn() }} disciplines={[]} />);
     expect(screen.getByText('Cost by category')).toBeTruthy();

@@ -10,11 +10,12 @@ import type { LabourFigure } from '@/src/lib/workOrderPlanVsActual';
  * so an organisation that never turned labour cost on sees nothing new. The figures are part of the direct cost the
  * screen already shows (never added again). Cost words only; the figures come from `rollupProject`.
  */
-export const LabourByClass: React.FC<{ labour: readonly LabourFigure[]; currency: string; testId: string }> = ({ labour, currency, testId }) => {
+export const LabourByClass: React.FC<{ labour: readonly LabourFigure[]; currency: string; testId: string; /** The figures also hold labour before the start date, which no direct cost holds. */ withEarlier?: boolean }> = ({ labour, currency, testId, withEarlier = false }) => {
   const { t } = useTranslation('workOrderPva');
   const classes = useLabourClasses();
   const nameOf = (id: string | null) => (id === null
-    ? t('labour.allClasses', 'Crew and head count, all classes')
+    // A Project Manager reads all labour money in one group; beside class rows it is the crew and head count alone.
+    ? labour.length === 1 ? t('labour.allLabourClasses', 'Labour, all classes') : t('labour.allClasses', 'Crew and head count, all classes')
     : classes.data?.find((c) => c.id === id)?.name ?? t('labour.unknownClass', 'Other class'));
   const title = t('labour.title', 'Labour cost by class');
   const columns: Column<LabourFigure>[] = [
@@ -28,7 +29,9 @@ export const LabourByClass: React.FC<{ labour: readonly LabourFigure[]; currency
       <DataTable tableId="labour-by-class" embedded compactRows sortable={false} cardValuesEnd accessibleName={title}
         rows={[...labour]} columns={columns} rowKey={(l) => l.classId ?? 'all'}
         rowTestId={(l) => `${testId}-${l.classId ?? 'all'}`} />
-      <p className="py-1 text-sm text-muted-foreground">{t('labour.note', 'Part of the direct cost above, from approved hours at each person\'s cost rate.')}</p>
+      <p className="py-1 text-sm text-muted-foreground">{withEarlier
+        ? t('labour.noteWithEarlier', 'Labour cost by class, approved hours at each person\'s cost rate. It includes the labour before the start date, which is not in the direct cost.')
+        : t('labour.note', 'Part of the direct cost above, from approved hours at each person\'s cost rate.')}</p>
     </div>
   );
 };

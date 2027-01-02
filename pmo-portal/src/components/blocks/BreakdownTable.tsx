@@ -23,6 +23,8 @@ export interface BreakdownTableRow {
   onToggle?: () => void;
   toggleRef?: (element: HTMLButtonElement | null) => void;
   total?: boolean;
+  /** A muted row on a grey band, outside the figures above it. Its colours come with its cells. */
+  band?: boolean;
   /** The one worst row of a group. Its difference and status take the danger tone. Other rows stay neutral. */
   danger?: boolean;
   /** A dated line's record. On a phone the whole line opens it. */
@@ -85,7 +87,7 @@ export const BreakdownTable: React.FC<{
             {rows.map((row) => {
               const depth = row.depth ?? 0;
               return (
-                <TableRow key={row.key} data-testid={row.testId} className={cn(row.total && 'bg-surface font-semibold hover:bg-surface', depth > 0 && 'bg-surface/60', depth === 2 && 'text-muted-foreground')}>
+                <TableRow key={row.key} data-testid={row.testId} className={cn(row.total && 'bg-surface font-semibold hover:bg-surface', row.band && 'border-b-0 bg-surface-table-head hover:bg-surface-table-head', depth > 0 && 'bg-surface/60', depth === 2 && 'text-muted-foreground')}>
                   <TableHead scope="row" className={cn('h-auto py-0 font-normal text-foreground', INDENT[depth], depth === 2 && 'text-muted-foreground', row.total && 'font-semibold')}>{name(row)}</TableHead>
                   {columns.map((key) => (
                     <TableCell key={key} className={cn(key === 'status' ? 'pe-4' : 'text-right', key === 'status' && depth === 2 && 'font-medium')}>{figure(row, key)}</TableCell>
