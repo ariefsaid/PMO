@@ -25,8 +25,6 @@
   "readFailedSub": "Koneksi atau server bermasalah.",
   "notFound": "Daftar pembayaran tidak ditemukan",
   "notFoundSub": "Daftar ini tidak ada, atau Anda tidak memiliki akses.",
-  "off": "Daftar pembayaran tidak aktif di organisasi ini",
-  "offSub": "Minta Admin mengaktifkan permintaan pembayaran.",
   "actionFailed": "Perubahan belum tersimpan",
   "index": {
     "empty": "Belum ada daftar pembayaran",
@@ -166,7 +164,19 @@
     "needDate": "Isi tanggal bayar",
     "needReference": "Isi referensi bank",
     "needAmount": "Isi jumlah lebih dari nol",
-    "aboveOpen": "Sisa tagihan ini paling banyak {{amount}}"
+    "aboveOpen": "Sisa tagihan ini paling banyak {{amount}}",
+    "partly": "Dibayar sebagian",
+    "paidHere": "{{paid}} dibayar dari daftar ini",
+    "restOn": "Sisanya di daftar {{list}}",
+    "restOther": "Sisanya di daftar lain",
+    "ended": "Tidak ada sisa untuk dibayar dari daftar ini",
+    "lost": "Koneksi terputus",
+    "lostUnknown": "Belum diketahui apakah pembayaran sudah tercatat.",
+    "lostNone": "Belum ada pembayaran tercatat untuk baris ini. Isian Anda tetap ada.",
+    "lostPart": "Tercatat sekarang: {{paid}} dibayar, sisa {{open}}.",
+    "checkAgain": "Periksa lagi",
+    "checkFirst": "Periksa dulu apa yang sudah tercatat",
+    "recordedNow": "Pembayaran {{bill}} sudah tercatat"
   },
   "picker": {
     "search": "Cari supplier, permintaan atau klaim",
@@ -181,7 +191,9 @@
     "noMatch": "Tidak ada tagihan atau klaim yang cocok",
     "failed": "Tagihan dan klaim tidak dapat dimuat",
     "more": "Tampilkan lagi",
-    "notAdded": "Belum ditambahkan"
+    "notAdded": "Belum ditambahkan",
+    "added_one": "{{count}} ditambahkan ke daftar",
+    "added_other": "{{count}} ditambahkan ke daftar"
   },
   "add": {
     "button": "Masukkan ke daftar",
