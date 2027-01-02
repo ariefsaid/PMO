@@ -18,7 +18,7 @@ select pg_temp.take(u, d) from unnest(array['a1', 'a4']) u, unnest(array['2026-1
 select is((select count(*) from answers where jsonb_array_length(own->'rows') > 0), 4::bigint, 'an Admin and a Project Manager get rows for both days');
 select is((select count(*) from answers where own is distinct from from_input), 0::bigint, 'each answer equals the answer of the cost tab, which has its own copy of the rule');
 select is((select count(distinct own) from answers where as_of = '2027-06-30'), 1::bigint, 'a Project Manager and an Admin read the same cost: labour is counted once for both');
-select isnt((select own from answers where who = 'a4' and as_of = '2026-10-01'), (select own from answers where who = 'a4' and as_of = '2027-06-30'), 'the labour of a Project Manager still follows the day that is asked for');
+select isnt((select jsonb_path_query_array(own, '$.rows[*].ac') from answers where who = 'a4' and as_of = '2026-10-01'), (select jsonb_path_query_array(own, '$.rows[*].ac') from answers where who = 'a4' and as_of = '2027-06-30'), 'the labour of a Project Manager still follows the day that is asked for');
 select pg_temp.act_as('a4');
 select cmp_ok((select sum((value #>> '{}')::numeric) from jsonb_each(pg_temp.cost('2027-06-30'))), '>', 0::numeric, 'the cost of a Project Manager holds labour money');
 select pg_temp.act_as('a1');
