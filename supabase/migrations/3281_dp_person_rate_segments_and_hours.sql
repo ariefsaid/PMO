@@ -86,17 +86,15 @@ begin
    group by r.person, r.run, r.rate_id, r.basis, r.amount, r.day_hours, r.month_hours, r.overtime_multiplier, r.source;
 end $$;
 
--- One row for each record. amount is null without a rate, and then unpriced is 1, else priced is 1.
+-- One row for each record. amount is null without a rate, and then unpriced is 1, else priced is 1. It is stable without settings, so that it
+-- becomes a part of the query that calls it, and the lines of a month are not copied once more.
 create function public.dp_people_lines(p_org uuid, p_workers uuid[], p_from date, p_to date)
   returns table (worker_id uuid, project_id uuid, work_date date, hours numeric, amount numeric, priced integer, unpriced integer)
-  language plpgsql stable security definer set search_path = public, pg_temp set plan_cache_mode = force_custom_plan as $$
-#variable_conflict use_column
-begin
-  return query
+  language sql stable as $$
   select l.worker_id, l.project_id, l.work_date, l.hours, l.amount, (l.amount is not null)::integer, (l.amount is null)::integer
     from public.labour_cost_lines(p_workers => p_workers, p_from => p_from, p_to => p_to, p_sources => array['timesheet_entry', 'attendance_day'], p_lock_org => p_org) l  -- mut:dpd_switch
-   where l.worker_id = any(p_workers);
-end $$;
+   where l.worker_id = any(p_workers)
+$$;
 comment on function public.dp_people_lines(uuid, uuid[], date, date) is 'The approved hours of each person, project and day with their amount in people cost. It names a person and an amount. Internal.';
 revoke all on function public.dp_people_lines(uuid, uuid[], date, date) from public, anon, authenticated;
 grant execute on function public.dp_people_lines(uuid, uuid[], date, date) to service_role;

@@ -12,7 +12,8 @@
 -- drops: dp_cost_people(uuid,uuid[],date,date) | "begin return; end" | The empty contract body of 3271.
 
 create or replace function public.dp_cost_people(p_org uuid, p_projects uuid[], p_from date, p_to date) returns setof public.dp_cost_row
-  language plpgsql stable security definer set search_path = public, pg_temp set plan_cache_mode = force_custom_plan as $$
+  language plpgsql stable security definer set search_path = public, pg_temp set plan_cache_mode = force_custom_plan
+  set jit = off set work_mem = '32MB' as $$
 declare
   v_projects uuid[] := array(select p.id from public.projects p where p.org_id = p_org and p.id = any(p_projects));
   v_workers uuid[] := public.dp_people_scope(p_org, v_projects, p_from, p_to);
@@ -28,27 +29,51 @@ begin
   return query
   with who as materialized (
     select w.id, coalesce(w.profile_id, w.id) as person from public.people w where w.org_id = p_org and w.id = any(v_workers) and w.kind = 'own'
-  ), days as materialized (
-    select d.* from public.dp_person_days(p_org, v_workers, p_from, p_to) d
-  ), monthly as (
-    select d.person, d.work_date, x.project_id, x.hours, x.part, 0::numeric as unused
-      from days d cross join lateral unnest(d.projects, d.hours, case when cardinality(d.projects) > 1 then public.dp_split_amount(d.day_cost, d.hours) else array[d.day_cost] end) x(project_id, hours, part)
-     where d.is_working and (d.basis is null or d.basis = 'monthly') and d.projects && v_projects                                          -- mut:dpp_working
+  ), cal as materialized (
+    select c.day, c.is_working, c.is_last_working_day as is_last from public.org_working_days(p_org, p_from, p_to) c
+  ), spans as materialized (
+    select s.* from public.dp_person_spans(p_org, v_workers, p_from, p_to) s
+  ), lines as materialized (
+    select who.person, l.work_date, l.project_id, l.hours, l.amount, l.priced, l.unpriced from public.dp_people_lines(p_org, v_workers, p_from, p_to) l join who on who.id = l.worker_id
+  ), worked as materialized (   -- one row for each person and day. Nearly every day has one record, so only the other days are put together by project
+    select l.person, l.work_date, count(*) as n, any_value(l.project_id) as project_id, sum(l.hours) as hours, sum(l.amount) as amount, sum(l.priced)::integer as priced, sum(l.unpriced)::integer as unpriced
+      from lines l group by l.person, l.work_date
+  ), placed as materialized (
+    select w.*, s.basis, c.is_working, case when c.is_last then s.last_part else s.day_part end as day_cost
+      from worked w join spans s on s.person = w.person and w.work_date between s.from_day and s.to_day join cal c on c.day = w.work_date
+  ), shared as (
+    select x.person, x.work_date, array_agg(x.project_id order by x.project_id) as projects, array_agg(x.hours order by x.project_id) as hours,
+           array_agg(x.amount order by x.project_id) as amounts, array_agg(x.priced order by x.project_id) as priced, array_agg(x.unpriced order by x.project_id) as unpriced
+      from (select l.person, l.work_date, l.project_id, sum(l.hours) as hours, sum(l.amount) as amount, sum(l.priced)::integer as priced, sum(l.unpriced)::integer as unpriced
+              from lines l join worked w on w.person = l.person and w.work_date = l.work_date and w.n > 1 group by l.person, l.work_date, l.project_id) x
+     group by x.person, x.work_date
+  ), here as (   -- the hours of each person, project and day, with the share of the monthly part
+    select p.person, p.work_date, p.project_id, p.hours, p.amount, p.priced, p.unpriced, p.basis, p.is_working, p.day_cost as part from placed p where p.n = 1
     union all
-    select d.person, d.work_date, d.home_project_id, 0, d.day_cost, d.day_cost
-      from days d where d.is_working and (d.basis is null or d.basis = 'monthly') and d.projects is null and d.home_project_id = any(v_projects)
+    select p.person, p.work_date, x.project_id, x.hours, x.amount, x.priced, x.unpriced, p.basis, p.is_working, x.part
+      from placed p join shared h on h.person = p.person and h.work_date = p.work_date
+      cross join lateral unnest(h.projects, h.hours, h.amounts, h.priced, h.unpriced, case when cardinality(h.projects) > 1 then public.dp_split_amount(p.day_cost, h.hours) else array[p.day_cost] end) x(project_id, hours, amount, priced, unpriced, part)
+     where p.n > 1 and h.projects && v_projects
+  ), monthly as (
+    select h.project_id, h.work_date, count(*) as people, sum(h.part) as part, 0::numeric as unused, count(h.part) as priced, count(*) - count(h.part) as missing, sum(h.hours) as hours
+      from here h where h.is_working and (h.basis is null or h.basis = 'monthly') and h.project_id = any(v_projects) group by h.project_id, h.work_date       -- mut:dpp_working
+    union all
+    select s.home_project_id, c.day, count(*), sum(x.day_cost), sum(x.day_cost), count(x.day_cost), count(*) - count(x.day_cost), 0
+      from spans s join cal c on c.is_working and c.day between s.from_day and s.to_day cross join lateral (select case when c.is_last then s.last_part else s.day_part end as day_cost) x
+     where (s.basis is null or s.basis = 'monthly') and s.home_project_id = any(v_projects) and not exists (select 1 from worked w where w.person = s.person and w.work_date = c.day)
+     group by s.home_project_id, c.day
   ), day_lines as (
     -- The hours of a person whose rate of the day is by the day or hour, with their amount in people cost. The hours of a person paid by the
     -- month are left out, because the monthly part is that cost. So are hours without a rate on a working day: they are missing there already.
-    select x.project_id, d.work_date, d.person, 0 as head_count, x.amount, x.hours, x.priced, x.unpriced
-      from days d cross join lateral unnest(d.projects, d.hours, d.amounts, d.priced, d.unpriced) x(project_id, hours, amount, priced, unpriced)
-     where d.projects && v_projects and (d.basis in ('daily', 'hourly') or (d.basis is null and not d.is_working))                        -- mut:dpd_basis, mut:dpd_no_rate
+    select h.project_id, h.work_date, count(*) as people, sum(h.amount) as amount, sum(h.hours) as hours, sum(h.priced) as priced, sum(h.unpriced) as unpriced
+      from here h
+     where h.project_id = any(v_projects) and (h.basis in ('daily', 'hourly') or (h.basis is null and not h.is_working)) group by h.project_id, h.work_date   -- mut:dpd_basis, mut:dpd_no_rate
     union all
-    select l.project_id, l.work_date, l.profile_id, 0, l.amount, l.hours, (l.amount is not null)::integer, (l.amount is null)::integer
+    select l.project_id, l.work_date, count(distinct l.profile_id), sum(l.amount), sum(l.hours), count(l.amount), count(*) - count(l.amount)
       from public.labour_cost_lines(p_projects => v_projects, p_workers => v_bare, p_from => p_from, p_to => p_to, p_sources => array['timesheet_entry'], p_lock_org => p_org) l
-     where cardinality(v_bare) > 0
+     where cardinality(v_bare) > 0 group by l.project_id, l.work_date
     union all
-    select l.project_id, l.work_date, null, h.head_count, l.amount, l.hours, (l.amount is not null)::integer, (l.amount is null)::integer
+    select l.project_id, l.work_date, h.head_count, l.amount, l.hours, (l.amount is not null)::integer, (l.amount is null)::integer
       from public.labour_cost_lines(p_projects => v_projects, p_from => p_from, p_to => p_to, p_sources => array['headcount_day'], p_lock_org => p_org) l
       join public.headcount_days h on h.id = l.record_id left join public.crews k on k.id = h.crew_id
      where v_heads and k.kind is distinct from 'vendor'                                                                                      -- mut:dpd_vendor_crew
@@ -63,16 +88,16 @@ begin
        and a.submitted_at is not null and a.approved_at is null and a.timesheet_entry_id is null and a.hours + coalesce(a.overtime_hours, 0) > 0
   ), waiting as (
     -- hours of a person, project and day that are approved, or wait in a timesheet too, are the same hours
-    select w.project_id, w.work_date, round(w.hours * d.hourly, 2) as pending
-      from waits w join days d on d.person = w.person and d.work_date = w.work_date and d.hourly is not null
-     where (w.project_id = any(d.projects)) is not true
+    select w.project_id, w.work_date, round(w.hours * s.hourly, 2) as pending
+      from waits w join spans s on s.person = w.person and w.work_date between s.from_day and s.to_day and s.hourly is not null
+     where not exists (select 1 from lines l where l.person = w.person and l.work_date = w.work_date and l.project_id = w.project_id)
        and (w.sheet or not exists (select 1 from waits s where s.sheet and s.person = w.person and s.project_id = w.project_id and s.work_date = w.work_date))  -- mut:dpd_wait_once
   ), parts as (
-    select m.project_id, m.work_date, 'people_monthly'::text as group_key, m.person, 0 as heads, m.part, m.unused, 0::numeric as pending, (m.part is not null)::integer as priced, (m.part is null)::integer as missing, m.hours from monthly m
+    select m.project_id, m.work_date, 'people_monthly'::text as group_key, m.people, m.part, m.unused, 0::numeric as pending, m.priced, m.missing, m.hours from monthly m
     union all
-    select l.project_id, l.work_date, 'people_day_hour', l.person, l.head_count, l.amount, 0, 0, l.priced, l.unpriced, coalesce(l.hours, 0) from day_lines l
+    select l.project_id, l.work_date, 'people_day_hour', l.people, l.amount, 0, 0, l.priced, l.unpriced, coalesce(l.hours, 0) from day_lines l
     union all
-    select w.project_id, w.work_date, 'people_day_hour', null, 0, null, 0, w.pending, 0, 0, 0 from waiting w
+    select w.project_id, w.work_date, 'people_day_hour', 0, null, 0, w.pending, 0, 0, 0 from waiting w
   )
   select t.project_id, t.work_date, t.group_key,
           case when t.home_currency then t.amount else 0 end, case when t.home_currency then t.unused else 0 end, 0::numeric,
@@ -80,7 +105,7 @@ begin
           case when t.home_currency or t.priced = 0 then '{}'::jsonb else jsonb_build_object(v_currency, t.amount) end, t.people, t.hours, false
     from (select p.project_id, p.work_date, p.group_key, j.currency is not distinct from v_currency as home_currency,                      -- mut:dpp_currency
                  coalesce(sum(p.part), 0) as amount, coalesce(sum(p.unused), 0) as unused, sum(p.pending) as pending,
-                 sum(p.missing)::integer as missing, sum(p.priced)::integer as priced, (count(distinct p.person) + sum(p.heads))::integer as people, sum(p.hours) as hours
+                 sum(p.missing)::integer as missing, sum(p.priced)::integer as priced, sum(p.people)::integer as people, sum(p.hours) as hours
             from parts p join public.projects j on j.id = p.project_id
            where p.project_id = any(v_projects)
            group by p.project_id, p.work_date, p.group_key, j.currency) t;
