@@ -11,9 +11,15 @@
 --   mut:others_site_cash (the line lost) .......................... the same
 --   mut:home_hidden_purchases, home_hidden_claims, home_named_*, count_named_* ... 'the home list' or 'the count is that of the earlier body'
 --   mut:others_figures_decide (always true) ....................... 'no figure is read where it cannot change who decides'
+-- Nine special cases, each in its own organisation (fixtures/3391_nine_cases.inc). Break the line; '<case>: the home list and the count ...' must go red:
+--   another currency: p.currency and c.currency left out of the groups .......... stand-in: mut:others_figures_decide (always false)
+--   unknown actuals: mut:others_figures_decide (the answer with room in the budget is taken, without the question for each request)
+--   prices hidden: the groups read procurements_masked instead of procurements ... limit by amount: mut:others_tiers (never true)
+--   no budget: a request without a budget waits for everybody .................... no manager: an Admin route waits for nobody
+--   requester approves: the groups without the requester and the claimant ........ site cash: mut:others_site_cash (the line lost)
 begin;
 create extension if not exists pgtap;
-select plan(10);
+select plan(25);
 \ir 3240_payment_request_fixture.inc
 \ir fixtures/3391_earlier_bodies.inc
 create temp table rights as select f, r, has_function_privilege(r, f, 'execute') as may from unnest(array['anon', 'authenticated', 'service_role']) r, unnest(array['public.my_home_needs(user_role,boolean)',
@@ -124,5 +130,20 @@ select is((select routes from calls where way = 'both'), (select count(distinct 
 select ok((select count(*) = 3 and bool_and(not p.prosecdef and p.provolatile = 's' and p.proconfig = array['search_path=public, pg_temp']) from pg_proc p where p.oid in ('public.my_home_needs(user_role,boolean)'::regprocedure, 'public.my_waiting_for_you_count()'::regprocedure,
     'public.spend_requests_waiting_for_others(uuid[],uuid[])'::regprocedure)), 'the three reads keep the rights of the caller');
 select is((select string_agg(x.f || ' ' || x.r, ', ') from rights x where x.may <> (x.r <> 'anon')), null, 'signed-in people may call the three functions, others may not');
+-- The nine special cases: Finance, Executive, Admin and Project Manager read, and each of them is the named person once for the organisation, once for the project and once for both.
+\ir fixtures/3391_nine_cases.inc
+select is((select string_agg(distinct x.way || ' ' || x.named || ': ' || x.k || ' ' || x.what, ', ') from special_seen x where x.c = s.c and x.now_ is distinct from x.was), null,
+          s.c || ': the home list and the count are those of the earlier body') from special s order by s.n;
+select is((select count(*) from special_seen where (what = 'count' and now_ ~ '^\d+$') or (what = 'home list' and now_::jsonb -> 'failed' = '[]')), 864::bigint, 'nine cases, twelve ways to name, four readers and two reads: each one gives an answer');
+select is((select string_agg(distinct x.c || ' ' || x.way, ', ') from (select c, way, named from special_seen where what = 'count' group by 1, 2, 3 having count(distinct was) = 1) x), null, 'in each case and way the named people change what waits for a reader');
+select is((select string_agg(r.c || ': ' || r.reasons, '; ' order by r.c) from (select c, string_agg(distinct reason, ' ' order by reason) as reasons from special_routed
+             where c in ('another currency', 'unknown actuals', 'no budget', 'site cash') group by c) r),
+  'another currency: currency_mismatch exceeds_line within_budget; no budget: no_active_budget; site cash: exceeds_line over the plan within_budget; unknown actuals: exceeds_line spending_unknown within_budget',
+  'the currency, the missing budget, the plan of the month and the unknown actuals give their own reason');
+select is((select count(*) from special_seen where c = 'stand-in' and way = 'project' and what = 'count' and (was::int > 0) <> (k = named)), 0::bigint, 'the stand-in decides for the manager who is away, and no other reader does');
+select is((select count(*) from special_prices where sees), 0::bigint, 'no reader of the case without prices may see prices');
+select ok((select bool_and(was::int > 0) from special_seen s join reader r on r.k = s.named where s.c = 'limit by amount' and s.way = 'organisation' and s.what = 'count' and s.k = r.next_k)
+      and (select count(*) from special_routed where c = 'limit by amount' and route in ('org', 'project')) > 0
+      and (select count(distinct (l.was, l.k)) from special_seen l join special_seen o using (way, named, k, what) where l.c = 'limit by amount' and o.c = 'requester approves' and l.what = 'count' and l.was <> o.was) > 0, 'a limit by amount gives a part of the requests to the next person');
 select * from finish();
 rollback;
