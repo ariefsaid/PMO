@@ -13,7 +13,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path = public, extensions, pg_temp;
-select plan(40);
+select plan(41);
 
 -- ── two organisations, five people, two machines, two projects ──────────────────────────────────────
 create function pg_temp.u(k text) returns uuid language sql immutable as $$ select md5('dp3303-' || k)::uuid $$;
@@ -167,8 +167,15 @@ select is((select string_agg(distinct e.proname, ', ' order by e.proname) from e
 select is((select string_agg(fn, ', ') from calls where not exists (select 1 from epic e where e.proname = fn and has_function_privilege('authenticated', e.oid, 'execute'))), null, 'every listed function is there for a signed-in person');
 select is((select string_agg(e.proname, ', ') from epic e where has_function_privilege('anon', e.oid, 'execute')), null, 'a caller without a session calls no function');
 select is((select string_agg(e.proname, ', ') from epic e where e.prosecdef and not coalesce(array_to_string(e.proconfig, ';') ~ 'search_path=public, pg_temp', false)), null, 'every function with the rights of its owner has a fixed search path');
-select is((select string_agg(e.proname, ', ') from epic e where (e.proname in (select fn from calls) or e.proname ~ '^(dp|daily_profit)_')
-            and regexp_replace(e.prosrc, '--[^\n]*|''[^'']*''', '', 'g') ~* '\mexecute\M'), null, 'no function builds SQL from a text');
+-- One form of a dynamic statement is allowed: one constant text whose values are all parameters. It builds nothing, and the connection keeps no plan of it (3281).
+create function pg_temp.builds_sql(src text) returns boolean language sql immutable as $f$
+  select regexp_replace(regexp_replace(src, '\mreturn query execute \$q\$([^$]|\$[0-9])*\$q\$ using [a-z_]+(, [a-z_]+)*;', '', 'g'), '--[^\n]*|''[^'']*''', '', 'g') ~* '\mexecute\M'
+$f$;
+select is((select string_agg(e.proname, ', ') from epic e where (e.proname in (select fn from calls) or e.proname ~ '^(dp|daily_profit)_') and pg_temp.builds_sql(e.prosrc)), null, 'no function builds SQL from a text');
+select is((select string_agg(x.src, E'\n') from (values
+    ($x$return query execute $q$select 1 where $q$ || p_text || $q$ = 1$q$ using p_org;$x$), ($x$return query execute $q$select 1$q$ || p_text using p_org;$x$), ($x$return query execute p_text using p_org;$x$),
+    ($x$return query execute format($q$select %s$q$, p_text) using p_org;$x$), ($x$return query execute $q$select $1$q$ using p_org; execute p_text;$x$)) x(src) where not pg_temp.builds_sql(x.src)), null,
+  'a text that is joined, formatted or handed over as a value counts as SQL built from a text');
 
 -- ── a login that is over ────────────────────────────────────────────────────────────────────────────
 select is((select string_agg(w.k || ' ' || c.fn || ': ' || left(coalesce(x.a, 'null'), 60), E'\n') from who w cross join calls c cross join lateral (select pg_temp.call(w.k, c.sql) a) x

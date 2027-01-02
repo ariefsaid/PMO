@@ -21,17 +21,18 @@ create or replace function public.dp_revenue_days(p_org uuid, p_projects uuid[],
   language plpgsql stable security definer set search_path = public, pg_temp as $$
 #variable_conflict use_column
 begin
-  return query
-  with org as materialized (select o.default_currency as currency from public.organizations o where o.id = p_org),
+  -- $1 p_org, $2 p_projects, $3 p_from, $4 p_to
+  return query execute $q$
+  with org as materialized (select o.default_currency as currency from public.organizations o where o.id = $1),
   lines as materialized (
     select d.project_id, d.work_date, d.status = 'validated' as is_validated, d.variant_id, d.area_id, l.sub_stage, l.work_order_line_id, l.quantity, l.frozen_amount,
            coalesce(l.quantity > 0 and l.work_order_line_id is not null, false) as earns, w.currency is distinct from org.currency as is_foreign
       from public.daily_site_reports d
       cross join org
-      join public.projects p on p.id = d.project_id and p.org_id = p_org
-      join public.work_orders w on w.id = d.work_order_id and w.org_id = p_org
-      left join public.dsr_progress_lines l on l.report_id = d.id and l.org_id = p_org
-     where d.org_id = p_org and d.project_id = any (p_projects) and d.work_date between p_from and p_to            -- mut:dpr_org
+      join public.projects p on p.id = d.project_id and p.org_id = $1
+      join public.work_orders w on w.id = d.work_order_id and w.org_id = $1
+      left join public.dsr_progress_lines l on l.report_id = d.id and l.org_id = $1
+     where d.org_id = $1 and d.project_id = any ($2) and d.work_date between $3 and $4            -- mut:dpr_org
        and d.archived_at is null and d.superseded_at is null
        and d.status in ('waiting_check', 'submitted', 'returned', 'validated')
        and not (d.supersedes_id is not null and d.status <> 'validated')                                           -- mut:dpr_correction
@@ -52,7 +53,8 @@ begin
          sum(coalesce(x.amount, 0)) filter (where x.is_validated), sum(coalesce(x.amount, 0)) filter (where not x.is_validated),
          (count(*) filter (where x.earns and x.is_foreign))::integer,
          (count(*) filter (where x.earns and not x.is_foreign and x.amount is null))::integer                      -- mut:dpr_no_rate
-    from priced x group by x.project_id, x.work_date;
+    from priced x group by x.project_id, x.work_date
+$q$ using p_org, p_projects, p_from, p_to;
 end $$;
 
 create or replace function public.dp_day_state(p_org uuid, p_projects uuid[], p_from date, p_to date)
@@ -61,28 +63,29 @@ create or replace function public.dp_day_state(p_org uuid, p_projects uuid[], p_
   language plpgsql stable security definer set search_path = public, pg_temp as $$
 #variable_conflict use_column
 begin
-  return query
+  -- $1 p_org, $2 p_from, $3 p_to, $4 p_projects
+  return query execute $q$
   with field as materialized (
     select 'attendance' as kind, a.id, a.project_id, a.worker_id, null::uuid as asset_id, a.work_date
       from public.attendance_days a
-     where a.org_id = p_org and a.work_date between p_from and p_to and a.status = 'present' and a.submitted_at is not null and a.approved_at is null
+     where a.org_id = $1 and a.work_date between $2 and $3 and a.status = 'present' and a.submitted_at is not null and a.approved_at is null
     union all
     -- a head count is the attendance of an own crew, and it costs money from its approval on
     select 'attendance', h.id, w.project_id, null, null, h.work_date
-      from public.work_orders w join public.headcount_days h on h.work_order_id = w.id and h.org_id = p_org left join public.crews k on k.id = h.crew_id
-     where w.org_id = p_org and w.project_id = any (p_projects) and h.work_date between p_from and p_to and h.approved_at is null and k.kind is distinct from 'vendor'  -- mut:dpr_heads_wait
+      from public.work_orders w join public.headcount_days h on h.work_order_id = w.id and h.org_id = $1 left join public.crews k on k.id = h.crew_id
+     where w.org_id = $1 and w.project_id = any ($4) and h.work_date between $2 and $3 and h.approved_at is null and k.kind is distinct from 'vendor'  -- mut:dpr_heads_wait
     union all
     -- a login names its person: the live row first, as the own rate does (3200)
     select 'timesheet', e.id, e.project_id,
-           (select w.id from public.people w where w.profile_id = t.user_id and w.org_id = p_org order by w.archived_at is null desc, w.archived_at desc limit 1),
+           (select w.id from public.people w where w.profile_id = t.user_id and w.org_id = $1 order by w.archived_at is null desc, w.archived_at desc limit 1),
            null, e.entry_date
-      from public.timesheets t join public.timesheet_entries e on e.timesheet_id = t.id and e.org_id = p_org
-     where t.org_id = p_org and t.status = 'Submitted' and t.week_start_date between p_from - 6 and p_to
-       and e.entry_date between p_from and p_to and e.hours > 0
+      from public.timesheets t join public.timesheet_entries e on e.timesheet_id = t.id and e.org_id = $1
+     where t.org_id = $1 and t.status = 'Submitted' and t.week_start_date between $2 - 6 and $3
+       and e.entry_date between $2 and $3 and e.hours > 0
     union all
     select 'machine', u.id, u.project_id, null, u.asset_id, u.work_date
       from public.equipment_usage_entries u
-     where u.org_id = p_org and u.work_date between p_from and p_to and u.status = 'Submitted' and u.archived_at is null
+     where u.org_id = $1 and u.work_date between $2 and $3 and u.status = 'Submitted' and u.archived_at is null
   ),
   touched as (                                                                       -- union: a record in its own home project counts once
     select f.kind, f.id, f.project_id, f.work_date from field f
@@ -90,18 +93,18 @@ begin
     select f.kind, f.id, h.project_id, f.work_date from field f                                                     -- mut:dpr_home_waits
       cross join lateral (
         (select x.project_id from public.people_home_projects x
-          where f.worker_id is not null and x.org_id = p_org and x.worker_id = f.worker_id and x.starts_on <= f.work_date order by x.starts_on desc limit 1)
+          where f.worker_id is not null and x.org_id = $1 and x.worker_id = f.worker_id and x.starts_on <= f.work_date order by x.starts_on desc limit 1)
         union all
         (select x.project_id from public.equipment_home_projects x
-          where f.asset_id is not null and x.org_id = p_org and x.asset_id = f.asset_id and x.starts_on <= f.work_date order by x.starts_on desc limit 1)) h
+          where f.asset_id is not null and x.org_id = $1 and x.asset_id = f.asset_id and x.starts_on <= f.work_date order by x.starts_on desc limit 1)) h
   ),
   counts as (
     select r.project_id, r.work_date, r.status = 'validated' as is_validated, 'report' as kind
       from public.daily_site_reports r
-     where r.org_id = p_org and r.project_id = any (p_projects) and r.work_date between p_from and p_to and r.archived_at is null
+     where r.org_id = $1 and r.project_id = any ($4) and r.work_date between $2 and $3 and r.archived_at is null
        and r.status in ('waiting_check', 'submitted', 'returned', 'validated')
     union all
-    select t.project_id, t.work_date, false, t.kind from touched t where t.project_id = any (p_projects)
+    select t.project_id, t.work_date, false, t.kind from touched t where t.project_id = any ($4)
   ),
   days as (
     select c.project_id, c.work_date, bool_or(c.is_validated) as validated,
@@ -113,5 +116,6 @@ begin
   )
   select d.project_id, d.work_date, d.validated, d.reports, d.attendance, d.timesheets, d.machines,
          d.validated and d.reports + d.attendance + d.timesheets + d.machines = 0
-    from days d;
+    from days d
+$q$ using p_org, p_from, p_to, p_projects;
 end $$;
