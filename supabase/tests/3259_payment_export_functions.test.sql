@@ -6,6 +6,7 @@
 --   mut:ex_period ........... 'the first and the last day belong to the period'
 --   mut:ex_page ............. 'the pages hold every row once'
 --   mut:ex_imported / direct / no_bill ... 'the route of each row'
+--   mut:ex_file_version / file_bill / file_payment ... 'a request row', 'a bill row' and 'a payment row' have the live files of the record
 --   mut:kr_role ............. 'only Finance, an Executive and an Admin read the counts'
 --   mut:kr_bill / paid / month / origin .. 'one payment with a request and one without'
 --   mut:kr_document ......... 'a paid request with a missing document is counted'
@@ -75,6 +76,7 @@ exception when others then get stacked diagnostics d = pg_exception_detail; rese
 
 insert into company_tax_numbers (company_id, org_id, tax_number) values (pg_temp.i('0f01'), pg_temp.i('000a'), '01.234.567.8-901.000') on conflict (company_id) do update set tax_number = excluded.tax_number;
 set local session_replication_role = replica;
+update procurements set budget_category = 'Labor' where id = pg_temp.i('0c03');
 delete from payments where org_id = pg_temp.i('000a');
 update payment_requests set sent_at = '2026-01-31 18:00+00', requester_id = pg_temp.i('00a5'), budget_category = 'Materials' where id = pg_temp.i('0901');       -- 1 February in Jakarta
 insert into payment_requests (id, org_id, number, status, origin, requester_id, project_id, doc_kind, amount, tax_treatment, currency, description, round, sent_at, created_at, imported_supplier_name, import_key) values
@@ -112,13 +114,22 @@ update payment_requests set payment_channel_id = (select id from org_payment_cha
 set local session_replication_role = origin;
 select is(pg_temp.row('0901'), '{"route": "request", "entity": "request", "number": "REQ-1", "date": "2026-02-01", "project_name": "Site 3", "supplier_name": "Supplier Alpha", "procurement_code": "PL-0c03", "request_number": "REQ-1",
   "invoice_number": null, "description": "A pump", "amount": 80.00, "tax_amount": 0.00, "withheld_amount": null, "currency": "IDR", "status": "approved", "requester_name": "Requester", "recorded_by_name": null,
-  "payment_channel_name": "Bank one", "accounting_reference": null}'::jsonb, 'a request row has its supplier, project, requester and channel');
+  "payment_channel_name": "Bank one", "accounting_reference": null, "supplier_tax_number": "01.234.567.8-901.000", "budget_category": "Materials", "file_names": ["invoice.pdf"]}'::jsonb,
+  'a request row has its supplier with the tax number, its project, category, requester and channel, and the newest version of each file');
 select is(pg_temp.row('0e04'), '{"route": "request", "entity": "bill", "number": "VI-4", "date": "2026-02-02", "project_name": "Site 3", "supplier_name": "Supplier Alpha", "procurement_code": "PL-0c03", "request_number": "REQ-1",
   "invoice_number": "INV-0e04", "description": "From a request", "amount": 80.00, "tax_amount": 0.00, "withheld_amount": 2.00, "currency": "IDR", "status": "Received", "requester_name": "Requester", "recorded_by_name": null,
-  "payment_channel_name": null, "accounting_reference": "GL-4"}'::jsonb, 'a bill row has its tax, its withheld tax and its accounting reference');
+  "payment_channel_name": null, "accounting_reference": "GL-4", "supplier_tax_number": "01.234.567.8-901.000", "budget_category": "Labor", "file_names": ["bill.pdf"]}'::jsonb,
+  'a bill row has its tax, its withheld tax, its accounting reference, the category of its purchase and its own live files');
 select is(pg_temp.row('0d01'), '{"route": "request", "entity": "payment", "number": "PAY-1", "date": "2026-02-10", "project_name": "Site 3", "supplier_name": "Supplier Alpha", "procurement_code": "PL-0c03", "request_number": "REQ-1",
   "invoice_number": "INV-0e04", "description": "From a request", "amount": 78.00, "tax_amount": null, "withheld_amount": null, "currency": "IDR", "status": "Paid", "requester_name": "Requester", "recorded_by_name": "Finance",
-  "payment_channel_name": null, "accounting_reference": null}'::jsonb, 'a payment row has its bill and the person who recorded it');
+  "payment_channel_name": null, "accounting_reference": null, "supplier_tax_number": "01.234.567.8-901.000", "budget_category": "Labor", "file_names": ["proof.pdf"]}'::jsonb,
+  'a payment row has its bill, the person who recorded it and its own files');
+select is((select jsonb_build_array(r -> 'supplier_tax_number', r -> 'budget_category', r -> 'file_names') from pg_temp.row('0902') r), '[null, null, []]', 'a record without these facts has them empty');
+set local session_replication_role = replica;
+delete from company_tax_numbers where company_id = pg_temp.i('0f01');
+update companies set erp_tax_id = ' 99.000 ' where id = pg_temp.i('0f01');
+set local session_replication_role = origin;
+select is(pg_temp.row('0901') ->> 'supplier_tax_number', '99.000', 'the tax number of the connected system stands in for a missing one');
 update org_payment_channel_settings set enabled = false where org_id = pg_temp.i('000a');
 select is(pg_temp.row('0901') -> 'payment_channel_name', 'null', 'an organisation without payment channels exports no channel');
 select is(pg_temp.row('0902') ->> 'supplier_name', 'Old Supplier', 'a record of the history keeps the supplier name of its source');
