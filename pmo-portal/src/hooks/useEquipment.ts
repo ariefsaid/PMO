@@ -159,6 +159,9 @@ export function useAssetMonthlyCosts(assetId: string) {
 export const useSaveAssetMonthlyCost = () =>
   useEquipmentMutation((input: Parameters<typeof repositories.equipment.saveMonthlyCost>[0]) => repositories.equipment.saveMonthlyCost(input),
     { roots: ['equipment-monthly-cost', 'daily-profit'], networkMode: 'always', onError: (qc) => void qc.invalidateQueries({ queryKey: ['equipment-monthly-cost'] }) });
+export const useEndAssetMonthlyCost = () =>
+  useEquipmentMutation((a: { id: string; endsOn: string }) => repositories.equipment.endMonthlyCost(a.id, a.endsOn),
+    { roots: ['equipment-monthly-cost', 'daily-profit'], networkMode: 'always', onError: (qc) => void qc.invalidateQueries({ queryKey: ['equipment-monthly-cost'] }) });
 /** The machines no daily cost counts in the month of `today`, the period the left-out list opens with. It sits under the daily profit key, so a new home project counts again. */
 export function useMachinesLeftOut(today: string, enabled: boolean) {
   const from = monthStart(today);

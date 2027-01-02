@@ -39,6 +39,7 @@ export const equipmentRepository: EquipmentRepository = {
   cancelHomeProject: (id) => wrap(() => dal.cancelAssetHomeProject(id)),
   listMonthlyCosts: (assetId) => wrap(() => dal.listAssetMonthlyCosts(assetId)),
   saveMonthlyCost: (input) => wrap(() => dal.saveAssetMonthlyCost(input)),
+  endMonthlyCost: (id, endsOn) => wrap(() => dal.endAssetMonthlyCost(id, endsOn)),
   checkHomeProjects: (rows) => wrap(() => dal.checkAssetHomeProjects(rows)),
   applyHomeProjects: (rows) => wrap(() => dal.applyAssetHomeProjects(rows)),
   leftOut: (from, to) => wrap(() => dal.machinesLeftOut(from, to)),

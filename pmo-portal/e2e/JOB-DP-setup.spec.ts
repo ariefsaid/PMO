@@ -221,5 +221,15 @@ test('JOB-DP-4 an Equipment Manager enters the monthly cost of an owned machine 
       await expect(home.getByText(/Moves to/)).toHaveCount(0, { timeout: 20_000 });
       expect(need('home projects', await db.from('equipment_home_projects').select('project_id').eq('asset_id', asset))).toEqual([{ project_id: south.id }]);
     });
+    await test.step('the monthly cost can be ended and the end date appears in the history', async () => {
+      await cost.getByRole('row', { name: /23,760,000/ }).getByRole('button', { name: 'End cost' }).click();
+      const dialog = page.getByRole('dialog', { name: 'End monthly cost' });
+      await dialog.getByLabel(/Last day/).fill('31 Dec 2026');
+      await dialog.getByLabel(/Last day/).blur();
+      await dialog.getByRole('button', { name: 'End cost' }).click();
+      await expect(dialog).toBeHidden({ timeout: 20_000 });
+      await expect(cost.getByRole('row', { name: /23,760,000/ })).toContainText(/31 Dec/);
+      expect(need('monthly cost', await db.from('equipment_monthly_costs').select('ends_on').eq('asset_id', asset))).toEqual([{ ends_on: '2026-12-31' }]);
+    });
   } finally { await manager.cleanup(); }
 });

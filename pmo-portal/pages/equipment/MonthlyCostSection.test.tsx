@@ -7,12 +7,13 @@ import { AppError } from '@/src/lib/appError';
 
 /** REQ-05, REQ-06: the monthly cost of a machine. An owned machine has its own; a rented machine reads its rental terms. */
 const h = vi.hoisted(() => ({
-  q: {} as Record<string, unknown>, terms: {} as Record<string, unknown>, save: vi.fn(), role: 'Admin', viewAs: null as string | null, jobRole: null as string | null,
+  q: {} as Record<string, unknown>, terms: {} as Record<string, unknown>, save: vi.fn(), end: vi.fn(), role: 'Admin', viewAs: null as string | null, jobRole: null as string | null,
   weekdays: [1, 2, 3, 4, 5, 6] as number[] | null, off: [] as Array<{ date: string }>, costReads: 0,
 }));
 vi.mock('@/src/hooks/useEquipment', () => ({
   useAssetMonthlyCosts: () => { h.costReads += 1; return h.q; },
   useSaveAssetMonthlyCost: () => ({ mutateAsync: h.save, isPending: false }),
+  useEndAssetMonthlyCost: () => ({ mutateAsync: h.end, isPending: false }),
 }));
 vi.mock('@/src/hooks/useEquipmentAvailability', () => ({ useRentalTermHistory: () => h.terms }));
 vi.mock('@/src/hooks/useWorkOrderRevenuePlan', () => ({ useRevenuePlanSettings: () => ({ data: h.weekdays ? { enabled: false, workingWeekdays: h.weekdays } : undefined }) }));
@@ -38,6 +39,7 @@ beforeEach(() => {
   vi.setSystemTime(new Date('2026-10-14T05:00:00Z'));
   Object.assign(h, { role: 'Admin', viewAs: null, jobRole: null, weekdays: [1, 2, 3, 4, 5, 6], off: [], costReads: 0 });
   h.save.mockReset().mockResolvedValue(undefined);
+  h.end.mockReset().mockResolvedValue(undefined);
   h.q = ready([cost({}), cost({ id: 'c0', startsOn: '2026-01-01', endsOn: '2026-06-30', amount: 22_000_000 })]);
   h.terms = ready([]);
 });
@@ -132,6 +134,60 @@ describe('monthly cost of an owned machine', () => {
     expect(within(section()).getByText('No monthly cost yet')).toBeInTheDocument();
     await userEvent.click(within(section()).getByRole('button', { name: 'New cost' }));
     expect(screen.getByRole('dialog', { name: 'New monthly cost' })).toBeInTheDocument();
+  });
+  it('ends the current cost from its row action and keeps focus in the section when the row is no longer current', async () => {
+    h.end.mockImplementation(async () => { h.q = ready([cost({ endsOn: '2026-10-10' }), cost({ id: 'c0', startsOn: '2026-01-01', endsOn: '2026-06-30', amount: 22_000_000 })]); });
+    draw();
+    const currentRow = within(section()).getByRole('row', { name: /23,760,000/ });
+    const earlierRow = within(section()).getByRole('row', { name: /22,000,000/ });
+    expect(within(earlierRow).queryByRole('button', { name: 'End cost' })).toBeNull();
+    await userEvent.click(within(currentRow).getByRole('button', { name: 'End cost' }));
+    const dialog = screen.getByRole('dialog', { name: 'End monthly cost' });
+    expect(within(dialog).getByRole('button', { name: 'End cost' })).toBeDisabled();
+    await userEvent.type(within(dialog).getByLabelText(/Last day/), '10 Oct 2026');
+    await userEvent.tab();
+    await userEvent.click(within(dialog).getByRole('button', { name: 'End cost' }));
+    expect(h.end).toHaveBeenCalledWith({ id: 'c1', endsOn: '2026-10-10' });
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    await waitFor(() => expect(within(section()).getByRole('button', { name: 'New cost' })).toHaveFocus());
+  });
+  it('refuses an end date before the start of the cost or after the day before the next cost', async () => {
+    h.q = ready([cost({ id: 'c2', startsOn: '2026-11-01', amount: 25_000_000 }), cost({ endsOn: '2026-10-31' })]);
+    draw();
+    const currentRow = within(section()).getByRole('row', { name: /23,760,000/ });
+    await userEvent.click(within(currentRow).getByRole('button', { name: 'End cost' }));
+    const dialog = screen.getByRole('dialog', { name: 'End monthly cost' });
+    const field = within(dialog).getByLabelText(/Last day/);
+    await userEvent.type(field, '30 Jun 2026');
+    await userEvent.tab();
+    expect(within(dialog).getByRole('alert')).toHaveTextContent('The last day cannot be before 1 Jul.');
+    await userEvent.click(within(dialog).getByRole('button', { name: 'End cost' }));
+    expect(h.end).not.toHaveBeenCalled();
+    await userEvent.clear(field);
+    await userEvent.type(field, '1 Nov 2026');
+    await userEvent.tab();
+    expect(within(dialog).getByRole('alert')).toHaveTextContent('The next monthly cost starts 1 Nov. Latest 31 Oct.');
+    await userEvent.click(within(dialog).getByRole('button', { name: 'End cost' }));
+    expect(h.end).not.toHaveBeenCalled();
+    await userEvent.clear(field);
+    await userEvent.type(field, '20 Oct 2026');
+    await userEvent.tab();
+    await userEvent.click(within(dialog).getByRole('button', { name: 'End cost' }));
+    expect(h.end).toHaveBeenCalledWith({ id: 'c1', endsOn: '2026-10-20' });
+  });
+  it('shows a refused end save in words and keeps the window open', async () => {
+    h.end.mockRejectedValue(new AppError('DP_BAD_DATE: a cost ends on or after its start and before the next cost of the machine', '23514'));
+    draw();
+    await userEvent.click(within(within(section()).getByRole('row', { name: /23,760,000/ })).getByRole('button', { name: 'End cost' }));
+    const dialog = screen.getByRole('dialog', { name: 'End monthly cost' });
+    await userEvent.type(within(dialog).getByLabelText(/Last day/), '31 Oct 2026');
+    await userEvent.tab();
+    await userEvent.click(within(dialog).getByRole('button', { name: 'End cost' }));
+    expect(await within(dialog).findByText(/Enter a date between 2000 and 2100/)).toBeInTheDocument();
+  });
+  it('a reader cannot end a cost', () => {
+    h.role = 'Executive'; draw();
+    expect(screen.queryByRole('button', { name: 'End cost' })).toBeNull();
   });
 });
 

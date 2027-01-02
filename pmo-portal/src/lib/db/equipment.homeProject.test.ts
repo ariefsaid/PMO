@@ -5,7 +5,7 @@ const h = vi.hoisted(() => ({ calls: [] as Array<[string, unknown]>, answer: { d
 vi.mock('@/src/lib/supabase/client', () => ({ supabase: { rpc: (name: string, args: unknown) => { h.calls.push([name, args]); return Promise.resolve(h.answer); } } }));
 vi.mock('@/src/lib/adapterSeam/dispatchClient', () => ({ dispatchDomainCommand: vi.fn() }));
 
-import { applyAssetHomeProjects, cancelAssetHomeProject, checkAssetHomeProjects, listAssetHomeProjects, listAssetMonthlyCosts, machinesLeftOut, saveAssetHomeProject, saveAssetMonthlyCost } from './equipment';
+import { applyAssetHomeProjects, cancelAssetHomeProject, checkAssetHomeProjects, endAssetMonthlyCost, listAssetHomeProjects, listAssetMonthlyCosts, machinesLeftOut, saveAssetHomeProject, saveAssetMonthlyCost } from './equipment';
 
 beforeEach(() => { h.calls = []; h.answer = { data: null, error: null }; });
 
@@ -27,6 +27,10 @@ describe('home project and monthly cost of a machine (REQ-05 to REQ-09)', () => 
   it('sends a monthly cost as a new row, as exact text with its currency', async () => {
     await saveAssetMonthlyCost({ assetId: 'a1', startsOn: '2026-11-01', amount: '23760000.50', currency: 'IDR' });
     expect(h.calls).toEqual([['save_equipment_monthly_cost', { p: { asset_id: 'a1', starts_on: '2026-11-01', amount: '23760000.50', currency: 'IDR', id: null } }]]);
+  });
+  it('ends a monthly cost on its last day', async () => {
+    await endAssetMonthlyCost('c1', '2026-10-31');
+    expect(h.calls).toEqual([['end_equipment_monthly_cost', { p_id: 'c1', p_ends_on: '2026-10-31' }]]);
   });
   it('sends the import rows to the check and to the save, and refuses an answer that is no list', async () => {
     const rows = [{ index: 0, code: 'EX-1', project_code: 'PRJ-1', starts_on: '2026-11-01', new_person: false }];
