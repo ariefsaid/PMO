@@ -17595,6 +17595,99 @@
     },
     {
       "schema": "public",
+      "name": "labour_cost_days",
+      "kind": "r",
+      "description": null,
+      "primaryKey": [
+        "project_id",
+        "work_date"
+      ],
+      "columns": [
+        {
+          "name": "org_id",
+          "udt_name": "uuid",
+          "ordinal": 1,
+          "description": null,
+          "select": false
+        },
+        {
+          "name": "project_id",
+          "udt_name": "uuid",
+          "ordinal": 2,
+          "description": null,
+          "select": false
+        },
+        {
+          "name": "work_date",
+          "udt_name": "date",
+          "ordinal": 3,
+          "description": null,
+          "select": false
+        },
+        {
+          "name": "amount",
+          "udt_name": "numeric",
+          "ordinal": 4,
+          "description": null,
+          "select": false
+        },
+        {
+          "name": "hours",
+          "udt_name": "numeric",
+          "ordinal": 5,
+          "description": null,
+          "select": false
+        },
+        {
+          "name": "unpriced_hours",
+          "udt_name": "numeric",
+          "ordinal": 6,
+          "description": null,
+          "select": false
+        }
+      ]
+    },
+    {
+      "schema": "public",
+      "name": "labour_cost_days_stale",
+      "kind": "r",
+      "description": null,
+      "primaryKey": [
+        "id"
+      ],
+      "columns": [
+        {
+          "name": "id",
+          "udt_name": "int8",
+          "ordinal": 1,
+          "description": null,
+          "select": false
+        },
+        {
+          "name": "org_id",
+          "udt_name": "uuid",
+          "ordinal": 2,
+          "description": null,
+          "select": false
+        },
+        {
+          "name": "first_date",
+          "udt_name": "date",
+          "ordinal": 3,
+          "description": null,
+          "select": false
+        },
+        {
+          "name": "last_date",
+          "udt_name": "date",
+          "ordinal": 4,
+          "description": null,
+          "select": false
+        }
+      ]
+    },
+    {
+      "schema": "public",
       "name": "labour_cost_rates",
       "kind": "r",
       "description": null,
@@ -43736,6 +43829,26 @@
     },
     {
       "schema": "public",
+      "name": "accounting_reference_targets",
+      "arguments": "p_request_id uuid",
+      "argumentNames": [
+        "p_request_id",
+        "entity_type",
+        "entity_id"
+      ],
+      "execute": false
+    },
+    {
+      "schema": "public",
+      "name": "accounting_references_of_purchase",
+      "arguments": "p_procurement_id uuid",
+      "argumentNames": [
+        "p_procurement_id"
+      ],
+      "execute": false
+    },
+    {
+      "schema": "public",
       "name": "activate_budget_version",
       "arguments": "version_id uuid",
       "argumentNames": [
@@ -53595,6 +53708,36 @@
     },
     {
       "schema": "public",
+      "name": "labour_cost_day_lines",
+      "arguments": "p_org uuid, p_projects uuid[], p_from date, p_to date",
+      "argumentNames": [
+        "p_org",
+        "p_projects",
+        "p_from",
+        "p_to",
+        "project_id",
+        "work_date",
+        "amount",
+        "hours"
+      ],
+      "execute": false
+    },
+    {
+      "schema": "public",
+      "name": "labour_cost_days_mark",
+      "arguments": "",
+      "argumentNames": null,
+      "execute": false
+    },
+    {
+      "schema": "public",
+      "name": "labour_cost_days_refresh",
+      "arguments": "",
+      "argumentNames": null,
+      "execute": false
+    },
+    {
+      "schema": "public",
       "name": "labour_cost_enabled",
       "arguments": "p_org uuid",
       "argumentNames": [
@@ -58584,6 +58727,15 @@
     },
     {
       "schema": "public",
+      "name": "payment_request_erp_reason",
+      "arguments": "p_org uuid",
+      "argumentNames": [
+        "p_org"
+      ],
+      "execute": false
+    },
+    {
+      "schema": "public",
       "name": "payment_request_fast_track_bills",
       "arguments": "",
       "argumentNames": null,
@@ -58724,18 +58876,6 @@
     {
       "schema": "public",
       "name": "payment_request_log",
-      "arguments": "p_request payment_requests, p_kind text, p_comment text DEFAULT NULL::text, p_data jsonb DEFAULT '{}'::jsonb",
-      "argumentNames": [
-        "p_request",
-        "p_kind",
-        "p_comment",
-        "p_data"
-      ],
-      "execute": false
-    },
-    {
-      "schema": "public",
-      "name": "payment_request_log",
       "arguments": "p_request_id uuid, p_kind text, p_comment text DEFAULT NULL::text, p_data jsonb DEFAULT '{}'::jsonb",
       "argumentNames": [
         "p_request_id",
@@ -58828,13 +58968,6 @@
     },
     {
       "schema": "public",
-      "name": "payment_request_on_purchase_closed",
-      "arguments": "",
-      "argumentNames": null,
-      "execute": false
-    },
-    {
-      "schema": "public",
       "name": "payment_request_open_next",
       "arguments": "p_request_id uuid, p_reopen boolean DEFAULT false",
       "argumentNames": [
@@ -58850,15 +58983,6 @@
       "argumentNames": [
         "p_request_id",
         "p_step"
-      ],
-      "execute": false
-    },
-    {
-      "schema": "public",
-      "name": "payment_request_open_steps",
-      "arguments": "p_request_id uuid",
-      "argumentNames": [
-        "p_request_id"
       ],
       "execute": false
     },
@@ -58937,7 +59061,7 @@
     },
     {
       "schema": "public",
-      "name": "payment_request_project_holders",
+      "name": "payment_request_project_covered",
       "arguments": "p_request_id uuid",
       "argumentNames": [
         "p_request_id"
@@ -58946,7 +59070,7 @@
     },
     {
       "schema": "public",
-      "name": "payment_request_project_skipped",
+      "name": "payment_request_project_holders",
       "arguments": "p_request_id uuid",
       "argumentNames": [
         "p_request_id"
@@ -59021,6 +59145,15 @@
     },
     {
       "schema": "public",
+      "name": "payment_request_references",
+      "arguments": "p_request_id uuid",
+      "argumentNames": [
+        "p_request_id"
+      ],
+      "execute": false
+    },
+    {
+      "schema": "public",
       "name": "payment_request_refresh_holders",
       "arguments": "",
       "argumentNames": null,
@@ -59032,6 +59165,15 @@
       "arguments": "p_request_id uuid",
       "argumentNames": [
         "p_request_id"
+      ],
+      "execute": false
+    },
+    {
+      "schema": "public",
+      "name": "payment_request_refuse_billing_officer",
+      "arguments": "p_step text",
+      "argumentNames": [
+        "p_step"
       ],
       "execute": false
     },
@@ -59178,6 +59320,15 @@
         "stuck"
       ],
       "execute": false
+    },
+    {
+      "schema": "public",
+      "name": "payment_request_waiting_purchases",
+      "arguments": "p_request_ids uuid[]",
+      "argumentNames": [
+        "p_request_ids"
+      ],
+      "execute": true
     },
     {
       "schema": "public",
@@ -59787,6 +59938,24 @@
         "p_catalogue_item",
         "p_variant",
         "p_as_of"
+      ],
+      "execute": true
+    },
+    {
+      "schema": "public",
+      "name": "procurement_accounting_references",
+      "arguments": "p procurements",
+      "argumentNames": [
+        "p"
+      ],
+      "execute": true
+    },
+    {
+      "schema": "public",
+      "name": "procurement_accounting_references_masked",
+      "arguments": "p procurements_masked",
+      "argumentNames": [
+        "p"
       ],
       "execute": true
     },

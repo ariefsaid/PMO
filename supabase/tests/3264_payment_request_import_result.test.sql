@@ -3,6 +3,7 @@
 -- MUTATION NOTES (break the tagged line in 3264; the named assertion must go red; restore):
 --   mut:ir_role ............. 'only an Admin reads an import'
 --   mut:ir_org .............. 'an import of another organisation is not found'
+--   mut:ir_last ............. 'without an import named, the newest import of the organisation answers'
 --   mut:ir_links ............ 'a link that did not open is listed with its address and its reason'
 --   mut:ir_currency ......... 'the totals of the file stand beside the stored totals'
 begin;
@@ -88,6 +89,8 @@ create function pg_temp.short(j text) returns text language sql as $$
   select string_agg((a ->> 'n') || ' ' || (a ->> 'case') || coalesce(' ' || (a ->> 'reason'), '') || coalesce(' ' || (a ->> 'warning'), ''), ', ' order by n)
     from jsonb_array_elements(case when jsonb_typeof(j::jsonb) = 'object' then j::jsonb -> 'rows' else j::jsonb end) with ordinality x(a, n) $$;
 create function pg_temp.res(u text, b text default '0101') returns text language sql volatile as $$ select pg_temp.run(u, format('select payment_request_import_result(%L)', pg_temp.i(b))) $$;
+create function pg_temp.last(u text) returns text language sql volatile as $$ select pg_temp.run(u, 'select payment_request_import_result(null)') $$;
+select is(pg_temp.last('00a1')::jsonb, '{"batch_id": null, "created_at": null, "created_by_name": null, "rows": [], "links": [], "totals": []}', 'an organisation that imported nothing has no last import');
 select pg_temp.sav('00a1', jsonb_build_array(pg_temp.r(0, '{"project_code": "P-1", "document_links": ["https://files.example.test/a.pdf", "https://10.0.0.1/b.pdf", "https://files.example.test/c.pdf"]}'), pg_temp.r(1, '{"project_code": "P-1", "amount": "50.25"}'),
   pg_temp.r(2, '{"project_code": "P-1", "currency": "USD"}'), pg_temp.r(3), pg_temp.r(4, '{"project_code": "P-7", "amount": "30"}'), pg_temp.r(5, '{"project_code": "P-1", "status": "Open", "invoice_number": "HAND-1", "amount": "20"}')));
 update payment_request_import_links set state = 'reached', checked_at = now() where url like '%/a.pdf';
@@ -103,7 +106,14 @@ select pg_temp.sav('00a1', jsonb_build_array(pg_temp.r(0), pg_temp.r(3)), pg_tem
 select is((select string_agg(t ->> 'stored_amount', ' ') from jsonb_array_elements(pg_temp.res('00a1', '0102')::jsonb -> 'totals') t), '200.00', 'the rows of a file that was imported before hold their stored amounts');
 select is(pg_temp.res(u), '42501', 'only an Admin reads an import: not ' || u) from unnest(array['00a2', '00a3', '00a4', '00a5', '00a8', '00a9']) u;
 select is(pg_temp.res('00a1', '0fff'), 'P0002', 'an unknown import is not found');
+update payment_request_import_batches set created_at = '2026-05-01 03:00+00' where id = pg_temp.i('0101');
+update payment_request_import_batches set created_at = '2026-05-02 03:00+00' where id = pg_temp.i('0102');
+select is((select concat_ws(' ', right(j ->> 'batch_id', 4), (j ->> 'created_at')::timestamptz at time zone 'UTC', j ->> 'created_by_name', jsonb_array_length(j -> 'rows')) from (select pg_temp.last('00a1')::jsonb as j) x),
+  '0102 2026-05-02 03:00:00 Admin 2', 'without an import named, the newest import of the organisation answers with its time, its person and its rows');
+select is(pg_temp.res('00a1') ::jsonb ->> 'created_by_name', 'Admin', 'a named import has its person too');
+select is(pg_temp.last(u), '42501', 'only an Admin reads the last import: not ' || u) from unnest(array['00a2', '00a3', '00a4', '00a5', '00a8', '00a9']) u;
 update profiles set role = 'Admin' where id = pg_temp.i('00b1');
+select is(pg_temp.last('00b1')::jsonb -> 'batch_id', 'null', 'the last import of another organisation stays there');
 select is(pg_temp.res('00b1'), 'P0002', 'an import of another organisation is not found');
 update organizations set payment_requests_enabled = false where id = pg_temp.i('000a');
 select is(jsonb_array_length(pg_temp.res('00a1')::jsonb -> 'rows'), 6, 'the result stays readable while payment requests are off');

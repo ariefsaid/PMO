@@ -19,6 +19,7 @@
 -- READS. The list, the detail and the context answer the types of contract.ts. An amount that the caller may not read is null (payment_request_priced),
 -- and so are the amounts in the data of an event and the hash of the facts. What the purchase has ordered, received and billed follows the price
 -- right alone. payment_request_detail_checks holds the keys of the checks; 3241 restates that one function.
+-- payment_request_references holds the accounting references; 3258 restates it.
 -- drops: payment_request_save_draft(jsonb,uuid,uuid) | "raise exception 'PR_NOT_BUILT: this function is not built yet' using errcode = '0A000';" | the stub body
 -- drops: payment_request_attach(uuid,text,text,bigint,text,uuid[],uuid) | "raise exception 'PR_NOT_BUILT: this function is not built yet' using errcode = '0A000';" | the stub body
 -- drops: payment_request_detach_from_document(uuid,uuid) | "raise exception 'PR_NOT_BUILT: this function is not built yet' using errcode = '0A000';" | the stub body
@@ -589,6 +590,13 @@ create function public.payment_request_detail_checks(p_request_id uuid, p_paused
 $$;
 revoke all on function public.payment_request_detail_checks(uuid, boolean) from public, anon, authenticated, service_role;
 
+-- The accounting references of a request, its bill and its payments: nothing is stored yet. 3258 restates this function.
+create function public.payment_request_references(p_request_id uuid) returns jsonb
+  language sql stable set search_path = public, pg_temp as $$
+  select jsonb_build_object('request', null, 'bill', null, 'payments', '[]'::jsonb, 'events', '[]'::jsonb)
+$$;
+revoke all on function public.payment_request_references(uuid) from public, anon, authenticated, service_role;
+
 create or replace function public.payment_request_detail(p_request_id uuid) returns jsonb
   language plpgsql stable security definer set search_path = public, pg_temp as $$
 declare r public.payment_requests; w record; v_uid uuid := auth.uid(); v_paused boolean; v_priced boolean; v_checks jsonb; v_paid numeric;
@@ -629,6 +637,7 @@ begin
                           || case when v_priced then '{}'::jsonb else jsonb_build_object('data', e.data || coalesce((
                                select jsonb_object_agg(k, null) from unnest(array['amount', 'tax_amount', 'withheld_amount', 'lines']) k where e.data ? k), '{}'::jsonb)) end order by e.at, e.id)   -- mut:detail_event_prices
                           from public.payment_request_events e where e.request_id = r.id), '[]'::jsonb),
+    'references', public.payment_request_references(r.id),
     'holders', coalesce(w.waiting, '[]'::jsonb),
     'match_lines', v_checks -> 'match_lines', 'similar_bills', v_checks -> 'similar_bills', 'order_comparison', v_checks -> 'order_comparison',
     'paid_amount', v_paid, 'paused', v_paused, 'stuck', r.status = 'waiting' and coalesce(w.stuck, false),
