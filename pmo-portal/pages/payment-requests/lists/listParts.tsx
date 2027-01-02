@@ -7,7 +7,6 @@ import { Icon, type IconName } from '@/src/components/blocks/Icon';
 import { StatusBadge } from '@/src/components/blocks/StatusBadge';
 import { StatusNotice, type StatusNoticeProps } from '@/src/components/blocks/StatusNotice';
 import { cn } from '@/src/components/shadcn/cn';
-import { Dialog, DialogContent, DialogTitle } from '@/src/components/shadcn/dialog';
 import { TableHead, TableHeader, TableRow } from '@/src/components/shadcn/table';
 import { formatTableMoney } from '@/src/lib/format';
 import type { PayableFacts, PaymentListLine } from '@/src/lib/paymentRequests/contract';
@@ -22,13 +21,13 @@ export const HoldBadge: React.FC<{ hold: PayableFacts['hold'] }> = ({ hold }) =>
 };
 
 /** The marks of a line: urgent, on hold, blocked, fast track. Each has a word and an icon. */
-export const LineMarks: React.FC<{ line: PaymentListLine }> = ({ line }) => {
+const LineMarks: React.FC<{ line: PaymentListLine }> = ({ line }) => {
   const { t } = useTranslation('paymentLists');
   return <>{line.urgent && <StatusBadge tone="warning">{t('urgent')}</StatusBadge>}<HoldBadge hold={line.hold} />{line.fast_track && <StatusBadge tone="warning">{t('fastTrack')}</StatusBadge>}</>;
 };
 
 /** Why a line has a mark: the held bill of its purchase, or a tax that nobody confirmed yet. */
-export const LineNotes: React.FC<{ line: PaymentListLine; lines: readonly PaymentListLine[] }> = ({ line, lines }) => {
+const LineNotes: React.FC<{ line: PaymentListLine; lines: readonly PaymentListLine[] }> = ({ line, lines }) => {
   const { t } = useTranslation('paymentLists');
   const held = line.hold === 'sibling_held' ? heldSibling(line, lines) : undefined;
   const notes = [
@@ -38,7 +37,7 @@ export const LineNotes: React.FC<{ line: PaymentListLine; lines: readonly Paymen
   return <>{notes.map((note) => <span key={String(note)} className="block text-muted-foreground">{note}</span>)}</>;
 };
 
-export const LineComment: React.FC<{ comment: string }> = ({ comment }) => (comment ? (
+const LineComment: React.FC<{ comment: string }> = ({ comment }) => (comment ? (
   <span className="mt-0.5 flex items-start gap-1.5"><Icon name="message" aria-hidden className="mt-0.5 size-4 shrink-0 text-muted-foreground" /><span className="min-w-0 break-words">{comment}</span></span>
 ) : null);
 
@@ -129,15 +128,4 @@ export const ListNotice: React.FC<{ tone: StatusNoticeProps['tone']; icon: IconN
     <Icon name={icon} aria-hidden className={cn('mt-0.5 size-4 shrink-0', tone === 'error' ? 'text-destructive' : 'text-muted-foreground')} />
     <div className="min-w-0"><p className="font-semibold">{title}</p>{children}</div>
   </StatusNotice>
-);
-
-/** A small window in the middle of the screen: a title, its content and the buttons at the end. */
-export const ListDialog: React.FC<{ title: React.ReactNode; onClose: () => void; busy?: boolean; footer: React.ReactNode; wide?: boolean; /** The content says the title itself, so only a screen reader hears it. */ titleHidden?: boolean; children?: React.ReactNode }> = ({ title, onClose, busy = false, footer, wide = false, titleHidden = false, children }) => (
-  <Dialog open onOpenChange={(next) => { if (!next && !busy) onClose(); }}>
-    <DialogContent showCloseButton={false} className={cn('max-h-[calc(100dvh-2rem)] gap-4 p-6 text-control max-sm:p-4', titleHidden ? 'grid-rows-[minmax(0,1fr)_auto]' : 'grid-rows-[auto_minmax(0,1fr)_auto]', wide ? 'sm:max-w-[620px]' : 'sm:max-w-[562px]')}>
-      <DialogTitle className={titleHidden ? 'sr-only' : 'leading-6 font-semibold'}>{title}</DialogTitle>
-      <div className="-mx-6 -my-1 grid min-h-0 content-start gap-4 overflow-y-auto px-6 py-1 max-sm:-mx-4 max-sm:px-4">{children}</div>
-      <div className="flex flex-wrap justify-end gap-2 max-sm:[&>*]:min-h-11 max-sm:[&>*]:flex-1">{footer}</div>
-    </DialogContent>
-  </Dialog>
 );

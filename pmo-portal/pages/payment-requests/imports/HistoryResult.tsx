@@ -18,7 +18,7 @@ import { buildFailedRowsWorkbook } from '@/src/lib/import/failedRowsFile';
 import { historyStateOf, paymentHistoryWords, willLoad, type HistoryImportSession } from '@/src/lib/import/paymentHistoryDescriptor';
 import type { PaymentHistoryImportResult, PaymentHistoryImportRow } from '@/src/lib/paymentRequests/contract';
 import { checkPaymentRequestImportLinks } from '@/src/lib/repositories/paymentRequestImportLinks';
-import { RequestDialog } from './RequestDialog';
+import { FormDialog } from '@/src/components/blocks/dialogs/FormDialog';
 
 type ResultRow = PaymentHistoryImportResult['rows'][number];
 type Total = PaymentHistoryImportResult['totals'][number];
@@ -127,18 +127,18 @@ export function HistoryResult({ session, links, onClose }: { session: HistoryImp
     const sent = session.rows.filter((row) => willLoad(session, row));
     const all = links.remaining === null ? sent.reduce((sum, row) => sum + (row.document_links?.length ?? 0), 0) : links.checked + links.remaining;
     return (
-      <RequestDialog title={t('paymentRequestsImport:history.loading', 'Loading…')} onClose={onClose} footer={<Button variant="primary" disabled>{close}</Button>}>
+      <FormDialog frame="ruled" title={t('paymentRequestsImport:history.loading', 'Loading…')} onClose={onClose} footer={<Button variant="primary" disabled>{close}</Button>}>
         <div role="status" className="flex flex-col gap-3">
           <Bar label={t('paymentRequestsImport:history.saving', 'Saving')} done={sent.length} all={sent.length} />
           <Bar label={t('paymentRequestsImport:history.links', 'Links')} done={links.checked} all={all} />
         </div>
         <p className="text-muted-foreground">{t('paymentRequestsImport:history.savedFirst', 'The data is saved. The link check only adds information. If it stops, the addresses stay.')}</p>
-      </RequestDialog>
+      </FormDialog>
     );
   }
   const counts = result && historyCounts(result, session);
   return (
-    <RequestDialog
+    <FormDialog frame="ruled"
       wide onClose={onClose}
       title={t('paymentRequestsImport:history.finished', 'History import finished')}
       description={counts && t('paymentRequestsImport:history.loadedOf', '{{loaded}} of {{all}} rows loaded.', { loaded: formatNumberWhole(counts.loaded), all: formatNumberWhole(counts.all) })}
@@ -159,7 +159,7 @@ export function HistoryResult({ session, links, onClose }: { session: HistoryImp
       {result && counts ? <ResultBody result={result} counts={counts} session={session} links={links} />
         : isError ? <ListState variant="error" title={t('paymentRequestsImport:history.resultFailed', 'The result could not be loaded')} sub={t('paymentRequestsImport:history.resultFailedSub', 'The rows are saved.')} onRetry={() => void refetch()} />
           : <ListState variant="loading" aria-busy={isFetching} />}
-    </RequestDialog>
+    </FormDialog>
   );
 }
 

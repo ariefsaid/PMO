@@ -23,7 +23,7 @@ import { safeCellText } from '@/src/lib/import/spreadsheetText';
 import { monthEnd } from '@/src/lib/reports/months';
 import type { PaymentExportCursor, PaymentExportRow } from '@/src/lib/paymentRequests/contract';
 import { MonthlyCounts } from '../imports/MonthlyCounts';
-import { RequestDialog } from '../imports/RequestDialog';
+import { FormDialog } from '@/src/components/blocks/dialogs/FormDialog';
 
 /** One row of the file for each request, invoice and payment. Text that a spreadsheet would read as a formula stays text. */
 function useExportColumns(): Column<PaymentExportRow>[] {
@@ -102,7 +102,7 @@ function ExportDialog({ onClose }: { onClose: () => void }) {
     </div>
   );
   return (
-    <RequestDialog
+    <FormDialog frame="ruled"
       onClose={onClose} busy={busy}
       title={t('paymentRequestsImport:export.title', 'Export a period')}
       description={t('paymentRequestsImport:export.sub', 'One .xlsx file with the requests, invoices and payments of this period.')}
@@ -145,7 +145,7 @@ function ExportDialog({ onClose }: { onClose: () => void }) {
           <p className="text-muted-foreground">{t('paymentRequestsImport:export.note', 'Rows without a request have the mark "Direct" in the Origin column. Text that starts with =, + or @ is written as text.')}</p>
         </>)}
       </div>
-    </RequestDialog>
+    </FormDialog>
   );
 }
 
