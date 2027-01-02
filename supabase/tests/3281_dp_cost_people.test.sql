@@ -3,7 +3,7 @@
 -- Part 2 (PPL) uses amounts computed by hand. October 2026 has 22 working days. Every name and amount is made up.
 -- MUTATION NOTES (break the rule; the named assertion must go red; restore):
 --   mut:dpp_cuts_class ....... 'SEG-001 ...'      mut:dpp_whole ......... 'PPL-005 ...', 'PPL-006 ...'
---   mut:dpp_sheet_wins ....... 'PPL-010 ...'      mut:dpp_archive ....... 'PPL-008 ...'
+--   mut:dpd_switch ........... 'PPL-010 ...'      mut:dpp_archive ....... 'PPL-008 ...'
 --   mut:dpp_home_latest ...... 'PPL-011 ...'      mut:dpp_working ....... 'PPL-004 ...'
 --   mut:dpp_currency ......... 'PPL-014 ...'      mut:dpp_siblings ...... 'PPL-016 ...'
 begin;

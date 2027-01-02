@@ -1,11 +1,15 @@
 -- 3281_dp_person_rate_segments_and_hours.sql — the rate and the approved hours of each person, as sets (daily profit).
 --   dp_person_rate_segments: the rate of a person as date ranges. It decides no rate itself. It gathers the days on which a rate or a
---     class assignment that can apply starts or ends, and asks the people cost functions once for each of those days: the own rate
---     (labour_own_rate_for), then the role rate (labour_rate_for), then the class rate (labour_class_for, labour_class_rate_for).
+--     class assignment that can apply starts or ends, and asks the people cost functions for each of those days: the own rate
+--     (labour_own_rate_persons, the own rates of all people at once), then the role rate (labour_rate_for), then the class rate
+--     (labour_class_for, labour_class_rate_for). The next one is asked only for a day on which the one before found nothing.
 --     Between two of those days nothing starts or ends, so the answer cannot change. A day without a rate is in no range.
 --     An archived person keeps the ranges: the reader stops the cost on the archive date.
---   dp_people_hours: approved hours per person, project and day, with the rule that a timesheet wins over attendance (3076).
--- Both are internal. They name a person, so no client role may call them.
+--   dp_people_lines: the approved hours of each person, project and day, record by record, with the amount of people cost. It reads labour_cost_lines (3202), so
+--     which hours count, overtime and rounding are decided in one place. p_lock_org names the organisation, because the settle run has no
+--     session, and reads the lines whatever the labour money switch of work orders says.
+--   dp_people_hours: the hours of each person, project and day without an amount.
+-- All are internal. They name a person, so no client role may call them.
 -- Test: supabase/tests/3281_dp_cost_people.test.sql. Rollback: rollback/3281_dp_person_rate_segments_and_hours_down.sql.
 -- drops: dp_person_rate_segments(uuid,uuid[],date,date) | "begin return; end" | The empty contract body of 3271.
 -- drops: dp_people_hours(uuid,uuid[],date,date) | "begin return; end" | The empty contract body of 3271.
@@ -47,19 +51,29 @@ begin
       union all select spans.person, spans.effective_from from spans
       union all select spans.person, spans.effective_to + 1 from spans where spans.effective_to < p_to) c
      where c.cut between p_from and p_to
-  ), won as materialized (
-    select c.person, c.cut, x.rate_id, x.basis, x.amount, x.day_hours, x.month_hours, x.overtime_multiplier, x.source
+  ), own as materialized (
+    -- labour_own_rate_for for all the days at once: the lowest rank, then the newest start
+    select distinct on (c.person, c.cut) c.person, c.cut, o.rate_id
+      from cuts c join public.labour_own_rate_persons(p_org) o
+        on o.person = c.person and o.effective_from <= c.cut and (o.effective_to is null or o.effective_to >= c.cut)
+     order by c.person, c.cut, o.rank, o.effective_from desc, o.rate_id
+  ), classed as materialized (
+    select c.person, c.cut, a.class_id
+      from cuts c left join own o on o.person = c.person and o.cut = c.cut cross join lateral public.labour_class_for(p_org, c.person, c.cut) a
+     where o.rate_id is null and c.person in (select held.worker_id from held)
+  ), class_rates as materialized (   -- asked once for each class and day, not once for each person
+    select k.class_id, k.cut, r.id from (select distinct d.class_id, d.cut from classed d) k cross join lateral public.labour_class_rate_for(p_org, k.class_id, k.cut) r
+  ), found as materialized (
+    select c.person, c.cut, coalesce(o.rate_id, y.id, z.id) as rate_id, case when o.rate_id is not null then 'own' when y.id is not null then 'role' when z.id is not null then 'class' end as source
       from cuts c join who on who.id = c.person
-      left join lateral (
-        select o.id as rate_id, o.basis, o.amount, o.day_hours, o.month_hours, o.overtime_multiplier, 'own'::text as source, 1 as sort
-          from public.labour_own_rate_for(p_org, who.id, who.profile_id, c.cut) o
-        union all
-        select o.id, o.basis, o.amount, o.day_hours, o.month_hours, o.overtime_multiplier, 'role', 2
-          from public.labour_rate_for(p_org, who.profile_id, c.cut) o where who.profile_id is not null and o.subject_kind = 'role'
-        union all
-        select o.id, o.basis, o.amount, o.day_hours, o.month_hours, o.overtime_multiplier, 'class', 3
-          from public.labour_class_for(p_org, who.id, c.cut) a cross join lateral public.labour_class_rate_for(p_org, a.class_id, c.cut) o
-         order by sort limit 1) x on true
+      left join own o on o.person = c.person and o.cut = c.cut
+      left join lateral (select r.id from public.labour_rate_for(p_org, who.profile_id, c.cut) r
+                          where o.rate_id is null and who.profile_id is not null and r.subject_kind = 'role' offset 0) y on true
+      left join classed d on d.person = c.person and d.cut = c.cut
+      left join class_rates z on z.class_id = d.class_id and z.cut = d.cut
+  ), won as materialized (
+    select f.person, f.cut, f.rate_id, r.basis, r.amount, r.day_hours, r.month_hours, r.overtime_multiplier, f.source
+      from found f left join public.labour_cost_rates r on r.id = f.rate_id
   ), runs as (
     -- neighbours with the same rate are one range
     select m.*, sum(case when m.same then 0 else 1 end) over (partition by m.person order by m.cut) as run
@@ -72,32 +86,24 @@ begin
    group by r.person, r.run, r.rate_id, r.basis, r.amount, r.day_hours, r.month_hours, r.overtime_multiplier, r.source;
 end $$;
 
-create or replace function public.dp_people_hours(p_org uuid, p_workers uuid[], p_from date, p_to date)
-  returns table (worker_id uuid, project_id uuid, work_date date, hours numeric)
+-- One row for each record. amount is null without a rate, and then unpriced is 1, else priced is 1.
+create function public.dp_people_lines(p_org uuid, p_workers uuid[], p_from date, p_to date)
+  returns table (worker_id uuid, project_id uuid, work_date date, hours numeric, amount numeric, priced integer, unpriced integer)
   language plpgsql stable security definer set search_path = public, pg_temp set plan_cache_mode = force_custom_plan as $$
 #variable_conflict use_column
 begin
   return query
-  with who as materialized (
-    select w.id, w.profile_id from public.people w where w.org_id = p_org and w.id = any(p_workers) and w.kind = 'own'
-  ), sheets as materialized (
-    select t.user_id, e.project_id, e.entry_date, e.hours
-      from public.timesheets t join public.timesheet_entries e on e.timesheet_id = t.id and e.org_id = p_org
-     where t.org_id = p_org and t.status = 'Approved' and t.user_id in (select who.profile_id from who)
-       and e.hours > 0 and e.entry_date between p_from and p_to
-  ), holder as (
-    -- the hours of a login belong to its live people row, else to the newest former one
-    select distinct on (w.profile_id) w.profile_id, w.id from public.people w
-     where w.org_id = p_org and w.profile_id in (select who.profile_id from who)
-     order by w.profile_id, (w.archived_at is null) desc, w.archived_at desc, w.id
-  )
-  select x.id, x.project_id, x.work_date, sum(x.hours) from (
-    select h.id, s.project_id, s.entry_date as work_date, s.hours from sheets s join holder h on h.profile_id = s.user_id join who on who.id = h.id
-    union all
-    select a.worker_id, a.project_id, a.work_date, a.hours + coalesce(a.overtime_hours, 0)
-      from public.attendance_days a join who on who.id = a.worker_id
-     where a.org_id = p_org and a.status = 'present' and a.approved_at is not null and a.timesheet_entry_id is null
-       and a.hours + coalesce(a.overtime_hours, 0) > 0 and a.work_date between p_from and p_to
-       and not exists (select 1 from sheets s where s.user_id = who.profile_id and s.project_id = a.project_id and s.entry_date = a.work_date)) x  -- mut:dpp_sheet_wins
-   group by x.id, x.project_id, x.work_date;
+  select l.worker_id, l.project_id, l.work_date, l.hours, l.amount, (l.amount is not null)::integer, (l.amount is null)::integer
+    from public.labour_cost_lines(p_workers => p_workers, p_from => p_from, p_to => p_to, p_sources => array['timesheet_entry', 'attendance_day'], p_lock_org => p_org) l  -- mut:dpd_switch
+   where l.worker_id = any(p_workers);
+end $$;
+comment on function public.dp_people_lines(uuid, uuid[], date, date) is 'The approved hours of each person, project and day with their amount in people cost. It names a person and an amount. Internal.';
+revoke all on function public.dp_people_lines(uuid, uuid[], date, date) from public, anon, authenticated;
+grant execute on function public.dp_people_lines(uuid, uuid[], date, date) to service_role;
+
+create or replace function public.dp_people_hours(p_org uuid, p_workers uuid[], p_from date, p_to date)
+  returns table (worker_id uuid, project_id uuid, work_date date, hours numeric)
+  language plpgsql stable security definer set search_path = public, pg_temp as $$
+begin
+  return query select l.worker_id, l.project_id, l.work_date, sum(l.hours) from public.dp_people_lines(p_org, p_workers, p_from, p_to) l group by 1, 2, 3;
 end $$;

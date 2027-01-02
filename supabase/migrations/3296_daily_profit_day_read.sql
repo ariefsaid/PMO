@@ -14,6 +14,10 @@
 -- without a field record keeps its name and loses its amount. The text of an expense line, which may name a person, stays out. The correction
 -- notes lose both profits and their groups, whatever daily_profit_changes returned.
 --
+-- The place, the rate and the day part come from dp_person_days (3282) and dp_machine_days (3285), the live bills and payments from 3285, the
+-- vendor work from dp_vendor_work (3288) and the purchases of goods from dp_goods_purchases (3289). So a record follows the rules of the cost.
+-- A day after today has no figures, as on the page: the read refuses it with DP_BAD_DATE.
+--
 -- New internal function: dp_day_records.
 -- Test: supabase/tests/3292_dp_reads.test.sql. Rollback: rollback/3296_daily_profit_day_read_down.sql.
 --
@@ -33,63 +37,42 @@
 -- drops: daily_profit_day(jsonb) | "'records', '[]'::jsonb, 'changes', '[]'::jsonb);" | the empty answer is replaced by the figures
 
 create function public.dp_day_records(p_org uuid, p_project uuid, p_date date, p_pay boolean, p_groups jsonb) returns jsonb
-  language plpgsql stable security definer set search_path = public, pg_temp as $$
+  language plpgsql stable security definer set search_path = public, pg_temp set plan_cache_mode = force_custom_plan as $$
 #variable_conflict use_column
-declare v_currency text; v_zone text; v_day_hours numeric; v_fuel text; v_fuel_items uuid[]; v_month date := date_trunc('month', p_date::timestamp)::date;
-        v_working boolean; v_days integer; v_last boolean; v_first_day date; v_last_day date; v_foreign boolean; v_workers uuid[] := '{}';
+declare v_currency text; v_day_hours numeric; v_fuel text; v_fuel_items uuid[]; v_foreign boolean; v_workers uuid[] := '{}'; v_assets uuid[]; v_buys uuid[];
 begin
-  select o.default_currency, coalesce(o.default_timezone, 'UTC'), coalesce(o.equipment_working_hours, 8) into v_currency, v_zone, v_day_hours
-    from public.organizations o where o.id = p_org;
+  select o.default_currency, coalesce(o.equipment_working_hours, 8) into v_currency, v_day_hours from public.organizations o where o.id = p_org;
   select s.fuel_method, s.fuel_item_ids into v_fuel, v_fuel_items from public.daily_profit_settings s where s.org_id = p_org;
   v_fuel := coalesce(v_fuel, 'stock'); v_fuel_items := coalesce(v_fuel_items, '{}');
   select pr.currency is distinct from v_currency into v_foreign from public.projects pr where pr.id = p_project and pr.org_id = p_org;
-  select bool_or(c.is_working) filter (where c.day = p_date), max(c.working_days_in_month), bool_or(c.is_last_working_day) filter (where c.day = p_date),
-         min(c.day) filter (where c.is_working), max(c.day) filter (where c.is_working)
-    into v_working, v_days, v_last, v_first_day, v_last_day
-    from public.org_working_days(p_org, v_month, (v_month + interval '1 month - 1 day')::date) c;
-  if p_pay then                                                                                                    -- mut:dpr_records_pay
-    v_workers := array(
-      select w.id from public.people w
-       where w.org_id = p_org and w.kind = 'own' and (w.archived_at is null or p_date < (w.archived_at at time zone v_zone)::date)
-         and (exists (select 1 from public.attendance_days a where a.worker_id = w.id and a.org_id = p_org and a.work_date = p_date and a.project_id = p_project)
-              or w.profile_id in (select t.user_id from public.timesheets t join public.timesheet_entries e on e.timesheet_id = t.id
-                                   where t.org_id = p_org and t.week_start_date between p_date - 6 and p_date and e.entry_date = p_date and e.project_id = p_project)
-              or p_project = (select h.project_id from public.people_home_projects h where h.org_id = p_org and h.worker_id = w.id and h.starts_on <= p_date
-                               order by h.starts_on desc limit 1)));
-  end if;
+  if p_pay then v_workers := public.dp_people_scope(p_org, array[p_project], p_date, p_date); end if;              -- mut:dpr_records_pay
+  v_assets := array(select u.asset_id from public.equipment_usage_entries u where u.org_id = p_org and u.project_id = p_project and u.work_date = p_date
+                    union select h.asset_id from public.equipment_home_projects h where h.org_id = p_org and h.project_id = p_project and h.starts_on <= p_date);
+  v_buys := public.dp_goods_purchases(p_org, array[p_project], array(
+    select r.procurement_id from public.procurement_receipts r where r.org_id = p_org and coalesce(r.receipt_date, public.org_date(p_org, r.created_at)) = p_date
+    union select y.procurement_id from public.dp_live_payments(p_org, array[p_project]) y where y.day = p_date));
   return (
   with
   -- people, read only with the pay right
-  segments as materialized (select s.* from public.dp_person_rate_segments(p_org, v_workers, v_month, (v_month + interval '1 month - 1 day')::date) s
-                             where cardinality(v_workers) > 0),
-  hours as (
-    select h.worker_id, array_agg(h.project_id order by h.project_id) as projects, array_agg(h.hours order by h.project_id) as weights,
-           sum(h.hours) as total, sum(h.hours) filter (where h.project_id = p_project) as here
-      from public.dp_people_hours(p_org, v_workers, p_date, p_date) h where cardinality(v_workers) > 0 and h.hours > 0 group by h.worker_id
-  ),
-  person_days as (
-    select w.id, w.name, s.basis, s.amount as rate, s.day_hours, h.here, h.total, h.projects, h.weights,
-           public.dp_month_part(s.amount, v_days, v_last,
-             exists (select 1 from segments a where a.worker_id = w.id and a.basis = 'monthly' and a.amount = s.amount and v_first_day between a.valid_from and a.valid_to)
-             and exists (select 1 from segments a where a.worker_id = w.id and a.basis = 'monthly' and a.amount = s.amount and v_last_day between a.valid_from and a.valid_to)) as part
-      from public.people w
-      left join segments s on s.worker_id = w.id and p_date between s.valid_from and coalesce(s.valid_to, 'infinity'::date)
-      left join hours h on h.worker_id = w.id
-     where w.id = any (v_workers)
+  who as materialized (select w.id, coalesce(w.profile_id, w.id) as person from public.people w where w.org_id = p_org and w.id = any (v_workers)),
+  person_days as materialized (
+    select d.*, d.hours[array_position(d.projects, p_project)] as here
+      from public.dp_person_days(p_org, v_workers, p_date, p_date) d where cardinality(v_workers) > 0
   ),
   person_records as (
     select case when d.basis in ('daily', 'hourly') then 'people_day_hour' else 'people_monthly' end as group_key,
            case when a.id is null and d.here > 0 then 'timesheet' else 'attendance' end as kind, case when d.here > 0 then coalesce(a.id, e.id) end as record_id,
-           d.name as label, d.here as hours,
-           case d.basis when 'monthly' then case when not v_working then 0 when d.total > 0 then (public.dp_split_amount(d.part, d.weights))[array_position(d.projects, p_project)] else d.part end
-                        when 'hourly' then round(d.here * d.rate, 2) when 'daily' then round(d.here * d.rate / d.day_hours, 2) end as amount,
-           false as is_estimate, d.total is null as unused, d.basis is null as missing, false as is_foreign, false as info
-      from person_days d
-      left join lateral (select x.id from public.attendance_days x where x.org_id = p_org and x.worker_id = d.id and x.project_id = p_project and x.work_date = p_date
-                          and x.status = 'present' and x.approved_at is not null and x.timesheet_entry_id is null limit 1) a on true
-      left join lateral (select x.id from public.timesheet_entries x join public.timesheets t on t.id = x.timesheet_id join public.people w on w.profile_id = t.user_id
-                          where x.org_id = p_org and w.id = d.id and t.status = 'Approved' and x.project_id = p_project and x.entry_date = p_date and x.hours > 0 order by x.id limit 1) e on true
-     where d.here > 0 or (d.total is null and v_working and coalesce(d.basis, 'monthly') = 'monthly')
+           n.name as label, d.here as hours,
+           case when d.basis = 'monthly' then case when not d.is_working then 0 when d.here > 0 then (public.dp_split_amount(d.day_cost, d.hours))[array_position(d.projects, p_project)] else d.day_cost end
+                else round(d.here * d.hourly, 2) end as amount,
+           false as is_estimate, d.projects is null as unused, d.basis is null as missing, false as is_foreign, false as info
+      from person_days d join public.dp_person_rows(p_org) n on n.person = d.person
+      left join lateral (select x.id from public.attendance_days x join who on who.id = x.worker_id and who.person = d.person
+                          where x.org_id = p_org and x.project_id = p_project and x.work_date = p_date
+                            and x.status = 'present' and x.approved_at is not null and x.timesheet_entry_id is null order by x.id limit 1) a on true
+      left join lateral (select x.id from public.timesheet_entries x join public.timesheets t on t.id = x.timesheet_id
+                          where x.org_id = p_org and t.user_id = d.person and t.status = 'Approved' and x.project_id = p_project and x.entry_date = p_date and x.hours > 0 order by x.id limit 1) e on true
+     where d.here > 0 or (d.projects is null and d.home_project_id = p_project and d.is_working and coalesce(d.basis, 'monthly') = 'monthly')
   ),
   people_totals as (
     select g.key as group_key, 'people_total' as kind, null::uuid as record_id, '' as label, null::numeric as hours, (g.value ->> 'amount')::numeric as amount,
@@ -103,41 +86,35 @@ begin
       from public.equipment_usage_entries u
      where u.org_id = p_org and u.work_date = p_date and u.status = 'Approved' and u.archived_at is null group by u.asset_id, u.project_id
   ),
+  covered as (                                                                       -- a live bill that covers the machine and the day ends the estimate
+    select k.asset_id from (
+      select b.invoice_id, b.asset_id from public.dp_bill_covers b where b.org_id = p_org and b.asset_id = any (v_assets) and p_date between b.cover_from and b.cover_to
+      union all
+      select h.invoice_id, h.asset_id from public.hourly_rental_checks h where h.org_id = p_org and h.asset_id = any (v_assets) and p_date between h.period_from and h.period_to) k
+     where k.invoice_id in (select l.invoice_id from public.dp_live_bills(p_org, null, null, array(
+             select b.invoice_id from public.dp_bill_covers b where b.org_id = p_org and b.asset_id = any (v_assets) and p_date between b.cover_from and b.cover_to
+             union select h.invoice_id from public.hourly_rental_checks h where h.org_id = p_org and h.asset_id = any (v_assets) and p_date between h.period_from and h.period_to)) l)
+  ),
   machine_days as (
-    select a.id, a.code || ' · ' || a.name as label, a.ownership, x.here, x.total, x.record_id, x.projects, x.weights,
-           coalesce(m.amount, t.rate) as rate, coalesce(m.currency, t.currency) as currency, case when m.id is not null then 'month' else t.basis end as basis,
-           coalesce(m.starts_on, t.rented_from) as starts_on, coalesce(case when m.id is not null then m.ends_on else t.rented_to end, 'infinity'::date) as ends_on,
-           a.in_service_on, (a.archived_at at time zone v_zone)::date as archived_on, t.id is not null as rented
-      from public.equipment_assets a
+    select d.*, a.code || ' · ' || a.name as label, x.here, x.total, x.record_id, x.projects, x.weights, d.currency is distinct from v_currency or v_foreign as is_foreign,
+           case d.basis when 'month' then public.dp_month_part(d.rate, d.working_days, d.is_last, d.whole_month) else d.rate end as part
+      from public.dp_machine_days(p_org, v_assets, p_date, p_date) d join public.equipment_assets a on a.id = d.asset_id and a.org_id = p_org
       left join lateral (select sum(u.hours) filter (where u.project_id = p_project) as here, sum(u.hours) as total, (array_agg(u.id) filter (where u.project_id = p_project))[1] as record_id,
                                 array_agg(u.project_id order by u.project_id) as projects, array_agg(u.hours order by u.project_id) as weights
-                           from usage u where u.asset_id = a.id and u.hours > 0) x on true
-      left join lateral (select c.* from public.equipment_monthly_costs c where a.ownership = 'owned' and c.org_id = p_org and c.asset_id = a.id and c.archived_at is null
-                          and p_date between c.starts_on and coalesce(c.ends_on, 'infinity'::date) order by c.starts_on desc limit 1) m on true
-      left join lateral (select r.* from public.equipment_rental_terms r where a.ownership = 'rented' and r.org_id = p_org and r.asset_id = a.id
-                          and p_date between r.rented_from and coalesce(r.rented_to, 'infinity'::date) order by r.rented_from desc limit 1) t on true
-     where a.org_id = p_org and (a.in_service_on is null or p_date >= a.in_service_on) and (a.archived_at is null or p_date < (a.archived_at at time zone v_zone)::date)
-       and (x.here > 0 or (x.total is null and p_project = (select h.project_id from public.equipment_home_projects h
-                                                              where h.org_id = p_org and h.asset_id = a.id and h.starts_on <= p_date order by h.starts_on desc limit 1)))
+                           from usage u where u.asset_id = d.asset_id and u.hours > 0) x on true
   ),
   machine_records as (
-    select case when d.basis in ('day', 'hour') then 'machines_day_hour' else 'machines_monthly' end as group_key, case when d.rented then 'rent' else 'machine_use' end as kind,
+    select case when d.basis in ('day', 'hour') then 'machines_day_hour' else 'machines_monthly' end as group_key, case when d.rented and d.basis is not null then 'rent' else 'machine_use' end as kind,
            d.record_id, d.label, d.here as hours,
-           case when v_foreign or d.currency is distinct from v_currency then null
+           case when d.is_foreign then null
                 when d.basis = 'hour' then round(d.here * d.rate, 2)
-                when d.basis = 'month' and not v_working then 0
-                when d.total is null then pt.part
-                else (public.dp_split_amount(pt.part, d.weights))[array_position(d.projects, p_project)] end as amount,
-           d.rented and not exists (                                                 -- a live bill that covers the machine and the day ends the estimate
-             select 1 from public.procurement_invoices i
-              where i.org_id = p_org and i.voided_at is null and coalesce(i.erp_docstatus, 1) <> 2 and i.erp_cancelled_at is null and i.amount is not null
-                and (i.id in (select b.invoice_id from public.dp_bill_covers b where b.org_id = p_org and b.asset_id = d.id and p_date between b.cover_from and b.cover_to)
-                  or i.id in (select k.invoice_id from public.hourly_rental_checks k where k.org_id = p_org and k.asset_id = d.id and p_date between k.period_from and k.period_to))) as is_estimate,
-           d.total is null as unused, d.basis is null as missing, d.basis is not null and (v_foreign or d.currency is distinct from v_currency) as is_foreign, false as info
+                when d.basis = 'month' and not d.is_working then 0
+                when d.total is null then d.part
+                else (public.dp_split_amount(d.part, d.weights))[array_position(d.projects, p_project)] end as amount,
+           d.rented and d.basis is not null and d.asset_id not in (select c.asset_id from covered c) as is_estimate,
+           d.total is null as unused, d.basis is null as missing, d.basis is not null and d.is_foreign as is_foreign, false as info
       from machine_days d
-      cross join lateral (select case when d.basis = 'month' then public.dp_month_part(d.rate, v_days, v_last,
-             greatest(d.starts_on, d.in_service_on) <= v_first_day and d.ends_on >= v_last_day and (d.archived_on is null or d.archived_on > v_last_day)) else d.rate end as part) pt
-     where d.here > 0 or (d.total is null and v_working and coalesce(d.basis, 'month') = 'month')
+     where d.here > 0 or (d.total is null and d.home_project_id = p_project and d.is_working and coalesce(d.basis, 'month') = 'month')
   ),
   fuel_records as (
     select 'fuel' as group_key, 'fuel' as kind, u.id as record_id, a.code || ' · ' || a.name || ' · ' || trim_scale(u.litres) || ' L' as label, null::numeric as hours,
@@ -159,38 +136,35 @@ begin
        and not (v_fuel = 'price' and l.item_id = any (v_fuel_items))
      group by d.id, d.number, i.name, l.item_id
   ),
-  purchases as (
-    select q.id, coalesce(q.po_number, q.pr_number) as number, q.title from public.procurements q left join public.purchase_types y on y.id = q.purchase_type_id
-     where q.org_id = p_org and q.project_id = p_project and not q.is_subcontract and q.origin is distinct from 'erp_link' and not coalesce(y.is_rental, false)
-       and not exists (select 1 from public.stock_documents d where d.org_id = p_org and d.procurement_id = q.id and d.kind = 'receive' and d.status = 'Posted')
+  purchases as (                                                                     -- which groups carry its items: fuel items lie in the fuel group, or under 'price' in none
+    select q.id, q.title, exists (select 1 from public.procurement_items i where i.procurement_id = q.id and i.org_id = p_org and i.stock_item_id = any (v_fuel_items)) as has_fuel,
+           not exists (select 1 from public.procurement_items i where i.procurement_id = q.id and i.org_id = p_org)
+             or exists (select 1 from public.procurement_items i where i.procurement_id = q.id and i.org_id = p_org and (i.stock_item_id = any (v_fuel_items)) is not true) as has_goods
+      from public.procurements q where q.org_id = p_org and q.id = any (v_buys)
   ),
   receipts as (
-    select r.id, r.procurement_id, coalesce(r.receipt_date, (r.created_at at time zone v_zone)::date) as day, r.gr_number
-      from public.procurement_receipts r join purchases q on q.id = r.procurement_id
-     where r.org_id = p_org and coalesce(r.erp_docstatus, 1) <> 2 and r.erp_cancelled_at is null
+    select r.id, r.procurement_id, coalesce(r.receipt_date, public.org_date(p_org, r.created_at)) as day, r.gr_number
+      from public.procurement_receipts r where r.org_id = p_org and r.procurement_id = any (v_buys) and coalesce(r.erp_docstatus, 1) <> 2 and r.erp_cancelled_at is null
   ),
   goods_records as (                                                                 -- a receipt and a payment take their amount from the group: bills decide it
-    select 'materials' as group_key, x.kind, x.record_id, concat_ws(' · ', x.number, q.title) as label, null::numeric as hours, null::numeric as amount,
-           (p_groups -> 'materials' ->> 'estimate')::numeric > 0 and x.kind = 'receipt' as is_estimate, false as unused, false as missing, false as is_foreign, false as info
+    select k.group_key, x.kind, x.record_id, concat_ws(' · ', x.number, q.title) as label, null::numeric as hours, null::numeric as amount,
+           (p_groups -> k.group_key ->> 'estimate')::numeric > 0 and x.kind = 'receipt' as is_estimate, false as unused, false as missing, false as is_foreign, false as info
       from (select 'receipt' as kind, r.id as record_id, r.procurement_id, r.gr_number as number from receipts r where r.day = p_date
             union all
-            select 'payment', pay.id, pay.procurement_id, pay.pay_number from public.payments pay
-             where pay.org_id = p_org and pay.status = 'Paid' and pay.date = p_date and coalesce(pay.erp_docstatus, 1) <> 2 and pay.erp_cancelled_at is null
-               and pay.procurement_id not in (select r.procurement_id from receipts r)) x
+            select 'payment', y.payment_id, y.procurement_id, y.number from public.dp_live_payments(p_org, null, v_buys) y
+             where y.day = p_date and y.procurement_id not in (select r.procurement_id from receipts r)) x
       join purchases q on q.id = x.procurement_id
+      cross join lateral (select 'materials' as group_key where q.has_goods union all select 'fuel' where q.has_fuel and v_fuel = 'stock') k
   ),
   subcontract_records as (
-    select 'subcontractors' as group_key, 'progress' as kind, l.id as record_id,
+    select 'subcontractors' as group_key, 'progress' as kind, w.line_id as record_id,
            concat_ws(' · ', v.name, b.description, trim_scale(l.quantity) || ' ' || l.unit) as label, null::numeric as hours,
-           case when c.currency = v_currency and not v_foreign and c.unit = l.unit then round(l.quantity * c.rate, 2) end as amount,
-           (p_groups -> 'subcontractors' ->> 'estimate')::numeric > 0 as is_estimate, false as unused, c.id is null or c.unit <> l.unit or c.currency <> v_currency as missing,
-           v_foreign as is_foreign, false as info
-      from public.daily_site_reports d join public.dsr_progress_lines l on l.report_id = d.id and l.org_id = p_org and l.quantity > 0
-      join public.crews k on k.id = l.crew_id and k.org_id = p_org and k.kind = 'vendor' join public.companies v on v.id = k.vendor_company_id and v.org_id = p_org
-      left join public.work_order_lines wl on wl.id = l.work_order_line_id left join public.boq_items b on b.id = wl.boq_item_id
-      left join lateral (select r.* from public.subcontractor_rate_lines r where r.org_id = p_org and r.vendor_company_id = k.vendor_company_id and r.boq_item_id = b.id
-                          and p_date between r.effective_from and coalesce(r.effective_to, 'infinity'::date) order by r.version desc limit 1) c on true
-     where d.org_id = p_org and d.project_id = p_project and d.work_date = p_date and d.status = 'validated' and d.superseded_at is null and d.archived_at is null
+           case when not v_foreign then w.amount end as amount,
+           (p_groups -> 'subcontractors' ->> 'estimate')::numeric > 0 as is_estimate, false as unused, w.amount is null as missing, v_foreign as is_foreign, false as info
+      from public.dp_vendor_work(p_org, array[p_project], p_date, p_date) w join public.dsr_progress_lines l on l.id = w.line_id
+      join public.companies v on v.id = w.vendor_id and v.org_id = p_org
+      left join public.work_order_lines wl on wl.id = w.work_order_line_id left join public.boq_items b on b.id = wl.boq_item_id
+     where w.validated
   ),
   expense_records as (
     select 'expenses' as group_key, 'expense' as kind, l.id as record_id,
@@ -245,14 +219,15 @@ grant execute on function public.dp_day_records(uuid, uuid, date, boolean, jsonb
 
 create or replace function public.daily_profit_day(p jsonb) returns jsonb
   language plpgsql stable security definer set search_path = public, pg_temp as $$
-declare v_org uuid; v_project uuid; v_date date; v_pay boolean; v_day jsonb; v_changes jsonb;
+declare v_org uuid; v_project uuid; v_date date; v_later boolean; v_pay boolean; v_day jsonb; v_changes jsonb;
 begin
   perform public.assert_not_light();
   perform public.assert_is_active_member();
   v_project := public.dp_read_project(p);
   v_org := public.auth_org_id();
   v_pay := public.daily_profit_sees_pay();
-  v_date := public.dp_read_date(p, 'date');
+  select r.p_from, r.p_to < r.p_from into v_date, v_later from public.dp_read_days(v_org, jsonb_build_object('from', public.dp_read_date(p, 'date'), 'to', p -> 'date')) r;
+  if v_later then raise exception 'DP_BAD_DATE: a day after today has no figures' using errcode = '23514'; end if;  -- mut:dpr_day_today
   select to_jsonb(f) into v_day from public.dp_day_figures(v_org, array[v_project], v_date, v_date) f;
   v_changes := public.daily_profit_changes(jsonb_build_object('project_id', v_project, 'from', v_date, 'to', v_date));
   if not v_pay then                                                                                                -- mut:dpr_changes_mask

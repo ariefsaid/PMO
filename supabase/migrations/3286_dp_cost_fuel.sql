@@ -2,7 +2,8 @@
 -- One method for each organisation, daily_profit_settings.fuel_method. No row means 'stock'.
 --   stock  the posted issues, returns and work order counts of the items in fuel_item_ids, at stock cost, on the day of the document.
 --          The same documents as stock_issue_cost_lines_core_set (3074), without its start date and without its ledger gate. Litres on usage
---          entries cost nothing. This is not an estimate.
+--          entries cost nothing. This is not an estimate. The fuel items of a purchase that never enters stock come with it: their share
+--          of the receipt, the bill or the payment, as dp_direct_goods (3289) gives it, and that part is an estimate until the bill.
 --   price  fuel_litres of approved, live usage entries times the price in force on the work date. An estimate until a live bill with a
 --          fuel cover spans the day. Stock issues of fuel items cost nothing. Litres without a price add missing_count.
 -- A fuel bill belongs to the project of its purchase. It is split over the covered days in proportion to the estimate, with dp_split_amount,
@@ -20,26 +21,28 @@ begin
 
   if v_method = 'stock' then
     return query
-    select j.id, d.occurred_on, 'fuel'::text, case when j.currency = v_currency then -sum(l.value_delta) else 0 end, 0::numeric, 0::numeric, 0::numeric, 0,
-           case when j.currency = v_currency then 0 else count(distinct d.id)::integer end,
-           case when j.currency = v_currency then '{}'::jsonb else jsonb_build_object(v_currency, -sum(l.value_delta)) end,
-           count(distinct d.id)::integer, 0::numeric, false
-      from public.stock_documents d
-      join public.stock_ledger l on l.document_id = d.id and l.org_id = p_org and l.item_id = any (v_items)  -- mut:dp_fuel_items
-      left join public.work_orders wo on wo.id = d.work_order_id and wo.org_id = p_org
-      join public.projects j on j.org_id = p_org and j.id = any (p_projects)
-       and j.id = case when d.kind in ('issue', 'return') then d.project_id when d.kind = 'count' then wo.project_id end
-     where d.org_id = p_org and d.status = 'Posted' and d.occurred_on between p_from and p_to
-     group by j.id, j.currency, d.occurred_on;
+    select f.* from public.dp_cost_fold(array(
+      select row(j.id, d.occurred_on, 'fuel'::text, case when j.currency = v_currency then -sum(l.value_delta) else 0 end, 0, 0, 0, 0,
+                 case when j.currency = v_currency then 0 else count(distinct d.id)::integer end,
+                 case when j.currency = v_currency then '{}'::jsonb else jsonb_build_object(v_currency, -sum(l.value_delta)) end,
+                 count(distinct d.id)::integer, 0, false)::public.dp_cost_row
+        from public.stock_documents d
+        join public.stock_ledger l on l.document_id = d.id and l.org_id = p_org and l.item_id = any (v_items)  -- mut:dp_fuel_items
+        left join public.work_orders wo on wo.id = d.work_order_id and wo.org_id = p_org
+        join public.projects j on j.org_id = p_org and j.id = any (p_projects)
+         and j.id = case when d.kind in ('issue', 'return') then d.project_id when d.kind = 'count' then wo.project_id end
+       where d.org_id = p_org and d.status = 'Posted' and d.occurred_on between p_from and p_to
+       group by j.id, j.currency, d.occurred_on
+      union all
+      -- fuel that a purchase brought straight to the project (3289). Goods leave the same share out
+      select g::public.dp_cost_row from public.dp_direct_goods(p_org, p_projects, p_from, p_to, true) g where g.group_key = 'fuel'            -- mut:dp_fuel_direct
+    )) f;
     return;
   end if;
 
-  select array_agg(c.invoice_id), least(p_from, min(c.cover_from)), greatest(p_to, max(c.cover_to)) into v_bills, v_from, v_to
-    from public.dp_bill_covers c
-    join public.procurement_invoices i on i.id = c.invoice_id and i.org_id = p_org
-    join public.procurements pr on pr.id = i.procurement_id and pr.org_id = p_org and pr.project_id = any (p_projects)
-   where c.org_id = p_org and c.group_key = 'fuel' and c.cover_from <= p_to and c.cover_to >= p_from
-     and exists (select 1 from public.dp_live_bills(p_org, array[c.invoice_id]));
+  select coalesce(array_agg(b.invoice_id), '{}'), least(p_from, min(c.cover_from)), greatest(p_to, max(c.cover_to)) into v_bills, v_from, v_to
+    from public.dp_live_bills(p_org, p_projects) b
+    join public.dp_bill_covers c on c.invoice_id = b.invoice_id and c.org_id = p_org and c.group_key = 'fuel' and c.cover_from <= p_to and c.cover_to >= p_from;
 
   return query
   with price as materialized (
@@ -54,10 +57,9 @@ begin
        and e.status in ('Approved', 'Submitted') and e.archived_at is null and e.fuel_litres > 0
   ),
   bill as materialized (
-    select l.invoice_id, l.currency, l.pre_tax, pr.project_id, c.cover_from, c.cover_to
-      from public.dp_live_bills(p_org, v_bills) l
+    select l.invoice_id, l.currency, l.pre_tax, l.project_id, c.cover_from, c.cover_to
+      from public.dp_live_bills(p_org, p_projects, null, v_bills) l
       join public.dp_bill_covers c on c.invoice_id = l.invoice_id and c.org_id = p_org and c.group_key = 'fuel'
-      join public.procurements pr on pr.id = l.procurement_id and pr.org_id = p_org
   ),
   estimate as (select b.project_id, b.day, sum(b.amount) as amount from burn b where b.approved group by 1, 2),
   covered as materialized (

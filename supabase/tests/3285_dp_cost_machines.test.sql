@@ -152,9 +152,9 @@ select pg_temp.machine(27, 'rented', 27), pg_temp.term(27, 'month', 30000000, '2
 select is(pg_temp.total(27), '30000000.00 30000000.00 30000000.00 0', 'INV-3 an unpaid rent bill without a cover is not marked yet');
 insert into payments (org_id, procurement_id, invoice_id, status, date, amount, currency) values
   (pg_temp.u('a', 1), pg_temp.u('f1', 27), pg_temp.u('f2', 27), 'Paid', '2026-10-12', 10000000, 'IDR'), (pg_temp.u('a', 1), pg_temp.u('f1', 27), pg_temp.u('f2', 27), 'Paid', '2026-10-20', 20000000, 'IDR');
-select is(pg_temp.total(27), '30000000.00 30000000.00 30000000.00 1', 'INV-3 a paid rent bill without a cover is marked once and counts no amount');
+select is(pg_temp.total(27), '30000000.00 30000000.00 30000000.00 0', 'INV-3 a paid rent bill without a cover changes nothing here: its one mark comes with the purchase (3289)');
 select pg_temp.cover(27, 27, '2026-10-01', '2026-10-31');
-select is(pg_temp.total(27), '30000000.00 30000000.00 0 0', 'REQ-26 the cover takes the mark away');
+select is(pg_temp.total(27), '30000000.00 30000000.00 0 0', 'REQ-26 the cover ends the estimate');
 
 -- ── who is left out ─────────────────────────────────────────────────────────────────────────────────
 select pg_temp.machine(40, 'owned', null), pg_temp.machine(41, 'owned', null), pg_temp.monthly(41, 2200000, '2026-01-01'), pg_temp.machine(42, 'owned', null), pg_temp.monthly(42, 2200000, '2026-01-01'),
@@ -167,7 +167,7 @@ select is((select string_agg(l.code || ' ' || l.reason || ' ' || l.records, ', '
 -- ── INV-2 and rights ────────────────────────────────────────────────────────────────────────────────
 select is((select count(*)::integer from dp_cost_machines(pg_temp.u('a', 2), array(select id from projects where org_id = pg_temp.u('a', 1)), '2026-10-01', '2026-10-31')), 0, 'INV-2 another organisation gets no cost of these projects');
 select is((select count(*)::integer from dp_left_out_machines(pg_temp.u('a', 2), '2026-10-01', '2026-10-31')), 0, 'INV-2 another organisation sees no left-out machine');
-select is((select string_agg(r || ' ' || f, ', ') from unnest(array['anon', 'authenticated']) r, unnest(array['dp_live_bills(uuid,uuid[])', 'dp_machine_days(uuid,uuid[],date,date)',
+select is((select string_agg(r || ' ' || f, ', ') from unnest(array['anon', 'authenticated']) r, unnest(array['dp_live_bills(uuid,uuid[],uuid[],uuid[])', 'dp_live_payments(uuid,uuid[],uuid[])', 'dp_machine_days(uuid,uuid[],date,date)',
             'dp_cost_machines(uuid,uuid[],date,date)', 'dp_left_out_machines(uuid,date,date)']) f where has_function_privilege(r, 'public.' || f, 'execute')), null, 'INV-2 no client role calls the internal reads');
 select * from finish();
 rollback;

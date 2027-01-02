@@ -9,7 +9,7 @@
 --   mut:dpr_incomplete ...... 'REQ-40 work without a rate'                            mut:dpr_expected ........ 'REQ-34 the expected profit'
 --   mut:dpr_counted ......... 'REQ-32 average, best, worst and loss days'             mut:dpr_partial ......... 'REQ-43 no period total'
 --   mut:dpr_trend ........... 'REQ-36'                                                mut:dpr_right ........... 'REQ-28 who reads'
---   mut:dpr_list_right ...... 'REQ-41 a Project Manager lists the projects'           mut:dpr_left_rate / dpr_left_reason ... 'the HR Officer finds no word about a missing rate ...'
+--   mut:dpr_list_right ...... 'REQ-41 a Project Manager lists the projects'           mut:dpr_left_rate / dpr_left_reason ... 'the HR Officer finds who has no home project ...'
 --   mut:dpr_left_right ...... 'INV-4 a Project Manager gets the counts of the left-out list only'
 --   mut:dpr_day_unused / dpr_group_unused / dpr_sum_unused / dpr_unused_machine ... 'INV-4 without the pay right no unused amount'
 --   mut:dpr_records_pay / dpr_expense_text / dpr_changes_mask ..................... 'INV-4 without the pay right the answers hold no ...'
@@ -37,7 +37,7 @@ insert into projects (id, org_id, name, status, currency, project_manager_id) va
   (pg_temp.i('1009'), pg_temp.i('000b'), 'Other site', 'Ongoing Project', 'IDR', null);
 insert into people (id, org_id, kind, code, name, profile_id) values
   (pg_temp.i('2001'), pg_temp.i('000a'), 'own', 'ZQ-1', 'Zulfa Aminah', null), (pg_temp.i('2002'), pg_temp.i('000a'), 'own', 'ZQ-2', 'Bagus Prakoso', null),
-  (pg_temp.i('2003'), pg_temp.i('000a'), 'own', 'ZQ-3', 'Citra Lestari', pg_temp.i('00b3'));
+  (pg_temp.i('2003'), pg_temp.i('000a'), 'own', 'ZQ-3', 'Citra Lestari', pg_temp.i('00b3')), (pg_temp.i('2004'), pg_temp.i('000a'), 'own', 'ZQ-4', 'Dewi Anggraini', null);
 insert into people_home_projects (org_id, worker_id, project_id, starts_on, created_by) values
   (pg_temp.i('000a'), pg_temp.i('2001'), pg_temp.i('1001'), '2026-01-01', null), (pg_temp.i('000a'), pg_temp.i('2003'), pg_temp.i('1001'), '2026-01-01', null),
   (pg_temp.i('000a'), pg_temp.i('2002'), pg_temp.i('1001'), '2026-01-01', null), (pg_temp.i('000a'), pg_temp.i('2002'), pg_temp.i('1002'), '2026-06-01', null);
@@ -64,8 +64,9 @@ end $$;
 create or replace function public.dp_person_rate_segments(p_org uuid, p_workers uuid[], p_from date, p_to date)
   returns table (worker_id uuid, valid_from date, valid_to date, basis text, amount numeric, day_hours numeric, month_hours numeric, overtime_multiplier numeric, source text)
   language plpgsql stable security definer set search_path = public, pg_temp as $$ begin return query select s.* from pg_temp.fx_segments s where s.worker_id = any (p_workers); end $$;
-create or replace function public.dp_people_hours(p_org uuid, p_workers uuid[], p_from date, p_to date) returns table (worker_id uuid, project_id uuid, work_date date, hours numeric)
-  language plpgsql stable security definer set search_path = public, pg_temp as $$ begin return query select h.* from pg_temp.fx_hours h where h.worker_id = any (p_workers) and h.work_date between p_from and p_to; end $$;
+create or replace function public.dp_people_lines(p_org uuid, p_workers uuid[], p_from date, p_to date)
+  returns table (worker_id uuid, project_id uuid, work_date date, hours numeric, amount numeric, priced integer, unpriced integer)
+  language plpgsql stable security definer set search_path = public, pg_temp as $$ begin return query select h.*, null::numeric, 0, 0 from pg_temp.fx_hours h where h.worker_id = any (p_workers) and h.work_date between p_from and p_to; end $$;
 create or replace function public.dp_left_out_people(p_org uuid, p_from date, p_to date) returns table (id uuid, name text, code text, reason text, records integer)
   language plpgsql stable security definer set search_path = public, pg_temp as $$ begin return query select x.* from pg_temp.fx_people x where p_org = '32920000-0000-0000-0000-00000000000a'; end $$;
 create or replace function public.dp_left_out_machines(p_org uuid, p_from date, p_to date) returns table (id uuid, name text, code text, reason text, records integer)
@@ -265,7 +266,7 @@ insert into procurement_receipts (id, org_id, procurement_id, gr_number, receipt
 set local session_replication_role = origin;
 select pg_temp.cost('1001', '2026-09-14', 'people_monthly', 795454.54, 454545.45, records => 2), pg_temp.cost('1001', '2026-09-14', 'people_day_hour', 400000), pg_temp.cost('1001', '2026-09-14', 'machines_monthly', 1000000, 1000000),
   pg_temp.cost('1001', '2026-09-14', 'machines_day_hour', 500000, estimate => 500000), pg_temp.cost('1001', '2026-09-14', 'subcontractors', 90000), pg_temp.cost('1001', '2026-09-14', 'materials', 420000, estimate => 300000), pg_temp.cost('1001', '2026-09-14', 'expenses', 75000);
-insert into fx_people values (pg_temp.i('2001'), 'Zulfa Aminah', 'ZQ-1', 'no_rate', 3), (pg_temp.i('2002'), 'Bagus Prakoso', 'ZQ-2', 'no_rate_no_home', 2), (pg_temp.i('2003'), 'Citra Lestari', 'ZQ-3', 'uncharged_days', 4);
+insert into fx_people values (pg_temp.i('2001'), 'Zulfa Aminah', 'ZQ-1', 'no_rate', 3), (pg_temp.i('2002'), 'Bagus Prakoso', 'ZQ-2', 'no_rate_no_home', 2), (pg_temp.i('2003'), 'Citra Lestari', 'ZQ-3', 'uncharged_days', 4), (pg_temp.i('2004'), 'Dewi Anggraini', 'ZQ-4', 'no_record_no_home', 0);
 insert into fx_machines values (pg_temp.i('3001'), 'Crane', 'M-1', 'no_cost', 0);
 
 create temp table sep as select pg_temp.day('00a1', '1001', '2026-09-14') as j;
@@ -328,11 +329,11 @@ select is(jsonb_array_length(pg_temp.page('00a1', '1001', '2026-01-01', '2027-01
 
 -- ── the left-out list ───────────────────────────────────────────────────────────────────────────────
 select is((select (j ->> 'peopleCount') || ' ' || (select string_agg((r ->> 'name') || ' ' || (r ->> 'reason'), ', ' order by o) from jsonb_array_elements(j -> 'people') with ordinality x(r, o)) || ' ' || (j ->> 'machineCount') || ' ' || (j -> 'machines' -> 0 ->> 'reason') from (select pg_temp.left_out('00a2') j) x),
-  '3 Bagus Prakoso no_rate_no_home, Citra Lestari uncharged_days, Zulfa Aminah no_rate 1 no_cost', 'REQ-11 the pay right lists every reason');
+  '4 Bagus Prakoso no_rate_no_home, Citra Lestari uncharged_days, Dewi Anggraini no_record_no_home, Zulfa Aminah no_rate 1 no_cost', 'REQ-11 the pay right lists every reason');
 select is((select (j ->> 'peopleCount') || ' ' || (select string_agg((r ->> 'name') || ' ' || (r ->> 'reason'), ', ' order by o) from jsonb_array_elements(j -> 'people') with ordinality x(r, o)) || ' ' || (j ->> 'machinesListed') || (j ->> 'machines') || ' ' || (j::text ~* 'rate|cost|tarif|pay')::text from (select pg_temp.left_out('00a8') j) x),
-  '2 Bagus Prakoso no_home, Citra Lestari uncharged_days false[] false', 'the HR Officer finds no word about a missing rate in the whole left-out answer');
-select is((select string_agg(distinct (j ->> 'peopleCount') || (j ->> 'machineCount') || (j ->> 'peopleListed') || (j ->> 'people'), ', ') from (select pg_temp.left_out(k) j from unnest(array['00a4', '00a6', '00a7']) k) x), '21false[]', 'INV-4 a Project Manager gets the counts of the left-out list only');
-select is(pg_temp.page('00a4', '1001', '2026-09-01', '2026-09-30') -> 'leftOut' || (pg_temp.page('00a1', '1001', '2026-09-01', '2026-09-30') -> 'leftOut' -> 'people'), '[{"people": 2, "machines": 1}, 3]'::jsonb, 'REQ-11 the page shows the count that the reader finds in the list');
+  '1 Dewi Anggraini no_home false[] false', 'the HR Officer finds who has no home project and no word about a rate in the whole left-out answer');
+select is((select string_agg(distinct (j ->> 'peopleCount') || (j ->> 'machineCount') || (j ->> 'peopleListed') || (j ->> 'people'), ', ') from (select pg_temp.left_out(k) j from unnest(array['00a4', '00a6', '00a7']) k) x), '11false[]', 'INV-4 a Project Manager gets the counts of the left-out list only');
+select is(pg_temp.page('00a4', '1001', '2026-09-01', '2026-09-30') -> 'leftOut' || (pg_temp.page('00a1', '1001', '2026-09-01', '2026-09-30') -> 'leftOut' -> 'people'), '[{"people": 1, "machines": 1}, 4]'::jsonb, 'REQ-11 the page shows the count that the reader finds in the list');
 select is((select (j ->> 'machinesListed') || ' ' || (j ->> 'peopleListed') || ' ' || jsonb_array_length(j -> 'machines') from (select pg_temp.left_out('00b1') j) x), 'true false 1', 'REQ-11 the Equipment Manager lists machines and no people');
 
 -- ── the cost that exists only in the ledger ─────────────────────────────────────────────────────────
