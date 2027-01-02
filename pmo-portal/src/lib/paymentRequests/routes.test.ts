@@ -11,13 +11,14 @@ describe('the payment request addresses', () => {
     expect(namespacesForPath(address)).toContain('paymentRequests');
   });
 
-  it('no page that existed before loads the words of payment requests', () => {
-    for (const address of ['/procurement', '/procurement/abc', '/finance/payables', '/approvals', '/administration/setup-workflows', '/administration/all-settings']) {
+  it('the purchase pages and the list of settings name the requests, and no other page that existed before loads the words', () => {
+    for (const address of ['/procurement', '/procurement/abc', '/administration/all-settings']) expect(namespacesForPath(address).filter((name) => name.startsWith('payment')), address).toEqual(['paymentRequests']);
+    for (const address of ['/finance/payables', '/approvals', '/administration/setup-workflows']) {
       expect(namespacesForPath(address).filter((name) => name.startsWith('payment')), address).toEqual([]);
     }
   });
 
-  it('has no menu entry', () => {
-    expect(JSON.stringify(NAV_REGISTRY)).not.toMatch(/payment-requests|payment-lists/);
+  it('has one menu entry for the requests and one for the payment lists', () => {
+    expect(NAV_REGISTRY.map((item) => item.path).filter((path) => /payment-requests|payment-lists/.test(path)).sort()).toEqual(['/finance/payment-lists', '/payment-requests']);
   });
 });

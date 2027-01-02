@@ -321,7 +321,7 @@ const PRELOAD_RULES: PreloadRule[] = [
     { path: '/incoming-payments', chunks: [ReceivablesPage], namespaces: ['finance', 'financeHub', 'status', 'commonPages', 'dashboard'] },
     { path: '/revenue-by-project', chunks: [ManagementPackPage], namespaces: ['finance', 'financeHub', 'dashboard'] },
     // The old address only forwards to Purchases, so it starts that page's code too.
-    { path: '/erp-purchases', chunks: [ErpPurchasesPage, ProcurementPage], namespaces: ['finance', 'procurement', 'procurementList', 'commonPages', 'ui', 'dashboard', 'home', 'status'] },
+    { path: '/erp-purchases', chunks: [ErpPurchasesPage, ProcurementPage], namespaces: ['finance', 'procurement', 'procurementList', 'paymentRequests', 'commonPages', 'ui', 'dashboard', 'home', 'status'] },
     { path: '/financial-statements', chunks: [FinancialStatementsPage], namespaces: ['finance', 'financeHub'] },
     { path: '/integrations', chunks: [IntegrationsPage], namespaces: ['administration'] },
     // A view is user-composed from arbitrary panels: there is no fixed catalogue set to preload, and
