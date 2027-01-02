@@ -456,5 +456,7 @@
   "shell.rail.group.hr",
   "shell.rail.moreBelow",
   "shell.rail.groupHoldsCurrent",
-  "shell.nav.dailySales"
+  "shell.nav.dailySales",
+  "shell.nav.paymentRequests",
+  "shell.nav.paymentLists"
 ]

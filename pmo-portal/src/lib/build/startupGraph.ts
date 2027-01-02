@@ -25,6 +25,8 @@ export const SMALL_SHARED = [
   '/src/lib/formDraft/useFormDraft.ts', '/src/components/kanban/dropTarget.ts', '/src/components/kanban/DropLine.tsx',
   // The hooks of purchases and payment requests serve five pages. The two files before them are what they need.
   '/src/lib/adapterSeam/pendingPush.ts', '/src/hooks/procurementQueryKeys.ts', '/src/hooks/useProcurementRecords.ts',
+  '/src/lib/paymentRequests/contract.ts', '/src/hooks/useProcurementGates.ts', '/pages/payment-requests/purchaseRequests.ts',
+  '/pages/payment-requests/useMayRequestPayment.ts', '/pages/payment-requests/slots/RequestPaymentAction.tsx', '/pages/payment-requests/slots/ExportPeriod.tsx', '/pages/payment-requests/imports/ReferenceImport.tsx',
 ];
 /**
  * #3617: the route table (appRoutes.tsx) and what it imports statically, less the startup set. Every signed-in page
@@ -126,10 +128,11 @@ export function startupGraph({ keepLight = [], sharedReads = () => [], inVendorC
       togetherChunk.clear();
       const entries = ids.filter((id) => info(id)?.isEntry);
       const initial = new Set(entries.flatMap((id) => [...staticClosure(id, info, () => false)]));
-      const owned = (id: string) => initial.has(id) || loaded(id) || taken(id) || inVendorChunk(id) || id.startsWith('\0');
-      // A style sheet stays with the file that imports it.
-      const movable = ids.filter((id) => !/\.css(\?|$)/.test(id));
-      for (const [id, name] of loadedTogether({ entries, ids: movable, info, owned })) togetherChunk.set(id, name);
+      const started = (id: string) => initial.has(id) || loaded(id);
+      const owned = (id: string) => started(id) || taken(id) || inVendorChunk(id) || id.startsWith('\0');
+      const screen = (id: string) => !id.includes('/src/lib/');
+      const size = (id: string) => info(id)?.code?.length ?? 0;
+      for (const [id, name] of loadedTogether({ entries, ids, info, owned, started, screen, size })) togetherChunk.set(id, name);
     },
   };
 }

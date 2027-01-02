@@ -84,11 +84,11 @@ select throws_ok($$select public.link_odoo_cost_account('a6050000-0000-0000-0000
   'NFR-ODC-002 an actor outside the organisation is refused');
 
 -- the holder is named by project number only
+-- The project number is minted at insert from the organisation's pattern, which holds the year, and it can never change.
 reset role;
-update projects set pmo_project_number = 'PRJ-26-0001' where id = 'a6050000-0000-0000-0000-0000000000c1';
 set local role service_role;
 set local request.jwt.claims = '{"role":"service_role"}';
-select throws_ok($$select public.link_odoo_cost_account('a6050000-0000-0000-0000-000000000001','a6050000-0000-0000-0000-0000000000a1','a6050000-0000-0000-0000-0000000000c3','101')$$, '23505', 'cost account already linked to PRJ-26-0001',
+select throws_ok($$select public.link_odoo_cost_account('a6050000-0000-0000-0000-000000000001','a6050000-0000-0000-0000-0000000000a1','a6050000-0000-0000-0000-0000000000c3','101')$$, '23505', 'cost account already linked to ' || (select pmo_project_number from projects where id = 'a6050000-0000-0000-0000-0000000000c1'),
   'FR-ODC-070 the holder is named by project number, not by its name');
 
 -- the audit trail

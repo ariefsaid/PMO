@@ -11,7 +11,7 @@ PMO supports contract- and project-based organisations. The React 19, Vite and T
 - Production requires the owner's explicit approval in the current message naming production. This covers the push from `main` to `production`, the production database and function deployments.
 - Land work on `dev`. Merging to `main` requires the owner's approval. Freeze pushes to `dev` while release PR CI runs.
 - A dispatch brief makes you a worker. Complete the assigned task, commit locally, report proof and push nothing. Otherwise complete the owner's request in this session.
-- Work in a dedicated worktree from `origin/dev`. Keep the shared checkout untouched. Use subagents for independent searches or genuinely parallel work.
+- Work in a dedicated worktree from `origin/dev`. Never edit in the shared checkout. After a merge to `dev`, update it with `git merge --ff-only origin/dev`. Use subagents for independent searches or genuinely parallel work.
 - Read the code, write the failing test and implement the correction. Fix failures in the app. Change a test expectation only when the intended behaviour changes.
 - Follow [docs/burst.md](docs/burst.md) for batches and parallel delivery. Group features and fixes locally on `batch/<date>-<topic>`. Keep one open delivery branch. Push once per proven round. A pushed batch takes only its fixes. Queue new work for the next batch.
 - Ship sign-in, permissions, RLS, tenancy and money changes as separate PRs with a security review of the diff and `CI_ROUND_OK="<owner's words>" git push ...`.

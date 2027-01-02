@@ -2,7 +2,7 @@ import { lookupRecovery } from '@/src/lib/lookupRecovery';
 import { WithheldPrice } from '@/src/components/blocks/figures';
 import { useMaySeePrices } from '@/src/hooks/useHidePrices';
 import { stockUnitCode } from "@/src/lib/i18n/stockUnitLabel";
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useMemo, useRef, useState } from 'react';
 import { safeTrack, trackJobDone, trackJobStarted } from '@/src/lib/analytics';
 import { Link, useNavigate } from 'react-router';
 import { useTranslation } from 'react-i18next';
@@ -60,8 +60,13 @@ const StockOnHand: React.FC = () => {
   // The search text is local and reaches the URL (and the server read) after a typing pause.
   const { values, setFilter, setFilters, search, setSearch } = useDebouncedUrlFilters(['warehouse', 'zero', 'q', 'belowReorder', 'tag', 'kind', 'page'], { page: '' });
   const [group, setGroup] = useState<'none' | 'warehouse'>('none');
-  // CF-SK-3 (partly): the screen opening starts the job; the first use of the tag filter finishes it.
-  useEffect(() => { safeTrack(() => trackJobStarted('CF-SK-3')); }, []);
+  // CF-SK-3 (partly): the first tag filter, or the first tagged item opened from the list, sends start and done together, once for each page visit.
+  const clientStockSeen = useRef(false);
+  const trackClientStockSeen = useCallback(() => {
+    if (clientStockSeen.current) return;
+    clientStockSeen.current = true;
+    safeTrack(() => { trackJobStarted('CF-SK-3'); trackJobDone('CF-SK-3'); });
+  }, []);
   const warehouseId = values.warehouse;
   const includeZero = values.zero === '1';
   const committedSearch = values.q.trim();
@@ -145,7 +150,7 @@ const StockOnHand: React.FC = () => {
         key: 'item', header: t('onHand.columns.item'), rowHeader: true, stickyLeft: true,
         cell: (r) => (
           <div className="min-w-0">
-            <Link to={`/stock/ledger?item=${r.itemId}`} className="block truncate font-semibold text-foreground hover:underline">{r.itemName}</Link>
+            <Link to={`/stock/ledger?item=${r.itemId}`} onClick={r.tagName ? trackClientStockSeen : undefined} className="block truncate font-semibold text-foreground hover:underline">{r.itemName}</Link>
             <span className="block truncate record-id text-sm font-normal text-muted-foreground">{r.itemCode}</span>
             <StockItemTag name={r.tagName} />
           </div>
@@ -205,7 +210,7 @@ const StockOnHand: React.FC = () => {
       });
     }
     return cols;
-  }, [t, loc, currency, showCost, maySeePrices, sharedNames, belowOnly, canRequest, requestPurchase, rsvOn, figureOf, freeCell, mayReserveAt]);
+  }, [t, loc, currency, showCost, maySeePrices, sharedNames, belowOnly, canRequest, requestPurchase, rsvOn, figureOf, freeCell, mayReserveAt, trackClientStockSeen]);
 
   const columnVisibility = useColumnVisibility('stock-on-hand', columns);
   const retrying = lookupRecovery(onHand).retrying || lookupRecovery(warehouses).retrying
@@ -264,7 +269,7 @@ const StockOnHand: React.FC = () => {
           ...(tagNames.length > 0 ? [{ key: 'tag', label: t('onHand.filters.tag', 'Tag'), kind: 'select' as const, options: tagNames.map((n) => ({ value: n, label: n })) }] : []),
         ]}
         values={{ warehouse: warehouseId, kind, tag }}
-        onChange={(next) => { if (next.tag && next.tag !== tag) safeTrack(() => trackJobDone('CF-SK-3')); setFilters({ warehouse: next.warehouse ?? '', kind: next.kind ?? '', tag: next.tag ?? '', page: '' }); }}
+        onChange={(next) => { if (next.tag && next.tag !== tag) trackClientStockSeen(); setFilters({ warehouse: next.warehouse ?? '', kind: next.kind ?? '', tag: next.tag ?? '', page: '' }); }}
         testId="stock-on-hand-filters"
       />}
       groupConfig={{
@@ -366,7 +371,7 @@ const StockOnHand: React.FC = () => {
           pagination={{ page, pageSize, onPageChange: (p) => setFilter('page', p <= 1 ? '' : String(p)), onPageSizeChange: setPageSize }}
           onOverflowChange={setOverflowing}
           columns={columns}
-          onActivate={(r) => navigate(`/stock/ledger?item=${r.itemId}`)}
+          onActivate={(r) => { if (r.tagName) trackClientStockSeen(); navigate(`/stock/ledger?item=${r.itemId}`); }}
           rowKey={(r) => `${r.itemId}:${r.warehouseId}`}
           tableId="stock-on-hand"
           accessibleName={t('onHand.title')}
@@ -375,7 +380,7 @@ const StockOnHand: React.FC = () => {
           // laid out as a tight two-column list so the card stays short without losing a line.
           mobileCardTitle={(r) => (
             <div className="min-w-0">
-              <Link to={`/stock/ledger?item=${r.itemId}`} className="-my-3 block min-h-11 min-w-0 overflow-hidden py-3 text-ellipsis whitespace-nowrap font-semibold text-foreground hover:underline">{r.itemName}</Link>
+              <Link to={`/stock/ledger?item=${r.itemId}`} onClick={r.tagName ? trackClientStockSeen : undefined} className="-my-3 block min-h-11 min-w-0 overflow-hidden py-3 text-ellipsis whitespace-nowrap font-semibold text-foreground hover:underline">{r.itemName}</Link>
               <span className="block min-w-0 overflow-hidden text-ellipsis whitespace-nowrap record-id text-label text-muted-foreground">{r.itemCode}</span>
               <StockItemTag name={r.tagName} />
             </div>

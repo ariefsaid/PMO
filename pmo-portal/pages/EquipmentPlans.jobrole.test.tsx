@@ -47,7 +47,7 @@ import EquipmentPlansPage from './EquipmentPlans';
 const thisMonth = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-01`; };
 const plan = {
   id: 'pl1', projectId: 'p1', planMonth: thisMonth(), status: 'Draft', createdBy: 'u1', rejectReason: null,
-  lines: [{ id: 'l1', workOrderId: 'w1', categoryId: 'k1', description: 'Mobile crane', quantity: 2, rate: 1500, vendorId: 'v1', dateFrom: thisMonth(), dateTo: thisMonth().replace('-01', '-15'), procurementId: null }],
+  lines: [{ id: 'l1', workOrderId: 'w1', categoryId: 'k1', description: 'Mobile crane', quantity: 2, rate: 1500, vendorId: 'v1', dateFrom: thisMonth(), dateTo: `${thisMonth().slice(0, 7)}-15`, procurementId: null }],
 };
 
 const renderPage = () => render(<MemoryRouter><ToastProvider><EquipmentPlansPage /></ToastProvider></MemoryRouter>);

@@ -64,6 +64,8 @@ export interface NavVisibility {
   mayOrderPurchases?: boolean;
   /** The organisation switched the safety module on. Absent means off, so the entry stays out. */
   safetyEnabled?: boolean;
+  /** The organisation switched payment requests on. Absent means off, so both entries stay out. */
+  paymentRequestsEnabled?: boolean;
   /** The reader's `can()`; when given, an entry whose page gates by policy shows only if that gate admits them. */
   may?: (action: Action, entity: Entity) => boolean;
 }
@@ -72,13 +74,14 @@ export interface NavVisibility {
  * The destinations this person can open, in registry order. Shared by the rail and the phone bar
  * so the two never disagree about what a role may reach.
  */
-export function visibleNavItems({ role, realRole, featureEnabled, canViewStatements, userViewsEnabled, hasEligibleTimesheets, leaveEnabled, clearanceEnabled, safetyEnabled, mayOrderPurchases, may }: NavVisibility): NavItem[] {
+export function visibleNavItems({ role, realRole, featureEnabled, canViewStatements, userViewsEnabled, hasEligibleTimesheets, leaveEnabled, clearanceEnabled, safetyEnabled, paymentRequestsEnabled, mayOrderPurchases, may }: NavVisibility): NavItem[] {
   return ALL_ITEMS.filter(
     (i) => (i.realRoleOnly
       ? (realRole ? i.roles.includes(role) && i.roles.includes(realRole) : false)
       : (i.roles.includes(role) || (i.to === '/approvals' && hasEligibleTimesheets)
          || (i.to === '/procurement' && mayOrderPurchases === true && role === realRole))) && (!i.feature || featureEnabled(i.feature)) && (!i.unlessFeature || !featureEnabled(i.unlessFeature)) && (i.to !== '/finance/statements' || canViewStatements),
   ).filter((i) => i.to !== '/views' || userViewsEnabled).filter((i) => i.to !== '/leave' || leaveEnabled === true).filter((i) => i.to !== '/clearance' || clearanceEnabled === true).filter((i) => i.to !== '/safety' || safetyEnabled === true)
+    .filter((i) => (i.to !== '/payment-requests' && i.to !== '/finance/payment-lists') || paymentRequestsEnabled === true)
     .filter((i) => { const gate = NAV_PERMISSION.get(i.to); return !may || !gate || may(gate[0], gate[1]); })
     .map((item) => item.to === '/imprest' && (role === UserRole.Finance || role === UserRole.Executive) ? { ...item, group: 'Finance' as const } : item);
 }

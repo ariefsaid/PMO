@@ -21,6 +21,8 @@ test('AC-1117: dashboard shows dual-lens KPIs and Sales Pipeline renders weighte
   await signIn(page, 'exec@acme.test');
   // #1403: signIn already opens the authenticated dashboard.
   await expect(page).toHaveURL(/\/$/);
+  // The dashboard's default period is the year to date, and the seed's decided deals are dated in 2026 (seed.sql): the journey names the period that holds them.
+  await page.goto('/?period=custom&from=2026-01&to=2026-12');
 
   // ── Exec Dashboard: contract and billed-work margin stay distinct ────────────
   // SP-2402 has a synthetic, submitted billed-work invoice and complete mapped

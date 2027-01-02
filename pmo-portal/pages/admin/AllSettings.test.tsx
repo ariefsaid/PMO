@@ -28,23 +28,16 @@ describe('AllSettings (AC-OSM-033)', () => {
     view();
     for (const group of ORG_SETTING_GROUPS) expect(screen.getAllByRole('heading', { level: 2 }).some((el) => el.id === `all-settings-${group}`)).toBe(true);
     const links = screen.getAllByRole('link');
-    const listed = orgSettingKeys.filter((key) => !('hiddenWhileOff' in ORG_SETTINGS[key]));
-    expect(links).toHaveLength(listed.length);
-    for (const key of listed) expect(links.some((a) => a.getAttribute('href') === ORG_SETTINGS[key].route)).toBe(true);
+    expect(links).toHaveLength(orgSettingKeys.length);
+    for (const key of orgSettingKeys) expect(links.some((a) => a.getAttribute('href') === ORG_SETTINGS[key].route)).toBe(true);
   });
 
-  it.each([false, undefined])('says nothing about payment requests while the switch reads %s', (on) => {
+  it.each([[true, 'On'], [false, 'Off']] as const)('always lists payment requests, and says %s as %s', (on, word) => {
     h.switches = { paymentRequests: on };
     view();
-    expect(screen.queryByText('Payment requests')).toBeNull();
-  });
-
-  it('lists payment requests once the switch is on', () => {
-    h.switches = { paymentRequests: true };
-    view();
     const link = screen.getByRole('link', { name: 'Payment requests' });
-    expect(link).toHaveAttribute('href', '/administration/setup-workflows#payment-requests');
-    expect(within(link.closest('li') as HTMLElement).getByText('On')).toBeInTheDocument();
+    expect(link).toHaveAttribute('href', '/administration/accounting#payment-requests');
+    expect(within(link.closest('li') as HTMLElement).getByText(word)).toBeInTheDocument();
   });
 
   it('shows On or Off for a switch read through the module, and nothing while it is unread', () => {
