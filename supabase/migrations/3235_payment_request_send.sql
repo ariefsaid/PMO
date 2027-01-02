@@ -1,7 +1,8 @@
 -- Payment requests: a member saves, sends, follows and cancels a request.
 -- SEND checks every rule in one transaction: the facts, the supplier, the handling, the purchase, the required documents and the supplier invoice
 -- number. Then it makes the purchase when the request has none, takes the number, opens the first steps, adds the readers and tells the holders.
--- A failure anywhere leaves no purchase, no number and no step.
+-- A failure anywhere leaves no purchase, no number and no step. When nobody can decide a step, the Admins get a notice and the refusal is the answer
+-- of the call with the status 400, in the shape of an error of the API. A raised error would take the notice back.
 -- THE PURCHASE LEADS. A request on a purchase takes project, supplier and currency from that purchase, at every save and every send. The one
 -- exception is the purchase that the request made itself and that still waits for approval: when its facts change, the next send cancels it and
 -- makes a new one, so the approvers decide on the new facts by the normal route.
@@ -168,7 +169,8 @@ end $$;
 
 -- ── required documents ─────────────────────────────────────────────────────────────────────────────
 -- A draft follows the settings: rows that no longer apply go with their links, and their files stay with the request. A request that was sent
--- keeps its rows. It gains only the documents that its new kind or amount asks for and its old ones did not.
+-- keeps its rows. It gains only the documents that its new kind or amount asks for and its old ones did not, and it loses a document without a file
+-- whose minimum is above its amount.
 create function public.payment_request_follow_documents(p_request_id uuid, p_old_kind text default null, p_old_amount numeric default null) returns void
   language plpgsql volatile set search_path = public, pg_temp as $$
 declare r public.payment_requests;
@@ -181,6 +183,9 @@ begin
     update public.payment_request_documents x set name = d.name, note = d.note, tax_document = d.tax_document, sort = d.sort
       from public.payment_required_documents d where x.request_id = r.id and d.id = x.required_document_id;
   end if;
+  delete from public.payment_request_documents x using public.payment_required_documents d
+   where x.request_id = r.id and d.id = x.required_document_id and d.min_amount > r.amount                                              -- mut:document_leaves
+     and not exists (select 1 from public.payment_request_document_files l where l.document_id = x.id and l.unlinked_at is null);       -- mut:document_with_file
   insert into public.payment_request_documents (org_id, request_id, required_document_id, name, note, tax_document, sort)
   select r.org_id, r.id, d.id, d.name, d.note, d.tax_document, d.sort from public.payment_required_documents d
    where d.org_id = r.org_id and d.archived_at is null and d.kind = r.doc_kind and (d.min_amount is null or d.min_amount <= r.amount)   -- mut:document_applies
@@ -220,6 +225,22 @@ begin
 end $$;
 revoke all on function public.payment_request_take_purchase_facts(public.payment_requests, public.procurements) from public, anon, authenticated, service_role;
 
+-- The facts that a sent request holds. Raises PR_INCOMPLETE with the first one that is missing.
+create function public.payment_request_assert_complete(r public.payment_requests) returns void
+  language plpgsql stable set search_path = public, pg_temp as $$
+declare v_missing text;
+begin
+  v_missing := case when r.doc_kind is null then 'doc_kind' when not coalesce(r.amount > 0, false) then 'amount' when r.tax_treatment is null then 'tax_treatment'
+                    when not public.payment_request_net(r.amount, r.tax_treatment, r.tax_amount) > 0 then 'tax_amount'                  -- mut:send_net
+                    when r.currency is null then 'currency' when r.description is null then 'description'
+                    when r.invoice_number is null and r.no_number_kind is null then 'no_number_kind'                                    -- mut:send_no_number
+                    when r.invoice_number is null and r.invoice_date is null then 'invoice_date' end;
+  if v_missing is not null then                                                                                                         -- mut:send_incomplete
+    raise exception 'PR_INCOMPLETE: % is missing', v_missing using errcode = '23514', detail = jsonb_build_object('field', v_missing)::text;
+  end if;
+end $$;
+revoke all on function public.payment_request_assert_complete(public.payment_requests) from public, anon, authenticated, service_role;
+
 -- ── save ───────────────────────────────────────────────────────────────────────────────────────────
 create or replace function public.payment_request_save_draft(p_fields jsonb, p_request_id uuid default null, p_client_request_id uuid default null) returns jsonb
   language plpgsql volatile security definer set search_path = public, pg_temp as $$
@@ -235,6 +256,10 @@ begin
     raise exception 'unknown payment request field' using errcode = '22023';
   end if;
   if p_request_id is not null then
+    -- The duplicate check of a returned request locks its purchase. The purchase row comes before the request row.
+    perform 1 from public.procurements x where x.org_id = v_org and x.id = (
+      select case when p_fields ? 'procurement_id' then (p_fields ->> 'procurement_id')::uuid else q.procurement_id end
+        from public.payment_requests q where q.id = p_request_id and q.org_id = v_org and q.requester_id = v_uid and q.status = 'returned') for update;
     o := public.payment_request_own_open(p_request_id);
   else
     select * into o from public.payment_requests x where x.org_id = v_org and x.client_request_id = p_client_request_id;
@@ -271,6 +296,10 @@ begin
      or r.payment_channel_id is distinct from o.payment_channel_id and r.payment_channel_id is not null
         and not exists (select 1 from public.org_payment_channels c where c.id = r.payment_channel_id and c.org_id = v_org) then        -- mut:save_refs
     raise exception 'supplier, project or payment channel not found' using errcode = 'P0002';
+  end if;
+  if o.status = 'returned' then                                                                                                         -- mut:save_returned
+    perform public.payment_request_assert_complete(r);
+    perform public.payment_request_assert_no_duplicate_invoice(v_org, r.supplier_id, r.new_supplier_name, r.invoice_number, r.procurement_id, 'request', r.id);
   end if;
   r.updated_at := clock_timestamp();
   if p_request_id is null then
@@ -363,7 +392,7 @@ end $$;
 create or replace function public.payment_request_send(p_request_id uuid) returns jsonb
   language plpgsql volatile security definer set search_path = public, pg_temp as $$
 declare v_org uuid := public.auth_org_id(); v_uid uuid := auth.uid(); r public.payment_requests; p public.procurements; v_purchase uuid; v_reason text; v_missing text;
-        v_net numeric; v_steps text[]; v_new uuid; v_replaced uuid;
+        v_net numeric; v_steps text[]; v_new uuid; v_replaced uuid; v_on_order boolean;
 begin
   perform public.assert_not_light();
   perform public.assert_is_active_member();
@@ -377,14 +406,7 @@ begin
   if r.procurement_id is not null and p.id is null then raise exception 'PR_PURCHASE_UNKNOWN: the purchase is missing' using errcode = '23514'; end if;
   r := public.payment_request_take_purchase_facts(r, p);
 
-  v_net := public.payment_request_net(r.amount, r.tax_treatment, r.tax_amount);
-  v_missing := case when r.doc_kind is null then 'doc_kind' when r.amount is null then 'amount' when r.tax_treatment is null then 'tax_treatment'
-                    when not v_net > 0 then 'tax_amount' when r.currency is null then 'currency' when r.description is null then 'description'  -- mut:send_net
-                    when r.invoice_number is null and r.no_number_kind is null then 'no_number_kind'                                    -- mut:send_no_number
-                    when r.invoice_number is null and r.invoice_date is null then 'invoice_date' end;
-  if v_missing is not null then                                                                                                         -- mut:send_incomplete
-    raise exception 'PR_INCOMPLETE: % is missing', v_missing using errcode = '23514', detail = jsonb_build_object('field', v_missing)::text;
-  end if;
+  perform public.payment_request_assert_complete(r);
   if r.supplier_id is null and r.new_supplier_name is null then raise exception 'PR_NEEDS_SUPPLIER: the request has no supplier' using errcode = '23514'; end if;
   if r.handling <> 'normal' and r.handling_reason is null then raise exception 'PR_REASON_REQUIRED: urgent and fast track need a reason' using errcode = '23514'; end if;  -- mut:send_reason
   if r.handling = 'fast_track' and (public.domain_externally_owned(v_org, 'procurement')
@@ -392,13 +414,26 @@ begin
     raise exception 'PR_FAST_OFF: the fast track is off' using errcode = '23514';
   end if;
 
-  if p.id is not null and not (r.purchase_made_by_request and p.status = 'Requested') then
+  v_on_order := p.id is not null and not (r.purchase_made_by_request and p.status = 'Requested');
+  if v_on_order then
     v_reason := public.payment_request_purchase_state_refusal(p.id, 'Vendor Invoiced', v_org);                                          -- mut:send_state
     if v_reason is null and (p.status = 'Draft' or p.approved_by_id is null or p.approved_total_value is null) then v_reason := 'PR_GATE: awaiting_approval'; end if;  -- mut:send_approved
     if v_reason is not null then raise exception '%', v_reason using errcode = '23514'; end if;
     if public.payment_request_subcontract_capture_required(p.id) then                                                                   -- mut:send_capture
       raise exception 'PR_SUBCONTRACT_CAPTURE: record this bill through subcontract capture' using errcode = '23514';
     end if;
+  end if;
+
+  perform public.payment_request_follow_documents(r.id, r.doc_kind, r.amount);
+  select d.name into v_missing from public.payment_request_documents d
+   where d.request_id = r.id and not exists (select 1 from public.payment_request_document_files l where l.document_id = d.id and l.unlinked_at is null)
+   order by d.sort, d.name, d.id limit 1;
+  if v_missing is not null then                                                                                                         -- mut:send_document
+    raise exception 'PR_MISSING_DOCUMENT: %', v_missing using errcode = '23514', detail = jsonb_build_object('document', v_missing)::text;
+  end if;
+
+  if v_on_order then
+    v_net := public.payment_request_net(r.amount, r.tax_treatment, r.tax_amount);
     if not public.payment_request_live_bill_net(p.id) + v_net <= p.approved_total_value then                                            -- mut:send_above
       raise exception 'PR_ABOVE_APPROVED: the bills of the purchase would be above its approved amount' using errcode = '23514',
         detail = jsonb_build_object('procurement_id', p.id)::text;
@@ -413,15 +448,10 @@ begin
     end if;
   end if;
 
-  perform public.payment_request_follow_documents(r.id, r.doc_kind, r.amount);
-  select d.name into v_missing from public.payment_request_documents d
-   where d.request_id = r.id and not exists (select 1 from public.payment_request_document_files l where l.document_id = d.id and l.unlinked_at is null)
-   order by d.sort, d.name, d.id limit 1;
-  if v_missing is not null then                                                                                                         -- mut:send_document
-    raise exception 'PR_MISSING_DOCUMENT: %', v_missing using errcode = '23514', detail = jsonb_build_object('document', v_missing)::text;
-  end if;
   perform public.payment_request_assert_no_duplicate_invoice(v_org, r.supplier_id, r.new_supplier_name, r.invoice_number, r.procurement_id, 'request', r.id);  -- mut:send_duplicate
 
+  -- From here to the exception: what PR_NO_APPROVER takes back.
+  begin
   -- The purchase of a request that has none, or that changed while its own purchase still waited.
   if p.id is null or (r.purchase_made_by_request and p.status = 'Requested'
        and (p.total_value, p.project_id, p.vendor_id, p.budget_category, p.currency) is distinct from (r.amount, r.project_id, r.supplier_id, r.budget_category, r.currency)) then
@@ -450,8 +480,14 @@ begin
                                                              where s.step = 'fast_track' and s.round = r.round - 1));                   -- mut:send_left_fast
   select s.step into v_missing from public.payment_request_steps s where s.request_id = r.id and s.status = 'waiting' and cardinality(s.holder_ids) = 0 order by s.step limit 1;
   if v_missing is not null then                                                                                                         -- mut:no_approver
-    raise exception 'PR_NO_APPROVER: no other person can decide the step %', v_missing using errcode = '23514', detail = jsonb_build_object('step', v_missing)::text;
+    raise exception 'PR_NO_APPROVER' using errcode = 'PRNOA';
   end if;
+  exception when sqlstate 'PRNOA' then
+    perform public.payment_request_notify_stuck(r.id);                                                                                  -- mut:stuck_notice
+    perform set_config('response.status', '400', true);
+    return jsonb_build_object('code', '23514', 'message', 'PR_NO_APPROVER: no other person can decide the step ' || v_missing,
+                              'details', jsonb_build_object('step', v_missing)::text, 'hint', null);
+  end;
   perform public.payment_request_refresh_readers(r.id);
   perform public.payment_request_log(r.id, case when r.round = 1 then 'sent' else 'sent_again' end, null, jsonb_strip_nulls(jsonb_build_object('round', r.round, 'steps', to_jsonb(v_steps), 'handling', r.handling,
     'handling_reason', r.handling_reason, 'replaced_procurement_id', v_replaced)));

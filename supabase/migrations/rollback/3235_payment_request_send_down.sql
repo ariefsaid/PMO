@@ -102,6 +102,7 @@ drop function public.payment_request_supplier_has_tax_number(uuid);
 drop function public.payment_list_open_amounts(uuid, uuid[]);
 drop function public.payment_request_draft_answer(uuid);
 drop function public.payment_request_take_purchase_facts(public.payment_requests, public.procurements);
+drop function public.payment_request_assert_complete(public.payment_requests);
 drop function public.payment_request_own_open(uuid);
 drop function public.payment_request_follow_documents(uuid, text, numeric);
 drop function public.payment_request_live_bill_net(uuid);
