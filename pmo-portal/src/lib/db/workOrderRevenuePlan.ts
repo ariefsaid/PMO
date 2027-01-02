@@ -31,6 +31,18 @@ export async function setRevenuePlanSettings(enabled: boolean, weekdays: number[
   if (error) fail(error);
 }
 
+/** Saves the working weekdays and leaves the switch of the revenue plan alone (migration 3272). */
+export async function setWorkWeekdays(weekdays: number[]): Promise<void> {
+  const { error } = await supabase.rpc('set_work_weekdays', { p_weekdays: weekdays });
+  if (error) fail(error);
+}
+/** The hours in one day of a record that is given in days. `set_equipment_working_hours` writes the same column. */
+export async function getHoursOfWorkingDay(orgId: string): Promise<number> {
+  const { data, error } = await supabase.from('organizations').select('equipment_working_hours').eq('id', orgId).single();
+  if (error) fail(error);
+  return Number(data?.equipment_working_hours);
+}
+
 export async function getWorkOrderRevenuePlan(workOrderId: string, asOf?: string): Promise<RevenuePlanFigures | null> {
   // `p_as_of` DEFAULTS to null; the module sends null, which is the same request. The read answers jsonb, which the
   // parser above validates field by field.
