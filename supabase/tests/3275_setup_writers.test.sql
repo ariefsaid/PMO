@@ -13,11 +13,14 @@
 --   mut:dp_fuel_prices_shown ..... 'a reader whose prices are hidden gets no fuel price'
 --   mut:dp_bill_pa_project ....... 'REQ-26 the people who state the days of a bill are the people who may record it'
 --   mut:dp_bill_opm_spend ........ 'an Operational Manager reads no cover of a purchase without a project'
+--   mut:dp_stale_cost, mut:dp_stale_home, mut:dp_stale_fuel, mut:dp_stale_cover .. 'a save that would replace a row which the form did not show is refused as changed'
+--   mut:dp_list_items, mut:dp_list_accounts .. 'two people who change one list both keep their change'
+--   mut:dp_bill_one_machine ...... 'REQ-26 another group does not add a second row of the machine'
 --   mut:dp_import_right .......... 'INV-4 a Project Manager imports people and no home project, in the check'
 --   mut:dp_import_after .......... 'REQ-09 each import reason'
 begin;
 create extension if not exists pgtap;
-select plan(101);
+select plan(117);
 
 -- ── fixture: two organisations, one person for each right ───────────────────────────────────────────
 insert into organizations (id, name, default_currency, default_timezone, built_in_roles_enabled) values
@@ -366,6 +369,60 @@ select is((select string_agg(distinct got, ', ') from import_rights where got <>
 select is(pg_temp.import('c1', 'people_home_project_check', '{DPS-W2|DPS-9|2027-05-01,DPS-W9|DPS-1|2027-05-01}'), E'10 refused unknown_person - - -\n11 refused unknown_project - - -', 'INV-2 the import of another organisation finds neither the person nor the project');
 select is((select string_agg(distinct pg_temp.call('a1', format('select public.%s(%L)', f, b)), ', ') from unnest(array['people_home_project_check', 'people_home_project_apply', 'equipment_home_project_check', 'equipment_home_project_apply']) f,
             unnest(array['{}', 'null', (select jsonb_agg('{}'::jsonb) from generate_series(1, 501))::text]) b), '22023 an import call holds an array of at most 500 rows', 'REQ-09 a call holds at most 500 rows');
+
+-- ── two people save at the same time ─────────────────────────────────────────────────────────────────
+-- id in a save names the row that the form was opened on, null for a new one. A save without the key replaces, as an import does.
+delete from people_home_projects; delete from equipment_home_projects; delete from equipment_monthly_costs; delete from fuel_prices; delete from dp_bill_covers; delete from daily_profit_settings; delete from daily_cost_groups;
+create temp table forms (fn text primary key, p jsonb, tbl text, shown text);
+insert into forms values
+  ('save_people_home_project', jsonb_build_object('worker_id', pg_temp.id('f01'), 'project_id', pg_temp.id('c01'), 'starts_on', '2027-04-01'), 'people_home_projects', 'project_id'),
+  ('save_equipment_home_project', jsonb_build_object('asset_id', pg_temp.id('e01'), 'project_id', pg_temp.id('c01'), 'starts_on', '2027-04-01'), 'equipment_home_projects', 'project_id'),
+  ('save_equipment_monthly_cost', jsonb_build_object('asset_id', pg_temp.id('e01'), 'starts_on', '2027-04-01', 'amount', 5, 'currency', 'IDR'), 'equipment_monthly_costs', 'amount'),
+  ('save_fuel_price', jsonb_build_object('starts_on', '2027-04-01', 'price_per_litre', 5, 'currency', 'IDR'), 'fuel_prices', 'price_per_litre'),
+  ('save_dp_bill_cover', jsonb_build_object('invoice_id', pg_temp.id('b01'), 'group_key', 'machines_monthly', 'asset_id', pg_temp.id('e02'), 'cover_from', '2026-09-01', 'cover_to', '2026-09-30'), 'dp_bill_covers', 'cover_to');
+create function pg_temp.form(p_fn text, p_more jsonb) returns text language sql as $$ select pg_temp.call('a1', format('select public.%I(%L)', p_fn, (select p from forms where fn = p_fn) || p_more)) $$;
+create function pg_temp.saved(p_fn text, p_column text) returns text language plpgsql as $$
+declare v text;
+begin execute format('select string_agg(%I::text, %L) from %I', p_column, ',', (select tbl from forms where fn = p_fn)) into v; return v; end $$;
+-- what the second person sends for the same start, machine or bill
+create function pg_temp.second(p_fn text) returns jsonb language sql as $$
+  select case when p_fn like '%home%' then jsonb_build_object('project_id', pg_temp.id('c02')) when p_fn like '%cost' then '{"amount":9}' when p_fn like '%price' then '{"price_per_litre":9}' else '{"cover_to":"2026-09-20"}' end $$;
+select is((select string_agg(distinct pg_temp.form(fn, '{"id":null}'), ', ') from forms), 'ok', 'a form opened without a row saves a new one');
+create temp table first_saved as select fn, pg_temp.saved(fn, shown) as v, pg_temp.saved(fn, 'id') as id from forms;
+select is((select string_agg(fn || ' ' || got, ', ') from (select fn, pg_temp.form(fn, '{"id":null}' || pg_temp.second(fn)) as got from forms) x where got <> '40001 DP_STALE'), null, 'a save that would replace a row which the form did not show is refused as changed');
+select is((select string_agg(f.fn || ' ' || pg_temp.saved(f.fn, f.shown), ', ') from forms f join first_saved s using (fn) where pg_temp.saved(f.fn, f.shown) <> s.v), null, 'the row of the first person stays as it is');
+select is((select string_agg(distinct pg_temp.form(fn, jsonb_build_object('id', pg_temp.id('fff')) || pg_temp.second(fn)), ', ') from forms), '40001 DP_STALE', 'a save on another row than the one shown is refused as changed');
+select is((select string_agg(distinct pg_temp.form(f.fn, jsonb_build_object('id', s.id) || pg_temp.second(f.fn)), ', ') from forms f join first_saved s using (fn)), 'ok', 'a save on the row that the form shows is taken');
+select is((select string_agg(f.fn, ', ') from forms f join first_saved s using (fn) where pg_temp.saved(f.fn, f.shown) = s.v or pg_temp.saved(f.fn, 'id') <> s.id), null, 'it changes that row and adds none');
+-- a list: each person sends the list that the card showed, so both changes stay
+set local session_replication_role = replica;
+insert into stock_items (id, org_id, code, name, unit_id) select pg_temp.id('61' || n)::uuid, pg_temp.id('00a')::uuid, 'DPS-G' || n, 'Fuel ' || n, gen_random_uuid() from generate_series(1, 3) n;
+insert into erp_account_mirror (org_id, erp_name, company, account_name, root_type, report_type, is_group, account_currency, lft, rgt, refresh_id)
+  select pg_temp.id('00a')::uuid, 'L' || n, 'DPS', 'L' || n, 'Expense', 'Profit and Loss', false, 'IDR', 1, 2, gen_random_uuid() from generate_series(1, 3) n;
+set local session_replication_role = origin;
+create function pg_temp.items(variadic p text[]) returns jsonb language sql as $$ select coalesce(jsonb_agg(pg_temp.id(x)), '[]'::jsonb) from unnest(p) x where x <> '' $$;
+select is(pg_temp.settings('a2', jsonb_build_object('fuel_item_ids', pg_temp.items('611', '612'), 'fuel_item_ids_before', pg_temp.items(''))) || ' '
+  || pg_temp.settings('a1', jsonb_build_object('fuel_item_ids', pg_temp.items('613'), 'fuel_item_ids_before', pg_temp.items(''))) || ' '
+  || pg_temp.settings('a2', jsonb_build_object('fuel_item_ids', pg_temp.items('612'), 'fuel_item_ids_before', pg_temp.items('611', '612'))) || ' '
+  || pg_temp.settings('a1', '{"erp_only_accounts":["L1","L2"],"erp_only_accounts_before":[]}') || ' ' || pg_temp.settings('a1', '{"erp_only_accounts":["L1","L2","L3"],"erp_only_accounts_before":["L1","L2"]}') || ' ' || pg_temp.settings('a1', '{"erp_only_accounts":["L2"],"erp_only_accounts_before":["L1","L2"]}'), 'ok ok ok ok ok ok', 'a list is saved with the list that the card showed');
+select is((select (select string_agg(right(x::text, 3), ',' order by x) from unnest(s.fuel_item_ids) x) || ' ' || (select string_agg(x, ',' order by x) from unnest(s.erp_only_accounts) x) from daily_profit_settings s where s.org_id = pg_temp.id('00a')::uuid), '612,613 L2,L3', 'two people who change one list both keep their change');
+select is(pg_temp.settings('a1', '{"fuel_item_ids":[],"fuel_item_ids_before":"x"}') || ', ' || pg_temp.settings('a2', '{"fuel_method":"price","erp_only_accounts_before":[]}'), '22023 the daily profit settings are malformed, ok', 'the list before is a list, and alone it changes nothing');
+select is(pg_temp.grp('{"group_key":"fuel","name":"Diesel"}') || ' ' || pg_temp.grp('{"group_key":"fuel","mark":"fixed"}') || ' ' || pg_temp.grp('{"group_key":"materials","name":"Goods"}'), 'ok ok ok', 'REQ-38 a name or a mark is saved alone');
+select is((select string_agg(name || ' ' || mark, ', ' order by sort) from dp_cost_groups(pg_temp.id('00a')::uuid) where name is not null), 'Diesel fixed, Goods variable', 'REQ-38 a name and a mark that two people save both stay, and what is not sent keeps its value');
+-- a bill has one row for one machine, and the rental terms on the billed days say how the machine is rented
+delete from dp_bill_covers;
+set local session_replication_role = replica;
+insert into equipment_rental_terms (org_id, asset_id, vendor_id, rate, basis, currency, rented_from, rented_to) values
+  (pg_temp.id('00a')::uuid, pg_temp.id('e02')::uuid, pg_temp.id('701')::uuid, 5, 'day', 'IDR', '2026-09-01', '2026-09-30'), (pg_temp.id('00a')::uuid, pg_temp.id('e02')::uuid, pg_temp.id('701')::uuid, 5, 'month', 'IDR', '2026-10-01', null);
+set local session_replication_role = origin;
+create function pg_temp.days_of(p_user text, p_asset text, p_from text, p_to text) returns text language plpgsql as $$
+declare v text := pg_temp.call(p_user, format('select public.save_dp_bill_cover(%L)', jsonb_build_object('invoice_id', pg_temp.id('b01'), 'asset_id', pg_temp.id(p_asset), 'cover_from', p_from, 'cover_to', p_to)));
+begin return v || ' ' || (select string_agg(group_key || ' ' || cover_from, ', ' order by group_key) from dp_bill_covers); end $$;
+select is(pg_temp.days_of('b3', 'e02', '2026-09-01', '2026-09-30'), 'ok machines_day_hour 2026-09-01', 'REQ-26 a Project Administrator, who reads no rental terms, states the days of a machine rented by the day');
+select is(pg_temp.days_of('a2', 'e02', '2026-10-01', '2026-10-31'), 'ok machines_monthly 2026-10-01', 'REQ-26 a machine has one row for one bill, also when it is rented in another way on the new days');
+select is(pg_temp.cover('a2', 'b01', 'machines_day_hour', 'e02', '2026-09-01', '2026-09-30'), 'ok', 'REQ-26 a save with another group');
+select is((select count(*) from dp_bill_covers), 1::bigint, 'REQ-26 another group does not add a second row of the machine');
+select is(pg_temp.days_of('a2', null, '2026-10-01', '2026-10-31'), 'P0002 DP_NOT_FOUND machines_day_hour 2026-09-01', 'REQ-26 days without a machine and without a group are refused');
 
 -- ── INV-4: no answer of the set-up holds an amount for the HR Officer ───────────────────────────────
 select is(pg_temp.val('a8', $$select public.get_equipment_monthly_costs('32750000-0000-0000-0000-000000000e01')$$) || ' ' || pg_temp.call('a8', 'select public.get_daily_profit_setup()')

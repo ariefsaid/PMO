@@ -3,7 +3,7 @@
 --   cancel_people_home_project and cancel_equipment_home_project are new. Each removes one move that has not started.
 --   dp_home_rows reads either table in one shape. dp_project_takes_homes is the one test of a project that can be a home project.
 -- Refusal: DP_NOT_FUTURE 23514, a cancel of a move that starts today or earlier, by the local day of the organisation.
--- The same start replaces the project on the same row. Every other row stays, so a past day keeps its home project.
+-- The same start replaces the project on the same row, unless the form was opened on another one (id of the save, 3275): DP_STALE 40001. Every other row stays, so a past day keeps its home project.
 -- Test: supabase/tests/3275_setup_writers.test.sql. Rollback: rollback/3276_home_project_writers_down.sql.
 -- drops: save_people_home_project(jsonb) | "return '{\"id\": null}'::jsonb;" | The empty answer of 3271 gives way to the saved row.
 -- drops: save_equipment_home_project(jsonb) | "return '{\"id\": null}'::jsonb;" | The empty answer of 3271 gives way to the saved row.
@@ -67,7 +67,9 @@ begin
   end if;
   v_starts := public.dp_require_date(p ->> 'starts_on');
   insert into public.people_home_projects as h (org_id, worker_id, project_id, starts_on) values (v_org, v_worker, v_project, v_starts)
-    on conflict (worker_id, starts_on) do update set project_id = excluded.project_id, created_by = (select auth.uid()), created_at = now() returning h.id into v_id;
+    on conflict (worker_id, starts_on) do update set project_id = excluded.project_id, created_by = (select auth.uid()), created_at = now()
+      where not (p ? 'id') or h.id = (p ->> 'id')::uuid returning h.id into v_id;  -- mut:dp_stale_home
+  if v_id is null then raise exception 'DP_STALE: this changed since the form was opened' using errcode = '40001'; end if;
   perform public.log_audit('people_home_project.save', v_org, auth.uid(), v_id, jsonb_build_object('worker_id', v_worker, 'project_id', v_project, 'starts_on', v_starts));
   return jsonb_build_object('id', v_id);
 end $$;
@@ -90,7 +92,9 @@ begin
   end if;
   v_starts := public.dp_require_date(p ->> 'starts_on');
   insert into public.equipment_home_projects as h (org_id, asset_id, project_id, starts_on) values (v_org, v_asset, v_project, v_starts)
-    on conflict (asset_id, starts_on) do update set project_id = excluded.project_id, created_by = (select auth.uid()), created_at = now() returning h.id into v_id;
+    on conflict (asset_id, starts_on) do update set project_id = excluded.project_id, created_by = (select auth.uid()), created_at = now()
+      where not (p ? 'id') or h.id = (p ->> 'id')::uuid returning h.id into v_id;  -- mut:dp_stale_home
+  if v_id is null then raise exception 'DP_STALE: this changed since the form was opened' using errcode = '40001'; end if;
   perform public.log_audit('equipment_home_project.save', v_org, auth.uid(), v_id, jsonb_build_object('asset_id', v_asset, 'project_id', v_project, 'starts_on', v_starts));
   return jsonb_build_object('id', v_id);
 end $$;

@@ -1,6 +1,8 @@
 -- 3275_equipment_monthly_cost_writers.sql — the monthly cost of a machine that the organisation owns (REQ-05, REQ-06).
 --   save_equipment_monthly_cost, end_equipment_monthly_cost and get_equipment_monthly_costs get their real bodies.
 --   dp_require_date, dp_require_amount and dp_require_currency read one value of a set-up form. 3276 to 3279 use them too.
+-- id in a save: the row that the form was opened on, null for a new one. Another row on that start refuses the save: DP_STALE 40001. A caller
+-- without the key replaces that row. 3276 to 3278 follow the same rule.
 -- The costs of one machine never share a day. No row is deleted. The audit log names the machine and the dates and holds no amount.
 -- Test: supabase/tests/3275_setup_writers.test.sql. Rollback: rollback/3275_equipment_monthly_cost_writers_down.sql.
 -- drops: save_equipment_monthly_cost(jsonb) | "return '{\"id\": null}'::jsonb;" | The empty answer of 3271 gives way to the saved row.
@@ -60,6 +62,10 @@ begin
   v_amount := public.dp_require_amount(p ->> 'amount', 2, 1e12);
   v_currency := public.dp_require_currency(p ->> 'currency');
 
+  if p ? 'id' and exists (select 1 from public.equipment_monthly_costs c where c.org_id = v_org and c.asset_id = v_asset and c.starts_on = v_starts
+                            and c.archived_at is null and c.id is distinct from (p ->> 'id')::uuid) then  -- mut:dp_stale_cost
+    raise exception 'DP_STALE: this changed since the form was opened' using errcode = '40001';
+  end if;
   update public.equipment_monthly_costs c set amount = v_amount, currency = v_currency
    where c.org_id = v_org and c.asset_id = v_asset and c.starts_on = v_starts and c.archived_at is null returning c.id, c.ends_on into v_id, v_ends;
   if not found then

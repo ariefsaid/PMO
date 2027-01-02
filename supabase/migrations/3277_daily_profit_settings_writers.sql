@@ -1,5 +1,7 @@
 -- 3277_daily_profit_settings_writers.sql — the settings of daily profit: fuel method, fuel items, ledger accounts shown apart, fuel
 -- prices and cost groups (REQ-24, REQ-38, REQ-44). The four writes and get_daily_profit_setup get their real bodies.
+-- save_fuel_price takes the id of 3275. A list that comes with the list the card showed (fuel_item_ids_before, erp_only_accounts_before) changes
+-- only what that person changed, so the change of another person stays. A name or a mark that a cost group save leaves out keeps its value.
 -- Ledger accounts go to an Admin only. Fuel prices go to a reader who is shown prices. The audit log holds no price.
 -- Test: supabase/tests/3275_setup_writers.test.sql. Rollback: rollback/3277_daily_profit_settings_writers_down.sql.
 -- drops: save_fuel_price(jsonb) | "return '{\"id\": null}'::jsonb;" | The empty answer of 3271 gives way to the saved row.
@@ -22,7 +24,9 @@ begin
   v_price := public.dp_require_amount(p ->> 'price_per_litre', 4, 1e10);      -- the column holds ten digits before the point
   v_currency := public.dp_require_currency(p ->> 'currency');
   insert into public.fuel_prices as f (org_id, starts_on, price_per_litre, currency) values (v_org, v_starts, v_price, v_currency)
-    on conflict (org_id, starts_on) where archived_at is null do update set price_per_litre = excluded.price_per_litre, currency = excluded.currency returning f.id into v_id;
+    on conflict (org_id, starts_on) where archived_at is null do update set price_per_litre = excluded.price_per_litre, currency = excluded.currency
+      where not (p ? 'id') or f.id = (p ->> 'id')::uuid returning f.id into v_id;  -- mut:dp_stale_fuel
+  if v_id is null then raise exception 'DP_STALE: this changed since the form was opened' using errcode = '40001'; end if;
   perform public.log_audit('fuel_price.save', v_org, auth.uid(), v_id, jsonb_build_object('starts_on', v_starts));
   return jsonb_build_object('id', v_id);
 end $$;
@@ -42,6 +46,15 @@ begin
   perform public.log_audit('fuel_price.archive', v_org, auth.uid(), p_id, jsonb_build_object('starts_on', v_starts));
 end $$;
 
+-- The saved list after one person changed p_before into p_new: what that person added and removed, on top of p_now.
+create function public.dp_list_after(p_now text[], p_new text[], p_before jsonb) returns text[]
+  language sql immutable set search_path = public, pg_temp as $$
+  select coalesce(array_agg(distinct x), '{}') from unnest(p_now || p_new) x
+   where not p_before ? x or (x = any (p_new) and x = any (p_now))
+$$;
+revoke all on function public.dp_list_after(text[], text[], jsonb) from public, anon, authenticated;
+grant execute on function public.dp_list_after(text[], text[], jsonb) to service_role;
+
 -- An account is the name of the account in the ledger (erp_account_mirror.erp_name, which erp_gl_entry_mirror.account holds).
 create or replace function public.save_daily_profit_settings(p jsonb) returns void
   language plpgsql security definer set search_path = public, pg_temp as $$
@@ -54,7 +67,9 @@ begin
   end if;
   v_org := public.auth_org_id();
   if jsonb_typeof(p) is distinct from 'object' or (p ? 'fuel_method' and coalesce(p ->> 'fuel_method', '') not in ('stock', 'price'))
-     or (p ? 'fuel_item_ids' and jsonb_typeof(p -> 'fuel_item_ids') <> 'array') or (p ? 'erp_only_accounts' and jsonb_typeof(p -> 'erp_only_accounts') <> 'array') then
+     or (p ? 'fuel_item_ids' and jsonb_typeof(p -> 'fuel_item_ids') <> 'array') or (p ? 'erp_only_accounts' and jsonb_typeof(p -> 'erp_only_accounts') <> 'array')
+     or (p ? 'fuel_item_ids_before' and jsonb_typeof(p -> 'fuel_item_ids_before') <> 'array')
+     or (p ? 'erp_only_accounts_before' and jsonb_typeof(p -> 'erp_only_accounts_before') <> 'array') then
     raise exception 'the daily profit settings are malformed' using errcode = '22023';
   end if;
   insert into public.daily_profit_settings (org_id) values (v_org) on conflict (org_id) do nothing;
@@ -66,6 +81,9 @@ begin
     if exists (select 1 from unnest(v_items) i where not exists (select 1 from public.stock_items s where s.id = i and s.org_id = v_org)) then
       raise exception 'DP_NOT_FOUND: a stock item does not exist' using errcode = 'P0002';
     end if;
+    if p ? 'fuel_item_ids_before' then  -- mut:dp_list_items
+      v_items := public.dp_list_after(v_row.fuel_item_ids::text[], v_items::text[], p -> 'fuel_item_ids_before')::uuid[];
+    end if;
   end if;
   if p ? 'erp_only_accounts' then
     select coalesce(array_agg(distinct btrim(x)), '{}') into v_accounts from jsonb_array_elements_text(p -> 'erp_only_accounts') x;
@@ -73,6 +91,9 @@ begin
     if exists (select 1 from unnest(v_accounts) a where a is null or not (a = any (v_row.erp_only_accounts)
                  or exists (select 1 from public.erp_account_mirror m where m.org_id = v_org and m.erp_name = a))) then
       raise exception 'DP_NOT_FOUND: a ledger account does not exist' using errcode = 'P0002';
+    end if;
+    if p ? 'erp_only_accounts_before' then  -- mut:dp_list_accounts
+      v_accounts := public.dp_list_after(v_row.erp_only_accounts, v_accounts, p -> 'erp_only_accounts_before');
     end if;
   end if;
   update public.daily_profit_settings s set fuel_method = coalesce(p ->> 'fuel_method', s.fuel_method), fuel_item_ids = v_items, erp_only_accounts = v_accounts,
@@ -92,13 +113,13 @@ begin
     raise exception 'DP_ROLE: you have no right to change this' using errcode = '42501';
   end if;
   v_org := public.auth_org_id();
-  if not exists (select 1 from public.dp_cost_groups(v_org) g where g.group_key = v_key) then
-    raise exception 'DP_NOT_FOUND: this cost group does not exist' using errcode = 'P0002';
-  end if;
+  select case when p ? 'name' then v_name else g.name end, case when p ? 'mark' then v_mark else g.mark end into v_name, v_mark
+    from public.dp_cost_groups(v_org) g where g.group_key = v_key;
+  if not found then raise exception 'DP_NOT_FOUND: this cost group does not exist' using errcode = 'P0002'; end if;
   if coalesce(v_mark, '') not in ('fixed', 'variable') then raise exception 'a cost group is fixed or variable' using errcode = '22023'; end if;
   if char_length(v_name) > 60 then raise exception 'the name of a cost group has at most 60 characters' using errcode = '22023'; end if;
-  insert into public.daily_cost_groups (org_id, group_key, name, mark, updated_by) values (v_org, v_key, v_name, v_mark, auth.uid())
-    on conflict (org_id, group_key) do update set name = excluded.name, mark = excluded.mark, updated_by = excluded.updated_by, updated_at = now();
+  insert into public.daily_cost_groups as d (org_id, group_key, name, mark, updated_by) values (v_org, v_key, v_name, v_mark, auth.uid())
+    on conflict (org_id, group_key) do update set name = case when p ? 'name' then excluded.name else d.name end, mark = case when p ? 'mark' then excluded.mark else d.mark end, updated_by = excluded.updated_by, updated_at = now();
   perform public.log_audit('daily_cost_group.save', v_org, auth.uid(), v_org, jsonb_build_object('group_key', v_key, 'name', v_name, 'mark', v_mark));
 end $$;
 

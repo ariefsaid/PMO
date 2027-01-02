@@ -1,6 +1,8 @@
 -- 3278_dp_bill_cover_writers.sql — the machine and the days that a rent or fuel bill covers (REQ-26).
 -- save_dp_bill_cover, remove_dp_bill_cover and get_dp_bill_covers get their real bodies. The right is dp_may_record_bill. It now
 -- refuses a Project Administrator, and an Operational Manager who did not raise it, on a purchase without a project, as the bill does.
+-- A machine has one row for one bill. Without a group, the rental terms of the machine on those days say how it is rented, so a person who
+-- cannot read the terms states the days too. The save takes the id of 3275.
 -- Test: supabase/tests/3275_setup_writers.test.sql. Rollback: rollback/3278_dp_bill_cover_writers_down.sql.
 -- drops: save_dp_bill_cover(jsonb) | "return '{\"id\": null}'::jsonb;" | The empty answer of 3271 gives way to the saved row.
 -- drops: save_dp_bill_cover(jsonb) | "select i.procurement_id into v_purchase from public.procurement_invoices i" | The same read, which keeps the bill too.
@@ -34,17 +36,17 @@ begin
   perform public.assert_not_light();
   perform public.assert_is_active_member();
   v_org := public.auth_org_id();
-  select i.id, i.procurement_id into v_invoice, v_purchase from public.procurement_invoices i where i.id = (p ->> 'invoice_id')::uuid and i.org_id = v_org;
+  select i.id, i.procurement_id into v_invoice, v_purchase from public.procurement_invoices i where i.id = (p ->> 'invoice_id')::uuid and i.org_id = v_org for no key update;  -- two saves for one bill wait for each other
   if not found then raise exception 'DP_NOT_FOUND: this bill does not exist' using errcode = 'P0002'; end if;
   if not public.dp_may_record_bill(v_purchase) then
     raise exception 'DP_ROLE: you have no right to change this' using errcode = '42501';
   end if;
-  if coalesce(v_group, '') not in ('machines_monthly', 'machines_day_hour', 'fuel') then
+  v_asset := (p ->> 'asset_id')::uuid;
+  if (v_group is null and v_asset is null) or v_group not in ('machines_monthly', 'machines_day_hour', 'fuel') then
     raise exception 'DP_NOT_FOUND: a bill covers a machine or fuel' using errcode = 'P0002';
   end if;
-  v_asset := (p ->> 'asset_id')::uuid;
   if v_group = 'fuel' and v_asset is not null then raise exception 'DP_NOT_FOUND: a fuel bill names no machine' using errcode = 'P0002'; end if;
-  if v_group <> 'fuel' and not exists (select 1 from public.equipment_assets a where a.id = v_asset and a.org_id = v_org) then
+  if v_group is distinct from 'fuel' and not exists (select 1 from public.equipment_assets a where a.id = v_asset and a.org_id = v_org) then
     raise exception 'DP_NOT_FOUND: this machine does not exist' using errcode = 'P0002';
   end if;
   v_from := public.dp_require_date(p ->> 'cover_from');
@@ -52,9 +54,18 @@ begin
   if v_from > v_to or v_to - v_from >= 366 then
     raise exception 'DP_PERIOD: a bill covers at most 366 days, with the start before the end' using errcode = '22023';
   end if;
-  insert into public.dp_bill_covers as c (org_id, invoice_id, group_key, asset_id, cover_from, cover_to) values (v_org, v_invoice, v_group, v_asset, v_from, v_to)
-    on conflict (invoice_id, group_key, coalesce(asset_id, '00000000-0000-0000-0000-000000000000'::uuid))
-    do update set cover_from = excluded.cover_from, cover_to = excluded.cover_to, created_by = (select auth.uid()), created_at = now() returning c.id into v_id;
+  v_group := coalesce(v_group, (select case r.basis when 'month' then 'machines_monthly' else 'machines_day_hour' end from public.equipment_rental_terms r
+                                 where r.org_id = v_org and r.asset_id = v_asset and r.rented_from <= v_to and coalesce(r.rented_to, 'infinity') >= v_from
+                                 order by r.rented_from desc limit 1), 'machines_monthly');
+  select c.id into v_id from public.dp_bill_covers c where c.invoice_id = v_invoice and c.asset_id is not distinct from v_asset;  -- mut:dp_bill_one_machine
+  if p ? 'id' and v_id is distinct from (p ->> 'id')::uuid then  -- mut:dp_stale_cover
+    raise exception 'DP_STALE: this changed since the form was opened' using errcode = '40001';
+  end if;
+  if v_id is null then
+    insert into public.dp_bill_covers (org_id, invoice_id, group_key, asset_id, cover_from, cover_to) values (v_org, v_invoice, v_group, v_asset, v_from, v_to) returning id into v_id;
+  else
+    update public.dp_bill_covers c set group_key = v_group, cover_from = v_from, cover_to = v_to, created_by = (select auth.uid()), created_at = now() where c.id = v_id;
+  end if;
   perform public.log_audit('dp_bill_cover.save', v_org, auth.uid(), v_id,
     jsonb_build_object('invoice_id', v_invoice, 'group_key', v_group, 'asset_id', v_asset, 'cover_from', v_from, 'cover_to', v_to));
   return jsonb_build_object('id', v_id);
