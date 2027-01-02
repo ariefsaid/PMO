@@ -21,8 +21,9 @@ describe('the steps of a request', () => {
     expect(currentSteps(steps).get('documents')?.id).toBe('c');
   });
   it('the payment waits after the approval and is done when nothing is left to pay', () => {
-    const steps = [step('finance', 'done', { decided_at: '2026-11-05T00:00:00Z', tax_amount: null }), step('tax', 'done', { tax_type: 'pph23', tax_amount: 20 })];
-    const last = (paid: number) => stepsOfRequest(detailOf({ request: { status: 'approved' }, steps, paid_amount: paid })).at(-1)?.state;
+    const steps = [step('finance', 'done', { decided_at: '2026-11-05T00:00:00Z' }), step('tax', 'done')];
+    const tax_choice = { withheld_type: 'pph23', withheld_amount: 20, at: '2026-11-04T00:00:00Z', by_id: 'u-2', by_name: 'Lina' } as const;
+    const last = (paid: number) => stepsOfRequest(detailOf({ request: { status: 'approved' }, steps, tax_choice, paid_amount: paid })).at(-1)?.state;
     expect(last(0)).toBe('waiting');
     expect(last(1089)).toBe('waiting');
     expect(last(1090)).toBe('done');

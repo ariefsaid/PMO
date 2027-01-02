@@ -40,8 +40,8 @@ insert into t values
   ('list row', 'id s, number s?, status s, origin s, handling s, description s?, doc_kind s?, invoice_number s?, supplier_id s?, supplier_name s?, project_id s?, project_name s?, procurement_id s?, requester_id s?, requester_name s?, amount n?, currency s?, sent_at s?, created_at s, wanted_payment_date s?, waiting a, stuck b, payment_state s?'),
   ('purchase', 'id s, code s?, title s, status s, project_id s?, project_name s?, supplier_id s?, supplier_name s?, currency s, payment_channel_id s?, budget_category s?, approved_total n?, billed_total n?'),
   ('context', 'purchase o?, required_documents a, channels a?, fast_track_enabled b, subcontract_capture_required b, default_currency s, paused b'),
-  ('detail', 'request o, steps a, documents a, files a, events a, holders a, match_lines a, similar_bills a, order_comparison o?, paid_amount n, paused b, stuck b, may o'),
-  ('may', 'edit b, send b, cancel b, decide_step_id s?, record_match_lines b, take_over b, link_order b, move_route b, set_first_payment_tax b, set_reference b'),
+  ('detail', 'request o, steps a, documents a, files a, events a, holders a, match_lines a, received_items a, similar_bills a, order_comparison o?, bill_push o?, tax_choice o?, received_value_missing b, paid_amount n, paused b, stuck b, may o'),
+  ('may', 'edit b, send b, cancel b, decide_step_id s?, fast_track_blocked s?, record_match_lines b, take_over b, link_order b, move_route b, set_first_payment_tax b, set_reference b'),
   ('payable', 'source_kind s, source_id s, title s, payee_name s?, procurement_id s?, procurement_code s?, project_id s?, project_name s?, payment_channel_id s?, payment_channel_name s?, invoice_number s?, invoice_date s?, request_id s?, request_number s?, open_amount n, currency s, hold s?'),
   ('export', 'route s, entity s, id s, number s?, date s?, project_name s?, supplier_name s?, procurement_code s?, request_number s?, invoice_number s?, description s?, amount n?, tax_amount n?, withheld_amount n?, currency s?, status s, requester_name s?, recorded_by_name s?, payment_channel_name s?, accounting_reference s?'),
   ('history row', 'n n, case s, reason s?, warning s?'), ('reference row', 'n n, case s, reason s?');
@@ -87,7 +87,7 @@ select is(jsonb_array_length(pg_temp.call('a4', 'payment_requests_list(%L)', jso
 select is(jsonb_array_length(pg_temp.call('a4', 'payment_requests_list(''{"handling": "urgent"}'')') -> 'rows'), 0, 'the list is filtered by handling');
 insert into a select 'detail', pg_temp.call('a5', 'payment_request_detail(%L)', waiting::text) from r;
 select pg_temp.fits(j, pg_temp.t('detail'), 'the detail') from a where k = 'detail';
-select pg_temp.fits(j -> 'request', pg_temp.cols('payment_requests') || ', requester_name s?, project_name s?, supplier_name s?, supplier_has_tax_number b?, payment_channel_name s?, procurement_code s?, procurement_title s?', 'the request of the detail') from a where k = 'detail';
+select pg_temp.fits(j -> 'request', pg_temp.cols('payment_requests') || ', requester_name s?, project_name s?, supplier_name s?, supplier_has_tax_number b?, supplier_tax_number s?, payment_channel_name s?, procurement_code s?, procurement_title s?', 'the request of the detail') from a where k = 'detail';
 select pg_temp.rows_fit(j -> 'steps', pg_temp.cols('payment_request_steps') || ', decided_by_name s?', 'a step of the detail') from a where k = 'detail';
 select pg_temp.rows_fit(j -> 'documents', pg_temp.cols('payment_request_documents') || ', file_ids a', 'a document of the detail') from a where k = 'detail';
 select pg_temp.rows_fit(j -> 'files', pg_temp.cols('payment_request_files') || ', uploaded_by_name s?', 'a file of the detail') from a where k = 'detail';

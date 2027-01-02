@@ -46,9 +46,9 @@ export const MatchLines: React.FC<{ detail: PaymentRequestDetail; stepId: string
     const before = [...(earlier.data?.values() ?? [])].flatMap((match) => match.lines);
     return (ordered.data ?? []).map((item) => {
       const mine = before.filter((line) => line.itemId === item.id);
-      return { id: item.id, name: item.name, ordered: Number(item.quantity), orderRate: Number(item.rate), received: mine.length ? Number(mine[0].received) : null, billedBefore: Math.max(0, ...mine.map((line) => Number(line.billedToDate))) };
+      return { id: item.id, name: item.name, ordered: Number(item.quantity), orderRate: Number(item.rate), received: detail.received_items.find((row) => row.item_id === item.id)?.quantity ?? null, billedBefore: Math.max(0, ...mine.map((line) => Number(line.billedToDate))) };
     });
-  }, [ordered.data, earlier.data]);
+  }, [ordered.data, earlier.data, detail.received_items]);
   const draftOf = (item: OrderedLine): Draft => {
     const line = recorded.find((row) => row.item_id === item.id);
     return drafts[item.id] ?? { quantity: line ? formatMoneyInputValue(line.quantity) : '', rate: formatMoneyInputValue(line?.rate ?? item.orderRate) };

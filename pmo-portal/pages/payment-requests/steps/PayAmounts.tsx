@@ -3,10 +3,10 @@ import { useTranslation } from 'react-i18next';
 import { RecordSection } from '@/src/components/blocks/RecordSection';
 import { useIsNarrow } from '@/src/hooks/useIsNarrow';
 import { useVendorTaxDefault } from '@/src/hooks/useVendorTaxDefault';
-import { formatNumberExact } from '@/src/lib/format';
+import { formatDay, formatNumberExact } from '@/src/lib/format';
 import type { PaymentRequestDetail } from '@/src/lib/paymentRequests/contract';
 import { isPphType, suggestWithheld } from '@/src/lib/vendorWithholding';
-import { decidedTax, exactMoney, requestMoney } from './stepModel';
+import { exactMoney, requestMoney } from './stepModel';
 import { Figures } from './stepParts';
 import { useStepWords } from './stepWords';
 
@@ -15,19 +15,19 @@ const minus = (a: number, b: number) => (Math.round(a * 100) - Math.round(b * 10
 /** What will be paid, beside what was ordered, received and billed. `estimate`: no tax check decides the withheld tax before the payment. */
 export const PayAmounts: React.FC<{ detail: PaymentRequestDetail; estimate?: boolean; /** Adds what was received and is not billed yet. */ unbilled?: boolean }> = ({ detail, estimate = false, unbilled = false }) => {
   const { t } = useTranslation('paymentRequestsSteps');
-  const { taxType } = useStepWords();
+  const { taxType, noName } = useStepWords();
   const narrow = useIsNarrow();
   const { request, order_comparison: order } = detail;
   const saved = useVendorTaxDefault(estimate ? request.supplier_id : null);
   const money = requestMoney(request);
   const show = (value: number, currency = request.currency) => exactMoney(value, currency);
   const less = (value: number) => (value === 0 ? show(0) : `−${show(value)}`);
-  const decided = estimate ? null : decidedTax(detail);
+  const decided = estimate ? null : detail.tax_choice;
   const rate = saved && isPphType(saved.pphType) && saved.pphRate ? { type: saved.pphType, pct: saved.pphRate } : null;
-  const withheld = estimate ? (rate ? suggestWithheld(money.net, rate.pct) : null) : decided?.amount ?? null;
+  const withheld = estimate ? (rate ? suggestWithheld(money.net, rate.pct) : null) : decided?.withheld_amount ?? null;
   const taxRow = estimate
     ? { key: 'tax', label: rate ? t('amounts.estimatedTax', 'Estimated {{type}}, {{rate}}%', { type: taxType[rate.type], rate: formatNumberExact(rate.pct) }) : t('amounts.withheld', 'Withheld tax'), value: withheld === null ? t('amounts.notKnown', 'Not known yet') : less(withheld) }
-    : decided ? { key: 'tax', label: decided.type ? t('amounts.taxOfType', '{{type}} withheld', { type: taxType[decided.type] }) : t('amounts.withheld', 'Withheld tax'), value: less(decided.amount) } : null;
+    : decided ? { key: 'tax', label: decided.withheld_type ? t('amounts.taxOfType', '{{type}} withheld', { type: taxType[decided.withheld_type] }) : t('amounts.withheld', 'Withheld tax'), value: less(decided.withheld_amount ?? 0) } : null;
   const paidAmount = show(minus(money.total, withheld ?? 0));
   // On a phone the estimate starts with the invoice total, and the page shows no total above it.
   const left = estimate && narrow ? [
@@ -56,6 +56,7 @@ export const PayAmounts: React.FC<{ detail: PaymentRequestDetail; estimate?: boo
           <Figures rows={left} />
           {right && <Figures rows={right} />}
         </div>
+        {decided && <p className="text-control text-muted-foreground">{t('amounts.chosenBy', 'Withheld tax chosen by {{name}}, {{date}}', { name: decided.by_name ?? noName, date: formatDay(decided.at) })}</p>}
         {note && <p className="text-control text-muted-foreground">{note}</p>}
       </div>
     </RecordSection>

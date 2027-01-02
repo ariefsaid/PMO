@@ -221,8 +221,14 @@ export interface PaymentRequestContext {
 
 export interface SimilarBill { kind: 'request' | 'bill'; id: string; procurement_id: string | null; number: string | null; supplier_name: string | null; invoice_number: string | null; invoice_date: string | null; amount: number | null; currency: string | null }
 export interface OrderComparison { approved_total: number | null; billed_total: number; received_value: number; this_request: number; currency: string }
+/** `message` is for a reader of the commands to that system. The totals are after the withheld tax, and null without the price right. */
+export interface BillPush { state: 'waiting' | 'not_created' | 'amount_differs'; message: string | null; request_total: number | null; bill_total: number | null }
+export interface TaxChoice { withheld_type: WithheldTaxType | null; withheld_amount: number | null; at: string; by_id: string | null; by_name: string | null }
+/** Why a person who holds the fast track step cannot approve now. */
+export const FAST_TRACK_BLOCKS = ['paused', 'own_request', 'not_eligible', 'erp_owned', 'purchase_closed', 'needs_purchase_approver'] as const;
+export type FastTrackBlock = (typeof FAST_TRACK_BLOCKS)[number];
 export interface PaymentRequestDetail {
-  request: PaymentRequestRow & { requester_name: string | null; project_name: string | null; supplier_name: string | null; supplier_has_tax_number: boolean | null; payment_channel_name: string | null; procurement_code: string | null; procurement_title: string | null };
+  request: PaymentRequestRow & { requester_name: string | null; project_name: string | null; supplier_name: string | null; supplier_has_tax_number: boolean | null; /** Null when the caller may not read it, or when none is recorded. */ supplier_tax_number: string | null; payment_channel_name: string | null; procurement_code: string | null; procurement_title: string | null };
   steps: (PaymentRequestStepRow & { decided_by_name: string | null })[];
   /** `file_ids` are the live links only. */
   documents: (PaymentRequestDocumentRow & { file_ids: string[] })[];
@@ -232,10 +238,18 @@ export interface PaymentRequestDetail {
   /** The people who hold an open step. */
   holders: WaitingStepOfRequest[];
   match_lines: PaymentRequestMatchLineRow[];
+  /** What was received of each item of the purchase, 0 included. For the person who enters the match lines. Empty for everyone else. */
+  received_items: { item_id: string; quantity: number }[];
   /** For a person who holds a check. Empty for everyone else. */
   similar_bills: SimilarBill[];
   /** Null when the caller may not see prices, or when the request has no order. */
   order_comparison: OrderComparison | null;
+  /** The bill of an approved request in a connected system. Null while none is expected. */
+  bill_push: BillPush | null;
+  /** Who chose the withheld tax and when: the tax check, or the payer of a fast track bill. Null while it is not chosen. */
+  tax_choice: TaxChoice | null;
+  /** The project approval waits, the rule that skips it is on, and the order has no received value. */
+  received_value_missing: boolean;
   paid_amount: number; paused: boolean; stuck: boolean;
   /** What the caller may do now. The server decides again at the write. */
   may: PaymentRequestMay;
@@ -244,6 +258,8 @@ export interface PaymentRequestMay {
   edit: boolean; send: boolean; cancel: boolean;
   /** The open step that the caller holds, or null. */
   decide_step_id: string | null;
+  /** Null when nothing is in the way, and for a person who does not hold the fast track step. */
+  fast_track_blocked: FastTrackBlock | null;
   record_match_lines: boolean; take_over: boolean; link_order: boolean; move_route: boolean; set_first_payment_tax: boolean; set_reference: boolean;
 }
 

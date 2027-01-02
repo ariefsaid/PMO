@@ -64,8 +64,15 @@ describe('TaxCheck', () => {
     expect(amount()).toHaveValue('20');
     expect(screen.getByText('Paid to supplier').nextSibling).toHaveTextContent('1,090');
   });
+  it('shows the tax number of the supplier, and only that there is one when the reader may not see it', () => {
+    const { unmount } = show({ supplier_tax_number: '01.234.567.8-901.000' });
+    expect(screen.getByText('Supplier tax number').nextSibling).toHaveTextContent('01.234.567.8-901.000');
+    unmount();
+    show({ supplier_tax_number: null });
+    expect(screen.getByText('Supplier tax number').nextSibling).toHaveTextContent('On record');
+  });
   it('a supplier without a tax number needs a comment', async () => {
-    show({ supplier_has_tax_number: false });
+    show({ supplier_has_tax_number: false, supplier_tax_number: null });
     expect(screen.getByText('None on record')).toBeInTheDocument();
     await userEvent.click(screen.getByRole('radio', { name: 'None' }));
     expect(approve()).toHaveAccessibleDescription('Write a comment: this supplier has no tax number');

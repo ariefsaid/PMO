@@ -31,7 +31,8 @@
     "estimateNote": "The tax is computed from the supplier rate. Finance confirms it at the payment.",
     "unknownNote": "This supplier has no rate. Finance chooses the tax at the payment.",
     "beforeTaxNote": "The order and the receipts are counted before tax.",
-    "title": "What will be paid"
+    "title": "What will be paid",
+    "chosenBy": "Withheld tax chosen by {{name}}, {{date}}"
   },
   "tax": {
     "none": "None",
@@ -68,7 +69,16 @@
     "reason": "Reason of {{name}}: “{{reason}}”",
     "ownTitle": "You sent this request",
     "own": "An Executive or another Finance approver checks it.",
-    "otherTitle": "{{names}} checks this request"
+    "otherTitle": "{{names}} checks this request",
+    "blockedTitle": "You cannot approve this request now",
+    "blocked": {
+      "paused": "Payment requests are paused in this organisation.",
+      "own_request": "You sent this request. Another person checks it.",
+      "not_eligible": "Your role or the step settings changed. An Executive or a Finance approver checks it.",
+      "erp_owned": "The ERP owns purchases, so the fast track cannot create the invoice. Return the request or use the normal steps.",
+      "purchase_closed": "Its purchase was rejected or cancelled.",
+      "needs_purchase_approver": "Its purchase is not approved yet, and you are not an approver of that purchase. An approver of the purchase checks this request."
+    }
   },
   "settings": {
     "title": "Steps and people",
@@ -105,7 +115,14 @@
     "stuckTitle": "This request waits for another approver",
     "stuck": "The only approver is the person who sent it. An Admin must name another person.",
     "openSettings": "Open step settings",
-    "secondPerson": "You finished both checks. One request needs the decisions of two people."
+    "secondPerson": "You finished both checks. One request needs the decisions of two people.",
+    "notCreatedTitle": "The ERP did not create the invoice",
+    "erpMessage": "“{{message}}”",
+    "notCreated": "The Finance approver or an Admin sends it again.",
+    "amountDiffersTitle": "The invoice in the ERP has another amount",
+    "amountDiffers": "Request: {{request}}. ERP: {{bill}}. Both after withheld tax.",
+    "taxChosen": "{{type}} withheld: {{amount}}",
+    "noTax": "No tax withheld"
   },
   "refusal": {
     "secondPersonTitle": "Another person must give the {{step}}",
@@ -165,7 +182,9 @@
     "noHolder": "No other approver",
     "waitsFor": "Waiting for {{names}} since {{date}}",
     "notStarted": "Not started",
-    "label": "Steps of this request"
+    "label": "Steps of this request",
+    "notCreated": "Invoice not created in the ERP",
+    "amountDiffers": "The amount in the ERP differs"
   },
   "similar": {
     "title": "Similar invoice without a number",

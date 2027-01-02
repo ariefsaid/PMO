@@ -37,6 +37,14 @@ describe('StepStrip', () => {
     render(<StepStrip detail={detailOf({ request: { status: 'approved', bill_state: 'to_push' }, steps })} />);
     expect(cells().at(-1)).toBe('PaymentWaiting for the invoice from the ERP');
   });
+  it('the payment says when the connected system did not make the bill, or made it with another amount', () => {
+    const at = (state: 'not_created' | 'amount_differs') => detailOf({ request: { status: 'approved', bill_state: 'to_push' }, bill_push: { state, message: null, request_total: null, bill_total: null }, steps: [step('finance', 'done')] });
+    const { unmount } = render(<StepStrip detail={at('not_created')} />);
+    expect(cells().at(-1)).toBe('PaymentInvoice not created in the ERP');
+    unmount();
+    render(<StepStrip detail={at('amount_differs')} />);
+    expect(cells().at(-1)).toBe('PaymentThe amount in the ERP differs');
+  });
   it('a cancelled request names who closed its open steps, and the system when the purchase was cancelled', () => {
     const closed = (data: Record<string, unknown>) => detailOf({ request: { status: 'cancelled' }, steps: [step('documents', 'cancelled')],
       events: [{ id: 'e', org_id: 'o', request_id: 'r1', kind: 'cancelled', actor_id: 'u-req', actor_name: 'Rina', at: '2026-11-04T02:00:00Z', comment: null, data } as never] });

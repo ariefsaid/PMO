@@ -1,7 +1,7 @@
 /** What the checker sees before the invoice exists. The database decides the match again when it makes the invoice (`bill_match_evaluate`). */
 export interface OrderedLine {
   id: string; name: string; ordered: number; orderRate: number;
-  /** Null when no read of the purchase gives it. */
+  /** Null for an item that the request was not read with. */
   received: number | null;
   billedBefore: number;
 }

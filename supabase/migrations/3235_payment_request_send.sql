@@ -95,11 +95,16 @@ create function public.payment_list_open_amounts(p_org uuid, p_purchases uuid[])
 $$;
 revoke all on function public.payment_list_open_amounts(uuid, uuid[]) from public, anon, authenticated, service_role;
 
--- Whether the record of the supplier has a tax number: the one that the company page keeps, or the one that a connected system sent.
+-- The tax number of a supplier: the one that the company page keeps, or else the one that a connected system sent. Null without one.
+create function public.payment_request_supplier_tax_number(p_company_id uuid) returns text
+  language sql stable set search_path = public, pg_temp as $$
+  select coalesce((select nullif(btrim(t.tax_number), '') from public.company_tax_numbers t where t.company_id = p_company_id),
+                  (select nullif(btrim(c.erp_tax_id), '') from public.companies c where c.id = p_company_id))
+$$;
+revoke all on function public.payment_request_supplier_tax_number(uuid) from public, anon, authenticated, service_role;
 create function public.payment_request_supplier_has_tax_number(p_company_id uuid) returns boolean
   language sql stable set search_path = public, pg_temp as $$
-  select exists (select 1 from public.company_tax_numbers t where t.company_id = p_company_id)
-      or exists (select 1 from public.companies c where c.id = p_company_id and nullif(btrim(c.erp_tax_id), '') is not null)
+  select public.payment_request_supplier_tax_number(p_company_id) is not null
 $$;
 revoke all on function public.payment_request_supplier_has_tax_number(uuid) from public, anon, authenticated, service_role;
 
@@ -584,8 +589,9 @@ end $$;
 -- The keys of PaymentRequestDetail that belong to the second story: nobody decides a step yet.
 create function public.payment_request_detail_checks(p_request_id uuid, p_paused boolean) returns jsonb
   language sql stable set search_path = public, pg_temp as $$
-  select jsonb_build_object('match_lines', '[]'::jsonb, 'similar_bills', '[]'::jsonb, 'order_comparison', null,
-    'may', jsonb_build_object('decide_step_id', null, 'record_match_lines', false, 'take_over', false, 'link_order', false, 'move_route', false, 'set_first_payment_tax', false))
+  select jsonb_build_object('match_lines', '[]'::jsonb, 'received_items', '[]'::jsonb, 'similar_bills', '[]'::jsonb, 'order_comparison', null,
+    'bill_push', null, 'tax_choice', null, 'received_value_missing', false,
+    'may', jsonb_build_object('decide_step_id', null, 'fast_track_blocked', null, 'record_match_lines', false, 'take_over', false, 'link_order', false, 'move_route', false, 'set_first_payment_tax', false))
 $$;
 revoke all on function public.payment_request_detail_checks(uuid, boolean) from public, anon, authenticated, service_role;
 
@@ -614,6 +620,9 @@ begin
       'project_name', (select p.name from public.projects p where p.id = r.project_id),
       'supplier_name', coalesce((select c.name from public.companies c where c.id = r.supplier_id), r.new_supplier_name, r.imported_supplier_name),
       'supplier_has_tax_number', case when r.supplier_id is not null then public.payment_request_supplier_has_tax_number(r.supplier_id) end,
+      -- The number follows the read rule of company_tax_numbers (2788). Everyone else learns only that there is one.
+      'supplier_tax_number', case when public.auth_role() in ('Admin', 'Executive', 'Project Manager', 'Finance') and public.org_feature_enabled(r.org_id, 'crm')   -- mut:detail_tax_number
+                                  then public.payment_request_supplier_tax_number(r.supplier_id) end,
       'payment_channel_name', (select c.name from public.org_payment_channels c where c.id = r.payment_channel_id),
       'procurement_code', (select m.code from public.procurements_masked m where m.id = r.procurement_id),                              -- mut:detail_purchase
       'procurement_title', (select m.title from public.procurements_masked m where m.id = r.procurement_id)),
@@ -630,7 +639,8 @@ begin
                                select jsonb_object_agg(k, null) from unnest(array['amount', 'tax_amount', 'withheld_amount', 'lines']) k where e.data ? k), '{}'::jsonb)) end order by e.at, e.id)   -- mut:detail_event_prices
                           from public.payment_request_events e where e.request_id = r.id), '[]'::jsonb),
     'holders', coalesce(w.waiting, '[]'::jsonb),
-    'match_lines', v_checks -> 'match_lines', 'similar_bills', v_checks -> 'similar_bills', 'order_comparison', v_checks -> 'order_comparison',
+    'match_lines', v_checks -> 'match_lines', 'received_items', v_checks -> 'received_items', 'similar_bills', v_checks -> 'similar_bills', 'order_comparison', v_checks -> 'order_comparison',
+    'bill_push', v_checks -> 'bill_push', 'tax_choice', v_checks -> 'tax_choice', 'received_value_missing', v_checks -> 'received_value_missing',
     'paid_amount', v_paid, 'paused', v_paused, 'stuck', r.status = 'waiting' and coalesce(w.stuck, false),
     'may', (v_checks -> 'may') || jsonb_build_object(
       'edit', r.requester_id is not distinct from v_uid and r.status in ('draft', 'returned') and not v_paused,

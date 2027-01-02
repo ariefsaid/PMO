@@ -16,7 +16,7 @@ import { detailOf, step } from './testDetail';
 import { draw } from './testWrap';
 import type { PaymentRequestDetail } from '@/src/lib/paymentRequests/contract';
 
-const checking = (over: Parameters<typeof detailOf>[0] = {}): PaymentRequestDetail => detailOf({ steps: [step('documents', 'waiting')], ...over, may: { decide_step_id: 's-documents', record_match_lines: true, ...over.may } });
+const checking = (over: Parameters<typeof detailOf>[0] = {}): PaymentRequestDetail => detailOf({ steps: [step('documents', 'waiting')], received_items: [{ item_id: 'i1', quantity: 12 }, { item_id: 'i2', quantity: 0 }], ...over, may: { decide_step_id: 's-documents', record_match_lines: true, ...over.may } });
 const both = (detail: PaymentRequestDetail) => draw(<><StepActions detail={detail} /><DocumentCheck detail={detail} /></>);
 
 describe('DocumentCheck', () => {
@@ -24,7 +24,7 @@ describe('DocumentCheck', () => {
     vi.clearAllMocks();
     h.items.mockResolvedValue([{ id: 'i1', name: 'Crane hour', quantity: '40', rate: '100' }, { id: 'i2', name: 'Diesel', quantity: '10', rate: '5' }]);
     h.settings.mockResolvedValue({ enabled: true, quantityTolerancePct: '0', amountTolerancePct: '1' });
-    h.matches.mockResolvedValue(new Map([['b1', { lines: [{ itemId: 'i1', received: '12', billedToDate: '2' }] }]]));
+    h.matches.mockResolvedValue(new Map([['b1', { lines: [{ itemId: 'i1', received: '5', billedToDate: '2' }] }]]));
     h.record.mockResolvedValue(undefined); h.decide.mockResolvedValue({});
   });
 
@@ -43,6 +43,7 @@ describe('DocumentCheck', () => {
     const row = within(await screen.findByTestId('request-match-line-i1'));
     expect(row.getByText('Ordered 40 · billed 2')).toBeInTheDocument();
     expect(row.getByText('12')).toBeInTheDocument();
+    expect(within(screen.getByTestId('request-match-line-i2')).getByText('0')).toBeInTheDocument();
     await userEvent.type(row.getByLabelText('Billed, Crane hour'), '10');
     expect(row.getByText('Match')).toBeInTheDocument();
     await userEvent.type(row.getByLabelText('Billed, Crane hour'), '0');
