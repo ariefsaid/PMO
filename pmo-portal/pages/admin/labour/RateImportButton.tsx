@@ -34,7 +34,11 @@ export function RateImportButton() {
   const [open, setOpen] = useState(false);
   return (
     <CanWrite action="manage" entity="labourCost">
-      <Button variant="outline" onClick={() => setOpen(true)}><Icon name="upload" />{t('labourCost:import.button', 'Import rates')}</Button>
+      <Button variant="outline" onClick={() => setOpen(true)}>
+        <Icon name="upload" />
+        {/* On a phone the icon leaves the page title its room; the name stays for a screen reader. */}
+        <span className="max-sm:sr-only">{t('labourCost:import.button', 'Import rates')}</span>
+      </Button>
       {open && <RateImport onClose={() => setOpen(false)} />}
     </CanWrite>
   );
