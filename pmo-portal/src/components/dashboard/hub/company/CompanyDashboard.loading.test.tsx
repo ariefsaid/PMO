@@ -24,7 +24,8 @@ const dash = {
   projects_by_status: [{ status: 'Ongoing Project', count: 2 }], procurements_by_status: [], top_projects: [],
   attention_projects: [{ id: 'p1', name: 'River project', short_name: null, client_name: null, contract_value: 100, currency: 'USD', budget: 1_000, spent: 500, actual_complete: true, actual_currency: 'USD', budget_currency: 'USD', status: 'Ongoing Project', attention_signals: 0, overdue_items: 0, overdue_tasks: 0, overdue_milestones: 0, overdue_invoices: 0, waiting_approvals: 0, over_budget: false, budget_used_ratio: 0.5 }],
 };
-const month = `${new Date().getFullYear()}-01`;
+// January of the year of the mocked organisation day (2026-10-27): it sits inside the year to date.
+const month = '2026-01';
 const pack = { from: `${month}-01`, to: `${month}-01`, timezone: 'UTC', undatedInvoiceCount: 0, months: [`${month}-01`], rows: [], totals: [{ currency: 'USD', months: [{ month: `${month}-01`, invoiced: 120_000_000 }] }] };
 const invoice = { id: 'i1', customer_name: 'Client One', si_number: 'INV-1', status: 'Unpaid', currency: 'USD', invoice_date: '2026-01-01', erp_due_date: '2026-01-31', received_date: null, erp_outstanding_amount: 40_000, erp_payment_terms_days: 30 };
 
