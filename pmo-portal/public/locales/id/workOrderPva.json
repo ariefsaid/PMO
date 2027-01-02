@@ -111,7 +111,8 @@
     "otherRevenue": "Pekerjaan tertagih lainnya",
     "hoursOnly": "Jam kru, biaya ada di total tenaga kerja",
     "stocked": "Dibeli ke stok, dihitung saat dikeluarkan",
-    "transfer": "Dipindah ke lokasi, masih tersedia"
+    "transfer": "Dipindah ke lokasi, masih tersedia",
+    "beforeStart": "Tidak dihitung dalam biaya proyek"
   },
   "restricted": "Dibatasi",
   "restrictedNote": "Biaya dan margin $t(common:terms.clientWorkOrder) dibatasi untuk peran Anda.",
@@ -158,7 +159,9 @@
     "cost": "Biaya",
     "unknownClass": "Kelas lain",
     "allClasses": "Kru dan jumlah orang, semua kelas",
-    "note": "Bagian dari biaya langsung di atas, dari jam yang disetujui dengan tarif biaya tiap orang."
+    "note": "Bagian dari biaya langsung di atas, dari jam yang disetujui dengan tarif biaya tiap orang.",
+    "noteWithEarlier": "Biaya tenaga kerja per kelas, dari jam yang disetujui dengan tarif biaya tiap orang. Angka ini memuat tenaga kerja sebelum tanggal mulai, yang tidak masuk biaya langsung.",
+    "allLabourClasses": "Tenaga kerja, semua kelas"
   },
   "performance": {
     "cpiShort": "indeks biaya",
@@ -379,5 +382,18 @@
     "category": "Per kategori",
     "discipline": "Per disiplin",
     "noDisciplines": "Belum ada biaya atau rencana per disiplin."
+  },
+  "earlierLabour": {
+    "title": "Tenaga kerja sebelum {{date}}",
+    "titleNoDate": "Tenaga kerja sebelum tanggal mulai",
+    "unknown": "Belum diketahui",
+    "note_one": "{{hours}} jam. Tidak dihitung dalam biaya proyek.",
+    "note_other": "{{hours}} jam. Tidak dihitung dalam biaya proyek.",
+    "noteUnpriced_one": "{{hours}} jam, {{unpriced}} jam tanpa tarif. Tidak dihitung dalam biaya proyek.",
+    "noteUnpriced_other": "{{hours}} jam, {{unpriced}} jam tanpa tarif. Tidak dihitung dalam biaya proyek."
+  },
+  "labourIncluded": {
+    "amount": "Biaya proyek memuat tenaga kerja {{amount}}, jam dikali tarif.",
+    "words": "Biaya memuat tenaga kerja, jam dikali tarif."
   }
 }

@@ -33,7 +33,7 @@ describe('Administration shell chunk split (#3243)', () => {
   });
 
   it('maps every section to its own dynamic panel loader', () => {
-    const mapped = [...registry().matchAll(/(?:^|\s)['"]?([a-z-]+)['"]?: lazyWithPreload\(\(\) => import\('\.\/[^']+'\)\)/gm)].map((match) => match[1]);
+    const mapped = [...registry().matchAll(/(?:^|\s)['"]?([a-z-]+)['"]?: lazyWithPreload\(\(\) => import\('\.\/[^']+'\)(?:\.then\(\(m\) => \(\{ default: m\.\w+ \}\)\))?\)/gm)].map((match) => match[1]);
     expect(new Set(mapped), 'every section has exactly one loader').toEqual(new Set(SECTIONS));
   });
 

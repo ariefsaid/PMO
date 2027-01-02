@@ -56,6 +56,7 @@ export const NOTIFICATION_TITLES: Record<string, string> = {
   'Your material request was refused': 'mrqRefused',
   'Your equipment plan was sent back': 'eqpReturned',
   'Your equipment plan was approved': 'eqpApproved',
+  'Labour is no longer counted in project cost': 'labourCountAutoOff',
 };
 
 /** The two expense-style nouns the producers use (kind-dependent), in the form each title carries. */

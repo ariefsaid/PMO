@@ -1,12 +1,12 @@
 /** repositories/labourCost.ts (#2670) — the seam over labour cost setup (ADR-0017). Errors keep their Postgres code via `wrap`. */
 import {
-  applyLabourInterval, type LabourIntervalChange, applyLabourChangeIfCurrent, type LabourChange, addLabourClass, archiveLabourClassAssignment, archiveLabourRate, endLabourClassAssignment, endLabourRate, getLabourCostEnabled,
+  applyLabourInterval, type LabourIntervalChange, applyLabourChangeIfCurrent, type LabourChange, addLabourClass, archiveLabourClassAssignment, archiveLabourRate, endLabourClassAssignment, endLabourRate, getLabourCostEnabled, getLabourPersonRates, getLabourRatePeople,
   listLabourClassAssignments, listLabourClasses, listLabourRates, listPeopleWithoutLogin, renameLabourClass, saveLabourClassAssignment,
-  saveLabourRate, setLabourClassArchived, setLabourCostEnabled, type LabourClassAssignmentInput, type LabourRateInput,
+  saveLabourPersonRate, saveLabourRate, setLabourClassArchived, setLabourCostEnabled, type LabourClassAssignmentInput, type LabourPersonKey, type LabourRateInput,
 } from '@/src/lib/db/labourCost';
 import { wrap } from './repositoryErrors';
 
-export type { LabourChange, LabourClassAssignmentInput, LabourRateInput };
+export type { LabourChange, LabourClassAssignmentInput, LabourPersonKey, LabourRateInput };
 
 export const labourCostRepository = {
   enabled: () => wrap(getLabourCostEnabled),
@@ -21,6 +21,9 @@ export const labourCostRepository = {
   saveRate: (input: LabourRateInput) => wrap(() => saveLabourRate(input)),
   endRate: (id: string, endDate: string) => wrap(() => endLabourRate(id, endDate)),
   archiveRate: (id: string) => wrap(() => archiveLabourRate(id)),
+  people: () => wrap(getLabourRatePeople),
+  personRates: (key: LabourPersonKey) => wrap(() => getLabourPersonRates(key)),
+  savePersonRate: (input: LabourRateInput, version: string, rateId?: string) => wrap(() => saveLabourPersonRate(input, version, rateId)),
   assignments: () => wrap(listLabourClassAssignments),
   peopleWithoutLogin: () => wrap(listPeopleWithoutLogin),
   saveAssignment: (input: LabourClassAssignmentInput) => wrap(() => saveLabourClassAssignment(input)),

@@ -18,6 +18,7 @@ import { formatExactMoney, formatDay } from '@/src/lib/format';
 import { getNumberLocale } from '@/src/lib/locale/activeLocale';
 import { budgetCategoryLabel } from '@/src/lib/i18n/budgetCategoryLabel';
 import FxEquivalent from '@/src/components/fx/FxEquivalent';
+import { LabourIncludedNote } from './LabourInCost';
 import { ProjectEquipmentPanel } from './ProjectEquipmentPanel';
 import { FIGURE_LINE_CLASS } from '@/src/components/blocks/figures';
 
@@ -263,6 +264,7 @@ export function ProjectFinancesSection({ project }: { project: ProjectWithRefs }
                 : t('uxs01.partialCoverage', 'Partial coverage · {{mapped}} of {{total}} categories recorded', { mapped: mappedCategories, total: actuals.categories.length })
               : t('uxs01.coverageUnavailable', 'Spending coverage unavailable')}
           </p>}
+        <LabourIncludedNote labour={actuals.labour} currency={project.currency} />
         <OtherCurrencyCommitments positions={commitments.otherCurrencies} />
         {split && (
           <p className="text-sm text-muted-foreground" data-testid="spending-attributed-note">

@@ -31,6 +31,7 @@ const ENTITY_LIST_ROUTE: Record<string, string> = {
   imprest_replenishment: '/imprest',
   expiry_document: '/equipment/expiring',
   equipment_plan: '/equipment-plans',
+  labour_cost_settings: '/administration/labour-cost?tab=settings',
 };
 
 interface NotificationEntity {

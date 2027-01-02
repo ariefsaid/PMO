@@ -218,6 +218,7 @@ vi.mock('./admin/BudgetAccountMap', () => ({ default: () => {
 // #775 phase B — proven by its own test (AC-EXP-130); kept off the network here like its BudgetAccountMap sibling.
 vi.mock('./admin/ExpenseAccountMap', () => ({ default: () => <div id="expense-account-map" tabIndex={-1} /> }));
 vi.mock('./admin/CostAttribution', () => ({ default: () => <div id="cost-attribution" tabIndex={-1}>Cost attribution panel</div> }));
+vi.mock('./admin/labour/LabourCost', () => ({ default: () => <h1>Labour cost panel</h1> }));
 vi.mock('@/src/components/admin/AgentCostMetrics', () => ({
   AgentCostMetrics: () => <div>Agent cost metrics</div>,
 }));
@@ -375,6 +376,7 @@ describe('Administration route-backed shell', () => {
       '/administration/people',
       '/administration/document-types',
       '/administration/exchange-rates',
+      '/administration/labour-cost',
       '/administration/cost-attribution',
     ]);
     await userEvent.click(within(nav).getByRole('link', { name: 'Cost attribution' }));
@@ -642,7 +644,7 @@ describe('AC-ADMIA-005 / Task 8 — administration shell navigation semantics', 
     expect(links.map((l) => l.getAttribute('href'))).toEqual([
       '/administration/users', '/administration/people', '/administration/document-types', '/administration/leave-phone', '/administration/site-clearance', '/crews?view=tools',
       '/administration/accounting', '/administration/accounting#accounting-approvals', '/administration/accounting#accounting-posting',
-      '/administration/setup-workflows', '/finance/billing-plan', '/finance/billing-board', '/administration/exchange-rates', '/administration/cost-attribution',
+      '/administration/setup-workflows', '/finance/billing-plan', '/finance/billing-board', '/administration/exchange-rates', '/administration/labour-cost', '/administration/cost-attribution',
       '/administration/purchase-types', '/administration/material-requests', '/administration/stock-receiving', '/administration/accounting#accounting-orders',
       '/administration/stock-transfers',
       '/administration/projects', '/administration/projects#projects-numbering', '/administration/projects#projects-site',
@@ -758,6 +760,7 @@ const SECTION_BEHAVIOUR: Array<{ id: string; nav: Role[]; gate: Role[] }> = [
   { id: 'exchange-rates', nav: ['Admin', 'Finance'], gate: ['Admin', 'Finance'] },
   { id: 'terminology', nav: ['Admin', 'Executive'], gate: ['Admin', 'Executive'] },
   { id: 'document-categories', nav: ['Admin'], gate: ['Admin'] },
+  { id: 'labour-cost', nav: ['Admin', 'Executive', 'Finance'], gate: ['Admin', 'Executive', 'Finance'] },
   { id: 'cost-attribution', nav: ['Admin', 'Executive', 'Finance'], gate: ['Admin', 'Executive', 'Finance'] },
   { id: 'scheduled-reports', nav: ['Admin'], gate: ['Admin'] },
   { id: 'usage', nav: [], gate: [] },

@@ -110,5 +110,9 @@ describe('work order money reads', () => {
     expect(sources.map((source) => result[source]?.[source]?.amount)).toEqual(amounts);
     expect(sources.reduce((total, source) => total + (result[source]?.[source]?.amount ?? 0), 0)).toBe(1001000);
   });
-
+  it('marks labour before the start date, so no total of the list holds it', async () => {
+    fetchRpc.mockResolvedValue({ data: [{ source: 'timesheet_entry', record_id: 'ts1', amount: '40.00', currency: 'IDR', before_start: true }, { source: 'timesheet_entry', record_id: 'ts2', amount: '60.00', currency: 'IDR', before_start: false }], error: null });
+    const result = await listWorkOrderCostMoney([line('timesheet_entry', 'ts1'), line('timesheet_entry', 'ts2')]);
+    expect(result.timesheet_entry).toEqual({ ts1: { amount: 40, currency: 'IDR', beforeStart: true }, ts2: { amount: 60, currency: 'IDR' } });
+  });
 });
