@@ -168,6 +168,9 @@ export type Entity =
   | 'orgPerformanceIndices'
   | 'sharedCostSplit'
   | 'labourCost'
+  | 'personHomeProject'
+  | 'machineHomeProject'
+  | 'machineMonthlyCost'
   | 'vendorTaxDefault'
   | 'supplyRisk'
   | 'orgProjectNumbering'
@@ -1563,6 +1566,12 @@ const POLICY: Partial<Record<Entity, Partial<Record<Action, Predicate>>>> = {
   sharedCostSplit: { manage: allow(['Admin', 'Executive', 'Finance']) },
   // #2670: labour cost rates, classes and the switch. Mirrors save_labour_cost_*/RLS of 1250 (Admin, Finance write; Executive also reads). UX ONLY.
   labourCost: { view: allow(['Admin', 'Finance', 'Executive']), manage: allow(['Admin', 'Finance']) },
+  // Daily profit charges a day without a field record to the home project. The record and the left-out list ask the same entry. UX ONLY: the
+  // save functions decide. View-as is view-only.
+  personHomeProject: { set: (role, ctx) => ctx.record?.viewOnly !== true && (has(['Admin', 'Finance'], role) || holds(ctx, 'hr_officer')) },
+  machineHomeProject: { set: (role, ctx) => ctx.record?.viewOnly !== true && equipmentManagerRights(role, ctx) },
+  // The monthly cost of a machine: who runs the machines, the Equipment Officer job role and Finance.
+  machineMonthlyCost: { set: (role, ctx) => ctx.record?.viewOnly !== true && (role === 'Finance' || equipmentManagerRights(role, ctx) || holds(ctx, 'equipment_officer')) },
   /**
    * #2576 work-order sections. UX ONLY — work_order_sections RLS + guard_work_order_section (1095) and
    * set_work_order_plan (1096) are the authority (ADR-0016).

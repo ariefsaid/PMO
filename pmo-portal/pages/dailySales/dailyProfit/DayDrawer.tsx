@@ -1,10 +1,10 @@
 import React, { useState } from 'react';
 import type { TFunction } from 'i18next';
-import { Link } from 'react-router';
 import { Button } from '@/src/components/blocks/ActionButton';
 import { Icon } from '@/src/components/blocks/Icon';
 import { ListState } from '@/src/components/blocks/ListState';
 import { StatusNotice } from '@/src/components/blocks/StatusNotice';
+import { TextLink } from '@/src/components/blocks/TextLink';
 import { cn } from '@/src/components/shadcn/cn';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/src/components/shadcn/table';
 import { Drawer, DrawerTotals, type DrawerTotalRow } from '@/src/components/templates/Drawer';
@@ -15,7 +15,6 @@ import { formatDecisionDateTime, formatTableMoney } from '@/src/lib/format';
 import { dayLabel } from '../dailySalesSummary';
 import { profitKind } from './dailyProfitAddress';
 import { DayBadge, LossBadge, dayOffNote, groupName, money, peopleAndMachines, percent } from './dailyProfitWords';
-import { LINK } from './ProfitSummaryPanel';
 
 /** Records a group shows before "Show more". */
 const FIRST_RECORDS = 5;
@@ -85,7 +84,7 @@ function GroupRows({ t, group, cell, records, cost, largest, pay, currency, wide
       )}
       {shown.map((record, index) => <RecordRow key={`${record.kind}-${record.recordId ?? ''}-${index}`} t={t} record={record} currency={currency} wide={wide} />)}
       {list.length > FIRST_RECORDS && (
-        <TableRow className="hover:bg-transparent"><TableCell colSpan={wide ? 4 : 2} className="ps-8"><button type="button" aria-expanded={all} className={cn(LINK, 'min-h-6')} onClick={() => setAll((v) => !v)}>{all ? t('day.less') : t('day.more', { count: list.length - FIRST_RECORDS })}</button></TableCell></TableRow>
+        <TableRow className="hover:bg-transparent"><TableCell colSpan={wide ? 4 : 2} className="ps-8"><TextLink aria-expanded={all} className="min-h-6 text-left" onClick={() => setAll((v) => !v)}>{all ? t('day.less') : t('day.more', { count: list.length - FIRST_RECORDS })}</TextLink></TableCell></TableRow>
       )}
     </>
   );
@@ -217,9 +216,9 @@ export const DayDrawer: React.FC<{ t: TFunction; projectId: string; projectName:
   const reports = answer?.reports ?? [];
   const retry = () => void read.refetch();
   const reportLink = reports.length === 0 ? null : (
-    <Link className={LINK} to={reports.length === 1 ? `/site-reports/${reports[0].id}` : `/daily-sales?project=${encodeURIComponent(projectId)}&from=${date}&to=${date}`}>
+    <TextLink className="text-left" to={reports.length === 1 ? `/site-reports/${reports[0].id}` : `/daily-sales?project=${encodeURIComponent(projectId)}&from=${date}&to=${date}`}>
       {reports.length === 1 ? t('day.openReport') : t('day.openReports', { count: reports.length })}
-    </Link>
+    </TextLink>
   );
   return (
     <Drawer
