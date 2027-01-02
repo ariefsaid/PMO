@@ -52,7 +52,7 @@ The home list (`my_home_needs`) takes 0.5 to 1 s alone and holds one of three AP
 
 The speed of this cloud machine changes by up to 45% within minutes, also for the earlier version. So the earlier and the final version ran by turns on two copies of the same data. The quiet round has the middle value of seven calls. The two busy rounds have sixteen calls each. The values are milliseconds.
 
-The quiet round ran before two last changes, of which one costs about 6 ms and the other saves about 10 ms. The busy rounds have the final version.
+The quiet round ran before two last changes. The first one, in the supplier balances, costs about 6 ms. The second one groups the lists of holders, and its saving was not measured apart. The busy rounds have the final version.
 
 ### Home list
 
