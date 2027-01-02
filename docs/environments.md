@@ -733,9 +733,17 @@ per-deployed-project sign-off is the control.
 
 ## Prod migration state
 
-⛔ **Do not read a number here as current** — `docs/backlog.md` § *Deployment state* holds the four
-commands that are the answer (`git rev-parse origin/{production,main,dev}`, the two `rev-list --count`s,
-`scripts/prod-read.sh -c "select max(version) from supabase_migrations.schema_migrations"`). This section keeps only the rules and the last dated snapshot.
+⛔ **Do not read a number here as current.** Run these four commands for the live state:
+
+```bash
+git fetch -q origin && for b in production main dev; do \
+  printf '%-11s %s %s\n' "$b" "$(git rev-parse --short origin/$b)" "$(git log -1 --format=%cs origin/$b)"; done
+git rev-list --count origin/production..origin/main
+git rev-list --count origin/main..origin/dev
+scripts/prod-read.sh -c "select max(version) from supabase_migrations.schema_migrations"
+```
+
+This section keeps only the rules and the last dated snapshot.
 
 **Snapshot 2026-10-09 (orientation only):** `production` == `main` == `97c00cf7` (**v0.17.0**, tag `v0.17.0`); cloud
 DB at **`0282`** (`0262`–`0282` pushed 2026-10-09 under an explicit owner deploy instruction); all 24 edge functions
