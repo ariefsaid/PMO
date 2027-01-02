@@ -11,7 +11,10 @@
 -- drops: payment_list_open_amounts(uuid,uuid[]) | "- i.withheld_amount" | the same sum, now in payment_bill_net, which both reads ask
 -- drops: payment_list_open_amounts(uuid,uuid[]) | "- i.deduction_amount as net" | the same sum, now in payment_bill_net, which both reads ask
 -- drops: supplier_open_balances(uuid) | "with purchase as materialized (" | the same conditions, with the purchases that can owe nothing left out first
+-- drops: supplier_open_balances(uuid) | "select p.id, p.currency, p.status from public.procurements p" | the same columns, now with a mark for the purchases that are always in the list
 -- drops: supplier_open_balances(uuid) | "and (p_vendor is null or p.vendor_id = p_vendor))," | the same conditions, with the purchases that can owe nothing left out first
+-- drops: supplier_open_balances(uuid) | "from public.erp_purchase_documents_linked d join purchase p on p.id = d.procurement_id" | the same documents, found by index for each purchase
+-- drops: supplier_open_balances(uuid) | "where d.erp_docstatus = 1 and not d.pmo_owned" | the same condition, now in the search of each document
 
 create function public.payment_bill_net(p_amount numeric, p_tax_treatment text, p_tax_amount numeric, p_withheld numeric, p_deduction numeric) returns numeric
   language sql immutable as $$
@@ -65,20 +68,30 @@ $$;
 create or replace function public.supplier_open_balances(p_vendor uuid default null)
  returns table (procurement_id uuid, currency text, bill_count integer, first_bill_date date, unpaid numeric)
   language sql stable set search_path = public, pg_temp as $$
-  with due as (                                                                                               -- read only for the whole organisation (3380)
-    select i.procurement_id from public.procurement_invoices i
-     where i.org_id = (select public.auth_org_id()) and not exists (                                                                  -- mut:due_paid_bill
-       select 1 from public.payments y
-        where y.invoice_id = i.id and y.currency = i.currency and y.org_id = (select public.auth_org_id()) and y.status = 'Paid'      -- mut:due_currency
-          and coalesce(y.erp_docstatus, 1) <> 2 and y.erp_cancelled_at is null
-          and y.amount >= public.payment_bill_net(i.amount, i.tax_treatment, i.tax_amount, i.withheld_amount, i.deduction_amount))
+  -- due gives the purchases that can owe something, and it is read only for the whole organisation (3380). The bills and the paid payments are one set, and a
+  -- bill meets its own payments in a group. A join or a "not exists" compared each bill with each payment, because the planner expects few rows (3372).
+  with due as (
+    select (array_agg(e.procurement_id) filter (where e.is_bill))[1] as procurement_id from (
+      select i.id, i.procurement_id, i.currency, null::numeric as paid, true as is_bill,
+             public.payment_bill_net(i.amount, i.tax_treatment, i.tax_amount, i.withheld_amount, i.deduction_amount) as net
+        from public.procurement_invoices i where p_vendor is null and i.org_id = (select public.auth_org_id())
+      union all
+      select y.invoice_id, null, y.currency, y.amount, false, null from public.payments y
+       where p_vendor is null and y.invoice_id is not null and y.org_id = (select public.auth_org_id()) and y.status = 'Paid'         -- mut:due_currency
+         and coalesce(y.erp_docstatus, 1) <> 2 and y.erp_cancelled_at is null) e
+     group by e.id, e.currency                                                                                                        -- mut:due_currency
+    having bool_or(e.is_bill) and not coalesce(max(e.paid) >= max(e.net), false)                                                      -- mut:due_paid_bill
     union all
-    select l.procurement_id from public.procurement_erp_links l where l.org_id = (select public.auth_org_id())),                      -- mut:due_linked
+    select l.procurement_id from public.procurement_erp_links l where p_vendor is null and l.org_id = (select public.auth_org_id())),  -- mut:due_linked
+  -- The purchases and the ids of due are one set too. A search in due for each purchase read all of due again when the planner expected many rows.
   purchase as materialized (
-    select p.id, p.currency, p.status from public.procurements p
-     where p.org_id = (select public.auth_org_id()) and p.status not in ('Cancelled', 'Rejected')                                     -- mut:owed_state
-       and (p_vendor is null or p.vendor_id = p_vendor)
-       and (p_vendor is not null or p.status = 'Vendor Invoiced' or p.id in (select d.procurement_id from due d))),                   -- mut:due_invoiced
+    select c.id, max(c.currency) as currency, max(c.status) as status from (
+      select p.id, p.currency, p.status, p_vendor is not null or p.status = 'Vendor Invoiced' as wanted from public.procurements p    -- mut:due_invoiced
+       where p.org_id = (select public.auth_org_id()) and p.status not in ('Cancelled', 'Rejected')                                   -- mut:owed_state
+         and (p_vendor is null or p.vendor_id = p_vendor)
+      union all
+      select d.procurement_id, null, null, true from due d) c
+     group by c.id having bool_or(c.wanted) and count(c.status) > 0),                                                                 -- a purchase of this answer, and not only an id of due
   own as materialized (
     select i.procurement_id as id, count(*)::int as n, bool_or(i.amount is null) as missing, min(i.invoice_date) as first_date
       from public.procurement_invoices_masked i join purchase p on p.id = i.procurement_id
@@ -92,6 +105,8 @@ create or replace function public.supplier_open_balances(p_vendor uuid default n
       from public.payments_masked y join own b on b.id = y.procurement_id
      where y.status = 'Paid' and coalesce(y.erp_docstatus, 1) <> 2 and y.erp_cancelled_at is null
      group by y.procurement_id),
+  -- The links of each purchase are found by index, and then each document by its key. "offset 0" keeps this order: the planner expects few purchases
+  -- and few documents, and then it compared each purchase with each document.
   linked as (
     select d.procurement_id as id,
            count(*) filter (where d.erp_doctype = 'Purchase Invoice') as n,
@@ -100,8 +115,10 @@ create or replace function public.supplier_open_balances(p_vendor uuid default n
            bool_or(d.outstanding_amount is null) filter (where d.erp_doctype = 'Purchase Invoice') as rest_missing,
            sum(d.outstanding_amount) filter (where d.erp_doctype = 'Purchase Invoice') as rest,
            sum(d.grand_total) filter (where d.erp_doctype = 'Payment Entry') as paid
-      from public.erp_purchase_documents_linked d join purchase p on p.id = d.procurement_id
-     where d.erp_docstatus = 1 and not d.pmo_owned
+      from (select p.id as procurement_id, x.* from purchase p
+              cross join lateral (select k.erp_purchase_document_id as doc from public.procurement_erp_links k where k.procurement_id = p.id offset 0) l
+              cross join lateral (select e.erp_doctype, e.grand_total, e.outstanding_amount from public.erp_purchase_documents e
+                                   where e.id = l.doc and e.erp_docstatus = 1 and not e.pmo_owned offset 0) x) d
      group by d.procurement_id),
   -- Each part holds one row for a purchase. The parts are one set that is grouped by purchase, so max() takes the one value that is there.
   -- A join of the parts compared each purchase with each paid purchase, because the planner expects one row of them (3372).
