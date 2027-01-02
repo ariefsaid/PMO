@@ -373,6 +373,10 @@
       "reason": "config"
     },
     {
+      "table": "labour_cost_changes",
+      "reason": "audit"
+    },
+    {
       "table": "labour_cost_classes",
       "reason": "config"
     },
