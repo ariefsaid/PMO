@@ -18,6 +18,14 @@ create policy payment_list_lines_select on public.payment_list_lines for select 
 create policy payment_list_events_select on public.payment_list_events for select to authenticated using (
   org_id = (select public.auth_org_id()) and (select public.is_active_member())
   and list_id in (select l.id from public.payment_lists l));
+-- The Operational Manager does not see the finance module, and a list holds overhead (2952). That holds also for a list that the person decided or sent
+-- in an earlier role.
+create policy opm_no_overhead on public.payment_lists as restrictive for select to authenticated
+  using ((select public.actor_built_in_role()) is distinct from 'operational_manager');                                               -- mut:pl_sec_opm
+create policy opm_no_overhead on public.payment_list_lines as restrictive for select to authenticated
+  using ((select public.actor_built_in_role()) is distinct from 'operational_manager');
+create policy opm_no_overhead on public.payment_list_events as restrictive for select to authenticated
+  using ((select public.actor_built_in_role()) is distinct from 'operational_manager');
 grant select on public.payment_lists, public.payment_list_lines, public.payment_list_events to authenticated;
 
 create index payment_list_lines_list_idx on public.payment_list_lines (list_id, position);

@@ -53,6 +53,7 @@
   "odoo-sweep": { "secret": true },
   "operator-org": { "secret": true, "body": { "action": "status", "org_id": "{{org}}" } },
   "ops-metrics": { "secret": true },
+  "payment-request-import-links": { "calls": [{ "name": "check the links of an import", "body": { "batch_id": "{{payment_request_import_batches}}" } }] },
   "purchase-capture": { "calls": [{ "name": "preview the purchases of a project", "body": { "action": "preview", "scope": { "projectId": "{{projects}}" } } }] },
   "telegram-notify": { "secret": true }
 }
