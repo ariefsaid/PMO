@@ -4,6 +4,7 @@
 --   mut:pl_sec_org ......... 'Finance of another organisation reads nothing'
 --   mut:pl_sec_active ...... 'a disabled member reads nothing'
 --   mut:pl_sec_prices ...... 'a decider from whom prices are hidden reads nothing'
+--   mut:pl_sec_line_prices . 'a line names the price rule itself, whatever the other rules of the line admit'
 --   mut:pl_sec_role ........ 'Finance, Executive and Admin read every list'
 --   mut:pl_sec_named ....... 'a former Executive reads the list that they decide and no other'
 --   mut:pl_sec_opm ......... 'an Operational Manager reads no list, also not one that they decided in an earlier role'
@@ -98,6 +99,11 @@ update organizations set hide_prices_from_requesters = true where id = pg_temp.i
 select is(pg_temp.reads('00a2'), '- | - | 0', 'a decider from whom prices are hidden reads nothing');
 select is(pg_temp.reads('00a4'), 'First,Second | 0601,0602 | 2', 'Finance still reads every list when prices are hidden from requesters');
 select pg_temp.act(null);
+create policy probe_every_line on payment_list_lines for select to authenticated using (true);
+select is(pg_temp.reads('00a2'), '- | - | 0', 'a line names the price rule itself, whatever the other rules of the line admit');
+select is(pg_temp.reads('00a4'), 'First,Second | 0601,0602,0603 | 2', 'and that rule holds no line back from a person who sees prices');
+select pg_temp.act(null);
+drop policy probe_every_line on payment_list_lines;
 set local role anon;
 select throws_ok('select 1 from payment_lists', '42501', null, 'a visitor reads nothing');
 reset role;
