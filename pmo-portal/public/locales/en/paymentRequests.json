@@ -170,7 +170,8 @@
     "version": "version {{version}}",
     "view": "View",
     "viewFile": "View {{file}}",
-    "wrongType": "{{file}} has a file type that cannot be attached."
+    "wrongType": "{{file}} has a file type that cannot be attached.",
+    "notUploaded": "Not uploaded"
   },
   "form": {
     "aboveText": "Ask for approval of the new amount in the purchase, then send again. This draft is saved.",
@@ -226,7 +227,8 @@
     "title": "Request payment",
     "total": "Invoice total",
     "urgentHelp": "It stands first in every queue. Every check still runs.",
-    "new": "New request"
+    "new": "New request",
+    "captureLines": "This purchase uses work lines and revisions."
   },
   "history": {
     "approvedDocuments": "{{name}}: documents complete",
@@ -241,7 +243,7 @@
     "directBill": "{{name}} recorded the supplier invoice without this request",
     "empty": "Nothing has happened yet.",
     "imported": "{{name}} imported it",
-    "newVersion": "{{file}} is version {{version}}",
+    "newVersion": "{{file}} replaced with version {{version}}",
     "orderLinked": "{{name}} linked it to an order",
     "other": "{{name}} changed the request",
     "paid": "{{name}} recorded the payment",
@@ -332,7 +334,10 @@
     "vat": "VAT",
     "waitsFor": "{{step}}: waiting for",
     "waitsForYou": "Waiting for you: {{step}}, since {{date}}.",
-    "wanted": "Wanted by"
+    "wanted": "Wanted by",
+    "holderWaits": "Waiting for {{names}}, since {{date}}",
+    "steps": "Steps",
+    "ownTextOthers": "{{name}} or another checker checks it."
   },
   "paused": {
     "text": "A connected system owns supplier invoices in this organisation. You can read requests. Finance can cancel the open ones.",

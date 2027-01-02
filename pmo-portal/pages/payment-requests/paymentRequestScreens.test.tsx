@@ -7,13 +7,13 @@ import { createMemoryRouter, RouterProvider } from 'react-router';
 import { ToastProvider } from '@/src/components/blocks/Toast';
 import type { PaymentRequestContext, PaymentRequestDetail, PaymentRequestListPage, PaymentRequestListRow } from '@/src/lib/paymentRequests/contract';
 
-const session = vi.hoisted(() => ({ may: new Set<string>() }));
+const session = vi.hoisted(() => ({ may: new Set<string>(), phone: false }));
 const api = vi.hoisted(() => ({ list: vi.fn(), get: vi.fn(), context: vi.fn(), saveDraft: vi.fn(), send: vi.fn(), cancel: vi.fn(), upload: vi.fn(), attach: vi.fn(), detach: vi.fn() }));
 vi.mock('@/src/lib/repositories', () => ({ repositories: { paymentRequests: api } }));
 vi.mock('@/src/auth/useAuth', () => ({ useAuth: () => ({ currentUser: { id: 'me', org_id: 'o' } }) }));
 vi.mock('@/src/auth/usePermission', () => ({ usePermission: () => (action: string) => session.may.has(action) }));
 vi.mock('@/src/hooks/useFkOptions', () => ({ useProjectOptions: () => ({ data: [], isPending: false }), useVendorOptions: () => ({ data: [], isPending: false }) }));
-vi.mock('@/src/hooks/useIsDesktop', () => ({ useIsDesktop: () => true }));
+vi.mock('@/src/hooks/useIsDesktop', () => ({ useIsDesktop: () => !session.phone }));
 
 import { PaymentRequestForm } from './PaymentRequestForm';
 import { PaymentRequestList } from './PaymentRequestList';
@@ -56,7 +56,7 @@ const detail = (request: Partial<PaymentRequestDetail['request']>, over: Partial
 
 beforeEach(() => {
   vi.resetAllMocks(); localStorage.clear(); sessionStorage.clear(); onlineManager.setOnline(true);
-  session.may = new Set(['create']);
+  session.may = new Set(['create']); session.phone = false;
   api.context.mockResolvedValue(context());
   api.saveDraft.mockResolvedValue({ id: 'r1', status: 'draft', updated_at: '', documents: [{ id: 'rd1', required_document_id: 'd1', name: 'Supplier invoice', note: '', tax_document: false, sort: 1 }] });
   api.send.mockResolvedValue({ id: 'r1', number: 'PR-0001', status: 'waiting', round: 1, procurement_id: 'b' });
@@ -190,7 +190,13 @@ describe('the request form', () => {
     open('/payment-requests/new?purchase=b');
     await screen.findByTestId('payment-request-form');
     expect(screen.getByRole('button', { name: 'Send request' })).toBeDisabled();
-    expect(screen.getByText('Recorded through subcontract capture')).toBeInTheDocument();
+    // The bar gives the whole reason, and the notice links to the capture. No closed field of files or payment stands below.
+    expect(screen.getAllByText('A subcontract invoice is recorded through subcontract capture')).toHaveLength(2);
+    expect(screen.getByText(/lines and revisions/)).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Open subcontract capture' })).toHaveAttribute('href', '/procurement/b');
+    expect(screen.getByLabelText(/^Invoice number/)).toBeDisabled();
+    expect(screen.queryByText('Required documents')).toBeNull();
+    expect(screen.queryByText('Handling')).toBeNull();
   });
 
   it('is closed for a person who may not ask, and reads nothing', async () => {
@@ -198,6 +204,22 @@ describe('the request form', () => {
     open('/payment-requests/new');
     expect(await screen.findByText("You don't have access to this page")).toBeInTheDocument();
     expect(api.context).not.toHaveBeenCalled();
+  });
+});
+
+describe('the head of the request list', () => {
+  const ask = { name: 'Request payment' };
+  it('holds the action inactive while the list loads, and drops it when the list cannot be read', async () => {
+    api.list.mockReturnValue(new Promise(() => {}));
+    open('/payment-requests');
+    expect(await screen.findByRole('button', ask)).toBeDisabled();
+  });
+  it('has no action beside a list that could not be read', async () => {
+    api.list.mockRejectedValue(new Error('offline'));
+    open('/payment-requests');
+    expect(await screen.findByText('The requests could not be loaded')).toBeInTheDocument();
+    expect(screen.queryByRole('link', ask)).toBeNull();
+    expect(screen.queryByRole('button', ask)).toBeNull();
   });
 });
 
@@ -250,6 +272,78 @@ describe('the request page', () => {
     api.get.mockResolvedValue(detail({ status: 'rejected' }, { holders: [], events: event('rejected', {}, 'Use the order') }));
     open('/payment-requests/r1');
     expect(await screen.findByText(/This request is closed/)).toHaveTextContent('“Use the order”');
+  });
+
+  const document = { id: 'rd1', required_document_id: 'd1', name: 'Handover record', note: '', tax_document: false, sort: 1, file_ids: ['f2'] };
+  const file = { id: 'f2', path: 'p', name: 'handover.pdf', size: 1, mime: 'application/pdf', uploaded_at: '2026-11-02T00:00:00Z', replaces_file_id: null };
+  const step = (name: string, over: object = {}) => ({ id: `s-${name}`, step: name, round: 1, status: 'waiting', opened_at: '2026-11-03T00:00:00Z', decided_at: null, decided_by: null, decided_by_name: null, comment: null, ...over });
+  const mine = (name: string, over: object = {}) => detail({ requester_id: 'x', requester_name: 'Rina' }, {
+    steps: [step(name)], holders: [{ step: name, opened_at: '2026-11-03T00:00:00Z', holders: [{ id: 'me', name: 'Me' }] }], documents: [document], files: [file], may: { ...may, decide_step_id: `s-${name}` }, ...over,
+  } as unknown as Partial<PaymentRequestDetail>);
+
+  it('REQ-16 a returned request shows its comment and one form, with one way to send', async () => {
+    api.get.mockResolvedValue(detail({ status: 'returned' }, { holders: [], documents: [document], files: [file], may: { ...may, edit: true, send: true, cancel: true },
+      steps: [step('documents', { status: 'returned', decided_at: '2026-11-04T00:00:00Z', decided_by_name: 'Lina', comment: 'No stamp' })] } as unknown as Partial<PaymentRequestDetail>));
+    open('/payment-requests/r1');
+    expect(await screen.findByText('Lina returned this request to you')).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Crane rental' })).toBeInTheDocument();
+    expect(screen.getAllByLabelText(/^Description/)).toHaveLength(1);
+    expect(screen.getByRole('heading', { name: 'Required documents' })).toBeInTheDocument();
+    expect(screen.getByText('1 of 1')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Send again' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Send request' })).toBeNull();
+  });
+
+  it('REQ-13 the document check shows each file once, in a card before the facts', async () => {
+    api.get.mockResolvedValue(mine('documents'));
+    open('/payment-requests/r1');
+    expect(await screen.findAllByText('handover.pdf')).toHaveLength(1);
+    const files = screen.getByRole('heading', { name: 'Required documents' });
+    expect(files.compareDocumentPosition(screen.getByRole('heading', { name: 'Invoice' })) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it('REQ-11 the project approver sees the amounts beside the order', async () => {
+    api.get.mockResolvedValue(mine('project', { order_comparison: { approved_total: 5000, billed_total: 100, received_value: 900, this_request: 1000, currency: 'USD' } }));
+    open('/payment-requests/r1');
+    expect(await screen.findByText('Received, not billed yet')).toBeInTheDocument();
+    expect(screen.getByText('$800')).toBeInTheDocument();
+  });
+
+  it('a person who gave both checks reads why another person must approve', async () => {
+    const done = { status: 'done', decided_by: 'me', decided_by_name: 'Me', decided_at: '2026-11-04T00:00:00Z' };
+    api.get.mockResolvedValue(detail({ requester_id: 'x' }, { steps: [step('documents', done), step('tax', done), step('finance')], holders: [{ step: 'finance', opened_at: '2026-11-04T00:00:00Z', holders: [{ id: 't', name: 'Tono' }] }] } as unknown as Partial<PaymentRequestDetail>));
+    open('/payment-requests/r1');
+    expect(await screen.findByText('Another person must give the Finance approval')).toBeInTheDocument();
+  });
+
+  it('the history names the document that a new version belongs to', async () => {
+    const at = (day: number) => `2026-11-0${day}T00:00:00Z`;
+    const event = (id: string, kind: string, day: number, data: object = {}) => ({ id, kind, actor_id: 'me', actor_name: 'Rina', at: at(day), comment: null, data });
+    api.get.mockResolvedValue(detail({}, { documents: [document], files: [{ ...file, id: 'f1' }, { ...file, replaces_file_id: 'f1' }],
+      events: [event('1', 'file_added', 1, { file_id: 'f1' }), event('2', 'sent', 2), event('3', 'file_added', 3, { file_id: 'f2', replaces_file_id: 'f1' }), event('4', 'sent', 4)] } as unknown as Partial<PaymentRequestDetail>));
+    open('/payment-requests/r1');
+    expect(await screen.findByText('Handover record replaced with version 2')).toBeInTheDocument();
+  });
+
+  describe('on a phone', () => {
+    const order = (...names: string[]) => names.map((name) => screen.getByText(name)).every((node, i, all) => i === 0 || (all[i - 1].compareDocumentPosition(node) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0);
+    it('the requester reads who holds the step, then the steps, the facts, the files and the history', async () => {
+      session.phone = true;
+      api.get.mockResolvedValue(detail({ wanted_payment_date: '2026-11-14' }, { documents: [document], files: [file], steps: [step('project')] } as unknown as Partial<PaymentRequestDetail>));
+      open('/payment-requests/r1');
+      expect(await screen.findByTestId('request-holder')).toHaveTextContent(/^projectWaiting for Budi, since 3 Nov/);
+      expect(screen.getByRole('heading', { name: 'Steps' })).toBeInTheDocument();
+      expect(screen.getByText(/^Waiting since 3 Nov/)).toBeInTheDocument();
+      expect(order('Steps', 'Invoice amount', 'Documents', 'History')).toBe(true);
+    });
+    it('the person who decides reads the facts, then the open files, then the history', async () => {
+      session.phone = true;
+      api.get.mockResolvedValue(mine('project', { order_comparison: { approved_total: 5000, billed_total: 100, received_value: 900, this_request: 1000, currency: 'USD' } }));
+      open('/payment-requests/r1');
+      expect(await screen.findByText('handover.pdf')).toBeInTheDocument();
+      expect(screen.queryByTestId('request-holder')).toBeNull();
+      expect(order('Invoice amount', 'Before tax', 'Received, not billed yet', 'handover.pdf', 'History', 'Steps')).toBe(true);
+    });
   });
 
   it('REQ-03 a saved draft opens as its form', async () => {

@@ -102,9 +102,6 @@
     "people": "people"
   },
   "messages": {
-    "stuckTitle": "This request waits for another approver",
-    "stuck": "The only approver is the person who sent it. An Admin must name another person.",
-    "openSettings": "Open step settings",
     "secondPerson": "You finished both checks. One request needs the decisions of two people."
   },
   "refusal": {
@@ -165,7 +162,10 @@
     "noHolder": "No other approver",
     "waitsFor": "Waiting for {{names}} since {{date}}",
     "notStarted": "Not started",
-    "label": "Steps of this request"
+    "label": "Steps of this request",
+    "neverStarted": "Never started",
+    "waitsSince": "Waiting since {{date}}",
+    "wanted": "Wanted by {{date}}"
   },
   "similar": {
     "title": "Similar invoice without a number",

@@ -170,7 +170,8 @@
     "version": "versi {{version}}",
     "view": "Lihat",
     "viewFile": "Lihat {{file}}",
-    "wrongType": "Jenis berkas {{file}} tidak dapat dilampirkan."
+    "wrongType": "Jenis berkas {{file}} tidak dapat dilampirkan.",
+    "notUploaded": "Gagal diunggah"
   },
   "form": {
     "aboveText": "Minta persetujuan jumlah baru di pengadaan, lalu kirim lagi. Draf ini tersimpan.",
@@ -226,7 +227,8 @@
     "title": "Minta pembayaran",
     "total": "Total invoice",
     "urgentHelp": "Muncul paling atas di setiap antrean. Semua pemeriksaan tetap berjalan.",
-    "new": "Permintaan baru"
+    "new": "Permintaan baru",
+    "captureLines": "Pengadaan ini memakai baris pekerjaan dan revisi."
   },
   "history": {
     "approvedDocuments": "{{name}}: dokumen lengkap",
@@ -241,7 +243,7 @@
     "directBill": "{{name}} mencatat invoice supplier tanpa permintaan ini",
     "empty": "Belum ada kejadian.",
     "imported": "{{name}} mengimpor permintaan",
-    "newVersion": "{{file}} versi {{version}}",
+    "newVersion": "{{file}} diganti dengan versi {{version}}",
     "orderLinked": "{{name}} menautkannya ke pesanan",
     "other": "{{name}} mengubah permintaan",
     "paid": "{{name}} mencatat pembayaran",
@@ -332,7 +334,10 @@
     "vat": "PPN",
     "waitsFor": "{{step}}: menunggu",
     "waitsForYou": "Menunggu Anda: {{step}}, sejak {{date}}.",
-    "wanted": "Diminta dibayar"
+    "wanted": "Diminta dibayar",
+    "holderWaits": "Menunggu {{names}}, sejak {{date}}",
+    "steps": "Langkah",
+    "ownTextOthers": "{{name}} atau pemeriksa lain yang memeriksanya."
   },
   "paused": {
     "text": "Invoice supplier organisasi ini dimiliki sistem yang terhubung. Anda dapat membaca permintaan. Keuangan dapat membatalkan yang masih berjalan.",

@@ -12,6 +12,7 @@ import { RecordSection } from '@/src/components/blocks/RecordSection';
 import { Card } from '@/src/components/shadcn/card';
 import { useVendorOptions } from '@/src/hooks/useFkOptions';
 import { usePaymentRequestContext, usePaymentRequestMutations } from '@/src/hooks/useProcurementRecords';
+import { useIsNarrow } from '@/src/hooks/useIsNarrow';
 import { useUnsavedChangesGuard } from '@/src/hooks/useUnsavedChangesGuard';
 import { formatDecisionDateTime, formatMoneyInputValue, parseMoneyInputAtScale } from '@/src/lib/format';
 import { budgetCategoryLabel } from '@/src/lib/i18n/budgetCategoryLabel';
@@ -76,6 +77,8 @@ const Form: React.FC<ReturnedFormProps> = ({ detail }) => {
   const set = (patch: Partial<Draft>) => { setRefused(null); setDraft((held) => ({ ...held, ...patch })); };
   const id = (field: string) => `returned-${field}`;
   const changes = useMemo(() => changedFields(request, draft), [request, draft]);
+  const narrow = useIsNarrow();
+  const count = detail.documents.length > 0 && <span className="text-sm text-muted-foreground">{t('paymentRequests:documents.count', '{{done}} of {{total}}', { done: detail.documents.filter((document) => document.file_ids.length > 0).length, total: detail.documents.length })}</span>;
   const dirty = Object.keys(changes).length > 0;
   useUnsavedChangesGuard({ dirty: dirty && saving === null, guardHistory: true, onBlocked: (leave, stay) => setLeaving({ leave, stay }) });
   useEffect(() => { if (refused?.field) root.current?.querySelector<HTMLElement>(`#${id(refused.field)}`)?.focus(); }, [refused]);
@@ -140,7 +143,10 @@ const Form: React.FC<ReturnedFormProps> = ({ detail }) => {
         <StepNotice tone="warning" icon={<Undo2Icon aria-hidden />} title={t('returned.title', '{{name}} returned this request to you', { name: back.decided_by_name ?? words.noName })} end={back.decided_at ? formatDecisionDateTime(new Date(back.decided_at)) : undefined}>
           {back.comment && t('returned.quote', '“{{comment}}”', { comment: back.comment })}
         </StepNotice>)}
-      <RequiredDocumentRows documents={detail.documents} files={detail.files} requestId={request.id} canEdit />
+      <RecordSection flush title={t('paymentRequests:documents.title', 'Required documents')}
+        badge={!narrow && count} actions={narrow && count}>
+        <RequiredDocumentRows documents={detail.documents} files={detail.files} requestId={request.id} canEdit />
+      </RecordSection>
       <RecordSection title={t('returned.after', 'After you send again')}>
         <ul className="grid gap-3 text-control">
           {after.map((step) => (

@@ -48,7 +48,7 @@ export const RequestHistory: React.FC<RequestHistoryProps> = ({ detail }) => {
           <time dateTime={entry.event.at} className="text-control text-muted-foreground">{formatDay(entry.event.at)} {formatInstantTime(entry.event.at)}</time>
           <p className="font-medium text-foreground">{sentence(entry, t)}</p>
           {entry.files > 0 && <p className="text-foreground">{t('history.files', { count: entry.files, defaultValue_one: '{{count}} document', defaultValue_other: '{{count}} documents' })}</p>}
-          {(entry.event.kind === 'sent' || entry.event.kind === 'sent_again') && entry.replaced.map((r) => <p key={r.name} className="break-words text-foreground">{t('history.newVersion', '{{file}} is version {{version}}', { file: r.name, version: r.version })}</p>)}
+          {(entry.event.kind === 'sent' || entry.event.kind === 'sent_again') && entry.replaced.map((r) => <p key={r.name} className="break-words text-foreground">{t('history.newVersion', '{{file}} replaced with version {{version}}', { file: r.name, version: r.version })}</p>)}
           {entry.event.comment && <p className="break-words text-foreground">“{entry.event.comment}”</p>}
         </li>
       ))}

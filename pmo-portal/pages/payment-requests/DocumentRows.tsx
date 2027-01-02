@@ -1,6 +1,6 @@
 import React, { useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { CheckIcon, PaperclipIcon } from 'lucide-react';
+import { CameraIcon, CheckIcon, PaperclipIcon, XIcon } from 'lucide-react';
 import { Button } from '@/src/components/blocks/ActionButton';
 import { Button as LinkButton } from '@/src/components/shadcn/button';
 import { cn } from '@/src/components/shadcn/cn';
@@ -80,12 +80,9 @@ export const DocumentRows: React.FC<DocumentRowsProps> = ({ rows, others = [], c
     <span className="min-w-0 truncate">{file.detail ? `${file.name} · ${file.detail}` : file.name}{file.state === 'uploading' && <span role="status"> · {t('documents.uploading', 'Uploading')}</span>}</span>
   );
   const problemLine = (documentId: string) => problem?.documentId === documentId && <FieldError>{problem.text}</FieldError>;
-  const failedLines = (files: readonly DocumentRowFile[]) => files.filter((file) => file.state === 'failed').map((file) => (
-    <div key={file.key} role="alert" className="flex flex-wrap items-center gap-x-3 gap-y-1 text-control text-destructive-text">
-      <span>{t('documents.uploadFailed', '{{file}} did not upload. The request is saved as a draft.', { file: file.name })}</span>
-      {onRetry && <Button type="button" variant="outline" size="sm" disabled={busy} onClick={() => onRetry(file.key)}><Icon name="refresh" />{t('documents.retry', 'Try again')}</Button>}
-    </div>
-  ));
+  const failedText = (file: DocumentRowFile) => <div role="alert" className="break-words text-control text-destructive-text">{t('documents.uploadFailed', '{{file}} did not upload. The request is saved as a draft.', { file: file.name })}</div>;
+  const retry = (file: DocumentRowFile) => onRetry && <Button type="button" variant="outline" className="shrink-0 max-sm:min-h-11" disabled={busy} onClick={() => onRetry(file.key)}><Icon name="refresh" />{t('documents.retry', 'Try again')}</Button>;
+  const failedMark = <span role="img" aria-label={t('documents.notUploaded', 'Not uploaded')} className="grid size-5 shrink-0 place-items-center rounded-full bg-destructive text-destructive-foreground"><XIcon aria-hidden className="size-3" strokeWidth={3} /></span>;
 
   return (
     <>
@@ -101,13 +98,15 @@ export const DocumentRows: React.FC<DocumentRowsProps> = ({ rows, others = [], c
             <li key={row.id} data-testid="request-document-row" className="flex flex-col gap-2 px-[var(--space-content-inset)] py-3">
               <div className="flex items-center gap-3">
                 {!canEdit ? <Icon name="file" aria-hidden className="size-4 shrink-0 text-muted-foreground" />
+                  : first?.state === 'failed' ? failedMark
                   : filled ? <span role="img" aria-label={t('documents.attached', 'Attached')} className="grid size-5 shrink-0 place-items-center rounded-full bg-success text-success-foreground"><CheckIcon aria-hidden className="size-3" strokeWidth={3} /></span>
                     : <span role="img" aria-label={t('documents.missing', 'Not attached')} className="size-5 shrink-0 rounded-full border-[1.5px] border-input" />}
                 <div className="min-w-0 flex-1">
                   <div className="text-sm font-medium text-foreground">{row.name}</div>
                   {!filled && (row.note || !canEdit) && <div className="text-control text-muted-foreground">{canEdit ? row.note : t('documents.none', 'No file')}</div>}
-                  {first && <div className="flex text-control text-muted-foreground">{fileLine(first)}</div>}
+                  {first && (first.state === 'failed' ? failedText(first) : <div className="flex text-control text-muted-foreground">{fileLine(first)}</div>)}
                 </div>
+                {canEdit && !phone && first?.state === 'failed' && retry(first)}
                 {canEdit && first && fileMenu(row.id, first)}
                 {canEdit && !filled && !phone && (
                   <Button type="button" variant="outline" className="shrink-0" disabled={busy} aria-label={t('documents.attachTo', 'Attach {{document}}', { document: row.name })} onClick={() => choose(pick.current, row.id)}>
@@ -116,31 +115,32 @@ export const DocumentRows: React.FC<DocumentRowsProps> = ({ rows, others = [], c
                 )}
                 {!canEdit && first?.canView && viewLink(first)}
               </div>
+              {canEdit && phone && first?.state === 'failed' && <div className="grid ps-8">{retry(first)}</div>}
               {row.files.slice(1).map((file) => (
                 <div key={file.key} className="flex items-center gap-3 ps-8 text-control text-muted-foreground">
-                  <div className="flex min-w-0 flex-1">{fileLine(file)}</div>
+                  <div className="flex min-w-0 flex-1">{file.state === 'failed' ? failedText(file) : fileLine(file)}</div>
+                  {canEdit && file.state === 'failed' && retry(file)}
                   {canEdit ? fileMenu(row.id, file) : file.canView && viewLink(file)}
                 </div>
               ))}
               {canEdit && !filled && phone && (
                 <div className="grid grid-cols-2 gap-2">
-                  <Button type="button" variant="outline" className="min-h-11" disabled={busy} aria-label={t('documents.photoOf', 'Take a photo of {{document}}', { document: row.name })} onClick={() => choose(photo.current, row.id)}>{t('documents.takePhoto', 'Photo')}</Button>
-                  <Button type="button" variant="outline" className="min-h-11" disabled={busy} aria-label={t('documents.attachTo', 'Attach {{document}}', { document: row.name })} onClick={() => choose(pick.current, row.id)}>{t('documents.choose', 'Choose a file')}</Button>
+                  <Button type="button" variant="outline" className="min-h-11" disabled={busy} aria-label={t('documents.photoOf', 'Take a photo of {{document}}', { document: row.name })} onClick={() => choose(photo.current, row.id)}><CameraIcon aria-hidden className="size-4" />{t('documents.takePhoto', 'Photo')}</Button>
+                  <Button type="button" variant="outline" className="min-h-11" disabled={busy} aria-label={t('documents.attachTo', 'Attach {{document}}', { document: row.name })} onClick={() => choose(pick.current, row.id)}><PaperclipIcon aria-hidden className="size-4" />{t('documents.choose', 'Choose a file')}</Button>
                 </div>
               )}
               {problemLine(row.id)}
-              {failedLines(row.files)}
             </li>
           );
         })}
         {others.map((file) => (
           <li key={file.key} data-testid="request-other-file" className="flex flex-col gap-2 px-[var(--space-content-inset)] py-3">
             <div className="flex items-center gap-3">
-              <Icon name="file" aria-hidden className={cn('size-4 shrink-0 text-muted-foreground', canEdit && 'mx-0.5')} />
-              <div className="flex min-w-0 flex-1 text-sm text-foreground">{fileLine(file)}</div>
+              {file.state === 'failed' ? failedMark : <Icon name="file" aria-hidden className={cn('size-4 shrink-0 text-muted-foreground', canEdit && 'mx-0.5')} />}
+              <div className="flex min-w-0 flex-1 text-sm text-foreground">{file.state === 'failed' ? failedText(file) : fileLine(file)}</div>
+              {canEdit && file.state === 'failed' && retry(file)}
               {canEdit && file.canRemove ? fileMenu(OTHER_FILES, file) : file.canView && viewLink(file)}
             </div>
-            {failedLines([file])}
           </li>
         ))}
         {canEdit && (

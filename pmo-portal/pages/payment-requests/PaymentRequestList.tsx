@@ -146,7 +146,7 @@ export const PaymentRequestList: React.FC = () => {
       title={t('setting.name', 'Payment requests')}
       headerSubtitle={findings.length > 0 ? <span data-testid="request-findings" className="flex flex-wrap items-center gap-x-2">{findings.map((f, i) => <React.Fragment key={i}>{i > 0 && <span aria-hidden className="text-muted-foreground">·</span>}{f}</React.Fragment>)}</span> : undefined}
       headerSecondaryActions={<><ReferenceImport /><ExportPeriod /></>}
-      primaryAction={canCreate && !empty ? <Link to="/payment-requests/new" className={buttonClasses('primary', 'sm')}><Icon name="plus" />{ask}</Link> : undefined}
+      primaryAction={list.isPending ? canAsk && <Button type="button" variant="primary" size="sm" disabled><Icon name="plus" />{ask}</Button> : pages && canCreate && !empty ? <Link to="/payment-requests/new" className={buttonClasses('primary', 'sm')}><Icon name="plus" />{ask}</Link> : undefined}
       banner={<PausedNotice paused={pages?.[0]?.paused ?? false} />}
       forceFrame bodyInset={false}
       viewsConfig={empty ? undefined : {
