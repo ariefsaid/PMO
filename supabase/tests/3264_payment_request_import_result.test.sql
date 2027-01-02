@@ -111,7 +111,7 @@ select is(pg_temp.res('00a1', '0fff'), 'P0002', 'an unknown import is not found'
 update payment_request_import_batches set created_at = '2026-05-01 03:00+00' where id = pg_temp.i('0101');
 update payment_request_import_batches set created_at = '2026-05-02 03:00+00' where id = pg_temp.i('0102');
 select is((select concat_ws(' ', right(j ->> 'batch_id', 4), (j ->> 'created_at')::timestamptz at time zone 'UTC', j ->> 'created_by_name', jsonb_array_length(j -> 'rows')) from (select pg_temp.last('00a1')::jsonb as j) x),
-  '0102 2026-05-02 03:00:00 Admin 2', 'without an import named, the newest import of the organisation answers with its time, its person and its rows');
+  '0102 2026-05-02 03:00:00 Admin 3', 'without an import named, the newest import of the organisation answers with its time, its person and its rows');
 select is(pg_temp.res('00a1') ::jsonb ->> 'created_by_name', 'Admin', 'a named import has its person too');
 select is(pg_temp.last(u), '42501', 'only an Admin reads the last import: not ' || u) from unnest(array['00a2', '00a3', '00a4', '00a5', '00a8', '00a9']) u;
 update profiles set role = 'Admin' where id = pg_temp.i('00b1');

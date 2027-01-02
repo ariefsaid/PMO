@@ -77,8 +77,8 @@ set local session_replication_role = replica; update profiles set role = 'Financ
 update payment_lists set decider_id = pg_temp.i('bo') where id = pg_temp.i('l2');
 select is(pg_temp.try('bo', format('select payment_list_decide(%L, ''pay'') ->> ''status''', pg_temp.i('n2'))) || ', ' || pg_temp.try('bo', format('select payment_list_mark_rest_pay(%L) ->> ''status''', pg_temp.i('l2'))),
   '42501 PR_LIST_DECIDER, 42501 PR_LIST_DECIDER', 'refused: the Billing Officer decides no list');
-select is(pg_temp.try('bo', format('select payment_list_record_payment(%L, ''2027-02-01'', ''TRF-1'', 70) ->> ''list_status''', pg_temp.i('n3'))) like '42501 the Billing Officer runs billing steps; Finance %', true, 'refused: the Billing Officer pays no line');
-select is(pg_temp.try('f2', format('select (payment_list_record_payment(%L, ''2027-02-01'', ''TRF-1'', 70) is not null)::text', pg_temp.i('n3'))), 'true', 'and Finance pays it');
+select is(pg_temp.try('bo', format('select payment_list_record_payment(%L, ''2027-02-01'', ''TRF-1'', 70, 70) ->> ''list_status''', pg_temp.i('n3'))) like '42501 the Billing Officer runs billing steps; Finance %', true, 'refused: the Billing Officer pays no line');
+select is(pg_temp.try('f2', format('select (payment_list_record_payment(%L, ''2027-02-01'', ''TRF-1'', 70, 70) is not null)::text', pg_temp.i('n3'))), 'true', 'and Finance pays it');
 
 -- ── asks for a payment as every member ─────────────────────────────────────────────────────────────
 create temp table own as select pg_temp.ask('bo', format('select payment_request_save_draft(%L) ->> ''id''', jsonb_build_object('project_id', pg_temp.i('prj'), 'supplier_id', pg_temp.i('sup'), 'doc_kind', 'service',

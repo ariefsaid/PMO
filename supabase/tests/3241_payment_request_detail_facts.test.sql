@@ -54,7 +54,7 @@ select is(pg_temp.received('f1'), 'Pipe 5, Valve 0', 'received items: a reversed
 -- ── the fast track ─────────────────────────────────────────────────────────────────────────────────
 create function pg_temp.blocked(us text[], k text) returns text language sql as $$ select pg_temp.parts(us, k, '{may,fast_track_blocked}') $$;
 do $$ begin perform pg_temp.purchase('p3'), pg_temp.request('r3', 'p3', '{"handling":"fast_track"}'),
-  pg_temp.purchase('p4', '{"status":"Requested","approver":null}'), pg_temp.request('r4', 'p4', '{"handling":"fast_track","made":true}'); end $$;
+  pg_temp.purchase('p4', '{"status":"Requested","approver":null}'), pg_temp.request('r4', 'p4', '{"handling":"fast_track","made":true,"amount":1000}'); end $$;
 select is(pg_temp.blocked(array['ex', 'f1', 'en', 'ad'], 'r3'), 'ad -, en -, ex -, f1 -', 'fast track: no reason while the holder can approve, and none for a person who holds no step');
 select is(pg_temp.blocked(array['ex', 'f1'], 'r4'), 'ex -, f1 needs_purchase_approver', 'fast track: a purchase that waits for its approval needs a person who may approve it');
 select is((select string_agg(k || ' ' || left(pg_temp.try(k, pg_temp.decide('r4', 'fast_track')), 21), ', ' order by k) from unnest(array['ex', 'f1']) k), 'ex approved, f1 42501 approval routin', 'fast track: and the decision answers the same');
@@ -121,19 +121,19 @@ select is(pg_temp.push('f1'), 'waiting / - / - / -', 'connected system: equal am
 delete from external_domain_ownership where org_id = pg_temp.i('org');
 
 -- ── the received value that is missing ─────────────────────────────────────────────────────────────
-do $$ begin perform pg_temp.purchase('p7'), pg_temp.request('r7', 'p7'); end $$;
-select is(pg_temp.part('pm', 'r7', '{received_value_missing}'), 'false', 'received value: no note while the skip rule is off');
-update payment_request_settings set skip_project_approval = true where org_id = pg_temp.i('org');
-select is(pg_temp.part('pm', 'r7', '{received_value_missing}'), 'true', 'received value: the skip rule is on and nothing is recorded');
-insert into procurement_items (id, org_id, procurement_id, name, quantity, rate) values (pg_temp.i('it7'), pg_temp.i('org'), pg_temp.i('p7'), 'Pipe', 10, 5);
-set local session_replication_role = replica;
-insert into procurement_receipts (id, org_id, procurement_id, status) values (pg_temp.i('g7'), pg_temp.i('org'), pg_temp.i('p7'), 'Partial');
-insert into procurement_receipt_lines (org_id, receipt_id, item_id, quantity, recorded_by) values (pg_temp.i('org'), pg_temp.i('g7'), pg_temp.i('it7'), 1, pg_temp.i('f1'));
-set local session_replication_role = origin;
-select is(pg_temp.part('pm', 'r7', '{received_value_missing}'), 'false', 'received value: no note when a value is recorded');
 do $$ begin perform pg_temp.purchase('p8'), pg_temp.request('r8', 'p8'); end $$;
-select pg_temp.ask('pm', pg_temp.decide('r8', 'project')) as decided;
-select is(pg_temp.part('pm', 'r8', '{received_value_missing}'), 'false', 'received value: no note after the project approval');
+select is(pg_temp.part('pm', 'r8', '{received_value_missing}'), 'false', 'received value: no note while the skip rule is off');
+update payment_request_settings set skip_project_approval = true where org_id = pg_temp.i('org');
+select is(pg_temp.part('pm', 'r8', '{received_value_missing}'), 'true', 'received value: the skip rule is on and nothing is recorded');
+insert into procurement_items (id, org_id, procurement_id, name, quantity, rate) values (pg_temp.i('it8'), pg_temp.i('org'), pg_temp.i('p8'), 'Pipe', 10, 5);
+set local session_replication_role = replica;
+insert into procurement_receipts (id, org_id, procurement_id, status) values (pg_temp.i('g8'), pg_temp.i('org'), pg_temp.i('p8'), 'Partial');
+insert into procurement_receipt_lines (org_id, receipt_id, item_id, quantity, recorded_by) values (pg_temp.i('org'), pg_temp.i('g8'), pg_temp.i('it8'), 1, pg_temp.i('f1'));
+set local session_replication_role = origin;
+select is(pg_temp.part('pm', 'r8', '{received_value_missing}'), 'false', 'received value: no note when a value is recorded');
+do $$ begin perform pg_temp.purchase('p9'), pg_temp.request('r9', 'p9'); end $$;
+select pg_temp.ask('pm', pg_temp.decide('r9', 'project')) as decided;
+select is(pg_temp.part('pm', 'r9', '{received_value_missing}'), 'false', 'received value: no note after the project approval');
 
 select is((select coalesce(string_agg(p.proname, ', '), '') from pg_proc p where p.pronamespace = 'public'::regnamespace
             and p.proname in ('payment_request_supplier_tax_number', 'payment_request_supplier_has_tax_number', 'payment_request_received_items', 'payment_request_bill_push', 'payment_request_detail_checks')
