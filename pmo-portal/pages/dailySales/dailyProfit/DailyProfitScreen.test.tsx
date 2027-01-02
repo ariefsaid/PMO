@@ -397,12 +397,14 @@ describe('projects side by side (REQ-41)', () => {
 
   it('exports every day of every project in one file, from one read (REQ-42)', async () => {
     await openAll();
-    await userEvent.click(screen.getByRole('button', { name: 'Export 62 rows' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Export' }));
     await waitFor(() => expect(h.exported).toHaveLength(1));
     expect(h.file.mock.calls).toEqual([['2026-10-01', '2026-10-31']]);
     expect(h.page).not.toHaveBeenCalled();
     const { header, body } = sheet();
     expect(body).toHaveLength(62);
+    // The list does not promise a row count: a project that starts in the middle of the period writes fewer days.
+    expect(screen.queryByRole('button', { name: /Export \d+ rows/ })).not.toBeInTheDocument();
     expect(new Set(body.map((r) => r[header.indexOf('Project')]))).toEqual(new Set(['Warehouse South', 'Harbour Road']));
     expect(header).toContain('Diesel');
   });
@@ -410,7 +412,7 @@ describe('projects side by side (REQ-41)', () => {
   it('writes no file when the days could not be read', async () => {
     h.file.mockRejectedValue(new Error('boom'));
     await openAll();
-    await userEvent.click(screen.getByRole('button', { name: 'Export 62 rows' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Export' }));
     expect((await screen.findByText('File not created')).closest('[role=alert]')).toHaveTextContent('PMO could not read every day, so it wrote no file.');
     expect(h.exported).toHaveLength(0);
   });
@@ -452,6 +454,15 @@ describe('a day opened (REQ-37)', () => {
     expect(panel).toHaveTextContent('Estimate, bill not yet here');
     expect(panel).toHaveTextContent('Ayu Lestari');
     expect(panel).toHaveTextContent('Diesel');
+  });
+
+  it('shows a claim line counted with its purchase in place of an amount, and not as a missing price', async () => {
+    h.day.mockResolvedValue({ ...SAMPLE_PROFIT_DAY, records: [...SAMPLE_PROFIT_DAY.records, { ...SAMPLE_PROFIT_DAY.records[SAMPLE_PROFIT_DAY.records.length - 1], recordId: 'claim-1', label: 'Claim, cement', amount: null, countedWithPurchase: true }] });
+    await openOne();
+    const panel = await openDay();
+    const row = within(panel).getByText('Claim, cement').closest('tr')!;
+    expect(row).toHaveTextContent('Counted with its purchase');
+    expect(row).not.toHaveTextContent('No price');
   });
 
   it('links to the site report of the day, from the answer of the day alone', async () => {
@@ -565,6 +576,7 @@ describe('a day opened (REQ-37)', () => {
 
 describe('people and machines not counted (REQ-11)', () => {
   it('opens from its line, reads only then, and lists people first with a working link for each reason', async () => {
+    h.role = 'Admin';
     await openOne();
     await userEvent.click(screen.getByRole('button', { name: 'Show list' }));
     const panel = await screen.findByRole('dialog');
@@ -579,6 +591,31 @@ describe('people and machines not counted (REQ-11)', () => {
     await userEvent.click(within(panel).getByRole('tab', { name: /Machines.*1/ }));
     expect(within(panel).getByText('Generator GN-03')).toBeInTheDocument();
     expect(within(panel).getByText('No cost and no home project')).toBeInTheDocument();
+  });
+
+  it('gives a reader who may save none of the repairs the rows without an action', async () => {
+    h.role = 'Executive';
+    await openOne();
+    await userEvent.click(screen.getByRole('button', { name: 'Show list' }));
+    const panel = await screen.findByRole('dialog');
+    expect(await within(panel).findByText('Joko Susilo')).toBeInTheDocument();
+    expect(within(panel).queryByRole('link', { name: /Set (rate|home project|cost)/ })).not.toBeInTheDocument();
+    await userEvent.click(within(panel).getByRole('tab', { name: /Machines.*1/ }));
+    expect(within(panel).queryByRole('link', { name: /Set (rate|home project|cost)/ })).not.toBeInTheDocument();
+  });
+
+  it('downloads the list that is on screen, without any amount', async () => {
+    h.role = 'Admin';
+    await openOne();
+    await userEvent.click(screen.getByRole('button', { name: 'Show list' }));
+    const panel = await screen.findByRole('dialog');
+    await within(panel).findByText('Joko Susilo');
+    await userEvent.type(within(panel).getByRole('searchbox'), '104');
+    await userEvent.click(within(panel).getByRole('button', { name: 'Download list' }));
+    await waitFor(() => expect(h.exported).toHaveLength(1));
+    const { header, body } = sheet();
+    expect(header).toEqual(['Person', 'Code', 'Reason', 'Field records']);
+    expect(body).toEqual([['Joko Susilo', 'EMP-104', 'No rate', 6]]);
   });
 
   it('opens for the HR Officer without a project read: people only, no rate, and one line behind it', async () => {
@@ -633,7 +670,7 @@ describe('daily profit on a phone', () => {
     expect(dayRow('2026-10-14')).toHaveTextContent('Loss day');
     expect(dayRow('2026-10-30')).toHaveTextContent('Expected profit');
     await userEvent.click(total.querySelector('summary')!);
-    for (const word of ['Fixed cost', 'Variable cost', 'Average daily profit', '2 days not complete', 'Unsettled advances IDR 12,500,000', 'Not in daily profit IDR 38,000,000']) expect(total).toHaveTextContent(word);
+    for (const word of ['Fixed cost', 'Variable cost', 'Average daily profit', 'Best day', 'Days without a report', 'Worst day', '2 days not complete', 'Unsettled advances IDR 12,500,000', 'Not in daily profit IDR 38,000,000']) expect(total).toHaveTextContent(word);
   });
 
   it('filters in a sheet that names the filters in use', async () => {
