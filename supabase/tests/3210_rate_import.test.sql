@@ -8,7 +8,7 @@
 --   3210: labour_rate_import: report the case of the save for a cut rate ... 'IMP-122 ...'
 begin;
 create extension if not exists pgtap;
-select plan(49);
+select plan(52);
 
 insert into organizations (id, name, default_currency) values
   ('32100000-0000-0000-0000-00000000000a', 'Import Org', 'IDR'), ('32100000-0000-0000-0000-00000000000b', 'Other Org', 'IDR');
@@ -40,7 +40,7 @@ insert into people (org_id, kind, code, name, profile_id, archived_at)
     ('own', 'K-1', 'Kay One', null, null::timestamptz), ('own', 'K-2', 'Kay Two', null, null), ('own', 'K-3', 'Kay Three', null, null), ('own', 'K-4', 'Kay Four', null, null),
     ('own', 'H-1', 'Hand One', null, null), ('own', 'H-2', 'Hand Two', null, null), ('own', 'H-3', 'Hand Three', null, null), ('own', 'H-4', 'Hand Four', null, null),
     ('own', 'K-9', 'Kay Nine', null, null), ('own', 'L-1', 'Login', '32100000-0000-0000-0000-0000000000a5', null),
-    ('own', 'S-1', 'Settled', null, null), ('own', 'F-1', 'Former', null, now()), ('vendor', 'V-1', 'Vendor hand', null, null)) v(k, c, n, p, a);
+    ('own', 'S-1', 'Settled', null, null), ('own', 'S-2', 'Settled Two', null, null), ('own', 'F-1', 'Former', null, now()), ('vendor', 'V-1', 'Vendor hand', null, null)) v(k, c, n, p, a);
 insert into people (org_id, kind, code, name) values ('32100000-0000-0000-0000-00000000000b', 'own', 'B-1', 'Other');
 insert into labour_class_assignments (org_id, worker_id, class_id, effective_from)
   select org_id, id, '32100000-0000-0000-0000-000000000e01', '2026-01-01' from people where org_id = '32100000-0000-0000-0000-00000000000a' and kind = 'own' and code ~ '^[KHS]-[1-8]$';
@@ -98,6 +98,9 @@ select is((select string_agg(k || ' ' || pg_temp.who(k, s), ', ' order by k) fro
   'a1 new, a2 new, a3 42501, a4 42501, a5 42501, a6 42501, a7 light, a8 42501, b1 refused',
   'IMP-002 Admin and Finance import; Executive, Project Manager, Engineer, HR, a light account and a disabled account do not; another organisation finds no person. Save: ' || s)
   from unnest(array[false, true]) s;
+select is((select count(*)::int from pg_proc p, unnest(array['anon', 'authenticated']) r where p.pronamespace = 'public'::regnamespace
+   and p.proname in ('labour_last_approved_day', 'labour_may_be_settled', 'labour_settled_lines', 'labour_settled_changes', 'labour_settled_changed', 'labour_own_rate_put', 'labour_own_rate_apply', 'labour_own_rates_check')
+   and has_function_privilege(r, p.oid, 'execute')), 0, 'IMP-003 no client role can call the internal functions');
 select pg_temp.act_as('a2');
 select throws_ok($$select public.labour_rate_import((select jsonb_agg(pg_temp.r(i, 'K-1', '2026-03-01', '1')) from generate_series(1, 501) i), false)$$, '22023', 'an import holds at most 500 rows', 'IMP-010 501 rows are refused');
 select is((select jsonb_array_length(public.labour_rate_import((select jsonb_agg(pg_temp.r(i, 'none', '2026-03-01', '1')) from generate_series(1, 500) i), false)->'rows')), 500, 'IMP-010 500 rows are read');
@@ -150,6 +153,12 @@ select pg_temp.att('S-1', '2026-03-02'), pg_temp.att('S-1', '2026-03-10');
 select is(pg_temp.undo(pg_temp.r(1, 'S-1', '2026-03-01', '600')), '1 refused settled_hours {"priced_until": "2026-03-10", "first_allowed": "2026-03-11"}', 'IMP-130 the class rate has priced 2 and 10 March: the row names the last priced day and the first allowed start');
 select is(pg_temp.undo(pg_temp.r(1, 'S-1', '2026-03-10', '600'), pg_temp.r(2, 'S-1', '2026-03-11', '600')), '1 refused settled_hours {"priced_until": "2026-03-10", "first_allowed": "2026-03-11"}, 2 new', 'IMP-130 the first allowed start is allowed');
 select is(pg_temp.undo(pg_temp.r(1, 'S-1', '2026-03-01', '500')), '1 new', 'IMP-131 the same price over settled hours is allowed');
+
+insert into labour_cost_rates (org_id, subject_kind, worker_id, class_id, basis, amount, effective_from, effective_to) values
+  ('32100000-0000-0000-0000-00000000000a', 'person', pg_temp.w('S-2'), '32100000-0000-0000-0000-000000000e01', 'hourly', 600, '2026-03-01', '2026-03-05');
+select pg_temp.att('S-2', '2026-03-02'), pg_temp.att('S-2', '2026-03-10');
+select is(pg_temp.undo(pg_temp.r(1, 'S-2', '2026-03-01', '500')), '1 refused settled_hours {"priced_until": "2026-03-02", "first_allowed": "2026-03-03"}', 'IMP-132 10 March keeps its 500, but 2 March had 600: the last day that changes counts');
+select is(pg_temp.undo(pg_temp.r(1, 'S-2', '2026-03-03', '500'), pg_temp.r(2, 'S-2', '2026-02-01', '600')), '1 changed, 2 new', 'IMP-133 row 1 touches no day with another price; row 2 ends on 28 February, before the first hours');
 
 -- ── a preview leaves nothing ────────────────────────────────────────────────────────────────────────────────
 create temp table was as select * from pg_temp.everything();

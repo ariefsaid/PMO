@@ -110,3 +110,4 @@ revoke all on function public.labour_settled_changed(uuid, uuid[], date, date, j
 drop function public.labour_settled_changes(uuid, uuid[], date, date, jsonb);
 drop function public.labour_may_be_settled(uuid, uuid[], date, date);
 drop function public.labour_last_approved_day(uuid, uuid[], date, date);
+drop index public.labour_cost_rates_person_idx;

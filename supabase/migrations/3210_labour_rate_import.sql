@@ -10,6 +10,14 @@
 --   p_check false) and does not read them again. The rule is one: labour_settled_changes compares the lines for both.
 --   labour_settled_lines prices nothing when the span has no approved hours, or no rate that can price them.
 -- Proven by supabase/tests/3210_rate_import.test.sql. Reverse: supabase/migrations/rollback/3210_labour_rate_import_down.sql.
+-- drops: labour_own_rate_apply(uuid,jsonb,date,boolean) | "v_result := public.labour_own_rate_put(p_org, v_worker, v_profile, v, v_rate_id, v_until is null and not p ? 'effective_to');" | The same call, which also passes p_check.
+-- drops: labour_own_rate_put(uuid,uuid,uuid,public.labour_cost_rates,uuid,boolean,boolean) | "v_before := public.labour_settled_lines(p_org, v_keys, v_first, v_last);" | The same read, unless the caller has compared the settled hours already.
+-- drops: labour_settled_changed(uuid,uuid[],date,date,jsonb) | "select max(l.work_date) from public.labour_cost_lines(p_workers => p_keys, p_from => p_from, p_to => p_to, p_lock_org => p_org) l" | The lines come from labour_settled_changes, which holds the comparison.
+-- drops: labour_settled_changed(uuid,uuid[],date,date,jsonb) | "where p_before ? l.record_id::text and p_before->l.record_id::text is distinct from jsonb_build_array(l.amount, l.class_id)" | The same comparison, in labour_settled_changes.
+-- drops: labour_settled_lines(uuid,uuid[],date,date) | "from public.labour_cost_lines(p_workers => p_keys, p_from => p_from, p_to => p_to, p_lock_org => p_org) l where l.rate_id is not null" | The same read, when labour_may_be_settled says that there can be a price.
+
+-- The rates of a login without a people row, next to labour_cost_rates_worker_idx.
+create index labour_cost_rates_person_idx on public.labour_cost_rates (person_id) where person_id is not null;
 
 -- ── the settled hours ───────────────────────────────────────────────────────────────────────────────────────
 -- The last day in the span on which one of these people has approved hours, with or without a price.
