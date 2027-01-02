@@ -8,6 +8,7 @@ vi.mock('@/src/hooks/useDocumentExpiry', () => ({ usePerson: () => h.person }));
 vi.mock('@/src/hooks/useClearance', () => ({ usePersonChecklist: () => ({ data: [], isPending: false, isError: false }) }));
 vi.mock('@/src/hooks/useOrgSwitch', () => ({ useOrgSwitch: () => ({ data: false }) }));
 vi.mock('@/src/auth/usePermission', () => ({ usePermission: () => () => true }));
+vi.mock('@/pages/people/HomeProjectSection', () => ({ HomeProjectSection: ({ person }: { person: { id: string } }) => <div data-testid="home-project">{person.id}</div> }));
 vi.mock('./ExpiryDocumentsCard', () => ({ ExpiryDocumentsCard: () => <div data-testid="docs-card" /> }));
 vi.mock('../admin/MarkLeftDialog', () => ({ MarkLeftDialog: () => null }));
 
