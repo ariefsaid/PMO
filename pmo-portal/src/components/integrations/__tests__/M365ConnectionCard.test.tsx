@@ -42,7 +42,7 @@
  * button (so the mount fetch consumes the default, and the action mock applies to the click).
  */
 // @vitest-environment jsdom
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { describe, it, expect, vi, beforeEach, onTestFinished } from 'vitest';
 import { act, render, screen, fireEvent, within, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import React from 'react';
@@ -655,6 +655,9 @@ describe('AC-M365LOC-001 — English states and actions (fixed copy)', () => {
   });
 
   it('AC-PLC-005: the "connected since" date is the calendar day in the viewer\'s profile timezone', async () => {
+    // A day in the current year shows without its year, so the clock is pinned inside 2026.
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-07-20T05:00:00Z') });
+    onTestFinished(() => { vi.useRealTimers(); });
     featureState.value = true;
     // 03:30 UTC: already Jul 15 in Jakarta (10:30), still Jul 14 in Los Angeles (20:30).
     const nearMidnight = { ...STATUS_ACTIVE, connected_at: '2026-07-15T03:30:00.000Z' };
