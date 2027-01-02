@@ -83,6 +83,16 @@ export async function listProjectCostAmountRows(projectId: string): Promise<Cost
       .order('before_start').range(from, to));
 }
 
+/** The part of a paid claim that a counted purchase carries, as exact text. Project cost leaves it out of Spent (migration 3310). */
+export interface CarriedClaimAmount { claim_id: string; amount: string }
+
+/** Per claim of one project, the part that Spent leaves out. Only claims the caller can read come back. A caller without the project finances right is refused (42501). */
+export async function listCarriedClaimAmounts(projectId: string): Promise<CarriedClaimAmount[]> {
+  const rows = await fetchAllPages<CarriedClaimAmount>((from, to) =>
+    supabase.rpc('project_claim_carried_amounts', { p_project: projectId }).order('claim_id', { ascending: true }).range(from, to));
+  return rows.map((row) => ({ claim_id: v.str(row.claim_id, 'carried.claim_id'), amount: v.money(String(row.amount), 'carried.amount') }));
+}
+
 export async function listProjectCostAmounts(projectId: string): Promise<CostAmountLine[]> {
   return parseCostAmountRows(await listProjectCostAmountRows(projectId));
 }
