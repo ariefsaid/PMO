@@ -125,6 +125,11 @@ describe('a file of a request', () => {
     expect(h.upload).not.toHaveBeenCalled();
   });
 
+  it('names the type first when a file is above the limit and of another type', async () => {
+    const both = Object.defineProperty(new File(['x'], 'run.exe'), 'size', { value: MAX_FILE_BYTES + 1 });
+    await expect(requests.upload({ orgId: 'org', requestId: 'req', file: both })).rejects.toThrow('File type not allowed (.exe)');
+  });
+
   it('signs a link to open one file', async () => {
     h.sign.mockResolvedValue({ data: { signedUrl: 'https://files.example.test/a' }, error: null });
     await expect(requests.fileUrl('org/req/f/a.pdf')).resolves.toBe('https://files.example.test/a');

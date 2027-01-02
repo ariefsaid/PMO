@@ -49,9 +49,9 @@ export const attachFile: Requests['attach'] = (input) => idOf(supabase.rpc('paym
 /** The object path of a file is {organisation}/{request}/{file}/{name}. The bucket policy and `payment_request_attach` read its first two parts. */
 export const uploadFile: Requests['upload'] = async ({ orgId, requestId, file, documentIds, replacesFileId }) => {
   const extension = file.name.slice(file.name.lastIndexOf('.')).toLowerCase();
-  const refusal = fileRefusal(file, MAX_FILE_BYTES);
-  if (refusal === 'type') throw new AppError(`File type not allowed (${extension})`);
-  if (refusal === 'size') throw new AppError('PR_FILE_SIZE: the file is above the limit', '23514');
+  // The type comes first here. Without a limit, the only refusal left is the type.
+  if (fileRefusal(file, Infinity)) throw new AppError(`File type not allowed (${extension})`);
+  if (file.size > MAX_FILE_BYTES) throw new AppError('PR_FILE_SIZE: the file is above the limit', '23514');
   const mime = FILE_MIME_BY_EXT[extension];
   const path = `${orgId}/${requestId}/${crypto.randomUUID()}/${sanitizeFilename(file.name)}`;
   return uploadThenRecord({
