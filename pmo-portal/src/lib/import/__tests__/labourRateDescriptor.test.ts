@@ -20,7 +20,7 @@ function make(lng: 'en' | 'id' = 'en') {
   setActiveLocale({ locale: lng, numberLocale: lng, timezone: 'UTC' });
   const i18n = i18next.createInstance();
   void i18n.init({ lng, initAsync: false, interpolation: { escapeValue: false }, resources: { [lng]: { labourCost: catalogue(lng) } } });
-  return makeLabourRateImportDescriptor('IDR', i18n.t);
+  return makeLabourRateImportDescriptor('IDR', i18n.t, (key) => (lng === 'id' && key === 'Engineer' ? 'Insinyur' : key));
 }
 const words = (text: string | undefined) => text?.replace(/\u00a0/g, ' ');
 const errorsOf = (row: string[], lng: 'en' | 'id' = 'en') => {
@@ -148,7 +148,7 @@ describe('import of labour rates: what happens', () => {
   it.each([
     [{ case: 'changed', ended }, /35,000 per hour ends 30 Nov$/, /35\.000 per jam berakhir 30 Nov$/],
     [{ case: 'new', replaces: { source: 'class', name: 'Direct' } }, 'Replaces the class rate Direct', 'Menggantikan tarif kelas Direct'],
-    [{ case: 'new', replaces: { source: 'role', name: 'Engineer' } }, 'Replaces the role rate Engineer', 'Menggantikan tarif peran Engineer'],
+    [{ case: 'new', replaces: { source: 'role', name: 'Engineer' } }, 'Replaces the role rate Engineer', 'Menggantikan tarif peran Insinyur'],
     [{ case: 'new' }, 'First rate', 'Tarif pertama'],
     [{ case: 'changed' }, 'Replaces the current rate', 'Menggantikan tarif saat ini'],
     [{ case: 'unchanged' }, 'Already saved', 'Sudah tersimpan'],
