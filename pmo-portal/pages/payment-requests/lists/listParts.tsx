@@ -83,7 +83,7 @@ export const FigureCell: React.FC<{ label: string; sums: MoneySum[]; currency: s
   return (
     <div data-testid={testId} className={cn('min-w-0 px-4 py-3 text-control', className)}>
       <p className="text-muted-foreground">{label}</p>
-      <p><Figure tier="tile">{formatTableMoney(main.amount, main.currency)}</Figure></p>
+      <p><Figure className="text-foreground">{formatTableMoney(main.amount, main.currency)}</Figure></p>
       <p className="text-muted-foreground">{of === undefined ? t('bills', { count: main.count }) : t('billsOf', { n: main.count, count: of })}</p>
       {others.map((sum) => <p key={sum.currency}>{`+ ${formatTableMoney(sum.amount, sum.currency, { code: true })}`}<span className="text-muted-foreground">{` · ${t('bills', { count: sum.count })}`}</span></p>)}
     </div>

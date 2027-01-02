@@ -3,6 +3,7 @@ import { onlineManager, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
 import { useAuth } from '@/src/auth/useAuth';
+import { Figure } from '@/src/components/blocks/figures';
 import { Button } from '@/src/components/blocks/ActionButton';
 import { Card, CardPad } from '@/src/components/blocks/Card';
 import { Checkbox } from '@/src/components/blocks/Checkbox';
@@ -413,7 +414,7 @@ export const RequestFormEditor: React.FC<RequestFormEditorProps> = ({ context, p
             </div>
             <div className="flex items-baseline justify-between gap-3 border-border sm:border-t sm:pt-3">
               <span className="text-sm text-muted-foreground">{t('form.total', 'Invoice total')}</span>
-              <output className="text-base font-semibold tabular-nums text-foreground" data-testid="request-total">{total === null || !currency ? '—' : formatCurrency(total, currency)}</output>
+              <output data-testid="request-total"><Figure className="text-foreground">{total === null || !currency ? '—' : formatCurrency(total, currency)}</Figure></output>
             </div>
           </fieldset>
         </FormSection>
