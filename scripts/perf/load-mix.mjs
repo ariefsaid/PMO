@@ -8,6 +8,7 @@
 // usage (on the stack's host, inside its DB lock):
 //   node scripts/perf/load-mix.mjs --users 100 [--ramp 120] [--duration 600] [--think-scale 1] [--out dir] [--url ...] [--allow-remote]
 //        [--db <stack>] (project_id of the stack, default pmo-portal) [--max-late 1] (exit 1 when more % of screens fail or pass 3.5 s)
+//        [--screens a,b] (these screens also come first in the report, each with its first opening)
 // Output: <out>/summary.md (per screen / write / endpoint p50 p95 p99 and errors; DB connections, lock waits, CPU;
 // top statements) and <out>/raw.json.
 import fs from 'node:fs';
@@ -30,9 +31,9 @@ export const ROLES = {
   foreman: { share: 0.30, think: 20000, screens: { 'foreman-home': 1 } },
   site_supervisor: { share: 0.09, think: 20000, screens: { 'site-home': 2, 'site-reports': 2, 'site-work-order': 2, 'site-requests': 2, 'site-request-new': 1, 'site-tasks': 1, 'site-crews': 1, 'site-daily-sales': 1 } },
   storekeeper: { share: 0.04, think: 15000, screens: { 'store-stock': 3, 'store-ledger': 2, 'store-requests': 2, 'store-home': 1 } },
-  project_manager: { share: 0.06, think: 15000, screens: { 'pm-home': 3, 'pm-work-orders': 2, 'pm-work-order': 2, 'pm-approvals': 2, 'pm-project': 1, 'pm-tasks': 1, 'pm-daily-sales': 1 } },
-  finance_officer: { share: 0.04, think: 15000, screens: { 'fin-home': 2, 'fin-billing-board': 2, 'fin-procurement': 2, 'fin-receivables': 1, 'fin-payables': 1, 'fin-approvals': 1 } },
-  executive: { share: 0.02, think: 15000, screens: { 'exec-home': 3, 'exec-reports': 1, 'exec-work-orders': 1, 'exec-daily-sales': 1 } },
+  project_manager: { share: 0.06, think: 15000, screens: { 'pm-home': 3, 'pm-work-orders': 2, 'pm-work-order': 2, 'pm-approvals': 2, 'pm-project': 1, 'pm-tasks': 1, 'pm-daily-sales': 1, 'pm-purchase': 1 } },
+  finance_officer: { share: 0.04, think: 15000, screens: { 'fin-home': 2, 'fin-billing-board': 2, 'fin-procurement': 2, 'fin-receivables': 1, 'fin-payables': 1, 'fin-approvals': 1, 'fin-payment-lists': 1, 'fin-payment-list': 2, 'fin-purchase': 1 } },
+  executive: { share: 0.02, think: 15000, screens: { 'exec-home': 3, 'exec-reports': 1, 'exec-work-orders': 1, 'exec-daily-sales': 1, 'exec-payment-lists': 1, 'exec-payment-list': 1, 'exec-payables': 1 } },
   administrator: { share: 0.01, think: 15000, screens: { 'admin-home': 1, 'admin-administration': 1 } },
 };
 
@@ -59,7 +60,7 @@ export function pool(entries) {
 }
 
 export function parseArgs(argv) {
-  const o = { users: 100, ramp: 120, duration: 600, thinkScale: 1, maxInflight: 256, out: null, url: 'http://127.0.0.1:54321', db: 'pmo-portal', maxLate: null, allowRemote: false };
+  const o = { users: 100, ramp: 120, duration: 600, thinkScale: 1, maxInflight: 256, out: null, url: 'http://127.0.0.1:54321', db: 'pmo-portal', maxLate: null, screens: null, allowRemote: false };
   const num = (k, v) => { const n = Number(v); if (!Number.isFinite(n) || n <= 0) throw new Error(`--${k} needs a positive number`); return n; };
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
@@ -70,6 +71,7 @@ export function parseArgs(argv) {
     else if (a === '--max-inflight') o.maxInflight = num('max-inflight', argv[++i]);
     else if (a === '--max-late') o.maxLate = num('max-late', argv[++i]);
     else if (a === '--db') o.db = argv[++i];
+    else if (a === '--screens') o.screens = String(argv[++i] ?? '').split(',').filter(Boolean);
     else if (a === '--out') o.out = argv[++i];
     else if (a === '--url') o.url = argv[++i];
     else if (a === '--allow-remote') o.allowRemote = true;
@@ -89,6 +91,23 @@ export function verdict(p, maxLate) {
   return { late, pct, ok: maxLate === null || pct <= maxLate };
 }
 
+const ms = (n) => (Number.isFinite(n) ? Math.round(n) : 'n/a');
+const row = (k, e) => `| ${k} | ${e.n} | ${ms(percentile(e.ms, 50))} | ${ms(percentile(e.ms, 95))} | ${ms(percentile(e.ms, 99))} | ${e.err} | ${Object.entries(e.codes).map(([c, x]) => `${c} x${x}`).join(' ') || '-'} |`;
+/** The table rows of the named screens, in that order, each with its first opening. A screen that nobody opened says so: it must not look measured. */
+export function screenRows(pages, keys) {
+  const failed = (e) => (e.failMs?.length ? `, failed after ${ms(Math.min(...e.failMs))} to ${ms(Math.max(...e.failMs))} ms |` : ' |');
+  return keys.flatMap((k) => {
+    const found = [k, `${k} (cold)`].filter((x) => pages[x]).map((x) => row(x, pages[x]).replace(/ \|$/u, failed(pages[x])));
+    return found.length ? found : [`| ${k} | 0 | not opened in the measured time | | | | |`];
+  });
+}
+
+// A small role opens few screens in a short run, so chance can leave a named screen out. Each role therefore opens its named screens once before its random picks.
+export function namedFirst(keys) {
+  const queues = Object.fromEntries(Object.entries(ROLES).map(([role, r]) => [role, keys.filter((k) => r.screens[k])]));
+  return (role) => queues[role].shift();
+}
+
 // Accounts per role for N users: largest-remainder split of ROLES shares, account numbers 1..k of each role.
 export function assignRoles(users) {
   const keys = Object.keys(ROLES);
@@ -99,6 +118,12 @@ export function assignRoles(users) {
   return keys.flatMap((k, i) => Array.from({ length: n[i] }, (_, j) => ({ role: k, n: j + 1 })));
 }
 
+// The Monday four weeks before this week: the start of a person's own timesheets on the home screen.
+export function weekWindow(today) {
+  const day = new Date(`${today}T00:00:00Z`);
+  return { weekStartMinus28: new Date(day - ((day.getUTCDay() + 6) % 7 + 28) * 864e5).toISOString().slice(0, 10) };
+}
+
 // The placeholders a screen's stored calls carry, for account n of a role (the seed's naming, large-org-field-seed.sql).
 export function seedVars(role, n) {
   const userId = seedId(`lf-user-${role}-${n}`);
@@ -106,7 +131,8 @@ export function seedVars(role, n) {
   const wo = { field_user: 1 + (n - 1) % 300, foreman: n, site_supervisor: n, storekeeper: (n - 1) * 10 + 1, project_manager: (n - 1) * 10 + 1 }[role] ?? 1;
   Object.assign(v, { wo, workOrderId: seedId(`lf-wo-${wo}`), crewId: seedId(`lf-crew-${wo}`), warehouseId: seedId(`lf-wh-${1 + Math.floor((wo - 1) / 10)}`) });
   if (role === 'foreman') Object.assign(v, { wo2: n + 150, workOrderId2: seedId(`lf-wo-${n + 150}`), crewId2: seedId(`lf-crew-${n + 150}`) });
-  return v;
+  // Payment requests (payment-requests-seed.sql): the long lists in payment, sent and draft; request n and purchase n of the account.
+  return Object.assign(v, { paymentListId: seedId(`lf-pl-${[285, 290, 295, 300][(n - 1) % 4]}`), paymentRequestId: seedId(`lf-pr-${n}`), procurementId: seedId(`lf-pp-${n}`) });
 }
 
 // The people a crew's roster names (10 workers + the field users placed in it).
@@ -116,7 +142,12 @@ export function crewWorkers(c) {
   return out;
 }
 
-// A call is the shell's when every screen of that login makes it (or, for one-screen logins, 80% of all screens do).
+// Reads the app keeps for the session (useWaitingForYouCount.ts, NotificationBell.tsx). They start after the screen's own data, and Home gives the count itself,
+// so a recording of one screen can lack them.
+const SESSION_READS = ['/rest/v1/rpc/my_waiting_for_you_count', '/rest/v1/notifications?select=*&read_at=is.null'];
+
+// A call is the shell's when every screen of that login makes it (or, for one-screen logins, 80% of all screens do), or when it is a read of the session.
+// refresh: the shell's calls of each login, from any of its screens.
 export function shellCalls(fixture) {
   const sig = (c) => `${c.method} ${c.path} ${c.body ?? ''}`;
   const all = Object.values(fixture);
@@ -124,13 +155,16 @@ export function shellCalls(fixture) {
   for (const r of all) for (const s of new Set(r.calls.map(sig))) freq[s] = (freq[s] || 0) + 1;
   const byEmail = {};
   for (const r of all) (byEmail[r.email] ??= []).push(r);
-  const shell = {};
+  const shell = {}, refresh = {};
   for (const [email, rs] of Object.entries(byEmail)) {
     const sets = rs.map((r) => new Set(r.calls.map(sig)));
     shell[email] = new Set(rs.length > 1 ? [...sets[0]].filter((s) => sets.every((x) => x.has(s)))
       : [...sets[0]].filter((s) => freq[s] >= 0.8 * all.length));
+    const calls = new Map(rs.flatMap((r) => r.calls.map((c) => [sig(c), c])));
+    for (const [s, c] of calls) if (SESSION_READS.includes(c.path)) shell[email].add(s);
+    refresh[email] = [...shell[email]].map((s) => calls.get(s));
   }
-  return { sig, shell };
+  return { sig, shell, refresh };
 }
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -145,8 +179,9 @@ async function main() {
   if (!anon) throw new Error('set SUPABASE_ANON_KEY (the stack\'s anon key)');
   const out = o.out ?? path.join(process.cwd(), `load-mix-${o.users}u`);
   fs.mkdirSync(out, { recursive: true });
-  const { sig, shell } = shellCalls(fixture);
+  const { sig, shell, refresh } = shellCalls(fixture);
   const dv = dateVars();
+  Object.assign(dv, weekWindow(dv.today));
 
   // ── sign in every account (real password grant), resolve its rows ──
   const vus = assignRoles(o.users);
@@ -162,6 +197,12 @@ async function main() {
   };
   for (let i = 0; i < vus.length; i += 20) await Promise.all(vus.slice(i, i + 20).map(signIn));
   console.error(`${vus.length} accounts signed in`);
+  // A missing seed would show as a few failed screens among hundreds, and could pass the limit.
+  const payer = vus.find((v) => v.role === 'finance_officer');
+  if (payer) {
+    const r = await fetch(`${o.url}/rest/v1/rpc/payment_list_detail`, { method: 'POST', headers: { apikey: anon, authorization: `Bearer ${payer.token}`, 'content-type': 'application/json' }, body: JSON.stringify({ p_list_id: payer.vars.paymentListId }) });
+    if (!r.ok) throw new Error(`the payment lists are not in this database (${r.status}): load scripts/perf/payment-requests-seed.sql after the large-org seeds`);
+  }
   const viewer = vus.find((v) => ['executive', 'administrator', 'project_manager'].includes(v.role));
   if (viewer) {
     const rows = await (await fetch(`${o.url}/rest/v1/projects?select=id&order=code.asc&limit=30&code=like.LG-*`, { headers: { apikey: anon, authorization: `Bearer ${viewer.token}` } })).json();
@@ -173,7 +214,7 @@ async function main() {
   const steadyAt = t0 + o.ramp * 1000, endAt = steadyAt + o.duration * 1000;
   const inSteady = () => { const t = performance.now(); return t >= steadyAt && t < endAt; };
   const pages = {}, calls = {}, writes = {};
-  const add = (m, k, ms, ok, status) => { const e = (m[k] ??= { ms: [], n: 0, err: 0, codes: {} }); e.n++; if (ok) e.ms.push(ms); else { e.err++; e.codes[status] = (e.codes[status] || 0) + 1; } };
+  const add = (m, k, ms, ok, status) => { const e = (m[k] ??= { ms: [], n: 0, err: 0, codes: {} }); e.n++; if (ok) e.ms.push(ms); else { e.err++; (e.failMs ??= []).push(ms); e.codes[status] = (e.codes[status] || 0) + 1; } };
   const lag = monitorEventLoopDelay({ resolution: 20 });
 
   // Requests in flight across all users at most --max-inflight (default 256): the edge in front of the API holds the
@@ -242,6 +283,7 @@ async function main() {
   };
 
   const pick = (screens) => { const e = Object.entries(screens); let x = Math.random() * e.reduce((s, [, w]) => s + w, 0); for (const [k, w] of e) if ((x -= w) <= 0) return k; return e[0][0]; };
+  const nextNamed = namedFirst(o.screens ?? []);
   const runVu = async (vu, i) => {
     await sleep((i / vus.length) * o.ramp * 1000);
     const role = ROLES[vu.role];
@@ -255,9 +297,9 @@ async function main() {
       if (performance.now() >= endAt) break;
       if (performance.now() - lastShell > 300000) { // session reads refresh every 5 minutes (SERVER_SESSION_STALE_TIME)
         lastShell = performance.now();
-        await Promise.all(fixture[first].calls.filter((c) => shell[fixture[first].email].has(sig(c))).map((c) => call(vu, c, 'shell refresh')));
+        await Promise.all(refresh[fixture[first].email].map((c) => call(vu, c, 'shell refresh')));
       }
-      const key = pick(role.screens);
+      const key = (inSteady() && nextNamed(vu.role)) || pick(role.screens);
       await loadScreen(vu, key, false);
       if (w?.once && !onceDone && inSteady()) { onceDone = true; await w.run(vu); } // clock in once, early in the measured window; the home then reloads
       if (w && !w.once && Math.random() < w.p && (vu.role !== 'project_manager' || key === 'pm-approvals')) await w.run(vu);
@@ -294,8 +336,7 @@ async function main() {
   const top = await psql("select calls, round(total_exec_time)::int, round(mean_exec_time::numeric,1), round(max_exec_time::numeric)::int, left(regexp_replace(query, '\\s+', ' ', 'g'), 220) from pg_stat_statements where query not ilike '%pg_stat_statements%' order by total_exec_time desc limit 25");
 
   // ── report ──
-  const f = (n) => (Number.isFinite(n) ? Math.round(n) : 'n/a');
-  const row = (k, e) => `| ${k} | ${e.n} | ${f(percentile(e.ms, 50))} | ${f(percentile(e.ms, 95))} | ${f(percentile(e.ms, 99))} | ${e.err} | ${Object.entries(e.codes).map(([c, x]) => `${c} x${x}`).join(' ') || '-'} |`;
+  const f = ms;
   const head = (h) => `| ${h} | Count | p50 ms | p95 ms | p99 ms | Errors | Error statuses |\n|---|---|---|---|---|---|---|`;
   const totalCalls = Object.values(calls).reduce((s, e) => s + e.n, 0);
   const totalPages = Object.values(pages).reduce((s, e) => s + e.n, 0);
@@ -313,6 +354,7 @@ async function main() {
     `Load generator event-loop delay p99 ${f(lag.percentile(99) / 1e6)} ms (a high value means the generator, not the server, was saturated).`, '',
     `Overall (all API calls pooled): p50 ${f(percentile(poolCalls.ms, 50))} ms, p95 ${f(percentile(poolCalls.ms, 95))} ms, p99 ${f(percentile(poolCalls.ms, 99))} ms; error rate ${(poolCalls.rate * 100).toFixed(2)}% (${poolCalls.err} of ${poolCalls.n}).`,
     `Overall (whole screens pooled): p50 ${f(percentile(poolPages.ms, 50))} ms, p95 ${f(percentile(poolPages.ms, 95))} ms, p99 ${f(percentile(poolPages.ms, 99))} ms; error rate ${(poolPages.rate * 100).toFixed(2)}% (${poolPages.err} of ${poolPages.n}).`, '',
+    ...(o.screens ? ['## The named screens', '', head('Screen'), ...screenRows(pages, o.screens), ''] : []),
     '## Screens (whole screen: every call in parallel, first to last)', '', head('Screen'),
     ...Object.entries(pages).sort((a, b) => percentile(b[1].ms, 95) - percentile(a[1].ms, 95)).map(([k, e]) => row(k, e)), '',
     '## Writes', '', head('Write'), ...Object.entries(writes).map(([k, e]) => row(k, e)), '',
