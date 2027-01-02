@@ -1,6 +1,6 @@
 -- 3280_claim_line_purchase.test.sql — a line of an expense claim names the purchase that it paid, and daily profit counts that spending once.
 -- Migrations under test: 3280 (the link and its guards), 3289 (dp_goods_cost), 3290 (dp_lines_paid_by_purchase, and dp_cost_expenses leaves such lines out)
--- and 3296 (the opened day leaves such a line out).
+-- and 3296 (the opened day shows such a line without an amount).
 -- MUTATION NOTES (break the rule in the migration; the named assertion must go red; restore):
 --   mut:clp_read ............. 'a claimant whose prices are hidden names a purchase that they can read'
 --   mut:clp_project .......... 'a purchase of another project is refused in words'
@@ -15,7 +15,7 @@
 --   mut:dp_line_bill_day ..... 'a subcontract bill that is paid tomorrow is no cost yet, so the line counts'
 --   mut:dp_line_work ......... 'a subcontract with work and without a bill: the work carries the purchase, so the line adds nothing'
 --   mut:dp_line_beside_work .. 'a paid bill beside work without a rate has no counted cost, so the line counts'
---   mut:dpr_line_linked ...... 'the opened day shows the line without a purchase and leaves the two others out'
+--   mut:dp_line_shown ........ 'the opened day shows the line as counted with its purchase, without an amount'
 begin;
 create extension if not exists pgtap;
 select plan(111);
@@ -357,9 +357,9 @@ select is((select string_agg(q.d || ' ' || q.k || ' ' || trim_scale(q.a), '; ' o
              select to_char((g.entry).work_date, 'MM-DD') as d, (g.entry).group_key as k, sum((g.entry).amount) as a
                from dp_goods_cost(pg_temp.u('org'), array[pg_temp.u('f2')], array[pg_temp.u('f2b')], '2026-10-01', '2026-10-31') g where g.procurement_id = pg_temp.u('f2b') group by 1, 2) q),
   '10-05 fuel 500; 10-05 materials 500', 'the goods rule gives the purchase, the day, the group and the amount');
-select is((select string_agg(r ->> 'label' || ' ' || coalesce(r ->> 'amount', '-'), '; ' order by o)
+select is((select string_agg(r ->> 'label' || ' ' || coalesce(r ->> 'amount', '-') || ' ' || (r ->> 'countedWithPurchase'), '; ' order by o)
              from jsonb_array_elements(dp_day_records(pg_temp.u('org'), pg_temp.u('p5'), '2026-10-12', true, (select to_jsonb(f) -> 'by_group' from dp_day_figures(pg_temp.u('org'), array[pg_temp.u('p5')], '2026-10-12', '2026-10-12') f))) with ordinality x(r, o)),
-  'Other · made up 7.00', 'the opened day shows the line without a purchase and leaves the two others out');
+  'Other · made up 7.00 false; Other · made up - true; Other · made up - true', 'the opened day shows the line as counted with its purchase, without an amount');
 
 -- ── no other figure changes ─────────────────────────────────────────────────────────────────────────
 -- The pair of purchase and claim counts twice in these figures with and without the link. This test pins that the link changes nothing.
