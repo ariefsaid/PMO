@@ -1,7 +1,7 @@
 -- The "who may approve" list of claims answers faster (#3778).
 -- For each approver it asked for whom that person stands in, also where the claim has no stand-in. It now asks only when the claim has one.
 -- Same rows, order, names, amounts, refusals and access as before.
--- Proof: supabase/tests/3378_claim_routes_ask_stand_ins_once.test.sql. Rollback: rollback/3378_claim_routes_ask_stand_ins_once_down.sql.
+-- Proof: supabase/tests/2910_spend_route_stand_ins.test.sql, which reads the name of the person away. Rollback: rollback/3378_claim_routes_ask_stand_ins_once_down.sql.
 -- drops: get_expense_claim_approval_routes(uuid[]) | "|| case when b.exc then '{}'::jsonb else public.spend_route_stood_for(b.stand_ins, pf.id) end)" | the same answer, without the question when the claim has no stand-in
 
 create or replace function public.get_expense_claim_approval_routes(p_ids uuid[])
