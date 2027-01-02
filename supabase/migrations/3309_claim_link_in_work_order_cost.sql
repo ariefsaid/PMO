@@ -1,7 +1,7 @@
 -- 3309_claim_link_in_work_order_cost.sql — work order cost counts a purchase and the claim line that names it once (owner, 2 January 2027; see 3306).
 -- A line adds nothing when its purchase counts in any work order of the project. A purchase of no work order leaves the line on the work order of the claim.
 -- The cost page then takes the line out of the part without a work order, so that the project total counts the spending once.
--- A claim of which nothing counts stays in the list without an amount (reason outside-basis). A claim of which a part counts shows that part.
+-- A claim of which nothing counts stays in the list without an amount (reason counted-with-purchase). A claim of which a part counts shows that part.
 -- Tests: supabase/tests/3306_claim_link_in_costs.test.sql. Rollback: rollback/3309_claim_link_in_work_order_cost_down.sql.
 
 -- The lines that add nothing to work order cost. p_bills and p_balances are the bills and the purchase balances that the cost read counts in a work order,
@@ -237,7 +237,7 @@ begin
     from claim_rows k where not k.counted
   union all
   select 'expense_claim', k.id, p_project_id, k.work_order_id, k.discipline_id, k.on_date, k.claim_number, k.currency,
-         null::text, 'outside-basis', null::numeric, null::text, null::uuid
+         null::text, 'counted-with-purchase', null::numeric, null::text, null::uuid
     from claim_cost k where k.carried                                                                      -- mut:link_wo_shown
   union all
   select 'other_revenue', md5(p_project_id::text || ':' || coalesce(w.currency, '?'))::uuid,
