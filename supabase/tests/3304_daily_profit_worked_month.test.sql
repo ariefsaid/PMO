@@ -41,9 +41,10 @@
 -- MUTATION NOTES (break the tagged line; the named assertion must go red; restore):
 --   mut:dp_bill_one_group ... 'INV-3 the bill of a certificate is the cost of its work, also with days of a machine'
 --   mut:dp_goods_cover_method 'INV-3 under stock price a subcontract bill with days of fuel counts on its payment day'
+--   mut:dp_owned_before_rent  'REQ-13 a machine that is rented later keeps its monthly cost for the days before the rent'
 begin;
 create extension if not exists pgtap;
-select plan(40);
+select plan(43);
 
 create function pg_temp.u(k text) returns uuid language sql immutable as $$ select md5('dp3304-' || k)::uuid $$;
 set local session_replication_role = replica;
@@ -232,6 +233,9 @@ select is_empty($$
   'REQ-30 to REQ-34 the page: state, revenue, both columns, unused, estimate, profit and expected profit of each day are the ones by hand');
 select is((select count(*)::integer from shown), 93, 'the page has each day of May once for each project');
 select is_empty($$ select s.prj, s.day from shown s join said d on d.what = 'day ' || s.prj || ' ' || s.day where d.j -> 'cells' is distinct from s.j $$, 'the opened day gives the same figures as the page');
+select is_empty($$ select s.prj, s.day, g.key, g.value ->> 'amount', r.total from shown s join said d on d.what = 'day ' || s.prj || ' ' || s.day cross join lateral jsonb_each(s.j -> 'byGroup') g
+  cross join lateral (select coalesce(sum((x ->> 'amount')::numeric), 0) as total from jsonb_array_elements(d.j -> 'records') x where x ->> 'groupKey' = g.key) r where r.total <> (g.value ->> 'amount')::numeric $$,
+  'REQ-37 the records of each opened day add up to the amount of their group');
 select is_empty($$ select a.k from asked a join said f on f.what = 'file' cross join lateral jsonb_array_elements(f.j -> 'rows') r join said p on p.what = 'page ' || a.k
   where r ->> 'projectId' = a.id::text and r -> 'days' is distinct from p.j -> 'days' $$, 'the file gives the same days as the page');
 select is((select count(*)::integer from said s cross join lateral jsonb_array_elements(s.j -> 'rows') r where s.what in ('list', 'file') and r ->> 'projectId' in (select id::text from asked)), 6, 'the list and the file hold the three projects');
@@ -298,6 +302,14 @@ select is_empty($$ (select prj, day, grp, amount, unused from year_end) except a
 select is((select array_agg(a.k || ' ' || x.total || ' ' || x.days order by a.k) from unnest(array['S', 'T']) a(k) cross join lateral (select sum(c.amount) as total, count(*) as days from pg_temp.spent(array[a.k], '2026-02-01', '2026-02-28') c) x),
   array['S 1050.00 20', 'T 350.00 7'], 'REQ-13 a change of rate and an archive date: each day costs the rate of that day, and none costs more');
 
+-- Barge: owned at 2,200 a month, home U, rented from 16 April to 29 May at 440 a month. April 2026 has 22 working days, 11 before the 16th:
+-- 11 x 100 = 1,100 as an owner, then 11 x 20 = 220 of rent as an estimate. March keeps its 2,200. In June the rent is over, and the earlier cost does not return.
+select pg_temp.project('U'), pg_temp.machine('Barge', null, 2200, '{"2025-01-01":"U"}');
+insert into equipment_rental_terms (org_id, asset_id, vendor_id, rate, basis, currency, rented_from, rented_to) values (pg_temp.u('org'), pg_temp.u('Barge'), pg_temp.u('unit-vendor'), 440, 'month', 'IDR', '2026-04-16', '2026-05-29');
+update equipment_assets set ownership = 'rented' where id = pg_temp.u('Barge');
+select is((select string_agg(m || ' ' || coalesce((select sum(c.amount) || ' est ' || sum(c.estimate_amount) from dp_cost_machines(pg_temp.u('org'), array[pg_temp.u('U')], m::date, (m::date + interval '1 month - 1 day')::date) c), 'nothing'), '; ' order by m)
+  from unnest(array['2026-03-01', '2026-04-01', '2026-06-01']) m), '2026-03-01 2200.00 est 0; 2026-04-01 1320.00 est 220.00; 2026-06-01 0 est 0', 'REQ-13 a machine that is rented later keeps its monthly cost for the days before the rent');
+
 -- ── one record, one cost group ──────────────────────────────────────────────────────────────────────
 -- Each project below holds one record and the whole of April 2026, so its answer is every group that the record reaches.
 create function pg_temp.groups(prj text) returns text language sql as $$
@@ -322,6 +334,8 @@ select is(pg_temp.groups('n2'), 'subcontractors 950', 'INV-3 and also with days 
 select is(pg_temp.groups('n3'), 'subcontractors 950', 'INV-3 and also when an hourly check names it');
 select is(pg_temp.groups('n4'), 'fuel 700', 'INV-3 under a price per litre a subcontract bill with days of fuel is fuel');
 select is(pg_temp.groups('n5'), 'machines_day_hour 500', 'INV-3 a bill with days of a machine and of fuel is the cost of the machine');
+select is((select string_agg(x ->> 'kind' || ' ' || (x ->> 'amount') || ' ' || (x ->> 'isEstimate'), ', ') from jsonb_array_elements(daily_profit_day(jsonb_build_object('project_id', pg_temp.u('n1'), 'date', '2026-04-08')) -> 'records') x),
+  'rent 240.00 true', 'the opened day marks the rent as an estimate while no bill of the machine came');
 select pg_temp.fuel('stock');
 select is(pg_temp.groups('n2'), 'subcontractors 950', 'INV-3 under stock price the bill of a certificate with days of fuel is the cost of its work');
 select is(pg_temp.groups('n4'), 'subcontractors 700', 'INV-3 under stock price a subcontract bill with days of fuel counts on its payment day');

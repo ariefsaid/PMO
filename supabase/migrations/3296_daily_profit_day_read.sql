@@ -97,7 +97,7 @@ begin
       select h.invoice_id, h.asset_id from public.hourly_rental_checks h where h.org_id = p_org and h.asset_id = any (v_assets) and p_date between h.period_from and h.period_to) k
      where k.invoice_id in (select l.invoice_id from public.dp_live_bills(p_org, array(
              select b.invoice_id from public.dp_bill_covers b where b.org_id = p_org and b.asset_id = any (v_assets) and p_date between b.cover_from and b.cover_to
-             union select h.invoice_id from public.hourly_rental_checks h where h.org_id = p_org and h.asset_id = any (v_assets) and p_date between h.period_from and h.period_to)) l)
+             union select h.invoice_id from public.hourly_rental_checks h where h.org_id = p_org and h.asset_id = any (v_assets) and p_date between h.period_from and h.period_to)) l where l.has_machine_days)
   ),
   machine_days as (
     select d.*, a.code || ' · ' || a.name as label, x.here, x.total, x.record_id, x.projects, x.weights, d.currency is distinct from v_currency or v_foreign as is_foreign,

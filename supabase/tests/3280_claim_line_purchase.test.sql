@@ -18,7 +18,7 @@
 --   mut:dpr_line_linked ...... 'the opened day shows the line without a purchase and leaves the two others out'
 begin;
 create extension if not exists pgtap;
-select plan(112);
+select plan(111);
 
 -- ── fixture ─────────────────────────────────────────────────────────────────────────────────────────
 create function pg_temp.u(k text) returns uuid language sql immutable as $$ select md5('clp3280-' || k)::uuid $$;

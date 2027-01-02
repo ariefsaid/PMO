@@ -98,20 +98,21 @@ create function public.dp_machine_days(p_org uuid, p_assets uuid[], p_from date,
      where a.org_id = p_org and (p_assets is null or a.id = any (p_assets))
   ),
   cost as materialized (
-    select t.asset_id, t.basis, t.rate, t.currency, t.rented_from as from_day, coalesce(t.rented_to, 'infinity'::date) as to_day
+    select t.asset_id, t.basis, t.rate, t.currency, t.rented_from as from_day, coalesce(t.rented_to, 'infinity'::date) as to_day, true as rented
       from public.equipment_rental_terms t join asset a on a.id = t.asset_id and a.rented where t.org_id = p_org
     union all
-    -- a row ends at the latest on the day before the next row starts
+    -- a row ends at the latest on the day before the next row starts, and before the first rent of a machine that was owned until then
     select c.asset_id, 'month', c.amount, c.currency, c.starts_on,
-           least(coalesce(c.ends_on, 'infinity'::date), coalesce(lead(c.starts_on) over (partition by c.asset_id order by c.starts_on) - 1, 'infinity'::date))
-      from public.equipment_monthly_costs c join asset a on a.id = c.asset_id and not a.rented where c.org_id = p_org and c.archived_at is null
+           least(coalesce(c.ends_on, 'infinity'::date), coalesce(lead(c.starts_on) over (partition by c.asset_id order by c.starts_on) - 1, 'infinity'::date),
+                 coalesce((select min(t.rented_from) from public.equipment_rental_terms t where t.asset_id = a.id and t.org_id = p_org and a.rented) - 1, 'infinity'::date)), false  -- mut:dp_owned_before_rent
+      from public.equipment_monthly_costs c join asset a on a.id = c.asset_id where c.org_id = p_org and c.archived_at is null
   ),
   home as materialized (
     select h.asset_id, h.project_id, h.starts_on as from_day, lead(h.starts_on) over (partition by h.asset_id order by h.starts_on) as next_day
       from public.equipment_home_projects h join asset a on a.id = h.asset_id where h.org_id = p_org
   ),
   days as (
-    select a.id as asset_id, c.day, a.rented, c.is_working, c.working_days_in_month, c.is_last_working_day, k.basis, k.rate, k.currency, h.project_id,
+    select a.id as asset_id, c.day, coalesce(k.rented, a.rented) as rented, c.is_working, c.working_days_in_month, c.is_last_working_day, k.basis, k.rate, k.currency, h.project_id,
            count(*) filter (where c.is_working and k.basis = 'month')
              over (partition by a.id, date_trunc('month', c.day::timestamp), k.basis, k.rate, k.currency) = c.working_days_in_month as whole_month
       from asset a
