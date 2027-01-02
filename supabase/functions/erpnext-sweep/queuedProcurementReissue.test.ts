@@ -45,7 +45,7 @@ const quarantinedRow = {
 const bindingRow = { site_url: org.siteUrl, version_major: 15, activated_at: '2026-01-01T00:00:00Z', config: { company: 'PMO Smoke Co' } };
 
 /** The service client: one quarantined row; the purchase rule answers `refusal`; records RPCs and their args. */
-function fakeServiceClient(refusal: string | null) {
+function fakeServiceClient(refusal: string | null, billRefusal: string | null = null) {
   const rpcs: Array<{ fn: string; args: Record<string, unknown> }> = [];
   const client = {
     from: (table: string) => {
@@ -71,13 +71,14 @@ function fakeServiceClient(refusal: string | null) {
       if (fn === 'billing_officer_key_held') return { data: false, error: null }; // 2895: no key
       if (fn === 'actor_authorization_state') return { data: { role: 'Finance', active: true }, error: null };
       if (fn === 'procurement_create_refusal') return { data: refusal, error: null };
+      if (fn === 'payment_request_erp_bill_refusal') return { data: billRefusal, error: null };
       return { data: 1, error: null };
     },
   };
   return { client: client as unknown as SupabaseClient, rpcs };
 }
 
-async function drive(client: SupabaseClient): Promise<{ error: unknown; erpRequests: string[] }> {
+async function drive(client: SupabaseClient, sent: AdapterCommand = command): Promise<{ error: unknown; erpRequests: string[] }> {
   const originalFetch = globalThis.fetch;
   const originalResolveDns = Deno.resolveDns;
   const erpRequests: string[] = [];
@@ -89,7 +90,7 @@ async function drive(client: SupabaseClient): Promise<{ error: unknown; erpReque
     return Promise.resolve(new Response(JSON.stringify({ exc_type: 'ValidationError' }), { status: 417 }));
   }) as typeof fetch;
   try {
-    const deps = await buildMoneyWriteDepsLive(client, org, { command, actorUserId: ACTOR, outboxRecordId: ORDER, persistPayload: false }, cache());
+    const deps = await buildMoneyWriteDepsLive(client, org, { command: sent, actorUserId: ACTOR, outboxRecordId: ORDER, persistPayload: false }, cache());
     // The recovery probe finds nothing, so the next step would mint a new ERP document.
     deps.money.probeByRemarksKey = async () => null;
     try {
@@ -125,6 +126,20 @@ Deno.test('control: a reissue the purchase rules allow goes on to ERP', async ()
   assert(!rpcs.some((c) => c.fn === 'mark_outbox_held'), 'an allowed reissue is not held');
   assert(erpRequests.length > 0, `an allowed reissue reaches ERP, or the refusal test above proves nothing (saw ${erpRequests.length})`);
 });
+
+const bill: AdapterCommand = { ...command, record: { id: ORDER, erp_doc_kind: 'purchase-invoice', procurementId: PURCHASE, paymentRequestId: ORDER, supplier: 'Supplier A', amount: 100, currency: 'IDR', taxAmounts: { vatAmount: 0, withheldAmount: 0, pphType: null }, taxes: [], taxesFromAmounts: true, items: [{ item_code: 'ITEM-1', qty: 1, rate: 100 }] } as never };
+for (const code of ['PR_ERP_OWNED', 'PR_ERP_ONE_BILL']) {
+  Deno.test(`a quarantined bill reissue is held on ${code}`, async () => {
+    const { client, rpcs } = fakeServiceClient(null, `${code}: a sentence`);
+    const { error, erpRequests } = await drive(client, bill);
+    assert((error as { code?: string } | null)?.code === 'command-held', `expected the row to be held, got: ${String(error)}`);
+    assert(!erpRequests.some((r) => r.startsWith('POST')), `no bill may reach ERP, saw: ${erpRequests.join(', ')}`);
+    const asked = rpcs.find((c) => c.fn === 'payment_request_erp_bill_refusal')!.args;
+    assert(asked.p_org_id === ORG && asked.p_creates === true && asked.p_record_id === ORDER && asked.p_procurement_id === PURCHASE && asked.p_payment_request_id === ORDER, JSON.stringify(asked));
+    const held = rpcs.find((c) => c.fn === 'mark_outbox_held');
+    assert(String(held?.args.p_reason).includes(code), `the hold carries the named reason: ${JSON.stringify(held?.args)}`);
+  });
+}
 
 Deno.test('a verified receipt recovery posts its saved supplier and order references', async () => {
   const { client } = fakeServiceClient(null);

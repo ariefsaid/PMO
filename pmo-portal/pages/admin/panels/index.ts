@@ -60,7 +60,7 @@ export const SECTION_NAMESPACES: Partial<Record<AdministrationSection, readonly 
   'labour-cost': ['labourCost', 'projects', 'refusals'],
   'fuel-price': ['dailyProfit', 'refusals'],
   modules: ['finance', 'materialRequests'],
-  accounting: ['billingSteps'],
+  accounting: ['billingSteps', 'paymentRequests', 'paymentRequestsSettings', 'paymentRequestsSteps', 'paymentRequestsImport', 'import', 'refusals'],
   projects: ['closeout', 'crews', 'dailyProfit', 'refusals', 'siteReport', 'workInHand', 'workOrderCost', 'workOrderRevenuePlan', 'workOrders'],
 };
 

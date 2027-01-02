@@ -39,7 +39,7 @@ export default function AccountingPanel({ label }: PanelProps) {
     <div data-testid="administration-panel-accounting" data-first-content={taxDefault.isPending ? 'pending' : 'ready'} className="min-w-0">
       <SectionName name={label('accounting')} />
       <AdminReadOnlyScope readOnly={!may('manage', 'orgAccounting')} renderNotice={false}>
-      <AccountingStatus />
+      {activeGroup !== 'accounting-payment-requests' && <AccountingStatus />}
       <SettingsGroups>
         <AdminSection
           id="accounting-tax"

@@ -55,6 +55,13 @@ describe('organisation setting reads in the same moment share one request', () =
     expect([life, leave, mod]).toEqual(['demo', { enabled: true, approver_role: 'Admin' }, true]);
   });
 
+  it('the rail takes the payment request switch from the shell read already made: no request of its own', async () => {
+    h.state.rows = [{ default_currency: 'IDR', default_locale: 'id', default_number_locale: 'id-ID', default_timezone: 'Asia/Jakarta', lifecycle_state: 'demo', clearance_checklist_enabled: false, payment_requests_enabled: true }];
+    await orgSwitchRepository.read('clearance');
+    const before = h.from.mock.calls.length;
+    expect(await orgSwitchRepository.read('paymentRequests')).toBe(true);
+    expect(h.from.mock.calls.length).toBe(before);
+  });
   it('the rail takes the clearance switch from the shell read already made: no request of its own (#3275)', async () => {
     h.state.rows = [{ default_currency: 'IDR', default_locale: 'id', default_number_locale: 'id-ID', default_timezone: 'Asia/Jakarta', lifecycle_state: 'demo', leave_requests_enabled: true, leave_approver_role: 'Admin', module_people_crews: true, clearance_checklist_enabled: true }];
     await getOrgDefaultCurrency();

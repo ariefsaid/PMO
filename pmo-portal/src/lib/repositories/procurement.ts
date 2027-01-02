@@ -1,5 +1,7 @@
 /** Procurement case and phase-file repository implementations, including the externally-owned record creators. */
 import { routeDomainWrite } from '@/src/lib/adapterSeam/ownershipCache';
+import { isPaymentRequestBill, paymentRequestBillCommand } from '@/src/lib/adapterSeam/paymentRequestBill';
+import { AppError } from '@/src/lib/appError';
 import {
   listProcurements,
   getProcurementHeadline,
@@ -32,6 +34,7 @@ import {
   saveBillCover,
   removeBillCover,
   setProcurementInvoiceEfaktur,
+  type CreateInvoiceInput,
   type ProcurementReceiptRow,
   type ProcurementInvoiceRow,
 } from '@/src/lib/db/procurementLifecycle';
@@ -70,6 +73,7 @@ import { getPoNeededByRequired, setPoNeededByRequired, getProcurementNeededBy, s
 import { wrap } from './repositoryErrors';
 import type { AppSupabaseClient } from '@/src/lib/supabase/clientType';
 import { dispatchCreate } from './repositoryDispatch';
+import type { CommandIntent } from './contracts/commandIntent';
 import type { ProcurementFileRepository, ProcurementListOptions, ProcurementRepository } from './contracts/procurement';
 import { getPurchaseScopedPage, getPurchaseScopedRest, readRemainingPurchasePages } from '@/src/lib/db/purchaseScopedPage';
 
@@ -98,6 +102,35 @@ async function viaErp<T>(procurementId: string, send: () => Promise<T>, native: 
     if ((err as { code?: unknown } | null)?.code === 'pre-cutover') return native();
     throw err;
   }
+}
+
+/** `createInvoice` for an approved payment request in an organisation whose ERP owns bills: the facts of payment_request_erp_bill_facts. */
+export interface PaymentRequestInvoiceInput extends CreateInvoiceInput {
+  paymentRequestId: string;
+  currency: string;
+  description?: string | null;
+}
+
+/**
+ * The ERP makes this bill, and PMO never does, so there is no PMO fallback here. The request id is both the record id and the key: a retry, by
+ * the approver or an Admin, continues the same command. The dispatch reads the request again and sends the facts of the database.
+ */
+async function createPaymentRequestBill(input: PaymentRequestInvoiceInput, intent: CommandIntent | undefined): Promise<ProcurementInvoiceRow> {
+  if (intent?.id !== input.paymentRequestId || intent.idempotencyKey !== input.paymentRequestId) {
+    throw new AppError('payment request bill: the command key is not the request id', 'commit-rejected');
+  }
+  let command;
+  try {
+    command = paymentRequestBillCommand({
+      request_id: input.paymentRequestId, procurement_id: input.procurementId, amount: input.amount ?? 0, tax_treatment: input.taxTreatment, tax_amount: input.taxAmount,
+      withheld_type: input.withheldPphType ?? null, withheld_amount: input.withheldAmount ?? 0, invoice_number: input.referenceNumber ?? null,
+      invoice_date: input.invoiceDate, currency: input.currency, description: input.description ?? null,
+    }, input.taxIds);
+  } catch (error) {
+    throw new AppError((error as Error).message, 'commit-rejected');
+  }
+  const { canonical } = await dispatchCreate('procurement', { ...command }, intent);
+  return canonical as unknown as ProcurementInvoiceRow;
 }
 
 export const sessionProcurementReads = { list: (client: AppSupabaseClient, opts: ProcurementListOptions) => wrap(() => listProcurements(opts, client)), headline: (client: AppSupabaseClient, signal?: AbortSignal) => wrap(() => getProcurementHeadline(client, signal)), scopedPage: (client: AppSupabaseClient, signal?: AbortSignal) => wrap(() => getPurchaseScopedPage({}, client, signal)) };
@@ -168,6 +201,7 @@ export const procurementRepository: ProcurementRepository = {
   // undefined || amount !== undefined` arity dance is gone with the positional signature — the DAL
   // now receives the caller's input verbatim, so an absent optional stays absent by construction.
   createInvoice: (input, intent) =>
+    isPaymentRequestBill({ ...input }) ? createPaymentRequestBill(input as PaymentRequestInvoiceInput, intent) :
     viaErp(
       input.procurementId,
       () =>

@@ -717,3 +717,22 @@ describe('serverRows: the server decides each row', () => {
     expect(JSON.stringify(analytics.trackBulkImportFailed.mock.calls)).not.toContain(SECRET);
   });
 });
+
+it('reads an allowed UTF-8 CSV through the shared mapping and preview', async () => {
+  const descriptor = { ...makeDescriptor(vi.fn()), allowCsv: true };
+  const { result } = renderHook(() => useImportWizard(descriptor));
+  const input = { name: 'companies.csv', arrayBuffer: async () => new TextEncoder().encode('Company name,Type\n"Café, Ltd",Client').buffer } as File;
+  await act(async () => { await result.current.selectFile(input); });
+  expect(result.current.parsed?.rows).toEqual([['Café, Ltd', 'Client']]);
+  expect(result.current.step).toBe('preview');
+});
+
+it('keeps a file with a missing required column on the mapping step', async () => {
+  vi.mocked(parseWorkbook).mockResolvedValue({ headers: ['Company name'], rows: [['Supplier']] });
+  const { result } = renderHook(() => useImportWizard(makeDescriptor(vi.fn())));
+  await act(async () => { await result.current.selectFile(file()); });
+  expect(result.current.step).toBe('mapping');
+  expect(result.current.allRequiredMapped).toBe(false);
+  act(() => result.current.goPreview());
+  expect(result.current.step).toBe('mapping');
+});

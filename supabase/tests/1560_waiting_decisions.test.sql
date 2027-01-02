@@ -86,12 +86,12 @@ select ok((select bool_and(
                       lag(created_at) over (order by ordinality) as prior_created_at,
                       lag(kind) over (order by ordinality) as prior_kind,
                       lag(record_id) over (order by ordinality) as prior_record_id
-                 from public.my_waiting_decisions() with ordinality as waiting(kind, record_id, project_id, title, created_at, ordinality)
+                 from public.my_waiting_decisions() with ordinality as waiting(kind, record_id, project_id, title, created_at, requester_name, amount, currency, project_name, purchase_id, ordinality)
              ) ordered
             where prior_created_at is not null),
   '#1122: every row has a strict timestamp, kind and record-id order');
 select is((select array_agg(kind || ':' || record_id::text order by ordinality)
-             from public.my_waiting_decisions() with ordinality as waiting(kind, record_id, project_id, title, created_at, ordinality)
+             from public.my_waiting_decisions() with ordinality as waiting(kind, record_id, project_id, title, created_at, requester_name, amount, currency, project_name, purchase_id, ordinality)
             where ordinality between 501 and 502),
   array['daily_report:15600000-0000-0000-0000-0000000001f5', 'delivery_record:15600000-0000-0000-0000-000000000602'],
   '#1122: timestamp ties are ordered by kind and then record id, including a later UNION kind');
@@ -187,11 +187,11 @@ reset role;
 reset role;
 select is(has_function_privilege('anon', 'public.my_waiting_decisions()', 'execute'), false, 'AC-WAIT-015 anon cannot run the list');
 select is(has_function_privilege('authenticated', 'public.my_decision_standing()', 'execute'), true, 'AC-WAIT-016 a signed-in person can ask their standing');
-select is((select array_agg(k order by k) from unnest(array['attendance_decision','certificate','check_in','daily_report','delivery_record','equipment_plan','order_receiving','quantity_change','stock_writeoff','transfer_receipt','work_order_issue']) k
+select is((select array_agg(k order by k) from unnest(array['attendance_decision','certificate','check_in','daily_report','delivery_record','equipment_plan','order_receiving','payment_list','payment_request','quantity_change','stock_writeoff','transfer_receipt','work_order_issue']) k
             where position('''' || k || '''::text' in (select prosrc from pg_proc where proname = 'my_waiting_decisions')) > 0),
-  array['attendance_decision','certificate','check_in','daily_report','delivery_record','equipment_plan','order_receiving','quantity_change','stock_writeoff','transfer_receipt','work_order_issue'],
+  array['attendance_decision','certificate','check_in','daily_report','delivery_record','equipment_plan','order_receiving','payment_list','payment_request','quantity_change','stock_writeoff','transfer_receipt','work_order_issue'],
   'AC-WAIT-017 the function answers for exactly the enumerated kinds; a new kind must be added here and to the inbox registry');
-select is((select count(*)::int from regexp_matches((select prosrc from pg_proc where proname = 'my_waiting_decisions'), '''[a-z_]+''::text', 'g')), 11,
+select is((select count(*)::int from regexp_matches((select prosrc from pg_proc where proname = 'my_waiting_decisions'), '''[a-z_]+''::text', 'g')), 13,
   'AC-WAIT-018 and no kind is answered that the enumeration does not name');
 select * from finish();
 rollback;

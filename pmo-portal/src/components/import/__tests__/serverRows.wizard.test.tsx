@@ -246,3 +246,13 @@ describe('ImportWizard with serverRows', () => {
     expect(save).toHaveBeenCalledTimes(5);
   });
 });
+
+it('finishes an import with no new rows when the descriptor allows it', async () => {
+  const save = vi.fn(async (rows: ServerRow[]) => rows.map((r) => ({ index: r.index, case: 'unchanged' as const, effect: 'Already saved' })));
+  const d = makeDescriptor({ finishWithoutChanges: true, check: async (rows) => rows.map((r) => ({ index: r.index, case: 'unchanged', effect: 'Already saved' })), save });
+  const { user } = await openPreview(d, { rows: [['P-4', 'A', '5']] });
+  const button = await screen.findByRole('button', { name: 'Save 0 items' });
+  await waitFor(() => expect(button).toBeEnabled());
+  await user.click(button);
+  await waitFor(() => expect(save).toHaveBeenCalledWith([]));
+});

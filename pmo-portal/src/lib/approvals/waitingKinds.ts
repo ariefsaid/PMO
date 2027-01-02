@@ -9,12 +9,13 @@ export const WAITING_KINDS = [
   'procurement', 'timesheets', 'expense', 'invoice', 'material', 'leave', 'imprest',
   'daily_report', 'work_order_issue', 'delivery_record', 'work_order_acceptance', 'transfer_receipt', 'quantity_change',
   'certificate', 'equipment_plan', 'check_in', 'medical_release', 'stock_writeoff', 'attendance_decision', 'order_receiving',
+  'payment_request', 'payment_list',
 ] as const;
 
 export type WaitingKind = (typeof WAITING_KINDS)[number];
 
 /** Kinds answered by the database function `my_waiting_decisions()`; the rest keep the read their own screen already uses. */
-export const DATABASE_LISTED_KINDS = ['daily_report', 'work_order_issue', 'delivery_record', 'transfer_receipt', 'quantity_change', 'certificate', 'equipment_plan', 'check_in', 'stock_writeoff', 'attendance_decision', 'order_receiving'] as const;
+export const DATABASE_LISTED_KINDS = ['daily_report', 'work_order_issue', 'delivery_record', 'transfer_receipt', 'quantity_change', 'certificate', 'equipment_plan', 'check_in', 'stock_writeoff', 'attendance_decision', 'order_receiving', 'payment_request', 'payment_list'] as const;
 export type DatabaseListedKind = (typeof DATABASE_LISTED_KINDS)[number];
 
 export interface WaitingKindMeta {
@@ -54,6 +55,9 @@ export const WAITING_KIND_META: Record<WaitingKind, WaitingKindMeta> = {
   // A day whose second time record disagrees with the site report; the decision is made on that day's site report.
   attendance_decision: { scopeKey: 'waitingList:scope.attendance_decision', scopeLabel: 'Attendance to decide', href: (id) => `/site-reports/${id}`, inboxSection: 'section' },
   order_receiving: { scopeKey: 'waitingList:scope.order_receiving', scopeLabel: 'Receiving excess to approve', href: (id) => `/stock/new/receive?order=${id}`, inboxSection: 'section' },
+  // An open step of a payment request that this person holds, and a sent payment list that names them as its decider.
+  payment_request: { scopeKey: 'waitingList:scope.payment_request', scopeLabel: 'Payment requests', href: (id) => `/payment-requests/${id}`, inboxSection: 'section' },
+  payment_list: { scopeKey: 'waitingList:scope.payment_list', scopeLabel: 'Payment lists', href: (id) => `/finance/payment-lists/${id}`, inboxSection: 'section' },
   // Read by the medical-releases section's own read (`can_decide` rows still Pending); that section on /approvals is where it is decided.
   medical_release: { scopeKey: 'waitingList:scope.medical_release', scopeLabel: 'Medical releases', inboxSection: 'section' },
 };
@@ -83,6 +87,8 @@ export function scopeLabelText(kind: WaitingKind, t: Translate): string {
     case 'stock_writeoff': return t('waitingList:scope.stock_writeoff', 'Stock write-offs to post');
     case 'attendance_decision': return t('waitingList:scope.attendance_decision', 'Attendance to decide');
     case 'order_receiving': return t('waitingList:scope.order_receiving', 'Receiving excess to approve');
+    case 'payment_request': return t('waitingList:scope.payment_request', 'Payment requests');
+    case 'payment_list': return t('waitingList:scope.payment_list', 'Payment lists');
     default: return t(WAITING_KIND_META[kind].scopeKey, WAITING_KIND_META[kind].scopeLabel);
   }
 }
@@ -104,5 +110,7 @@ export function waitingHeadingText(kind: DatabaseListedKind | 'leave' | 'imprest
     case 'stock_writeoff': return t('waitingList:heading.stock_writeoff', 'Stock write-offs to post ({{count}})', { count });
     case 'attendance_decision': return t('waitingList:heading.attendance_decision', 'Attendance to decide ({{count}})', { count });
     case 'order_receiving': return t('waitingList:heading.order_receiving', 'Receiving excess to approve ({{count}})', { count });
+    case 'payment_request': return t('waitingList:heading.payment_request', 'Payment requests to check ({{count}})', { count });
+    case 'payment_list': return t('waitingList:heading.payment_list', 'Payment lists to decide ({{count}})', { count });
   }
 }

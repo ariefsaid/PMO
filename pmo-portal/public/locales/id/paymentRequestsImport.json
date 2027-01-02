@@ -1,0 +1,247 @@
+{
+  "kind": {
+    "request": "Permintaan",
+    "bill": "Invoice",
+    "payment": "Pembayaran"
+  },
+  "reference": {
+    "refused": {
+      "number": "Nomor permintaan tidak ada",
+      "blank": "Referensi kosong",
+      "noRecord": "Permintaan ini tidak memiliki satu invoice atau pembayaran dari jenis ini",
+      "kind": "Jenis tidak dikenal. Isi request, bill atau payment",
+      "repeated": "Nomor dan jenis sama dengan baris {{row}}",
+      "repeatedRecord": "Catatan yang sama dengan baris lain di berkas ini"
+    },
+    "tooLong": "Referensi terlalu panjang. Gunakan sampai {{max}} karakter.",
+    "effect": {
+      "unchanged": "Sama dengan yang tersimpan",
+      "changed": "Mengganti referensi yang tersimpan",
+      "new": "Menambah referensi"
+    },
+    "entity": "referensi akuntansi",
+    "entityOne": "referensi akuntansi",
+    "field": {
+      "number": "Nomor permintaan",
+      "reference": "Referensi akuntansi",
+      "kind": "Jenis"
+    },
+    "hint": {
+      "number": "Pembayaran dari permintaan dengan beberapa pembayaran: isi nomor pembayaran.",
+      "kind": "request, bill atau payment. Kosong berarti request."
+    },
+    "result": {
+      "new": "Referensi ditambahkan",
+      "changed": "Referensi diganti"
+    },
+    "save_one": "Simpan {{count}} baris",
+    "save_other": "Simpan {{count}} baris",
+    "button": "Impor referensi"
+  },
+  "refusedOther": "Baris ini tidak dapat disimpan",
+  "empty": "kosong",
+  "unchanged": "Tidak berubah",
+  "refused": "Ditolak",
+  "history": {
+    "field": {
+      "sourceRowId": "Kunci sumber",
+      "requestNumber": "Nomor lama",
+      "status": "Status",
+      "requestedOn": "Tanggal diajukan",
+      "decidedOn": "Tanggal diputuskan",
+      "paidOn": "Tanggal dibayar",
+      "requesterName": "Pemohon",
+      "approverNames": "Penyetuju",
+      "projectCode": "Proyek",
+      "supplierName": "Supplier",
+      "invoiceNumber": "Nomor invoice",
+      "invoiceDate": "Tanggal invoice",
+      "amount": "Jumlah",
+      "currency": "Mata uang",
+      "taxAmount": "Pajak",
+      "description": "Keterangan",
+      "documentLinks": "Tautan dokumen"
+    },
+    "refused": {
+      "duplicate": "Kunci {{key}} muncul dua kali di file",
+      "numberTaken": "Nomor {{number}} sudah dipakai",
+      "status": "Status tidak dikenal. Gunakan Lunas, Ditolak, Dibatalkan atau Menunggu",
+      "date": "Tanggal tidak terbaca: {{fields}}. Tulis tahun-bulan-hari, misalnya 2026-03-02",
+      "project": "Kode proyek {{code}} tidak ada",
+      "tax": "Pajak bukan jumlah yang sah",
+      "amountZero": "Jumlah harus di atas 0",
+      "amount": "Jumlah tidak sah",
+      "currency": "Mata uang harus tiga huruf, misalnya IDR",
+      "blank": "Wajib diisi, tetapi kosong: {{fields}}",
+      "long": "Teks terlalu panjang: {{field}}. Gunakan sampai {{max}} karakter"
+    },
+    "leftOut": "Dilewati: invoice {{invoice}} dari supplier ini sudah dimasukkan manual",
+    "effect": {
+      "unchanged": "Sudah dimuat",
+      "draft": "Draf. Anggota harus mengirimnya",
+      "record": "Riwayat. Tidak ada biaya, invoice atau pembayaran",
+      "aheadOf": "Nomor di atas nomor berikutnya ({{next}}). Nomor otomatis tidak bergeser",
+      "ahead": "Nomor di atas nomor berikutnya. Nomor otomatis tidak bergeser"
+    },
+    "overhead": "Overhead",
+    "entity": "riwayat permintaan",
+    "hint": {
+      "sourceRowId": "Kunci baris di sistem lama. Dengan kunci ini impor kedua tidak menambah baris yang sama.",
+      "status": "Lunas, Ditolak, Dibatalkan atau Menunggu",
+      "date": "Tahun-bulan-hari, misalnya 2026-03-02",
+      "list": "Pisahkan dua nilai dengan |",
+      "project": "Kode proyek. Kosong berarti overhead.",
+      "currency": "Tiga huruf, misalnya IDR"
+    },
+    "result": {
+      "loaded": "Dimuat",
+      "changed": "Diperbarui",
+      "refused": "Ditolak atau dilewati"
+    },
+    "save_one": "Muat {{count}} baris",
+    "save_other": "Muat {{count}} baris",
+    "file": {
+      "sheet": "Tidak dimuat",
+      "row": "Baris di file Anda",
+      "reason": "Alasan",
+      "failed": "File tidak dapat dibuat"
+    },
+    "progress": "{{done}} dari {{all}}",
+    "loading": "Memuat…",
+    "saving": "Menyimpan",
+    "links": "Tautan",
+    "savedFirst": "Data sudah tersimpan. Pemeriksaan tautan hanya menambah keterangan. Jika terhenti, alamat tetap ada.",
+    "finished": "Muat riwayat selesai",
+    "loadedOf": "{{loaded}} dari {{all}} baris dimuat.",
+    "download": "Unduh baris yang ditolak dan dilewati",
+    "linksStopped": "Pemeriksaan tautan terhenti",
+    "linksStoppedSub": "Baris sudah tersimpan dan alamat tetap ada. Periksa lagi tautan yang tersisa.",
+    "resultFailed": "Hasil tidak dapat dimuat",
+    "resultFailedSub": "Baris sudah tersimpan.",
+    "totals": {
+      "refused": "{{key}} ditolak",
+      "leftOut": "{{key}} dilewati",
+      "source": "Jumlah di file",
+      "stored": "Jumlah tersimpan",
+      "gap": "Selisih",
+      "same": "Sama",
+      "why": "Penjelasan",
+      "all": "Semua baris dimuat",
+      "title": "Total per proyek",
+      "sub": "Selisih berasal dari baris yang ditolak atau dilewati. Jumlah dihitung per mata uang."
+    },
+    "dead": {
+      "host": "Host tidak diizinkan",
+      "timeout": "Tidak ada jawaban setelah 5 detik",
+      "status": "Alamat menjawab dengan galat",
+      "private": "Alamat jaringan pribadi tidak dibuka",
+      "address": "Alamat",
+      "title": "Tautan dokumen yang tidak terjangkau",
+      "sub": "{{checked}} alamat diperiksa. {{reached}} terjangkau. {{notReached}} tidak terjangkau. Alamat tetap tersimpan di permintaannya."
+    },
+    "badge": {
+      "leftOut": "Dilewati",
+      "draft": "Draf",
+      "record": "Riwayat"
+    },
+    "row": "Baris",
+    "outcome": "Hasil",
+    "note": "Keterangan",
+    "count": {
+      "records": "Riwayat hanya baca",
+      "drafts": "Draf untuk dikirim",
+      "all": "Baris di file"
+    },
+    "every": "Setiap baris di file",
+    "rowNumber": "Baris {{n}}",
+    "last": "Impor terakhir",
+    "lastBy": "{{date}}, oleh {{name}}",
+    "see": "Lihat hasil dan total per proyek",
+    "downloadShort": "Unduh baris yang ditolak",
+    "card": "Riwayat dari sistem lama",
+    "cardSub": "Muat permintaan lama ke PMO sebagai catatan, supaya sistem lama dapat ditutup. Hanya Admin.",
+    "button": "Impor riwayat",
+    "buttonHelp": "Permintaan yang sudah selesai menjadi catatan hanya baca tanpa biaya, invoice atau pembayaran. Permintaan yang masih terbuka menjadi draf. Nomor otomatis berikutnya tidak berubah.",
+    "fileKind": "File .xlsx atau .csv dengan baris judul",
+    "menu": "Riwayat impor"
+  },
+  "tryAgain": "Coba lagi",
+  "done": "Selesai",
+  "hosts": {
+    "label": "Host dokumen yang diizinkan",
+    "title": "Impor riwayat permintaan",
+    "step": "Pilih dahulu host tautan dokumen. Lalu pilih file.",
+    "next": "Lanjut",
+    "remove": "Hapus {{host}}",
+    "invalid": "Isi nama host seperti files.example.com, tanpa https:// dan tanpa alamat halaman. Paling banyak {{max}} host.",
+    "help": "PMO memeriksa tautan dokumen sesudah data disimpan, hanya di host ini dan hanya https. Alamat jaringan pribadi tidak pernah dibuka.",
+    "add": "Tambah host"
+  },
+  "field": {
+    "cancel": "Batal",
+    "label": "Referensi akuntansi",
+    "help": "Sampai {{max}} karakter. Dari pembukuan Anda.",
+    "save": "Simpan",
+    "none": "Belum ada",
+    "change": "Ubah",
+    "add": "Tambah referensi"
+  },
+  "counts": {
+    "month": "Bulan",
+    "with": "Dengan permintaan",
+    "without": "Tanpa permintaan",
+    "share": "Bagian",
+    "missing": "Dibayar tanpa dokumen wajib",
+    "title": "Hitungan bulanan",
+    "sub": "Pembayaran ke supplier dengan dan tanpa permintaan. Permintaan dari riwayat impor tidak dihitung.",
+    "failed": "Hitungan tidak dapat dimuat",
+    "note": "Kolom terakhir harus 0. Angka lain berarti ada permintaan yang dibayar dengan dokumen wajib yang hilang.",
+    "requests_one": "{{count}} permintaan",
+    "requests_other": "{{count}} permintaan"
+  },
+  "close": "Tutup",
+  "export": {
+    "origin": {
+      "request": "Permintaan",
+      "direct": "Langsung",
+      "imported": "Riwayat impor"
+    },
+    "col": {
+      "number": "Nomor",
+      "kind": "Jenis",
+      "origin": "Asal",
+      "date": "Tanggal",
+      "supplier": "Supplier",
+      "taxNumber": "NPWP supplier",
+      "invoice": "Nomor invoice",
+      "request": "Nomor permintaan",
+      "purchase": "Pengadaan",
+      "description": "Keterangan",
+      "amount": "Jumlah",
+      "tax": "Pajak",
+      "withheld": "Pajak dipotong",
+      "currency": "Mata uang",
+      "project": "Proyek",
+      "category": "Kategori anggaran",
+      "reference": "Referensi akuntansi",
+      "files": "File"
+    },
+    "title": "Ekspor periode",
+    "sub": "Satu file .xlsx berisi permintaan, invoice dan pembayaran periode ini.",
+    "save": "Ekspor .xlsx",
+    "from": "Dari bulan",
+    "to": "Sampai bulan",
+    "backwards": "Pilih bulan yang sama atau sesudahnya.",
+    "failed": "File belum siap",
+    "failedPage": "Halaman {{page}} tidak dapat dibaca. Tidak ada file yang dibuat. Periode Anda tetap dipilih.",
+    "empty": "Tidak ada permintaan, invoice atau pembayaran di {{period}}. Pilih periode lain.",
+    "requests": "Permintaan",
+    "fromRequest": "Invoice dan pembayaran dari permintaan",
+    "direct": "Invoice dan pembayaran tanpa permintaan",
+    "total": "Jumlah baris",
+    "note": "Baris tanpa permintaan diberi tanda \"Langsung\" di kolom Asal. Teks yang diawali =, + atau @ ditulis sebagai teks.",
+    "reading_one": "Menyiapkan file: {{n}} baris dibaca",
+    "reading_other": "Menyiapkan file: {{n}} baris dibaca"
+  },
+  "menu": "Tindakan permintaan pembayaran lainnya"
+}

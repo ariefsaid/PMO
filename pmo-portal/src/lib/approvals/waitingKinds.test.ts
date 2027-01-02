@@ -8,6 +8,7 @@ const EXPECTED = [
   'procurement', 'timesheets', 'expense', 'invoice', 'material', 'leave', 'imprest',
   'daily_report', 'work_order_issue', 'delivery_record', 'work_order_acceptance', 'transfer_receipt', 'quantity_change',
   'certificate', 'equipment_plan', 'check_in', 'medical_release', 'stock_writeoff', 'attendance_decision', 'order_receiving',
+  'payment_request', 'payment_list',
 ];
 
 /** The translation stub these assertions read through: the English default with its `{{placeholders}}` filled. */
@@ -63,6 +64,13 @@ describe('the registry of everything a login can decide', () => {
     expect(WAITING_KIND_META.attendance_decision.href?.('r-1')).toBe('/site-reports/r-1');
     expect(isDatabaseListedKind('stock_writeoff')).toBe(true);
     expect(isDatabaseListedKind('attendance_decision')).toBe(true);
+  });
+
+  it('a payment request and a payment list open their own page', () => {
+    expect(WAITING_KIND_META.payment_request.href?.('r-1')).toBe('/payment-requests/r-1');
+    expect(WAITING_KIND_META.payment_list.href?.('l-1')).toBe('/finance/payment-lists/l-1');
+    expect(waitingHeadingText('payment_request', 2, t)).toBe('Payment requests to check (2)');
+    expect(waitingHeadingText('payment_list', 1, t)).toBe('Payment lists to decide (1)');
   });
 
   it('AC-WAIT-056 client acceptance (BAST) is its own kind, not the purchase-delivery kind, and opens its exact work order', () => {

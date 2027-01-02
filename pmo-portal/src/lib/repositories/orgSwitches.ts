@@ -24,11 +24,13 @@ const workOrderBillingSteps = () => import('./workOrderBillingSteps').then((m) =
 const hidePrices = () => import('./hidePrices').then((m) => m.hidePricesRepository);
 const claimOverCap = () => import('./claimOverCap').then((m) => m.claimOverCapRepository);
 const procurement = () => import('./index').then((m) => m.repositories.procurement);
+const paymentRequests = () => import('./index').then((m) => m.repositories.paymentRequests);
 
 // Picked from the organizations Row, so a renamed column fails typecheck here.
 type OrgColumn = keyof Pick<Tables<'organizations'>,
   | 'qs_report_revenue_enabled' | 'pcm_scheduled_reports_enabled' | 'management_views_enabled' | 'clearance_checklist_enabled'
-  | 'work_order_checklist_enabled' | 'module_people_crews' | 'module_site_day' | 'module_stock' | 'module_purchasing_extras' | 'module_billing_extras'>;
+  | 'work_order_checklist_enabled' | 'module_people_crews' | 'module_site_day' | 'module_stock' | 'module_purchasing_extras' | 'module_billing_extras'
+  | 'payment_requests_enabled'>;
 
 export type OrgModuleKey = 'modulePeopleCrews' | 'moduleSiteDay' | 'moduleStock' | 'modulePurchasingExtras' | 'moduleBillingExtras';
 
@@ -59,6 +61,8 @@ export const ORG_SWITCHES = {
   // Not stored as a boolean: the date it was turned on, and a mode. The setter of each keeps its own rule and refusal.
   orderNeededBy: { source: { read: () => readStored('po_needed_by_required_from', Boolean), write: (on) => procurement().then((r) => r.setPoNeededByRequired(on)) }, manage: 'orgAccounting', writers: ['Admin'] },
   claimOverCap: { source: { read: () => readStored('claim_quantity_over_cap', (mode) => mode === 'block'), write: (on) => claimOverCap().then((r) => r.set(on ? 'block' : 'warn')) }, manage: 'orgAccounting', writers: ['Admin'], refreshes: ['org-claim-over-cap'] },
+  // Written by its own function: the server refuses it while the checks are not released (PR_NOT_READY) or a connected system owns purchases.
+  paymentRequests: { source: { read: () => readColumn('payment_requests_enabled'), write: (on) => paymentRequests().then((r) => r.saveSettings({ enabled: on })) }, manage: 'orgAccounting', writers: ['Admin'], refreshes: ['payment-requests', 'payment-lists'] },
   // The five modules (#2746): UI only, one check per module; no database guard reads them.
   modulePeopleCrews: { source: { column: 'module_people_crews' }, manage: 'orgAccounting', writers: ['Admin'] },
   moduleSiteDay: { source: { column: 'module_site_day' }, manage: 'orgAccounting', writers: ['Admin'] },

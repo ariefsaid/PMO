@@ -181,7 +181,11 @@
     },
     "budgetLeft": "Sisa anggaran {{left}}",
     "budgetLeftUnknown": "Sisa anggaran belum diketahui",
-    "otherCurrenciesExcluded": " · Mata uang lain tidak dibandingkan"
+    "otherCurrenciesExcluded": " · Mata uang lain tidak dibandingkan",
+    "unpaidSumWithheld": "Sebelum pajak {{net}} + pajak {{tax}} − pajak dipotong {{withheld}} − dibayar {{paid}}",
+    "unpaidSumWithheldNoPaid": "Sebelum pajak {{net}} + pajak {{tax}} − pajak dipotong {{withheld}}",
+    "unpaidSumInvoicedWithheld": "Ditagih {{net}} − pajak dipotong {{withheld}} − dibayar {{paid}}",
+    "unpaidSumInvoicedWithheldNoPaid": "Ditagih {{net}} − pajak dipotong {{withheld}}"
   },
   "timeline": {
     "filterLabel": "Filter linimasa",

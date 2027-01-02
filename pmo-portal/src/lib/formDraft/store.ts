@@ -10,6 +10,7 @@ export const FORM_DRAFTS = {
   materialRequest: 'pmo:mrq:v1:new',
   purchaseRequest: 'pmo:form:v1:purchase-request',
   expenseClaim: 'pmo:form:v1:expense-claim',
+  paymentRequest: 'pmo:form:v1:payment-request',
   stockMovement: 'pmo:form:v1:stock-movement',
 } as const;
 /** Every key that holds typed form text, the site report store's included. */

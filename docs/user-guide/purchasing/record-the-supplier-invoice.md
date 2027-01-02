@@ -6,18 +6,26 @@ When the supplier sends their invoice for goods that arrived, record it on the p
 invoice closes the buying trail — request, order, receipt, invoice — and lets Finance pay it. The
 tax on the invoice is recorded here too, because it cannot be worked out later.
 
+If your organisation uses payment requests, you can also ask for a payment instead (see
+[Ask for a payment](ask-for-payment.md)). The last approval of a request creates the supplier invoice,
+so do not record the same invoice here.
+
 ## Who can do this
 
-- **Record a supplier invoice:** Finance or Admin.
+- **Record a supplier invoice:** Finance or Admin, or a Project Administrator on an approved purchase of
+  a project.
 - **Approve an amount higher than the approved amount:** an approver, when the invoice is bigger
   than what was approved — never the person who recorded the bill, chose the quote or raised the
   request.
-- **Record the payment:** Finance or Admin, and never the person who approved the purchase.
+- **Record the payment:** Finance or Admin, and never the person who approved the purchase. A Project
+  Administrator can also record it, but not on a purchase they raised, nor one where they chose the
+  supplier, added a quote or recorded the invoice.
 
 ## Where to find it
 
 - **Procurement** in the menu, then open the purchase. While it is at **Goods receipt**, the filled
-  button is **Record supplier invoice**.
+  button is **Record supplier invoice**. When payment requests are on, a Project Administrator sees
+  **Request payment** there and finds **Record supplier invoice** in the ⋯ menu.
 - The invoice can also be entered with **Supplier invoice** in the ⋯ menu (**More procurement
   actions**) on the purchase.
 
@@ -40,8 +48,9 @@ tax on the invoice is recorded here too, because it cannot be worked out later.
      withheld from this supplier. The supplier's saved defaults pre-fill these.
 4. Choose **Confirm & mark invoiced** (or **Save supplier invoice** if you used the ⋯ menu). The confirmation **Record this supplier invoice?** names the case; confirm with
    **Save supplier invoice**.
-5. Finance records the payment on the same page with **Record payment**, or **Mark as Paid** where
-   the page offers it. A purchase cannot be paid by the person who approved it.
+5. Finance, or a Project Administrator who did not record the invoice, records the payment on the same
+   page with **Record payment**, or **Mark as Paid** where the page offers it. A purchase cannot be paid
+   by the person who approved it.
 
 ## What the result looks like
 
@@ -49,7 +58,7 @@ tax on the invoice is recorded here too, because it cannot be worked out later.
   **Unpaid**.
 - The **Timeline** panel lists the invoice with its number, date, amount and tax, and **Case
   documents** on the **Files** tab holds it as a record you can attach the scanned invoice to.
-- The purchase waits for payment: **Record payment** for Finance. After payment it reads **Paid**
+- The purchase waits for payment: **Record payment**. After payment it reads **Paid**
   and the project's spending includes it once.
 - If your organisation switched on the three-way match, the bill is checked against the order and
   the receipts. A bill that does not line up is held, and payments wait until the receipt is
@@ -73,6 +82,8 @@ tax on the invoice is recorded here too, because it cannot be worked out later.
   amount recorded. Enter it, then pay.
 - **"Payment must be released by a different finance user."** — the person who approved the
   purchase cannot also pay it. Ask another Finance user.
+- **"You recorded this supplier bill, so another person records its payment."** — a Project
+  Administrator does not pay an invoice they recorded. Ask Finance.
 
 ---
 
@@ -87,18 +98,26 @@ Tagihan menutup rangkaian pembelian — permintaan, pesanan, penerimaan, tagihan
 Keuangan membayarnya. Pajak pada tagihan juga dicatat di sini, karena tidak dapat dihitung
 belakangan.
 
+Bila organisasi Anda memakai permintaan pembayaran, Anda juga dapat meminta pembayaran (lihat
+[Meminta pembayaran](ask-for-payment.md)). Persetujuan terakhir pada permintaan membuat invoice
+supplier-nya, jadi jangan catat invoice yang sama di sini.
+
 ## Siapa yang dapat melakukannya
 
-- **Mencatat invoice supplier:** Keuangan atau Admin.
+- **Mencatat invoice supplier:** Keuangan atau Admin, atau Administrator Proyek pada pembelian proyek
+  yang sudah disetujui.
 - **Menyetujui jumlah yang lebih tinggi dari jumlah disetujui:** pemberi persetujuan, bila tagihan
   lebih besar dari yang disetujui — bukan orang yang mencatat tagihan, memilih penawaran, atau
   mengajukan permintaan.
 - **Mencatat pembayaran:** Keuangan atau Admin, dan bukan orang yang menyetujui pembelian.
+  Administrator Proyek juga dapat mencatatnya, tetapi tidak pada pembelian yang ia ajukan, atau yang
+  supplier, penawaran, atau invoice-nya ia pilih, tambahkan, atau catat.
 
 ## Di mana menemukannya
 
 - **Pengadaan** di menu, lalu buka pembelian. Selama berstatus **Penerimaan barang**, tombol penuh
-  adalah **Catat invoice supplier**.
+  adalah **Catat invoice supplier**. Bila permintaan pembayaran aktif, Administrator Proyek melihat
+  **Minta pembayaran** di sana dan menemukan **Catat invoice supplier** di menu ⋯.
 - Tagihan juga dapat dimasukkan dengan **Invoice supplier** di menu ⋯ (**Tindakan pengadaan lainnya**)
   pada pembelian.
 
@@ -124,7 +143,8 @@ belakangan.
 4. Pilih **Konfirmasi & tandai ditagih** (atau **Simpan invoice supplier** bila Anda memakai menu
    ⋯). Konfirmasi **Catat invoice supplier ini?** menyebut kasusnya; konfirmasi dengan
    **Simpan invoice supplier**.
-5. Keuangan mencatat pembayaran di halaman yang sama dengan **Catat pembayaran** (atau
+5. Keuangan, atau Administrator Proyek yang tidak mencatat invoice-nya, mencatat pembayaran di halaman
+   yang sama dengan **Catat pembayaran** (atau
    **Tandai Lunas** setelah jumlahnya ada). Pembelian tidak dapat dibayar oleh orang yang
    menyetujuinya.
 
@@ -134,7 +154,7 @@ belakangan.
   **Belum dibayar**.
 - Panel **Linimasa** memuat tagihan beserta nomor, tanggal, jumlah, dan pajaknya, dan **Dokumen kasus**
   di tab **Berkas** menyimpannya sebagai catatan tempat Anda dapat melampirkan hasil pindai tagihan.
-- Pembelian menunggu pembayaran: **Catat pembayaran** untuk Keuangan. Setelah dibayar, statusnya
+- Pembelian menunggu pembayaran: **Catat pembayaran**. Setelah dibayar, statusnya
   **Dibayar** dan pengeluaran proyek memuatnya satu kali.
 - Bila organisasi Anda mengaktifkan pencocokan tiga arah, tagihan dicocokkan dengan pesanan dan
   penerimaannya. Tagihan yang tidak cocok ditahan, dan pembayaran menunggu sampai penerimaannya
@@ -159,4 +179,6 @@ belakangan.
   jumlah. Isi jumlahnya, lalu bayar.
 - **"Pembayaran harus dirilis oleh pengguna keuangan lain."** — orang yang menyetujui pembelian
   tidak dapat juga membayarnya. Minta pengguna Keuangan lain.
+- **"Anda mencatat invoice supplier ini, jadi orang lain yang mencatat pembayarannya."** — Administrator
+  Proyek tidak membayar invoice yang dicatatnya sendiri. Minta Keuangan.
 
