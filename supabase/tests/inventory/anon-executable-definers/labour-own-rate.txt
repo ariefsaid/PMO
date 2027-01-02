@@ -6,3 +6,4 @@
 save_labour_person_rate
 labour_rate_people
 labour_person_rates
+labour_rate_import

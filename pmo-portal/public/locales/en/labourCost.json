@@ -177,8 +177,7 @@
       "loading": "The figures are being calculated",
       "failed": "The figures could not be read",
       "changed": "Calculate the figures again first",
-      "nothingYet": "Nothing has changed yet",
-      "workOrders": "Work order cost does not change"
+      "nothingYet": "Nothing has changed yet"
     },
     "confirm": {
       "start_one": "Count labour in {{count}} project",

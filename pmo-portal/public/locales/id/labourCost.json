@@ -177,8 +177,7 @@
       "loading": "Angkanya sedang dihitung",
       "failed": "Angkanya tidak dapat dibaca",
       "changed": "Hitung lagi angkanya dulu",
-      "nothingYet": "Belum ada yang berubah",
-      "workOrders": "Biaya $t(common:terms.clientWorkOrder) tidak berubah"
+      "nothingYet": "Belum ada yang berubah"
     },
     "confirm": {
       "start_one": "Hitung tenaga kerja di {{count}} proyek",
