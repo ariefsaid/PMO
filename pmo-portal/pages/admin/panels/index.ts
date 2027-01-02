@@ -43,6 +43,9 @@ export const SECTION_PANELS: Record<AdministrationSection, PreloadableLazy<Compo
   features: lazyWithPreload(() => import('./Features')),
 };
 
+/** Project setup and Fuel price share one code file, so they start the same text files. */
+const PROJECT_SETUP_NAMESPACES = ['closeout', 'crews', 'dailyProfit', 'refusals', 'siteReport', 'workInHand', 'workOrderCost', 'workOrderRevenuePlan', 'workOrders'] as const;
+
 /** The text files of a section, beside those that every section shares (the `/administration/:section` row in routePreload.ts). */
 export const SECTION_NAMESPACES: Partial<Record<AdministrationSection, readonly string[]>> = {
   people: ['myHome'],
@@ -56,12 +59,12 @@ export const SECTION_NAMESPACES: Partial<Record<AdministrationSection, readonly 
   'quantity-limit': ['quantityChanges'],
   'equipment-plan': ['equipmentPlans'],
   'equipment-targets': ['equipment'],
-  'cost-attribution': ['labourCost', 'projects', 'refusals'],
-  'labour-cost': ['labourCost', 'projects', 'refusals'],
-  'fuel-price': ['dailyProfit', 'refusals'],
+  'cost-attribution': ['labourCost', 'projects', 'refusals', 'workOrderPva'],
+  'labour-cost': ['labourCost', 'projects', 'refusals', 'workOrderPva'],
+  'fuel-price': PROJECT_SETUP_NAMESPACES,
   modules: ['finance', 'materialRequests'],
   accounting: ['billingSteps'],
-  projects: ['closeout', 'crews', 'dailyProfit', 'refusals', 'siteReport', 'workInHand', 'workOrderCost', 'workOrderRevenuePlan', 'workOrders'],
+  projects: PROJECT_SETUP_NAMESPACES,
 };
 
 /** A path segment from `/administration/:section`, or nothing when it is not a section this build has. */
