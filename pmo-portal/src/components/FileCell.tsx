@@ -129,7 +129,7 @@ export const FileCell: React.FC<FileCellProps> = ({
   if (isDraft && filePath) {
     const name = extractFilename(filePath);
     return (
-      <span className="flex items-center gap-1.5 min-w-0">
+      <span className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5 min-w-0">
         <Icon name="file" className="size-3.5 shrink-0 text-muted-foreground" />
         <span className="max-w-[21ch] truncate text-[13px]" title={name}>{name}</span>
         {onReplace && (
@@ -162,7 +162,7 @@ export const FileCell: React.FC<FileCellProps> = ({
     const name = extractFilename(filePath);
     const canPreview = isPreviewable(filePath);
     return (
-      <span className="flex items-center gap-1.5 min-w-0">
+      <span className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5 min-w-0">
         <Icon name="file" className="size-3.5 shrink-0 text-muted-foreground" />
         <span className="max-w-[21ch] truncate text-[13px]" title={name}>{name}</span>
         {onDownload && (
