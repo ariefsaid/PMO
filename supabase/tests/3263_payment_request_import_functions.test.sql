@@ -124,6 +124,13 @@ select is((select count(*)::int from payment_requests where origin = 'imported')
 select is(pg_temp.run('00a1', format('select %s(%L)', f, j)), '22023', f || ' takes 1 to 500 rows, each with its index') from unnest(array['payment_request_import_preview', 'payment_request_import_save']) f
   cross join (values ('[]'::jsonb), ('{}'), (null), ('[{"source_row_id": "x"}]'), ((select jsonb_agg(pg_temp.r(g)) from generate_series(0, 500) g))) x(j);
 
+savepoint cancelled_in_the_other_system;
+set local session_replication_role = replica;
+update procurement_invoices set erp_docstatus = 2 where id = pg_temp.i('0e01');
+set local session_replication_role = origin;
+select is(pg_temp.short(pg_temp.pre('00a1', jsonb_build_array(pg_temp.r(0, '{"status": "Open", "invoice_number": "INV-0e01"}')))), '0 new', 'a bill that the other system cancelled does not stand in the way');
+rollback to savepoint cancelled_in_the_other_system;
+
 -- ── the save ───────────────────────────────────────────────────────────────────────────────────────
 create temp table figures as select (select count(*) from procurement_invoices) as bills, (select count(*) from payments) as payments, (select count(*) from procurements) as purchases, (select count(*) from companies) as companies,
   (select count(*) from profiles) as people, (select sum(total_value) from procurements) as cost, (select next_number from payment_request_settings where org_id = pg_temp.i('000a')) as next_number, (select count(*) from notifications) as notices;
@@ -181,7 +188,7 @@ update organizations set payment_requests_enabled = false where id = pg_temp.i('
 select is(pg_temp.sav('00a1', rows), 'P0001 PR_OFF', 'nothing is imported while payment requests are off') from f;
 select is(pg_temp.short(pg_temp.pre('00a1', jsonb_build_array(pg_temp.r(41)))), '41 new', 'the preview still answers');
 select is(pg_temp.run('00a1', q), '42501', 'a direct write is refused: ' || q) from unnest(array['insert into payment_request_import_batches default values returning 1', 'delete from payment_request_import_rows returning 1', 'update payment_request_import_links set state = ''reached'' returning 1']) q;
-select is(has_function_privilege('authenticated', f, 'execute'), false, 'a client cannot call ' || f) from unnest(array['public.payment_request_import_rows_judged(uuid,jsonb,uuid)', 'public.payment_request_import_store(uuid,uuid,jsonb,uuid,uuid,text)', 'public.payment_request_import_entered(uuid,text,text)']) f;
+select is(has_function_privilege('authenticated', f, 'execute'), false, 'a client cannot call ' || f) from unnest(array['public.payment_request_import_rows_judged(uuid,jsonb,uuid)', 'public.payment_request_import_store(uuid,uuid,jsonb,uuid,uuid,text)']) f;
 
 select * from finish();
 rollback;

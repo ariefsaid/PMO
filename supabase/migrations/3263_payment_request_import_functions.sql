@@ -7,8 +7,7 @@
 -- that full name, or the importing Admin. An open row that a member entered by hand already (same supplier and invoice number) is refused with
 -- already_entered and is stored with the outcome left_out. A key that is stored already is unchanged, so a call or a file that is sent again adds nothing.
 -- The client makes one batch id for a file and sends it with each call. The batch keeps the outcome of each source row and the hosts for the link check.
--- New internal parts, closed to every role: payment_request_import_rows_judged, payment_request_import_entered,
--- payment_request_import_store.
+-- New internal parts, closed to every role: payment_request_import_rows_judged, payment_request_import_store.
 -- drops: payment_request_import_preview(jsonb) | "raise exception 'PR_NOT_BUILT: this function is not built yet' using errcode = '0A000';" | the stub body
 -- drops: payment_request_import_save(jsonb,uuid,text[]) | "raise exception 'PR_NOT_BUILT: this function is not built yet' using errcode = '0A000';" | the stub body
 -- Test: supabase/tests/3263_payment_request_import_functions.test.sql. Rollback: rollback/3263_payment_request_import_functions_down.sql.
@@ -35,11 +34,25 @@ begin
     supplier as materialized (
       select lower(btrim(c.name)) as name, (array_agg(c.id))[1] as id from public.companies c
        where c.org_id = p_org and c.type = 'Vendor' and c.archived_at is null and lower(btrim(c.name)) in (select lower(z.s ->> 'supplier_name') from source z)     -- mut:im_supplier
-       group by 1 having count(*) = 1)                                                    -- two suppliers with one name: the text is kept
+       group by 1 having count(*) = 1),                                                   -- two suppliers with one name: the text is kept, mut:im_supplier_one
+    wanted as materialized (select distinct lower(z.s ->> 'invoice_number') as invoice from source z where z.s ->> 'invoice_number' is not null),
+    -- The supplier invoices that a member entered by hand: a native request or draft, or a live bill. payment_request_duplicate_blocks names the requests that
+    -- stand in the way. A draft stands in the way here too, because two drafts for one invoice are the same request twice.
+    entered as materialized (
+      select lower(btrim(coalesce(c.name, q.new_supplier_name))) as supplier, lower(btrim(q.invoice_number)) as invoice
+        from public.payment_requests q left join public.companies c on c.id = q.supplier_id
+       where q.org_id = p_org and q.origin = 'native' and lower(btrim(q.invoice_number)) in (select w.invoice from wanted w)         -- mut:im_entered_native
+         and (q.status = 'draft' or public.payment_request_duplicate_blocks('request', q.status, 'request', false) = 'block')         -- mut:im_entered_state
+      union
+      select lower(btrim(c.name)), lower(btrim(i.reference_number))
+        from public.procurement_invoices i join public.procurements p on p.id = i.procurement_id join public.companies c on c.id = p.vendor_id
+       where p.org_id = p_org and lower(btrim(i.reference_number)) in (select w.invoice from wanted w)
+         and i.erp_cancelled_at is null and coalesce(i.erp_docstatus, 1) <> 2)                                                       -- mut:im_entered_bill
     select z.n, z.s, k.id as stored_id, j.id as project_id, c.id as supplier_id,
            exists (select 1 from public.payment_requests q where q.org_id = p_org and q.number = z.s ->> 'request_number') as number_used,                          -- mut:im_number_org
            exists (select 1 from public.payment_request_import_rows w where w.batch_id = p_batch_id and w.source_row_id = z.s ->> 'source_row_id'
-                      and w.outcome = 'loaded' and w.n <> (z.s ->> 'index')::integer + 1) as other_row                                                              -- mut:im_other_call
+                      and w.outcome = 'loaded' and w.n <> (z.s ->> 'index')::integer + 1) as other_row,                                                             -- mut:im_other_call
+           exists (select 1 from entered y where y.supplier = lower(z.s ->> 'supplier_name') and y.invoice = lower(z.s ->> 'invoice_number')) as by_hand   -- mut:im_entered_supplier
       from source z
       left join public.payment_requests k on k.org_id = p_org and k.import_key = z.s ->> 'source_row_id'                                                            -- mut:im_key_org
       left join project j on j.code = z.s ->> 'project_code'
@@ -66,8 +79,7 @@ begin
       when (r.s ->> 'amount')::numeric = 0 then 'amount_invalid'                                                                      -- mut:im_zero
       when upper(r.s ->> 'currency') !~ '^[A-Z]{3}$' or upper(r.s ->> 'currency') = 'XXX' then 'currency_invalid'                     -- mut:im_currency
       when r.number_used or r.s ->> 'request_number' = any (v_numbers) then 'number_taken'                                            -- mut:im_number
-      when v_state = 'open' and r.s ->> 'invoice_number' is not null and public.payment_request_import_entered(p_org, r.s ->> 'supplier_name', r.s ->> 'invoice_number')
-        then 'already_entered' end;                                                                                                  -- mut:im_entered
+      when v_state = 'open' and r.by_hand then 'already_entered' end;                                                                                                  -- mut:im_entered
     n := r.n; row_index := (r.s ->> 'index')::integer; source := r.s; request_id := r.stored_id; project_id := r.project_id; supplier_id := r.supplier_id; closed_as := v_state;
     answer := case when v_why is not null then 'refused' when r.stored_id is not null then 'unchanged' else 'new' end;
     code := v_why;
@@ -84,23 +96,6 @@ begin
   end loop;
 end $$;
 revoke all on function public.payment_request_import_rows_judged(uuid, jsonb, uuid) from public, anon, authenticated, service_role;
-
--- Whether a member entered this supplier invoice by hand already: a native request or draft, or a live bill. payment_request_duplicate_blocks names the
--- requests that stand in the way. A draft stands in the way here too, because two drafts for one invoice are the same request twice.
-create function public.payment_request_import_entered(p_org uuid, p_supplier_name text, p_invoice_number text) returns boolean
-  language sql stable set search_path = public, pg_temp as $$
-  select exists (
-      select 1 from public.payment_requests q left join public.companies c on c.id = q.supplier_id
-       where q.org_id = p_org and q.origin = 'native' and lower(btrim(q.invoice_number)) = lower(btrim(p_invoice_number))              -- mut:im_entered_native
-         and lower(btrim(coalesce(c.name, q.new_supplier_name))) = lower(btrim(p_supplier_name))                                   -- mut:im_entered_supplier
-         and (q.status = 'draft' or public.payment_request_duplicate_blocks('request', q.status, 'request', false) = 'block'))         -- mut:im_entered_state
-    or exists (
-      select 1 from public.procurement_invoices i join public.procurements p on p.id = i.procurement_id join public.companies c on c.id = p.vendor_id
-       where p.org_id = p_org and lower(btrim(i.reference_number)) = lower(btrim(p_invoice_number))
-         and lower(btrim(c.name)) = lower(btrim(p_supplier_name))
-         and i.erp_cancelled_at is null and coalesce(i.erp_docstatus, 1) <> 2)                                                       -- mut:im_entered_bill
-$$;
-revoke all on function public.payment_request_import_entered(uuid, text, text) from public, anon, authenticated, service_role;
 
 -- Stores one good row: the request, its links and its event. It makes no purchase, bill, cost or payment.
 create function public.payment_request_import_store(p_org uuid, p_batch_id uuid, p_source jsonb, p_project_id uuid, p_supplier_id uuid, p_state text) returns uuid

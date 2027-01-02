@@ -222,6 +222,12 @@ begin
           exit;
         end if;
       end loop;
+      -- The insert may have waited for the payment of this bill or claim on another list, so its state is read again.
+      if v_line is not null and not exists (select 1 from public.payment_list_item_facts(p_org, case when f.source_kind = 'bill' then array[f.source_id] end,
+                                                                                         case when f.source_kind = 'claim' then array[f.source_id] end) y where y.state = 'live') then
+        update public.payment_list_lines set active = false where id = v_line;
+        v_line := null; v_reason := 'nothing_open';
+      end if;
       if v_line is null and v_reason is null then v_reason := 'on_other_list'; v_list := v_other.title; end if;
     end if;
     if v_reason is null then

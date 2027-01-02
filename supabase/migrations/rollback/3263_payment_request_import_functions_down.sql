@@ -17,4 +17,3 @@ begin
 end $$;
 drop function public.payment_request_import_store(uuid, uuid, jsonb, uuid, uuid, text);
 drop function public.payment_request_import_rows_judged(uuid, jsonb, uuid);
-drop function public.payment_request_import_entered(uuid, text, text);
