@@ -1,20 +1,20 @@
--- 3385_project_finances_labour_and_paid_once.test.sql — the finances of a project read its labour once, and the paid purchases are worked out in one pass. Migration under test: 3385.
+-- 3390_project_finances_labour_and_paid_once.test.sql — the finances of a project read its labour once, and the paid purchases are worked out in one pass. Migration under test: 3390.
 -- The references are procurement_paid_pre_tax, which has the rule for one purchase, and project_finance_actuals, which makes its own read of the labour. Every name and amount is made up.
 -- MUTATION NOTES (break the rule; the named assertion must go red; restore):
 --   read the labour again: call project_finance_actuals(p_project_id) at mut:labour_once ........... 'ONCE-1 ...', 'ONCE-2 ...'
---   drop `not p_labour_given and` at mut:labour_finance ........................................... 'ONCE-1 ...', 'SAME-1 ...'
+--   drop `p_labour_given is not true and` at mut:labour_finance ........................................... 'ONCE-1 ...', 'SAME-1 ...'
 --   drop mut:labour_given ......................................................................... 'SAME-1 ...'
 --   ask procurement_paid_pre_tax(p) for each purchase at mut:paid_cost ............................ 'ONCE-3 ...'
 --   drop "materialized" at mut:invoices_once ...................................................... 'ONCE-4 ...'
 --   join at mut:no_invoice without `left` ......................................................... 'PAID-1 ...', 'PAID-2 ...'
 --   drop the purchases from the ledger from project_finance_actuals_with_labour or the cost lines .. 'PAID-3 ...', 'PAID-4 ...'
-\set pfx 3385
+\set pfx 3390
 begin;
 create extension if not exists pgtap;
-select plan(29);
+select plan(30);
 \ir fixtures/322x_labour_seed.inc
 \ir fixtures/332x_cost_steps.inc
-\ir fixtures/3385_paid_purchases.inc
+\ir fixtures/3390_paid_purchases.inc
 select pg_temp.count_from('2026-10-01');
 
 -- ── each step once ──────────────────────────────────────────────────────────────────────────────────
@@ -32,6 +32,8 @@ insert into labour_cost_days_stale (org_id, first_date, last_date) values (pg_te
 select is(pg_temp.calls_in('a1', 'project_labour_cost', 'select management_pack_earned_billed()'), 4::bigint, 'ONCE-1 and as often when the labour waits for the job');
 select is(pg_temp.calls_in('a1', 'project_labour_cost', format('select get_project_finances(%L)', pg_temp.lid('c1'))), 1::bigint, 'ONCE-2 the finances of one project read it once');
 select is(pg_temp.calls_in('a1', 'project_labour_cost', format('select count(*) from project_finance_actuals(%L)', pg_temp.lid('c1'))), 1::bigint, 'ONCE-2 and the spending by category on its own still reads it');
+select is((select r from pg_temp.as_user('a1', format('select count(*)::text from (select * from project_finance_actuals_with_labour(%1$L, null, null, null, null) except select * from project_finance_actuals(%1$L)) x', pg_temp.lid('c1'))) r), '0',
+  'ONCE-2 a caller that does not say if it gives the labour gets the labour that the function reads');
 select is(pg_temp.calls_in('a1', 'procurement_paid_pre_tax', format('select count(*) from work_order_cost_amounts(%L)', pg_temp.lid('c1'))), 2::bigint, 'ONCE-3 the cost lines ask the rule for one purchase only for the one that a claim names, as the spending does, and not for the other twelve');
 select is(pg_temp.calls_in('a1', 'project_purchases_paid', format('select count(*) from work_order_cost_amounts(%L)', pg_temp.lid('c1'))), 2::bigint, 'ONCE-3 but once for the spending and once for the lines');
 select ok(pg_get_functiondef('public.project_purchases_paid(uuid)'::regprocedure) ~ 'invoiced as materialized \(', 'ONCE-4 the sums of the invoices are stored once');

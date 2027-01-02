@@ -1,5 +1,322 @@
--- Rollback of 3385: get_project_finances gets the body of 3320 back, project_finance_actuals that of 3369, work_order_cost_amounts_from_finances that of 3360. No table changed.
-begin;
+-- 3390_project_finances_labour_and_paid_once.sql — the Finance report reads the labour of a project once for its spending, and the paid purchases in one pass.
+-- No figure, no refusal, no mask and no right changes.
+--   project_purchases_paid(uuid) ................ what was paid for each purchase of a project, before tax: the rule of procurement_paid_pre_tax, in sets.
+--                                                 The spending by category and the cost lines of work orders both take it from here.
+--   project_finance_actuals_with_labour(...) .... the body of project_finance_actuals (3369), with the labour row that its caller has already.
+--   project_finance_actuals(uuid) ............... gives it none, so it makes its own read. Every other caller stays as it is.
+--   get_project_finances(uuid) .................. reads the labour once, states it, and gives it to the spending.
+--   work_order_cost_amounts_from_finances ....... asked procurement_paid_pre_tax once for each purchase.
+-- Rights: the two new functions run with the rights of the caller, like the functions that they come from. A signed-in person can call
+-- project_finance_actuals_with_labour with a labour figure of their own. It then changes one category of their own answer, by the figure that they wrote.
+-- Nothing is stored, no other person reads it, and the refusals come first. They learn nothing that project_finance_actuals does not tell them.
+-- Test: supabase/tests/3390_project_finances_labour_and_paid_once.test.sql. Rollback: rollback/3390_project_finances_labour_and_paid_once_down.sql.
+-- drops: get_project_finances(uuid) | "'unpriced_hours', k.unpriced_hours::text, 'unknown', k.amount is null))" | the labour row goes to the spending too, which then does not read it again
+-- drops: get_project_finances(uuid) | "into v_labour from public.project_labour_cost(array[p_project_id], null, null) k;" | the labour row goes to the spending too, which then does not read it again
+-- drops: get_project_finances(uuid) | "select * from public.project_finance_actuals(p_project_id)" | the labour row goes to the spending too, which then does not read it again
+-- drops: project_finance_actuals(uuid) | "declare v_role public.user_role := public.auth_role();" | the body moved to project_finance_actuals_with_labour, and its paid and invoiced steps to project_purchases_paid
+-- drops: project_finance_actuals(uuid) | "p_id uuid[]; p_category public.budget_category[]; p_amount numeric[]; p_as_of timestamptz[];" | the body moved to project_finance_actuals_with_labour, and its paid and invoiced steps to project_purchases_paid
+-- drops: project_finance_actuals(uuid) | "k_category public.budget_category[]; k_amount numeric[]; k_as_of timestamptz[];" | the body moved to project_finance_actuals_with_labour, and its paid and invoiced steps to project_purchases_paid
+-- drops: project_finance_actuals(uuid) | "q_category public.budget_category[]; q_n bigint[]; q_as_of timestamptz[]; q_amount numeric[];" | the body moved to project_finance_actuals_with_labour, and its paid and invoiced steps to project_purchases_paid
+-- drops: project_finance_actuals(uuid) | "v_stocked uuid[]; v_charge_in_project_currency boolean;" | the body moved to project_finance_actuals_with_labour, and its paid and invoiced steps to project_purchases_paid
+-- drops: project_finance_actuals(uuid) | "if not public.is_active_member() then" | the body moved to project_finance_actuals_with_labour, and its paid and invoiced steps to project_purchases_paid
+-- drops: project_finance_actuals(uuid) | "raise exception 'your account is not an active member of this organisation' using errcode = '42501';" | the body moved to project_finance_actuals_with_labour, and its paid and invoiced steps to project_purchases_paid
+-- drops: project_finance_actuals(uuid) | "end if;" | the body moved to project_finance_actuals_with_labour, and its paid and invoiced steps to project_purchases_paid
+-- drops: project_finance_actuals(uuid) | "if v_role is null or (v_role not in ('Admin','Finance','Executive','Project Manager') and not (public.money_read_is_internal() and public.wo_cost_engineer_read(p_project_id))) then" | the body moved to project_finance_actuals_with_labour, and its paid and invoiced steps to project_purchases_paid
+-- drops: project_finance_actuals(uuid) | "raise exception 'not authorized' using errcode = '42501';" | the body moved to project_finance_actuals_with_labour, and its paid and invoiced steps to project_purchases_paid
+-- drops: project_finance_actuals(uuid) | "end if;" | the body moved to project_finance_actuals_with_labour, and its paid and invoiced steps to project_purchases_paid
+-- drops: project_finance_actuals(uuid) | "if not exists(select 1 from public.projects p where p.id = p_project_id and p.org_id = (select public.auth_org_id())" | the body moved to project_finance_actuals_with_labour, and its paid and invoiced steps to project_purchases_paid
+-- drops: project_finance_actuals(uuid) | "and (public.money_read_is_internal() or public.project_money_in_scope(p.id))) then" | the body moved to project_finance_actuals_with_labour, and its paid and invoiced steps to project_purchases_paid
+-- drops: project_finance_actuals(uuid) | "raise exception 'project not found' using errcode = 'P0002';" | the body moved to project_finance_actuals_with_labour, and its paid and invoiced steps to project_purchases_paid
+-- drops: project_finance_actuals(uuid) | "end if;" | the body moved to project_finance_actuals_with_labour, and its paid and invoiced steps to project_purchases_paid
+-- drops: project_finance_actuals(uuid) | "if public.org_reads_erp_ledger() then" | the body moved to project_finance_actuals_with_labour, and its paid and invoiced steps to project_purchases_paid
+-- drops: project_finance_actuals(uuid) | "return query select * from public.project_mapped_actuals(p_project_id, null);" | the body moved to project_finance_actuals_with_labour, and its paid and invoiced steps to project_purchases_paid
+-- drops: project_finance_actuals(uuid) | "return;" | the body moved to project_finance_actuals_with_labour, and its paid and invoiced steps to project_purchases_paid
+-- drops: project_finance_actuals(uuid) | "end if;" | the body moved to project_finance_actuals_with_labour, and its paid and invoiced steps to project_purchases_paid
+-- drops: project_finance_actuals(uuid) | "with target_project as (" | the body moved to project_finance_actuals_with_labour, and its paid and invoiced steps to project_purchases_paid
+-- drops: project_finance_actuals(uuid) | "select p.id, p.org_id, p.currency, p.currency = o.default_currency as charge_in_project_currency" | the body moved to project_finance_actuals_with_labour, and its paid and invoiced steps to project_purchases_paid
+-- drops: project_finance_actuals(uuid) | "from public.projects p join public.organizations o on o.id = p.org_id" | the body moved to project_finance_actuals_with_labour, and its paid and invoiced steps to project_purchases_paid
+-- drops: project_finance_actuals(uuid) | "where p.id = p_project_id and p.org_id = (select public.auth_org_id())" | the body moved to project_finance_actuals_with_labour, and its paid and invoiced steps to project_purchases_paid
+-- drops: project_finance_actuals(uuid) | "), paid_procurements as (" | the body moved to project_finance_actuals_with_labour, and its paid and invoiced steps to project_purchases_paid
+-- drops: project_finance_actuals(uuid) | "select pay.procurement_id, max(coalesce(pay.date::timestamp at time zone 'UTC', pay.created_at)) as actuals_as_of," | the body moved to project_finance_actuals_with_labour, and its paid and invoiced steps to project_purchases_paid
+-- drops: project_finance_actuals(uuid) | "count(*) filter (where pay.amount is null or pay.amount::text in ('NaN','Infinity','-Infinity')" | the body moved to project_finance_actuals_with_labour, and its paid and invoiced steps to project_purchases_paid
+-- drops: project_finance_actuals(uuid) | "or pay.currency is distinct from pr.currency) as bad," | the body moved to project_finance_actuals_with_labour, and its paid and invoiced steps to project_purchases_paid
+-- drops: project_finance_actuals(uuid) | "coalesce(sum(pay.amount), 0) as amount" | the body moved to project_finance_actuals_with_labour, and its paid and invoiced steps to project_purchases_paid
+-- drops: project_finance_actuals(uuid) | "from target_project p join public.procurements pr on pr.project_id = p.id and pr.org_id = p.org_id" | the body moved to project_finance_actuals_with_labour, and its paid and invoiced steps to project_purchases_paid
+-- drops: project_finance_actuals(uuid) | "join public.payments pay on pay.procurement_id = pr.id and pay.org_id = pr.org_id" | the body moved to project_finance_actuals_with_labour, and its paid and invoiced steps to project_purchases_paid
+-- drops: project_finance_actuals(uuid) | "where pay.status = 'Paid' and coalesce(pay.erp_docstatus, 1) <> 2 and pay.erp_cancelled_at is null" | the body moved to project_finance_actuals_with_labour, and its paid and invoiced steps to project_purchases_paid
+-- drops: project_finance_actuals(uuid) | "group by pay.procurement_id" | the body moved to project_finance_actuals_with_labour, and its paid and invoiced steps to project_purchases_paid
+-- drops: project_finance_actuals(uuid) | "), invoiced as materialized (" | the body moved to project_finance_actuals_with_labour, and its paid and invoiced steps to project_purchases_paid
+-- drops: project_finance_actuals(uuid) | "select i.procurement_id," | the body moved to project_finance_actuals_with_labour, and its paid and invoiced steps to project_purchases_paid
+-- drops: project_finance_actuals(uuid) | "count(*) filter (where i.currency is distinct from pr.currency" | the body moved to project_finance_actuals_with_labour, and its paid and invoiced steps to project_purchases_paid
+-- drops: project_finance_actuals(uuid) | "or i.amount::text in ('NaN','Infinity','-Infinity')) as bad," | the body moved to project_finance_actuals_with_labour, and its paid and invoiced steps to project_purchases_paid
+-- drops: project_finance_actuals(uuid) | "sum(case when i.tax_treatment = 'inclusive' then i.amount - coalesce(i.tax_amount, 0) else i.amount end) as pre_tax," | the body moved to project_finance_actuals_with_labour, and its paid and invoiced steps to project_purchases_paid
+-- drops: project_finance_actuals(uuid) | "sum(i.amount + case when i.tax_treatment = 'exclusive' then coalesce(i.tax_amount, 0) else 0 end" | the body moved to project_finance_actuals_with_labour, and its paid and invoiced steps to project_purchases_paid
+-- drops: project_finance_actuals(uuid) | "- coalesce(i.withheld_amount, 0)) as payable" | the body moved to project_finance_actuals_with_labour, and its paid and invoiced steps to project_purchases_paid
+-- drops: project_finance_actuals(uuid) | "from target_project p join public.procurements pr on pr.project_id = p.id and pr.org_id = p.org_id" | the body moved to project_finance_actuals_with_labour, and its paid and invoiced steps to project_purchases_paid
+-- drops: project_finance_actuals(uuid) | "join public.procurement_invoices i on i.procurement_id = pr.id and i.org_id = pr.org_id" | the body moved to project_finance_actuals_with_labour, and its paid and invoiced steps to project_purchases_paid
+-- drops: project_finance_actuals(uuid) | "where i.amount is not null and coalesce(i.erp_docstatus, 1) <> 2 and i.erp_cancelled_at is null" | the body moved to project_finance_actuals_with_labour, and its paid and invoiced steps to project_purchases_paid
+-- drops: project_finance_actuals(uuid) | "group by i.procurement_id" | the body moved to project_finance_actuals_with_labour, and its paid and invoiced steps to project_purchases_paid
+-- drops: project_finance_actuals(uuid) | "), paid_rows as (" | the body moved to project_finance_actuals_with_labour, and its paid and invoiced steps to project_purchases_paid
+-- drops: project_finance_actuals(uuid) | "select pr.id, pr.budget_category as category," | the body moved to project_finance_actuals_with_labour, and its paid and invoiced steps to project_purchases_paid
+-- drops: project_finance_actuals(uuid) | "case when pr.currency is distinct from p.currency or pp.bad > 0 then null::numeric" | the body moved to project_finance_actuals_with_labour, and its paid and invoiced steps to project_purchases_paid
+-- drops: project_finance_actuals(uuid) | "when pp.amount = 0 then 0::numeric" | the body moved to project_finance_actuals_with_labour, and its paid and invoiced steps to project_purchases_paid
+-- drops: project_finance_actuals(uuid) | "when iv.bad > 0 then null::numeric" | the body moved to project_finance_actuals_with_labour, and its paid and invoiced steps to project_purchases_paid
+-- drops: project_finance_actuals(uuid) | "when iv.payable > 0 then round(pp.amount * iv.pre_tax / iv.payable, 2)" | the body moved to project_finance_actuals_with_labour, and its paid and invoiced steps to project_purchases_paid
+-- drops: project_finance_actuals(uuid) | "else pp.amount end as amount," | the body moved to project_finance_actuals_with_labour, and its paid and invoiced steps to project_purchases_paid
+-- drops: project_finance_actuals(uuid) | "pp.actuals_as_of" | the body moved to project_finance_actuals_with_labour, and its paid and invoiced steps to project_purchases_paid
+-- drops: project_finance_actuals(uuid) | "from paid_procurements pp" | the body moved to project_finance_actuals_with_labour, and its paid and invoiced steps to project_purchases_paid
+-- drops: project_finance_actuals(uuid) | "join public.procurements pr on pr.id = pp.procurement_id" | the body moved to project_finance_actuals_with_labour, and its paid and invoiced steps to project_purchases_paid
+-- drops: project_finance_actuals(uuid) | "join target_project p on pr.project_id = p.id and pr.org_id = p.org_id" | the body moved to project_finance_actuals_with_labour, and its paid and invoiced steps to project_purchases_paid
+-- drops: project_finance_actuals(uuid) | "left join invoiced iv on iv.procurement_id = pr.id" | the body moved to project_finance_actuals_with_labour, and its paid and invoiced steps to project_purchases_paid
+-- drops: project_finance_actuals(uuid) | "where pr.origin is distinct from 'erp_link'" | the body moved to project_finance_actuals_with_labour, and its paid and invoiced steps to project_purchases_paid
+-- drops: project_finance_actuals(uuid) | ")" | the body moved to project_finance_actuals_with_labour, and its paid and invoiced steps to project_purchases_paid
+-- drops: project_finance_actuals(uuid) | "select (select charge_in_project_currency from target_project), array_agg(r.id), array_agg(r.category), array_agg(r.amount), array_agg(r.actuals_as_of)" | the body moved to project_finance_actuals_with_labour, and its paid and invoiced steps to project_purchases_paid
+-- drops: project_finance_actuals(uuid) | "into v_charge_in_project_currency, p_id, p_category, p_amount, p_as_of from paid_rows r;" | the body moved to project_finance_actuals_with_labour, and its paid and invoiced steps to project_purchases_paid
+-- drops: project_finance_actuals(uuid) | "v_stocked := array(select s.purchase_id from public.purchases_costed_as_stock(p_id) s);" | the body moved to project_finance_actuals_with_labour, and its paid and invoiced steps to project_purchases_paid
+-- drops: project_finance_actuals(uuid) | "select array_agg(x.category), array_agg(x.amount), array_agg(x.as_of) into k_category, k_amount, k_as_of from (" | the body moved to project_finance_actuals_with_labour, and its paid and invoiced steps to project_purchases_paid
+-- drops: project_finance_actuals(uuid) | "select 'Materials'::public.budget_category,s.amount,s.occurred_on::timestamp at time zone 'UTC' from public.stock_issue_cost_lines(p_project_id) s" | the body moved to project_finance_actuals_with_labour, and its paid and invoiced steps to project_purchases_paid
+-- drops: project_finance_actuals(uuid) | "union all" | the body moved to project_finance_actuals_with_labour, and its paid and invoiced steps to project_purchases_paid
+-- drops: project_finance_actuals(uuid) | "select k.category, k.amount, k.as_of from public.project_paid_claims(array[p_project_id], null, null) k" | the body moved to project_finance_actuals_with_labour, and its paid and invoiced steps to project_purchases_paid
+-- drops: project_finance_actuals(uuid) | "union all" | the body moved to project_finance_actuals_with_labour, and its paid and invoiced steps to project_purchases_paid
+-- drops: project_finance_actuals(uuid) | "select k.category, k.amount, k.as_of from public.project_labour_cost(array[p_project_id], null, null) k where k.as_of is not null" | the body moved to project_finance_actuals_with_labour, and its paid and invoiced steps to project_purchases_paid
+-- drops: project_finance_actuals(uuid) | ") x(category, amount, as_of);" | the body moved to project_finance_actuals_with_labour, and its paid and invoiced steps to project_purchases_paid
+-- drops: project_finance_actuals(uuid) | "select array_agg(q.category), array_agg(q.n), array_agg(q.as_of), array_agg(q.amount) into q_category, q_n, q_as_of, q_amount" | the body moved to project_finance_actuals_with_labour, and its paid and invoiced steps to project_purchases_paid
+-- drops: project_finance_actuals(uuid) | "from public.equipment_charge_project_actuals(p_project_id, null) q;" | the body moved to project_finance_actuals_with_labour, and its paid and invoiced steps to project_purchases_paid
+-- drops: project_finance_actuals(uuid) | "return query" | the body moved to project_finance_actuals_with_labour, and its paid and invoiced steps to project_purchases_paid
+-- drops: project_finance_actuals(uuid) | "with paid_rows as (" | the body moved to project_finance_actuals_with_labour, and its paid and invoiced steps to project_purchases_paid
+-- drops: project_finance_actuals(uuid) | "select p.category, p.amount, p.as_of as actuals_as_of from unnest(p_id, p_category, p_amount, p_as_of) as p(id, category, amount, as_of)" | the body moved to project_finance_actuals_with_labour, and its paid and invoiced steps to project_purchases_paid
+-- drops: project_finance_actuals(uuid) | "where p.id <> all (v_stocked)" | the body moved to project_finance_actuals_with_labour, and its paid and invoiced steps to project_purchases_paid
+-- drops: project_finance_actuals(uuid) | "union all" | the body moved to project_finance_actuals_with_labour, and its paid and invoiced steps to project_purchases_paid
+-- drops: project_finance_actuals(uuid) | "select k.category, k.amount, k.as_of from unnest(k_category, k_amount, k_as_of) as k(category, amount, as_of)" | the body moved to project_finance_actuals_with_labour, and its paid and invoiced steps to project_purchases_paid
+-- drops: project_finance_actuals(uuid) | "), category_totals as (" | the body moved to project_finance_actuals_with_labour, and its paid and invoiced steps to project_purchases_paid
+-- drops: project_finance_actuals(uuid) | "select r.category," | the body moved to project_finance_actuals_with_labour, and its paid and invoiced steps to project_purchases_paid
+-- drops: project_finance_actuals(uuid) | "count(*)::int as purchase_count," | the body moved to project_finance_actuals_with_labour, and its paid and invoiced steps to project_purchases_paid
+-- drops: project_finance_actuals(uuid) | "case when count(*) filter (where r.amount is null) > 0 then null::numeric" | the body moved to project_finance_actuals_with_labour, and its paid and invoiced steps to project_purchases_paid
+-- drops: project_finance_actuals(uuid) | "else sum(r.amount) end as amount" | the body moved to project_finance_actuals_with_labour, and its paid and invoiced steps to project_purchases_paid
+-- drops: project_finance_actuals(uuid) | "from paid_rows r" | the body moved to project_finance_actuals_with_labour, and its paid and invoiced steps to project_purchases_paid
+-- drops: project_finance_actuals(uuid) | "where r.category is not null" | the body moved to project_finance_actuals_with_labour, and its paid and invoiced steps to project_purchases_paid
+-- drops: project_finance_actuals(uuid) | "group by r.category" | the body moved to project_finance_actuals_with_labour, and its paid and invoiced steps to project_purchases_paid
+-- drops: project_finance_actuals(uuid) | "), uncategorized as (" | the body moved to project_finance_actuals_with_labour, and its paid and invoiced steps to project_purchases_paid
+-- drops: project_finance_actuals(uuid) | "select count(*)::int as purchase_count," | the body moved to project_finance_actuals_with_labour, and its paid and invoiced steps to project_purchases_paid
+-- drops: project_finance_actuals(uuid) | "case when count(*) filter (where r.amount is null) > 0 then null::numeric" | the body moved to project_finance_actuals_with_labour, and its paid and invoiced steps to project_purchases_paid
+-- drops: project_finance_actuals(uuid) | "else sum(r.amount) end as amount" | the body moved to project_finance_actuals_with_labour, and its paid and invoiced steps to project_purchases_paid
+-- drops: project_finance_actuals(uuid) | "from paid_rows r" | the body moved to project_finance_actuals_with_labour, and its paid and invoiced steps to project_purchases_paid
+-- drops: project_finance_actuals(uuid) | "where r.category is null" | the body moved to project_finance_actuals_with_labour, and its paid and invoiced steps to project_purchases_paid
+-- drops: project_finance_actuals(uuid) | "), charges as (" | the body moved to project_finance_actuals_with_labour, and its paid and invoiced steps to project_purchases_paid
+-- drops: project_finance_actuals(uuid) | "select q.category, q.n, q.as_of," | the body moved to project_finance_actuals_with_labour, and its paid and invoiced steps to project_purchases_paid
+-- drops: project_finance_actuals(uuid) | "case when v_charge_in_project_currency then q.amount end as amount" | the body moved to project_finance_actuals_with_labour, and its paid and invoiced steps to project_purchases_paid
+-- drops: project_finance_actuals(uuid) | "from unnest(q_category, q_n, q_as_of, q_amount) as q(category, n, as_of, amount)" | the body moved to project_finance_actuals_with_labour, and its paid and invoiced steps to project_purchases_paid
+-- drops: project_finance_actuals(uuid) | "), recency as (" | the body moved to project_finance_actuals_with_labour, and its paid and invoiced steps to project_purchases_paid
+-- drops: project_finance_actuals(uuid) | "select greatest((select max(r.actuals_as_of) from paid_rows r)," | the body moved to project_finance_actuals_with_labour, and its paid and invoiced steps to project_purchases_paid
+-- drops: project_finance_actuals(uuid) | "(select max(q.as_of) from charges q)) as actuals_as_of" | the body moved to project_finance_actuals_with_labour, and its paid and invoiced steps to project_purchases_paid
+-- drops: project_finance_actuals(uuid) | ")" | the body moved to project_finance_actuals_with_labour, and its paid and invoiced steps to project_purchases_paid
+-- drops: project_finance_actuals(uuid) | "select c.category," | the body moved to project_finance_actuals_with_labour, and its paid and invoiced steps to project_purchases_paid
+-- drops: project_finance_actuals(uuid) | "true as mapped," | the body moved to project_finance_actuals_with_labour, and its paid and invoiced steps to project_purchases_paid
+-- drops: project_finance_actuals(uuid) | "coalesce(total.purchase_count, 0) > 0 or coalesce(q.n, 0) > 0 as has_rows," | the body moved to project_finance_actuals_with_labour, and its paid and invoiced steps to project_purchases_paid
+-- drops: project_finance_actuals(uuid) | "case when total.purchase_count is null then 0::numeric else total.amount end" | the body moved to project_finance_actuals_with_labour, and its paid and invoiced steps to project_purchases_paid
+-- drops: project_finance_actuals(uuid) | "+ case when q.n is null then 0::numeric else q.amount end as actuals_to_date," | the body moved to project_finance_actuals_with_labour, and its paid and invoiced steps to project_purchases_paid
+-- drops: project_finance_actuals(uuid) | "recent.actuals_as_of," | the body moved to project_finance_actuals_with_labour, and its paid and invoiced steps to project_purchases_paid
+-- drops: project_finance_actuals(uuid) | "case when total.purchase_count is null then 0::numeric else total.amount end" | the body moved to project_finance_actuals_with_labour, and its paid and invoiced steps to project_purchases_paid
+-- drops: project_finance_actuals(uuid) | "+ case when q.n is null then 0::numeric else q.amount end as source_sum," | the body moved to project_finance_actuals_with_labour, and its paid and invoiced steps to project_purchases_paid
+-- drops: project_finance_actuals(uuid) | "case when total.purchase_count is null then 0::numeric else total.amount end as tagged_to_date," | the body moved to project_finance_actuals_with_labour, and its paid and invoiced steps to project_purchases_paid
+-- drops: project_finance_actuals(uuid) | "0::numeric as attributed_to_date," | the body moved to project_finance_actuals_with_labour, and its paid and invoiced steps to project_purchases_paid
+-- drops: project_finance_actuals(uuid) | "case when q.n is null then 0::numeric else q.amount end as equipment_charge_to_date" | the body moved to project_finance_actuals_with_labour, and its paid and invoiced steps to project_purchases_paid
+-- drops: project_finance_actuals(uuid) | "from unnest(enum_range(null::public.budget_category)) c(category)" | the body moved to project_finance_actuals_with_labour, and its paid and invoiced steps to project_purchases_paid
+-- drops: project_finance_actuals(uuid) | "cross join recency recent" | the body moved to project_finance_actuals_with_labour, and its paid and invoiced steps to project_purchases_paid
+-- drops: project_finance_actuals(uuid) | "left join category_totals total on total.category = c.category" | the body moved to project_finance_actuals_with_labour, and its paid and invoiced steps to project_purchases_paid
+-- drops: project_finance_actuals(uuid) | "left join charges q on q.category = c.category" | the body moved to project_finance_actuals_with_labour, and its paid and invoiced steps to project_purchases_paid
+-- drops: project_finance_actuals(uuid) | "union all" | the body moved to project_finance_actuals_with_labour, and its paid and invoiced steps to project_purchases_paid
+-- drops: project_finance_actuals(uuid) | "select null::public.budget_category, true, true, null::numeric, recent.actuals_as_of, u.amount," | the body moved to project_finance_actuals_with_labour, and its paid and invoiced steps to project_purchases_paid
+-- drops: project_finance_actuals(uuid) | "null::numeric, 0::numeric, 0::numeric" | the body moved to project_finance_actuals_with_labour, and its paid and invoiced steps to project_purchases_paid
+-- drops: project_finance_actuals(uuid) | "from uncategorized u cross join recency recent" | the body moved to project_finance_actuals_with_labour, and its paid and invoiced steps to project_purchases_paid
+-- drops: project_finance_actuals(uuid) | "where u.purchase_count > 0;" | the body moved to project_finance_actuals_with_labour, and its paid and invoiced steps to project_purchases_paid
+-- drops: project_finance_actuals(uuid) | "end;" | the body moved to project_finance_actuals_with_labour, and its paid and invoiced steps to project_purchases_paid
+-- drops: work_order_cost_amounts_from_finances(uuid,text,numeric,numeric,jsonb) | "with purchase as (" | the paid amount comes from project_purchases_paid, and the steps are stored
+-- drops: work_order_cost_amounts_from_finances(uuid,text,numeric,numeric,jsonb) | "select p.*, public.procurement_paid_pre_tax(p) as paid" | the paid amount comes from project_purchases_paid, and the steps are stored
+-- drops: work_order_cost_amounts_from_finances(uuid,text,numeric,numeric,jsonb) | "from public.procurements p" | the paid amount comes from project_purchases_paid, and the steps are stored
+-- drops: work_order_cost_amounts_from_finances(uuid,text,numeric,numeric,jsonb) | "and exists (select 1 from public.payments x where x.org_id = v_org and x.procurement_id = p.id" | the paid amount comes from project_purchases_paid, and the steps are stored
+-- drops: work_order_cost_amounts_from_finances(uuid,text,numeric,numeric,jsonb) | "and x.status = 'Paid' and coalesce(x.erp_docstatus, 1) <> 2 and x.erp_cancelled_at is null)" | the paid amount comes from project_purchases_paid, and the steps are stored
+-- drops: work_order_cost_amounts_from_finances(uuid,text,numeric,numeric,jsonb) | "), linked as (" | the paid amount comes from project_purchases_paid, and the steps are stored
+-- drops: work_order_cost_amounts_from_finances(uuid,text,numeric,numeric,jsonb) | "), bill_amounts as (" | the paid amount comes from project_purchases_paid, and the steps are stored
+-- drops: work_order_cost_amounts_from_finances(uuid,text,numeric,numeric,jsonb) | "), bill_totals as (" | the paid amount comes from project_purchases_paid, and the steps are stored
+-- drops: work_order_cost_amounts_from_finances(uuid,text,numeric,numeric,jsonb) | "), remainders as (" | the paid amount comes from project_purchases_paid, and the steps are stored
+
+-- One row for each purchase with a confirmed payment. `paid` is null when it is unknown. A purchase without invoices has no row in `invoiced`, and its payments count whole.
+-- The steps are stored: the planner expects one purchase and finds hundreds, and would walk the sums of the invoices once for each of them.
+create function public.project_purchases_paid(p_project_id uuid)
+ RETURNS TABLE(procurement_id uuid, paid numeric, actuals_as_of timestamptz)
+ LANGUAGE plpgsql
+ STABLE
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+#variable_conflict use_column
+begin
+  return query
+  with purchases as materialized (
+    select p.id, p.org_id, p.currency from public.procurements p where p.project_id = p_project_id and p.org_id = (select public.auth_org_id())
+  ), payments_made as materialized (
+    select pay.procurement_id, max(coalesce(pay.date::timestamp at time zone 'UTC', pay.created_at)) as actuals_as_of,
+           count(*) filter (where pay.amount is null or pay.amount::text in ('NaN','Infinity','-Infinity')
+                               or pay.currency is distinct from pr.currency) as bad,
+           coalesce(sum(pay.amount), 0) as amount
+      from purchases pr join public.payments pay on pay.procurement_id = pr.id and pay.org_id = pr.org_id
+     where pay.status = 'Paid' and coalesce(pay.erp_docstatus, 1) <> 2 and pay.erp_cancelled_at is null
+     group by pay.procurement_id
+  ), invoiced as materialized (                    -- mut:invoices_once
+    select i.procurement_id,
+           count(*) filter (where i.currency is distinct from pr.currency
+                               or i.amount::text in ('NaN','Infinity','-Infinity')) as bad,
+           sum(case when i.tax_treatment = 'inclusive' then i.amount - coalesce(i.tax_amount, 0) else i.amount end) as pre_tax,
+           sum(i.amount + case when i.tax_treatment = 'exclusive' then coalesce(i.tax_amount, 0) else 0 end
+               - coalesce(i.withheld_amount, 0)) as payable
+      from purchases pr join public.procurement_invoices i on i.procurement_id = pr.id and i.org_id = pr.org_id
+     where i.amount is not null and coalesce(i.erp_docstatus, 1) <> 2 and i.erp_cancelled_at is null
+     group by i.procurement_id
+  )
+  select pp.procurement_id,
+         case when pp.bad > 0 then null::numeric
+              when pp.amount = 0 then 0::numeric
+              when iv.bad > 0 then null::numeric
+              when iv.payable > 0 then round(pp.amount * iv.pre_tax / iv.payable, 2)
+              else pp.amount end,
+         pp.actuals_as_of
+    from payments_made pp left join invoiced iv on iv.procurement_id = pp.procurement_id;   -- mut:no_invoice
+end $function$;
+revoke all on function public.project_purchases_paid(uuid) from public, anon;
+grant execute on function public.project_purchases_paid(uuid) to authenticated, service_role;
+
+
+create function public.project_finance_actuals_with_labour(p_project_id uuid, p_labour_given boolean, p_labour_category public.budget_category, p_labour_amount numeric, p_labour_as_of timestamptz)
+ RETURNS TABLE(category budget_category, mapped boolean, has_rows boolean, actuals_to_date numeric, actuals_as_of timestamp with time zone, source_sum numeric, tagged_to_date numeric, attributed_to_date numeric, equipment_charge_to_date numeric)
+ LANGUAGE plpgsql
+ STABLE
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+declare v_role public.user_role := public.auth_role();
+  -- 3326: what each read gives, one array for each column
+  p_id uuid[]; p_category public.budget_category[]; p_amount numeric[]; p_as_of timestamptz[];
+  k_category public.budget_category[]; k_amount numeric[]; k_as_of timestamptz[];
+  q_category public.budget_category[]; q_n bigint[]; q_as_of timestamptz[]; q_amount numeric[];
+  v_stocked uuid[]; v_charge_in_project_currency boolean;
+begin
+  if not public.is_active_member() then
+    raise exception 'your account is not an active member of this organisation' using errcode = '42501';
+  end if;
+  if v_role is null or (v_role not in ('Admin','Finance','Executive','Project Manager') and not (public.money_read_is_internal() and public.wo_cost_engineer_read(p_project_id))) then   -- mut:rr_eng_actuals
+    raise exception 'not authorized' using errcode = '42501';
+  end if;
+  if not exists(select 1 from public.projects p where p.id = p_project_id and p.org_id = (select public.auth_org_id())
+                  and (public.money_read_is_internal() or public.project_money_in_scope(p.id))) then
+    raise exception 'project not found' using errcode = 'P0002';
+  end if;
+
+  -- Ledger readers keep the existing mapped snapshot and attribution calculation row for row.
+  if public.org_reads_erp_ledger() then
+    return query select * from public.project_mapped_actuals(p_project_id, null);
+    return;
+  end if;
+
+  -- Without an active binding the ledger basis is not selected (0307): no snapshot or attribution term is read,
+  -- even when an old snapshot survives a disconnect, so a ledger-posted purchase that PMO also records as paid
+  -- counts once. Actuals = PMO paid purchases (pre-tax) + the internal equipment charge, in the project currency.
+  -- Procurement.budget_category is the category link. Paid spend with no category is one extra row of its own
+  -- (category NULL, category amount unknown, mapped so every by-category total that would include it reads NULL
+  -- rather than a partial sum); every category that was read keeps its figure.
+  -- 3326: one statement for each step. In one statement every read below added its memory to the plan of the whole.
+  with target_project as (
+    select p.id, p.org_id, p.currency, p.currency = o.default_currency as charge_in_project_currency
+      from public.projects p join public.organizations o on o.id = p.org_id
+     where p.id = p_project_id and p.org_id = (select public.auth_org_id())
+  ), paid_rows as (
+    select pr.id, pr.budget_category as category,
+           case when pr.currency = p.currency then pp.paid end as amount,
+           pp.actuals_as_of
+      from public.project_purchases_paid(p_project_id) pp   -- mut:paid_finance
+      join public.procurements pr on pr.id = pp.procurement_id
+      join target_project p on pr.project_id = p.id and pr.org_id = p.org_id
+     where pr.origin is distinct from 'erp_link'
+  )
+  select (select charge_in_project_currency from target_project), array_agg(r.id), array_agg(r.category), array_agg(r.amount), array_agg(r.actuals_as_of)
+    into v_charge_in_project_currency, p_id, p_category, p_amount, p_as_of from paid_rows r;
+  v_stocked := array(select s.purchase_id from public.purchases_costed_as_stock(p_id) s);
+  select array_agg(x.category), array_agg(x.amount), array_agg(x.as_of) into k_category, k_amount, k_as_of from (
+    select 'Materials'::public.budget_category,s.amount,s.occurred_on::timestamp at time zone 'UTC' from public.stock_issue_cost_lines(p_project_id) s
+    union all
+    select k.category, k.amount, k.as_of from public.project_paid_claims(array[p_project_id], null, null) k   -- mut:claims_finance
+    union all
+    select k.category, k.amount, k.as_of from public.project_labour_cost(array[p_project_id], null, null) k where p_labour_given is not true and k.as_of is not null   -- mut:labour_finance
+    union all
+    select p_labour_category, p_labour_amount, p_labour_as_of where p_labour_given and p_labour_as_of is not null   -- mut:labour_given
+  ) x(category, amount, as_of);
+  select array_agg(q.category), array_agg(q.n), array_agg(q.as_of), array_agg(q.amount) into q_category, q_n, q_as_of, q_amount
+      from public.equipment_charge_project_actuals(p_project_id, null) q;
+
+  return query
+  with paid_rows as (
+    select p.category, p.amount, p.as_of as actuals_as_of from unnest(p_id, p_category, p_amount, p_as_of) as p(id, category, amount, as_of)
+     where p.id <> all (v_stocked)
+    union all
+    select k.category, k.amount, k.as_of from unnest(k_category, k_amount, k_as_of) as k(category, amount, as_of)
+  ), category_totals as (
+    select r.category,
+           count(*)::int as purchase_count,
+           case when count(*) filter (where r.amount is null) > 0 then null::numeric
+                else sum(r.amount) end as amount
+      from paid_rows r
+     where r.category is not null
+     group by r.category
+  ), uncategorized as (
+    select count(*)::int as purchase_count,
+           case when count(*) filter (where r.amount is null) > 0 then null::numeric
+                else sum(r.amount) end as amount
+      from paid_rows r
+     where r.category is null
+  ), charges as (
+    -- The hire charge is priced in the org currency; on a project in another currency it is unknown, never relabelled.
+    select q.category, q.n, q.as_of,
+           case when v_charge_in_project_currency then q.amount end as amount
+      from unnest(q_category, q_n, q_as_of, q_amount) as q(category, n, as_of, amount)
+  ), recency as (
+    select greatest((select max(r.actuals_as_of) from paid_rows r),
+                    (select max(q.as_of) from charges q)) as actuals_as_of
+  )
+  select c.category,
+         true as mapped,
+         coalesce(total.purchase_count, 0) > 0 or coalesce(q.n, 0) > 0 as has_rows,
+         case when total.purchase_count is null then 0::numeric else total.amount end
+           + case when q.n is null then 0::numeric else q.amount end as actuals_to_date,
+         recent.actuals_as_of,
+         case when total.purchase_count is null then 0::numeric else total.amount end
+           + case when q.n is null then 0::numeric else q.amount end as source_sum,
+         case when total.purchase_count is null then 0::numeric else total.amount end as tagged_to_date,
+         0::numeric as attributed_to_date,
+         case when q.n is null then 0::numeric else q.amount end as equipment_charge_to_date
+    from unnest(enum_range(null::public.budget_category)) c(category)
+    cross join recency recent
+    left join category_totals total on total.category = c.category
+    left join charges q on q.category = c.category
+  union all
+  -- The uncategorized paid spend: what was paid is stated in source_sum; where it belongs is unknown.
+  select null::public.budget_category, true, true, null::numeric, recent.actuals_as_of, u.amount,
+         null::numeric, 0::numeric, 0::numeric
+    from uncategorized u cross join recency recent
+   where u.purchase_count > 0;
+end;
+$function$;
+revoke all on function public.project_finance_actuals_with_labour(uuid, boolean, public.budget_category, numeric, timestamptz) from public, anon;
+grant execute on function public.project_finance_actuals_with_labour(uuid, boolean, public.budget_category, numeric, timestamptz) to authenticated, service_role;
+
+create or replace function public.project_finance_actuals(p_project_id uuid)
+ RETURNS TABLE(category budget_category, mapped boolean, has_rows boolean, actuals_to_date numeric, actuals_as_of timestamp with time zone, source_sum numeric, tagged_to_date numeric, attributed_to_date numeric, equipment_charge_to_date numeric)
+ LANGUAGE plpgsql
+ STABLE
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+begin
+  return query select a.* from public.project_finance_actuals_with_labour(p_project_id, false, null, null, null) a;
+end $function$;
+
+
 create or replace function public.get_project_finances(p_project_id uuid)
  RETURNS jsonb
  LANGUAGE plpgsql
@@ -8,6 +325,7 @@ create or replace function public.get_project_finances(p_project_id uuid)
 AS $function$
 declare v_result jsonb; v_role public.user_role := public.auth_role(); v_org uuid := public.auth_org_id();
   v_orders jsonb; v_labour jsonb; v_actuals jsonb; v_cash jsonb;   -- 3320: the parts of the answer, one statement each
+  v_labour_category public.budget_category; v_labour_amount numeric; v_labour_as_of timestamptz;   -- 3390: the same labour, for the spending
 begin
   if not public.is_active_member() then
     raise exception 'your account is not an active member of this organisation' using errcode = '42501';
@@ -26,11 +344,12 @@ begin
    where o.category is not null;
   -- 3222: labour inside `total` and inside the category Labor, stated on its own. No key while labour is not counted.
   select jsonb_build_object('labour', jsonb_build_object('from', k.count_from, 'amount', round(k.amount, 2)::text, 'hours', k.hours::text,
-                                                         'unpriced_hours', k.unpriced_hours::text, 'unknown', k.amount is null))
-    into v_labour from public.project_labour_cost(array[p_project_id], null, null) k;   -- mut:labour_key
+                                                         'unpriced_hours', k.unpriced_hours::text, 'unknown', k.amount is null)),
+         k.category, k.amount, k.as_of
+    into v_labour, v_labour_category, v_labour_amount, v_labour_as_of from public.project_labour_cost(array[p_project_id], null, null) k;   -- mut:labour_key
 
   with gl as (
-    select * from public.project_finance_actuals(p_project_id)
+    select * from public.project_finance_actuals_with_labour(p_project_id, true, v_labour_category, v_labour_amount, v_labour_as_of)   -- mut:labour_once
   )
   select jsonb_build_object(
       'currency',case when public.org_reads_erp_ledger() then coalesce((select m.attrs->>'currency' from public.external_master_records m where m.org_id = p.org_id and m.external_tier = 'odoo' and m.kind = 'company' and m.tombstoned_at is null and m.attrs->>'currency' ~ '^[A-Z]{3}$' order by m.active desc, m.external_id limit 1), o.default_currency) else p.currency end,'as_of',(select max(actuals_as_of) from gl),
@@ -402,147 +721,6 @@ begin
   return v_result;
 end $function$;
 
-create or replace function public.project_finance_actuals(p_project_id uuid)
- RETURNS TABLE(category budget_category, mapped boolean, has_rows boolean, actuals_to_date numeric, actuals_as_of timestamp with time zone, source_sum numeric, tagged_to_date numeric, attributed_to_date numeric, equipment_charge_to_date numeric)
- LANGUAGE plpgsql
- STABLE
- SET search_path TO 'public', 'pg_temp'
-AS $function$
-declare v_role public.user_role := public.auth_role();
-  -- 3326: what each read gives, one array for each column
-  p_id uuid[]; p_category public.budget_category[]; p_amount numeric[]; p_as_of timestamptz[];
-  k_category public.budget_category[]; k_amount numeric[]; k_as_of timestamptz[];
-  q_category public.budget_category[]; q_n bigint[]; q_as_of timestamptz[]; q_amount numeric[];
-  v_stocked uuid[]; v_charge_in_project_currency boolean;
-begin
-  if not public.is_active_member() then
-    raise exception 'your account is not an active member of this organisation' using errcode = '42501';
-  end if;
-  if v_role is null or (v_role not in ('Admin','Finance','Executive','Project Manager') and not (public.money_read_is_internal() and public.wo_cost_engineer_read(p_project_id))) then   -- mut:rr_eng_actuals
-    raise exception 'not authorized' using errcode = '42501';
-  end if;
-  if not exists(select 1 from public.projects p where p.id = p_project_id and p.org_id = (select public.auth_org_id())
-                  and (public.money_read_is_internal() or public.project_money_in_scope(p.id))) then
-    raise exception 'project not found' using errcode = 'P0002';
-  end if;
-
-  -- Ledger readers keep the existing mapped snapshot and attribution calculation row for row.
-  if public.org_reads_erp_ledger() then
-    return query select * from public.project_mapped_actuals(p_project_id, null);
-    return;
-  end if;
-
-  -- Without an active binding the ledger basis is not selected (0307): no snapshot or attribution term is read,
-  -- even when an old snapshot survives a disconnect, so a ledger-posted purchase that PMO also records as paid
-  -- counts once. Actuals = PMO paid purchases (pre-tax) + the internal equipment charge, in the project currency.
-  -- Procurement.budget_category is the category link. Paid spend with no category is one extra row of its own
-  -- (category NULL, category amount unknown, mapped so every by-category total that would include it reads NULL
-  -- rather than a partial sum); every category that was read keeps its figure.
-  -- 3326: one statement for each step. In one statement every read below added its memory to the plan of the whole.
-  with target_project as (
-    select p.id, p.org_id, p.currency, p.currency = o.default_currency as charge_in_project_currency
-      from public.projects p join public.organizations o on o.id = p.org_id
-     where p.id = p_project_id and p.org_id = (select public.auth_org_id())
-  ), paid_procurements as (
-    select pay.procurement_id, max(coalesce(pay.date::timestamp at time zone 'UTC', pay.created_at)) as actuals_as_of,
-           count(*) filter (where pay.amount is null or pay.amount::text in ('NaN','Infinity','-Infinity')
-                               or pay.currency is distinct from pr.currency) as bad,
-           coalesce(sum(pay.amount), 0) as amount
-      from target_project p join public.procurements pr on pr.project_id = p.id and pr.org_id = p.org_id
-      join public.payments pay on pay.procurement_id = pr.id and pay.org_id = pr.org_id
-     where pay.status = 'Paid' and coalesce(pay.erp_docstatus, 1) <> 2 and pay.erp_cancelled_at is null
-     group by pay.procurement_id
-  ), invoiced as materialized (                    -- mut:invoices_once (3369: one pass, not one for each paid purchase) -- with paid_procurements: procurement_paid_pre_tax(pr), one row per purchase
-    select i.procurement_id,
-           count(*) filter (where i.currency is distinct from pr.currency
-                               or i.amount::text in ('NaN','Infinity','-Infinity')) as bad,
-           sum(case when i.tax_treatment = 'inclusive' then i.amount - coalesce(i.tax_amount, 0) else i.amount end) as pre_tax,
-           sum(i.amount + case when i.tax_treatment = 'exclusive' then coalesce(i.tax_amount, 0) else 0 end
-               - coalesce(i.withheld_amount, 0)) as payable
-      from target_project p join public.procurements pr on pr.project_id = p.id and pr.org_id = p.org_id
-      join public.procurement_invoices i on i.procurement_id = pr.id and i.org_id = pr.org_id
-     where i.amount is not null and coalesce(i.erp_docstatus, 1) <> 2 and i.erp_cancelled_at is null
-     group by i.procurement_id
-  ), paid_rows as (
-    select pr.id, pr.budget_category as category,
-           case when pr.currency is distinct from p.currency or pp.bad > 0 then null::numeric
-                when pp.amount = 0 then 0::numeric
-                when iv.bad > 0 then null::numeric
-                when iv.payable > 0 then round(pp.amount * iv.pre_tax / iv.payable, 2)
-                else pp.amount end as amount,
-           pp.actuals_as_of
-      from paid_procurements pp
-      join public.procurements pr on pr.id = pp.procurement_id
-      join target_project p on pr.project_id = p.id and pr.org_id = p.org_id
-      left join invoiced iv on iv.procurement_id = pr.id
-     where pr.origin is distinct from 'erp_link'
-  )
-  select (select charge_in_project_currency from target_project), array_agg(r.id), array_agg(r.category), array_agg(r.amount), array_agg(r.actuals_as_of)
-    into v_charge_in_project_currency, p_id, p_category, p_amount, p_as_of from paid_rows r;
-  v_stocked := array(select s.purchase_id from public.purchases_costed_as_stock(p_id) s);
-  select array_agg(x.category), array_agg(x.amount), array_agg(x.as_of) into k_category, k_amount, k_as_of from (
-    select 'Materials'::public.budget_category,s.amount,s.occurred_on::timestamp at time zone 'UTC' from public.stock_issue_cost_lines(p_project_id) s
-    union all
-    select k.category, k.amount, k.as_of from public.project_paid_claims(array[p_project_id], null, null) k   -- mut:claims_finance
-    union all
-    select k.category, k.amount, k.as_of from public.project_labour_cost(array[p_project_id], null, null) k where k.as_of is not null   -- mut:labour_finance
-  ) x(category, amount, as_of);
-  select array_agg(q.category), array_agg(q.n), array_agg(q.as_of), array_agg(q.amount) into q_category, q_n, q_as_of, q_amount
-      from public.equipment_charge_project_actuals(p_project_id, null) q;
-
-  return query
-  with paid_rows as (
-    select p.category, p.amount, p.as_of as actuals_as_of from unnest(p_id, p_category, p_amount, p_as_of) as p(id, category, amount, as_of)
-     where p.id <> all (v_stocked)
-    union all
-    select k.category, k.amount, k.as_of from unnest(k_category, k_amount, k_as_of) as k(category, amount, as_of)
-  ), category_totals as (
-    select r.category,
-           count(*)::int as purchase_count,
-           case when count(*) filter (where r.amount is null) > 0 then null::numeric
-                else sum(r.amount) end as amount
-      from paid_rows r
-     where r.category is not null
-     group by r.category
-  ), uncategorized as (
-    select count(*)::int as purchase_count,
-           case when count(*) filter (where r.amount is null) > 0 then null::numeric
-                else sum(r.amount) end as amount
-      from paid_rows r
-     where r.category is null
-  ), charges as (
-    -- The hire charge is priced in the org currency; on a project in another currency it is unknown, never relabelled.
-    select q.category, q.n, q.as_of,
-           case when v_charge_in_project_currency then q.amount end as amount
-      from unnest(q_category, q_n, q_as_of, q_amount) as q(category, n, as_of, amount)
-  ), recency as (
-    select greatest((select max(r.actuals_as_of) from paid_rows r),
-                    (select max(q.as_of) from charges q)) as actuals_as_of
-  )
-  select c.category,
-         true as mapped,
-         coalesce(total.purchase_count, 0) > 0 or coalesce(q.n, 0) > 0 as has_rows,
-         case when total.purchase_count is null then 0::numeric else total.amount end
-           + case when q.n is null then 0::numeric else q.amount end as actuals_to_date,
-         recent.actuals_as_of,
-         case when total.purchase_count is null then 0::numeric else total.amount end
-           + case when q.n is null then 0::numeric else q.amount end as source_sum,
-         case when total.purchase_count is null then 0::numeric else total.amount end as tagged_to_date,
-         0::numeric as attributed_to_date,
-         case when q.n is null then 0::numeric else q.amount end as equipment_charge_to_date
-    from unnest(enum_range(null::public.budget_category)) c(category)
-    cross join recency recent
-    left join category_totals total on total.category = c.category
-    left join charges q on q.category = c.category
-  union all
-  -- The uncategorized paid spend: what was paid is stated in source_sum; where it belongs is unknown.
-  select null::public.budget_category, true, true, null::numeric, recent.actuals_as_of, u.amount,
-         null::numeric, 0::numeric, 0::numeric
-    from uncategorized u cross join recency recent
-   where u.purchase_count > 0;
-end;
-$function$;
-
 create or replace function public.work_order_cost_amounts_from_finances(p_project_id uuid, p_currency text, p_total numeric, p_labour numeric, p_categories jsonb)
  RETURNS TABLE(source text, record_id uuid, project_id uuid, work_order_id uuid, discipline_id uuid, occurred_on date, reference text, currency text, amount text, reason text, quantity numeric, quantity_unit text, person_id uuid)
  LANGUAGE plpgsql
@@ -582,14 +760,12 @@ begin
 
   -- 3325: with a connected ledger the purchases are not read, as before: every row that they give asks for `not v_erp`.
   if not v_erp then
-  with purchase as (
-    select p.*, public.procurement_paid_pre_tax(p) as paid
-      from public.procurements p
+  with purchase as materialized (
+    select p.*, x.paid
+      from public.project_purchases_paid(p_project_id) x join public.procurements p on p.id = x.procurement_id   -- mut:paid_cost
      where p.project_id = p_project_id and p.org_id = v_org and p.origin is distinct from 'erp_link'
        and p.id <> all (v_stocked)
-       and exists (select 1 from public.payments x where x.org_id = v_org and x.procurement_id = p.id
-                    and x.status = 'Paid' and coalesce(x.erp_docstatus, 1) <> 2 and x.erp_cancelled_at is null)
-  ), linked as (
+  ), linked as materialized (
     select pay.procurement_id, pay.invoice_id, sum(pay.amount) as paid,
            bool_or(pay.amount is null or pay.amount::text in ('NaN', 'Infinity', '-Infinity')
                    or pay.currency is distinct from pr.currency) as unreadable
@@ -597,7 +773,7 @@ begin
      where pay.invoice_id is not null and pay.status = 'Paid' and coalesce(pay.erp_docstatus, 1) <> 2
        and pay.erp_cancelled_at is null
      group by pay.procurement_id, pay.invoice_id
-  ), bill_amounts as (
+  ), bill_amounts as materialized (
     select i.id, i.procurement_id,
            coalesce(i.work_order_id, po.work_order_id, gr.work_order_id, rq.work_order_id) as work_order_id,
            case when i.work_order_id is not null then i.discipline_id
@@ -626,10 +802,10 @@ begin
                case when count(distinct x.discipline_id) = 1 then min(x.discipline_id::text)::uuid end as discipline_id
           from public.purchase_requests x where x.org_id = v_org and x.procurement_id = pr.id
       ) rq on true
-  ), bill_totals as (
+  ), bill_totals as materialized (
     select b.procurement_id, case when count(*) filter (where b.cost is null) > 0 then null else sum(b.cost) end as cost
       from bill_amounts b group by b.procurement_id
-  ), remainders as (
+  ), remainders as materialized (
     select pr.id, pr.paid, pr.currency, coalesce(pr.code, pr.title) as reference,
            case when pr.paid is null then null when bt.procurement_id is not null and bt.cost is null then pr.paid
                 else pr.paid - coalesce(bt.cost, 0) end as cost,
@@ -819,7 +995,3 @@ begin
      and i.erp_cancelled_at is null and i.paired_erp_invoice_id is null and not w.is_down_payment
    group by w.currency;
 end $function$;
-
-drop function public.project_finance_actuals_with_labour(uuid, boolean, public.budget_category, numeric, timestamptz);
-drop function public.project_purchases_paid(uuid);
-commit;

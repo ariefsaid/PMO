@@ -1,4 +1,4 @@
--- 3385_paid_purchases.inc: after 322x_labour_seed.inc and 332x_cost_steps.inc, one purchase for each way in which the paid amount is worked out.
+-- 3390_paid_purchases.inc: after 322x_labour_seed.inc and 332x_cost_steps.inc, one purchase for each way in which the paid amount is worked out.
 -- v1 to v7, vb and vc are on c1, with a known amount. v8, v9 and va are on c2, where the amount of two of them is unknown. Every name and amount is made up.
 -- w: the last part of the id of the work order, or null. tax: the treatment. pc and ic: the currency of the payment and of the invoice. ok: the payment stands.
 set local session_replication_role = replica;

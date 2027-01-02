@@ -22,7 +22,6 @@
 -- drops: dp_cost_people(uuid,uuid[],date,date) | "from spans s left join worked w on w.person = s.person join cal c on c.is_working and c.day between s.from_day and s.to_day cross join lateral (select case when c.is_last then s.last_part else s.day_part end as day_cost) x" | the hours come without a price, and the price only where it is used
 -- drops: dp_cost_people(uuid,uuid[],date,date) | "group by s.home_project_id, c.day" | the hours come without a price, and the price only where it is used
 -- drops: dp_cost_people(uuid,uuid[],date,date) | "$q$ using p_org, v_workers, p_from, p_to, v_projects, v_bare, v_heads, v_currency, v_no_day;" | the hours come without a price, and the price only where it is used
--- drops: dp_cost_people(uuid,uuid[],date,date) | "exact trimmed SQL" | the hours come without a price, and the price only where it is used
 -- drops: labour_cost_lines(uuid[],uuid[],date,date,text[],uuid) | "with booked as materialized (" | moved into labour_hour_lines, labour_hour_prices, labour_line_amount or labour_person_rows
 -- drops: labour_cost_lines(uuid[],uuid[],date,date,text[],uuid) | "select w.id, e.project_id, e.entry_date" | moved into labour_hour_lines, labour_hour_prices, labour_line_amount or labour_person_rows
 -- drops: labour_cost_lines(uuid[],uuid[],date,date,text[],uuid) | "from public.people w" | moved into labour_hour_lines, labour_hour_prices, labour_line_amount or labour_person_rows
@@ -104,7 +103,6 @@
 -- drops: labour_cost_lines(uuid[],uuid[],date,date,text[],uuid) | "select p.id as person, p.id, p.profile_id, p.archived_at from public.people p where p.org_id = $1" | moved into labour_hour_lines, labour_hour_prices, labour_line_amount or labour_person_rows
 -- drops: labour_cost_lines(uuid[],uuid[],date,date,text[],uuid) | "union all select p.profile_id, p.id, p.profile_id, p.archived_at from public.people p where p.org_id = $1 and p.profile_id is not null) k" | moved into labour_hour_lines, labour_hour_prices, labour_line_amount or labour_person_rows
 -- drops: labour_cost_lines(uuid[],uuid[],date,date,text[],uuid) | "order by k.person, (k.archived_at is null) desc, k.archived_at desc, k.id) w on w.person = c.person" | moved into labour_hour_lines, labour_hour_prices, labour_line_amount or labour_person_rows
--- drops: labour_cost_lines(uuid[],uuid[],date,date,text[],uuid) | "exact trimmed SQL" | moved into labour_hour_lines, labour_hour_prices, labour_line_amount or labour_person_rows
 
 create function public.labour_hour_lines(p_org uuid, p_logins uuid[], p_workers uuid[], p_from date, p_to date)
   returns table (source text, record_id uuid, project_id uuid, work_order_id uuid, discipline_id uuid, crew_id uuid, work_date date, person uuid, hours numeric)

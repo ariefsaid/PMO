@@ -11,7 +11,7 @@
 --   dp_currency_sum is called for a day without another currency ........................... 'MONEY-1 ...'
 begin;
 create extension if not exists pgtap;
-select plan(15);
+select plan(17);
 
 -- ── fixture ─────────────────────────────────────────────────────────────────────────────────────────
 create function pg_temp.u(k text) returns uuid language sql immutable as $$ select md5('dp3368-' || k)::uuid $$;
@@ -125,5 +125,11 @@ select is((select trim_scale(c.amount) || ' est ' || trim_scale(c.estimate_amoun
 select is(pg_temp.asked('dp_cost_subcontract', 'p', 'dp_currency_sum') + pg_temp.asked('dp_cost_fuel', 'p', 'dp_currency_sum') + pg_temp.asked('dp_cost_machines', 'p', 'dp_currency_sum'), 0::bigint,
   'MONEY-1 a period without another currency adds up no currencies');
 select is(public.dp_currency_sum(array['{"USD": 1.25}', '{"EUR": 3, "USD": 2.50}', '{}']::jsonb[]) || public.dp_currency_sum(null), '{"EUR": 3, "USD": 3.75}'::jsonb, 'MONEY-2 each currency has its own sum');
+select is(array[public.dp_currency_sum(array['{"USD": null}']::jsonb[]), public.dp_currency_sum(array['{"USD": 1}', '{"USD": -1}']::jsonb[]), public.dp_currency_sum('{}')],
+  array['{"USD": null}', '{"USD": 0}', '{}']::jsonb[], 'MONEY-3 an unknown amount stays unknown, a sum of zero stays, and no amount gives no currency');
+
+-- ── rights ──────────────────────────────────────────────────────────────────────────────────────────
+select is((select count(*)::int from unnest(array['anon', 'authenticated']) r cross join unnest(array['public.dp_currency_sum(jsonb[])', 'public.dp_placed_work(uuid, uuid[], date, date, uuid[])']) f
+            where has_function_privilege(r, f, 'execute')), 0, 'RIGHT-1 no client role may call the two new functions');
 select * from finish();
 rollback;
