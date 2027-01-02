@@ -135,7 +135,7 @@ alter function public.work_order_cost_amounts(uuid) rename to work_order_cost_am
 create function public.work_order_cost_amounts(p_project_id uuid)
 returns table(source text, record_id uuid, project_id uuid, work_order_id uuid, discipline_id uuid,
   occurred_on date, reference text, currency text, amount text, reason text, quantity numeric,
-  quantity_unit text, person_id uuid, labour_class_id uuid)
+  quantity_unit text, person_id uuid, labour_class_id uuid, before_start boolean)
 language plpgsql volatile security definer set search_path = public, pg_temp as $$
 begin
   if current_setting('test.fail_cost', true) = 'yes' then
@@ -146,7 +146,7 @@ begin
   if current_setting('test.bulk_cost', true) = 'yes' then
     return query select 'purchase_request'::text, md5(g::text)::uuid, p_project_id, null::uuid, null::uuid,
       null::date, null::text, 'IDR'::text, '1.00'::text, 'commitment'::text, null::numeric,
-      null::text, null::uuid, null::uuid from generate_series(1, 1001) g;
+      null::text, null::uuid, null::uuid, false from generate_series(1, 1001) g;
   end if;
 end $$;
 -- Recompile after the rename so the function resolves the instrumented name.
