@@ -56,10 +56,10 @@ select c, ('ffffffff' || substr(md5('lf-claim-' || c), 9))::uuid as id,         
 
 -- ── which list holds which bill ────────────────────────────────────────────────────────────────────
 -- The oldest bills are on the oldest lists. What is left after the last list is open and waits for a list.
--- Counted from the newest: 6 drafts, 6 sent, 6 decided and in payment, 4 cancelled. The rest is done. Every fifth list has 200 lines.
+-- Counted from the newest: 6 drafts, 6 sent, 6 decided and in payment, 4 recalled. The rest is done. Every fifth list has 200 lines.
 create temp table pl on commit drop as
 select l, md5('lf-pl-' || l)::uuid as id, s.size, sum(s.size) over (order by l) - s.size as before, now() - (301 - l) * interval '85 hours' as at,
-       case when l > 294 then 'draft' when l > 288 then 'sent' when l > 282 then 'ready' when l > 278 then 'cancelled' else 'done' end as status
+       case when l > 294 then 'draft' when l > 288 then 'sent' when l > 282 then 'ready' when l > 278 then 'recalled' else 'done' end as status
   from generate_series(1, 300) l cross join lateral (select case when l % 5 = 0 then 200 else 5 + l * 7 % 30 end as size) s;
 create temp table src on commit drop as
 select s.*, row_number() over (order by s.at, s.id) as pos from (
@@ -198,7 +198,7 @@ set local enable_seqscan = on;
 -- ── payment lists ──────────────────────────────────────────────────────────────────────────────────
 insert into public.payment_lists (id, org_id, title, planned_date, status, created_by, decider_id, sender_id, sent_at, decided_at, created_at, updated_at)
 select id, pg_temp.org(), 'Payment list ' || l, (at + interval '3 days')::date, status, pg_temp.u('finance_officer', 1 + (l + 1) % 20), case when status <> 'draft' then pg_temp.u('executive', 1 + l % 10) end,
-       case when status <> 'draft' then pg_temp.u('finance_officer', 1 + (l + 1) % 20) end, case when status not in ('draft', 'cancelled') then at + interval '1 day' end,
+       case when status <> 'draft' then pg_temp.u('finance_officer', 1 + (l + 1) % 20) end, case when status not in ('draft', 'recalled') then at + interval '1 day' end,
        case when status in ('ready', 'done') then at + interval '2 days' end, at, at
   from pl;
 insert into public.payment_list_lines (id, org_id, list_id, source_kind, source_id, position, planned_date, decision, comment, active, paid_at, payment_id, reference, created_at)

@@ -47926,6 +47926,16 @@
     },
     {
       "schema": "public",
+      "name": "claim_lines_carried_in_cost",
+      "arguments": "p_project uuid",
+      "argumentNames": [
+        "p_project",
+        "line_id"
+      ],
+      "execute": true
+    },
+    {
+      "schema": "public",
       "name": "claim_lines_in_project_cost",
       "arguments": "p_projects uuid[], p_statuses text[] DEFAULT ARRAY['Approved'::text, 'Paid'::text]",
       "argumentNames": [
@@ -48016,6 +48026,7 @@
       "argumentNames": [
         "p_projects",
         "project_id",
+        "category",
         "amount"
       ],
       "execute": true
@@ -50616,7 +50627,8 @@
         "basis",
         "hourly",
         "day_part",
-        "last_part"
+        "last_part",
+        "source"
       ],
       "execute": false
     },
@@ -61468,12 +61480,25 @@
     },
     {
       "schema": "public",
-      "name": "payment_request_waiting_purchases",
-      "arguments": "p_request_ids uuid[]",
+      "name": "payment_request_waiting_decisions",
+      "arguments": "p_org uuid, p_uid uuid, p_role user_role",
       "argumentNames": [
-        "p_request_ids"
+        "p_org",
+        "p_uid",
+        "p_role",
+        "kind",
+        "record_id",
+        "project_id",
+        "title",
+        "created_at",
+        "requester_name",
+        "amount",
+        "currency",
+        "project_name",
+        "purchase_id",
+        "rank"
       ],
-      "execute": true
+      "execute": false
     },
     {
       "schema": "public",
@@ -62550,6 +62575,17 @@
         "risk_eligible",
         "at_risk",
         "actuals_by_category"
+      ],
+      "execute": true
+    },
+    {
+      "schema": "public",
+      "name": "project_claim_carried_amounts",
+      "arguments": "p_project uuid",
+      "argumentNames": [
+        "p_project",
+        "claim_id",
+        "amount"
       ],
       "execute": true
     },
@@ -65389,6 +65425,13 @@
     },
     {
       "schema": "public",
+      "name": "rule_managed_projects",
+      "arguments": "",
+      "argumentNames": null,
+      "execute": true
+    },
+    {
+      "schema": "public",
       "name": "rule_own_procurement_quotations",
       "arguments": "",
       "argumentNames": null,
@@ -65533,6 +65576,13 @@
     {
       "schema": "public",
       "name": "rule_sees_opening_balances",
+      "arguments": "",
+      "argumentNames": null,
+      "execute": true
+    },
+    {
+      "schema": "public",
+      "name": "rule_sees_payment_lists",
       "arguments": "",
       "argumentNames": null,
       "execute": true
