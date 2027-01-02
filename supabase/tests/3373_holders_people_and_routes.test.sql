@@ -68,7 +68,7 @@ set local session_replication_role = origin;
 select is((select string_agg(k || ' ' || pg_temp.rows_of(k), ', ' order by k) from barred), 'bo 0, ds 0, lt 0, xb 0, xl 0, xs 0', 'they see no waiting row, although each step names them');
 
 -- ── one project, another category, another currency ────────────────────────────────────────────────
--- Project six has approvers pm and ex, and 600 for Materials and 600 for Labor. An approved purchase uses 500 of Labor, so 300 fits Materials and not Labor.
+-- Project six has approvers pm and ex, and 5,000 for Materials and 600 for Labor. An approved purchase uses 500 of Labor, so 300 fits Materials and not Labor.
 -- A purchase in dollars fits no budget in rupiah. Within the budget the approvers of the project decide, and above it the seniors: f3 for an amount below
 -- 10,000, and f1 above it. An amount in another currency goes to the highest level.
 select pg_temp.act(null);
@@ -80,7 +80,7 @@ insert into spend_approvers (org_id, project_id, profile_id, min_amount) values 
 insert into spend_approval_settings (org_id, tiers_enabled) values (pg_temp.i('org'), true) on conflict (org_id) do update set tiers_enabled = true;
 insert into budget_versions (id, org_id, project_id, version, status, currency, name, activated_at) values (pg_temp.i('bv6'), pg_temp.i('org'), pg_temp.i('prj6'), 1, 'Active', 'IDR', 'Budget', now() - interval '9 days');
 insert into budget_line_items (id, org_id, budget_version_id, category, description, budgeted_amount) values
-  (pg_temp.i('bl6m'), pg_temp.i('org'), pg_temp.i('bv6'), 'Materials', 'Materials', 600), (pg_temp.i('bl6l'), pg_temp.i('org'), pg_temp.i('bv6'), 'Labor', 'Labor', 600);
+  (pg_temp.i('bl6m'), pg_temp.i('org'), pg_temp.i('bv6'), 'Materials', 'Materials', 5000), (pg_temp.i('bl6l'), pg_temp.i('org'), pg_temp.i('bv6'), 'Labor', 'Labor', 600);
 set local session_replication_role = origin;
 do $$ begin
   perform pg_temp.purchase('used', '{"project":"prj6","total":500}');
