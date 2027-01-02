@@ -231,7 +231,7 @@ begin
     raise exception 'rows must be a JSON array of objects with a row number n' using errcode = '22023';
   end if;
   if jsonb_array_length(p_rows) > 500 then raise exception 'an import holds at most 500 rows' using errcode = '22023'; end if;      -- mut:limit
-  lock table public.labour_cost_rates in share row exclusive mode;
+  lock table public.labour_cost_rates in share row exclusive mode;                                                                       -- mut:lock
   -- As in the single save: an older snapshot would not show the rates that another writer saved before the lock.
   if current_setting('transaction_isolation') <> 'read committed' then
     raise exception 'LCM_RATES_CHANGED: somebody changed the rates' using errcode = '40001', detail = '{}';
@@ -254,7 +254,7 @@ begin
   ), known as (
     select c.ord, w.id as worker_id, w.profile_id, w.name as person, w.kind,
            case when w.id is not null and v.start_on is not null then
-             coalesce(lag(c.n) over same, lead(c.n) over same)#>>'{}' end as other                                                  -- mut:repeated
+             coalesce(lag(c.n) over same, lead(c.n) over same)#>>'{}' end as other
       from cells c join read v using (ord)
       left join public.people w on w.org_id = v_org and w.archived_at is null and lower(btrim(w.code)) = lower(btrim(c.code))
     window same as (partition by w.id, v.start_on order by c.ord)
@@ -264,7 +264,7 @@ begin
                                        case when c.day_hours is null then 'day_hours' end, case when c.month_hours is null then 'month_hours' end], null)) as used,
            case when k.worker_id is null then 'unknown_person'
                 when k.kind = 'vendor' then 'vendor_worker'
-                when k.other is not null then 'repeated_row'
+                when k.other is not null then 'repeated_row'                                                                             -- mut:repeated
                 when c.basis is null or c.basis not in ('hourly', 'daily', 'monthly') then 'unknown_basis'
                 when (v.amount > 0) is not true then 'bad_amount'
                 when v.start_on is null then 'bad_start'

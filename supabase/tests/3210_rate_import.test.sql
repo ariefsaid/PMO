@@ -1,11 +1,14 @@
 -- 3210_rate_import.test.sql — a list of own labour rates is checked and saved by the function of the single save.
 -- Migration under test: 3210.
 -- MUTATION NOTES (break the rule; the named assertion must go red; restore):
---   3210: labour_rate_import: drop mut:undo ............................... 'IMP-200 ...'
+--   3210: labour_rate_import: drop mut:undo ............................... 'IMP-120 ...' and 'IMP-200 ...'
 --   3210: labour_rate_import: drop mut:limit .............................. 'IMP-010 ...'
+--   3210: labour_rate_import: drop mut:lock ............................... 'IMP-012 ...'
 --   3210: labour_rate_import: drop mut:repeated ........................... 'IMP-103 ...'
 --   3210: labour_rate_import: drop mut:change_kind ........................ 'IMP-220 ...'
 --   3210: labour_rate_import: report the case of the save for a cut rate ... 'IMP-122 ...'
+--   3210: labour_rate_import: call labour_own_rate_apply with p_check false always 'IMP-132 ...'
+--   3210: labour_own_rates_check: leave out the workers it cannot decide .... 'IMP-132 ...'
 begin;
 create extension if not exists pgtap;
 select plan(52);
@@ -104,6 +107,7 @@ select is((select count(*)::int from pg_proc p, unnest(array['anon', 'authentica
 select pg_temp.act_as('a2');
 select throws_ok($$select public.labour_rate_import((select jsonb_agg(pg_temp.r(i, 'K-1', '2026-03-01', '1')) from generate_series(1, 501) i), false)$$, '22023', 'an import holds at most 500 rows', 'IMP-010 501 rows are refused');
 select is((select jsonb_array_length(public.labour_rate_import((select jsonb_agg(pg_temp.r(i, 'none', '2026-03-01', '1')) from generate_series(1, 500) i), false)->'rows')), 500, 'IMP-010 500 rows are read');
+select is((select string_agg(mode, ',') from pg_locks where relation = 'public.labour_cost_rates'::regclass and pid = pg_backend_pid() and mode = 'ShareRowExclusiveLock'), 'ShareRowExclusiveLock', 'IMP-012 an import holds the table lock of the single save from its start: no row above was saved');
 select throws_ok(format('select public.labour_rate_import(%L, false)', p), '22023', 'rows must be a JSON array of objects with a row number n', 'IMP-011 not a list of rows: ' || p) from unnest(array['{}', '[1]', 'null', '[{"code": "K-1"}]']) p;
 select throws_ok($$select public.labour_rate_import('[]', null)$$, '22023', null, 'IMP-011 the call says whether it saves');
 select is(public.labour_rate_import('[]', true), '{"rows": []}', 'IMP-011 no rows give no outcomes');
@@ -186,7 +190,6 @@ create temp table n as select count(*) as n from labour_cost_changes;
 create temp table xmins as select id, xmin::text as was from labour_cost_rates;
 select is(pg_temp.short(public.labour_rate_import(rows, true)), '2 unchanged, 3 unchanged, 4 refused settled_hours {"priced_until": "2026-03-10", "first_allowed": "2026-03-11"}, 5 unchanged, 6 unchanged, 7 unchanged, 8 unchanged', 'IMP-230 a second run is unchanged') from outcome;
 select is((select count(*) from labour_cost_changes) - (select n from n) + (select count(*) from labour_cost_rates r left join xmins x using (id) where r.xmin::text is distinct from x.was), 0::bigint, 'IMP-230 and writes nothing');
-select is((select string_agg(mode, ',') from pg_locks where relation = 'public.labour_cost_rates'::regclass and pid = pg_backend_pid() and mode = 'ShareRowExclusiveLock'), 'ShareRowExclusiveLock', 'IMP-231 an import holds the table lock of the single save');
 
 -- ── an import equals the same rates typed by hand ───────────────────────────────────────────────────────────
 select pg_temp.imp(true, pg_temp.r(1, 'K-3', '2026-03-01', '300', '{"class": "Helper"}'), pg_temp.r(2, 'K-3', '2026-05-01', '310.50', '{"class": "lead", "basis": "daily", "overtime": "1.255", "day_hours": "7.5"}'),
