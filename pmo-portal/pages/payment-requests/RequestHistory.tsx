@@ -4,16 +4,17 @@ import type { TFunction } from 'i18next';
 import type { PaymentRequestDetail } from '@/src/lib/paymentRequests/contract';
 import { formatDay, formatInstantTime } from '@/src/lib/format';
 import { versionOf } from './documentFiles';
+import { exactMoney } from './steps/stepModel';
 import { historyOf, type HistoryEntry } from './requestHistoryEntries';
 
 export interface RequestHistoryProps {
   detail: PaymentRequestDetail;
 }
 
-function sentence({ event, step, again, replaced }: HistoryEntry, t: TFunction): string {
+function sentence({ event, step, again, fast, replaced }: HistoryEntry, t: TFunction): string {
   const name = event.actor_name ?? 'PMO';
   switch (event.kind) {
-    case 'sent': case 'sent_again': return again || event.kind === 'sent_again' ? t('history.sentAgain', '{{name}} sent it again', { name }) : t('history.sent', '{{name}} sent the request', { name });
+    case 'sent': case 'sent_again': return again || event.kind === 'sent_again' ? t('history.sentAgain', '{{name}} sent it again', { name }) : fast ? t('history.sentFast', '{{name}} sent it on the fast track', { name }) : t('history.sent', '{{name}} sent the request', { name });
     case 'file_added': case 'file_replaced': return t('history.replaced', '{{name}} replaced a file: {{file}}, version {{version}}', { name, file: replaced[0]?.name, version: replaced[0]?.version });
     case 'step_approved':
       return step === 'project' ? t('history.approvedProject', '{{name}} approved it for the project', { name }) : step === 'documents' ? t('history.approvedDocuments', '{{name}}: documents complete', { name })
@@ -48,7 +49,10 @@ export const RequestHistory: React.FC<RequestHistoryProps> = ({ detail }) => {
           <time dateTime={entry.event.at} className="text-control text-muted-foreground">{formatDay(entry.event.at)} {formatInstantTime(entry.event.at)}</time>
           <p className="font-medium text-foreground">{sentence(entry, t)}</p>
           {entry.files > 0 && <p className="text-foreground">{t('history.files', { count: entry.files, defaultValue_one: '{{count}} document', defaultValue_other: '{{count}} documents' })}</p>}
-          {(entry.event.kind === 'sent' || entry.event.kind === 'sent_again') && entry.replaced.map((r) => <p key={r.name} className="break-words text-foreground">{t('history.newVersion', '{{file}} is version {{version}}', { file: r.name, version: r.version })}</p>)}
+          {(entry.event.kind === 'sent' || entry.event.kind === 'sent_again') && entry.replaced.map((r) => <p key={r.name} className="break-words text-foreground">{t('history.newVersion', '{{document}} replaced with version {{version}}', { document: r.document ?? r.name, version: r.version })}</p>)}
+          {entry.tax && <p className="text-foreground">{entry.tax.type ? `${t(`taxType.${entry.tax.type}`, entry.tax.type)}, ${exactMoney(entry.tax.amount, detail.request.currency)}` : t('history.noTax', 'No withheld tax')}</p>}
+          {/* While the check waits, the notice above the amounts quotes the reason. */}
+          {entry.fast && entry.fastReason && detail.request.status !== 'waiting' && <p className="break-words text-foreground">“{entry.fastReason}”</p>}
           {entry.event.comment && <p className="break-words text-foreground">“{entry.event.comment}”</p>}
         </li>
       ))}

@@ -6,6 +6,7 @@ import { useFastTrackBills, usePaymentRequestMutations } from '@/src/hooks/usePr
 import { useProcurementDetail } from '@/src/hooks/useProcurementDetail';
 import type { ProcurementDetail, ProcurementInvoiceRow } from '@/src/lib/db/procurementLifecycle';
 import type { WithheldTaxType } from '@/src/lib/paymentRequests/contract';
+import { formatDay } from '@/src/lib/format';
 import { billUnpaidWithTax } from '@/src/lib/procurement/procurementMoney';
 import { paymentTaxKey, useShareChosenTax, usePaymentBill, useStepEntry } from '../steps/stepEntry';
 import { exactMoney } from '../steps/stepModel';
@@ -52,7 +53,11 @@ const RequestBillTax: React.FC<{ purchase: ProcurementDetail; requestBills: Proc
         const row = fast.data?.find((other) => other.invoice_id === bill.id);
         const asks = paid === 0 && ((row && !row.tax_confirmed) || opened.current.has(bill.id));
         const props = { bill, total, currency: purchase.currency ?? '' };
-        if (!asks) return <DecidedTax key={bill.id} {...props} paid={paid} />;
+        if (!asks) {
+          // The first payment of a fast track bill records its tax. A bill of the normal steps does not say when its tax was decided.
+          const first = row ? purchase.payments.filter((payment) => payment.invoice_id === bill.id && payment.date).map((payment) => payment.date!).sort()[0] : undefined;
+          return <DecidedTax key={bill.id} {...props} paid={paid} recordedOn={paid > 0 ? first : undefined} />;
+        }
         opened.current.add(bill.id);
         return <ChooseTax key={bill.id} {...props} procurementId={procurementId} supplierId={purchase.vendor_id} named={shown.length > 1} />;
       })}
@@ -62,13 +67,13 @@ const RequestBillTax: React.FC<{ purchase: ProcurementDetail; requestBills: Proc
 
 interface BillTaxProps { bill: ProcurementInvoiceRow; total: number; currency: string }
 
-const DecidedTax: React.FC<BillTaxProps & { paid: number }> = ({ bill, total, paid, currency }) => {
+const DecidedTax: React.FC<BillTaxProps & { paid: number; recordedOn?: string }> = ({ bill, total, paid, recordedOn, currency }) => {
   const { t } = useTranslation('paymentRequestsSteps');
   const withheld = Number(bill.withheld_amount ?? 0);
   return (
     <Figures rows={[
       ...(paid > 0 ? [] : [{ key: 'total', label: t('amounts.total', 'Invoice total'), value: exactMoney(total, currency) }]),
-      { key: 'withheld', label: <WithheldLabel type={bill.withheld_pph_type as WithheldTaxType | null} />, value: withheld > 0 ? `−${exactMoney(withheld, currency)}` : t('tax.none', 'None') },
+      { key: 'withheld', label: <WithheldLabel type={bill.withheld_pph_type as WithheldTaxType | null} />, value: <>{withheld > 0 ? `−${exactMoney(withheld, currency)}` : t('tax.none', 'None')}{recordedOn && <span className="text-muted-foreground"> {t('pay.recordedOn', 'recorded {{date}}', { date: formatDay(recordedOn) })}</span>}</> },
       ...(paid > 0 ? [{ key: 'paid', label: t('pay.alreadyPaid', 'Already paid'), value: exactMoney(paid, currency) }] : []),
       { key: 'left', label: paid > 0 ? t('pay.left', 'Left for the supplier') : t('amounts.paid', 'Paid to supplier'), value: exactMoney(Math.max(total - withheld - paid, 0), currency), total: true },
     ]} />

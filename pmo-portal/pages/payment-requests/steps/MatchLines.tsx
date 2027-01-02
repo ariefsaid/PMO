@@ -1,7 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { NumberField } from '@/src/components/blocks/fields';
-import { Icon } from '@/src/components/blocks/Icon';
 import { ListState } from '@/src/components/blocks/ListState';
 import { RecordSection } from '@/src/components/blocks/RecordSection';
 import { StatusBadge } from '@/src/components/blocks/StatusBadge';
@@ -18,7 +17,7 @@ import { useStepEntry } from './stepEntry';
 import { requestMoney } from './stepModel';
 import { StepNotice } from './stepParts';
 
-const COLUMNS = 'minmax(0,1fr) 4rem 5rem 7rem 8rem';
+const COLUMNS = 'minmax(0,1fr) 3.5rem 5rem 6.625rem 7.875rem';
 const CARD_COLUMNS = 'minmax(0,1fr) minmax(0,1fr)';
 type Draft = { quantity: string; rate: string };
 const sameLines = (a: readonly MatchLineInput[], b: readonly MatchLineInput[]) =>
@@ -34,6 +33,7 @@ export const MatchLines: React.FC<{ detail: PaymentRequestDetail; stepId: string
   const procurementId = request.procurement_id as string;
   const ordered = useOrgQuery(['match-ordered-items', procurementId], () => threeWayMatchRepository.orderedItems(procurementId));
   const earlier = useOrgQuery(['purchase-bill-matches-before', procurementId], () => threeWayMatchRepository.purchaseBillMatches(procurementId));
+  const receipts = useOrgQuery(['purchase-received-quantities', procurementId], () => threeWayMatchRepository.receivedQuantities(procurementId));
   const settings = useThreeWayMatchSettings();
   const { recordMatchLines } = usePaymentRequestMutations();
   const layout = useSheetLayout(COLUMNS, 160);
@@ -46,9 +46,9 @@ export const MatchLines: React.FC<{ detail: PaymentRequestDetail; stepId: string
     const before = [...(earlier.data?.values() ?? [])].flatMap((match) => match.lines);
     return (ordered.data ?? []).map((item) => {
       const mine = before.filter((line) => line.itemId === item.id);
-      return { id: item.id, name: item.name, ordered: Number(item.quantity), orderRate: Number(item.rate), received: mine.length ? Number(mine[0].received) : null, billedBefore: Math.max(0, ...mine.map((line) => Number(line.billedToDate))) };
+      return { id: item.id, name: item.name, ordered: Number(item.quantity), orderRate: Number(item.rate), received: mine.length ? Number(mine[0].received) : receipts.data?.get(item.id) ?? 0, billedBefore: Math.max(0, ...mine.map((line) => Number(line.billedToDate))) };
     });
-  }, [ordered.data, earlier.data]);
+  }, [ordered.data, earlier.data, receipts.data]);
   const draftOf = (item: OrderedLine): Draft => {
     const line = recorded.find((row) => row.item_id === item.id);
     return drafts[item.id] ?? { quantity: line ? formatMoneyInputValue(line.quantity) : '', rate: formatMoneyInputValue(line?.rate ?? item.orderRate) };
@@ -87,11 +87,11 @@ export const MatchLines: React.FC<{ detail: PaymentRequestDetail; stepId: string
       case 'match': return <StatusBadge tone="positive">{t('lines.match', 'Match')}</StatusBadge>;
       case 'unknown': return <span className="text-muted-foreground">{t('lines.unknown', 'Checked when the invoice is made')}</span>;
       case 'empty': return <span className="text-muted-foreground">{t('lines.empty', 'Not filled in')}</span>;
-      case 'differs': return <StatusBadge tone="danger">{line.reason === 'over_received' ? t('lines.overReceived', 'Exceeds received') : line.reason === 'over_ordered' ? t('lines.overOrdered', 'Exceeds order') : t('lines.priceVariance', 'Rate above order')}</StatusBadge>;
+      case 'differs': return <StatusBadge tone="warning">{line.reason === 'over_received' ? t('lines.overReceived', 'Exceeds received') : line.reason === 'over_ordered' ? t('lines.overOrdered', 'Exceeds order') : t('lines.priceVariance', 'Rate above order')}</StatusBadge>;
     }
   };
-  const failed = ordered.isError || earlier.isError || settings.isError;
-  const loading = ordered.isPending || earlier.isPending || settings.isPending;
+  const failed = ordered.isError || earlier.isError || receipts.isError || settings.isError;
+  const loading = ordered.isPending || earlier.isPending || receipts.isPending || settings.isPending;
   const ready = !failed && !loading;
   const set = (item: OrderedLine, patch: Partial<Draft>) => setDrafts((held) => ({ ...held, [item.id]: { ...draftOf(item), ...patch } }));
   const received = t('lines.received', 'Received');
@@ -104,13 +104,13 @@ export const MatchLines: React.FC<{ detail: PaymentRequestDetail; stepId: string
       <RecordSection title={t('lines.title', 'Invoice lines')} flush data-testid="request-match-lines"
         subline={t('lines.help', 'Filled in from the supplier invoice. Compared with the order and the receipts, like an invoice that is recorded directly.')}
         footer={ready && items.length > 0 ? (
-          <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 px-4 py-3 text-control">
+          <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 border-t border-border bg-surface-table-head px-4 py-3 text-control">
             <span className="text-muted-foreground">{t('lines.tolerance', 'Organisation tolerance: quantity {{quantity}}%, amount {{amount}}%', { quantity: formatNumberExact(quantityPct), amount: formatNumberExact(amountPct) })}</span>
-            {check.differing > 0 ? <span className="flex items-center gap-2 font-medium text-destructive-text"><Icon name="alert" aria-hidden className="size-4" />{t('lines.differing', { count: check.differing, defaultValue_one: '{{count}} line does not match', defaultValue_other: '{{count}} lines do not match' })}</span>
-              : check.amountDiffers ? <span className="flex items-center gap-2 font-medium text-destructive-text"><Icon name="alert" aria-hidden className="size-4" />{t('lines.amountDiffers', 'The lines do not add up to the amount before tax')}</span>
-                : allMatch ? <span className="flex items-center gap-2 text-foreground"><Icon name="check" aria-hidden className="size-4 text-success" />{t('lines.allMatch', 'All lines match')}</span> : null}
+            {check.differing > 0 ? <span className="font-semibold text-foreground">{t('lines.differing', { count: check.differing, defaultValue_one: '{{count}} line does not match', defaultValue_other: '{{count}} lines do not match' })}</span>
+              : check.amountDiffers ? <span className="font-semibold text-foreground">{t('lines.amountDiffers', 'The lines do not add up to the amount before tax')}</span>
+                : allMatch ? <span className="font-semibold text-foreground">{t('lines.allMatch', 'All lines match')}</span> : null}
           </div>) : undefined}>
-        {failed ? <ListState variant="error" title={t('lines.loadError', 'The lines of the purchase could not be loaded.')} onRetry={() => { void ordered.refetch(); void earlier.refetch(); void settings.refetch(); }} />
+        {failed ? <ListState variant="error" title={t('lines.loadError', 'The lines of the purchase could not be loaded.')} onRetry={() => { void ordered.refetch(); void earlier.refetch(); void receipts.refetch(); void settings.refetch(); }} />
           : loading ? <ListState variant="loading" rows={3} />
             : items.length === 0 ? <p className="px-4 pb-4 text-control text-muted-foreground">{t('lines.noItems', 'This purchase has no ordered items to compare with.')}</p>
               : <SheetLines layout={layout} columns={COLUMNS} cardColumns={CARD_COLUMNS} heads={[{ label: t('lines.item', 'Item') }, { label: received, numeric: true }, { label: billed, numeric: true }, { label: rateLabel, numeric: true }, { label: null }]}>
@@ -137,8 +137,8 @@ export const MatchLines: React.FC<{ detail: PaymentRequestDetail; stepId: string
           {t('lines.held', 'You can still finish the check. Payment of this purchase waits until the lines match, or until an Admin or another Finance user approves an exception.')}
         </StepNotice>)}
       {ready && check.filled === 0 && !invalid && notes === 'finance' && (
-        <StepNotice icon="info" title={t('lines.noneTitle', 'Without lines, the invoice is made and then held')}>
-          {t('lines.none', 'An invoice without lines is held by the three-way match, and its payment waits. The approval is not refused.')}
+        <StepNotice tone="warning" title={t('lines.noneTitle', 'Without lines, the invoice is made and then held')}>
+          {t('lines.none', 'An invoice without lines is held by the three-way match, and its payment waits, as it does now. The approval is not refused.')}
         </StepNotice>)}
     </>
   );

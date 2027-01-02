@@ -9,12 +9,12 @@
     "lowerTax": "Lower the withheld tax",
     "referenceRequired": "Fill in the bank reference.",
     "amountRequired": "Fill in the amount.",
-    "now": "Amount paid now"
+    "now": "Amount paid now",
+    "recordedOn": "recorded {{date}}"
   },
   "amounts": {
     "total": "Invoice total",
     "paid": "Paid to supplier",
-    "estimated": "Estimated",
     "estimatedTax": "Estimated {{type}}, {{rate}}%",
     "withheld": "Withheld tax",
     "notKnown": "Not known yet",
@@ -31,7 +31,10 @@
     "estimateNote": "The tax is computed from the supplier rate. Finance confirms it at the payment.",
     "unknownNote": "This supplier has no rate. Finance chooses the tax at the payment.",
     "beforeTaxNote": "The order and the receipts are counted before tax.",
-    "title": "What will be paid"
+    "title": "What will be paid",
+    "cannotPay": "After you approve, you cannot record its payment.",
+    "wanted": "Wanted by",
+    "invoice": "Invoice amount"
   },
   "tax": {
     "none": "None",
@@ -68,7 +71,8 @@
     "reason": "Reason of {{name}}: “{{reason}}”",
     "ownTitle": "You sent this request",
     "own": "An Executive or another Finance approver checks it.",
-    "otherTitle": "{{names}} checks this request"
+    "otherTitle": "{{names}} checks this request",
+    "other": "Its purchase is not approved yet, and the amount is above your approval limit."
   },
   "settings": {
     "title": "Steps and people",
@@ -102,9 +106,6 @@
     "people": "people"
   },
   "messages": {
-    "stuckTitle": "This request waits for another approver",
-    "stuck": "The only approver is the person who sent it. An Admin must name another person.",
-    "openSettings": "Open step settings",
     "secondPerson": "You finished both checks. One request needs the decisions of two people."
   },
   "refusal": {
@@ -116,9 +117,10 @@
     "decidedBy": "{{name}} decided this step first",
     "changedTitle": "This request changed while you read it",
     "changed": "The page shows the new state. Nothing was saved.",
-    "gateReceipt": "Your organisation needs a goods receipt before an invoice. Record the receipt first.",
-    "gateApproval": "Purchase {{purchase}} is not approved yet. The invoice can be created after the purchase is approved.",
-    "currency": "The currency of the request ({{request}}) differs from the order ({{order}}). Return it to the requester to correct."
+    "gateReceipt": "Your organisation requires a goods receipt before an invoice. Record the receipt first.",
+    "gateApproval": "Purchase {{purchase}} is not approved yet. The invoice can be created only after the purchase is approved.",
+    "currency": "The currency of the request ({{request}}) differs from the order ({{order}}). Return it to the requester to correct.",
+    "currencyTitle": "It cannot be approved yet"
   },
   "takeOver": {
     "title": "{{name}} is no longer active",
@@ -157,7 +159,7 @@
     "decided": "{{name}}, {{date}}",
     "payment": "Payment",
     "paid": "Paid",
-    "waitsForErp": "Waiting for the invoice from the ERP",
+    "waitsForErp": "Waiting for the invoice to be created in the ERP",
     "waitsForFinance": "Waiting for Finance since {{date}}",
     "skipped": "Not needed: the order is approved and already received",
     "returnedBy": "Returned by {{name}}, {{date}}",
@@ -252,7 +254,7 @@
     "heldTitle": "The invoice will be held by the match",
     "held": "You can still finish the check. Payment of this purchase waits until the lines match, or until an Admin or another Finance user approves an exception.",
     "noneTitle": "Without lines, the invoice is made and then held",
-    "none": "An invoice without lines is held by the three-way match, and its payment waits. The approval is not refused."
+    "none": "An invoice without lines is held by the three-way match, and its payment waits, as it does now. The approval is not refused."
   },
   "project": {
     "noReceiptsTitle": "Received value not recorded",

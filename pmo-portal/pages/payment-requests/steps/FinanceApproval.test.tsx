@@ -9,7 +9,7 @@ vi.mock('@/src/auth/useAuth', () => ({ useAuth: () => ({ currentUser: { id: h.me
 vi.mock('@/src/hooks/useVendorTaxDefault', () => ({ useVendorTaxDefault: () => h.rate }));
 vi.mock('./MatchLines', () => ({ MatchLines: ({ notes }: { notes: string }) => <div>lines for {notes}</div> }));
 vi.mock('@/src/hooks/useProcurementRecords', () => ({ usePaymentRequestSettings: (on: boolean) => ({ data: on ? { skip_project_approval: h.skip } : undefined }), usePaymentRequestMutations: () => ({ moveRoute: { mutateAsync: h.move, isPending: false } }) }));
-import { FinanceApproval } from './FinanceApproval';
+import { FinanceApproval, NoReceipts } from './FinanceApproval';
 import { FastTrack } from './FastTrack';
 import { useMoveRoute } from './moveRoute';
 import { detailOf, step } from './testDetail';
@@ -57,11 +57,11 @@ describe('FinanceApproval', () => {
   });
   it('says that the value of the receipts is not recorded, only while the skip rule is on', () => {
     const none = finance({ steps: [step('project', 'waiting')], may: { decide_step_id: 's-project' }, order_comparison: { ...order, received_value: 0 } });
-    const { unmount } = draw(<FinanceApproval detail={none} />);
+    const { unmount } = draw(<NoReceipts detail={none} />);
     expect(screen.queryByText('Received value not recorded')).not.toBeInTheDocument();
     unmount();
     h.skip = true;
-    draw(<FinanceApproval detail={none} />);
+    draw(<NoReceipts detail={none} />);
     expect(screen.getByText('Received value not recorded')).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Record receipt' })).toHaveAttribute('href', '/procurement/pr1');
   });
@@ -79,14 +79,16 @@ describe('FastTrack', () => {
     expect(valueOf('Estimated PPh 23, 2%')).toBe('−IDR 20');
     expect(valueOf('Estimated payment')).toBe('IDR 1,090');
   });
-  it('starts with the invoice total on a phone and keeps the order comparison', () => {
+  it('starts with the invoice total on a phone and keeps one list of amounts', () => {
     h.narrow = true;
     h.rate = { vatRate: 11, pphType: 'pph23', pphRate: 2 };
     draw(<FastTrack detail={fast({ may: { decide_step_id: 's-fast_track' } })} />);
     expect(valueOf('Invoice total')).toBe('IDR 1,110');
     expect(valueOf('Estimated payment')).toBe('IDR 1,090');
     expect(screen.queryByText('Before tax')).not.toBeInTheDocument();
-    expect(valueOf('Left on the order after this')).toBe('IDR 700');
+    expect(valueOf('Received, not billed yet')).toBe('IDR 1,200');
+    expect(screen.queryByText('Left on the order after this')).not.toBeInTheDocument();
+    expect(screen.getByText('After you approve, you cannot record its payment.')).toBeInTheDocument();
   });
   it('without a rate the tax is not known yet', () => {
     draw(<FastTrack detail={fast({ may: { decide_step_id: 's-fast_track' } })} />);

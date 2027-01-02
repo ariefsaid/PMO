@@ -446,6 +446,9 @@ export const listsPurchaseDocuments = (role: Role | null): boolean => role !== '
 /** The access level without money: a project shows it no Budget section, and Purchases lists only its own requests. An early read asks this; the database decides the rows. */
 export const isDeliveryRole = (role: Role | null): boolean => role === 'Engineer';
 
+/** Words only: an Executive normally checks a fast track payment request, so a screen says why this one is not theirs. The database names the holders. */
+export const normallyChecksFastTrack = (role: Role | null): boolean => role === 'Executive';
+
 /** Access levels that see a project's Budget section on every project. A Project Manager's answer depends on the project. */
 export const seesEveryProjectBudget = (role: Role | null): boolean => has(['Admin', 'Executive', 'Finance'], role);
 

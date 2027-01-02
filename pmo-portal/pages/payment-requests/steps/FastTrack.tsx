@@ -1,5 +1,6 @@
 import type React from 'react';
 import { useTranslation } from 'react-i18next';
+import { normallyChecksFastTrack } from '@/src/auth/policy';
 import { useAuth } from '@/src/auth/useAuth';
 import type { PaymentRequestDetail } from '@/src/lib/paymentRequests/contract';
 import { PayAmounts } from './PayAmounts';
@@ -15,7 +16,8 @@ export interface FastTrackProps {
 /** The fast track check. The move to another handling is in the page's menu (`useMoveRoute`). Host: `PaymentRequestPage`. */
 export const FastTrack: React.FC<FastTrackProps> = ({ detail }) => {
   const { t } = useTranslation('paymentRequestsSteps');
-  const me = useAuth().currentUser?.id;
+  const { currentUser, role } = useAuth();
+  const me = currentUser?.id;
   const words = useStepWords();
   const { request } = detail;
   if (request.handling !== 'fast_track' || request.status !== 'waiting' || currentSteps(detail.steps).get('fast_track')?.status !== 'waiting') return null;
@@ -30,7 +32,10 @@ export const FastTrack: React.FC<FastTrackProps> = ({ detail }) => {
       </StepNotice>
       {holds ? <><SimilarBills detail={detail} /><PayAmounts detail={detail} estimate /></>
         : me === request.requester_id ? <StepNotice icon="lock" title={t('fast.ownTitle', 'You sent this request')}>{t('fast.own', 'An Executive or another Finance approver checks it.')}</StepNotice>
-          : holders.length > 0 && <StepNotice icon="lock" title={t('fast.otherTitle', '{{names}} checks this request', { names: words.people(holders, undefined) })} />}
+          : holders.length > 0 && <StepNotice icon="lock" title={t('fast.otherTitle', '{{names}} checks this request', { names: words.people(holders, undefined) })}>
+            {/* Every Executive may check, except for a purchase that still needs an approval which is not theirs to give. */}
+            {normallyChecksFastTrack(role) ? t('fast.other', 'Its purchase is not approved yet, and the amount is above your approval limit.') : undefined}
+          </StepNotice>}
     </>
   );
 };

@@ -10,12 +10,14 @@ import { FormBar } from '@/src/components/blocks/form/FormBar';
 import { StepMark } from '@/src/components/blocks/LifecycleStepper';
 import { RecordSection } from '@/src/components/blocks/RecordSection';
 import { Card } from '@/src/components/shadcn/card';
-import { useVendorOptions } from '@/src/hooks/useFkOptions';
+import { useProjectOptions, useVendorOptions } from '@/src/hooks/useFkOptions';
+import { supportedCurrencies } from '@/src/hooks/useGoverningCurrency';
 import { usePaymentRequestContext, usePaymentRequestMutations } from '@/src/hooks/useProcurementRecords';
 import { useUnsavedChangesGuard } from '@/src/hooks/useUnsavedChangesGuard';
-import { formatDecisionDateTime, formatMoneyInputValue, parseMoneyInputAtScale } from '@/src/lib/format';
+import { formatDay, formatInstantTime, formatMoneyInputValue, parseMoneyInputAtScale } from '@/src/lib/format';
 import { budgetCategoryLabel } from '@/src/lib/i18n/budgetCategoryLabel';
-import { TEXT_LIMITS, type PaymentRequestDetail, type PaymentRequestFields, type PaymentRequestHandling } from '@/src/lib/paymentRequests/contract';
+import { Constants } from '@/src/lib/supabase/database.types';
+import { DOC_KINDS, TEXT_LIMITS, type PaymentRequestDetail, type PaymentRequestFields, type PaymentRequestHandling } from '@/src/lib/paymentRequests/contract';
 import { parseRefusal, useRefusalLine } from '@/src/lib/refusals';
 import { RequiredDocumentRows } from '../RequiredDocumentRows';
 import { exactMoney, requestMoney, stepsAfterResend, type ResendStep } from './stepModel';
@@ -33,11 +35,15 @@ export const ReturnedForm: React.FC<ReturnedFormProps> = ({ detail }) =>
 interface Draft {
   description: string; number: string; noNumber: boolean; kind: string; date: string; amount: string; treatment: string; tax: string;
   channel: string; wanted: string; handling: PaymentRequestHandling; reason: string; supplierId: string | null;
+  newSupplier: string; project: string; docKind: string; category: string; currency: string;
 }
+/** A request without a project is overhead. */
+const OVERHEAD = 'overhead';
 const draftOf = (request: PaymentRequestDetail['request']): Draft => ({
   description: request.description ?? '', number: request.invoice_number ?? '', noNumber: request.no_number_kind !== null, kind: request.no_number_kind ?? '', date: request.invoice_date ?? '',
   amount: request.amount === null ? '' : formatMoneyInputValue(request.amount), treatment: request.tax_treatment ?? '', tax: request.tax_amount === null ? '' : formatMoneyInputValue(request.tax_amount),
   channel: request.payment_channel_id ?? '', wanted: request.wanted_payment_date ?? '', handling: request.handling, reason: request.handling_reason ?? '', supplierId: request.supplier_id,
+  newSupplier: request.new_supplier_name ?? '', project: request.project_id ?? OVERHEAD, docKind: request.doc_kind ?? '', category: request.budget_category ?? '', currency: request.currency ?? '',
 });
 const moneyOf = (text: string): number | null => (text.trim() === '' ? null : parseMoneyInputAtScale(text, 2));
 
@@ -47,7 +53,8 @@ function changedFields(request: PaymentRequestDetail['request'], draft: Draft): 
     description: draft.description.trim(), invoice_number: draft.noNumber ? null : draft.number.trim(), no_number_kind: draft.noNumber ? draft.kind.trim() : null,
     invoice_date: draft.date || null, amount: moneyOf(draft.amount), tax_treatment: (draft.treatment || null) as PaymentRequestFields['tax_treatment'], tax_amount: moneyOf(draft.tax) ?? 0,
     payment_channel_id: draft.channel || null, wanted_payment_date: draft.wanted || null, handling: draft.handling, handling_reason: draft.handling === 'normal' ? null : draft.reason.trim(),
-    supplier_id: draft.supplierId, new_supplier_name: draft.supplierId ? null : request.new_supplier_name,
+    supplier_id: draft.supplierId, new_supplier_name: draft.supplierId ? null : draft.newSupplier.trim() || null,
+    project_id: draft.project === OVERHEAD ? null : draft.project, doc_kind: (draft.docKind || null) as PaymentRequestFields['doc_kind'], budget_category: (draft.category || null) as PaymentRequestFields['budget_category'], currency: draft.currency || null,
   };
   return Object.fromEntries(Object.entries(next).filter(([key, value]) => (value ?? '') !== (request[key as keyof PaymentRequestFields] ?? '')));
 }
@@ -66,6 +73,9 @@ const Form: React.FC<ReturnedFormProps> = ({ detail }) => {
   const ownPurchase = request.purchase_made_by_request || request.procurement_id === null;
   const [supplierOpen, setSupplierOpen] = useState(false);
   const suppliers = useVendorOptions({ enabled: ownPurchase && supplierOpen });
+  const [projectOpen, setProjectOpen] = useState(false);
+  const projects = useProjectOptions({ enabled: ownPurchase && projectOpen });
+  const overhead = { value: OVERHEAD, label: t('returned.overhead', 'Overhead') };
   const [draft, setDraft] = useState(() => draftOf(request));
   const [saving, setSaving] = useState<'save' | 'send' | null>(null);
   const [refused, setRefused] = useState<{ text: string; field: string | null } | null>(null);
@@ -135,12 +145,14 @@ const Form: React.FC<ReturnedFormProps> = ({ detail }) => {
   };
 
   return (
-    <form ref={root} className="mx-auto grid w-full max-w-[880px] gap-6" noValidate onSubmit={(event) => { event.preventDefault(); if (!missing && saving === null) void run('send'); }}>
+    <form ref={root} className="grid w-full gap-6" noValidate onSubmit={(event) => { event.preventDefault(); if (!missing && saving === null) void run('send'); }}>
       {back && (
-        <StepNotice tone="warning" icon={<Undo2Icon aria-hidden />} title={t('returned.title', '{{name}} returned this request to you', { name: back.decided_by_name ?? words.noName })} end={back.decided_at ? formatDecisionDateTime(new Date(back.decided_at)) : undefined}>
+        <StepNotice tone="warning" icon={<Undo2Icon aria-hidden />} title={t('returned.title', '{{name}} returned this request to you', { name: back.decided_by_name ?? words.noName })} end={back.decided_at ? `${formatDay(back.decided_at)} ${formatInstantTime(back.decided_at)}` : undefined}>
           {back.comment && t('returned.quote', '“{{comment}}”', { comment: back.comment })}
         </StepNotice>)}
-      <RequiredDocumentRows documents={detail.documents} files={detail.files} requestId={request.id} canEdit />
+      <RecordSection flush title={t('paymentRequests:documents.title', 'Required documents')} badge={<span className="text-sm text-muted-foreground">{t('paymentRequests:documents.count', '{{done}} of {{total}}', { done: detail.documents.length - detail.documents.filter((document) => document.file_ids.length === 0).length, total: detail.documents.length })}</span>}>
+        <RequiredDocumentRows documents={detail.documents} files={detail.files} requestId={request.id} canEdit sentAt={sentAt} />
+      </RecordSection>
       <RecordSection title={t('returned.after', 'After you send again')}>
         <ul className="grid gap-3 text-control">
           {after.map((step) => (
@@ -153,19 +165,27 @@ const Form: React.FC<ReturnedFormProps> = ({ detail }) => {
       </RecordSection>
       <Card className="p-4">
         <dl className="flex flex-wrap gap-x-10 gap-y-3">
-          <Fact label={t('link.purchase', 'Purchase')}>{request.procurement_id ? <Link to={`/procurement/${request.procurement_id}`} className="text-primary-text hover:underline">{request.procurement_title ?? request.procurement_code}</Link> : '—'}</Fact>
-          {!ownPurchase && <Fact label={t('link.supplier', 'Supplier')}>{request.supplier_name ?? request.new_supplier_name ?? '—'}</Fact>}
+          <Fact label={t('link.purchase', 'Purchase')}>{request.procurement_id ? <Link to={`/procurement/${request.procurement_id}`} className="text-primary-text hover:underline max-sm:inline-flex max-sm:min-h-11 max-sm:items-center">{request.procurement_title ?? request.procurement_code}</Link> : '—'}</Fact>
+          {!ownPurchase && <><Fact label={t('link.supplier', 'Supplier')}>{request.supplier_name ?? request.new_supplier_name ?? '—'}</Fact>
           <Fact label={t('returned.project', 'Project')}>{request.project_name ?? t('returned.overhead', 'Overhead')}</Fact>
           <Fact label={t('returned.category', 'Budget category')}>{request.budget_category ? budgetCategoryLabel(request.budget_category, common) : '—'}</Fact>
-          <Fact label={t('returned.docKind', 'Kind')}>{request.doc_kind ? t(`paymentRequests:docKind.${request.doc_kind}`) : '—'}</Fact>
+          <Fact label={t('returned.docKind', 'Kind')}>{request.doc_kind ? t(`paymentRequests:docKind.${request.doc_kind}`) : '—'}</Fact></>}
         </dl>
         {ownPurchase && (
-          <div className="mt-4 sm:max-w-[calc(50%-0.5rem)]">
+          <div className="mt-4 grid gap-4 sm:grid-cols-2">
             <Combobox id={id('supplier')} label={t('link.supplier', 'Supplier')} required value={draft.supplierId} onOpenChange={(open) => { if (open) setSupplierOpen(true); }}
               selectedOption={draft.supplierId && draft.supplierId === request.supplier_id ? { value: draft.supplierId, label: request.supplier_name ?? '' } : undefined}
               placeholder={request.new_supplier_name ?? undefined} loadOptions={async () => suppliers.data ?? []} statusOverride={suppliers.isError ? 'error' : supplierOpen && !suppliers.data ? 'loading' : undefined}
               onRetry={() => void suppliers.refetch()} onChange={(supplierId) => set({ supplierId })} error={errorAt('supplier')}
               helper={draft.supplierId === null && request.new_supplier_name ? t('returned.newSupplier', '{{name}} is not registered yet. Choose its record after Finance registers it.', { name: request.new_supplier_name }) : undefined} />
+            <Combobox id={id('project')} label={t('returned.project', 'Project')} required value={draft.project} onOpenChange={(open) => { if (open) setProjectOpen(true); }}
+              selectedOption={draft.project === OVERHEAD ? overhead : draft.project === request.project_id ? { value: draft.project, label: request.project_name ?? '' } : undefined}
+              loadOptions={async () => [overhead, ...(projects.data ?? [])]} statusOverride={projects.isError ? 'error' : projectOpen && !projects.data ? 'loading' : undefined}
+              onRetry={() => void projects.refetch()} onChange={(project) => set({ project })} />
+            {request.new_supplier_name && !draft.supplierId && <TextField id={id('new-supplier')} label={t('paymentRequests:form.newSupplierName', 'Name of the new supplier')} required maxLength={TEXT_LIMITS.newSupplierName} value={draft.newSupplier} onChange={(newSupplier) => set({ newSupplier })} />}
+            <SelectField id={id('doc-kind')} label={t('returned.docKind', 'Kind')} required value={draft.docKind} onChange={(docKind) => set({ docKind })} options={DOC_KINDS.map((kind) => ({ value: kind, label: t(`paymentRequests:docKind.${kind}`) }))} />
+            <SelectField id={id('category')} label={t('returned.category', 'Budget category')} required value={draft.category} onChange={(category) => set({ category })} options={Constants.public.Enums.budget_category.map((category) => ({ value: category, label: budgetCategoryLabel(category, common) }))} />
+            <SelectField id={id('currency')} label={t('paymentRequests:form.currency', 'Currency')} required value={draft.currency} onChange={(currency) => set({ currency })} options={supportedCurrencies().map((currency) => ({ value: currency, label: currency }))} />
           </div>)}
       </Card>
       <RecordSection title={t('returned.invoice', 'Invoice')}>
@@ -179,12 +199,12 @@ const Form: React.FC<ReturnedFormProps> = ({ detail }) => {
           </div>
           <Checkbox label={t('returned.noNumber', 'The document has no number')} checked={draft.noNumber} onChange={(noNumber) => set({ noNumber })}>{t('returned.noNumber', 'The document has no number')}</Checkbox>
           <div className="grid gap-4 sm:grid-cols-3">
-            <NumberField id={id('amount')} label={t('returned.amount', 'Amount')} required localeAware prefix={request.currency ?? undefined} value={draft.amount} onChange={(next) => set({ amount: next })} error={errorAt('amount') ?? badMoney(draft.amount, amount)} />
+            <NumberField id={id('amount')} label={t('returned.amount', 'Amount')} required localeAware prefix={draft.currency || undefined} value={draft.amount} onChange={(next) => set({ amount: next })} error={errorAt('amount') ?? badMoney(draft.amount, amount)} />
             <SelectField id={id('treatment')} label={t('returned.treatment', 'Tax treatment')} required value={draft.treatment} onChange={(treatment) => set({ treatment })}
               options={[...(draft.treatment === '' ? [{ value: '', label: t('returned.choose', 'Choose') }] : []), { value: 'exclusive', label: t('returned.exclusive', 'Before VAT') }, { value: 'inclusive', label: t('returned.inclusive', 'Includes VAT') }]} />
-            <NumberField id={id('tax')} label={t('returned.tax', 'Tax amount')} required localeAware prefix={request.currency ?? undefined} value={draft.tax} onChange={(next) => set({ tax: next })} error={badMoney(draft.tax, tax)} />
+            <NumberField id={id('tax')} label={t('returned.tax', 'Tax amount')} required localeAware prefix={draft.currency || undefined} value={draft.tax} onChange={(next) => set({ tax: next })} error={badMoney(draft.tax, tax)} />
           </div>
-          <Figures rows={[{ key: 'total', label: t('amounts.total', 'Invoice total'), value: amount === null ? '—' : exactMoney(facts.total, request.currency), total: true }]} />
+          <Figures rows={[{ key: 'total', label: t('amounts.total', 'Invoice total'), value: amount === null ? '—' : exactMoney(facts.total, draft.currency || null), total: true }]} />
         </div>
       </RecordSection>
       <RecordSection title={t('returned.payment', 'Payment')}>

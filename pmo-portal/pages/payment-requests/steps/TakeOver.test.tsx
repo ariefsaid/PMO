@@ -30,15 +30,9 @@ describe('TakeOver', () => {
     draw(<TakeOver detail={detailOf({ steps: [step('documents', 'done', mine), step('tax', 'done', mine), step('finance', 'waiting')] })} />);
     expect(screen.getByText('Another person must give the Finance approval')).toBeInTheDocument();
   });
-  it('a request without another approver says so, and an Admin can open the step settings', () => {
-    const stuck = detailOf({ stuck: true, steps: [step('finance', 'waiting')] });
-    const { unmount } = draw(<TakeOver detail={stuck} />);
-    expect(screen.getByText('This request waits for another approver')).toBeInTheDocument();
-    expect(screen.queryByRole('link')).not.toBeInTheDocument();
-    unmount();
-    h.role = 'Admin';
-    draw(<TakeOver detail={stuck} />);
-    expect(screen.getByRole('link', { name: 'Open step settings' })).toHaveAttribute('href', '/administration/setup-workflows#payment-request-steps');
+  it('a request without another approver gets its notice from the page, not a second time here', () => {
+    draw(<TakeOver detail={detailOf({ stuck: true, steps: [step('finance', 'waiting')] })} />);
+    expect(screen.queryByText('This request waits for another approver')).not.toBeInTheDocument();
   });
 });
 

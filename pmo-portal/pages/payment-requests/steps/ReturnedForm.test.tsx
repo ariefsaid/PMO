@@ -4,7 +4,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const h = vi.hoisted(() => ({ save: vi.fn(), send: vi.fn(), cancel: vi.fn(), context: null as unknown, rows: vi.fn() }));
 vi.mock('@/src/auth/useAuth', () => ({ useAuth: () => ({ currentUser: { id: 'u-req', org_id: 'o' } }) }));
-vi.mock('@/src/hooks/useFkOptions', () => ({ useVendorOptions: (o: { enabled?: boolean }) => ({ data: o.enabled ? [{ value: 'v7', label: 'Registered Crane' }] : undefined, isPending: false, isError: false }) }));
+vi.mock('@/src/hooks/useFkOptions', () => ({ useProjectOptions: () => ({ data: undefined, isPending: false, isError: false }), useVendorOptions: (o: { enabled?: boolean }) => ({ data: o.enabled ? [{ value: 'v7', label: 'Registered Crane' }] : undefined, isPending: false, isError: false }) }));
 vi.mock('../RequiredDocumentRows', () => ({ RequiredDocumentRows: (props: { canEdit: boolean }) => <div>documents {String(props.canEdit)}</div> }));
 vi.mock('@/src/hooks/useProcurementRecords', () => ({
   usePaymentRequestContext: () => ({ data: h.context }),
@@ -87,6 +87,12 @@ describe('ReturnedForm', () => {
     await userEvent.click(await screen.findByRole('option', { name: /Registered Crane/ }));
     await userEvent.click(screen.getByRole('button', { name: 'Save' }));
     await waitFor(() => expect(h.save).toHaveBeenCalledWith({ requestId: 'r1', fields: { supplier_id: 'v7', new_supplier_name: null } }));
+  });
+  it('a request with its own purchase can still change its kind', async () => {
+    draw(<ReturnedForm detail={returned({ request: { purchase_made_by_request: true } })} />);
+    await userEvent.selectOptions(screen.getByRole('combobox', { name: /Kind/ }), 'service');
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }));
+    await waitFor(() => expect(h.save).toHaveBeenCalledWith({ requestId: 'r1', fields: { doc_kind: 'service' } }));
   });
   it('a refused send keeps the fields, says why and puts the cursor on the field', async () => {
     h.send.mockRejectedValue(Object.assign(new Error('PR_DUPLICATE_INVOICE: this supplier invoice number is in use'), { code: '23514' }));

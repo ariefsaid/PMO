@@ -30,12 +30,14 @@ export interface WithheldTax {
 export function useWithheldTax({ net, limit, supplierId }: { net: number; limit: number; supplierId: string | null }): WithheldTax {
   const saved = useVendorTaxDefault(supplierId);
   const [choice, setChoice] = useState<WithheldChoice | null>(null);
-  const [draft, setDraft] = useState('');
+  const [typed, setDraft] = useState<string | null>(null);
   const rate = saved && isPphType(saved.pphType) && saved.pphRate ? { type: saved.pphType, pct: saved.pphRate, amount: suggestWithheld(net, saved.pphRate) } : null;
   const choose = (next: WithheldChoice) => {
     setChoice(next);
-    setDraft(rate?.type === next ? formatMoneyInputValue(rate.amount) : '');
+    setDraft(null);
   };
+  // The rate can arrive after the choice: it fills the amount until the person types one.
+  const draft = typed ?? (rate && rate.type === choice ? formatMoneyInputValue(rate.amount) : '');
   const amount = draft.trim() === '' ? null : parseMoneyInputAtScale(draft, 2);
   const missing = choice === null ? 'choice' : choice === 'none' ? null : amount === null || amount <= 0 ? 'amount' : amount > limit ? 'above' : null;
   const value = missing !== null || choice === null ? null : choice === 'none' ? { type: null, amount: 0 } : { type: choice, amount: amount as number };
@@ -47,6 +49,7 @@ export const WithheldTaxFields: React.FC<{ tax: WithheldTax; net: number; curren
   const { t } = useTranslation('paymentRequestsSteps');
   const { taxType } = useStepWords();
   const { choice, rate } = tax;
+  const noRate = t('tax.noRate', 'Fill in the amount. This supplier has no rate for it yet.');
   const pct = rate ? formatNumberExact(rate.pct) : '';
   return (
     <div className="flex flex-wrap items-start gap-x-6 gap-y-4">
@@ -56,8 +59,8 @@ export const WithheldTaxFields: React.FC<{ tax: WithheldTax; net: number; curren
       {choice !== null && choice !== 'none' && (
         <div className="w-full sm:w-[200px]">
           <NumberField id={id} label={t('tax.amount', 'Withheld amount')} required localeAware prefix={currency} value={tax.draft} onChange={tax.setDraft} disabled={disabled}
-            helper={rate?.type === choice ? t('tax.fromRate', '{{rate}}% of {{amount}}, supplier rate', { rate: pct, amount: exactMoney(net, currency) }) : t('tax.noRate', 'Fill in the amount. This supplier has no rate for it yet.')}
-            error={tax.missing === 'above' ? t('tax.above', 'The withheld tax cannot be more than the invoice.') : undefined} />
+            helper={rate?.type === choice ? t('tax.fromRate', '{{rate}}% of {{amount}}, supplier rate', { rate: pct, amount: exactMoney(net, currency) }) : tax.missing === null ? undefined : noRate}
+            error={tax.missing === 'above' ? t('tax.above', 'The withheld tax cannot be more than the invoice.') : tax.missing === 'amount' && rate?.type !== choice ? noRate : undefined} />
         </div>)}
     </div>
   );

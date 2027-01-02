@@ -2,9 +2,9 @@ import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-const h = vi.hoisted(() => ({ items: vi.fn(), matches: vi.fn(), settings: vi.fn(), record: vi.fn(), decide: vi.fn(), rows: vi.fn() }));
+const h = vi.hoisted(() => ({ items: vi.fn(), matches: vi.fn(), received: vi.fn(), settings: vi.fn(), record: vi.fn(), decide: vi.fn(), rows: vi.fn() }));
 vi.mock('@/src/auth/useAuth', () => ({ useAuth: () => ({ currentUser: { id: 'u-me', org_id: 'o' } }) }));
-vi.mock('@/src/lib/repositories/threeWayMatch', () => ({ threeWayMatchRepository: { orderedItems: h.items, purchaseBillMatches: h.matches, settings: h.settings } }));
+vi.mock('@/src/lib/repositories/threeWayMatch', () => ({ threeWayMatchRepository: { orderedItems: h.items, purchaseBillMatches: h.matches, receivedQuantities: h.received, settings: h.settings } }));
 vi.mock('../RequiredDocumentRows', () => ({ RequiredDocumentRows: (props: unknown) => { h.rows(props); return <div>documents</div>; } }));
 vi.mock('@/src/hooks/useProcurementRecords', () => ({
   paymentRequestKeys: { all: () => ['payment-requests', 'o'] },
@@ -25,6 +25,7 @@ describe('DocumentCheck', () => {
     h.items.mockResolvedValue([{ id: 'i1', name: 'Crane hour', quantity: '40', rate: '100' }, { id: 'i2', name: 'Diesel', quantity: '10', rate: '5' }]);
     h.settings.mockResolvedValue({ enabled: true, quantityTolerancePct: '0', amountTolerancePct: '1' });
     h.matches.mockResolvedValue(new Map([['b1', { lines: [{ itemId: 'i1', received: '12', billedToDate: '2' }] }]]));
+    h.received.mockResolvedValue(new Map([['i1', 12], ['i2', 4]]));
     h.record.mockResolvedValue(undefined); h.decide.mockResolvedValue({});
   });
 

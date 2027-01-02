@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useToast } from '@/src/components/blocks/Toast';
 import { usePaymentRequestMutations } from '@/src/hooks/useProcurementRecords';
+import { formatDay } from '@/src/lib/format';
 import type { PaymentRequestDetail } from '@/src/lib/paymentRequests/contract';
 import { useRefusalText } from '@/src/lib/refusals';
 import { OTHER_FILES, versionOf } from './documentFiles';
@@ -16,10 +17,14 @@ export interface RequiredDocumentRowsProps {
   canEdit: boolean;
   /** Shows a file in the place that the page chose. Without it the file opens under the rows. */
   onView?: (file: PaymentRequestDetail['files'][number]) => void;
+  /** The file that stands open in that place. */
+  openFileId?: string;
+  /** When the request was last sent. A newer version attached after it is marked. */
+  sentAt?: string;
 }
 
 /** One row for each required document, with its files. While the request can change, each change goes to the server at once. */
-export const RequiredDocumentRows: React.FC<RequiredDocumentRowsProps> = ({ documents, files, requestId, canEdit, onView }) => {
+export const RequiredDocumentRows: React.FC<RequiredDocumentRowsProps> = ({ documents, files, requestId, canEdit, onView, openFileId, sentAt }) => {
   const { t } = useTranslation('paymentRequests');
   const { toast } = useToast();
   const refusalOf = useRefusalText();
@@ -36,7 +41,9 @@ export const RequiredDocumentRows: React.FC<RequiredDocumentRowsProps> = ({ docu
   };
   const rowFile = (file: PaymentRequestDetail['files'][number]): DocumentRowFile => {
     const version = versionOf(file, files);
-    return { key: file.id, name: file.name, canView: true, detail: version > 1 ? t('documents.version', 'version {{version}}', { version }) : undefined };
+    const before = sentAt && file.uploaded_at > sentAt ? files.find((f) => f.id === file.replaces_file_id) : undefined;
+    return { key: file.id, name: file.name, canView: true, detail: version > 1 ? t('documents.version', 'version {{version}}', { version }) : undefined,
+      changed: before && { earlierKey: before.id, earlierName: before.name, label: t('documents.earlier', 'Version {{version}}, {{date}}:', { version: version - 1, date: formatDay(before.uploaded_at) }) } };
   };
   const failedOf = (documentId: string): DocumentRowFile[] => failed.flatMap((f, i) => (f.documentId === documentId ? [{ key: `failed-${i}`, name: f.file.name, state: 'failed' as const }] : []));
   const saved = (key: string) => files.find((f) => f.id === key);
@@ -45,7 +52,7 @@ export const RequiredDocumentRows: React.FC<RequiredDocumentRowsProps> = ({ docu
 
   return (
     <>
-      <DocumentRows canEdit={canEdit} busy={upload.isPending || attach.isPending || detach.isPending}
+      <DocumentRows canEdit={canEdit} openKey={openFileId} busy={upload.isPending || attach.isPending || detach.isPending}
         rows={documents.map((d) => ({ id: d.id, name: d.name, note: d.note, files: [...d.file_ids.flatMap((id) => saved(id) ?? []).map(rowFile), ...failedOf(d.id)] }))}
         others={[...files.filter((f) => !used.has(f.id) && !older.has(f.id)).map(rowFile), ...failedOf(OTHER_FILES)]}
         onView={(key) => { const file = saved(key); if (file) (onView ?? setViewed)(file); }}

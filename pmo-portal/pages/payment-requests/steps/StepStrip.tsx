@@ -35,7 +35,7 @@ export const StepStrip: React.FC<StepStripProps> = ({ detail }) => {
     if (key === 'payment') {
       if (state === 'done') return { ...base, detail: t('strip.paid', 'Paid') };
       if (state === 'waiting') {
-        if (request.bill_state === 'to_push') return { ...base, detail: t('strip.waitsForErp', 'Waiting for the invoice from the ERP') };
+        if (request.bill_state === 'to_push') return { ...base, detail: t('strip.waitsForErp', 'Waiting for the invoice to be created in the ERP') };
         return { ...base, detail: t('strip.waitsForFinance', 'Waiting for Finance since {{date}}', { date: formatDay(approvedAt(detail) ?? request.updated_at) }) };
       }
     }

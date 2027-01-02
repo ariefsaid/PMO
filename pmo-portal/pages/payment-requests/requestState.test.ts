@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { TFunction } from 'i18next';
 import type { PaymentRequestListRow } from '@/src/lib/paymentRequests/contract';
-import { groupOfRequest, orderRequests, requestBadge } from './requestState';
+import { groupOfRequest, orderRequests, pageBadge, requestBadge } from './requestState';
 
 const t = ((key: string) => key.replace('paymentRequests:', '')) as unknown as TFunction;
 const row = (id: string, over: Partial<PaymentRequestListRow> = {}): PaymentRequestListRow => ({
@@ -31,5 +31,15 @@ describe('where a request stands', () => {
     expect(badge({ status: 'approved', waiting: [] })).toEqual({ variant: 'neutral', label: 'state.waitingPayment' });
     expect(badge({ status: 'approved', waiting: [], payment_state: 'paid' })).toEqual({ variant: 'won', label: 'paymentState.paid' });
     expect(badge({ status: 'rejected', waiting: [] }).variant).toBe('lost');
+  });
+
+  it('the page names who acts, and a phone names the step to the person who decides', () => {
+    const badge = (over: object = {}) => pageBadge({ status: 'waiting', waiting: [{ step: 'finance' }], paymentState: null, paused: false, creatingInvoice: false, phoneStep: undefined, ...over }, t).label;
+    expect(badge()).toBe('status.waiting');
+    expect(badge({ phoneStep: 'finance' })).toBe('step.finance');
+    expect(badge({ waiting: [{ step: 'fast_track' }] })).toBe('state.waitingCheck');
+    expect(badge({ waiting: [{ step: 'fast_track' }], phoneStep: 'fast_track' })).toBe('state.waitingYou');
+    expect(badge({ paused: true })).toBe('state.paused');
+    expect(badge({ status: 'approved', waiting: [], creatingInvoice: true })).toBe('state.creatingInvoice');
   });
 });

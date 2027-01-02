@@ -35,7 +35,7 @@ describe('StepStrip', () => {
     expect(cells().at(-1)).toBe('PaymentWaiting for Finance since 5 Nov');
     unmount();
     render(<StepStrip detail={detailOf({ request: { status: 'approved', bill_state: 'to_push' }, steps })} />);
-    expect(cells().at(-1)).toBe('PaymentWaiting for the invoice from the ERP');
+    expect(cells().at(-1)).toBe('PaymentWaiting for the invoice to be created in the ERP');
   });
   it('a cancelled request names who closed its open steps, and the system when the purchase was cancelled', () => {
     const closed = (data: Record<string, unknown>) => detailOf({ request: { status: 'cancelled' }, steps: [step('documents', 'cancelled')],
