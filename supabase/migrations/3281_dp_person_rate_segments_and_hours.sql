@@ -29,21 +29,17 @@ begin
     select a.worker_id, a.class_id, a.effective_from, a.effective_to
       from public.labour_class_assignments a join who on who.id = a.worker_id
      where a.org_id = p_org and a.archived_at is null
-  ), subjects as (
-    -- every key under which a rate can apply to the person: each people row of the login, the login, the role and the classes
-    select who.id as person, 'person'::text as kind, who.id as worker_id, null::uuid as login, null::text as role_key, null::uuid as class_id from who
-    union all select who.id, 'person', o.id, null, null, null from who join public.people o on o.profile_id = who.profile_id and o.id <> who.id and o.org_id = p_org
-    union all select who.id, 'person', null, who.profile_id, null, null from who where who.profile_id is not null
-    union all select who.id, 'role', null, null, who.role_key, null from who where who.role_key is not null
-    union all select distinct held.worker_id, 'class', null::uuid, null::uuid, null::text, held.class_id from held                          -- mut:dpp_cuts_class
-  ), rates as materialized (
-    select r.id, r.subject_kind, r.worker_id, r.person_id, r.role_key, r.class_id, r.effective_from, r.effective_to
-      from public.labour_cost_rates r where r.org_id = p_org and r.archived_at is null
+  ), own_rates as materialized (   -- read once: its dates are cuts, and it gives the own rate of each cut
+    select o.person, o.rank, o.rate_id, o.effective_from, o.effective_to from public.labour_own_rate_persons(p_org) o join who on who.id = o.person
+  ), rates as materialized (   -- the rates of a role or a class
+    select r.subject_kind, r.role_key, r.class_id, r.effective_from, r.effective_to
+      from public.labour_cost_rates r where r.org_id = p_org and r.archived_at is null and r.subject_kind in ('role', 'class')
   ), spans as (
-    select s.person, r.effective_from, r.effective_to from subjects s join rates r on r.subject_kind = 'person' and r.worker_id = s.worker_id where s.kind = 'person'
-    union all select s.person, r.effective_from, r.effective_to from subjects s join rates r on r.subject_kind = 'person' and r.person_id = s.login where s.kind = 'person'
-    union all select s.person, r.effective_from, r.effective_to from subjects s join rates r on r.subject_kind = 'role' and r.role_key = s.role_key where s.kind = 'role'
-    union all select s.person, r.effective_from, r.effective_to from subjects s join rates r on r.subject_kind = 'class' and r.class_id = s.class_id where s.kind = 'class'
+    -- every rate that can apply to the person, with its dates
+    select o.person, o.effective_from, o.effective_to from own_rates o
+    union all select who.id, r.effective_from, r.effective_to from who join rates r on r.subject_kind = 'role' and r.role_key = who.role_key
+    union all select k.worker_id, r.effective_from, r.effective_to from (select distinct held.worker_id, held.class_id from held) k                -- mut:dpp_cuts_class
+                join rates r on r.subject_kind = 'class' and r.class_id = k.class_id
     union all select held.worker_id, held.effective_from, held.effective_to from held
   ), cuts as (
     select distinct c.person, c.cut from (
@@ -54,7 +50,7 @@ begin
   ), own as materialized (
     -- labour_own_rate_for for all the days at once: the lowest rank, then the newest start
     select distinct on (c.person, c.cut) c.person, c.cut, o.rate_id
-      from cuts c join public.labour_own_rate_persons(p_org) o
+      from cuts c join own_rates o
         on o.person = c.person and o.effective_from <= c.cut and (o.effective_to is null or o.effective_to >= c.cut)
      order by c.person, c.cut, o.rank, o.effective_from desc, o.rate_id
   ), classed as materialized (
@@ -63,12 +59,17 @@ begin
      where o.rate_id is null and c.person in (select held.worker_id from held)
   ), class_rates as materialized (   -- asked once for each class and day, not once for each person
     select k.class_id, k.cut, r.id from (select distinct d.class_id, d.cut from classed d) k cross join lateral public.labour_class_rate_for(p_org, k.class_id, k.cut) r
+  ), role_rates as materialized (   -- asked once for each role and day: only the role of the login decides it
+    select k.role_key, k.cut, r.id
+      from (select who.role_key, c.cut, (array_agg(who.profile_id order by who.profile_id))[1] as login
+              from cuts c join who on who.id = c.person left join own o on o.person = c.person and o.cut = c.cut
+             where o.rate_id is null and who.role_key is not null group by who.role_key, c.cut) k
+      cross join lateral public.labour_rate_for(p_org, k.login, k.cut) r where r.subject_kind = 'role'
   ), found as materialized (
     select c.person, c.cut, coalesce(o.rate_id, y.id, z.id) as rate_id, case when o.rate_id is not null then 'own' when y.id is not null then 'role' when z.id is not null then 'class' end as source
       from cuts c join who on who.id = c.person
       left join own o on o.person = c.person and o.cut = c.cut
-      left join lateral (select r.id from public.labour_rate_for(p_org, who.profile_id, c.cut) r
-                          where o.rate_id is null and who.profile_id is not null and r.subject_kind = 'role' offset 0) y on true
+      left join role_rates y on y.role_key = who.role_key and y.cut = c.cut
       left join classed d on d.person = c.person and d.cut = c.cut
       left join class_rates z on z.class_id = d.class_id and z.cut = d.cut
   ), won as materialized (

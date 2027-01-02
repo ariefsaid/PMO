@@ -27,18 +27,16 @@
 
 -- ── the payments and the bills that count ───────────────────────────────────────────────────────────
 -- A payment that left: paid and not cancelled. One without a date counts on the local day on which it was recorded.
--- p_projects null: of every project. p_purchases null: of every purchase.
+-- p_projects null: of every project. p_purchases null: of every purchase. It is stable without settings, so that it becomes a part of the query that
+-- calls it. A subquery as an argument would stop that, so a caller gives a variable.
 create function public.dp_live_payments(p_org uuid, p_projects uuid[], p_purchases uuid[] default null)
   returns table (payment_id uuid, procurement_id uuid, invoice_id uuid, number text, currency text, amount numeric, day date)
-  language plpgsql stable security definer set search_path = public, pg_temp set plan_cache_mode = force_custom_plan as $$
-#variable_conflict use_column
-begin
-  return query
+  language sql stable as $$
   select y.id, y.procurement_id, y.invoice_id, y.pay_number, y.currency, y.amount, coalesce(y.date, public.org_date(p_org, y.created_at))
     from public.payments y join public.procurements p on p.id = y.procurement_id and p.org_id = p_org
    where y.org_id = p_org and y.status = 'Paid' and coalesce(y.erp_docstatus, 1) <> 2 and y.erp_cancelled_at is null
-     and (p_projects is null or p.project_id = any (p_projects)) and (p_purchases is null or p.id = any (p_purchases));
-end $$;
+     and (p_projects is null or p.project_id = any (p_projects)) and (p_purchases is null or p.id = any (p_purchases))
+$$;
 comment on function public.dp_live_payments(uuid, uuid[], uuid[]) is 'The paid payments of purchases that are not cancelled, with their day.';
 
 -- The one definition of a live bill: not voided, not cancelled, with an amount. Every cost function, the notices and the day read use it.
@@ -50,11 +48,14 @@ create function public.dp_live_bills(p_org uuid, p_invoices uuid[] default null,
                  is_subcontract boolean, is_posted_elsewhere boolean, bill_day date, pre_tax numeric, payable numeric, payment_day date, has_machine_days boolean, has_fuel_days boolean)
   language plpgsql stable security definer set search_path = public, pg_temp set plan_cache_mode = force_custom_plan as $$
 #variable_conflict use_column
+declare v_purchases uuid[] := p_purchases;
 begin
+  if p_invoices is not null then
+    v_purchases := array(select i.procurement_id from public.procurement_invoices i where i.org_id = p_org and i.id = any (p_invoices));
+  end if;
   return query
   with paid as materialized (
-    select y.procurement_id, y.invoice_id, min(y.day) as day from public.dp_live_payments(p_org, p_projects, case when p_invoices is null then p_purchases
-             else array(select i.procurement_id from public.procurement_invoices i where i.org_id = p_org and i.id = any (p_invoices)) end) y group by 1, 2
+    select y.procurement_id, y.invoice_id, min(y.day) as day from public.dp_live_payments(p_org, p_projects, v_purchases) y group by 1, 2
   ), covers as materialized (
     select c.invoice_id, bool_or(c.machine) as machine, bool_or(not c.machine) as fuel
       from (select x.invoice_id, x.group_key <> 'fuel' as machine from public.dp_bill_covers x where x.org_id = p_org
