@@ -172,8 +172,8 @@ export const DailyProfitScreen: React.FC = () => {
 
   // The file holds every day of the period for each project it covers, whatever the view and the columns on screen (REQ-42). The days
   // of one project are on screen. Side by side one read at the click brings the days of every project; a failed read means no file.
-  const periodDays = Math.round((Date.parse(to) - Date.parse(from)) / 86_400_000) + 1;
-  const exportCount = page ? days.length : projects.length * periodDays;
+  // A project that starts in the middle of the period has fewer days, so the list button names no count.
+  const exportCount = page ? days.length : projects.length;
   const readExport = async (): Promise<ExportDay[]> => {
     if (page) return exportDaysOf(page.projectName, page.currency, page.days);
     const file = await dailyProfitRepository.file(from, to);
@@ -189,7 +189,7 @@ export const DailyProfitScreen: React.FC = () => {
       hasRows={fresh && exportCount > 0}
       disabled={!online || read.isError}
       entity={t('page.title')}
-      label={!fresh || read.isError ? t('page.exportPlain') : t(page ? 'page.export' : 'page.exportRows', { count: exportCount })}
+      label={!fresh || read.isError ? t('page.exportPlain') : page ? t('page.export', { count: exportCount }) : t('page.exportPlain')}
       busyLabel={t('page.exportBusy')}
       onFailure={setFailure}
       describeError={() => t('page.exportFailed')}
