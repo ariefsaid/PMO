@@ -35220,6 +35220,36 @@ export type Database = {
           records: number
         }[]
       }
+      dp_live_bills: {
+        Args: { p_invoices: string[]; p_org: string }
+        Returns: {
+          currency: string
+          invoice_id: string
+          pre_tax: number
+          procurement_id: string
+        }[]
+      }
+      dp_machine_days: {
+        Args: {
+          p_assets: string[]
+          p_from: string
+          p_org: string
+          p_to: string
+        }
+        Returns: {
+          asset_id: string
+          basis: string
+          currency: string
+          day: string
+          home_project_id: string
+          is_last: boolean
+          is_working: boolean
+          rate: number
+          rented: boolean
+          whole_month: boolean
+          working_days: number
+        }[]
+      }
       dp_may_read: { Args: { p_project: string }; Returns: boolean }
       dp_may_record_bill: { Args: { p_procurement: string }; Returns: boolean }
       dp_may_write_people_home: { Args: never; Returns: boolean }
