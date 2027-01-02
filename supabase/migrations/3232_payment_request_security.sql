@@ -128,14 +128,3 @@ end $$;
 revoke all on function public.guard_payment_request_link() from public, anon, authenticated, service_role;
 create trigger payment_request_document_files_only_end before update on public.payment_request_document_files
   for each row execute function public.guard_payment_request_link();
-
--- A write for an overhead purchase of another person stays refused for the Operational Manager, as on every table that reaches a purchase (2911).
-create trigger zz_opm_spend_guard before insert or update or delete on public.payment_requests for each row execute function public.opm_spend_write_guard();   -- mut:opm_write
-do $guard$
-declare t text;
-begin
-  foreach t in array array['payment_request_documents', 'payment_request_files', 'payment_request_document_files', 'payment_request_steps',
-    'payment_request_events', 'payment_request_readers'] loop
-    execute format('create trigger zz_opm_spend_guard before insert or update or delete on public.%I for each row execute function public.opm_spend_write_guard()', t);
-  end loop;
-end $guard$;

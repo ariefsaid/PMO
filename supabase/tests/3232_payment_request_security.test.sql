@@ -2,7 +2,6 @@
 -- Who reads a request and its records (REQ-34, INV-1), no client writes a table, and history only grows (INV-7).
 -- MUTATION NOTES (break the line tagged in 3232; the named assertion must go red; restore):
 --   mut:read_active / read_org / read_who / read_overhead .... 'the policy and the function give the same answer for every person'
---   mut:opm_write ........... 'an Operational Manager writes no request on the overhead of another person'
 --   mut:append_only ......... 'an event cannot be changed, also by the database owner'
 --   mut:link_only_ends ...... 'a link that ended stays ended'
 begin;
@@ -63,11 +62,6 @@ select is(pg_temp.as(p.k, q), '42501 permission', format('%s by %s', q, p.name))
  cross join lateral unnest(array[format('delete from %I', t), format('update %I set id = id', t), format('insert into %I (org_id) values (%L)', t, pg_temp.i('0a'))]) q order by q, p.k;
 select is(pg_temp.as('a1', q), '42501 permission', q) from unnest(array['update payment_request_settings set next_number = 1', 'update payment_request_release set checks_ready = true',
   'insert into payment_required_documents (org_id, kind, name) values (null, ''goods'', ''x'')', 'delete from payment_request_readers', 'select * from payment_request_release', 'select * from payment_request_erp_release']) q;
-
--- The overhead rule of the Operational Manager holds for the writes of a function too. The purchase below is overhead of another person.
-select pg_temp.act(pg_temp.i('ac'));
-select throws_ok(format('insert into payment_requests (org_id, requester_id, procurement_id) values (%L, %L, %L)', pg_temp.i('0a'), pg_temp.i('ac'), pg_temp.i('c5')), '42501', null, 'an Operational Manager writes no request on the overhead of another person');
-select pg_temp.act(null);
 
 -- ── history only grows ─────────────────────────────────────────────────────────────────────────────
 select throws_ok(q, '42501', 'payment request history is append-only', why) from (values

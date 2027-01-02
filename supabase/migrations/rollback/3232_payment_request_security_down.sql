@@ -1,11 +1,4 @@
 -- Rollback of 3232: the tables are locked again, as 3230 left them. Roll back the later migrations of the range first.
-drop trigger zz_opm_spend_guard on public.payment_request_readers;
-drop trigger zz_opm_spend_guard on public.payment_request_events;
-drop trigger zz_opm_spend_guard on public.payment_request_steps;
-drop trigger zz_opm_spend_guard on public.payment_request_document_files;
-drop trigger zz_opm_spend_guard on public.payment_request_files;
-drop trigger zz_opm_spend_guard on public.payment_request_documents;
-drop trigger zz_opm_spend_guard on public.payment_requests;
 drop trigger payment_request_document_files_only_end on public.payment_request_document_files;
 drop trigger payment_request_steps_keep on public.payment_request_steps;
 drop trigger payment_request_files_append_only on public.payment_request_files;
