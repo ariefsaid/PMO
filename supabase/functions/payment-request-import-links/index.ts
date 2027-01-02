@@ -22,6 +22,8 @@ const MAX_LINKS = 200;
 const AT_ONCE = 20;
 const LIMIT_MS = 5000;
 const IDS_PER_UPDATE = 100; // the ids travel in the address of the request, which has a length limit
+/** The links of an import are those of the requests in its rows, also of a request that an earlier import loaded. */
+const REQUEST_OF_ROW = 'request:payment_requests!inner(rows:payment_request_import_rows!inner(batch_id))';
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const CORS = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type' };
 
@@ -98,8 +100,8 @@ export async function handlePaymentRequestImportLinksRequest(req: Request): Prom
   if (!batch) return refuse('NOT_FOUND', 'No such import', 404);
 
   const { data: links, error: linksError } = await db.from('payment_request_import_links')
-    .select('id, url, request:payment_requests!inner(import_batch_id)')
-    .eq('org_id', profile.org_id).eq('state', 'pending').eq('request.import_batch_id', batchId).order('id').limit(MAX_LINKS);
+    .select(`id, url, ${REQUEST_OF_ROW}`)
+    .eq('org_id', profile.org_id).eq('state', 'pending').eq('request.rows.batch_id', batchId).order('id').limit(MAX_LINKS);
   if (linksError) return refuse('READ_FAILED', 'The links could not be read', 500);
 
   const allowed = new Set((batch.allowed_hosts as string[]).map((h) => h.toLowerCase()));
@@ -123,8 +125,8 @@ export async function handlePaymentRequestImportLinksRequest(req: Request): Prom
   }
 
   const { count, error: countError } = await db.from('payment_request_import_links')
-    .select('id, request:payment_requests!inner(import_batch_id)', { count: 'exact', head: true })
-    .eq('org_id', profile.org_id).eq('state', 'pending').eq('request.import_batch_id', batchId);
+    .select(`id, ${REQUEST_OF_ROW}`, { count: 'exact', head: true })
+    .eq('org_id', profile.org_id).eq('state', 'pending').eq('request.rows.batch_id', batchId);
   if (countError) return refuse('READ_FAILED', 'The links could not be read', 500);
   const reached = byOutcome.get('reached')?.length ?? 0;
   return json({ checked: links.length, reached, not_reached: links.length - reached, remaining: count ?? 0 });
