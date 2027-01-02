@@ -3,7 +3,7 @@
 --   The Operational Manager links only a purchase that they may write: a project that they manage (2952).
 --   The purchase is one of the same organisation and of the project of the claim, and the writer can read it. A wrong one is refused in words.
 --   The project of a claim stays while a line names a purchase. The change is refused, so no link is lost without notice.
---   A purchase that a line names cannot be deleted (foreign key).
+--   A purchase that a line names cannot be deleted (foreign key), and it stays on its project: its cost would leave the project of the claim.
 -- The daily profit rule of such a line is dp_lines_paid_by_purchase (3290).
 -- Test: supabase/tests/3280_claim_line_purchase.test.sql. Rollback: rollback/3280_claim_line_purchase_down.sql.
 
@@ -66,6 +66,20 @@ end $$;
 revoke all on function public.check_expense_claim_project_purchases() from public, anon, authenticated;
 create trigger expense_claims_zz_zcheck_purchases before update of project_id on public.expense_claims
   for each row execute function public.check_expense_claim_project_purchases();
+
+-- Definer: the person who moves the purchase may not read the claim of another person. The refusal names no claim.
+create function public.check_purchase_project_claim_lines() returns trigger
+  language plpgsql security definer set search_path = public, pg_temp as $$
+begin
+  if new.project_id is distinct from old.project_id
+     and exists (select 1 from public.expense_claim_lines l where l.org_id = old.org_id and l.procurement_id = old.id) then  -- mut:clp_purchase_project
+    raise exception 'EXPL_PURCHASE_MOVE: an expense claim names this purchase; remove the purchase from the claim before you change the project' using errcode = '23514';
+  end if;
+  return new;
+end $$;
+revoke all on function public.check_purchase_project_claim_lines() from public, anon, authenticated;
+create trigger procurements_aa_check_claim_lines before update of project_id on public.procurements
+  for each row execute function public.check_purchase_project_claim_lines();
 
 -- ── the capture function takes the optional purchase of the first line ──────────────────────────────
 -- drops: create_expense_capture(uuid,uuid,jsonb,jsonb) | "or (p_first_line - array['expenseDate','expenseType','description','amount']) <> '{}'::jsonb" | the same line, with the purchase of the first line

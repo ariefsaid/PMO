@@ -45964,6 +45964,13 @@
     },
     {
       "schema": "public",
+      "name": "check_purchase_project_claim_lines",
+      "arguments": "",
+      "argumentNames": null,
+      "execute": false
+    },
+    {
+      "schema": "public",
       "name": "check_qcr_approver_roles",
       "arguments": "",
       "argumentNames": null,
@@ -48439,6 +48446,23 @@
     },
     {
       "schema": "public",
+      "name": "dp_home_start_check",
+      "arguments": "p_org uuid, p_kind text, p_subject uuid, p_project uuid, p_starts date, p_extra jsonb DEFAULT '[]'::jsonb",
+      "argumentNames": [
+        "p_org",
+        "p_kind",
+        "p_subject",
+        "p_project",
+        "p_starts",
+        "p_extra",
+        "verdict",
+        "existing_id",
+        "first_allowed"
+      ],
+      "execute": false
+    },
+    {
+      "schema": "public",
       "name": "dp_left_out_machines",
       "arguments": "p_org uuid, p_from date, p_to date",
       "argumentNames": [
@@ -48495,6 +48519,17 @@
         "p_projects",
         "p_from",
         "p_to"
+      ],
+      "execute": false
+    },
+    {
+      "schema": "public",
+      "name": "dp_list_after",
+      "arguments": "p_now text[], p_new text[], p_before jsonb",
+      "argumentNames": [
+        "p_now",
+        "p_new",
+        "p_before"
       ],
       "execute": false
     },
@@ -50099,6 +50134,16 @@
       "arguments": "p_rows jsonb",
       "argumentNames": [
         "p_rows"
+      ],
+      "execute": true
+    },
+    {
+      "schema": "public",
+      "name": "equipment_import_row_save",
+      "arguments": "p_machine jsonb, p_row jsonb",
+      "argumentNames": [
+        "p_machine",
+        "p_row"
       ],
       "execute": true
     },
@@ -58208,6 +58253,16 @@
       "arguments": "",
       "argumentNames": null,
       "execute": false
+    },
+    {
+      "schema": "public",
+      "name": "people_import_row_save",
+      "arguments": "p_person jsonb, p_row jsonb",
+      "argumentNames": [
+        "p_person",
+        "p_row"
+      ],
+      "execute": true
     },
     {
       "schema": "public",

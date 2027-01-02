@@ -16,5 +16,6 @@ export const peopleRepository: PeopleRepository = {
   cancelHomeProject: (id) => wrap(() => dal.cancelPersonHomeProject(id)),
   checkHomeProjects: (rows) => wrap(() => dal.checkPeopleHomeProjects(rows)),
   applyHomeProjects: (rows) => wrap(() => dal.applyPeopleHomeProjects(rows)),
+  saveImportRow: (record, row) => wrap(() => dal.savePersonImportRow(record, row)),
   leftOut: (from, to) => wrap(() => dal.peopleLeftOut(from, to)),
 };

@@ -4,6 +4,8 @@ drop trigger if exists zz_opm_spend_guard on public.expense_claim_lines;
 drop policy if exists opm_writes_managed_insert on public.expense_claim_lines;
 drop policy if exists opm_writes_managed_update on public.expense_claim_lines;
 drop policy if exists opm_writes_managed_delete on public.expense_claim_lines;
+drop trigger if exists procurements_aa_check_claim_lines on public.procurements;
+drop function if exists public.check_purchase_project_claim_lines();
 drop trigger if exists expense_claims_zz_zcheck_purchases on public.expense_claims;
 drop function if exists public.check_expense_claim_project_purchases();
 drop trigger if exists expense_claim_lines_zz_check_purchase on public.expense_claim_lines;

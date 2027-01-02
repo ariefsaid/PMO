@@ -312,8 +312,10 @@ select is(pg_temp.val('a3', $$select string_agg(x ->> 'startsOn' || ' ' || (x ->
 select is((select string_agg(distinct pg_temp.fuel('2026-10-01', a), ', ') from unnest(array['0', '-1', '1.00001', 'NaN', '10000000000', 'x', null]) a) || ', ' || pg_temp.fuel('2026-13-01', '5'), '23514 DP_BAD_AMOUNT, 23514 DP_BAD_DATE', 'REQ-24 a price is above 0 with at most 4 decimals, from a real date');
 select is((select string_agg(pg_temp.call('a2', format('select public.archive_fuel_price(%L)', id)), ' ') from fuel_prices where starts_on = '2026-11-01'), 'ok', 'REQ-24 Finance archives a price');
 select is((select pg_temp.call('a2', format('select public.archive_fuel_price(%L)', id)) from fuel_prices where starts_on = '2026-11-01'), 'P0002 DP_NOT_FOUND', 'REQ-24 an archived price is gone');
+-- a statement reads the rows from before its own saves, so each save is a statement of its own
+create temp table fuel_again as select pg_temp.fuel('2026-11-01', '14800') as saved;
 select is(
-  pg_temp.fuel('2026-11-01', '14800') || ' ' ||
+  (select saved from fuel_again) || ' ' ||
   (select count(*) from fuel_prices where org_id = pg_temp.id('00a')::uuid and starts_on = '2026-11-01') || ' ' ||
   (select string_agg(pg_temp.call('a2', format('select public.archive_fuel_price(%L)', id)), ' ') from fuel_prices where org_id = pg_temp.id('00a')::uuid and starts_on = '2026-11-01' and archived_at is null),
   'ok 2 ok', 'REQ-24 after archiving an earlier price, a new price can be added on that start date');
@@ -460,16 +462,17 @@ select is((select string_agg(distinct pg_temp.form(fn, jsonb_build_object('id', 
 select is((select string_agg(distinct pg_temp.form(f.fn, jsonb_build_object('id', s.id) || pg_temp.second(f.fn)), ', ') from forms f join first_saved s using (fn)), 'ok', 'a save on the row that the form shows is taken');
 select is((select string_agg(f.fn, ', ') from forms f join first_saved s using (fn) where pg_temp.saved(f.fn, f.shown) = s.v or pg_temp.saved(f.fn, 'id') <> s.id), null, 'it changes that row and adds none');
 -- home projects never replace a saved row: a second save on the same start with another project gets DP_HOME_NOT_AFTER
+create temp table home_twice as select pg_temp.home('a1', 'people', 'f01', 'c01', '2027-04-01') || ' ' || pg_temp.home('a1', 'equipment', 'e01', 'c01', '2027-04-01') || ', ' ||
+  pg_temp.home_detail('a1', 'people', 'f01', 'c02', '2027-04-01') || ', ' || pg_temp.home_detail('a1', 'equipment', 'e01', 'c02', '2027-04-01') as saved;
 select is(
-  pg_temp.home('a1', 'people', 'f01', 'c01', '2027-04-01') || ' ' || pg_temp.home('a1', 'equipment', 'e01', 'c01', '2027-04-01') || ', ' ||
-  pg_temp.home_detail('a1', 'people', 'f01', 'c02', '2027-04-01') || ', ' || pg_temp.home_detail('a1', 'equipment', 'e01', 'c02', '2027-04-01') || ', ' ||
+  (select saved from home_twice) || ', ' ||
   (select count(*) from people_home_projects where project_id = pg_temp.id('c01')::uuid) || ' ' || (select count(*) from equipment_home_projects where project_id = pg_temp.id('c01')::uuid),
   'ok ok, 23514 DP_HOME_NOT_AFTER 2027-04-02, 23514 DP_HOME_NOT_AFTER 2027-04-02, 1 1',
   'a second home project save on the same start with another project is refused and leaves the first row intact');
 -- a fuel price never overwrites an active row on the same start: a second save with another price gets DP_FUEL_PRICE_EXISTS
+create temp table fuel_twice as select pg_temp.fuel('2027-04-01', '5', 'a1') || ', ' || pg_temp.fuel_detail('2027-04-01', '9', 'a1') as saved;
 select is(
-  pg_temp.fuel('2027-04-01', '5', 'a1') || ', ' ||
-  pg_temp.fuel_detail('2027-04-01', '9', 'a1') || ', ' ||
+  (select saved from fuel_twice) || ', ' ||
   (select string_agg(price_per_litre::text, ',') from fuel_prices where org_id = pg_temp.id('00a')::uuid and archived_at is null),
   'ok, 23505 DP_FUEL_PRICE_EXISTS 2027-04-01, 5.0000',
   'a second fuel price on the same start with another amount is refused and leaves the first price intact');
@@ -502,9 +505,9 @@ select is(pg_temp.val('b3', $$select string_agg(concat_ws(' ', right(x ->> 'id',
 
 -- One purchase read returns each live bill, with its machine identity, but no voided bill.
 set local session_replication_role = replica;
-insert into procurement_invoices (id, org_id, procurement_id, status, invoice_date, vi_number, amount, currency, tax_treatment, tax_amount, voided_at) values
-  (pg_temp.id('b04')::uuid, pg_temp.id('00a')::uuid, pg_temp.id('a01')::uuid, 'Received', '2026-10-31', 'DPS-VI-4', 10, 'IDR', 'exclusive', 0, null),
-  (pg_temp.id('b05')::uuid, pg_temp.id('00a')::uuid, pg_temp.id('a01')::uuid, 'Received', '2026-10-31', 'DPS-VI-5', 10, 'IDR', 'exclusive', 0, now());
+insert into procurement_invoices (id, org_id, procurement_id, status, invoice_date, vi_number, amount, currency, tax_treatment, tax_amount, voided_at, erp_cancelled_at, void_reason) values
+  (pg_temp.id('b04')::uuid, pg_temp.id('00a')::uuid, pg_temp.id('a01')::uuid, 'Received', '2026-10-31', 'DPS-VI-4', 10, 'IDR', 'exclusive', 0, null, null, null),
+  (pg_temp.id('b05')::uuid, pg_temp.id('00a')::uuid, pg_temp.id('a01')::uuid, 'Received', '2026-10-31', 'DPS-VI-5', 10, 'IDR', 'exclusive', 0, now(), now(), 'Entered twice');
 insert into dp_bill_covers (org_id, invoice_id, group_key, asset_id, cover_from, cover_to) values
   (pg_temp.id('00a')::uuid, pg_temp.id('b04')::uuid, 'machines_monthly', pg_temp.id('e02')::uuid, '2026-11-01', '2026-11-30'),
   (pg_temp.id('00a')::uuid, pg_temp.id('b05')::uuid, 'fuel', null, '2026-12-01', '2026-12-31');
