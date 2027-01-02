@@ -92,6 +92,13 @@ describe('ImportWizard with serverRows', () => {
     expect(screen.getByRole('columnheader', { name: /What happens/ })).toHaveAttribute('data-pinned', 'end');
   });
 
+  it('gives each column a key that is valid in the name of its CSS width', async () => {
+    await openPreview(makeDescriptor());
+    const keys = screen.getAllByRole('columnheader').map((header) => header.dataset.colKey);
+    expect(keys).toHaveLength(6);
+    keys.forEach((key) => expect(key).toMatch(/^[\w-]+$/));
+  });
+
   it('filters by case; a count of zero stays visible and inactive', async () => {
     const { user } = await openPreview(makeDescriptor(), { rows: ROWS.slice(0, 4) });
     await waitFor(() => expect(filter(/^All 4$/)).toHaveAttribute('aria-pressed', 'true'));
