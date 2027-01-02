@@ -5,14 +5,15 @@ import { useRoleLabels } from '@/src/hooks/useRoleLabels';
 import type { UserRole } from '@/src/lib/db/adminUsers';
 import { useOrgToday } from '@/src/hooks/useOrgToday';
 import type { PayableFacts } from '@/src/lib/paymentRequests/contract';
+import { daysInclusive } from '@/src/lib/reports/months';
 
 /** What a list, its picker and its phone cards say about one bill or claim. */
-const DAY_MS = 86_400_000;
+
 /** "10 days": whole days since the invoice date, in the organisation's day. */
 export function useLineAge(): (line: Pick<PayableFacts, 'invoice_date'>) => string {
   const { t } = useTranslation('paymentLists');
   const today = useOrgToday();
-  return (line) => (line.invoice_date ? t('days', { count: Math.max(0, Math.round((Date.parse(today) - Date.parse(line.invoice_date.slice(0, 10))) / DAY_MS)) }) : '');
+  return (line) => (line.invoice_date ? t('days', { count: Math.max(0, daysInclusive(line.invoice_date.slice(0, 10), today) - 1) }) : '');
 }
 
 /**
