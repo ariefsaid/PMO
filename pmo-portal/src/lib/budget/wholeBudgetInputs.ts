@@ -9,31 +9,23 @@ const toCents = (amount: string | null): string | null => {
   return cents === null ? 'NaN' : formatExactCents(cents);
 };
 
-const roundCents = (amount: number) => Math.round(amount * 100) / 100;
-
-/**
- * The part of the spending that an open order holds already, because a paid claim names that order (OD-DP-2).
- * The database decides it (3306): its budget used holds each purchase once. A ledger has no such part.
- */
-export function claimsOnOpenOrders(reading: { ledgerBasis: 'erp' | 'pmo' | null; spent: number | string | null; openCommitment: string | null; consumption: string | null } | undefined): number {
-  if (reading?.ledgerBasis !== 'pmo' || reading.spent === null || reading.openCommitment === null || reading.consumption === null) return 0;
-  const held = roundCents(Number(reading.spent) + Number(reading.openCommitment) - Number(reading.consumption));
-  return Number.isFinite(held) ? held : 0;
-}
-
-/** Open orders as a figure beside spending takes them off: without the claims that the spending holds. Unchanged when there are none. */
-export function ordersBesideSpending(openOrders: number | null, claims: number | string | null | undefined): number | null {
-  const held = Number(claims ?? 0);
-  return openOrders === null || held === 0 ? openOrders : roundCents(openOrders - held);
-}
-
 /** The reading with spending and open orders rounded to the cent, for display (#2457). Budget used follows them. */
 export function readingInCents(reading: CanonicalBudgetReading | undefined): CanonicalBudgetReading | undefined {
   if (!reading) return undefined;
   const spent = toCents(reading.spent);
   const openCommitment = toCents(reading.openCommitment);
-  const used = reading.ledgerBasis !== 'pmo' || reading.consumption === null ? null : Number(spent) + Number(openCommitment) - claimsOnOpenOrders(reading);
-  return { ...reading, spent, openCommitment, consumption: used === null || !Number.isFinite(used) ? reading.consumption : used.toFixed(2) };
+  if (reading.ledgerBasis !== 'pmo' || spent === null || openCommitment === null || reading.consumption === null) return { ...reading, spent, openCommitment };
+  const used = Number(reading.consumption) + (Number(spent) - Number(reading.spent)) + (Number(openCommitment) - Number(reading.openCommitment));
+  return { ...reading, spent, openCommitment, consumption: Number.isFinite(used) ? used.toFixed(2) : reading.consumption };
+}
+
+/**
+ * What budget used adds to spending: the open orders, without the paid claims that `spent` holds already (OD-DP-2).
+ * The database decides which claims those are (3306). Without a budget used figure the orders stay as they are.
+ */
+function ordersInBudgetUsed(reading: CanonicalBudgetReading): string | null {
+  const orders = Number(reading.consumption ?? NaN) - Number(reading.spent);
+  return Number.isFinite(orders) ? orders.toFixed(6) : reading.openCommitment;
 }
 
 export interface WholeBudgetInputs {
@@ -58,8 +50,8 @@ export function wholeBudgetInputs(
   const usable = reading !== undefined && reading.currency === projectCurrency;
   // PMO: the same row as `spent`, so a payment cannot fall between two reads. ERP (and no reading): the per-order position.
   const openOrders = usable && reading.ledgerBasis === 'pmo'
-    ? reading.openCommitment
+    ? reading.openCommitment === null || reading.spent === null ? reading.openCommitment : ordersInBudgetUsed(reading)
     : committed.data === undefined ? null : String(committed.data);
   if (openOrders === null) return null;
-  return { openOrders: ordersBesideSpending(Number(openOrders), usable ? claimsOnOpenOrders(reading) : 0)!, spent: usable && reading.spent !== null ? Number(reading.spent) : null };
+  return { openOrders: Number(openOrders), spent: usable && reading.spent !== null ? Number(reading.spent) : null };
 }
