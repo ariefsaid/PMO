@@ -10,7 +10,7 @@
 begin;
 create extension if not exists pgtap;
 create extension if not exists dblink with schema extensions;
-select plan(27);
+select plan(29);
 create function pg_temp.k(tail text) returns uuid language sql immutable as $$ select ('32261000-0000-0000-0000-' || lpad(tail, 12, '0'))::uuid $$;
 select dblink_connect(c, format('dbname=%s user=%s password=postgres host=%s port=%s', current_database(), current_user,
   coalesce(host(inet_server_addr()), 'supabase_db_pmo-portal'), coalesce(inet_server_port(), 5432))) from unnest(array['one', 'two']) c;
@@ -148,6 +148,17 @@ select is(pg_try_advisory_lock_shared(hashtextextended('labour_count:' || pg_tem
 select pg_advisory_unlock_shared(hashtextextended('labour_count:' || pg_temp.k('a'), 0));
 select dblink_exec('two', 'rollback');
 select is((select count(*) from dblink_get_result('one') as t(x text)), 1::bigint, 'LCD-111 and then the confirm goes on');
+select * from dblink_get_result('one') as t(x text);
+
+-- A preview that waited for a change of hours shows figures from after it, not one from before and one from after.
+select dblink_exec('two', 'begin');
+select pg_temp.run('two', pg_temp.hours('41', 8));
+select dblink_exec('one', format('set request.jwt.claims = %L', json_build_object('sub', pg_temp.k('a1'), 'role', 'authenticated')));
+select dblink_send_query('one', $$select string_agg(concat_ws(' ', p->>'cost_now', p->>'labour', p->>'cost_after'), ', ') from jsonb_array_elements(labour_count_effect('move', '2026-02-01', false)->'projects') p$$);
+select pg_sleep(0.5);
+select is(dblink_is_busy('one'), 1, 'LCD-112 a preview waits for a change that is not saved');
+select dblink_exec('two', 'commit');
+select is((select x from dblink_get_result('one') as t(x text)), '1000.00 0.00 1000.00', 'LCD-112 and then shows one state');
 select * from dblink_get_result('one') as t(x text);
 
 select is(pg_temp.clean(), 'done', 'LCD-106 nothing is left');
