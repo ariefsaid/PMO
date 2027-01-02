@@ -12,9 +12,9 @@ insert into auth.users (id, email) select pg_temp.i(k), '3377-' || k || '@exampl
 insert into profiles (id, org_id, full_name, email, role, status, built_in_role) select pg_temp.i(k), pg_temp.i(o), 'Person ' || k, '3377-' || k || '@example.com', r::user_role, 'active', b from (values
   ('a1', '0a', 'Admin', null), ('a2', '0a', 'Project Manager', 'project_manager'), ('a3', '0a', 'Engineer', null), ('a4', '0a', 'Engineer', 'site_supervisor'), ('a5', '0a', 'Project Manager', 'project_control_manager'), ('b1', '0b', 'Admin', null)) x(k, o, r, b);
 insert into projects (id, org_id, name, currency, pmo_project_number, status, project_manager_id) values (pg_temp.i('e1'), pg_temp.i('0a'), 'With a manager', 'IDR', '3377-1', 'Ongoing Project', pg_temp.i('a2')), (pg_temp.i('e2'), pg_temp.i('0a'), 'Without', 'IDR', '3377-2', 'Ongoing Project', null);
-insert into work_orders (id, org_id, project_id, title, status, order_value, tax_treatment, tax_amount, responsible_person_id) values
-  (pg_temp.i('f1'), pg_temp.i('0a'), pg_temp.i('e1'), 'One', 'Issued', 0, 'exclusive', 0, null), (pg_temp.i('f2'), pg_temp.i('0a'), pg_temp.i('e2'), 'Two', 'Issued', 0, 'exclusive', 0, null),
-  (pg_temp.i('f3'), pg_temp.i('0a'), pg_temp.i('e2'), 'Three', 'Issued', 0, 'exclusive', 0, pg_temp.i('a4'));
+insert into work_orders (id, org_id, project_id, title, currency, status, order_value, tax_treatment, tax_amount, responsible_person_id) values
+  (pg_temp.i('f1'), pg_temp.i('0a'), pg_temp.i('e1'), 'One', 'IDR', 'Issued', 0, 'exclusive', 0, null), (pg_temp.i('f2'), pg_temp.i('0a'), pg_temp.i('e2'), 'Two', 'IDR', 'Issued', 0, 'exclusive', 0, null),
+  (pg_temp.i('f3'), pg_temp.i('0a'), pg_temp.i('e2'), 'Three', 'IDR', 'Issued', 0, 'exclusive', 0, pg_temp.i('a4'));
 insert into daily_site_reports (id, org_id, project_id, work_order_id, work_date, author_id, status, submitted_at)
   select pg_temp.i('d' || n), pg_temp.i('0a'), pg_temp.i(e), pg_temp.i('f' || n), current_date - 2, pg_temp.i(a), 'submitted', now() - n * interval '1 hour' from (values (1, 'e1', 'a3'), (2, 'e2', 'a3'), (3, 'e2', 'a3')) x(n, e, a);
 set local session_replication_role = origin;
