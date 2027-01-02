@@ -314,6 +314,7 @@ const BudgetBoard: React.FC<BudgetBoardProps> = ({
   const sourcesKey = Object.values(sources).join('\u0000');
   const money = 'text-right tabular-nums';
   const moneyHeader = 'text-right [&>div]:justify-end';
+  const hasSpentNote = allRows.some((row) => row.spentNote);
   const columns = useMemo<ColumnDef<DataGridFeatures, GridRow>[]>(() => {
     const moneyColumn = (
       id: 'budget' | 'spent' | 'committed' | 'left',
@@ -381,8 +382,8 @@ const BudgetBoard: React.FC<BudgetBoardProps> = ({
         },
       },
       moneyColumn('budget', t('projectDetail.budget.budgetBeforeTax', 'Budget'), 130, (row) => row.budgetText === null ? null : <span title={sources.budget}>{row.budgetText}</span>),
-      moneyColumn('spent', t('projectDetail.budget.spent', 'Spent'), 130, (row) => row.spentText === null ? null : <span title={row.spentMuted ? undefined : sources.spent} className={row.spentMuted ? 'text-muted-foreground' : undefined}>
-        {row.spentText}{row.spentNote && <span className="block whitespace-normal text-sm text-warning-text">{row.spentNote}</span>}</span>),
+      moneyColumn('spent', t('projectDetail.budget.spent', 'Spent'), hasSpentNote ? 210 : 130, (row) => row.spentText === null ? null : <span title={row.spentMuted ? undefined : sources.spent} className={row.spentMuted ? 'text-muted-foreground' : undefined}>
+        {row.spentText}{row.spentNote && <span className="block whitespace-normal text-sm text-warning-foreground">{row.spentNote}</span>}</span>),
       moneyColumn('committed', t('projectDetail.budget.committed', 'Committed'), 130, (row) => <span title={sources.committed}>{row.committedText}</span>),
       moneyColumn('left', t('projectDetail.budget.leftAfterSpending', 'Left after spending'), 170, (row) => row.leftText === null ? null
         : <VarianceCell value={row.left} title={sources.left}>{row.leftText}</VarianceCell>),
@@ -420,7 +421,7 @@ const BudgetBoard: React.FC<BudgetBoardProps> = ({
       },
     ];
     // eslint-disable-next-line react-hooks/exhaustive-deps -- the cell helpers read only t and the source texts
-  }, [t, sourcesKey]);
+  }, [t, sourcesKey, hasSpentNote]);
 
   // A column with nothing in it (spending unknown for every category and for the total) is left out.
   const visibility = useMemo<ColumnVisibilityState>(() => {
@@ -563,7 +564,7 @@ const BudgetBoard: React.FC<BudgetBoardProps> = ({
               [t('projectDetail.budget.committed', 'Committed'), row.committedText],
               [t('projectDetail.budget.leftAfterSpending', 'Left after spending'), row.leftText],
             ] as const).filter(([, value]) => value !== null).map(([label, value]) => (
-              <div key={label} className="flex min-w-0 flex-col items-start"><dt className="text-muted-foreground">{label}</dt><dd className="font-medium tabular-nums">{label === leftLabel ? <VarianceCell value={row.left} className="-ml-1.5">{value}</VarianceCell> : value}</dd>{label === spentLabel && row.spentNote && <dd className="text-warning-text">{row.spentNote}</dd>}</div>
+              <div key={label} className="flex min-w-0 flex-col items-start"><dt className="text-muted-foreground">{label}</dt><dd className="font-medium tabular-nums">{label === leftLabel ? <VarianceCell value={row.left} className="-ml-1.5">{value}</VarianceCell> : value}</dd>{label === spentLabel && row.spentNote && <dd className="text-warning-foreground">{row.spentNote}</dd>}</div>
             ))}
             {row.used !== null && <div className="flex min-w-0 flex-col items-start"><dt className="text-muted-foreground">{t('projectDetail.budget.percentUsed', '% used')}</dt><dd>{usedBadge(row)}</dd></div>}
           </dl>

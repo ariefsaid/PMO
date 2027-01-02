@@ -239,7 +239,7 @@ const WorkOrderPlanVsActual: React.FC<Props> = ({ projectId }) => {
           </section>
         )}
         {f.labour && f.labour.length > 0 && <LabourByClass labour={f.labour} withEarlier={earlierLabour(f.lines) !== null} currency={w.currency} testId={`wo-pva-labour-${w.id}`} />}
-        <EarlierLabourLine labour={earlierLabour(f.lines)} from={data.labour?.from} testId={`wo-pva-drawer-earlier-${w.id}`} />
+        <EarlierLabourLine labour={earlierLabour(f.lines)} from={data.labour?.from} testId={`wo-pva-drawer-earlier-${w.id}`} inset="" />
         <IdleCostBlock projectId={projectId} workOrderId={w.id} testId={`wo-pva-idle-${w.id}`} />
         <details className="border-t border-border pt-4">
           <summary className="cursor-pointer font-semibold">{t('basisCaption', 'Cost records behind these figures')} <span className="font-normal text-muted-foreground">({formatNumberExact(f.lines.length)})</span></summary>
@@ -387,7 +387,7 @@ const WorkOrderPlanVsActual: React.FC<Props> = ({ projectId }) => {
               {pendingNote}
             </>
           : (workOrders.length > 0 || rollup.totals.length > 0) && <>
-              <EarlierLabourLine labour={earlier} from={data.labour?.from} testId="wo-pva-earlier-labour">{(cells) => (
+              <EarlierLabourLine labour={earlier} from={data.labour?.from} testId="wo-pva-earlier-labour" inset="px-4 md:px-3">{(cells) => (
                 <PvaTable caption={title} firstColumn={t('col.workOrder', 'Work order')} groups={legGroups} columns={[...legColumns('direct'), ...legColumns('shared')]}
                   actionsLabel={t('col.actions', 'Actions')} rows={costRows}
                   band={cells && { label: cells.title, values: { 'direct-actual': cells.amount, 'shared-actual': cells.marker } }} />

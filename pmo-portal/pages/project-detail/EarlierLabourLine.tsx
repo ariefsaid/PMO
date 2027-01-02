@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { useIsDesktop } from '@/src/hooks/useIsDesktop';
 import { useMaySeePrices } from '@/src/hooks/useHidePrices';
 import { formatDay, formatNumberExact, formatTableMoney } from '@/src/lib/format';
+import { cn } from '@/src/lib/ui/cn';
 import type { EarlierLabour } from '@/src/lib/workOrderPlanVsActual';
 
 /** What a table puts in its own columns: the title, the amount, and the marker for a column that holds no figure. */
@@ -13,6 +14,8 @@ interface Props {
   /** The start date of labour in project cost (`YYYY-MM-DD`); null when that read failed. */
   from: string | null | undefined;
   testId: string;
+  /** The side inset of the list above, so the line stands on the same edges; a drawer has none. */
+  inset?: string;
   /** The table above the line. On a desktop it receives the cells to draw as its own last row; on a phone, and when there is nothing before the date, it receives null. */
   children?: (cells: EarlierLabourCells | null) => React.ReactNode;
 }
@@ -22,7 +25,7 @@ interface Props {
  * No hour before the date = no line, never a zero. A reader who may not see prices gets the hours; nothing says that
  * an amount exists. It names no person, no rate and no single day.
  */
-export const EarlierLabourLine: React.FC<Props> = ({ labour, from, testId, children }) => {
+export const EarlierLabourLine: React.FC<Props> = ({ labour, from, testId, inset = 'px-4', children }) => {
   const { t } = useTranslation('workOrderPva');
   const desktop = useIsDesktop();
   const maySeePrices = useMaySeePrices();
@@ -43,13 +46,13 @@ export const EarlierLabourLine: React.FC<Props> = ({ labour, from, testId, child
   if (children && desktop) return (
     <>
       {children({ title: titleText, amount: amountText, marker: <span className="font-normal text-muted-foreground">—</span> })}
-      <p className="border-b border-border bg-surface-table-head px-4 pb-3 text-sm text-muted-foreground" data-testid={testId}>{note}</p>
+      <p className={cn('border-b border-border bg-surface-table-head pb-3 text-sm text-muted-foreground', inset)} data-testid={testId}>{note}</p>
     </>
   );
   return (
     <>
       {children?.(null)}
-      <div className="border-t border-border px-4 py-3 text-sm text-muted-foreground" data-testid={testId}>
+      <div className={cn('border-t border-border py-3 text-sm text-muted-foreground', inset)} data-testid={testId}>
         <p className="flex items-baseline justify-between gap-4">{titleText}{amountText}</p>
         <p className="mt-1">{note}</p>
       </div>
