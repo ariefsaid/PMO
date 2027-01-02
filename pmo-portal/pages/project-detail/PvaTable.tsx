@@ -77,7 +77,7 @@ export const PvaTable: React.FC<{
     }] : []),
   ];
   return (
-    <div data-testid={testId} className={band ? '[&_tfoot_tr]:bg-surface-table-head' : undefined}>
+    <div data-testid={testId} className={band ? '[&_tfoot_td]:bg-surface-table-head [&_tfoot_tr]:bg-surface-table-head' : undefined}>
       <DataTable<PvaRow> tableId="pva-table"
         embedded
         sortable={false}

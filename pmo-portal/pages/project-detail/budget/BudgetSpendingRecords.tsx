@@ -72,7 +72,7 @@ export function BudgetSpendingRecords({ projectId, category, ledgerBasis, spent,
           )}
           {labour.unpricedHours > 0 && (
             <p className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
-              <span className="text-warning-text">
+              <span className="text-warning-foreground">
                 {may('manage', 'labourCost')
                   ? <>{t('budgetRecords.labour.unpriced', { count: labour.unpricedHours, hours: formatNumberExact(labour.unpricedHours), defaultValue_one: '{{hours}} hour has no rate yet.', defaultValue_other: '{{hours}} hours have no rate yet.' })}{' '}
                     <Link to="/administration/labour-cost" className={RECORD_LINK}>{t('budgetRecords.labour.openPeople', 'See the people without a rate')}</Link></>
@@ -89,7 +89,7 @@ export function BudgetSpendingRecords({ projectId, category, ledgerBasis, spent,
       )}
       {records.length > 0 && <RecordsTable records={records} name={t('budgetRecords.table', 'Records behind the {{category}} spending', { category: label })} tableId="project-budget-spending-records" />}
       {note && <p className="text-sm text-muted-foreground">{note}</p>}
-      {labour && <EarlierLabourLine labour={labour.earlier} from={labour.from} testId="budget-earlier-labour" />}
+      {labour && <EarlierLabourLine labour={labour.earlier} from={labour.from} testId="budget-earlier-labour" inset="" />}
       {time.length > 0 && (
         <div className="space-y-2">
           <h3 className="text-sm font-medium">{t('budgetRecords.timeTitle', 'Time cost by work order')}</h3>
