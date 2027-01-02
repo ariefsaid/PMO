@@ -101,11 +101,7 @@ set local session_replication_role = origin;
 create function pg_temp.single_money(p_id uuid) returns jsonb language plpgsql as $$
 declare v jsonb;
 begin
-  -- 3300: the report reads one row for each group of cost rows. A group keeps its lowest record and has no date, reference or person.
-  select coalesce(jsonb_agg(g.c order by g.c->>'record_id',g.c->>'source'),'[]'::jsonb) into v from (
-    select k.key || jsonb_build_object('record_id',min(r.record_id::text),'occurred_on',null,'reference',null,'person_id',null,'amount',sum(r.amount::numeric)::text,'quantity',sum(r.quantity)) as c
-      from public.work_order_cost_amounts(p_id) r cross join lateral (select to_jsonb(r) - array['record_id','occurred_on','reference','person_id','amount','quantity'] as key) k
-     group by k.key, r.amount is null) g;
+  select coalesce(jsonb_agg(to_jsonb(c) order by c.record_id,c.source),'[]'::jsonb) into v from public.work_order_cost_amounts(p_id) c;
   return jsonb_build_object('data',v);
 exception when others then return jsonb_build_object('error',jsonb_build_object('code',sqlstate,'message',sqlerrm));
 end $$;
