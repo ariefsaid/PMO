@@ -64,6 +64,11 @@ begin
       from public.attendance_days a
      where a.org_id = p_org and a.work_date between p_from and p_to and a.status = 'present' and a.submitted_at is not null and a.approved_at is null
     union all
+    -- a head count is the attendance of an own crew, and it costs money from its approval on
+    select 'attendance', h.id, w.project_id, null, null, h.work_date
+      from public.work_orders w join public.headcount_days h on h.work_order_id = w.id and h.org_id = p_org left join public.crews k on k.id = h.crew_id
+     where w.org_id = p_org and w.project_id = any (p_projects) and h.work_date between p_from and p_to and h.approved_at is null and k.kind is distinct from 'vendor'  -- mut:dpr_heads_wait
+    union all
     -- a login names its person: the live row first, as the own rate does (3200)
     select 'timesheet', e.id, e.project_id,
            (select w.id from public.people w where w.profile_id = t.user_id and w.org_id = p_org order by w.archived_at is null desc, w.archived_at desc limit 1),
