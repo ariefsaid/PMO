@@ -21,6 +21,7 @@ const h = vi.hoisted(() => ({
 
 vi.mock('@/src/auth/impersonation', () => ({ useEffectiveRole: () => ({ realRole: h.role as Role, effectiveRole: h.role as Role }) }));
 vi.mock('@/src/hooks/usePeople', () => ({
+  usePeopleLeftOut: () => ({ data: undefined }),
   usePeoplePage: ({ status }: { status: string }) => {
     h.statusCalls.push(status);
     const rows = status === 'active' ? h.rows.filter((r) => !(r as { archived_at: unknown }).archived_at)

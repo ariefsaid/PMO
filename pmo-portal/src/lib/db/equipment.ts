@@ -4,6 +4,7 @@ import { dispatchDomainCommand } from '@/src/lib/adapterSeam/dispatchClient';
 import { fetchAllPages } from '@/src/lib/pagedRead';
 import { likeAny } from '@/src/lib/postgrestLike';
 import type { AdapterOperation, CommandResult } from '@/src/lib/adapterSeam/contract';
+import type { HomeProjectImportAnswer, HomeProjectImportRow, HomeProjectRow, MonthlyCostRow } from '@/src/lib/dailyProfit/contract';
 import type { Database, Json, Tables } from '@/src/lib/supabase/database.types';
 
 /**
@@ -392,4 +393,58 @@ export function sendEquipmentCommand(
   idempotencyKey: string,
 ): Promise<CommandResult> {
   return dispatchDomainCommand('equipment', operation, record satisfies Parameters<typeof dispatchDomainCommand>[2], { idempotencyKey });
+}
+
+// ── the home project and the monthly cost of a machine (3275, 3276, 3279) ───────────────────────────
+/** A jsonb answer that is a list whose rows all carry these fields. Anything else is a failed read, never an empty list. */
+function listWith<T extends object>(data: unknown, ...keys: Array<keyof T & string>): T[] {
+  const whole = (v: unknown): v is T[] => Array.isArray(v) && v.every((row: unknown) => typeof row === 'object' && row !== null && keys.every((key) => key in row));
+  return whole(data) ? data : malformed();
+}
+const malformed = (): never => { throw new AppError('The answer of the server is not complete.', 'invalid-answer'); };
+export interface AssetHomeProjectInput { assetId: string; projectId: string; startsOn: string }
+/** `amount` is exact decimal text: a typed amount never passes through a number. */
+export interface AssetMonthlyCostInput { assetId: string; startsOn: string; amount: string; currency: string }
+/** Newest start first. */
+export async function listAssetHomeProjects(assetId: string): Promise<HomeProjectRow[]> {
+  const { data, error } = await supabase.rpc('get_equipment_home_projects', { p_asset: assetId });
+  fail(error);
+  return listWith<HomeProjectRow>(data, 'id', 'projectId', 'projectName', 'startsOn', 'changedBy', 'changedAt');
+}
+export async function saveAssetHomeProject(input: AssetHomeProjectInput): Promise<void> {
+  const { error } = await supabase.rpc('save_equipment_home_project', { p: { asset_id: input.assetId, project_id: input.projectId, starts_on: input.startsOn } });
+  fail(error);
+}
+/** Only a move that has not started yet. */
+export async function cancelAssetHomeProject(id: string): Promise<void> {
+  const { error } = await supabase.rpc('cancel_equipment_home_project', { p_id: id });
+  fail(error);
+}
+/** Newest start first. A reader without the right to amounts gets no row. */
+export async function listAssetMonthlyCosts(assetId: string): Promise<MonthlyCostRow[]> {
+  const { data, error } = await supabase.rpc('get_equipment_monthly_costs', { p_asset: assetId });
+  fail(error);
+  return listWith<MonthlyCostRow>(data, 'id', 'startsOn', 'endsOn', 'amount', 'currency');
+}
+/** The cost before it ends the day before `startsOn`. */
+export async function saveAssetMonthlyCost(input: AssetMonthlyCostInput): Promise<void> {
+  const { error } = await supabase.rpc('save_equipment_monthly_cost', { p: { asset_id: input.assetId, starts_on: input.startsOn, amount: input.amount, currency: input.currency } });
+  fail(error);
+}
+async function importHomeProjects(call: 'equipment_home_project_check' | 'equipment_home_project_apply', rows: HomeProjectImportRow[]): Promise<HomeProjectImportAnswer[]> {
+  const { data, error } = await supabase.rpc(call, { p_rows: rows.map((row) => ({ ...row })) });
+  fail(error);
+  return listWith<HomeProjectImportAnswer>(data, 'index', 'case', 'reason', 'earlier_project', 'ends_on', 'first_allowed');
+}
+/** One answer for each row, in the order sent. Writes nothing. At most 500 rows. */
+export const checkAssetHomeProjects = (rows: HomeProjectImportRow[]) => importHomeProjects('equipment_home_project_check', rows);
+/** Checks again and saves each new or changed row. A row that is already saved comes back as unchanged. */
+export const applyAssetHomeProjects = (rows: HomeProjectImportRow[]) => importHomeProjects('equipment_home_project_apply', rows);
+/** How many machines no daily cost counts in a period. `listed`: this reader may open the rows. */
+export async function machinesLeftOut(from: string, to: string): Promise<{ count: number; listed: boolean }> {
+  const { data, error } = await supabase.rpc('daily_profit_left_out', { p: { from, to } });
+  fail(error);
+  const one = typeof data === 'object' && data !== null && !Array.isArray(data) ? data : malformed();
+  const { machineCount: count, machinesListed: listed } = one;
+  return typeof count === 'number' && typeof listed === 'boolean' ? { count, listed } : malformed();
 }

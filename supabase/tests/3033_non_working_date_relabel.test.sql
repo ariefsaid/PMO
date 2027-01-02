@@ -28,8 +28,8 @@ $$;
 
 set local role authenticated;
 select pg_temp.act_as('26728000-0000-0000-0000-0000000000a1');
-select throws_ok($$ select public.non_working_date_relabel('2026-12-25', 'Old', now(), 'New') $$, '55000', 'WDT_OFF: the revenue plan is not switched on for this organisation', 'plan switch is enforced');
-select throws_ok($$ select public.non_working_date_remove_if_unchanged('2026-12-25', 'Old', now()) $$, '55000', 'WDT_OFF: the revenue plan is not switched on for this organisation', 'plan switch gates conditional removal');
+select throws_ok($$ select public.non_working_date_relabel('2026-12-25', 'Old', now(), 'New') $$, '40001', 'WDT_STALE: the non-working date changed; reload and try again', 'with the plan off, a missing date is the only refusal');
+select throws_ok($$ select public.non_working_date_remove_if_unchanged('2026-12-25', 'Old', now()) $$, '40001', 'WDT_STALE: the non-working date changed; reload and try again', 'and the same for the conditional removal');
 select public.set_revenue_plan_settings(true, '{1,2,3,4,5}');
 select public.non_working_date_add('2026-12-25', 'Old');
 select pg_temp.act_as('26728000-0000-0000-0000-0000000000a2');
