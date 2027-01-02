@@ -56,17 +56,8 @@ const Row: React.FC<{ settingKey: OrgSettingKey; name: string; summary: string }
   );
 };
 
-/** A setting that is listed only while its switch is on (`hiddenWhileOff`). Its words load with the row, so the other rows never wait for them. */
-const ReleasedRow: React.FC<{ settingKey: OrgSettingKey }> = ({ settingKey }) => {
-  const { t } = useTranslation(['common', 'paymentRequests']);
-  return <Row settingKey={settingKey} {...orgSettingText(t)[settingKey]} />;
-};
-const HiddenWhileOffRow: React.FC<{ settingKey: OrgSettingKey; switchKey: OrgSwitchKey }> = ({ settingKey, switchKey }) => (
-  useReadSwitch(switchKey) === true ? <ReleasedRow settingKey={settingKey} /> : null
-);
-
 export default function AllSettings() {
-  const { t } = useTranslation(['common', 'billingSteps', 'workInHand']);
+  const { t } = useTranslation(['common', 'billingSteps', 'workInHand', 'paymentRequests']);
   const canView = usePermission()('view', 'user');
   const text = orgSettingText(t);
   const groups = orgSettingGroupLabels(t);
@@ -87,12 +78,7 @@ export default function AllSettings() {
           return (
             <SettingsSection key={group} headingId={`all-settings-${group}`} title={groups[group]}>
               <ul className="divide-y divide-border px-4">
-                {keys.map((k) => {
-                  const entry: (typeof ORG_SETTINGS)[OrgSettingKey] = ORG_SETTINGS[k];
-                  return 'hiddenWhileOff' in entry
-                    ? <HiddenWhileOffRow key={k} settingKey={k} switchKey={entry.switch} />
-                    : <Row key={k} settingKey={k} name={text[k].name} summary={text[k].summary} />;
-                })}
+                {keys.map((k) => <Row key={k} settingKey={k} name={text[k].name} summary={text[k].summary} />)}
               </ul>
             </SettingsSection>
           );

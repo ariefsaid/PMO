@@ -32,8 +32,6 @@ export interface OrgSettingEntry {
   switch?: OrgSwitchKey;
   /** On for every organisation since #2746 (no card, no switch): the page shows "On for everyone" and a module hides the feature. */
   alwaysOn?: true;
-  /** Listed only while it is on: its feature is not released to organisations yet, so the overview and the palette say nothing about it. */
-  hiddenWhileOff?: true;
   /** What the code names for it: hook names, `*_settings` tables, `organizations.<column>`. */
   covers: readonly string[];
 }
@@ -74,7 +72,7 @@ export const ORG_SETTINGS = {
   spendApprovalTiers: { group: 'purchasing', writers: ['Admin'], route: '/administration/accounting#spend-approvers', manage: 'orgAccounting', covers: ['spend_approval_settings'] },
   hidePrices: { group: 'purchasing', writers: ['Admin'], route: '/administration/accounting#org-hide-prices', manage: 'orgAccounting', switch: 'hidePrices', covers: ['organizations.hide_prices_from_requesters', 'useHidePricesEnabled'] },
   materialRequests: { group: 'purchasing', writers: ['Admin'], route: '/administration/material-requests', manage: 'approvalChain', covers: ['material_request_settings', 'useMaterialRequestSetting', 'useDeliveryNoteSettings', 'useApproverInboxSetting'] },
-  paymentRequests: { group: 'purchasing', hiddenWhileOff: true, writers: ['Admin'], route: '/administration/setup-workflows#payment-requests', manage: 'orgAccounting', switch: 'paymentRequests', covers: ['organizations.payment_requests_enabled', 'payment_request_settings', 'usePaymentRequestSettings'] },
+  paymentRequests: { group: 'purchasing', writers: ['Admin'], route: '/administration/accounting#payment-requests', manage: 'orgAccounting', switch: 'paymentRequests', covers: ['organizations.payment_requests_enabled', 'payment_request_settings', 'usePaymentRequestSettings'] },
   procurementGates: { group: 'purchasing', writers: ['Admin'], route: '/administration/accounting#procurement-gates-heading', manage: 'orgAccounting', covers: [] },
   billingPlan: { group: 'money', writers: ['Admin', 'Finance'], route: '/finance/billing-plan', covers: ['org_billing_plan_settings', 'useBillingPlanSettings'] },
   workInHandCapacity: { group: 'money', writers: ['Admin'], route: '/administration/projects#work-in-hand-capacity', manage: 'workInHandCapacity', covers: ['organizations.work_in_hand_monthly_capacity'] },

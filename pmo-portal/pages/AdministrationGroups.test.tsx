@@ -89,6 +89,7 @@ describe('Administration groups and entry gates', () => {
       ['Tax and fiscal year', '/administration/accounting'],
       ['Spend approvals', '/administration/accounting#accounting-approvals'],
       ['Costs and account mapping', '/administration/accounting#accounting-posting'],
+      ['Payment requests', '/administration/accounting#accounting-payment-requests'],
       ['setup-workflows', '/administration/setup-workflows'],
       ['Billing target and steps', '/finance/billing-plan'],
       ['Billing steps', '/finance/billing-board'],

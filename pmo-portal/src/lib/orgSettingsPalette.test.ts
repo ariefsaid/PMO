@@ -22,9 +22,9 @@ describe('buildSettingsPaletteItems (AC-OSM-034)', () => {
   it('gives an Admin one entry per setting plus All settings, each opening its route', () => {
     const navigate = vi.fn();
     const items = buildSettingsPaletteItems(tEn, instance, 'Admin', navigate);
-    const listed = orgSettingKeys.filter((key) => !('hiddenWhileOff' in ORG_SETTINGS[key]));
-    expect(items).toHaveLength(listed.length + 1);
-    expect(items.find((i) => i.id === 'setting-paymentRequests')).toBeUndefined();
+    expect(items).toHaveLength(orgSettingKeys.length + 1);
+    items.find((i) => i.id === 'setting-paymentRequests')!.run();
+    expect(navigate).toHaveBeenCalledWith('/administration/accounting#payment-requests');
     items.find((i) => i.id === 'setting-crewLoans')!.run();
     expect(navigate).toHaveBeenCalledWith(ORG_SETTINGS.crewLoans.route);
     items.find((i) => i.id === 'setting-all')!.run();

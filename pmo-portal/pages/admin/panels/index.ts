@@ -55,7 +55,7 @@ export const SECTION_NAMESPACES: Partial<Record<AdministrationSection, readonly 
   'equipment-plan': ['equipmentPlans'],
   'equipment-targets': ['equipment'],
   modules: ['finance', 'materialRequests'],
-  accounting: ['billingSteps'],
+  accounting: ['billingSteps', 'paymentRequests', 'paymentRequestsSettings', 'paymentRequestsImport', 'refusals'],
   projects: ['closeout', 'crews', 'refusals', 'siteReport', 'workInHand', 'workOrderCost', 'workOrderRevenuePlan', 'workOrders'],
 };
 

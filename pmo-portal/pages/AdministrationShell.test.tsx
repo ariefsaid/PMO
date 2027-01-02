@@ -641,7 +641,7 @@ describe('AC-ADMIA-005 / Task 8 — administration shell navigation semantics', 
     const links = within(nav).getAllByRole('link');
     expect(links.map((l) => l.getAttribute('href'))).toEqual([
       '/administration/users', '/administration/people', '/administration/document-types', '/administration/leave-phone', '/administration/site-clearance', '/crews?view=tools',
-      '/administration/accounting', '/administration/accounting#accounting-approvals', '/administration/accounting#accounting-posting',
+      '/administration/accounting', '/administration/accounting#accounting-approvals', '/administration/accounting#accounting-posting', '/administration/accounting#accounting-payment-requests',
       '/administration/setup-workflows', '/finance/billing-plan', '/finance/billing-board', '/administration/exchange-rates', '/administration/cost-attribution',
       '/administration/purchase-types', '/administration/material-requests', '/administration/stock-receiving', '/administration/accounting#accounting-orders',
       '/administration/stock-transfers',

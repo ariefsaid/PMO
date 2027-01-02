@@ -61,7 +61,7 @@ const workLinks = (t: TFunction): { key: string; group: NavGroup; path: string; 
 type AccountingGroup = Extract<SettingsGroupId, `accounting-${string}`>;
 const NAV_LAYOUT: Record<NavGroup, readonly string[]> = {
   access: ['users', 'people', 'document-types', 'leave-phone', 'site-clearance', 'work:crewTools'],
-  finance: ['accounting-tax', 'accounting-approvals', 'accounting-posting', 'setup-workflows', 'work:billingPlan', 'work:billingSteps', 'exchange-rates', 'cost-attribution'],
+  finance: ['accounting-tax', 'accounting-approvals', 'accounting-payment-requests', 'accounting-posting', 'setup-workflows', 'work:billingPlan', 'work:billingSteps', 'exchange-rates', 'cost-attribution'],
   purchasing: ['purchase-types', 'material-requests', 'stock-receiving', 'accounting-orders'],
   stock: ['stock-transfers'],
   projects: ['projects', 'quantity-limit', 'task-templates'],
