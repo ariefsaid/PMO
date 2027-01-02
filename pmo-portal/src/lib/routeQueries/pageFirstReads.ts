@@ -20,7 +20,7 @@ import { salesPipelineQuery } from './useDashboard';
 import { timesheetReviewQuery } from './useTimesheets';
 import { companyActivitiesQuery, companyQuery, contactActivitiesQuery, contactMeetingsQuery, contactQuery, contactsByCompanyQuery, expenseClaimLinesQuery, expenseClaimQuery, expiringDocumentsQuery, userViewQuery } from './recordDetails';
 import { STOCK_DOCUMENTS_PAGE_SIZE, STOCK_LEDGER_PAGE_SIZE, readStockItemTags, stockAtRiskQuery, stockBelowReorderQuery, stockDocumentQuery, stockDocumentsQuery, stockItemQuantitiesQuery, stockItemsAllQuery, stockItemsPageQuery, stockLedgerQuery, stockMaterialCategoriesQuery, stockUnitsQuery, stockWarehousesQuery } from './stockReads';
-import { billingBoardQuery, billingPlanCandidatesQuery, billingPlanSettingsQuery, journalLedgerSetupQuery, journalsQuery, managementPackQuery, vendorInvoicedProcurementsQuery, workInHandQuery } from './financeReads';
+import { billingBoardQuery, billingPlanCandidatesQuery, billingPlanSettingsQuery, journalLedgerSetupQuery, journalsQuery, managementPackQuery, payableProcurementsQuery, workInHandQuery } from './financeReads';
 import { equipmentAllocationsQuery, equipmentAssetPagesQuery, equipmentAssetQuery, equipmentCostingQuery, equipmentUsageTotalsQuery, rentalTermHistoryQuery } from './equipmentReads';
 import { activeAdminCountsQuery, issueClosingReportQuery, issueClosingSettingsQuery, peopleListQuery, userViewsQuery, usersPageQuery } from './adminReads';
 import { attendanceTargetQuery, checkInRequestsQuery, crewsQuery, imprestCountsQuery, imprestFloatChangesQuery, imprestFloatClaimsQuery, imprestFloatQuery, imprestFloatsPageQuery, imprestPlansQuery, imprestPositionQuery, imprestPostingStatesQuery, imprestReplenishmentsQuery, materialRequestCountQuery, materialRequestHeadersQuery, materialRequestPagesQuery, materialRequestQuery, materialRequestWaitingQuery, proofStatusQuery, quantityChangesListQuery, safetySummaryQuery, safetyTargetsQuery, stockTransferQuery, stockTransfersQuery, transferSettingsQuery, usageStandardMatchCountsQuery, usageStandardsListQuery } from './siteReads';
@@ -98,7 +98,7 @@ export const PAGES: Record<string, Page> = {
     feature: 'procurement',
     reads: ({ identity: { orgId }, start, may }) => {
       if (!may('view', 'finance') || !isPriceVisibilityResolved()) return;
-      void start(vendorInvoicedProcurementsQuery(orgId));
+      void start(payableProcurementsQuery(orgId));
       void start(erpPurchasesQuery(orgId));
     },
   },

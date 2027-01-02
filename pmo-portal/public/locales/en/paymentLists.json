@@ -12,7 +12,6 @@
   "noProject": "No project",
   "noChannel": "No channel",
   "held": "On hold",
-  "heldSub": "Held by the match",
   "blocked": "Blocked",
   "blockedBy": "{{bill}} of this purchase is on hold",
   "blockedByOther": "Another bill of this purchase is on hold",
@@ -212,6 +211,7 @@
     "foot": "Only unpaid bills go on the list."
   },
   "payables": {
-    "held": "One bill is on hold. The other bills of this purchase are blocked"
+    "held": "{{bill}} is on hold. The other bills of this purchase are blocked",
+    "heldOnly": "{{bill}} is held by the match"
   }
 }

@@ -30,6 +30,7 @@ import { projectDisplayName } from '@/src/lib/projectDisplayName';
 import { usePayablesPagePosition } from '@/src/hooks/usePayablesPagePosition';
 import { useFastTrackBills } from '@/src/hooks/useProcurementRecords';
 import { useOrgSwitch } from '@/src/hooks/useOrgSwitch';
+import { isLiveBill } from '@/src/lib/procurement/procurementMoney';
 import { usePayablesHoldStates, useThreeWayMatchOn } from '@/src/hooks/useThreeWayMatch';
 import { payablesBillStatus, type PayablesBillStatus } from '@/src/lib/finance/financePosition';
 import { NewVendorBillDialog } from './NewVendorBillDialog';
@@ -129,7 +130,7 @@ const PayablesPage: React.FC = () => {
   const { on: matchOn } = useThreeWayMatchOn(canViewMatch);
   const holdIds = useMemo(() => searchRows.map((row) => row.procurement.id), [searchRows]);
   const holds = usePayablesHoldStates(holdIds, canViewMatch && matchOn);
-  const statusOf = useCallback((row: PayableRow): PayablesBillStatus => payablesBillStatus(row, holds.data?.get(row.procurement.id) === true), [holds.data]);
+  const statusOf = useCallback((row: PayableRow): PayablesBillStatus => payablesBillStatus(row, holds.data?.has(row.procurement.id) === true), [holds.data]);
   const lateRows = useMemo(
     () => searchRows
       .filter((row) => row.ageDays !== null && row.ageDays > 90)
@@ -198,8 +199,9 @@ const PayablesPage: React.FC = () => {
         const status = statusOf(row);
         const variant = status === 'held' ? 'lost' : status === 'scheduled' ? 'warn' : 'neutral';
         // The hold answers for the whole purchase: with more bills, the ones that agree with the order wait as well.
-        const live = (row.procurement.procurement_invoices ?? []).filter((bill) => !bill.voided_at).length;
-        const notes = [status === 'held' && (live > 1 ? listWord('payables.held') : listWord('heldSub')), estimatedIds.has(row.procurement.id) && listWord('estimated')].filter(Boolean);
+        const live = (row.procurement.procurement_invoices ?? []).filter(isLiveBill).length;
+        const bill = holds.data?.get(row.procurement.id);
+        const notes = [bill && listWord(live > 1 ? 'payables.held' : 'payables.heldOnly', { bill }), estimatedIds.has(row.procurement.id) && listWord('estimated')].filter(Boolean);
         return <><StatusPill variant={variant}>{billStatusWord(t, status)}</StatusPill><FastTrackLabel procurementId={row.procurement.id} />{notes.map((note) => <span key={String(note)} className="block whitespace-normal text-control text-muted-foreground">{note}</span>)}</>;
       },
       exportValue: (row) => billStatusWord(t, statusOf(row)),
@@ -236,7 +238,7 @@ const PayablesPage: React.FC = () => {
       key: 'next-step', header: t('financeHub:hub.fix.payables.nextStep', 'Next step'), kind: 'text', size: 142, minSize: 142, maxSize: 142,
       cell: (row) => <NextStepButton tone={statusOf(row) === 'scheduled' ? 'accent' : 'warning'} aria-label={t('financeHub:hub.fix.payables.reviewSupplier', 'Review: {{supplier}}', { supplier: row.procurement.vendor?.name ?? row.procurement.title })} onClick={(event) => { event.stopPropagation(); navigate(`/procurement/${row.procurement.id}`, { state: { recordContext: { origin: 'finance-payables' } } }); }}>{t('financeHub:hub.fix.payables.review', 'Review')}</NextStepButton>,
     },
-  ], [ageError, agePending, channelNames.data, channelsOn, lateRows, projectManagers, t, listWord, estimatedIds, statusOf, navigate]);
+  ], [ageError, agePending, channelNames.data, channelsOn, lateRows, projectManagers, t, listWord, estimatedIds, holds.data, statusOf, navigate]);
 
   const columnVisibility = useColumnVisibility('finance-payables', columns);
   const [sort, setSort] = useState<SortState | undefined>(undefined);
@@ -308,7 +310,7 @@ const PayablesPage: React.FC = () => {
       {
         iconName: 'dollar' as const, iconTone: 'info' as const,
         label: t('financeHub:hub.toPaySuppliers', 'To pay suppliers'),
-        help: t('financeHub:hub.payablesHint', 'Unpaid supplier invoice balances (invoice amount less payments made), grouped by currency. Unknown balances are counted, not added.'),
+        help: t('financeHub:hub.payablesHint', 'Unpaid supplier invoice balances (invoice amount with tax, less withheld tax, back-charges and payments), grouped by currency. Unknown balances are counted, not added.'),
         sub: isPending || isError ? undefined : supplierCaption,
         value: isPending ? t('ui.listState.loading', 'Loading…') : isError ? '—' : toPay?.value ?? null,
         exactValue: toPay?.exactValue,

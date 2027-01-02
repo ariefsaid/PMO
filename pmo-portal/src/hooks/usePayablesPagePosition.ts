@@ -7,8 +7,8 @@ import { withLinkedSupplierInvoices } from '@/src/lib/finance/payablesPosition';
 
 /** Payables page reads only procurement, organization-day, and linked ERP purchase data. */
 export function usePayablesPagePosition(enabled = true) {
-  // Only a vendor-invoiced purchase can be a payable (isProcurementReadyToPay), so only those are read.
-  const procurements = useProcurements({ lean: true, status: 'Vendor Invoiced', enabled });
+  // Only the purchases that wait for payment are read: the database applies the rule of isProcurementReadyToPay.
+  const procurements = useProcurements({ lean: true, payable: true, enabled });
   const orgDay = useFxOrgDay(enabled);
   const erp = useErpPurchases(undefined, { enabled });
 

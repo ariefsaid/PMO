@@ -51,7 +51,7 @@
   },
   "money": {
     "mostReal": "Nilai paling nyata per pengadaan: nilai dibayar, jika tidak ada gunakan invoice supplier, lalu pesanan pembelian, lalu permintaan pembelian. Total dipisahkan menurut mata uang.",
-    "pay": "Invoice supplier menggunakan saldo yang belum dibayar; pengadaan lunas bernilai nol. Total dipisahkan menurut mata uang.",
+    "pay": "Setiap invoice supplier dihitung sebesar yang belum dibayar, juga bila status pengadaan sudah dibayar. Total dipisahkan menurut mata uang.",
     "engineer": "Hanya nilai permintaan. Nilai invoice supplier dan pembayaran tidak ditampilkan.",
     "partialNotRecorded_one": "{{count}} lagi belum tercatat jumlahnya",
     "partialNotRecorded_other": "{{count}} lagi belum tercatat jumlahnya",

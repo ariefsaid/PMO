@@ -31519,6 +31519,7 @@ export type Database = {
           amount: number | null
           created_at: string | null
           currency: string | null
+          deduction_amount: number | null
           discipline_id: string | null
           efaktur_date: string | null
           efaktur_number: string | null
@@ -31564,6 +31565,7 @@ export type Database = {
           amount?: never
           created_at?: string | null
           currency?: string | null
+          deduction_amount?: never
           discipline_id?: string | null
           efaktur_date?: string | null
           efaktur_number?: string | null
@@ -31609,6 +31611,7 @@ export type Database = {
           amount?: never
           created_at?: string | null
           currency?: string | null
+          deduction_amount?: never
           discipline_id?: string | null
           efaktur_date?: string | null
           efaktur_number?: string | null
@@ -37087,6 +37090,15 @@ export type Database = {
         Args: { p_line_id: string; p_position: number }
         Returns: undefined
       }
+      payment_list_open_amounts: {
+        Args: { p_org: string; p_purchases: string[] }
+        Returns: {
+          invoice_id: string
+          net_amount: number
+          open_amount: number
+          procurement_id: string
+        }[]
+      }
       payment_list_recall: { Args: { p_list_id: string }; Returns: Json }
       payment_list_record_payment: {
         Args: {
@@ -40557,6 +40569,7 @@ export type Database = {
         Args: { p_procurement_ids: string[] }
         Returns: {
           has_held_bill: boolean
+          held_bill: string
           procurement_id: string
         }[]
       }
@@ -44553,6 +44566,89 @@ export type Database = {
       submit_subcontract_certificate: {
         Args: { p_certificate: string }
         Returns: undefined
+      }
+      supplier_open_balances: {
+        Args: { p_vendor?: string }
+        Returns: {
+          bill_count: number
+          currency: string
+          first_bill_date: string
+          procurement_id: string
+          unpaid: number
+        }[]
+      }
+      supplier_payables: {
+        Args: never
+        Returns: {
+          amount_approved_by_id: string | null
+          approval_notes: string | null
+          approved_by_id: string | null
+          approved_total_value: number | null
+          budget_category: Database["public"]["Enums"]["budget_category"] | null
+          code: string | null
+          created_at: string | null
+          currency: string | null
+          extends_procurement_id: string | null
+          id: string | null
+          import_batch_id: string | null
+          import_key: string | null
+          import_normalized_ref: string | null
+          imported_at: string | null
+          is_subcontract: boolean | null
+          needed_by: string | null
+          org_id: string | null
+          origin: string | null
+          payment_channel_id: string | null
+          po_number: string | null
+          pr_number: string | null
+          project_id: string | null
+          purchase_type_id: string | null
+          rejection_notes: string | null
+          rental_from: string | null
+          rental_to: string | null
+          requested_by_id: string | null
+          status: Database["public"]["Enums"]["procurement_status"] | null
+          title: string | null
+          total_value: number | null
+          updated_at: string | null
+          vendor_id: string | null
+          vendor_invoiced_at: string | null
+          companies: {
+            address: string | null
+            archived_at: string | null
+            client_number_segment: string | null
+            created_at: string
+            default_pph_rate: number | null
+            default_pph_type: string | null
+            default_vat_rate: number | null
+            erp_amended_from: string | null
+            erp_cancelled_at: string | null
+            erp_customer_name: string | null
+            erp_docstatus: number | null
+            erp_modified: string | null
+            erp_party_type: string | null
+            erp_payment_terms_days: number | null
+            erp_supplier_name: string | null
+            erp_tax_id: string | null
+            id: string
+            name: string
+            org_id: string
+            payment_terms_days: number | null
+            short_name: string | null
+            supply_risk_reason: string | null
+            supply_risk_set_at: string | null
+            supply_risk_set_by: string | null
+            supply_risk_status: string
+            type: Database["public"]["Enums"]["company_type"]
+            vendor_code: string | null
+          } | null
+        }[]
+        SetofOptions: {
+          from: "*"
+          to: "procurements_masked"
+          isOneToOne: false
+          isSetofReturn: true
+        }
       }
       supervisor_loan_crews: { Args: never; Returns: string[] }
       supervisor_may_lend_crew: { Args: { p_crew: string }; Returns: boolean }

@@ -16,10 +16,10 @@ export const managementPackQuery = (orgId: string | undefined, range: Management
   queryFn: () => repositories.reports.managementPack(range),
 });
 
-/** Payables: the lean rows of vendor-invoiced purchases only, the one status a payable can have. */
-export const vendorInvoicedProcurementsQuery = (orgId: string | undefined) => ({
-  queryKey: [...procurementsKey(orgId, false, false, true), 'Vendor Invoiced'],
-  queryFn: ({ signal }: { signal?: AbortSignal }) => repositories.procurement.list({ signal, lean: true, status: 'Vendor Invoiced' }),
+/** Payables: the lean rows of the purchases that wait for payment, whatever their status. */
+export const payableProcurementsQuery = (orgId: string | undefined) => ({
+  queryKey: [...procurementsKey(orgId, false, false, true), 'payable'],
+  queryFn: ({ signal }: { signal?: AbortSignal }) => repositories.procurement.list({ signal, lean: true, payable: true }),
 });
 
 export const journalsQuery = (orgId: string | undefined, from: string, to: string) => ({

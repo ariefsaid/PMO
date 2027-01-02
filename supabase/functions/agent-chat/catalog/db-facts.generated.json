@@ -27217,6 +27217,13 @@
           "ordinal": 41,
           "description": null,
           "select": true
+        },
+        {
+          "name": "deduction_amount",
+          "udt_name": "numeric",
+          "ordinal": 42,
+          "description": null,
+          "select": true
         }
       ]
     },
@@ -58147,7 +58154,8 @@
       "argumentNames": [
         "p_procurement_ids",
         "procurement_id",
-        "has_held_bill"
+        "has_held_bill",
+        "held_bill"
       ],
       "execute": true
     },
@@ -58429,7 +58437,7 @@
         "open_amount",
         "net_amount"
       ],
-      "execute": false
+      "execute": true
     },
     {
       "schema": "public",
@@ -66994,6 +67002,27 @@
     {
       "schema": "public",
       "name": "supervisor_task_issue_work_orders",
+      "arguments": "",
+      "argumentNames": null,
+      "execute": true
+    },
+    {
+      "schema": "public",
+      "name": "supplier_open_balances",
+      "arguments": "p_vendor uuid DEFAULT NULL::uuid",
+      "argumentNames": [
+        "p_vendor",
+        "procurement_id",
+        "currency",
+        "bill_count",
+        "first_bill_date",
+        "unpaid"
+      ],
+      "execute": true
+    },
+    {
+      "schema": "public",
+      "name": "supplier_payables",
       "arguments": "",
       "argumentNames": null,
       "execute": true

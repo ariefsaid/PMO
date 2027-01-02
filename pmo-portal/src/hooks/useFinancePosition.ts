@@ -6,7 +6,7 @@ import { useProcurements } from '@/src/hooks/useProcurements';
 import { useIncomingPayments, useSalesInvoices } from '@/src/hooks/useRevenue';
 import { buildFinancePosition } from '@/src/lib/finance/financePosition';
 
-/** Reads the vendor-invoiced purchases under the key Payables shares, so moving between the two screens fetches them once. */
+/** Reads the purchases that wait for payment under the key Payables shares, so moving between the two screens fetches them once. */
 export function useFinancePosition(enabled = true, opts?: { purchases?: boolean }) {
   // #3180: the client side (overdue, ageing) needs no purchase rows; a screen that shows none of the supplier side passes `purchases: false`
   // so the organisation's purchase list is not read for it. Its pending and error say nothing about a list that was never asked for.
@@ -16,8 +16,8 @@ export function useFinancePosition(enabled = true, opts?: { purchases?: boolean 
   const invoices = useSalesInvoices(undefined, { enabled, unsettled: true });
   const payments = useIncomingPayments(undefined, enabled);
   // Shared-details select: the supplier invoice and payment rows behind the unpaid balance.
-  // buildFinancePosition keeps only vendor-invoiced purchases as payables, so only those are read (the same list, key and rows as Payables).
-  const procurements = useProcurements({ lean: true, status: 'Vendor Invoiced', enabled: enabled && purchases });
+  // Only the purchases that wait for payment are read (the same list, key and rows as Payables).
+  const procurements = useProcurements({ lean: true, payable: true, enabled: enabled && purchases });
   const orgDay = useFxOrgDay(enabled);
 
   const position = useMemo(() => buildFinancePosition({

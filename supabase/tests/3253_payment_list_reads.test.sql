@@ -23,6 +23,13 @@
 --   mut:read_handling ........... 'a line shows that it is urgent, or that it came by the fast track with its tax still open'
 --   mut:read_detail_order ........ 'the lines stand in the order of the list'
 --   mut:read_detail_choices ...... 'the deciders to choose from'
+--   mut:owed_open ................ 'a purchase with the status Paid owes the open amount of its bills'
+--   mut:owed_state ............... 'a cancelled purchase owes nothing'
+--   mut:owed_linked .............. 'a purchase with only a linked bill owes the outstanding amount of that bill'
+--   mut:owed_mixed ............... 'a linked bill of the accounting system is owed beside the bills of PMO'
+--   mut:pl_open_linked (3235) .... 'a linked payment of the accounting system is taken off the oldest bill first ...'
+--   mut:owed_list ................ the same assertions: their list figure
+--   mut:hold_named ............... 'the hold of a purchase names the bill on hold and not the bill that waits for it'
 begin;
 create extension if not exists pgtap;
 select no_plan();
@@ -131,6 +138,18 @@ update procurement_invoices set created_at = now() - interval '2 days' where org
 set local session_replication_role = origin;
 select is((select string_agg(right(r ->> 'source_id', 4) || ' ' || coalesce(r ->> 'hold', '-'), ', ' order by r ->> 'source_id') from jsonb_array_elements(pg_temp.cand('L', 'inv-0e0') -> 'rows') r),
   '0e01 held, 0e02 sibling_held, 0e03 -, 0e04 -, 0e08 -, 0e09 -', 'the picker says which bill is held and which waits for a held bill');
+-- The purchase names the bill on hold.
+create function pg_temp.held(p text) returns text language sql volatile as $$
+  select pg_temp.run('00a4', format('select has_held_bill || %L || coalesce(held_bill, %L) from payables_bill_hold(array[%L]::uuid[])', ' ', '-', pg_temp.i(p))) $$;
+select is(pg_temp.held('0c01'), 'true INV-0e01', 'the hold of a purchase names the bill on hold and not the bill that waits for it');
+select is(pg_temp.held('0c02'), 'false -', 'a purchase without a hold names no bill');
+set local session_replication_role = replica;
+update procurement_invoices set reference_number = ' ', vi_number = 'VI-01' where id = pg_temp.i('0e01');
+set local session_replication_role = origin;
+select is(pg_temp.held('0c01'), 'true VI-01', 'a bill without a number of the supplier has its PMO number');
+set local session_replication_role = replica;
+update procurement_invoices set reference_number = 'INV-0e01' where id = pg_temp.i('0e01');
+set local session_replication_role = origin;
 
 -- ── one list with three projects, two currencies and two channels ──────────────────────────────────
 select pg_temp.run('00a4', format('select payment_list_add_from_purchases(%L, %L)', pg_temp.m('L'), array[pg_temp.i('0c01'), pg_temp.i('0c02'), pg_temp.i('0c03'), pg_temp.i('0c05'), pg_temp.i('0c06')]));
@@ -254,6 +273,59 @@ declare c jsonb; j jsonb; ids text[] := '{}'; pages int := 0; begin
   end loop;
   return format('%s pages, %s rows, %s bills', pages, cardinality(ids), (select count(distinct u) from unnest(ids) u)); end $$;
 select is(pg_temp.walk(), '3 pages, 450 rows, 450 bills', 'the pages hold every bill once, also a bill without a date');
+
+-- ── what is owed to a supplier ─────────────────────────────────────────────────────────────────────
+-- The organisation already owes 100 on another purchase. This one has a bill of 100 and a bill of 200.
+set local session_replication_role = replica;
+insert into companies (id, org_id, name, type) values (pg_temp.i('0f02'), pg_temp.i('000b'), 'Supplier Beta', 'Vendor');
+insert into procurements (id, org_id, code, title, requested_by_id, vendor_id, status, total_value, currency) values
+  (pg_temp.i('0c20'), pg_temp.i('000b'), 'PL-0c20', 'Pumps', pg_temp.i('00b1'), pg_temp.i('0f02'), 'Vendor Invoiced', 300, 'IDR');
+insert into procurement_invoices (id, org_id, procurement_id, reference_number, vi_number, status, invoice_date, amount, currency, tax_treatment, tax_amount) values
+  (pg_temp.i('0e21'), pg_temp.i('000b'), pg_temp.i('0c20'), 'PUMP-1', 'VI-21', 'Received', '2026-01-01', 100, 'IDR', 'inclusive', 0),
+  (pg_temp.i('0e22'), pg_temp.i('000b'), pg_temp.i('0c20'), null,     'VI-22', 'Received', '2026-02-01', 200, 'IDR', 'inclusive', 0);
+set local session_replication_role = origin;
+create function pg_temp.owed() returns text language sql volatile as $$
+  select format('total %s, list %s, supplier %s, rows %s',
+    pg_temp.run('00b1', $q$ select trim_scale(known_total) from get_supplier_payables_totals('2026-03-01') where currency = 'IDR' $q$),
+    (select trim_scale(coalesce(sum((t ->> 'unpaid_known_amount')::numeric), 0)) from jsonb_array_elements(pg_temp.run('00b1', 'select purchase_list_page()')::jsonb -> 'totals') t),
+    coalesce((select trim_scale((c ->> 'unpaid_amount')::numeric)::text from jsonb_array_elements(pg_temp.run('00b1', format('select vendor_supply_risk_suggestion(%L)', pg_temp.i('0f02')))::jsonb -> 'currencies') c), '-'),
+    pg_temp.run('00b1', $q$ select string_agg(code, ' ' order by code) from supplier_payables() $q$)) $$;
+select is(pg_temp.owed(), 'total 400, list 400, supplier 300, rows PL-0c0b PL-0c20', 'before a payment the two bills are owed in full');
+set local session_replication_role = replica;
+insert into payments (id, org_id, procurement_id, invoice_id, status, date, amount, currency) values (pg_temp.i('0d20'), pg_temp.i('000b'), pg_temp.i('0c20'), null, 'Paid', '2026-02-10', 40, 'IDR');
+select is(pg_temp.owed(), 'total 360, list 360, supplier 260, rows PL-0c0b PL-0c20', 'bills of 100 and 200 with a payment of 40 still owe 260');
+update procurements set status = 'Paid' where id = pg_temp.i('0c20');
+select is(pg_temp.owed(), 'total 360, list 360, supplier 260, rows PL-0c0b PL-0c20', 'a purchase with the status Paid owes the open amount of its bills');
+insert into erp_purchase_documents (id, org_id, erp_doctype, erp_name, currency, grand_total, outstanding_amount, erp_docstatus, erp_modified) values
+  (pg_temp.i('0921'), pg_temp.i('000b'), 'Payment Entry', 'PE-1', 'IDR', 25, null, 1, '1'), (pg_temp.i('0922'), pg_temp.i('000b'), 'Payment Entry', 'PE-2', 'IDR', 7, null, 2, '1'),
+  (pg_temp.i('0923'), pg_temp.i('000b'), 'Payment Entry', 'PE-3', 'IDR', 9, null, 1, '1'),  (pg_temp.i('0924'), pg_temp.i('000b'), 'Purchase Invoice', 'PINV-1', 'IDR', 50, 30, 1, '1');
+update erp_purchase_documents set pmo_owned = true where id = pg_temp.i('0923');
+insert into procurement_erp_links (org_id, procurement_id, erp_purchase_document_id) select pg_temp.i('000b'), pg_temp.i('0c20'), pg_temp.i(k) from unnest(array['0921', '0922', '0923']) k;
+create function pg_temp.opens(o text, p text) returns text language sql as $$
+  select string_agg(right(x.invoice_id::text, 4) || '=' || trim_scale(x.open_amount), ' ' order by x.invoice_id) from payment_list_open_amounts(pg_temp.i(o), array[pg_temp.i(p)]) x $$;
+select is(pg_temp.opens('000b', '0c20'), '0e21=35 0e22=200', 'a linked payment of the accounting system is taken off the oldest bill first; a cancelled one and a copy of a PMO payment are not');
+select is(pg_temp.owed(), 'total 335, list 335, supplier 235, rows PL-0c0b PL-0c20', 'a linked payment of the accounting system is taken off what is owed');
+insert into procurement_erp_links (org_id, procurement_id, erp_purchase_document_id) values (pg_temp.i('000b'), pg_temp.i('0c20'), pg_temp.i('0924'));
+select is(pg_temp.owed(), 'total 385, list 385, supplier 285, rows PL-0c0b PL-0c20', 'a linked bill of the accounting system is owed beside the bills of PMO');
+update procurement_invoices set voided_at = now(), erp_cancelled_at = now(), void_reason = 'x', voided_by = pg_temp.i('00b1') where procurement_id = pg_temp.i('0c20');
+select is(pg_temp.owed(), 'total 130, list 130, supplier 30, rows PL-0c0b PL-0c20', 'a purchase with only a linked bill owes the outstanding amount of that bill');
+update procurement_invoices set voided_at = null, erp_cancelled_at = null, void_reason = null, voided_by = null where procurement_id = pg_temp.i('0c20');
+update procurements set status = 'Cancelled' where id = pg_temp.i('0c20');
+select is(pg_temp.owed(), 'total 100, list 100, supplier -, rows PL-0c0b', 'a cancelled purchase owes nothing');
+update procurements set status = 'Paid' where id = pg_temp.i('0c20');
+delete from procurement_erp_links where procurement_id = pg_temp.i('0c20');
+insert into payments (org_id, procurement_id, invoice_id, status, date, amount, currency) values (pg_temp.i('000b'), pg_temp.i('0c20'), pg_temp.i('0e22'), 'Paid', '2026-02-11', 200, 'IDR'), (pg_temp.i('000b'), pg_temp.i('0c20'), pg_temp.i('0e21'), 'Paid', '2026-02-11', 60, 'IDR');
+select is(pg_temp.owed(), 'total 100, list 100, supplier -, rows PL-0c0b', 'a purchase whose bills are paid in full owes nothing');
+set local session_replication_role = origin;
+select is((select string_agg(coalesce(b ->> 'tax_amount', '-') || ' ' || (b ->> 'withheld_amount') || ' ' || (b ->> 'deduction_amount'), ', ')
+             from jsonb_array_elements(pg_temp.run('00a4', 'select purchase_list_page(null, null, ''{"q": "in dollars"}'')')::jsonb -> 'rows') r, jsonb_array_elements(r -> 'procurement_invoices') b),
+  '5.50 1.00 0.00', 'a row of the purchase list carries the tax, the withheld tax and the back-charge of each bill');
+select is(pg_temp.run('00a5', 'select count(*)::text from supplier_payables()'), pg_temp.run('00a5', $q$ select count(*)::text from procurements where status = 'Vendor Invoiced' $q$), 'a requester reads no more than the waiting purchases that they already see');
+select ok(not has_function_privilege('anon', f, 'execute') and has_function_privilege('authenticated', f, 'execute') and not (select prosecdef from pg_proc where oid = f::regprocedure), 'the rows and prices of the caller decide the answer: ' || f)
+  from unnest(array['public.supplier_open_balances(uuid)', 'public.supplier_payables()', 'public.payment_list_open_amounts(uuid,uuid[])', 'public.get_supplier_payables_totals(date)', 'public.vendor_supply_risk_suggestion(uuid)']) f;
+select is((select reloptions from pg_class where oid = 'public.procurement_invoices_masked'::regclass), array['security_invoker=true'], 'the price view of bills reads with the rights of the caller');
+update organizations set hide_prices_from_requesters = true where id = pg_temp.i('000a');
+select is(pg_temp.run('00a4', format('select deduction_amount::text from procurement_invoices_masked where id = %L', pg_temp.i('0e09'))), '20.00', 'the back-charge of a bill is readable where prices are');
 
 select * from finish();
 rollback;

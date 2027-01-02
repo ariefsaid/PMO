@@ -172,7 +172,7 @@ const FinanceHub: React.FC<{ noAccounting?: boolean; deferredAccounting?: React.
         value={toPay.primaryValue} exactValue={toPay.primaryExact} facts={toPay.footerFacts}
         unavailableReason={toPay.unknown ? t('financeHub:hub.payablesUnknown', 'supplier balances are unknown') : undefined}
         hiddenLink={{ to: '/finance/payables', label: t('financeHub:hub.seePayables', 'See payables') }}
-        help={t('financeHub:hub.payablesHint', 'Unpaid supplier invoice balances (invoice amount less payments made), grouped by currency. Unknown balances are counted, not added.')}
+        help={t('financeHub:hub.payablesHint', 'Unpaid supplier invoice balances (invoice amount with tax, less withheld tax, back-charges and payments), grouped by currency. Unknown balances are counted, not added.')}
         loading={payablesRegionPending} error={payablesRegionError} retrying={payablesHold.retrying} onRetry={finance.retry}
       />}
       {hasRevenue && <KPITile keepWhenUnknown

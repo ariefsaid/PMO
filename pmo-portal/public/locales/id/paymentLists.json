@@ -12,7 +12,6 @@
   "noProject": "Tanpa proyek",
   "noChannel": "Tanpa kanal",
   "held": "Ditahan",
-  "heldSub": "Ditahan pencocokan",
   "blocked": "Diblokir",
   "blockedBy": "{{bill}} pembelian ini ditahan",
   "blockedByOther": "Tagihan lain pembelian ini ditahan",
@@ -212,6 +211,7 @@
     "foot": "Hanya tagihan yang belum dilunasi ikut masuk daftar."
   },
   "payables": {
-    "held": "Satu tagihan ditahan. Tagihan lain pembelian ini diblokir"
+    "held": "Tunda: {{bill}}. Tagihan lain pembelian ini diblokir",
+    "heldOnly": "Tunda oleh pencocokan: {{bill}}"
   }
 }

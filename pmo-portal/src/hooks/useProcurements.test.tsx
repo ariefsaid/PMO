@@ -119,20 +119,20 @@ describe('useProcurements requested-only (approvals queue)', () => {
     await client.invalidateQueries({ queryKey: ['procurements', 'org-1'] });
     await waitFor(() => expect(listProcurements).toHaveBeenCalledWith({ signal: expect.any(AbortSignal), status: 'Requested' }));
   });
-  it('Payables reads the lean rows of vendor-invoiced purchases only, in its own entry inside the list prefix', async () => {
+  it('Payables reads only the lean rows of the purchases that still owe, in its own entry inside the list prefix', async () => {
     vi.mocked(listProcurements).mockClear();
     const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
     const wrapper = ({ children }: { children: React.ReactNode }) => (
       <QueryClientProvider client={client}>{children}</QueryClientProvider>
     );
-    const { result } = renderHook(() => useProcurements({ lean: true, status: 'Vendor Invoiced' }), { wrapper });
+    const { result } = renderHook(() => useProcurements({ lean: true, payable: true }), { wrapper });
     await waitFor(() => expect(result.current.isSuccess).toBe(true));
-    expect(listProcurements).toHaveBeenCalledExactlyOnceWith({ signal: expect.any(AbortSignal), lean: true, status: 'Vendor Invoiced' });
-    expect(client.getQueryData(['procurements', 'org-1', 'lean-list', 'Vendor Invoiced'])).toBe(result.current.data);
+    expect(listProcurements).toHaveBeenCalledExactlyOnceWith({ signal: expect.any(AbortSignal), lean: true, payable: true });
+    expect(client.getQueryData(['procurements', 'org-1', 'lean-list', 'payable'])).toBe(result.current.data);
     expect(client.getQueryData(['procurements', 'org-1', 'lean-list'])).toBeUndefined();
     vi.mocked(listProcurements).mockClear();
     await client.invalidateQueries({ queryKey: ['procurements', 'org-1'] });
-    await waitFor(() => expect(listProcurements).toHaveBeenCalledWith({ signal: expect.any(AbortSignal), lean: true, status: 'Vendor Invoiced' }));
+    await waitFor(() => expect(listProcurements).toHaveBeenCalledWith({ signal: expect.any(AbortSignal), lean: true, payable: true }));
   });
 });
 

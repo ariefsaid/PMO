@@ -65,7 +65,7 @@ revoke all on function public.payment_request_live_bill_net(uuid) from public, a
 
 -- Every live bill of the purchases with what the supplier receives for it (gross less withheld tax and back-charges) and what is still open, in one
 -- read. Back-charges are in it because guard_payment_net_of_deduction (1186) never lets that part be paid. A Paid payment without a bill applies to
--- the oldest bills first. A bill without an amount has nothing open. Currencies are never mixed, as in create_payment.
+-- the oldest bills first. So does a payment document of the accounting system that is linked to the purchase and is not a copy of a PMO payment. A bill without an amount has nothing open. Currencies are never mixed, as in create_payment.
 create function public.payment_list_open_amounts(p_org uuid, p_purchases uuid[])
  returns table (invoice_id uuid, procurement_id uuid, open_amount numeric, net_amount numeric)
   language sql stable set search_path = public, pg_temp as $$
@@ -78,10 +78,18 @@ create function public.payment_list_open_amounts(p_org uuid, p_purchases uuid[])
      where i.procurement_id = any (p_purchases) and i.org_id = p_org
        and i.voided_at is null and coalesce(i.erp_docstatus, 1) <> 2 and i.erp_cancelled_at is null),                                 -- mut:pl_open_live
   paid as materialized (
-    select y.procurement_id, y.invoice_id, y.currency, sum(y.amount) as amount
-      from public.payments y
-     where y.procurement_id = any (p_purchases) and y.org_id = p_org and y.status = 'Paid'                                            -- mut:pl_open_paid_only
-       and coalesce(y.erp_docstatus, 1) <> 2 and y.erp_cancelled_at is null
+    select y.procurement_id, y.invoice_id, y.currency, sum(y.amount) as amount from (
+      select y.procurement_id, y.invoice_id, y.currency, y.amount
+        from public.payments y
+       where y.procurement_id = any (p_purchases) and y.org_id = p_org and y.status = 'Paid'                                          -- mut:pl_open_paid_only
+         and coalesce(y.erp_docstatus, 1) <> 2 and y.erp_cancelled_at is null
+      union all
+      select l.procurement_id, null, coalesce(d.currency, p.currency), d.grand_total
+        from public.procurement_erp_links l
+        join public.erp_purchase_documents d on d.id = l.erp_purchase_document_id
+        join public.procurements p on p.id = l.procurement_id
+       where l.procurement_id = any (p_purchases) and l.org_id = p_org
+         and d.erp_doctype = 'Payment Entry' and d.erp_docstatus = 1 and not d.pmo_owned) y                                           -- mut:pl_open_linked
      group by y.procurement_id, y.invoice_id, y.currency),
   own as (
     select b.*, greatest(b.net - coalesce(p.amount, 0), 0) as rest
@@ -94,6 +102,8 @@ create function public.payment_list_open_amounts(p_org uuid, p_purchases uuid[])
     from queue q left join paid u on u.invoice_id is null and u.procurement_id = q.procurement_id and u.currency = q.currency
 $$;
 revoke all on function public.payment_list_open_amounts(uuid, uuid[]) from public, anon, authenticated, service_role;
+-- A signed-in person may run it: it has the rights of the caller, so it adds up only the bills and payments that this person reads.
+grant execute on function public.payment_list_open_amounts(uuid, uuid[]) to authenticated;
 
 -- Whether the record of the supplier has a tax number: the one that the company page keeps, or the one that a connected system sent.
 create function public.payment_request_supplier_has_tax_number(p_company_id uuid) returns boolean

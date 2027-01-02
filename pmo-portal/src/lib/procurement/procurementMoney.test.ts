@@ -137,6 +137,24 @@ describe('supplierUnpaid (SEC-RS-2: the one owed-to-suppliers figure)', () => {
       .toEqual({ amount: null, unknown: true });
   });
 
+  it('adds up what is open on each live bill, and a payment of a bill never pays for another bill', () => {
+    const bills = [{ id: 'a', amount: 100 }, { id: 'b', amount: 200 }];
+    expect(supplierUnpaid({ procurement_invoices: bills, payments: [{ amount: 40, status: 'Paid' }] })).toEqual({ amount: 260, unknown: false });
+    expect(supplierUnpaid({ procurement_invoices: bills, payments: [{ amount: 120, status: 'Paid', invoice_id: 'a' }] })).toEqual({ amount: 200, unknown: false });
+  });
+
+  it('counts what the supplier still receives: with exclusive tax, less withheld tax and back-charges', () => {
+    expect(supplierUnpaid({ procurement_invoices: [{ amount: 1000, tax_treatment: 'exclusive', tax_amount: 110, withheld_amount: 20, deduction_amount: 50 }], payments: [] }))
+      .toEqual({ amount: 1040, unknown: false });
+  });
+
+  it('leaves out a bill and a payment that the accounting system cancelled', () => {
+    expect(supplierUnpaid({
+      procurement_invoices: [{ amount: 100 }, { amount: 70, erp_docstatus: 2 }],
+      payments: [{ amount: 30, status: 'Paid', erp_cancelled_at: '2026-11-01T00:00:00Z' }],
+    })).toEqual({ amount: 100, unknown: false });
+  });
+
   it('is zero when the invoice is fully paid', () => {
     expect(supplierUnpaid({ procurement_invoices: [{ amount: 500 }], payments: [{ amount: 500, status: 'Paid' }] })).toEqual({ amount: 0, unknown: false });
   });
@@ -188,9 +206,9 @@ describe('unpaidWithTax (#3864) — what is still owed, the tax of an exclusive 
   it('is absent when nothing is billed yet', () => {
     expect(unpaidWithTax({ procurement_invoices: [], payments: [] })).toBeNull();
   });
-  it('leaves the shared unpaid figure of the payables list and the finance hub unchanged', () => {
+  it('is the amount that the payables list and the finance hub show', () => {
     const input = { procurement_invoices: [exclusive], payments: [{ amount: 1_000_000, status: 'Paid' }] };
-    expect(supplierUnpaid(input)).toEqual({ amount: 1_100_000, unknown: false });
+    expect(supplierUnpaid(input)).toEqual({ amount: unpaidWithTax(input)?.amount, unknown: false });
     expect(procurementMoney(input).unpaid).toEqual({ amount: 1_100_000, unknown: false });
   });
 });

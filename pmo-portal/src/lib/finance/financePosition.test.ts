@@ -198,14 +198,29 @@ describe('buildFinancePosition', () => {
     expect(position.receivablesNoDueDateCounts).toEqual({ IDR: 1 });
   });
 
-  it('shares the dashboard Vendor Invoiced predicate and bins payable ages at 30/31, 60/61 and 90/91 days', () => {
-    const rows = [30, 31, 60, 61, 90, 91].map((age, index) => procurement(`p${index}`, age));
-    const notReady = procurement('not-ready', 1, { status: 'Ordered' });
-    const position = calculate([], [...rows, notReady]);
+  it('a purchase waits for payment while it is Vendor Invoiced or while a bill of it is open, also with the status Paid', () => {
+    const bill = (amount: number) => ({ procurement_invoices: [{ amount: 100 }, { amount: 200 }], payments: [{ amount, status: 'Paid' }] });
+    expect(isProcurementReadyToPay(procurement('invoiced', 1, { procurement_invoices: [] }))).toBe(true);
+    expect(isProcurementReadyToPay(procurement('open', 1, { status: 'Paid', ...bill(40) }))).toBe(true);
+    expect(isProcurementReadyToPay(procurement('closed', 1, { status: 'Paid', ...bill(300) }))).toBe(false);
+    expect(isProcurementReadyToPay(procurement('cancelled', 1, { status: 'Cancelled', ...bill(40) }))).toBe(false);
+    expect(isProcurementReadyToPay(procurement('no-bill', 1, { status: 'Ordered', procurement_invoices: [] }))).toBe(false);
+  });
 
-    expect(isProcurementReadyToPay(rows[0])).toBe(true);
-    expect(isProcurementReadyToPay(notReady)).toBe(false);
-    expect(position.payables.map((row) => row.procurement.id)).not.toContain('not-ready');
+  it('a purchase with bills of 100 and 200 owes 300, and 260 after a payment of 40, on Payables and in the purchase list', () => {
+    const before = procurement('part', 5, { procurement_invoices: [{ id: 'a', amount: 100 }, { id: 'b', amount: 200 }] });
+    const after = { ...before, status: 'Paid', payments: [{ amount: 40, status: 'Paid' }] } as typeof before;
+    for (const [row, owed] of [[before, 300], [after, 260]] as const) {
+      expect(calculate([], [row]).payablesTotals).toEqual({ IDR: owed * 100 });
+      expect(totalsByCurrency([row], 'Finance', 'pay')[0].amount).toBe(owed);
+    }
+  });
+
+  it('shows every purchase of the payables read and bins payable ages at 30/31, 60/61 and 90/91 days', () => {
+    const rows = [30, 31, 60, 61, 90, 91].map((age, index) => procurement(`p${index}`, age));
+    const position = calculate([], rows);
+
+    expect(position.payables).toHaveLength(6);
     expect(position.payablesAgeing.IDR).toEqual({ d0_30: 10_000, d31_60: 20_000, d61_90: 20_000, over90: 10_000 });
   });
 

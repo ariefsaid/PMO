@@ -30,12 +30,11 @@ import { calendarAgeDays, supplierInvoiceDate, type CurrencyTotals } from '@/src
 import { PHONE_TABLE_HOLD } from './phoneTableHold';
 export { PHONE_TABLE_HOLD };
 
-export function ReadyToPayCard({ rows, pending, error, retry, unpaidOf, today }: { rows: ProcurementWithRefs[]; pending: boolean; error: boolean; retry: () => void; unpaidOf: (row: ProcurementWithRefs) => number | CurrencyTotals | null; today: string | null }) {
+export function ReadyToPayCard({ rows: ready, pending, error, retry, unpaidOf, today }: { rows: ProcurementWithRefs[]; pending: boolean; error: boolean; retry: () => void; unpaidOf: (row: ProcurementWithRefs) => number | CurrencyTotals | null; today: string | null }) {
   const { t } = useTranslation('dashboard');
   // Invoice age is the Payables page's: days since the supplier's invoice date, on the organisation's day (unknown stays blank).
   const invoiceAgeDays = (row: ProcurementWithRefs) => calendarAgeDays(supplierInvoiceDate(row), today);
   const navigate = useNavigate();
-  const ready = rows.filter((row) => row.status === 'Vendor Invoiced');
   const columns: Column<ProcurementWithRefs>[] = [
     { key: 'procurement', header: t('dashboard:hub.company.procurement', 'Procurement'), rowHeader: true, cell: (row) => <span className="font-medium">{row.title}</span>, exportValue: (row) => row.title },
     { key: 'supplier', header: t('dashboard:hub.company.supplier', 'Supplier'), cell: (row) => row.vendor?.name ?? null, exportValue: (row) => row.vendor?.name ?? '' },
