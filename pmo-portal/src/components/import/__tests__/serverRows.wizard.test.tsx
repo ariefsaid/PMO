@@ -104,10 +104,10 @@ describe('ImportWizard with serverRows', () => {
     const confirm = screen.getByRole('button', { name: 'Save' });
     expect(confirm).toBeDisabled();
     expect(confirm).toHaveAccessibleDescription('Checking the rows…');
-    expect(document.querySelector('[data-skeleton-shape]')).toBeInTheDocument();
+    expect(document.querySelector('[data-slot="skeleton"]')).toBeInTheDocument();
     finish();
     await waitFor(() => expect(screen.getByRole('button', { name: 'Save 3 items' })).toBeEnabled());
-    expect(document.querySelector('[data-skeleton-shape]')).toBeNull();
+    expect(document.querySelector('[data-slot="skeleton"]')).toBeNull();
   });
 
   it('a failed check offers Try again and saves nothing', async () => {
