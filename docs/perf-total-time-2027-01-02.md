@@ -53,3 +53,7 @@ Total: 76.1 s of database time for 3134 calls in two minutes, of which 1.0 s is 
 | `get_stock_on_hand_page` | storekeeper | 12.0 | 0.1 | 29.1 | 0.35 | 0.5% |
 | `payment_requests_list` | finance officer | 1.6 | 0.1 | 210.3 | 0.34 | 0.4% |
 | `notifications (list)` | field user | 528.0 | 0.2 | 0.4 | 0.31 | 0.4% |
+
+## Finance report read
+
+The read of the Finance report sums is measured but not changed in this batch.
