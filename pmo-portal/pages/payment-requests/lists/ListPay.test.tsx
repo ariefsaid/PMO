@@ -8,7 +8,7 @@ import { detail, line, mutationSpies, refusal, shownAlert } from './paymentLists
 
 const calls = vi.hoisted(() => ({ m: {} as never as ReturnType<typeof import('./paymentLists.testkit').mutationSpies>, fast: [] as object[] }));
 vi.mock('@/src/hooks/useProcurementRecords', () => ({
-  usePaymentListMutations: () => calls.m, useFastTrackBills: () => ({ data: calls.fast }), paymentListKeys: { all: () => ['payment-lists'] },
+  usePaymentListMutations: () => calls.m, useFastTrackBills: () => ({ data: calls.fast }), paymentListKeys: { all: () => ['payment-lists'], detail: () => ['payment-lists', 'detail'] },
 }));
 vi.mock('@/src/hooks/useOrgToday', () => ({ useOrgToday: () => '2026-11-12' }));
 vi.mock('@/src/auth/useAuth', () => ({ useAuth: () => ({ currentUser: { id: 'maya', org_id: 'org-1' } }) }));
@@ -44,7 +44,7 @@ describe('paying a payment list', () => {
     await open('Bill 2');
     await userEvent.type(screen.getByRole('textbox', { name: /Bank reference/ }), 'TRF-1');
     await userEvent.click(screen.getByRole('button', { name: 'Save payment' }));
-    expect(calls.m.recordPayment.mutateAsync).toHaveBeenCalledWith({ lineId: 'l2', date: '2026-11-12', reference: 'TRF-1', amount: 2000 });
+    expect(calls.m.recordPayment.mutateAsync).toHaveBeenCalledWith({ lineId: 'l2', date: '2026-11-12', reference: 'TRF-1', amount: 2000, openAmount: 2000 });
   });
 
   it('gives the next Record payment the focus after a save', async () => {
@@ -92,7 +92,7 @@ describe('paying a payment list', () => {
     show(ready([line(1, { ...pay, pay_refusal: 'PR_PAYER_APPROVER' })]));
     const row = within(screen.getByTestId('list-line-l1'));
     expect(row.getByText('You approved this request. Another Finance user records it.')).toBeInTheDocument();
-    expect(row.queryByRole('button')).not.toBeInTheDocument();
+    expect(row.getAllByRole('button').map((button) => button.getAttribute('aria-label'))).toEqual(['Actions for Bill 1']);
   });
 
   it('shows the paid and the remaining amount of a part payment', () => {
@@ -117,6 +117,52 @@ describe('paying a payment list', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Save payment' }));
     expect(await shownAlert()).toHaveTextContent('Bill KA/1187 of this purchase is held by the three-way match.');
     expect(screen.getByRole('link', { name: 'Review the match' })).toHaveAttribute('href', '/procurement/p/files');
+  });
+
+  it('reads a changed line again and keeps the form with the new amount', async () => {
+    calls.m.recordPayment.mutateAsync.mockRejectedValueOnce(refusal('PR_LIST_CHANGED', { open_amount: '400' }));
+    const reread = vi.spyOn(QueryClient.prototype, 'refetchQueries');
+    const view = show();
+    await open('Bill 1');
+    await userEvent.type(screen.getByRole('textbox', { name: /Bank reference/ }), 'TRF-1');
+    await userEvent.click(screen.getByRole('button', { name: 'Save payment' }));
+    expect(await shownAlert()).toHaveTextContent('The open amount of this line changed, so nothing was paid.');
+    expect(reread).toHaveBeenCalledWith(expect.objectContaining({ queryKey: ['payment-lists'] }));
+    reread.mockRestore();
+    view.rerender(tree(ready([line(1, { ...pay, open_amount: 400, paid_amount: 600 }), line(2, pay)])));
+    await userEvent.type(screen.getByRole('textbox', { name: /Bank reference/ }), 'TRF-1');
+    await userEvent.click(screen.getByRole('button', { name: 'Save payment' }));
+    expect(calls.m.recordPayment.mutateAsync).toHaveBeenLastCalledWith(expect.objectContaining({ lineId: 'l1', amount: 400, openAmount: 400 }));
+  });
+
+  it('says that nothing is left to pay on a line that ended, and offers nothing', () => {
+    show(ready([line(1, { ...pay, active: false, open_amount: 0 }), line(2, pay)]));
+    const row = within(screen.getByTestId('list-line-l1'));
+    expect(row.getByText('Nothing is left to pay on this list')).toBeInTheDocument();
+    expect(row.queryByRole('button')).not.toBeInTheDocument();
+  });
+
+  it('takes an unpaid line off the list with a comment', async () => {
+    show();
+    await userEvent.click(screen.getByRole('button', { name: 'Actions for Bill 1' }));
+    await userEvent.click(await screen.findByRole('menuitem', { name: 'Take off the list' }));
+    const dialog = within(await screen.findByRole('dialog', { name: 'Bill 1' }));
+    await userEvent.click(dialog.getByRole('button', { name: 'Take off the list' }));
+    expect(dialog.getByText('Write why it leaves the list')).toBeInTheDocument();
+    expect(calls.m.remove.mutateAsync).not.toHaveBeenCalled();
+    await userEvent.type(dialog.getByRole('textbox', { name: /Why does it leave the list/ }), ' Withdrawn ');
+    await userEvent.click(dialog.getByRole('button', { name: 'Take off the list' }));
+    expect(calls.m.remove.mutateAsync).toHaveBeenCalledWith({ lineId: 'l1', comment: 'Withdrawn' });
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+  });
+
+  it('keeps a line with a payment, and offers the action to Finance only', () => {
+    const d = ready([line(1, { ...pay, open_amount: 400, paid_amount: 600 }), line(2, pay)]);
+    const view = show(d);
+    expect(screen.queryByRole('button', { name: 'Actions for Bill 1' })).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Actions for Bill 2' })).toBeInTheDocument();
+    view.rerender(tree({ ...d, may: { ...d.may, remove_line: false } }));
+    expect(screen.queryByRole('button', { name: /^Actions for/ })).not.toBeInTheDocument();
   });
 
   it('only shows the lines to a person who may not pay', () => {

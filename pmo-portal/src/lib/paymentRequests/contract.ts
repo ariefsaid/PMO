@@ -40,7 +40,7 @@ export const READER_REASONS = ['requester', 'holder', 'decider', 'project_manage
 export type PaymentRequestReaderReason = (typeof READER_REASONS)[number];
 export const WITHHELD_TAX_TYPES = ['pph23', 'pph4_2'] as const;
 export type WithheldTaxType = (typeof WITHHELD_TAX_TYPES)[number];
-export const LIST_STATUSES = ['draft', 'sent', 'decided', 'ready', 'done', 'recalled', 'cancelled'] as const;
+export const LIST_STATUSES = ['draft', 'sent', 'ready', 'done', 'recalled'] as const;
 export type PaymentListStatus = (typeof LIST_STATUSES)[number];
 export const LIST_SOURCE_KINDS = ['bill', 'claim'] as const;
 export type PaymentListSourceKind = (typeof LIST_SOURCE_KINDS)[number];
@@ -59,7 +59,7 @@ export const REQUEST_EVENT_KINDS = [
 ] as const;
 export type PaymentRequestEventKind = (typeof REQUEST_EVENT_KINDS)[number];
 /** `payment_list_events.kind`. */
-export const LIST_EVENT_KINDS = ['created', 'line_added', 'line_removed', 'line_moved', 'date_set', 'sent', 'recalled', 'line_decided', 'decided', 'line_paid', 'done', 'cancelled'] as const;
+export const LIST_EVENT_KINDS = ['created', 'line_added', 'line_removed', 'line_moved', 'date_set', 'sent', 'recalled', 'line_decided', 'decided', 'line_paid', 'done'] as const;
 export type PaymentListEventKind = (typeof LIST_EVENT_KINDS)[number];
 
 /** Every refusal code of the epic. The text of each is `refusals:<CODE>` in English and Indonesian. */
@@ -70,7 +70,7 @@ export const REFUSAL_CODES = [
   'PR_NO_APPROVER', 'PR_ERP_ONE_BILL', 'PR_FILE_PATH', 'PR_FILE_SIZE', 'PR_SELF', 'PR_NOT_HOLDER', 'PR_SECOND_PERSON', 'PR_MATCH_OFF',
   'PR_MATCH_LINE', 'PR_CANNOT_HOLD', 'PR_REQUESTER_ACTIVE', 'PR_ORDER_MISMATCH', 'PR_ORDER_NOT_APPROVED', 'PR_TAX_TYPE', 'PR_TAX_NOT_CHOSEN',
   'PR_PAYER_REQUESTER', 'PR_PAYER_APPROVER', 'PR_BILL_PENDING', 'PR_BILL_MISMATCH', 'PR_LIST_STATE', 'PR_LIST_EMPTY', 'PR_LIST_DECIDER',
-  'PR_LIST_NOT_DECIDED', 'PR_LIST_NOT_PAY', 'PR_BILL_OVER_OPEN',
+  'PR_LIST_NOT_DECIDED', 'PR_LIST_NOT_PAY', 'PR_LIST_CHANGED', 'PR_BILL_OVER_OPEN',
 ] as const;
 export type PaymentRequestRefusalCode = (typeof REFUSAL_CODES)[number];
 /** The gate that `PR_GATE: <gate>` names. The text of each is `paymentRequests:gate.<gate>`. */
@@ -272,7 +272,8 @@ export interface AddItemsAnswer { added: number; skipped: { source_kind: Payment
 export interface ListStatusAnswer { list_id: string; status: PaymentListStatus }
 export interface DecideLineAnswer { line_id: string; list_id: string; status: PaymentListStatus; undecided: number }
 export interface MarkRestPayAnswer extends ListStatusAnswer { marked: number }
-export interface RecordListPaymentInput { lineId: string; date: string; reference: string; amount: number }
+/** `openAmount` is the open amount of the line that the person saw. When it changed since, the payment is refused with `PR_LIST_CHANGED`. */
+export interface RecordListPaymentInput { lineId: string; date: string; reference: string; amount: number; openAmount: number }
 /** `payment_id` is null for a claim. */
 export interface RecordListPaymentAnswer { payment_id: string | null; line_open_amount: number; list_status: PaymentListStatus }
 /** `held`: this bill does not agree with its order. `sibling_held`: another bill of the same purchase is held. Both may be added, not paid. */
@@ -310,14 +311,14 @@ export interface PaymentListDetail {
   lines: PaymentListLine[]; totals: PaymentListTotals; events: (PaymentListEventRow & { actor_name: string | null })[];
   /** The people who may decide this list: an Executive or Admin who did not send it and requested none of its payments. */
   decider_choices: PersonName[]; paused: boolean;
-  may: { edit: boolean; send: boolean; recall: boolean; decide: boolean; pay: boolean };
+  may: { edit: boolean; send: boolean; recall: boolean; decide: boolean; pay: boolean; /** Finance, on a draft and on a decided list. */ remove_line: boolean };
 }
 
 // ── references, export and counts ───────────────────────────────────────────────────────────────────────────
 
 /** `n` is the row number in the file. A missing entity means `request`. */
 export type AccountingReferenceImportRow = { n: number; request_number: string | null; accounting_reference: string | null; entity?: string | null };
-export const REFERENCE_IMPORT_REASONS = ['number_unknown', 'reference_blank', 'reference_too_long', 'entity_unknown'] as const;
+export const REFERENCE_IMPORT_REASONS = ['number_unknown', 'reference_blank', 'reference_too_long', 'entity_unknown', 'repeated_in_file'] as const;
 export type AccountingReferenceImportReason = (typeof REFERENCE_IMPORT_REASONS)[number];
 export interface AccountingReferenceImportOutcome { n: number; case: 'new' | 'changed' | 'unchanged' | 'refused'; reason: AccountingReferenceImportReason | null }
 export interface PaymentExportRow {
@@ -398,7 +399,8 @@ export interface PaymentListRepository {
   create(title: string, plannedDate?: string | null): Promise<string>;
   addFromPurchases(listId: string, purchaseIds: readonly string[]): Promise<AddFromPurchasesAnswer>;
   addItems(listId: string, items: readonly PaymentListItemInput[]): Promise<AddItemsAnswer>;
-  remove(lineId: string): Promise<void>;
+  /** A decided list asks for a comment. */
+  remove(lineId: string, comment?: string | null): Promise<void>;
   /** The first line has position 1. */
   move(lineId: string, position: number): Promise<void>;
   setDate(lineId: string, plannedDate: string | null): Promise<void>;

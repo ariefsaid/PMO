@@ -103,11 +103,9 @@
   "listStatus": {
     "draft": "Draf",
     "sent": "Menunggu keputusan",
-    "decided": "Diputuskan",
     "ready": "Siap dibayar",
     "done": "Selesai",
-    "recalled": "Ditarik kembali",
-    "cancelled": "Dibatalkan"
+    "recalled": "Ditarik kembali"
   },
   "listEvent": {
     "created": "Dibuat",
@@ -120,8 +118,7 @@
     "line_decided": "Baris diputuskan",
     "decided": "Semua baris diputuskan",
     "line_paid": "Pembayaran dicatat",
-    "done": "Selesai",
-    "cancelled": "Dibatalkan"
+    "done": "Selesai"
   },
   "decision": {
     "pay": "Bayar",
