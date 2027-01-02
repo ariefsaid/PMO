@@ -29,11 +29,11 @@ const ORG = '00000000-0000-0000-0000-000000000001';
 export const ROLES = {
   field_user: { share: 0.44, think: 20000, screens: { 'field-home': 1 } },
   foreman: { share: 0.30, think: 20000, screens: { 'foreman-home': 1 } },
-  site_supervisor: { share: 0.09, think: 20000, screens: { 'site-home': 2, 'site-reports': 2, 'site-work-order': 2, 'site-requests': 2, 'site-request-new': 1, 'site-tasks': 1, 'site-crews': 1, 'site-daily-sales': 1 } },
+  site_supervisor: { share: 0.09, think: 20000, screens: { 'site-home': 2, 'site-reports': 2, 'site-work-order': 2, 'site-requests': 2, 'site-request-new': 1, 'site-tasks': 1, 'site-crews': 1, 'site-daily-sales': 1, 'site-payment-requests': 1, 'site-payment-request': 1 } },
   storekeeper: { share: 0.04, think: 15000, screens: { 'store-stock': 3, 'store-ledger': 2, 'store-requests': 2, 'store-home': 1 } },
-  project_manager: { share: 0.06, think: 15000, screens: { 'pm-home': 3, 'pm-work-orders': 2, 'pm-work-order': 2, 'pm-approvals': 2, 'pm-project': 1, 'pm-tasks': 1, 'pm-daily-sales': 1, 'pm-purchase': 1 } },
-  finance_officer: { share: 0.04, think: 15000, screens: { 'fin-home': 2, 'fin-billing-board': 2, 'fin-procurement': 2, 'fin-receivables': 1, 'fin-payables': 1, 'fin-approvals': 1, 'fin-payment-lists': 1, 'fin-payment-list': 2, 'fin-purchase': 1 } },
-  executive: { share: 0.02, think: 15000, screens: { 'exec-home': 3, 'exec-reports': 1, 'exec-work-orders': 1, 'exec-daily-sales': 1, 'exec-payment-lists': 1, 'exec-payment-list': 1, 'exec-payables': 1 } },
+  project_manager: { share: 0.06, think: 15000, screens: { 'pm-home': 3, 'pm-work-orders': 2, 'pm-work-order': 2, 'pm-approvals': 2, 'pm-project': 1, 'pm-tasks': 1, 'pm-daily-sales': 1, 'pm-purchase': 1, 'pm-payment-requests': 1, 'pm-payment-request': 1 } },
+  finance_officer: { share: 0.04, think: 15000, screens: { 'fin-home': 2, 'fin-billing-board': 2, 'fin-procurement': 2, 'fin-receivables': 1, 'fin-payables': 1, 'fin-approvals': 1, 'fin-payment-lists': 1, 'fin-payment-list': 2, 'fin-purchase': 1, 'fin-payment-requests': 1, 'fin-payment-request': 2 } },
+  executive: { share: 0.02, think: 15000, screens: { 'exec-home': 3, 'exec-reports': 1, 'exec-work-orders': 1, 'exec-daily-sales': 1, 'exec-payment-lists': 1, 'exec-payment-list': 1, 'exec-payables': 1, 'exec-payment-requests': 1, 'exec-payment-request': 1 } },
   administrator: { share: 0.01, think: 15000, screens: { 'admin-home': 1, 'admin-administration': 1 } },
 };
 

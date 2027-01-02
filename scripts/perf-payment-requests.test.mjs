@@ -9,7 +9,8 @@ import { seedId } from './perf/load-run.mjs';
 const read = (name) => fs.readFileSync(new URL(name, import.meta.url), 'utf8');
 const json = (name) => JSON.parse(read(name));
 const seed = () => read('./perf/payment-requests-seed.sql').replace(/^\s*--.*$/gmu, '');
-const NEW_SCREENS = ['fin-payment-lists', 'fin-payment-list', 'fin-purchase', 'exec-payment-lists', 'exec-payment-list', 'exec-payables', 'pm-purchase'];
+const REQUEST_ROLES = ['site', 'pm', 'fin', 'exec'];
+const NEW_SCREENS = [...REQUEST_ROLES.flatMap((r) => [`${r}-payment-requests`, `${r}-payment-request`]), 'fin-payment-lists', 'fin-payment-list', 'fin-purchase', 'exec-payment-lists', 'exec-payment-list', 'exec-payables', 'pm-purchase'];
 
 test('the seed checks its own counts before it commits', () => {
   const sql = seed();
@@ -36,6 +37,10 @@ test('the mix opens the payment screens and keeps the share of every role', () =
 test('each payment screen of the fixture asks for the record of the account that plays it', () => {
   const fixture = json('./perf/load-mix-routes.json');
   const calls = (key) => fixture[key].calls.map((c) => `${c.path} ${c.body ?? ''}`).join('\n');
+  for (const r of REQUEST_ROLES) {
+    assert.match(calls(`${r}-payment-requests`), /rpc\/payment_requests_list/u, r);
+    assert.match(calls(`${r}-payment-request`), /rpc\/payment_request_detail .*\{paymentRequestId\}/u, r);
+  }
   for (const key of ['fin-payment-list', 'exec-payment-list']) assert.match(calls(key), /rpc\/payment_list_detail .*\{paymentListId\}/u, key);
   for (const key of ['fin-payment-lists', 'exec-payment-lists']) assert.match(calls(key), /rpc\/payment_list_index/u, key);
   for (const key of ['fin-payables', 'exec-payables']) assert.match(calls(key), /rpc\/payment_request_fast_track_bills/u, key);
@@ -104,10 +109,11 @@ test('the read budget and the route sweep both list the payment routes', async (
   assert.deepEqual(missing.map((r) => r.missing), [true, true]);
 });
 
-test('the read budget and its baseline hold the same limits for the payment list pages', () => {
-  const pairs = (rows) => rows.filter((r) => r.route.startsWith('/finance/payment-lists')).map((r) => `${r.route} ${r.role} ${r.first} ${r.total}`).sort();
+test('the read budget and its baseline hold the same limits for the payment pages', () => {
+  const PAYMENT = /^\/(finance\/payment-lists|payment-requests)/u;
+  const pairs = (rows) => rows.filter((r) => PAYMENT.test(r.route)).map((r) => `${r.route} ${r.role} ${r.first} ${r.total}`).sort();
   const budget = json('../docs/perf/read-budget.json').routes, baseline = json('./perf/read-budget-baseline.json').routes;
-  assert.ok(pairs(budget).length >= 6);
+  assert.ok(pairs(budget).length >= 25);
   assert.deepEqual(pairs(budget), pairs(baseline));
-  for (const rows of [budget, baseline]) for (const r of rows.filter((x) => x.route.startsWith('/finance/payment-lists'))) assert.ok(r.first <= 8 && r.total <= 15, `${r.route} ${r.role}`);
+  for (const rows of [budget, baseline]) for (const r of rows.filter((x) => PAYMENT.test(x.route))) assert.ok(r.first <= 8 && r.total <= 15, `${r.route} ${r.role}`);
 });

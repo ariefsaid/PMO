@@ -30,7 +30,7 @@ case "$1" in
     status="$(supabase status -o env 2>/dev/null)"
     SUPABASE_ANON_KEY="$(sed -n 's/^ANON_KEY="\(.*\)"/\1/p' <<<"$status")"; export SUPABASE_ANON_KEY
     node scripts/perf/load-mix.mjs --users "${2:-100}" --ramp 30 --duration "${3:-120}" --url "$(sed -n 's/^API_URL="\(.*\)"/\1/p' <<<"$status")" --db "$stack" --out "$out" \
-      --screens fin-payment-lists,fin-payment-list,fin-payables,fin-purchase,exec-payment-lists,exec-payment-list,exec-payables,pm-purchase > /dev/null
+      --screens site-payment-requests,site-payment-request,pm-payment-requests,pm-payment-request,pm-purchase,fin-payment-requests,fin-payment-request,fin-payment-lists,fin-payment-list,fin-payables,fin-purchase,exec-payment-requests,exec-payment-request,exec-payment-lists,exec-payment-list,exec-payables > /dev/null
     sed '/^## Writes/,$d' "$out/summary.md"
     say "the full report is $out/summary.md" ;;
   plans)
