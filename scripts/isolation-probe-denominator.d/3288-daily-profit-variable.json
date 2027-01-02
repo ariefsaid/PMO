@@ -1,8 +1,9 @@
 {
   "definer_functions": [
-    "dp_bills(uuid,uuid[])",
     "dp_certificate_work(uuid,uuid[])",
-    "dp_direct_goods(uuid,uuid[],date,date)",
-    "dp_vendor_work(uuid,uuid[],date,date)"
+    "dp_direct_goods(uuid,uuid[],date,date,boolean)",
+    "dp_goods_purchases(uuid,uuid[],uuid[])",
+    "dp_vendor_lines(uuid,uuid[],date,date,uuid[],uuid[])",
+    "dp_vendor_work(uuid,uuid[],date,date,uuid[],uuid[])"
   ]
 }
