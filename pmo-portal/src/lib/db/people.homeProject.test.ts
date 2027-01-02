@@ -4,7 +4,7 @@ import { AppError } from '@/src/lib/appError';
 const h = vi.hoisted(() => ({ calls: [] as Array<[string, unknown]>, answer: { data: null as unknown, error: null as unknown } }));
 vi.mock('@/src/lib/supabase/client', () => ({ supabase: { rpc: (name: string, args: unknown) => { h.calls.push([name, args]); return Promise.resolve(h.answer); } } }));
 
-import { applyPeopleHomeProjects, cancelPersonHomeProject, checkPeopleHomeProjects, listPersonHomeProjects, peopleLeftOut, savePersonHomeProject } from './people';
+import { applyPeopleHomeProjects, cancelPersonHomeProject, checkPeopleHomeProjects, listPersonHomeProjects, peopleLeftOut, savePersonHomeProject, savePersonImportRow } from './people';
 
 beforeEach(() => { h.calls = []; h.answer = { data: null, error: null }; });
 
@@ -34,6 +34,15 @@ describe('home project of a person (REQ-07 to REQ-09)', () => {
   });
   it('an import answer that is no list is a failed call', async () => {
     await expect(checkPeopleHomeProjects([])).rejects.toBeInstanceOf(AppError);
+  });
+  it('saves a person and the home project of one import row in one call', async () => {
+    const row = { index: 3, code: 'K-1', project_code: 'PRJ-1', starts_on: '2026-11-01', new_person: false };
+    const home = { index: 3, case: 'new', reason: null, earlier_project: null, ends_on: null, first_allowed: null };
+    h.answer.data = { id: 'w1', home };
+    expect(await savePersonImportRow({ code: 'K-1', name: 'Budi' }, row)).toEqual({ id: 'w1', home });
+    expect(h.calls).toEqual([['people_import_row_save', { p_person: { code: 'K-1', name: 'Budi' }, p_row: row }]]);
+    h.answer.data = { id: 'w1', home: {} };
+    await expect(savePersonImportRow({ code: 'K-1' }, row)).rejects.toBeInstanceOf(AppError);
   });
   it('counts the left-out people, and says whether the reader may open the rows', async () => {
     h.answer.data = { peopleCount: 7, machineCount: 2, people: [], machines: [], peopleListed: true, machinesListed: false };

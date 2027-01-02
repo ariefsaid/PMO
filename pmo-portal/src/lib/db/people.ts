@@ -193,15 +193,25 @@ export async function cancelPersonHomeProject(id: string): Promise<void> {
   const { error } = await supabase.rpc('cancel_people_home_project', { p_id: id });
   if (error) fail(error);
 }
+const importAnswers = (data: unknown) => listWith<HomeProjectImportAnswer>(data, 'index', 'case', 'reason', 'earlier_project', 'ends_on', 'first_allowed');
 async function importHomeProjects(call: 'people_home_project_check' | 'people_home_project_apply', rows: HomeProjectImportRow[]): Promise<HomeProjectImportAnswer[]> {
   const { data, error } = await supabase.rpc(call, { p_rows: rows.map((row) => ({ ...row })) });
   if (error) fail(error);
-  return listWith<HomeProjectImportAnswer>(data, 'index', 'case', 'reason', 'earlier_project', 'ends_on', 'first_allowed');
+  return importAnswers(data);
 }
 /** One answer for each row, in the order sent. Writes nothing. At most 500 rows. */
 export const checkPeopleHomeProjects = (rows: HomeProjectImportRow[]) => importHomeProjects('people_home_project_check', rows);
 /** Checks again and saves each new or changed row. A row that is already saved comes back as unchanged. */
 export const applyPeopleHomeProjects = (rows: HomeProjectImportRow[]) => importHomeProjects('people_home_project_apply', rows);
+/** With an `id` the given fields of that person change, and a blank never clears one. Without an `id` the person is added. */
+export interface PersonImportRow { id?: string; code: string; name?: string; job_title?: string; manager_id?: string }
+/** One import row with a home project: the person and the home project are saved together. A refused home project saves neither, and `id` is null. */
+export async function savePersonImportRow(person: PersonImportRow, row: HomeProjectImportRow): Promise<{ id: string | null; home: HomeProjectImportAnswer }> {
+  const { data, error } = await supabase.rpc('people_import_row_save', { p_person: { ...person }, p_row: { ...row } });
+  if (error) fail(error);
+  const [answer] = listWith<{ id: string | null; home: HomeProjectImportAnswer }>([data], 'id', 'home');
+  return { id: answer.id, home: importAnswers([answer.home])[0] };
+}
 /** How many people no daily cost counts in a period. `listed`: this reader may open the rows. */
 export async function peopleLeftOut(from: string, to: string): Promise<{ count: number; listed: boolean }> {
   const { data, error } = await supabase.rpc('daily_profit_left_out', { p: { from, to } });

@@ -1,4 +1,6 @@
 -- Rollback of 3279: the bodies of 3271 return, and the functions that it added go. Saved rows stay in their tables.
+drop function if exists public.people_import_row_save(jsonb, jsonb);
+drop function if exists public.equipment_import_row_save(jsonb, jsonb);
 create or replace function public.equipment_home_project_apply(p_rows jsonb) returns jsonb
   language plpgsql security definer set search_path = public, pg_temp as $$
 begin
