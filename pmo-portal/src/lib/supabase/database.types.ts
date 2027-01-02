@@ -42412,6 +42412,9 @@ export type Database = {
         Args: { p_project_id: string }
         Returns: {
           actuals_as_of: string
+          category: Database["public"]["Enums"]["budget_category"]
+          currency: string
+          origin: string
           paid: number
           procurement_id: string
         }[]

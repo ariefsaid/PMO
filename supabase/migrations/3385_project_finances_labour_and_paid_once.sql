@@ -142,9 +142,10 @@
 -- drops: work_order_cost_amounts_from_finances(uuid,text,numeric,numeric,jsonb) | "), remainders as (" | the paid amount comes from project_purchases_paid, and the steps are stored
 
 -- One row for each purchase with a confirmed payment. `paid` is null when it is unknown. A purchase without invoices has no row in `invoiced`, and its payments count whole.
+-- The category, the currency and the origin of the purchase come with it, so that the spending does not read the purchases again.
 -- The steps are stored: the planner expects one purchase and finds hundreds, and would walk the sums of the invoices once for each of them.
 create function public.project_purchases_paid(p_project_id uuid)
- RETURNS TABLE(procurement_id uuid, paid numeric, actuals_as_of timestamptz)
+ RETURNS TABLE(procurement_id uuid, category public.budget_category, currency text, origin text, paid numeric, actuals_as_of timestamptz)
  LANGUAGE plpgsql
  STABLE
  SET search_path TO 'public', 'pg_temp'
@@ -153,15 +154,15 @@ AS $function$
 begin
   return query
   with purchases as materialized (
-    select p.id, p.org_id, p.currency from public.procurements p where p.project_id = p_project_id and p.org_id = (select public.auth_org_id())
+    select p.id, p.org_id, p.budget_category, p.currency, p.origin from public.procurements p where p.project_id = p_project_id and p.org_id = (select public.auth_org_id())
   ), payments_made as materialized (
-    select pay.procurement_id, max(coalesce(pay.date::timestamp at time zone 'UTC', pay.created_at)) as actuals_as_of,
+    select pay.procurement_id, pr.budget_category, pr.currency, pr.origin, max(coalesce(pay.date::timestamp at time zone 'UTC', pay.created_at)) as actuals_as_of,
            count(*) filter (where pay.amount is null or pay.amount::text in ('NaN','Infinity','-Infinity')
                                or pay.currency is distinct from pr.currency) as bad,
            coalesce(sum(pay.amount), 0) as amount
       from purchases pr join public.payments pay on pay.procurement_id = pr.id and pay.org_id = pr.org_id
      where pay.status = 'Paid' and coalesce(pay.erp_docstatus, 1) <> 2 and pay.erp_cancelled_at is null
-     group by pay.procurement_id
+     group by pay.procurement_id, pr.budget_category, pr.currency, pr.origin   -- one row for each purchase: the three are columns of it
   ), invoiced as materialized (                    -- mut:invoices_once
     select i.procurement_id,
            count(*) filter (where i.currency is distinct from pr.currency
@@ -173,7 +174,7 @@ begin
      where i.amount is not null and coalesce(i.erp_docstatus, 1) <> 2 and i.erp_cancelled_at is null
      group by i.procurement_id
   )
-  select pp.procurement_id,
+  select pp.procurement_id, pp.budget_category, pp.currency, pp.origin,
          case when pp.bad > 0 then null::numeric
               when pp.amount = 0 then 0::numeric
               when iv.bad > 0 then null::numeric
@@ -228,13 +229,12 @@ begin
       from public.projects p join public.organizations o on o.id = p.org_id
      where p.id = p_project_id and p.org_id = (select public.auth_org_id())
   ), paid_rows as (
-    select pr.id, pr.budget_category as category,
-           case when pr.currency = p.currency then pp.paid end as amount,
+    select pp.procurement_id as id, pp.category,
+           case when pp.currency = p.currency then pp.paid end as amount,
            pp.actuals_as_of
       from public.project_purchases_paid(p_project_id) pp   -- mut:paid_finance
-      join public.procurements pr on pr.id = pp.procurement_id
-      join target_project p on pr.project_id = p.id and pr.org_id = p.org_id
-     where pr.origin is distinct from 'erp_link'
+      cross join target_project p
+     where pp.origin is distinct from 'erp_link'
   )
   select (select charge_in_project_currency from target_project), array_agg(r.id), array_agg(r.category), array_agg(r.amount), array_agg(r.actuals_as_of)
     into v_charge_in_project_currency, p_id, p_category, p_amount, p_as_of from paid_rows r;
@@ -761,7 +761,7 @@ begin
   -- 3325: with a connected ledger the purchases are not read, as before: every row that they give asks for `not v_erp`.
   if not v_erp then
   with purchase as materialized (
-    select p.*, x.paid
+    select p.id, p.org_id, p.currency, p.code, p.title, x.paid
       from public.project_purchases_paid(p_project_id) x join public.procurements p on p.id = x.procurement_id   -- mut:paid_cost
      where p.project_id = p_project_id and p.org_id = v_org and p.origin is distinct from 'erp_link'
        and p.id <> all (v_stocked)
