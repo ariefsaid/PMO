@@ -133,7 +133,7 @@ export const SAMPLE_PROFIT_CHANGES: DailyProfitChange[] = [
 export const SAMPLE_PROFIT_CHANGES_TOTAL: DailyProfitChange[] = SAMPLE_PROFIT_CHANGES.map((c) => ({ ...c, oldProfit: null, newProfit: null, amountsShown: false, groups: [] }));
 
 const record = (groupKey: CostGroupKey, kind: DayRecord['kind'], label: string, amount: number | null, over: Partial<DayRecord> = {}): DayRecord => ({
-  groupKey, kind, recordId: `${kind}-${label.length}`, label, hours: null, amount, isEstimate: false, unused: false, missing: false, foreign: false, ...over,
+  groupKey, kind, recordId: `${kind}-${label.length}`, label, hours: null, amount, isEstimate: false, unused: false, missing: false, foreign: false, countedWithPurchase: false, ...over,
 });
 const OTHER_RECORDS: DayRecord[] = [
   record('machines_monthly', 'machine_use', 'Excavator EX-01', 4_100_000, { hours: 8 }),

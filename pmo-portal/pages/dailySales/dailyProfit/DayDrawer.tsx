@@ -38,7 +38,7 @@ function RecordRow({ t, record, currency, wide }: { t: TFunction; record: DayRec
         {record.isEstimate && <Subtle warn>{t('day.estimateNote')}</Subtle>}
       </TableCell>
       <TableCell className="text-right align-top tabular-nums">
-        {record.missing ? <span className="text-warning-foreground">{t('day.noPrice')}</span> : record.foreign ? <span className="text-muted-foreground">{t('day.foreignOut')}</span> : record.amount === null ? '—' : money(record.amount, currency)}
+        {record.countedWithPurchase ? <span className="text-muted-foreground">{t('day.countedWithPurchase')}</span> : record.missing ? <span className="text-warning-foreground">{t('day.noPrice')}</span> : record.foreign ? <span className="text-muted-foreground">{t('day.foreignOut')}</span> : record.amount === null ? '—' : money(record.amount, currency)}
       </TableCell>
       {wide && <TableCell />}
     </TableRow>
