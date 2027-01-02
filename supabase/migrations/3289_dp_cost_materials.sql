@@ -27,13 +27,14 @@ declare
   v_fuel uuid[] := coalesce((select s.fuel_item_ids from public.daily_profit_settings s where s.org_id = p_org), '{}');
   v_buys uuid[] := public.dp_goods_purchases(p_org, p_projects, p_purchases);
 begin
-  return query
-  with bill as materialized (select * from public.dp_live_bills(p_org, null, v_buys)),
+  -- $1 p_org, $2 v_buys, $3 v_fuel, $4 p_from, $5 p_to
+  return query execute $q$
+  with bill as materialized (select * from public.dp_live_bills($1, null, $2)),
   receipt as materialized (
-    select r.id, r.procurement_id, r.status = 'Complete' as complete, coalesce(r.receipt_date, public.org_date(p_org, r.created_at)) as day,
-           exists (select 1 from public.procurement_receipt_lines l where l.receipt_id = r.id and l.org_id = p_org) as lined
+    select r.id, r.procurement_id, r.status = 'Complete' as complete, coalesce(r.receipt_date, public.org_date($1, r.created_at)) as day,
+           exists (select 1 from public.procurement_receipt_lines l where l.receipt_id = r.id and l.org_id = $1) as lined
       from public.procurement_receipts r
-     where r.org_id = p_org and r.procurement_id = any(v_buys) and coalesce(r.erp_docstatus, 1) <> 2 and r.erp_cancelled_at is null
+     where r.org_id = $1 and r.procurement_id = any($2) and coalesce(r.erp_docstatus, 1) <> 2 and r.erp_cancelled_at is null
   ), came_by as materialized (
     select r.procurement_id, bool_or(r.lined) as lined, bool_or(r.complete) as complete, min(r.day) as first_day,
            (array_agg(r.id order by r.day desc, r.id) filter (where r.complete))[1] as last_complete from receipt r group by 1
@@ -41,24 +42,24 @@ begin
     select b.procurement_id, bool_or(not b.is_foreign) as billed, bool_or(b.is_foreign) as foreign_billed, sum(b.pre_tax) filter (where not b.is_foreign) as pre_tax,
            sum(b.payable) filter (where not b.is_foreign) as payable, coalesce(bool_and(m.invoice_id is not null) filter (where not b.is_foreign), true) as matched,
            bool_or(b.certificate_id is not null or b.has_machine_days or b.has_fuel_days) as elsewhere
-      from bill b left join (select distinct l.invoice_id from public.procurement_bill_match_lines l where l.org_id = p_org and l.invoice_id in (select x.invoice_id from bill x)) m on m.invoice_id = b.invoice_id
+      from bill b left join (select distinct l.invoice_id from public.procurement_bill_match_lines l where l.org_id = $1 and l.invoice_id in (select x.invoice_id from bill x)) m on m.invoice_id = b.invoice_id
      group by 1
   ), buy as materialized (
     select p.id, p.project_id, p.currency, pj.currency as project_currency, o.default_currency as org_currency,
            case when c.procurement_id is null then 'payment' when c.lined then 'lines' when c.complete then 'complete' else 'partial' end as route,  -- mut:dp_goods_route
            c.first_day, c.last_complete, coalesce(g.billed, false) as billed, coalesce(g.foreign_billed, false) as foreign_billed, coalesce(g.matched, true) as matched, g.pre_tax, g.payable
       from public.procurements p
-      join public.projects pj on pj.id = p.project_id and pj.org_id = p_org
-      join public.organizations o on o.id = p_org
+      join public.projects pj on pj.id = p.project_id and pj.org_id = $1
+      join public.organizations o on o.id = $1
       left join came_by c on c.procurement_id = p.id
       left join billing g on g.procurement_id = p.id
-     where p.org_id = p_org and p.id = any(v_buys) and not coalesce(g.elsewhere, false)
+     where p.org_id = $1 and p.id = any($2) and not coalesce(g.elsewhere, false)
   ), item as materialized (
-    select i.id, i.procurement_id, coalesce(i.quantity, 0) as quantity, coalesce(i.rate, 0) as rate, coalesce(i.stock_item_id = any(v_fuel), false) as is_fuel
-      from public.procurement_items i join buy on buy.id = i.procurement_id where i.org_id = p_org
+    select i.id, i.procurement_id, coalesce(i.quantity, 0) as quantity, coalesce(i.rate, 0) as rate, coalesce(i.stock_item_id = any($3), false) as is_fuel
+      from public.procurement_items i join buy on buy.id = i.procurement_id where i.org_id = $1
   ), came as materialized (   -- what came, by receipt and item. Complete receipts without lines: the whole order on the last complete day
     select b.id as buy_id, r.id as receipt_id, r.day, i.id as item_id, i.rate, l.quantity from buy b join receipt r on r.procurement_id = b.id
-      join public.procurement_receipt_lines l on l.receipt_id = r.id and l.org_id = p_org join item i on i.id = l.item_id where b.route = 'lines'
+      join public.procurement_receipt_lines l on l.receipt_id = r.id and l.org_id = $1 join item i on i.id = l.item_id where b.route = 'lines'
     union all
     select b.id, r.id, r.day, i.id, i.rate, i.quantity from buy b join receipt r on r.id = b.last_complete left join item i on i.procurement_id = b.id where b.route = 'complete'
   ), came_item as materialized (select c.item_id, sum(c.quantity) as quantity from came c where c.item_id is not null group by 1
@@ -69,7 +70,7 @@ begin
   ), billed as materialized (   -- the billed quantity of each item, split into the part that came and the part above it. Earlier bills take the quantity first
     select m.invoice_id, m.item_id, m.quantity, i.rate, coalesce(nullif(i.rate, 0), nullif(m.rate, 0), 1) as weight_rate, b.procurement_id, b.bill_day, b.pre_tax, coalesce(a.quantity, 0) as came,
            greatest(least(coalesce(a.quantity, 0) - (sum(m.quantity) over w - m.quantity), m.quantity), 0) as within
-      from buy join bill b on b.procurement_id = buy.id and not b.is_foreign join public.procurement_bill_match_lines m on m.invoice_id = b.invoice_id and m.org_id = p_org
+      from buy join bill b on b.procurement_id = buy.id and not b.is_foreign join public.procurement_bill_match_lines m on m.invoice_id = b.invoice_id and m.org_id = $1
       join item i on i.id = m.item_id left join came_item a on a.item_id = m.item_id
      where buy.matched and buy.route in ('lines', 'complete')
     window w as (partition by m.item_id order by b.bill_day, b.invoice_id)
@@ -98,7 +99,7 @@ begin
       cross join lateral unnest(d.days, coalesce(public.dp_split_amount(d.pre_tax, d.weights), public.dp_split_amount(d.pre_tax, array_fill(1::numeric, array[cardinality(d.days)])))) s(day, part)
   ), paid as (   -- a payment without the tax: the share of the bill that it names, else of all live bills. Rounded on the running total, so the parts add up
     select y.*, b.id as buy_id, coalesce(own.pre_tax, b.pre_tax) as pre_tax, coalesce(own.payable, b.payable) as payable, not b.billed and b.foreign_billed as no_basis, sum(y.amount) over w as upto
-      from buy b join public.dp_live_payments(p_org, null, v_buys) y on y.procurement_id = b.id
+      from buy b join public.dp_live_payments($1, null, $2) y on y.procurement_id = b.id
       left join bill own on own.invoice_id = y.invoice_id and not own.is_foreign
      where b.route = 'payment'
     window w as (partition by b.id, own.invoice_id, y.currency order by y.day, y.payment_id)
@@ -117,13 +118,14 @@ begin
     union all select x.procurement_id, coalesce(b.first_day, x.payment_day), x.currency, x.pre_tax, 0, 0 from buy b join bill x on x.procurement_id = b.id and x.is_foreign
   ), part as materialized (
     select b.id as buy_id, b.project_id, r.day, r.currency, b.project_currency, b.org_currency, r.amount, r.estimate, r.missing, f.share, round(r.amount * f.share, 2) as fuel_amount, round(r.estimate * f.share, 2) as fuel_estimate
-      from raw r join buy b on b.id = r.buy_id join fuel_share f on f.buy_id = b.id where r.day between p_from and p_to
+      from raw r join buy b on b.id = r.buy_id join fuel_share f on f.buy_id = b.id where r.day between $4 and $5
   ), entry as (
     select q.buy_id, public.dp_cost_entry(q.project_id, q.day, 'materials', q.currency, q.project_currency, q.org_currency, q.amount - q.fuel_amount, q.estimate - q.fuel_estimate, 0, case when q.share < 1 then q.missing else 0 end) as e from part q where q.share < 1
     union all
     select q.buy_id, public.dp_cost_entry(q.project_id, q.day, 'fuel', q.currency, q.project_currency, q.org_currency, q.fuel_amount, q.fuel_estimate, 0, case when q.share = 1 then q.missing else 0 end) from part q where q.share > 0
   )
-  select x.buy_id, x.e from entry x;
+  select x.buy_id, x.e from entry x
+$q$ using p_org, v_buys, v_fuel, p_from, p_to;
 end $$;
 
 -- Goods bought directly, added up. The fuel share is returned only under the method 'stock', and dp_cost_fuel adds it to the stock issues of
@@ -160,36 +162,38 @@ declare
   -- the purchases whose first payment can lie in the period. Every bill of them is read
   v_buys uuid[] := array(select distinct y.procurement_id from public.dp_live_payments(p_org, p_projects) y where y.day between p_from and p_to);
 begin
-  return query
-  with bill as materialized (select b.* from public.dp_live_bills(p_org, p_projects, v_buys) b where not b.is_posted_elsewhere),
-  pj as (select p.id, p.currency, o.default_currency as org_currency from public.projects p join public.organizations o on o.id = p.org_id where p.org_id = p_org and p.id = any(p_projects)),
+  -- $1 p_org, $2 p_projects, $3 v_buys, $4 v_fuel, $5 p_from, $6 p_to, $7 v_price
+  return query execute $q$
+  with bill as materialized (select b.* from public.dp_live_bills($1, $2, $3) b where not b.is_posted_elsewhere),
+  pj as (select p.id, p.currency, o.default_currency as org_currency from public.projects p join public.organizations o on o.id = p.org_id where p.org_id = $1 and p.id = any($2)),
   entry as (
     -- issues and returns of the project, and counts of its work orders, at stock cost. Stock is valued in the currency of the organisation
     select public.dp_cost_entry(pj.id, d.occurred_on, 'materials', pj.org_currency, pj.currency, pj.org_currency, -sum(l.value_delta)) as e
       from public.stock_documents d
-      join public.stock_ledger l on l.document_id = d.id and l.org_id = p_org and l.item_id <> all(v_fuel)  -- mut:dp_stock_fuel
-      left join public.work_orders wo on wo.id = d.work_order_id and wo.org_id = p_org
+      join public.stock_ledger l on l.document_id = d.id and l.org_id = $1 and l.item_id <> all($4)  -- mut:dp_stock_fuel
+      left join public.work_orders wo on wo.id = d.work_order_id and wo.org_id = $1
       join pj on pj.id = case when d.kind = 'count' then wo.project_id else d.project_id end
-     where d.org_id = p_org and d.status = 'Posted' and d.kind in ('issue', 'return', 'count') and d.occurred_on between p_from and p_to
+     where d.org_id = $1 and d.status = 'Posted' and d.kind in ('issue', 'return', 'count') and d.occurred_on between $5 and $6
      group by d.id, pj.id, pj.currency, pj.org_currency
     union all
-    select g::public.dp_cost_row from public.dp_direct_goods(p_org, p_projects, p_from, p_to) g where g.group_key = 'materials'
+    select g::public.dp_cost_row from public.dp_direct_goods($1, $2, $5, $6) g where g.group_key = 'materials'
     union all
     -- The one mark of a purchase that the machine or fuel group carries while nobody stated the days that it covers, with no amount: each paid
     -- bill without them on its payment day, and a rental that was paid without any bill on its first payment day
     select public.dp_cost_entry(b.project_id, b.payment_day, case when b.is_rental or b.machine_buy then 'machines_monthly' else 'fuel' end, pj.currency, pj.currency, pj.org_currency, p_missing => 1)
       from (select x.*, bool_or(x.has_machine_days) over (partition by x.procurement_id) as machine_buy, bool_or(x.has_fuel_days) over (partition by x.procurement_id) as fuel_buy,
                    bool_or(x.certificate_id is not null) over (partition by x.procurement_id) as certified from bill x) b join pj on pj.id = b.project_id
-     where not b.is_subcontract and not b.certified and (b.is_rental or b.machine_buy or (b.fuel_buy and v_price)) and not b.has_machine_days and not (b.has_fuel_days and v_price)
-       and b.payment_day between p_from and p_to
+     where not b.is_subcontract and not b.certified and (b.is_rental or b.machine_buy or (b.fuel_buy and $7)) and not b.has_machine_days and not (b.has_fuel_days and $7)
+       and b.payment_day between $5 and $6
     union all
     select public.dp_cost_entry(p.project_id, min(y.day), 'machines_monthly', pj.currency, pj.currency, pj.org_currency, p_missing => 1)
-      from public.procurements p join pj on pj.id = p.project_id join public.purchase_types t on t.id = p.purchase_type_id and t.org_id = p_org and t.is_rental
-      join public.dp_live_payments(p_org, p_projects, v_buys) y on y.procurement_id = p.id
-     where p.org_id = p_org and not p.is_subcontract and p.origin is distinct from 'erp_link' and not exists (select 1 from bill b where b.procurement_id = p.id)
-     group by p.id, pj.currency, pj.org_currency having min(y.day) between p_from and p_to
+      from public.procurements p join pj on pj.id = p.project_id join public.purchase_types t on t.id = p.purchase_type_id and t.org_id = $1 and t.is_rental
+      join public.dp_live_payments($1, $2, $3) y on y.procurement_id = p.id
+     where p.org_id = $1 and not p.is_subcontract and p.origin is distinct from 'erp_link' and not exists (select 1 from bill b where b.procurement_id = p.id)
+     group by p.id, pj.currency, pj.org_currency having min(y.day) between $5 and $6
   )
-  select f.* from public.dp_cost_fold((select array_agg(x.e) from entry x)) f;
+  select f.* from public.dp_cost_fold((select array_agg(x.e) from entry x)) f
+$q$ using p_org, p_projects, v_buys, v_fuel, p_from, p_to, v_price;
 end $$;
 
 revoke all on function public.dp_goods_purchases(uuid, uuid[], uuid[]), public.dp_goods_cost(uuid, uuid[], uuid[], date, date), public.dp_direct_goods(uuid, uuid[], date, date, boolean) from public, anon, authenticated;

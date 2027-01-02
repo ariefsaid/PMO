@@ -44,7 +44,7 @@ export const SEARCH_SURFACE_MODULES = {
   'site-report-progress-item-picker': 'site-reports',
   'site-report-consumable-item-picker': 'site-reports',
   'site-person-picker': 'people',
-  'stock-item-picker': ['stock', 'workOrders'],
+  'stock-item-picker': ['administration', 'stock', 'workOrders'],
   'task-group-picker': 'tasks',
   'task-list-picker': 'administration',
   'task-phase-picker': 'tasks',

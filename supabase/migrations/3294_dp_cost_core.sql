@@ -63,12 +63,13 @@ begin
            'missingCount', 0, 'foreignCount', 0, 'foreign', '[]'::jsonb, 'failed', false,
            'peopleCount', case when g.group_key in ('people_monthly', 'people_day_hour') then 0 end))
     into v_empty from public.dp_cost_groups(p_org) g;
-  return query
+  -- $1 v_currency, $2 p_org, $3 p_projects, $4 p_from, $5 p_to, $6 p_groups, $7 v_empty
+  return query execute $q$
   with proj as materialized (
-    select p.id, p.currency is distinct from v_currency as mismatch from public.projects p where p.org_id = p_org and p.id = any (p_projects)
+    select p.id, p.currency is distinct from $1 as mismatch from public.projects p where p.org_id = $2 and p.id = any ($3)
   ),
-  marks as materialized (select g.group_key, g.mark from public.dp_cost_groups(p_org) g),
-  cost as materialized (select c.* from public.dp_cost_core(p_org, array(select x.id from proj x), p_from, p_to) c),
+  marks as materialized (select g.group_key, g.mark from public.dp_cost_groups($2) g),
+  cost as materialized (select c.* from public.dp_cost_core($2, array(select x.id from proj x), $4, $5) c),
   broken as materialized (select distinct c.project_id, c.group_key from cost c where c.failed),
   other_money as (
     select c.project_id, c.work_date, c.group_key, m.key as currency, sum(m.value::numeric) as amount
@@ -82,7 +83,7 @@ begin
       from other_money o
       -- the order of fx_rate_on (0291), with the organisation from p_org
       left join lateral (select f.rate, f.rate_date from public.fx_rates f
-                          where f.org_id = p_org and f.source = 'JISDOR' and f.base_currency = o.currency and f.quote_currency = v_currency and f.rate_date <= o.work_date
+                          where f.org_id = $2 and f.source = 'JISDOR' and f.base_currency = o.currency and f.quote_currency = $1 and f.rate_date <= o.work_date
                           order by f.rate_date desc limit 1) fx on true
      group by o.project_id, o.work_date, o.group_key
   ),
@@ -96,20 +97,20 @@ begin
     select c.project_id, c.work_date, sum(c.amount) filter (where m.mark = 'fixed') as fixed, sum(c.amount) filter (where m.mark = 'variable') as variable,
            sum(c.unused) as unused, sum(c.estimate) as estimate, sum(c.estimate) filter (where m.mark = 'fixed') as estimate_fixed,   -- mut:dpr_estimate_side
            sum(c.pending) as pending, sum(c.missing + c.foreign_n) as gaps,
-           jsonb_object_agg(c.group_key, case when p_groups then jsonb_build_object('amount', c.amount, 'unused', c.unused, 'unusedPeople', null, 'unusedMachines', null, 'estimate', c.estimate,
+           jsonb_object_agg(c.group_key, case when $6 then jsonb_build_object('amount', c.amount, 'unused', c.unused, 'unusedPeople', null, 'unusedMachines', null, 'estimate', c.estimate,
              'missingCount', c.missing, 'foreignCount', c.foreign_n, 'foreign', coalesce(o.j, '[]'::jsonb), 'failed', false,
-             'peopleCount', case when c.group_key in ('people_monthly', 'people_day_hour') then c.records end) end) filter (where p_groups) as j
+             'peopleCount', case when c.group_key in ('people_monthly', 'people_day_hour') then c.records end) end) filter (where $6) as j
       from cells c join marks m on m.group_key = c.group_key
       left join other_json o on o.project_id = c.project_id and o.work_date = c.work_date and o.group_key = c.group_key
      group by c.project_id, c.work_date
   ),
   lost as (
     select b.project_id, bool_or(m.mark = 'fixed') as fixed, bool_or(m.mark = 'variable') as variable,
-           jsonb_object_agg(b.group_key, (v_empty -> b.group_key) || '{"amount": null, "unused": null, "peopleCount": null, "failed": true}'::jsonb) as j
+           jsonb_object_agg(b.group_key, ($7 -> b.group_key) || '{"amount": null, "unused": null, "peopleCount": null, "failed": true}'::jsonb) as j
       from broken b join marks m on m.group_key = b.group_key group by b.project_id
   ),
-  revenue as materialized (select r.* from public.dp_revenue_days(p_org, array(select x.id from proj x), p_from, p_to) r),
-  waits as materialized (select s.* from public.dp_day_state(p_org, array(select x.id from proj x), p_from, p_to) s),
+  revenue as materialized (select r.* from public.dp_revenue_days($2, array(select x.id from proj x), $4, $5) r),
+  waits as materialized (select s.* from public.dp_day_state($2, array(select x.id from proj x), $4, $5) s),
   days as (
     select x.id as project_id, cal.day, cal.is_working, x.mismatch, l.project_id is not null as failed,
            coalesce(s.has_validated, false) as has_validated,
@@ -121,8 +122,8 @@ begin
            r.validated, r.waiting, coalesce(c.gaps, 0) as gaps,
            case when l.fixed then null else coalesce(c.fixed, 0) end as fixed, case when l.variable then null else coalesce(c.variable, 0) end as variable,
            case when l.project_id is null then coalesce(c.unused, 0) end as unused, coalesce(c.estimate, 0) as estimate, coalesce(c.estimate_fixed, 0) as estimate_fixed, coalesce(c.pending, 0) as pending,
-           case when p_groups then v_empty || coalesce(c.j, '{}'::jsonb) || coalesce(l.j, '{}'::jsonb) end as by_group
-      from proj x cross join public.org_working_days(p_org, p_from, p_to) cal
+           case when $6 then $7 || coalesce(c.j, '{}'::jsonb) || coalesce(l.j, '{}'::jsonb) end as by_group
+      from proj x cross join public.org_working_days($2, $4, $5) cal
       left join day_cost c on c.project_id = x.id and c.work_date = cal.day
       left join lost l on l.project_id = x.id
       left join revenue r on r.project_id = x.id and r.work_date = cal.day
@@ -140,7 +141,8 @@ begin
               then coalesce(j.validated, 0) + coalesce(j.waiting, 0) - j.fixed - j.variable - j.pending end,        -- mut:dpr_expected
          j.state = 'complete' and not j.incomplete and not j.failed,                                               -- mut:dpr_counted
          j.by_group, j.estimate_fixed, j.estimate - j.estimate_fixed
-    from judged j order by j.project_id, j.day;
+    from judged j order by j.project_id, j.day
+$q$ using v_currency, p_org, p_projects, p_from, p_to, p_groups, v_empty;
 end $$;
 revoke all on function public.dp_day_rows(uuid, uuid[], date, date, boolean) from public, anon, authenticated;
 grant execute on function public.dp_day_rows(uuid, uuid[], date, date, boolean) to service_role;

@@ -35067,6 +35067,12 @@ export type Database = {
           status: string
         }[]
       }
+      claim_lines_carried_in_cost: {
+        Args: { p_project: string }
+        Returns: {
+          line_id: string
+        }[]
+      }
       claim_lines_in_project_cost: {
         Args: { p_projects: string[]; p_statuses?: string[] }
         Returns: {
@@ -42102,6 +42108,13 @@ export type Database = {
           spent: string
           used_percent: string
           used_ratio: string
+        }[]
+      }
+      project_claim_carried_amounts: {
+        Args: { p_project: string }
+        Returns: {
+          amount: string
+          claim_id: string
         }[]
       }
       project_committed_spend: {

@@ -137,7 +137,7 @@ const BillDays: React.FC<{ bill: Bill; purchaseId: string; query: ReturnType<typ
           <div className="space-y-3">
             <p className="text-sm text-muted-foreground">{help}</p>
             {byCheck && <p className="text-sm text-muted-foreground">{t('billCover.checkHelp', 'Days from the hourly rental check are changed in that check.')}{mayCheck && <> <Link className="font-medium text-primary-text underline-offset-4 hover:underline max-sm:inline-flex max-sm:min-h-11 max-sm:items-center" to="/equipment/availability">{t('billCover.checkOpen', 'Open rental checks')}</Link></>}</p>}
-            <DataTable rows={rows} columns={columns} rowKey={(row) => row.id} accessibleName={title}
+            <DataTable tableId="purchase-bill-cover-days" rows={rows} columns={columns} rowKey={(row) => row.id} accessibleName={title}
               rowMenu={canWrite && covers.length > 0 ? (row) => row.check ? [] : [
                 { label: t('billCover.change', 'Change days'), onClick: () => change(row) },
                 { label: t('billCover.remove', 'Remove days'), danger: true, onClick: () => { remove.reset(); setRemoving(row); } },

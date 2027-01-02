@@ -21,41 +21,43 @@ declare
 begin
   select o.default_currency, coalesce(s.fuel_method = 'price', false), coalesce(s.fuel_item_ids, '{}') into v_currency, v_price, v_fuel
     from public.organizations o left join public.daily_profit_settings s on s.org_id = o.id where o.id = p_org;
-  return query
+  -- $1 v_price, $2 v_fuel, $3 p_org, $4 v_currency, $5 p_purchases, $6 p_until
+  return query execute $q$
   with buy as materialized (
     select p.id, p.project_id, p.is_subcontract, p.vendor_id,
-           v_price and (select bool_and(coalesce(i.stock_item_id = any (v_fuel), false)) from public.procurement_items i where i.procurement_id = p.id and i.org_id = p_org) as litres  -- mut:dp_line_litres
-      from public.procurements p join public.projects j on j.id = p.project_id and j.org_id = p_org and j.currency = v_currency where p.org_id = p_org and p.id = any (p_purchases)
+           $1 and (select bool_and(coalesce(i.stock_item_id = any ($2), false)) from public.procurement_items i where i.procurement_id = p.id and i.org_id = $3) as litres  -- mut:dp_line_litres
+      from public.procurements p join public.projects j on j.id = p.project_id and j.org_id = $3 and j.currency = $4 where p.org_id = $3 and p.id = any ($5)
   ), bill as materialized (
-    select b.* from public.dp_live_bills(p_org, null, p_purchases) b where b.currency = v_currency and b.pre_tax <> 0  -- mut:dp_line_currency
+    select b.* from public.dp_live_bills($3, null, $5) b where b.currency = $4 and b.pre_tax <> 0  -- mut:dp_line_currency
   ), machine as materialized (
-    select b.procurement_id, c.asset_id, c.cover_from as from_day, c.cover_to as to_day from bill b join public.dp_bill_covers c on c.invoice_id = b.invoice_id and c.org_id = p_org and c.asset_id is not null where b.has_machine_days
-    union all select b.procurement_id, h.asset_id, h.period_from, h.period_to from bill b join public.hourly_rental_checks h on h.invoice_id = b.invoice_id and h.org_id = p_org where b.has_machine_days
+    select b.procurement_id, c.asset_id, c.cover_from as from_day, c.cover_to as to_day from bill b join public.dp_bill_covers c on c.invoice_id = b.invoice_id and c.org_id = $3 and c.asset_id is not null where b.has_machine_days
+    union all select b.procurement_id, h.asset_id, h.period_from, h.period_to from bill b join public.hourly_rental_checks h on h.invoice_id = b.invoice_id and h.org_id = $3 where b.has_machine_days
   ), work as materialized (
     select w.project_id, w.vendor_id, min(w.work_date) filter (where w.amount <> 0) as cost_day
-      from public.dp_vendor_work(p_org, array(select buy.project_id from buy where buy.is_subcontract), '-infinity', 'infinity', array(select buy.vendor_id from buy where buy.is_subcontract)) w
+      from public.dp_vendor_work($3, array(select buy.project_id from buy where buy.is_subcontract), '-infinity', 'infinity', array(select buy.vendor_id from buy where buy.is_subcontract)) w
      where w.validated group by 1, 2
   ), placed as materialized (
-    select w.certificate_id, min(w.work_date) as day from public.dp_certificate_work(p_org, array(select b.certificate_id from bill b where b.certificate_id is not null)) w group by 1
+    select w.certificate_id, min(w.work_date) as day from public.dp_certificate_work($3, array(select b.certificate_id from bill b where b.certificate_id is not null)) w group by 1
   ), carried as (
-    select g.procurement_id as id from public.dp_goods_cost(p_org, array(select buy.project_id from buy), p_purchases, '-infinity', p_until) g left join buy on buy.id = g.procurement_id
+    select g.procurement_id as id from public.dp_goods_cost($3, array(select buy.project_id from buy), $5, '-infinity', $6) g left join buy on buy.id = g.procurement_id
      group by g.procurement_id having sum((g.entry).amount) <> 0 or bool_or(buy.litres)  -- mut:dp_line_goods
     union all
-    select buy.id from buy join work w on w.project_id = buy.project_id and w.vendor_id = buy.vendor_id where buy.is_subcontract and w.cost_day <= p_until  -- mut:dp_line_work
+    select buy.id from buy join work w on w.project_id = buy.project_id and w.vendor_id = buy.vendor_id where buy.is_subcontract and w.cost_day <= $6  -- mut:dp_line_work
     union all
     select b.procurement_id from bill b join buy on buy.id = b.procurement_id left join placed on placed.certificate_id = b.certificate_id
-     where least(case when b.has_fuel_days then (select min(k.cover_from) from public.dp_bill_covers k where k.invoice_id = b.invoice_id and k.org_id = p_org and k.group_key = 'fuel') end,
+     where least(case when b.has_fuel_days then (select min(k.cover_from) from public.dp_bill_covers k where k.invoice_id = b.invoice_id and k.org_id = $3 and k.group_key = 'fuel') end,
                  case when b.is_posted_elsewhere then null when b.certificate_id is not null then coalesce(placed.day, b.payment_day) when b.has_machine_days or b.has_fuel_days then null
                       when buy.is_subcontract then case when b.is_foreign or not exists (select 1 from work w where w.project_id = buy.project_id and w.vendor_id = buy.vendor_id) then b.payment_day end  -- mut:dp_line_beside_work
-                      when buy.litres then b.bill_day end) <= p_until  -- mut:dp_line_bill_day
+                      when buy.litres then b.bill_day end) <= $6  -- mut:dp_line_bill_day
     union all
-    select m.procurement_id from machine m join public.dp_machine_days(p_org, array(select x.asset_id from machine x), (select min(x.from_day) from machine x), p_until) d on d.asset_id = m.asset_id and d.day between m.from_day and m.to_day
-      join public.projects j on j.org_id = p_org and j.currency = v_currency and (j.id = d.home_project_id or j.id in (select e.project_id from public.equipment_usage_entries e  -- mut:dp_line_rental_place
-        where e.org_id = p_org and e.asset_id = d.asset_id and e.work_date = d.day and e.status = 'Approved' and e.archived_at is null and e.quantity > 0))
+    select m.procurement_id from machine m join public.dp_machine_days($3, array(select x.asset_id from machine x), (select min(x.from_day) from machine x), $6) d on d.asset_id = m.asset_id and d.day between m.from_day and m.to_day
+      join public.projects j on j.org_id = $3 and j.currency = $4 and (j.id = d.home_project_id or j.id in (select e.project_id from public.equipment_usage_entries e  -- mut:dp_line_rental_place
+        where e.org_id = $3 and e.asset_id = d.asset_id and e.work_date = d.day and e.status = 'Approved' and e.archived_at is null and e.quantity > 0))
     union all
-    select d.procurement_id from public.stock_documents d where d.org_id = p_org and d.procurement_id = any (p_purchases) and d.kind = 'receive' and d.status = 'Posted' and d.occurred_on <= p_until  -- mut:dp_line_stock
+    select d.procurement_id from public.stock_documents d where d.org_id = $3 and d.procurement_id = any ($5) and d.kind = 'receive' and d.status = 'Posted' and d.occurred_on <= $6  -- mut:dp_line_stock
   )
-  select distinct c.id from carried c;
+  select distinct c.id from carried c
+$q$ using v_price, v_fuel, p_org, v_currency, p_purchases, p_until;
 end $$;
 comment on function public.dp_purchases_with_cost(uuid, uuid[], date) is 'Which of these purchases have a counted cost in daily profit on a day up to the given day.';
 

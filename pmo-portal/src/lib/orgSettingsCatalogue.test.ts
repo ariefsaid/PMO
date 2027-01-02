@@ -145,6 +145,7 @@ describe('organisation settings catalogue (#2746)', () => {
       workInHandCapacity: workInHandEn.setting,
       paymentRequests: paymentRequestsEn.setting,
       claimOverCap: { name: administrationEn.admin.claimOverCap.title, summary: administrationEn.admin.claimOverCap.summary },
+      ...administrationEn.settingItem,
       pcmScheduledReports: { name: emailNotificationsEn.scheduled.pcmSettingName, summary: emailNotificationsEn.scheduled.pcmSettingSummary },
     };
     const itemsId: Record<string, { name: string; summary: string }> = {
@@ -154,6 +155,7 @@ describe('organisation settings catalogue (#2746)', () => {
       workInHandCapacity: workInHandId.setting,
       paymentRequests: paymentRequestsId.setting,
       claimOverCap: { name: administrationId.admin.claimOverCap.title, summary: administrationId.admin.claimOverCap.summary },
+      ...administrationId.settingItem,
       pcmScheduledReports: { name: emailNotificationsId.scheduled.pcmSettingName, summary: emailNotificationsId.scheduled.pcmSettingSummary },
     };
     for (const key of orgSettingKeys) {
