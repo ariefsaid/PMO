@@ -278,7 +278,10 @@ describe('the dialog', () => {
     expect(within(screen.getByRole('dialog')).getByText('Archived')).toBeInTheDocument();
     expect(await optionNames(typeBox())).toEqual([expect.stringMatching(/^Retired type.*Archived$/), 'Civil works', 'Fabrication']);
     await userEvent.click(typeBox());
-    expect(await screen.findByRole('option', { name: /Retired type/ })).toHaveAttribute('aria-selected', 'true');
+    const archivedOption = await screen.findByRole('option', { name: /Retired type/ });
+    expect(archivedOption).toHaveAttribute('aria-selected', 'true');
+    expect(within(archivedOption).getByText('Archived')).toHaveAttribute('data-slot', 'status-badge');
+    expect(within(archivedOption).getByText('Archived')).toHaveAttribute('data-tone', 'neutral');
     await userEvent.click(screen.getByRole('option', { name: 'Fabrication' }));
     expect(await optionNames(typeBox())).toEqual(['Civil works', 'Fabrication']);
   });

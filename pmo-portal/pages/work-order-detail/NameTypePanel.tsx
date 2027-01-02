@@ -67,7 +67,7 @@ const NameTypeDialog: React.FC<NameTypePanelProps & { focus: Field; onClose: () 
   // The type the work order already names stays on offer, first, for as long as it is the chosen one.
   const keepsOwnType = typeId !== null && typeId === saved.typeId && !liveTypes.some((entry) => entry.id === typeId);
   const options = [
-    ...(keepsOwnType ? [{ value: typeId, label: chosenLabel ?? '', ...(chosen?.archived_at ? { sub: archivedWord } : {}) }] : []),
+    ...(keepsOwnType ? [{ value: typeId, label: chosenLabel ?? '', ...(chosen?.archived_at ? { badges: [archivedWord], neutralBadges: true } : {}) }] : []),
     ...liveTypes.map((entry) => ({ value: entry.id, label: entry.label })),
   ];
 
