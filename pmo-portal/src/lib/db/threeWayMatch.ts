@@ -173,6 +173,18 @@ export async function listOrderedItems(procurementId: string): Promise<OrderedIt
 }
 
 /**
+ * What the receipts of a purchase hold for each ordered item, as `bill_match_evaluate` counts it: a cancelled receipt does not
+ * count. A receipt that the order receiving took back is not marked on the receipt, so it is still in this sum.
+ */
+export async function getReceivedQuantities(procurementId: string): Promise<Map<string, number>> {
+  const rows = await fetchAllPages((from, to) => supabase.from('procurement_receipt_lines').select('item_id,quantity,receipt_id,procurement_receipts!inner(procurement_id,erp_docstatus,erp_cancelled_at)')
+    .eq('procurement_receipts.procurement_id', procurementId).is('procurement_receipts.erp_cancelled_at', null).order('receipt_id').order('item_id').range(from, to));
+  const sums = new Map<string, number>();
+  for (const row of rows) if (row.procurement_receipts.erp_docstatus !== 2) sums.set(row.item_id, ((sums.get(row.item_id) ?? 0) * 1000 + Number(row.quantity) * 1000) / 1000);
+  return sums;
+}
+
+/**
  * The lines already recorded for a receipt (kind `receipt`) or a bill (kind `bill`), for the editor to start from. The
  * editor replaces every line on save, so a list cut at one page would lose the rest.
  */
