@@ -1,0 +1,13 @@
+source_row_id,request_number,status,requested_on,decided_on,paid_on,requester_name,approver_names,project_code,supplier_name,invoice_number,invoice_date,amount,currency,tax_amount,description,document_links
+H-0001,OLD-0001,Paid,2026-03-02,2026-03-04,2026-03-09,Person One,Person Two|Person Three,PRJ-A,Supplier Alpha,INV-100,2026-02-27,12500000,IDR,1250000,Rental of lifting equipment,https://files.example.test/OLD-0001/invoice.pdf|https://files.example.test/OLD-0001/handover.pdf
+H-0002,OLD-0002,Open,2026-12-20,,,Person Two,,,Supplier Beta,,,4800000,IDR,,Site transport,
+H-0003,OLD-0003,Ditolak,2026-04-05,2026-04-08,,Person One,Person Three,PRJ-A,Supplier Alpha,INV-101,2026-04-01,3200000,IDR,,Spare parts,
+H-0004,OLD-0004,Dibatalkan,2026-05-09,,,Person Four,,PRJ-B,Supplier Gamma,INV-310,2026-05-08,7750000,IDR,,Scaffolding,
+H-0001,OLD-0006,Lunas,2026-05-14,2026-05-15,2026-05-20,Person One,Person Two,PRJ-A,Supplier Alpha,INV-102,2026-05-12,12500000,IDR,,Rental of lifting equipment,
+H-0006,OLD-0007,Partly done,2026-06-02,,,Person Four,,PRJ-B,Supplier Gamma,INV-311,2026-06-01,1200000,IDR,,Site signs,
+H-0007,OLD-0008,Paid,2026-06-08,2026-06-09,2026-06-15,Person One,Person Two,PRJ-Z,Supplier Delta,INV-400,2026-06-05,6000000,IDR,,Concrete testing,
+H-0008,OLD-0009,Paid,2026-06-11,2026-06-12,2026-06-18,Person Four,Person Two,,Supplier Delta,INV-401,2026-06-10,0,IDR,,Office supplies,
+H-0009,OLD-0010,Menunggu,2026-12-12,,,Person Two,,PRJ-A,Supplier Beta,INV-204,2026-12-10,4800000,IDR,,Site transport,
+H-0010,OLD-0011,Paid,2026-06-01,2026-06-02,2026-06-05,Person Four,Person Two,,Supplier Delta,INV-402,2026-05-30,2100000,IDR,,Printer service,
+H-0011,OLD-0012,Paid,2026-07-03,2026-07-06,2026-07-10,Person One,Person Two|Person Three,PRJ-B,Supplier Gamma,INV-312,2026-07-01,9900000,IDR,990000,Scaffolding,https://files.example.test/OLD-0012/missing.pdf|https://archive.example.test/OLD-0012/invoice.pdf
+H-0012,OLD-0200,Lunas,2026-08-08,2026-08-10,2026-08-14,Person One,Person Two,PRJ-A,Supplier Alpha,INV-103,2026-08-05,5000000,IDR,,"Crane inspection, August",
