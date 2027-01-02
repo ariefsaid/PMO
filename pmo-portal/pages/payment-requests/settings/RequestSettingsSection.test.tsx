@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter } from 'react-router';
@@ -80,6 +80,19 @@ describe('the payment request settings', () => {
     expect(api.archiveRequiredDocument).not.toHaveBeenCalled();
     await userEvent.click(await screen.findByRole('button', { name: 'Archive' }));
     await waitFor(() => expect(api.archiveRequiredDocument.mock.calls[0][0]).toBe('d1'));
+  });
+
+  it('a refused document keeps the form open with the reason in focus', async () => {
+    api.saveRequiredDocument.mockRejectedValue(refusal('PR_BAD_VALUE'));
+    show();
+    await userEvent.click(await screen.findByRole('button', { name: /^Row actions/ }));
+    await userEvent.click(await screen.findByRole('menuitem', { name: 'Edit' }));
+    const form = within(await screen.findByRole('dialog'));
+    await userEvent.type(form.getByLabelText(/^Document name/), ' 2');
+    await userEvent.click(form.getByRole('button', { name: 'Save' }));
+    const reason = await form.findByTestId('entity-modal-save-error');
+    await waitFor(() => expect(reason).toHaveFocus());
+    expect(form.getByLabelText(/^Document name/)).toHaveValue('Tax invoice 2');
   });
 
   it('every field is inactive for a person who is not an Admin', async () => {

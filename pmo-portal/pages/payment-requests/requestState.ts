@@ -1,6 +1,6 @@
 import type { TFunction } from 'i18next';
 import type { StatusVariant } from '@/src/components/blocks/StatusPill';
-import type { PaymentRequestListRow, PaymentRequestStatus, WaitingStepOfRequest } from '@/src/lib/paymentRequests/contract';
+import type { PaymentRequestListRow, PaymentRequestStatus, PaymentStateOfRequest, WaitingStepOfRequest } from '@/src/lib/paymentRequests/contract';
 
 /** Where a request stands, in words and a tone. The list, the page and the purchase say it the same way. */
 export interface RequestBadge { variant: StatusVariant; label: string }
@@ -9,7 +9,7 @@ export interface RequestBadge { variant: StatusVariant; label: string }
 export const stepBadge = (step: WaitingStepOfRequest['step'], t: TFunction): RequestBadge => ({ variant: 'warn', label: t(`paymentRequests:step.${step}`, step) });
 
 /** The badge of a request. While the checks wait, it names Finance, because one or two checks can be open. */
-export function requestBadge(r: { status: PaymentRequestStatus; waiting: readonly Pick<WaitingStepOfRequest, 'step'>[]; paymentState: PaymentRequestListRow['payment_state'] }, t: TFunction): RequestBadge {
+export function requestBadge(r: { status: PaymentRequestStatus; waiting: readonly Pick<WaitingStepOfRequest, 'step'>[]; paymentState: PaymentStateOfRequest | null }, t: TFunction): RequestBadge {
   if (r.status === 'waiting') {
     const step = r.waiting[0]?.step;
     if (!step) return { variant: 'warn', label: t('paymentRequests:status.waiting', 'Waiting for approval') };
