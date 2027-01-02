@@ -21,7 +21,7 @@ const toRow = ({ index, cells }: ServerRow): AccountingReferenceImportRow => ({
   request_number: orNull(cells.requestNumber), accounting_reference: orNull(cells.reference), entity: orNull(cells.entity),
 });
 
-/** Import of accounting references by request number. The database decides each row, at the preview and at the save. */
+/** Import of accounting references by request number, or by payment number for a part payment. The database decides each row, at the preview and at the save. */
 export function makePaymentReferenceImportDescriptor(
   calls: Pick<AccountingReferenceRepository, 'importPreview' | 'importSave'>, t?: TFunction,
 ): ImportDescriptor<AccountingReferenceImportRow> {
@@ -44,7 +44,9 @@ export function makePaymentReferenceImportDescriptor(
         : L('paymentRequestsImport:reference.refused.kind', 'Kind is not known. Enter request, bill or payment');
       case 'repeated_in_file': {
         const first = sent.find((other) => groupOf(other.request_number, other.entity) === groupOf(row.request_number, row.entity));
-        return fill('paymentRequestsImport:reference.refused.repeated', 'Same number and kind as row {{row}}', { row: first?.n ?? row.n });
+        // A payment can stand in the file by its request and by its own number, so the two rows need not have one number.
+        return first && first.n !== row.n ? fill('paymentRequestsImport:reference.refused.repeated', 'Same number and kind as row {{row}}', { row: first.n })
+          : L('paymentRequestsImport:reference.refused.repeatedRecord', 'Same record as another row in this file');
       }
       default: return L('paymentRequestsImport:refusedOther', 'This row cannot be saved');
     }
@@ -81,7 +83,8 @@ export function makePaymentReferenceImportDescriptor(
     maxRows: PAYMENT_IMPORT_MAX_ROWS,
     template: { version: 1, example: { requestNumber: 'PP-0001', reference: 'ACC-2026-0001', entity: 'request' }, lists: { entity: [...KINDS] } },
     fields: [
-      F('requestNumber', L('paymentRequestsImport:reference.field.number', 'Request number'), ['request_number', 'Request number', 'Nomor permintaan', 'No. permintaan'], true, { previewSize: 170 }),
+      F('requestNumber', L('paymentRequestsImport:reference.field.number', 'Request number'), ['request_number', 'Request number', 'Nomor permintaan', 'No. permintaan'], true,
+        { previewSize: 170, hint: L('paymentRequestsImport:reference.hint.number', 'A payment of a request with several payments: enter the payment number.') }),
       F('reference', L('paymentRequestsImport:reference.field.reference', 'Accounting reference'), ['accounting_reference', 'Accounting reference', 'Referensi akuntansi', 'Reference', 'Referensi'], true, { previewSize: 190 }),
       F('entity', L('paymentRequestsImport:reference.field.kind', 'Kind'), ['entity', 'Kind', 'Jenis', 'For', 'Untuk'], false,
         { previewSize: 120, hint: L('paymentRequestsImport:reference.hint.kind', 'request, bill or payment. Blank means request.') }),

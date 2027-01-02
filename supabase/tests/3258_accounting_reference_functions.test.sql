@@ -5,6 +5,9 @@
 --   mut:ar_rows_limit ....... 'a file goes in calls of at most 500 rows'
 --   mut:ar_rows_org ......... 'a number of another organisation is unknown'
 --   mut:ar_one_payment ...... 'a request with two payments has no single payment'
+--   mut:ar_pay_number ....... 'each part payment of a request takes its reference by the payment number'
+--   mut:ar_pay_live / pay_request ... 'a payment that is not paid, a cancelled one, one without a request and one of another organisation have no known number'
+--   mut:ar_pay_single ....... 'a payment number that stands on two payments names no single one'
 --   mut:ar_kind / number / target / repeated / blank / long ... 'every row is answered with its case and its code'
 --   mut:ar_case ............. 'a second save of the same rows answers unchanged for each'
 --   mut:ar_set_role / preview_role / save_role ... 'only Finance and an Admin ...'
@@ -120,9 +123,25 @@ select is(pg_temp.short(pg_temp.file('00a4', 'save', rows)), '1 unchanged, 2 unc
   'a second save of the same rows answers unchanged for each') from f;
 select is((select count(*) from accounting_reference_events), (select c from n), 'and adds nothing');
 set local session_replication_role = replica;
-insert into payments (org_id, procurement_id, invoice_id, status, date, amount, currency) values (pg_temp.i('000a'), pg_temp.i('0c03'), pg_temp.i('0e04'), 'Paid', '2026-01-13', 50, 'IDR');
+insert into payments (id, org_id, procurement_id, invoice_id, pay_number, status, date, amount, currency, erp_cancelled_at) values
+  (pg_temp.i('0d11'), pg_temp.i('000a'), pg_temp.i('0c03'), pg_temp.i('0e04'), 'PAY-11', 'Paid', '2026-01-13', 20, 'IDR', null), (pg_temp.i('0d12'), pg_temp.i('000a'), pg_temp.i('0c03'), null, 'PAY-12', 'Paid', '2026-01-14', 20, 'IDR', null),
+  (pg_temp.i('0d13'), pg_temp.i('000a'), pg_temp.i('0c03'), pg_temp.i('0e04'), 'PAY-13', 'Scheduled', '2026-01-15', 5, 'IDR', null), (pg_temp.i('0d14'), pg_temp.i('000a'), pg_temp.i('0c03'), pg_temp.i('0e04'), 'PAY-14', 'Paid', '2026-01-15', 5, 'IDR', now()),
+  (pg_temp.i('0d15'), pg_temp.i('000a'), pg_temp.i('0c04'), pg_temp.i('0e06'), 'PAY-15', 'Paid', '2026-01-15', 5, 'IDR', null), (pg_temp.i('0d16'), pg_temp.i('000b'), pg_temp.i('0c0b'), null, 'PAY-16', 'Paid', '2026-01-15', 5, 'IDR', null),
+  (pg_temp.i('0d17'), pg_temp.i('000a'), pg_temp.i('0c03'), pg_temp.i('0e04'), 'PAY-17', 'Paid', '2026-01-15', 5, 'IDR', null), (pg_temp.i('0d18'), pg_temp.i('000a'), pg_temp.i('0c03'), pg_temp.i('0e04'), 'PAY-17', 'Paid', '2026-01-15', 5, 'IDR', null);
 set local session_replication_role = origin;
 select is(pg_temp.short(pg_temp.file('00a4', 'preview', '[{"n": 1, "request_number": "REQ-1", "accounting_reference": "GL-12", "entity": "payment"}]')), '1 refused entity_unknown', 'a request with two payments has no single payment');
+create function pg_temp.pay(n int, number text, ref text, kind text default 'payment') returns jsonb language sql as $$ select jsonb_build_object('n', n, 'request_number', number, 'accounting_reference', ref, 'entity', kind) $$;
+select is(pg_temp.short(pg_temp.file('00a4', 'save', jsonb_build_array(pg_temp.pay(1, 'PAY-11', 'GL-31'), pg_temp.pay(2, ' PAY-12 ', 'GL-32')))), '1 new, 2 new', 'each part payment of a request takes its reference by the payment number');
+select is((select string_agg(right(entity_id::text, 4) || ' ' || reference, ', ' order by reference) from accounting_references where entity_type = 'payment' and reference like 'GL-3%'), '0d11 GL-31, 0d12 GL-32', 'and the reference stands on that payment');
+select is(pg_temp.short(pg_temp.file('00a4', 'preview', jsonb_build_array(pg_temp.pay(1, 'PAY-13', 'G'), pg_temp.pay(2, 'PAY-14', 'G'), pg_temp.pay(3, 'PAY-15', 'G'), pg_temp.pay(4, 'PAY-16', 'G'), pg_temp.pay(5, 'PAY-11', 'G', 'bill')))),
+  '1 refused number_unknown, 2 refused number_unknown, 3 refused number_unknown, 4 refused number_unknown, 5 refused number_unknown', 'a payment that is not paid, a cancelled one, one without a request and one of another organisation have no known number');
+select is(pg_temp.short(pg_temp.file('00a4', 'preview', jsonb_build_array(pg_temp.pay(1, 'PAY-17', 'G')))), '1 refused entity_unknown', 'a payment number that stands on two payments names no single one');
+savepoint one_payment;
+set local session_replication_role = replica;
+delete from payments where procurement_id = pg_temp.i('0c03') and id <> pg_temp.i('0d11');
+set local session_replication_role = origin;
+select is(pg_temp.short(pg_temp.file('00a4', 'preview', jsonb_build_array(pg_temp.pay(1, 'REQ-1', 'G'), pg_temp.pay(2, 'PAY-11', 'H')))), '1 changed, 2 refused repeated_in_file', 'one payment named by its request and by its own number is there twice');
+rollback to savepoint one_payment;
 select is(pg_temp.file('00a4', c, j), '22023', 'a file goes in calls of 1 to 500 rows, each with its number: ' || left(coalesce(j::text, 'none'), 30)) from unnest(array['preview', 'save']) c
   cross join (values ('[]'::jsonb), ('{}'), (null), ('[{"request_number": "REQ-1"}]'), ((select jsonb_agg(jsonb_build_object('n', g, 'request_number', 'REQ-1')) from generate_series(1, 501) g))) x(j);
 
