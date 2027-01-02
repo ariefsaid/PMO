@@ -115,16 +115,16 @@ test('JOB-claim-link-costs a project control manager reads a purchase and its cl
 
     await test.step('an open order of 1,000 and its paid claim of 1,000 lower what is left after open orders by 1,000', async () => {
       const left = page.getByTestId('project-budget-figures').getByTestId('stat-tile').filter({ hasText: 'Left after open orders' });
-      await expect(left).toContainText(usd('8,350'));   // 10,000 less the spending of 1,650
+      await expect(left.getByText('$8,350', { exact: true })).toBeVisible();   // 10,000 less the spending of 1,650
       const pipes = randomUUID();
       sqlAsOwner(`insert into public.procurements (id, org_id, project_id, title, status, currency, budget_category, total_value, requested_by_id)
         values ('${pipes}', '${org.id}', '${project.id}', 'Pipes', 'Ordered', 'USD', 'Materials', 1000, '${reader.id}');`);
       await page.goto(`/projects/${project.id}/budget`);
-      await expect(left).toContainText(usd('7,350'), FIRST_LOAD);
+      await expect(left.getByText('$7,350', { exact: true })).toBeVisible(FIRST_LOAD);
       const pipesClaim = claim(separate, 'Pipes paid in cash', [[1000, pipes]]);
       await page.goto(`/projects/${project.id}/budget`);
       await expect(page.locator('main')).toContainText(usd('2,650'), FIRST_LOAD);   // the claim is spending now
-      await expect(left).toContainText(usd('7,350'));
+      await expect(left.getByText('$7,350', { exact: true })).toBeVisible();
       await shot('left-after-open-orders-1440');
       sqlAsOwner(`delete from public.expense_claim_lines where claim_id = '${pipesClaim}'; delete from public.expense_claims where id = '${pipesClaim}'; delete from public.procurements where id = '${pipes}';`);
     });
