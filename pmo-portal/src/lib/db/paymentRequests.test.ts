@@ -48,6 +48,7 @@ const CALLS: [string, () => Promise<unknown>, string, Record<string, unknown>, u
   ['paymentLists.remove', () => lists.remove('n', 'Withdrawn'), CLIENT_FUNCTIONS.paymentLists.remove, { p_line_id: 'n', p_comment: 'Withdrawn' }, null],
   ['paymentLists.move', () => lists.move('n', 2), CLIENT_FUNCTIONS.paymentLists.move, { p_line_id: 'n', p_position: 2 }, null],
   ['paymentLists.setDate', () => lists.setDate('n', null), CLIENT_FUNCTIONS.paymentLists.setDate, { p_line_id: 'n', p_planned_date: null }, null],
+  ['paymentLists.setPlannedDate', () => lists.setPlannedDate('l', '2026-11-16'), CLIENT_FUNCTIONS.paymentLists.setPlannedDate, { p_list_id: 'l', p_planned_date: '2026-11-16' }, null],
   ['paymentLists.send', () => lists.send('l', 'u'), CLIENT_FUNCTIONS.paymentLists.send, { p_list_id: 'l', p_decider_id: 'u' }, { list_id: 'l', status: 'sent' }],
   ['paymentLists.recall', () => lists.recall('l'), CLIENT_FUNCTIONS.paymentLists.recall, { p_list_id: 'l' }, { list_id: 'l', status: 'recalled' }],
   ['paymentLists.decide', () => lists.decide('n', 'not_now', 'next week'), CLIENT_FUNCTIONS.paymentLists.decide, { p_line_id: 'n', p_decision: 'not_now', p_comment: 'next week' }, { line_id: 'n', list_id: 'l', status: 'sent' }],
