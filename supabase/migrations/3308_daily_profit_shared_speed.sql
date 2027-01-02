@@ -8,6 +8,10 @@
 --   dp_split_amount           (3270) one loop over the weights. The largest weight, and the first of equal ones, takes the rest.
 --   dsr_may_see_revenue (2046) and dsr_may_see_daily_revenue (3185) ask their one project from dsr_revenue_projects (3295), which answers for a set.
 --                             The rule of both rights stands in one place. dp_may_read (3270) stays and asks dsr_may_see_daily_revenue.
+--   management_pack_earned_billed (3144) the report shows totals of a project, and the read carried each cost record of each project. Now the cost lines of
+--                             one source, work order, discipline, currency and reason are one line with their sum, one project at a time. One unknown
+--                             amount makes the sum unknown. A line that stands alone stays as it is. The rights and every other part stay the same.
+--                             record_id names one of the records. A count of persons is not in this read: a line of several records names no person.
 -- Test: supabase/tests/3308_daily_profit_shared_speed.test.sql, and the call counts in 3307. Rollback: rollback/3308_daily_profit_shared_speed_down.sql.
 --
 -- drops: dp_split_amount(numeric,numeric[]) | "with w as (select u.i, coalesce(u.w, 0) as w from unnest(p_weights) with ordinality u(w, i))," | The same split in one loop.
@@ -75,6 +79,7 @@
 -- drops: labour_own_rate_persons(uuid) | "from public.people w join public.people o on o.profile_id = w.profile_id and o.id <> w.id where w.id = r.worker_id" | The same five ways to name a person, each as a join.
 -- drops: labour_own_rate_persons(uuid) | "union all select o.id, 4 from public.people o where o.profile_id = r.person_id) k" | The same five ways to name a person, each as a join.
 -- drops: labour_own_rate_persons(uuid) | "where r.org_id = p_org and r.subject_kind = 'person' and r.archived_at is null" | The same five ways to name a person, each as a join.
+-- drops: management_pack_earned_billed() | "'sources', public.get_projects_plan_actual_sources(v_ids));" | The same sources, with the cost lines added up.
 
 create or replace function public.labour_own_rate_persons(p_org uuid)
 returns table(person uuid, rank integer, rate_id uuid, effective_from date, effective_to date)
@@ -298,3 +303,31 @@ create or replace function public.dsr_may_see_daily_revenue(p_project uuid) retu
   language sql stable security definer set search_path = public, pg_temp as $$
   select exists (select 1 from public.dsr_revenue_projects(array[p_project], true))
 $$;
+
+create or replace function public.management_pack_earned_billed() returns jsonb
+language plpgsql stable security invoker set search_path = public, pg_temp as $$
+declare
+  v_earned jsonb;
+  v_ids uuid[];
+begin
+  select coalesce(jsonb_agg(to_jsonb(e) order by e.project_id, e.currency), '[]'::jsonb),
+         coalesce(array_agg(distinct e.project_id), '{}'::uuid[])
+    into v_earned, v_ids
+    from public.management_pack_earned() e;
+  return jsonb_build_object(
+    'earned', v_earned,
+    'projects', (select coalesce(jsonb_object_agg(p.id::text, p.name), '{}'::jsonb)
+                   from public.projects p where p.id = any (v_ids)),
+    'sources', (
+      select coalesce(jsonb_object_agg(s.project_id::text, case when jsonb_typeof(s.sources #> '{money,data}') = 'array' then jsonb_set(s.sources, '{money,data}', (
+               select coalesce(jsonb_agg(to_jsonb(q) order by q.record_id collate "C", q.source), '[]'::jsonb) from (
+                 select m.source, min(m.record_id) as record_id, m.project_id, m.work_order_id, m.discipline_id,
+                        case when count(*) = 1 then min(m.occurred_on) end as occurred_on, case when count(*) = 1 then min(m.reference) end as reference,     -- mut:pack_alone
+                        m.currency, case when count(m.amount) = count(*) then sum(m.amount::numeric)::text end as amount, m.reason,                         -- mut:pack_unknown
+                        sum(m.quantity) as quantity, m.quantity_unit, case when count(*) = 1 then min(m.person_id) end as person_id, m.labour_class_id, m.before_start
+                   from jsonb_to_recordset(s.sources #> '{money,data}') as m(source text, record_id text, project_id text, work_order_id text, discipline_id text, occurred_on text,
+                          reference text, currency text, amount text, reason text, quantity numeric, quantity_unit text, person_id text, labour_class_id text, before_start boolean)
+                  group by m.source, m.project_id, m.work_order_id, m.discipline_id, m.currency, m.reason, m.quantity_unit, m.labour_class_id, m.before_start   -- mut:pack_lines
+               ) q)) else s.sources end), '{}'::jsonb)
+        from public.project_plan_actual_sources(v_ids) s));
+end $$;
