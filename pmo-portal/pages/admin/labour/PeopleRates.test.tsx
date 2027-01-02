@@ -9,7 +9,7 @@ import type { LabourPersonRate, LabourPersonRates, LabourRatePerson } from '@/sr
 
 const repo = vi.hoisted(() => ({
   enabled: vi.fn(), classes: vi.fn(), rates: vi.fn(), assignments: vi.fn(), people: vi.fn(), personRates: vi.fn(),
-  savePersonRate: vi.fn(), applyInterval: vi.fn(), saveRate: vi.fn(),
+  setEnabled: vi.fn(), savePersonRate: vi.fn(), applyInterval: vi.fn(), saveRate: vi.fn(),
 }));
 const h = vi.hoisted(() => ({ role: 'Finance' }));
 vi.mock('@/src/lib/repositories/labourCost', () => ({ labourCostRepository: repo }));
@@ -123,6 +123,16 @@ describe("Labour cost: people's rates", () => {
     expect(screen.getByText('Only Admin or Finance can change rates.')).toBeVisible();
     expect(screen.queryByRole('button', { name: /Set rate|Add rate/ })).toBeNull();
     expect(screen.queryByRole('columnheader', { name: 'Class' })).toBeNull();
+  });
+
+  it('stays on Settings after labour cost is turned on there; the other tabs then appear', async () => {
+    repo.enabled.mockResolvedValue(false);
+    repo.setEnabled.mockImplementation(async () => { repo.enabled.mockResolvedValue(true); });
+    const user = open();
+    await user.click(await screen.findByRole('checkbox', { name: 'Cost approved hours in money' }));
+    await waitFor(() => expect(screen.getAllByRole('tab')).toHaveLength(4));
+    expect(screen.getByRole('tab', { name: 'Settings' })).toHaveAttribute('aria-selected', 'true');
+    expect(screen.getByRole('checkbox', { name: 'Cost approved hours in money' })).toBeChecked();
   });
 
   it('speaks Indonesian with the agreed words', async () => {

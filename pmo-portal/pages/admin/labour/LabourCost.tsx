@@ -183,8 +183,10 @@ export default function LabourCost() {
                 label={t('administration:labourCost.switch', 'Cost approved hours in money')}
                 onChange={(v) => {
                   // Labour that counts in project cost stops in the same save, so its effect comes first.
-                  if (!v && countQ.data?.state === 'counted') navigate(countLabourMoneyOffAddress(params));
-                  else if (!shared) m.setEnabled.mutate(v, { onError: fail });
+                  if (!v && countQ.data?.state === 'counted') { navigate(countLabourMoneyOffAddress(params)); return; }
+                  // The page opened here because labour cost is off. Name the tab, so turning it on does not move the page to the people.
+                  url.setFilters({ tab: 'settings' }, { replace: true });
+                  if (!shared) m.setEnabled.mutate(v, { onError: fail });
                   else if (switchDraft) draft.remove('enabled');
                   else stage('enabled', { nextEnabled: v, label: t('administration:labourCost.switchRow', 'Labour cost in money'),
                     current: (state) => state.enabled === enabled, write: () => m.applyIfCurrent.mutateAsync({ kind: 'switch', before: enabled, enabled: v }) });
