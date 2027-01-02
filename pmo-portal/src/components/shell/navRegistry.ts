@@ -42,8 +42,6 @@ export interface NavEntry {
   permission?: [Action, Entity];
   /** The palette checks `permission` too. Without this flag only the rail checks it (behaviour kept as it was before #2986). */
   paletteChecksPermission?: boolean;
-  /** The page has its address and its breadcrumb, but no menu offers it: not the rail, the phone bar or the search. */
-  hidden?: boolean;
   /** Child destinations of the Administration item. */
   sections?: typeof ADMINISTRATION_ENTRIES;
 }
@@ -190,8 +188,8 @@ export const NAV_REGISTRY: readonly NavEntry[] = [
     detail: { pattern: '/site-reports/:reportId', param: 'reportId' } },
   // #3953: daily sales sits below Site reports. Every member may open it; the server decides who sees money.
   { path: '/daily-sales', module: 'daily-sales', icon: 'cards', label: 'Daily sales', labelKey: 'shell.nav.dailySales', placement: 'Delivery', audience: 'everyone' },
-  // Daily profit sits below Daily sales. The server decides who reads a project. `hidden` goes when its screen is there.
-  { path: '/daily-profit', module: 'daily-profit', icon: 'cards', label: 'Daily profit', labelKey: 'shell.nav.dailyProfit', placement: 'Delivery', audience: 'everyone', hidden: true },
+  // Daily profit sits below Daily sales. The server decides who reads a project.
+  { path: '/daily-profit', module: 'daily-profit', icon: 'cards', label: 'Daily profit', labelKey: 'shell.nav.dailyProfit', placement: 'Delivery', audience: MASTER_DATA },
   // #3275: the HR group. Leave and Clearance show only where the organisation switched them on.
   { path: '/people', module: 'people', icon: 'user', label: 'People', labelKey: 'shell.nav.people', placement: 'HR', audience: 'everyone',
     detail: { pattern: '/people/:personId', param: 'personId' } },

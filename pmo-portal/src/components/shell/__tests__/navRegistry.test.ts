@@ -51,7 +51,7 @@ describe('navigation registry — every entry is complete', () => {
     const paths = NAV_REGISTRY.map((entry) => entry.path);
     expect(NAVIGATION_ORDER).toEqual(paths);
     expect(MODULES.map((module) => module.path)).toEqual(paths);
-    expect(ALL_ITEMS.map((item) => item.to)).toEqual(NAV_REGISTRY.filter((entry) => entry.placement !== 'foot' && !entry.hidden).map((entry) => entry.path));
+    expect(ALL_ITEMS.map((item) => item.to)).toEqual(NAV_REGISTRY.filter((entry) => entry.placement !== 'foot').map((entry) => entry.path));
   });
 
   it('keeps no placeholder title for a path the registry already names', () => {
@@ -66,22 +66,11 @@ describe('navigation registry — every entry is complete', () => {
   });
 });
 
-describe('navigation registry: a hidden entry', () => {
-  it('keeps its breadcrumb while no menu offers it', () => {
-    expect(NAV_REGISTRY.filter((entry) => entry.hidden).map(({ path }) => path)).toEqual(['/daily-profit']);
-    for (const role of ROLES) {
-      expect(railPaths({ role, realRole: role })).not.toContain('/daily-profit');
-      expect(modulesForRole(role).map((module) => module.path)).not.toContain('/daily-profit');
-    }
-    expect(breadcrumbForPath('/daily-profit')).toEqual([expect.objectContaining({ label: 'Daily profit', i18nKey: 'shell.nav.dailyProfit' })]);
-  });
-});
-
 const cases = NAV_REGISTRY.flatMap((entry) => ROLES.map((role) => [entry.path, role, entry] as const));
 
 describe('navigation registry — presence and gate per entry and viewer role', () => {
   it.each(cases)('%s for %s', (path, role, entry) => {
-    const inAudience = !entry.hidden && audienceRoles(entry.audience).includes(role);
+    const inAudience = audienceRoles(entry.audience).includes(role);
     const inRail = entry.placement !== 'foot';
 
     // The rail and phone bar: present exactly for the audience, with every switch in the entry's favour.
@@ -112,7 +101,7 @@ describe('navigation registry — presence and gate per entry and viewer role', 
 const APP_AUDIENCES: Record<string, string> = {
   '/approvals': 'AXPF', '/': 'AXPFE', '/sales': 'AXPF', '/companies': 'AXPF', '/contacts': 'AXPF',
   '/projects': 'AXPFE', '/work-orders': 'AXPFE', '/procurement': 'AXPFE', '/stock': 'AXPFE',
-  '/equipment': 'AXPFE', '/equipment/assets': 'AXPFE', '/safety': 'AXPFE', '/site-reports': 'AXPFE', '/daily-sales': 'AXPFE', '/daily-profit': '',
+  '/equipment': 'AXPFE', '/equipment/assets': 'AXPFE', '/safety': 'AXPFE', '/site-reports': 'AXPFE', '/daily-sales': 'AXPFE', '/daily-profit': 'AXPF',
   '/people': 'AXPFE', '/crews': 'AXPFE', '/leave': 'AXPFE', '/clearance': 'AXPFE', '/expiring-documents': 'AXPFE',
   '/companies?type=Vendor': 'APF', '/incidents': 'AXPFE', '/meetings': 'AXPFE', '/calendar': 'AXPFE',
   '/finance': 'AXF', '/finance/billing-board': 'AXF', '/finance/billing-plan': 'PE',
