@@ -53,19 +53,12 @@ function useWorkingDaysIn(enabled: boolean): (day: string) => number | null {
   };
 }
 
-/** Who may save the monthly cost of an owned machine. The record and the daily profit list share this rule. */
-// eslint-disable-next-line react-refresh/only-export-components -- hook co-located with its section and shared with the daily profit list; HMR-only lint concern
-export function useMaySetMachineCost(): boolean {
-  const { realRole, effectiveRole } = useEffectiveRole();
-  return usePermission()('transition', 'equipmentAvailability', { record: { viewOnly: realRole !== effectiveRole, ownership: 'owned' } });
-}
-
 /** The monthly cost of a machine, for daily profit. An owned machine has its own cost; a rented machine reads its rental terms. */
 export function MonthlyCostSection({ asset }: { asset: Asset }) {
   const may = usePermission();
   const { realRole, effectiveRole } = useEffectiveRole();
   const record = { viewOnly: realRole !== effectiveRole, ownership: asset.ownership ?? undefined };
-  const mayWrite = may('transition', 'equipmentAvailability', { record });
+  const mayWrite = may('set', 'machineMonthlyCost', { record });
   if (!mayWrite && !may('view', 'equipmentCosting')) return null;
   return asset.ownership === 'rented'
     ? <RentedCost asset={asset} mayOpenTerms={may('manage', 'equipmentAvailability', { record })} />
