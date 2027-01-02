@@ -80,6 +80,7 @@ export function codeSplittingGroups() {
     { name: 'app-routes', test: isRouteTableModule },
     ...PAGE_GROUPS.map((name) => ({ name, test: (id: string) => pageGroup.get(id) === name })),
     { name: 'app-data', test: isFirstPaintDataModule },
-    { name: (id: string) => togetherChunk.get(id) ?? null },
+    // Its imports stay in their own files: other pages load some of them, and would then load this whole chunk.
+    { name: (id: string) => togetherChunk.get(id) ?? null, includeDependenciesRecursively: false },
   ];
 }
