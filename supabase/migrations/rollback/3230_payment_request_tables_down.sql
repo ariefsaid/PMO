@@ -6,6 +6,7 @@ drop table public.payment_request_document_files;
 drop table public.payment_request_files;
 drop table public.payment_request_documents;
 drop table public.payment_requests;
+drop function public.payment_request_invoice_key(uuid, text, text);
 drop table public.payment_required_documents;
 drop table public.payment_request_settings;
 drop table public.payment_request_erp_release;
