@@ -84,7 +84,7 @@ describe('labour groups without a class', () => {
     const r = run([wo('A')], [hours('A', '400.00', 0, { recordId: null, quantity: null, labourClassId: null }), hours('A', null, 8, { recordId: null, reason: 'hours-only' })]);
     expect(r.workOrders[0].direct).toBe('400.00');
     expect(r.workOrders[0].crewHours).toBe(8);
-    expect(r.workOrders[0].labour).toEqual([{ classId: null, hours: null, amount: '400.00' }]);
+    expect(r.workOrders[0].labour).toEqual([{ classId: null, hours: null, amount: '400.00', withTimesheets: true }]);
   });
 
   it('names one key per side of the start date', () => {
