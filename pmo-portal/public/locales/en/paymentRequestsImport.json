@@ -153,6 +153,7 @@
     "every": "Every row in the file",
     "rowNumber": "Row {{n}}",
     "last": "Last import",
+    "lastBy": "{{date}}, by {{name}}",
     "see": "See the result and the total per project",
     "downloadShort": "Download the refused rows",
     "card": "History from the old system",

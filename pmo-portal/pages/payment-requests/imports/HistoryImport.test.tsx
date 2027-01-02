@@ -18,6 +18,7 @@ vi.mock('@/src/auth/usePermission', async () => {
   const { can } = await vi.importActual<typeof import('@/src/auth/policy')>('@/src/auth/policy');
   return { usePermission: () => (action: never, entity: never) => can(action, entity, { realRole: h.role } as never) };
 });
+import { settingsGroupForHash } from '@/src/lib/admin/settingsGroups';
 import { HistoryImport } from './HistoryImport';
 
 const grid = readCsvGrid(readFileSync(join(process.cwd(), 'src/lib/paymentRequests/__fixtures__/history-sample.csv'), 'utf8'));
@@ -25,13 +26,16 @@ const sheet = grid.rows.map((cells) => cells.map((cell) => cell.text).join('\t')
 const REASON: Record<number, [string, string]> = { 6: ['refused', 'duplicate_in_file'], 7: ['refused', 'status_unknown'], 8: ['refused', 'project_unknown'], 9: ['refused', 'amount_invalid'], 10: ['left_out', 'already_entered'] };
 interface Sent { n: number; source_row_id: string; currency: string }
 const stored: Sent[] = [];
+const last: { answer: object } = { answer: {} };
+const NONE = { batch_id: null, created_at: null, created_by_name: null, rows: [], links: [], totals: [] };
 const answers = (rows: Sent[]) => rows.map(({ n }) => ({ n, case: REASON[n]?.[0] ?? 'new', reason: REASON[n]?.[1] ?? null, warning: null }));
 const server = (name: string, args: { p_rows: Sent[]; p_batch_id: string }) => {
   if (name === 'payment_request_import_preview') return answers(args.p_rows);
   if (name === 'payment_request_import_save') { stored.push(...args.p_rows); return { batch_id: args.p_batch_id, rows: answers(args.p_rows) }; }
   if (name === 'payment_request_import_result') {
+    if (args.p_batch_id === null) return last.answer;
     return {
-      batch_id: args.p_batch_id, rows: stored.map(({ n, source_row_id }) => ({ n, source_row_id, outcome: REASON[n]?.[0] ?? 'loaded', reason: REASON[n]?.[1] ?? null, request_id: null })).sort((a, b) => a.n - b.n),
+      batch_id: args.p_batch_id, created_at: '2026-12-28T03:00:00Z', created_by_name: 'Ada Admin', rows: stored.map(({ n, source_row_id }) => ({ n, source_row_id, outcome: REASON[n]?.[0] ?? 'loaded', reason: REASON[n]?.[1] ?? null, request_id: null })).sort((a, b) => a.n - b.n),
       links: [{ request_id: 'r-1', number: 'OLD-0012', url: 'https://archive.example.test/OLD-0012/invoice.pdf', reason: 'host_not_allowed' }],
       totals: [{ project_code: 'PRJ-B', currency: 'IDR', source_amount: 18850000, stored_amount: 17650000 }, { project_code: null, currency: 'IDR', source_amount: 6900000, stored_amount: 6900000 },
         { project_code: 'PRJ-C', currency: 'USD', source_amount: 10.5, stored_amount: 10.5 }],
@@ -56,17 +60,39 @@ async function toPreview(user: ReturnType<typeof userEvent.setup>) {
   return within(dialog).findByRole('button', { name: 'Load 7 rows' });
 }
 beforeEach(() => {
-  h.role = 'Admin'; h.on = true; stored.length = 0; h.file.mockReset();
+  h.role = 'Admin'; h.on = true; last.answer = NONE; stored.length = 0; h.file.mockReset();
   h.rpc.mockReset().mockImplementation((name: string, args: never) => Promise.resolve({ error: null, data: server(name, args) }));
   h.invoke.mockReset().mockResolvedValue({ error: null, data: { checked: 4, reached: 3, not_reached: 1, remaining: 0 } });
 });
 
 describe('history import', () => {
-  it.each([['Admin', true, true], ['Finance', true, false], ['Executive', true, false], ['Project Manager', true, false], ['Admin', false, false]])('%s with the setting %s sees the card: %s', (role, on, seen) => {
+  it.each([['Admin', true, true], ['Finance', true, false], ['Executive', true, false], ['Project Manager', true, false], ['Admin', false, false]])('%s with the setting %s sees the card: %s', async (role, on, seen) => {
     h.role = role; h.on = on;
     setup();
     expect(screen.queryByRole('heading', { name: 'History from the old system' }) !== null).toBe(seen);
-    expect(h.rpc).not.toHaveBeenCalled();
+    // The link "Import history" and the settings menu open the section that owns this anchor.
+    if (seen) expect(settingsGroupForHash('accounting', `#${screen.getByRole('heading', { name: 'History from the old system' }).id}`)).toBe('accounting-payment-requests');
+    // The card reads the last import. Nobody else asks for it.
+    if (seen) await waitFor(() => expect(h.rpc).toHaveBeenCalled());
+    expect(h.rpc.mock.calls).toEqual(seen ? [['payment_request_import_result', { p_batch_id: null }]] : []);
+  });
+
+  it('S5-7 shows the last import after the page loads again: date, person, loaded and refused rows', async () => {
+    last.answer = { ...NONE, batch_id: 'b-1', created_at: '2026-12-20T03:00:00Z', created_by_name: 'Ada Admin', rows: ['loaded', 'loaded', 'refused', 'left_out'].map((outcome, i) => ({ n: i + 2, source_row_id: `H-${i}`, outcome, reason: null, request_id: null })) };
+    setup();
+    expect(await screen.findByText('Last import')).toBeInTheDocument();
+    expect(screen.getByText(/20 Dec 2026, by Ada Admin/)).toBeInTheDocument();
+    expect(screen.getByText('Loaded').parentElement).toHaveTextContent('Loaded2');
+    expect(screen.getByText('Refused').parentElement).toHaveTextContent('Refused1');
+    // The rows of the file are gone with the page, so there is nothing to download from.
+    expect(screen.queryByRole('button', { name: 'Download the refused rows' })).toBeNull();
+    expect(h.invoke).not.toHaveBeenCalled();
+  });
+
+  it('S5-7 shows no last import before the first one', async () => {
+    setup();
+    await waitFor(() => expect(h.rpc).toHaveBeenCalled());
+    expect(screen.queryByText('Last import')).toBeNull();
   });
 
   it('takes hosts as names, refuses an address and removes one again', async () => {
