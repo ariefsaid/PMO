@@ -221,8 +221,9 @@ end $$;
 revoke all on function public.dp_day_records(uuid, uuid, date, boolean, jsonb) from public, anon, authenticated;
 grant execute on function public.dp_day_records(uuid, uuid, date, boolean, jsonb) to service_role;
 
+-- random_page_cost: the tables are in memory, so an index lookup costs about as much as a page of a scan. It changes the plan and no figure.
 create or replace function public.daily_profit_day(p jsonb) returns jsonb
-  language plpgsql stable security definer set search_path = public, pg_temp as $$
+  language plpgsql stable security definer set search_path = public, pg_temp set random_page_cost = 1.1 as $$
 declare v_org uuid; v_project uuid; v_date date; v_later boolean; v_pay boolean; v_day jsonb;
 begin
   perform public.assert_not_light();

@@ -231,8 +231,9 @@ grant execute on function public.dp_read_date(jsonb, text), public.dp_read_perio
   public.dp_left_out_seen(uuid, date, date, boolean) to service_role;
 
 -- ── the page of one project ─────────────────────────────────────────────────────────────────────────
+-- random_page_cost: the tables are in memory, so an index lookup costs about as much as a page of a scan. It changes the plan and no figure.
 create or replace function public.daily_profit_page(p jsonb) returns jsonb
-  language plpgsql stable security definer set search_path = public, pg_temp as $$
+  language plpgsql stable security definer set search_path = public, pg_temp set random_page_cost = 1.1 as $$
 declare v_org uuid; v_project uuid; v_pay boolean; v_currency text; v_from date; v_to date; v_ans jsonb;
 begin
   perform public.assert_not_light();
@@ -264,7 +265,7 @@ end $$;
 
 -- ── the projects side by side ───────────────────────────────────────────────────────────────────────
 create or replace function public.daily_profit_projects(p jsonb) returns jsonb
-  language plpgsql stable security definer set search_path = public, pg_temp as $$
+  language plpgsql stable security definer set search_path = public, pg_temp set random_page_cost = 1.1 as $$
 declare v_org uuid; v_from date; v_to date; v_named uuid[]; v_readable uuid[]; v_managed boolean; v_days boolean := p -> 'days' = 'true'::jsonb; v_pay boolean;
 begin
   perform public.assert_not_light();
@@ -309,7 +310,7 @@ end $$;
 
 -- ── people and machines that are left out ───────────────────────────────────────────────────────────
 create or replace function public.daily_profit_left_out(p jsonb) returns jsonb
-  language plpgsql stable security definer set search_path = public, pg_temp as $$
+  language plpgsql stable security definer set search_path = public, pg_temp set random_page_cost = 1.1 as $$
 declare v_org uuid; v_from date; v_to date; v_pay boolean; v_people boolean; v_machines boolean;
 begin
   perform public.assert_not_light();
