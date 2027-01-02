@@ -12,6 +12,7 @@
 -- drops: payment_request_live_bill_net(uuid) | "+ coalesce((select sum(coalesce(d.net_total, d.grand_total)) from public.procurement_erp_links l" | the same rule, now in the one function that holds it
 -- drops: payment_request_live_bill_net(uuid) | "join public.erp_purchase_documents d on d.id = l.erp_purchase_document_id" | the same rule, now in the one function that holds it
 -- drops: payment_request_live_bill_net(uuid) | "where l.procurement_id = p_procurement_id and d.erp_doctype = 'Purchase Invoice' and d.erp_docstatus = 1), 0)" | the same rule, now in the one function that holds it
+-- drops: procurement_payment_within_ceiling(uuid) | "and (v_org is distinct from public.auth_org_id() or not public.is_active_member()" | the same line, with the caller asked once
 -- drops: procurement_payment_within_ceiling(uuid) | "select coalesce(sum(case when i.tax_treatment = 'inclusive' then i.amount - i.tax_amount else i.amount end), 0)," | the same rule, now in the one function that holds it
 -- drops: procurement_payment_within_ceiling(uuid) | "count(*)" | the same rule, now in the one function that holds it
 -- drops: procurement_payment_within_ceiling(uuid) | "into v_net, v_count" | the same rule, now in the one function that holds it
@@ -65,7 +66,7 @@ begin
     from public.procurements p where p.id = p_procurement_id;
   if not found then return; end if;
   if auth.uid() is not null
-     and (v_org is distinct from public.auth_org_id() or not public.is_active_member()
+     and (v_org is distinct from (select public.auth_org_id()) or not public.is_active_member()
           or not (coalesce(public.auth_role() in ('Admin', 'Executive', 'Project Manager', 'Finance'), false)
                   or (public.actor_holds_job_role('project_administrator')                                        -- mut:pa_ceiling
                       and (select p.project_id from public.procurements p where p.id = p_procurement_id) is not null))) then

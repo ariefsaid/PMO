@@ -9,6 +9,7 @@
 -- drops: payment_list_claim_refusal(uuid,uuid) | "and coalesce(a.detail -> 'acting_for', '[]'::jsonb) ? p_actor::text)" | the same rule, now in the one function that holds it
 -- drops: payment_list_claim_refusal(uuid,uuid) | "then 'PR_PAYER_APPROVER: the person who approved the expense claim does not pay it' end" | the same rule, now in the one function that holds it
 -- drops: payment_list_claim_refusal(uuid,uuid) | "from public.expense_claims e where e.id = p_claim_id" | the same rule, now in the one function that holds it
+-- drops: transition_expense_claim(uuid,public.expense_claim_status,text,text) | "if v_row.org_id is distinct from auth_org_id() then" | the same line, with the caller asked once
 -- drops: transition_expense_claim(uuid,public.expense_claim_status,text,text) | "if p_to = 'Paid' and v_uid = v_row.claimant_id then" | the same rule, now in the one function that holds it
 -- drops: transition_expense_claim(uuid,public.expense_claim_status,text,text) | "if p_to = 'Paid' and v_uid = v_row.approved_by_id then" | the same rule, now in the one function that holds it
 -- drops: transition_expense_claim(uuid,public.expense_claim_status,text,text) | "if p_to = 'Paid' and exists (select 1 from public.audit_events a" | the same rule, now in the one function that holds it
@@ -79,7 +80,7 @@ begin
   if not found then
     raise exception 'expense claim not found' using errcode = 'P0002';
   end if;
-  if v_row.org_id is distinct from auth_org_id() then
+  if v_row.org_id is distinct from (select auth_org_id()) then
     raise exception 'not authorized' using errcode = '42501';
   end if;
   if not (v_legal -> v_row.status::text) ? p_to::text then
