@@ -7,10 +7,13 @@
 -- A no-order purchase that still waits for its approval is approved by the decision on the project step or the fast track step, through
 -- transition_procurement in the session of the person who decides. The setting pmo.payment_request_internal only keeps the trigger of 3245 from
 -- recording the same step twice. It gives no right.
--- payment_request_link_order keeps the project approval. The documents check repeats when the kept item lines belonged to the purchase that is left.
+-- A project approval that the received value made unnecessary is compared again when the steps open and at the Finance approval. When the value no longer
+-- covers the request, the project step opens, and the Finance approval is asked again after it.
+-- payment_request_link_order keeps the project approval while it was given on the facts that the request has now. The documents check repeats, because
+-- the purchase is one of its facts. payment_request_take_over asks again for each step that the new requester decided.
 -- New internal parts, no client role may call them: payment_request_lock, payment_request_current_steps,
--- payment_request_project_covered, payment_request_open_next, payment_request_assert_tax,
--- payment_request_assert_bill_fits, payment_request_similar_bills.
+-- payment_request_received_covers, payment_request_project_covered, payment_request_open_next, payment_request_assert_tax,
+-- payment_request_assert_bill_fits, payment_request_requested_by, payment_request_similar_bills.
 -- Test: supabase/tests/3241_payment_request_decide.test.sql. Rollback: rollback/3241_payment_request_decide_down.sql.
 -- drops: payment_request_detail_checks(uuid,boolean) | "select jsonb_build_object('match_lines', '[]'::jsonb, 'similar_bills', '[]'::jsonb, 'order_comparison', null," | the keys have their values now
 -- drops: payment_request_detail_checks(uuid,boolean) | "'may', jsonb_build_object('decide_step_id', null, 'record_match_lines', false, 'take_over', false, 'link_order', false, 'move_route', false, 'set_first_payment_tax', false))" | the rules of the writes
@@ -54,19 +57,31 @@ begin
            where r.procurement_id = p_procurement_id and coalesce(r.erp_docstatus, 1) <> 2 and r.erp_cancelled_at is null);                  -- mut:pr_received_live
 end $$;
 
--- The rule that skips the project approval: the setting is on, the purchase is approved, and what was received and not yet asked for covers the net
--- of this request. Bills that are live and other open requests of the purchase take their part first.
+-- Whether what was received and not yet asked for covers the net of this request. Bills that are live and other open requests of the purchase take their
+-- part first.
+create function public.payment_request_received_covers(p_request_id uuid) returns boolean
+  language sql stable security definer set search_path = public, pg_temp as $$
+  select coalesce((
+    select r.currency = p.currency
+       and public.payment_request_net(r.amount, r.tax_treatment, r.tax_amount)
+           <= public.payment_request_received_value(p.id)
+              - public.payment_request_live_bill_net(p.id)                                                                                       -- mut:pr_skip_bills
+              - coalesce((select sum(public.payment_request_net(o.amount, o.tax_treatment, o.tax_amount)) from public.payment_requests o
+                           where o.procurement_id = p.id and o.id <> r.id and o.status in ('waiting', 'returned')), 0)                           -- mut:pr_skip_requests
+      from public.payment_requests r
+      join public.procurements p on p.id = r.procurement_id
+     where r.id = p_request_id), false)
+$$;
+revoke all on function public.payment_request_received_covers(uuid) from public, anon, authenticated, service_role;
+
+-- The rule that skips the project approval: the setting is on, the purchase is approved, and the received value covers the request. A step that was
+-- skipped is compared by the received value alone, so a change of the setting reaches only the steps that open later.
 create function public.payment_request_project_covered(p_request_id uuid) returns boolean
   language sql stable security definer set search_path = public, pg_temp as $$
   select coalesce((
-    select st.skip_project_approval                                                                                                         -- mut:pr_skip_setting
-       and p.approved_by_id is not null and p.status not in ('Draft', 'Requested', 'Rejected', 'Cancelled')                                 -- mut:pr_skip_approved
-       and r.currency = p.currency
-       and public.payment_request_net(r.amount, r.tax_treatment, r.tax_amount)
-           <= public.payment_request_received_value(p.id)
-              - public.payment_request_live_bill_net(p.id)                                                                                  -- mut:pr_skip_bills
-              - coalesce((select sum(public.payment_request_net(o.amount, o.tax_treatment, o.tax_amount)) from public.payment_requests o
-                           where o.procurement_id = p.id and o.id <> r.id and o.status in ('waiting', 'returned')), 0)                      -- mut:pr_skip_requests
+    select st.skip_project_approval                                                                                                              -- mut:pr_skip_setting
+       and p.approved_by_id is not null and p.status not in ('Draft', 'Requested', 'Rejected', 'Cancelled')                                      -- mut:pr_skip_approved
+       and public.payment_request_received_covers(r.id)
       from public.payment_requests r
       join public.procurements p on p.id = r.procurement_id
       join public.payment_request_settings st on st.org_id = r.org_id
@@ -86,7 +101,7 @@ begin
   v_supplier := coalesce(r.supplier_id::text, 'new:' || lower(btrim(r.new_supplier_name)));
   v := case p_step
     when 'project' then jsonb_build_array(r.procurement_id, trim_scale(r.amount), r.currency, v_supplier, r.budget_category)
-    when 'documents' then jsonb_build_array(r.invoice_number, r.invoice_date, trim_scale(r.amount),
+    when 'documents' then jsonb_build_array(r.procurement_id, r.invoice_number, r.invoice_date, trim_scale(r.amount),
       (select jsonb_agg(jsonb_build_array(d.id, l.file_id) order by d.id, l.file_id)
          from public.payment_request_documents d left join public.payment_request_document_files l on l.document_id = d.id and l.unlinked_at is null
         where d.request_id = r.id),
@@ -103,7 +118,8 @@ end $$;
 
 -- ── payment_request_open_next ──────────────────────────────────────────────────────────────────────
 -- Opens the steps that are due and returns their names. The caller holds the lock of the request. A step that waits on the other route is not_used.
--- Due is a step that has no row, was returned, was cancelled, or was done or skipped on facts that have changed since. not_used is a check that was off when the
+-- Due is a step that has no row, was returned, was cancelled, was done or skipped on facts that have changed since, was done and has no facts any more,
+-- or was skipped for a received value that no longer covers the request. not_used is a check that was off when the
 -- checks opened, or a step that the fast track replaced. p_reopen asks for those again: after a project approval and after a move back from the fast
 -- track. Turning a check on or off therefore reaches only the checks that open later.
 create function public.payment_request_open_next(p_request_id uuid, p_reopen boolean default false) returns text[]
@@ -121,6 +137,7 @@ begin
   -- done, skipped, waiting, off (not_used), or due
   select coalesce(jsonb_object_agg(s.step, case
            when s.status = 'waiting' then s.status
+           when s.status = 'skipped' and not public.payment_request_received_covers(r.id) then 'due'                                             -- mut:pr_skip_again
            when s.status in ('done', 'skipped') and s.facts_hash = public.payment_request_step_facts(r.id, s.step) then s.status            -- mut:pr_facts_reopen
            when s.status = 'not_used' and s.step in ('documents', 'tax') and not p_reopen then 'off'
            else 'due' end), '{}') into v from public.payment_request_current_steps(r.id) s where s.step <> 'fast_track';
@@ -142,6 +159,7 @@ begin
       perform public.payment_request_log(r.id, 'step_skipped', null, jsonb_build_object('step', 'project', 'reason', 'received_value'));
     else
       perform public.payment_request_open_step(r.id, 'project');
+      update public.payment_request_steps set status = 'cancelled' where request_id = r.id and step = 'finance' and status = 'waiting';          -- mut:pr_project_first
       return array['project'];
     end if;
   elsif v ->> 'project' = 'waiting' then return v_opened;
@@ -297,6 +315,13 @@ begin
       perform set_config('pmo.payment_request_internal', '', true);
     end if;
 
+    if s.step = 'finance' and exists (select 1 from public.payment_request_current_steps(r.id) x where x.step = 'project' and x.status = 'skipped')
+       and not public.payment_request_received_covers(r.id) then                                                                                 -- mut:pr_skip_finance
+      v_opened := public.payment_request_open_next(r.id);
+      perform public.payment_request_refresh_readers(r.id);
+      return jsonb_build_object('request_id', r.id, 'status', r.status, 'bill_id', null, 'bill_state', null, 'opened_steps', to_jsonb(v_opened));
+    end if;
+
     if s.step in ('finance', 'fast_track') then
       if s.step = 'finance' and exists (select 1 from public.payment_request_current_steps(r.id) x
             where x.step in ('project', 'documents', 'tax') and x.status not in ('done', 'skipped', 'not_used')) then                        -- mut:pr_finance_last
@@ -378,6 +403,15 @@ begin
   perform public.payment_request_log(r.id, 'match_lines_recorded', null, jsonb_build_object('lines', p_lines));
 end $$;
 
+-- ── who requested it ───────────────────────────────────────────────────────────────────────────────
+-- Whether this person is the requester of this request or was it before somebody took the request over. The history names each earlier requester.
+create function public.payment_request_requested_by(p_request_id uuid, p_user uuid) returns boolean
+  language sql stable security definer set search_path = public, pg_temp as $$
+  select exists (select 1 from public.payment_requests r where r.id = p_request_id and r.requester_id = p_user)
+      or exists (select 1 from public.payment_request_events e where e.request_id = p_request_id and e.kind = 'taken_over' and e.data ->> 'from' = p_user::text)
+$$;
+revoke all on function public.payment_request_requested_by(uuid, uuid) from public, anon, authenticated, service_role;
+
 -- ── payment_request_take_over ──────────────────────────────────────────────────────────────────────
 create or replace function public.payment_request_take_over(p_request_id uuid) returns void
   language plpgsql volatile security definer set search_path = public, pg_temp as $$
@@ -395,6 +429,9 @@ begin
   if public.is_active_member(r.requester_id) then                                                                                           -- mut:pr_take_active
     raise exception 'PR_REQUESTER_ACTIVE: the requester is still active' using errcode = '23514'; end if;
   update public.payment_requests set requester_id = v_uid, updated_at = now() where id = r.id;
+  -- A requester decides nothing on the own request. Without its facts a decision is due again at the next send, and the history keeps who gave it.
+  update public.payment_request_steps s set facts_hash = null
+   where s.id in (select c.id from public.payment_request_current_steps(r.id) c where c.status = 'done' and c.decided_by = v_uid);               -- mut:pr_take_steps
   perform public.payment_request_log(r.id, 'taken_over', null, jsonb_build_object('from', r.requester_id, 'to', v_uid));
   perform public.payment_request_recompute_holders(r.org_id, r.id);
   perform public.payment_request_refresh_readers(r.id);
@@ -403,7 +440,7 @@ end $$;
 -- ── payment_request_link_order ─────────────────────────────────────────────────────────────────────
 create or replace function public.payment_request_link_order(p_request_id uuid, p_procurement_id uuid) returns jsonb
   language plpgsql volatile security definer set search_path = public, pg_temp as $$
-declare r public.payment_requests; o public.procurements; v_old uuid; v_previous text := 'kept';
+declare r public.payment_requests; o public.procurements; v_old uuid; v_previous text := 'kept'; v_project uuid;
 begin
   perform public.assert_not_light();
   perform public.assert_is_active_member();
@@ -433,23 +470,14 @@ begin
     raise exception 'PR_ERP_ONE_BILL: this purchase already has a bill in the connected system' using errcode = '23514'; end if;
   perform public.payment_request_assert_bill_fits(r.id, o.id);
 
-  -- The purchase that the request made goes when nothing was recorded on it and the caller may cancel it. Otherwise it stays.
-  if not exists (select 1 from public.purchase_orders x where x.procurement_id = v_old) and not exists (select 1 from public.procurement_receipts x where x.procurement_id = v_old)
-     and not exists (select 1 from public.procurement_invoices x where x.procurement_id = v_old) and not exists (select 1 from public.payments x where x.procurement_id = v_old)
-     and exists (select 1 from public.procurements x where x.id = v_old and x.status in ('Draft', 'Requested', 'Approved', 'Vendor Quoted', 'Quote Selected')) then
-    begin
-      perform set_config('pmo.payment_request_internal', 'on', true);
-      perform public.transition_procurement(v_old, 'Cancelled', null);
-      v_previous := 'cancelled';
-    exception when insufficient_privilege then null;
-    end;
-    perform set_config('pmo.payment_request_internal', '', true);
-  end if;
+  -- The project approval that was given on the facts of today moves with the request.
+  select c.id into v_project from public.payment_request_current_steps(r.id) c
+   where c.step = 'project' and c.status = 'done' and c.facts_hash = public.payment_request_step_facts(r.id, 'project');                         -- mut:pr_link_facts
+  if public.payment_request_cancel_unused_purchase(v_old, r.id) then v_previous := 'cancelled'; end if;
 
   update public.payment_requests set procurement_id = o.id, purchase_made_by_request = false, updated_at = now() where id = r.id;
   delete from public.payment_request_match_lines m where m.request_id = r.id;
-  update public.payment_request_steps s set facts_hash = public.payment_request_step_facts(r.id, 'project')
-   where s.id = (select c.id from public.payment_request_current_steps(r.id) c where c.step = 'project' and c.status = 'done');
+  update public.payment_request_steps s set facts_hash = public.payment_request_step_facts(r.id, 'project') where s.id = v_project;
   perform public.payment_request_log(r.id, 'order_linked', null, jsonb_build_object('from', v_old, 'to', o.id, 'previous_purchase', v_previous));
   perform public.payment_request_recompute_holders(r.org_id, r.id);
   perform public.payment_request_open_next(r.id);

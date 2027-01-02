@@ -5,10 +5,10 @@
 --   the normal route . mut:pr_both_checks, pr_check_off, pr_return_comment, pr_tax_pair, pr_no_tax_number, pr_finance_last
 --   the one bill ..... mut:pr_one_bill, pr_missing_document, pr_needs_supplier, pr_second_person, pr_gate, pr_currency, pr_subcontract, pr_inv6_approval, pr_inv6_amount, pr_decide_closed
 --   return ........... mut:pr_facts_reopen, pr_facts_tax_file
---   received ......... mut:pr_received_live, pr_skip_setting, pr_skip_approved, pr_skip_bills, pr_skip_requests
+--   received ......... mut:pr_received_live, pr_skip_setting, pr_skip_approved, pr_skip_bills, pr_skip_requests, pr_skip_again, pr_skip_finance, pr_project_first
 --   match lines ...... mut:pr_lines_state, pr_lines_holder, pr_lines_match_off, pr_lines_item, pr_lines_changed
---   take over ........ mut:pr_take_role, pr_take_state, pr_take_active
---   link order ....... mut:pr_link_role, pr_link_state, pr_link_org, pr_link_mismatch, pr_link_approved, pr_link_erp_one
+--   take over ........ mut:pr_take_role, pr_take_state, pr_take_active, pr_take_steps
+--   link order ....... mut:pr_link_role, pr_link_state, pr_link_org, pr_link_mismatch, pr_link_approved, pr_link_erp_one, pr_link_facts. mut:cancel_used_purchase, cancel_other_request (3235): 'link and cancel: ...'
 --   similar bills .... mut:pr_similar_viewer
 --   prices ........... mut:pr_order_prices, pr_lines_prices. pr_order_own: 'the order comparison leaves the own bill out'
 --   the send ......... mut:pr_send_no_approver: 'a request that nobody can decide is refused' (3235). mut:pr_may_decide: 'the detail names the step that the caller may decide' (3269)
@@ -143,10 +143,19 @@ set local session_replication_role = origin;
 select is(pg_temp.try('f1', pg_temp.decide('r2', 'documents')), '23514 PR_GATE: purchase_closed', 'bill: a closed purchase stops a check too');
 select is(pg_temp.try('f1', pg_temp.decide('r2', 'documents', 'return', 'The purchase is closed')), 'returned', 'bill: a return still works on a closed purchase');
 
--- Two people decide (the requester counts for nothing).
+-- Two people decide (the requester counts for nothing). A skipped project step stands on a received value that covers the request.
+create function pg_temp.receive(k text, q numeric) returns void language plpgsql as $$
+begin
+  set local session_replication_role = replica;
+  insert into procurement_items (id, org_id, procurement_id, name, quantity, rate) values (pg_temp.i('it-' || k), pg_temp.i('org'), pg_temp.i(k), 'Pipe', 10, 100);
+  insert into procurement_receipts (id, org_id, procurement_id, status) values (pg_temp.i('gr-' || k), pg_temp.i('org'), pg_temp.i(k), 'Partial');
+  insert into procurement_receipt_lines (receipt_id, item_id, org_id, quantity, recorded_by) values (pg_temp.i('gr-' || k), pg_temp.i('it-' || k), pg_temp.i('org'), q, pg_temp.i('pm'));
+  set local session_replication_role = origin;
+end $$;
 create function pg_temp.solo(k text, who_project text, who_docs text, who_tax text) returns text language plpgsql as $$
 begin
   perform pg_temp.purchase('p-' || k, '{"project":null}'), pg_temp.request(k, 'p-' || k, '{"open":false}');
+  if who_project = 'skip' then perform pg_temp.receive('p-' || k, 1); end if;
   insert into payment_request_steps (org_id, request_id, round, step, status, decided_by, decided_at, holder_ids)
   select pg_temp.i('org'), pg_temp.i(k), 1, x.step, case x.who when 'skip' then 'skipped' when 'off' then 'not_used' else 'done' end, case when x.who not in ('skip', 'off') then pg_temp.i(x.who) end, now(), '{}'
     from (values ('project', who_project), ('documents', who_docs), ('tax', who_tax)) x(step, who);
@@ -202,8 +211,8 @@ begin
     raise exception 'undo' using errcode = 'UNDO0';
   exception when sqlstate 'UNDO0' then return coalesce(v, ''); end;
 end $$;
-select is((select string_agg(c || ' > ' || pg_temp.facts(c), '; ' order by n) from unnest(array['amount = 99', 'budget_category = ''Labor''', 'invoice_number = ''X''', 'invoice_date = ''2026-12-01''', 'tax_amount = 9', 'tax_treatment = ''exclusive''', 'supplier_id = null, new_supplier_name = ''Y''', 'description = ''Z''', 'amount = 100.000']) with ordinality t(c, n)),
-  'amount = 99 > documents finance project tax; budget_category = ''Labor'' > finance project; invoice_number = ''X'' > documents finance; invoice_date = ''2026-12-01'' > documents finance; tax_amount = 9 > finance tax; tax_treatment = ''exclusive'' > finance tax; supplier_id = null, new_supplier_name = ''Y'' > finance project tax; description = ''Z'' > ; amount = 100.000 > ', 'return: each step decides on its own facts');
+select is((select string_agg(c || ' > ' || pg_temp.facts(c), '; ' order by n) from unnest(array['amount = 99', 'budget_category = ''Labor''', 'invoice_number = ''X''', 'invoice_date = ''2026-12-01''', 'tax_amount = 9', 'tax_treatment = ''exclusive''', 'supplier_id = null, new_supplier_name = ''Y''', 'description = ''Z''', 'amount = 100.000', 'procurement_id = null']) with ordinality t(c, n)),
+  'amount = 99 > documents finance project tax; budget_category = ''Labor'' > finance project; invoice_number = ''X'' > documents finance; invoice_date = ''2026-12-01'' > documents finance; tax_amount = 9 > finance tax; tax_treatment = ''exclusive'' > finance tax; supplier_id = null, new_supplier_name = ''Y'' > finance project tax; description = ''Z'' > ; amount = 100.000 > ; procurement_id = null > documents finance project', 'return: each step decides on its own facts');
 
 -- ── received value and the skipped project approval ────────────────────────────────────────────────
 select pg_temp.purchase('p10') is not null as purchase;
@@ -238,6 +247,36 @@ update procurements set approved_by_id = null where id = pg_temp.i('p10');
 select is(payment_request_project_covered(pg_temp.i('r12')), false, 'received: an unapproved purchase skips nothing');
 update procurements set approved_by_id = pg_temp.i('pm') where id = pg_temp.i('p10');
 set local session_replication_role = origin;
+update payment_request_settings set skip_project_approval = false where org_id = pg_temp.i('org');
+
+-- A skipped project approval holds while the received value covers the request. Each send and the Finance approval compare it again.
+update payment_request_settings set skip_project_approval = true where org_id = pg_temp.i('org');
+create function pg_temp.skipped(k text) returns text language plpgsql as $$
+begin
+  perform pg_temp.purchase('p-' || k), pg_temp.receive('p-' || k, 4);
+  perform pg_temp.request(k, 'p-' || k, '{"amount":300}');
+  return pg_temp.steps(k);
+end $$;
+create function pg_temp.sendq(k text) returns text language sql as $$ select format('select payment_request_send(%L) ->> ''status''', pg_temp.i(k)) $$;
+select is(pg_temp.skipped('k1'), 'project skipped, documents waiting, tax waiting', 'received: 400 received covers 300');
+do $$ begin perform pg_temp.ask('f2', pg_temp.decide('k1', 'tax')), pg_temp.ask('f1', pg_temp.decide('k1', 'documents', 'return', 'Not readable')); end $$;
+select is(pg_temp.ask('en', pg_temp.sendq('k1')) || ' ' || pg_temp.steps('k1'), 'waiting project skipped, documents waiting, tax done', 'received: a new send keeps the skip while the value covers the request');
+do $$ begin perform pg_temp.ask('f1', pg_temp.decide('k1', 'documents', 'return', 'Still not readable')), pg_temp.bill('dk1', 'p-k1', 100.01); end $$;
+select is(pg_temp.ask('en', pg_temp.sendq('k1')) || ' ' || pg_temp.steps('k1'), 'waiting project waiting, documents returned, tax done', 'received: a new send opens the project approval when the value no longer covers the request');
+select is(pg_temp.skipped('k2') || ' | ' || pg_temp.to_finance('k2') || ' ' || pg_temp.steps('k2'), 'project skipped, documents waiting, tax waiting | waiting, waiting project skipped, documents done, tax done, finance waiting', 'received: a covered request reaches the Finance approval');
+select is(pg_temp.try('f3', pg_temp.decide('k2', 'finance')), 'approved', 'received: which approves it while the value covers it');
+update payment_request_settings set skip_project_approval = false where org_id = pg_temp.i('org');
+select is(pg_temp.try('f3', pg_temp.decide('k2', 'finance')), 'approved', 'received: also after the setting is turned off');
+update payment_request_settings set skip_project_approval = true where org_id = pg_temp.i('org');
+select pg_temp.bill('dk2', 'p-k2', 100.01) is not null as billed;
+select is(pg_temp.ask('f3', format('select payment_request_decide(%L, ''approve'') - ''request_id''', (select id from payment_request_steps where request_id = pg_temp.i('k2') and step = 'finance')))::jsonb,
+  '{"status": "waiting", "bill_id": null, "bill_state": null, "opened_steps": ["project"]}'::jsonb, 'received: the Finance approval opens the project approval when the value no longer covers it');
+select is(pg_temp.steps('k2') || ' ' || pg_temp.bills('k2'), 'project waiting, documents done, tax done, finance cancelled 0', 'received: the checks stay, and no bill is made');
+select is(pg_temp.notices('pm', 'k2'), 'Payment request waiting for you', 'received: the project approver is told');
+select is(pg_temp.ask('pm', pg_temp.decide('k2', 'project')) || ' ' || pg_temp.ask('f3', pg_temp.decide('k2', 'finance')) || ' ' || pg_temp.bills('k2'), 'waiting approved 1', 'received: after the project approval the Finance approval makes the bill');
+-- A return by Finance needs no comparison.
+select pg_temp.skipped('k3') is not null and pg_temp.to_finance('k3') is not null and pg_temp.bill('dk3', 'p-k3', 100.01) is not null as ready;
+select is(pg_temp.ask('f3', pg_temp.decide('k3', 'finance', 'return', 'A question')), 'returned', 'received: Finance returns a request that is no longer covered');
 update payment_request_settings set skip_project_approval = false where org_id = pg_temp.i('org');
 
 -- ── match lines ────────────────────────────────────────────────────────────────────────────────────
@@ -281,6 +320,17 @@ select is((pg_temp.req('r13')).requester_id, pg_temp.i('f1'), 'take over: the ca
 select is((select data from payment_request_events where request_id = pg_temp.i('r13') and kind = 'taken_over'), jsonb_build_object('from', pg_temp.i('e2'), 'to', pg_temp.i('f1')), 'take over: the history names both people');
 do $$ begin perform pg_temp.resend('r13'), pg_temp.ask('pm', pg_temp.decide('r13', 'project')); end $$;
 select is(pg_temp.try('f1', pg_temp.decide('r13', 'documents')), '42501 PR_SELF', 'take over: the new requester decides nothing on it');
+-- Each step that the new requester decided opens again for another person. The decisions of the others stay.
+do $$ begin perform pg_temp.purchase('p16'), pg_temp.request('r16', 'p16', '{"by":"e2"}'), pg_temp.ask('pm', pg_temp.decide('r16', 'project')), pg_temp.ask('f1', pg_temp.decide('r16', 'documents')), pg_temp.ask('f2', pg_temp.decide('r16', 'tax')),
+  pg_temp.ask('f3', pg_temp.decide('r16', 'finance', 'return', 'A question')), pg_temp.ask('f1', pg_temp.takeq('r16')); end $$;
+select is(pg_temp.ask('f1', pg_temp.sendq('r16')) || ' ' || pg_temp.steps('r16'), 'waiting project done, documents waiting, tax done, finance returned', 'take over: a check that the new requester decided opens again');
+select is((select pg_temp.i('f1') = any (s.holder_ids) or not pg_temp.i('f2') = any (s.holder_ids) from payment_request_steps s where s.request_id = pg_temp.i('r16') and s.status = 'waiting'), false, 'take over: for another person');
+select is(pg_temp.ask('f2', pg_temp.decide('r16', 'documents')) || ' ' || pg_temp.ask('f3', pg_temp.decide('r16', 'finance')), 'waiting approved', 'take over: and the request goes on');
+do $$ begin perform pg_temp.purchase('p17', '{"project":null,"approver":"ex"}'), pg_temp.request('r17', 'p17', '{"by":"e2"}');
+  update payment_request_steps set holder_ids = holder_ids || pg_temp.i('f1') where request_id = pg_temp.i('r17');
+  perform payment_request_refresh_readers(pg_temp.i('r17'));
+  perform pg_temp.ask('f1', pg_temp.decide('r17', 'project')), pg_temp.ask('f2', pg_temp.decide('r17', 'documents', 'return', 'Not readable')), pg_temp.ask('f1', pg_temp.takeq('r17')); end $$;
+select is(pg_temp.ask('f1', pg_temp.sendq('r17')) || ' ' || pg_temp.steps('r17'), 'waiting project waiting, documents returned, tax waiting', 'take over: so does the project approval that the new requester gave');
 update profiles set status = 'active' where id = pg_temp.i('e2');
 
 -- ── link the real order ────────────────────────────────────────────────────────────────────────────
@@ -308,6 +358,37 @@ select is(pg_temp.try('f1', pg_temp.linkq('l2', 'o8')), 'kept', 'link: a purchas
 update payment_requests set supplier_id = null, new_supplier_name = 'Somebody' where id = pg_temp.i('l2');
 select is(pg_temp.try('f1', pg_temp.linkq('l2', 'o8')), '23514 PR_NEEDS_SUPPLIER', 'link: the supplier has a record');
 update payment_requests set supplier_id = pg_temp.i('sup'), new_supplier_name = null where id = pg_temp.i('l2');
+-- The project approval moves with the request while it was given on the facts that the request has now.
+create function pg_temp.linked(k text, a numeric) returns text language plpgsql as $$
+begin
+  perform pg_temp.purchase('q-' || k, '{"status":"Requested","approver":null,"total":100}'), pg_temp.purchase('o-' || k), pg_temp.request(k, 'q-' || k, '{"made":true}'), pg_temp.to_finance(k);
+  perform pg_temp.ask('f3', pg_temp.decide(k, 'finance', 'return', 'Look again'));
+  update payment_requests set amount = a where id = pg_temp.i(k);
+  perform pg_temp.ask('f1', pg_temp.linkq(k, 'o-' || k));
+  return pg_temp.ask('en', pg_temp.sendq(k)) || ' ' || pg_temp.steps(k);
+end $$;
+select is(pg_temp.linked('l3', 100), 'waiting project done, documents waiting, tax done, finance returned', 'link: the same facts keep the project approval, and the documents are checked on the new order');
+select is(pg_temp.linked('l4', 90), 'waiting project waiting, documents done, tax done, finance returned', 'link: a changed amount asks for the project approval again');
+-- The purchase that the request made goes only when a cancellation of the request would cancel it too. Finance does both here, on a returned request.
+create function pg_temp.leaves(k text, change text) returns text language plpgsql as $$
+declare q uuid := pg_temp.i('q-' || k);
+begin
+  perform pg_temp.purchase('q-' || k, '{"total":100}'), pg_temp.purchase('o-' || k), pg_temp.request(k, 'q-' || k, '{"made":true}'), pg_temp.ask('pm', pg_temp.decide(k, 'project', 'return', 'Look again'));
+  set local session_replication_role = replica;
+  execute replace(change, ':q', quote_literal(q));
+  set local session_replication_role = origin;
+  return pg_temp.try('f1', pg_temp.linkq(k, 'o-' || k)) || ' ' || pg_temp.try('f1', format('select payment_request_cancel(%L) ->> ''purchase''', pg_temp.i(k)));
+end $$;
+select is(pg_temp.leaves('u' || n, q), a || ' ' || a, 'link and cancel: ' || why) from (values
+  (1, 'cancelled', 'an unused purchase goes', 'select 1'),
+  (2, 'kept', 'a purchase with an order number stays', 'update procurements set po_number = ''PO-1'' where id = :q'),
+  (3, 'kept', 'a purchase with an order stays', format('insert into purchase_orders (org_id, procurement_id, currency) values (%L, :q, ''IDR'')', pg_temp.i('org'))),
+  (4, 'kept', 'a purchase with a receipt stays', format('insert into procurement_receipts (org_id, procurement_id, status) values (%L, :q, ''Partial'')', pg_temp.i('org'))),
+  (5, 'kept', 'a purchase with a bill stays', format('insert into procurement_invoices (org_id, procurement_id, status, amount, currency, tax_treatment, tax_amount) values (%L, :q, ''Received'', 1, ''IDR'', ''inclusive'', 0)', pg_temp.i('org'))),
+  (6, 'kept', 'a purchase with a payment stays', format('insert into payments (org_id, procurement_id, status, amount, currency) values (%L, :q, ''Scheduled'', 1, ''IDR'')', pg_temp.i('org'))),
+  (7, 'kept', 'a purchase with a record in the connected system stays', format('insert into procurement_erp_links (org_id, procurement_id, erp_purchase_document_id) values (%L, :q, gen_random_uuid())', pg_temp.i('org'))),
+  (8, 'kept', 'a purchase with another open request stays', format('insert into payment_requests (org_id, number, status, requester_id, procurement_id, doc_kind, amount, tax_treatment, currency, description, round, sent_at) values (%L, ''N-other'', ''waiting'', %L, :q, ''goods'', 1, ''inclusive'', ''IDR'', ''Another'', 1, now())', pg_temp.i('org'), pg_temp.i('en'))),
+  (9, 'kept', 'a purchase that is closed stays as it is', 'update procurements set status = ''Cancelled'' where id = :q')) x(n, a, why, q) order by n;
 
 -- ── a connected system ─────────────────────────────────────────────────────────────────────────────
 select pg_temp.ready('e1') is not null as ready;
@@ -362,8 +443,8 @@ select is(pg_temp.hidden('f1'), 'amount 100.00 line 50 similar 1 100.00 order 10
 update organizations set hide_prices_from_requesters = false where id = pg_temp.i('org');
 
 select is((select coalesce(string_agg(p.proname, ', '), '') from pg_proc p where p.pronamespace = 'public'::regnamespace
-            and p.proname in ('payment_request_lock', 'payment_request_current_steps', 'payment_request_net', 'payment_request_live_bill_net', 'payment_request_project_covered', 'payment_request_open_next',
-                              'payment_request_assert_tax', 'payment_request_assert_bill_fits', 'payment_request_similar_bills')
+            and p.proname in ('payment_request_lock', 'payment_request_current_steps', 'payment_request_net', 'payment_request_live_bill_net', 'payment_request_project_covered', 'payment_request_received_covers', 'payment_request_open_next',
+                              'payment_request_assert_tax', 'payment_request_assert_bill_fits', 'payment_request_similar_bills', 'payment_request_requested_by', 'payment_request_cancel_unused_purchase')
             and (has_function_privilege('authenticated', p.oid, 'execute') or has_function_privilege('anon', p.oid, 'execute') or has_function_privilege('service_role', p.oid, 'execute'))), '', 'no role calls an internal part');
 select is((select x #>> '{order_comparison,billed_total}' || ' ' || (x #>> '{order_comparison,this_request}') from (select pg_temp.act('f1'), payment_request_detail(pg_temp.i('r1')) as x) y), '0.00 100.00', 'the order comparison leaves the own bill out');
 select pg_temp.act(null);
