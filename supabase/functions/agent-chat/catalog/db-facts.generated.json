@@ -17468,6 +17468,99 @@
     },
     {
       "schema": "public",
+      "name": "labour_cost_days",
+      "kind": "r",
+      "description": null,
+      "primaryKey": [
+        "project_id",
+        "work_date"
+      ],
+      "columns": [
+        {
+          "name": "org_id",
+          "udt_name": "uuid",
+          "ordinal": 1,
+          "description": null,
+          "select": false
+        },
+        {
+          "name": "project_id",
+          "udt_name": "uuid",
+          "ordinal": 2,
+          "description": null,
+          "select": false
+        },
+        {
+          "name": "work_date",
+          "udt_name": "date",
+          "ordinal": 3,
+          "description": null,
+          "select": false
+        },
+        {
+          "name": "amount",
+          "udt_name": "numeric",
+          "ordinal": 4,
+          "description": null,
+          "select": false
+        },
+        {
+          "name": "hours",
+          "udt_name": "numeric",
+          "ordinal": 5,
+          "description": null,
+          "select": false
+        },
+        {
+          "name": "unpriced_hours",
+          "udt_name": "numeric",
+          "ordinal": 6,
+          "description": null,
+          "select": false
+        }
+      ]
+    },
+    {
+      "schema": "public",
+      "name": "labour_cost_days_stale",
+      "kind": "r",
+      "description": null,
+      "primaryKey": [
+        "id"
+      ],
+      "columns": [
+        {
+          "name": "id",
+          "udt_name": "int8",
+          "ordinal": 1,
+          "description": null,
+          "select": false
+        },
+        {
+          "name": "org_id",
+          "udt_name": "uuid",
+          "ordinal": 2,
+          "description": null,
+          "select": false
+        },
+        {
+          "name": "first_date",
+          "udt_name": "date",
+          "ordinal": 3,
+          "description": null,
+          "select": false
+        },
+        {
+          "name": "last_date",
+          "udt_name": "date",
+          "ordinal": 4,
+          "description": null,
+          "select": false
+        }
+      ]
+    },
+    {
+      "schema": "public",
       "name": "labour_cost_rates",
       "kind": "r",
       "description": null,
@@ -51883,6 +51976,36 @@
         "amount",
         "worker_id"
       ],
+      "execute": false
+    },
+    {
+      "schema": "public",
+      "name": "labour_cost_day_lines",
+      "arguments": "p_org uuid, p_projects uuid[], p_from date, p_to date",
+      "argumentNames": [
+        "p_org",
+        "p_projects",
+        "p_from",
+        "p_to",
+        "project_id",
+        "work_date",
+        "amount",
+        "hours"
+      ],
+      "execute": false
+    },
+    {
+      "schema": "public",
+      "name": "labour_cost_days_mark",
+      "arguments": "",
+      "argumentNames": null,
+      "execute": false
+    },
+    {
+      "schema": "public",
+      "name": "labour_cost_days_refresh",
+      "arguments": "",
+      "argumentNames": null,
       "execute": false
     },
     {
