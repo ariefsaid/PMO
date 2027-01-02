@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen } from '@testing-library/react';
 import { MemoryRouter } from 'react-router';
 import { ToastProvider } from '@/src/components/blocks/Toast';
 
@@ -44,6 +44,22 @@ describe('Import rates on the Labour cost page', () => {
     open();
     expect(await screen.findByText('No rates yet')).toBeVisible();
     expect(screen.queryByRole('button', { name: 'Import rates' })).toBeNull();
+  });
+
+  it('keeps the import window open when the screen becomes narrow', async () => {
+    let wide = true;
+    const changed = new Set<(e: { matches: boolean }) => void>();
+    vi.stubGlobal('matchMedia', (query: string) => ({
+      get matches() { return wide; }, media: query,
+      addEventListener: (_: string, fn: () => void) => changed.add(fn), removeEventListener: (_: string, fn: () => void) => changed.delete(fn),
+    }));
+    open();
+    fireEvent.click(await screen.findByRole('button', { name: 'Import rates' }));
+    const pasted = screen.getByLabelText(/paste rows/i);
+    fireEvent.change(pasted, { target: { value: 'K-0012' } });
+    act(() => { wide = false; changed.forEach((fn) => fn({ matches: false })); });
+    expect(screen.getByLabelText(/paste rows/i)).toHaveValue('K-0012');
+    vi.unstubAllGlobals();
   });
 
   it('offers no import while labour cost is off', async () => {
