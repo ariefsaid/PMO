@@ -40,7 +40,7 @@ describe('the command of a payment request bill', () => {
 
 describe('parsePaymentRequestBill', () => {
   it('reads back what the builder wrote and refuses a damaged record', () => {
-    const record = paymentRequestBillCommand(facts);
+    const record: Record<string, unknown> & { taxAmounts: object } = { ...paymentRequestBillCommand(facts) };
     expect(parsePaymentRequestBill(record)).toEqual(record);
     expect(() => parsePaymentRequestBill({ ...record, amount: '100' })).toThrow(/payment request bill/);
     expect(() => parsePaymentRequestBill({ ...record, taxAmounts: undefined })).toThrow(/payment request bill/);

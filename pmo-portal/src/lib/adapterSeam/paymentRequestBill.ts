@@ -15,7 +15,8 @@ type WithheldType = 'pph23' | 'pph4_2';
 export interface PaymentRequestBillFacts {
   request_id: string;
   procurement_id: string | null;
-  amount: number;
+  /** The column allows null for a draft. A bill without an amount is refused. */
+  amount: number | null;
   tax_treatment: 'inclusive' | 'exclusive';
   tax_amount: number;
   withheld_type: WithheldType | null;
