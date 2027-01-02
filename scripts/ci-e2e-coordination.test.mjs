@@ -127,7 +127,11 @@ function queryArg(endpoint) {
   return raw ? new URL('https://fixture.invalid/' + raw).searchParams : new URLSearchParams();
 }
 function decodePathPart(value) { try { return decodeURIComponent(value); } catch { fail(92); } }
-if (args[0] === 'api') {
+if (args[0] === 'api' && (args.find((arg) => typeof arg === 'string' && arg.startsWith('repos/')) ?? '').includes('/compare/')) {
+  // The wrapper's guard asks how many files the branch differs from dev by. Default 0 = same as dev. null = no answer.
+  if (state.compareFiles === null) fail();
+  process.stdout.write(String(state.compareFiles ?? 0) + '\n');
+} else if (args[0] === 'api') {
   if (valueAfter('--method') !== 'GET') fail(93);
   const endpoint = args.find((arg) => typeof arg === 'string' && arg.startsWith('repos/'));
   if (!endpoint) fail(94);
@@ -770,6 +774,18 @@ test('#3252 --full dispatches the whole PR-to-main job set', async (t) => {
   assert.equal(result.status, 0, result.stderr);
   const args = fx.journal().find((entry) => entry.args[0] === 'workflow' && entry.args[1] === 'run').args;
   assert.deepEqual(args.slice(-2), ['-f', 'full_main_set=true']);
+});
+
+test('AC-OPS-1133-3 wrapper: a branch that differs from dev, or gives no answer, is refused before any dispatch', async (t) => {
+  for (const compareFiles of [2, null]) {
+    const fx = makeFixture(t, { compareFiles });
+    const result = spawnSync('bash', [WRAPPER, 'release/one'], {
+      encoding: 'utf8', env: fx.env({ CI_E2E_LOG: fx.log, CI_E2E_LOCK: fx.lock, CI_E2E_LOCK_HELD: '1' }),
+    });
+    assert.equal(result.status, 2, `compareFiles=${compareFiles}: ${result.stderr}`);
+    assert.match(result.stderr, /not on dev/);
+    assert.equal(fx.journal().filter((entry) => entry.args[0] === 'workflow' && entry.args[1] === 'run').length, 0);
+  }
 });
 
 test('AC-OPS-1133-2 stale: age and owner approval never clear two unresolved reservations', async (t) => {
