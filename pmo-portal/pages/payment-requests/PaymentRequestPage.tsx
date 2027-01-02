@@ -5,9 +5,13 @@ import { useAuth } from '@/src/auth/useAuth';
 import { AccessDenied } from '@/src/components/blocks/AccessDenied';
 import { ConfirmDialog } from '@/src/components/blocks/dialogs';
 import { DisclosurePanel } from '@/src/components/blocks/DisclosurePanel';
-import { Icon } from '@/src/components/blocks/Icon';
+import { buttonClasses } from '@/src/components/blocks/ActionButton/buttonClasses';
+import { Icon, type IconName } from '@/src/components/blocks/Icon';
+import { cn } from '@/src/lib/ui/cn';
+import { historyOf } from './requestHistoryEntries';
 import { RecordSection, RecordStack } from '@/src/components/blocks/RecordSection';
 import { StatusNotice } from '@/src/components/blocks/StatusNotice';
+import { Card, CardPad } from '@/src/components/blocks/Card';
 import { StatusPill } from '@/src/components/blocks/StatusPill';
 import { useToast } from '@/src/components/blocks/Toast';
 import { RecordHeader, type PageStat } from '@/src/components/templates/RecordHeader';
@@ -21,7 +25,6 @@ import { formatCurrency, formatDay, formatList } from '@/src/lib/format';
 import { budgetCategoryLabel } from '@/src/lib/i18n/budgetCategoryLabel';
 import type { PaymentRequestDetail } from '@/src/lib/paymentRequests/contract';
 import { useRefusalText } from '@/src/lib/refusals';
-import { metaLine } from '@/src/lib/ui/metaLine';
 import { tabId, tabPanelId } from '@/src/lib/ui/tabIds';
 import { FileViewer } from './FileViewer';
 import { PausedNotice } from './PausedNotice';
@@ -120,6 +123,14 @@ const Facts: React.FC<{ facts: { label: string; value: React.ReactNode }[] }> = 
   </dl>
 );
 
+/** The amber of a step that waits, as the step strip shows it. */
+const WAITING_NOTICE = 'border-warning/25 bg-waiting-surface';
+
+/** The facts of the invoice. A phone shows them without a heading, because its top bar and its header name the request. */
+const FactsCard: React.FC<{ phone: boolean; title: string; children: React.ReactNode }> = ({ phone, title, children }) => (phone
+  ? <Card role="region" aria-label={title}><CardPad>{children}</CardPad></Card>
+  : <RecordSection title={title}>{children}</RecordSection>);
+
 /** A request that the reader follows or checks. */
 const RequestRecord: React.FC<{ detail: PaymentRequestDetail }> = ({ detail }) => {
   const { t } = useTranslation(['paymentRequests', 'common']);
@@ -138,7 +149,9 @@ const RequestRecord: React.FC<{ detail: PaymentRequestDetail }> = ({ detail }) =
   const tax = Number(request.tax_amount ?? 0);
   const inclusive = request.tax_treatment === 'inclusive';
   const total = amount === null ? null : invoiceTotal({ amount: String(amount), taxAmount: String(tax), taxTreatment: inclusive ? 'inclusive' : 'exclusive' }) ?? (inclusive ? amount : amount + tax);
-  const badge = requestBadge({ status: request.status, waiting: holders, paymentState: detail.paid_amount > 0 ? (total !== null && detail.paid_amount >= total ? 'paid' : 'part_paid') : null }, t);
+  const nobody = detail.stuck;
+  // With no person for the step, the badge names the state and the notice names the step.
+  const badge = requestBadge({ status: request.status, waiting: nobody ? [] : holders, paymentState: detail.paid_amount > 0 ? (total !== null && detail.paid_amount >= total ? 'paid' : 'part_paid') : null }, t);
   const myStep = detail.steps.find((s) => s.id === may.decide_step_id)?.step;
   const isRequester = request.requester_id === me;
   const closing = [...detail.events].sort((a, b) => b.at.localeCompare(a.at)).find((e) => e.kind === request.status);
@@ -157,10 +170,11 @@ const RequestRecord: React.FC<{ detail: PaymentRequestDetail }> = ({ detail }) =
       </div>
     );
   }) : [];
-  const nobody = detail.stuck;
+  const supplierName = request.supplier_name ?? request.new_supplier_name;
+  const asker = request.requester_name && <span>{t('page.askedBy', 'Requested by')} <strong className="font-semibold text-foreground">{request.requester_name}</strong>, {formatDay(request.sent_at ?? request.created_at)}</span>;
 
   const stats: PageStat[] = [
-    { label: t('term.supplier', 'Supplier'), value: request.supplier_name ?? request.new_supplier_name ?? '—' },
+    { label: t('term.supplier', 'Supplier'), value: supplierName ?? '—' },
     { label: t('term.project', 'Project'), value: request.project_id ? <Link to={`/projects/${request.project_id}`} className="text-primary-text hover:underline">{request.project_name ?? '—'}</Link> : t('term.overhead', 'Overhead') },
     ...(request.procurement_id ? [{ label: t('form.purchase', 'Purchase'), value: purchaseLink(request.procurement_title ?? request.procurement_code ?? t('form.purchase', 'Purchase')) }] : []),
     { label: t('page.invoiceAmount', 'Invoice amount'), value: money(total), figure: true },
@@ -176,24 +190,26 @@ const RequestRecord: React.FC<{ detail: PaymentRequestDetail }> = ({ detail }) =
   ];
   const documents = <RequiredDocumentRows documents={detail.documents} files={detail.files} requestId={request.id} canEdit={false} onView={setViewed} />;
 
-  const notice = (tone: 'plain' | 'warning' | 'error', title: string, text: React.ReactNode, action?: React.ReactNode) => (
-    <StatusNotice tone={tone} density="roomy" layout="row" foreground={tone !== 'error'} role="status" className="mb-[var(--space-panel-gap)]">
-      <Icon name={tone === 'plain' ? 'info' : 'alert'} aria-hidden className="mt-0.5 size-4 shrink-0" />
-      <div><p className="font-semibold">{title}</p><p className={tone === 'error' ? 'text-foreground' : 'text-muted-foreground'}>{text}</p>{action}</div>
-    </StatusNotice>
+  const notice = (tone: 'plain' | 'warning', icon: IconName, title: string, text: React.ReactNode, action?: React.ReactNode) => (
+    <div className="mb-4 flex flex-wrap items-center gap-3">
+      <StatusNotice tone={tone} density="roomy" layout="row" foreground role="status" className={cn('min-w-0 flex-[1_1_18rem]', tone === 'warning' && WAITING_NOTICE)}>
+        <Icon name={icon} aria-hidden className="mt-0.5 size-4 shrink-0 text-muted-foreground" />
+        <div><p className="font-semibold">{title}</p><p>{text}</p></div>
+      </StatusNotice>
+      {action}
+    </div>
   );
-  const settingsLink = <Link to="/administration/accounting#payment-requests" className="mt-1 inline-block font-medium text-primary-text hover:underline">{t('page.openStepSettings', 'Open the step settings')}</Link>;
+  const settingsLink = <Link to="/administration/accounting#payment-requests" className={buttonClasses('outline', 'sm')}>{t('page.openStepSettings', 'Open the step settings')}</Link>;
   const notices = (
     <>
-      <PausedNotice paused={detail.paused} />
-      {request.status === 'cancelled' && closedByPurchase && notice('plain', t('page.purchaseCancelledTitle', 'This request was cancelled because its purchase was cancelled'),
+      {request.status === 'cancelled' && closedByPurchase && notice('plain', 'info', t('page.purchaseCancelledTitle', 'This request was cancelled because its purchase was cancelled'),
         <>{t('page.purchaseCancelledBy', '{{name}} cancelled', { name: closing?.actor_name ?? 'PMO' })} {purchaseLink(request.procurement_title ?? request.procurement_code ?? t('form.purchase', 'Purchase'))} {t('page.purchaseCancelledOn', 'on {{date}}. Files and history stay. If the invoice must still be paid, ask again from a new purchase.', { date: formatDay(closing!.at) })}</>)}
-      {request.status === 'rejected' && notice('error', t('page.rejectedTitle', 'The project approver rejected the purchase without an order'),
+      {request.status === 'rejected' && notice('plain', 'info', t('page.rejectedTitle', 'The project approver rejected the purchase without an order'),
         <>{closing?.comment && <>{t('term.reason', 'Reason')}: “{closing.comment}” </>}{t('page.rejectedText', 'This request is closed and cannot be sent again.')}</>)}
       {nobody && (can('manage', 'paymentRequest')
-        ? notice('warning', t('page.stuckAdminTitle', 'No person can take this step'), t('page.stuckAdminText', 'The last approver is no longer active. Name a person in the step settings. The request then opens for that person.'), settingsLink)
-        : notice('warning', t('page.stuckTitle', 'This request waits for another approver'), isRequester ? t('page.stuckText', 'You are the only person who holds this step. An Admin was told and must name another person.') : t('page.stuckOtherText', 'No person holds this step. An Admin was told and must name one.')))}
-      {request.status === 'waiting' && isRequester && !nobody && holders.some((h) => h.holders.length > 0) && can('reassign', 'paymentRequest') && notice('plain', t('page.ownTitle', 'You asked for this payment'), t('page.ownText', '{{names}} checks it.', { names: formatList([...new Set(holders.flatMap((h) => h.holders.map((p) => p.name ?? '')))]) }))}
+        ? notice('warning', 'user', t('page.stuckAdminTitle', 'No person can take this step'), t('page.stuckAdminText', 'The last approver is no longer active. Name a person in the step settings. The request then opens for that person.'), settingsLink)
+        : notice('warning', 'alert', t('page.stuckTitle', 'This request waits for another approver'), isRequester ? t('page.stuckText', 'You are the only person who holds this step. An Admin was told and must name another person.') : t('page.stuckOtherText', 'No person holds this step. An Admin was told and must name one.')))}
+      {request.status === 'waiting' && isRequester && !nobody && holders.some((h) => h.holders.length > 0) && can('reassign', 'paymentRequest') && notice('plain', 'lock', t('page.ownTitle', 'You asked for this payment'), t('page.ownText', '{{names}} checks it.', { names: formatList([...new Set(holders.flatMap((h) => h.holders.map((p) => p.name ?? '')))]) }))}
     </>
   );
 
@@ -205,29 +221,35 @@ const RequestRecord: React.FC<{ detail: PaymentRequestDetail }> = ({ detail }) =
         trail={[{ label: backLabel, href: LIST }, { label: name }]}
         back={{ label: backLabel, onBack: () => navigate(LIST), className: 'hidden max-[920px]:block', phoneOnly: false }}
         items={[{ value: 'overview', label: t('page.overview', 'Overview') }]} value="overview" onChange={() => {}} ariaLabel={t('page.overview', 'Overview')} idBase="payment-request"
+        sideFrom="compact"
         sideTop={viewed ? <FileViewer file={viewed} onClose={() => setViewed(null)} /> : undefined}
         sidePanel={phone ? undefined : <RecordSection flush title={t('term.history', 'History')}><RequestHistory detail={detail} /></RecordSection>}
+        beforeTabs={<PausedNotice paused={detail.paused} />}
         header={(
           <RecordHeader
             panelInset showAllStats actionsOnTitleRow clampNameOnMobile dockPrimaryOnMobile
             name={name}
             status={<StatusPill variant={badge.variant} dot>{badge.label}</StatusPill>}
-            meta={metaLine([
-              request.number && <span className="record-id">{request.number}</span>,
-              request.handling !== 'normal' && <StatusPill variant="warn">{t(`handling.${request.handling}`, request.handling)}</StatusPill>,
-              request.requester_name && <span>{t('page.askedBy', 'Requested by')} <strong className="font-semibold text-foreground">{request.requester_name}</strong>, {formatDay(request.sent_at ?? request.created_at)}</span>,
-            ])}
-            holder={holderLine.length > 0 ? <div className="flex flex-col gap-1">{holderLine}</div> : undefined}
+            meta={(
+              <span className="flex min-w-0 flex-wrap items-center gap-x-4 gap-y-1">
+                {(phone || request.number) && <span className="record-id">{(phone ? [supplierName, request.number] : [request.number]).filter(Boolean).join(' · ')}</span>}
+                {request.handling !== 'normal' && <StatusPill variant="warn">{t(`handling.${request.handling}`, request.handling)}</StatusPill>}
+                {!phone && asker}
+              </span>
+            )}
+            holder={!phone && holderLine.length > 0 ? <div className="flex flex-col gap-1">{holderLine}</div> : undefined}
             stats={phone ? undefined : stats}
             primaryAction={may.decide_step_id ? <StepActions detail={detail} /> : undefined}
             menuItems={cancel.item ? [cancel.item] : []}
             menuLabel={t('page.actions', 'Actions of the request')}
-            band={<StepStrip detail={detail} />}
+            band={phone ? undefined : <>{notices}<StepStrip detail={detail} /></>}
           />
         )}
       >
         <div role="tabpanel" id={tabPanelId('payment-request', 'overview')} aria-labelledby={tabId('payment-request', 'overview')}>
-          {notices}
+          {phone && notices}
+          {phone && holderLine.length > 0 && <StatusNotice tone="warning" density="roomy" foreground role="note" className={cn('mb-[var(--space-panel-gap)]', WAITING_NOTICE)}><div className="flex flex-col gap-1">{holderLine}</div></StatusNotice>}
+          {phone && <div className="mb-[var(--space-panel-gap)] empty:hidden"><StepStrip detail={detail} /></div>}
           <RecordStack>
             {(may.move_route || request.handling === 'fast_track') && <FastTrack detail={detail} />}
             {may.take_over && <TakeOver detail={detail} />}
@@ -235,16 +257,17 @@ const RequestRecord: React.FC<{ detail: PaymentRequestDetail }> = ({ detail }) =
             {myStep === 'documents' && <DocumentCheck detail={detail} />}
             {myStep === 'tax' && <TaxCheck detail={detail} />}
             {myStep === 'finance' && <FinanceApproval detail={detail} />}
-            <RecordSection title={t('form.invoice', 'Invoice')}>
-              <Facts facts={phone ? [...stats.map(({ label, value }) => ({ label, value })), ...invoiceFacts] : invoiceFacts} />
+            <FactsCard phone={phone} title={t('form.invoice', 'Invoice')}>
+              <Facts facts={phone ? [...stats.filter((s) => s.figure), ...invoiceFacts, ...stats.filter((s) => !s.figure)] : invoiceFacts} />
               {may.set_reference && <div className="mt-4 empty:hidden"><ReferenceField entity="request" entityId={request.id} reference={null} canEdit /></div>}
-            </RecordSection>
+            </FactsCard>
             {phone ? (
               <>
                 <DisclosurePanel endArrow spacious label={t('term.documents', 'Documents')} trailing={<span className="text-sm text-muted-foreground">{detail.documents.length}</span>}><div className="-mx-4 mt-2">{documents}</div></DisclosurePanel>
-                <DisclosurePanel endArrow spacious label={t('term.history', 'History')}><div className="-mx-4 mt-2"><RequestHistory detail={detail} /></div></DisclosurePanel>
+                <DisclosurePanel endArrow spacious label={t('term.history', 'History')} trailing={<span className="text-sm text-muted-foreground">{historyOf(detail, () => 1).length}</span>}><div className="-mx-4 mt-2"><RequestHistory detail={detail} /></div></DisclosurePanel>
               </>
             ) : <RecordSection flush title={t('term.documents', 'Documents')}>{documents}</RecordSection>}
+            {phone && asker && <p className="text-sm text-muted-foreground">{asker}</p>}
           </RecordStack>
         </div>
       </RecordShell>

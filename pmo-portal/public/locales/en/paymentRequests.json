@@ -225,7 +225,8 @@
     "taxTreatment": "Tax treatment",
     "title": "Request payment",
     "total": "Invoice total",
-    "urgentHelp": "It stands first in every queue. Every check still runs."
+    "urgentHelp": "It stands first in every queue. Every check still runs.",
+    "new": "New request"
   },
   "history": {
     "approvedDocuments": "{{name}}: documents complete",

@@ -67,10 +67,12 @@ export const RequestSettingsSection: React.FC = () => {
 
   const name = t('paymentRequests:setting.name', 'Payment requests');
   const heading = { headingId: 'payment-requests', title: t('administration:adminShell.settingsCard', 'Settings'), name };
+  const adminOnly = <AdminOnlyNotice className="text-control text-muted-foreground">{t('administration:orgSwitch.adminOnly', 'Only an Admin can change this.')}</AdminOnlyNotice>;
   if (!stored || !shown) {
     return (
       <SettingsSection {...heading} title={name}>
-        {read.isError ? <ListState variant="error" title={t('loadFailed', 'The settings could not be loaded')} sub={t('loadFailedText', 'Your changes are kept.')} onRetry={() => void read.refetch()} /> : <ListState variant="loading" rows={6} />}
+        {!mayChange && (read.error as { code?: unknown } | null)?.code === '42501' ? <div className="px-4 py-4">{adminOnly}</div>
+          : read.isError ? <ListState variant="error" title={t('loadFailed', 'The settings could not be loaded')} sub={t('loadFailedText', 'Your changes are kept.')} onRetry={() => void read.refetch()} /> : <ListState variant="loading" rows={6} />}
       </SettingsSection>
     );
   }
@@ -101,7 +103,7 @@ export const RequestSettingsSection: React.FC = () => {
   };
 
   return (
-    <SettingsSection {...heading} notice={!mayChange && <AdminOnlyNotice className="text-control text-muted-foreground">{t('administration:orgSwitch.adminOnly', 'Only an Admin can change this.')}</AdminOnlyNotice>}>
+    <SettingsSection {...heading} notice={!mayChange && adminOnly}>
       <SettingRow label={name} help={<span id="payment-requests-help">{t('switch.help', 'Members ask for a payment with the required documents. Recording an invoice directly stays possible, as today.')}</span>}>
         <div className="flex min-h-8 items-center gap-2.5">
           <Switch checked={shown.enabled} onChange={(enabled) => change({ enabled })} label={name} describedBy="payment-requests-help" disabled={disabled || (erpBlocks && !shown.enabled)} />

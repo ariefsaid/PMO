@@ -77,7 +77,7 @@ export const PaymentRequestList: React.FC = () => {
             const mine = w.holders.some((h) => h.id === me);
             return (
               <span key={w.step} className="flex min-w-0 flex-col items-start">
-                <StatusPill variant={badge.variant}>{badge.label}</StatusPill>
+                <StatusPill variant={badge.variant} dot>{badge.label}</StatusPill>
                 <span className="max-w-full truncate text-control text-muted-foreground">{mine ? t('list.you', 'You') : w.holders.length > 0 ? formatList(w.holders.map((h) => h.name ?? '')) : t('list.noHolder', 'No other approver')}</span>
               </span>
             );
@@ -87,7 +87,7 @@ export const PaymentRequestList: React.FC = () => {
     }
     const badge = requestBadge({ status: r.status, waiting: r.waiting, paymentState: r.payment_state }, t);
     const under = r.status === 'approved' && r.payment_state !== 'paid' ? t('list.finance', 'Finance') : r.status === 'returned' ? r.requester_id === me ? t('list.you', 'You') : r.requester_name : null;
-    return <span className="flex min-w-0 flex-col items-start"><StatusPill variant={badge.variant}>{badge.label}</StatusPill>{under && <span className="max-w-full truncate text-control text-muted-foreground">{under}</span>}</span>;
+    return <span className="flex min-w-0 flex-col items-start"><StatusPill variant={badge.variant} dot>{badge.label}</StatusPill>{under && <span className="max-w-full truncate text-control text-muted-foreground">{under}</span>}</span>;
   };
   const waited = (r: PaymentRequestListRow) => {
     if (r.status !== 'waiting' && r.status !== 'returned') return null;
@@ -146,7 +146,7 @@ export const PaymentRequestList: React.FC = () => {
       title={t('setting.name', 'Payment requests')}
       headerSubtitle={findings.length > 0 ? <span data-testid="request-findings" className="flex flex-wrap items-center gap-x-2">{findings.map((f, i) => <React.Fragment key={i}>{i > 0 && <span aria-hidden className="text-muted-foreground">·</span>}{f}</React.Fragment>)}</span> : undefined}
       headerSecondaryActions={<><ReferenceImport /><ExportPeriod /></>}
-      primaryAction={canCreate ? <Link to="/payment-requests/new" className={buttonClasses('primary', 'sm')}><Icon name="plus" />{ask}</Link> : undefined}
+      primaryAction={canCreate && !empty ? <Link to="/payment-requests/new" className={buttonClasses('primary', 'sm')}><Icon name="plus" />{ask}</Link> : undefined}
       banner={<PausedNotice paused={pages?.[0]?.paused ?? false} />}
       forceFrame bodyInset={false}
       viewsConfig={empty ? undefined : {

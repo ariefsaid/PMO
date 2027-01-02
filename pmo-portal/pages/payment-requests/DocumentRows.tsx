@@ -83,7 +83,7 @@ export const DocumentRows: React.FC<DocumentRowsProps> = ({ rows, others = [], c
   const failedLines = (files: readonly DocumentRowFile[]) => files.filter((file) => file.state === 'failed').map((file) => (
     <div key={file.key} role="alert" className="flex flex-wrap items-center gap-x-3 gap-y-1 text-control text-destructive-text">
       <span>{t('documents.uploadFailed', '{{file}} did not upload. The request is saved as a draft.', { file: file.name })}</span>
-      {onRetry && <Button type="button" variant="outline" size="sm" disabled={busy} onClick={() => onRetry(file.key)}>{t('documents.retry', 'Try again')}</Button>}
+      {onRetry && <Button type="button" variant="outline" size="sm" disabled={busy} onClick={() => onRetry(file.key)}><Icon name="refresh" />{t('documents.retry', 'Try again')}</Button>}
     </div>
   ));
 

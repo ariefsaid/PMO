@@ -225,7 +225,8 @@
     "taxTreatment": "Perlakuan pajak",
     "title": "Minta pembayaran",
     "total": "Total invoice",
-    "urgentHelp": "Muncul paling atas di setiap antrean. Semua pemeriksaan tetap berjalan."
+    "urgentHelp": "Muncul paling atas di setiap antrean. Semua pemeriksaan tetap berjalan.",
+    "new": "Permintaan baru"
   },
   "history": {
     "approvedDocuments": "{{name}}: dokumen lengkap",

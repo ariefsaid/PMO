@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { onlineManager } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
 import { useAuth } from '@/src/auth/useAuth';
@@ -11,6 +12,7 @@ import { NumberField } from '@/src/components/blocks/fields/NumberField';
 import { FormBar } from '@/src/components/blocks/form/FormBar';
 import { DraftRestoredNotice } from '@/src/components/blocks/form/DraftRestoredNotice';
 import { focusFirstInvalid } from '@/src/components/blocks/form/focusFirstInvalid';
+import { buttonClasses } from '@/src/components/blocks/ActionButton/buttonClasses';
 import { Icon } from '@/src/components/blocks/Icon';
 import { RecordSection, RecordStack } from '@/src/components/blocks/RecordSection';
 import { StatusNotice } from '@/src/components/blocks/StatusNotice';
@@ -161,7 +163,7 @@ export const RequestFormEditor: React.FC<RequestFormEditorProps> = ({ context, p
     else if (refusal?.code === 'PR_DUPLICATE_INVOICE') {
       const number = refusal.values.number;
       atField('invoiceNumber', number
-        ? <span>{t('form.duplicateIn', 'Invoice {{invoice}} of {{supplier}} is already in', { invoice: values.invoiceNumber.trim(), supplier: supplierName })} <Link className="underline" to={`/payment-requests?q=${encodeURIComponent(number)}`}>{number}</Link>.</span>
+        ? <span>{t('form.duplicateIn', 'Invoice {{invoice}} of {{supplier}} is already in', { invoice: values.invoiceNumber.trim(), supplier: supplierName })} <Link className="whitespace-nowrap underline" to={`/payment-requests?q=${encodeURIComponent(number)}`}>{number}</Link>.</span>
         : t('form.duplicate', 'Invoice {{invoice}} of {{supplier}} is already recorded or requested.', { invoice: values.invoiceNumber.trim(), supplier: supplierName }));
     } else if (refusal?.code === 'PR_ABOVE_APPROVED') setProblem({ kind: 'above-approved' });
     else if (refusal?.code === 'PR_NO_APPROVER') setProblem({ kind: 'no-approver' });
@@ -170,23 +172,26 @@ export const RequestFormEditor: React.FC<RequestFormEditorProps> = ({ context, p
     else { const { headline, detail: more } = classifyMutationError(err); setProblem({ kind: 'other', headline, detail: more }); }
   };
 
+  /** Runs one write now or not at all. Without a connection the query client holds a write and runs it later, when the person may have changed the form. */
+  const online = <T,>(write: () => Promise<T>): Promise<T> => (onlineManager.isOnline() ? write() : Promise.reject(new TypeError('Failed to fetch')));
+
   /** Saves the fields, then each file. Answers the request id when everything is on the server. */
   const persist = async (): Promise<string | null> => {
     const all = fieldsOf(values, { purchase });
     const { procurement_id: _own, ...withoutPurchase } = all;
     const fields = request?.purchase_made_by_request ? withoutPurchase : all;
-    let answer = await saveDraft.mutateAsync({ fields, requestId: requestId ?? null, clientRequestId: requestId ? null : clientRequestId });
+    let answer = await online(() => saveDraft.mutateAsync({ fields, requestId: requestId ?? null, clientRequestId: requestId ? null : clientRequestId }));
     // The answer to an earlier try was lost: the server then gives back the request of that try, without the fields of this one.
-    if (!requestId && firstSave.current) answer = await saveDraft.mutateAsync({ fields, requestId: answer.id, clientRequestId: null });
+    if (!requestId && firstSave.current) answer = await online(() => saveDraft.mutateAsync({ fields, requestId: answer.id, clientRequestId: null }));
     setRequestId(answer.id);
     draft.clear();
     const work = fileWork(files, savedFiles, answer.documents);
-    for (const { documentId, fileId } of work.unlinks) await detach.mutateAsync({ documentId, fileId });
-    for (const { saved, documentIds } of work.links) await attach.mutateAsync({ requestId: answer.id, path: saved.path, name: saved.name, size: saved.size, mime: saved.mime, documentIds });
+    for (const { documentId, fileId } of work.unlinks) await online(() => detach.mutateAsync({ documentId, fileId }));
+    for (const { saved, documentIds } of work.links) await online(() => attach.mutateAsync({ requestId: answer.id, path: saved.path, name: saved.name, size: saved.size, mime: saved.mime, documentIds }));
     const sending = new Set(work.uploads.map(({ file }) => file.key));
     setFiles((now) => now.map((f) => (sending.has(f.key) ? { ...f, state: 'uploading' } : f)));
     const results = await Promise.all(work.uploads.map(async ({ file, documentIds }) => {
-      try { return { key: file.key, id: await upload.mutateAsync({ requestId: answer.id, file: file.local!, documentIds, replacesFileId: file.replaces ?? null }), error: null as unknown }; }
+      try { return { key: file.key, id: await online(() => upload.mutateAsync({ requestId: answer.id, file: file.local!, documentIds, replacesFileId: file.replaces ?? null })), error: null as unknown }; }
       catch (error) { return { key: file.key, id: null, error }; }
     }));
     const after = files.map((f): FormFile => {
@@ -210,7 +215,7 @@ export const RequestFormEditor: React.FC<RequestFormEditorProps> = ({ context, p
       const id = await persist();
       if (!id) return;
       if (mode === 'send') {
-        const { number } = await send.mutateAsync(id);
+        const { number } = await online(() => send.mutateAsync(id));
         toast(t('form.sent', 'Request sent'), number ?? undefined, 'success');
       } else toast(t('form.saved', 'Draft saved'), undefined, 'success');
       if (mode === 'send') onSent(id); else onSaved(id);
@@ -271,6 +276,14 @@ export const RequestFormEditor: React.FC<RequestFormEditorProps> = ({ context, p
   ] : [];
   const grid = 'grid grid-cols-1 items-start gap-x-4 gap-y-4 sm:grid-cols-2';
   const currencyUnit = currency || undefined;
+  const purchaseFields = purchase && (
+    <fieldset disabled={locked || busy !== null} className={grid}>
+      {kindField}
+      {!purchase.supplier_id && supplierFields}
+      {!purchase.budget_category && categoryField}
+    </fieldset>
+  );
+  const documentCount = rows.length > 0 && <span className="text-sm text-muted-foreground">{t('documents.count', '{{done}} of {{total}}', { done: attached, total: rows.length })}</span>;
 
   return (
     <CreateShell title={title} action={action} backLabel={t('setting.name', 'Payment requests')} onBack={() => guardLeave(onCancel)}>
@@ -280,18 +293,20 @@ export const RequestFormEditor: React.FC<RequestFormEditorProps> = ({ context, p
       <DraftRestoredNotice restoredAt={draft.restoredAt} text={(time) => t('form.restored', 'Your unsaved request from {{time}} is back.', { time })} startOverLabel={t('form.startOver', 'Start over')} onStartOver={() => { draft.clear(); setValues(initial); }} />
       <div ref={problemRef} tabIndex={-1} className="outline-none">
         {problem && (
-          <StatusNotice tone={problem.kind === 'offline' ? 'warning' : 'error'} density="roomy" layout="row" role="alert" className="mb-[var(--space-panel-gap)]" data-testid="request-problem">
-            <Icon name="alert" aria-hidden className="mt-0.5 size-4 shrink-0" />
+          <div className="mb-[var(--space-panel-gap)] flex flex-col items-start gap-3" data-testid="request-problem">
+          <StatusNotice tone={problem.kind === 'offline' ? 'warning' : 'error'} density="roomy" layout="row" role="alert" foreground className={problem.kind === 'offline' ? 'w-full border-warning/25 bg-waiting-surface' : 'w-full'}>
+            <Icon name="alert" aria-hidden className={`mt-0.5 size-4 shrink-0 ${problem.kind === 'offline' ? 'text-muted-foreground' : 'text-destructive-text'}`} />
             <div className="min-w-0 flex-1">
               <p className="font-semibold">{problem.kind === 'offline' ? t('form.offlineTitle', 'Not sent yet') : problem.kind === 'no-approver' ? t('form.offlineTitle', 'Not sent yet')
                 : problem.kind === 'above-approved' ? t('form.aboveTitle', 'The amount is above what was approved for this purchase') : problem.headline}</p>
               <p className="text-foreground">{problem.kind === 'offline' ? t('form.offlineText', 'The connection was lost. Your fields and files are still on this device.')
                 : problem.kind === 'no-approver' ? t('form.noApproverText', 'No other person can check this request. Your fields and files stay. Contact an Admin.')
                   : problem.kind === 'above-approved' ? t('form.aboveText', 'Ask for approval of the new amount in the purchase, then send again. This draft is saved.') : problem.detail}</p>
-              {problem.kind === 'above-approved' ? purchase && <Link to={purchaseHref} className="mt-1 inline-block font-medium text-primary-text hover:underline">{t('form.openPurchase', 'Open the purchase')}</Link>
-                : problem.kind !== 'other' && <Button type="button" variant="outline" size="sm" className="mt-2" loading={busy !== null} onClick={() => act(lastMode.current)}>{lastMode.current === 'send' ? t('form.sendAgain', 'Send again') : t('form.saveAgain', 'Save again')}</Button>}
             </div>
           </StatusNotice>
+            {problem.kind === 'above-approved' ? purchase && <Link to={purchaseHref} className={buttonClasses('outline', 'sm')}>{t('form.openPurchase', 'Open the purchase')}</Link>
+                : problem.kind !== 'other' && <Button type="button" variant="outline" size="sm" loading={busy !== null} onClick={() => act(lastMode.current)}><Icon name="refresh" />{lastMode.current === 'send' ? t('form.sendAgain', 'Send again') : t('form.saveAgain', 'Save again')}</Button>}
+          </div>
         )}
       </div>
       <RecordStack>
@@ -308,15 +323,11 @@ export const RequestFormEditor: React.FC<RequestFormEditorProps> = ({ context, p
                   {facts.map((f) => <div key={f.label} className="min-w-0"><dt className="text-control text-muted-foreground">{f.label}</dt><dd className="text-sm font-medium text-foreground">{f.value}</dd></div>)}
                 </dl>
               )}
-              <fieldset disabled={locked || busy !== null} className={`${grid} mt-4`}>
-                {kindField}
-                {!purchase.supplier_id && supplierFields}
-                {!purchase.budget_category && categoryField}
-              </fieldset>
+              {!phone && <div className="mt-4">{purchaseFields}</div>}
             </CardPad>
           </Card>
         ) : (
-          <RecordSection title={t('form.purchase', 'Purchase')}>
+          <FormSection phone={phone} title={t('form.purchase', 'Purchase')}>
             <fieldset disabled={locked || busy !== null} className={grid}>
               {kindField}
               <Combobox label={labels.project} required noun={t('form.projectNoun', 'project')} placeholder={t('form.choose', 'Choose')} value={values.project || null}
@@ -331,19 +342,20 @@ export const RequestFormEditor: React.FC<RequestFormEditorProps> = ({ context, p
               <Icon name="info" aria-hidden className="mt-0.5 size-4 shrink-0 text-muted-foreground" />
               <div><p className="font-semibold">{t('form.noOrderTitle', 'PMO creates a purchase without an order')}</p><p className="text-muted-foreground">{t('form.noOrderText', "The project's approver approves this purchase first.")}</p></div>
             </StatusNotice>
-          </RecordSection>
+          </FormSection>
         )}
+        {phone && purchaseFields}
         {captureRequired && (
           <StatusNotice tone="error" density="roomy" layout="row" role="alert">
             <Icon name="alert" aria-hidden className="mt-0.5 size-4 shrink-0" />
             <div>
               <p className="font-semibold">{t('form.captureTitle', 'A subcontract invoice is recorded through subcontract capture')}</p>
               <p className="text-foreground">{t('form.captureText', 'A payment request does not carry the quantities of the lines.')}</p>
-              <Link to={purchaseHref} className="mt-1 inline-block font-medium text-primary-text hover:underline">{t('form.openCapture', 'Open subcontract capture')}</Link>
+              <Link to={purchaseHref} className={`${buttonClasses('outline', 'sm')} mt-2`}>{t('form.openCapture', 'Open subcontract capture')}</Link>
             </div>
           </StatusNotice>
         )}
-        <RecordSection title={t('form.invoice', 'Invoice')}>
+        <FormSection phone={phone} title={t('form.invoice', 'Invoice')}>
           <fieldset disabled={locked || busy !== null} className="flex flex-col gap-4">
             <TextField label={labels.description} required maxLength={TEXT_LIMITS.description} value={values.description} onChange={(v) => set('description', v)} error={errorOf('description')} />
             <div className="grid grid-cols-2 items-start gap-x-4 gap-y-4 max-sm:gap-x-3">
@@ -352,27 +364,27 @@ export const RequestFormEditor: React.FC<RequestFormEditorProps> = ({ context, p
                 : <TextField label={labels.invoiceNumber} required code maxLength={TEXT_LIMITS.invoiceNumber} value={values.invoiceNumber} onChange={(v) => set('invoiceNumber', v)} error={errorOf('invoiceNumber')} />}
               <DateField label={labels.invoiceDate} required value={values.invoiceDate} onChange={(v) => set('invoiceDate', v)} error={errorOf('invoiceDate')} />
             </div>
-            <Checkbox checked={values.noNumber} disabled={locked || busy !== null} onChange={(on) => set('noNumber', on)} label={t('form.noNumber', 'The document has no number')}>{t('form.noNumber', 'The document has no number')}</Checkbox>
+            <Checkbox className="sm:-my-2.5" checked={values.noNumber} disabled={locked || busy !== null} onChange={(on) => set('noNumber', on)} label={t('form.noNumber', 'The document has no number')}>{t('form.noNumber', 'The document has no number')}</Checkbox>
             <div className="grid grid-cols-2 items-start gap-x-4 gap-y-4 max-sm:gap-x-3 sm:grid-cols-3">
               <NumberField label={labels.amount} required localeAware prefix={currencyUnit} value={values.amount} onChange={(v) => set('amount', v)} onBlur={() => leaveField('amount')} error={errorOf('amount')} />
               <SelectField wrapperClassName="max-sm:order-first max-sm:col-span-2" label={labels.taxTreatment} required value={values.taxTreatment} onChange={(v) => set('taxTreatment', v as TaxTreatment)} error={errorOf('taxTreatment')} placeholder={t('form.choose', 'Choose')}
                 options={[{ value: 'exclusive', label: t('form.taxExclusive', 'Before VAT') }, { value: 'inclusive', label: t('form.taxInclusive', 'VAT included') }]} />
               <NumberField label={labels.taxAmount} required localeAware prefix={currencyUnit} value={values.taxAmount} onChange={(v) => set('taxAmount', v)} onBlur={() => leaveField('taxAmount')} error={errorOf('taxAmount')} />
             </div>
-            <div className="flex items-baseline justify-between gap-3 border-t border-border pt-3">
+            <div className="flex items-baseline justify-between gap-3 border-border sm:border-t sm:pt-3">
               <span className="text-sm text-muted-foreground">{t('form.total', 'Invoice total')}</span>
               <output className="text-base font-semibold tabular-nums text-foreground" data-testid="request-total">{total === null || !currency ? '—' : formatCurrency(total, currency)}</output>
             </div>
           </fieldset>
-        </RecordSection>
-        <RecordSection flush title={t('documents.title', 'Required documents')} badge={rows.length > 0 && <span className="text-sm text-muted-foreground">{t('documents.count', '{{done}} of {{total}}', { done: attached, total: rows.length })}</span>}>
+        </FormSection>
+        <RecordSection flush title={t('documents.title', 'Required documents')} badge={!phone && documentCount} actions={phone && documentCount}>
           {rows.length === 0 && <p className="px-[var(--space-content-inset)] pb-3 text-sm text-muted-foreground">{values.docKind === '' ? t('documents.chooseKind', 'Choose the type to see the documents that it needs.') : t('documents.noneRequired', 'No document is required for this request.')}</p>}
           <DocumentRows rows={rows} others={others} canEdit busy={busy !== null || locked} onView={setViewed} onRetry={() => act('draft')}
             onAdd={(documentId, chosen) => change(addFiles(files, documentId, chosen, newKey))} onReplace={(_, key, file) => change(replaceFile(files, key, file, newKey))}
             onUseFor={(documentId, key) => change(linkFile(files, key, documentId))} onRemove={(documentId, key) => change(removeFile(files, key, documentId))} />
         </RecordSection>
         {shown && <FileViewer file={shown} onClose={() => setViewed(null)} />}
-        <RecordSection title={t('form.payment', 'Payment')}>
+        <FormSection phone={phone} title={t('form.payment', 'Payment')}>
           <fieldset disabled={locked || busy !== null} className="flex flex-col gap-4">
             <div className={grid}>
               {context?.channels && <SelectField label={t('term.channel', 'Payment channel')} value={values.channelId} onChange={(v) => set('channelId', v)} options={[{ value: '', label: t('form.noChannel', 'Not chosen') }, ...context.channels.map((c) => ({ value: c.id, label: c.name }))]} />}
@@ -382,7 +394,7 @@ export const RequestFormEditor: React.FC<RequestFormEditorProps> = ({ context, p
             {values.handling !== 'normal' && <TextArea label={labels.handlingReason} required maxLength={TEXT_LIMITS.comment} value={values.handlingReason} onChange={(v) => set('handlingReason', v)} error={errorOf('handlingReason')}
               helper={values.handling === 'urgent' ? t('form.urgentHelp', 'It stands first in every queue. Every check still runs.') : t('form.fastHelp', 'One check by Finance or an Executive replaces the other steps.')} />}
           </fieldset>
-        </RecordSection>
+        </FormSection>
         {foot}
       </RecordStack>
       <div aria-hidden className="h-20" />
@@ -393,6 +405,11 @@ export const RequestFormEditor: React.FC<RequestFormEditorProps> = ({ context, p
     </CreateShell>
   );
 };
+
+/** One part of the form. On a phone the fields stand on the page itself, so the whole width is for them. */
+const FormSection: React.FC<{ phone: boolean; title: string; children: React.ReactNode }> = ({ phone, title, children }) => (phone
+  ? <section aria-label={title}>{children}</section>
+  : <RecordSection title={title}>{children}</RecordSection>);
 
 /** The names that the server gives the fields of the form. */
 const SERVER_FIELDS: Record<string, RequestField | undefined> = {

@@ -2,7 +2,7 @@ import type React from 'react';
 import { useTranslation } from 'react-i18next';
 import type { TFunction } from 'i18next';
 import type { PaymentRequestDetail } from '@/src/lib/paymentRequests/contract';
-import { formatInstantTime } from '@/src/lib/format';
+import { formatDay, formatInstantTime } from '@/src/lib/format';
 import { versionOf } from './documentFiles';
 import { historyOf, type HistoryEntry } from './requestHistoryEntries';
 
@@ -45,7 +45,7 @@ export const RequestHistory: React.FC<RequestHistoryProps> = ({ detail }) => {
     <ol className="divide-y divide-border" aria-label={t('term.history', 'History')}>
       {entries.map((entry) => (
         <li key={entry.event.id} className="px-[var(--space-content-inset)] py-3 text-sm first:pt-0">
-          <time dateTime={entry.event.at} className="text-control text-muted-foreground">{formatInstantTime(entry.event.at)}</time>
+          <time dateTime={entry.event.at} className="text-control text-muted-foreground">{formatDay(entry.event.at)} {formatInstantTime(entry.event.at)}</time>
           <p className="font-medium text-foreground">{sentence(entry, t)}</p>
           {entry.files > 0 && <p className="text-foreground">{t('history.files', { count: entry.files, defaultValue_one: '{{count}} document', defaultValue_other: '{{count}} documents' })}</p>}
           {(entry.event.kind === 'sent' || entry.event.kind === 'sent_again') && entry.replaced.map((r) => <p key={r.name} className="break-words text-foreground">{t('history.newVersion', '{{file}} is version {{version}}', { file: r.name, version: r.version })}</p>)}
