@@ -13,7 +13,7 @@
   "leaveApprovedTitle": "Leave approved",
   "leaveRejectedTitle": "Leave rejected",
   "documentExpiryWarning": "{{subject}} — {{type}} expires {{date}}.",
-  "labourCountAutoOff": "An accounting system is connected now, and it holds the labour cost. PMO had counted labour since {{date}}.",
+  "labourCountAutoOff": "Your organisation now reads the ledger of an accounting system.",
   "timesheetWeek": "Timesheet week of {{date}}",
   "qcrAwaitingBody": "A quantity change request has been submitted for your approval.",
   "qcrApprovedBody": "Your quantity change request was approved internally. Record when it is sent to the client.",
