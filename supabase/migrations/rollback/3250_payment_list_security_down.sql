@@ -1,0 +1,8 @@
+-- Rollback of 3250: the policies, the read right and the indexes go. The tables are locked again, as 3248 made them.
+drop index public.payment_lists_org_created_idx;
+drop index public.payment_list_events_list_idx;
+drop index public.payment_list_lines_list_idx;
+revoke select on public.payment_lists, public.payment_list_lines, public.payment_list_events from authenticated;
+drop policy payment_list_events_select on public.payment_list_events;
+drop policy payment_list_lines_select on public.payment_list_lines;
+drop policy payment_lists_select on public.payment_lists;
