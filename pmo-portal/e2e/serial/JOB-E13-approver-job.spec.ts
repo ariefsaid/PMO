@@ -1,9 +1,12 @@
-// @e2e-isolation: serial — sets the organisation's material-request chain (an org-wide singleton every request snapshots at submit) to the material coordinator first and restores it in afterEach; its own coordinator login, issued work order and stock item are deleted in finally.
+// @e2e-isolation: serial — sets the organisation's material-request chain (an org-wide singleton every request snapshots at submit) and restores it in afterEach; its own coordinator login, issued work order and stock item are deleted in finally.
 /**
- * JOB-E13 CF-AP-1 — an approver opens a material request and approves it: `user_job_started`, then `user_job_done` (story 13.3).
+ * JOB-E13 — approver jobs on a material request send `user_job_started`, then `user_job_done` (story 13.3):
+ * CF-AP-1 (approve it) and CF-AP-2 with PM-3 (send it back with a reason the requester sees).
  * The chain setup follows JOB-RSD: the journey sets the chain as an Admin would and restores the prior chain in afterEach.
  */
 import { test, expect, type Page } from '@playwright/test';
+import { signIn } from '../helpers';
+import { expectDoneOnlyAfterSave, expectJobEvents, installJobTap } from '../support/jobAnalytics';
 import { inDays } from '../support/jobJourney';
 import { ORG_ID, ok, runId, serviceClient, sqlAsOwner } from '../support/jobFixtures';
 import { captureMaterialRequestApproval } from '../support/materialRequestApproval';
@@ -19,25 +22,24 @@ test.afterEach(async () => { await restoreChain?.(); restoreChain = undefined; }
 
 type Tapped = { event: string; properties: Record<string, unknown> };
 
+/** Every job event of the page, whatever its job: CF-AP-1 must be the only job the approval sends. */
 async function jobEvents(page: Page): Promise<Tapped[]> {
   const all = await page.evaluate(() => (window as unknown as { __pmoAnalyticsTap?: Tapped[] }).__pmoAnalyticsTap ?? []);
   return all.filter((e) => e.event.startsWith('user_job_'));
 }
 
-test('JOB-E13 CF-AP-1 the approver opens a material request and approves it: start, then done', async ({ page }) => {
+/** An Engineer's request that waits at the chain's one `step`; removed when `run` ends. */
+async function withWaitingRequest(step: { job_role: string; label: string } | { role: string; label: string }, run: (requestId: string) => Promise<void>) {
   const svc = serviceClient('JOB-E13');
   const sfx = runSuffix();
   const admin = await userClient('admin@acme.test');
   const engineer = await userClient('engineer@acme.test');
-  const coordinator = await roleJobUser(svc, 'material_coordinator', runId('e13-mc'));
   let itemId = '';
   let unitId = '';
   let workOrderId = '';
   let requestId = '';
   try {
-    const setChain = await admin.rpc('mrq_set_chain', { p_steps: [
-      { job_role: 'material_coordinator', label: 'Material coordinator check', only_over_plan: false },
-    ] });
+    const setChain = await admin.rpc('mrq_set_chain', { p_steps: [{ ...step, only_over_plan: false }] });
     if (setChain.error) throw new Error('chain set: ' + setChain.error.message);
 
     const item = await makeItem(admin, sfx, 'E13');
@@ -63,22 +65,7 @@ test('JOB-E13 CF-AP-1 the approver opens a material request and approves it: sta
     const sent = await engineer.rpc('mrq_submit', { p_request_id: requestId });
     if (sent.error) throw new Error('submit: ' + sent.error.message);
 
-    await page.addInitScript(() => {
-      (window as unknown as { __pmoAnalyticsTap: Tapped[] }).__pmoAnalyticsTap = [];
-    });
-    await coordinator.signIn(page);
-    await page.goto(`/material-requests/${requestId}`);
-    await expect(page.getByTestId('mrq-chain')).toBeVisible({ timeout: 20_000 });
-    await expect.poll(async () => (await jobEvents(page)).map((e) => `${e.event}:${e.properties.job_id}`), { timeout: 20_000 }).toEqual(['user_job_started:CF-AP-1']);
-    await page.getByRole('button', { name: 'Approve', exact: true }).click();
-    const dialog = page.getByRole('alertdialog').or(page.getByRole('dialog'));
-    await dialog.getByRole('button', { name: 'Approve', exact: true }).click();
-    await expect(dialog).toBeHidden({ timeout: 15_000 });
-
-    await expect.poll(async () => (await jobEvents(page)).map((e) => `${e.event}:${e.properties.job_id}`), { timeout: 20_000 })
-      .toEqual(['user_job_started:CF-AP-1', 'user_job_done:CF-AP-1']);
-    const [, done] = await jobEvents(page);
-    expect(Object.keys(done.properties).sort()).toEqual(['duration_ms', 'job_id']);
+    await run(requestId);
   } finally {
     try {
       if (requestId) {
@@ -90,6 +77,51 @@ test('JOB-E13 CF-AP-1 the approver opens a material request and approves it: sta
       if (itemId) ok('item cleanup', await svc.from('stock_items').delete().eq('id', itemId));
       if (unitId) ok('unit cleanup', await svc.from('stock_units').delete().eq('id', unitId));
     } catch (err) { console.error('JOB-E13 fixture cleanup failed:', err); }
-    try { await coordinator.cleanup(); } catch (err) { console.error('JOB-E13 coordinator cleanup failed:', err); }
   }
+}
+
+test('JOB-E13 CF-AP-1 the approver opens a material request and approves it: start, then done', async ({ page }) => {
+  const coordinator = await roleJobUser(serviceClient('JOB-E13'), 'material_coordinator', runId('e13-mc'));
+  try {
+    await withWaitingRequest({ job_role: 'material_coordinator', label: 'Material coordinator check' }, async (requestId) => {
+      await installJobTap(page);
+      await coordinator.signIn(page);
+      await page.goto(`/material-requests/${requestId}`);
+      await expect(page.getByTestId('mrq-chain')).toBeVisible({ timeout: 20_000 });
+      await expect.poll(async () => (await jobEvents(page)).map((e) => `${e.event}:${e.properties.job_id}`), { timeout: 20_000 }).toEqual(['user_job_started:CF-AP-1']);
+      await page.getByRole('button', { name: 'Approve', exact: true }).click();
+      const dialog = page.getByRole('alertdialog').or(page.getByRole('dialog'));
+      await expectDoneOnlyAfterSave(page, 'CF-AP-1', 'rpc/mrq_decide_step', () => dialog.getByRole('button', { name: 'Approve', exact: true }).click());
+      await expect(dialog).toBeHidden({ timeout: 15_000 });
+
+      await expect.poll(async () => (await jobEvents(page)).map((e) => `${e.event}:${e.properties.job_id}`), { timeout: 20_000 })
+        .toEqual(['user_job_started:CF-AP-1', 'user_job_done:CF-AP-1']);
+      const [, done] = await jobEvents(page);
+      expect(Object.keys(done.properties).sort()).toEqual(['duration_ms', 'job_id']);
+    });
+  } finally {
+    await coordinator.cleanup();
+  }
+});
+
+test('JOB-E13 PM-3 CF-AP-2 a Project Manager sends a material request back with a reason: start, then done', async ({ page }) => {
+  await withWaitingRequest({ role: 'Project Manager', label: 'Plan check' }, async (requestId) => {
+    const reason = 'Ask for the bored pile quantity only';
+    await installJobTap(page);
+    await signIn(page, 'pm@acme.test');
+    await page.goto(`/material-requests/${requestId}`);
+    await expect(page.getByTestId('mrq-chain')).toBeVisible({ timeout: 20_000 });
+    for (const job of ['PM-3', 'CF-AP-2']) await expectJobEvents(page, job, []);
+    await page.getByTestId('record-header').getByRole('button', { name: 'More actions' }).click();
+    await page.getByRole('menuitem', { name: 'Send back' }).click();
+    const box = page.getByRole('dialog');
+    await box.getByRole('textbox').fill(reason);
+    await expectDoneOnlyAfterSave(page, ['PM-3', 'CF-AP-2'], 'rpc/mrq_decide_step', () => box.getByRole('button', { name: 'Return', exact: true }).click());
+    await expect(box).toBeHidden({ timeout: 15_000 });
+
+    // The goal: the requester reads the reason on their request.
+    await signIn(page, 'engineer@acme.test');
+    await page.goto(`/material-requests/${requestId}`);
+    await expect(page.getByText(reason).first()).toBeVisible({ timeout: 20_000 });
+  });
 });

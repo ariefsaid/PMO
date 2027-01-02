@@ -15,6 +15,7 @@ import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import { loadEnv } from 'vite';
 import { signIn, requireServiceRoleKey, pickComboboxOption, exactly } from './helpers';
 import { requireMatchingLocalSupabaseUrls } from '../src/lib/testing/localSupabaseUrl';
+import { expectJobEvents, installJobTap } from './support/jobAnalytics';
 import { waitingReportLink } from './support/waitingReports';
 
 const ORG_ID = process.env.E2E_ORG_ID ?? '00000000-0000-0000-0000-000000000001';
@@ -83,6 +84,7 @@ test.afterEach(async () => {
 });
 
 test('AC-DSR-013 / FR-WAIT-006 a phone-entered field report reaches the QS queue with its photo, its author cannot validate it, and its requester is told the assigned PM waits', async ({ page }) => {
+  await installJobTap(page);
   await signIn(page, 'engineer@acme.test');
   await page.goto('/site-reports');
   await page.getByRole('button', { name: 'New report' }).first().click();
@@ -104,8 +106,10 @@ test('AC-DSR-013 / FR-WAIT-006 a phone-entered field report reaches the QS queue
   await page.getByRole('button', { name: 'Report actions' }).click();
   await page.getByRole('menuitem', { name: 'Save draft' }).click();
   await expect(page.getByTestId('dsr-author-needs-photo')).toHaveCount(0, { timeout: 15_000 });
+  await expectJobEvents(page, 'CF-FC-1', ['user_job_started']);
   await page.getByRole('button', { name: 'Submit' }).click();
   await expect(page.getByTestId('dsr-status')).toHaveAttribute('data-status', 'submitted', { timeout: 15_000 });
+  await expectJobEvents(page, 'CF-FC-1', ['user_job_started', 'user_job_done']);
   await expect(page.getByRole('button', { name: 'Validate' })).toHaveCount(0);
   // FR-WAIT-006: the requester is told who the submitted report waits for, from the server-computed route: the
   // assigned PM is named with the database's own role, and Finance/Admin remain the true role-level alternatives.

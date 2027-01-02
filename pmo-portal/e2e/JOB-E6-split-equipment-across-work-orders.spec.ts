@@ -74,8 +74,10 @@ test('JOB-E6 a crane used on two work orders in a day carries 5 hours on one and
     // Each cost record is one row: the machine's usage line, not its #3163 total row.
     const equipment = page.locator('tr', { hasText: run }).filter({ hasNotText: /: total/ });
     await expect(equipment).toContainText(run, { timeout: 20_000 });
-    await expect(equipment).toContainText(new RegExp(`(?:^|\\D)${hours} hours`));
-    await expect(equipment).not.toContainText(new RegExp(`(?:^|\\D)${hours === 5 ? 3 : 5} hours`));
+    // The hours sit in their own cell: the text of the row runs the day's year into them ("26 Dec 20265 hours").
+    const hoursCell = (n: number) => equipment.locator('td').filter({ hasText: new RegExp(`^\\s*${n} hours\\s*$`) });
+    await expect(hoursCell(hours)).toHaveCount(1);
+    await expect(hoursCell(hours === 5 ? 3 : 5)).toHaveCount(0);
   }
   for (const [x, hours] of [[a, 5], [b, 3]] as const) {
     const lines = must('cost lines', await db.from('work_order_cost_lines').select('quantity').eq('work_order_id', x.workOrderId).eq('source', 'equipment_usage'));

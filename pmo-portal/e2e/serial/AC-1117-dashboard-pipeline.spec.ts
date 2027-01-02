@@ -21,18 +21,25 @@ test('AC-1117: dashboard shows dual-lens KPIs and Sales Pipeline renders weighte
   await signIn(page, 'exec@acme.test');
   // #1403: signIn already opens the authenticated dashboard.
   await expect(page).toHaveURL(/\/$/);
+  const period = page.getByRole('combobox', { name: 'Period' });
+  await expect(period).toHaveValue('ytd');
+  await expect(period.locator('option:checked')).toHaveText('Year to date');
+  const companyFigures = page.getByRole('region', { name: 'Company figures' });
+  const contractOnHandTile = companyFigures.getByRole('link', { name: 'Contract on hand · excl. tax', exact: true }).locator('xpath=ancestor::*[@data-kpi-tile][1]');
+  await expect(contractOnHandTile).toContainText('$33,050,000');
+
+  // The seed's decided deals are dated in 2026 (seed.sql), so use that period for the rest of the journey.
+  await page.goto('/?period=custom&from=2026-01&to=2026-12');
 
   // ── Exec Dashboard: contract and billed-work margin stay distinct ────────────
   // SP-2402 has a synthetic, submitted billed-work invoice and complete mapped
   // Actual, proving known margin across the seeded billed projects. The
   // contract-remaining measure stays distinct from billed-work margin.
   // #1403 owner ruling: active-contract tile removed; on-hand is the company figure
-  const companyFigures = page.getByRole('region', { name: 'Company figures' });
   // The band holds the four position figures. Known margin is a secondary figure in the Project health header.
   const billedMargin = page.getByTestId('health-known-margin');
   await expect(billedMargin.getByRole('link', { name: /^Known margin on billed work/ })).toBeVisible();
   await expect(billedMargin.getByTitle('$3,460,000', { exact: true })).toHaveText('$3.46M');
-  const contractOnHandTile = companyFigures.getByRole('link', { name: 'Contract on hand · excl. tax', exact: true }).locator('xpath=ancestor::*[@data-kpi-tile][1]');
   await expect(contractOnHandTile).toContainText('$33,050,000');
 
   // ── Exec Dashboard: the Sales card — weighted pipeline, forecast margin, open stages as one funnel ────

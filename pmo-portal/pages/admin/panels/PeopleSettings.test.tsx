@@ -216,3 +216,11 @@ it('marks staged leave and phone fields and clears the marks on Reset without wr
  expect(h.create).not.toHaveBeenCalled();
  expect(h.role).not.toHaveBeenCalled();
 });
+
+it('shows who decides outside-area check-ins once, as the heading, and keeps the name on the field', async () => {
+ render(<SettingsSaveProvider><PeopleSettings /></SettingsSaveProvider>);
+ const words = 'Who decides outside-area check-ins';
+ expect(await screen.findByRole('heading', { name: words })).not.toHaveClass('sr-only');
+ expect(screen.getByRole('combobox', { name: words })).toBeInTheDocument();
+ expect(screen.getAllByText(words).filter((el) => !el.closest('.sr-only'))).toHaveLength(1);
+});

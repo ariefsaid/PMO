@@ -1304,11 +1304,20 @@ describe('E13 PM-2 start on the Approvals page', () => {
     queryState.data = submittedSheets;
     renderPage('timesheets');
     // Story 13.3: CF-AP-6 (approver clears the queue) starts beside PM-2 on the same page.
-    await waitFor(() => expect(jobEvents()).toHaveLength(2));
+    await waitFor(() => expect(jobEvents()).toHaveLength(3));
     expect(jobEvents()).toEqual([
       { event: 'user_job_started', properties: { job_id: 'PM-2' } },
       { event: 'user_job_started', properties: { job_id: 'CF-AP-6' } },
+      { event: 'user_job_started', properties: { job_id: 'CF-AP-4' } },
     ]);
+  });
+
+  it('does not start CF-AP-4 while only the purchase queue is visible', async () => {
+    queryState.data = submittedSheets;
+    procState.data = [{ id: 'pr-1', title: 'Steel', status: 'Requested', requested_by_id: 'someone', total_value: 1000, currency: 'EUR' }];
+    renderPage('procurement');
+    await waitFor(() => expect(jobEvents().some((e) => e.properties.job_id === 'PM-2')).toBe(true));
+    expect(jobEvents().some((e) => e.properties.job_id === 'CF-AP-4')).toBe(false);
   });
 
   it('opens a fresh executive attempt for the next purchase without counting reselection twice', async () => {

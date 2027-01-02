@@ -3883,7 +3883,7 @@ roster. Neither enters the daily report on 15 December (Q1 2027, with offline ca
 
 ### OD-SCOPE-5 — the five risk items are promised for 15 December
 Labour cost in money, the wider role set, receiving at site with a count, clock-in at the work location, and email. Email goes through
-Resend. Labour cost, the role set, light accounts, amount-tier approvals and every stock-ledger change ship alone.
+Resend. Labour cost, the role set, light accounts, amount-tier approvals and every stock-ledger change ship alone. (Replaced on 2 January 2027: they join the batch after their own security review, see `CLAUDE.md`.)
 
 ### OD-SCOPE-6 — billing: one record, steps on the claim
 One billing record, no task copies. Steps live on the claim (owner role, target date, documents, done mark). The board is a view: cards
@@ -3981,7 +3981,7 @@ Managers sit at Project Manager rank or above (Finance Manager at Finance, Execu
 - **OD-R1123-1 Batch integration is the standing execution model.** The owner reaffirmed the
   parallel-build, batch-proof workflow for current and future orchestrators. The authoritative
   procedure and required brief/handoff table are in
-  [Orca dispatch — Batch integration](orca-dispatch.md#batch-integration-owner-2026-11-23).
+  [Batches: many builds, one integration](burst.md).
   Existing acceptance, explicit safety stops and production approval requirements remain intact.
 
 ## Decisions for the 24 November management views round

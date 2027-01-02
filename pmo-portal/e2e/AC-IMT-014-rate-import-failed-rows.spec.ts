@@ -1,4 +1,4 @@
-// @e2e-isolation: self-isolated — adds one uniquely named location and uniquely coded catalogue items to the seeded delivery project and deletes them afterwards; reads the seeded Admin only.
+// @e2e-isolation: self-isolated — adds one uniquely named location and uniquely coded catalogue items to the seeded delivery project and deletes them afterwards; reads the seeded Admin and Finance logins only.
 /**
  * AC-IMT-014 — the unit-rate template, filled and imported through the real screen (#2530).
  * Goal oracle: a bad row is not imported and comes back in a downloadable file with its reason; fixing it in that file and
@@ -118,7 +118,9 @@ test('AC-IMT-014 a rate file with one bad row imports the good row, returns the 
 });
 
 test('JOB-3698 a rate written as the text 1.250 is saved only after the person says what it means', async ({ page }, testInfo) => {
-  await signIn(page, 'admin@acme.test');
+  // Finance keeps the priced catalogue, so this one clean import is the CF-FIN-1 walk.
+  await installJobTap(page);
+  await signIn(page, 'finance@acme.test');
   const { wizard } = await openRateImport(page);
   await wizard.getByLabel(/choose an \.xlsx file/i).setInputFiles(await fileOf([
     ['Item code', 'Description', 'Unit', 'Effective from', variant],
@@ -137,8 +139,12 @@ test('JOB-3698 a rate written as the text 1.250 is saved only after the person s
   await page.setViewportSize({ width: 390, height: 844 });
   await expect(question).toBeVisible();
   await page.screenshot({ path: testInfo.outputPath('answered-390.png') });
+  await expectJobEvents(page, 'CF-FIN-1', ['user_job_started']);
   await wizard.getByRole('button', { name: /import 1 /i }).click();
   await expect(wizard.getByTestId('import-result-summary')).toContainText('1 created', { timeout: 30_000 });
+  await expectJobEvents(page, 'CF-FIN-1', ['user_job_started', 'user_job_done']);
+  // No event of the import carries the item, its rate or the person.
+  expect(await page.evaluate(() => JSON.stringify((window as unknown as { __pmoAnalyticsTap: unknown[] }).__pmoAnalyticsTap))).not.toMatch(new RegExp(`${run}|1[.,]250|Priya|finance@`));
 
   const saved = await db.from('rate_catalogue_items').select('id').eq('item_code', `${run}-C`).single().throwOnError();
   const rate = await db.from('rate_catalogue_rates').select('rate').eq('item_id', saved.data.id).single().throwOnError();

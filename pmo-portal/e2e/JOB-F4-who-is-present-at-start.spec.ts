@@ -6,6 +6,7 @@
  */
 import { test, expect, type BrowserContext } from '@playwright/test';
 import { ORG_ID, need, ok, runId, serviceClient } from './support/jobFixtures';
+import { expectJobEvents, installJobTap } from './support/jobAnalytics';
 import { jobRoleUser } from './support/jobRole';
 import { orgDay } from './support/orgDay';
 import { clockInWithPhoto, stubCamera } from './support/clockInForm';
@@ -112,14 +113,17 @@ test('JOB-F4 the manager recorded on a crew member, who does not run the crew, m
     ok('roster', await svc.from('work_order_crews').insert({ org_id: ORG_ID, work_order_id: workOrderId, crew_id: crewId, valid_from: await orgDay() }));
 
     // The manager opens Crews → Attendance: only their report's row has a control.
+    await installJobTap(page);
     await manager.signIn(page);
     await page.goto(`/crews?view=attendance&wo=${workOrderId}`);
     const row = (name: string) => page.getByRole('row', { name: new RegExp(`${run} ${name}`) });
     await expect(row('Citra')).toBeVisible({ timeout: 20_000 });
     for (const name of ['Ana', 'Budi']) await expect(row(name).getByRole('combobox')).toHaveCount(0);
     await row('Citra').getByRole('combobox').selectOption('absent');
+    await expectJobEvents(page, 'CF-FC-2', ['user_job_started']);
     await page.getByRole('button', { name: 'Save attendance' }).click();
     await expect(page.getByText('Attendance saved').first()).toBeVisible({ timeout: 15_000 });
+    await expectJobEvents(page, 'CF-FC-2', ['user_job_started', 'user_job_done']);
 
     // Goal: after a fresh load their report reads Absent; nobody else was recorded.
     await page.reload();

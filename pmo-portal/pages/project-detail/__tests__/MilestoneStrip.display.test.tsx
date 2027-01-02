@@ -1,4 +1,4 @@
-import { describe, it, expect, vi } from 'vitest';
+import { describe, it, expect, vi, onTestFinished } from 'vitest';
 import { render, screen } from '@testing-library/react';
 import { MemoryRouter } from 'react-router';
 import React from 'react';
@@ -251,6 +251,9 @@ describe('MilestoneStrip display (AC-DEL-008, AC-DEL-009)', () => {
   });
 
   it('AC-DEL-008: renders a single segmented track plus the effective headline, weight share, and NO From tasks on desktop', () => {
+    // A day in the current year shows without its year, so the clock is pinned inside 2026.
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-06-20T05:00:00Z') });
+    onTestFinished(() => { vi.useRealTimers(); });
     milestoneState.data = [
       {
         id: 'm1',
