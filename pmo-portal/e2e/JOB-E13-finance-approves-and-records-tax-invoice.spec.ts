@@ -6,7 +6,7 @@
  */
 import { test, expect, type Page } from '@playwright/test';
 import { signIn } from './helpers';
-import { expectJobEvents, installJobTap } from './support/jobAnalytics';
+import { expectDoneOnlyAfterSave, installJobTap } from './support/jobAnalytics';
 import { need, ok, ORG_ID, runId, serviceClient } from './support/jobFixtures';
 import { orgToday } from './support/jobJourney';
 import { userClient } from './support/stockFixture';
@@ -57,10 +57,8 @@ test('JOB-E13 AR-2 AR-3 Finance approves another person\'s invoice, then records
   await page.getByRole('button', { name: 'Approve', exact: true }).click();
   const confirm = page.getByRole('dialog', { name: `Approve the invoice for ${run} client?` });
   await expect(confirm).toBeVisible();
-  await expectJobEvents(page, 'AR-2', ['user_job_started']);
-  await confirm.getByRole('button', { name: 'Approve invoice' }).click();
+  await expectDoneOnlyAfterSave(page, 'AR-2', 'rpc/transition_native_sales_invoice', () => confirm.getByRole('button', { name: 'Approve invoice' }).click());
   await expect(confirm).toBeHidden({ timeout: 15_000 });
-  await expectJobEvents(page, 'AR-2', ['user_job_started', 'user_job_done']);
   const approved = need('approved invoice', await db.from('sales_invoices').select('status, si_number').eq('id', invoiceId).single());
   expect(approved.status).toBe('Unpaid');
   await expectNoPrivateFact(page);
@@ -75,10 +73,8 @@ test('JOB-E13 AR-2 AR-3 Finance approves another person\'s invoice, then records
   const form = page.getByRole('dialog', { name: 'Record e-Faktur details' });
   await form.getByLabel('e-Faktur number').fill(TAX_NUMBER);
   await form.getByLabel('e-Faktur date').fill(orgToday());
-  await expectJobEvents(page, 'AR-3', ['user_job_started']);
-  await form.getByRole('button', { name: 'Save' }).click();
+  await expectDoneOnlyAfterSave(page, 'AR-3', 'rpc/set_sales_invoice_efaktur', () => form.getByRole('button', { name: 'Save' }).click());
   await expect(form).toBeHidden({ timeout: 15_000 });
-  await expectJobEvents(page, 'AR-3', ['user_job_started', 'user_job_done']);
   const recorded = need('recorded invoice', await db.from('sales_invoices').select('efaktur_number, efaktur_date').eq('id', invoiceId).single());
   expect(recorded).toEqual({ efaktur_number: TAX_NUMBER, efaktur_date: orgToday() });
   await expectNoPrivateFact(page);

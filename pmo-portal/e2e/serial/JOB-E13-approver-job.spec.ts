@@ -6,7 +6,7 @@
  */
 import { test, expect, type Page } from '@playwright/test';
 import { signIn } from '../helpers';
-import { expectJobEvents, installJobTap } from '../support/jobAnalytics';
+import { expectDoneOnlyAfterSave, expectJobEvents, installJobTap } from '../support/jobAnalytics';
 import { inDays } from '../support/jobJourney';
 import { ORG_ID, ok, runId, serviceClient, sqlAsOwner } from '../support/jobFixtures';
 import { captureMaterialRequestApproval } from '../support/materialRequestApproval';
@@ -91,7 +91,7 @@ test('JOB-E13 CF-AP-1 the approver opens a material request and approves it: sta
       await expect.poll(async () => (await jobEvents(page)).map((e) => `${e.event}:${e.properties.job_id}`), { timeout: 20_000 }).toEqual(['user_job_started:CF-AP-1']);
       await page.getByRole('button', { name: 'Approve', exact: true }).click();
       const dialog = page.getByRole('alertdialog').or(page.getByRole('dialog'));
-      await dialog.getByRole('button', { name: 'Approve', exact: true }).click();
+      await expectDoneOnlyAfterSave(page, 'CF-AP-1', 'rpc/mrq_decide_step', () => dialog.getByRole('button', { name: 'Approve', exact: true }).click());
       await expect(dialog).toBeHidden({ timeout: 15_000 });
 
       await expect.poll(async () => (await jobEvents(page)).map((e) => `${e.event}:${e.properties.job_id}`), { timeout: 20_000 })
@@ -116,10 +116,8 @@ test('JOB-E13 PM-3 CF-AP-2 a Project Manager sends a material request back with 
     await page.getByRole('menuitem', { name: 'Send back' }).click();
     const box = page.getByRole('dialog');
     await box.getByRole('textbox').fill(reason);
-    for (const job of ['PM-3', 'CF-AP-2']) await expectJobEvents(page, job, ['user_job_started']);
-    await box.getByRole('button', { name: 'Return', exact: true }).click();
+    await expectDoneOnlyAfterSave(page, ['PM-3', 'CF-AP-2'], 'rpc/mrq_decide_step', () => box.getByRole('button', { name: 'Return', exact: true }).click());
     await expect(box).toBeHidden({ timeout: 15_000 });
-    for (const job of ['PM-3', 'CF-AP-2']) await expectJobEvents(page, job, ['user_job_started', 'user_job_done']);
 
     // The goal: the requester reads the reason on their request.
     await signIn(page, 'engineer@acme.test');

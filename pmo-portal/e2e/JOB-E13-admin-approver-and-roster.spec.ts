@@ -2,7 +2,7 @@
 /** JOB-E13 administration lane: an Admin names a project's spend approver (ADM-2) and rosters a crew (CF-HR-3). Each job sends one start and, after its save, one done. */
 import { test, expect } from '@playwright/test';
 import { pickComboboxOption, signIn } from './helpers';
-import { expectJobEvents, installJobTap } from './support/jobAnalytics';
+import { expectDoneOnlyAfterSave, installJobTap } from './support/jobAnalytics';
 import { cleanupAll, need, ok, ORG_ID, ownProject, projectWithWorkOrders, runId, serviceClient } from './support/jobFixtures';
 import { inDays, orgToday } from './support/jobJourney';
 import { roleJobUser } from './support/roleJobUser';
@@ -29,11 +29,9 @@ test('JOB-E13 ADM-2 an Admin adds a spend approver for a project', async ({ page
     // The approver is only staged: nothing is saved and the job is not done yet.
     await expect(page.getByText('1 unsaved change', { exact: true })).toBeVisible();
     expect(need('staged', await db.from('spend_approvers').select('id').eq('project_id', projectId))).toEqual([]);
-    await expectJobEvents(page, 'ADM-2', ['user_job_started']);
 
-    await page.getByRole('button', { name: 'Save changes' }).click();
+    await expectDoneOnlyAfterSave(page, 'ADM-2', 'spend_approvers', () => page.getByRole('button', { name: 'Save changes' }).click());
     await expect(section.getByRole('group', { name: `${run} project` })).toContainText(`${run}-pm`, { timeout: 15_000 });
-    await expectJobEvents(page, 'ADM-2', ['user_job_started', 'user_job_done']);
     expect(need('approver', await db.from('spend_approvers').select('profile_id').eq('project_id', projectId))).toEqual([{ profile_id: approver.id }]);
   } finally {
     await cleanupAll(db, [['spend_approvers', 'project_id', projectId ? [projectId] : []], ['projects', 'id', projectId ? [projectId] : []]]);
@@ -61,11 +59,9 @@ test('JOB-E13 CF-HR-3 an Admin rosters a crew on a work order', async ({ page })
     await pickComboboxOption(form, page, /^crew/i, new RegExp(`${run} crew`), run);
     await form.getByLabel(/^from/i).fill(from);
     await form.getByLabel(/^to/i).fill(to);
-    await expectJobEvents(page, 'CF-HR-3', ['user_job_started']);
-    await form.getByRole('button', { name: 'Roster a crew' }).click();
+    await expectDoneOnlyAfterSave(page, 'CF-HR-3', 'rpc/roster_crew_replacing', () => form.getByRole('button', { name: 'Roster a crew' }).click());
     await expect(form).toBeHidden({ timeout: 15_000 });
     await expect(page.getByRole('row').filter({ hasText: `${run} crew` })).toBeVisible({ timeout: 15_000 });
-    await expectJobEvents(page, 'CF-HR-3', ['user_job_started', 'user_job_done']);
     expect(need('roster', await db.from('work_order_crews').select('crew_id, valid_from, valid_to').eq('work_order_id', workOrderId)))
       .toEqual([{ crew_id: crewId, valid_from: from, valid_to: to }]);
   } finally {

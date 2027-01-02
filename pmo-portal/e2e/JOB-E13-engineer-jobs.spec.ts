@@ -4,7 +4,7 @@ import { test, expect } from '@playwright/test';
 import { signIn } from './helpers';
 import { documentRow, openDocumentsTab, openRowMenu } from './document-file-upload.helpers';
 import { createProcurementFixture } from './procurement-fixture';
-import { expectJobEvents, installJobTap } from './support/jobAnalytics';
+import { expectDoneOnlyAfterSave, expectJobEvents, installJobTap } from './support/jobAnalytics';
 import { cleanupAll, dropProject, need, ok, ORG_ID, ownProject, PM_ID, runId, serviceClient } from './support/jobFixtures';
 import { mockCustody, NORMAL_TITLE, seedLinkedRows } from './support/m365-documents-mocks';
 import { roleJobUser } from './support/roleJobUser';
@@ -52,11 +52,9 @@ test('JOB-E13 ENG-2 an Engineer fixes a returned week and sends it again', async
     await page.getByRole('button', { name: 'Revise this week' }).click();
     const monday = page.getByTestId('tsgrid-table').getByRole('textbox', { name: new RegExp(`${run} project.*Mon`) });
     await monday.fill('5');
-    await expectJobEvents(page, 'ENG-2', ['user_job_started']);
     await page.getByTestId('timesheets-footer').getByRole('button', { name: /^submit (.* hours for )?week/i }).click();
-    await page.getByRole('dialog').getByRole('button', { name: 'Submit week' }).click();
+    await expectDoneOnlyAfterSave(page, 'ENG-2', 'rpc/transition_timesheet', () => page.getByRole('dialog').getByRole('button', { name: 'Submit week' }).click());
     await expect(page.getByText('Submitted', { exact: true })).toBeVisible({ timeout: 30_000 });
-    await expectJobEvents(page, 'ENG-2', ['user_job_started', 'user_job_done']);
     expect(need('week', await db.from('timesheets').select('status, timesheet_entries(hours)').eq('id', sheetId).single()))
       .toEqual({ status: 'Submitted', timesheet_entries: [{ hours: 5 }] });
   } finally {

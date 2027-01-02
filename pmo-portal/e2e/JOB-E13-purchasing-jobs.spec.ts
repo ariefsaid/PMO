@@ -8,7 +8,7 @@
 import { test, expect } from '@playwright/test';
 import { signIn } from './helpers';
 import { createProcurementFixture } from './procurement-fixture';
-import { expectJobEvents, installJobTap } from './support/jobAnalytics';
+import { expectDoneOnlyAfterSave, installJobTap } from './support/jobAnalytics';
 import { need, ok, ORG_ID, serviceClient, sqlAsOwner } from './support/jobFixtures';
 import { makeItem, makeWarehouse, postReceive, runSuffix, userClient } from './support/stockFixture';
 
@@ -27,10 +27,8 @@ test('JOB-E13 PUR-1 Finance asks for quotes on an approved purchase: start, then
     await page.getByTestId('ledger-capture-open').click();
     await expect(page.getByTestId('form-capture-rfq')).toBeVisible({ timeout: 10_000 });
     await page.getByTestId('rfq-ref-input').fill(reference);
-    await expectJobEvents(page, 'PUR-1', ['user_job_started']);
-    await page.getByTestId('rfq-save-btn').click();
+    await expectDoneOnlyAfterSave(page, 'PUR-1', 'rpc/create_rfq', () => page.getByTestId('rfq-save-btn').click());
     await expect(page.getByTestId('procurement-ledger').getByText(reference).first()).toBeVisible({ timeout: 20_000 });
-    await expectJobEvents(page, 'PUR-1', ['user_job_started', 'user_job_done']);
   } finally {
     ok('request for quotes cleanup', await serviceClient('JOB-E13').from('rfqs').delete().eq('procurement_id', purchase.id));
     await purchase.cleanup();
@@ -50,10 +48,8 @@ test('JOB-E13 PUR-4 Finance records what arrived on an order: start, then done',
     await form.getByTestId('btn-save-gr').click();
     const confirm = page.getByRole('dialog').filter({ hasText: /Record this goods receipt\?/i });
     await expect(confirm).toBeVisible({ timeout: 10_000 });
-    await expectJobEvents(page, 'PUR-4', ['user_job_started']);
-    await confirm.getByRole('button', { name: 'Save GR' }).click();
+    await expectDoneOnlyAfterSave(page, 'PUR-4', 'rpc/create_procurement_receipt', () => confirm.getByRole('button', { name: 'Save GR' }).click());
     await expect(page.getByTestId('procurement-status-badge')).toHaveAttribute('data-status', 'Received', { timeout: 20_000 });
-    await expectJobEvents(page, 'PUR-4', ['user_job_started', 'user_job_done']);
   } finally {
     await purchase.cleanup();
   }
@@ -81,11 +77,9 @@ test('JOB-E13 PUR-8 Finance buys a low-stock item from the reorder list: start, 
     await page.getByRole('button', { name: `Request purchase for ${item.code}` }).click();
     await expect(page).toHaveURL(/\/procurement\/new\?/);
     await expect(page.getByLabel(/^title/i)).toHaveValue(new RegExp(item.code));
-    await expectJobEvents(page, 'PUR-8', ['user_job_started']);
-    await page.getByRole('button', { name: 'Save draft' }).click();
+    await expectDoneOnlyAfterSave(page, 'PUR-8', 'rpc/create_procurement_with_items', () => page.getByRole('button', { name: 'Save draft' }).click());
     await expect(page).toHaveURL(/\/procurement\/[0-9a-f-]{36}/, { timeout: 20_000 });
     purchaseId = page.url().match(/\/procurement\/([0-9a-f-]{36})/)![1];
-    await expectJobEvents(page, 'PUR-8', ['user_job_started', 'user_job_done']);
     // The saved purchase names the item and the shortfall (20 to hold, 5 on hand).
     const line = need('purchase line', await svc.from('procurement_items').select('name, quantity').eq('org_id', ORG_ID).eq('procurement_id', purchaseId).single());
     expect(line.name).toContain(item.name);
