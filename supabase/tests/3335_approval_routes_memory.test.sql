@@ -4,7 +4,7 @@
 -- MUTATION NOTES (break the rule in the migration; the named assertion must go red; restore):
 --   mut:positions_one_half, mut:figures_one_half ... 'without an accounting system the ledger reads do not run' or its counterpart
 --   mut:positions_role ............................. 'project_budget_positions: the earlier body and the new one ...'
---   mut:figures_authority .......................... 'spend_route_project_figures_core: the earlier body ...'
+--   (mut:figures_authority stays green: the budget positions return nothing to the same people. The check is a second one and saves the work.)
 --   mut:line_authority ............................. 'spend_approval_line_figures: the earlier body ...'
 --   mut:no_claims_no_work, mut:no_requests_no_work . '... no waiting record, no figures'
 begin;
