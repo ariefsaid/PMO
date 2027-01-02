@@ -112,3 +112,14 @@ test('the Admin prices fuel per litre on a phone, and a second price keeps the f
     expect(need('fuel settings', await db.from('daily_profit_settings').select('fuel_method, fuel_item_ids').eq('org_id', ORG_ID).single())).toEqual({ fuel_method: 'price', fuel_item_ids: [item.id] });
   });
 });
+
+async function shotBoth(page: import('@playwright/test').Page, name: string) {
+  const before = page.viewportSize();
+  for (const [width, height] of [[1440, 900], [390, 844]] as const) {
+    await page.setViewportSize({ width, height }).catch(() => {});
+    await page.waitForTimeout(700);
+    await page.screenshot({ path: `/tmp/dp-shots/${name}-${width}.png`, fullPage: true }).catch(() => {});
+  }
+  if (before) await page.setViewportSize(before).catch(() => {});
+  await page.waitForTimeout(300);
+}

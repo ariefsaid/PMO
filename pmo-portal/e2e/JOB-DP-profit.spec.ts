@@ -131,6 +131,8 @@ test('JOB-DP-1 an Executive finds the loss day of a month and its cause, and the
       await expect(page.getByTestId('daily-profit-summary')).toContainText('Positive');
       await expect(page.getByTestId('daily-profit-figure-fixed')).toContainText('with unused capacity');
     });
+    await shotBoth(page, 'profit-01');
+    await page.goto(address + '&panel=leftOut'); await page.waitForTimeout(3000); await shotBoth(page, 'profit-leftout'); await page.goto('/daily-profit?from=2026-07-01&to=2026-07-31'); await page.waitForTimeout(3000); await shotBoth(page, 'profit-projects'); await page.goto(address);
 
     await test.step('the 14th is the one loss day, and the cause is the subcontractor', async () => {
       const row = page.getByTestId(`daily-profit-day-${date('14')}`);
@@ -150,6 +152,7 @@ test('JOB-DP-1 an Executive finds the loss day of a month and its cause, and the
       await expect(page.getByRole('dialog')).toHaveCount(0);
       await expect(page).not.toHaveURL(/day=/);
     });
+    await shotBoth(page, 'profit-02');
 
     await test.step('the Project Manager opens the same day: totals, a lock line, and no person and no unused amount', async () => {
       await manager.signIn(page);
@@ -169,6 +172,7 @@ test('JOB-DP-1 an Executive finds the loss day of a month and its cause, and the
       expect(answers.join('\n')).not.toContain('Ayu Lestari');
       expect(answers.join('\n')).not.toMatch(/"unused"\s*:\s*[1-9]/);
     });
+    await shotBoth(page, 'profit-03');
   } finally {
     await exec.removeLogin();
     await manager.removeLogin();
@@ -290,3 +294,14 @@ test('JOB-DP-5 an Engineer has no menu entry, and the address of the page shows 
     await engineer.removeLogin();
   }
 });
+
+async function shotBoth(page: import('@playwright/test').Page, name: string) {
+  const before = page.viewportSize();
+  for (const [width, height] of [[1440, 900], [390, 844]] as const) {
+    await page.setViewportSize({ width, height }).catch(() => {});
+    await page.waitForTimeout(700);
+    await page.screenshot({ path: `/tmp/dp-shots/${name}-${width}.png`, fullPage: true }).catch(() => {});
+  }
+  if (before) await page.setViewportSize(before).catch(() => {});
+  await page.waitForTimeout(300);
+}

@@ -95,6 +95,7 @@ test('JOB-DP-2 an HR Officer gives a person a home project and imports a file, a
       await expect(section.getByRole('row', { name: exactly(south.name) })).toContainText('Now');
       await noAmount(page);
     });
+    await shotBoth(page, 'setup-01');
 
     await test.step('a start that is not after the current one is refused, and the first allowed date is one tap', async () => {
       await section.getByRole('button', { name: 'Move' }).click();
@@ -109,6 +110,7 @@ test('JOB-DP-2 an HR Officer gives a person a home project and imports a file, a
       await expect(section.getByRole('row', { name: exactly(south.name) })).toContainText('1 Jul');
       await expect(section.getByRole('row', { name: exactly(east.name) })).toContainText('Now');
     });
+    await shotBoth(page, 'setup-02');
 
     const rows = [
       [`${run}-1`, `${run} Ayu`, 'Foreman', south.code, '2026-12-01'],
@@ -134,6 +136,7 @@ test('JOB-DP-2 an HR Officer gives a person a home project and imports a file, a
       await expect(page.getByRole('row', { name: exactly(`${run} Dewi`) })).toHaveCount(0);
       await noAmount(page);
     });
+    await shotBoth(page, 'setup-03');
     expect(await homesOf(`${run}-1`)).toEqual([[south.id, '2026-07-01'], [east.id, '2026-07-02'], [south.id, '2026-12-01']]);
     expect(await homesOf(`${run}-2`)).toEqual([[east.id, '2026-08-01']]);
     expect(await homesOf(`${run}-3`)).toEqual([[south.id, '2026-08-01']]);
@@ -143,6 +146,7 @@ test('JOB-DP-2 an HR Officer gives a person a home project and imports a file, a
       await dialog.getByRole('button', { name: 'Next' }).click();
       await expect(dialog.getByText('No row is new or changed.')).toBeVisible({ timeout: 30_000 });
     });
+    await shotBoth(page, 'setup-04');
   } finally { await officer.cleanup(); }
 });
 
@@ -202,6 +206,7 @@ test('JOB-DP-4 an Equipment Manager enters the monthly cost of an owned machine 
       await expect(cost).toContainText(/23,760,000 per month/);
       await expect(cost).toContainText(/Each working day in .* carries 1\/\d+/, { timeout: 20_000 });
     });
+    await shotBoth(page, 'setup-05');
     const home = page.getByRole('region', { name: 'Home project' });
     await test.step('the move from 1 November is a note on the record until then', async () => {
       await expect(home).toContainText(south.name);
@@ -216,11 +221,13 @@ test('JOB-DP-4 an Equipment Manager enters the monthly cost of an owned machine 
       await expect(home.getByText(new RegExp(`Moves to ${run} East Plant from 1 Nov`))).toBeVisible();
       await expect(home.getByRole('row', { name: exactly(south.name) })).toContainText('Now');
     });
+    await shotBoth(page, 'setup-06');
     await test.step('the planned move can be cancelled', async () => {
       await home.getByRole('button', { name: 'Cancel' }).click();
       await expect(home.getByText(/Moves to/)).toHaveCount(0, { timeout: 20_000 });
       expect(need('home projects', await db.from('equipment_home_projects').select('project_id').eq('asset_id', asset))).toEqual([{ project_id: south.id }]);
     });
+    await shotBoth(page, 'setup-07');
     await test.step('the monthly cost can be ended and the end date appears in the history', async () => {
       await cost.getByRole('row', { name: /23,760,000/ }).getByRole('button', { name: 'End cost' }).click();
       const dialog = page.getByRole('dialog', { name: 'End monthly cost' });
@@ -231,5 +238,17 @@ test('JOB-DP-4 an Equipment Manager enters the monthly cost of an owned machine 
       await expect(cost.getByRole('row', { name: /23,760,000/ })).toContainText(/31 Dec/);
       expect(need('monthly cost', await db.from('equipment_monthly_costs').select('ends_on').eq('asset_id', asset))).toEqual([{ ends_on: '2026-12-31' }]);
     });
+    await shotBoth(page, 'setup-08');
   } finally { await manager.cleanup(); }
 });
+
+async function shotBoth(page: import('@playwright/test').Page, name: string) {
+  const before = page.viewportSize();
+  for (const [width, height] of [[1440, 900], [390, 844]] as const) {
+    await page.setViewportSize({ width, height }).catch(() => {});
+    await page.waitForTimeout(700);
+    await page.screenshot({ path: `/tmp/dp-shots/${name}-${width}.png`, fullPage: true }).catch(() => {});
+  }
+  if (before) await page.setViewportSize(before).catch(() => {});
+  await page.waitForTimeout(300);
+}

@@ -93,6 +93,7 @@ test('JOB-DP-claim-purchase an Engineer names the purchase that a claim line pai
       await expect(purchaseOf(1)).toContainText(`${run} cable`);
       await shot('new-claim-1440');
     });
+    await shotBoth(page, 'claim-purchase-01');
 
     await test.step('another project: the line keeps its purchase, says why it does not fit, and nothing is saved', async () => {
       await pickProject('bridge');
@@ -104,6 +105,7 @@ test('JOB-DP-claim-purchase an Engineer names the purchase that a claim line pai
       await pickProject('road');
       await expect(line(1)).not.toContainText('belongs to another project');
     });
+    await shotBoth(page, 'claim-purchase-02');
 
     await test.step('the same form fits a phone', async () => {
       await page.setViewportSize({ width: 390, height: 844 });
@@ -113,6 +115,7 @@ test('JOB-DP-claim-purchase an Engineer names the purchase that a claim line pai
       await shot('new-claim-390');
       await page.setViewportSize({ width: 1440, height: 900 });
     });
+    await shotBoth(page, 'claim-purchase-03');
 
     await test.step('the saved claim shows the purchase as a link, on a desktop and on a phone', async () => {
       await page.getByRole('button', { name: 'Save draft' }).click();
@@ -134,6 +137,7 @@ test('JOB-DP-claim-purchase an Engineer names the purchase that a claim line pai
       await expect(page).toHaveURL(new RegExp(`/procurement/${cable}`));
       await page.setViewportSize({ width: 1440, height: 900 });
     });
+    await shotBoth(page, 'claim-purchase-04');
 
     const claim = made.claims[0];
     const stored = need('stored lines', await db.from('expense_claim_lines').select('description, procurement_id').eq('claim_id', claim).order('amount'));
@@ -156,6 +160,7 @@ test('JOB-DP-claim-purchase an Engineer names the purchase that a claim line pai
       await expect(day.expenses).not.toContainText('350');
       await shot('day-once-1440');
     });
+    await shotBoth(page, 'claim-purchase-05');
 
     await test.step('without the link the same spending counts twice', async () => {
       // The lines of an approved claim are frozen for every person, so the database owner takes the link away.
@@ -164,8 +169,20 @@ test('JOB-DP-claim-purchase an Engineer names the purchase that a claim line pai
       await expect(day.materials).toContainText('600');
       await expect(day.expenses).toContainText('350');
     });
+    await shotBoth(page, 'claim-purchase-06');
   } finally {
     await engineer.removeLogin();
     await exec.removeLogin();
   }
 });
+
+async function shotBoth(page: import('@playwright/test').Page, name: string) {
+  const before = page.viewportSize();
+  for (const [width, height] of [[1440, 900], [390, 844]] as const) {
+    await page.setViewportSize({ width, height }).catch(() => {});
+    await page.waitForTimeout(700);
+    await page.screenshot({ path: `/tmp/dp-shots/${name}-${width}.png`, fullPage: true }).catch(() => {});
+  }
+  if (before) await page.setViewportSize(before).catch(() => {});
+  await page.waitForTimeout(300);
+}

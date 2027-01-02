@@ -86,6 +86,7 @@ test('JOB-DP-5 a Finance Officer prices fuel per litre from the Administration m
         await expect(group(await dayOf(page, south.id), 'fuel')).toContainText('without a price');
         await page.goto('/administration/fuel-price');
       });
+      await shotBoth(page, 'setup-read-back-01');
       await test.step('the price of the day', async () => {
         await fuel.getByRole('button', { name: 'New price' }).click();
         const form = page.getByRole('dialog');
@@ -96,6 +97,7 @@ test('JOB-DP-5 a Finance Officer prices fuel per litre from the Administration m
         await expect(fuel.getByText(/Used for 1 day/)).toBeVisible();
         await expect(group(await dayOf(page, south.id), 'fuel')).toContainText('25');
       });
+      await shotBoth(page, 'setup-read-back-02');
       await test.step('an archived price leaves the day without a price, and focus goes to the next action', async () => {
         await page.goto('/administration/fuel-price');
         await fuel.getByRole('button', { name: /^Archive the price from/ }).click();
@@ -103,6 +105,7 @@ test('JOB-DP-5 a Finance Officer prices fuel per litre from the Administration m
         await expect(fuel.getByRole('button', { name: 'New price' })).toBeFocused();
         await expect(group(await dayOf(page, south.id), 'fuel')).toContainText('without a price');
       });
+      await shotBoth(page, 'setup-read-back-03');
     });
   } finally { await finance.removeLogin(); }
 });
@@ -180,6 +183,7 @@ test('JOB-DP-7 an HR Officer plans and cancels a move on a phone in Indonesian, 
       await expect(move).toBeFocused();
       expect(await homes()).toEqual([[south.id, '2026-07-01']]);
     });
+    await shotBoth(page, 'setup-read-back-04');
     await test.step('a save without a connection says so at once, keeps the form, and is not sent later', async () => {
       const dialog = await openMove();
       await page.context().setOffline(true);
@@ -193,6 +197,7 @@ test('JOB-DP-7 an HR Officer plans and cancels a move on a phone in Indonesian, 
       await expect(home).toContainText(south.name, { timeout: 30_000 });
       expect(await homes()).toEqual([[south.id, '2026-07-01']]);
     });
+    await shotBoth(page, 'setup-read-back-05');
     await test.step('a save on a form that is no longer up to date changes nothing and says why', async () => {
       const dialog = await openMove();
       ok('move of another person', await db.from('people_home_projects').insert({ ...org, worker_id: worker, project_id: south.id, starts_on: planned }));
@@ -201,6 +206,7 @@ test('JOB-DP-7 an HR Officer plans and cancels a move on a phone in Indonesian, 
       await expect(dialog.getByText(new RegExp(`Perpindahan ke ${run} South Warehouse direncanakan mulai`))).toBeVisible();
       expect(await homes()).toEqual([[south.id, '2026-07-01'], [south.id, planned]]);
     });
+    await shotBoth(page, 'setup-read-back-06');
   } finally { await officer.removeLogin(); }
 });
 
@@ -270,3 +276,14 @@ test('JOB-DP-9 the Administrator names a cost group and adds a working weekday, 
     });
   } finally { await admin.removeLogin(); await executive.removeLogin(); }
 });
+
+async function shotBoth(page: import('@playwright/test').Page, name: string) {
+  const before = page.viewportSize();
+  for (const [width, height] of [[1440, 900], [390, 844]] as const) {
+    await page.setViewportSize({ width, height }).catch(() => {});
+    await page.waitForTimeout(700);
+    await page.screenshot({ path: `/tmp/dp-shots/${name}-${width}.png`, fullPage: true }).catch(() => {});
+  }
+  if (before) await page.setViewportSize(before).catch(() => {});
+  await page.waitForTimeout(300);
+}
