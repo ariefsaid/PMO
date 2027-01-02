@@ -3996,7 +3996,7 @@
       "route": "/finance/payment-lists",
       "role": "pm",
       "first": 1,
-      "total": 4,
+      "total": 5,
       "expectedOutcome": "content",
       "scrolled": true
     },
@@ -4004,7 +4004,7 @@
       "route": "/finance/payment-lists",
       "role": "engineer",
       "first": 1,
-      "total": 6,
+      "total": 7,
       "expectedOutcome": "content",
       "scrolled": true
     },
@@ -4036,7 +4036,7 @@
       "route": "/finance/payment-lists/:id",
       "role": "pm",
       "first": 1,
-      "total": 4,
+      "total": 5,
       "expectedOutcome": "content",
       "scrolled": true
     },
@@ -4044,8 +4044,113 @@
       "route": "/finance/payment-lists/:id",
       "role": "engineer",
       "first": 1,
-      "total": 6,
+      "total": 7,
       "expectedOutcome": "content",
+      "scrolled": true
+    },
+    {
+      "route": "/payment-requests",
+      "role": "admin",
+      "first": 3,
+      "total": 6,
+      "scrolled": true
+    },
+    {
+      "route": "/payment-requests",
+      "role": "executive",
+      "first": 3,
+      "total": 6,
+      "scrolled": true
+    },
+    {
+      "route": "/payment-requests",
+      "role": "finance",
+      "first": 3,
+      "total": 6,
+      "scrolled": true
+    },
+    {
+      "route": "/payment-requests",
+      "role": "pm",
+      "first": 3,
+      "total": 6,
+      "scrolled": true
+    },
+    {
+      "route": "/payment-requests",
+      "role": "engineer",
+      "first": 3,
+      "total": 8,
+      "scrolled": true
+    },
+    {
+      "route": "/payment-requests/new",
+      "role": "admin",
+      "first": 2,
+      "total": 6,
+      "scrolled": true
+    },
+    {
+      "route": "/payment-requests/new",
+      "role": "executive",
+      "first": 2,
+      "total": 6,
+      "scrolled": true
+    },
+    {
+      "route": "/payment-requests/new",
+      "role": "finance",
+      "first": 2,
+      "total": 6,
+      "scrolled": true
+    },
+    {
+      "route": "/payment-requests/new",
+      "role": "pm",
+      "first": 2,
+      "total": 6,
+      "scrolled": true
+    },
+    {
+      "route": "/payment-requests/new",
+      "role": "engineer",
+      "first": 2,
+      "total": 8,
+      "scrolled": true
+    },
+    {
+      "route": "/payment-requests/:id",
+      "role": "admin",
+      "first": 2,
+      "total": 6,
+      "scrolled": true
+    },
+    {
+      "route": "/payment-requests/:id",
+      "role": "executive",
+      "first": 2,
+      "total": 6,
+      "scrolled": true
+    },
+    {
+      "route": "/payment-requests/:id",
+      "role": "finance",
+      "first": 2,
+      "total": 6,
+      "scrolled": true
+    },
+    {
+      "route": "/payment-requests/:id",
+      "role": "pm",
+      "first": 2,
+      "total": 6,
+      "scrolled": true
+    },
+    {
+      "route": "/payment-requests/:id",
+      "role": "engineer",
+      "first": 2,
+      "total": 8,
       "scrolled": true
     }
   ]
