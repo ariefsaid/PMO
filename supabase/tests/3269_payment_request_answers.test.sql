@@ -40,7 +40,7 @@ insert into t values
   ('list row', 'id s, number s?, status s, origin s, handling s, description s?, doc_kind s?, invoice_number s?, supplier_id s?, supplier_name s?, project_id s?, project_name s?, procurement_id s?, requester_id s?, requester_name s?, amount n?, currency s?, sent_at s?, created_at s, wanted_payment_date s?, waiting a, stuck b, payment_state s?'),
   ('purchase', 'id s, code s?, title s, status s, project_id s?, project_name s?, supplier_id s?, supplier_name s?, currency s, payment_channel_id s?, budget_category s?, approved_total n?, billed_total n?'),
   ('context', 'purchase o?, required_documents a, channels a?, fast_track_enabled b, subcontract_capture_required b, default_currency s, paused b'),
-  ('detail', 'request o, steps a, documents a, files a, events a, holders a, match_lines a, received_items a, similar_bills a, order_comparison o?, bill_push o?, tax_choice o?, received_value_missing b, paid_amount n, paused b, stuck b, may o'),
+  ('detail', 'request o, steps a, documents a, files a, events a, holders a, match_lines a, received_items a, similar_bills a, order_comparison o?, bill_push o?, tax_choice o?, received_value_missing b, paid_amount n, paused b, stuck b, references o, may o'),
   ('may', 'edit b, send b, cancel b, decide_step_id s?, fast_track_blocked s?, record_match_lines b, take_over b, link_order b, move_route b, set_first_payment_tax b, set_reference b'),
   ('payable', 'source_kind s, source_id s, title s, payee_name s?, procurement_id s?, procurement_code s?, project_id s?, project_name s?, payment_channel_id s?, payment_channel_name s?, invoice_number s?, invoice_date s?, request_id s?, request_number s?, open_amount n, currency s, hold s?'),
   ('export', 'route s, entity s, id s, number s?, date s?, project_name s?, supplier_name s?, procurement_code s?, request_number s?, invoice_number s?, description s?, amount n?, tax_amount n?, withheld_amount n?, currency s?, status s, requester_name s?, recorded_by_name s?, payment_channel_name s?, accounting_reference s?'),
@@ -93,6 +93,7 @@ select pg_temp.rows_fit(j -> 'documents', pg_temp.cols('payment_request_document
 select pg_temp.rows_fit(j -> 'files', pg_temp.cols('payment_request_files') || ', uploaded_by_name s?', 'a file of the detail') from a where k = 'detail';
 select pg_temp.rows_fit(j -> 'events', pg_temp.cols('payment_request_events') || ', actor_name s?', 'an event of the detail') from a where k = 'detail';
 select pg_temp.rows_fit(j -> 'holders', pg_temp.t('waiting'), 'a holder of the detail') from a where k = 'detail';
+select pg_temp.fits(j -> 'references', 'request s?, bill s?, payments a, events a', 'the references of the detail') from a where k = 'detail';
 select pg_temp.fits(j -> 'may', pg_temp.t('may'), 'what the caller may do') from a where k = 'detail';
 select is(j #>> '{request,procurement_title}', 'Purchase c1', 'the detail names its purchase') from a where k = 'detail';
 
@@ -216,7 +217,7 @@ insert into a values ('history result', pg_temp.call('a1', 'payment_request_impo
 select pg_temp.rows_fit(j, pg_temp.t('history row'), 'a row of the history preview') from a where k = 'history preview';
 select pg_temp.fits(j, 'batch_id s, rows a', 'the history save') from a where k = 'history save';
 select pg_temp.rows_fit(j -> 'rows', pg_temp.t('history row'), 'a row of the history save') from a where k = 'history save';
-select pg_temp.fits(j, 'batch_id s, rows a, links a, totals a', 'the history result') from a where k = 'history result';
+select pg_temp.fits(j, 'batch_id s, created_at s, created_by_name s?, rows a, links a, totals a', 'the history result') from a where k = 'history result';
 select pg_temp.rows_fit(j -> 'rows', 'n n, source_row_id s?, outcome s, reason s?, request_id s?', 'a row of the history result') from a where k = 'history result';
 select pg_temp.rows_fit(j -> 'links', 'request_id s, number s, url s, reason s', 'a link of the history result') from a where k = 'history result';
 select pg_temp.rows_fit(j -> 'totals', 'project_code s?, currency s?, source_amount n, stored_amount n', 'a total of the history result') from a where k = 'history result';

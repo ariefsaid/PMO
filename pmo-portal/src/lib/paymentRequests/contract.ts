@@ -228,6 +228,12 @@ export interface TaxChoice { withheld_type: WithheldTaxType | null; withheld_amo
 /** Why a person who holds the fast track step cannot approve now. */
 export const FAST_TRACK_BLOCKS = ['paused', 'own_request', 'not_eligible', 'erp_owned', 'purchase_closed', 'purchase_waiting', 'needs_purchase_approver'] as const;
 export type FastTrackBlock = (typeof FAST_TRACK_BLOCKS)[number];
+/** One change of an accounting reference. `new_reference` is null when the reference was removed. */
+export interface AccountingReferenceChange { id: string; entity_type: AccountingReferenceEntity; old_reference: string | null; new_reference: string | null; actor_name: string | null; at: string }
+/** The stored references of a request, its live invoice and the payments of that invoice, with every change of them, oldest first. */
+export interface RequestReferences { request: string | null; bill: string | null; payments: { payment_id: string; reference: string | null }[]; events: AccountingReferenceChange[] }
+/** A stored reference of an invoice or a payment of a purchase, as the purchase itself gives it. */
+export interface PurchaseAccountingReference { entity_type: 'bill' | 'payment'; entity_id: string; reference: string }
 export interface PaymentRequestDetail {
   request: PaymentRequestRow & { requester_name: string | null; project_name: string | null; supplier_name: string | null; supplier_has_tax_number: boolean | null; /** Null when the caller may not read it, or when none is recorded. */ supplier_tax_number: string | null; payment_channel_name: string | null; procurement_code: string | null; procurement_title: string | null };
   /** `seen` names the values that a waiting step decides on. Only a person who may decide the step gets it. The decision sends it back. */
@@ -253,6 +259,7 @@ export interface PaymentRequestDetail {
   /** The project approval waits, the rule that skips it is on, and the order has no received value. */
   received_value_missing: boolean;
   paid_amount: number; paused: boolean; stuck: boolean;
+  references: RequestReferences;
   /** What the caller may do now. The server decides again at the write. */
   may: PaymentRequestMay;
 }
@@ -372,7 +379,8 @@ export interface PaymentHistoryImportOutcome { n: number; case: 'new' | 'unchang
 export interface PaymentHistorySaveInput { rows: readonly PaymentHistoryImportRow[]; batchId?: string | null; allowedHosts?: readonly string[] }
 export interface PaymentHistorySaveAnswer { batch_id: string; rows: PaymentHistoryImportOutcome[] }
 export interface PaymentHistoryImportResult {
-  batch_id: string;
+  /** Null, with no rows, when the last import is asked for and the organisation has none. */
+  batch_id: string | null; created_at: string | null; created_by_name: string | null;
   rows: { n: number; source_row_id: string | null; outcome: 'loaded' | 'unchanged' | 'refused' | 'left_out'; reason: PaymentHistoryImportReason | null; request_id: string | null }[];
   links: { request_id: string; number: string; url: string; reason: 'host_not_allowed' | 'timeout' | 'status' | 'private_address' }[];
   totals: { project_code: string | null; currency: string; source_amount: number; stored_amount: number }[];
@@ -415,7 +423,8 @@ export interface PaymentRequestRepository {
   erpBillFacts(id: string): Promise<PaymentRequestErpBillFacts>;
   importPreview(rows: readonly PaymentHistoryImportRow[]): Promise<PaymentHistoryImportOutcome[]>;
   importSave(input: PaymentHistorySaveInput): Promise<PaymentHistorySaveAnswer>;
-  importResult(batchId: string): Promise<PaymentHistoryImportResult>;
+  /** Null asks for the last import of the organisation. */
+  importResult(batchId: string | null): Promise<PaymentHistoryImportResult>;
 }
 export interface PaymentListRepository {
   /** Answers the id. */

@@ -40899,6 +40899,14 @@ export type Database = {
         }
         Returns: number
       }
+      procurement_accounting_references: {
+        Args: { p: Database["public"]["Tables"]["procurements"]["Row"] }
+        Returns: Json
+      }
+      procurement_accounting_references_masked: {
+        Args: { p: Database["public"]["Views"]["procurements_masked"]["Row"] }
+        Returns: Json
+      }
       procurement_amount_approver: {
         Args: { p_proc: string; p_uid: string }
         Returns: boolean

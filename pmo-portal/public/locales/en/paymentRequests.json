@@ -242,6 +242,16 @@
     "orderLinked": "{{name}} linked it to an order",
     "other": "{{name}} changed the request",
     "paid": "{{name}} recorded the payment",
+    "referenceSet": {
+      "request": "{{name}} set the accounting reference of the request: {{reference}}",
+      "bill": "{{name}} set the accounting reference of the invoice: {{reference}}",
+      "payment": "{{name}} set the accounting reference of a payment: {{reference}}"
+    },
+    "referenceRemoved": {
+      "request": "{{name}} removed the accounting reference of the request",
+      "bill": "{{name}} removed the accounting reference of the invoice",
+      "payment": "{{name}} removed the accounting reference of a payment"
+    },
     "rejected": "{{name}} rejected it",
     "replaced": "{{name}} replaced a file: {{file}}, version {{version}}",
     "returned": "{{name}} returned it",

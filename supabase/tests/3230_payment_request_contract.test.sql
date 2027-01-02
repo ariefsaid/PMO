@@ -256,6 +256,8 @@ insert into pr_fn values
   ('accounting_reference_set(text,uuid,text)', 'void', 'client', 'p_entity_type p_entity_id p_reference'),
   ('accounting_reference_import_preview(jsonb)', 'jsonb', 'client', 'p_rows'),
   ('accounting_reference_import_save(jsonb)', 'jsonb', 'client', 'p_rows'),
+  ('procurement_accounting_references(procurements)', 'jsonb', 'client', 'p'),
+  ('procurement_accounting_references_masked(procurements_masked)', 'jsonb', 'client', 'p'),
   ('payment_export_rows(date,date,jsonb)', 'jsonb', 'client', 'p_from p_to p_cursor'),
   ('payment_request_kr_counts(date)', 'jsonb', 'client', 'p_month'),
   ('payment_request_import_preview(jsonb)', 'jsonb', 'client', 'p_rows'),

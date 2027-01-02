@@ -1,4 +1,4 @@
-import type { PaymentRequestHandling, PaymentRequestStatus, PaymentRequestStep } from '@/src/lib/paymentRequests/contract';
+import type { PurchaseAccountingReference, PaymentRequestHandling, PaymentRequestStatus, PaymentRequestStep } from '@/src/lib/paymentRequests/contract';
 import { getPlanPurchaseSubmitContext, type PlanPurchaseSubmitContext } from './equipmentPlans';
 import { supabase } from '@/src/lib/supabase/client';
 import { arePricesHidden, maskSelection, priceSource, waitForPriceVisibility } from '@/src/lib/priceReadPath';
@@ -91,6 +91,8 @@ export type ProcurementDetail = Omit<
   payments: Tables<'payments'>[];
   /** The payment requests of this purchase that the reader may read. Absent in the lean and the written answers. */
   payment_requests?: PurchasePaymentRequest[];
+  /** The accounting references of its invoices and payments that the reader may see. Absent in the written answers. */
+  accounting_references?: PurchaseAccountingReference[];
   /** Transition-event log ([PD-7] / FR-PR-025) loaded from procurement_status_events. */
   statusEvents: Tables<'procurement_status_events'>[];
   /** The server payment ceiling, read only while the request awaits payment (Vendor Invoiced). */
@@ -202,6 +204,8 @@ const detailSelect = (includeQuotations: boolean) => [
   'statusEvents:procurement_status_events(*, actor:profiles!procurement_status_events_actor_id_fkey(full_name))',
   // The payment requests of this purchase that the reader may read (RLS). They come with the purchase, so the page needs no read of its own for them.
   'payment_requests:payment_requests!payment_requests_procurement_id_fkey(id, number, status, handling, description, amount, tax_amount, tax_treatment, currency, created_at, steps:payment_request_steps(step, status))',
+  // The accounting references of its invoices and payments. They come with the purchase too.
+  'accounting_references:procurement_accounting_references',
 ].join(', ');
 
 /**

@@ -12,12 +12,11 @@ import { ImportWizard } from '@/src/components/import';
 import { Badge } from '@/src/components/shadcn/badge';
 import { Button as LinkButton } from '@/src/components/shadcn/button';
 import { useOrgSwitch } from '@/src/hooks/useOrgSwitch';
-import { useOrgToday } from '@/src/hooks/useOrgToday';
 import { usePaymentRequestImportResult, usePaymentRequestMutations, usePaymentRequestSettings } from '@/src/hooks/useProcurementRecords';
 import { formatDay, formatNumberWhole } from '@/src/lib/format';
 import { makePaymentHistoryImportDescriptor, newHistoryImportSession, type HistoryImportSession } from '@/src/lib/import/paymentHistoryDescriptor';
-import type { PaymentRequestSettings } from '@/src/lib/paymentRequests/contract';
-import { HistoryResult, historyCounts, useDownloadNotLoaded, useLinkCheck } from './HistoryResult';
+import type { PaymentHistoryImportResult, PaymentRequestSettings } from '@/src/lib/paymentRequests/contract';
+import { HistoryResult, historyCounts, isNotLoaded, useDownloadNotLoaded, useLinkCheck } from './HistoryResult';
 import { RequestDialog } from './RequestDialog';
 
 /** The database takes a name such as files.example.com, and at most 50 of them. */
@@ -89,18 +88,14 @@ function HistoryWizard({ session, onClose }: { session: HistoryImportSession; on
   return <ImportWizard descriptor={descriptor} onClose={onClose} />;
 }
 
-interface Finished { session: HistoryImportSession; day: string }
-
-/** The import that this page finished: its counts, the whole result and the rows to correct. It starts the link check, which goes on when the result is closed. */
-function LastImport({ finished: { session, day } }: { finished: Finished }) {
+/** The last import: when, by whom, and how many rows it loaded and refused. */
+function LastImportRow({ result, children }: { result: PaymentHistoryImportResult | undefined; children?: React.ReactNode }) {
   const { t } = useTranslation('paymentRequestsImport');
-  const links = useLinkCheck(session.batchId);
-  const [open, setOpen] = useState(true);
-  const { data: result } = usePaymentRequestImportResult(session.batchId, links.status !== 'checking');
-  const download = useDownloadNotLoaded(session);
-  const counts = result && historyCounts(result, session);
+  const counts = result && historyCounts(result);
+  const day = result?.created_at ? formatDay(result.created_at) : undefined;
   return (
-    <SettingRow label={t('paymentRequestsImport:history.last', 'Last import')} help={formatDay(day)}>
+    <SettingRow label={t('paymentRequestsImport:history.last', 'Last import')}
+      help={day && result?.created_by_name ? t('paymentRequestsImport:history.lastBy', '{{date}}, by {{name}}', { date: day, name: result.created_by_name }) : day}>
       {counts && (
         <StatTiles columns={4} frameClassName="w-full" tiles={[
           { label: t('paymentRequestsImport:history.count.all', 'Rows in the file'), value: formatNumberWhole(counts.all) },
@@ -109,22 +104,41 @@ function LastImport({ finished: { session, day } }: { finished: Finished }) {
           { label: t('paymentRequestsImport:history.badge.leftOut', 'Left out'), value: formatNumberWhole(counts.leftOut) },
         ]} />
       )}
-      <div className="flex flex-wrap gap-4">
-        <LinkButton variant="link" className="h-auto p-0 text-primary-text max-sm:min-h-11" onClick={() => setOpen(true)}>{t('paymentRequestsImport:history.see', 'See the result and the total per project')}</LinkButton>
-        {result && counts && counts.refused + counts.leftOut > 0 && <LinkButton variant="link" className="h-auto p-0 text-primary-text max-sm:min-h-11" onClick={() => void download(result)}>{t('paymentRequestsImport:history.downloadShort', 'Download the refused rows')}</LinkButton>}
-      </div>
-      {open && <HistoryResult session={session} links={links} onClose={() => setOpen(false)} />}
+      {children}
     </SettingRow>
   );
 }
 
-/** The import of earlier requests. Host: `pages/admin/panels/SetupWorkflows.tsx`. */
+/** The last import that the database holds. Nothing before the first one. */
+function StoredImport() {
+  const { data: result } = usePaymentRequestImportResult(null);
+  return result?.batch_id ? <LastImportRow result={result} /> : null;
+}
+
+/** The import that this page finished: its counts, the whole result and the rows to correct. It starts the link check, which goes on when the result is closed. */
+function FinishedImport({ session }: { session: HistoryImportSession }) {
+  const { t } = useTranslation('paymentRequestsImport');
+  const links = useLinkCheck(session.batchId);
+  const [open, setOpen] = useState(true);
+  const { data: result } = usePaymentRequestImportResult(session.batchId, links.status !== 'checking');
+  const download = useDownloadNotLoaded(session);
+  return (
+    <LastImportRow result={result}>
+      <div className="flex flex-wrap gap-4">
+        <LinkButton variant="link" className="h-auto p-0 text-primary-text max-sm:min-h-11" onClick={() => setOpen(true)}>{t('paymentRequestsImport:history.see', 'See the result and the total per project')}</LinkButton>
+        {result && result.rows.some(isNotLoaded) && <LinkButton variant="link" className="h-auto p-0 text-primary-text max-sm:min-h-11" onClick={() => void download(result)}>{t('paymentRequestsImport:history.downloadShort', 'Download the refused rows')}</LinkButton>}
+      </div>
+      {open && <HistoryResult session={session} links={links} onClose={() => setOpen(false)} />}
+    </LastImportRow>
+  );
+}
+
+/** The import of earlier requests. Host: `pages/admin/panels/AccountingLater.tsx`. */
 export const HistoryImport: React.FC = () => {
   const { t } = useTranslation('paymentRequestsImport');
   const may = usePermission();
-  const today = useOrgToday();
   const [step, setStep] = useState<'hosts' | HistoryImportSession | null>(null);
-  const [finished, setFinished] = useState<Finished | null>(null);
+  const [finished, setFinished] = useState<HistoryImportSession | null>(null);
   const on = useOrgSwitch('paymentRequests').data === true;
   // An Admin imports the history. The database functions refuse everyone else.
   if (!on || !may('manage', 'paymentRequest')) return null;
@@ -142,11 +156,11 @@ export const HistoryImport: React.FC = () => {
           <span className="text-control text-muted-foreground">{t('paymentRequestsImport:history.fileKind', '.xlsx or .csv file with a header row')}</span>
         </div>
       </SettingRow>
-      {finished && <LastImport key={finished.session.batchId} finished={finished} />}
+      {finished ? <FinishedImport key={finished.batchId} session={finished} /> : <StoredImport />}
       {step === 'hosts' && <HostsDialog onClose={() => setStep(null)} onNext={(hosts) => setStep(newHistoryImportSession(hosts))} />}
       {step !== null && step !== 'hosts' && (
         <HistoryWizard session={step} onClose={(saved) => {
-          if (saved) setFinished({ session: step, day: today });
+          if (saved) setFinished(step);
           setStep(null);
         }} />
       )}

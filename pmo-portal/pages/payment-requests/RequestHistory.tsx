@@ -1,16 +1,16 @@
 import type React from 'react';
 import { useTranslation } from 'react-i18next';
 import type { TFunction } from 'i18next';
-import type { PaymentRequestDetail } from '@/src/lib/paymentRequests/contract';
+import type { AccountingReferenceChange, PaymentRequestDetail } from '@/src/lib/paymentRequests/contract';
 import { formatDay, formatInstantTime } from '@/src/lib/format';
 import { versionOf } from './documentFiles';
-import { historyOf, type HistoryEntry } from './requestHistoryEntries';
+import { factOf, historyOf, type EventEntry } from './requestHistoryEntries';
 
 export interface RequestHistoryProps {
   detail: PaymentRequestDetail;
 }
 
-function sentence({ event, step, again, replaced }: HistoryEntry, t: TFunction): string {
+function sentence({ event, step, again, replaced }: EventEntry, t: TFunction): string {
   const name = event.actor_name ?? 'PMO';
   switch (event.kind) {
     case 'sent': case 'sent_again': return again || event.kind === 'sent_again' ? t('history.sentAgain', '{{name}} sent it again', { name }) : t('history.sent', '{{name}} sent the request', { name });
@@ -36,7 +36,19 @@ function sentence({ event, step, again, replaced }: HistoryEntry, t: TFunction):
   }
 }
 
-/** The events of one request, newest first. */
+function referenceSentence({ entity_type, new_reference, actor_name }: AccountingReferenceChange, t: TFunction): string {
+  const values = { name: actor_name ?? 'PMO', reference: new_reference };
+  if (new_reference === null) {
+    return entity_type === 'request' ? t('history.referenceRemoved.request', '{{name}} removed the accounting reference of the request', values)
+      : entity_type === 'bill' ? t('history.referenceRemoved.bill', '{{name}} removed the accounting reference of the invoice', values)
+        : t('history.referenceRemoved.payment', '{{name}} removed the accounting reference of a payment', values);
+  }
+  return entity_type === 'request' ? t('history.referenceSet.request', '{{name}} set the accounting reference of the request: {{reference}}', values)
+    : entity_type === 'bill' ? t('history.referenceSet.bill', '{{name}} set the accounting reference of the invoice: {{reference}}', values)
+      : t('history.referenceSet.payment', '{{name}} set the accounting reference of a payment: {{reference}}', values);
+}
+
+/** The events of one request and the changes of its accounting references, newest first. */
 export const RequestHistory: React.FC<RequestHistoryProps> = ({ detail }) => {
   const { t } = useTranslation('paymentRequests');
   const entries = historyOf(detail, (file) => versionOf(file, detail.files));
@@ -44,12 +56,14 @@ export const RequestHistory: React.FC<RequestHistoryProps> = ({ detail }) => {
   return (
     <ol className="divide-y divide-border" aria-label={t('term.history', 'History')}>
       {entries.map((entry) => (
-        <li key={entry.event.id} className="px-[var(--space-content-inset)] py-3 text-sm first:pt-0">
-          <time dateTime={entry.event.at} className="text-control text-muted-foreground">{formatDay(entry.event.at)} {formatInstantTime(entry.event.at)}</time>
-          <p className="font-medium text-foreground">{sentence(entry, t)}</p>
-          {entry.files > 0 && <p className="text-foreground">{t('history.files', { count: entry.files, defaultValue_one: '{{count}} document', defaultValue_other: '{{count}} documents' })}</p>}
-          {(entry.event.kind === 'sent' || entry.event.kind === 'sent_again') && entry.replaced.map((r) => <p key={r.name} className="break-words text-foreground">{t('history.newVersion', '{{file}} is version {{version}}', { file: r.name, version: r.version })}</p>)}
-          {entry.event.comment && <p className="break-words text-foreground">“{entry.event.comment}”</p>}
+        <li key={factOf(entry).id} className="px-[var(--space-content-inset)] py-3 text-sm first:pt-0">
+          <time dateTime={factOf(entry).at} className="text-control text-muted-foreground">{formatDay(factOf(entry).at)} {formatInstantTime(factOf(entry).at)}</time>
+          {'change' in entry ? <p className="break-words font-medium text-foreground">{referenceSentence(entry.change, t)}</p> : (<>
+            <p className="font-medium text-foreground">{sentence(entry, t)}</p>
+            {entry.files > 0 && <p className="text-foreground">{t('history.files', { count: entry.files, defaultValue_one: '{{count}} document', defaultValue_other: '{{count}} documents' })}</p>}
+            {(entry.event.kind === 'sent' || entry.event.kind === 'sent_again') && entry.replaced.map((r) => <p key={r.name} className="break-words text-foreground">{t('history.newVersion', '{{file}} is version {{version}}', { file: r.name, version: r.version })}</p>)}
+            {entry.event.comment && <p className="break-words text-foreground">“{entry.event.comment}”</p>}
+          </>)}
         </li>
       ))}
     </ol>

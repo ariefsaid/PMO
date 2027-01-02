@@ -100,9 +100,10 @@ import { ProcurementOverview } from './procurement/ProcurementOverview';
 import { PanelCard } from '@/src/components/blocks/PanelCard';
 import { handleInlineRowKeys } from '@/src/components/blocks/form/inlineRow';
 import { PurchaseRequests } from './payment-requests/PurchaseRequests';
-import { purchaseActions } from './payment-requests/purchaseRequests';
+import { purchaseActions } from './payment-requests/purchasePayState';
 import { RequestPaymentAction } from './payment-requests/slots/RequestPaymentAction';
 import { useMayRequestPayment } from './payment-requests/useMayRequestPayment';
+import { PaidBillReference } from './payment-requests/slots/PurchaseReference';
 import { TaxChooser } from './payment-requests/slots/TaxChooser';
 import { collectStepEntries, paidStepTaxKey, useStepReason } from './payment-requests/steps/stepEntry';
 import { RecordCaptureForm, type CreateRecordInput, type RecordKind } from './procurement/RecordCaptureForm';
@@ -1262,7 +1263,7 @@ const ProcurementDetails: React.FC = () => {
       </div>
 
       {captureKind && <RecordSection className="mt-[var(--space-section)]" data-testid="procurement-record-capture" title={recordKindLabels[captureKind]} actions={<Button variant="outline" size="sm" onClick={() => guardCaptureLeave(closeCapture)}>{t('procurementRecord:close', 'Close')}</Button>}>
-        {captureKind === 'payment' && <TaxChooser procurementId={p.id} invoiceId={onlyBillId} />}
+        {captureKind === 'payment' && <><TaxChooser procurementId={p.id} invoiceId={onlyBillId} /><PaidBillReference purchase={p} invoiceId={onlyBillId} /></>}
         <RecordCaptureForm
           kind={captureKind}
           onCreate={createCapturedRecord}
@@ -1385,7 +1386,7 @@ const ProcurementDetails: React.FC = () => {
         description={
           pendingConfirm?.kind === 'transition'
             ? pendingConfirm.to === 'Paid'
-              ? <>{pendingConfirm.description}<div className="mt-4 empty:hidden"><TaxChooser procurementId={p.id} invoiceId={onlyBillId} paidStep /></div>{payTaxReason && <p className="text-muted-foreground">{payTaxReason}</p>}</>
+              ? <>{pendingConfirm.description}<div className="mt-4 empty:hidden"><TaxChooser procurementId={p.id} invoiceId={onlyBillId} paidStep /><PaidBillReference purchase={p} invoiceId={onlyBillId} /></div>{payTaxReason && <p className="text-muted-foreground">{payTaxReason}</p>}</>
               : pendingConfirm.description
             : pendingConfirm?.kind === 'createGR'
               ? t(

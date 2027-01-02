@@ -1,8 +1,12 @@
-import type { PaymentRequestDetail, PaymentRequestStep } from '@/src/lib/paymentRequests/contract';
+import type { AccountingReferenceChange, PaymentRequestDetail, PaymentRequestStep } from '@/src/lib/paymentRequests/contract';
 
 type Event = PaymentRequestDetail['events'][number];
 /** One line of the history. `files` counts the files of a first send, and `replaced` names the newer versions that a later send carries. */
-export interface HistoryEntry { event: Event; step: PaymentRequestStep | null; again: boolean; files: number; replaced: { name: string; version: number }[] }
+export interface EventEntry { event: Event; step: PaymentRequestStep | null; again: boolean; files: number; replaced: { name: string; version: number }[] }
+/** A change of an accounting reference is a line of its own. */
+export type HistoryEntry = EventEntry | { change: AccountingReferenceChange };
+/** The id and the time of a line. */
+export const factOf = (entry: HistoryEntry): { id: string; at: string } => ('change' in entry ? entry.change : entry.event);
 
 const textOf = (event: Event, key: string): string | null => {
   const { data } = event;
@@ -13,8 +17,8 @@ const textOf = (event: Event, key: string): string | null => {
 const QUIET = new Set(['created', 'file_unlinked', 'match_lines_recorded', 'approved', 'holders_changed']);
 
 /** The history of a request, newest first. A file belongs to the send after it, so a new version stands on its own only until that send. */
-export function historyOf({ events, files }: Pick<PaymentRequestDetail, 'events' | 'files'>, versionOfFile: (file: PaymentRequestDetail['files'][number]) => number): HistoryEntry[] {
-  const entries: HistoryEntry[] = [];
+export function historyOf({ events, files, references }: Pick<PaymentRequestDetail, 'events' | 'files' | 'references'>, versionOfFile: (file: PaymentRequestDetail['files'][number]) => number): HistoryEntry[] {
+  const entries: HistoryEntry[] = references.events.map((change) => ({ change }));
   let waiting: Event[] = [];
   let sent = false;
   const replacedBy = (event: Event) => {
@@ -32,5 +36,5 @@ export function historyOf({ events, files }: Pick<PaymentRequestDetail, 'events'
     const replaced = replacedBy(event);
     if (replaced.length > 0) entries.push({ event, step: null, again: false, files: 0, replaced });
   }
-  return entries.sort((a, b) => b.event.at.localeCompare(a.event.at));
+  return entries.sort((a, b) => factOf(b).at.localeCompare(factOf(a).at));
 }

@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { Link, useNavigate } from 'react-router';
 import { useAuth } from '@/src/auth/useAuth';
 import { usePermission } from '@/src/auth/usePermission';
+import { useOrgSwitch } from '@/src/hooks/useOrgSwitch';
 import { Button } from '@/src/components/blocks/ActionButton';
 import { buttonClasses } from '@/src/components/blocks/ActionButton/buttonClasses';
 import { Icon } from '@/src/components/blocks/Icon';
@@ -34,7 +35,11 @@ export const PaymentRequestList: React.FC = () => {
   const { t } = useTranslation(['paymentRequests', 'ui']);
   const navigate = useNavigate();
   const me = useAuth().currentUser?.id;
-  const canAsk = usePermission()('create', 'paymentRequest');
+  const may = usePermission();
+  const canAsk = may('create', 'paymentRequest');
+  // Each part of the panel asks for its own right. Without one of them the panel is empty, so it stays away.
+  const filesOn = useOrgSwitch('paymentRequests').data === true;
+  const maySeeFiles = filesOn && may('view', 'paymentList');
   const { values, setFilters, clear } = useUrlFilters(FILTER_KEYS);
   const set = (next: Partial<Record<(typeof FILTER_KEYS)[number], string>>) => setFilters({ page: '', ...next }, { replace: true });
   const [pageSize, setPageSize] = usePageSize(PAGE_SIZE);
@@ -145,7 +150,7 @@ export const PaymentRequestList: React.FC = () => {
     <ListPage
       title={t('setting.name', 'Payment requests')}
       headerSubtitle={findings.length > 0 ? <span data-testid="request-findings" className="flex flex-wrap items-center gap-x-2">{findings.map((f, i) => <React.Fragment key={i}>{i > 0 && <span aria-hidden className="text-muted-foreground">·</span>}{f}</React.Fragment>)}</span> : undefined}
-      headerSecondaryActions={<><ReferenceImport /><ExportPeriod /></>}
+      exportImport={maySeeFiles ? { content: <><ReferenceImport /><ExportPeriod /></> } : undefined}
       primaryAction={canCreate && !empty ? <Link to="/payment-requests/new" className={buttonClasses('primary', 'sm')}><Icon name="plus" />{ask}</Link> : undefined}
       banner={<PausedNotice paused={pages?.[0]?.paused ?? false} />}
       forceFrame bodyInset={false}

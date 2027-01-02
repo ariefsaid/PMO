@@ -43843,6 +43843,26 @@
     },
     {
       "schema": "public",
+      "name": "accounting_reference_targets",
+      "arguments": "p_request_id uuid",
+      "argumentNames": [
+        "p_request_id",
+        "entity_type",
+        "entity_id"
+      ],
+      "execute": false
+    },
+    {
+      "schema": "public",
+      "name": "accounting_references_of_purchase",
+      "arguments": "p_procurement_id uuid",
+      "argumentNames": [
+        "p_procurement_id"
+      ],
+      "execute": false
+    },
+    {
+      "schema": "public",
       "name": "activate_budget_version",
       "arguments": "version_id uuid",
       "argumentNames": [
@@ -59280,6 +59300,15 @@
     },
     {
       "schema": "public",
+      "name": "payment_request_references",
+      "arguments": "p_request_id uuid",
+      "argumentNames": [
+        "p_request_id"
+      ],
+      "execute": false
+    },
+    {
+      "schema": "public",
       "name": "payment_request_refresh_holders",
       "arguments": "",
       "argumentNames": null,
@@ -59492,6 +59521,15 @@
         "stuck"
       ],
       "execute": false
+    },
+    {
+      "schema": "public",
+      "name": "payment_request_waiting_purchases",
+      "arguments": "p_request_ids uuid[]",
+      "argumentNames": [
+        "p_request_ids"
+      ],
+      "execute": true
     },
     {
       "schema": "public",
@@ -60101,6 +60139,24 @@
         "p_catalogue_item",
         "p_variant",
         "p_as_of"
+      ],
+      "execute": true
+    },
+    {
+      "schema": "public",
+      "name": "procurement_accounting_references",
+      "arguments": "p procurements",
+      "argumentNames": [
+        "p"
+      ],
+      "execute": true
+    },
+    {
+      "schema": "public",
+      "name": "procurement_accounting_references_masked",
+      "arguments": "p procurements_masked",
+      "argumentNames": [
+        "p"
       ],
       "execute": true
     },

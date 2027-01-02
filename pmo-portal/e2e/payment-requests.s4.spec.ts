@@ -93,6 +93,37 @@ test('JOB-PR-S4 Finance types an accounting reference on a request', async ({ pa
     await page.reload();
     await expect(page.getByText('ACC-7001', { exact: true })).toBeVisible({ timeout: 20_000 });
     await expect(page.getByRole('button', { name: 'Change', exact: true })).toBeVisible();
+    await expect(page.getByText(/set the accounting reference of the request: ACC-7001/)).toBeVisible();
+
+    // The invoice and the payment have their own reference on the purchase, and the history of the request names it.
+    await page.goto(`/procurement/${id.asked}/files`);
+    // The row of the payment names the invoice that it pays, so the invoice row is the one without a payment number.
+    const invoice = page.getByRole('row').filter({ hasText: 'VI-0001', hasNotText: 'PAY-0001' });
+    await invoice.getByRole('button', { name: 'Add a reference' }).click({ timeout: 20_000 });
+    await invoice.getByRole('textbox', { name: /accounting reference/i }).fill('ACC-7002');
+    await invoice.getByRole('button', { name: 'Save', exact: true }).click();
+    await expect(invoice.getByText('ACC-7002', { exact: true })).toBeVisible();
+    await expect(page.getByRole('row').filter({ hasText: 'PAY-0001' }).getByRole('button', { name: 'Add a reference' })).toBeVisible();
+    await page.goto(`/payment-requests/${id.request}`);
+    await expect(page.getByText(/set the accounting reference of the invoice: ACC-7002/)).toBeVisible({ timeout: 20_000 });
+  } finally { await own.remove(); }
+});
+
+test('JOB-PR-S4 Finance sets the reference of the invoice in the window that records its payment', async ({ page }) => {
+  const own = await ownOrganisation('finance_officer');
+  try {
+    const id = await requestAndDirectPurchase(own);
+    sqlAsOwner(`delete from public.payments where id = '${id.directPayment}'; update public.procurements set status = 'Vendor Invoiced' where id = '${id.direct}';`);
+    await own.person.signIn(page);
+    await page.goto(`/procurement/${id.direct}/files`);
+    await page.getByRole('button', { name: 'Record payment' }).first().click({ timeout: 20_000 });
+    const window = page.getByRole('dialog', { name: 'Mark as Paid?' });
+    await window.getByRole('button', { name: 'Add a reference' }).click();
+    await window.getByRole('textbox', { name: /accounting reference/i }).fill('ACC-7003');
+    await window.getByRole('button', { name: 'Save', exact: true }).click();
+    await expect(window.getByText('ACC-7003', { exact: true })).toBeVisible();
+    await window.getByRole('button', { name: 'Cancel', exact: true }).click();
+    await expect(page.getByRole('row').filter({ hasText: 'VI-0002' }).getByText('ACC-7003', { exact: true })).toBeVisible();
   } finally { await own.remove(); }
 });
 
@@ -193,8 +224,16 @@ test('JOB-PR-S5 an Admin loads the history of the old system and sees what happe
     ]);
     expect(must('payments', await db.from('payments').select('id').eq('org_id', orgId))).toHaveLength(0);
 
-    // The same file again changes nothing.
     await result.getByRole('button', { name: 'Done' }).click();
+
+    // The card still names the last import after the page loads again.
+    await page.reload();
+    const history = page.getByRole('region', { name: 'History from the old system' });
+    await expect(history.getByText('Last import')).toBeVisible({ timeout: 20_000 });
+    await expect(figure(history, 'Loaded')).toHaveText('7');
+    await expect(figure(history, 'Refused')).toHaveText('4');
+
+    // The same file again changes nothing.
     await page.getByRole('button', { name: 'Import history' }).click();
     await page.getByRole('textbox', { name: /allowed document hosts/i }).fill('files.example.test');
     await page.getByRole('button', { name: 'Next', exact: true }).click();

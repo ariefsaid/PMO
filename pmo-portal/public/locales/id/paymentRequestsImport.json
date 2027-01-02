@@ -153,6 +153,7 @@
     "every": "Setiap baris di file",
     "rowNumber": "Baris {{n}}",
     "last": "Impor terakhir",
+    "lastBy": "{{date}}, oleh {{name}}",
     "see": "Lihat hasil dan total per proyek",
     "downloadShort": "Unduh baris yang ditolak",
     "card": "Riwayat dari sistem lama",

@@ -96,6 +96,7 @@ begin
 end $$;
 
 drop function public.payment_request_rank(text, text);
+drop function public.payment_request_references(uuid);
 drop function public.payment_request_detail_checks(uuid, boolean);
 drop function public.payment_request_waiting(uuid[]);
 drop function public.payment_request_cancel_unused_purchase(uuid, uuid);

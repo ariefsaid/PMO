@@ -24,12 +24,13 @@ type ResultRow = PaymentHistoryImportResult['rows'][number];
 type Total = PaymentHistoryImportResult['totals'][number];
 type DeadLink = PaymentHistoryImportResult['links'][number];
 const XLSX_MIME = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
-const isNotLoaded = (row: ResultRow) => row.outcome === 'refused' || row.outcome === 'left_out';
+// eslint-disable-next-line react-refresh/only-export-components -- the card under the dialog asks the same
+export const isNotLoaded = (row: ResultRow) => row.outcome === 'refused' || row.outcome === 'left_out';
 
-/** How many of the source rows got each outcome. A loaded row is a history record or a draft, by its status in the file. */
+/** How many of the source rows got each outcome. A loaded row is a history record or a draft, by its status in the file, so those two need the session. */
 // eslint-disable-next-line react-refresh/only-export-components -- the card under the dialog counts the same rows
-export function historyCounts(result: PaymentHistoryImportResult, session: HistoryImportSession) {
-  const source = new Map(session.rows.map((row) => [row.n, row]));
+export function historyCounts(result: PaymentHistoryImportResult, session?: HistoryImportSession) {
+  const source = new Map(session?.rows.map((row) => [row.n, row]));
   const loaded = result.rows.filter((row) => row.outcome === 'loaded');
   const drafts = loaded.filter((row) => historyStateOf(source.get(row.n)?.status ?? null) === 'open').length;
   const of = (outcome: ResultRow['outcome']) => result.rows.filter((row) => row.outcome === outcome).length;

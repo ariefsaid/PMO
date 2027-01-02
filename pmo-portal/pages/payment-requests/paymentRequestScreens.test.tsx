@@ -51,7 +51,7 @@ const detail = (request: Partial<PaymentRequestDetail['request']>, over: Partial
     budget_category: 'Equipment', sent_at: '2026-11-03T00:00:00Z', created_at: '2026-11-02T00:00:00Z', ...request,
   },
   steps: [], documents: [], files: [], events: [], holders: [{ step: 'project', opened_at: '2026-11-03T00:00:00Z', holders: [{ id: 'b', name: 'Budi' }] }], match_lines: [], similar_bills: [], order_comparison: null,
-  paid_amount: 0, paused: false, stuck: false, may, ...over,
+  paid_amount: 0, paused: false, stuck: false, references: { request: null, bill: null, payments: [], events: [] }, may, ...over,
 }) as unknown as PaymentRequestDetail;
 
 beforeEach(() => {
@@ -208,6 +208,25 @@ describe('the request page', () => {
     expect(screen.queryByRole('button', { name: 'Actions of the request' })).toBeNull();
     expect(api.get).toHaveBeenCalledTimes(1);
     expect(api.context).not.toHaveBeenCalled();
+  });
+
+  it('S4-1 every reader sees the stored accounting reference, and only Finance and an Admin change it', async () => {
+    const references = { request: 'ACC-7001', bill: null, payments: [], events: [{ id: 'x1', entity_type: 'request' as const, old_reference: null, new_reference: 'ACC-7001', actor_name: 'Fina', at: '2026-11-04T00:00:00Z' }] };
+    api.get.mockResolvedValue(detail({}, { references }));
+    const { unmount } = open('/payment-requests/r1') as unknown as { unmount?: () => void };
+    expect(await screen.findByText('ACC-7001')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Change' })).toBeNull();
+    expect(screen.getByText('Fina set the accounting reference of the request: ACC-7001')).toBeInTheDocument();
+    unmount?.();
+    api.get.mockResolvedValue(detail({}, { references, may: { ...may, set_reference: true } }));
+    open('/payment-requests/r1');
+    expect(await screen.findByRole('button', { name: 'Change' })).toBeInTheDocument();
+  });
+
+  it('S4-1 a request without a reference shows the field only to a person who may fill it', async () => {
+    open('/payment-requests/r1');
+    expect((await screen.findAllByText('Crane rental')).length).toBeGreaterThan(0);
+    expect(screen.queryByText('Accounting reference')).toBeNull();
   });
 
   it('REQ-10 cancels after a confirmation', async () => {
