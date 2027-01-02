@@ -473,23 +473,23 @@ export async function captureVendorInvoice(
 /** `id`: the row that the form was opened on, null for a new one. Without a group, the rental terms of the machine decide it. */
 export interface BillCoverInput { invoiceId: string; id: string | null; groupKey?: 'fuel'; assetId: string | null; coverFrom: string; coverTo: string }
 
-/** The days of a bill, and the lines of its purchase that are fuel. */
+/** The days of the live bills of a purchase, and its lines that are fuel. */
 export interface BillCovers { covers: BillCoverRow[]; fuelLineIds: string[] }
 
-/** The days that one bill covers, earliest first. The database refuses a caller who may not record this bill. */
-export async function billCovers(invoiceId: string): Promise<BillCovers> {
-  const { data, error } = await supabase.rpc('get_dp_bill_covers', { p_invoice: invoiceId });
+/** The days of a purchase, earliest first. The database refuses a caller who may not record its bills. */
+export async function billCovers(procurementId: string): Promise<BillCovers> {
+  const { data, error } = await supabase.rpc('get_dp_bill_covers', { p_procurement: procurementId });
   if (error) throwRpc(error);
   const unread = () => new ProcurementError('the days of this bill could not be read');
   const answer = data as { covers?: unknown; fuelLineIds?: unknown } | null;
   if (!Array.isArray(answer?.covers) || !Array.isArray(answer.fuelLineIds)) throw unread();
   const covers = answer.covers.map((row): BillCoverRow => {
-    const { id, groupKey, assetId, coverFrom, coverTo } = row as Record<string, string | null>;
+    const { id, invoiceId, groupKey, assetId, assetCode, assetName, coverFrom, coverTo } = row as Record<string, string | null>;
     const { check } = row as { check?: unknown };
-    if (!id || !coverFrom || !coverTo || (groupKey !== 'machines_monthly' && groupKey !== 'machines_day_hour' && groupKey !== 'fuel')) {
+    if (!id || !invoiceId || !coverFrom || !coverTo || (groupKey !== 'machines_monthly' && groupKey !== 'machines_day_hour' && groupKey !== 'fuel')) {
       throw unread();
     }
-    return { id, groupKey, assetId: assetId ?? null, coverFrom, coverTo, check: check === true };
+    return { id, invoiceId, groupKey, assetId: assetId ?? null, assetCode: assetCode ?? null, assetName: assetName ?? null, coverFrom, coverTo, check: check === true };
   });
   return { covers, fuelLineIds: answer.fuelLineIds.map(String) };
 }

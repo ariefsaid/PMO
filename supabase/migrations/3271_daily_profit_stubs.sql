@@ -254,17 +254,16 @@ begin
   return '[]'::jsonb;
 end $$;
 
--- Answer: an array of {"id", "groupKey", "assetId", "coverFrom", "coverTo"}, earliest day first.
--- Right: dp_may_record_bill of the purchase of the bill. Refusals: DP_NOT_FOUND, DP_ROLE.
-create function public.get_dp_bill_covers(p_invoice uuid) returns jsonb
+-- Answer: {covers, fuelLineIds}; covers name the bill and machine, earliest day first.
+-- Right: dp_may_record_bill of the purchase. Refusals: DP_NOT_FOUND, DP_ROLE.
+create function public.get_dp_bill_covers(p_procurement uuid) returns jsonb
   language plpgsql stable security definer set search_path = public, pg_temp as $$
-declare v_purchase uuid;
 begin
   perform public.assert_not_light();
   perform public.assert_is_active_member();
-  select i.procurement_id into v_purchase from public.procurement_invoices i where i.id = p_invoice and i.org_id = (select public.auth_org_id());
-  if not found then raise exception 'DP_NOT_FOUND: this bill does not exist' using errcode = 'P0002'; end if;
-  if not public.dp_may_record_bill(v_purchase) then
+  perform 1 from public.procurements x where x.id = p_procurement and x.org_id = (select public.auth_org_id());
+  if not found then raise exception 'DP_NOT_FOUND: this purchase does not exist' using errcode = 'P0002'; end if;
+  if not public.dp_may_record_bill(p_procurement) then
     raise exception 'DP_ROLE: you have no right to read this' using errcode = '42501';
   end if;
   return '[]'::jsonb;

@@ -149,7 +149,7 @@ insert into calls
     ('daily_profit_page', format('%L', jsonb_build_object('project_id', pg_temp.u('south'), 'from', '2026-10-01', 'to', '2026-10-31'))), ('daily_profit_projects', $q$'{"from":"2026-10-01","to":"2026-10-31"}'$q$),
     ('daily_profit_day', format('%L', jsonb_build_object('project_id', pg_temp.u('south'), 'date', '2026-10-05'))),
     ('daily_profit_left_out', $q$'{"from":"2026-10-01","to":"2026-10-31"}'$q$), ('get_daily_profit_setup', ''),
-    ('get_people_home_projects', format('%L', pg_temp.u('ayu'))), ('get_equipment_home_projects', format('%L', pg_temp.u('crane'))), ('get_equipment_monthly_costs', format('%L', pg_temp.u('crane'))), ('get_dp_bill_covers', format('%L', pg_temp.u('bill-own'))),
+    ('get_people_home_projects', format('%L', pg_temp.u('ayu'))), ('get_equipment_home_projects', format('%L', pg_temp.u('crane'))), ('get_equipment_monthly_costs', format('%L', pg_temp.u('crane'))), ('get_dp_bill_covers', format('%L', pg_temp.u('buy-own'))),
     ('save_equipment_monthly_cost', format('%L', jsonb_build_object('asset_id', pg_temp.u('crane'), 'starts_on', '2026-10-01', 'amount', 5, 'currency', 'IDR'))), ('end_equipment_monthly_cost', format('%L, %L', pg_temp.u('cost-crane'), '2026-12-31')),
     ('save_people_home_project', format('%L', jsonb_build_object('worker_id', pg_temp.u('budi'), 'project_id', pg_temp.u('road'), 'starts_on', '2099-02-01'))), ('save_equipment_home_project', format('%L', jsonb_build_object('asset_id', pg_temp.u('crane'), 'project_id', pg_temp.u('road'), 'starts_on', '2099-02-01'))),
     ('cancel_people_home_project', format('%L', pg_temp.u('home-own'))), ('cancel_equipment_home_project', format('%L', pg_temp.u('mhome-own'))),
@@ -182,7 +182,7 @@ create temp table ids (what text primary key, sql text, far text);
 insert into ids values
   ('page', $q$select daily_profit_page('{"project_id":"%s","from":"2026-10-01","to":"2026-10-31"}')$q$, 'far'), ('day', $q$select daily_profit_day('{"project_id":"%s","date":"2026-10-05"}')$q$, 'far'),
   ('homes of a person', $q$select get_people_home_projects('%s')$q$, 'farid'),
-  ('homes of a machine', $q$select get_equipment_home_projects('%s')$q$, 'farm'), ('costs of a machine', $q$select get_equipment_monthly_costs('%s')$q$, 'farm'), ('covers of a bill', $q$select get_dp_bill_covers('%s')$q$, 'bill-far'),
+  ('homes of a machine', $q$select get_equipment_home_projects('%s')$q$, 'farm'), ('costs of a machine', $q$select get_equipment_monthly_costs('%s')$q$, 'farm'), ('covers of a bill', $q$select get_dp_bill_covers('%s')$q$, 'buy-far'),
   ('save a cost', $q$select save_equipment_monthly_cost('{"asset_id":"%s","starts_on":"2026-10-01","amount":5,"currency":"IDR"}')$q$, 'farm'), ('end a cost', $q$select end_equipment_monthly_cost('%s', '2026-12-31')$q$, 'cost-far'),
   ('home of a person', $q$select save_people_home_project('{"worker_id":"%s","project_id":null,"starts_on":"2099-02-01"}')$q$, 'farid'), ('project of a person', format($q$select save_people_home_project('{"worker_id":"%s","project_id":"%%s","starts_on":"2099-02-01"}')$q$, pg_temp.u('budi')), 'far'),
   ('home of a machine', $q$select save_equipment_home_project('{"asset_id":"%s","project_id":null,"starts_on":"2099-02-01"}')$q$, 'farm'), ('project of a machine', format($q$select save_equipment_home_project('{"asset_id":"%s","project_id":"%%s","starts_on":"2099-02-01"}')$q$, pg_temp.u('crane')), 'far'),

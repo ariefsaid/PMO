@@ -50920,9 +50920,9 @@
     {
       "schema": "public",
       "name": "get_dp_bill_covers",
-      "arguments": "p_invoice uuid",
+      "arguments": "p_procurement uuid",
       "argumentNames": [
-        "p_invoice"
+        "p_procurement"
       ],
       "execute": true
     },

@@ -549,17 +549,17 @@ describe('isPreCutoverProcurement (FR-ECA-030)', () => {
 });
 
 describe('the days that a bill covers (daily profit, REQ-26)', () => {
-  const row = { id: 'c1', groupKey: 'machines_monthly', assetId: 'a1', coverFrom: '2026-10-01', coverTo: '2026-10-31', check: false };
+  const row = { id: 'c1', invoiceId: 'i1', groupKey: 'machines_monthly', assetId: 'a1', assetCode: 'A1', assetName: 'Crane', coverFrom: '2026-10-01', coverTo: '2026-10-31', check: false };
 
   it('reads the days of one bill, and which lines of its purchase are fuel', async () => {
     const answer = { covers: [row, { ...row, id: 'c2', groupKey: 'fuel', assetId: null }, { ...row, id: 'k1', check: true }], fuelLineIds: ['line-1'] };
     makeRpcBuilder({ data: answer, error: null });
     await expect(billCovers('i1')).resolves.toEqual(answer);
-    expect(mockRpc).toHaveBeenCalledWith('get_dp_bill_covers', { p_invoice: 'i1' });
+    expect(mockRpc).toHaveBeenCalledWith('get_dp_bill_covers', { p_procurement: 'i1' });
   });
 
   it('fails on a row that it cannot read, and never shows it as no days', async () => {
-    for (const data of [null, [row], { covers: [row] }, { covers: [{ ...row, groupKey: 'other' }], fuelLineIds: [] }]) {
+    for (const data of [null, [row], { covers: [row] }, { covers: [{ ...row, groupKey: 'other' }], fuelLineIds: [] }, { covers: [{ ...row, invoiceId: null }], fuelLineIds: [] }]) {
       makeRpcBuilder({ data, error: null });
       await expect(billCovers('i1')).rejects.toBeInstanceOf(ProcurementError);
     }
