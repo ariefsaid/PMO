@@ -50,9 +50,14 @@ export function filesOfRequest({ documents, files, events }: Pick<PaymentRequest
 export const addFiles = (files: readonly FormFile[], document: string, chosen: readonly File[], newKey: () => string): FormFile[] =>
   [...files, ...chosen.map((local) => ({ key: newKey(), name: local.name, local, documents: [document], state: 'ready' as const }))];
 
-/** The new version takes every row of the old one. */
-export const replaceFile = (files: readonly FormFile[], key: string, local: File, newKey: () => string): FormFile[] =>
-  files.map((f) => (f.key === key ? { key: newKey(), name: local.name, local, documents: f.documents, state: 'ready' as const, replaces: f.saved?.id ?? f.uploadedId ?? f.replaces } : f));
+/** The new version takes the place of the old one in one document. Every other document that uses the old file keeps it. */
+export const replaceFile = (files: readonly FormFile[], document: string, key: string, local: File, newKey: () => string): FormFile[] =>
+  files.flatMap((f) => {
+    if (f.key !== key) return [f];
+    const next: FormFile = { key: newKey(), name: local.name, local, documents: [document], state: 'ready', replaces: f.saved?.id ?? f.uploadedId ?? f.replaces };
+    const rest = f.documents.filter((d) => d !== document);
+    return rest.length > 0 ? [{ ...f, documents: rest }, next] : [next];
+  });
 
 export const linkFile = (files: readonly FormFile[], key: string, document: string): FormFile[] =>
   files.map((f) => (f.key === key && !f.documents.includes(document) ? { ...f, documents: [...f.documents, document] } : f));
@@ -79,7 +84,7 @@ export interface FileWork {
   uploads: { file: FormFile; documentIds: string[] }[];
   /** A saved file that now serves another document. */
   links: { saved: SavedFile; documentIds: string[] }[];
-  /** A saved file that a row does not use any more. A replaced file needs no entry: the server unlinks it. */
+  /** A saved file that a row does not use any more. A row with a new version of it needs no entry: the server unlinks the old one there. */
   unlinks: { documentId: string; fileId: string }[];
 }
 
@@ -89,7 +94,6 @@ const same = (a: readonly string[], b: readonly string[]): boolean => a.length =
 export function fileWork(files: readonly FormFile[], before: readonly FormFile[], documents: readonly Pick<RequestDocument, 'id' | 'required_document_id'>[]): FileWork {
   const idOf = new Map(documents.map((d) => [documentKey(d), d.id]));
   const idsOf = (keys: readonly string[]) => keys.flatMap((k) => idOf.get(k) ?? []);
-  const replaced = new Set(files.flatMap((f) => f.replaces ?? []));
   const work: FileWork = { uploads: [], links: [], unlinks: [] };
   for (const file of files) {
     const had = before.find((b) => b.key === file.key)?.documents ?? [];
@@ -97,7 +101,6 @@ export function fileWork(files: readonly FormFile[], before: readonly FormFile[]
       if (file.uploadedId && same(had, file.documents)) continue;
       const documentIds = idsOf(file.documents);
       if (documentIds.length > 0 || file.documents.includes(OTHER_FILES)) work.uploads.push({ file: file.uploadedId ? { ...file, replaces: file.uploadedId } : file, documentIds });
-      if (file.uploadedId) replaced.add(file.uploadedId);
       continue;
     }
     const documentIds = idsOf(file.documents.filter((d) => !had.includes(d)));
@@ -105,8 +108,8 @@ export function fileWork(files: readonly FormFile[], before: readonly FormFile[]
   }
   for (const old of before) {
     const fileId = old.saved?.id ?? old.uploadedId;
-    if (!fileId || replaced.has(fileId)) continue;
-    const now = files.find((f) => f.key === old.key)?.documents ?? [];
+    if (!fileId) continue;
+    const now = files.filter((f) => f.key === old.key || f.replaces === fileId).flatMap((f) => f.documents);
     for (const documentId of idsOf(old.documents.filter((d) => !now.includes(d)))) work.unlinks.push({ documentId, fileId });
   }
   return work;

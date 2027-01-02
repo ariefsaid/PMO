@@ -1,5 +1,7 @@
 import React, { useState } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
+import { useAuth } from '@/src/auth/useAuth';
 import { usePermission } from '@/src/auth/usePermission';
 import { AdminOnlyNotice } from '@/src/components/admin/AdminReadOnlyScope';
 import { SettingsChangedMark } from '@/src/components/admin/SettingsChangedMark';
@@ -21,6 +23,7 @@ import { useOrgCurrency } from '@/src/hooks/useOrgCurrency';
 import { usePaymentRequestMutations, usePaymentRequestSettings } from '@/src/hooks/useProcurementRecords';
 import { formatCurrency } from '@/src/lib/format';
 import type { PaymentRequestDocKind, PaymentRequestSettings } from '@/src/lib/paymentRequests/contract';
+import { orgSwitchKey } from '@/src/lib/routeQueries/useOrgSwitch';
 import { parseRefusal, useRefusalText } from '@/src/lib/refusals';
 import { RequiredDocumentDialog } from './RequiredDocumentDialog';
 import { numberText, settingsOnScreen, WIDTH_RANGE, type SettingsDraft } from './requestSettings';
@@ -36,6 +39,8 @@ export const RequestSettingsSection: React.FC = () => {
   const mayChange = usePermission()('manage', 'paymentRequest');
   const read = usePaymentRequestSettings();
   const currency = useOrgCurrency();
+  const queries = useQueryClient();
+  const orgId = useAuth().currentUser?.org_id;
   const { saveSettings, archiveRequiredDocument } = usePaymentRequestMutations();
   const [draft, setDraft] = useState<SettingsDraft>({});
   const [refused, setRefused] = useState<{ code: string | null; text: string } | null>(null);
@@ -54,6 +59,8 @@ export const RequestSettingsSection: React.FC = () => {
       if (!shown) return;
       try {
         await saveSettings.mutateAsync(shown.changes);
+        // The menu and the purchase page keep their own read of the switch.
+        if (shown.changes.enabled !== undefined) void queries.invalidateQueries({ queryKey: orgSwitchKey(orgId, 'paymentRequests') });
         // The card keeps what was typed until the stored values are read again, so no old value shows in between.
         await read.refetch();
         setDraft({});

@@ -380,7 +380,7 @@ export const RequestFormEditor: React.FC<RequestFormEditorProps> = ({ context, p
         <RecordSection flush title={t('documents.title', 'Required documents')} badge={!phone && documentCount} actions={phone && documentCount}>
           {rows.length === 0 && <p className="px-[var(--space-content-inset)] pb-3 text-sm text-muted-foreground">{values.docKind === '' ? t('documents.chooseKind', 'Choose the type to see the documents that it needs.') : t('documents.noneRequired', 'No document is required for this request.')}</p>}
           <DocumentRows rows={rows} others={others} canEdit busy={busy !== null || locked} onView={setViewed} onRetry={() => act('draft')}
-            onAdd={(documentId, chosen) => change(addFiles(files, documentId, chosen, newKey))} onReplace={(_, key, file) => change(replaceFile(files, key, file, newKey))}
+            onAdd={(documentId, chosen) => change(addFiles(files, documentId, chosen, newKey))} onReplace={(documentId, key, file) => change(replaceFile(files, documentId, key, file, newKey))}
             onUseFor={(documentId, key) => change(linkFile(files, key, documentId))} onRemove={(documentId, key) => change(removeFile(files, key, documentId))} />
         </RecordSection>
         {shown && <FileViewer file={shown} onClose={() => setViewed(null)} />}

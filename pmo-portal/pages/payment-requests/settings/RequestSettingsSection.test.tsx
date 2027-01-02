@@ -4,6 +4,7 @@ import userEvent from '@testing-library/user-event';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter } from 'react-router';
 import { ToastProvider } from '@/src/components/blocks/Toast';
+import { orgSwitchKey } from '@/src/lib/routeQueries/useOrgSwitch';
 import type { PaymentRequestSettings } from '@/src/lib/paymentRequests/contract';
 
 const session = vi.hoisted(() => ({ admin: true, entry: null as null | { dirty: boolean; invalid?: boolean; save: () => Promise<void> } }));
@@ -20,7 +21,7 @@ const settings = (over: Partial<PaymentRequestSettings> = {}): PaymentRequestSet
   enabled: false, ready: true, erp_owned: false, erp_ready: true, number_prefix: 'PR-', number_width: 4, next_number: 148, number_used: 147, skip_project_approval: false, documents_check_on: true, tax_check_on: true, fast_track_enabled: false,
   required_documents: [{ id: 'd1', kind: 'goods', name: 'Tax invoice', min_amount: 5000, note: '', tax_document: true, sort: 1 }], ...over,
 } as PaymentRequestSettings);
-const show = () => render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><MemoryRouter><ToastProvider><RequestSettingsSection /></ToastProvider></MemoryRouter></QueryClientProvider>);
+const show = (qc = new QueryClient({ defaultOptions: { queries: { retry: false } } })) => render(<QueryClientProvider client={qc}><MemoryRouter><ToastProvider><RequestSettingsSection /></ToastProvider></MemoryRouter></QueryClientProvider>);
 const refusal = (code: string) => Object.assign(new Error(`${code}: refused`), { code: 'P0001', details: '{}' });
 
 beforeEach(() => { vi.resetAllMocks(); session.admin = true; session.entry = null; api.readSettings.mockResolvedValue(settings()); });
@@ -34,6 +35,17 @@ describe('the payment request settings', () => {
     await session.entry!.save();
     expect(api.saveSettings.mock.calls[0][0]).toEqual({ enabled: true });
     expect(screen.getByText('Tax document')).toBeInTheDocument();
+  });
+
+  it('a saved switch makes the menu read it again', async () => {
+    api.saveSettings.mockResolvedValue({});
+    const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    qc.setQueryData(orgSwitchKey('o', 'paymentRequests'), false);
+    show(qc);
+    fireEvent.click(await screen.findByRole('switch', { name: 'Payment requests' }));
+    await waitFor(() => expect(session.entry?.dirty).toBe(true));
+    await session.entry!.save();
+    expect(qc.getQueryState(orgSwitchKey('o', 'paymentRequests'))?.isInvalidated).toBe(true);
   });
 
   it('a first number in use names the lowest allowed number and cannot be saved', async () => {

@@ -34,8 +34,18 @@ describe('the files of the request form', () => {
   it('REQ-07 removes a file from one document, and REQ-17 a replaced file names the version before it', () => {
     const before = filesOfRequest({ documents, files: [saved('f1')], events: [] });
     expect(fileWork(removeFile(before, 'f1', 'd1'), before, documents).unlinks).toEqual([{ documentId: 'row1', fileId: 'f1' }]);
-    const work = fileWork(replaceFile(before, 'f1', file('b.pdf'), key), before, documents);
+    const work = fileWork(replaceFile(before, 'd1', 'f1', file('b.pdf'), key), before, documents);
     expect(work).toMatchObject({ uploads: [{ file: { replaces: 'f1' }, documentIds: ['row1'] }], unlinks: [] });
+  });
+
+  it('REQ-07 a new version in one document leaves the file of the other document', () => {
+    const shared = [doc('row1', 'd1', ['f1']), doc('row2', 'd2', ['f1'])];
+    const before = filesOfRequest({ documents: shared, files: [saved('f1')], events: [] });
+    const files = replaceFile(before, 'd2', 'f1', file('b.pdf'), key);
+    expect(files.map((f) => [f.name, f.documents])).toEqual([['f1.pdf', ['d1']], ['b.pdf', ['d2']]]);
+    expect(fileWork(files, before, shared)).toMatchObject({ uploads: [{ file: { replaces: 'f1' }, documentIds: ['row2'] }], links: [], unlinks: [] });
+    // The file is then taken from the first document as well, in the same save.
+    expect(fileWork(removeFile(files, 'f1', 'd1'), before, shared).unlinks).toEqual([{ documentId: 'row1', fileId: 'f1' }]);
   });
 
   it('REQ-07 a file that serves no required document goes along, and a file that was taken away stays away', () => {

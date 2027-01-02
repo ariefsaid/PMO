@@ -177,7 +177,7 @@ export const PaymentRequestList: React.FC = () => {
     >
       {list.isPending ? <ListState variant="loading" shape="table" columns={6} rows={6} />
         : !pages ? <ListState variant="error" title={t('list.loadFailed', 'The requests could not be loaded')} sub={t('list.loadFailedText', 'Your filters are kept.')} onRetry={() => void list.refetch()} />
-          : empty ? <ListState variant="empty" title={t('list.empty', 'No payment requests yet')} action={canCreate ? { label: ask, onClick: () => navigate('/payment-requests/new'), create: true } : undefined} />
+          : empty ? <ListState variant="empty" title={t('list.empty', 'No payment requests yet')} action={canCreate ? { label: ask, onClick: () => navigate('/payment-requests/new'), create: true } : undefined} actionVariant="outline" icon="invoices" />
             : (
               <DataTable<PaymentRequestListRow>
                 tableId="payment-requests-table" rows={shown} columns={columns} hiddenColumns={columnVisibility.hiddenColumns} rowKey={(r) => r.id} sortable={false}
