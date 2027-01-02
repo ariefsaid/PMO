@@ -159,7 +159,7 @@
     "cardSub": "Load earlier requests into PMO as records, so the old system can be closed. Only an Admin.",
     "button": "Import history",
     "buttonHelp": "A finished request becomes a read-only record with no cost, invoice or payment. An open request becomes a draft. The next automatic number does not change.",
-    "fileKind": ".xlsx file with a header row",
+    "fileKind": ".xlsx or .csv file with a header row",
     "menu": "Import history"
   },
   "tryAgain": "Try again",

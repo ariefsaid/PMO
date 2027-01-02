@@ -139,7 +139,7 @@ export const HistoryImport: React.FC = () => {
       >
         <div className="flex flex-wrap items-center gap-3">
           <Button variant="primary" className="touch-target" onClick={() => setStep('hosts')}><Icon name="upload" />{t('paymentRequestsImport:history.button', 'Import history')}</Button>
-          <span className="text-control text-muted-foreground">{t('paymentRequestsImport:history.fileKind', '.xlsx file with a header row')}</span>
+          <span className="text-control text-muted-foreground">{t('paymentRequestsImport:history.fileKind', '.xlsx or .csv file with a header row')}</span>
         </div>
       </SettingRow>
       {finished && <LastImport key={finished.session.batchId} finished={finished} />}

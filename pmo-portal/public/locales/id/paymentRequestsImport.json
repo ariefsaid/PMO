@@ -159,7 +159,7 @@
     "cardSub": "Muat permintaan lama ke PMO sebagai catatan, supaya sistem lama dapat ditutup. Hanya Admin.",
     "button": "Impor riwayat",
     "buttonHelp": "Permintaan yang sudah selesai menjadi catatan hanya baca tanpa biaya, invoice atau pembayaran. Permintaan yang masih terbuka menjadi draf. Nomor otomatis berikutnya tidak berubah.",
-    "fileKind": "File .xlsx dengan baris judul",
+    "fileKind": "File .xlsx atau .csv dengan baris judul",
     "menu": "Riwayat impor"
   },
   "tryAgain": "Coba lagi",
