@@ -1,4 +1,4 @@
--- Rollback of 3308: the shared functions below daily profit as their last migration before it left them (3202, 1041, 2132, 2046, 3185, 3270). No row changed.
+-- Rollback of 3308: the shared functions below daily profit as their last migration before it left them (3202, 1041, 2132, 2046, 3185, 3270, 3144). No row changed.
 -- dsr_revenue_projects and dp_readable_projects stay: 3295 made them and its reads use them.
 create or replace function public.labour_own_rate_persons(p_org uuid)
 returns table(person uuid, rank integer, rate_id uuid, effective_from date, effective_to date)
@@ -231,3 +231,19 @@ create or replace function public.dp_split_amount(p_amount numeric, p_weights nu
   parts as (select w.i, round(p_amount * w.w / t.total, 2) as part, w.i = t.largest as takes_rest from w cross join t where t.total > 0)
   select array_agg(p.part + case when p.takes_rest then p_amount - (select sum(q.part) from parts q) else 0 end order by p.i) from parts p  -- mut:dp_split_rest
 $$;
+create or replace function public.management_pack_earned_billed() returns jsonb
+language plpgsql stable security invoker set search_path = public, pg_temp as $$
+declare
+  v_earned jsonb;
+  v_ids uuid[];
+begin
+  select coalesce(jsonb_agg(to_jsonb(e) order by e.project_id, e.currency), '[]'::jsonb),
+         coalesce(array_agg(distinct e.project_id), '{}'::uuid[])
+    into v_earned, v_ids
+    from public.management_pack_earned() e;
+  return jsonb_build_object(
+    'earned', v_earned,
+    'projects', (select coalesce(jsonb_object_agg(p.id::text, p.name), '{}'::jsonb)
+                   from public.projects p where p.id = any (v_ids)),
+    'sources', public.get_projects_plan_actual_sources(v_ids));
+end $$;
