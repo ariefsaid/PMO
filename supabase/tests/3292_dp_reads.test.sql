@@ -12,10 +12,12 @@
 --   mut:dpr_list_right ...... 'REQ-41 a Project Manager lists the projects'           mut:dpr_left_rate / dpr_left_reason ... 'the HR Officer finds who has no home project ...'
 --   mut:dpr_left_right ...... 'INV-4 a Project Manager gets the counts of the left-out list only'
 --   mut:dpr_day_unused / dpr_group_unused / dpr_sum_unused / dpr_unused_machine ... 'INV-4 without the pay right no unused amount'
+--   mut:dpr_estimate_side ... 'an estimate of a variable group is no estimate ...'    mut:dpr_file_pay ........ 'INV-4 without the pay right no unused amount'
+--   mut:dpr_fuel_lines ...... 'REQ-26 a person who records the bill learns ...'
 --   mut:dpr_records_pay / dpr_expense_text / dpr_changes_mask ..................... 'INV-4 without the pay right the answers hold no ...'
 begin;
 create extension if not exists pgtap;
-select plan(72);
+select plan(87);
 
 create function pg_temp.i(s text) returns uuid language sql immutable as $$ select ('32920000-0000-0000-0000-00000000' || s)::uuid $$;
 
@@ -75,10 +77,10 @@ create or replace function public.dp_unsettled_advances(p_org uuid, p_project uu
   language sql stable security definer set search_path = public, pg_temp as $$ select * from (values ('IDR', 2, 1500000.00), ('USD', 1, 40.00)) v where p_project = '32920000-0000-0000-0000-000000001001' $$;
 create or replace function public.dp_waiting_bills(p_org uuid, p_projects uuid[], p_from date, p_to date) returns table (project_id uuid, rental_bills_waiting integer, bills_without_day integer)
   language sql stable security definer set search_path = public, pg_temp as $$ select p_projects[1], 3, 4 $$;
--- a change log that forgets the pay right: the day read removes the amounts itself
-create or replace function public.daily_profit_changes(p jsonb) returns jsonb language plpgsql stable security definer set search_path = public, pg_temp as $$ begin
-  return jsonb_build_array(jsonb_build_object('projectId', p -> 'project_id', 'date', p -> 'from', 'settledAt', '2026-09-20T00:00:00Z', 'oldProfit', 987654.32, 'newProfit', 123456.78,
-    'amountsShown', true, 'causes', jsonb_build_array('record'), 'groups', jsonb_build_array(jsonb_build_object('key', 'people_monthly', 'old', 876543.21, 'new', 765432.1)))); end $$;
+insert into daily_profit_changes (id, org_id, project_id, work_date, settled_at, old_profit, new_profit, causes, groups) values
+  (pg_temp.i('f001'), pg_temp.i('000a'), pg_temp.i('1001'), '2026-09-14', '2026-09-20', 987654.32, 123456.78, '{record}', '[{"key": "people_monthly", "old": 876543.21, "new": 765432.1}]'),
+  (pg_temp.i('f002'), pg_temp.i('000a'), pg_temp.i('1001'), '2026-09-14', '2026-09-20', 555, 987654.32, '{bill}', '[]'),                -- the same run, so only the id tells them apart
+  (pg_temp.i('f003'), pg_temp.i('000a'), pg_temp.i('1001'), '2026-09-15', '2026-09-20', 1, 2, '{bill}', '[]'), (pg_temp.i('f004'), pg_temp.i('000a'), pg_temp.i('1002'), '2026-09-14', '2026-09-20', 1, 2, '{bill}', '[]');
 insert into fx_segments values (pg_temp.i('2001'), '2026-01-01', '2100-12-31', 'monthly', 10000000, 8, 173, 1.5, 'own'), (pg_temp.i('2002'), '2026-01-01', '2100-12-31', 'monthly', 10000000, 8, 173, 1.5, 'own'),
   (pg_temp.i('2003'), '2026-01-01', '2100-12-31', 'hourly', 50000, 8, 173, 1.5, 'own');
 
@@ -188,14 +190,14 @@ select is(pg_temp.fig('1002', '2026-10-19', 'state') || ' ' || coalesce(pg_temp.
 select ok(pg_temp.fig('1003', '2026-10-01', 'profit') is null and pg_temp.fig('1003', '2026-10-01', 'cost_incomplete') = 'true', 'REQ-40 a project in another currency shows no profit');
 
 -- ── the page ────────────────────────────────────────────────────────────────────────────────────────
-select is((select string_agg(k, ', ' order by k collate "C") from oct, jsonb_object_keys(j) k), 'advances, currency, days, groups, leftOut, notInDailyProfit, notices, payAccess, projectCurrencyMismatch, summary', 'the page has every key of the contract');
+select is((select string_agg(k, ', ' order by k collate "C") from oct, jsonb_object_keys(j) k), 'advances, currency, days, groups, leftOut, notInDailyProfit, notices, payAccess, projectCurrencyMismatch, projectName, projectStart, summary', 'the page has every key of the contract');
 select is((select string_agg(k, ', ' order by k collate "C") from oct, jsonb_object_keys(j -> 'days' -> 0) k),
-  'byGroup, costIncomplete, counted, date, estimate, expectedProfit, failed, fixed, foreign, margin, profit, revenueMissingCount, revenueValidated, revenueWaiting, state, unused, variable, working', 'a day has every key of the contract');
+  'byGroup, cost, costIncomplete, counted, date, estimate, estimateFixed, estimateVariable, expectedProfit, failed, fixed, foreign, margin, pendingCost, profit, revenueMissingCount, revenueValidated, revenueWaiting, state, unused, variable, working', 'a day has every key of the contract');
 select is((select string_agg(distinct (select string_agg(k, ', ' order by k collate "C") from jsonb_object_keys(g.value) k), ' | ') from oct, jsonb_array_elements(j -> 'days') d, jsonb_each(d -> 'byGroup') g),
   'amount, estimate, failed, foreign, foreignCount, missingCount, peopleCount, unused, unusedMachines, unusedPeople', 'every cost group has every key of the contract');
 select is((select jsonb_array_length(j -> 'days') || ' ' || (j -> 'days' -> 0 ->> 'date') || ' ' || (j -> 'days' -> 30 ->> 'date') || ' ' || (select min((select count(*) from jsonb_object_keys(d -> 'byGroup'))) from jsonb_array_elements(j -> 'days') d) from oct),
   '31 2026-10-01 2026-10-31 8', 'REQ-31 every day of the period comes back in date order, with the eight groups');
-select is((select (j -> 'summary') - 'trend' - 'unused' from oct), '{"revenue": 7800.00, "fixed": 240, "variable": 2375, "profit": 5185.00, "margin": 0.6647, "estimate": 150, "countedDays": 10, "averageProfit": 93.00,
+select is((select (j -> 'summary') - 'trend' - 'unused' from oct), '{"revenue": 7800.00, "fixed": 240, "variable": 2375, "profit": 5185.00, "margin": 0.6647, "estimateFixed": 0, "estimateVariable": 150, "countedDays": 10, "averageProfit": 93.00,
   "best": {"date": "2026-10-01", "profit": 700.00}, "worst": {"date": "2026-10-02", "profit": -200.00}, "lossDays": 4, "noReportDays": 5, "noReportCost": 80, "notCompleteDays": 5, "costIncompleteDays": 3, "failedDays": 0}'::jsonb,
   'REQ-32 average, best, worst and loss days use complete days with every cost known, and the totals use every day');
 select is(pg_temp.oct('01', 'margin') || ' ' || coalesce(pg_temp.oct('09', 'margin'), 'none'), '0.7000 none', 'REQ-30 the margin stays empty without revenue');
@@ -211,7 +213,27 @@ select is((select (j -> 'advances') || (j -> 'notices') || (j -> 'leftOut') || j
 select is((select coalesce(j -> 'summary' ->> 'profit', 'none') || ' ' || (j ->> 'projectCurrencyMismatch') || ' ' || jsonb_array_length(j -> 'days') from (select pg_temp.page('00a1', '1003', '2026-10-01', '2026-10-31') j) x), 'none true 31', 'REQ-40 a project in another currency has no period total');
 insert into daily_cost_groups (org_id, group_key, name, mark) values (pg_temp.i('000a'), 'materials', 'Goods', 'fixed');
 select is((select (j -> 'summary' ->> 'fixed') || ' ' || (j -> 'summary' ->> 'variable') || ' ' || (j -> 'summary' ->> 'profit') from (select pg_temp.page('00a1', '1001', '2026-10-01', '2026-10-31') j) x), '1360 1255 5185.00', 'INV-1, REQ-38 a mark moves a cost to the other column and changes no profit');
+select is((select (j -> 'summary' ->> 'estimateFixed') || ' ' || (j -> 'summary' ->> 'estimateVariable') || ' ' || (j -> 'days' -> 0 ->> 'estimateFixed') || ' ' || (j -> 'days' -> 0 ->> 'estimateVariable') from (select pg_temp.page('00a1', '1001', '2026-10-01', '2026-10-31') j) x), '150 0 150 0', 'REQ-38 the estimate stands on the side of its cost group');
 delete from daily_cost_groups where org_id = pg_temp.i('000a');
+select is(pg_temp.oct('01', 'estimateFixed') || ' ' || pg_temp.oct('01', 'estimateVariable') || ' ' || pg_temp.oct('01', 'estimate'), '0 150 150', 'an estimate of a variable group is no estimate of the fixed cost');
+
+-- ── the sums of a day ───────────────────────────────────────────────────────────────────────────────
+select is(pg_temp.oct('05', 'cost') || ' ' || pg_temp.oct('05', 'pendingCost') || ' ' || (pg_temp.oct('05', 'revenueWaiting')::numeric - pg_temp.oct('05', 'cost')::numeric - pg_temp.oct('05', 'pendingCost')::numeric - pg_temp.oct('05', 'expectedProfit')::numeric),
+  '100 30 0.00', 'REQ-34 the day states its cost and the cost that waits, without a validated report');
+select is((select string_agg(x ->> 'date', ', ') from oct, jsonb_array_elements(j -> 'days') x where (x ->> 'cost')::numeric is distinct from (x ->> 'fixed')::numeric + (x ->> 'variable')::numeric
+    or (x -> 'pendingCost' = 'null'::jsonb) <> (x -> 'expectedProfit' = 'null'::jsonb)), null, 'REQ-34 the cost that waits comes back with an expected profit only');
+select is((select (j ->> 'projectName') || ' ' || coalesce(j ->> 'projectStart', 'no start') from oct), 'Warehouse South no start', 'the page names its project');
+update projects set start_date = '2026-12-01', short_name = ' South ' where id = pg_temp.i('1001');
+select is((select (j ->> 'projectName') || ' ' || (j ->> 'projectStart') from (select pg_temp.page('00a1', '1001', '2026-10-01', '2026-10-01') j) x), 'South 2026-12-01', 'the page names the project by its short name, with its start date');
+update projects set start_date = null, short_name = null where id = pg_temp.i('1001');
+savepoint loss;
+set local session_replication_role = replica;
+select pg_temp.report('916', '001', '2026-09-16', 'validated', 1, 10);
+set local session_replication_role = origin;
+select pg_temp.cost('1001', '2026-09-16', 'materials', 50, missing => 1);
+select is((select concat_ws(' ', d ->> 'state', d ->> 'profit', d ->> 'costIncomplete', d ->> 'counted', s ->> 'lossDays', coalesce(s ->> 'worst', 'no worst'), s ->> 'costIncompleteDays')
+             from (select j -> 'days' -> 0 as d, j -> 'summary' as s from (select pg_temp.page('00a1', '1001', '2026-09-16', '2026-09-16') j) x) y), 'complete -40.00 true false 0 no worst 1', 'REQ-40 a day with a cost that is not complete and a profit below zero is no loss day');
+rollback to savepoint loss;
 
 -- ── a part that cannot be read ──────────────────────────────────────────────────────────────────────
 savepoint broken;
@@ -223,21 +245,28 @@ select is((select string_agg(c.failed || ' ' || coalesce(c.work_date::text, 'ran
 create temp table bad as select pg_temp.page('00a1', '1001', '2026-10-01', '2026-10-31') as j;
 select is((select (d ->> 'failed') || ' ' || coalesce(d ->> 'profit', '-') || ' ' || coalesce(d ->> 'variable', '-') || ' ' || (d ->> 'fixed') || ' ' || (d ->> 'counted') || ' ' || (d -> 'byGroup' -> 'fuel' ->> 'failed') || ' ' || coalesce(d -> 'byGroup' -> 'fuel' ->> 'amount', '-') || ' ' || (d -> 'byGroup' -> 'materials' ->> 'amount')
              from bad, jsonb_array_elements(j -> 'days') d where d ->> 'date' = '2026-10-01'), 'true - - 100 false true - 200', 'REQ-43 the day shows the failed group, keeps the groups that were read and shows no profit');
-select is((select (j -> 'summary') - array['trend', 'estimate', 'noReportDays', 'noReportCost', 'notCompleteDays', 'costIncompleteDays'] from bad),
+select is((select (j -> 'summary') - array['trend', 'estimateFixed', 'estimateVariable', 'noReportDays', 'noReportCost', 'notCompleteDays', 'costIncompleteDays'] from bad),
   '{"revenue": null, "fixed": null, "variable": null, "profit": null, "margin": null, "unused": null, "countedDays": 0, "averageProfit": null, "best": null, "worst": null, "lossDays": 0, "failedDays": 31}'::jsonb, 'REQ-43 no period total while a day could not be read');
-select is((select (j -> 'total') || jsonb_build_object('rows', jsonb_array_length(j -> 'rows')) from (select pg_temp.list('00a1', '2026-10-01', '2026-10-31') j) x), '{"profit": null, "revenue": null, "rows": 3}'::jsonb, 'REQ-43 the list shows no total while a project could not be read');
+select is((select (j -> 'total') || jsonb_build_object('rows', jsonb_array_length(j -> 'rows')) from (select pg_temp.list('00a1', '2026-10-01', '2026-10-31') j) x), '{"profit": null, "revenue": null, "margin": null, "lossDays": 0, "notCompleteDays": 9, "rows": 3}'::jsonb, 'REQ-43 the list shows no total while a project could not be read');
 select ok((select j::text from bad) !~ 'secret text' and pg_temp.day('00a1', '1001', '2026-10-01')::text !~ 'secret text', 'REQ-43 the text of the error never leaves the database');
 rollback to savepoint broken;
 
 -- ── the projects side by side ───────────────────────────────────────────────────────────────────────
 select is((select string_agg((r ->> 'projectName') || ' ' || coalesce(r ->> 'profit', '-') || ' ' || (r ->> 'lossDays') || ' ' || (r ->> 'trend') || ' ' || (r ->> 'notCompleteDays'), ', ' order by o) from jsonb_array_elements(pg_temp.list('00a1', '2026-10-01', '2026-10-31') -> 'rows') with ordinality x(r, o)),
   'Warehouse South 5185.00 4 negative 5, Dollar Jetty - 0 not_enough 0, Harbour Road 500.00 0 not_enough 4', 'REQ-41 the projects with a negative trend come first, and a project that is only a tender is not listed');
-select is(pg_temp.list('00a1', '2026-10-01', '2026-10-31') -> 'total', '{"profit": 5685.00, "revenue": 8300.00}'::jsonb, 'REQ-41 the total adds the listed projects in the currency of the organisation');
+select is(pg_temp.list('00a1', '2026-10-01', '2026-10-31') -> 'total', '{"profit": 5685.00, "revenue": 8300.00, "margin": 0.6849, "lossDays": 4, "notCompleteDays": 9}'::jsonb, 'REQ-41 the total adds the listed projects in the currency of the organisation');
 select is((select (j ->> 'managedOnly') || ' ' || (select string_agg(r ->> 'projectName', ', ') from jsonb_array_elements(j -> 'rows') r) from (select pg_temp.list('00a4', '2026-10-01', '2026-10-31') j) x), 'true Warehouse South', 'REQ-41 a Project Manager lists the projects they manage');
 select is((select string_agg(w.label || ' ' || (x.j ->> 'managedOnly') || jsonb_array_length(x.j -> 'rows'), ', ' order by w.k) from who w cross join lateral (select pg_temp.list(w.k, '2026-10-01', '2026-10-31') j) x where w.k in ('00a2', '00a6', '00a7', '00a8', '00c1')),
   'Finance false3, PCM false3, OM false3, HR Officer false0, Other Admin false1', 'REQ-28 each role lists the projects it reads');
 select is((select string_agg(r ->> 'projectName', ', ') from jsonb_array_elements(pg_temp.val('00a5', format($q$select public.daily_profit_projects('{"from":"2026-10-01","to":"2026-10-31","project_ids":["%s","%s","%s","no id"]}')$q$, pg_temp.i('1001'), pg_temp.i('1002'), pg_temp.i('1009')))::jsonb -> 'rows') r),
   'Harbour Road', 'INV-2, REQ-28 a named project without the right is left out');
+
+create function pg_temp.file(u text, f text, t text) returns jsonb language sql as $$ select pg_temp.val(u, format($q$select public.daily_profit_projects('{"from":"%s","to":"%s","days":true}')$q$, f, t))::jsonb $$;
+create temp table file as select w.k, pg_temp.file(w.k, '2026-10-01', '2026-10-31') as j from who w where w.k in ('00a1', '00a4');
+select is((select string_agg((r ->> 'projectName') || ' ' || (r -> 'days' = pg_temp.page('00a1', right(r ->> 'projectId', 4), '2026-10-01', '2026-10-31') -> 'days'), ', ' order by o) from file, jsonb_array_elements(j -> 'rows') with ordinality x(r, o) where k = '00a1'),
+  'Warehouse South true, Dollar Jetty true, Harbour Road true', 'REQ-42 the file reads the days of every listed project in one answer, each equal to its page');
+select is((select (j - 'payAccess') #- '{rows,0,days}' #- '{rows,1,days}' #- '{rows,2,days}' from file where k = '00a1'), pg_temp.list('00a1', '2026-10-01', '2026-10-31'), 'REQ-42 the days are added to the list and change nothing in it');
+select is((select string_agg((j ->> 'payAccess') || ' ' || jsonb_array_length(j -> 'groups') || ' ' || jsonb_array_length(j -> 'rows'), ', ' order by k) from file), 'full 8 3, total 8 1', 'REQ-42 the file names the cost groups and holds the projects of its reader');
 
 -- ── one day with its records: 14 September, 22 working days in the month ────────────────────────────
 -- Zulfa has no record (10,000,000 / 22 = 454,545.45 unused). Bagus works 6 h here and 2 h on Harbour Road (340,909.09 here). Citra books 8 h at 50,000.
@@ -290,11 +319,14 @@ select is((select string_agg((r ->> 'label') || ' ' || coalesce(r ->> 'amount', 
 update fx_segments set basis = 'monthly', amount = 10000000 where worker_id = pg_temp.i('2001');
 update fx_cost set amount = 400000 where group_key = 'people_day_hour' and work_date = '2026-09-14';
 delete from fx_cost where work_date = '2026-09-15'; delete from fx_hours where work_date = '2026-09-15';
+select is((select string_agg((c ->> 'id') || ' ' || (c ->> 'causes'), ', ' order by o) from sep, jsonb_array_elements(j -> 'changes') with ordinality x(c, o)), pg_temp.i('f001') || ' ["record"], ' || pg_temp.i('f002') || ' ["bill"]', 'REQ-27 the day gives its own changes, and each one has its id');
+select is((select string_agg(right(r ->> 'id', 3) || ' ' || (r ->> 'status'), ', ' order by o) from jsonb_array_elements(pg_temp.day('00a1', '1001', '2026-10-06') -> 'reports') with ordinality x(r, o)), '106 validated, 206 waiting_check', 'REQ-37 the day names its reports with their state');
+select is((select string_agg(right(r ->> 'id', 3), ', ') from jsonb_array_elements(pg_temp.day('00a1', '1002', '2026-10-15') -> 'reports') r), '415', 'REQ-37 a replaced report is no report of the day');
 
 -- ── the pay rule ────────────────────────────────────────────────────────────────────────────────────
 -- Every answer that a reader gets, as one text
 create temp table answers as
-  select w.k, w.label, concat_ws(E'\n', pg_temp.page(w.k, '1001', '2026-09-01', '2026-09-30'), pg_temp.page(w.k, '1001', '2026-10-01', '2026-10-31'), pg_temp.list(w.k, '2026-09-01', '2026-09-30'), pg_temp.day(w.k, '1001', '2026-09-14'),
+  select w.k, w.label, concat_ws(E'\n', pg_temp.page(w.k, '1001', '2026-09-01', '2026-09-30'), pg_temp.page(w.k, '1001', '2026-10-01', '2026-10-31'), pg_temp.file(w.k, '2026-09-01', '2026-09-30'), pg_temp.day(w.k, '1001', '2026-09-14'),
            pg_temp.day(w.k, '1001', '2026-10-12'), pg_temp.day(w.k, '1001', '2026-10-13'), pg_temp.left_out(w.k)) as t from who w where w.k in ('00a1', '00a2', '00a3', '00a4', '00a6', '00a7');
 create temp table secrets (what text, s text);
 insert into secrets select 'name of ' || name, name from people where org_id = pg_temp.i('000a') union all select 'id of ' || name, id::text from people where org_id = pg_temp.i('000a') union all select 'code of ' || name, code from people where org_id = pg_temp.i('000a')
@@ -305,14 +337,14 @@ select is((select string_agg(a.label || ': ' || s.what, ', ') from answers a, se
 select is((select string_agg(distinct s.what, ', ') from answers a, secrets s where a.k in ('00a1', '00a2', '00a3') and s.what not in ('login of Citra', 'login name', 'hours of a people group') and position(s.s in a.t) = 0), null,
   'INV-4 the same search finds each of them in the answers of Admin, Finance and Executive, so the search works');
 select is((select count(*) from answers where k in ('00a4', '00a6', '00a7') and length(t) > 20000), 3::bigint, 'INV-4 the searched answers are full answers');
-create temp table masked as select w.k, pg_temp.day(w.k, '1001', '2026-09-14') as d, pg_temp.page(w.k, '1001', '2026-09-01', '2026-09-30') as p from who w where w.k in ('00a4', '00a6', '00a7');
-select is((select count(*) from masked m, jsonb_path_query(jsonb_build_array(m.d, m.p), '$.**.unused') u where jsonb_typeof(u) = 'number')
+create temp table masked as select w.k, pg_temp.day(w.k, '1001', '2026-09-14') as d, pg_temp.page(w.k, '1001', '2026-09-01', '2026-09-30') as p, pg_temp.file(w.k, '2026-09-01', '2026-09-30') as f from who w where w.k in ('00a4', '00a6', '00a7');
+select is((select count(*) from masked m, jsonb_path_query(jsonb_build_array(m.d, m.p, m.f), '$.**.unused') u where jsonb_typeof(u) = 'number')
         + (select count(*) from masked m, jsonb_array_elements(m.d -> 'records') r where (r ->> 'unused')::boolean and r ->> 'amount' is not null), 0::bigint, 'INV-4 without the pay right no unused amount of a day, a group, the period or a record');
 select is((select string_agg(distinct (m.d ->> 'payAccess') || ' ' || (select string_agg((r ->> 'groupKey') || ' ' || (r ->> 'kind') || ' ' || coalesce(r ->> 'hours', 'no hours') || ' ' || (r ->> 'amount'), ', ' order by o) from jsonb_array_elements(m.d -> 'records') with ordinality x(r, o) where r ->> 'groupKey' like 'people%'), '|') from masked m),
   'total people_monthly people_total no hours 795454.54, people_day_hour people_total no hours 400000', 'REQ-29 without the pay right a people group is one total without hours');
 select is((select string_agg(distinct (m.d -> 'cells' ->> 'fixed') || ' ' || (m.d -> 'cells' -> 'byGroup' -> 'people_monthly' ->> 'peopleCount') || ' ' || (m.d -> 'cells' -> 'byGroup' -> 'people_monthly' ->> 'unusedPeople') || ' ' || (m.d -> 'cells' -> 'byGroup' -> 'machines_monthly' ->> 'unusedMachines'), '|') from masked m),
   '1795454.54 2 1 1', 'REQ-18 fixed cost stays the same and the counts of people and machines stay');
-select is((select string_agg(distinct (m.d -> 'changes' -> 0) - 'projectId' - 'settledAt' #>> '{}', '|') from masked m), (jsonb_build_object('date', '2026-09-14', 'causes', jsonb_build_array('record'), 'oldProfit', null, 'newProfit', null, 'groups', '[]'::jsonb, 'amountsShown', false))::text, 'REQ-27 without the pay right a change keeps its cause and date only');
+select is((select string_agg(distinct (m.d -> 'changes' -> 0) - 'id' - 'projectId' - 'settledAt' #>> '{}', '|') from masked m), (jsonb_build_object('date', '2026-09-14', 'causes', jsonb_build_array('record'), 'oldProfit', null, 'newProfit', null, 'groups', '[]'::jsonb, 'amountsShown', false))::text, 'REQ-27 without the pay right a change keeps its cause and date only');
 
 -- ── who reads, and bad input ────────────────────────────────────────────────────────────────────────
 select is((select string_agg(w.label, ', ' order by w.k) from who w where pg_temp.val(w.k, format($q$select public.daily_profit_page('{"project_id":"%s","from":"2026-09-01","to":"2026-09-30"}') ->> 'currency'$q$, pg_temp.i('1001'))) = 'IDR'),
@@ -348,6 +380,19 @@ insert into external_org_bindings (org_id, external_tier, site_url, secret_ref, 
 set local session_replication_role = origin;
 select is(pg_temp.page('00a4', '1001', '2026-09-01', '2026-09-30') -> 'notInDailyProfit', '{"amount": 675.00, "asOf": "2026-09-20"}'::jsonb, 'REQ-44 one total of the named accounts with its date, and no account');
 select is(pg_temp.page('00a1', '1002', '2026-09-01', '2026-09-30') -> 'notInDailyProfit', 'null'::jsonb, 'INV-3 a ledger project that two projects share belongs to neither');
+
+-- ── the days of a bill ──────────────────────────────────────────────────────────────────────────────
+set local session_replication_role = replica;
+insert into procurement_items (id, org_id, procurement_id, name, quantity, rate, stock_item_id) values (pg_temp.i('e003'), pg_temp.i('000a'), pg_temp.i('e001'), 'Diesel', 10, 1, pg_temp.i('d001')), (pg_temp.i('e004'), pg_temp.i('000a'), pg_temp.i('e001'), 'Plate', 1, 1, null);
+insert into procurement_invoices (id, org_id, procurement_id, status, amount, currency, tax_treatment, tax_amount) values (pg_temp.i('e005'), pg_temp.i('000a'), pg_temp.i('e001'), 'Received', 10, 'IDR', 'exclusive', 0);
+insert into dp_bill_covers (id, org_id, invoice_id, group_key, cover_from, cover_to) values (pg_temp.i('e006'), pg_temp.i('000a'), pg_temp.i('e005'), 'fuel', '2026-09-01', '2026-09-30');
+set local session_replication_role = origin;
+create function pg_temp.covers(u text) returns text language sql as $$ select pg_temp.val(u, format('select public.get_dp_bill_covers(%L)', pg_temp.i('e005'))) $$;
+select is(pg_temp.covers('00a4')::jsonb, jsonb_build_object('covers', jsonb_build_array(jsonb_build_object('id', pg_temp.i('e006'), 'groupKey', 'fuel', 'assetId', null, 'coverFrom', '2026-09-01', 'coverTo', '2026-09-30')), 'fuelLineIds', '[]'::jsonb),
+  'REQ-26 the days of a bill, and no fuel line while the organisation names no fuel');
+update daily_profit_settings set fuel_item_ids = array[pg_temp.i('d001')] where org_id = pg_temp.i('000a');
+select is((select string_agg(label || ' ' || case when a like '{%' then a::jsonb ->> 'fuelLineIds' else a end, ', ' order by k) from (select w.k, w.label, pg_temp.covers(w.k) a from who w where w.k in ('00a2', '00a4', '00a8', '00c1')) x),
+  'Finance ["' || pg_temp.i('e003') || '"], own PM ["' || pg_temp.i('e003') || '"], HR Officer 42501 DP_ROLE, Other Admin P0002 DP_NOT_FOUND', 'REQ-26 a person who records the bill learns which of its lines are fuel, and nobody else does');
 
 select is((select string_agg(p.proname, ', ') from pg_proc p where p.pronamespace = 'public'::regnamespace and p.provolatile = 'v'
             and p.proname in ('dp_revenue_days', 'dp_day_state', 'dp_day_figures', 'dp_cost_core', 'dp_erp_only_total', 'dp_read_date', 'dp_read_period', 'dp_read_project', 'dp_unused_counts', 'dp_day_json', 'dp_period', 'dp_left_out_seen', 'dp_day_records',

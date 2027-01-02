@@ -1,5 +1,5 @@
 import React, { useMemo, useState, useSyncExternalStore } from 'react';
-import { onlineManager, useQueryClient } from '@tanstack/react-query';
+import { onlineManager } from '@tanstack/react-query';
 import { useLocation, useNavigate, useSearchParams } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import type { TFunction } from 'i18next';
@@ -16,14 +16,11 @@ import { PaginationFooter } from '@/src/components/templates/table/PaginationFoo
 import { useColumnVisibility } from '@/src/components/templates/table/useColumnVisibility';
 import { useAuth } from '@/src/auth/useAuth';
 import { usePermission } from '@/src/auth/usePermission';
-import { dailyProfitKeys, useDailyProfitPage, useDailyProfitProjects } from '@/src/hooks/useDailyProfit';
+import { useDailyProfitPage, useDailyProfitProjects } from '@/src/hooks/useDailyProfit';
 import { useIsDesktop } from '@/src/hooks/useIsDesktop';
-import { useOrgId } from '@/src/hooks/useOrgId';
 import { orgDayNow } from '@/src/hooks/useOrgToday';
-import { useProjectIdentityById } from '@/src/hooks/useProjectIdentities';
-import { COST_GROUP_KEYS, type CostGroupSetting, type DailyProfitPage, type DailyProfitProjects, type ProfitDay, type ProjectLine } from '@/src/lib/dailyProfit/contract';
-import { formatShortMoney } from '@/src/lib/format';
-import { projectDisplayName } from '@/src/lib/projectDisplayName';
+import type { DailyProfitPage, DailyProfitProjects, ProfitDay, ProjectLine } from '@/src/lib/dailyProfit/contract';
+import { formatDay, formatDecisionDateTime, formatShortMoney } from '@/src/lib/format';
 import { parseRefusal } from '@/src/lib/refusals';
 import { dailyProfitRepository } from '@/src/lib/repositories/dailyProfit';
 import { shiftMonth } from '@/src/lib/reports/months';
@@ -47,10 +44,6 @@ const DAY_VIEW_WORD: Record<DayView, string> = {
 const PROJECT_VIEW_WORD: Record<ProjectView, string> = {
   negative: 'summary.trendNegative', positive: 'summary.trendPositive', not_enough: 'summary.trendNotEnough', with_loss: 'list.withLoss', not_complete: 'state.notComplete',
 };
-/** Projects read at the same time for one file. */
-const READS_AT_ONCE = 4;
-/** Every cost group, for a file whose first answer names none. */
-const PLAIN_GROUPS: CostGroupSetting[] = COST_GROUP_KEYS.map((key) => ({ key, name: null, mark: 'variable' }));
 
 interface Finding { count: number; words: string; view: string }
 
@@ -62,23 +55,26 @@ function projectFigures(t: TFunction, page: DailyProfitPage): ListSummaryFigure[
     value: amount === null ? <NotShownText t={t} /> : money(amount, currency),
     sub: amount === null && s.failedDays > 0 ? t('summary.unknownBecauseFailed', { count: s.failedDays }) : sub,
   });
+  const estimate = (amount: number) => amount > 0 && t('summary.estimatePart', { amount: money(amount, currency) });
+  const capacity = s.unused && s.fixed ? t('summary.capacityPart', { amount: money(s.unused, currency), share: percent(s.unused / s.fixed) }) : false;
+  const parts = (...texts: (string | false)[]) => { const shown = texts.filter(Boolean); return shown.length > 0 ? shown.map((text) => <span key={String(text)} className="block">{text}</span>) : undefined; };
   return [
     figure('profit', t('cols.profit'), s.profit, s.margin === null ? undefined : t('summary.marginOf', { share: percent(s.margin) }), { iconName: 'circle-check', iconTone: (s.profit ?? 0) < 0 ? 'danger' : 'positive' }, (s.profit ?? 0) < 0),
     figure('revenue', t('cols.revenue'), s.revenue, t('summary.validated'), { iconName: 'chart-column', iconTone: 'info' }),
-    figure('fixed', t('cols.fixed'), s.fixed, s.unused && s.fixed ? t('summary.capacityPart', { amount: money(s.unused, currency), share: percent(s.unused / s.fixed) }) : undefined, { iconName: 'lock', iconTone: 'neutral' }),
-    figure('variable', t('cols.variable'), s.variable, s.estimate > 0 ? t('summary.estimatePart', { amount: money(s.estimate, currency) }) : undefined, { iconName: 'dollar', iconTone: 'warning' }),
+    figure('fixed', t('cols.fixed'), s.fixed, parts(capacity, estimate(s.estimateFixed)), { iconName: 'lock', iconTone: 'neutral' }),
+    figure('variable', t('cols.variable'), s.variable, parts(estimate(s.estimateVariable)), { iconName: 'dollar', iconTone: 'warning' }),
   ];
 }
 
 /** The band of the project list: the total of the server, then how many days and projects need a look (REQ-28, REQ-41). */
 function listFigures(t: TFunction, list: DailyProfitProjects, view: string, setView: (view: string) => void): ListSummaryFigure[] {
   const { total, rows, currency } = list;
-  const lossDays = rows.reduce((sum, p) => sum + p.lossDays, 0);
+  const { lossDays } = total;
   const negative = projectsOfView(rows, 'negative').length;
   const amount = (value: number | null) => (value === null ? <NotShownText t={t} /> : money(value, currency));
   const toggle = (next: string) => () => setView(view === next ? '' : next);
   return [
-    { key: 'profit', testId: 'daily-profit-figure-profit', label: t(list.managedOnly ? 'summary.profitMine' : 'summary.profitAll'), value: amount(total.profit), sub: total.profit !== null && total.revenue ? t('summary.marginOf', { share: percent(total.profit / total.revenue) }) : undefined, tone: (total.profit ?? 0) < 0 ? 'destructive' : 'default', iconName: 'circle-check', iconTone: (total.profit ?? 0) < 0 ? 'danger' : 'positive' },
+    { key: 'profit', testId: 'daily-profit-figure-profit', label: t(list.managedOnly ? 'summary.profitMine' : 'summary.profitAll'), value: amount(total.profit), sub: total.margin !== null ? t('summary.marginOf', { share: percent(total.margin) }) : undefined, tone: (total.profit ?? 0) < 0 ? 'destructive' : 'default', iconName: 'circle-check', iconTone: (total.profit ?? 0) < 0 ? 'danger' : 'positive' },
     { key: 'revenue', testId: 'daily-profit-figure-revenue', label: t('cols.revenue'), value: amount(total.revenue), sub: t('list.projects', { count: rows.length }), iconName: 'chart-column', iconTone: 'info' },
     { key: 'loss', testId: 'daily-profit-figure-loss', label: t('summary.lossDays'), value: t('summary.days', { count: lossDays }), sub: t('summary.completeOnly'), iconName: 'down', iconTone: lossDays > 0 ? 'danger' : 'neutral', active: view === 'with_loss', onClick: lossDays > 0 ? toggle('with_loss') : undefined },
     { key: 'trend', testId: 'daily-profit-figure-trend', label: t('summary.trendNegativeTitle'), value: t('summary.negativeOf', { count: negative, total: rows.length }), sub: t('summary.trendCaption'), iconName: 'alert', iconTone: negative > 0 ? 'warning' : 'neutral', active: view === 'negative', onClick: negative > 0 ? toggle('negative') : undefined },
@@ -94,8 +90,6 @@ export const DailyProfitScreen: React.FC = () => {
   const { t } = useTranslation('dailyProfit');
   const navigate = useNavigate();
   const location = useLocation();
-  const queryClient = useQueryClient();
-  const orgId = useOrgId();
   const userId = useAuth().currentUser?.id;
   const phone = !useIsDesktop(640);
   const online = useSyncExternalStore((notify) => onlineManager.subscribe(notify), () => onlineManager.isOnline());
@@ -106,7 +100,7 @@ export const DailyProfitScreen: React.FC = () => {
 
   // The left-out list has more readers than daily profit, such as the HR Officer. Such a person gets the list, and the page behind
   // reads no profit and says so. The server asks for the right again in each read.
-  const mayRead = usePermission()('view', 'salesInvoice');
+  const mayRead = usePermission()('view', 'dailyProfit');
   const pageRead = useDailyProfitPage({ projectId, from, to }, mayRead);
   const listRead = useDailyProfitProjects({ from, to }, mayRead && !projectId);
   const read = projectId ? pageRead : listRead;
@@ -116,8 +110,7 @@ export const DailyProfitScreen: React.FC = () => {
   const page = projectId && !cannotRead ? pageRead.data : undefined;
   const list = !projectId && !cannotRead ? listRead.data : undefined;
   const fresh = Boolean(page ?? list) && !read.isPlaceholderData;
-  const identity = useProjectIdentityById(projectId || undefined, Boolean(projectId) && !cannotRead).data;
-  const projectName = identity ? projectDisplayName(identity) : '';
+  const projectName = page?.projectName ?? '';
 
   const change = (updates: Record<string, string>, options?: { replace?: boolean; state?: unknown }) => {
     const next = new URLSearchParams(params);
@@ -138,7 +131,7 @@ export const DailyProfitScreen: React.FC = () => {
   const retry = () => void read.refetch();
 
   const currency = page?.currency ?? list?.currency ?? 'IDR';
-  const groups = useMemo(() => page?.groups ?? [], [page]);
+  const groups = useMemo(() => (page ?? list)?.groups ?? [], [page, list]);
   const refetchPage = pageRead.refetch;
   const dayCols = useMemo(() => dayColumns(t, { currency, groups, onRetry: () => void refetchPage() }), [t, currency, groups, refetchPage]);
   const projectCols = useMemo(() => projectColumns(t, currency), [t, currency]);
@@ -164,7 +157,7 @@ export const DailyProfitScreen: React.FC = () => {
     { count: s.costIncompleteDays, words: 'list.costIncomplete', view: 'cost_incomplete' },
   ] : [
     { count: projectsOfView(projects, 'negative').length, words: 'list.negative', view: 'negative' },
-    { count: projects.reduce((sum, p) => sum + p.notCompleteDays, 0), words: 'list.notComplete', view: 'not_complete' },
+    { count: list?.total.notCompleteDays ?? 0, words: 'list.notComplete', view: 'not_complete' },
   ]).filter((f) => f.count > 0);
   const findingLine = findings.length === 0 ? undefined : (
     <span data-testid="daily-profit-findings" className={phone ? 'flex flex-col items-start' : 'flex flex-wrap items-center gap-x-2'}>
@@ -178,23 +171,15 @@ export const DailyProfitScreen: React.FC = () => {
   );
 
   // The file holds every day of the period for each project it covers, whatever the view and the columns on screen (REQ-42). The days
-  // of one project are on screen. Side by side they are read at the click, a few projects at a time; one failed read means no file.
+  // of one project are on screen. Side by side one read at the click brings the days of every project; a failed read means no file.
   const periodDays = Math.round((Date.parse(to) - Date.parse(from)) / 86_400_000) + 1;
   const exportCount = page ? days.length : projects.length * periodDays;
   const readExport = async (): Promise<ExportDay[]> => {
-    if (page) return exportDaysOf(projectName, page);
-    const out: ExportDay[][] = [];
-    for (let start = 0; start < projects.length; start += READS_AT_ONCE) {
-      const answers = await Promise.all(projects.slice(start, start + READS_AT_ONCE).map(async (line) => {
-        const filter = { projectId: line.projectId, from, to };
-        const answer = await queryClient.fetchQuery({ queryKey: dailyProfitKeys.page(orgId, filter), queryFn: () => dailyProfitRepository.page(filter) });
-        return exportDaysOf(line.projectName, answer);
-      }));
-      out.push(...answers);
-    }
-    return out.flat();
+    if (page) return exportDaysOf(page.projectName, page.currency, page.days);
+    const file = await dailyProfitRepository.file(from, to);
+    return file.rows.flatMap((line) => exportDaysOf(line.projectName, file.currency, line.days));
   };
-  const fileColumns = useMemo(() => exportColumns(t, groups.length > 0 ? groups : PLAIN_GROUPS), [t, groups]);
+  const fileColumns = useMemo(() => exportColumns(t, groups), [t, groups]);
   const empty = Boolean(page ?? list) && total === 0;
   const exportButton = cannotRead || empty || phone ? undefined : (
     <ExportAllButton<ExportDay>
@@ -202,7 +187,7 @@ export const DailyProfitScreen: React.FC = () => {
       fetchRows={readExport}
       columns={fileColumns}
       hasRows={fresh && exportCount > 0}
-      disabled={!online || read.isError || (Boolean(page) && !projectName)}
+      disabled={!online || read.isError}
       entity={t('page.title')}
       label={!fresh || read.isError ? t('page.exportPlain') : t(page ? 'page.export' : 'page.exportRows', { count: exportCount })}
       busyLabel={t('page.exportBusy')}
@@ -229,7 +214,7 @@ export const DailyProfitScreen: React.FC = () => {
   const figures = page ? projectFigures(t, page) : list ? listFigures(t, list, view, setView) : [];
   const beside = page ? besideLines(t, page, () => openPanel({ panel: 'leftOut' })) : [];
   const bills = page ? billLines(t, page) : [];
-  const showFigures = !empty && !read.isError && figures.length > 0;
+  const showFigures = !empty && figures.length > 0;
   const phoneTotal = () => {
     const profit = page ? page.summary.profit : list?.total.profit ?? null;
     const short = profit === null ? <NotShownText t={t} /> : <span className={profit < 0 ? 'text-destructive-text' : undefined}>{formatShortMoney(profit, currency)}</span>;
@@ -243,16 +228,16 @@ export const DailyProfitScreen: React.FC = () => {
   };
   const summary = !showFigures ? undefined : phone ? phoneTotal() : { exceptions: figures, oneLineCaptions: true, summaryLabel: t('page.total') };
 
+  const readError = refusal?.startsWith('DP_') ? t(`error.${refusal}`) : t('state.readFailed');
   const body = (() => {
     if (cannotRead) return <ListState variant="empty" icon="lock" title={t('page.cannotRead')} />;
     if (read.isError && !(page ?? list)) {
-      const words = refusal?.startsWith('DP_') ? t(`error.${refusal}`) : t('state.readFailed');
-      return <ListState variant="error" title={words} sub={t('state.readFailedKept')} retryLabel={t('state.retry')} onRetry={retry} retrying={read.isFetching} />;
+      return <ListState variant="error" title={readError} sub={t('state.readFailedKept')} retryLabel={t('state.retry')} onRetry={retry} retrying={read.isFetching} />;
     }
     if (!(page ?? list)) return <ListState variant="loading" rows={6} />;
     if (page && empty) {
       const next = shiftMonth(from, 1);
-      return <ListState variant="empty" icon="chart-column" title={t('state.emptyPeriod', { project: projectName || t('state.thisProject') })} action={{ label: t('state.goTo', { period: periodName(next, monthEnd(next)) }), onClick: () => setPeriod(next, monthEnd(next)) }} actionVariant="outline" />;
+      return <ListState variant="empty" icon="chart-column" title={t('state.emptyPeriod', { project: page.projectName })} sub={page.projectStart ? t('state.emptyStart', { date: formatDay(page.projectStart) }) : undefined} action={{ label: t('state.goTo', { period: periodName(next, monthEnd(next)) }), onClick: () => setPeriod(next, monthEnd(next)) }} actionVariant="outline" />;
     }
     if (empty) return <ListState variant="empty" icon="chart-column" title={t('list.empty')} />;
     if (shown === 0) return <ListState variant="empty" icon="chart-column" title={t(page ? 'state.emptyView' : 'state.emptyViewProjects')} action={{ label: t('page.clearFilters'), onClick: () => setView('') }} actionVariant="outline" />;
@@ -301,7 +286,7 @@ export const DailyProfitScreen: React.FC = () => {
     <ListPage
       title={t('page.title')}
       help={t('page.help')}
-      headerSubtitle={phone || read.isError ? undefined : findingLine}
+      headerSubtitle={phone ? undefined : findingLine}
       primaryAction={exportButton}
       summary={summary}
       summaryFlush={phone}
@@ -319,6 +304,12 @@ export const DailyProfitScreen: React.FC = () => {
     >
       <section aria-label={t(projectId ? 'list.days' : 'list.title')}>
         {!online && !cannotRead && <div className="border-b px-4 py-2"><ReasonLine>{t('page.offline')}</ReasonLine></div>}
+        {read.isError && (page ?? list) && (
+          <StatusNotice tone="error" density="inset" layout="row" role="alert" className="items-center justify-between">
+            <div className="min-w-0"><p className="font-semibold">{readError}</p><p className="text-control">{t('state.readFailedLast', { time: formatDecisionDateTime(new Date(read.dataUpdatedAt)) })}</p></div>
+            <Button type="button" variant="outline" size="sm" disabled={read.isFetching} onClick={retry}>{t('state.retry')}</Button>
+          </StatusNotice>
+        )}
         {failure && (
           <StatusNotice tone="error" density="inset" layout="row" role="alert" className="items-center justify-between">
             <div className="min-w-0"><p className="font-semibold">{t('page.exportFailedTitle')}</p><p className="text-control">{failure.message}</p></div>
@@ -326,7 +317,7 @@ export const DailyProfitScreen: React.FC = () => {
           </StatusNotice>
         )}
         {page?.projectCurrencyMismatch && <div className="border-b px-4 py-2"><ReasonLine>{t('notice.mismatch')}</ReasonLine></div>}
-        {page && !empty && !phone && !read.isError && (
+        {page && !empty && !phone && (
           <>
             <ProfitSummaryPanel t={t} page={page} onView={setView} />
             <BesideProfit t={t} lines={beside} bills={bills} />
@@ -351,7 +342,7 @@ export const DailyProfitScreen: React.FC = () => {
 /** A day on a phone: its profit beside the date, then revenue and cost. A day without a profit says what it has. */
 function dayCard(t: TFunction, d: ProfitDay, currency: string) {
   const silent = isSilentDayOff(d);
-  const cost = d.fixed === null || d.variable === null ? t('state.notShown') : money(d.fixed + d.variable, currency);
+  const cost = d.cost === null ? t('state.notShown') : money(d.cost, currency);
   return {
     name: <span data-day-tone={isLoss(d) ? 'loss' : undefined}>{dayLabel(d.date)}</span>,
     status: silent ? <span className="text-muted-foreground">{t('state.nonWorking')}</span> : <DayBadge t={t} day={d} />,

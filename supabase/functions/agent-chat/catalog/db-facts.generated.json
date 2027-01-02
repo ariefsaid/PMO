@@ -47694,15 +47694,6 @@
     },
     {
       "schema": "public",
-      "name": "daily_profit_changes",
-      "arguments": "p jsonb",
-      "argumentNames": [
-        "p"
-      ],
-      "execute": true
-    },
-    {
-      "schema": "public",
       "name": "daily_profit_day",
       "arguments": "p jsonb",
       "argumentNames": [
@@ -48252,7 +48243,9 @@
         "profit",
         "expected_profit",
         "counted",
-        "by_group"
+        "by_group",
+        "estimate_fixed",
+        "estimate_variable"
       ],
       "execute": false
     },

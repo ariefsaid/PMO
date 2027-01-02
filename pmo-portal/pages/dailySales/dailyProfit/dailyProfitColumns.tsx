@@ -3,9 +3,9 @@ import type { TFunction } from 'i18next';
 import { Button } from '@/src/components/blocks/ActionButton';
 import type { Column } from '@/src/components/templates/table';
 import { withCurrencyColumn } from '@/src/components/export';
-import type { CostGroupSetting, DailyProfitPage, ProfitDay, ProjectLine } from '@/src/lib/dailyProfit/contract';
+import type { CostGroupSetting, ProfitDay, ProjectLine } from '@/src/lib/dailyProfit/contract';
 import { dayLabel } from '../dailySalesSummary';
-import { isLoss, isSilentDayOff } from './dailyProfitAddress';
+import { isLoss, isSilentDayOff, profitKind } from './dailyProfitAddress';
 import { DayBadge, NotShownText, TrendBadge, dayState, groupName, money, percent, trendWord } from './dailyProfitWords';
 
 const Dash = () => <span className="text-muted-foreground">—</span>;
@@ -15,7 +15,7 @@ const Under: React.FC<{ children: React.ReactNode; tone?: 'warning' | 'danger' }
 
 const failedGroups = (day: ProfitDay, groups: readonly CostGroupSetting[], mark: CostGroupSetting['mark']) => groups.filter((g) => g.mark === mark && day.byGroup[g.key].failed);
 
-/** One side of the cost of a day. A failed cost group stands by name with the way to read again, and no partial sum. */
+/** One side of the cost of a day, with the estimate and the gaps of that side. A failed cost group stands by name with the way to read again, and no partial sum. */
 function CostCell({ t, day, groups, mark, currency, onRetry }: { t: TFunction; day: ProfitDay; groups: readonly CostGroupSetting[]; mark: CostGroupSetting['mark']; currency: string; onRetry: () => void }) {
   const failed = failedGroups(day, groups, mark);
   if (failed.length > 0) {
@@ -27,16 +27,17 @@ function CostCell({ t, day, groups, mark, currency, onRetry }: { t: TFunction; d
     );
   }
   const amount = day[mark];
-  if (isSilentDayOff(day) || (day.state === 'non_working' && !amount)) return <Dash />;
   if (amount === null) return <NotShownText t={t} />;
-  if (mark === 'fixed') return <>{money(amount, currency)}</>;
-  const cells = Object.values(day.byGroup);
+  if (day.state === 'non_working' && amount === 0) return <Dash />;
+  const estimate = mark === 'fixed' ? day.estimateFixed : day.estimateVariable;
+  // These are counts of records. Every amount comes from the server.
+  const cells = groups.filter((g) => g.mark === mark).map((g) => day.byGroup[g.key]);
   const missing = cells.reduce((sum, c) => sum + c.missingCount, 0);
   const foreign = cells.reduce((sum, c) => sum + c.foreignCount, 0);
   return (
     <>
       {money(amount, currency)}
-      {day.estimate > 0 && <Under tone="warning">{t('state.estimate', { amount: money(day.estimate, currency) })}</Under>}
+      {estimate > 0 && <Under tone="warning">{t('state.estimate', { amount: money(estimate, currency) })}</Under>}
       {missing > 0 && <Under tone="warning">{t('state.noPrice', { count: missing })}</Under>}
       {foreign > 0 && <Under tone="warning">{t('state.foreignRecords', { count: foreign })}</Under>}
     </>
@@ -49,14 +50,14 @@ export function ProfitCell({ t, day, currency }: { t: TFunction; day: ProfitDay;
   if (day.state === 'not_complete') {
     return (
       <>
-        {day.profit === null ? <Dash /> : <span className="text-muted-foreground">{money(day.profit, currency)}</span>}
+        {day.profit === null ? (day.revenueValidated === null ? <Dash /> : <NotShownText t={t} />) : <span className="text-muted-foreground">{money(day.profit, currency)}</span>}
         {day.expectedProfit !== null && <Under>{t('state.expected', { amount: money(day.expectedProfit, currency) })}</Under>}
       </>
     );
   }
   if (day.profit === null) return isSilentDayOff(day) || day.state === 'no_report' ? <Dash /> : <NotShownText t={t} />;
   if (isLoss(day)) return <><span className="font-semibold text-destructive-text">{money(day.profit, currency)}</span><Under tone="danger">{t('state.loss')}</Under></>;
-  return <span className={day.profit < 0 ? 'text-destructive-text' : undefined}>{money(day.profit, currency)}</span>;
+  return <span className={profitKind(day) === 'loss' ? 'text-destructive-text' : undefined}>{money(day.profit, currency)}</span>;
 }
 
 const shownMargin = (day: ProfitDay) => (day.failed || day.state === 'not_complete' ? null : day.margin);
@@ -108,7 +109,7 @@ export const ProjectProfit: React.FC<{ t: TFunction; line: ProjectLine; currency
 
 /** One row of the file: a day of a project. */
 export interface ExportDay { project: string; currency: string; day: ProfitDay }
-export const exportDaysOf = (project: string, page: DailyProfitPage): ExportDay[] => page.days.map((day) => ({ project, currency: page.currency, day }));
+export const exportDaysOf = (project: string, currency: string, days: readonly ProfitDay[]): ExportDay[] => days.map((day) => ({ project, currency, day }));
 
 /**
  * The columns of the file (REQ-42): every day, and one column for each cost group. A number is a number. An amount the reader may
@@ -134,6 +135,6 @@ export function exportColumns(t: TFunction, groups: readonly CostGroupSetting[])
     figure('profit', t('cols.profit'), (d) => (d.failed ? null : d.profit), (d) => (d.failed || (d.state === 'complete' && d.profit === null) ? hidden() : '')),
     figure('margin', t('cols.margin'), (d) => { const margin = shownMargin(d); return margin === null ? null : Math.round(margin * 10_000) / 10_000; }, empty),
     figure('expected', t('cols.expected'), (d) => d.expectedProfit, empty),
-    { key: 'status', header: t('cols.status'), exportType: 'text', cell: () => null, exportValue: ({ day }) => [dayState(t, day)?.label ?? t('state.nonWorking'), isLoss(day) && t('state.loss')].filter(Boolean).join(', ') },
+    { key: 'status', header: t('cols.status'), exportType: 'text', cell: () => null, exportValue: ({ day }) => [dayNote(t, day), dayState(t, day)?.label, isLoss(day) && t('state.loss')].filter(Boolean).join(', ') },
   ], 'revenue', (row) => row.currency);
 }

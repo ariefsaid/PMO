@@ -1,10 +1,10 @@
 import { toAppError } from '@/src/lib/appError';
 import { supabase } from '@/src/lib/supabase/client';
 import {
-  parseDailyProfitChanges, parseDailyProfitDay, parseDailyProfitPage, parseDailyProfitProjects, parseLeftOut,
+  parseDailyProfitDay, parseDailyProfitFile, parseDailyProfitPage, parseDailyProfitProjects, parseLeftOut,
 } from '@/src/lib/dailyProfit/parse';
 import type {
-  DailyProfitChange, DailyProfitDay, DailyProfitFilter, DailyProfitListFilter, DailyProfitPage, DailyProfitProjects, LeftOutList,
+  DailyProfitDay, DailyProfitFile, DailyProfitFilter, DailyProfitListFilter, DailyProfitPage, DailyProfitProjects, LeftOutList,
 } from '@/src/lib/dailyProfit/contract';
 
 /**
@@ -27,11 +27,12 @@ export const dailyProfitPage = (filter: DailyProfitFilter): Promise<DailyProfitP
 export const dailyProfitProjects = ({ from, to, projectIds }: DailyProfitListFilter): Promise<DailyProfitProjects> =>
   read(supabase.rpc('daily_profit_projects', { p: { from, to, ...(projectIds ? { project_ids: projectIds } : {}) } }), parseDailyProfitProjects);
 
+/** The list with the days of each project, in one answer. Only the export asks for it. */
+export const dailyProfitFile = (from: string, to: string): Promise<DailyProfitFile> =>
+  read(supabase.rpc('daily_profit_projects', { p: { from, to, days: true } }), parseDailyProfitFile);
+
 export const dailyProfitDay = (projectId: string, date: string): Promise<DailyProfitDay> =>
   read(supabase.rpc('daily_profit_day', { p: { project_id: projectId, date } }), parseDailyProfitDay);
-
-export const dailyProfitChanges = (filter: DailyProfitFilter): Promise<DailyProfitChange[]> =>
-  read(supabase.rpc('daily_profit_changes', { p: period(filter) }), parseDailyProfitChanges);
 
 export const dailyProfitLeftOut = (from: string, to: string): Promise<LeftOutList> =>
   read(supabase.rpc('daily_profit_left_out', { p: { from, to } }), parseLeftOut);

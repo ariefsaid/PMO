@@ -31,7 +31,6 @@ import {
   billCovers,
   saveBillCover,
   removeBillCover,
-  fuelItemIds,
   setProcurementInvoiceEfaktur,
   type ProcurementReceiptRow,
   type ProcurementInvoiceRow,
@@ -122,7 +121,6 @@ export const procurementRepository: ProcurementRepository = {
   billCovers: (invoiceId) => wrap(() => billCovers(invoiceId)),
   saveBillCover: (input) => wrap(() => saveBillCover(input)),
   removeBillCover: (id) => wrap(() => removeBillCover(id)),
-  fuelItemIds: () => wrap(() => fuelItemIds()),
   listByVendor: (vendorId, signal) => wrap(() => signal ? listProcurementsByVendor(vendorId, signal) : listProcurementsByVendor(vendorId)),
   get: (id, opts) =>
     wrap(async () => {

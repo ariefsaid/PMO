@@ -1,6 +1,6 @@
 import type {
-  CostGroupKey, CostGroupSetting, DailyProfitChange, DailyProfitDay, DailyProfitPage, DailyProfitProjects, DailyProfitSetup, DayRecord,
-  DayState, ForeignAmount, GroupCell, LeftOutList, ProfitDay, ProfitSummary,
+  CostGroupKey, CostGroupSetting, DailyProfitChange, DailyProfitDay, DailyProfitFile, DailyProfitPage, DailyProfitProjects, DailyProfitSetup, DayRecord,
+  DayState, ForeignAmount, GroupCell, LeftOutList, ProfitDay, ProfitSummary, ProjectLine,
 } from './contract';
 
 /**
@@ -43,14 +43,15 @@ export function sampleDay(date: string, input: DayInput): ProfitDay {
   const fixed = sum(true);
   const variable = sum(false);
   const costIncomplete = cells.some((c) => c.missingCount > 0 || c.foreignCount > 0) || (input.noRate ?? 0) > 0;
+  const estimateOf = (mark: string) => SAMPLE_COST_GROUPS.filter((g) => g.mark === mark).reduce((total, { key }) => total + byGroup[key].estimate, 0);
+  const open = input.state === 'not_complete' && fixed !== null && variable !== null;
   const profit = input.revenue === null || fixed === null || variable === null ? null : input.revenue - fixed - variable;
   return {
     date, working: input.state !== 'non_working', state: input.state, costIncomplete, revenueMissingCount: input.noRate ?? 0, failed,
-    revenueValidated: input.revenue, revenueWaiting: input.waiting ?? 0, fixed, variable,
-    unused: cells.reduce((total, c) => total + (c.unused ?? 0), 0), estimate: cells.reduce((total, c) => total + c.estimate, 0),
+    revenueValidated: input.revenue, revenueWaiting: input.waiting ?? 0, fixed, variable, cost: fixed === null || variable === null ? null : fixed + variable,
+    unused: cells.reduce((total, c) => total + (c.unused ?? 0), 0), estimate: estimateOf('fixed') + estimateOf('variable'), estimateFixed: estimateOf('fixed'), estimateVariable: estimateOf('variable'),
     foreign: cells.flatMap((c) => c.foreign), profit, margin: profit !== null && input.revenue ? profit / input.revenue : null,
-    expectedProfit: input.state !== 'not_complete' || fixed === null || variable === null ? null
-      : (input.revenue ?? 0) + (input.waiting ?? 0) - fixed - variable - (input.pending ?? 0),
+    expectedProfit: open ? (input.revenue ?? 0) + (input.waiting ?? 0) - fixed - variable - (input.pending ?? 0) : null, pendingCost: open ? input.pending ?? 0 : null,
     counted: input.state === 'complete' && !costIncomplete && !failed, byGroup,
   };
 }
@@ -93,7 +94,7 @@ export function sampleSummary(days: ProfitDay[]): ProfitSummary {
   const silent = days.filter((d) => d.state === 'no_report');
   return {
     revenue, fixed, variable, profit, margin: profit !== null && revenue ? profit / revenue : null, unused: total((d) => d.unused),
-    estimate: days.reduce((sum, d) => sum + d.estimate, 0), countedDays: counted.length, averageProfit: average(counted),
+    estimateFixed: days.reduce((sum, d) => sum + d.estimateFixed, 0), estimateVariable: days.reduce((sum, d) => sum + d.estimateVariable, 0), countedDays: counted.length, averageProfit: average(counted),
     best: ranked[0] ?? null, worst: ranked[ranked.length - 1] ?? null, lossDays: counted.filter((d) => d.profit < 0).length,
     noReportDays: silent.length, noReportCost: silent.reduce((sum, d) => sum + (d.fixed ?? 0) + (d.variable ?? 0), 0),
     notCompleteDays: days.filter((d) => d.state === 'not_complete').length, costIncompleteDays: days.filter((d) => d.costIncomplete).length, failedDays,
@@ -102,6 +103,7 @@ export function sampleSummary(days: ProfitDay[]): ProfitSummary {
 }
 
 const pageOf = (days: ProfitDay[]): DailyProfitPage => ({
+  projectName: SAMPLE_PROFIT_PROJECT.name, projectStart: '2026-09-14',
   currency: 'IDR', payAccess: 'full', projectCurrencyMismatch: false, groups: SAMPLE_COST_GROUPS, days, summary: sampleSummary(days),
   leftOut: { people: 2, machines: 1 }, advances: { count: 2, outstanding: 12_500_000 }, notInDailyProfit: { amount: 38_000_000, asOf: '2026-10-31' },
   notices: { rentalBillsWaiting: 1, billsWithoutDay: 1 },
@@ -125,8 +127,8 @@ export const SAMPLE_PROFIT_PAGE_FAILED: DailyProfitPage = pageOf(MONTH.map((day)
 export const SAMPLE_PROFIT_PAGE_SHORT: DailyProfitPage = { ...pageOf(MONTH.slice(0, 3)), leftOut: { people: 0, machines: 0 }, advances: null, notInDailyProfit: null, notices: { rentalBillsWaiting: 0, billsWithoutDay: 0 } };
 
 export const SAMPLE_PROFIT_CHANGES: DailyProfitChange[] = [
-  { projectId: 'p-a', date: '2026-10-14', settledAt: '2026-11-18T19:15:00+00:00', oldProfit: -14_000_000, newProfit: -13_500_000, amountsShown: true, causes: ['bill'], groups: [{ key: 'subcontractors', old: 32_000_000, new: 31_500_000 }] },
-  { projectId: 'p-a', date: '2026-10-09', settledAt: '2026-10-12T19:15:00+00:00', oldProfit: 9_500_000, newProfit: 8_900_000, amountsShown: true, causes: ['record', 'setup'], groups: [{ key: 'people_day_hour', old: 4_600_000, new: 5_200_000 }] },
+  { id: 'c-1', projectId: 'p-a', date: '2026-10-14', settledAt: '2026-11-18T19:15:00+00:00', oldProfit: -14_000_000, newProfit: -13_500_000, amountsShown: true, causes: ['bill'], groups: [{ key: 'subcontractors', old: 32_000_000, new: 31_500_000 }] },
+  { id: 'c-2', projectId: 'p-a', date: '2026-10-09', settledAt: '2026-10-12T19:15:00+00:00', oldProfit: 9_500_000, newProfit: 8_900_000, amountsShown: true, causes: ['record', 'setup'], groups: [{ key: 'people_day_hour', old: 4_600_000, new: 5_200_000 }] },
 ];
 export const SAMPLE_PROFIT_CHANGES_TOTAL: DailyProfitChange[] = SAMPLE_PROFIT_CHANGES.map((c) => ({ ...c, oldProfit: null, newProfit: null, amountsShown: false, groups: [] }));
 
@@ -151,6 +153,7 @@ export const SAMPLE_PROFIT_DAY: DailyProfitDay = {
     record('people_day_hour', 'attendance', 'Rudi Hartono', 5_200_000, { hours: 9 }),
     ...OTHER_RECORDS,
   ],
+  reports: [{ id: 'r-14', status: 'validated' }],
   changes: SAMPLE_PROFIT_CHANGES.slice(0, 1),
 };
 /** The 14th, opened by the Project Manager: one total for each people group and no name. */
@@ -161,28 +164,34 @@ export const SAMPLE_PROFIT_DAY_TOTAL: DailyProfitDay = {
     record('people_day_hour', 'people_total', '20 people', 5_200_000, { recordId: null }),
     ...OTHER_RECORDS,
   ],
+  reports: [{ id: 'r-14', status: 'validated' }],
   changes: SAMPLE_PROFIT_CHANGES_TOTAL.slice(0, 1),
 };
 
-/** Side by side, in the order of the server: a negative trend first, then most loss days (REQ-41). */
-export const SAMPLE_PROFIT_PROJECTS: DailyProfitProjects = {
-  currency: 'IDR', managedOnly: false,
-  rows: [
-    { projectId: 'p-b', projectName: SAMPLE_PROFIT_PROJECT_B.name, profit: -21_000_000, margin: -0.07, revenue: 300_000_000, lossDays: 9, trend: 'negative', notCompleteDays: 1, costIncompleteDays: 0 },
-    {
-      projectId: 'p-a', projectName: SAMPLE_PROFIT_PROJECT.name, profit: SAMPLE_PROFIT_PAGE.summary.profit, margin: SAMPLE_PROFIT_PAGE.summary.margin, revenue: SAMPLE_PROFIT_PAGE.summary.revenue,
-      lossDays: SAMPLE_PROFIT_PAGE.summary.lossDays, trend: 'positive', notCompleteDays: SAMPLE_PROFIT_PAGE.summary.notCompleteDays, costIncompleteDays: SAMPLE_PROFIT_PAGE.summary.costIncompleteDays,
-    },
-  ],
-  total: { profit: -21_000_000 + (SAMPLE_PROFIT_PAGE.summary.profit ?? 0), revenue: 300_000_000 + (SAMPLE_PROFIT_PAGE.summary.revenue ?? 0) },
+const totalOf = (rows: ProjectLine[]): DailyProfitProjects['total'] => {
+  const sum = (value: (row: ProjectLine) => number | null) => rows.reduce((all, row) => all + (value(row) ?? 0), 0);
+  const [profit, revenue] = [sum((r) => r.profit), sum((r) => r.revenue)];
+  return { profit, revenue, margin: revenue ? profit / revenue : null, lossDays: sum((r) => r.lossDays), notCompleteDays: sum((r) => r.notCompleteDays) };
 };
+const PROJECT_LINES: ProjectLine[] = [
+  { projectId: 'p-b', projectName: SAMPLE_PROFIT_PROJECT_B.name, profit: -21_000_000, margin: -0.07, revenue: 300_000_000, lossDays: 9, trend: 'negative', notCompleteDays: 1, costIncompleteDays: 0 },
+  {
+    projectId: 'p-a', projectName: SAMPLE_PROFIT_PROJECT.name, profit: SAMPLE_PROFIT_PAGE.summary.profit, margin: SAMPLE_PROFIT_PAGE.summary.margin, revenue: SAMPLE_PROFIT_PAGE.summary.revenue,
+    lossDays: SAMPLE_PROFIT_PAGE.summary.lossDays, trend: 'positive', notCompleteDays: SAMPLE_PROFIT_PAGE.summary.notCompleteDays, costIncompleteDays: SAMPLE_PROFIT_PAGE.summary.costIncompleteDays,
+  },
+];
+/** Side by side, in the order of the server: a negative trend first, then most loss days (REQ-41). */
+export const SAMPLE_PROFIT_PROJECTS: DailyProfitProjects = { currency: 'IDR', groups: SAMPLE_COST_GROUPS, managedOnly: false, rows: PROJECT_LINES, total: totalOf(PROJECT_LINES) };
 /** A Project Manager reads only the projects they manage. */
 export const SAMPLE_PROFIT_PROJECTS_MANAGED: DailyProfitProjects = {
-  ...SAMPLE_PROFIT_PROJECTS, managedOnly: true, rows: SAMPLE_PROFIT_PROJECTS.rows.slice(1),
-  total: { profit: SAMPLE_PROFIT_PAGE.summary.profit, revenue: SAMPLE_PROFIT_PAGE.summary.revenue },
+  ...SAMPLE_PROFIT_PROJECTS, managedOnly: true, rows: PROJECT_LINES.slice(1), total: totalOf(PROJECT_LINES.slice(1)),
 };
 /** An organisation without a project the caller may read. */
-export const SAMPLE_PROFIT_PROJECTS_EMPTY: DailyProfitProjects = { currency: 'IDR', managedOnly: false, rows: [], total: { profit: null, revenue: null } };
+export const SAMPLE_PROFIT_PROJECTS_EMPTY: DailyProfitProjects = { currency: 'IDR', groups: SAMPLE_COST_GROUPS, managedOnly: false, rows: [], total: { profit: null, revenue: null, margin: null, lossDays: 0, notCompleteDays: 0 } };
+/** The same list with the days of each project, as the export reads it. */
+export const SAMPLE_PROFIT_FILE: DailyProfitFile = {
+  ...SAMPLE_PROFIT_PROJECTS, payAccess: 'full', rows: PROJECT_LINES.map((line) => ({ ...line, days: SAMPLE_PROFIT_PAGE.days })),
+};
 
 export const SAMPLE_LEFT_OUT: LeftOutList = {
   peopleCount: 2, machineCount: 1, peopleListed: true, machinesListed: true,

@@ -16,11 +16,19 @@
 -- end, so it also works early in a month (REQ-36).
 -- The list holds the readable projects that are on hand or internal and not archived, each readable project with a site report in the period, and
 -- each readable project that the caller named.
+-- With "days": true the list also gives the days of each project and the pay right of the reader. The export asks for it, and the
+-- screen does not (REQ-42). One pass of dp_period reads the days of all projects, and dp_day_json masks them as it does on the page.
+--
+-- get_dp_bill_covers answers for the section "Days of this bill" (REQ-26): the days of the bill, and the lines of its purchase that are fuel. The
+-- person who may record the bill may not be a reader of the daily profit settings, so the answer names the lines and no setting.
 --
 -- New internal functions: dp_read_date, dp_read_period, dp_read_days, dp_read_project, dp_unused_counts, dp_day_json, dp_period, dp_left_out_seen.
 -- Test: supabase/tests/3292_dp_reads.test.sql. Rollback: rollback/3295_daily_profit_reads_down.sql.
 --
 -- The empty body of 3271 goes:
+-- drops: get_dp_bill_covers(uuid) | "return (select coalesce(jsonb_agg(jsonb_build_object('id', c.id, 'groupKey', c.group_key, 'assetId', c.asset_id, 'coverFrom', c.cover_from, 'coverTo', c.cover_to)" | the same rows stand under the key covers
+-- drops: get_dp_bill_covers(uuid) | "order by c.cover_from, c.group_key, c.id), '[]'::jsonb)" | the same order stands under the key covers
+-- drops: get_dp_bill_covers(uuid) | "from public.dp_bill_covers c where c.invoice_id = p_invoice);" | the same read stands under the key covers
 -- drops: daily_profit_left_out(jsonb) | "declare v_pay boolean;" | the empty answer is replaced by the figures
 -- drops: daily_profit_left_out(jsonb) | "return jsonb_build_object('peopleCount', 0, 'machineCount', 0, 'people', '[]'::jsonb, 'machines', '[]'::jsonb," | the empty answer is replaced by the figures
 -- drops: daily_profit_left_out(jsonb) | "'peopleListed', v_pay or public.actor_may_write_people()," | the empty answer is replaced by the figures
@@ -115,7 +123,8 @@ begin
 end $$;
 
 -- ── one day as the screen reads it ──────────────────────────────────────────────────────────────────
--- p_day is one row of dp_day_figures as jsonb. This is the one place where an unused amount leaves or stays (INV-4).
+-- p_day is one row of dp_day_rows as jsonb. cost is both sides together, and null when a side could not be read. pendingCost is the cost that waits
+-- with the records of the day; it comes back with an expected profit only. This is the one place where an unused amount leaves or stays (INV-4).
 create function public.dp_day_json(p_day jsonb, p_pay boolean, p_people integer, p_machines integer) returns jsonb
   language sql immutable set search_path = public, pg_temp as $$
   select jsonb_build_object(
@@ -123,14 +132,15 @@ create function public.dp_day_json(p_day jsonb, p_pay boolean, p_people integer,
     'revenueMissingCount', p_day -> 'revenue_missing_count', 'failed', p_day -> 'failed', 'revenueValidated', p_day -> 'revenue_validated',
     'revenueWaiting', p_day -> 'revenue_waiting', 'fixed', p_day -> 'fixed', 'variable', p_day -> 'variable',
     'unused', case when p_pay then p_day -> 'unused' end,                                                          -- mut:dpr_day_unused
-    'estimate', p_day -> 'estimate',
+    'cost', (p_day ->> 'fixed')::numeric + (p_day ->> 'variable')::numeric,
+    'estimate', p_day -> 'estimate', 'estimateFixed', p_day -> 'estimate_fixed', 'estimateVariable', p_day -> 'estimate_variable',
     'foreign', coalesce((select jsonb_agg(x.j order by x.currency) from (
         select f ->> 'currency' as currency, jsonb_build_object('currency', f ->> 'currency', 'amount', sum((f ->> 'amount')::numeric),
                  'equivalent', sum((f ->> 'equivalent')::numeric), 'rate', min((f ->> 'rate')::numeric), 'rateDate', min(f ->> 'rateDate')) as j
           from jsonb_each(p_day -> 'by_group') g cross join lateral jsonb_array_elements(g.value -> 'foreign') f group by f ->> 'currency') x), '[]'::jsonb),
     'profit', p_day -> 'profit',
     'margin', round((p_day ->> 'profit')::numeric / nullif((p_day ->> 'revenue_validated')::numeric, 0), 4),
-    'expectedProfit', p_day -> 'expected_profit', 'counted', p_day -> 'counted',
+    'expectedProfit', p_day -> 'expected_profit', 'pendingCost', case when p_day ->> 'expected_profit' is not null then p_day -> 'pending' end, 'counted', p_day -> 'counted',
     'byGroup', (select jsonb_object_agg(g.key, g.value
                   || case when p_pay then '{}'::jsonb else '{"unused": null}'::jsonb end                            -- mut:dpr_group_unused
                   || case g.key when 'people_monthly' then jsonb_build_object('unusedPeople', p_people)
@@ -156,7 +166,8 @@ begin
   ),
   sums as (
     select p.id as project_id, p.currency, coalesce(bool_or(f.failed), false) as failed, coalesce(sum(f.revenue_validated), 0) as revenue, coalesce(sum(f.fixed), 0) as fixed,
-           coalesce(sum(f.variable), 0) as variable, coalesce(sum(f.unused), 0) as unused, coalesce(sum(f.estimate), 0) as estimate, count(*) filter (where f.counted) as counted, avg(f.profit) filter (where f.counted) as average,
+           coalesce(sum(f.variable), 0) as variable, coalesce(sum(f.unused), 0) as unused, coalesce(sum(f.estimate_fixed), 0) as estimate_fixed,
+           coalesce(sum(f.estimate_variable), 0) as estimate_variable, count(*) filter (where f.counted) as counted, avg(f.profit) filter (where f.counted) as average,
            (array_agg(f.work_date order by f.profit desc, f.work_date) filter (where f.counted))[1] as best, (array_agg(f.profit order by f.profit desc, f.work_date) filter (where f.counted))[1] as best_profit,
            (array_agg(f.work_date order by f.profit, f.work_date) filter (where f.counted))[1] as worst, (array_agg(f.profit order by f.profit, f.work_date) filter (where f.counted))[1] as worst_profit,
            count(*) filter (where f.counted and f.profit < 0) as losses, count(*) filter (where f.state = 'no_report') as no_report,
@@ -166,23 +177,26 @@ begin
       from public.projects p left join figures f on f.project_id = p.id and f.work_date >= p_from
      where p.org_id = p_org and p.id = any (p_projects) group by p.id, p.currency
   ),
+  day_lists as (                                                                     -- one pass over all projects
+    select f.project_id, jsonb_agg(public.dp_day_json(to_jsonb(f), p_pay, coalesce(i.people, 0), coalesce(i.machines, 0)) order by f.work_date) as days
+      from figures f left join idle i on i.project_id = f.project_id and i.work_date = f.work_date
+     where p_days and f.work_date >= p_from group by f.project_id
+  ),
   totals as (                                                                        -- known: no failed day and one currency, else no total at all
     select s.*, not s.failed and s.currency is not distinct from o.default_currency as known from sums s join public.organizations o on o.id = p_org
   )
   select t.project_id,
-         case when p_days then (select coalesce(jsonb_agg(public.dp_day_json(to_jsonb(f), p_pay, coalesce(i.people, 0), coalesce(i.machines, 0)) order by f.work_date), '[]'::jsonb)
-                                  from figures f left join idle i on i.project_id = f.project_id and i.work_date = f.work_date
-                                 where f.project_id = t.project_id and f.work_date >= p_from) end,
+         case when p_days then coalesce(l.days, '[]'::jsonb) end,
          jsonb_build_object(
            'revenue', case when t.known then t.revenue end, 'fixed', case when t.known then t.fixed end, 'variable', case when t.known then t.variable end,   -- mut:dpr_partial
            'profit', case when t.known then t.revenue - t.fixed - t.variable end,
            'margin', case when t.known then round((t.revenue - t.fixed - t.variable) / nullif(t.revenue, 0), 4) end,
            'unused', case when t.known and p_pay then t.unused end,                                                -- mut:dpr_sum_unused
-           'estimate', t.estimate, 'countedDays', t.counted, 'averageProfit', round(t.average, 2), 'best', case when t.best is not null then jsonb_build_object('date', t.best, 'profit', t.best_profit) end, 'worst', case when t.worst is not null then jsonb_build_object('date', t.worst, 'profit', t.worst_profit) end, 'lossDays', t.losses,
+           'estimateFixed', t.estimate_fixed, 'estimateVariable', t.estimate_variable, 'countedDays', t.counted, 'averageProfit', round(t.average, 2), 'best', case when t.best is not null then jsonb_build_object('date', t.best, 'profit', t.best_profit) end, 'worst', case when t.worst is not null then jsonb_build_object('date', t.worst, 'profit', t.worst_profit) end, 'lossDays', t.losses,
            'noReportDays', t.no_report, 'noReportCost', t.no_report_cost, 'notCompleteDays', t.not_complete, 'costIncompleteDays', t.incomplete, 'failedDays', t.failed_days,
            'trend', jsonb_build_object('state', case when coalesce(r.n, 0) < 7 then 'not_enough' when r.average < 0 then 'negative' else 'positive' end,       -- mut:dpr_trend
                                        'average', case when r.n = 7 then round(r.average, 2) end, 'days', coalesce(r.n, 0)))
-    from totals t left join recent r on r.project_id = t.project_id;
+    from totals t left join recent r on r.project_id = t.project_id left join day_lists l on l.project_id = t.project_id;
 end $$;
 
 -- ── the left-out people that a caller may know of ───────────────────────────────────────────────────
@@ -229,9 +243,10 @@ begin
   select r.p_from, r.p_to into v_from, v_to from public.dp_read_days(v_org, p) r;
   select o.default_currency into v_currency from public.organizations o where o.id = v_org;
   select jsonb_build_object(
+    'projectName', pr.name, 'projectStart', pr.start_date,
     'currency', v_currency,
     'payAccess', case when v_pay then 'full' else 'total' end,
-    'projectCurrencyMismatch', (select pr.currency is distinct from v_currency from public.projects pr where pr.id = v_project),
+    'projectCurrencyMismatch', pr.currency is distinct from v_currency,
     'groups', (select jsonb_agg(jsonb_build_object('key', g.group_key, 'name', g.name, 'mark', g.mark) order by g.sort) from public.dp_cost_groups(v_org) g),
     'days', x.days,
     'summary', x.summary,
@@ -242,14 +257,15 @@ begin
     'notInDailyProfit', (select jsonb_build_object('amount', e.amount, 'asOf', e.as_of) from public.dp_erp_only_total(v_org, v_project, v_from, v_to) e),
     'notices', (select jsonb_build_object('rentalBillsWaiting', coalesce(sum(b.rental_bills_waiting), 0), 'billsWithoutDay', coalesce(sum(b.bills_without_day), 0))
                   from public.dp_waiting_bills(v_org, array[v_project], v_from, v_to) b))
-    into v_ans from public.dp_period(v_org, array[v_project], v_from, v_to, v_pay, true) x;
+    into v_ans from public.dp_period(v_org, array[v_project], v_from, v_to, v_pay, true) x
+                    join (select q.id, coalesce(nullif(btrim(q.short_name), ''), q.name) as name, q.start_date, q.currency from public.projects q) pr on pr.id = x.project_id;
   return v_ans;
 end $$;
 
 -- ── the projects side by side ───────────────────────────────────────────────────────────────────────
 create or replace function public.daily_profit_projects(p jsonb) returns jsonb
   language plpgsql stable security definer set search_path = public, pg_temp as $$
-declare v_org uuid; v_from date; v_to date; v_named uuid[]; v_readable uuid[]; v_managed boolean;
+declare v_org uuid; v_from date; v_to date; v_named uuid[]; v_readable uuid[]; v_managed boolean; v_days boolean := p -> 'days' = 'true'::jsonb; v_pay boolean;
 begin
   perform public.assert_not_light();
   perform public.assert_is_active_member();
@@ -267,21 +283,27 @@ begin
              or pr.id in (select d.project_id from public.daily_site_reports d where d.org_id = v_org and d.work_date between v_from and v_to
                            and d.archived_at is null and d.status <> 'draft') end
       offset 0) c where public.dp_may_read(c.id));                                                                 -- mut:dpr_list_right
+  v_pay := public.daily_profit_sees_pay();
   v_managed := (select public.auth_role()) = 'Project Manager'
                and not public.actor_holds_job_role('project_control_manager') and not public.actor_holds_job_role('operational_manager');
   return (
     with lines as (
-      select x.project_id, pr.name, x.summary as s from public.dp_period(v_org, v_readable, v_from, v_to, false, false) x join public.projects pr on pr.id = x.project_id
+      select x.project_id, pr.name, x.summary as s, x.days from public.dp_period(v_org, v_readable, v_from, v_to, v_pay, coalesce(v_days, false)) x     -- mut:dpr_file_pay
+        join public.projects pr on pr.id = x.project_id
     )
     select jsonb_build_object(
       'currency', (select o.default_currency from public.organizations o where o.id = v_org),
       'rows', coalesce(jsonb_agg(jsonb_build_object('projectId', l.project_id, 'projectName', l.name, 'profit', l.s -> 'profit', 'margin', l.s -> 'margin',
                 'revenue', l.s -> 'revenue', 'lossDays', l.s -> 'lossDays', 'trend', l.s -> 'trend' -> 'state', 'notCompleteDays', l.s -> 'notCompleteDays',
-                'costIncompleteDays', l.s -> 'costIncompleteDays')
+                'costIncompleteDays', l.s -> 'costIncompleteDays') || case when v_days then jsonb_build_object('days', l.days) else '{}'::jsonb end
                 order by (l.s -> 'trend' ->> 'state') = 'negative' desc, (l.s ->> 'lossDays')::integer desc, l.name, l.project_id), '[]'::jsonb),
       'managedOnly', coalesce(v_managed, false),
-      'total', case when coalesce(sum((l.s ->> 'failedDays')::integer), 0) > 0 then '{"profit": null, "revenue": null}'::jsonb
-                    else jsonb_build_object('profit', sum((l.s ->> 'profit')::numeric), 'revenue', sum((l.s ->> 'revenue')::numeric)) end)
+      'groups', (select jsonb_agg(jsonb_build_object('key', g.group_key, 'name', g.name, 'mark', g.mark) order by g.sort) from public.dp_cost_groups(v_org) g),
+      'total', jsonb_build_object('lossDays', coalesce(sum((l.s ->> 'lossDays')::integer), 0), 'notCompleteDays', coalesce(sum((l.s ->> 'notCompleteDays')::integer), 0))
+               || case when coalesce(sum((l.s ->> 'failedDays')::integer), 0) > 0 then '{"profit": null, "revenue": null, "margin": null}'::jsonb
+                       else jsonb_build_object('profit', sum((l.s ->> 'profit')::numeric), 'revenue', sum((l.s ->> 'revenue')::numeric),
+                              'margin', round(sum((l.s ->> 'profit')::numeric) / nullif(sum((l.s ->> 'revenue')::numeric), 0), 4)) end)
+      || case when v_days then jsonb_build_object('payAccess', case when v_pay then 'full' else 'total' end) else '{}'::jsonb end
       from lines l);
 end $$;
 
@@ -307,4 +329,25 @@ begin
       'machines', coalesce((select jsonb_agg(jsonb_build_object('id', m.id, 'name', m.name, 'code', m.code, 'reason', m.reason, 'records', m.records) order by m.name, m.id)
                               from machines m where v_machines), '[]'::jsonb),
       'peopleListed', v_people, 'machinesListed', v_machines));
+end $$;
+
+-- ── the days of a bill ──────────────────────────────────────────────────────────────────────────────
+create or replace function public.get_dp_bill_covers(p_invoice uuid) returns jsonb
+  language plpgsql stable security definer set search_path = public, pg_temp as $$
+declare v_purchase uuid;
+begin
+  perform public.assert_not_light();
+  perform public.assert_is_active_member();
+  select i.procurement_id into v_purchase from public.procurement_invoices i where i.id = p_invoice and i.org_id = (select public.auth_org_id());
+  if not found then raise exception 'DP_NOT_FOUND: this bill does not exist' using errcode = 'P0002'; end if;
+  if not public.dp_may_record_bill(v_purchase) then
+    raise exception 'DP_ROLE: you have no right to read this' using errcode = '42501';
+  end if;
+  return jsonb_build_object(
+    'covers', (select coalesce(jsonb_agg(jsonb_build_object('id', c.id, 'groupKey', c.group_key, 'assetId', c.asset_id, 'coverFrom', c.cover_from, 'coverTo', c.cover_to)
+                                         order by c.cover_from, c.group_key, c.id), '[]'::jsonb)
+                 from public.dp_bill_covers c where c.invoice_id = p_invoice),
+    'fuelLineIds', (select coalesce(jsonb_agg(l.id order by l.id), '[]'::jsonb)
+                      from public.procurement_items l join public.daily_profit_settings s on s.org_id = l.org_id
+                     where l.procurement_id = v_purchase and l.stock_item_id = any (s.fuel_item_ids)));             -- mut:dpr_fuel_lines
 end $$;

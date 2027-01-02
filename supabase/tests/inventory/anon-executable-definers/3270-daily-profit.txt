@@ -4,7 +4,6 @@
 daily_profit_page
 daily_profit_projects
 daily_profit_day
-daily_profit_changes
 daily_profit_left_out
 get_daily_profit_setup
 get_people_home_projects

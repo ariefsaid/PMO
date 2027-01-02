@@ -8,7 +8,7 @@
 --   mut:dps_setup_group ..... 'a fuel price does not explain a material cost' mut:dps_setup_day .... 'a cost that starts later'
 --   mut:dps_changed ......... 'a second run changes nothing'
 --   mut:dps_late ............ 'a bill that arrives 200 days late'            mut:dps_fault ......... 'a fault in one organisation'
---   mut:dpc_right ........... 'REQ-28 who reads the record'                  mut:dpc_pay ........... 'INV-4 without the pay right'
+--   mut:dpr_right (3295) .... 'REQ-28 who reads the record'                  mut:dpr_changes_mask (3296) ... 'INV-4 without the pay right'
 begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path = public, extensions, pg_temp;
@@ -229,21 +229,20 @@ drop trigger aaa_refuse on daily_profit_seals;
 delete from daily_profit_changes where org_id = pg_temp.i('000a');
 insert into daily_profit_changes (org_id, project_id, work_date, settled_at, old_profit, new_profit, causes, groups) values
   (pg_temp.i('000a'), pg_temp.i('1001'), '2026-10-01', '2026-11-20T19:15:00Z', 765432.10, 654321.09, '{bill}', '[{"key": "people_monthly", "old": 111222.33, "new": 222333.44}]'),
-  (pg_temp.i('000a'), pg_temp.i('1001'), '2026-10-31', '2026-11-20T19:15:00Z', 10, 20, '{record,revenue}', '[]'), (pg_temp.i('000a'), pg_temp.i('1001'), '2026-10-15', '2026-12-01T19:15:00Z', 10, null, '{setup}', '[]'),
-  (pg_temp.i('000a'), pg_temp.i('1001'), '2026-11-01', '2026-12-01T19:15:00Z', 1, 2, '{record}', '[]'), (pg_temp.i('000a'), pg_temp.i('1002'), '2026-10-01', '2026-12-01T19:15:00Z', 1, 2, '{record}', '[]');
-create function pg_temp.changes(u text, p text default '1001', f text default '2026-10-01', t text default '2026-10-31') returns text language sql as $$
-  select pg_temp.val(u, format($q$select public.daily_profit_changes('{"project_id":"%s","from":"%s","to":"%s"}')$q$, pg_temp.i(p), f, t)) $$;
-select is((pg_temp.changes('00a1'))::jsonb, jsonb_build_array(
-  jsonb_build_object('projectId', pg_temp.i('1001'), 'date', '2026-10-15', 'settledAt', '2026-12-01T19:15:00+00:00', 'oldProfit', 10, 'newProfit', null, 'amountsShown', true, 'causes', '["setup"]'::jsonb, 'groups', '[]'::jsonb),
-  jsonb_build_object('projectId', pg_temp.i('1001'), 'date', '2026-10-31', 'settledAt', '2026-11-20T19:15:00+00:00', 'oldProfit', 10, 'newProfit', 20, 'amountsShown', true, 'causes', '["record", "revenue"]'::jsonb, 'groups', '[]'::jsonb),
+  (pg_temp.i('000a'), pg_temp.i('1001'), '2026-10-01', '2026-12-01T19:15:00Z', 10, null, '{record,setup}', '[]'),
+  (pg_temp.i('000a'), pg_temp.i('1001'), '2026-10-02', '2026-12-01T19:15:00Z', 1, 2, '{record}', '[]'), (pg_temp.i('000a'), pg_temp.i('1002'), '2026-10-01', '2026-12-01T19:15:00Z', 1, 2, '{record}', '[]');
+create function pg_temp.changes(u text, d text default '2026-10-01') returns text language sql as $$
+  select pg_temp.val(u, format($q$select public.daily_profit_day('{"project_id":"%s","date":"%s"}') -> 'changes'$q$, pg_temp.i('1001'), d)) $$;
+select is((select jsonb_agg(c - 'id' order by n) from jsonb_array_elements(pg_temp.changes('00a1')::jsonb) with ordinality x(c, n)), jsonb_build_array(
+  jsonb_build_object('projectId', pg_temp.i('1001'), 'date', '2026-10-01', 'settledAt', '2026-12-01T19:15:00+00:00', 'oldProfit', 10, 'newProfit', null, 'amountsShown', true, 'causes', '["record", "setup"]'::jsonb, 'groups', '[]'::jsonb),
   jsonb_build_object('projectId', pg_temp.i('1001'), 'date', '2026-10-01', 'settledAt', '2026-11-20T19:15:00+00:00', 'oldProfit', 765432.10, 'newProfit', 654321.09, 'amountsShown', true, 'causes', '["bill"]'::jsonb,
-    'groups', '[{"key": "people_monthly", "old": 111222.33, "new": 222333.44}]'::jsonb)), 'REQ-27 the changes of the period and the project come back, the newest run first');
+    'groups', '[{"key": "people_monthly", "old": 111222.33, "new": 222333.44}]'::jsonb)), 'REQ-27 the changes of the day and the project come back, the newest run first');
 select is((select string_agg(w.label, ', ' order by w.k) from who w where pg_temp.changes(w.k) like '[%'), 'Admin, Finance, Executive, own PM, PCM, OM', 'REQ-28 who reads the record of a project');
 select is((select string_agg(distinct pg_temp.changes(w.k), ', ') from who w where w.label in ('other PM', 'HR Officer', 'Engineer', 'Other Admin')), '42501 DP_ROLE', 'INV-2 a person without the right and another organisation are refused');
 select is((select string_agg(w.label, ', ' order by w.k) from who w where pg_temp.changes(w.k) like '[%' and pg_temp.changes(w.k) ~ '765432|654321|111222|222333|people_monthly'), 'Admin, Finance, Executive', 'INV-4 without the pay right no amount of the record leaves the database');
-select is((pg_temp.changes('00a4'))::jsonb -> 2, jsonb_build_object('projectId', pg_temp.i('1001'), 'date', '2026-10-01', 'settledAt', '2026-11-20T19:15:00+00:00', 'oldProfit', null, 'newProfit', null, 'amountsShown', false, 'causes', '["bill"]'::jsonb, 'groups', '[]'::jsonb),
+select is((pg_temp.changes('00a4'))::jsonb -> 1 #- '{id}', jsonb_build_object('projectId', pg_temp.i('1001'), 'date', '2026-10-01', 'settledAt', '2026-11-20T19:15:00+00:00', 'oldProfit', null, 'newProfit', null, 'amountsShown', false, 'causes', '["bill"]'::jsonb, 'groups', '[]'::jsonb),
   'INV-4 without the pay right the cause and the date stay');
-select is(pg_temp.changes('00a1', '1001', '2026-10-31', '2026-10-01') || ', ' || pg_temp.changes('00a1', '1001', '', '2026-10-01'), '22023 DP_PERIOD, 23514 DP_BAD_DATE', 'a period that ends before it starts and a missing date are refused');
+select is(pg_temp.changes('00a1', ''), '23514 DP_BAD_DATE', 'a missing date is refused');
 
 select * from finish();
 rollback;

@@ -3,16 +3,15 @@ import type { TFunction } from 'i18next';
 import type { ProfitDay } from '@/src/lib/dailyProfit/contract';
 import { formatDay } from '@/src/lib/format';
 import { wholeMonthOf } from '../periodMath';
-import { isLoss } from './dailyProfitAddress';
+import { profitKind } from './dailyProfitAddress';
 import { money, periodName } from './dailyProfitWords';
 
 const WIDTH = 520;
 const HALF = 64;
 const LEFT = 4;
 
-type Bar = 'profit' | 'loss' | 'open' | 'none';
+type Bar = ReturnType<typeof profitKind>;
 const FILL: Record<Bar, string> = { profit: 'fill-success', loss: 'fill-destructive', open: 'fill-muted-foreground/35', none: 'fill-muted-foreground/40' };
-const barOf = (day: ProfitDay): Bar => (day.profit === null || day.failed ? 'none' : isLoss(day) ? 'loss' : day.counted || day.state === 'non_working' ? 'profit' : 'open');
 
 /** The days under the chart that carry a label: 1, 8, 15, 22 and 29 of a month, else about six dates of the range. */
 function labelled(days: readonly ProfitDay[], whole: boolean): (day: ProfitDay, index: number) => string | null {
@@ -39,7 +38,7 @@ export const ProfitBars: React.FC<{ t: TFunction; days: readonly ProfitDay[]; cu
       <svg viewBox={`0 0 ${WIDTH} ${HALF * 2 + 22}`} className="mt-2 block w-full max-w-160" role="img" aria-label={t('summary.chartLabel', { period: periodName(from, to), loss: lossDays })}>
         <line x1={0} x2={WIDTH} y1={HALF} y2={HALF} className="stroke-border" />
         {days.map((day, index) => {
-          const kind = barOf(day);
+          const kind = profitKind(day);
           const height = kind === 'none' ? 2 : Math.max(2, (Math.abs(day.profit ?? 0) / top) * (HALF - 4));
           const y = kind === 'none' ? HALF - 1 : (day.profit ?? 0) >= 0 ? HALF - height : HALF;
           return (

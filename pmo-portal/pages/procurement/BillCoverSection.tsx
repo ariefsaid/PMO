@@ -15,7 +15,7 @@ import { Button } from '@/src/components/blocks/ActionButton';
 import { Icon } from '@/src/components/blocks/Icon';
 import { AssetSearchField, type AssetChoice } from '@/src/components/equipment/AssetSearchField';
 import { usePermission } from '@/src/auth/usePermission';
-import { useBillCoverMutations, useBillCovers, useFuelItemIds } from '@/src/hooks/useProcurementDetail';
+import { useBillCoverMutations, useBillCovers } from '@/src/hooks/useProcurementDetail';
 import { useEquipmentAssetIdentityById } from '@/src/hooks/useEquipmentAssetIdentities';
 import { useRentalTermHistory, useSavedRentalChecks } from '@/src/hooks/useEquipmentAvailability';
 import { usePurchaseTypes } from '@/src/hooks/usePurchaseTypes';
@@ -62,8 +62,9 @@ const RentalPurchase: React.FC<KindProps> = ({ purchase, bills, canWrite }) => {
 };
 
 const FuelPurchase: React.FC<KindProps> = ({ purchase, bills, canWrite }) => {
-  const ids = useFuelItemIds(true).data;
-  const fuel = purchase.items.filter((item) => item.stock_item_id && ids?.includes(item.stock_item_id));
+  // The answer of a bill names the lines of the purchase that are fuel, for every person who may record the bill.
+  const ids = useBillCovers(bills[0].id).data?.fuelLineIds;
+  const fuel = purchase.items.filter((item) => ids?.includes(item.id));
   if (fuel.length === 0) return null;
   const detail = fuel.map((item) => `${item.name} · ${formatNumberExact(Number(item.quantity))}`).join(', ');
   return <>{bills.map((bill) => <BillDays key={bill.id} bill={bill} poNumber={purchase.po_number} named={bills.length > 1} canWrite={canWrite} fuelDetail={detail} checks={[]} />)}</>;
@@ -90,7 +91,7 @@ const BillDays: React.FC<{ bill: Bill; canWrite: boolean; period?: Days; fuelDet
   const [removing, setRemoving] = useState<BillCover | null>(null);
   const isFuel = fuelDetail !== undefined;
   const title = t('billCover.title', 'Days of this bill');
-  const covers = (query.data ?? []).filter((cover) => (cover.groupKey === 'fuel') === isFuel);
+  const covers = (query.data?.covers ?? []).filter((cover) => (cover.groupKey === 'fuel') === isFuel);
   const rows: Row[] = [
     ...covers.map((cover) => ({ id: cover.id, cover, assetId: cover.assetId, from: cover.coverFrom, to: cover.coverTo })),
     ...checks.map((check) => ({ ...check, assetId: null })),
@@ -176,18 +177,21 @@ const BillDaysForm: React.FC<{ bill: Bill; poNumber: string | null; isFuel: bool
   const day = from ? formatDay(from) : '';
 
   // The rent basis of the machine on the billed days says which cost group the bill replaces.
-  const group = (): BillCoverGroup => {
+  const group = (): BillCoverGroup | null => {
     if (isFuel) return 'fuel';
     if (saved) return saved.groupKey;
-    const term = terms.data?.find((row) => row.rented_from <= to && (row.rented_to ?? '9999-12-31') >= from);
-    return term && term.basis !== 'month' ? 'machines_day_hour' : 'machines_monthly';
+    const term = terms.isError ? undefined : terms.data?.find((row) => row.rented_from <= to && (row.rented_to ?? '9999-12-31') >= from);
+    return term ? (term.basis === 'month' ? 'machines_monthly' : 'machines_day_hour') : null;
   };
+  // Without a term that covers the days the cost group is not known, and the form saves no guess.
+  const unknownGroup = needsMachine && machine && !existing && !terms.isPending && group() === null ? (terms.isError ? 'failed' : from && to && !reversed ? 'missing' : null) : null;
   const submit = (event: React.FormEvent) => {
     event.preventDefault();
     setTried(true);
     setSaveError(null);
-    if (!from || !to || reversed || existing || (needsMachine && !machine)) { focusFirstInvalid(); return; }
-    save.mutate({ groupKey: group(), assetId: saved ? saved.assetId : machine?.id ?? null, coverFrom: from, coverTo: to }, {
+    const groupKey = group();
+    if (!from || !to || reversed || existing || (needsMachine && !machine) || !groupKey) { focusFirstInvalid(); return; }
+    save.mutate({ groupKey, assetId: saved ? saved.assetId : machine?.id ?? null, coverFrom: from, coverTo: to }, {
       onSuccess: onClose,
       onError: (error) => { const { headline, detail } = refusal(error); setSaveError({ headline, detail }); },
     });
@@ -212,6 +216,14 @@ const BillDaysForm: React.FC<{ bill: Bill; poNumber: string | null; isFuel: bool
           <StatusNotice tone="error" role="alert">
             <span>{t('billCover.duplicate', '{{machine}} has days for this bill already.', { machine: machine.name })}</span>
             <Button type="button" variant="outline" size="sm" onClick={() => onChangeRow(existing)}>{t('billCover.changeRow', 'Change its row')}</Button>
+          </StatusNotice>
+        )}
+        {unknownGroup && machine && (
+          <StatusNotice tone="error" role="alert">
+            <span>{unknownGroup === 'failed'
+              ? t('billCover.termsFailed', 'The rental terms of {{machine}} could not be read. They say which cost this bill replaces, so nothing is saved until they are read.', { machine: machine.name })
+              : t('billCover.termsMissing', 'No rental terms of {{machine}} that you can see cover these days. They say which cost this bill replaces, so nothing is saved without them.', { machine: machine.name })}</span>
+            {unknownGroup === 'failed' && <Button type="button" variant="outline" size="sm" disabled={terms.isFetching} onClick={() => void terms.refetch()}>{t('state.retry', 'Try again')}</Button>}
           </StatusNotice>
         )}
       </div>
