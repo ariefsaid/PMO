@@ -162,6 +162,9 @@ export function HistoryResult({ session, links, onClose }: { session: HistoryImp
   );
 }
 
+/** A refused row reads in red and a left out row in the normal colour. A loaded row needs no attention. */
+const NOTE_TONE: Partial<Record<ResultRow['outcome'], string>> = { refused: 'text-destructive-text', left_out: 'text-foreground' };
+
 function ResultBody({ result, counts, session, links }: { result: PaymentHistoryImportResult; counts: ReturnType<typeof historyCounts>; session: HistoryImportSession; links: LinkCheck }) {
   const { t } = useTranslation('paymentRequestsImport');
   const { label, effect, overhead } = paymentHistoryWords(t);
@@ -182,7 +185,7 @@ function ResultBody({ result, counts, session, links }: { result: PaymentHistory
     { key: 'stored', header: t('paymentRequestsImport:history.totals.stored', 'Amount stored'), kind: 'money', align: 'num', cell: (row) => money(row.stored_amount, row) },
     { key: 'gap', header: t('paymentRequestsImport:history.totals.gap', 'Difference'), kind: 'money', align: 'num', cell: (row) => (gap(row) === 0 ? <StatusBadge tone="positive">{t('paymentRequestsImport:history.totals.same', 'Same')}</StatusBadge> : money(gap(row), row)) },
     { key: 'why', header: t('paymentRequestsImport:history.totals.why', 'Explanation'), kind: 'text', size: 260, cell: (row) => (
-      <span className="break-words">{why(row) || (gap(row) === 0 ? t('paymentRequestsImport:history.totals.all', 'Every row is loaded') : '—')}</span>) },
+      <span className={`break-words ${gap(row) === 0 ? 'text-muted-foreground' : 'text-warning-foreground'}`}>{why(row) || (gap(row) === 0 ? t('paymentRequestsImport:history.totals.all', 'Every row is loaded') : '—')}</span>) },
   ];
 
   const linkReason: Record<DeadLink['reason'], string> = {
@@ -193,7 +196,7 @@ function ResultBody({ result, counts, session, links }: { result: PaymentHistory
     { key: 'number', header: label.request_number, kind: 'primary', size: 140, cell: (row) => row.number },
     // The address stays text. A person who opens an address that was not checked leaves the app without a warning.
     { key: 'url', header: t('paymentRequestsImport:history.dead.address', 'Address'), kind: 'text', size: 460, cell: (row) => <span className="break-all">{row.url}</span> },
-    { key: 'reason', header: t('paymentRequestsImport:history.file.reason', 'Reason'), kind: 'text', size: 260, cell: (row) => linkReason[row.reason] ?? row.reason },
+    { key: 'reason', header: t('paymentRequestsImport:history.file.reason', 'Reason'), kind: 'text', size: 260, cell: (row) => <span className="text-warning-foreground">{linkReason[row.reason] ?? row.reason}</span> },
   ];
 
   const badge = (row: ResultRow) => {
@@ -211,7 +214,7 @@ function ResultBody({ result, counts, session, links }: { result: PaymentHistory
     { key: 'date', header: label.requested_on, kind: 'date', size: 120, cell: (row) => { const day = from(row)?.requested_on; return day && isValidCalendarDate(day) ? formatDay(day) : day ?? '—'; } },
     { key: 'project', header: label.project_code, kind: 'text', size: 120, cell: (row) => from(row)?.project_code ?? overhead },
     { key: 'outcome', header: t('paymentRequestsImport:history.outcome', 'Outcome'), kind: 'status', size: 120, cell: badge },
-    { key: 'note', header: t('paymentRequestsImport:history.note', 'Note'), kind: 'text', size: 320, cell: (row) => { const sent = from(row); return <span className="break-words">{sent ? effect(row.outcome, row.reason, sent) : '—'}</span>; } },
+    { key: 'note', header: t('paymentRequestsImport:history.note', 'Note'), kind: 'text', size: 320, cell: (row) => { const sent = from(row); return <span className={`break-words ${NOTE_TONE[row.outcome] ?? 'text-muted-foreground'}`}>{sent ? effect(row.outcome, row.reason, sent) : '—'}</span>; } },
   ];
   const section = (title: string, sub: string | null, table: React.ReactNode) => (
     <section aria-label={title} className="flex flex-col gap-2"><h3 className="font-semibold">{title}</h3>{sub && <p className="text-muted-foreground">{sub}</p>}{table}</section>
