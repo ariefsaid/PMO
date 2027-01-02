@@ -46,6 +46,8 @@ import { useBudgetPosition } from '@/src/hooks/useProjectPosition';
 import { useBudgetUsed } from '@/src/hooks/useBudgetUsed';
 import { useFxIdrRate } from '@/src/hooks/useFxIdrRate';
 import { idrPosition } from '@/src/lib/budget/idrPosition';
+import { claimsOnOpenOrders, ordersBesideSpending } from '@/src/lib/budget/wholeBudgetInputs';
+import { useProjectFinances } from '@/src/hooks/useProjectFinances';
 import { formatFxEquivalent, formatIdrApprox, fxRateCaption, fxRateSourceNote } from '@/src/lib/fxEquivalent';
 import { useOdooProjectActuals } from '@/src/hooks/useOdooLedger';
 import { buildBudgetSummaryRows, hasUncategorizedPurchase, resolveProjectCommitment, UNCATEGORIZED, type BudgetSummaryRow } from '@/src/lib/budget/budgetModel';
@@ -302,6 +304,10 @@ const ProjectBudget: React.FC<ProjectBudgetProps> = ({ projectId, project }) => 
   const pmoSpendRows = pmoBasis && !pmoSpendQuery.isError && pmoSpendQuery.data?.length
     ? pmoSpendQuery.data.filter((row) => row.category !== null).map((row) => ({ category: row.category as string, actual: row.recorded }))
     : null;
+  // Per category, the paid claims that an open order holds already (OD-DP-2). The position above reads the same project finances.
+  const financesQuery = useProjectFinances(projectId, { enabled: budgetContentReady && pmoBasis });
+  const claimsOnOrders = new Map(((financesQuery.data?.actuals.categories ?? []) as { category: string; claims_on_orders?: string }[])
+    .map((row) => [row.category, row.claims_on_orders]));
   const orderedVersions = [...versions].sort((a, b) => a.version - b.version);
   const selectedVersion = view === 'forecast'
     ? activeVersion
@@ -577,7 +583,7 @@ const ProjectBudget: React.FC<ProjectBudgetProps> = ({ projectId, project }) => 
     const used = compatibleBasis && row.budget > 0 && basisFiguresKnown
       ? categoryConsumption / row.budget * 100
       : null;
-    return { ...row, left, used };
+    return { ...row, left, used, ordersBeside: ordersBesideSpending(row.committed, claimsOnOrders.get(row.category)) };
   });
   const selectedCategory = view === 'actual'
     ? enrichedRows.find((row) => row.category === searchParams.get('open')) ?? null
@@ -608,7 +614,7 @@ const ProjectBudget: React.FC<ProjectBudgetProps> = ({ projectId, project }) => 
   const notSplitSpent = spentNotSplitByCategory ? totalSpent! - enrichedRows.reduce((sum, row) => sum + (row.spent ?? 0), 0) : null;
   const categoryRows = enrichedRows.filter((row) => !(row.category === UNCATEGORIZED && row.budget === 0 && row.spent === 0 && (row.committed ?? 0) === 0));
   const displayRows: (typeof enrichedRows) = notSplitSpent !== null && notSplitSpent !== 0
-    ? [...categoryRows, { category: NOT_SPLIT_CATEGORY, budget: 0, spent: notSplitSpent, committed: 0, lines: [], left: null, used: null }]
+    ? [...categoryRows, { category: NOT_SPLIT_CATEGORY, budget: 0, spent: notSplitSpent, committed: 0, ordersBeside: 0, lines: [], left: null, used: null }]
     : categoryRows;
   const budgetRowName = (row: Pick<BudgetSummaryRow, 'category'>) => isNotSplitRow(row)
     ? t('projectDetail.budget.uncategorizedTotalKnown', 'Not split by category')
@@ -616,7 +622,8 @@ const ProjectBudget: React.FC<ProjectBudgetProps> = ({ projectId, project }) => 
   const projectConsumptionIncludesOrders = position.ledgerBasis === 'pmo';
   const projectBudgetBasisKnown = position.ledgerBasis === 'pmo' || position.ledgerBasis === 'erp';
   const totalCommitted = canSeeCommitments ? resolveProjectCommitment(position.openCommitment, enrichedRows) : null;
-  const totalLeft = budgetLeftAfterOrders(position.budgetComparisonKnown && compatibleBasis ? position.budget : null, canSeeActuals ? position.spent : null, totalCommitted);
+  const totalOrdersBeside = ordersBesideSpending(totalCommitted, claimsOnOpenOrders(position));
+  const totalLeft = budgetLeftAfterOrders(position.budgetComparisonKnown && compatibleBasis ? position.budget : null, canSeeActuals ? position.spent : null, totalOrdersBeside);
   const totalLeftLabel = t('projectDetail.budget.leftAfterOrders', 'Left after open orders');
   const totalLeftFormula = t('projectDetail.budget.leftFormula', 'Calculated as budget minus spent and open orders, before tax.');
   const budgetAvailable = position.budgetAvailable ?? (position.spent === null || position.budgetComparisonKnown);
@@ -678,11 +685,11 @@ const ProjectBudget: React.FC<ProjectBudgetProps> = ({ projectId, project }) => 
     watch: { key: 'watch', variant: 'warn', label: t('projectDetail.budget.watch', 'Watch') },
     onTrack: { key: 'onTrack', variant: 'neutral', label: t('projectDetail.budget.onTrack', 'On track') },
   } satisfies Record<BudgetStatusKey, { key: BudgetStatusKey; variant: 'warn' | 'lost' | 'neutral'; label: string }>;
-  const getStatus = (row: { budget: number; spent: number | null; committed: number | null; used: number | null; left: number | null }) => {
+  const getStatus = (row: { budget: number; spent: number | null; committed: number | null; ordersBeside: number | null; used: number | null; left: number | null }) => {
     if (row.budget === 0 && ((row.spent ?? 0) > 0 || (row.committed ?? 0) > 0)) return statuses.notBudgeted;
     if (row.used === null || row.left === null) return null;
     if (row.left < 0) return statuses.overBudget;
-    const leftAfterOrders = budgetLeftAfterOrders(row.budget, row.spent, row.committed);
+    const leftAfterOrders = budgetLeftAfterOrders(row.budget, row.spent, row.ordersBeside);
     if (projectConsumptionIncludesOrders && leftAfterOrders === null) return null;
     if (projectConsumptionIncludesOrders && leftAfterOrders !== null && leftAfterOrders < 0) {
       return statuses.overBudget;
@@ -711,7 +718,7 @@ const ProjectBudget: React.FC<ProjectBudgetProps> = ({ projectId, project }) => 
   const findings = view === 'actual' && selectedVersion?.status === 'Active' ? budgetFindings({
     rows: categoryRows.map((row) => ({
       ...row,
-      leftAfterOrders: projectConsumptionIncludesOrders ? budgetLeftAfterOrders(row.budget, row.spent, row.committed) : null,
+      leftAfterOrders: projectConsumptionIncludesOrders ? budgetLeftAfterOrders(row.budget, row.spent, row.ordersBeside) : null,
       status: getStatus(row)?.key ?? null,
     })),
     spendingKnown: canSeeActuals && totalSpent !== null && !checkingSpending,
@@ -769,7 +776,7 @@ const ProjectBudget: React.FC<ProjectBudgetProps> = ({ projectId, project }) => 
   const idr = idrPosition({
     budget: { amount: totalBudget, currency: activeBudgetCurrency },
     spent: { amount: totalSpent, currency: totalSpentCurrency },
-    committed: { amount: totalCommitted, currency: project.currency },
+    committed: { amount: totalOrdersBeside, currency: project.currency },
   }, fxMatch?.rate ?? null);
   const hasForeign = [activeBudgetCurrency, totalSpentCurrency, project.currency].some((currency) => currency !== 'IDR');
   const rateReason = idrRate.status === 'none' ? tCommon('finance:fx.noRate', 'No exchange rate uploaded')

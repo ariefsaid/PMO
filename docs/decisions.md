@@ -4390,7 +4390,12 @@ reads it. This is a separate change from daily profit, so OD-DP-1 stays as it is
 | The line names no purchase | The claim line, as before. |
 | The purchase counts in a work order of the project | That work order holds the cost. The claim line adds nothing to any work order. |
 | The purchase counts in no work order | The work order of the claim holds the line. Project cost still counts the spending once. |
+| Budget used and left after open orders | The open order and its paid claim count once. The amount of the order counts. |
 | The project reads the ledger of the accounting system | The ledger. The link changes nothing. |
+
+Budget used and left after open orders add the spending and the open orders. An open order counts there, so a paid claim of that
+order adds nothing. This holds for the project, for each budget category and for what is left after a purchase. The claim is taken
+off in its own budget category. The database decides the amount, and the screens use it.
 
 Each figure asks its own rule whether a purchase counts. One database function, `claim_line_purchases`, gives the link to all of them.
 Who can read a figure does not change.
