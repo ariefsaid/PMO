@@ -5,7 +5,6 @@ import { TextField } from '@/src/components/blocks/fields';
 import { FormGrid, type SubmitError } from '@/src/components/blocks/form';
 import { focusFirstInvalid } from '@/src/components/blocks/form/focusFirstInvalid';
 import { ListState } from '@/src/components/blocks/ListState';
-import { SettingRow } from '@/src/components/blocks/SettingRow';
 import { SettingsSection } from '@/src/components/blocks/SettingsSection';
 import { useToast } from '@/src/components/blocks/Toast';
 import { EntityFormModal } from '@/src/components/templates/EntityFormModal';
@@ -41,21 +40,17 @@ export const LabourClasses: React.FC<{
 
   return <>
     <SettingsSection title={t('labourCost.classes', 'Labour classes')}
+      action={canManage && query.data && !query.isError && <Button variant="outline" size="sm" disabled={blocked('new-class')} onClick={() => setClassForm({ mode: 'add' })}>{t('labourCost.addClass', 'Add class')}</Button>}
       notice={query.isError ? <ListState variant="error" title={t('labourCost.loadError', 'Labour cost settings could not be loaded.')} retryLabel={t('admin.retry', 'Retry')} onRetry={() => void query.refetch()} />
         : !query.data && <ListState variant="loading" rows={2} />}>
-      {!query.isError && query.data && <>
-        <ul className="divide-y divide-border px-4 text-control" data-testid="labour-classes">{classes.map((c) => (
+      {!query.isError && query.data && <ul className="divide-y divide-border px-4 text-control" data-testid="labour-classes">{classes.map((c) => (
           <li key={c.id} className="flex min-h-11 items-center justify-between gap-3 py-2">
             <span className={c.archivedAt ? 'text-muted-foreground' : 'font-medium'}>{c.name}{c.archivedAt ? ` (${t('labourCost.archived', 'archived')})` : ''}</span>
             {canManage && <RowMenu ariaLabel={t('labourCost:classMenu', 'Actions for {{name}}', { name: c.name })} items={[
               { label: t('labourCost.rename', 'Rename'), disabled: blocked('class:' + c.id), onClick: () => setClassForm({ mode: 'rename', row: c }) },
               { label: c.archivedAt ? t('labourCost.restore', 'Restore') : t('labourCost.archive', 'Archive'), disabled: blocked('class:' + c.id), onClick: () => archive(c) },
             ]} />}
-          </li>))}</ul>
-        {canManage && <SettingRow label={t('labourCost.addClass', 'Add class')}>
-          <Button variant="outline" size="sm" disabled={blocked('new-class')} onClick={() => setClassForm({ mode: 'add' })}>{t('labourCost.addClass', 'Add class')}</Button>
-        </SettingRow>}
-      </>}
+          </li>))}</ul>}
     </SettingsSection>
     {classForm && <ClassFormModal shared={shared} target={classForm} refusals={refusals} onClose={() => setClassForm(null)}
       onSave={async (code, name) => {

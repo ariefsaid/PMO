@@ -139,7 +139,7 @@ export default function LabourCost() {
   return <div data-testid="labour-cost-settings">
     <ListPage title={title} {...(ready && tab === 'people' ? list : {})}
       headerSubtitle={<>
-        {unpriced && <LinkButton variant="link" className="h-auto p-0 text-primary-text max-sm:min-h-11" onClick={() => url.setFilters({ tab: '', view: 'unpriced', q: '', class: '', page: '' })}>
+        {unpriced && <LinkButton variant="link" className="h-auto shrink justify-start p-0 text-left whitespace-normal text-primary-text max-sm:min-h-11" onClick={() => url.setFilters({ tab: '', view: 'unpriced', q: '', class: '', page: '' })}>
           {t('finding', '{{people}} people have {{hours}} hours without a rate', { count: waiting.unpricedPeople, people: waiting.unpricedPeople, hours: text.number(waiting.unpricedHours) })}</LinkButton>}
         {!canManage && <SettingsReadOnlyNotice>{t('readOnly', 'Only Admin or Finance can change rates.')}</SettingsReadOnlyNotice>}
       </>}
