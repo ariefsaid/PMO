@@ -453,19 +453,21 @@ select is((select count(*)::int from get_procurement_approval_routes(array(selec
             where g.route = 'project' and g.approvers = '[{"id":"a0923000-0000-0000-0000-0000000000f2","full_name":"SRS PM D"}]'::jsonb), 2,
   'AC-APR-055: and names the named approver');
 
--- ── Structure: the figure readers and the logic are reached only from the route and the two list RPCs.
+-- ── Structure: the figure readers and the logic are reached only from the route, the two list RPCs and the waiting list of payment requests.
+-- payment_request_project_holders_many is allowed: it only lists who waits. Every decision asks payment_request_step_holders, which asks the route.
+-- It is a definer for internal use, so the definer assertion below leaves it out on purpose.
 reset role;
 select is((select array_agg(proname::text order by proname) from pg_proc
             where pronamespace = 'public'::regnamespace and prosrc like '%spend_approval_route_from_figures%'
               and proname <> 'spend_approval_route_from_figures'),
-  array['get_expense_claim_approval_routes', 'get_procurement_approval_routes', 'spend_approval_route'],
-  'AC-APR-054: only the route and the two list RPCs call the figures-taking logic');
+  array['get_expense_claim_approval_routes', 'get_procurement_approval_routes', 'payment_request_project_holders_many', 'spend_approval_route'],
+  'AC-APR-054: only the route, the two list RPCs and the waiting list of payment requests call the figures-taking logic');
 select is((select array_agg(proname::text order by proname) from pg_proc
             where pronamespace = 'public'::regnamespace
               and (prosrc like '%spend_approval_project_figures%' or prosrc like '%spend_approval_line_figures%')
               and proname not in ('spend_approval_project_figures', 'spend_approval_line_figures')),
-  array['get_expense_claim_approval_routes', 'get_procurement_approval_routes', 'spend_approval_route'],
-  'AC-APR-054: only the route and the two list RPCs read the figures');
+  array['get_expense_claim_approval_routes', 'get_procurement_approval_routes', 'payment_request_project_holders_many', 'spend_approval_route'],
+  'AC-APR-054: only the route, the two list RPCs and the waiting list of payment requests read the figures');
 select is((select count(*)::int from pg_proc where pronamespace = 'public'::regnamespace and prosecdef
              and proname in ('spend_approval_route', 'spend_approval_route_from_figures', 'spend_approval_project_figures',
                              'spend_approval_line_figures', 'get_procurement_approval_routes', 'get_expense_claim_approval_routes')), 0,
