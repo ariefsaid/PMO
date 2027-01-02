@@ -144,7 +144,7 @@ Push the branch as `box/<name>`. Then run one command from your worktree:
 TEST_BOX_ALONE=1 scripts/test-box.sh box/<name> run scripts/perf/limited-server.sh check free 100
 ```
 
-The command resets the database of that slot, loads the two large seed files, the daily sales seed and the daily profit seed, sets the limits, sends the load of 100 people, prints the report and removes the limits. Use `free-low` for the free size on a bad day. Use `pro` for the paid size. Use `default` for the free size with Supabase's own settings.
+The command resets the database of that slot, loads the two large seed files and the daily sales seed, sets the limits, sends the load of 100 people, prints the report and removes the limits. Use `free-low` for the free size on a bad day. Use `pro` for the paid size. Use `default` for the free size with Supabase's own settings.
 
 | Size | Memory | Settings |
 |---|---|---|

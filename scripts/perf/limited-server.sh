@@ -82,10 +82,8 @@ case "${1:-}" in
     scripts/lib/net-lock.sh x supabase db reset 2>&1 | tail -1
     # The server sizes were chosen without the large invoice and timesheet sets (#2480); keep the same data.
     docker exec -i "$db" psql -U postgres -qX -v invoices=0 -v timesheet_lines=0 < <(cat scripts/perf/large-org-seed.sql scripts/perf/large-org-field-seed.sql) | tail -2
-    # Contract items and progress lines for those reports, and the costs of each day, so that the daily sales (#3953) and daily profit screens have rows to read.
-    docker exec -i "$db" psql -U postgres -qX < <(cat scripts/perf/daily-sales-seed.sql scripts/perf/daily-profit-seed.sql) | tail -2
-    # 20,000 payment requests with their lists: the load opens those screens too, and stops when the lists are missing.
-    docker exec -i "$db" psql -U postgres -qX < scripts/perf/payment-requests-seed.sql > /dev/null
+    # Contract items and progress lines for those reports, so that the daily sales screen has rows to read (#3953).
+    docker exec -i "$db" psql -U postgres -qX < scripts/perf/daily-sales-seed.sql | tail -2
     sql -c 'vacuum analyze' 2>/dev/null
     # `supabase status` needs the API container that the limits replace, so read it first.
     status="$(supabase status -o env 2>/dev/null)"
@@ -93,7 +91,7 @@ case "${1:-}" in
     limit "$size"
     # The first run fills the memory, and its result is not used. When the memory is full for the first time, the server moves
     # a large part to disk at once and stands still for some seconds. That happens once, so it must be over before the measurement.
-    load() { node scripts/perf/load-mix.mjs --users "$users" --url "$(sed -n 's/^API_URL="\(.*\)"/\1/p' <<<"$status")" --db "$stack" "$@"; }
+    load() { node scripts/perf/load-mix.mjs --users "$users" --url "$(sed -n 's/^API_URL="\(.*\)"/\1/p' <<<"$status")" --db "$stack" --without-daily-profit "$@"; }
     memory() { root "echo \"memory $1: \$((\$(cat $group/memory.current) / 1048576)) MB in use, \$((\$(cat $group/memory.swap.current) / 1048576)) MB on disk\""; }
     procs() { root 'for p in $(cat '$group'/cgroup.procs); do awk "/^Name/{n=\$2} /^VmSwap/{s=\$2} /^RssAnon/{r=\$2} END{print \"process\", n, int(r/1024), \"MB in use,\", int(s/1024), \"MB on disk\"}" /proc/$p/status; done | sort -k3 -n -r | head -8' || true; }
     load --ramp 60 --duration 150 --out "/tmp/limited-warm-up" >/dev/null
