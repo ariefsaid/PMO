@@ -1,5 +1,5 @@
 -- Payment requests, second story: who may not pay a bill that a payment request made.
--- The requester and the person who approved (Finance approval or fast track check) do not pay that bill. An Admin is not exempt. A bill that nobody
+-- The requester, each earlier requester of a request that was taken over, and the person who approved (Finance approval or fast track check) do not pay that bill. An Admin is not exempt. A bill that nobody
 -- requested has none of these rules. The rule does not read the switch: it stays when an organisation turns payment requests off.
 -- Every payment passes the trigger on payments, for each way to record one. A write without a signed-in person is the mirror of a connected system
 -- and passes: the payer was asked before the document left.
@@ -17,7 +17,7 @@ create or replace function public.payment_request_payer_refusal(p_procurement_id
 declare v_code text;
 begin
   select case
-           when r.requester_id = p_actor then 'PR_PAYER_REQUESTER: you requested this payment'                                              -- mut:pr_payer_requester
+           when public.payment_request_requested_by(r.id, p_actor) then 'PR_PAYER_REQUESTER: you requested this payment'                    -- mut:pr_payer_requester
            when p_actor in (r.finance_approver_id, r.fast_track_checker_id) then 'PR_PAYER_APPROVER: you approved this payment request'     -- mut:pr_payer_approver
            else 'PR_TAX_NOT_CHOSEN: choose the withheld tax of this bill first' end
     into v_code
@@ -25,9 +25,9 @@ begin
     join public.payment_requests r on r.id = i.payment_request_id
    where i.procurement_id = p_procurement_id and (i.id = p_invoice_id or p_invoice_id is null)                                              -- mut:pr_payer_null_bill
      and i.voided_at is null and coalesce(i.erp_docstatus, 1) <> 2 and i.erp_cancelled_at is null
-     and (r.requester_id = p_actor or coalesce(p_actor in (r.finance_approver_id, r.fast_track_checker_id), false)
+     and (public.payment_request_requested_by(r.id, p_actor) or coalesce(p_actor in (r.finance_approver_id, r.fast_track_checker_id), false)
           or (r.handling = 'fast_track' and r.tax_confirmed_at is null))                                                                    -- mut:pr_payer_tax
-   order by (r.requester_id = p_actor) desc nulls last, coalesce(p_actor in (r.finance_approver_id, r.fast_track_checker_id), false) desc limit 1;
+   order by public.payment_request_requested_by(r.id, p_actor) desc, coalesce(p_actor in (r.finance_approver_id, r.fast_track_checker_id), false) desc limit 1;
   if v_code is not null then return v_code; end if;
   -- A request that is approved and has no bill yet: a payment without a bill, or of a mirrored bill that no request claims, could pay it unseen.
   if exists (select 1 from public.payment_requests r where r.procurement_id = p_procurement_id and r.status = 'approved' and r.bill_state = 'to_push')

@@ -288,6 +288,10 @@ begin
            tax_treatment = r.tax_treatment, tax_amount = r.tax_amount, currency = r.currency, budget_category = r.budget_category, payment_channel_id = r.payment_channel_id,
            description = r.description, wanted_payment_date = r.wanted_payment_date, handling = r.handling, handling_reason = r.handling_reason, updated_at = r.updated_at
      where x.id = r.id;
+    -- The item lines name the items of one purchase.
+    if r.procurement_id is distinct from o.procurement_id then
+      delete from public.payment_request_match_lines m where m.request_id = r.id;                                                       -- mut:save_lines
+    end if;
   end if;
   perform public.payment_request_follow_documents(r.id, o.doc_kind, o.amount);
   return public.payment_request_draft_answer(r.id);
@@ -466,6 +470,30 @@ begin
 end $$;
 
 -- ── cancel ─────────────────────────────────────────────────────────────────────────────────────────
+-- Cancels the purchase that this request made when nothing is recorded on it, no other open request is on it and the caller may cancel it. Otherwise the
+-- purchase stays and the answer is false. payment_request_cancel and payment_request_link_order (3241) ask it. The caller holds the lock of the purchase.
+create function public.payment_request_cancel_unused_purchase(p_procurement_id uuid, p_request_id uuid) returns boolean
+  language plpgsql volatile security definer set search_path = public, pg_temp as $$
+declare v_cancelled boolean := false;
+begin
+  if exists (select 1 from public.procurements p where p.id = p_procurement_id and p.status not in ('Rejected', 'Cancelled') and p.po_number is null)
+     and not exists (select 1 from public.purchase_orders x where x.procurement_id = p_procurement_id) and not exists (select 1 from public.procurement_receipts x where x.procurement_id = p_procurement_id)
+     and not exists (select 1 from public.procurement_invoices x where x.procurement_id = p_procurement_id) and not exists (select 1 from public.payments x where x.procurement_id = p_procurement_id)
+     and not exists (select 1 from public.procurement_erp_links x where x.procurement_id = p_procurement_id)                            -- mut:cancel_used_purchase
+     and not exists (select 1 from public.payment_requests x where x.procurement_id = p_procurement_id and x.id <> p_request_id
+                        and x.status in ('waiting', 'returned', 'approved')) then                                                       -- mut:cancel_other_request
+    begin
+      perform set_config('pmo.payment_request_internal', 'on', true);
+      perform public.transition_procurement(p_procurement_id, 'Cancelled', null);
+      v_cancelled := true;
+    exception when insufficient_privilege or raise_exception or check_violation then null;   -- the caller may not cancel this purchase: it stays
+    end;
+    perform set_config('pmo.payment_request_internal', '', true);
+  end if;
+  return v_cancelled;
+end $$;
+revoke all on function public.payment_request_cancel_unused_purchase(uuid, uuid) from public, anon, authenticated, service_role;
+
 -- It works while the organisation is paused, so it does not call payment_request_require_on.
 create or replace function public.payment_request_cancel(p_request_id uuid, p_reason text default null) returns jsonb
   language plpgsql volatile security definer set search_path = public, pg_temp as $$
@@ -483,20 +511,7 @@ begin
   end if;
   if not public.payment_request_may_cancel(r.id, auth.uid()) then raise exception 'not authorized' using errcode = '42501'; end if;     -- mut:cancel_who
   if r.purchase_made_by_request and p.id is not null then
-    v_result := 'kept';
-    if p.status not in ('Rejected', 'Cancelled') and p.po_number is null
-       and not exists (select 1 from public.purchase_orders x where x.procurement_id = p.id) and not exists (select 1 from public.procurement_receipts x where x.procurement_id = p.id)
-       and not exists (select 1 from public.procurement_invoices x where x.procurement_id = p.id) and not exists (select 1 from public.payments x where x.procurement_id = p.id)
-       and not exists (select 1 from public.procurement_erp_links x where x.procurement_id = p.id)                                      -- mut:cancel_used_purchase
-       and not exists (select 1 from public.payment_requests x where x.procurement_id = p.id and x.id <> r.id and x.status in ('waiting', 'returned', 'approved')) then
-      begin
-        perform set_config('pmo.payment_request_internal', 'on', true);
-        perform public.transition_procurement(p.id, 'Cancelled', null);
-        v_result := 'cancelled';
-      exception when insufficient_privilege or raise_exception or check_violation then null;   -- the caller may not cancel this purchase: it stays
-      end;
-      perform set_config('pmo.payment_request_internal', '', true);
-    end if;
+    v_result := case when public.payment_request_cancel_unused_purchase(p.id, r.id) then 'cancelled' else 'kept' end;
   end if;
   update public.payment_request_steps x set status = 'cancelled' where x.request_id = r.id and x.status = 'waiting';                    -- mut:cancel_steps
   update public.payment_requests x set status = 'cancelled', updated_at = clock_timestamp() where x.id = r.id;

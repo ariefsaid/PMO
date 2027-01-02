@@ -58597,6 +58597,16 @@
     },
     {
       "schema": "public",
+      "name": "payment_request_cancel_unused_purchase",
+      "arguments": "p_procurement_id uuid, p_request_id uuid",
+      "argumentNames": [
+        "p_procurement_id",
+        "p_request_id"
+      ],
+      "execute": false
+    },
+    {
+      "schema": "public",
       "name": "payment_request_channels_shown",
       "arguments": "p_org uuid",
       "argumentNames": [
@@ -59114,6 +59124,15 @@
     },
     {
       "schema": "public",
+      "name": "payment_request_received_covers",
+      "arguments": "p_request_id uuid",
+      "argumentNames": [
+        "p_request_id"
+      ],
+      "execute": false
+    },
+    {
+      "schema": "public",
       "name": "payment_request_received_value",
       "arguments": "p_procurement_id uuid",
       "argumentNames": [
@@ -59164,6 +59183,16 @@
       "arguments": "p_step text",
       "argumentNames": [
         "p_step"
+      ],
+      "execute": false
+    },
+    {
+      "schema": "public",
+      "name": "payment_request_requested_by",
+      "arguments": "p_request_id uuid, p_user uuid",
+      "argumentNames": [
+        "p_request_id",
+        "p_user"
       ],
       "execute": false
     },

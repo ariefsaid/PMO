@@ -56,10 +56,12 @@ end $$;
 drop function public.payment_request_similar_bills(uuid);
 drop function public.payment_request_step_seen(uuid, text);
 drop function public.payment_request_approves_purchase(boolean, numeric, numeric);
+drop function public.payment_request_requested_by(uuid, uuid);
 drop function public.payment_request_assert_bill_fits(uuid, uuid);
 drop function public.payment_request_assert_tax(text, numeric, numeric);
 drop function public.payment_request_open_next(uuid, boolean);
 drop function public.payment_request_project_covered(uuid);
+drop function public.payment_request_received_covers(uuid);
 drop function public.payment_request_current_steps(uuid);
 drop function public.payment_request_lock(uuid);
 

@@ -210,6 +210,7 @@ grant execute on function public.payment_required_document_archive(uuid) to auth
 -- Who: any active member with a full account; an existing request only by its requester.
 -- Creates a draft, or updates the facts of the caller's own draft or returned request. p_fields is PaymentRequestFields: a key that is
 --   missing keeps its value, a key that is null clears it.
+-- A returned request that moves to another purchase loses its item lines.
 -- p_client_request_id makes a retry return the first draft. While the request is a draft its required documents follow the kind and the
 --   amount.
 -- Returns: {id, status, updated_at, documents: [{id, required_document_id, name, note, tax_document, sort}]}.
@@ -288,7 +289,7 @@ grant execute on function public.payment_request_send(uuid) to authenticated;
 -- Who: the persons payment_request_may_cancel admits.
 -- Cancels a request before the Finance approval and closes its open steps. It also works while the organisation is paused, so it does not
 --   call payment_request_require_on.
--- A purchase that the request made is cancelled with it when it has no order, receipt, bill or payment and the caller may cancel it.
+-- A purchase that the request made is cancelled with it when nothing is recorded on it, no other open request is on it and the caller may cancel it.
 --   Otherwise it stays and the project approvers are told.
 -- Returns: {id, status, purchase: 'cancelled' | 'kept' | 'none'}.
 -- Refuses: PR_BAD_STATE (approved, rejected, cancelled or imported).

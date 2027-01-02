@@ -73,7 +73,8 @@ begin
   if p_fast_track_enabled and public.domain_externally_owned(v_org, 'procurement') then                                                 -- mut:fast_erp
     raise exception 'PR_FAST_ERP: the fast track is not available while a connected system owns purchases' using errcode = '23514';
   end if;
-  select x.payment_requests_enabled into v_was from public.organizations x where x.id = v_org for update;
+  -- FOR NO KEY UPDATE: a send adds rows that point at the organisation, and neither of the two waits for the other on this row.
+  select x.payment_requests_enabled into v_was from public.organizations x where x.id = v_org for no key update;                        -- mut:settings_org_lock
   if p_enabled is not null and p_enabled is distinct from v_was then
     if p_enabled and not coalesce((select r.checks_ready from public.payment_request_release r), false) then                            -- mut:not_ready
       raise exception 'PR_NOT_READY: payment requests cannot be turned on before their checks exist' using errcode = 'P0001';

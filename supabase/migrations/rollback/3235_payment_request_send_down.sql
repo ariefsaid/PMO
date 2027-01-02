@@ -97,6 +97,7 @@ end $$;
 
 drop function public.payment_request_detail_checks(uuid, boolean);
 drop function public.payment_request_waiting(uuid[]);
+drop function public.payment_request_cancel_unused_purchase(uuid, uuid);
 drop function public.payment_request_supplier_has_tax_number(uuid);
 drop function public.payment_list_open_amounts(uuid, uuid[]);
 drop function public.payment_request_draft_answer(uuid);

@@ -2,7 +2,7 @@
 -- The requester and the approver do not pay the bill of a payment request, by any way to record a payment. A bill that nobody requested is paid as before.
 -- People: en requests, pm approves the project, f1 checks the documents, f2 the tax, f3 gives the Finance approval. f1 and f2 may pay.
 -- MUTATION NOTES (break the line tagged in 3243; an assertion of the named section must go red; restore):
---   refusal ....... mut:pr_payer_requester, pr_payer_approver, pr_payer_null_bill, pr_payer_tax, pr_payer_pending
+--   refusal ....... mut:pr_payer_requester (and both arms of payment_request_requested_by in 3241), pr_payer_approver, pr_payer_null_bill, pr_payer_tax, pr_payer_pending
 --   create ........ mut:pr_payer_trigger
 --   paid step ..... mut:pr_paid_branch, pr_step_scheduled, pr_step_no_scheduled, pr_step_bills, pr_step_refuse
 begin;
@@ -51,6 +51,20 @@ do $$ begin perform pg_temp.purchase('p-t1'), pg_temp.request('t1', 'p-t1', '{"h
 select is((select string_agg(u || ' ' || pg_temp.refusal('p-t1', pg_temp.b('t1'), u), ', ' order by u) from unnest(array['en', 'f1', 'f2']) u), 'en PR_PAYER_REQUESTER, f1 PR_PAYER_APPROVER, f2 PR_TAX_NOT_CHOSEN', 'refusal: a fast track bill also waits for its tax');
 update payment_requests set tax_confirmed_at = now() where id = pg_temp.i('t1');
 select is(pg_temp.refusal('p-t1', pg_temp.b('t1'), 'f2'), 'ok', 'refusal: and then it is paid');
+-- A request that two people took over: everybody who requested it stays barred from its bill.
+do $$ begin
+  perform pg_temp.purchase('p-h1'), pg_temp.request('h1', 'p-h1', '{"by":"f1"}'), pg_temp.ask('pm', pg_temp.decide('h1', 'project', 'return', 'Look again'));
+  update profiles set status = 'disabled' where id = pg_temp.i('f1');
+  perform pg_temp.ask('f2', format('select payment_request_take_over(%L)::text', pg_temp.i('h1')));
+  update profiles set status = 'disabled' where id = pg_temp.i('f2');
+  perform pg_temp.ask('f3', format('select payment_request_take_over(%L)::text', pg_temp.i('h1'))), pg_temp.bill('b-h1', 'p-h1', 100);
+  update profiles set status = 'active' where id in (pg_temp.i('f1'), pg_temp.i('f2'));
+  update procurement_invoices set payment_request_id = pg_temp.i('h1') where id = pg_temp.i('b-h1');
+  update payment_requests set status = 'approved', bill_id = pg_temp.i('b-h1'), bill_state = 'done', finance_approver_id = pg_temp.i('ex') where id = pg_temp.i('h1');
+end $$;
+select is((select string_agg(u || ' ' || pg_temp.refusal('p-h1', pg_temp.i('b-h1'), u) || ' ' || pg_temp.refusal('p-h1', null, u), ', ' order by u) from unnest(array['ad', 'ex', 'f1', 'f2', 'f3']) u),
+  'ad ok ok, ex PR_PAYER_APPROVER PR_PAYER_APPROVER, f1 PR_PAYER_REQUESTER PR_PAYER_REQUESTER, f2 PR_PAYER_REQUESTER PR_PAYER_REQUESTER, f3 PR_PAYER_REQUESTER PR_PAYER_REQUESTER', 'refusal: every earlier requester, as the requester');
+select is(pg_temp.try('f1', format('select (create_payment(%L, %L, null, null, null, 100)).status', pg_temp.i('p-h1'), pg_temp.i('b-h1'))), '42501 PR_PAYER_REQUESTER', 'refusal: an earlier requester who is active again records no payment');
 -- An approved request that waits for the connected system.
 do $$ begin perform pg_temp.purchase('p-w1'), pg_temp.request('w1', 'p-w1', '{"open":false}'), pg_temp.bill('d2', 'p-w1', 100), pg_temp.bill('d3', 'p-w1', 100); end $$;
 update payment_requests set status = 'approved', bill_state = 'to_push', finance_approver_id = pg_temp.i('f3') where id = pg_temp.i('w1');

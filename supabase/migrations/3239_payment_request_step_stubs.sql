@@ -14,7 +14,8 @@
 -- p_tax_type (pph23, pph4_2 or null) and p_tax_amount belong to the tax step only. A return needs a
 --   comment.
 -- The Finance approval and the fast track check make the one bill in the same transaction. In an ERP organisation bill_state becomes
---   to_push.
+--   to_push. When the received value no longer covers a request whose project step was skipped, the Finance approval opens that step instead: the
+--   status stays waiting and opened_steps names the project.
 -- Returns: {request_id, status, bill_id, bill_state, opened_steps: [step]}.
 -- Refuses: PR_OFF, PR_ERP_OWNED, PR_SELF, PR_NOT_HOLDER, PR_SECOND_PERSON, PR_GATE, PR_PURCHASE_UNKNOWN, PR_ABOVE_APPROVED,
 --   PR_COMMENT_REQUIRED (a return, or a supplier without a tax number), PR_BAD_STATE, PR_CHANGED (p_seen is not the text of now), PR_MISSING_DOCUMENT, PR_CURRENCY,
@@ -87,7 +88,8 @@ grant execute on function public.payment_request_refresh_holders() to authentica
 -- ── payment_request_take_over ──────────────────────────────────────────────────────────────────────────────
 -- Built by: DB-2, 3241.
 -- Who: Finance.
--- The caller becomes the requester of a returned request whose requester is no longer active.
+-- The caller becomes the requester of a returned request whose requester is no longer active. Each step that the caller decided is asked again at
+--   the next send. An earlier requester stays barred from paying the bill.
 -- Returns: nothing.
 -- Refuses: PR_OFF, PR_ERP_OWNED, PR_BAD_STATE, PR_REQUESTER_ACTIVE.
 create function public.payment_request_take_over(p_request_id uuid) returns void
@@ -104,8 +106,8 @@ grant execute on function public.payment_request_take_over(uuid) to authenticate
 -- ── payment_request_link_order ─────────────────────────────────────────────────────────────────────────────
 -- Built by: DB-2, 3241.
 -- Who: Finance.
--- Moves the request from the purchase it made to the real order, cancels the purchase it made and repeats the check against the approved
---   total.
+-- Moves the request from the purchase it made to the real order and repeats the check against the approved total. The purchase it made is cancelled
+--   when payment_request_cancel would cancel it too. The project approval stays while its facts are the same, and the documents check repeats.
 -- Returns: {request_id, procurement_id, previous_purchase: 'cancelled' | 'kept'}.
 -- Refuses: PR_OFF, PR_ERP_OWNED, PR_BAD_STATE, PR_ORDER_MISMATCH (another supplier or project), PR_ORDER_NOT_APPROVED, PR_NEEDS_SUPPLIER,
 --   PR_ABOVE_APPROVED, PR_GATE, PR_PURCHASE_UNKNOWN, PR_SUBCONTRACT_CAPTURE, PR_CURRENCY, PR_ERP_ONE_BILL.

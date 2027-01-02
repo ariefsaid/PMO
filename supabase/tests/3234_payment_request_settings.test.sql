@@ -11,6 +11,7 @@
 --   mut:not_ready ........... 'the switch stays off before the release'
 --   mut:settings_erp ........ 'the switch stays off while an ERP kind is not released'
 --   mut:document_org ........ 'a required document of another organisation is not found'
+--   mut:settings_org_lock ... 'a send does not wait for the organisation row of an open save'
 --   mut:mint_passes_used .... 'a number of an imported request is passed over'
 begin;
 create extension if not exists pgtap;
@@ -69,6 +70,17 @@ select is(pg_temp.set('p_tax_check_on => false'), '23514 PR_SKIP_NEEDS_CHECKS:',
 select is(pg_temp.set('p_fast_track_enabled => true'), 'true', 'the fast track can go on');
 select is((select skip_project_approval::text || documents_check_on || tax_check_on || fast_track_enabled from payment_request_settings where org_id = pg_temp.i('0a')), 'truefalsetruetrue', 'a null keeps the stored value');
 select ok((select count(*) from audit_events where org_id = pg_temp.i('0a') and action = 'payment_request.settings' and detail #>> '{to,number_prefix}' = 'PAY-' and actor_id = pg_temp.i('a1')) >= 1, 'a change writes an audit event with the old and the new values');
+
+-- A save of the settings and a send never block each other on the organisation. A second session saves in the seeded organisation and stays open. A new row
+-- of the request tables takes the key share lock of its organisation, and so does this session.
+create extension if not exists dblink with schema extensions;
+select dblink_connect('prq_settings', format('dbname=%s user=%s password=postgres host=%s port=%s', current_database(), current_user, coalesce(host(inet_server_addr()), 'supabase_db_pmo-portal'), coalesce(inet_server_port(), 5432)));
+select dblink_exec('prq_settings', 'begin');
+select is((select x.v from dblink('prq_settings', $q$ with c as materialized (select set_config('request.jwt.claims', '{"sub": "00000000-0000-0000-0000-0000000000a5", "role": "authenticated"}', true) as v)
+  select (set_payment_request_settings(p_number_width => 5) ->> 'number_width') from c where c.v is not null $q$) as x(v text)), '5', 'a second session saves the settings and stays open');
+select lives_ok($$ select 1 from organizations where id = '00000000-0000-0000-0000-000000000001' for key share nowait $$, 'a send does not wait for the organisation row of an open save');
+select dblink_exec('prq_settings', 'rollback');
+select dblink_disconnect('prq_settings');
 
 -- ── required documents ─────────────────────────────────────────────────────────────────────────────
 create temp table made as select pg_temp.as('a1', 'select payment_required_document_save(''rental'', ''  Hand-over record '', 500, ''Signed'', false, 2)')::uuid as id;

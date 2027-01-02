@@ -4,6 +4,7 @@
 -- MUTATION NOTES: each tag in 3235 was broken once, and a named assertion of this file went red.
 --   mut:list_search / list_paid / detail_purchase ... 'the list is filtered by search', 'the list shows a part payment', 'the detail names its purchase' (3269)
 --   mut:skip_approved ........ 'received: an unapproved purchase skips nothing' (3241)
+--   mut:save_lines ........... 'and loses them on another order'
 --   mut:list_prices / detail_prices / detail_event_prices ... 'a reader who may not see prices gets null for each amount in the list, the detail and its events'
 --   mut:context_prices ....... 'a person who may not see prices gets no billed_total'
 -- mut:save_retry and mut:live_bill have a second guard behind them: the unique client id, and the ERP cancel date that a void always sets.
@@ -328,6 +329,16 @@ select is(pg_temp.save('a5', pg_temp.g('re')::uuid, jsonb_build_object('procurem
 select pg_temp.save('a5', pg_temp.g('re')::uuid, '{"amount": 101}'); select pg_temp.send('a5', pg_temp.g('re')::uuid);
 select is((select string_agg(status || ' ' || total_value, ', ' order by total_value) from procurements where title = 'A bridge'), 'Cancelled 100.00, Requested 101.00', 'another amount replaces the purchase that still waits, so the approvers decide on it');
 select is(pg_temp.fact(pg_temp.g('re')::uuid, 'status'), 'waiting', 'the cancelled purchase does not cancel the request');
+
+-- ── a returned request on another order ────────────────────────────────────────────────────────────
+select pg_temp.keep('mv', pg_temp.on('c1', '{"amount": 1}')::text); select pg_temp.send('a5', pg_temp.g('mv')::uuid); select pg_temp.returned(pg_temp.g('mv')::uuid);
+insert into procurement_items (id, org_id, procurement_id, name, quantity, rate) values (pg_temp.i('e5'), pg_temp.i('0a'), pg_temp.i('c1'), 'Pipe', 1, 1);
+insert into payment_request_match_lines (org_id, request_id, item_id, quantity, rate, recorded_by) values (pg_temp.i('0a'), pg_temp.g('mv')::uuid, pg_temp.i('e5'), 1, 1, pg_temp.i('a4'));
+create function pg_temp.item_lines(r uuid) returns int language sql as $$ select count(*)::int from payment_request_match_lines where request_id = r $$;
+select pg_temp.save('a5', pg_temp.g('mv')::uuid, jsonb_build_object('procurement_id', pg_temp.i('c1'), 'description', 'The same order'));
+select is(pg_temp.item_lines(pg_temp.g('mv')::uuid), 1, 'a returned request keeps its item lines on the same order');
+select is(pg_temp.save('a5', pg_temp.g('mv')::uuid, jsonb_build_object('procurement_id', pg_temp.i('c5'))) || ' ' || pg_temp.item_lines(pg_temp.g('mv')::uuid), 'returned 0', 'and loses them on another order');
+select is(pg_temp.as('a5', format('select payment_request_cancel(%L)->>''purchase''', pg_temp.g('mv'))), 'none', 'the requester cancels it');
 
 -- ── cancel (REQ-21, REQ-34) ────────────────────────────────────────────────────────────────────────
 create function pg_temp.cancel(u text, r uuid) returns text language sql as $$ select pg_temp.as(u, format('select payment_request_cancel(%L, ''Not needed'')->>''purchase''', r)) $$;
