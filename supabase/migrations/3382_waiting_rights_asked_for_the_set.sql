@@ -19,10 +19,9 @@
 -- drops: daily_report_may_decide(uuid) | "and (public.dsr_may_validate(d.project_id)" | the rule moved to daily_reports_may_decide, which this function asks for one report
 -- drops: daily_report_may_decide(uuid) | "or public.dsr_supervisor_validates_wo(d.org_id, auth.uid(), d.work_order_id))" | the rule moved to daily_reports_may_decide, which this function asks for one report
 -- drops: daily_report_may_decide(uuid) | ");" | the rule moved to daily_reports_may_decide, which this function asks for one report
--- drops: my_waiting_decisions() | "with dr_ok as materialized (" | the same groups, now asked as one set
 -- drops: my_waiting_decisions() | "from (select distinct on (d.project_id, d.work_order_id, (d.author_id is not distinct from v_uid), coalesce(d.foreman_person_id = any(v_persons), false), (v_uid = any (d.entered_by_ids || d.checked_by_ids)))" | the same groups, now asked as one set
 -- drops: my_waiting_decisions() | "where public.daily_report_may_decide(g.id)" | the same groups, now asked as one set
--- drops: my_waiting_decisions() | "join dl_ok on dl_ok.requester is not distinct from pr.requested_by_id" | the same pairs, found by a hash and not by comparing each purchase with each requester
+-- drops: my_waiting_decisions() | "join dl_ok on dl_ok.requester is not distinct from pr.requested_by_id" | the same groups, now asked as one set
 -- drops: payment_request_step_holders_many(uuid[],text[]) | "select w.*, t.ids from w join team t on t.org_id = w.org_id and t.step is not distinct from w.step" | the same people, worked out once for equal requests
 -- drops: payment_request_step_holders_many(uuid[],text[]) | "select w.*, h.holder_ids from w join project h on h.request_id = w.id where w.step = 'project')" | the same people, worked out once for equal requests
 -- drops: payment_request_step_holders_many(uuid[],text[]) | "select b.id, b.step, coalesce((select array_agg(distinct u order by u) from unnest(b.ids) u where u is distinct from b.requester_id" | the same people, worked out once for equal requests
@@ -87,13 +86,14 @@ begin
   if v_has.report then
   select v_kinds || array_agg(x.kind), v_ids || array_agg(x.record_id), v_projects || array_agg(x.project_id), v_titles || array_agg(x.title), v_times || array_agg(x.created_at)
     into v_kinds, v_ids, v_projects, v_titles, v_times from (
+  with dr_ok as materialized (                                       -- 3382: the whole set is asked once
   with dr as materialized (
     select g.* from (select distinct on (d.project_id, d.work_order_id, (d.author_id is not distinct from v_uid), coalesce(d.foreman_person_id = any(v_persons), false), (v_uid = any (d.entered_by_ids || d.checked_by_ids)))      -- 2886: the supervisor's arm is per work order (mut:ss_queue_per_wo); INV-3: the foreman is part of the key
                    d.project_id, d.work_order_id, (d.author_id is not distinct from v_uid) as is_author, coalesce(d.foreman_person_id = any(v_persons), false) as is_foreman, (v_uid = any (d.entered_by_ids || d.checked_by_ids)) as is_party, d.id
               from public.daily_site_reports d
              where d.org_id = v_org and d.status = 'submitted'
              order by d.project_id, d.work_order_id, (d.author_id is not distinct from v_uid), coalesce(d.foreman_person_id = any(v_persons), false), (v_uid = any (d.entered_by_ids || d.checked_by_ids)), d.id) g
-  ), dr_ok as materialized (                                       -- 3382: the whole set is asked once
+  )
     select g.project_id, g.work_order_id, g.is_author, g.is_foreman, g.is_party
       from dr g where g.id in (select public.daily_reports_may_decide(array(select x.id from dr x)))
   )
@@ -296,12 +296,12 @@ begin
       from (select distinct w.org_id, w.step from w where w.step is distinct from 'project') t
   ), project as materialized (
     select h.request_id, h.holder_ids from public.payment_request_project_holders_many(array(select w.id from w where w.step = 'project')) h
-  ), base as (                                -- 3382: requests with the same people, requester and kind of cost have the same holders, so those are worked out once
-    select array_agg(w.id) as request_ids, w.step, w.requester_id, w.project_id is null as overhead, t.ids
-      from w join team t on t.org_id = w.org_id and t.step is not distinct from w.step group by w.step, w.requester_id, w.project_id is null, t.ids
+  ), listed as (
+    select w.id, w.step, w.requester_id, w.project_id is null as overhead, t.ids from w join team t on t.org_id = w.org_id and t.step is not distinct from w.step
     union all
-    select array_agg(w.id), w.step, w.requester_id, w.project_id is null, h.holder_ids
-      from w join project h on h.request_id = w.id where w.step = 'project' group by w.step, w.requester_id, w.project_id is null, h.holder_ids
+    select w.id, w.step, w.requester_id, w.project_id is null, h.holder_ids from w join project h on h.request_id = w.id where w.step = 'project'
+  ), base as (                 -- 3382: the list of each group is worked out once. A requester who is not in the list changes nothing, so only one who is in it makes a group apart.
+    select array_agg(l.id) as request_ids, l.step, case when l.requester_id = any (l.ids) then l.requester_id end as requester_id, l.overhead, l.ids from listed l group by 2, 3, 4, 5
   ), made as materialized (select b.request_ids, b.step, coalesce((select array_agg(distinct u order by u) from unnest(b.ids) u where u is distinct from b.requester_id    -- mut:pr_holder_requester
                       and (not b.overhead                                                                                     -- mut:pr_holder_overhead
                            or not exists (select 1 from public.profiles p where p.id = u and p.built_in_role = 'operational_manager'))), '{}') as holder_ids
@@ -309,6 +309,12 @@ begin
   select unnest(m.request_ids), m.step, m.holder_ids from made m;
 end $function$
 ;
+
+-- Without a search path of its own the planner puts this expression in place, and the list does not call it for each row (3382). It reads no table.
+create or replace function public.payment_request_rank(p_status text, p_handling text) returns integer
+  language sql immutable as $$
+  select case when p_status = 'waiting' and p_handling = 'urgent' then 0 when p_status = 'waiting' and p_handling = 'fast_track' then 1 else 2 end   -- mut:rank
+$$;
 
 CREATE OR REPLACE FUNCTION public.billing_officer_key_held(p_user uuid)
  RETURNS boolean
