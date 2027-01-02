@@ -69,11 +69,13 @@ export function makeLabourRateImportDescriptor(currency: string, t?: TFunction, 
   const badDayHours = L('labourCost:import.refused.dayHours', 'Hours per day must be from 1 to 24');
   const badMonthHours = L('labourCost:import.refused.monthHours', 'Hours per month must be from 1 to 744');
 
+  const repeated = (row: string | number) => fill('labourCost:import.refused.repeatedRow', 'Same person and date as row {{row}}. Both rows are refused', { row });
+
   const refusal = (a: LabourRateImportAnswer, sent: LabourRateImportRow): string => {
     switch (a.reason) {
       case 'unknown_person': return fill('labourCost:import.refused.unknownPerson', 'Code {{code}} is not in the people list', { code: a.code });
       case 'vendor_worker': return L('labourCost:import.refused.vendorWorker', "This person works for a vendor. The vendor's bill is the cost");
-      case 'repeated_row': return fill('labourCost:import.refused.repeatedRow', 'Same person and date as row {{row}}. Both rows are refused', { row: a.detail.other });
+      case 'repeated_row': return repeated(a.detail.other);
       case 'unknown_basis': return badBasis;
       case 'bad_amount': return badAmount;
       case 'bad_start': return badStart;
@@ -117,7 +119,7 @@ export function makeLabourRateImportDescriptor(currency: string, t?: TFunction, 
     makeField<LabourRateImportRow>(key, label, required, validate, { aliases, ...extra });
   const optionalFigure = (key: FigureKey, message: string) => (raw: string) => (raw.trim() === '' || formAccepts(key, raw) ? null : message);
 
-  return {
+  const descriptor: ImportDescriptor<LabourRateImportRow> = {
     entity: 'Labour rates',
     entityDisplay: L('labourCost:import.entity', 'rates'),
     entityDisplayOne: L('labourCost:import.entityOne', 'rate'),
@@ -159,8 +161,16 @@ export function makeLabourRateImportDescriptor(currency: string, t?: TFunction, 
         refused: L('labourCost:import.result.refused', 'Refused'),
       },
     },
+    // The database refuses a repeated row, but it never sees a row refused here: that row's twin is refused here too.
+    validateSheet: (rows) => {
+      const keyOf = (c: Cells) => `${keyText(c.code)}|${c.start.trim()}`;
+      const refusedAt = new Map<string, number>();
+      rows.forEach((c, i) => { if (c.code.trim() && isDay(c.start.trim()) && descriptor.fields.some((f) => f.validate(c[f.key]))) refusedAt.set(keyOf(c), i); });
+      return rows.map((c, i) => { const twin = refusedAt.get(keyOf(c)); return twin === undefined || twin === i ? {} : { start: repeated(twin + 2) }; });
+    },
     // `serverRows` decides and saves, so the wizard calls neither of these.
     toInput: (cells) => toRow({ index: 0, cells }),
     create: async () => { throw new Error('Rates are saved by the server rows.'); },
   };
+  return descriptor;
 }

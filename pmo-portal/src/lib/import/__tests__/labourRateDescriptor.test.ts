@@ -120,6 +120,17 @@ describe('import of labour rates: the rows', () => {
     expect(h.save.mock.calls).toEqual(h.check.mock.calls);
   });
 
+  it('refuses the other row of the same person and date when one of the two cannot be read', () => {
+    const d = make();
+    const check = (rows: string[][]) => validateRows(rows, d.fields, autoMap(EN, d.fields), d.validateRow, d.validateSheet).map((v) => v.errors);
+    const bad = but(2, 'abc').map((cell, i) => (i === 0 ? ' k-0001 ' : cell));
+    expect(check([good, but(0, 'K-0002'), bad])).toEqual([
+      { start: 'Same person and date as row 4. Both rows are refused' }, {}, { amount: 'Amount is not valid' },
+    ]);
+    expect(check([but(3, '2027-01-01'), bad])[0]).toEqual({});
+    // Two rows that can be read go to the database, which refuses both.
+    expect(check([good, good])).toEqual([{}, {}]);
+  });
   it('groups a person without regard to case and spaces, orders by start date, and allows two dates of one person', () => {
     const d = make();
     const cells = (code: string, start: string) => ({ code, start });
