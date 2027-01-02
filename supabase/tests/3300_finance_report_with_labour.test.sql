@@ -6,11 +6,12 @@
 --   mut:sums_unknown: sum the known amounts only ...................................... 'FRL-1 ...' and 'FRL-4 ...'
 --   mut:sums_alone: leave the date or the reference out of a line that stands alone ... 'FRL-1 ...'
 --   give project_plan_actual_sources the sums ......................................... 'FRL-2 ...'
+--   put the body of 3308 back into management_pack_earned_billed ..................... 'FRL-10 ...'
 --   make project_plan_actual_sources_read SECURITY DEFINER ............................ 'FRL-2 ...' and 'FRL-8 ...'
 \set pfx 3300
 begin;
 create extension if not exists pgtap;
-select plan(9);
+select plan(10);
 \ir fixtures/322x_labour_seed.inc
 set local session_replication_role = replica;
 update organizations set discipline_profit_enabled = true where id in (pg_temp.lid('a'), pg_temp.lid('b'));
@@ -186,5 +187,8 @@ select is((select string_agg(concat_ws(' ', p.proname, p.prosecdef, p.provolatil
 select is((select string_agg(concat_ws(' ', r, p.proname), ', ') from pg_proc p cross join unnest(array['anon', 'authenticated']) r where p.pronamespace = 'public'::regnamespace
              and p.proname in ('project_plan_actual_sources', 'project_plan_actual_sources_read', 'management_pack_earned_billed') and has_function_privilege(r, p.oid, 'execute') is distinct from (r = 'authenticated')), null,
   'FRL-9 only signed-in people may call them');
+-- The answer is the same with the body of 3308, so only this case shows when a later migration puts that body back.
+select is((select p.prosrc ~ '\mproject_plan_actual_sources_read\M' and p.prosrc !~ '\mjsonb_to_recordset\M' from pg_proc p where p.oid = 'public.management_pack_earned_billed()'::regprocedure), true,
+  'FRL-10 the report asks for the sums and makes no JSON record of each cost line');
 select * from finish();
 rollback;

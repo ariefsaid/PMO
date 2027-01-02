@@ -189,15 +189,17 @@ language plpgsql stable security invoker set search_path = public, pg_temp as $$
 declare
   v_earned jsonb;
   v_ids uuid[];
+  v_sources jsonb;
 begin
   select coalesce(jsonb_agg(to_jsonb(e) order by e.project_id, e.currency), '[]'::jsonb),
          coalesce(array_agg(distinct e.project_id), '{}'::uuid[])
     into v_earned, v_ids
     from public.management_pack_earned() e;
+  -- a statement of its own: it gives its memory back before the answer is made
+  select coalesce(jsonb_object_agg(s.project_id::text, s.sources), '{}'::jsonb) into v_sources from public.project_plan_actual_sources_read(v_ids, true) s;
   return jsonb_build_object(
     'earned', v_earned,
     'projects', (select coalesce(jsonb_object_agg(p.id::text, p.name), '{}'::jsonb)
                    from public.projects p where p.id = any (v_ids)),
-    'sources', (select coalesce(jsonb_object_agg(s.project_id::text, s.sources), '{}'::jsonb)
-                  from public.project_plan_actual_sources_read(v_ids, true) s));
+    'sources', v_sources);
 end $$;
