@@ -1,6 +1,7 @@
 // The work-order page shows one area at a time (#1126): a journey opens the area it works in the way a person does,
 // by its tab on a wide screen or the area picker on a phone. The goal of the journey is unchanged by this step.
 import { expect, type Page } from '@playwright/test';
+import { openFullPage } from '../helpers';
 
 export type WorkOrderArea = 'scope' | 'cost' | 'billing' | 'material' | 'checks' | 'documents' | 'issues' | 'tasks';
 
@@ -10,8 +11,7 @@ export async function openListedWorkOrder(page: Page, search: string, name: RegE
   await page.getByRole('button', { name }).click();
   const link = page.getByRole('dialog').getByRole('link', { name: 'Open full page', exact: true });
   await expect(link).toHaveAttribute('href', `/work-orders/${id}`);
-  await link.click();
-  await expect(page).toHaveURL(url => url.pathname === `/work-orders/${id}`);
+  await openFullPage(page);
 }
 
 export async function openWorkOrderArea(page: Page, area: WorkOrderArea): Promise<void> {

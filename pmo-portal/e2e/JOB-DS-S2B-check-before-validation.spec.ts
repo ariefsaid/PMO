@@ -322,7 +322,15 @@ test('JOB-DS-S2B on a phone the checker corrects the quantity in the sheet and m
   try {
     await page.setViewportSize({ width: 390, height: 844 });
     await w.people.sari.signIn(page);
+    // The reports answer before the check setting: until the setting is known, the list offers no status choices at all, never a list without "Waiting for check".
+    let settingMayAnswer!: () => void;
+    const reportsShown = new Promise<void>((resolve) => { settingMayAnswer = resolve; });
+    await page.route(/\/rpc\/get_daily_report_steps/, async (route) => { await reportsShown; await route.continue(); });
     await page.goto('/site-reports');
+    await expect(page.getByText(`${w.run} Foreman`).first()).toBeVisible({ timeout: 20_000 });
+    await expect(page.getByRole('group', { name: 'Status loading' })).toBeVisible();
+    await expect(page.getByRole('combobox', { name: 'Status', exact: true })).toHaveCount(0);
+    settingMayAnswer();
     await chooseStatus(page, /^Waiting for check/);
     await expect(page.getByText(`${w.run} Foreman`).first()).toBeVisible({ timeout: 20_000 });
     await page.goto(`/site-reports/${w.reportId}`);
@@ -617,6 +625,7 @@ test('JOB-DS-S2B REQ-15 list: three reports wait, the view shows the three and t
     admin = await w.mkAdmin();
     await call(await asUser(admin), 'set_daily_report_steps', { p_check_step: false, p_enter_roles: [], p_check_roles: [], p_checker_sees_revenue: false });
     await page.goto('/site-reports');
+    await expect(page.getByRole('combobox', { name: 'Status', exact: true })).toBeVisible({ timeout: 20_000 });   // the choices show once the setting is read
     await expect(page.getByText(/Waiting for check/)).toHaveCount(0, { timeout: 20_000 });
     expect(need('moved', await svc.from('daily_site_reports').select('id').eq('work_order_id', wo.work_order_id).eq('status', 'submitted')).length).toBe(3);
   } finally { await w.cleanup(); if (admin) await admin.cleanup(); }

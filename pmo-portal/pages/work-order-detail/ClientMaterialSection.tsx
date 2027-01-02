@@ -159,8 +159,12 @@ const ClientRequisitionsSection: React.FC<Props> = ({ workOrderId, workOrderNumb
   const markedReady = Boolean(markedRequisitionId && data?.requisitions.some((r) => r.id === markedRequisitionId));
   useEffect(() => {
     if (!markedReady || arrived.current === markedRequisitionId) return;
-    arrived.current = markedRequisitionId;
-    goToMaterialPart(markedRow.current);
+    // After the shell has moved the page to its top on a change of route: with the request already read, this effect runs first.
+    const timer = window.setTimeout(() => {
+      arrived.current = markedRequisitionId;
+      goToMaterialPart(markedRow.current);
+    }, 0);
+    return () => window.clearTimeout(timer);
   }, [markedReady, markedRequisitionId]);
 
   /** What the pickup task tells its person to collect: one line per item still to fetch, with its quantity and unit. */

@@ -73,6 +73,8 @@ test('UXS-3571 the quality inspector attaches evidence to the step and Finance s
     await page.getByRole('link', { name: 'Projects', exact: true }).click();
     await page.getByTestId('projects-table-container').getByRole('link', { name: fixture.documentTitle.replace(' survey report', ''), exact: true }).click();
     await page.getByRole('tab', { name: 'Contract', exact: true }).click();
+    // The Overview panel stays on screen until the Contract panel is ready, and it has deferred blocks of its own.
+    await expect(page.getByRole('tabpanel', { name: 'Contract', exact: true })).toBeVisible();
     await revealDeferredSlots(page);
     const claimRow = page.getByRole('row').or(page.getByRole('listitem')).filter({ hasText: '875,321' });
     await claimRow.getByRole('button', { name: /^Open Progress claim/ }).click();
