@@ -29,7 +29,7 @@ const words = i18next.createInstance();
 void words.init({ lng: 'id', fallbackLng: 'id', ns: ['dailyProfit', 'refusals'], resources: { id: { dailyProfit: idWords, refusals: idRefusals } }, interpolation: { escapeValue: false } });
 
 const bill = (over: object = {}) => ({ id: 'bill-1', vi_number: 'INV-3302', reference_number: null, amount: 25_800_000, voided_at: null, erp_cancelled_at: null, erp_docstatus: null, ...over });
-const purchase = (over: object = {}) => ({ id: 'po-1', purchase_type_id: 'rent', rental_from: '2026-10-01', rental_to: '2026-10-31', items: [], invoices: [bill()], ...over }) as unknown as BillCoverPurchase;
+const purchase = (over: object = {}) => ({ id: 'po-1', po_number: 'PO-3017', purchase_type_id: 'rent', rental_from: '2026-10-01', rental_to: '2026-10-31', items: [], invoices: [bill()], ...over }) as unknown as BillCoverPurchase;
 const cover = (over: object = {}) => ({ id: 'c1', groupKey: 'machines_monthly', assetId: 'crane', coverFrom: '2026-10-01', coverTo: '2026-10-31', ...over });
 const show = (p = purchase(), canWrite = true) =>
   render(<QueryClientTestProvider><I18nextProvider i18n={words}><BillCoverSections purchase={p} canWrite={canWrite} /></I18nextProvider></QueryClientTestProvider>);
@@ -97,6 +97,7 @@ describe('the days of a bill', () => {
     await user.click(within(area).getByRole('button', { name: /^Isi hari, 1 O[kc]t.* sampai 31 O[kc]t/ }));
     const dialog = await screen.findByRole('dialog');
     expect(within(dialog).getByText('Diisi dari periode sewa pembelian')).toBeInTheDocument();
+    expect(within(dialog).getByText('INV-3302 · PO-3017')).toBeInTheDocument();
     await pickMachine(user, dialog, /Crane/);
     dal.billCovers.mockResolvedValue([cover()]);
     await user.click(within(dialog).getByRole('button', { name: 'Simpan hari' }));

@@ -28,7 +28,7 @@ import { useRefusalText } from '@/src/lib/refusals';
  * "Days of this bill" (daily profit, REQ-26): which days a rental or fuel bill covers, so that the bill replaces the estimate of those days.
  * One section for each live bill of a rental or fuel purchase, and nothing on any other purchase. Mounted after the page has its content.
  */
-export type BillCoverPurchase = Pick<ProcurementDetail, 'id' | 'purchase_type_id' | 'rental_from' | 'rental_to' | 'items' | 'invoices'>;
+export type BillCoverPurchase = Pick<ProcurementDetail, 'id' | 'purchase_type_id' | 'rental_from' | 'rental_to' | 'items' | 'invoices' | 'po_number'>;
 type Bill = ProcurementInvoiceRow;
 
 /** A bill that counts: the same rule as the database (not voided, not cancelled, with an amount). */
@@ -56,7 +56,7 @@ const RentalPurchase: React.FC<KindProps> = ({ purchase, bills, canWrite }) => {
   const may = usePermission();
   const checks = useSavedRentalChecks(undefined, may('transition', 'equipmentAvailability') ? purchase.id : undefined);
   return <>{bills.map((bill) => (
-    <BillDays key={bill.id} bill={bill} named={bills.length > 1} canWrite={canWrite} period={purchase.rental_from && purchase.rental_to ? { from: purchase.rental_from, to: purchase.rental_to } : undefined}
+    <BillDays key={bill.id} bill={bill} poNumber={purchase.po_number} named={bills.length > 1} canWrite={canWrite} period={purchase.rental_from && purchase.rental_to ? { from: purchase.rental_from, to: purchase.rental_to } : undefined}
       checks={(checks.data ?? []).filter((check) => check.invoice_number === billName(bill)).map((check) => ({ id: check.id, from: check.period_from, to: check.period_to }))} />
   ))}</>;
 };
@@ -66,7 +66,7 @@ const FuelPurchase: React.FC<KindProps> = ({ purchase, bills, canWrite }) => {
   const fuel = purchase.items.filter((item) => item.stock_item_id && ids?.includes(item.stock_item_id));
   if (fuel.length === 0) return null;
   const detail = fuel.map((item) => `${item.name} · ${formatNumberExact(Number(item.quantity))}`).join(', ');
-  return <>{bills.map((bill) => <BillDays key={bill.id} bill={bill} named={bills.length > 1} canWrite={canWrite} fuelDetail={detail} checks={[]} />)}</>;
+  return <>{bills.map((bill) => <BillDays key={bill.id} bill={bill} poNumber={purchase.po_number} named={bills.length > 1} canWrite={canWrite} fuelDetail={detail} checks={[]} />)}</>;
 };
 
 interface Days { from: string; to: string }
@@ -81,7 +81,7 @@ const MachineName: React.FC<{ id: string }> = ({ id }) => {
 };
 
 /** The days of one bill. `named` shows the bill number, for a purchase with several bills. `fuelDetail` makes it a fuel bill: one row without a machine. */
-const BillDays: React.FC<{ bill: Bill; canWrite: boolean; period?: Days; fuelDetail?: string; checks: (Days & { id: string })[]; named: boolean }> = ({ bill, canWrite, period, fuelDetail, checks, named }) => {
+const BillDays: React.FC<{ bill: Bill; canWrite: boolean; period?: Days; fuelDetail?: string; checks: (Days & { id: string })[]; named: boolean; poNumber: string | null }> = ({ bill, canWrite, period, fuelDetail, checks, named, poNumber }) => {
   const { t } = useTranslation('dailyProfit');
   const query = useBillCovers(bill.id);
   const { remove } = useBillCoverMutations(bill.id);
@@ -143,7 +143,7 @@ const BillDays: React.FC<{ bill: Bill; canWrite: boolean; period?: Days; fuelDet
           </div>
         )}
       </ReadState>}
-      {editing && <BillDaysForm key={editing.cover?.id ?? 'new'} bill={bill} isFuel={isFuel} editing={editing} covers={covers} prefilled={!editing.cover && Boolean(period)}
+      {editing && <BillDaysForm key={editing.cover?.id ?? 'new'} bill={bill} poNumber={poNumber} isFuel={isFuel} editing={editing} covers={covers} prefilled={!editing.cover && Boolean(period)}
         onChangeRow={change} onClose={() => setEditing(null)} />}
       {removing && <ConfirmDialog open tone="destructive" title={t('billCover.remove', 'Remove days')} confirmLabel={t('billCover.remove', 'Remove days')} loading={remove.isPending}
         description={<RemoveText cover={removing} />} error={remove.error ? refusal(remove.error).headline : undefined}
@@ -159,7 +159,7 @@ const RemoveText: React.FC<{ cover: BillCover }> = ({ cover }) => {
 };
 
 /** The window that states or changes the days. It saves at once. A machine of a saved row is fixed: another machine is another row. */
-const BillDaysForm: React.FC<{ bill: Bill; isFuel: boolean; editing: Editing; covers: BillCover[]; prefilled: boolean; onChangeRow: (cover: BillCover) => void; onClose: () => void }> = ({ bill, isFuel, editing, covers, prefilled, onChangeRow, onClose }) => {
+const BillDaysForm: React.FC<{ bill: Bill; poNumber: string | null; isFuel: boolean; editing: Editing; covers: BillCover[]; prefilled: boolean; onChangeRow: (cover: BillCover) => void; onClose: () => void }> = ({ bill, poNumber, isFuel, editing, covers, prefilled, onChangeRow, onClose }) => {
   const { t } = useTranslation('dailyProfit');
   const refusal = useRefusalText();
   const { save } = useBillCoverMutations(bill.id);
@@ -197,7 +197,7 @@ const BillDaysForm: React.FC<{ bill: Bill; isFuel: boolean; editing: Editing; co
     <EntityFormModal open title={t('billCover.title', 'Days of this bill')} submitLabel={t('billCover.save', 'Save days')} onSubmit={submit} onClose={onClose} appValidates
       loading={save.isPending || (Boolean(machine) && terms.isLoading)} submitError={saveError} dirty={Boolean(machine) || from !== editing.from || to !== editing.to}>
       <div className="space-y-4">
-        <p className="text-sm text-muted-foreground">{billName(bill)}</p>
+        <p className="text-sm text-muted-foreground">{poNumber ? `${billName(bill)} · ${poNumber}` : billName(bill)}</p>
         {needsMachine && <AssetSearchField label={t('billCover.asset', 'Machine')} module="equipment" required value={machine?.id ?? null} selected={machine} onChange={(_, asset) => setMachine(asset)}
           error={tried && !machine ? t('billCover.machineRequired', 'Choose the machine.') : undefined} />}
         {saved?.assetId && <p className="text-sm font-medium"><MachineName id={saved.assetId} /></p>}
