@@ -6,6 +6,7 @@
 --   mut:pr_event_own ........ 'an existing purchase that is rejected leaves its request alone'
 --                             and 'a returned request is not rejected: it stays with its requester'
 --   mut:pr_event_requester .. 'an approval by the requester does not count as the project approval'
+--   mut:pr_event_manager .... 'a new project manager holds the waiting project step'
 begin;
 create extension if not exists pgtap;
 select no_plan();
@@ -48,6 +49,11 @@ select is((select status::text from procurements where id = pg_temp.i('p-f')) ||
 do $$ begin perform pg_temp.purchase('p-g', '{"status":"Requested","approver":null,"total":100}'), pg_temp.request('g', 'p-g', '{"made":true,"handling":"fast_track"}'), pg_temp.ask('pm', pg_temp.go('p-g', 'Approved')); end $$;
 select is(pg_temp.state('g'), 'waiting: fast_track waiting', 'a fast track request keeps its one check');
 select is(pg_temp.ask('f1', pg_temp.decide('g', 'fast_track')), 'approved', 'which then needs no approval of the purchase');
+do $$ begin insert into spend_approvers (org_id, project_id, profile_id) values (pg_temp.i('org'), pg_temp.i('prj2'), pg_temp.i('ex'));
+  perform pg_temp.purchase('p-m', '{"approver":null,"project":"prj2"}'), pg_temp.request('m', 'p-m'); update projects set project_manager_id = pg_temp.i('pm') where id = pg_temp.i('prj2'); end $$;
+select is((select pg_temp.i('pm') = any (holder_ids) and not pg_temp.i('pm2') = any (holder_ids) from payment_request_steps where request_id = pg_temp.i('m') and step = 'project'), true, 'a new project manager holds the waiting project step');
+select is(pg_temp.notices('pm', 'm'), 'Payment request waiting for you', 'and is told');
+
 select is(has_function_privilege('authenticated', 'public.payment_request_purchase_event()', 'execute') or has_function_privilege('service_role', 'public.payment_request_purchase_event()', 'execute'), false, 'no role calls the trigger function');
 select * from finish();
 rollback;

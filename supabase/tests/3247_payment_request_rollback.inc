@@ -13,6 +13,8 @@ begin
   raise exception 'PR_NOT_BUILT: this function is not built yet' using errcode = '0A000';
 end $$;
 -- Rollback of 3245: a decision on a purchase no longer reaches its requests. Roll back 3247 first.
+drop trigger payment_request_manager_event on public.projects;
+drop function public.payment_request_manager_event();
 drop trigger payment_request_purchase_event on public.procurements;
 drop function public.payment_request_purchase_event();
 -- Rollback of 3244: my_waiting_decisions is the definition of 3186 again. Roll back 3247 first.
