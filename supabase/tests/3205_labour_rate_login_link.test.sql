@@ -2,13 +2,15 @@
 -- Migration under test: 3205.
 -- MUTATION NOTES (break the rule; the named assertion must go red; restore):
 --   3205: drop the settled test (mut:settled) ............................. 'LNK-103 ...'
+--   3205: drop the end of a kept rate (mut:kept_ends) ..................... 'LNK-103 ...' and 'LNK-150 ...'
+--   3205: drop the archive of a kept rate (mut:kept_unused) ............... 'LNK-151 ...'
 --   3205: drop the block for v_old is not null ............................ 'LNK-120 ...'
 --   3205: drop the loop that ends the earlier rate ........................ 'LNK-105 ...'
 --   3205: drop the last test (mut:link) ................................... 'LNK-141 ...'
 --   3205: trigger on insert only .......................................... 'LNK-101 ...'
 begin;
 create extension if not exists pgtap;
-select plan(31);
+select plan(36);
 
 insert into organizations (id, name, default_currency) values ('32050000-0000-0000-0000-00000000000a', 'Link Org', 'IDR');
 insert into auth.users (id, email) select ('32050000-0000-0000-0000-0000000000' || k)::uuid, 'lnk-' || k || '@example.com' from unnest(array['a1','a2','a3','a4','a5','a6','a7','a8']) k;
@@ -60,9 +62,12 @@ select pg_temp.rate('a3', '2026-03-01', null, 1000), pg_temp.rate('f03', '2026-0
 select pg_temp.rate('a4', '2026-03-01', null, 1000), pg_temp.rate('f04', '2026-03-01', null, 1500);
 delete from labour_cost_changes;
 select pg_temp.link('f03', 'a3');
-select is(pg_temp.rates('f03') || ' | ' || pg_temp.rates('a3'), '1500@03-01.. | 1000@03-01..', 'LNK-103 with a settled timesheet the login''s rate stays');
+select is(pg_temp.rates('f03') || ' | ' || pg_temp.rates('a3'), '1500@03-01.. | 1000@03-01..03-02', 'LNK-103 with a settled timesheet the login''s rate stays, and ends on that day');
 select is(pg_temp.money('a3'), '8000', 'LNK-103 and the lookup still finds it: 8 x 1000');
-select is((select count(*)::int from labour_cost_changes), 0, 'LNK-103 nothing was written');
+select is((select string_agg(concat_ws(' ', kind, right(profile_id::text, 2), detail->>'effective_to', detail->>'reason'), ', ') from labour_cost_changes), 'rate_ended a3 2026-03-02 login_linked', 'LNK-103 with one change row');
+select pg_temp.sheet('a3', '2026-03-09');
+select is(pg_temp.money('a3'), '8000 12000', 'LNK-103 a later timesheet takes the rate of the person, as the Labour cost page shows it');
+delete from labour_cost_changes;
 select pg_temp.link('f04', 'a4');
 select is(pg_temp.rates('f04') || ' | ' || pg_temp.rates('a4'), '1500@03-01.. | none', 'LNK-104 without settled hours the login''s rate is archived');
 select is((select string_agg(concat_ws(' ', kind, right(worker_id::text, 3), right(actor_id::text, 2), detail->>'reason', detail ? 'amount'), ', ') from labour_cost_changes), 'rate_archived f04 a1 login_linked f', 'LNK-104 with one change row, without an amount');
@@ -130,5 +135,25 @@ select throws_ok($$select pg_temp.link('f12', 'b2')$$, '23514', null, 'LNK-143 t
 select pg_temp.sheet('b3', '2026-03-02');
 select pg_temp.link('f13', 'b3');
 select is(pg_temp.money('b3'), '800', 'LNK-144 without an own rate a link keeps every price');
+-- ── a rate that stays on the login prices no later day ──────────────────────────────────────────────────────
+insert into auth.users (id, email) select pg_temp.id(k), 'lnk-' || k || '@example.com' from unnest(array['b4', 'b5']) k;
+insert into profiles (id, org_id, full_name, email, role, status) select pg_temp.id(k), '32050000-0000-0000-0000-00000000000a', k, 'lnk-' || k || '@example.com', 'Engineer', 'active' from unnest(array['b4', 'b5']) k;
+insert into people (id, org_id, code, name) select pg_temp.id(k), '32050000-0000-0000-0000-00000000000a', k, k from unnest(array['f14', 'f15']) k;
+-- The older rate of the login has a settled day after the start of the person's newer rate.
+select pg_temp.rate('b4', '2026-03-01', null, 1000), pg_temp.rate('f14', '2026-04-01', null, 1500), pg_temp.sheet('b4', '2026-04-15');
+select pg_temp.link('f14', 'b4');
+select is(pg_temp.rates('f14') || ' | ' || pg_temp.rates('b4'), '1500@04-01.. | 1000@03-01..04-15', 'LNK-150 the older rate ends on the last settled day that it priced');
+select pg_temp.sheet('b4', '2026-04-20');
+select is(pg_temp.money('b4'), '8000 12000', 'LNK-150 the settled day keeps its price, and a later one takes the newer rate of the person');
+-- The rate of the login priced nothing, and settled attendance of the person holds it back.
+set local session_replication_role = replica;
+insert into attendance_days (org_id, worker_id, work_order_id, project_id, crew_id, work_date, status, hours, source, approved_at)
+  values ('32050000-0000-0000-0000-00000000000a', pg_temp.id('f15'), pg_temp.id('401'), pg_temp.id('d1'), pg_temp.id('c01'), '2026-04-15', 'present', 8, 'roster_tick', now());
+set local session_replication_role = origin;
+select pg_temp.rate('f15', '2026-03-01', null, 1500), pg_temp.rate('b5', '2026-04-01', null, 1000);
+select pg_temp.link('f15', 'b5');
+select is(pg_temp.rates('f15') || ' | ' || pg_temp.rates('b5'), '1500@03-01.. | none', 'LNK-151 a rate that priced nothing is archived');
+select pg_temp.sheet('b5', '2026-04-20');
+select is((select string_agg(l.amount::int::text, ' ' order by l.work_date) from public.labour_cost_lines(p_workers => array[pg_temp.id('f15')], p_lock_org => '32050000-0000-0000-0000-00000000000a') l), '12000 12000', 'LNK-151 the settled attendance and a later timesheet both have the rate of the person');
 select * from finish();
 rollback;

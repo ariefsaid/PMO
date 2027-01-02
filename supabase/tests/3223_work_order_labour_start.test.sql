@@ -1,11 +1,12 @@
 -- 3223_work_order_labour_start.test.sql — the labour rows of a work order, before and from the start date. Migration under test: 3223.
 -- MUTATION NOTES (break the rule; the named assertion must go red; restore):
 --   3223: drop l.early from mut:mask_start ......... 'WLS-003 ...'    3223: drop mut:unassigned_labour ....... 'WLS-004 ...'
---   3223: drop mut:rollup_start, mut:dashboard_start or mut:panels_start ............................. 'WLS-006 ...'
+--   3223: drop mut:rollup_start or mut:dashboard_start ............................................... 'WLS-006 ...'
+--   3223: give project_work_order_panels only the rows that are not before the start date ............ 'WLS-011 ...'
 \set pfx 3223
 begin;
 create extension if not exists pgtap;
-select plan(31);
+select plan(33);
 \ir fixtures/322x_labour_seed.inc
 update organizations set performance_indices_enabled = true where id = pg_temp.lid('a');
 insert into idle_cost_settings (org_id, enabled) values (pg_temp.lid('a'), true) on conflict (org_id) do update set enabled = excluded.enabled;
@@ -21,7 +22,7 @@ create function pg_temp.early(w text) returns numeric language sql stable as $$ 
 -- Every reader of these rows with its side. 'keeps' holds all labour. 'leaves out' must equal project cost.
 create temp table sides (reader text, side text);
 insert into sides values
-  ('work_order_cost_category_rollup', 'leaves out'), ('work_order_dashboard_costs', 'leaves out'), ('project_orders_table', 'leaves out'), ('project_work_order_panels', 'leaves out'),
+  ('work_order_cost_category_rollup', 'leaves out'), ('work_order_dashboard_costs', 'leaves out'), ('project_orders_table', 'leaves out'), ('project_work_order_panels', 'passes on'),
   ('get_work_order_performance', 'keeps'), ('work_order_performance_from_input', 'keeps'), ('work_order_idle_cost', 'keeps'), ('work_order_idle_cost_from_input', 'keeps'),
   ('work_order_cost_tab_bundle', 'passes on'), ('project_plan_actual_sources', 'passes on'), ('get_projects_plan_actual_sources', 'passes on'), ('management_pack_earned_billed', 'passes on'),
   -- these two name the function in a comment only: paid bills and records, no labour
@@ -36,7 +37,6 @@ begin
       ('work_order_cost_category_rollup', (select sum((c->>'actual')::numeric)::text from (select work_order_cost_category_rollup(e1) as j) x, lateral (select x.j->'uncategorised' as c union all select jsonb_array_elements(x.j->'categories')) k)),
       ('work_order_dashboard_costs', (select r->>'direct' from jsonb_array_elements(work_order_dashboard_costs(array[c1])) r where r->>'workOrderId' = e1::text)),
       ('project_orders_table', (select r #>> '{cost,direct}' from jsonb_array_elements(project_orders_table(c1)->'rows') r where r->>'id' = e1::text)),
-      ('project_work_order_panels', (select sum((r->>'amount')::numeric)::text from jsonb_array_elements(project_work_order_panels(c1, true)->'costAmounts') r where r->>'work_order_id' = e1::text and r->>'reason' = 'counted')),
       ('get_work_order_performance', (select r->>'ac' from jsonb_array_elements(get_work_order_performance(c1, '2027-06-30')->'rows') r where r->>'work_order_id' = e1::text)),
       ('work_order_performance_from_input', (select r->>'ac' from jsonb_array_elements(work_order_cost_tab_bundle(c1, true, true, '2027-06-30') #> '{performance,data,rows}') r where r->>'work_order_id' = e1::text)),
       ('work_order_idle_cost', (select i.amount from work_order_idle_cost(c1) i)),
@@ -101,6 +101,11 @@ select is((select string_agg(f.proname, ', ' order by f.proname) from (
        and p.prosrc ~ '\m(work_order_cost_amounts|work_order_dashboard_costs|work_order_performance_from_input|work_order_idle_cost_from_input|project_plan_actual_sources|get_projects_plan_actual_sources|work_order_cost_tab_bundle|project_work_order_panels)\M'
        and p.proname not like 'work_order_cost_amounts%') f where f.proname not in (select reader from sides)), null, 'WLS-008 every function that reads these rows has a side here');
 
+-- the Orders tab of the project: every row, and the rows without the flag add up to the project cost
+create temp table panel as select r from jsonb_array_elements(project_work_order_panels(pg_temp.lid('c1'), true)->'costAmounts') r;
+select is((select string_agg(pg_temp.tail((r->>'record_id')::uuid), ' ' order by r->>'record_id') from panel where (r->>'before_start')::boolean), '40 44 51', 'WLS-011 the panels of the Orders tab pass the flag on');
+select is((select sum((r->>'amount')::numeric) from panel where r->>'reason' in ('counted', 'unassigned') and not (r->>'before_start')::boolean),
+  (get_project_finances(pg_temp.lid('c1')) #>> '{actuals,total}')::numeric, 'WLS-011 and the rows without it add up to the project cost');
 -- rights after the function was made again
 select is((select string_agg(r, ' ') from unnest(array['anon', 'authenticated', 'service_role']) r where has_function_privilege(r, 'work_order_cost_amounts(uuid)', 'execute')), 'authenticated service_role', 'WLS-009 the same grants as before');
 select is((select string_agg(distinct r, ' ') from pg_temp.as_user(u, format('select c.source from public.work_order_cost_amounts(%L) c', pg_temp.lid('c1'))) r), want, 'WLS-009 ' || u || ' is refused')
