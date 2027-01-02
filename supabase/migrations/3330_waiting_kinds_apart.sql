@@ -1,6 +1,5 @@
 -- drops: my_waiting_decisions() | "), wo_ok as materialized (" | each kind is a statement of its own, so the lines that joined the parts are gone; same rows
 -- drops: my_waiting_decisions() | "), dl_ok as materialized (" | each kind is a statement of its own, so the lines that joined the parts are gone; same rows
--- drops: my_waiting_decisions() | "from (" | each kind is a statement of its own, so the lines that joined the parts are gone; same rows
 -- drops: my_waiting_decisions() | "union all" | each kind is a statement of its own, so the lines that joined the parts are gone; same rows
 -- drops: my_waiting_decisions() | "union all" | each kind is a statement of its own, so the lines that joined the parts are gone; same rows
 -- drops: my_waiting_decisions() | "union all" | each kind is a statement of its own, so the lines that joined the parts are gone; same rows
@@ -11,7 +10,8 @@
 -- drops: my_waiting_decisions() | "union all" | each kind is a statement of its own, so the lines that joined the parts are gone; same rows
 -- drops: my_waiting_decisions() | "union all" | each kind is a statement of its own, so the lines that joined the parts are gone; same rows
 -- drops: my_waiting_decisions() | "union all" | each kind is a statement of its own, so the lines that joined the parts are gone; same rows
--- drops: my_waiting_decisions() | ") as waiting(kind, record_id, project_id, title, created_at)" | each kind is a statement of its own, so the lines that joined the parts are gone; same rows
+-- drops: my_waiting_decisions() | ") as w(kind, record_id, project_id, title, created_at)" | each kind is a statement of its own, so the lines that joined the parts are gone; same rows
+-- drops: my_waiting_decisions() | "select w.*, null::text, null::numeric, null::text, null::text, null::uuid, public.payment_request_rank(null, null) from (" | each kind is a statement of its own, so the lines that joined the parts are gone; same rows
 -- The waiting list plans only the kinds of decision that have a record waiting.
 -- my_waiting_decisions was one statement of eleven parts. Every connection planned all parts and kept the plan, also when no record of a
 -- kind waited. It took 13 MB of a connection, and it is part of the home, the count of the Approvals badge and the Approvals page.
@@ -19,7 +19,8 @@
 -- The rows, their order, the rules and the refusals are the same: 3330_waiting_kinds_apart.test.sql. Rollback: rollback/3330_waiting_kinds_apart_down.sql.
 
 create or replace function public.my_waiting_decisions()
-  returns table (kind text, record_id uuid, project_id uuid, title text, created_at timestamptz)
+  returns table (kind text, record_id uuid, project_id uuid, title text, created_at timestamptz,
+                 requester_name text, amount numeric, currency text, project_name text, purchase_id uuid)
   language plpgsql stable security definer set search_path = public, pg_temp as $$
 declare v_org uuid := public.auth_org_id(); v_uid uuid := auth.uid(); v_role user_role := public.auth_role();
   v_persons uuid[] := (select coalesce(array_agg(pe.id), '{}'::uuid[]) from public.people pe where pe.profile_id = v_uid);   -- the caller's own person ids, read once
@@ -224,8 +225,15 @@ begin
    where q.org_id = v_org and q.status = 'pending' and public.phone_check_in_may_decide(q.id)
   ) as x(kind, record_id, project_id, title, created_at);
   end if;
+  -- The payment requests and payment lists come from a function of their own (3244), which prepares its queries only when somebody needs them.
   return query
-  select waiting.kind, waiting.record_id, waiting.project_id, waiting.title, waiting.created_at
-    from unnest(v_kinds, v_ids, v_projects, v_titles, v_times) as waiting(kind, record_id, project_id, title, created_at)
-   order by waiting.created_at asc nulls last, waiting.kind asc, waiting.record_id asc;
+  select waiting.kind, waiting.record_id, waiting.project_id, waiting.title, waiting.created_at,
+         waiting.requester_name, waiting.amount, waiting.currency, waiting.project_name, waiting.purchase_id
+    from (
+  select w.*, null::text, null::numeric, null::text, null::text, null::uuid, public.payment_request_rank(null, null)
+    from unnest(v_kinds, v_ids, v_projects, v_titles, v_times) as w(kind, record_id, project_id, title, created_at)
+  union all
+  select q.* from public.payment_request_waiting_decisions(v_org, v_uid, v_role) q
+    ) as waiting(kind, record_id, project_id, title, created_at, requester_name, amount, currency, project_name, purchase_id, rank)
+   order by waiting.rank, waiting.created_at asc nulls last, waiting.kind asc, waiting.record_id asc;                                          -- mut:pr_wait_rank
 end; $$;

@@ -1,6 +1,7 @@
--- Restores the single statement of 3186.
+-- Restores the single statement of 3244.
 create or replace function public.my_waiting_decisions()
-  returns table (kind text, record_id uuid, project_id uuid, title text, created_at timestamptz)
+  returns table (kind text, record_id uuid, project_id uuid, title text, created_at timestamptz,
+                 requester_name text, amount numeric, currency text, project_name text, purchase_id uuid)
   language plpgsql stable security definer set search_path = public, pg_temp as $$
 declare v_org uuid := public.auth_org_id(); v_uid uuid := auth.uid(); v_role user_role := public.auth_role();
   v_persons uuid[] := (select coalesce(array_agg(pe.id), '{}'::uuid[]) from public.people pe where pe.profile_id = v_uid);   -- the caller's own person ids, read once
@@ -37,8 +38,10 @@ begin
              order by pr.requested_by_id, pr.id) g
      where public.delivery_record_may_decide(g.id)
   )
-  select waiting.kind, waiting.record_id, waiting.project_id, waiting.title, waiting.created_at
+  select waiting.kind, waiting.record_id, waiting.project_id, waiting.title, waiting.created_at,
+         waiting.requester_name, waiting.amount, waiting.currency, waiting.project_name, waiting.purchase_id
     from (
+  select w.*, null::text, null::numeric, null::text, null::text, null::uuid, public.payment_request_rank(null, null) from (
   -- daily_report
   select 'daily_report'::text, d.id, d.project_id,
          (coalesce(w.wo_number || ' · ', '') || w.title || ' · ' || to_char(d.work_date, 'YYYY-MM-DD'))::text,
@@ -146,6 +149,9 @@ begin
     join public.work_orders w on w.id = q.work_order_id
     join public.people pe on pe.id = q.worker_id
    where q.org_id = v_org and q.status = 'pending' and public.phone_check_in_may_decide(q.id)
-    ) as waiting(kind, record_id, project_id, title, created_at)
-   order by waiting.created_at asc nulls last, waiting.kind asc, waiting.record_id asc;
+    ) as w(kind, record_id, project_id, title, created_at)
+  union all
+  select q.* from public.payment_request_waiting_decisions(v_org, v_uid, v_role) q
+    ) as waiting(kind, record_id, project_id, title, created_at, requester_name, amount, currency, project_name, purchase_id, rank)
+   order by waiting.rank, waiting.created_at asc nulls last, waiting.kind asc, waiting.record_id asc;                                          -- mut:pr_wait_rank
 end; $$;
