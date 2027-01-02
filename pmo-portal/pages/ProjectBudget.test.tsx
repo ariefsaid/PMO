@@ -81,6 +81,7 @@ const positionState = {
   spendCurrency: 'USD', ledgerBasis: 'erp' as 'erp' | 'pmo' | null, spent: null as number | null, openCommitment: null as string | null,
   consumption: null as string | null, consumptionVariance: null as string | null, budgetComparisonKnown: false,
   usedPercent: null as number | null, atRisk: false, uncategorized: null as { amount: number | null } | null,
+  labour: undefined as { from: string; amount: string | null; hours: string; unpriced_hours: string; unknown: boolean } | undefined,
 };
 const procurementsState = { data: [] as unknown[], isPending: false, isError: false };
 const budgetPushState = vi.hoisted(() => ({ rows: [] as Array<Record<string, unknown>> }));
@@ -324,6 +325,7 @@ function resetState() {
   positionState.ledgerBasis = 'erp';
   positionState.spent = null;
   positionState.uncategorized = null;
+  positionState.labour = undefined;
   positionState.openCommitment = null;
   positionState.consumption = null;
   positionState.consumptionVariance = null;
@@ -543,6 +545,28 @@ describe('ProjectBudget (AC-726, NFR-BV-UI-001)', () => {
     expect(screen.getAllByText(/USD/).length).toBeGreaterThan(0);
     expect(screen.getByTestId('tax-basis')).toBeInTheDocument();
     resetState();
+  });
+
+  it('names the hours without a rate under the labour that is spent', () => {
+    budgetState.data = activeVersion.total;
+    versionsState.data = [activeVersion];
+    positionState.rows = [{ category: 'Labor', budget: 2000000, actual: 55000 }];
+    positionState.labour = { from: '2026-10-01', amount: '55000.00', hours: '500', unpriced_hours: '12', unknown: false };
+    renderPage();
+    const row = within(screen.getByRole('table', { name: 'Budget vs actual by category' })).getByRole('row', { name: /Labor/ });
+    expect(row).toHaveTextContent('12 hours without a rate, not counted');
+  });
+
+  it('shows labour that cannot be added as unknown, never as the paid part alone', () => {
+    budgetState.data = activeVersion.total;
+    versionsState.data = [activeVersion];
+    positionState.rows = [{ category: 'Labor', budget: 2000000, actual: 55000 }];
+    positionState.labour = { from: '2026-10-01', amount: null, hours: '500', unpriced_hours: '0', unknown: true };
+    renderPage();
+    const row = within(screen.getByRole('table', { name: 'Budget vs actual by category' })).getByRole('row', { name: /Labor/ });
+    expect(row).toHaveTextContent('Unknown');
+    expect(row).toHaveTextContent('Labour is not added: its rates are in another currency');
+    expect(row).not.toHaveTextContent(/55[,.]?0/);
   });
 
   it('keeps the ledger currency when opening category spending', async () => {

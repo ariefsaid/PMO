@@ -2,7 +2,7 @@ import { supabase } from '@/src/lib/supabase/client';
 import { toAppError } from '@/src/lib/appError';
 import type { CostSource, WorkOrderCostLine } from '@/src/lib/db/workOrderCosts';
 import { listProjectCostAmountRows, type CostAmountRow } from '@/src/lib/db/workOrderFinance';
-import type { MoneyBySource } from '@/src/lib/workOrderCostView';
+import type { CostMoney, MoneyBySource } from '@/src/lib/workOrderCostView';
 
 /**
  * Money behind a work order's cost lines (#2518, FR-WORP-022). The #2517 view carries no money: each source's own
@@ -52,7 +52,7 @@ export async function listWorkOrderCostMoney(lines: readonly WorkOrderCostLine[]
     projects.add(line.projectId);
     wanted.set(line.source, (wanted.get(line.source) ?? new Set<string>()).add(line.recordId));
   }
-  const found: Partial<Record<CostSource, Record<string, { amount: number; currency: string }>>> = {};
+  const found: Partial<Record<CostSource, Record<string, CostMoney>>> = {};
   const foundIds = new Set<string>();
   for (const projectId of projects) {
     const { data, error } = await (readProject ?? listProjectCostAmountRows)(projectId)
@@ -69,7 +69,7 @@ export async function listWorkOrderCostMoney(lines: readonly WorkOrderCostLine[]
       if (!row.record_id || !wanted.get(source)?.has(row.record_id)) continue;
       const amount = row.amount == null ? null : Number(row.amount);
       if (source === 'equipment_usage') foundIds.add(row.record_id);
-      if (row.currency && amount != null && Number.isFinite(amount)) (found[source] ??= {})[row.record_id] = { amount, currency: row.currency };
+      if (row.currency && amount != null && Number.isFinite(amount)) (found[source] ??= {})[row.record_id] = { amount, currency: row.currency, ...(row.before_start ? { beforeStart: true } : {}) };
     }
   }
   if (wanted.has('equipment_usage')) out.equipment_usage = foundIds.size === wanted.get('equipment_usage')!.size ? found.equipment_usage ?? {} : null;

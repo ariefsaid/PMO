@@ -5,7 +5,9 @@ import { useProjectWorkOrderNames } from '@/src/hooks/useWorkOrders';
 import { usePermission } from '@/src/auth/usePermission';
 import { repositories } from '@/src/lib/repositories';
 import { workOrderFinanceRepository } from '@/src/lib/repositories/workOrderFinance';
-import { spendingRecords, timeCostRecords } from '@/src/lib/budget/spendingRecords';
+import { useProjectFinances } from '@/src/hooks/useProjectFinances';
+import { earlierLabour } from '@/src/lib/workOrderPlanVsActual';
+import { labourSpending, spendingRecords, timeCostRecords } from '@/src/lib/budget/spendingRecords';
 
 /**
  * The records behind one budget category's spending (#3588). Every read is the person's own: claims and purchases through
@@ -15,26 +17,35 @@ export function useBudgetSpendingRecords(projectId: string, category: string, pm
   const may = usePermission();
   const canSeeClaims = may('view', 'expenseClaim');
   const canSeePurchases = may('view', 'procurement');
-  const wantsTime = category === 'Labor' && may('view', 'labourCost');
+  // The Budget tab's own finances reading, from the cache: it says whether labour is part of Spent, and since when.
+  const finances = useProjectFinances(projectId, { enabled: false });
+  const counted = category === 'Labor' ? finances.data?.actuals?.labour : undefined;
+  const wantsTime = category === 'Labor' && !counted && may('view', 'labourCost');
   const claimFilters = { projectId, kind: 'claim' as const, ...(pmoBasis ? { status: 'Paid' as const } : {}) };
   const claims = useOrgQuery(['expense-claims', claimFilters, 'budget-records'], () => repositories.expenseClaim.listAll(claimFilters), { enabled: canSeeClaims });
   const purchases = useProjectProcurements(canSeePurchases ? projectId : null);
-  const needsCosts = pmoBasis || wantsTime;
+  const needsCosts = pmoBasis || wantsTime || Boolean(counted);
   // Under the project-finances root, so a payment refreshes these amounts together with Spent.
   const costs = useOrgQuery(['project-finances', projectId, 'cost-lines'], () => workOrderFinanceRepository.projectCostLines(projectId), { enabled: needsCosts });
-  const workOrders = useProjectWorkOrderNames(projectId, wantsTime);
+  const workOrders = useProjectWorkOrderNames(projectId, wantsTime || Boolean(counted));
 
   const reads = [
     ...(canSeeClaims ? [claims] : []), ...(canSeePurchases ? [purchases] : []),
-    ...(needsCosts ? [costs] : []), ...(wantsTime ? [workOrders] : []),
+    ...(needsCosts ? [costs] : []), ...(wantsTime || counted ? [workOrders] : []),
   ];
   const records = useMemo(() => spendingRecords({
     category, pmoBasis, claims: claims.data ?? [], purchases: purchases.data ?? [], costLines: costs.data ?? [],
   }), [category, pmoBasis, claims.data, purchases.data, costs.data]);
   const time = useMemo(() => (wantsTime ? timeCostRecords(costs.data ?? [], workOrders.data ?? []) : []), [wantsTime, costs.data, workOrders.data]);
+  const labour = useMemo(() => (counted ? {
+    from: counted.from, unknown: counted.unknown, unpricedHours: Number(counted.unpriced_hours),
+    ...labourSpending(costs.data ?? [], workOrders.data ?? []), earlier: earlierLabour(costs.data ?? []),
+  } : null), [counted, costs.data, workOrders.data]);
   return {
     records,
     time,
+    /** Labour in Spent, by work order; null while the organisation does not count it. */
+    labour,
     isPending: reads.some((read) => read.isPending),
     isError: reads.some((read) => read.isError),
     refetch: () => { for (const read of reads) if (read.isError) void read.refetch(); },

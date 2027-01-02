@@ -1,4 +1,4 @@
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useAuth } from '@/src/auth/useAuth';
 import { useExternalDomainOwnership } from '@/src/hooks/useExternalDomainOwnership';
 import { repositories, type ProcurementWithRefs, type ProjectCommittedSpend } from '@/src/lib/repositories';
@@ -6,6 +6,8 @@ import { procurementsKey, requestedProcurementsKey } from './approvalsQueryKeys'
 import { useOrgReadsErpLedger } from './useOrgReadsErpLedger';
 import { useInboxQueryFn } from './inboxQueryFn';
 import { requestedProcurementsOf } from '@/src/lib/approvals/inboxMappers';
+import type { ProjectFinances } from '@/src/lib/projectFinances';
+import { projectFinancesQuery } from '@/src/lib/projectRouteQueries';
 import { projectProcurementsQuery } from '@/src/lib/routeQueries/projectArea';
 import { vendorInvoicedProcurementsQuery } from '@/src/lib/routeQueries/financeReads';
 
@@ -73,6 +75,7 @@ export function useProjectCommittedSpend(projectId: string | null | undefined, i
     queryFn: () => repositories.procurement.getProjectCommittedSpend(projectId as string),
     enabled: Boolean(orgId && projectId),
   });
+  const labour = useQueryClient().getQueryData<ProjectFinances>(projectFinancesQuery(orgId, projectId ?? '').queryKey)?.actuals?.labour;
   const ownership = useExternalDomainOwnership(includeOwnership);
   const ledger = useOrgReadsErpLedger(includeOwnership);
   const commitmentSource: CommitmentSource | undefined = !includeOwnership
@@ -89,6 +92,8 @@ export function useProjectCommittedSpend(projectId: string | null | undefined, i
     ...query, data: query.data?.amount, otherCurrencies: query.data?.otherCurrencies ?? NO_OTHER_CURRENCIES,
     commitmentSource, ledgerBasis, ownershipPending: ownership.isPending, ownershipError: ownership.isError,
     ledgerPending: includeOwnership && ledger.isPending, ledgerError: includeOwnership && ledger.isError,
+    // Words only: what the project's finances say, when this session already holds them. No read starts here.
+    spendingIncludesLabour: labour !== undefined && !labour.unknown,
   };
 }
 
