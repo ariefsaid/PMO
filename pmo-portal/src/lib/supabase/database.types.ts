@@ -37988,6 +37988,59 @@ export type Database = {
           route: string
         }[]
       }
+      labour_hour_lines: {
+        Args: {
+          p_from: string
+          p_logins: string[]
+          p_org: string
+          p_to: string
+          p_workers: string[]
+        }
+        Returns: {
+          crew_id: string
+          discipline_id: string
+          hours: number
+          person: string
+          project_id: string
+          record_id: string
+          source: string
+          work_date: string
+          work_order_id: string
+        }[]
+      }
+      labour_hour_prices: {
+        Args: { p_logins: string[]; p_org: string; p_workers: string[] }
+        Returns: {
+          class_id: string
+          day_hours: number
+          from_day: string
+          hourly: number
+          overtime_multiplier: number
+          person: string
+          rate_id: string
+          rate_source: string
+          source: string
+          until_day: string
+        }[]
+      }
+      labour_line_amount: {
+        Args: {
+          p_day_hours: number
+          p_hourly: number
+          p_hours: number
+          p_multiplier: number
+          p_prior: number
+        }
+        Returns: number
+      }
+      labour_person_rows: {
+        Args: { p_org: string }
+        Returns: {
+          id: string
+          person: string
+          profile_id: string
+        }[]
+      }
       mrq_check_cutoff: {
         Args: { p_cutoff: string; p_needed_by: string; p_tz: string }
         Returns: undefined
