@@ -140,9 +140,9 @@ insert into auth.users (id, email) select pg_temp.id(k), 'lnk-' || k || '@exampl
 insert into profiles (id, org_id, full_name, email, role, status) select pg_temp.id(k), '32050000-0000-0000-0000-00000000000a', k, 'lnk-' || k || '@example.com', 'Engineer', 'active' from unnest(array['b4', 'b5']) k;
 insert into people (id, org_id, code, name) select pg_temp.id(k), '32050000-0000-0000-0000-00000000000a', k, k from unnest(array['f14', 'f15']) k;
 -- The older rate of the login has a settled day after the start of the person's newer rate.
-select pg_temp.rate('b4', '2026-03-01', null, 1000), pg_temp.rate('f14', '2026-04-01', null, 1500), pg_temp.sheet('b4', '2026-04-15');
+select pg_temp.rate('b4', '2026-03-01', null, 1000), pg_temp.rate('f14', '2026-04-01', null, 1500), pg_temp.sheet('b4', '2026-04-13');
 select pg_temp.link('f14', 'b4');
-select is(pg_temp.rates('f14') || ' | ' || pg_temp.rates('b4'), '1500@04-01.. | 1000@03-01..04-15', 'LNK-150 the older rate ends on the last settled day that it priced');
+select is(pg_temp.rates('f14') || ' | ' || pg_temp.rates('b4'), '1500@04-01.. | 1000@03-01..04-13', 'LNK-150 the older rate ends on the last settled day that it priced');
 select pg_temp.sheet('b4', '2026-04-20');
 select is(pg_temp.money('b4'), '8000 12000', 'LNK-150 the settled day keeps its price, and a later one takes the newer rate of the person');
 -- The rate of the login priced nothing, and settled attendance of the person holds it back.
