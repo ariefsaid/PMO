@@ -17,7 +17,7 @@ import { formatDay, formatNumberWhole } from '@/src/lib/format';
 import { makePaymentHistoryImportDescriptor, newHistoryImportSession, type HistoryImportSession } from '@/src/lib/import/paymentHistoryDescriptor';
 import type { PaymentHistoryImportResult, PaymentRequestSettings } from '@/src/lib/paymentRequests/contract';
 import { HistoryResult, historyCounts, isNotLoaded, useDownloadNotLoaded, useLinkCheck } from './HistoryResult';
-import { RequestDialog } from './RequestDialog';
+import { FormDialog } from '@/src/components/blocks/dialogs/FormDialog';
 
 /** The database takes a name such as files.example.com, and at most 50 of them. */
 const HOST = /^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+$/;
@@ -42,7 +42,7 @@ function HostsDialog({ onNext, onClose }: { onNext: (hosts: string[]) => void; o
   };
   const label = t('paymentRequestsImport:hosts.label', 'Allowed document hosts');
   return (
-    <RequestDialog
+    <FormDialog frame="ruled"
       title={t('paymentRequestsImport:hosts.title', 'Import request history')} onClose={onClose}
       description={t('paymentRequestsImport:hosts.step', 'First choose the hosts of the document links. Then choose the file.')}
       footer={<>
@@ -74,7 +74,7 @@ function HostsDialog({ onNext, onClose }: { onNext: (hosts: string[]) => void; o
         />
         <FieldRowActions><Button variant="outline" className="touch-target" disabled={typed.length === 0} onClick={take}>{t('paymentRequestsImport:hosts.add', 'Add host')}</Button></FieldRowActions>
       </FieldRow>
-    </RequestDialog>
+    </FormDialog>
   );
 }
 

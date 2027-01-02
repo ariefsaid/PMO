@@ -17,15 +17,12 @@ import { usePaymentRequests } from '@/src/hooks/useProcurementRecords';
 import { useUrlFilters } from '@/src/hooks/useUrlFilters';
 import { daysOverdue, formatCurrency, formatDay, formatList } from '@/src/lib/format';
 import { ListFilterChips } from '@/pages/lists/ListFilterChips';
-import type { PaymentRequestHandling, PaymentRequestListFilter, PaymentRequestListGroup, PaymentRequestListRow, PaymentRequestStatus } from '@/src/lib/paymentRequests/contract';
+import { REQUEST_HANDLINGS, REQUEST_LIST_GROUPS, REQUEST_STATUSES, type PaymentRequestListFilter, type PaymentRequestListGroup, type PaymentRequestListRow } from '@/src/lib/paymentRequests/contract';
 import { ReferenceImport } from './imports/ReferenceImport';
 import { PausedNotice } from './PausedNotice';
 import { groupOfRequest, orderRequests, requestBadge, stepBadge, waitingSince, type ListGroup } from './requestState';
 import { ExportPeriod } from './slots/ExportPeriod';
 
-const VIEWS: readonly PaymentRequestListGroup[] = ['all', 'mine', 'waiting_for_me', 'returned', 'done'];
-const HANDLINGS: readonly PaymentRequestHandling[] = ['normal', 'urgent', 'fast_track'];
-const STATUSES: readonly PaymentRequestStatus[] = ['draft', 'waiting', 'returned', 'approved', 'rejected', 'cancelled', 'imported'];
 const FILTER_KEYS = ['view', 'q', 'project', 'supplier', 'requester', 'handling', 'status', 'group', 'page'] as const;
 const oneOf = <T extends string>(all: readonly T[], value: string): T | undefined => all.find((v) => v === value);
 const PAGE_SIZE = 25;
@@ -45,10 +42,10 @@ export const PaymentRequestList: React.FC = () => {
   const [pageSize, setPageSize] = usePageSize(PAGE_SIZE);
   const [resetKey, setResetKey] = useState(0);
 
-  const view = oneOf(VIEWS, values.view) ?? 'all';
+  const view = oneOf(REQUEST_LIST_GROUPS, values.view) ?? 'all';
   const filter: PaymentRequestListFilter = {
     ...(view !== 'all' && { group: view }), ...(values.q && { search: values.q }), ...(values.project && { project_id: values.project }), ...(values.supplier && { supplier_id: values.supplier }),
-    ...(values.requester && { requester_id: values.requester }), ...(oneOf(HANDLINGS, values.handling) && { handling: oneOf(HANDLINGS, values.handling) }), ...(oneOf(STATUSES, values.status) && { status: oneOf(STATUSES, values.status) }),
+    ...(values.requester && { requester_id: values.requester }), ...(oneOf(REQUEST_HANDLINGS, values.handling) && { handling: oneOf(REQUEST_HANDLINGS, values.handling) }), ...(oneOf(REQUEST_STATUSES, values.status) && { status: oneOf(REQUEST_STATUSES, values.status) }),
   };
   const list = usePaymentRequests(filter);
   const pages = list.data?.pages;
@@ -155,7 +152,7 @@ export const PaymentRequestList: React.FC = () => {
       banner={<PausedNotice paused={pages?.[0]?.paused ?? false} />}
       forceFrame bodyInset={false}
       viewsConfig={empty ? undefined : {
-        options: VIEWS.map((v) => ({ value: v, label: viewName(v), count: counts?.[v] })), value: view, onChange: (v) => set({ view: v === 'all' ? '' : v }), ariaLabel: t('list.views', 'Choose which requests to show'), semantics: 'menu', compact: true,
+        options: REQUEST_LIST_GROUPS.map((v) => ({ value: v, label: viewName(v), count: counts?.[v] })), value: view, onChange: (v) => set({ view: v === 'all' ? '' : v }), ariaLabel: t('list.views', 'Choose which requests to show'), semantics: 'menu', compact: true,
       }}
       searchConfig={empty ? undefined : {
         value: values.q, onChange: (q) => set({ q }), settled: true, resetKey, placeholder: t('list.search', 'Search requests'), ariaLabel: t('list.search', 'Search requests'), searchSurface: 'payment-requests-list', module: 'procurement', resultCount: pages ? rows.length : undefined,
@@ -163,8 +160,8 @@ export const PaymentRequestList: React.FC = () => {
       filterBuilder={empty ? undefined : (
         <ListFilterChips testId="payment-request-filters"
           defs={[
-            { key: 'status', label: t('list.status', 'Status'), kind: 'select', options: STATUSES.map((value) => ({ value, label: t(`status.${value}`, value) })) },
-            { key: 'handling', label: t('form.handling', 'Handling'), kind: 'select', options: HANDLINGS.map((value) => ({ value, label: t(`handling.${value}`, value) })) },
+            { key: 'status', label: t('list.status', 'Status'), kind: 'select', options: REQUEST_STATUSES.map((value) => ({ value, label: t(`status.${value}`, value) })) },
+            { key: 'handling', label: t('form.handling', 'Handling'), kind: 'select', options: REQUEST_HANDLINGS.map((value) => ({ value, label: t(`handling.${value}`, value) })) },
             { key: 'project', label: t('term.project', 'Project'), kind: 'select', options: choices('project') },
             { key: 'supplier', label: t('term.supplier', 'Supplier'), kind: 'select', options: choices('supplier') },
             { key: 'requester', label: t('term.requester', 'Requester'), kind: 'select', options: choices('requester') },

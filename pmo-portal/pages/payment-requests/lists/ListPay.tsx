@@ -1,3 +1,4 @@
+import { FormDialog } from '@/src/components/blocks/dialogs/FormDialog';
 import React, { useEffect, useId, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
@@ -27,9 +28,9 @@ import { ISO_DAY } from '@/src/lib/parseDayInput';
 import type { PaymentListDetail, PaymentListLine, RecordListPaymentInput } from '@/src/lib/paymentRequests/contract';
 import { parseRefusal, refusalLine, useRefusalText } from '@/src/lib/refusals';
 import { TaxChooser } from '../slots/TaxChooser';
-import { collectStepEntries, paymentTaxKey, useChosenTax, useStepReason } from '../steps/stepEntry';
+import { paymentTaxKey, useChosenTax, useStepReason, useStepStore } from '../steps/stepEntry';
 import { heldSibling, lineAmount, lineStanding, movedToList, sumLines, showsChannels } from './listModel';
-import { BillCardFacts, BillCell, FigureCell, LINE_CELL, LINE_TABLE, LineHead, ListDialog, ProjectName } from './listParts';
+import { BillCardFacts, BillCell, FigureCell, LINE_CELL, LINE_TABLE, LineHead, ProjectName } from './listParts';
 
 export interface ListPayProps {
   detail: PaymentListDetail;
@@ -80,6 +81,7 @@ const PayForm: React.FC<PayFormProps> = ({ line, lines, phone, unsure, onClose, 
   if (needsTax) untaxed.current = line.open_amount;
   /** What the supplier still receives: with a tax chosen here, the open amount without any tax less that tax. */
   const open = chosenTax === undefined ? line.open_amount : Math.max(toCents(untaxed.current) - toCents(chosenTax), 0) / 100;
+  const { collectStepEntries } = useStepStore();
   const taxReason = useStepReason(taxKey);
   // While the chooser still reads the bill it has no reason of its own.
   const reason = unsure ? t('pay.checkFirst') : taxReason ?? (needsTax && chosenTax === undefined ? t('pay.taxFirst') : null);
@@ -193,14 +195,14 @@ const TakeOffDialog: React.FC<{ line: PaymentListLine; onClose: () => void; onSa
     try { await onSave(comment.trim()); } catch (err) { setFailure(refusalLine(refused(err))); setBusy(false); }
   };
   return (
-    <ListDialog title={line.title} onClose={onClose} busy={busy} footer={<>
+    <FormDialog title={line.title} onClose={onClose} busy={busy} footer={<>
       <Button variant="ghost" onClick={onClose} disabled={busy}>{t('cancel')}</Button>
       <Button onClick={() => void submit()} loading={busy}>{t('pay.takeOff')}</Button>
     </>}>
       {failure && <StatusNotice tone="error" density="inset" foreground role="alert" icon={<Icon name="alert" aria-hidden className="text-destructive" />} title={t('pay.takeFail')}><p>{failure}</p></StatusNotice>}
       <p className="text-muted-foreground">{t('pay.takeText')}</p>
       <TextArea id={`${id}-why`} label={t('pay.takeWhy')} required rows={2} maxLength={COMMENT_MAX} value={comment} onChange={(value) => { setComment(value); setMissing(false); }} error={missing ? t('pay.takeNeed') : undefined} disabled={busy} />
-    </ListDialog>
+    </FormDialog>
   );
 };
 

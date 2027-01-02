@@ -1,3 +1,4 @@
+import { FormDialog } from '@/src/components/blocks/dialogs/FormDialog';
 import React, { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Button } from '@/src/components/blocks/ActionButton';
@@ -12,7 +13,7 @@ import { formatTableMoney } from '@/src/lib/format';
 import type { AddItemsAnswer, PaymentListCandidate } from '@/src/lib/paymentRequests/contract';
 import { refusalLine, useRefusalText } from '@/src/lib/refusals';
 import { useLineAge, useLineParty } from './lineFacts';
-import { HoldBadge, LINE_CELL, LineHead, ListDialog } from './listParts';
+import { HoldBadge, LINE_CELL, LineHead } from './listParts';
 import { SkippedBills } from './SkippedBills';
 
 export interface BillPickerProps {
@@ -60,7 +61,7 @@ export const BillPicker: React.FC<BillPickerProps> = ({ listId, onClose }) => {
     setBusy(false);
   };
   return (
-    <ListDialog title={t('build.add')} wide onClose={onClose} busy={busy} footer={<>
+    <FormDialog title={t('build.add')} wide onClose={onClose} busy={busy} footer={<>
       <Button variant="ghost" onClick={onClose} disabled={busy}>{answer ? t('close') : t('cancel')}</Button>
       <Button onClick={() => void add()} loading={busy} disabled={chosen.size === 0}>{chosen.size ? t('picker.add', { count: chosen.size }) : t('picker.addNone')}</Button>
     </>}>
@@ -105,6 +106,6 @@ export const BillPicker: React.FC<BillPickerProps> = ({ listId, onClose }) => {
         </div>}
       {read.hasNextPage && <Button variant="outline" className="justify-self-center" loading={read.isFetchingNextPage} onClick={() => void read.fetchNextPage()}>{t('picker.more')}</Button>}
       <p className="text-muted-foreground">{t('picker.foot')}</p>
-    </ListDialog>
+    </FormDialog>
   );
 };

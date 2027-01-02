@@ -1,5 +1,5 @@
-import { ALLOWED_FILE_TYPES } from '@/src/lib/fileConstants';
 import { MAX_FILE_BYTES, type PaymentRequestDetail } from '@/src/lib/paymentRequests/contract';
+import { fileRefusal } from '@/src/lib/validateFile';
 
 /** The files of the request form before and after they are on the server. A file can serve more than one document. */
 
@@ -25,11 +25,7 @@ export interface FormFile {
 /** A row of a request names the required document it came from. A document that an Admin removed later has its own id. */
 export const documentKey = (d: Pick<RequestDocument, 'id' | 'required_document_id'>): string => d.required_document_id ?? d.id;
 
-export function fileProblem(file: Pick<File, 'name' | 'size'>): 'size' | 'type' | null {
-  if (file.size > MAX_FILE_BYTES) return 'size';
-  const extension = file.name.slice(file.name.lastIndexOf('.')).toLowerCase();
-  return ALLOWED_FILE_TYPES.includes(extension) ? null : 'type';
-}
+export const fileProblem = (file: Pick<File, 'name' | 'size'>) => fileRefusal(file, MAX_FILE_BYTES);
 
 /** The files that a person took from a document. The request keeps them, and the form does not show them again. */
 export const unlinkedFileIds = (events: PaymentRequestDetail['events']): ReadonlySet<string> => new Set(events.flatMap(({ kind, data }) => {

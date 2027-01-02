@@ -1,5 +1,6 @@
 import type { StatusNoticeProps } from '@/src/components/blocks/StatusNotice';
 import { formatCurrency, formatNumberExact } from '@/src/lib/format';
+import { toCents } from '@/src/lib/moneyCents';
 import { netOf } from '@/src/lib/vendorWithholding';
 import type { PaymentRequestDetail, PaymentRequestFields, PaymentRequestStep } from '@/src/lib/paymentRequests/contract';
 
@@ -32,7 +33,7 @@ export function requestMoney(request: Pick<PaymentRequestDetail['request'], 'amo
   const amount = request.amount ?? 0;
   const tax = request.tax_amount ?? 0;
   const net = netOf(amount, request.tax_treatment === 'inclusive' ? 'inclusive' : 'exclusive', tax);
-  return { net, tax, total: request.tax_treatment === 'inclusive' ? amount : (Math.round(amount * 100) + Math.round(tax * 100)) / 100 };
+  return { net, tax, total: request.tax_treatment === 'inclusive' ? amount : (toCents(amount) + toCents(tax)) / 100 };
 }
 
 const closedBy = { cancelled: 'cancelled', rejected: 'rejected' } as const;
@@ -51,8 +52,8 @@ export function stepsOfRequest(detail: PaymentRequestDetail): RequestStep[] {
     if (row && (row.status === 'waiting' || row.status === 'returned')) return [{ key, state: row.status, row }];
     return [{ key, state: 'upcoming', row }];
   });
-  const due = Math.round((requestMoney(request).total - (detail.tax_choice?.withheld_amount ?? 0)) * 100);
-  const payment: StepView = closed ? 'cancelled' : request.status !== 'approved' ? 'upcoming' : Math.round(detail.paid_amount * 100) >= due ? 'done' : 'waiting';
+  const due = toCents(requestMoney(request).total - (detail.tax_choice?.withheld_amount ?? 0));
+  const payment: StepView = closed ? 'cancelled' : request.status !== 'approved' ? 'upcoming' : toCents(detail.paid_amount) >= due ? 'done' : 'waiting';
   return [...steps, { key: 'payment', state: payment, row: null }];
 }
 

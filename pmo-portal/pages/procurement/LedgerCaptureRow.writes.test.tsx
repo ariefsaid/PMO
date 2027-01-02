@@ -21,6 +21,7 @@ vi.mock('@/src/hooks/useOrgFeatures', () => ({
 }));
 
 import { render, screen, waitFor } from '@testing-library/react';
+import { StepEntryProvider } from '@/pages/payment-requests/steps/stepEntry';
 import userEvent from '@testing-library/user-event';
 import React from 'react';
 import { ToastProvider } from '@/src/components/blocks/Toast';
@@ -69,12 +70,12 @@ describe('every kind the ledger capture row can offer is wired to a write', () =
     const onCreate = vi.fn().mockResolvedValue(undefined);
     const onStage = vi.fn();
     render(
-      <ToastProvider>
+      <ToastProvider><StepEntryProvider>
         <LedgerCaptureRow
           status="Draft" existingTypes={new Set()} canWrite onCreate={onCreate} onStage={onStage}
           firstDocumentKinds={[...FIRST_DOCUMENT_ORDER]}
         />
-      </ToastProvider>,
+      </StepEntryProvider></ToastProvider>,
     );
     await userEvent.selectOptions(screen.getByLabelText('Record the first document'), kind);
     await userEvent.click(screen.getByTestId('ledger-capture-open'));
@@ -100,12 +101,12 @@ describe('every kind the ledger capture row can offer is wired to a write', () =
   it('AC-PFE-001 order intake opens the first-document purchase-order capture', async () => {
     const onCreate = vi.fn().mockResolvedValue(undefined);
     render(
-      <ToastProvider>
+      <ToastProvider><StepEntryProvider>
         <LedgerCaptureRow
           status="Draft" existingTypes={new Set()} canWrite onCreate={onCreate}
           firstDocumentKinds={[...FIRST_DOCUMENT_ORDER]} autoOpenFirstDocument="purchase_order"
         />
-      </ToastProvider>,
+      </StepEntryProvider></ToastProvider>,
     );
 
     expect(screen.getByTestId('purchase_order-ref-input')).toBeVisible();

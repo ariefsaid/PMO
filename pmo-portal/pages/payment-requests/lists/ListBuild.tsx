@@ -1,3 +1,4 @@
+import { FormDialog } from '@/src/components/blocks/dialogs/FormDialog';
 import React, { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router';
@@ -25,7 +26,7 @@ import { parseRefusal, refusalLine, useRefusalText } from '@/src/lib/refusals';
 import { BillPicker } from './BillPicker';
 import { dropPosition, groupLines, lineAmount, sumLines, showsChannels } from './listModel';
 import { useLineAge } from './lineFacts';
-import { BarRows, BillCardFacts, BillCell, FigureCell, LINE_CELL, LINE_TABLE, LineHead, ListDialog, ProjectName } from './listParts';
+import { BarRows, BillCardFacts, BillCell, FigureCell, LINE_CELL, LINE_TABLE, LineHead, ProjectName } from './listParts';
 import { useRowDrag } from './useRowDrag';
 
 export interface ListBuildProps {
@@ -57,12 +58,12 @@ const DateDialog: React.FC<{ line: PaymentListLine; planned: string | null; onCl
   const [busy, setBusy] = useState(false);
   const save = async () => { setBusy(true); if (await onSave(date)) onClose(); else setBusy(false); };
   return (
-    <ListDialog title={line.title} onClose={onClose} busy={busy} footer={<>
+    <FormDialog title={line.title} onClose={onClose} busy={busy} footer={<>
       <Button variant="ghost" onClick={onClose} disabled={busy}>{t('cancel')}</Button>
       <Button onClick={() => void save()} loading={busy} disabled={!ISO_DAY.test(date)}>{t('save')}</Button>
     </>}>
       <DateField id="payment-line-date" label={t('col.planned')} required value={date} onChange={setDate} />
-    </ListDialog>
+    </FormDialog>
   );
 };
 
