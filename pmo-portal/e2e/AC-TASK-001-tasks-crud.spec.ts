@@ -1,6 +1,7 @@
 // @e2e-isolation: self-isolated — unique task name (Date.now()), PM creates/edits/restatuses/deletes own task; Engineer gate reads seeded 'Fit-out' task (read-only).
 import { test, expect, type Page } from '@playwright/test';
 import { login, waitForFonts } from './helpers';
+import { expectJobEvents, installJobTap } from './support/jobAnalytics';
 
 /**
  * AC-TASK-001  Project Tasks CRUD — real user journey (binding BDD authoring principle).
@@ -66,6 +67,7 @@ test(
     const taskName = `E2E-Task-${runId}`;
     const taskEdited = `${taskName}-EDITED`;
 
+    await installJobTap(page);
     await login(page, 'pm@acme.test');
     await gotoTasks(page);
 
@@ -78,12 +80,14 @@ test(
     const dialog = page.getByRole('dialog');
     await expect(dialog).toBeVisible({ timeout: 8_000 });
     await dialog.getByLabel(/task name/i).fill(taskName);
+    await expectJobEvents(page, 'PM-9', ['user_job_started']);
     await dialog.getByRole('button', { name: /create task/i }).click();
 
     // GOAL ORACLE: modal closes; the new row IS in the list
     await expect(dialog).not.toBeVisible({ timeout: 15_000 });
     const createdRow = taskRow(page, taskName);
     await expect(createdRow).toBeVisible({ timeout: 15_000 });
+    await expectJobEvents(page, 'PM-9', ['user_job_started', 'user_job_done']);
 
     // ── Step 3: AC-TASK-005 — change the task's status via the inline control ──
     const statusCtl = createdRow.getByLabel(`Status for ${taskName}`);

@@ -6,6 +6,7 @@
  */
 import { test, expect } from '@playwright/test';
 import { signIn } from './helpers';
+import { expectJobEvents, installJobTap } from './support/jobAnalytics';
 import { serviceClient, SEED_SUPPLIER_ID } from './procurement-fixture';
 import { need, ok, cleanupAll } from './support/jobFixtures';
 
@@ -41,6 +42,7 @@ test('JOB-PU21 the request starts on the project\'s only open work order and the
     }).select('id').single());
     disciplineId = discipline.id as string;
 
+    await installJobTap(page);
     await signIn(page, 'pm@acme.test');
     await page.goto(`/procurement/new?have=need&project=${projectId}&title=${encodeURIComponent(tag)}&lineName=Pipe&lineQty=3&lineRate=15000000`);
 
@@ -51,8 +53,10 @@ test('JOB-PU21 the request starts on the project\'s only open work order and the
     // Pick the discipline on the request form so cost attribution carries through.
     await page.getByRole('combobox', { name: 'Discipline', exact: true }).click();
     await page.locator('div[role="option"]', { hasText: `${tag} Piping` }).click();
+    await expectJobEvents(page, 'PM-4', ['user_job_started']);
     await page.getByRole('button', { name: 'Save draft' }).click();
     await expect(page).toHaveURL(/\/procurement\/[0-9a-f-]{36}/, { timeout: 20_000 });
+    await expectJobEvents(page, 'PM-4', ['user_job_started', 'user_job_done']);
 
     procurementId = page.url().match(/\/procurement\/([0-9a-f-]{36})/)?.[1] ?? null;
     expect(procurementId).not.toBeNull();

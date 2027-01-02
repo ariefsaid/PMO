@@ -2,6 +2,7 @@
 import { test, expect } from '@playwright/test';
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import { login, openPipelineCard, requireServiceRoleKey, stubErpProjectSync, visibleToast, openProjectDetails } from '../helpers';
+import { expectJobEvents, installJobTap } from '../support/jobAnalytics';
 
 // AC-1011 — Win a deal end-to-end (single curated journey).
 //
@@ -54,6 +55,7 @@ test.afterEach(async () => {
 });
 
 test('AC-1011: a PM wins a deal — open it from the Pipeline, Mark won, enter customer contract ref + date, confirm; the deal becomes Won and shows in the active Projects list with the entered ref', async ({ page }) => {
+  await installJobTap(page);
   await login(page, 'pm@acme.test');
   await stubErpProjectSync(page);
 
@@ -72,6 +74,7 @@ test('AC-1011: a PM wins a deal — open it from the Pipeline, Mark won, enter c
   await page.getByRole('button', { name: /Mark won/i }).click();
   await page.getByLabel(/customer contract reference/i).fill('CPO-E2E-1');
   await page.getByLabel(/contract date/i).fill('2026-04-01');
+  await expectJobEvents(page, 'PM-11', ['user_job_started']);
   await page.getByRole('button', { name: /Confirm won/i }).click();
 
   // The user sees the win acknowledged (success toast) before moving on — wait for it so the
@@ -81,6 +84,8 @@ test('AC-1011: a PM wins a deal — open it from the Pipeline, Mark won, enter c
   await expect(visibleToast(page, /Moved to Won, pending kickoff/i)).toBeVisible({
     timeout: 15_000,
   });
+
+  await expectJobEvents(page, 'PM-11', ['user_job_started', 'user_job_done']);
 
   // GOAL ORACLE: the deal is now Won, Pending KoM and appears in the active Projects list
   // (it satisfies the on-hand partition) with the entered customer contract ref.
