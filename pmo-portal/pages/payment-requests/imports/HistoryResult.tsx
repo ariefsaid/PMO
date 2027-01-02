@@ -67,6 +67,7 @@ interface LinkState { status: 'checking' | 'done' | 'failed'; checked: number; r
 const START: LinkState = { status: 'checking', checked: 0, reached: 0, notReached: 0, remaining: null };
 
 /** Asks for the next links until none is left. The rows are saved already, so a check that stops loses nothing. */
+// eslint-disable-next-line react-refresh/only-export-components -- the card under the dialog reads the same check
 export function useLinkCheck(batchId: string) {
   const [state, setState] = useState<LinkState>(START);
   const [attempt, setAttempt] = useState(0);

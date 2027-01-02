@@ -95,7 +95,7 @@ describe('export of a period', () => {
     h.rpc.mockResolvedValue({ error: null, data: { next_cursor: null, rows: [] } });
     const { dialog } = await openExport();
     expect(await within(dialog).findByText(/There is no request, invoice or payment in Nov 2026/)).toBeInTheDocument();
-    expect(within(dialog).getByRole('button', { name: 'Export .xlsx' })).toBeDisabled();
+    expect(within(dialog).queryByRole('button', { name: 'Export .xlsx' })).toBeNull();
   });
 
   it('names the page that failed, and a retry reads only what is left', async () => {

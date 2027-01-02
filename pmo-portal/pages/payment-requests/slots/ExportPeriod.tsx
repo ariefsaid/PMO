@@ -6,7 +6,6 @@ import { EllipsisIcon, Loader2Icon } from 'lucide-react';
 import { usePermission } from '@/src/auth/usePermission';
 import { Button } from '@/src/components/blocks/ActionButton';
 import { MonthField } from '@/src/components/blocks/fields/MonthField';
-import { FigureFrame } from '@/src/components/blocks/figures/FigureFrame';
 import { Icon } from '@/src/components/blocks/Icon';
 import { StatusNotice } from '@/src/components/blocks/StatusNotice';
 import { useExport } from '@/src/components/export/useExport';
@@ -95,7 +94,7 @@ function ExportDialog({ onClose }: { onClose: () => void }) {
   const period = from === to ? formatMonthYearShort(`${from}-01`) : `${formatMonthYearShort(`${from}-01`)} – ${formatMonthYearShort(`${to}-01`)}`;
   const line = (label: string, count: number, last = false) => (
     <div className={`flex items-center justify-between gap-4 ${last ? 'border-t border-border pt-2' : ''}`}>
-      <dt className="text-muted-foreground">{label}</dt><dd className="font-semibold tabular-nums">{formatNumberWhole(count)}</dd>
+      <dt className="text-muted-foreground">{label}</dt><dd className={last ? 'text-section font-semibold tabular-nums' : 'font-medium tabular-nums'}>{formatNumberWhole(count)}</dd>
     </div>
   );
   return (
@@ -104,11 +103,13 @@ function ExportDialog({ onClose }: { onClose: () => void }) {
       title={t('paymentRequestsImport:export.title', 'Export a period')}
       description={t('paymentRequestsImport:export.sub', 'One .xlsx file with the requests, invoices and payments of this period.')}
       footer={<>
-        <Button variant="ghost" disabled={busy} onClick={onClose}>{empty ? t('paymentRequestsImport:close', 'Close') : t('paymentRequestsImport:field.cancel', 'Cancel')}</Button>
-        <Button
-          variant="primary" disabled={!chosen || !ready || empty || failed} loading={busy}
-          onClick={() => void exportXlsx(rows, columns, 'PaymentPeriod').then((saved) => { if (saved) onClose(); })}
-        ><Icon name="download" />{t('paymentRequestsImport:export.save', 'Export .xlsx')}</Button>
+        {empty ? <Button variant="primary" onClick={onClose}>{t('paymentRequestsImport:close', 'Close')}</Button> : (<>
+          <Button variant="ghost" disabled={busy} onClick={onClose}>{t('paymentRequestsImport:field.cancel', 'Cancel')}</Button>
+          <Button
+            variant="primary" disabled={!chosen || !ready || failed} loading={busy}
+            onClick={() => void exportXlsx(rows, columns, 'PaymentPeriod').then((saved) => { if (saved) onClose(); })}
+          ><Icon name="download" />{t('paymentRequestsImport:export.save', 'Export .xlsx')}</Button>
+        </>)}
       </>}
     >
       <FormGrid>
@@ -131,12 +132,12 @@ function ExportDialog({ onClose }: { onClose: () => void }) {
         )}
         {chosen && empty && <p>{t('paymentRequestsImport:export.empty', 'There is no request, invoice or payment in {{period}}. Choose another period.', { period })}</p>}
         {chosen && ready && !empty && (<>
-          <FigureFrame className="flex flex-col gap-2 p-3">
+          <dl className="flex flex-col gap-2.5">
             {line(t('paymentRequestsImport:export.requests', 'Requests'), requests)}
             {line(t('paymentRequestsImport:export.fromRequest', 'Invoices and payments from a request'), rows.length - requests - direct)}
             {line(t('paymentRequestsImport:export.direct', 'Invoices and payments without a request'), direct)}
             {line(t('paymentRequestsImport:export.total', 'Rows'), rows.length, true)}
-          </FigureFrame>
+          </dl>
           <p className="text-muted-foreground">{t('paymentRequestsImport:export.note', 'Rows without a request have the mark "Direct" in the Origin column. Text that starts with =, + or @ is written as text.')}</p>
         </>)}
       </div>
