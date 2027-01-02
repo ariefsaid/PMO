@@ -2,6 +2,7 @@
 import { test, expect } from '@playwright/test';
 import { createClient } from '@supabase/supabase-js';
 import { requireServiceRoleKey, signIn } from '../helpers';
+import { expectDoneOnlyAfterSave, expectJobEvents, installJobTap } from '../support/jobAnalytics';
 
 const orgId = '00000000-0000-0000-0000-000000000001';
 const key = requireServiceRoleKey();
@@ -23,13 +24,16 @@ test.afterEach(async () => {
 });
 
 test('an Admin holds two changes, stays and saves them together', async ({ page }) => {
+  await installJobTap(page);
   await signIn(page, 'admin@acme.test');
   await page.goto('/administration/modules');
   const first = page.getByRole('switch', { name: 'Management views' });
   const second = page.getByRole('switch', { name: 'People and crews' });
   await expect(first).toBeVisible();
   await expect(second).toBeVisible();
+  await expectJobEvents(page, 'ADM-6', []);
   await first.click();
+  await expectJobEvents(page, 'ADM-6', ['user_job_started']);
   await second.click();
   await expect(page.getByText('2 unsaved changes')).toBeVisible();
   const before = await admin.from('organizations').select('management_views_enabled,module_people_crews').eq('id', orgId).single();
@@ -37,7 +41,8 @@ test('an Admin holds two changes, stays and saves them together', async ({ page 
   await page.getByRole('link', { name: 'Users', exact: true }).click();
   await expect(page.getByRole('alertdialog')).toBeVisible();
   await page.getByRole('button', { name: 'Stay on this page' }).click();
-  await page.getByRole('button', { name: 'Save changes' }).click();
+  // JOB-E13 ADM-6: each staged switch sends its start; the one done waits for the save.
+  await expectDoneOnlyAfterSave(page, 'ADM-6', 'organizations', () => page.getByRole('button', { name: 'Save changes' }).click(), { method: 'PATCH', starts: 2 });
   await expect(page.getByRole('listitem').getByText('Changes saved', { exact: true })).toBeVisible();
   await expect(page.getByText('2 unsaved changes')).toBeHidden();
   await page.reload();

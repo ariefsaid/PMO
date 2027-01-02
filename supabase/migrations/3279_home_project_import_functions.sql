@@ -2,7 +2,8 @@
 -- dp_home_import_cases decides the rows of one call for both. check returns the decisions. apply decides again and writes each new or
 -- changed row through the save function of one row (3276), so an imported row equals a row that was saved by hand.
 -- Rows of one person are decided in their order: the second start of a person sees the first.
--- Test: supabase/tests/3275_setup_writers.test.sql. Rollback: rollback/3279_home_project_import_functions_down.sql.
+-- people_import_row_save and equipment_import_row_save write the person or the machine of one import row and its home project together.
+-- Tests: supabase/tests/3275_setup_writers.test.sql, supabase/tests/3279_import_row_save.test.sql. Rollback: rollback/3279_home_project_import_functions_down.sql.
 -- drops: people_home_project_check(jsonb) | "return (select coalesce(jsonb_agg(jsonb_build_object('index', r.v -> 'index', 'case', 'unchanged', 'reason', null, 'earlier_project', null," | dp_home_import_cases decides each row now.
 -- drops: people_home_project_check(jsonb) | "'ends_on', null, 'first_allowed', null) order by r.n), '[]'::jsonb) from jsonb_array_elements(p_rows) with ordinality r(v, n));" | dp_home_import_cases decides each row now.
 -- drops: equipment_home_project_check(jsonb) | "return (select coalesce(jsonb_agg(jsonb_build_object('index', r.v -> 'index', 'case', 'unchanged', 'reason', null, 'earlier_project', null," | dp_home_import_cases decides each row now.
@@ -147,3 +148,65 @@ begin
   end loop;
   return v_out;
 end $$;
+
+-- ── one import row: the person or the machine, and its home project ─────────────────────────────────
+-- Both functions run with the rights of the caller, so row security, the column grants and the triggers decide the first half as they decide
+-- the ordinary insert or update. The apply function above decides and saves the second half. A refusal of either half leaves no half:
+-- a refused home project comes back as its answer, any other refusal is the error of the write that refused.
+-- p_row: one row of the apply function. Its code is replaced by the code of the saved record, so both halves are of one record.
+-- The answer: {"id": the saved person or machine, null when refused, "home": the answer of the apply function}.
+-- The lock of the apply function is taken first, so an import never holds a record while it waits for another import.
+
+-- p_person: {"id", "code", "name", "job_title", "manager_id"}. With an id the given fields of that person change, and a blank or absent field
+-- stays. Without an id a person is added.
+create function public.people_import_row_save(p_person jsonb, p_row jsonb) returns jsonb
+  language plpgsql security invoker set search_path = public, pg_temp as $$
+declare v_id uuid := (p_person ->> 'id')::uuid; v_code text; v_home jsonb;
+begin
+  perform pg_advisory_xact_lock(hashtextextended('dp_home_import:' || public.auth_org_id(), 0));
+  begin
+    if v_id is null then
+      insert into public.people (code, name, job_title, manager_id)
+        values (btrim(p_person ->> 'code'), btrim(p_person ->> 'name'), nullif(btrim(p_person ->> 'job_title'), ''), (p_person ->> 'manager_id')::uuid)
+        returning id, code into v_id, v_code;
+    else
+      update public.people w
+         set name = coalesce(nullif(btrim(p_person ->> 'name'), ''), w.name),
+             job_title = coalesce(nullif(btrim(p_person ->> 'job_title'), ''), w.job_title),
+             manager_id = coalesce((p_person ->> 'manager_id')::uuid, w.manager_id)
+       where w.id = v_id returning w.code into v_code;
+      if not found then raise exception 'Person not found, or you may not change them.' using errcode = '42501'; end if;
+    end if;
+    v_home := public.people_home_project_apply(jsonb_build_array(p_row || jsonb_build_object('code', v_code))) -> 0;
+    if v_home ->> 'case' = 'refused' then raise exception 'the home project is refused' using errcode = 'DPH01'; end if;  -- mut:dp_import_row_people
+  exception when sqlstate 'DPH01' then v_id := null;   -- the block is undone, the answer stays
+  end;
+  return jsonb_build_object('id', v_id, 'home', v_home);
+end $$;
+comment on function public.people_import_row_save(jsonb, jsonb) is 'One row of the people import with a home project: the person and the home project are saved together, or neither is.';
+
+-- p_machine: {"code", "name", "default_unit", "rental"}. rental is null for an owned machine, else {"vendor_id", "rate", "basis", "currency",
+-- "rented_from", "rented_to"} for the save of a rented machine with its first terms. The import never changes a machine that exists.
+create function public.equipment_import_row_save(p_machine jsonb, p_row jsonb) returns jsonb
+  language plpgsql security invoker set search_path = public, pg_temp as $$
+declare v_id uuid; v_code text; v_home jsonb; v_rental jsonb := nullif(p_machine -> 'rental', 'null'::jsonb);
+begin
+  perform pg_advisory_xact_lock(hashtextextended('dp_home_import:' || public.auth_org_id(), 0));
+  begin
+    if v_rental is null then
+      insert into public.equipment_assets (code, name, default_unit)
+        values (p_machine ->> 'code', p_machine ->> 'name', p_machine ->> 'default_unit') returning id, code into v_id, v_code;
+    else
+      v_id := public.create_rented_equipment_asset(p_machine ->> 'code', p_machine ->> 'name', p_machine ->> 'default_unit', (v_rental ->> 'vendor_id')::uuid,
+        (v_rental ->> 'rate')::numeric, v_rental ->> 'basis', v_rental ->> 'currency', (v_rental ->> 'rented_from')::date, (v_rental ->> 'rented_to')::date);
+      v_code := p_machine ->> 'code';
+    end if;
+    v_home := public.equipment_home_project_apply(jsonb_build_array(p_row || jsonb_build_object('code', v_code))) -> 0;
+    if v_home ->> 'case' = 'refused' then raise exception 'the home project is refused' using errcode = 'DPH01'; end if;  -- mut:dp_import_row_machine
+  exception when sqlstate 'DPH01' then v_id := null;   -- the block is undone, the answer stays
+  end;
+  return jsonb_build_object('id', v_id, 'home', v_home);
+end $$;
+comment on function public.equipment_import_row_save(jsonb, jsonb) is 'One row of the equipment import with a home project: the machine and the home project are saved together, or neither is.';
+revoke all on function public.people_import_row_save(jsonb, jsonb), public.equipment_import_row_save(jsonb, jsonb) from public, anon;
+grant execute on function public.people_import_row_save(jsonb, jsonb), public.equipment_import_row_save(jsonb, jsonb) to authenticated, service_role;

@@ -46,12 +46,10 @@ export function makeEquipmentImportDescriptor(
       currency: (c.currency ?? '').trim().toUpperCase(), rentedFrom: (c.rentedFrom ?? '').trim() || null, rentedTo: (c.rentedTo ?? '').trim() || null,
     };
   };
+  const rentalOf = (i: EquipmentImportInput) => ({ vendor_id: i.vendorId ?? '', rate: i.rate, basis: i.basis, currency: i.currency, rented_from: i.rentedFrom ?? '', rented_to: i.rentedTo });
   const create = async (i: EquipmentImportInput): Promise<unknown> => {
     if (i.ownership === 'rented') {
-      return repositories.equipmentAvailability.createRentedAsset({
-        code: i.code, name: i.name, default_unit: i.unit, vendor_id: i.vendorId ?? '', rate: i.rate,
-        basis: i.basis, currency: i.currency, rented_from: i.rentedFrom ?? '', rented_to: i.rentedTo,
-      });
+      return repositories.equipmentAvailability.createRentedAsset({ code: i.code, name: i.name, default_unit: i.unit, ...rentalOf(i) });
     }
     return repositories.equipment.createAsset({ code: i.code, name: i.name, default_unit: i.unit });
   };
@@ -61,7 +59,13 @@ export function makeEquipmentImportDescriptor(
     const isNew = (c: Cells) => !codes.has(existingKeys.keyOf(c));
     const decide = (c: Cells): SubjectPart => (!isNew(c)
       ? { case: 'unchanged', effect: '' }
-      : { case: 'new', accept: () => codes.add(existingKeys.keyOf(c)), effect: L('dailyProfit:home.import.effect.addMachine', 'Adds this machine'), save: () => create(toInput(c)) });
+      : { case: 'new', accept: () => codes.add(existingKeys.keyOf(c)), effect: L('dailyProfit:home.import.effect.addMachine', 'Adds this machine'), write: {
+        save: () => create(toInput(c)),
+        saveWithHome: async (row) => {
+          const i = toInput(c);
+          return (await repositories.equipment.saveImportRow({ code: i.code, name: i.name, default_unit: i.unit, rental: i.ownership === 'rented' ? rentalOf(i) : null }, row)).home;
+        },
+      } });
     return { isNew, decide };
   };
   return {

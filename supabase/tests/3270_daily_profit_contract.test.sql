@@ -237,7 +237,7 @@ insert into dp_rights (fn, call, who, not_found) values
   ('cover',     $$select public.save_dp_bill_cover('{"invoice_id":"32700000-0000-0000-0000-000000000b01","group_key":"fuel","asset_id":null,"cover_from":"2026-10-01","cover_to":"2026-10-31"}')$$, 'Admin, Finance, Executive, own PM, other PM, PCM, OM, Equipment Manager, Equipment Officer, Project Administrator', 'Other Admin'),
   ('monthly',   $$select public.save_equipment_monthly_cost('{"asset_id":"32700000-0000-0000-0000-000000000e01","starts_on":"2026-10-01","amount":5,"currency":"IDR"}')$$, 'Admin, Finance, own PM, other PM, Equipment Manager, Equipment Officer', 'Other Admin'),
   ('end',       $$select public.end_equipment_monthly_cost('32700000-0000-0000-0000-000000000802', '2026-10-31')$$, 'Admin, Finance, own PM, other PM, Equipment Manager, Equipment Officer', 'Other Admin'),
-  ('p home',    $$select public.save_people_home_project('{"worker_id":"32700000-0000-0000-0000-000000000f01","project_id":null,"starts_on":"2026-10-01"}')$$, 'Admin, Finance, HR Officer', 'Other Admin'),
+  ('p home',    $$select public.save_people_home_project('{"worker_id":"32700000-0000-0000-0000-000000000f01","project_id":null,"starts_on":"2026-12-01"}')$$, 'Admin, Finance, HR Officer', 'Other Admin'),
   ('e home',    $$select public.save_equipment_home_project('{"asset_id":"32700000-0000-0000-0000-000000000e01","project_id":null,"starts_on":"2026-10-01"}')$$, 'Admin, own PM, other PM, Equipment Manager', 'Other Admin'),
   ('fuel',      $$select public.save_fuel_price('{"starts_on":"2026-10-01","price_per_litre":5,"currency":"IDR"}')$$, 'Admin, Finance, Other Admin', null),
   ('fuel off',  $$select public.archive_fuel_price('32700000-0000-0000-0000-000000000801')$$, 'Admin, Finance', 'Other Admin'),

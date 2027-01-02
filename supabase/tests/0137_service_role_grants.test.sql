@@ -10,7 +10,7 @@
 -- security-definer lock-order RPCs (0105/0106) are the only mutation path (closing the child→parent
 -- deadlock seam). The catalog backstop below excludes it; the exception is asserted explicitly.
 begin;
-select plan(51);
+select plan(53);
 
 -- profiles: the exact table the promote e2e failed on (admin-invite-user inserts here).
 select ok(has_table_privilege('service_role', 'public.profiles', 'INSERT'),
@@ -77,6 +77,8 @@ select ok(
 -- The plan registry (0530) is also RPC-only: service_role has no direct table grants and reads
 -- effective state through service_resolved_org_features; plans_permissions.test.sql owns that contract.
 -- AC-ROP-017 capture coordination tables are written only by their definer RPCs.
+-- The two history tables of daily profit (3270) are written only by the nightly record (daily_profit_settle, 3298), with the
+-- rights of its owner; service_role reads them. AC-SVCROLE-026 below owns that contract.
 -- Uses pg_class BY OID (relkind 'r'), which is authoritative —
 -- no name-resolution phantoms, unlike information_schema. If a future migration adds an ordinary
 -- table without the default-priv grant landing, this fails loud.
@@ -118,7 +120,8 @@ select is(
         'odoo_stock_cost_lines',
         'odoo_stock_cost_census_seen',
         'odoo_stock_cost_checks',
-        'odoo_stock_cost_held_lines'
+        'odoo_stock_cost_held_lines',
+        'daily_profit_seals', 'daily_profit_changes' -- 3270: written only by daily_profit_settle as its owner
       )
       and not has_table_privilege('service_role', c.oid, 'INSERT')),
   0,
@@ -295,6 +298,18 @@ select ok(not exists (
   cross join unnest(array['SELECT','INSERT','UPDATE','DELETE','TRUNCATE']) as privileges(privilege_name)
   where has_table_privilege(role_name,'public.erp_statement_nightly_obligation',privilege_name)),
   'AC-NS-004 nightly obligations deny ordinary role access');
+
+-- 3270 daily profit history is the same deliberate exception: the nightly record (daily_profit_settle) writes both tables as their owner.
+select ok(not exists (
+  select 1 from unnest(array['daily_profit_seals','daily_profit_changes']) t(tbl)
+   where not has_table_privilege('service_role','public.' || t.tbl,'SELECT')
+      or has_table_privilege('service_role','public.' || t.tbl,'INSERT,UPDATE,DELETE,TRUNCATE')),
+  'AC-SVCROLE-026 the daily profit history is service-readable and written only by the nightly record');
+select ok(not exists (
+  select 1 from unnest(array['anon','authenticated']) r(role_name)
+  cross join unnest(array['daily_profit_seals','daily_profit_changes']) t(tbl)
+   where has_table_privilege(r.role_name,'public.' || t.tbl,'SELECT,INSERT,UPDATE,DELETE,TRUNCATE')),
+  'AC-SVCROLE-026 the daily profit history denies ordinary role access');
 
 select * from finish();
 rollback;

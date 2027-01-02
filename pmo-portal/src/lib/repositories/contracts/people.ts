@@ -14,5 +14,6 @@ export interface PeopleRepository {
   cancelHomeProject: typeof dal.cancelPersonHomeProject;
   checkHomeProjects: typeof dal.checkPeopleHomeProjects;
   applyHomeProjects: typeof dal.applyPeopleHomeProjects;
+  saveImportRow: typeof dal.savePersonImportRow;
   leftOut: typeof dal.peopleLeftOut;
 }

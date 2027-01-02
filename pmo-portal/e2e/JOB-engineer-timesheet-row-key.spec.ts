@@ -41,6 +41,24 @@ test('engineer saves and reloads separate work orders for one project and day', 
     for (const [index, order] of fx.workOrders.entries()) {
       await expect(page.getByTestId('tsgrid-table').getByRole('textbox', { name: new RegExp(`${run} project.*${order.number}.*Mon`) })).toHaveValue(index === 0 ? '2' : '3');
     }
+    // At 1440 the next week starts empty, and the copy brings last week's hours, the total of each day and of the week.
+    await page.goto('/timesheets?week=2031-01-13');
+    const table = page.getByTestId('tsgrid-table');
+    await expect(page.getByTestId('timesheets-empty')).toBeVisible();
+    await page.getByRole('button', { name: /^Copy last week/ }).click();
+    for (const [index, order] of fx.workOrders.entries()) {
+      await expect(table.getByRole('textbox', { name: new RegExp(`${run} project.*${order.number}.*Mon`) })).toHaveValue(index === 0 ? '2' : '3');
+    }
+    await expect(table.getByTestId('tsgrid-daily-total-0')).toHaveText('5');
+    await expect(table.getByTestId('tsgrid-daily-total-1')).toHaveText('0');
+    await expect(table.getByTestId('tsgrid-grand-total')).toHaveText('5');
+    await table.getByRole('textbox', { name: new RegExp(`${run} project.*${fx.workOrders[1].number}.*Tue`) }).fill('2');
+    await expect(table.getByTestId('tsgrid-daily-total-0')).toHaveText('5');
+    await expect(table.getByTestId('tsgrid-daily-total-1')).toHaveText('2');
+    await expect(table.getByTestId('tsgrid-grand-total')).toHaveText('7');
+    await expect(page.getByTestId('timesheets-footer').getByRole('button', { name: 'Submit 7 hours for week 3' })).toBeEnabled();
+    // The copy is not saved here, so the phone below starts from the same saved week.
+    await page.goto('/timesheets?week=2031-01-06');
     await page.setViewportSize({ width: 390, height: 844 });
     for (const [index, order] of fx.workOrders.entries()) {
       const input = page.getByRole('textbox', { name: new RegExp(`${run} project.*${order.number}.*Mon`) });

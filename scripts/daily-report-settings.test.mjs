@@ -255,3 +255,19 @@ test('the reads and the standard fields are those of the app', () => {
   assert.deepEqual(STANDARD_FIELDS.map((f) => f.name), ['sub area', 'scope of work', 'remark']);
   for (const { key, max } of STANDARD_FIELDS) assert.match(form, new RegExp(`value=\\{line\\.${key} \\?\\? ''\\} maxLength=\\{${max}\\}`), key);
 });
+
+test('a silent local server times out and keeps caller cancellation', async (t) => {
+  const { fetchLocal } = await import('./daily-report-settings.mjs');
+  const server = http.createServer(() => {});
+  await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
+  t.after(() => { server.closeAllConnections(); server.close(); });
+  const url = `http://127.0.0.1:${server.address().port}`;
+  const started = Date.now();
+  const response = await fetchLocal(url, { signal: AbortSignal.timeout(500) }, 30);
+  assert.ok(Date.now() - started < 400);
+  assert.equal(response.status, 421);
+  assert.equal((await response.json()).code, 'no_connection');
+  const controller = new AbortController();
+  controller.abort();
+  assert.equal((await fetchLocal(url, { signal: controller.signal }, 1000)).status, 421);
+});

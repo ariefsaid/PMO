@@ -4,6 +4,7 @@ import { createClient } from '@supabase/supabase-js';
 import { loadEnv } from 'vite';
 import { login, recordOrderWithConfirm, requireServiceRoleKey } from './helpers';
 import { requireMatchingLocalSupabaseUrls } from '../src/lib/testing/localSupabaseUrl';
+import { expectJobEvents, installJobTap } from './support/jobAnalytics';
 // NOTE (IA-3 re-skin): the visible status pill now shows the human stage label
 // (e.g. "Purchase Request"); the raw lifecycle enum is asserted via the badge's
 // stable `data-status` attribute so this oracle survives the presentation change.
@@ -160,6 +161,7 @@ test('AC-816 full procure-to-pay happy path: Draft→Requested→Approved→Orde
   // ── Step 6+7: finance records the supplier invoice — O3/OD-W3-3: clicking "Record supplier invoice"
   //    opens an INLINE capture that records the invoice (status + date) AS PART OF the transition
   //    (evidence-with-state), rather than transitioning first and capturing the VI in a later form. ──
+  await installJobTap(page);
   await login(page, 'finance@acme.test');
   await page.goto(PROC_URL);
   await expect(page.getByTestId('procurement-loading')).not.toBeVisible({ timeout: 15_000 });
@@ -177,11 +179,14 @@ test('AC-816 full procure-to-pay happy path: Draft→Requested→Approved→Orde
   // both are answered. A deliberate added step in the journey, not a workaround.
   await page.getByTestId('vi-tax-treatment-select').selectOption('exclusive');
   await page.getByTestId('vi-tax-amount-input').fill('0');
+  await expectJobEvents(page, 'PUR-5', ['user_job_started']);
   await page.getByTestId('btn-submit-vi-capture').click();
 
   // The transition + VI-create fire together → status Vendor Invoiced + VI# in the document trail.
   await expect(page.getByTestId('procurement-status-badge')).toHaveAttribute('data-status', 'Vendor Invoiced', { timeout: 15_000 });
   await expect(page.getByText(/^VI-\d{10}$/).first()).toBeVisible({ timeout: 15_000 });
+
+  await expectJobEvents(page, 'PUR-5', ['user_job_started', 'user_job_done']);
 
   // ── Step 8: finance marks Paid (Vendor Invoiced → Paid) ──────────────────
   // SoD-b: admin approved (step 2), finance pays — distinct users → allowed.

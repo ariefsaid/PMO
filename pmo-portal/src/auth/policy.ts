@@ -120,6 +120,7 @@ export type Entity =
   | 'milestone'
   | 'workOrder'
   | 'workOrderResponsible'
+  | 'workOrderNameType'
   | 'workOrderImport'
   | 'thirdPartyInspection'
   | 'boqItem'
@@ -626,6 +627,13 @@ const POLICY: Partial<Record<Entity, Partial<Record<Action, Predicate>>>> = {
   },
   /** Naming the site engineer of a work order: the four roles that work_order_set_responsible_person (1860) accepts. */
   workOrderResponsible: { edit: allow(MASTER_DATA) },
+  /**
+   * The short name and the type of a work order, at every status (#3952): they are not part of the body that freezes at issue.
+   * The people who create a work order, as set_work_order_type_short_name (3183) admits them; that function refuses a light account first.
+   */
+  workOrderNameType: {
+    edit: (role, ctx) => ctx.activeMember !== false && !isLightRoleKey(ctx.builtInRoleKey) && (has(MASTER_DATA, role) || holds(ctx, 'engineer')),
+  },
   /** Bulk work-order import is deliberately narrower than ordinary create: Admin or the project's own PM only. */
   workOrderImport: {
     create: (role, ctx) => ctx.record?.viewOnly !== true

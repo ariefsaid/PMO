@@ -2,6 +2,7 @@
 import { test, expect } from '@playwright/test';
 import { login } from '../helpers';
 import { localePatch, overrideProfile } from '../support/profile-override';
+import { expectJobEvents, installJobTap } from '../support/jobAnalytics';
 import { ok, serviceClient } from '../support/jobFixtures';
 
 test('an Admin saves and reads back terminology and email event settings', async ({ page }) => {
@@ -17,14 +18,17 @@ test('an Admin saves and reads back terminology and email event settings', async
   const plural = `${singular}s`;
   await overrideProfile(page, localePatch('en'));
   try {
+    await installJobTap(page);
     await login(page, 'admin@acme.test');
     await page.goto('/administration/terminology');
     const row = page.getByTestId('term-row-project-en');
     await row.getByLabel('Singular').fill(singular);
     await row.getByLabel('Plural').fill(plural);
+    await expectJobEvents(page, 'CF-HR-5', ['user_job_started']);
     await page.getByRole('button', { name: 'Save changes' }).click();
     await expect(page.getByRole('button', { name: /^(Save changes|Saving…)$/ })).not.toBeVisible();
     await expect(page.getByText('Changes saved').first()).toBeVisible();
+    await expectJobEvents(page, 'CF-HR-5', ['user_job_started', 'user_job_done']);
     await page.goto('/administration/email-notifications');
     const approval = page.getByRole('switch', { name: 'Approval requests' });
     await expect(approval).toBeVisible();

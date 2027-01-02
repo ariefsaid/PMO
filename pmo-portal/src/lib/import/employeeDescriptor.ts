@@ -16,7 +16,13 @@ export interface HomeProjectCalls {
 }
 /** What the import does with the person or the machine of a row, before its home project. */
 export interface SubjectPart {
-  case: RowCase; effect: string; save?: () => Promise<unknown>;
+  case: RowCase; effect: string;
+  /** Absent when nothing of the person or the machine changes. `save` is for a row without a home project. */
+  write?: {
+    save: () => Promise<unknown>;
+    /** The person or the machine and the home project, together or not at all. */
+    saveWithHome: (row: HomeProjectImportRow) => Promise<HomeProjectImportAnswer>;
+  };
   /** This row is saved, so the next row of the same person or machine sees its values. */
   accept?: () => void;
 }
@@ -107,21 +113,28 @@ export function homeProjectRows(calls: HomeProjectCalls, readSubjects: () => Pro
     check: async (rows) => (await decide(rows)).map((d) => d.now),
     save: async (rows) => {
       const done: RowOutcome[] = [];
-      for (const { index, part, sent, answer, now } of await decide(rows)) {
+      let decided = await decide(rows);
+      for (let at = 0; at < rows.length; at += 1) {
+        const { index, part, sent, now } = decided[at];
         if (now.case === 'refused' || now.case === 'unchanged') { done.push(now); continue; }
-        let subjectSaved = false;
-        const refuse = (reason: string) => done.push({ index, case: 'refused', effect: subjectSaved ? fill('dailyProfit:home.import.effect.partSaved', 'Saved without the home project. {{reason}}', { reason }) : reason });
+        /** Nothing of this row is saved, so a later row of the same code is decided again without it. */
+        const refuse = async (effect: string) => {
+          done.push({ index, case: 'refused', effect });
+          const later = rows.slice(at + 1);
+          if (later.some((row) => keyText(row.cells.code) === keyText(rows[at].cells.code))) decided = [...decided.slice(0, at + 1), ...await decide(later)];
+        };
         try {
-          if (part.save) { await part.save(); subjectSaved = true; }
-          if (!sent || answer?.case === 'unchanged') { done.push(now); continue; }
-          const applied = (await ask(calls.apply, [{ ...sent, new_person: false }])).get(index)!;
-          if (applied.case === 'refused') refuse(refusal(applied));
+          if (!sent) { await part.write?.save(); done.push(now); continue; }
+          const { write } = part;
+          const send: HomeProjectCalls['apply'] = write ? async ([row]) => [await write.saveWithHome(row)] : calls.apply;
+          const applied = (await ask(send, [{ ...sent, new_person: false }])).get(index)!;
+          if (applied.case === 'refused') await refuse(refusal(applied));
           // The same row saved by someone else in between: the home project is as the file says.
           else done.push(applied.case === 'unchanged' ? now : outcome(index, part, applied, sent));
         } catch (err) {
           if (!refusedByDatabase(err)) throw err;
           const { headline, detail } = classifyMutationError(err, undefined, { suppressCapture: true });
-          refuse([headline, detail].filter(Boolean).join(' '));
+          await refuse([headline, detail].filter(Boolean).join(' '));
         }
       }
       return done;
@@ -173,6 +186,18 @@ export function makePeopleImportDescriptor(deps: PeopleImportDeps, t?: TFunction
   const optionalText = (max: number, tooLong: string) => (raw: string): string | null => (raw.trim().length > max ? tooLong : null);
   const fieldLabel = (key: string, en: string) => L(`import:people.${key}`, en);
 
+  /** What a row changes of a saved person. A blank cell changes nothing. */
+  const changedFields = (p: PersonListRow, c: Cells) => {
+    const name = c.name.trim();
+    const title = (c.job_title ?? '').trim();
+    const manager = managerByEmail(c.manager_id ?? '').id;
+    return {
+      ...(name !== '' && name !== p.name ? { name } : {}),
+      ...(title !== '' && title !== (p.job_title ?? '') ? { job_title: title } : {}),
+      ...(manager && manager !== p.manager_id ? { manager_id: manager } : {}),
+    };
+  };
+
   const matchExisting: MatchExisting = {
     load: async () => (await deps.people()).map((p): [string, unknown] => [norm(p.code), p]),
     keyOf: (c) => norm(c.code),
@@ -189,14 +214,7 @@ export function makePeopleImportDescriptor(deps: PeopleImportDeps, t?: TFunction
     },
     update: (record, c) => {
       const p = record as PersonListRow;
-      const name = c.name.trim();
-      const title = (c.job_title ?? '').trim();
-      const manager = managerByEmail(c.manager_id ?? '').id;
-      return repositories.people.updateFields(p.id, {
-        ...(name !== '' && name !== p.name ? { name } : {}),
-        ...(title !== '' && title !== (p.job_title ?? '') ? { job_title: title } : {}),
-        ...(manager && manager !== p.manager_id ? { manager_id: manager } : {}),
-      });
+      return repositories.people.updateFields(p.id, changedFields(p, c));
     },
     refuse: (record, c) => {
       const rule = deps.managerRule;
@@ -232,10 +250,21 @@ export function makePeopleImportDescriptor(deps: PeopleImportDeps, t?: TFunction
       const refused = matchExisting.refuse?.(record, c);
       if (refused) return { case: 'refused', effect: Object.values(refused).join(' ') };
       if (record === undefined) return { case: 'new', effect: L('dailyProfit:home.import.effect.addPerson', 'Adds this person'), accept,
-        save: async () => { saved.id = (await create(toInput(c))).id; } };
+        write: {
+          save: async () => { saved.id = (await create(toInput(c))).id; },
+          saveWithHome: async (row) => {
+            const { id, home } = await repositories.people.saveImportRow(toInput(c), row);
+            saved.id = id ?? '';
+            return home;
+          },
+        } };
       const changes = matchExisting.changes(record, c);
       if (changes.length === 0) return { case: 'unchanged', effect: '' };
-      return { case: 'changed', accept, save: () => matchExisting.update({ ...record, id: saved.id }, c),
+      return { case: 'changed', accept,
+        write: {
+          save: () => repositories.people.updateFields(saved.id, changedFields(record, c)),
+          saveWithHome: async (row) => (await repositories.people.saveImportRow({ id: saved.id, code: record.code, ...changedFields(record, c) }, row)).home,
+        },
         effect: changes.map(({ field, from, to }) => (t ? String(t('dailyProfit:home.import.effect.change', '{{field}}: {{from}} → {{to}}', { field, from: from || '—', to, interpolation: { escapeValue: false } })) : `${field}: ${from || '—'} → ${to}`)).join(', ') };
     };
     return { isNew, decide };

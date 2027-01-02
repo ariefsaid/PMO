@@ -35918,6 +35918,10 @@ export type Database = {
       }
       equipment_home_project_apply: { Args: { p_rows: Json }; Returns: Json }
       equipment_home_project_check: { Args: { p_rows: Json }; Returns: Json }
+      equipment_import_row_save: {
+        Args: { p_machine: Json; p_row: Json }
+        Returns: Json
+      }
       equipment_manager_rights: {
         Args: { p_role: Database["public"]["Enums"]["user_role"] }
         Returns: boolean
@@ -39924,6 +39928,10 @@ export type Database = {
       payment_channel_on: { Args: { p_org: string }; Returns: boolean }
       people_home_project_apply: { Args: { p_rows: Json }; Returns: Json }
       people_home_project_check: { Args: { p_rows: Json }; Returns: Json }
+      people_import_row_save: {
+        Args: { p_person: Json; p_row: Json }
+        Returns: Json
+      }
       person_clearance_due: {
         Args: never
         Returns: {

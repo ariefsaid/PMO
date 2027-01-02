@@ -685,6 +685,7 @@
   "SPC_CAP_UNREADABLE": "The limit on this certificate could not be checked, so it cannot be approved. Check that the purchase order has issued lines for every item, then try again.",
   "SPC_LINES_MISMATCH": "The certificate lines do not add up to its total, so it cannot be billed. Ask an Admin to check the certificate.",
   "EXPL_CLAIM_PROJECT": "A line of this claim names a purchase of the current project. Remove the purchase from the line, then change the project.",
+  "EXPL_PURCHASE_MOVE": "An expense claim names this purchase. Remove the purchase from the claim, then change the project.",
   "EXPL_PURCHASE_NOT_FOUND": "This purchase does not exist, or you cannot open it. Choose another purchase.",
   "EXPL_PURCHASE_PROJECT": "Choose a purchase of the project of this claim."
 }

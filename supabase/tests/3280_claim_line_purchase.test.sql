@@ -5,6 +5,7 @@
 --   mut:clp_read ............. 'a claimant whose prices are hidden names a purchase that they can read'
 --   mut:clp_project .......... 'a purchase of another project is refused in words'
 --   mut:clp_claim_project .... 'the project of the claim stays while a line names a purchase'
+--   mut:clp_purchase_project . 'the project of the purchase stays while a claim names it'
 --   mut:clp_replay ........... 'a retry that names another purchase is a conflict'
 --   mut:dp_line_linked ....... 'linked: the purchase gives the amount and the line adds nothing'
 --   mut:dp_line_goods ........ 'goods that came without a price have no known cost, so the line counts'
@@ -18,7 +19,7 @@
 --   mut:dp_line_shown ........ 'the opened day shows the line as counted with its purchase, without an amount'
 begin;
 create extension if not exists pgtap;
-select plan(111);
+select plan(113);
 
 -- ── fixture ─────────────────────────────────────────────────────────────────────────────────────────
 create function pg_temp.u(k text) returns uuid language sql immutable as $$ select md5('clp3280-' || k)::uuid $$;
@@ -160,6 +161,10 @@ with w as (update expense_claim_lines set procurement_id = pg_temp.u('mine') whe
 select throws_like(format('update expense_claims set project_id = %L where id = %L', pg_temp.u('w2'), pg_temp.u('draft')), 'EXPL_CLAIM_PROJECT: %', 'the project of the claim stays while a line names a purchase');
 select lives_ok(format('update expense_claims set title = %L, project_id = project_id where id = %L', 'New title', pg_temp.u('draft')), 'any other change of the claim is saved');
 select is((select procurement_id from expense_claim_lines where id = pg_temp.u('l1')), pg_temp.u('mine'), 'the refused change left the link in place');
+reset role;
+select throws_like(format('update procurements set project_id = %L where id = %L', pg_temp.u('w2'), pg_temp.u('mine')), 'EXPL_PURCHASE_MOVE: %', 'the project of the purchase stays while a claim names it');
+select lives_ok(format('update procurements set title = %L, project_id = project_id where id = %L', 'New title', pg_temp.u('mine')), 'any other change of the purchase is saved');
+set local role authenticated;
 update expense_claim_lines set procurement_id = null where id = pg_temp.u('l1');
 select lives_ok(format('update expense_claims set project_id = %L where id = %L', pg_temp.u('w2'), pg_temp.u('draft')), 'without a link the project changes');
 

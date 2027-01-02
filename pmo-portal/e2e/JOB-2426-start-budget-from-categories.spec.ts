@@ -6,6 +6,7 @@ import { waitForFonts } from './helpers';
 import { serviceClient, need } from './support/jobJourney';
 import { createJobRoleUser, removeJobOrganization } from './support/jobRoleUser';
 import { managedProject } from './support/managedProject';
+import { expectJobEvents, installJobTap } from './support/jobAnalytics';
 
 for (const [name, viewport] of [['a desktop', { width: 1280, height: 900 }], ['a phone', { width: 390, height: 844 }]] as const) {
   test.describe(name, () => {
@@ -29,18 +30,21 @@ for (const [name, viewport] of [['a desktop', { width: 1280, height: 900 }], ['a
           return must('lines', await db.from('budget_line_items').select('category, budgeted_amount').eq('budget_version_id', versions[0].id).order('budgeted_amount', { ascending: false }));
         };
 
+        await installJobTap(page);
         await manager.signIn(page);
         await page.goto(`/projects/${project.id}/budget`);
         await expect(page.getByText('The draft starts with the 10 budget categories. You enter the amounts.')).toBeVisible();
         await page.getByRole('button', { name: 'Create budget' }).click();
         await page.getByRole('textbox', { name: 'Version name' }).fill('Budget v1');
         await page.getByRole('button', { name: 'Create', exact: true }).click();
+        await expectJobEvents(page, 'PM-8', ['user_job_started']);
         await page.getByRole('button', { name: 'Create version', exact: true }).click();
 
         // The editor is open with an empty amount for each category, and nothing is stored yet.
         const editor = page.getByRole('region', { name: 'Draft budget editor' });
         const amounts = editor.getByRole('textbox', { name: /^Amount, / });
         await expect(amounts).toHaveCount(10);
+        await expectJobEvents(page, 'PM-8', ['user_job_started', 'user_job_done']);
         for (const field of await amounts.all()) await expect(field).toHaveValue('');
         expect(await savedLines()).toEqual([]);
 
