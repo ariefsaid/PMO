@@ -3,6 +3,7 @@
 # function. It does not judge the rest of the answer. Each needs its own input, or a review by a person.
 # A new function that the check cannot judge fails the run. Give it a row or a setting that lets the call reach its rule.
 # Add a name here only when that is not possible. Remove a name when the run says that the function is judged now.
+# The fixtures copy other rows of the demo company in each run, so these are judged in some runs only. Keep them, with the ~.
 accept_connect_proposals(text,text,uuid[],integer,uuid[])
 accept_equipment_asset_matches(jsonb)
 accept_invoice_pairs(jsonb)
@@ -60,6 +61,7 @@ get_stock_ledger(uuid,uuid,uuid,uuid,uuid,date,date,bigint,integer)
 has_meeting_grant(uuid)
 hourly_rental_invoice_choices(uuid)
 is_meeting_attendee(uuid)
+labour_person_rates(uuid,uuid)
 light_can_see_crew(uuid)
 light_can_see_crew_member(uuid,uuid)
 light_can_see_work_order(uuid)
@@ -115,6 +117,7 @@ save_equipment_usage(jsonb)
 save_labour_assignment_if_current(jsonb,jsonb)
 save_labour_class_assignment(jsonb)
 save_labour_cost_rate(jsonb)
+save_labour_person_rate(jsonb,text)
 save_labour_rate_if_current(jsonb,jsonb)
 save_scheduled_report(uuid,text,text,text,integer,time without time zone,uuid[],text[],boolean)
 save_scheduled_report_interval(uuid,text,text,text,uuid[],text[],boolean,integer,text)
@@ -159,7 +162,6 @@ wo_cost_engineer_read(uuid)
 wo_step_owner_matches(text,uuid)
 wo_step_readable(uuid,text,text[])
 worker_effective_crew(uuid,date)
-# The fixtures copy other rows of the demo company in each run, so these are judged in some runs only. Keep them, with the ~.
 ~boq_item_quantity_locked(uuid)
 ~equipment_plan_approver_ok(uuid)
 ~imprest_float_choices(uuid,budget_category)

@@ -460,6 +460,8 @@ insert into public.labour_cost_classes (id, org_id, code, name)
 insert into public.labour_cost_rates (id, org_id, subject_kind, person_id, class_id, basis, amount, effective_from)
   select 'a6120000-0000-4000-8000-000000000310', 'a6120000-0000-4000-8000-00000000000a',
          'person', profile, 'a6120000-0000-4000-8000-00000000030f', 'hourly', 1, current_date from _iso_a;
+insert into public.labour_cost_changes (id, org_id, kind)
+  select 'a6120000-0000-4000-8000-00000000f310', 'a6120000-0000-4000-8000-00000000000a', 'isolation' from _iso_a;
 insert into public.leave_types (id, org_id, name)
   select 'a6120000-0000-4000-8000-000000000311', 'a6120000-0000-4000-8000-00000000000a', 'Isolation leave' from _iso_a;
 insert into public.leave_requests (id, org_id, person_id, leave_type_id, start_date, end_date, entered_by)
