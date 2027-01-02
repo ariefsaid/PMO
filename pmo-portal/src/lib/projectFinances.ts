@@ -38,6 +38,16 @@ export type ContractExcess =
   | { state: 'known'; amount: ExactMoney; contractBilling: ExactMoney; contributors: ContractExcessContributor[] }
   | { state: 'incomplete'; amount: ExactMoney };
 
+/** Priced approved hours from the start date. The amount is already inside `actuals.total` and the Labor category. */
+export interface ProjectLabourCost {
+  from: string;
+  /** Null, with `unknown` true, when the project has another currency than the rates. */
+  amount: ExactMoney | null;
+  hours: string;
+  unpriced_hours: string;
+  unknown: boolean;
+}
+
 export interface ProjectFinances {
   project_id: string;
   cash_received?: ProjectReceiptCash;
@@ -55,6 +65,8 @@ export interface ProjectFinances {
     amount: ExactMoney | null;
   };
   actuals: {
+    /** Labour in project cost; absent while the organisation does not count it. */
+    labour?: ProjectLabourCost;
     currency: string | null;
     as_of: string | null;
     total: ExactMoney | null;
@@ -540,8 +552,11 @@ export function isProjectFinances(value: unknown): value is Omit<ProjectFinances
   const budget = value.budget;
   if (budget !== null && (!object(budget) || !uuid(budget.id) || typeof budget.name !== 'string' || !count(budget.version)
     || (budget.status !== 'Active' && budget.status !== 'Draft') || !currency(budget.currency) || !exact(budget.amount))) return false;
+  const hours = (v: unknown) => typeof v === 'string' && /^\d+(\.\d+)?$/.test(v);
+  const labour = (v: unknown) => v === undefined || (object(v) && typeof v.from === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v.from)
+    && exact(v.amount) && hours(v.hours) && hours(v.unpriced_hours) && typeof v.unknown === 'boolean' && (v.amount === null) === v.unknown);
   const actuals = value.actuals;
-  return object(actuals) && (actuals.currency === null || currency(actuals.currency))
+  return object(actuals) && labour(actuals.labour) && (actuals.currency === null || currency(actuals.currency))
     && (actuals.as_of === null || (typeof actuals.as_of === 'string' && Number.isFinite(Date.parse(actuals.as_of))))
     && exact(actuals.total) && typeof actuals.excludes_restricted_rows === 'boolean' && Array.isArray(actuals.categories)
     && actuals.categories.every((v) => object(v) && typeof v.category === 'string'

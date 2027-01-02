@@ -111,7 +111,8 @@
     "otherRevenue": "Other billed work",
     "hoursOnly": "Crew hours, cost in the labour total",
     "stocked": "Bought into stock, counted when issued",
-    "transfer": "Moved to site, still on hand"
+    "transfer": "Moved to site, still on hand",
+    "beforeStart": "Not counted in project cost"
   },
   "restricted": "Restricted",
   "restrictedNote": "Work-order cost and margin are restricted for your role.",
@@ -158,7 +159,9 @@
     "cost": "Cost",
     "unknownClass": "Other class",
     "allClasses": "Crew and head count, all classes",
-    "note": "Part of the direct cost above, from approved hours at each person's cost rate."
+    "note": "Part of the direct cost above, from approved hours at each person's cost rate.",
+    "noteWithEarlier": "Labour cost by class, approved hours at each person's cost rate. It includes the labour before the start date, which is not in the direct cost.",
+    "allLabourClasses": "Labour, all classes"
   },
   "performance": {
     "cpiShort": "cost index",
@@ -379,5 +382,18 @@
     "category": "By category",
     "discipline": "By discipline",
     "noDisciplines": "No discipline costs or plans are recorded."
+  },
+  "earlierLabour": {
+    "title": "Labour before {{date}}",
+    "titleNoDate": "Labour before the start date",
+    "unknown": "Unknown",
+    "note_one": "{{hours}} hour. Not counted in project cost.",
+    "note_other": "{{hours}} hours. Not counted in project cost.",
+    "noteUnpriced_one": "{{hours}} hour, {{unpriced}} without a rate. Not counted in project cost.",
+    "noteUnpriced_other": "{{hours}} hours, {{unpriced}} hours without a rate. Not counted in project cost."
+  },
+  "labourIncluded": {
+    "amount": "Project cost includes labour {{amount}}, hours times rate.",
+    "words": "Cost includes labour, hours times rate."
   }
 }

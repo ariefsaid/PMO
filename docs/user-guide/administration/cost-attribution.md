@@ -53,6 +53,29 @@ accounting system.
   match the same account. The list then marks both rules under **Match**, with both rule names and the
   account.
 
+## Cost rates of people
+
+The cost rates of people stand on their own page: **Administration → Labour cost**, in the same group. Finance and
+Admin change them. An Executive reads them. **Cost attribution** has a link to that page below its rules.
+
+1. The line under the title says how many people have approved hours without a rate. Choose it to see only them.
+2. Choose **Set rate** in the row of a person. PMO fills in the first day without a rate, so the rate covers all the
+   hours. A person does not need a login.
+3. Enter the **Amount** and choose **Save rate**. The rate is saved at once and the hours get a price.
+4. Choose a name to see the rate of today, every other rate with the hours it priced, and who changed them.
+
+| Tab | What you do there |
+| --- | --- |
+| **People's rates** | Give one person an own rate. An own rate goes before the rate of a role or a class. |
+| **Class and role rates** | Add, end or archive a rate for a class or a role. Choose **Save changes** to save. |
+| **Classes** | Name the labour classes and give a person without a login a class. Choose **Save changes** to save. |
+| **Settings** | Turn labour cost in money on or off. Choose **Save changes** to save. |
+
+- A rate that already priced hours can only be ended. To change the amount, add a new rate with a later start date.
+- **"Hours until … already have a price."** — the start date is too early. Choose **Use …** to take the first day
+  that is possible.
+- A vendor's worker has the mark **Not priced**. Their cost comes with the bill of the vendor, so they have no rate.
+
 ## Common errors and what to do
 
 - **"Only Finance and Admin can change cost attribution rules."** — your role reads the list.
@@ -136,6 +159,31 @@ Peran lain yang dapat membuka **Administrasi** membaca daftarnya.
 - Bila pohon akun di sistem akuntansi Anda berubah, dua aturan dengan skor yang sama bisa mulai cocok
   dengan akun yang sama. Daftar lalu menandai kedua aturan di **Kecocokan**, dengan kedua nama aturan
   dan akunnya.
+
+## Tarif biaya orang
+
+Tarif biaya orang ada di halamannya sendiri: **Administrasi → Biaya tenaga kerja**, di grup yang sama. Keuangan dan
+Admin mengubahnya. Eksekutif membacanya. **Alokasi biaya** punya tautan ke halaman itu di bawah aturannya.
+
+1. Baris di bawah judul menyebut berapa orang punya jam yang disetujui tanpa tarif. Pilih baris itu untuk melihat
+   mereka saja.
+2. Pilih **Isi tarif** di baris orang itu. PMO mengisi hari pertama tanpa tarif, sehingga tarif mencakup semua jamnya.
+   Orang itu tidak perlu punya akun.
+3. Isi **Jumlah** dan pilih **Simpan tarif**. Tarif langsung tersimpan dan jamnya mendapat harga.
+4. Pilih sebuah nama untuk melihat tarif hari ini, tarif lain beserta jam yang dihargainya, dan siapa yang mengubahnya.
+
+| Tab | Yang Anda lakukan di sana |
+| --- | --- |
+| **Tarif orang** | Beri satu orang tarif sendiri. Tarif sendiri didahulukan dari tarif peran atau kelas. |
+| **Tarif kelas dan peran** | Tambah, akhiri, atau arsipkan tarif kelas atau peran. Pilih **Simpan perubahan** untuk menyimpan. |
+| **Daftar kelas** | Beri nama kelas dan tetapkan kelas untuk orang tanpa akun. Pilih **Simpan perubahan** untuk menyimpan. |
+| **Pengaturan** | Nyalakan atau matikan biaya tenaga kerja dalam uang. Pilih **Simpan perubahan** untuk menyimpan. |
+
+- Tarif yang sudah menghargai jam hanya dapat diakhiri. Untuk mengubah jumlahnya, tambah tarif baru dengan tanggal
+  mulai yang lebih lambat.
+- **"Jam sampai … sudah punya harga."** — tanggal mulainya terlalu awal. Pilih **Pakai …** untuk memakai hari pertama
+  yang mungkin.
+- Pekerja vendor bertanda **Tidak bertarif**. Biayanya datang bersama tagihan vendor, jadi mereka tidak punya tarif.
 
 ## Kesalahan umum dan cara mengatasinya
 

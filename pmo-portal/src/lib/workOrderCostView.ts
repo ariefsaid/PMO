@@ -27,7 +27,8 @@ function matchesMachineName(reference: string | null, machineFilter: string): bo
   return code(reference) === code(machineFilter);
 }
 
-export interface CostMoney { amount: number; currency: string }
+/** `beforeStart`: labour before the start date of labour in project cost. Its own amount shows; no total holds it. */
+export interface CostMoney { amount: number; currency: string; beforeStart?: boolean }
 export type MoneyBySource = Partial<Record<CostSource, Record<string, CostMoney> | null>>;
 
 export interface DisciplineGroup { disciplineId: string; lines: WorkOrderCostLine[]; total: CostMoney | null; totals: CostMoney[] }
@@ -39,6 +40,7 @@ function sum(lines: WorkOrderCostLine[], money: Record<string, CostMoney>): Cost
   for (const l of lines) {
     const m = money[l.recordId];
     if (!m || !Number.isFinite(m.amount)) return null;
+    if (m.beforeStart) continue;
     if (currency && currency !== m.currency) return null;
     currency = m.currency;
     amount += m.amount;
@@ -51,6 +53,7 @@ function sums(lines: WorkOrderCostLine[], money: Record<string, CostMoney>): Cos
   for (const line of lines) {
     const value = money[line.recordId];
     if (!value || !Number.isFinite(value.amount)) return [];
+    if (value.beforeStart) continue;
     byCurrency.set(value.currency, [...(byCurrency.get(value.currency) ?? []), line]);
   }
   return [...byCurrency.keys()].sort().map((currency) => sum(byCurrency.get(currency)!, money)!);

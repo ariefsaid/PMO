@@ -2,7 +2,7 @@ import { supabase } from '@/src/lib/supabase/client';
 import { AppError, toAppError } from '@/src/lib/appError';
 import { fetchAllPages } from '@/src/lib/pagedRead';
 import { wireValidator } from '@/src/lib/wireDoc';
-import type { CostAmountLine, CostReason, FinanceCostSource, PlanKind, PlanLine, SplitPercent } from '@/src/lib/workOrderPlanVsActual';
+import { isLabourSource, type CostAmountLine, type CostReason, type FinanceCostSource, type PlanKind, type PlanLine, type SplitPercent } from '@/src/lib/workOrderPlanVsActual';
 
 /**
  * Plan versus actual per work order (#2519, migrations 0997–0999). Data access only — every figure is derived in
@@ -43,6 +43,8 @@ export interface CostAmountRow {
   source: string; record_id: string | null; project_id: string | null; work_order_id: string | null; discipline_id: string | null;
   occurred_on: string | null; reference: string | null; currency: string | null; amount: string | null; reason: string;
   quantity: number | string | null; quantity_unit: string | null; person_id: string | null; labour_class_id?: string | null;
+  /** True on labour worked before the start date of labour in project cost; absent on a read from before that setting. */
+  before_start?: boolean;
 }
 
 /**
@@ -66,6 +68,7 @@ export function costAmountRowFromWire(row: Record<string, unknown>): CostAmountR
     quantity_unit: v.strOrNull(row.quantity_unit, 'costAmount.quantity_unit'),
     person_id: v.strOrNull(row.person_id, 'costAmount.person_id'),
     ...(row.labour_class_id == null ? {} : { labour_class_id: v.str(row.labour_class_id, 'costAmount.labour_class_id') }),
+    ...(row.before_start == null ? {} : { before_start: v.bool(row.before_start, 'costAmount.before_start') }),
   };
 }
 
@@ -75,7 +78,9 @@ export async function listProjectCostAmountRows(projectId: string): Promise<Cost
     supabase.rpc('work_order_cost_amounts', { p_project_id: projectId })
       .order('record_id', { ascending: true }).order('source', { ascending: true })
       // A grouped labour row has no record id: these columns name one group, so two pages never repeat or skip it.
-      .order('work_order_id').order('discipline_id').order('labour_class_id').order('reason').order('quantity_unit').range(from, to));
+      .order('work_order_id').order('discipline_id').order('labour_class_id').order('reason').order('quantity_unit')
+      // Labour before and after the start date is two groups with the same names: their amount and hours tell them apart.
+      .order('amount').order('quantity').range(from, to));
 }
 
 export async function listProjectCostAmounts(projectId: string): Promise<CostAmountLine[]> {
@@ -87,12 +92,11 @@ export function parseCostAmountRows(rows: CostAmountRow[]): CostAmountLine[] {
     const source = v.oneOf(r.source, SOURCES, 'source');
     const reason = v.oneOf(r.reason, REASONS, 'reason');
     // Labour money for a Project Manager is aggregate (migrations 1298, 1721, 1722, 1933): timesheet money one row per work order,
-    // discipline and class; class-priced money (attendance, head count) one row per work order and discipline with no class and no
-    // quantity. No record id and no date either way. Every other row resolves to its record.
-    const aggregatedLabour = ((source === 'timesheet_entry' || source === 'attendance_day' || source === 'headcount_day') && reason === 'counted'
-      && r.record_id === null && (!!r.labour_class_id || source !== 'timesheet_entry'))
-      // 2909: the same reader's crew hours on class-priced labour, one row per source and work order, no money.
-      || ((source === 'attendance_day' || source === 'headcount_day') && reason === 'hours-only' && r.record_id === null && r.amount === null);
+    // discipline and, on an older read, class; class-priced money (attendance, head count) one row per work order and discipline with
+    // no class and no quantity. No record id and no date either way. Every other row resolves to its record.
+    const aggregatedLabour = isLabourSource(source) && r.record_id === null
+      // 2909: the same reader's crew hours, one row per source and work order, carry no money.
+      && (reason === 'counted' || (reason === 'hours-only' && r.amount === null));
     if (!aggregatedLabour) v.str(r.record_id, 'record_id');
     const amount = r.amount === null ? null : v.money(String(r.amount), 'amount');
     return {
@@ -110,6 +114,7 @@ export function parseCostAmountRows(rows: CostAmountRow[]): CostAmountLine[] {
       quantityUnit: r.quantity_unit,
       personId: r.person_id,
       ...(r.labour_class_id ? { labourClassId: r.labour_class_id } : {}),
+      ...(r.before_start ? { beforeStart: true } : {}),
     };
   });
 }

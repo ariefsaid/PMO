@@ -1,19 +1,20 @@
 import { focusFirstInvalid } from '@/src/components/blocks/form/focusFirstInvalid';
 import { sameIntervals, type LabourDrafts } from './useLabourDrafts';
-import { Table } from '@/src/components/shadcn/table';
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { EntityFormModal } from '@/src/components/templates/EntityFormModal';
 import { ConfirmDialog } from '@/src/components/blocks/dialogs';
 import { FormGrid, type SubmitError } from '@/src/components/blocks/form';
 import { Combobox, DateField, SelectField } from '@/src/components/blocks/fields';
 import { Button } from '@/src/components/blocks/ActionButton';
+import { StatusPill } from '@/src/components/blocks/StatusPill';
+import type { Column } from '@/src/components/templates/table';
+import { AutoPagedDataTable } from '@/src/components/templates/table/AutoPagedDataTable';
 import { useToast } from '@/src/components/blocks/Toast';
-import { ListState } from '@/src/components/blocks/ListState';
 import { useLabourClassAssignments, useLabourCostMutations, usePeopleWithoutLogin } from '@/src/hooks/useLabourCost';
 import { validateAssignmentInput, type LabourClass, type LabourClassAssignment } from '@/src/lib/db/labourCost';
 import { useRefusalText } from '@/src/lib/refusals';
-import { formatDay } from '@/src/lib/format';
+import { formatDay, formatDayRange } from '@/src/lib/format';
 
 /**
  * Administration › Labour cost › Crew member classes (no-login-labour-cost, FR-NLL-002/011). A person in the people
@@ -21,9 +22,11 @@ import { formatDay } from '@/src/lib/format';
  * The 1720 actions and RLS are the authority (ADR-0016); `canManage` only hides what would be refused. A change that
  * would re-cost a day already costed is refused by the database and explained from the refusals catalogue.
  */
-interface Props { classes: LabourClass[]; canManage: boolean; draft?: LabourDrafts; query?: ReturnType<typeof useLabourClassAssignments> }
+interface Props { classes: LabourClass[]; canManage: boolean; draft?: LabourDrafts; query?: ReturnType<typeof useLabourClassAssignments>;
+  /** Open the form for this person once the list is there. */
+  startFor?: string | null; onStarted?: () => void }
 
-export default function LabourClassAssignments({ classes, canManage, draft, query }: Props) {
+export default function LabourClassAssignments({ classes, canManage, draft, query, startFor, onStarted }: Props) {
   const { t } = useTranslation('administration');
   const { toast } = useToast();
   const refusal = useRefusalText();
@@ -36,7 +39,7 @@ export default function LabourClassAssignments({ classes, canManage, draft, quer
     return r.detail || r.headline;
   };
   const m = useLabourCostMutations();
-  const [adding, setAdding] = useState<LabourClassAssignment[] | null>(null);
+  const [adding, setAdding] = useState<{ observed: LabourClassAssignment[]; workerId?: string } | null>(null);
   const [observed, setObserved] = useState<LabourClassAssignment[]>([]);
   const [endFor, setEndFor] = useState<LabourClassAssignment | null>(null);
   const [endDate, setEndDate] = useState('');
@@ -46,38 +49,36 @@ export default function LabourClassAssignments({ classes, canManage, draft, quer
   const live = classes.filter((c) => !c.archivedAt);
   const rows = listQ.data ?? [];
   const title = t('labourCost.assignments.title', 'Crew member classes');
+  const observedNow = listQ.data;
+  useEffect(() => {
+    if (!startFor || !observedNow) return;
+    setAdding({ observed: observedNow, workerId: startFor });
+    onStarted?.();
+  }, [startFor, observedNow, onStarted]);
+  const columns = useMemo<Column<LabourClassAssignment>[]>(() => [
+    { key: 'person', header: t('labourCost.assignments.person', 'Person'), kind: 'primary', rowHeader: true, primaryTitle: (r) => r.workerName ?? '',
+      cell: (r) => <span className="flex flex-wrap items-center gap-2"><span>{r.workerName ?? ''}</span>{r.vendor && <StatusPill variant="neutral">{t('labourCost:notPriced', 'Not priced')}</StatusPill>}</span>,
+      secondaryCell: (r) => (r.vendor ? t('labourCost:vendorWorker', "Vendor's worker. No rate and no labour cost.") : undefined) },
+    { key: 'class', header: t('labourCost.class', 'Class'), cell: (r) => classes.find((c) => c.id === r.classId)?.name ?? '' },
+    { key: 'since', header: t('labourCost:since', 'Applies since'), kind: 'date', sortValue: (r) => r.effectiveFrom, cell: (r) => (r.effectiveTo ? formatDayRange(r.effectiveFrom, r.effectiveTo) : formatDay(r.effectiveFrom)) },
+  ], [t, classes]);
 
-  return <div className="space-y-2 pt-2">
+  return <section className="space-y-2" aria-labelledby="labour-assignments-title">
     <div className="flex items-center justify-between gap-3">
-      <h4 className="text-sm font-semibold">{title}</h4>
-      {canManage && live.length > 0 && <Button variant="outline" size="sm" disabled={blocked('new-assignment')} onClick={() => setAdding(rows)}>{t('labourCost.assignments.add', 'Assign a class')}</Button>}
+      <h2 id="labour-assignments-title" className="text-section font-semibold">{title}</h2>
+      {canManage && live.length > 0 && <Button variant="outline" size="sm" disabled={blocked('new-assignment')} onClick={() => setAdding({ observed: rows })}>{t('labourCost.assignments.add', 'Assign a class')}</Button>}
     </div>
-    <p className="text-sm text-muted-foreground">{t('labourCost.assignments.intro', 'People with no login are costed by their class: a class rate prices their approved attendance.')}</p>
-    {listQ.isError ? <ListState variant="error" title={t('labourCost.loadError', 'Labour cost settings could not be loaded.')} retryLabel={t('admin.retry', 'Retry')} onRetry={() => void listQ.refetch()} />
-      : !listQ.data ? <ListState variant="loading" rows={2} />
-      : rows.length === 0 ? <p className="text-sm text-muted-foreground">{t('labourCost.assignments.empty', 'No crew member has a labour class yet. Admin or Finance adds one here; until then their approved hours carry no rate.')}</p>
-      : <div className="overflow-x-auto"><Table containerClassName="contents" className="w-full text-sm" data-testid="labour-class-assignments">
-        <thead><tr className="text-left text-muted-foreground">
-          <th scope="col" className="py-2 pr-4 font-normal">{t('labourCost.assignments.person', 'Person')}</th>
-          <th scope="col" className="py-2 pr-4 font-normal">{t('labourCost.class', 'Class')}</th>
-          <th scope="col" className="py-2 pr-4 font-normal">{t('labourCost.period', 'From – to')}</th>
-          {canManage && <th scope="col" className="py-2 font-normal"><span className="sr-only">{t('labourCost.actions', 'Actions')}</span></th>}
-        </tr></thead>
-        <tbody>{rows.map((r) => {
-          const name = r.workerName ?? '';
-          return <tr key={r.id} className="border-t border-border align-top">
-            <td className="py-2 pr-4 font-medium">{name}</td>
-            <td className="py-2 pr-4">{className(r.classId)}</td>
-            <td className="py-2 pr-4 tabular-nums">{formatDay(r.effectiveFrom)} – {r.effectiveTo ? formatDay(r.effectiveTo) : t('labourCost.open', 'open')}</td>
-            {canManage && <td className="py-2 text-right"><span className="flex justify-end gap-1.5">
-              <Button variant="ghost" size="sm" disabled={blocked('assignment:' + r.id)} aria-label={t('labourCost.assignments.endLabel', 'End {{name}}', { name })} onClick={() => { setObserved(rows); setEndFor(r); setEndDate(''); }}>{t('labourCost.end', 'End')}</Button>
-              <Button variant="ghost" size="sm" disabled={blocked('assignment:' + r.id)} aria-label={t('labourCost.assignments.archiveLabel', 'Archive {{name}}', { name })} onClick={() => { setObserved(rows); setArchiveFor(r); }}>{t('labourCost.archive', 'Archive')}</Button>
-            </span></td>}
-          </tr>;
-        })}</tbody>
-      </Table></div>}
+    <p className="text-control text-muted-foreground">{t('labourCost.assignments.intro', 'People with no login are costed by their class: a class rate prices their approved attendance.')}</p>
+    <div data-testid="labour-class-assignments"><AutoPagedDataTable tableId="labour-class-assignments" rows={rows} columns={columns} rowKey={(r) => r.id} accessibleName={title}
+      state={listQ.isError ? 'error' : !listQ.data ? 'loading' : rows.length === 0 ? 'empty' : undefined} onRetry={() => void listQ.refetch()}
+      errorTitle={t('labourCost.loadError', 'Labour cost settings could not be loaded.')}
+      emptyTitle={t('labourCost.assignments.empty', 'No crew member has a labour class yet. Admin or Finance adds one here; until then their approved hours carry no rate.')}
+      rowMenu={canManage ? (r) => [
+        { label: t('labourCost.end', 'End'), disabled: blocked('assignment:' + r.id), onClick: () => { setObserved(rows); setEndFor(r); setEndDate(''); } },
+        { label: t('labourCost.archive', 'Archive'), disabled: blocked('assignment:' + r.id), onClick: () => { setObserved(rows); setArchiveFor(r); } },
+      ] : undefined} /></div>
 
-    {adding && <AssignmentFormModal shared={Boolean(shared)} classes={live} onClose={() => setAdding(null)}
+    {adding && <AssignmentFormModal shared={Boolean(shared)} classes={live} startFor={adding.workerId} onClose={() => setAdding(null)}
       onSave={async (input, name) => {
         if (!canManage || draft?.saving) return;
         if (shared) draft.stage('new-assignment', {
@@ -85,9 +86,9 @@ export default function LabourClassAssignments({ classes, canManage, draft, quer
           requiresClass: input.classId,
           label: [t('labourCost.assignments.add', 'Assign a class'), name, className(input.classId), input.effectiveFrom].join(' · '),
           current: state => state.enabled && state.classes.some(c => c.id === input.classId && !c.archivedAt) &&
-            sameIntervals(adding, state.assignments, input, a => a.workerId === input.workerId) &&
+            sameIntervals(adding.observed, state.assignments, input, a => a.workerId === input.workerId) &&
             !state.assignments.some(a => a.workerId === input.workerId && a.effectiveFrom === input.effectiveFrom),
-          write: () => m.applyInterval.mutateAsync({ kind: 'assignment', action: 'save', input, observed: adding }), describeError,
+          write: () => m.applyInterval.mutateAsync({ kind: 'assignment', action: 'save', input, observed: adding.observed }), describeError,
         });
         else {
           await m.saveAssignment.mutateAsync(input);
@@ -128,14 +129,14 @@ export default function LabourClassAssignments({ classes, canManage, draft, quer
         setArchiveFor(null);
       }}
       onCancel={() => setArchiveFor(null)} />
-  </div>;
+  </section>;
 }
 
-const AssignmentFormModal: React.FC<{ shared: boolean; classes: LabourClass[]; onClose: () => void; onSave: (i: { workerId: string; classId: string; effectiveFrom: string; effectiveTo: string | null }, name: string) => Promise<void> }> = ({ shared, classes, onClose, onSave }) => {
+const AssignmentFormModal: React.FC<{ shared: boolean; startFor?: string; classes: LabourClass[]; onClose: () => void; onSave: (i: { workerId: string; classId: string; effectiveFrom: string; effectiveTo: string | null }, name: string) => Promise<void> }> = ({ shared, startFor, classes, onClose, onSave }) => {
   const { t } = useTranslation('administration');
   const refusal = useRefusalText();
   const peopleQ = usePeopleWithoutLogin();
-  const [workerId, setWorkerId] = useState<string | null>(null);
+  const [workerId, setWorkerId] = useState<string | null>(startFor ?? null);
   const [classId, setClassId] = useState(classes[0]?.id ?? '');
   const [from, setFrom] = useState('');
   const [to, setTo] = useState('');
@@ -146,7 +147,7 @@ const AssignmentFormModal: React.FC<{ shared: boolean; classes: LabourClass[]; o
   // Empty required values keep the primary off; an end before the start keeps it on and the press shows the message at the end date.
   const missing = !workerId || !classId || !from;
   return <EntityFormModal open title={t('labourCost.assignments.add', 'Assign a class')} submitLabel={shared ? t('applyLabourChange', 'Apply change') : t('labourCost.save', 'Save')}
-    submitDisabled={missing} appValidates dirty={workerId !== null || from !== ''} submitError={err} onClose={onClose}
+    submitDisabled={missing} appValidates dirty={workerId !== (startFor ?? null) || from !== ''} submitError={err} onClose={onClose}
     onSubmit={(e) => { e.preventDefault(); if (missing) return; if (problem) { focusFirstInvalid(); return; } setErr(null);
       onSave(input, options.find(o => o.value === workerId)?.label ?? '').catch((x: unknown) => { const r = refusal(x); setErr({ headline: r.headline, detail: r.detail }); }); }}>
     <FormGrid>

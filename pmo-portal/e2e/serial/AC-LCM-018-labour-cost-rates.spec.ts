@@ -2,6 +2,7 @@
 import { test, expect } from '@playwright/test';
 import { createClient } from '@supabase/supabase-js';
 import { signIn, requireServiceRoleKey } from '../helpers';
+import { formatDay } from '../../src/lib/format';
 import { openWorkOrderArea } from '../support/workOrderArea';
 
 // AC-LCM-018 (labour cost in money, #2670): an Admin turns labour cost on, adds a cost rate for a role from a future date,
@@ -30,7 +31,7 @@ test.afterEach(async () => {
 
 test('AC-LCM-018 Admin switches labour cost on and adds a role rate', async ({ page }) => {
   await signIn(page, 'admin@acme.test');
-  await page.goto('/administration/cost-attribution');
+  await page.goto('/administration/labour-cost');
   const section = page.getByTestId('labour-cost-settings');
   const toggle = section.getByRole('checkbox', { name: 'Cost approved hours in money' });
   await expect(toggle).not.toBeChecked();
@@ -43,25 +44,30 @@ test('AC-LCM-018 Admin switches labour cost on and adds a role rate', async ({ p
   await page.getByRole('button', { name: 'Save changes', exact: true }).click();
   await expect(toggle).toBeChecked();
   await expect(section.getByRole('button', { name: 'Add rate' })).toBeVisible();
+  await section.getByRole('tab', { name: 'Classes', exact: true }).click();
   await expect(section.getByTestId('labour-classes').getByText('Direct', { exact: true })).toBeVisible();
+  await section.getByRole('tab', { name: 'Class and role rates' }).click();
 
   await section.getByRole('button', { name: 'Add rate' }).click();
   const dialog = page.getByRole('dialog', { name: 'Add rate' });
-  await dialog.getByLabel('Role', { exact: false }).first().selectOption({ index: 1 });
+  await dialog.getByLabel(/^Applies to/).selectOption('role');
+  await dialog.getByLabel(/^Role/).selectOption({ index: 1 });
   await dialog.getByLabel('Amount').fill('55000');
+  await dialog.getByRole('button', { name: 'Change', exact: true }).click();
   await dialog.getByLabel('Overtime multiplier').fill('1.5');
-  await dialog.getByLabel(/^From/).fill('2031-01-01');
+  await dialog.getByLabel(/^Applies from/).fill('2031-01-01');
   await dialog.getByRole('button', { name: 'Apply change' }).click();
   await expect(dialog).toBeHidden();
   await page.getByRole('button', { name: 'Save changes', exact: true }).click();
   await expect(page.getByRole('button', { name: 'Reset', exact: true })).toBeHidden();
-  const row = section.getByTestId('labour-rates').getByRole('row').filter({ hasText: '2031-01-01' });
+  const row = section.getByTestId('labour-rates').getByRole('row').filter({ hasText: formatDay('2031-01-01') });
   await expect(row).toContainText('Overtime ×1.5');
 
   await shots(page, section, 'labour-cost-settings');
   await page.reload();
-  await expect(page.getByTestId('labour-cost-settings').getByRole('checkbox', { name: 'Cost approved hours in money' })).toBeChecked();
-  await expect(page.getByTestId('labour-rates').getByRole('row').filter({ hasText: '2031-01-01' })).toBeVisible();
+  await expect(page.getByTestId('labour-rates').getByRole('row').filter({ hasText: formatDay('2031-01-01') })).toBeVisible();
+  await section.getByRole('tab', { name: 'Settings', exact: true }).click();
+  await expect(toggle).toBeChecked();
 });
 
 test('AC-LCM-019 the work-order page shows priced labour by class', async ({ page }) => {

@@ -55,6 +55,19 @@ describe('project finance DAL', () => {
     expect(h.rpc).toHaveBeenCalledExactlyOnceWith('get_project_finances', { p_project_id: projectId });
   });
 
+  it('reads the labour in project cost, and refuses a malformed one', async () => {
+    const labour = { from: '2026-10-01', amount: '92000000.00', hours: '1240', unpriced_hours: '12.5', unknown: false };
+    const read = (value: unknown) => {
+      h.rpc.mockResolvedValueOnce({ data: { ...financePayload, actuals: { ...financePayload.actuals, labour: value } }, error: null });
+      return getProjectFinances(projectId);
+    };
+    expect((await read(labour)).actuals.labour).toEqual(labour);
+    expect((await read({ ...labour, amount: null, unknown: true })).actuals.labour?.unknown).toBe(true);
+    for (const bad of [{ ...labour, from: '1 Oct' }, { ...labour, amount: 92 }, { ...labour, hours: null }, { ...labour, unpriced_hours: 'x' }, { ...labour, unknown: 'no' }, { ...labour, amount: null }, []]) {
+      await expect(read(bad)).rejects.toMatchObject({ code: 'invalid-project-finances' });
+    }
+  });
+
   it('FR-009 returns the parsed contract excess, and null when the payload carries none', async () => {
     const contributors = [
       { invoice_id: 'a', invoice_number: 'SI-A', invoice_date: '2026-02-01', contribution: '700.00' },

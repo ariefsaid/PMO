@@ -161,6 +161,7 @@ const ROUTES: Array<[path: string, expected: { route: string; module: string; na
   ['/administration/clearance', { route: '/administration/clearance', module: 'administration', nav_group: 'administration', page_type: 'list' }],
   ['/administration/clearance/pe1', { route: '/administration/clearance/:personId', module: 'administration', nav_group: 'administration', page_type: 'record' }],
   ['/administration/exchange-rates', { route: '/administration/exchange-rates', module: 'administration', nav_group: 'administration', page_type: 'list' }],
+  ['/administration/labour-cost', { route: '/administration/labour-cost', module: 'administration', nav_group: 'administration', page_type: 'list' }],
   ['/administration/cost-attribution', { route: '/administration/cost-attribution', module: 'administration', nav_group: 'administration', page_type: 'form' }],
   ['/administration/terminology', { route: '/administration/terminology', module: 'administration', nav_group: 'administration', page_type: 'form' }],
   ['/administration/scheduled-reports', { route: '/administration/scheduled-reports', module: 'administration', nav_group: 'administration', page_type: 'list' }],

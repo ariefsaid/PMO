@@ -57,10 +57,17 @@ Open the project, then the **Budget** tab.
 - **Budget vs actual by category** lists each category's budget, what is spent, what is
   committed in open orders, what is left (**Left after spending**), and **% used**. Without an
   accounting system, spent is the project's paid purchases, paid expense claims, issued stock and
-  internal equipment charges. The chips **All**, **On track** and **Not budgeted** narrow the
+  internal equipment charges. Where your organisation counts labour in project cost, spent also
+  includes labour: approved hours times rate, not the salary that was paid. The chips **All**, **On track** and **Not budgeted** narrow the
   list, and the version menu (for example "v2 · Active") shows another version.
 - Choose a category to open its panel: **Figures**, **Records behind the spending** and **Budget
   line items**, with **Adjust in a draft**, **Open full page** and **Export category**.
+- When labour counts, the records behind **Labor** start with **Approved hours**, split by work
+  order and **No work order**, then the paid purchases and claims. Together they are the amount
+  spent. Hours without a rate stand below the amount and are not counted; Admin or Finance fills
+  in the rate.
+- **Labour before** the start date is a separate line with its hours and amount. It is not
+  counted in project cost, so no total changes. The work order cost tables show the same line.
 - **Forecast** (a view beside **Budget vs actual**, available when an accounting system is
   connected or the project's own paid purchases are used) adds, per financial year, the **Cost
   to finish** the manager estimates and the **Forecast final**.
@@ -160,12 +167,21 @@ Buka proyek, lalu tab **Anggaran**.
 - **Anggaran vs aktual per kategori** memuat anggaran tiap kategori, yang terpakai, yang
   terikat di pesanan terbuka, sisanya (**Sisa setelah pengeluaran**), dan **% digunakan**.
   Tanpa sistem akuntansi, yang terpakai adalah pembelian yang sudah dibayar, klaim biaya yang sudah
-  dibayar, stok yang dikeluarkan, dan biaya peralatan internal proyek itu. Chip **Semua**,
+  dibayar, stok yang dikeluarkan, dan biaya peralatan internal proyek itu. Bila organisasi Anda
+  menghitung tenaga kerja dalam biaya proyek, yang terpakai juga memuat tenaga kerja: jam yang
+  disetujui dikali tarif, bukan gaji yang dibayar. Chip **Semua**,
   **Sesuai rencana**, dan **Tidak dianggarkan** mempersempit daftar, dan menu versi (misalnya
   "v2 · Aktif") menampilkan versi lain.
 - Pilih satu kategori untuk membuka panelnya: **Angka**, **Catatan sumber pengeluaran**, dan
   **Baris anggaran**, dengan **Sesuaikan dalam draf**, **Buka halaman lengkap**, dan **Ekspor
   kategori**.
+- Bila tenaga kerja dihitung, catatan di balik **Tenaga kerja** dimulai dengan **Jam yang
+  disetujui**, dibagi per perintah kerja dan **Tanpa perintah kerja**, lalu pembelian dan klaim
+  yang sudah dibayar. Jumlah semuanya adalah yang terpakai. Jam tanpa tarif tertulis di bawahnya
+  dan belum dihitung; Admin atau Keuangan mengisi tarifnya.
+- **Tenaga kerja sebelum** tanggal mulai adalah baris tersendiri dengan jam dan jumlahnya. Baris
+  ini tidak dihitung dalam biaya proyek, jadi tidak ada total yang berubah. Tabel biaya perintah
+  kerja memuat baris yang sama.
 - **Proyeksi** (tampilan di samping **Anggaran vs aktual**, tersedia bila sistem akuntansi
   terhubung atau pembelian yang sudah dibayar di PMO dipakai) menambahkan, per tahun fiskal,
   **Biaya penyelesaian** yang diestimasi manajer dan **Proyeksi akhir**.
