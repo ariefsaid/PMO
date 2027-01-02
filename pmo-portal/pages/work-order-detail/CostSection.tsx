@@ -78,6 +78,8 @@ export const CostSection: React.FC<Props> = ({ reasons = {}, labels, links, grou
       : reason === 'transfer' ? t('workOrderPva:reason.transfer', 'Moved to site, still on hand')
       : reason === 'not-posted' ? t('workOrderPva:reason.notPosted', 'Not posted or approved yet') : null;
   };
+  // The database says when the purchase of a claim carries its amount (3309).
+  const withPurchase = (l: { source: string; recordId: string }) => reasons[`${l.source}:${l.recordId}`] === 'counted-with-purchase';
   const title = t('costs.title', 'Costs');
   if (isPending) return <RecordSection title={title}><ListState variant="loading" rows={3} /></RecordSection>;
   if (isReadRefusal(error)) return <RecordSection title={title}><ListState variant="refused" quiet section={title} /></RecordSection>;
@@ -96,6 +98,7 @@ export const CostSection: React.FC<Props> = ({ reasons = {}, labels, links, grou
     if (g.restricted) return <span data-testid={`cost-restricted-${g.source}`}>{t('costs.restricted', 'Amount restricted for your role')}</span>;
     if (moneyPending) return <span>{t('costs.loadingTotal', 'Total loading…')}</span>;
     if (COMMITMENT_SOURCES.includes(g.source)) return <span data-testid={`cost-commitment-${g.source}`}>{t(`costs.commitment.${g.source}`, COMMITMENT_DEFAULTS[g.source] ?? '')}</span>;
+    if (g.lines?.length > 0 && g.lines.every(withPurchase)) return null;   // each record says it
     if (!HOURS_ONLY.includes(g.source)) return <span>{t('costs.unavailable', 'Amount unavailable')}</span>;
     return null;
   };
@@ -141,6 +144,7 @@ export const CostSection: React.FC<Props> = ({ reasons = {}, labels, links, grou
         const notShown = !lineMoney && (l.source === 'timesheet_entry' || l.source === 'attendance_day' || l.source === 'stock_document'
           || (l.source === 'equipment_usage' && !g.restricted));
         const state = l.source === 'stock_document' ? stockState(l.recordId)
+          : withPurchase(l) ? t('workOrderPva:reason.countedWithPurchase', 'Counted with its purchase')
           : lineMoney?.beforeStart ? t('workOrderPva:reason.beforeStart', 'Not counted in project cost') : null;
         groupRows.push({
           key: `line-${g.source}-${l.recordId}`,

@@ -84,6 +84,16 @@ describe('records that may be the same salaries (REQ-17)', () => {
     expect(screen.getByRole('button', { name: 'Count labour in 4 projects' })).toBeEnabled();
   });
 
+  it.each([['en', 'Counted with its purchase'], ['id', 'Dihitung bersama pembeliannya']] as const)('says why a claim adds nothing beside its purchase (%s)', async (locale, words) => {
+    h.repo.doubleCheck.mockResolvedValue({ ...RECORDS, rows: [RECORDS.rows[0], { ...RECORDS.rows[1], amount: '0.00', countedWithPurchase: true }] });
+    setup(undefined, { locale });
+    const claim = (await screen.findByRole('link', { name: /Upah harian/ })).closest('tr')!;
+    expect(claim).toHaveTextContent(words);
+    expect(claim).toHaveTextContent('—');
+    expect(claim).not.toHaveTextContent(/IDR\s0/);
+    expect(screen.getByRole('link', { name: /Upah borongan/ }).closest('tr')).not.toHaveTextContent(words);
+  });
+
   it('says how many records the list leaves out', async () => {
     h.repo.doubleCheck.mockResolvedValue({ ...RECORDS, count: 250 });
     setup();

@@ -33763,6 +33763,40 @@ export type Database = {
         Args: { p_holder: string; p_org_id: string; p_ttl: string }
         Returns: boolean
       }
+      claim_line_purchases: {
+        Args: { p_org: string; p_projects: string[] }
+        Returns: {
+          amount: number
+          claim_id: string
+          line_id: string
+          procurement_id: string
+          status: string
+        }[]
+      }
+      claim_lines_in_project_cost: {
+        Args: { p_projects: string[]; p_statuses?: string[] }
+        Returns: {
+          amount: number
+          claim_id: string
+          line_id: string
+        }[]
+      }
+      claim_lines_in_spend_approval: {
+        Args: { p_projects: string[] }
+        Returns: {
+          in_open_order: boolean
+          in_project_cost: boolean
+          line_id: string
+        }[]
+      }
+      claim_lines_in_work_order_cost: {
+        Args: { p_balances: string[]; p_bills: string[]; p_project: string }
+        Returns: {
+          amount: number
+          claim_id: string
+          line_id: string
+        }[]
+      }
       claim_ops_job_lease: {
         Args: { p_holder: string; p_job: string; p_ttl: string }
         Returns: boolean
@@ -33818,6 +33852,14 @@ export type Database = {
           ceiling: number
           headroom: number
           signed_headroom: number
+        }[]
+      }
+      claims_on_open_orders: {
+        Args: { p_projects: string[] }
+        Returns: {
+          amount: number
+          category: Database["public"]["Enums"]["budget_category"]
+          project_id: string
         }[]
       }
       cleanup_external_connect_attempt: {

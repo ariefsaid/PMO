@@ -25,6 +25,7 @@ import { budgetCategoryLabel } from '@/src/lib/i18n/budgetCategoryLabel';
 import { isTaxTreatment } from '@/src/lib/taxTreatment';
 import { HALF_CENT, contractBases, contractShare } from '@/src/lib/contractShares';
 import { budgetLeftAfterOrders, deriveMargin } from '@/src/lib/projectFinances';
+import { claimsOnOpenOrders, ordersBesideSpending } from '@/src/lib/budget/wholeBudgetInputs';
 import { isMoneyAtRisk } from '@/src/lib/dashboardConstants';
 import { useProjectCommittedSpend, useProjectProcurements } from '@/src/hooks/useProcurements';
 import { buildBudgetSummaryRows, resolveProjectCommitment, uncategorizedSpendNote } from '@/src/lib/budget/budgetModel';
@@ -327,7 +328,7 @@ const ActiveCostBlock: React.FC<{ project: ProjectWithRefs; onOpenBudget?: () =>
   const committedFigure = resolveProjectCommitment(pos.openCommitment, fallbackRows);
   const maxBudget = Math.max(0, ...pos.rows.map((row) => row.budget));
   const budgetAvailable = pos.budgetAvailable ?? (pos.spent === null || pos.budgetComparisonKnown);
-  const remaining = budgetLeftAfterOrders(pos.budgetComparisonKnown ? pos.budget : null, pos.spent, committedFigure);
+  const remaining = budgetLeftAfterOrders(pos.budgetComparisonKnown ? pos.budget : null, pos.spent, ordersBesideSpending(committedFigure, claimsOnOpenOrders(pos)));
   // The headline follows spending; open orders can separately cross the budget.
   const atRisk = isMoneyAtRisk({ status: project.status as string, budget: pos.budget, budgetCurrency: project.currency, projectCurrency: project.currency, spent: pos.spent, actualCurrency: pos.spent === null ? null : project.currency, actualComplete: pos.spent !== null });
   const overOnceCommitted = remaining !== null && remaining < 0 && pos.projectOver === null && !worst;

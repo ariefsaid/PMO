@@ -107,6 +107,7 @@
     "unassigned": "Not assigned to a work order",
     "splitWhenCustom": "Split only when a custom split is set",
     "outsideBasis": "Not part of project actuals",
+    "countedWithPurchase": "Counted with its purchase",
     "unresolvedDirect": "Work-order cost cannot be determined",
     "otherRevenue": "Other billed work",
     "hoursOnly": "Crew hours, cost in the labour total",
