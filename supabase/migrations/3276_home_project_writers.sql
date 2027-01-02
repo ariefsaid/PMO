@@ -38,8 +38,12 @@ create function public.dp_home_answer(p_org uuid, p_kind text, p_subject uuid) r
                                                'changedBy', u.full_name, 'changedAt', h.created_at) order by h.starts_on desc), '[]'::jsonb)
     from public.dp_home_rows(p_org, p_kind, p_subject) h left join public.profiles u on u.id = h.created_by
 $$;
-revoke all on function public.dp_project_takes_homes(uuid, uuid), public.dp_home_rows(uuid, text, uuid), public.dp_home_answer(uuid, text, uuid) from public, anon, authenticated;
-grant execute on function public.dp_project_takes_homes(uuid, uuid), public.dp_home_rows(uuid, text, uuid), public.dp_home_answer(uuid, text, uuid) to service_role;
+revoke all on function public.dp_project_takes_homes(uuid, uuid) from public, anon, authenticated;
+revoke all on function public.dp_home_rows(uuid, text, uuid) from public, anon, authenticated;
+revoke all on function public.dp_home_answer(uuid, text, uuid) from public, anon, authenticated;
+grant execute on function public.dp_project_takes_homes(uuid, uuid) to service_role;
+grant execute on function public.dp_home_rows(uuid, text, uuid) to service_role;
+grant execute on function public.dp_home_answer(uuid, text, uuid) to service_role;
 
 -- ── the writes ──────────────────────────────────────────────────────────────────────────────────────
 create or replace function public.save_people_home_project(p jsonb) returns jsonb
