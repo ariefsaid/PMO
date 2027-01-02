@@ -80,7 +80,11 @@ create function pg_temp.told(p_title text, p_about uuid) returns text language s
   select coalesce(string_agg(right(n.owner_id::text, 2), ' ' order by n.owner_id), '') from notifications n where n.title = p_title and n.metadata::text like '%' || p_about || '%' $$;
 -- One fact of a request.
 create function pg_temp.fact(r uuid, k text) returns text language sql as $$ select to_jsonb(x) ->> k from payment_requests x where x.id = r $$;
--- A step that is decided, as the second story records it.
-create function pg_temp.returned(r uuid) returns void language sql as $$
-  update payment_request_steps set status = 'returned', decided_at = now() where request_id = r and status = 'waiting';
-  update payment_requests set status = 'returned' where id = r $$;
+-- The first holder of the first waiting step returns the request.
+create function pg_temp.returned(r uuid) returns void language plpgsql as $$
+declare s record; v text;
+begin
+  select x.id, right(x.holder_ids[1]::text, 2) as u into s from payment_request_steps x where x.request_id = r and x.status = 'waiting' order by array_position(array['project', 'documents', 'tax', 'finance', 'fast_track'], x.step) limit 1;
+  v := pg_temp.as(s.u, format('select payment_request_decide(%L, ''return'', ''Look again'')->>''status''', s.id));
+  if v is distinct from 'returned' then raise exception 'the return was refused: %', v; end if;
+end $$;

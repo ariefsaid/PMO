@@ -11,7 +11,7 @@
 --   3210: labour_own_rates_check: always exit at mut:all_days .............. 'IMP-132 ...'
 begin;
 create extension if not exists pgtap;
-select plan(52);
+select plan(53);
 
 insert into organizations (id, name, default_currency) values
   ('32100000-0000-0000-0000-00000000000a', 'Import Org', 'IDR'), ('32100000-0000-0000-0000-00000000000b', 'Other Org', 'IDR');
@@ -217,5 +217,15 @@ exception when others then get stacked diagnostics m = message_text, d = pg_exce
 select is((select count(*)::int from (select pg_temp.said(jsonb_build_array(pg_temp.r(1, 'S-1', '2026-03-05', '71234599') || c)) as t from jsonb_array_elements('[{}, {"amount": "71234599.999"}, {"amount": "-71234599"}, {"amount": "71234599x"}, {"basis": "x"}, {"start": "x"}, {"class": "x"}, {"overtime": "9"}]') c
    union all select pg_temp.said('[{"amount": "71234599"}, 5]')) s where t like '%712345%'), 0, 'IMP-250 nor does a refused row or an error');
 
+-- A rate that stays on the login of a person counts as their own rate. Cutting it changes the hours after the next own rate too.
+reset role;
+set local session_replication_role = replica;
+insert into labour_cost_rates (org_id, subject_kind, person_id, worker_id, class_id, basis, amount, effective_from, effective_to) values
+  ('32100000-0000-0000-0000-00000000000a', 'person', '32100000-0000-0000-0000-0000000000a5', null, '32100000-0000-0000-0000-000000000e01', 'hourly', 900, '2026-01-01', null),
+  ('32100000-0000-0000-0000-00000000000a', 'person', null, pg_temp.w('L-1'), '32100000-0000-0000-0000-000000000e01', 'hourly', 950, '2026-06-01', '2026-06-30');
+set local session_replication_role = origin;
+select pg_temp.att('L-1', '2026-07-05');
+select pg_temp.act_as('a2');
+select is(pg_temp.undo(pg_temp.r(1, 'L-1', '2026-03-01', '900', '{"class": "Helper"}')), '1 refused settled_hours {"priced_until": "2026-07-05", "first_allowed": "2026-07-06"}', 'IMP-134 the day after the June rate has its price from the rate of the login');
 select * from finish();
 rollback;

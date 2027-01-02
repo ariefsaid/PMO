@@ -1,6 +1,9 @@
 -- 3251_payment_list_functions.test.sql. Migration under test: 3251_payment_list_functions.sql.
 -- A list is built from purchases, bills and claims, sent to one decider, recalled until the decision, and decided line by line.
 -- MUTATION NOTES (break the tagged line in 3251; the named assertion must go red; restore):
+--   mut:pl_rest_event ...... 'Mark the rest Pay writes one event for each line with its amount'
+--   mut:pl_add_rest_event .. 'the first list tells to which list the rest of a bill went'
+--   mut:pl_addp_keys ....... 'the answer of adding purchases has the keys of its type' (3269)
 --   mut:pl_open_* is in 3235. gross / withheld / deduction / live / paid_only / fifo / unnamed ... 'the open amount of each bill'
 --   mut:pl_facts_bill_org / claim_org / add_foreign / addp_org ....... 'a bill, claim or purchase of another organisation is not found'
 --   mut:pl_facts_live / nothing / claim / add_state .................. 'the answer names each bill that was not added and why'
@@ -262,6 +265,9 @@ select is(pg_temp.shape('L') || ' | ' || pg_temp.shape('N'), '0e02:2:pay 0801:3:
 select is(pg_temp.status('L'), 'ready', 'the first list still has lines to pay');
 
 -- Every step is in the history with the person.
+select is((select jsonb_agg(e.data order by l.source_id) from payment_list_events e join payment_list_lines l on l.id = e.line_id where e.list_id = pg_temp.m('L') and e.kind = 'line_decided' and l.source_id = pg_temp.i('0e01') and e.data ->> 'decision' = 'pay'),
+  '[{"decision": "pay", "amount": 100.00}]', 'Mark the rest Pay writes one event for each line with its amount');
+select is((select e.data ->> 'moved_to' from payment_list_events e where e.list_id = pg_temp.m('L') and e.kind = 'line_removed' and e.data ? 'moved_to'), pg_temp.m('N')::text, 'the first list tells to which list the rest of a bill went');
 select is((select string_agg(kind, ' ' order by at, id) from payment_list_events where list_id = pg_temp.m('Z')), 'created line_added sent line_decided decided done', 'the history names every step');
 select is((select count(*)::int from payment_list_events where org_id = pg_temp.i('000a') and actor_id is null), 0, 'every step has its person');
 -- A direct write is refused.

@@ -22,7 +22,7 @@ declare
 begin
   perform public.assert_not_light();
   perform public.assert_is_active_member();
-  if p_mode is null or p_mode not in ('on', 'move', 'off') or p_money_off is null or (p_mode <> 'off' and (p_from is null or p_money_off)) then
+  if p_mode is null or p_mode not in ('on', 'move', 'off') or p_money_off is null or (p_mode <> 'off' and (p_from is null or not isfinite(p_from) or p_money_off)) then
     raise exception 'mode is on or move with a start date, or off' using errcode = '22023';
   end if;
   v_state := public.labour_count_state_of(v_org);

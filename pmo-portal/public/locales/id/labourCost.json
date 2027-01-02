@@ -177,8 +177,7 @@
       "loading": "Angkanya sedang dihitung",
       "failed": "Angkanya tidak dapat dibaca",
       "changed": "Hitung lagi angkanya dulu",
-      "nothingYet": "Belum ada yang berubah",
-      "workOrders": "Biaya $t(common:terms.clientWorkOrder) tidak berubah"
+      "nothingYet": "Belum ada yang berubah"
     },
     "confirm": {
       "start_one": "Hitung tenaga kerja di {{count}} proyek",
@@ -253,9 +252,9 @@
       "start": "Tanggal mulai tidak valid",
       "classMissing": "Kelas belum ada di file dan di daftar personel",
       "classUnknown": "Kelas \"{{name}}\" tidak ada",
-      "overtime": "Pengali lembur harus dari 1 sampai 5",
-      "dayHours": "Jam per hari harus dari 1 sampai 24",
-      "monthHours": "Jam per bulan harus dari 1 sampai 744",
+      "overtime": "Pengali lembur harus dari 1 sampai 5, dengan paling banyak 2 desimal",
+      "dayHours": "Jam per hari harus dari 1 sampai 24, dengan paling banyak 2 desimal",
+      "monthHours": "Jam per bulan harus dari 1 sampai 744, dengan paling banyak 2 desimal",
       "settledHours": "Jam sampai {{until}} sudah punya harga. Paling awal {{first}}",
       "other": "Baris ini tidak dapat disimpan"
     },

@@ -2,7 +2,7 @@
 -- cost_after is proven by doing it: confirm, read project_pmo_positions again, and compare to the cent. For on, move and off.
 -- MUTATION NOTES (break the rule; the named assertion must go red; restore):
 --   3225: drop mut:effect_saves_nothing ....... 'LCE-002 ...'    3225: read v_after before the change ....... 'LCE-003 ...'
---   3225: leave closed or archived projects out  'LCE-001 ...'    3225: drop mut:double_window ............... 'LCE-007 ...'
+--   3225: leave closed or archived projects out  'LCE-001 ...'    3225: drop both p_from of a purchase, or the one of a claim .. 'LCE-007 ...'
 \set pfx 3225
 begin;
 create extension if not exists pgtap;

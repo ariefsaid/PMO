@@ -12380,18 +12380,24 @@ export type Database = {
       }
       labour_cost_settings: {
         Row: {
+          count_from: string | null
+          count_in_project_cost: boolean
           enabled: boolean
           org_id: string
           updated_at: string
           updated_by: string | null
         }
         Insert: {
+          count_from?: string | null
+          count_in_project_cost?: boolean
           enabled?: boolean
           org_id?: string
           updated_at?: string
           updated_by?: string | null
         }
         Update: {
+          count_from?: string | null
+          count_in_project_cost?: boolean
           enabled?: boolean
           org_id?: string
           updated_at?: string
@@ -37983,6 +37989,23 @@ export type Database = {
         }
         Returns: string
       }
+      labour_count_apply: {
+        Args: {
+          p_fingerprint: string
+          p_from: string
+          p_mode: string
+          p_money_off: boolean
+        }
+        Returns: undefined
+      }
+      labour_count_double_check: { Args: { p_from: string }; Returns: Json }
+      labour_count_effect: {
+        Args: { p_from: string; p_mode: string; p_money_off: boolean }
+        Returns: Json
+      }
+      labour_count_lock: { Args: { p_org: string }; Returns: undefined }
+      labour_count_state: { Args: Record<PropertyKey, never>; Returns: Json }
+      labour_count_state_of: { Args: { p_org: string }; Returns: string }
       labour_own_rate_for: {
         Args: {
           p_date: string
@@ -38070,6 +38093,7 @@ export type Database = {
           name: string
         }[]
       }
+      labour_project_cost_from: { Args: { p_org: string }; Returns: string }
       labour_rate_for: {
         Args: { p_date: string; p_org: string; p_user: string }
         Returns: {
@@ -40321,6 +40345,7 @@ export type Database = {
         Args: { p_org_id: string }
         Returns: boolean
       }
+      org_has_erp_ledger: { Args: { p_org: string }; Returns: boolean }
       org_has_feature: {
         Args: { p_key: string; p_org_id: string }
         Returns: boolean
@@ -41071,6 +41096,42 @@ export type Database = {
       project_invoice_vat_lock_reason: {
         Args: { p_org: string; p_project: string }
         Returns: string
+      }
+      project_labour_cost: {
+        Args: { p_from: string; p_projects: string[]; p_to: string }
+        Returns: {
+          amount: number
+          as_of: string
+          category: Database["public"]["Enums"]["budget_category"]
+          count_from: string
+          hours: number
+          project_id: string
+          unpriced_hours: number
+        }[]
+      }
+      project_labour_cost_core: {
+        Args: { p_from: string; p_projects: string[]; p_to: string }
+        Returns: {
+          amount: number
+          as_of: string
+          category: Database["public"]["Enums"]["budget_category"]
+          count_from: string
+          hours: number
+          project_id: string
+          unpriced_hours: number
+        }[]
+      }
+      project_labour_cost_scoped: {
+        Args: { p_from: string; p_projects: string[]; p_to: string }
+        Returns: {
+          amount: number
+          as_of: string
+          category: Database["public"]["Enums"]["budget_category"]
+          count_from: string
+          hours: number
+          project_id: string
+          unpriced_hours: number
+        }[]
       }
       project_line_earned: {
         Args: { p_as_at?: string; p_project_id: string }
@@ -45135,6 +45196,7 @@ export type Database = {
         Args: { p_project_id: string }
         Returns: {
           amount: string
+          before_start: boolean
           currency: string
           discipline_id: string
           labour_class_id: string
