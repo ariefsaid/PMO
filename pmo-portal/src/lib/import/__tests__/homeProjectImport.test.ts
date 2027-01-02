@@ -124,7 +124,7 @@ describe('the worse of the two parts decides', () => {
 describe('the save', () => {
   it('adds the person first and then the home project, one row at a time', async () => {
     const order: string[] = [];
-    h.create.mockImplementation(async (i: { code: string }) => { order.push(`person ${i.code}`); });
+    h.create.mockImplementation(async (i: { code: string }) => { order.push(`person ${i.code}`); return { id: i.code }; });
     home.apply.mockImplementation(async (rows: HomeProjectImportRow[]) => { order.push(`home ${rows[0].code}`); return rows.map((r) => answer({ index: r.index })); });
     const out = await people().serverRows!.save([person({ code: 'K-8' }), person({ code: 'K-9' }, 1)]);
     expect(out.map((o) => o.case)).toEqual(['new', 'new']);
@@ -143,7 +143,7 @@ describe('the save', () => {
     expect(home.apply).toHaveBeenCalledTimes(2);
   });
   it('a save sent again answers unchanged for what the first try saved', async () => {
-    h.create.mockImplementation(async (i: { code: string; name: string }) => { register.push({ ...ana, id: i.code, ...i }); });
+    h.create.mockImplementation(async (i: { code: string; name: string }) => { register.push({ ...ana, id: i.code, ...i }); return { id: i.code }; });
     const saved = new Set<string>();
     home.check.mockImplementation(async (rows: HomeProjectImportRow[]) => rows.map((r) => answer({ index: r.index, case: saved.has(r.code) ? 'unchanged' : 'new' })));
     home.apply.mockImplementation(async (rows: HomeProjectImportRow[]) => { rows.forEach((r) => saved.add(r.code)); return rows.map((r) => answer({ index: r.index })); });
@@ -167,5 +167,41 @@ describe('the save', () => {
     home.apply.mockImplementation(replies({ case: 'refused', reason: 'project_closed' }));
     const [out] = await people().serverRows!.save([person({ code: 'K-9' })]);
     expect(out).toEqual({ index: 0, case: 'refused', effect: 'Saved without the home project. Project is closed' });
+  });
+});
+
+describe('two starts of one person in one file', () => {
+  const twice = (over: Record<string, string> = {}) => [person({ code: 'K-9', name: 'Budi', homeProjectFrom: '2026-08-01' }), person({ code: 'k-9 ', name: 'Budi', homeProject: 'PRJ-2', homeProjectFrom: '2026-12-01', ...over }, 1)];
+  const sheetErrors = (d: ReturnType<typeof people>, rows: ServerRow[]) => d.validateSheet!(rows.map((r) => r.cells)).map((e) => Object.keys(e).length > 0);
+
+  it('are both accepted, and the same start twice is refused', () => {
+    expect(sheetErrors(people(), twice())).toEqual([false, false]);
+    expect(sheetErrors(people(), twice({ homeProjectFrom: ' 2026-08-01' }))).toEqual([false, true]);
+    expect(sheetErrors(people(false), twice())).toEqual([false, true]);
+  });
+  it('add the person once', async () => {
+    home.check.mockImplementation(async (rows: HomeProjectImportRow[]) => rows.map((r, i) => answer({ index: r.index, case: i ? 'changed' : 'new', ...(i ? { earlier_project: 'South', ends_on: '2026-11-30' } : {}) })));
+    const out = await people().serverRows!.check(twice());
+    expect(out[0].effect).toContain('Adds this person');
+    expect(out[1]).toMatchObject({ case: 'changed', effect: expect.not.stringContaining('Adds this person') });
+    expect(home.check).toHaveBeenLastCalledWith([expect.objectContaining({ new_person: true }), expect.objectContaining({ new_person: true })]);
+    await people().serverRows!.save(twice());
+    expect(h.create).toHaveBeenCalledTimes(1);
+    expect(home.apply).toHaveBeenCalledTimes(2);
+  });
+  it('a later row that changes a person the file added updates that person', async () => {
+    h.create.mockResolvedValue({ id: 'made' });
+    await people().serverRows!.save(twice({ job_title: 'Foreman' }));
+    expect(h.updateFields).toHaveBeenCalledWith('made', { job_title: 'Foreman' });
+  });
+  it('a person whose first row is refused is added by the next row', async () => {
+    home.check.mockImplementation(async (rows: HomeProjectImportRow[]) => rows.map((r, i) => answer({ index: r.index, ...(i ? {} : { case: 'refused', reason: 'unknown_project' }) })));
+    const out = await people().serverRows!.check(twice());
+    expect(out.map((o) => o.case)).toEqual(['refused', 'new']);
+    expect(out[1].effect).toContain('Adds this person');
+  });
+  it('add the machine once', async () => {
+    await machines().serverRows!.save([machine({ code: 'EX-9', homeProjectFrom: '2026-08-01' }), machine({ code: 'ex-9' }, 1)]);
+    expect(h.createAsset).toHaveBeenCalledTimes(1);
   });
 });

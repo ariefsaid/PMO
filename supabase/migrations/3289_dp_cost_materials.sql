@@ -17,29 +17,17 @@ begin
        and not exists (select 1 from public.stock_documents d where d.org_id = p_org and d.procurement_id = p.id and d.kind = 'receive' and d.status = 'Posted'));  -- mut:dp_goods_into_stock
 end $$;
 
--- Goods bought directly, in two groups. 'materials' goes into dp_cost_materials. 'fuel' is the share of the fuel items of a purchase. It is
--- returned only under the method 'stock', and dp_cost_fuel adds it to the stock issues of fuel items. Under 'price' the litres carry it.
--- p_fuel_only reads only the purchases with a fuel item, because no other purchase has a share of fuel.
-create function public.dp_direct_goods(p_org uuid, p_projects uuid[], p_from date, p_to date, p_fuel_only boolean default false) returns setof public.dp_cost_row
+-- The one rule of goods bought directly: what each of these purchases costs, by day and group. 'materials' goes into dp_cost_materials. 'fuel' is
+-- the share of the fuel items, under both fuel methods. Every record of a purchase is read, so a share never depends on the period.
+-- dp_direct_goods adds the rows up, and dp_lines_paid_by_purchase (3290) asks which purchases have an amount.
+create function public.dp_goods_cost(p_org uuid, p_projects uuid[], p_purchases uuid[], p_from date, p_to date) returns table (procurement_id uuid, entry public.dp_cost_row)
   language plpgsql stable security definer set search_path = public, pg_temp set plan_cache_mode = force_custom_plan as $$
+#variable_conflict use_column
 declare
   v_price boolean := coalesce((select s.fuel_method = 'price' from public.daily_profit_settings s where s.org_id = p_org), false);
   v_fuel uuid[] := coalesce((select s.fuel_item_ids from public.daily_profit_settings s where s.org_id = p_org), '{}');
-  v_near uuid[]; v_buys uuid[];
+  v_buys uuid[] := public.dp_goods_purchases(p_org, p_projects, p_purchases);
 begin
-  if p_fuel_only and cardinality(v_fuel) = 0 then return; end if;
-  -- A purchase costs something only on a day of a receipt, a payment or a bill. So only the purchases with such a day in the period are read,
-  -- and every record of them is read, so a share never depends on the period
-  v_near := array(
-    select r.procurement_id from public.procurements p join public.procurement_receipts r on r.procurement_id = p.id and r.org_id = p_org
-     where p.org_id = p_org and p.project_id = any(p_projects) and coalesce(r.receipt_date, public.org_date(p_org, r.created_at)) between p_from and p_to
-    union select y.procurement_id from public.dp_live_payments(p_org, p_projects) y where y.day between p_from and p_to
-    union select i.procurement_id from public.procurements p join public.procurement_invoices i on i.procurement_id = p.id and i.org_id = p_org
-     where p.org_id = p_org and p.project_id = any(p_projects) and coalesce(i.invoice_date, public.org_date(p_org, i.created_at)) between p_from and p_to);
-  v_buys := public.dp_goods_purchases(p_org, p_projects, v_near);
-  if p_fuel_only then
-    v_buys := array(select distinct i.procurement_id from public.procurement_items i where i.org_id = p_org and i.procurement_id = any(v_buys) and i.stock_item_id = any(v_fuel));
-  end if;
   return query
   with bill as materialized (select * from public.dp_live_bills(p_org, null, null, v_buys)),
   receipt as materialized (
@@ -129,14 +117,39 @@ begin
     union all select b.id, b.first_day, b.currency, b.pre_tax, 0, 0 from buy b where b.route = 'partial' and b.billed
     union all select x.procurement_id, coalesce(b.first_day, x.payment_day), x.currency, x.pre_tax, 0, 0 from buy b join bill x on x.procurement_id = b.id and x.is_foreign
   ), part as materialized (
-    select b.project_id, r.day, r.currency, b.project_currency, b.org_currency, r.amount, r.estimate, r.missing, f.share, round(r.amount * f.share, 2) as fuel_amount, round(r.estimate * f.share, 2) as fuel_estimate
+    select b.id as buy_id, b.project_id, r.day, r.currency, b.project_currency, b.org_currency, r.amount, r.estimate, r.missing, f.share, round(r.amount * f.share, 2) as fuel_amount, round(r.estimate * f.share, 2) as fuel_estimate
       from raw r join buy b on b.id = r.buy_id join fuel_share f on f.buy_id = b.id where r.day between p_from and p_to
   ), entry as (
-    select public.dp_cost_entry(q.project_id, q.day, 'materials', q.currency, q.project_currency, q.org_currency, q.amount - q.fuel_amount, q.estimate - q.fuel_estimate, 0, case when q.share < 1 then q.missing else 0 end) as e from part q where q.share < 1 and not p_fuel_only
+    select q.buy_id, public.dp_cost_entry(q.project_id, q.day, 'materials', q.currency, q.project_currency, q.org_currency, q.amount - q.fuel_amount, q.estimate - q.fuel_estimate, 0, case when q.share < 1 then q.missing else 0 end) as e from part q where q.share < 1
     union all
-    select public.dp_cost_entry(q.project_id, q.day, 'fuel', q.currency, q.project_currency, q.org_currency, q.fuel_amount, q.fuel_estimate, 0, case when q.share = 1 then q.missing else 0 end) from part q where q.share > 0 and not v_price  -- mut:dp_goods_fuel_share
+    select q.buy_id, public.dp_cost_entry(q.project_id, q.day, 'fuel', q.currency, q.project_currency, q.org_currency, q.fuel_amount, q.fuel_estimate, 0, case when q.share = 1 then q.missing else 0 end) from part q where q.share > 0
   )
-  select f.* from public.dp_cost_fold((select array_agg(x.e) from entry x)) f;
+  select x.buy_id, x.e from entry x;
+end $$;
+
+-- Goods bought directly, added up. The fuel share is returned only under the method 'stock', and dp_cost_fuel adds it to the stock issues of
+-- fuel items. Under 'price' the litres carry it. p_fuel_only reads only the purchases with a fuel item, because no other purchase has a share of fuel.
+create function public.dp_direct_goods(p_org uuid, p_projects uuid[], p_from date, p_to date, p_fuel_only boolean default false) returns setof public.dp_cost_row
+  language plpgsql stable security definer set search_path = public, pg_temp set plan_cache_mode = force_custom_plan as $$
+declare
+  v_price boolean := coalesce((select s.fuel_method = 'price' from public.daily_profit_settings s where s.org_id = p_org), false);
+  v_fuel uuid[] := coalesce((select s.fuel_item_ids from public.daily_profit_settings s where s.org_id = p_org), '{}');
+  v_near uuid[];
+begin
+  if p_fuel_only and cardinality(v_fuel) = 0 then return; end if;
+  -- A purchase costs something only on a day of a receipt, a payment or a bill. So only the purchases with such a day in the period are read
+  v_near := array(
+    select r.procurement_id from public.procurements p join public.procurement_receipts r on r.procurement_id = p.id and r.org_id = p_org
+     where p.org_id = p_org and p.project_id = any(p_projects) and coalesce(r.receipt_date, public.org_date(p_org, r.created_at)) between p_from and p_to
+    union select y.procurement_id from public.dp_live_payments(p_org, p_projects) y where y.day between p_from and p_to
+    union select i.procurement_id from public.procurements p join public.procurement_invoices i on i.procurement_id = p.id and i.org_id = p_org
+     where p.org_id = p_org and p.project_id = any(p_projects) and coalesce(i.invoice_date, public.org_date(p_org, i.created_at)) between p_from and p_to);
+  if p_fuel_only then
+    v_near := array(select distinct i.procurement_id from public.procurement_items i where i.org_id = p_org and i.procurement_id = any(v_near) and i.stock_item_id = any(v_fuel));
+  end if;
+  return query
+  select f.* from public.dp_cost_fold(array(select g.entry from public.dp_goods_cost(p_org, p_projects, v_near, p_from, p_to) g
+    where case (g.entry).group_key when 'fuel' then not v_price else not p_fuel_only end)) f;  -- mut:dp_goods_fuel_share
 end $$;
 
 -- drops: dp_cost_materials(uuid,uuid[],date,date) | "begin return; end" | the empty body gives way to the real one
@@ -180,5 +193,5 @@ begin
   select f.* from public.dp_cost_fold((select array_agg(x.e) from entry x)) f;
 end $$;
 
-revoke all on function public.dp_goods_purchases(uuid, uuid[], uuid[]), public.dp_direct_goods(uuid, uuid[], date, date, boolean) from public, anon, authenticated;
-grant execute on function public.dp_goods_purchases(uuid, uuid[], uuid[]), public.dp_direct_goods(uuid, uuid[], date, date, boolean) to service_role;
+revoke all on function public.dp_goods_purchases(uuid, uuid[], uuid[]), public.dp_goods_cost(uuid, uuid[], uuid[], date, date), public.dp_direct_goods(uuid, uuid[], date, date, boolean) from public, anon, authenticated;
+grant execute on function public.dp_goods_purchases(uuid, uuid[], uuid[]), public.dp_goods_cost(uuid, uuid[], uuid[], date, date), public.dp_direct_goods(uuid, uuid[], date, date, boolean) to service_role;

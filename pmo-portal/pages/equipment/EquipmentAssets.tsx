@@ -101,7 +101,7 @@ const EquipmentAssetsPage: React.FC = () => {
       sectionNavigation={<EquipmentNavigation />}
       title={t('equipment:assets.title', 'Assets')}
       count={matchingTotal}
-      headerSubtitle={leftOut ? <span data-testid="machines-left-out">{t('dailyProfit:home.leftOutMachines', { count: leftOut.count, n: formatNumberWhole(leftOut.count), defaultValue_one: '{{n}} machine not counted in daily profit this month', defaultValue_other: '{{n}} machines not counted in daily profit this month' })} <Link className="font-medium text-primary-text underline-offset-2 hover:underline" to="/daily-profit?panel=leftOut">{t('dailyProfit:notice.leftOutLink', 'Show the list')}</Link></span> : undefined}
+      headerSubtitle={leftOut ? <span data-testid="machines-left-out">{t('dailyProfit:home.leftOutMachines', { count: leftOut.count, n: formatNumberWhole(leftOut.count), defaultValue_one: '{{n}} machine not counted in daily profit this month', defaultValue_other: '{{n}} machines not counted in daily profit this month' })} <Link className="font-medium text-primary-text underline-offset-2 hover:underline" to="/daily-profit?panel=leftOut">{t('dailyProfit:notice.leftOutLink', 'Show list')}</Link></span> : undefined}
       toolbarCount={!hasNextPage && matchingTotal !== undefined && (exactTotal === undefined || exactTotal === loaded.length)
         ? listCountText(t, { shown: rows.length, total: exactTotal ?? loaded.length, noun: t('equipment:assets.countNoun', { count: exactTotal ?? loaded.length, defaultValue_one: 'asset', defaultValue_other: 'assets' }) })
         : undefined}

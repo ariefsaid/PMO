@@ -39,6 +39,8 @@ and send the claim to your approver. When it is approved, Finance pays it.
 3. In **Lines**, add one line per receipt:
    - **Date**, **Type** (**Travel**, **Local transport**, **Meals**, **Accommodation** or
      **Other**), **Description** and **Amount**. Use **Add line** for more.
+   - **Purchase** — optional; name the purchase of this project that the line paid. Daily profit
+     then counts the spending once.
    - **Total** shows the sum as you type.
 4. In **Receipt (optional)**, choose **Attach receipt** and pick the photo or file (PDF, PNG, JPG
    or WEBP). This form takes one file; you can add more on the claim's page after saving.
@@ -129,6 +131,8 @@ membayarnya.
 3. Di **Rincian**, tambahkan satu rincian per bukti:
    - **Tanggal**, **Jenis** (**Perjalanan**, **Transportasi lokal**, **Makan**, **Akomodasi**, atau
      **Lainnya**), **Keterangan**, dan **Jumlah**. Gunakan **Tambah rincian** untuk menambah.
+   - **Pembelian** — opsional; pilih pembelian proyek ini yang dibayar oleh rincian tersebut. Laba
+     harian lalu menghitung pengeluaran itu satu kali.
    - **Total** menampilkan jumlahnya saat Anda mengetik.
 4. Di **Bukti (opsional)**, pilih **Lampirkan bukti** dan pilih foto atau berkasnya (PDF, PNG, JPG,
    atau WEBP). Formulir ini menerima satu berkas; Anda dapat menambah lagi di halaman klaim

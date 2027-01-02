@@ -307,7 +307,7 @@ select is((select outstanding from dp_unsettled_advances(pg_temp.u('org'), pg_te
   'REQ-39 the same figure as the list of advances by age');
 select pg_temp.claim('e2adv', 'e2', 'advance', 'Paid', '{}', back => 1000, total => 1000), pg_temp.claim('e2app', 'e2', 'advance', 'Approved', '{}', total => 1000);
 select is((select count(*)::int from dp_unsettled_advances(pg_temp.u('org'), pg_temp.u('e2'))), 0, 'REQ-39 a settled advance and an advance that is not paid are not in the figure');
--- Known limit: nothing links a purchase to a claim, so one cost that is entered in both places counts in both groups.
+-- Known limit: a claim line that names no purchase counts beside that purchase. A line that names it counts once (3280).
 select pg_temp.buy('k1b', 'k1'), pg_temp.pay('k1b', '2026-10-05', 2000), pg_temp.claim('k1c', 'k1', 'claim', 'Paid', '{"2026-10-05":2000}');
 select is(pg_temp.got('k1'), '10-05 expenses 2000.00; 10-05 materials 2000.00', 'known limit: one cost entered as a purchase and as an expense counts twice');
 

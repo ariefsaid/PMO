@@ -39,12 +39,13 @@ test('JOB-H1 a five-row equipment export with one invalid row adds four assets a
   const dialog = page.getByRole('dialog');
   await dialog.getByLabel(/choose an \.xlsx file/i).setInputFiles({ name: 'equipment.xlsx', mimeType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', buffer });
   await dialog.getByRole('button', { name: /^next$/i }).click();
-  const summary = dialog.getByTestId('import-summary');
-  await expect(summary).toContainText('4 valid', { timeout: 20_000 });
-  await expect(summary).toContainText('1 invalid');
+  const filter = dialog.getByRole('group', { name: 'Show rows' });
+  await expect(filter.getByRole('button', { name: 'New 4' })).toBeVisible({ timeout: 20_000 });
+  await expect(filter.getByRole('button', { name: 'Refused 1' })).toBeVisible();
   await expect(dialog.getByText('Ownership must be owned or rented.').first()).toBeVisible();
-  await dialog.getByRole('button', { name: /import 4 /i }).click();
-  await expect(dialog.getByTestId('import-result-summary')).toContainText('4 created', { timeout: 30_000 });
+  await dialog.getByRole('button', { name: 'Save 4 rows' }).click();
+  // New, changed, no change, refused.
+  await expect(dialog.getByTestId('import-server-result').locator('dd')).toHaveText(['4', '0', '0', '1'], { timeout: 30_000 });
   await dialog.getByRole('button', { name: /^done$/i }).click();
 
   const created = await db.from('equipment_assets').select('code').eq('org_id', ORG_ID).like('code', `${run}%`);

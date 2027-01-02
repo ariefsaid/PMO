@@ -174,8 +174,9 @@ function MoveDialog({ person, latest, today, onClose }: { person: Person; latest
           onChange={(_id, choice) => setProject(choice)} noneLabel={t('dailyProfit:home.projectPlaceholder', 'Choose a project')} />
         <DateField required label={t('dailyProfit:home.formStart', 'Starts on')} value={startsOn} onChange={setStartsOn} min={first}
           error={tooEarly && latest && first ? (
-            <span>{t('dailyProfit:home.earliest', 'The current home project started {{date}}. Earliest {{first}}.', { date: formatDay(latest.startsOn), first: formatDay(first) })}{' '}
-              <Button type="button" size="sm" variant="ghost" className="max-sm:min-h-11" onClick={() => setStartsOn(first)}>{t('dailyProfit:home.useDate', 'Use {{date}}', { date: formatDay(first) })}</Button></span>
+            <span>{latest.startsOn > today ? t('dailyProfit:home.earliestPlanned', 'A move is planned for {{date}}. Earliest {{first}}.', { date: formatDay(latest.startsOn), first: formatDay(first) })
+              : t('dailyProfit:home.earliest', 'The current home project started {{date}}. Earliest {{first}}.', { date: formatDay(latest.startsOn), first: formatDay(first) })}
+              <Button type="button" size="sm" variant="outline" className="mt-2 flex text-foreground max-sm:min-h-11" onClick={() => setStartsOn(first)}>{t('dailyProfit:home.useDate', 'Use {{date}}', { date: formatDay(first) })}</Button></span>
           ) : undefined}
           helper={startsOn && !tooEarly && latest?.projectName ? t('dailyProfit:home.hintBefore', 'Days before {{date}} stay charged to {{project}}', { date: day, project: latest.projectName }) : undefined} />
       </FormGrid>

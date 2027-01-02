@@ -48305,6 +48305,21 @@
     },
     {
       "schema": "public",
+      "name": "dp_goods_cost",
+      "arguments": "p_org uuid, p_projects uuid[], p_purchases uuid[], p_from date, p_to date",
+      "argumentNames": [
+        "p_org",
+        "p_projects",
+        "p_purchases",
+        "p_from",
+        "p_to",
+        "procurement_id",
+        "entry"
+      ],
+      "execute": false
+    },
+    {
+      "schema": "public",
       "name": "dp_goods_purchases",
       "arguments": "p_org uuid, p_projects uuid[], p_purchases uuid[]",
       "argumentNames": [

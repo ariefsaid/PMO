@@ -1,20 +1,22 @@
 -- 3280_claim_line_purchase.test.sql — a line of an expense claim names the purchase that it paid, and daily profit counts that spending once.
--- Migrations under test: 3280 (the link, its guards and dp_lines_paid_by_purchase) and 3290 (dp_cost_expenses leaves such lines out).
+-- Migrations under test: 3280 (the link and its guards), 3289 (dp_goods_cost), 3290 (dp_lines_paid_by_purchase, and dp_cost_expenses leaves such lines out)
+-- and 3296 (the opened day shows such a line without an amount).
 -- MUTATION NOTES (break the rule in the migration; the named assertion must go red; restore):
 --   mut:clp_read ............. 'a claimant whose prices are hidden names a purchase that they can read'
 --   mut:clp_project .......... 'a purchase of another project is refused in words'
 --   mut:clp_claim_project .... 'the project of the claim stays while a line names a purchase'
 --   mut:clp_replay ........... 'a retry that names another purchase is a conflict'
 --   mut:dp_line_linked ....... 'linked: the purchase gives the amount and the line adds nothing'
---   mut:dp_line_today ........ 'a cost of tomorrow is no cost yet, so the line counts'
---   mut:dp_line_currency ..... 'a purchase in another currency has no counted cost, so the line counts'
---   mut:dp_line_stock ........ 'goods in stock: with the first issue the line adds nothing'
---   mut:dp_line_litres ....... 'fuel under a price per litre: the litres carry the purchase'
---   mut:dp_line_rental ....... 'a rental: with the days of its bill the line adds nothing'
+--   mut:dp_line_goods ........ 'goods that came without a price have no known cost, so the line counts'
+--   mut:dp_line_currency ..... 'a subcontract bill in another currency has no counted cost, so the line counts'
+--   mut:dp_line_stock ........ 'goods in stock: the posted stock receipt carries the purchase'
+--   mut:dp_line_litres ....... 'fuel under a price per litre: the bill alone carries a purchase of fuel items'
 --   mut:dp_line_rental_place . 'a rental: a machine that no project carries gives no counted cost'
+--   mut:dp_line_bill_day ..... 'a subcontract bill of tomorrow is no cost yet, so the line counts'
+--   mut:dp_line_shown ........ 'the opened day shows the line as counted with its purchase, without an amount'
 begin;
 create extension if not exists pgtap;
-select plan(81);
+select plan(100);
 
 -- ── fixture ─────────────────────────────────────────────────────────────────────────────────────────
 create function pg_temp.u(k text) returns uuid language sql immutable as $$ select md5('clp3280-' || k)::uuid $$;
@@ -109,7 +111,6 @@ create function pg_temp.got(prj text, f date default '2026-09-01', t date defaul
       select * from dp_cost_materials(pg_temp.u('org'), array[pg_temp.u(prj)], f, coalesce(t, org_today(pg_temp.u('org'))))
       union all select * from dp_cost_machines(pg_temp.u('org'), array[pg_temp.u(prj)], f, coalesce(t, org_today(pg_temp.u('org'))))
       union all select * from dp_cost_fuel(pg_temp.u('org'), array[pg_temp.u(prj)], f, coalesce(t, org_today(pg_temp.u('org'))))
-      union all select g.* from dp_direct_goods(pg_temp.u('org'), array[pg_temp.u(prj)], f, coalesce(t, org_today(pg_temp.u('org')))) g where g.group_key = 'fuel'
       union all select * from dp_cost_subcontract(pg_temp.u('org'), array[pg_temp.u(prj)], f, coalesce(t, org_today(pg_temp.u('org'))))
       union all select * from dp_cost_expenses(pg_temp.u('org'), array[pg_temp.u(prj)], f, coalesce(t, org_today(pg_temp.u('org'))))) x
      group by 1) q where q.a <> 0 or q.w <> 0 $$;
@@ -229,6 +230,8 @@ select pg_temp.project('g1'), pg_temp.buy('g1b', 'g1'), pg_temp.pay('g1b', '2026
 select is(pg_temp.got('g1'), 'expenses 1000', 'a payment that is not made is no cost');
 select pg_temp.pay('g1b', '2026-10-06', 900);
 select is(pg_temp.got('g1'), 'materials 900', 'a purchase without a receipt costs with its payment');
+update payments set erp_cancelled_at = '2026-10-08' where procurement_id = pg_temp.u('g1b');
+select is(pg_temp.got('g1'), 'expenses 1000', 'a reversed payment gives the line its amount back');
 select pg_temp.project('g2'), pg_temp.buy('g2b', 'g2', '[{"k":"a","q":10,"r":100}]'), pg_temp.receive('g2r', 'g2b', '2026-10-05', st => 'Partial'), pg_temp.claim('g2c', 'g2', 'g2b');
 select is(pg_temp.got('g2'), 'expenses 1000', 'a partial receipt without lines has no known cost, so the line counts');
 select pg_temp.bill('g2i', 'g2b', '2026-10-06', 900);
@@ -251,11 +254,15 @@ select is(pg_temp.got('g7'), 'expenses 1000', 'a purchase that the ERP keeps has
 
 -- goods into stock
 select pg_temp.goods('s1'), pg_temp.stock('s1in', 'receive', null, '2026-10-05', '{"cement":1000}', 's1b', 's1wh'), pg_temp.claim('s1c', 's1', 's1b');
-select is(pg_temp.got('s1'), 'expenses 1000', 'goods in stock cost nothing yet, so the line counts');
+select is(pg_temp.got('s1'), null, 'goods in stock: the posted stock receipt carries the purchase');
 select pg_temp.stock('s1old', 'issue', 's1', '2026-10-04', '{"cement":-5}', wh => 's1wh'), pg_temp.stock('s1far', 'issue', 'p2', '2026-10-06', '{"cement":-5}', wh => 'far');
-select is(pg_temp.got('s1'), 'expenses 1000; materials 5', 'an issue before the goods came, or from another store to another project, is not this purchase');
+select is(pg_temp.got('s1'), 'materials 5', 'goods in stock: an issue costs the project, and no issue is searched for the purchase');
 select pg_temp.stock('s1out', 'issue', 's1', '2026-10-06', '{"cement":-300}', wh => 's1wh');
 select is(pg_temp.got('s1'), 'materials 305', 'goods in stock: with the first issue the line adds nothing');
+select pg_temp.project('s2'), pg_temp.buy('s2b', 's2'), pg_temp.stock('s2in', 'receive', null, pg_temp.tomorrow(), '{"cement":1000}', 's2b', 's1wh'), pg_temp.claim('s2c', 's2', 's2b');
+select is(pg_temp.got('s2'), 'expenses 1000', 'goods in stock: a stock receipt of tomorrow carries nothing yet, so the line counts');
+update stock_documents set occurred_on = '2026-10-05', status = 'Cancelled', posted_at = null, posted_by = null, cancelled_at = now(), cancelled_by = pg_temp.u('boss') where id = pg_temp.u('s2in');
+select is(pg_temp.got('s2'), 'expenses 1000', 'goods in stock: a cancelled stock receipt carries nothing, so the line counts');
 
 -- fuel
 select pg_temp.project('f1'), pg_temp.buy('f1b', 'f1', '[{"k":"f","q":100,"r":10,"s":"diesel"}]'), pg_temp.receive('f1r', 'f1b', '2026-10-05', '{"f":100}'), pg_temp.claim('f1c', 'f1', 'f1b'),
@@ -264,14 +271,25 @@ select pg_temp.project('f1'), pg_temp.buy('f1b', 'f1', '[{"k":"f","q":100,"r":10
 select pg_temp.fuel('stock');
 select is(pg_temp.got('f1'), 'fuel 1000', 'fuel under stock price: the receipt carries the purchase');
 select pg_temp.fuel('price');
-select is(pg_temp.got('f1'), 'expenses 1000', 'fuel under a price per litre: without litres the purchase has no cost, so the line counts');
+select is(pg_temp.got('f1'), null, 'fuel under a price per litre: the receipt carries the purchase, because the litres cost money');
 select pg_temp.use('crane', 'f1', '2026-10-07', 20);
 select is(pg_temp.got('f1'), 'fuel 200', 'fuel under a price per litre: the litres carry the purchase');
 select is(pg_temp.got('f2'), 'materials 500', 'a mixed purchase has the cost of its goods');
 select is(pg_temp.got('f3'), 'fuel 900', 'a fuel bill with its days carries the purchase');
 select pg_temp.void('f3i');
 select is(pg_temp.got('f3'), 'expenses 1000', 'a voided bill gives the line its amount back');
+select pg_temp.project('f4'), pg_temp.buy('f4b', 'f4', '[{"k":"f","q":100,"r":10,"s":"diesel"}]'), pg_temp.claim('f4c', 'f4', 'f4b');
+select is(pg_temp.got('f4'), 'expenses 1000', 'fuel under a price per litre: an order alone carries nothing, so the line counts');
+select pg_temp.bill('f4i', 'f4b', '2026-10-08', 900);
+select is(pg_temp.got('f4'), null, 'fuel under a price per litre: the bill alone carries a purchase of fuel items');
+select pg_temp.project('f5'), pg_temp.buy('f5b', 'f5', '[{"k":"f","q":100,"r":10,"s":"diesel"}]'), pg_temp.pay('f5b', '2026-10-08', 900), pg_temp.claim('f5c', 'f5', 'f5b'),
+       pg_temp.project('f6'), pg_temp.buy('f6b', 'f6', '[{"k":"a","q":5,"r":100},{"k":"f","q":50,"r":10,"s":"diesel"}]'), pg_temp.bill('f6i', 'f6b', '2026-10-08', 900), pg_temp.claim('f6c', 'f6', 'f6b');
+select pg_temp.project('f7'), pg_temp.buy('f7b', 'f7', '[{"k":"f","q":100,"r":10,"s":"diesel"}]'), pg_temp.receive('f7r', 'f7b', '2026-10-08', st => 'Partial'), pg_temp.claim('f7c', 'f7', 'f7b');
+select is(pg_temp.got('f7'), null, 'fuel under a price per litre: a receipt without a known amount carries it too, because the litres cost money');
+select is(pg_temp.got('f5'), null, 'fuel under a price per litre: the payment alone carries a purchase of fuel items');
+select is(pg_temp.got('f6'), 'expenses 1000', 'a mixed purchase with a bill alone has no day, so the line counts');
 select pg_temp.fuel('stock');
+select is(pg_temp.got('f4'), 'expenses 1000', 'fuel under stock price: a bill alone has no day, so the line counts');
 
 -- a rental
 select pg_temp.project('r1'), pg_temp.buy('r1b', 'r1', kind => 'rental'), pg_temp.bill('r1i', 'r1b', '2026-11-01', 900), pg_temp.pay('r1b', '2026-11-02', 900), pg_temp.claim('r1c', 'r1', 'r1b');
@@ -280,6 +298,12 @@ select pg_temp.cover('r1i', 'machines_day_hour', 'idle', '2026-10-12', '2026-10-
 select is(pg_temp.got('r1'), 'expenses 1000', 'a rental: a machine that no project carries gives no counted cost');
 select pg_temp.use('idle', 'r1', '2026-10-12');
 select is(pg_temp.got('r1') , 'machines_day_hour 450', 'a rental: with the days of its bill the line adds nothing');
+select pg_temp.project('r2'), pg_temp.project('r2usd', 'USD'), pg_temp.buy('r2b', 'r2', kind => 'rental'), pg_temp.bill('r2i', 'r2b', '2026-11-01', 900), pg_temp.cover('r2i', 'machines_day_hour', 'idle', '2026-10-14', '2026-10-14'), pg_temp.claim('r2c', 'r2', 'r2b');
+select pg_temp.use('idle', 'r2usd', '2026-10-14');
+select is(pg_temp.got('r2'), 'expenses 1000', 'a rental: a project in another currency gives no counted cost');
+insert into equipment_home_projects (org_id, asset_id, project_id, starts_on) values (pg_temp.u('org'), pg_temp.u('crane'), pg_temp.u('r3'), '2026-10-20');
+select pg_temp.project('r3'), pg_temp.buy('r3b', 'r3', kind => 'rental'), pg_temp.bill('r3i', 'r3b', '2026-11-01', 900), pg_temp.cover('r3i', 'machines_monthly', 'crane', '2026-10-21', '2026-10-21'), pg_temp.claim('r3c', 'r3', 'r3b');
+select is(pg_temp.got('r3'), 'machines_monthly 900', 'a rental: the home project of the machine carries the bill, so the line adds nothing');
 
 -- a subcontract
 insert into boq_items (id, org_id, project_id, item_code, description, unit, quantity, rate) values
@@ -287,17 +311,39 @@ insert into boq_items (id, org_id, project_id, item_code, description, unit, qua
 select pg_temp.project('c1'), pg_temp.buy('c1b', 'c1', kind => 'sub'), pg_temp.claim('c1c', 'c1', 'c1b');
 select is(pg_temp.got('c1'), 'expenses 1000', 'a subcontract without work and without a bill has no cost, so the line counts');
 select pg_temp.wo('c1w', 'c1'), pg_temp.report('c1r', 'c1w', '2026-10-09', 'pipe', 40);
-select is(pg_temp.got('c1'), 'subcontractors 1000', 'a subcontract: the validated work of the vendor carries the purchase');
+select is(pg_temp.got('c1'), 'expenses 1000; subcontractors 1000', 'a subcontract without a certificate: its first bill or payment carries the purchase, and work alone does not');
 select pg_temp.cert('c1q', 'c1b', 'c1w', '2026-10-01', '["2026-10-09"]'), pg_temp.bill('c1qi', 'c1b', '2026-11-01', 950, cert => 'c1q');
 select is(pg_temp.got('c1'), 'subcontractors 950', 'a certificate: its bill carries the purchase');
+select pg_temp.void('c1qi');
+select is(pg_temp.got('c1'), 'expenses 1000; subcontractors 1000', 'a certificate: a voided bill carries nothing, so the line counts');
 select pg_temp.project('c2'), pg_temp.buy('c2b', 'c2', kind => 'sub'), pg_temp.bill('c2i', 'c2b', '2026-10-20', 900), pg_temp.claim('c2c', 'c2', 'c2b');
-select is(pg_temp.got('c2'), 'expenses 1000', 'a subcontract bill without work and without a payment has no day, so the line counts');
+select is(pg_temp.got('c2'), null, 'a subcontract without a certificate: its bill carries the purchase');
+update procurements set status = 'Cancelled' where id = pg_temp.u('c2b');
+select is(pg_temp.got('c2'), 'expenses 1000', 'a cancelled subcontract with an unpaid bill has no cost, so the line counts');
+update procurements set status = 'Ordered' where id = pg_temp.u('c2b');
 select pg_temp.pay('c2b', '2026-10-25', 900);
 select is(pg_temp.got('c2'), 'subcontractors 900', 'its payment gives the day');
+update procurements set status = 'Cancelled' where id = pg_temp.u('c2b');
+select is(pg_temp.got('c2'), 'subcontractors 900', 'a cancelled subcontract that was paid keeps its cost, so the spending counts once');
+select pg_temp.project('c3'), pg_temp.buy('c3b', 'c3', kind => 'sub'), pg_temp.pay('c3b', '2026-10-25', 900), pg_temp.claim('c3c', 'c3', 'c3b'),
+       pg_temp.project('c4'), pg_temp.buy('c4b', 'c4', kind => 'sub'), pg_temp.bill('c4i', 'c4b', pg_temp.tomorrow(), 900), pg_temp.claim('c4c', 'c4', 'c4b'),
+       pg_temp.project('c5'), pg_temp.buy('c5b', 'c5', kind => 'sub', cur => 'USD'), pg_temp.bill('c5i', 'c5b', '2026-10-20', 900), pg_temp.claim('c5c', 'c5', 'c5b');
+select is(pg_temp.got('c3'), null, 'a subcontract without a certificate: a payment without a bill carries the purchase');
+select is(pg_temp.got('c4'), 'expenses 1000', 'a subcontract bill of tomorrow is no cost yet, so the line counts');
+select is(pg_temp.got('c5'), 'expenses 1000', 'a subcontract bill in another currency has no counted cost, so the line counts');
 
 -- a purchase that moved to another project after the link
 select pg_temp.goods('m1'), pg_temp.project('m2'), pg_temp.claim('m1c', 'm2', 'm1b');
 select is(coalesce(pg_temp.got('m2'), '-') || ' | ' || pg_temp.got('m1'), '- | materials 1000', 'a purchase that moved to another project keeps the spending single');
+
+-- ── the one rule of goods, and the opened day ───────────────────────────────────────────────────────
+select is((select string_agg(q.d || ' ' || q.k || ' ' || trim_scale(q.a), '; ' order by q.k) from (
+             select to_char((g.entry).work_date, 'MM-DD') as d, (g.entry).group_key as k, sum((g.entry).amount) as a
+               from dp_goods_cost(pg_temp.u('org'), array[pg_temp.u('f2')], array[pg_temp.u('f2b')], '2026-10-01', '2026-10-31') g where g.procurement_id = pg_temp.u('f2b') group by 1, 2) q),
+  '10-05 fuel 500; 10-05 materials 500', 'the goods rule gives the purchase, the day, the group and the amount');
+select is((select string_agg(r ->> 'label' || ' ' || coalesce(r ->> 'amount', '-') || ' ' || (r ->> 'countedWithPurchase'), '; ' order by o)
+             from jsonb_array_elements(dp_day_records(pg_temp.u('org'), pg_temp.u('p5'), '2026-10-12', true, (select to_jsonb(f) -> 'by_group' from dp_day_figures(pg_temp.u('org'), array[pg_temp.u('p5')], '2026-10-12', '2026-10-12') f))) with ordinality x(r, o)),
+  'Other · made up 7.00 false; Other · made up - true; Other · made up - true', 'the opened day shows the line as counted with its purchase, without an amount');
 
 -- ── no other figure changes ─────────────────────────────────────────────────────────────────────────
 -- The pair of purchase and claim counts twice in these figures with and without the link. This test pins that the link changes nothing.
