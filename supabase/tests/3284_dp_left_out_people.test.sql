@@ -1,9 +1,11 @@
--- 3284_dp_left_out_people.test.sql — the people that the daily cost leaves out. Migration under test: 3284.
+-- 3284_dp_left_out_people.test.sql — the people that the daily cost leaves out. Migrations under test: 3284 and 3312.
+-- 3312 changed the rule behind LFT-013 and the own rate of LFT-014: one approved record without an amount is enough, and an own rate on some days of
+-- the period does not pay for the other days. So L-23 and L-27 are on the list.
 -- October 2026 has 22 working days. Every name is made up.
 -- MUTATION NOTES (break the rule; the named assertion must go red; restore):
 --   mut:dpl_monthly .... 'LFT-006 ...'      mut:dpl_working .... 'LFT-007 ...'
---   mut:dpl_unpriced ... 'LFT-012 ...'     mut:dpl_firm ....... 'LFT-012 ...', 'LFT-014 ...'
---   mut:dpl_open ....... 'LFT-004 ...'      mut:dpl_unrated .... 'LFT-002 no rate, with a home project on every day ...'
+--   mut:dpl_unpriced_monthly ... 'LFT-014 a rate by the month ...'
+--   mut:dpl_open ....... 'LFT-004 ...'      mut:dpl_every_day .. 'LFT-002 no rate, with a home project on every day ...' (without the second part)
 begin;
 create extension if not exists pgtap;
 select plan(23);
@@ -84,11 +86,11 @@ set local session_replication_role = origin;
 insert into lft select * from public.dp_left_out_people(pg_temp.id('a'), '2026-10-01', '2026-10-31') l where l.code like 'L-2%';
 select is(pg_temp.of('L-21'), 'no_rate 1', 'LFT-012 approved attendance of a person with a role rate by the hour and without a class has no rate');
 select is(pg_temp.of('L-22'), 'no_rate_no_home 1', 'LFT-012 an approved timesheet of a person with a class rate only has no rate');
-select is(pg_temp.of('L-23'), null, 'LFT-013 a person with an amount on one of the approved hours is not listed');
+select is(pg_temp.of('L-23'), 'no_rate_no_home 2', 'LFT-013 an amount on one of the approved records does not hide the record without an amount');
 select is(pg_temp.of('L-24'), 'uncharged_days 1', 'LFT-014 a rate by the month pays for every kind of record, so the reason is the days that nobody carries');
 select is(pg_temp.of('L-25'), null, 'LFT-014 a person with a role rate and a home project, and without approved hours, is not listed');
 select is(pg_temp.of('L-26'), 'no_record_no_home 0', 'LFT-014 without a home project the reason stays as it is');
-select is(pg_temp.of('L-27'), null, 'LFT-014 an own rate on some days of the period keeps a person off the list');
+select is(pg_temp.of('L-27'), 'no_rate_no_home 1', 'LFT-014 an own rate that starts after the approved hours does not keep a person off the list');
 select is((select string_agg(code, ',' order by code) from public.dp_left_out_people(pg_temp.id('a'), '2026-10-01', '2026-10-31') l where l.code < 'L-20'), (select string_agg(code, ',' order by code) from lft where code < 'L-20'), 'LFT-015 the lines of the other people stay');
 select * from finish();
 rollback;
