@@ -42,9 +42,10 @@
 --   mut:dp_bill_one_group ... 'INV-3 the bill of a certificate is the cost of its work, also with days of a machine'
 --   mut:dp_goods_cover_method 'INV-3 under stock price a subcontract bill with days of fuel counts on its payment day'
 --   mut:dp_owned_before_rent  'REQ-13 a machine that is rented later keeps its monthly cost for the days before the rent'
+--   mut:dpr_heads_wait, mut:dpd_heads_wait 'REQ-33 REQ-34 a day whose head count waits is not complete, and its cost lowers the expected profit'
 begin;
 create extension if not exists pgtap;
-select plan(43);
+select plan(45);
 
 create function pg_temp.u(k text) returns uuid language sql immutable as $$ select md5('dp3304-' || k)::uuid $$;
 set local session_replication_role = replica;
@@ -354,6 +355,19 @@ select pg_temp.buy('n6b', 'n6', 10, 20), pg_temp.received('n6b', '2026-04-08', 1
        pg_temp.buy('n12b', 'n12'), pg_temp.bill('n12i', 'n12b', '2026-04-10', 500, 55), pg_temp.pay('n12b', '2026-04-20', 555);
 select is(pg_temp.groups('n6') || ' | ' || coalesce(pg_temp.groups('n7'), 'nothing') || ' | ' || pg_temp.groups('n8') || ' | ' || pg_temp.groups('n9') || ' | ' || pg_temp.groups('n10') || ' | ' || pg_temp.groups('n12'),
   'materials 170 | nothing | subcontractors 900 | machines_day_hour 240 | materials 60 | materials 500', 'REQ-26 a credit note lowers the bill that it corrects, a bill of zero ends the estimate, and a return gives its stock cost back');
+-- Head counts. Three of an own crew at 80 a day = 240, on a day that earned 500. While the count waits the day is not complete: 500 so far, 240 waits,
+-- so 260 is expected. After the approval the day is complete with a profit of 260. A count of a vendor crew costs nothing, so nothing waits for it.
+select pg_temp.project('H'), pg_temp.project('V'), pg_temp.report('H', '2026-04-08', 500), pg_temp.report('V', '2026-04-08', 500);
+insert into crews (id, org_id, code, name, kind) values (pg_temp.u('ocrew'), pg_temp.u('org'), 'DPM-O', 'Own crew', 'own');
+insert into labour_cost_rates (org_id, subject_kind, class_id, basis, amount, effective_from) values (pg_temp.u('org'), 'class', pg_temp.u('class'), 'daily', 80, '2026-01-01');
+insert into headcount_days (id, org_id, work_order_id, crew_id, class_id, work_date, head_count) values
+  (pg_temp.u('heads'), pg_temp.u('org'), pg_temp.u('Hwo'), pg_temp.u('ocrew'), pg_temp.u('class'), '2026-04-08', 3), (pg_temp.u('vheads'), pg_temp.u('org'), pg_temp.u('Vwo'), pg_temp.u('vcrew'), pg_temp.u('class'), '2026-04-08', 4);
+create function pg_temp.state(prj text) returns text language sql as $$
+  select f.state || ' ' || coalesce(f.profit, 0) || ' waits ' || f.pending || ' expected ' || coalesce(f.expected_profit::text, '-') from dp_day_figures(pg_temp.u('org'), array[pg_temp.u(prj)], '2026-04-08', '2026-04-08') f $$;
+select is(pg_temp.state('H') || ' | ' || pg_temp.state('V'), 'not_complete 500.00 waits 240.00 expected 260.00 | complete 500.00 waits 0 expected -', 'REQ-33 REQ-34 a day whose head count waits is not complete, and its cost lowers the expected profit');
+update headcount_days set approved_at = now(), approved_by = pg_temp.u('mate') where id = pg_temp.u('heads');
+select is(pg_temp.state('H'), 'complete 260.00 waits 0 expected -', 'REQ-33 after the approval the day is complete and the head count costs its rate');
+
 update expense_claims set status = 'Rejected' where id = pg_temp.u('claim-b');
 update daily_site_reports set archived_at = now() where id = pg_temp.u('C2026-05-18');
 update equipment_usage_entries set status = 'Rejected', approved_at = null where asset_id = pg_temp.u('Pump');
