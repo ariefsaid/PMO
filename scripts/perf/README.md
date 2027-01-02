@@ -76,18 +76,7 @@ Observer and drawer-action regression proof: `node --test scripts/perf/first-con
 ## Read ceilings
 
 `docs/perf/read-budget.json` records the measured first-screen and whole-screen data reads for
-all 563 openable role-route pairs (the five Daily sales pairs, measured on 31 December 2026, come on top). Targets are 8 first / 15 total.
-All pairs were measured again on 29 December 2026 (#3733). The guard compares with `scripts/perf/read-budget-baseline.json`,
-and `docs/perf/read-budget.json` holds the same limits. A row there with a `reason` is above its 13 December limit, and the reason
-says why. Nine pairs read more and kept their old limit, so the guard still names them:
-
-| Pairs | Why the limit did not rise |
-|---|---|
-| Purchase record and its tabs, for an Engineer (5) | The record is refused, and the page asked for it three times. The shared query rule now keeps a final refusal for one list stale time, so one read is sent. A measured run should lower these five |
-| Purchase record, for Finance (1) | Two runs gave 16 and 18 reads in total |
-| Project documents, for Admin, Executive and Finance (3) | The health pill (#2133) held the first content back, because the first content waits for every element named loading and the pill waits for the first content. One second of quiet ended the wait, so reads that start after the first content were counted as first reads. The pill placeholder has another name now. A measured run should lower these three |
-
-The ratchet reports a ceiling increase for the raised rows until this baseline is on the base branch. CI only reports it.
+all 563 openable role-route pairs from the 29 November sweep. Targets are 8 first / 15 total.
 The first phase ends when route content first appears; another card may still be loading or show a settled error. A browser
 mutation observer snapshots started reads at that instant, before background reads settle.
 The total phase waits for 800 ms of data quiet and scrolls every rendered scroll container to the bottom, skipping elements under two pixels high.
@@ -144,7 +133,7 @@ Push the branch as `box/<name>`. Then run one command from your worktree:
 TEST_BOX_ALONE=1 scripts/test-box.sh box/<name> run scripts/perf/limited-server.sh check free 100
 ```
 
-The command resets the database of that slot, loads the two large seed files, the daily sales seed and the daily profit seed, sets the limits, sends the load of 100 people, prints the report and removes the limits. Use `free-low` for the free size on a bad day. Use `pro` for the paid size. Use `default` for the free size with Supabase's own settings.
+The command resets the database of that slot, loads the two large seed files, sets the limits, sends the load of 100 people, prints the report and removes the limits. Use `free-low` for the free size on a bad day. Use `pro` for the paid size. Use `default` for the free size with Supabase's own settings.
 
 | Size | Memory | Settings |
 |---|---|---|
@@ -180,10 +169,3 @@ What it does not model:
 - The people are a field organisation: most of them open one home screen. The table in `docs/runbooks/server-size.md` used four office roles on all pages, so its numbers are not comparable with this report.
 
 To open real pages on the limited server, run `limited-server.sh free`, do the work, then run `limited-server.sh off`.
-
-## Project Overview request log (#3206)
-
-`project-overview-reads.mjs` opens one project's Overview as the seeded project manager and records every data request.
-It prints a table of the requests that repeat, with the count and the code that asks. Use a production build with source
-maps, because the dev server mounts every effect twice. The commands and options are at the top of the script.
-Local stack only. Keep the printed project identifiers to the seeded data.
