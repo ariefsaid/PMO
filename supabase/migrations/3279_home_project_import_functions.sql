@@ -18,8 +18,9 @@ create function public.dp_home_import_cases(p_org uuid, p_kind text, p_rows json
   language plpgsql stable security definer set search_path = public, pg_temp as $$
 declare
   r record; v_code text; v_project_code text; v_start_text text; v_subject uuid; v_kind text; v_project uuid; v_project_name text; v_start date;
-  v_latest jsonb; v_case text; v_reason text; v_earlier text; v_ends date; v_first date;
+  v_latest jsonb; v_check record; v_case text; v_reason text; v_earlier text; v_ends date; v_first date;
   v_seen jsonb := '{}';                -- code -> the latest home project, with the rows above already counted
+  v_added jsonb := '{}';               -- code -> rows admitted earlier in this call, passed to dp_home_start_check
 begin
   if jsonb_typeof(p_rows) is distinct from 'array' or jsonb_array_length(p_rows) > 500 then
     raise exception 'an import call holds an array of at most 500 rows' using errcode = '22023';
@@ -52,21 +53,26 @@ begin
         when v_project_code is null then 'project_missing'
         when v_start_text is null then 'start_missing'
         when v_project is null then 'unknown_project'
-        -- a row that is already saved, also an earlier one, needs no other test
-        when (v_latest ->> 'start')::date = v_start and (v_latest ->> 'project')::uuid = v_project then null
-        when exists (select 1 from public.dp_home_rows(p_org, p_kind, v_subject) h where h.starts_on = v_start and h.project_id = v_project) then null
-        when not public.dp_project_takes_homes(p_org, v_project) then 'project_closed'
-        when v_start is null then 'bad_start'
-        when v_start <= (v_latest ->> 'start')::date then 'not_after_current'  -- mut:dp_import_after
-        else 'write' end;
+        else null end;
+      if v_reason is null then
+        select c.* into v_check from public.dp_home_start_check(p_org, p_kind, v_subject, v_project, v_start, coalesce(v_added -> v_code, '[]'::jsonb)) c;
+        v_reason := case
+          -- a row that is already saved, also an earlier one, needs no other test
+          when v_check.verdict = 'unchanged' then null
+          when not public.dp_project_takes_homes(p_org, v_project) then 'project_closed'
+          when v_start is null then 'bad_start'
+          when v_check.verdict = 'refused' then 'not_after_current'  -- mut:dp_import_after
+          else 'write' end;
+      end if;
       if v_reason = 'write' then
         v_reason := null;
         v_case := case when v_latest is null then 'new' else 'changed' end;
         v_earlier := v_latest ->> 'name';
         v_ends := case when v_earlier is not null then v_start - 1 end;
         v_seen := v_seen || jsonb_build_object(v_code, jsonb_build_object('project', v_project, 'name', v_project_name, 'start', v_start));
+        v_added := v_added || jsonb_build_object(v_code, coalesce(v_added -> v_code, '[]'::jsonb) || jsonb_build_array(jsonb_build_object('project_id', v_project, 'starts_on', v_start)));
       elsif v_reason = 'not_after_current' then
-        v_first := (v_latest ->> 'start')::date + 1;
+        v_first := v_check.first_allowed;
       end if;
     end if;
     if v_reason is not null then v_case := 'refused'; end if;

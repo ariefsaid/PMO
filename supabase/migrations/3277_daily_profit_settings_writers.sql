@@ -1,6 +1,8 @@
 -- 3277_daily_profit_settings_writers.sql — the settings of daily profit: fuel method, fuel items, ledger accounts shown apart, fuel
 -- prices and cost groups (REQ-24, REQ-38, REQ-44). The four writes and get_daily_profit_setup get their real bodies.
--- save_fuel_price takes the id of 3275. A list that comes with the list the card showed (fuel_item_ids_before, erp_only_accounts_before) changes
+-- An active fuel price is never overwritten: saving the same price and currency on the same start changes nothing; any other save on a
+-- start held by an active price is refused (DP_FUEL_PRICE_EXISTS 23505, detail {"date": "YYYY-MM-DD"}) so the earlier price is archived first.
+-- A list that comes with the list the card showed (fuel_item_ids_before, erp_only_accounts_before) changes
 -- only what that person changed, so the change of another person stays. A name or a mark that a cost group save leaves out keeps its value.
 -- Ledger accounts go to an Admin only. Fuel prices go to a reader who is shown prices. The audit log holds no price.
 -- Test: supabase/tests/3275_setup_writers.test.sql. Rollback: rollback/3277_daily_profit_settings_writers_down.sql.
@@ -12,7 +14,7 @@
 
 create or replace function public.save_fuel_price(p jsonb) returns jsonb
   language plpgsql security definer set search_path = public, pg_temp as $$
-declare v_org uuid; v_starts date; v_price numeric; v_currency text; v_id uuid;
+declare v_org uuid; v_starts date; v_price numeric; v_currency text; v_existing public.fuel_prices; v_id uuid;
 begin
   perform public.assert_not_light();
   perform public.assert_is_active_member();
@@ -23,10 +25,18 @@ begin
   v_starts := public.dp_require_date(p ->> 'starts_on');
   v_price := public.dp_require_amount(p ->> 'price_per_litre', 4, 1e10);      -- the column holds ten digits before the point
   v_currency := public.dp_require_currency(p ->> 'currency');
-  insert into public.fuel_prices as f (org_id, starts_on, price_per_litre, currency) values (v_org, v_starts, v_price, v_currency)
-    on conflict (org_id, starts_on) where archived_at is null do update set price_per_litre = excluded.price_per_litre, currency = excluded.currency
-      where not (p ? 'id') or f.id = (p ->> 'id')::uuid returning f.id into v_id;  -- mut:dp_stale_fuel
-  if v_id is null then raise exception 'DP_STALE: this changed since the form was opened' using errcode = '40001'; end if;
+  perform pg_advisory_xact_lock(hashtextextended('dp_fuel_price:' || v_org, 0));
+  select f.* into v_existing from public.fuel_prices f
+   where f.org_id = v_org and f.starts_on = v_starts and f.archived_at is null;
+  if found then
+    if v_existing.price_per_litre = v_price and v_existing.currency = v_currency then
+      return jsonb_build_object('id', v_existing.id);
+    end if;
+    raise exception 'DP_FUEL_PRICE_EXISTS: a fuel price already starts on %; archive it first, then add the new one', to_char(v_starts, 'YYYY-MM-DD')
+      using errcode = '23505', detail = jsonb_build_object('date', to_char(v_starts, 'YYYY-MM-DD'))::text;  -- mut:dp_fuel_no_overwrite
+  end if;
+  insert into public.fuel_prices (org_id, starts_on, price_per_litre, currency) values (v_org, v_starts, v_price, v_currency)
+    returning id into v_id;
   perform public.log_audit('fuel_price.save', v_org, auth.uid(), v_id, jsonb_build_object('starts_on', v_starts));
   return jsonb_build_object('id', v_id);
 end $$;

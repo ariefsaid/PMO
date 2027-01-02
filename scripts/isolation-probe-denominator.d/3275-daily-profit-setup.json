@@ -5,6 +5,7 @@
     "dp_home_answer(uuid,text,uuid)",
     "dp_home_import_cases(uuid,text,jsonb,boolean,boolean)",
     "dp_home_rows(uuid,text,uuid)",
+    "dp_home_start_check(uuid,text,uuid,uuid,date,jsonb)",
     "dp_project_takes_homes(uuid,uuid)"
   ]
 }

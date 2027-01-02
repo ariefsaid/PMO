@@ -55,9 +55,9 @@ export async function saveDailyCostGroup(p: { key: CostGroupKey; name?: string |
   if (error) throw toAppError(error);
 }
 
-/** A new row: the server refuses a day that has a price already (`id` null). */
+/** A new row: an earlier active price on the same start date is never overwritten. */
 export async function saveFuelPrice(p: { startsOn: string; pricePerLitre: number; currency: string }): Promise<void> {
-  const { error } = await supabase.rpc('save_fuel_price', { p: { starts_on: p.startsOn, price_per_litre: p.pricePerLitre, currency: p.currency, id: null } });
+  const { error } = await supabase.rpc('save_fuel_price', { p: { starts_on: p.startsOn, price_per_litre: p.pricePerLitre, currency: p.currency } });
   if (error) throw toAppError(error);
 }
 

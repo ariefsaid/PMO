@@ -99,14 +99,24 @@ describe('fuel price (REQ-24)', () => {
     expect(dialog.getByText('Enter a price above 0 with at most 4 decimals.')).toBeTruthy();
     expect(s.saveFuelPrice).not.toHaveBeenCalled();
   });
-  it('never overwrites an earlier price: a start date that has a price is refused', async () => {
+  it('never overwrites an earlier price: a start date that has a price is refused and tells you to archive first', async () => {
     render(<FuelPriceCard />);
+    expect(screen.queryByRole('button', { name: /edit/i })).toBeNull();
     const dialog = await form();
     fireEvent.change(dialog.getByLabelText(/Applies from/), { target: { value: '2026-10-01' } });
     await userEvent.type(dialog.getByLabelText(/Price per litre/), '21000');
     await userEvent.click(dialog.getByRole('button', { name: 'Save price' }));
-    expect(dialog.getByText(/A price already applies from 1 Oct 2026/)).toBeTruthy();
+    expect(dialog.getByText(/A price already applies from 1 Oct 2026.*archive that price first/i)).toBeTruthy();
     expect(s.saveFuelPrice).not.toHaveBeenCalled();
+  });
+  it('shows the archive-first refusal when the server reports an active price on that date', async () => {
+    s.saveFuelPrice.mockRejectedValue(Object.assign(new Error('DP_FUEL_PRICE_EXISTS: a fuel price already starts on 2026-11-01'), { code: '23505', details: '{"date":"2026-11-01"}' }));
+    render(<FuelPriceCard />);
+    const dialog = await form();
+    fireEvent.change(dialog.getByLabelText(/Applies from/), { target: { value: '2026-11-01' } });
+    await userEvent.type(dialog.getByLabelText(/Price per litre/), '21000');
+    await userEvent.click(dialog.getByRole('button', { name: 'Save price' }));
+    expect(await dialog.findByText(/Archive the earlier price first, then add the new one\./)).toBeTruthy();
   });
   it('keeps the form and its values when the server refuses', async () => {
     s.saveFuelPrice.mockRejectedValue(Object.assign(new Error('DP_BAD_DATE: enter a date between 2000 and 2100'), { code: '22023' }));
@@ -118,18 +128,18 @@ describe('fuel price (REQ-24)', () => {
     expect(await dialog.findByText(refusalsEn.DP_BAD_DATE)).toBeTruthy();
     expect(dialog.getByLabelText(/Price per litre/)).toHaveValue('21,000');
   });
-  it('asks before it removes a price', async () => {
+  it('asks before it archives a price', async () => {
     render(<FuelPriceCard />);
-    await userEvent.click(screen.getByRole('button', { name: 'Remove the price from 1 Jul 2026' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Archive the price from 1 Jul 2026' }));
     expect(s.archiveFuelPrice).not.toHaveBeenCalled();
-    await userEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Remove' }));
+    await userEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Archive' }));
     await waitFor(() => expect(s.archiveFuelPrice.mock.calls).toEqual([['p1']]));
   });
-  it('focus goes to the new price button when the removed price is gone', async () => {
+  it('focus goes to the new price button when the archived price is gone', async () => {
     s.archiveFuelPrice.mockImplementation(async () => serve({}, PRICES.slice(1)));
     render(<FuelPriceCard />);
-    await userEvent.click(price('p2').getByRole('button', { name: /Remove the price/ }));
-    await userEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Remove' }));
+    await userEvent.click(price('p2').getByRole('button', { name: /Archive the price/ }));
+    await userEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Archive' }));
     await waitFor(() => expect(screen.getByRole('button', { name: 'New price' })).toHaveFocus());
   });
   it('says that fuel has no cost while the price method has no price', () => {

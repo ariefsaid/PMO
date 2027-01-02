@@ -169,6 +169,27 @@ describe.each(sections)('home project of a $record', ({ record, draw }) => {
     expect(await within(dialog).findByText(/This project is closed or no longer exists/)).toBeInTheDocument();
   });
 
+  it('a server start-date refusal names the first allowed date and offers it as one tap', async () => {
+    h.save.mockRejectedValueOnce(new AppError('DP_HOME_NOT_AFTER: the start date must be 2026-11-06 or later', '23514', '{"date":"2026-11-06"}'));
+    draw();
+    const dialog = await openMove('1 Nov 2026');
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Save move' }));
+    expect(await within(dialog).findByText('Start must be 6 Nov or later.')).toBeInTheDocument();
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Use 6 Nov' }));
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Save move' }));
+    expect(h.save).toHaveBeenLastCalledWith({ projectId: 'p2', startsOn: '2026-11-06' });
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+  });
+
+  it('the same project with the same start as a saved row is allowed and sent without blocking', async () => {
+    answer([row({}), row({ id: 'h0', projectId: 'p2', projectName: 'East Plant', startsOn: '2026-01-01' })]);
+    draw();
+    const dialog = await openMove('1 Jan 2026');
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Save move' }));
+    expect(h.save).toHaveBeenCalledWith({ projectId: 'p2', startsOn: '2026-01-01' });
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+  });
+
   it('without a home project it says what that means and offers one action', async () => {
     answer([]);
     draw();

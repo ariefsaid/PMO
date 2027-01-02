@@ -27,6 +27,18 @@ type Subject = { id: string; name: string; code: string };
 /** The sentences that name the person or the machine. `planned` says where the days before a planned move stay. */
 export interface HomeProjectTexts { empty: string; help: string; planned: (project: string) => string }
 
+const ISO_DAY = /^\d{4}-\d{2}-\d{2}$/;
+/** The first allowed ISO date carried by `DP_HOME_NOT_AFTER`'s `details` JSON, if present. */
+function refusalFirstDate(err: unknown): string | null {
+  if (parseRefusal(err)?.code !== 'DP_HOME_NOT_AFTER') return null;
+  const raw = (err as { details?: unknown } | null)?.details;
+  if (typeof raw !== 'string') return null;
+  try {
+    const d = (JSON.parse(raw) as { date?: unknown } | null)?.date;
+    return typeof d === 'string' && ISO_DAY.test(d) ? d : null;
+  } catch { return null; }
+}
+
 /** The refusal in words. `notFound` says what is missing: the project of a save, or the move of a cancel. */
 function useHomeProjectRefusal(notFound: string): (err: unknown) => SubmitError {
   const words = useRefusalText();
@@ -137,24 +149,29 @@ export function HomeProjectSection({ kind, subject, texts, mayMove, bar = false 
           </div>)}
       {bar && mayMove && !q.isPending && !q.isError && <MobileDecisionBar label={t('dailyProfit:home.title', 'Home project')}
         actions={[{ key: 'move', label: moveLabel, variant: 'primary', onSelect: () => setMoving(true) }]} />}
-      {moving && <MoveDialog kind={kind} subject={subject} latest={rows[0]} today={today} onClose={() => { setMoving(false); setDone((n) => n + 1); }} />}
+      {moving && <MoveDialog kind={kind} subject={subject} rows={rows} today={today} onClose={() => { setMoving(false); setDone((n) => n + 1); }} />}
     </RecordSection>
   );
 }
 
-/** `latest`: the home project with the latest start, also one that is planned. A new start comes after it. */
-function MoveDialog({ kind, subject, latest, today, onClose }: { kind: HomeProjectKind; subject: Subject; latest: HomeProjectRow | undefined; today: string; onClose: () => void }) {
+/** `rows`: saved home projects, newest start first. A new start comes after the latest, unless the project and start match a saved row. */
+function MoveDialog({ kind, subject, rows, today, onClose }: { kind: HomeProjectKind; subject: Subject; rows: HomeProjectRow[]; today: string; onClose: () => void }) {
   const { t } = useTranslation();
   const { toast } = useToast();
   const { save } = useHomeProjectMutations(kind, subject.id);
   const refusal = useHomeProjectRefusal(t('dailyProfit:home.closedProject', 'This project is closed or no longer exists. Choose another project.'));
   const [project, setProject] = useState<ProjectChoice | null>(null);
   const [startsOn, setStartsOn] = useState('');
+  const [serverFirst, setServerFirst] = useState<string | null>(null);
   const [submitError, setSubmitError] = useState<SubmitError | null>(null);
 
-  const first = latest ? addDays(latest.startsOn, 1) : undefined;
-  const tooEarly = Boolean(first && startsOn && startsOn < first);
+  const latest = rows[0];
+  const latestFirst = latest ? addDays(latest.startsOn, 1) : undefined;
+  const first = serverFirst && (!latestFirst || serverFirst > latestFirst) ? serverFirst : latestFirst;
+  const sameAsSaved = Boolean(project && startsOn && rows.some((r) => r.startsOn === startsOn && r.projectId === project.id));
+  const tooEarly = Boolean(!sameAsSaved && first && startsOn && startsOn < first);
   const day = formatDay(startsOn);
+  const pickDate = (d: string) => { setStartsOn(d); setServerFirst(null); setSubmitError(null); };
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
     setSubmitError(null);
@@ -164,7 +181,11 @@ function MoveDialog({ kind, subject, latest, today, onClose }: { kind: HomeProje
       await save.mutateAsync({ projectId: project.id, startsOn });
       toast(t('dailyProfit:home.moved', 'Home project saved'), undefined, 'success');
       onClose();
-    } catch (err) { setSubmitError(refusal(err)); }
+    } catch (err) {
+      const next = refusalFirstDate(err);
+      if (next) setServerFirst(next);
+      setSubmitError(refusal(err));
+    }
   };
 
   return (
@@ -176,12 +197,15 @@ function MoveDialog({ kind, subject, latest, today, onClose }: { kind: HomeProje
       <FormGrid>
         <ProjectSearchField required label={t('dailyProfit:home.formProject', 'New home project')} value={project?.id ?? ''} selected={project}
           onChange={(_id, choice) => setProject(choice)} noneLabel={t('dailyProfit:home.projectPlaceholder', 'Choose a project')} />
-        <DateField required label={t('dailyProfit:home.formStart', 'Starts on')} value={startsOn} onChange={setStartsOn} min={first}
-          error={tooEarly && latest && first ? (
-            <span>{latest.startsOn > today
-              ? t('dailyProfit:home.earliestPlanned', 'A move to {{project}} is planned from {{date}}. Earliest {{first}}. For an earlier date, cancel that move first.', { project: latest.projectName, date: formatDay(latest.startsOn), first: formatDay(first) })
-              : t('dailyProfit:home.earliest', 'The current home project started {{date}}. Earliest {{first}}.', { date: formatDay(latest.startsOn), first: formatDay(first) })}
-              <Button type="button" size="sm" variant="outline" className="mt-2 flex text-foreground max-sm:min-h-11" onClick={() => setStartsOn(first)}>{t('dailyProfit:home.useDate', 'Use {{date}}', { date: formatDay(first) })}</Button></span>
+        <DateField required label={t('dailyProfit:home.formStart', 'Starts on')} value={startsOn}
+          onChange={(v) => { setStartsOn(v); if (serverFirst && v >= serverFirst) setServerFirst(null); }} min={first}
+          error={tooEarly && first ? (
+            <span>{latest && latestFirst === first
+              ? (latest.startsOn > today
+                ? t('dailyProfit:home.earliestPlanned', 'A move to {{project}} is planned from {{date}}. Earliest {{first}}. For an earlier date, cancel that move first.', { project: latest.projectName, date: formatDay(latest.startsOn), first: formatDay(first) })
+                : t('dailyProfit:home.earliest', 'The current home project started {{date}}. Earliest {{first}}.', { date: formatDay(latest.startsOn), first: formatDay(first) }))
+              : null}
+              <Button type="button" size="sm" variant="outline" className="mt-2 flex text-foreground max-sm:min-h-11" onClick={() => pickDate(first)}>{t('dailyProfit:home.useDate', 'Use {{date}}', { date: formatDay(first) })}</Button></span>
           ) : undefined}
           helper={startsOn && !tooEarly && latest?.projectName ? t('dailyProfit:home.hintBefore', 'Days before {{date}} stay charged to {{project}}', { date: day, project: latest.projectName }) : undefined} />
       </FormGrid>

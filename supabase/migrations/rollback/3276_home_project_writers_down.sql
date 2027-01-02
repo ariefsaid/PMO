@@ -36,5 +36,6 @@ end $$;
 drop function if exists public.cancel_equipment_home_project(uuid);
 drop function if exists public.cancel_people_home_project(uuid);
 drop function if exists public.dp_home_answer(uuid, text, uuid);
+drop function if exists public.dp_home_start_check(uuid, text, uuid, uuid, date, jsonb);
 drop function if exists public.dp_home_rows(uuid, text, uuid);
 drop function if exists public.dp_project_takes_homes(uuid, uuid);

@@ -96,10 +96,10 @@ test('JOB-DP-5 a Finance Officer prices fuel per litre from the Administration m
         await expect(fuel.getByText(/Used for 1 day/)).toBeVisible();
         await expect(group(await dayOf(page, south.id), 'fuel')).toContainText('25');
       });
-      await test.step('a removed price leaves the day without a price, and focus goes to the next action', async () => {
+      await test.step('an archived price leaves the day without a price, and focus goes to the next action', async () => {
         await page.goto('/administration/fuel-price');
-        await fuel.getByRole('button', { name: /^Remove the price from/ }).click();
-        await page.getByRole('dialog').getByRole('button', { name: 'Remove', exact: true }).click();
+        await fuel.getByRole('button', { name: /^Archive the price from/ }).click();
+        await page.getByRole('dialog').getByRole('button', { name: 'Archive', exact: true }).click();
         await expect(fuel.getByRole('button', { name: 'New price' })).toBeFocused();
         await expect(group(await dayOf(page, south.id), 'fuel')).toContainText('without a price');
       });
@@ -197,7 +197,7 @@ test('JOB-DP-7 an HR Officer plans and cancels a move on a phone in Indonesian, 
       const dialog = await openMove();
       ok('move of another person', await db.from('people_home_projects').insert({ ...org, worker_id: worker, project_id: south.id, starts_on: planned }));
       await dialog.getByRole('button', { name: 'Simpan perpindahan' }).click();
-      await expect(dialog.getByTestId('entity-modal-save-error')).toContainText('Orang lain baru saja mengubah ini');
+      await expect(dialog.getByTestId('entity-modal-save-error')).toContainText('Tanggal mulai harus');
       await expect(dialog.getByText(new RegExp(`Perpindahan ke ${run} South Warehouse direncanakan mulai`))).toBeVisible();
       expect(await homes()).toEqual([[south.id, '2026-07-01'], [south.id, planned]]);
     });
