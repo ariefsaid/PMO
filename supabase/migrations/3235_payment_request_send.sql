@@ -200,7 +200,7 @@ declare r public.payment_requests; v_open numeric;
 begin
   select * into r from public.payment_requests x where x.id = p_request_id;
   if not coalesce((select s.skip_project_approval from public.payment_request_settings s where s.org_id = r.org_id), false)             -- mut:skip_setting
-     or not exists (select 1 from public.procurements p where p.id = r.procurement_id and p.approved_by_id is not null
+     or not exists (select 1 from public.procurements p where p.id = r.procurement_id and p.approved_by_id is not null and p.currency = r.currency   -- mut:skip_approved
                        and p.status not in ('Draft', 'Requested', 'Rejected', 'Cancelled')) then return false; end if;
   v_open := public.payment_request_received_value(r.procurement_id) - public.payment_request_live_bill_net(r.procurement_id)
           - coalesce((select sum(public.payment_request_net(o.amount, o.tax_treatment, o.tax_amount)) from public.payment_requests o
@@ -581,7 +581,7 @@ begin
 end $$;
 
 -- ── a purchase that closes ─────────────────────────────────────────────────────────────────────────
--- A rejected purchase rejects the waiting request that made it. A cancelled purchase cancels every open request on it. It runs under the lock of
+-- A rejected purchase rejects the open request that made it. A cancelled purchase cancels every open request on it. It runs under the lock of
 -- the purchase, on the expected state only, and also for the ERP feed, so it calls nothing that the service role may not call.
 create function public.payment_request_on_purchase_closed() returns trigger
   language plpgsql set search_path = public, pg_temp as $$
@@ -590,13 +590,13 @@ begin
   if coalesce(current_setting('pmo.payment_request_internal', true), '') = 'on' then return null; end if;                               -- mut:trigger_internal
   for v in update public.payment_requests r set status = v_to, updated_at = clock_timestamp()
             where r.procurement_id = new.id and r.org_id = new.org_id and r.bill_id is null
-              and (v_to = 'rejected' and r.purchase_made_by_request and r.status = 'waiting' or v_to = 'cancelled' and r.status in ('waiting', 'returned'))  -- mut:trigger_which
+              and r.status in ('waiting', 'returned') and (v_to = 'cancelled' or r.purchase_made_by_request)                            -- mut:trigger_which
             returning r.* loop
     update public.payment_request_steps s set status = 'cancelled' where s.request_id = v.id and s.status = 'waiting';
     insert into public.payment_request_events (org_id, request_id, kind, actor_id, comment, data)
     values (v.org_id, v.id, v_to, auth.uid(), left(case when v_to = 'rejected' then nullif(btrim(new.rejection_notes), '') end, 1000), jsonb_build_object('reason', 'purchase_' || v_to));
     if v_to = 'rejected' then
-      perform public.notify_workflow_user(v.org_id, v.requester_id, 'Your payment request was rejected', v.description, 'warning', 'payment_request', v.id, v.number);
+      perform public.notify_workflow_user(v.org_id, v.requester_id, 'Your payment request was rejected', coalesce(left(nullif(btrim(new.rejection_notes), ''), 1000), v.description), 'warning', 'payment_request', v.id, v.number);
     else
       perform public.notify_workflow_user(v.org_id, v.requester_id, 'Your payment request was cancelled with its purchase', v.description, 'warning', 'payment_request', v.id, v.number);
     end if;
@@ -732,7 +732,7 @@ begin
                          from public.payment_request_files f where f.request_id = r.id), '[]'::jsonb),
     'events', coalesce((select jsonb_agg(to_jsonb(e) || jsonb_build_object('actor_name', (select p.full_name from public.profiles p where p.id = e.actor_id))
                           || case when v_priced then '{}'::jsonb else jsonb_build_object('data', e.data || coalesce((
-                               select jsonb_object_agg(k, null) from unnest(array['amount', 'tax_amount', 'lines']) k where e.data ? k), '{}'::jsonb)) end order by e.at, e.id)   -- mut:detail_event_prices
+                               select jsonb_object_agg(k, null) from unnest(array['amount', 'tax_amount', 'withheld_amount', 'lines']) k where e.data ? k), '{}'::jsonb)) end order by e.at, e.id)   -- mut:detail_event_prices
                           from public.payment_request_events e where e.request_id = r.id), '[]'::jsonb),
     'holders', coalesce(w.waiting, '[]'::jsonb),
     'match_lines', v_checks -> 'match_lines', 'similar_bills', v_checks -> 'similar_bills', 'order_comparison', v_checks -> 'order_comparison',

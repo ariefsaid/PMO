@@ -3,10 +3,11 @@
 -- active Executives and the people of the Finance approval. project: payment_request_project_holders. The requester never holds a step.
 -- Names that no longer pass payment_request_person_may_hold are left out, and they do not bring the default back: the step then has no holder and the
 -- Admins are told.
--- New internal parts, no client role may call them: payment_request_step_team, payment_request_person_may_decide, payment_request_actor_reads,
+-- New internal parts, no client role may call them: payment_request_step_team, payment_request_step_holders, payment_request_person_may_decide, payment_request_actor_reads,
 -- payment_request_log, payment_request_notify, payment_request_notify_stuck, payment_request_refresh_readers, payment_request_open_step, payment_request_recompute_holders.
 -- Test: supabase/tests/3240_payment_request_step_people.test.sql. Rollback: rollback/3240_payment_request_step_people_down.sql.
 -- drops: payment_request_step_people_save(text,uuid[],uuid[]) | "raise exception 'PR_NOT_BUILT: this function is not built yet' using errcode = '0A000';" | the stub body
+-- drops: payment_request_step_holders(uuid,text) | "language plpgsql stable set search_path" | the people of documents, tax and finance come from payment_request_step_team now
 -- drops: payment_request_refresh_holders() | "raise exception 'PR_NOT_BUILT: this function is not built yet' using errcode = '0A000';" | the stub body
 
 -- ── who holds a step ───────────────────────────────────────────────────────────────────────────────
@@ -22,6 +23,22 @@ create function public.payment_request_step_team(p_org uuid, p_step text) return
 $$;
 revoke all on function public.payment_request_step_team(uuid, text) from public, anon, authenticated, service_role;
 
+-- The holders of one step, with the two rules of 3235: the requester never holds a step, and an Operational Manager holds no step of an overhead request.
+create or replace function public.payment_request_step_holders(p_request_id uuid, p_step text) returns uuid[]
+  language plpgsql stable security definer set search_path = public, pg_temp as $$
+declare r public.payment_requests; v uuid[];
+begin
+  select * into r from public.payment_requests where id = p_request_id;
+  v := case p_step
+    when 'project' then public.payment_request_project_holders(p_request_id)
+    when 'fast_track' then public.payment_request_step_team(r.org_id, 'finance')
+      || coalesce((select array_agg(p.id) from public.profiles p where p.org_id = r.org_id and p.role = 'Executive' and public.payment_request_person_may_hold(p.id)), '{}')
+    else public.payment_request_step_team(r.org_id, p_step) end;
+  return coalesce((select array_agg(distinct u order by u) from unnest(v) u where u is distinct from r.requester_id                                    -- mut:pr_holder_requester
+             and (r.project_id is not null or not exists (select 1 from public.profiles p where p.id = u and p.built_in_role = 'operational_manager'))), '{}');   -- mut:pr_holder_overhead
+end $$;
+revoke all on function public.payment_request_step_holders(uuid, text) from public, anon, authenticated, service_role;
+
 -- Whether this person may still decide a step of this kind, asked at the moment of the decision. It does not say that they hold the step.
 create function public.payment_request_person_may_decide(p_step text, p_user uuid) returns boolean
   language sql stable security definer set search_path = public, pg_temp as $$
@@ -33,20 +50,15 @@ $$;
 revoke all on function public.payment_request_person_may_decide(text, uuid) from public, anon, authenticated, service_role;
 
 -- ── who reads a request ────────────────────────────────────────────────────────────────────────────
--- The signed-in person is the requester, a person in payment_request_readers, the project manager, or Finance, Executive or Admin.
+-- Whether the signed-in person reads this request: the rule of payment_request_readable (3232).
 create function public.payment_request_actor_reads(p_request_id uuid) returns boolean
   language sql stable security definer set search_path = public, pg_temp as $$
-  select (select public.is_active_member()) and exists (
-    select 1 from public.payment_requests r
-     where r.id = p_request_id and r.org_id = (select public.auth_org_id())
-       and ((select public.auth_role()) in ('Finance', 'Executive', 'Admin')
-            or r.requester_id = (select auth.uid())
-            or exists (select 1 from public.payment_request_readers x where x.request_id = r.id and x.user_id = (select auth.uid()))
-            or exists (select 1 from public.projects j where j.id = r.project_id and j.project_manager_id = (select auth.uid()))))
+  select p_request_id is not null and exists (select 1 from public.payment_request_readable(p_request_id))
 $$;
 revoke all on function public.payment_request_actor_reads(uuid) from public, anon, authenticated, service_role;
 
--- The readers that come from the request itself: the requester, the holders of its waiting steps, the people who decided, the project manager.
+-- The readers that come from the request itself: the requester, the people who hold or held one of its steps, the people who decided, the project manager.
+-- A person whom an Admin took off a step while it waited is no holder of it.
 create function public.payment_request_refresh_readers(p_request_id uuid) returns void
   language plpgsql volatile security definer set search_path = public, pg_temp as $$
 declare r public.payment_requests;
@@ -54,7 +66,7 @@ begin
   select * into r from public.payment_requests where id = p_request_id;
   with wanted as materialized (
     select r.requester_id as user_id, 'requester' as reason where r.requester_id is not null
-    union select h, 'holder' from public.payment_request_steps s cross join unnest(s.holder_ids) h where s.request_id = r.id and s.status = 'waiting'
+    union select h, 'holder' from public.payment_request_steps s cross join unnest(s.holder_ids) h where s.request_id = r.id                       -- mut:pr_reader_held
     union select s.decided_by, 'decider' from public.payment_request_steps s where s.request_id = r.id and s.decided_by is not null
     union select j.project_manager_id, 'project_manager' from public.projects j where j.id = r.project_id and j.project_manager_id is not null
   ), gone as (
@@ -67,10 +79,10 @@ end $$;
 revoke all on function public.payment_request_refresh_readers(uuid) from public, anon, authenticated, service_role;
 
 -- ── history and notices ────────────────────────────────────────────────────────────────────────────
+-- payment_request_log of 3235 for a caller that has only the id.
 create function public.payment_request_log(p_request_id uuid, p_kind text, p_comment text default null, p_data jsonb default '{}') returns void
   language sql volatile security definer set search_path = public, pg_temp as $$
-  insert into public.payment_request_events (org_id, request_id, kind, actor_id, comment, data)
-  select r.org_id, r.id, p_kind, auth.uid(), p_comment, jsonb_strip_nulls(p_data) from public.payment_requests r where r.id = p_request_id
+  select public.payment_request_log(r, p_kind, p_comment, jsonb_strip_nulls(p_data)) from public.payment_requests r where r.id = p_request_id
 $$;
 revoke all on function public.payment_request_log(uuid, text, text, jsonb) from public, anon, authenticated, service_role;
 
@@ -105,7 +117,8 @@ begin
   if cardinality(v_holders) = 0 then
     perform public.payment_request_notify_stuck(p_request_id);
   else
-    perform public.payment_request_notify(p_request_id, v_holders, 'Payment request waiting for you');
+    perform public.payment_request_notify(p_request_id, v_holders, 'Payment request waiting for you', null,
+      (select case r.handling when 'normal' then 'info' else 'warning' end from public.payment_requests r where r.id = p_request_id));
   end if;
 end $$;
 revoke all on function public.payment_request_open_step(uuid, text) from public, anon, authenticated, service_role;
