@@ -1,12 +1,15 @@
 -- 3309_claim_link_in_work_order_cost.sql — work order cost counts a purchase and the claim line that names it once (owner, 2 January 2027; see 3306).
 -- A line adds nothing when its purchase counts in any work order of the project. A purchase of no work order leaves the line on the work order of the claim.
 -- The cost page then takes the line out of the part without a work order, so that the project total counts the spending once.
+-- The performance indices read one day, so a line counts there until its purchase counts on that day.
 -- A claim of which nothing counts stays in the list without an amount (reason counted-with-purchase). A claim of which a part counts shows that part.
 -- An engineer reads that reason only when they can open each purchase, or read the work order that carries its cost. Otherwise the neutral reason outside-basis. The cost is the same.
 -- Tests: supabase/tests/3306_claim_link_in_costs.test.sql. Rollback: rollback/3309_claim_link_in_work_order_cost_down.sql.
 
--- The lines that add nothing to work order cost. p_bills and p_balances are the bills and the purchase balances that the cost read counts in a work order,
--- so the read keeps its own purchase rule. Goods in stock cost when they are issued (purchases_costed_as_stock, empty with a ledger).
+-- The lines that add nothing to work order cost. The caller passes the cost rows that its figure counts in a work order, so each figure keeps its own rule
+-- and its own date. p_bills: the documents, which are bills and stock documents. p_balances: the purchase balances.
+-- A receipt alone is no cost of a work order. A purchase in stock counts when its goods went to a work order: the item left the warehouse that held
+-- the goods, after they came in and before the stock of that item was empty. The goods keep their purchase through a transfer and a return.
 create function public.claim_lines_in_work_order_cost(p_project uuid, p_bills uuid[], p_balances uuid[]) returns table(line_id uuid, claim_id uuid, amount numeric)
   language plpgsql stable set search_path = public, pg_temp as $$
 declare v_org uuid := public.auth_org_id(); v_buys uuid[];
@@ -14,10 +17,30 @@ begin
   v_buys := array(select distinct k.procurement_id from public.claim_line_purchases(v_org, array[p_project]) k);
   if v_buys = '{}' then return; end if;
   return query
-  with counted as materialized (
+  with recursive goods(purchase_id, item_id, warehouse_id, seq) as (
+    select d.procurement_id, l.item_id, l.warehouse_id, l.seq
+      from public.purchases_costed_as_stock(v_buys) s
+      join public.stock_documents d on d.org_id = v_org and d.procurement_id = s.purchase_id and d.kind = 'receive' and d.status = 'Posted'
+      join public.stock_ledger l on l.document_id = d.id and l.org_id = v_org and l.qty_delta > 0
+    union
+    select g.purchase_id, t.item_id, t.warehouse_id, t.seq
+      from goods g
+      join public.stock_ledger o on o.org_id = v_org and o.item_id = g.item_id and o.warehouse_id = g.warehouse_id and o.seq > g.seq and o.qty_delta < 0
+      join public.stock_ledger t on t.org_id = v_org and t.item_id = o.item_id and t.qty_delta > 0 and t.seq > o.seq
+       and ((o.kind = 'transfer' and t.document_id = o.document_id and t.line_id = o.line_id) or t.source_line_id = o.line_id)   -- mut:link_wo_moved
+     where not exists (select 1 from public.stock_ledger e where e.org_id = v_org and e.item_id = g.item_id and e.warehouse_id = g.warehouse_id
+                          and e.seq > g.seq and e.seq < o.seq and e.qty_after = 0)
+  ), counted as materialized (
     select i.procurement_id as id from public.procurement_invoices i where i.org_id = v_org and i.id = any (p_bills) and i.procurement_id = any (v_buys)
     union select b.id from unnest(p_balances) b(id)
-    union select s.purchase_id from public.purchases_costed_as_stock(v_buys) s
+    union
+    select g.purchase_id from goods g
+      join public.stock_ledger o on o.org_id = v_org and o.item_id = g.item_id and o.warehouse_id = g.warehouse_id and o.seq > g.seq and o.qty_delta < 0
+       and o.document_id = any (p_bills)                                                                                        -- mut:link_wo_stock
+     where not exists (select 1 from public.stock_ledger e where e.org_id = v_org and e.item_id = g.item_id and e.warehouse_id = g.warehouse_id
+                          and e.seq > g.seq and e.seq < o.seq and e.qty_after = 0)                                              -- mut:link_wo_empty
+       and o.value_delta + coalesce((select sum(t.value_delta) from public.stock_ledger t                                       -- mut:link_wo_returned
+                                      where t.org_id = v_org and t.source_line_id = o.line_id and t.document_id = any (p_bills)), 0) <> 0
   )
   select k.line_id, k.claim_id, k.amount from public.claim_line_purchases(v_org, array[p_project]) k where k.procurement_id in (select x.id from counted x);
 end $$;
@@ -26,6 +49,7 @@ revoke all on function public.claim_lines_in_work_order_cost(uuid, uuid[], uuid[
 grant execute on function public.claim_lines_in_work_order_cost(uuid, uuid[], uuid[]) to service_role;
 
 -- work_order_cost_amounts_unrounded: last definition 3223.
+-- drops: work_order_cost_amounts_unrounded(uuid) | "select 'stock_document',s.record_id,p_project_id,s.work_order_id,s.discipline_id,s.occurred_on,s.reference,s.currency,s.amount,'counted',null::numeric,null::text from public.stock_issue_cost_lines(p_project_id) s" | the same rows, read once for the cost and for the link.
 -- drops: work_order_cost_amounts_unrounded(uuid) | "c.claim_number, c.currency, c.amount," | the same line, without the claim lines that a counted purchase carries.
 -- drops: work_order_cost_amounts_unrounded(uuid) | "select 'expense_claim', k.id, p_project_id, k.work_order_id, k.discipline_id, k.on_date, k.claim_number, k.currency, k.amount," | the same line, without the claim lines that a counted purchase carries.
 -- drops: work_order_cost_amounts_unrounded(uuid) | "from claim_rows k where k.counted" | the same line, without the claim lines that a counted purchase carries.
@@ -174,10 +198,13 @@ begin
               where m.org_id = v_org and m.claim_id = c.id and m.posting = 'approval' and m.push_state = 'pushed')) as counted
       from public.expense_claims c
      where c.org_id = v_org and c.project_id = p_project_id and c.kind = 'claim' and c.work_order_id is not null
+  ), stock as materialized (
+    select * from public.stock_issue_cost_lines(p_project_id)
   ), on_orders as (                                -- 3309: per claim, what a purchase carries that counts in a work order of the project
     select o.claim_id, sum(o.amount) as amount
       from public.claim_lines_in_work_order_cost(p_project_id,
-             array(select b.id from bill_amounts b where not v_erp and b.work_order_id is not null and b.cost is distinct from 0),       -- mut:link_wo_none mut:link_wo_bill
+             array(select b.id from bill_amounts b where not v_erp and b.work_order_id is not null and b.cost is distinct from 0         -- mut:link_wo_none mut:link_wo_bill
+                   union all select s.record_id from stock s where s.work_order_id is not null and s.amount is distinct from 0),         -- mut:link_wo_stock_none
              array(select r.id from remainders r where not v_erp and r.work_order_id is not null and r.cost is distinct from 0)) o      -- mut:link_wo_balance
      group by o.claim_id
   ), in_project as (                               -- 3309: and what a purchase carries that counts in project cost
@@ -207,7 +234,7 @@ begin
            'counted'::text, null::numeric, null::text
       from claim_cost k where not k.carried
     union all
-    select 'stock_document',s.record_id,p_project_id,s.work_order_id,s.discipline_id,s.occurred_on,s.reference,s.currency,s.amount,'counted',null::numeric,null::text from public.stock_issue_cost_lines(p_project_id) s
+    select 'stock_document',s.record_id,p_project_id,s.work_order_id,s.discipline_id,s.occurred_on,s.reference,s.currency,s.amount,'counted',null::numeric,null::text from stock s
   ), allocated_sum as (
     select case when count(*) filter (where cost is null) > 0 then null else coalesce(sum(cost), 0) end as cost from (
       select a.cost from allocated a where a.reason not in ('unresolved-direct', 'outside-basis') and a.source <> 'expense_claim'
@@ -268,6 +295,10 @@ begin
 end $function$;
 
 -- work_order_performance_from_input: last definition 3056.
+-- drops: work_order_performance_from_input(uuid,date,jsonb,jsonb) | "c.currency, case when l.id is null then c.amount else l.amount::text end, c.reason" | the same line, and a claim that a later purchase carries is read again for this day.
+-- drops: work_order_performance_from_input(uuid,date,jsonb,jsonb) | "and c.reason in ('counted', 'unresolved-direct')" | the same rule, with the claims that a purchase carries on a later day.
+-- drops: work_order_performance_from_input(uuid,date,jsonb,jsonb) | "b.order_net as bac," | the same column, beside the last day from the list of last days.
+-- drops: work_order_performance_from_input(uuid,date,jsonb,jsonb) | "case when w.status = 'Closed' and w.closed_at is not null" | the same rule, moved to the list of last days, which the purchases use too.
 create or replace function public.work_order_performance_from_input(p_project_id uuid, p_as_of date, p_cost jsonb, p_cost_error jsonb)
  RETURNS jsonb
  LANGUAGE plpgsql
@@ -315,10 +346,17 @@ begin
 
   with cost_source as materialized (
     select * from jsonb_to_recordset(p_cost) as c(source text, record_id uuid, work_order_id uuid, occurred_on date, currency text, amount text, reason text)
-  ), carried as materialized (                     -- 3309: the lines that add nothing, by the bills and balances that the same read counts
-    select o.line_id from public.claim_lines_in_work_order_cost(p_project_id,
-             array(select c.record_id from cost_source c where c.source = 'vendor_bill' and c.work_order_id is not null and c.reason in ('counted', 'unresolved-direct') and c.amount::numeric is distinct from 0),
-             array(select c.record_id from cost_source c where c.source = 'purchase_balance' and c.work_order_id is not null and c.reason in ('counted', 'unresolved-direct') and c.amount::numeric is distinct from 0)) o
+  ), ends as materialized (                        -- the last day that the figure of each work order holds
+    select w.id, case when w.status = 'Closed' and w.closed_at is not null
+                      then least(v_asof, (w.closed_at at time zone v_tz)::date) else v_asof end as eff
+      from public.work_orders w where w.project_id = p_project_id and w.org_id = v_org
+  ), bought as materialized (                      -- 3309: the purchase rows that count on that day. A row without a date counts, and makes the cost incomplete
+    select c.source, c.record_id from cost_source c join ends e on e.id = c.work_order_id
+     where c.source in ('vendor_bill', 'stock_document', 'purchase_balance') and c.reason in ('counted', 'unresolved-direct')
+       and c.amount::numeric is distinct from 0 and (c.occurred_on is null or c.occurred_on <= e.eff)      -- mut:link_wo_as_of
+  ), carried as materialized (                     -- 3309: the claim lines that add nothing on that day
+    select o.line_id from public.claim_lines_in_work_order_cost(p_project_id, array(select b.record_id from bought b where b.source <> 'purchase_balance'),
+                                                                array(select b.record_id from bought b where b.source = 'purchase_balance')) o
   ), costs as materialized (
     select c.work_order_id, c.occurred_on, c.currency, c.amount, c.reason
       from cost_source c
@@ -329,12 +367,13 @@ begin
     union all
     -- Preserve the public claim total while allocating it to the expense days internally.
     select c.work_order_id, coalesce(l.expense_date, public.native_org_date(ec.org_id, ec.created_at)),
-           c.currency, case when l.id is null then c.amount else l.amount::text end, c.reason
+           c.currency, case when l.id is null then c.amount else l.amount::text end,
+           case when c.reason = 'counted-with-purchase' then 'counted' else c.reason end
       from cost_source c
       join public.expense_claims ec on ec.id = c.record_id and ec.org_id = v_org
       left join public.expense_claim_lines l on l.claim_id = ec.id and l.org_id = ec.org_id
      where c.source = 'expense_claim' and c.work_order_id is not null
-       and c.reason in ('counted', 'unresolved-direct')
+       and c.reason in ('counted', 'unresolved-direct', 'counted-with-purchase')                           -- mut:link_wo_recovered. The cost read decides for all dates
        and (l.id is null or l.id not in (select x.line_id from carried x))                                 -- mut:link_wo_performance
     union all
     -- Only this internal calculation uses dated labour rows. The response exposes work-order totals only.
@@ -347,10 +386,9 @@ begin
      where v_role = 'Project Manager' and l.work_order_id is not null and l.amount is not null
   ), wos as (
     select w.id, w.wo_number, w.title, w.status, w.currency, w.start_date, w.end_date, w.created_at,
-           b.order_net as bac,
-           case when w.status = 'Closed' and w.closed_at is not null
-                then least(v_asof, (w.closed_at at time zone v_tz)::date) else v_asof end as eff
+           b.order_net as bac, e.eff
       from public.work_orders w
+      join ends e on e.id = w.id
       join public.work_order_billing b on b.work_order_id = w.id and b.org_id = v_org
      where w.project_id = p_project_id and w.org_id = v_org
      order by w.wo_number nulls last, w.created_at, w.id
@@ -400,6 +438,10 @@ begin
 end $function$;
 
 -- get_work_order_performance: last definition 3056.
+-- drops: get_work_order_performance(uuid,date) | "c.currency, case when l.id is null then c.amount else l.amount::text end, c.reason" | the same line, and a claim that a later purchase carries is read again for this day.
+-- drops: get_work_order_performance(uuid,date) | "and c.reason in ('counted', 'unresolved-direct')" | the same rule, with the claims that a purchase carries on a later day.
+-- drops: get_work_order_performance(uuid,date) | "b.order_net as bac," | the same column, beside the last day from the list of last days.
+-- drops: get_work_order_performance(uuid,date) | "case when w.status = 'Closed' and w.closed_at is not null" | the same rule, moved to the list of last days, which the purchases use too.
 create or replace function public.get_work_order_performance(p_project_id uuid, p_as_of date DEFAULT NULL::date)
  RETURNS jsonb
  LANGUAGE plpgsql
@@ -443,10 +485,17 @@ begin
 
   with cost_source as materialized (
     select * from public.work_order_cost_amounts(p_project_id)
-  ), carried as materialized (                     -- 3309: the lines that add nothing, by the bills and balances that the same read counts
-    select o.line_id from public.claim_lines_in_work_order_cost(p_project_id,
-             array(select c.record_id from cost_source c where c.source = 'vendor_bill' and c.work_order_id is not null and c.reason in ('counted', 'unresolved-direct') and c.amount::numeric is distinct from 0),
-             array(select c.record_id from cost_source c where c.source = 'purchase_balance' and c.work_order_id is not null and c.reason in ('counted', 'unresolved-direct') and c.amount::numeric is distinct from 0)) o
+  ), ends as materialized (                        -- the last day that the figure of each work order holds
+    select w.id, case when w.status = 'Closed' and w.closed_at is not null
+                      then least(v_asof, (w.closed_at at time zone v_tz)::date) else v_asof end as eff
+      from public.work_orders w where w.project_id = p_project_id and w.org_id = v_org
+  ), bought as materialized (                      -- 3309: the purchase rows that count on that day. A row without a date counts, and makes the cost incomplete
+    select c.source, c.record_id from cost_source c join ends e on e.id = c.work_order_id
+     where c.source in ('vendor_bill', 'stock_document', 'purchase_balance') and c.reason in ('counted', 'unresolved-direct')
+       and c.amount::numeric is distinct from 0 and (c.occurred_on is null or c.occurred_on <= e.eff)      -- mut:link_wo_as_of
+  ), carried as materialized (                     -- 3309: the claim lines that add nothing on that day
+    select o.line_id from public.claim_lines_in_work_order_cost(p_project_id, array(select b.record_id from bought b where b.source <> 'purchase_balance'),
+                                                                array(select b.record_id from bought b where b.source = 'purchase_balance')) o
   ), costs as materialized (
     select c.work_order_id, c.occurred_on, c.currency, c.amount, c.reason
       from cost_source c
@@ -457,12 +506,13 @@ begin
     union all
     -- Preserve the public claim total while allocating it to the expense days internally.
     select c.work_order_id, coalesce(l.expense_date, public.native_org_date(ec.org_id, ec.created_at)),
-           c.currency, case when l.id is null then c.amount else l.amount::text end, c.reason
+           c.currency, case when l.id is null then c.amount else l.amount::text end,
+           case when c.reason = 'counted-with-purchase' then 'counted' else c.reason end
       from cost_source c
       join public.expense_claims ec on ec.id = c.record_id and ec.org_id = v_org
       left join public.expense_claim_lines l on l.claim_id = ec.id and l.org_id = ec.org_id
      where c.source = 'expense_claim' and c.work_order_id is not null
-       and c.reason in ('counted', 'unresolved-direct')
+       and c.reason in ('counted', 'unresolved-direct', 'counted-with-purchase')                           -- mut:link_wo_recovered. The cost read decides for all dates
        and (l.id is null or l.id not in (select x.line_id from carried x))                                 -- mut:link_wo_performance
     union all
     -- Only this internal calculation uses dated labour rows. The response exposes work-order totals only.
@@ -475,10 +525,9 @@ begin
      where v_role = 'Project Manager' and l.work_order_id is not null and l.amount is not null
   ), wos as (
     select w.id, w.wo_number, w.title, w.status, w.currency, w.start_date, w.end_date, w.created_at,
-           b.order_net as bac,
-           case when w.status = 'Closed' and w.closed_at is not null
-                then least(v_asof, (w.closed_at at time zone v_tz)::date) else v_asof end as eff
+           b.order_net as bac, e.eff
       from public.work_orders w
+      join ends e on e.id = w.id
       join public.work_order_billing b on b.work_order_id = w.id and b.org_id = v_org
      where w.project_id = p_project_id and w.org_id = v_org
      order by w.wo_number nulls last, w.created_at, w.id
@@ -582,7 +631,7 @@ begin
        where a.work_order_id is not null and a.reason in ('counted', 'unresolved-direct') and a.amount::numeric is distinct from 0
     )
     select coalesce(array_agg(o.line_id), '{}') into v_carried
-      from public.claim_lines_in_work_order_cost(v_project_id, array(select c.record_id from cost c where c.source = 'vendor_bill'),
+      from public.claim_lines_in_work_order_cost(v_project_id, array(select c.record_id from cost c where c.source in ('vendor_bill', 'stock_document')),
                                                  array(select c.record_id from cost c where c.source = 'purchase_balance')) o;
   end if;
 
