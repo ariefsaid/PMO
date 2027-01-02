@@ -79,7 +79,8 @@ create function public.dp_machine_days(p_org uuid, p_assets uuid[], p_from date,
 $$;
 comment on function public.dp_machine_days(uuid, uuid[], date, date) is 'The cost in force and the home project of each machine on each day of its service. The machine cost and the left-out list read it.';
 
-revoke all on function public.dp_live_bills(uuid, uuid[]), public.dp_machine_days(uuid, uuid[], date, date) from public, anon, authenticated;
+revoke all on function public.dp_live_bills(uuid, uuid[]) from public, anon, authenticated;
+revoke all on function public.dp_machine_days(uuid, uuid[], date, date) from public, anon, authenticated;
 grant execute on function public.dp_live_bills(uuid, uuid[]), public.dp_machine_days(uuid, uuid[], date, date) to service_role;
 
 -- ── the cost ────────────────────────────────────────────────────────────────────────────────────────
