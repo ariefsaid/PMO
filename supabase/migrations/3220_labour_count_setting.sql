@@ -34,8 +34,15 @@ end $$;
 -- Every writer of the setting takes this lock first, so a save, a confirm and a new connection cannot cross.
 create function public.labour_count_lock(p_org uuid) returns void
 language plpgsql set search_path = public, pg_temp as $$
+declare
+  v_end timestamptz := clock_timestamp() + coalesce(nullif(current_setting('lock_timeout')::interval, interval '0'), interval '5 seconds');
 begin
-  perform pg_advisory_xact_lock(hashtextextended('labour_count:' || p_org::text, 0));
+  -- It asks again and again and never stands in the queue: a change of hours or rates takes the lock shared (3226), and would wait
+  -- behind a queued request while it holds rows that the first in the queue needs.
+  while not pg_try_advisory_xact_lock(hashtextextended('labour_count:' || p_org::text, 0)) loop                          -- mut:lock_no_queue
+    if clock_timestamp() > v_end then raise exception 'the labour setting is in use' using errcode = '55P03'; end if;
+    perform pg_sleep(0.05);
+  end loop;
 end $$;
 
 create function public.labour_count_state_of(p_org uuid) returns text

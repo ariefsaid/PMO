@@ -4,6 +4,8 @@ import { useQueries } from '@tanstack/react-query';
 import { useAuth } from '@/src/auth/useAuth';
 import { useBuiltInRoleName } from '@/src/hooks/useOrgRoleNames';
 import { repositories } from '@/src/lib/repositories';
+import { WORK_ORDER_LISTS_KEY } from '@/src/hooks/useWorkOrderLists';
+import { workOrderListRepository } from '@/src/lib/repositories/workOrderLists';
 import { useProcurementDetail } from '@/src/hooks/useProcurementDetail';
 import { budgetCategoryLabel } from '@/src/lib/i18n/budgetCategoryLabel';
 import { companyDisplayName } from '@/src/lib/companyDisplayName';
@@ -41,8 +43,10 @@ export function useHistoryRefs(args: {
   budgetVersionIdsByPage: string[][];
   budgetLineIdsByPage: string[][];
   recordIdsByPage?: Array<Partial<Record<HistoryNameKind, string[]>>>;
+  /** A loaded event names a work order type (#3952): only then is the organisation's type list read. */
+  namesWorkOrderType?: boolean;
 }): HistoryRefsResult {
-  const { entityType, entityId, enabled, companyIdsByPage, profileIdsByPage, taskIdsByPage, milestoneIdsByPage, workOrderIdsByPage, procurementIdsByPage, budgetVersionIdsByPage, budgetLineIdsByPage, recordIdsByPage = [] } = args;
+  const { entityType, entityId, enabled, companyIdsByPage, profileIdsByPage, taskIdsByPage, milestoneIdsByPage, workOrderIdsByPage, procurementIdsByPage, budgetVersionIdsByPage, budgetLineIdsByPage, recordIdsByPage = [], namesWorkOrderType = false } = args;
   const { t } = useTranslation();
   const { currentUser } = useAuth();
   const orgId = currentUser?.org_id;
@@ -151,7 +155,14 @@ export function useHistoryRefs(args: {
     }
     return mergedNames;
   }, [eventNames.data]);
-  const nameLookupFailed = eventNames.failed;
+  // The list holds the archived types too, and the work order page has usually read it already.
+  const workOrderTypes = useQueries({
+    queries: (orgId && enabled && namesWorkOrderType ? [orgId] : []).map((org) => ({
+      queryKey: [WORK_ORDER_LISTS_KEY, org, 'type'], queryFn: () => workOrderListRepository.types(), staleTime: 5 * 60_000,
+    })),
+    combine: (results) => ({ data: results[0]?.data, failed: Boolean(results[0]?.isError) }),
+  });
+  const nameLookupFailed = eventNames.failed || workOrderTypes.failed;
 
   const companies = useQueries({
     queries: companyIdsByPage.map((ids, page) => ({
@@ -176,6 +187,7 @@ export function useHistoryRefs(args: {
         milestones: milestoneNames,
         procurements: procurementNames,
         workOrders: workOrderNames,
+        workOrderTypes: new Map((workOrderTypes.data ?? []).map((entry) => [entry.id, entry.label])),
         budgetVersions: versionNames,
         budgetLines: lineNames,
         // The document number, else the reference — the words a purchase reader knows the row by.
@@ -198,6 +210,6 @@ export function useHistoryRefs(args: {
     };
   }, [
     companyNames, profiles, taskNames, milestoneNames, procurementNames,
-    workOrderNames, versionNames, lineNames, procDetail.data, eventNamesData, nameLookupFailed, firstPageNamesLoading, roleName,
+    workOrderNames, workOrderTypes.data, versionNames, lineNames, procDetail.data, eventNamesData, nameLookupFailed, firstPageNamesLoading, roleName,
   ]);
 }

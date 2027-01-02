@@ -27,6 +27,7 @@ import type {
   WorkOrderInput,
   WorkOrderImportRow,
   WorkOrderPatch,
+  WorkOrderNameTypeInput,
   SetWorkOrderValueInput,
   ProjectDrawdown,
 } from '@/src/lib/db/workOrders';
@@ -88,6 +89,8 @@ export interface WorkOrderRepository {
   importBatch(projectId: string, rows: WorkOrderImportRow[]): Promise<{ created: number; lines: number }>;
   /** Body only — never the value or its tax basis (0197 §5(a) revoked those from the grant). */
   update(id: string, patch: WorkOrderPatch): Promise<void>;
+  /** The short name and the type, at every status (#3952). Only the values given are written, in one call. */
+  setTypeShortName(id: string, values: WorkOrderNameTypeInput): Promise<void>;
   /** The value AND the basis that describes it, in one witnessed call. */
   setValue(input: SetWorkOrderValueInput): Promise<void>;
   /** Status moves; `overCommitAck` is sent only for an issue that actually exceeds the ceiling. */

@@ -25,6 +25,8 @@ begin
   if p_mode is null or p_mode not in ('on', 'move', 'off') or p_money_off is null or (p_mode <> 'off' and (p_from is null or not isfinite(p_from) or p_money_off)) then
     raise exception 'mode is on or move with a start date, or off' using errcode = '22023';
   end if;
+  -- Before the first read: after a wait for somebody's change, every figure is from after that change. And before the row, as a confirm.
+  perform public.labour_count_lock(v_org);                                                                               -- mut:effect_lock
   v_state := public.labour_count_state_of(v_org);
   if v_state in ('ledger', 'money_off') then                                                                             -- mut:count_blocked
     raise exception 'LCM_COUNT_BLOCKED: labour cannot count in project cost' using errcode = '23514', detail = jsonb_build_object('reason', v_state)::text;

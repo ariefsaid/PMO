@@ -7,6 +7,7 @@ import {
   repositories,
   type WorkOrderInput,
   type WorkOrderPatch,
+  type WorkOrderNameTypeInput,
   type WorkOrderStatus,
   type SetWorkOrderValueInput,
 } from '@/src/lib/repositories';
@@ -114,6 +115,18 @@ export function useWorkOrderMutations(projectId: string) {
     onSuccess: invalidate,
   });
 
+  // #3952: the short name and the type, at every status. The save ends when the open record shows the new values. It is sent
+  // at once without a connection too, so the person sees the failure and not an endless wait.
+  const setNameType = useMutation({
+    networkMode: 'always',
+    mutationFn: ({ id, ...values }: { id: string } & WorkOrderNameTypeInput) => repositories.workOrder.setTypeShortName(id, values),
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: ['work-orders', orgId] });
+      void qc.invalidateQueries({ queryKey: ['record-history', orgId] });
+      return qc.invalidateQueries({ queryKey: ['work-order', orgId] });
+    },
+  });
+
   const transition = useMutation({
     mutationFn: ({ id, to, overCommitAck }: TransitionArgs) =>
       repositories.workOrder.transition(
@@ -143,7 +156,7 @@ export function useWorkOrderMutations(projectId: string) {
     },
   });
 
-  return { create, update, setValue, transition, cancel, reopen };
+  return { create, update, setValue, setNameType, transition, cancel, reopen };
 }
 
 /** Every work order the reader may see, across projects (the menu's Work orders page). RLS-scoped, no money. */

@@ -6,6 +6,7 @@
 import { test, expect } from '@playwright/test';
 import { exactly, pickComboboxOption, signIn } from './helpers';
 import { runId, serviceClient, sqlAsOwner } from './support/jobFixtures';
+import { expectJobEvents, installJobTap } from './support/jobAnalytics';
 import { roleJobUser } from './support/roleJobUser';
 import { keeperOf, makeItem, makeWarehouse, runSuffix, userClient } from './support/stockFixture';
 import { chooseItem, expectOnHand } from './support/stockUi';
@@ -27,6 +28,7 @@ test('JOB-E07 the storekeeper reads the bar, picks a warehouse and two items, se
 
   try {
     // 1. The bar is on screen before any field is filled: the primary is disabled and the reason names the warehouse.
+    await installJobTap(page);
     await keeper.signIn(page);
     await page.goto('/stock/new/receive');
     const primary = page.getByRole('button', { name: /^Receive (items|\d+ items?)$/ });
@@ -56,10 +58,12 @@ test('JOB-E07 the storekeeper reads the bar, picks a warehouse and two items, se
     await expect(reason).toHaveCount(0);
 
     // 4. The primary posts through the confirmation that names item, quantity and place.
+    await expectJobEvents(page, 'CF-SK-1', ['user_job_started']);
     await primary.click();
     await page.getByRole('dialog', { name: 'Post this receipt?' }).getByRole('button', { name: 'Post', exact: true }).click();
     await expect(page).toHaveURL(/\/stock\/documents\/[0-9a-f-]{36}$/, { timeout: 20_000 });
     docIds.push(docId());
+    await expectJobEvents(page, 'CF-SK-1', ['user_job_started', 'user_job_done']);
 
     // 5. Goal: site stock rose by 4 of A and 2 of B, by the keeper's own receipt.
     await expectOnHand(page, site, itemA.code, '4');

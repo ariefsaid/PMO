@@ -1,8 +1,8 @@
 import { useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useRoleLabels } from '@/src/hooks/useRoleLabels';
-import { formatDay, formatDayRange, formatExactMoney, formatNumberMax2 } from '@/src/lib/format';
-import { getNumberLocale } from '@/src/lib/locale/activeLocale';
+import { formatDay, formatDayRange, formatNumberMax2 } from '@/src/lib/format';
+import { formatRateAmount } from '@/src/lib/rateAmount';
 import type { LabourClass, LabourPersonKey, LabourRatePerson, RateBasis, RateSource } from '@/src/lib/db/labourCost';
 
 /** One name for a person everywhere on the page: the people list row, or the login where there is none. */
@@ -21,7 +21,7 @@ export function useRateText(classes: LabourClass[], currency: string) {
     const number = (text: string) => formatNumberMax2(Number(text));
     return {
       className, roleName, number,
-      money: (amount: string, code = true) => formatExactMoney(amount, currency, getNumberLocale(), { trimZeroFraction: true, ...(code ? { currencyDisplay: 'code' as const } : {}) }) ?? amount,
+      money: (amount: string, code = true) => formatRateAmount(amount, currency, code),
       basis: (basis: RateBasis) => t(`administration:labourCost.basis.${basis}`, basis),
       /** A person without an own rate takes the rate of a role or a class: that one is named. */
       source: (r: { source: RateSource; roleKey: string | null; classId: string }) => r.source === 'class'

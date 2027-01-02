@@ -547,7 +547,8 @@ const WorkOrderDetail: React.FC = () => {
             <WorkOrderCheckpoints workOrderId={row.id} projectManagerId={project?.project_manager_id ?? null} status={row.status} />
             <WhenNearViewport rootMargin="0px" minHeight={0} force={location.hash === '#site-location'}>
               <SiteLocationSection workOrderId={row.id} projectId={row.project_id} siteWarehouseId={row.site_warehouse_id ?? null}
-                areaId={row.area_id} groupId={row.group_id} checkInRadius={row.area_radius_m} status={row.status} />
+                areaId={row.area_id} groupId={row.group_id} checkInRadius={row.area_radius_m} status={row.status}
+                nameType={{ woNumber: row.wo_number, shortName: row.short_name ?? null, typeId: row.work_order_type_id ?? null, typeLabel: row.type_label ?? null }} />
             </WhenNearViewport>
             <ResponsiblePersonSection workOrderId={row.id} responsiblePersonId={row.responsible_person_id ?? null} responsiblePerson={row.responsible_person} />
             <ScopeSection projectId={row.project_id} workOrderId={row.id} progress={progress} isPending={allocations.isPending || boq.isPending || bastList.isPending} isError={allocations.isError || boq.isError || bastList.isError}

@@ -7,6 +7,7 @@
 import { test, expect } from '@playwright/test';
 import { exactly, pickComboboxOption } from './helpers';
 import { need, ORG_ID, serviceClient } from './support/jobJourney';
+import { expectJobEvents, installJobTap } from './support/jobAnalytics';
 import { roleJobUser } from './support/roleJobUser';
 import { runId } from './support/jobFixtures';
 
@@ -35,6 +36,7 @@ test.afterEach(async () => {
 });
 
 test('JOB-3862 the Equipment Officer checks a full-month rental bill mid-month and it matches', async ({ page }) => {
+  await installJobTap(page);
   await officer!.signIn(page);
   await page.clock.setFixedTime(new Date('2026-09-18T03:00:00Z')); // the 18th, mid-morning in the organisation's time zone
   await page.goto('/equipment/availability');
@@ -44,10 +46,12 @@ test('JOB-3862 the Equipment Officer checks a full-month rental bill mid-month a
   await expect(page.getByLabel('Invoice period to')).toHaveValue('30 Sep 2026');
   await pickComboboxOption(page, page, /^Rented machine$/, exactly(code), code);
   await page.getByLabel('Vendor invoice amount').fill('30000');
+  await expectJobEvents(page, 'CF-EQ-3', ['user_job_started']);
   await page.getByRole('button', { name: 'Check invoice' }).click();
 
   const result = page.getByRole('region', { name: 'Check result' });
   await expect(result.getByText('The invoice matches the expected amount', { exact: true })).toBeVisible({ timeout: 20_000 });
+  await expectJobEvents(page, 'CF-EQ-3', ['user_job_started', 'user_job_done']);
   const days = result.getByRole('list', { name: '2 days with no status, counted as rented days' });
   await expect(days.getByRole('listitem')).toHaveText([/5 Sep/, /6 Sep/]);
 
