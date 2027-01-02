@@ -1,4 +1,4 @@
--- 3313_day_records_without_rate.sql — the records of a day say that approved hours have no rate, as the cost of the day does (daily profit, REQ-37, REQ-40).
+-- 3363_day_records_without_rate.sql — the records of a day say that approved hours have no rate, as the cost of the day does (daily profit, REQ-37, REQ-40).
 -- The record of a person paid by the day or hour takes the price that people cost (labour_cost_lines) gives its hours, without overtime:
 --   the own rate for every kind of record, else the role rate for a timesheet and the class rate for attendance.
 -- dp_person_days (3282) says which hours have an amount. Hours without one have no fitting rate, so the record has no amount and is missing.
@@ -6,7 +6,7 @@
 -- A timesheet wins over attendance on one project and day, as in people cost, and then the record keeps the price of the timesheet.
 -- Before this, a rate that did not fit priced the record, the records did not add up, and every amount of the group was hidden.
 -- The record of a person paid by the month, the other groups, the arguments and the rights stay.
--- Test: supabase/tests/3313_day_records_without_rate.test.sql. Rollback: rollback/3313_day_records_without_rate_down.sql.
+-- Test: supabase/tests/3363_day_records_without_rate.test.sql. Rollback: rollback/3363_day_records_without_rate_down.sql.
 -- drops: dp_day_records(uuid,uuid,date,boolean,jsonb) | "select d.*, d.hours[array_position(d.projects, p_project)] as here" | the record also takes priced and unpriced of its project
 -- drops: dp_day_records(uuid,uuid,date,boolean,jsonb) | "from public.dp_person_days(p_org, v_workers, p_date, p_date) d where cardinality(v_workers) > 0" | the record also takes priced and unpriced of its project
 -- drops: dp_day_records(uuid,uuid,date,boolean,jsonb) | "else round(d.here * d.hourly, 2) end as amount," | a record without a fitting rate has no amount, and attendance takes the class rate
