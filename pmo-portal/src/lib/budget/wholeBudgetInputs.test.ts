@@ -5,7 +5,8 @@
  */
 import { describe, it, expect } from 'vitest';
 import type { CanonicalBudgetReading } from '@/src/lib/db/projectMoney';
-import { claimsOnOpenOrders, ordersBesideSpending, readingInCents, wholeBudgetInputs } from './wholeBudgetInputs';
+import { claimsOnOpenOrders, ordersBesideSpending } from './idrPosition';
+import { readingInCents, wholeBudgetInputs } from './wholeBudgetInputs';
 
 const reading = (over: Partial<CanonicalBudgetReading> = {}): CanonicalBudgetReading => ({
   projectId: 'p1', ledgerBasis: 'pmo', currency: 'USD', budgetCurrency: 'USD', activeBudgetAmount: '1000.00',
