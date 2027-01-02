@@ -21,10 +21,10 @@ B_ORG=a6120000-0000-4000-8000-00000000000b
 # Write mode also tries one insert and one delete on every organisation-scoped table (#2383): 404 of each, counted in the
 # checks and held to their own floor. Read mode defers them all to write mode.
 SKIPS_READ=86 SKIPS_WRITE=0 MIN_CHECKS_READ=1228 MIN_CHECKS_WRITE=2485 MIN_INSERTS_WRITE=404 MIN_DELETES_WRITE=404
-# The kinds of #2383. Files: six actions in each of 19 buckets. Server functions: one check for each call in
+# The kinds of #2383. Files: six actions in each of 20 buckets. Server functions: one check for each call in
 # isolation-server-calls.json. Database functions: the ones called, and the ones whose answer the sweep judged. The
 # sweep reads its list from the catalog, so these two floors leave room for functions that a migration removes.
-MIN_FILES=114 MIN_SERVER=38 MIN_FUNCTIONS=1200 MIN_FUNCTIONS_JUDGED=1040
+MIN_FILES=120 MIN_SERVER=39 MIN_FUNCTIONS=1200 MIN_FUNCTIONS_JUDGED=1040
 # Fixed ports, because the functions run in a container: the stand-in model answers on the first, nothing on the second.
 MODEL_PORT=54399 LEDGER_ORIGIN=http://host.docker.internal:9
 

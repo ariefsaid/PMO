@@ -20,7 +20,7 @@ do $$ declare t text; begin
     'budget_versions','journal_entries',
     'project_documents','document_categories','agent_threads','agent_runs','agent_attachments','crews','work_order_crews','attendance_photos','crew_tool_reports','crew_tool_report_files','equipment_assets','equipment_downtime_proofs','expense_claims',
     'people','incident_reports','third_party_inspections','procurements','safety_days','safety_toolbox_photos','site_checkpoints','daily_site_reports','stock_documents',
-    'stock_transfers','tasks','quantity_change_requests'] loop
+    'stock_transfers','tasks','quantity_change_requests','payment_requests','payment_request_import_batches'] loop
     execute format('insert into _copy select %L, to_jsonb(x), to_jsonb(x)->>''id'', gen_random_uuid() from public.%I x where org_id = (select min(org::text)::uuid from _side)', t, t);
   end loop;
 end $$;
@@ -74,6 +74,7 @@ update public.project_documents t set status = case i.tbl when 'draft_link' then
     ms_drive_id = 'drive-' || i.id, ms_item_id = 'item-' || i.id, ms_web_url = 'https://example.invalid/' || i.id, ms_item_name = 'x.pdf', ms_item_kind = 'file', ms_linked_by = i.person, ms_linked_at = now()
   from _id i where i.tbl in ('draft_link', 'issued_link') and t.id::text = i.id;
 update public.expense_claims t set status = 'Draft', claimant_id = i.person from _id i where i.tbl = 'expense_claims' and t.id::text = i.id;
+update public.payment_requests t set status = 'draft', requester_id = i.person from _id i where i.tbl = 'payment_requests' and t.id::text = i.id;
 update public.agent_attachments t set owner_id = i.person, thread_id = pg_temp.id_of('agent_threads', i.org)::uuid, storage_path = format('org/%s/agent-attachments/%s', i.org, i.id),
     extracted_text_status = 'ready', extracted_text = 'the words in the file of ' || i.org from _id i where i.tbl = 'agent_attachments' and t.id::text = i.id;
 update public.crew_tool_report_files t set file_path = format('%s/%s/%s/x.jpg', i.org, t.report_id, i.id) from _id i where i.tbl = 'crew_tool_report_files' and t.id::text = i.id;
