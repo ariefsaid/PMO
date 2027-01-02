@@ -9,6 +9,7 @@ import { isMostUrgentLateRow } from '@/src/lib/ui/lateTextRows';
 import { ListPage } from '@/src/components/templates/ListPage';
 import { Button } from '@/src/components/blocks/ActionButton';
 import { NextStepButton } from '@/src/components/blocks/ActionButton/NextStepButton';
+import { SelectionActionBar } from '@/src/components/blocks/SelectionActionBar';
 import { StatusPill } from '@/src/components/blocks/StatusPill';
 import { ListState } from '@/src/components/blocks/ListState';
 import { AgeingStrip } from '@/src/components/finance/AgeingStrip';
@@ -27,13 +28,13 @@ import { initials } from '@/src/lib/initials';
 import { usePaymentChannelNames, usePaymentChannelsOn } from '@/src/hooks/usePaymentChannels';
 import { projectDisplayName } from '@/src/lib/projectDisplayName';
 import { usePayablesPagePosition } from '@/src/hooks/usePayablesPagePosition';
+import { useFastTrackBills } from '@/src/hooks/useProcurementRecords';
+import { useOrgSwitch } from '@/src/hooks/useOrgSwitch';
 import { usePayablesHoldStates, useThreeWayMatchOn } from '@/src/hooks/useThreeWayMatch';
 import { payablesBillStatus, type PayablesBillStatus } from '@/src/lib/finance/financePosition';
 import { NewVendorBillDialog } from './NewVendorBillDialog';
 import { AddToList } from '../payment-requests/slots/AddToList';
-import { ExportPeriod } from '../payment-requests/slots/ExportPeriod';
 import { FastTrackLabel } from '../payment-requests/slots/FastTrackLabel';
-import { ReferenceImport } from '../payment-requests/imports/ReferenceImport';
 import { usePermission } from '@/src/auth/usePermission';
 import { QueueClientCell } from './receivables/InvoiceQueueGrid';
 
@@ -73,6 +74,7 @@ function procurementReference(row: PayableRow): string {
 
 const PayablesPage: React.FC = () => {
   const { t } = useTranslation();
+  const { t: listWord } = useTranslation('paymentLists');
   const navigate = useNavigate();
   const openProcurement = (procurementId: string) => navigate(`/procurement/${procurementId}`, {
     state: { recordContext: { origin: 'finance-payables' } },
@@ -103,6 +105,11 @@ const PayablesPage: React.FC = () => {
   const may = usePermission();
   const canRecordBill = may('create', 'procurementInvoice');
   const canViewMatch = may('view', 'billMatch');
+  const requestsOn = useOrgSwitch('paymentRequests').data === true;
+  const canAddToList = requestsOn && may('create', 'paymentList');
+  // A fast track purchase whose tax nobody confirmed yet: its amount is an estimate. The label of each row shares this read.
+  const fastTrack = useFastTrackBills(canView && requestsOn);
+  const estimatedIds = useMemo(() => new Set((fastTrack.data ?? []).filter((bill) => !bill.tax_confirmed).map((bill) => bill.procurement_id)), [fastTrack.data]);
 
   const projectManagers = useMemo(() => new Map((projects.data ?? []).map((project) => [project.id, project.pm?.full_name ?? ''])), [projects.data]);
   const query = search.trim().toLocaleLowerCase();
@@ -190,7 +197,10 @@ const PayablesPage: React.FC = () => {
       cell: (row) => {
         const status = statusOf(row);
         const variant = status === 'held' ? 'lost' : status === 'scheduled' ? 'warn' : 'neutral';
-        return <><StatusPill variant={variant}>{billStatusWord(t, status)}</StatusPill><FastTrackLabel procurementId={row.procurement.id} /></>;
+        // The hold answers for the whole purchase: with more bills, the ones that agree with the order wait as well.
+        const live = (row.procurement.procurement_invoices ?? []).filter((bill) => !bill.voided_at).length;
+        const notes = [status === 'held' && (live > 1 ? listWord('payables.held') : listWord('heldSub')), estimatedIds.has(row.procurement.id) && listWord('estimated')].filter(Boolean);
+        return <><StatusPill variant={variant}>{billStatusWord(t, status)}</StatusPill><FastTrackLabel procurementId={row.procurement.id} />{notes.map((note) => <span key={String(note)} className="block whitespace-normal text-control text-muted-foreground">{note}</span>)}</>;
       },
       exportValue: (row) => billStatusWord(t, statusOf(row)),
     },
@@ -226,7 +236,7 @@ const PayablesPage: React.FC = () => {
       key: 'next-step', header: t('financeHub:hub.fix.payables.nextStep', 'Next step'), kind: 'text', size: 142, minSize: 142, maxSize: 142,
       cell: (row) => <NextStepButton tone={statusOf(row) === 'scheduled' ? 'accent' : 'warning'} aria-label={t('financeHub:hub.fix.payables.reviewSupplier', 'Review: {{supplier}}', { supplier: row.procurement.vendor?.name ?? row.procurement.title })} onClick={(event) => { event.stopPropagation(); navigate(`/procurement/${row.procurement.id}`, { state: { recordContext: { origin: 'finance-payables' } } }); }}>{t('financeHub:hub.fix.payables.review', 'Review')}</NextStepButton>,
     },
-  ], [ageError, agePending, channelNames.data, channelsOn, lateRows, projectManagers, t, statusOf, navigate]);
+  ], [ageError, agePending, channelNames.data, channelsOn, lateRows, projectManagers, t, listWord, estimatedIds, statusOf, navigate]);
 
   const columnVisibility = useColumnVisibility('finance-payables', columns);
   const [sort, setSort] = useState<SortState | undefined>(undefined);
@@ -321,6 +331,11 @@ const PayablesPage: React.FC = () => {
     </div>,
   };
 
+  const selectedRows = payablesPosition.payables.filter((row) => selectedKeys.has(row.procurement.id));
+  const selecting = selectedRows.length > 0;
+  const selectedTotal = Object.entries(currencyTotals(selectedRows)).map(([currency, amount]) => formatTableMoney(amount / 100, currency)).join(' + ');
+  const exportOff = isPending || isError || agePending || ageError;
+
   return (
     <FigureScope>
     <ListPage
@@ -330,7 +345,7 @@ const PayablesPage: React.FC = () => {
       help={<p>{t('financeHub:hub.payablesHelp', 'Invoice age is counted from the supplier invoice date.')}</p>}
       count={isPending || isError || (overdueFilter && (agePending || ageError)) ? undefined : sortedRows.length}
       total={isPending || isError ? undefined : payablesPosition.payables.length}
-      viewsConfig={{
+      viewsConfig={selecting ? undefined : {
         compact: true,
         ariaLabel: t('financeHub:hub.payablesTitle', 'Payables'),
         value: overdueFilter ? 'overdue' : 'all',
@@ -340,7 +355,7 @@ const PayablesPage: React.FC = () => {
           { value: 'overdue', label: t('uxs05.overdueOnly', 'Overdue only'), count: overdueCountAvailable ? lateRows.length : undefined },
         ],
       }}
-      searchConfig={{
+      searchConfig={selecting ? undefined : {
         value: search,
         onChange: setSearch,
         settled: true,
@@ -351,7 +366,7 @@ const PayablesPage: React.FC = () => {
         resultCount: sortedRows.length,
       }}
       activeFilterCount={overdueFilter ? 1 : 0}
-      filterBuilder={<div className="flex min-w-0 flex-wrap items-center gap-2">
+      filterBuilder={selecting ? undefined : <div className="flex min-w-0 flex-wrap items-center gap-2">
         <ListFilterChips
           defs={filterDefs}
           values={{ status: statusFilter ?? '', supplier: supplierFilter, project: projectFilter }}
@@ -360,7 +375,7 @@ const PayablesPage: React.FC = () => {
         />
         {overdueFilterControl}
       </div>}
-      groupConfig={{
+      groupConfig={selecting ? undefined : {
         label: t('financeHub:hub.group.label', 'Group by'),
         value: groupMode,
         onChange: (next) => setFilter('group', next === 'step' ? '' : next),
@@ -371,20 +386,18 @@ const PayablesPage: React.FC = () => {
           { value: 'project', label: t('financeHub:hub.group.project', 'Group by: Project') },
         ],
       }}
-      columnsConfig={columnVisibility.columnsConfig}
+      columnsConfig={selecting ? undefined : columnVisibility.columnsConfig}
       showing={{ shown: sortedRows.length, total: payablesPosition.payables.length }}
       primaryAction={canRecordBill ? <Button variant="primary" data-testid="new-vendor-bill" onClick={() => setNewBillOpen(true)}>{t('financeHub:hub.newVendorBill.button', 'New vendor bill')}</Button> : undefined}
-      exportImport={{
-        content: (
-          <>
-            <Button variant="outline" loading={busy} disabled={isPending || isError || agePending || ageError} onClick={() => void exportXlsx(sortedRows, columns, 'Payables')}>{t('financeHub:hub.export', 'Export')}</Button>
-            {selectedKeys.size > 0 && <Button variant="outline" loading={busy} disabled={isPending || isError || agePending || ageError} onClick={() => void exportXlsx(payablesPosition.payables.filter((row) => selectedKeys.has(row.procurement.id)), columns, 'Payables')}>{t('financeHub:hub.exportSelected', 'Export selected')}</Button>}
-            <AddToList purchaseIds={[...selectedKeys]} onAdded={() => setSelectedKeys(new Set())} />
-            <ExportPeriod />
-            <ReferenceImport />
-          </>
-        ),
+      exportImport={selecting ? undefined : {
+        content: <Button variant="outline" loading={busy} disabled={exportOff} onClick={() => void exportXlsx(sortedRows, columns, 'Payables')}>{t('financeHub:hub.export', 'Export')}</Button>,
       }}
+      bulkBar={<div className={selecting ? 'flex border-b p-3' : 'hidden'}>
+        <SelectionActionBar label={listWord('add.actions')} summary={listWord('add.selected', { count: selectedRows.length, total: selectedTotal })}>
+          <Button variant="outline" loading={busy} disabled={exportOff} onClick={() => void exportXlsx(selectedRows, columns, 'Payables')}>{t('financeHub:hub.exportSelected', 'Export selected')}</Button>
+          <AddToList purchaseIds={selectedRows.map((row) => row.procurement.id)} onAdded={() => setSelectedKeys(new Set())} />
+        </SelectionActionBar>
+      </div>}
     >
       <div className="mb-3 empty:hidden"><FigureHiddenLine /></div>
       <div className="flex min-w-0 flex-col">
@@ -435,6 +448,7 @@ const PayablesPage: React.FC = () => {
         className="rounded-t-none border-t-0"
       />
       {!isPending && !isError && payablesPosition.payablesUnknownCount > 0 && <p className="mt-2 text-control text-muted-foreground">{t('financeHub:hub.fix.payables.unknownNote', { defaultValue: payablesPosition.payablesUnknownCount === 1 ? '{{count}} invoice has no amount and is left out of the total' : '{{count}} invoices have no amount and are left out of the total', count: payablesPosition.payablesUnknownCount })}</p>}
+      {selecting && canAddToList && <p className="p-3 text-right text-control text-muted-foreground">{listWord('add.foot')}</p>}
       </div>
       </div>
       {newBillOpen && <NewVendorBillDialog onClose={() => setNewBillOpen(false)} />}

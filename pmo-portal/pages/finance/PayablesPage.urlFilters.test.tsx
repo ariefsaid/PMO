@@ -24,6 +24,10 @@ vi.mock('@/src/hooks/usePaymentChannels', () => ({
   usePaymentChannelsOn: () => ({ on: false }),
   usePaymentChannelNames: () => ({ data: undefined }),
 }));
+vi.mock('@/src/hooks/useProcurementRecords', () => ({
+  useFastTrackBills: () => ({ data: [] }), usePaymentListMutations: () => ({}), usePaymentLists: () => ({}), usePaymentList: () => ({}),
+}));
+vi.mock('@/src/hooks/useOrgSwitch', () => ({ useOrgSwitch: () => ({ data: false }) }));
 vi.mock('@/src/hooks/useThreeWayMatch', () => ({
   useThreeWayMatchOn: () => ({ on: false }),
   usePayablesHoldStates: () => ({ data: undefined }),
