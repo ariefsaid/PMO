@@ -54,13 +54,13 @@ select is(pg_temp.received('f1'), 'Pipe 5, Valve 0', 'received items: a reversed
 -- ── the fast track ─────────────────────────────────────────────────────────────────────────────────
 create function pg_temp.blocked(us text[], k text) returns text language sql as $$ select pg_temp.parts(us, k, '{may,fast_track_blocked}') $$;
 do $$ begin perform pg_temp.purchase('p3'), pg_temp.request('r3', 'p3', '{"handling":"fast_track"}'),
-  pg_temp.purchase('p4', '{"status":"Requested","approver":null}'), pg_temp.request('r4', 'p4', '{"handling":"fast_track","made":true}'); end $$;
+  pg_temp.purchase('p4', '{"status":"Requested","approver":null,"total":100}'), pg_temp.request('r4', 'p4', '{"handling":"fast_track","made":true}'); end $$;
 select is(pg_temp.blocked(array['ex', 'f1', 'en', 'ad'], 'r3'), 'ad -, en -, ex -, f1 -', 'fast track: no reason while the holder can approve, and none for a person who holds no step');
 select is(pg_temp.blocked(array['ex', 'f1'], 'r4'), 'ex -, f1 needs_purchase_approver', 'fast track: a purchase that waits for its approval needs a person who may approve it');
 select is((select string_agg(k || ' ' || left(pg_temp.try(k, pg_temp.decide('r4', 'fast_track')), 21), ', ' order by k) from unnest(array['ex', 'f1']) k), 'ex approved, f1 42501 approval routin', 'fast track: and the decision answers the same');
-do $$ begin perform pg_temp.purchase('p7', '{"status":"Requested","approver":null}'), pg_temp.request('r7', 'p7', '{"handling":"fast_track"}'); end $$;
-select is(pg_temp.blocked(array['ex', 'f1'], 'r7'), 'ex purchase_waiting, f1 purchase_waiting', 'fast track: a purchase that the request does not approve needs its own approval first');
-select is(left(pg_temp.try('ex', pg_temp.decide('r7', 'fast_track')), 32), '23514 PR_GATE: awaiting_approval', 'fast track: and the decision answers the same for it');
+do $$ begin perform pg_temp.purchase('p9', '{"status":"Requested","approver":null}'), pg_temp.request('r9', 'p9', '{"handling":"fast_track"}'); end $$;
+select is(pg_temp.blocked(array['ex', 'f1'], 'r9'), 'ex purchase_waiting, f1 purchase_waiting', 'fast track: a purchase that the request does not approve needs its own approval first');
+select is(left(pg_temp.try('ex', pg_temp.decide('r9', 'fast_track')), 32), '23514 PR_GATE: awaiting_approval', 'fast track: and the decision answers the same for it');
 -- A route that is open to every approver names its default approvers only, and accepts the others too: 3269_payment_request_whole_path, 'three: the Executive decides it'.
 update procurements set status = 'Cancelled' where id = pg_temp.i('p3');
 update payment_requests set status = 'waiting' where id = pg_temp.i('r3');
