@@ -60,3 +60,25 @@ export function setStepRefusal(requestId: string, refusal: { stepId: string; err
   tell();
 }
 export const useStepRefusal = (requestId: string) => useSyncExternalStore(subscribe, () => refusals.get(requestId) ?? null);
+
+/** The payment of a purchase takes the tax of its bills in the same way: one panel for each bill, under this key. */
+export const paymentTaxKey = (procurementId: string) => `payment:${procurementId}`;
+
+const shared = new Map<string, string | number>();
+/** One value that the payment form and the tax above it both show. It is gone with the part that gave it. */
+function useShare(key: string | null, value: string | number | null): void {
+  useLayoutEffect(() => {
+    if (key === null || value === null) return undefined;
+    shared.set(key, value);
+    tell();
+    return () => { shared.delete(key); tell(); };
+  }, [key, value]);
+}
+const useShared = (key: string | null) => useSyncExternalStore(subscribe, () => (key === null ? undefined : shared.get(key)));
+
+/** The bill that the open payment form names: '' while it names none, `undefined` without a form. */
+export const useSharePaymentBill = (procurementId: string | null, billId: string) => useShare(procurementId && `bill:${procurementId}`, billId);
+export const usePaymentBill = (procurementId: string) => useShared(`bill:${procurementId}`) as string | undefined;
+/** The tax chosen for a bill and not saved yet. */
+export const useShareChosenTax = (billId: string, amount: number | null) => useShare(`tax:${billId}`, amount);
+export const useChosenTax = (billId: string | null) => useShared(billId && `tax:${billId}`) as number | undefined;

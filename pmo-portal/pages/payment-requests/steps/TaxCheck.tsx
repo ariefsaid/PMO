@@ -41,7 +41,7 @@ const TaxPanel: React.FC<{ detail: PaymentRequestDetail; stepId: string }> = ({ 
           <Fact label={t('amounts.net', 'Before tax')}>{show(money.net)}</Fact>
           <Fact label={t('amounts.vat', 'VAT')}>{show(money.tax)}</Fact>
         </dl>
-        <WithheldTaxFields tax={tax} net={money.net} currency={request.currency} id="tax-check-amount" />
+        <WithheldTaxFields tax={tax} net={money.net} currency={request.currency ?? ''} id="tax-check-amount" />
         <Figures className="border-t border-border pt-3" rows={[
           { key: 'total', label: t('amounts.total', 'Invoice total'), value: show(money.total) },
           { key: 'withheld', label: t('amounts.withheld', 'Withheld tax'), value: withheld === null ? '—' : withheld === 0 ? show(0) : `−${show(withheld)}` },

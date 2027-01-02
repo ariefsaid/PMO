@@ -1,5 +1,4 @@
 import { useTranslation } from 'react-i18next';
-import { formatOptions } from './formatOptions';
 import type { PaymentRequestStep, PersonName, WithheldTaxType } from '@/src/lib/paymentRequests/contract';
 import type { StepView } from './stepModel';
 
@@ -22,7 +21,8 @@ export function useStepWords() {
     /** "you or Tono": the reader first, then the others. */
     people: (holders: readonly PersonName[], me: string | undefined): string => {
       const others = holders.filter((person) => person.id !== me).map((person) => person.name);
-      return formatOptions(others.length < holders.length ? [t('people.you', 'you'), ...others] : others);
+      const names = others.length < holders.length ? [t('people.you', 'you'), ...others] : others;
+      return names.length < 2 ? names.join('') : t('people.or', '{{names}} or {{last}}', { names: names.slice(0, -1).join(', '), last: names[names.length - 1] });
     },
   };
 }

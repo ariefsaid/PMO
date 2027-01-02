@@ -1,4 +1,4 @@
-import { formatCurrency } from '@/src/lib/format';
+import { formatCurrency, formatNumberExact } from '@/src/lib/format';
 import { netOf } from '@/src/lib/vendorWithholding';
 import type { PaymentRequestDetail, PaymentRequestFields, PaymentRequestStep } from '@/src/lib/paymentRequests/contract';
 
@@ -112,8 +112,8 @@ export function stepsAfterResend(detail: PaymentRequestDetail, changes: ResendCh
   return [...list.filter((s) => s.repeats), ...list.filter((s) => !s.repeats)];
 }
 
-/** An amount that a person decides on: the cents show when there are any. */
-export const exactMoney = (value: number, currency: string): string => formatCurrency(value, currency, { precision: Number.isInteger(value) ? 'whole' : 'minor' });
+/** An amount that a person decides on: the cents show when there are any. Without a currency it is the plain number. */
+export const exactMoney = (value: number, currency: string | null): string => (currency ? formatCurrency(value, currency, { precision: Number.isInteger(value) ? 'whole' : 'minor' }) : formatNumberExact(value));
 
 /** The settings card "Steps and people". */
 export const STEP_SETTINGS_ID = 'payment-request-steps';
