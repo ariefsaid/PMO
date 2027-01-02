@@ -100,6 +100,19 @@ test('JOB-claim-link-costs a project control manager reads a purchase and its cl
       await shot('project-once-1440');
     });
 
+    await test.step('a claim that adds nothing stays in the cost records and names the reason', async () => {
+      const bolts = await workOrder('Bolt supply');
+      const carried = claim(bolts, 'Bolts paid in cash', [[200, purchase(bolts, 'Bolts', 200)]]);
+      await openCosts(page, bolts);
+      await expect(page.getByTestId('wo-category-direct-total')).toContainText(usd('200'));
+      await openCostLedger(page);
+      await expect(page.getByTestId('cost-total-vendor_bill')).toContainText(usd('200'));
+      await expect(page.getByTestId(`cost-line-${carried}`)).toContainText('Counted with its purchase');
+      await shot('claim-counted-with-purchase-1440');
+      await page.goto(`/projects/${project.id}/budget`);
+      await expect(page.locator('main')).toContainText(usd('1,650'), FIRST_LOAD);
+    });
+
     await test.step('the work order figure fits a phone', async () => {
       await page.setViewportSize({ width: 390, height: 844 });
       await openCosts(page, linked);
@@ -116,7 +129,7 @@ test('JOB-claim-link-costs a project control manager reads a purchase and its cl
       await openCosts(page, linked);
       await expect(page.getByTestId('wo-category-direct-total')).toContainText(usd('1,750'));
       await page.goto(`/projects/${project.id}/budget`);
-      await expect(page.locator('main')).toContainText(usd('2,350'), FIRST_LOAD);
+      await expect(page.locator('main')).toContainText(usd('2,550'), FIRST_LOAD);
     });
   } finally {
     removeJobOrganization(org.id);
