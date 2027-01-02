@@ -391,6 +391,11 @@ describe('repositories object shape (ADR-0017 API seam)', () => {
       // needed-by accessors added with 1124d so purchasing pages stay behind this seam.
       [
         'approveAmount',
+        // The days that a rental or fuel bill covers (daily profit, REQ-26).
+        'billCovers',
+        'fuelItemIds',
+        'removeBillCover',
+        'saveBillCover',
         'captureVendorInvoice',
         'create',
         'createDocument',
