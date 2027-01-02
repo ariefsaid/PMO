@@ -1,4 +1,3 @@
-import { StepEntryProvider } from '../steps/stepEntry';
 import React, { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate, useParams } from 'react-router';
@@ -19,6 +18,7 @@ import { formatDay } from '@/src/lib/format';
 import type { PaymentListDetail } from '@/src/lib/paymentRequests/contract';
 import { refusalLine, useRefusalText } from '@/src/lib/refusals';
 import { PausedNotice } from '../PausedNotice';
+import { StepEntryProvider } from '../steps/stepEntry';
 import { ListBuild } from './ListBuild';
 import { ListDecide } from './ListDecide';
 import { LIST_TONE, isDraft } from './listModel';
@@ -105,7 +105,6 @@ const ListRecord: React.FC<{ detail: PaymentListDetail; onBack: () => void }> = 
   );
 };
 
-/** `/finance/payment-lists/:id`: one payment list (`usePaymentList`). It hosts `ListBuild`, `ListDecide` and `ListPay`. Exported from `pages/finance/PayablesPage.tsx`. */
 const PaymentListPageContent: React.FC = () => {
   const { t } = useTranslation('paymentLists');
   const { id } = useParams();
@@ -123,4 +122,5 @@ const PaymentListPageContent: React.FC = () => {
   );
 };
 
+/** `/finance/payment-lists/:id`: one payment list (`usePaymentList`). It hosts `ListBuild`, `ListDecide` and `ListPay`. Exported from `pages/finance/PayablesPage.tsx`. */
 export const PaymentListPage: React.FC = () => <StepEntryProvider><PaymentListPageContent /></StepEntryProvider>;

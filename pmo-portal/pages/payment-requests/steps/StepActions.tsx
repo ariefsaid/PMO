@@ -1,4 +1,4 @@
-import React, { useId, useState } from 'react';
+import React, { useEffect, useId, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useQueryClient } from '@tanstack/react-query';
 import { Button } from '@/src/components/blocks/ActionButton';
@@ -33,6 +33,7 @@ export const StepActions: React.FC<StepActionsProps> = ({ detail }) => {
   const [returning, setReturning] = useState(false);
   const [returnError, setReturnError] = useState<string | null>(null);
   const requestId = detail.request.id;
+  useEffect(() => () => setStepRefusal(requestId, null), [requestId, setStepRefusal]);
   if (!held) return null;
 
   const makesInvoice = t('actions.finance', 'Approve and create invoice');

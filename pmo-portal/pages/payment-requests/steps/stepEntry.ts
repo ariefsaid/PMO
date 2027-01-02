@@ -22,12 +22,14 @@ function createStore() {
   const listeners = new Set<Listener>();
   const tell = () => { for (const listener of listeners) listener(); };
   const subscribe = (listener: Listener) => { listeners.add(listener); return () => { listeners.delete(listener); }; };
+  /** Saves what the panels hold, then returns what they send with the approval. */
   const collectStepEntries = async (stepId: string): Promise<Partial<Pick<DecideStepInput, 'seen' | 'comment' | 'taxType' | 'taxAmount'>>> => {
     const held = [...(entries.get(stepId)?.values() ?? [])];
     const saved: Partial<Pick<DecideStepInput, 'seen'>> = {};
     for (const entry of held) Object.assign(saved, await entry.before?.());
     return Object.assign(saved, ...held.map((entry) => entry.input?.() ?? {}));
   };
+  /** The last refusal of a decision on this request. It stays when the page loads again, so the person can read why. */
   const setStepRefusal = (requestId: string, refusal: { stepId: string; error: unknown } | null) => {
     if (refusal) refusals.set(requestId, refusal);
     else if (!refusals.delete(requestId)) return;
@@ -35,6 +37,7 @@ function createStore() {
   };
   return { entries, refusals, shared, tell, subscribe, collectStepEntries, setStepRefusal };
 }
+/** One store for each page. Mount the provider above every part that closes or loads again. */
 const StepEntryContext = createContext<ReturnType<typeof createStore> | null>(null);
 export function StepEntryProvider({ children }: { children: ReactNode }) {
   const [store] = useState(createStore);
@@ -73,7 +76,6 @@ export function useStepReason(stepId: string | null): string | null {
   return useSyncExternalStore(subscribe, () => (stepId ? [...(entries.get(stepId)?.values() ?? [])].find((entry) => entry.reason !== null)?.reason ?? null : null));
 }
 
-/** The last refusal remains available while the provider is mounted. */
 export function useStepRefusal(requestId: string) {
   const { subscribe, refusals } = useStepStore();
   return useSyncExternalStore(subscribe, () => refusals.get(requestId) ?? null);
