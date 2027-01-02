@@ -38,6 +38,7 @@
 -- drops: daily_profit_day(jsonb) | "\"missingCount\": 0, \"foreignCount\": 0, \"foreign\": [], \"failed\": false, \"peopleCount\": null}'::jsonb) from public.dp_cost_groups(v_org) g))" | the empty answer is replaced by the figures
 -- drops: daily_profit_day(jsonb) | "from public.org_working_days(v_org, v_date, v_date) w)," | the empty answer is replaced by the figures
 -- drops: daily_profit_day(jsonb) | "'records', '[]'::jsonb, 'changes', '[]'::jsonb);" | the empty answer is replaced by the figures
+-- drops: daily_profit_day(jsonb) | "end if;" | the empty answer is replaced by the figures
 
 create function public.dp_day_records(p_org uuid, p_project uuid, p_date date, p_pay boolean, p_groups jsonb) returns jsonb
   language plpgsql stable security definer set search_path = public, pg_temp set plan_cache_mode = force_custom_plan as $$
