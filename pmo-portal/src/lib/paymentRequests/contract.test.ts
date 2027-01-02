@@ -34,7 +34,7 @@ const writtenKinds = (part: 'request' | 'list'): string[] => {
   const logged = new RegExp(String.raw`payment_${part}_log\((?:[^,()]+,\s*)${part === 'list' ? '{3}' : ''}${kind}`, 'g');
   const inserted = new RegExp(String.raw`insert into public\.payment_${part}_events \([^)]*\)\s*(?:select|values \()[^;']*?('\w+')`, 'g');
   const found = [...epic.matchAll(logged), ...epic.matchAll(inserted)].flatMap((m) => words(m[1].replace(/case when .*? then/, '')));
-  return [...new Set([...found, ...(part === 'request' ? [...dispatch.matchAll(/kind: ([^,]*),/g)].flatMap((m) => words(m[1])) : [])])].sort();
+  return [...new Set([...found, ...(part === 'request' ? [...dispatch.matchAll(/type BillPress = ([^;]*);/g)].flatMap((m) => words(m[1])) : [])])].sort();
 };
 
 describe('the payment request contract agrees with the database', () => {

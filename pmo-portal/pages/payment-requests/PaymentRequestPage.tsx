@@ -40,6 +40,7 @@ import { FinanceApproval } from './steps/FinanceApproval';
 import { LinkOrder } from './steps/LinkOrder';
 import { ReturnedForm } from './steps/ReturnedForm';
 import { StepActions } from './steps/StepActions';
+import { heldStep, STEP_SETTINGS_PATH } from './steps/stepModel';
 import { StepStrip } from './steps/StepStrip';
 import { TakeOver } from './steps/TakeOver';
 import { TaxCheck } from './steps/TaxCheck';
@@ -106,18 +107,18 @@ const EditRequest: React.FC<{ detail: PaymentRequestDetail; onSaved: () => Promi
     <>
       <RequestFormEditor context={context.data} detail={detail} title={returned ? nameOf(detail, t('form.title', 'Request payment')) : t('form.title', 'Request payment')}
         action={cancel.item && <RecordMenu items={[cancel.item]} ariaLabel={t('page.actions', 'Actions of the request')} />}
-        top={returned ? <ReturnedForm detail={detail} /> : undefined}
-        onCancel={() => navigate(LIST)} onSaved={() => void onSaved()} onSent={() => void onSaved()} />
+        top={returned ? (form) => <ReturnedForm detail={detail} form={form} /> : undefined}
+        onCancel={() => navigate(LIST)} onSaved={onSaved} onSent={onSaved} />
       {cancel.dialog}
     </>
   );
 };
 
-const Facts: React.FC<{ facts: { label: string; value: React.ReactNode }[] }> = ({ facts }) => (
+const Facts: React.FC<{ facts: { label: string; value: React.ReactNode; lead?: boolean }[] }> = ({ facts }) => (
   <dl className="flex flex-wrap gap-x-10 gap-y-3 max-sm:flex-col max-sm:gap-y-2">
     {facts.map((f) => (
       <div key={f.label} className="min-w-0 max-sm:flex max-sm:items-baseline max-sm:justify-between max-sm:gap-4">
-        <dt className="text-sm text-muted-foreground">{f.label}</dt><dd className="break-words text-sm font-medium text-foreground max-sm:text-end">{f.value}</dd>
+        <dt className="text-sm text-muted-foreground">{f.label}</dt><dd className={cn('break-words font-medium text-foreground max-sm:text-end', f.lead ? 'text-xl font-semibold tabular-nums' : 'text-sm')}>{f.value}</dd>
       </div>
     ))}
   </dl>
@@ -133,7 +134,7 @@ const FactsCard: React.FC<{ phone: boolean; title: string; children: React.React
 
 /** A request that the reader follows or checks. */
 const RequestRecord: React.FC<{ detail: PaymentRequestDetail }> = ({ detail }) => {
-  const { t } = useTranslation(['paymentRequests', 'common']);
+  const { t } = useTranslation(['paymentRequests', 'paymentRequestsSteps', 'common']);
   const navigate = useNavigate();
   const phone = !useIsDesktop(640);
   const me = useAuth().currentUser?.id;
@@ -152,7 +153,7 @@ const RequestRecord: React.FC<{ detail: PaymentRequestDetail }> = ({ detail }) =
   const nobody = detail.stuck;
   // With no person for the step, the badge names the state and the notice names the step.
   const badge = requestBadge({ status: request.status, waiting: nobody ? [] : holders, paymentState: detail.paid_amount > 0 ? (total !== null && detail.paid_amount >= total ? 'paid' : 'part_paid') : null }, t);
-  const myStep = detail.steps.find((s) => s.id === may.decide_step_id)?.step;
+  const myStep = heldStep(detail)?.step;
   const isRequester = request.requester_id === me;
   const closing = [...detail.events].sort((a, b) => b.at.localeCompare(a.at)).find((e) => e.kind === request.status);
   const closedByPurchase = closing && typeof closing.data === 'object' && closing.data !== null && !Array.isArray(closing.data) && closing.data.reason === 'purchase_cancelled';
@@ -170,6 +171,8 @@ const RequestRecord: React.FC<{ detail: PaymentRequestDetail }> = ({ detail }) =
       </div>
     );
   }) : [];
+  // A phone gives the holder a notice of its own: the step, then the person. The person who decides needs no such notice.
+  const phoneHolders = request.status === 'waiting' && !myStep ? holders.filter((h) => h.holders.length > 0) : [];
   const supplierName = request.supplier_name ?? request.new_supplier_name;
   const asker = request.requester_name && <span>{t('page.askedBy', 'Requested by')} <strong className="font-semibold text-foreground">{request.requester_name}</strong>, {formatDay(request.sent_at ?? request.created_at)}</span>;
 
@@ -180,15 +183,28 @@ const RequestRecord: React.FC<{ detail: PaymentRequestDetail }> = ({ detail }) =
     { label: t('page.invoiceAmount', 'Invoice amount'), value: money(total), figure: true },
     ...(request.wanted_payment_date ? [{ label: t('page.wanted', 'Wanted by'), value: formatDay(request.wanted_payment_date) }] : []),
   ];
+  // The panel of the decision gives these amounts already, beside the order.
+  const amountsAbove = myStep === 'finance' || (myStep === 'project' && !phone);
+  const beforeTax = { label: t('page.beforeTax', 'Before tax'), value: money(amount === null ? null : inclusive ? Math.round((amount - tax) * 100) / 100 : amount) };
+  const wanted = t('page.wanted', 'Wanted by');
+  // On a phone the project approver reads first what the decision needs.
+  const deciding = phone && myStep === 'project';
+  const decisionFacts = deciding ? [
+    beforeTax,
+    ...(detail.order_comparison ? [{ label: t('paymentRequestsSteps:amounts.unbilled', 'Received, not billed yet'), value: money(Math.max(0, Math.round((detail.order_comparison.received_value - detail.order_comparison.billed_total) * 100) / 100)) }] : []),
+    ...stats.filter((s) => s.label === wanted),
+  ] : [];
   const invoiceFacts = [
     request.invoice_number ? { label: t('term.invoiceNumber', 'Invoice number'), value: request.invoice_number } : { label: t('form.noNumberKind', 'Type of document'), value: request.no_number_kind ?? '—' },
     { label: t('term.invoiceDate', 'Invoice date'), value: request.invoice_date ? formatDay(request.invoice_date) : '—' },
-    { label: t('page.beforeTax', 'Before tax'), value: money(amount === null ? null : inclusive ? Math.round((amount - tax) * 100) / 100 : amount) },
-    { label: t('page.vat', 'VAT'), value: money(tax) },
+    ...(amountsAbove || deciding ? [] : [beforeTax]),
+    ...(amountsAbove ? [] : [{ label: t('page.vat', 'VAT'), value: money(tax) }]),
     { label: t('term.category', 'Budget category'), value: request.budget_category ? budgetCategoryLabel(request.budget_category, t) : '—' },
     ...(request.payment_channel_name ? [{ label: t('term.channel', 'Payment channel'), value: request.payment_channel_name }] : []),
   ];
+  const steps = request.origin !== 'imported' && <RecordSection title={t('page.steps', 'Steps')}><StepStrip detail={detail} short={!myStep} /></RecordSection>;
   const documents = <RequiredDocumentRows documents={detail.documents} files={detail.files} requestId={request.id} canEdit={false} onView={setViewed} />;
+  const history = <RequestHistory detail={detail} onView={setViewed} />;
 
   const notice = (tone: 'plain' | 'warning', icon: IconName, title: string, text: React.ReactNode, action?: React.ReactNode) => (
     <div className="mb-4 flex flex-wrap items-center gap-3">
@@ -199,7 +215,9 @@ const RequestRecord: React.FC<{ detail: PaymentRequestDetail }> = ({ detail }) =
       {action}
     </div>
   );
-  const settingsLink = <Link to="/administration/accounting#payment-requests" className={buttonClasses('outline', 'sm')}>{t('page.openStepSettings', 'Open the step settings')}</Link>;
+  const settingsLink = <Link to={STEP_SETTINGS_PATH} className={buttonClasses('outline', 'sm')}>{t('page.openStepSettings', 'Open the step settings')}</Link>;
+  const checkers = [...new Set(holders.flatMap((h) => h.holders.map((p) => p.name ?? '')))];
+  const ownText = checkers.length > 1 ? t('page.ownTextOthers', '{{name}} or another checker checks it.', { name: checkers[0] }) : t('page.ownText', '{{names}} checks it.', { names: checkers[0] });
   const notices = (
     <>
       {request.status === 'cancelled' && closedByPurchase && notice('plain', 'info', t('page.purchaseCancelledTitle', 'This request was cancelled because its purchase was cancelled'),
@@ -209,7 +227,7 @@ const RequestRecord: React.FC<{ detail: PaymentRequestDetail }> = ({ detail }) =
       {nobody && (can('manage', 'paymentRequest')
         ? notice('warning', 'user', t('page.stuckAdminTitle', 'No person can take this step'), t('page.stuckAdminText', 'The last approver is no longer active. Name a person in the step settings. The request then opens for that person.'), settingsLink)
         : notice('warning', 'alert', t('page.stuckTitle', 'This request waits for another approver'), isRequester ? t('page.stuckText', 'You are the only person who holds this step. An Admin was told and must name another person.') : t('page.stuckOtherText', 'No person holds this step. An Admin was told and must name one.')))}
-      {request.status === 'waiting' && isRequester && !nobody && holders.some((h) => h.holders.length > 0) && can('reassign', 'paymentRequest') && notice('plain', 'lock', t('page.ownTitle', 'You asked for this payment'), t('page.ownText', '{{names}} checks it.', { names: formatList([...new Set(holders.flatMap((h) => h.holders.map((p) => p.name ?? '')))]) }))}
+      {request.status === 'waiting' && isRequester && !nobody && holders.some((h) => h.holders.length > 0) && can('reassign', 'paymentRequest') && notice('plain', 'lock', t('page.ownTitle', 'You asked for this payment'), ownText)}
     </>
   );
 
@@ -223,7 +241,7 @@ const RequestRecord: React.FC<{ detail: PaymentRequestDetail }> = ({ detail }) =
         items={[{ value: 'overview', label: t('page.overview', 'Overview') }]} value="overview" onChange={() => {}} ariaLabel={t('page.overview', 'Overview')} idBase="payment-request"
         sideFrom="compact"
         sideTop={viewed ? <FileViewer file={viewed} onClose={() => setViewed(null)} /> : undefined}
-        sidePanel={phone ? undefined : <RecordSection flush title={t('term.history', 'History')}><RequestHistory detail={detail} /></RecordSection>}
+        sidePanel={phone ? undefined : <RecordSection flush title={t('term.history', 'History')}>{history}</RecordSection>}
         beforeTabs={<PausedNotice paused={detail.paused} />}
         header={(
           <RecordHeader
@@ -242,31 +260,38 @@ const RequestRecord: React.FC<{ detail: PaymentRequestDetail }> = ({ detail }) =
             primaryAction={may.decide_step_id ? <StepActions detail={detail} /> : undefined}
             menuItems={cancel.item ? [cancel.item] : []}
             menuLabel={t('page.actions', 'Actions of the request')}
-            band={phone ? undefined : <>{notices}<StepStrip detail={detail} /></>}
+            band={phone ? undefined : <>{notices}{/* The cells reach the edges of the header card. */}<div className="-mx-4 -mb-3 overflow-hidden rounded-b-card border-t border-border first:-mt-[calc(0.75rem+1px)] empty:hidden"><StepStrip detail={detail} /></div></>}
           />
         )}
       >
         <div role="tabpanel" id={tabPanelId('payment-request', 'overview')} aria-labelledby={tabId('payment-request', 'overview')}>
           {phone && notices}
-          {phone && holderLine.length > 0 && <StatusNotice tone="warning" density="roomy" foreground role="note" className={cn('mb-[var(--space-panel-gap)]', WAITING_NOTICE)}><div className="flex flex-col gap-1">{holderLine}</div></StatusNotice>}
-          {phone && <div className="mb-[var(--space-panel-gap)] empty:hidden"><StepStrip detail={detail} /></div>}
           <RecordStack>
+            {phone && phoneHolders.length > 0 && (
+              <StatusNotice tone="warning" density="roomy" foreground role="note" className={WAITING_NOTICE}>
+                <div className="flex flex-col gap-2">{phoneHolders.map((h) => (
+                  <div key={h.step} data-testid="request-holder" className="flex items-start gap-2"><Icon name="user" aria-hidden className="mt-0.5 size-4 shrink-0 text-muted-foreground" /><div><p className="font-semibold">{t(`step.${h.step}`, h.step)}</p><p>{t('page.holderWaits', 'Waiting for {{names}}, since {{date}}', { names: formatList(h.holders.map((p) => p.name ?? '')), date: formatDay(h.opened_at) })}</p></div></div>))}</div>
+              </StatusNotice>)}
+            {phone && !myStep && steps}
             {(may.move_route || request.handling === 'fast_track') && <FastTrack detail={detail} />}
-            {may.take_over && <TakeOver detail={detail} />}
+            <TakeOver detail={detail} />
             {may.link_order && <LinkOrder detail={detail} />}
-            {myStep === 'documents' && <DocumentCheck detail={detail} />}
+            {myStep === 'documents' && <DocumentCheck detail={detail} onView={setViewed} />}
             {myStep === 'tax' && <TaxCheck detail={detail} />}
-            {myStep === 'finance' && <FinanceApproval detail={detail} />}
+            {(myStep === 'finance' || myStep === 'project') && <FinanceApproval detail={detail} amountsInFacts={phone} />}
             <FactsCard phone={phone} title={t('form.invoice', 'Invoice')}>
-              <Facts facts={phone ? [...stats.filter((s) => s.figure), ...invoiceFacts, ...stats.filter((s) => !s.figure)] : invoiceFacts} />
+              <Facts facts={phone ? [...stats.filter((s) => s.figure).map((s) => ({ ...s, lead: Boolean(myStep) })), ...decisionFacts, ...invoiceFacts, ...stats.filter((s) => !s.figure && !(deciding && s.label === wanted))] : invoiceFacts} />
               {(may.set_reference || detail.references.request !== null) && <div className="mt-4"><ReferenceField entity="request" entityId={request.id} reference={detail.references.request} canEdit={may.set_reference} /></div>}
             </FactsCard>
             {phone ? (
               <>
-                <DisclosurePanel endArrow spacious label={t('term.documents', 'Documents')} trailing={<span className="text-sm text-muted-foreground">{detail.documents.length}</span>}><div className="-mx-4 mt-2">{documents}</div></DisclosurePanel>
-                <DisclosurePanel endArrow spacious label={t('term.history', 'History')} trailing={<span className="text-sm text-muted-foreground">{historyOf(detail, () => 1).length}</span>}><div className="-mx-4 mt-2"><RequestHistory detail={detail} /></div></DisclosurePanel>
+                {/* The project approver decides beside the files, so they are open. The document check shows them above. */}
+                {myStep === 'project' ? <RecordSection flush title={t('term.documents', 'Documents')}>{documents}</RecordSection>
+                  : myStep !== 'documents' && <DisclosurePanel endArrow spacious label={t('term.documents', 'Documents')} trailing={<span className="text-sm text-muted-foreground">{detail.documents.length}</span>}><div className="-mx-4 mt-2">{documents}</div></DisclosurePanel>}
+                <DisclosurePanel endArrow spacious label={t('term.history', 'History')} trailing={<span className="text-sm text-muted-foreground">{historyOf(detail, () => 1).length}</span>}><div className="-mx-4 mt-2">{history}</div></DisclosurePanel>
+                {myStep && steps}
               </>
-            ) : <RecordSection flush title={t('term.documents', 'Documents')}>{documents}</RecordSection>}
+            ) : myStep !== 'documents' && <RecordSection flush title={t('term.documents', 'Documents')}>{documents}</RecordSection>}
             {phone && asker && <p className="text-sm text-muted-foreground">{asker}</p>}
           </RecordStack>
         </div>
