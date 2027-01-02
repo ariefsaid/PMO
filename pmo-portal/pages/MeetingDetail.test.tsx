@@ -1063,6 +1063,8 @@ describe('AC-PLC-005/006 (#684): Edit "When" prefill and submit follow the PROFI
   const originalTz = process.env.TZ;
 
   beforeEach(() => {
+    // A day in the current year shows without its year, so the clock is pinned inside 2026.
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-06-20T05:00:00Z') });
     // Simulate a device/browser zone that DIFFERS from the resolved profile timezone (#684's
     // reported scenario: profile Asia/Jakarta, browser America/Los_Angeles).
     process.env.TZ = 'America/Los_Angeles';
@@ -1071,6 +1073,7 @@ describe('AC-PLC-005/006 (#684): Edit "When" prefill and submit follow the PROFI
   });
 
   afterEach(() => {
+    vi.useRealTimers();
     process.env.TZ = originalTz;
     resetActiveLocale();
   });

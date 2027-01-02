@@ -423,7 +423,8 @@ describe('company figures honesty (AC-IXD-DASH-002, mixed currency)', () => {
   });
 
   it('L2: Invoiced puts one currency per line, the organisation currency first', () => {
-    const january = `${new Date().getFullYear()}-01`;
+    // January of the year of the mocked organisation day (2026-10-27): it sits inside the year to date.
+    const january = '2026-01';
     h.pack = { months: [{ month: january }], rows: [], totals: [
       { currency: 'IDR', months: [{ month: january, invoiced: 11_470_000_000 }] },
       { currency: 'USD', months: [{ month: january, invoiced: 1_180_000_000 }] },
