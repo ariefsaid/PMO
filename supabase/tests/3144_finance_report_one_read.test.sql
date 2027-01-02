@@ -123,7 +123,7 @@ reset role;
 update organizations set discipline_profit_enabled = false where id = '31440000-0000-0000-0000-00000000000a';
 set local role authenticated;
 select set_config('request.jwt.claims', '{"sub":"31440000-0000-0000-0000-0000000000a3","role":"authenticated"}', true);
-select is(public.management_pack_earned_billed(), '{"earned": [], "projects": {}, "sources": {}}'::jsonb, 'the setting is off: the read is empty');
+select is(public.management_pack_earned_billed()::jsonb, '{"earned": [], "projects": {}, "sources": {}}'::jsonb, 'the setting is off: the read is empty');
 reset role;
 select ok(not has_function_privilege('anon', 'public.management_pack_earned_billed()', 'execute'), 'a person who is not signed in cannot call it');
 select is((select prosecdef from pg_proc where oid = 'public.management_pack_earned_billed()'::regprocedure), false, 'it runs with the caller''s rights');
