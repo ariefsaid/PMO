@@ -64,7 +64,7 @@ export const RequestHistory: React.FC<RequestHistoryProps> = ({ detail, onView }
           {'change' in entry ? <p className="break-words font-medium text-foreground">{referenceSentence(entry.change, t)}</p> : (<>
             <p className="font-medium text-foreground">{sentence(entry, t)}</p>
             {entry.files > 0 && <p className="text-foreground">{t('history.files', { count: entry.files, defaultValue_one: '{{count}} document', defaultValue_other: '{{count}} documents' })}</p>}
-            {(entry.event.kind === 'sent' || entry.event.kind === 'sent_again') && entry.replaced.map((r, i) => <p key={i} className="break-words text-foreground">{t('history.newVersion', '{{file}} is version {{version}}', { file: r.name, version: r.version })}</p>)}
+            {(entry.event.kind === 'sent' || entry.event.kind === 'sent_again') && entry.replaced.map((r, i) => <p key={i} className="break-words text-foreground">{t('history.newVersion', '{{file}} replaced with version {{version}}', { file: r.name, version: r.version })}</p>)}
             {entry.replaced.map(({ before }) => before && (
               <LinkButton key={before.file.id} type="button" variant="link" size="sm" className="h-auto max-w-full justify-start whitespace-normal break-words px-0 py-0 text-start text-primary-text max-sm:min-h-11" onClick={() => onView(before.file)}>
                 {t('history.viewBefore', 'View {{file}}, version {{version}}', { file: before.file.name, version: before.version })}

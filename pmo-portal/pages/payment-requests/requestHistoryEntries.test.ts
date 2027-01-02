@@ -27,7 +27,7 @@ describe('the history of a request', () => {
   it('REQ-21 a newer version names the stored file that it replaced, also before the first send', () => {
     const file = (id: string, replaces_file_id: string | null = null) => ({ id, name: `${id}.pdf`, replaces_file_id }) as unknown as PaymentRequestDetail['files'][number];
     const files = [file('f1'), file('f2', 'f1'), file('f3', 'f2')];
-    const entries = historyOf({ files, events: [
+    const entries = historyOf({ references, files, events: [
       event('1', 'file_added', 1, { file_id: 'f1' }), event('2', 'file_added', 2, { file_id: 'f2', replaces_file_id: 'f1' }), event('3', 'sent', 3), event('4', 'file_added', 4, { file_id: 'f3', replaces_file_id: 'f2' }),
     ] }, (f) => files.indexOf(f) + 1);
     expect(entries.map((e) => e.replaced)).toMatchObject([

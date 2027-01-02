@@ -149,7 +149,7 @@ export const RequestSettingsSection: React.FC = () => {
           {mayChange && rows.length > 0 && <Button type="button" variant="outline" size="sm" onClick={() => setEdited('new')}><Icon name="plus" />{addLabel}</Button>}
         </div>
         {rows.length === 0 ? (
-          <ListState variant="empty" title={t('documents.empty', 'No required documents yet')} sub={t('documents.emptyText', 'A request can be sent without files. Add what each kind needs.')} action={mayChange ? { label: addLabel, onClick: () => setEdited('new') } : undefined} />
+          <ListState variant="empty" title={t('documents.empty', 'No required documents yet')} sub={t('documents.emptyText', 'A request can be sent without files. Add what each kind needs.')} action={mayChange ? { label: addLabel, onClick: () => setEdited('new') } : undefined} actionVariant="outline" />
         ) : (
           <>
             <DataTable<DocumentRow> embedded tableId="payment-required-documents" rows={rows} columns={columns} rowKey={(d) => d.id} sortable={false}

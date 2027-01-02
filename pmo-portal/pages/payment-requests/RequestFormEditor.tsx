@@ -147,7 +147,7 @@ export const RequestFormEditor: React.FC<RequestFormEditorProps> = ({ context, p
   };
   const isNew = isNewSupplier(values);
   const reason = paused ? t('paused.title', 'Payment requests are paused')
-    : captureRequired ? t('form.captureReason', 'Recorded through subcontract capture')
+    : captureRequired ? phone ? t('form.captureReason', 'Recorded through subcontract capture') : t('form.captureTitle', 'A subcontract invoice is recorded through subcontract capture')
       : missing === null ? undefined
         : 'document' in missing ? t('form.missingDocument', '{{document}} is not attached', { document: missing.document })
           : (missing.field === 'amount' || missing.field === 'taxAmount') && values[missing.field] !== '' && !isAmount(values[missing.field]) ? t('form.badAmount', 'Enter an amount with at most 2 decimal places')
@@ -282,7 +282,7 @@ export const RequestFormEditor: React.FC<RequestFormEditorProps> = ({ context, p
   };
   const rows: DocumentRow[] = required.map((d) => ({ id: d.id, name: d.name, note: d.note, files: files.filter((f) => f.documents.includes(d.id)).map(rowFile) }));
   const others = files.filter((f) => f.documents.includes(OTHER_FILES)).map((f) => ({ ...rowFile(f), canRemove: !f.saved }));
-  const attached = rows.filter((r) => r.files.length > 0).length;
+  const attached = rows.filter((r) => r.files.some((f) => f.state !== 'failed')).length;
   const newKey = () => crypto.randomUUID();
   const change = (next: FormFile[]) => { setFiles(next); setProblem((p) => (p?.kind === 'unknown' ? p : null)); };
   const shown = viewed ? detail?.files.find((f) => f.id === viewed) : undefined;
@@ -309,9 +309,11 @@ export const RequestFormEditor: React.FC<RequestFormEditorProps> = ({ context, p
   ] : [];
   const grid = 'grid grid-cols-1 items-start gap-x-4 gap-y-4 sm:grid-cols-2';
   const currencyUnit = currency || undefined;
-  const purchaseFields = purchase && (
+  // A purchase that subcontract capture records keeps its kind only when it has one: an empty closed field tells nothing.
+  const kindShown = !captureRequired || values.docKind !== '';
+  const purchaseFields = purchase && (kindShown || !purchase.supplier_id || !purchase.budget_category) && (
     <fieldset disabled={locked || busy !== null} className={grid}>
-      {kindField}
+      {kindShown && kindField}
       {!purchase.supplier_id && supplierFields}
       {!purchase.budget_category && categoryField}
     </fieldset>
@@ -350,7 +352,7 @@ export const RequestFormEditor: React.FC<RequestFormEditorProps> = ({ context, p
             <CardPad>
               {phone ? (
                 <div>
-                  <Link to={purchaseHref} className="text-sm font-semibold text-foreground hover:underline">{purchase.title}</Link>
+                  <Link to={purchaseHref} className="text-base font-semibold text-foreground hover:underline">{purchase.title}</Link>
                   <p className="text-control text-muted-foreground">{[purchase.supplier_name, purchase.project_name ?? t('term.overhead', 'Overhead')].filter(Boolean).join(' · ')}</p>
                 </div>
               ) : (
@@ -358,7 +360,7 @@ export const RequestFormEditor: React.FC<RequestFormEditorProps> = ({ context, p
                   {facts.map((f) => <div key={f.label} className="min-w-0"><dt className="text-control text-muted-foreground">{f.label}</dt><dd className="text-sm font-medium text-foreground">{f.value}</dd></div>)}
                 </dl>
               )}
-              {!phone && <div className="mt-4">{purchaseFields}</div>}
+              {!phone && purchaseFields && <div className="mt-4">{purchaseFields}</div>}
             </CardPad>
           </Card>
         ) : (
@@ -381,14 +383,17 @@ export const RequestFormEditor: React.FC<RequestFormEditorProps> = ({ context, p
         )}
         {phone && purchaseFields}
         {captureRequired && (
-          <StatusNotice tone="error" density="roomy" layout="row" role="alert">
-            <Icon name="alert" aria-hidden className="mt-0.5 size-4 shrink-0" />
+          <div className="flex flex-col gap-3">
+          <StatusNotice tone="error" density="roomy" layout="row" role="alert" foreground>
+            <Icon name="alert" aria-hidden className="mt-0.5 size-4 shrink-0 text-destructive-text" />
             <div>
               <p className="font-semibold">{t('form.captureTitle', 'A subcontract invoice is recorded through subcontract capture')}</p>
-              <p className="text-foreground">{t('form.captureText', 'A payment request does not carry the quantities of the lines.')}</p>
-              <Link to={purchaseHref} className={`${buttonClasses('outline', 'sm')} mt-2`}>{t('form.openCapture', 'Open subcontract capture')}</Link>
+              <p>{!phone && <>{t('form.captureLines', 'This purchase uses work lines and revisions.')} </>}{t('form.captureText', 'A payment request does not carry the quantities of the lines.')}
+                {!phone && <> <Link to={purchaseHref} className="whitespace-nowrap font-medium text-primary-text hover:underline">{t('form.openCapture', 'Open subcontract capture')}</Link></>}</p>
             </div>
           </StatusNotice>
+          {phone && <Link to={purchaseHref} className={`${buttonClasses('outline')} min-h-11 w-full`}>{t('form.openCapture', 'Open subcontract capture')}</Link>}
+          </div>
         )}
         <FormSection phone={phone} title={t('form.invoice', 'Invoice')}>
           <fieldset disabled={locked || busy !== null} className="flex flex-col gap-4">
@@ -412,14 +417,14 @@ export const RequestFormEditor: React.FC<RequestFormEditorProps> = ({ context, p
             </div>
           </fieldset>
         </FormSection>
-        <RecordSection flush title={t('documents.title', 'Required documents')} badge={!phone && documentCount} actions={phone && documentCount}>
+        {(!captureRequired || files.length > 0) && <RecordSection flush title={t('documents.title', 'Required documents')} badge={!phone && documentCount} actions={phone && documentCount}>
           {rows.length === 0 && <p className="px-[var(--space-content-inset)] pb-3 text-sm text-muted-foreground">{values.docKind === '' ? t('documents.chooseKind', 'Choose the type to see the documents that it needs.') : t('documents.noneRequired', 'No document is required for this request.')}</p>}
           <DocumentRows rows={rows} others={others} canEdit busy={busy !== null || locked} onView={setViewed} onRetry={() => act('draft')}
             onAdd={(documentId, chosen) => change(addFiles(files, documentId, chosen, newKey))} onReplace={(documentId, key, file) => change(replaceFile(files, documentId, key, file, newKey))}
             onUseFor={(documentId, key) => change(linkFile(files, key, documentId))} onRemove={(documentId, key) => change(removeFile(files, key, documentId))} />
-        </RecordSection>
+        </RecordSection>}
         {shown && <FileViewer file={shown} onClose={() => setViewed(null)} />}
-        <FormSection phone={phone} title={t('form.payment', 'Payment')}>
+        {!captureRequired && <FormSection phone={phone} title={t('form.payment', 'Payment')}>
           <fieldset disabled={locked || busy !== null} className="flex flex-col gap-4">
             <div className={grid}>
               {context?.channels && <SelectField label={t('term.channel', 'Payment channel')} value={values.channelId} onChange={(v) => set('channelId', v)} options={[{ value: '', label: t('form.noChannel', 'Not chosen') }, ...context.channels.map((c) => ({ value: c.id, label: c.name }))]} />}
@@ -429,7 +434,7 @@ export const RequestFormEditor: React.FC<RequestFormEditorProps> = ({ context, p
             {values.handling !== 'normal' && <TextArea label={labels.handlingReason} required maxLength={TEXT_LIMITS.comment} value={values.handlingReason} onChange={(v) => set('handlingReason', v)} error={errorOf('handlingReason')}
               helper={values.handling === 'urgent' ? t('form.urgentHelp', 'It stands first in every queue. Every check still runs.') : t('form.fastHelp', 'One check by Finance or an Executive replaces the other steps.')} />}
           </fieldset>
-        </FormSection>
+        </FormSection>}
       </RecordStack>
       <div aria-hidden className="h-20" />
       <FormBar submitLabel={returned ? t('form.sendAgain', 'Send again') : t('form.send', 'Send request')} cancelLabel={t('form.cancel', 'Cancel')} onCancel={() => guardLeave(onCancel)} disabled={!canSend || busy !== null} loading={busy === 'send'} reason={reason}

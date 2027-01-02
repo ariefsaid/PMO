@@ -17,6 +17,11 @@ describe('StepStrip', () => {
     })} />);
     expect(cells()).toEqual(['Project approvalBudi, 3 Nov', 'Document checkWaiting for you since 4 Nov', 'Tax checkWaiting for Dodi since 4 Nov', 'Finance approvalNot started', 'PaymentNot started']);
   });
+  it('under a notice that names the person, a phone gives the dates only', () => {
+    render(<StepStrip short detail={detailOf({ request: { wanted_payment_date: '2026-11-14' }, steps: [step('project', 'waiting')], holders: [{ ...waitsFor('tax', ['u-2', 'Budi']), step: 'project' }] })} />);
+    expect(cells()[0]).toBe('Project approvalWaiting since 4 Nov');
+    expect(cells().at(-1)).toBe('PaymentWanted by 14 Nov');
+  });
   it('puts the reader first when several people may decide', () => {
     render(<StepStrip detail={detailOf({ request: { handling: 'fast_track' }, steps: [step('fast_track', 'waiting')], holders: [waitsFor('fast_track', ['u-2', 'Tono'], ['u-me', 'Dewi'])] })} />);
     expect(cells()).toEqual(['Fast track checkWaiting for you or Tono since 4 Nov', 'PaymentNot started']);
@@ -49,7 +54,7 @@ describe('StepStrip', () => {
     const closed = (data: Record<string, unknown>) => detailOf({ request: { status: 'cancelled' }, steps: [step('documents', 'cancelled')],
       events: [{ id: 'e', org_id: 'o', request_id: 'r1', kind: 'cancelled', actor_id: 'u-req', actor_name: 'Rina', at: '2026-11-04T02:00:00Z', comment: null, data } as never] });
     const { unmount } = render(<StepStrip detail={closed({})} />);
-    expect(cells()[1]).toBe('Document checkCancelled by Rina, 4 Nov');
+    expect(cells().slice(1)).toEqual(['Document checkCancelled by Rina, 4 Nov', 'Tax checkNever started', 'Finance approvalNever started', 'PaymentNever started']);
     unmount();
     render(<StepStrip detail={closed({ reason: 'purchase_cancelled' })} />);
     expect(cells()[1]).toBe('Document checkClosed by the system, 4 Nov');
@@ -57,7 +62,7 @@ describe('StepStrip', () => {
   it('a rejected purchase shows who refused it, and a draft has no steps', () => {
     const { unmount } = render(<StepStrip detail={detailOf({ request: { status: 'rejected' }, steps: [step('project', 'cancelled')],
       events: [{ id: 'e', kind: 'rejected', actor_id: 'b', actor_name: 'Budi', at: '2026-11-04T02:00:00Z', comment: 'No', data: {} } as never] })} />);
-    expect(cells()[0]).toBe('Project approvalRejected by Budi, 4 Nov');
+    expect(cells()).toEqual(['Project approvalRejected by Budi, 4 Nov', 'Document checkNever started', 'Tax checkNever started', 'Finance approvalNever started', 'PaymentNever started']);
     unmount();
     const { container } = render(<StepStrip detail={detailOf({ request: { status: 'draft' } })} />);
     expect(container).toBeEmptyDOMElement();

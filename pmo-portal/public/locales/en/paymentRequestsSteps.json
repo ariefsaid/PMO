@@ -114,9 +114,6 @@
     "people": "people"
   },
   "messages": {
-    "stuckTitle": "This request waits for another approver",
-    "stuck": "The only approver is the person who sent it. An Admin must name another person.",
-    "openSettings": "Open step settings",
     "secondPerson": "You finished both checks. One request needs the decisions of two people.",
     "notCreatedTitle": "The ERP did not create the invoice",
     "erpMessage": "“{{message}}”",
@@ -188,7 +185,10 @@
     "notStarted": "Not started",
     "label": "Steps of this request",
     "notCreated": "Invoice not created in the ERP",
-    "amountDiffers": "The amount in the ERP differs"
+    "amountDiffers": "The amount in the ERP differs",
+    "neverStarted": "Never started",
+    "waitsSince": "Waiting since {{date}}",
+    "wanted": "Wanted by {{date}}"
   },
   "similar": {
     "title": "Similar invoice without a number",

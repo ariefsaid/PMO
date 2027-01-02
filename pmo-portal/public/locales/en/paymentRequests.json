@@ -175,7 +175,8 @@
     "view": "View",
     "viewFile": "View {{file}}",
     "wrongType": "{{file}} has a file type that cannot be attached.",
-    "viewVersion": "View version {{version}}"
+    "viewVersion": "View version {{version}}",
+    "notUploaded": "Not uploaded"
   },
   "form": {
     "aboveText": "Ask for approval of the new amount in the purchase, then send again. This draft is saved.",
@@ -238,7 +239,8 @@
     "save": "Save",
     "savedReturned": "Changes saved",
     "unknownTitle": "It is not known whether the request was sent",
-    "unknownText": "The connection was lost before the answer came. Your fields and files are still on this device."
+    "unknownText": "The connection was lost before the answer came. Your fields and files are still on this device.",
+    "captureLines": "This purchase uses work lines and revisions."
   },
   "history": {
     "approvedDocuments": "{{name}}: documents complete",
@@ -253,7 +255,7 @@
     "directBill": "{{name}} recorded the supplier invoice without this request",
     "empty": "Nothing has happened yet.",
     "imported": "{{name}} imported it",
-    "newVersion": "{{file}} is version {{version}}",
+    "newVersion": "{{file}} replaced with version {{version}}",
     "orderLinked": "{{name}} linked it to an order",
     "other": "{{name}} changed the request",
     "paid": "{{name}} recorded the payment",
@@ -355,7 +357,10 @@
     "vat": "VAT",
     "waitsFor": "{{step}}: waiting for",
     "waitsForYou": "Waiting for you: {{step}}, since {{date}}.",
-    "wanted": "Wanted by"
+    "wanted": "Wanted by",
+    "holderWaits": "Waiting for {{names}}, since {{date}}",
+    "steps": "Steps",
+    "ownTextOthers": "{{name}} or another checker checks it."
   },
   "paused": {
     "text": "A connected system owns supplier invoices in this organisation. You can read requests. Finance can cancel the open ones.",

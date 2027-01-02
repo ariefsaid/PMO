@@ -114,9 +114,6 @@
     "people": "orang"
   },
   "messages": {
-    "stuckTitle": "Permintaan ini menunggu penyetuju lain",
-    "stuck": "Satu-satunya penyetuju adalah pemohonnya. Admin perlu menunjuk orang lain.",
-    "openSettings": "Buka pengaturan langkah",
     "secondPerson": "Anda sudah menyelesaikan kedua pemeriksaan. Satu permintaan perlu keputusan dua orang.",
     "notCreatedTitle": "ERP tidak membuat invoice",
     "erpMessage": "“{{message}}”",
@@ -188,7 +185,10 @@
     "notStarted": "Belum mulai",
     "label": "Langkah permintaan ini",
     "notCreated": "Invoice belum dibuat di ERP",
-    "amountDiffers": "Jumlah di ERP berbeda"
+    "amountDiffers": "Jumlah di ERP berbeda",
+    "neverStarted": "Tidak dimulai",
+    "waitsSince": "Menunggu sejak {{date}}",
+    "wanted": "Diminta {{date}}"
   },
   "similar": {
     "title": "Invoice serupa tanpa nomor",
