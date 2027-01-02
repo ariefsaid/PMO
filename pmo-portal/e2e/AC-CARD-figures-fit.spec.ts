@@ -66,6 +66,8 @@ async function installFinanceReads(page: Page) {
       return rows(route, await procurements());
     });
   }
+  // Payables reads the purchases that wait for payment from this function.
+  await page.route('**/rest/v1/rpc/supplier_payables*', async (route) => rows(route, await procurements()));
 }
 
 const MONEY_KEYS = new Set(['rate', 'amount', 'contract_value', 'contract_net', 'net', 'gross', 'invoiced', 'settled', 'outstanding', 'order_value', 'tax_amount',
