@@ -2,7 +2,7 @@ import React from 'react';
 import type { TFunction } from 'i18next';
 import { Icon, type IconName } from '@/src/components/blocks/Icon';
 import { ReasonLine } from '@/src/components/blocks/ReasonLine';
-import type { DailyProfitPage } from '@/src/lib/dailyProfit/contract';
+import type { DailyProfitPage, ProfitSummary } from '@/src/lib/dailyProfit/contract';
 import { formatDay } from '@/src/lib/format';
 import { dayLabel } from '../dailySalesSummary';
 import { ProfitBars } from './ProfitBars';
@@ -18,24 +18,35 @@ const Fact: React.FC<{ label: string; sub?: React.ReactNode; children: React.Rea
 );
 const Loss: React.FC<{ amount: number; currency: string }> = ({ amount, currency }) => <span className={amount < 0 ? 'text-destructive-text' : undefined}>{money(amount, currency)}</span>;
 
+/** One line of the period summary. The desktop facts and the phone total both draw these rows, so they never differ. */
+export interface PeriodRow { key: string; label: string; sub?: React.ReactNode; value: React.ReactNode; days?: number; view?: string }
+
+/** The rows of the period summary, built once from the server summary. No amount is added here. */
+export function periodRows(t: TFunction, s: ProfitSummary, currency: string): PeriodRow[] {
+  const none = <span className="text-muted-foreground">—</span>;
+  const amount = (value: number | null) => (value === null ? none : <Loss amount={value} currency={currency} />);
+  return [
+    { key: 'average', label: t('summary.average'), value: amount(s.averageProfit) },
+    { key: 'best', label: t('summary.best'), sub: s.best && dayLabel(s.best.date), value: amount(s.best?.profit ?? null) },
+    { key: 'worst', label: t('summary.worst'), sub: s.worst && dayLabel(s.worst.date), value: amount(s.worst?.profit ?? null) },
+    { key: 'lossDays', label: t('summary.lossDays'), value: t('summary.days', { count: s.lossDays }), days: s.lossDays, view: 'loss' },
+    { key: 'noReportDays', label: t('summary.noReportDays'), sub: s.noReportDays > 0 && t('summary.noReportCost', { amount: money(s.noReportCost, currency) }), value: t('summary.days', { count: s.noReportDays }), days: s.noReportDays, view: 'no_report' },
+    { key: 'trend', label: t('summary.trend'), sub: s.trend.state === 'not_enough' || s.trend.average === null ? t('summary.onlyComplete', { count: s.trend.days }) : t('summary.perDay', { amount: money(s.trend.average, currency) }), value: <TrendBadge t={t} state={s.trend.state} /> },
+  ];
+}
+
 /** The period in short beside its chart (REQ-32, REQ-36). A count opens the days behind it. */
 export const ProfitSummaryPanel: React.FC<{ t: TFunction; page: DailyProfitPage; onView: (view: string) => void }> = ({ t, page, onView }) => {
   const { summary: s, currency } = page;
-  const count = (days: number, view: string, label: string) => (days > 0
-    ? <button type="button" className={LINK} aria-label={`${t('summary.days', { count: days })}, ${label}`} onClick={() => onView(view)}>{t('summary.days', { count: days })}</button>
-    : t('summary.days', { count: days }));
-  const none = <span className="text-muted-foreground">—</span>;
+  const count = (row: PeriodRow) => (row.days && row.days > 0 && row.view
+    ? <button type="button" className={LINK} aria-label={`${row.value}, ${row.label}`} onClick={() => onView(row.view as string)}>{row.value}</button>
+    : row.value);
   return (
     <div className="grid gap-6 border-b px-4 py-4 lg:grid-cols-2">
       <section data-testid="daily-profit-summary" aria-label={t('summary.title')}>
         <h2 className="flex flex-wrap items-baseline gap-x-2 text-base font-semibold">{t('summary.title')}<span className="text-control font-normal text-muted-foreground">{t('summary.completeDays', { count: s.countedDays })}</span></h2>
         <dl className="mt-4 grid min-w-0 grid-cols-2 gap-x-4 gap-y-5">
-          <Fact label={t('summary.average')}>{s.averageProfit === null ? none : <Loss amount={s.averageProfit} currency={currency} />}</Fact>
-          <Fact label={t('summary.best')} sub={s.best && dayLabel(s.best.date)}>{s.best ? <Loss amount={s.best.profit} currency={currency} /> : none}</Fact>
-          <Fact label={t('summary.worst')} sub={s.worst && dayLabel(s.worst.date)}>{s.worst ? <Loss amount={s.worst.profit} currency={currency} /> : none}</Fact>
-          <Fact label={t('summary.lossDays')}>{count(s.lossDays, 'loss', t('summary.lossDays'))}</Fact>
-          <Fact label={t('summary.noReportDays')} sub={s.noReportDays > 0 && t('summary.noReportCost', { amount: money(s.noReportCost, currency) })}>{count(s.noReportDays, 'no_report', t('summary.noReportDays'))}</Fact>
-          <Fact label={t('summary.trend')} sub={s.trend.state === 'not_enough' || s.trend.average === null ? t('summary.onlyComplete', { count: s.trend.days }) : t('summary.perDay', { amount: money(s.trend.average, currency) })}><TrendBadge t={t} state={s.trend.state} /></Fact>
+          {periodRows(t, s, currency).map((row) => <Fact key={row.key} label={row.label} sub={row.sub}>{count(row)}</Fact>)}
         </dl>
       </section>
       <section aria-label={t('summary.chart')} className="min-w-0">

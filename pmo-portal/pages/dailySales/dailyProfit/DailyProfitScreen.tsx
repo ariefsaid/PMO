@@ -35,7 +35,7 @@ import { DayBadge, NotShownText, TrendBadge, money, percent, periodName } from '
 import { DayDrawer } from './DayDrawer';
 import { LeftOutDrawer } from './LeftOutDrawer';
 import { PhoneProfitFilter, PhoneProfitTotal } from './PhoneProfit';
-import { BesideProfit, LINK, ProfitSummaryPanel, besideLines, billLines } from './ProfitSummaryPanel';
+import { BesideProfit, LINK, ProfitSummaryPanel, besideLines, billLines, periodRows } from './ProfitSummaryPanel';
 
 const DAY_VIEW_WORD: Record<DayView, string> = {
   complete: 'state.complete', loss: 'summary.lossDays', not_complete: 'state.notComplete', no_report: 'state.noReport',
@@ -219,11 +219,7 @@ export const DailyProfitScreen: React.FC = () => {
     const profit = page ? page.summary.profit : list?.total.profit ?? null;
     const short = profit === null ? <NotShownText t={t} /> : <span className={profit < 0 ? 'text-destructive-text' : undefined}>{formatShortMoney(profit, currency)}</span>;
     const rows: DrawerTotalRow[] = figures.map((f) => ({ label: <>{f.label}{f.sub && <span className="block">{f.sub}</span>}</>, value: f.value }));
-    if (s) {
-      rows.push({ label: t('summary.average'), value: s.averageProfit === null ? '—' : money(s.averageProfit, currency) });
-      if (s.worst) rows.push({ label: `${t('summary.worst')}, ${dayLabel(s.worst.date)}`, value: money(s.worst.profit, currency) });
-      rows.push({ label: t('summary.lossDays'), value: t('summary.days', { count: s.lossDays }) }, { label: t('summary.trend'), value: <TrendBadge t={t} state={s.trend.state} /> });
-    }
+    if (s) rows.push(...periodRows(t, s, currency).map((row) => ({ label: <>{row.label}{row.sub && <span className="block">{row.sub}</span>}</>, value: row.value })));
     return <PhoneProfitTotal t={t} label={figures[0].label} amount={short} rows={rows} findings={findingLine} lines={beside} bills={bills} />;
   };
   const summary = !showFigures ? undefined : phone ? phoneTotal() : { exceptions: figures, oneLineCaptions: true, summaryLabel: t('page.total') };
