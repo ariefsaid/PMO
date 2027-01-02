@@ -136,7 +136,9 @@ begin
       -- was returned or decided on other facts is asked again.
       insert into public.payment_request_steps (org_id, request_id, round, step, status, decided_by, decided_at, facts_hash, opened_at)
       values (r.org_id, r.id, r.round, 'project', 'done', p.approved_by_id, clock_timestamp(), public.payment_request_step_facts(r.id, 'project'), clock_timestamp());
-    elsif public.payment_request_project_covered(r.id) then
+    elsif public.payment_request_project_covered(r.id)
+      and (select s.status from public.payment_request_steps s where s.request_id = r.id and s.step = 'project' and s.status in ('done', 'skipped', 'returned')
+            order by s.round desc, s.opened_at desc, s.id desc limit 1) is distinct from 'returned' then                                    -- mut:pr_returned_asked
       insert into public.payment_request_steps (org_id, request_id, round, step, status, facts_hash, opened_at)
       values (r.org_id, r.id, r.round, 'project', 'skipped', public.payment_request_step_facts(r.id, 'project'), clock_timestamp());
       perform public.payment_request_log(r.id, 'step_skipped', null, jsonb_build_object('step', 'project', 'reason', 'received_value'));
