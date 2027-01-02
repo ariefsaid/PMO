@@ -1,8 +1,11 @@
 {
   "tables": [
-    {"table":"labour_cost_changes","has_org":true,"pk":"id","columns":"*","b_read":"own-org-only","by_id":"applicable"}
+    {"table":"labour_cost_changes","has_org":true,"pk":"id","columns":"*","b_read":"own-org-only","by_id":"applicable"},
+    {"table":"labour_cost_days","has_org":true,"pk":"project_id","columns":"*","b_read":"own-org-only","by_id":"applicable"},
+    {"table":"labour_cost_days_stale","has_org":true,"pk":"id","columns":"*","b_read":"own-org-only","by_id":"applicable"}
   ],
   "definer_functions": [
+    "labour_cost_days_refresh()",
     "labour_cost_lines(uuid[],uuid[],date,date,text[],uuid)",
     "labour_count_apply(text,date,text,boolean)",
     "labour_count_double_check(date)",
