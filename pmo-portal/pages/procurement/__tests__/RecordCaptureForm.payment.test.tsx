@@ -203,4 +203,5 @@ describe('RecordCaptureForm — payment capture on a PMO-NATIVE org (#910 DD-VPA
   });
 });
 
-const render: typeof rtlRender = (ui, options) => rtlRender(ui, { ...options, wrapper: StepEntryProvider });
+const render = ((ui: Parameters<typeof rtlRender>[0], options?: Parameters<typeof rtlRender>[1]) =>
+  rtlRender(ui, { ...options, wrapper: StepEntryProvider })) as typeof rtlRender;

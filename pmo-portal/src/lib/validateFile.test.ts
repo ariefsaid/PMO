@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { validateFile, validateFileSignature } from './validateFile';
+import { fileRefusal, validateFile, validateFileSignature } from './validateFile';
 import { MAX_FILE_SIZE_BYTES } from './fileConstants';
 
 describe('validateFile', () => {
