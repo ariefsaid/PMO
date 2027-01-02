@@ -7,7 +7,7 @@
 --   3270 the grants of the two history tables ......... 'history rows: no role of the API'
 --   3295 dp_day_json, 3296 mut:dpr_records_pay ........ 'INV-4 a higher rate moves totals only'
 --   3296 mut:dpr_machine_order ........................ 'INV-4 two unused machines that exchange their cost'
---   3299 mut:dpc_pay .................................. 'INV-4 a higher rate moves totals only'
+--   3295 mut:dpr_file_pay, 3296 mut:dpr_changes_mask .. 'INV-4 the amount of unused capacity and the profits of a change stay out'
 --   any client function without its first two lines .... 'a login that is over'
 --   any read of an id without org_id .................. 'INV-2 an id of another organisation'
 begin;
@@ -94,7 +94,7 @@ end $$;
 create temp table reads (k text primary key, sql text);
 insert into reads select 'page ' || p, format($q$select public.daily_profit_page('{"project_id":"%s","from":"2026-10-01","to":"2026-10-31"}')$q$, pg_temp.u(p)) from unnest(array['south', 'road']) p
   union all select 'day ' || p || ' ' || d, format($q$select public.daily_profit_day('{"project_id":"%s","date":"2026-10-0%s"}')$q$, pg_temp.u(p), d) from unnest(array['south', 'road']) p, unnest(array[5, 6, 8]) d
-  union all select 'changes ' || p, format($q$select public.daily_profit_changes('{"project_id":"%s","from":"2026-10-01","to":"2026-10-31"}')$q$, pg_temp.u(p)) from unnest(array['south', 'road']) p
+  union all select 'file', $q$select public.daily_profit_projects('{"from":"2026-10-01","to":"2026-10-31","days":true}')$q$
   union all select 'projects', $q$select public.daily_profit_projects('{"from":"2026-10-01","to":"2026-10-31"}')$q$
   union all select 'left out', $q$select public.daily_profit_left_out('{"from":"2026-10-01","to":"2026-10-31"}')$q$
   union all select 'setup', 'select public.get_daily_profit_setup()'
@@ -110,17 +110,17 @@ create temp view places as
   select a.step, a.who, a.k || f.path as place, f.val from answers a, pg_temp.flat('', case when a.a ~ '^[\[{]' then a.a::jsonb else to_jsonb(a.a) end) f;
 -- the places that changed between two steps, without row numbers, as 'reader: read.place'
 create function pg_temp.moved(p_from text, p_to text, p_who text[]) returns table (who text, place text, now text) language sql as $$
-  select distinct coalesce(x.who, y.who), regexp_replace(regexp_replace(coalesce(x.place, y.place), '\[\d+\]', '[]', 'g'), '^(day \w+) \d', '\1'), y.val
+  select distinct coalesce(x.who, y.who), regexp_replace(regexp_replace(regexp_replace(coalesce(x.place, y.place), '\[\d+\]', '[]', 'g'), '^(day \w+) \d', '\1'), '^file\.rows\[\]\.days', 'page file.days'), y.val
     from (select * from pg_temp.places p where p.step = p_from and p.who = any (p_who)) x
     full join (select * from pg_temp.places p where p.step = p_to and p.who = any (p_who)) y on y.who = x.who and y.place = x.place
    where x.val is distinct from y.val $$;
 -- the totals that REQ-29 and REQ-30 to REQ-36 show to a reader without the pay right, and a change note without amounts (REQ-27)
 create function pg_temp.is_total(p_place text, p_now text) returns boolean language sql immutable as $$
-  select p_place ~ '^(page|day) (south|road)\.(days\[\]|cells)\.(byGroup\.people_(monthly|day_hour)\.amount|fixed|variable|profit|margin|expectedProfit)$'
+  select p_place ~ '^(page|day) (south|road|file)\.(days\[\]|cells)\.(byGroup\.people_(monthly|day_hour)\.amount|fixed|variable|cost|pendingCost|profit|margin|expectedProfit)$'
       or p_place ~ '^page (south|road)\.summary\.(fixed|variable|profit|margin|averageProfit|noReportCost|lossDays|trend|(best|worst)\.(date|profit))$'
-      or p_place ~ '^projects\.(rows\[\]\.(profit|margin|lossDays|trend)|total\.profit)$'
+      or p_place ~ '^(projects|file)\.(rows\[\]\.(profit|margin|lossDays|trend)|total\.(profit|margin|lossDays))$'
       or p_place ~ '^day (south|road)\.records\[\]\.amount$'
-      or (p_place ~ '^(changes (south|road)|day (south|road)\.changes)\[\]\.(date|projectId|settledAt|causes\[\]|amountsShown)$' and p_now is distinct from 'true') $$;
+      or (p_place ~ '^day (south|road)\.changes\[\]\.(id|date|projectId|settledAt|causes\[\]|amountsShown)$' and p_now is distinct from 'true') $$;
 create function pg_temp.leaks(p_from text, p_to text, p_also text default '^$') returns text language sql as $$
   select string_agg(distinct m.who || ': ' || m.place || ' = ' || coalesce(m.now, 'gone'), E'\n') from pg_temp.moved(p_from, p_to, array['own PM', 'PCM', 'OM', 'HR Officer', 'Engineer']) m
    where (not pg_temp.is_total(m.place, m.now) and m.place !~ p_also) or (m.who in ('HR Officer', 'Engineer') and m.place !~ p_also) $$;
@@ -147,7 +147,7 @@ create temp table calls (fn text primary key, sql text);
 insert into calls
   select v.fn, 'select ' || v.fn || case when v.args = '' then '()' else '(' || v.args || ')' end from (values
     ('daily_profit_page', format('%L', jsonb_build_object('project_id', pg_temp.u('south'), 'from', '2026-10-01', 'to', '2026-10-31'))), ('daily_profit_projects', $q$'{"from":"2026-10-01","to":"2026-10-31"}'$q$),
-    ('daily_profit_day', format('%L', jsonb_build_object('project_id', pg_temp.u('south'), 'date', '2026-10-05'))), ('daily_profit_changes', format('%L', jsonb_build_object('project_id', pg_temp.u('south'), 'from', '2026-10-01', 'to', '2026-10-31'))),
+    ('daily_profit_day', format('%L', jsonb_build_object('project_id', pg_temp.u('south'), 'date', '2026-10-05'))),
     ('daily_profit_left_out', $q$'{"from":"2026-10-01","to":"2026-10-31"}'$q$), ('get_daily_profit_setup', ''),
     ('get_people_home_projects', format('%L', pg_temp.u('ayu'))), ('get_equipment_home_projects', format('%L', pg_temp.u('crane'))), ('get_equipment_monthly_costs', format('%L', pg_temp.u('crane'))), ('get_dp_bill_covers', format('%L', pg_temp.u('bill-own'))),
     ('save_equipment_monthly_cost', format('%L', jsonb_build_object('asset_id', pg_temp.u('crane'), 'starts_on', '2026-10-01', 'amount', 5, 'currency', 'IDR'))), ('end_equipment_monthly_cost', format('%L, %L', pg_temp.u('cost-crane'), '2026-12-31')),
@@ -181,7 +181,7 @@ select is((select string_agg(c.fn || ': ' || left(coalesce(pg_temp.call('nobody 
 create temp table ids (what text primary key, sql text, far text);
 insert into ids values
   ('page', $q$select daily_profit_page('{"project_id":"%s","from":"2026-10-01","to":"2026-10-31"}')$q$, 'far'), ('day', $q$select daily_profit_day('{"project_id":"%s","date":"2026-10-05"}')$q$, 'far'),
-  ('changes', $q$select daily_profit_changes('{"project_id":"%s","from":"2026-10-01","to":"2026-10-31"}')$q$, 'far'), ('homes of a person', $q$select get_people_home_projects('%s')$q$, 'farid'),
+  ('homes of a person', $q$select get_people_home_projects('%s')$q$, 'farid'),
   ('homes of a machine', $q$select get_equipment_home_projects('%s')$q$, 'farm'), ('costs of a machine', $q$select get_equipment_monthly_costs('%s')$q$, 'farm'), ('covers of a bill', $q$select get_dp_bill_covers('%s')$q$, 'bill-far'),
   ('save a cost', $q$select save_equipment_monthly_cost('{"asset_id":"%s","starts_on":"2026-10-01","amount":5,"currency":"IDR"}')$q$, 'farm'), ('end a cost', $q$select end_equipment_monthly_cost('%s', '2026-12-31')$q$, 'cost-far'),
   ('home of a person', $q$select save_people_home_project('{"worker_id":"%s","project_id":null,"starts_on":"2099-02-01"}')$q$, 'farid'), ('project of a person', format($q$select save_people_home_project('{"worker_id":"%s","project_id":"%%s","starts_on":"2099-02-01"}')$q$, pg_temp.u('budi')), 'far'),
@@ -202,7 +202,7 @@ select is((select f.org_id from fuel_prices f, wrote where f.id::text = wrote.id
 
 -- ── bounds ──────────────────────────────────────────────────────────────────────────────────────────
 select is((select string_agg(distinct left(pg_temp.call('Admin', format(q, pg_temp.u('south'))), 15), ', ') from unnest(array[$q$select daily_profit_page('{"project_id":"%s","from":"2025-01-01","to":"2026-01-02"}')$q$,
-    $q$select daily_profit_changes('{"project_id":"%s","from":"2025-01-01","to":"2026-01-02"}')$q$, $q$select daily_profit_projects('{"x":"%s","from":"2025-01-01","to":"2026-01-02"}')$q$, $q$select daily_profit_left_out('{"x":"%s","from":"2025-01-01","to":"2026-01-02"}')$q$]) q),
+    $q$select daily_profit_projects('{"x":"%s","from":"2025-01-01","to":"2026-01-02"}')$q$, $q$select daily_profit_left_out('{"x":"%s","from":"2025-01-01","to":"2026-01-02"}')$q$]) q),
   '22023 DP_PERIOD', 'REQ-31 no read takes more than 366 days');
 select is((select string_agg(distinct left(pg_temp.call('Admin', format('select %s((select jsonb_agg(jsonb_build_object(''index'', i)) from generate_series(1, 501) i))', f)), 6), ', ')
             from unnest(array['people_home_project_check', 'people_home_project_apply', 'equipment_home_project_check', 'equipment_home_project_apply']) f), '22023 ', 'REQ-09 no import call takes more than 500 rows');
@@ -221,18 +221,18 @@ do $$ begin perform daily_profit_settle(pg_temp.u('org'), '2026-10-01', '2026-10
 select pg_temp.read_all('rate');
 select is(pg_temp.leaks('start', 'rate'), null, 'INV-4 a higher rate moves totals only, and nothing for the HR Officer and the Engineer');
 select ok(exists (select 1 from pg_temp.moved('start', 'rate', array['Admin']) m where m.place ~ 'byGroup\.people_monthly\.unused$') and exists (select 1 from pg_temp.moved('start', 'rate', array['own PM']) m where m.place = 'page south.summary.profit')
-  and exists (select 1 from pg_temp.moved('start', 'rate', array['Admin']) m where m.place ~ '^changes south\[\]\.newProfit$'), 'the comparison sees the same change in the answer of a reader with the pay right, and in the total of the others');
+  and exists (select 1 from pg_temp.moved('start', 'rate', array['Admin']) m where m.place = 'day south.changes[].newProfit'), 'the comparison sees the same change in the answer of a reader with the pay right, and in the total of the others');
 update labour_cost_rates set basis = 'hourly', amount = 50000 where worker_id = pg_temp.u('ayu');
 select pg_temp.read_all('basis');
-select is(pg_temp.leaks('rate', 'basis', '^(page|day) (south|road)\.((days\[\]|cells)\.byGroup\.people_(monthly|day_hour)\.(peopleCount|unusedPeople)|records\[\]\.(foreign|groupKey|isEstimate|kind|label|missing|unused))$'), null,
+select is(pg_temp.leaks('rate', 'basis', '^(page|day) (south|road|file)\.((days\[\]|cells)\.byGroup\.people_(monthly|day_hour)\.(peopleCount|unusedPeople)|records\[\]\.(foreign|groupKey|isEstimate|kind|label|missing|unused|countedWithPurchase))$'), null,
   'INV-4 another pay basis moves totals and the count of people of each group only');
 delete from labour_cost_rates where worker_id = pg_temp.u('ayu');
 select pg_temp.read_all('none');
-select is(pg_temp.leaks('basis', 'none', '^(page|day) (south|road)\.((days\[\]|cells)\.(counted|costIncomplete|byGroup\.people_(monthly|day_hour)\.(peopleCount|unusedPeople|missingCount))|records\[\]\.(foreign|groupKey|isEstimate|kind|label|missing|unused)|summary\..*)$|^projects\.rows\[\]\.costIncompleteDays$'), null,
+select is(pg_temp.leaks('basis', 'none', '^(page|day) (south|road|file)\.((days\[\]|cells)\.(counted|costIncomplete|byGroup\.people_(monthly|day_hour)\.(peopleCount|unusedPeople|missingCount))|records\[\]\.(foreign|groupKey|isEstimate|kind|label|missing|unused|countedWithPurchase)|summary\..*)$|^(projects|file)\.rows\[\]\.costIncompleteDays$'), null,
   'REQ-11, REQ-40 a missing rate marks the group and never the person: the left-out list and the import stay equal');
 update people_home_projects set project_id = pg_temp.u('south') where worker_id = pg_temp.u('citra');
 select pg_temp.read_all('home');
-select is(pg_temp.leaks('none', 'home', '^(page|day) (south|road)\.((days\[\]|cells)\.(counted|costIncomplete|byGroup\.people_(monthly|day_hour)\.(peopleCount|unusedPeople|missingCount))|records\[\]\.(foreign|groupKey|isEstimate|kind|label|missing|unused)|summary\..*)$|^projects\.rows\[\]\.\w+$'), null,
+select is(pg_temp.leaks('none', 'home', '^(page|day) (south|road|file)\.((days\[\]|cells)\.(counted|costIncomplete|byGroup\.people_(monthly|day_hour)\.(peopleCount|unusedPeople|missingCount))|records\[\]\.(foreign|groupKey|isEstimate|kind|label|missing|unused|countedWithPurchase)|summary\..*)$|^(projects|file)\.(rows\[\]|total)\.\w+$'), null,
   'INV-4 another home project moves totals and counts of the two projects only');
 update attendance_days set hours = 3 where id = pg_temp.u('att-ayusouth2026-10-06');
 update attendance_days set hours = 5 where id = pg_temp.u('att-budisouth2026-10-05');
@@ -240,7 +240,7 @@ select pg_temp.read_all('hours');
 select is(pg_temp.leaks('home', 'hours'), null, 'INV-4 other hours move totals only');
 update attendance_days set approved_at = now(), approved_by = pg_temp.u('Admin') where id = pg_temp.u('att-budisouth2026-10-08');
 select pg_temp.read_all('attendance');
-select is(pg_temp.leaks('hours', 'attendance', '^(page|day) (south|road)\.((days\[\]|cells)\.(state|counted|costIncomplete|byGroup\.people_(monthly|day_hour)\.(peopleCount|unusedPeople|missingCount))|records\[\]\.(foreign|groupKey|isEstimate|kind|label|missing|unused)|summary\..*)$|^projects\.rows\[\]\.\w+$|^left out\.people\[\]\.records$'), null,
+select is(pg_temp.leaks('hours', 'attendance', '^(page|day) (south|road|file)\.((days\[\]|cells)\.(state|counted|costIncomplete|byGroup\.people_(monthly|day_hour)\.(peopleCount|unusedPeople|missingCount))|records\[\]\.(foreign|groupKey|isEstimate|kind|label|missing|unused|countedWithPurchase)|summary\..*)$|^(projects|file)\.(rows\[\]|total)\.\w+$|^left out\.people\[\]\.records$'), null,
   'INV-4 an approved attendance moves totals, counts and the state of the day only');
 -- two machines stand still on one project and exchange their monthly cost: every total stays equal, so nothing may move
 update equipment_monthly_costs set amount = 55000000 - amount where org_id = pg_temp.u('org');

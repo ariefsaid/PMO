@@ -41,7 +41,7 @@ begin
   end if;
 
   select coalesce(array_agg(b.invoice_id), '{}'), least(p_from, min(c.cover_from)), greatest(p_to, max(c.cover_to)) into v_bills, v_from, v_to
-    from public.dp_live_bills(p_org, p_projects => p_projects) b
+    from public.dp_live_bills(p_org, p_projects) b
     join public.dp_bill_covers c on c.invoice_id = b.invoice_id and c.org_id = p_org and c.group_key = 'fuel' and c.cover_from <= p_to and c.cover_to >= p_from;
 
   return query
@@ -58,7 +58,7 @@ begin
   ),
   bill as materialized (
     select l.invoice_id, l.currency, l.pre_tax, l.project_id, c.cover_from, c.cover_to
-      from public.dp_live_bills(p_org, v_bills, p_projects) l
+      from public.dp_live_bills(p_org, p_projects, null, v_bills) l
       join public.dp_bill_covers c on c.invoice_id = l.invoice_id and c.org_id = p_org and c.group_key = 'fuel'
   ),
   estimate as (select b.project_id, b.day, sum(b.amount) as amount from burn b where b.approved group by 1, 2),

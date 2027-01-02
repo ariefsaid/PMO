@@ -38,6 +38,7 @@
 -- drops: daily_profit_day(jsonb) | "\"missingCount\": 0, \"foreignCount\": 0, \"foreign\": [], \"failed\": false, \"peopleCount\": null}'::jsonb) from public.dp_cost_groups(v_org) g))" | the empty answer is replaced by the figures
 -- drops: daily_profit_day(jsonb) | "from public.org_working_days(v_org, v_date, v_date) w)," | the empty answer is replaced by the figures
 -- drops: daily_profit_day(jsonb) | "'records', '[]'::jsonb, 'changes', '[]'::jsonb);" | the empty answer is replaced by the figures
+-- drops: daily_profit_day(jsonb) | "end if;" | the empty answer is replaced by the figures
 
 create function public.dp_day_records(p_org uuid, p_project uuid, p_date date, p_pay boolean, p_groups jsonb) returns jsonb
   language plpgsql stable security definer set search_path = public, pg_temp set plan_cache_mode = force_custom_plan as $$
@@ -94,7 +95,7 @@ begin
       select b.invoice_id, b.asset_id from public.dp_bill_covers b where b.org_id = p_org and b.asset_id = any (v_assets) and p_date between b.cover_from and b.cover_to
       union all
       select h.invoice_id, h.asset_id from public.hourly_rental_checks h where h.org_id = p_org and h.asset_id = any (v_assets) and p_date between h.period_from and h.period_to) k
-     where k.invoice_id in (select l.invoice_id from public.dp_live_bills(p_org, array(
+     where k.invoice_id in (select l.invoice_id from public.dp_live_bills(p_org, null, null, array(
              select b.invoice_id from public.dp_bill_covers b where b.org_id = p_org and b.asset_id = any (v_assets) and p_date between b.cover_from and b.cover_to
              union select h.invoice_id from public.hourly_rental_checks h where h.org_id = p_org and h.asset_id = any (v_assets) and p_date between h.period_from and h.period_to)) l)
   ),
@@ -176,7 +177,6 @@ begin
            c.currency <> v_currency or v_foreign as is_foreign, l.id in (select public.dp_lines_paid_by_purchase(p_org, array[p_project], p_date, p_date)) as info  -- mut:dp_line_shown. Its purchase carries the spending (3290)
       from public.expense_claims c join public.expense_claim_lines l on l.claim_id = c.id and l.org_id = p_org
      where c.org_id = p_org and c.project_id = p_project and c.kind = 'claim' and c.status in ('Approved', 'Paid') and l.expense_date = p_date
-       and l.id <> all (array(select public.dp_lines_paid_by_purchase(p_org, array[p_project], p_date, p_date)))                    -- mut:dpr_line_linked. 3280: the records of the purchase carry the spending
   ),
   raw as materialized (
     select row_number() over () as n, r.* from (
@@ -214,8 +214,8 @@ begin
   )
   select coalesce(jsonb_agg(jsonb_build_object('groupKey', s.group_key, 'kind', s.kind, 'recordId', s.record_id, 'label', s.label, 'hours', s.hours,
            'amount', case when p_pay or not s.unused then s.amount end,                                            -- mut:dpr_unused_machine
-           'isEstimate', s.is_estimate, 'unused', s.unused, 'missing', s.missing, 'foreign', s.is_foreign)
-           order by g.sort, s.n >= 1000000, s.amount desc nulls last, s.label, s.record_id), '[]'::jsonb)
+           'isEstimate', s.is_estimate, 'unused', s.unused, 'missing', s.missing, 'foreign', s.is_foreign, 'countedWithPurchase', s.kind = 'expense' and s.n = 1000001)
+           order by g.sort, s.n >= 1000000, case when p_pay or not s.unused then s.amount end desc nulls last, s.label, s.record_id), '[]'::jsonb)   -- mut:dpr_machine_order
     from settled s join public.dp_cost_groups(p_org) g on g.group_key = s.group_key);
 end $$;
 revoke all on function public.dp_day_records(uuid, uuid, date, boolean, jsonb) from public, anon, authenticated;
