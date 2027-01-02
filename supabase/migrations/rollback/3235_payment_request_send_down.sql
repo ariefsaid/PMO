@@ -97,6 +97,10 @@ begin
   raise exception 'PR_NOT_BUILT: this function is not built yet' using errcode = '0A000';
 end $$;
 
+drop function public.payment_request_detail_checks(uuid, boolean);
+drop function public.payment_request_waiting(uuid[]);
+drop function public.payment_request_supplier_has_tax_number(uuid);
+drop function public.payment_list_open_amounts(uuid, uuid[]);
 drop function public.payment_request_draft_answer(uuid);
 drop function public.payment_request_take_purchase_facts(public.payment_requests, public.procurements);
 drop function public.payment_request_own_open(uuid);

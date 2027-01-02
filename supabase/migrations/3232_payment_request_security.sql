@@ -6,6 +6,9 @@
 -- The Project Manager is read from the project at the time of the question. A manager who left the project does not keep the right.
 -- A signed-in person reads only the own rows of payment_request_readers, because the policy of payment_requests joins that table as the caller.
 -- An operational manager sees no overheads (the rule of procurements, opm_no_overhead). The same rule holds here.
+-- PRICES. A person who may not see prices (actor_may_see_prices_now) reads no amount. Two exceptions: the requester, and a person who holds or held a
+-- step. payment_request_priced gives the requests whose amounts the caller reads. The functions answer null for the other amounts. A client read of the
+-- tables gives such a person no row of the request and so no file of it, as a client read gives them no row of a purchase (2700).
 -- WRITES. No client role writes a table. Events and files are append-only for every role; they go only when their request or organisation goes.
 -- Test: supabase/tests/3232_payment_request_security.test.sql. Rollback: rollback/3232_payment_request_security_down.sql.
 
@@ -43,6 +46,21 @@ begin
 end $$;
 revoke all on function public.payment_request_readable(uuid) from public, anon, authenticated, service_role;
 
+-- ── payment_request_priced ─────────────────────────────────────────────────────────────────────────
+-- The requests whose amounts the caller reads, of all or of p_request. It does not say that the caller may read the request. Internal. The policy
+-- price_hidden_deny below holds the same rule.
+create function public.payment_request_priced(p_request uuid default null) returns setof uuid
+  language plpgsql stable set search_path = public, pg_temp as $$
+declare v_uid uuid := auth.uid(); v_org uuid := public.auth_org_id(); v_prices boolean := coalesce(public.actor_may_see_prices_now(), false);
+begin
+  return query
+    select r.id from public.payment_requests r
+     where r.org_id = v_org and (p_request is null or r.id = p_request)
+       and (v_prices or r.requester_id = v_uid                                                                                          -- mut:priced_requester
+            or r.id in (select x.request_id from public.payment_request_readers x where x.user_id = v_uid and x.reason in ('holder', 'decider')));   -- mut:priced_holder
+end $$;
+revoke all on function public.payment_request_priced(uuid) from public, anon, authenticated, service_role;
+
 -- ── policies ───────────────────────────────────────────────────────────────────────────────────────
 create policy payment_request_readers_own on public.payment_request_readers for select to authenticated
   using (org_id = (select public.auth_org_id()) and (select public.is_active_member()) and user_id = (select auth.uid()));
@@ -55,6 +73,11 @@ create policy payment_requests_select on public.payment_requests for select to a
               or project_id in (select p.id from public.projects p where p.project_manager_id = (select auth.uid()))));
 create policy opm_no_overhead on public.payment_requests as restrictive for select to authenticated
   using ((select public.actor_built_in_role()) is distinct from 'operational_manager' or project_id is not null or requester_id = (select auth.uid()));
+
+-- The price rule of payment_request_priced. It holds the records of the request too, because they ask the request.
+create policy price_hidden_deny on public.payment_requests as restrictive for select to authenticated
+  using ((select public.actor_may_see_prices_now()) or requester_id = (select auth.uid())
+         or id in (select x.request_id from public.payment_request_readers x where x.user_id = (select auth.uid()) and x.reason in ('holder', 'decider')));   -- mut:price_policy
 
 -- The records of a request follow the request: its own policy answers inside the exists.
 do $policies$
@@ -69,6 +92,10 @@ end $policies$;
 create policy payment_request_document_files_select on public.payment_request_document_files for select to authenticated
   using (org_id = (select public.auth_org_id()) and (select public.is_active_member())
          and exists (select 1 from public.payment_request_documents d where d.id = payment_request_document_files.document_id));
+
+-- A step carries the withheld tax, so it names the price rule itself.
+create policy price_hidden_deny on public.payment_request_steps as restrictive for select to authenticated
+  using (exists (select 1 from public.payment_requests r where r.id = payment_request_steps.request_id));
 
 -- The overhead rule of the Operational Manager on each record of a request (2911). The records ask the request, which applies the rule itself.
 -- A reader row names only a request id, and a person reads only the own rows. Its rule cannot ask the request, because the request asks it.

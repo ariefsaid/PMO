@@ -99,42 +99,42 @@ select is(pg_temp.set_ref('00a4', 'bill', '0e01', repeat('x', 61)), '22023', 'a 
 
 -- ── from a file ────────────────────────────────────────────────────────────────────────────────────
 create function pg_temp.file(u text, f text, rows jsonb) returns text language sql volatile as $$ select pg_temp.run(u, format('select %I(%L)', 'accounting_reference_import_' || f, rows)) $$;
-create function pg_temp.short(j text) returns text language sql as $$ select string_agg((a ->> 'index') || ' ' || (a ->> 'case') || coalesce(' ' || (a ->> 'code'), ''), ', ' order by n) from jsonb_array_elements(j::jsonb) with ordinality x(a, n) $$;
+create function pg_temp.short(j text) returns text language sql as $$ select string_agg((a ->> 'n') || ' ' || (a ->> 'case') || coalesce(' ' || (a ->> 'reason'), ''), ', ' order by n) from jsonb_array_elements(j::jsonb) with ordinality x(a, n) $$;
 create temp table f (rows jsonb);
-insert into f values ('[{"index": 0, "request_number": " REQ-2 ", "accounting_reference": "GL-20"}, {"index": 1, "request_number": "REQ-1", "accounting_reference": "GL-10", "entity": "request"},
-  {"index": 2, "request_number": "REQ-1", "accounting_reference": "GL-11", "entity": "Bill"}, {"index": 3, "request_number": "REQ-1", "accounting_reference": "GL-12", "entity": "payment"},
-  {"index": 4, "request_number": "REQ-9", "accounting_reference": "GL-13"}, {"index": 5, "request_number": "REQ-B", "accounting_reference": "GL-13"}, {"index": 6, "request_number": "REQ-2", "accounting_reference": "GL-99"},
-  {"index": 7, "request_number": "REQ-2", "accounting_reference": "GL-14", "entity": "order"}, {"index": 8, "request_number": "REQ-2", "accounting_reference": "GL-14", "entity": "bill"},
-  {"index": 9, "request_number": "REQ-9", "accounting_reference": "GL-14", "entity": "order"}]');
-select is(pg_temp.short(pg_temp.file('00a4', 'preview', rows)), '0 new, 1 changed, 2 new, 3 new, 4 refused number_unknown, 5 refused number_unknown, 6 refused repeated_in_file, 7 refused entity_unknown, 8 refused entity_unknown, 9 refused entity_unknown',
-  'every row is answered with its case and its code, and a number of another organisation is unknown') from f;
+insert into f values ('[{"n": 1, "request_number": " REQ-2 ", "accounting_reference": "GL-20"}, {"n": 2, "request_number": "REQ-1", "accounting_reference": "GL-10", "entity": "request"},
+  {"n": 3, "request_number": "REQ-1", "accounting_reference": "GL-11", "entity": "Bill"}, {"n": 4, "request_number": "REQ-1", "accounting_reference": "GL-12", "entity": "payment"},
+  {"n": 5, "request_number": "REQ-9", "accounting_reference": "GL-13"}, {"n": 6, "request_number": "REQ-B", "accounting_reference": "GL-13"}, {"n": 7, "request_number": "REQ-2", "accounting_reference": "GL-99"},
+  {"n": 8, "request_number": "REQ-2", "accounting_reference": "GL-14", "entity": "order"}, {"n": 9, "request_number": "REQ-2", "accounting_reference": "GL-14", "entity": "bill"},
+  {"n": 10, "request_number": "REQ-9", "accounting_reference": "GL-14", "entity": "order"}]');
+select is(pg_temp.short(pg_temp.file('00a4', 'preview', rows)), '1 new, 2 changed, 3 new, 4 new, 5 refused number_unknown, 6 refused number_unknown, 7 refused repeated_in_file, 8 refused entity_unknown, 9 refused entity_unknown, 10 refused entity_unknown',
+  'every row is answered with its case and its reason, and a number of another organisation is unknown') from f;
 select is((select string_agg(entity_type || ' ' || reference, ', ' order by entity_type) from accounting_references where org_id = pg_temp.i('000a')), 'payment X, request X', 'the preview writes nothing');
-select is(pg_temp.short(pg_temp.file('00a4', 'preview', '[{"index": 7, "request_number": "REQ-2", "accounting_reference": " "}, {"index": 8, "request_number": "REQ-1", "accounting_reference": null}]')), '7 refused reference_blank, 8 refused reference_blank', 'a blank reference in a file is refused and removes nothing');
-select is(pg_temp.short(pg_temp.file('00a4', 'preview', jsonb_build_array(jsonb_build_object('index', 3, 'request_number', 'REQ-2', 'accounting_reference', repeat('x', 61))))), '3 refused reference_too_long', 'a long reference is refused');
+select is(pg_temp.short(pg_temp.file('00a4', 'preview', '[{"n": 8, "request_number": "REQ-2", "accounting_reference": " "}, {"n": 9, "request_number": "REQ-1", "accounting_reference": null}]')), '8 refused reference_blank, 9 refused reference_blank', 'a blank reference in a file is refused and removes nothing');
+select is(pg_temp.short(pg_temp.file('00a4', 'preview', jsonb_build_array(jsonb_build_object('n', 4, 'request_number', 'REQ-2', 'accounting_reference', repeat('x', 61))))), '4 refused reference_too_long', 'a long reference is refused');
 create temp table before as select pg_temp.short(pg_temp.file('00a4', 'preview', rows)) as answer from f;
 select is(pg_temp.short(pg_temp.file('00a4', 'save', rows)), (select answer from before), 'the save answers as the preview did') from f;
 select is((select string_agg(entity_type || ' ' || right(entity_id::text, 4) || ' ' || reference, ', ' order by reference) from accounting_references where org_id = pg_temp.i('000a')),
   'request 0901 GL-10, bill 0e04 GL-11, payment 0d04 GL-12, request 0902 GL-20, payment 0d06 X', 'each good row is saved on its own record');
 create temp table n as select count(*) as c from accounting_reference_events;
-select is(pg_temp.short(pg_temp.file('00a4', 'save', rows)), '0 unchanged, 1 unchanged, 2 unchanged, 3 unchanged, 4 refused number_unknown, 5 refused number_unknown, 6 refused repeated_in_file, 7 refused entity_unknown, 8 refused entity_unknown, 9 refused entity_unknown',
+select is(pg_temp.short(pg_temp.file('00a4', 'save', rows)), '1 unchanged, 2 unchanged, 3 unchanged, 4 unchanged, 5 refused number_unknown, 6 refused number_unknown, 7 refused repeated_in_file, 8 refused entity_unknown, 9 refused entity_unknown, 10 refused entity_unknown',
   'a second save of the same rows answers unchanged for each') from f;
 select is((select count(*) from accounting_reference_events), (select c from n), 'and adds nothing');
 set local session_replication_role = replica;
 insert into payments (org_id, procurement_id, invoice_id, status, date, amount, currency) values (pg_temp.i('000a'), pg_temp.i('0c03'), pg_temp.i('0e04'), 'Paid', '2026-01-13', 50, 'IDR');
 set local session_replication_role = origin;
-select is(pg_temp.short(pg_temp.file('00a4', 'preview', '[{"index": 0, "request_number": "REQ-1", "accounting_reference": "GL-12", "entity": "payment"}]')), '0 refused entity_unknown', 'a request with two payments has no single payment');
-select is(pg_temp.file('00a4', c, j), '22023', 'a file goes in calls of 1 to 500 rows, each with its index: ' || left(coalesce(j::text, 'none'), 30)) from unnest(array['preview', 'save']) c
-  cross join (values ('[]'::jsonb), ('{}'), (null), ('[{"request_number": "REQ-1"}]'), ((select jsonb_agg(jsonb_build_object('index', g, 'request_number', 'REQ-1')) from generate_series(0, 500) g))) x(j);
+select is(pg_temp.short(pg_temp.file('00a4', 'preview', '[{"n": 1, "request_number": "REQ-1", "accounting_reference": "GL-12", "entity": "payment"}]')), '1 refused entity_unknown', 'a request with two payments has no single payment');
+select is(pg_temp.file('00a4', c, j), '22023', 'a file goes in calls of 1 to 500 rows, each with its number: ' || left(coalesce(j::text, 'none'), 30)) from unnest(array['preview', 'save']) c
+  cross join (values ('[]'::jsonb), ('{}'), (null), ('[{"request_number": "REQ-1"}]'), ((select jsonb_agg(jsonb_build_object('n', g, 'request_number', 'REQ-1')) from generate_series(1, 501) g))) x(j);
 
 -- ── who ────────────────────────────────────────────────────────────────────────────────────────────
 select is(pg_temp.set_ref(u, 'bill', '0e01', 'X'), '42501', 'only Finance and an Admin set a reference: not ' || u) from unnest(array['00a2', '00a3', '00a5', '00a8', '00a9']) u;
 select is(pg_temp.set_ref('00b1', 'bill', '0e01', 'X'), 'P0002', 'Finance of another organisation does not find the bill');
 select is(pg_temp.file(u, c, rows), '42501', format('only Finance and an Admin import references: %s not %s', c, u)) from f cross join unnest(array['00a2', '00a3', '00a5', '00a8', '00a9']) u cross join unnest(array['preview', 'save']) c;
 select is(pg_temp.short(pg_temp.file('00a1', 'preview', rows)), pg_temp.short(pg_temp.file('00a4', 'preview', rows)), 'an Admin previews too') from f;
-select is(pg_temp.short(pg_temp.file('00b1', 'save', '[{"index": 0, "request_number": "REQ-1", "accounting_reference": "Z"}]')), '0 refused number_unknown', 'Finance of another organisation changes nothing here');
+select is(pg_temp.short(pg_temp.file('00b1', 'save', '[{"n": 1, "request_number": "REQ-1", "accounting_reference": "Z"}]')), '1 refused number_unknown', 'Finance of another organisation changes nothing here');
 update organizations set payment_requests_enabled = false where id = pg_temp.i('000a');
 select is(pg_temp.set_ref('00a4', 'bill', '0e01', 'X') || ' ' || (select pg_temp.file('00a4', 'save', rows) from f), 'P0001 PR_OFF P0001 PR_OFF', 'no reference changes while payment requests are off');
-select is(left(pg_temp.short((select pg_temp.file('00a4', 'preview', rows) from f)), 11), '0 unchanged', 'the preview still answers');
+select is(left(pg_temp.short((select pg_temp.file('00a4', 'preview', rows) from f)), 11), '1 unchanged', 'the preview still answers');
 select is(pg_temp.run('00a4', q), '42501', 'a direct write is refused: ' || q) from unnest(array['delete from accounting_references returning 1', 'insert into accounting_reference_events default values returning 1']) q;
 select is(has_function_privilege('authenticated', f, 'execute'), false, 'a client cannot call ' || f) from unnest(array['public.accounting_reference_store(uuid,text,uuid,text)', 'public.accounting_reference_rows(uuid,jsonb)']) f;
 
