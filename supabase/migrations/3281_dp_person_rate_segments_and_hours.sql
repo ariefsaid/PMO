@@ -8,11 +8,9 @@
 --   dp_people_lines: the approved hours of each person, project and day, record by record, with the amount of people cost. It reads labour_cost_lines (3202), so
 --     which hours count, overtime and rounding are decided in one place. p_lock_org names the organisation, because the settle run has no
 --     session, and reads the lines whatever the labour money switch of work orders says.
---   dp_people_hours: the hours of each person, project and day without an amount.
 -- All are internal. They name a person, so no client role may call them.
 -- Test: supabase/tests/3281_dp_cost_people.test.sql. Rollback: rollback/3281_dp_person_rate_segments_and_hours_down.sql.
 -- drops: dp_person_rate_segments(uuid,uuid[],date,date) | "begin return; end" | The empty contract body of 3271.
--- drops: dp_people_hours(uuid,uuid[],date,date) | "begin return; end" | The empty contract body of 3271.
 
 create or replace function public.dp_person_rate_segments(p_org uuid, p_workers uuid[], p_from date, p_to date)
   returns table (worker_id uuid, valid_from date, valid_to date, basis text, amount numeric, day_hours numeric, month_hours numeric,
@@ -99,10 +97,3 @@ $$;
 comment on function public.dp_people_lines(uuid, uuid[], date, date) is 'The approved hours of each person, project and day with their amount in people cost. It names a person and an amount. Internal.';
 revoke all on function public.dp_people_lines(uuid, uuid[], date, date) from public, anon, authenticated;
 grant execute on function public.dp_people_lines(uuid, uuid[], date, date) to service_role;
-
-create or replace function public.dp_people_hours(p_org uuid, p_workers uuid[], p_from date, p_to date)
-  returns table (worker_id uuid, project_id uuid, work_date date, hours numeric)
-  language plpgsql stable security definer set search_path = public, pg_temp as $$
-begin
-  return query select l.worker_id, l.project_id, l.work_date, sum(l.hours) from public.dp_people_lines(p_org, p_workers, p_from, p_to) l group by 1, 2, 3;
-end $$;

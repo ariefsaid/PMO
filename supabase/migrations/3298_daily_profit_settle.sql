@@ -16,7 +16,8 @@
 --            groups: the calendar the two monthly groups, a rate or class the people, a term, monthly cost or the hours of a day the machines, the
 --            fuel method and price the fuel. A mark explains none, because it changes no amount.
 --   record   another group changed, and no such setting was saved.
--- The settings are read from their audit rows and from labour_cost_changes, which hold dates and no amount that this function reads.
+-- The settings are read from their audit rows and from labour_cost_changes, which hold dates and no amount that this function reads. The list of
+-- actions names the keys that hold a date, because one key is a date in one action and a value in another. An action without such a key holds for every day.
 --
 -- The hours of a day (organizations.equipment_working_hours) had no audit row. They get the one that every other setting of the organisation has (1510).
 --
@@ -55,23 +56,21 @@ begin
   saved as materialized (
     select a.created_at as at, k.groups,
            case when k.calendar then date_trunc('month', (a.detail ->> 'date')::timestamp)::date
-                when a.action <> 'org.setting.change' and a.action <> 'equipment_asset.ownership'
-                then least((a.detail ->> 'starts_on')::date, (a.detail ->> 'effective_from')::date, (a.detail ->> 'effective_to')::date, (a.detail ->> 'previous_effective_to')::date,
-                           (a.detail ->> 'effective_on')::date, (a.detail ->> 'from')::date, (a.detail ->> 'before')::date, (a.detail ->> 'after')::date) end as first_day,
+                else (select min((a.detail ->> d.key)::date) from unnest(k.dates) d(key)) end as first_day,                                              -- mut:dps_dated
            case when k.calendar then (date_trunc('month', (a.detail ->> 'date')::timestamp) + interval '1 month - 1 day')::date end as last_day
       from public.audit_events a
-      join (values ('non_working_date.add', null, array['people_monthly', 'machines_monthly'], true), ('non_working_date.remove', null, array['people_monthly', 'machines_monthly'], true),
-                   ('org.setting.change', 'org_revenue_plan_settings.working_weekdays', array['people_monthly', 'machines_monthly'], false),
-                   ('org.setting.change', 'organizations.equipment_working_hours', array['machines_monthly', 'machines_day_hour'], false),
-                   ('labour_class_assignment.save', null, array['people_monthly', 'people_day_hour'], false), ('labour_class_assignment.end', null, array['people_monthly', 'people_day_hour'], false),
-                   ('labour_class_assignment.archive', null, array['people_monthly', 'people_day_hour'], false),
-                   ('people_home_project.save', null, array['people_monthly'], false), ('people_home_project.cancel', null, array['people_monthly'], false),
-                   ('equipment_home_project.save', null, array['machines_monthly'], false), ('equipment_home_project.cancel', null, array['machines_monthly'], false),
-                   ('equipment_monthly_cost.save', null, array['machines_monthly'], false), ('equipment_monthly_cost.end', null, array['machines_monthly'], false),
-                   ('equipment_asset.ownership', null, array['machines_monthly', 'machines_day_hour'], false), ('equipment_rental.create', null, array['machines_monthly', 'machines_day_hour'], false),
-                   ('equipment_rental.rate_change', null, array['machines_monthly', 'machines_day_hour'], false), ('equipment_rental.end', null, array['machines_monthly', 'machines_day_hour'], false),
-                   ('fuel_price.save', null, array['fuel'], false), ('fuel_price.archive', null, array['fuel'], false),
-                   ('daily_profit_settings.save', null, array['fuel', 'materials'], false)) k(action, setting, groups, calendar)
+      join (values ('non_working_date.add', null, array['people_monthly', 'machines_monthly'], true, array['date']), ('non_working_date.remove', null, array['people_monthly', 'machines_monthly'], true, array['date']),
+                   ('org.setting.change', 'org_revenue_plan_settings.working_weekdays', array['people_monthly', 'machines_monthly'], false, null::text[]),
+                   ('org.setting.change', 'organizations.equipment_working_hours', array['machines_monthly', 'machines_day_hour'], false, null),
+                   ('labour_class_assignment.save', null, array['people_monthly', 'people_day_hour'], false, array['effective_from']), ('labour_class_assignment.end', null, array['people_monthly', 'people_day_hour'], false, array['effective_to', 'previous_effective_to']),
+                   ('labour_class_assignment.archive', null, array['people_monthly', 'people_day_hour'], false, array['effective_from']),
+                   ('people_home_project.save', null, array['people_monthly'], false, array['starts_on']), ('people_home_project.cancel', null, array['people_monthly'], false, array['starts_on']),
+                   ('equipment_home_project.save', null, array['machines_monthly'], false, array['starts_on']), ('equipment_home_project.cancel', null, array['machines_monthly'], false, array['starts_on']),
+                   ('equipment_monthly_cost.save', null, array['machines_monthly'], false, array['starts_on']), ('equipment_monthly_cost.end', null, array['machines_monthly'], false, array['starts_on']),
+                   ('equipment_asset.ownership', null, array['machines_monthly', 'machines_day_hour'], false, null), ('equipment_rental.create', null, array['machines_monthly', 'machines_day_hour'], false, array['from']),
+                   ('equipment_rental.rate_change', null, array['machines_monthly', 'machines_day_hour'], false, array['effective_on']), ('equipment_rental.end', null, array['machines_monthly', 'machines_day_hour'], false, array['before', 'after']),
+                   ('fuel_price.save', null, array['fuel'], false, array['starts_on']), ('fuel_price.archive', null, array['fuel'], false, array['starts_on']),
+                   ('daily_profit_settings.save', null, array['fuel', 'materials'], false, null)) k(action, setting, groups, calendar, dates)
         on k.action = a.action and (k.setting is null or k.setting = a.detail ->> 'setting')
      where a.org_id = p_org and a.created_at > (select min(s.sealed_at) from seal s)
     union all

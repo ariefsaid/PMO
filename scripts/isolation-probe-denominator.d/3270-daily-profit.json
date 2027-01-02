@@ -98,7 +98,6 @@
     "dp_may_read(uuid)",
     "dp_may_record_bill(uuid)",
     "dp_may_write_people_home()",
-    "dp_people_hours(uuid,uuid[],date,date)",
     "dp_person_rate_segments(uuid,uuid[],date,date)",
     "dp_revenue_days(uuid,uuid[],date,date)",
     "dp_unsettled_advances(uuid,uuid)",

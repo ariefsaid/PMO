@@ -5,7 +5,8 @@
 --          entries cost nothing. This is not an estimate. The fuel items of a purchase that never enters stock come with it: their share
 --          of the receipt, the bill or the payment, as dp_direct_goods (3289) gives it, and that part is an estimate until the bill.
 --   price  fuel_litres of approved, live usage entries times the price in force on the work date. An estimate until a live bill with a
---          fuel cover spans the day. Stock issues of fuel items cost nothing. Litres without a price add missing_count.
+--          fuel cover spans the day. Stock issues of fuel items cost nothing. Litres without a price add missing_count, also while the entry waits.
+--          An entry that waits with a price in another currency, or on a project in one, adds foreign_count and no amount.
 -- A fuel bill belongs to the project of its purchase. It is split over the covered days in proportion to the estimate, with dp_split_amount,
 -- or equally when there is no estimate. Two bills on one day add up, and the estimate goes once. The currency rule is that of 3285.
 -- record_count counts stock documents or usage entries with litres. hours is 0.
@@ -78,8 +79,8 @@ begin
   bill_day as (select c.project_id, c.day, bool_or(c.currency = v_currency) as own_currency from covered c group by 1, 2),
   line as (
     select b.project_id, b.day, case when b.approved and not r.replaced then b.amount end as amount, b.currency, true as estimate,
-           case when not b.approved and not r.replaced and b.currency = v_currency then b.amount else 0 end as pending,
-           b.approved and not r.replaced and b.amount is null as missing, b.approved as record
+           case when not b.approved and not r.replaced then b.amount else 0 end as pending,
+           not r.replaced and b.amount is null as missing, b.approved as record
       from burn b left join bill_day v on v.project_id = b.project_id and v.day = b.day
       cross join lateral (select v.day is not null and (v.own_currency or b.currency is distinct from v_currency) as replaced) r
     union all
@@ -87,8 +88,7 @@ begin
       from split s cross join lateral unnest(s.days, s.parts) u(day, part) where u.part <> 0
   ),
   mine as (
-    select l.*, coalesce(l.currency, v_currency) = v_currency and j.currency = v_currency as counts, coalesce(l.currency, v_currency) as amount_currency,
-           j.currency = v_currency as project_counts
+    select l.*, coalesce(l.currency, v_currency) = v_currency and j.currency = v_currency as counts, coalesce(l.currency, v_currency) as amount_currency
       from line l join public.projects j on j.id = l.project_id and j.org_id = p_org where l.day between p_from and p_to
   ),
   other as (
@@ -97,8 +97,8 @@ begin
               from mine m where not m.counts and m.amount is not null group by 1, 2, 3) o group by 1, 2
   )
   select m.project_id, m.day, 'fuel'::text, coalesce(sum(m.amount) filter (where m.counts), 0), 0::numeric,
-         coalesce(sum(m.amount) filter (where m.counts and m.estimate), 0), coalesce(sum(m.pending) filter (where m.project_counts), 0),
-         (count(*) filter (where m.missing))::integer, (count(*) filter (where not m.counts and m.amount is not null))::integer,
+         coalesce(sum(m.amount) filter (where m.counts and m.estimate), 0), coalesce(sum(m.pending) filter (where m.counts), 0),
+         (count(*) filter (where m.missing))::integer, (count(*) filter (where not m.counts and (m.amount is not null or m.pending <> 0)))::integer,
          coalesce(o.amounts, '{}'::jsonb),
          (count(*) filter (where m.record))::integer, 0::numeric, false
     from mine m left join other o on o.project_id = m.project_id and o.day = m.day group by m.project_id, m.day, o.amounts;

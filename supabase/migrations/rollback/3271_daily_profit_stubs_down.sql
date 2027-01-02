@@ -31,7 +31,6 @@ drop function if exists public.dp_erp_only_total(uuid, uuid, date, date);
 drop function if exists public.dp_unsettled_advances(uuid, uuid);
 drop function if exists public.dp_left_out_machines(uuid, date, date);
 drop function if exists public.dp_left_out_people(uuid, date, date);
-drop function if exists public.dp_people_hours(uuid, uuid[], date, date);
 drop function if exists public.dp_person_rate_segments(uuid, uuid[], date, date);
 drop function if exists public.dp_day_figures(uuid, uuid[], date, date);
 drop function if exists public.dp_day_state(uuid, uuid[], date, date);

@@ -7,12 +7,13 @@
 --   mut:dps_open ............ 'a bill and a record on one day'               mut:dps_setup_time .... 'a setting that was older than the seal'
 --   mut:dps_setup_group ..... 'a fuel price does not explain a material cost' mut:dps_setup_day .... 'a cost that starts later'
 --   mut:dps_changed ......... 'a second run changes nothing'
+--   mut:dps_dated ........... 'REAL-1 the daily profit settings'
 --   mut:dps_late ............ 'a bill that arrives 200 days late'            mut:dps_fault ......... 'a fault in one organisation'
 --   mut:dpr_right (3295) .... 'REQ-28 who reads the record'                  mut:dpr_changes_mask (3296) ... 'INV-4 without the pay right'
 begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path = public, extensions, pg_temp;
-select plan(49);
+select plan(59);
 create function pg_temp.i(s text) returns uuid language sql immutable as $$ select ('32980000-0000-0000-0000-00000000' || s)::uuid $$;
 
 -- ── two organisations. 000a is the one under test, 0001 sorts before it in the nightly run ──────────
@@ -243,6 +244,59 @@ select is((select string_agg(w.label, ', ' order by w.k) from who w where pg_tem
 select is((pg_temp.changes('00a4'))::jsonb -> 1 #- '{id}', jsonb_build_object('projectId', pg_temp.i('1001'), 'date', '2026-10-01', 'settledAt', '2026-11-20T19:15:00+00:00', 'oldProfit', null, 'newProfit', null, 'amountsShown', false, 'causes', '["bill"]'::jsonb, 'groups', '[]'::jsonb),
   'INV-4 without the pay right the cause and the date stay');
 select is(pg_temp.changes('00a1', ''), '23514 DP_BAD_DATE', 'a missing date is refused');
+
+-- ── every real write of the set-up ──────────────────────────────────────────────────────────────────
+-- An organisation of its own. After the seal, each write runs as the function that the screen calls, so the run reads the details that it really leaves.
+-- Its site has reports on the 1st, 15th and 16th. The crane works on the 15th with 10 litres, and without a record it stays at the site, as the person does.
+insert into organizations (id, name, default_currency, default_timezone, built_in_roles_enabled) values (pg_temp.i('000c'), 'DPS Real', 'IDR', 'Asia/Jakarta', true);
+insert into auth.users (id, email) values (pg_temp.i('00d1'), 'dps-00d1@example.com');
+insert into profiles (id, org_id, full_name, email, role, status) values (pg_temp.i('00d1'), pg_temp.i('000c'), 'Real Admin', 'dps-00d1@example.com', 'Admin', 'active');
+insert into projects (id, org_id, name, status, currency) values (pg_temp.i('1021'), pg_temp.i('000c'), 'Old Quay', 'Ongoing Project', 'IDR'), (pg_temp.i('1022'), pg_temp.i('000c'), 'New Quay', 'Ongoing Project', 'IDR');
+insert into equipment_assets (id, org_id, code, name, ownership) values (pg_temp.i('3021'), pg_temp.i('000c'), 'M-21', 'Crane', 'owned');
+insert into equipment_home_projects (org_id, asset_id, project_id, starts_on, created_by) values (pg_temp.i('000c'), pg_temp.i('3021'), pg_temp.i('1021'), '2026-01-01', null);
+insert into equipment_monthly_costs (org_id, asset_id, starts_on, amount, currency, created_by) values (pg_temp.i('000c'), pg_temp.i('3021'), '2026-01-01', 22000000, 'IDR', null);
+insert into people (id, org_id, kind, code, name) values (pg_temp.i('8021'), pg_temp.i('000c'), 'own', 'P-21', 'Made-up rigger');
+insert into people_home_projects (org_id, worker_id, project_id, starts_on, created_by) values (pg_temp.i('000c'), pg_temp.i('8021'), pg_temp.i('1021'), '2026-01-01', null);
+insert into labour_cost_classes (id, org_id, code, name) values (pg_temp.i('8022'), pg_temp.i('000c'), 'dps', 'Made-up class');
+insert into labour_cost_rates (org_id, subject_kind, worker_id, class_id, basis, amount, overtime_multiplier, effective_from) values (pg_temp.i('000c'), 'person', pg_temp.i('8021'), pg_temp.i('8022'), 'monthly', 4400000, 1, '2026-01-01');
+insert into fuel_prices (org_id, starts_on, price_per_litre, currency) values (pg_temp.i('000c'), '2026-01-01', 10000, 'IDR');
+insert into equipment_usage_entries (org_id, asset_id, project_id, work_date, quantity, unit, kind, fuel_litres, status, author_id, approved_at)
+  values (pg_temp.i('000c'), pg_temp.i('3021'), pg_temp.i('1021'), '2026-10-15', 8, 'hours', 'work', 10, 'Approved', pg_temp.i('00d1'), now());
+set local session_replication_role = replica;
+insert into work_orders (id, org_id, project_id, wo_number, title, status, order_value, tax_treatment, tax_amount, currency) values (pg_temp.i('4021'), pg_temp.i('000c'), pg_temp.i('1021'), 'WO-21', 'Quay', 'Issued', 1000, 'exclusive', 0, 'IDR');
+insert into boq_items (id, org_id, project_id, item_code, description, unit, quantity, rate) values (pg_temp.i('5021'), pg_temp.i('000c'), pg_temp.i('1021'), 'D21', 'Drive pile', 'm', 1000, 10);
+insert into work_order_lines (id, org_id, work_order_id, boq_item_id, quantity) values (pg_temp.i('6021'), pg_temp.i('000c'), pg_temp.i('4021'), pg_temp.i('5021'), 1000);
+select pg_temp.report('3' || d, '000c', '021', ('2026-10-' || d)::date, 'validated', 5000000) from unnest(array['01', '15', '16']) d;
+set local session_replication_role = origin;
+select public.daily_profit_settle(pg_temp.i('000c'), '2026-10-01', '2026-10-31');
+-- one write after the seal, then the run twice: what the first run noted, and the number of changes of the second run. A refused write shows its refusal
+create function pg_temp.saved(p_sql text) returns text language plpgsql as $$
+declare v_write text; n integer; v text;
+begin
+  delete from public.daily_profit_changes where org_id = pg_temp.i('000c');
+  delete from public.audit_events where org_id = pg_temp.i('000c');
+  update public.daily_profit_seals set sealed_at = now() - interval '1 day' where org_id = pg_temp.i('000c');
+  v_write := pg_temp.val('00d1', p_sql);
+  if v_write ~ '^[0-9A-Z]{5} ' then return 'refused: ' || v_write; end if;
+  n := public.daily_profit_settle(pg_temp.i('000c'), '2026-10-01', '2026-10-31');
+  select string_agg(to_char(c.work_date, 'DD') || ' ' || array_to_string(c.causes, '+') || (select string_agg(' ' || (g ->> 'key') || ' ' || (g ->> 'old')::numeric(20, 0) || '>' || (g ->> 'new')::numeric(20, 0), '' order by o) from jsonb_array_elements(c.groups) with ordinality x(g, o)), ', ' order by c.work_date)
+    into v from public.daily_profit_changes c where c.org_id = pg_temp.i('000c');
+  return n || coalesce(': ' || v, '') || ' / ' || public.daily_profit_settle(pg_temp.i('000c'), '2026-10-01', '2026-10-31');
+exception when others then return 'failed: ' || sqlstate || ' ' || sqlerrm;
+end $$;
+select is(pg_temp.saved($q$select public.save_daily_profit_settings('{"fuel_method": "price"}')$q$), '1: 15 setup fuel 0>100000 / 0', 'REAL-1 the daily profit settings hold for every day, and the next run notes nothing');
+select is(pg_temp.saved($q$select public.save_daily_cost_group('{"group_key": "fuel", "name": "Diesel", "mark": "variable"}')$q$), '0 / 0', 'REAL-2 a cost group changes no amount, so both runs note nothing');
+select is(pg_temp.saved($q$select public.save_fuel_price('{"starts_on": "2026-10-10", "price_per_litre": 20000, "currency": "IDR"}')$q$), '1: 15 setup fuel 100000>200000 / 0', 'REAL-3 a fuel price');
+select is(pg_temp.saved(format($q$select public.save_equipment_home_project('{"asset_id": "%s", "project_id": "%s", "starts_on": "2026-10-16"}')$q$, pg_temp.i('3021'), pg_temp.i('1022'))), '1: 16 setup machines_monthly 1000000>0 / 0', 'REAL-4 the home project of a machine');
+select is(pg_temp.saved(format($q$select public.save_people_home_project('{"worker_id": "%s", "project_id": "%s", "starts_on": "2026-10-16"}')$q$, pg_temp.i('8021'), pg_temp.i('1022'))), '1: 16 setup people_monthly 200000>0 / 0', 'REAL-5 the home project of a person');
+select is(pg_temp.saved(format($q$select public.save_equipment_monthly_cost('{"asset_id": "%s", "starts_on": "2026-10-15", "amount": 44000000, "currency": "IDR"}')$q$, pg_temp.i('3021'))), '1: 15 setup machines_monthly 1000000>2000000 / 0', 'REAL-6 the monthly cost of a machine');
+select is(pg_temp.saved(format($q$select public.save_labour_person_rate('{"worker_id": "%s", "basis": "monthly", "amount": "8800000", "class_id": "%s", "effective_from": "2026-10-15"}', '%s')$q$, pg_temp.i('8021'), pg_temp.i('8022'),
+  public.labour_own_rates_version(pg_temp.i('000c'), public.labour_person_keys(pg_temp.i('000c'), pg_temp.i('8021'), null)))), '1: 15 setup people_monthly 200000>400000 / 0', 'REAL-7 the rate of a person');
+delete from labour_cost_changes where org_id = pg_temp.i('000c');      -- the rate above explains nothing of the two calendar writes below
+-- six working days a week: October has 27. A date without work then leaves 26
+select is(pg_temp.saved($q$select public.set_work_weekdays('{1,2,3,4,5,6}')$q$), '2: 01 setup people_monthly 200000>162963 machines_monthly 1000000>814815, 15 setup people_monthly 400000>325926 machines_monthly 2000000>1629630 / 0', 'REAL-8 the working days of the week');
+select is(pg_temp.saved($q$select public.non_working_date_add('2026-10-29', 'Site holiday')$q$), '2: 01 setup people_monthly 162963>169231 machines_monthly 814815>846154, 15 setup people_monthly 325926>338462 machines_monthly 1629630>1692308 / 0', 'REAL-9 a date without work');
+select is(pg_temp.saved(format($q$select public.end_equipment_monthly_cost('%s', '2026-10-15')$q$, (select id from equipment_monthly_costs where asset_id = pg_temp.i('3021') and starts_on = '2026-10-15'))), '0 / 0', 'REAL-10 the end of a monthly cost on the last day that has a report changes no day');
 
 select * from finish();
 rollback;

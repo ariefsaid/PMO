@@ -1,12 +1,13 @@
 -- 3283_dp_cost_people_day_hour.test.sql — people paid by the day or hour, head counts and hours that wait. Migration under test: 3283.
--- Part 1 (HRS) runs the body of dp_people_hours before 3283, kept here as a function, beside the new one on generated data.
+-- Part 1 (HRS) reads the hours from attendance and timesheets, in a function here, and compares the hours of dp_people_lines with them on generated data.
 -- Part 2 (DHR) uses amounts computed by hand. October 2026 has 22 working days. Every name and amount is made up.
 -- MUTATION NOTES (break the rule; the named assertion must go red; restore):
 --   mut:dpd_basis ........ 'DHR-004 ...'      mut:dpd_vendor_crew .. 'DHR-006 ...'
+--   mut:dpd_bare_days .... 'DHR-021 ...'      mut:dpd_bare_waits . 'DHR-018 ...'     mut:dpd_wait_missing . 'DHR-020 ...'
 --   mut:dpd_no_rate ...... 'DHR-009 ...'      mut:dpd_wait_once .... 'DHR-012 ...'     mut:dpd_switch ...... 'DHR-001 ...'
 begin;
 create extension if not exists pgtap;
-select plan(27);
+select plan(34);
 
 create function pg_temp.id(p text) returns uuid language sql immutable as $$ select ('32830000-0000-0000-0000-' || lpad(p, 12, '0'))::uuid $$;
 insert into organizations (id, name, default_currency, default_timezone) values (pg_temp.id('a'), 'Day Hour Org', 'IDR', 'Asia/Jakarta'), (pg_temp.id('b'), 'Other Org', 'IDR', 'Asia/Jakarta');
@@ -41,6 +42,8 @@ create function pg_temp.old_hours(p_org uuid, p_workers uuid[], p_from date, p_t
        and a.hours + coalesce(a.overtime_hours, 0) > 0 and a.work_date between p_from and p_to
        and not exists (select 1 from sheets s where s.user_id = who.profile_id and s.project_id = a.project_id and s.entry_date = a.work_date)) x
    group by x.id, x.project_id, x.work_date $$;
+create function pg_temp.line_hours(p_org uuid, p_workers uuid[], p_from date, p_to date) returns table (worker_id uuid, project_id uuid, work_date date, hours numeric) language sql as $$
+  select l.worker_id, l.project_id, l.work_date, sum(l.hours) from public.dp_people_lines(p_org, p_workers, p_from, p_to) l group by 1, 2, 3 $$;
 insert into people (id, org_id, kind, code, name, profile_id, archived_at)
   select pg_temp.id('5' || lpad(n::text, 2, '0')), pg_temp.id('a'), case when n > 36 then 'vendor' else 'own' end, 'HRS-' || n, 'Person ' || n,
          case when n <= 20 then pg_temp.id('a' || lpad(n::text, 2, '0')) end, case when n in (30, 31) then timestamptz '2026-09-10' end from generate_series(1, 40) n;
@@ -58,12 +61,12 @@ insert into attendance_days (org_id, worker_id, work_order_id, project_id, work_
     from people w cross join unnest(array['c01', 'c02', 'c04']) p cross join generate_series(0, 12) d
    cross join lateral (select abs(hashtext(w.code || p || d)) % 1000 as k) x where w.org_id = pg_temp.id('a') and x.k % 3 <> 0;
 create temp table everyone as select array_agg(id) as ids from people where org_id = pg_temp.id('a');
-select cmp_ok((select count(*)::int from public.dp_people_hours(pg_temp.id('a'), (select ids from everyone), '2026-09-01', '2026-09-30')), '>', 400, 'HRS-001 the comparison holds many days');
-select is_empty($$(select * from public.dp_people_hours(pg_temp.id('a'), (select ids from everyone), '2026-09-01', '2026-09-30') except all select * from pg_temp.old_hours(pg_temp.id('a'), (select ids from everyone), '2026-09-01', '2026-09-30'))
-  union all (select * from pg_temp.old_hours(pg_temp.id('a'), (select ids from everyone), '2026-09-01', '2026-09-30') except all select * from public.dp_people_hours(pg_temp.id('a'), (select ids from everyone), '2026-09-01', '2026-09-30'))$$,
+select cmp_ok((select count(*)::int from pg_temp.line_hours(pg_temp.id('a'), (select ids from everyone), '2026-09-01', '2026-09-30')), '>', 400, 'HRS-001 the comparison holds many days');
+select is_empty($$(select * from pg_temp.line_hours(pg_temp.id('a'), (select ids from everyone), '2026-09-01', '2026-09-30') except all select * from pg_temp.old_hours(pg_temp.id('a'), (select ids from everyone), '2026-09-01', '2026-09-30'))
+  union all (select * from pg_temp.old_hours(pg_temp.id('a'), (select ids from everyone), '2026-09-01', '2026-09-30') except all select * from pg_temp.line_hours(pg_temp.id('a'), (select ids from everyone), '2026-09-01', '2026-09-30'))$$,
   'HRS-002 the hours equal the hours read from attendance and timesheets');
-select is_empty($$(select * from public.dp_people_hours(pg_temp.id('a'), array[pg_temp.id('503'), pg_temp.id('525')], '2026-09-09', '2026-09-11') except all select * from pg_temp.old_hours(pg_temp.id('a'), array[pg_temp.id('503'), pg_temp.id('525')], '2026-09-09', '2026-09-11'))
-  union all (select * from pg_temp.old_hours(pg_temp.id('a'), array[pg_temp.id('603')], '2026-09-01', '2026-09-30') except all select * from public.dp_people_hours(pg_temp.id('a'), array[pg_temp.id('603')], '2026-09-01', '2026-09-30'))$$,
+select is_empty($$(select * from pg_temp.line_hours(pg_temp.id('a'), array[pg_temp.id('503'), pg_temp.id('525')], '2026-09-09', '2026-09-11') except all select * from pg_temp.old_hours(pg_temp.id('a'), array[pg_temp.id('503'), pg_temp.id('525')], '2026-09-09', '2026-09-11'))
+  union all (select * from pg_temp.old_hours(pg_temp.id('a'), array[pg_temp.id('603')], '2026-09-01', '2026-09-30') except all select * from pg_temp.line_hours(pg_temp.id('a'), array[pg_temp.id('603')], '2026-09-01', '2026-09-30'))$$,
   'HRS-003 the same for some people, a few days and a former row');
 
 -- the segments follow the order of people cost: own first, then the role (timesheet) or the class (attendance)
@@ -86,7 +89,7 @@ insert into people (id, org_id, kind, code, name, profile_id, archived_at) value
   (pg_temp.id('f01'), pg_temp.id('a'), 'own', 'D-1', 'Dian, daily', null, null), (pg_temp.id('f02'), pg_temp.id('a'), 'own', 'D-2', 'Hana, hourly', pg_temp.id('a22'), null),
   (pg_temp.id('f03'), pg_temp.id('a'), 'own', 'D-3', 'Mira, monthly', null, null), (pg_temp.id('f04'), pg_temp.id('a'), 'vendor', 'D-4', 'Vendor worker', null, null),
   (pg_temp.id('f05'), pg_temp.id('a'), 'own', 'D-5', 'Class worker', null, null), (pg_temp.id('f06'), pg_temp.id('a'), 'own', 'D-6', 'Left', null, '2026-10-06 17:00+00'),
-  (pg_temp.id('f07'), pg_temp.id('a'), 'own', 'D-7', 'No rate', null, null);
+  (pg_temp.id('f07'), pg_temp.id('a'), 'own', 'D-7', 'No rate', null, null), (pg_temp.id('f08'), pg_temp.id('a'), 'own', 'D-8', 'No rate, with a login', pg_temp.id('a26'), null);
 insert into labour_cost_rates (org_id, subject_kind, worker_id, person_id, class_id, basis, amount, overtime_multiplier, effective_from, effective_to) values
   (pg_temp.id('a'), 'person', pg_temp.id('f01'), null, pg_temp.id('e01'), 'daily', 200000, 1.5, '2026-01-01', '2026-10-11'),
   (pg_temp.id('a'), 'person', pg_temp.id('f01'), null, pg_temp.id('e01'), 'monthly', 4400000, 1, '2026-10-12', null),
@@ -94,7 +97,8 @@ insert into labour_cost_rates (org_id, subject_kind, worker_id, person_id, class
   (pg_temp.id('a'), 'person', pg_temp.id('f03'), null, pg_temp.id('e01'), 'monthly', 8800000, 1, '2026-01-01', null),
   (pg_temp.id('a'), 'person', pg_temp.id('f04'), null, pg_temp.id('e01'), 'daily', 999999, 1, '2026-01-01', null),
   (pg_temp.id('a'), 'person', pg_temp.id('f06'), null, pg_temp.id('e01'), 'daily', 100000, 1, '2026-01-01', null),
-  (pg_temp.id('a'), 'person', null, pg_temp.id('a23'), pg_temp.id('e01'), 'monthly', 1730000, 1, '2026-01-01', null);
+  (pg_temp.id('a'), 'person', null, pg_temp.id('a23'), pg_temp.id('e01'), 'monthly', 1730000, 1, '2026-01-01', '2026-10-25'),
+  (pg_temp.id('a'), 'person', null, pg_temp.id('a23'), pg_temp.id('e01'), 'hourly', 12000, 1, '2026-10-28', null);      -- without a rate on the 26th and 27th
 insert into labour_cost_rates (org_id, subject_kind, class_id, basis, amount, effective_from) values (pg_temp.id('a'), 'class', pg_temp.id('e01'), 'daily', 160000, '2026-01-01');
 insert into labour_class_assignments (org_id, worker_id, class_id, effective_from) values (pg_temp.id('a'), pg_temp.id('f05'), pg_temp.id('e01'), '2026-01-01');
 insert into people_home_projects (org_id, worker_id, project_id, starts_on) values (pg_temp.id('a'), pg_temp.id('f01'), pg_temp.id('c02'), '2026-01-01'), (pg_temp.id('a'), pg_temp.id('f03'), pg_temp.id('c02'), '2026-01-01');
@@ -129,6 +133,11 @@ select pg_temp.sheet('a22', 'c02', '2026-10-20', 3, 'Submitted'), pg_temp.att('f
 select pg_temp.att('f03', 'c01', '2026-10-21', 8, false);                                                -- monthly
 select pg_temp.att('f04', 'c01', '2026-10-21', 8, false);                                                -- vendor
 select pg_temp.att('f05', 'c04', '2026-10-21', 8, false);                                                -- another currency
+select pg_temp.sheet('a23', 'c01', '2026-10-22', 5, 'Submitted'), pg_temp.sheet('a24', 'c01', '2026-10-22', 4, 'Submitted'), pg_temp.sheet('a23', 'c04', '2026-10-23', 2, 'Submitted');   -- logins without a people row: with a rate, without, and on a project in another currency
+select pg_temp.att('f07', 'c01', '2026-10-27', 8, false);                                                -- no rate
+select pg_temp.sheet('a26', 'c02', '2026-10-27', 8, 'Submitted'), pg_temp.att('f08', 'c02', '2026-10-27', 8, false);   -- no rate, the same hours in both
+select pg_temp.sheet('a23', 'c02', d::date, 2, 'Submitted') from generate_series(timestamp '2026-10-26', '2026-10-29', interval '1 day') d where extract(day from d) <> 27;
+insert into headcount_days (org_id, work_order_id, crew_id, class_id, work_date, head_count) values (pg_temp.id('a'), pg_temp.id('b01'), pg_temp.id('d01'), pg_temp.id('e02'), '2026-10-28', 2);   -- a class without a rate
 set local session_replication_role = origin;
 
 create temp table dh as select * from public.dp_cost_people(pg_temp.id('a'), array[pg_temp.id('c01'), pg_temp.id('c02'), pg_temp.id('c04'), pg_temp.id('c09')], '2026-10-01', '2026-10-31');
@@ -149,10 +158,20 @@ select is(concat_ws(' / ', pg_temp.of('2026-10-06'), pg_temp.of('2026-10-07')), 
 select is(coalesce(pg_temp.of('2026-10-08'), '-') || ' / ' || (select string_agg(missing_count::text, ',') from dh where work_date = '2026-10-08' and group_key = 'people_monthly' and project_id = pg_temp.id('c01')), '- / 1', 'DHR-009 a person without a rate is missing once on a working day');
 select is(pg_temp.of('2026-10-17'), 'c01 0 missing 1 people 1 hours 8', 'DHR-009 and on a non-working day');
 select is(pg_temp.of('2026-10-09'), 'c01 50000.00 missing 1 people 2 hours 10', 'DHR-010 a login without a people row costs the amount of people cost, or is missing');
-select is((select string_agg(right(project_id::text, 3) || ' ' || extract(day from work_date) || ' ' || amount || ' ' || pending_amount || ' ' || record_count, '; ' order by work_date) from dh where pending_amount <> 0), 'c01 6 100000.00 125000.00 1; c01 14 0 1440000.00 0; c02 20 0 99999.99 0',
+select is((select string_agg(right(project_id::text, 3) || ' ' || extract(day from work_date) || ' ' || amount || ' ' || pending_amount || ' ' || record_count, '; ' order by work_date) from dh where pending_amount <> 0), 'c01 6 100000.00 125000.00 1; c01 14 0 1440000.00 0; c02 20 0 99999.99 0; c01 22 0 50000.00 0; c02 28 0 24000.00 0; c02 29 0 24000.00 0',
   'DHR-011 waiting hours at the hourly equivalent and a waiting head count of 9 at 160,000, beside the amount and not inside it');
 select is((select pending_amount from dh where work_date = '2026-10-20' and group_key = 'people_day_hour'), 99999.99, 'DHR-012 hours that wait in a timesheet and in attendance count once');
 select is((select coalesce(sum(pending_amount), 0) from dh where work_date in ('2026-10-01', '2026-10-21')), 0::numeric, 'DHR-012 nothing waits for hours already approved, a monthly rate, a vendor''s worker or another currency');
+create function pg_temp.waits(p_day date) returns text language sql as $$
+  select string_agg(right(project_id::text, 3) || ' ' || right(group_key, 8) || ' ' || amount || ' waits ' || pending_amount || ' missing ' || missing_count || ' foreign ' || foreign_count || ' ' || foreign_amounts, '; ' order by project_id, group_key)
+    from dh where work_date = p_day and not (project_id = pg_temp.id('c02') and group_key = 'people_monthly') $$;       -- without the two people who stay at c02 by the month
+select is(pg_temp.waits('2026-10-22'), 'c01 day_hour 0 waits 50000.00 missing 1 foreign 0 {}', 'DHR-018 submitted hours of a login without a people row wait at the price of its approved hours, and without a rate they are missing. Nothing is unused');
+select is(pg_temp.waits('2026-10-23'), 'c04 day_hour 0 waits 0 missing 0 foreign 1 {}', 'DHR-018 on a project in another currency they mark the day, and the amount stays out');
+select is(pg_temp.waits('2026-10-21'), 'c04 day_hour 0 waits 0 missing 0 foreign 1 {}', 'DHR-019 so do the waiting hours of a person, and hours of a person paid by the month or of a vendor''s worker mark nothing');
+select is(pg_temp.waits('2026-10-27'), 'c01 day_hour 0 waits 0 missing 1 foreign 0 {}; c02 day_hour 0 waits 0 missing 1 foreign 0 {}', 'DHR-020 waiting hours of a person without a rate are missing, and the same hours in both records once');
+select is(pg_temp.waits('2026-10-28'), 'c01 day_hour 0 waits 0 missing 1 foreign 0 {}; c02 day_hour 0 waits 24000.00 missing 0 foreign 0 {}', 'DHR-020 a waiting head count of a class without a rate is missing');
+select is(pg_temp.waits('2026-10-26'), 'c02 day_hour 0 waits 0 missing 1 foreign 0 {}', 'DHR-021 waiting hours of a login take the rate of their own day, also when a rate ends and a later one starts in the period');
+select is((select sum(pending_amount) || ' ' || sum(missing_count) from public.dp_cost_people(pg_temp.id('a'), array[pg_temp.id('c01')], '2026-10-22', '2026-10-22')), '50000.00 1', 'DHR-018 a read of the one day gives the same');
 select is((select string_agg(distinct unused_amount || ' ' || estimate_amount || ' ' || failed, ';') from dh where group_key = 'people_day_hour'), '0 0 false', 'DHR-013 no unused capacity and no estimate');
 -- 249999.99 + 125000 + 100000 + 100000 + 480000 + 50000
 select is((select sum(amount) from dh where group_key = 'people_day_hour'), 1104999.99, 'DHR-014 the month adds up to the cent');

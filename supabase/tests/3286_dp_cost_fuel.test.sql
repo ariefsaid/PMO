@@ -5,7 +5,7 @@
 --   mut:dp_fuel_weight .... 'REQ-26 without an estimate a fuel bill spreads equally'
 begin;
 create extension if not exists pgtap;
-select plan(19);
+select plan(21);
 
 create function pg_temp.u(p_kind text, p_n integer) returns uuid language sql immutable as $$
   select ('32860000-0000-0000-0000-' || rpad(p_kind, 4, '0') || lpad(p_n::text, 8, '0'))::uuid $$;
@@ -54,13 +54,18 @@ select is(pg_temp.cost(9, '2026-10-01'), '01 0 0 0 0 1 1 {"IDR": 900.00}', 'REQ-
 
 -- ── price per litre ─────────────────────────────────────────────────────────────────────────────────
 update daily_profit_settings set fuel_method = 'price' where org_id = pg_temp.u('a', 1);
-select is(pg_temp.cost(1, '2026-10-01', '2026-10-31'), '01 0 0 0 2 0 2 | 02 0 0 0 0 0 0 | 12 0 0 0 1 0 1', 'REQ-40 litres without a price are marked, and a stock issue costs nothing');
+select is(pg_temp.cost(1, '2026-10-01', '2026-10-31'), '01 0 0 0 2 0 2 | 02 0 0 0 1 0 0 | 12 0 0 0 1 0 1', 'REQ-40 litres without a price are marked, also while they wait, and a stock issue costs nothing');
 insert into fuel_prices (org_id, starts_on, price_per_litre, currency, archived_at) values (pg_temp.u('a', 1), '2026-09-01', 10000.1234, 'IDR', null),
   (pg_temp.u('a', 1), '2026-10-10', 12000, 'IDR', null), (pg_temp.u('a', 1), '2026-10-01', 1, 'IDR', now());
 select is(pg_temp.cost(1, '2026-10-01', '2026-10-31'), '01 505006.24 505006.24 0 0 0 2 | 02 0 0 200002.47 0 0 0 | 12 360000.00 360000 0 0 0 1',
   'REQ-24 REQ-25 litres times the price in force are an estimate, and a waiting entry gives a waiting cost');
 select pg_temp.burn(1, 9, '2026-10-01', 1);
 select is(pg_temp.cost(9, '2026-10-01'), '01 0 0 0 0 1 1 {"IDR": 10000.12}', 'REQ-40 price method: a project in another currency takes no amount');
+select pg_temp.burn(1, 9, '2026-10-02', 1, 'Submitted');
+select is(pg_temp.cost(9, '2026-10-02'), '02 0 0 0 0 1 0', 'REQ-40 litres that wait on a project in another currency mark the day and give no waiting cost');
+insert into fuel_prices (org_id, starts_on, price_per_litre, currency) values (pg_temp.u('a', 1), '2026-11-01', 2, 'USD');
+select pg_temp.burn(1, 7, '2026-11-02', 10, 'Submitted');
+select is(pg_temp.cost(7, '2026-11-02'), '02 0 0 0 0 1 0', 'REQ-40 so do litres that wait under a price in another currency');
 
 -- ── bills ───────────────────────────────────────────────────────────────────────────────────────────
 select pg_temp.burn(1, 2, '2026-10-01', 10), pg_temp.burn(1, 2, '2026-10-02', 20), pg_temp.burn(2, 2, '2026-10-02', 5, 'Submitted'), pg_temp.burn(1, 3, '2026-10-02', 10);

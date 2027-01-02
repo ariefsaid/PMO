@@ -191,6 +191,6 @@ insert into org_non_working_dates (org_id, work_date, label) select pg_temp.id('
 select lives_ok($$select * from public.dp_cost_people(pg_temp.id('a'), array[pg_temp.id('c01'), pg_temp.id('c03')], '2026-12-01', '2026-12-31')$$, 'PPL-020 a month without a working day is no error');
 select is((select count(*)::int from public.dp_cost_people(pg_temp.id('a'), array[pg_temp.id('c01'), pg_temp.id('c03')], '2026-12-01', '2026-12-31') where group_key = 'people_monthly'), 0, 'PPL-020 a month without a working day has no monthly cost');
 select is((select string_agg(has_function_privilege(r, f, 'execute')::text, ',') from unnest(array['anon', 'authenticated']) r, unnest(array['public.dp_people_places(uuid,uuid[],date,date)', 'public.dp_cost_people(uuid,uuid[],date,date)',
-  'public.dp_person_rate_segments(uuid,uuid[],date,date)', 'public.dp_people_hours(uuid,uuid[],date,date)']) f where to_regprocedure(f) is not null and has_function_privilege(r, f, 'execute')), null, 'PPL-021 no client role calls a function that names a person');
+  'public.dp_person_rate_segments(uuid,uuid[],date,date)']) f where to_regprocedure(f) is not null and has_function_privilege(r, f, 'execute')), null, 'PPL-021 no client role calls a function that names a person');
 select * from finish();
 rollback;
