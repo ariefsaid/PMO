@@ -218,9 +218,17 @@ test('an Executive approves a fast track request on a phone, and another Finance
       await expect(form.getByLabel(/Amount paid now/)).toHaveValue(/1[.,]090[.,]000/);
     });
     await expect.poll(paidAmounts(s), { timeout: 30_000 }).toEqual([1_090_000]);
-    // The withheld tax goes to the state, so nothing is left unpaid to the supplier.
+    // A recorded payment is only planned. Marking the purchase as paid pays it, so the supplier is owed its amount until then.
     await budi.goto(`/procurement/${s.purchase}`);
     const money = budi.getByTestId('procurement-money-summary');
+    await expect(money).toContainText('Unpaid', { timeout: 30_000 });
+    await budi.getByRole('button', { name: 'Record payment' }).first().click();
+    const confirm = budi.getByRole('dialog', { name: 'Mark as Paid?' });
+    await expect(confirm).toContainText('1,090,000');
+    await confirm.getByRole('button', { name: 'Mark as Paid', exact: true }).click();
+    await expect(budi.getByTestId('procurement-status-badge')).toHaveAttribute('data-status', 'Paid', { timeout: 30_000 });
+    expect(await paidAmounts(s)()).toEqual([1_090_000]); // the planned payment is paid, and no second one is made
+    // The withheld tax goes to the state, so nothing is left unpaid to the supplier.
     await expect(money).toContainText('1,090,000', { timeout: 30_000 });
     await expect(money).not.toContainText('Unpaid');
     const bill = need('bill', await s.db.from('procurement_invoices').select('withheld_amount, withheld_pph_type').eq('payment_request_id', id).single());
