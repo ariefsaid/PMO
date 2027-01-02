@@ -1,7 +1,5 @@
 # Environments & Supabase CLI hygiene
 
-> "The Director" in this page means the agent session doing the work, acting on the owner's word.
-
 The binding rules live in `CLAUDE.md` (§ Supabase environments). This is the **full reference + registry**.
 Mental model: **one source of truth = `supabase/migrations/` + `seed.sql` (in git); each environment is just a
 different connection target** for that same schema.
@@ -108,9 +106,6 @@ the SAME stack.** This is the #1 parallel-dev footgun; the rules below are bindi
 
 ### CI is the isolated-DB-per-PR pool — parallelize verification THERE, not locally
 
-> This is the **parallel-mode** verification path (`docs/kanna-program.md` §1 — an opt-in transient mode). The
-> **series-default SOP** just uses the single local stack; reach for the pattern below only during a parallel push.
-
 The local stack is ONE shared lock; **CI is not.** PMO is a **public repo ⇒ unlimited free GitHub-Actions
 minutes**, and each PR's `integration` job spins up its **own** Postgres + pgTAP + full e2e on a clean
 runner. So parallel PRs verify **in parallel, in isolation, at zero local RAM** — CI is effectively the
@@ -128,7 +123,7 @@ never `db reset` the single cloud/prod DB).
   signal. Diagnose the failing spec first; only re-run if it's unrelated to the diff.
 
 Render / Cloudflare-free do **not** substitute for the Supabase test stack (a bare Postgres lacks
-Supabase's auth/RLS/storage/pgTAP). Full parallel/serialized-owner operating model: `docs/kanna-program.md` §1.
+Supabase's auth/RLS/storage/pgTAP).
 
 ### RAM / disk cleanup (the stack + browsers are the hogs)
 
