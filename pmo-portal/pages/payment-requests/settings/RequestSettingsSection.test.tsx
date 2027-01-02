@@ -3,6 +3,7 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter } from 'react-router';
+import { AdminReadOnlyScope } from '@/src/components/admin/AdminReadOnlyScope';
 import { ToastProvider } from '@/src/components/blocks/Toast';
 import { orgSwitchKey } from '@/src/lib/routeQueries/useOrgSwitch';
 import type { PaymentRequestSettings } from '@/src/lib/paymentRequests/contract';
@@ -21,7 +22,7 @@ const settings = (over: Partial<PaymentRequestSettings> = {}): PaymentRequestSet
   enabled: false, ready: true, erp_owned: false, erp_ready: true, number_prefix: 'PR-', number_width: 4, next_number: 148, number_used: 147, skip_project_approval: false, documents_check_on: true, tax_check_on: true, fast_track_enabled: false,
   required_documents: [{ id: 'd1', kind: 'goods', name: 'Tax invoice', min_amount: 5000, note: '', tax_document: true, sort: 1 }], ...over,
 } as PaymentRequestSettings);
-const show = (qc = new QueryClient({ defaultOptions: { queries: { retry: false } } })) => render(<QueryClientProvider client={qc}><MemoryRouter><ToastProvider><RequestSettingsSection /></ToastProvider></MemoryRouter></QueryClientProvider>);
+const show = (qc = new QueryClient({ defaultOptions: { queries: { retry: false } } })) => render(<QueryClientProvider client={qc}><MemoryRouter><ToastProvider><AdminReadOnlyScope readOnly={!session.admin} renderNotice={false}><RequestSettingsSection /></AdminReadOnlyScope></ToastProvider></MemoryRouter></QueryClientProvider>);
 const refusal = (code: string) => Object.assign(new Error(`${code}: refused`), { code: 'P0001', details: '{}' });
 
 beforeEach(() => { vi.resetAllMocks(); session.admin = true; session.entry = null; api.readSettings.mockResolvedValue(settings()); });

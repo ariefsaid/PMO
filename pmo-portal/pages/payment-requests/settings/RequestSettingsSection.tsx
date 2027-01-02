@@ -3,7 +3,6 @@ import { useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { useAuth } from '@/src/auth/useAuth';
 import { usePermission } from '@/src/auth/usePermission';
-import { AdminOnlyNotice } from '@/src/components/admin/AdminReadOnlyScope';
 import { SettingsChangedMark } from '@/src/components/admin/SettingsChangedMark';
 import { useSettingsSaveEntry } from '@/src/components/admin/settingsSaveContext';
 import { Button } from '@/src/components/blocks/ActionButton';
@@ -13,7 +12,7 @@ import { NumberField } from '@/src/components/blocks/fields/NumberField';
 import { Icon } from '@/src/components/blocks/Icon';
 import { ListState } from '@/src/components/blocks/ListState';
 import { SettingRow } from '@/src/components/blocks/SettingRow';
-import { SettingsSection } from '@/src/components/blocks/SettingsSection';
+import { SettingsReadOnlyNotice, SettingsSection } from '@/src/components/blocks/SettingsSection';
 import { StatusBadge } from '@/src/components/blocks/StatusBadge';
 import { StatusNotice } from '@/src/components/blocks/StatusNotice';
 import { Switch } from '@/src/components/blocks/Switch';
@@ -74,7 +73,7 @@ export const RequestSettingsSection: React.FC = () => {
 
   const name = t('paymentRequests:setting.name', 'Payment requests');
   const heading = { headingId: 'payment-requests', title: t('administration:adminShell.settingsCard', 'Settings'), name };
-  const adminOnly = <AdminOnlyNotice className="text-control text-muted-foreground">{t('administration:orgSwitch.adminOnly', 'Only an Admin can change this.')}</AdminOnlyNotice>;
+  const adminOnly = <SettingsReadOnlyNotice>{t('administration:orgSwitch.adminOnly', 'Only an Admin can change this.')}</SettingsReadOnlyNotice>;
   if (!stored || !shown) {
     return (
       <SettingsSection {...heading} title={name}>
