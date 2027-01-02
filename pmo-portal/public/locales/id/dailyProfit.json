@@ -33,6 +33,8 @@
     "remove": "Hapus hari",
     "removeHelp": "Hari untuk {{name}} dihapus dari tagihan ini. Biaya hari-hari itu menjadi estimasi lagi.",
     "save": "Simpan hari",
+    "termsFailed": "Syarat sewa {{machine}} tidak terbaca. Syarat itu menentukan biaya yang diganti tagihan ini, jadi hari belum disimpan sampai terbaca.",
+    "termsMissing": "Tidak ada syarat sewa {{machine}} yang bisa Anda lihat untuk hari-hari ini. Syarat itu menentukan biaya yang diganti tagihan ini, jadi hari tidak disimpan tanpa syarat sewa.",
     "title": "Hari yang ditagih",
     "to": "Sampai",
     "toBeforeFrom": "Tanggal sampai sebelum tanggal dari. Paling awal {{day}}.",

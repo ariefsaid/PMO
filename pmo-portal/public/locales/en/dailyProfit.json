@@ -33,6 +33,8 @@
     "remove": "Remove days",
     "removeHelp": "The days of {{name}} leave this bill. The cost of those days becomes an estimate again.",
     "save": "Save days",
+    "termsFailed": "The rental terms of {{machine}} could not be read. They say which cost this bill replaces, so nothing is saved until they are read.",
+    "termsMissing": "No rental terms of {{machine}} that you can see cover these days. They say which cost this bill replaces, so nothing is saved without them.",
     "title": "Days of this bill",
     "to": "To",
     "toBeforeFrom": "The last day is before the first day. The earliest is {{day}}.",
