@@ -18,6 +18,12 @@ text=Path('scripts/contract-quantities-rollback.test.sql').read_text()
 # to work_order_lines; 1047 / 1046 opening balances reference work_order_acceptances; 1040's dsr_progress_lines
 # references work_order_lines; 1041 holds the functions over 1040's tables.
 dependents=[
+    # 3244 gave my_waiting_decisions() more result columns, so 3186's down file can replace it only after 3331, 3330 and 3244 are undone.
+    # 3253's procurement_invoices_masked view reads the deduction columns that 1186's down file drops.
+    'supabase/migrations/rollback/3331_waiting_count_by_role_down.sql',
+    'supabase/migrations/rollback/3330_waiting_kinds_apart_down.sql',
+    'supabase/migrations/rollback/3253_payment_list_reads_down.sql',
+    'supabase/migrations/rollback/3244_payment_request_waiting_rows_down.sql',
     # The daily report epic (3181 to 3191) adds tables, columns and functions over 1040's daily_site_reports and dsr_progress_lines:
     # dsr_line_changes holds a key to dsr_progress_lines, and its functions take the report row types. They go first, newest first.
     'supabase/migrations/rollback/3191_dsr_item_stages_down.sql',
