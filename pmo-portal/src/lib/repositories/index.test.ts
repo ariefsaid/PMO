@@ -262,7 +262,7 @@ describe('repositories object shape (ADR-0017 API seam)', () => {
       // 'projectStage' from stage history (#1638).
       // 'timeAndMaterials' from time-and-materials claims (#1514 T7): rate card, assembly, sign-off and the reads.
       // 'stockOpening' from the opening-stock history load (ADR-0017): preview and load over the movement history.
-      ['agentAttachment', 'agentRun', 'billingStages', 'budget', 'closeoutChecklist', 'comment', 'company', 'companyCollections', 'contact', 'credits', 'dailySiteReport', 'dashboard', 'document', 'documentCategory', 'documentExpiry', 'equipment', 'equipmentAvailability', 'erpJournalLines', 'erpPurchases', 'erpSnapshots', 'expenseClaim', 'expensePostings', 'expenseReceipts', 'externalDomainOwnership', 'financialStatements', 'fxRates', 'imprest', 'incident', 'incidentType', 'integrations', 'issueClosingReport', 'journal', 'm365DocumentSettings', 'm365RecordFolders', 'meeting', 'milestone', 'notification', 'odoo', 'odooLedger', 'openingBalances', 'operator', 'orgDefaults', 'orgFeature', 'orgSettings', 'people', 'procurement', 'procurementFiles', 'profile', 'progressBilling', 'project', 'projectMoney', 'projectOverview', 'projectStage', 'projectTabs', 'quantityChange', 'rateCatalogue', 'recordHistory', 'reports', 'revenue', 'safetyDay', 'savedListView', 'stock', 'stockOpening', 'subcontractCertificates', 'subcontracts', 'supplyRisk', 'surveyRecord', 'task', 'taskProof', 'taskTemplate', 'thirdPartyInspection', 'timeAndMaterials', 'timesheet', 'usage', 'userView', 'vendorWithholdingSlips', 'workInHand', 'workOrder', 'workOrderAcceptance'].sort(),
+      ['accountingReferences', 'agentAttachment', 'agentRun', 'billingStages', 'budget', 'closeoutChecklist', 'comment', 'company', 'companyCollections', 'contact', 'credits', 'dailySiteReport', 'dashboard', 'document', 'documentCategory', 'documentExpiry', 'equipment', 'equipmentAvailability', 'erpJournalLines', 'erpPurchases', 'erpSnapshots', 'expenseClaim', 'expensePostings', 'expenseReceipts', 'externalDomainOwnership', 'financialStatements', 'fxRates', 'imprest', 'incident', 'incidentType', 'integrations', 'issueClosingReport', 'journal', 'm365DocumentSettings', 'm365RecordFolders', 'meeting', 'milestone', 'notification', 'odoo', 'odooLedger', 'openingBalances', 'operator', 'orgDefaults', 'orgFeature', 'orgSettings', 'paymentLists', 'paymentRequests', 'people', 'procurement', 'procurementFiles', 'profile', 'progressBilling', 'project', 'projectMoney', 'projectOverview', 'projectStage', 'projectTabs', 'quantityChange', 'rateCatalogue', 'recordHistory', 'reports', 'revenue', 'safetyDay', 'savedListView', 'stock', 'stockOpening', 'subcontractCertificates', 'subcontracts', 'supplyRisk', 'surveyRecord', 'task', 'taskProof', 'taskTemplate', 'thirdPartyInspection', 'timeAndMaterials', 'timesheet', 'usage', 'userView', 'vendorWithholdingSlips', 'workInHand', 'workOrder', 'workOrderAcceptance'].sort(),
     );
   });
 
@@ -297,7 +297,8 @@ describe('repositories object shape (ADR-0017 API seam)', () => {
     // ux3551: the server-searched asset picker (searched options, and the by-id naming read).
     expect(Object.keys(repositories.equipment).sort()).toEqual(
       ['acceptAssetMatches', 'approveWeek', 'archiveUsage', 'assignEquipmentToWorkOrder', 'countAssets', 'createAsset', 'deleteAsset', 'endCosting', 'getAsset', 'identitiesByIds', 'listAllocations', 'listAssetMatches', 'listAssets', 'listCosting',
-        'listMaintenance', 'listPendingChanges', 'listPickers', 'listRegister', 'listUsage', 'listUsageTotals', 'listWorkOrderEquipment', 'previewCosting', 'saveCosting', 'saveUsage', 'searchAssetPickerOptions', 'sendEquipmentCommand', 'transitionUsage', 'unassignEquipmentFromWorkOrder', 'updateAsset'].sort(),
+        'listMaintenance', 'listPendingChanges', 'listPickers', 'listRegister', 'listUsage', 'listUsageTotals', 'listWorkOrderEquipment', 'previewCosting', 'saveCosting', 'saveUsage', 'searchAssetPickerOptions', 'sendEquipmentCommand', 'transitionUsage', 'unassignEquipmentFromWorkOrder', 'updateAsset',
+        'applyHomeProjects', 'saveImportRow', 'cancelHomeProject', 'checkHomeProjects', 'endMonthlyCost', 'leftOut', 'listHomeProjects', 'listMonthlyCosts', 'saveHomeProject', 'saveMonthlyCost'].sort(),
     );
   });
 
@@ -391,6 +392,10 @@ describe('repositories object shape (ADR-0017 API seam)', () => {
       // needed-by accessors added with 1124d so purchasing pages stay behind this seam.
       [
         'approveAmount',
+        // The days that a rental or fuel bill covers (daily profit, REQ-26).
+        'billCovers',
+        'removeBillCover',
+        'saveBillCover',
         'captureVendorInvoice',
         'create',
         'createDocument',

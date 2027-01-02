@@ -2545,6 +2545,8 @@
       "navigationMenu": "Navigation menu"
     },
     "nav": {
+      "paymentLists": "Payment lists",
+      "paymentRequests": "Payment requests",
       "administration": "Administration",
       "approvals": "Approvals",
       "companies": "Companies",
@@ -2589,6 +2591,7 @@
       "journals": "Journals",
       "materialRequests": "Material requests",
       "safety": "Safety summary",
+      "dailyProfit": "Daily profit",
       "dailySales": "Daily sales",
       "siteReports": "Site reports"
     },

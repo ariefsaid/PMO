@@ -8,9 +8,10 @@ import { StatusNotice } from '@/src/components/blocks/StatusNotice';
 import { ListState } from '@/src/components/blocks/ListState';
 import { useStaleSaveError } from '@/src/components/blocks/form/staleSave';
 import { classifyMutationError } from '@/src/lib/classifyMutationError';
-import { formatNumberExact, parseMoneyInputAtScale } from '@/src/lib/format';
+import { formatNumberExact } from '@/src/lib/format';
 import { useMatchLinesEditorData, useSaveMatchLines } from '@/src/hooks/useMatchSettingsAndLines';
 import type { BillMatch, MatchLineInput } from '@/src/lib/repositories/threeWayMatch';
+import { draftsOfLines, readMatchDrafts, useMatchLineError, type MatchLineDraft, type MatchLineDrafts, type MatchLineProblem } from './matchLineDraft';
 
 /**
  * #2634 (FR-TWM-011/012): the receipt-lines and bill-lines editor. One row per ordered item of the purchase: the quantity
@@ -30,19 +31,18 @@ export interface MatchLinesEditorProps {
   onClose: () => void;
 }
 
-type Row = { qty: string; rate: string };
-
 export const MatchLinesEditor: React.FC<MatchLinesEditorProps> = ({ kind, targetId, procurementId, label, prefillFromOrder = false, onClose }) => {
   const { t } = useTranslation(['common', 'procurement']);
   const bill = kind === 'bill';
   const { items, lines } = useMatchLinesEditorData(kind, targetId, procurementId);
   const save = useSaveMatchLines();
-  const [rows, setRows] = useState<Record<string, Row>>({});
+  const [rows, setRows] = useState<MatchLineDrafts>({});
   // The recorded lines the form started from; null until they are read. A colleague's later save is refused as an older copy (#3798).
   const [opened, setOpened] = useState<readonly MatchLineInput[] | null>(null);
   const ready = opened !== null;
   const staleSaveError = useStaleSaveError(onClose);
-  const [errors, setErrors] = useState<Record<string, string>>({});
+  const [problems, setProblems] = useState<Record<string, MatchLineProblem>>({});
+  const errorOf = useMatchLineError();
   const [formError, setFormError] = useState<string | null>(null);
   const [saveError, setSaveError] = useState<SubmitError | null>(null);
   const [result, setResult] = useState<BillMatch | null | undefined>(undefined);
@@ -51,22 +51,18 @@ export const MatchLinesEditor: React.FC<MatchLinesEditorProps> = ({ kind, target
 
   useEffect(() => {
     if (ready || !items.data || !lines.data) return;
-    const recorded = new Map(lines.data.map((l) => [l.itemId, l]));
     const fill = bill && prefillFromOrder && lines.data.length === 0;
-    const ordered = (quantity: string) => (fill && Number(quantity) > 0 ? formatNumberExact(Number(quantity)) : '');
-    setPrefilled(items.data.some((i) => ordered(i.quantity) !== ''));
-    setRows(Object.fromEntries(items.data.map((i) => {
-      const r = recorded.get(i.id);
-      return [i.id, { qty: r ? formatNumberExact(Number(r.quantity)) : ordered(i.quantity), rate: formatNumberExact(Number(r?.rate ?? i.rate)) }];
-    })));
+    const ordered = new Map(items.data.filter((i) => fill && Number(i.quantity) > 0).map((i) => [i.id, formatNumberExact(Number(i.quantity))]));
+    setPrefilled(ordered.size > 0);
+    setRows(draftsOfLines(items.data, lines.data, (id) => ordered.get(id) ?? ''));
     setOpened(lines.data);
   }, [items.data, lines.data, ready, bill, prefillFromOrder]);
 
-  const set = (id: string, patch: Partial<Row>) => { setDirty(true); setRows((prev) => ({ ...prev, [id]: { ...prev[id], ...patch } })); };
+  const set = (id: string, patch: Partial<MatchLineDraft>) => { setDirty(true); setRows((prev) => ({ ...prev, [id]: { ...prev[id], ...patch } })); };
 
   const clearAll = () => {
     setPrefilled(false);
-    setErrors({});
+    setProblems({});
     setRows((prev) => Object.fromEntries(Object.entries(prev).map(([id, r]) => [id, { ...r, qty: '' }])));
     // The button leaves with the note, so the person goes on at the first quantity.
     document.getElementById(`match-qty-${items.data?.[0]?.id}`)?.focus();
@@ -87,18 +83,8 @@ export const MatchLinesEditor: React.FC<MatchLinesEditorProps> = ({ kind, target
   const handleSubmit = (event: React.FormEvent) => {
     event.preventDefault();
     if (result !== undefined) { onClose(); return; }
-    const next: Record<string, string> = {};
-    const out: Array<{ itemId: string; quantity: number; rate: number }> = [];
-    for (const item of items.data ?? []) {
-      const r = rows[item.id];
-      if (!r || r.qty.trim() === '') continue;
-      const q = parseMoneyInputAtScale(r.qty.trim(), 3);
-      if (q === null || q <= 0) { next[`q-${item.id}`] = t('procurement:threeWayMatch.lines.quantityError', 'Enter a quantity above 0 with at most 3 decimal places.'); continue; }
-      const rate = bill ? parseMoneyInputAtScale(r.rate.trim(), 2) : 0;
-      if (rate === null || rate < 0) { next[`r-${item.id}`] = t('procurement:threeWayMatch.lines.rateError', 'Enter a rate of 0 or more with at most 2 decimal places.'); continue; }
-      out.push({ itemId: item.id, quantity: q, rate });
-    }
-    setErrors(next);
+    const { lines: out, problems: next } = readMatchDrafts(items.data ?? [], rows, bill);
+    setProblems(next);
     setFormError(null);
     if (Object.keys(next).length) return;
     if (out.length === 0) { setFormError(t('procurement:threeWayMatch.lines.noLines', 'Enter a quantity for at least one item.')); return; }
@@ -150,9 +136,9 @@ export const MatchLinesEditor: React.FC<MatchLinesEditorProps> = ({ kind, target
                 <div className="text-muted-foreground tabular-nums">{t('procurement:threeWayMatch.lines.ordered', 'Ordered {{quantity}} at {{rate}}', { quantity: formatNumberExact(Number(item.quantity)), rate: formatNumberExact(Number(item.rate)) })}</div>
               </div>
               <NumberField id={`match-qty-${item.id}`} label={t('procurement:threeWayMatch.lines.quantity', 'Quantity')} localeAware
-                value={rows[item.id]?.qty ?? ''} onChange={(v) => set(item.id, { qty: v })} error={errors[`q-${item.id}`]} disabled={result !== undefined} />
+                value={rows[item.id]?.qty ?? ''} onChange={(v) => set(item.id, { qty: v })} error={errorOf(problems[item.id], 'quantity')} disabled={result !== undefined} />
               {bill && <NumberField id={`match-rate-${item.id}`} label={t('procurement:threeWayMatch.lines.rate', 'Rate')} localeAware
-                value={rows[item.id]?.rate ?? ''} onChange={(v) => set(item.id, { rate: v })} error={errors[`r-${item.id}`]} disabled={result !== undefined} />}
+                value={rows[item.id]?.rate ?? ''} onChange={(v) => set(item.id, { rate: v })} error={errorOf(problems[item.id], 'rate')} disabled={result !== undefined} />}
             </div>
           ))}
           {formError && <p role="alert" className="text-sm text-destructive-text">{formError}</p>}

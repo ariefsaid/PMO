@@ -229,3 +229,10 @@ it('reads real Excel date cells as ISO calendar days', async () => {
   const workbook = await xlsxBuf(['Effective from'], [['2026-01-01']]);
   expect((await parseWorkbook(workbook)).rows).toEqual([['2026-01-01']]);
 });
+
+it('accepts 20,000 data rows when the descriptor allows them', async () => {
+  const buf = await xlsxBuf(['Name'], Array.from({ length: 20000 }, (_, i) => [`Row ${i}`]));
+  const sheet = await parseWorkbook(buf, 20000);
+  expect(sheet.rows).toHaveLength(20000);
+  expect(sheet.rows[19999]).toEqual(['Row 19999']);
+}, 30000);

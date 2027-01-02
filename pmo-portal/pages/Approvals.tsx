@@ -78,7 +78,8 @@ import { useRowReturn, useRowReturnState } from '@/src/hooks/useRowReturn';
 import { parsePageParam, useClampPage } from '@/src/hooks/usePageParam';
 import { ProcurementApprovalPreview } from './approvals/ProcurementApprovalRow';
 import { usePageSize } from '@/src/hooks/usePageSize';
-import { pendingProcurementApprovals, type ApprovalPopulationEntry, type ApprovalScope } from '@/src/lib/selectors/approvals';
+import type { ApprovalPopulationEntry, ApprovalScope } from '@/src/lib/selectors/approvals';
+import type { ProcurementWithRefs } from '@/src/lib/db/procurements';
 import { useExpenseClaimsAwaitingDecision } from '@/src/hooks/useExpenseClaims';
 import { claimsAwaitingViewer, ownClaimsForViewer } from '@/src/lib/expenses/expenseRules';
 import { ApprovalSearchProvider } from './approvals/ApprovalSearchProvider';
@@ -272,7 +273,7 @@ const ApprovalsPageBody: React.FC = () => {
   const canApproveInvoices = may('approve', 'salesInvoice');
 
   const procQuery = useProcurements({ status: 'Requested', enabled: canApproveProcurement });
-  const { data: procurements, isPending: procPending, isError: procError, refetch: refetchProc } = procQuery;
+  const { isError: procError, refetch: refetchProc } = procQuery;
   const tsQuery = useTimesheetsAwaitingApproval();
   const { data: timesheets, isPending: tsPending, isError: tsError, refetch: refetchTimesheets } = tsQuery;
   const {
@@ -301,6 +302,7 @@ const ApprovalsPageBody: React.FC = () => {
   // #2685: material-request steps awaiting the viewer.
   // fix-waiting: ONE shared list (the same one the home and the badge read). Every kind a login can decide is in it.
   const waiting = useWaitingForYou();
+  const procPending = waiting.pendingKinds.includes('procurement');
   const standing = useDecisionStanding();
 
   // Medical releases live in their own non-decision section below the queue, so decision-queue counts/errors exclude them.
@@ -373,10 +375,8 @@ const ApprovalsPageBody: React.FC = () => {
   }) as Record<Scope, string>, [t, translate]);
 
   const allProcurementRows = useMemo(
-    () => procError ? [] : pendingProcurementApprovals(procurements, selfId, realRole === 'Admin').filter((row) => decidedRows.get(`procurement:${row.id}`) !== row).sort(
-      (a, b) => new Date(a.created_at).getTime() - new Date(b.created_at).getTime(),
-    ),
-    [procurements, procError, selfId, realRole, decidedRows],
+    () => procError || !canApproveProcurement ? [] : decisionEntries.filter((entry) => entry.kind === 'procurement').map((entry) => entry.row as ProcurementWithRefs),
+    [decisionEntries, procError, canApproveProcurement],
   );
   const procurementRows = useMemo(() => allProcurementRows.filter((row) => matchesApprovalSearch(
     search, row.title, row.code, row.pr_number, row.requested_by?.full_name, row.project?.name, scopeLabels.procurement,
@@ -639,7 +639,6 @@ const ApprovalsPageBody: React.FC = () => {
     (
       (DATABASE_LISTED_KINDS.includes(urlScope as (typeof DATABASE_LISTED_KINDS)[number]) && databasePending) ||
       waiting.pendingKinds.includes(urlScope) ||
-      (urlScope === 'procurement' && canApproveProcurement && procPending) ||
       (urlScope === 'timesheets' && tsPending) ||
       (urlScope === 'expense' && canApproveExpenses && expenseQuery.isPending) ||
       (urlScope === 'invoice' && canApproveInvoices && invoices.isPending)
@@ -762,6 +761,14 @@ const ApprovalsPageBody: React.FC = () => {
     cfAp4Started.current = true;
     safeTrack(() => trackJobStarted('CF-AP-4'));
   }, [hasVisibleTimesheet]);
+  // AR-2 is measured for invoices PMO owns, as on the invoice page.
+  const ar2Started = useRef(false);
+  const hasVisibleInvoice = visibleQueueItems.some((item) => item.payload.kind === 'invoice' && item.payload.row.pmo_native);
+  useEffect(() => {
+    if (ar2Started.current || !hasVisibleInvoice) return;
+    ar2Started.current = true;
+    safeTrack(() => trackJobStarted('AR-2'));
+  }, [hasVisibleInvoice]);
   const queueGroups = useMemo(() => groupDecisionQueuePage(visibleQueueItems, filteredQueueItems), [visibleQueueItems, filteredQueueItems]);
   // Only what the person folded or opened by hand. Without it every group is open, and on a phone only the first one.
   const [foldedByHand, setFoldedByHand] = useState<Partial<Record<Urgency, boolean>>>({});

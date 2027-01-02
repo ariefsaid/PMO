@@ -12,6 +12,7 @@ import { assertNewReceiptLinesAllowed, requiresReceiptLineEntitlement } from './
 import { dispatchErrorStatus } from './dispatchErrorStatus.ts';
 import { maybeFault, type FaultGate } from './faultSeams.ts';
 import { getReadModelWriter } from './readModelWriters.ts';
+import type { BillPress } from './paymentRequestGuard.ts';
 import { isBudgetPushCommand, recordBudgetPushFailure } from './budgetDispatch.ts';
 import type { AdapterFactory, AdapterSelectContext } from './dispatchAdapters.ts';
 import { recordStockHold, recordStockRefusal } from './odooStock.ts';
@@ -48,6 +49,8 @@ export async function runDispatchAttempt(args: {
   capturedReplayPayload?: Record<string, unknown>;
   capturedReplayBeforeClaim?: (id: string) => Promise<Response | null>;
   capturedReplayAfterClaim?: (id: string, generation: number) => Promise<Response | null>;
+  /** The history of a payment request bill: called once for this attempt, when its command is in the outbox and before the ERP gets it. */
+  recordPress?: (kind: BillPress) => Promise<void>;
   releaseSubmitClearance: () => Promise<void>;
   recordTimesheetPushFailure: (failure: AppError) => Promise<void>;
 }): Promise<DispatchAttemptOutcome> {
@@ -55,6 +58,7 @@ export async function runDispatchAttempt(args: {
     command, serviceClient, orgId, adapterFactory, faultGate, userId, erpAuth, tier,
     moneyOutboxResolvers, budgetVersionMajor, headers, outboxRecordId,
     releaseSubmitClearance, recordTimesheetPushFailure, capturedReplayPayload, capturedReplayBeforeClaim, capturedReplayAfterClaim,
+    recordPress,
   } = args;
   let adapter: Adapter;
   let money: DispatchMoneyOutboxDeps | undefined;
@@ -182,6 +186,18 @@ export async function runDispatchAttempt(args: {
     const resolveMoneyOutbox = moneyOutboxResolvers[adapter.tier];
     if (resolveMoneyOutbox && (command.operation as string) !== 'read') {
       money = await resolveMoneyOutbox(context);
+      if (recordPress) {
+        const { readOutbox, insertOutboxPending } = money;
+        let recorded = false;
+        const recordOnce = async (kind: BillPress) => {
+          if (recorded) return;
+          recorded = true;
+          await recordPress(kind);
+        };
+        money = { ...money,
+          insertOutboxPending: async (...at) => { const row = await insertOutboxPending(...at); await recordOnce('bill_sent'); return row; },
+          readOutbox: async (...at) => { const row = await readOutbox(...at); if (row) await recordOnce('bill_sent_again'); return row; } };
+      }
       if (capturedReplayBeforeClaim) {
         const claim = money.claimOutboxForCommit;
         money = { ...money, claimOutboxForCommit: async (id) => {

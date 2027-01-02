@@ -57,6 +57,7 @@ import { assertNotPreCutover } from '../../../pmo-portal/src/lib/adapterSeam/cut
 import { canonicalCommandDigest } from './moneyOutboxDeps.ts';
 import { authorizeClickUpTaskCommand } from './taskAuthorization.ts';
 import { enforcePaymentGate, isProcurementPaymentCreate } from './paymentGate.ts';
+import { checkPaymentRequestRules, preparePaymentRequestBill } from './paymentRequestGuard.ts';
 import { checkOdooPaymentGate } from './odooPaymentGate.ts';
 import { checkSiProjectGate } from './projectGateGuard.ts';
 import { checkProcurementGate } from './procurementGateGuard.ts';
@@ -658,7 +659,27 @@ serveWithErrorReporting('adapter-dispatch', async (req: Request): Promise<Respon
     }
   }
 
-  if (command.domain === 'procurement' && String(command.operation) === 'create') {
+  // The bill of a payment request is built from the database. A retry continues its stored command, so the ERP never gets a second bill.
+  const requestBill = await preparePaymentRequestBill({
+    callerClient: callerClient as never, serviceClient: serviceClient as never, orgId, userId, tier: employedTier ?? '', command,
+  });
+  if (!requestBill.ok) {
+    return new Response(JSON.stringify({ error: 'commit-rejected', message: requestBill.message }), { status: requestBill.status, headers });
+  }
+
+  // Who pays, and whether this bill may be written. A stored request bill that can still make a new ERP document asks again. One that is already in
+  // the ERP goes on, because only its link is left to do. A payment create asks after enforcePaymentGate, below.
+  const paymentCreate = isProcurementPaymentCreate(command);
+  const askPaymentRequestRules = async (): Promise<Response | null> => {
+    const rules = await checkPaymentRequestRules(serviceClient as never, orgId, employedTier ?? '', userId, command);
+    return rules.ok ? null : new Response(JSON.stringify({ error: 'commit-rejected', message: rules.message }), { status: rules.status, headers });
+  };
+  if (!paymentCreate && (!requestBill.stored || replayMayIssueErpWrite(requestBill.storedState ?? ''))) {
+    const refusal = await askPaymentRequestRules();
+    if (refusal) return refusal;
+  }
+
+  if (command.domain === 'procurement' && String(command.operation) === 'create' && !requestBill.stored) {
     const record = command.record as { procurementId?: unknown; erp_doc_kind?: unknown };
     if (record.erp_doc_kind === 'goods-receipt' || record.erp_doc_kind === 'purchase-invoice') {
       const { data, error } = await serviceClient.rpc('linked_step_state', {
@@ -760,7 +781,7 @@ serveWithErrorReporting('adapter-dispatch', async (req: Request): Promise<Respon
   // fail-closed on a missing/unreadable row. Runs BEFORE the outbox insert, so a refused payment
   // leaves no outbox row and touches no ERP. Positioned after the binding/target guards so a command
   // that is about to be rejected for those reasons never pays for this read.
-  if (!capturedReplayPayload && isProcurementPaymentCreate(command)) {
+  if (!capturedReplayPayload && paymentCreate) {
     const paymentGate = await enforcePaymentGate(
       serviceClient as never,
       orgId,
@@ -773,6 +794,9 @@ serveWithErrorReporting('adapter-dispatch', async (req: Request): Promise<Respon
         headers,
       });
     }
+    // The person who requested or approved a payment request never pays its bill; an Admin is not exempt.
+    const refusal = await askPaymentRequestRules();
+    if (refusal) return refusal;
   }
 
   // FR-OPP-060 / FR-OPP-044 (AC-OPP-054): for a bill pushed to Odoo, the person who entered it cannot pay it, and a bill whose read-back
@@ -955,9 +979,10 @@ serveWithErrorReporting('adapter-dispatch', async (req: Request): Promise<Respon
       budgetVersionMajor,
       headers,
       outboxRecordId,
-      capturedReplayPayload,
+      capturedReplayPayload: capturedReplayPayload ?? requestBill.stored,
       capturedReplayBeforeClaim,
       capturedReplayAfterClaim,
+      recordPress: requestBill.recordPress,
       releaseSubmitClearance,
       recordTimesheetPushFailure: async (failure: AppError) => {
         await recordTimesheetPushFailure(failure);

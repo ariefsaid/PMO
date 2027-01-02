@@ -751,6 +751,30 @@ describe('/equipment usage grid (AC-EQU-017)', () => {
     expect(jobTap()).toEqual(['started:ENG-10', 'started:CF-FC-5', 'started:CF-EQ-4']);
   });
 
+  it('E13 a refused value and its correction are one start and one done', async () => {
+    resetJobTap();
+    const started = ['started:ENG-10', 'started:CF-FC-5', 'started:CF-EQ-4'];
+    const user = userEvent.setup();
+    renderPage();
+    await user.type(cell('2026-09-10'), '25{Enter}');
+    expect(await screen.findByText(/at most 24 hours/)).toBeInTheDocument();
+    expect(jobTap()).toEqual(started);
+    await user.clear(cell('2026-09-10'));
+    await user.type(cell('2026-09-10'), '6{Enter}');
+    await waitFor(() => expect(h.save).toHaveBeenCalledTimes(1));
+    await waitFor(() => expect(jobTap()).toEqual([...started, 'done:ENG-10', 'done:CF-FC-5', 'done:CF-EQ-4']));
+  });
+
+  it('E13 values in two cells are two jobs, each with its own start and done', async () => {
+    resetJobTap();
+    const user = userEvent.setup();
+    renderPage();
+    await user.type(cell('2026-09-10'), '25{Enter}');
+    await user.type(cell('2026-09-09'), '6{Enter}');
+    await waitFor(() => expect(h.save).toHaveBeenCalledTimes(1));
+    await waitFor(() => expect(jobTap().filter((e) => e.endsWith('ENG-10'))).toEqual(['started:ENG-10', 'started:ENG-10', 'done:ENG-10']));
+  });
+
   it('E13 a cleared cell archives and sends neither start nor done', async () => {
     resetJobTap();
     const user = userEvent.setup();

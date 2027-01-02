@@ -20,6 +20,8 @@ import {
   getOwnAdvanceFloatIds,
   listEveryExpenseClaim,
   searchOwnExpenseAdvances,
+  searchClaimPurchases,
+  listClaimPurchases,
 } from '@/src/lib/db/expenseClaims';
 import { wrap } from './repositoryErrors';
 import type { supabase } from '@/src/lib/supabase/client';
@@ -31,6 +33,12 @@ export const sessionExpenseReads = { page: (client: typeof supabase, filters: Pa
 export const ownAdvanceReads = {
   floats: (claimantId: string, advanceIds: string[]) => wrap(() => getOwnAdvanceFloatIds(claimantId, advanceIds)),
   search: (opts: Parameters<typeof searchOwnExpenseAdvances>[0]) => wrap(() => searchOwnExpenseAdvances(opts)),
+};
+
+/** The purchases that a claim line can name, and the names of those that it does. */
+export const claimPurchaseReads = {
+  search: (projectId: string, term: string, offset: number) => wrap(() => searchClaimPurchases(projectId, term, offset)),
+  named: (ids: string[]) => wrap(() => listClaimPurchases(ids)),
 };
 
 export const expenseClaimRepository: ExpenseClaimRepository = {

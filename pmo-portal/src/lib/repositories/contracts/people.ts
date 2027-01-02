@@ -9,4 +9,11 @@ export interface PeopleRepository {
   update: typeof dal.updatePerson;
   updateFields: typeof dal.updatePersonFields;
   markLeft: typeof dal.markPersonLeft;
+  listHomeProjects: typeof dal.listPersonHomeProjects;
+  saveHomeProject: typeof dal.savePersonHomeProject;
+  cancelHomeProject: typeof dal.cancelPersonHomeProject;
+  checkHomeProjects: typeof dal.checkPeopleHomeProjects;
+  applyHomeProjects: typeof dal.applyPeopleHomeProjects;
+  saveImportRow: typeof dal.savePersonImportRow;
+  leftOut: typeof dal.peopleLeftOut;
 }

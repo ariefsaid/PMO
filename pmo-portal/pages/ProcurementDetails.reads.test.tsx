@@ -7,6 +7,8 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, render, waitFor } from '@testing-library/react';
 import type { Role } from '@/src/auth/AuthContext';
+import { queryClient } from '@/src/lib/queryClient';
+import { orgSwitchKey } from '@/src/lib/routeQueries/useOrgSwitch';
 import { ReadsHarness } from '@/test/readInventory';
 import { recordReads, type ReadCall } from '@/test/readCalls';
 import ProcurementDetails from './ProcurementDetails';
@@ -36,6 +38,8 @@ afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
 /** Opens the record at a tab as a role and returns every read that started once the page went quiet. */
 async function open(role: Role, tab: string, over: Record<string, unknown> = {}, extra?: (call: ReadCall) => unknown): Promise<string[]> {
   const calls = recordReads((c) => (c.name === 'rest/procurements' && c.single ? procurement(over) : extra?.(c)));
+  // The menu around every page has read this switch before the record opens, and the record reuses that answer.
+  queryClient.setQueryData(orgSwitchKey('org-1', 'paymentRequests'), true);
   render(
     <ReadsHarness role={role} path={`/procurement/proc-001${tab === 'timeline' ? '' : `/${tab}`}`} route="/procurement/:procurementId/:tab?">
       <ProcurementDetails />

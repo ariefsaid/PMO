@@ -10,6 +10,7 @@ import { ListState } from '@/src/components/blocks/ListState';
 import { BackBar } from '@/src/components/shell';
 import { usePersonChecklist } from '@/src/hooks/useClearance';
 import { usePerson } from '@/src/hooks/useDocumentExpiry';
+import { HomeProjectSection } from '@/pages/people/HomeProjectSection';
 import { ExpiryDocumentsCard } from './ExpiryDocumentsCard';
 import { usePermission } from '@/src/auth/usePermission';
 import { MarkLeftDialog } from '../admin/MarkLeftDialog';
@@ -49,6 +50,7 @@ const PersonDetail: React.FC = () => {
         menuItems={mayMarkLeft ? [{ key: 'left', label: t('administration:people.markLeft', 'Mark as left'), danger: true, onSelect: () => setLeaving(true) }] : undefined}
         menuLabel={t('equipment:people.actions', 'Person actions')} />}>
       <RecordStack>
+      <HomeProjectSection person={q.data} />
       {/* Walk H2: the checklist read as an empty heading when it was a text link; it is a section with its progress and an Open action. */}
       {showClearance && (
         <RecordSection data-testid="person-clearance-section"

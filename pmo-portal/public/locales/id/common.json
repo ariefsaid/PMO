@@ -2545,6 +2545,8 @@
       "navigationMenu": "Menu navigasi"
     },
     "nav": {
+      "paymentLists": "Daftar pembayaran",
+      "paymentRequests": "Permintaan pembayaran",
       "administration": "Administrasi",
       "approvals": "Persetujuan",
       "companies": "Perusahaan",
@@ -2589,6 +2591,7 @@
       "journals": "Jurnal",
       "materialRequests": "Permintaan material",
       "safety": "Ringkasan keselamatan",
+      "dailyProfit": "Laba harian",
       "dailySales": "Penjualan harian",
       "siteReports": "Laporan lapangan"
     },

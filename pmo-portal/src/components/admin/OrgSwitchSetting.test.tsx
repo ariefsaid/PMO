@@ -1,6 +1,6 @@
 import React from 'react';
 import { describe, expect, it, vi, beforeEach } from 'vitest';
-import { render, screen, waitFor } from '@testing-library/react';
+import { act, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 
 let canManage = true;
@@ -16,6 +16,7 @@ vi.mock('@/src/hooks/useOrgSwitch', () => ({
 
 import { OrgSwitchSetting } from './OrgSwitchSetting';
 import { SettingsSaveAction, SettingsSaveProvider } from './SettingsSave';
+import { jobTap, resetJobTap } from '@/src/test/jobTap';
 
 const card = () => render(<OrgSwitchSetting setting="stockWoTransfers" label="Transfer stock to work orders" helper="Helper text" />);
 
@@ -59,5 +60,57 @@ describe('OrgSwitchSetting (#2746)', () => {
     expect(screen.getByText('Only an Admin can change this.')).toBeInTheDocument();
     await userEvent.click(sw);
     expect(mutate).not.toHaveBeenCalled();
+  });
+});
+
+describe('E13 ADM-6: one visit of module changes is one job', () => {
+  const page = () => render(
+    <SettingsSaveProvider>
+      <OrgSwitchSetting setting="modulePeopleCrews" label="People" helper="Helper" deferSave />
+      <OrgSwitchSetting setting="moduleStock" label="Stock" helper="Helper" deferSave />
+      <SettingsSaveAction />
+    </SettingsSaveProvider>,
+  );
+  const changeBoth = async () => {
+    await userEvent.click(screen.getByRole('switch', { name: 'People' }));
+    expect(jobTap()).toEqual(['started:ADM-6']);
+    await userEvent.click(screen.getByRole('switch', { name: 'Stock' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }));
+  };
+  const started = ['started:ADM-6'];
+
+  beforeEach(() => { canManage = true; state.data = false; mutation.isError = false; mutateAsync.mockReset(); mutateAsync.mockResolvedValue(undefined); resetJobTap(); });
+
+  it('sends one start at the first change and one done after the last save', async () => {
+    const release: Array<() => void> = [];
+    mutateAsync.mockImplementation(() => new Promise<void>((resolve) => { release.push(resolve); }));
+    page();
+    await changeBoth();
+    await waitFor(() => expect(release).toHaveLength(1));
+    await act(async () => release[0]());
+    await waitFor(() => expect(release).toHaveLength(2));
+    expect(jobTap()).toEqual(started);
+    await act(async () => release[1]());
+    await waitFor(() => expect(jobTap()).toEqual([...started, 'done:ADM-6']));
+  });
+
+  it('waits for the retry when one of the two saves fails', async () => {
+    mutateAsync.mockResolvedValueOnce(undefined).mockRejectedValueOnce(new Error('refused'));
+    page();
+    await changeBoth();
+    expect(await screen.findByText('Some changes were not saved. Try again.')).toBeInTheDocument();
+    expect(jobTap()).toEqual(started);
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }));
+    await waitFor(() => expect(jobTap()).toEqual([...started, 'done:ADM-6']));
+    expect(mutateAsync).toHaveBeenCalledTimes(3);
+  });
+
+  it('starts again on the next visit after an abandoned change', async () => {
+    const { unmount } = page();
+    await userEvent.click(screen.getByRole('switch', { name: 'People' }));
+    unmount();
+    page();
+    await userEvent.click(screen.getByRole('switch', { name: 'Stock' }));
+    expect(jobTap()).toEqual(['started:ADM-6', 'started:ADM-6']);
   });
 });

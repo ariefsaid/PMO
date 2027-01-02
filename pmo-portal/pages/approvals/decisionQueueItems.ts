@@ -458,6 +458,7 @@ function mapEntryFacts(
     default: {
       if (!isDatabaseListedKind(kind)) return null;
       const row = entry.row as WaitingDecisionRow;
+      const amount = parseFiniteNumber(row.amount);
       const meta = WAITING_KIND_META[kind];
       const timing = buildTiming(entry.createdAt || row.createdAt);
       return {
@@ -465,15 +466,15 @@ function mapEntryFacts(
         kind,
         kindLabel,
         title: readableDates(row.title) || kindLabel,
-        requester: null,
+        requester: row.requesterName ?? null,
         code: null,
-        projectName: null,
-        amount: null,
-        currency: null,
-        amountLabel: null,
+        projectName: row.projectName ?? null,
+        amount,
+        currency: row.currency ?? null,
+        amountLabel: formatMoneySafe(amount, row.currency),
         ...timing,
         href: meta.href ? meta.href(row.recordId) : null,
-        searchValues: [row.title, row.createdAt, kindLabel],
+        searchValues: [row.title, row.createdAt, row.requesterName, row.projectName, kindLabel],
         payload: { kind, row },
       };
     }

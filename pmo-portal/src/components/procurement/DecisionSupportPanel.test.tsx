@@ -132,7 +132,7 @@ function reading(over: Partial<CanonicalBudgetReading> = {}): CanonicalBudgetRea
 /** Recorded spending 0 and `open` open orders: the reading carries both (PMO), and the committed position agrees. */
 function orders(open: number, spent = 0, over: Partial<CanonicalBudgetReading> = {}) {
   committedState.data = open;
-  positionState.reading = reading({ spent: spent.toFixed(2), openCommitment: open.toFixed(2), ...over });
+  positionState.reading = reading({ spent: spent.toFixed(2), openCommitment: open.toFixed(2), consumption: (open + spent).toFixed(2), ...over });
 }
 
 beforeEach(() => {
@@ -530,7 +530,7 @@ describe('AC-RB-004 — Left = Budget − Spending − Open orders − Reserved'
     reservedState.data = 200;
     reservedState.projectCurrency = 'EUR';
     reservedState.budgetCurrency = 'EUR';
-    positionState.reading = reading({ currency: 'EUR', budgetCurrency: 'EUR', spent: '0.00', openCommitment: '300.00' });
+    positionState.reading = reading({ currency: 'EUR', budgetCurrency: 'EUR', spent: '0.00', openCommitment: '300.00', consumption: '300.00' });
     renderPanel({ projectId: 'p1', totalValue: 0, projectName: 'X', status: 'Requested', currency: 'EUR' });
     const availableLabel = screen.getByText(/^left after this purchase$/i);
     const availableTile = availableLabel.closest('[data-testid="stat-tile"]') as HTMLElement;

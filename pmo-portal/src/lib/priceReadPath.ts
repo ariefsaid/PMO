@@ -58,12 +58,16 @@ export function priceSource<T extends MaskableTable>(table: T): T | `${T}_masked
 
 const EMBED = new RegExp(`(^|[\\s,:])(${MASKABLE_TABLES.join('|')})((?:![\\w]+)*)\\(`, 'g');
 
+/** Computed columns of a purchase. The masked view of the purchase has each of them under its `_masked` name. */
+export const MASKABLE_COLUMNS = ['procurement_open_commitment', 'procurement_accounting_references'] as const;
+const COLUMN = new RegExp(`(${MASKABLE_COLUMNS.join('|')})(?![\\w])`, 'g');
+
 /** Rewrites the price-bearing embeds of a PostgREST select to their masked views while the setting is on; unchanged otherwise.
  *  `a:purchase_orders(*)` -> `a:purchase_orders_masked(*)`; `purchase_orders!inner(amount)` ->
  *  `purchase_orders:purchase_orders_masked!inner(amount)`. */
 export function maskSelection(selection: string): string {
   if (!isHidePricesActive()) return selection;
-  return selection.replace(/procurement_open_commitment(?![\w])/g, 'procurement_open_commitment_masked').replace(EMBED, (_m, pre: string, table: string, hints: string) => (pre === ':' ? `:${table}_masked${hints}(` : `${pre}${table}:${table}_masked${hints}(`));
+  return selection.replace(COLUMN, '$1_masked').replace(EMBED, (_m, pre: string, table: string, hints: string) => (pre === ':' ? `:${table}_masked${hints}(` : `${pre}${table}:${table}_masked${hints}(`));
 }
 
 export const MASKABLE_FUNCTIONS = ['project_committed_spend', 'procurement_open_commitments'] as const;

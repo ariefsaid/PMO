@@ -79,6 +79,7 @@ function detailKeyFor(pathname: string, orgId: string | undefined, actorId: stri
     ['/views/', 'user_view'],
     ['/stock/documents/', 'stock-document'],
     ['/material-requests/', 'material-requests'],
+    ['/payment-requests/', 'payment-requests'],
     ['/tasks/', 'tasks'],
     ['/imprest/', 'imprest-float'],
     ['/people/', 'people'],
@@ -96,6 +97,8 @@ function detailKeyFor(pathname: string, orgId: string | undefined, actorId: stri
         ? ['safety-days', orgId, 'detail', id]
         : key === 'procurement'
         ? [key, orgId, id, actorId, role]
+        : key === 'payment-requests'
+        ? [key, orgId, 'request', id]
         : key === 'material-requests' || key === 'tasks'
           ? [key, orgId, 'one', id]
           : [key, orgId, id];
@@ -238,6 +241,7 @@ export function useCachedRecordLists(pathname: string, search = ''): CachedRecor
       equipmentAssets: equipmentAssets.data?.pages.flatMap((page) => page.rows).map((a) => ({ id: a.id, name: a.name, code: a.code })),
       userViews: one(userViews.data?.map((v) => ({ id: v.id, name: v.name })), at('/views/')),
       stockDocuments: one(undefined, at('/stock/documents/')) as RecordLists['stockDocuments'],
+      paymentRequests: at('/payment-requests/') && detail.data ? [(detail.data as unknown as { request: NonNullable<RecordLists['paymentRequests']>[number] }).request] : undefined,
       materialRequests: one(undefined, at('/material-requests/')) as RecordLists['materialRequests'],
       people: one(undefined, at('/people/')) as RecordLists['people'],
       tasks: one(undefined, at('/tasks/')) as RecordLists['tasks'],

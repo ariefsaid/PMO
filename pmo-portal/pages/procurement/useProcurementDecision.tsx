@@ -20,6 +20,7 @@ import type { VendorInvoiceCapture } from './ProcurementDecisionZone';
 import { useAttributionErrorText } from '@/src/components/workOrders/costAttributionError';
 import { AttributionRefusedError, workOrderCostRepository, type CostAttribution } from '@/src/lib/repositories/workOrderCosts';
 import { safeTrack, trackJobStarted, trackJobStartedOnce } from '@/src/lib/analytics';
+import { MarkPaidBody } from '@/pages/payment-requests/slots/MarkPaidBody';
 
 
 /** A staged, not-yet-committed mutation awaiting the ConfirmDialog. */
@@ -96,7 +97,7 @@ const CONSEQUENTIAL_TARGETS = new Set<ProcurementStatus>([
 ]);
 
 
-/** The money/context the kept financial confirms restate (Approve, Mark as Paid). */
+/** The money/context the kept financial confirms restate (Approve). Mark as Paid words its own amount in `MarkPaidBody`. */
 function transitionMoney(p: ProcurementDetail) {
   // The shared money/context line the kept financial confirms restate.
   //
@@ -104,16 +105,6 @@ function transitionMoney(p: ProcurementDetail) {
   // and requester clauses are what forced the fragments, so each combination gets its own whole
   // sentence with the pieces as placeholders a translator can reorder.
   const moneyAmount = formatCurrency(Number(p.total_value), p.currency);
-  const scheduledPayments = (p.payments ?? []).filter((payment) => payment.status === 'Scheduled');
-  const payableInvoices = p.invoices.filter((invoice) => invoice.amount != null);
-  const paidConfirmationAmount = scheduledPayments.length > 0
-    ? scheduledPayments.reduce((sum, payment) => sum + Number(payment.amount ?? 0), 0)
-    : payableInvoices.length > 0
-      ? payableInvoices.reduce((sum, invoice) => sum + Number(invoice.amount)
-          + (invoice.tax_treatment === 'exclusive' ? Number(invoice.tax_amount ?? 0) : 0)
-          - Number(invoice.withheld_amount ?? 0), 0)
-      : Number(p.total_value);
-  const paidMoneyAmount = formatCurrency(paidConfirmationAmount, p.currency);
   const moneyProject = p.project?.name ?? null;
   const moneyRequester = p.requested_by?.full_name ?? null;
   const moneyContext = moneyProject ? (
@@ -149,7 +140,7 @@ function transitionMoney(p: ProcurementDetail) {
   ) : (
     <b>{moneyAmount}</b>
   );
-  return { moneyContext, paidMoneyAmount };
+  return { moneyContext };
 }
 
 /** Where the decision flow reaches back into the page: its own open/closed panels and tab. */
@@ -220,7 +211,7 @@ export function useProcurementDecision(
       return;
     }
     if (!procurement) return;
-    const { moneyContext, paidMoneyAmount } = transitionMoney(procurement);
+    const { moneyContext } = transitionMoney(procurement);
     setRejectionComment('');
     const destructive = action.variant === 'destructive';
     const isCancel = action.to === 'Cancelled';
@@ -238,11 +229,7 @@ export function useProcurementDecision(
           components={{ money: <span>{moneyContext}</span> }}
         />
       ) : action.to === 'Paid' ? (
-        <Trans
-          i18nKey="procurementDetail.confirm.markPaidBody"
-          defaults="Record {{amount}} as paid? This records payment evidence; it does not transfer funds."
-          values={{ amount: paidMoneyAmount }}
-        />
+        <MarkPaidBody purchase={procurement} />
       ) : (
         t(
           'procurementDetail.confirm.terminal',

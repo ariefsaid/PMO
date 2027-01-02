@@ -44,13 +44,7 @@
   },
   "settings": {
     "title": "Rencana pendapatan",
-    "helper": "Rencanakan pendapatan tiap $t(common:terms.clientWorkOrder) per tanggal dan bandingkan dengan pendapatan harian yang sudah divalidasi. Mati sampai Anda menyalakannya; menyalakannya tidak mengubah data yang sudah ada.",
-    "enabled": "Gunakan rencana pendapatan",
-    "weekdays": "Hari kerja",
-    "weekdaysHelp": "Jumlah satu bulan dibagi rata pada hari-hari ini.",
-    "save": "Simpan",
-    "saved": "Pengaturan rencana pendapatan disimpan",
-    "loadError": "Pengaturan tidak dapat dimuat."
+    "helper": "Rencanakan pendapatan tiap $t(common:terms.clientWorkOrder) per tanggal dan bandingkan dengan pendapatan harian yang sudah divalidasi. Data yang sudah ada tidak berubah."
   },
   "daily": {
     "monthTarget": "Target bulan ini",

@@ -1,0 +1,6 @@
+[
+  "The checked file counts the day of payment. PMO counts the day of use, receipt or work.",
+  "The checked file counts cash that was handed over. PMO counts the expense on its expense date.",
+  "The checked file includes recoverable tax on this purchase. PMO counts the amount before tax.",
+  "The checked file leaves this payment out. PMO counts it."
+]

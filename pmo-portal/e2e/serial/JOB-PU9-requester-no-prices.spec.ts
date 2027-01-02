@@ -6,6 +6,7 @@
  */
 import { expect, test } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
+import { openFullPage } from '../helpers';
 import { createProcurementFixture, SEED_SUPPLIER_NAME, type ProcurementFixture } from '../procurement-fixture';
 import { roleJobUser } from '../support/roleJobUser';
 import { ok, runId, serviceClient } from '../support/jobFixtures';
@@ -53,7 +54,7 @@ test('JOB-PU9 the requester opens My requests and no price or supplier shows', a
   await expect(page.getByText(SEED_SUPPLIER_NAME, { exact: true })).toHaveCount(0);
   await page.getByText(purchase.code).first().click();
   // The row opens its preview; the request itself is one step on.
-  await page.getByRole('dialog').getByRole('link', { name: 'Open full page' }).click();
+  await openFullPage(page);
   await expect(page.getByTestId('procurement-loading')).not.toBeVisible({ timeout: 15_000 });
 
   // The request itself is there — title and status. The recomposed record puts its lines in a separate section.

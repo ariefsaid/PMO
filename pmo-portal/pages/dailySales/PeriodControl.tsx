@@ -7,9 +7,7 @@ import { ButtonGroup } from '@/src/components/shadcn/button-group';
 import { Popover, PopoverContent, PopoverTrigger } from '@/src/components/shadcn/popover';
 import { formatDay, formatMonthYear } from '@/src/lib/format';
 import { monthStart, shiftMonth } from '@/src/lib/reports/months';
-import { monthEnd, wholeMonthOf } from './periodMath';
-
-const localDate = (iso: string) => new Date(Number(iso.slice(0, 4)), Number(iso.slice(5, 7)) - 1, Number(iso.slice(8, 10)));
+import { localDate, monthEnd, wholeMonthOf } from './periodMath';
 
 /** The period of the list: arrows move one month, and the calendar takes any range (REQ-31). */
 export const PeriodControl: React.FC<{ from: string; to: string; onChange: (from: string, to: string) => void }> = ({ from, to, onChange }) => {

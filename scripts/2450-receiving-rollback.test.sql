@@ -1,4 +1,9 @@
 begin;
+-- Newest first. 3244 gave my_waiting_decisions() more result columns, so an older down file can replace the function only after
+-- 3331, 3330 and 3244 are undone.
+\ir ../migrations/rollback/3331_waiting_count_by_role_down.sql
+\ir ../migrations/rollback/3330_waiting_kinds_apart_down.sql
+\ir ../migrations/rollback/3244_payment_request_waiting_rows_down.sql
 \ir ../migrations/rollback/2450_receiving_contracts_down.sql
 select plan(7);
 select ok(position('order_receiving' in pg_get_functiondef('public.my_waiting_decisions()'::regprocedure)) > 0,

@@ -14,6 +14,8 @@ import { RECEIPT_INPUT_ACCEPT } from '@/src/lib/db/expenseReceipts';
 import { useExpensePostingReadiness } from '@/src/hooks/useExpensePostingReadiness';
 import { ExpenseFloatField } from './ExpenseFloatField';
 import { expenseTypeLabel } from './expenseLabels';
+// The claim pages already load this file, so the purchase of a line comes with it and not as one more script file.
+export { ExpensePurchaseField, LinePurchase } from './ExpensePurchaseField';
 import { AdvanceLoadNotice } from './AdvanceLoadNotice';
 import { ProjectSearchField } from '@/src/components/projects/ProjectSearchField';
 import type { OwnAdvanceOptions } from './useOwnAdvanceOptions';

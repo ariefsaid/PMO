@@ -119,8 +119,9 @@ export const DecisionEvidenceHeader: React.FC<{
           )}
         </div>
       </div>
-      {/* A timesheet's queue row keeps the week in its requester slot, and the person who submitted it is already the title, so that fact is left out. */}
-      <DecisionEvidenceFacts item={item.kind === 'timesheets' ? { ...item, requester: null } : item} project={showProject ? item.projectName : null} />
+      {/* A timesheet's queue row keeps the week in its requester slot, and the person who submitted it is already the title, so that fact is left out.
+          A payment request shows its facts in its own row below. */}
+      <DecisionEvidenceFacts item={item.kind === 'timesheets' ? { ...item, requester: null } : item.kind === 'payment_request' ? { ...item, requester: null, amountLabel: null } : item} project={showProject && item.kind !== 'payment_request' ? item.projectName : null} />
     </div>
   );
 };

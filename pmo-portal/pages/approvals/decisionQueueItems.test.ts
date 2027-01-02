@@ -526,6 +526,18 @@ describe('decisionQueueItems — unified mapping, ordering, search, and paginati
     });
     expect(items[0].title).toBe('WO-1 · Piling · 20 Dec 2026');
   });
+
+  it('a payment request carries its requester, project and amount, and is found by them', () => {
+    const row = { kind: 'payment_request', recordId: 'r1', projectId: 'p1', title: 'PP-0001 · Rental', createdAt: '2026-11-20T07:00:00Z', requesterName: 'Ada', projectName: 'Tower A', amount: 1110000, currency: 'IDR', purchaseId: null };
+    const build = (over: object, search = '') => buildDecisionQueueItems({
+      entries: [{ key: 'payment_request:r1', kind: 'payment_request', createdAt: row.createdAt, row: { ...row, ...over } }] as unknown as ApprovalPopulationEntry[],
+      scope: 'all', allowedKinds: ['payment_request'], search, scopeLabels, t, now: NOW, materialHeadersById: new Map(),
+    });
+    expect(build({})[0]).toMatchObject({ requester: 'Ada', projectName: 'Tower A', amount: 1110000, currency: 'IDR', amountLabel: expect.stringContaining('1,110,000') });
+    expect(build({}, 'tower')).toHaveLength(1);
+    expect(build({}, 'warehouse')).toHaveLength(0);
+    expect(build({ amount: null })[0]).toMatchObject({ requester: 'Ada', amount: null, amountLabel: null });
+  });
 });
 
 describe('#3863 — the invoice row names its work order and its author', () => {

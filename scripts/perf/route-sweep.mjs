@@ -92,9 +92,9 @@ function resolveIds() {
   const f = path.join(OUT, 'ids.json');
   if (existsSync(f)) {
     const cached = JSON.parse(readFileSync(f, 'utf8'));
-    // Older local inventories predate these two direct-link samples. Refresh
-    // once when either key is absent so buildRoutes never interpolates undefined.
-    if (Object.hasOwn(cached, 'task') && Object.hasOwn(cached, 'vendorCompany')) return cached;
+    // Older local inventories predate these direct-link samples. Refresh
+    // once when a key is absent so buildRoutes never interpolates undefined.
+    if (['task', 'vendorCompany', 'paymentRequest', 'paymentList'].every((key) => Object.hasOwn(cached, key))) return cached;
   }
   const ids = {
     // the large-org project with the most work orders (30 field projects carry 10 each, 1,000 tasks each)
@@ -127,6 +127,8 @@ function resolveIds() {
     stockDocDraft: sql("select id from stock_documents where status='Draft' order by id limit 1"),
     transfer: sql('select id from stock_transfers order by id limit 1'),
     woTransfer: sql('select id from stock_wo_transfers order by id limit 1'),
+    paymentRequest: sql("select id from payment_requests where status = 'waiting' order by sent_at desc, id limit 1"),
+    paymentList: sql('select list_id from payment_list_lines group by 1 order by count(*) desc, 1 limit 1'),
   };
   writeFileSync(f, JSON.stringify(ids, null, 1));
   return ids;
@@ -138,7 +140,7 @@ function resolveIds() {
 export function buildRoutes(id) {
   const R = [];
   const add = (p, label = p, needs) => R.push({ path: p, label, missing: needs !== undefined && !needs });
-  for (const p of ['/', '/my', '/projects', '/projects/new', '/projects/work-in-hand', '/sales', '/procurement', '/procurement/new',
+  for (const p of ['/', '/my', '/projects', '/projects/new', '/projects/work-in-hand', '/sales', '/procurement', '/procurement/new', '/payment-requests', '/payment-requests/new',
     '/purchase-types/settings', '/equipment-plans', '/equipment-plans/settings', '/timesheets', '/timesheets/review', '/approvals',
     '/companies', '/contacts', '/incidents', '/incidents/closing-time', '/my-tasks', '/calendar', '/meetings', '/meetings/new',
     '/expenses', '/expenses/new', '/material-requests', '/material-requests/new', '/material-requests/settings', '/work-orders',
@@ -153,7 +155,7 @@ export function buildRoutes(id) {
     '/administration/leave-phone', '/administration/material-requests', '/administration/purchase-types', '/administration/quantity-limit',
     '/administration/roles', '/administration/setup-workflows', '/administration/site-clearance', '/administration/stock-receiving',
     '/administration/stock-transfers', '/administration/task-templates', '/master-data/companies',
-    '/finance', '/finance/receivables', '/finance/receivables/invoices', '/finance/receivables/payments', '/finance/billing-board', '/finance/billing-plan', '/finance/payables', '/finance/reports',
+    '/finance', '/finance/receivables', '/finance/receivables/invoices', '/finance/receivables/payments', '/finance/billing-board', '/finance/billing-plan', '/finance/payables', '/finance/payment-lists', '/finance/reports',
     '/finance/work-in-hand', '/finance/opening-balances', '/finance/statements', '/journals', '/erp-purchases', '/integrations',
     '/views', '/views/new', '/settings/profile',
     '/master-data/product', '/master-data/warehouse', '/master-data/account',
@@ -198,6 +200,7 @@ export function buildRoutes(id) {
     ['/sales-invoices/', id.invoice, ':invoiceId'], ['/incoming-payments/', id.receipt, ':receiptId'],
     ['/views/', id.view, ':viewId'], ['/stock/documents/', id.stockDoc, ':documentId'],
     ['/stock/transfers/', id.transfer, ':transferId'], ['/stock/work-order-transfer/', id.woTransfer, ':transferId'],
+    ['/payment-requests/', id.paymentRequest, ':id'], ['/finance/payment-lists/', id.paymentList, ':id'],
   ];
   for (const [prefix, v, param] of D) add(`${prefix}${v || 'NO-SEED-ROW'}`, `${prefix}${param}`, Boolean(v));
   add(`/clearance/${id.person || 'NO-SEED-ROW'}`, '/clearance/:personId', Boolean(id.person));

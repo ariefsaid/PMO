@@ -57,6 +57,7 @@ const h = vi.hoisted(() => ({
   create: vi.fn(), update: vi.fn(), del: vi.fn(),
 }));
 vi.mock('@/src/hooks/useEquipment', () => ({
+  useMachinesLeftOut: () => ({ data: undefined }),
   useEquipmentAssetPages: () => h.assetPages,
   useCreateAsset: () => ({ mutateAsync: h.create, isPending: false }),
   useCreateRentedAsset: () => ({ mutateAsync: vi.fn(), isPending: false }),

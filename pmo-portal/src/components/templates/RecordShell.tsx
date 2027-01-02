@@ -74,6 +74,8 @@ interface RecordPageShellProps<V extends string> extends RecordShellBaseProps {
    * page is wide. On a narrow page it comes before the tabs and the body, so the evidence is read before the decision.
    */
   sideTop?: React.ReactNode;
+  /** The body width from which the side column stands beside the body. `compact` suits a body of short rows: it splits at 64rem in place of 72rem. */
+  sideFrom?: 'standard' | 'compact';
   /** A full-width row under the header and above the evidence and the tabs (a stage track). */
   afterHeader?: React.ReactNode;
   /** Content that belongs to the record header band and must precede the section navigation. */
@@ -84,6 +86,17 @@ interface RecordPageShellProps<V extends string> extends RecordShellBaseProps {
   phonePicker?: { title: string; position: (index: number, total: number) => string };
   onTabIntent?: (event: React.PointerEvent<HTMLDivElement> | React.FocusEvent<HTMLDivElement>) => void;
 }
+
+const SIDE_COLUMN = {
+  standard: {
+    grid: '@6xl:grid-cols-[minmax(0,1fr)_19rem] @6xl:grid-rows-[auto_1fr] @6xl:items-start',
+    body: '@6xl:col-start-1 @6xl:row-span-2 @6xl:row-start-1', top: '@6xl:col-start-2 @6xl:row-start-1', below: '@6xl:col-start-2 @6xl:row-start-2',
+  },
+  compact: {
+    grid: '@5xl:grid-cols-[minmax(0,1fr)_22.5rem] @5xl:grid-rows-[auto_1fr] @5xl:items-start',
+    body: '@5xl:col-start-1 @5xl:row-span-2 @5xl:row-start-1', top: '@5xl:col-start-2 @5xl:row-start-1', below: '@5xl:col-start-2 @5xl:row-start-2',
+  },
+} as const;
 
 interface RecordPanelShellProps extends RecordShellBaseProps {
   variant: 'panel';
@@ -200,6 +213,7 @@ export function RecordShell<V extends string = string>(props: RecordShellProps<V
     </>
   );
   const sideColumn = Boolean(props.sidePanel || props.sideTop);
+  const side = SIDE_COLUMN[props.sideFrom ?? 'standard'];
   // The top bar hides its parent link at 1100px and narrower, exactly where a phoneOnly back link shows, so every width
   // has one way back and never two.
   const parentAbove = Boolean(props.parentInBreadcrumb);
@@ -218,10 +232,10 @@ export function RecordShell<V extends string = string>(props: RecordShellProps<V
       </Card> : <>{renderHeader(props.header, 'page')}{props.afterHeader}{navigation}</>}
       {sideColumn ? (
         // Narrow: evidence then body and side panel. Wide: body left, evidence and side panel right.
-        <div className="grid gap-[var(--space-panel-gap)] @6xl:grid-cols-[minmax(0,1fr)_19rem] @6xl:grid-rows-[auto_1fr] @6xl:items-start">
-          {props.sideTop && <aside data-testid="record-shell-evidence" className="min-w-0 @6xl:col-start-2 @6xl:row-start-1">{props.sideTop}</aside>}
-          <div className="min-w-0 @6xl:col-start-1 @6xl:row-span-2 @6xl:row-start-1">{props.beforeTabs}{props.children}</div>
-          {props.sidePanel && <aside data-testid="record-shell-side" className={cn('min-w-0 @6xl:col-start-2', props.sideTop ? '@6xl:row-start-2' : '@6xl:row-start-1')}>{props.sidePanel}</aside>}
+        <div className={cn('grid gap-[var(--space-panel-gap)]', side.grid)}>
+          {props.sideTop && <aside data-testid="record-shell-evidence" className={cn('min-w-0', side.top)}>{props.sideTop}</aside>}
+          <div className={cn('min-w-0', side.body)}>{props.beforeTabs}{props.children}</div>
+          {props.sidePanel && <aside data-testid="record-shell-side" className={cn('min-w-0', props.sideTop ? side.below : side.top)}>{props.sidePanel}</aside>}
         </div>
       ) : <>{props.beforeTabs}{props.children}</>}
     </div>

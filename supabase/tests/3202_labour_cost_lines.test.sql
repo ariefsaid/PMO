@@ -11,7 +11,7 @@
 --   3202: drop `archived_at is null` of `own` ........................... 'LIN-102 ...'
 begin;
 create extension if not exists pgtap;
-select plan(45);
+select plan(46);
 
 -- ── part 1: parity with the bodies before 3202 ──────────────────────────────────────────────────────────────
 create function pg_temp.old_labour_rate_for(p_org uuid, p_user uuid, p_date date)
@@ -339,6 +339,7 @@ select is((select amount::text from public.labour_cost_lines(array['32020000-000
   '81250.00', 'LIN-106 one project, one person and one day cut the output, not the person''s day');
 select is((select string_agg(right(record_id::text, 3), ',' order by record_id) from public.labour_cost_lines(p_workers => array['32020000-0000-0000-0000-000000000f04']::uuid[])),
   '108,120,121', 'LIN-106 a person''s lines hold their timesheets and attendance, and no head count');
+select is((select count(*)::int from public.labour_cost_lines(p_sources => array['attendance_day', null]) where source = 'headcount_day'), 0, 'LIN-106 a list of sources without head counts gives none, also when it holds a null');
 select is((select count(*)::int from public.labour_cost_lines(p_from => '2026-03-09')), 2, 'LIN-106 the window starts on the given day');
 select is((select count(*)::int from public.labour_cost_lines(p_to => '2026-03-01')), 1, 'LIN-106 the window ends on the given day');
 select is((select count(*)::int from a where worker_id = '32020000-0000-0000-0000-000000000f05') + (select count(*)::int from public.labour_cost_attendance_days where worker_id = '32020000-0000-0000-0000-000000000f05'), 0,

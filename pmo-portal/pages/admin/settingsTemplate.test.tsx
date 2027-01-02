@@ -21,6 +21,8 @@ vi.mock('./BudgetAccountMap', () => { accountingModules.budgetLoaded = true; ret
 vi.mock('./CostDisciplines', () => ({ default: () => <p>CostDisciplines</p> }));
 vi.mock('./CostCategories', () => ({ default: () => <p>CostCategories</p> }));
 vi.mock('./CostCategoryMapping', () => ({ default: () => <p>CostCategoryMapping</p> }));
+vi.mock('./dailyProfit/CostGroupsCard', () => ({ default: () => <p>CostGroupsCard</p> }));
+vi.mock('./dailyProfit/FuelPriceCard', () => ({ default: () => <p>FuelPriceCard</p> }));
 vi.mock('./DailyReportValidateRoles', () => ({ default: () => <p>DailyReportValidateRoles</p> }));
 vi.mock('./ExpenseAccountMap', () => ({ default: () => <p>ExpenseAccountMap</p> }));
 vi.mock('./IssueClosingReportSettings', () => ({ default: () => <p>IssueClosingReportSettings</p> }));
@@ -58,6 +60,9 @@ vi.mock('./SpendApprovers', () => ({ default: () => <p>SpendApprovers</p> }));
 vi.mock('./StockIssueCostSettings', () => ({ default: () => <p>StockIssueCostSettings</p> }));
 vi.mock('./WorkOrderCloseoutTemplate', () => ({ default: () => <p>WorkOrderCloseoutTemplate</p> }));
 vi.mock('./WorkOrderLists', () => ({ default: () => <p>WorkOrderLists</p> }));
+vi.mock('../payment-requests/imports/HistoryImport', () => ({ HistoryImport: () => <p>HistoryImport</p> }));
+vi.mock('../payment-requests/settings/RequestSettingsSection', () => ({ RequestSettingsSection: () => <p>RequestSettingsSection</p> }));
+vi.mock('../payment-requests/settings/StepSettingsSection', () => ({ StepSettingsSection: () => <p>StepSettingsSection</p> }));
 vi.mock('./WorkOrderTypes', () => ({ default: () => <p>WorkOrderTypes</p> }));
 
 import PeoplePanel from './panels/People';

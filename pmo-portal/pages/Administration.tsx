@@ -61,7 +61,7 @@ const workLinks = (t: TFunction): { key: string; group: NavGroup; path: string; 
 type AccountingGroup = Extract<SettingsGroupId, `accounting-${string}`>;
 const NAV_LAYOUT: Record<NavGroup, readonly string[]> = {
   access: ['users', 'people', 'document-types', 'leave-phone', 'site-clearance', 'work:crewTools'],
-  finance: ['accounting-tax', 'accounting-approvals', 'accounting-posting', 'setup-workflows', 'work:billingPlan', 'work:billingSteps', 'exchange-rates', 'labour-cost', 'cost-attribution'],
+  finance: ['accounting-tax', 'accounting-approvals', 'accounting-payment-requests', 'accounting-posting', 'setup-workflows', 'work:billingPlan', 'work:billingSteps', 'exchange-rates', 'labour-cost', 'fuel-price', 'cost-attribution'],
   purchasing: ['purchase-types', 'material-requests', 'stock-receiving', 'accounting-orders'],
   stock: ['stock-transfers'],
   projects: ['projects', 'quantity-limit', 'task-templates'],
@@ -269,7 +269,7 @@ export const AdministrationAllSettingsFrame: React.FC<{ children: React.ReactNod
   const access = {
     isAdminViewer: may('view', 'user'), isFinance: realRole === 'Finance', isOperator,
     canViewPeople: may('view', 'person'), canFx: may('view', 'fxRate'),
-    canManageCostAttribution: may('manage', 'costAttribution'), canViewLabourCost: may('view', 'labourCost'),
+    canManageCostAttribution: may('manage', 'costAttribution'), canViewLabourCost: may('view', 'labourCost'), canManageFuelPrice: may('manage', 'equipmentCosting'),
     canManageDocumentCategories: may('manage', 'documentCategory'),
     canManageTaskTemplates: may('manage', 'taskTemplate'),
     canManageScheduledReports: may('manage', 'scheduledReport', { record: { viewOnly, pcm_scheduled_reports_enabled: pcmScheduledReportsEnabled } }),
@@ -347,6 +347,7 @@ const Administration: React.FC = () => {
   const canFx = may('view', 'fxRate');
   const canManageCostAttribution = may('manage', 'costAttribution');
   const canViewLabourCost = may('view', 'labourCost');
+  const canManageFuelPrice = may('manage', 'equipmentCosting');
   const canManageDocumentCategories = may('manage', 'documentCategory');
   const canManageTaskTemplates = may('manage', 'taskTemplate');
   const isFinance = realRole === 'Finance';
@@ -371,7 +372,7 @@ const Administration: React.FC = () => {
     },
   });
   const scheduledReportsRoute = sectionEntry?.audience === 'scheduled' && canManageScheduledReports;
-  const access = { isAdminViewer, isFinance, isOperator, canViewPeople, canFx, canManageCostAttribution, canViewLabourCost,
+  const access = { isAdminViewer, isFinance, isOperator, canViewPeople, canFx, canManageCostAttribution, canViewLabourCost, canManageFuelPrice,
     canManageDocumentCategories, canManageTaskTemplates, canManageScheduledReports };
   const canEnterAdministration = section !== undefined && canEnterAdministrationSection(section, access);
   const needsOperatorCheck = operatorRoute || (!isAdminViewer && !isFinance && !peopleRoute && !scheduledReportsRoute);
@@ -430,6 +431,12 @@ const Administration: React.FC = () => {
         <AdministrationFrame headerFromChild nav={<AdministrationNavigation section={section} sections={navigationSections} isOperator={isOperator} label={label} showAllSettings showAllSettingsLink />}>
           <LockedNotice title={label(section)}>
             {t('labourCost:denied', 'Labour cost is open to an Admin, Finance and an Executive.')}
+          </LockedNotice>
+        </AdministrationFrame>
+      ) : sectionGate === 'fuelPrice' && !canManageFuelPrice ? (
+        <AdministrationFrame headerFromChild nav={<AdministrationNavigation section={section} sections={navigationSections} isOperator={isOperator} label={label} showAllSettings showAllSettingsLink />}>
+          <LockedNotice title={label(section)}>
+            {t('administration:fuelPrice.denied', 'Fuel price is open to an Admin and Finance.')}
           </LockedNotice>
         </AdministrationFrame>
       ) : sectionGate === 'scheduledReports' && !canManageScheduledReports ? (

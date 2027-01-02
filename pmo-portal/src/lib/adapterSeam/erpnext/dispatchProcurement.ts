@@ -11,6 +11,7 @@ import { fetchAllRowsByKeyset, PAGE_SCAN_SIZE, type PageResult } from '../../pag
 import { getDoc, type ErpClientDeps } from './client.ts';
 import { resolveExternalRef, type ExternalRefsLookupClient } from '../refs.ts';
 import { itemsNetTotal, lineRate, type ItemsNetLine } from '../../itemsNet.ts';
+import { isPaymentRequestBill, parsePaymentRequestBill } from '../paymentRequestBill.ts';
 import { buildEnteredPurchaseTaxRows, ENTERED_TAX_AND_TEMPLATE, findDefaultPurchaseTaxTemplate, parseEnteredPurchaseTax, resolvePurchaseTaxRows, type ErpPurchaseTaxRow } from './erpPurchaseTaxRows.ts';
 import { piBodyCarriesTaxes } from './bodies/purchaseInvoice.ts';
 import type { DispatchServiceClient, ErpDispatchFactoryDeps, ExternalOrgBindingRow, ProcurementSourceLine } from './dispatchTypes.ts';
@@ -254,6 +255,8 @@ export async function resolveProcurementOrderRefs(
   // #910: a payment resolves the case supplier ONLY — it has no line items, so the case-item
   // fallback below must never graft items onto a payment command (or its outbox payload).
   if (kind === 'payment') return { refs };
+  // The bill of a payment request without an order has one line on an expense account (`piToBody`): no item and no order to resolve.
+  if (isPaymentRequestBill(record) && parsePaymentRequestBill(record).expenseAccount) return { refs };
 
   let resolvedItems: ResolvedLineItem[] | undefined;
   const hasOwnItems = Array.isArray(record.items) && record.items.length > 0;
