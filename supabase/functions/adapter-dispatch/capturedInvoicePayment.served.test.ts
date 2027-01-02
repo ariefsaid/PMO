@@ -139,6 +139,7 @@ function routes(unexpected: FetchCall[], caller: string, ceilingOk = true, amoun
     supabaseRpc('org_has_active_erpnext_binding', () => jsonResponse(true)),
     supabaseRpc('actor_authorization_state', (call) => jsonResponse({ role: (world.demoteAfterFirstCheck && ++actorReads > 1) || (world.demoteAfterClaim && [...outbox.values()].some(row => row.state === 'committing')) ? 'Viewer' : world.actorRoles?.[(call.bodyJson as { p_user_id: string }).p_user_id] ?? 'Finance', active: true })),
     // 2895: the caller holds no billing_officer key (the dispatch asks before a payment, receipt, invoice cancel or journal).
+    supabaseRpc('payment_request_payer_refusal', () => jsonResponse(null)), // no payment request on this purchase
     supabaseRpc('actor_holds_job_role', () => jsonResponse(false)),
     supabaseRpc('billing_officer_key_held', () => jsonResponse(false)),
     supabaseRpc('pre_cutover_procurement', () => jsonResponse(false)), // ECA-4: a purchase ordered after the connection

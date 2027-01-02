@@ -15,6 +15,7 @@ import { mrToBody, mrFromDoc, MR_FROM_DOC_FIELDS } from './materialRequest.ts';
 import { rfqToBody, rfqFromDoc } from './rfq.ts';
 import { supplierQuotationToBody, supplierQuotationFromDoc } from './supplierQuotation.ts';
 import { siToBody, siFromDoc } from './salesInvoice.ts';
+import { paymentRequestBillCommand, paymentRequestBillForTier } from '../../paymentRequestBill.ts';
 
 const CTX: ErpCtx = {
   refs: { supplier: 'Spike Supplier', po: 'PUR-ORD-2026-00001' },
@@ -428,5 +429,44 @@ describe('erpnext/bodies — fromDoc canonical mapping (decimal-string money, he
     const canonical = supplierQuotationFromDoc({ name: 'PUR-SQTN-2026-00001', grand_total: 42000, valid_till: '2026-08-01', docstatus: 1, modified: '2026-07-11 10:00:00.000000' });
     expect(canonical).toMatchObject({ id: 'PUR-SQTN-2026-00001', vq_number: 'PUR-SQTN-2026-00001', total_amount: '42000.00', valid_until: '2026-08-01' });
     expect(canonical).not.toHaveProperty('is_selected');
+  });
+});
+
+describe('the bill of a payment request', () => {
+  const REQUEST = '32680000-0000-4000-8000-000000001001';
+  const command = paymentRequestBillForTier(paymentRequestBillCommand({
+    request_id: REQUEST, procurement_id: '32680000-0000-4000-8000-000000000c01', amount: 100, tax_treatment: 'exclusive', tax_amount: 11,
+    withheld_type: 'pph23', withheld_amount: 2, invoice_number: 'INV-1', invoice_date: '2026-12-01', currency: 'IDR', description: 'First half',
+  }), 'erpnext');
+  const taxes = [
+    { charge_type: 'Actual', account_head: 'Input VAT - SC', tax_amount: 11, add_deduct_tax: 'Add' },
+    { charge_type: 'Actual', account_head: 'PPh 23 - SC', tax_amount: 2, add_deduct_tax: 'Deduct' },
+  ];
+  const items = [
+    { item_code: 'PUMP', qty: 2, rate: 300, description: 'Pump', po_item_child_name: 'po-line-1' },
+    { item_code: 'HOSE', qty: 4, rate: 100, po_item_child_name: 'po-line-2' },
+  ];
+
+  it('has one line for the net amount of the request, in place of the lines of the purchase', () => {
+    expect(piToBody(rec({ ...command, items, taxes, taxesFromAmounts: true }), CTX)).toEqual({
+      company: 'PMO Smoke Co', supplier: 'Spike Supplier', items: [{ item_code: 'PUMP', qty: 1, rate: 100, description: 'First half' }],
+      bill_no: 'INV-1', bill_date: '2026-12-01', taxes_and_charges: '', taxes,
+    });
+  });
+  it('keeps the order link of a one-line purchase that is billed in full', () => {
+    const one = [{ item_code: 'PUMP', qty: 4, rate: 25, po_item_child_name: 'po-line-1' }];
+    const body = piToBody(rec({ ...command, items: one, taxes, taxesFromAmounts: true }), CTX) as { items: unknown[] };
+    expect(body.items).toEqual([{ item_code: 'PUMP', qty: 4, rate: 25, description: 'First half', purchase_order: 'PUR-ORD-2026-00001', po_detail: 'po-line-1' }]);
+  });
+  it('is refused when it is damaged, or when ERPNext would add its own default taxes', () => {
+    expect(() => piToBody(rec({ ...command, amount: 0, items, taxes, taxesFromAmounts: true }), CTX)).toThrow(/payment request bill/);
+    expect(() => piToBody(rec({ ...command, items }), CTX)).toThrow(/payment request bill/);
+  });
+  it('a bill without a payment request keeps its body, byte for byte, whatever else the command carries', () => {
+    const { paymentRequestId: _id, referenceNumber: _n, invoiceDate: _d, ...rest } = command;
+    const expected = '{"company":"PMO Smoke Co","supplier":"Spike Supplier","items":[{"item_code":"PUMP","qty":2,"rate":300,"purchase_order":"PUR-ORD-2026-00001","po_detail":"po-line-1","description":"Pump"},{"item_code":"HOSE","qty":4,"rate":100,"purchase_order":"PUR-ORD-2026-00001","po_detail":"po-line-2"}],"bill_no":"B-9","bill_date":"2026-11-30","taxes_and_charges":"","taxes":[]}';
+    const direct = { erp_doc_kind: 'purchase-invoice', items, taxes: [], taxesFromAmounts: true, referenceNumber: 'B-9', invoiceDate: '2026-11-30' };
+    expect(JSON.stringify(piToBody(rec(direct), CTX))).toBe(expected);
+    expect(JSON.stringify(piToBody(rec({ ...rest, ...direct }), CTX))).toBe(expected);
   });
 });
