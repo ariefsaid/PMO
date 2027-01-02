@@ -337,7 +337,8 @@ describe('refusals stay in the dialog', () => {
     expect(typeBox()).toHaveAttribute('aria-invalid', 'true');
     expect(nameBox()).toHaveValue('Tank farm');
     // The refused type is no longer offered, and another choice lifts the mark.
-    await waitFor(async () => expect(await optionNames(typeBox())).toEqual(['Fabrication']));
+    await waitFor(() => expect(within(screen.getByRole('dialog')).getByText(lng === 'en' ? 'Archived' : 'Diarsipkan', { selector: '[data-slot="status-badge"]' })).toBeInTheDocument());
+    expect(await optionNames(typeBox())).toEqual(['Fabrication']);
     await pickOption(typeBox(), 'Fabrication');
     expect(typeBox()).not.toHaveAttribute('aria-invalid', 'true');
     expect(within(screen.getByRole('dialog')).queryByRole('alert')).toBeNull();
