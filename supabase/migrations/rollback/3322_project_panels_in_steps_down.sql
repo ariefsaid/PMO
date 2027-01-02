@@ -1,0 +1,81 @@
+-- Rollback of 3322: puts back the definition before it. No table changed.
+begin;
+create or replace function public.project_work_order_panels(p_project_id uuid, p_include_cost boolean DEFAULT false, p_include_discipline boolean DEFAULT false, p_include_revenue boolean DEFAULT false)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ STABLE
+ SET search_path TO 'pg_catalog', 'public', 'pg_temp'
+AS $function$
+declare
+  v_cost boolean := coalesce(p_include_cost, false);
+  v_disc boolean := coalesce(p_include_discipline, false);
+  v_rev boolean := coalesce(p_include_revenue, false);
+begin
+  if p_project_id is null then
+    raise exception 'project_work_order_panels: project is required' using errcode = '22004';
+  end if;
+
+  return jsonb_build_object(
+    -- The plan-versus-actual roll-up's own work-order rows: the same facts it reads off the record. Only a caller the
+    -- plan panel reads for gets them (and the money rows below): every section here is money.
+    'workOrders', case when v_cost then (
+      select coalesce(jsonb_agg(jsonb_build_object(
+        'id', w.id, 'wo_number', w.wo_number, 'title', w.title, 'status', w.status, 'currency', w.currency
+      ) order by w.id), '[]'::jsonb)
+      from public.work_orders w
+      where w.project_id = p_project_id
+    ) end,
+    -- The shipped per-work-order billing view (the page's own revenue read; the caller's RLS scopes it).
+    'billing', case when v_cost then (
+      select coalesce(jsonb_agg(to_jsonb(b) order by b.work_order_id), '[]'::jsonb)
+      from public.work_order_billing b
+      where b.project_id = p_project_id
+    ) end,
+    'costAmounts', case when v_cost then (
+      select coalesce(jsonb_agg(to_jsonb(c) order by c.record_id, c.source), '[]'::jsonb)
+      from public.work_order_cost_amounts(p_project_id) c
+    ) end,
+    'planLines', case when v_cost then (
+      select coalesce(jsonb_agg(jsonb_build_object(
+        'id', p.id, 'work_order_id', p.work_order_id, 'section_id', p.section_id, 'discipline_id', p.discipline_id,
+        'category_id', p.category_id,
+        'kind', p.kind, 'value', p.value::text, 'note', p.note
+      ) order by p.id), '[]'::jsonb)
+      from public.work_order_plan_lines p
+      where p.project_id = p_project_id
+    ) end,
+    'sharedSplit', case when v_cost then (
+      select coalesce(jsonb_agg(jsonb_build_object('work_order_id', s.work_order_id, 'percent', s.percent)
+        order by s.work_order_id), '[]'::jsonb)
+      from public.project_shared_cost_splits s
+      where s.project_id = p_project_id
+    ) end,
+    -- The project-finances projection the plan roll-up takes its project revenue from.
+    'finances', case when v_cost then (select public.get_project_finances(p_project_id)) end,
+    'disciplines', case when v_disc then (
+      select coalesce(jsonb_agg(jsonb_build_object('id', d.id, 'code', d.code, 'name', d.name)
+        order by d.name, d.code), '[]'::jsonb)
+      from public.cost_disciplines d
+      where d.org_id = (select public.auth_org_id()) and d.archived_at is null
+    ) end,
+    'disciplineRevenue', case when v_disc then (
+      select coalesce(jsonb_agg(to_jsonb(r)), '[]'::jsonb)
+      from public.project_discipline_revenue(p_project_id) r
+    ) end,
+    'earnedBilled', case when v_disc then (
+      select coalesce(jsonb_agg(to_jsonb(r)), '[]'::jsonb)
+      from public.project_work_order_earned_billed(p_project_id) r
+    ) end,
+    -- The organisation's own switches these panels gate on (the same rows and function their hooks read).
+    'disciplineProfitEnabled', public.get_org_discipline_profit_enabled(),
+    'revenueSettings', case when v_rev then (
+      select jsonb_build_object('enabled', s.enabled, 'working_weekdays', s.working_weekdays)
+      from public.org_revenue_plan_settings s
+      where s.org_id = (select public.auth_org_id())
+    ) end,
+    'revenuePlan', case when v_rev then (select public.project_revenue_plan_vs_actual(p_project_id, null)) end,
+    'dailyTarget', case when v_rev then (select public.project_daily_target_vs_actual(p_project_id, null)) end
+  );
+end
+$function$;
+commit;

@@ -1,6 +1,7 @@
 -- The project figures of the approval routes need less memory on a database connection (#3778).
 -- One statement read the positions, the requests, the claims and the recorded spending of both ledger bases. It is now one short step for each of them,
 -- and only the reads of the caller's own ledger basis run. Each step is small to prepare, and its plan stays small.
+-- project_committed_spend, which the figures read with an accounting system, also prepares only the half of the caller's own ledger basis.
 -- Same rows, amounts, refusals and access as before.
 -- Proof: supabase/tests/3335_approval_routes_memory.test.sql. Rollback: rollback/3336_project_figures_in_steps_down.sql.
 -- drops: spend_route_project_figures_core(uuid[]) | "with g as materialized (" | the same check runs once, before the first read
@@ -30,6 +31,24 @@
 -- drops: spend_route_project_figures_core(uuid[]) | "left join lateral (" | the same read, now a step of its own
 -- drops: spend_route_project_figures_core(uuid[]) | "where pp.ledger_basis = 'pmo' and a.category is not null) rec on true" | the caller has one ledger basis, so the function branches once and prepares only that half
 -- drops: spend_route_project_figures_core(uuid[]) | ";" | the same read, now a step of its own
+-- drops: project_committed_spend(uuid) | "with proj as (" | the same read, now a step of its own
+-- drops: project_committed_spend(uuid) | "select pr.id, pr.currency from public.projects pr where pr.id = p_project_id" | the same read, now a step of its own
+-- drops: project_committed_spend(uuid) | "), flag as (" | the same read, now a step of its own
+-- drops: project_committed_spend(uuid) | "select public.org_reads_erp_ledger() as erp" | the same read, now a step of its own
+-- drops: project_committed_spend(uuid) | "), procs as (" | the same read, now a step of its own
+-- drops: project_committed_spend(uuid) | "from public.procurements p join proj on p.project_id = proj.id" | the same read, now a step of its own
+-- drops: project_committed_spend(uuid) | "where p.status::text = any (public.committed_procurement_statuses())" | the same rule, now in the step that reads its rows
+-- drops: project_committed_spend(uuid) | "from public.procurement_ledger_held_many((select array_agg(id) from procs where (select erp from flag))) h" | the same read, now a step of its own
+-- drops: project_committed_spend(uuid) | "where not (select erp from flag) and p.origin is distinct from 'erp_link'" | the same rule, now in the step that reads its rows
+-- drops: project_committed_spend(uuid) | "where not (select erp from flag) and p.origin is distinct from 'erp_link'" | the same rule, now in the step that reads its rows
+-- drops: project_committed_spend(uuid) | "), positions as (" | the same read, now a step of its own
+-- drops: project_committed_spend(uuid) | "when (select erp from flag) then greatest(0::numeric, coalesce(p.total_value, 0) - coalesce(h.held, 0))" | the same rule, now in the step that reads its rows
+-- drops: project_committed_spend(uuid) | "group by p.currency" | the same rule, now in the step that reads its rows
+-- drops: project_committed_spend(uuid) | "select proj.currency, coalesce(pos.amount, 0)::numeric, true" | the same read, now a step of its own
+-- drops: project_committed_spend(uuid) | "from proj left join positions pos on pos.currency = proj.currency" | the same read, now a step of its own
+-- drops: project_committed_spend(uuid) | "from positions pos cross join proj" | the same read, now a step of its own
+-- drops: project_committed_spend(uuid) | "where pos.currency is distinct from proj.currency and pos.amount <> 0" | the same rule, now in the step that reads its rows
+-- drops: project_committed_spend(uuid) | "order by 3 desc, 1" | the same rule, now in the step that reads its rows
 
 create or replace function public.spend_route_project_figures_core(p_project_ids uuid[])
  RETURNS TABLE(project_id uuid, figures jsonb)
@@ -124,4 +143,94 @@ begin
     from jsonb_to_recordset(v_pos) pp(project_id uuid, ledger_basis text, currency text, budget_currency text, active_budget_amount text, spent text,
            open_commitment text, actuals_by_category jsonb)
    cross join lateral (select pp.project_id::text as id) k;
+end $function$;
+
+create or replace function public.project_committed_spend(p_project_id uuid)
+ RETURNS TABLE(currency text, amount numeric, is_project_currency boolean)
+ LANGUAGE plpgsql
+ STABLE
+ SET search_path TO 'public', 'pg_catalog'
+AS $function$
+#variable_conflict use_column
+declare
+  v_currency text;
+  v_sums jsonb;   -- currency -> what the orders still hold; a currency without a known amount holds null
+begin
+  select pr.currency into v_currency from public.projects pr where pr.id = p_project_id;
+  if not found then return; end if;
+  -- An organisation has an accounting system or its own documents, so only one of the two reads is prepared.
+  if public.org_reads_erp_ledger() then   -- mut:committed_one_half
+    v_sums := (
+  with procs as materialized (
+    select p.id, p.currency, p.status, p.total_value
+      from public.procurements p
+     where p.project_id = p_project_id and p.status::text = any (public.committed_procurement_statuses())
+  ), held as (
+    select h.procurement_id, h.held
+      from public.procurement_ledger_held_many((select array_agg(id) from procs)) h
+  )
+    select jsonb_agg(jsonb_build_object('currency', s.currency, 'amount', s.amount)) from (
+    select p.currency,
+           sum(case
+                 when p.status::text in ('Cancelled','Rejected') then 0::numeric
+                 else greatest(0::numeric, coalesce(p.total_value, 0) - coalesce(h.held, 0))
+               end) as amount
+      from procs p
+      left join held h on h.procurement_id = p.id
+     group by p.currency) s);
+  else
+    v_sums := (
+  with procs as materialized (
+    select p.id, p.org_id, p.currency, p.status, p.origin, p.total_value
+      from public.procurements p
+     where p.project_id = p_project_id and p.status::text = any (public.committed_procurement_statuses())
+  ), paid as (
+    select pay.procurement_id,
+           count(*) filter (where pay.amount is null or pay.amount::text in ('NaN','Infinity','-Infinity')
+                               or pay.currency is distinct from p.currency) as bad,
+           coalesce(sum(pay.amount), 0) as amount
+      from procs p join public.payments pay on pay.procurement_id = p.id and pay.org_id = p.org_id
+     where p.origin is distinct from 'erp_link'
+       and pay.status = 'Paid' and coalesce(pay.erp_docstatus, 1) <> 2 and pay.erp_cancelled_at is null
+     group by pay.procurement_id
+  ), invoiced as (
+    select i.procurement_id,
+           count(*) filter (where i.currency is distinct from p.currency
+                               or i.amount::text in ('NaN','Infinity','-Infinity')) as bad,
+           sum(case when i.tax_treatment = 'inclusive' then i.amount - coalesce(i.tax_amount, 0) else i.amount end) as pre_tax,
+           sum(i.amount + case when i.tax_treatment = 'exclusive' then coalesce(i.tax_amount, 0) else 0 end
+               - coalesce(i.withheld_amount, 0)) as payable
+      from procs p join public.procurement_invoices i on i.procurement_id = p.id and i.org_id = p.org_id
+     where p.origin is distinct from 'erp_link'
+       and i.amount is not null and coalesce(i.erp_docstatus, 1) <> 2 and i.erp_cancelled_at is null
+     group by i.procurement_id
+  )
+    select jsonb_agg(jsonb_build_object('currency', s.currency, 'amount', s.amount)) from (
+    select p.currency,
+           sum(case
+                 when p.status::text in ('Cancelled','Rejected') then 0::numeric
+                 when p.origin = 'erp_link' then coalesce(p.total_value, 0)::numeric
+                 else (select case when x.paid is null then coalesce(p.total_value, 0)::numeric
+                                   else greatest(0::numeric, coalesce(p.total_value, 0) - x.paid) end
+                         from (select case when pa.bad > 0 then null::numeric
+                                           when coalesce(pa.amount, 0) = 0 then 0::numeric
+                                           when iv.bad > 0 then null::numeric
+                                           when iv.payable > 0 then round(pa.amount * iv.pre_tax / iv.payable, 2)
+                                           else pa.amount end as paid) x)
+               end) as amount
+      from procs p
+      left join paid pa on pa.procurement_id = p.id
+      left join invoiced iv on iv.procurement_id = p.id
+     group by p.currency) s);
+  end if;
+  return query
+  with positions as (
+    select s.currency, s.amount from jsonb_to_recordset(v_sums) s(currency text, amount numeric)
+  )
+  select v_currency, coalesce((select pos.amount from positions pos where pos.currency = v_currency), 0)::numeric, true
+  union all
+  select pos.currency, pos.amount, false
+    from positions pos
+   where pos.currency is distinct from v_currency and pos.amount <> 0
+  order by 3 desc, 1;
 end $function$;

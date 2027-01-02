@@ -5,11 +5,78 @@
 --   mut:positions_one_half, mut:figures_one_half ... 'without an accounting system the ledger reads do not run' or its counterpart
 --   mut:positions_role ............................. 'project_budget_positions: the earlier body and the new one ...'
 --   (mut:figures_authority stays green: the budget positions return nothing to the same people. The check is a second one and saves the work.)
+--   mut:committed_one_half ......................... 'project_committed_spend: the earlier body ...'
 --   mut:line_authority ............................. 'spend_approval_line_figures: the earlier body ...'
 --   mut:no_claims_no_work, mut:no_requests_no_work . '... no waiting record, no figures'
 begin;
 create extension if not exists pgtap;
-select plan(18);
+select plan(20);
+
+CREATE FUNCTION public._was_3335_committed(p_project_id uuid)
+ RETURNS TABLE(currency text, amount numeric, is_project_currency boolean)
+ LANGUAGE sql
+ STABLE
+ SET search_path TO 'public', 'pg_catalog'
+AS $function$
+  with proj as (
+    select pr.id, pr.currency from public.projects pr where pr.id = p_project_id
+  ), flag as (
+    select public.org_reads_erp_ledger() as erp
+  ), procs as (
+    select p.id, p.org_id, p.currency, p.status, p.origin, p.total_value
+      from public.procurements p join proj on p.project_id = proj.id
+     where p.status::text = any (public.committed_procurement_statuses())
+  ), held as (
+    select h.procurement_id, h.held
+      from public.procurement_ledger_held_many((select array_agg(id) from procs where (select erp from flag))) h
+  ), paid as (
+    select pay.procurement_id,
+           count(*) filter (where pay.amount is null or pay.amount::text in ('NaN','Infinity','-Infinity')
+                               or pay.currency is distinct from p.currency) as bad,
+           coalesce(sum(pay.amount), 0) as amount
+      from procs p join public.payments pay on pay.procurement_id = p.id and pay.org_id = p.org_id
+     where not (select erp from flag) and p.origin is distinct from 'erp_link'
+       and pay.status = 'Paid' and coalesce(pay.erp_docstatus, 1) <> 2 and pay.erp_cancelled_at is null
+     group by pay.procurement_id
+  ), invoiced as (
+    select i.procurement_id,
+           count(*) filter (where i.currency is distinct from p.currency
+                               or i.amount::text in ('NaN','Infinity','-Infinity')) as bad,
+           sum(case when i.tax_treatment = 'inclusive' then i.amount - coalesce(i.tax_amount, 0) else i.amount end) as pre_tax,
+           sum(i.amount + case when i.tax_treatment = 'exclusive' then coalesce(i.tax_amount, 0) else 0 end
+               - coalesce(i.withheld_amount, 0)) as payable
+      from procs p join public.procurement_invoices i on i.procurement_id = p.id and i.org_id = p.org_id
+     where not (select erp from flag) and p.origin is distinct from 'erp_link'
+       and i.amount is not null and coalesce(i.erp_docstatus, 1) <> 2 and i.erp_cancelled_at is null
+     group by i.procurement_id
+  ), positions as (
+    select p.currency,
+           sum(case
+                 when p.status::text in ('Cancelled','Rejected') then 0::numeric
+                 when (select erp from flag) then greatest(0::numeric, coalesce(p.total_value, 0) - coalesce(h.held, 0))
+                 when p.origin = 'erp_link' then coalesce(p.total_value, 0)::numeric
+                 else (select case when x.paid is null then coalesce(p.total_value, 0)::numeric
+                                   else greatest(0::numeric, coalesce(p.total_value, 0) - x.paid) end
+                         from (select case when pa.bad > 0 then null::numeric
+                                           when coalesce(pa.amount, 0) = 0 then 0::numeric
+                                           when iv.bad > 0 then null::numeric
+                                           when iv.payable > 0 then round(pa.amount * iv.pre_tax / iv.payable, 2)
+                                           else pa.amount end as paid) x)
+               end) as amount
+      from procs p
+      left join held h on h.procurement_id = p.id
+      left join paid pa on pa.procurement_id = p.id
+      left join invoiced iv on iv.procurement_id = p.id
+     group by p.currency
+  )
+  select proj.currency, coalesce(pos.amount, 0)::numeric, true
+    from proj left join positions pos on pos.currency = proj.currency
+  union all
+  select pos.currency, pos.amount, false
+    from positions pos cross join proj
+   where pos.currency is distinct from proj.currency and pos.amount <> 0
+  order by 3 desc, 1
+$function$;
 
 CREATE FUNCTION public._was_3335_actuals(p_project_ids uuid[], p_by_category boolean)
  RETURNS TABLE(project_id uuid, ledger_basis text, currency text, budget_currency text, active_budget_amount text, spent text, open_commitment text, consumption text, complete boolean, used_ratio text, used_percent text, consumption_variance text, risk_eligible boolean, at_risk boolean, actuals_by_category jsonb)
@@ -281,7 +348,7 @@ begin
     left join lateral (
       select coalesce(sum(c.amount) filter (where c.currency = pp.budget_currency), 0) as open,
              coalesce(bool_or(c.currency is distinct from pp.budget_currency and c.amount <> 0), false) as foreign_amount
-        from public.project_committed_spend(pp.project_id) c
+        from public._was_3335_committed(pp.project_id) c
        where pp.ledger_basis = 'erp') cs on true
     cross join lateral (
       select coalesce(sum(greatest(0, pr.total_value,
@@ -687,6 +754,7 @@ insert into equipment_usage_entries (org_id, asset_id, project_id, work_date, qu
 insert into erp_actuals_snapshot (org_id, project_id, account, fiscal_year, debit, credit, net, as_of, snapshot_id)
   select org_id, id, a, '2026', 100 * g, 0, case when g = 8 and a = 'Cost' then null else 100 * g end, now(), pg_temp.id(o || 'reading')
     from _proj, unnest(array['Salary', 'Cost']) a where o in ('Z', 'W') and g <> 9;
+update procurements set origin = 'erp_link' where id in (pg_temp.id('Y1bReceived'), pg_temp.id('Z1bReceived'));   -- a purchase that only the accounting system holds
 set local session_replication_role = origin;
 analyze projects; analyze procurements; analyze payments; analyze procurement_invoices; analyze budget_versions; analyze budget_line_items; analyze expense_claims;
 analyze erp_actuals_snapshot; analyze erp_gl_entry_mirror; analyze cost_attribution_rules; analyze cost_attribution_rule_targets; analyze equipment_usage_entries;
@@ -744,6 +812,31 @@ select is((select string_agg(distinct format('%s %s %s %s', pair, who, how, list
                ('spend_route_project_figures_core'), ('project_budget_positions'), ('spend_approval_line_figures')) p(pair);
 
 
+-- what the orders of one project still hold: one project at a time, for every caller
+create temp table _orders (who text, project uuid, was jsonb, now jsonb);
+create function pg_temp.orders(p_fn text, p_id uuid) returns jsonb language plpgsql as $$
+declare v jsonb;
+begin
+  execute format('select coalesce(jsonb_agg(to_jsonb(x)), ''[]'') from public.%I($1) x', p_fn) into v using p_id;
+  return v;
+exception when others then return jsonb_build_object('refused', sqlerrm);
+end $$;
+grant all on _orders to public;
+do $do$
+declare c record; p record;
+begin
+  for c in select key, id, org_id from _who loop
+    for p in select id from _proj where org_id = c.org_id or g = 1 loop
+      perform set_config('request.jwt.claims', json_build_object('sub', c.id, 'role', 'authenticated')::text, true);
+      perform set_config('role', 'authenticated', true);
+      insert into _orders values (c.key, p.id, pg_temp.orders('_was_3335_committed', p.id), pg_temp.orders('project_committed_spend', p.id));
+      perform set_config('role', 'postgres', true);
+    end loop;
+  end loop;
+end $do$;
+select is((select string_agg(who || ' ' || project, '; ') from _orders where was is distinct from now), null, 'project_committed_spend: the earlier body and the new one give the same rows in the same order');
+select ok((select bool_or(jsonb_array_length(now) > 1) and count(distinct now) > 8 from _orders), 'projects with several amounts and with a second currency were compared');
+
 -- the comparison is not an empty one
 create temp view _rows as select s.pair, s.who, s.how, r.r from _seen s, jsonb_array_elements(s.now->'rows') r(r) where s.list = 'all';
 select ok((select count(distinct who) = (select count(*) + 3 from _who) from _seen), 'every caller was compared');
@@ -786,7 +879,7 @@ reset role;
 
 -- who may call, and with whose rights
 select is((select string_agg(proname, ', ' order by proname) from pg_proc where pronamespace = 'public'::regnamespace and (prosecdef or has_function_privilege('anon', oid, 'execute') or not has_function_privilege('authenticated', oid, 'execute'))
-             and proname in ('get_expense_claim_approval_routes', 'get_procurement_approval_routes', 'spend_approval_line_figures', 'spend_route_project_figures_core', 'project_budget_positions_with_actuals')), null,
+             and proname in ('get_expense_claim_approval_routes', 'get_procurement_approval_routes', 'spend_approval_line_figures', 'spend_route_project_figures_core', 'project_budget_positions_with_actuals', 'project_committed_spend')), null,
   'the changed functions run with the rights of the caller, for signed-in people only');
 select * from finish();
 rollback;
