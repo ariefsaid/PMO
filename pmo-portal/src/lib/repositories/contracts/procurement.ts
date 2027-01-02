@@ -1,6 +1,5 @@
 /** Procurement case and phase-file repository contracts. */
 import type { CommandIntent } from './commandIntent';
-import type { BillCoverRow } from '@/src/lib/dailyProfit/contract';
 import type { MicrosoftReferenceInput } from '@/src/lib/m365/reference';
 import type { ProcurementWithRefs, ProjectCommittedSpend, ProjectReservedSpend, SupplierPayablesTotal } from '@/src/lib/db/procurements';
 import type {
