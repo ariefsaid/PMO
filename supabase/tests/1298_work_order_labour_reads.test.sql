@@ -1,7 +1,7 @@
 -- 1298_work_order_labour_reads.test.sql — labour cost reads for Project Managers are aggregate.
--- Migration under test: 1298 (on top of 1250-1252, 1255-1256).
--- AC-LCM-015 a Project Manager reads labour money only in aggregate: one row per work order, discipline and class,
---   summed hours and summed amount, no record id, no date, no person; amounts still equal what Finance reads.
+-- Migration under test: 1298 (on top of 1250-1252, 1255-1256), and 3206 for the rule of the Project Manager's row.
+-- AC-LCM-015 a Project Manager reads labour money only in aggregate: one row per source, work order and discipline,
+--   summed amount, no hours, no class, no record id, no date, no person; amounts still equal what Finance reads.
 -- AC-IHC-005 the idle-cost read shows no hourly cost to a Project Manager.
 begin;
 create extension if not exists pgtap;
@@ -83,14 +83,14 @@ select is((select count(*)::int
    join public.timesheets t on t.id = e.timesheet_id
   where c.source = 'timesheet_entry' and c.reason = 'counted'), 0,
   'AC-LCM-015 no cost row pairs with a dated timesheet line: hours and money are sums, not per-entry pairs');
-select is((select count(*)::int from pm_cost where source = 'timesheet_entry' and reason = 'counted'), 2,
-  'AC-LCM-015 labour money is one row per work order, discipline and class (direct 14 h, guard 4 h)');
-select is((select sum(quantity)::text from pm_cost where labour_class_id = '26960000-0000-0000-0000-00000000c001'), '14.00',
-  'AC-LCM-015 the direct-class row carries summed hours');
-select is((select sum(amount::numeric)::text from pm_cost where labour_class_id = '26960000-0000-0000-0000-00000000c001'), '700000.00',
-  'AC-LCM-015 the direct-class row carries the summed amount (8 h + 6 h at 50000)');
-select is((select sum(amount::numeric)::text from pm_cost where labour_class_id = '26960000-0000-0000-0000-00000000c002'), '400000.00',
-  'AC-LCM-015 the guard-class row carries the summed amount (4 h of the daily rate)');
+select is((select count(*)::int from pm_cost where source = 'timesheet_entry' and reason = 'counted'), 1,
+  'AC-LCM-015 labour money is one row per source, work order and discipline');
+select is((select num_nonnulls(quantity, labour_class_id) from pm_cost where source = 'timesheet_entry' and reason = 'counted'), 0,
+  'AC-LCM-015 the row carries no hours and no class');
+select is((select sum(amount::numeric)::text from pm_cost where source = 'timesheet_entry' and reason = 'counted'), '1100000.00',
+  'AC-LCM-015 the row carries the summed amount (14 h at 50000 + 4 h of the daily rate)');
+select is((select array_agg(quantity::numeric(8,2)::text || coalesce(amount, '') || coalesce(labour_class_id::text, '')) from pm_cost where source = 'timesheet_entry' and reason = 'hours-only'), array['18.00'],
+  'AC-LCM-015 the project''s manager reads the hours in one row without money or class (14 h + 4 h)');
 select is((select coalesce(sum(c.amount::numeric), 0) from pm_cost c where c.source = 'timesheet_entry' and c.reason = 'counted'),
          (select coalesce(sum(f.amount::numeric), 0) from fin_cost f where f.source = 'timesheet_entry' and f.reason = 'counted'),
   'AC-LCM-015 the amounts a Project Manager reads equal what Finance reads');
