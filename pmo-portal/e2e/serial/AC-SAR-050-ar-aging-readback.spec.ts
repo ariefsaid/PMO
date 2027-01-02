@@ -24,6 +24,7 @@ import { createClient } from '@supabase/supabase-js';
 import { refreshAging, type AgingScope } from '../../src/lib/adapterSeam/erpnext/agingSnapshot.ts';
 import { seedSAR, cleanupSAR, signInAdmin, signInApprover, dispatchCreateRevenue, dispatchTransitionRevenue, type SARSeed } from './_sarHelpers';
 import { assertLocalBenchUrl } from './_benchGuard';
+import { benchGet } from './_budHelpers';
 
 const FUNCTIONS_URL = process.env.SUPABASE_FUNCTIONS_URL ?? '';
 const AUTH_URL = process.env.SUPABASE_URL ?? process.env.VITE_SUPABASE_URL ?? FUNCTIONS_URL;
@@ -128,7 +129,8 @@ test.describe('AC-SAR-050: AR aging read-back stores report-backed buckets', () 
       // ── 2. Refresh AR aging directly against the REAL bench report RPC + the local-DB snapshot
       //      write (mirrors AC-ENA-061's AP proof — refreshAging is the slice-7 logic; the served
       //      sweep TRIGGER is slice 8's task 8.6, not exercised here). ──
-      const reportDate = new Date().toISOString().slice(0, 10); // e2e-org-day: allow — the snapshot's own report_date, written and read back by this test
+      // The report of a day leaves out what is posted later, and the ERP site can be a day ahead of UTC.
+      const reportDate = (await benchGet<{ posting_date: string }>(`/api/resource/Sales%20Invoice/${encodeURIComponent(siName)}`)).posting_date;
       const scope: AgingScope = {
         reportName: 'Accounts Receivable',
         snapshotTable: 'erp_ar_aging_snapshot',

@@ -50,33 +50,33 @@ async function benchHeaders(): Promise<Record<string, string>> {
 }
 
 /** Find an open (docstatus=1, outstanding>0) Purchase Invoice on the bench for the seeded supplier;
- *  create one if none exists, so the aging report has a bucket to return. Returns the PI name. */
-async function ensureOpenPurchaseInvoice(suffix: string): Promise<string> {
+ *  create one if none exists, so the aging report has a bucket to return. Returns its name and the day ERPNext posted it. */
+async function ensureOpenPurchaseInvoice(suffix: string): Promise<{ name: string; posting_date: string }> {
   assertLocalBenchUrl(BENCH_URL);
   const h = await benchHeaders();
   // try to find an existing open PI for the supplier
   const filters = encodeURIComponent(JSON.stringify([['supplier', '=', SUPPLIER], ['docstatus', '=', 1], ['outstanding_amount', '>', 0]]));
-  const listRes = await fetch(`${BENCH_URL}/api/resource/Purchase%20Invoice?filters=${filters}&fields=["name","outstanding_amount"]&limit_page_length=5`, { headers: h });
-  const listBody = (await listRes.json()) as { data?: Array<{ name: string }> };
-  if (listBody.data && listBody.data.length > 0) return listBody.data[0]!.name;
+  const listRes = await fetch(`${BENCH_URL}/api/resource/Purchase%20Invoice?filters=${filters}&fields=["name","posting_date"]&limit_page_length=5`, { headers: h });
+  const listBody = (await listRes.json()) as { data?: Array<{ name: string; posting_date: string }> };
+  if (listBody.data && listBody.data.length > 0) return listBody.data[0]!;
 
   // none open → create + submit a fresh one (unpaid → open AP)
-  const today = new Date().toISOString().slice(0, 10); // e2e-org-day: allow — bench-side posting date, never asserted on an org-day screen
   const createRes = await fetch(`${BENCH_URL}/api/resource/Purchase%20Invoice`, {
     method: 'POST',
     headers: h,
-    body: JSON.stringify({ supplier: SUPPLIER, company: COMPANY, posting_date: today, bill_no: `AC-061-${suffix}`, items: [{ item_code: ITEM_CODE, qty: 1, rate: 125000 }] }),
+    body: JSON.stringify({ supplier: SUPPLIER, company: COMPANY, bill_no: `AC-061-${suffix}`, items: [{ item_code: ITEM_CODE, qty: 1, rate: 125000 }] }),
   });
-  const created = (await createRes.json()) as { data?: { name?: string }; exc_type?: string };
+  const created = (await createRes.json()) as { data?: { name?: string; posting_date?: string }; exc_type?: string };
   const piName = created.data?.name;
-  if (!piName) throw new Error(`could not create open PI for aging seed: ${created.exc_type ?? createRes.status}`);
+  const postingDate = created.data?.posting_date;
+  if (!piName || !postingDate) throw new Error(`could not create open PI for aging seed: ${created.exc_type ?? createRes.status}`);
   // submit (docstatus 1) — makes it a real open payable
   await fetch(`${BENCH_URL}/api/resource/Purchase%20Invoice/${encodeURIComponent(piName)}`, {
     method: 'PUT',
     headers: h,
     body: JSON.stringify({ docstatus: 1 }),
   });
-  return piName;
+  return { name: piName, posting_date: postingDate };
 }
 
 test.describe('AC-ENA-061: AP aging snapshot — report-RPC truth + provenance, no invoice-only math', () => {
@@ -100,10 +100,11 @@ test.describe('AC-ENA-061: AP aging snapshot — report-RPC truth + provenance, 
     );
     expect(bindErr).toBeNull();
 
-    const piName = await ensureOpenPurchaseInvoice(suffix);
+    const { name: piName, posting_date: postedOn } = await ensureOpenPurchaseInvoice(suffix);
 
     try {
-      const reportDate = new Date().toISOString().slice(0, 10); // e2e-org-day: allow — the snapshot's own report_date, written and read back by this test
+      // The report of a day leaves out what is posted later, and the ERP site can be a day ahead of UTC.
+      const reportDate = postedOn;
       const scope: AgingScope = {
         reportName: 'Accounts Payable',
         snapshotTable: 'erp_ap_aging_snapshot',
