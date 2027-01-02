@@ -1,7 +1,6 @@
 -- Payment request history, fifth story: what an import did. Each source row has its outcome and its reason, a link that did not open is listed with its
 -- address, and the amounts of the file stand beside the stored amounts for each project and currency. Nothing is added across currencies.
--- source_amount is every readable amount of the file, stored_amount is what the loaded and the unchanged rows hold, and not_loaded_amount is the part of
--- the rows that were refused or left out. links_pending counts the addresses that the check has not reached yet.
+-- source_amount is every readable amount of the file and stored_amount is what the loaded and the unchanged rows hold.
 -- drops: payment_request_import_result(uuid) | "raise exception 'PR_NOT_BUILT: this function is not built yet' using errcode = '0A000';" | the stub body
 -- Test: supabase/tests/3264_payment_request_import_result.test.sql. Rollback: rollback/3264_payment_request_import_result_down.sql.
 create or replace function public.payment_request_import_result(p_batch_id uuid) returns jsonb
@@ -23,11 +22,9 @@ begin
     'rows', coalesce((select jsonb_agg(jsonb_build_object('n', r.n, 'source_row_id', r.source_row_id, 'outcome', r.outcome, 'reason', r.reason, 'request_id', r.request_id) order by r.n) from r), '[]'::jsonb),
     'links', coalesce((select jsonb_agg(jsonb_build_object('request_id', k.request_id, 'number', k.number, 'url', k.url, 'reason', k.reason) order by k.n, k.url)
                          from link k where k.state = 'not_reached'), '[]'::jsonb),                                                   -- mut:ir_links
-    'links_pending', (select count(*) from link k where k.state = 'pending'),
-    'totals', coalesce((select jsonb_agg(jsonb_build_object('project_code', t.project_code, 'currency', t.currency, 'source_amount', t.source, 'stored_amount', t.stored, 'not_loaded_amount', t.missed)
+    'totals', coalesce((select jsonb_agg(jsonb_build_object('project_code', t.project_code, 'currency', t.currency, 'source_amount', t.source, 'stored_amount', t.stored)
                                          order by t.project_code nulls last, t.currency)
-                          from (select r.project_code, r.currency, coalesce(sum(r.source_amount), 0) as source, coalesce(sum(r.stored), 0) as stored,
-                                       coalesce(sum(r.source_amount) filter (where r.request_id is null), 0) as missed
+                          from (select r.project_code, r.currency, coalesce(sum(r.source_amount), 0) as source, coalesce(sum(r.stored), 0) as stored
                                   from r group by r.project_code, r.currency) t), '[]'::jsonb))                                       -- mut:ir_currency
     into v_answer;
   return v_answer;
