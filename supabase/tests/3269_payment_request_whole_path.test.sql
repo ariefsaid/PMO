@@ -21,8 +21,8 @@ create function pg_temp.steps(p_k text) returns text language sql as $$
                     order by array_position(array['fast_track', 'project', 'documents', 'tax', 'finance'], s.step))
     from payment_request_steps s join payment_requests r on r.id = s.request_id where r.id = pg_temp.r(p_k) and s.round = r.round $$;
 create function pg_temp.decide(u text, p_k text, p_step text, p_decision text default 'approve', p_comment text default null, p_type text default null, p_tax numeric default null) returns text language sql as $$
-  select pg_temp.as(u, format('select payment_request_decide(%L, %L, %L, %L, %L) ->> ''status''', (select s.id from payment_request_steps s join payment_requests r on r.id = s.request_id
-    where r.id = pg_temp.r(p_k) and s.round = r.round and s.step = p_step and s.status = 'waiting'), p_decision, p_comment, p_type, p_tax)) $$;
+  select pg_temp.as(u, format('select payment_request_decide(%L, %L, %L, %L, %L, %L) ->> ''status''', (select s.id from payment_request_steps s join payment_requests r on r.id = s.request_id
+    where r.id = pg_temp.r(p_k) and s.round = r.round and s.step = p_step and s.status = 'waiting'), p_decision, payment_request_step_seen(pg_temp.r(p_k), p_step), p_comment, p_type, p_tax)) $$;
 -- What waits for a person: the kinds of the waiting list, and the number in the menu.
 create function pg_temp.waits(u text) returns text language sql as $$
   select pg_temp.as(u, 'select coalesce(string_agg(w.kind, '','' order by w.kind), ''nothing'') from my_waiting_decisions() w') || ' ' || pg_temp.as(u, 'select my_waiting_for_you_count()::text') $$;

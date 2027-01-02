@@ -2,7 +2,8 @@
 -- my_waiting_decisions is restated from 3186 with two more kinds, payment_request and payment_list. The waiting count, the Home list and the chips
 -- read this one function. A fast track request comes first. Both kinds are empty while payment requests are off in the organisation.
 -- ONE ROW FOR ONE DECISION. A request without an order makes a purchase, and both wait for the same approver. A person who holds the waiting project step
--- or fast track step of the request sees the request only. A person who sees only the purchase keeps the purchase. payment_request_waiting_purchases
+-- or fast track step of the request sees the request only, when that decision approves the purchase too (payment_request_approves_purchase). A person
+-- who sees only the purchase keeps the purchase. payment_request_waiting_purchases
 -- names those purchases, as the caller and under row security, and the count (3118), the Home list (3180) and the Approvals list (2911) leave them out.
 -- Test: supabase/tests/3244_payment_request_waiting_rows.test.sql. Rollback: rollback/3244_payment_request_waiting_rows_down.sql.
 -- drops: my_waiting_decisions() | "order by waiting.created_at asc nulls last, waiting.kind asc, waiting.record_id asc;" | the fast track requests come first; the rest keeps its order
@@ -40,11 +41,6 @@ begin
              where w.org_id = v_org and w.status = 'Draft'
              order by (coalesce(w.order_value, 0) <= 0), (w.order_value_set_at is not null), w.order_value_set_by, w.id) g
      where public.work_order_issue_may_decide(g.id)
-  ), pr_ok as materialized (
-    -- 3244: whether the caller still may decide a step depends on the kind of step only. The rows name the caller as a holder.
-    select k.step from unnest(array['project', 'documents', 'tax', 'finance', 'fast_track']) as k(step)
-     where public.payment_request_off_reason(v_org) is null                                                                                -- mut:pr_wait_off
-       and public.payment_request_person_may_decide(k.step, v_uid)                                                                         -- mut:pr_wait_decide
   ), dl_ok as materialized (
     select g.requester
       from (select distinct on (pr.requested_by_id) pr.requested_by_id as requester, pr.id
@@ -163,12 +159,13 @@ begin
     join public.people pe on pe.id = q.worker_id
    where q.org_id = v_org and q.status = 'pending' and public.phone_check_in_may_decide(q.id)
   union all
-  -- payment_request: one row for each request, also when the caller holds two of its steps
+  -- payment_request: one row for each request, also when the caller holds two of its steps. The step names its holders, and each of them must still be one.
   select 'payment_request'::text, q.id, q.project_id, concat_ws(' · ', q.number, q.description)::text, min(ps.opened_at)
     from public.payment_request_steps ps
-    join pr_ok on pr_ok.step = ps.step
     join public.payment_requests q on q.id = ps.request_id and q.status = 'waiting'                                                         -- mut:pr_wait_status
-   where ps.org_id = v_org and ps.status = 'waiting' and v_uid = any (ps.holder_ids) and q.requester_id is distinct from v_uid              -- mut:pr_wait_holder
+   where ps.org_id = v_org and ps.status = 'waiting' and v_uid = any (ps.holder_ids)                                                        -- mut:pr_wait_holder
+     and (select public.payment_request_off_reason(v_org)) is null                                                                         -- mut:pr_wait_off
+     and public.payment_request_decider(q.id, ps.step) = 'holder'                                                                          -- mut:pr_wait_decide
    group by q.id, q.project_id, q.number, q.description
   union all
   -- payment_list: a list that was sent to the caller
@@ -182,12 +179,13 @@ begin
 end; $$;
 
 -- ── one row for one decision ───────────────────────────────────────────────────────────────────────
--- p_request_ids are the payment requests that my_waiting_decisions() gives the caller. Returns the purchases of those whose project step or fast track
--- step waits for the caller.
+-- p_request_ids are the payment requests that my_waiting_decisions() gives the caller. Returns the purchases that the caller approves through the
+-- project step or the fast track step of those.
 create function public.payment_request_waiting_purchases(p_request_ids uuid[]) returns uuid[]
   language sql stable security invoker set search_path = public, pg_temp as $$
   select coalesce(array_agg(distinct q.procurement_id), '{}') from public.payment_requests q
     join public.payment_request_steps s on s.request_id = q.id
+    join public.procurements p on p.id = q.procurement_id and public.payment_request_approves_purchase(q.purchase_made_by_request, p.total_value, q.amount)  -- mut:pr_one_row_approves
    where q.id = any (p_request_ids) and q.procurement_id is not null and s.status = 'waiting' and s.step in ('project', 'fast_track')         -- mut:pr_one_row_step
      and (select auth.uid()) = any (s.holder_ids)
 $$;

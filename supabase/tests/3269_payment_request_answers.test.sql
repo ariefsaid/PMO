@@ -88,7 +88,7 @@ select is(jsonb_array_length(pg_temp.call('a4', 'payment_requests_list(''{"handl
 insert into a select 'detail', pg_temp.call('a5', 'payment_request_detail(%L)', waiting::text) from r;
 select pg_temp.fits(j, pg_temp.t('detail'), 'the detail') from a where k = 'detail';
 select pg_temp.fits(j -> 'request', pg_temp.cols('payment_requests') || ', requester_name s?, project_name s?, supplier_name s?, supplier_has_tax_number b?, payment_channel_name s?, procurement_code s?, procurement_title s?', 'the request of the detail') from a where k = 'detail';
-select pg_temp.rows_fit(j -> 'steps', pg_temp.cols('payment_request_steps') || ', decided_by_name s?', 'a step of the detail') from a where k = 'detail';
+select pg_temp.rows_fit(j -> 'steps', pg_temp.cols('payment_request_steps') || ', decided_by_name s?, seen s?', 'a step of the detail') from a where k = 'detail';
 select pg_temp.rows_fit(j -> 'documents', pg_temp.cols('payment_request_documents') || ', file_ids a', 'a document of the detail') from a where k = 'detail';
 select pg_temp.rows_fit(j -> 'files', pg_temp.cols('payment_request_files') || ', uploaded_by_name s?', 'a file of the detail') from a where k = 'detail';
 select pg_temp.rows_fit(j -> 'events', pg_temp.cols('payment_request_events') || ', actor_name s?', 'an event of the detail') from a where k = 'detail';
@@ -106,7 +106,7 @@ begin
   return v;
 end $$;
 create function pg_temp.decide(u text, r uuid, p_step text, more text default '') returns jsonb language sql as $$
-  select pg_temp.call(u, 'payment_request_decide(%L, ''approve''' || more || ')', (select s.id from payment_request_steps s where s.request_id = r and s.step = p_step and s.status = 'waiting')::text) $$;
+  select pg_temp.call(u, 'payment_request_decide(%L, ''approve'', %L' || more || ')', (select s.id from payment_request_steps s where s.request_id = r and s.step = p_step and s.status = 'waiting')::text, payment_request_step_seen(r, p_step)) $$;
 create temp table d as select pg_temp.sent(jsonb_build_object('procurement_id', pg_temp.i('c1'), 'invoice_number', 'B-1')) as one, pg_temp.sent(jsonb_build_object('procurement_id', pg_temp.i('c1'), 'invoice_number', 'B-2')) as two,
   pg_temp.sent('{"invoice_number": "B-3"}') as three;
 insert into a select 'decide project', pg_temp.decide('a3', one, 'project') from d;

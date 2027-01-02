@@ -135,10 +135,10 @@ end $$;
 create function pg_temp.steps(k text) returns text language sql as $$
   select coalesce(string_agg(x.step || ' ' || x.status, ', ' order by array_position(array['project', 'documents', 'tax', 'finance', 'fast_track'], x.step)), '') from (
     select distinct on (s.step) s.step, s.status from payment_request_steps s where s.request_id = pg_temp.i(k) order by s.step, s.round desc, s.opened_at desc) x $$;
--- The statement that decides the waiting step of a request.
+-- The statement that decides the waiting step of a request, by a person who has read the request as it is now.
 create function pg_temp.decide(k text, s text, d text default 'approve', c text default null, t text default null, a numeric default null) returns text language sql as $$
-  select format('select payment_request_decide(%L, %L, %L, %L, %L) ->> ''status''', coalesce((select x.id from payment_request_steps x where x.request_id = pg_temp.i(k) and x.step = s
-    order by (x.status = 'waiting') desc, x.opened_at desc limit 1), pg_temp.i('none')), d, c, t, a) $$;
+  select format('select payment_request_decide(%L, %L, %L, %L, %L, %L) ->> ''status''', coalesce((select x.id from payment_request_steps x where x.request_id = pg_temp.i(k) and x.step = s
+    order by (x.status = 'waiting') desc, x.opened_at desc limit 1), pg_temp.i('none')), d, payment_request_step_seen(pg_temp.i(k), s), c, t, a) $$;
 -- Takes a request of the normal route up to its Finance approval: pm, f1 for the documents, f2 for the tax.
 create function pg_temp.to_finance(k text, t text default null, a numeric default null) returns text language sql as $$
   select concat_ws(', ', case when exists (select 1 from payment_request_steps x where x.request_id = pg_temp.i(k) and x.step = 'project' and x.status = 'waiting')
