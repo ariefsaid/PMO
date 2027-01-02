@@ -1,4 +1,3 @@
-import { StepEntryProvider } from '@/pages/payment-requests/steps/stepEntry';
 import type { Translate } from '@/src/lib/i18n/translate';
 import { RecordHeaderIcon } from '@/src/components/templates/RecordHeader';
 import { createPortal } from 'react-dom';
@@ -347,7 +346,7 @@ const DrawerHistoryLink: React.FC<{ procurementId: string; hideAmounts: boolean 
   );
 };
 
-const ProcurementBlockContent: React.FC<ProcurementBlockProps> = React.memo(function ProcurementBlock({ projectId, providedRows: hostRows, providedMayOrder, partialTotal, rowFilter, rowOrder, groupBy, groupOrder, groupLabel, filtersOutside = false, hiddenColumns, groupHeader, onClearFilters, onCountChange, summaryExtra, showStageBand = true, waitingReasons, drawerOnly = false, quickViewAction }) {
+export const ProcurementBlock: React.FC<ProcurementBlockProps> = React.memo(function ProcurementBlock({ projectId, providedRows: hostRows, providedMayOrder, partialTotal, rowFilter, rowOrder, groupBy, groupOrder, groupLabel, filtersOutside = false, hiddenColumns, groupHeader, onClearFilters, onCountChange, summaryExtra, showStageBand = true, waitingReasons, drawerOnly = false, quickViewAction }) {
   const summaryTarget = React.useContext(ListSummaryTargetContext);
   const { t } = useTranslation('procurement');
   // The state main action reuses the record page's labels, which live in the common catalogue.
@@ -1385,7 +1384,5 @@ const ProcurementBlockContent: React.FC<ProcurementBlockProps> = React.memo(func
     </div>
   );
 });
-
-export const ProcurementBlock: React.FC<ProcurementBlockProps> = (props) => <StepEntryProvider><ProcurementBlockContent {...props} /></StepEntryProvider>;
 
 export default ProcurementBlock;
