@@ -46,10 +46,10 @@ export function ChoiceGroup<T extends string>({ label, required, value, onChange
   return (
     <fieldset className="flex min-w-0 flex-col gap-2 max-sm:w-full" aria-describedby={[helper != null && `${id}-help`, error != null && `${id}-err`].filter(Boolean).join(' ') || undefined}>
       <legend className="float-left text-control font-semibold text-foreground">{label}{required && <span aria-hidden className="ml-0.5 text-destructive">*</span>}</legend>
-      <div className="clear-both flex w-fit overflow-hidden rounded-md border border-input-subtle bg-card max-sm:w-full has-[:focus-visible]:outline has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-ring">
+      <div className="flex w-fit max-sm:w-full">
         {options.map((option) => (
-          <label key={option.value} className={cn('relative flex h-[calc(var(--control-height)-2px)] cursor-pointer items-center justify-center whitespace-nowrap border-l border-input-subtle px-3 text-control font-medium first:border-l-0 max-sm:h-11 max-sm:flex-1',
-            'has-[:checked]:bg-primary has-[:checked]:text-primary-foreground has-[:disabled]:cursor-not-allowed has-[:disabled]:opacity-60')}>
+          <label key={option.value} className={cn('relative -ml-px flex h-[var(--control-height)] cursor-pointer items-center justify-center whitespace-nowrap border border-input-subtle px-3 text-control font-medium first:ml-0 first:rounded-l-md last:rounded-r-md max-sm:h-11 max-sm:flex-1',
+            'has-[:focus-visible]:z-10 has-[:focus-visible]:outline has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-ring has-[:checked]:border-primary has-[:checked]:bg-primary has-[:checked]:text-primary-foreground has-[:disabled]:cursor-not-allowed has-[:disabled]:opacity-60')}>
             <input type="radio" name={id} value={option.value} checked={value === option.value} disabled={disabled} required={required} onChange={() => onChange(option.value)} className="sr-only" />
             {option.label}
           </label>
