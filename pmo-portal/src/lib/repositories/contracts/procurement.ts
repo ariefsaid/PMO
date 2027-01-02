@@ -9,6 +9,8 @@ import type {
   ProcurementInvoiceRow,
   CreateInvoiceInput,
   CaptureVendorInvoiceInput,
+  BillCover,
+  BillCoverInput,
 } from '@/src/lib/db/procurementLifecycle';
 import type { PurchaseRequestRow, RfqRow, PurchaseOrderRow, PaymentRow } from '@/src/lib/db/procurementRecords';
 import type {
@@ -85,6 +87,12 @@ export interface ProcurementRepository {
    * write — PMO-derived even on an externally-owned org (FR-ENA-101/073) — so it never routes external.
    */
   captureVendorInvoice(input: CaptureVendorInvoiceInput): Promise<ProcurementInvoiceRow>;
+  /** The days that a rental or fuel bill covers (daily profit). PMO-owned in every organisation. */
+  billCovers(invoiceId: string): Promise<BillCover[]>;
+  saveBillCover(input: BillCoverInput): Promise<void>;
+  removeBillCover(id: string): Promise<void>;
+  /** The stock items that the organisation named as fuel. */
+  fuelItemIds(): Promise<string[]>;
   listByVendor(vendorId: string, signal?: AbortSignal): Promise<ProcurementWithRefs[]>;
   /** `lean` skips the record page's extras (approval route, payment ceiling, plan-purchase context, pre-cutover flag). */
   get(id: string, opts?: { lean?: boolean }): Promise<ProcurementDetail>;

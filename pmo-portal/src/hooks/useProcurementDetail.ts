@@ -13,6 +13,8 @@ import {
   type CreateInvoiceInput,
   type CaptureVendorInvoiceInput,
 } from '@/src/lib/repositories';
+import type { BillCoverInput } from '@/src/lib/db/procurementLifecycle';
+import { useOrgQuery } from '@/src/hooks/useOrgQuery';
 import { routeDomainWrite } from '@/src/lib/adapterSeam/ownershipCache';
 import {
   IDLE_PENDING_PUSH,
@@ -282,4 +284,30 @@ export function useProcurementBulkTransition() {
       if (to === 'Requested') safeTrack(() => trackJobDone('ENG-3'));
     },
   });
+}
+
+const BILL_COVERS = 'bill-covers';
+
+/** The days that one rental or fuel bill covers (daily profit). Read where the section shows, after the page has its content. */
+export function useBillCovers(invoiceId: string) {
+  return useOrgQuery([BILL_COVERS, invoiceId], () => repositories.procurement.billCovers(invoiceId));
+}
+
+/** The stock items that the organisation named as fuel. A caller who may not read the set-up gets an error, which means "not known". */
+export function useFuelItemIds(enabled: boolean) {
+  return useOrgQuery([BILL_COVERS, 'fuel-items'], () => repositories.procurement.fuelItemIds(), { enabled, staleness: 'session' });
+}
+
+/** Saves or removes the days of a bill. The daily profit of those days changes with it. */
+export function useBillCoverMutations(invoiceId: string) {
+  const queryClient = useQueryClient();
+  const orgId = useAuth().currentUser?.org_id;
+  const onSuccess = () => {
+    void queryClient.invalidateQueries({ queryKey: ['daily-profit', orgId] });
+    return queryClient.invalidateQueries({ queryKey: [BILL_COVERS, orgId, invoiceId] });
+  };
+  return {
+    save: useMutation<void, Error, Omit<BillCoverInput, 'invoiceId'>>({ mutationFn: (input) => repositories.procurement.saveBillCover({ ...input, invoiceId }), onSuccess }),
+    remove: useMutation<void, Error, string>({ mutationFn: (id) => repositories.procurement.removeBillCover(id), onSuccess }),
+  };
 }

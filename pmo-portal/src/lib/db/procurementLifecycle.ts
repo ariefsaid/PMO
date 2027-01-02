@@ -464,3 +464,46 @@ export async function captureVendorInvoice(
   if (error) throwRpc(error);
   return data;
 }
+
+// ---------------------------------------------------------------------------
+// The days that a rental or fuel bill covers (daily profit, REQ-26)
+// ---------------------------------------------------------------------------
+
+export type BillCoverGroup = 'machines_monthly' | 'machines_day_hour' | 'fuel';
+/** One row of the days of a bill. A machine group names a machine, fuel names none. */
+export interface BillCover { id: string; groupKey: BillCoverGroup; assetId: string | null; coverFrom: string; coverTo: string }
+export interface BillCoverInput { invoiceId: string; groupKey: BillCoverGroup; assetId: string | null; coverFrom: string; coverTo: string }
+
+/** The days that one bill covers, earliest first. The database refuses a caller who may not record this bill. */
+export async function billCovers(invoiceId: string): Promise<BillCover[]> {
+  const { data, error } = await supabase.rpc('get_dp_bill_covers', { p_invoice: invoiceId });
+  if (error) throwRpc(error);
+  if (!Array.isArray(data)) return [];
+  return data.map((row) => {
+    const { id, groupKey, assetId, coverFrom, coverTo } = row as Record<string, string | null>;
+    if (!id || !coverFrom || !coverTo || (groupKey !== 'machines_monthly' && groupKey !== 'machines_day_hour' && groupKey !== 'fuel')) {
+      throw new ProcurementError('the days of this bill could not be read');
+    }
+    return { id, groupKey, assetId: assetId ?? null, coverFrom, coverTo };
+  });
+}
+
+/** Saves the days of one machine, or of fuel, on one bill. The same bill, group and machine replaces its days. */
+export async function saveBillCover(input: BillCoverInput): Promise<void> {
+  const { error } = await supabase.rpc('save_dp_bill_cover', {
+    p: { invoice_id: input.invoiceId, group_key: input.groupKey, asset_id: input.assetId, cover_from: input.coverFrom, cover_to: input.coverTo },
+  });
+  if (error) throwRpc(error);
+}
+
+export async function removeBillCover(id: string): Promise<void> {
+  const { error } = await supabase.rpc('remove_dp_bill_cover', { p_id: id });
+  if (error) throwRpc(error);
+}
+
+/** The stock items that the organisation named as fuel: a purchase that holds one of them has fuel bills. */
+export async function fuelItemIds(): Promise<string[]> {
+  const { data, error } = await supabase.rpc('get_daily_profit_setup');
+  if (error) throwRpc(error);
+  return (data as { settings?: { fuelItemIds?: string[] } } | null)?.settings?.fuelItemIds ?? [];
+}

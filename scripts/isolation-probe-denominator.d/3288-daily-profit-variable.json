@@ -1,0 +1,8 @@
+{
+  "definer_functions": [
+    "dp_bills(uuid,uuid[])",
+    "dp_certificate_work(uuid,uuid[])",
+    "dp_direct_goods(uuid,uuid[],date,date)",
+    "dp_vendor_work(uuid,uuid[],date,date)"
+  ]
+}
