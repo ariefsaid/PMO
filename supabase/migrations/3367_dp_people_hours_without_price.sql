@@ -13,14 +13,15 @@
 -- Test: supabase/tests/3367_daily_profit_hours_without_price.test.sql, and 3202, 3281, 3283, 3308 and 3364. Rollback: rollback/3367_dp_people_hours_without_price_down.sql.
 -- drops: dp_cost_people(uuid,uuid[],date,date) | "select w.id, coalesce(w.profile_id, w.id) as person from public.people w where w.org_id = $1 and w.id = any($2) and w.kind = 'own'" | the hours come without a price, and the price only where it is used
 -- drops: dp_cost_people(uuid,uuid[],date,date) | "select who.person, l.work_date, l.project_id, l.hours, l.amount, l.priced, l.unpriced from public.dp_people_lines($1, $2, $3, $4) l join who on who.id = l.worker_id" | the hours come without a price, and the price only where it is used
+-- drops: dp_cost_people(uuid,uuid[],date,date) | "select l.person, bit_or(set_bit($9, l.work_date - $3, 1)) as days, count(*) as records from lines l group by l.person" | the hours come without a price, and the price only where it is used
 -- drops: dp_cost_people(uuid,uuid[],date,date) | "select l.person, l.work_date from worked w join lines l on l.person = w.person where w.records > bit_count(w.days)" | the hours come without a price, and the price only where it is used
 -- drops: dp_cost_people(uuid,uuid[],date,date) | "group by l.person, l.work_date having count(*) > 1" | the hours come without a price, and the price only where it is used
 -- drops: dp_cost_people(uuid,uuid[],date,date) | "from several m join lines l on l.person = m.person and l.work_date = m.work_date group by l.person, l.work_date, l.project_id) x" | the hours come without a price, and the price only where it is used
+-- drops: dp_cost_people(uuid,uuid[],date,date) | "), here as (" | the hours come without a price, and the price only where it is used
 -- drops: dp_cost_people(uuid,uuid[],date,date) | "select l.project_id, l.work_date, l.hours, l.amount, l.priced, l.unpriced, s.basis, c.is_working, case when c.is_last then s.last_part else s.day_part end as part" | the hours come without a price, and the price only where it is used
 -- drops: dp_cost_people(uuid,uuid[],date,date) | "from lines l join spans s on s.person = l.person and l.work_date between s.from_day and s.to_day join cal c on c.day = l.work_date" | the hours come without a price, and the price only where it is used
--- drops: dp_cost_people(uuid,uuid[],date,date) | "select s.home_project_id, c.day, count(*), sum(x.day_cost), sum(x.day_cost), count(x.day_cost), count(*) - count(x.day_cost), 0" | the hours come without a price, and the price only where it is used
--- drops: dp_cost_people(uuid,uuid[],date,date) | "from spans s left join worked w on w.person = s.person join cal c on c.is_working and c.day between s.from_day and s.to_day cross join lateral (select case when c.is_last then s.last_part else s.day_part end as day_cost) x" | the hours come without a price, and the price only where it is used
--- drops: dp_cost_people(uuid,uuid[],date,date) | "group by s.home_project_id, c.day" | the hours come without a price, and the price only where it is used
+-- drops: dp_cost_people(uuid,uuid[],date,date) | "sum(h.amount) as amount, sum(h.priced) as priced, sum(h.unpriced) as unpriced" | the hours come without a price, and the price only where it is used
+-- drops: dp_cost_people(uuid,uuid[],date,date) | "where not exists (select 1 from lines l where l.person = w.person and l.work_date = w.work_date and l.project_id = w.project_id)" | the hours come without a price, and the price only where it is used
 -- drops: dp_cost_people(uuid,uuid[],date,date) | "$q$ using p_org, v_workers, p_from, p_to, v_projects, v_bare, v_heads, v_currency, v_no_day;" | the hours come without a price, and the price only where it is used
 -- drops: labour_cost_lines(uuid[],uuid[],date,date,text[],uuid) | "with booked as materialized (" | moved into labour_hour_lines, labour_hour_prices, labour_line_amount or labour_person_rows
 -- drops: labour_cost_lines(uuid[],uuid[],date,date,text[],uuid) | "select w.id, e.project_id, e.entry_date" | moved into labour_hour_lines, labour_hour_prices, labour_line_amount or labour_person_rows
@@ -151,22 +152,21 @@ begin
   with own as materialized (
     select k.person, k.rank, k.rate_id as id, k.effective_from, k.effective_to from public.labour_own_rate_persons($1) k where k.person = any($3 || $2)
   ), asked as materialized (
-    select 'timesheet_entry'::text as source, l.id as person, p.role::text as role_key from unnest($3) l(id) left join public.profiles p on p.id = l.id and p.org_id = $1
-    union all select 'attendance_day', unnest($2), null
+    select 'timesheet_entry'::text as source, unnest($3) as person union all select 'attendance_day', unnest($2)
   ), days as materialized (
     -- The price of a person's hour changes only on a day when a rate or a class assignment starts, or on the day after it
     -- ends. So the rate is looked up once for each such day, and it holds until the next one.
-    select x.source, x.person, x.role_key, x.on_day as work_date, lead(x.on_day) over (partition by x.source, x.person order by x.on_day) as until_day
+    select x.source, x.person, x.on_day as work_date, lead(x.on_day) over (partition by x.source, x.person order by x.on_day) as until_day
       from (
-        select k.source, k.person, k.role_key, d.on_day
+        select k.source, k.person, d.on_day
           from asked k join own o on o.person = k.person cross join lateral (values (o.effective_from), (o.effective_to + 1)) d(on_day)
         union
-        select k.source, k.person, k.role_key, d.on_day
+        select k.source, k.person, d.on_day
           from asked k join public.labour_class_assignments a on a.worker_id = k.person and a.org_id = $1 and a.archived_at is null
          cross join lateral (values (a.effective_from), (a.effective_to + 1)) d(on_day)
          where k.source = 'attendance_day'
         union
-        select k.source, k.person, k.role_key, d.on_day
+        select k.source, k.person, d.on_day
           from asked k join public.labour_cost_rates r on r.org_id = $1 and r.archived_at is null
            and r.subject_kind = case k.source when 'timesheet_entry' then 'role' else 'class' end
          cross join lateral (values (r.effective_from), (r.effective_to + 1)) d(on_day)
@@ -189,7 +189,9 @@ begin
           from days d join own o on o.person = d.person and o.effective_from <= d.work_date and (o.effective_to is null or o.effective_to >= d.work_date)
         union all
         select d.source, d.person, d.work_date, d.until_day, 'role', 5, r.id, r.effective_from
-          from days d join public.labour_cost_rates r on r.org_id = $1 and r.subject_kind = 'role' and r.role_key = d.role_key and r.archived_at is null
+          -- the login is named here too: without a timesheet no profile is read, and the days are not searched once for each login
+          from days d join public.profiles p on p.id = d.person and p.org_id = $1 and p.id = any($3)
+          join public.labour_cost_rates r on r.org_id = $1 and r.subject_kind = 'role' and r.role_key = p.role::text and r.archived_at is null
            and r.effective_from <= d.work_date and (r.effective_to is null or r.effective_to >= d.work_date)
          where d.source = 'timesheet_entry'
         union all
@@ -331,28 +333,24 @@ begin
     select s.* from public.dp_person_spans($1, $2, $3, $4) s
   ), keys as materialized (
     select k.person as key, who.person, k.person is not distinct from k.profile_id as is_login from public.labour_person_rows($1) k join who on who.id = k.id
+  ), lines as materialized (   -- the approved hours, without a price
+    select l.person as key, l.work_date, l.project_id, l.hours from public.labour_hour_lines($1, $2, $2, $3, $4) l
+  ), worked as materialized (   -- one bit for each day with approved hours. So a day is looked up in the row of its person, not among all the records
+    select k.person, bit_or(r.days) as days, sum(r.records) as records
+      from (select l.key, bit_or(set_bit($9, l.work_date - $3, 1)) as days, count(*) as records from lines l group by l.key) r join keys k on k.key = r.key group by k.person
+  ), crowded as materialized (   -- the people with a day of more than one record. Nearly every day has one, and its record needs no putting together
+    select w.person from worked w where w.records > bit_count(w.days)                                                                     -- mut:dpp_several
   ), asked as materialized (   -- a monthly part covers the hours of its day, so a price is asked only for a person with another rate, or none, on some day
     select s.person from spans s group by s.person having not bool_and(s.basis is not distinct from 'monthly')                            -- mut:dpp_no_price
   ), prices as materialized (
     select p.* from public.labour_hour_prices($1, array(select k.key from keys k where k.is_login and k.person in (select a.person from asked a)),
                                               array(select k.key from keys k where not k.is_login and k.person in (select a.person from asked a))) p
-  ), rated as materialized (   -- the ranges of each name on a record
-    select k.key, k.person, s.from_day, s.to_day, s.basis, s.day_part, s.last_part from keys k join spans s on s.person = k.person
-  ), lines as materialized (   -- the approved hours with the share of the monthly part, and with the amount that they have when the day holds no other record
-    select r.person, l.work_date, l.project_id, l.hours, public.labour_line_amount(p.hourly, l.hours, 0, p.day_hours, p.overtime_multiplier) as amount,
-           r.basis, c.is_working, case when c.is_last then r.last_part else r.day_part end as part
-      from public.labour_hour_lines($1, $2, $2, $3, $4) l join rated r on r.key = l.person and l.work_date between r.from_day and r.to_day join cal c on c.day = l.work_date
-      left join prices p on p.person = l.person and p.from_day <= l.work_date and (p.until_day is null or p.until_day > l.work_date)
-  ), worked as materialized (   -- one bit for each day with approved hours. So a day is looked up in the row of its person, not among all the records
-    select l.person, bit_or(set_bit($9, l.work_date - $3, 1)) as days, count(*) as records from lines l group by l.person
-  ), crowded as materialized (   -- the people with a day of more than one record. Nearly every day has one, and its record needs no putting together
-    select w.person from worked w where w.records > bit_count(w.days)                                                                     -- mut:dpp_several
   ), crowd as materialized (   -- overtime counts all records of a day, so labour_cost_lines prices the people with several
     select who.person, l.work_date, l.project_id, l.hours, l.amount, (l.amount is not null)::integer as priced, (l.amount is null)::integer as unpriced
       from public.labour_cost_lines(p_workers => array(select w.id from who w where w.person in (select m.person from crowded m) and w.person in (select a.person from asked a)),
                                     p_from => $3, p_to => $4, p_sources => array['timesheet_entry', 'attendance_day'], p_lock_org => $1) l join who on who.id = l.worker_id
     union all
-    select l.person, l.work_date, l.project_id, l.hours, null, 0, 0 from crowded m join lines l on l.person = m.person where m.person not in (select a.person from asked a)
+    select k.person, l.work_date, l.project_id, l.hours, null, 0, 0 from crowded m join keys k on k.person = m.person join lines l on l.key = k.key where m.person not in (select a.person from asked a)
   ), several as materialized (
     select l.person, l.work_date from crowd l group by l.person, l.work_date having count(*) > 1
   ), shared as (
@@ -367,9 +365,14 @@ begin
   ), shares as materialized (   -- one split for each amount and set of hours
     select k.day_cost, k.hours, public.dp_split_amount(k.day_cost, k.hours) as parts
       from (select distinct p.day_cost, p.hours from placed p where cardinality(p.projects) > 1 and p.day_cost is not null) k
-  ), here as (   -- the hours of each person, project and day, with the share of the monthly part. The people with several records on a day come from crowd
-    select l.project_id, l.work_date, l.hours, l.amount, (l.amount is not null)::integer as priced, (l.amount is null)::integer as unpriced, l.basis, l.is_working, l.part
-      from lines l where l.project_id = any($5) and l.person not in (select m.person from crowded m)
+  ), rated as materialized (   -- the ranges of each name on a record. The people with several records on a day are in crowd
+    select k.key, s.from_day, s.to_day, s.basis, s.day_part, s.last_part from keys k join spans s on s.person = k.person where k.person not in (select m.person from crowded m)
+  ), here as materialized (   -- the hours of each person, project and day, with the share of the monthly part. It is stored, so that the planner groups it in a hash table and sorts nothing
+    select l.project_id, l.work_date, l.hours, public.labour_line_amount(p.hourly, l.hours, 0, p.day_hours, p.overtime_multiplier) as amount, null::integer as priced, null::integer as unpriced,
+           r.basis, c.is_working, case when c.is_last then r.last_part else r.day_part end as part
+      from lines l join rated r on r.key = l.key and l.work_date between r.from_day and r.to_day join cal c on c.day = l.work_date
+      left join prices p on p.person = l.key and p.from_day <= l.work_date and (p.until_day is null or p.until_day > l.work_date)
+     where l.project_id = any($5)
     union all
     select l.project_id, l.work_date, l.hours, l.amount, l.priced, l.unpriced, s.basis, c.is_working, case when c.is_last then s.last_part else s.day_part end
       from crowd l join spans s on s.person = l.person and l.work_date between s.from_day and s.to_day join cal c on c.day = l.work_date
@@ -384,18 +387,17 @@ begin
     -- person without a rate is missing there on a working day. by_day: a rate by the day or hour, and a day off of a person without a rate.
     -- A day off of a person paid by the month adds nothing.
     select h.project_id, h.work_date, z.by_month, count(*) as people, sum(h.hours) as hours, sum(h.part) as part, count(h.part) as parts,
-           sum(h.amount) as amount, sum(h.priced) as priced, sum(h.unpriced) as unpriced
+           sum(h.amount) as amount, sum(coalesce(h.priced, (h.amount is not null)::integer)) as priced, sum(coalesce(h.unpriced, (h.amount is null)::integer)) as unpriced
       from here h cross join lateral (select case when h.is_working and (h.basis is null or h.basis = 'monthly') then true                          -- mut:dpp_working
                                                   when h.basis in ('daily', 'hourly') or h.basis is null then false end as by_month) z              -- mut:dpd_basis, mut:dpd_no_rate
      where z.by_month is not null group by h.project_id, h.work_date, z.by_month
-  ), idle as materialized (   -- the working days of a home project without a record
-    select s.home_project_id, c.day, case when c.is_last then s.last_part else s.day_part end as day_cost
-      from spans s left join worked w on w.person = s.person join cal c on c.is_working and c.day between s.from_day and s.to_day
-     where (s.basis is null or s.basis = 'monthly') and s.home_project_id = any($5) and coalesce(get_bit(w.days, c.day - $3), 0) = 0      -- mut:dpp_idle_day
   ), monthly as (
     select d.project_id, d.work_date, d.people, d.part, 0::numeric as unused, d.parts as priced, d.people - d.parts as missing, d.hours from sides d where d.by_month
     union all
-    select i.home_project_id, i.day, count(*), sum(i.day_cost), sum(i.day_cost), count(i.day_cost), count(*) - count(i.day_cost), 0 from idle i group by i.home_project_id, i.day
+    select s.home_project_id, c.day, count(*), sum(x.day_cost), sum(x.day_cost), count(x.day_cost), count(*) - count(x.day_cost), 0
+      from spans s left join worked w on w.person = s.person join cal c on c.is_working and c.day between s.from_day and s.to_day cross join lateral (select case when c.is_last then s.last_part else s.day_part end as day_cost) x
+     where (s.basis is null or s.basis = 'monthly') and s.home_project_id = any($5) and coalesce(get_bit(w.days, c.day - $3), 0) = 0      -- mut:dpp_idle_day
+     group by s.home_project_id, c.day
   ), bare as materialized (
     select l.profile_id as person, l.project_id, l.work_date, l.hours, l.amount
       from public.labour_cost_lines(p_projects => $5, p_workers => $6, p_from => $3, p_to => $4, p_sources => array['timesheet_entry'], p_lock_org => $1) l
@@ -447,7 +449,7 @@ begin
     select w.project_id, w.work_date, round(w.hours * case when s.source = 'own' or s.source = case when w.sheet then 'role' else 'class' end then s.hourly else k.hourly end, 2) as pending   -- mut:dpd_wait_source
       from waits w join spans s on s.person = w.person and w.work_date between s.from_day and s.to_day and (s.hourly is not null or s.basis is null)      -- mut:dpd_wait_missing
       left join class_prices k on s.source = 'role' and k.worker = w.worker and w.work_date between k.from_day and k.to_day                     -- mut:dpd_wait_class
-     where not exists (select 1 from lines l where l.person = w.person and l.work_date = w.work_date and l.project_id = w.project_id)
+     where not exists (select 1 from lines l join keys k on k.key = l.key where k.person = w.person and l.work_date = w.work_date and l.project_id = w.project_id)
        and (w.sheet or not exists (select 1 from waits s where s.sheet and s.person = w.person and s.project_id = w.project_id and s.work_date = w.work_date))  -- mut:dpd_wait_once
     union all
     select w.project_id, w.work_date, round(w.hours * r.hourly, 2)
