@@ -61151,6 +61151,17 @@
     },
     {
       "schema": "public",
+      "name": "payment_request_project_holders_many",
+      "arguments": "p_request_ids uuid[]",
+      "argumentNames": [
+        "p_request_ids",
+        "request_id",
+        "holder_ids"
+      ],
+      "execute": false
+    },
+    {
+      "schema": "public",
       "name": "payment_request_purchase_event",
       "arguments": "",
       "argumentNames": null,
@@ -61386,6 +61397,19 @@
       "argumentNames": [
         "p_request_id",
         "p_step"
+      ],
+      "execute": false
+    },
+    {
+      "schema": "public",
+      "name": "payment_request_step_holders_many",
+      "arguments": "p_request_ids uuid[], p_steps text[]",
+      "argumentNames": [
+        "p_request_ids",
+        "p_steps",
+        "request_id",
+        "step",
+        "holder_ids"
       ],
       "execute": false
     },
