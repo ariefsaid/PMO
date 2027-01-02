@@ -12199,7 +12199,9 @@ export type Database = {
           role_key: string | null
           subject_kind: string
           worker_id: string | null
+          labour_rate_observed: Json | null
         }
+        ComputedFields: "labour_rate_observed"
         Insert: {
           amount: number
           archived_at?: string | null
@@ -36394,6 +36396,24 @@ export type Database = {
           work_order_id: string
         }[]
       }
+      labour_own_person: {
+        Args: { p_org: string; p_profile: string; p_worker: string }
+        Returns: {
+          profile_id: string
+          worker_id: string
+        }[]
+      }
+      labour_own_rate_apply: { Args: { p: Json; p_org: string }; Returns: Json }
+      labour_own_rate_close: {
+        Args: {
+          p_end: string
+          r: Omit<
+            Database["public"]["Tables"]["labour_cost_rates"]["Row"],
+            Database["public"]["Tables"]["labour_cost_rates"]["ComputedFields"]
+          >
+        }
+        Returns: string
+      }
       labour_own_rate_for: {
         Args: {
           p_date: string
@@ -36427,6 +36447,55 @@ export type Database = {
           isSetofReturn: true
         }
       }
+      labour_own_rate_persons: {
+        Args: { p_org: string }
+        Returns: {
+          effective_from: string
+          effective_to: string
+          person: string
+          rank: number
+          rate_id: string
+        }[]
+      }
+      labour_own_rate_put: {
+        Args: {
+          p_keep_end: boolean
+          p_org: string
+          p_profile: string
+          p_rate: Omit<
+            Database["public"]["Tables"]["labour_cost_rates"]["Row"],
+            Database["public"]["Tables"]["labour_cost_rates"]["ComputedFields"]
+          >
+          p_rate_id: string
+          p_worker: string
+        }
+        Returns: Json
+      }
+      labour_own_rates_version: {
+        Args: { p_keys: string[]; p_org: string }
+        Returns: string
+      }
+      labour_person_keys: {
+        Args: { p_org: string; p_profile: string; p_worker: string }
+        Returns: string[]
+      }
+      labour_person_rates: {
+        Args: { p_profile: string; p_worker: string }
+        Returns: Json
+      }
+      labour_rate_entries: {
+        Args: {
+          p_as_of: string
+          p_org: string
+          p_profile?: string
+          p_worker?: string
+        }
+        Returns: {
+          entry: Json
+          hours: number
+          name: string
+        }[]
+      }
       labour_rate_for: {
         Args: { p_date: string; p_org: string; p_user: string }
         Returns: {
@@ -36455,6 +36524,34 @@ export type Database = {
           isSetofReturn: true
         }
       }
+      labour_rate_input: {
+        Args: { p: Json; p_org: string }
+        Returns: {
+          amount: number
+          archived_at: string | null
+          basis: string
+          class_id: string
+          created_at: string
+          created_by: string | null
+          day_hours: number
+          effective_from: string
+          effective_to: string | null
+          id: string
+          month_hours: number
+          org_id: string
+          overtime_multiplier: number
+          person_id: string | null
+          role_key: string | null
+          subject_kind: string
+          worker_id: string | null
+        }
+        SetofOptions: {
+          from: "*"
+          to: "labour_cost_rates"
+          isOneToOne: true
+          isSetofReturn: false
+        }
+      }
       labour_rate_locked: {
         Args: {
           p_from: string
@@ -36465,6 +36562,26 @@ export type Database = {
           p_role: string
         }
         Returns: boolean
+      }
+      labour_rate_observed: {
+        Args: {
+          r: Omit<
+            Database["public"]["Tables"]["labour_cost_rates"]["Row"],
+            Database["public"]["Tables"]["labour_cost_rates"]["ComputedFields"]
+          >
+        }
+        Returns: Json
+      }
+      labour_rate_people: { Args: Record<PropertyKey, never>; Returns: Json }
+      labour_rate_read_gate: {
+        Args: Record<PropertyKey, never>
+        Returns: string
+      }
+      labour_rates_version: {
+        Args: {
+          p_rates: Database["public"]["Tables"]["labour_cost_rates"]["Row"][]
+        }
+        Returns: string
       }
       labour_record_change: {
         Args: {
@@ -36477,6 +36594,24 @@ export type Database = {
           p_worker: string
         }
         Returns: undefined
+      }
+      labour_refuse_settled: {
+        Args: { p_first: string; p_until: string }
+        Returns: undefined
+      }
+      labour_settled_changed: {
+        Args: {
+          p_before: Json
+          p_from: string
+          p_keys: string[]
+          p_org: string
+          p_to: string
+        }
+        Returns: string
+      }
+      labour_settled_lines: {
+        Args: { p_from: string; p_keys: string[]; p_org: string; p_to: string }
+        Returns: Json
       }
       leave_authority: { Args: { p_person_id: string }; Returns: boolean }
       leave_authority_for_request: {
@@ -40844,6 +40979,10 @@ export type Database = {
       save_labour_assignment_if_current: { Args: { p: Json; p_expected: Json }; Returns: string }
       end_labour_assignment_if_current: { Args: { p_end: string; p_expected: Json; p_expected_intervals: Json }; Returns: undefined }
       archive_labour_assignment_if_current: { Args: { p_expected: Json; p_expected_intervals: Json }; Returns: undefined }
+      save_labour_person_rate: {
+        Args: { p: Json; p_version: string }
+        Returns: Json
+      }
       save_labour_rate_if_current: { Args: { p: Json; p_expected: Json }; Returns: string }
       end_labour_rate_if_current: { Args: { p_end: string; p_expected: Json; p_expected_intervals: Json }; Returns: undefined }
       archive_labour_rate_if_current: { Args: { p_expected: Json; p_expected_intervals: Json }; Returns: undefined }
