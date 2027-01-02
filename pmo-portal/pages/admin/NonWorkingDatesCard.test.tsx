@@ -1,31 +1,49 @@
 import { MemoryRouter } from 'react-router';
 import { SettingsSaveAction, SettingsSaveProvider } from '@/src/components/admin/SettingsSave';
 import React from 'react';
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { afterEach, beforeAll, describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { setActiveLocale } from '@/src/lib/locale/activeLocale';
+import i18next from 'i18next';
+import dailyProfitEn from '@/public/locales/en/dailyProfit.json';
+import refusalsEn from '@/public/locales/en/refusals.json';
 import NonWorkingDatesCard from './NonWorkingDatesCard';
 
-const s = vi.hoisted(() => ({ canManage: true, enabled: true, add: vi.fn(), remove: vi.fn(), replace: vi.fn(), refetch: vi.fn(), list: [] as { date: string; label: string | null; createdAt: string }[] }));
+beforeAll(() => { i18next.addResourceBundle('en', 'dailyProfit', dailyProfitEn, true, true); i18next.addResourceBundle('en', 'refusals', refusalsEn, true, true); });
+
+const s = vi.hoisted(() => ({ canManage: true, settings: { enabled: true, workingWeekdays: [1, 2, 3, 4, 5] } as { enabled: boolean; workingWeekdays: number[] } | undefined, settingsError: false, hours: 8 as number | undefined, hoursError: false, saveWeekdays: vi.fn(), weekdaysError: null as unknown, resetWeekdays: vi.fn(), saveHours: vi.fn(), refreshReads: vi.fn(), retry: vi.fn(), add: vi.fn(), remove: vi.fn(), replace: vi.fn(), refetch: vi.fn(), list: [] as { date: string; label: string | null; createdAt: string }[] }));
 vi.mock('@/src/auth/usePermission', () => ({ usePermission: () => () => s.canManage }));
 vi.mock('@/src/components/blocks/Toast', async () => ({ ...(await vi.importActual<object>('@/src/components/blocks/Toast')), useToast: () => ({ toast: vi.fn() }) }));
-vi.mock('@/src/hooks/useWorkOrderRevenuePlan', () => ({ useRevenuePlanSettings: () => ({ data: { enabled: s.enabled, workingWeekdays: [1, 2, 3, 4, 5] } }) }));
+vi.mock('@/src/hooks/useWorkOrderRevenuePlan', () => ({
+  useRevenuePlanSettings: () => ({ data: s.settings, isError: s.settingsError, refetch: s.retry }),
+  useSetWorkWeekdays: () => ({ mutateAsync: s.saveWeekdays, isPending: false, error: s.weekdaysError, reset: s.resetWeekdays }),
+  useHoursOfWorkingDay: () => ({ data: s.hours, isError: s.hoursError, refetch: s.retry }),
+  useRefreshCalendarReads: () => s.refreshReads,
+}));
+vi.mock('@/src/hooks/useEquipmentAvailability', () => ({ useEquipmentWorkingHours: () => ({ mutateAsync: s.saveHours, isPending: false }) }));
 vi.mock('@/src/hooks/useWorkOrderDailyTarget', () => ({
   useNonWorkingDates: () => ({ data: s.list, isPending: false, isError: false, refetch: s.refetch }),
   useNonWorkingDateMutations: () => ({ add: { mutateAsync: s.add, isPending: false }, remove: { mutateAsync: s.remove, isPending: false }, replace: { mutateAsync: s.replace, isPending: false } }),
 }));
 beforeEach(() => {
   setActiveLocale({ locale: 'en', numberLocale: 'en-US', timezone: 'UTC' });
-  s.canManage = true; s.enabled = true; s.list = [];
+  s.canManage = true; s.list = [];
+  s.settings = { enabled: true, workingWeekdays: [1, 2, 3, 4, 5] }; s.settingsError = false; s.hours = 8; s.hoursError = false; s.weekdaysError = null;
+  s.saveWeekdays.mockReset().mockResolvedValue(undefined); s.saveHours.mockReset().mockResolvedValue(undefined); s.refreshReads.mockReset().mockResolvedValue(undefined); s.retry.mockReset(); s.resetWeekdays.mockReset();
   s.refetch.mockReset().mockImplementation(async () => ({ data: s.list }));
   s.add.mockReset().mockResolvedValue(undefined); s.remove.mockReset().mockResolvedValue(undefined); s.replace.mockReset().mockResolvedValue(undefined);
 });
 
 describe('NonWorkingDatesCard (#2672)', () => {
-  it('AC-WDT-001 renders nothing while the revenue plan is off, and for a role that cannot manage it', () => {
-    s.enabled = false;
-    expect(render(<NonWorkingDatesCard />).container.firstChild).toBeNull();
+  it('REQ-10 shows the whole calendar while the revenue plan is off', () => {
+    s.settings = { enabled: false, workingWeekdays: [1, 2, 3, 4, 5] };
+    render(<NonWorkingDatesCard />);
+    expect(screen.getByRole('heading', { name: 'Working-day calendar' })).toBeTruthy();
+    expect(screen.getByText(/Applies also when the revenue plan is off/)).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Mon' })).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getByTestId('nwd-empty')).toBeTruthy();
+    expect(screen.getByLabelText('Hours in one day of a record')).toHaveValue('8');
   });
   it('renders nothing for a non-Admin role', () => {
     s.canManage = false;
@@ -127,16 +145,16 @@ function dateSection() {
   return <MemoryRouter><SettingsSaveProvider administration><NonWorkingDatesCard /><SettingsSaveAction /></SettingsSaveProvider></MemoryRouter>;
 }
 
-it.each(['enabled', 'canManage'] as const)('retains a protected draft when %s becomes false', async key => {
+it('retains a protected draft when the right is taken away', async () => {
   const { rerender } = render(dateSection());
   await userEvent.type(screen.getByLabelText('Date'), '2026-12-25');
   await userEvent.click(screen.getByRole('button', { name: 'Add date' }));
-  s[key] = false;
+  s.canManage = false;
   rerender(dateSection());
   expect(screen.queryByTestId('nwd-2026-12-25')).toBeNull();
   expect(screen.getByRole('button', { name: 'Save changes' })).toBeDisabled();
   await userEvent.click(screen.getByRole('button', { name: 'Reset' }));
-  s[key] = true;
+  s.canManage = true;
   rerender(dateSection());
   expect(screen.getByTestId('nwd-empty')).toBeVisible();
   expect(s.add).not.toHaveBeenCalled();
@@ -280,4 +298,88 @@ it('reconciles a staged removal whose response was lost', async () => {
   await userEvent.click(screen.getByRole('button', { name: 'Save changes' }));
   await waitFor(() => expect(s.refetch).toHaveBeenCalled());
   await waitFor(() => expect(screen.queryByRole('button', { name: 'Save changes' })).not.toBeInTheDocument());
+});
+
+describe('the weekdays and the hours of the working-day calendar (REQ-10, REQ-15)', () => {
+  beforeEach(() => { vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-10-15T05:00:00Z') }); });
+  afterEach(() => { vi.useRealTimers(); });
+  const count = () => screen.getByTestId('working-days-of-month').textContent;
+  const saveBar = () => screen.getByRole('button', { name: 'Save changes' });
+
+  it('counts the working days of this month from the weekdays and the dates on screen', async () => {
+    render(dateSection());
+    expect(count()).toBe('22 working days in October 2026');
+    await userEvent.click(screen.getByRole('button', { name: 'Sat' }));
+    expect(count()).toBe('27 working days in October 2026');
+    await userEvent.type(screen.getByLabelText('Date'), '2026-10-14');
+    await userEvent.click(screen.getByRole('button', { name: 'Add date' }));
+    expect(count()).toBe('26 working days in October 2026');
+  });
+  it('a listed Sunday or a date of another month changes no count', () => {
+    s.list = ['2026-10-04', '2026-11-02'].map((date) => ({ date, label: null, createdAt: '2026-01-01T00:00:00Z' }));
+    render(dateSection());
+    expect(count()).toBe('22 working days in October 2026');
+  });
+  it('holds the weekdays until the page saves, and keeps them from the switch of the revenue plan', async () => {
+    s.settings = { enabled: false, workingWeekdays: [1, 2, 3, 4, 5] };
+    render(dateSection());
+    await userEvent.click(screen.getByRole('button', { name: 'Sat' }));
+    expect(screen.getByRole('button', { name: 'Sat' })).toHaveAttribute('aria-pressed', 'true');
+    expect(s.saveWeekdays).not.toHaveBeenCalled();
+    await userEvent.click(saveBar());
+    await waitFor(() => expect(s.saveWeekdays).toHaveBeenCalledWith([1, 2, 3, 4, 5, 6]));
+  });
+  it('a toggle that is set back leaves nothing to save', async () => {
+    render(dateSection());
+    await userEvent.click(screen.getByRole('button', { name: 'Sat' }));
+    expect(saveBar()).toBeEnabled();
+    await userEvent.click(screen.getByRole('button', { name: 'Sat' }));
+    expect(screen.queryByRole('button', { name: 'Save changes' })).toBeNull();
+  });
+  it('keeps the last working day on', async () => {
+    s.settings = { enabled: true, workingWeekdays: [1, 2] };
+    render(dateSection());
+    await userEvent.click(screen.getByRole('button', { name: 'Tue' }));
+    expect(screen.getByRole('button', { name: 'Mon' })).toBeDisabled();
+    expect(screen.getByText('At least one working day stays on.')).toBeTruthy();
+  });
+  it('shows a refused save of the weekdays as an alert in the words of the app', () => {
+    s.weekdaysError = Object.assign(new Error('WRP_SETTINGS: choose one to seven different weekdays'), { code: '23514' });
+    render(dateSection());
+    expect(screen.getByRole('alert').textContent).toBe('Choose one to seven different weekdays, 1 for Monday to 7 for Sunday.');
+  });
+  it('saves the hours of a day with the page, in the number format of the reader', async () => {
+    setActiveLocale({ locale: 'en', numberLocale: 'id-ID', timezone: 'UTC' });
+    render(dateSection());
+    const field = screen.getByLabelText('Hours in one day of a record');
+    await userEvent.clear(field); await userEvent.type(field, '7,5');
+    expect(s.saveHours).not.toHaveBeenCalled();
+    await userEvent.click(saveBar());
+    await waitFor(() => expect(s.saveHours).toHaveBeenCalledWith('7.5'));
+    expect(s.refreshReads).toHaveBeenCalled();
+  });
+  it.each(['0', '25', '7.123', 'eight', ''])('holds the save while the hours read "%s"', async (text) => {
+    render(dateSection());
+    const field = screen.getByLabelText('Hours in one day of a record');
+    await userEvent.clear(field); if (text) await userEvent.type(field, text);
+    expect(screen.getByText('Enter more than 0 and at most 24 hours, with at most 2 decimals.')).toBeTruthy();
+    expect(saveBar()).toBeDisabled();
+  });
+  it('keeps the typed hours and says why when the save is refused', async () => {
+    s.saveHours.mockRejectedValue(Object.assign(new Error('not authorized'), { code: '42501' }));
+    render(dateSection());
+    const field = screen.getByLabelText('Hours in one day of a record');
+    await userEvent.clear(field); await userEvent.type(field, '7');
+    await userEvent.click(saveBar());
+    await waitFor(() => expect(document.querySelector('#non-working-dates [role="alert"]')).not.toBeNull());
+    expect(field).toHaveValue('7');
+  });
+  it('shows no weekday and no count as a guess while a read failed', async () => {
+    s.settings = undefined; s.settingsError = true; s.hours = undefined; s.hoursError = true;
+    render(dateSection());
+    expect(screen.queryByRole('button', { name: 'Mon' })).toBeNull();
+    expect(screen.queryByLabelText('Hours in one day of a record')).toBeNull();
+    expect(screen.getByText('The working days could not be loaded.')).toBeTruthy();
+    expect(screen.getByText('The hours could not be loaded.')).toBeTruthy();
+  });
 });

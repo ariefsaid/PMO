@@ -40,11 +40,20 @@
     "use": "Use {{day}}"
   },
   "calendar": {
-    "hoursOfDay": "Hours of a working day",
-    "nonWorkingDates": "Non-working dates",
-    "title": "Working calendar",
-    "weekdays": "Working weekdays",
-    "workingDaysOfMonth": "{{count}} working days in {{month}}"
+    "daysInRecords": "Records in days",
+    "help": "Used for the monthly cost per day and the revenue plan. Applies also when the revenue plan is off.",
+    "hoursHelp": "Attendance recorded in days is divided over projects by hours with this number. Equipment availability counts with it too.",
+    "hoursLoadError": "The hours could not be loaded.",
+    "hoursOfDay": "Hours in one day of a record",
+    "hoursRange": "Enter more than 0 and at most 24 hours, with at most 2 decimals.",
+    "oneDay": "At least one working day stays on.",
+    "open": "Open the working-day calendar",
+    "planUses": "A month amount is spread evenly over the working days of the working-day calendar.",
+    "title": "Working-day calendar",
+    "weekdays": "Working days of the week",
+    "weekdaysLoadError": "The working days could not be loaded.",
+    "workingDaysOfMonth_one": "{{count}} working day in {{month}}",
+    "workingDaysOfMonth_other": "{{count}} working days in {{month}}"
   },
   "cols": {
     "cost": "Cost",
@@ -65,14 +74,30 @@
     "variable": "Variable cost"
   },
   "costGroups": {
-    "changed": "Changed from {{name}}",
     "erpOnly": {
+      "add": "Add a ledger account",
+      "empty": "No account is on the list.",
       "help": "Cost in these accounts shows as one total with its date and is not counted by day. Do not list an account whose cost PMO already counts by day, or it counts twice.",
-      "label": "Ledger accounts counted as \"Not in daily profit\""
+      "label": "Ledger accounts counted as \"Not in daily profit\"",
+      "remove": "Remove {{account}}"
     },
-    "help": "The mark decides the column of a cost. It changes no amount and no profit.",
+    "help": "The mark decides only the column of a cost. It changes no amount, no day and no profit.",
+    "loadError": "The cost groups could not be loaded.",
     "mark": "Fixed or variable",
+    "markOf": "Fixed or variable: {{group}}",
     "name": "Name",
+    "nameOf": "Name of {{group}}",
+    "source": {
+      "expenses": "Approved expense claims",
+      "fuel": "Stock issue or price per litre",
+      "machines_day_hour": "Rental terms and usage",
+      "machines_monthly": "Monthly cost of machines and rental terms",
+      "materials": "Stock issue, receipt, payment",
+      "people_day_hour": "Approved attendance and timesheets",
+      "people_monthly": "Person rates (labour cost)",
+      "subcontractors": "Validated quantity times rate"
+    },
+    "sourceHead": "Where the cost comes from",
     "title": "Cost groups of daily profit"
   },
   "day": {
@@ -133,17 +158,45 @@
     "DP_VENDOR_WORKER": "This person belongs to a vendor, so they have no home project."
   },
   "fuel": {
-    "daysUsed": "Used for {{count}} days",
+    "badPrice": "Enter a price above 0 with at most 4 decimals.",
+    "currency": "Currency",
+    "daysUsed_one": "Used for {{count}} day",
+    "daysUsed_other": "Used for {{count}} days",
+    "help": "One method for the whole organisation.",
     "items": {
+      "add": "Add a fuel item",
+      "empty": "No item is on the list.",
       "help": "Stock items that are fuel. Their issues count as fuel cost, never as materials, under both methods. Under \"price per litre\" they are left out, because litres times the price count instead.",
-      "label": "Fuel items in stock"
+      "label": "Fuel items in stock",
+      "noun": "stock item",
+      "placeholder": "Choose a stock item",
+      "remove": "Remove {{item}}",
+      "search": "Search by name or code",
+      "unknown": "Item no longer in stock setup"
     },
+    "loadError": "The fuel settings could not be loaded.",
     "method": "How fuel cost is counted",
-    "methodPrice": "By price per litre",
-    "methodStock": "By stock issue",
+    "methodHelp": "The litres of a machine stay visible as information. Only one method fills the fuel cost.",
+    "methodPrice": "The price per litre you enter",
+    "methodStock": "Stock price, from fuel bought into stock",
     "newPrice": "New price",
+    "notStarted": "Not started yet",
+    "now": "Now",
+    "price": "Price per litre",
+    "priceSaved": "Price saved",
     "prices": "Price per litre",
-    "title": "Fuel cost"
+    "pricesEmpty": "No price yet. Fuel has no cost until you add one.",
+    "remove": "Remove",
+    "removeBody": "The price before it applies to those days again. A day without a price shows as a day with missing cost.",
+    "removePrice": "Remove the price from {{date}}",
+    "removeTitle": "Remove this price?",
+    "removed": "Price removed",
+    "sameDay": "A price already applies from {{date}}. Choose another date, or remove that price first.",
+    "savePrice": "Save price",
+    "saved": "Fuel settings saved",
+    "startsOn": "Applies from",
+    "title": "Fuel price",
+    "until": "until {{date}}"
   },
   "groups": {
     "expenses": "Site expenses",

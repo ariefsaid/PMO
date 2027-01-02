@@ -40,11 +40,20 @@
     "use": "Pakai {{day}}"
   },
   "calendar": {
-    "hoursOfDay": "Jam dalam satu hari kerja",
-    "nonWorkingDates": "Tanggal libur kerja",
-    "title": "Kalender kerja",
+    "daysInRecords": "Catatan dalam hari",
+    "help": "Dipakai untuk biaya bulanan per hari dan untuk rencana pendapatan. Berlaku juga bila rencana pendapatan mati.",
+    "hoursHelp": "Catatan absensi dalam hari dibagi ke proyek menurut jam dengan angka ini. Ketersediaan alat juga dihitung dengan angka ini.",
+    "hoursLoadError": "Jumlah jam tidak dapat dimuat.",
+    "hoursOfDay": "Jam dalam satu hari catatan",
+    "hoursRange": "Isi lebih dari 0 dan paling banyak 24 jam, dengan paling banyak 2 desimal.",
+    "oneDay": "Minimal satu hari kerja tetap aktif.",
+    "open": "Buka kalender hari kerja",
+    "planUses": "Jumlah satu bulan dibagi rata pada hari kerja di kalender hari kerja.",
+    "title": "Kalender hari kerja",
     "weekdays": "Hari kerja dalam seminggu",
-    "workingDaysOfMonth": "{{count}} hari kerja pada {{month}}"
+    "weekdaysLoadError": "Hari kerja tidak dapat dimuat.",
+    "workingDaysOfMonth_one": "{{count}} hari kerja di {{month}}",
+    "workingDaysOfMonth_other": "{{count}} hari kerja di {{month}}"
   },
   "cols": {
     "cost": "Biaya",
@@ -65,14 +74,30 @@
     "variable": "Biaya variabel"
   },
   "costGroups": {
-    "changed": "Diubah dari {{name}}",
     "erpOnly": {
+      "add": "Tambah akun buku besar",
+      "empty": "Belum ada akun di daftar.",
       "help": "Biaya di akun ini tampil sebagai satu total dengan tanggalnya dan tidak dihitung per hari. Jangan masukkan akun yang biayanya sudah dihitung per hari oleh PMO, agar tidak terhitung dua kali.",
-      "label": "Akun buku besar yang masuk \"Tidak termasuk laba harian\""
+      "label": "Akun buku besar yang masuk \"Tidak termasuk laba harian\"",
+      "remove": "Hapus {{account}}"
     },
-    "help": "Tanda menentukan kolom sebuah biaya. Jumlah dan laba tidak berubah.",
+    "help": "Jenis hanya menentukan kolom tempat biaya tampil. Jenis tidak mengubah jumlah, hari atau laba.",
+    "loadError": "Kelompok biaya tidak dapat dimuat.",
     "mark": "Tetap atau variabel",
+    "markOf": "Tetap atau variabel: {{group}}",
     "name": "Nama",
+    "nameOf": "Nama {{group}}",
+    "source": {
+      "expenses": "Klaim biaya yang disetujui",
+      "fuel": "Pengeluaran stok atau harga per liter",
+      "machines_day_hour": "Ketentuan sewa dan pemakaian",
+      "machines_monthly": "Biaya bulanan alat dan ketentuan sewa",
+      "materials": "Pengeluaran stok, penerimaan, pembayaran",
+      "people_day_hour": "Absensi dan lembar waktu yang disetujui",
+      "people_monthly": "Tarif orang (biaya tenaga kerja)",
+      "subcontractors": "Volume tervalidasi dikali tarif"
+    },
+    "sourceHead": "Sumber biaya",
     "title": "Kelompok biaya laba harian"
   },
   "day": {
@@ -133,17 +158,45 @@
     "DP_VENDOR_WORKER": "Orang ini milik vendor, jadi tidak punya proyek penempatan."
   },
   "fuel": {
-    "daysUsed": "Dipakai untuk {{count}} hari",
+    "badPrice": "Isi harga di atas 0 dengan paling banyak 4 desimal.",
+    "currency": "Mata uang",
+    "daysUsed_one": "Dipakai untuk {{count}} hari",
+    "daysUsed_other": "Dipakai untuk {{count}} hari",
+    "help": "Satu cara untuk seluruh organisasi.",
     "items": {
+      "add": "Tambah barang BBM",
+      "empty": "Belum ada barang di daftar.",
       "help": "Barang stok yang berupa BBM. Pengeluarannya dihitung sebagai biaya BBM, tidak pernah sebagai material, pada kedua metode. Pada \"harga per liter\" barang ini tidak dihitung, karena liter dikali harga yang dihitung.",
-      "label": "Barang BBM di stok"
+      "label": "Barang BBM di stok",
+      "noun": "barang stok",
+      "placeholder": "Pilih barang stok",
+      "remove": "Hapus {{item}}",
+      "search": "Cari nama atau kode",
+      "unknown": "Barang tidak ada lagi di pengaturan stok"
     },
+    "loadError": "Pengaturan BBM tidak dapat dimuat.",
     "method": "Cara menghitung biaya BBM",
-    "methodPrice": "Berdasarkan harga per liter",
-    "methodStock": "Berdasarkan pengeluaran stok",
+    "methodHelp": "Liter pada alat tetap tampil sebagai informasi. Hanya satu cara yang mengisi biaya BBM.",
+    "methodPrice": "Harga per liter yang dimasukkan",
+    "methodStock": "Harga stok, dari pembelian BBM ke stok",
     "newPrice": "Harga baru",
+    "notStarted": "Belum berlaku",
+    "now": "Sekarang",
+    "price": "Harga per liter",
+    "priceSaved": "Harga disimpan",
     "prices": "Harga per liter",
-    "title": "Biaya BBM"
+    "pricesEmpty": "Belum ada harga. BBM belum punya biaya sampai Anda menambahkannya.",
+    "remove": "Hapus",
+    "removeBody": "Harga sebelumnya kembali berlaku untuk hari-hari itu. Hari tanpa harga tampil sebagai hari dengan biaya belum lengkap.",
+    "removePrice": "Hapus harga yang berlaku sejak {{date}}",
+    "removeTitle": "Hapus harga ini?",
+    "removed": "Harga dihapus",
+    "sameDay": "Sudah ada harga yang berlaku sejak {{date}}. Pilih tanggal lain, atau hapus harga itu dahulu.",
+    "savePrice": "Simpan harga",
+    "saved": "Pengaturan BBM disimpan",
+    "startsOn": "Berlaku sejak",
+    "title": "Harga BBM",
+    "until": "sampai {{date}}"
   },
   "groups": {
     "expenses": "Biaya lapangan",
