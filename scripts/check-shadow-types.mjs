@@ -57,6 +57,8 @@ const ALLOW = [
     reason: 'Account facts read live from ERPNext for expense-map validation; the overlap with erp_account_mirror (#897) is coincidental.' },
   { file: 'src/lib/revenue/receiptAllocation.ts', name: 'ReceiptAllocation',
     reason: 'One invoice inside the allocation_details JSON of a customer receipt; the overlap with payment_requests is coincidental.' },
+  { file: 'src/lib/adapterSeam/paymentRequestBill.ts', name: 'PaymentRequestBillFacts',
+    reason: 'The answer of payment_request_erp_bill_facts, which answers for an approved request only; the constraint payment_requests_sent_complete gives such a request a tax treatment and a currency.' },
 
   // ── Deliberate narrowings at a WRITE boundary. The DAL requires a value the column permits to be
   //    NULL, which is a product rule, not drift. They still shadow, so they are listed rather than

@@ -2,8 +2,10 @@
 --
 -- REAL HERE. Internal: no role may call them, they run inside the functions of this epic.
 --   payment_request_off_reason             why an organisation may not write requests now, or null
+--   payment_request_erp_reason             the part of it that does not read the switch: a connected system owns purchases
 --   payment_request_require_on             raises that reason; every write function starts with it
 --   payment_request_person_may_hold        who may hold the documents check, the tax check and the Finance approval
+--   payment_request_refuse_billing_officer refuses a caller whose job role runs billing steps only
 --   payment_request_duplicate_blocks       the table of rules for one supplier invoice that is entered twice
 --   payment_request_purchase_state_refusal the rule on the state of the purchase, the same for every caller
 --
@@ -24,6 +26,19 @@
 -- Test: supabase/tests/3230_payment_request_contract.test.sql. Rollback: rollback/3231_payment_request_stubs_down.sql.
 
 -- ── payment_request_off_reason ─────────────────────────────────────────────────────────────────────
+-- A connected system owns purchases and its kind is not released. The switch is not read here, so a step that finishes earlier work can ask only this.
+create function public.payment_request_erp_reason(p_org uuid) returns text
+  language sql stable security definer set search_path = public, pg_temp as $$
+  select case
+    when public.domain_externally_owned(p_org, 'procurement')
+     and exists (select 1 from public.external_domain_ownership x
+                   left join public.payment_request_erp_release r on r.kind = x.external_tier
+                  where x.org_id = p_org and x.domain = 'procurement' and not coalesce(r.ready, false)) then                          -- mut:pr_erp
+      'PR_ERP_OWNED: a connected system owns purchases in this organisation'
+  end
+$$;
+revoke all on function public.payment_request_erp_reason(uuid) from public, anon, authenticated, service_role;
+
 -- Returns PR_OFF when the switch is off or the organisation is unknown, PR_ERP_OWNED when an ERP owns purchases and its kind is not released, else
 -- null. A kind without a release row is not released. With more than one owner each of them must be released.
 create function public.payment_request_off_reason(p_org uuid) returns text
@@ -31,11 +46,7 @@ create function public.payment_request_off_reason(p_org uuid) returns text
   select case
     when not coalesce((select o.payment_requests_enabled from public.organizations o where o.id = p_org), false) then                  -- mut:pr_off
       'PR_OFF: payment requests are not on in this organisation'
-    when public.domain_externally_owned(p_org, 'procurement')
-     and exists (select 1 from public.external_domain_ownership x
-                   left join public.payment_request_erp_release r on r.kind = x.external_tier
-                  where x.org_id = p_org and x.domain = 'procurement' and not coalesce(r.ready, false)) then                          -- mut:pr_erp
-      'PR_ERP_OWNED: a connected system owns purchases in this organisation'
+    else public.payment_request_erp_reason(p_org)
   end
 $$;
 revoke all on function public.payment_request_off_reason(uuid) from public, anon, authenticated, service_role;
@@ -52,7 +63,7 @@ revoke all on function public.payment_request_require_on() from public, anon, au
 
 -- ── payment_request_person_may_hold ────────────────────────────────────────────────────────────────
 -- True for an active member with a full account whose access level is Admin, Executive, Project Manager or Finance. A job role alone gives
--- nothing. A signed-in caller gets false for a person of another organisation.
+-- nothing. A Billing Officer runs billing steps only (2895), so that job role holds no step. A signed-in caller gets false for a person of another organisation.
 create function public.payment_request_person_may_hold(p_user uuid) returns boolean
   language sql stable security definer set search_path = public, pg_temp as $$
   select coalesce(public.is_active_member(p_user), false) and exists (                                                               -- mut:pr_hold_active
@@ -60,9 +71,22 @@ create function public.payment_request_person_may_hold(p_user uuid) returns bool
      where p.id = p_user
        and p.org_id = coalesce((select public.auth_org_id()), p.org_id)                                                              -- mut:pr_hold_org
        and p.role in ('Admin', 'Executive', 'Project Manager', 'Finance')                                                            -- mut:pr_hold_role
-       and not coalesce(public.is_light_role_key(p.built_in_role), false))                                                           -- mut:pr_hold_light
+       and not coalesce(public.is_light_role_key(p.built_in_role), false)                                                            -- mut:pr_hold_light
+       and not public.billing_officer_key_held(p.id))                                                                                -- mut:pr_hold_billing
 $$;
 revoke all on function public.payment_request_person_may_hold(uuid) from public, anon, authenticated, service_role;
+
+-- ── payment_request_refuse_billing_officer ─────────────────────────────────────────────────────────
+-- The job role runs billing steps only. Its access level is Finance, so each step of Finance outside billing calls this after its role check. p_step
+-- ends the sentence 'Finance ...'. The text and the detail are those of refuse_billing_officer() (2895), which the app already words.
+create function public.payment_request_refuse_billing_officer(p_step text) returns void
+  language plpgsql stable security definer set search_path = public, pg_temp as $$
+begin
+  if public.billing_officer_key_held((select auth.uid())) then                                                                        -- mut:pr_billing_refused
+    raise exception 'the Billing Officer runs billing steps; Finance %', p_step using errcode = '42501', detail = 'billing-officer-steps-only';
+  end if;
+end $$;
+revoke all on function public.payment_request_refuse_billing_officer(text) from public, anon, authenticated, service_role;
 
 -- ── payment_request_duplicate_blocks ───────────────────────────────────────────────────────────────
 -- The one place for the rule on a supplier invoice that is entered twice. p_match_kind is request or bill (a bill that is not voided and not

@@ -90,6 +90,7 @@ create function pg_temp.file_path(p_bucket text, o uuid, u uuid) returns text la
     when 'expiry-documents' then format('%s/equipment/%s/x/x.jpg', o, pg_temp.id_of('equipment_assets', o))
     when 'incident-files' then format('%s/%s/x/x.jpg', o, pg_temp.id_of('incident_reports', o))
     when 'inspection-reports' then format('%s/%s/x/x.jpg', o, pg_temp.id_of('third_party_inspections', o))
+    when 'payment-request-files' then format('%s/%s/x/x.jpg', o, pg_temp.id_of('payment_requests', o))
     when 'procurement-files' then format('%s/%s/purchase_request/x/x.jpg', o, pg_temp.id_of('procurements', o))
     when 'project-documents' then (select format('%s/%s/%s/x.jpg', o, project_id, id) from public.project_documents where id::text = pg_temp.id_of('project_documents', o))
     when 'quantity-change-files' then format('%s/%s/x/x.jpg', o, pg_temp.id_of('quantity_change_requests', o))

@@ -102,7 +102,15 @@ export const RAIL_PARENT_FOR_PATH: Record<string, string> = {
   '/projects/work-in-hand': '/projects',
   // #2584: progress certificates are reached from Procurement and belong to it.
   '/subcontract-certificates': '/procurement',
+  // Payment requests are reached from Procurement, payment lists from Finance.
+  '/payment-requests': '/procurement',
+  '/payment-requests/new': '/procurement',
+  '/finance/payment-lists': '/finance',
 };
+
+/** The lists without a rail entry of their own whose records open under `<list>/<id>`. A record reads as `<parent> > <list>`. */
+const recordListForPath = (pathname: string): string | undefined =>
+  /^(\/subcontract-certificates|\/payment-requests|\/finance\/payment-lists)\/[^/]+$/.exec(pathname)?.[1];
 
 /** Finance record routes remain addressable while their list parent is the Receivables area. */
 export function railParentForPath(pathname: string): string | undefined {
@@ -111,7 +119,8 @@ export function railParentForPath(pathname: string): string | undefined {
   if (/^\/(sales-invoices|incoming-payments)\/[^/]+$/.test(pathname)) return '/finance/receivables';
   // A work order's page (and its area tabs), and a safety day (which belongs to its work order), light Work orders only (#2518, #2596, #3282).
   if (/^\/work-orders\/[^/]+(\/[^/]+)?$/.test(pathname) || /^\/safety-days\/[^/]+$/.test(pathname)) return '/work-orders';
-  if (/^\/subcontract-certificates\/[^/]+$/.test(pathname)) return '/procurement';
+  const recordList = recordListForPath(pathname);
+  if (recordList) return RAIL_PARENT_FOR_PATH[recordList];
   if (/^\/stock\/transfers\/[^/]+(\/print)?$/.test(pathname)) return '/stock';
   // #3275: a person's clearance checklist stays inside the Clearance list.
   if (/^\/clearance\/[^/]+$/.test(pathname)) return '/clearance';
@@ -150,6 +159,8 @@ export const CHILD_PAGE_CRUMB: Record<string, { label: string; i18nKey: string }
   '/site-reports/crews': { label: 'Crews on time', i18nKey: 'siteReport:crews.title' }, // i18n-exempt: translated at render
   '/projects/work-in-hand': { label: 'Work in hand', i18nKey: 'workInHand:title' }, // i18n-exempt: translated at render
   '/subcontract-certificates': { label: 'Progress certificates', i18nKey: 'subcontractCertificates:title' }, // i18n-exempt: translated at render
+  '/payment-requests': { label: 'Payment requests', i18nKey: 'paymentRequests:term.requests' }, // i18n-exempt: translated at render
+  '/finance/payment-lists': { label: 'Payment lists', i18nKey: 'paymentRequests:term.lists' }, // i18n-exempt: translated at render
 };
 
 /** Administration breadcrumb labels share the section registry. */
@@ -304,9 +315,9 @@ export function breadcrumbForPath(
     ];
   }
 
-  // A certificate reads as Procurement > Progress certificates; the record header names the certificate itself.
-  if (/^\/subcontract-certificates\/[^/]+$/.test(pathname)) {
-    const list = '/subcontract-certificates';
+  // A certificate reads as Procurement > Progress certificates, and a payment request or list in the same way; the record header names the record itself.
+  const list = recordListForPath(pathname);
+  if (list) {
     const parent = MODULES.find((m) => m.path === RAIL_PARENT_FOR_PATH[list]);
     if (parent) return [
       { label: parent.label, ...(parent.labelKey ? { i18nKey: parent.labelKey } : {}), href: parent.path, onClick: () => navigate?.(parent.path) },

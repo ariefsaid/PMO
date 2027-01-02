@@ -55,6 +55,7 @@ export const EDGE_FUNCTION_NAMES = [
   'odoo-sweep',
   'ops-metrics',
   'operator-org',
+  'payment-request-import-links',
   'purchase-capture',
   'telegram-notify',
 ] as const;

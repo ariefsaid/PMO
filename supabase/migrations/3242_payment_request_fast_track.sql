@@ -1,7 +1,8 @@
 -- Payment requests, second story: the move between the normal route and the fast track, and the withheld tax of a fast track bill.
 -- The fast track check itself is a step that payment_request_decide (3241) decides.
 -- A move keeps every earlier decision. The steps that wait on the route that is left become not_used.
--- A fast track bill holds no withheld tax until somebody who may pay it chooses one, or none. tax_confirmed_at says when.
+-- A fast track bill holds no withheld tax until somebody who may pay it chooses one, or none. tax_confirmed_at says when. The choice does not need
+-- the switch: a bill of the time before the switch went off is still paid. A connected system that owns purchases still refuses it.
 -- Test: supabase/tests/3242_payment_request_fast_track.test.sql. Rollback: rollback/3242_payment_request_fast_track_down.sql.
 -- drops: payment_request_move_route(uuid,text,text) | "raise exception 'PR_NOT_BUILT: this function is not built yet' using errcode = '0A000';" | the stub body
 -- drops: payment_request_set_first_payment_tax(uuid,text,numeric) | "raise exception 'PR_NOT_BUILT: this function is not built yet' using errcode = '0A000';" | the stub body
@@ -31,14 +32,8 @@ begin
       raise exception 'PR_FAST_ERP: the fast track is not available while a connected system owns purchases' using errcode = '23514'; end if;
   end if;
   update public.payment_requests set handling = p_handling, handling_reason = case when p_handling <> 'normal' then v_reason end, updated_at = now() where id = r.id;
-  update public.payment_request_steps set status = 'not_used' where request_id = r.id and status = 'waiting';
   perform public.payment_request_log(r.id, 'route_changed', v_reason, jsonb_build_object('from', r.handling, 'to', p_handling));
-  if p_handling = 'fast_track' then
-    perform public.payment_request_open_step(r.id, 'fast_track');
-    v_opened := array['fast_track'];
-  else
-    v_opened := public.payment_request_open_next(r.id, true);
-  end if;
+  v_opened := public.payment_request_open_next(r.id, true);
   perform public.payment_request_notify(r.id, array[r.requester_id], 'The route of your payment request changed', v_reason);
   perform public.payment_request_refresh_readers(r.id);
   return jsonb_build_object('request_id', r.id, 'handling', p_handling, 'opened_steps', to_jsonb(v_opened));
@@ -52,8 +47,10 @@ begin
   perform public.assert_not_light();
   perform public.assert_is_active_member();
   perform public.assert_feature_on((select public.auth_org_id()), 'procurement');
-  perform public.payment_request_require_on();
+  v_reason := public.payment_request_erp_reason((select public.auth_org_id()));                                                            -- mut:pr_first_tax_erp
+  if v_reason is not null then raise exception '%', v_reason using errcode = 'P0001'; end if;
   if not coalesce((select public.auth_role()) in ('Finance', 'Admin'), false) then raise exception 'not authorized' using errcode = '42501'; end if;  -- mut:pr_first_tax_role
+  perform public.payment_request_refuse_billing_officer('chooses the withheld tax of a payment');                                           -- mut:pr_first_tax_billing
   select * into i from public.procurement_invoices x where x.id = p_invoice_id and x.org_id = (select public.auth_org_id());               -- mut:pr_first_tax_org
   if i.id is null then raise exception 'bill not found' using errcode = 'P0002'; end if;
   perform 1 from public.procurements p where p.id = i.procurement_id for update;

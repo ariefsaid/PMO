@@ -79,23 +79,31 @@ create policy price_hidden_deny on public.payment_requests as restrictive for se
   using ((select public.actor_may_see_prices_now()) or requester_id = (select auth.uid())
          or id in (select x.request_id from public.payment_request_readers x where x.user_id = (select auth.uid()) and x.reason in ('holder', 'decider')));   -- mut:price_policy
 
--- The records of a request follow the request: its own policy answers inside the exists.
+-- The records of a request follow the request. These functions run as the caller and give the keys that the policies of the parent let the caller read,
+-- once for each read (3097).
+create function public.rule_sees_payment_requests() returns setof uuid language plpgsql stable security invoker set search_path = public, pg_temp as $$
+begin return query select z.id from public.payment_requests z; end $$;
+create function public.rule_sees_payment_request_documents() returns setof uuid language plpgsql stable security invoker set search_path = public, pg_temp as $$
+begin return query select z.id from public.payment_request_documents z; end $$;
+revoke all on function public.rule_sees_payment_requests(), public.rule_sees_payment_request_documents() from public, anon;
+grant execute on function public.rule_sees_payment_requests(), public.rule_sees_payment_request_documents() to authenticated;
+
 do $policies$
 declare t text;
 begin
   foreach t in array array['payment_request_documents', 'payment_request_files', 'payment_request_steps', 'payment_request_events'] loop
     execute format('create policy %I on public.%I for select to authenticated
       using (org_id = (select public.auth_org_id()) and (select public.is_active_member())
-             and exists (select 1 from public.payment_requests r where r.id = %I.request_id))', t || '_select', t, t);
+             and request_id in (select public.rule_sees_payment_requests()))', t || '_select', t);
   end loop;
 end $policies$;
 create policy payment_request_document_files_select on public.payment_request_document_files for select to authenticated
   using (org_id = (select public.auth_org_id()) and (select public.is_active_member())
-         and exists (select 1 from public.payment_request_documents d where d.id = payment_request_document_files.document_id));
+         and document_id in (select public.rule_sees_payment_request_documents()));
 
 -- A step carries the withheld tax, so it names the price rule itself.
 create policy price_hidden_deny on public.payment_request_steps as restrictive for select to authenticated
-  using (exists (select 1 from public.payment_requests r where r.id = payment_request_steps.request_id));
+  using (request_id in (select public.rule_sees_payment_requests()));
 
 -- The overhead rule of the Operational Manager on each record of a request (2911). The records ask the request, which applies the rule itself.
 -- A reader row names only a request id, and a person reads only the own rows. Its rule cannot ask the request, because the request asks it.
@@ -105,12 +113,12 @@ begin
   foreach t in array array['payment_request_documents', 'payment_request_files', 'payment_request_steps', 'payment_request_events'] loop
     execute format('create policy opm_no_overhead on public.%I as restrictive for select to authenticated
       using ((select public.actor_built_in_role()) is distinct from ''operational_manager''
-             or exists (select 1 from public.payment_requests r where r.id = %I.request_id))', t, t);
+             or request_id in (select public.rule_sees_payment_requests()))', t);
   end loop;
 end $overhead$;
 create policy opm_no_overhead on public.payment_request_document_files as restrictive for select to authenticated
   using ((select public.actor_built_in_role()) is distinct from 'operational_manager'
-         or exists (select 1 from public.payment_request_documents d where d.id = payment_request_document_files.document_id));
+         or document_id in (select public.rule_sees_payment_request_documents()));
 create policy opm_no_overhead on public.payment_request_readers as restrictive for select to authenticated
   using ((select public.actor_built_in_role()) is distinct from 'operational_manager' or user_id = (select auth.uid()));
 

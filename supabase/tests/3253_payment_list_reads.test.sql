@@ -14,6 +14,8 @@
 --   mut:read_cand_page ........... 'the pages hold every bill once'
 --   mut:read_postponed ........... 'the picker names the list that postponed a bill'
 --   mut:read_index_role / org .... 'a page holds the lists that the person reads'
+--   mut:read_index_opm ........... 'an Operational Manager sees no list, also not one that they decided in an earlier role'
+--   mut:pl_read_opm (3251) ....... 'an Operational Manager opens no list'
 --   mut:read_detail_reader ....... 'only a reader opens a list'
 --   mut:read_detail_refusal ...... 'the line says why this person may not pay it'
 --   mut:read_detail_order ........ 'the lines stand in the order of the list'
@@ -71,20 +73,6 @@ insert into expense_claims (id, org_id, claimant_id, title, claim_number, curren
   (pg_temp.i('0801'), pg_temp.i('000a'), pg_temp.i('00a5'), 'Taxi',       'EXP-1', 'IDR', 40, 'Approved',  pg_temp.i('0a01'), pg_temp.i('00a3'), '2026-01-02'),
   (pg_temp.i('0802'), pg_temp.i('000a'), pg_temp.i('00a5'), 'Lunch',      'EXP-2', 'IDR', 15, 'Submitted', null,              null,              '2026-01-02');
 set local session_replication_role = origin;
-
--- Two parts of other files answer here as their contract says, while this database still holds their stubs.
-do $s$ begin
-  if (select prosrc from pg_proc where oid = 'public.payment_request_payer_refusal(uuid,uuid,uuid)'::regprocedure) like '%PR_NOT_BUILT%' then
-    create or replace function public.payment_request_payer_refusal(p_procurement_id uuid, p_invoice_id uuid, p_actor uuid) returns text
-      language sql stable security definer set search_path = public, pg_temp as $f$
-      select case when q.requester_id = p_actor then 'PR_PAYER_REQUESTER: you requested this payment' when q.finance_approver_id = p_actor then 'PR_PAYER_APPROVER: you approved this payment' end
-        from public.procurement_invoices i join public.payment_requests q on q.id = i.payment_request_id where i.id = p_invoice_id $f$;
-  end if;
-  if (select prosrc from pg_proc where oid = 'public.payment_request_channels_shown(uuid)'::regprocedure) like '%PR_NOT_BUILT%' then
-    create or replace function public.payment_request_channels_shown(p_org uuid) returns boolean
-      language sql stable security definer set search_path = public, pg_temp as $f$ select coalesce((select o.enabled from public.org_payment_channel_settings o where o.org_id = p_org), false) $f$;
-  end if;
-end $s$;
 
 -- A statement of a person, as the client role. The answer of a function is kept as text.
 create function pg_temp.run(u text, q text) returns text language plpgsql as $$
@@ -215,7 +203,12 @@ select is(pg_temp.titles(pg_temp.idx(u)), 'Next,January', 'Finance, Executive an
 select is(coalesce(pg_temp.titles(pg_temp.idx(u)), pg_temp.idx(u) ->> 0, 'none'), w, 'a page holds the lists that the person reads: ' || u) from (values ('00a3', 'none'), ('00a5', 'none'), ('00a8', '42501'), ('00a9', '42501'), ('00b1', 'none')) x(u, w);
 update profiles set role = 'Engineer' where id = pg_temp.i('00a2');
 select is(pg_temp.titles(pg_temp.idx('00a2')), 'January', 'a former Executive sees the list that they decided');
-update profiles set role = 'Executive' where id = pg_temp.i('00a2');
+select set_config('request.jwt.claims', '', true);
+update profiles set role = 'Project Manager', built_in_role = 'operational_manager' where id = pg_temp.i('00a2');
+select is(coalesce(pg_temp.titles(pg_temp.idx('00a2')), 'none'), 'none', 'an Operational Manager sees no list, also not one that they decided in an earlier role');
+select is(pg_temp.run('00a2', format('select payment_list_detail(%L)', pg_temp.m('L'))), 'P0002', 'an Operational Manager opens no list');
+select set_config('request.jwt.claims', '', true);
+update profiles set role = 'Executive', built_in_role = null where id = pg_temp.i('00a2');
 select is(pg_temp.titles(pg_temp.idx('00a4', null, 1)) || ' then ' || pg_temp.titles(pg_temp.idx('00a4', pg_temp.idx('00a4', null, 1) -> 'next_cursor', 1)), 'Next then January', 'the pages hold every list once');
 select is(pg_temp.idx('00a4') -> 'next_cursor', 'null', 'the last page has no cursor');
 select is((select r - 'id' - 'created_at' - 'sent_at' - 'decided_at' - 'planned_date' from jsonb_array_elements(pg_temp.idx('00a4') -> 'rows') r where r ->> 'title' = 'January'),
