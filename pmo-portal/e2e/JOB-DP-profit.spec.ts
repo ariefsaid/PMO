@@ -219,7 +219,7 @@ test('JOB-DP-3 an Executive compares the projects side by side and exports every
     const reads: string[] = [];
     page.on('request', (request) => { const name = /\/rpc\/(daily_profit_\w+)/.exec(request.url())?.[1]; if (name) reads.push(name); });
     const downloading = page.waitForEvent('download');
-    await page.getByRole('button', { name: /^Export \d/ }).click();
+    await page.getByRole('button', { name: 'Export', exact: true }).click();
     const lines = await linesOf((await (await downloading).path())!);
     expect(reads).toEqual(['daily_profit_projects']);
 

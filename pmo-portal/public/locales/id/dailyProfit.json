@@ -150,6 +150,10 @@
   "error": {
     "DP_BAD_AMOUNT": "Isi jumlah di atas 0 dengan paling banyak 2 desimal. Harga per liter boleh 4 desimal.",
     "DP_BAD_DATE": "Isi tanggal antara tahun 2000 dan 2100.",
+    "DP_FUEL_PRICE_EXISTS": "Sudah ada harga BBM yang berlaku sejak tanggal itu. Arsipkan harga sebelumnya dulu, lalu tambahkan yang baru.",
+    "DP_FUEL_PRICE_EXISTS_figures": "Sudah ada harga BBM yang berlaku sejak {{date}}. Arsipkan harga sebelumnya dulu, lalu tambahkan yang baru.",
+    "DP_HOME_NOT_AFTER": "Tanggal mulai harus setelah proyek penempatan terakhir.",
+    "DP_HOME_NOT_AFTER_figures": "Tanggal mulai harus {{date}} atau setelahnya.",
     "DP_NOT_FOUND": "Data ini tidak ditemukan. Mungkin sudah dihapus; muat ulang halaman.",
     "DP_NOT_FUTURE": "Perpindahan ini sudah berlaku, jadi tidak dapat dibatalkan. Pindahkan ke proyek lain.",
     "DP_NOT_OWNED": "Mesin ini disewa. Biayanya berasal dari ketentuan sewa, jadi tidak punya biaya bulanan.",
