@@ -66,6 +66,7 @@ const EXPECTED_ORGANIZATION_LINKS = [
   'Terminology',
   'Document categories', // #2579: an Admin-only destination, shown to this Admin
   'Spend approvals',
+  'Payment requests', // an Admin always sees this group, also while the switch is off
   'Purchasing rules',
   'Costs and account mapping',
   'Numbering and project lists',
