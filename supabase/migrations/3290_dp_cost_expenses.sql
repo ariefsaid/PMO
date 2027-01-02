@@ -66,8 +66,7 @@ declare
   v_lines uuid[]; v_buys uuid[];
 begin
   select array_agg(l.id), array_agg(distinct l.procurement_id) into v_lines, v_buys from public.expense_claims c join public.expense_claim_lines l on l.claim_id = c.id and l.org_id = p_org
-     join public.procurements b on b.id = l.procurement_id and b.org_id = p_org and b.project_id = c.project_id   -- mut:dp_line_project: a purchase of another project carries no cost here
-   where c.org_id = p_org and c.project_id = any (p_projects) and c.kind = 'claim' and c.status in ('Approved', 'Paid', 'Submitted') and l.expense_date between p_from and p_to;
+   where c.org_id = p_org and c.project_id = any (p_projects) and c.kind = 'claim' and c.status in ('Approved', 'Paid', 'Submitted') and l.procurement_id is not null and l.expense_date between p_from and p_to;
   if v_lines is null then return; end if;
   return query
   select l.id from public.expense_claim_lines l
