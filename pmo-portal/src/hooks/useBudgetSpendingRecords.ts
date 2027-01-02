@@ -29,15 +29,21 @@ export function useBudgetSpendingRecords(projectId: string, category: string, pm
   const needsCosts = pmoBasis || wantsTime || Boolean(counted);
   // Under the project-finances root, so a payment refreshes these amounts together with Spent.
   const costs = useOrgQuery(['project-finances', projectId, 'cost-lines'], () => workOrderFinanceRepository.projectCostLines(projectId), { enabled: needsCosts });
+  // The part of each paid claim that a counted purchase carries: Spent leaves it out, so the list does too. Started with the other reads.
+  // The read follows the project finances read, so only the people the page already shows money to ask for it.
+  const wantsCarried = pmoBasis && canSeeClaims && may('view', 'salesInvoice');
+  const carried = useOrgQuery(['project-finances', projectId, 'carried-claims'], () => workOrderFinanceRepository.carriedClaimAmounts(projectId), { enabled: wantsCarried });
   const workOrders = useProjectWorkOrderNames(projectId, wantsTime || Boolean(counted));
 
   const reads = [
     ...(canSeeClaims ? [claims] : []), ...(canSeePurchases ? [purchases] : []),
-    ...(needsCosts ? [costs] : []), ...(wantsTime || counted ? [workOrders] : []),
+    ...(needsCosts ? [costs] : []), ...(wantsCarried ? [carried] : []), ...(wantsTime || counted ? [workOrders] : []),
   ];
   const records = useMemo(() => spendingRecords({
-    category, pmoBasis, claims: claims.data ?? [], purchases: purchases.data ?? [], costLines: costs.data ?? [],
-  }), [category, pmoBasis, claims.data, purchases.data, costs.data]);
+    category, pmoBasis,
+    // A claim is listed only once its carried part is known: a missing part would show the whole claim.
+    claims: wantsCarried && !carried.data ? [] : claims.data ?? [], purchases: purchases.data ?? [], costLines: costs.data ?? [], carriedClaims: carried.data ?? [],
+  }), [category, pmoBasis, claims.data, purchases.data, costs.data, carried.data, wantsCarried]);
   const time = useMemo(() => (wantsTime ? timeCostRecords(costs.data ?? [], workOrders.data ?? []) : []), [wantsTime, costs.data, workOrders.data]);
   const labour = useMemo(() => (counted ? {
     from: counted.from, unknown: counted.unknown, unpricedHours: Number(counted.unpriced_hours),

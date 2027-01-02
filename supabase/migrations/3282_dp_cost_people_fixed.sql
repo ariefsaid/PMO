@@ -3,7 +3,8 @@
 --   dp_people_homes: the home project of each person as date ranges, before the archive date. It reads no hours and no rate. person is the login,
 --     or the people row without one, so a login with a former and a live people row is one person.
 --   dp_person_spans: those ranges with the rate. day_part is the part of a monthly amount that a working day carries, and last_part is the part
---     of the last working day of the month. hourly is the price of one normal hour of a person paid by the day or hour. basis null: no rate.
+--     of the last working day of the month. hourly is the price of one normal hour of a person paid by the day or hour. basis null: no rate. source: own, role
+--     or class, because people cost prices a timesheet without the class rate and attendance without the role rate.
 --   dp_people_worked: the projects with approved hours of each person and day, in the order of projects. amounts, priced and unpriced are those
 --     of dp_people_lines (3281).
 --   dp_people_places: each day of each person with the home project and the projects with approved hours.
@@ -107,7 +108,7 @@ end $$;
 -- The ranges of dp_people_homes with the rate, cut at each month, because the part of a day depends on the working days of the month.
 -- The cost, the records of a day, the unused people and the left-out list read it, so the rate of a day has one definition.
 create function public.dp_person_spans(p_org uuid, p_workers uuid[], p_from date, p_to date)
-  returns table (person uuid, from_day date, to_day date, home_project_id uuid, basis text, hourly numeric, day_part numeric, last_part numeric)
+  returns table (person uuid, from_day date, to_day date, home_project_id uuid, basis text, hourly numeric, day_part numeric, last_part numeric, source text)
   language plpgsql stable security definer set search_path = public, pg_temp set plan_cache_mode = force_custom_plan as $$
 #variable_conflict use_column
 declare
@@ -124,7 +125,7 @@ begin
     select c.day, c.is_working, c.working_days_in_month, date_trunc('month', c.day::timestamp)::date as month, count(*) filter (where c.is_working) over (order by c.day) as upto
       from public.org_working_days($2, $4, $5) c
   ), segments as materialized (
-    select who.person, who.id, who.ends_before, s.valid_from, s.valid_to, s.basis, s.amount, s.day_hours, s.month_hours
+    select who.person, who.id, who.ends_before, s.valid_from, s.valid_to, s.basis, s.amount, s.day_hours, s.month_hours, s.source
       from public.dp_person_rate_segments($2, $3, $4, $5) s join who on who.id = s.worker_id
   ), cuts as (   -- whole months, so that the remainder does not depend on the period
     select w.person, m.month as day from (select distinct who.person from who) w cross join (select distinct cal.month from cal) m
@@ -134,11 +135,11 @@ begin
   ), ranges as materialized (
     select c.person, c.day as from_day, coalesce(lead(c.day) over (partition by c.person order by c.day) - 1, $5) as to_day from cuts c
   ), rated as (
-    select distinct on (r.person, r.from_day) r.person, r.from_day, s.basis, s.amount, s.day_hours, s.month_hours
+    select distinct on (r.person, r.from_day) r.person, r.from_day, s.basis, s.amount, s.day_hours, s.month_hours, s.source
       from ranges r join segments s on s.person = r.person and r.from_day between s.valid_from and s.valid_to and (s.ends_before is null or r.from_day < s.ends_before)
      order by r.person, r.from_day, s.ends_before, s.id
   ), counted as materialized (
-    select r.person, r.from_day, r.to_day, a.month, a.working_days_in_month as working_days, t.basis, t.amount, t.day_hours, t.month_hours,
+    select r.person, r.from_day, r.to_day, a.month, a.working_days_in_month as working_days, t.basis, t.amount, t.day_hours, t.month_hours, t.source,
            b.upto - a.upto + a.is_working::integer as worked_days
       from ranges r join cal a on a.day = r.from_day join cal b on b.day = r.to_day left join rated t on t.person = r.person and t.from_day = r.from_day
   ), whole as (
@@ -152,7 +153,7 @@ begin
       from (select distinct j.amount, j.working_days, j.whole from judged j where j.basis = 'monthly') k
   )
   select h.person, greatest(h.from_day, j.from_day), least(h.to_day, j.to_day), h.home_project_id, j.basis,
-         case when j.basis in ('daily', 'hourly') then public.labour_hour_price(j.basis, j.amount, j.day_hours, j.month_hours) end, m.day_part, m.last_part
+         case when j.basis in ('daily', 'hourly') then public.labour_hour_price(j.basis, j.amount, j.day_hours, j.month_hours) end, m.day_part, m.last_part, j.source
     from public.dp_people_homes($2, $3, $7, $6) h
     join judged j on j.person = h.person and j.from_day <= h.to_day and j.to_day >= h.from_day
     left join part m on j.basis = 'monthly' and m.amount = j.amount and m.working_days = j.working_days and m.whole = j.whole

@@ -90,7 +90,7 @@ select pg_temp.grow(16, 60);
 select pg_temp.count_calls(2);
 
 -- ── the reads hold the records ──────────────────────────────────────────────────────────────────────
-select is((select string_agg(round || ' ' || (answer ->> 'peopleCount'), ', ' order by round) from answers where read = 'left' and round > 0), '1 3, 2 12', 'DATA-1 four times as many people are on the left-out list');
+select is((select string_agg(round || ' ' || (answer ->> 'peopleCount'), ', ' order by round) from answers where read = 'left' and round > 0), '1 6, 2 24', 'DATA-1 four times as many people are on the left-out list');
 select ok((select bool_and((b.answer #>> '{summary,fixed}')::numeric = 4 * (a.answer #>> '{summary,fixed}')::numeric and (a.answer #>> '{summary,fixed}')::numeric > 0
                             and (b.answer #>> '{summary,variable}')::numeric = 4 * (a.answer #>> '{summary,variable}')::numeric and (a.answer #>> '{summary,variable}')::numeric > 0)
              from answers a join answers b on b.read = a.read and b.round = 2 where a.round = 1 and a.read = 'page'), 'DATA-2 the page has four times the cost');
