@@ -1,6 +1,8 @@
 import React from 'react';
 import { useTranslation } from 'react-i18next';
 import { cn } from '@/src/components/shadcn/cn';
+import { Undo2Icon } from 'lucide-react';
+import { Icon } from '@/src/components/blocks/Icon';
 
 export type StepState = 'done' | 'current' | 'upcoming' | 'skipped' | 'paid' | 'waiting' | 'returned';
 
@@ -11,10 +13,12 @@ export interface LifecycleStep {
   ref?: string;
   /** Bar only: replaces the plain label (the approval chain draws a mark, an avatar and the name). */
   heading?: React.ReactNode;
-  /** Bar only: facts under the label. */
+  /** Bar and cells: facts under the label. In the cells variant a text is part of the step's accessible name. */
   detail?: React.ReactNode;
   /** The state in the caller's own words, for the step's accessible name. */
   stateText?: string;
+  /** Cells only: a cross in place of the state's mark, for a step that was refused. */
+  crossed?: boolean;
 }
 
 export interface LifecycleStepperProps {
@@ -22,9 +26,11 @@ export interface LifecycleStepperProps {
   /**
    * `inline` = 9px pips + links (the compact in-row form used in table cells);
    * `bar` = the canonical even-flex BAR stepper (DESIGN.md §5 — the ONE stepper).
+   * `cells` = one cell for each step with a round mark, its name and who holds it (a request whose checks run at the same time:
+   *   every waiting step is filled). It fills the width of its card and becomes a plain vertical list on a phone.
    * The numbered-circle `node` variant was retired in the Coherence Wave.
    */
-  variant?: 'inline' | 'bar';
+  variant?: 'inline' | 'bar' | 'cells';
   className?: string;
   'aria-label'?: string;
 }
@@ -61,6 +67,24 @@ const BAR_FILL_CLASS: Record<StepState, string> = {
   waiting: 'bg-warning',
   returned: 'bg-destructive',
 };
+
+const MARK_CLASS: Record<StepState, string> = {
+  done: 'border-success bg-success text-success-foreground',
+  paid: 'border-success bg-success text-success-foreground',
+  current: 'border-primary text-primary-text',
+  waiting: 'border-warning-icon text-warning-icon',
+  returned: 'border-destructive text-destructive-text',
+  upcoming: 'border-input-subtle',
+  skipped: 'border-success bg-success text-success-foreground',
+};
+
+/** The round mark of one step. The words beside it carry the meaning. */
+export const StepMark: React.FC<{ state: StepState; /** The step ended without an approval. */ crossed?: boolean }> = ({ state, crossed = false }) => (
+  <span aria-hidden className={cn('grid size-5 shrink-0 place-items-center rounded-full border-[1.5px] [&_svg]:size-3 [&_svg]:stroke-[3]', MARK_CLASS[crossed ? 'returned' : state])}>
+    {crossed ? <Icon name="x" /> : state === 'returned' ? <Undo2Icon /> : state === 'waiting' || state === 'current' ? <span className="size-1.5 rounded-full bg-current" />
+      : state === 'upcoming' ? null : <Icon name="check" />}
+  </span>
+);
 
 /**
  * Lifecycle / stage stepper (DESIGN.md §5 signature pattern) — the ONE stepper.
@@ -118,6 +142,28 @@ export const LifecycleStepper: React.FC<LifecycleStepperProps> = ({
           </React.Fragment>
         ))}
       </span>
+    );
+  }
+
+  if (variant === 'cells') {
+    return (
+      <div role="list" aria-label={ariaLabel} style={{ ['--step-cells' as string]: `repeat(${steps.length}, minmax(0, 1fr))` }}
+        className={cn('grid gap-3 sm:gap-0 sm:[grid-template-columns:var(--step-cells)]', className)}>
+        {steps.map((s, i) => {
+          const open = s.state === 'waiting' || s.state === 'current';
+          const words = typeof s.detail === 'string' ? `. ${s.detail}` : '';
+          return (
+            <div key={i} role="listitem" aria-label={`${s.label}: ${s.stateText ?? stateLabel[s.state]}${words}`} aria-current={open ? 'step' : undefined}
+              className={cn('grid grid-cols-[1.25rem_minmax(0,1fr)] items-start gap-2 text-control sm:px-4 sm:py-3', i > 0 && 'sm:border-l sm:border-border', open && 'bg-waiting-surface max-sm:bg-transparent')}>
+              <StepMark state={s.state} crossed={s.crossed} />
+              <span className="min-w-0 break-words">
+                <span className={cn('block text-foreground', open ? 'font-semibold' : 'font-medium')}>{s.heading ?? s.label}</span>
+                {s.detail != null && <span className="block text-muted-foreground">{s.detail}</span>}
+              </span>
+            </div>
+          );
+        })}
+      </div>
     );
   }
 
