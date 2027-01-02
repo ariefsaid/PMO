@@ -27,7 +27,7 @@ export const ReferenceField: React.FC<ReferenceFieldProps> = ({ entity, entityId
   if (canEdit && draft !== null) {
     const text = draft.trim();
     const tooLong = text.length > max;
-    const ready = text !== '' && !tooLong && text !== reference;
+    const ready = !tooLong && text !== (reference ?? '');
     const close = () => { setDraft(null); set.reset(); };
     const save = () => { if (ready && !set.isPending) set.mutate({ entity, entityId, reference: text }, { onSuccess: close }); };
     const failed = set.error ? classifyMutationError(set.error) : null;

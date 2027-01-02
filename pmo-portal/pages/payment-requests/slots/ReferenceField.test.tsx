@@ -49,6 +49,15 @@ describe('accounting reference of one record', () => {
     expect(screen.getByText('ACC-1')).toBeInTheDocument();
   });
 
+  it('removes the stored reference when the text is cleared', async () => {
+    const user = show('ACC-1');
+    await user.click(screen.getByRole('button', { name: 'Change' }));
+    expect(screen.getByRole('button', { name: 'Save' })).toBeDisabled();
+    await user.clear(screen.getByLabelText(/accounting reference/i));
+    await user.click(screen.getByRole('button', { name: 'Save' }));
+    await waitFor(() => expect(rpc.mock.calls[0]?.[1]).toEqual({ p_entity_type: 'bill', p_entity_id: 'bill-1', p_reference: '' }));
+  });
+
   it('keeps the typed text and says why when the save is refused', async () => {
     rpc.mockResolvedValue({ data: null, error: { code: '42501', message: 'only Finance or an Admin sets a reference' } });
     const user = show('ACC-1');
