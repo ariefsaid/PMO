@@ -2,7 +2,7 @@ import React from 'react';
 import { afterEach, expect, it, vi } from 'vitest';
 import { act, renderHook, waitFor } from '@testing-library/react';
 import { QueryClient, QueryClientProvider, onlineManager, type UseMutationResult } from '@tanstack/react-query';
-import { useSaveAssetMonthlyCost } from './useEquipment';
+import { useEndAssetMonthlyCost, useSaveAssetMonthlyCost } from './useEquipment';
 import { useEquipmentWorkingHours } from './useEquipmentAvailability';
 import { useDailyProfitSetupMutations } from './useDailyProfitSetup';
 import { useHomeProjectMutations } from './useHomeProjects';
@@ -24,6 +24,7 @@ const saves: [string, () => unknown, unknown][] = [
   ['the home project of a person', () => useHomeProjectMutations('person', 'w1').save, { projectId: 'p1', startsOn: '2026-07-01' }],
   ['the cancel of a move', () => useHomeProjectMutations('machine', 'm1').cancel, 'h1'],
   ['the monthly cost', () => useSaveAssetMonthlyCost(), { assetId: 'm1', startsOn: '2026-07-01', amount: 1, currency: 'USD' }],
+  ['ending the monthly cost', () => useEndAssetMonthlyCost(), { id: 'c1', endsOn: '2026-10-31' }],
   ['the days of a bill', () => useBillCoverMutations('b1', 'p1').save, { id: null, assetId: 'm1', coverFrom: '2026-07-01', coverTo: '2026-07-02' }],
   ['the removal of the days of a bill', () => useBillCoverMutations('b1', 'p1').remove, 'c1'],
   ['the fuel settings', () => useDailyProfitSetupMutations().saveSettings, { fuelMethod: 'price' }],

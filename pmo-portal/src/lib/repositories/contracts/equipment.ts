@@ -36,6 +36,7 @@ export interface EquipmentRepository {
   cancelHomeProject: typeof dal.cancelAssetHomeProject;
   listMonthlyCosts: typeof dal.listAssetMonthlyCosts;
   saveMonthlyCost: typeof dal.saveAssetMonthlyCost;
+  endMonthlyCost: typeof dal.endAssetMonthlyCost;
   checkHomeProjects: typeof dal.checkAssetHomeProjects;
   applyHomeProjects: typeof dal.applyAssetHomeProjects;
   leftOut: typeof dal.machinesLeftOut;

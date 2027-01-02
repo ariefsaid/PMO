@@ -14,11 +14,16 @@ import CostGroupsCard from './CostGroupsCard';
 const KEYS = ['people_monthly', 'machines_monthly', 'people_day_hour', 'machines_day_hour', 'subcontractors', 'fuel', 'materials', 'expenses'] as const;
 const s = vi.hoisted(() => ({
   may: true, data: undefined as unknown, isError: false, refetch: vi.fn(), saveGroup: vi.fn(), saveSettings: vi.fn(),
+  invalidate: vi.fn(), mutationOpts: undefined as unknown,
 }));
 vi.mock('@/src/auth/usePermission', () => ({ usePermission: () => () => s.may }));
 vi.mock('@/src/hooks/useDailyProfitSetup', () => ({
   useDailyProfitSetup: () => ({ data: s.data, isError: s.isError, refetch: s.refetch }),
-  useDailyProfitSetupMutations: () => ({ saveGroup: { mutateAsync: s.saveGroup, isPending: false }, saveSettings: { mutateAsync: s.saveSettings, isPending: false } }),
+  useDailyProfitSetupMutations: (opts?: unknown) => {
+    s.mutationOpts = opts;
+    return { saveGroup: { mutateAsync: s.saveGroup, isPending: false }, saveSettings: { mutateAsync: s.saveSettings, isPending: false } };
+  },
+  useInvalidateDailyProfit: () => s.invalidate,
 }));
 vi.mock('@/src/components/accounting/LedgerAccountPicker', () => ({
   LedgerAccountPicker: ({ label, onChange }: { label: string; onChange: (value: string) => void }) => <button type="button" onClick={() => onChange('5200 - Rent - DC')}>{label}</button>,
@@ -36,7 +41,7 @@ const row = (key: string) => within(screen.getByTestId(`cost-group-${key}`));
 const save = () => userEvent.click(screen.getByRole('button', { name: 'Save changes' }));
 
 beforeAll(() => { i18next.addResourceBundle('en', 'dailyProfit', en, true, true); i18next.addResourceBundle('id', 'dailyProfit', id, true, true); i18next.addResourceBundle('en', 'refusals', refusalsEn, true, true); });
-beforeEach(() => { s.may = true; s.isError = false; s.refetch.mockReset(); s.saveGroup.mockReset().mockResolvedValue(undefined); s.saveSettings.mockReset().mockResolvedValue(undefined); serve(); });
+beforeEach(() => { s.may = true; s.isError = false; s.mutationOpts = undefined; s.refetch.mockReset(); s.saveGroup.mockReset().mockResolvedValue(undefined); s.saveSettings.mockReset().mockResolvedValue(undefined); s.invalidate.mockReset().mockResolvedValue(undefined); serve(); });
 afterEach(async () => { await i18next.changeLanguage('en'); });
 
 describe('cost groups of daily profit (REQ-38)', () => {
@@ -84,13 +89,31 @@ describe('cost groups of daily profit (REQ-38)', () => {
   });
   it('keeps the rows that did not save and says why', async () => {
     s.saveGroup.mockImplementation(async ({ key }: { key: string }) => { if (key === 'expenses') throw Object.assign(new Error('DP_ROLE: you have no right to change this'), { code: '42501' }); });
+    serve({ erpConnected: true, accounts: ['5100 - Travel - DC'] });
     render(card());
     await userEvent.selectOptions(row('fuel').getByRole('combobox'), 'fixed');
     await userEvent.selectOptions(row('expenses').getByRole('combobox'), 'fixed');
+    await userEvent.click(screen.getByRole('button', { name: 'Add a ledger account' }));
     await save();
     await waitFor(() => expect(within(document.getElementById('daily-profit-cost-groups')!).getByRole('alert').textContent).toBe(refusalsEn.DP_ROLE));
     expect(row('expenses').getByText('Changed')).toBeTruthy();
     expect(row('fuel').queryByText('Changed')).toBeNull();
+    expect(screen.getByText('5200 - Rent - DC')).toBeTruthy();
+    expect(s.saveSettings).not.toHaveBeenCalled();
+    expect(s.invalidate).toHaveBeenCalledTimes(1);
+  });
+  it('defers invalidation, sends changed groups together and refreshes once', async () => {
+    const release: Array<() => void> = [];
+    s.saveGroup.mockImplementation(() => new Promise<void>((resolve) => { release.push(resolve); }));
+    render(card());
+    expect(s.mutationOpts).toEqual({ deferInvalidate: true });
+    await userEvent.selectOptions(row('fuel').getByRole('combobox'), 'fixed');
+    await userEvent.selectOptions(row('expenses').getByRole('combobox'), 'fixed');
+    await save();
+    await waitFor(() => expect(s.saveGroup).toHaveBeenCalledTimes(2));
+    expect(s.invalidate).not.toHaveBeenCalled();
+    release.forEach((resolve) => resolve());
+    await waitFor(() => expect(s.invalidate).toHaveBeenCalledTimes(1));
   });
   it('holds a name to 60 characters', () => {
     render(card());

@@ -432,6 +432,11 @@ export async function saveAssetMonthlyCost(input: AssetMonthlyCostInput): Promis
   const { error } = await supabase.rpc('save_equipment_monthly_cost', { p: { asset_id: input.assetId, starts_on: input.startsOn, amount: input.amount, currency: input.currency, id: null } });
   fail(error);
 }
+/** Ends a monthly cost on its last day. Refuses an end before its start or over the next cost. */
+export async function endAssetMonthlyCost(id: string, endsOn: string): Promise<void> {
+  const { error } = await supabase.rpc('end_equipment_monthly_cost', { p_id: id, p_ends_on: endsOn });
+  fail(error);
+}
 async function importHomeProjects(call: 'equipment_home_project_check' | 'equipment_home_project_apply', rows: HomeProjectImportRow[]): Promise<HomeProjectImportAnswer[]> {
   const { data, error } = await supabase.rpc(call, { p_rows: rows.map((row) => ({ ...row })) });
   fail(error);

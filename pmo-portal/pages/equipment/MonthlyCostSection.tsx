@@ -15,7 +15,7 @@ import { EntityFormModal } from '@/src/components/templates/EntityFormModal';
 import type { Column } from '@/src/components/templates/table';
 import { useEffectiveRole } from '@/src/auth/impersonation';
 import { usePermission } from '@/src/auth/usePermission';
-import { useAssetMonthlyCosts, useSaveAssetMonthlyCost } from '@/src/hooks/useEquipment';
+import { useAssetMonthlyCosts, useEndAssetMonthlyCost, useSaveAssetMonthlyCost } from '@/src/hooks/useEquipment';
 import { useRentalTermHistory } from '@/src/hooks/useEquipmentAvailability';
 import { effectiveCurrency, useGoverningCurrency } from '@/src/hooks/useGoverningCurrency';
 import { useOrgToday } from '@/src/hooks/useOrgToday';
@@ -96,6 +96,7 @@ function OwnedCost({ asset, mayWrite }: { asset: Asset; mayWrite: boolean }) {
   const today = useOrgToday();
   const q = useAssetMonthlyCosts(asset.id);
   const [adding, setAdding] = useState(false);
+  const [ending, setEnding] = useState<MonthlyCostRow | null>(null);
   const rows = q.data ?? [];
   const current = rows.find((r) => r.startsOn <= today && (r.endsOn === null || r.endsOn >= today));
   const planned = rows.filter((r) => r.startsOn > today);
@@ -109,12 +110,20 @@ function OwnedCost({ asset, mayWrite }: { asset: Asset; mayWrite: boolean }) {
       : t('dailyProfit:monthlyCost.usedForShort', 'Used for less than a month');
   };
   const addRef = useRef<HTMLButtonElement>(null);
+  const endRef = useRef<HTMLButtonElement>(null);
   const add = (size?: 'sm') => <Button ref={addRef} variant="outline" size={size} className="max-sm:min-h-11" onClick={() => setAdding(true)}>{t('dailyProfit:monthlyCost.new', 'New cost')}</Button>;
   const columns: Column<MonthlyCostRow>[] = [
     { key: 'amount', header: t('dailyProfit:monthlyCost.columnAmount', 'Cost'), kind: 'primary', rowHeader: true, cell: (r) => <span className="whitespace-nowrap tabular-nums">{perMonth(r)}</span> },
     { key: 'from', header: t('dailyProfit:monthlyCost.columnFrom', 'Start'), cell: (r) => <span className="whitespace-nowrap">{formatDay(r.startsOn)}</span> },
     { key: 'until', header: t('dailyProfit:monthlyCost.columnUntil', 'End'), cell: (r) => <span className="whitespace-nowrap">{r.endsOn ? formatDay(r.endsOn) : t('dailyProfit:home.now', 'Now')}</span> },
     { key: 'used', header: t('dailyProfit:monthlyCost.columnUsed', 'Used'), cell: used },
+    ...(mayWrite && current ? [{
+      key: 'actions', kind: 'actions' as const, sortable: false,
+      header: <span className="sr-only">{t('dailyProfit:leftOut.columns.action', 'Action')}</span>,
+      cell: (r: MonthlyCostRow) => r.id === current.id
+        ? <Button ref={endRef} variant="outline" size="sm" className="max-sm:min-h-11" onClick={() => setEnding(r)}>{t('dailyProfit:monthlyCost.end', 'End cost')}</Button>
+        : null,
+    }] : []),
   ];
 
   return (
@@ -137,6 +146,7 @@ function OwnedCost({ asset, mayWrite }: { asset: Asset; mayWrite: boolean }) {
             <StartHistory<MonthlyCostRow> title={t('dailyProfit:monthlyCost.history', 'Cost history')} rows={rows} columns={columns} tableId="machine-monthly-costs" />
           </div>)}
       {adding && <CostDialog asset={asset} latest={rows[0]} today={today} workingDaysIn={workingDaysIn} onClose={() => { setAdding(false); focusAfterRow(() => addRef.current); }} />}
+      {ending && <EndCostDialog asset={asset} row={ending} next={rows[rows.indexOf(ending) - 1]} onClose={() => { setEnding(null); focusAfterRow(() => endRef.current ?? addRef.current); }} />}
     </RecordSection>
   );
 }
@@ -192,6 +202,50 @@ function CostDialog({ asset, latest, today, workingDaysIn, onClose }: { asset: A
               <Button type="button" size="sm" variant="outline" className="mt-2 flex text-foreground max-sm:min-h-11" onClick={() => setStartsOn(first)}>{t('dailyProfit:home.useDate', 'Use {{date}}', { date: formatDay(first) })}</Button></span>
           ) : undefined}
           helper={days ? t('dailyProfit:monthlyCost.perDayHint', 'Each working day in {{month}} carries 1/{{days}} of this amount', { month: formatMonthYear(fromIso(startsOn)), days }) : undefined} />
+      </FormGrid>
+    </EntityFormModal>
+  );
+}
+
+/** Ends a monthly cost on its last day. `next`: the cost that starts after it, if any. */
+function EndCostDialog({ asset, row, next, onClose }: { asset: Asset; row: MonthlyCostRow; next: MonthlyCostRow | undefined; onClose: () => void }) {
+  const { t } = useTranslation();
+  const { toast } = useToast();
+  const end = useEndAssetMonthlyCost();
+  const refusal = useRefusalText();
+  const [endsOn, setEndsOn] = useState('');
+  const [submitError, setSubmitError] = useState<SubmitError | null>(null);
+
+  const beforeNext = next ? addDays(next.startsOn, -1) : undefined;
+  const tooEarly = Boolean(endsOn && endsOn < row.startsOn);
+  const tooLate = Boolean(beforeNext && endsOn && endsOn > beforeNext);
+  const submit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setSubmitError(null);
+    if (tooEarly || tooLate) { focusFirstInvalid(); return; }
+    if (!endsOn) return;
+    try {
+      await end.mutateAsync({ id: row.id, endsOn });
+      toast(t('dailyProfit:monthlyCost.ended', 'Monthly cost ended'), undefined, 'success');
+      onClose();
+    } catch (err) {
+      const { headline, detail } = refusal(err);
+      setSubmitError({ headline, detail });
+    }
+  };
+
+  return (
+    <EntityFormModal open appValidates onClose={onClose} onSubmit={(e) => void submit(e)} title={t('dailyProfit:monthlyCost.endTitle', 'End monthly cost')}
+      submitLabel={t('dailyProfit:monthlyCost.end', 'End cost')} submitDisabled={!endsOn || end.isPending} loading={end.isPending}
+      dirty={Boolean(endsOn)} submitError={submitError}>
+      <p className="mb-[var(--space-group)] text-sm"><span className="font-medium">{asset.name}</span> <span className="text-muted-foreground">{asset.code}</span></p>
+      <FormGrid>
+        <DateField required label={t('dailyProfit:monthlyCost.endsOn', 'Last day')} value={endsOn} onChange={setEndsOn} min={row.startsOn} max={beforeNext} disabled={end.isPending}
+          error={tooEarly
+            ? t('dailyProfit:monthlyCost.endBeforeStart', 'The last day cannot be before {{date}}.', { date: formatDay(row.startsOn) })
+            : tooLate && next && beforeNext
+              ? t('dailyProfit:monthlyCost.endAfterNext', 'The next monthly cost starts {{date}}. Latest {{latest}}.', { date: formatDay(next.startsOn), latest: formatDay(beforeNext) })
+              : undefined} />
       </FormGrid>
     </EntityFormModal>
   );
