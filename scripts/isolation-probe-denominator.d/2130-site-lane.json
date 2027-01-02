@@ -2,7 +2,6 @@
   "definer_functions": [
     "attach_headcount_document(uuid,uuid)",
     "detach_headcount_document(uuid)",
-    "dsr_line_rate(uuid,text,uuid,date,uuid)",
     "set_boq_item_area_rate(uuid,uuid,numeric)"
   ],
   "tables": [

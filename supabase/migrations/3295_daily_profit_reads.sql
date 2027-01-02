@@ -19,7 +19,7 @@
 -- With "days": true the list also gives the days of each project and the pay right of the reader. The export asks for it, and the
 -- screen does not (REQ-42). One pass of dp_period reads the days of all projects, and dp_day_json masks them as it does on the page.
 --
--- New internal functions: dp_read_date, dp_read_period, dp_read_days, dp_read_project, dp_unused_counts, dp_day_json, dp_period, dp_left_out_seen.
+-- New internal functions: dsr_revenue_projects, dp_readable_projects, dp_read_date, dp_read_period, dp_read_days, dp_read_project, dp_unused_counts, dp_day_json, dp_period, dp_left_out_seen.
 -- Test: supabase/tests/3292_dp_reads.test.sql. Rollback: rollback/3295_daily_profit_reads_down.sql.
 --
 -- The empty body of 3271 goes:
@@ -46,6 +46,27 @@
 -- drops: daily_profit_projects(jsonb) | "return jsonb_build_object(" | the empty answer is replaced by the figures
 -- drops: daily_profit_projects(jsonb) | "'currency', (select o.default_currency from public.organizations o where o.id = (select public.auth_org_id()))," | the empty answer is replaced by the figures
 -- drops: daily_profit_projects(jsonb) | "'rows', '[]'::jsonb, 'managedOnly', false, 'total', '{\"profit\": null, \"revenue\": null}'::jsonb);" | the empty answer is replaced by the figures
+
+-- ── rights of many projects ─────────────────────────────────────────────────────────────────────────
+-- The revenue right of the daily site report for a set of projects: dsr_may_see_revenue, and with p_daily dsr_may_see_daily_revenue. Since 3308 both of
+-- them ask it here for their one project, so the rule stands once. What the caller holds is read once for the set. It has no settings, so that it
+-- becomes a part of the query that calls it.
+create function public.dsr_revenue_projects(p_projects uuid[], p_daily boolean) returns table (project_id uuid)
+  language sql stable as $$
+  select p.id from public.projects p
+   where p.id = any (p_projects) and (select public.is_active_member()) and p.org_id = (select public.auth_org_id())
+     and ((select public.auth_role()) in ('Admin','Finance','Executive')
+          or ((select public.auth_role()) = 'Project Manager' and p.project_manager_id = (select auth.uid()))
+          or (select public.actor_holds_job_role('project_control_manager'))                                      -- mut:rr_pcm_revenue
+          or (p_daily and (select public.actor_holds_job_role('operational_manager'))))                           -- mut:ds_om_revenue
+$$;
+create function public.dp_readable_projects(p_projects uuid[]) returns table (project_id uuid)
+  language sql stable as $$
+  select r.project_id from public.dsr_revenue_projects(p_projects, true) r where (select public.actor_shown_prices())  -- mut:dp_read_prices
+$$;
+comment on function public.dp_readable_projects(uuid[]) is 'The projects of this list whose daily profit the caller reads. Internal.';
+revoke all on function public.dsr_revenue_projects(uuid[], boolean), public.dp_readable_projects(uuid[]) from public, anon, authenticated;
+grant execute on function public.dsr_revenue_projects(uuid[], boolean), public.dp_readable_projects(uuid[]) to service_role;
 
 -- ── input ───────────────────────────────────────────────────────────────────────────────────────────
 create function public.dp_read_date(p jsonb, k text) returns date
@@ -90,14 +111,15 @@ end $$;
 
 -- ── people and machines without a field record ──────────────────────────────────────────────────────
 -- How many people paid monthly and how many machines with a monthly cost each home project carries on a working day without a record.
--- The place and the rate of a day come from dp_person_days (3283) and dp_machine_days (3285), as the cost takes them.
-create function public.dp_unused_counts(p_org uuid, p_projects uuid[], p_from date, p_to date)
+-- The place and the rate of a day come from dp_person_days (3283) and dp_machine_days (3285), as the cost takes them. Without p_people it reads
+-- no people and counts the machines only.
+create function public.dp_unused_counts(p_org uuid, p_projects uuid[], p_from date, p_to date, p_people boolean default true)
   returns table (project_id uuid, work_date date, people integer, machines integer)
   language plpgsql stable security definer set search_path = public, pg_temp set plan_cache_mode = force_custom_plan as $$
 #variable_conflict use_column
 declare
   v_workers uuid[] := array(
-    select w.id from public.people w where w.org_id = p_org and w.kind = 'own' and coalesce(w.profile_id, w.id) in (
+    select w.id from public.people w where p_people and w.org_id = p_org and w.kind = 'own' and coalesce(w.profile_id, w.id) in (
       select coalesce(o.profile_id, o.id) from public.people_home_projects h join public.people o on o.id = h.worker_id and o.org_id = p_org
        where h.org_id = p_org and h.project_id = any (p_projects) and h.starts_on <= p_to));
   v_assets uuid[] := array(select distinct h.asset_id from public.equipment_home_projects h where h.org_id = p_org and h.project_id = any (p_projects) and h.starts_on <= p_to);
@@ -106,7 +128,7 @@ begin
   select x.project_id, x.day, sum(x.people)::integer, sum(x.machines)::integer
     from (select d.home_project_id as project_id, d.work_date as day, 1 as people, 0 as machines
             from public.dp_person_days(p_org, v_workers, p_from, p_to) d
-           where d.is_working and d.basis = 'monthly' and d.projects is null and d.home_project_id = any (p_projects)
+           where p_people and d.is_working and d.basis = 'monthly' and d.projects is null and d.home_project_id = any (p_projects)
           union all
           select m.home_project_id, m.day, 0, 1
             from public.dp_machine_days(p_org, v_assets, p_from, p_to) m
@@ -217,10 +239,10 @@ begin
     join public.dp_person_rows(p_org) r on r.person = d.person;
 end $$;
 
-revoke all on function public.dp_read_date(jsonb, text), public.dp_read_period(jsonb), public.dp_read_days(uuid, jsonb), public.dp_read_project(jsonb), public.dp_unused_counts(uuid, uuid[], date, date),
+revoke all on function public.dp_read_date(jsonb, text), public.dp_read_period(jsonb), public.dp_read_days(uuid, jsonb), public.dp_read_project(jsonb), public.dp_unused_counts(uuid, uuid[], date, date, boolean),
   public.dp_day_json(jsonb, boolean, integer, integer), public.dp_period(uuid, uuid[], date, date, boolean, boolean),
   public.dp_left_out_seen(uuid, date, date, boolean) from public, anon, authenticated;
-grant execute on function public.dp_read_date(jsonb, text), public.dp_read_period(jsonb), public.dp_read_days(uuid, jsonb), public.dp_read_project(jsonb), public.dp_unused_counts(uuid, uuid[], date, date),
+grant execute on function public.dp_read_date(jsonb, text), public.dp_read_period(jsonb), public.dp_read_days(uuid, jsonb), public.dp_read_project(jsonb), public.dp_unused_counts(uuid, uuid[], date, date, boolean),
   public.dp_day_json(jsonb, boolean, integer, integer), public.dp_period(uuid, uuid[], date, date, boolean, boolean),
   public.dp_left_out_seen(uuid, date, date, boolean) to service_role;
 
@@ -269,15 +291,14 @@ begin
   if jsonb_typeof(p -> 'project_ids') = 'array' and jsonb_array_length(p -> 'project_ids') > 0 then
     v_named := array(select e::uuid from jsonb_array_elements_text(p -> 'project_ids') e where pg_input_is_valid(e, 'uuid'));
   end if;
-  -- the right is asked once for each candidate project; offset 0 keeps the planner from asking it for every project of the organisation
+  -- the right is asked once for all candidate projects
   v_readable := array(
-    select c.id from (
+    select c.project_id from public.dp_readable_projects(array(
       select pr.id from public.projects pr
        where pr.org_id = v_org and case when v_named is not null then pr.id = any (v_named) else
              (pr.archived_at is null and (pr.status::text = any (public.on_hand_project_statuses()) or pr.status = 'Internal Project'))
              or pr.id in (select d.project_id from public.daily_site_reports d where d.org_id = v_org and d.work_date between v_from and v_to
-                           and d.archived_at is null and d.status <> 'draft') end
-      offset 0) c where public.dp_may_read(c.id));                                                                 -- mut:dpr_list_right
+                           and d.archived_at is null and d.status <> 'draft') end)) c);                            -- mut:dpr_list_right
   v_pay := public.daily_profit_sees_pay();
   v_managed := (select public.auth_role()) = 'Project Manager'
                and not public.actor_holds_job_role('project_control_manager') and not public.actor_holds_job_role('operational_manager');
