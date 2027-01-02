@@ -15,7 +15,7 @@
 --   mut:dp_expense_advance ........ 'REQ-23 an advance is never a cost, and the claim that spends it counts once'
 begin;
 create extension if not exists pgtap;
-select plan(83);
+select plan(84);
 
 -- ── fixture ─────────────────────────────────────────────────────────────────────────────────────────
 create function pg_temp.u(k text) returns uuid language sql immutable as $$ select md5('dp3288-' || k)::uuid $$;
@@ -266,6 +266,8 @@ select pg_temp.report('c3a', 'c3w', '2026-10-14', 'pipe', 10), pg_temp.report('c
 select is(pg_temp.got('c3'), '10-14 subcontractors 200.00; 10-15 subcontractors 600.00', 'REQ-26 a certificate without listed work replaces the vendor work of its period');
 select pg_temp.report('c4a', 'c4w', '2026-10-14', 'weld', 4, unit => 'ea'), pg_temp.report('c4b', 'c4w', '2026-10-15', 'pipe', 4, unit => 'ea');
 select is(pg_temp.got('c4'), '10-14 subcontractors 0 missing 1; 10-15 subcontractors 0 missing 1', 'REQ-40 marked: work without a vendor rate, and work in another unit than its rate');
+select pg_temp.report('c4c', 'c4w', '2026-10-16', 'weld', 4, 'submitted', unit => 'ea');
+select is(pg_temp.got('c4', '2026-10-16', '2026-10-16'), '10-16 subcontractors 0 missing 1', 'REQ-40 marked: work that waits without a vendor rate');
 select pg_temp.report('c5a', 'c5w', '2026-10-14', 'pipe', 40, 'submitted');
 select is(pg_temp.got('c5'), '10-14 subcontractors 0 waits 1000.00', 'REQ-34 work that waits for approval is outside the amount');
 update daily_site_reports set status = 'validated', validated_by = pg_temp.u('boss2'), validated_at = now() where id = pg_temp.u('c5a');

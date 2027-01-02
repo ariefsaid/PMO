@@ -12,7 +12,7 @@
 --   mut:dp_uncharged ...... 'REQ-11 the left-out machines with the first reason that applies'
 begin;
 create extension if not exists pgtap;
-select plan(43);
+select plan(47);
 
 create function pg_temp.u(p_kind text, p_n integer) returns uuid language sql immutable as $$
   select ('32850000-0000-0000-0000-' || rpad(p_kind, 4, '0') || lpad(p_n::text, 8, '0'))::uuid $$;
@@ -114,7 +114,6 @@ select pg_temp.machine(16, 'rented', 16), pg_temp.term(16, 'month', 2200, '2026-
 select is(pg_temp.cost(16, '2026-10-01'), '01 monthly 0 0 0 0 0 1 1 0 {"USD": 100.00}', 'REQ-40 a term in another currency stays out of the cost');
 select pg_temp.machine(90, 'owned', 90), pg_temp.monthly(90, 2200000, '2026-01-01');
 select is(pg_temp.cost(90, '2026-10-01'), '01 monthly 0 0 0 0 0 1 1 0 {"IDR": 100000.00}', 'REQ-40 a project in another currency takes no amount');
-
 -- ── bills ───────────────────────────────────────────────────────────────────────────────────────────
 select pg_temp.machine(20, 'rented', 20), pg_temp.term(20, 'month', 22000000, '2026-01-01'), pg_temp.use(20, 21, '2026-10-02', 8);
 select pg_temp.bill(20, 20, 21978000, 2178000);
@@ -169,5 +168,15 @@ select is((select count(*)::integer from dp_cost_machines(pg_temp.u('a', 2), arr
 select is((select count(*)::integer from dp_left_out_machines(pg_temp.u('a', 2), '2026-10-01', '2026-10-31')), 0, 'INV-2 another organisation sees no left-out machine');
 select is((select string_agg(r || ' ' || f, ', ') from unnest(array['anon', 'authenticated']) r, unnest(array['dp_live_bills(uuid,uuid[],uuid[],uuid[])', 'dp_live_payments(uuid,uuid[],uuid[])', 'dp_machine_days(uuid,uuid[],date,date)',
             'dp_cost_machines(uuid,uuid[],date,date)', 'dp_left_out_machines(uuid,date,date)']) f where has_function_privilege(r, 'public.' || f, 'execute')), null, 'INV-2 no client role calls the internal reads');
+-- what waits without an amount that counts
+select pg_temp.machine(30, 'rented', null), pg_temp.use(30, 30, '2026-10-01', 3, 'Submitted');
+select is(pg_temp.cost(30, '2026-10-01'), '01 day_hour 0 0 0 0 1 0 0 0', 'REQ-40 a waiting record of a machine without a cost in force is marked');
+select pg_temp.machine(31, 'rented', null), pg_temp.term(31, 'day', 90, '2026-10-01', null, 'USD'), pg_temp.use(31, 31, '2026-10-01', 3, 'Submitted');
+select is(pg_temp.cost(31, '2026-10-01'), '01 day_hour 0 0 0 0 0 1 0 0', 'REQ-40 a waiting record under a term in another currency is marked and gives no waiting cost');
+select pg_temp.machine(32, 'rented', null), pg_temp.term(32, 'hour', 50000, '2026-10-01'), pg_temp.use(32, 90, '2026-10-05', 2, 'Submitted');
+select is(pg_temp.cost(90, '2026-10-05'), '05 day_hour 0 0 0 0 0 1 0 0 | 05 monthly 0 0 0 0 0 1 1 0 {"IDR": 100000.00}', 'REQ-40 so is a waiting record on a project in another currency');
+select pg_temp.machine(33, 'owned', null), pg_temp.monthly(33, 2200000, '2026-01-01'), pg_temp.use(33, 33, '2026-10-01', 3, 'Submitted');
+select is(pg_temp.cost(33, '2026-10-01'), null, 'REQ-14 a waiting record of a machine with a monthly cost has a price, so it marks nothing');
+
 select * from finish();
 rollback;

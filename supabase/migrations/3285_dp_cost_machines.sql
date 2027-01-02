@@ -21,6 +21,9 @@
 -- the currency of the organisation, and its amount goes to foreign_amounts.
 -- A paid rental purchase without the days that it covers is marked with the goods that the purchase leaves out, in 3289.
 --
+-- A waiting record by the day or hour gives pending_amount. Without a cost in force it adds to missing_count, and in another currency, or on a
+-- project in one, it adds to foreign_count and no amount. A monthly cost is charged without the record, so the record then adds nothing.
+--
 -- record_count counts machines: one machine counts once for each project, day and group.
 -- Test: supabase/tests/3285_dp_cost_machines.test.sql. Rollback: rollback/3285_dp_cost_machines_down.sql.
 -- drops: dp_cost_machines(uuid,uuid[],date,date) | "begin return; end" | the empty body of 3271 gives way to the real one
@@ -230,13 +233,13 @@ begin
            case p.basis when 'month' then 'machines_monthly' when 'day' then 'machines_day_hour' when 'hour' then 'machines_day_hour' end as term_group
       from place p left join bill_day b on b.asset_id = p.asset_id and b.day = p.day
   ),
-  pending as (                                     -- a day rate waits only while no approved record of the day has charged it
+  pending as (                                     -- amount null: no cost in force. A day rate waits only while no approved record of the day has charged it
     select u.asset_id, u.day, u.project_id, d.currency,
            case d.basis when 'hour' then round(d.rate * u.hours, 2)
                         when 'day' then (public.dp_split_amount(d.rate, array_agg(u.hours) over w))[row_number() over w] end as amount
       from used u join days d on d.asset_id = u.asset_id and d.day = u.day
-     where not u.approved and (d.basis = 'hour' or (d.basis = 'day' and not exists (select 1 from worked w where w.asset_id = u.asset_id and w.day = u.day)))
-       and not exists (select 1 from bill_day b where b.asset_id = u.asset_id and b.day = u.day and (b.own_currency or d.currency <> v_currency))
+     where not u.approved and (d.basis is null or d.basis = 'hour' or (d.basis = 'day' and not exists (select 1 from worked w where w.asset_id = u.asset_id and w.day = u.day)))
+       and not exists (select 1 from bill_day b where b.asset_id = u.asset_id and b.day = u.day and d.rented and (b.own_currency or d.currency is distinct from v_currency))
     window w as (partition by u.asset_id, u.day order by u.project_id rows between unbounded preceding and unbounded following)
   ),
   line as (
@@ -249,12 +252,11 @@ begin
            c.unused and coalesce(c.term_group, p.group_key) = 'machines_monthly', false, 0, false, 0
       from part p join cell c on c.asset_id = p.asset_id and c.day = p.day and c.project_id = p.project_id where p.part <> 0
     union all
-    select p.project_id, p.day, 'machines_day_hour', null, null, null, false, false, p.amount, false, 0
-      from pending p where p.currency = v_currency
+    select p.project_id, p.day, 'machines_day_hour', null, null, p.currency, false, false, coalesce(p.amount, 0), p.amount is null, 0
+      from pending p
   ),
   mine as (                                        -- only amounts in the currency of the organisation, on a project in that currency, count
-    select l.*, coalesce(l.currency, v_currency) = v_currency and j.currency = v_currency as counts, coalesce(l.currency, v_currency) as amount_currency,
-           j.currency = v_currency as project_counts
+    select l.*, coalesce(l.currency, v_currency) = v_currency and j.currency = v_currency as counts, coalesce(l.currency, v_currency) as amount_currency
       from line l join public.projects j on j.id = l.project_id and j.org_id = p_org
      where l.project_id = any (p_projects) and l.day between p_from and p_to
   ),
@@ -267,9 +269,9 @@ begin
          coalesce(sum(m.amount) filter (where m.counts), 0),
          coalesce(sum(m.amount) filter (where m.counts and m.unused and m.group_key = 'machines_monthly'), 0),
          coalesce(sum(m.amount) filter (where m.counts and m.estimate), 0),
-         coalesce(sum(m.pending) filter (where m.project_counts), 0),
+         coalesce(sum(m.pending) filter (where m.counts), 0),
          (count(*) filter (where m.missing))::integer,
-         (count(distinct m.asset_id) filter (where not m.counts and m.amount is not null))::integer,
+         (count(distinct m.asset_id) filter (where not m.counts and m.amount is not null) + count(*) filter (where not m.counts and m.pending <> 0))::integer,
          coalesce(o.amounts, '{}'::jsonb), count(distinct m.asset_id)::integer, sum(m.hours), false
     from mine m left join other o on o.project_id = m.project_id and o.day = m.day and o.group_key = m.group_key
    group by m.project_id, m.day, m.group_key, o.amounts;
