@@ -27,7 +27,7 @@ begin
            v_price and (select bool_and(coalesce(i.stock_item_id = any (v_fuel), false)) from public.procurement_items i where i.procurement_id = p.id and i.org_id = p_org) as litres  -- mut:dp_line_litres
       from public.procurements p join public.projects j on j.id = p.project_id and j.org_id = p_org and j.currency = v_currency where p.org_id = p_org and p.id = any (p_purchases)
   ), bill as materialized (
-    select b.* from public.dp_live_bills(p_org, p_purchases => p_purchases) b where b.currency = v_currency and b.pre_tax <> 0  -- mut:dp_line_currency
+    select b.* from public.dp_live_bills(p_org, null, p_purchases) b where b.currency = v_currency and b.pre_tax <> 0  -- mut:dp_line_currency
   ), machine as materialized (
     select b.procurement_id, c.asset_id, c.cover_from as from_day, c.cover_to as to_day from bill b join public.dp_bill_covers c on c.invoice_id = b.invoice_id and c.org_id = p_org and c.asset_id is not null where b.has_machine_days
     union all select b.procurement_id, h.asset_id, h.period_from, h.period_to from bill b join public.hourly_rental_checks h on h.invoice_id = b.invoice_id and h.org_id = p_org where b.has_machine_days

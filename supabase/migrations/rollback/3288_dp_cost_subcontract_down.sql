@@ -4,6 +4,5 @@ create or replace function public.dp_cost_subcontract(p_org uuid, p_projects uui
 drop function if exists public.dp_certificate_work(uuid, uuid[]);
 drop function if exists public.dp_vendor_work(uuid, uuid[], date, date, uuid[], uuid[]);
 drop function if exists public.dp_vendor_lines(uuid, uuid[], date, date, uuid[], uuid[]);
-drop function if exists public.dp_bills(uuid, uuid[]);
 drop function if exists public.dp_cost_fold(public.dp_cost_row[]);
 drop function if exists public.dp_cost_entry(uuid, date, text, text, text, text, numeric, numeric, numeric, integer);
