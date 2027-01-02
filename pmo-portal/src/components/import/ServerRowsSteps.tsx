@@ -57,9 +57,10 @@ export function ServerPreview<Input>({ wiz, descriptor }: StepProps<Input>) {
     const col = wiz.mapping[key];
     return col == null ? '' : (wiz.parsed?.rows[row.index]?.[col] ?? '');
   };
+  // `$` keeps the built-in columns apart from a field of the same name.
   const columns: Column<RowOutcome>[] = [
-    { key: 'row', header: t('import:preview.row', 'Row'), kind: 'number', align: 'num', size: 64, cell: (row) => fileRow(row.index), exportValue: (row) => fileRow(row.index) },
-    { key: 'status', header: t('import:preview.status', 'Status'), kind: 'status', size: 130, exportValue: (row) => caseWord(row.case, t), cell: (row) => <StatusPill variant={CASE_VARIANT[row.case]} dot>{caseWord(row.case, t)}</StatusPill> },
+    { key: '$row', header: t('import:preview.row', 'Row'), kind: 'number', align: 'num', size: 64, cell: (row) => fileRow(row.index), exportValue: (row) => fileRow(row.index) },
+    { key: '$status', header: t('import:preview.status', 'Status'), kind: 'status', size: 130, exportValue: (row) => caseWord(row.case, t), cell: (row) => <StatusPill variant={CASE_VARIANT[row.case]} dot>{caseWord(row.case, t)}</StatusPill> },
     ...fields.map((field, position): Column<RowOutcome> => ({
       key: field.key,
       header: field.labelIsAppCopy ? withEnglishOrgTerms(field.label, locale) : field.label,
@@ -83,7 +84,7 @@ export function ServerPreview<Input>({ wiz, descriptor }: StepProps<Input>) {
         );
       },
     })),
-    { key: 'effect', header: t('import:server.effect', 'What happens'), kind: 'text', size: 300, exportValue: (row) => row.effect, cell: (row) => <span className={cn('break-words', row.case === 'refused' && 'text-destructive-text', row.case === 'unchanged' && 'text-muted-foreground')}>{row.effect}</span> },
+    { key: '$effect', header: t('import:server.effect', 'What happens'), kind: 'text', size: 300, exportValue: (row) => row.effect, cell: (row) => <span className={cn('break-words', row.case === 'refused' && 'text-destructive-text', row.case === 'unchanged' && 'text-muted-foreground')}>{row.effect}</span> },
   ];
 
   // While the check runs the same table holds grey shapes, so nothing moves when the answers come.
@@ -94,7 +95,7 @@ export function ServerPreview<Input>({ wiz, descriptor }: StepProps<Input>) {
     <div className="flex flex-col gap-3">
       <NumberReadingQuestion state={wiz.numberReading} />
       {status !== 'waiting' && (
-        <div className="flex flex-col gap-3" style={{ minHeight: frameRows * ROW_PX + CHROME_PX }} aria-busy={checking || undefined}>
+        <div className="flex flex-col gap-3" style={{ minHeight: frameRows * ROW_PX + CHROME_PX }} aria-busy={checking || undefined} data-ph-mask="true">
           {status === 'failed' ? (
             <ListState
               variant="error"
