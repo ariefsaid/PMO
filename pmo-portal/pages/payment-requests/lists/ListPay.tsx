@@ -378,7 +378,7 @@ export const ListPay: React.FC<ListPayProps> = ({ detail }) => {
                         <TableCell className={LINE_CELL}><ProjectName line={line} /></TableCell>
                         {channels && <TableCell className={LINE_CELL}>{line.payment_channel_name ?? t('noChannel')}</TableCell>}
                         <TableCell className={`${LINE_CELL} text-right whitespace-nowrap tabular-nums`}>{formatTableMoney(lineAmount(line), line.currency)}</TableCell>
-                        <TableCell className={`${LINE_CELL} pl-6`}><div className="flex items-start justify-between gap-2"><div className="min-w-0">{state(line)}</div>{menu(line)}</div></TableCell>
+                        <TableCell className={`${LINE_CELL} pl-6`}><div className="flex items-center gap-2"><div className="min-w-0 flex-1">{state(line)}</div>{menu(line)}</div></TableCell>
                       </TableRow>
                       {openId === line.id && <TableRow className="bg-muted/40 hover:bg-muted/40"><TableCell colSpan={span} className="p-0 pt-2 whitespace-normal"><PayForm phone={false} line={line} lines={lines} {...formOf(line)} /></TableCell></TableRow>}
                     </React.Fragment>

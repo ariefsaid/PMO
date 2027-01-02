@@ -229,7 +229,7 @@
     "foot": "Hanya tagihan yang belum dilunasi ikut masuk daftar."
   },
   "payables": {
-    "held": "Tunda: {{bill}}. Tagihan lain pembelian ini diblokir",
-    "heldOnly": "Tunda oleh pencocokan: {{bill}}"
+    "held": "{{bill}} ditahan. Tagihan lain pembelian ini diblokir",
+    "heldOnly": "Tagihan {{bill}} ditahan pencocokan"
   }
 }

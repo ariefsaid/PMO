@@ -742,9 +742,9 @@ describe('#3232 payables bill status — column and filter', () => {
     expect(screen.getByRole('row', { name: /Sinar Supplier/ })).toHaveTextContent('Awaiting payment');
   });
 
-  it('says Tunda and Supplier in Indonesian', () => {
+  it('says Ditahan and Supplier in Indonesian', () => {
     const { hub } = JSON.parse(readFileSync('public/locales/id/financeHub.json', 'utf8'));
-    expect([hub.fix.payables.status.held, hub.supplier]).toEqual(['Tunda', 'Supplier']);
+    expect([hub.fix.payables.status.held, hub.supplier]).toEqual(['Ditahan', 'Supplier']);
   });
 
   it('says that the other bills of a held purchase wait too', () => {

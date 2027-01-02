@@ -155,7 +155,7 @@
         "unknownSupplierInvoices_other": "{{count}} invoice, supplier belum dicatat",
         "statusHeader": "Status",
         "status": {
-          "held": "Tunda",
+          "held": "Ditahan",
           "scheduled": "Terjadwal",
           "awaiting": "Menunggu pembayaran"
         },
