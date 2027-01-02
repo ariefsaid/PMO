@@ -84,7 +84,10 @@ const openFromApprovals = async (page: Page) => {
   const row = page.getByText(new RegExp(`· ${DESCRIPTION}$`)).first();
   await expect(row).toBeVisible({ timeout: 30_000 });
   await row.click();
-  await expect(page.getByTestId('payment-request-facts').first()).toContainText(/Rina · Steps project .*1,110,000/);
+  // The chosen request shows each fact with its name; only the rows around it keep the facts on one line.
+  const facts = page.getByTestId('payment-request-facts').first();
+  await expect(facts.getByRole('term')).toHaveText(['Requested by', 'Amount', 'Project']);
+  await expect(facts.getByRole('definition')).toHaveText(['Rina', 'IDR 1,110,000', /^Steps project /]);
   await page.getByRole('link', { name: /^Open payment request/ }).first().click();
 };
 const noRequestWaits = async (page: Page) => {
