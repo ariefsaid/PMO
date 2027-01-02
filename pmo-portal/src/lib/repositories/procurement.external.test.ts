@@ -61,6 +61,7 @@ import {
 } from '@/src/lib/db/procurementLifecycle';
 import { createCompany, updateCompany } from '@/src/lib/db/companies';
 import { AppError } from '@/src/lib/appError';
+import type { PaymentRequestInvoiceInput } from '@/src/lib/repositories/procurement';
 
 // The single spy target for every "must never dispatch externally" assertion below. On a cold
 // ownership map every write in this file must leave this spy uncalled (AC-ENA-001).
@@ -677,4 +678,46 @@ describe('AC-ECA-020 a receipt, bill or payment on a pre-cut-over purchase is re
     releaseDetail({ id: 'proc-1' } as never);
     expect(await pending).toEqual({ id: 'proc-1', pre_cutover: false });
   });
+});
+
+describe('the ERP bill of a payment request', () => {
+  const REQUEST = '32680000-0000-4000-8000-000000001001';
+  const PURCHASE = '32680000-0000-4000-8000-000000000c01';
+  const intent = { id: REQUEST, idempotencyKey: REQUEST };
+  const input: PaymentRequestInvoiceInput = {
+    procurementId: PURCHASE, paymentRequestId: REQUEST, status: 'Received', invoiceDate: '2026-12-01', referenceNumber: 'INV-1', amount: 111,
+    taxTreatment: 'inclusive', taxAmount: 11, withheldAmount: 2, withheldPphType: 'pph23', currency: 'IDR', description: 'First half',
+  };
+  const sent = {
+    id: REQUEST, erp_doc_kind: 'purchase-invoice', paymentRequestId: REQUEST, procurementId: PURCHASE, amount: 100, currency: 'IDR',
+    taxAmounts: { vatAmount: 11, withheldAmount: 2, pphType: 'pph23' }, invoiceNumber: 'INV-1', invoiceDate: '2026-12-01', description: 'First half',
+  };
+
+  it('sends the net amount, the taxes and the invoice facts; the request id is the record id and the key', async () => {
+    dispatchSpy.mockResolvedValue({ canonical: { id: REQUEST } } as never);
+    await expect(repositories.procurement.createInvoice(input, intent)).resolves.toEqual({ id: REQUEST });
+    expect(dispatchSpy.mock.calls).toEqual([['procurement', 'create', sent, { idempotencyKey: REQUEST }]]);
+  });
+  it('a retry sends the same command', async () => {
+    dispatchSpy.mockRejectedValueOnce(new AppError('no answer', 'external-unreachable')).mockResolvedValue({ canonical: { id: REQUEST } } as never);
+    await expect(repositories.procurement.createInvoice(input, intent)).rejects.toMatchObject({ code: 'external-unreachable' });
+    await repositories.procurement.createInvoice(input, intent);
+    expect(dispatchSpy.mock.calls[1]).toEqual(dispatchSpy.mock.calls[0]);
+  });
+  it('carries the tax ids chosen for Odoo', async () => {
+    dispatchSpy.mockResolvedValue({ canonical: { id: REQUEST } } as never);
+    await repositories.procurement.createInvoice({ ...input, taxIds: ['7'] } as PaymentRequestInvoiceInput, intent);
+    expect(dispatchSpy.mock.calls[0][2]).toMatchObject({ taxAmounts: { taxIds: ['7'] } });
+  });
+  it('is never recorded as a PMO bill, also when the ownership is not known or the ERP says the purchase is older than the connection', async () => {
+    vi.mocked(isPreCutoverProcurement).mockResolvedValue(true as never);
+    dispatchSpy.mockRejectedValue(new AppError('older', 'pre-cutover'));
+    await expect(repositories.procurement.createInvoice(input, intent)).rejects.toMatchObject({ code: 'pre-cutover' });
+    expect(createInvoice).not.toHaveBeenCalled();
+  });
+  it.each([['another key', { id: REQUEST, idempotencyKey: PURCHASE }], ['another record id', { id: PURCHASE, idempotencyKey: REQUEST }], ['no intent', undefined]])(
+    'is refused before it is sent with %s', async (_why, wrong) => {
+      await expect(repositories.procurement.createInvoice(input, wrong)).rejects.toMatchObject({ code: 'commit-rejected' });
+      expect(dispatchSpy).not.toHaveBeenCalled();
+    });
 });

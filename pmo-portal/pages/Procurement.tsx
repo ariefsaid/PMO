@@ -17,6 +17,7 @@ import { Icon } from '@/src/components/blocks/Icon';
 import { ListState } from '@/src/components/blocks/ListState';
 import { useListStateCopy } from '@/src/components/blocks/useListStateCopy';
 import { ListFilterChips, type ListFilterDef } from './lists/ListFilterChips';
+import { RequestPaymentAction } from './payment-requests/slots/RequestPaymentAction';
 import { useUpdateQuery } from '@/src/hooks/useUrlFilters';
 import { ExportButton } from '@/src/components/export';
 import type { ImportWizardProps } from '@/src/components/import/ImportWizard';
@@ -147,6 +148,10 @@ function distinctOptions<T extends string>(entries: Array<{ value: T | null; lab
   }
   return [...options].map(([value, label]) => ({ value, label })).sort((a, b) => a.label.localeCompare(b.label));
 }
+
+const requestPaymentAction = (row: ProcurementWithRefs) => (
+  <RequestPaymentAction procurementId={row.id} projectId={row.project_id} status={row.status} placement="quick-view" />
+);
 
 export interface ProcurementPageProps {
   /** A project's own procurements (#3283): the project tab renders this same list, fixed to one project. */
@@ -837,11 +842,12 @@ export const ProcurementPage: React.FC<ProcurementPageProps> = ({ projectId: fix
 
           {/* Every row the person may list, not the filtered ones: a shared ?open= link opens a purchase the filter hides. */}
           {ready && tab !== 'orphans' && currentView !== 'table' && all.length > 0 && (
-            <ProcurementBlock drawerOnly projectId={fixedProjectId} providedRows={all} providedMayOrder={scopedPurchaseRead ? mayOrder : undefined} />
+            <ProcurementBlock drawerOnly quickViewAction={requestPaymentAction} projectId={fixedProjectId} providedRows={all} providedMayOrder={scopedPurchaseRead ? mayOrder : undefined} />
           )}
 
           {(partialPage || (ready && tab !== 'orphans' && tabRows.length > 0 && currentView === 'table')) && (
             <ProcurementBlock
+              quickViewAction={requestPaymentAction}
               projectId={fixedProjectId}
               providedRows={partialPage ? scopedQuery.loaded : scopedPurchaseRead ? data : undefined}
               partialTotal={partialPage ? scopedQuery.first?.total : undefined}
@@ -884,5 +890,9 @@ export const ProcurementPage: React.FC<ProcurementPageProps> = ({ projectId: fix
     </FigureScope>
   );
 };
+
+export { PaymentRequestList } from './payment-requests/PaymentRequestList';
+export { PaymentRequestForm } from './payment-requests/PaymentRequestForm';
+export { PaymentRequestPage } from './payment-requests/PaymentRequestPage';
 
 export default ProcurementPage;

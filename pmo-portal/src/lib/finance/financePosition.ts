@@ -4,7 +4,7 @@ import { clientInvoiceDueNowCents, clientInvoiceOverdueDays, deriveArDueDate, no
 import { knownUnappliedCash } from '@/src/lib/revenue/receiptAllocation';
 import { isOpenClientInvoiceStatus } from '@/src/lib/revenue/clientInvoiceStatus';
 import { toCents } from '@/src/lib/moneyCents';
-import { supplierUnpaid } from '@/src/lib/procurement/procurementMoney';
+import { isLiveBill, supplierUnpaid, type ProcurementMoneyInput } from '@/src/lib/procurement/procurementMoney';
 
 export type CurrencyTotals = Record<string, number>;
 
@@ -80,9 +80,11 @@ export function groupUnknownOverdueReceivablesByAge(overdue: FinancePosition['ov
   return { counts, total };
 }
 
-/** The one shared predicate for the dashboard's Ready to pay list and Finance payables. */
-export function isProcurementReadyToPay(procurement: Pick<ProcurementWithRefs, 'status'>): boolean {
-  return procurement.status === 'Vendor Invoiced';
+/** Whether a purchase waits for payment: while it is Vendor Invoiced, and while a bill of it is open, also with the status Paid.
+ *  The same rule as `supplier_open_balances` (3253), for the screens that hold the whole purchase list. */
+export function isProcurementReadyToPay(procurement: Pick<ProcurementWithRefs, 'status'> & ProcurementMoneyInput): boolean {
+  if (procurement.status === 'Vendor Invoiced') return true;
+  return procurement.status !== 'Cancelled' && procurement.status !== 'Rejected' && (supplierUnpaid(procurement).amount ?? 0) > 0;
 }
 
 function add(total: CurrencyTotals, currency: string, amountCents: number): void {
@@ -101,7 +103,7 @@ export function calendarAgeDays(date: string | null | undefined, today: string |
 /** Earliest supplier invoice date; creation and recorded-state timestamps are not invoice age. */
 export function supplierInvoiceDate(procurement: Pick<ProcurementWithRefs, 'procurement_invoices'>): string | null {
   return (procurement.procurement_invoices ?? [])
-    .filter((invoice) => !invoice.voided_at)
+    .filter(isLiveBill)
     .map((invoice) => invoice.invoice_date)
     .filter((date): date is string => Boolean(date))
     .sort()[0] ?? null;
@@ -205,9 +207,8 @@ export function buildFinancePosition(input: FinancePositionInput): FinancePositi
   const payablesAgeing: Record<string, PayablesAgeingBuckets> = {};
   let payablesUnknownCount = 0;
   for (const procurement of procurements) {
-    if (!isProcurementReadyToPay(procurement)) continue;
     const ageDays = calendarAgeDays(supplierInvoiceDate(procurement), today);
-    // Same unpaid basis as the Procurement list: supplier invoices less Paid payments.
+    // The payables read holds only purchases that wait for payment; the balance is the purchase list's own figure.
     const unpaid = supplierUnpaid(procurement);
     if (unpaid.unknown || unpaid.amount === null) {
       payablesUnknownCount += 1;

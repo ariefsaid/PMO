@@ -13,6 +13,10 @@ export const ProjectNew = lazyWithPreload(() => import('./pages/ProjectNew'));
 export const ProjectDetail = lazyWithPreload(() => import('./pages/project-detail/ProjectDetail'));
 export const SalesPipeline = lazyWithPreload(() => import('./pages/SalesPipeline'));
 export const ProcurementPage = lazyWithPreload(() => import('./pages/Procurement'));
+// The payment request screens are part of the two modules that carry them, so they add no script file.
+export const PaymentRequestsPage = lazyWithPreload(() => import('./pages/Procurement').then((module) => ({ default: module.PaymentRequestList })));
+export const PaymentRequestNewPage = lazyWithPreload(() => import('./pages/Procurement').then((module) => ({ default: module.PaymentRequestForm })));
+export const PaymentRequestRecordPage = lazyWithPreload(() => import('./pages/Procurement').then((module) => ({ default: module.PaymentRequestPage })));
 export const ProcurementDetails = lazyWithPreload(() => import('./pages/ProcurementDetails'));
 export const ProcurementCreate = lazyWithPreload(() => import('./pages/ProcurementCreate'));
 export const TimesheetsPage = lazyWithPreload(() => import('./pages/Timesheets'));
@@ -90,6 +94,8 @@ export const ReceivablesPage = lazyWithPreload(() => import('./pages/finance/Rec
 export const BillingBoardPage = lazyWithPreload(() => import('./pages/BillingBoard'));
 export const BillingPlanPage = lazyWithPreload(() => import('./pages/BillingPlan'));
 export const PayablesPage = lazyWithPreload(() => import('./pages/finance/PayablesPage'));
+export const PaymentListsPage = lazyWithPreload(() => import('./pages/finance/PayablesPage').then((module) => ({ default: module.PaymentListsIndex })));
+export const PaymentListRecordPage = lazyWithPreload(() => import('./pages/finance/PayablesPage').then((module) => ({ default: module.PaymentListPage })));
 export const WorkInHandPage = lazyWithPreload(() => import('./pages/finance/WorkInHand'));
 export const OpeningBalancesPage = lazyWithPreload(() => import('./pages/finance/OpeningBalances'));
 export const ProfileSettingsPage = lazyWithPreload(() => import('./pages/ProfileSettings'));
@@ -218,11 +224,14 @@ const PRELOAD_RULES: PreloadRule[] = [
     { path: '/sales', chunks: [SalesPipeline], namespaces: ['sales', 'dashboard', 'project'] },
     // /sales/:id redirects to /projects/:projectId — start that download now.
     { path: '/sales/:opportunityId', chunks: [ProjectDetail, OverviewContent], namespaces: OVERVIEW_NAMESPACES },
-    { path: '/procurement', chunks: [ProcurementPage], namespaces: ['procurement', 'procurementList', 'commonPages', 'ui', 'dashboard', 'home', 'status'] },
+    { path: '/procurement', chunks: [ProcurementPage], namespaces: ['procurement', 'procurementList', 'commonPages', 'ui', 'dashboard', 'home', 'status', 'paymentRequests'] },
+    { path: '/payment-requests/new', chunks: [PaymentRequestNewPage], namespaces: ['paymentRequests', 'commonPages'] },
+    { path: '/payment-requests/:id', chunks: [PaymentRequestRecordPage], namespaces: ['paymentRequests', 'commonPages', 'paymentRequestsSteps', 'paymentRequestsImport'] },
+    { path: '/payment-requests', chunks: [PaymentRequestsPage], namespaces: ['paymentRequests', 'commonPages'] },
     { path: '/procurement/new', chunks: [ProcurementCreate], namespaces: ['procurementCreate', 'purchaseTypes'] },
     { path: '/procurement/:procurementId/purchase-orders/:orderId/print', chunks: [PurchaseOrderPrintPage], namespaces: ['procurement'], dataCode: purchaseCode },
-    { path: '/procurement/:procurementId/:tab', chunks: [ProcurementDetails], namespaces: ['procurement', 'procurementCreate', 'procurementRecord', 'purchaseTypes', 'equipment', 'commonPages', 'waitingList', 'workOrderCost', 'approvalInbox'], dataCode: purchaseCode },
-    { path: '/procurement/:procurementId', chunks: [ProcurementDetails], namespaces: ['procurement', 'procurementCreate', 'procurementRecord', 'purchaseTypes', 'equipment', 'commonPages', 'waitingList', 'workOrderCost', 'approvalInbox'], dataCode: purchaseCode },
+    { path: '/procurement/:procurementId/:tab', chunks: [ProcurementDetails], namespaces: ['procurement', 'procurementCreate', 'procurementRecord', 'purchaseTypes', 'equipment', 'commonPages', 'waitingList', 'workOrderCost', 'approvalInbox', 'paymentRequests'], dataCode: purchaseCode },
+    { path: '/procurement/:procurementId', chunks: [ProcurementDetails], namespaces: ['procurement', 'procurementCreate', 'procurementRecord', 'purchaseTypes', 'equipment', 'commonPages', 'waitingList', 'workOrderCost', 'approvalInbox', 'paymentRequests'], dataCode: purchaseCode },
     { path: '/purchase-types/settings', chunks: [PurchaseTypeSettingsPage], namespaces: ['purchaseTypes', 'administration', 'emailNotifications', 'plans', 'costAttribution'] },
     { path: '/equipment-plans', chunks: [EquipmentPlansPage], namespaces: ['equipmentPlans', 'equipment'] },
     { path: '/equipment-plans/settings', chunks: [EquipmentPlanSettingsPage], namespaces: ['equipmentPlans', 'administration', 'emailNotifications', 'plans', 'costAttribution'] },
@@ -290,7 +299,7 @@ const PRELOAD_RULES: PreloadRule[] = [
     { path: '/clearance/:personId', chunks: [PersonClearancePage], namespaces: ['administration', 'equipment'] },
     // The Clearance page of one person, drawn inside Administration.
     { path: '/administration/clearance/:personId', chunks: [PersonClearancePage], namespaces: ['administration', 'equipment', 'emailNotifications', 'plans', 'costAttribution'] },
-    { path: '/administration/all-settings', chunks: [AllSettingsPage], namespaces: ['administration', 'commonPages', 'siteReport', 'workInHand', 'billingSteps', 'emailNotifications', 'plans', 'costAttribution'] },
+    { path: '/administration/all-settings', chunks: [AllSettingsPage], namespaces: ['administration', 'commonPages', 'siteReport', 'workInHand', 'billingSteps', 'emailNotifications', 'plans', 'costAttribution', 'paymentRequests'] },
     { path: '/administration/scheduled-reports', chunks: [AdministrationPage], namespaces: ['administration', 'emailNotifications', 'commonPages', 'plans', 'costAttribution'] },
     { path: '/administration/:section', chunks: [AdministrationPage], namespaces: ['administration', 'costAttribution', 'plans', 'procurement', 'safety', 'commonPages', 'tasks', 'emailNotifications'] },
     { path: '/administration', chunks: [AdministrationPage], namespaces: ['administration', 'costAttribution', 'plans', 'procurement', 'safety', 'commonPages'] },
@@ -301,6 +310,8 @@ const PRELOAD_RULES: PreloadRule[] = [
     { path: '/finance/receivables/payments', chunks: [ReceivablesPage], namespaces: ['finance', 'financeHub', 'status', 'commonPages', 'dashboard'] },
     { path: '/finance/billing-board', chunks: [BillingBoardPage], namespaces: ['finance', 'financeHub', 'billingSteps'], dataCode: billingBoardCode },
     { path: '/finance/billing-plan', chunks: [BillingPlanPage], namespaces: ['finance', 'financeHub'], dataCode: billingPlanCode },
+    { path: '/finance/payment-lists/:id', chunks: [PaymentListRecordPage], namespaces: ['paymentRequests', 'paymentLists'] },
+    { path: '/finance/payment-lists', chunks: [PaymentListsPage], namespaces: ['paymentRequests', 'paymentLists'] },
     { path: '/finance/payables', chunks: [PayablesPage], namespaces: ['finance', 'financeHub', 'dashboard', 'procurement'] },
     { path: '/finance/reports', chunks: [ManagementPackPage], namespaces: ['finance', 'financeHub', 'dashboard'], dataCode: () => import('@/src/lib/repositories/reporting') },
     { path: '/finance/work-in-hand', chunks: [WorkInHandPage], namespaces: ['workInHand', 'financeHub', 'dashboard'], dataCode: workInHandCode },
@@ -313,7 +324,7 @@ const PRELOAD_RULES: PreloadRule[] = [
     { path: '/incoming-payments', chunks: [ReceivablesPage], namespaces: ['finance', 'financeHub', 'status', 'commonPages', 'dashboard'] },
     { path: '/revenue-by-project', chunks: [ManagementPackPage], namespaces: ['finance', 'financeHub', 'dashboard'] },
     // The old address only forwards to Purchases, so it starts that page's code too.
-    { path: '/erp-purchases', chunks: [ErpPurchasesPage, ProcurementPage], namespaces: ['finance', 'procurement', 'procurementList', 'commonPages', 'ui', 'dashboard', 'home', 'status'] },
+    { path: '/erp-purchases', chunks: [ErpPurchasesPage, ProcurementPage], namespaces: ['finance', 'procurement', 'procurementList', 'paymentRequests', 'commonPages', 'ui', 'dashboard', 'home', 'status'] },
     { path: '/financial-statements', chunks: [FinancialStatementsPage], namespaces: ['finance', 'financeHub'] },
     { path: '/integrations', chunks: [IntegrationsPage], namespaces: ['administration'] },
     // A view is user-composed from arbitrary panels: there is no fixed catalogue set to preload, and

@@ -249,6 +249,24 @@ describe('procurement record panels', () => {
     expect(within(money).queryByTestId('money-unpaid-sum')).not.toBeInTheDocument();
   });
 
+  const withheldBill = (bill: object, payments: object[]) => render(<ProcurementMoneySummary procurement={{
+    ...procurement, total_value: 1_110_000, invoices: [{ amount: 1_110_000, tax_treatment: 'inclusive', tax_amount: 110_000, withheld_amount: 20_000, voided_at: null, ...bill }], payments,
+  } as unknown as ProcurementDetail} linkedDocuments={[]} isEngineer={false} budgetSignal={null} />);
+  it('a bill paid without its withheld tax shows no unpaid amount', () => {
+    withheldBill({}, [{ amount: 1_090_000, status: 'Paid' }]);
+    expect(screen.queryByText(/^Unpaid/)).not.toBeInTheDocument();
+    expect(screen.queryByText('$20,000')).not.toBeInTheDocument();
+  });
+  it('the sum under Unpaid names the withheld tax', () => {
+    const { unmount } = withheldBill({}, []);
+    expect(screen.getByText('$1,090,000')).toBeInTheDocument();
+    expect(screen.getByTestId('money-unpaid-sum')).toHaveTextContent(/^Invoiced \$1,110,000 − withheld tax \$20,000$/);
+    unmount();
+    withheldBill({ amount: 1_000_000, tax_treatment: 'exclusive' }, [{ amount: 90_000, status: 'Paid' }]);
+    expect(screen.getAllByText('$1,000,000')).toHaveLength(2); // Unpaid and Invoiced
+    expect(screen.getByTestId('money-unpaid-sum')).toHaveTextContent(/^Before tax \$1,000,000 \+ tax \$110,000 − withheld tax \$20,000 − paid \$90,000$/);
+  });
+
   it('#3864 a bill kept in an accounting system keeps its outstanding amount and shows no sum', () => {
     render(<ProcurementMoneySummary procurement={procurement} linkedDocuments={[overdueInvoice]} isEngineer={false} budgetSignal={null} />, { wrapper: MemoryRouter });
     const money = screen.getByTestId('procurement-money-summary');

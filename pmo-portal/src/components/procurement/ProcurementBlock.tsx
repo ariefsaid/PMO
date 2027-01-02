@@ -125,6 +125,8 @@ export interface ProcurementBlockProps {
    * `providedRows` itself (the Board and Grouped views) and has already narrowed them to what the person may list.
    */
   drawerOnly?: boolean;
+  /** An extra action in the quick view of a purchase, given by the host page. Keep it stable: this block is memoised on its props. */
+  quickViewAction?: (row: ProcurementWithRefs) => React.ReactNode;
 }
 
 const STAGE_ICON: Record<(typeof PROCUREMENT_STAGES)[number], { name: IconName; tone: Tone }> = {
@@ -344,7 +346,7 @@ const DrawerHistoryLink: React.FC<{ procurementId: string; hideAmounts: boolean 
   );
 };
 
-export const ProcurementBlock: React.FC<ProcurementBlockProps> = React.memo(function ProcurementBlock({ projectId, providedRows: hostRows, providedMayOrder, partialTotal, rowFilter, rowOrder, groupBy, groupOrder, groupLabel, filtersOutside = false, hiddenColumns, groupHeader, onClearFilters, onCountChange, summaryExtra, showStageBand = true, waitingReasons, drawerOnly = false }) {
+export const ProcurementBlock: React.FC<ProcurementBlockProps> = React.memo(function ProcurementBlock({ projectId, providedRows: hostRows, providedMayOrder, partialTotal, rowFilter, rowOrder, groupBy, groupOrder, groupLabel, filtersOutside = false, hiddenColumns, groupHeader, onClearFilters, onCountChange, summaryExtra, showStageBand = true, waitingReasons, drawerOnly = false, quickViewAction }) {
   const summaryTarget = React.useContext(ListSummaryTargetContext);
   const { t } = useTranslation('procurement');
   // The state main action reuses the record page's labels, which live in the common catalogue.
@@ -1176,6 +1178,7 @@ export const ProcurementBlock: React.FC<ProcurementBlockProps> = React.memo(func
           {drawerMain && <Button size="sm" onClick={runDrawerMain} disabled={transition.isPending || (drawerMain.transition.to === 'Requested' && (drawerDetails?.items?.length ?? 0) === 0)}>
             {drawerMain.label}
           </Button>}
+          {quickViewAction?.(selected)}
           <Link
             to={`/procurement/${selected.id}`}
             onClick={(event) => {

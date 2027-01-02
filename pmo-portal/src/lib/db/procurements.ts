@@ -28,8 +28,9 @@ export type ProcurementWithRefs = ProcurementRow & {
   purchase_requests?: Pick<Tables<'purchase_requests'>, 'amount' | 'date' | 'created_at' | 'external_ref'>[];
   purchase_orders?: Pick<Tables<'purchase_orders'>, 'amount' | 'date' | 'created_at' | 'external_ref'>[];
   receipts?: Pick<Tables<'procurement_receipts'>, 'receipt_date' | 'created_at'>[];
-  procurement_invoices?: (Pick<Tables<'procurement_invoices'>, 'amount' | 'invoice_date' | 'created_at' | 'erp_outstanding_amount' | 'external_ref'> & { id?: string; currency?: string | null; voided_at?: string | null; status?: Tables<'procurement_invoices'>['status'] | null })[];
-  payments?: (Pick<Tables<'payments'>, 'amount' | 'date' | 'created_at' | 'status'> & { invoice_id?: string | null; currency?: string | null })[];
+  procurement_invoices?: (Pick<Tables<'procurement_invoices'>, 'amount' | 'invoice_date' | 'created_at' | 'erp_outstanding_amount' | 'external_ref'>
+    & Partial<Pick<Tables<'procurement_invoices'>, 'tax_treatment' | 'tax_amount' | 'withheld_amount' | 'deduction_amount' | 'erp_docstatus' | 'erp_cancelled_at'>> & { id?: string; currency?: string | null; voided_at?: string | null; status?: Tables<'procurement_invoices'>['status'] | null })[];
+  payments?: (Pick<Tables<'payments'>, 'amount' | 'date' | 'created_at' | 'status'> & Partial<Pick<Tables<'payments'>, 'erp_docstatus' | 'erp_cancelled_at'>> & { invoice_id?: string | null; currency?: string | null })[];
 };
 
 /** Every non-empty external reference on a case's PR / PO / vendor-invoice records, in that order. */
@@ -48,13 +49,17 @@ const SELECT =
 const SELECT_SHARED_LIST =
   '*, project:projects(name,short_name,code,project_manager_id), vendor:companies(name), requested_by:profiles!procurements_requested_by_id_fkey(full_name)';
 
+/** What a screen needs to work out the open amount of a bill (`supplierUnpaid`). */
+const BILL_MONEY = 'id,amount,tax_treatment,tax_amount,withheld_amount,deduction_amount,erp_docstatus,erp_cancelled_at';
+const PAYMENT_MONEY = 'invoice_id,amount,erp_docstatus,erp_cancelled_at';
+
 const PROCUREMENT_LIST_DETAILS = [
   'status_events:procurement_status_events(to_status,created_at)',
   'purchase_requests(amount,date,created_at,external_ref)',
   'purchase_orders(amount,date,created_at,external_ref)',
   'receipts:procurement_receipts(receipt_date,created_at)',
-  'procurement_invoices(id,currency,amount,invoice_date,created_at,erp_outstanding_amount,external_ref,voided_at,status)',
-  'payments(invoice_id,currency,amount,date,created_at,status)',
+  `procurement_invoices(${BILL_MONEY},currency,invoice_date,created_at,erp_outstanding_amount,external_ref,voided_at,status)`,
+  `payments(${PAYMENT_MONEY},currency,date,created_at,status)`,
 ].join(', ');
 
 /** Procurement index select: references for search plus the shared list's money/stage inputs.
@@ -72,7 +77,7 @@ const SELECT_LEAN_DETAILS =
   `*, project:projects(name,short_name,code,project_manager_id), vendor:companies(name), requested_by:profiles!procurements_requested_by_id_fkey(full_name), ${LEAN_DETAILS}`;
 
 /** Home's ready-to-pay table: no project, request, order, route or header-detail payload. */
-const SELECT_HOME_READY_TO_PAY = 'id,title,status,currency,vendor:companies(name),procurement_invoices(amount,invoice_date,voided_at),payments(amount,status)';
+const SELECT_HOME_READY_TO_PAY = `id,title,status,currency,vendor:companies(name),procurement_invoices(${BILL_MONEY},invoice_date,voided_at),payments(${PAYMENT_MONEY},status)`;
 
 /** Record search and the link dialog read only these columns: no commitments, no approval routes, no money. */
 const NARROW_SELECT = { search: 'id,title,code,pr_number', link: 'id,title,status,currency,project_id,vendor:companies(name)' } as const;
@@ -292,7 +297,7 @@ export async function getProcurementHeadline(client: typeof supabase = supabase,
 }
 
 export async function listProcurements(
-  opts?: { signal?: AbortSignal; narrow?: 'search' | 'link'; withRefs?: boolean; withSharedDetails?: boolean; lean?: boolean; homeReadyToPay?: boolean; status?: ProcurementRow['status']; scope?: { userId: string } },
+  opts?: { signal?: AbortSignal; narrow?: 'search' | 'link'; withRefs?: boolean; withSharedDetails?: boolean; lean?: boolean; payable?: boolean; homeReadyToPay?: boolean; status?: ProcurementRow['status']; scope?: { userId: string } },
   client: typeof supabase = supabase,
 ): Promise<ProcurementWithRefs[]> {
   opts?.signal?.throwIfAborted();
@@ -300,13 +305,16 @@ export async function listProcurements(
   const selection = opts?.narrow ? NARROW_SELECT[opts.narrow] : opts?.homeReadyToPay ? SELECT_HOME_READY_TO_PAY : opts?.lean ? SELECT_LEAN_DETAILS : opts?.withSharedDetails ? COMPANY_LIST_SELECT : opts?.withRefs ? SELECT_WITH_REFS : SELECT;
   const filtered = <Q extends { eq: (c: string, v: string) => Q; or: (f: string) => Q }>(query: Q): Q => {
     let q = query;
-    // #3203: the home's Ready to pay card reads only vendor-invoiced purchases.
-    if (opts?.homeReadyToPay) q = q.eq('status', 'Vendor Invoiced');
-    else if (opts?.status) q = q.eq('status', opts.status);
+    if (opts?.status) q = q.eq('status', opts.status);
     if (scopeFilter) q = q.or(scopeFilter);
     return q;
   };
   type Page = { data: ProcurementWithRefs[] | null; error: { message: string; code?: string } | null; count?: number | null };
+  // The database decides which purchases wait for payment; amounts follow the price setting, as in the masked view.
+  if (opts?.payable || opts?.homeReadyToPay) return fetchAllRowsByKeyset((afterId, limit) => {
+    const query = client.rpc('supplier_payables').select(maskSelection(selection)).order('id', { ascending: true }).limit(limit);
+    return (afterId === null ? query : query.gt('id', afterId)).overrideTypes<ProcurementWithRefs[], { merge: false }>();
+  }, undefined, opts.signal);
   const data = await fetchAllRowsByKeysetRanges(
     (afterId, limit, upToId, withCount) => {
       // The company list can be much larger than the planner's estimate. An exact count lets

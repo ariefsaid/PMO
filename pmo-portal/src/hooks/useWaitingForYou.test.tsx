@@ -68,6 +68,30 @@ describe('useWaitingForYou', () => {
     expect(result.current.countFor('leave')).toBe(1);
   });
 
+  it('a purchase that the waiting request names stands once, as the request', () => {
+    h.database = { data: [{ ...dbRow('payment_request', 'r1', '2026-11-01T00:00:00Z'), purchaseId: 'p1' }], isPending: false, isError: false, refetch: () => undefined };
+    const { result } = renderHook(() => useWaitingForYou(), { wrapper });
+    expect(result.current.countFor('procurement')).toBe(0);
+    expect(result.current.countFor('payment_request')).toBe(1);
+    expect(result.current.count).toBe(result.current.entries.length);
+  });
+
+  it('a purchase stays when the request does not name it, and no purchase is listed before the database has answered', () => {
+    h.database = { data: [{ ...dbRow('payment_request', 'r1', '2026-11-01T00:00:00Z'), purchaseId: null }], isPending: false, isError: false, refetch: () => undefined };
+    const { result, unmount } = renderHook(() => useWaitingForYou(), { wrapper });
+    expect(result.current.countFor('procurement')).toBe(1);
+    unmount();
+    h.database = { data: undefined, isPending: true, isError: false, refetch: () => undefined };
+    const waiting = renderHook(() => useWaitingForYou(), { wrapper });
+    expect(waiting.result.current.countFor('procurement')).toBe(0);
+    expect(waiting.result.current.pendingKinds).toContain('procurement');
+    waiting.unmount();
+    h.database = { data: undefined, isPending: false, isError: true, refetch: () => undefined };
+    const failed = renderHook(() => useWaitingForYou(), { wrapper });
+    expect(failed.result.current.countFor('procurement')).toBe(1);
+    expect(failed.result.current.count).toBeUndefined();
+  });
+
   it('PERF-3182 the expense-claim read is requested only for a role that can decide claims', () => {
     renderHook(() => useWaitingForYou(), { wrapper });
     expect(h.expenseAsked.every((on) => on === true)).toBe(true);

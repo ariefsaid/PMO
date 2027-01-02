@@ -85,6 +85,12 @@ export const ALLOWED_SKIPS = [
     restore: 'Run with scripts/with-erpnext-lock.sh scripts/serve-functions.sh -- scripts/e2e-local.sh --reset --project=serial --workers=1 e2e/serial/AC-VPAY-001-vendor-payment-form.spec.ts (passed 2026-10-08, #910).',
     verified: '2026-10-08',
   },
+  {
+    file: 'serial/AC-PRQ-ERP-001-request-to-bill-and-payment.spec.ts',
+    reason: 'Payment requests sent as a bill and paid through a real ERPNext; requires the local served-functions lane and throwaway ERPNext bench.',
+    restore: 'Run with scripts/with-erpnext-lock.sh scripts/serve-functions.sh -- scripts/e2e-local.sh --project=serial --workers=1 e2e/serial/AC-PRQ-ERP, with the test-fault settings that the spec header names.',
+    verified: '2027-01-02',
+  },
   // ── Served lane absent: config.toml sets [edge_runtime] enabled = false in CI *and* local, so
   // nothing serves functions/v1 unless scripts/serve-functions.sh is running (it exports
   // SUPABASE_FUNCTIONS_URL). These run in the served lane and skip everywhere else.

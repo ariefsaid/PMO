@@ -616,6 +616,15 @@ describe('S-18 UX-060: phone width renders the unified queue + preview grammar',
     expect(within(preview).getByRole('heading', { name: /Structural steel/i })).toBeInTheDocument();
   });
 
+  it('a payment request and the purchase that it decides stand as one row', () => {
+    procState.data = [{ id: 'pr-1', title: 'Structural steel', status: 'Requested', requested_by_id: 'someone', total_value: 1000, currency: 'EUR' }, { id: 'pr-2', title: 'Crane rental', status: 'Requested', requested_by_id: 'someone', total_value: 1000, currency: 'EUR' }];
+    databaseState.data = [{ kind: 'payment_request', recordId: 'r1', projectId: null, title: 'PP-0001 · Steel bill', createdAt: '2026-01-01T00:00:00Z', requesterName: 'Ada', amount: 1110, currency: 'EUR', projectName: 'Tower A', purchaseId: 'pr-1' }];
+    onTestFinished(() => { databaseState.data = []; procState.data = []; });
+    renderPage('all', true);
+    const rows = [...screen.getByTestId('approvals-queue-list').querySelectorAll('button[data-queue-key]')].map((row) => row.getAttribute('data-queue-key'));
+    expect(rows.sort()).toEqual(['payment_request:r1', 'procurement:pr-2']);
+  });
+
   it('selecting a timesheet row previews it in the same preview region with its decision controls', async () => {
     queryState.data = submittedSheets;
     procState.data = [{ id: 'pr-1', title: 'Structural steel', status: 'Requested', requested_by_id: 'someone', total_value: 1000, currency: 'EUR' }];

@@ -72,6 +72,7 @@ export const ORG_SETTINGS = {
   spendApprovalTiers: { group: 'purchasing', writers: ['Admin'], route: '/administration/accounting#spend-approvers', manage: 'orgAccounting', covers: ['spend_approval_settings'] },
   hidePrices: { group: 'purchasing', writers: ['Admin'], route: '/administration/accounting#org-hide-prices', manage: 'orgAccounting', switch: 'hidePrices', covers: ['organizations.hide_prices_from_requesters', 'useHidePricesEnabled'] },
   materialRequests: { group: 'purchasing', writers: ['Admin'], route: '/administration/material-requests', manage: 'approvalChain', covers: ['material_request_settings', 'useMaterialRequestSetting', 'useDeliveryNoteSettings', 'useApproverInboxSetting'] },
+  paymentRequests: { group: 'purchasing', writers: ['Admin'], route: '/administration/accounting#payment-requests', manage: 'orgAccounting', switch: 'paymentRequests', covers: ['organizations.payment_requests_enabled', 'payment_request_settings', 'usePaymentRequestSettings'] },
   procurementGates: { group: 'purchasing', writers: ['Admin'], route: '/administration/accounting#procurement-gates-heading', manage: 'orgAccounting', covers: [] },
   billingPlan: { group: 'money', writers: ['Admin', 'Finance'], route: '/finance/billing-plan', covers: ['org_billing_plan_settings', 'useBillingPlanSettings'] },
   workInHandCapacity: { group: 'money', writers: ['Admin'], route: '/administration/projects#work-in-hand-capacity', manage: 'workInHandCapacity', covers: ['organizations.work_in_hand_monthly_capacity'] },

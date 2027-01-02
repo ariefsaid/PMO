@@ -172,15 +172,26 @@ select ok(
                        -- it reports come from capture_assigned_gl and the commitment readers, never from the documents' faces as actuals.
                        -- The stage helper reads the linked invoices' ERP status to set a captured purchase's stage; no amount.
                        'capture_assignment_family','capture_family_stage',
-                       -- AMENDED BY 1150 (#2583): the supplier supply-risk suggestion reads a case's linked ERP invoice/payment documents
-                       -- (the view) to state the SAME unpaid figure /finance/payables shows; it ages a supplier's balance, never feeds actuals.
-                       'vendor_supply_risk_suggestion',
-                       -- AMENDED BY 2814 (#3045): the home screen's supplier-balance totals read the linked documents (the view) to total what
-                       -- is owed per currency; a stable read that writes nothing and never feeds actuals.
-                       'get_supplier_payables_totals',
+                       -- AMENDED BY 3253: one balance rule reads a purchase's linked ERP invoice and payment documents. Payables, the purchase list, the
+                       -- home totals and the supply-risk suggestion read that rule. It states what is owed, writes nothing and never feeds actuals.
+                       'supplier_open_balances',
+                       -- AMENDED BY 3235: the open amount of a bill is less the linked ERP payments of its purchase; the same kind of read.
+                       'payment_list_open_amounts',
                        -- AMENDED BY 3023: the scoped purchase page reads the linked ERP document view for stage dates and totals; a stable
                        -- caller-scoped read that writes nothing and never feeds actuals.
-                       'purchase_list_page'))
+                       'purchase_list_page',
+                       -- AMENDED BY 3231: the purchase state rule of payment requests asks whether a linked ERP receipt or bill exists, as the gate
+                       -- reader procurement_gate_violation above does; it returns no amount to any actuals reader.
+                       'payment_request_purchase_state_refusal',
+                       -- AMENDED BY 3235: a payment request asks whether its net fits the approved amount of the purchase, and a linked ERP bill is one
+                       -- of the live bills of that purchase. An ERP purchase takes one bill, so one function asks whether a linked bill exists. Both only
+                       -- refuse.
+                       'payment_request_live_bill_net','payment_request_erp_one_bill_refusal',
+                       -- AMENDED BY 3241: the approval asks the same about the amount. It only refuses and feeds no actuals.
+                       'payment_request_assert_bill_fits',
+                       -- AMENDED BY 3241: the expense account of a request without an order is named only when the purchase has no linked ERP order. It
+                       -- reads whether one exists and no amount.
+                       'payment_request_erp_account'))
   and not exists (select 1 from pg_views where schemaname = 'public' and definition ilike '%erp_purchase_documents%'
                     and viewname not in ('erp_purchase_documents_linked','erp_purchase_orphans','erp_purchase_orphans_all')),
   'AC-EPR-006 (re-baselined by AC-PFE-005) ERP purchases never feed actuals; only named link/commitment readers and refresh triggers touch the table');

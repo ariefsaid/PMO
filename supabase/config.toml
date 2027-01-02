@@ -655,3 +655,9 @@ verify_jwt = true
 # docs/specs/ops-metrics-relay.spec.md).
 [functions.ops-metrics]
 verify_jwt = false
+
+# ── Edge Function: payment-request-import-links ───────────────────────────────
+# verify_jwt = false: the handler verifies the caller JWT itself and returns a typed 401, then asks for an active Admin of the
+# organisation that holds the import before it reads a row or opens an address.
+[functions.payment-request-import-links]
+verify_jwt = false

@@ -24,6 +24,8 @@ function recordName(kind: DecisionQueueKind, t: Translate): string {
     case 'stock_writeoff': return t('approvalInbox:recordBar.names.stock_writeoff', 'stock document');
     case 'attendance_decision': return t('approvalInbox:recordBar.names.attendance_decision', 'site report');
     case 'order_receiving': return t('approvalInbox:recordBar.names.order_receiving', 'receiving');
+    case 'payment_request': return t('approvalInbox:recordBar.names.payment_request', 'payment request');
+    case 'payment_list': return t('approvalInbox:recordBar.names.payment_list', 'payment list');
     case 'imprest': return t('approvalInbox:recordBar.names.imprest', 'site cash');
     default: return t('approvalInbox:recordBar.recordFallback', 'record');
   }

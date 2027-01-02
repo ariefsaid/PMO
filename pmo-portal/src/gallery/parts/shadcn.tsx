@@ -23,6 +23,7 @@ import { Skeleton } from '@/src/components/shadcn/skeleton';
 import { Spinner } from '@/src/components/shadcn/spinner';
 import { Table, TableBody, TableCaption, TableCell, TableFooter, TableHead, TableHeader, TableRow } from '@/src/components/shadcn/table';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/src/components/shadcn/tabs';
+import { ToggleGroup, ToggleGroupItem } from '@/src/components/shadcn/toggle-group';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/src/components/shadcn/tooltip';
 import { formatCompactCurrency } from '@/src/lib/format';
 import { getDateFnsLocale } from '@/src/lib/locale/dateFnsLocale';
@@ -193,6 +194,13 @@ export const shadcnParts: GalleryPart[] = [
       <Tabs key={variant} defaultValue="a"><TabsList variant={variant}><TabsTrigger value="a">{s.w.itemA}</TabsTrigger><TabsTrigger value="b">{s.w.itemB}</TabsTrigger><TabsTrigger value="c" disabled>{s.w.done}</TabsTrigger></TabsList><TabsContent value="a">{s.w.helpText}</TabsContent><TabsContent value="b">{s.money}</TabsContent></Tabs>
     ))}</Stack> },
     { state: 'long', draw: (s) => <Tabs defaultValue="a"><TabsList><TabsTrigger value="a">{s.long}</TabsTrigger></TabsList><TabsContent value="a">{s.money}</TabsContent></Tabs> },
+  ] },
+  { id: 'shadcn/toggle-group', states: [
+    { state: 'variants', draw: (s) => <Stack>{([null, 'a', 'b'] as const).map((value) => (
+      <ToggleGroup key={String(value)} aria-label={s.w.item} value={value} onValueChange={() => undefined}><ToggleGroupItem value="a">{s.w.itemA}</ToggleGroupItem><ToggleGroupItem value="b" tone="foreground">{s.w.itemB}</ToggleGroupItem></ToggleGroup>
+    ))}</Stack> },
+    { state: 'disabled', draw: (s) => <ToggleGroup aria-label={s.w.item} value="a" onValueChange={() => undefined} disabled><ToggleGroupItem value="a">{s.w.itemA}</ToggleGroupItem><ToggleGroupItem value="b">{s.w.itemB}</ToggleGroupItem></ToggleGroup> },
+    { state: 'long', draw: (s) => <Narrow><ToggleGroup aria-label={s.w.item} value="b" onValueChange={() => undefined}><ToggleGroupItem value="a">{s.w.itemA}</ToggleGroupItem><ToggleGroupItem value="b">{s.long}</ToggleGroupItem></ToggleGroup></Narrow> },
   ] },
   { id: 'shadcn/tooltip', states: [
     { state: 'opens', draw: (s) => <Tooltip><TooltipTrigger render={<Button variant="outline" data-gallery-hover />}>{s.w.hover}</TooltipTrigger><TooltipContent>{s.long}</TooltipContent></Tooltip> },

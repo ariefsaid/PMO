@@ -6,6 +6,7 @@ import { checkTemplateMarker } from '@/src/lib/import/templateVersion';
 import {
   autoMap,
   parseWorkbook,
+  parseCsv,
   parseSecondSheet,
   parsePastedRows,
   rowToCells,
@@ -323,12 +324,13 @@ export function useImportWizard<Input>(descriptor: ImportDescriptor<Input>): Use
       try {
         const buf = await file.arrayBuffer();
         if (generation !== parseGeneration.current) return;
-        const sheet = await parseWorkbook(buf, descriptor.maxRows);
+        const csv = descriptor.allowCsv && /\.csv$/i.test(file.name);
+        const sheet = csv ? parseCsv(buf, descriptor.maxRows) : await parseWorkbook(buf, descriptor.maxRows);
         if (generation !== parseGeneration.current) return;
         if (checkTemplateMarker(descriptor, sheet.templateMarker) === 'outOfDate') {
           throw new ImportParseError('not_xlsx', 'This template is out of date. Download a new template and copy your rows into it.');
         }
-        const extra = descriptor.extraSheet ? await parseSecondSheet(buf) : null;
+        const extra = descriptor.extraSheet && !csv ? await parseSecondSheet(buf) : null;
         if (generation !== parseGeneration.current) return;
         acceptSheet(sheet, extra);
         setFileName(file.name);
@@ -387,7 +389,7 @@ export function useImportWizard<Input>(descriptor: ImportDescriptor<Input>): Use
   const commit = useCallback(async () => {
     if (!parsed || numberReading.pending) return;
     if (server) {
-      if (server.status === 'ready' && server.toSave > 0) await continueSave();
+      if (server.status === 'ready' && (server.toSave > 0 || serverRows?.finishWithoutChanges)) await continueSave();
       return;
     }
     // Only VALID rows are sent — invalid rows were excluded at validate (dry-run oracle).
@@ -463,7 +465,7 @@ export function useImportWizard<Input>(descriptor: ImportDescriptor<Input>): Use
 
     setResult({ created, updated, skipped, skippedIndexes, failed });
     setStep('result');
-  }, [parsed, numberReading.pending, validation, descriptor, mapping, matchExisting, existing, counts, alreadyCount, server, continueSave]);
+  }, [parsed, numberReading.pending, validation, descriptor, mapping, matchExisting, existing, counts, alreadyCount, server, serverRows, continueSave]);
 
   return {
     step,

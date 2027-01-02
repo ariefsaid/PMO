@@ -12,6 +12,8 @@ export interface RecordMenuItem {
   onSelect: () => void;
   /** Destructive verb: tinted, and set apart from the safe items above it by a divider. */
   danger?: boolean;
+  /** A line under this item sets the record's other main step apart from the quiet items below it. */
+  dividerAfter?: boolean;
   disabled?: boolean;
   testId?: string;
 }
@@ -52,7 +54,7 @@ export const RecordMenu: React.FC<RecordMenuProps> = ({ items, ariaLabel, label,
           <Menu.Popup aria-label={ariaLabel} className={cn(menuPopupClass, 'min-w-48')} style={menuPopupOrigin}>
             {items.map((item, i) => (
               <React.Fragment key={item.key}>
-                {item.danger && i > 0 && !items[i - 1].danger && <Menu.Separator className={menuSeparatorClass} />}
+                {i > 0 && (items[i - 1].dividerAfter || (item.danger && !items[i - 1].danger)) && <Menu.Separator className={menuSeparatorClass} />}
                 <Menu.Item
                   data-testid={item.testId}
                   disabled={item.disabled}

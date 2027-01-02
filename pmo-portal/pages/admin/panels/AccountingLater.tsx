@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { AdminSection, SettingSlot } from '../SettingSlot';
 import { settingsGroupLabel, type SettingsGroupId } from '@/src/lib/admin/settingsGroups';
@@ -17,6 +17,20 @@ import OrgOrderNeededBy from '../OrgOrderNeededBy';
 import StockIssueCostSettings from '../StockIssueCostSettings';
 import BudgetAccountMap from '../BudgetAccountMap';
 import ExpenseAccountMap from '../ExpenseAccountMap';
+import { HistoryImport } from '../../payment-requests/imports/HistoryImport';
+import { RequestSettingsSection } from '../../payment-requests/settings/RequestSettingsSection';
+import { StepSettingsSection } from '../../payment-requests/settings/StepSettingsSection';
+
+/** The group of payment requests has three cards of its own. They mount the first time the group is shown, as `AdminSection` does. */
+function PaymentRequestCards({ hidden }: { hidden: boolean }) {
+  const [opened, setOpened] = useState(!hidden);
+  if (!hidden && !opened) setOpened(true);
+  return (
+    <div id="accounting-payment-requests" tabIndex={-1} hidden={hidden} data-settings-group className="min-w-0 scroll-mt-4 focus:outline-none">
+      {opened && <div className="flex flex-col gap-[var(--space-panel-gap)]"><RequestSettingsSection /><StepSettingsSection /><HistoryImport /></div>}
+    </div>
+  );
+}
 
 export default function AccountingLater({ activeGroup }: { activeGroup: SettingsGroupId }) {
   const { t } = useTranslation(['common', 'billingSteps']);
@@ -34,6 +48,7 @@ export default function AccountingLater({ activeGroup }: { activeGroup: Settings
       </div>
     </SettingSlot>
   </AdminSection>
+  <PaymentRequestCards hidden={activeGroup !== 'accounting-payment-requests'} />
   <AdminSection hidden={activeGroup !== 'accounting-orders'} id="accounting-orders" title={settingsGroupLabel(t, 'accounting-orders')}>
     <SettingSlot split><OrgHidePrices /></SettingSlot>
     <ModuleGate module="modulePurchasingExtras"><SettingSlot><OrderJobRolesSection /></SettingSlot><SettingSlot><PurchaseOrderSettingsSection /></SettingSlot></ModuleGate>

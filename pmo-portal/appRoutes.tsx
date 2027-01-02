@@ -4,7 +4,7 @@
  * startup code, so the frame no longer parses about 110 page stubs before it paints.
  */
 import { ExecutiveDashboard,
-  Projects, ProjectNew, ProjectDetail, SalesPipeline, ProcurementPage, ProcurementDetails, ProcurementCreate,
+  Projects, ProjectNew, ProjectDetail, SalesPipeline, PaymentRequestsPage, PaymentRequestNewPage, PaymentRequestRecordPage, ProcurementPage, ProcurementDetails, ProcurementCreate,
   TimesheetsPage, TimesheetReviewPage, ImprestFloatsPage, WorkOrdersPage, WorkOrderDetailPage,
   ImprestFloatDetailPage, MaterialRequestsPage, MaterialRequestNewPage, MaterialRequestDetailPage,
   DeliveryNotePrintPage, PurchaseOrderPrintPage, MaterialRequestSettingsPage, PurchaseTypeSettingsPage,
@@ -18,7 +18,7 @@ import { ExecutiveDashboard,
   NotFoundPage, UserViewRenderer, MyViewsPage, ViewBuilderPage, MeetingsPage, MeetingDetailPage,
   MeetingCreatePage, ExpenseClaimsPage, ExpenseClaimNewPage, ExpenseClaimDetailPage, SalesInvoicesPage,
   IncomingPaymentsPage, ErpPurchasesPage, FinancialStatementsPage, JournalsPage, ManagementPackPage,
-  FinanceHubPage, ReceivablesPage, BillingBoardPage, BillingPlanPage, PayablesPage, WorkInHandPage,
+  FinanceHubPage, ReceivablesPage, BillingBoardPage, BillingPlanPage, PayablesPage, PaymentListsPage, PaymentListRecordPage, WorkInHandPage,
   OpeningBalancesPage, ProfileSettingsPage, StockSetupPage, StockOnHandPage, StockDocumentsPage,
   StockDocumentDetailPage, StockLedgerPage, StockMovementFormPage, StockCountPage, StockReorderPage,
   StockTransfersPage, StockTransferSendPage, StockTransferDetailPage, WorkOrderMaterialCompletionPage,
@@ -299,6 +299,9 @@ export const appRouteConfig: RouteObject[] = [
       </Suspense>
     )),
   },
+  { path: '/payment-requests', element: gated('procurement', <PaymentRequestsPage />) },
+  { path: '/payment-requests/new', element: gated('procurement', <PaymentRequestNewPage />) },
+  { path: '/payment-requests/:id', element: gated('procurement', <PaymentRequestRecordPage />) },
   { path: '/procurement/new', element: gated('procurement', <ProcurementCreate />) },
   { path: '/procurement/:procurementId/purchase-orders/:orderId/print', element: gated('procurement', <PurchaseOrderPrintPage />) },
   // Tabbed record shell (mirrors /projects/:id/:tab). The bare /procurement/:id keeps working
@@ -420,6 +423,8 @@ export const appRouteConfig: RouteObject[] = [
   { path: '/finance/billing-board', element: <FinanceAccessRoute entity="billingWork"><FeatureRoute feature="revenue" element={<BillingBoardPage />} /></FinanceAccessRoute> },
   { path: '/finance/billing-plan', element: <BillingPlanAccessRoute><FeatureRoute feature="revenue" element={<BillingPlanPage />} /></BillingPlanAccessRoute> },
   { path: '/finance/payables', element: <FinanceAccessRoute><FeatureRoute feature="procurement" element={<PayablesPage />} /></FinanceAccessRoute> },
+  { path: '/finance/payment-lists', element: <FinanceAccessRoute><FeatureRoute feature="procurement" element={<PaymentListsPage />} /></FinanceAccessRoute> },
+  { path: '/finance/payment-lists/:id', element: <FinanceAccessRoute><FeatureRoute feature="procurement" element={<PaymentListRecordPage />} /></FinanceAccessRoute> },
   { path: '/finance/reports', element: <FinanceAccessRoute><FeatureRoute feature="management_pack" element={<ManagementPackPage />} /></FinanceAccessRoute> },
   { path: '/finance/work-in-hand', element: <WorkInHandAccessRoute><FeatureRoute feature="revenue" element={<WorkInHandPage />} /></WorkInHandAccessRoute> },
   { path: '/finance/opening-balances', element: <FinanceAccessRoute><OpeningBalancesPage /></FinanceAccessRoute> },
