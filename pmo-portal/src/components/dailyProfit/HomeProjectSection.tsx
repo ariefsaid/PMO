@@ -180,8 +180,8 @@ function MoveDialog({ kind, subject, latest, today, onClose }: { kind: HomeProje
           error={tooEarly && latest && first ? (
             <span>{latest.startsOn > today
               ? t('dailyProfit:home.earliestPlanned', 'A move to {{project}} is planned from {{date}}. Earliest {{first}}. For an earlier date, cancel that move first.', { project: latest.projectName, date: formatDay(latest.startsOn), first: formatDay(first) })
-              : t('dailyProfit:home.earliest', 'The current home project started {{date}}. Earliest {{first}}.', { date: formatDay(latest.startsOn), first: formatDay(first) })}{' '}
-              <Button type="button" size="sm" variant="ghost" className="max-sm:min-h-11" onClick={() => setStartsOn(first)}>{t('dailyProfit:home.useDate', 'Use {{date}}', { date: formatDay(first) })}</Button></span>
+              : t('dailyProfit:home.earliest', 'The current home project started {{date}}. Earliest {{first}}.', { date: formatDay(latest.startsOn), first: formatDay(first) })}
+              <Button type="button" size="sm" variant="outline" className="mt-2 flex text-foreground max-sm:min-h-11" onClick={() => setStartsOn(first)}>{t('dailyProfit:home.useDate', 'Use {{date}}', { date: formatDay(first) })}</Button></span>
           ) : undefined}
           helper={startsOn && !tooEarly && latest?.projectName ? t('dailyProfit:home.hintBefore', 'Days before {{date}} stay charged to {{project}}', { date: day, project: latest.projectName }) : undefined} />
       </FormGrid>

@@ -3,7 +3,7 @@ import { repositories } from '@/src/lib/repositories';
 import { parseNeutralMoneyInputAtScale } from '@/src/lib/format';
 import type { ImportDescriptor } from './types';
 import { makeRefLookup, refId, refValidate } from './refLookup';
-import { HOME_PROJECT_EXAMPLE, homeProjectFields, homeProjectRows, type HomeProjectCalls, type SubjectPart } from './employeeDescriptor';
+import { HOME_PROJECT_EXAMPLE, homeProjectFields, homeProjectRows, type HomeProjectCalls, type SubjectPart, type Subjects } from './employeeDescriptor';
 import { keyedAlready, labelOf, makeField, requiredText } from './importShared';
 
 type Cells = Record<string, string>;
@@ -56,11 +56,13 @@ export function makeEquipmentImportDescriptor(
     return repositories.equipment.createAsset({ code: i.code, name: i.name, default_unit: i.unit });
   };
   /** A machine that is already there keeps its own values, as in the import without home projects. */
-  const readMachines = async () => {
+  const readMachines = async (): Promise<Subjects> => {
     const codes = new Set(await existingKeys.load());
-    return (c: Cells): SubjectPart => (codes.has(existingKeys.keyOf(c))
+    const isNew = (c: Cells) => !codes.has(existingKeys.keyOf(c));
+    const decide = (c: Cells): SubjectPart => (!isNew(c)
       ? { case: 'unchanged', effect: '' }
-      : { case: 'new', effect: L('dailyProfit:home.import.effect.addMachine', 'Adds this machine'), save: () => create(toInput(c)) });
+      : { case: 'new', accept: () => codes.add(existingKeys.keyOf(c)), effect: L('dailyProfit:home.import.effect.addMachine', 'Adds this machine'), save: () => create(toInput(c)) });
+    return { isNew, decide };
   };
   return {
     entity: 'Equipment',

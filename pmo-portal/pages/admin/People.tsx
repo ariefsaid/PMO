@@ -251,7 +251,7 @@ const People: React.FC = () => {
           </CanWrite>
         </div>
       </div>
-      {leftOut && <p data-testid="people-left-out" className="mb-[var(--space-group)] text-sm text-muted-foreground">{t('dailyProfit:home.leftOutPeople', { count: leftOut.count, n: formatNumberWhole(leftOut.count), defaultValue_one: '{{n}} person not counted in daily profit this month', defaultValue_other: '{{n}} people not counted in daily profit this month' })} <Link className="font-medium text-primary-text underline-offset-2 hover:underline" to="/daily-profit?panel=leftOut">{t('dailyProfit:notice.leftOutLink', 'Show the list')}</Link></p>}
+      {leftOut && <p data-testid="people-left-out" className="mb-[var(--space-group)] text-sm text-muted-foreground">{t('dailyProfit:home.leftOutPeople', { count: leftOut.count, n: formatNumberWhole(leftOut.count), defaultValue_one: '{{n}} person not counted in daily profit this month', defaultValue_other: '{{n}} people not counted in daily profit this month' })} <Link className="font-medium text-primary-text underline-offset-2 hover:underline" to="/daily-profit?panel=leftOut">{t('dailyProfit:notice.leftOutLink', 'Show list')}</Link></p>}
       {!q.isPending && !q.isError && (
         <div className="mb-[var(--space-group)]">
           {/* #3257: the search reads the SERVER, across every person — not just the visible page. */}

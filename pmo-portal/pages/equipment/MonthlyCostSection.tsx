@@ -188,8 +188,8 @@ function CostDialog({ asset, latest, today, workingDaysIn, onClose }: { asset: A
           error={tooEarly && latest && first ? (
             <span>{latest.startsOn > today
               ? t('dailyProfit:monthlyCost.earliestPlanned', 'A monthly cost is planned from {{date}}. Earliest {{first}}.', { date: formatDay(latest.startsOn), first: formatDay(first) })
-              : t('dailyProfit:monthlyCost.earliest', 'The monthly cost started {{date}}. Earliest {{first}}.', { date: formatDay(latest.startsOn), first: formatDay(first) })}{' '}
-              <Button type="button" size="sm" variant="ghost" className="max-sm:min-h-11" onClick={() => setStartsOn(first)}>{t('dailyProfit:home.useDate', 'Use {{date}}', { date: formatDay(first) })}</Button></span>
+              : t('dailyProfit:monthlyCost.earliest', 'The monthly cost started {{date}}. Earliest {{first}}.', { date: formatDay(latest.startsOn), first: formatDay(first) })}
+              <Button type="button" size="sm" variant="outline" className="mt-2 flex text-foreground max-sm:min-h-11" onClick={() => setStartsOn(first)}>{t('dailyProfit:home.useDate', 'Use {{date}}', { date: formatDay(first) })}</Button></span>
           ) : undefined}
           helper={days ? t('dailyProfit:monthlyCost.perDayHint', 'Each working day in {{month}} carries 1/{{days}} of this amount', { month: formatMonthYear(fromIso(startsOn)), days }) : undefined} />
       </FormGrid>

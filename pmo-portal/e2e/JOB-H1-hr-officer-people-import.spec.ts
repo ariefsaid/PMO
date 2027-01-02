@@ -2,7 +2,7 @@
 /**
  * JOB-H1 — HR officer imports people from a spreadsheet.
  * The HR officer uploads an .xlsx workbook with 3 new valid people, 1 invalid row (blank name), and 1 existing
- * unchanged person; previews the valid/invalid/unchanged split; confirms the import of 3; and verifies the
+ * unchanged person; previews the new/refused/unchanged split; confirms the import of 3; and verifies the
  * register shows the 3 new people plus the unchanged existing person while excluding the invalid row.
  */
 import { test, expect } from '@playwright/test';
@@ -59,26 +59,25 @@ test('JOB-H1 HR officer imports new people from a spreadsheet while skipping inv
     });
     await dialog.getByRole('button', { name: 'Next' }).click();
 
-    // 2. Preview shows new, unchanged and invalid rows clearly, offers the rows not imported as a file, and adds only the 3 valid new rows.
-    await expect(dialog.getByText('New').first()).toBeVisible({ timeout: 15_000 });
-    await expect(dialog.getByText('No change').first()).toBeVisible();
-    await expect(dialog.getByText('1 invalid')).toBeVisible();
-    // The failed-rows file: the invalid row on "Not imported", the existing person on "Already there".
+    // 2. Preview shows new, unchanged and refused rows clearly, offers the refused rows as a file, and saves only the 3 new rows.
+    const filter = dialog.getByRole('group', { name: 'Show rows' });
+    await expect(filter.getByRole('button', { name: 'New 3' })).toBeVisible({ timeout: 15_000 });
+    await expect(filter.getByRole('button', { name: 'Unchanged 1' })).toBeVisible();
+    await expect(filter.getByRole('button', { name: 'Refused 1' })).toBeVisible();
+    await expect(dialog.getByRole('row', { name: new RegExp(codes.existing) })).toContainText('Nothing changes');
     const [download] = await Promise.all([
       page.waitForEvent('download'),
-      dialog.getByRole('button', { name: 'Download rows not imported' }).click(),
+      dialog.getByRole('button', { name: /^Download .*refused row/ }).click(),
     ]);
     const wb = new ExcelJS.Workbook();
     await wb.xlsx.readFile(await download.path());
-    const cellsOf = (name: string) => (wb.getWorksheet(name)?.getSheetValues() ?? []).flatMap((r) => (Array.isArray(r) ? r : [])).map((v) => String(v ?? ''));
-    expect(cellsOf('Not imported')).toContain(codes.invalid);
-    expect(cellsOf('Not imported')).not.toContain(codes.existing);
-    expect(cellsOf('Already there')).toContain(codes.existing);
-    expect(cellsOf('Already there')).not.toContain(codes.invalid);
-    await expect(dialog.getByRole('button', { name: 'Add 3' })).toBeEnabled();
-    await dialog.getByRole('button', { name: 'Add 3' }).click();
+    const cells = wb.worksheets.flatMap((sheet) => (sheet.getSheetValues() ?? []).flatMap((r) => (Array.isArray(r) ? r : []))).map((v) => String(v ?? ''));
+    expect(cells).toContain(codes.invalid);
+    expect(cells).not.toContain(codes.existing);
+    await dialog.getByRole('button', { name: 'Save 3 rows' }).click();
 
-    await expect(dialog.getByTestId('import-result-summary')).toContainText('3 created', { timeout: 20_000 });
+    // New, changed, no change, refused.
+    await expect(dialog.getByTestId('import-server-result').locator('dd')).toHaveText(['3', '0', '1', '1'], { timeout: 20_000 });
     await dialog.getByRole('button', { name: 'Done' }).click();
     await expect(dialog).toBeHidden();
 

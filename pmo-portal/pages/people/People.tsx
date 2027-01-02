@@ -159,7 +159,7 @@ const PeoplePage: React.FC = () => {
     <ListPage
       title={t('shell.nav.people', 'People')}
       count={answered ? rows.length : undefined}
-      headerSubtitle={leftOut ? <span data-testid="people-left-out">{t('dailyProfit:home.leftOutPeople', { count: leftOut.count, n: formatNumberWhole(leftOut.count), defaultValue_one: '{{n}} person not counted in daily profit this month', defaultValue_other: '{{n}} people not counted in daily profit this month' })} <Link className="font-medium text-primary-text underline-offset-2 hover:underline" to="/daily-profit?panel=leftOut">{t('dailyProfit:notice.leftOutLink', 'Show the list')}</Link></span> : undefined}
+      headerSubtitle={leftOut ? <span data-testid="people-left-out">{t('dailyProfit:home.leftOutPeople', { count: leftOut.count, n: formatNumberWhole(leftOut.count), defaultValue_one: '{{n}} person not counted in daily profit this month', defaultValue_other: '{{n}} people not counted in daily profit this month' })} <Link className="font-medium text-primary-text underline-offset-2 hover:underline" to="/daily-profit?panel=leftOut">{t('dailyProfit:notice.leftOutLink', 'Show list')}</Link></span> : undefined}
       primaryAction={(
         <CanWrite entity="person" action="create" ctx={ctx}>
           <Button variant="primary" onClick={() => setEditing('new')}><Icon name="plus" />{t('administration:people.add', 'Add person')}</Button>
