@@ -219,7 +219,7 @@ export function makePeopleImportDescriptor(deps: PeopleImportDeps, t?: TFunction
   /** The same match, changes and writes as the preview without home projects. */
   const readPeople = async (): Promise<Subjects> => {
     /** `saved.id` is filled when this import adds the person, so a later row of the file can update them. */
-    const people = new Map((await matchExisting.load()).map(([key, record]) => [key, { record: record as PersonListRow, saved: { id: (record as PersonListRow).id } }]));
+    const people = new Map([...await matchExisting.load()].map(([key, record]) => [key, { record: record as PersonListRow, saved: { id: (record as PersonListRow).id } }]));
     const isNew = (c: Cells) => !people.has(matchExisting.keyOf(c));
     const decide = (c: Cells): SubjectPart => {
       const known = people.get(matchExisting.keyOf(c));
