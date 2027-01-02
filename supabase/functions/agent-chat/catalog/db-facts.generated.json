@@ -44829,6 +44829,15 @@
     },
     {
       "schema": "public",
+      "name": "actor_task_issue_work_orders",
+      "arguments": "p_work_orders uuid[]",
+      "argumentNames": [
+        "p_work_orders"
+      ],
+      "execute": false
+    },
+    {
+      "schema": "public",
       "name": "actor_writes_procurement",
       "arguments": "p_procurement uuid",
       "argumentNames": [
@@ -49684,6 +49693,15 @@
     },
     {
       "schema": "public",
+      "name": "daily_reports_may_decide",
+      "arguments": "p_records uuid[]",
+      "argumentNames": [
+        "p_records"
+      ],
+      "execute": false
+    },
+    {
+      "schema": "public",
       "name": "daily_sales_page",
       "arguments": "p jsonb",
       "argumentNames": [
@@ -50053,6 +50071,15 @@
         "p_projects",
         "p_from",
         "p_to"
+      ],
+      "execute": false
+    },
+    {
+      "schema": "public",
+      "name": "dp_currency_sum",
+      "arguments": "p_parts jsonb[]",
+      "argumentNames": [
+        "p_parts"
       ],
       "execute": false
     },
@@ -50638,6 +50665,27 @@
         "day_part",
         "last_part",
         "source"
+      ],
+      "execute": false
+    },
+    {
+      "schema": "public",
+      "name": "dp_placed_work",
+      "arguments": "p_org uuid, p_projects uuid[], p_from date, p_to date, p_certificates uuid[]",
+      "argumentNames": [
+        "p_org",
+        "p_projects",
+        "p_from",
+        "p_to",
+        "p_certificates",
+        "certificate_id",
+        "batch_id",
+        "line_id",
+        "project_id",
+        "work_date",
+        "vendor_id",
+        "validated",
+        "amount"
       ],
       "execute": false
     },
@@ -55751,6 +55799,28 @@
     },
     {
       "schema": "public",
+      "name": "labour_hour_lines",
+      "arguments": "p_org uuid, p_logins uuid[], p_workers uuid[], p_from date, p_to date",
+      "argumentNames": [
+        "p_org",
+        "p_logins",
+        "p_workers",
+        "p_from",
+        "p_to",
+        "source",
+        "record_id",
+        "project_id",
+        "work_order_id",
+        "discipline_id",
+        "crew_id",
+        "work_date",
+        "person",
+        "hours"
+      ],
+      "execute": false
+    },
+    {
+      "schema": "public",
       "name": "labour_hour_price",
       "arguments": "p_basis text, p_amount numeric, p_day_hours numeric, p_month_hours numeric",
       "argumentNames": [
@@ -55763,6 +55833,27 @@
     },
     {
       "schema": "public",
+      "name": "labour_hour_prices",
+      "arguments": "p_org uuid, p_logins uuid[], p_workers uuid[]",
+      "argumentNames": [
+        "p_org",
+        "p_logins",
+        "p_workers",
+        "source",
+        "person",
+        "from_day",
+        "until_day",
+        "rate_source",
+        "rate_id",
+        "class_id",
+        "hourly",
+        "overtime_multiplier",
+        "day_hours"
+      ],
+      "execute": false
+    },
+    {
+      "schema": "public",
       "name": "labour_last_approved_day",
       "arguments": "p_org uuid, p_keys uuid[], p_from date, p_to date",
       "argumentNames": [
@@ -55770,6 +55861,19 @@
         "p_keys",
         "p_from",
         "p_to"
+      ],
+      "execute": false
+    },
+    {
+      "schema": "public",
+      "name": "labour_line_amount",
+      "arguments": "p_hourly numeric, p_hours numeric, p_prior numeric, p_day_hours numeric, p_multiplier numeric",
+      "argumentNames": [
+        "p_hourly",
+        "p_hours",
+        "p_prior",
+        "p_day_hours",
+        "p_multiplier"
       ],
       "execute": false
     },
@@ -55901,6 +56005,18 @@
         "p_profile"
       ],
       "execute": true
+    },
+    {
+      "schema": "public",
+      "name": "labour_person_rows",
+      "arguments": "p_org uuid",
+      "argumentNames": [
+        "p_org",
+        "person",
+        "id",
+        "profile_id"
+      ],
+      "execute": false
     },
     {
       "schema": "public",
@@ -60084,6 +60200,19 @@
     },
     {
       "schema": "public",
+      "name": "payment_bill_net",
+      "arguments": "p_amount numeric, p_tax_treatment text, p_tax_amount numeric, p_withheld numeric, p_deduction numeric",
+      "argumentNames": [
+        "p_amount",
+        "p_tax_treatment",
+        "p_tax_amount",
+        "p_withheld",
+        "p_deduction"
+      ],
+      "execute": true
+    },
+    {
+      "schema": "public",
       "name": "payment_channel_on",
       "arguments": "p_org uuid",
       "argumentNames": [
@@ -62785,6 +62914,28 @@
     },
     {
       "schema": "public",
+      "name": "project_finance_actuals_with_labour",
+      "arguments": "p_project_id uuid, p_labour_given boolean, p_labour_category budget_category, p_labour_amount numeric, p_labour_as_of timestamp with time zone",
+      "argumentNames": [
+        "p_project_id",
+        "p_labour_given",
+        "p_labour_category",
+        "p_labour_amount",
+        "p_labour_as_of",
+        "category",
+        "mapped",
+        "has_rows",
+        "actuals_to_date",
+        "actuals_as_of",
+        "source_sum",
+        "tagged_to_date",
+        "attributed_to_date",
+        "equipment_charge_to_date"
+      ],
+      "execute": true
+    },
+    {
+      "schema": "public",
       "name": "project_invoice_vat_lock_reason",
       "arguments": "p_org uuid, p_project uuid",
       "argumentNames": [
@@ -63115,6 +63266,21 @@
         "p_project_id",
         "amount",
         "complete"
+      ],
+      "execute": true
+    },
+    {
+      "schema": "public",
+      "name": "project_purchases_paid",
+      "arguments": "p_project_id uuid",
+      "argumentNames": [
+        "p_project_id",
+        "procurement_id",
+        "category",
+        "currency",
+        "origin",
+        "paid",
+        "actuals_as_of"
       ],
       "execute": true
     },
@@ -69354,6 +69520,15 @@
         "p_certificate"
       ],
       "execute": true
+    },
+    {
+      "schema": "public",
+      "name": "supervisor_lendable_crews",
+      "arguments": "p_crews uuid[]",
+      "argumentNames": [
+        "p_crews"
+      ],
+      "execute": false
     },
     {
       "schema": "public",
