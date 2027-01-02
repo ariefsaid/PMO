@@ -1,1 +1,241 @@
-{}
+{
+  "kind": {
+    "request": "Request",
+    "bill": "Invoice",
+    "payment": "Payment"
+  },
+  "reference": {
+    "refused": {
+      "number": "Request number does not exist",
+      "blank": "Reference is empty",
+      "noRecord": "This request has no single invoice or payment of this kind",
+      "kind": "Kind is not known. Enter request, bill or payment",
+      "repeated": "Same number and kind as row {{row}}"
+    },
+    "tooLong": "The reference is too long. Use up to {{max}} characters.",
+    "effect": {
+      "unchanged": "Same as the stored reference",
+      "changed": "Replaces the stored reference",
+      "new": "Adds the reference"
+    },
+    "entity": "accounting references",
+    "entityOne": "accounting reference",
+    "field": {
+      "number": "Request number",
+      "reference": "Accounting reference",
+      "kind": "Kind"
+    },
+    "hint": {
+      "kind": "request, bill or payment. Blank means request."
+    },
+    "result": {
+      "new": "References added",
+      "changed": "References replaced"
+    },
+    "save_one": "Save {{count}} row",
+    "save_other": "Save {{count}} rows",
+    "button": "Import references"
+  },
+  "refusedOther": "This row cannot be saved",
+  "empty": "empty",
+  "unchanged": "Unchanged",
+  "refused": "Refused",
+  "history": {
+    "field": {
+      "sourceRowId": "Source key",
+      "requestNumber": "Old number",
+      "status": "Status",
+      "requestedOn": "Date requested",
+      "decidedOn": "Date decided",
+      "paidOn": "Date paid",
+      "requesterName": "Requester",
+      "approverNames": "Approvers",
+      "projectCode": "Project",
+      "supplierName": "Supplier",
+      "invoiceNumber": "Invoice number",
+      "invoiceDate": "Invoice date",
+      "amount": "Amount",
+      "currency": "Currency",
+      "taxAmount": "Tax",
+      "description": "Description",
+      "documentLinks": "Document links"
+    },
+    "refused": {
+      "duplicate": "Key {{key}} is in the file twice",
+      "numberTaken": "Number {{number}} is already used",
+      "status": "Status is not known. Use Paid, Rejected, Cancelled or Open",
+      "date": "Date cannot be read: {{fields}}. Write year-month-day, for example 2026-03-02",
+      "project": "Project code {{code}} does not exist",
+      "tax": "Tax is not a valid amount",
+      "amountZero": "Amount must be above 0",
+      "amount": "Amount is not valid",
+      "currency": "Currency must be three letters, for example IDR",
+      "blank": "Required, but empty: {{fields}}",
+      "long": "Text is too long: {{field}}. Use up to {{max}} characters"
+    },
+    "leftOut": "Left out: invoice {{invoice}} of this supplier is already entered by hand",
+    "effect": {
+      "unchanged": "Already loaded",
+      "draft": "Draft. A member must send it",
+      "record": "History record. No cost, invoice or payment",
+      "aheadOf": "Number is above the next number ({{next}}). The automatic number does not move",
+      "ahead": "Number is above the next number. The automatic number does not move"
+    },
+    "overhead": "Overhead",
+    "entity": "request history",
+    "hint": {
+      "sourceRowId": "The key of the row in the old system. It keeps a second import from adding the row again.",
+      "status": "Paid, Rejected, Cancelled or Open",
+      "date": "Year-month-day, for example 2026-03-02",
+      "list": "Put | between two values",
+      "project": "The project code. Blank means overhead.",
+      "currency": "Three letters, for example IDR"
+    },
+    "result": {
+      "loaded": "Loaded",
+      "changed": "Changed",
+      "refused": "Refused or left out"
+    },
+    "save_one": "Load {{count}} row",
+    "save_other": "Load {{count}} rows",
+    "file": {
+      "sheet": "Not loaded",
+      "row": "Row in your file",
+      "reason": "Reason",
+      "failed": "The file could not be made"
+    },
+    "progress": "{{done}} of {{all}}",
+    "loading": "Loading…",
+    "saving": "Saving",
+    "links": "Links",
+    "savedFirst": "The data is saved. The link check only adds information. If it stops, the addresses stay.",
+    "finished": "History import finished",
+    "loadedOf": "{{loaded}} of {{all}} rows loaded.",
+    "download": "Download refused and left out rows",
+    "linksStopped": "The link check stopped",
+    "linksStoppedSub": "The rows are saved and the addresses stay. Check the remaining links again.",
+    "resultFailed": "The result could not be loaded",
+    "resultFailedSub": "The rows are saved.",
+    "totals": {
+      "refused": "{{key}} refused",
+      "leftOut": "{{key}} left out",
+      "source": "Amount in the file",
+      "stored": "Amount stored",
+      "gap": "Difference",
+      "same": "Same",
+      "why": "Explanation",
+      "all": "Every row is loaded",
+      "title": "Total per project",
+      "sub": "A difference comes from the rows that were refused or left out. Each currency has its own line."
+    },
+    "dead": {
+      "host": "Host is not allowed",
+      "timeout": "No answer after 5 seconds",
+      "status": "The address answered with an error",
+      "private": "A private network address is not opened",
+      "address": "Address",
+      "title": "Document links that were not reached",
+      "sub": "{{checked}} addresses checked. {{reached}} reached. {{notReached}} not reached. Each address stays on its request."
+    },
+    "badge": {
+      "leftOut": "Left out",
+      "draft": "Draft",
+      "record": "History"
+    },
+    "row": "Row",
+    "outcome": "Outcome",
+    "note": "Note",
+    "count": {
+      "records": "History records",
+      "drafts": "Drafts to send",
+      "all": "Rows in the file"
+    },
+    "every": "Every row in the file",
+    "rowNumber": "Row {{n}}",
+    "last": "Last import",
+    "see": "See the result and the total per project",
+    "downloadShort": "Download the refused rows",
+    "card": "History from the old system",
+    "cardSub": "Load earlier requests into PMO as records, so the old system can be closed. Only an Admin.",
+    "button": "Import history",
+    "buttonHelp": "A finished request becomes a read-only record with no cost, invoice or payment. An open request becomes a draft. The next automatic number does not change.",
+    "fileKind": ".xlsx file with a header row",
+    "menu": "Import history"
+  },
+  "tryAgain": "Try again",
+  "done": "Done",
+  "hosts": {
+    "label": "Allowed document hosts",
+    "title": "Import request history",
+    "step": "First choose the hosts of the document links. Then choose the file.",
+    "next": "Next",
+    "remove": "Remove {{host}}",
+    "invalid": "Enter a host name such as files.example.com, without https:// and without a path. Up to {{max}} hosts.",
+    "help": "PMO checks the document links after the data is saved, only on these hosts and only with https. It never opens private network addresses.",
+    "add": "Add host"
+  },
+  "field": {
+    "cancel": "Cancel",
+    "label": "Accounting reference",
+    "help": "Up to {{max}} characters. From your books.",
+    "save": "Save",
+    "none": "None yet",
+    "change": "Change",
+    "add": "Add a reference"
+  },
+  "counts": {
+    "month": "Month",
+    "with": "With a request",
+    "without": "Without a request",
+    "share": "Share",
+    "missing": "Paid without a required document",
+    "title": "Monthly counts",
+    "sub": "Payments to suppliers with and without a request. Requests from the history import are not counted.",
+    "failed": "The counts could not be loaded",
+    "note": "The last column must be 0. Another number means that a request was paid while a required document was missing.",
+    "requests_one": "{{count}} request",
+    "requests_other": "{{count}} requests"
+  },
+  "close": "Close",
+  "export": {
+    "origin": {
+      "request": "Request",
+      "direct": "Direct",
+      "imported": "Imported history"
+    },
+    "col": {
+      "number": "Number",
+      "kind": "Kind",
+      "origin": "Origin",
+      "date": "Date",
+      "supplier": "Supplier",
+      "invoice": "Invoice number",
+      "request": "Request number",
+      "purchase": "Purchase",
+      "description": "Description",
+      "amount": "Amount",
+      "tax": "Tax",
+      "withheld": "Withheld tax",
+      "currency": "Currency",
+      "project": "Project",
+      "reference": "Accounting reference"
+    },
+    "title": "Export a period",
+    "sub": "One .xlsx file with the requests, invoices and payments of this period.",
+    "save": "Export .xlsx",
+    "from": "From month",
+    "to": "To month",
+    "backwards": "Choose the same month or a later one.",
+    "failed": "The file is not ready",
+    "failedPage": "Page {{page}} could not be read. No file was made. Your period stays selected.",
+    "empty": "There is no request, invoice or payment in {{period}}. Choose another period.",
+    "requests": "Requests",
+    "fromRequest": "Invoices and payments from a request",
+    "direct": "Invoices and payments without a request",
+    "total": "Rows",
+    "note": "Rows without a request have the mark \"Direct\" in the Origin column. Text that starts with =, + or @ is written as text.",
+    "reading_one": "Preparing the file: {{n}} row read",
+    "reading_other": "Preparing the file: {{n}} rows read"
+  },
+  "menu": "More payment request actions"
+}
