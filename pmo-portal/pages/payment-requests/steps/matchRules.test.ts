@@ -20,10 +20,7 @@ describe('checkMatch', () => {
     expect(check({ received: 10 }, 10.5, 100, { quantityPct: 5, amountPct: 0 })).toEqual({ state: 'match' });
     expect(check({ received: 10 }, 10.501, 100, { quantityPct: 5, amountPct: 0 })).toEqual({ state: 'differs', reason: 'over_received' });
   });
-  it('does not claim a match when the received quantity is not known', () => {
-    expect(check({ received: null }, 10)).toEqual({ state: 'unknown' });
-    expect(check({ received: null }, 41)).toEqual({ state: 'differs', reason: 'over_ordered' });
-  });
+  it('goods that were not received never match', () => expect(check({ received: 0 }, 10)).toEqual({ state: 'differs', reason: 'over_received' }));
   it('an empty line has no result, and no lines at all means that the invoice is held', () => {
     const result = checkMatch({ items: [item()], entries: {}, net: 10, tolerance: { quantityPct: 0, amountPct: 0 } });
     expect(result).toEqual({ lines: { i1: { state: 'empty' } }, differing: 0, filled: 0, amountDiffers: false, held: true });

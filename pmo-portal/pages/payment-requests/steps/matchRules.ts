@@ -1,12 +1,10 @@
 /** What the checker sees before the invoice exists. The database decides the match again when it makes the invoice (`bill_match_evaluate`). */
 export interface OrderedLine {
   id: string; name: string; ordered: number; orderRate: number;
-  /** Null when no read of the purchase gives it. */
-  received: number | null;
-  billedBefore: number;
+  received: number; billedBefore: number;
 }
 export type MatchDifference = 'over_received' | 'over_ordered' | 'price_variance';
-export type LineResult = { state: 'empty' } | { state: 'match' } | { state: 'unknown' } | { state: 'differs'; reason: MatchDifference };
+export type LineResult = { state: 'empty' } | { state: 'match' } | { state: 'differs'; reason: MatchDifference };
 export interface MatchCheck {
   lines: Record<string, LineResult>;
   differing: number; filled: number;
@@ -22,10 +20,10 @@ const cents = (value: number): number => Math.round(value * 100);
 function lineResult(item: OrderedLine, entry: { quantity: number; rate: number } | undefined, tolerance: { quantityPct: number; amountPct: number }): LineResult {
   if (!entry) return { state: 'empty' };
   const billed = item.billedBefore + entry.quantity;
-  if (item.received !== null && above(billed, item.received, tolerance.quantityPct)) return { state: 'differs', reason: 'over_received' };
+  if (above(billed, item.received, tolerance.quantityPct)) return { state: 'differs', reason: 'over_received' };
   if (above(billed, item.ordered, tolerance.quantityPct)) return { state: 'differs', reason: 'over_ordered' };
   if (above(entry.rate, item.orderRate, tolerance.amountPct)) return { state: 'differs', reason: 'price_variance' };
-  return { state: item.received === null ? 'unknown' : 'match' };
+  return { state: 'match' };
 }
 
 export function checkMatch({ items, entries, net, tolerance }: {

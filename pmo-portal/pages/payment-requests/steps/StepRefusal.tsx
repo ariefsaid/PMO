@@ -29,7 +29,7 @@ export const StepRefusal: React.FC<{ detail: PaymentRequestDetail }> = ({ detail
   if (known?.code === 'PR_BAD_STATE' || known?.code === 'PR_CHANGED') {
     const decided = detail.steps.find((row) => row.id === refusal.stepId && row.status !== 'waiting');
     return <StepNotice tone="warning" title={decided?.decided_by_name ? t('refusal.decidedBy', '{{name}} decided this step first', { name: decided.decided_by_name }) : t('refusal.changedTitle', 'This request changed while you read it')}>
-      {t('refusal.changed', 'The page shows the new state. Nothing was saved.')}
+      {known.code === 'PR_CHANGED' ? t('refusal.linesChanged', 'Another person saved other invoice lines. Nothing was saved, and what you typed is still here.') : t('refusal.changed', 'The page shows the new state. Nothing was saved.')}
     </StepNotice>;
   }
   if (known?.code === 'PR_GATE') {
