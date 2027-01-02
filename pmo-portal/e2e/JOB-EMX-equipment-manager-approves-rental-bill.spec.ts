@@ -3,6 +3,7 @@ import { test, expect } from '@playwright/test';
 import { serviceClient, need, ok, runId } from './support/jobFixtures';
 import { createJobRoleUser, removeJobOrganization } from './support/jobRoleUser';
 import { jobRoleUser } from './support/jobRole';
+import { expectJobEvents, installJobTap } from './support/jobAnalytics';
 
 test.setTimeout(180_000);
 
@@ -31,6 +32,7 @@ test('AC-EMX-001 an equipment manager approves the held rental bill an equipment
     ok('officer sign-in', await officerClient.auth.signInWithPassword({ email: officer.email, password: officer.password }));
     const bill = need('bill', await officerClient.rpc('create_procurement_invoice', { p_procurement_id: purchase.id, p_status: 'Received', p_invoice_date: '2026-11-15', p_reference_number: tag, p_amount: 12000, p_tax_treatment: 'exclusive', p_tax_amount: 0 }));
 
+    await installJobTap(page);
     await manager.signIn(page);
     await page.goto(`/procurement/${purchase.id}/files`);
     const row = page.getByRole('row').filter({ has: page.getByRole('cell', { name: 'Invoice', exact: true }) });
@@ -42,10 +44,12 @@ test('AC-EMX-001 an equipment manager approves the held rental bill an equipment
     await drawer.getByRole('button', { name: 'Approve exception' }).click();
     const confirm = page.getByRole('dialog', { name: /Approve an exception for/ });
     await confirm.getByLabel('Reason').fill('Hours confirmed against the site log');
+    await expectJobEvents(page, 'CF-AP-3', ['user_job_started']);
     await confirm.getByRole('button', { name: 'Approve exception' }).click();
     await expect(drawer.getByTestId('bill-match-exception')).toContainText('Hours confirmed against the site log', { timeout: 20_000 });
     await expect.poll(async () => need('exception', await db.from('bill_match_exceptions').select('approved_by').eq('invoice_id', (bill as { id: string }).id)))
       .toEqual([{ approved_by: manager.id }]);
+    await expectJobEvents(page, 'CF-AP-3', ['user_job_started', 'user_job_done']);
   } finally {
     removeJobOrganization(orgId);
     for (const id of [manager?.id, ...loginIds].filter(Boolean)) ok('login cleanup', await db.auth.admin.deleteUser(id!));
