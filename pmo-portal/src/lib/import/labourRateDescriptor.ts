@@ -4,6 +4,7 @@ import type { LabourRateImportAnswer, LabourRateImportRow } from '@/src/lib/db/l
 import { labourRateImportRepository } from '@/src/lib/repositories/labourRateImport';
 import { formatDay, formatExactMoney, parseNeutralMoneyInputAtScale } from '@/src/lib/format';
 import { getNumberLocale } from '@/src/lib/locale/activeLocale';
+import { parseDayInput } from '@/src/lib/parseDayInput';
 import type { ImportDescriptor, RowOutcome, ServerRow } from './types';
 import { keyText, labelOf, makeField } from './importShared';
 
@@ -20,8 +21,12 @@ const BASIS_WORDS: Record<string, RateBasis> = {
 };
 const basisOf = (raw: string): RateBasis | null => (Object.hasOwn(BASIS_WORDS, keyText(raw)) ? BASIS_WORDS[keyText(raw)] : null);
 
-const ISO = /^\d{4}-\d{2}-\d{2}$/;
-const isDay = (s: string) => ISO.test(s) && !Number.isNaN(Date.parse(`${s}T00:00:00Z`)) && new Date(`${s}T00:00:00Z`).toISOString().slice(0, 10) === s;
+const isDay = (s: string) => parseDayInput(s) === s;
+
+/** Formats a labour rate amount with trailing zero cents trimmed, falling back to the raw text. */
+export function formatRateAmount(amount: string, currency: string, code = false): string {
+  return formatExactMoney(amount, currency, getNumberLocale(), { trimZeroFraction: true, ...(code ? { currencyDisplay: 'code' as const } : {}) }) ?? amount;
+}
 
 /** The cell as plain decimal text, or null when it cannot be read with certainty. */
 const numberText = (raw: string): string | null => {
@@ -54,7 +59,7 @@ export function makeLabourRateImportDescriptor(currency: string, t?: TFunction, 
   const L = labelOf(t);
   const fill = (key: string, english: string, values: Record<string, string | number>) => (t ? String(t(key, english, values)) : english);
 
-  const money = (amount: string) => formatExactMoney(amount, currency, getNumberLocale(), { trimZeroFraction: true }) ?? amount;
+  const money = (amount: string) => formatRateAmount(amount, currency);
   const rateText = (amount: string, basis: RateBasis) => {
     const values = { amount: money(amount) };
     if (basis === 'hourly') return fill('labourCost:import.rate.hourly', '{{amount}} per hour', values);
