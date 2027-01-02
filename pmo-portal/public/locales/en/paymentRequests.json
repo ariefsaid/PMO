@@ -174,7 +174,8 @@
     "version": "version {{version}}",
     "view": "View",
     "viewFile": "View {{file}}",
-    "wrongType": "{{file}} has a file type that cannot be attached."
+    "wrongType": "{{file}} has a file type that cannot be attached.",
+    "viewVersion": "View version {{version}}"
   },
   "form": {
     "aboveText": "Ask for approval of the new amount in the purchase, then send again. This draft is saved.",
@@ -230,7 +231,14 @@
     "title": "Request payment",
     "total": "Invoice total",
     "urgentHelp": "It stands first in every queue. Every check still runs.",
-    "new": "New request"
+    "new": "New request",
+    "badAmount": "Enter an amount with at most 2 decimal places",
+    "checkAgain": "Check again",
+    "newSupplierReturned": "{{name}} is not registered yet. Choose its record after Finance registers it.",
+    "save": "Save",
+    "savedReturned": "Changes saved",
+    "unknownTitle": "It is not known whether the request was sent",
+    "unknownText": "The connection was lost before the answer came. Your fields and files are still on this device."
   },
   "history": {
     "approvedDocuments": "{{name}}: documents complete",
@@ -269,7 +277,8 @@
     "takenOver": "{{name}} took over the request",
     "taxChosen": "{{name}} chose the withheld tax",
     "files_one": "{{count}} document",
-    "files_other": "{{count}} documents"
+    "files_other": "{{count}} documents",
+    "viewBefore": "View {{file}}, version {{version}}"
   },
   "list": {
     "clear": "Clear all filters",

@@ -1,6 +1,6 @@
 // @e2e-isolation: self-isolated — owns its organisation with its people, project, supplier and received purchase, because the payment request switch belongs to the whole organisation; deletes all of it afterwards.
 /**
- * Payment requests, story 1: an Admin sets them up, and a member starts, saves, sends, follows and cancels a request.
+ * Payment requests, story 1: an Admin sets them up, and a member starts, saves, sends, follows, corrects and cancels a request.
  * Goal oracle: what each person reads on the screen of the request, signed in as that person.
  */
 import { test, expect, type Locator, type Page } from '@playwright/test';
@@ -61,6 +61,7 @@ async function choose(page: Page, button: Locator, file: string) {
   const [picker] = await Promise.all([page.waitForEvent('filechooser'), button.click()]);
   await picker.setFiles({ name: file, ...PDF });
 }
+const opened = (page: Page, file: string) => page.getByTestId('request-file-viewer').and(page.getByRole('region', { name: file, exact: true }));
 const attach = (page: Page, document: string, file: string) => choose(page, page.getByRole('button', { name: `Attach ${document}` }), file);
 
 async function fillInvoice(page: Page, facts: { description: string; number: string; amount: string; tax: string }) {
@@ -246,6 +247,87 @@ test('a request without a purchase waits for the approver, who finds it first, a
   await expect(page.getByText('Market receipt for bolts')).toHaveCount(0);
   await page.goto('/payment-requests');
   await expect(page.getByText('No payment requests yet')).toBeVisible({ timeout: 20_000 });
+});
+
+test('a returned request is corrected and sent again with the same number, and every version of a file opens', async ({ page }) => {
+  await alreadySetUp();
+  await people.asker.signIn(page);
+  await startFromPurchase(page);
+  await fillInvoice(page, { description: 'Cable drums, second delivery', number: 'CD/11', amount: '1000', tax: '110' });
+
+  // One document takes two files.
+  await attach(page, 'Supplier invoice', 'invoice.pdf');
+  await page.getByRole('button', { name: 'Actions for invoice.pdf' }).click();
+  await choose(page, page.getByRole('menuitem', { name: 'Add a file' }), 'invoice-page-2.pdf');
+  await attach(page, 'Delivery note', 'note.pdf');
+  await sendButton(page).click();
+  await expect(record(page)).toContainText('PAY-021', { timeout: 20_000 });
+  for (const file of ['invoice.pdf', 'invoice-page-2.pdf']) await expect(documentRow(page, 'Supplier invoice')).toContainText(file);
+  const requestUrl = new URL(page.url()).pathname;
+
+  // The list shows what the supplier asks for, tax included.
+  await page.goto('/payment-requests');
+  await expect(page.getByRole('row').filter({ hasText: 'Cable drums, second delivery' })).toContainText('1,110', { timeout: 20_000 });
+
+  // The approver returns it with a comment.
+  await people.manager.signIn(page);
+  await page.goto(requestUrl);
+  await expect(record(page)).toBeVisible({ timeout: 20_000 });
+  await page.getByRole('button', { name: 'Return', exact: true }).first().click();
+  const dialog = page.getByRole('dialog');
+  await dialog.getByLabel(/Comment for the requester/).fill('The note has no stamp.');
+  await dialog.getByRole('button', { name: 'Return', exact: true }).click();
+  await expect(dialog).toBeHidden({ timeout: 20_000 });
+
+  // The requester reads why, in the one form of the request, and corrects the number and the file.
+  await people.asker.signIn(page);
+  await page.goto(requestUrl);
+  await expect(page.getByText('Journey project_manager returned this request to you')).toBeVisible({ timeout: 20_000 });
+  await expect(page.getByText('“The note has no stamp.”')).toBeVisible();
+  await expect(page.getByTestId('form-bar')).toHaveCount(1);
+  await expect(form(page).getByLabel(/^Invoice number/)).toHaveCount(1);
+  await form(page).getByLabel(/^Invoice number/).fill('CD/12');
+  await page.getByRole('button', { name: 'Actions for note.pdf' }).click();
+  await choose(page, page.getByRole('menuitem', { name: 'Replace' }), 'stamped-note.pdf');
+  await expect(page.getByRole('region', { name: 'After you send again' })).toContainText('Project approval');
+  await page.getByTestId('form-bar').getByRole('button', { name: 'Save', exact: true }).click();
+  await expect(visibleToast(page, 'Changes saved')).toBeVisible({ timeout: 20_000 });
+  await page.reload();
+  await expect(form(page).getByLabel(/^Invoice number/)).toHaveValue('CD/12', { timeout: 20_000 });
+
+  // The form opens the version before.
+  await page.getByRole('button', { name: 'Actions for stamped-note.pdf' }).click();
+  await page.getByRole('menuitem', { name: 'View version 1' }).click();
+  await expect(opened(page, 'note.pdf').locator('iframe')).toBeVisible({ timeout: 20_000 });
+
+  await page.getByTestId('form-bar').getByRole('button', { name: 'Send again' }).click();
+  await expect(record(page)).toContainText('PAY-021', { timeout: 20_000 });
+  await expect(record(page)).toContainText('CD/12');
+  await expect(page.getByTestId('request-holder')).toContainText('Journey project_manager');
+
+  // The history opens it too.
+  await record(page).getByRole('button', { name: 'View note.pdf, version 1' }).click();
+  await expect(opened(page, 'note.pdf').locator('iframe')).toBeVisible({ timeout: 20_000 });
+});
+
+test('an overhead request needs no project', async ({ page }) => {
+  await alreadySetUp();
+  await people.asker.signIn(page);
+  await page.goto('/payment-requests/new');
+  await expect(form(page)).toBeVisible({ timeout: 20_000 });
+  await form(page).getByLabel(/^Type/).selectOption('goods');
+  await pickComboboxOption(form(page), page, /^Project or overhead/, /^Overhead/, 'Overhead');
+  await pickComboboxOption(form(page), page, /^Supplier/, exactly(supplier.name), supplier.name);
+  await form(page).getByLabel(/^Budget category/).selectOption('Materials');
+  await fillInvoice(page, { description: 'Paper for the office', number: 'OH/01', amount: '60', tax: '6' });
+  await attach(page, 'Supplier invoice', 'paper.pdf');
+  await attach(page, 'Delivery note', 'paper-note.pdf');
+  await sendButton(page).click();
+  await expect(record(page)).toContainText('PAY-021', { timeout: 20_000 });
+  await expect(record(page)).toContainText('Overhead');
+  await expect(page.getByTestId('request-holder')).toContainText('Journey project_manager');
+  const request = need('overhead request', await db.from('payment_requests').select('project_id, status').eq('org_id', orgId).single());
+  expect(request).toEqual({ project_id: null, status: 'waiting' });
 });
 
 test('the screens of a request read in Indonesian', async ({ page }) => {
