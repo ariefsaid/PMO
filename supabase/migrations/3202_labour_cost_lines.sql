@@ -1,7 +1,8 @@
 -- 3202_labour_cost_lines.sql — one place prices an approved hour (ADR-0120, amendment).
 --   labour_cost_lines: one row for each approved hour line, of timesheets, attendance days and head counts, with its rate.
 --   The order: the person's own rate on the day; without one the role rate (timesheet) or the class rate (attendance).
---   Head counts keep the class rate. A vendor's worker gives no line, because the vendor's bill is the cost.
+--   Head counts of an own crew keep the class rate. A vendor's worker and a vendor's crew give no line, because the vendor's bill is
+--   the cost.
 --   Unchanged: overtime past the rate's day length over all the person's lines of the day, in the order project then id (first
 --   1251), rounding to 2 decimals for each line, the switch, and the rule that a timesheet wins over attendance.
 --   p_from and p_to cut the output, never the person's day. p_sources reads only the named sources. p_lock_org is for the history
@@ -138,7 +139,7 @@ begin
     join public.work_orders w on w.id = h.work_order_id
     left join public.crews c on c.id = h.crew_id
     left join lateral public.labour_class_rate_for(v_org, h.class_id, h.work_date) r on true
-   where h.org_id = v_org and h.approved_at is not null and p_workers is null and (p_sources is null or 'headcount_day' = any(p_sources))
+   where h.org_id = v_org and h.approved_at is not null and c.kind is distinct from 'vendor' and p_workers is null and (p_sources is null or 'headcount_day' = any(p_sources))
      and (p_projects is null or w.project_id = any(p_projects))
      and (p_from is null or h.work_date >= p_from) and (p_to is null or h.work_date <= p_to);
 end $$;
@@ -226,7 +227,7 @@ create or replace view public.labour_cost_attendance_days with (security_invoker
                        join public.timesheet_entries e on e.timesheet_id = t.id and e.org_id = a.org_id
                       where w.id = a.worker_id and e.project_id = a.project_id and e.entry_date = a.work_date and e.hours > 0);
 
--- ── what a work order's direct cost leaves out (2784): a vendor's worker is not labour that waits for approval ──
+-- ── what a work order's direct cost leaves out (2784): a vendor's worker and crew are not labour that waits ──
 CREATE OR REPLACE FUNCTION public.work_order_cost_left_out(p_work_order_id uuid)
  RETURNS jsonb
  LANGUAGE plpgsql
@@ -454,6 +455,7 @@ begin
     select h.id from public.headcount_days h
      where h.org_id = v_org and h.work_order_id = p_work_order_id
        and h.approved_at is null and h.head_count > 0
+       and not exists (select 1 from public.crews c where c.id = h.crew_id and c.kind = 'vendor')
   ), unrated_labour_rows as (
     select e.id from public.timesheet_entries e
       join public.timesheets t on t.id = e.timesheet_id and t.org_id = e.org_id
@@ -468,6 +470,7 @@ begin
     select h.id from public.headcount_days h
      where h.org_id = v_org and h.work_order_id = p_work_order_id
        and h.approved_at is not null and h.head_count > 0
+       and not exists (select 1 from public.crews c where c.id = h.crew_id and c.kind = 'vendor')
        and (not v_labour_on or not exists (select 1 from public.labour_class_rate_for(v_org, h.class_id, h.work_date)))
   ), unapproved_equip_rows as (
     select e.id from public.equipment_usage_entries e

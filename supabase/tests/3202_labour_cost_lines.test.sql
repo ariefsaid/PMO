@@ -5,12 +5,13 @@
 -- MUTATION NOTES (break the rule; the named assertion must go red; restore):
 --   3202: drop the own arm of `priced` (mut:own_first) .................. 'LIN-101 ...', 'LIN-103 ...'
 --   3202: drop the vendor test of `lines` (mut:vendor) .................. 'LIN-110 ...'
+--   3202: drop the crew test of the head counts ....................... 'LIN-109 ... vendor'
 --   3202: add the project filter to the second read of the day's lines .. 'LIN-002 ...', 'LIN-106 ...'
 --   3202: 'worker' without the rate_source test in labour_class_locked .. 'LIN-121 ...'
 --   3202: drop `archived_at is null` of `own` ........................... 'LIN-102 ...'
 begin;
 create extension if not exists pgtap;
-select plan(43);
+select plan(45);
 
 -- ── part 1: parity with the bodies before 3202 ──────────────────────────────────────────────────────────────
 create function pg_temp.old_labour_rate_for(p_org uuid, p_user uuid, p_date date)
@@ -295,6 +296,8 @@ select pg_temp.att(108, 'f04', 2, '2026-03-02', 2);
 select pg_temp.att(109, 'f05', 1, '2026-03-02', 8);      -- vendor's worker, approved
 select pg_temp.att(110, 'f05', 1, '2026-03-03', 8, null, false);   -- vendor's worker, not approved
 select pg_temp.att(111, 'f06', 1, '2026-03-02', 8);
+insert into crews (id, org_id, code, name, kind, vendor_company_id) values
+  ('32020000-0000-0000-0000-000000000c02', '32020000-0000-0000-0000-00000000000a', 'LV', 'Vendor crew', 'vendor', '32020000-0000-0000-0000-000000000c99');
 insert into timesheets (id, org_id, user_id, week_start_date, status) values
   ('32020000-0000-0000-0000-000000000701', '32020000-0000-0000-0000-00000000000a', '32020000-0000-0000-0000-0000000000a3', '2026-03-02', 'Approved'),
   ('32020000-0000-0000-0000-000000000702', '32020000-0000-0000-0000-00000000000a', '32020000-0000-0000-0000-0000000000a4', '2026-03-02', 'Approved');
@@ -303,7 +306,10 @@ insert into timesheet_entries (id, org_id, timesheet_id, project_id, work_order_
   ('32020000-0000-0000-0000-000000000121', '32020000-0000-0000-0000-00000000000a', '32020000-0000-0000-0000-000000000701', '32020000-0000-0000-0000-0000000000d2', '32020000-0000-0000-0000-000000000402', '2026-03-03', 9),
   ('32020000-0000-0000-0000-000000000122', '32020000-0000-0000-0000-00000000000a', '32020000-0000-0000-0000-000000000702', '32020000-0000-0000-0000-0000000000d1', '32020000-0000-0000-0000-000000000401', '2026-03-02', 9);
 insert into headcount_days (id, org_id, work_order_id, crew_id, class_id, work_date, head_count, approved_by, approved_at) values
-  ('32020000-0000-0000-0000-000000000130', '32020000-0000-0000-0000-00000000000a', '32020000-0000-0000-0000-000000000401', '32020000-0000-0000-0000-000000000c01', '32020000-0000-0000-0000-000000000e01', '2026-03-02', 3, '32020000-0000-0000-0000-0000000000a1', now());
+  ('32020000-0000-0000-0000-000000000130', '32020000-0000-0000-0000-00000000000a', '32020000-0000-0000-0000-000000000401', '32020000-0000-0000-0000-000000000c01', '32020000-0000-0000-0000-000000000e01', '2026-03-02', 3, '32020000-0000-0000-0000-0000000000a1', now()),
+  ('32020000-0000-0000-0000-000000000131', '32020000-0000-0000-0000-00000000000a', '32020000-0000-0000-0000-000000000401', '32020000-0000-0000-0000-000000000c02', '32020000-0000-0000-0000-000000000e01', '2026-03-11', 2, '32020000-0000-0000-0000-0000000000a1', now()),
+  ('32020000-0000-0000-0000-000000000132', '32020000-0000-0000-0000-00000000000a', '32020000-0000-0000-0000-000000000401', '32020000-0000-0000-0000-000000000c02', '32020000-0000-0000-0000-000000000e02', '2026-03-03', 2, '32020000-0000-0000-0000-0000000000a1', now()),
+  ('32020000-0000-0000-0000-000000000133', '32020000-0000-0000-0000-00000000000a', '32020000-0000-0000-0000-000000000401', '32020000-0000-0000-0000-000000000c02', '32020000-0000-0000-0000-000000000e01', '2026-03-04', 2, null, null);   -- a vendor's crew: priced, without a rate, not approved
 set local session_replication_role = origin;
 select pg_temp.act_as('a1');
 create temp table a as select right(record_id::text, 3)::int as n, * from public.labour_cost_lines();
@@ -324,6 +330,8 @@ select is(pg_temp.line(121), '300000.00 own e02 9.00', 'LIN-105 overtime on the 
 select is(pg_temp.line(122), '200000.00 role e01 9.00', 'LIN-107 a login without an own rate keeps the role rate: 8 x 20000 + 1 x 40000');
 select is(pg_temp.line(111), '88000.00 own e02 8.00', 'LIN-108 a person who left keeps the price: 8 x 11000');
 select is(pg_temp.line(130), '240000.00 class e01 24.00', 'LIN-109 a head count keeps the class rate: 3 x 8 x 10000');
+select is((select count(*)::int from a where n between 131 and 133), 0, 'LIN-109 a head count of a vendor''s crew gives no line');
+select is(public.labour_class_locked('32020000-0000-0000-0000-00000000000a', 'class', '32020000-0000-0000-0000-000000000e01', '2026-03-10'), false, 'LIN-109 and locks no class rate');
 select is((select worker_id is null and profile_id is null from a where n = 130), true, 'LIN-109 and names no person');
 select is((select right(worker_id::text, 3) || '/' || right(profile_id::text, 2) from a where n = 120) || ' ' || (select right(worker_id::text, 3) || '/' || right(profile_id::text, 2) from a where n = 108),
   'f04/a3 f04/a3', 'LIN-105 both lines name the person and the login');
