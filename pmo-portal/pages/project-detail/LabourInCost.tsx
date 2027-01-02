@@ -4,6 +4,7 @@ import { useIsDesktop } from '@/src/hooks/useIsDesktop';
 import { useMaySeePrices } from '@/src/hooks/useHidePrices';
 import { formatDay, formatNumberExact, formatTableMoney } from '@/src/lib/format';
 import { cn } from '@/src/lib/ui/cn';
+import type { ProjectLabourCost } from '@/src/lib/projectFinances';
 import type { EarlierLabour } from '@/src/lib/workOrderPlanVsActual';
 
 /** What a table puts in its own columns: the title, the amount, and the marker for a column that holds no figure. */
@@ -58,4 +59,11 @@ export const EarlierLabourLine: React.FC<Props> = ({ labour, from, testId, inset
       </div>
     </>
   );
+};
+
+/** Says how much labour the project cost of a report holds. Nothing while the organisation does not count labour, or when it could not be added. */
+export const LabourIncludedNote: React.FC<{ labour: ProjectLabourCost | undefined; currency: string | null }> = ({ labour, currency }) => {
+  const { t } = useTranslation('workOrderPva');
+  const amount = labour?.amount && currency ? formatTableMoney(labour.amount, currency) : null;
+  return amount ? <p className="text-sm text-muted-foreground" data-testid="labour-included">{t('labourIncluded.amount', 'Project cost includes labour {{amount}}, hours times rate.', { amount })}</p> : null;
 };

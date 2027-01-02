@@ -14,7 +14,7 @@ import { planVariance, sortCategoryRows, categoryStatus, UNCLASSIFIED_CATEGORY_I
 import type { ProjectPlanVsActual } from '@/src/lib/repositories/workOrderFinance';
 import type { CostDiscipline } from '@/src/lib/db/workOrderCosts';
 import { OtherCurrencyNote } from './AreaHelp';
-import { EarlierLabourLine } from '../project-detail/EarlierLabourLine';
+import { EarlierLabourLine } from '../project-detail/LabourInCost';
 import { LabourByClass } from './LabourByClass';
 import { IdleCostBlock } from './IdleCostBlock';
 import { CostLeftOutBlock } from './CostLeftOutBlock';

@@ -14,7 +14,7 @@ import { useReAskRestricted } from '@/src/hooks/useReAskRestricted';
 import { earnedBilledProfit, projectClaimedRevenue, type Figure } from '@/src/lib/earnedBilledProfit';
 import { disciplineProfit, type ProfitFigure } from '@/src/lib/disciplineProfit';
 import { moneyText as moneyText2, moneyUnits, type ExactMoney } from '@/src/lib/projectFinances';
-import { LabourIncludedNote } from './LabourIncludedNote';
+import { LabourIncludedNote } from './LabourInCost';
 import { EarnedBilledTable, type EbCell, type EbTableRow } from '@/src/components/finance/EarnedBilledTable';
 
 /**
