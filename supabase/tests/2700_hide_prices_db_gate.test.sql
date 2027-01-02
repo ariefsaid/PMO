@@ -186,7 +186,9 @@ select is((select md5(string_agg(tablename || '|' || policyname || '|' || permis
 select is_empty($$ select t from unnest(array['procurements','procurement_items','purchase_orders','purchase_requests','purchase_order_lines',
     'po_variations','po_variation_lines','purchase_order_revisions','procurement_quotations','rfqs','procurement_invoices','procurement_invoice_lines',
     'procurement_bill_match_lines','payments','erp_purchase_documents','equipment_rental_terms','equipment_rental_checks','hourly_rental_checks',
-    'contract_rate_lines','rate_catalogue_rates','subcontract_certificate_lines','subcontractor_rate_lines','odoo_stock_cost_lines','equipment_plan_lines']) t
+    'contract_rate_lines','rate_catalogue_rates','subcontract_certificate_lines','subcontractor_rate_lines','odoo_stock_cost_lines','equipment_plan_lines',
+    -- 3232: the requester and a person who holds or held a step keep the amounts of that request (3232_payment_request_security.test.sql)
+    'payment_requests','payment_request_steps']) t
   where not exists (select 1 from pg_policies where schemaname = 'public' and tablename = t and policyname = 'price_hidden_deny'
                       and permissive = 'RESTRICTIVE' and cmd = 'SELECT' and roles = '{authenticated}') $$,
   'AC-HPG-007 each priced table refuses a person who may not see prices');
@@ -206,6 +208,8 @@ select is_empty($$ select distinct c.relname from pg_class c join pg_attribute a
       'expense_claims','expense_claim_lines','expense_advance_returns','imprest_cash_counts','imprest_float_changes','imprest_floats','imprest_plan_lines',
       'imprest_plans','imprest_replenishments','timesheet_erp_mirror','erp_ap_aging_snapshot','erp_ar_aging_snapshot','erp_payment_ledger_mirror',
       'work_order_consumable_plan_lines','stock_warehouses',
+      -- 3230: from which amount a document is required, a setting that every requester follows
+      'payment_required_documents',
       -- read only at a level that always sees prices (Project Manager, Finance, Executive, Admin)
       'equipment_costing_settings','subcontract_certificates','subcontract_backcharges','subcontract_certificate_backcharges',
       'vendor_withholding_slips','vendor_withholding_slip_bills',

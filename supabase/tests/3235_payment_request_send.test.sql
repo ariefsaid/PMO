@@ -2,6 +2,10 @@
 -- A member saves, sends, follows and cancels a payment request, and every wrong person is refused (REQ-03 to REQ-10, REQ-21 read, REQ-34, REQ-35,
 -- INV-1, INV-6, INV-7, and the purchase state rule for every caller).
 -- MUTATION NOTES: each tag in 3235 was broken once, and a named assertion of this file went red.
+--   mut:list_search / list_paid / detail_purchase ... 'the list is filtered by search', 'the list shows a part payment', 'the detail names its purchase' (3269)
+--   mut:skip_approved ........ 'received: an unapproved purchase skips nothing' (3241)
+--   mut:list_prices / detail_prices / detail_event_prices ... 'a reader who may not see prices gets null for each amount in the list, the detail and its events'
+--   mut:context_prices ....... 'a person who may not see prices gets no billed_total'
 -- mut:save_retry and mut:live_bill have a second guard behind them: the unique client id, and the ERP cancel date that a void always sets.
 begin;
 create extension if not exists pgtap;
@@ -358,9 +362,43 @@ select is(pg_temp.as(p.k, format('select (payment_request_context(%L)->''purchas
 select is(pg_temp.as('b4', format('select payment_request_context(%L)::text', pg_temp.i('c1'))), 'P0002 purchase', 'the purchase of another organisation is not found');
 select is(pg_temp.as('a5', format('select payment_request_context(null, %L)::text', pg_temp.i('82'))), 'P0002 project', 'the project of another organisation is not found');
 select is(jsonb_path_query_array(pg_temp.as('a5', 'select payment_request_context(null, null, ''service'', 100)')::jsonb, '$.required_documents[*].name'), '["Supplier invoice", "Added later"]', 'the form gets the documents for the kind and the amount');
--- A person who may not see prices gets no amount of the purchase.
+-- ── hidden prices ─────────────────────────────────────────────────────────────────────────────────
+-- hp: sent by a5 on the site for 100 with tax 10, paid 40. a3 held and decided the project step. a6 is now the manager of the project and holds nothing.
+update payment_request_settings set documents_check_on = true where org_id = pg_temp.i('0a');
+select pg_temp.keep('hp', pg_temp.on('c1', '{"amount": 100, "tax_amount": 10}')::text); select pg_temp.send('a5', pg_temp.g('hp')::uuid);
+set local session_replication_role = replica;
+insert into procurement_invoices (id, org_id, procurement_id, reference_number, status, invoice_date, amount, currency, tax_treatment, tax_amount, payment_request_id)
+values (pg_temp.i('5e'), pg_temp.i('0a'), pg_temp.i('c1'), 'HP-1', 'Received', '2027-01-02', 100, 'IDR', 'inclusive', 10, pg_temp.g('hp')::uuid);
+insert into payments (org_id, procurement_id, invoice_id, status, date, amount, currency) values (pg_temp.i('0a'), pg_temp.i('c1'), pg_temp.i('5e'), 'Paid', '2027-01-03', 40, 'IDR');
+update payment_requests set bill_id = pg_temp.i('5e'), bill_state = 'done', status = 'approved' where id = pg_temp.g('hp')::uuid;
+update payment_request_steps set tax_amount = 2, tax_type = 'pph23' where request_id = pg_temp.g('hp')::uuid;
+insert into payment_request_events (org_id, request_id, kind, data) values (pg_temp.i('0a'), pg_temp.g('hp')::uuid, 'tax_chosen', '{"tax_amount": 2, "withheld_amount": 2, "amount": 100, "lines": [{"rate": 100}], "step": "tax"}');
+set local session_replication_role = origin;
+update projects set project_manager_id = pg_temp.i('a6') where id = pg_temp.i('81');
+-- The amounts that one person reads: list / request / steps / events / paid / the purchase on the detail.
+create function pg_temp.amounts(u text) returns text language plpgsql as $$
+declare d jsonb := pg_temp.as(u, format('select payment_request_detail(%L)::text', pg_temp.g('hp')))::jsonb; l jsonb := pg_temp.as(u, 'select payment_requests_list(''{"group": "done"}'')::text')::jsonb;
+begin
+  return concat_ws(' / ', coalesce(jsonb_path_query_first(l, '$.rows[*] ? (@.id == $id).amount', jsonb_build_object('id', pg_temp.g('hp'))) #>> '{}', '-'), concat_ws(' ', coalesce(d #>> '{request,amount}', '-'), coalesce(d #>> '{request,tax_amount}', '-')),
+    coalesce(d #>> '{steps,0,tax_amount}', '-'), (select string_agg(coalesce(nullif(e #> array['data', k], 'null') #>> '{}', '-'), ' ' order by k) from jsonb_array_elements(d -> 'events') e, unnest(array['amount', 'lines', 'tax_amount', 'withheld_amount']) k where e ->> 'kind' = 'tax_chosen'),
+    coalesce(d ->> 'paid_amount', '-'), coalesce(nullif(d -> 'order_comparison', 'null')::text, '-'));
+end $$;
+select is(pg_temp.amounts('a6') not like '-%', true, 'without the setting every reader reads the amounts');
 update organizations set hide_prices_from_requesters = true where id = pg_temp.i('0a');
-select is(pg_temp.as('a5', format('select payment_request_context(%L)->''purchase''->>%L', pg_temp.i('c1'), k)), null, 'a person who may not see prices gets no ' || k) from unnest(array['approved_amount', 'billed_amount']) k;
+select is(pg_temp.amounts('a6'), '- / - - / - / - - - - / - / -', 'a reader who may not see prices gets null for each amount in the list, the detail and its events');
+select is(pg_temp.as('a6', format('select concat_ws('' '', r #>> ''{steps,0,tax_type}'', r #> ''{steps,0}'' ? ''facts_hash'', r #>> ''{steps,0,facts_hash}'', r #>> ''{request,currency}'') from payment_request_detail(%L) r', pg_temp.g('hp'))), 'pph23 t IDR', 'and still reads the rest');
+select is(pg_temp.amounts('a5'), '100.00 / 100.00 10.00 / 2.00 / 100 [{"rate": 100}] 2 2 / 40.00 / -', 'the requester reads the amounts of the own request, and nothing of the purchase');
+update payment_request_readers set user_id = pg_temp.i('ab') where request_id = pg_temp.g('hp')::uuid and reason = 'holder' and user_id = pg_temp.i('a3');
+delete from built_in_role_capabilities where role_key = 'project_administrator' and capability = 'sees_prices';
+select is(pg_temp.amounts('ab'), pg_temp.amounts('a5'), 'a person who held a step reads the amounts of that request, and nothing of the purchase');
+select is(pg_temp.amounts('a4') like '100.00 / 100.00 10.00 / 2.00 / 100 [{"rate": 100}] 2 2 / 40.00 / %', true, 'Finance reads the amounts');
+select is(pg_temp.as('a5', format('select c ? %L and c->>%1$L is null from (select payment_request_context(%L)->''purchase'' c) x', k, pg_temp.i('c1'))), 'true', 'a person who may not see prices gets no ' || k) from unnest(array['approved_total', 'billed_total']) k;
+-- A storekeeper who counts deliveries without prices may not see them either, also while the setting is off.
+update organizations set hide_prices_from_requesters = false where id = pg_temp.i('0a');
+insert into order_receiving_settings (org_id, enabled) values (pg_temp.i('0a'), true);
+update profiles set built_in_role = 'storekeeper' where id in (pg_temp.i('a6'), pg_temp.i('a5'));
+select is(pg_temp.amounts('a6'), '- / - - / - / - - - - / - / -', 'the counting storekeeper who reads the request gets no amount');
+select is(pg_temp.as('a5', format('select c ? %L and c->>%1$L is null from (select payment_request_context(%L)->''purchase'' c) x', k, pg_temp.i('c1'))), 'true', 'the counting storekeeper gets no ' || k) from unnest(array['approved_total', 'billed_total']) k;
 
 select * from finish();
 rollback;

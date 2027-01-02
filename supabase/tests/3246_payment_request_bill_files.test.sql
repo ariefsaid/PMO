@@ -3,6 +3,7 @@
 -- MUTATION NOTES (break the line tagged in 3246; an assertion must go red; restore):
 --   mut:pr_files_org, pr_files_purchase .. 'a person who does not read the purchase is refused'
 --   mut:pr_files_reader .................. 'a person who reads the purchase but not the request sees no file'
+--   mut:pr_files_prices .................. 'a reader who may not see prices gets no file'
 --   mut:pr_files_replaced ................ 'a replaced file is left out'
 begin;
 create extension if not exists pgtap;
@@ -16,5 +17,14 @@ select is(pg_temp.files('pa', 'p1') || ' ' || pg_temp.files('pm2', 'p1'), 'ok ok
 select is((select string_agg(k || ' ' || pg_temp.files(k, 'p1'), ', ' order by k) from unnest(array['e2', 'fu', 'fx', 'oa', 'of']) k), 'e2 P0002 purchase not found, fu 42501 LIGHT_ACCOUNT, fx 42501 INACTIVE, oa P0002 purchase not found, of P0002 purchase not found', 'a person who does not read the purchase is refused');
 select is(pg_temp.try('f1', format('select (select string_agg(k, '' '' order by k) from jsonb_object_keys(payment_request_bill_files(%L) -> 0) k)', pg_temp.i('p1'))), 'file_id invoice_id mime name number path request_id size uploaded_at', 'a file has the keys of the contract');
 select is(pg_temp.try('f1', format('select payment_request_bill_files(%L)', pg_temp.purchase('p2'))), '[]', 'a purchase without a request answers an empty list');
+-- The files show the amounts. The counting storekeeper asked for the purchase and manages the project, so they read both but may not see prices.
+set local session_replication_role = replica;
+update procurements set requested_by_id = pg_temp.i('pm') where id = pg_temp.i('p1');
+set local session_replication_role = origin;
+update profiles set built_in_role = 'storekeeper' where id = pg_temp.i('pm');
+delete from payment_request_readers where user_id = pg_temp.i('pm') and reason in ('holder', 'decider');
+select is(pg_temp.files('pm', 'p1'), 'r1/f2 r1/f3', 'the manager of the project reads the files');
+insert into order_receiving_settings (org_id, enabled) values (pg_temp.i('org'), true);
+select is(pg_temp.files('pm', 'p1'), 'ok', 'a reader who may not see prices gets no file');
 select * from finish();
 rollback;
