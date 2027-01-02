@@ -3,17 +3,19 @@ import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router';
 import { ToastProvider } from '@/src/components/blocks/Toast';
-import { detail, line, mutationSpies, noReply, refusal, shownAlert } from './paymentLists.testkit';
+import { detail, line, mutationSpies, noReply, refusal, rereads, shownAlert } from './paymentLists.testkit';
 
-const calls = vi.hoisted(() => ({ m: {} as never as ReturnType<typeof import('./paymentLists.testkit').mutationSpies> }));
-vi.mock('@/src/hooks/useProcurementRecords', () => ({ usePaymentListMutations: () => calls.m, useFastTrackBills: () => ({ data: [] }) }));
+const calls = vi.hoisted(() => ({ m: {} as never as ReturnType<typeof import('./paymentLists.testkit').mutationSpies>, refetch: null as never as ReturnType<typeof import('./paymentLists.testkit').rereads> }));
+vi.mock('@/src/hooks/useProcurementRecords', () => ({ usePaymentListMutations: () => calls.m, useFastTrackBills: () => ({ data: [] }), usePaymentList: () => ({ refetch: calls.refetch }) }));
 vi.mock('@/src/auth/useAuth', () => ({ useAuth: () => ({ currentUser: { id: 'dewi', org_id: 'org-1' }, session: { user: { id: 'dewi', last_sign_in_at: 'now' } } }) }));
 import { ListDecide } from './ListDecide';
 
 const sent = (over = {}) => detail('sent', [line(1), line(2), line(3)], over, { decider_id: 'dewi', decider_name: 'Dewi Lestari' });
-const show = (d = sent()) => render(<MemoryRouter><ToastProvider><ListDecide detail={d} /></ToastProvider></MemoryRouter>);
+/** What the database holds. A test changes it when a call arrived and its answer did not. */
+let stored: ReturnType<typeof detail>;
+const show = (d = sent()) => { stored = d; return render(<MemoryRouter><ToastProvider><ListDecide detail={d} /></ToastProvider></MemoryRouter>); };
 const choose = (bill: string, word: 'Pay' | 'Not now') => userEvent.click(within(screen.getByRole('radiogroup', { name: `Decision for ${bill}` })).getByRole('radio', { name: word }));
-beforeEach(() => { calls.m = mutationSpies(); localStorage.clear(); });
+beforeEach(() => { calls.m = mutationSpies(); calls.refetch = rereads(() => stored); localStorage.clear(); });
 
 describe('deciding a payment list', () => {
   it('starts with nothing chosen and does not send', () => {
@@ -76,6 +78,30 @@ describe('deciding a payment list', () => {
     expect(screen.getByTestId('total-pay')).toHaveTextContent('3 of 3 bills');
     await userEvent.click(screen.getByRole('button', { name: 'Send the decision' }));
     await waitFor(() => expect(calls.m.markRestPay.mutateAsync).toHaveBeenCalledTimes(2));
+  });
+
+  it('stores what the page shows when a choice changed after a try that arrived in part', async () => {
+    // The first call arrives and its answer is lost: the page still holds the line as undecided.
+    calls.m.decide.mutateAsync.mockImplementationOnce(async () => { stored = detail('sent', [line(1, { decision: 'not_now', active: false }), line(2), line(3)]); throw noReply(); });
+    show();
+    await choose('Bill 1', 'Not now');
+    await userEvent.click(screen.getByRole('button', { name: 'Mark the rest Pay' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Send the decision' }));
+    await shownAlert();
+    await choose('Bill 1', 'Pay');
+    await choose('Bill 2', 'Not now');
+    await userEvent.click(screen.getByRole('button', { name: 'Send the decision' }));
+    await waitFor(() => expect(calls.m.markRestPay.mutateAsync).toHaveBeenCalledWith('list-1'));
+    expect(calls.m.decide.mutateAsync.mock.calls.slice(1)).toEqual([[{ lineId: 'l1', decision: 'pay', comment: null }], [{ lineId: 'l2', decision: 'not_now', comment: null }]]);
+  });
+
+  it('sends nothing while it cannot read what is stored', async () => {
+    show();
+    await userEvent.click(screen.getByRole('button', { name: 'Mark the rest Pay' }));
+    calls.refetch.mockRejectedValueOnce(noReply());
+    await userEvent.click(screen.getByRole('button', { name: 'Send the decision' }));
+    expect(await shownAlert()).toHaveTextContent('The connection was lost.');
+    expect(calls.m.markRestPay.mutateAsync).not.toHaveBeenCalled();
   });
 
   it('says the reason of the database when it refuses the decision', async () => {

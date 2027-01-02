@@ -46,6 +46,8 @@ export type MutationName = (typeof MUTATIONS)[number];
 export function mutationSpies() {
   return Object.fromEntries(MUTATIONS.map((name) => [name, { mutateAsync: vi.fn(async (_input?: unknown): Promise<unknown> => ({})), isPending: false }])) as Record<MutationName, { mutateAsync: ReturnType<typeof vi.fn>; isPending: boolean }>;
 }
+/** A read of one list that the page asks again at the moment of a write: it answers this list. */
+export const rereads = (answer: () => PaymentListDetail | undefined) => vi.fn(async (_options?: unknown) => ({ data: answer() }));
 /** One page of an infinite read that has answered. */
 export const pages = <T,>(rows: T[], over: object = {}) => ({ data: { pages: [{ rows, next_cursor: null, paused: false }] }, isPending: false, isError: false, refetch: vi.fn(), hasNextPage: false, fetchNextPage: vi.fn(), isFetchingNextPage: false, ...over });
 /** The database's own refusal, as the client throws it. */

@@ -1,9 +1,22 @@
 import { toCents } from '@/src/lib/moneyCents';
-import type { PaymentListDecision, PaymentListDetail, PaymentListLine, PaymentListStatus } from '@/src/lib/paymentRequests/contract';
+import type { PaymentListDecision, PaymentListDetail, PaymentListEventRow, PaymentListLine, PaymentListStatus } from '@/src/lib/paymentRequests/contract';
 import type { Tone } from '@/src/components/blocks/tone';
 
 /** What the supplier receives for a line in total: what is still open and what this list paid. */
 export const lineAmount = (line: Pick<PaymentListLine, 'open_amount' | 'paid_amount'>): number => (toCents(line.open_amount) + toCents(line.paid_amount)) / 100;
+
+/**
+ * How a Pay line stands. `paid`: fully paid from this list, with the day. `open`: it takes a payment. `ended`: it takes no more payment from this
+ * list and has no day, because its rest went on another list or nothing is left on the bill.
+ */
+export const lineStanding = (line: Pick<PaymentListLine, 'active' | 'open_amount' | 'paid_at'>): 'paid' | 'open' | 'ended' =>
+  line.paid_at !== null && line.open_amount <= 0 ? 'paid' : line.active ? 'open' : 'ended';
+
+/** The list that took the rest of a line, from the history of this list, or null. */
+export function movedToList(lineId: string, events: readonly PaymentListEventRow[]): string | null {
+  const moves = events.filter((event) => event.line_id === lineId && event.kind === 'line_removed' && typeof event.data?.moved_to === 'string');
+  return (moves.sort((a, b) => b.at.localeCompare(a.at))[0]?.data.moved_to as string | undefined) ?? null;
+}
 
 export interface MoneySum { currency: string; amount: number; count: number }
 
@@ -57,19 +70,21 @@ export const choiceOf = (line: PaymentListLine, choices: Choices): Decided => ({
 });
 
 /**
- * The calls that send a decision. A line that the database already holds is left out, so a second try after a lost connection
- * sends only the rest. Every new "Pay" without a comment goes in one last call, which closes the decision.
+ * The calls that store the choices over `lines`, the lines as the database holds them now. A line that it already holds the same way is left
+ * out. The list closes with its last undecided line, so the changes of decided lines go first. Every new "Pay" without a comment goes in one
+ * last call.
  */
 export function decisionCalls(lines: readonly PaymentListLine[], choices: Choices): { single: { lineId: string; decision: PaymentListDecision; comment: string | null }[]; rest: boolean } {
-  const single: { lineId: string; decision: PaymentListDecision; comment: string | null }[] = [];
+  const changed: { lineId: string; decision: PaymentListDecision; comment: string | null }[] = [];
+  const first: typeof changed = [];
   let rest = false;
   for (const line of lines) {
     const { decision, comment } = choiceOf(line, choices);
     if (!decision || (decision === line.decision && comment === (line.comment ?? ''))) continue;
     if (decision === 'pay' && line.decision === null && !comment) rest = true;
-    else single.push({ lineId: line.id, decision, comment: comment || null });
+    else (line.decision === null ? first : changed).push({ lineId: line.id, decision, comment: comment || null });
   }
-  return { single, rest };
+  return { single: [...changed, ...first], rest };
 }
 
 /** The position a dropped row takes: above or below the row under the pointer. */

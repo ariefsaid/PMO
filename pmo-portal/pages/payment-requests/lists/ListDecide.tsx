@@ -9,7 +9,7 @@ import { TextArea } from '@/src/components/blocks/fields/TextArea';
 import { Card } from '@/src/components/shadcn/card';
 import { Table, TableBody, TableCell, TableRow } from '@/src/components/shadcn/table';
 import { useAuth } from '@/src/auth/useAuth';
-import { usePaymentListMutations } from '@/src/hooks/useProcurementRecords';
+import { usePaymentList, usePaymentListMutations } from '@/src/hooks/useProcurementRecords';
 import { useIsNarrow } from '@/src/hooks/useIsNarrow';
 import { isNoReplyError } from '@/src/lib/classifyMutationError';
 import { useFormDraft } from '@/src/lib/formDraft/useFormDraft';
@@ -55,6 +55,8 @@ export const ListDecide: React.FC<ListDecideProps> = ({ detail }) => {
   const age = useLineAge();
   const phone = useIsNarrow();
   const { decide, markRestPay } = usePaymentListMutations();
+  // Read only at the moment of the send.
+  const stored = usePaymentList(list.id, false);
   const estimated = useEstimatedBills(detail.lines);
   const [choices, setChoices] = useState<Choices>({});
   const [commenting, setCommenting] = useState<PaymentListLine | null>(null);
@@ -78,10 +80,12 @@ export const ListDecide: React.FC<ListDecideProps> = ({ detail }) => {
 
   const send = async () => {
     setSending(true); setFailure(null);
-    const { single, rest } = decisionCalls(lines, choices);
     try {
       // Without a connection the call would wait unseen and run later. The person hears it now and sends again.
       if (navigator.onLine === false) throw new TypeError('Failed to fetch');
+      // An earlier try may have arrived in part, so what the page shows is compared with what the database holds now.
+      const { data } = await stored.refetch({ throwOnError: true });
+      const { single, rest } = decisionCalls(data?.lines ?? lines, Object.fromEntries(lines.map((line) => [line.id, { decision: of(line).decision ?? undefined, comment: of(line).comment }])));
       for (const call of single) await decide.mutateAsync(call);
       if (rest) await markRestPay.mutateAsync(list.id);
       kept.clear(); setChoices({});

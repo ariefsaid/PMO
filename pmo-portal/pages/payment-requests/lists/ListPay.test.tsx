@@ -4,15 +4,16 @@ import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { ToastProvider } from '@/src/components/blocks/Toast';
-import { detail, line, mutationSpies, refusal, shownAlert } from './paymentLists.testkit';
+import { detail, line, mutationSpies, noReply, refusal, rereads, shownAlert } from './paymentLists.testkit';
 
-const calls = vi.hoisted(() => ({ m: {} as never as ReturnType<typeof import('./paymentLists.testkit').mutationSpies>, fast: [] as object[] }));
+const calls = vi.hoisted(() => ({ m: {} as never as ReturnType<typeof import('./paymentLists.testkit').mutationSpies>, fast: [] as object[], fastReads: 0, refetch: null as never as ReturnType<typeof import('./paymentLists.testkit').rereads>, other: {} as Record<string, object> }));
 vi.mock('@/src/hooks/useProcurementRecords', () => ({
-  usePaymentListMutations: () => calls.m, useFastTrackBills: () => ({ data: calls.fast }), paymentListKeys: { all: () => ['payment-lists'], detail: () => ['payment-lists', 'detail'] },
+  usePaymentList: (id: string) => ({ data: calls.other[id], refetch: calls.refetch }), usePaymentListMutations: () => calls.m, useFastTrackBills: () => { calls.fastReads += 1; return { data: calls.fast }; }, paymentListKeys: { all: () => ['payment-lists'] },
 }));
 vi.mock('@/src/hooks/useOrgToday', () => ({ useOrgToday: () => '2026-11-12' }));
 vi.mock('@/src/auth/useAuth', () => ({ useAuth: () => ({ currentUser: { id: 'maya', org_id: 'org-1' } }) }));
 vi.mock('../slots/TaxChooser', () => ({ TaxChooser: ({ invoiceId }: { invoiceId: string }) => <div>Tax of {invoiceId}</div> }));
+import type { PaymentListLine } from '@/src/lib/paymentRequests/contract';
 import { ListPay } from './ListPay';
 
 const pay = { decision: 'pay' } as const;
@@ -20,7 +21,7 @@ const ready = (lines = [line(1, pay), line(2, pay), line(3, { decision: 'not_now
 const tree = (d: ReturnType<typeof ready>) => <QueryClientProvider client={new QueryClient()}><MemoryRouter><ToastProvider><ListPay detail={d} /></ToastProvider></MemoryRouter></QueryClientProvider>;
 const show = (d = ready()) => render(tree(d));
 const open = (bill: string) => userEvent.click(screen.getByRole('button', { name: `Record payment of ${bill}` }));
-beforeEach(() => { calls.m = mutationSpies(); calls.fast = []; });
+beforeEach(() => { calls.m = mutationSpies(); calls.fast = []; calls.fastReads = 0; calls.other = {}; calls.refetch = rereads(() => undefined); });
 
 describe('paying a payment list', () => {
   it('keeps a paid line with its date and reference', () => {
@@ -121,14 +122,12 @@ describe('paying a payment list', () => {
 
   it('reads a changed line again and keeps the form with the new amount', async () => {
     calls.m.recordPayment.mutateAsync.mockRejectedValueOnce(refusal('PR_LIST_CHANGED', { open_amount: '400' }));
-    const reread = vi.spyOn(QueryClient.prototype, 'refetchQueries');
     const view = show();
     await open('Bill 1');
     await userEvent.type(screen.getByRole('textbox', { name: /Bank reference/ }), 'TRF-1');
     await userEvent.click(screen.getByRole('button', { name: 'Save payment' }));
     expect(await shownAlert()).toHaveTextContent('The open amount of this line changed, so nothing was paid.');
-    expect(reread).toHaveBeenCalledWith(expect.objectContaining({ queryKey: ['payment-lists'] }));
-    reread.mockRestore();
+    expect(calls.refetch).toHaveBeenCalledTimes(1);
     view.rerender(tree(ready([line(1, { ...pay, open_amount: 400, paid_amount: 600 }), line(2, pay)])));
     await userEvent.type(screen.getByRole('textbox', { name: /Bank reference/ }), 'TRF-1');
     await userEvent.click(screen.getByRole('button', { name: 'Save payment' }));
@@ -163,6 +162,86 @@ describe('paying a payment list', () => {
     expect(screen.getByRole('button', { name: 'Actions for Bill 2' })).toBeInTheDocument();
     view.rerender(tree({ ...d, may: { ...d.may, remove_line: false } }));
     expect(screen.queryByRole('button', { name: /^Actions for/ })).not.toBeInTheDocument();
+  });
+
+  it('reads the fast track bills once', () => {
+    show();
+    expect(calls.fastReads).toBe(1);
+  });
+
+  it('shows a line whose rest moved as partly paid, with the amount and the name of the other list', () => {
+    calls.other = { next: detail('draft', [], {}, { title: '19 Nov' }) };
+    show(ready([line(1, { ...pay, active: false, open_amount: 0, paid_amount: 600, reference: 'TRF-7' }), line(2, pay)], { events: [{ id: 'e', kind: 'line_removed', line_id: 'l1', at: '2026-11-13T03:00:00Z', data: { moved_to: 'next' } }] as never }));
+    const row = within(screen.getByTestId('list-line-l1'));
+    expect(row.getByText('Partly paid')).toBeInTheDocument();
+    expect(row.getByText('IDR 600 paid from this list')).toBeInTheDocument();
+    expect(row.getByText('The rest is on list 19 Nov')).toBeInTheDocument();
+    expect(row.queryByText(/^Paid/)).not.toBeInTheDocument();
+    expect(row.queryByRole('button')).not.toBeInTheDocument();
+    expect(screen.getByTestId('total-to-pay')).toHaveTextContent('1 bill');
+    expect(screen.getByText('0 already paid')).toBeInTheDocument();
+  });
+
+  it('records a claim on the day of the action, and shows that day without a date field', async () => {
+    show(ready([line(1, { ...pay, source_kind: 'claim', procurement_id: null })]));
+    await open('Bill 1');
+    expect(screen.queryByLabelText(/Payment date/)).not.toBeInTheDocument();
+    expect(screen.getByTestId('claim-day')).toHaveTextContent(/12 Nov/);
+    await userEvent.type(screen.getByRole('textbox', { name: /Bank reference/ }), 'TRF-1');
+    await userEvent.click(screen.getByRole('button', { name: 'Save payment' }));
+    expect(calls.m.recordPayment.mutateAsync).toHaveBeenCalledWith(expect.objectContaining({ lineId: 'l1', date: '2026-11-12', amount: 1000 }));
+  });
+
+  describe('when the answer of a payment is lost', () => {
+    /** The page that holds the list: it draws the line again when the read answers. */
+    const showLive = (first: PaymentListLine, after: PaymentListLine) => {
+      const view = show(ready([first]));
+      calls.m.recordPayment.mutateAsync.mockRejectedValueOnce(noReply());
+      calls.refetch.mockImplementation(async () => { const now = ready([after]); view.rerender(tree(now)); return { data: now }; });
+    };
+    const pay1 = async () => {
+      await open('Bill 1');
+      await userEvent.type(screen.getByRole('textbox', { name: /Bank reference/ }), 'TRF-1');
+      await userEvent.click(screen.getByRole('button', { name: 'Save payment' }));
+    };
+
+    it('says that nothing is recorded, keeps what was typed and offers Save again', async () => {
+      showLive(line(1, pay), line(1, pay));
+      await pay1();
+      expect(await shownAlert()).toHaveTextContent('No payment is recorded for this line.');
+      expect(screen.getByRole('textbox', { name: /Bank reference/ })).toHaveValue('TRF-1');
+      expect(screen.getByRole('button', { name: 'Save payment' })).toBeEnabled();
+    });
+
+    it('says what is recorded now and starts a new payment for the rest', async () => {
+      showLive(line(1, pay), line(1, { ...pay, open_amount: 400, paid_amount: 600 }));
+      await pay1();
+      expect(await shownAlert()).toHaveTextContent('Recorded now: IDR 600 paid, IDR 400 left.');
+      expect(screen.getByRole('textbox', { name: /Bank reference/ })).toHaveValue('');
+      expect(screen.getByRole('textbox', { name: /Amount/ })).toHaveValue('400');
+    });
+
+    it('closes the form when the line is paid', async () => {
+      showLive(line(1, pay), line(1, { ...pay, active: false, open_amount: 0, paid_amount: 1000, paid_at: '2026-11-12T03:00:00Z', reference: 'TRF-1' }));
+      await pay1();
+      await waitFor(() => expect(screen.queryByTestId('pay-form')).not.toBeInTheDocument());
+      expect(within(screen.getByTestId('list-line-l1')).getByText('Reference TRF-1')).toBeInTheDocument();
+      expect(screen.getAllByText('The payment of Bill 1 is recorded')[0]).toBeInTheDocument();
+    });
+
+    it('offers no Save before the line could be read, also after the form opens again', async () => {
+      showLive(line(1, pay), line(1, pay));
+      calls.refetch.mockRejectedValueOnce(noReply());
+      await pay1();
+      expect(await shownAlert()).toHaveTextContent('It is not known whether the payment is recorded.');
+      expect(screen.getByRole('button', { name: 'Save payment' })).toBeDisabled();
+      await userEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+      await open('Bill 1');
+      expect(screen.getByRole('button', { name: 'Save payment' })).toBeDisabled();
+      await userEvent.click(screen.getByRole('button', { name: 'Check again' }));
+      await waitFor(() => expect(screen.getByRole('button', { name: 'Save payment' })).toBeEnabled());
+      expect(await shownAlert()).toHaveTextContent('No payment is recorded for this line.');
+    });
   });
 
   it('only shows the lines to a person who may not pay', () => {

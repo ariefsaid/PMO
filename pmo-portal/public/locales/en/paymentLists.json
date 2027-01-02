@@ -25,8 +25,6 @@
   "readFailedSub": "The connection or the server has a problem.",
   "notFound": "Payment list not found",
   "notFoundSub": "It does not exist, or you do not have access to it.",
-  "off": "Payment lists are off in this organisation",
-  "offSub": "Ask an Admin to turn on payment requests.",
   "actionFailed": "The change was not saved",
   "index": {
     "empty": "No payment lists yet",
@@ -172,7 +170,19 @@
     "needDate": "Enter the payment date",
     "needReference": "Enter the bank reference",
     "needAmount": "Enter an amount above zero",
-    "aboveOpen": "At most {{amount}} is left on this bill"
+    "aboveOpen": "At most {{amount}} is left on this bill",
+    "partly": "Partly paid",
+    "paidHere": "{{paid}} paid from this list",
+    "restOn": "The rest is on list {{list}}",
+    "restOther": "The rest is on another list",
+    "ended": "Nothing is left to pay from this list",
+    "lost": "The connection was lost",
+    "lostUnknown": "It is not known whether the payment is recorded.",
+    "lostNone": "No payment is recorded for this line. What you typed is still here.",
+    "lostPart": "Recorded now: {{paid}} paid, {{open}} left.",
+    "checkAgain": "Check again",
+    "checkFirst": "Check what is recorded first",
+    "recordedNow": "The payment of {{bill}} is recorded"
   },
   "picker": {
     "search": "Search a supplier, request or claim",
@@ -187,7 +197,9 @@
     "noMatch": "No bill or claim matches this search",
     "failed": "Bills and claims could not be loaded",
     "more": "Show more",
-    "notAdded": "Nothing was added"
+    "notAdded": "Nothing was added",
+    "added_one": "{{count}} added to the list",
+    "added_other": "{{count}} added to the list"
   },
   "add": {
     "button": "Add to list",

@@ -4,7 +4,7 @@
 --   mut:pr_wait_off ..... 'nothing waits while payment requests are off'
 --   mut:pr_wait_decide .. 'a holder who lost the role sees nothing'
 --   mut:pr_wait_status .. 'a returned request waits for nobody'
---   mut:pr_wait_holder .. 'the list follows the holders that the step names, so a new project manager waits for the refresh'
+--   mut:pr_wait_holder .. 'a new project manager sees the request, and the earlier one does not'
 --   mut:pr_wait_list .... 'a list waits for the person it was sent to'
 --   mut:pr_one_row_approves . 'one row: a purchase that the request does not approve keeps its own row'
 --   mut:pr_wait_rank .... 'a fast track request comes first' and 'urgent first, fast track next, then the rest from the oldest'
@@ -22,10 +22,8 @@ select is((select string_agg(k || ' ' || pg_temp.waiting(k), '; ' order by k) fr
   'ad ok; en ok; ex N-r1 · Request r1; f1 N-r2 · Request r2; fu 42501 LIGHT_ACCOUNT; oe ok; of ok; pm N-r1 · Request r1; pm2 ok', 'each request waits for the holders of its step');
 select is((select count(*)::int from payment_request_steps where request_id = pg_temp.i('r2') and status = 'waiting' and pg_temp.i('f1') = any (holder_ids)), 2, 'f1 holds two open steps of one request, which is one row');
 update projects set project_manager_id = pg_temp.i('pm2') where id = pg_temp.i('prj');
-create temp table before_refresh as select pg_temp.waiting('pm2') as list, pg_temp.ask('ad', 'select payment_request_refresh_holders() ->> ''updated''') as updated;
-select is((select list from before_refresh) || ' / ' || pg_temp.waiting('pm2'), 'ok / N-r1 · Request r1', 'the list follows the holders that the step names, so a new project manager waits for the refresh');
+select is(pg_temp.waiting('pm2') || ' / ' || pg_temp.waiting('pm'), 'N-r1 · Request r1 / ok', 'a new project manager sees the request, and the earlier one does not');
 update projects set project_manager_id = pg_temp.i('pm') where id = pg_temp.i('prj');
-select pg_temp.ask('ad', 'select payment_request_refresh_holders()') is not null as refreshed;
 update payment_request_steps set holder_ids = holder_ids || pg_temp.i('en') where request_id = pg_temp.i('r2');
 update profiles set role = 'Finance' where id = pg_temp.i('en');
 select is(pg_temp.waiting('en'), 'ok', 'and never for its requester');
