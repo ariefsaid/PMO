@@ -388,7 +388,7 @@ insert into procurement_invoices (id, org_id, procurement_id, status, amount, cu
 insert into dp_bill_covers (id, org_id, invoice_id, group_key, cover_from, cover_to) values (pg_temp.i('e006'), pg_temp.i('000a'), pg_temp.i('e005'), 'fuel', '2026-09-01', '2026-09-30');
 set local session_replication_role = origin;
 create function pg_temp.covers(u text) returns text language sql as $$ select pg_temp.val(u, format('select public.get_dp_bill_covers(%L)', pg_temp.i('e005'))) $$;
-select is(pg_temp.covers('00a4')::jsonb, jsonb_build_object('covers', jsonb_build_array(jsonb_build_object('id', pg_temp.i('e006'), 'groupKey', 'fuel', 'assetId', null, 'coverFrom', '2026-09-01', 'coverTo', '2026-09-30')), 'fuelLineIds', '[]'::jsonb),
+select is(pg_temp.covers('00a4')::jsonb, jsonb_build_object('covers', jsonb_build_array(jsonb_build_object('id', pg_temp.i('e006'), 'groupKey', 'fuel', 'assetId', null, 'coverFrom', '2026-09-01', 'coverTo', '2026-09-30', 'check', false)), 'fuelLineIds', '[]'::jsonb),
   'REQ-26 the days of a bill, and no fuel line while the organisation names no fuel');
 update daily_profit_settings set fuel_item_ids = array[pg_temp.i('d001')] where org_id = pg_temp.i('000a');
 select is((select string_agg(label || ' ' || case when a like '{%' then a::jsonb ->> 'fuelLineIds' else a end, ', ' order by k) from (select w.k, w.label, pg_temp.covers(w.k) a from who w where w.k in ('00a2', '00a4', '00a8', '00c1')) x),

@@ -411,8 +411,9 @@ export async function listAssetHomeProjects(assetId: string): Promise<HomeProjec
   fail(error);
   return listWith<HomeProjectRow>(data, 'id', 'projectId', 'projectName', 'startsOn', 'changedBy', 'changedAt');
 }
+/** A new move: the server refuses a day that has one already (`id` null), so nobody replaces the move of another person. */
 export async function saveAssetHomeProject(input: AssetHomeProjectInput): Promise<void> {
-  const { error } = await supabase.rpc('save_equipment_home_project', { p: { asset_id: input.assetId, project_id: input.projectId, starts_on: input.startsOn } });
+  const { error } = await supabase.rpc('save_equipment_home_project', { p: { asset_id: input.assetId, project_id: input.projectId, starts_on: input.startsOn, id: null } });
   fail(error);
 }
 /** Only a move that has not started yet. */
@@ -426,9 +427,9 @@ export async function listAssetMonthlyCosts(assetId: string): Promise<MonthlyCos
   fail(error);
   return listWith<MonthlyCostRow>(data, 'id', 'startsOn', 'endsOn', 'amount', 'currency');
 }
-/** The cost before it ends the day before `startsOn`. */
+/** A new row. The cost before it ends the day before `startsOn`, and a day that has a cost already is refused. */
 export async function saveAssetMonthlyCost(input: AssetMonthlyCostInput): Promise<void> {
-  const { error } = await supabase.rpc('save_equipment_monthly_cost', { p: { asset_id: input.assetId, starts_on: input.startsOn, amount: input.amount, currency: input.currency } });
+  const { error } = await supabase.rpc('save_equipment_monthly_cost', { p: { asset_id: input.assetId, starts_on: input.startsOn, amount: input.amount, currency: input.currency, id: null } });
   fail(error);
 }
 async function importHomeProjects(call: 'equipment_home_project_check' | 'equipment_home_project_apply', rows: HomeProjectImportRow[]): Promise<HomeProjectImportAnswer[]> {

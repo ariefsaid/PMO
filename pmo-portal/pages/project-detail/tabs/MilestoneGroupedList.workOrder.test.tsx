@@ -1,5 +1,5 @@
 /** #3192 — the project task list groups by work order: one section per work order with its done/open roll-up. */
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen, within } from '@testing-library/react';
 import React from 'react';
 import MilestoneGroupedList from './MilestoneGroupedList';
@@ -75,6 +75,9 @@ describe('MilestoneGroupedList — group by work order (#3192)', () => {
   });
 
   describe('the group header dates', () => {
+    // A day in the current year shows without its year, so the clock is pinned inside 2026.
+    beforeEach(() => { vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-06-22T05:00:00Z') }); });
+    afterEach(() => { vi.useRealTimers(); });
     const one = (dates: Record<string, unknown>) => {
       const list = [task('d1', 'Dated check', 'To Do', { work_order_id: 'w1', ...dates })];
       render(<MilestoneGroupedList

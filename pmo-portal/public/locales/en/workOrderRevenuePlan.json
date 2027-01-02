@@ -44,13 +44,7 @@
   },
   "settings": {
     "title": "Revenue plan",
-    "helper": "Plan each work order's revenue by date and read it against validated daily revenue. Nothing already entered changes.",
-    "enabled": "Use the revenue plan",
-    "weekdays": "Working days",
-    "weekdaysHelp": "A month amount is spread evenly over these weekdays.",
-    "save": "Save",
-    "saved": "Revenue plan settings saved",
-    "loadError": "The setting could not be loaded."
+    "helper": "Plan each work order's revenue by date and read it against validated daily revenue. Nothing already entered changes."
   },
   "daily": {
     "monthTarget": "Month target",

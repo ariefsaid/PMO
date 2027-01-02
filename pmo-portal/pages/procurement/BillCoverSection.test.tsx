@@ -2,21 +2,21 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { I18nextProvider } from 'react-i18next';
+import { MemoryRouter } from 'react-router';
 import i18next from 'i18next';
 import idWords from '@/public/locales/id/dailyProfit.json';
 import idRefusals from '@/public/locales/id/refusals.json';
 import { QueryClientTestProvider } from '@/test/QueryClientTestProvider';
 
 const dal = vi.hoisted(() => ({
-  billCovers: vi.fn(), saveBillCover: vi.fn(), removeBillCover: vi.fn(), savedRentalChecks: vi.fn(), identitiesByIds: vi.fn(),
-  searchAssetPickerOptions: vi.fn(), listRentalTerms: vi.fn(), listTypes: vi.fn(), may: vi.fn(),
+  billCovers: vi.fn(), saveBillCover: vi.fn(), removeBillCover: vi.fn(), identitiesByIds: vi.fn(),
+  searchAssetPickerOptions: vi.fn(), listTypes: vi.fn(), may: vi.fn(),
 }));
 vi.mock('@/src/lib/repositories', async (original) => ({
   ...(await original<object>()),
   repositories: {
     procurement: { billCovers: dal.billCovers, saveBillCover: dal.saveBillCover, removeBillCover: dal.removeBillCover },
     equipment: { identitiesByIds: dal.identitiesByIds, searchAssetPickerOptions: dal.searchAssetPickerOptions },
-    equipmentAvailability: { savedRentalChecks: dal.savedRentalChecks, listRentalTerms: dal.listRentalTerms },
   },
 }));
 vi.mock('@/src/lib/repositories/purchaseTypes', () => ({ purchaseTypeRepository: { list: dal.listTypes } }));
@@ -30,12 +30,12 @@ void words.init({ lng: 'id', fallbackLng: 'id', ns: ['dailyProfit', 'refusals'],
 
 const bill = (over: object = {}) => ({ id: 'bill-1', vi_number: 'INV-3302', reference_number: null, amount: 25_800_000, voided_at: null, erp_cancelled_at: null, erp_docstatus: null, ...over });
 const purchase = (over: object = {}) => ({ id: 'po-1', po_number: 'PO-3017', purchase_type_id: 'rent', rental_from: '2026-10-01', rental_to: '2026-10-31', items: [], invoices: [bill()], ...over }) as unknown as BillCoverPurchase;
-const cover = (over: object = {}) => ({ id: 'c1', groupKey: 'machines_monthly', assetId: 'crane', coverFrom: '2026-10-01', coverTo: '2026-10-31', ...over });
+const cover = (over: object = {}) => ({ id: 'c1', groupKey: 'machines_monthly', assetId: 'crane', coverFrom: '2026-10-01', coverTo: '2026-10-31', check: false, ...over });
 /** What the database answers for a bill: its days, and the lines of the purchase that are fuel. */
 const answer = (covers: object[], fuelLineIds: string[] = []) => ({ covers, fuelLineIds });
 const fuelPurchase = (over: object = {}) => purchase({ purchase_type_id: null, rental_from: null, rental_to: null, items: [{ id: 'line-1', stock_item_id: 'diesel', name: 'Solar', quantity: 4200 }, { id: 'line-2', stock_item_id: 'cement', name: 'Semen', quantity: 2 }], ...over });
 const show = (p = purchase(), canWrite = true) =>
-  render(<QueryClientTestProvider><I18nextProvider i18n={words}><BillCoverSections purchase={p} canWrite={canWrite} /></I18nextProvider></QueryClientTestProvider>);
+  render(<QueryClientTestProvider><I18nextProvider i18n={words}><MemoryRouter><BillCoverSections purchase={p} canWrite={canWrite} /></MemoryRouter></I18nextProvider></QueryClientTestProvider>);
 const section = () => screen.findByRole('region', { name: 'Hari yang ditagih' });
 const pickMachine = async (user: ReturnType<typeof userEvent.setup>, dialog: HTMLElement, name: RegExp) => {
   await user.click(within(dialog).getByRole('combobox', { name: /Mesin/ }));
@@ -54,10 +54,8 @@ beforeEach(() => {
   dal.billCovers.mockResolvedValue(answer([]));
   dal.saveBillCover.mockResolvedValue(undefined);
   dal.removeBillCover.mockResolvedValue(undefined);
-  dal.savedRentalChecks.mockResolvedValue([]);
   dal.identitiesByIds.mockImplementation(async (ids: string[]) => machines.filter((m) => ids.includes(m.id)));
   dal.searchAssetPickerOptions.mockResolvedValue({ rows: machines, hasMore: false });
-  dal.listRentalTerms.mockResolvedValue([{ id: 't', basis: 'month', rented_from: '2026-09-01', rented_to: null }]);
   dal.listTypes.mockResolvedValue([{ id: 'rent', name: 'Rental', nameId: 'Sewa', isRental: true }, { id: 'goods', name: 'Goods', nameId: 'Barang', isRental: false }]);
   dal.may.mockReturnValue(true);
 });
@@ -93,7 +91,7 @@ describe('the days of a bill', () => {
     expect(within(area).getByRole('button', { name: 'Tambah mesin' })).toBeInTheDocument();
   });
 
-  it('fills the dates from the rental period and saves the machine with the group of its rental term', async () => {
+  it('fills the dates from the rental period and saves the machine as a new row', async () => {
     const user = userEvent.setup();
     show();
     const area = await section();
@@ -106,49 +104,9 @@ describe('the days of a bill', () => {
     await pickMachine(user, dialog, /Crane/);
     dal.billCovers.mockResolvedValue(answer([cover()]));
     await user.click(within(dialog).getByRole('button', { name: 'Simpan hari' }));
-    await waitFor(() => expect(dal.saveBillCover).toHaveBeenCalledWith({ invoiceId: 'bill-1', groupKey: 'machines_monthly', assetId: 'crane', coverFrom: '2026-10-01', coverTo: '2026-10-31' }));
+    await waitFor(() => expect(dal.saveBillCover).toHaveBeenCalledWith({ invoiceId: 'bill-1', id: null, assetId: 'crane', coverFrom: '2026-10-01', coverTo: '2026-10-31' }));
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
     expect(await within(area).findByText('31 hari')).toBeInTheDocument();
-  });
-
-  it('saves a machine that is rented by the day in the group of day and hour rent', async () => {
-    dal.listRentalTerms.mockResolvedValue([{ id: 't2', basis: 'month', rented_from: '2026-11-01', rented_to: null }, { id: 't', basis: 'day', rented_from: '2026-09-01', rented_to: '2026-10-31' }]);
-    const user = userEvent.setup();
-    show();
-    await user.click(await within(await section()).findByRole('button', { name: /^Isi hari/ }));
-    const dialog = await screen.findByRole('dialog');
-    await pickMachine(user, dialog, /Genset/);
-    await user.click(within(dialog).getByRole('button', { name: 'Simpan hari' }));
-    await waitFor(() => expect(dal.saveBillCover).toHaveBeenCalledWith(expect.objectContaining({ groupKey: 'machines_day_hour', assetId: 'genset' })));
-  });
-
-  it('saves nothing while the rental terms cannot be read, says so, and saves after a new read', async () => {
-    dal.listRentalTerms.mockRejectedValue(new Error('offline'));
-    const user = userEvent.setup();
-    show();
-    await user.click(await within(await section()).findByRole('button', { name: /^Isi hari/ }));
-    const dialog = await screen.findByRole('dialog');
-    await pickMachine(user, dialog, /Genset/);
-    expect(await within(dialog).findByText(idWords.billCover.termsFailed.replace('{{machine}}', 'Genset'))).toBeInTheDocument();
-    await user.click(within(dialog).getByRole('button', { name: 'Simpan hari' }));
-    expect(dal.saveBillCover).not.toHaveBeenCalled();
-    dal.listRentalTerms.mockResolvedValue([{ id: 't', basis: 'day', rented_from: '2026-09-01', rented_to: null }]);
-    await user.click(within(dialog).getByRole('button', { name: 'Coba lagi' }));
-    await waitFor(() => expect(within(dialog).queryByRole('button', { name: 'Coba lagi' })).not.toBeInTheDocument());
-    await user.click(within(dialog).getByRole('button', { name: 'Simpan hari' }));
-    await waitFor(() => expect(dal.saveBillCover).toHaveBeenCalledWith(expect.objectContaining({ groupKey: 'machines_day_hour', assetId: 'genset' })));
-  });
-
-  it('saves nothing when no rental term covers the billed days, because the cost group is not known', async () => {
-    dal.listRentalTerms.mockResolvedValue([]);
-    const user = userEvent.setup();
-    show();
-    await user.click(await within(await section()).findByRole('button', { name: /^Isi hari/ }));
-    const dialog = await screen.findByRole('dialog');
-    await pickMachine(user, dialog, /Crane/);
-    await user.click(within(dialog).getByRole('button', { name: 'Simpan hari' }));
-    expect(await within(dialog).findByText(idWords.billCover.termsMissing.replace('{{machine}}', 'Crane 25 t'))).toBeInTheDocument();
-    expect(dal.saveBillCover).not.toHaveBeenCalled();
   });
 
   it('refuses a last day before the first day and offers the first allowed day in one tap', async () => {
@@ -179,7 +137,7 @@ describe('the days of a bill', () => {
     expect(dal.saveBillCover).not.toHaveBeenCalled();
     await user.click(within(dialog).getByRole('button', { name: 'Ubah barisnya' }));
     await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Simpan hari' }));
-    await waitFor(() => expect(dal.saveBillCover).toHaveBeenCalledWith(expect.objectContaining({ assetId: 'crane', coverTo: '2026-10-10' })));
+    await waitFor(() => expect(dal.saveBillCover).toHaveBeenCalledWith(expect.objectContaining({ id: 'c1', assetId: 'crane', coverTo: '2026-10-10' })));
   });
 
   it('removes a row after a confirmation', async () => {
@@ -191,6 +149,23 @@ describe('the days of a bill', () => {
     expect(dal.removeBillCover).not.toHaveBeenCalled();
     await user.click(within(await screen.findByRole('alertdialog')).getByRole('button', { name: 'Hapus hari' }));
     await waitFor(() => expect(dal.removeBillCover).toHaveBeenCalledWith('c1'));
+  });
+
+  it('focus stays in the section after the first days are saved and after the last ones are removed', async () => {
+    const user = userEvent.setup();
+    show();
+    const area = await section();
+    await user.click(await within(area).findByRole('button', { name: /^Isi hari/ }));
+    const dialog = await screen.findByRole('dialog');
+    await pickMachine(user, dialog, /Crane/);
+    dal.billCovers.mockResolvedValue(answer([cover()]));
+    await user.click(within(dialog).getByRole('button', { name: 'Simpan hari' }));
+    await waitFor(() => expect(within(area).getByRole('button', { name: 'Tambah mesin' })).toHaveFocus());
+    dal.billCovers.mockResolvedValue(answer([]));
+    await user.click(within(area).getByRole('button', { name: /Crane|Tindakan|actions/i }));
+    await user.click(await screen.findByRole('menuitem', { name: 'Hapus hari' }));
+    await user.click(within(await screen.findByRole('alertdialog')).getByRole('button', { name: 'Hapus hari' }));
+    await waitFor(() => expect(within(area).getByRole('button', { name: /^Isi hari/ })).toHaveFocus());
   });
 
   it('keeps the window open and says why when the database refuses', async () => {
@@ -221,17 +196,41 @@ describe('the days of a bill', () => {
     expect(within(area).queryByRole('button')).not.toBeInTheDocument();
   });
 
-  it('shows days that an hourly rental check covers as read only', async () => {
-    dal.savedRentalChecks.mockResolvedValue([
-      { id: 'k1', invoice_number: 'INV-3302', period_from: '2026-10-01', period_to: '2026-10-31' },
-      { id: 'k2', invoice_number: 'INV-9999', period_from: '2026-09-01', period_to: '2026-09-02' },
-    ]);
+  it('names the machine of an hourly rental check, keeps its days read only and links to the checks', async () => {
+    dal.billCovers.mockResolvedValue(answer([cover(), cover({ id: 'k1', groupKey: 'machines_day_hour', assetId: 'genset', coverFrom: '2026-10-01', coverTo: '2026-10-15', check: true })]));
+    const user = userEvent.setup();
     show();
     const area = await section();
-    expect(await within(area).findByText('Hari-hari ini sudah ditutup oleh pemeriksaan sewa per jam. Ubah di pemeriksaan itu.')).toBeInTheDocument();
-    expect(within(area).getByText('31 hari')).toBeInTheDocument();
-    expect(within(area).queryByText('2 hari')).not.toBeInTheDocument();
-    expect(within(area).queryByRole('button')).not.toBeInTheDocument();
+    const check = (await within(area).findByText('Genset')).closest('tr') as HTMLElement;
+    expect(within(check).getByText('Dari pemeriksaan sewa per jam')).toBeInTheDocument();
+    expect(within(check).getByText('15 hari')).toBeInTheDocument();
+    expect(within(check).getByRole('img', { name: 'Hanya baca' })).toBeInTheDocument();
+    expect(within(check).queryByRole('button')).not.toBeInTheDocument();
+    expect(within(area).getByRole('link', { name: 'Buka pemeriksaan sewa' })).toHaveAttribute('href', '/equipment/availability');
+    // another machine of the same bill can still be added, with the days of the purchase
+    await user.click(within(area).getByRole('button', { name: 'Tambah mesin' }));
+    expect(await screen.findByRole('dialog')).toBeInTheDocument();
+  });
+
+  it('gives no link to the checks to a person who may not open them', async () => {
+    dal.may.mockReturnValue(false);
+    dal.billCovers.mockResolvedValue(answer([cover({ check: true })]));
+    show();
+    expect(await within(await section()).findByText('Hari dari pemeriksaan sewa per jam diubah di pemeriksaan itu.')).toBeInTheDocument();
+    expect(screen.queryByRole('link')).not.toBeInTheDocument();
+  });
+
+  it('says that another person saved these days meanwhile, and reads them again', async () => {
+    dal.saveBillCover.mockRejectedValue(Object.assign(new Error('DP_STALE: this changed since the form was opened'), { code: '40001' }));
+    const user = userEvent.setup();
+    show();
+    await user.click(await within(await section()).findByRole('button', { name: /^Isi hari/ }));
+    const dialog = await screen.findByRole('dialog');
+    await pickMachine(user, dialog, /Crane/);
+    const reads = dal.billCovers.mock.calls.length;
+    await user.click(within(dialog).getByRole('button', { name: 'Simpan hari' }));
+    expect(await within(dialog).findByText(idRefusals.DP_STALE)).toBeInTheDocument();
+    await waitFor(() => expect(dal.billCovers.mock.calls.length).toBeGreaterThan(reads));
   });
 
   it('gives a fuel bill one row and the action to change its days', async () => {
@@ -246,7 +245,7 @@ describe('the days of a bill', () => {
     expect(within(dialog).queryByRole('combobox', { name: /Mesin/ })).not.toBeInTheDocument();
     await setDate(user, dialog, /Sampai/, '15 Oct 2026');
     await user.click(within(dialog).getByRole('button', { name: 'Simpan hari' }));
-    await waitFor(() => expect(dal.saveBillCover).toHaveBeenCalledWith({ invoiceId: 'bill-1', groupKey: 'fuel', assetId: null, coverFrom: '2026-10-01', coverTo: '2026-10-15' }));
+    await waitFor(() => expect(dal.saveBillCover).toHaveBeenCalledWith({ invoiceId: 'bill-1', id: 'c1', groupKey: 'fuel', assetId: null, coverFrom: '2026-10-01', coverTo: '2026-10-15' }));
   });
 
   it('says that the days could not be read, and never that none are entered', async () => {

@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { usePermission } from '@/src/auth/usePermission';
 import { LedgerAccountPicker } from '@/src/components/accounting/LedgerAccountPicker';
@@ -9,6 +9,7 @@ import { RemovableListItem } from '@/src/components/blocks/FramedList';
 import { ListState } from '@/src/components/blocks/ListState';
 import { SettingRow } from '@/src/components/blocks/SettingRow';
 import { SelectField, TextField } from '@/src/components/blocks/fields';
+import { focusAfterRow } from '@/src/components/blocks/form/inlineRow';
 import { useDailyProfitSetup, useDailyProfitSetupMutations } from '@/src/hooks/useDailyProfitSetup';
 import { useRefusalLine } from '@/src/lib/refusals';
 import type { CostGroupKey, CostGroupSetting, CostMark } from '@/src/lib/dailyProfit/contract';
@@ -29,22 +30,27 @@ const CostGroupsCard: React.FC = () => {
   const refusal = useRefusalLine();
   const saving = useSettingsSaveBusy();
   const [drafts, setDrafts] = useState<Partial<Record<CostGroupKey, { name?: string; mark?: CostMark }>>>({});
-  const [accountsDraft, setAccountsDraft] = useState<string[] | null>(null);
+  const [accountsDraft, setAccountsDraft] = useState<{ list: string[]; before: string[] } | null>(null);
+  const addAccountRef = useRef<HTMLDivElement>(null);
   const [error, setError] = useState<string>();
 
   const canEdit = may && setup.data?.canEditGroups === true;
   const appName = (group: CostGroupSetting) => t(`groups.${group.key}`);
-  /** What a save would send. An empty field, or the word of the app, gives back the name of the app. */
+  /** The group as it is after the save. An empty field, or the word of the app, gives back the name of the app. */
   const edited = (group: CostGroupSetting): CostGroupSetting => {
     const { name, mark } = drafts[group.key] ?? {};
     const typed = name?.trim();
     return { key: group.key, mark: mark ?? group.mark, name: typed === undefined ? group.name : typed === '' || typed === appName(group) ? null : typed };
   };
   const groups = setup.data?.groups ?? [];
-  const changed = groups.map((group) => ({ group, next: edited(group) })).filter(({ group, next }) => next.name !== group.name || next.mark !== group.mark).map(({ next }) => next);
+  const changed = groups.map((group) => ({ group, next: edited(group) }))
+    .map(({ group, next }) => ({ key: group.key, ...(next.name === group.name ? {} : { name: next.name }), ...(next.mark === group.mark ? {} : { mark: next.mark }) }))
+    .filter((one) => 'name' in one || 'mark' in one);
   const savedAccounts = setup.data?.settings.erpOnlyAccounts ?? [];
-  const accounts = accountsDraft ?? savedAccounts;
-  const accountsChanged = accountsDraft !== null && !sameList(accountsDraft, savedAccounts);
+  const accounts = accountsDraft?.list ?? savedAccounts;
+  const accountsChanged = accountsDraft !== null && !sameList(accountsDraft.list, accountsDraft.before);
+  /** The list keeps the one it started from, so a change of another person meanwhile stays. */
+  const setAccounts = (list: string[]) => setAccountsDraft((draft) => ({ list, before: draft?.before ?? savedAccounts }));
   const count = changed.length + Number(accountsChanged);
 
   useSettingsSaveEntry(canEdit ? {
@@ -57,7 +63,7 @@ const CostGroupsCard: React.FC = () => {
           await saveGroup.mutateAsync(group);
           setDrafts(({ [group.key]: _saved, ...rest }) => rest);
         }
-        if (accountsChanged) { await saveSettings.mutateAsync({ erpOnlyAccounts: accounts }); setAccountsDraft(null); }
+        if (accountsChanged) { await saveSettings.mutateAsync({ erpOnlyAccounts: accounts, erpOnlyAccountsBefore: accountsDraft.before }); setAccountsDraft(null); }
       } catch (err) { setError(refusal(err)); throw err; }
     },
   } : null);
@@ -100,14 +106,14 @@ const CostGroupsCard: React.FC = () => {
                     <RemovableListItem key={account}>
                       <span className="min-w-0 flex-1 break-words">{account}</span>
                       <Button variant="ghost" size="sm" className="max-sm:min-h-11" disabled={saving} aria-label={t('costGroups.erpOnly.remove', { account })}
-                        onClick={() => { setError(undefined); setAccountsDraft(accounts.filter((one) => one !== account)); }}>{t('fuel.remove')}</Button>
+                        onClick={() => { setError(undefined); setAccounts(accounts.filter((one) => one !== account)); focusAfterRow(() => addAccountRef.current?.querySelector<HTMLElement>('button, input, [role="combobox"]')); }}>{t('fuel.remove')}</Button>
                     </RemovableListItem>
                   ))}
                 </ul>
               )}
-              <div className="w-full max-w-md">
+              <div ref={addAccountRef} className="w-full max-w-md">
                 <LedgerAccountPicker module="administration" kind="account" label={t('costGroups.erpOnly.add')} value=""
-                  onChange={(account) => { if (account && !saving && !accounts.includes(account)) { setError(undefined); setAccountsDraft([...accounts, account]); } }} />
+                  onChange={(account) => { if (account && !saving && !accounts.includes(account)) { setError(undefined); setAccounts([...accounts, account]); } }} />
               </div>
               <SettingsChangedMark changed={accountsChanged} />
             </SettingRow>

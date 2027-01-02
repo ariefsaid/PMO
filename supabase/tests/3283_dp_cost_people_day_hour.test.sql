@@ -149,8 +149,8 @@ select is(concat_ws(' / ', pg_temp.of('2026-10-06'), pg_temp.of('2026-10-07')), 
 select is(coalesce(pg_temp.of('2026-10-08'), '-') || ' / ' || (select string_agg(missing_count::text, ',') from dh where work_date = '2026-10-08' and group_key = 'people_monthly' and project_id = pg_temp.id('c01')), '- / 1', 'DHR-009 a person without a rate is missing once on a working day');
 select is(pg_temp.of('2026-10-17'), 'c01 0 missing 1 people 1 hours 8', 'DHR-009 and on a non-working day');
 select is(pg_temp.of('2026-10-09'), 'c01 50000.00 missing 1 people 2 hours 10', 'DHR-010 a login without a people row costs the amount of people cost, or is missing');
-select is((select string_agg(right(project_id::text, 3) || ' ' || extract(day from work_date) || ' ' || amount || ' ' || pending_amount || ' ' || record_count, '; ' order by work_date) from dh where pending_amount <> 0), 'c01 6 100000.00 125000.00 1; c02 20 0 99999.99 0',
-  'DHR-011 waiting hours at the hourly equivalent, beside the amount and not inside it');
+select is((select string_agg(right(project_id::text, 3) || ' ' || extract(day from work_date) || ' ' || amount || ' ' || pending_amount || ' ' || record_count, '; ' order by work_date) from dh where pending_amount <> 0), 'c01 6 100000.00 125000.00 1; c01 14 0 1440000.00 0; c02 20 0 99999.99 0',
+  'DHR-011 waiting hours at the hourly equivalent and a waiting head count of 9 at 160,000, beside the amount and not inside it');
 select is((select pending_amount from dh where work_date = '2026-10-20' and group_key = 'people_day_hour'), 99999.99, 'DHR-012 hours that wait in a timesheet and in attendance count once');
 select is((select coalesce(sum(pending_amount), 0) from dh where work_date in ('2026-10-01', '2026-10-21')), 0::numeric, 'DHR-012 nothing waits for hours already approved, a monthly rate, a vendor''s worker or another currency');
 select is((select string_agg(distinct unused_amount || ' ' || estimate_amount || ' ' || failed, ';') from dh where group_key = 'people_day_hour'), '0 0 false', 'DHR-013 no unused capacity and no estimate');

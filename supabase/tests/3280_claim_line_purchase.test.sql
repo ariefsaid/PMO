@@ -12,11 +12,13 @@
 --   mut:dp_line_stock ........ 'goods in stock: the posted stock receipt carries the purchase'
 --   mut:dp_line_litres ....... 'fuel under a price per litre: the bill alone carries a purchase of fuel items'
 --   mut:dp_line_rental_place . 'a rental: a machine that no project carries gives no counted cost'
---   mut:dp_line_bill_day ..... 'a subcontract bill of tomorrow is no cost yet, so the line counts'
+--   mut:dp_line_bill_day ..... 'a subcontract bill that is paid tomorrow is no cost yet, so the line counts'
+--   mut:dp_line_work ......... 'a subcontract with work and without a bill: the work carries the purchase, so the line adds nothing'
+--   mut:dp_line_beside_work .. 'a paid bill beside work without a rate has no counted cost, so the line counts'
 --   mut:dp_line_shown ........ 'the opened day shows the line as counted with its purchase, without an amount'
 begin;
 create extension if not exists pgtap;
-select plan(100);
+select plan(111);
 
 -- ── fixture ─────────────────────────────────────────────────────────────────────────────────────────
 create function pg_temp.u(k text) returns uuid language sql immutable as $$ select md5('clp3280-' || k)::uuid $$;
@@ -311,13 +313,13 @@ insert into boq_items (id, org_id, project_id, item_code, description, unit, qua
 select pg_temp.project('c1'), pg_temp.buy('c1b', 'c1', kind => 'sub'), pg_temp.claim('c1c', 'c1', 'c1b');
 select is(pg_temp.got('c1'), 'expenses 1000', 'a subcontract without work and without a bill has no cost, so the line counts');
 select pg_temp.wo('c1w', 'c1'), pg_temp.report('c1r', 'c1w', '2026-10-09', 'pipe', 40);
-select is(pg_temp.got('c1'), 'expenses 1000; subcontractors 1000', 'a subcontract without a certificate: its first bill or payment carries the purchase, and work alone does not');
+select is(pg_temp.got('c1'), 'subcontractors 1000', 'a subcontract with work and without a bill: the work carries the purchase, so the line adds nothing');
 select pg_temp.cert('c1q', 'c1b', 'c1w', '2026-10-01', '["2026-10-09"]'), pg_temp.bill('c1qi', 'c1b', '2026-11-01', 950, cert => 'c1q');
 select is(pg_temp.got('c1'), 'subcontractors 950', 'a certificate: its bill carries the purchase');
 select pg_temp.void('c1qi');
-select is(pg_temp.got('c1'), 'expenses 1000; subcontractors 1000', 'a certificate: a voided bill carries nothing, so the line counts');
+select is(pg_temp.got('c1'), 'subcontractors 1000', 'a certificate with a voided bill: the work carries the purchase again');
 select pg_temp.project('c2'), pg_temp.buy('c2b', 'c2', kind => 'sub'), pg_temp.bill('c2i', 'c2b', '2026-10-20', 900), pg_temp.claim('c2c', 'c2', 'c2b');
-select is(pg_temp.got('c2'), null, 'a subcontract without a certificate: its bill carries the purchase');
+select is(pg_temp.got('c2'), 'expenses 1000', 'a subcontract bill that waits for its payment has no cost yet, so the line counts');
 update procurements set status = 'Cancelled' where id = pg_temp.u('c2b');
 select is(pg_temp.got('c2'), 'expenses 1000', 'a cancelled subcontract with an unpaid bill has no cost, so the line counts');
 update procurements set status = 'Ordered' where id = pg_temp.u('c2b');
@@ -326,11 +328,25 @@ select is(pg_temp.got('c2'), 'subcontractors 900', 'its payment gives the day');
 update procurements set status = 'Cancelled' where id = pg_temp.u('c2b');
 select is(pg_temp.got('c2'), 'subcontractors 900', 'a cancelled subcontract that was paid keeps its cost, so the spending counts once');
 select pg_temp.project('c3'), pg_temp.buy('c3b', 'c3', kind => 'sub'), pg_temp.pay('c3b', '2026-10-25', 900), pg_temp.claim('c3c', 'c3', 'c3b'),
-       pg_temp.project('c4'), pg_temp.buy('c4b', 'c4', kind => 'sub'), pg_temp.bill('c4i', 'c4b', pg_temp.tomorrow(), 900), pg_temp.claim('c4c', 'c4', 'c4b'),
+       pg_temp.project('c4'), pg_temp.buy('c4b', 'c4', kind => 'sub'), pg_temp.bill('c4i', 'c4b', '2026-10-20', 900), pg_temp.pay('c4b', pg_temp.tomorrow(), 900), pg_temp.claim('c4c', 'c4', 'c4b'),
        pg_temp.project('c5'), pg_temp.buy('c5b', 'c5', kind => 'sub', cur => 'USD'), pg_temp.bill('c5i', 'c5b', '2026-10-20', 900), pg_temp.claim('c5c', 'c5', 'c5b');
-select is(pg_temp.got('c3'), null, 'a subcontract without a certificate: a payment without a bill carries the purchase');
-select is(pg_temp.got('c4'), 'expenses 1000', 'a subcontract bill of tomorrow is no cost yet, so the line counts');
+select is(pg_temp.got('c3'), 'expenses 1000', 'a subcontract that was paid without a bill has no known cost, so the line counts');
+select is(pg_temp.got('c4'), 'expenses 1000', 'a subcontract bill that is paid tomorrow is no cost yet, so the line counts');
 select is(pg_temp.got('c5'), 'expenses 1000', 'a subcontract bill in another currency has no counted cost, so the line counts');
+-- the work of the vendor: c6 waits for its check, c7 has no rate, c8 is of tomorrow, c9 is of a purchase that the accounting system keeps
+select pg_temp.project(k), pg_temp.buy(k || 'b', k, kind => 'sub'), pg_temp.claim(k || 'c', k, k || 'b'), pg_temp.wo(k || 'w', k) from unnest(array['c6', 'c7', 'c8', 'c9']) k;
+select pg_temp.report('c6r', 'c6w', '2026-10-09', 'pipe', 40, 'submitted'), pg_temp.report('c7r', 'c7w', '2026-10-09', 'weld', 40, unit => 'ea'), pg_temp.report('c8r', 'c8w', pg_temp.tomorrow(), 'pipe', 40), pg_temp.report('c9r', 'c9w', '2026-10-09', 'pipe', 40);
+update procurements set origin = 'erp_link' where id = pg_temp.u('c9b');
+select is(pg_temp.got('c6'), 'expenses 1000; subcontractors 0 waits 1000', 'work that waits for its check is no cost yet, so the line counts');
+select is(pg_temp.got('c7'), 'expenses 1000', 'work without a rate has no known cost, so the line counts');
+select is(pg_temp.got('c8'), 'expenses 1000', 'work of tomorrow is no cost yet, so the line counts');
+select is(pg_temp.got('c9'), 'subcontractors 1000', 'the work costs the project also when the accounting system keeps the purchase, so the line adds nothing');
+select pg_temp.bill('c7i', 'c7b', '2026-10-20', 900), pg_temp.pay('c7b', '2026-10-25', 900, 'c7i');
+select is(pg_temp.got('c7'), 'expenses 1000', 'a paid bill beside work without a rate has no counted cost, so the line counts');
+select pg_temp.project('c10'), pg_temp.buy('c10b', 'c10', kind => 'sub'), pg_temp.wo('c10w', 'c10'), pg_temp.cert('c10q', 'c10b', 'c10w', '2026-10-01'), pg_temp.bill('c10qi', 'c10b', '2026-11-01', 950, cert => 'c10q'), pg_temp.claim('c10c', 'c10', 'c10b');
+select is(pg_temp.got('c10'), 'expenses 1000', 'a certificate bill without work and without a payment has no cost yet, so the line counts');
+select pg_temp.pay('c10b', '2026-11-05', 950);
+select is(pg_temp.got('c10'), 'subcontractors 950', 'its payment gives the cost, so the line adds nothing');
 
 -- a purchase that moved to another project after the link
 select pg_temp.goods('m1'), pg_temp.project('m2'), pg_temp.claim('m1c', 'm2', 'm1b');
@@ -363,9 +379,19 @@ select is(pg_temp.got('o1'), 'materials 1000', 'fixture: daily profit counts the
 select is(get_project_finances(pg_temp.u('o1')), (select project_cost from before_link), 'project cost is the same before and after the link');
 select is((select jsonb_agg(to_jsonb(w) order by to_jsonb(w)::text) from work_order_cost_amounts(pg_temp.u('o1')) w), (select order_cost from before_link), 'work order cost is the same before and after the link');
 
+-- ── the purchases with a cost, without any claim ────────────────────────────────────────────────────
+select is((select string_agg(k, ' ' order by k) from unnest(array['p1b', 'p2b', 'c1b', 'c2b', 'c3b', 'm1b']) k where pg_temp.u(k) in (
+             select dp_purchases_with_cost(pg_temp.u('org'), array(select pg_temp.u(z) from unnest(array['p1b', 'p2b', 'c1b', 'c2b', 'c3b', 'm1b']) z), '2026-10-31'))),
+  'c1b c2b m1b p1b', 'the purchases with a counted cost up to a day');
+select is((select string_agg(k, ' ' order by k) from unnest(array['p1b', 'c1b', 'c2b']) k where pg_temp.u(k) in (
+             select dp_purchases_with_cost(pg_temp.u('org'), array(select pg_temp.u(z) from unnest(array['p1b', 'c1b', 'c2b']) z), '2026-10-09'))),
+  'c1b p1b', 'a cost after that day is left out');
+select is((select count(*)::int from dp_purchases_with_cost(pg_temp.u('org2'), array[pg_temp.u('p1b')], '2026-12-31')), 0, 'another organisation gets no purchase');
+
 -- ── who may call the rule ───────────────────────────────────────────────────────────────────────────
 select ok(not has_function_privilege('authenticated', 'dp_lines_paid_by_purchase(uuid, uuid[], date, date)', 'execute') and not has_function_privilege('anon', 'dp_lines_paid_by_purchase(uuid, uuid[], date, date)', 'execute'),
   'the rule is an internal function');
+select ok(not has_function_privilege('authenticated', 'dp_purchases_with_cost(uuid, uuid[], date)', 'execute') and not has_function_privilege('anon', 'dp_purchases_with_cost(uuid, uuid[], date)', 'execute'), 'the rule of a purchase is an internal function');
 select is((select count(*)::int from dp_lines_paid_by_purchase(pg_temp.u('org2'), array[pg_temp.u('p1')], '2026-01-01', '2026-12-31')), 0, 'another organisation gets no line');
 select is((select count(*)::int from dp_lines_paid_by_purchase(pg_temp.u('org'), array[pg_temp.u('p1')], '2026-01-01', '2026-12-31')), 1, 'the organisation of the claim gets the line');
 select * from finish();

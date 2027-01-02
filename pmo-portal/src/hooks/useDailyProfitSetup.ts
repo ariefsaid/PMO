@@ -15,10 +15,13 @@ export function useDailyProfitSetupMutations() {
   const orgId = useOrgId();
   const qc = useQueryClient();
   const onSuccess = () => qc.invalidateQueries({ queryKey: ['daily-profit', orgId] });
+  /** A refusal can mean that another person changed the settings. */
+  const onError = () => void qc.invalidateQueries({ queryKey: setupKey(orgId) });
+  // Without a connection a save fails at once with its own message. It does not wait to be sent later.
   return {
-    saveSettings: useMutation({ mutationFn: dailyProfitSetupRepository.saveSettings, onSuccess }),
-    saveGroup: useMutation({ mutationFn: dailyProfitSetupRepository.saveGroup, onSuccess }),
-    saveFuelPrice: useMutation({ mutationFn: dailyProfitSetupRepository.saveFuelPrice, onSuccess }),
-    archiveFuelPrice: useMutation({ mutationFn: dailyProfitSetupRepository.archiveFuelPrice, onSuccess }),
+    saveSettings: useMutation({ mutationFn: dailyProfitSetupRepository.saveSettings, networkMode: 'always', onSuccess, onError }),
+    saveGroup: useMutation({ mutationFn: dailyProfitSetupRepository.saveGroup, networkMode: 'always', onSuccess, onError }),
+    saveFuelPrice: useMutation({ mutationFn: dailyProfitSetupRepository.saveFuelPrice, networkMode: 'always', onSuccess, onError }),
+    archiveFuelPrice: useMutation({ mutationFn: dailyProfitSetupRepository.archiveFuelPrice, networkMode: 'always', onSuccess, onError }),
   };
 }

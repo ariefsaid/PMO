@@ -9,14 +9,9 @@ import { AppError } from '@/src/lib/appError';
 const h = vi.hoisted(() => ({
   q: {} as Record<string, unknown>, save: vi.fn(), cancel: vi.fn(), realRole: 'Admin', effectiveRole: 'Admin', jobRole: null as string | null, narrow: false,
 }));
-vi.mock('@/src/hooks/usePeople', () => ({
-  usePersonHomeProjects: () => h.q,
-  usePersonHomeProjectMutations: () => ({ save: { mutateAsync: h.save, isPending: false }, cancel: { mutateAsync: h.cancel, isPending: false } }),
-}));
-vi.mock('@/src/hooks/useEquipment', () => ({
-  useAssetHomeProjects: () => h.q,
-  useSaveAssetHomeProject: () => ({ mutateAsync: ({ assetId: _assetId, ...v }: { assetId: string }) => h.save(v), isPending: false }),
-  useCancelAssetHomeProject: () => ({ mutateAsync: h.cancel, isPending: false }),
+vi.mock('@/src/hooks/useHomeProjects', () => ({
+  useHomeProjects: () => h.q,
+  useHomeProjectMutations: () => ({ save: { mutateAsync: h.save, isPending: false }, cancel: { mutateAsync: h.cancel, isPending: false } }),
 }));
 vi.mock('@/src/hooks/useOrgToday', () => ({ useOrgToday: () => '2026-10-14' }));
 vi.mock('@/src/hooks/useIsNarrow', async (original) => ({ ...(await original<object>()), useIsNarrow: () => h.narrow }));
@@ -102,13 +97,6 @@ describe.each(sections)('home project of a $record', ({ record, draw }) => {
     expect(h.save).toHaveBeenCalledWith({ projectId: 'p2', startsOn: '2026-07-02' });
   });
 
-  it('a start before a planned move is refused, and the words say that the move is planned', async () => {
-    answer([row({ id: 'h2', projectName: 'East Plant', startsOn: '2026-11-01' }), row({})]);
-    draw();
-    const dialog = await openMove('20 Oct 2026');
-    expect(within(dialog).getByRole('alert')).toHaveTextContent('A move is planned for 1 Nov. Earliest 2 Nov.');
-  });
-
   it('a planned move is a note on the record that can be cancelled', async () => {
     answer([row({ id: 'h2', projectId: 'p2', projectName: 'East Plant', startsOn: '2026-11-01' }), row({})]);
     draw();
@@ -116,6 +104,53 @@ describe.each(sections)('home project of a $record', ({ record, draw }) => {
     expect(note).toHaveTextContent(`Until the day before, this ${record} stays charged to South Warehouse.`);
     await userEvent.click(within(note).getByRole('button', { name: 'Cancel' }));
     expect(h.cancel).toHaveBeenCalledWith('h2');
+  });
+
+  it('each planned move names the project that pays until the day before it', async () => {
+    answer([row({ id: 'h3', projectName: 'North Yard', startsOn: '2026-12-01' }), row({ id: 'h2', projectName: 'East Plant', startsOn: '2026-11-01' }), row({})]);
+    draw();
+    const note = (text: string) => within(section()).getByText(text).closest('[role=status]');
+    expect(note('Moves to North Yard from 1 Dec')).toHaveTextContent(`Until the day before, this ${record} stays charged to East Plant.`);
+    expect(note('Moves to East Plant from 1 Nov')).toHaveTextContent(`Until the day before, this ${record} stays charged to South Warehouse.`);
+  });
+
+  it('a start before a planned move names that move, not the current project', async () => {
+    answer([row({ id: 'h2', projectName: 'East Plant', startsOn: '2026-11-01' }), row({})]);
+    draw();
+    const dialog = await openMove('20 Oct 2026');
+    expect(within(dialog).getByRole('alert')).toHaveTextContent('A move to East Plant is planned from 1 Nov. Earliest 2 Nov. For an earlier date, cancel that move first.');
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Use 2 Nov' }));
+    expect(dialog).toHaveTextContent('Days before 2 Nov stay charged to East Plant');
+  });
+
+  it('a cancel that another person already made says so, also when no row is left', async () => {
+    answer([row({ id: 'h2', projectName: 'East Plant', startsOn: '2026-11-01' })]);
+    h.cancel.mockImplementation(async () => { answer([]); throw new AppError('DP_NOT_FOUND: this home project does not exist', 'P0002'); });
+    draw();
+    await userEvent.click(within(section()).getByRole('button', { name: 'Cancel' }));
+    expect(await within(section()).findByRole('alert')).toHaveTextContent('This move is already cancelled.');
+    expect(within(section()).getByText('No home project yet')).toBeInTheDocument();
+  });
+
+  it('focus goes to the move button after a planned move is cancelled', async () => {
+    answer([row({ id: 'h2', projectName: 'East Plant', startsOn: '2026-11-01' }), row({})]);
+    h.cancel.mockImplementation(async () => answer([row({})]));
+    draw();
+    await userEvent.click(within(section()).getByRole('button', { name: 'Cancel' }));
+    await waitFor(() => expect(within(section()).getByRole('button', { name: 'Move' })).toHaveFocus());
+  });
+
+  it('focus goes to the move button after the first home project is saved', async () => {
+    answer([]);
+    h.save.mockImplementation(async () => answer([row({ startsOn: '2026-10-01' })]));
+    draw();
+    await userEvent.click(within(section()).getByRole('button', { name: 'Set project' }));
+    const dialog = screen.getByRole('dialog', { name: 'Set home project' });
+    await userEvent.click(within(dialog).getByRole('button', { name: 'New home project' }));
+    await userEvent.type(within(dialog).getByLabelText(/Starts on/), '1 Oct 2026');
+    await userEvent.tab();
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Save home project' }));
+    await waitFor(() => expect(within(section()).getByRole('button', { name: 'Move' })).toHaveFocus());
   });
 
   it('a refused cancel is an alert on the record', async () => {

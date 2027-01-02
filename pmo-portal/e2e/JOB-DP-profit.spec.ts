@@ -1,13 +1,16 @@
 // @e2e-isolation: self-isolated — each run creates its own project, work order, crews, vendor, person, rates, reports and disposable logins, and deletes them after the test. It changes no shared setting or role.
 /**
- * JOB-DP — daily profit: the Executive finds the loss day and its cause (UJ-1), and the Project Manager reads the same day
- * without any pay (INV-4). Every name and amount is made up.
+ * JOB-DP — daily profit. 1: the Executive finds the loss day and its cause (UJ-1), and the Project Manager reads the same day
+ * without any pay (INV-4). 2: the two job roles that read every project. 3: the projects side by side and the content of the file.
+ * 4: a cost group that could not be read. 5: an Engineer has no way in. Every name and amount is made up.
  *
  * July 2026 of one project: eight approved days, and one report that waits. Each day earns 1,020 and the subcontractor costs 200. On
  * the 14th the subcontractor costs 1,500. One person is paid by the month, has this project as home project and has no field record,
  * so each working day carries that person as unused capacity.
  */
+import { readFile } from 'node:fs/promises';
 import { test, expect, type Page } from '@playwright/test';
+import ExcelJS from 'exceljs';
 import { ORG_ID, cleanupAll, need, ok, runId, serviceClient, sqlAsOwner } from './support/jobFixtures';
 import { jobRoleUser } from './support/jobRole';
 
@@ -85,6 +88,23 @@ test.afterEach(async () => {
   ]);
 });
 
+/** A second project without work: every day of its July costs nothing. It stands beside the busy one in the list and in the file. */
+async function seedQuietProject(run: string, managerId: string) {
+  const currency = need('organisation', await db.from('organizations').select('default_currency').eq('id', ORG_ID).single()).default_currency as string;
+  const name = `${run} yard`;
+  made.projects.push(need('quiet project', await db.from('projects').insert({ org_id: ORG_ID, name, status: 'Ongoing Project', currency, project_manager_id: managerId }).select('id').single()).id as string);
+  return name;
+}
+const menuEntry = (page: Page) => page.getByRole('navigation', { name: /primary navigation/i }).getByRole('link', { name: 'Daily profit' });
+/** The rows of the file as objects keyed by the header. */
+async function linesOf(path: string): Promise<Record<string, unknown>[]> {
+  const book = new ExcelJS.Workbook();
+  await book.xlsx.load((await readFile(path)) as unknown as ArrayBuffer);
+  const [header, ...rows] = book.worksheets[0].getSheetValues().filter(Boolean) as unknown[][];
+  return rows.map((row) => Object.fromEntries(header.slice(1).map((name, column) => [String(name), row[column + 1]])));
+}
+const JULY = 'from=2026-07-01&to=2026-07-31';
+
 const openDay = async (page: Page, day: string) => {
   await page.getByTestId(`daily-profit-day-${date(day)}`).getByRole('link').click();
   const panel = page.getByRole('dialog');
@@ -152,5 +172,121 @@ test('JOB-DP-1 an Executive finds the loss day of a month and its cause, and the
   } finally {
     await exec.removeLogin();
     await manager.removeLogin();
+  }
+});
+
+for (const [jobRole, title] of [['project_control_manager', 'Project Control Manager'], ['operational_manager', 'Operational Manager']] as const) {
+  test(`JOB-DP-2 a ${title} opens daily profit from the menu and reads a loss day of a project that another person manages, without pay (REQ-28, INV-4)`, async ({ page }) => {
+    const reader = await jobRoleUser({ service: db, jobRole, run: runId('dp-job') });
+    const manager = await jobRoleUser({ service: db, jobRole: 'project_manager', role: 'Project Manager', run: runId('dp-pm') });
+    try {
+      const month = await seedMonth(runId('dp'), manager.id, reader.id);
+      await reader.signIn(page);
+      await menuEntry(page).click();
+      await expect(page).toHaveURL(/\/daily-profit/);
+      await expect(page.getByTestId('daily-profit-projects')).toBeVisible({ timeout: 30_000 });
+      await page.goto(`/daily-profit?project=${month.project}&${JULY}`);
+      await expect(page.getByTestId(`daily-profit-day-${date('14')}`)).toContainText('Loss day', { timeout: 30_000 });
+      await expect(page.getByTestId('daily-profit-figure-fixed')).not.toContainText('unused capacity');
+      const panel = await openDay(page, '14');
+      await expect(panel.getByTestId('daily-profit-group-subcontractors')).toContainText('1,500');
+      await expect(panel.getByText('Details of people are not shown for your role. Only the total is shown.').first()).toBeVisible();
+      await expect(panel).not.toContainText('Ayu Lestari');
+    } finally {
+      await reader.removeLogin();
+      await manager.removeLogin();
+    }
+  });
+}
+
+test('JOB-DP-3 an Executive compares the projects side by side and exports every day of them in one file (REQ-41, REQ-42)', async ({ page }) => {
+  const exec = await jobRoleUser({ service: db, jobRole: 'executive', role: 'Executive', run: runId('dp-exec') });
+  const manager = await jobRoleUser({ service: db, jobRole: 'project_manager', role: 'Project Manager', run: runId('dp-pm') });
+  try {
+    const run = runId('dp');
+    const month = await seedMonth(run, manager.id, exec.id);
+    const quiet = await seedQuietProject(run, manager.id);
+    await exec.signIn(page);
+    await page.goto(`/daily-profit?${JULY}`);
+
+    const rows = page.getByTestId('daily-profit-projects');
+    await expect(rows).toContainText(quiet, { timeout: 30_000 });
+    const busy = page.getByTestId(`daily-profit-project-${month.project}`);
+    await expect(busy).toContainText('1 day');
+    await expect(busy).toContainText('Positive');
+    await expect(page.getByTestId('daily-profit-figure-profit')).toContainText('Profit, all projects');
+
+    const reads: string[] = [];
+    page.on('request', (request) => { const name = /\/rpc\/(daily_profit_\w+)/.exec(request.url())?.[1]; if (name) reads.push(name); });
+    const downloading = page.waitForEvent('download');
+    await page.getByRole('button', { name: /^Export \d/ }).click();
+    const lines = await linesOf((await (await downloading).path())!);
+    expect(reads).toEqual(['daily_profit_projects']);
+
+    const mine = lines.filter((line) => line.Project === month.name);
+    expect([mine.length, lines.filter((line) => line.Project === quiet).length]).toEqual([31, 31]);
+    // The 14th: revenue 1,150, the person 100 and the subcontractor 1,500. The 13th earns 1,020 and costs 300.
+    const loss = mine.filter((line) => String(line.Status).includes('Loss day'));
+    expect(loss).toHaveLength(1);
+    expect(loss[0]).toMatchObject({ Revenue: 1_150, 'Fixed cost': 100, 'Variable cost': 1_500, Estimate: 1_500, Profit: -450 });
+    expect(mine.filter((line) => line.Profit === 720)).toHaveLength(7);
+    expect(JSON.stringify(lines)).not.toContain('Ayu Lestari');
+  } finally {
+    await exec.removeLogin();
+    await manager.removeLogin();
+  }
+});
+
+test('JOB-DP-4 a day whose cost group could not be read shows no profit and no period total, and a new read brings them back (REQ-43)', async ({ page }) => {
+  const exec = await jobRoleUser({ service: db, jobRole: 'executive', role: 'Executive', run: runId('dp-exec') });
+  const manager = await jobRoleUser({ service: db, jobRole: 'project_manager', role: 'Project Manager', run: runId('dp-pm') });
+  try {
+    const month = await seedMonth(runId('dp'), manager.id, exec.id);
+    // No stored data makes a cost group fail, and 3292 proves the failure in the database. Here the first answer takes the shape
+    // that the database gives then, and the second one passes untouched.
+    let failed = false;
+    await page.route('**/rpc/daily_profit_page', async (route) => {
+      if (failed) { await route.continue(); return; }
+      failed = true;
+      const response = await route.fetch();
+      const answer = await response.json();
+      const day = answer.days.find((one: { date: string }) => one.date === date('13'));
+      Object.assign(day, { failed: true, variable: null, cost: null, profit: null, margin: null, counted: false });
+      Object.assign(day.byGroup.materials, { failed: true, amount: null, unused: null, peopleCount: null });
+      Object.assign(answer.summary, { revenue: null, fixed: null, variable: null, unused: null, profit: null, margin: null, failedDays: 1 });
+      await route.fulfill({ response, json: answer });
+    });
+    await exec.signIn(page);
+    await page.goto(`/daily-profit?project=${month.project}&${JULY}`);
+    const row = page.getByTestId(`daily-profit-day-${date('13')}`);
+    await expect(row).toContainText('Materials and consumables: failed to read', { timeout: 30_000 });
+    await expect(row).toContainText('Not shown');
+    await expect(page.getByTestId('daily-profit-figure-profit')).toContainText('Not shown');
+    await expect(page.getByTestId('daily-profit-figure-profit')).toContainText('1 day could not be read');
+    await expect(page.getByTestId(`daily-profit-day-${date('14')}`)).toContainText('Loss day');
+    await row.getByRole('button', { name: 'Try again' }).click();
+    await expect(row).toContainText('720');
+    await expect(row).not.toContainText('Not shown');
+    await expect(page.getByTestId('daily-profit-figure-profit')).not.toContainText('Not shown');
+  } finally {
+    await exec.removeLogin();
+    await manager.removeLogin();
+  }
+});
+
+test('JOB-DP-5 an Engineer has no menu entry, and the address of the page shows no figure and asks for none (REQ-28)', async ({ page }) => {
+  const engineer = await jobRoleUser({ service: db, jobRole: 'engineer', role: 'Engineer', run: runId('dp-eng') });
+  try {
+    await engineer.signIn(page);
+    await expect(page.getByRole('navigation', { name: /primary navigation/i }).getByRole('link', { name: 'Daily sales' })).toBeVisible();
+    await expect(menuEntry(page)).toHaveCount(0);
+    const reads: string[] = [];
+    page.on('request', (request) => { if (/\/rpc\/daily_profit_/.test(request.url())) reads.push(request.url()); });
+    await page.goto(`/daily-profit?${JULY}`);
+    await expect(page.getByText('Your role does not read daily profit.')).toBeVisible({ timeout: 30_000 });
+    await expect(page.getByTestId('daily-profit-figure-profit')).toHaveCount(0);
+    expect(reads).toEqual([]);
+  } finally {
+    await engineer.removeLogin();
   }
 });

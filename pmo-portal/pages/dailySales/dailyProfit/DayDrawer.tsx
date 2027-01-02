@@ -13,8 +13,8 @@ import { useIsDesktop } from '@/src/hooks/useIsDesktop';
 import type { CostGroupSetting, DailyProfitDay, DayRecord, GroupCell, ProfitDay } from '@/src/lib/dailyProfit/contract';
 import { formatDecisionDateTime, formatTableMoney } from '@/src/lib/format';
 import { dayLabel } from '../dailySalesSummary';
-import { isSilentDayOff, profitKind } from './dailyProfitAddress';
-import { DayBadge, LossBadge, groupName, money, peopleAndMachines, percent } from './dailyProfitWords';
+import { profitKind } from './dailyProfitAddress';
+import { DayBadge, LossBadge, dayOffNote, groupName, money, peopleAndMachines, percent } from './dailyProfitWords';
 import { LINK } from './ProfitSummaryPanel';
 
 /** Records a group shows before "Show more". */
@@ -181,7 +181,7 @@ function DayBody({ t, answer, groups, currency, onRetry }: { t: TFunction; answe
     [t('cols.revenue'), day.revenueValidated === null ? '—' : money(day.revenueValidated, currency), false],
     [t('cols.cost'), day.cost === null ? hidden : money(day.cost, currency), false],
     [t('cols.profit'), day.failed || day.profit === null ? noProfit : money(day.profit, currency), loss],
-    [t('cols.margin'), day.failed || day.state === 'not_complete' || day.margin === null ? '—' : percent(day.margin), loss],
+    [t('cols.margin'), day.failed || day.state === 'not_complete' || day.margin === null ? '—' : percent(day.margin), loss && day.margin !== null],
   ];
   return (
     <div className="space-y-4">
@@ -232,7 +232,7 @@ export const DayDrawer: React.FC<{ t: TFunction; projectId: string; projectName:
         <span className="flex flex-wrap items-center gap-2">
           {day && <DayBadge t={t} day={day} />}
           {day && <LossBadge t={t} day={day} />}
-          {day?.state === 'non_working' && <span>{isSilentDayOff(day) ? t('state.nonWorking') : t('state.nonWorkingWithRevenue')}</span>}
+          {day?.state === 'non_working' && <span>{dayOffNote(t, day)}</span>}
           {projectName && <span>{projectName}</span>}
           {reportLink}
         </span>

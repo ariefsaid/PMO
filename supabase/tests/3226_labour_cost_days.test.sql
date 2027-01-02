@@ -8,7 +8,7 @@
 \set pfx 3226
 begin;
 create extension if not exists pgtap;
-select plan(99);
+select plan(102);
 \ir fixtures/322x_labour_seed.inc
 -- More rows. Login a4 has two people records with an own rate: the live one (fa) wins, and the archived one (fb) starts later, so an archive
 -- of fa changes the rate. fc has attendance and no rate, and no login yet. 38 is a draft of a6. 5d is a head count without approval.
@@ -95,6 +95,7 @@ select is(pg_temp.try(s), 'changed right, refreshed right 0', 'LCD-011 ' || n) f
   ('timesheets update: the approval is taken back', format($$select transition_timesheet(%L, 'Draft', 'again')$$, pg_temp.lid('31'))),
   ('timesheets update: another person', pg_temp.set_row('timesheets', '32', format('user_id = %L', pg_temp.lid('a8')))),
   ('timesheets update: the approval is taken back, with an entry outside its week', pg_temp.set_row('timesheet_entries', '41', 'entry_date = ''2026-12-20''') || format($$; select labour_cost_days_refresh(); select transition_timesheet(%L, 'Draft', 'again')$$, pg_temp.lid('31'))),
+  ('one statement takes the approval back and moves an entry from outside its week', pg_temp.set_row('timesheet_entries', '41', 'entry_date = ''2026-12-20''') || format('; select labour_cost_days_refresh(); with x as (update timesheets set status = ''Draft'' where id = %L returning id) update timesheet_entries set entry_date = ''2026-09-29'' where id = %L', pg_temp.lid('31'), pg_temp.lid('41'))),
   ('timesheets delete: with an entry outside its week', pg_temp.set_row('timesheet_entries', '4a', 'entry_date = ''2027-06-20''') || format('; select labour_cost_days_refresh(); delete from timesheets where id = %L', pg_temp.lid('37'))),
   ('timesheets delete: with its entries', format('delete from timesheets where id = %L', pg_temp.lid('37'))),
   ('timesheet_entries insert: on an approved timesheet', format($$insert into timesheet_entries (org_id, timesheet_id, project_id, work_order_id, entry_date, hours) values (%L, %L, %L, %L, '2026-11-11', 5)$$, pg_temp.lid('a'), pg_temp.lid('36'), pg_temp.lid('c2'), pg_temp.lid('e5'))),
@@ -203,6 +204,12 @@ select is(pg_temp.try(format('delete from labour_cost_settings where org_id = %1
 -- counting off: no mark, whatever changes
 select pg_temp.count_from(null);
 select is(pg_temp.marked(pg_temp.set_row('timesheet_entries', '43', 'hours = 11') || '; ' || pg_temp.set_row('attendance_days', '52', 'hours = 6') || '; ' || pg_temp.set_row('people', 'f2', 'kind = ''vendor''') || '; ' || pg_temp.rate('true', 'amount = 2')), 0::bigint, 'LCD-030 counting off: no mark is written');
+
+-- a mark from before stays until the next refresh
+insert into labour_cost_days_stale (org_id, first_date, last_date) values (pg_temp.lid('a'), '-infinity', 'infinity');
+select labour_cost_days_refresh();
+select is(pg_temp.marks(), 0::bigint, 'LCD-031 counting off: the refresh takes an old mark away');
+select is((select count(*) from pg_proc where pronamespace = 'public'::regnamespace and proname in ('labour_class_conditional_gate', 'labour_conditional_interval_gate') and strpos(prosrc, 'pg_advisory_xact_lock_shared') between 1 and strpos(prosrc, 'for share')), 2::bigint, 'LCD-032 both gates of a saved rate or class take the lock before the row');
 
 -- rights
 select is((select string_agg(concat_ws(' ', r, t, p), ', ') from unnest(array['anon', 'authenticated']) r, unnest(array['labour_cost_days', 'labour_cost_days_stale']) t, unnest(array['select', 'insert', 'update', 'delete', 'truncate']) p where has_table_privilege(r, t, p)), null, 'LCD-040 no client role has a right on the two tables');

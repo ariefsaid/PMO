@@ -5,7 +5,7 @@
 --   people_day_hour: the amounts of people cost (dp_people_lines, 3281) of people whose rate of the day is by the day or hour, of head counts,
 --     and of logins without a people row. The head counts of a vendor crew are no labour cost.
 --     pending_amount: submitted hours times the hourly equivalent of the day's rate, without overtime. Hours that also wait in a timesheet,
---     or that are already approved on the same project and day, count once.
+--     or that are already approved on the same project and day, count once. A head count that waits: its cost after the approval.
 --   Labour rates are in the currency of the organisation, so a project in another currency has its amounts left out and stated.
 --   record_count is the number of people of the day, with the head counts.
 -- Test: supabase/tests/3281_dp_cost_people.test.sql and 3283_dp_cost_people_day_hour.test.sql. Rollback: rollback/3283_dp_cost_people_day_hour_down.sql.
@@ -101,6 +101,11 @@ begin
     select l.project_id, l.work_date, 'people_day_hour', l.people, l.amount, 0, 0, l.priced, l.unpriced, coalesce(l.hours, 0) from day_lines l
     union all
     select w.project_id, w.work_date, 'people_day_hour', 0, null, 0, w.pending, 0, 0, 0 from waiting w
+    union all
+    select w.project_id, h.work_date, 'people_day_hour', 0, null, 0, round(h.head_count * public.labour_hour_price(r.basis, r.amount, r.day_hours, r.month_hours) * r.day_hours, 2), 0, 0, 0
+      from public.work_orders w join public.headcount_days h on h.work_order_id = w.id and h.org_id = p_org left join public.crews k on k.id = h.crew_id
+      cross join lateral public.labour_class_rate_for(p_org, h.class_id, h.work_date) r
+     where w.org_id = p_org and w.project_id = any(v_projects) and h.work_date between p_from and p_to and h.approved_at is null and k.kind is distinct from 'vendor'  -- mut:dpd_heads_wait
   )
   select t.project_id, t.work_date, t.group_key,
           case when t.home_currency then t.amount else 0 end, case when t.home_currency then t.unused else 0 end, 0::numeric,
