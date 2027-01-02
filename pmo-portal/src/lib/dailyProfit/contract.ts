@@ -47,12 +47,16 @@ export interface ProfitDay {
   revenueWaiting: number | null;
   fixed: number | null;
   variable: number | null;
+  cost: number | null;          // fixed and variable together. null when a side could not be read
   unused: number | null;        // inside fixed. null without the pay right (INV-4). The counts stay in byGroup
-  estimate: number;             // inside fixed and variable
+  estimate: number;             // inside fixed and variable: estimateFixed plus estimateVariable
+  estimateFixed: number;
+  estimateVariable: number;
   foreign: ForeignAmount[];     // all groups together, for the line under the day
   profit: number | null;        // null when failed, when no report, or when state is not_complete and revenue is unread
   margin: number | null;        // null when revenue is 0
   expectedProfit: number | null;// only when state = 'not_complete'
+  pendingCost: number | null;   // the cost of the records that wait, inside expectedProfit. null without an expected profit
   counted: boolean;             // true when the day is in best, worst, average, loss days and trend
   byGroup: Record<CostGroupKey, GroupCell>;   // people groups are totals only (REQ-29)
 }
@@ -60,7 +64,7 @@ export interface ProfitDay {
 // A period total is null when a day of the period failed (failedDays says why), never a partial sum.
 export interface ProfitSummary {
   revenue: number | null; fixed: number | null; variable: number | null; profit: number | null; margin: number | null;
-  unused: number | null; estimate: number;
+  unused: number | null; estimateFixed: number; estimateVariable: number;
   countedDays: number; averageProfit: number | null;
   best: { date: string; profit: number } | null;
   worst: { date: string; profit: number } | null;
@@ -71,6 +75,8 @@ export interface ProfitSummary {
 }
 
 export interface DailyProfitPage {
+  projectName: string;
+  projectStart: string | null;   // the start date of the project, null when none is set
   currency: string;
   payAccess: 'full' | 'total';
   projectCurrencyMismatch: boolean;
@@ -96,18 +102,25 @@ export interface DayRecord {
   missing: boolean;
   foreign: boolean;
 }
-export interface DailyProfitDay { date: string; payAccess: 'full' | 'total'; cells: ProfitDay; records: DayRecord[]; changes: DailyProfitChange[] }
+/** A site report of the day. Every status but 'validated' waits for validation. */
+export interface DayReport { id: string; status: 'waiting_check' | 'submitted' | 'returned' | 'validated' }
+export interface DailyProfitDay { date: string; payAccess: 'full' | 'total'; cells: ProfitDay; records: DayRecord[]; reports: DayReport[]; changes: DailyProfitChange[] }
 
 export interface ProjectLine {
   projectId: string; projectName: string; profit: number | null; margin: number | null; revenue: number | null;
   lossDays: number; trend: 'positive' | 'negative' | 'not_enough'; notCompleteDays: number; costIncompleteDays: number;
 }
 // Ordered by the server: negative trend first, then most loss days. managedOnly = true for a Project Manager ("your projects")
-export interface DailyProfitProjects { currency: string; rows: ProjectLine[]; managedOnly: boolean; total: { profit: number | null; revenue: number | null } }
+export interface DailyProfitProjects {
+  currency: string; groups: CostGroupSetting[]; rows: ProjectLine[]; managedOnly: boolean;
+  total: { profit: number | null; revenue: number | null; margin: number | null; lossDays: number; notCompleteDays: number };
+}
+/** The list with the days of each project, for the export only (REQ-42). */
+export interface DailyProfitFile extends Omit<DailyProfitProjects, 'rows'> { payAccess: 'full' | 'total'; rows: (ProjectLine & { days: ProfitDay[] })[] }
 
 // Without the pay right the server returns oldProfit = null, newProfit = null and groups = [] (INV-4). Cause and date stay.
 export interface DailyProfitChange {
-  projectId: string; date: string; settledAt: string;
+  id: string; projectId: string; date: string; settledAt: string;
   oldProfit: number | null; newProfit: number | null; amountsShown: boolean;
   causes: ('bill' | 'record' | 'revenue' | 'setup')[];
   groups: { key: CostGroupKey; old: number; new: number }[];
@@ -137,10 +150,6 @@ export interface HomeProjectRow { id: string; projectId: string | null; projectN
 
 /** One monthly cost of an owned machine, newest start first. `endsOn` null: still in force. */
 export interface MonthlyCostRow { id: string; startsOn: string; endsOn: string | null; amount: number; currency: string }
-
-/** The days of a machine or of fuel that one bill covers. Fuel names no machine. */
-export type BillCoverGroup = Extract<CostGroupKey, 'machines_monthly' | 'machines_day_hour' | 'fuel'>;
-export interface BillCoverRow { id: string; groupKey: BillCoverGroup; assetId: string | null; coverFrom: string; coverTo: string }
 
 /** The home project part of the two imports: one answer for each row sent, in the order sent. */
 export type HomeProjectImportReason = 'unknown_person' | 'vendor_worker' | 'unknown_project' | 'project_closed'

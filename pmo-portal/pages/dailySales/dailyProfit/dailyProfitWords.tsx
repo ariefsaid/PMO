@@ -4,10 +4,8 @@ import { StatusBadge } from '@/src/components/blocks/StatusBadge';
 import type { Tone } from '@/src/components/blocks/tone';
 import type { CostGroupSetting, ProfitDay, ProfitSummary } from '@/src/lib/dailyProfit/contract';
 import { formatDayRange, formatMonthYear, formatPercent, formatTableMoney } from '@/src/lib/format';
-import { wholeMonthOf } from '../periodMath';
+import { localDate, wholeMonthOf } from '../periodMath';
 import { isLoss, isSilentDayOff } from './dailyProfitAddress';
-
-export const localDate = (iso: string) => new Date(Number(iso.slice(0, 4)), Number(iso.slice(5, 7)) - 1, Number(iso.slice(8, 10)));
 
 /** "October 2026" for a whole month, else the two dates. */
 export const periodName = (from: string, to: string) => (wholeMonthOf(from, to) ? formatMonthYear(localDate(from)) : formatDayRange(from, to));
@@ -27,14 +25,14 @@ export function peopleAndMachines(t: TFunction, people: number, machines: number
   return parts.length === 2 ? t('day.and', { a: parts[0], b: parts[1] }) : parts[0] ?? '';
 }
 
-/** The state of a day as one or two words. A failed read wins, then an open day, then a cost without a price. */
+/** The state of a day as one or two words. A failed read wins, then an open day, then a cost without a price. A day off has no completeness. */
 export function dayState(t: TFunction, day: ProfitDay): { tone: Tone; label: string } | null {
   if (day.failed) return { tone: 'danger', label: t('state.failed') };
   if (isSilentDayOff(day)) return null;
   if (day.state === 'not_complete') return { tone: 'warning', label: t('state.notComplete') };
   if (day.state === 'no_report') return { tone: 'info', label: t('state.noReport') };
   if (day.costIncomplete) return { tone: 'warning', label: t('state.costIncomplete') };
-  return { tone: 'positive', label: t('state.complete') };
+  return day.state === 'non_working' ? null : { tone: 'positive', label: t('state.complete') };
 }
 
 export const DayBadge: React.FC<{ t: TFunction; day: ProfitDay }> = ({ t, day }) => {

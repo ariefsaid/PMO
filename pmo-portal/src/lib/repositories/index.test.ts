@@ -393,7 +393,6 @@ describe('repositories object shape (ADR-0017 API seam)', () => {
         'approveAmount',
         // The days that a rental or fuel bill covers (daily profit, REQ-26).
         'billCovers',
-        'fuelItemIds',
         'removeBillCover',
         'saveBillCover',
         'captureVendorInvoice',
