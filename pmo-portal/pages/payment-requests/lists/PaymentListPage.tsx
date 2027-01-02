@@ -14,7 +14,6 @@ import { ConfirmDialog } from '@/src/components/blocks/dialogs';
 import { useAuth } from '@/src/auth/useAuth';
 import { usePaymentList, usePaymentListMutations } from '@/src/hooks/useProcurementRecords';
 import { useIsNarrow } from '@/src/hooks/useIsNarrow';
-import { useOrgSwitch } from '@/src/hooks/useOrgSwitch';
 import { formatDay } from '@/src/lib/format';
 import type { PaymentListDetail } from '@/src/lib/paymentRequests/contract';
 import { refusalLine, useRefusalText } from '@/src/lib/refusals';
@@ -109,16 +108,15 @@ export const PaymentListPage: React.FC = () => {
   const { t } = useTranslation('paymentLists');
   const { id } = useParams();
   const navigate = useNavigate();
-  const onOff = useOrgSwitch('paymentRequests');
-  const read = usePaymentList(id, onOff.data === true);
+  // A list stays readable while payment requests are off: the answer says so and allows no action.
+  const read = usePaymentList(id);
   const onBack = () => navigate(INDEX);
-  if (read.data && onOff.data) return <ListRecord key={read.data.list.id} detail={read.data} onBack={onBack} />;
-  const failed = onOff.isError ? onOff : read;
+  if (read.data) return <ListRecord key={read.data.list.id} detail={read.data} onBack={onBack} />;
   return (
     <RecordPageState
-      read={{ isPending: onOff.data === undefined ? !onOff.isError : onOff.data && read.isPending, isError: onOff.isError || (Boolean(onOff.data) && read.isError), refetch: () => failed.refetch() }}
+      read={read}
       backLabel={t('title')} onBack={onBack} testId="payment-list" error={{ title: t('readFailed'), sub: t('readFailedSub'), titleAsPageHeading: true }}
-      notFound={onOff.data === false ? { icon: 'lock', title: t('off'), sub: t('offSub') } : { icon: 'payments', title: t('notFound'), sub: t('notFoundSub') }}
+      notFound={{ icon: 'payments', title: t('notFound'), sub: t('notFoundSub') }}
     />
   );
 };
