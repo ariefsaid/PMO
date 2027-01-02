@@ -695,6 +695,8 @@
   "PR_CURRENCY": "The request and its purchase must have the same currency.",
   "PR_NO_APPROVER": "No other person can approve this request. Ask an Admin to name one in the settings.",
   "PR_ERP_ONE_BILL": "This purchase already has a bill in the connected system, and it takes one.",
+  "PR_ERP_NO_ACCOUNT": "This request has no order, and its budget category has no account in the connected system. Ask an Admin to add one.",
+  "PR_ERP_NO_ACCOUNT_figures": "This request has no order, and the budget category {{category}} has no account in the connected system. Ask an Admin to add one.",
   "PR_FILE_PATH": "The file could not be added to this request. Upload it again.",
   "PR_FILE_SIZE": "The file is too large. Choose a smaller file.",
   "PR_SELF": "You made this request, so another person decides on it.",

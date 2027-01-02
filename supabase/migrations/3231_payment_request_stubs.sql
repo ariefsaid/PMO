@@ -271,7 +271,8 @@ grant execute on function public.payment_request_detach_from_document(uuid, uuid
 -- Refuses: PR_OFF, PR_ERP_OWNED, PR_BAD_STATE, PR_INCOMPLETE (a fact is missing; details {field}), PR_MISSING_DOCUMENT (details
 --   {document}), PR_DUPLICATE_INVOICE (details {number} when the caller may read that request), PR_ABOVE_APPROVED, PR_GATE,
 --   PR_PURCHASE_UNKNOWN, PR_SUBCONTRACT_CAPTURE, PR_NEEDS_SUPPLIER, PR_REASON_REQUIRED (urgent or fast track), PR_FAST_OFF, PR_CURRENCY,
---   PR_NO_APPROVER, PR_ERP_ONE_BILL.
+--   PR_NO_APPROVER, PR_ERP_ONE_BILL, PR_ERP_NO_ACCOUNT (an ERP owns purchases, the request has no order and its budget category has no
+--   account; details {category}).
 create function public.payment_request_send(p_request_id uuid) returns jsonb
   language plpgsql volatile security definer set search_path = public, pg_temp as $$
 begin

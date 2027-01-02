@@ -359,6 +359,31 @@ begin
   perform public.payment_request_log(r.id, 'file_unlinked', null, jsonb_build_object('file_id', p_file_id, 'document_id', p_document_id));
 end $$;
 
+-- ── the account of a bill without an order ─────────────────────────────────────────────────────────
+-- While an ERP owns purchases, a request without an order becomes one bill there. Its line names no item, so it needs the expense account of the
+-- budget category: the push account of budget_category_account_map, which the budget push uses too. The send and the bill facts (3268) ask here.
+-- Null: the bill needs no account, because PMO makes it or the purchase has an item to bill.
+create function public.payment_request_erp_account(r public.payment_requests) returns text
+  language plpgsql stable set search_path = public, pg_temp as $$
+declare v_account text;
+begin
+  if not public.domain_externally_owned(r.org_id, 'procurement')                                                                        -- mut:erp_account_owned
+     or (r.procurement_id is not null and not r.purchase_made_by_request)                                                               -- mut:erp_account_purchase
+     or exists (select 1 from public.purchase_orders o where o.procurement_id = r.procurement_id)                                       -- mut:erp_account_order
+     or exists (select 1 from public.procurement_erp_links l join public.erp_purchase_documents d on d.id = l.erp_purchase_document_id
+                 where l.procurement_id = r.procurement_id and d.erp_doctype = 'Purchase Order' and d.erp_docstatus = 1) then                -- mut:erp_account_link
+    return null;
+  end if;
+  select m.erp_account into v_account from public.budget_category_account_map m
+   where m.org_id = r.org_id and m.category = r.budget_category and m.is_push_target;                                                   -- mut:erp_account_push
+  if v_account is null then
+    raise exception 'PR_ERP_NO_ACCOUNT: the budget category % has no account in the connected system', coalesce(r.budget_category::text, '(none)') using errcode = '23514',
+      detail = jsonb_strip_nulls(jsonb_build_object('category', r.budget_category))::text;
+  end if;
+  return v_account;
+end $$;
+revoke all on function public.payment_request_erp_account(public.payment_requests) from public, anon, authenticated, service_role;
+
 -- ── send ───────────────────────────────────────────────────────────────────────────────────────────
 create or replace function public.payment_request_send(p_request_id uuid) returns jsonb
   language plpgsql volatile security definer set search_path = public, pg_temp as $$
@@ -412,6 +437,7 @@ begin
       raise exception 'PR_ERP_ONE_BILL: the purchase takes one bill in the connected system' using errcode = '23514';
     end if;
   end if;
+  perform public.payment_request_erp_account(r);                                                                                        -- mut:send_erp_account
 
   perform public.payment_request_follow_documents(r.id, r.doc_kind, r.amount);
   select d.name into v_missing from public.payment_request_documents d
@@ -434,7 +460,13 @@ begin
     insert into public.procurements (id, org_id, requested_by_id, title, project_id, vendor_id, budget_category, currency, payment_channel_id)
     values (v_new, v_org, v_uid, r.description, r.project_id, r.supplier_id, r.budget_category, r.currency, r.payment_channel_id);
     insert into public.procurement_items (org_id, procurement_id, name, quantity, rate) values (v_org, v_new, r.description, 1, r.amount);
-    perform public.transition_procurement(v_new, 'Requested', null);                                                                    -- mut:send_purchase_approval
+    if public.domain_externally_owned(v_org, 'procurement') then                                                                        -- mut:send_erp_request
+      -- The purchase requests of this organisation are documents of its ERP (0098), so this purchase takes its number and its state without one.
+      update public.procurements set status = 'Requested', pr_number = public.next_procurement_doc_number(v_org, 'PR'), updated_at = now() where id = v_new;
+      insert into public.procurement_status_events (procurement_id, org_id, from_status, to_status, actor_id) values (v_new, v_org, 'Draft', 'Requested', v_uid);
+    else
+      perform public.transition_procurement(v_new, 'Requested', null);                                                                  -- mut:send_purchase_approval
+    end if;
     perform set_config('pmo.payment_request_internal', '', true);
     r.procurement_id := v_new; r.purchase_made_by_request := true;
   end if;

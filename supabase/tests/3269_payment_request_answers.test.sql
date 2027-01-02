@@ -228,7 +228,7 @@ insert into external_domain_ownership (org_id, external_tier, domain) values (pg
 update payment_requests set status = 'approved', bill_state = 'to_push', finance_approver_id = pg_temp.i('a4') where id = (select three from d);
 set local session_replication_role = origin;
 select operator_set_payment_request_erp_ready('erpnext', true);
-select pg_temp.fits(pg_temp.call('a4', 'payment_request_erp_bill_facts(%L)', three::text), 'request_id s, procurement_id s, amount n, tax_treatment s, tax_amount n, withheld_type s?, withheld_amount n, invoice_number s?, invoice_date s?, currency s, description s', 'the facts of a bill for a connected system') from d;
+select pg_temp.fits(pg_temp.call('a4', 'payment_request_erp_bill_facts(%L)', three::text), 'request_id s, procurement_id s, amount n, tax_treatment s, tax_amount n, withheld_type s?, withheld_amount n, invoice_number s?, invoice_date s?, currency s, description s, expense_account s?', 'the facts of a bill for a connected system') from d;
 
 -- ── event kinds ────────────────────────────────────────────────────────────────────────────────────
 -- The kinds of REQUEST_EVENT_KINDS and LIST_EVENT_KINDS. The source of each function is read, so a kind that this file does not reach is found too.

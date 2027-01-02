@@ -67,7 +67,7 @@ export const REFUSAL_CODES = [
   'PR_NOT_BUILT', 'PR_OFF', 'PR_ERP_OWNED', 'PR_NOT_READY', 'PR_NUMBER_USED', 'PR_FAST_ERP', 'PR_FAST_OFF', 'PR_SKIP_NEEDS_CHECKS',
   'PR_BAD_STATE', 'PR_CHANGED', 'PR_INCOMPLETE', 'PR_MISSING_DOCUMENT', 'PR_DUPLICATE_INVOICE', 'PR_ABOVE_APPROVED', 'PR_GATE',
   'PR_PURCHASE_UNKNOWN', 'PR_SUBCONTRACT_CAPTURE', 'PR_NEEDS_SUPPLIER', 'PR_REASON_REQUIRED', 'PR_COMMENT_REQUIRED', 'PR_CURRENCY',
-  'PR_NO_APPROVER', 'PR_ERP_ONE_BILL', 'PR_FILE_PATH', 'PR_FILE_SIZE', 'PR_SELF', 'PR_NOT_HOLDER', 'PR_SECOND_PERSON', 'PR_MATCH_OFF',
+  'PR_NO_APPROVER', 'PR_ERP_ONE_BILL', 'PR_ERP_NO_ACCOUNT', 'PR_FILE_PATH', 'PR_FILE_SIZE', 'PR_SELF', 'PR_NOT_HOLDER', 'PR_SECOND_PERSON', 'PR_MATCH_OFF',
   'PR_MATCH_LINE', 'PR_CANNOT_HOLD', 'PR_REQUESTER_ACTIVE', 'PR_ORDER_MISMATCH', 'PR_ORDER_NOT_APPROVED', 'PR_TAX_TYPE', 'PR_TAX_NOT_CHOSEN',
   'PR_PAYER_REQUESTER', 'PR_PAYER_APPROVER', 'PR_BILL_PENDING', 'PR_BILL_MISMATCH', 'PR_LIST_STATE', 'PR_LIST_EMPTY', 'PR_LIST_DECIDER',
   'PR_LIST_NOT_DECIDED', 'PR_LIST_NOT_PAY', 'PR_BILL_OVER_OPEN',
@@ -261,6 +261,8 @@ export interface RequestBillFile { invoice_id: string; request_id: string; numbe
 export interface PaymentRequestErpBillFacts {
   request_id: string; procurement_id: string; amount: number; tax_treatment: TaxTreatment; tax_amount: number; withheld_type: WithheldTaxType | null;
   withheld_amount: number; invoice_number: string | null; invoice_date: string | null; currency: string; description: string;
+  /** The account of the one line of a request without an order. Null when the bill takes the item of an order. */
+  expense_account: string | null;
 }
 
 // ── payment lists ───────────────────────────────────────────────────────────────────────────────────────────

@@ -6,6 +6,9 @@
 --   mut:skip_approved ........ 'received: an unapproved purchase skips nothing' (3241)
 --   mut:list_prices / detail_prices / detail_event_prices ... 'a reader who may not see prices gets null for each amount in the list, the detail and its events'
 --   mut:context_prices ....... 'a person who may not see prices gets no billed_total'
+--   mut:send_erp_account ..... 'a category without a push account of the organisation is refused'
+--   mut:erp_account_push ..... 'a category without a push account of the organisation is refused'
+--   mut:send_erp_request ..... 'its purchase waits for approval with a number, and the connected system keeps its own purchase requests'
 -- mut:save_retry and mut:live_bill have a second guard behind them: the unique client id, and the ERP cancel date that a void always sets.
 begin;
 create extension if not exists pgtap;
@@ -213,6 +216,8 @@ insert into purchase_order_lines (id, org_id, po_id, revision, boq_item_id, quan
 set local session_replication_role = origin;
 select is(pg_temp.as('a5', format('select payment_request_context(%L)->>''subcontract_capture_required''', pg_temp.i(c))), w, why) from (values ('c6', 'true', 'the form tells that the subcontract needs capture'), ('c5', 'false', 'an order that is no subcontract takes a request')) v(c, w, why);
 select is(pg_temp.send('a5', pg_temp.on('c6')), '23514 PR_SUBCONTRACT_CAPTURE:', 'a send on that subcontract is refused');
+create function pg_temp.holders(r uuid) returns text language sql as $$
+  select string_agg(step || ' ' || array_to_string(array(select right(h::text, 2) from unnest(holder_ids) h order by 1), ','), '; ' order by step) from payment_request_steps where request_id = r and status = 'waiting' $$;
 -- An ERP purchase takes one bill.
 insert into external_domain_ownership (org_id, external_tier, domain) values (pg_temp.i('0a'), 'erpnext', 'procurement');
 update payment_request_erp_release set ready = true where kind = 'erpnext';
@@ -220,6 +225,25 @@ select is(pg_temp.send('a5', pg_temp.on('c1', '{"amount": 1}')), '23514 PR_ERP_O
 select is(pg_temp.send('a4', pg_temp.on('c3', '{"amount": 1}', 'a4')), '23514 PR_ERP_ONE_BILL:', 'an open request on the purchase counts as its bill');
 select is(pg_temp.send('a5', pg_temp.draft('a5', '{"handling": "fast_track", "handling_reason": "Now"}')), '23514 PR_FAST_OFF:', 'there is no fast track while an ERP owns purchases');
 select is(pg_temp.as('a5', 'select payment_request_context()->>''fast_track_enabled'''), 'false', 'the form offers none');
+-- A request without an order becomes one bill there, on the push account of its budget category.
+create function pg_temp.direct(changes jsonb default '{}') returns uuid language sql as $$ select pg_temp.draft('a5', '{"description": "Direct bill", "budget_category": "Materials"}'::jsonb || changes) $$;
+insert into budget_category_account_map (org_id, category, erp_account, is_push_target) values (pg_temp.i('0b'), 'Materials', 'Materials of the other organisation', true), (pg_temp.i('0a'), 'Materials', 'Read only account', false);
+select is(pg_temp.send('a5', pg_temp.direct()), '23514 PR_ERP_NO_ACCOUNT:', 'a category without a push account of the organisation is refused');
+select is(pg_temp.detail('a5', format('select payment_request_send(%L)', pg_temp.direct())), '{"category": "Materials"}'::jsonb, 'and the refusal names the category');
+select is(pg_temp.send('a5', pg_temp.direct('{"budget_category": null}')), '23514 PR_ERP_NO_ACCOUNT:', 'a request without a category has no account');
+select is((select count(*)::int from procurements where title = 'Direct bill'), 0, 'and a refusal leaves no purchase');
+insert into budget_category_account_map (org_id, category, erp_account, is_push_target) values (pg_temp.i('0a'), 'Materials', 'Materials account', true);
+select pg_temp.keep('direct', pg_temp.direct()::text);
+select matches(pg_temp.send('a5', pg_temp.g('direct')::uuid), '^[0-9]{4}$', 'with the account the request is sent');
+select is((select p.status || ' ' || (p.pr_number is not null) || ' ' || (select count(*) from purchase_requests x where x.procurement_id = p.id) from procurements p where p.id = pg_temp.fact(pg_temp.g('direct')::uuid, 'procurement_id')::uuid),
+  'Requested true 0', 'its purchase waits for approval with a number, and the connected system keeps its own purchase requests');
+select is((select string_agg(e.from_status || ' ' || e.to_status || ' ' || right(e.actor_id::text, 2), ', ') from procurement_status_events e where e.procurement_id = pg_temp.fact(pg_temp.g('direct')::uuid, 'procurement_id')::uuid),
+  'Draft Requested a5', 'the history of the purchase names the requester');
+select is(pg_temp.holders(pg_temp.g('direct')::uuid), 'project a3', 'the approval route of the purchase names its approver');
+select pg_temp.act(pg_temp.i('a5'));
+select throws_ok(format('insert into purchase_requests (procurement_id, pr_number, status) values (%L, ''PR-X'', ''Submitted'')', pg_temp.fact(pg_temp.g('direct')::uuid, 'procurement_id')), '42501', null, 'a person still writes no purchase request there');
+select pg_temp.act(null);
+delete from budget_category_account_map where org_id in (pg_temp.i('0a'), pg_temp.i('0b'));
 delete from external_domain_ownership where org_id = pg_temp.i('0a');
 update payment_request_erp_release set ready = false;
 
@@ -231,8 +255,6 @@ select is(pg_temp.detail('a4', format('select payment_request_send(%L)', pg_temp
 select matches(pg_temp.send('a5', pg_temp.draft('a5', jsonb_build_object('invoice_number', 'KW/Jan-7', 'supplier_id', pg_temp.i('d2')))), '^[0-9]{4}$', 'another supplier may use the same number');
 
 -- ── steps, holders and notices (REQ-35, REQ-21 read) ───────────────────────────────────────────────
-create function pg_temp.holders(r uuid) returns text language sql as $$
-  select string_agg(step || ' ' || array_to_string(array(select right(h::text, 2) from unnest(holder_ids) h order by 1), ','), '; ' order by step) from payment_request_steps where request_id = r and status = 'waiting' $$;
 create function pg_temp.decided(r uuid, p_step text) returns text[] language sql as $$
   select array(select jsonb_array_elements_text(pg_temp.as(right(s.holder_ids[1]::text, 2), format('select payment_request_decide(%L, ''approve'', ''Checked'')->>''opened_steps''', s.id))::jsonb))
     from payment_request_steps s where s.request_id = r and s.step = p_step and s.status = 'waiting' $$;
