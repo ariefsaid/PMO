@@ -37289,6 +37289,23 @@ export type Database = {
           work_order_id: string
         }[]
       }
+      labour_hour_price: {
+        Args: {
+          p_amount: number
+          p_basis: string
+          p_day_hours: number
+          p_month_hours: number
+        }
+        Returns: number
+      }
+      labour_last_approved_day: {
+        Args: { p_from: string; p_keys: string[]; p_org: string; p_to: string }
+        Returns: string
+      }
+      labour_may_be_settled: {
+        Args: { p_from: string; p_keys: string[]; p_org: string; p_to: string }
+        Returns: boolean
+      }
       labour_own_person: {
         Args: { p_org: string; p_profile: string; p_worker: string }
         Returns: {
@@ -37296,7 +37313,10 @@ export type Database = {
           worker_id: string
         }[]
       }
-      labour_own_rate_apply: { Args: { p: Json; p_org: string }; Returns: Json }
+      labour_own_rate_apply: {
+        Args: { p: Json; p_check?: boolean; p_org: string; p_until?: string }
+        Returns: Json
+      }
       labour_own_rate_close: {
         Args: {
           p_end: string
@@ -37352,6 +37372,7 @@ export type Database = {
       }
       labour_own_rate_put: {
         Args: {
+          p_check: boolean
           p_keep_end: boolean
           p_org: string
           p_profile: string
@@ -37362,6 +37383,10 @@ export type Database = {
           p_rate_id: string
           p_worker: string
         }
+        Returns: Json
+      }
+      labour_own_rates_check: {
+        Args: { p_org: string; p_rates: Json }
         Returns: Json
       }
       labour_own_rates_version: {
@@ -37416,6 +37441,10 @@ export type Database = {
           isOneToOne: false
           isSetofReturn: true
         }
+      }
+      labour_rate_import: {
+        Args: { p_rows: Json; p_save: boolean }
+        Returns: Json
       }
       labour_rate_input: {
         Args: { p: Json; p_org: string }
@@ -37501,6 +37530,19 @@ export type Database = {
           p_to: string
         }
         Returns: string
+      }
+      labour_settled_changes: {
+        Args: {
+          p_before: Json
+          p_from: string
+          p_keys: string[]
+          p_org: string
+          p_to: string
+        }
+        Returns: {
+          work_date: string
+          worker_id: string
+        }[]
       }
       labour_settled_lines: {
         Args: { p_from: string; p_keys: string[]; p_org: string; p_to: string }

@@ -4,10 +4,11 @@
 --   3205: drop the settled test (mut:settled) ............................. 'LNK-103 ...'
 --   3205: drop the block for v_old is not null ............................ 'LNK-120 ...'
 --   3205: drop the loop that ends the earlier rate ........................ 'LNK-105 ...'
+--   3205: drop the last test (mut:link) ................................... 'LNK-141 ...'
 --   3205: trigger on insert only .......................................... 'LNK-101 ...'
 begin;
 create extension if not exists pgtap;
-select plan(24);
+select plan(31);
 
 insert into organizations (id, name, default_currency) values ('32050000-0000-0000-0000-00000000000a', 'Link Org', 'IDR');
 insert into auth.users (id, email) select ('32050000-0000-0000-0000-0000000000' || k)::uuid, 'lnk-' || k || '@example.com' from unnest(array['a1','a2','a3','a4','a5','a6','a7','a8']) k;
@@ -100,5 +101,34 @@ select is((select count(*)::int from labour_cost_changes c where c.detail::text 
 select is((select bool_or(has_function_privilege(r, 'public.labour_rate_login_link()', 'execute')) from unnest(array['anon', 'authenticated']) r), false, 'LNK-130 no client role can call the trigger function');
 update people set profile_id = null where id = pg_temp.id('f05');
 select is(pg_temp.rates('f05') || ' | ' || pg_temp.rates('a5'), '1500@03-01..03-31 1000@04-01.. | none', 'LNK-131 a login without settled timesheets leaves nothing behind');
+-- ── a link never changes the price of a settled hour ────────────────────────────────────────────────────────
+insert into auth.users (id, email) select pg_temp.id(k), 'lnk-' || k || '@example.com' from unnest(array['b1', 'b2', 'b3']) k;
+insert into profiles (id, org_id, full_name, email, role, status) select pg_temp.id(k), '32050000-0000-0000-0000-00000000000a', k, 'lnk-' || k || '@example.com', 'Engineer', 'active' from unnest(array['b1', 'b2', 'b3']) k;
+insert into people (id, org_id, code, name) select pg_temp.id(k), '32050000-0000-0000-0000-00000000000a', k, k from unnest(array['f11', 'f12', 'f13']) k;
+insert into labour_cost_rates (org_id, subject_kind, role_key, class_id, basis, amount, effective_from)
+  values ('32050000-0000-0000-0000-00000000000a', 'role', 'Engineer', pg_temp.id('e01'), 'hourly', 100, '2026-01-01'),
+         ('32050000-0000-0000-0000-00000000000a', 'class', null, pg_temp.id('e01'), 'hourly', 50, '2026-01-01');
+-- The person has a rate, and the login has a settled timesheet at the role rate.
+select pg_temp.rate('f11', '2026-03-01', null, 200), pg_temp.sheet('b1', '2026-03-02');
+select is(pg_temp.money('b1'), '800', 'LNK-140 control: 8 x the role rate 100');
+select throws_ok($$select pg_temp.link('f11', 'b1')$$, '23514', 'LCM_LINK_PRICED: this link would change hours that already have a price', 'LNK-141 the rate of the person would price the settled timesheet: refused');
+select is(pg_temp.money('b1') || ' | ' || pg_temp.rates('f11'), '800 | 200@03-01..', 'LNK-141 and nothing changed');
+update labour_cost_rates set effective_from = '2026-03-03' where worker_id = pg_temp.id('f11');
+select pg_temp.link('f11', 'b1');
+select is(pg_temp.money('b1'), '800', 'LNK-142 with a rate that starts after the settled day the link is saved');
+-- The login has a rate, and the person has settled attendance at the class rate.
+insert into labour_class_assignments (org_id, worker_id, class_id, effective_from) values ('32050000-0000-0000-0000-00000000000a', pg_temp.id('f12'), pg_temp.id('e01'), '2026-01-01');
+insert into crews (id, org_id, code, name) values (pg_temp.id('c01'), '32050000-0000-0000-0000-00000000000a', 'LA', 'A');
+set local session_replication_role = replica;
+insert into attendance_days (org_id, worker_id, work_order_id, project_id, crew_id, work_date, status, hours, source, approved_at)
+  values ('32050000-0000-0000-0000-00000000000a', pg_temp.id('f12'), pg_temp.id('401'), pg_temp.id('d1'), pg_temp.id('c01'), '2026-03-02', 'present', 8, 'roster_tick', now());
+set local session_replication_role = origin;
+select pg_temp.rate('b2', '2026-03-01', null, 300);
+select is((select sum(l.amount)::int from public.labour_cost_lines(p_workers => array[pg_temp.id('f12')], p_lock_org => '32050000-0000-0000-0000-00000000000a') l), 400, 'LNK-143 control: 8 x the class rate 50');
+select throws_ok($$select pg_temp.link('f12', 'b2')$$, '23514', null, 'LNK-143 the rate of the login would price the settled attendance: refused');
+-- No own rate on either side: the link needs no check.
+select pg_temp.sheet('b3', '2026-03-02');
+select pg_temp.link('f13', 'b3');
+select is(pg_temp.money('b3'), '800', 'LNK-144 without an own rate a link keeps every price');
 select * from finish();
 rollback;

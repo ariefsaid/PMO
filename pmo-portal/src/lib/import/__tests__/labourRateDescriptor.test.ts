@@ -20,7 +20,7 @@ function make(lng: 'en' | 'id' = 'en') {
   setActiveLocale({ locale: lng, numberLocale: lng, timezone: 'UTC' });
   const i18n = i18next.createInstance();
   void i18n.init({ lng, initAsync: false, interpolation: { escapeValue: false }, resources: { [lng]: { labourCost: catalogue(lng) } } });
-  return makeLabourRateImportDescriptor('IDR', i18n.t);
+  return makeLabourRateImportDescriptor('IDR', i18n.t, (key) => (lng === 'id' && key === 'Engineer' ? 'Insinyur' : key));
 }
 const words = (text: string | undefined) => text?.replace(/\u00a0/g, ' ');
 const errorsOf = (row: string[], lng: 'en' | 'id' = 'en') => {
@@ -120,6 +120,17 @@ describe('import of labour rates: the rows', () => {
     expect(h.save.mock.calls).toEqual(h.check.mock.calls);
   });
 
+  it('refuses the other row of the same person and date when one of the two cannot be read', () => {
+    const d = make();
+    const check = (rows: string[][]) => validateRows(rows, d.fields, autoMap(EN, d.fields), d.validateRow, d.validateSheet).map((v) => v.errors);
+    const bad = but(2, 'abc').map((cell, i) => (i === 0 ? ' k-0001 ' : cell));
+    expect(check([good, but(0, 'K-0002'), bad])).toEqual([
+      { start: 'Same person and date as row 4. Both rows are refused' }, {}, { amount: 'Amount is not valid' },
+    ]);
+    expect(check([but(3, '2027-01-01'), bad])[0]).toEqual({});
+    // Two rows that can be read go to the database, which refuses both.
+    expect(check([good, good])).toEqual([{}, {}]);
+  });
   it('groups a person without regard to case and spaces, orders by start date, and allows two dates of one person', () => {
     const d = make();
     const cells = (code: string, start: string) => ({ code, start });
@@ -148,7 +159,7 @@ describe('import of labour rates: what happens', () => {
   it.each([
     [{ case: 'changed', ended }, /35,000 per hour ends 30 Nov$/, /35\.000 per jam berakhir 30 Nov$/],
     [{ case: 'new', replaces: { source: 'class', name: 'Direct' } }, 'Replaces the class rate Direct', 'Menggantikan tarif kelas Direct'],
-    [{ case: 'new', replaces: { source: 'role', name: 'Engineer' } }, 'Replaces the role rate Engineer', 'Menggantikan tarif peran Engineer'],
+    [{ case: 'new', replaces: { source: 'role', name: 'Engineer' } }, 'Replaces the role rate Engineer', 'Menggantikan tarif peran Insinyur'],
     [{ case: 'new' }, 'First rate', 'Tarif pertama'],
     [{ case: 'changed' }, 'Replaces the current rate', 'Menggantikan tarif saat ini'],
     [{ case: 'unchanged' }, 'Already saved', 'Sudah tersimpan'],

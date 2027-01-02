@@ -523,4 +523,5 @@ create or replace view public.labour_cost_attendance_days with (security_invoker
                       where w.id = a.worker_id and e.project_id = a.project_id and e.entry_date = a.work_date and e.hours > 0);
 
 drop function public.labour_cost_lines(uuid[], uuid[], date, date, text[], uuid);
+drop function public.labour_hour_price(text, numeric, numeric, numeric);
 drop function public.labour_own_rate_persons(uuid);

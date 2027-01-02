@@ -29,13 +29,14 @@ begin
   with own as materialized (
     select * from public.labour_own_rate_persons(p_org)
   ), persons as materialized (
-    -- One row for each person: a people row, or a login with an own rate and no people row.
+    -- One row for each person: a people row, or a login without one that has an own rate or approved hours.
     select w.id as person, w.id as worker_id, w.profile_id, w.name, w.code, w.archived_at is null as active
       from public.people w where w.org_id = p_org and w.kind = 'own' and (not v_one or w.id = p_worker)
     union all
     select p.id, null, p.id, p.full_name, null, p.status = 'active'
       from public.profiles p
-     where p.org_id = p_org and (case when v_one then p.id = p_profile else p.id in (select r.person_id from public.labour_cost_rates r where r.org_id = p_org and r.archived_at is null) end)
+     where p.org_id = p_org and (case when v_one then p.id = p_profile else p.id in (select r.person_id from public.labour_cost_rates r where r.org_id = p_org and r.archived_at is null)
+                                      or p.id in (select t.user_id from public.timesheets t where t.org_id = p_org and t.status = 'Approved') end)
        and not exists (select 1 from public.people w where w.profile_id = p.id)
   ), logins as materialized (
     -- A login's timesheets belong to its live people row, else the newest former one, as in labour_cost_lines.
@@ -82,6 +83,15 @@ begin
      where (not v_one or x.person = coalesce(p_worker, p_profile)) and (c.days @> x.work_date) is not true
   ), unpriced as materialized (
     select o.person, sum(o.hours) as hours, min(o.work_date) as first_day, max(o.work_date) as last_day from open_days o group by o.person
+  ), until as materialized (
+    -- The day before the first hours with a price that come after the hours without one: a rate for the open days may not reach further.
+    select u.person, least(
+             (select min(a.work_date) from public.attendance_days a join covered c on c.person = a.worker_id
+               where a.worker_id = u.person and a.org_id = p_org and a.status = 'present' and a.approved_at is not null
+                 and a.hours + coalesce(a.overtime_hours, 0) > 0 and a.work_date > u.first_day and c.days @> a.work_date),
+             (select min(x.work_date) from sheets x join covered c on c.person = x.user_id
+               where x.person = u.person and x.work_date > u.first_day and c.days @> x.work_date)) - 1 as day
+      from unpriced u
   ), versions as materialized (
     select o.person, public.labour_rates_version(array_agg(r)) as version from own o join public.labour_cost_rates r on r.id = o.rate_id group by o.person
   ), classes as materialized (
@@ -105,14 +115,15 @@ begin
       'class_id', h.class_id, 'version', coalesce(v.version, public.labour_rates_version('{}')),
       'rate', case when r.id is not null then jsonb_build_object('id', r.id, 'source', case r.subject_kind when 'person' then 'own' else r.subject_kind end,
                 'amount', r.amount::text, 'basis', r.basis, 'class_id', r.class_id, 'role_key', r.role_key, 'effective_from', r.effective_from) end,
-      'unpriced_hours', round(coalesce(u.hours, 0), 2)::text, 'unpriced_from', u.first_day, 'unpriced_to', u.last_day)
+      'unpriced_hours', round(coalesce(u.hours, 0), 2)::text, 'unpriced_from', u.first_day, 'unpriced_to', u.last_day, 'unpriced_until', n.day)
     from persons s
     left join unpriced u on u.person = s.person
+    left join until n on n.person = s.person
     left join versions v on v.person = s.person
     left join classes h on h.worker_id = s.worker_id
     left join today t on t.person = s.person
     left join public.labour_cost_rates r on r.id = t.rate_id
-   where v_one or s.active or s.worker_id is null or u.hours > 0;
+   where v_one or u.hours > 0 or case when s.worker_id is null then v.person is not null else s.active end;
 end $$;
 revoke all on function public.labour_rate_entries(uuid, date, uuid, uuid) from public, anon, authenticated;
 

@@ -33,7 +33,7 @@ CREATE OR REPLACE FUNCTION public.notifications_message_template_guard()
  RETURNS trigger
  LANGUAGE plpgsql
  SET search_path TO 'public', 'pg_temp'
-AS $function$
+AS $$
 declare v_budget_owner name; v_leave_owner name;
   v_expiry_owner name;
   v_labour_owner name;
@@ -76,7 +76,7 @@ begin
     new.message_key := 'literal'; new.message_params := jsonb_build_object('body', new.body);
   end if;
   return new;
-end; $function$;
+end; $$;
 
 create trigger external_org_bindings_labour_count after insert or update of status, external_tier, activated_at, config on public.external_org_bindings
   for each row execute function public.labour_count_ledger_connected();

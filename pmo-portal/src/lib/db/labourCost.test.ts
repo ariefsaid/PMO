@@ -258,17 +258,17 @@ it('guards crew writes without sending display names or narrowing an open interv
 describe('own rate for every person', () => {
   const person = { worker_id: 'w1', profile_id: null, name: 'Budi', code: 'K-0088', has_login: false, active: true, class_id: 'c1', version: 'v1',
     rate: { id: 'r1', source: 'class', amount: '35000.00', basis: 'hourly', class_id: 'c1', role_key: null, effective_from: '2026-10-01' },
-    unpriced_hours: '40.00', unpriced_from: '2026-11-18', unpriced_to: '2026-11-23' };
+    unpriced_hours: '40.00', unpriced_from: '2026-11-18', unpriced_to: '2026-11-23', unpriced_until: '2026-11-25' };
   const mapped = { workerId: 'w1', profileId: null, name: 'Budi', code: 'K-0088', hasLogin: false, active: true, classId: 'c1', version: 'v1',
     rate: { id: 'r1', source: 'class', amount: '35000.00', basis: 'hourly', classId: 'c1', roleKey: null, effectiveFrom: '2026-10-01' },
-    unpricedHours: '40.00', unpricedFrom: '2026-11-18', unpricedTo: '2026-11-23' };
+    unpricedHours: '40.00', unpricedFrom: '2026-11-18', unpricedTo: '2026-11-23', unpricedUntil: '2026-11-25' };
   const rate = { id: 'r2', source: 'own', subject_kind: 'person', worker_id: 'w1', person_id: null, role_key: null, class_id: 'c1', basis: 'hourly', amount: '38000.00',
     overtime_multiplier: '1.50', day_hours: '8.00', month_hours: '173.00', effective_from: '2026-03-01', effective_to: '2026-11-30', priced_hours: '1284.00', priced_until: '2026-11-23' };
 
   it('reads the people list in one call and keeps amounts and hours as text', async () => {
-    h.push({ data: { as_of: '2026-12-01', unpriced_people: 1, unpriced_hours: '40.00', people: [person, { ...person, worker_id: null, profile_id: 'u1', rate: null }] }, error: null });
+    h.push({ data: { as_of: '2026-12-01', unpriced_people: 1, unpriced_hours: '40.00', people: [person, { ...person, worker_id: null, profile_id: 'u1', rate: null }, { ...person, class_id: null }] }, error: null });
     await expect(getLabourRatePeople()).resolves.toEqual({ asOf: '2026-12-01', unpricedPeople: 1, unpricedHours: '40.00',
-      people: [mapped, { ...mapped, workerId: null, profileId: 'u1', rate: null }] });
+      people: [mapped, { ...mapped, workerId: null, profileId: 'u1', rate: null }, mapped] });
     expect(h.calls.rpc).toEqual(['labour_rate_people']);
   });
 
