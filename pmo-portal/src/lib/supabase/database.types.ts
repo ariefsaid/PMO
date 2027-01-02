@@ -34978,7 +34978,6 @@ export type Database = {
           standard_id: string
         }[]
       }
-      daily_profit_changes: { Args: { p: Json }; Returns: Json }
       daily_profit_day: { Args: { p: Json }; Returns: Json }
       daily_profit_left_out: { Args: { p: Json }; Returns: Json }
       daily_profit_page: { Args: { p: Json }; Returns: Json }

@@ -5,7 +5,7 @@ import type { DailyProfitFilter, DailyProfitListFilter } from '@/src/lib/dailyPr
 
 /**
  * Daily profit reads, keyed by organisation. The page answer holds every day of its period, so the chart, the figures and the
- * export read it again from the cache. The day, the changes and the left-out list wait until their panel opens (`enabled`).
+ * export read it again from the cache. The day and the left-out list wait until their panel opens (`enabled`).
  */
 const root = (orgId: string | undefined) => ['daily-profit', orgId] as const;
 export const dailyProfitKeys = {
@@ -13,7 +13,6 @@ export const dailyProfitKeys = {
   page: (orgId: string | undefined, filter: DailyProfitFilter) => [...root(orgId), 'page', filter] as const,
   projects: (orgId: string | undefined, filter: DailyProfitListFilter) => [...root(orgId), 'projects', filter] as const,
   day: (orgId: string | undefined, projectId: string, date: string) => [...root(orgId), 'day', projectId, date] as const,
-  changes: (orgId: string | undefined, filter: DailyProfitFilter) => [...root(orgId), 'changes', filter] as const,
   leftOut: (orgId: string | undefined, from: string, to: string) => [...root(orgId), 'left-out', from, to] as const,
 };
 
@@ -45,15 +44,6 @@ export function useDailyProfitDay(projectId: string, date: string, enabled: bool
     queryKey: dailyProfitKeys.day(orgId, projectId, date),
     queryFn: () => dailyProfitRepository.day(projectId, date),
     enabled: Boolean(orgId && projectId && date) && enabled,
-  });
-}
-
-export function useDailyProfitChanges(filter: DailyProfitFilter, enabled: boolean) {
-  const orgId = useOrgId();
-  return useQuery({
-    queryKey: dailyProfitKeys.changes(orgId, filter),
-    queryFn: () => dailyProfitRepository.changes(filter),
-    enabled: Boolean(orgId && filter.projectId) && enabled,
   });
 }
 
