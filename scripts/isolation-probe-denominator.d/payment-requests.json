@@ -1,0 +1,237 @@
+{
+  "tables": [
+    {
+      "table": "payment_request_release",
+      "has_org": false,
+      "pk": "id",
+      "columns": "*",
+      "b_read": "none",
+      "by_id": "n/a: no org_id; blind read covers the declared B visibility"
+    },
+    {
+      "table": "payment_request_erp_release",
+      "has_org": false,
+      "pk": "kind",
+      "columns": "*",
+      "b_read": "none",
+      "by_id": "n/a: no org_id; blind read covers the declared B visibility"
+    },
+    {
+      "table": "payment_request_settings",
+      "has_org": true,
+      "pk": "org_id",
+      "columns": "*",
+      "b_read": "none",
+      "by_id": "n/a: pk is org_id"
+    },
+    {
+      "table": "payment_required_documents",
+      "has_org": true,
+      "pk": "id",
+      "columns": "*",
+      "b_read": "none",
+      "by_id": "applicable"
+    },
+    {
+      "table": "payment_requests",
+      "has_org": true,
+      "pk": "id",
+      "columns": "*",
+      "b_read": "none",
+      "by_id": "applicable"
+    },
+    {
+      "table": "payment_request_documents",
+      "has_org": true,
+      "pk": "id",
+      "columns": "*",
+      "b_read": "none",
+      "by_id": "applicable"
+    },
+    {
+      "table": "payment_request_files",
+      "has_org": true,
+      "pk": "id",
+      "columns": "*",
+      "b_read": "none",
+      "by_id": "applicable"
+    },
+    {
+      "table": "payment_request_document_files",
+      "has_org": true,
+      "pk": "id",
+      "columns": "*",
+      "b_read": "none",
+      "by_id": "applicable"
+    },
+    {
+      "table": "payment_request_steps",
+      "has_org": true,
+      "pk": "id",
+      "columns": "*",
+      "b_read": "none",
+      "by_id": "applicable"
+    },
+    {
+      "table": "payment_request_events",
+      "has_org": true,
+      "pk": "id",
+      "columns": "*",
+      "b_read": "none",
+      "by_id": "applicable"
+    },
+    {
+      "table": "payment_request_readers",
+      "has_org": true,
+      "pk": "request_id",
+      "columns": "*",
+      "b_read": "none",
+      "by_id": "n/a: composite key, not a row uuid; the blind read covers the declared B visibility"
+    },
+    {
+      "table": "payment_request_step_people",
+      "has_org": true,
+      "pk": "org_id",
+      "columns": "*",
+      "b_read": "none",
+      "by_id": "n/a: composite key, not a row uuid; the blind read covers the declared B visibility"
+    },
+    {
+      "table": "payment_request_match_lines",
+      "has_org": true,
+      "pk": "request_id",
+      "columns": "*",
+      "b_read": "none",
+      "by_id": "n/a: composite key, not a row uuid; the blind read covers the declared B visibility"
+    },
+    {
+      "table": "payment_lists",
+      "has_org": true,
+      "pk": "id",
+      "columns": "*",
+      "b_read": "none",
+      "by_id": "applicable"
+    },
+    {
+      "table": "payment_list_lines",
+      "has_org": true,
+      "pk": "id",
+      "columns": "*",
+      "b_read": "none",
+      "by_id": "applicable"
+    },
+    {
+      "table": "payment_list_events",
+      "has_org": true,
+      "pk": "id",
+      "columns": "*",
+      "b_read": "none",
+      "by_id": "applicable"
+    },
+    {
+      "table": "accounting_references",
+      "has_org": true,
+      "pk": "id",
+      "columns": "*",
+      "b_read": "none",
+      "by_id": "applicable"
+    },
+    {
+      "table": "accounting_reference_events",
+      "has_org": true,
+      "pk": "id",
+      "columns": "*",
+      "b_read": "none",
+      "by_id": "applicable"
+    },
+    {
+      "table": "payment_request_import_batches",
+      "has_org": true,
+      "pk": "id",
+      "columns": "*",
+      "b_read": "none",
+      "by_id": "applicable"
+    },
+    {
+      "table": "payment_request_import_rows",
+      "has_org": true,
+      "pk": "id",
+      "columns": "*",
+      "b_read": "none",
+      "by_id": "applicable"
+    },
+    {
+      "table": "payment_request_import_links",
+      "has_org": true,
+      "pk": "id",
+      "columns": "*",
+      "b_read": "none",
+      "by_id": "applicable"
+    }
+  ],
+  "definer_functions": [
+    "accounting_reference_import_preview(jsonb)",
+    "accounting_reference_import_save(jsonb)",
+    "accounting_reference_set(text,uuid,text)",
+    "operator_set_payment_request_erp_ready(text,boolean)",
+    "payment_export_rows(date,date,jsonb)",
+    "payment_list_add_from_purchases(uuid,uuid[])",
+    "payment_list_add_items(uuid,jsonb)",
+    "payment_list_candidates(uuid,text,jsonb)",
+    "payment_list_create(text,date)",
+    "payment_list_decide(uuid,text,text)",
+    "payment_list_detail(uuid)",
+    "payment_list_index(jsonb,integer)",
+    "payment_list_mark_rest_pay(uuid)",
+    "payment_list_move(uuid,integer)",
+    "payment_list_recall(uuid)",
+    "payment_list_record_payment(uuid,date,text,numeric)",
+    "payment_list_remove(uuid)",
+    "payment_list_send(uuid,uuid)",
+    "payment_list_set_date(uuid,date)",
+    "payment_request_assert_no_duplicate_invoice(uuid,uuid,text,text,uuid,text,uuid)",
+    "payment_request_attach(uuid,text,text,bigint,text,uuid[],uuid)",
+    "payment_request_bill_files(uuid)",
+    "payment_request_bill_open_amount(uuid)",
+    "payment_request_cancel(uuid,text)",
+    "payment_request_channels_shown(uuid)",
+    "payment_request_context(uuid,uuid,text,numeric)",
+    "payment_request_decide(uuid,text,text,text,numeric)",
+    "payment_request_detach_from_document(uuid,uuid)",
+    "payment_request_detail(uuid)",
+    "payment_request_duplicate_active(uuid)",
+    "payment_request_erp_bill_facts(uuid)",
+    "payment_request_fast_track_bills()",
+    "payment_request_import_preview(jsonb)",
+    "payment_request_import_result(uuid)",
+    "payment_request_import_save(jsonb,uuid,text[])",
+    "payment_request_kr_counts(date)",
+    "payment_request_link_erp_bill(uuid,uuid)",
+    "payment_request_link_order(uuid,uuid)",
+    "payment_request_make_bill(uuid)",
+    "payment_request_may_cancel(uuid,uuid)",
+    "payment_request_mint_number(uuid)",
+    "payment_request_move_route(uuid,text,text)",
+    "payment_request_off_reason(uuid)",
+    "payment_request_payer_refusal(uuid,uuid,uuid)",
+    "payment_request_person_may_hold(uuid)",
+    "payment_request_project_holders(uuid)",
+    "payment_request_purchase_state_refusal(uuid,procurement_status,uuid)",
+    "payment_request_received_value(uuid)",
+    "payment_request_record_match_lines(uuid,jsonb,jsonb)",
+    "payment_request_refresh_holders()",
+    "payment_request_require_on()",
+    "payment_request_save_draft(jsonb,uuid,uuid)",
+    "payment_request_send(uuid)",
+    "payment_request_set_first_payment_tax(uuid,text,numeric)",
+    "payment_request_settings_read()",
+    "payment_request_step_facts(uuid,text)",
+    "payment_request_step_people_save(text,uuid[],uuid[])",
+    "payment_request_subcontract_capture_required(uuid)",
+    "payment_request_take_over(uuid)",
+    "payment_requests_list(jsonb,jsonb,integer)",
+    "payment_required_document_archive(uuid)",
+    "payment_required_document_save(text,text,numeric,text,boolean,integer,uuid)",
+    "set_payment_request_settings(boolean,text,integer,bigint,boolean,boolean,boolean,boolean)"
+  ]
+}

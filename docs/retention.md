@@ -35,6 +35,9 @@ table or job and on a stale entry. Decision cell starts with `purge, <N days|mon
 | `client_requisition_events` | keep: client requisition history and the reservations and releases the figures are derived from; never edited or deleted (#2585) |
 | `owner_material_reconciliation_events` | keep: material reconciliation step changes retain actor, time and reason for the section record (#3010) |
 | `dsr_events` | keep: site report transition history and return reasons shown on the record (#1522) |
+| `payment_request_events` | keep: payment request history shown on the request (who sent, checked, returned and approved, when and why); audit evidence for a payment (3230) |
+| `payment_list_events` | keep: payment list history shown on the list (who sent, decided and paid, and when); audit evidence for a payment (3248) |
+| `accounting_reference_events` | keep: each change of the accounting reference of a request, bill or payment (3256) |
 | `quantity_change_request_events` | keep: quantity change request transition history, actors and reasons shown on the request (#2578); a change to a billable quantity is audit evidence |
 | `agent_automation_fires` | keep: owner decision pending (#1755); automation fire claims |
 | `procurement_import_runs` | keep: owner decision pending (#1755); import run history |
