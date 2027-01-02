@@ -303,8 +303,9 @@ export function useBillCoverMutations(invoiceId: string) {
     return queryClient.invalidateQueries({ queryKey: [BILL_COVERS, orgId, invoiceId] });
   };
   const onError = () => void queryClient.invalidateQueries({ queryKey: [BILL_COVERS, orgId, invoiceId] });
+  // Without a connection a save fails at once with its own message. It does not wait to be sent later.
   return {
-    save: useMutation<void, Error, Omit<BillCoverInput, 'invoiceId'>>({ mutationFn: (input) => repositories.procurement.saveBillCover({ ...input, invoiceId }), onSuccess, onError }),
-    remove: useMutation<void, Error, string>({ mutationFn: (id) => repositories.procurement.removeBillCover(id), onSuccess, onError }),
+    save: useMutation<void, Error, Omit<BillCoverInput, 'invoiceId'>>({ mutationFn: (input) => repositories.procurement.saveBillCover({ ...input, invoiceId }), networkMode: 'always', onSuccess, onError }),
+    remove: useMutation<void, Error, string>({ mutationFn: (id) => repositories.procurement.removeBillCover(id), networkMode: 'always', onSuccess, onError }),
   };
 }

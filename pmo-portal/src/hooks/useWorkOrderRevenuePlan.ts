@@ -24,6 +24,7 @@ export function useSetWorkWeekdays() {
   const { currentUser } = useAuth();
   const refresh = useRefreshCalendarReads();
   return useMutation({
+    networkMode: 'always',
     mutationFn: (weekdays: number[]) => wrap(() => setWorkWeekdays(weekdays)),
     onSuccess: () => Promise.all([qc.invalidateQueries({ queryKey: ['revenue-plan-settings', currentUser?.org_id] }), refresh()]),
   });

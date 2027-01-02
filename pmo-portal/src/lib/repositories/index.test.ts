@@ -295,7 +295,6 @@ describe('repositories object shape (ADR-0017 API seam)', () => {
     // (list and accept), and outbox commands deliberately extend this repository seam.
     // #3097: the machines on a work order (list, assign, take off).
     // ux3551: the server-searched asset picker (searched options, and the by-id naming read).
-    // Daily profit: the home project and the monthly cost of a machine, the home project import, and the count of machines left out.
     expect(Object.keys(repositories.equipment).sort()).toEqual(
       ['acceptAssetMatches', 'approveWeek', 'archiveUsage', 'assignEquipmentToWorkOrder', 'countAssets', 'createAsset', 'deleteAsset', 'endCosting', 'getAsset', 'identitiesByIds', 'listAllocations', 'listAssetMatches', 'listAssets', 'listCosting',
         'listMaintenance', 'listPendingChanges', 'listPickers', 'listRegister', 'listUsage', 'listUsageTotals', 'listWorkOrderEquipment', 'previewCosting', 'saveCosting', 'saveUsage', 'searchAssetPickerOptions', 'sendEquipmentCommand', 'transitionUsage', 'unassignEquipmentFromWorkOrder', 'updateAsset',

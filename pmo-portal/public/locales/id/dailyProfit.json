@@ -22,7 +22,7 @@
     "fromRequired": "Pilih hari pertama.",
     "fuel": "BBM",
     "fuelHelp": "Hari yang ditagih untuk BBM. Biaya BBM estimasi diganti tagihan pada hari-hari ini.",
-    "help": "Tagihan {{bill}} menutup hari-hari ini. Biaya sewa yang masih estimasi diganti tagihan pada hari-hari ini.",
+    "help": "Tagihan {{bill}} mencakup hari-hari ini. Biaya sewa yang masih estimasi diganti tagihan pada hari-hari ini.",
     "item": "Barang",
     "machineRequired": "Pilih mesin.",
     "monthly": "Sewa bulanan",
@@ -42,7 +42,7 @@
   "calendar": {
     "daysInRecords": "Catatan dalam hari",
     "help": "Dipakai untuk biaya bulanan per hari dan untuk rencana pendapatan. Berlaku juga bila rencana pendapatan mati.",
-    "hoursHelp": "Pemakaian mesin yang dicatat dalam hari diubah menjadi jam dengan angka ini, untuk membagi satu hari ke proyek. Ketersediaan alat juga dihitung dengan angka ini.",
+    "hoursHelp": "Pemakaian mesin yang dicatat dalam hari diubah menjadi jam dengan angka ini, untuk membagi satu hari ke proyek. Ketersediaan mesin juga dihitung dengan angka ini.",
     "hoursLoadError": "Jumlah jam tidak dapat dimuat.",
     "hoursOfDay": "Jam dalam satu hari catatan",
     "hoursRange": "Isi lebih dari 0 dan paling banyak 24 jam, dengan paling banyak 2 desimal.",
