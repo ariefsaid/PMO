@@ -48,10 +48,10 @@ begin
 end $$;
 
 -- The same lines with the rate of the work date. amount null: no rate, another unit or another currency than the project. The table of
--- vendor rates lets no two rates of one vendor and item share a day.
+-- vendor rates lets no two rates of one vendor and item share a day. It is stable without settings, so that it becomes a part of the query that calls it.
 create function public.dp_vendor_work(p_org uuid, p_projects uuid[], p_from date, p_to date, p_vendors uuid[] default null, p_orders uuid[] default null)
   returns table (line_id uuid, project_id uuid, work_date date, vendor_id uuid, work_order_id uuid, work_order_line_id uuid, crew_id uuid, validated boolean, amount numeric)
-  language sql stable security definer set search_path = public, pg_temp as $$
+  language sql stable as $$
   select w.line_id, w.project_id, w.work_date, w.vendor_id, w.work_order_id, w.work_order_line_id, w.crew_id, w.validated,
          case when x.unit = w.unit and x.currency = p.currency then public.dsr_line_amount(w.quantity, x.rate) end
     from public.dp_vendor_lines(p_org, p_projects, p_from, p_to, p_vendors, p_orders) w
@@ -67,7 +67,11 @@ create function public.dp_certificate_work(p_org uuid, p_certificates uuid[])
   returns table (certificate_id uuid, batch_id uuid, line_id uuid, work_date date, amount numeric)
   language plpgsql stable security definer set search_path = public, pg_temp set plan_cache_mode = force_custom_plan as $$
 #variable_conflict use_column
+declare v_projects uuid[]; v_from date; v_to date; v_vendors uuid[]; v_orders uuid[];
 begin
+  select array_agg(distinct s.project_id), min(s.period_start), max(s.period_end), array_agg(distinct s.vendor_company_id), array_agg(distinct s.work_order_id)
+    into v_projects, v_from, v_to, v_vendors, v_orders from public.subcontract_certificates s where s.org_id = p_org and s.id = any(p_certificates);
+  if v_projects is null then return; end if;
   return query
   with c as (
     select s.*, exists (select 1 from public.subcontract_certificate_claims k where k.certificate_id = s.id and k.org_id = p_org) as claimed
@@ -75,8 +79,7 @@ begin
   ), b as (
     select c.*, case when c.claimed then c.id else min(c.id::text) over (partition by c.claimed, c.vendor_company_id, c.work_order_id, c.period_start)::uuid end as batch from c
   ), w as (
-    select * from public.dp_vendor_work(p_org, (select array_agg(distinct c.project_id) from c), (select min(c.period_start) from c), (select max(c.period_end) from c),
-                                         (select array_agg(distinct c.vendor_company_id) from c), (select array_agg(distinct c.work_order_id) from c)) v where v.validated
+    select * from public.dp_vendor_work(p_org, v_projects, v_from, v_to, v_vendors, v_orders) v where v.validated
   )
   select b.id, b.batch, w.line_id, w.work_date, w.amount
     from b join w on w.project_id = b.project_id and w.work_order_id = b.work_order_id and w.vendor_id = b.vendor_company_id and w.work_date between b.period_start and b.period_end
