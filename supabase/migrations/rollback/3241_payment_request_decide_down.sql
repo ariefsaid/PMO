@@ -1,0 +1,64 @@
+-- Rollback of 3241: the functions refuse again and the internal parts go. The requests, steps, match lines and bills stay. Roll back 3247 to 3242 first.
+create or replace function public.payment_request_decide(p_step_id uuid, p_decision text, p_comment text default null, p_tax_type text default null, p_tax_amount numeric default null) returns jsonb
+  language plpgsql volatile security definer set search_path = public, pg_temp as $$
+begin
+  perform public.assert_not_light();
+  perform public.assert_is_active_member();
+  perform public.assert_feature_on((select public.auth_org_id()), 'procurement');
+  raise exception 'PR_NOT_BUILT: this function is not built yet' using errcode = '0A000';
+end $$;
+
+create or replace function public.payment_request_record_match_lines(p_request_id uuid, p_lines jsonb, p_expected jsonb default null) returns void
+  language plpgsql volatile security definer set search_path = public, pg_temp as $$
+begin
+  perform public.assert_not_light();
+  perform public.assert_is_active_member();
+  perform public.assert_feature_on((select public.auth_org_id()), 'procurement');
+  raise exception 'PR_NOT_BUILT: this function is not built yet' using errcode = '0A000';
+end $$;
+
+create or replace function public.payment_request_take_over(p_request_id uuid) returns void
+  language plpgsql volatile security definer set search_path = public, pg_temp as $$
+begin
+  perform public.assert_not_light();
+  perform public.assert_is_active_member();
+  perform public.assert_feature_on((select public.auth_org_id()), 'procurement');
+  raise exception 'PR_NOT_BUILT: this function is not built yet' using errcode = '0A000';
+end $$;
+
+create or replace function public.payment_request_link_order(p_request_id uuid, p_procurement_id uuid) returns jsonb
+  language plpgsql volatile security definer set search_path = public, pg_temp as $$
+begin
+  perform public.assert_not_light();
+  perform public.assert_is_active_member();
+  perform public.assert_feature_on((select public.auth_org_id()), 'procurement');
+  raise exception 'PR_NOT_BUILT: this function is not built yet' using errcode = '0A000';
+end $$;
+
+create or replace function public.payment_request_make_bill(p_request_id uuid) returns uuid
+  language plpgsql volatile security definer set search_path = public, pg_temp as $$
+begin
+  raise exception 'PR_NOT_BUILT: this function is not built yet' using errcode = '0A000';
+end $$;
+
+create or replace function public.payment_request_received_value(p_procurement_id uuid) returns numeric
+  language plpgsql stable security definer set search_path = public, pg_temp as $$
+begin
+  raise exception 'PR_NOT_BUILT: this function is not built yet' using errcode = '0A000';
+end $$;
+
+create or replace function public.payment_request_step_facts(p_request_id uuid, p_step text) returns text
+  language plpgsql stable security definer set search_path = public, pg_temp as $$
+begin
+  raise exception 'PR_NOT_BUILT: this function is not built yet' using errcode = '0A000';
+end $$;
+
+drop function public.payment_request_similar_bills(uuid);
+drop function public.payment_request_assert_bill_fits(uuid, uuid);
+drop function public.payment_request_assert_tax(text, numeric, numeric);
+drop function public.payment_request_open_next(uuid, boolean);
+drop function public.payment_request_project_covered(uuid);
+drop function public.payment_request_live_bill_net(uuid);
+drop function public.payment_request_net(numeric, text, numeric);
+drop function public.payment_request_current_steps(uuid);
+drop function public.payment_request_lock(uuid);
