@@ -283,6 +283,7 @@
     "src/lib/build/startupGraph.ts",
     "src/lib/build/startupPreload.ts",
     "src/lib/build/vendorChunk.ts",
+    "src/lib/dailyProfit/compareRows.ts",
     "src/lib/dailyProfit/contract.ts",
     "src/lib/dailyProfit/parse.ts",
     "src/lib/dailyProfit/sampleAnswers.ts",
