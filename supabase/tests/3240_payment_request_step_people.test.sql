@@ -2,7 +2,7 @@
 -- Who holds each step: the named people or the active Finance members, the Executives for the fast track, never the requester. An Admin names the people.
 -- MUTATION NOTES (break the line tagged in 3240; the named assertion must go red; restore):
 --   mut:pr_team_default ..... 'without a named person the active Finance members hold the documents step' and 'a named person replaces the default'
---   mut:pr_holder_requester . 'the requester is never a holder'
+--   mut:check_holder (3235) . 'the requester is never a holder'
 --   mut:pr_fast_eligible .... 'a Finance member who is not named for the Finance approval may not do the fast track check'
 --   mut:pr_stuck_once ....... 'the Admin hears once that a step has no holder'
 --   mut:pr_people_admin ..... 'only an Admin names the people of a step'

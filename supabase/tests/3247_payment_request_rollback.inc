@@ -492,8 +492,6 @@ drop function public.payment_request_assert_bill_fits(uuid, uuid);
 drop function public.payment_request_assert_tax(text, numeric, numeric);
 drop function public.payment_request_open_next(uuid, boolean);
 drop function public.payment_request_project_covered(uuid);
-drop function public.payment_request_live_bill_net(uuid);
-drop function public.payment_request_net(numeric, text, numeric);
 drop function public.payment_request_current_steps(uuid);
 drop function public.payment_request_lock(uuid);
 -- Rollback of 3240: the two functions refuse again and the internal parts go. The named people stay in payment_request_step_people. Roll back 3247 to 3241 first.
@@ -523,9 +521,4 @@ drop function public.payment_request_log(uuid, text, text, jsonb);
 drop function public.payment_request_refresh_readers(uuid);
 drop function public.payment_request_actor_reads(uuid);
 drop function public.payment_request_person_may_decide(text, uuid);
-drop function public.payment_request_step_holders(uuid, text);
 drop function public.payment_request_step_team(uuid, text);
-drop index public.payment_request_files_request_idx;
-drop index public.payment_request_steps_waiting_idx;
-drop index public.payment_request_steps_request_idx;
-drop index public.payment_requests_procurement_idx;

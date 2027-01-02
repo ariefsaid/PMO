@@ -40,21 +40,6 @@ create function public.payment_request_current_steps(p_request_id uuid) returns 
 $$;
 revoke all on function public.payment_request_current_steps(uuid) from public, anon, authenticated, service_role;
 
--- An amount without the tax that it includes.
-create function public.payment_request_net(p_amount numeric, p_treatment text, p_tax numeric) returns numeric
-  language sql immutable set search_path = public, pg_temp as $$
-  select p_amount - case when p_treatment = 'inclusive' then coalesce(p_tax, 0) else 0 end
-$$;
-revoke all on function public.payment_request_net(numeric, text, numeric) from public, anon, authenticated, service_role;
-
--- The net of the live bills of a purchase: not voided and not cancelled in the ERP.
-create function public.payment_request_live_bill_net(p_procurement_id uuid) returns numeric
-  language sql stable security definer set search_path = public, pg_temp as $$
-  select coalesce(sum(public.payment_request_net(i.amount, i.tax_treatment, i.tax_amount)), 0) from public.procurement_invoices i
-   where i.procurement_id = p_procurement_id and i.voided_at is null and coalesce(i.erp_docstatus, 1) <> 2 and i.erp_cancelled_at is null
-$$;
-revoke all on function public.payment_request_live_bill_net(uuid) from public, anon, authenticated, service_role;
-
 -- ── payment_request_received_value ─────────────────────────────────────────────────────────────────
 -- The received quantity is the one that bill_match_evaluate reads.
 create or replace function public.payment_request_received_value(p_procurement_id uuid) returns numeric

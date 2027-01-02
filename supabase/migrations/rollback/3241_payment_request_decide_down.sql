@@ -58,7 +58,5 @@ drop function public.payment_request_assert_bill_fits(uuid, uuid);
 drop function public.payment_request_assert_tax(text, numeric, numeric);
 drop function public.payment_request_open_next(uuid, boolean);
 drop function public.payment_request_project_covered(uuid);
-drop function public.payment_request_live_bill_net(uuid);
-drop function public.payment_request_net(numeric, text, numeric);
 drop function public.payment_request_current_steps(uuid);
 drop function public.payment_request_lock(uuid);

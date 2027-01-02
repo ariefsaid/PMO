@@ -3,16 +3,11 @@
 -- active Executives and the people of the Finance approval. project: payment_request_project_holders. The requester never holds a step.
 -- Names that no longer pass payment_request_person_may_hold are left out, and they do not bring the default back: the step then has no holder and the
 -- Admins are told.
--- New internal parts, no client role may call them: payment_request_step_team, payment_request_step_holders, payment_request_person_may_decide, payment_request_actor_reads,
+-- New internal parts, no client role may call them: payment_request_step_team, payment_request_person_may_decide, payment_request_actor_reads,
 -- payment_request_log, payment_request_notify, payment_request_notify_stuck, payment_request_refresh_readers, payment_request_open_step, payment_request_recompute_holders.
 -- Test: supabase/tests/3240_payment_request_step_people.test.sql. Rollback: rollback/3240_payment_request_step_people_down.sql.
 -- drops: payment_request_step_people_save(text,uuid[],uuid[]) | "raise exception 'PR_NOT_BUILT: this function is not built yet' using errcode = '0A000';" | the stub body
 -- drops: payment_request_refresh_holders() | "raise exception 'PR_NOT_BUILT: this function is not built yet' using errcode = '0A000';" | the stub body
-
-create index payment_requests_procurement_idx on public.payment_requests (procurement_id) where procurement_id is not null;
-create index payment_request_steps_request_idx on public.payment_request_steps (request_id, step);
-create index payment_request_steps_waiting_idx on public.payment_request_steps (org_id) where status = 'waiting';
-create index payment_request_files_request_idx on public.payment_request_files (request_id);
 
 -- ── who holds a step ───────────────────────────────────────────────────────────────────────────────
 -- The people of documents, tax or finance in this organisation today.
@@ -26,20 +21,6 @@ create function public.payment_request_step_team(p_org uuid, p_step text) return
   select coalesce(array_agg(t.user_id order by t.user_id), '{}') from team t where public.payment_request_person_may_hold(t.user_id)
 $$;
 revoke all on function public.payment_request_step_team(uuid, text) from public, anon, authenticated, service_role;
-
-create function public.payment_request_step_holders(p_request_id uuid, p_step text) returns uuid[]
-  language plpgsql stable security definer set search_path = public, pg_temp as $$
-declare r public.payment_requests; v uuid[];
-begin
-  select * into r from public.payment_requests where id = p_request_id;
-  v := case p_step
-    when 'project' then public.payment_request_project_holders(p_request_id)
-    when 'fast_track' then public.payment_request_step_team(r.org_id, 'finance')
-      || coalesce((select array_agg(p.id) from public.profiles p where p.org_id = r.org_id and p.role = 'Executive' and public.payment_request_person_may_hold(p.id)), '{}')
-    else public.payment_request_step_team(r.org_id, p_step) end;
-  return coalesce((select array_agg(distinct u order by u) from unnest(v) u where u is distinct from r.requester_id), '{}');               -- mut:pr_holder_requester
-end $$;
-revoke all on function public.payment_request_step_holders(uuid, text) from public, anon, authenticated, service_role;
 
 -- Whether this person may still decide a step of this kind, asked at the moment of the decision. It does not say that they hold the step.
 create function public.payment_request_person_may_decide(p_step text, p_user uuid) returns boolean
