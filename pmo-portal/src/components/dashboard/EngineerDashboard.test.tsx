@@ -106,6 +106,8 @@ const renderDashboard = (locale: 'en' | 'id' = 'en') => render(
 );
 
 beforeEach(() => {
+  // The organisation day is 3 Jun 2026, and a day in the current year shows without its year.
+  vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-06-03T05:00:00Z') });
   state.timesheets.data = sheets;
   state.timesheets.isPending = false;
   state.timesheets.isError = false;
@@ -123,7 +125,7 @@ beforeEach(() => {
   state.userId = 'eng-1';
 });
 
-afterEach(cleanup);
+afterEach(() => { cleanup(); vi.useRealTimers(); });
 
 const timesheetCard = () => screen.getByTestId('engineer-timesheet');
 const tasksCard = () => screen.getByTestId('engineer-tasks');
