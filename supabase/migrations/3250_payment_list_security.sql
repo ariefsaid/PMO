@@ -13,13 +13,20 @@ create policy payment_lists_select on public.payment_lists for select to authent
   and not (select public.actor_holds_job_role('billing_officer'))                                                                     -- mut:pl_sec_billing
   and ((select public.auth_role()) in ('Finance', 'Executive', 'Admin')                                                               -- mut:pl_sec_role
        or decider_id = (select auth.uid()) or sender_id = (select auth.uid())));                                                      -- mut:pl_sec_named
--- A line and an event follow their list: the inner read of payment_lists passes the policy above.
+-- A line and an event follow their list. The function runs as the caller, once for each read (3097), so the policy above decides inside it.
+create function public.rule_sees_payment_lists() returns setof uuid language plpgsql stable security invoker set search_path = public, pg_temp as $$
+begin return query select l.id from public.payment_lists l; end $$;
+revoke all on function public.rule_sees_payment_lists() from public, anon;
+grant execute on function public.rule_sees_payment_lists() to authenticated;
 create policy payment_list_lines_select on public.payment_list_lines for select to authenticated using (
   org_id = (select public.auth_org_id()) and (select public.is_active_member())
-  and list_id in (select l.id from public.payment_lists l));
+  and list_id in (select public.rule_sees_payment_lists()));
 create policy payment_list_events_select on public.payment_list_events for select to authenticated using (
   org_id = (select public.auth_org_id()) and (select public.is_active_member())
-  and list_id in (select l.id from public.payment_lists l));
+  and list_id in (select public.rule_sees_payment_lists()));
+-- A line carries the amount that was decided and the amount that was paid, so it names the price rule itself, as a step of a request does (3232).
+create policy price_hidden_deny on public.payment_list_lines as restrictive for select to authenticated
+  using ((select public.actor_may_see_prices_now()));                                                                                 -- mut:pl_sec_line_prices
 -- The Operational Manager does not see the finance module, and a list holds overhead (2952). That holds also for a list that the person decided or sent
 -- in an earlier role.
 create policy opm_no_overhead on public.payment_lists as restrictive for select to authenticated

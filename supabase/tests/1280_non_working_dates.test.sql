@@ -1,8 +1,8 @@
 -- 1280_non_working_dates.test.sql — #2672 (docs/specs/work-order-daily-target.spec.md).
--- Migration under test: 1280_non_working_dates.sql.
--- AC-WDT-001 off: reads empty, writes refused · AC-WDT-002 Admin-only add, idempotent (+ mutation c) · AC-WDT-003 the month
+-- Migrations under test: 1280_non_working_dates.sql, and 3272 for the calendar without the revenue plan.
+-- AC-WDT-001 off: an Admin reads and writes the list (REQ-10) · AC-WDT-002 Admin-only add, idempotent (+ mutation c) · AC-WDT-003 the month
 -- spread skips listed dates and stays exact to the cent (+ mutation a) · AC-WDT-004 editing the list never moves existing
--- rows · AC-WDT-011 another organisation sees nothing and is refused.
+-- rows · AC-WDT-011 another organisation sees nothing and edits its own list only.
 begin;
 create extension if not exists pgtap;
 select * from no_plan();
@@ -34,10 +34,9 @@ $$;
 -- ── AC-WDT-001: the plan switch is off (default) ──────────────────────────────────────────────────────
 set local role authenticated;
 select pg_temp.act_as('26728000-0000-0000-0000-0000000000a1');
-select throws_ok($$ select public.non_working_date_add('2026-12-25', 'Holiday') $$,
-  '55000', 'WDT_OFF: the revenue plan is not switched on for this organisation', 'AC-WDT-001 an Admin cannot add a date while the plan is off');
-select throws_ok($$ select public.non_working_date_remove('2026-12-25') $$,
-  '55000', 'WDT_OFF: the revenue plan is not switched on for this organisation', 'AC-WDT-001 nor remove one');
+select lives_ok($$ select public.non_working_date_add('2026-12-25', 'Holiday') $$, 'AC-WDT-001 an Admin adds a date while the plan is off');
+select is((select count(*) from public.org_non_working_dates), 1::bigint, 'AC-WDT-001 and reads it');
+select lives_ok($$ select public.non_working_date_remove('2026-12-25') $$, 'AC-WDT-001 and removes it');
 select is((select count(*) from public.org_non_working_dates), 0::bigint, 'AC-WDT-001 the list reads empty');
 select lives_ok($$ select public.set_revenue_plan_settings(true, '{1,2,3,4,5}') $$, 'Admin switches the plan on');
 
@@ -58,7 +57,7 @@ select is((select org_id from public.org_non_working_dates where work_date = '20
 select lives_ok($$ select public.non_working_date_add('2026-12-25', 'Again') $$, 'AC-WDT-002 adding it again is accepted');
 select is((select count(*) from public.org_non_working_dates), 1::bigint, 'AC-WDT-002 adding it again changes nothing');
 select is((select label from public.org_non_working_dates where work_date = '2026-12-25'), 'Holiday', 'the first label stays');
-select is((select count(*) from audit_events where action = 'non_working_date.add'), 1::bigint, 'only the real change is audited');
+select is((select count(*) from audit_events where action = 'non_working_date.add'), 2::bigint, 'each real addition is audited, the repeated one is not');
 select throws_ok($$ select public.non_working_date_add('1999-12-31', null) $$,
   '23514', 'WDT_DATE: enter a real date', 'a date outside 2000..2100 is refused');
 select throws_ok($$ select public.non_working_date_add('2026-12-26', repeat('x', 81)) $$,
@@ -81,7 +80,7 @@ select is((select sum(amount) from public.work_order_revenue_plan where plan_dat
 select is((select count(*) from public.work_order_revenue_plan where plan_date = '2026-12-24'), 1::bigint, 'AC-WDT-004 a target already on a newly listed date stays');
 select lives_ok($$ select public.non_working_date_remove('2026-12-24') $$, 'Admin removes it again');
 select is((select count(*) from public.org_non_working_dates), 1::bigint, 'only that date is removed');
-select is((select count(*) from audit_events where action = 'non_working_date.remove'), 1::bigint, 'the removal is audited');
+select is((select count(*) from audit_events where action = 'non_working_date.remove'), 2::bigint, 'each real removal is audited');
 -- org_is_working_day is internal (not executable by clients): assert it as the owner role.
 reset role;
 select is(public.org_is_working_day('26728000-0000-0000-0000-00000000000a', date '2026-12-25'), false, 'a listed weekday is not a working day');
@@ -92,10 +91,10 @@ set local role authenticated;
 -- ── AC-WDT-011: another organisation ──────────────────────────────────────────────────────────────────
 select pg_temp.act_as('26728000-0000-0000-0000-0000000000b1');
 select is((select count(*) from public.org_non_working_dates), 0::bigint, 'AC-WDT-011 another organisation sees no listed dates');
-select throws_ok($$ select public.non_working_date_add('2026-12-31', 'x') $$,
-  '55000', 'WDT_OFF: the revenue plan is not switched on for this organisation', 'AC-WDT-011 its own plan is off, so it is refused');
+select lives_ok($$ select public.non_working_date_add('2026-12-31', 'x') $$, 'AC-WDT-011 it adds a date to its own list while its plan is off');
 reset role;
 select is(public.org_is_working_day('26728000-0000-0000-0000-00000000000b', date '2026-12-25'), true, 'AC-WDT-011 the list of one organisation does not touch another');
+select is(public.org_is_working_day('26728000-0000-0000-0000-00000000000a', date '2026-12-31'), true, 'AC-WDT-011 and the other way round');
 
 -- ── Mutation (a): the working-day rule ignores the list => a row lands on 25 Dec ──────────────────────
 do $$

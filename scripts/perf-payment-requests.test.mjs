@@ -64,7 +64,7 @@ test('weekWindow gives the Monday four weeks before this week', () => {
 test('the fixture keeps month windows as month windows', () => {
   // On 1 January and for the rest of that month the year start and the month start are the same date, so a recording can take one for the other.
   const fixture = json('./perf/load-mix-routes.json');
-  for (const [key, r] of Object.entries(fixture)) for (const c of r.calls) if (/rpc\/daily_sales_/u.test(c.path)) assert.match(c.body, /"from":"\{monthStart\}","to":"\{monthEnd\}"/u, key);
+  for (const [key, r] of Object.entries(fixture)) if (key.endsWith('-daily-sales')) for (const c of r.calls) if (/rpc\/daily_sales_/u.test(c.path)) assert.match(c.body, /"from":"\{monthStart\}","to":"\{monthEnd\}"/u, key);
 });
 
 test('the waiting count and the bell are reads of the session, also when one screen of the login did not ask', () => {

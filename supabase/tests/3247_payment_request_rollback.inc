@@ -1053,6 +1053,7 @@ begin
   return v_out || jsonb_build_object('failed', v_failed);
 end $$;
 
+drop function public.payment_request_waiting_decisions(uuid, uuid, user_role);
 revoke all on function public.my_waiting_decisions() from public, anon;
 grant execute on function public.my_waiting_decisions() to authenticated, service_role;
 -- Rollback of 3243: the trigger on payments goes with its function, transition_procurement is the definition of 2953 again

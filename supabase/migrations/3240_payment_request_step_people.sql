@@ -25,9 +25,9 @@ revoke all on function public.payment_request_step_team(uuid, text) from public,
 
 create function public.payment_request_step_holders(p_request_id uuid, p_step text) returns uuid[]
   language plpgsql stable security definer set search_path = public, pg_temp as $$
-declare r public.payment_requests; v uuid[];
+declare r record; v uuid[];
 begin
-  select * into r from public.payment_requests where id = p_request_id;
+  select x.org_id, x.requester_id, x.project_id into r from public.payment_requests x where id = p_request_id;
   v := case p_step
     when 'project' then public.payment_request_project_holders(p_request_id)
     when 'fast_track' then public.payment_request_step_team(r.org_id, 'finance')

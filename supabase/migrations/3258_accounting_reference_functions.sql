@@ -140,25 +140,29 @@ end $$;
 
 -- The stored references of a request and every change of them, for payment_request_detail. The history keeps the changes of a bill that was closed later.
 create or replace function public.payment_request_references(p_request_id uuid) returns jsonb
-  language sql stable set search_path = public, pg_temp as $$
-  with stored as materialized (
-    select t.entity_type, t.entity_id, a.reference from public.accounting_reference_targets(p_request_id) t
-      left join public.accounting_references a on a.entity_type = t.entity_type and a.entity_id = t.entity_id
-       and a.org_id = (select q.org_id from public.payment_requests q where q.id = p_request_id))
-  select jsonb_build_object(
-    'request', (select s.reference from stored s where s.entity_type = 'request'),
-    'bill', (select s.reference from stored s where s.entity_type = 'bill'),
-    'payments', coalesce((select jsonb_agg(jsonb_build_object('payment_id', s.entity_id, 'reference', s.reference) order by y.date, s.entity_id)
-                            from stored s join public.payments y on y.id = s.entity_id where s.entity_type = 'payment'), '[]'::jsonb),
+  language plpgsql stable set search_path = public, pg_temp as $$
+declare v_org uuid; v_approved boolean; v_bill text; v_payments jsonb := '[]'; v_ids uuid[] := array[p_request_id];
+begin
+  select q.org_id, q.status not in ('draft', 'waiting', 'returned') into v_org, v_approved from public.payment_requests q where q.id = p_request_id;
+  -- Only an approval makes a bill, so an open request has no bill and no payment to read.
+  if v_approved then
+    v_ids := v_ids || array(select i.id from public.procurement_invoices i where i.payment_request_id = p_request_id)
+                   || array(select y.id from public.payments y join public.procurement_invoices i on i.id = y.invoice_id where i.payment_request_id = p_request_id);   -- mut:ar_history
+    select max(a.reference) filter (where t.entity_type = 'bill'),
+           coalesce(jsonb_agg(jsonb_build_object('payment_id', t.entity_id, 'reference', a.reference) order by y.date, t.entity_id) filter (where t.entity_type = 'payment'), '[]')
+      into v_bill, v_payments
+      from public.accounting_reference_targets(p_request_id) t
+      left join public.accounting_references a on a.entity_type = t.entity_type and a.entity_id = t.entity_id and a.org_id = v_org
+      left join public.payments y on t.entity_type = 'payment' and y.id = t.entity_id;
+  end if;
+  return jsonb_build_object(
+    'request', (select a.reference from public.accounting_references a where a.entity_type = 'request' and a.entity_id = p_request_id and a.org_id = v_org),
+    'bill', v_bill, 'payments', v_payments,
     'events', coalesce((select jsonb_agg(jsonb_build_object('id', e.id, 'entity_type', e.entity_type, 'old_reference', e.old_reference, 'new_reference', e.new_reference,
-                                 'actor_name', (select p.full_name from public.profiles p where p.id = e.actor_id), 'at', e.at) order by e.at, e.id)
-                          from public.payment_requests q join public.accounting_reference_events e on e.org_id = q.org_id
-                           and case e.entity_type when 'request' then e.entity_id = q.id
-                                                  when 'bill' then exists (select 1 from public.procurement_invoices i where i.id = e.entity_id and i.payment_request_id = q.id)
-                                                  else exists (select 1 from public.payments y join public.procurement_invoices i on i.id = y.invoice_id
-                                                                where y.id = e.entity_id and i.payment_request_id = q.id) end                                -- mut:ar_history
-                         where q.id = p_request_id), '[]'::jsonb))
-$$;
+                                 'actor_name', p.full_name, 'at', e.at) order by e.at, e.id)
+                          from public.accounting_reference_events e left join public.profiles p on p.id = e.actor_id
+                         where e.org_id = v_org and e.entity_id = any (v_ids)), '[]'::jsonb));
+end $$;
 
 -- The stored references of the bills and the payments of a purchase, as far as the caller may see them.
 create function public.accounting_references_of_purchase(p_procurement_id uuid) returns jsonb
@@ -181,9 +185,10 @@ end $$;
 revoke all on function public.accounting_references_of_purchase(uuid) from public, anon, authenticated, service_role;
 
 -- The column on the purchase, and its twin on the view without prices. A client-callable name has one function, so the twin has its own name.
+-- Each refuses a field account in its own body, as every function that a signed-in person can call (1209).
 create function public.procurement_accounting_references(p public.procurements) returns jsonb
-  language sql stable security definer set search_path = public, pg_temp as $$ select public.accounting_references_of_purchase(p.id) $$;
+  language sql stable security definer set search_path = public, pg_temp as $$ select public.accounting_references_of_purchase(p.id) where public.assert_not_light() $$;
 create function public.procurement_accounting_references_masked(p public.procurements_masked) returns jsonb
-  language sql stable security definer set search_path = public, pg_temp as $$ select public.accounting_references_of_purchase(p.id) $$;
+  language sql stable security definer set search_path = public, pg_temp as $$ select public.accounting_references_of_purchase(p.id) where public.assert_not_light() $$;
 revoke all on function public.procurement_accounting_references(public.procurements), public.procurement_accounting_references_masked(public.procurements_masked) from public, anon, authenticated, service_role;
 grant execute on function public.procurement_accounting_references(public.procurements), public.procurement_accounting_references_masked(public.procurements_masked) to authenticated;

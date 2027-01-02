@@ -33,7 +33,7 @@ export const Figures: React.FC<{ rows: readonly { key: string; label: React.Reac
     {rows.map((row) => (
       <div key={row.key} className={cn('flex items-baseline justify-between gap-4', row.total && 'border-t border-border pt-2.5')}>
         <dt className="text-muted-foreground">{row.label}</dt>
-        <dd className={cn('text-right tabular-nums text-foreground', row.total || row.lead ? 'text-section font-semibold' : 'font-medium')}>{row.value}</dd>
+        <dd className={cn('text-right tabular-nums text-foreground', row.lead ? 'text-xl font-semibold' : row.total ? 'text-section font-semibold' : 'font-medium')}>{row.value}</dd>
       </div>
     ))}
   </dl>

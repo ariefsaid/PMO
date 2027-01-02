@@ -106,7 +106,7 @@ export const RAIL_PARENT_FOR_PATH: Record<string, string> = {
   '/finance/payment-lists': '/finance',
 };
 
-/** The lists without a rail entry of their own whose records open under `<list>/<id>`. A record reads as `<parent> > <list>`. */
+/** The lists whose records open under `<list>/<id>`. A record reads as `<parent> > <list>`. */
 const recordListForPath = (pathname: string): string | undefined =>
   /^(\/subcontract-certificates|\/finance\/payment-lists)\/[^/]+$/.exec(pathname)?.[1];
 
@@ -117,6 +117,8 @@ export function railParentForPath(pathname: string): string | undefined {
   if (/^\/(sales-invoices|incoming-payments)\/[^/]+$/.test(pathname)) return '/finance/receivables';
   // A work order's page (and its area tabs), and a safety day (which belongs to its work order), light Work orders only (#2518, #2596, #3282).
   if (/^\/work-orders\/[^/]+(\/[^/]+)?$/.test(pathname) || /^\/safety-days\/[^/]+$/.test(pathname)) return '/work-orders';
+  // The payment lists have their own rail entry. Finance stays their parent in the breadcrumb.
+  if (/^\/finance\/payment-lists(\/[^/]+)?$/.test(pathname)) return '/finance/payment-lists';
   const recordList = recordListForPath(pathname);
   if (recordList) return RAIL_PARENT_FOR_PATH[recordList];
   if (/^\/stock\/transfers\/[^/]+(\/print)?$/.test(pathname)) return '/stock';
@@ -183,7 +185,7 @@ const administrationBreadcrumbForPath = (
   const sectionKey =
     ADMINISTRATION_SECTION_I18N_KEY[section as keyof typeof ADMINISTRATION_SECTION_I18N_KEY] ??
     ADMINISTRATION_SECTION_I18N_KEY.users;
-  const parentPath = section === 'exchange-rates' || section === 'labour-cost' || section === 'cost-attribution' ? '/administration/exchange-rates' : '/administration/users';
+  const parentPath = section === 'exchange-rates' || section === 'labour-cost' || section === 'fuel-price' || section === 'cost-attribution' ? '/administration/exchange-rates' : '/administration/users';
   return [
     {
       label: parentLabel,

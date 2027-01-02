@@ -7,6 +7,7 @@ import { ConfirmDialog } from '@/src/components/blocks/dialogs';
 import { Card } from '@/src/components/blocks/Card';
 import { useToast } from '@/src/components/blocks/Toast';
 import { ListState } from '@/src/components/blocks/ListState';
+import { safeTrack, trackJobDone } from '@/src/lib/analytics';
 import { useAuth } from '@/src/auth/useAuth';
 import { useRevenueMutations } from '@/src/hooks/useRevenue';
 import { useInvoicesAwaitingViewer } from '@/src/hooks/useInvoicesAwaitingViewer';
@@ -74,6 +75,7 @@ export const SalesInvoiceApprovalSection: React.FC<{ selectedInvoiceId?: string;
     try {
       await submitInvoice.mutateAsync({ siId: target.id, intent: intents.intentFor(key) });
       intents.release(key);
+      if (target.pmo_native) safeTrack(() => trackJobDone('AR-2'));
       const nextTitle = onDecided?.();
       const name = target.customer_name ?? target.id;
       decided(t('financeCopy.invoiceApproved', 'Invoice approved'), nextTitle ? `${name}. ${t('approvalInbox:nextItem', 'Next: {{title}}', { title: nextTitle })}` : name);

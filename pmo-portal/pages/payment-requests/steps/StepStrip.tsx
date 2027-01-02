@@ -42,7 +42,7 @@ export const StepStrip: React.FC<StepStripProps> = ({ detail, short = false }) =
       if (state === 'waiting') {
         if (detail.bill_push?.state === 'not_created') return { ...base, detail: t('strip.notCreated', 'Invoice not created in the ERP') };
         if (detail.bill_push?.state === 'amount_differs') return { ...base, detail: t('strip.amountDiffers', 'The amount in the ERP differs') };
-        if (request.bill_state === 'to_push') return { ...base, detail: t('strip.waitsForErp', 'Waiting for the invoice from the ERP') };
+        if (request.bill_state === 'to_push') return { ...base, detail: t('strip.waitsForErp', 'Waiting for the invoice to be created in the ERP') };
         return { ...base, detail: t('strip.waitsForFinance', 'Waiting for Finance since {{date}}', { date: formatDay(approvedAt(detail) ?? request.updated_at) }) };
       }
       if (short && state === 'upcoming' && request.wanted_payment_date) return { ...base, detail: t('strip.wanted', 'Wanted by {{date}}', { date: formatDay(request.wanted_payment_date) }) };

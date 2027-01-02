@@ -66,3 +66,28 @@ describe('the cost list opened on one machine', () => {
     expect(screen.getByTestId('cost-line-u1')).toBeInTheDocument();
   });
 });
+
+describe('a claim that adds nothing because its purchase counts', () => {
+  const claims = (ids: string[], totals: unknown[] = [], moneyByRecord = {}) => {
+    const lines = ids.map((recordId) => ({ source: 'expense_claim', recordId, reference: `EC-${recordId}`, occurredOn: '2026-12-01', quantity: null, quantityUnit: null }));
+    return { source: 'expense_claim', totals, restricted: false, moneyByRecord, lines, disciplines: [{ disciplineId: 'none', totals, lines }] } as never;
+  };
+  const renderClaims = (group: never, reasons: Record<string, string>) => render(
+    <MemoryRouter><CostSection links={{}} labels={{}} groups={[group]} reasons={reasons} disciplines={[]} isPending={false} isError={false} onRetry={vi.fn()} moneyPending={false} /></MemoryRouter>,
+  );
+  it('says "Counted with its purchase" on the record, not "Amount unavailable"', () => {
+    renderClaims(claims(['a']), { 'expense_claim:a': 'counted-with-purchase' });
+    expect(screen.getByTestId('cost-line-a').closest('tr')).toHaveTextContent('Counted with its purchase');
+    expect(screen.queryByText('Amount unavailable')).toBeNull();
+  });
+  it('a claim of which a part counts shows its amount and no reason', () => {
+    const money = { amount: 50, currency: 'USD' };
+    renderClaims(claims(['a', 'b'], [money], { b: money }), { 'expense_claim:a': 'counted-with-purchase', 'expense_claim:b': 'counted' });
+    expect(screen.getByTestId('cost-line-b').closest('tr')).not.toHaveTextContent('Counted with its purchase');
+    expect(screen.getByTestId('cost-line-b').closest('tr')).toHaveTextContent('50');
+  });
+  it('a claim whose amount is not readable beside it keeps "Amount unavailable"', () => {
+    renderClaims(claims(['a', 'b']), { 'expense_claim:a': 'counted-with-purchase' });
+    expect(screen.getByText('Amount unavailable')).toBeInTheDocument();
+  });
+});

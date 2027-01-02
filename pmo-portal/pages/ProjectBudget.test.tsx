@@ -128,7 +128,10 @@ vi.mock('@/src/hooks/useBudget', () => ({
     saveDistribution: { mutateAsync: mockSaveBudgetDistribution, isPending: false },
   }),
 }));
-vi.mock('@/src/hooks/useOrgCurrency', () => ({ useOrgCurrency: () => 'USD' }));
+vi.mock('@/src/hooks/useOrgCurrency', () => ({
+  useOrgCurrency: () => 'USD',
+  useOrgCurrencyState: () => ({ currency: 'USD', isResolved: true, isError: false }),
+}));
 vi.mock('@/src/hooks/useProcurements', () => ({ useProjectProcurements: () => procurementsState }));
 vi.mock('@/src/hooks/useProjectPosition', () => ({ useBudgetPosition: () => positionState }));
 vi.mock('@/src/hooks/useProfileNames', () => ({ useProfileNames: (enabled = true) => { userReadGate.enabled = enabled; return { data: [], isPending: false }; } }));

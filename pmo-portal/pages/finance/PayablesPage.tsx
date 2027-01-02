@@ -11,6 +11,7 @@ import { Button } from '@/src/components/blocks/ActionButton';
 import { NextStepButton } from '@/src/components/blocks/ActionButton/NextStepButton';
 import { SelectionActionBar } from '@/src/components/blocks/SelectionActionBar';
 import { StatusPill } from '@/src/components/blocks/StatusPill';
+import { StatusBadge } from '@/src/components/blocks/StatusBadge';
 import { ListState } from '@/src/components/blocks/ListState';
 import { AgeingStrip } from '@/src/components/finance/AgeingStrip';
 import { FinanceAccessDenied } from '@/src/components/finance/FinanceAccessDenied';
@@ -197,12 +198,11 @@ const PayablesPage: React.FC = () => {
       maxSize: 172,
       cell: (row) => {
         const status = statusOf(row);
-        const variant = status === 'held' ? 'lost' : status === 'scheduled' ? 'warn' : 'neutral';
         // The hold answers for the whole purchase: with more bills, the ones that agree with the order wait as well.
         const live = (row.procurement.procurement_invoices ?? []).filter(isLiveBill).length;
         const bill = holds.data?.get(row.procurement.id);
-        const notes = [bill && listWord(live > 1 ? 'payables.held' : 'payables.heldOnly', { bill }), estimatedIds.has(row.procurement.id) && listWord('estimated')].filter(Boolean);
-        return <><StatusPill variant={variant}>{billStatusWord(t, status)}</StatusPill><FastTrackLabel procurementId={row.procurement.id} />{notes.map((note) => <span key={String(note)} className="block whitespace-normal text-control text-muted-foreground">{note}</span>)}</>;
+        const notes = [bill && listWord(live > 1 ? 'payables.held' : 'payables.heldOnly', { bill }), !bill && requestsOn && live > 1 && listWord('bills', { count: live }), estimatedIds.has(row.procurement.id) && listWord('estimated')].filter(Boolean);
+        return <>{status === 'held' ? <StatusBadge tone="warning">{billStatusWord(t, status)}</StatusBadge> : <StatusPill variant={status === 'scheduled' ? 'warn' : 'neutral'}>{billStatusWord(t, status)}</StatusPill>}<FastTrackLabel procurementId={row.procurement.id} />{notes.map((note) => <span key={String(note)} className="block whitespace-normal text-control text-muted-foreground">{note}</span>)}</>;
       },
       exportValue: (row) => billStatusWord(t, statusOf(row)),
     },
@@ -238,7 +238,7 @@ const PayablesPage: React.FC = () => {
       key: 'next-step', header: t('financeHub:hub.fix.payables.nextStep', 'Next step'), kind: 'text', size: 142, minSize: 142, maxSize: 142,
       cell: (row) => <NextStepButton tone={statusOf(row) === 'scheduled' ? 'accent' : 'warning'} aria-label={t('financeHub:hub.fix.payables.reviewSupplier', 'Review: {{supplier}}', { supplier: row.procurement.vendor?.name ?? row.procurement.title })} onClick={(event) => { event.stopPropagation(); navigate(`/procurement/${row.procurement.id}`, { state: { recordContext: { origin: 'finance-payables' } } }); }}>{t('financeHub:hub.fix.payables.review', 'Review')}</NextStepButton>,
     },
-  ], [ageError, agePending, channelNames.data, channelsOn, lateRows, projectManagers, t, listWord, estimatedIds, holds.data, statusOf, navigate]);
+  ], [ageError, agePending, channelNames.data, channelsOn, lateRows, projectManagers, t, listWord, estimatedIds, requestsOn, holds.data, statusOf, navigate]);
 
   const columnVisibility = useColumnVisibility('finance-payables', columns);
   const [sort, setSort] = useState<SortState | undefined>(undefined);

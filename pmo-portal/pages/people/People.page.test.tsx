@@ -22,6 +22,8 @@ const h = vi.hoisted(() => ({
   profiles: [] as Array<{ id: string; full_name: string; email: string; status: string }>,
   state: 'ok' as 'ok' | 'pending' | 'error',
   listProps: [] as CapturedListProps[],
+  descriptor: null as { fields: Array<{ key: string }>; serverRows?: unknown } | null,
+  leftOut: undefined as { listed: boolean; count: number } | undefined, leftOutRead: null as boolean | null,
 }));
 
 type CapturedListProps = import('@/src/components/templates/ListPage').ListPageProps;
@@ -40,6 +42,7 @@ vi.mock('@/src/auth/impersonation', () => ({ useEffectiveRole: () => ({ realRole
 vi.mock('@/src/auth/useAuth', () => ({ useAuth: () => ({ currentUser: { id: 'me', org_id: 'org-1' } }) }));
 vi.mock('@/src/auth/usePermission', () => ({ usePermission: () => h.may, useBuiltInRoleKey: () => h.builtInRole, CanWrite: ({ children }: { children: React.ReactNode }) => <>{children}</> }));
 vi.mock('@/src/hooks/usePeople', () => ({
+  usePeopleLeftOut: (_today: string, enabled: boolean) => { h.leftOutRead = enabled; return { data: enabled ? h.leftOut : undefined }; },
   usePeople: (status: string = 'active') => ({
     data: h.state === 'ok' ? h.rows.filter((r) => status === 'all' || (status === 'former') === Boolean((r as { archived_at: unknown }).archived_at)) : undefined,
     isPending: h.state === 'pending', isError: h.state === 'error', refetch: vi.fn(),
@@ -52,7 +55,7 @@ vi.mock('@/src/hooks/useOrgProfilesLoader', () => {
 });
 vi.mock('@/pages/admin/PersonDocumentImport', () => ({ PersonDocumentImport: () => null }));
 vi.mock('@/pages/admin/MarkLeftDialog', () => ({ MarkLeftDialog: () => null }));
-vi.mock('@/src/components/import', () => ({ ImportButton: () => null }));
+vi.mock('@/src/components/import', () => ({ ImportButton: (p: { descriptor: typeof h.descriptor }) => { h.descriptor = p.descriptor; return null; } }));
 
 import PeoplePage from '@/pages/people/People';
 import { ALL_ITEMS } from '@/src/components/shell/Rail';
@@ -72,6 +75,8 @@ beforeEach(() => {
   h.profiles = [];
   h.state = 'ok';
   h.listProps = [];
+  h.leftOut = undefined;
+  h.may = () => true;
 });
 
 describe('JOB-HR-PEOPLE: the HR officer opens HR › People', () => {
@@ -166,5 +171,39 @@ describe('#3546 list counts wait for the people answer', () => {
   it('reports the loaded total once the read succeeds', () => {
     renderPage();
     expect(lastListProps()).toMatchObject({ count: 1, showing: { shown: 1, total: 1 }, searchConfig: { resultCount: 1 } });
+  });
+});
+
+describe('the count of people no daily cost counts', () => {
+  it('names the count and links to the list', () => {
+    h.leftOut = { listed: true, count: 1234 };
+    renderPage();
+    const line = screen.getByTestId('people-left-out');
+    expect(line).toHaveTextContent('1,234 people not counted in daily profit this month');
+    expect(within(line).getByRole('link', { name: 'Show list' })).toHaveAttribute('href', '/daily-profit?panel=leftOut');
+  });
+  it.each([['nobody is left out', { listed: true, count: 0 }], ['the reader may not open the list', { listed: false, count: 3 }]])('says nothing when %s', (_when, leftOut) => {
+    h.leftOut = leftOut;
+    renderPage();
+    expect(screen.queryByTestId('people-left-out')).toBeNull();
+  });
+  it('is not read for a role that cannot open the list', () => {
+    h.may = (action, entity) => !(entity === 'person' && action === 'archive') && entity !== 'labourCost';
+    renderPage();
+    expect(h.leftOutRead).toBe(false);
+  });
+});
+
+describe('the home project columns of the import', () => {
+  it.each([
+    ['a member of the people team', true, () => { h.may = (action, entity) => entity === 'person'; }],
+    ['Finance, who may save labour cost', true, () => { h.role = 'Finance'; h.may = (action, entity) => (entity === 'person' ? action !== 'archive' : entity === 'labourCost'); }],
+    ['a Project Manager', false, () => { h.may = (action, entity) => entity === 'person' && action !== 'archive'; }],
+  ])('%s: offered is %s', (_who, offered, set) => {
+    set();
+    renderPage();
+    render(<>{h.listProps.at(-1)!.exportImport!.content}</>);
+    expect(h.descriptor?.fields.some((f) => f.key === 'homeProject')).toBe(offered);
+    expect(Boolean(h.descriptor?.serverRows)).toBe(offered);
   });
 });

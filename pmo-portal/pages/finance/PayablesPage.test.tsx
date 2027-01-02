@@ -754,6 +754,14 @@ describe('#3232 payables bill status — column and filter', () => {
     expect(screen.getByRole('row', { name: /Bumi Rental/ })).toHaveTextContent('INV-7 is on hold. The other bills of this purchase are blocked');
   });
 
+  it('counts the bills of a purchase that has more than one', () => {
+    const bill = { invoice_date: '2026-06-10', amount: 2_000_000, erp_outstanding_amount: null, status: null };
+    const base = payablesFixture();
+    renderPage('Finance', { ...base, payables: [...rowWith(base, 'p-two', 'Bumi Rental', [bill, bill]).payables, ...rowWith(base, 'p-one', 'Sinar Supplier', [bill]).payables] });
+    expect(screen.getByRole('row', { name: /Bumi Rental/ })).toHaveTextContent('2 bills');
+    expect(screen.getByRole('row', { name: /Sinar Supplier/ })).not.toHaveTextContent('1 bill');
+  });
+
   it('marks the amount of a fast track purchase as an estimate until its tax is confirmed', () => {
     state.fastTrack = [{ procurement_id: 'p-fast', tax_confirmed: false }, { procurement_id: 'p-done', tax_confirmed: true }];
     const base = payablesFixture();

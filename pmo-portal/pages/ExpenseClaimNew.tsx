@@ -41,7 +41,7 @@ import { AttributionRefusedError, NO_ATTRIBUTION, workOrderCostRepository, type 
 import { ExpenseFloatCombobox } from './expenses/ExpenseFloatField';
 import { useExpenseFloatSearch } from './expenses/useExpenseFloatSearch';
 import { expenseTypeLabel } from './expenses/expenseLabels';
-import { PostingReadinessNote } from './expenses/ExpenseClaimFormModal';
+import { ExpensePurchaseField, PostingReadinessNote } from './expenses/ExpenseClaimFormModal';
 import { useOwnAdvanceOptions } from './expenses/useOwnAdvanceOptions';
 import { AdvanceSearchPicker } from './expenses/ExpenseClaimFormWithChoices';
 import { AdvanceLoadNotice } from './expenses/AdvanceLoadNotice';
@@ -49,9 +49,12 @@ import { ProjectSearchField } from '@/src/components/projects/ProjectSearchField
 import { BudgetCategoryHelp } from './procurement/BudgetCategoryHelp';
 import { DateField } from '@/src/components/blocks/fields';
 
-type DraftLine = { date: string; type: string; description: string; amount: string };
+/** The chosen purchase keeps its project, so a later change of the claim's project shows the line that no longer fits. */
+type LinePurchaseChoice = { id: string; label: string; projectId: string };
+type DraftLine = { date: string; type: string; description: string; amount: string; purchase?: LinePurchaseChoice | null };
 const blankLine = (): DraftLine => ({ date: '', type: '', description: '', amount: '' });
-const lineStarted = (line: DraftLine) => Boolean(line.date || line.type || line.description || line.amount);
+const lineStarted = (line: DraftLine) => Boolean(line.date || line.type || line.description || line.amount || line.purchase);
+const isPurchaseChoice = (p: LinePurchaseChoice | null | undefined) => p == null || [p.id, p.label, p.projectId].every((v) => typeof v === 'string');
 /** The ids of the last save, reused only while the claim still reads the same: a retry after a lost answer is the same claim. */
 interface SaveAttempt { claimId: string; lineId: string | null; content: string }
 /** What the device keeps of an unsaved claim (#3570). The receipt file is not part of it. */
@@ -62,7 +65,7 @@ interface ClaimDraft {
 const isClaimDraft = (d: unknown): d is ClaimDraft => {
   const x = d as Partial<ClaimDraft> | null;
   return !!x && [x.title, x.projectId, x.category, x.purpose, x.advanceId, x.floatId].every((v) => typeof v === 'string') && !!x.attribution
-    && Array.isArray(x.lines) && x.lines.every((l) => !!l && [l.date, l.type, l.description, l.amount].every((v) => typeof v === 'string'));
+    && Array.isArray(x.lines) && x.lines.every((l) => !!l && [l.date, l.type, l.description, l.amount].every((v) => typeof v === 'string') && isPurchaseChoice(l.purchase));
 };
 // Date · type · description · amount · remove: one small grid inside the 880px form.
 const LINE_GRID = 'grid grid-cols-[9rem_11.5rem_minmax(0,1fr)_8.5rem_2.75rem] gap-x-2';
@@ -111,7 +114,7 @@ const ExpenseClaimNew: React.FC = () => {
   const [error, setError] = useState<string | null>(null);
   const [submitted, setSubmitted] = useState(false);
   const [blockedLeave, setBlockedLeave] = useState<(() => void) | null>(null);
-  const dirty = Boolean(attribution.workOrderId || attribution.disciplineId || title || advanceId || floatId || projectId || category || purpose || receipt || lines.some((line) => line.date || line.type || line.description || line.amount));
+  const dirty = Boolean(attribution.workOrderId || attribution.disciplineId || title || advanceId || floatId || projectId || category || purpose || receipt || lines.some(lineStarted));
   // An unsaved claim survives an interruption (#3570).
   const [attempt, setAttempt] = useState<SaveAttempt | null>(null);
   const applyDraft = (d: ClaimDraft | null) => {
@@ -140,9 +143,11 @@ const ExpenseClaimNew: React.FC = () => {
     return newestByProject;
   }, [ownRecords?.rows, currentUserId]);
   const categories = [{ value: '', label: t('expenses.form.category.none', 'No category') }, ...Constants.public.Enums.budget_category.map((value) => ({ value, label: budgetCategoryLabel(value, t) }))];
-  const lineInputs: ExpenseLineInput[] = lines.filter((line) => line.date || line.type || line.description || line.amount).map((line) => ({
+  const lineInputs: ExpenseLineInput[] = lines.filter(lineStarted).map((line) => ({
     expenseDate: line.date, expenseType: line.type as ExpenseType, description: line.description.trim(), amount: parseMoneyInputAtScale(line.amount, 2) ?? 0,
+    ...(line.purchase ? { procurementId: line.purchase.id } : {}),
   }));
+  const purchaseElsewhere = (line: DraftLine) => Boolean(line.purchase && line.purchase.projectId !== projectId);
   const chosenFloat = floatSearch.selectedFloat;
   const chargedFloatId = floatSearch.eligibleFloatId;
   const unknownCurrency = t('imprest:form.unknownCurrency', 'Unknown');
@@ -164,7 +169,7 @@ const ExpenseClaimNew: React.FC = () => {
     exception: Boolean(category) && isPlanException(totalCents / 100, chosenFloat.remaining),
     overLimit: procurementLimit !== null && totalCents > toCents(procurementLimit),
   } : null;
-  const invalidLine = lineInputs.some((line) => !line.expenseDate || !line.expenseType || !line.description || !(line.amount > 0));
+  const invalidLine = lineInputs.some((line) => !line.expenseDate || !line.expenseType || !line.description || !(line.amount > 0)) || lines.some(purchaseElsewhere);
   const startedLines = lines.filter(lineStarted);
   const lineMissingReason = startedLines.map((line) => !line.date ? t('expenseClaims:new.bar.date', 'Choose a date on every line.')
     : !line.type ? t('expenseClaims:new.bar.type', 'Choose a type on every line.')
@@ -355,18 +360,22 @@ const ExpenseClaimNew: React.FC = () => {
           const amountField = isDesktop
             ? <div className="relative [&_[id$='-err']]:absolute [&_[id$='-err']]:end-0 [&_[id$='-err']]:top-full [&_[id$='-err']]:mt-1 [&_[id$='-err']]:w-max [&_[id$='-err']]:max-w-[26rem] [&_[id$='-err']]:whitespace-nowrap">{amountNode}</div>
             : amountNode;
+          const purchaseField = (projectId || line.purchase) && <ExpensePurchaseField key="purchase" projectId={projectId} value={line.purchase?.id ?? ''} selectedLabel={line.purchase?.label}
+            onChange={(id, label) => setLine({ purchase: id ? { id, label, projectId } : null })}
+            error={purchaseElsewhere(line) ? t('expenseClaims:purchase.otherProject', 'This purchase belongs to another project. Choose a purchase of this project, or remove it.') : undefined}
+            className={isDesktop ? `col-start-2 col-span-3 ${amountFault ? 'mt-8' : 'mt-2'}` : 'col-span-2'} />;
           const removeButton = lines.length > 1
             ? <Button type="button" variant="ghost" size="icon" className="touch-target shrink-0" aria-label={removeLabel} title={removeLabel} onClick={() => setLines((rows) => rows.filter((_, i) => i !== index))}><Icon name="x" aria-hidden /></Button>
             : null;
           return (
             <div key={index} role="group" aria-label={t('expenseClaims:new.lineGroup', 'Expense line {{number}}', { number: index + 1 })}
-              className={isDesktop ? `${LINE_GRID} items-start py-1.5${amountFault ? ' pb-8' : ''}` : 'grid grid-cols-2 gap-x-3 gap-y-3 border-b border-border py-3'}>
+              className={isDesktop ? `${LINE_GRID} items-start py-1.5${amountFault && !purchaseField ? ' pb-8' : ''}` : 'grid grid-cols-2 gap-x-3 gap-y-3 border-b border-border py-3'}>
               {isDesktop
-                ? <>{dateField}{typeField}{descriptionField}{amountField}{removeButton ?? <span />}</>
+                ? <>{dateField}{typeField}{descriptionField}{amountField}{removeButton ?? <span />}{purchaseField}</>
                 // Phone: Date and Amount share a row; Type gets the full width so a long Bahasa type is never cut.
                 : <>{dateField}{amountField}
                   <div className="col-span-2 flex items-end gap-2"><div className="min-w-0 flex-1">{typeField}</div>{removeButton}</div>
-                  {descriptionField}</>}
+                  {descriptionField}{purchaseField}</>}
             </div>
           );
         })}

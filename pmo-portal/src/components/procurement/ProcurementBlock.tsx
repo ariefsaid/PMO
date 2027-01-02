@@ -27,7 +27,7 @@ import { ExportButton, useExport } from '@/src/components/export';
 import { useBuiltInRoleKey, usePermission } from '@/src/auth/usePermission';
 import { can, isDeliveryRole, listsOwnProjectsOnly } from '@/src/auth/policy';
 import { useEffectiveRole } from '@/src/auth/impersonation';
-import { safeTrack, trackJobDone, trackJobStarted, trackPurchaseApproved } from '@/src/lib/analytics';
+import { safeTrack, trackJobDone, trackPurchaseApproved } from '@/src/lib/analytics';
 import { useAuth } from '@/src/auth/useAuth';
 import { useProject } from '@/src/hooks/useProjects';
 import { useProcurements, useProjectProcurements } from '@/src/hooks/useProcurements';
@@ -104,8 +104,6 @@ export interface ProcurementBlockProps {
   groupBy?: (row: ProcurementWithRefs) => string;
   groupOrder?: readonly string[];
   groupLabel?: (key: string) => React.ReactNode;
-  /** False when the host page already shows "New procurement" as its primary action. */
-  showCreate?: boolean;
   /** The host page renders the search and filters itself (one filter bar above all its views). */
   filtersOutside?: boolean;
   /** Column keys the person has hidden with the list page's column menu. */
@@ -348,7 +346,7 @@ const DrawerHistoryLink: React.FC<{ procurementId: string; hideAmounts: boolean 
   );
 };
 
-export const ProcurementBlock: React.FC<ProcurementBlockProps> = React.memo(function ProcurementBlock({ projectId, providedRows: hostRows, providedMayOrder, partialTotal, rowFilter, rowOrder, groupBy, groupOrder, groupLabel, showCreate = true, filtersOutside = false, hiddenColumns, groupHeader, onClearFilters, onCountChange, summaryExtra, showStageBand = true, waitingReasons, drawerOnly = false, quickViewAction }) {
+export const ProcurementBlock: React.FC<ProcurementBlockProps> = React.memo(function ProcurementBlock({ projectId, providedRows: hostRows, providedMayOrder, partialTotal, rowFilter, rowOrder, groupBy, groupOrder, groupLabel, filtersOutside = false, hiddenColumns, groupHeader, onClearFilters, onCountChange, summaryExtra, showStageBand = true, waitingReasons, drawerOnly = false, quickViewAction }) {
   const summaryTarget = React.useContext(ListSummaryTargetContext);
   const { t } = useTranslation('procurement');
   // The state main action reuses the record page's labels, which live in the common catalogue.
@@ -390,7 +388,6 @@ export const ProcurementBlock: React.FC<ProcurementBlockProps> = React.memo(func
   const maySeePrices = useMaySeePrices(); // #2699: false only when the server says this person may not see amounts
   const canSeeMoney = may('view', 'procurement') && maySeePrices;
   const canApprove = may('transition', 'procurement');
-  const canCreate = may('create', 'procurement');
   const canAttachDocument = may('create', 'procDoc');
   const canDecideRow = useCallback((row: ProcurementWithRefs) => canApprove &&
     pendingProcurementApprovals([row], currentUser?.id, can('decide', 'procurement', { realRole: role })).length > 0,
@@ -1156,11 +1153,6 @@ export const ProcurementBlock: React.FC<ProcurementBlockProps> = React.memo(func
                 shown={filteredRows.length}
                 total={paged ? undefined : rows.length}
               />
-              {canCreate && showCreate && (
-                <Button size="sm" onClick={() => { if (projectId) safeTrack(() => trackJobStarted('ENG-3', 'ENG-4')); navigate(projectId ? `/procurement/new?project=${encodeURIComponent(projectId)}` : '/procurement/new'); }}>
-                  <Icon name="plus" />{t('projectDetail.procurement.newRequest', 'New procurement')}
-                </Button>
-              )}
             </>
           )}
         </div>}

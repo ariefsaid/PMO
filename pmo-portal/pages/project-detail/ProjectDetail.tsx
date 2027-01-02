@@ -374,6 +374,7 @@ const ProjectDetailBody: React.FC = () => {
   const brief = phone && !showsOverview;
   const managerNamed = Boolean(holderName);
   const mayEditValue = !isPipelineRecord && moneyInScope && hasFinanceView(realRole) && may('editContractValue', 'project', { record: { status: project.status } });
+  const readsDailyProfit = !isPipelineRecord && moneyInScope && may('view', 'dailyProfit');
   const updatePhases = isPipelineRecord || brief ? undefined : () => { if (!showsOverview) setArea('overview'); setPlannerRequested(true); };
   const openHistory = () => { setHistoryAsked(true); setActivityOpen(true); };
   const header = (
@@ -387,7 +388,7 @@ const ProjectDetailBody: React.FC = () => {
         facts={brief ? undefined : awaiting ? <AwaitingFacts project={project} /> : (showsOverview && overview.isPending) || contractBatchPending ? <ProjectHeaderFactsPending managerNamed={managerNamed} /> : <ProjectHeaderFacts project={project} showContract managerNamed={managerNamed} onEditValue={mayEditValue ? () => setEditValueRequest((n) => n + 1) : undefined} />}
         // Phone: the header is short, so Project details holds the last update, and the facts on every tab but Overview.
         detailsFacts={isPipelineRecord || !(phone || awaiting) ? undefined : <div className="space-y-3">{(brief || awaiting) && <ProjectHeaderFacts project={project} showContract={brief} managerNamed={managerNamed && !awaiting} />}<ProjectUpdated project={project} /></div>}
-        extraMenuItems={dealMenuItems}
+        extraMenuItems={readsDailyProfit ? [...dealMenuItems, { key: 'daily-profit', label: t('shell.nav.dailyProfit', 'Daily profit'), onSelect: () => navigate(`/daily-profit?project=${encodeURIComponent(project.id)}`) }] : dealMenuItems}
         menuContent={(
           <>
             <React.Suspense fallback={<ListState variant="loading" rows={2} />}><ProjectDetailRail project={project} detailsOnly /></React.Suspense>

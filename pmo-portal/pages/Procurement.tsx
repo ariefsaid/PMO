@@ -40,7 +40,7 @@ import { canShowProcurementHeadline, orphanTabRoles, procurementHeadlineKey } fr
 import { useErpOrphans, useErpPurchases } from '@/src/hooks/useErpPurchases';
 import { withLinkedDocuments } from '@/src/lib/procurement/procurementMoney';
 import { useProjects } from '@/src/hooks/useProjects';
-import { trackProcurementDetailOpened, trackFilterApplied, trackEmptyStateSeen } from '@/src/lib/analytics';
+import { safeTrack, trackJobStarted, trackProcurementDetailOpened, trackFilterApplied, trackEmptyStateSeen } from '@/src/lib/analytics';
 import { useProcurementListScope } from '@/src/hooks/useProcurementListScope';
 import { ProcurementBlock } from '@/src/components/procurement';
 import { ProcurementKpiRow, type ProcurementTab } from './procurement/list/ProcurementKpiRow';
@@ -608,8 +608,12 @@ export const ProcurementPage: React.FC<ProcurementPageProps> = ({ projectId: fix
     { value: 'board', label: t('view.board', 'Board'), icon: 'cols' },
   ], [t]);
   const newProcurementPath = fixedProjectId ? `/procurement/new?project=${encodeURIComponent(fixedProjectId)}` : '/procurement/new';
+  const startProcurement = () => {
+    if (fixedProjectId) safeTrack(() => trackJobStarted('ENG-3', 'ENG-4'));
+    navigate(newProcurementPath);
+  };
   const primaryAction = canCreate ? (
-    <Button variant="primary" onClick={() => navigate(newProcurementPath)}><Icon name="plus" />{t('newProcurement', 'New procurement')}</Button>
+    <Button variant="primary" onClick={startProcurement}><Icon name="plus" />{t('newProcurement', 'New procurement')}</Button>
   ) : undefined;
 
   useEffect(() => {
@@ -812,7 +816,7 @@ export const ProcurementPage: React.FC<ProcurementPageProps> = ({ projectId: fix
               icon="cart"
               title={ownRequestsOnly ? t('empty.engineer.title', "You haven't raised any procurements yet") : copy.empty(tProcurement('recordPlural', 'procurements'))}
               sub={t('procurement:procurement.empty.scopeNote', 'Purchases recorded only in the accounting system are not listed here.')}
-              action={canCreate ? { label: t('newProcurement', 'New procurement'), onClick: () => navigate(newProcurementPath), create: true } : undefined}
+              action={canCreate ? { label: t('newProcurement', 'New procurement'), onClick: startProcurement, create: true } : undefined}
             />
           )}
 
@@ -854,7 +858,6 @@ export const ProcurementPage: React.FC<ProcurementPageProps> = ({ projectId: fix
               groupOrder={ready && groupByValue !== 'none' ? procurementGroupOrder : undefined}
               groupLabel={ready && groupByValue !== 'none' ? groupHeading : undefined}
               groupHeader={ready && groupByValue !== 'none' && maySeePrices ? groupTotal : undefined}
-              showCreate={false}
               hiddenColumns={fixedProjectId ? undefined : columnVisibility.hiddenColumns}
               summaryExtra={queueTable ? undefined : <>{extraCards}{positionFigures}</>}
               showStageBand={!queueTable}

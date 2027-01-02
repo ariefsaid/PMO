@@ -14,6 +14,7 @@ vi.mock('@/src/auth/useAuth', () => ({ useAuth: () => ({ currentUser: { id: 'me'
 vi.mock('@/src/auth/usePermission', () => ({ usePermission: () => (action: string) => session.may.has(action) }));
 vi.mock('@/src/hooks/useFkOptions', () => ({ useProjectOptions: () => ({ data: [], isPending: false }), useVendorOptions: () => ({ data: [], isPending: false }) }));
 vi.mock('@/src/hooks/useIsDesktop', () => ({ useIsDesktop: () => !session.phone }));
+vi.mock('@/src/hooks/useIsNarrow', () => ({ useIsNarrow: () => session.phone }));
 
 import { PaymentRequestForm } from './PaymentRequestForm';
 import { PaymentRequestList } from './PaymentRequestList';
@@ -43,7 +44,7 @@ const context = (over: Partial<PaymentRequestContext> = {}): PaymentRequestConte
   purchase, channels: null, fast_track_enabled: false, subcontract_capture_required: false, default_currency: 'USD', paused: false,
   required_documents: [{ id: 'd1', kind: 'rental', name: 'Supplier invoice', min_amount: null, note: '', tax_document: false, sort: 1 }, { id: 'd2', kind: 'rental', name: 'Tax invoice', min_amount: 3000, note: '', tax_document: true, sort: 2 }], ...over,
 });
-const may: PaymentRequestDetail['may'] = { edit: false, send: false, cancel: false, decide_step_id: null, record_match_lines: false, take_over: false, link_order: false, move_route: false, set_first_payment_tax: false, set_reference: false };
+const may: PaymentRequestDetail['may'] = { edit: false, send: false, cancel: false, decide_step_id: null, record_match_lines: false, take_over: false, link_order: false, move_route: false, set_first_payment_tax: false, set_reference: false, fast_track_blocked: null };
 const detail = (request: Partial<PaymentRequestDetail['request']>, over: Partial<PaymentRequestDetail> = {}) => ({
   request: {
     id: 'r1', number: 'PR-0001', status: 'waiting', handling: 'normal', description: 'Crane rental', round: 1, requester_id: 'me', requester_name: 'Me', project_id: 'p', project_name: 'North', supplier_id: 's', supplier_name: 'Lift Co',
@@ -290,6 +291,10 @@ describe('the head of the request list', () => {
 });
 
 describe('the request page', () => {
+  it('a request that needs no document says so, without an empty card', async () => {
+    open('/payment-requests/r1');
+    expect(await screen.findByText('No document is required for this request.')).toBeInTheDocument();
+  });
   it('REQ-21 names the holder, and hides the cancel that the read does not allow', async () => {
     open('/payment-requests/r1');
     expect(await screen.findByTestId('request-holder')).toHaveTextContent('Budi');
@@ -384,7 +389,7 @@ describe('the request page', () => {
     open('/payment-requests/r1');
     expect(await screen.findAllByText('handover.pdf')).toHaveLength(1);
     const files = screen.getByRole('heading', { name: 'Required documents' });
-    expect(files.compareDocumentPosition(screen.getByRole('heading', { name: 'Invoice' })) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(files.compareDocumentPosition(screen.getByRole('heading', { name: 'Filled in by the requester' })) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 
   it('REQ-11 the project approver sees the amounts beside the order', async () => {

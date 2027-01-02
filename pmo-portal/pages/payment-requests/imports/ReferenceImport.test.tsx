@@ -37,7 +37,7 @@ it.each([['Finance', true, true], ['Admin', true, true], ['Executive', true, fal
 it('checks the rows without a save, then saves only the good row', async () => {
   const user = setup();
   await user.click(screen.getByRole('button', { name: 'Import references' }));
-  const dialog = screen.getByRole('dialog', { name: 'Import accounting references' });
+  const dialog = await screen.findByRole('dialog', { name: 'Import accounting references' });
   await user.click(within(dialog).getByLabelText(/paste rows/i));
   await user.paste('Request number\tAccounting reference\nPP-1\tACC-1\nPP-9\tACC-2');
   await user.click(within(dialog).getByRole('button', { name: 'Use pasted rows' }));

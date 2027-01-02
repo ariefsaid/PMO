@@ -49,7 +49,10 @@ vi.mock('@/src/hooks/useBudget', () => ({
     saveDistribution: { mutateAsync: vi.fn(), isPending: false },
   }),
 }));
-vi.mock('@/src/hooks/useOrgCurrency', () => ({ useOrgCurrency: () => 'USD' }));
+vi.mock('@/src/hooks/useOrgCurrency', () => ({
+  useOrgCurrency: () => 'USD',
+  useOrgCurrencyState: () => ({ currency: 'USD', isResolved: true, isError: false }),
+}));
 vi.mock('@/src/hooks/useProcurements', () => ({ useProjectProcurements: () => ({ data: [], isPending: false, isError: false }) }));
 vi.mock('@/src/hooks/useProjectPosition', () => ({ useBudgetPosition: () => ({ isPending: false, isError: false, refetch: vi.fn(), hasBudget: true, canSeeActual: true, rows: [], unknown: 0 }) }));
 vi.mock('../project-detail/budget/BudgetErpNotice', () => ({ default: () => null }));

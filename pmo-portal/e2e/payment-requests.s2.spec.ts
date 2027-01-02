@@ -205,7 +205,7 @@ test('an Executive approves a fast track request on a phone, and another Finance
     const budi = await as(browser, s.people.budi);
     await budi.goto('/finance/payables');
     await expect(budi.getByText('Fast track', { exact: true }).first()).toBeVisible({ timeout: 30_000 });
-    await expect(budi.getByText('Estimated', { exact: true }).first()).toBeVisible();
+    await expect(budi.getByText('Estimated, tax not confirmed', { exact: true }).first()).toBeVisible();
     await recordPayment(budi, s, async (form) => {
       await expect(form.getByTestId('payment-save-btn')).toBeDisabled();
       await expect(form.getByTestId('payment-save-btn')).toHaveAccessibleDescription('Choose the withheld tax');

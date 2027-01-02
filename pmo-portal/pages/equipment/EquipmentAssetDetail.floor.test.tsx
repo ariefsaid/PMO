@@ -43,6 +43,9 @@ vi.mock('@/src/hooks/useAccountCatalogue', () => ({ useAccountCatalogue: () => (
   ['Depreciation', false], ['Fuel hire', false], ['Fixed Assets', true],
 ].map(([account, isGroup]) => ({ account, accountName: account, accountNumber: null, parentAccount: null, rootType: 'Expense', isGroup, disabled: false })) } }) }));
 vi.mock('./EquipmentRentalTerms', () => ({ EquipmentRentalTerms: () => null }));
+// The home project and the monthly cost have their own tests.
+vi.mock('./HomeProjectSection', () => ({ HomeProjectSection: () => null }));
+vi.mock('./MonthlyCostSection', () => ({ MonthlyCostSection: () => null }));
 vi.mock('./ExpiryDocumentsCard', () => ({ ExpiryDocumentsCard: () => null }));
 
 import EquipmentAssetDetail from './EquipmentAssetDetail';

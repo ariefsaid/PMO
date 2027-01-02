@@ -112,6 +112,7 @@ import { PANEL_VISIBLE_STATUSES } from '@/src/lib/procurement/computeBudgetSigna
 import { ProcurementBudgetSignal, ProcurementMoneySummary, ProcurementTimeline, StageTrackerWithReceived } from './procurement/detail/ProcurementDetailPanels';
 import type { ErpPurchaseRow } from '@/src/lib/repositories/erpPurchases';
 import { selectedQuotation } from '../components/procurement';
+import { BillCoverSections } from './procurement/BillCoverSection';
 import { PaymentChannelSection } from './procurement/PaymentChannelSection';
 import { ProcurementStatusPill } from '@/src/components/procurement/ProcurementStatusPill';
 import { stageForStatus } from '@/src/lib/procurement/stage';
@@ -1207,6 +1208,8 @@ const ProcurementDetails: React.FC = () => {
               itemsNet={itemsNetTotal(p.items)}
               gates={gates}
             /> : null}
+            {/* Daily profit: the days that a rental or fuel bill covers. Read after the page has its content. */}
+            {afterFirstData && <BillCoverSections purchase={p} canWrite={canRecordVendorBill && !readOnlyDecision} />}
             {/* The library dialog, drawn in its place in the tab: the record behind it stays readable, so it is not modal. */}
             <div ref={setVendorDialogHost} className="empty:hidden" />
             <Dialog open={vendorPickerOpen && canSetVendor} onOpenChange={setVendorPickerOpen} modal={false} disablePointerDismissal>

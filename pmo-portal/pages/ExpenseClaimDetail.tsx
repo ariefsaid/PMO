@@ -241,7 +241,7 @@ const ExpenseClaimDetail: React.FC = () => {
       >
       <div role="tabpanel" id={tabPanelId('expense-claim', 'overview')} aria-labelledby={tabId('expense-claim', 'overview')}><RecordStack>
         {claim.kind === 'claim' && (
-          <ExpenseLinesCard claimId={claim.id} lines={linesQuery.data ?? []} isPending={linesQuery.isPending}
+          <ExpenseLinesCard claimId={claim.id} projectId={claim.project_id} lines={linesQuery.data ?? []} isPending={linesQuery.isPending}
             isError={linesQuery.isError} onRetry={() => void linesQuery.refetch()} currency={claim.currency} editable={canEdit} />
         )}
         <WhenNear><ExpenseAttributionCard claim={claim} canEdit={canAttributeExpenseClaim(realRole, userId, claim)} /></WhenNear>

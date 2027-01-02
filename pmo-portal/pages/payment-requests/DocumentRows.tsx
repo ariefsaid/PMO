@@ -35,10 +35,12 @@ export interface DocumentRowsProps {
   onRemove: (documentId: string, fileKey: string) => void;
   onRetry?: (fileKey: string) => void;
   onView: (fileKey: string) => void;
+  /** The file that the page shows beside the rows. */
+  openKey?: string;
 }
 
 /** One row for each required document: its name, the note of the Admin until a file is there, its files, and what the person can do with them. */
-export const DocumentRows: React.FC<DocumentRowsProps> = ({ rows, others = [], canEdit, busy = false, onAdd, onReplace, onUseFor, onRemove, onRetry, onView }) => {
+export const DocumentRows: React.FC<DocumentRowsProps> = ({ rows, others = [], canEdit, busy = false, onAdd, onReplace, onUseFor, onRemove, onRetry, onView, openKey }) => {
   const { t } = useTranslation('paymentRequests');
   const phone = !useIsDesktop(640);
   const pick = useRef<HTMLInputElement>(null);
@@ -76,11 +78,13 @@ export const DocumentRows: React.FC<DocumentRowsProps> = ({ rows, others = [], c
   const fileMenu = (documentId: string, file: DocumentRowFile, canRemove = true) => (
     <RecordMenu ariaLabel={t('documents.menuFor', 'Actions for {{file}}', { file: file.name })} items={menu(documentId, file, canRemove)} triggerClassName="shrink-0" />
   );
-  const viewLink = (file: DocumentRowFile) => (
-    <LinkButton type="button" variant="link" size="sm" className="ms-auto shrink-0 px-0 text-primary-text" aria-label={t('documents.viewFile', 'View {{file}}', { file: file.name })} onClick={() => onView(file.key)}>{t('documents.view', 'View')}</LinkButton>
+  const viewLink = (file: DocumentRowFile) => (file.key === openKey
+    ? <span className="ms-auto shrink-0 text-control text-muted-foreground">{t('documents.open', 'Open now')}</span>
+    : <LinkButton type="button" variant="link" size="sm" className="ms-auto shrink-0 px-0 text-primary-text" aria-label={t('documents.viewFile', 'View {{file}}', { file: file.name })} onClick={() => onView(file.key)}>{t('documents.view', 'View')}</LinkButton>
   );
+  const attachedMark = <span role="img" aria-label={t('documents.attached', 'Attached')} className="grid size-5 shrink-0 place-items-center rounded-full bg-success text-success-foreground"><CheckIcon aria-hidden className="size-3" strokeWidth={3} /></span>;
   const fileLine = (file: DocumentRowFile) => (
-    <span className="min-w-0 truncate">{file.detail ? `${file.name} · ${file.detail}` : file.name}{file.state === 'uploading' && <span role="status"> · {t('documents.uploading', 'Uploading')}</span>}</span>
+    <span className="min-w-0 [overflow-wrap:anywhere] sm:truncate">{file.detail ? `${file.name} · ${file.detail}` : file.name}{file.state === 'uploading' && <span role="status"> · {t('documents.uploading', 'Uploading')}</span>}</span>
   );
   const problemLine = (documentId: string) => problem?.documentId === documentId && <FieldError>{problem.text}</FieldError>;
   const failedText = (file: DocumentRowFile) => <div role="alert" className="break-words text-control text-destructive-text">{t('documents.uploadFailed', '{{file}} did not upload. The request is saved as a draft.', { file: file.name })}</div>;
@@ -97,12 +101,24 @@ export const DocumentRows: React.FC<DocumentRowsProps> = ({ rows, others = [], c
         {rows.map((row) => {
           const filled = row.files.length > 0;
           const first = row.files[0];
+          if (!canEdit && phone && first) {
+            return (
+              <li key={row.id} data-testid="request-document-row" className="px-[var(--space-content-inset)] py-1">
+                {row.files.map((file, at) => (
+                  <button key={file.key} type="button" disabled={!file.canView} aria-label={t('documents.viewFile', 'View {{file}}', { file: file.name })} onClick={() => onView(file.key)} className="flex min-h-11 w-full items-center gap-3 py-2 text-start">
+                    {at === 0 ? attachedMark : <span aria-hidden className="size-5 shrink-0" />}
+                    <span className="min-w-0 flex-1">{at === 0 && <span className="block text-sm font-medium text-foreground">{row.name}</span>}<span className="flex text-control text-muted-foreground">{fileLine(file)}</span></span>
+                    <Icon name="chev" aria-hidden className="size-4 shrink-0 text-muted-foreground" />
+                  </button>))}
+              </li>
+            );
+          }
           return (
-            <li key={row.id} data-testid="request-document-row" className="flex flex-col gap-2 px-[var(--space-content-inset)] py-3">
+            <li key={row.id} data-testid="request-document-row" className={cn('flex flex-col gap-2 px-[var(--space-content-inset)] py-3', first && first.key === openKey && 'bg-secondary')}>
               <div className="flex items-center gap-3">
                 {!canEdit ? <Icon name="file" aria-hidden className="size-4 shrink-0 text-muted-foreground" />
                   : first?.state === 'failed' ? failedMark
-                  : filled ? <span role="img" aria-label={t('documents.attached', 'Attached')} className="grid size-5 shrink-0 place-items-center rounded-full bg-success text-success-foreground"><CheckIcon aria-hidden className="size-3" strokeWidth={3} /></span>
+                  : filled ? attachedMark
                     : <span role="img" aria-label={t('documents.missing', 'Not attached')} className="size-5 shrink-0 rounded-full border-[1.5px] border-input" />}
                 <div className="min-w-0 flex-1">
                   <div className="text-sm font-medium text-foreground">{row.name}</div>

@@ -1,4 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { setHidePricesActive } from '@/src/lib/priceReadPath';
 
 /** AC-EXP-050 — the claims DAL builds only what the 0247 grants admit, and never a silently trimmed list. */
 const h = vi.hoisted(() => {
@@ -90,6 +91,7 @@ const h = vi.hoisted(() => {
 vi.mock('@/src/lib/supabase/client', () => ({ supabase: { from: h.from, rpc: h.rpc } }));
 
 import {
+  addExpenseLine, updateExpenseLine, searchClaimPurchases, listClaimPurchases, CLAIM_PURCHASE_PAGE,
   listExpenseClaims, listExpenseClaimsPage, countExpenseClaims, listAllExpenseClaimRows, listExpenseClaimLines, createExpenseClaim, updateExpenseClaim, removeExpenseLine, transitionExpenseClaim,
   getOwnAdvanceFloatIds, searchOwnExpenseAdvances, getExpenseClaimRoutes, getExpenseAdvanceAging, getExpenseAdvanceAgingTotals, recordExpenseAdvanceReturn, EXPENSE_LIST_LIMIT, EXPENSE_PAGE_SIZE,
 } from './expenseClaims';
@@ -465,4 +467,38 @@ it('AC-RSN-004 maps missing legacy claim decision fields to null', async () => {
 it('AC-RSN-004 claim rejection forwards its reason', async () => {
   await transitionExpenseClaim('c1', 'Rejected', { notes: 'correct the receipt' });
   expect(h.calls.rpc).toContainEqual(['transition_expense_claim', { p_id: 'c1', p_to: 'Rejected', p_notes: 'correct the receipt' }]);
+});
+
+describe('the purchase of a line (3280)', () => {
+  const LINE = { expenseDate: '2026-10-12', expenseType: 'Travel' as const, description: 'Cable', amount: 10 };
+  const COLUMNS = { expense_date: '2026-10-12', expense_type: 'Travel', description: 'Cable', amount: 10 };
+  it('writes the link only when the caller names it, and null takes it away', async () => {
+    h.result.value = { data: [{ id: 'l1' }], error: null };
+    await addExpenseLine('c1', LINE);
+    await addExpenseLine('c1', { ...LINE, procurementId: 'p1' });
+    expect(h.calls.insert).toEqual([{ claim_id: 'c1', ...COLUMNS }, { claim_id: 'c1', ...COLUMNS, procurement_id: 'p1' }]);
+    await updateExpenseLine('l1', LINE);
+    await updateExpenseLine('l1', { ...LINE, procurementId: null });
+    expect(h.calls.update).toEqual([COLUMNS, { ...COLUMNS, procurement_id: null }]);
+  });
+  it('searches the purchases of one project by number or title, a page at a time, and reads no price', async () => {
+    const row = (i: number) => ({ id: `p${i}`, po_number: i === 0 ? 'PO-1' : null, pr_number: i === 1 ? 'PR-1' : null, code: i === 2 ? 'C-1' : null, title: `Purchase ${i}` });
+    h.result.value = { data: Array.from({ length: CLAIM_PURCHASE_PAGE + 1 }, (_, i) => row(i)), error: null };
+    setHidePricesActive(true);
+    const page = await searchClaimPurchases('proj-1', 'cab,le', 25);
+    setHidePricesActive(false);
+    expect(page.hasMore).toBe(true);
+    expect(page.rows).toHaveLength(CLAIM_PURCHASE_PAGE);
+    expect(page.rows.slice(0, 4).map((r) => r.number)).toEqual(['PO-1', 'PR-1', 'C-1', null]);
+    expect(h.calls.from).toEqual(['procurements_masked']);
+    expect(h.calls.select).toEqual(['id, po_number, pr_number, code, title']);
+    expect(h.calls.eq).toEqual([['project_id', 'proj-1']]);
+    expect(h.calls.or).toEqual(['title.ilike."%cab,le%",po_number.ilike."%cab,le%",pr_number.ilike."%cab,le%",code.ilike."%cab,le%"']);
+    expect(h.calls.range).toEqual([[25, 50]]);
+  });
+  it('names the purchases of a claim by id', async () => {
+    h.result.value = { data: [{ id: 'p1', po_number: 'PO-1', pr_number: 'PR-1', code: 'C-1', title: 'Cable' }], error: null };
+    await expect(listClaimPurchases(['p1', 'p2'])).resolves.toEqual([{ id: 'p1', number: 'PO-1', title: 'Cable' }]);
+    expect(h.inReads).toEqual([['id', ['p1', 'p2']]]);
+  });
 });

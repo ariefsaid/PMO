@@ -132,10 +132,10 @@ export const ListNotice: React.FC<{ tone: StatusNoticeProps['tone']; icon: IconN
 );
 
 /** A small window in the middle of the screen: a title, its content and the buttons at the end. */
-export const ListDialog: React.FC<{ title: React.ReactNode; onClose: () => void; busy?: boolean; footer: React.ReactNode; wide?: boolean; children?: React.ReactNode }> = ({ title, onClose, busy = false, footer, wide = false, children }) => (
+export const ListDialog: React.FC<{ title: React.ReactNode; onClose: () => void; busy?: boolean; footer: React.ReactNode; wide?: boolean; /** The content says the title itself, so only a screen reader hears it. */ titleHidden?: boolean; children?: React.ReactNode }> = ({ title, onClose, busy = false, footer, wide = false, titleHidden = false, children }) => (
   <Dialog open onOpenChange={(next) => { if (!next && !busy) onClose(); }}>
-    <DialogContent showCloseButton={false} className={cn('max-h-[calc(100dvh-2rem)] grid-rows-[auto_minmax(0,1fr)_auto] gap-4 p-6 text-control max-sm:p-4', wide ? 'sm:max-w-[620px]' : 'sm:max-w-[562px]')}>
-      <DialogTitle className="leading-6 font-semibold">{title}</DialogTitle>
+    <DialogContent showCloseButton={false} className={cn('max-h-[calc(100dvh-2rem)] gap-4 p-6 text-control max-sm:p-4', titleHidden ? 'grid-rows-[minmax(0,1fr)_auto]' : 'grid-rows-[auto_minmax(0,1fr)_auto]', wide ? 'sm:max-w-[620px]' : 'sm:max-w-[562px]')}>
+      <DialogTitle className={titleHidden ? 'sr-only' : 'leading-6 font-semibold'}>{title}</DialogTitle>
       <div className="-mx-6 -my-1 grid min-h-0 content-start gap-4 overflow-y-auto px-6 py-1 max-sm:-mx-4 max-sm:px-4">{children}</div>
       <div className="flex flex-wrap justify-end gap-2 max-sm:[&>*]:min-h-11 max-sm:[&>*]:flex-1">{footer}</div>
     </DialogContent>

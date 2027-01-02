@@ -79,6 +79,12 @@ describe('AC-S29-003 expense capture DAL', () => {
     await expect(createExpenseCapture(command)).resolves.toBe(command.claimId);
   });
 
+  it('sends the purchase of the first line when it names one', async () => {
+    h.rpc.mockResolvedValue({ data: command.claimId, error: null });
+    await createExpenseCapture({ ...command, firstLine: { ...command.firstLine, procurementId: 'purchase-1' } });
+    expect(h.rpc.mock.calls[0][1].p_first_line).toEqual({ ...command.firstLine, procurementId: 'purchase-1' });
+  });
+
   it('AC-S29-003 preserves the fixed claim ID for header-only capture', async () => {
     const headerOnly = { ...command, lineId: null, firstLine: null };
     await expect(createExpenseCapture(headerOnly)).resolves.toBe(command.claimId);

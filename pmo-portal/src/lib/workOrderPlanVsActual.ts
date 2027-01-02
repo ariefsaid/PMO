@@ -18,6 +18,8 @@ import type { CostSource } from './db/workOrderCosts';
 /** `headcount_day`: an approved daily head count of people with no name on the roster (1722), priced by class. */
 export type FinanceCostSource = CostSource | 'headcount_day' | 'project_actuals' | 'purchase_balance' | 'other_revenue';
 export type CostReason = 'counted' | 'commitment' | 'stocked' | 'transfer' | 'no-rate' | 'not-posted' | 'unassigned' | 'split-when-custom' | 'outside-basis' | 'unresolved-direct' | 'other-revenue'
+  // 3309: an expense claim that adds nothing, because the purchase that its lines name carries the spending.
+  | 'counted-with-purchase'
   // 2909: a masked reader's crew hours on class-priced labour, per source and work order, with no money (never cost).
   | 'hours-only';
 export type PlanKind = 'direct_budget' | 'indirect_budget' | 'equipment_hours' | 'crew_hours';

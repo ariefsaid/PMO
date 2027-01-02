@@ -4,6 +4,7 @@ import { supabase } from '@/src/lib/supabase/client';
 import { arePricesHidden, maskSelection, priceSource, waitForPriceVisibility } from '@/src/lib/priceReadPath';
 import { completeNestedLists } from '@/src/lib/pagedRead';
 import type { Tables } from '@/src/lib/supabase/database.types';
+import type { BillCoverRow } from '@/src/lib/dailyProfit/contract';
 import type { ProcurementRow, ProcurementWithRefs } from './procurements';
 import { attachApprovalRoutes } from './approvalRoutes';
 import { attachPaymentCeiling, type ProcurementPaymentCeiling } from './procurementPaymentCeiling';
@@ -477,4 +478,45 @@ export async function captureVendorInvoice(
   })) as { data: ProcurementInvoiceRow; error: RpcErrorLike | null };
   if (error) throwRpc(error);
   return data;
+}
+
+// ---------------------------------------------------------------------------
+// The days that a rental or fuel bill covers (daily profit, REQ-26)
+// ---------------------------------------------------------------------------
+
+/** `id`: the row that the form was opened on, null for a new one. Without a group, the rental terms of the machine decide it. */
+export interface BillCoverInput { invoiceId: string; id: string | null; groupKey?: 'fuel'; assetId: string | null; coverFrom: string; coverTo: string }
+
+/** The days of the live bills of a purchase, and its lines that are fuel. */
+export interface BillCovers { covers: BillCoverRow[]; fuelLineIds: string[] }
+
+/** The days of a purchase, earliest first. The database refuses a caller who may not record its bills. */
+export async function billCovers(procurementId: string): Promise<BillCovers> {
+  const { data, error } = await supabase.rpc('get_dp_bill_covers', { p_procurement: procurementId });
+  if (error) throwRpc(error);
+  const unread = () => new ProcurementError('the days of this bill could not be read');
+  const answer = data as { covers?: unknown; fuelLineIds?: unknown } | null;
+  if (!Array.isArray(answer?.covers) || !Array.isArray(answer.fuelLineIds)) throw unread();
+  const covers = answer.covers.map((row): BillCoverRow => {
+    const { id, invoiceId, groupKey, assetId, assetCode, assetName, coverFrom, coverTo } = row as Record<string, string | null>;
+    const { check } = row as { check?: unknown };
+    if (!id || !invoiceId || !coverFrom || !coverTo || (groupKey !== 'machines_monthly' && groupKey !== 'machines_day_hour' && groupKey !== 'fuel')) {
+      throw unread();
+    }
+    return { id, invoiceId, groupKey, assetId: assetId ?? null, assetCode: assetCode ?? null, assetName: assetName ?? null, coverFrom, coverTo, check: check === true };
+  });
+  return { covers, fuelLineIds: answer.fuelLineIds.map(String) };
+}
+
+/** Saves the days of one machine, or of fuel, on one bill. The server refuses a row that another person saved meanwhile. */
+export async function saveBillCover(input: BillCoverInput): Promise<void> {
+  const { error } = await supabase.rpc('save_dp_bill_cover', {
+    p: { invoice_id: input.invoiceId, id: input.id, ...(input.groupKey ? { group_key: input.groupKey } : {}), asset_id: input.assetId, cover_from: input.coverFrom, cover_to: input.coverTo },
+  });
+  if (error) throwRpc(error);
+}
+
+export async function removeBillCover(id: string): Promise<void> {
+  const { error } = await supabase.rpc('remove_dp_bill_cover', { p_id: id });
+  if (error) throwRpc(error);
 }

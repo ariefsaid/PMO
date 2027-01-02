@@ -61,7 +61,7 @@ const PayForm: React.FC<PayFormProps> = ({ line, lines, phone, unsure, onClose, 
   const today = useOrgToday();
   const id = useId();
   const [fields, setFields] = useState<Fields>({ date: today, reference: '', amount: '' });
-  // Until the person types an amount, the field follows what is open on the bill: a chosen tax changes it.
+  // Until the person types an amount, the field follows what the supplier receives: a chosen tax changes it.
   const [typedAmount, setTypedAmount] = useState(false);
   const [errors, setErrors] = useState<Partial<Record<PayField, string>>>({});
   const [busy, setBusy] = useState(false);
@@ -153,15 +153,20 @@ const PayForm: React.FC<PayFormProps> = ({ line, lines, phone, unsure, onClose, 
   const body = (
     <form noValidate onSubmit={(event) => void submit(event)} className="grid gap-3 text-control">
       {alert}
-      {asksTax && line.procurement_id && <TaxChooser procurementId={line.procurement_id} invoiceId={line.source_id} />}
-      <div className={phone ? 'grid gap-4' : 'grid grid-cols-[180px_minmax(0,1fr)_200px_auto] items-start gap-3'}>
+      {asksTax && line.procurement_id && <TaxChooser procurementId={line.procurement_id} invoiceId={line.source_id} inRow={!phone} />}
+      <div className={phone ? 'grid gap-4' : asksTax ? 'grid grid-cols-[180px_minmax(0,1fr)_200px] items-start gap-3' : 'grid grid-cols-[180px_minmax(0,1fr)_200px_auto] items-start gap-3'}>
         {wholeOnly ? <div className="grid gap-2"><span className="font-semibold">{t('pay.date')}</span><span data-testid="claim-day" className="py-2">{formatDay(today)}</span></div>
           : <DateField id={`${id}-date`} label={t('pay.date')} required value={fields.date} onChange={set('date')} error={errors.date} disabled={busy} />}
         <TextField id={`${id}-reference`} label={t('pay.reference')} required code maxLength={REFERENCE_MAX} value={fields.reference} onChange={set('reference')} error={errors.reference} disabled={busy} />
-        <NumberField id={`${id}-amount`} label={t('pay.amount')} required localeAware prefix={line.currency} value={amountText} onChange={set('amount')} error={errors.amount} disabled={busy} readOnly={wholeOnly} />
-        {!phone && <div className="flex items-center gap-2 pt-7">{buttons}</div>}
+        {(!needsTax || chosenTax !== undefined) && <NumberField id={`${id}-amount`} label={t('pay.amount')} required localeAware prefix={line.currency} value={amountText} onChange={set('amount')} error={errors.amount} disabled={busy} readOnly={wholeOnly} />}
+        {!phone && !asksTax && <div className="flex items-center gap-2 pt-7">{buttons}</div>}
       </div>
-      {why}
+      {!phone && asksTax ? (
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          {why || <p className="text-muted-foreground">{t('pay.receives', { amount: formatTableMoney(open, line.currency) })}</p>}
+          <div className="ml-auto flex items-center gap-2">{buttons}</div>
+        </div>
+      ) : why}
       {/* Enter in a field saves, also where the buttons stand in the foot of the sheet. */}
       <button type="submit" hidden aria-hidden tabIndex={-1} />
     </form>

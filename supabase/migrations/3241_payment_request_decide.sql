@@ -97,9 +97,10 @@ revoke all on function public.payment_request_project_covered(uuid) from public,
 -- finance and fast_track decide on everything, so their hash holds the facts of the three other steps.
 create or replace function public.payment_request_step_facts(p_request_id uuid, p_step text) returns text
   language plpgsql stable security definer set search_path = public, pg_temp as $$
-declare r public.payment_requests; v_supplier text; v jsonb;
+declare r record; v_supplier text; v jsonb;
 begin
-  select * into r from public.payment_requests where id = p_request_id;
+  select x.id, x.procurement_id, x.supplier_id, x.new_supplier_name, x.amount, x.currency, x.budget_category, x.tax_treatment, x.tax_amount, x.invoice_number, x.invoice_date
+    into r from public.payment_requests x where id = p_request_id;
   if r.id is null or p_step is null or p_step not in ('project', 'documents', 'tax', 'finance', 'fast_track') then
     raise exception 'no facts for this step' using errcode = '22023'; end if;
   v_supplier := coalesce(r.supplier_id::text, 'new:' || lower(btrim(r.new_supplier_name)));
@@ -518,8 +519,12 @@ end $$;
 -- Live bills without a number that have the supplier, the amount and the date of the request, for a holder of the documents step and for Finance. They warn
 -- and never block. At most the 100 oldest. The rows are SimilarBill of contract.ts, and the amount is null without the price right.
 create function public.payment_request_similar_bills(p_request_id uuid) returns jsonb
-  language sql stable security definer set search_path = public, pg_temp as $$
-  select coalesce(jsonb_agg(jsonb_build_object('kind', 'bill', 'id', b.id, 'procurement_id', b.procurement_id, 'number', b.vi_number, 'supplier_name', b.supplier_name,
+  language plpgsql stable security definer set search_path = public, pg_temp as $$
+begin
+  if coalesce((select public.auth_role()) <> 'Finance', true) and not exists (
+       select 1 from public.payment_request_steps s where s.request_id = p_request_id and s.step = 'documents' and (select auth.uid()) = any (s.holder_ids)) then   -- mut:pr_similar_viewer
+    return '[]'::jsonb; end if;
+  return (select coalesce(jsonb_agg(jsonb_build_object('kind', 'bill', 'id', b.id, 'procurement_id', b.procurement_id, 'number', b.vi_number, 'supplier_name', b.supplier_name,
            'invoice_number', b.reference_number, 'invoice_date', b.invoice_date, 'amount', case when public.actor_may_see_prices_now() then b.amount end,
            'currency', b.currency) order by b.created_at, b.id), '[]')
     from (select i.*, c.name as supplier_name from public.payment_requests r
@@ -529,10 +534,8 @@ create function public.payment_request_similar_bills(p_request_id uuid) returns 
            where r.id = p_request_id and r.org_id = (select public.auth_org_id())
              and nullif(btrim(i.reference_number), '') is null and i.amount = r.amount and i.invoice_date = r.invoice_date and i.currency = r.currency
              and i.payment_request_id is distinct from r.id and i.voided_at is null and coalesce(i.erp_docstatus, 1) <> 2 and i.erp_cancelled_at is null
-             and ((select public.auth_role()) = 'Finance' or exists (
-               select 1 from public.payment_request_steps s where s.request_id = r.id and s.step = 'documents' and (select auth.uid()) = any (s.holder_ids)))  -- mut:pr_similar_viewer
-           order by i.created_at, i.id limit 100) b
-$$;
+           order by i.created_at, i.id limit 100) b);
+end $$;
 revoke all on function public.payment_request_similar_bills(uuid) from public, anon, authenticated, service_role;
 
 -- Each item of a purchase with the quantity of its live receipts, 0 without one. A receipt that was cancelled or reversed does not count, as in
@@ -579,21 +582,27 @@ revoke all on function public.payment_request_bill_push(uuid, boolean) from publ
 -- tax check, or the payer of a fast track bill. received_value_missing: the skip rule is on, and the order has no received value to apply it to.
 create or replace function public.payment_request_detail_checks(p_request_id uuid, p_paused boolean) returns jsonb
   language plpgsql stable set search_path = public, pg_temp as $$
-declare r public.payment_requests; p public.procurements; v_uid uuid := (select auth.uid()); v_billing boolean := public.billing_officer_key_held((select auth.uid())); v_finance boolean := coalesce((select public.auth_role()) = 'Finance', false) and not public.billing_officer_key_held((select auth.uid()));   -- mut:pr_may_billing
+declare r record; p record; v_uid uuid := (select auth.uid()); v_billing boolean := public.billing_officer_key_held((select auth.uid())); v_finance boolean := coalesce((select public.auth_role()) = 'Finance', false) and not public.billing_officer_key_held((select auth.uid()));   -- mut:pr_may_billing
         v_open boolean;
-        v_step uuid; v_lines boolean; v_priced boolean; v_net numeric; v_order jsonb; v_blocked text; v_choice jsonb;
+        v_step uuid; v_lines boolean; v_priced boolean; v_net numeric; v_order jsonb; v_blocked text; v_choice jsonb; v_push jsonb; v_first_tax boolean := false; v_may_hold boolean; v_held text[] := '{}'; v_seen jsonb := '{}'; v_items jsonb := '[]';
 begin
-  select * into r from public.payment_requests x where x.id = p_request_id;
-  select * into p from public.procurements x where x.id = r.procurement_id;
+  select x.id, x.org_id, x.procurement_id, x.status, x.requester_id, x.handling, x.amount, x.tax_treatment, x.tax_amount, x.purchase_made_by_request, x.bill_id, x.bill_state
+    into r from public.payment_requests x where x.id = p_request_id;
+  select x.id, x.org_id, x.project_id, x.status, x.budget_category, x.currency, x.requested_by_id, x.total_value, x.approved_total_value, x.is_subcontract, x.record_only
+    into p from public.procurements x where x.id = r.procurement_id;
   v_open := r.status = 'waiting' and not p_paused;
   v_priced := exists (select 1 from public.payment_request_priced(r.id));
-  select s.id into v_step from public.payment_request_current_steps(r.id) s
-   where v_open and s.status = 'waiting' and public.payment_request_decider(r.id, s.step) = 'holder'                                              -- mut:pr_may_decide
-   order by s.opened_at, s.step limit 1;
-  v_lines := v_open and not p.is_subcontract and not p.record_only and public.purchase_match_on(p.id) and not public.domain_externally_owned(r.org_id, 'procurement')
-    and exists (select 1 from public.payment_request_current_steps(r.id) s
-                 where s.status = 'waiting' and public.payment_request_decider(r.id, s.step) = 'holder'
-                   and s.step = case when coalesce((select c.status from public.payment_request_current_steps(r.id) c where c.step = 'documents'), 'not_used') = 'not_used' then 'finance' else 'documents' end);
+  -- The waiting steps that the caller may decide, asked once for each step, and only for a person who may hold a step at all.
+  v_may_hold := v_open and public.payment_request_person_may_hold(v_uid);
+  if v_may_hold then
+    select (array_agg(s.id order by s.opened_at, s.step) filter (where s.decides = 'holder'))[1],                                                 -- mut:pr_may_decide
+           coalesce(array_agg(s.step) filter (where s.decides = 'holder'), '{}'),
+           coalesce(jsonb_object_agg(s.id, public.payment_request_step_seen(r.id, s.step)) filter (where s.decides is not null), '{}')             -- mut:pr_seen_decider
+      into v_step, v_held, v_seen
+      from (select c.*, public.payment_request_decider(r.id, c.step) as decides from public.payment_request_current_steps(r.id) c where c.status = 'waiting') s;
+  end if;
+  v_lines := v_held && array['documents', 'finance'] and not p.is_subcontract and not p.record_only and public.purchase_match_on(p.id) and not public.domain_externally_owned(r.org_id, 'procurement')
+    and case when coalesce((select c.status from public.payment_request_current_steps(r.id) c where c.step = 'documents'), 'not_used') = 'not_used' then 'finance' else 'documents' end = any (v_held);
   v_net := public.payment_request_net(r.amount, r.tax_treatment, r.tax_amount);
   if p.id is not null and not r.purchase_made_by_request and v_net is not null and public.actor_may_see_prices_now() then                  -- mut:pr_order_prices
     v_order := jsonb_build_object('approved_total', p.approved_total_value, 'received_value', public.payment_request_received_value(p.id), 'this_request', v_net, 'currency', p.currency,
@@ -621,9 +630,20 @@ begin
     select jsonb_build_object('withheld_type', s.tax_type, 'withheld_amount', case when v_priced then coalesce(s.tax_amount, 0) end, 'at', s.decided_at, 'by_id', s.decided_by) into v_choice
       from public.payment_request_current_steps(r.id) s where s.step = 'tax' and s.status = 'done';
   end if;
+  if v_lines then   -- mut:pr_received_items_viewer
+    select coalesce(jsonb_agg(to_jsonb(g) order by g.item_id), '[]') into v_items from public.payment_request_received_items(p.id) g;
+  end if;
+  -- Each of these reads bills or payments, so it runs only for a request that can have an answer.
+  if r.status = 'approved' and r.bill_state = 'to_push' then v_push := public.payment_request_bill_push(r.id, v_priced); end if;
+  if r.status = 'approved' and r.handling = 'fast_track' and r.bill_id is not null and not v_billing and coalesce(public.auth_role() in ('Finance', 'Admin'), false) then
+    v_first_tax := public.payment_request_erp_reason(r.org_id) is null
+      and coalesce(public.payment_request_payer_refusal(r.procurement_id, r.bill_id, v_uid), 'PR_TAX_NOT_CHOSEN') like 'PR\_TAX\_NOT\_CHOSEN%'
+      and not exists (select 1 from public.payments y where y.invoice_id = r.bill_id and coalesce(y.status, '') not in ('Cancelled', 'Void')
+                         and coalesce(y.erp_docstatus, 1) <> 2 and y.erp_cancelled_at is null);
+  end if;
   return jsonb_build_object(
-    'received_items', case when v_lines then coalesce((select jsonb_agg(to_jsonb(g) order by g.item_id) from public.payment_request_received_items(p.id) g), '[]'::jsonb) else '[]'::jsonb end,   -- mut:pr_received_items_viewer
-    'bill_push', public.payment_request_bill_push(r.id, v_priced),
+    'received_items', v_items,
+    'bill_push', v_push,
     'tax_choice', v_choice || jsonb_build_object('by_name', (select f.full_name from public.profiles f where f.id = (v_choice ->> 'by_id')::uuid)),
     'received_value_missing', p.id is not null and not r.purchase_made_by_request
       and exists (select 1 from public.payment_request_current_steps(r.id) s where s.step = 'project' and s.status = 'waiting')
@@ -631,16 +651,11 @@ begin
     'match_lines', coalesce((select jsonb_agg(to_jsonb(m) || case when v_priced then '{}'::jsonb else '{"rate": null}'::jsonb end order by m.item_id)   -- mut:pr_lines_prices
                                from public.payment_request_match_lines m where m.request_id = r.id), '[]'::jsonb),
     'similar_bills', public.payment_request_similar_bills(r.id), 'order_comparison', v_order,
-    'seen', coalesce((select jsonb_object_agg(s.id, public.payment_request_step_seen(r.id, s.step)) from public.payment_request_current_steps(r.id) s
-                       where v_open and s.status = 'waiting' and public.payment_request_decider(r.id, s.step) is not null), '{}'::jsonb),                     -- mut:pr_seen_decider
+    'seen', v_seen,
     'may', jsonb_build_object('decide_step_id', v_step, 'fast_track_blocked', v_blocked, 'record_match_lines', coalesce(v_lines, false),
       'take_over', v_finance and not p_paused and r.status = 'returned' and not coalesce(public.is_active_member(r.requester_id), false),
       'link_order', v_finance and not p_paused and r.status in ('waiting', 'returned') and r.purchase_made_by_request,
-      'move_route', v_open and v_uid = any (public.payment_request_step_holders(r.id, 'fast_track')) and (r.handling = 'fast_track'
+      'move_route', v_may_hold and v_uid = any (public.payment_request_step_holders(r.id, 'fast_track')) and (r.handling = 'fast_track'
         or coalesce((select s.fast_track_enabled from public.payment_request_settings s where s.org_id = r.org_id), false) and not public.domain_externally_owned(r.org_id, 'procurement')),
-      'set_first_payment_tax', public.payment_request_erp_reason(r.org_id) is null and not v_billing and r.status = 'approved' and r.handling = 'fast_track' and r.bill_id is not null
-        and coalesce(public.auth_role() in ('Finance', 'Admin'), false)
-        and coalesce(public.payment_request_payer_refusal(r.procurement_id, r.bill_id, v_uid), 'PR_TAX_NOT_CHOSEN') like 'PR\_TAX\_NOT\_CHOSEN%'
-        and not exists (select 1 from public.payments y where y.invoice_id = r.bill_id and coalesce(y.status, '') not in ('Cancelled', 'Void')
-                           and coalesce(y.erp_docstatus, 1) <> 2 and y.erp_cancelled_at is null)));
+      'set_first_payment_tax', v_first_tax));
 end $$;

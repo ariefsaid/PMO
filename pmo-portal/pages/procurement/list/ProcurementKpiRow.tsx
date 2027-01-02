@@ -70,7 +70,7 @@ export const ProcurementKpiRow = React.memo(function ProcurementKpiRow({ rows, r
       totalsByCurrency(unpaidRows, role, 'pay'),
       calendarAgeDays(oldestInvoice, organizationDay.day) === null ? undefined : t('kpi.invoiceAge', { count: calendarAgeDays(oldestInvoice, organizationDay.day)!, defaultValue_one: 'Invoice age {{count}} day', defaultValue_other: 'Invoice age {{count}} days' }),
       'unpaid',
-      t('money.pay', 'Each supplier invoice counts what is still open, also when the procurement has the status Paid. Totals stay separate by currency.'),
+      t('money.pay', 'Each supplier invoice counts its unpaid balance, also when the procurement has the status Paid. Totals stay separate by currency.'),
     )]),
     tile(t('kpi.ordered', 'Ordered, not invoiced'), orderedRows.length, totalsByCurrency(orderedRows, role, 'most-real'), undefined, 'ordered',
       engineer ? t('money.engineer', 'Request amount only. Supplier invoice and payment amounts are not shown.') : t('money.mostReal', 'Most real amount per procurement: paid, then supplier invoice, then purchase order, then request. Summed by currency.')),

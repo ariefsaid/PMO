@@ -207,7 +207,7 @@ const LocationProbe = () => {
   const location = useLocation();
   return <output data-testid="approvals-location">{location.pathname}{location.search}</output>;
 };
-const renderPage = (scope: 'all' | 'timesheets' | 'procurement' | 'expense' | 'imprest' = 'timesheets', largeScreen = true) => {
+const renderPage = (scope: 'all' | 'timesheets' | 'procurement' | 'expense' | 'imprest' | 'invoice' = 'timesheets', largeScreen = true) => {
   vi.stubGlobal('matchMedia', vi.fn().mockImplementation(() => ({
     matches: largeScreen,
     addEventListener: vi.fn(),
@@ -1327,6 +1327,21 @@ describe('E13 PM-2 start on the Approvals page', () => {
     renderPage('procurement');
     await waitFor(() => expect(jobEvents().some((e) => e.properties.job_id === 'PM-2')).toBe(true));
     expect(jobEvents().some((e) => e.properties.job_id === 'CF-AP-4')).toBe(false);
+  });
+
+  it('E13 AR-2 starts once per visit when a PMO invoice waits in the queue', async () => {
+    authState.role = 'Finance';
+    invoiceState.rows = ['1', '2'].map((id) => ({ id, pmo_native: true, status: 'Draft', amount: 10, currency: 'EUR', created_at: '2026-01-01T00:00:00Z', customer_name: `Client ${id}` }));
+    renderPage('invoice');
+    await waitFor(() => expect(jobEvents().filter((e) => e.properties.job_id === 'AR-2')).toEqual([{ event: 'user_job_started', properties: { job_id: 'AR-2' } }]));
+  });
+
+  it('E13 AR-2 does not start for an accounting-system invoice or another queue', async () => {
+    authState.role = 'Finance';
+    invoiceState.rows = [{ id: '1', pmo_native: false, status: 'Draft', amount: 10, currency: 'EUR', created_at: '2026-01-01T00:00:00Z', customer_name: 'Client' }];
+    renderPage('invoice');
+    await waitFor(() => expect(jobEvents().some((e) => e.properties.job_id === 'PM-2')).toBe(true));
+    expect(jobEvents().some((e) => e.properties.job_id === 'AR-2')).toBe(false);
   });
 
   it('opens a fresh executive attempt for the next purchase without counting reselection twice', async () => {
