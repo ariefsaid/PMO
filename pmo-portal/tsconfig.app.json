@@ -63,6 +63,7 @@
     "pages/payment-requests/FileViewer.tsx",
     "pages/payment-requests/RequestHistory.tsx",
     "pages/payment-requests/RequiredDocumentRows.tsx",
+    "pages/payment-requests/imports/MonthlyCounts.tsx",
     "pages/payment-requests/imports/ReferenceImport.tsx",
     "pages/payment-requests/lists/paymentLists.testkit.ts",
     "pages/payment-requests/slots/ExportPeriod.tsx",

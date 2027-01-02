@@ -1,5 +1,5 @@
 import type { TFunction } from 'i18next';
-import { IMPORT_CHUNK_ROWS, type PaymentHistoryImportOutcome, type PaymentHistoryImportRow, type PaymentRequestRepository } from '@/src/lib/paymentRequests/contract';
+import type { PaymentHistoryImportOutcome, PaymentHistoryImportRow, PaymentRequestRepository } from '@/src/lib/paymentRequests/contract';
 import { isValidCalendarDate } from '@/src/lib/export/cellType';
 import { formatDay, parseNeutralMoneyInputAtScale } from '@/src/lib/format';
 import type { ImportDescriptor, RowOutcome, ServerRow } from './types';
@@ -205,8 +205,8 @@ export function makePaymentHistoryImportDescriptor(
         // A repeated key is refused only when the good row with that key is stored first, so the other rows wait for the last call.
         if (session.rows.every((row) => !agreed(row) || session.sent.has(row.n))) {
           const others = session.rows.filter((row) => !agreed(row));
-          for (let from = 0; from < others.length; from += IMPORT_CHUNK_ROWS) {
-            await calls.importSave({ rows: others.slice(from, from + IMPORT_CHUNK_ROWS), batchId, allowedHosts });
+          for (let from = 0; from < others.length; from += ROWS_PER_CALL) {
+            await calls.importSave({ rows: others.slice(from, from + ROWS_PER_CALL), batchId, allowedHosts });
           }
         }
         return answerTo(rows, saved.rows);
