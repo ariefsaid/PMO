@@ -272,7 +272,7 @@ grant execute on function public.payment_request_detach_from_document(uuid, uuid
 -- Refuses: PR_OFF, PR_ERP_OWNED, PR_BAD_STATE, PR_INCOMPLETE (a fact is missing; details {field}), PR_MISSING_DOCUMENT (details
 --   {document}), PR_DUPLICATE_INVOICE (details {number} when the caller may read that request), PR_ABOVE_APPROVED, PR_GATE,
 --   PR_PURCHASE_UNKNOWN, PR_SUBCONTRACT_CAPTURE, PR_NEEDS_SUPPLIER, PR_REASON_REQUIRED (urgent or fast track), PR_FAST_OFF, PR_CURRENCY,
---   PR_NO_APPROVER, PR_ERP_ONE_BILL.
+--   PR_ERP_ONE_BILL. PR_NO_APPROVER (details {step}) is the answer of the call with the status 400, so the notice to the Admins stays.
 create function public.payment_request_send(p_request_id uuid) returns jsonb
   language plpgsql volatile security definer set search_path = public, pg_temp as $$
 begin
@@ -307,7 +307,7 @@ grant execute on function public.payment_request_cancel(uuid, text) to authentic
 -- ── payment_requests_list ──────────────────────────────────────────────────────────────────────────────────
 -- Built by: DB-1, 3235.
 -- Who: a reader of each request.
--- One page of the requests that the caller may read, newest first. p_filter is PaymentRequestListFilter. p_limit is 1 to 1000. It does not
+-- One page of the requests that the caller may read: urgent first, fast track next, then the rest, each from the oldest. p_filter is PaymentRequestListFilter. p_limit is 1 to 1000. It does not
 --   need the switch to be on.
 -- Returns: PaymentRequestListPage: {rows: [PaymentRequestListRow], counts: {all, mine, waiting_for_me, returned, done}, paused,
 --   next_cursor}.

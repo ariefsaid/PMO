@@ -6,8 +6,8 @@
 --   mut:pr_wait_status .. 'a returned request waits for nobody'
 --   mut:pr_wait_holder .. 'the list follows the holders that the step names, so a new project manager waits for the refresh'
 --   mut:pr_wait_list .... 'a list waits for the person it was sent to'
---   mut:pr_wait_fast .... 'a fast track request comes first'
 --   mut:pr_one_row_approves . 'one row: a purchase that the request does not approve keeps its own row'
+--   mut:pr_wait_rank .... 'a fast track request comes first' and 'urgent first, fast track next, then the rest from the oldest'
 --   mut:pr_one_row_step, pr_one_row_count, pr_one_row_list, pr_one_row_home .. the section 'one row for one decision'
 begin;
 create extension if not exists pgtap;
@@ -32,6 +32,11 @@ select is(pg_temp.waiting('en'), 'ok', 'and never for its requester');
 update profiles set role = 'Engineer' where id = pg_temp.i('en');
 do $$ begin perform pg_temp.purchase('p3'), pg_temp.request('r3', 'p3', '{"handling":"fast_track"}'); end $$;
 select is(pg_temp.waiting('ex'), 'N-r3 · Request r3, N-r1 · Request r1', 'a fast track request comes first');
+-- The order of the request list (payment_request_rank), and another kind has the place of a normal request.
+do $$ begin perform pg_temp.purchase('p4'), pg_temp.request('r4', 'p4', '{"handling":"urgent"}'); end $$;
+insert into payment_lists (org_id, title, status, created_by, decider_id, sender_id, sent_at) values (pg_temp.i('org'), 'Week 0', 'sent', pg_temp.i('f1'), pg_temp.i('ex'), pg_temp.i('f1'), now() - interval '3 days');
+select is(pg_temp.waiting('ex'), 'N-r4 · Request r4, N-r3 · Request r3, Week 0, N-r1 · Request r1', 'urgent first, fast track next, then the rest from the oldest');
+update payment_requests set status = 'cancelled' where id = pg_temp.i('r4'); delete from payment_lists where title = 'Week 0' and org_id = pg_temp.i('org');
 select is(pg_temp.ask('ex', 'select count(*) from my_waiting_decisions() where kind = ''payment_request'''), '2', 'the waiting count has both');
 select is(pg_temp.ask('ex', 'select string_agg(e ->> ''kind'' || '' '' || (e -> ''row'' ->> ''title''), '', '' order by e -> ''row'' ->> ''title'') from jsonb_path_query(my_home_needs(), ''strict $.**?(@.kind == "payment_request" && exists(@.row))'') e'),
   'payment_request N-r1 · Request r1, payment_request N-r3 · Request r3', 'the Home list has both');

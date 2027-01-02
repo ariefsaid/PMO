@@ -8,6 +8,7 @@
 --   mut:duplicate_name ....... 'a supplier without a record is known by its name'
 --   mut:duplicate_live ....... 'a voided bill does not count'
 --   mut:duplicate_no_supplier  'a bill of the same purchase without a supplier counts'
+--   mut:duplicate_closed ..... 'a bill on a rejected purchase does not count'
 --   mut:duplicate_named ...... 'the refusal names the request only to a reader'
 --   mut:direct_bill_checked .. 'a direct bill for an invoice that a request holds is refused'
 --   mut:direct_bill_import ... 'an import key that a person gives frees nothing'
@@ -61,6 +62,17 @@ update procurement_invoices set voided_at = now(), erp_cancelled_at = now(), voi
 set local session_replication_role = origin;
 select is(pg_temp.ask('VOID-1', 'request'), 'ignore', 'a voided bill does not count');
 select is(pg_temp.ask('ERP-1', 'request'), 'ignore', 'a bill cancelled in the ERP does not count');
+-- A bill counts while its purchase is open.
+select pg_temp.bill('CLOSED-1', pg_temp.i('c9')), pg_temp.bill('CLOSED-2', pg_temp.i('c8'));
+select is(pg_temp.ask('CLOSED-1', 'request') || ' ' || pg_temp.ask('CLOSED-1', 'direct_bill'), 'ignore ignore', 'a bill on a rejected purchase does not count');
+select is(pg_temp.ask('CLOSED-2', 'request'), 'block', 'a bill on an ordered purchase counts');
+set local session_replication_role = replica; update procurements set status = 'Cancelled' where id = pg_temp.i('c8'); set local session_replication_role = origin;
+select is(pg_temp.ask('CLOSED-2', 'request'), 'ignore', 'and no longer when that purchase is cancelled');
+-- One rule says what one supplier invoice is. The check and the unique index both ask it.
+select is((select string_agg(x.k, ', ' order by x.k) from (select 'check' as k, prosrc as src from pg_proc where proname = 'payment_request_assert_no_duplicate_invoice'
+  union all select 'index', pg_get_indexdef('public.payment_requests_open_invoice_uq'::regclass)) x where x.src like '%payment_request_invoice_key(%'), 'check, index', 'the check and the unique index ask one function');
+select is(payment_request_invoice_key(pg_temp.i('d1'), 'Any name', ' KW/Jan-7 '), payment_request_invoice_key(pg_temp.i('d1'), null, 'kw/jan-7'), 'a supplier with a record is known by it, in any letter case of the number');
+select is(payment_request_invoice_key(null, ' Supplier New ', 'A'), payment_request_invoice_key(null, 'supplier new', 'a'), 'a supplier without a record is known by its name there too');
 select is((select string_agg(pg_temp.detail(k, format('select payment_request_assert_no_duplicate_invoice(%L, %L, null, ''KW/Jan-7'', null, ''request'')', pg_temp.i('0a'), pg_temp.i('d1')))::text, ' ' order by k) from unnest(array['a4', 'a5', 'a6']) k),
   '{"number": "N-KW/Jan-7"} {"number": "N-KW/Jan-7"}', 'the refusal names the request only to a reader');
 

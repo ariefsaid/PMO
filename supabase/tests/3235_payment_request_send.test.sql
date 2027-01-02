@@ -7,6 +7,12 @@
 --   mut:save_lines ........... 'and loses them on another order'
 --   mut:list_prices / detail_prices / detail_event_prices ... 'a reader who may not see prices gets null for each amount in the list, the detail and its events'
 --   mut:context_prices ....... 'a person who may not see prices gets no billed_total'
+--   mut:save_returned ........ 'a returned request is not saved ...', each with the refusal of the send
+--   mut:document_leaves ...... 'an empty document that the amount no longer asks for leaves the request'
+--   mut:document_with_file ... 'a document that holds a file stays'
+--   mut:pr_returned_asked .... 'a returned approval is asked again and not skipped' (3241)
+--   mut:rank / list_rank / list_cursor ... 'urgent first, fast track next, then the rest, each from the oldest', 'no row is left out ...'
+--   mut:stuck_notice ......... 'the Admins are told, although the send is refused'
 -- mut:save_retry and mut:live_bill have a second guard behind them: the unique client id, and the ERP cancel date that a void always sets.
 begin;
 create extension if not exists pgtap;
@@ -16,6 +22,8 @@ create temp table m (k text primary key, v text);
 create function pg_temp.g(p_k text) returns text language sql as $$ select v from m where k = p_k $$;
 create function pg_temp.keep(p_k text, p_v text) returns text language sql as $$ insert into m values (p_k, p_v) on conflict (k) do update set v = excluded.v returning v $$;
 create function pg_temp.on(c text, changes jsonb default '{}', u text default 'a5') returns uuid language sql as $$ select pg_temp.draft(u, jsonb_build_object('procurement_id', pg_temp.i(c)) || changes) $$;
+-- The whole answer of a send, or its refusal.
+create function pg_temp.answer(u text, r uuid) returns jsonb language plpgsql as $$ declare v text := pg_temp.as(u, format('select payment_request_send(%L)', r)); begin return v::jsonb; exception when others then return to_jsonb(v); end $$;
 create function pg_temp.save(u text, r uuid, changes jsonb) returns text language sql as $$ select pg_temp.as(u, format('select payment_request_save_draft(%L, %L)->>''status''', changes, r)) $$;
 
 -- ── who may call ───────────────────────────────────────────────────────────────────────────────────
@@ -132,6 +140,17 @@ select is(pg_temp.save('a5', pg_temp.g('d')::uuid, '{"amount": 110}'), 'returned
 select is(pg_temp.docs(pg_temp.g('d')::uuid), 'Supplier invoice, Tax invoice', 'the documents of a sent request do not follow the settings');
 select pg_temp.save('a5', pg_temp.g('d')::uuid, '{"amount": 600}');
 select is(pg_temp.docs(pg_temp.g('d')::uuid), 'Supplier invoice, Tax invoice, Hand-over record', 'a higher amount adds the document it asks for');
+select pg_temp.save('a5', pg_temp.g('d')::uuid, '{"amount": 110}');
+select is(pg_temp.docs(pg_temp.g('d')::uuid), 'Supplier invoice, Tax invoice', 'an empty document that the amount no longer asks for leaves the request');
+select pg_temp.save('a5', pg_temp.g('d')::uuid, '{"amount": 600}');
+select pg_temp.upload(pg_temp.g('d')::uuid, 'three');
+select pg_temp.keep('three', pg_temp.attach(pg_temp.g('d')::uuid, 'three', array[pg_temp.doc(pg_temp.g('d')::uuid, 'Hand-over record')]));
+select pg_temp.save('a5', pg_temp.g('d')::uuid, '{"amount": 110}');
+select is(pg_temp.live(pg_temp.g('d')::uuid), 'Supplier invoice: one, Tax invoice: two, Hand-over record: three', 'a document that holds a file stays');
+select pg_temp.as('a5', format('select ''x'' from payment_request_detach_from_document(%L, %L)', pg_temp.doc(pg_temp.g('d')::uuid, 'Hand-over record'), pg_temp.g('three')));
+select pg_temp.as('a5', format('select ''x'' from payment_request_detach_from_document(%L, %L)', pg_temp.doc(pg_temp.g('d')::uuid, 'Tax invoice'), pg_temp.g('two')));
+select pg_temp.save('a5', pg_temp.g('d')::uuid, '{"amount": 110}');
+select is(pg_temp.docs(pg_temp.g('d')::uuid), 'Supplier invoice, Tax invoice', 'it leaves once it is empty, and an empty document without a minimum amount stays');
 
 -- ── send: the facts (REQ-04, REQ-05, REQ-08) ───────────────────────────────────────────────────────
 create temp table bad (why text primary key, changes jsonb, code text, det jsonb);
@@ -210,6 +229,7 @@ set local session_replication_role = origin;
 select is(pg_temp.send('a5', pg_temp.on('c1', '{"amount": 400.01}')), '23514 PR_ABOVE_APPROVED:', 'the live bills of the purchase count');
 select matches(pg_temp.send('a5', pg_temp.on('c1', '{"amount": 400}')), '^[0-9]{4}$', 'voided and cancelled bills do not count');
 select is(pg_temp.detail('a5', format('select payment_request_send(%L)', pg_temp.on('c1', '{"amount": 401}'))), jsonb_build_object('procurement_id', pg_temp.i('c1')), 'the refusal names the purchase');
+select is(pg_temp.send('a5', pg_temp.on('c1', '{"amount": 5000, "doc_kind": "service"}')), '23514 PR_MISSING_DOCUMENT:', 'the documents are tested before the approved amount');
 -- The supplier and the project follow the purchase at the send as well.
 select pg_temp.keep('late', pg_temp.on('c3', jsonb_build_object('supplier_id', pg_temp.i('d2')), 'a4')::text);
 set local session_replication_role = replica; update procurements set vendor_id = pg_temp.i('d1'), project_id = null where id = pg_temp.i('c3'); set local session_replication_role = origin;
@@ -239,6 +259,21 @@ select is(pg_temp.send('a5', pg_temp.draft('a5', '{"invoice_number": " kw/jan-7 
 select is(pg_temp.detail('a5', format('select payment_request_send(%L)', pg_temp.draft('a5', '{"invoice_number": "kw/jan-7"}'))), null, 'a person who may not read the other request gets no name of it');
 select is(pg_temp.detail('a4', format('select payment_request_send(%L)', pg_temp.draft('a4', '{"invoice_number": "kw/jan-7"}'))), jsonb_build_object('number', pg_temp.g('dup')), 'a reader of the other request gets its number');
 select matches(pg_temp.send('a5', pg_temp.draft('a5', jsonb_build_object('invoice_number', 'KW/Jan-7', 'supplier_id', pg_temp.i('d2')))), '^[0-9]{4}$', 'another supplier may use the same number');
+
+-- A returned request keeps the facts of a sent one: a save that breaks them gets the refusal of the send.
+select pg_temp.keep('back', pg_temp.draft('a6', '{"invoice_number": "KW/Jan-8"}')::text); select pg_temp.send('a6', pg_temp.g('back')::uuid); select pg_temp.returned(pg_temp.g('back')::uuid);
+select pg_temp.keep('back0', (select to_jsonb(x)::text from payment_requests x where x.id = pg_temp.g('back')::uuid));
+create temp table worse (why text primary key, changes jsonb, code text, det jsonb);
+insert into worse values
+  ('with an invoice number in use', '{"invoice_number": " kw/JAN-7 "}', 'PR_DUPLICATE_INVOICE:', jsonb_build_object('number', pg_temp.g('dup'))), ('without an amount', '{"amount": null}', 'PR_INCOMPLETE:', '{"field": "amount"}'),
+  ('with an amount of zero', '{"amount": 0}', 'PR_INCOMPLETE:', '{"field": "amount"}'), ('without a kind', '{"doc_kind": null}', 'PR_INCOMPLETE:', '{"field": "doc_kind"}'),
+  ('without a tax treatment', '{"tax_treatment": null}', 'PR_INCOMPLETE:', '{"field": "tax_treatment"}'), ('without a currency', '{"currency": null}', 'PR_INCOMPLETE:', '{"field": "currency"}'),
+  ('without a description', '{"description": " "}', 'PR_INCOMPLETE:', '{"field": "description"}'), ('without a number and without the kind of paper', '{"invoice_number": null}', 'PR_INCOMPLETE:', '{"field": "no_number_kind"}');
+select is(pg_temp.save('a6', pg_temp.g('back')::uuid, w.changes), '23514 ' || w.code, 'a returned request is not saved ' || w.why) from worse w order by w.why;
+select is(pg_temp.detail('a6', format('select payment_request_save_draft(%L, %L)', w.changes, pg_temp.g('back'))), w.det, 'the refusal of the save names it: ' || w.why) from worse w order by w.why;
+select is((select to_jsonb(x)::text from payment_requests x where x.id = pg_temp.g('back')::uuid), pg_temp.g('back0'), 'and the request did not change');
+select is(pg_temp.save('a6', pg_temp.g('back')::uuid, '{"invoice_number": "kw/jan-8", "amount": 90}'), 'returned', 'a returned request keeps its own invoice number');
+select is(pg_temp.save('a6', pg_temp.draft('a6'), '{"invoice_number": "KW/Jan-7", "amount": null}'), 'draft', 'a draft is saved with both');
 
 -- ── steps, holders and notices (REQ-35, REQ-21 read) ───────────────────────────────────────────────
 create function pg_temp.holders(r uuid) returns text language sql as $$
@@ -279,6 +314,18 @@ select is(pg_temp.opened(20), 'project waiting', 'without the skip rule the appr
 update payment_request_settings set skip_project_approval = true where org_id = pg_temp.i('0a');
 select is(pg_temp.opened(70), 'documents not_used, project skipped, tax waiting', 'the receipt covers the request: 100 received, 30 open, 70 asked');
 select is(pg_temp.opened(0.01), 'project waiting', 'the other open requests use the receipt too');
+-- A project step that its holder returned is decided by a person, also when the receipt covers the request by then.
+update payment_request_settings set skip_project_approval = false where org_id = pg_temp.i('0a');
+select pg_temp.keep('asked', pg_temp.on('ca', '{"amount": 30}', 'a6')::text); select pg_temp.send('a6', pg_temp.g('asked')::uuid); select pg_temp.returned(pg_temp.g('asked')::uuid);
+update payment_request_settings set skip_project_approval = true where org_id = pg_temp.i('0a');
+set local session_replication_role = replica; update procurement_receipt_lines set quantity = 10 where receipt_id = pg_temp.i('2a'); set local session_replication_role = origin;
+create function pg_temp.newest(r uuid, p_step text) returns text language sql as $$ select status from payment_request_current_steps(r) where step = p_step $$;
+select pg_temp.send('a6', pg_temp.g('asked')::uuid);
+select is(pg_temp.newest(pg_temp.g('asked')::uuid, 'project'), 'waiting', 'a returned approval is asked again and not skipped');
+select is(pg_temp.opened(1), 'documents not_used, project skipped, tax waiting', 'while the same receipt covers a new request');
+select pg_temp.as('a4', format('select payment_request_move_route(%L, %L, ''Now'')->>''handling''', pg_temp.g('asked'), h)) from unnest(array['fast_track', 'normal']) h;
+select is(pg_temp.newest(pg_temp.g('asked')::uuid, 'project'), 'waiting', 'a move to the fast track and back does not skip it either');
+set local session_replication_role = replica; update procurement_receipt_lines set quantity = 2 where receipt_id = pg_temp.i('2a'); set local session_replication_role = origin;
 update payment_request_settings set skip_project_approval = false, documents_check_on = true where org_id = pg_temp.i('0a');
 -- Who approves.
 create function pg_temp.approvers(u text, r uuid) returns text language plpgsql as $$ declare v uuid[]; begin perform pg_temp.act(pg_temp.i(u)); v := payment_request_project_holders(r); perform pg_temp.act(null);
@@ -294,8 +341,18 @@ update profiles set status = 'active' where id = pg_temp.i('a3');
 select is(pg_temp.as('a5', format('select payment_request_detail(%L)->>''stuck''', pg_temp.g('fast'))), 'false', 'a request with a holder is not stuck');
 update profiles set status = 'disabled' where org_id = pg_temp.i('0a') and id <> pg_temp.i('a5');
 select pg_temp.keep('alone', pg_temp.draft('a5', '{"description": "Alone"}')::text);
-select is(pg_temp.send('a5', pg_temp.g('alone')::uuid), '23514 PR_NO_APPROVER:', 'a request that nobody can decide is refused');
+select is(pg_temp.answer('a5', pg_temp.g('alone')::uuid), '{"code": "23514", "message": "PR_NO_APPROVER: no other person can decide the step project", "details": "{\"step\": \"project\"}", "hint": null}'::jsonb, 'a request that nobody can decide is refused');
 select is((select count(*)::int from procurements where title = 'Alone'), 0, 'and leaves no purchase');
+-- The refusal is an answer, so the notice to the Admins stays.
+update profiles set status = 'active' where id = pg_temp.i('a1');
+select pg_temp.keep('next', (select next_number::text from payment_request_settings where org_id = pg_temp.i('0a')));
+select pg_temp.keep('stuck', pg_temp.draft('a5', '{"description": "Stuck", "handling": "fast_track", "handling_reason": "Now"}')::text);
+select is(pg_temp.answer('a5', pg_temp.g('stuck')::uuid) ->> 'message', 'PR_NO_APPROVER: no other person can decide the step fast_track', 'the refusal names the step');
+select is(current_setting('response.status', true), '400', 'the client gets it as an error');
+select is(pg_temp.told('Payment request has no approver', pg_temp.g('stuck')::uuid), 'a1', 'the Admins are told, although the send is refused');
+select is((select concat_ws(' ', x.status, coalesce(x.number, '-'), x.round, coalesce(x.procurement_id::text, '-'), (select count(*) from payment_request_steps s where s.request_id = x.id), (select count(*) from procurements p where p.title = 'Stuck'),
+  (select count(*) from payment_request_events e where e.request_id = x.id and e.kind = 'sent')) from payment_requests x where x.id = pg_temp.g('stuck')::uuid), 'draft - 0 - 0 0 0', 'the draft stays a draft without a number, a purchase, a step and a history of a send');
+select is((select next_number::text from payment_request_settings where org_id = pg_temp.i('0a')), pg_temp.g('next'), 'and no number is used');
 update profiles p set status = w.status::profile_status from who w where p.id = pg_temp.i(w.k);
 
 -- An overhead request never waits for an Operational Manager, who does not read it.
@@ -384,6 +441,23 @@ select is((select coalesce(jsonb_agg(x order by x), '[]') from jsonb_array_eleme
 select is(pg_temp.as(p.k, format('select payment_request_detail(%L)->''request''->>''description''', pg_temp.g('none'))), case when p.k in ('a1', 'a2', 'a3', 'a4', 'a5', 'a9', 'aa') then 'A crane' else 'P0002 payment' end, 'the request opens for: ' || p.name)
   from who p where p.status = 'active' and p.job is distinct from 'field_user' order by p.k;
 select is(pg_temp.list('a4', '{}', '$.rows[0].description'), '["Urgent pump"]', 'an urgent request is the first of the list');
+-- The order: urgent, fast track and the rest. A request that no longer waits has no priority.
+update payment_requests x set created_at = v.at, sent_at = case when x.sent_at is not null then v.at end
+  from (select r.id, now() - make_interval(mins => (row_number() over (order by md5(r.id::text)))::int) as at from payment_requests r where r.org_id = pg_temp.i('0a')) v where v.id = x.id;
+create function pg_temp.ordered() returns jsonb language sql as $$
+  select jsonb_agg(r.id order by array_position(array['urgent', 'fast_track', 'normal'], case when r.status = 'waiting' then r.handling else 'normal' end), coalesce(r.sent_at, r.created_at), r.id)
+    from payment_requests r where pg_temp.reads('a4') ? r.id::text $$;
+select is((select count(distinct handling)::int from payment_requests where status = 'waiting' and org_id = pg_temp.i('0a')), 3, 'the list holds the three kinds');
+select is(pg_temp.list('a4'), pg_temp.ordered(), 'urgent first, fast track next, then the rest, each from the oldest');
+-- The cursor carries the rank of its row, so the next page starts there also when that request is decided in between.
+create function pg_temp.left_out(n int) returns int language plpgsql as $$ declare one jsonb := pg_temp.as('a4', format('select payment_requests_list(''{}'', null, %s)', n))::jsonb; two jsonb; v_id uuid := (one #>> '{next_cursor,id}')::uuid; v_was text; begin
+  select status into v_was from payment_requests where id = v_id;
+  update payment_requests set status = 'cancelled' where id = v_id;
+  two := pg_temp.as('a4', format('select payment_requests_list(''{}'', %L, 1000)', one -> 'next_cursor'))::jsonb;
+  update payment_requests set status = v_was where id = v_id;
+  return (select count(*) from jsonb_array_elements_text(pg_temp.reads('a4')) x where not jsonb_path_query_array(one, '$.rows[*].id') || jsonb_path_query_array(two, '$.rows[*].id') ? x); end $$;
+select is(pg_temp.left_out(n), 0, format('no row is left out when the last of %s rows is decided before the next page', n)) from generate_series(1, 2) n;
+select is(pg_temp.as('a4', format('select payment_requests_list(''{}'', %L)::text', jsonb_build_object('at', now(), 'id', pg_temp.g('d')))), '22023 unknown', 'a cursor without its rank is refused');
 select is(pg_temp.as('a4', 'select payment_requests_list(''{"group": "waiting_for_me"}'')->''counts''->>''waiting_for_me'''), jsonb_array_length(pg_temp.list('a4', '{"group": "waiting_for_me"}'))::text, 'the count of a group is the length of its list');
 select is(pg_temp.list('a5', '{"group": "returned"}'), jsonb_build_array(pg_temp.g('d')), 'the returned group holds the returned request');
 select is((select bool_and(x #>> '{}' in ('approved', 'rejected', 'cancelled', 'imported')) from jsonb_array_elements(pg_temp.list('a5', '{"group": "done"}', '$.rows[*].status')) x), true, 'the done group holds closed requests');
@@ -400,6 +474,20 @@ select is(pg_temp.as(p.k, format('select (payment_request_context(%L)->''purchas
 select is(pg_temp.as('b4', format('select payment_request_context(%L)::text', pg_temp.i('c1'))), 'P0002 purchase', 'the purchase of another organisation is not found');
 select is(pg_temp.as('a5', format('select payment_request_context(null, %L)::text', pg_temp.i('82'))), 'P0002 project', 'the project of another organisation is not found');
 select is(jsonb_path_query_array(pg_temp.as('a5', 'select payment_request_context(null, null, ''service'', 100)')::jsonb, '$.required_documents[*].name'), '["Supplier invoice", "Added later"]', 'the form gets the documents for the kind and the amount');
+-- ── a request of the history that was open ─────────────────────────────────────────────────────────
+-- An Admin imports it as a draft, its requester sends it and it is paid. The counts of the month take it on neither side, as every request of the history.
+select pg_temp.as('a1', format('select payment_request_import_save(%L, %L)::text', jsonb_build_array(jsonb_build_object('n', 1, 'source_row_id', 'OPEN-1', 'request_number', 'OLD-1', 'status', 'Open', 'requested_on', '2026-04-02', 'requester_name', 'Requester',
+  'supplier_name', 'Supplier Alpha', 'invoice_number', 'OLD-INV-1', 'invoice_date', '2026-04-01', 'amount', '10', 'currency', 'IDR', 'description', 'An open old request')), pg_temp.i('1b')));
+select pg_temp.keep('old', (select id::text from payment_requests where org_id = pg_temp.i('0a') and number = 'OLD-1'));
+select pg_temp.save('a5', pg_temp.g('old')::uuid, '{"doc_kind": "goods", "tax_treatment": "inclusive"}');
+select is(pg_temp.send('a5', pg_temp.g('old')::uuid), 'OLD-1', 'an open request of the history is sent with its old number');
+set local session_replication_role = replica;
+insert into procurement_invoices (id, org_id, procurement_id, status, invoice_date, amount, currency, tax_treatment, tax_amount, payment_request_id)
+values (pg_temp.i('5f'), pg_temp.i('0a'), pg_temp.fact(pg_temp.g('old')::uuid, 'procurement_id')::uuid, 'Received', '2026-05-01', 10, 'IDR', 'inclusive', 0, pg_temp.g('old')::uuid);
+insert into payments (org_id, procurement_id, invoice_id, status, date, amount, currency) values (pg_temp.i('0a'), pg_temp.fact(pg_temp.g('old')::uuid, 'procurement_id')::uuid, pg_temp.i('5f'), 'Paid', '2026-05-10', 10, 'IDR');
+update payment_requests set bill_id = pg_temp.i('5f'), bill_state = 'done', status = 'approved' where id = pg_temp.g('old')::uuid;
+set local session_replication_role = origin;
+select is(pg_temp.as('a4', 'select payment_request_kr_counts(''2026-05-01'')::text')::jsonb, '{"month": "2026-05-01", "from_request": 0, "direct": 0, "direct_payments": [], "paid_without_document": 0}'::jsonb, 'its payment counts neither as a payment with a request nor as a direct one');
 -- ── hidden prices ─────────────────────────────────────────────────────────────────────────────────
 -- hp: sent by a5 on the site for 100 with tax 10, paid 40. a3 held and decided the project step. a6 is now the manager of the project and holds nothing.
 update payment_request_settings set documents_check_on = true where org_id = pg_temp.i('0a');
@@ -421,6 +509,9 @@ begin
     coalesce(d #>> '{steps,0,tax_amount}', '-'), (select string_agg(coalesce(nullif(e #> array['data', k], 'null') #>> '{}', '-'), ' ' order by k) from jsonb_array_elements(d -> 'events') e, unnest(array['amount', 'lines', 'tax_amount', 'withheld_amount']) k where e ->> 'kind' = 'tax_chosen'),
     coalesce(d ->> 'paid_amount', '-'), coalesce(nullif(d -> 'order_comparison', 'null')::text, '-'));
 end $$;
+-- The words and the details of a refusal.
+create function pg_temp.said(u text, q text) returns text language plpgsql as $$ declare d text; begin perform pg_temp.act(pg_temp.i(u)); execute q; return null;
+exception when others then get stacked diagnostics d = pg_exception_detail; perform pg_temp.act(null); return concat_ws(' ', sqlerrm, d); end $$;
 select is(pg_temp.amounts('a6') not like '-%', true, 'without the setting every reader reads the amounts');
 update organizations set hide_prices_from_requesters = true where id = pg_temp.i('0a');
 select is(pg_temp.amounts('a6'), '- / - - / - / - - - - / - / -', 'a reader who may not see prices gets null for each amount in the list, the detail and its events');
@@ -428,6 +519,7 @@ select is(pg_temp.as('a6', format('select concat_ws('' '', r #>> ''{steps,0,tax_
 select is(pg_temp.amounts('a5'), '100.00 / 100.00 10.00 / 2.00 / 100 [{"rate": 100}] 2 2 / 40.00 / -', 'the requester reads the amounts of the own request, and nothing of the purchase');
 update payment_request_readers set user_id = pg_temp.i('ab') where request_id = pg_temp.g('hp')::uuid and reason = 'holder' and user_id = pg_temp.i('a3');
 delete from built_in_role_capabilities where role_key = 'project_administrator' and capability = 'sees_prices';
+select is(pg_temp.said('a5', format('select payment_request_send(%L)', pg_temp.on('c1', '{"amount": 5000}'))), 'PR_ABOVE_APPROVED: the bills of the purchase would be above its approved amount ' || jsonb_build_object('procurement_id', pg_temp.i('c1'))::text, 'the refusal above the approved amount gives no amount to a person who may not see prices');
 select is(pg_temp.amounts('ab'), pg_temp.amounts('a5'), 'a person who held a step reads the amounts of that request, and nothing of the purchase');
 select is(pg_temp.amounts('a4') like '100.00 / 100.00 10.00 / 2.00 / 100 [{"rate": 100}] 2 2 / 40.00 / %', true, 'Finance reads the amounts');
 select is(pg_temp.as('a5', format('select c ? %L and c->>%1$L is null from (select payment_request_context(%L)->''purchase'' c) x', k, pg_temp.i('c1'))), 'true', 'a person who may not see prices gets no ' || k) from unnest(array['approved_total', 'billed_total']) k;

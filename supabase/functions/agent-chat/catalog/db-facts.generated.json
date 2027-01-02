@@ -58549,6 +58549,15 @@
     },
     {
       "schema": "public",
+      "name": "payment_request_assert_complete",
+      "arguments": "r payment_requests",
+      "argumentNames": [
+        "r"
+      ],
+      "execute": false
+    },
+    {
+      "schema": "public",
       "name": "payment_request_assert_no_duplicate_invoice",
       "arguments": "p_org uuid, p_supplier_id uuid, p_new_supplier_name text, p_invoice_number text, p_procurement_id uuid, p_route text, p_except_request_id uuid DEFAULT NULL::uuid",
       "argumentNames": [
@@ -58861,6 +58870,17 @@
     },
     {
       "schema": "public",
+      "name": "payment_request_invoice_key",
+      "arguments": "p_supplier_id uuid, p_new_supplier_name text, p_invoice_number text",
+      "argumentNames": [
+        "p_supplier_id",
+        "p_new_supplier_name",
+        "p_invoice_number"
+      ],
+      "execute": false
+    },
+    {
+      "schema": "public",
       "name": "payment_request_keeps_purchase_open",
       "arguments": "p_procurement_id uuid",
       "argumentNames": [
@@ -59162,6 +59182,16 @@
       "arguments": "p_why text",
       "argumentNames": [
         "p_why"
+      ],
+      "execute": false
+    },
+    {
+      "schema": "public",
+      "name": "payment_request_rank",
+      "arguments": "p_status text, p_handling text",
+      "argumentNames": [
+        "p_status",
+        "p_handling"
       ],
       "execute": false
     },

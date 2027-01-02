@@ -76,7 +76,7 @@ insert into a values ('list', pg_temp.call('a4', 'payment_requests_list(''{}'', 
   ('waiting', pg_temp.call('a4', 'payment_requests_list(''{"status": "waiting"}'')'));
 select pg_temp.fits(j, 'rows a, counts o, paused b, next_cursor o?', 'the list') from a where k in ('list', 'all');
 select pg_temp.fits(j -> 'counts', 'all n, mine n, waiting_for_me n, returned n, done n', 'the counts') from a where k = 'list';
-select pg_temp.fits(j -> 'next_cursor', 'at s, id s', 'the cursor of the list') from a where k = 'list';
+select pg_temp.fits(j -> 'next_cursor', 'rank n, at s, id s', 'the cursor of the list') from a where k = 'list';
 select pg_temp.rows_fit(j -> 'rows', pg_temp.t('list row'), 'a row of the list') from a where k = 'all';
 select pg_temp.rows_fit(j -> 'rows' -> 0 -> 'waiting', pg_temp.t('waiting'), 'an open step of the list') from a where k = 'waiting';
 select pg_temp.rows_fit(j #> '{rows,0,waiting,0,holders}', pg_temp.t('name'), 'a person of an open step') from a where k = 'waiting';

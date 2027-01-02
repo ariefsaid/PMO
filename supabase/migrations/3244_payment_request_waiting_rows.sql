@@ -1,12 +1,12 @@
 -- Payment requests, second story: the requests and the payment lists that wait for the caller.
 -- my_waiting_decisions is restated from 3186 with two more kinds, payment_request and payment_list. The waiting count, the Home list and the chips
--- read this one function. A fast track request comes first. Both kinds are empty while payment requests are off in the organisation.
+-- read this one function. Urgent requests come first, fast track requests next (payment_request_rank, 3235). Both kinds are empty while payment requests are off in the organisation.
 -- ONE ROW FOR ONE DECISION. A request without an order makes a purchase, and both wait for the same approver. A person who holds the waiting project step
 -- or fast track step of the request sees the request only, when that decision approves the purchase too (payment_request_approves_purchase). A person
 -- who sees only the purchase keeps the purchase. payment_request_waiting_purchases
 -- names those purchases, as the caller and under row security, and the count (3118), the Home list (3180) and the Approvals list (2911) leave them out.
 -- Test: supabase/tests/3244_payment_request_waiting_rows.test.sql. Rollback: rollback/3244_payment_request_waiting_rows_down.sql.
--- drops: my_waiting_decisions() | "order by waiting.created_at asc nulls last, waiting.kind asc, waiting.record_id asc;" | the fast track requests come first; the rest keeps its order
+-- drops: my_waiting_decisions() | "order by waiting.created_at asc nulls last, waiting.kind asc, waiting.record_id asc;" | the urgent and the fast track requests come first; the rest keeps its order
 -- drops: my_waiting_for_you_count() | "v_total := v_total + (select count(*) from public.my_waiting_decisions());" | the same read, which now also gives the ids of the payment requests
 -- drops: approvals_inbox(user_role) | "into v_part, v_ids;" | the same line with the purchases to leave out
 -- drops: approvals_inbox(user_role) | "v_window date := ((now() at time zone 'UTC')::date - 90);" | the 90 days end on the day of the organisation, as check-org-today requires
@@ -174,7 +174,8 @@ begin
    where pl.org_id = v_org and pl.status = 'sent' and pl.decider_id = v_uid and v_role in ('Executive', 'Admin')                            -- mut:pr_wait_list
      and public.payment_request_off_reason(v_org) is null
     ) as waiting(kind, record_id, project_id, title, created_at)
-   order by (waiting.kind = 'payment_request' and exists (select 1 from public.payment_requests f where f.id = waiting.record_id and f.handling = 'fast_track')) desc,  -- mut:pr_wait_fast
+   order by coalesce((select public.payment_request_rank(f.status, f.handling) from public.payment_requests f where waiting.kind = 'payment_request' and f.id = waiting.record_id),
+                     public.payment_request_rank(null, null)),                                                                              -- mut:pr_wait_rank
             waiting.created_at asc nulls last, waiting.kind asc, waiting.record_id asc;
 end; $$;
 

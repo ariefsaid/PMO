@@ -184,7 +184,8 @@ export type PaymentRequestListGroup = (typeof REQUEST_LIST_GROUPS)[number];
 export type PaymentRequestListFilter = {
   group?: PaymentRequestListGroup; search?: string; project_id?: string; supplier_id?: string; requester_id?: string; handling?: PaymentRequestHandling; status?: PaymentRequestStatus;
 };
-export type PaymentRequestListCursor = { at: string; id: string };
+/** The last row of a page. `rank` is the priority that it had there. */
+export type PaymentRequestListCursor = { rank: number; at: string; id: string };
 export interface WaitingStepOfRequest { step: PaymentRequestStep; opened_at: string; holders: PersonName[] }
 export interface PaymentRequestListRow {
   id: string; number: string | null; status: PaymentRequestStatus; origin: 'native' | 'imported'; handling: PaymentRequestHandling;
