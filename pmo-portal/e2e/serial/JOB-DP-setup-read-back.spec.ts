@@ -4,7 +4,7 @@
  * INV-2, INV-4). July 2026 has 23 working days, so a monthly cost of 2,300 is 100 each working day. Every name and amount is made up.
  */
 import { test, expect, type Locator, type Page } from '@playwright/test';
-import { exactly, pickComboboxOption } from '../helpers';
+import { exactly, pickComboboxOption, waitForFonts } from '../helpers';
 import { withOwnSettings } from '../support/dailyProfitSettings';
 import { FINANCE_ID, ORG_ID, PM_ID, cleanupAll, need, ok, ownProject, runId, serviceClient, sqlAsOwner } from '../support/jobFixtures';
 import { jobRoleUser } from '../support/jobRole';
@@ -50,6 +50,7 @@ const group = (panel: Locator, key: string) => panel.getByTestId(`daily-profit-g
 const setDate = async (field: Locator, day: string) => { await field.fill(day); await field.blur(); };
 /** A control that a finger can hit, and a page that does not scroll sideways (390 px). */
 async function fitsPhone(page: Page, target: Locator) {
+  await waitForFonts(page);
   expect((await target.boundingBox())!.height).toBeGreaterThanOrEqual(44);
   expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
 }
