@@ -431,6 +431,14 @@ describe('the request page', () => {
       expect(screen.getByText(/^Waiting since 3 Nov/)).toBeInTheDocument();
       expect(order('Steps', 'Invoice amount', 'Documents', 'History')).toBe(true);
     });
+    it('a long supplier name takes another line and leaves the request number whole', async () => {
+      session.phone = true;
+      api.get.mockResolvedValue(detail({ supplier_name: 'Lifting and Scaffolding Services of the North' }));
+      open('/payment-requests/r1');
+      const number = await screen.findByText('PR-0001', { exact: true, selector: '.record-id' });
+      expect(number.parentElement).toHaveTextContent('Lifting and Scaffolding Services of the North · PR-0001');
+      expect(number.parentElement?.closest('.record-id')).toBeNull();
+    });
     it('the person who decides reads the facts, then the open files, then the history', async () => {
       session.phone = true;
       api.get.mockResolvedValue(mine('project', { order_comparison: { approved_total: 5000, billed_total: 100, received_value: 900, this_request: 1000, currency: 'USD' } }));

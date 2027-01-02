@@ -317,7 +317,8 @@ const RequestRecord: React.FC<{ detail: PaymentRequestDetail }> = ({ detail }) =
             )}
             meta={(
               <span className="flex min-w-0 flex-wrap items-center gap-x-4 gap-y-1">
-                {(phone || request.number) && <span className="record-id">{(phone ? [supplierName, request.number] : [request.number]).filter(Boolean).join(' · ')}</span>}
+                {/* The number is one token that never breaks, so a long supplier name beside it wraps on its own. */}
+                {((phone && supplierName) || request.number) && <span className="min-w-0">{phone && supplierName}{phone && supplierName && request.number && ' · '}{request.number && <span className="record-id">{request.number}</span>}</span>}
                 {!phone && asker}
               </span>
             )}
