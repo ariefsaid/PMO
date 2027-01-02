@@ -24,7 +24,7 @@ export const FinanceApproval: React.FC<FinanceApprovalProps> = ({ detail }) => {
   return (
     <>
       <SimilarBills detail={detail} />
-      {detail.may.record_match_lines && detail.request.procurement_id && <MatchLines key={held.id} detail={detail} stepId={held.id} notes="finance" />}
+      {detail.may.record_match_lines && detail.request.procurement_id && <MatchLines key={held.id} detail={detail} held={held} notes="finance" />}
       <PayAmounts detail={detail} />
     </>
   );

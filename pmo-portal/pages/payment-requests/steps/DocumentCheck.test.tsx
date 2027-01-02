@@ -25,7 +25,7 @@ describe('DocumentCheck', () => {
     h.items.mockResolvedValue([{ id: 'i1', name: 'Crane hour', quantity: '40', rate: '100' }, { id: 'i2', name: 'Diesel', quantity: '10', rate: '5' }]);
     h.settings.mockResolvedValue({ enabled: true, quantityTolerancePct: '0', amountTolerancePct: '1' });
     h.matches.mockResolvedValue(new Map([['b1', { lines: [{ itemId: 'i1', received: '12', billedToDate: '2' }] }]]));
-    h.record.mockResolvedValue(undefined); h.decide.mockResolvedValue({});
+    h.record.mockResolvedValue('seen-with-lines'); h.decide.mockResolvedValue({});
   });
 
   it('is for the holder of the document check only', () => {
@@ -55,15 +55,15 @@ describe('DocumentCheck', () => {
     both(checking({ match_lines: [{ item_id: 'i2', quantity: 1, rate: 5 } as never] }));
     await userEvent.type(await screen.findByLabelText('Billed, Crane hour'), '99');
     await userEvent.click(screen.getByRole('button', { name: 'Documents complete' }));
-    await waitFor(() => expect(h.decide).toHaveBeenCalledWith({ stepId: 's-documents', decision: 'approve' }));
-    expect(h.record).toHaveBeenCalledWith({ requestId: 'r1', lines: [{ item_id: 'i1', quantity: 99, rate: 100 }, { item_id: 'i2', quantity: 1, rate: 5 }], expected: [{ item_id: 'i2', quantity: 1, rate: 5 }] });
+    await waitFor(() => expect(h.decide).toHaveBeenCalledWith({ stepId: 's-documents', decision: 'approve', seen: 'seen-with-lines' }));
+    expect(h.record).toHaveBeenCalledWith({ requestId: 'r1', lines: [{ item_id: 'i1', quantity: 99, rate: 100 }, { item_id: 'i2', quantity: 1, rate: 5 }], seen: 'seen-documents' });
     expect(h.record.mock.invocationCallOrder[0]).toBeLessThan(h.decide.mock.invocationCallOrder[0]);
   });
   it('does not save lines that did not change, nor empty lines', async () => {
     both(checking());
     await screen.findByLabelText('Billed, Crane hour');
     await userEvent.click(screen.getByRole('button', { name: 'Documents complete' }));
-    await waitFor(() => expect(h.decide).toHaveBeenCalled());
+    await waitFor(() => expect(h.decide).toHaveBeenCalledWith({ stepId: 's-documents', decision: 'approve', seen: 'seen-documents' }));
     expect(h.record).not.toHaveBeenCalled();
   });
   it('a quantity that cannot be read stops the approval and says where', async () => {

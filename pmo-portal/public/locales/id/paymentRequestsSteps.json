@@ -116,6 +116,7 @@
     "decidedBy": "{{name}} lebih dulu memutuskan langkah ini",
     "changedTitle": "Permintaan ini berubah saat Anda membacanya",
     "changed": "Halaman menampilkan keadaan terbaru. Tidak ada yang tersimpan.",
+    "readAgain": "Permintaan ini berubah. Baca lagi.",
     "gateReceipt": "Organisasi Anda membutuhkan penerimaan barang sebelum invoice. Catat penerimaan dulu.",
     "gateApproval": "Pengadaan {{purchase}} belum disetujui. Invoice dapat dibuat setelah pengadaan disetujui.",
     "currency": "Mata uang permintaan ({{request}}) berbeda dari pesanan ({{order}}). Kembalikan kepada pemohon untuk diperbaiki."

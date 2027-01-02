@@ -10,8 +10,8 @@ export interface StepEntry {
   reason: string | null;
   /** What the panel sends with an approval. */
   input?: () => Pick<DecideStepInput, 'comment' | 'taxType' | 'taxAmount'>;
-  /** What is saved before the approval, such as the lines of the invoice. */
-  before?: () => Promise<unknown>;
+  /** What is saved before the approval, such as the lines of the invoice. It returns the `seen` of the step when the save changed it. */
+  before?: () => Promise<Pick<DecideStepInput, 'seen'> | void>;
 }
 type Listener = () => void;
 
@@ -47,10 +47,11 @@ export function useStepReason(stepId: string | null): string | null {
 }
 
 /** Saves what the panels hold, then returns what they send with the approval. */
-export async function collectStepEntries(stepId: string): Promise<Pick<DecideStepInput, 'comment' | 'taxType' | 'taxAmount'>> {
+export async function collectStepEntries(stepId: string): Promise<Partial<Pick<DecideStepInput, 'seen' | 'comment' | 'taxType' | 'taxAmount'>>> {
   const held = [...(entries.get(stepId)?.values() ?? [])];
-  for (const entry of held) await entry.before?.();
-  return Object.assign({}, ...held.map((entry) => entry.input?.() ?? {}));
+  const saved: Partial<Pick<DecideStepInput, 'seen'>> = {};
+  for (const entry of held) Object.assign(saved, await entry.before?.());
+  return Object.assign(saved, ...held.map((entry) => entry.input?.() ?? {}));
 }
 
 /** The last refusal of a decision on this request. It stays when the page loads again, so the person can read why. */

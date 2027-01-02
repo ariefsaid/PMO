@@ -19,7 +19,7 @@ export const paymentRequestRepository: PaymentRequestRepository = {
   send: (id) => wrap(() => dal.sendRequest(id)),
   cancel: (id, reason) => wrap(() => dal.cancelRequest(id, reason)),
   decide: (input) => wrap(() => dal.decideStep(input)),
-  recordMatchLines: (requestId, lines, expected) => wrap(() => dal.recordMatchLines(requestId, lines, expected)),
+  recordMatchLines: (requestId, lines, seen) => wrap(() => dal.recordMatchLines(requestId, lines, seen)),
   saveStepPeople: (step, userIds, expectedUserIds) => wrap(() => dal.saveStepPeople(step, userIds, expectedUserIds)),
   refreshHolders: () => wrap(() => dal.refreshHolders()),
   takeOver: (id) => wrap(() => dal.takeOverRequest(id)),

@@ -35,7 +35,7 @@ describe('TaxCheck', () => {
     expect(amount()).toHaveAccessibleDescription(/2% of IDR.1,000, supplier rate/);
     expect(screen.getByText('Paid to supplier').nextSibling).toHaveTextContent('1,090');
     await userEvent.click(approve());
-    await waitFor(() => expect(h.decide).toHaveBeenCalledWith({ stepId: 's-tax', decision: 'approve', taxType: 'pph23', taxAmount: 20, comment: null }));
+    await waitFor(() => expect(h.decide).toHaveBeenCalledWith({ stepId: 's-tax', decision: 'approve', seen: 'seen-tax', taxType: 'pph23', taxAmount: 20, comment: null }));
   });
   it('the other tax type starts empty, because the rate of the supplier is not for it', async () => {
     show();
@@ -47,7 +47,7 @@ describe('TaxCheck', () => {
     show();
     await userEvent.click(screen.getByRole('radio', { name: 'None' }));
     await userEvent.click(approve());
-    await waitFor(() => expect(h.decide).toHaveBeenCalledWith({ stepId: 's-tax', decision: 'approve', taxType: null, taxAmount: null, comment: null }));
+    await waitFor(() => expect(h.decide).toHaveBeenCalledWith({ stepId: 's-tax', decision: 'approve', seen: 'seen-tax', taxType: null, taxAmount: null, comment: null }));
   });
   it('refuses a tax above the invoice and a tax of zero', async () => {
     show();

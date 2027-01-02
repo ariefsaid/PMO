@@ -21,7 +21,7 @@ export async function listOf<Row extends object>(call: PromiseLike<RpcAnswer>): 
   return data as Row[];
 }
 
-/** The same for an answer that is the id of the record. */
+/** The same for an answer that is one text, such as the id of the record. */
 export async function idOf(call: PromiseLike<RpcAnswer>): Promise<string> {
   const { data, error } = await call;
   if (error) throw toAppError(error);

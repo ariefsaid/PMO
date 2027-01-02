@@ -312,7 +312,7 @@ export function usePaymentRequestMutations() {
     send: useMutation({ mutationFn: (id: string) => requests.send(id), ...wide }),
     cancel: useMutation({ mutationFn: ({ id, reason }: { id: string; reason?: string | null }) => requests.cancel(id, reason), ...wide }),
     decide: useMutation({ mutationFn: (input: DecideStepInput) => requests.decide(input), ...wide }),
-    recordMatchLines: useMutation({ mutationFn: ({ requestId, lines, expected }: { requestId: string; lines: readonly MatchLineInput[]; expected?: readonly MatchLineInput[] | null }) => requests.recordMatchLines(requestId, lines, expected), ...own }),
+    recordMatchLines: useMutation({ mutationFn: ({ requestId, lines, seen }: { requestId: string; lines: readonly MatchLineInput[]; seen: string }) => requests.recordMatchLines(requestId, lines, seen), ...own }),
     saveStepPeople: useMutation({ mutationFn: ({ step, userIds, expectedUserIds }: { step: PaymentRequestNamedStep; userIds: readonly string[]; expectedUserIds?: readonly string[] | null }) => requests.saveStepPeople(step, userIds, expectedUserIds), ...wide }),
     refreshHolders: useMutation({ mutationFn: () => requests.refreshHolders(), ...wide }),
     takeOver: useMutation({ mutationFn: (id: string) => requests.takeOver(id), ...wide }),
