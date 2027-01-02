@@ -37187,6 +37187,17 @@ export type Database = {
         Args: { p_request_id: string }
         Returns: Json
       }
+      payment_request_erp_bill_refusal: {
+        Args: {
+          p_creates: boolean
+          p_key: string
+          p_org_id: string
+          p_payment_request_id: string
+          p_procurement_id: string
+          p_record_id: string
+        }
+        Returns: string
+      }
       payment_request_fast_track_bills: { Args: never; Returns: Json }
       payment_request_import_preview: { Args: { p_rows: Json }; Returns: Json }
       payment_request_import_result: {

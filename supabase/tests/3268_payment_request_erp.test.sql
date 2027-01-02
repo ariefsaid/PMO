@@ -12,6 +12,15 @@
 --   mut:erp_link_currency .. 'a bill in another currency is not linked'
 --   mut:erp_link_total ..... 'a bill of another amount is not linked'
 --   mut:erp_link_dead ...... 'a cancelled bill is not linked'
+--   mut:erp_tax_vat ........ 'a request with VAT needs the input VAT account'
+--   mut:erp_tax_withheld ... 'a request with withheld tax needs the account of its type'
+--   mut:erp_tax_company .... 'the connection names its company'
+--   mut:erp_bill_id ........ 'the id of a request is no direct bill and no direct key'
+--   mut:erp_bill_linked .... 'the bill of a request is not written directly'
+--   mut:erp_bill_released .. 'a request bill waits while the kind is not released'
+--   mut:erp_bill_one ....... 'a purchase with a request takes no direct bill'
+--   and in 3235: mut:erp_one_request and mut:erp_one_bill 'a purchase with a request takes no direct bill', mut:erp_one_linked 'a linked bill of the
+--   connected system is the bill of the purchase', mut:erp_one_on_its_way 'a direct bill on its way is the bill of the purchase'
 begin;
 create extension if not exists pgtap;
 select no_plan();
@@ -24,6 +33,10 @@ create function pg_temp.st(q text) returns text language plpgsql as $$
 begin execute q; return 'ok'; exception when others then return sqlstate || ' ' || split_part(sqlerrm, ':', 1); end $$;
 create function pg_temp.facts(r text) returns text language sql as $$
   select pg_temp.st(format('select public.payment_request_erp_bill_facts(%L)', pg_temp.i(r))) $$;
+-- The answer for one bill command: the code of the refusal, or ok.
+create function pg_temp.bill(p_creates boolean, p_record text, p_key text, p_purchase text, p_request text default null) returns text language sql as $$
+  select coalesce(split_part(public.payment_request_erp_bill_refusal(pg_temp.i('000a'), p_creates, pg_temp.i(p_record)::text, pg_temp.i(p_key)::text,
+    pg_temp.i(p_purchase)::text, pg_temp.i(p_request)::text), ':', 1), 'ok') $$;
 create function pg_temp.link(r text, b text) returns text language sql as $$
   select pg_temp.st(format('select public.payment_request_link_erp_bill(%L, %L)', pg_temp.i(r), pg_temp.i(b))) $$;
 
@@ -57,6 +70,8 @@ insert into payment_request_steps (org_id, request_id, round, step, status, deci
 insert into payment_request_readers (org_id, request_id, user_id, reason) values
   (pg_temp.i('000a'), pg_temp.i('1001'), pg_temp.i('00a4'), 'requester'), (pg_temp.i('000a'), pg_temp.i('1001'), pg_temp.i('00a6'), 'decider');
 insert into external_domain_ownership (org_id, external_tier, domain) values (pg_temp.i('000a'), 'erpnext', 'procurement');
+insert into external_org_bindings (org_id, external_tier, site_url, secret_ref, config) values (pg_temp.i('000a'), 'erpnext', 'https://erp.example.com', 'test', '{"company": "Demo Company"}');
+update organizations set input_vat_account = 'Input VAT - DC', pph23_payable_account = 'PPh 23 - DC' where id = pg_temp.i('000a');
 -- Mirrored bills: amount is the total before the withheld tax, as the mirror stores it.
 insert into procurement_invoices (id, org_id, procurement_id, status, amount, currency, tax_treatment, tax_amount, withheld_amount, erp_docstatus, erp_cancelled_at) values
   (pg_temp.i('0e01'), pg_temp.i('000a'), pg_temp.i('0c01'), 'Received', 111, 'IDR', 'inclusive', 11, 2, 1, null),
@@ -100,6 +115,20 @@ select pg_temp.act(pg_temp.i('00a1'));
 select is(pg_temp.facts('1001'), 'ok', 'an Admin gets the facts to send the bill again');
 select is(pg_temp.facts('1002'), 'ok', 'an Admin who is the requester may send it again too');
 select is(pg_temp.facts('1003'), '23514 PR_BAD_STATE', 'an Admin is refused before the Finance approval');
+-- The tax settings that the connected system needs are asked with the facts.
+reset role;
+update organizations set input_vat_account = null where id = pg_temp.i('000a');
+select is(pg_temp.facts('1001') || ', ' || pg_temp.facts('1002'), '23514 PR_ERP_TAX_SETUP, 23514 PR_ERP_TAX_SETUP', 'a request with VAT needs the input VAT account');
+update payment_requests set tax_amount = 0 where id = pg_temp.i('1002');
+select is(pg_temp.facts('1002'), 'ok', 'a request without a tax needs no tax account');
+update payment_requests set tax_amount = 11 where id = pg_temp.i('1002');
+update organizations set input_vat_account = 'Input VAT - DC', pph23_payable_account = null, pph4_2_payable_account = 'PPh 4(2) - DC' where id = pg_temp.i('000a');
+select is(pg_temp.facts('1001') || ', ' || pg_temp.facts('1002'), '23514 PR_ERP_TAX_SETUP, ok', 'a request with withheld tax needs the account of its type');
+update organizations set pph23_payable_account = 'PPh 23 - DC' where id = pg_temp.i('000a');
+update external_org_bindings set config = '{}' where org_id = pg_temp.i('000a');
+select is(pg_temp.facts('1001'), '23514 PR_ERP_TAX_SETUP', 'the connection names its company');
+update external_org_bindings set config = '{"company": "Demo Company"}' where org_id = pg_temp.i('000a');
+set local role authenticated;
 select pg_temp.act(pg_temp.i('00a3'));
 select is(pg_temp.facts('1001'), '42501 PR_NOT_HOLDER', 'a Finance user who is not the approver is refused');
 select pg_temp.act(pg_temp.i('00a4'));
@@ -116,6 +145,63 @@ set local role authenticated;
 select is(pg_temp.facts('1001') || ', ' || pg_temp.facts('1002'), 'P0002 payment request not found, P0002 payment request not found', 'an Admin of another organisation gets a missing id');
 reset role;
 update payment_requests set finance_approver_id = pg_temp.i('00a2') where id = pg_temp.i('1002');
+
+-- ── payment_request_erp_bill_refusal ───────────────────────────────────────────────────────────────
+-- 0c03 has no request and two bills of its own; 0c04 has an approved request whose bill 0e41 exists, and a cancelled one; 0c05 is empty.
+set local session_replication_role = replica;
+insert into procurements (id, org_id, title, requested_by_id, status, total_value, currency, approved_by_id) select
+  pg_temp.i(k), pg_temp.i('000a'), k, pg_temp.i('00a4'), 'Ordered', 1000, 'IDR', pg_temp.i('00a6') from unnest(array['0c03', '0c04', '0c05']) k;
+insert into procurement_invoices (id, org_id, procurement_id, status, amount, currency, tax_treatment, tax_amount, withheld_amount, erp_docstatus) values
+  (pg_temp.i('0e31'), pg_temp.i('000a'), pg_temp.i('0c03'), 'Received', 10, 'IDR', 'inclusive', 0, 0, 1),
+  (pg_temp.i('0e41'), pg_temp.i('000a'), pg_temp.i('0c04'), 'Received', 10, 'IDR', 'inclusive', 0, 0, 1);
+insert into payment_requests (id, org_id, number, status, origin, requester_id, procurement_id, supplier_id, doc_kind, invoice_number, invoice_date, amount, tax_treatment, tax_amount, currency, description, handling, round, bill_state, bill_id, finance_approver_id, sent_at) values
+  (pg_temp.i('1004'), pg_temp.i('000a'), 'E-4', 'approved', 'native', pg_temp.i('00a4'), pg_temp.i('0c04'), pg_temp.i('0f01'), 'goods', 'INV-4', '2026-12-04', 10, 'inclusive', 0, 'IDR', 'Gaskets', 'normal', 1, 'done', pg_temp.i('0e41'), pg_temp.i('00a2'), now());
+update procurement_invoices set payment_request_id = pg_temp.i('1004') where id = pg_temp.i('0e41');
+set local session_replication_role = origin;
+set local role authenticated;
+select is(pg_temp.st($q$ select pg_temp.bill(true, '2001', '2001', '0c05') $q$), '42501 permission denied for function payment_request_erp_bill_refusal', 'a signed-in person does not ask for the dispatch');
+reset role;
+set local role service_role;
+select is(pg_temp.bill(true, '2001', '2001', '0c05'), 'ok', 'a direct bill on a purchase without a request goes on');
+select is(pg_temp.bill(true, '2001', '2001', '0c03'), 'ok', 'a purchase without a request may still be billed in parts');
+select is(pg_temp.bill(false, '0e31', '2001', '0c03'), 'ok', 'a direct bill may be changed');
+select is(pg_temp.bill(true, '1001', '2001', '0c05') || ' ' || pg_temp.bill(true, '2001', '1003', '0c05') || ' ' || pg_temp.bill(false, '1001', '2001', '0c05'), 'PR_BILL_LINKED PR_BILL_LINKED PR_BILL_LINKED', 'the id of a request is no direct bill and no direct key');
+select is(pg_temp.bill(false, '0e41', '2001', '0c04') || ' ' || pg_temp.bill(true, '0e41', '2001', '0c04'), 'PR_BILL_LINKED PR_BILL_LINKED', 'the bill of a request is not written directly');
+select is(pg_temp.bill(true, '2001', '2001', '0c04') || ' ' || pg_temp.bill(true, '2001', '2001', '0c01'), 'PR_ERP_ONE_BILL PR_ERP_ONE_BILL', 'a purchase with a request takes no direct bill');
+select is(public.payment_request_erp_bill_refusal(pg_temp.i('000a'), true, 'not an id', 'a key', pg_temp.i('0c05')::text, null), null, 'a text that is no id names no request');
+-- A request that waits with another one on its purchase, and a request with a purchase that has a bill.
+select is(pg_temp.bill(true, '1002', '1002', '0c02', '1002'), 'PR_ERP_ONE_BILL', 'a request bill is one bill too');
+reset role;
+set local session_replication_role = replica;
+update payment_requests set status = 'draft' where id = pg_temp.i('1003');
+update procurement_invoices set procurement_id = pg_temp.i('0c03') where procurement_id = pg_temp.i('0c02');
+set local session_replication_role = origin;
+select is(pg_temp.bill(true, '1002', '1002', '0c02', '1002'), 'ok', 'the bill of the only request goes on');
+-- A direct bill that is on its way to the connected system counts for a request, and a refused one does not.
+set local session_replication_role = replica;
+insert into external_command_outbox (org_id, domain, pmo_record_id, idempotency_key, external_tier, operation, state, payload) values
+  (pg_temp.i('000a'), 'procurement', pg_temp.i('2001')::text, 'direct-bill-key-1', 'erpnext', 'create', 'pending', jsonb_build_object('erp_doc_kind', 'purchase-invoice', 'procurementId', pg_temp.i('0c02')));
+select is(pg_temp.bill(true, '1002', '1002', '0c02', '1002'), 'PR_ERP_ONE_BILL', 'a direct bill on its way is the bill of the purchase');
+update external_command_outbox set state = 'failed' where idempotency_key = 'direct-bill-key-1';
+select is(pg_temp.bill(true, '1002', '1002', '0c02', '1002'), 'ok', 'a direct bill that failed is not');
+update external_command_outbox set state = 'pending', pmo_record_id = pg_temp.i('1002')::text where idempotency_key = 'direct-bill-key-1';
+select is(pg_temp.bill(true, '1002', '1002', '0c02', '1002'), 'ok', 'the stored command of the request itself is not another bill');
+delete from external_command_outbox where idempotency_key = 'direct-bill-key-1';
+-- So does a bill that was made in the connected system and linked to the purchase.
+insert into erp_purchase_documents (id, org_id, erp_doctype, erp_name, erp_docstatus, erp_modified) values (pg_temp.i('7001'), pg_temp.i('000a'), 'Purchase Invoice', 'PINV-7', 1, '2026-12-01');
+insert into procurement_erp_links (org_id, procurement_id, erp_purchase_document_id) values (pg_temp.i('000a'), pg_temp.i('0c02'), pg_temp.i('7001'));
+select is(pg_temp.bill(true, '1002', '1002', '0c02', '1002'), 'PR_ERP_ONE_BILL', 'a linked bill of the connected system is the bill of the purchase');
+delete from procurement_erp_links where erp_purchase_document_id = pg_temp.i('7001');
+delete from erp_purchase_documents where id = pg_temp.i('7001');
+update payment_request_erp_release set ready = false where kind = 'erpnext';
+select is(pg_temp.bill(true, '1002', '1002', '0c02', '1002'), 'PR_ERP_OWNED', 'a request bill waits while the kind is not released');
+select is(pg_temp.bill(true, '2001', '2001', '0c05'), 'ok', 'a direct bill does not ask for the release');
+update payment_request_erp_release set ready = true where kind = 'erpnext';
+update payment_requests set status = 'waiting' where id = pg_temp.i('1003');
+update procurement_invoices set procurement_id = pg_temp.i('0c02') where id in (pg_temp.i('0e02'), pg_temp.i('0e08'));
+delete from payment_requests where id = pg_temp.i('1004');
+delete from procurement_invoices where id = pg_temp.i('0e41');
+set local session_replication_role = origin;
 
 -- ── payment_request_link_erp_bill ──────────────────────────────────────────────────────────────────
 select pg_temp.act(null);

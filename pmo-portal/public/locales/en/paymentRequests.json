@@ -88,6 +88,8 @@
     "step_skipped": "Step skipped",
     "approved": "Approved",
     "bill_created": "Bill created",
+    "bill_sent": "Bill sent to the connected system",
+    "bill_sent_again": "Bill sent to the connected system again",
     "bill_linked": "Bill linked from the connected system",
     "rejected": "Rejected",
     "cancelled": "Cancelled",

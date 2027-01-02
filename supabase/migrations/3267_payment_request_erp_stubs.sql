@@ -12,7 +12,8 @@
 -- The facts that the push command carries. The request id is the command key, so a retry gives the same ERP document.
 -- Returns: PaymentRequestErpBillFacts: {request_id, procurement_id, amount, tax_treatment, tax_amount, withheld_type, withheld_amount,
 --   invoice_number, invoice_date, currency, description}.
--- Refuses: PR_NOT_HOLDER, PR_BAD_STATE (the request does not wait for a bill).
+-- Refuses: PR_NOT_HOLDER, PR_BAD_STATE (the request does not wait for a bill), PR_ERP_TAX_SETUP (the connected system needs a tax setting that
+--   PMO does not have).
 create function public.payment_request_erp_bill_facts(p_request_id uuid) returns jsonb
   language plpgsql stable security definer set search_path = public, pg_temp as $$
 begin
@@ -23,6 +24,20 @@ begin
 end $$;
 revoke all on function public.payment_request_erp_bill_facts(uuid) from public, anon, authenticated, service_role;
 grant execute on function public.payment_request_erp_bill_facts(uuid) to authenticated;
+
+-- ── payment_request_erp_bill_refusal ───────────────────────────────────────────────────────────────────────
+-- Built by: ERP part, 3268.
+-- Called by: the ERP dispatch with the service role, for each command that makes or changes a supplier bill, and again for a queued one.
+-- p_creates is true for a new bill. p_payment_request_id is null for a bill without a request. The ids are texts, because a command key can be any text.
+-- Returns: the refusal, or null when the bill may be written.
+-- Answers: PR_BILL_LINKED (the record or the key belongs to a request), PR_ERP_OWNED (the ERP kind is not released), PR_ERP_ONE_BILL.
+create function public.payment_request_erp_bill_refusal(p_org_id uuid, p_creates boolean, p_record_id text, p_key text, p_procurement_id text, p_payment_request_id text) returns text
+  language plpgsql stable security definer set search_path = public, pg_temp as $$
+begin
+  raise exception 'PR_NOT_BUILT: this function is not built yet' using errcode = '0A000';
+end $$;
+revoke all on function public.payment_request_erp_bill_refusal(uuid, boolean, text, text, text, text) from public, anon, authenticated, service_role;
+grant execute on function public.payment_request_erp_bill_refusal(uuid, boolean, text, text, text, text) to service_role;
 
 -- ── payment_request_link_erp_bill ──────────────────────────────────────────────────────────────────────────
 -- Built by: ERP part, 3268.

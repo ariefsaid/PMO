@@ -51,11 +51,11 @@ export type AccountingReferenceEntity = (typeof REFERENCE_ENTITIES)[number];
 export type TaxTreatment = 'inclusive' | 'exclusive';
 export type BudgetCategory = Enums<'budget_category'>;
 
-/** `payment_request_events.kind`. The functions write these kinds and no other, and the history has one text for each. */
+/** `payment_request_events.kind`. The functions and the ERP dispatch write these kinds and no other, and the history has one text for each. */
 export const REQUEST_EVENT_KINDS = [
   'created', 'sent', 'sent_again', 'file_added', 'file_replaced', 'file_unlinked', 'match_lines_recorded', 'step_approved', 'step_returned',
-  'step_skipped', 'approved', 'bill_created', 'bill_linked', 'rejected', 'cancelled', 'holders_changed', 'taken_over', 'order_linked',
-  'route_changed', 'tax_chosen', 'direct_bill_recorded', 'paid', 'imported',
+  'step_skipped', 'approved', 'bill_created', 'bill_sent', 'bill_sent_again', 'bill_linked', 'rejected', 'cancelled', 'holders_changed',
+  'taken_over', 'order_linked', 'route_changed', 'tax_chosen', 'direct_bill_recorded', 'paid', 'imported',
 ] as const;
 export type PaymentRequestEventKind = (typeof REQUEST_EVENT_KINDS)[number];
 /** `payment_list_events.kind`. */
@@ -69,8 +69,8 @@ export const REFUSAL_CODES = [
   'PR_PURCHASE_UNKNOWN', 'PR_SUBCONTRACT_CAPTURE', 'PR_NEEDS_SUPPLIER', 'PR_REASON_REQUIRED', 'PR_COMMENT_REQUIRED', 'PR_CURRENCY',
   'PR_NO_APPROVER', 'PR_ERP_ONE_BILL', 'PR_FILE_PATH', 'PR_FILE_SIZE', 'PR_SELF', 'PR_NOT_HOLDER', 'PR_SECOND_PERSON', 'PR_MATCH_OFF',
   'PR_MATCH_LINE', 'PR_CANNOT_HOLD', 'PR_REQUESTER_ACTIVE', 'PR_ORDER_MISMATCH', 'PR_ORDER_NOT_APPROVED', 'PR_TAX_TYPE', 'PR_TAX_NOT_CHOSEN',
-  'PR_PAYER_REQUESTER', 'PR_PAYER_APPROVER', 'PR_BILL_PENDING', 'PR_BILL_MISMATCH', 'PR_LIST_STATE', 'PR_LIST_EMPTY', 'PR_LIST_DECIDER',
-  'PR_LIST_NOT_DECIDED', 'PR_LIST_NOT_PAY', 'PR_BILL_OVER_OPEN',
+  'PR_PAYER_REQUESTER', 'PR_PAYER_APPROVER', 'PR_BILL_PENDING', 'PR_BILL_MISMATCH', 'PR_BILL_LINKED', 'PR_ERP_TAX_SETUP', 'PR_LIST_STATE', 'PR_LIST_EMPTY',
+  'PR_LIST_DECIDER', 'PR_LIST_NOT_DECIDED', 'PR_LIST_NOT_PAY', 'PR_BILL_OVER_OPEN',
 ] as const;
 export type PaymentRequestRefusalCode = (typeof REFUSAL_CODES)[number];
 /** The gate that `PR_GATE: <gate>` names. The text of each is `paymentRequests:gate.<gate>`. */
@@ -105,7 +105,7 @@ export const CLIENT_FUNCTIONS = {
 } as const;
 /** The functions only the service role may call: the ERP dispatch and the operator. */
 export const SERVICE_FUNCTIONS = {
-  payerRefusal: 'payment_request_payer_refusal', linkErpBill: 'payment_request_link_erp_bill', setErpReady: 'operator_set_payment_request_erp_ready',
+  payerRefusal: 'payment_request_payer_refusal', erpBillRefusal: 'payment_request_erp_bill_refusal', linkErpBill: 'payment_request_link_erp_bill', setErpReady: 'operator_set_payment_request_erp_ready',
 } as const;
 
 // ── rows ────────────────────────────────────────────────────────────────────────────────────────────────────

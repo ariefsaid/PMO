@@ -88,6 +88,8 @@
     "step_skipped": "Langkah dilewati",
     "approved": "Disetujui",
     "bill_created": "Tagihan dibuat",
+    "bill_sent": "Tagihan dikirim ke sistem yang terhubung",
+    "bill_sent_again": "Tagihan dikirim lagi ke sistem yang terhubung",
     "bill_linked": "Tagihan ditautkan dari sistem yang terhubung",
     "rejected": "Ditolak",
     "cancelled": "Dibatalkan",

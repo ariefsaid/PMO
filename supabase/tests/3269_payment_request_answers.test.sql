@@ -225,6 +225,8 @@ select pg_temp.rows_fit(jsonb_agg(imported_people), 'approver_names a, decided_o
 -- ── a connected system ─────────────────────────────────────────────────────────────────────────────
 set local session_replication_role = replica;
 insert into external_domain_ownership (org_id, external_tier, domain) values (pg_temp.i('0a'), 'erpnext', 'procurement');
+insert into external_org_bindings (org_id, external_tier, site_url, secret_ref, config) values (pg_temp.i('0a'), 'erpnext', 'https://erp.example.com', 'test', '{"company": "Demo Company"}');
+update organizations set input_vat_account = 'Input VAT - DC', pph23_payable_account = 'PPh 23 - DC', pph4_2_payable_account = 'PPh 4(2) - DC' where id = pg_temp.i('0a');
 update payment_requests set status = 'approved', bill_state = 'to_push', finance_approver_id = pg_temp.i('a4') where id = (select three from d);
 set local session_replication_role = origin;
 select operator_set_payment_request_erp_ready('erpnext', true);

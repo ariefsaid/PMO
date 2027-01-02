@@ -713,6 +713,8 @@
   "PR_PAYER_APPROVER": "Anda menyetujui pembayaran ini, sehingga orang lain yang membayarnya.",
   "PR_BILL_PENDING": "Tagihan dari permintaan yang disetujui masih dikirim ke sistem yang terhubung. Coba lagi setelah tagihan tersebut tiba.",
   "PR_BILL_MISMATCH": "Tagihan dari sistem yang terhubung tidak cocok dengan permintaan.",
+  "PR_BILL_LINKED": "Tagihan ini dibuat oleh permintaan pembayaran, sehingga tidak dapat diubah di sini. Batalkan tagihannya jika perlu.",
+  "PR_ERP_TAX_SETUP": "Sistem yang terhubung memerlukan pengaturan pajak sebelum dapat menerima tagihan ini. Minta Admin mengisi perusahaan pada koneksi dan akun pajak untuk tagihan pemasok.",
   "PR_LIST_STATE": "Daftar pembayaran sudah berubah sehingga langkah ini tidak dapat dilakukan lagi. Muat ulang halaman untuk melihat statusnya.",
   "PR_LIST_EMPTY": "Tambahkan tagihan atau klaim sebelum mengirim daftar.",
   "PR_LIST_DECIDER": "Orang ini tidak dapat memutuskan daftar ini. Pilih Eksekutif atau Admin yang tidak mengirimnya dan tidak meminta pembayaran di dalamnya.",

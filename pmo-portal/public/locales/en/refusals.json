@@ -713,6 +713,8 @@
   "PR_PAYER_APPROVER": "You approved this payment, so another person pays it.",
   "PR_BILL_PENDING": "The bill of an approved request is still on its way to the connected system. Try again when it has arrived.",
   "PR_BILL_MISMATCH": "The bill from the connected system does not match the request.",
+  "PR_BILL_LINKED": "A payment request made this bill, so it cannot be changed here. Cancel the bill instead.",
+  "PR_ERP_TAX_SETUP": "The connected system needs a tax setting before it can take this bill. Ask an Admin to set the company of the connection and the tax accounts for supplier bills.",
   "PR_LIST_STATE": "The payment list changed, so this step is no longer possible. Reload the page to see its state.",
   "PR_LIST_EMPTY": "Add a bill or a claim before you send the list.",
   "PR_LIST_DECIDER": "This person cannot decide this list. Choose an Executive or Admin who did not send it and requested none of its payments.",
