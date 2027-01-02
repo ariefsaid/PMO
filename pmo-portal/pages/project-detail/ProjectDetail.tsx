@@ -374,7 +374,7 @@ const ProjectDetailBody: React.FC = () => {
   const brief = phone && !showsOverview;
   const managerNamed = Boolean(holderName);
   const mayEditValue = !isPipelineRecord && moneyInScope && hasFinanceView(realRole) && may('editContractValue', 'project', { record: { status: project.status } });
-  const readsDailyProfit = !isPipelineRecord && moneyInScope && may('view', 'salesInvoice');
+  const readsDailyProfit = !isPipelineRecord && moneyInScope && may('view', 'dailyProfit');
   const updatePhases = isPipelineRecord || brief ? undefined : () => { if (!showsOverview) setArea('overview'); setPlannerRequested(true); };
   const openHistory = () => { setHistoryAsked(true); setActivityOpen(true); };
   const header = (

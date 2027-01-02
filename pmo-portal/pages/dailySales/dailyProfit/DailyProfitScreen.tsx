@@ -106,7 +106,7 @@ export const DailyProfitScreen: React.FC = () => {
 
   // The left-out list has more readers than daily profit, such as the HR Officer. Such a person gets the list, and the page behind
   // reads no profit and says so. The server asks for the right again in each read.
-  const mayRead = usePermission()('view', 'salesInvoice');
+  const mayRead = usePermission()('view', 'dailyProfit');
   const pageRead = useDailyProfitPage({ projectId, from, to }, mayRead);
   const listRead = useDailyProfitProjects({ from, to }, mayRead && !projectId);
   const read = projectId ? pageRead : listRead;
