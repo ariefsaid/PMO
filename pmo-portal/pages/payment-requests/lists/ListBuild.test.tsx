@@ -5,15 +5,16 @@ import { MemoryRouter } from 'react-router';
 import { ToastProvider } from '@/src/components/blocks/Toast';
 import { detail, line, mutationSpies, pages, refusal, shownAlert } from './paymentLists.testkit';
 
-const calls = vi.hoisted(() => ({ m: {} as never as ReturnType<typeof import('./paymentLists.testkit').mutationSpies>, fast: [] as object[] }));
+const calls = vi.hoisted(() => ({ m: {} as never as ReturnType<typeof import('./paymentLists.testkit').mutationSpies>, fast: [] as object[], urgent: [] as object[], asked: vi.fn() }));
 vi.mock('@/src/hooks/useProcurementRecords', () => ({
   usePaymentListMutations: () => calls.m, useFastTrackBills: () => ({ data: calls.fast }), usePaymentListCandidates: () => pages([]),
+  usePaymentRequests: (...args: unknown[]) => { calls.asked(...args); return pages(calls.urgent); },
 }));
 import { ListBuild } from './ListBuild';
 
 const show = (d = detail('draft', [line(1), line(2), line(3)], { decider_choices: [{ id: 'dewi', name: 'Dewi Lestari' }, { id: 'eka', name: 'Eka Putra' }] })) =>
   render(<MemoryRouter><ToastProvider><ListBuild detail={d} /></ToastProvider></MemoryRouter>);
-beforeEach(() => { calls.m = mutationSpies(); calls.fast = []; });
+beforeEach(() => { calls.m = mutationSpies(); calls.fast = []; calls.urgent = []; calls.asked.mockClear(); });
 const rowMenu = async (name: string, item: string) => {
   await userEvent.click(screen.getByRole('button', { name }));
   await userEvent.click(await screen.findByRole('menuitem', { name: item }));
@@ -34,6 +35,30 @@ describe('building a payment list', () => {
     expect(screen.getByText('Per project')).toBeInTheDocument();
     expect(screen.queryByText('Per payment channel')).not.toBeInTheDocument();
     expect(screen.queryByRole('columnheader', { name: 'Channel' })).not.toBeInTheDocument();
+  });
+
+  it('marks the bill of an urgent request, and keeps the fast track mark after the tax is confirmed', () => {
+    calls.urgent = [{ id: 'r1' }];
+    calls.fast = [{ invoice_id: 'b2', tax_confirmed: true }, { invoice_id: 'b3', tax_confirmed: false }];
+    show(detail('draft', [line(1, { request_id: 'r1' }), line(2, { request_id: 'r2' }), line(3, { request_id: 'r3' })]));
+    const row = (id: string) => within(screen.getByTestId(`list-line-${id}`));
+    expect(row('l1').getByText('Urgent')).toBeInTheDocument();
+    expect(row('l1').queryByText('Fast track')).not.toBeInTheDocument();
+    expect(row('l2').queryByText('Urgent')).not.toBeInTheDocument();
+    expect(row('l2').getByText('Fast track')).toBeInTheDocument();
+    expect(row('l2').queryByText(/Estimate/)).not.toBeInTheDocument();
+    expect(row('l3').getByText(/Estimate/)).toBeInTheDocument();
+    expect(calls.asked).toHaveBeenCalledWith({ handling: 'urgent', status: 'approved' }, true);
+  });
+
+  it('asks for no urgent request when no bill came from a request', () => {
+    show();
+    expect(calls.asked).toHaveBeenCalledWith({ handling: 'urgent', status: 'approved' }, false);
+  });
+
+  it('calls a bill without a project overhead, as the request form does', () => {
+    show(detail('draft', [line(1, { project_id: null, project_name: null })]));
+    expect(screen.getAllByText('Overhead')).toHaveLength(2);
   });
 
   it('moves a row by its menu and says its new place', async () => {

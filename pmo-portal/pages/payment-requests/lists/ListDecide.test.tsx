@@ -3,10 +3,10 @@ import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router';
 import { ToastProvider } from '@/src/components/blocks/Toast';
-import { detail, line, mutationSpies, noReply, refusal, shownAlert } from './paymentLists.testkit';
+import { detail, line, mutationSpies, noReply, pages, refusal, shownAlert } from './paymentLists.testkit';
 
 const calls = vi.hoisted(() => ({ m: {} as never as ReturnType<typeof import('./paymentLists.testkit').mutationSpies> }));
-vi.mock('@/src/hooks/useProcurementRecords', () => ({ usePaymentListMutations: () => calls.m, useFastTrackBills: () => ({ data: [] }) }));
+vi.mock('@/src/hooks/useProcurementRecords', () => ({ usePaymentListMutations: () => calls.m, useFastTrackBills: () => ({ data: [] }), usePaymentRequests: () => pages([]) }));
 vi.mock('@/src/auth/useAuth', () => ({ useAuth: () => ({ currentUser: { id: 'dewi', org_id: 'org-1' }, session: { user: { id: 'dewi', last_sign_in_at: 'now' } } }) }));
 import { ListDecide } from './ListDecide';
 

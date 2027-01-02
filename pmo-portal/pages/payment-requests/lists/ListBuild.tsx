@@ -23,7 +23,7 @@ import type { PaymentListDetail, PaymentListLine } from '@/src/lib/paymentReques
 import { parseRefusal, refusalLine, useRefusalText } from '@/src/lib/refusals';
 import { BillPicker } from './BillPicker';
 import { dropPosition, groupLines, lineAmount, sumLines, showsChannels } from './listModel';
-import { useEstimatedBills, useLineAge } from './lineFacts';
+import { useLineFlags, useLineAge } from './lineFacts';
 import { BarRows, BillCardFacts, BillCell, FigureCell, LINE_CELL, LINE_TABLE, LineHead, ListDialog, ListNotice, ProjectName } from './listParts';
 import { useRowDrag } from './useRowDrag';
 
@@ -75,7 +75,7 @@ export const ListBuild: React.FC<ListBuildProps> = ({ detail }) => {
   const age = useLineAge();
   const phone = useIsNarrow();
   const mutations = usePaymentListMutations();
-  const estimated = useEstimatedBills(detail.lines);
+  const flags = useLineFlags(detail.lines);
   const [picking, setPicking] = useState(false);
   const [dating, setDating] = useState<PaymentListLine | null>(null);
   const [spoken, setSpoken] = useState('');
@@ -150,7 +150,7 @@ export const ListBuild: React.FC<ListBuildProps> = ({ detail }) => {
           {may.edit && lines.length > 1 && <p className="text-control text-muted-foreground">{t('build.orderHintPhone')}</p>}
           {lines.map((line) => (
             <Card key={line.id} data-testid={`list-line-${line.id}`} className="gap-2 px-4 py-3">
-              <BillCardFacts line={line} lines={lines} estimated={estimated.has(line.source_id)} amount={lineAmount(line)} />
+              <BillCardFacts line={line} lines={lines} flags={flags(line)} amount={lineAmount(line)} />
               <div className="flex items-center gap-2 text-control text-muted-foreground">
                 {may.edit ? <PositionField line={line} last={lines.length} onMove={(position) => void move(line, position)} /> : <span className="tabular-nums">{line.position}</span>}
                 <span className="flex-1">{formatDay(line.planned_date ?? list.planned_date ?? '')}</span>
@@ -191,7 +191,7 @@ export const ListBuild: React.FC<ListBuildProps> = ({ detail }) => {
                           </span>
                         ) : <span className="tabular-nums">{line.position}</span>}
                       </TableCell>
-                      <TableCell className={LINE_CELL}><BillCell line={line} lines={lines} estimated={estimated.has(line.source_id)} /></TableCell>
+                      <TableCell className={LINE_CELL}><BillCell line={line} lines={lines} flags={flags(line)} /></TableCell>
                       <TableCell className={LINE_CELL}><ProjectName line={line} /></TableCell>
                       <TableCell className={LINE_CELL}>{age(line)}</TableCell>
                       {channels && <TableCell className={LINE_CELL}>{line.payment_channel_name ?? t('noChannel')}</TableCell>}
@@ -216,7 +216,7 @@ export const ListBuild: React.FC<ListBuildProps> = ({ detail }) => {
             <span aria-hidden className="font-medium max-sm:basis-full">{t('build.decidedBy')}</span>
             <SelectField id="payment-list-decider" label={t('build.decidedBy')} hideLabel value={decider} onChange={(id) => { setDecider(id); setNotSent(null); }} placeholder={t('build.choose')} wrapperClassName="w-60 max-sm:w-full"
               options={people.map((p) => ({ value: p.id, label: p.name }))} />
-            {reason && <span id="payment-list-send-reason" className="flex items-center gap-1.5 text-muted-foreground"><Icon name="info" aria-hidden className="size-4 shrink-0" />{reason}</span>}
+            {reason && <span id="payment-list-send-reason" className="flex items-center gap-1.5 text-muted-foreground max-sm:basis-full"><Icon name="info" aria-hidden className="size-4 shrink-0" />{reason}</span>}
             <span className="flex-1 max-sm:hidden" />
             <Button variant="outline" className="max-sm:min-h-11 max-sm:flex-1" onClick={() => { toast(t('build.draftSaved'), undefined, 'success'); navigate('/finance/payment-lists'); }}>{t('build.saveDraft')}</Button>
             <Button className="max-sm:min-h-11 max-sm:flex-[2]" loading={sending} disabled={Boolean(reason)} aria-describedby={reason ? 'payment-list-send-reason' : undefined} onClick={() => void send()}>

@@ -9,7 +9,7 @@ import { removeJobOrganization } from './support/jobRoleUser';
 test.setTimeout(240_000);
 
 const WHO = 'payment lists';
-type Bill = { title: string; amounts: number[]; project?: 'Plant' | 'Warehouse'; paid?: number };
+type Bill = { title: string; amounts: number[]; project?: 'Plant' | 'Warehouse'; paid?: number; /** The bill came from a fast track request, so nobody chose its withheld tax yet. */ fast?: boolean };
 
 const quote = (value: string | null) => (value === null ? 'null' : `'${value}'`);
 const money = (amount: number) => `IDR ${amount.toLocaleString('en-US')}`;
@@ -31,15 +31,17 @@ async function paymentOrg(browser: Browser, bills: Bill[]) {
   for (const name of ['Plant', 'Warehouse'] as const) {
     project[name] = must('project', await db.from('projects').insert({ org_id: org.id, name, status: 'Ongoing Project', currency: 'IDR', project_manager_id: requester.id }).select('id').single()).id;
   }
-  const vendor = must('supplier', await db.from('companies').insert({ org_id: org.id, name: `Supplier ${suffix}`, type: 'Vendor' }).select('id').single());
+  const vendor = must('supplier', await db.from('companies').insert({ org_id: org.id, name: `Supplier ${suffix}`, type: 'Vendor', default_pph_type: 'pph23', default_pph_rate: 2 }).select('id').single());
   // Bills that Finance already received: the steps before this job belong to other journeys.
   const rows = bills.map((bill, index) => {
     const id = crypto.randomUUID();
     const total = bill.amounts.reduce((sum, amount) => sum + amount, 0);
     return `insert into procurements (id, org_id, code, title, requested_by_id, project_id, vendor_id, status, total_value, approved_total_value, approved_by_id, currency)
       values ('${id}', '${org.id}', 'PL-${index}-${suffix}', '${bill.title}', '${requester.id}', ${quote(bill.project ? project[bill.project] : null)}, '${vendor.id}', 'Vendor Invoiced', ${total}, ${total}, '${executive.id}', 'IDR');
-      ${bill.amounts.map((amount, n) => { const invoice = crypto.randomUUID(); return `insert into procurement_invoices (id, org_id, procurement_id, reference_number, vi_number, status, invoice_date, amount, currency, tax_treatment, tax_amount)
-        values ('${invoice}', '${org.id}', '${id}', 'INV-${index}-${n}', 'INV-${index}-${n}', '${bill.paid === n ? 'Paid' : 'Received'}', '${inDays(-10 - index)}', ${amount}, 'IDR', 'inclusive', 0);
+      ${bill.amounts.map((amount, n) => { const invoice = crypto.randomUUID(); const request = bill.fast ? crypto.randomUUID() : null; return `${request ? `insert into payment_requests (id, org_id, number, status, requester_id, project_id, procurement_id, supplier_id, doc_kind, invoice_number, invoice_date, amount, tax_treatment, tax_amount, currency, description, handling, handling_reason, round, bill_id, bill_state, finance_approver_id, sent_at)
+        values ('${request}', '${org.id}', 'PR-${index}-${n}', 'approved', '${requester.id}', ${quote(bill.project ? project[bill.project] : null)}, '${id}', '${vendor.id}', 'service', 'INV-${index}-${n}', '${inDays(-10 - index)}', ${amount}, 'inclusive', 0, 'IDR', '${bill.title}', 'fast_track', 'Needed today', 1, '${invoice}', 'done', '${executive.id}', now());` : ''}
+        insert into procurement_invoices (id, org_id, procurement_id, reference_number, vi_number, status, invoice_date, amount, currency, tax_treatment, tax_amount, payment_request_id)
+        values ('${invoice}', '${org.id}', '${id}', 'INV-${index}-${n}', 'INV-${index}-${n}', '${bill.paid === n ? 'Paid' : 'Received'}', '${inDays(-10 - index)}', ${amount}, 'IDR', 'inclusive', 0, ${quote(request)});
         ${bill.paid === n ? `insert into payments (org_id, procurement_id, invoice_id, status, date, amount, currency) values ('${org.id}', '${id}', '${invoice}', 'Paid', '${inDays(-1)}', ${amount}, 'IDR');` : ''}`; }).join('\n')}`;
   });
   sql(`set session_replication_role = replica;\n${rows.join('\n')}`);
@@ -180,6 +182,39 @@ test('UJ-3 Finance sends 12 bills, the Executive decides each one, and another F
     expect(payments.reduce((sum, row) => sum + Number(row.amount), 0)).toBe(45_000_000);
     await paying.goto('/finance/payment-lists');
     await expect(paying.getByRole('row').filter({ hasText: '12 bills' })).toContainText('Done', { timeout: 20_000 });
+  } finally { await world.remove(); }
+});
+
+test('Finance pays a fast track bill from a list only after choosing the withheld tax', async ({ browser }) => {
+  const world = await paymentOrg(browser, [{ title: 'Crane rental', amounts: [10_000_000], project: 'Plant', fast: true }]);
+  try {
+    const building = await world.open(world.builder);
+    await newList(building, inDays(2));
+    await addBills(building, ['Crane rental']);
+    await sendTo(building, 'Deciding Executive', 1);
+    const list = new URL(building.url()).pathname;
+    const deciding = await world.open(world.executive);
+    await deciding.goto(list);
+    await lineOf(deciding, 'Crane rental').getByRole('radio', { name: 'Pay', exact: true }).click({ timeout: 20_000 });
+    await deciding.getByRole('button', { name: 'Send the decision' }).click();
+    await expect(deciding.getByText('Ready to pay').first()).toBeVisible({ timeout: 20_000 });
+
+    const paying = await world.open(world.payer);
+    await paying.goto(list);
+    await expect(lineOf(paying, 'Crane rental')).toContainText('Estimated, tax not confirmed', { timeout: 20_000 });
+    await lineOf(paying, 'Crane rental').getByRole('button', { name: /^Record payment/ }).click();
+    await paying.getByRole('textbox', { name: /Bank reference/ }).fill('TRF-FAST');
+    await expect(paying.getByRole('button', { name: 'Save payment' })).toBeDisabled();
+    await paying.getByText('PPh 23', { exact: true }).click();
+    await expect(paying.getByRole('textbox', { name: /^Amount/ })).toHaveValue('9,800,000');
+    await paying.getByRole('button', { name: 'Save payment' }).click();
+    await expect(lineOf(paying, 'Crane rental')).toContainText('Reference TRF-FAST', { timeout: 20_000 });
+    await expect(paying.getByText('Done', { exact: true }).first()).toBeVisible({ timeout: 20_000 });
+
+    const payments = need(WHO)('payments', await world.db.from('payments').select('amount').eq('org_id', world.org));
+    expect(payments.map((row) => Number(row.amount))).toEqual([9_800_000]);
+    const bills = need(WHO)('bills', await world.db.from('procurement_invoices').select('withheld_amount, withheld_pph_type').eq('org_id', world.org));
+    expect(bills).toEqual([{ withheld_amount: 200_000, withheld_pph_type: 'pph23' }]);
   } finally { await world.remove(); }
 });
 

@@ -11,6 +11,7 @@ const calls = vi.hoisted(() => ({
   reads: [] as unknown[][],
 }));
 vi.mock('@/src/hooks/useProcurementRecords', () => ({
+  usePaymentRequests: () => pages([]),
   usePaymentListMutations: () => calls.m, usePaymentLists: (...a: unknown[]) => { calls.reads.push(['lists', ...a]); return calls.lists; },
   usePaymentList: (...a: unknown[]) => { calls.reads.push(['list', ...a]); return calls.one; }, useFastTrackBills: () => ({ data: [] }), usePaymentListCandidates: () => pages([]),
 }));

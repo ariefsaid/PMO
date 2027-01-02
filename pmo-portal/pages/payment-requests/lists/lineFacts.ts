@@ -1,5 +1,5 @@
 import { useTranslation } from 'react-i18next';
-import { useFastTrackBills } from '@/src/hooks/useProcurementRecords';
+import { useFastTrackBills, usePaymentRequests } from '@/src/hooks/useProcurementRecords';
 import { useOrgToday } from '@/src/hooks/useOrgToday';
 import type { PayableFacts, PaymentListLine } from '@/src/lib/paymentRequests/contract';
 
@@ -12,10 +12,16 @@ export function useLineAge(): (line: Pick<PayableFacts, 'invoice_date'>) => stri
   return (line) => (line.invoice_date ? t('days', { count: Math.max(0, Math.round((Date.parse(today) - Date.parse(line.invoice_date.slice(0, 10))) / DAY_MS)) }) : '');
 }
 
-/** The bills of this list that came by the fast track and have no confirmed tax: their amount is an estimate. */
-export function useEstimatedBills(lines: readonly PaymentListLine[]): ReadonlySet<string> {
+/** How the request of a line was handled. `estimated`: a fast track bill without a confirmed tax, so its amount is an estimate. */
+export interface LineFlags { urgent: boolean; fast: boolean; estimated: boolean }
+
+/** One read for all fast track bills and one for all urgent requests, never one for each line. */
+export function useLineFlags(lines: readonly PaymentListLine[]): (line: PaymentListLine) => LineFlags {
   const bills = useFastTrackBills(lines.some((line) => line.source_kind === 'bill'));
-  return new Set((bills.data ?? []).filter((bill) => !bill.tax_confirmed).map((bill) => bill.invoice_id));
+  const urgent = usePaymentRequests({ handling: 'urgent', status: 'approved' }, lines.some((line) => line.request_id !== null));
+  const confirmed = new Map((bills.data ?? []).map((bill) => [bill.invoice_id, bill.tax_confirmed]));
+  const urgentIds = new Set((urgent.data?.pages ?? []).flatMap((page) => page.rows).map((request) => request.id));
+  return (line) => ({ urgent: line.request_id !== null && urgentIds.has(line.request_id), fast: confirmed.has(line.source_id), estimated: confirmed.get(line.source_id) === false });
 }
 
 /**

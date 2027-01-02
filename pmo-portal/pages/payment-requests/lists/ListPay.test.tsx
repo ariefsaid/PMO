@@ -1,18 +1,28 @@
+import React, { useState } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { ToastProvider } from '@/src/components/blocks/Toast';
-import { detail, line, mutationSpies, refusal, shownAlert } from './paymentLists.testkit';
+import { detail, line, mutationSpies, pages, refusal, shownAlert } from './paymentLists.testkit';
 
-const calls = vi.hoisted(() => ({ m: {} as never as ReturnType<typeof import('./paymentLists.testkit').mutationSpies>, fast: [] as object[] }));
+const calls = vi.hoisted(() => ({ m: {} as never as ReturnType<typeof import('./paymentLists.testkit').mutationSpies>, fast: [] as object[], saveTax: vi.fn() }));
 vi.mock('@/src/hooks/useProcurementRecords', () => ({
-  usePaymentListMutations: () => calls.m, useFastTrackBills: () => ({ data: calls.fast }), paymentListKeys: { all: () => ['payment-lists'] },
+  usePaymentListMutations: () => calls.m, useFastTrackBills: () => ({ data: calls.fast }), usePaymentRequests: () => pages([]), paymentListKeys: { all: () => ['payment-lists'] },
 }));
 vi.mock('@/src/hooks/useOrgToday', () => ({ useOrgToday: () => '2026-11-12' }));
 vi.mock('@/src/auth/useAuth', () => ({ useAuth: () => ({ currentUser: { id: 'maya', org_id: 'org-1' } }) }));
-vi.mock('../slots/TaxChooser', () => ({ TaxChooser: ({ invoiceId }: { invoiceId: string }) => <div>Tax of {invoiceId}</div> }));
+// The real chooser reads the purchase. This one keeps its choice with the payment form in the same way: a reason first, then an amount and a save.
+vi.mock('../slots/TaxChooser', () => ({
+  TaxChooser: ({ procurementId, invoiceId }: { procurementId: string; invoiceId: string }) => {
+    const [tax, setTax] = useState<number | null>(null);
+    useShareChosenTax(invoiceId, tax);
+    useStepEntry(paymentTaxKey(procurementId), invoiceId, { reason: tax === null ? 'Choose the withheld tax' : null, before: () => calls.saveTax(invoiceId, tax) });
+    return <div>Tax of {invoiceId}<button type="button" onClick={() => setTax(20)}>Withhold 20</button></div>;
+  },
+}));
+import { paymentTaxKey, useShareChosenTax, useStepEntry } from '../steps/stepEntry';
 import { ListPay } from './ListPay';
 
 const pay = { decision: 'pay' } as const;
@@ -20,7 +30,7 @@ const ready = (lines = [line(1, pay), line(2, pay), line(3, { decision: 'not_now
 const tree = (d: ReturnType<typeof ready>) => <QueryClientProvider client={new QueryClient()}><MemoryRouter><ToastProvider><ListPay detail={d} /></ToastProvider></MemoryRouter></QueryClientProvider>;
 const show = (d = ready()) => render(tree(d));
 const open = (bill: string) => userEvent.click(screen.getByRole('button', { name: `Record payment of ${bill}` }));
-beforeEach(() => { calls.m = mutationSpies(); calls.fast = []; });
+beforeEach(() => { calls.m = mutationSpies(); calls.fast = []; calls.saveTax.mockReset().mockResolvedValue(undefined); });
 
 describe('paying a payment list', () => {
   it('keeps a paid line with its date and reference', () => {
@@ -106,7 +116,42 @@ describe('paying a payment list', () => {
     await open('Bill 1');
     expect(screen.getByText('Tax of b1')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Save payment' })).toBeDisabled();
-    expect(screen.getByRole('button', { name: 'Save payment' })).toHaveAccessibleDescription('Choose the tax withheld');
+    expect(screen.getByRole('button', { name: 'Save payment' })).toHaveAccessibleDescription('Choose the withheld tax');
+    expect(screen.queryByRole('textbox', { name: /Amount/ })).not.toBeInTheDocument();
+  });
+
+  it('after the choice fills the amount with what the supplier receives, and saves the tax before the payment', async () => {
+    calls.fast = [{ invoice_id: 'b1', tax_confirmed: false }];
+    show(ready([line(1, { ...pay, pay_refusal: 'PR_TAX_NOT_CHOSEN' })]));
+    await open('Bill 1');
+    await userEvent.click(screen.getByRole('button', { name: 'Withhold 20' }));
+    expect(screen.getByRole('textbox', { name: /Amount/ })).toHaveValue('980');
+    expect(screen.getByText('Paid to supplier IDR 980')).toBeInTheDocument();
+    await userEvent.type(screen.getByRole('textbox', { name: /Bank reference/ }), 'TRF-1');
+    await userEvent.click(screen.getByRole('button', { name: 'Save payment' }));
+    await waitFor(() => expect(calls.m.recordPayment.mutateAsync).toHaveBeenCalledWith({ lineId: 'l1', date: '2026-11-12', reference: 'TRF-1', amount: 980 }));
+    expect(calls.saveTax).toHaveBeenCalledWith('b1', 20);
+    expect(calls.saveTax.mock.invocationCallOrder[0]).toBeLessThan(calls.m.recordPayment.mutateAsync.mock.invocationCallOrder[0]);
+  });
+
+  it('a refused tax records no payment, and a refused payment leaves the tax open to correct', async () => {
+    calls.fast = [{ invoice_id: 'b1', tax_confirmed: false }];
+    calls.saveTax.mockRejectedValueOnce(refusal('PR_PAYER_APPROVER'));
+    calls.m.recordPayment.mutateAsync.mockRejectedValue(refusal('PR_BILL_OVER_OPEN'));
+    const taxed = (over = {}) => ready([line(1, { ...pay, ...over })]);
+    const view = show(taxed({ pay_refusal: 'PR_TAX_NOT_CHOSEN' }));
+    await open('Bill 1');
+    await userEvent.click(screen.getByRole('button', { name: 'Withhold 20' }));
+    await userEvent.type(screen.getByRole('textbox', { name: /Bank reference/ }), 'TRF-1');
+    await userEvent.click(screen.getByRole('button', { name: 'Save payment' }));
+    await shownAlert();
+    expect(calls.m.recordPayment.mutateAsync).not.toHaveBeenCalled();
+    await userEvent.click(screen.getByRole('button', { name: 'Save payment' }));
+    await waitFor(() => expect(calls.m.recordPayment.mutateAsync).toHaveBeenCalled());
+    // The tax is saved now, so the next read of the list has the smaller open amount and no refusal.
+    view.rerender(tree(taxed({ open_amount: 980 })));
+    expect(screen.getByText('Tax of b1')).toBeInTheDocument();
+    expect(screen.getByRole('textbox', { name: /Amount/ })).toHaveValue('980');
   });
 
   it('names the held bill when its purchase refuses the payment, with a link to the match', async () => {
