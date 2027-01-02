@@ -10,10 +10,12 @@ const h = vi.hoisted(() => ({
   role: 'Admin' as string, viewAs: null as string | null,
   assetPages: { data: undefined as unknown, total: undefined as number | undefined, isPending: false, isError: false, hasNextPage: false, isFetchingNextPage: false, fetchNextPage: vi.fn(), refetch: vi.fn() },
   create: vi.fn(), update: vi.fn(), del: vi.fn(),
+  leftOut: undefined as { listed: boolean; count: number } | undefined, leftOutRead: null as boolean | null,
 }));
 // The equipment tab row has its own test (EquipmentHome.test.tsx); this page's tests do not set up its sign-in and data.
 vi.mock('./EquipmentNavigation', () => ({ EquipmentNavigation: () => null }));
 vi.mock('@/src/hooks/useEquipment', () => ({
+  useMachinesLeftOut: (_today: string, enabled: boolean) => { h.leftOutRead = enabled; return { data: enabled ? h.leftOut : undefined }; },
   useEquipmentAssetPages: () => h.assetPages,
   useCreateAsset: () => ({ mutateAsync: h.create, isPending: false }),
   useCreateRentedAsset: () => ({ mutateAsync: vi.fn(), isPending: false }),
@@ -299,5 +301,26 @@ describe('/equipment/assets list (S6.4)', () => {
     const discard = await screen.findByRole('alertdialog', { name: 'Discard your changes?' });
     await user.click(within(discard).getByRole('button', { name: 'Discard' }));
     await waitFor(() => expect(screen.queryByRole('button', { name: 'Create asset' })).not.toBeInTheDocument());
+  });
+});
+
+describe('the count of machines no daily cost counts', () => {
+  beforeEach(() => { h.role = 'Admin'; h.viewAs = null; h.leftOut = undefined; h.assetPages = { ...h.assetPages, data: { pages: [{ rows: [asset('a1', 'EQU-1', 'Loader 1')], truncated: false }] }, total: 1 }; });
+  it('names the count and links to the list', () => {
+    h.leftOut = { listed: true, count: 1234 };
+    renderPage();
+    const line = screen.getByTestId('machines-left-out');
+    expect(line).toHaveTextContent('1,234 machines not counted in daily profit this month');
+    expect(within(line).getByRole('link', { name: 'Show list' })).toHaveAttribute('href', '/daily-profit?panel=leftOut');
+  });
+  it.each([['nobody is left out', { listed: true, count: 0 }], ['the reader may not open the list', { listed: false, count: 3 }]])('says nothing when %s', (_when, leftOut) => {
+    h.leftOut = leftOut;
+    renderPage();
+    expect(screen.queryByTestId('machines-left-out')).toBeNull();
+  });
+  it('is not read for a role that cannot open the list', () => {
+    h.role = 'Engineer';
+    renderPage();
+    expect(h.leftOutRead).toBe(false);
   });
 });

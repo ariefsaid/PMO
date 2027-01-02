@@ -66,7 +66,8 @@ Reserve the test box exclusively for timed comparisons as described in
 - One coordinator owns diagnosis and integration. Distribute independent tasks across available
   providers according to capability, capacity and cost. Reassign a stalled task only after
   preserving its work and confirming its previous writer has stopped.
-- Sign-in, permission, RLS, tenancy and money changes ship alone, outside a batch.
+- Sign-in, permission, RLS, tenancy and money changes join the batch like other work (owner, 2 January 2027). Review the
+  security of each such part before it joins. When a part is not reviewed at the cut, it waits for the next batch.
 - No burst in the day before a release.
 - Spare quota goes to work that cannot break a release (friction walks, audits that file issues).
 

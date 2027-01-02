@@ -21,6 +21,8 @@ import DailyReportValidateRoles from '../DailyReportValidateRoles';
 import SiteCheckpointTemplate from '../SiteCheckpointTemplate';
 import SafetyLists from '../SafetyLists';
 import NonWorkingDatesCard from '../NonWorkingDatesCard';
+import CostGroupsCard from '../dailyProfit/CostGroupsCard';
+import FuelPriceCard from '../dailyProfit/FuelPriceCard';
 import OrgAttendanceTarget from '../OrgAttendanceTarget';
 import OrgPerformanceIndices from '../OrgPerformanceIndices';
 import WorkOrderLists from '../WorkOrderLists';
@@ -62,6 +64,8 @@ export default function ProjectsPanel({ label }: PanelProps) {
           <SettingSlot><SiteCheckpointTemplate /></SettingSlot>
           <ModuleGate module="moduleSiteDay"><SettingSlot><SafetyLists /></SettingSlot></ModuleGate>
           <SettingSlot><NonWorkingDatesCard /></SettingSlot>
+          <SettingSlot><CostGroupsCard /></SettingSlot>
+          <SettingSlot><FuelPriceCard /></SettingSlot>
           <SettingSlot><OrgAttendanceTarget /></SettingSlot>
           <ModuleGate module="moduleSiteDay"><SettingSlot><OrgPerformanceIndices /></SettingSlot></ModuleGate>
         </AdminSection>
@@ -80,4 +84,9 @@ export default function ProjectsPanel({ label }: PanelProps) {
       </AdminReadOnlyScope>
     </div>
   );
+}
+
+/** Administration › Fuel price, for Finance. It shares the chunk of Project setup, which shows the same card to an Admin. */
+export function FuelPricePanel() {
+  return <div data-testid="administration-panel-fuel-price" className="min-w-0"><FuelPriceCard /></div>;
 }

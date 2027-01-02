@@ -1,7 +1,8 @@
 import { ReturnedBanner } from '@/src/components/blocks/ReturnedBanner';
 import { mapBoundedSettled } from '@/src/lib/pagedRead';
-import React, { useEffect, useMemo, useState } from 'react';
-import { safeTrack, trackJobDone, trackJobStarted } from '@/src/lib/analytics';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { safeTrack, trackJobDone } from '@/src/lib/analytics';
+import { createJobAttempt } from '@/src/lib/analytics/jobs';
 import { useTranslation } from 'react-i18next';
 import { Link, useNavigate } from 'react-router';
 import { tabId, tabPanelId } from '@/src/lib/ui/tabIds';
@@ -223,6 +224,14 @@ const EquipmentUsagePage: React.FC = () => {
   };
   const fail = (err: unknown) => setProblem(classifiedFailure(err));
 
+  // One attempt per cell: a refused value and its correction belong to the same start.
+  const cellJobs = useRef(new Map<string, ReturnType<typeof createJobAttempt>[]>());
+  const jobsOf = (cell: string) => {
+    const jobs = cellJobs.current.get(cell) ?? [createJobAttempt('ENG-10'), createJobAttempt('CF-FC-5'), createJobAttempt('CF-EQ-4')];
+    cellJobs.current.set(cell, jobs);
+    return jobs;
+  };
+
   const commit = async (row: GridRow, date: string, text: string) => {
     const entry = byCell.get(cellKey(row.assetId, row.projectId, row.kind, date, row.attribution));
     const asset = assetById.get(row.assetId);
@@ -232,7 +241,8 @@ const EquipmentUsagePage: React.FC = () => {
     const raw = typed === '' ? '' : normalizeTypedDecimal(typed, 2) ?? `?${typed}`;
     setProblem(null);
     setClash(null);
-    if (raw !== '') safeTrack(() => trackJobStarted('ENG-10', 'CF-FC-5', 'CF-EQ-4'));
+    const jobs = jobsOf(`${row.key}|${date}`);
+    if (raw !== '') safeTrack(() => jobs.forEach((job) => job.start()));
     try {
       if (row.field === 'quantity' && raw === '') {
         if (entry && isEditable(entry)) await archive.mutateAsync(entry.id);
@@ -253,7 +263,7 @@ const EquipmentUsagePage: React.FC = () => {
         : { asset_id: row.assetId, project_id: row.projectId, work_date: date, quantity: value ?? 0, unit: unit as UsageInput['unit'], kind: row.kind, ...(row.attribution.workOrderId || row.attribution.disciplineId ? { work_order_id: row.attribution.workOrderId, discipline_id: row.attribution.disciplineId } : {}) };
       const result = await save.mutateAsync(input);
       safeTrack(() => trackJobDone('CF-PM-2'));
-      safeTrack(() => trackJobDone('ENG-10', 'CF-FC-5', 'CF-EQ-4'));
+      safeTrack(() => jobs.forEach((job) => job.done()));
       setWarnings((w) => {
         const next = { ...w };
         if (result.over_24h) next[date] = result.day_total_hours; else delete next[date];

@@ -42,6 +42,8 @@ export const PersonDetailPage = lazyWithPreload(() => import('./pages/equipment/
 export const EquipmentAssetDetailPage = lazyWithPreload(() => import('./pages/equipment/EquipmentAssetDetail'));
 export const SiteReportsPage = lazyWithPreload(() => import('./pages/siteReports/SiteReports'));
 export const DailySalesPage = lazyWithPreload(() => import('./pages/dailySales/DailySales'));
+// The same file as daily sales, so the build makes no extra script file (chunkCount.test.ts).
+export const DailyProfitPage = lazyWithPreload(() => import('./pages/dailySales/DailySales').then((m) => ({ default: m.DailyProfitScreen })));
 export const SiteReportDetailPage = lazyWithPreload(() => import('./pages/siteReports/SiteReportDetail'));
 export const CrewPunctualityPage = lazyWithPreload(() => import('./pages/siteReports/CrewPunctuality'));
 export const SafetyDayFormPage = lazyWithPreload(() => import('./pages/safetyDays/SafetyDayForm'));
@@ -273,16 +275,17 @@ const PRELOAD_RULES: PreloadRule[] = [
     { path: '/imprest', chunks: [ImprestFloatsPage], namespaces: ['imprest', 'projects'], dataCode: () => Promise.all([import('@/src/lib/repositories/imprest'), import('@/src/lib/repositories/projects')]) },
     { path: '/imprest/:floatId', chunks: [ImprestFloatDetailPage], namespaces: ['imprest', 'commonPages'], dataCode: () => import('@/src/lib/repositories/imprest') },
     { path: '/equipment', chunks: [EquipmentHomePage], namespaces: ['equipment', 'import', 'dashboard'], dataCode: equipmentCode },
-    { path: '/equipment/assets', chunks: [EquipmentAssetsPage], namespaces: ['equipment', 'import'], dataCode: equipmentCode },
+    { path: '/equipment/assets', chunks: [EquipmentAssetsPage], namespaces: ['equipment', 'import', 'dailyProfit'], dataCode: equipmentCode },
     { path: '/equipment/expiring', chunks: [ExpiringDocumentsPage], namespaces: ['equipment'] },
     { path: '/expiring-documents', chunks: [ExpiringDocumentsPage], namespaces: ['equipment'] },
-    { path: '/people', chunks: [PeoplePage], namespaces: ['administration'], dataCode: () => import('@/src/lib/repositories/people') },
+    { path: '/people', chunks: [PeoplePage], namespaces: ['administration', 'dailyProfit'], dataCode: () => import('@/src/lib/repositories/people') },
     { path: '/clearance', chunks: [ClearancePage], namespaces: ['administration'] },
     { path: '/stock/materials', chunks: [MaterialsPage], namespaces: ['stock'] },
     { path: '/equipment/availability', chunks: [EquipmentAvailabilityPage], namespaces: ['equipment', 'dashboard'], dataCode: () => Promise.all([import('@/src/lib/repositories/equipment'), import('@/src/lib/repositories/equipmentAvailability')]) },
-    { path: '/equipment/assets/:assetId', chunks: [EquipmentAssetDetailPage], namespaces: ['equipment'], dataCode: equipmentCode },
+    { path: '/equipment/assets/:assetId', chunks: [EquipmentAssetDetailPage], namespaces: ['equipment', 'dailyProfit'], dataCode: equipmentCode },
     { path: '/site-reports', chunks: [SiteReportsPage], namespaces: ['siteReport', 'emailNotifications'] },
     { path: '/daily-sales', chunks: [DailySalesPage], namespaces: ['dailySales', 'ui'] },
+    { path: '/daily-profit', chunks: [DailyProfitPage], namespaces: ['dailyProfit', 'ui'] },
     { path: '/site-reports/crews', chunks: [CrewPunctualityPage], namespaces: ['siteReport', 'dashboard'] },
     { path: '/site-reports/:reportId', chunks: [SiteReportDetailPage], namespaces: ['siteReport', 'commonPages', 'waitingList', 'refusals'], dataCode: () => import('@/src/lib/repositories/dailySiteReports') },
     { path: '/quantity-changes', chunks: [QuantityChangesPage], namespaces: ['quantityChanges', 'status'], dataCode: () => import('@/src/lib/repositories/quantityChanges') },
@@ -291,7 +294,7 @@ const PRELOAD_RULES: PreloadRule[] = [
     { path: '/subcontract-certificates', chunks: [SubcontractCertificatesPage], namespaces: ['subcontractCertificates'], dataCode: () => import('@/src/lib/repositories/subcontractCertificates') },
     { path: '/subcontract-certificates/:certificateId', chunks: [SubcontractCertificateDetailPage], namespaces: ['subcontractCertificates'] },
     { path: '/leave', chunks: [LeaveRequestsPage], namespaces: ['crews', 'approvalInbox'] },
-    ...['/people/:personId', '/equipment/people/:personId'].map((path): PreloadRule => ({ path, chunks: [PersonDetailPage], namespaces: ['equipment', 'administration'], dataCode: () => import('@/src/lib/repositories/documentExpiry') })),
+    ...['/people/:personId', '/equipment/people/:personId'].map((path): PreloadRule => ({ path, chunks: [PersonDetailPage], namespaces: ['equipment', 'administration', 'dailyProfit'], dataCode: () => import('@/src/lib/repositories/documentExpiry') })),
     { path: '/reports', chunks: [ManagementPackPage], namespaces: ['finance', 'financeHub', 'dashboard'] },
     { path: '/clearance/:personId', chunks: [PersonClearancePage], namespaces: ['administration', 'equipment'] },
     // The Clearance page of one person, drawn inside Administration.

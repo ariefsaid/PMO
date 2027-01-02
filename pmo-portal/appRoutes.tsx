@@ -9,7 +9,7 @@ import { ExecutiveDashboard,
   ImprestFloatDetailPage, MaterialRequestsPage, MaterialRequestNewPage, MaterialRequestDetailPage,
   DeliveryNotePrintPage, PurchaseOrderPrintPage, MaterialRequestSettingsPage, PurchaseTypeSettingsPage,
   EquipmentPlansPage, EquipmentPlanSettingsPage, EquipmentHomePage, EquipmentAvailabilityPage,
-  EquipmentAssetsPage, ExpiringDocumentsPage, PersonDetailPage, EquipmentAssetDetailPage, SiteReportsPage, DailySalesPage,
+  EquipmentAssetsPage, ExpiringDocumentsPage, PersonDetailPage, EquipmentAssetDetailPage, SiteReportsPage, DailySalesPage, DailyProfitPage,
   SiteReportDetailPage, CrewPunctualityPage, SafetyDayFormPage, SafetySummaryPage, QuantityChangesPage,
   QuantityChangeDetailPage, CrewsPage, LeaveRequestsPage, SubcontractCertificatesPage,
   SubcontractCertificateDetailPage, ApprovalsPage, CompaniesPage, MasterDataPage, CompanyDetailPage,
@@ -374,6 +374,8 @@ export const appRouteConfig: RouteObject[] = [
   { path: '/site-reports', element: <SiteReportsPage /> },
   // #3953: daily sales, a read of the progress lines of site reports.
   { path: '/daily-sales', element: <DailySalesPage /> },
+  // Daily profit, a read of revenue and cost by day. Its screen sits in the daily sales file.
+  { path: '/daily-profit', element: <DailyProfitPage /> },
   { path: '/site-reports/crews', element: <CrewPunctualityPage /> },
   { path: '/site-reports/:reportId', element: <SiteReportDetailPage /> },
   { path: '/quantity-changes', element: <QuantityChangesPage /> },

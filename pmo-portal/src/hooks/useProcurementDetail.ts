@@ -13,6 +13,7 @@ import {
   type CreateInvoiceInput,
   type CaptureVendorInvoiceInput,
 } from '@/src/lib/repositories';
+import { useOrgQuery } from '@/src/hooks/useOrgQuery';
 import { routeDomainWrite } from '@/src/lib/adapterSeam/ownershipCache';
 import {
   IDLE_PENDING_PUSH,
@@ -28,6 +29,8 @@ import { useStartRecordFolder } from '@/src/hooks/useStartRecordFolder';
 import { subcontractKeys } from '@/src/hooks/useSubcontract';
 import { procurementDetailQuery } from '@/src/lib/routeQueries/recordDetails';
 import { procurementDetailKey, cachedProcurementProjectId, invalidateProcurementCase } from '@/src/hooks/procurementQueryKeys';
+
+type BillCoverInput = Parameters<typeof repositories.procurement.saveBillCover>[0];
 
 // ---------------------------------------------------------------------------
 // Query key factory — org-scoped (mirrors useBudget pattern, AC-816)
@@ -282,4 +285,27 @@ export function useProcurementBulkTransition() {
       if (to === 'Requested') safeTrack(() => trackJobDone('ENG-3'));
     },
   });
+}
+
+const BILL_COVERS = 'bill-covers';
+
+/** The days of all live bills of a purchase, read once where their sections show. */
+export function useBillCovers(procurementId: string) {
+  return useOrgQuery([BILL_COVERS, procurementId], () => repositories.procurement.billCovers(procurementId));
+}
+
+/** Saves or removes the days of a bill. The daily profit of those days changes with it. */
+export function useBillCoverMutations(invoiceId: string, procurementId: string) {
+  const queryClient = useQueryClient();
+  const orgId = useAuth().currentUser?.org_id;
+  const onSuccess = () => {
+    void queryClient.invalidateQueries({ queryKey: ['daily-profit', orgId] });
+    return queryClient.invalidateQueries({ queryKey: [BILL_COVERS, orgId, procurementId] });
+  };
+  const onError = () => void queryClient.invalidateQueries({ queryKey: [BILL_COVERS, orgId, procurementId] });
+  // Without a connection a save fails at once with its own message. It does not wait to be sent later.
+  return {
+    save: useMutation<void, Error, Omit<BillCoverInput, 'invoiceId'>>({ mutationFn: (input) => repositories.procurement.saveBillCover({ ...input, invoiceId }), networkMode: 'always', onSuccess, onError }),
+    remove: useMutation<void, Error, string>({ mutationFn: (id) => repositories.procurement.removeBillCover(id), networkMode: 'always', onSuccess, onError }),
+  };
 }

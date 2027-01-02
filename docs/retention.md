@@ -77,4 +77,5 @@ table or job and on a stale entry. Decision cell starts with `purge, <N days|mon
 | `done-not-claimed` | keep: trigger only; writes one stamp row and one audit event per notified line (the stamp stays so a line is told once; the audit event is governed by the audit retention rule) |
 | `equipment-downtime-escalation` | keep: trigger only; its rows are the escalation log, listed above (0986) |
 | `tpi-overdue` | keep: trigger only; each notice is a `notifications` row (governed by `notifications-purge`) and one `overdue_notified_at` stamp on the inspection (1134) |
+| `daily-profit-settle` | keep: each night it renews one seal per project and day (`daily_profit_seals`) and writes one row per changed past day (`daily_profit_changes`), the change record shown on the day (3299) |
 | `plan-monthly-ai-allowance` | keep: trigger only, stores no rows (it writes one grant row per org per month, listed above) |

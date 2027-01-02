@@ -761,6 +761,14 @@ const ApprovalsPageBody: React.FC = () => {
     cfAp4Started.current = true;
     safeTrack(() => trackJobStarted('CF-AP-4'));
   }, [hasVisibleTimesheet]);
+  // AR-2 is measured for invoices PMO owns, as on the invoice page.
+  const ar2Started = useRef(false);
+  const hasVisibleInvoice = visibleQueueItems.some((item) => item.payload.kind === 'invoice' && item.payload.row.pmo_native);
+  useEffect(() => {
+    if (ar2Started.current || !hasVisibleInvoice) return;
+    ar2Started.current = true;
+    safeTrack(() => trackJobStarted('AR-2'));
+  }, [hasVisibleInvoice]);
   const queueGroups = useMemo(() => groupDecisionQueuePage(visibleQueueItems, filteredQueueItems), [visibleQueueItems, filteredQueueItems]);
   // Only what the person folded or opened by hand. Without it every group is open, and on a phone only the first one.
   const [foldedByHand, setFoldedByHand] = useState<Partial<Record<Urgency, boolean>>>({});

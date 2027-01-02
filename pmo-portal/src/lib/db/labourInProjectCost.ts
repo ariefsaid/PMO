@@ -22,6 +22,8 @@ export interface LabourCountEffect { currency: string; fingerprint: string; proj
 
 export interface LabourCountRecord {
   kind: 'purchase' | 'claim'; id: string; projectName: string; title: string; party: string | null; paidOn: string | null; amount: string;
+  /** The claim names a purchase that counts, so it adds nothing here. */
+  countedWithPurchase: boolean;
 }
 /** `rows` holds at most 200 records; `count` and `total` cover all of them. */
 export interface LabourCountDoubleCheck { count: number; total: string; rows: LabourCountRecord[] }
@@ -72,7 +74,7 @@ export async function getLabourCountDoubleCheck(from: string): Promise<LabourCou
         kind: v.oneOf(r.kind, RECORD_KINDS, 'kind'), id: v.text(r.id, 'id'), projectName: v.text(r.project_name, 'project_name'), title: v.text(r.title, 'title'),
         party: r.party === null ? null : v.text(r.party, 'party'),
         paidOn: r.paid_on === null ? null : v.text(r.paid_on, 'paid_on'),
-        amount: v.decimal(r.amount, 'amount'),
+        amount: v.decimal(r.amount, 'amount'), countedWithPurchase: r.counted_with_purchase === true,
       };
     }),
   };

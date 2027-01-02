@@ -185,7 +185,7 @@ const administrationBreadcrumbForPath = (
   const sectionKey =
     ADMINISTRATION_SECTION_I18N_KEY[section as keyof typeof ADMINISTRATION_SECTION_I18N_KEY] ??
     ADMINISTRATION_SECTION_I18N_KEY.users;
-  const parentPath = section === 'exchange-rates' || section === 'labour-cost' || section === 'cost-attribution' ? '/administration/exchange-rates' : '/administration/users';
+  const parentPath = section === 'exchange-rates' || section === 'labour-cost' || section === 'fuel-price' || section === 'cost-attribution' ? '/administration/exchange-rates' : '/administration/users';
   return [
     {
       label: parentLabel,

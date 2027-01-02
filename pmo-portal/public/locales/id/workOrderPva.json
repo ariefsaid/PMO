@@ -107,6 +107,7 @@
     "unassigned": "Belum ditetapkan ke $t(common:terms.clientWorkOrder)",
     "splitWhenCustom": "Dibagi hanya saat pembagian khusus ditetapkan",
     "outsideBasis": "Tidak termasuk dalam realisasi proyek",
+    "countedWithPurchase": "Dihitung bersama pembeliannya",
     "unresolvedDirect": "Biaya $t(common:terms.clientWorkOrder) belum dapat ditentukan",
     "otherRevenue": "Pekerjaan tertagih lainnya",
     "hoursOnly": "Jam kru, biaya ada di total tenaga kerja",

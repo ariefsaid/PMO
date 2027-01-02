@@ -1324,6 +1324,10 @@
     "daysSave": "Simpan hari peringatan",
     "medicalNotice": "Peringatan kedaluwarsa diterima tim SDM dan atasan langsung. Pekerja diberi tahu setelah izin disetujui."
   },
+  "fuelPrice": {
+    "title": "Harga BBM",
+    "denied": "Harga BBM terbuka untuk Admin dan Keuangan."
+  },
   "labourCost": {
     "title": "Biaya tenaga kerja",
     "intro": "Ubah jam lembar waktu yang disetujui menjadi biaya dalam uang pada setiap $t(common:terms.clientWorkOrder), dengan tarif biaya yang Anda tetapkan untuk seseorang atau satu peran. Ini hanya biaya, bukan gaji.",

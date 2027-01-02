@@ -18,7 +18,6 @@
     "labour_own_rate_apply(uuid,jsonb,date,boolean)",
     "labour_own_rate_close(labour_cost_rates,date)",
     "labour_own_rate_for(uuid,uuid,uuid,date)",
-    "labour_own_rate_persons(uuid)",
     "labour_own_rate_put(uuid,uuid,uuid,labour_cost_rates,uuid,boolean,boolean)",
     "labour_own_rates_check(uuid,jsonb)",
     "labour_own_rates_version(uuid,uuid[])",

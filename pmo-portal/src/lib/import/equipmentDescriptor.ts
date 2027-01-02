@@ -3,6 +3,7 @@ import { repositories } from '@/src/lib/repositories';
 import { parseNeutralMoneyInputAtScale } from '@/src/lib/format';
 import type { ImportDescriptor } from './types';
 import { makeRefLookup, refId, refValidate } from './refLookup';
+import { HOME_PROJECT_EXAMPLE, homeProjectFields, homeProjectRows, type HomeProjectCalls, type SubjectPart, type Subjects } from './employeeDescriptor';
 import { keyedAlready, labelOf, makeField, requiredText } from './importShared';
 
 type Cells = Record<string, string>;
@@ -21,24 +22,60 @@ const isDate = (s: string) => {
 
 /**
  * Equipment import (#2530, FR-IMT-011): asset code, name, default unit, ownership and, for a rented asset, the supplier
- * (by name), rate, basis, currency and rental dates. `create` is the equipment module's own path: rented assets and their initial terms are created atomically through the availability repository.
+ * (by name), rate, basis, currency and rental dates. `homeProject` is given only for a caller who may move a machine. `create` is the equipment module's own path: rented assets and their initial terms are created atomically through the availability repository.
  */
 export function makeEquipmentImportDescriptor(
-  vendors: readonly { id: string; name: string }[], existingCodes: () => Promise<Iterable<string>>, currencies: readonly string[] = ['IDR', 'USD'], t?: TFunction,
+  vendors: readonly { id: string; name: string }[], existingCodes: () => Promise<Iterable<string>>, currencies: readonly string[] = ['IDR', 'USD'], t?: TFunction, homeProject?: HomeProjectCalls,
 ): ImportDescriptor<EquipmentImportInput> {
   const L = labelOf(t);
   const vendor = makeRefLookup(vendors, L('import:equipment.vendor', 'Supplier'));
   const F = (key: string, en: string, id: string, required: boolean, validate: (r: string) => string | null, extra = {}) =>
     makeField<EquipmentImportInput>(key, L(`import:equipment.${key}`, en), required, validate, { aliases: [en, id], ...extra });
   const rentedOnly = (c: Cells) => (c.ownership ?? '').trim().toLowerCase() === 'rented';
+  const existingKeys = keyedAlready<EquipmentImportInput>(existingCodes, 'code', {
+    alreadyThere: L('import:equipment.alreadyThere', 'This asset code already exists.'),
+    unavailable: L('import:existing.unavailable', 'Could not check which records already exist.'),
+    nothingNew: L('import:existing.nothingNew', 'Every row is already there.'),
+  });
+  const toInput = (c: Cells): EquipmentImportInput => {
+    const rented = rentedOnly(c);
+    return {
+      code: c.code.trim(), name: c.name.trim(), unit: c.unit.trim().toLowerCase() as 'hours' | 'days',
+      ownership: rented ? 'rented' : 'owned', vendorId: rented ? refId(vendor, c.vendor ?? '') : null,
+      rate: (c.rate ?? '').trim(), basis: (c.basis ?? '').trim().toLowerCase() === 'month' ? 'month' : 'day',
+      currency: (c.currency ?? '').trim().toUpperCase(), rentedFrom: (c.rentedFrom ?? '').trim() || null, rentedTo: (c.rentedTo ?? '').trim() || null,
+    };
+  };
+  const rentalOf = (i: EquipmentImportInput) => ({ vendor_id: i.vendorId ?? '', rate: i.rate, basis: i.basis, currency: i.currency, rented_from: i.rentedFrom ?? '', rented_to: i.rentedTo });
+  const create = async (i: EquipmentImportInput): Promise<unknown> => {
+    if (i.ownership === 'rented') {
+      return repositories.equipmentAvailability.createRentedAsset({ code: i.code, name: i.name, default_unit: i.unit, ...rentalOf(i) });
+    }
+    return repositories.equipment.createAsset({ code: i.code, name: i.name, default_unit: i.unit });
+  };
+  /** A machine that is already there keeps its own values, as in the import without home projects. */
+  const readMachines = async (): Promise<Subjects> => {
+    const codes = new Set(await existingKeys.load());
+    const isNew = (c: Cells) => !codes.has(existingKeys.keyOf(c));
+    const decide = (c: Cells): SubjectPart => (!isNew(c)
+      ? { case: 'unchanged', effect: '' }
+      : { case: 'new', accept: () => codes.add(existingKeys.keyOf(c)), effect: L('dailyProfit:home.import.effect.addMachine', 'Adds this machine'), write: {
+        save: () => create(toInput(c)),
+        saveWithHome: async (row) => {
+          const i = toInput(c);
+          return (await repositories.equipment.saveImportRow({ code: i.code, name: i.name, default_unit: i.unit, rental: i.ownership === 'rented' ? rentalOf(i) : null }, row)).home;
+        },
+      } });
+    return { isNew, decide };
+  };
   return {
     entity: 'Equipment',
     entityDisplay: L('import:entity.equipment', 'equipment'),
     entityDisplayOne: L('import:entity.equipmentOne', 'equipment asset'),
     rowTitle: (c) => [c.code, c.name].map((v) => (v ?? '').trim()).filter(Boolean).join(' · '),
     template: {
-      version: 1,
-      example: { code: 'EXC-01', name: 'Excavator 20t', unit: 'hours', ownership: 'rented', vendor: vendors[0]?.name ?? '', rate: '1500000', basis: 'day', currency: currencies[0] ?? 'IDR', rentedFrom: '2026-01-01', rentedTo: '' },
+      version: 2,
+      example: { code: 'EXC-01', name: 'Excavator 20t', unit: 'hours', ownership: 'rented', vendor: vendors[0]?.name ?? '', rate: '1500000', basis: 'day', currency: currencies[0] ?? 'IDR', rentedFrom: '2026-01-01', rentedTo: '', ...(homeProject ? HOME_PROJECT_EXAMPLE : {}) },
       lists: { unit: ['hours', 'days'], ownership: ['owned', 'rented'], basis: ['day', 'month'], currency: [...currencies], ...(vendors.length <= 200 ? { vendor: vendors.map((v) => v.name) } : {}) },
     },
     fields: [
@@ -52,6 +89,7 @@ export function makeEquipmentImportDescriptor(
       F('currency', 'Currency', 'Mata uang', false, (r) => (r.trim() === '' || currencies.includes(r.trim().toUpperCase()) ? null : L('import:equipment.error.currency', 'Currency is not one the organisation uses.'))),
       F('rentedFrom', 'Rental start', 'Mulai sewa', false, (r) => (r.trim() === '' || isDate(r.trim()) ? null : L('import:equipment.error.date', 'Dates are written year-month-day, e.g. 2026-01-31.'))),
       F('rentedTo', 'Rental end', 'Akhir sewa', false, (r) => (r.trim() === '' || isDate(r.trim()) ? null : L('import:equipment.error.date', 'Dates are written year-month-day, e.g. 2026-01-31.'))),
+      ...(homeProject ? homeProjectFields<EquipmentImportInput>(t) : []),
     ],
     validateRow: (c: Cells) => {
       if (!rentedOnly(c)) return {};
@@ -66,28 +104,9 @@ export function makeEquipmentImportDescriptor(
       if (isDate(from) && isDate(to) && to < from) out.rentedTo = L('import:equipment.error.endBefore', 'Rental end is before the rental start.');
       return out as never;
     },
-    existingKeys: keyedAlready(existingCodes, 'code', {
-      alreadyThere: L('import:equipment.alreadyThere', 'This asset code already exists.'),
-      unavailable: L('import:existing.unavailable', 'Could not check which records already exist.'),
-      nothingNew: L('import:existing.nothingNew', 'Every row is already there.'),
-    }),
-    toInput: (c: Cells) => {
-      const rented = rentedOnly(c);
-      return {
-        code: c.code.trim(), name: c.name.trim(), unit: c.unit.trim().toLowerCase() as 'hours' | 'days',
-        ownership: rented ? 'rented' : 'owned', vendorId: rented ? refId(vendor, c.vendor ?? '') : null,
-        rate: (c.rate ?? '').trim(), basis: (c.basis ?? '').trim().toLowerCase() === 'month' ? 'month' : 'day',
-        currency: (c.currency ?? '').trim().toUpperCase(), rentedFrom: (c.rentedFrom ?? '').trim() || null, rentedTo: (c.rentedTo ?? '').trim() || null,
-      };
-    },
-    create: async (i) => {
-      if (i.ownership === 'rented') {
-        return repositories.equipmentAvailability.createRentedAsset({
-          code: i.code, name: i.name, default_unit: i.unit, vendor_id: i.vendorId ?? '', rate: i.rate,
-          basis: i.basis, currency: i.currency, rented_from: i.rentedFrom ?? '', rented_to: i.rentedTo,
-        });
-      }
-      return repositories.equipment.createAsset({ code: i.code, name: i.name, default_unit: i.unit });
-    },
+    existingKeys,
+    ...(homeProject ? { serverRows: homeProjectRows(homeProject, readMachines, t) } : {}),
+    toInput,
+    create,
   };
 }

@@ -42,7 +42,7 @@ vi.mock('@/src/auth/useAuth', () => ({ useAuth: () => ({ currentUser: { id: 'u-1
 
 const renderBlock = () => render(
   <QueryClientProvider client={new QueryClient()}>
-    <MemoryRouter><ToastProvider><ProcurementBlock showCreate={false} /></ToastProvider></MemoryRouter>
+    <MemoryRouter><ToastProvider><ProcurementBlock /></ToastProvider></MemoryRouter>
   </QueryClientProvider>,
 );
 

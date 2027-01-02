@@ -31,6 +31,8 @@ import { useOrgCurrency } from '@/src/hooks/useOrgCurrency';
 import { useOrgToday } from '@/src/hooks/useOrgToday';
 import { EquipmentRentalTerms } from './EquipmentRentalTerms';
 import { ExpiryDocumentsCard } from './ExpiryDocumentsCard';
+import { HomeProjectSection } from './HomeProjectSection';
+import { MonthlyCostSection } from './MonthlyCostSection';
 import { VendorResponsePanel } from './VendorResponsePanel';
 import { EquipmentCostingForm } from './EquipmentCostingForm';
 import { basisLabel, driverLabel, unitLabel } from './equipmentLabels';
@@ -318,8 +320,10 @@ const EquipmentAssetDetail: React.FC = () => {
           ...(asset.in_service_on ? [{ label: t('equipment:assets.inServiceSince', 'In service since'), value: formatDay(asset.in_service_on) }] : []),
         ]} />}>
       <RecordStack>
+        <HomeProjectSection asset={asset} />
+        <MonthlyCostSection asset={asset} />
         <ExpiryDocumentsCard kind="equipment" subjectId={asset.id} />
-        {may('manage', 'equipmentAvailability', { record: { viewOnly: realRole !== effectiveRole, ownership: asset.ownership } }) && <EquipmentRentalTerms key={asset.id} asset={asset} />}
+        {may('manage', 'equipmentAvailability', { record: { viewOnly: realRole !== effectiveRole, ownership: asset.ownership } }) && <div id="rental-terms" className="scroll-mt-20"><EquipmentRentalTerms key={asset.id} asset={asset} /></div>}
         <VendorResponsePanel asset={asset} today={today} />
         <UsageCard assetId={asset.id} today={today} projectName={projectName} />
         {may('view', 'equipmentCosting') && <CostingCard asset={asset} assetRow={asset} projectName={projectName} money={money} />}

@@ -79,7 +79,7 @@ describe('ProcurementBlock row derivations (#2101)', () => {
     client.setQueryData(KEY, rows);
     render(
       <QueryClientProvider client={client}>
-        <MemoryRouter><ToastProvider><ProcurementBlock showCreate={false} /></ToastProvider></MemoryRouter>
+        <MemoryRouter><ToastProvider><ProcurementBlock /></ToastProvider></MemoryRouter>
       </QueryClientProvider>,
     );
     expect(await screen.findByText('Row 0', undefined, { timeout: 60_000 })).toBeInTheDocument();

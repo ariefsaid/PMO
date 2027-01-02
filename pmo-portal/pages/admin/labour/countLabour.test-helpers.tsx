@@ -21,8 +21,8 @@ export const PROJECTS: LabourCountProject[] = [
 export const RECORDS = {
   count: 2, total: '42700000.00',
   rows: [
-    { kind: 'purchase' as const, id: 'b1', projectName: 'Pabrik Timur', title: 'Upah borongan', party: 'CV Karya Abadi', paidOn: '2026-10-24', amount: '38500000.00' },
-    { kind: 'claim' as const, id: 'c1', projectName: 'Pabrik Timur', title: 'Upah harian', party: null, paidOn: '2026-11-07', amount: '4200000.00' },
+    { kind: 'purchase' as const, id: 'b1', projectName: 'Pabrik Timur', title: 'Upah borongan', party: 'CV Karya Abadi', paidOn: '2026-10-24', amount: '38500000.00', countedWithPurchase: false },
+    { kind: 'claim' as const, id: 'c1', projectName: 'Pabrik Timur', title: 'Upah harian', party: null, paidOn: '2026-11-07', amount: '4200000.00', countedWithPurchase: false },
   ],
 };
 export const OFF = { state: 'off', from: null, changedAt: null, changedBy: null };
@@ -50,7 +50,7 @@ export const findNotice = (title: string) => waitFor(() => {
 
 export function renderAt(search: string, part: React.ReactNode, locale: 'en' | 'id' = 'en') {
   return render(
-    <BahasaProvider locale={locale} namespaces={['labourCost', 'ui']}>
+    <BahasaProvider locale={locale} namespaces={['labourCost', 'workOrderPva', 'ui']}>
       <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
         <MemoryRouter initialEntries={[`/administration/labour-cost${search}`]}><ToastProvider>{part}<Address /></ToastProvider></MemoryRouter>
       </QueryClientProvider>

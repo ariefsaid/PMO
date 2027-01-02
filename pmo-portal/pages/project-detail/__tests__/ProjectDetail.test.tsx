@@ -405,6 +405,21 @@ describe('ProjectDetail shell (decomposition)', () => {
     expect(await screen.findByRole('menuitem', { name: 'Project incidents' })).toBeInTheDocument();
   });
 
+  it('opens the daily profit of the project from the header menu, for a person who reads its money', async () => {
+    await renderAt('/projects/p1');
+    await userEvent.click(screen.getByRole('button', { name: 'Project actions' }));
+    await userEvent.click(await screen.findByRole('menuitem', { name: 'Daily profit' }));
+    expect(navigate).toHaveBeenCalledWith('/daily-profit?project=p1');
+  });
+
+  it('has no daily profit in the header menu for a person who reads no money', async () => {
+    roleBox.value = 'Engineer';
+    await renderAt('/projects/p1');
+    await userEvent.click(screen.getByRole('button', { name: 'Project actions' }));
+    await screen.findByRole('menuitem', { name: 'Copy link' });
+    expect(screen.queryByRole('menuitem', { name: 'Daily profit' })).not.toBeInTheDocument();
+  });
+
   it('2057: Copy link lives in the More actions menu', async () => {
     await renderAt('/projects/p1');
     await userEvent.click(screen.getByRole('button', { name: 'Project actions' }));
