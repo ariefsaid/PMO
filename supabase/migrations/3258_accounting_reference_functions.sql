@@ -181,9 +181,10 @@ end $$;
 revoke all on function public.accounting_references_of_purchase(uuid) from public, anon, authenticated, service_role;
 
 -- The column on the purchase, and its twin on the view without prices. A client-callable name has one function, so the twin has its own name.
+-- Each refuses a field account in its own body, as every function that a signed-in person can call (1209).
 create function public.procurement_accounting_references(p public.procurements) returns jsonb
-  language sql stable security definer set search_path = public, pg_temp as $$ select public.accounting_references_of_purchase(p.id) $$;
+  language sql stable security definer set search_path = public, pg_temp as $$ select public.accounting_references_of_purchase(p.id) where public.assert_not_light() $$;
 create function public.procurement_accounting_references_masked(p public.procurements_masked) returns jsonb
-  language sql stable security definer set search_path = public, pg_temp as $$ select public.accounting_references_of_purchase(p.id) $$;
+  language sql stable security definer set search_path = public, pg_temp as $$ select public.accounting_references_of_purchase(p.id) where public.assert_not_light() $$;
 revoke all on function public.procurement_accounting_references(public.procurements), public.procurement_accounting_references_masked(public.procurements_masked) from public, anon, authenticated, service_role;
 grant execute on function public.procurement_accounting_references(public.procurements), public.procurement_accounting_references_masked(public.procurements_masked) to authenticated;

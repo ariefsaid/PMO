@@ -20,6 +20,9 @@ create policy payment_list_lines_select on public.payment_list_lines for select 
 create policy payment_list_events_select on public.payment_list_events for select to authenticated using (
   org_id = (select public.auth_org_id()) and (select public.is_active_member())
   and list_id in (select l.id from public.payment_lists l));
+-- A line carries the amount that was decided and the amount that was paid, so it names the price rule itself, as a step of a request does (3232).
+create policy price_hidden_deny on public.payment_list_lines as restrictive for select to authenticated
+  using ((select public.actor_may_see_prices_now()));                                                                                 -- mut:pl_sec_line_prices
 -- The Operational Manager does not see the finance module, and a list holds overhead (2952). That holds also for a list that the person decided or sent
 -- in an earlier role.
 create policy opm_no_overhead on public.payment_lists as restrictive for select to authenticated
