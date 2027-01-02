@@ -159,7 +159,6 @@ test('JOB-PC-S2 Finance sees what happens to each row, saves the good rates and 
   const reasons = table.getByRole('columnheader', { name: /What happens/ });
   await waitForFonts(page);
   await expect(reasons).toBeInViewport({ ratio: 1 });
-  await waitForFonts(page);
   await expect.poll(async () => (await reasons.boundingBox())!.width).toBeGreaterThanOrEqual(260);
   await wizard.getByRole('combobox', { name: 'Rows per page' }).selectOption('25');
   await count(wizard, 'Refused').click();
