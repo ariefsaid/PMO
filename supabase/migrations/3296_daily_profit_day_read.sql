@@ -28,7 +28,7 @@
 -- drops: daily_profit_day(jsonb) | "declare v_org uuid; v_date date;" | the empty answer is replaced by the figures
 -- drops: daily_profit_day(jsonb) | "if not public.dp_may_read((p ->> 'project_id')::uuid) then" | the empty answer is replaced by the figures
 -- drops: daily_profit_day(jsonb) | "raise exception 'DP_ROLE: you have no right to read this' using errcode = '42501';" | the empty answer is replaced by the figures
--- drops: daily_profit_day(jsonb) | "end if;" | the empty answer is replaced by the figures
+-- drops: daily_profit_day(jsonb) | "end if;" | the right is checked by dp_read_project, which raises the same refusal
 -- drops: daily_profit_day(jsonb) | "v_date := (p ->> 'date')::date;" | the empty answer is replaced by the figures
 -- drops: daily_profit_day(jsonb) | "'payAccess', case when public.daily_profit_sees_pay() then 'full' else 'total' end," | the empty answer is replaced by the figures
 -- drops: daily_profit_day(jsonb) | "'cells', (select jsonb_build_object(" | the empty answer is replaced by the figures
@@ -39,7 +39,6 @@
 -- drops: daily_profit_day(jsonb) | "\"missingCount\": 0, \"foreignCount\": 0, \"foreign\": [], \"failed\": false, \"peopleCount\": null}'::jsonb) from public.dp_cost_groups(v_org) g))" | the empty answer is replaced by the figures
 -- drops: daily_profit_day(jsonb) | "from public.org_working_days(v_org, v_date, v_date) w)," | the empty answer is replaced by the figures
 -- drops: daily_profit_day(jsonb) | "'records', '[]'::jsonb, 'changes', '[]'::jsonb);" | the empty answer is replaced by the figures
--- drops: daily_profit_day(jsonb) | "end if;" | the empty answer is replaced by the figures
 
 create function public.dp_day_records(p_org uuid, p_project uuid, p_date date, p_pay boolean, p_groups jsonb) returns jsonb
   language plpgsql stable security definer set search_path = public, pg_temp set plan_cache_mode = force_custom_plan as $$
@@ -98,7 +97,7 @@ begin
       select h.invoice_id, h.asset_id from public.hourly_rental_checks h where h.org_id = p_org and h.asset_id = any (v_assets) and p_date between h.period_from and h.period_to) k
      where k.invoice_id in (select l.invoice_id from public.dp_live_bills(p_org, null, null, array(
              select b.invoice_id from public.dp_bill_covers b where b.org_id = p_org and b.asset_id = any (v_assets) and p_date between b.cover_from and b.cover_to
-             union select h.invoice_id from public.hourly_rental_checks h where h.org_id = p_org and h.asset_id = any (v_assets) and p_date between h.period_from and h.period_to)) l where l.has_machine_days)
+             union select h.invoice_id from public.hourly_rental_checks h where h.org_id = p_org and h.asset_id = any (v_assets) and p_date between h.period_from and h.period_to)) l)
   ),
   machine_days as (
     select d.*, a.code || ' · ' || a.name as label, x.here, x.total, x.record_id, x.projects, x.weights, d.currency is distinct from v_currency or v_foreign as is_foreign,
