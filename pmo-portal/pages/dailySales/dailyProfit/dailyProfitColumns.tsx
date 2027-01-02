@@ -6,7 +6,7 @@ import { withCurrencyColumn } from '@/src/components/export';
 import type { CostGroupSetting, ProfitDay, ProjectLine } from '@/src/lib/dailyProfit/contract';
 import { dayLabel } from '../dailySalesSummary';
 import { isLoss, isSilentDayOff, profitKind } from './dailyProfitAddress';
-import { DayBadge, NotShownText, TrendBadge, dayState, groupName, money, percent, trendWord } from './dailyProfitWords';
+import { DayBadge, NotShownText, TrendBadge, dayOffNote, dayState, groupName, money, percent, trendWord } from './dailyProfitWords';
 
 const Dash = () => <span className="text-muted-foreground">—</span>;
 const Under: React.FC<{ children: React.ReactNode; tone?: 'warning' | 'danger' }> = ({ children, tone }) => (
@@ -62,16 +62,13 @@ export function ProfitCell({ t, day, currency }: { t: TFunction; day: ProfitDay;
 
 const shownMargin = (day: ProfitDay) => (day.failed || day.state === 'not_complete' ? null : day.margin);
 
-/** The word under the date of a day off. */
-const dayNote = (t: TFunction, day: ProfitDay) => (day.state !== 'non_working' ? undefined : isSilentDayOff(day) ? t('state.nonWorking') : t('state.nonWorkingWithRevenue'));
-
 /** The columns of the day table. `data-day-tone` carries the row band to the table frame. */
 export function dayColumns(t: TFunction, { currency, groups, onRetry }: { currency: string; groups: readonly CostGroupSetting[]; onRetry: () => void }): Column<ProfitDay>[] {
   return [
     {
       key: 'date', header: t('cols.date'), kind: 'primary', size: 190, sortValue: (d) => d.date,
       cell: (d) => <span className="block" data-day-tone={isLoss(d) ? 'loss' : isSilentDayOff(d) ? 'off' : undefined}>{dayLabel(d.date)}</span>,
-      secondaryCell: (d) => dayNote(t, d),
+      secondaryCell: (d) => dayOffNote(t, d),
     },
     {
       key: 'revenue', header: t('cols.revenue'), align: 'num', kind: 'money', size: 150, sortValue: (d) => d.revenueValidated ?? -1,
@@ -135,6 +132,6 @@ export function exportColumns(t: TFunction, groups: readonly CostGroupSetting[])
     figure('profit', t('cols.profit'), (d) => (d.failed ? null : d.profit), (d) => (d.failed || (d.state === 'complete' && d.profit === null) ? hidden() : '')),
     figure('margin', t('cols.margin'), (d) => { const margin = shownMargin(d); return margin === null ? null : Math.round(margin * 10_000) / 10_000; }, empty),
     figure('expected', t('cols.expected'), (d) => d.expectedProfit, empty),
-    { key: 'status', header: t('cols.status'), exportType: 'text', cell: () => null, exportValue: ({ day }) => [dayNote(t, day), dayState(t, day)?.label, isLoss(day) && t('state.loss')].filter(Boolean).join(', ') },
+    { key: 'status', header: t('cols.status'), exportType: 'text', cell: () => null, exportValue: ({ day }) => [dayOffNote(t, day), dayState(t, day)?.label, isLoss(day) && t('state.loss')].filter(Boolean).join(', ') },
   ], 'revenue', (row) => row.currency);
 }

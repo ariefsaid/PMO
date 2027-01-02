@@ -35,6 +35,9 @@ export function dayState(t: TFunction, day: ProfitDay): { tone: Tone; label: str
   return day.state === 'non_working' ? null : { tone: 'positive', label: t('state.complete') };
 }
 
+/** The words of a day off. They name revenue only when the day has some. */
+export const dayOffNote = (t: TFunction, day: ProfitDay) => (day.state !== 'non_working' ? undefined : day.revenueValidated || day.revenueWaiting ? t('state.nonWorkingWithRevenue') : t('state.nonWorking'));
+
 export const DayBadge: React.FC<{ t: TFunction; day: ProfitDay }> = ({ t, day }) => {
   const state = dayState(t, day);
   return state && <StatusBadge tone={state.tone}>{state.label}</StatusBadge>;

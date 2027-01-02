@@ -165,6 +165,7 @@ describe('daily profit of one project', () => {
     expect([barOn('2026-10-18'), barOn('2026-10-25')]).toEqual(['profit', 'loss']);
     expect(within(dayRow('2026-10-25')).getByText('−IDR 10,000,000')).toHaveClass('text-destructive-text');
     expect(dayRow('2026-10-25')).not.toHaveTextContent('Loss day');
+    expect(dayRow('2026-10-25')).not.toHaveTextContent('has revenue');
   });
 
   it('does not colour a negative profit as a loss while the cost of the day is incomplete', async () => {
@@ -528,6 +529,15 @@ describe('a day opened (REQ-37)', () => {
   it('takes the cost of the work that waits from the server', async () => {
     const panel = await openAt('2026-10-30', withDay('2026-10-30', { revenueValidated: null, profit: null, pendingCost: 2_750_000 }));
     expect(panel).toHaveTextContent('Estimated cost of that work−IDR 2,750,000');
+  });
+
+  it('opens a day off that only cost money: no "has revenue", a red loss, and a plain dash for the margin', async () => {
+    const panel = await openAt('2026-10-25', withDay('2026-10-25', { revenueValidated: 0, variable: 10_000_000, cost: 10_000_000, profit: -10_000_000, margin: null }));
+    expect(panel).toHaveTextContent('Not a working day');
+    expect(panel).not.toHaveTextContent('has revenue');
+    const [, , profit, margin] = within(panel).getByTestId('daily-profit-day-figures').querySelectorAll('dd');
+    expect(profit).toHaveClass('text-destructive-text');
+    expect(margin).not.toHaveClass('text-destructive-text');
   });
 
   it('explains a day without a report: no revenue, and a cost that counts in the period total', async () => {
