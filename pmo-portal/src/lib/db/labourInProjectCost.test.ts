@@ -43,6 +43,18 @@ describe('labour in project cost: data access (REQ-13, REQ-16, REQ-17)', () => {
     await expect(getLabourCountEffect({ mode: 'on', from: '2026-10-01', moneyOff: false })).rejects.toMatchObject({ code: 'invalid-labour-count' });
   });
 
+  it('refuses omitted nullable fields instead of reading them as null', async () => {
+    const { cost_now: _costNow, ...withoutCostNow } = project;
+    answer({ ...effect, projects: [withoutCostNow] });
+    await expect(getLabourCountEffect({ mode: 'on', from: '2026-10-01', moneyOff: false })).rejects.toMatchObject({ code: 'invalid-labour-count' });
+
+    answer({ state: 'counted', changed_at: null, changed_by: null });
+    await expect(getLabourCountState()).rejects.toMatchObject({ code: 'invalid-labour-count' });
+
+    answer({ count: 1, total: '10.00', rows: [{ kind: 'purchase', id: 'b1', project_name: 'North Works', title: 'Formwork', paid_on: null, amount: '10.00' }] });
+    await expect(getLabourCountDoubleCheck('2026-10-01')).rejects.toMatchObject({ code: 'invalid-labour-count' });
+  });
+
   it('reads the records to check', async () => {
     answer({ count: 1, total: '38500000.00', rows: [{ kind: 'purchase', id: 'b1', project_id: 'p1', project_name: 'North Works', title: 'Formwork', party: null, paid_on: '2026-10-24', amount: '38500000.00' }] });
     await expect(getLabourCountDoubleCheck('2026-10-01')).resolves.toEqual({
