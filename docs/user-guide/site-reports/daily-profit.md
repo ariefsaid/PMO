@@ -21,8 +21,9 @@ named people with their cost. The HR Officer sees no amount.
    share and the records behind it. **Largest** marks the largest group. **Open report** opens the site
    report of the day.
 6. Choose **Show list** beside "not counted" to see the people and machines that no day charges. Each row
-   has a button that opens the place to correct it.
-7. Choose **Export** (it names the number of days). The file has one row for each day and one column for
+   has a button that opens the place to correct it, when you may save that correction. Choose **Download
+   list** to get the rows on screen as a file. It has no amount.
+7. Choose **Export** (for one project it names the number of days). The file has one row for each day and one column for
    each cost group. With all projects on screen, the file holds every day of every project. The export is
    not on a phone.
 
@@ -39,8 +40,10 @@ named people with their cost. The HR Officer sees no amount.
 | **Unused capacity** | The part of the fixed cost from people and machines without a field record that day. |
 | **Not shown** | Your role does not see this amount, or a part of the total failed to read. |
 
-- The best day, the worst day, the average, the loss days and the trend use complete days only.
-- The trend needs 7 complete days. With fewer days it says **Not enough days**.
+- The best day, the worst day, the average, the loss days and the trend count only complete working days
+  with a complete cost. A day marked **Cost incomplete** is not in them.
+- The trend needs 7 of those days. With fewer days it says **Not enough days**.
+- **Counted with its purchase** stands in the place of an amount on an expense line. The cost of that line is in its purchase.
 - A cost in another currency stands beside the profit with its rate. PMO never adds it to the profit.
 - Unsettled advances stand beside the profit. The advance itself is not a cost.
 - **Not in daily profit** is project cost that only your accounting system holds.
@@ -95,8 +98,9 @@ dan Eksekutif yang melihat nama orang dengan biayanya. Petugas HR tidak melihat 
    biaya dengan porsinya dan catatan di baliknya. **Terbesar** menandai kelompok terbesar. **Buka laporan**
    membuka laporan lapangan hari itu.
 6. Pilih **Lihat daftar** di samping "belum terhitung" untuk melihat orang dan mesin yang tidak dibebankan
-   ke hari mana pun. Setiap baris punya tombol ke tempat perbaikannya.
-7. Pilih **Ekspor** (tombol menyebut jumlah harinya). Berkas berisi satu baris per hari dan satu kolom per
+   ke hari mana pun. Setiap baris punya tombol ke tempat perbaikannya, jika Anda boleh menyimpan perbaikan
+   itu. Pilih **Unduh daftar** untuk mendapat baris yang tampil sebagai berkas. Berkas tidak berisi nilai uang.
+7. Pilih **Ekspor** (untuk satu proyek, tombol menyebut jumlah harinya). Berkas berisi satu baris per hari dan satu kolom per
    kelompok biaya. Jika semua proyek tampil, berkas berisi setiap hari dari setiap proyek. Ekspor tidak
    ada di ponsel.
 
@@ -113,8 +117,10 @@ dan Eksekutif yang melihat nama orang dengan biayanya. Petugas HR tidak melihat 
 | **Kapasitas tak terpakai** | Bagian biaya tetap dari orang dan mesin tanpa catatan lapangan pada hari itu. |
 | **Tidak tampil** | Peran Anda tidak melihat nilai ini, atau sebagian total gagal dibaca. |
 
-- Hari terbaik, hari terburuk, rata-rata, hari rugi, dan tren hanya memakai hari yang lengkap.
-- Tren memerlukan 7 hari lengkap. Jika kurang, tampil **Belum cukup hari**.
+- Hari terbaik, hari terburuk, rata-rata, hari rugi, dan tren hanya menghitung hari kerja yang lengkap
+  dengan biaya yang lengkap. Hari bertanda **Biaya belum lengkap** tidak termasuk.
+- Tren memerlukan 7 hari seperti itu. Jika kurang, tampil **Belum cukup hari**.
+- **Dihitung bersama pembeliannya** tampil di tempat nilai pada baris pengeluaran. Biaya baris itu ada di pembeliannya.
 - Biaya dalam mata uang lain tampil di samping laba dengan kursnya. PMO tidak pernah menambahkannya ke laba.
 - Uang muka yang belum diselesaikan tampil di samping laba. Uang muka itu sendiri bukan biaya.
 - **Tidak termasuk laba harian** adalah biaya proyek yang hanya ada di sistem akuntansi Anda.
