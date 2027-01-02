@@ -276,18 +276,18 @@ export interface LabourRateEvent { at: string; actor: string | null; kind: strin
 export interface LabourPersonRates { person: LabourRatePerson & { email: string | null }; rates: LabourPersonRate[]; changes: LabourRateEvent[] }
 export type LabourPersonKey = Pick<LabourRatePerson, 'workerId' | 'profileId'>;
 
-interface PersonJson {
+type PersonJson = {
   worker_id: string | null; profile_id: string | null; name: string; code: string | null; has_login: boolean; active: boolean; class_id: string | null; version: string;
   rate: { id: string; source: RateSource; amount: string; basis: RateBasis; class_id: string; role_key: string | null; effective_from: string } | null;
   unpriced_hours: string; unpriced_from: string | null; unpriced_to: string | null;
-}
-interface PeopleJson { as_of: string; unpriced_people: number; unpriced_hours: string; people: PersonJson[] }
-interface PersonRatesJson {
+};
+type PeopleJson = { as_of: string; unpriced_people: number; unpriced_hours: string; people: PersonJson[] }
+type PersonRatesJson = {
   person: PersonJson & { email: string | null };
   rates: { id: string; source: RateSource; subject_kind: RateSubject; worker_id: string | null; person_id: string | null; role_key: string | null; class_id: string; basis: RateBasis;
     amount: string; overtime_multiplier: string; day_hours: string; month_hours: string; effective_from: string; effective_to: string | null; priced_hours: string; priced_until: string | null }[];
   changes: { at: string; actor: string | null; kind: string; effective_from: string | null; effective_to: string | null }[];
-}
+};
 
 const toPerson = (p: PersonJson): LabourRatePerson => ({
   workerId: p.worker_id, profileId: p.profile_id, name: p.name, code: p.code, hasLogin: p.has_login, active: p.active, classId: p.class_id, version: p.version,
@@ -295,22 +295,20 @@ const toPerson = (p: PersonJson): LabourRatePerson => ({
   unpricedHours: p.unpriced_hours, unpricedFrom: p.unpriced_from, unpricedTo: p.unpriced_to,
 });
 
-/** The generated types do not describe the JSON these functions answer with, so the shape is named here. */
-async function jsonRpc<T>(name: string, args?: Record<string, unknown>): Promise<T> {
-  const { data, error } = await (supabase.rpc as unknown as (n: string, a?: Record<string, unknown>) => Promise<{ data: T; error: unknown }>)(name, args);
-  if (error) throw toAppError(error);
-  return data;
-}
-
 /** Everyone PMO can price, with the rate that applies today and the approved hours that have none. */
 export async function getLabourRatePeople(): Promise<LabourRatePeople> {
-  const d = await jsonRpc<PeopleJson>('labour_rate_people');
+  const { data, error } = await supabase.rpc('labour_rate_people');
+  if (error) throw toAppError(error);
+  const d = data as PeopleJson;
   return { asOf: d.as_of, unpricedPeople: d.unpriced_people, unpricedHours: d.unpriced_hours, people: d.people.map(toPerson) };
-}
+};
 
 /** One person's rates with the hours each one priced, and who changed them (never an amount). */
 export async function getLabourPersonRates(key: LabourPersonKey): Promise<LabourPersonRates> {
-  const d = await jsonRpc<PersonRatesJson>('labour_person_rates', { p_worker: key.workerId, p_profile: key.workerId ? null : key.profileId });
+  // The function takes exactly one of the two and wants the other as null, which the generated argument types cannot state.
+  const { data, error } = await supabase.rpc('labour_person_rates', { p_worker: key.workerId as string, p_profile: (key.workerId ? null : key.profileId) as string });
+  if (error) throw toAppError(error);
+  const d = data as PersonRatesJson;
   return {
     person: { ...toPerson(d.person), email: d.person.email },
     rates: d.rates.map((r) => ({
@@ -327,7 +325,8 @@ export async function saveLabourPersonRate(i: LabourRateInput, version: string, 
   const problem = validateRateInput(i);
   if (problem) throw new AppError(problem, 'validation');
   const { subject_kind: _kind, role_key: _role, person_id: _person, ...values } = rateValues(i);
-  await jsonRpc('save_labour_person_rate', {
+  const { error } = await supabase.rpc('save_labour_person_rate', {
     p: { ...values, ...(i.workerId ? { worker_id: i.workerId } : { person_id: i.personId }), ...(rateId ? { rate_id: rateId } : {}) }, p_version: version,
   });
+  if (error) throw toAppError(error);
 }
