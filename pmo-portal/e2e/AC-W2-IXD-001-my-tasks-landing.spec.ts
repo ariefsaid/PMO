@@ -1,6 +1,7 @@
 // @e2e-isolation: self-isolated — service-role seeds one uniquely named parent project and one In-Progress task under it assigned to engineer@acme.test per attempt, and deletes both in afterEach; the shared 'Demolition' completed seed row is only read, never written.
 import { test, expect } from '@playwright/test';
 import { login, requireServiceRoleKey } from './helpers';
+import { expectJobEvents, installJobTap } from './support/jobAnalytics';
 import { serviceClient, ownProject, dropProject, uniq, ORG_ID } from './support/jobFixtures';
 
 /** The parent project this attempt owns; set by seedOwnTask, deleted by the afterEach cleanup. */
@@ -85,6 +86,7 @@ test(
     ownProjectId = seeded.projectId;
     ownTaskId = seeded.taskId;
 
+    await installJobTap(page);
     await login(page, 'engineer@acme.test');
 
     // Goal 1: The My Tasks nav item exists in the sidebar — the IC can reach their work
@@ -107,6 +109,7 @@ test(
     // Goal 3: A status update round-trips — the Engineer can mark their own work done.
     const statusSelect = page.getByRole('combobox', { name: new RegExp(`change status of ${taskName}`, 'i') });
     await expect(statusSelect).toBeVisible({ timeout: 10_000 });
+    await expectJobEvents(page, 'ENG-11', ['user_job_started']);
     await statusSelect.selectOption('Done');
 
     // Done leaves the default Open queue. Switch to the explicitly provided Completed queue
@@ -115,5 +118,6 @@ test(
     await page.getByRole('button', { name: 'Completed' }).click();
     await expect(page.getByText('Demolition', { exact: true })).toBeVisible();
     await expect(page.getByRole('combobox', { name: new RegExp(`change status of ${taskName}`, 'i') })).toHaveValue('Done', { timeout: 15_000 });
+    await expectJobEvents(page, 'ENG-11', ['user_job_started', 'user_job_done']);
   },
 );

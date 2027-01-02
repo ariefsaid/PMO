@@ -7,6 +7,7 @@ import { test, expect, type Page } from '@playwright/test';
 import { signIn, pickComboboxOption, exactly } from './helpers';
 import { makeItem, makeWarehouse, postReceive, runSuffix, userClient } from './support/stockFixture';
 import { expectOnHand, filterWarehouse, onHandCell, chooseItem } from './support/stockUi';
+import { expectJobEvents, installJobTap } from './support/jobAnalytics';
 
 test.setTimeout(180_000);
 
@@ -31,6 +32,7 @@ test('AC-SVL-012 pipe sent to a vendor location shows at the vendor, and comes b
   expect(company.error).toBeNull();
   await postReceive(admin, warehouse.id, item.id, '20');
 
+  await installJobTap(page);
   await signIn(page, 'admin@acme.test');
   await page.goto('/stock/setup?tab=warehouses');
   await page.getByRole('button', { name: 'New warehouse' }).first().click();
@@ -39,8 +41,10 @@ test('AC-SVL-012 pipe sent to a vendor location shows at the vendor, and comes b
   await page.getByRole('combobox', { name: /^Kind/ }).selectOption('Vendor');
   await expect(page.getByRole('combobox', { name: /Site project/ })).toHaveCount(0);
   await pickComboboxOption(page, page, /Vendor company/, exactly(company.data!.name));
+  await expectJobEvents(page, 'ADM-4', ['user_job_started']);
   await page.getByRole('button', { name: 'Create warehouse' }).click();
   await expect(page.getByText(`E2E-VND${sfx}`)).toBeVisible({ timeout: 20_000 });
+  await expectJobEvents(page, 'ADM-4', ['user_job_started', 'user_job_done']);
   const vendor = { code: `E2E-VND${sfx}`, name: `E2E coater ${sfx}` };
 
   await postTransfer(page, warehouse, vendor, item.code, '20');
