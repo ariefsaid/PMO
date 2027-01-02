@@ -39,6 +39,7 @@ const committedState = {
   otherCurrencies: [] as Array<{ currency: string; amount: number }>,
   isPending: false,
   isError: false,
+  spendingIncludesLabour: false,
 };
 const reservedState = {
   data: 0 as number | undefined,
@@ -1214,6 +1215,18 @@ describe('#2457 — the panel shows figures an approver can use', () => {
     renderPanel(asked);
     expect(screen.getByText('Budget comparison unavailable for these amounts.')).toBeInTheDocument();
     expect(screen.queryByText(/[$%]/)).not.toBeInTheDocument();
+  });
+
+  it.each([false, true])('says that the spending includes labour while the organisation counts it (record page=%s)', (bare) => {
+    budgetState.data = 1000;
+    orders(400, 504);
+    reservedState.data = 50;
+    committedState.spendingIncludesLabour = true;
+    try {
+      renderPanel({ ...asked, bare });
+      expect(within(usedPart()).getByText('Spent, including labour')).toBeInTheDocument();
+      expect(within(usedPart()).getByText('$504')).toBeInTheDocument();
+    } finally { committedState.spendingIncludesLabour = false; }
   });
 
   it.each([false, true])('a fractional percent has the spent amount beside it, so the figures add up (record page=%s)', (bare) => {

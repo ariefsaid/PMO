@@ -17,7 +17,8 @@ import { exportFilename } from '@/src/lib/export';
 import { buildFailedRowsWorkbook } from '@/src/lib/import/failedRowsFile';
 import { buildTemplateWorkbook } from '@/src/lib/import/templateFile';
 import { triggerBlobDownload } from '@/src/lib/download';
-import { useImportWizard, type WizardStep } from './useImportWizard';
+import { errorText, useImportWizard, type WizardStep } from './useImportWizard';
+import { ServerInterrupted, ServerPreview, ServerResult } from './ServerRowsSteps';
 import { NumberReadingQuestion } from './NumberReadingQuestion';
 import { useNumberReadingWords } from './useNumberReading';
 import { useUnsavedChangesGuard } from '@/src/hooks/useUnsavedChangesGuard';
@@ -72,6 +73,7 @@ const stepTitle = (step: Exclude<WizardStep, 'upload'>, t: TFunction, someNotImp
   if (step === 'mapping') return t('import:wizard.step.mapping', 'Match columns');
   if (step === 'preview') return t('import:wizard.step.preview', 'Review before importing');
   if (step === 'committing') return t('import:wizard.step.committing', 'Importing…');
+  if (step === 'interrupted') return t('import:wizard.step.interrupted', 'The import is not finished');
   if (someNotImported) return t('import:wizard.step.resultPartial', 'Some lines were not imported');
   return t('import:wizard.step.result', 'Import complete');
 };
@@ -82,6 +84,13 @@ const stepSubtitle = (step: WizardStep, t: TFunction, maxRows: number): string =
   if (step === 'preview') return t('import:wizard.subtitle.preview', 'Invalid rows are skipped. Only valid rows are imported.');
   if (step === 'committing') return t('import:wizard.subtitle.committing', 'Creating one record per valid row.');
   return t('import:wizard.subtitle.result', 'Here is what happened.');
+};
+
+/** With `serverRows`: the file, its size and, before the confirm, that nothing is saved. The result's own title says it all. */
+const serverSubtitle = (wiz: Wiz<unknown>, t: TFunction): string => {
+  if (wiz.step === 'result') return '';
+  const rows = t('import:server.rowCount', { count: wiz.counts.total, defaultValue_one: '{{count}} row', defaultValue_other: '{{count}} rows' });
+  return [wiz.fileName, rows, wiz.step === 'preview' ? t('import:wizard.nothingSaved', 'Nothing is saved yet') : null].filter(Boolean).join(' · ');
 };
 
 /** The entity word a title/button reads: the descriptor's localized display name, else the stable identifier. */
@@ -108,21 +117,24 @@ export function ImportWizard<Input>({ descriptor, onClose, onImportComplete }: I
   const wiz = useImportWizard(descriptor);
   // "Complete" only when every line became a record. A line already there is not a failure; a line the write refused,
   // or the preview refused for its errors, is a line not imported.
-  const someNotImported = (wiz.result?.failed.length ?? 0) > 0 || wiz.validation.some((v) => !v.valid && !v.already);
+  const server = wiz.server;
+  const someNotImported = server ? server.counts.refused > 0 : (wiz.result?.failed.length ?? 0) > 0 || wiz.validation.some((v) => !v.valid && !v.already);
   const reported = useRef(false);
   useEffect(() => {
-    if (wiz.step !== 'result' || !wiz.result || reported.current || someNotImported) return;
-    if (wiz.result.created + (wiz.result.updated ?? 0) === 0) return;
+    if (wiz.step !== 'result' || reported.current || someNotImported) return;
+    const written = server ? server.counts.new + server.counts.changed : (wiz.result?.created ?? 0) + (wiz.result?.updated ?? 0);
+    if (written === 0) return;
     reported.current = true;
     onImportComplete?.();
-  }, [wiz.step, wiz.result, someNotImported, onImportComplete]);
+  }, [wiz.step, wiz.result, server, someNotImported, onImportComplete]);
   const subId = useId();
   const dialogRef = useRef<HTMLDivElement>(null);
   const [pendingExit, setPendingExit] = React.useState<PendingImportExit | null>(null);
-  const dirty = (wiz.step === 'mapping' || wiz.step === 'preview') && wiz.parsed != null;
+  const dirty = (wiz.step === 'mapping' || wiz.step === 'preview' || wiz.step === 'interrupted') && wiz.parsed != null;
 
   // A close from result after a successful import refetches the parent list.
-  const closeWizard = useCallback(() => onClose((wiz.result?.created ?? 0) > 0), [wiz.result, onClose]);
+  const wrote = server ? server.sent : (wiz.result?.created ?? 0) > 0;
+  const closeWizard = useCallback(() => onClose(wrote), [wrote, onClose]);
   const requestClose = useCallback(() => {
     if (wiz.step === 'committing') return; // never abandon mid-write
     if (dirty) {
@@ -156,6 +168,12 @@ export function ImportWizard<Input>({ descriptor, onClose, onImportComplete }: I
     return firstField ?? root ?? true;
   }, []);
 
+  // A server preview is a wide table whatever the descriptor says; its other steps are short.
+  const wide = server ? wiz.step === 'preview' || (wiz.step === 'mapping' && descriptor.wide) : descriptor.wide;
+  const subtitle = server && wiz.step !== 'upload' && wiz.step !== 'mapping'
+    ? serverSubtitle(wiz, t)
+    : stepSubtitle(wiz.step, t, descriptor.maxRows ?? MAX_IMPORT_ROWS);
+
   return (
     <>
     <Dialog.Root
@@ -175,10 +193,10 @@ export function ImportWizard<Input>({ descriptor, onClose, onImportComplete }: I
             ref={dialogRef}
             initialFocus={initialFocus}
             aria-modal="true"
-            aria-describedby={subId}
+            aria-describedby={subtitle ? subId : undefined}
             className={cn(
               'confirm-anim relative z-[810] flex max-h-[85dvh] w-[calc(100%-32px)] flex-col rounded-lg border border-border bg-popover',
-              descriptor.wide ? 'max-w-[1120px]' : 'max-w-[640px]',
+              wide ? 'max-w-[1120px]' : 'max-w-[640px]',
               'shadow-[0_10px_30px_hsl(240_10%_8%/0.16),0_2px_6px_hsl(240_10%_8%/0.08)]',
               'origin-center motion-reduce:animate-none',
             )}
@@ -191,9 +209,11 @@ export function ImportWizard<Input>({ descriptor, onClose, onImportComplete }: I
                     ? t('import:wizard.title', 'Import {{entity}}', { entity: entityWord(descriptor, i18n.resolvedLanguage ?? i18n.language) })
                     : stepTitle(wiz.step, t, someNotImported)}
                 </Dialog.Title>
-                <Dialog.Description render={<p />} id={subId} className="mt-px text-control text-muted-foreground">
-                  {stepSubtitle(wiz.step, t, descriptor.maxRows ?? MAX_IMPORT_ROWS)}
-                </Dialog.Description>
+                {subtitle && (
+                  <Dialog.Description render={<p />} id={subId} className="mt-px break-words text-control text-muted-foreground">
+                    {subtitle}
+                  </Dialog.Description>
+                )}
               </div>
               <Button
                 variant="ghost"
@@ -210,23 +230,26 @@ export function ImportWizard<Input>({ descriptor, onClose, onImportComplete }: I
             <div className="min-h-0 flex-1 overflow-y-auto px-[var(--space-content-inset)] py-4">
               {wiz.step === 'upload' && <UploadStep wiz={wiz} descriptor={descriptor} maxRows={descriptor.maxRows ?? MAX_IMPORT_ROWS} />}
               {wiz.step === 'mapping' && <MappingStep wiz={wiz} descriptor={descriptor} />}
-              {wiz.step === 'preview' && <PreviewStep wiz={wiz} descriptor={descriptor} />}
+              {wiz.step === 'preview' && (server ? <ServerPreview wiz={wiz} descriptor={descriptor} /> : <PreviewStep wiz={wiz} descriptor={descriptor} />)}
               {wiz.step === 'committing' && <CommittingStep wiz={wiz} />}
+              {wiz.step === 'interrupted' && <ServerInterrupted wiz={wiz} />}
+              {wiz.step === 'result' && server && <ServerResult wiz={wiz} descriptor={descriptor} />}
               {wiz.step === 'result' && <ResultStep wiz={wiz} descriptor={descriptor} />}
             </div>
 
-            {/* Footer — per-step actions. */}
-            <div className="flex flex-wrap items-center gap-2 border-t border-border px-[var(--space-content-inset)] py-3">
+            {/* Footer — per-step actions. An interrupted save has its one action beside its message. */}
+            {wiz.step !== 'interrupted' && <div className="flex flex-wrap items-center gap-2 border-t border-border px-[var(--space-content-inset)] py-3">
               {(wiz.step === 'mapping' || wiz.step === 'preview') && (
                 <Button variant="ghost" size="sm" onClick={wiz.back}>
                   {t('import:wizard.back', 'Back')}
                 </Button>
               )}
-              {wiz.step === 'preview' && wiz.counts.invalid > 0 && wiz.parsed && (
+              {server && <ServerFooterActions wiz={wiz} entity={descriptor.entity} />}
+              {!server && wiz.step === 'preview' && wiz.counts.invalid > 0 && wiz.parsed && (
                 <Button variant="outline" size="sm" onClick={() => {
                   const rejected = wiz.validation.filter((v) => !v.valid && !v.already).map((v) => ({
                     index: v.index,
-                    reason: descriptor.fields.flatMap((field) => v.errors[field.key] ? [v.errors[field.key] as string] : []).join(' '),
+                    reason: errorText(v, descriptor.fields),
                   }));
                   void downloadFailedRows(wiz.parsed!, rejected, wiz.validation.filter((v) => v.already).map((v) => v.index), descriptor.entity, t);
                 }}>
@@ -249,7 +272,8 @@ export function ImportWizard<Input>({ descriptor, onClose, onImportComplete }: I
                     {t('import:wizard.next', 'Next')}
                   </Button>
                 )}
-                {wiz.step === 'preview' && (
+                {wiz.step === 'preview' && descriptor.serverRows && <ServerConfirm wiz={wiz} confirmLabel={descriptor.serverRows.confirmLabel} />}
+                {wiz.step === 'preview' && !server && (
                   <Button
                     variant="primary"
                     size="sm"
@@ -271,7 +295,7 @@ export function ImportWizard<Input>({ descriptor, onClose, onImportComplete }: I
                   </Button>
                 )}
               </div>
-            </div>
+            </div>}
             {/* The start and the result, once each; the row counter is not live (#2087). */}
             <span role="status" className="sr-only" data-testid="import-announcer">
               {wiz.step === 'committing' || wiz.step === 'result' ? stepTitle(wiz.step, t, someNotImported) : ''}
@@ -282,6 +306,10 @@ export function ImportWizard<Input>({ descriptor, onClose, onImportComplete }: I
     </Dialog.Root>
     <UnsavedChangesDialog
       open={pendingExit !== null}
+      title={wiz.step === 'interrupted' ? t('import:server.leaveTitle', 'Leave the import unfinished?') : undefined}
+      description={wiz.step === 'interrupted' ? t('import:server.leaveBody', 'The rows that are left are not imported. Rows that are already saved stay saved.') : undefined}
+      discardLabel={wiz.step === 'interrupted' ? t('import:server.leave', 'Leave') : undefined}
+      keepEditingLabel={wiz.step === 'interrupted' ? t('import:server.stay', 'Keep importing') : undefined}
       onDiscard={() => {
         const exit = pendingExit;
         setPendingExit(null);
@@ -296,6 +324,48 @@ export function ImportWizard<Input>({ descriptor, onClose, onImportComplete }: I
 // ── Steps ────────────────────────────────────────────────────────────────────
 
 type Wiz<Input> = ReturnType<typeof useImportWizard<Input>>;
+
+/** With `serverRows`: the refused rows as a file (the file's own cells and the reason), and the way back to the first step. */
+function ServerFooterActions({ wiz, entity }: { wiz: Wiz<unknown>; entity: string }) {
+  const { t } = useTranslation('import');
+  if (wiz.step !== 'preview' && wiz.step !== 'result') return null;
+  const refused = wiz.server!.rows.filter((row) => row.case === 'refused').map((row) => ({ index: row.index, reason: row.effect }));
+  return (
+    <>
+      {refused.length > 0 && wiz.original && (
+        <Button variant="outline" size="sm" onClick={() => void downloadFailedRows(wiz.original!, refused, [], entity, t)}>
+          <Icon name="download" />
+          {wiz.step === 'preview'
+            ? t('import:server.downloadRefused', 'Download refused rows')
+            : t('import:server.downloadRefusedCount', { count: refused.length, defaultValue_one: 'Download {{count}} refused row', defaultValue_other: 'Download {{count}} refused rows' })}
+        </Button>
+      )}
+      {wiz.step === 'preview' && <Button variant="outline" size="sm" onClick={wiz.reset}>{t('import:server.chooseAgain', 'Choose the file again')}</Button>}
+    </>
+  );
+}
+
+const SERVER_BLOCKED_ID = 'import-server-blocked';
+
+/** The confirm of a server preview; while it is inactive, the reason stands beside it. */
+function ServerConfirm({ wiz, confirmLabel }: { wiz: Wiz<unknown>; confirmLabel: (count: number) => string }) {
+  const { t } = useTranslation('import');
+  const numberWords = useNumberReadingWords();
+  const { status, toSave } = wiz.server!;
+  const blocked = status === 'waiting' ? numberWords.blocked
+    : status === 'checking' ? t('import:server.checking', 'Checking the rows…')
+    : status === 'failed' ? t('import:server.checkFailed', 'The rows could not be checked')
+    : toSave === 0 ? t('import:server.nothingToSave', 'No row is new or changed.')
+    : null;
+  return (
+    <>
+      <span role="status" id={SERVER_BLOCKED_ID} className="text-control text-muted-foreground">{blocked}</span>
+      <Button variant="primary" size="sm" onClick={() => void wiz.commit()} disabled={blocked !== null} aria-describedby={blocked ? SERVER_BLOCKED_ID : undefined}>
+        {status === 'ready' ? confirmLabel(toSave) : t('import:server.save', 'Save')}
+      </Button>
+    </>
+  );
+}
 
 const NOTHING_NEW_ID = 'import-nothing-new';
 const NUMBER_READING_BLOCKED_ID = 'import-number-reading-blocked';
@@ -650,7 +720,7 @@ function ResultStep<Input>({ wiz, descriptor }: { wiz: Wiz<Input>; descriptor: I
   const notImported = [
     ...refused.map((v) => ({
       index: v.index, tone: 'refused' as const,
-      reason: descriptor.fields.flatMap((field) => (v.errors[field.key] ? [v.errors[field.key] as string] : [])).join(' '),
+      reason: errorText(v, descriptor.fields),
     })),
     ...[...alreadyThere, ...r.skippedIndexes].map((index) => ({ index, tone: 'skipped' as const, reason: t('import:result.alreadyImported', 'Already imported.') })),
     ...r.failed.map((f) => ({ index: f.index, tone: 'failed' as const, reason: f.reason ? `${t('import:result.notCreated', 'Not created')}: ${f.reason}` : t('import:result.notCreated', 'Not created') })),

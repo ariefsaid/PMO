@@ -10,6 +10,7 @@ import { exactly, pickComboboxOption } from './helpers';
 import { ORG_ID, need, ok, runId, serviceClient } from './support/jobFixtures';
 import { roleJobUser } from './support/roleJobUser';
 import { waitingReportLink } from './support/waitingReports';
+import { expectJobEvents, installJobTap } from './support/jobAnalytics';
 
 test.setTimeout(180_000);
 
@@ -74,6 +75,7 @@ test('JOB-F24 submitted daily report cannot be validated by author or non-valida
     await expect(page.getByRole('button', { name: 'Validate', exact: true })).toHaveCount(0);
 
     // 3. Goal: the independent project manager validates the report from the queue.
+    await installJobTap(page);
     await pm.signIn(page);
     await page.goto('/site-reports');
     const link = await waitingReportLink(page, new RegExp(`${run} trenching`));
@@ -81,8 +83,10 @@ test('JOB-F24 submitted daily report cannot be validated by author or non-valida
     await link.click();
     const validateAction = page.getByTestId('record-header-actions').getByRole('button', { name: 'Validate', exact: true });
     await expect(validateAction).toBeEnabled();
+    await expectJobEvents(page, 'CF-AP-5', ['user_job_started']);
     await validateAction.click();
     await expect(page.getByTestId('dsr-status')).toHaveAttribute('data-status', 'validated', { timeout: 15_000 });
+    await expectJobEvents(page, 'CF-AP-5', ['user_job_started', 'user_job_done']);
   } finally {
     if (projectId) {
       ok('reports cleanup', await svc.from('daily_site_reports').delete().eq('project_id', projectId));

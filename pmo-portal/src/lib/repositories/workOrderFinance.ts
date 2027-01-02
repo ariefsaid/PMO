@@ -22,6 +22,7 @@ import { parseBillingRows, listWorkOrderBilling, type WorkOrderBillingRow } from
 import { readPackEarnedBilled, type PackEarnedRow } from '@/src/lib/db/earnedBilled';
 import { parseProjectFinances, getProjectFinances } from '@/src/lib/db/revenue';
 import { rollupProject, type CostAmountLine, type PlanLine, type ProjectRollup, type PvaWorkOrder, type SplitPercent } from '@/src/lib/workOrderPlanVsActual';
+import type { ProjectFinances, ProjectLabourCost } from '@/src/lib/projectFinances';
 import { AppError, toAppError } from '@/src/lib/appError';
 import { wrap } from './repositoryErrors';
 
@@ -35,6 +36,8 @@ export interface ProjectPlanVsActual {
   rollup: ProjectRollup;
   /** The read's own lines, each with the reason it is or is not summed (empty when restricted). */
   costLines?: CostAmountLine[];
+  /** Labour in project cost, from the project's finances; absent while the organisation does not count it. */
+  labour?: ProjectLabourCost;
 }
 
 /**
@@ -68,13 +71,13 @@ async function load(projectId: string, readBilling: () => Promise<WorkOrderBilli
     planReads,
   ]);
 
-  return assemble(unavailableProject ? [] : orders, unavailableProject ? null : billing, money, plans, split, unavailableProject ? null : projectFinances?.invoices ?? null);
+  return assemble(unavailableProject ? [] : orders, unavailableProject ? null : billing, money, plans, split, unavailableProject ? null : projectFinances);
 }
 
 export function assemble(
   orders: Pick<import('@/src/lib/db/workOrders').WorkOrderRow, 'id' | 'wo_number' | 'title' | 'status' | 'currency'>[],
   billing: WorkOrderBillingRow[] | null, money: CostAmountLine[] | null, plans: PlanLine[], split: SplitPercent[] | null,
-  projectRevenue: Parameters<typeof rollupProject>[0]['projectRevenue'],
+  finances: Pick<ProjectFinances, 'invoices' | 'actuals'> | null,
 ): ProjectPlanVsActual {
   const restricted = money === null;
   const byWo = new Map((billing ?? []).map((b) => [b.workOrderId, b]));
@@ -98,8 +101,9 @@ export function assemble(
     workOrders,
     plans,
     split,
-    rollup: rollupProject({ workOrders, lines: money ?? [], plans, split, restricted, projectRevenue }),
+    rollup: rollupProject({ workOrders, lines: money ?? [], plans, split, restricted, projectRevenue: finances?.invoices ?? null }),
     costLines: money ?? [],
+    ...(finances?.actuals?.labour ? { labour: finances.actuals.labour } : {}),
   };
 }
 
@@ -129,7 +133,7 @@ async function assembleMany(ids: readonly string[], data: Record<string, unknown
       const plans = money === null ? [] : parsePlanRows(read('plans'));
       const split = money === null ? null : parseSplitRows(read('split'));
       const unavailableProject = sources?.money?.error?.code === 'P0002';
-      result[id] = assemble(unavailableProject ? [] : orders, unavailableProject ? null : billing, money, plans, split, unavailableProject ? null : finances?.invoices ?? null);
+      result[id] = assemble(unavailableProject ? [] : orders, unavailableProject ? null : billing, money, plans, split, unavailableProject ? null : finances);
     } catch (err) { result[id] = err instanceof Error ? err : new Error(String(err)); }
   }
   return result;

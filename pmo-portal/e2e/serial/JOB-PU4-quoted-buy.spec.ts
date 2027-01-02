@@ -4,6 +4,7 @@
 import { expect } from '@playwright/test';
 import { buyerTest as test } from '../support/buyerOrdering';
 import { recordOrderWithConfirm } from '../helpers';
+import { expectJobEvents, installJobTap } from '../support/jobAnalytics';
 import { createProcurementFixture, serviceClient, type ProcurementFixture } from '../procurement-fixture';
 
 test.setTimeout(150_000);
@@ -15,6 +16,7 @@ test.beforeEach(async () => { buyer = await moneyJobRole("buyer"); fixture = awa
 test.afterEach(async () => { await fixture?.cleanup(); await buyer?.cleanup(); });
 
 test('JOB-PU4 two quotes are added, one is chosen, and the order follows the chosen quote', async ({ page }) => {
+  await installJobTap(page);
   await buyer.login(page);
   await page.goto(fixture.url);
   await page.getByRole('tab', { name: /^quotations/i }).click();
@@ -38,14 +40,18 @@ test('JOB-PU4 two quotes are added, one is chosen, and the order follows the cho
 
   // Pick the cheaper one (the second).
   await page.getByRole('button', { name: `Select quote ${vendorNames[1]}` }).click();
+  await expectJobEvents(page, 'PUR-2', ['user_job_started']);
   await page.getByRole('dialog').getByRole('button', { name: 'Select quote' }).click();
   const chosen = page.getByTestId('vendor-quotes').getByRole('row').filter({ hasText: vendorNames[1] });
   await expect(chosen).toContainText('Selected', { timeout: 15_000 });
   await expect(chosen).toContainText(/8[.,]500/);
+  await expectJobEvents(page, 'PUR-2', ['user_job_started', 'user_job_done']);
 
-  // The order is raised on the chosen quote.
-  await recordOrderWithConfirm(page, vendorNames[1]);
+  // The order is raised on the chosen quote. Opening its confirmation starts the job and saving it finishes the job.
+  await expectJobEvents(page, 'PUR-3', []);
+  await recordOrderWithConfirm(page, vendorNames[1], undefined, () => expectJobEvents(page, 'PUR-3', ['user_job_started']));
   await expect(page.getByTestId('procurement-status-badge')).toHaveAttribute('data-status', 'Ordered', { timeout: 15_000 });
+  await expectJobEvents(page, 'PUR-3', ['user_job_started', 'user_job_done']);
   const order = await serviceClient().from('purchase_orders').select('amount').eq('procurement_id', fixture.id).single();
   expect(order.error).toBeNull();
   expect(Number(order.data?.amount)).toBe(8500);

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { spendingRecords, timeCostRecords, unexplainedSpending } from './spendingRecords';
+import { labourSpending, spendingRecords, timeCostRecords, unexplainedSpending } from './spendingRecords';
 
 const claim = (over: Record<string, unknown> = {}) => ({
   id: 'c1', claim_number: 'EC-1', kind: 'claim', title: 'Fender bolts', budget_category: 'Materials', amount: 1250, currency: 'EUR',
@@ -74,5 +74,28 @@ describe('unexplainedSpending', () => {
   it('states nothing across currencies or without a known Spent', () => {
     expect(unexplainedSpending(1250, 'USD', rows)).toBeNull();
     expect(unexplainedSpending(null, 'EUR', rows)).toBeNull();
+  });
+});
+
+describe('labourSpending', () => {
+  const orders = [{ id: 'w1', wo_number: 'WO-1', title: 'Quay' }, { id: 'w2', wo_number: 'WO-2', title: 'Crane' }];
+  const labour = (over: Record<string, unknown>) => cost({ source: 'timesheet_entry', recordId: 't', workOrderId: 'w1', reason: 'counted', amount: '0.10', quantity: 1, ...over });
+  it('splits the counted labour by work order and "no work order", and the parts add up to the cent', () => {
+    const r = labourSpending([
+      labour({ amount: '10.10' }), labour({ source: 'attendance_day', amount: '20.20' }), labour({ source: 'headcount_day', recordId: null, amount: '5.00' }),
+      labour({ workOrderId: 'w2', recordId: null, amount: '100.00' }), labour({ workOrderId: null, amount: '7.05' }),
+      labour({ amount: '999.00', beforeStart: true }), labour({ amount: null, reason: 'no-rate', currency: null }), cost({ source: 'vendor_bill', amount: '3.00' }),
+    ], orders);
+    expect(r).toEqual({ amount: 142.35, currency: 'EUR', orders: [
+      { id: 'w2', name: 'WO-2 · Crane', href: '/work-orders/w2', amount: 100 }, { id: 'w1', name: 'WO-1 · Quay', href: '/work-orders/w1', amount: 35.3 },
+      { id: null, name: null, href: null, amount: 7.05 },
+    ] });
+    expect(Math.round(r.orders.reduce((sum, row) => sum + row.amount, 0) * 100)).toBe(14235);
+  });
+  it('keeps the amount of a work order this person cannot open, without a name or a link', () => {
+    expect(labourSpending([labour({ workOrderId: 'gone', amount: '4.00' })], orders).orders).toEqual([{ id: 'gone', name: null, href: null, amount: 4 }]);
+  });
+  it('has nothing for no counted labour', () => {
+    expect(labourSpending([cost()], orders)).toEqual({ amount: 0, currency: null, orders: [] });
   });
 });

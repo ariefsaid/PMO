@@ -80,7 +80,7 @@ export const ORG_SETTINGS = {
   stockIssueCost: { group: 'money', writers: ['Admin'], route: '/administration/accounting#stock-issue-cost-heading', manage: 'stockIssueCostSettings', covers: ['stock_issue_cost_settings', 'useStockIssueCostSettings'] },
   claimOverCap: { group: 'money', writers: ['Admin'], route: '/administration/accounting#org-claim-over-cap', manage: 'orgAccounting', switch: 'claimOverCap', covers: ['organizations.claim_quantity_over_cap'] },
   workOrderChecklist: { group: 'money', writers: ['Admin'], route: '/administration/accounting#work-order-checklist', manage: 'orgAccounting', switch: 'workOrderChecklist', covers: ['organizations.work_order_checklist_enabled'] },
-  labourCost: { group: 'money', writers: ['Admin', 'Finance'], route: '/administration/cost-attribution#labour-cost-settings', manage: 'labourCost', covers: ['labour_cost_settings', 'useLabourCostEnabled'] },
+  labourCost: { group: 'money', writers: ['Admin', 'Finance'], route: '/administration/labour-cost?tab=settings', manage: 'labourCost', covers: ['labour_cost_settings', 'useLabourCostEnabled'] },
   idleCost: { group: 'money', alwaysOn: true, writers: ['Admin', 'Finance'], route: '/administration/modules#module-billing-extras', manage: 'labourCost', covers: ['idle_cost_settings', 'useIdleCostEnabled'] },
   disciplineProfit: { group: 'money', alwaysOn: true, writers: ['Admin'], route: '/administration/modules#module-billing-extras', manage: 'orgAccounting', switch: 'disciplineProfit', covers: ['organizations.discipline_profit_enabled'] },
   equipmentPlan: { group: 'equipment', writers: ['Admin'], route: '/administration/equipment-plan', manage: 'equipmentPlan', covers: ['org_equipment_plan_settings', 'useEquipmentPlanSettings'] },

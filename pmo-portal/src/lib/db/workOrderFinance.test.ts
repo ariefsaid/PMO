@@ -147,6 +147,32 @@ describe('listProjectCostAmounts', () => {
     expect(lines.map((l) => [l.source, l.reason, l.amount])).toEqual([['expense_claim', 'counted', '150000.00'], ['expense_claim', 'not-posted', null]]);
   });
 
+  it('marks labour before the start date, and leaves every other row as it was', async () => {
+    h.queue.push({ data: [
+      row({ source: 'timesheet_entry', record_id: 't1', labour_class_id: 'k1', quantity: 6, quantity_unit: 'hours', before_start: true }),
+      row({ source: 'timesheet_entry', record_id: 't2', labour_class_id: 'k1', quantity: 2, quantity_unit: 'hours', before_start: false }),
+      row({ source: 'vendor_bill', record_id: 'b1' }),
+    ], error: null });
+    const lines = await dal.listProjectCostAmounts('p1');
+    expect(lines.map((l) => l.beforeStart)).toEqual([true, undefined, undefined]);
+  });
+
+  it('accepts a timesheet group without a class, and its hours-only row, for a Project Manager', async () => {
+    h.queue.push({ data: [
+      row({ source: 'timesheet_entry', record_id: null, labour_class_id: null, quantity: null, quantity_unit: null, amount: '400000.00', before_start: true }),
+      row({ source: 'timesheet_entry', record_id: null, labour_class_id: null, quantity: 8, quantity_unit: 'hours', amount: null, currency: null, reason: 'hours-only', before_start: true }),
+    ], error: null });
+    const lines = await dal.listProjectCostAmounts('p1');
+    expect(lines.map((l) => [l.reason, l.amount, l.quantity, l.beforeStart])).toEqual([['counted', '400000.00', null, true], ['hours-only', null, 8, true]]);
+  });
+
+  it('reads before_start from the bundle row, and refuses a value that is not true or false', () => {
+    const wire = { ...row({ source: 'timesheet_entry', record_id: 't1', labour_class_id: 'k1' }), quantity: 1 };
+    expect(dal.costAmountRowFromWire({ ...wire, before_start: true }).before_start).toBe(true);
+    expect('before_start' in dal.costAmountRowFromWire(wire)).toBe(false);
+    expect(() => dal.costAmountRowFromWire({ ...wire, before_start: 'yes' })).toThrow(AppError);
+  });
+
   it('an unknown source is still an error, never a figure', async () => {
     h.queue.push({ data: [row({ source: 'payroll_run' })], error: null });
     await expect(dal.listProjectCostAmounts('p1')).rejects.toBeInstanceOf(AppError);
@@ -157,8 +183,8 @@ describe('listProjectCostAmounts', () => {
     await expect(dal.listProjectCostAmounts('p1')).rejects.toBeInstanceOf(AppError);
     h.queue.push({ data: [row({ source: 'timesheet_entry', reason: 'no-rate', record_id: null, labour_class_id: 'cls-direct' })], error: null });
     await expect(dal.listProjectCostAmounts('p1')).rejects.toBeInstanceOf(AppError);
-    // a timesheet aggregate still names its class (the timesheet branch is unchanged by 1933)
-    h.queue.push({ data: [row({ source: 'timesheet_entry', record_id: null, labour_class_id: null })], error: null });
+    // a timesheet group may have no class now, but an hours-only group never carries money
+    h.queue.push({ data: [row({ source: 'timesheet_entry', record_id: null, labour_class_id: null, reason: 'hours-only' })], error: null });
     await expect(dal.listProjectCostAmounts('p1')).rejects.toBeInstanceOf(AppError);
   });
 });

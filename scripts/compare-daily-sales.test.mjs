@@ -388,3 +388,21 @@ test('the columns the tool knows are the columns the app writes', () => {
   assert.ok(written.size > 15);
   assert.deepEqual([...DAILY_SALES_COLUMNS].sort(), [...written].sort());
 });
+
+test('one reason cannot explain two apostrophe-related names', () => {
+  const rows = (names) => names.map((name, i) => ({ row: i + 1, values: { name, amount: 1 } }));
+  const { differences } = compareRows(rows(['=x', "'=x"]), [], ['name'], ['amount']);
+  const result = explain(differences, [{ row: 2, line: "'=x", field: 'amount', reason: 'Checked' }]);
+  assert.equal(result.withoutReason, 1);
+});
+
+test('output cannot be a hard link to an input', async (t) => {
+  const r = await run(t, ORG_A);
+  const input = r.at('columns.json');
+  const before = fs.readFileSync(input, 'utf8');
+  const output = r.at('hardlink.csv');
+  fs.linkSync(input, output);
+  const code = await main(['--app', r.at('app.xlsx'), '--checked', r.at('checked.xlsx'), '--columns', input, '--out', output], { out: () => {}, err: () => {} });
+  assert.equal(code, 2);
+  assert.equal(fs.readFileSync(input, 'utf8'), before);
+});

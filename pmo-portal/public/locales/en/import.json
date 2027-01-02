@@ -36,7 +36,8 @@
       "preview": "Review before importing",
       "committing": "Importing…",
       "result": "Import complete",
-      "resultPartial": "Some lines were not imported"
+      "resultPartial": "Some lines were not imported",
+      "interrupted": "The import is not finished"
     },
     "subtitle": {
       "upload": "Upload an .xlsx file (up to {{max}} rows).",
@@ -46,7 +47,8 @@
       "result": "Here is what happened."
     },
     "importButton_one": "Import {{count}} {{entity}}",
-    "importButton_other": "Import {{count}} {{entity}}"
+    "importButton_other": "Import {{count}} {{entity}}",
+    "nothingSaved": "Nothing is saved yet"
   },
   "upload": {
     "chooseFile": "Choose an .xlsx file",
@@ -463,5 +465,35 @@
     "problemZero": "\"{{value}}\" is written with a decimal comma. Write a decimal point instead: {{decimal}}.",
     "problemMachine": "\"{{value}}\" is not an amount. Write the number in digits, like 1250.5.",
     "mixedNote": "The file has both dots and commas. Your choice reads all of them the same way."
+  },
+  "server": {
+    "case": {
+      "refused": "Refused",
+      "changed": "Changed",
+      "new": "New",
+      "unchanged": "Unchanged"
+    },
+    "all": "All",
+    "filter": "Show rows",
+    "effect": "What happens",
+    "standard": "standard",
+    "rowCount_one": "{{count}} row",
+    "rowCount_other": "{{count}} rows",
+    "checking": "Checking the rows…",
+    "checkFailed": "The rows could not be checked",
+    "nothingToSave": "No row is new or changed.",
+    "save": "Save",
+    "chooseAgain": "Choose the file again",
+    "downloadRefused": "Download refused rows",
+    "downloadRefusedCount_one": "Download {{count}} refused row",
+    "downloadRefusedCount_other": "Download {{count}} refused rows",
+    "savedOf": "{{saved}} of {{total}} rows saved",
+    "connectionLost": "The connection was lost. Continue, or import the same file again later. Rows that are already saved do not change.",
+    "stopped": "The import stopped. Rows that are already saved do not change.",
+    "continue": "Continue the import",
+    "leaveTitle": "Leave the import unfinished?",
+    "leaveBody": "The rows that are left are not imported. Rows that are already saved stay saved.",
+    "leave": "Leave",
+    "stay": "Keep importing"
   }
 }

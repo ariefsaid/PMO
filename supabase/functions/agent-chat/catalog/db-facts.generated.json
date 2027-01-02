@@ -17341,6 +17341,80 @@
     },
     {
       "schema": "public",
+      "name": "labour_cost_changes",
+      "kind": "r",
+      "description": null,
+      "primaryKey": [
+        "id"
+      ],
+      "columns": [
+        {
+          "name": "id",
+          "udt_name": "uuid",
+          "ordinal": 1,
+          "description": null,
+          "select": true
+        },
+        {
+          "name": "org_id",
+          "udt_name": "uuid",
+          "ordinal": 2,
+          "description": null,
+          "select": true
+        },
+        {
+          "name": "at",
+          "udt_name": "timestamptz",
+          "ordinal": 3,
+          "description": null,
+          "select": true
+        },
+        {
+          "name": "actor_id",
+          "udt_name": "uuid",
+          "ordinal": 4,
+          "description": null,
+          "select": true
+        },
+        {
+          "name": "kind",
+          "udt_name": "text",
+          "ordinal": 5,
+          "description": null,
+          "select": true
+        },
+        {
+          "name": "worker_id",
+          "udt_name": "uuid",
+          "ordinal": 6,
+          "description": null,
+          "select": true
+        },
+        {
+          "name": "profile_id",
+          "udt_name": "uuid",
+          "ordinal": 7,
+          "description": null,
+          "select": true
+        },
+        {
+          "name": "rate_id",
+          "udt_name": "uuid",
+          "ordinal": 8,
+          "description": null,
+          "select": true
+        },
+        {
+          "name": "detail",
+          "udt_name": "jsonb",
+          "ordinal": 9,
+          "description": null,
+          "select": true
+        }
+      ]
+    },
+    {
+      "schema": "public",
       "name": "labour_cost_classes",
       "kind": "r",
       "description": null,
@@ -17389,6 +17463,99 @@
           "ordinal": 6,
           "description": null,
           "select": true
+        }
+      ]
+    },
+    {
+      "schema": "public",
+      "name": "labour_cost_days",
+      "kind": "r",
+      "description": null,
+      "primaryKey": [
+        "project_id",
+        "work_date"
+      ],
+      "columns": [
+        {
+          "name": "org_id",
+          "udt_name": "uuid",
+          "ordinal": 1,
+          "description": null,
+          "select": false
+        },
+        {
+          "name": "project_id",
+          "udt_name": "uuid",
+          "ordinal": 2,
+          "description": null,
+          "select": false
+        },
+        {
+          "name": "work_date",
+          "udt_name": "date",
+          "ordinal": 3,
+          "description": null,
+          "select": false
+        },
+        {
+          "name": "amount",
+          "udt_name": "numeric",
+          "ordinal": 4,
+          "description": null,
+          "select": false
+        },
+        {
+          "name": "hours",
+          "udt_name": "numeric",
+          "ordinal": 5,
+          "description": null,
+          "select": false
+        },
+        {
+          "name": "unpriced_hours",
+          "udt_name": "numeric",
+          "ordinal": 6,
+          "description": null,
+          "select": false
+        }
+      ]
+    },
+    {
+      "schema": "public",
+      "name": "labour_cost_days_stale",
+      "kind": "r",
+      "description": null,
+      "primaryKey": [
+        "id"
+      ],
+      "columns": [
+        {
+          "name": "id",
+          "udt_name": "int8",
+          "ordinal": 1,
+          "description": null,
+          "select": false
+        },
+        {
+          "name": "org_id",
+          "udt_name": "uuid",
+          "ordinal": 2,
+          "description": null,
+          "select": false
+        },
+        {
+          "name": "first_date",
+          "udt_name": "date",
+          "ordinal": 3,
+          "description": null,
+          "select": false
+        },
+        {
+          "name": "last_date",
+          "udt_name": "date",
+          "ordinal": 4,
+          "description": null,
+          "select": false
         }
       ]
     },
@@ -17512,6 +17679,13 @@
           "ordinal": 16,
           "description": null,
           "select": true
+        },
+        {
+          "name": "worker_id",
+          "udt_name": "uuid",
+          "ordinal": 17,
+          "description": null,
+          "select": true
         }
       ]
     },
@@ -17549,6 +17723,20 @@
           "name": "updated_by",
           "udt_name": "uuid",
           "ordinal": 4,
+          "description": null,
+          "select": true
+        },
+        {
+          "name": "count_in_project_cost",
+          "udt_name": "bool",
+          "ordinal": 5,
+          "description": null,
+          "select": true
+        },
+        {
+          "name": "count_from",
+          "udt_name": "date",
+          "ordinal": 6,
           "description": null,
           "select": true
         }
@@ -51792,6 +51980,36 @@
     },
     {
       "schema": "public",
+      "name": "labour_cost_day_lines",
+      "arguments": "p_org uuid, p_projects uuid[], p_from date, p_to date",
+      "argumentNames": [
+        "p_org",
+        "p_projects",
+        "p_from",
+        "p_to",
+        "project_id",
+        "work_date",
+        "amount",
+        "hours"
+      ],
+      "execute": false
+    },
+    {
+      "schema": "public",
+      "name": "labour_cost_days_mark",
+      "arguments": "",
+      "argumentNames": null,
+      "execute": false
+    },
+    {
+      "schema": "public",
+      "name": "labour_cost_days_refresh",
+      "arguments": "",
+      "argumentNames": null,
+      "execute": false
+    },
+    {
+      "schema": "public",
       "name": "labour_cost_enabled",
       "arguments": "p_org uuid",
       "argumentNames": [
@@ -51804,6 +52022,33 @@
       "name": "labour_cost_gate",
       "arguments": "",
       "argumentNames": null,
+      "execute": false
+    },
+    {
+      "schema": "public",
+      "name": "labour_cost_lines",
+      "arguments": "p_projects uuid[] DEFAULT NULL::uuid[], p_workers uuid[] DEFAULT NULL::uuid[], p_from date DEFAULT NULL::date, p_to date DEFAULT NULL::date, p_sources text[] DEFAULT NULL::text[], p_lock_org uuid DEFAULT NULL::uuid",
+      "argumentNames": [
+        "p_projects",
+        "p_workers",
+        "p_from",
+        "p_to",
+        "p_sources",
+        "p_lock_org",
+        "source",
+        "record_id",
+        "project_id",
+        "work_order_id",
+        "discipline_id",
+        "work_date",
+        "class_id",
+        "worker_id",
+        "profile_id",
+        "hours",
+        "amount",
+        "rate_id",
+        "rate_source"
+      ],
       "execute": false
     },
     {
@@ -51825,12 +52070,273 @@
     },
     {
       "schema": "public",
+      "name": "labour_count_apply",
+      "arguments": "p_mode text, p_from date, p_fingerprint text, p_money_off boolean",
+      "argumentNames": [
+        "p_mode",
+        "p_from",
+        "p_fingerprint",
+        "p_money_off"
+      ],
+      "execute": true
+    },
+    {
+      "schema": "public",
+      "name": "labour_count_double_check",
+      "arguments": "p_from date",
+      "argumentNames": [
+        "p_from"
+      ],
+      "execute": true
+    },
+    {
+      "schema": "public",
+      "name": "labour_count_effect",
+      "arguments": "p_mode text, p_from date, p_money_off boolean",
+      "argumentNames": [
+        "p_mode",
+        "p_from",
+        "p_money_off"
+      ],
+      "execute": true
+    },
+    {
+      "schema": "public",
+      "name": "labour_count_ledger_connected",
+      "arguments": "",
+      "argumentNames": null,
+      "execute": false
+    },
+    {
+      "schema": "public",
+      "name": "labour_count_lock",
+      "arguments": "p_org uuid",
+      "argumentNames": [
+        "p_org"
+      ],
+      "execute": false
+    },
+    {
+      "schema": "public",
+      "name": "labour_count_state",
+      "arguments": "",
+      "argumentNames": null,
+      "execute": true
+    },
+    {
+      "schema": "public",
+      "name": "labour_count_state_of",
+      "arguments": "p_org uuid",
+      "argumentNames": [
+        "p_org"
+      ],
+      "execute": false
+    },
+    {
+      "schema": "public",
+      "name": "labour_hour_price",
+      "arguments": "p_basis text, p_amount numeric, p_day_hours numeric, p_month_hours numeric",
+      "argumentNames": [
+        "p_basis",
+        "p_amount",
+        "p_day_hours",
+        "p_month_hours"
+      ],
+      "execute": false
+    },
+    {
+      "schema": "public",
+      "name": "labour_last_approved_day",
+      "arguments": "p_org uuid, p_keys uuid[], p_from date, p_to date",
+      "argumentNames": [
+        "p_org",
+        "p_keys",
+        "p_from",
+        "p_to"
+      ],
+      "execute": false
+    },
+    {
+      "schema": "public",
+      "name": "labour_may_be_settled",
+      "arguments": "p_org uuid, p_keys uuid[], p_from date, p_to date",
+      "argumentNames": [
+        "p_org",
+        "p_keys",
+        "p_from",
+        "p_to"
+      ],
+      "execute": false
+    },
+    {
+      "schema": "public",
+      "name": "labour_own_person",
+      "arguments": "p_org uuid, p_worker uuid, p_profile uuid",
+      "argumentNames": [
+        "p_org",
+        "p_worker",
+        "p_profile",
+        "worker_id",
+        "profile_id"
+      ],
+      "execute": false
+    },
+    {
+      "schema": "public",
+      "name": "labour_own_rate_apply",
+      "arguments": "p_org uuid, p jsonb, p_until date DEFAULT NULL::date, p_check boolean DEFAULT true",
+      "argumentNames": [
+        "p_org",
+        "p",
+        "p_until",
+        "p_check"
+      ],
+      "execute": false
+    },
+    {
+      "schema": "public",
+      "name": "labour_own_rate_close",
+      "arguments": "r labour_cost_rates, p_end date",
+      "argumentNames": [
+        "r",
+        "p_end"
+      ],
+      "execute": false
+    },
+    {
+      "schema": "public",
+      "name": "labour_own_rate_for",
+      "arguments": "p_org uuid, p_worker uuid, p_profile uuid, p_date date",
+      "argumentNames": [
+        "p_org",
+        "p_worker",
+        "p_profile",
+        "p_date"
+      ],
+      "execute": false
+    },
+    {
+      "schema": "public",
+      "name": "labour_own_rate_persons",
+      "arguments": "p_org uuid",
+      "argumentNames": [
+        "p_org",
+        "person",
+        "rank",
+        "rate_id",
+        "effective_from",
+        "effective_to"
+      ],
+      "execute": false
+    },
+    {
+      "schema": "public",
+      "name": "labour_own_rate_put",
+      "arguments": "p_org uuid, p_worker uuid, p_profile uuid, p_rate labour_cost_rates, p_rate_id uuid, p_keep_end boolean, p_check boolean",
+      "argumentNames": [
+        "p_org",
+        "p_worker",
+        "p_profile",
+        "p_rate",
+        "p_rate_id",
+        "p_keep_end",
+        "p_check"
+      ],
+      "execute": false
+    },
+    {
+      "schema": "public",
+      "name": "labour_own_rates_check",
+      "arguments": "p_org uuid, p_rates jsonb",
+      "argumentNames": [
+        "p_org",
+        "p_rates"
+      ],
+      "execute": false
+    },
+    {
+      "schema": "public",
+      "name": "labour_own_rates_version",
+      "arguments": "p_org uuid, p_keys uuid[]",
+      "argumentNames": [
+        "p_org",
+        "p_keys"
+      ],
+      "execute": false
+    },
+    {
+      "schema": "public",
+      "name": "labour_person_keys",
+      "arguments": "p_org uuid, p_worker uuid, p_profile uuid",
+      "argumentNames": [
+        "p_org",
+        "p_worker",
+        "p_profile"
+      ],
+      "execute": false
+    },
+    {
+      "schema": "public",
+      "name": "labour_person_rates",
+      "arguments": "p_worker uuid, p_profile uuid",
+      "argumentNames": [
+        "p_worker",
+        "p_profile"
+      ],
+      "execute": true
+    },
+    {
+      "schema": "public",
+      "name": "labour_project_cost_from",
+      "arguments": "p_org uuid",
+      "argumentNames": [
+        "p_org"
+      ],
+      "execute": false
+    },
+    {
+      "schema": "public",
+      "name": "labour_rate_entries",
+      "arguments": "p_org uuid, p_as_of date, p_worker uuid DEFAULT NULL::uuid, p_profile uuid DEFAULT NULL::uuid",
+      "argumentNames": [
+        "p_org",
+        "p_as_of",
+        "p_worker",
+        "p_profile",
+        "name",
+        "hours",
+        "entry"
+      ],
+      "execute": false
+    },
+    {
+      "schema": "public",
       "name": "labour_rate_for",
       "arguments": "p_org uuid, p_user uuid, p_date date",
       "argumentNames": [
         "p_org",
         "p_user",
         "p_date"
+      ],
+      "execute": false
+    },
+    {
+      "schema": "public",
+      "name": "labour_rate_import",
+      "arguments": "p_rows jsonb, p_save boolean",
+      "argumentNames": [
+        "p_rows",
+        "p_save"
+      ],
+      "execute": true
+    },
+    {
+      "schema": "public",
+      "name": "labour_rate_input",
+      "arguments": "p_org uuid, p jsonb",
+      "argumentNames": [
+        "p_org",
+        "p"
       ],
       "execute": false
     },
@@ -51845,6 +52351,117 @@
         "p_person",
         "p_role",
         "p_from"
+      ],
+      "execute": false
+    },
+    {
+      "schema": "public",
+      "name": "labour_rate_login_before",
+      "arguments": "",
+      "argumentNames": null,
+      "execute": false
+    },
+    {
+      "schema": "public",
+      "name": "labour_rate_login_link",
+      "arguments": "",
+      "argumentNames": null,
+      "execute": false
+    },
+    {
+      "schema": "public",
+      "name": "labour_rate_observed",
+      "arguments": "r labour_cost_rates",
+      "argumentNames": [
+        "r"
+      ],
+      "execute": false
+    },
+    {
+      "schema": "public",
+      "name": "labour_rate_people",
+      "arguments": "",
+      "argumentNames": null,
+      "execute": true
+    },
+    {
+      "schema": "public",
+      "name": "labour_rate_read_gate",
+      "arguments": "",
+      "argumentNames": null,
+      "execute": false
+    },
+    {
+      "schema": "public",
+      "name": "labour_rates_version",
+      "arguments": "p_rates labour_cost_rates[]",
+      "argumentNames": [
+        "p_rates"
+      ],
+      "execute": false
+    },
+    {
+      "schema": "public",
+      "name": "labour_record_change",
+      "arguments": "p_org uuid, p_actor uuid, p_kind text, p_worker uuid, p_profile uuid, p_rate uuid, p_detail jsonb",
+      "argumentNames": [
+        "p_org",
+        "p_actor",
+        "p_kind",
+        "p_worker",
+        "p_profile",
+        "p_rate",
+        "p_detail"
+      ],
+      "execute": false
+    },
+    {
+      "schema": "public",
+      "name": "labour_refuse_settled",
+      "arguments": "p_until date, p_first date",
+      "argumentNames": [
+        "p_until",
+        "p_first"
+      ],
+      "execute": false
+    },
+    {
+      "schema": "public",
+      "name": "labour_settled_changed",
+      "arguments": "p_org uuid, p_keys uuid[], p_from date, p_to date, p_before jsonb",
+      "argumentNames": [
+        "p_org",
+        "p_keys",
+        "p_from",
+        "p_to",
+        "p_before"
+      ],
+      "execute": false
+    },
+    {
+      "schema": "public",
+      "name": "labour_settled_changes",
+      "arguments": "p_org uuid, p_keys uuid[], p_from date, p_to date, p_before jsonb",
+      "argumentNames": [
+        "p_org",
+        "p_keys",
+        "p_from",
+        "p_to",
+        "p_before",
+        "worker_id",
+        "work_date"
+      ],
+      "execute": false
+    },
+    {
+      "schema": "public",
+      "name": "labour_settled_lines",
+      "arguments": "p_org uuid, p_keys uuid[], p_from date, p_to date",
+      "argumentNames": [
+        "p_org",
+        "p_keys",
+        "p_from",
+        "p_to"
       ],
       "execute": false
     },
@@ -55562,6 +56179,15 @@
     },
     {
       "schema": "public",
+      "name": "org_has_erp_ledger",
+      "arguments": "p_org uuid",
+      "argumentNames": [
+        "p_org"
+      ],
+      "execute": false
+    },
+    {
+      "schema": "public",
       "name": "org_has_feature",
       "arguments": "p_org_id uuid, p_key text",
       "argumentNames": [
@@ -56950,6 +57576,60 @@
         "p_project"
       ],
       "execute": false
+    },
+    {
+      "schema": "public",
+      "name": "project_labour_cost",
+      "arguments": "p_projects uuid[], p_from date, p_to date",
+      "argumentNames": [
+        "p_projects",
+        "p_from",
+        "p_to",
+        "project_id",
+        "category",
+        "amount",
+        "hours",
+        "unpriced_hours",
+        "as_of",
+        "count_from"
+      ],
+      "execute": true
+    },
+    {
+      "schema": "public",
+      "name": "project_labour_cost_core",
+      "arguments": "p_projects uuid[], p_from date, p_to date",
+      "argumentNames": [
+        "p_projects",
+        "p_from",
+        "p_to",
+        "project_id",
+        "category",
+        "amount",
+        "hours",
+        "unpriced_hours",
+        "as_of",
+        "count_from"
+      ],
+      "execute": false
+    },
+    {
+      "schema": "public",
+      "name": "project_labour_cost_scoped",
+      "arguments": "p_projects uuid[], p_from date, p_to date",
+      "argumentNames": [
+        "p_projects",
+        "p_from",
+        "p_to",
+        "project_id",
+        "category",
+        "amount",
+        "hours",
+        "unpriced_hours",
+        "as_of",
+        "count_from"
+      ],
+      "execute": true
     },
     {
       "schema": "public",
@@ -60196,6 +60876,16 @@
       "arguments": "p_enabled boolean",
       "argumentNames": [
         "p_enabled"
+      ],
+      "execute": true
+    },
+    {
+      "schema": "public",
+      "name": "save_labour_person_rate",
+      "arguments": "p jsonb, p_version text",
+      "argumentNames": [
+        "p",
+        "p_version"
       ],
       "execute": true
     },
@@ -64721,7 +65411,8 @@
         "quantity",
         "quantity_unit",
         "person_id",
-        "labour_class_id"
+        "labour_class_id",
+        "before_start"
       ],
       "execute": true
     },

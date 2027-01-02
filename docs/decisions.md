@@ -182,6 +182,10 @@ Feature: budget editing + accurate dashboard spend/margin. Schema has BOTH heade
 onward). Explicitly **excludes** `Draft/Requested/Approved/Vendor Quoted/Quote Selected` (not yet
 committed), `Rejected`, and `Cancelled`.
 - **Labor excluded** (consistent with OD-TS — timesheets are payroll/utilization, not project cost).
+- **AMENDMENT (2026-12-30, owner — labour joins project cost).** Where pay does not come from a connected accounting
+  system, and the organisation counts labour, project cost includes approved hours times rate from the start date the
+  organisation set. Hours without a rate and hours before that date are shown beside the cost and never added to it
+  (ADR-0120, point 2). Everywhere else the exclusion above stands.
 - **Project-level total** for MVP. Per-category roll-up into `budget_line_items.actual_amount` (mapping
   procurement spend → budget category) is a later refinement, not MVP.
 - Before the procurement-write module ships, `spent` reads 0/seed for a project with no committed
@@ -3883,7 +3887,7 @@ roster. Neither enters the daily report on 15 December (Q1 2027, with offline ca
 
 ### OD-SCOPE-5 — the five risk items are promised for 15 December
 Labour cost in money, the wider role set, receiving at site with a count, clock-in at the work location, and email. Email goes through
-Resend. Labour cost, the role set, light accounts, amount-tier approvals and every stock-ledger change ship alone.
+Resend. Labour cost, the role set, light accounts, amount-tier approvals and every stock-ledger change ship alone. (Replaced on 2 January 2027: they join the batch after their own security review, see `CLAUDE.md`.)
 
 ### OD-SCOPE-6 — billing: one record, steps on the claim
 One billing record, no task copies. Steps live on the claim (owner role, target date, documents, done mark). The board is a view: cards

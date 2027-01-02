@@ -511,12 +511,13 @@ export async function clickOrphanAction(page: Page, row: Locator, action: 'Link 
  * Record the order from the purchase page as a person does: tap "Record order", read the confirmation that names the
  * supplier and the amount, and confirm it. Pass `chooseSupplier` when the purchase has no supplier yet: the same dialog asks for it.
  */
-export async function recordOrderWithConfirm(page: Page, expectSupplier?: string, chooseSupplier?: RegExp): Promise<void> {
+export async function recordOrderWithConfirm(page: Page, expectSupplier?: string, chooseSupplier?: RegExp, whileOpen?: () => Promise<void>): Promise<void> {
   await page.getByRole('button', { name: 'Record order' }).first().click();
   const dialog = page.getByRole('dialog', { name: 'Record order' });
   await expect(dialog).toBeVisible({ timeout: 10_000 });
   if (chooseSupplier) await pickComboboxOption(dialog, page, /^Supplier/, chooseSupplier);
   if (expectSupplier) await expect(dialog).toContainText(expectSupplier);
+  await whileOpen?.();
   await dialog.getByRole('button', { name: 'Record order' }).click();
 }
 

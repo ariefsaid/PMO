@@ -11,6 +11,10 @@ export {
   type ImportResult,
   type MatchExisting,
   type RowChange,
+  type RowCase,
+  type RowOutcome,
+  type ServerRow,
+  type ServerRows,
 } from './types';
 export { parseWorkbook, parseSecondSheet } from './parseWorkbook';
 export { parsePastedRows } from './parsePaste';

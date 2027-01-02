@@ -2,7 +2,7 @@
 import type { Catalog } from './types.ts';
 
 export const CATALOG: Catalog = {
-  "version": "95b1caf01859",
+  "version": "6d83514ca7ba",
   "entities": [
     {
       "key": "absence_reports",
@@ -8410,12 +8410,12 @@ export const CATALOG: Catalog = {
     {
       "key": "recorded_spending",
       "lang": "en",
-      "text": "Recorded spending (Actual) — the one cost figure every money screen shows: ledger cost when your organisation reads its ledger, otherwise committed spend as the proxy. Never a second total."
+      "text": "Recorded spending (Actual) — the one cost figure every money screen shows: ledger cost when your organisation reads its ledger, otherwise the project's paid purchases, issued stock, paid expense claims and equipment hire charges, plus labour (approved hours times rate) where your organisation counts it. Never a second total."
     },
     {
       "key": "recorded_spending",
       "lang": "id",
-      "text": "Belanja tercatat (Aktual) — satu-satunya angka biaya yang ditampilkan setiap layar keuangan: biaya buku besar bila organisasi Anda membaca buku besarnya, bila tidak komitmen belanja sebagai pendekatannya. Tidak pernah ada total kedua."
+      "text": "Belanja tercatat (Aktual) — satu-satunya angka biaya yang ditampilkan setiap layar keuangan: biaya buku besar bila organisasi Anda membaca buku besarnya, bila tidak, pembelian yang sudah dibayar, stok yang dikeluarkan, klaim biaya yang sudah dibayar, dan biaya sewa alat proyek, ditambah tenaga kerja (jam yang disetujui dikali tarif) bila organisasi Anda menghitungnya. Tidak pernah ada total kedua."
     },
     {
       "key": "procurement_case",
