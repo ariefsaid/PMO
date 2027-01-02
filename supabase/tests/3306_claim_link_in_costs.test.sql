@@ -25,10 +25,11 @@
 --   mut:link_used_paid ...... 'budget used: an approved claim is in no spending, so nothing is taken off'
 --   mut:link_used_list ...... 'the list of projects: the order and its claim put no project at risk'
 --   mut:link_used_risk ...... 'the company dashboard: the order and its claim put no project at risk'
+--   mut:link_used_category .. 'budget left by category: an unpaid order carries its paid claim'
 --   mut:link_used_ratio ..... 'the company dashboard: the share of the budget holds the order once'
 begin;
 create extension if not exists pgtap;
-select plan(89);
+select plan(97);
 
 -- ── fixture ─────────────────────────────────────────────────────────────────────────────────────────
 create function pg_temp.u(k text) returns uuid language sql immutable as $$ select md5('cl3306-' || k)::uuid $$;
@@ -205,7 +206,7 @@ select is(pg_temp.page('nonepart'), '840, no work order 0', 'an approved claim o
 create function pg_temp.budget(prj text) returns text language sql as $$
   select 'spent ' || trim_scale(b.spent::numeric) || ', used ' || trim_scale(b.consumption::numeric) || ', left ' || trim_scale(-b.consumption_variance::numeric) from project_budget_positions(array[pg_temp.u(prj)]) b $$;
 reset role;
-select pg_temp.project(k) from unnest(array['b0','b1','b2','b3','b4','b5','b6','b7','b8','b9','bfree','brisk']) k;
+select pg_temp.project(k) from unnest(array['b0','b1','b2','b3','b4','b5','b6','b7','b8','b9','bfree','brisk','bcat']) k;
 select pg_temp.buy('b1p', 'b1'), pg_temp.claim('b1c', 'b1', '[[1000, "b1p"]]');
 select pg_temp.buy('b2p', 'b2', 400), pg_temp.claim('b2c', 'b2', '[[1000, "b2p"]]');
 select pg_temp.buy('b3p', 'b3', 1000), pg_temp.claim('b3c', 'b3', '[[1000, "b3p"]]');
@@ -216,6 +217,7 @@ select pg_temp.buy('b7p', 'b7'), pg_temp.claim('b7c', 'b7', '[[1000, "b7p"]]', '
 select pg_temp.buy('b8p', 'b8', st => 'Approved'), pg_temp.claim('b8c', 'b8', '[[1000, "b8p"]]');
 select pg_temp.buy('b9p', 'b9'), pg_temp.claim('b9c', 'b9', '[[600, "b9p"], [50, null]]'), pg_temp.claim('b9d', 'b9', '[[400, "b9p"]]');
 select pg_temp.buy('bfreep', 'bfree'), pg_temp.claim('bfreec', 'bfree', '[[1000, null]]');
+select pg_temp.buy('bcatp', 'bcat'), pg_temp.claim('bcatc', 'bcat', '[[1000, "bcatp"], [25, null]]', cat => 'Subcontractors');
 select pg_temp.buy('briskp', 'brisk', total => 8000), pg_temp.claim('briskc', 'brisk', '[[8000, "briskp"]]');
 set local role authenticated;
 select is(pg_temp.budget('b0'), 'spent 0, used 0, left 9000', 'budget used: a project without cost');
@@ -233,7 +235,22 @@ select is(pg_temp.budget('brisk'), 'spent 8000, used 8000, left 1000', 'budget u
 select is(project_list_health() -> pg_temp.u('brisk')::text ->> 'at_risk', 'false', 'the list of projects: the order and its claim put no project at risk');
 select is((get_executive_dashboard() ->> 'projects_at_risk')::int, 0, 'the company dashboard: the order and its claim put no project at risk');
 select is((select round((e ->> 'budget_used_ratio')::numeric, 3) from json_array_elements(get_executive_dashboard() -> 'attention_projects') e where e ->> 'id' = pg_temp.u('brisk')::text), 0.889, 'the company dashboard: the share of the budget holds the order once');
+-- One budget category: what a screen adds back after it takes the spending and the open orders of the category off its budget. The claim is in the spending of its own category.
+create function pg_temp.added_back(prj text) returns text language sql as $$
+  select coalesce(string_agg((c ->> 'category') || ' ' || trim_scale((c ->> 'claims_on_orders')::numeric), ', ' order by c ->> 'category'), 'none')
+    from jsonb_array_elements(get_project_finances(pg_temp.u(prj)) -> 'actuals' -> 'categories') c where c ? 'claims_on_orders' $$;
+select is(pg_temp.added_back('b1'), 'Materials 1000', 'budget left by category: an unpaid order carries its paid claim');
+select is(pg_temp.added_back('b2') || '; ' || pg_temp.added_back('b3') || '; ' || pg_temp.added_back('b4'), 'none; none; none', 'budget left by category: a purchase that is in the spending, or that does not count, adds nothing back');
+select is(pg_temp.added_back('b5') || '; ' || pg_temp.added_back('b6') || '; ' || pg_temp.added_back('b9'), 'Materials 1200; Materials 700; Materials 1000', 'budget left by category: the amount of the claim lines on the order');
+select is(pg_temp.added_back('bfree'), 'none', 'budget left by category: a claim without a purchase adds nothing back');
+select is(pg_temp.added_back('bcat'), 'Subcontractors 1000', 'budget left by category: the claim is added back in its own category');
+select is(pg_temp.budget('bcat'), 'spent 1025, used 1025, left 7975', 'budget used: a claim and its order in two categories count once');
+select is((select bool_and(f.spent + o.amount - f.back = b.consumption::numeric) from unnest(array['b0','b1','b2','b3','b4','b5','b6','b7','b8','b9','bfree','brisk','bcat']) k
+            cross join lateral project_budget_positions(array[pg_temp.u(k)]) b cross join lateral (select b.open_commitment::numeric as amount) o
+            cross join lateral (select coalesce(sum((c ->> 'amount')::numeric), 0) as spent, coalesce(sum((c ->> 'claims_on_orders')::numeric), 0) as back
+                                  from jsonb_array_elements(coalesce(nullif(get_project_finances(pg_temp.u(k)) -> 'actuals' -> 'categories', 'null'), '[]')) c) f), true, 'the categories of every project add up to the budget used of the project');
 select pg_temp.act_as('pm');
+select is(pg_temp.added_back('b1'), 'Materials 1000', 'budget left by category: the Project Manager reads the same figure');
 select is(pg_temp.budget('b1'), 'spent 1000, used 1000, left 8000', 'budget used: the Project Manager reads the same figures');
 select pg_temp.act_as('fin');
 reset role; select pg_temp.pay('b1p', 1000); set local role authenticated;
