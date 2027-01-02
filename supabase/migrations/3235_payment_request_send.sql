@@ -16,7 +16,8 @@
 -- because the function records the result itself. The setting gives no right.
 -- Text in the history of a system step is a code in data.reason, never a sentence, so the screen can word it.
 -- Event kinds written here: created, sent, sent_again, file_added, file_replaced, file_unlinked, cancelled.
--- The parts payment_request_log, payment_request_net and payment_request_live_bill_net serve every later migration of the epic.
+-- The parts payment_request_log, payment_request_net, payment_request_live_bill_net and payment_request_erp_one_bill_refusal serve every later
+-- migration of the epic.
 -- READS. The list, the detail and the context answer the types of contract.ts. An amount that the caller may not read is null (payment_request_priced),
 -- and so are the amounts in the data of an event and the hash of the facts. What the purchase has ordered, received and billed follows the price
 -- right alone. payment_request_detail_checks holds the keys of the checks; 3241 restates that one function.
@@ -64,6 +65,33 @@ create function public.payment_request_live_bill_net(p_procurement_id uuid) retu
                     where l.procurement_id = p_procurement_id and d.erp_doctype = 'Purchase Invoice' and d.erp_docstatus = 1), 0)
 $$;
 revoke all on function public.payment_request_live_bill_net(uuid) from public, anon, authenticated, service_role;
+
+-- One purchase takes one bill in a connected system. Returns the refusal, or null. The send, the link to an order, the approval and the dispatch of a
+-- bill (3268) ask it. p_own_id is the request or the bill that asks, so it never counts itself.
+-- A request needs a purchase without any bill: none recorded, none linked from the connected system and none on its way to it. A bill without a
+-- request needs a purchase without a request and without the bill of one. A purchase without a request may be billed in parts.
+create function public.payment_request_erp_one_bill_refusal(p_org uuid, p_procurement_id uuid, p_own_id uuid, p_for_request boolean) returns text
+  language plpgsql stable set search_path = public, pg_temp as $$
+begin
+  return (select 'PR_ERP_ONE_BILL: the purchase takes one bill in the connected system'
+   where public.domain_externally_owned(p_org, 'procurement')
+     and (exists (select 1 from public.payment_requests x
+                   where x.procurement_id = p_procurement_id and x.id is distinct from p_own_id
+                     and (x.status in ('waiting', 'returned') or x.status = 'approved' and x.bill_id is null))                          -- mut:erp_one_request
+          or exists (select 1 from public.procurement_invoices i
+                      where i.procurement_id = p_procurement_id and i.id is distinct from p_own_id
+                        and i.voided_at is null and coalesce(i.erp_docstatus, 1) <> 2 and i.erp_cancelled_at is null
+                        and case when p_for_request then i.payment_request_id is distinct from p_own_id else i.payment_request_id is not null end)  -- mut:erp_one_bill
+          or p_for_request and (
+               exists (select 1 from public.procurement_erp_links l join public.erp_purchase_documents d on d.id = l.erp_purchase_document_id
+                        where l.procurement_id = p_procurement_id and d.erp_doctype = 'Purchase Invoice' and d.erp_docstatus = 1)       -- mut:erp_one_linked
+               or exists (select 1 from public.external_command_outbox o
+                           where o.org_id = p_org and o.domain = 'procurement' and public.procurement_case_uuid(o.payload ->> 'procurementId') = p_procurement_id
+                             and o.operation = 'create' and o.payload ->> 'erp_doc_kind' = 'purchase-invoice'
+                             and o.state in ('pending', 'committing', 'committed', 'quarantined', 'held')
+                             and o.pmo_record_id is distinct from p_own_id::text))));                                                   -- mut:erp_one_on_its_way
+end $$;
+revoke all on function public.payment_request_erp_one_bill_refusal(uuid, uuid, uuid, boolean) from public, anon, authenticated, service_role;
 
 -- Every live bill of the purchases with what the supplier receives for it (gross less withheld tax and back-charges) and what is still open, in one
 -- read. Back-charges are in it because guard_payment_net_of_deduction (1186) never lets that part be paid. A Paid payment without a bill applies to
@@ -485,14 +513,8 @@ begin
       raise exception 'PR_ABOVE_APPROVED: the bills of the purchase would be above its approved amount' using errcode = '23514',
         detail = jsonb_build_object('procurement_id', p.id)::text;
     end if;
-    if public.domain_externally_owned(v_org, 'procurement')
-       and (exists (select 1 from public.procurement_invoices i where i.procurement_id = p.id and i.voided_at is null and coalesce(i.erp_docstatus, 1) <> 2 and i.erp_cancelled_at is null)
-            or exists (select 1 from public.procurement_erp_links l join public.erp_purchase_documents d on d.id = l.erp_purchase_document_id
-                        where l.procurement_id = p.id and d.erp_doctype = 'Purchase Invoice' and d.erp_docstatus = 1)
-            or exists (select 1 from public.payment_requests x where x.procurement_id = p.id and x.id <> r.id
-                          and (x.status in ('waiting', 'returned') or x.status = 'approved' and x.bill_id is null))) then               -- mut:send_erp_one
-      raise exception 'PR_ERP_ONE_BILL: the purchase takes one bill in the connected system' using errcode = '23514';
-    end if;
+    v_reason := public.payment_request_erp_one_bill_refusal(v_org, p.id, r.id, true);                                                   -- mut:send_erp_one
+    if v_reason is not null then raise exception '%', v_reason using errcode = '23514'; end if;
   end if;
   perform public.payment_request_erp_account(r);                                                                                        -- mut:send_erp_account
 

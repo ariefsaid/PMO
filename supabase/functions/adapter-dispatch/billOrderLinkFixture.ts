@@ -32,6 +32,7 @@ export function supabaseBillRoutes(opts: { po: string | null; site: string; vers
     supabaseRpc('org_has_active_erpnext_binding', () => jsonResponse(true)),
     supabaseRpc('actor_authorization_state', () => jsonResponse({ role: 'Finance', active: true })),
     supabaseRpc('pre_cutover_procurement', () => jsonResponse(false)),
+    supabaseRpc('payment_request_erp_bill_refusal', () => jsonResponse(null)), // no payment request on this purchase
     supabaseRpc('linked_step_state', () => jsonResponse('new_step')),
     supabaseRpc('record_only_step_refusal', () => jsonResponse(null)),
     supabaseRpc('procurement_gate_violation', () => jsonResponse(null)),

@@ -58852,10 +58852,45 @@
     },
     {
       "schema": "public",
+      "name": "payment_request_erp_bill_refusal",
+      "arguments": "p_org_id uuid, p_creates boolean, p_record_id text, p_key text, p_procurement_id text, p_payment_request_id text",
+      "argumentNames": [
+        "p_org_id",
+        "p_creates",
+        "p_record_id",
+        "p_key",
+        "p_procurement_id",
+        "p_payment_request_id"
+      ],
+      "execute": false
+    },
+    {
+      "schema": "public",
+      "name": "payment_request_erp_one_bill_refusal",
+      "arguments": "p_org uuid, p_procurement_id uuid, p_own_id uuid, p_for_request boolean",
+      "argumentNames": [
+        "p_org",
+        "p_procurement_id",
+        "p_own_id",
+        "p_for_request"
+      ],
+      "execute": false
+    },
+    {
+      "schema": "public",
       "name": "payment_request_erp_reason",
       "arguments": "p_org uuid",
       "argumentNames": [
         "p_org"
+      ],
+      "execute": false
+    },
+    {
+      "schema": "public",
+      "name": "payment_request_erp_tax_setup_refusal",
+      "arguments": "p_request_id uuid",
+      "argumentNames": [
+        "p_request_id"
       ],
       "execute": false
     },
@@ -59586,6 +59621,17 @@
         "p_request_ids"
       ],
       "execute": true
+    },
+    {
+      "schema": "public",
+      "name": "payment_request_withheld_tax",
+      "arguments": "p_request_id uuid",
+      "argumentNames": [
+        "p_request_id",
+        "tax_type",
+        "tax_amount"
+      ],
+      "execute": false
     },
     {
       "schema": "public",

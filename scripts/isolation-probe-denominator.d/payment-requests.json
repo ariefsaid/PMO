@@ -208,6 +208,7 @@
     "payment_request_detail(uuid)",
     "payment_request_duplicate_active(uuid)",
     "payment_request_erp_bill_facts(uuid)",
+    "payment_request_erp_bill_refusal(uuid,boolean,text,text,text,text)",
     "payment_request_erp_reason(uuid)",
     "payment_request_fast_track_bills()",
     "payment_request_import_preview(jsonb)",

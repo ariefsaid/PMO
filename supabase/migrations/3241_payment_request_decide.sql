@@ -370,6 +370,8 @@ begin
             select c.decided_by from public.payment_request_current_steps(r.id) c where c.status = 'done' and c.step in ('project', 'documents', 'tax')) x
           where x.who is distinct from r.requester_id) < 2 then                                                                              -- mut:pr_second_person
         raise exception 'PR_SECOND_PERSON: one person gave every decision of this request' using errcode = '42501'; end if;
+      v_reason := public.payment_request_erp_one_bill_refusal(v_org, r.procurement_id, r.id, true);                                         -- mut:pr_decide_erp_one
+      if v_reason is not null then raise exception '%', v_reason using errcode = '23514'; end if;
       perform public.payment_request_assert_bill_fits(r.id, r.procurement_id);
       -- A bill that came after the send, for example from a connected system or an import, is found here.
       perform public.payment_request_assert_no_duplicate_invoice(v_org, r.supplier_id, r.new_supplier_name, r.invoice_number, r.procurement_id, 'request', r.id);  -- mut:pr_decide_duplicate
@@ -471,7 +473,7 @@ end $$;
 -- ── payment_request_link_order ─────────────────────────────────────────────────────────────────────
 create or replace function public.payment_request_link_order(p_request_id uuid, p_procurement_id uuid) returns jsonb
   language plpgsql volatile security definer set search_path = public, pg_temp as $$
-declare r public.payment_requests; o public.procurements; v_old uuid; v_previous text := 'kept'; v_project uuid;
+declare r public.payment_requests; o public.procurements; v_old uuid; v_previous text := 'kept'; v_project uuid; v_reason text;
 begin
   perform public.assert_not_light();
   perform public.assert_is_active_member();
@@ -493,12 +495,8 @@ begin
     raise exception 'PR_ORDER_MISMATCH: the order has another supplier or project' using errcode = '23514'; end if;
   if o.approved_by_id is null or o.status in ('Draft', 'Requested', 'Rejected', 'Cancelled') then                                           -- mut:pr_link_approved
     raise exception 'PR_ORDER_NOT_APPROVED: the order is not approved' using errcode = '23514'; end if;
-  if public.domain_externally_owned(r.org_id, 'procurement') and (
-       exists (select 1 from public.procurement_invoices i where i.procurement_id = o.id and i.voided_at is null and coalesce(i.erp_docstatus, 1) <> 2 and i.erp_cancelled_at is null)
-       or exists (select 1 from public.procurement_erp_links l join public.erp_purchase_documents d on d.id = l.erp_purchase_document_id
-                   where l.procurement_id = o.id and d.erp_doctype = 'Purchase Invoice' and d.erp_docstatus = 1)
-       or exists (select 1 from public.payment_requests x where x.procurement_id = o.id and x.id <> r.id and x.status = 'approved')) then    -- mut:pr_link_erp_one
-    raise exception 'PR_ERP_ONE_BILL: this purchase already has a bill in the connected system' using errcode = '23514'; end if;
+  v_reason := public.payment_request_erp_one_bill_refusal(r.org_id, o.id, r.id, true);                                                      -- mut:pr_link_erp_one
+  if v_reason is not null then raise exception '%', v_reason using errcode = '23514'; end if;
   perform public.payment_request_assert_bill_fits(r.id, o.id);
 
   -- The project approval that was given on the facts of today moves with the request.

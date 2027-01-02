@@ -10,7 +10,7 @@
 --   received ......... mut:pr_received_live, pr_skip_setting, pr_skip_approved, pr_skip_bills, pr_skip_requests, pr_skip_again, pr_skip_finance, pr_project_first
 --   match lines ...... mut:pr_lines_state, pr_lines_holder, pr_lines_match_off, pr_lines_item, pr_lines_changed
 --   take over ........ mut:pr_take_role, pr_take_state, pr_take_active, pr_take_steps
---   link order ....... mut:pr_link_role, pr_link_state, pr_link_org, pr_link_mismatch, pr_link_approved, pr_link_erp_one, pr_link_facts. mut:cancel_used_purchase, cancel_other_request (3235): 'link and cancel: ...'
+--   link order ....... mut:pr_link_role, pr_link_state, pr_link_org, pr_link_mismatch, pr_link_approved, pr_link_erp_one (the approval asks the same with pr_decide_erp_one), pr_link_facts. mut:cancel_used_purchase, cancel_other_request (3235): 'link and cancel: ...'
 --   similar bills .... mut:pr_similar_viewer
 --   prices ........... mut:pr_order_prices, pr_lines_prices. pr_order_own: 'the order comparison leaves the own bill out'
 --   the send ......... mut:pr_send_no_approver: 'a request that nobody can decide is refused' (3235). mut:pr_may_decide: 'the detail names the step that the caller may decide' (3269)
@@ -494,6 +494,8 @@ select is(pg_temp.try('f3', pg_temp.decide('e1', 'finance')), 'P0001 PR_ERP_OWNE
 insert into payment_request_erp_release (kind, ready) values ('erpnext', true) on conflict (kind) do update set ready = true;
 select pg_temp.bill('d8', 'o8', 1) is not null as billed;
 select is(pg_temp.try('f1', pg_temp.linkq('l2', 'o8')), '23514 PR_ERP_ONE_BILL', 'connected system: an order with a bill takes no second one');
+do $$ begin perform pg_temp.purchase('o9', '{"total":100}'), pg_temp.request('l9', 'o9'); end $$;
+select is(pg_temp.try('f1', pg_temp.linkq('l2', 'o9')), '23514 PR_ERP_ONE_BILL', 'connected system: an order with an open request takes no second one');
 -- No bill is made here, so these rules are asked by the approval alone.
 select pg_temp.subcontract('p-e1');
 select is(pg_temp.try('f3', pg_temp.decide('e1', 'finance')), '23514 PR_SUBCONTRACT_CAPTURE', 'connected system: a subcontract bill goes through its own capture');
@@ -501,6 +503,10 @@ select pg_temp.subcontract('p-e1', false);
 update organizations set procurement_gates = '{"receipt_before_invoice": true}' where id = pg_temp.i('org');
 select is(pg_temp.try('f3', pg_temp.decide('e1', 'finance')), '23514 PR_GATE: gate_receipt_before_invoice', 'connected system: the purchase rules of the organisation hold');
 update organizations set procurement_gates = '{}' where id = pg_temp.i('org');
+-- One purchase takes one bill, and each place that leads to a bill asks the same question.
+select pg_temp.bill('e1b', 'p-e1', 1) is not null as billed;
+select is(pg_temp.try('f3', pg_temp.decide('e1', 'finance')), '23514 PR_ERP_ONE_BILL', 'connected system: a purchase that has its bill takes no approval for a second one');
+set local session_replication_role = replica; delete from procurement_invoices where id = pg_temp.i('e1b'); set local session_replication_role = origin;
 select is(pg_temp.ask('f3', pg_temp.decide('e1', 'finance')), 'approved', 'connected system: the approval is stored');
 select is((pg_temp.req('e1')).bill_state || ' ' || pg_temp.bills('e1'), 'to_push 0', 'connected system: and the bill waits for that system');
 delete from external_domain_ownership where org_id = pg_temp.i('org');
@@ -540,7 +546,7 @@ select is(pg_temp.hidden('f1'), 'amount 100.00 line 50 similar 1 100.00 order 10
 update organizations set hide_prices_from_requesters = false where id = pg_temp.i('org');
 
 select is((select coalesce(string_agg(p.proname, ', '), '') from pg_proc p where p.pronamespace = 'public'::regnamespace
-            and p.proname in ('payment_request_lock', 'payment_request_current_steps', 'payment_request_net', 'payment_request_live_bill_net', 'payment_request_project_covered', 'payment_request_received_covers', 'payment_request_open_next',
+            and p.proname in ('payment_request_lock', 'payment_request_current_steps', 'payment_request_net', 'payment_request_live_bill_net', 'payment_request_erp_one_bill_refusal', 'payment_request_project_covered', 'payment_request_received_covers', 'payment_request_open_next',
                               'payment_request_assert_tax', 'payment_request_assert_bill_fits', 'payment_request_similar_bills', 'payment_request_requested_by', 'payment_request_cancel_unused_purchase')
             and (has_function_privilege('authenticated', p.oid, 'execute') or has_function_privilege('anon', p.oid, 'execute') or has_function_privilege('service_role', p.oid, 'execute'))), '', 'no role calls an internal part');
 select is((select x #>> '{order_comparison,billed_total}' || ' ' || (x #>> '{order_comparison,this_request}') from (select pg_temp.act('f1'), payment_request_detail(pg_temp.i('r1')) as x) y), '0.00 100.00', 'the order comparison leaves the own bill out');

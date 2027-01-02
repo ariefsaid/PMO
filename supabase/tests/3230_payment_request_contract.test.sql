@@ -265,6 +265,7 @@ insert into pr_fn values
   ('payment_request_import_save(jsonb,uuid,text[])', 'jsonb', 'client', 'p_rows p_batch_id p_allowed_hosts'),
   ('payment_request_import_result(uuid)', 'jsonb', 'client', 'p_batch_id'),
   ('payment_request_erp_bill_facts(uuid)', 'jsonb', 'client', 'p_request_id'),
+  ('payment_request_erp_bill_refusal(uuid,boolean,text,text,text,text)', 'text', 'service', 'p_org_id p_creates p_record_id p_key p_procurement_id p_payment_request_id'),
   ('payment_request_link_erp_bill(uuid,uuid)', 'void', 'service', 'p_request_id p_invoice_id'),
   ('operator_set_payment_request_erp_ready(text,boolean)', 'void', 'service', 'p_kind p_ready');
 create temp view pr_unbuilt as select f.sig from pr_fn f join pg_proc p on p.oid = to_regprocedure('public.' || f.sig) where p.prosrc like '%PR_NOT_BUILT%';

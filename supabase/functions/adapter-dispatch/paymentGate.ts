@@ -39,6 +39,9 @@ const PROCUREMENT_DOMAIN = 'procurement';
  *  claim also ask. */
 const CLOSED_STATES = new Set(['Cancelled', 'Rejected']);
 
+/** The refusal of SoD-b, for each command that asks who pays. */
+export const PAYER_IS_APPROVER = 'separation of duties: approver cannot pay own procurement';
+
 /** Structural seam for the case re-read (the refs.ts ExternalRefsFilterBuilder idiom). */
 export interface PaymentGateClient {
   /** `procurement_payment_allowed` (0368, a reason code or null) — the ONE payment rule the Paid update guard and the
@@ -112,7 +115,7 @@ export async function enforcePaymentGate(
   // SoD-b covers both approvals that set the ceiling: the request's approver and, when the billed amount
   // was later approved higher (approve_procurement_amount), that amount's approver.
   if (callerUserId && (callerUserId === data.approved_by_id || callerUserId === data.amount_approved_by_id)) {
-    return REFUSED(403, 'separation of duties: approver cannot pay own procurement');
+    return REFUSED(403, PAYER_IS_APPROVER);
   }
   // #1319 slice G review (C1): the database's payment rule (0368). A purchase awaiting approval (Requested, including
   // one a quote re-opened), one that entered approval and was never approved, or one the org's approval_before_payment

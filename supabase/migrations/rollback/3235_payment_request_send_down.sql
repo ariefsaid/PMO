@@ -109,6 +109,7 @@ drop function public.payment_request_take_purchase_facts(public.payment_requests
 drop function public.payment_request_assert_complete(public.payment_requests);
 drop function public.payment_request_own_open(uuid);
 drop function public.payment_request_follow_documents(uuid, text, numeric);
+drop function public.payment_request_erp_one_bill_refusal(uuid, uuid, uuid, boolean);
 drop function public.payment_request_live_bill_net(uuid);
 drop function public.payment_request_net(numeric, text, numeric);
 drop function public.payment_request_log(uuid, text, text, jsonb);
