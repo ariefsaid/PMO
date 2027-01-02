@@ -117,7 +117,8 @@ end $$;
 -- Puts a new file on a document in place of the old one.
 create function pg_temp.file(k text, d text, f text) returns void language sql as $$
   update payment_request_document_files set unlinked_at = clock_timestamp() where document_id = pg_temp.i(k || '-' || d) and unlinked_at is null;
-  insert into payment_request_files (id, org_id, request_id, path, name, size, mime) values (pg_temp.i(k || '-' || f), pg_temp.i('org'), pg_temp.i(k), k || '/' || f, f || '.pdf', 10, 'application/pdf');
+  insert into payment_request_files (id, org_id, request_id, path, name, size, mime, replaces_file_id) values (pg_temp.i(k || '-' || f), pg_temp.i('org'), pg_temp.i(k), k || '/' || f, f || '.pdf', 10, 'application/pdf',
+    (select l.file_id from payment_request_document_files l where l.document_id = pg_temp.i(k || '-' || d) order by l.unlinked_at desc nulls last limit 1));
   insert into payment_request_document_files (org_id, document_id, file_id) values (pg_temp.i('org'), pg_temp.i(k || '-' || d), pg_temp.i(k || '-' || f)) $$;
 -- What a send does with the steps: a new round, then the steps that are due.
 create function pg_temp.open(k text) returns void language plpgsql as $$

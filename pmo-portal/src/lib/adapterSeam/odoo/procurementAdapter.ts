@@ -26,6 +26,7 @@ import { nextStep } from './purchase/nextStep.ts';
 import { poReviseRecoveryDecision, purchaseOrderReviseKey } from '../purchaseOrderRevise.ts';
 import { buildBillBody, expectedBillTotal, type BillCtx, type BillInput } from './purchase/billBody.ts';
 import { readBackBill, type BillExpect } from './purchase/billReadBack.ts';
+import { isPaymentRequestBill, oneBillLine, parsePaymentRequestBill, requestBillTotals, type PaymentRequestBillCommand } from '../paymentRequestBill.ts';
 import { buildOrderBody, plannedAt, type OrderCtx, type OrderInput } from './purchase/orderBody.ts';
 import { planRevise, type CurrentLine, type ReviseLine } from './purchase/orderRevise.ts';
 import { probeOdooByAnchor, type BillComposite, type OrderComposite, type PaymentComposite } from './purchase/recoveryProbe.ts';
@@ -350,6 +351,22 @@ async function pushReceipt(deps: OdooProcurementDeps, command: AdapterCommand): 
 
 export const billKey = (record: PmoRecord): string => `bill:${record.id}`;
 
+/** True when these taxes on the net amount of a payment request give exactly its VAT and its withheld tax, rounded as Odoo rounds. */
+export function requestBillTaxesMatch(request: PaymentRequestBillCommand, taxes: readonly { rate: number }[]): boolean {
+  const lines = [{ name: '', quantity: 1, rate: request.amount }];
+  const withVat = request.amount + request.taxAmounts.vatAmount;
+  return expectedBillTotal({ lines }, taxes.filter((t) => t.rate > 0)) === withVat.toFixed(2)
+    && expectedBillTotal({ lines }, taxes) === requestBillTotals(request).total;
+}
+
+/** The bill of a payment request has one line for the net amount of the request, in place of the lines of the purchase. */
+function requestBillInput(record: PmoRecord, input: BillInput, ctx: BillCtx): BillInput {
+  const request = parsePaymentRequestBill(record);
+  if (!requestBillTaxesMatch(request, ctx.taxes)) return refuse('payment request bill: the chosen taxes do not give the VAT and the withheld tax of the request');
+  const line = oneBillLine(input.lines, request.amount, 'quantity', ['purchaseLineId', 'unit']);
+  return { ...input, lines: [request.description ? { ...line, description: request.description } : line] };
+}
+
 interface BillRow { name: string; state: string; move_type: string; amount_total?: number | string; amount_residual?: number | string; ref?: unknown; invoice_date?: unknown; date?: unknown; company_id?: unknown; currency_id?: unknown; write_date: string }
 const BILL_FIELDS = ['name', 'state', 'move_type', 'amount_total', 'amount_residual', 'ref', 'invoice_date', 'date', 'company_id', 'currency_id', 'write_date'];
 
@@ -380,6 +397,12 @@ async function settleBill(call: OdooCall, id: number, record: PmoRecord, expect:
  * never reissued on doubt: the outbox holds it (`odooReissueOnInconclusiveAbsence`).
  */
 export async function recoverBill(rawCall: OdooCall, record: PmoRecord, composite: BillComposite | undefined, expect: BillExpect, isExternalAnchorOwnedElsewhere?: OdooProcurementDeps['isExternalAnchorOwnedElsewhere']): Promise<CommandResult | null> {
+  if (isPaymentRequestBill(record)) {
+    // The caller states the facts of the whole purchase. The bill of a payment request is looked for, and judged, by the request.
+    const { net, total } = requestBillTotals(parsePaymentRequestBill(record));
+    composite = composite && { ...composite, amount: net, lineCount: 1 };
+    expect = { ...expect, total };
+  }
   const call = guarded(rawCall);
   const key = billKey(record);
   const hit = await probeOdooByAnchor(call, 'bill', key, composite);
@@ -394,7 +417,8 @@ export async function recoverBill(rawCall: OdooCall, record: PmoRecord, composit
 
 async function pushBill(deps: OdooProcurementDeps, command: AdapterCommand): Promise<CommandResult> {
   const call = guarded(deps.call);
-  const { input, ctx } = await deps.resolveBill(command);
+  const { input: purchase, ctx } = await deps.resolveBill(command);
+  const input = isPaymentRequestBill(command.record) ? requestBillInput(command.record, purchase, ctx) : purchase;
   const body = buildBillBody(input, ctx);   // refuses before the first Odoo call
   const expect: BillExpect = { total: expectedBillTotal(input, ctx.taxes), costAccountId: ctx.costAccountId };
   const found = await recoverBill(call, command.record, undefined, expect, deps.isExternalAnchorOwnedElsewhere);

@@ -94,6 +94,7 @@ function routes(unexpected: FetchCall[], world: World): MockRoute[] {
     supabaseRpc('linked_step_state', () => jsonResponse('new_step')),
     supabaseRpc('record_only_step_refusal', () => jsonResponse(null)),
     supabaseRpc('procurement_gate_violation', () => jsonResponse(null)),
+    supabaseRpc('payment_request_payer_refusal', () => jsonResponse(null)), // no payment request on this purchase
     supabaseRpc('procurement_payment_allowed', () => jsonResponse(null)),
     supabaseRpc('procurement_payment_within_ceiling', () => jsonResponse([{ ok: true, reason: null, billed_net: 100, approved_amount: 100 }])),
     supabaseRpc('approved_timesheet_for_push', () => jsonResponse([{

@@ -96,13 +96,45 @@ select pg_temp.rows_fit(j -> 'holders', pg_temp.t('waiting'), 'a holder of the d
 select pg_temp.fits(j -> 'may', pg_temp.t('may'), 'what the caller may do') from a where k = 'detail';
 select is(j #>> '{request,procurement_title}', 'Purchase c1', 'the detail names its purchase') from a where k = 'detail';
 
--- The payer rule of the second story, while this database still holds its stub.
-do $s$ begin
-  if (select prosrc from pg_proc where oid = 'public.payment_request_payer_refusal(uuid,uuid,uuid)'::regprocedure) like '%PR_NOT_BUILT%' then
-    create or replace function public.payment_request_payer_refusal(p_procurement_id uuid, p_invoice_id uuid, p_actor uuid) returns text
-      language sql stable security definer set search_path = public, pg_temp as $f$ select null::text $f$;
-  end if;
-end $s$;
+-- ── the checks ─────────────────────────────────────────────────────────────────────────────────────
+-- A request on c1 with its documents, sent by the requester. Returns its id.
+create function pg_temp.sent(c jsonb) returns uuid language plpgsql as $$
+declare v uuid := pg_temp.draft('a5', jsonb_build_object('tax_amount', 0) || c);
+begin
+  perform pg_temp.as('a5', format('select payment_request_attach(%L, %L, ''scan.pdf'', 1000, ''application/pdf'', array(select id from payment_request_documents where request_id = %1$L))', v, pg_temp.upload(v, gen_random_uuid()::text)));
+  perform pg_temp.call('a5', 'payment_request_send(%L)', v::text);
+  return v;
+end $$;
+create function pg_temp.decide(u text, r uuid, p_step text, more text default '') returns jsonb language sql as $$
+  select pg_temp.call(u, 'payment_request_decide(%L, ''approve''' || more || ')', (select s.id from payment_request_steps s where s.request_id = r and s.step = p_step and s.status = 'waiting')::text) $$;
+create temp table d as select pg_temp.sent(jsonb_build_object('procurement_id', pg_temp.i('c1'), 'invoice_number', 'B-1')) as one, pg_temp.sent(jsonb_build_object('procurement_id', pg_temp.i('c1'), 'invoice_number', 'B-2')) as two,
+  pg_temp.sent('{"invoice_number": "B-3"}') as three;
+insert into a select 'decide project', pg_temp.decide('a3', one, 'project') from d;
+set local session_replication_role = replica;
+insert into procurement_items (id, org_id, procurement_id, name, quantity, rate) values (pg_temp.i('71'), pg_temp.i('0a'), pg_temp.i('c1'), 'Pump', 1, 100);
+insert into procurement_invoices (id, org_id, procurement_id, vi_number, status, invoice_date, amount, currency, tax_treatment, tax_amount) values (pg_temp.i('e0'), pg_temp.i('0a'), pg_temp.i('c1'), 'VI-0', 'Received', '2027-01-02', 100, 'IDR', 'inclusive', 0);
+set local session_replication_role = origin;
+insert into payment_request_match_lines (org_id, request_id, item_id, quantity, rate, recorded_by) select pg_temp.i('0a'), one, pg_temp.i('71'), 1, 100, pg_temp.i('a4') from d;
+insert into a select 'checks', pg_temp.call('a4', 'payment_request_detail(%L)', one::text) from d;
+select pg_temp.rows_fit(j -> 'match_lines', pg_temp.cols('payment_request_match_lines'), 'an item line of the detail') from a where k = 'checks';
+select pg_temp.rows_fit(j -> 'similar_bills', 'kind s, id s, procurement_id s?, number s?, supplier_name s?, invoice_number s?, invoice_date s?, amount n?, currency s?', 'a similar bill of the detail') from a where k = 'checks';
+select pg_temp.fits(j -> 'order_comparison', 'approved_total n?, billed_total n, received_value n, this_request n, currency s', 'the order of the detail') from a where k = 'checks';
+select is(j #>> '{may,decide_step_id}', (select s.id::text from payment_request_steps s, d where s.request_id = d.one and s.step = 'documents'), 'the detail names the step that the caller may decide') from a where k = 'checks';
+insert into a values ('people', pg_temp.call('a1', 'payment_request_step_people_save(''finance'', %L)', array[pg_temp.i('a4')]::text)), ('refresh', pg_temp.call('a1', 'payment_request_refresh_holders()'));
+select pg_temp.fits(j, 'step s, user_ids a, stuck_request_ids a', 'the answer of naming people') from a where k = 'people';
+select pg_temp.fits(j, 'updated n, stuck_request_ids a', 'the answer of a refresh') from a where k = 'refresh';
+insert into a select 'decide documents', pg_temp.decide('a4', one, 'documents') from d;
+insert into a select 'decide tax', pg_temp.decide('aa', one, 'tax', ', ''No tax number'', ''pph23'', 2') from d;
+insert into a select 'decide finance', pg_temp.decide('a4', one, 'finance') from d;
+select pg_temp.fits(j, 'request_id s, status s, bill_id s?, bill_state s?, opened_steps a', 'the answer of: ' || k) from a where k like 'decide %';
+select pg_temp.rows_fit(pg_temp.call('a4', 'payment_request_bill_files(%L)', pg_temp.i('c1')::text), 'invoice_id s, request_id s, number s, file_id s, path s, name s, size n, mime s, uploaded_at s', 'a file behind a bill');
+select pg_temp.call('a1', 'set_payment_request_settings(p_fast_track_enabled => true)') is not null;
+insert into a select 'move', pg_temp.call('a2', 'payment_request_move_route(%L, ''fast_track'', ''Site stops'')', two::text) from d;
+select pg_temp.fits(j, 'request_id s, handling s, opened_steps a', 'the answer of a move') from a where k = 'move';
+select pg_temp.fits(pg_temp.decide('a2', two, 'fast_track'), 'request_id s, status s, bill_id s?, bill_state s?, opened_steps a', 'the answer of a fast track check') from d;
+select pg_temp.rows_fit(pg_temp.call('a4', 'payment_request_fast_track_bills()'), 'invoice_id s, procurement_id s, request_id s, number s, tax_confirmed b, estimated_withheld n?, estimated_withheld_type s?', 'a fast track bill');
+select pg_temp.as('a4', format('select payment_request_set_first_payment_tax((select bill_id from payment_requests where id = %L), ''pph23'', 2)', two)) from d;
+select pg_temp.fits(pg_temp.call('a4', 'payment_request_link_order(%L, %L)', three::text, pg_temp.i('c1')::text), 'request_id s, procurement_id s, previous_purchase s', 'the answer of linking an order') from d;
 
 -- ── payment lists ──────────────────────────────────────────────────────────────────────────────────
 set local session_replication_role = replica;
@@ -154,7 +186,7 @@ select pg_temp.rows_fit(j -> 'events', pg_temp.cols('payment_list_events') || ',
 select pg_temp.fits(j -> 'may', 'edit b, send b, recall b, decide b, pay b', 'what the caller may do with a list') from a where k = 'one';
 select pg_temp.rows_fit(pg_temp.call('a4', 'payment_list_detail(%L)', two) -> 'decider_choices', pg_temp.t('name'), 'a person who may decide') from l;
 select is(pg_temp.call('a4', 'payment_request_detail(%L)', waiting::text) ->> 'paid_amount', '40.00', 'the detail shows what was paid') from r;
-select is(pg_temp.call('a4', 'payment_requests_list(''{"status": "approved"}'')') #>> '{rows,0,payment_state}', 'part_paid', 'the list shows a part payment');
+select is(pg_temp.call('a4', 'payment_requests_list(''{"search": "A-1"}'')') #>> '{rows,0,payment_state}', 'part_paid', 'the list shows a part payment');
 
 -- ── references, export and counts ──────────────────────────────────────────────────────────────────
 insert into a select f, pg_temp.call('a4', 'accounting_reference_import_' || f || '(%L)', '[{"n": 2, "request_number": "x", "accounting_reference": "GL"}]') from unnest(array['preview', 'save']) f;
@@ -189,6 +221,14 @@ select pg_temp.rows_fit(j -> 'rows', 'n n, source_row_id s?, outcome s, reason s
 select pg_temp.rows_fit(j -> 'links', 'request_id s, number s, url s, reason s', 'a link of the history result') from a where k = 'history result';
 select pg_temp.rows_fit(j -> 'totals', 'project_code s?, currency s?, source_amount n, stored_amount n', 'a total of the history result') from a where k = 'history result';
 select pg_temp.rows_fit(jsonb_agg(imported_people), 'approver_names a, decided_on s?, paid_on s?', 'the people of an imported request') from payment_requests where imported_people is not null;
+
+-- ── a connected system ─────────────────────────────────────────────────────────────────────────────
+set local session_replication_role = replica;
+insert into external_domain_ownership (org_id, external_tier, domain) values (pg_temp.i('0a'), 'erpnext', 'procurement');
+update payment_requests set status = 'approved', bill_state = 'to_push', finance_approver_id = pg_temp.i('a4') where id = (select three from d);
+set local session_replication_role = origin;
+select operator_set_payment_request_erp_ready('erpnext', true);
+select pg_temp.fits(pg_temp.call('a4', 'payment_request_erp_bill_facts(%L)', three::text), 'request_id s, procurement_id s, amount n, tax_treatment s, tax_amount n, withheld_type s?, withheld_amount n, invoice_number s?, invoice_date s?, currency s, description s', 'the facts of a bill for a connected system') from d;
 
 -- ── event kinds ────────────────────────────────────────────────────────────────────────────────────
 -- The kinds of REQUEST_EVENT_KINDS and LIST_EVENT_KINDS. The source of each function is read, so a kind that this file does not reach is found too.

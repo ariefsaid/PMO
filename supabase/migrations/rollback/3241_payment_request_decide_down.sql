@@ -60,3 +60,9 @@ drop function public.payment_request_open_next(uuid, boolean);
 drop function public.payment_request_project_covered(uuid);
 drop function public.payment_request_current_steps(uuid);
 drop function public.payment_request_lock(uuid);
+
+create or replace function public.payment_request_detail_checks(p_request_id uuid, p_paused boolean) returns jsonb
+  language sql stable set search_path = public, pg_temp as $$
+  select jsonb_build_object('match_lines', '[]'::jsonb, 'similar_bills', '[]'::jsonb, 'order_comparison', null,
+    'may', jsonb_build_object('decide_step_id', null, 'record_match_lines', false, 'take_over', false, 'link_order', false, 'move_route', false, 'set_first_payment_tax', false))
+$$;

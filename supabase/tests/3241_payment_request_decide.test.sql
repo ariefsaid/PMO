@@ -10,7 +10,7 @@
 --   take over ........ mut:pr_take_role, pr_take_state, pr_take_active
 --   link order ....... mut:pr_link_role, pr_link_state, pr_link_org, pr_link_mismatch, pr_link_approved, pr_link_erp_one
 --   similar bills .... mut:pr_similar_viewer
--- mut:pr_lock_purchase is proved by scripts/test-payment-request-decision-concurrency.sh.
+-- mut:pr_lock_purchase is proved by scripts/test-payment-request-concurrency.sh.
 begin;
 create extension if not exists pgtap;
 select no_plan();

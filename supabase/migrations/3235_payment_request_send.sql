@@ -18,7 +18,7 @@
 -- The parts payment_request_log, payment_request_net and payment_request_live_bill_net serve every later migration of the epic.
 -- READS. The list, the detail and the context answer the types of contract.ts. An amount that the caller may not read is null (payment_request_priced),
 -- and so are the amounts in the data of an event and the hash of the facts. What the purchase has ordered, received and billed follows the price
--- right alone. payment_request_detail_checks holds the keys of the checks; 3242 restates that one function.
+-- right alone. payment_request_detail_checks holds the keys of the checks; 3241 restates that one function.
 -- drops: payment_request_save_draft(jsonb,uuid,uuid) | "raise exception 'PR_NOT_BUILT: this function is not built yet' using errcode = '0A000';" | the stub body
 -- drops: payment_request_attach(uuid,text,text,bigint,text,uuid[],uuid) | "raise exception 'PR_NOT_BUILT: this function is not built yet' using errcode = '0A000';" | the stub body
 -- drops: payment_request_detach_from_document(uuid,uuid) | "raise exception 'PR_NOT_BUILT: this function is not built yet' using errcode = '0A000';" | the stub body
@@ -627,7 +627,7 @@ begin
                          from public.payment_request_files f where f.request_id = r.id), '[]'::jsonb),
     'events', coalesce((select jsonb_agg(to_jsonb(e) || jsonb_build_object('actor_name', (select p.full_name from public.profiles p where p.id = e.actor_id))
                           || case when v_priced then '{}'::jsonb else jsonb_build_object('data', e.data || coalesce((
-                               select jsonb_object_agg(k, null) from unnest(array['amount', 'tax_amount', 'lines']) k where e.data ? k), '{}'::jsonb)) end order by e.at, e.id)   -- mut:detail_event_prices
+                               select jsonb_object_agg(k, null) from unnest(array['amount', 'tax_amount', 'withheld_amount', 'lines']) k where e.data ? k), '{}'::jsonb)) end order by e.at, e.id)   -- mut:detail_event_prices
                           from public.payment_request_events e where e.request_id = r.id), '[]'::jsonb),
     'holders', coalesce(w.waiting, '[]'::jsonb),
     'match_lines', v_checks -> 'match_lines', 'similar_bills', v_checks -> 'similar_bills', 'order_comparison', v_checks -> 'order_comparison',

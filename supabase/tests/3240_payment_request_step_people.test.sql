@@ -3,6 +3,8 @@
 -- MUTATION NOTES (break the line tagged in 3240; the named assertion must go red; restore):
 --   mut:pr_team_default ..... 'without a named person the active Finance members hold the documents step' and 'a named person replaces the default'
 --   mut:pr_holder_requester . 'the requester is never a holder'
+--   mut:pr_reader_held ...... 'a person who holds or held a step is a reader, and the person whom the Admin took off a waiting step is not'
+--   mut:pr_holder_overhead .. 'a named Operational Manager does not hold the check of an overhead request' (3235_payment_request_send.test.sql)
 --   mut:pr_fast_eligible .... 'a Finance member who is not named for the Finance approval may not do the fast track check'
 --   mut:pr_stuck_once ....... 'the Admin hears once that a step has no holder'
 --   mut:pr_people_admin ..... 'only an Admin names the people of a step'
@@ -72,8 +74,8 @@ select is(pg_temp.notices('pm2', 'r1'), 'Payment request has no approver', 'the 
 select is(pg_temp.ask('ad', pg_temp.save('documents', '{f3}')), format('{"step": "documents", "user_ids": ["%s"], "stuck_request_ids": []}', pg_temp.i('f3')), 'naming another person fills the step');
 select is((select pg_temp.names(holder_ids) from payment_request_steps where request_id = pg_temp.i('r1') and step = 'documents'), 'f3', 'and the waiting step has that holder');
 select is(pg_temp.notices('f3', 'r1') like '%Payment request waiting for you', true, 'who is told');
-select is((select string_agg(p.k, ' ' order by p.k) from payment_request_readers x join person p on pg_temp.i(p.k) = x.user_id where x.request_id = pg_temp.i('r1') and x.reason = 'holder'), 'f1 f3',
-  'the readers follow the holders');
+select is((select string_agg(p.k, ' ' order by p.k) from payment_request_readers x join person p on pg_temp.i(p.k) = x.user_id where x.request_id = pg_temp.i('r1') and x.reason = 'holder'), 'ex f1 f3 pm',
+  'a person who holds or held a step is a reader, and the person whom the Admin took off a waiting step is not');
 select pg_temp.ask('ad', pg_temp.save('documents', '{}'));
 select is((select count(*)::int from payment_request_step_people where step = 'documents' and org_id = pg_temp.i('org')), 0, 'an empty list returns to the default');
 

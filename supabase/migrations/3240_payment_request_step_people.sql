@@ -55,20 +55,15 @@ $$;
 revoke all on function public.payment_request_person_may_decide(text, uuid) from public, anon, authenticated, service_role;
 
 -- ── who reads a request ────────────────────────────────────────────────────────────────────────────
--- The signed-in person is the requester, a person in payment_request_readers, the project manager, or Finance, Executive or Admin.
+-- Whether the signed-in person reads this request: the rule of payment_request_readable (3232).
 create function public.payment_request_actor_reads(p_request_id uuid) returns boolean
   language sql stable security definer set search_path = public, pg_temp as $$
-  select (select public.is_active_member()) and exists (
-    select 1 from public.payment_requests r
-     where r.id = p_request_id and r.org_id = (select public.auth_org_id())
-       and ((select public.auth_role()) in ('Finance', 'Executive', 'Admin')
-            or r.requester_id = (select auth.uid())
-            or exists (select 1 from public.payment_request_readers x where x.request_id = r.id and x.user_id = (select auth.uid()))
-            or exists (select 1 from public.projects j where j.id = r.project_id and j.project_manager_id = (select auth.uid()))))
+  select p_request_id is not null and exists (select 1 from public.payment_request_readable(p_request_id))
 $$;
 revoke all on function public.payment_request_actor_reads(uuid) from public, anon, authenticated, service_role;
 
--- The readers that come from the request itself: the requester, the holders of its waiting steps, the people who decided, the project manager.
+-- The readers that come from the request itself: the requester, the people who hold or held one of its steps, the people who decided, the project manager.
+-- A person whom an Admin took off a step while it waited is no holder of it.
 create function public.payment_request_refresh_readers(p_request_id uuid) returns void
   language plpgsql volatile security definer set search_path = public, pg_temp as $$
 declare r public.payment_requests;
@@ -76,7 +71,7 @@ begin
   select * into r from public.payment_requests where id = p_request_id;
   with wanted as materialized (
     select r.requester_id as user_id, 'requester' as reason where r.requester_id is not null
-    union select h, 'holder' from public.payment_request_steps s cross join unnest(s.holder_ids) h where s.request_id = r.id and s.status = 'waiting'
+    union select h, 'holder' from public.payment_request_steps s cross join unnest(s.holder_ids) h where s.request_id = r.id                       -- mut:pr_reader_held
     union select s.decided_by, 'decider' from public.payment_request_steps s where s.request_id = r.id and s.decided_by is not null
     union select j.project_manager_id, 'project_manager' from public.projects j where j.id = r.project_id and j.project_manager_id is not null
   ), gone as (
