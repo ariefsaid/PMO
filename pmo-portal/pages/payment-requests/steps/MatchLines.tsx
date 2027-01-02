@@ -18,8 +18,8 @@ import { useStepEntry } from './stepEntry';
 import { requestMoney } from './stepModel';
 import { StepNotice } from './stepParts';
 
-const COLUMNS = 'minmax(0,1fr) 5rem 6.5rem 9rem 9.5rem';
-const CARD_COLUMNS = '5rem minmax(0,1fr) minmax(0,1.4fr)';
+const COLUMNS = 'minmax(0,1fr) 4rem 5rem 7rem 8rem';
+const CARD_COLUMNS = 'minmax(0,1fr) minmax(0,1fr)';
 type Draft = { quantity: string; rate: string };
 const sameLines = (a: readonly MatchLineInput[], b: readonly MatchLineInput[]) =>
   a.length === b.length && a.every((line) => b.some((other) => other.item_id === line.item_id && other.quantity === line.quantity && other.rate === line.rate));
@@ -36,7 +36,7 @@ export const MatchLines: React.FC<{ detail: PaymentRequestDetail; stepId: string
   const earlier = useOrgQuery(['purchase-bill-matches-before', procurementId], () => threeWayMatchRepository.purchaseBillMatches(procurementId));
   const settings = useThreeWayMatchSettings();
   const { recordMatchLines } = usePaymentRequestMutations();
-  const layout = useSheetLayout(COLUMNS, 180);
+  const layout = useSheetLayout(COLUMNS, 160);
   const [drafts, setDrafts] = useState<Record<string, Draft>>({});
   const savedRef = useRef<readonly MatchLineInput[]>([]);
   const recorded = useMemo(() => detail.match_lines.map(({ item_id, quantity, rate }) => ({ item_id, quantity, rate })), [detail.match_lines]);
@@ -113,20 +113,20 @@ export const MatchLines: React.FC<{ detail: PaymentRequestDetail; stepId: string
         {failed ? <ListState variant="error" title={t('lines.loadError', 'The lines of the purchase could not be loaded.')} onRetry={() => { void ordered.refetch(); void earlier.refetch(); void settings.refetch(); }} />
           : loading ? <ListState variant="loading" rows={3} />
             : items.length === 0 ? <p className="px-4 pb-4 text-control text-muted-foreground">{t('lines.noItems', 'This purchase has no ordered items to compare with.')}</p>
-              : <SheetLines layout={layout} columns={COLUMNS} cardColumns={CARD_COLUMNS} heads={[{ label: t('lines.item', 'Item') }, { label: received, numeric: true }, { label: billed, numeric: true }, { label: rateLabel, numeric: true }, { label: t('lines.match', 'Match') }]}>
+              : <SheetLines layout={layout} columns={COLUMNS} cardColumns={CARD_COLUMNS} heads={[{ label: t('lines.item', 'Item') }, { label: received, numeric: true }, { label: billed, numeric: true }, { label: rateLabel, numeric: true }, { label: null }]}>
                   {items.map((item) => {
                     const draft = draftOf(item);
                     const name = (label: string) => (layout.grid ? `${label}, ${item.name}` : <>{label}<span className="sr-only">, {item.name}</span></>);
                     return (
                       <SheetLine key={item.id} data-testid={`request-match-line-${item.id}`}>
                         <div className="min-w-0 break-words text-control sheet-card:col-span-full">
-                          <span className="block font-medium text-foreground">{item.name}</span>
+                          <div className="flex flex-wrap items-start justify-between gap-x-3 gap-y-1"><span className="min-w-0 font-medium text-foreground">{item.name}</span>{!layout.grid && result(check.lines[item.id])}</div>
                           <span className="block tabular-nums text-muted-foreground">{t('lines.before', 'Ordered {{ordered}} · billed {{billed}}', { ordered: formatNumberExact(item.ordered), billed: formatNumberExact(item.billedBefore) })}</span>
                         </div>
-                        <SheetFigure label={received}>{item.received === null ? '—' : formatNumberExact(item.received)}</SheetFigure>
+                        <SheetFigure label={received} className="sheet-card:col-span-full sheet-card:flex-row sheet-card:items-center sheet-card:justify-between sheet-card:[&>span]:min-h-0">{item.received === null ? '—' : formatNumberExact(item.received)}</SheetFigure>
                         <NumberField id={`request-line-qty-${item.id}`} label={name(billed)} hideLabel={layout.grid} localeAware value={draft.quantity} onChange={(quantity) => set(item, { quantity })} error={errors[item.id]?.quantity} />
                         <NumberField id={`request-line-rate-${item.id}`} label={name(rateLabel)} hideLabel={layout.grid} localeAware value={draft.rate} onChange={(rate) => set(item, { rate })} error={errors[item.id]?.rate} />
-                        <div className="flex min-h-[var(--control-height)] min-w-0 items-center text-control sheet-card:col-span-full sheet-card:min-h-0">{result(check.lines[item.id])}</div>
+                        {layout.grid && <div className="flex min-h-[var(--control-height)] min-w-0 items-center text-control">{result(check.lines[item.id])}</div>}
                       </SheetLine>
                     );
                   })}

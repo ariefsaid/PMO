@@ -19,9 +19,9 @@
     "withheld": "Pajak dipotong",
     "notKnown": "Belum diketahui",
     "taxOfType": "{{type}} dipotong",
+    "estimatedPaid": "Perkiraan dibayar",
     "net": "Sebelum pajak",
     "vat": "PPN",
-    "estimatedPaid": "Perkiraan dibayar",
     "order": "Pesanan",
     "noApproved": "Belum disetujui",
     "received": "Sudah diterima",
@@ -265,10 +265,6 @@
     "or": "{{names}} atau {{last}}"
   },
   "approvals": {
-    "open": "Buka permintaan",
-    "today": "Hari ini",
-    "days_one": "{{count}} hari",
-    "days_other": "{{count}} hari",
     "hint": "Periksa dokumen di halamannya."
   }
 }

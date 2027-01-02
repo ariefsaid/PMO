@@ -3,14 +3,14 @@ import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { SaveEntry } from '@/src/components/admin/settingsSaveContext';
 
-const h = vi.hoisted(() => ({ admin: true, settings: {} as Record<string, unknown>, save: vi.fn(), people: vi.fn(), refresh: vi.fn(), entry: null as unknown, profilesAsked: vi.fn() }));
+const h = vi.hoisted(() => ({ admin: true, refused: false, settings: {} as Record<string, unknown>, save: vi.fn(), people: vi.fn(), refresh: vi.fn(), entry: null as unknown, profilesAsked: vi.fn() }));
 vi.mock('@/src/auth/usePermission', () => ({ usePermission: () => () => h.admin }));
 vi.mock('@/src/components/admin/settingsSaveContext', () => ({ useSettingsSaveEntry: (entry: unknown) => { h.entry = entry; return true; } }));
 vi.mock('@/src/hooks/useTasks', () => ({ useAssignableProfiles: (o: { enabled: boolean }) => { h.profilesAsked(o.enabled); return { data: o.enabled ? [
   { id: 'l', full_name: 'Lina', role: 'Finance', status: 'active' }, { id: 't', full_name: 'Tono', role: 'Finance', status: 'active' }, { id: 'x', full_name: 'Ina', role: 'Finance', status: 'disabled' },
   { id: 'e', full_name: 'Hendra', role: 'Engineer', status: 'active' }, { id: 'm', full_name: 'Mira', role: 'Project Manager', status: 'active' }] : undefined, isPending: false, isError: false, refetch: vi.fn() }; } }));
 vi.mock('@/src/hooks/useProcurementRecords', () => ({
-  usePaymentRequestSettings: () => ({ data: h.settings, isPending: false, isError: false }),
+  usePaymentRequestSettings: () => h.refused ? { data: undefined, isPending: false, isError: true, error: Object.assign(new Error('not authorized'), { code: '42501' }) } : { data: h.settings, isPending: false, isError: false },
   usePaymentRequestMutations: () => ({ saveSettings: { mutateAsync: h.save }, saveStepPeople: { mutateAsync: h.people }, refreshHolders: { mutateAsync: h.refresh } }),
 }));
 import { StepSettingsSection } from './StepSettingsSection';
@@ -22,7 +22,7 @@ const entry = () => h.entry as SaveEntry;
 const save = () => act(async () => { await entry().save(); });
 
 describe('StepSettingsSection', () => {
-  beforeEach(() => { vi.clearAllMocks(); h.admin = true; h.settings = structuredClone(base); h.save.mockResolvedValue({}); h.refresh.mockResolvedValue({ updated: 1, stuck_request_ids: [] }); h.people.mockResolvedValue({ stuck_request_ids: [] }); });
+  beforeEach(() => { vi.clearAllMocks(); h.admin = true; h.refused = false; h.settings = structuredClone(base); h.save.mockResolvedValue({}); h.refresh.mockResolvedValue({ updated: 1, stuck_request_ids: [] }); h.people.mockResolvedValue({ stuck_request_ids: [] }); });
 
   it('offers only active people whose role may hold a step, and saves the new list against the list that was read', async () => {
     draw(<StepSettingsSection />);
@@ -90,5 +90,11 @@ describe('StepSettingsSection', () => {
     expect(screen.queryByRole('button')).not.toBeInTheDocument();
     expect(h.entry).toBeNull();
     expect(h.profilesAsked).not.toHaveBeenCalledWith(true);
+  });
+  it('says who can change it when the database refuses the settings to this role', () => {
+    h.admin = false; h.refused = true;
+    draw(<StepSettingsSection />);
+    expect(screen.getByText('Only an Admin can change this.')).toBeInTheDocument();
+    expect(screen.queryByText(/could not be loaded/)).not.toBeInTheDocument();
   });
 });

@@ -202,7 +202,8 @@ const Form: React.FC<ReturnedFormProps> = ({ detail }) => {
         </div>
       </RecordSection>
       {refused && refused.field === null && <StepNotice tone="error" title={t('returned.refused', 'Not sent')}>{refused.text}</StepNotice>}
-      <FormBar reason={missing} submitLabel={t('returned.send', 'Send again')} disabled={missing !== undefined || saving !== null} loading={saving === 'send'}
+      {/* "Cancel request" ends the request, so it stands away from the two ways to save. */}
+      <FormBar className="sm:[&>div:last-child]:flex-1 sm:[&>div:last-child>button:first-child]:mr-auto" reason={missing} submitLabel={t('returned.send', 'Send again')} disabled={missing !== undefined || saving !== null} loading={saving === 'send'}
         cancelLabel={t('returned.cancel', 'Cancel request')} hideCancel={!detail.may.cancel} onCancel={() => { setCancelError(null); setCancelling(true); }}
         extraActions={<Button type="button" variant="outline" disabled={saving !== null} loading={saving === 'save'} onClick={() => void run('save')}>{t('returned.save', 'Save')}</Button>} />
       <ConfirmDialog open={cancelling} tone="destructive" actionsInlineOnMobile title={t('returned.cancelTitle', 'Cancel {{request}}?', { request: request.description ?? request.number })}

@@ -1372,7 +1372,7 @@ const ProcurementDetails: React.FC = () => {
         description={
           pendingConfirm?.kind === 'transition'
             ? pendingConfirm.to === 'Paid'
-              ? <>{pendingConfirm.description}<TaxChooser procurementId={p.id} invoiceId={onlyBillId} /></>
+              ? <>{pendingConfirm.description}<div className="mt-4 empty:hidden"><TaxChooser procurementId={p.id} invoiceId={onlyBillId} /></div>{payTaxReason && <p className="text-muted-foreground">{payTaxReason}</p>}</>
               : pendingConfirm.description
             : pendingConfirm?.kind === 'createGR'
               ? t(

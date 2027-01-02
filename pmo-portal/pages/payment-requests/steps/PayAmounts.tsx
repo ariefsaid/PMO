@@ -28,11 +28,17 @@ export const PayAmounts: React.FC<{ detail: PaymentRequestDetail; estimate?: boo
   const taxRow = estimate
     ? { key: 'tax', label: rate ? t('amounts.estimatedTax', 'Estimated {{type}}, {{rate}}%', { type: taxType[rate.type], rate: formatNumberExact(rate.pct) }) : t('amounts.withheld', 'Withheld tax'), value: withheld === null ? t('amounts.notKnown', 'Not known yet') : less(withheld) }
     : decided ? { key: 'tax', label: decided.type ? t('amounts.taxOfType', '{{type}} withheld', { type: taxType[decided.type] }) : t('amounts.withheld', 'Withheld tax'), value: less(decided.amount) } : null;
-  const left = [
+  const paidAmount = show(minus(money.total, withheld ?? 0));
+  // On a phone the estimate starts with the invoice total, and the page shows no total above it.
+  const left = estimate && narrow ? [
+    { key: 'total', label: t('amounts.total', 'Invoice total'), value: show(money.total), lead: true },
+    ...(taxRow ? [taxRow] : []),
+    { key: 'paid', label: t('amounts.estimatedPaid', 'Estimated payment'), value: paidAmount },
+  ] : [
     { key: 'net', label: t('amounts.net', 'Before tax'), value: show(money.net) },
     { key: 'vat', label: t('amounts.vat', 'VAT'), value: show(money.tax) },
     ...(taxRow ? [taxRow] : []),
-    { key: 'paid', label: estimate ? t('amounts.estimatedPaid', 'Estimated payment') : t('amounts.paid', 'Paid to supplier'), value: show(minus(money.total, withheld ?? 0)), total: true },
+    { key: 'paid', label: estimate ? t('amounts.estimatedPaid', 'Estimated payment') : t('amounts.paid', 'Paid to supplier'), value: paidAmount, total: true },
   ];
   const right = order && [
     { key: 'order', label: t('amounts.order', 'Order'), value: order.approved_total === null ? t('amounts.noApproved', 'Not approved yet') : show(order.approved_total, order.currency) },

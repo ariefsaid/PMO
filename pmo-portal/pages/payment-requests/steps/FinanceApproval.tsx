@@ -1,6 +1,7 @@
 import type React from 'react';
 import { Link } from 'react-router';
 import { useTranslation } from 'react-i18next';
+import { usePermission } from '@/src/auth/usePermission';
 import { usePaymentRequestSettings } from '@/src/hooks/useProcurementRecords';
 import type { PaymentRequestDetail } from '@/src/lib/paymentRequests/contract';
 import { MatchLines } from './MatchLines';
@@ -32,7 +33,8 @@ export const FinanceApproval: React.FC<FinanceApprovalProps> = ({ detail }) => {
 /** The project approval could be skipped, but the purchase has no receipt lines to compute it from. */
 const NoReceipts: React.FC<{ procurementId: string }> = ({ procurementId }) => {
   const { t } = useTranslation('paymentRequestsSteps');
-  const settings = usePaymentRequestSettings(true);
+  // Only an Admin may read the settings, so only an Admin who approves the project learns that the rule is on.
+  const settings = usePaymentRequestSettings(usePermission()('manage', 'paymentRequest'));
   if (!settings.data?.skip_project_approval) return null;
   return (
     <StepNotice title={t('project.noReceiptsTitle', 'Received value not recorded')}>

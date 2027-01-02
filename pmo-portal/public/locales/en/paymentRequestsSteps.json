@@ -19,9 +19,9 @@
     "withheld": "Withheld tax",
     "notKnown": "Not known yet",
     "taxOfType": "{{type}} withheld",
+    "estimatedPaid": "Estimated payment",
     "net": "Before tax",
     "vat": "VAT",
-    "estimatedPaid": "Estimated payment",
     "order": "Order",
     "noApproved": "Not approved yet",
     "received": "Already received",
@@ -265,10 +265,6 @@
     "or": "{{names}} or {{last}}"
   },
   "approvals": {
-    "open": "Open request",
-    "today": "Today",
-    "days_one": "{{count}} day",
-    "days_other": "{{count}} days",
     "hint": "Check the documents on its page."
   }
 }

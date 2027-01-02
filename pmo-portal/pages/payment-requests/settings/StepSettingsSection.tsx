@@ -14,6 +14,7 @@ import { Switch } from '@/src/components/blocks/Switch';
 import { cn } from '@/src/components/shadcn/cn';
 import { usePaymentRequestMutations, usePaymentRequestSettings } from '@/src/hooks/useProcurementRecords';
 import { useAssignableProfiles } from '@/src/hooks/useTasks';
+import { toAppError } from '@/src/lib/appError';
 import type { PaymentRequestNamedStep, PaymentRequestSettings, PersonName } from '@/src/lib/paymentRequests/contract';
 import { useRefusalLine } from '@/src/lib/refusals';
 import { STEP_SETTINGS_ID } from '../steps/stepModel';
@@ -31,6 +32,10 @@ export const StepSettingsSection: React.FC = () => {
   const { t } = useTranslation(['paymentRequestsSteps', 'administration']);
   const settings = usePaymentRequestSettings();
   const title = t('settings.title', 'Steps and people');
+  // The names are shown to another role when the database gives them. It refuses the settings to everyone but an Admin.
+  if (!settings.data && settings.isError && toAppError(settings.error).code === '42501') {
+    return <SettingsSection title={title} id={STEP_SETTINGS_ID} headingId={STEP_SETTINGS_ID} notice={<SettingsReadOnlyNotice>{t('administration:orgSwitch.adminOnly', 'Only an Admin can change this.')}</SettingsReadOnlyNotice>} />;
+  }
   if (!settings.data) {
     return (
       <SettingsSection title={title} id={STEP_SETTINGS_ID} headingId={STEP_SETTINGS_ID}>

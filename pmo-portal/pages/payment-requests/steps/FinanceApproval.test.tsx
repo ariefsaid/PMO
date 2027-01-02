@@ -2,7 +2,9 @@ import { screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-const h = vi.hoisted(() => ({ move: vi.fn(), rate: null as unknown, me: 'u-me', skip: false }));
+const h = vi.hoisted(() => ({ admin: true, narrow: false, move: vi.fn(), rate: null as unknown, me: 'u-me', skip: false }));
+vi.mock('@/src/hooks/useIsNarrow', () => ({ useIsNarrow: () => h.narrow }));
+vi.mock('@/src/auth/usePermission', () => ({ usePermission: () => () => h.admin }));
 vi.mock('@/src/auth/useAuth', () => ({ useAuth: () => ({ currentUser: { id: h.me, org_id: 'o' } }) }));
 vi.mock('@/src/hooks/useVendorTaxDefault', () => ({ useVendorTaxDefault: () => h.rate }));
 vi.mock('./MatchLines', () => ({ MatchLines: ({ notes }: { notes: string }) => <div>lines for {notes}</div> }));
@@ -18,7 +20,7 @@ const order = { approved_total: 2000, billed_total: 300, received_value: 1500, t
 const finance = (over: Parameters<typeof detailOf>[0] = {}) => detailOf({ steps: [step('tax', 'done', { tax_type: 'pph23', tax_amount: 20 }), step('finance', 'waiting')], order_comparison: order, ...over, may: { decide_step_id: 's-finance', ...over.may } });
 const valueOf = (label: string) => screen.getByText(label).nextSibling?.textContent?.replace(/\s/g, ' ');
 
-beforeEach(() => { vi.clearAllMocks(); h.rate = null; h.me = 'u-me'; h.skip = false; h.move.mockResolvedValue({}); });
+beforeEach(() => { vi.clearAllMocks(); h.rate = null; h.narrow = false; h.me = 'u-me'; h.skip = false; h.move.mockResolvedValue({}); });
 
 describe('FinanceApproval', () => {
   it('compares the request with the order, the receipts and the earlier bills, before tax', () => {
@@ -76,6 +78,15 @@ describe('FastTrack', () => {
     expect(screen.getByText('Reason of Ada Requester: “The crane leaves tomorrow”')).toBeInTheDocument();
     expect(valueOf('Estimated PPh 23, 2%')).toBe('−IDR 20');
     expect(valueOf('Estimated payment')).toBe('IDR 1,090');
+  });
+  it('starts with the invoice total on a phone and keeps the order comparison', () => {
+    h.narrow = true;
+    h.rate = { vatRate: 11, pphType: 'pph23', pphRate: 2 };
+    draw(<FastTrack detail={fast({ may: { decide_step_id: 's-fast_track' } })} />);
+    expect(valueOf('Invoice total')).toBe('IDR 1,110');
+    expect(valueOf('Estimated payment')).toBe('IDR 1,090');
+    expect(screen.queryByText('Before tax')).not.toBeInTheDocument();
+    expect(valueOf('Left on the order after this')).toBe('IDR 700');
   });
   it('without a rate the tax is not known yet', () => {
     draw(<FastTrack detail={fast({ may: { decide_step_id: 's-fast_track' } })} />);
