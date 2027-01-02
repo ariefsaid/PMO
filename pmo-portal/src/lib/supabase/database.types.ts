@@ -33284,10 +33284,15 @@ export type Database = {
         Returns: boolean
       }
       can_read_meeting: { Args: { p_meeting_id: string }; Returns: boolean }
+      cancel_equipment_home_project: {
+        Args: { p_id: string }
+        Returns: undefined
+      }
       cancel_native_receipt: {
         Args: { p_receipt_id: string }
         Returns: undefined
       }
+      cancel_people_home_project: { Args: { p_id: string }; Returns: undefined }
       cancel_retention_release: {
         Args: { p_release: string }
         Returns: undefined
@@ -35200,6 +35205,38 @@ export type Database = {
           as_of: string
         }[]
       }
+      dp_home_answer: {
+        Args: { p_kind: string; p_org: string; p_subject: string }
+        Returns: Json
+      }
+      dp_home_import_cases: {
+        Args: {
+          p_allow_new: boolean
+          p_kind: string
+          p_may_write: boolean
+          p_org: string
+          p_rows: Json
+        }
+        Returns: {
+          answer: Json
+          n: number
+          project_id: string
+          starts_on: string
+          subject_id: string
+          verdict: string
+        }[]
+      }
+      dp_home_rows: {
+        Args: { p_kind: string; p_org: string; p_subject: string }
+        Returns: {
+          created_at: string
+          created_by: string
+          id: string
+          project_id: string
+          project_name: string
+          starts_on: string
+        }[]
+      }
       dp_left_out_machines: {
         Args: { p_from: string; p_org: string; p_to: string }
         Returns: {
@@ -35310,6 +35347,16 @@ export type Database = {
           worker_id: string
         }[]
       }
+      dp_project_takes_homes: {
+        Args: { p_org: string; p_project: string }
+        Returns: boolean
+      }
+      dp_require_amount: {
+        Args: { p_below: number; p_scale: number; p_value: string }
+        Returns: number
+      }
+      dp_require_currency: { Args: { p_value: string }; Returns: string }
+      dp_require_date: { Args: { p_value: string }; Returns: string }
       dp_revenue_days: {
         Args: {
           p_from: string

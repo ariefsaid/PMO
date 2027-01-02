@@ -45341,10 +45341,28 @@
     },
     {
       "schema": "public",
+      "name": "cancel_equipment_home_project",
+      "arguments": "p_id uuid",
+      "argumentNames": [
+        "p_id"
+      ],
+      "execute": true
+    },
+    {
+      "schema": "public",
       "name": "cancel_native_receipt",
       "arguments": "p_receipt_id uuid",
       "argumentNames": [
         "p_receipt_id"
+      ],
+      "execute": true
+    },
+    {
+      "schema": "public",
+      "name": "cancel_people_home_project",
+      "arguments": "p_id uuid",
+      "argumentNames": [
+        "p_id"
       ],
       "execute": true
     },
@@ -48116,6 +48134,53 @@
     },
     {
       "schema": "public",
+      "name": "dp_home_answer",
+      "arguments": "p_org uuid, p_kind text, p_subject uuid",
+      "argumentNames": [
+        "p_org",
+        "p_kind",
+        "p_subject"
+      ],
+      "execute": false
+    },
+    {
+      "schema": "public",
+      "name": "dp_home_import_cases",
+      "arguments": "p_org uuid, p_kind text, p_rows jsonb, p_may_write boolean, p_allow_new boolean",
+      "argumentNames": [
+        "p_org",
+        "p_kind",
+        "p_rows",
+        "p_may_write",
+        "p_allow_new",
+        "n",
+        "verdict",
+        "subject_id",
+        "project_id",
+        "starts_on",
+        "answer"
+      ],
+      "execute": false
+    },
+    {
+      "schema": "public",
+      "name": "dp_home_rows",
+      "arguments": "p_org uuid, p_kind text, p_subject uuid",
+      "argumentNames": [
+        "p_org",
+        "p_kind",
+        "p_subject",
+        "id",
+        "project_id",
+        "project_name",
+        "starts_on",
+        "created_by",
+        "created_at"
+      ],
+      "execute": false
+    },
+    {
+      "schema": "public",
       "name": "dp_left_out_machines",
       "arguments": "p_org uuid, p_from date, p_to date",
       "argumentNames": [
@@ -48271,6 +48336,45 @@
         "month_hours",
         "overtime_multiplier",
         "source"
+      ],
+      "execute": false
+    },
+    {
+      "schema": "public",
+      "name": "dp_project_takes_homes",
+      "arguments": "p_org uuid, p_project uuid",
+      "argumentNames": [
+        "p_org",
+        "p_project"
+      ],
+      "execute": false
+    },
+    {
+      "schema": "public",
+      "name": "dp_require_amount",
+      "arguments": "p_value text, p_scale integer, p_below numeric",
+      "argumentNames": [
+        "p_value",
+        "p_scale",
+        "p_below"
+      ],
+      "execute": false
+    },
+    {
+      "schema": "public",
+      "name": "dp_require_currency",
+      "arguments": "p_value text",
+      "argumentNames": [
+        "p_value"
+      ],
+      "execute": false
+    },
+    {
+      "schema": "public",
+      "name": "dp_require_date",
+      "arguments": "p_value text",
+      "argumentNames": [
+        "p_value"
       ],
       "execute": false
     },
