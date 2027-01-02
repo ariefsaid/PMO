@@ -36,7 +36,7 @@ export function BudgetSpendingRecords({ projectId, category, ledgerBasis, spent,
   if (isError && labour) return <ListState variant="error" title={t('budgetRecords.labour.loadFailed', 'Project cost could not be loaded')} sub={t('budgetRecords.labour.loadFailedSub', 'Labour is not read yet, so the amount is not shown.')} onRetry={refetch} retryLabel={tc('common.retry', 'Retry')} />;
   if (isError) return <ListState variant="error" title={t('budgetRecords.loadFailed', 'The records could not be read')} onRetry={refetch} retryLabel={tc('common.retry', 'Retry')} />;
 
-  const labourPart = labour && !labour.unknown && labour.orders.length > 0 ? [{ amount: labour.amount, currency: labour.currency ?? currency }] : [];
+  const labourPart = labour && !labour.unknown && labour.amount > 0 ? [{ amount: labour.amount, currency: labour.currency ?? currency }] : [];
   const rest = pmoBasis ? unexplainedSpending(spent, currency, [...records, ...labourPart]) : null;
   const note = !pmoBasis
     ? records.length > 0

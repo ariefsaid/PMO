@@ -41,10 +41,9 @@ export function useBudgetSpendingRecords(projectId: string, category: string, pm
   const time = useMemo(() => (wantsTime ? timeCostRecords(costs.data ?? [], workOrders.data ?? []) : []), [wantsTime, costs.data, workOrders.data]);
   const labour = useMemo(() => (counted ? {
     from: counted.from, unknown: counted.unknown, unpricedHours: Number(counted.unpriced_hours),
-    ...labourSpending(costs.data ?? [], workOrders.data ?? []),
-    // The total is the finances' own figure, so it stays right for a reader whose cost lines are refused.
-    ...(counted.amount === null ? {} : { amount: Number(counted.amount) }),
-    // Rates are in the organisation's currency, also when no cost line of this project says so.
+    // The amount inside Spent is the finances' own; the cost rows only split it by work order.
+    // Rates are in the organisation's currency, also when no cost row of this project says so.
+    ...labourSpending(costs.data ?? [], workOrders.data ?? []), amount: Number(counted.amount ?? 0),
     ...(org.isResolved ? { currency: org.currency } : {}),
     earlier: earlierLabour(costs.data ?? []),
   } : null), [counted, costs.data, workOrders.data, org.isResolved, org.currency]);
