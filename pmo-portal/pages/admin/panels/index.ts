@@ -45,7 +45,7 @@ export const SECTION_PANELS: Record<AdministrationSection, PreloadableLazy<Compo
 /** The text files of a section, beside those that every section shares (the `/administration/:section` row in routePreload.ts). */
 export const SECTION_NAMESPACES: Partial<Record<AdministrationSection, readonly string[]>> = {
   people: ['myHome'],
-  'setup-workflows': ['financeHub', 'paymentRequests', 'paymentRequestsSteps', 'paymentRequestsImport', 'import'],
+  'setup-workflows': ['financeHub'],
   'purchase-types': ['purchaseTypes'],
   'material-requests': ['materialRequests', 'refusals'],
   'document-categories': ['refusals'],
@@ -58,7 +58,7 @@ export const SECTION_NAMESPACES: Partial<Record<AdministrationSection, readonly 
   'cost-attribution': ['labourCost', 'projects', 'refusals'],
   'labour-cost': ['labourCost', 'projects', 'refusals'],
   modules: ['finance', 'materialRequests'],
-  accounting: ['billingSteps', 'paymentRequests', 'paymentRequestsSettings', 'paymentRequestsImport', 'refusals'],
+  accounting: ['billingSteps', 'paymentRequests', 'paymentRequestsSettings', 'paymentRequestsSteps', 'paymentRequestsImport', 'import', 'refusals'],
   projects: ['closeout', 'crews', 'refusals', 'siteReport', 'workInHand', 'workOrderCost', 'workOrderRevenuePlan', 'workOrders'],
 };
 

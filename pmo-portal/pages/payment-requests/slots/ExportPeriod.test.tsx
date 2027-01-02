@@ -67,7 +67,7 @@ describe('entry points', () => {
     const user = setup();
     await user.click(screen.getByRole('button', { name: 'More payment request actions' }));
     await user.click(await screen.findByRole('menuitem', { name: 'Import history' }));
-    expect(screen.getByRole('status')).toHaveTextContent('/administration/setup-workflows#payment-history');
+    expect(screen.getByRole('status')).toHaveTextContent('/administration/accounting#payment-history');
   });
 });
 
