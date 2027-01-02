@@ -181,6 +181,10 @@ What it does not model:
 
 To open real pages on the limited server, run `limited-server.sh free`, do the work, then run `limited-server.sh off`.
 
+## Memory of a connection per read
+
+`plan-memory.mjs` shows how much memory each read of the load mix takes on a database connection, and what one connection holds after all of them. Start the local stack, load the seeds as `load-mix.mjs` says, set `SUPABASE_ANON_KEY`, and run `node scripts/perf/plan-memory.mjs --json after.json`. It takes about 90 seconds. `--compare before=a.json after=b.json` prints one table of two runs. The results of 2 January 2027 are in `docs/perf-plan-memory-2027-01-02.md`.
+
 ## Project Overview request log (#3206)
 
 `project-overview-reads.mjs` opens one project's Overview as the seeded project manager and records every data request.

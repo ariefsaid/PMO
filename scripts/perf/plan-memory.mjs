@@ -7,7 +7,7 @@
 // 2. A new connection runs each read --runs times, each in its own transaction (`set local role`, claims, read, rollback), and compares
 //    pg_backend_memory_contexts before and after. "plans" are the cached plans, "private" is the memory of the process as Linux counts it
 //    (planning memory that the process did not give back is only in this one), "peak" is its highest value.
-// 3. One connection runs all reads in order, as a connection of the API pool does.
+// 3. One connection runs all reads in order, as a connection of the API pool does. "adds" is what each read adds to it in the first round.
 import fs from 'node:fs';
 import path from 'node:path';
 import { execFileSync, spawn } from 'node:child_process';
@@ -15,6 +15,8 @@ import { fileURLToPath } from 'node:url';
 import { fill, dateVars } from './load-run.mjs';
 import { mixVars, seedVars, remapProjectIds } from './load-mix.mjs';
 
+// The settings of the small server that change the memory of a query (SETTINGS in limited-server.sh). The local stack has more work_mem and JIT on.
+const SERVER = ["work_mem = '2184kB'", 'jit = off', 'max_parallel_workers_per_gather = 1'];
 const MB = (bytes) => +(bytes / 1048576).toFixed(1);
 const SNAPSHOT = `select 'SNAP', sum(total_bytes), coalesce(sum(total_bytes) filter (where name like 'CachedPlan%'), 0), sum(total_bytes) filter (where name = 'CacheMemoryContext' or (parent = 'CacheMemoryContext' and name not like 'CachedPlan%')) from pg_backend_memory_contexts;
 \\! awk '/RssAnon|VmHWM|RssFile|RssShmem/ {printf "%s%s ", $1, $2} END {print ""}' /proc/$PID/status`;
@@ -26,6 +28,7 @@ export function parseLog(text) {
   for (const line of text.split('\n')) {
     const m = line.match(/(LOG|DETAIL|ERROR|STATEMENT|HINT|CONTEXT):  (.*)$/);
     if (m && !line.startsWith('\t')) {
+      if (!line.includes('authenticator@')) { cur = null; continue; } // the scheduled jobs of the database log between our statements
       const sql = m[1] === 'LOG' && m[2].match(/^(?:execute [^:]+|statement): (.*)$/);
       if (sql) out.push(cur = { sql: sql[1], params: '' });
       else if (m[1] === 'DETAIL' && /^[Pp]arameters: /.test(m[2]) && cur) { cur.params = m[2].replace(/^[Pp]arameters: /, ''); cur.inParams = true; }
@@ -100,12 +103,12 @@ async function capture() {
   return list;
 }
 
-/** Runs the reads on one new connection. Returns the snapshots: before, then one after each read (or only one at the end). */
+/** Runs the reads on one new connection. Returns the growth at the end, and in `added` the growth of the private memory and its peak after each read of the first round. */
 function session(reads, runs) {
   // The API opens its connections as `authenticator`; the role and claims of each read are local to its transaction, as in the API.
   const once = (r) => `begin;\n\\o /dev/null\n${r.setup};\n${r.sql};\n\\o\nrollback;`;
-  const input = ['select pg_backend_pid() as pid \\gset', '\\setenv PID :pid', SNAPSHOT,
-    ...Array.from({ length: runs }, () => reads.map(once)).flat(), SNAPSHOT].join('\n');
+  const input = [...SERVER.map((x) => `set ${x};`), 'select pg_backend_pid() as pid \\gset', '\\setenv PID :pid', SNAPSHOT,
+    ...Array.from({ length: runs }, (_, k) => reads.map((r, i) => (k === 0 || i === reads.length - 1 ? `${once(r)}\n${SNAPSHOT}` : once(r)))).flat()].join('\n');
   return new Promise((resolve) => {
     const p = spawn('docker', psqlArgs('postgres'));
     let out = '', err = '';
@@ -114,9 +117,10 @@ function session(reads, runs) {
     p.on('close', () => {
       const snaps = [...out.matchAll(/^SNAP\|(\d+)\|(\d*)\|(\d+)$/gm)].map((m) => ({ total: +m[1], plans: +m[2], cache: +m[3] }));
       const rss = [...out.matchAll(/^VmHWM:(\d+) RssAnon:(\d+) RssFile:(\d+) RssShmem:(\d+)/gm)].map((m) => ({ hwm: m[1] * 1024, anon: m[2] * 1024, shared: (+m[3] + +m[4]) * 1024 }));
-      const [a, b] = snaps, [x, y] = rss;
+      const [a, b] = [snaps[0], snaps.at(-1)], [x, y] = [rss[0], rss.at(-1)];
       resolve({ error: err.match(/ERROR:\s+(.*)/)?.[1] ?? null,
-        ...(b && y ? { total: MB(b.total - a.total), plans: MB(b.plans - a.plans), cache: MB(b.cache - a.cache), private: MB(y.anon - x.anon), peak: MB(y.hwm - y.shared - x.anon) } : {}) });
+        ...(b && y ? { total: MB(b.total - a.total), plans: MB(b.plans - a.plans), cache: MB(b.cache - a.cache), private: MB(y.anon - x.anon), peak: MB(Math.max(...rss.slice(1).map((m) => m.hwm - m.shared)) - x.anon),
+          added: reads.map((_, i) => [MB(snaps[i + 1].total - snaps[i].total), MB(rss[i + 1].anon - rss[i].anon)]) } : {}) });
     });
     p.stdin.end(input);
   });
@@ -149,13 +153,15 @@ async function main(argv) {
   const queue = [...ready];
   const [all] = await Promise.all([session(ready, args.runs),
     ...Array.from({ length: args.jobs }, async () => { for (let r; (r = queue.shift());) Object.assign(r, await session([r], args.runs)); })]);
-  const reads = list.map(({ role, name, screen, status, error, total, plans, cache, private: priv, peak }) => ({ role, name, screen, status, error, total, plans, cache, private: priv, peak }));
+  ready.forEach((r, i) => { [r.added, r.addedPrivate] = all.added?.[i] ?? []; });
+  delete all.added;
+  const reads = list.map(({ role, name, screen, status, error, total, plans, cache, private: priv, peak, added, addedPrivate }) => ({ role, name, screen, status, error, total, plans, cache, private: priv, peak, added, addedPrivate }));
   const failed = list.filter((r) => r.status < 400 && (r.error || !r.sql));
   if (failed.length) { console.error(`${failed.length} reads answered in the API and failed here: ${failed[0].name}: ${failed[0].error ?? 'no statement found in the log'}`); process.exitCode = 1; }
   if (args.json) fs.writeFileSync(args.json, JSON.stringify({ all, reads }, null, 1));
-  console.log([row(['Role', 'Read', 'total MB', 'plans MB', 'cache MB', 'private MB', 'peak MB']), row(['---', '---', '---:', '---:', '---:', '---:', '---:']),
-    ...reads.sort((a, b) => (b.total ?? -1) - (a.total ?? -1)).map((r) => row([r.role, r.name, r.total ?? `status ${r.status}`, r.plans ?? '', r.cache ?? '', r.private ?? '', r.error ?? r.peak ?? ''])),
-    row(['all', `${ready.length} reads on one connection`, all.total, all.plans, all.cache, all.private, all.error ?? all.peak])].join('\n'));
+  console.log([row(['Role', 'Read', 'total MB', 'plans MB', 'cache MB', 'private MB', 'peak MB', 'adds to one connection, private MB']), row(['---', '---', '---:', '---:', '---:', '---:', '---:', '---:']),
+    ...reads.sort((a, b) => (b.total ?? -1) - (a.total ?? -1)).map((r) => row([r.role, r.name, r.total ?? `status ${r.status}`, r.plans ?? '', r.cache ?? '', r.private ?? '', r.error ?? r.peak ?? '', r.addedPrivate ?? ''])),
+    row(['all', `${ready.length} reads on one connection`, all.total, all.plans, all.cache, all.private, all.error ?? all.peak, ''])].join('\n'));
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) main(process.argv.slice(2)).catch((e) => { console.error(e.message); process.exit(1); });
