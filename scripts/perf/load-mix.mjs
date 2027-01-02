@@ -144,6 +144,12 @@ export function seedVars(role, n) {
   return v;
 }
 
+// A statement of the report. The API wraps a function call in a long query, so the name of the function says more than its start.
+export function shortStatement(query) {
+  const name = /^WITH pgrst_source/.test(query) && query.match(/"public"\."(\w+)"\(/)?.[1];
+  return name ? `function ${name}` : query.replaceAll('|', '/').slice(0, 220);
+}
+
 // For the capture: the calls of a page without the tries that failed and were sent again.
 export function withoutRetries(calls, failed) {
   const sig = (c) => `${c.method} ${c.path} ${c.body ?? ''}`;
@@ -419,7 +425,7 @@ async function main() {
   sampling = false;
   await sampler;
   const [busyMs, stmtCalls] = (await psql("select round(sum(total_exec_time))::bigint, sum(calls)::bigint from pg_stat_statements where query not ilike '%pg_stat_statements%'")).split('\t').map(Number);
-  const top = await psql("select calls, round(total_exec_time)::int, round(mean_exec_time::numeric,1), round(max_exec_time::numeric)::int, left(regexp_replace(query, '\\s+', ' ', 'g'), 220) from pg_stat_statements where query not ilike '%pg_stat_statements%' order by total_exec_time desc limit 25");
+  const top = await psql("select calls, round(total_exec_time)::int, round(mean_exec_time::numeric,1), round(max_exec_time::numeric)::int, left(regexp_replace(query, '\\s+', ' ', 'g'), 4000) from pg_stat_statements where query not ilike '%pg_stat_statements%' order by total_exec_time desc limit 25");
 
   // ── report ──
   const f = (n) => (Number.isFinite(n) ? Math.round(n) : 'n/a');
@@ -453,7 +459,7 @@ async function main() {
     `Backends waiting on a lock: avg ${avg((s) => s.lockWait).toFixed(2)}, max ${max((s) => s.lockWait)}.`,
     `CPU % (100 = one core): db avg ${avg((s) => s.cpu.db).toFixed(0)} max ${f(max((s) => s.cpu.db))}; rest avg ${avg((s) => s.cpu.rest).toFixed(0)} max ${f(max((s) => s.cpu.rest))}; kong avg ${avg((s) => s.cpu.kong).toFixed(0)}; auth avg ${avg((s) => s.cpu.auth).toFixed(0)}. Load average max ${max((s) => Number(s.load))}.`, '',
     '## Top statements by total time (pg_stat_statements, steady state)', '', '| Calls | Total ms | Mean ms | Max ms | Query |', '|---|---|---|---|---|',
-    ...top.split('\n').filter(Boolean).map((l) => `| ${l.split('\t').map((x) => x.replaceAll('|', '/')).join(' | ')} |`), '',
+    ...top.split('\n').filter(Boolean).map((l) => `| ${l.split('\t').map((x, i) => (i === 4 ? shortStatement(x) : x)).join(' | ')} |`), '',
   ].join('\n');
   fs.writeFileSync(path.join(out, 'summary.md'), md);
   fs.writeFileSync(path.join(out, 'raw.json'), JSON.stringify({ options: o, mix, overall: { calls: { n: poolCalls.n, err: poolCalls.err, p50: percentile(poolCalls.ms, 50), p95: percentile(poolCalls.ms, 95), p99: percentile(poolCalls.ms, 99) }, pages: { n: poolPages.n, err: poolPages.err, p50: percentile(poolPages.ms, 50), p95: percentile(poolPages.ms, 95), p99: percentile(poolPages.ms, 99) } }, busyMs, stmtCalls, samples, pages: strip(pages), writes: strip(writes), calls: strip(calls), top }, null, 1));

@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import { ROLES, parseArgs, assignRoles, seedVars, crewWorkers, shellCalls, remapProjectIds, pool, mixRoles, mixVars, failedRead, profitReads, fullRunSteps, withoutRetries } from './perf/load-mix.mjs';
+import { ROLES, parseArgs, assignRoles, seedVars, crewWorkers, shellCalls, remapProjectIds, pool, mixRoles, mixVars, failedRead, profitReads, fullRunSteps, withoutRetries, shortStatement } from './perf/load-mix.mjs';
 import { seedId, dateVars } from './perf/load-run.mjs';
 
 test('seedId is the uuid Postgres md5(name)::uuid gives', () => {
@@ -154,4 +154,10 @@ test('withoutRetries: a call that failed and was sent again is stored once, a ca
   const c = (path, body) => ({ method: 'POST', path, body });
   const [a1, b, a2, d, e1, e2] = [c('/a', '1'), c('/a', '2'), c('/a', '1'), c('/d'), c('/e'), c('/e')];
   assert.deepEqual(withoutRetries([a1, b, a2, d, e1, e2], new Set([a1, d])), [b, a2, d, e1, e2]);
+});
+test('shortStatement: a call of a function is named by it, another statement keeps its start', () => {
+  const rpc = `WITH pgrst_source AS (SELECT pgrst_call.pgrst_scalar FROM (SELECT $1 AS json_data) pgrst_payload, ${' '.repeat(200)}LATERAL (SELECT "public"."daily_profit_page"("p" := pgrst_body.p) pgrst_scalar) pgrst_call) SELECT 1`;
+  assert.equal(shortStatement(rpc), 'function daily_profit_page');
+  assert.equal(shortStatement('select a|b from x'), 'select a/b from x');
+  assert.equal(shortStatement('x'.repeat(300)).length, 220);
 });
