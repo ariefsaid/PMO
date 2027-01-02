@@ -351,6 +351,9 @@ const DELIVERY: Role[] = ['Admin', 'Executive', 'Project Manager']; // delivery 
 const MASTER_DATA: Role[] = [...MASTER_DATA_ROLES]; // incl. Finance
 /** #1072: who may approve spend and has the Approvals entry by role: `holds_spend_approval_authority`, rank ≥ Project Manager (ADR-0070). */
 export const APPROVER_ROLES: readonly Role[] = ['Admin', 'Executive', 'Finance', 'Project Manager'];
+/** Who can be named for a step of a payment request, as payment_request_person_may_hold (3231): no light account and no Billing Officer. */
+export const mayHoldPaymentStep = (person: { role: Role; built_in_role?: string | null }): boolean =>
+  APPROVER_ROLES.includes(person.role) && !isLightRoleKey(person.built_in_role) && person.built_in_role !== 'billing_officer';
 const ARCHIVE_ROLES: Role[] = ['Admin', 'Executive'];
 const MONEY_AUTHORITY: Role[] = ['Admin', 'Executive', 'Finance']; // contract_value-on-won SoD
 const CONFIRM_BAST: Role[] = ['Admin', 'Finance']; // BAST confirmation / any-draft withdrawal (DD-CQ-8)
