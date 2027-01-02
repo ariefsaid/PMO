@@ -51,7 +51,7 @@ const SiteReports: React.FC = () => {
   const [pageSize, setPageSize] = usePageSize(DSR_PAGE_SIZE);
   const [newOpen, setNewOpen] = useState(false);
   const [groupMode, setGroupMode] = useState('workOrder');
-  // The check step settings. Until they answer, the step counts as off: no tab, no word of it.
+  // The check step settings. Until they answer, no word of the step shows, and the status choices and the total wait: either would be wrong with the step on.
   const stepsRead = useDailyReportSteps();
   const steps = stepsRead.data;
   const checkStep = steps?.checkStep === true;
@@ -99,7 +99,7 @@ const SiteReports: React.FC = () => {
   // The export always carries the work order column, grouped or not.
   const exportColumns = useMemo(() => siteReportColumns(t, stockFlags), [t, stockFlags]);
   const columnVisibility = useColumnVisibility('siteReports', columns, userId ?? undefined);
-  const totalInView = counts ? (status ? counts[status] : SITE_REPORT_STATUSES.filter((k) => checkStep || k !== 'waiting_check').reduce((n, k) => n + counts[k], 0)) : undefined;
+  const totalInView = counts ? (status ? counts[status] : stepsRead.isPending ? undefined : SITE_REPORT_STATUSES.filter((k) => checkStep || k !== 'waiting_check').reduce((n, k) => n + counts[k], 0)) : undefined;
   const exactTotal = reports?.hasMore && totalInView !== undefined && totalInView <= (page + 1) * pageSize
     ? undefined : totalInView ?? (reports && !reports.hasMore ? page * pageSize + reports.rows.length : undefined);
 
@@ -107,7 +107,7 @@ const SiteReports: React.FC = () => {
     <ListPage
       title={t('title', 'Site reports')}
       count={exactTotal}
-      countLine={exactTotal === undefined && reports ? t('list.loadedCount', { count: reports.rows.length, defaultValue: '{{count}} reports loaded, more available' }) : undefined}
+      countLine={exactTotal === undefined && reports && !stepsRead.isPending ? t('list.loadedCount', { count: reports.rows.length, defaultValue: '{{count}} reports loaded, more available' }) : undefined}
       primaryAction={mayEnter ? <Button variant="primary" onClick={() => setNewOpen(true)}>{t('newReport', 'New report')}</Button> : null}
       headerSecondaryActions={<CrewsLink />}
       // The file holds every report of the current filter, read page by page when Export is chosen; a page that fails fails the export.
@@ -125,6 +125,7 @@ const SiteReports: React.FC = () => {
         onChange: (next) => setParam('status', next || null),
         ariaLabel: t('list.status', 'Status'),
         semantics: 'menu',
+        pending: stepsRead.isPending,
       }}
       filterBuilder={crewOptions.length === 0 ? undefined : (
         <ListFilterChips

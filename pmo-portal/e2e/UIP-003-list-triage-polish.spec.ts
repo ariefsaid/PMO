@@ -3,7 +3,7 @@ import { test, expect } from '@playwright/test';
 import { managedProject } from './support/managedProject';
 import { createClient } from '@supabase/supabase-js';
 import { randomUUID } from 'node:crypto';
-import { login } from './helpers';
+import { login, openFullPage } from './helpers';
 import { addBuilderFilter, builderChip, builderFilter } from './support/filter-builder';
 
 // No shared seed row or org setting is mutated. Closed award values and row-local locations need no setup change.
@@ -49,7 +49,7 @@ test('UIP-003: classify same-prefix records, open them, and retain classificatio
       const narrowed = page.url();
       await intended.click();
       // The pipeline row opens the deal preview first (#1426); the user continues with "Open full page".
-      if (route === 'sales') await page.getByRole('dialog').getByRole('link', { name: 'Open full page' }).click();
+      if (route === 'sales') await openFullPage(page);
       await expect(page).toHaveURL(new RegExp(`/projects/${ids[route === 'projects' ? 1 : 3]}$`));
       await expect(page.getByTestId('record-header')).toContainText(names[1]);
       if (route === 'projects') await page.getByRole('navigation', { name: 'Breadcrumb' }).getByRole('link', { name: 'Projects', exact: true }).click();

@@ -131,9 +131,9 @@ insert into procurement_receipts (id, org_id, procurement_id, status) values (pg
 insert into procurement_receipt_lines (org_id, receipt_id, item_id, quantity, recorded_by) values (pg_temp.i('org'), pg_temp.i('g8'), pg_temp.i('it8'), 1, pg_temp.i('f1'));
 set local session_replication_role = origin;
 select is(pg_temp.part('pm', 'r8', '{received_value_missing}'), 'false', 'received value: no note when a value is recorded');
-do $$ begin perform pg_temp.purchase('p9'), pg_temp.request('r9', 'p9'); end $$;
-select pg_temp.ask('pm', pg_temp.decide('r9', 'project')) as decided;
-select is(pg_temp.part('pm', 'r9', '{received_value_missing}'), 'false', 'received value: no note after the project approval');
+do $$ begin perform pg_temp.purchase('p10'), pg_temp.request('r10', 'p10'); end $$;
+select pg_temp.ask('pm', pg_temp.decide('r10', 'project')) as decided;
+select is(pg_temp.part('pm', 'r10', '{received_value_missing}'), 'false', 'received value: no note after the project approval');
 
 select is((select coalesce(string_agg(p.proname, ', '), '') from pg_proc p where p.pronamespace = 'public'::regnamespace
             and p.proname in ('payment_request_supplier_tax_number', 'payment_request_supplier_has_tax_number', 'payment_request_received_items', 'payment_request_bill_push', 'payment_request_detail_checks')

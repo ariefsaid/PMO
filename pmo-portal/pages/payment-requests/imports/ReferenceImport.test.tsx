@@ -1,4 +1,4 @@
-import { beforeEach, expect, it, vi } from 'vitest';
+import { beforeAll, beforeEach, expect, it, vi } from 'vitest';
 import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router';
@@ -15,6 +15,9 @@ vi.mock('@/src/auth/usePermission', async () => {
   };
 });
 import { ReferenceImport } from './ReferenceImport';
+
+// The wizard loads on the first click. Its file is read before the tests, so a test waits for the screen only.
+beforeAll(async () => { await import('@/src/components/import/ImportWizard'); });
 
 interface Sent { n: number; request_number: string }
 function setup() {
