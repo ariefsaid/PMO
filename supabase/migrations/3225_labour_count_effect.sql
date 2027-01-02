@@ -34,16 +34,20 @@ begin
   end if;
   v_before := public.labour_project_cost_from(v_org);
 
+  -- Each table is read once. A search for each project reads the attendance days again and again.
   v_ids := array(
     select p.id from public.projects p
-     where p.org_id = v_org
-       and (exists (select 1 from public.budget_versions b where b.project_id = p.id and b.org_id = v_org and b.status = 'Active')
-            or exists (select 1 from public.timesheet_entries e join public.timesheets t on t.id = e.timesheet_id and t.status = 'Approved'
-                        where e.project_id = p.id and e.org_id = v_org and e.hours > 0)
-            or exists (select 1 from public.attendance_days a left join public.people w on w.id = a.worker_id
-                        where a.project_id = p.id and a.org_id = v_org and a.status = 'present' and a.approved_at is not null and w.kind is distinct from 'vendor')
-            or exists (select 1 from public.headcount_days h join public.work_orders w on w.id = h.work_order_id left join public.crews c on c.id = h.crew_id
-                        where w.project_id = p.id and h.org_id = v_org and h.approved_at is not null and c.kind is distinct from 'vendor')));
+     where p.org_id = v_org and p.id in (
+       select b.project_id from public.budget_versions b where b.org_id = v_org and b.status = 'Active'
+       union
+       select e.project_id from public.timesheet_entries e join public.timesheets t on t.id = e.timesheet_id and t.status = 'Approved'
+        where e.org_id = v_org and e.hours > 0
+       union
+       select a.project_id from public.attendance_days a left join public.people w on w.id = a.worker_id
+        where a.org_id = v_org and a.status = 'present' and a.approved_at is not null and w.kind is distinct from 'vendor'
+       union
+       select w.project_id from public.headcount_days h join public.work_orders w on w.id = h.work_order_id left join public.crews c on c.id = h.crew_id
+        where h.org_id = v_org and h.approved_at is not null and c.kind is distinct from 'vendor'));
   select coalesce(jsonb_object_agg(x.project_id, x.spent), '{}') into v_now from public.project_pmo_positions(v_ids) x;
   if p_mode = 'off' then
     select coalesce(jsonb_object_agg(k.project_id, k.unpriced_hours), '{}') into v_unpriced from public.project_labour_cost(v_ids, null, null) k;
