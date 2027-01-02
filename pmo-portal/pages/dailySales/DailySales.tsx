@@ -5,6 +5,7 @@ import { Button } from '@/src/components/blocks/ActionButton';
 import { Icon } from '@/src/components/blocks/Icon';
 import { ListState } from '@/src/components/blocks/ListState';
 import { StatusNotice } from '@/src/components/blocks/StatusNotice';
+import { TextLink } from '@/src/components/blocks/TextLink';
 import { ExportAllButton } from '@/src/components/export';
 import { ListPage } from '@/src/components/templates/ListPage';
 import { DataTable } from '@/src/components/templates/table';
@@ -119,8 +120,8 @@ const DailySales: React.FC = () => {
   const showNotChecked = Boolean(totals && totals.not_checked_lines > 0);
   const showNoRate = Boolean(totals && (totals.no_rate_lines ?? 0) > 0);
   const findingButtons = [
-    showNotChecked && <button key="nc" type="button" className="text-control text-primary-text hover:underline" onClick={() => setParams2({ status: 'waiting_check', no_rate: null })}>{t('findings.notChecked', { count: totals?.not_checked_lines })}</button>,
-    showNoRate && <button key="nr" type="button" className="text-control text-primary-text hover:underline" onClick={() => setParams2({ no_rate: '1', status: null })}>{t('findings.noRate', { count: totals?.no_rate_lines })}</button>,
+    showNotChecked && <TextLink key="nc" className="text-control" onClick={() => setParams2({ status: 'waiting_check', no_rate: null })}>{t('findings.notChecked', { count: totals?.not_checked_lines })}</TextLink>,
+    showNoRate && <TextLink key="nr" className="text-control" onClick={() => setParams2({ no_rate: '1', status: null })}>{t('findings.noRate', { count: totals?.no_rate_lines })}</TextLink>,
   ].filter(Boolean) as React.ReactElement[];
   // Wide: under the title, side by side. Phone: inside the opened total, one to a line (picture ds-phone).
   const findings = findingButtons.length === 0 ? undefined : phone ? (
@@ -144,7 +145,7 @@ const DailySales: React.FC = () => {
   ) : hidden > 0 && (totals?.lines_readable ?? 0) > 0 ? (
     <div className="flex flex-wrap items-center justify-between gap-2 px-3 py-2 text-control text-muted-foreground" data-testid="daily-sales-hidden-caption">
       <span className="flex items-center gap-2"><Icon name="info" className="size-4 shrink-0" aria-hidden="true" />{t('caption.hidden', { count: hidden })}</span>
-      <button type="button" className="text-primary-text hover:underline" onClick={() => setParams2({ money_only: '1' })}>{t('caption.showMine')}</button>
+      <TextLink onClick={() => setParams2({ money_only: '1' })}>{t('caption.showMine')}</TextLink>
     </div>
   ) : undefined;
 
