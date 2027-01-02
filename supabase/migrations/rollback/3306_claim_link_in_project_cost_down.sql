@@ -1,4 +1,4 @@
--- Rollback of 3306: puts back the definitions before it. Run the rollback of 3309 first. No table changed.
+-- Rollback of 3306: puts back the definitions before it. Run the rollback of 3309 first. No row changed.
 begin;
 -- project_paid_claims_core of 3112
 create or replace function public.project_paid_claims_core(p_projects uuid[], p_from date, p_to date)
@@ -183,6 +183,7 @@ begin
 end $$;
 
 drop function if exists public.claim_lines_in_spend_approval(uuid[]);
-drop function if exists public.claim_lines_in_project_cost(uuid[]);
+drop index if exists public.expense_claim_lines_link_idx;
+drop function if exists public.claim_lines_in_project_cost(uuid[],text[]);
 drop function if exists public.claim_line_purchases(uuid, uuid[]);
 commit;

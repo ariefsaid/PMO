@@ -46177,16 +46177,18 @@
         "line_id",
         "claim_id",
         "procurement_id",
-        "amount"
+        "amount",
+        "status"
       ],
       "execute": false
     },
     {
       "schema": "public",
       "name": "claim_lines_in_project_cost",
-      "arguments": "p_projects uuid[]",
+      "arguments": "p_projects uuid[], p_statuses text[] DEFAULT ARRAY['Approved'::text, 'Paid'::text]",
       "argumentNames": [
         "p_projects",
+        "p_statuses",
         "line_id",
         "claim_id",
         "amount"

@@ -12,16 +12,17 @@
 --   mut:link_approval_line .. 'approval, budget line: an open order carries an approved claim'
 --   mut:link_approval_hold .. 'approval: an approved request carries the claim'
 --   mut:link_approval_role .. 'a person without approval authority reads no line'
---   mut:link_wo_any ......... 'a purchase of another work order: that order has the cost and this one has none'
+--   mut:link_wo_bill ........ 'a purchase of another work order: that order has the cost and this one has none'
+--   mut:link_wo_balance ..... 'a purchase paid without a bill: its order names the work order, and the line adds nothing'
 --   mut:link_wo_none ........ 'a purchase of no work order: the work order counts the line'
---   mut:link_wo_overlap ..... 'an approved claim on a purchase of no work order: the page counts the spending once'
+--   mut:link_wo_overlap ..... 'an approved claim on several purchases: the page adds only the line without a purchase'
 --   mut:link_wo_shown ....... 'the record stays in the list without an amount'
 --   mut:link_wo_performance . 'performance: the actual cost leaves out the line of the counted purchase'
 --   mut:link_wo_left_out .... 'left out: a waiting claim on a counted purchase brings no cost'
 --   mut:link_labour_check ... 'the salary check leaves out a claim that adds nothing'
 begin;
 create extension if not exists pgtap;
-select plan(67);
+select plan(69);
 
 -- ── fixture ─────────────────────────────────────────────────────────────────────────────────────────
 create function pg_temp.u(k text) returns uuid language sql immutable as $$ select md5('cl3306-' || k)::uuid $$;
@@ -95,7 +96,7 @@ create function pg_temp.used(prj text) returns text language sql as $$
     from spend_approval_project_figures(array[pg_temp.u(prj)]) f $$;
 
 -- ── linked and not linked ───────────────────────────────────────────────────────────────────────────
-select pg_temp.project(k) from unnest(array['free','link','first','wait','gone','gonepaid','part','more','less','two','pair','zero','erp','stock','nocat','year','order2','none','nonewait','nonemore','nonepart','labour','hold','open','draft','left']) k;
+select pg_temp.project(k) from unnest(array['free','link','first','wait','gone','gonepaid','part','more','less','two','pair','zero','erp','stock','nocat','year','order2','none','nonewait','nonemore','nonepart','nobill','labour','hold','open','draft','left']) k;
 select pg_temp.buy('freep', 'free', 1000, 'free1'), pg_temp.claim('freec', 'free', '[[1000, null]]', 'Paid', 'free1');
 select pg_temp.buy('linkp', 'link', 1000, 'link1'), pg_temp.claim('linkc', 'link', '[[1000, "linkp"]]', 'Paid', 'link1');
 set local role authenticated;
@@ -177,7 +178,13 @@ select pg_temp.buy('nonewaitp', 'nonewait', 1000), pg_temp.claim('nonewaitc', 'n
 select pg_temp.buy('nonemorep', 'nonemore', 1000), pg_temp.claim('nonemorec', 'nonemore', '[[1200, "nonemorep"]]', 'Paid', 'nonemore1');
 select pg_temp.buy('nonepartp', 'nonepart', 600), pg_temp.buy('nonepartq', 'nonepart', 200, 'nonepart2'),
        pg_temp.claim('nonepartc', 'nonepart', '[[600, "nonepartp"], [200, "nonepartq"], [40, null]]', 'Approved', 'nonepart1');
+select pg_temp.buy('nobillp', 'nobill'), pg_temp.claim('nobillc', 'nobill', '[[1000, "nobillp"]]', 'Paid', 'nobill1');
+insert into purchase_orders (id, org_id, procurement_id, po_number, status, currency, work_order_id) values (pg_temp.u('nobillo'), pg_temp.u('org'), pg_temp.u('nobillp'), 'CL-PO', 'Draft', 'IDR', pg_temp.u('nobill2'));
+insert into payments (org_id, procurement_id, status, date, amount, currency) values (pg_temp.u('org'), pg_temp.u('nobillp'), 'Paid', '2026-05-10', 1000, 'IDR');
 set local role authenticated;
+-- A payment without a bill has no date in the cost rows, so the performance indices call the cost of that work order unknown, with or without a claim.
+select is(pg_temp.cost('nobill') || ' ' || pg_temp.wo('nobill', 1) || ' ' || pg_temp.wo('nobill', 2), '1000 0 1000 / unknown', 'a purchase paid without a bill: its order names the work order, and the line adds nothing');
+select is(pg_temp.page('nobill'), '1000, no work order 0', 'a purchase paid without a bill: the page counts the spending once');
 select is(pg_temp.cost('order2') || ' ' || pg_temp.wo('order2', 1) || ' ' || pg_temp.wo('order2', 2), '1000 0 1000', 'a purchase of another work order: that order has the cost and this one has none');
 select is(pg_temp.page('order2'), '1000, no work order 0', 'a purchase of another work order: the page counts the spending once');
 select is(pg_temp.cost('none') || ' ' || pg_temp.wo('none'), '1000 1000', 'a purchase of no work order: the work order counts the line');
@@ -231,7 +238,7 @@ select is((select count(*)::int from project_pmo_positions(array[pg_temp.u('link
 select pg_temp.act_as('pm');
 select is(pg_temp.cost('link'), '1000', 'the Project Manager reads the same project cost');
 reset role;
-select is((select string_agg(f::regprocedure::text, ', ') from unnest(array['claim_line_purchases(uuid,uuid[])', 'claim_lines_in_project_cost(uuid[])', 'claim_lines_in_work_order_cost(uuid,uuid[],uuid[])']) f
+select is((select string_agg(f::regprocedure::text, ', ') from unnest(array['claim_line_purchases(uuid,uuid[])', 'claim_lines_in_project_cost(uuid[],text[])', 'claim_lines_in_work_order_cost(uuid,uuid[],uuid[])']) f
             where has_function_privilege('authenticated', f::regprocedure, 'execute') or has_function_privilege('anon', f::regprocedure, 'execute')), null, 'no client calls the inner functions');
 select ok(not has_function_privilege('anon', 'public.claim_lines_in_spend_approval(uuid[])', 'execute'), 'a visitor calls none of them');
 

@@ -9,11 +9,14 @@
 -- Work order cost follows in 3309.
 -- Tests: supabase/tests/3306_claim_link_in_costs.test.sql. Rollback: rollback/3306_claim_link_in_project_cost_down.sql.
 
+-- One project reads its few linked lines by claim, instead of every linked line of the organisation.
+create index expense_claim_lines_link_idx on public.expense_claim_lines (claim_id) include (org_id, id, procurement_id, amount) where procurement_id is not null;
+
 -- The claim lines of these projects that name a purchase. Advances are never cost, so only claims.
 create function public.claim_line_purchases(p_org uuid, p_projects uuid[])
-  returns table(line_id uuid, claim_id uuid, procurement_id uuid, amount numeric)
+  returns table(line_id uuid, claim_id uuid, procurement_id uuid, amount numeric, status text)
   language sql stable set search_path = public, pg_temp as $$
-  select l.id, l.claim_id, l.procurement_id, l.amount
+  select l.id, l.claim_id, l.procurement_id, l.amount, c.status::text
     from public.expense_claim_lines l join public.expense_claims c on c.id = l.claim_id and c.org_id = p_org
    where l.org_id = p_org and l.procurement_id is not null and c.project_id = any (p_projects) and c.kind = 'claim'
 $$;
@@ -23,26 +26,29 @@ grant execute on function public.claim_line_purchases(uuid, uuid[]) to service_r
 
 -- The lines that add nothing to project cost. The purchase counts there by the functions of project cost itself: procurement_paid_pre_tax gives 0 while
 -- nothing is paid and null for a paid amount that cannot be read, and goods in stock cost when they are issued (purchases_costed_as_stock).
-create function public.claim_lines_in_project_cost(p_projects uuid[]) returns table(line_id uuid, claim_id uuid, amount numeric)
+-- Only an approved or paid claim is in a figure. A figure that holds paid claims only asks for those, so that fewer purchases are read.
+create function public.claim_lines_in_project_cost(p_projects uuid[], p_statuses text[] default array['Approved', 'Paid']) returns table(line_id uuid, claim_id uuid, amount numeric)
   language plpgsql stable set search_path = public, pg_temp as $$
 declare v_org uuid := public.auth_org_id(); v_buys uuid[];
 begin
   if public.org_reads_erp_ledger() then return; end if;
-  v_buys := array(select distinct k.procurement_id from public.claim_line_purchases(v_org, p_projects) k);
+  v_buys := array(select distinct k.procurement_id from public.claim_line_purchases(v_org, p_projects) k where k.status = any (p_statuses));
   if v_buys = '{}' then return; end if;
   return query
   with counted as materialized (
     select pr.id from public.procurements pr
      where pr.org_id = v_org and pr.id = any (v_buys) and pr.origin is distinct from 'erp_link'   -- mut:link_erp_link
+       and exists (select 1 from public.payments pay where pay.procurement_id = pr.id and pay.org_id = v_org and pay.status = 'Paid')   -- speed only: without a payment the next line gives 0
        and public.procurement_paid_pre_tax(pr) is distinct from 0                                 -- mut:link_zero
     union
     select s.purchase_id from public.purchases_costed_as_stock(v_buys) s                          -- mut:link_stock
   )
-  select k.line_id, k.claim_id, k.amount from public.claim_line_purchases(v_org, p_projects) k where k.procurement_id in (select x.id from counted x);
+  select k.line_id, k.claim_id, k.amount from public.claim_line_purchases(v_org, p_projects) k
+   where k.status = any (p_statuses) and k.procurement_id in (select x.id from counted x);
 end $$;
-comment on function public.claim_lines_in_project_cost(uuid[]) is 'The claim lines that add nothing to project cost, because the purchase that they name counts there.';
-revoke all on function public.claim_lines_in_project_cost(uuid[]) from public, anon, authenticated;
-grant execute on function public.claim_lines_in_project_cost(uuid[]) to service_role;
+comment on function public.claim_lines_in_project_cost(uuid[], text[]) is 'The claim lines that add nothing to project cost, because the purchase that they name counts there.';
+revoke all on function public.claim_lines_in_project_cost(uuid[], text[]) from public, anon, authenticated;
+grant execute on function public.claim_lines_in_project_cost(uuid[], text[]) to service_role;
 
 -- project_paid_claims_core: last definition 3112.
 -- drops: project_paid_claims_core(uuid[],date,date) | "case when bool_or(c.currency is distinct from p.currency) then null::numeric else sum(c.amount) end," | the same line, without the claim lines that a counted purchase carries.
@@ -50,7 +56,7 @@ create or replace function public.project_paid_claims_core(p_projects uuid[], p_
   returns table(project_id uuid, category public.budget_category, amount numeric, as_of timestamptz)
   language sql stable set search_path = public, pg_temp as $$
   with carried as materialized (                   -- 3306: the part of a claim that a counted purchase carries, in whatever window that purchase was paid
-    select k.claim_id, sum(k.amount) as amount from public.claim_lines_in_project_cost(p_projects) k group by k.claim_id
+    select k.claim_id, sum(k.amount) as amount from public.claim_lines_in_project_cost(p_projects, array['Paid']) k group by k.claim_id
   )
   select c.project_id, c.budget_category,
          case when bool_or(c.currency is distinct from p.currency) then null::numeric else sum(c.amount - coalesce(k.amount, 0)) end,   -- mut:link_project_cost
@@ -82,7 +88,7 @@ begin
     select s.line_id from public.claim_lines_in_project_cost(p_projects) s
   ), buy as materialized (
     select pr.id, pr.status::text as status, pr.total_value from public.procurements pr where pr.org_id = v_org and pr.id = any (v_buys)
-  ), asked as (                                    -- an approved request is reserved and an order is open, as spend_approval_line_figures counts them
+  ), asked as (                                    -- an approved request is reserved and an order is open, as the figures of a budget line count them
     select b.id from buy b where b.status in ('Approved', 'Vendor Quoted', 'Quote Selected')
        and greatest(0, b.total_value, coalesce((select sum(i.amount) from public.procurement_items i where i.procurement_id = b.id), 0)) > 0   -- mut:link_approval_hold
     union all
@@ -250,7 +256,7 @@ begin
   if p_from is null then raise exception 'a start date is required' using errcode = '22023'; end if;
   return (
     with carried as materialized (                 -- 3306: what a counted purchase carries is not in project cost a second time
-      select k.claim_id, sum(k.amount) as amount from public.claim_lines_in_project_cost(array(select x.id from public.projects x where x.org_id = v_org)) k group by k.claim_id
+      select k.claim_id, sum(k.amount) as amount from public.claim_lines_in_project_cost(array(select x.id from public.projects x where x.org_id = v_org), array['Paid']) k group by k.claim_id
     ), found as materialized (
       select 'purchase'::text as kind, pr.id, pr.project_id, p.name as project_name, pr.title, v.name as party, paid.on_day as paid_on,
              case when paid.undated then public.procurement_paid_pre_tax(pr) else public.procurement_paid_pre_tax_between(pr, p_from, null) end as amount

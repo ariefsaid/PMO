@@ -176,8 +176,8 @@ begin
   ), on_orders as (                                -- 3309: per claim, what a purchase carries that counts in a work order of the project
     select o.claim_id, sum(o.amount) as amount
       from public.claim_lines_in_work_order_cost(p_project_id,
-             array(select b.id from bill_amounts b where not v_erp and b.work_order_id is not null and b.cost is distinct from 0),       -- mut:link_wo_none
-             array(select r.id from remainders r where not v_erp and r.work_order_id is not null and r.cost is distinct from 0)) o      -- mut:link_wo_any
+             array(select b.id from bill_amounts b where not v_erp and b.work_order_id is not null and b.cost is distinct from 0),       -- mut:link_wo_none mut:link_wo_bill
+             array(select r.id from remainders r where not v_erp and r.work_order_id is not null and r.cost is distinct from 0)) o      -- mut:link_wo_balance
      group by o.claim_id
   ), in_project as (                               -- 3309: and what a purchase carries that counts in project cost
     select o.claim_id, sum(o.amount) as amount from public.claim_lines_in_project_cost(array[p_project_id]) o group by o.claim_id
