@@ -1,5 +1,5 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { labourCostRepository, type LabourClassAssignmentInput, type LabourRateInput } from '@/src/lib/repositories/labourCost';
+import { labourCostRepository, type LabourClassAssignmentInput, type LabourPersonKey, type LabourRateInput } from '@/src/lib/repositories/labourCost';
 import { useOrgId } from '@/src/hooks/useOrgId';
 import { useOrgQuery } from '@/src/hooks/useOrgQuery';
 
@@ -14,6 +14,14 @@ export function useLabourClasses(enabled = true) {
 }
 export function useLabourRates(enabled = true) {
   return useOrgQuery(['labour-cost', 'rates'], labourCostRepository.rates, { enabled });
+}
+/** Everyone PMO can price, with the rate of today: the first read of Administration › Labour cost. */
+export function useLabourRatePeople(enabled = true) {
+  return useOrgQuery(['labour-cost', 'rate-people'], labourCostRepository.people, { enabled, staleness: 'live' });
+}
+export function useLabourPersonRates(key: LabourPersonKey | null) {
+  return useOrgQuery(['labour-cost', 'person-rates', key?.workerId ?? null, key?.profileId ?? null],
+    () => labourCostRepository.personRates(key ?? { workerId: null, profileId: null }), { enabled: key !== null, staleness: 'live' });
 }
 
 export function useLabourClassAssignments(enabled = true) {
@@ -43,6 +51,7 @@ export function useLabourCostMutations() {
     renameClass: useMutation({ mutationFn: (v: { id: string; name: string }) => labourCostRepository.renameClass(v.id, v.name), onSuccess: refresh }),
     archiveClass: useMutation({ mutationFn: (v: { id: string; archived: boolean }) => labourCostRepository.archiveClass(v.id, v.archived), onSuccess: refresh }),
     saveRate: useMutation({ mutationFn: (v: LabourRateInput) => labourCostRepository.saveRate(v), onSuccess: refresh }),
+    savePersonRate: useMutation({ mutationFn: (v: { input: LabourRateInput; version: string; rateId?: string }) => labourCostRepository.savePersonRate(v.input, v.version, v.rateId), onSuccess: refresh, onError: refreshConflict }),
     endRate: useMutation({ mutationFn: (v: { id: string; endDate: string }) => labourCostRepository.endRate(v.id, v.endDate), onSuccess: refresh }),
     archiveRate: useMutation({ mutationFn: (id: string) => labourCostRepository.archiveRate(id), onSuccess: refresh }),
     saveAssignment: useMutation({ mutationFn: (v: LabourClassAssignmentInput) => labourCostRepository.saveAssignment(v), onSuccess: refresh }),
