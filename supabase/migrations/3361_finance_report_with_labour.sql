@@ -1,4 +1,4 @@
--- 3311_finance_report_with_labour.sql — the Finance report adds up its cost lines before they become JSON. No figure, no right and no caller changes.
+-- 3361_finance_report_with_labour.sql — the Finance report adds up its cost lines before they become JSON. No figure, no right and no caller changes.
 -- With labour money on, a project has a cost line for each person and day. The report read all of them as JSON, and then added them up (3308). That JSON took
 -- about half of the time and most of the memory of the read.
 --   get_projects_plan_actual_sources(uuid[], boolean) ... the sources of each project: the body of project_plan_actual_sources (2779, 3042, 3118). With
@@ -7,7 +7,7 @@
 --   management_pack_earned_billed ....................... asks it for the sums. The sources are complete before the answer is put together, so that the
 --                             memory of the one is free again for the other.
 -- Every function runs with the rights of the caller, as before.
--- Test: supabase/tests/3311_finance_report_with_labour.test.sql, and PACK in 3308. Rollback: rollback/3311_finance_report_with_labour_down.sql.
+-- Test: supabase/tests/3361_finance_report_with_labour.test.sql, and PACK in 3308. Rollback: rollback/3361_finance_report_with_labour_down.sql.
 --
 -- drops: project_plan_actual_sources(uuid[]) | "declare" | The same line in get_projects_plan_actual_sources(uuid[],boolean).
 -- drops: project_plan_actual_sources(uuid[]) | "v_id uuid;" | The same line in get_projects_plan_actual_sources(uuid[],boolean).

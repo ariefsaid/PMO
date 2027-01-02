@@ -1,4 +1,4 @@
--- 3311_finance_report_with_labour.test.sql — the Finance report gives the same figures after its cost lines are added up before they become JSON.
+-- 3361_finance_report_with_labour.test.sql — the Finance report gives the same figures after its cost lines are added up before they become JSON.
 -- Migration under test: 3311. old_report is the report of 3308, kept here as the reference: it reads each cost line and adds them up afterwards.
 -- The organisation has timesheets, attendance and head counts around 1 October 2026, paid purchases and a claim. Every name and amount is made up.
 -- MUTATION NOTES (break the rule; the named assertion must go red; restore):
