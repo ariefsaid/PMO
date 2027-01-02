@@ -38,9 +38,6 @@ const signed = (amount: string | null, currency: string, code = false) => {
 };
 /** A failed save is announced and brought into view: the button that sent it stands at the foot of a long page. */
 const focusNotice = (notice: HTMLDivElement | null) => notice?.focus();
-const Notice = ({ title, children, ...props }: React.ComponentProps<typeof StatusNotice>) => (
-  <StatusNotice density="roomy" {...props}><p className="font-semibold">{title}</p>{children}</StatusNotice>
-);
 
 /**
  * The effect of counting labour in project cost, before anyone confirms. The same page starts, moves the date and stops.
@@ -146,14 +143,14 @@ export default function CountLabourEffect({ canManage }: { canManage: boolean })
     </p>
 
     {save.isError && (conflict
-      ? <Notice ref={focusNotice} tabIndex={-1} role="alert" tone="warning" title={t('counting.changedTitle', 'Not saved. The figures changed')}>
+      ? <StatusNotice density="roomy" ref={focusNotice} tabIndex={-1} role="alert" tone="warning" title={t('counting.changedTitle', 'Not saved. The figures changed')}>
         <p>{t('counting.changedDetail', 'Hours, rates or costs changed since this page showed them. Look again before you save.')}</p>
         <Button variant="outline" size="sm" className="mt-2 self-start" onClick={calculateAgain}>{t('counting.calculateAgain', 'Calculate again')}</Button>
-      </Notice>
-      : <Notice ref={focusNotice} tabIndex={-1} role="alert" tone="warning" title={isNoReplyError(save.error) ? t('counting.noReply', 'The save is not confirmed') : t('counting.notSaved', 'The setting is not saved')}>
+      </StatusNotice>
+      : <StatusNotice density="roomy" ref={focusNotice} tabIndex={-1} role="alert" tone="warning" title={isNoReplyError(save.error) ? t('counting.noReply', 'The save is not confirmed') : t('counting.notSaved', 'The setting is not saved')}>
         <p>{isNoReplyError(save.error) ? t('counting.connectionLost', 'The connection was lost. PMO does not know if it was saved. Save again to be sure.') : classifyMutationError(save.error).detail}</p>
         <Button variant="outline" size="sm" className="mt-2 self-start" onClick={confirm}>{t('counting.saveAgain', 'Save again')}</Button>
-      </Notice>)}
+      </StatusNotice>)}
 
     {failed ? <ListState variant="error" title={t('counting.effectError', 'The effect could not be calculated.')} retryLabel={t('counting.retry', 'Try again')} onRetry={() => void failed.refetch()} />
       : (loading || figures) && <>
@@ -168,12 +165,12 @@ export default function CountLabourEffect({ canManage }: { canManage: boolean })
         ]} /></FigureBandPanel>
 
         {figures && changedCount === 0 && rows.every((p) => p.labour !== null) && <ReasonLine>{t('counting.noPricedHours', 'No hours with a price since {{date}}', { date: day })}</ReasonLine>}
-        {rows.some((p) => Number(p.labour) > 0) && <Notice tone="warning" title={t('counting.lessLeft', 'Less budget is left')}>
+        {rows.some((p) => Number(p.labour) > 0) && <StatusNotice density="roomy" tone="warning" title={t('counting.lessLeft', 'Less budget is left')}>
           <p>{t('counting.lessLeftDetail', 'The next purchase may need a higher approver.')}</p>
-        </Notice>}
-        {change.moneyOff && <Notice tone="warning" title={t('counting.moneyOffToo', 'Cost in money is turned off too')}>
+        </StatusNotice>}
+        {change.moneyOff && <StatusNotice density="roomy" tone="warning" title={t('counting.moneyOffToo', 'Cost in money is turned off too')}>
           <p>{t('counting.moneyOffTooDetail', 'Approved hours then show as hours only.')}</p>
-        </Notice>}
+        </StatusNotice>}
 
         {!stopping && <RecordSection title={t('counting.check.title', 'Check: maybe the same salaries')} flush={Boolean(records?.count)}
           badge={records && records.count > 0 && <span className="text-control text-muted-foreground">{t('counting.check.count', { count: records.count, total: money(records.total, currency), defaultValue_one: '{{count}} record, {{total}}', defaultValue_other: '{{count}} records, {{total}}' })}</span>}>
