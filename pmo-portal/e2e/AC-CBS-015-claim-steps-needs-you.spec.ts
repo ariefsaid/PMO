@@ -15,6 +15,7 @@ import { userClient } from './support/stockFixture';
 import { e2eDbContainer } from './support/jobFixtures';
 import { requireMatchingLocalSupabaseUrls } from '../src/lib/testing/localSupabaseUrl';
 import { openContractWork } from './support/contractWork';
+import { expectJobEvents, installJobTap } from './support/jobAnalytics';
 import { showFollowUp } from './support/waitsOnYou';
 
 const ORG_ID = process.env.E2E_ORG_ID ?? '00000000-0000-0000-0000-000000000001';
@@ -182,4 +183,20 @@ test('AC-CBS-015 a template step owned by the Finance role points at Finance unt
   const invoices = await admin!.from('sales_invoices').select('id').eq('project_id', projectId);
   expect(invoices.error).toBeNull();
   expect(invoices.data).toHaveLength(1);
+});
+
+test('PM-7 Finance opens the claim form and saves a claim', async ({ page }) => {
+  if (!admin) throw new Error('Missing fixture client');
+  await installJobTap(page);
+  await signIn(page, 'finance@acme.test');
+  await openContractWork(page, `/projects/${projectId}/contract`);
+  await page.getByRole('button', { name: localized('New claim', 'Tagihan baru') }).click();
+  await expectJobEvents(page, 'PM-7', ['user_job_started']);
+  const form = page.getByRole('dialog');
+  await pickComboboxOption(form, page, /^(Bills|Menagih)$/i, exactly(workOrderNumber));
+  await form.getByLabel(/SURVEY/).fill('4');
+  await form.getByRole('button', { name: localized('Create claim', 'Buat tagihan') }).click();
+  await expectJobEvents(page, 'PM-7', ['user_job_started', 'user_job_done']);
+  const saved = await admin.from('progress_claims').select('id').eq('project_id', projectId);
+  expect(saved.data).toHaveLength(1);
 });

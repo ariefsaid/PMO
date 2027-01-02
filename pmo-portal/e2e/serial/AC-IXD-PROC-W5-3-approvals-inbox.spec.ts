@@ -15,6 +15,7 @@ import { managedProject } from "../support/managedProject";
 import { test, expect } from '@playwright/test';
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import { login, requireServiceRoleKey, SEED_PASSWORD, decisionOutcome } from '../helpers';
+import { expectJobEvents, installJobTap } from '../support/jobAnalytics';
 
 // These journeys MUTATE shared DB state (approve timesheets/procurements). A retry would
 // re-run against the already-approved (depleted) fixtures and fail spuriously, so retries
@@ -553,3 +554,21 @@ test(
     ).not.toBeVisible({ timeout: 5_000 });
   },
 );
+
+test('CF-AP-4 a manager opens the waiting timesheet queue and approves a week', async ({ page }) => {
+  test.skip(!READY, 'Requires service-role access to create an isolated timesheet');
+  admin = createClient(SERVICE_URL, SERVICE_KEY);
+  await sweepOwnAuthors(admin);
+  owned = await seedOwnedSubmittedWeeks(admin, 1);
+  await installJobTap(page);
+  await login(page, 'pm@acme.test');
+  await page.goto('/approvals?scope=timesheets');
+  await expectJobEvents(page, 'CF-AP-4', ['user_job_started']);
+  const queue = page.getByTestId('approvals-queue-region');
+  await queue.getByRole('button').filter({ hasText: 'W5-3 Bulk Author 1' }).first().click();
+  await page.getByTestId('decision-bar').getByRole('button', { name: /^approve$/i }).click();
+  await page.getByRole('dialog').getByRole('button', { name: /^approve$/i }).click();
+  await expectJobEvents(page, 'CF-AP-4', ['user_job_started', 'user_job_done']);
+  const saved = await admin.from('timesheets').select('status').eq('id', owned.timesheetIds[0]).single();
+  expect(saved.data?.status).toBe('Approved');
+});
