@@ -2,7 +2,6 @@ import React from 'react';
 import type { TFunction } from 'i18next';
 import { Icon, type IconName } from '@/src/components/blocks/Icon';
 import { ReasonLine } from '@/src/components/blocks/ReasonLine';
-import { FigureDetailsGrid } from '@/src/components/templates/FigureDetailsGrid';
 import type { DailyProfitPage } from '@/src/lib/dailyProfit/contract';
 import { formatDay } from '@/src/lib/format';
 import { dayLabel } from '../dailySalesSummary';
@@ -30,14 +29,14 @@ export const ProfitSummaryPanel: React.FC<{ t: TFunction; page: DailyProfitPage;
     <div className="grid gap-6 border-b px-4 py-4 lg:grid-cols-2">
       <section data-testid="daily-profit-summary" aria-label={t('summary.title')}>
         <h2 className="flex flex-wrap items-baseline gap-x-2 text-base font-semibold">{t('summary.title')}<span className="text-control font-normal text-muted-foreground">{t('summary.completeDays', { count: s.countedDays })}</span></h2>
-        <FigureDetailsGrid variant="cascade">
+        <dl className="mt-4 grid min-w-0 grid-cols-2 gap-x-4 gap-y-5">
           <Fact label={t('summary.average')}>{s.averageProfit === null ? none : <Loss amount={s.averageProfit} currency={currency} />}</Fact>
           <Fact label={t('summary.best')} sub={s.best && dayLabel(s.best.date)}>{s.best ? <Loss amount={s.best.profit} currency={currency} /> : none}</Fact>
           <Fact label={t('summary.worst')} sub={s.worst && dayLabel(s.worst.date)}>{s.worst ? <Loss amount={s.worst.profit} currency={currency} /> : none}</Fact>
           <Fact label={t('summary.lossDays')}>{count(s.lossDays, 'loss', t('summary.lossDays'))}</Fact>
           <Fact label={t('summary.noReportDays')} sub={s.noReportDays > 0 && t('summary.noReportCost', { amount: money(s.noReportCost, currency) })}>{count(s.noReportDays, 'no_report', t('summary.noReportDays'))}</Fact>
           <Fact label={t('summary.trend')} sub={s.trend.state === 'not_enough' || s.trend.average === null ? t('summary.onlyComplete', { count: s.trend.days }) : t('summary.perDay', { amount: money(s.trend.average, currency) })}><TrendBadge t={t} state={s.trend.state} /></Fact>
-        </FigureDetailsGrid>
+        </dl>
       </section>
       <section aria-label={t('summary.chart')} className="min-w-0">
         <h2 className="flex flex-wrap items-baseline gap-x-2 text-base font-semibold">{t('summary.chart')}<span className="text-control font-normal text-muted-foreground">{t('summary.chartCaption')}</span></h2>

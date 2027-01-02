@@ -319,7 +319,7 @@
   "summary": {
     "average": "Rata-rata laba harian",
     "best": "Hari terbaik",
-    "capacityPart": "termasuk kapasitas tak terpakai {{amount}} ({{share}})",
+    "capacityPart": "tak terpakai {{amount}} ({{share}})",
     "chart": "Laba per hari",
     "chartCaption": "Hanya hari lengkap dihitung dalam tren",
     "chartLabel": "Laba per hari, {{period}}. Hari rugi: {{loss}}.",
