@@ -2494,13 +2494,6 @@
    },
    {
     "method": "GET",
-    "path": "/rest/v1/procurements?select=id%2Cpayment_channel%3Aorg_payment_channels%28name%29&id=in.%2862000000-0000-0000-0000-000000000003%2C62000000-0000-0000-0000-000000000002%2C62000000-0000-0000-0000-000000000001%2C60000000-0000-0000-0000-000000000008%29&payment_channel_id=not.is.null",
-    "headers": {
-     "accept-profile": "public"
-    }
-   },
-   {
-    "method": "GET",
     "path": "/rest/v1/projects?select=*%2Cclient%3Acompanies%21projects_client_id_fkey%28name%2Cshort_name%29%2Cend_client%3Acompanies%21projects_end_client_id_fkey%28name%2Cshort_name%29%2Cpm%3Aprofiles%21projects_project_manager_id_fkey%28full_name%29&status=in.%28%22Won%2C+Pending+KoM%22%2COngoing+Project%2COn+Hold%2CClose+Out%2CInternal+Project%29&archived_at=is.null&order=id.asc&offset=0&limit=1000",
     "headers": {
      "accept-profile": "public"
