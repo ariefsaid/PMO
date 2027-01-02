@@ -6,7 +6,8 @@
 --   work_order_cost_amounts_unrounded(uuid) ..... the checks of 3325 and its own read of the finances, then that body.
 --   cost_amount_text ............................ the amount with two decimals (1113), for both ways to the rows. Internal.
 -- Rights: a signed-in person can call work_order_cost_amounts_read with a figure of their own. It then changes one line of their own answer, the cost
--- without a work order, by the amount that they wrote. That line plus the other lines is the figure that they gave, so they learn nothing. A reader with a
+-- without a work order. That line plus the other lines is the figure that they gave, so they learn nothing. Categories that they leave out take machine
+-- lines away from their own answer. A reader with a
 -- mask, a reader without prices and an organisation with a connected ledger get the same answer with and without the argument.
 -- Test: supabase/tests/3360_finance_report_reads_finances_once.test.sql. Rollback: rollback/3360_finance_report_reads_finances_once_down.sql.
 -- drops: work_order_cost_amounts_unrounded(uuid) | "v_currency text;" | the body is in work_order_cost_amounts_from_finances
@@ -601,7 +602,8 @@ begin
      and i.status in ('Submitted', 'Unpaid', 'Paid') and coalesce(i.erp_docstatus, 1) <> 2
      and i.erp_cancelled_at is null and i.paired_erp_invoice_id is null and not w.is_down_payment
    group by w.currency;
-end $function$;revoke all on function public.work_order_cost_amounts_from_finances(uuid, text, numeric, numeric, jsonb) from public, anon, authenticated;
+end $function$;
+revoke all on function public.work_order_cost_amounts_from_finances(uuid, text, numeric, numeric, jsonb) from public, anon, authenticated;
 
 create or replace function public.work_order_cost_amounts_unrounded(p_project_id uuid)
  RETURNS TABLE(source text, record_id uuid, project_id uuid, work_order_id uuid, discipline_id uuid, occurred_on date, reference text, currency text, amount text, reason text, quantity numeric, quantity_unit text, person_id uuid)
@@ -733,7 +735,8 @@ begin
    where not (b.source = 'timesheet_entry' and exists (select 1 from lines x where x.sheet and x.record_id = b.record_id))
   ) q
   where not v_eng or q.work_order_id in (select public.actor_engineer_work_orders());   -- mut:rr_eng_wo_filter
-end $function$;revoke all on function public.work_order_cost_amounts_read(uuid, jsonb) from public, anon;
+end $function$;
+revoke all on function public.work_order_cost_amounts_read(uuid, jsonb) from public, anon;
 grant execute on function public.work_order_cost_amounts_read(uuid, jsonb) to authenticated, service_role;
 
 create or replace function public.work_order_cost_amounts(p_project_id uuid)
@@ -742,5 +745,5 @@ create or replace function public.work_order_cost_amounts(p_project_id uuid)
  STABLE SECURITY DEFINER
  SET search_path TO 'public', 'pg_temp'
 AS $function$
-  select r.* from public.work_order_cost_amounts_read(p_project_id, null) r
+  select r.* from public.work_order_cost_amounts_read(p_project_id, null) r where public.assert_not_light()
 $function$;
