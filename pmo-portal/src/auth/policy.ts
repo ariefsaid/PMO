@@ -1005,21 +1005,20 @@ const POLICY: Partial<Record<Entity, Partial<Record<Action, Predicate>>>> = {
     edit: ownUnsentRequest,
     send: ownUnsentRequest,
     cancel: (role, ctx) => paymentActor(role, ctx) && requestStatusIn(ctx, ['draft', 'waiting', 'returned']) && (
-      isRequester(ctx) || (has(['Admin', 'Finance'], role) && (ctx.record?.status === 'returned' || ctx.record?.paused === true))),
-    decide: (role, ctx) => paymentActor(role, ctx) && has([...APPROVER_ROLES], role) && ctx.record?.holdsStep === true && !isRequester(ctx),
-    reassign: paymentWriter(['Finance']), // takes over the returned request of a member who is no longer active
-    link: paymentWriter(['Finance']), // moves the request to its real order
+      isRequester(ctx) || (notBillingOfficer(allow(['Admin', 'Finance']))(role, ctx) && (ctx.record?.status === 'returned' || ctx.record?.paused === true))),
+    decide: notBillingOfficer((role, ctx) => paymentActor(role, ctx) && has([...APPROVER_ROLES], role) && ctx.record?.holdsStep === true && !isRequester(ctx)),
+    reassign: notBillingOfficer(paymentWriter(['Finance'])), // takes over the returned request of a member who is no longer active
+    link: notBillingOfficer(paymentWriter(['Finance'])), // moves the request to its real order
     manage: paymentWriter(ADMIN),
   },
-  /** Payment lists (3249): Finance builds and sends, the named Executive or Admin decides, Finance and Admin pay. */
+  /** Payment lists (3249): Finance builds and sends, the named Executive or Admin decides, Finance and Admin pay. The Billing Officer reads no payment, so no list. */
   paymentList: {
-    view: (role, ctx) => has(MONEY_AUTHORITY, role) && !isLightRoleKey(ctx.builtInRoleKey) && ctx.activeMember !== false,
-    create: paymentWriter(['Finance']),
-    edit: paymentWriter(['Finance']),
-    send: paymentWriter(['Finance']),
-    cancel: paymentWriter(['Finance']),
+    view: notBillingOfficer((role, ctx) => has(MONEY_AUTHORITY, role) && !isLightRoleKey(ctx.builtInRoleKey) && ctx.activeMember !== false),
+    create: notBillingOfficer(paymentWriter(['Finance'])),
+    edit: notBillingOfficer(paymentWriter(['Finance'])),
+    send: notBillingOfficer(paymentWriter(['Finance'])),
     decide: (role, ctx) => paymentActor(role, ctx) && has(['Admin', 'Executive'], role) && !!ctx.currentUserId && ctx.record?.decider_id === ctx.currentUserId,
-    pay: paymentWriter(['Admin', 'Finance']),
+    pay: notBillingOfficer(paymentWriter(['Admin', 'Finance'])),
   },
   /**
    * Site imprest (#1515, 0422-0424). Floats, plans and replenishments are visible to approval rank (RLS). Status moves

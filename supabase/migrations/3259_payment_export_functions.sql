@@ -18,9 +18,8 @@ begin
   perform public.assert_not_light();
   perform public.assert_is_active_member();
   perform public.assert_feature_on((select public.auth_org_id()), 'procurement');
-  if coalesce((select public.auth_role())::text, '') not in ('Finance', 'Admin') then                                                 -- mut:ex_role
-    raise exception 'only Finance or an Admin exports payments' using errcode = '42501';
-  end if;
+  perform public.payment_request_require_role(array['Finance', 'Admin'], 'exports payments');   -- mut:ex_role
+  perform public.payment_request_require_prices();   -- mut:ex_prices
   if p_from is null or p_to is null or p_from > p_to then raise exception 'a period has a first day and a last day' using errcode = '22023'; end if;
   select coalesce(o.default_timezone, 'UTC') into v_zone from public.organizations o where o.id = v_org;
   with found as (
@@ -83,9 +82,8 @@ begin
   perform public.assert_not_light();
   perform public.assert_is_active_member();
   perform public.assert_feature_on((select public.auth_org_id()), 'procurement');
-  if coalesce((select public.auth_role())::text, '') not in ('Finance', 'Executive', 'Admin') then                                    -- mut:kr_role
-    raise exception 'only Finance, an Executive or an Admin reads the counts' using errcode = '42501';
-  end if;
+  perform public.payment_request_require_role(array['Finance', 'Executive', 'Admin'], 'reads the payment counts');   -- mut:kr_role
+  perform public.payment_request_require_prices();   -- mut:kr_prices
   if p_month is null then raise exception 'choose a month' using errcode = '22023'; end if;
   select coalesce(o.default_timezone, 'UTC') into v_zone from public.organizations o where o.id = v_org;
   with paid as materialized (

@@ -125,7 +125,7 @@ begin
   select p.role::text into v_role from public.profiles p where p.id = p_user and p.org_id = r.org_id and not coalesce(public.is_light_role_key(p.built_in_role), false);
   if v_role is null or not public.is_active_member(p_user) then return false; end if;
   return coalesce((r.requester_id = p_user and r.status in ('draft', 'waiting', 'returned'))                                            -- mut:cancel_requester
-               or (v_role in ('Finance', 'Admin')
+               or (v_role in ('Finance', 'Admin') and not public.billing_officer_key_held(p_user)                                     -- mut:cancel_billing
                    and (r.status = 'returned' or r.status = 'waiting' and public.payment_request_off_reason(r.org_id) is not null)), false);  -- mut:cancel_finance
 end $$;
 
