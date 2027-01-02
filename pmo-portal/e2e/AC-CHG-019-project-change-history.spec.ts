@@ -39,6 +39,8 @@ test('AC-CHG-019: a PM edits a project\'s client and end date and the History ta
   // Own PM login: the sign-out below is global and would kill the shared pm fixture session (#3186).
   pm = await throwawayLike('pm@acme.test');
   await pm.signIn(page);
+  // A day in the current year shows without its year, and this journey moves dates from 2026 to 2027: the clock is fixed in 2026.
+  await page.clock.setFixedTime(new Date('2026-12-15T03:00:00Z'));
   await page.goto('/projects');
   await expect(page.getByTestId('liststate-loading')).toHaveCount(0, { timeout: 20_000 });
   await page.getByRole('button', { name: /new project/i }).click();

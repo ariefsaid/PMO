@@ -31,6 +31,25 @@ describe('FileCell', () => {
     expect(onPreview).toHaveBeenCalledTimes(1);
   });
 
+  // A narrow File column must move the buttons to a second line: the pinned Actions column covers anything that runs past the cell.
+  it('wraps the download and preview buttons under the name instead of running past the cell', () => {
+    render(
+      <FileCell status="Issued" filePath="org/p/d/tiny-preview.png" title="Test Doc" onDownload={noop} onPreview={noop} />,
+    );
+    expect(screen.getByLabelText(/Preview file for Test Doc/).parentElement).toHaveClass('flex-wrap');
+    expect(screen.getByLabelText(/Download file for Test Doc/).parentElement).toHaveClass('flex-wrap');
+  });
+
+  // The icon and the name wrap as one piece: the buttons go under them, never between them.
+  it.each([['Draft', 'onReplace'], ['Issued', 'onDownload']] as const)('%s: keeps the file icon and the name together in one group inside the wrapping row', (status, handler) => {
+    render(<FileCell status={status} filePath="org/p/d/tiny-preview.png" title="Test Doc" {...{ [handler]: noop }} onPreview={noop} />);
+    const group = screen.getByText('tiny-preview.png').parentElement as HTMLElement;
+    expect(group).not.toHaveClass('flex-wrap');
+    expect(group.querySelector('svg')).not.toBeNull();
+    expect(group.parentElement).toHaveClass('flex-wrap');
+    expect(group).not.toContainElement(screen.getByLabelText(/Preview file for Test Doc/));
+  });
+
   // ── AC-DOC-080: Draft, uploading → progress bar with cancel button ────────
   it('AC-DOC-080: Draft, uploading → shows progress bar with cancel button', () => {
     render(

@@ -2545,6 +2545,8 @@
       "navigationMenu": "Navigation menu"
     },
     "nav": {
+      "paymentLists": "Payment lists",
+      "paymentRequests": "Payment requests",
       "administration": "Administration",
       "approvals": "Approvals",
       "companies": "Companies",
