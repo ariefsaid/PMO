@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 
@@ -25,7 +25,9 @@ const open = async (props: Partial<React.ComponentProps<typeof CrewChoice>> = {}
 };
 
 describe('CrewChoice availability (#3857)', () => {
-  beforeEach(() => { h.calls = []; h.refetch.mockClear(); h.q = { ...settled, data }; });
+  // The organisation day is 29 Dec 2026, and a day in the current year shows without its year.
+  beforeEach(() => { vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-12-29T05:00:00Z') }); h.calls = []; h.refetch.mockClear(); h.q = { ...settled, data }; });
+  afterEach(() => { vi.useRealTimers(); });
 
   it('lists free crews first, each with free or busy and its head count', async () => {
     await open();
