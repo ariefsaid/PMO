@@ -263,12 +263,14 @@ export type RateSource = 'own' | 'role' | 'class';
 export interface LabourRatePerson {
   /** Null for a login that the people register does not hold. */
   workerId: string | null; profileId: string | null; name: string; code: string | null; hasLogin: boolean; active: boolean;
-  /** The class held today. */
+  /** The class held today, else the class of the rate of today. */
   classId: string | null;
   /** Names the state of this person's own rates; a save sends it back, so a change by somebody else is noticed. */
   version: string;
   rate: { id: string; source: RateSource; amount: string; basis: RateBasis; classId: string; roleKey: string | null; effectiveFrom: string } | null;
   unpricedHours: string; unpricedFrom: string | null; unpricedTo: string | null;
+  /** The day before the first priced hours that follow: a rate for the open hours may not reach further. */
+  unpricedUntil: string | null;
 }
 export interface LabourRatePeople { asOf: string; unpricedPeople: number; unpricedHours: string; people: LabourRatePerson[] }
 export interface LabourPersonRate extends LabourRate { source: RateSource; pricedHours: string; pricedUntil: string | null }
@@ -279,7 +281,7 @@ export type LabourPersonKey = Pick<LabourRatePerson, 'workerId' | 'profileId'>;
 interface PersonJson {
   worker_id: string | null; profile_id: string | null; name: string; code: string | null; has_login: boolean; active: boolean; class_id: string | null; version: string;
   rate: { id: string; source: RateSource; amount: string; basis: RateBasis; class_id: string; role_key: string | null; effective_from: string } | null;
-  unpriced_hours: string; unpriced_from: string | null; unpriced_to: string | null;
+  unpriced_hours: string; unpriced_from: string | null; unpriced_to: string | null; unpriced_until: string | null;
 }
 interface PeopleJson { as_of: string; unpriced_people: number; unpriced_hours: string; people: PersonJson[] }
 interface PersonRatesJson {
@@ -290,9 +292,9 @@ interface PersonRatesJson {
 }
 
 const toPerson = (p: PersonJson): LabourRatePerson => ({
-  workerId: p.worker_id, profileId: p.profile_id, name: p.name, code: p.code, hasLogin: p.has_login, active: p.active, classId: p.class_id, version: p.version,
+  workerId: p.worker_id, profileId: p.profile_id, name: p.name, code: p.code, hasLogin: p.has_login, active: p.active, classId: p.class_id ?? p.rate?.class_id ?? null, version: p.version,
   rate: p.rate && { id: p.rate.id, source: p.rate.source, amount: p.rate.amount, basis: p.rate.basis, classId: p.rate.class_id, roleKey: p.rate.role_key, effectiveFrom: p.rate.effective_from },
-  unpricedHours: p.unpriced_hours, unpricedFrom: p.unpriced_from, unpricedTo: p.unpriced_to,
+  unpricedHours: p.unpriced_hours, unpricedFrom: p.unpriced_from, unpricedTo: p.unpriced_to, unpricedUntil: p.unpriced_until,
 });
 
 /** The generated types do not describe the JSON these functions answer with, so the shape is named here. */
