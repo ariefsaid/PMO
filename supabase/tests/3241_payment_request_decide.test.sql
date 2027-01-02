@@ -44,9 +44,8 @@ do $$ begin perform pg_temp.purchase('p2'), pg_temp.request('r2', 'p2'), pg_temp
 select is((select count(*)::int from audit_events where action = 'payment_request.break_glass' and entity_id = pg_temp.i('r2') and actor_id = pg_temp.i('ad')), 1, 'who decides: the Admin on the project step leaves an audit event');
 select is(pg_temp.try('ad', pg_temp.decide('r2', 'documents')), '42501 PR_NOT_HOLDER', 'who decides: the Admin does not take another step');
 
--- The holders of today decide. The list on the step is for the notices and for reading.
+-- The holders of today decide. A manager who left the project reads the request no more (3245). The list on the step is for the notices and for reading.
 do $$ begin perform pg_temp.purchase('p20', '{"approver":"ex"}'), pg_temp.request('r20', 'p20'); end $$;
--- The earlier manager is no approver either, so that person leaves the request and no longer reads it (3245).
 delete from spend_approvers where profile_id = pg_temp.i('pm');
 update projects set project_manager_id = pg_temp.i('pm2') where id = pg_temp.i('prj');
 select is((select string_agg(k || ' ' || pg_temp.try(k, pg_temp.decide('r20', 'project')), ', ' order by k) from unnest(array['pm', 'pm2']) k), 'pm P0002 step not found, pm2 waiting', 'who decides: the new project manager, and not the one before');
@@ -211,11 +210,10 @@ select pg_temp.bill('d5', 'p-b5', 100, '{"ref":" inv-B5 "}') is not null as bill
 select is(pg_temp.try('f3', pg_temp.decide('b5', 'finance')), '23514 PR_DUPLICATE_INVOICE', 'bill: an invoice that a bill of the same purchase without a supplier has is refused');
 delete from procurement_invoices where id = pg_temp.i('d5');
 select pg_temp.ready('b6') is not null as ready;
--- A bill counts while its purchase is open (3236).
-select pg_temp.purchase('p-open') is not null as ready;
-select pg_temp.bill('d6', 'p-open', 100, '{"ref":"INV-b6"}') is not null as billed;
+select pg_temp.purchase('p-d') is not null as live;   -- a bill counts while its purchase is open
+select pg_temp.bill('d6', 'p-d', 100, '{"ref":"INV-b6"}') is not null as billed;
 select is(pg_temp.try('f3', pg_temp.decide('b6', 'finance')), '23514 PR_DUPLICATE_INVOICE', 'bill: so is one that another bill of the supplier has');
-do $$ begin perform pg_temp.purchase('p-b7'), pg_temp.request('b7', 'p-b7', '{"handling":"fast_track"}'), pg_temp.bill('d7', 'p-open', 100, '{"ref":"INV-b7"}'); end $$;
+do $$ begin perform pg_temp.purchase('p-b7'), pg_temp.request('b7', 'p-b7', '{"handling":"fast_track"}'), pg_temp.bill('d7', 'p-d', 100, '{"ref":"INV-b7"}'); end $$;
 select is(pg_temp.try('ex', pg_temp.decide('b7', 'fast_track')), '23514 PR_DUPLICATE_INVOICE', 'bill: the fast track check asks it too');
 set local session_replication_role = replica;
 update procurement_invoices set voided_at = now(), voided_by = pg_temp.i('f1'), void_reason = 'Entered twice', erp_cancelled_at = now() where id in (pg_temp.i('d6'), pg_temp.i('d7'));
@@ -363,7 +361,7 @@ update payment_request_settings set skip_project_approval = false where org_id =
 select is(pg_temp.try('f3', pg_temp.decide('k2', 'finance')), 'approved', 'received: also after the setting is turned off');
 update payment_request_settings set skip_project_approval = true where org_id = pg_temp.i('org');
 select pg_temp.bill('dk2', 'p-k2', 100.01) is not null as billed;
-select is(pg_temp.ask('f3', replace(pg_temp.decide('k2', 'finance'), '->> ''status''', '- ''request_id'''))::jsonb,
+select is(pg_temp.ask('f3', format('select payment_request_decide(%L, ''approve'', %L) - ''request_id''', (select id from payment_request_steps where request_id = pg_temp.i('k2') and step = 'finance'), payment_request_step_seen(pg_temp.i('k2'), 'finance')))::jsonb,
   '{"status": "waiting", "bill_id": null, "bill_state": null, "opened_steps": ["project"]}'::jsonb, 'received: the Finance approval opens the project approval when the value no longer covers it');
 select is(pg_temp.steps('k2') || ' ' || pg_temp.bills('k2'), 'project waiting, documents done, tax done, finance cancelled 0', 'received: the checks stay, and no bill is made');
 select is(pg_temp.notices('pm', 'k2'), 'Payment request waiting for you', 'received: the project approver is told');
@@ -426,10 +424,12 @@ do $$ begin perform pg_temp.purchase('p16'), pg_temp.request('r16', 'p16', '{"by
 select is(pg_temp.ask('f1', pg_temp.sendq('r16')) || ' ' || pg_temp.steps('r16'), 'waiting project done, documents waiting, tax done, finance returned', 'take over: a check that the new requester decided opens again');
 select is((select pg_temp.i('f1') = any (s.holder_ids) or not pg_temp.i('f2') = any (s.holder_ids) from payment_request_steps s where s.request_id = pg_temp.i('r16') and s.status = 'waiting'), false, 'take over: for another person');
 select is(pg_temp.ask('f2', pg_temp.decide('r16', 'documents')) || ' ' || pg_temp.ask('f3', pg_temp.decide('r16', 'finance')), 'waiting approved', 'take over: and the request goes on');
--- f1 approved the purchase, so f1 may give the project approval too, and the approvers of the project are the other persons (3235).
-do $$ begin perform pg_temp.purchase('p17', '{"approver":"f1"}'), pg_temp.request('r17', 'p17', '{"by":"e2"}');
+-- The approver of the purchase takes the request over, and the senior approver is the other person who can decide.
+insert into spend_approvers (org_id, project_id, profile_id) values (pg_temp.i('org'), null, pg_temp.i('ex'));
+do $$ begin perform pg_temp.purchase('p17', '{"project":null,"approver":"f1"}'), pg_temp.request('r17', 'p17', '{"by":"e2"}');
   perform pg_temp.ask('f1', pg_temp.decide('r17', 'project')), pg_temp.ask('f2', pg_temp.decide('r17', 'documents', 'return', 'Not readable')), pg_temp.ask('f1', pg_temp.takeq('r17')); end $$;
 select is(pg_temp.ask('f1', pg_temp.sendq('r17')) || ' ' || pg_temp.steps('r17'), 'waiting project waiting, documents returned, tax waiting', 'take over: so does the project approval that the new requester gave');
+delete from spend_approvers where org_id = pg_temp.i('org') and project_id is null and profile_id = pg_temp.i('ex');
 update profiles set status = 'active' where id = pg_temp.i('e2');
 
 -- ── link the real order ────────────────────────────────────────────────────────────────────────────
@@ -532,11 +532,11 @@ select is(pg_temp.try('f1', format('select payment_request_detail(%L) -> ''simil
 -- The prices of the purchase stay hidden from a holder who may not see prices. The amounts of the request and its item lines do not.
 insert into procurement_items (id, org_id, procurement_id, name, quantity, rate) select pg_temp.i('hp-item'), pg_temp.i('org'), (pg_temp.req('r14')).procurement_id, 'Pipe', 1, 50;
 insert into payment_request_match_lines (org_id, request_id, item_id, quantity, rate, recorded_by) values (pg_temp.i('org'), pg_temp.i('r14'), pg_temp.i('hp-item'), 1, 50, pg_temp.i('f1'));
--- A new project manager makes the holders again (3245), so that comes before the holder that this part adds.
 update projects set project_manager_id = pg_temp.i('fu') where id = (pg_temp.req('r14')).project_id;
+update profiles set built_in_role = null where id = pg_temp.i('fu');
+-- A new project manager names the holders again (3245), so the extra holder comes after.
 update payment_request_steps set holder_ids = holder_ids || array[pg_temp.i('e2')] where request_id = pg_temp.i('r14') and step = 'documents';
 do $$ begin perform payment_request_refresh_readers(pg_temp.i('r14')); end $$;
-update profiles set built_in_role = null where id = pg_temp.i('fu');
 create function pg_temp.hidden(u text) returns text language plpgsql as $$
 declare d jsonb; begin perform pg_temp.act(u); d := payment_request_detail(pg_temp.i('r14')); perform pg_temp.act(null);
   return concat_ws(' ', 'amount', coalesce(d #>> '{request,amount}', '-'), 'line', coalesce(d #>> '{match_lines,0,rate}', '-'), 'similar', jsonb_array_length(d -> 'similar_bills'), coalesce(d #>> '{similar_bills,0,amount}', '-'), 'order', coalesce(d #>> '{order_comparison,approved_total}', '-')); end $$;

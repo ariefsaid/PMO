@@ -22,9 +22,11 @@ update payment_request_steps set opened_at = now() - interval '1 day' where requ
 select is((select string_agg(k || ' ' || pg_temp.waiting(k), '; ' order by k) from unnest(array['ad', 'en', 'ex', 'f1', 'fu', 'of', 'oe', 'pm', 'pm2']) k),
   'ad ok; en ok; ex N-r1 · Request r1; f1 N-r2 · Request r2; fu 42501 LIGHT_ACCOUNT; oe ok; of ok; pm N-r1 · Request r1; pm2 ok', 'each request waits for the holders of its step');
 select is((select count(*)::int from payment_request_steps where request_id = pg_temp.i('r2') and status = 'waiting' and pg_temp.i('f1') = any (holder_ids)), 2, 'f1 holds two open steps of one request, which is one row');
--- The earlier manager is no approver of the project or of the purchase, so nothing else makes that person a holder (3235).
-set local session_replication_role = replica; update procurements set approved_by_id = pg_temp.i('ex') where id = pg_temp.i('p1'); set local session_replication_role = origin;
-delete from spend_approvers where org_id = pg_temp.i('org') and profile_id = pg_temp.i('pm');
+-- The manager before is no approver of the project and did not approve the purchase, so only the project made this person a holder.
+set local session_replication_role = replica;
+update procurements set approved_by_id = pg_temp.i('ex') where id = pg_temp.i('p1');
+set local session_replication_role = origin;
+delete from spend_approvers where profile_id = pg_temp.i('pm');
 update projects set project_manager_id = pg_temp.i('pm2') where id = pg_temp.i('prj');
 select is(pg_temp.waiting('pm2') || ' / ' || pg_temp.waiting('pm'), 'N-r1 · Request r1 / ok', 'a new project manager sees the request, and the earlier one does not');
 insert into spend_approvers (org_id, project_id, profile_id) values (pg_temp.i('org'), pg_temp.i('prj'), pg_temp.i('pm'));
