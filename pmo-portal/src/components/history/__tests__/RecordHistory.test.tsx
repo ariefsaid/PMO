@@ -44,6 +44,9 @@ vi.mock('@/src/hooks/useProcurementDetail', () => ({
 }));
 vi.mock('@/src/auth/useAuth', () => ({ useAuth: () => ({ currentUser: { id: 'u1', org_id: authState.orgId } }) }));
 
+const workOrderTypes = vi.hoisted(() => vi.fn());
+vi.mock('@/src/lib/repositories/workOrderLists', () => ({ workOrderListRepository: { types: workOrderTypes } }));
+
 import { RecordHistory } from '../RecordHistory';
 import { redactWorkOrderHistory } from '../workOrderHistoryPrivacy';
 
@@ -111,6 +114,54 @@ beforeEach(() => {
 });
 
 afterEach(() => vi.useRealTimers());
+
+describe('#3952 the short name and the type of a work order', () => {
+  const OLD_TYPE = '31830000-0000-4000-8000-000000000001';
+  const NEW_TYPE = '31830000-0000-4000-8000-000000000002';
+  const change = ev(1, { entityType: 'work_order', entityId: 'w1', changes: { short_name: { old: null, new: 'Jetty fab' }, work_order_type_id: { old: OLD_TYPE, new: NEW_TYPE } } });
+  const order = { entityType: 'work_order', entityId: 'w1' } as const;
+  const lines = async (button: string) => {
+    const row = await screen.findByTestId('history-event');
+    await userEvent.click(within(row).getByRole('button', { name: button }));
+    return () => within(row).getAllByRole('listitem').map((item) => item.textContent);
+  };
+  beforeEach(() => {
+    repo.recordHistory.list.mockResolvedValue({ events: [change], nextCursor: null });
+    workOrderTypes.mockResolvedValue([{ id: NEW_TYPE, label: 'Fabrication', archived_at: null }, { id: OLD_TYPE, label: 'Retired type', archived_at: '2026-01-01' }]);
+  });
+
+  it('one save reads as one entry with the old and the new value of both, an archived type by its name too', async () => {
+    renderIt({ ...order, hideAmounts: false });
+    const read = await lines('View details');
+    await waitFor(() => expect(read()).toEqual(['Short name: empty → Jetty fab', 'Type: Retired type → Fabrication']));
+  });
+
+  it('a person who may not see prices reads both values too: the page shows them both', async () => {
+    priceAccess.visible = false;
+    renderIt(order);
+    const read = await lines('View details');
+    await waitFor(() => expect(read()).toEqual(['Short name: empty → Jetty fab', 'Type: Retired type → Fabrication']));
+  });
+
+  it('reads in Indonesian', async () => {
+    renderIt({ ...order, hideAmounts: false }, true);
+    const read = await lines('Lihat detail perubahan');
+    await waitFor(() => expect(read()).toEqual(['Nama singkat: kosong → Jetty fab', 'Jenis: Retired type → Fabrication']));
+  });
+
+  it('the list of types is read only for a history that names one', async () => {
+    repo.recordHistory.list.mockResolvedValue({ events: [ev(1, { ...order, changes: { short_name: { old: null, new: 'Jetty fab' } } })], nextCursor: null });
+    renderIt({ ...order, hideAmounts: false });
+    await screen.findByTestId('history-event');
+    expect(workOrderTypes).not.toHaveBeenCalled();
+  });
+
+  it('keeps a value that is not plain text or an id behind the word changed', () => {
+    const projected = redactWorkOrderHistory(ev(1, { ...order, changes: { short_name: { old: null, new: { amount: 123456 } }, work_order_type_id: { old: 'Budget 123456', new: null } } }) as Parameters<typeof redactWorkOrderHistory>[0]);
+    expect(JSON.stringify(projected)).not.toContain('123456');
+    expect(projected.changes).toEqual({ short_name: { changed: true }, work_order_type_id: { changed: true } });
+  });
+});
 
 describe('work order history with hidden prices', () => {
   it('keeps status but masks known and unknown values throughout the rendered history', async () => {
