@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { APPROVER_ROLES } from '@/src/auth/policy';
+import { isLightRoleKey } from '@/src/auth/lightAccount';
+import { APPROVER_ROLES, type Role } from '@/src/auth/policy';
 import { usePermission } from '@/src/auth/usePermission';
 import { SettingsChangedMark } from '@/src/components/admin/SettingsChangedMark';
 import { useSettingsSaveEntry } from '@/src/components/admin/settingsSaveContext';
@@ -69,7 +70,9 @@ const Loaded: React.FC<{ saved: PaymentRequestSettings; title: string }> = ({ sa
   const changedPeople = NAMED_STEPS.filter((step) => people[step] && !sameIds(people[step], saved.step_people[step]));
   const profileOf = (id: string) => profiles.data?.find((profile) => profile.id === id);
   const inactive = (id: string) => { const profile = profileOf(id); return Boolean(profile && profile.status !== 'active'); };
-  const wrongRole = (id: string) => { const profile = profileOf(id); return Boolean(profile && profile.status === 'active' && !APPROVER_ROLES.includes(profile.role)); };
+  // The same people as payment_request_person_may_hold (3231): a light account or a Billing Officer holds no step.
+  const mayHold = (profile: { role: Role; built_in_role: string | null }) => APPROVER_ROLES.includes(profile.role) && !isLightRoleKey(profile.built_in_role) && profile.built_in_role !== 'billing_officer';
+  const wrongRole = (id: string) => { const profile = profileOf(id); return Boolean(profile && profile.status === 'active' && !mayHold(profile)); };
   const asked = (step: PaymentRequestNamedStep) => step === 'finance' || isOn(step === 'documents' ? 'documents_check_on' : 'tax_check_on');
   const skipRefused = isOn('skip_project_approval') && !isOn('documents_check_on') && !isOn('tax_check_on');
   const blockedPerson = NAMED_STEPS.some((step) => asked(step) && peopleOf(step).some((person) => wrongRole(person.id)));
@@ -133,7 +136,7 @@ const Loaded: React.FC<{ saved: PaymentRequestSettings; title: string }> = ({ sa
               {asked(step) && (
                 <>
                   <People step={nameOf[step]} id={`step-person-${step}`} people={peopleOf(step)} mayChange={mayChange} inactive={inactive} wrong={wrongRole} changed={changedPeople.includes(step)}
-                    candidates={(profiles.data ?? []).filter((profile) => profile.status === 'active' && APPROVER_ROLES.includes(profile.role) && !peopleOf(step).some((person) => person.id === profile.id))
+                    candidates={(profiles.data ?? []).filter((profile) => profile.status === 'active' && mayHold(profile) && !peopleOf(step).some((person) => person.id === profile.id))
                       .map((profile) => ({ id: profile.id, name: profile.full_name ?? '' })).sort((a, b) => a.name.localeCompare(b.name))}
                     status={profiles.isError ? 'error' : profiles.data ? undefined : 'loading'} onRetry={() => void profiles.refetch()}
                     onChange={(next) => { change(); setPeople((held) => ({ ...held, [step]: next })); }} />

@@ -1,6 +1,6 @@
 import type React from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { onlineManager, QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { createMemoryRouter, RouterProvider } from 'react-router';
@@ -306,12 +306,17 @@ describe('the request page', () => {
   it('S4-1 every reader sees the stored accounting reference, and only Finance and an Admin change it', async () => {
     const references = { request: 'ACC-7001', bill: null, payments: [], events: [{ id: 'x1', entity_type: 'request' as const, old_reference: null, new_reference: 'ACC-7001', actor_name: 'Fina', at: '2026-11-04T00:00:00Z' }] };
     api.get.mockResolvedValue(detail({}, { references }));
-    const { unmount } = open('/payment-requests/r1') as unknown as { unmount?: () => void };
+    open('/payment-requests/r1');
     expect(await screen.findByText('ACC-7001')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Change' })).toBeNull();
     expect(screen.getByText('Fina set the accounting reference of the request: ACC-7001')).toBeInTheDocument();
-    unmount?.();
+    cleanup();
     api.get.mockResolvedValue(detail({}, { references, may: { ...may, set_reference: true } }));
+    open('/payment-requests/r1');
+    expect(await screen.findByText('ACC-7001')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Change' })).toBeNull();
+    cleanup();
+    session.may.add('pay');
     open('/payment-requests/r1');
     expect(await screen.findByRole('button', { name: 'Change' })).toBeInTheDocument();
   });

@@ -253,10 +253,11 @@ const RequestRecord: React.FC<{ detail: PaymentRequestDetail }> = ({ detail }) =
     </>
   );
 
+  const maySetReference = may.set_reference && can('pay', 'paymentList');
   const facts = (
     <FactsCard phone={phone} title={myStep === 'documents' ? t('page.filledIn', 'Filled in by the requester') : t('form.invoice', 'Invoice')}>
       <Facts facts={phone ? [...(myStep && myStep !== 'documents' ? [] : stats.filter((s) => s.figure)), ...invoiceFacts, ...stats.filter((s) => !s.figure && !(myStep === 'project' && s.label === t('page.wanted', 'Wanted by')))] : invoiceFacts} />
-      {(may.set_reference || detail.references.request !== null) && <div className="mt-4"><ReferenceField entity="request" entityId={request.id} reference={detail.references.request} canEdit={may.set_reference} /></div>}
+      {(maySetReference || detail.references.request !== null) && <div className="mt-4"><ReferenceField entity="request" entityId={request.id} reference={detail.references.request} canEdit={maySetReference} /></div>}
     </FactsCard>
   );
   const documents = phone && !myStep
