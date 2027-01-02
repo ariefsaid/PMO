@@ -6,6 +6,7 @@
 --   organisation, and saves only when it is the effect that the person confirmed.
 --   save_labour_cost_settings, set_labour_cost_enabled_if_current: cost in money stays on while labour counts.
 -- Proven by supabase/tests/3220_labour_count_setting.test.sql. Reverse: rollback/3220_labour_count_setting_down.sql.
+-- drops: save_labour_cost_settings(boolean) | "on conflict (org_id) do update set enabled = excluded.enabled, updated_at = now(), updated_by = auth.uid();" | the same line, with the caller asked once
 
 alter table public.labour_cost_settings
   add column count_in_project_cost boolean not null default false,
@@ -82,7 +83,7 @@ begin
   if p_mode = 'move' and p_from = v_before then return; end if;
 
   update public.labour_cost_settings
-     set count_in_project_cost = p_mode <> 'off', count_from = case when p_mode <> 'off' then p_from end, updated_at = now(), updated_by = auth.uid()
+     set count_in_project_cost = p_mode <> 'off', count_from = case when p_mode <> 'off' then p_from end, updated_at = now(), updated_by = (select auth.uid())
    where org_id = v_org;
   v_detail := jsonb_build_object('projects', (select count(*) from jsonb_array_elements(v_effect->'projects') p where (p->>'labour')::numeric <> 0))
     || case when p_mode <> 'off' then jsonb_build_object('count_from', p_from) else '{}'::jsonb end
@@ -111,7 +112,7 @@ begin
     raise exception 'LCM_COUNT_ON: labour counts in project cost' using errcode = '23514';
   end if;
   insert into public.labour_cost_settings (org_id, enabled, updated_by) values (v_org, p_enabled, auth.uid())
-    on conflict (org_id) do update set enabled = excluded.enabled, updated_at = now(), updated_by = auth.uid();
+    on conflict (org_id) do update set enabled = excluded.enabled, updated_at = now(), updated_by = (select auth.uid());
   perform public.log_audit('labour_cost_settings.set', v_org, auth.uid(), v_org, jsonb_build_object('enabled', p_enabled));
   if p_enabled and not exists (select 1 from public.labour_cost_classes c where c.org_id = v_org) then
     insert into public.labour_cost_classes (org_id, code, name)

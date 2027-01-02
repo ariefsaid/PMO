@@ -13,9 +13,10 @@
 -- drops: work_order_cost_amounts(uuid) | "null::text, 'hours-only', sum(l.hours), 'hours'::text, null::uuid, null::uuid" | the same line with the start of labour in project cost
 -- drops: work_order_cost_amounts(uuid) | "group by l.source, l.work_order_id" | the same line with the start of labour in project cost
 -- drops: work_order_cost_amounts(uuid) | "b.amount, b.reason, b.quantity, b.quantity_unit, b.person_id, null::uuid" | the same line with the start of labour in project cost
--- drops: work_order_cost_amounts_unrounded(uuid) | "v_actual := (v_fin->>'total')::numeric;" | the same line with the start of labour in project cost
 -- drops: work_order_cost_category_rollup(uuid) | "and c.currency is not distinct from v_currency" | the same line with the start of labour in project cost
 -- drops: work_order_dashboard_costs(uuid[]) | "where c.reason in ('counted', 'unresolved-direct') and c.work_order_id is not null" | the same line with the start of labour in project cost
+-- drops: project_work_order_panels(uuid,boolean,boolean,boolean) | "where d.org_id = public.auth_org_id() and d.archived_at is null" | the same line, with the caller asked once
+-- drops: project_work_order_panels(uuid,boolean,boolean,boolean) | "where s.org_id = public.auth_org_id()" | the same line, with the caller asked once
 drop function public.work_order_cost_amounts(uuid);
 
 CREATE OR REPLACE FUNCTION public.work_order_cost_amounts(p_project_id uuid)
@@ -109,7 +110,8 @@ begin
   end if;
   v_fin := public.get_project_finances(p_project_id)->'actuals';
   -- 3223: the labour inside the project actual has its own rows, so the part without a work order is worked out without it.
-  v_actual := (v_fin->>'total')::numeric - coalesce((v_fin->'labour'->>'amount')::numeric, 0);                            -- mut:unassigned_labour
+  v_actual := (v_fin->>'total')::numeric;
+  v_actual := v_actual - coalesce((v_fin->'labour'->>'amount')::numeric, 0);   -- mut:unassigned_labour
   v_currency := v_fin->>'currency';
   v_erp := public.org_reads_erp_ledger();
 
@@ -509,7 +511,7 @@ begin
       select coalesce(jsonb_agg(jsonb_build_object('id', d.id, 'code', d.code, 'name', d.name)
         order by d.name, d.code), '[]'::jsonb)
       from public.cost_disciplines d
-      where d.org_id = public.auth_org_id() and d.archived_at is null
+      where d.org_id = (select public.auth_org_id()) and d.archived_at is null
     ) end,
     'disciplineRevenue', case when v_disc then (
       select coalesce(jsonb_agg(to_jsonb(r)), '[]'::jsonb)
@@ -524,7 +526,7 @@ begin
     'revenueSettings', case when v_rev then (
       select jsonb_build_object('enabled', s.enabled, 'working_weekdays', s.working_weekdays)
       from public.org_revenue_plan_settings s
-      where s.org_id = public.auth_org_id()
+      where s.org_id = (select public.auth_org_id())
     ) end,
     'revenuePlan', case when v_rev then (select public.project_revenue_plan_vs_actual(p_project_id, null)) end,
     'dailyTarget', case when v_rev then (select public.project_daily_target_vs_actual(p_project_id, null)) end
