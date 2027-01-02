@@ -1,5 +1,6 @@
 -- 3280_claim_line_purchase.sql — a line of an expense claim can name the purchase that it paid, and daily profit counts that spending once.
 -- The link is optional. It follows the line: who may write the line may write the link, in the same states of the claim. No new right.
+--   The Operational Manager links only a purchase that they may write: a project that they manage (2952).
 --   The purchase is one of the same organisation and of the project of the claim, and the writer can read it. A wrong one is refused in words.
 --   The project of a claim stays while a line names a purchase. The change is refused, so no link is lost without notice.
 --   A purchase that a line names cannot be deleted (foreign key), and it stays on its project: its cost would leave the project of the claim.
@@ -11,6 +12,17 @@ alter table public.expense_claim_lines add column procurement_id uuid,
 create index expense_claim_lines_procurement_idx on public.expense_claim_lines (org_id, procurement_id) where procurement_id is not null;
 comment on column public.expense_claim_lines.procurement_id is 'The purchase that this line paid. Daily profit then counts the spending once. Null: the line paid no purchase of the app.';
 grant insert (procurement_id), update (procurement_id) on public.expense_claim_lines to authenticated;
+
+-- The line is now keyed to a purchase, so it carries the two rules of every such table (2952): the Operational Manager links only a purchase
+-- that they may write, and no write reaches an overhead purchase that they cannot read. A line without a purchase passes both.
+create policy opm_writes_managed_insert on public.expense_claim_lines as restrictive for insert to authenticated
+  with check ((select public.actor_built_in_role()) is distinct from 'operational_manager' or public.actor_writes_procurement(expense_claim_lines.procurement_id));
+create policy opm_writes_managed_update on public.expense_claim_lines as restrictive for update to authenticated
+  using ((select public.actor_built_in_role()) is distinct from 'operational_manager' or public.actor_writes_procurement(expense_claim_lines.procurement_id))
+  with check ((select public.actor_built_in_role()) is distinct from 'operational_manager' or public.actor_writes_procurement(expense_claim_lines.procurement_id));
+create policy opm_writes_managed_delete on public.expense_claim_lines as restrictive for delete to authenticated
+  using ((select public.actor_built_in_role()) is distinct from 'operational_manager' or public.actor_writes_procurement(expense_claim_lines.procurement_id));
+create trigger zz_opm_spend_guard before insert or update or delete on public.expense_claim_lines for each row execute function public.opm_spend_write_guard();
 
 -- ── the guards ──────────────────────────────────────────────────────────────────────────────────────
 -- Runs as the writer, after the organisation is stamped. The masked view gives the rows that the writer can read, also when prices are hidden.
