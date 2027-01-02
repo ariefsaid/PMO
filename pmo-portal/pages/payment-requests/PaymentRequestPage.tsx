@@ -7,7 +7,7 @@ import { ConfirmDialog } from '@/src/components/blocks/dialogs';
 import { DisclosurePanel } from '@/src/components/blocks/DisclosurePanel';
 import { Button } from '@/src/components/blocks/ActionButton';
 import { buttonClasses } from '@/src/components/blocks/ActionButton/buttonClasses';
-import { Icon, type IconName } from '@/src/components/blocks/Icon';
+import { Icon } from '@/src/components/blocks/Icon';
 import { cn } from '@/src/lib/ui/cn';
 import { historyOf } from './requestHistoryEntries';
 import { RecordSection, RecordStack } from '@/src/components/blocks/RecordSection';
@@ -33,7 +33,6 @@ import { PausedNotice } from './PausedNotice';
 import { RequestFormEditor } from './RequestFormEditor';
 import { RequestHistory } from './RequestHistory';
 import { RequiredDocumentRows } from './RequiredDocumentRows';
-import { invoiceTotal } from './requestForm';
 import { pageBadge } from './requestState';
 import { ReferenceField } from './slots/ReferenceField';
 import { DocumentCheck } from './steps/DocumentCheck';
@@ -43,15 +42,15 @@ import { useMoveRoute } from './steps/moveRoute';
 import { LinkOrder } from './steps/LinkOrder';
 import { ReturnedForm } from './steps/ReturnedForm';
 import { StepActions } from './steps/StepActions';
-import { heldStep, STEP_SETTINGS_PATH } from './steps/stepModel';
+import { heldStep, requestMoney, STEP_SETTINGS_PATH } from './steps/stepModel';
 import { StepStrip } from './steps/StepStrip';
 import { TakeOver } from './steps/TakeOver';
 import { TaxCheck } from './steps/TaxCheck';
+import { StepEntryProvider } from './steps/stepEntry';
 
 const LIST = '/payment-requests';
 
-/** `/payment-requests/:id`: one request (`usePaymentRequest`). It hosts the files of `steps/`, `RequestHistory`, `RequiredDocumentRows`, `FileViewer`, `PausedNotice` and `slots/ReferenceField`. Exported from `pages/Procurement.tsx`. */
-export const PaymentRequestPage: React.FC = () => {
+const PaymentRequestPageContent: React.FC = () => {
   const { t } = useTranslation('paymentRequests');
   const navigate = useNavigate();
   const { id } = useParams();
@@ -131,6 +130,13 @@ const Facts: React.FC<{ facts: { label: string; value: React.ReactNode }[] }> = 
 const FACT_LINK = 'text-primary-text hover:underline max-sm:inline-flex max-sm:min-h-11 max-sm:items-center';
 /** The amber of a step that waits, as the step strip shows it. */
 const WAITING_NOTICE = 'border-warning/25 bg-waiting-surface';
+/** One notice above the request, with room for a button beside it. Its text never gets narrower than its longest word. */
+const NOTICE_ROW = 'mb-4 flex flex-wrap items-center gap-3';
+const NOTICE_SIZE = 'min-w-0 flex-[1_1_18rem] [&>div]:min-w-auto';
+const PAGE_NOTICE = {
+  plain: { tone: 'plain', density: 'roomy', foreground: true, role: 'status', className: NOTICE_SIZE },
+  warning: { tone: 'warning', density: 'roomy', foreground: true, role: 'status', className: cn(NOTICE_SIZE, WAITING_NOTICE) },
+} as const;
 
 /** The facts of the invoice. A phone shows them without a heading, because its top bar and its header name the request. */
 const FactsCard: React.FC<{ phone: boolean; title: string; children: React.ReactNode }> = ({ phone, title, children }) => (phone
@@ -165,10 +171,8 @@ const RequestRecord: React.FC<{ detail: PaymentRequestDetail }> = ({ detail }) =
   const name = nameOf(detail, t('page.untitled', 'Request without a description'));
   const currency = request.currency ?? '';
   const money = (value: number | null) => (value === null || !currency ? '—' : formatCurrency(value, currency));
-  const amount = request.amount === null ? null : Number(request.amount);
-  const tax = Number(request.tax_amount ?? 0);
-  const inclusive = request.tax_treatment === 'inclusive';
-  const total = amount === null ? null : invoiceTotal({ amount: String(amount), taxAmount: String(tax), taxTreatment: inclusive ? 'inclusive' : 'exclusive' }) ?? (inclusive ? amount : amount + tax);
+  const invoice = requestMoney(request);
+  const total = request.amount === null ? null : invoice.total;
   const nobody = detail.stuck;
   const myStep = heldStep(detail)?.step;
   // The bill waits for the connected system. When that system refused it or made another amount, `StepMessages` says so.
@@ -216,9 +220,9 @@ const RequestRecord: React.FC<{ detail: PaymentRequestDetail }> = ({ detail }) =
     { label: t('term.invoiceDate', 'Invoice date'), value: request.invoice_date ? formatDay(request.invoice_date) : '—' },
     // The amounts of a check stand in its own card. That card has no tax for the project approver on a phone.
     ...(myStep && myStep !== 'documents' ? [] : [
-      { label: t('page.beforeTax', 'Before tax'), value: money(amount === null ? null : inclusive ? Math.round((amount - tax) * 100) / 100 : amount) },
+      { label: t('page.beforeTax', 'Before tax'), value: money(request.amount === null ? null : invoice.net) },
     ]),
-    ...(myStep && myStep !== 'documents' && !(phone && myStep === 'project') ? [] : [{ label: t('page.vat', 'VAT'), value: money(tax) }]),
+    ...(myStep && myStep !== 'documents' && !(phone && myStep === 'project') ? [] : [{ label: t('page.vat', 'VAT'), value: money(invoice.tax) }]),
     { label: t('term.category', 'Budget category'), value: request.budget_category ? budgetCategoryLabel(request.budget_category, t) : '—' },
     ...(request.payment_channel_name ? [{ label: t('term.channel', 'Payment channel'), value: request.payment_channel_name }] : []),
   ];
@@ -229,37 +233,56 @@ const RequestRecord: React.FC<{ detail: PaymentRequestDetail }> = ({ detail }) =
   const count = (n: number) => <span className="text-sm text-muted-foreground">{n}</span>;
   const steps = request.origin !== 'imported' && <RecordSection title={t('page.steps', 'Steps')}><StepStrip detail={detail} short={!myStep} /></RecordSection>;
 
-  const notice = (tone: 'plain' | 'warning', icon: IconName, title: string, text: React.ReactNode, action?: React.ReactNode) => (
-    <div className="mb-4 flex flex-wrap items-center gap-3">
-      <StatusNotice tone={tone} density="roomy" layout="row" foreground role="status" className={cn('min-w-0 flex-[1_1_18rem]', tone === 'warning' && WAITING_NOTICE)}>
-        <Icon name={icon} aria-hidden className="mt-0.5 size-4 shrink-0 text-muted-foreground" />
-        <div><p className="font-semibold">{title}</p><p>{text}</p></div>
-      </StatusNotice>
-      {action}
-    </div>
-  );
   const settingsLink = <Link to={STEP_SETTINGS_PATH} className={buttonClasses('outline', 'sm')}>{t('page.openStepSettings', 'Open the step settings')}</Link>;
   const checkers = [...new Set(holders.flatMap((h) => h.holders.map((p) => p.name ?? '')))];
   const ownText = checkers.length > 1 ? t('page.ownTextOthers', '{{name}} or another checker checks it.', { name: checkers[0] }) : t('page.ownText', '{{names}} checks it.', { names: checkers[0] });
   const notices = (
     <>
-      {request.status === 'cancelled' && closedByPurchase && notice('plain', 'info', t('page.purchaseCancelledTitle', 'This request was cancelled because its purchase was cancelled'),
-        <>{t('page.purchaseCancelledBy', '{{name}} cancelled', { name: closing?.actor_name ?? 'PMO' })} {purchaseLink(request.procurement_title ?? request.procurement_code ?? t('form.purchase', 'Purchase'))} {t('page.purchaseCancelledOn', 'on {{date}}. Files and history stay. If the invoice must still be paid, ask again from a new purchase.', { date: formatDay(closing!.at) })}</>)}
-      {request.status === 'rejected' && notice('plain', 'info', t('page.rejectedTitle', 'The project approver rejected the purchase without an order'),
-        <>{closing?.comment && <>{t('term.reason', 'Reason')}: “{closing.comment}” </>}{t('page.rejectedText', 'This request is closed and cannot be sent again.')}</>)}
+      {request.status === 'cancelled' && closedByPurchase && (
+        <div className={NOTICE_ROW}>
+          <StatusNotice {...PAGE_NOTICE.plain} icon={<Icon name="info" aria-hidden />} title={t('page.purchaseCancelledTitle', 'This request was cancelled because its purchase was cancelled')}>
+            <p>{t('page.purchaseCancelledBy', '{{name}} cancelled', { name: closing?.actor_name ?? 'PMO' })} {purchaseLink(request.procurement_title ?? request.procurement_code ?? t('form.purchase', 'Purchase'))} {t('page.purchaseCancelledOn', 'on {{date}}. Files and history stay. If the invoice must still be paid, ask again from a new purchase.', { date: formatDay(closing!.at) })}</p>
+          </StatusNotice>
+        </div>)}
+      {request.status === 'rejected' && (
+        <div className={NOTICE_ROW}>
+          <StatusNotice {...PAGE_NOTICE.plain} icon={<Icon name="info" aria-hidden />} title={t('page.rejectedTitle', 'The project approver rejected the purchase without an order')}>
+            <p>{closing?.comment && <>{t('term.reason', 'Reason')}: “{closing.comment}” </>}{t('page.rejectedText', 'This request is closed and cannot be sent again.')}</p>
+          </StatusNotice>
+        </div>)}
       {nobody && (can('manage', 'paymentRequest')
-        ? notice('warning', 'user', t('page.stuckAdminTitle', 'No person can take this step'), t('page.stuckAdminText', 'The last approver is no longer active. Name a person in the step settings. The request then opens for that person.'), settingsLink)
-        : notice('warning', 'alert', t('page.stuckTitle', 'This request waits for another approver'), isRequester ? t('page.stuckText', 'You are the only person who holds this step. An Admin was told and must name another person.') : t('page.stuckOtherText', 'No person holds this step. An Admin was told and must name one.')))}
-      {request.status === 'waiting' && request.handling !== 'fast_track' && isRequester && !nobody && holders.some((h) => h.holders.length > 0) && can('reassign', 'paymentRequest') && notice('plain', 'lock', t('page.ownTitle', 'You asked for this payment'), ownText)}
-      {creatingInvoice && notice('warning', 'info', t('page.erpTitle', 'The invoice is being created in the ERP'), t('page.erpText', 'The invoice links itself to this request when it is ready. The payment waits for it.'))}
+        ? <div className={NOTICE_ROW}>
+            <StatusNotice {...PAGE_NOTICE.warning} icon={<Icon name="user" aria-hidden />} title={t('page.stuckAdminTitle', 'No person can take this step')}>
+              <p>{t('page.stuckAdminText', 'The last approver is no longer active. Name a person in the step settings. The request then opens for that person.')}</p>
+            </StatusNotice>
+            {settingsLink}
+          </div>
+        : <div className={NOTICE_ROW}>
+            <StatusNotice {...PAGE_NOTICE.warning} icon={<Icon name="alert" aria-hidden />} title={t('page.stuckTitle', 'This request waits for another approver')}>
+              <p>{isRequester ? t('page.stuckText', 'You are the only person who holds this step. An Admin was told and must name another person.') : t('page.stuckOtherText', 'No person holds this step. An Admin was told and must name one.')}</p>
+            </StatusNotice>
+          </div>)}
+      {request.status === 'waiting' && request.handling !== 'fast_track' && isRequester && !nobody && holders.some((h) => h.holders.length > 0) && can('reassign', 'paymentRequest') && (
+        <div className={NOTICE_ROW}>
+          <StatusNotice {...PAGE_NOTICE.plain} icon={<Icon name="lock" aria-hidden />} title={t('page.ownTitle', 'You asked for this payment')}>
+            <p>{ownText}</p>
+          </StatusNotice>
+        </div>)}
+      {creatingInvoice && (
+        <div className={NOTICE_ROW}>
+          <StatusNotice {...PAGE_NOTICE.warning} icon={<Icon name="info" aria-hidden />} title={t('page.erpTitle', 'The invoice is being created in the ERP')}>
+            <p>{t('page.erpText', 'The invoice links itself to this request when it is ready. The payment waits for it.')}</p>
+          </StatusNotice>
+        </div>)}
       <NoReceipts detail={detail} className="mb-4" />
     </>
   );
 
+  const maySetReference = may.set_reference && can('pay', 'paymentList');
   const facts = (
     <FactsCard phone={phone} title={myStep === 'documents' ? t('page.filledIn', 'Filled in by the requester') : t('form.invoice', 'Invoice')}>
       <Facts facts={phone ? [...(myStep && myStep !== 'documents' ? [] : stats.filter((s) => s.figure)), ...invoiceFacts, ...stats.filter((s) => !s.figure && !(myStep === 'project' && s.label === t('page.wanted', 'Wanted by')))] : invoiceFacts} />
-      {(may.set_reference || detail.references.request !== null) && <div className="mt-4"><ReferenceField entity="request" entityId={request.id} reference={detail.references.request} canEdit={may.set_reference} /></div>}
+      {(maySetReference || detail.references.request !== null) && <div className="mt-4"><ReferenceField entity="request" entityId={request.id} reference={detail.references.request} canEdit={maySetReference} /></div>}
     </FactsCard>
   );
   const documents = phone && !myStep
@@ -335,3 +358,6 @@ const RequestRecord: React.FC<{ detail: PaymentRequestDetail }> = ({ detail }) =
     </div>
   );
 };
+
+/** `/payment-requests/:id`: one request (`usePaymentRequest`). It hosts the files of `steps/`, `RequestHistory`, `RequiredDocumentRows`, `FileViewer`, `PausedNotice` and `slots/ReferenceField`. Exported from `pages/Procurement.tsx`. */
+export const PaymentRequestPage: React.FC = () => <StepEntryProvider><PaymentRequestPageContent /></StepEntryProvider>;

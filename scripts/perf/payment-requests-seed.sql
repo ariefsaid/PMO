@@ -203,7 +203,7 @@ select id, pg_temp.org(), 'Payment list ' || l, (at + interval '3 days')::date, 
   from pl;
 insert into public.payment_list_lines (id, org_id, list_id, source_kind, source_id, position, planned_date, decision, comment, active, paid_at, payment_id, reference, created_at)
 select id, pg_temp.org(), list_id, source_kind, source_id, position, (list_at + interval '3 days')::date, decision, case when decision = 'not_now' then 'Pay this one next month' end,
-       status in ('draft', 'sent') or status = 'ready' and decision = 'pay' and not paid, case when paid then list_at + interval '3 days' end,
+       status in ('draft', 'recalled', 'sent') or status = 'ready' and decision = 'pay' and not paid, case when paid then list_at + interval '3 days' end,
        case when paid and source_kind = 'bill' then md5('lf-py-' || n)::uuid end, case when paid then 'TRF-' || n end, list_at
   from ln;
 insert into public.payment_list_events (org_id, list_id, line_id, kind, actor_id, at, data)

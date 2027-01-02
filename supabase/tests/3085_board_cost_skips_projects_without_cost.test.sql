@@ -74,7 +74,8 @@ create temp table named as
     join pg_attribute a on a.attrelid = c.oid and a.attname = 'work_order_id' and not a.attisdropped
    where c.relkind = 'r' and exists (
      select 1 from pg_proc p where p.pronamespace = n.oid and p.prosrc ~ ('\mpublic\.' || c.relname || '\M')
-       and p.proname in ('work_order_cost_amounts', 'work_order_cost_amounts_pre_labour', 'work_order_cost_amounts_unrounded', 'work_order_cost_amounts_unpriced',
+       and p.proname in ('work_order_cost_amounts', 'work_order_cost_amounts_pre_labour', 'work_order_cost_amounts_unrounded', 'work_order_cost_amounts_from_finances',
+         'work_order_cost_amounts_read', 'work_order_cost_amounts_unpriced',
          'labour_cost_priced_lines', 'labour_cost_class_lines', 'stock_issue_cost_lines_core', 'stock_issue_cost_lines_scoped'));
 select ok((select count(*) from named) >= 9, 'the guard finds the tables the cost functions read');
 -- procurements: the cost functions take the work order from its requests, orders, receipts and bills, never from the purchase itself.

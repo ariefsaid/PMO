@@ -63,13 +63,3 @@ export async function getProcurementPaymentChannel(procurementId: string): Promi
   if (error) fail(error);
   return { channelId: data?.payment_channel_id ?? null, name: data?.payment_channel?.name ?? null };
 }
-
-/** The channel name per request, for a list of requests (requests with none are left out). */
-export async function getPaymentChannelNames(procurementIds: readonly string[]): Promise<Record<string, string>> {
-  if (procurementIds.length === 0) return {};
-  const { data, error } = await supabase.from(priceSource('procurements') as 'procurements').select('id,payment_channel:org_payment_channels(name)').in('id', [...procurementIds]).not('payment_channel_id', 'is', null);
-  if (error) fail(error);
-  const out: Record<string, string> = {};
-  for (const r of data ?? []) if (r.payment_channel) out[r.id] = r.payment_channel.name;
-  return out;
-}

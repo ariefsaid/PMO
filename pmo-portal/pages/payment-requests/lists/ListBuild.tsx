@@ -1,7 +1,9 @@
+import { FormDialog } from '@/src/components/blocks/dialogs/FormDialog';
 import React, { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router';
 import { GripVerticalIcon } from 'lucide-react';
+import { StatusNotice } from '@/src/components/blocks/StatusNotice';
 import { DropLine } from '@/src/components/kanban/DropLine';
 import { MobileActionBar } from '@/src/components/templates/MobileActionBar';
 import { RowMenu } from '@/src/components/templates/table/RowMenu';
@@ -24,7 +26,7 @@ import { parseRefusal, refusalLine, useRefusalText } from '@/src/lib/refusals';
 import { BillPicker } from './BillPicker';
 import { dropPosition, groupLines, lineAmount, sumLines, showsChannels } from './listModel';
 import { useLineAge } from './lineFacts';
-import { BarRows, BillCardFacts, BillCell, FigureCell, LINE_CELL, LINE_TABLE, LineHead, ListDialog, ListNotice, ProjectName } from './listParts';
+import { BarRows, BillCardFacts, BillCell, FigureCell, LINE_CELL, LINE_TABLE, LineHead, ProjectName } from './listParts';
 import { useRowDrag } from './useRowDrag';
 
 export interface ListBuildProps {
@@ -56,12 +58,12 @@ const DateDialog: React.FC<{ line: PaymentListLine; planned: string | null; onCl
   const [busy, setBusy] = useState(false);
   const save = async () => { setBusy(true); if (await onSave(date)) onClose(); else setBusy(false); };
   return (
-    <ListDialog title={line.title} onClose={onClose} busy={busy} footer={<>
+    <FormDialog title={line.title} onClose={onClose} busy={busy} footer={<>
       <Button variant="ghost" onClick={onClose} disabled={busy}>{t('cancel')}</Button>
       <Button onClick={() => void save()} loading={busy} disabled={!ISO_DAY.test(date)}>{t('save')}</Button>
     </>}>
       <DateField id="payment-line-date" label={t('col.planned')} required value={date} onChange={setDate} />
-    </ListDialog>
+    </FormDialog>
   );
 };
 
@@ -216,10 +218,10 @@ export const ListBuild: React.FC<ListBuildProps> = ({ detail }) => {
       )}
       <p role="status" data-testid="order-status" className="sr-only">{spoken}</p>
       <DropLine target={drag.target} />
-      {!may.edit && <div className="p-4 max-sm:px-0"><ListNotice tone="plain" icon="lock" title={t('build.readOnly')}><p>{t('decide.canRead')}</p></ListNotice></div>}
+      {!may.edit && <div className="p-4 max-sm:px-0"><StatusNotice tone="plain" density="inset" foreground role="status" icon={<Icon name="lock" aria-hidden />} title={t('build.readOnly')}><p>{t('decide.canRead')}</p></StatusNotice></div>}
       {may.send && (
         <MobileActionBar dock="form">
-          {notSent && <ListNotice tone="error" icon="alert" title={t('build.sendFailed')} className="mb-3"><p>{notSent}</p></ListNotice>}
+          {notSent && <StatusNotice tone="error" density="inset" foreground role="alert" icon={<Icon name="alert" aria-hidden className="text-destructive" />} title={t('build.sendFailed')} className="mb-3"><p>{notSent}</p></StatusNotice>}
           <div className="flex flex-wrap items-center gap-2 text-control sm:px-3">
             <span aria-hidden className="font-medium max-sm:basis-full">{t('build.decidedBy')}</span>
             <SelectField id="payment-list-decider" label={t('build.decidedBy')} hideLabel value={decider} onChange={(id) => { setDecider(id); setNotSent(null); }} placeholder={t('build.choose')} wrapperClassName="w-60 max-sm:w-full"

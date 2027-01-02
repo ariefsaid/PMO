@@ -7,6 +7,7 @@
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import { expect, test, type Browser, type Page } from '@playwright/test';
 import { need, ok, serviceClient, sqlAsOwner } from './support/jobFixtures';
+import { inDays } from './support/jobJourney';
 import { jobRoleUser } from './support/jobRole';
 import { removeJobOrganization } from './support/jobRoleUser';
 import { openPurchaseMenu } from './helpers';
@@ -62,7 +63,7 @@ async function sentRequest(s: Scene, handling: 'normal' | 'fast_track'): Promise
   const rina = createClient(process.env.SUPABASE_URL!, process.env.VITE_SUPABASE_ANON_KEY!, { auth: { persistSession: false } });
   ok('sign in', await rina.auth.signInWithPassword({ email: s.people.rina.email, password: s.people.rina.password }));
   const draft = need('draft', await rina.rpc('payment_request_save_draft', { p_fields: {
-    procurement_id: s.purchase, doc_kind: 'rental', invoice_number: `INV-${crypto.randomUUID().slice(0, 6)}`, invoice_date: '2026-12-01', amount: 1_000_000,
+    procurement_id: s.purchase, doc_kind: 'rental', invoice_number: `INV-${crypto.randomUUID().slice(0, 6)}`, invoice_date: inDays(-30), amount: 1_000_000,
     tax_treatment: 'exclusive', tax_amount: 110_000, currency: 'IDR', description: DESCRIPTION, handling, handling_reason: handling === 'fast_track' ? 'The crane leaves tomorrow' : null,
   } })) as { id: string; documents: { id: string }[] };
   const path = `${s.org}/${draft.id}/${crypto.randomUUID()}/handover.pdf`;

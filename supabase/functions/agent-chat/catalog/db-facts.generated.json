@@ -48628,6 +48628,15 @@
     },
     {
       "schema": "public",
+      "name": "cost_amount_text",
+      "arguments": "p_amount text",
+      "argumentNames": [
+        "p_amount"
+      ],
+      "execute": false
+    },
+    {
+      "schema": "public",
       "name": "cost_attribution_allocations",
       "arguments": "p_org_id uuid, p_draft jsonb DEFAULT NULL::jsonb, p_exclude_rule_key uuid DEFAULT NULL::uuid, p_project_id uuid DEFAULT NULL::uuid, p_equipment_draft jsonb DEFAULT NULL::jsonb",
       "argumentNames": [
@@ -50049,6 +50058,15 @@
     },
     {
       "schema": "public",
+      "name": "dp_currency_sum",
+      "arguments": "p_parts jsonb[]",
+      "argumentNames": [
+        "p_parts"
+      ],
+      "execute": false
+    },
+    {
+      "schema": "public",
       "name": "dp_day_figures",
       "arguments": "p_org uuid, p_projects uuid[], p_from date, p_to date",
       "argumentNames": [
@@ -50629,6 +50647,27 @@
         "day_part",
         "last_part",
         "source"
+      ],
+      "execute": false
+    },
+    {
+      "schema": "public",
+      "name": "dp_placed_work",
+      "arguments": "p_org uuid, p_projects uuid[], p_from date, p_to date, p_certificates uuid[]",
+      "argumentNames": [
+        "p_org",
+        "p_projects",
+        "p_from",
+        "p_to",
+        "p_certificates",
+        "certificate_id",
+        "batch_id",
+        "line_id",
+        "project_id",
+        "work_date",
+        "vendor_id",
+        "validated",
+        "amount"
       ],
       "execute": false
     },
@@ -52345,6 +52384,16 @@
         "p_id"
       ],
       "execute": true
+    },
+    {
+      "schema": "public",
+      "name": "expense_claim_payer_exclusion",
+      "arguments": "p_claim_id uuid, p_actor uuid",
+      "argumentNames": [
+        "p_claim_id",
+        "p_actor"
+      ],
+      "execute": false
     },
     {
       "schema": "public",
@@ -55732,6 +55781,28 @@
     },
     {
       "schema": "public",
+      "name": "labour_hour_lines",
+      "arguments": "p_org uuid, p_logins uuid[], p_workers uuid[], p_from date, p_to date",
+      "argumentNames": [
+        "p_org",
+        "p_logins",
+        "p_workers",
+        "p_from",
+        "p_to",
+        "source",
+        "record_id",
+        "project_id",
+        "work_order_id",
+        "discipline_id",
+        "crew_id",
+        "work_date",
+        "person",
+        "hours"
+      ],
+      "execute": false
+    },
+    {
+      "schema": "public",
       "name": "labour_hour_price",
       "arguments": "p_basis text, p_amount numeric, p_day_hours numeric, p_month_hours numeric",
       "argumentNames": [
@@ -55744,6 +55815,27 @@
     },
     {
       "schema": "public",
+      "name": "labour_hour_prices",
+      "arguments": "p_org uuid, p_logins uuid[], p_workers uuid[]",
+      "argumentNames": [
+        "p_org",
+        "p_logins",
+        "p_workers",
+        "source",
+        "person",
+        "from_day",
+        "until_day",
+        "rate_source",
+        "rate_id",
+        "class_id",
+        "hourly",
+        "overtime_multiplier",
+        "day_hours"
+      ],
+      "execute": false
+    },
+    {
+      "schema": "public",
       "name": "labour_last_approved_day",
       "arguments": "p_org uuid, p_keys uuid[], p_from date, p_to date",
       "argumentNames": [
@@ -55751,6 +55843,19 @@
         "p_keys",
         "p_from",
         "p_to"
+      ],
+      "execute": false
+    },
+    {
+      "schema": "public",
+      "name": "labour_line_amount",
+      "arguments": "p_hourly numeric, p_hours numeric, p_prior numeric, p_day_hours numeric, p_multiplier numeric",
+      "argumentNames": [
+        "p_hourly",
+        "p_hours",
+        "p_prior",
+        "p_day_hours",
+        "p_multiplier"
       ],
       "execute": false
     },
@@ -55882,6 +55987,18 @@
         "p_profile"
       ],
       "execute": true
+    },
+    {
+      "schema": "public",
+      "name": "labour_person_rows",
+      "arguments": "p_org uuid",
+      "argumentNames": [
+        "p_org",
+        "person",
+        "id",
+        "profile_id"
+      ],
+      "execute": false
     },
     {
       "schema": "public",
@@ -61151,6 +61268,17 @@
     },
     {
       "schema": "public",
+      "name": "payment_request_project_holders_many",
+      "arguments": "p_request_ids uuid[]",
+      "argumentNames": [
+        "p_request_ids",
+        "request_id",
+        "holder_ids"
+      ],
+      "execute": false
+    },
+    {
+      "schema": "public",
       "name": "payment_request_purchase_event",
       "arguments": "",
       "argumentNames": null,
@@ -61386,6 +61514,19 @@
       "argumentNames": [
         "p_request_id",
         "p_step"
+      ],
+      "execute": false
+    },
+    {
+      "schema": "public",
+      "name": "payment_request_step_holders_many",
+      "arguments": "p_request_ids uuid[], p_steps text[]",
+      "argumentNames": [
+        "p_request_ids",
+        "p_steps",
+        "request_id",
+        "step",
+        "holder_ids"
       ],
       "execute": false
     },
@@ -61775,6 +61916,18 @@
       "argumentNames": [
         "p_person",
         "p_placement"
+      ],
+      "execute": true
+    },
+    {
+      "schema": "public",
+      "name": "plan_actual_sources_read",
+      "arguments": "p_project_ids uuid[], p_cost_sums boolean",
+      "argumentNames": [
+        "p_project_ids",
+        "p_cost_sums",
+        "project_id",
+        "sources"
       ],
       "execute": true
     },
@@ -62730,6 +62883,28 @@
     },
     {
       "schema": "public",
+      "name": "project_finance_actuals_with_labour",
+      "arguments": "p_project_id uuid, p_labour_given boolean, p_labour_category budget_category, p_labour_amount numeric, p_labour_as_of timestamp with time zone",
+      "argumentNames": [
+        "p_project_id",
+        "p_labour_given",
+        "p_labour_category",
+        "p_labour_amount",
+        "p_labour_as_of",
+        "category",
+        "mapped",
+        "has_rows",
+        "actuals_to_date",
+        "actuals_as_of",
+        "source_sum",
+        "tagged_to_date",
+        "attributed_to_date",
+        "equipment_charge_to_date"
+      ],
+      "execute": true
+    },
+    {
+      "schema": "public",
       "name": "project_invoice_vat_lock_reason",
       "arguments": "p_org uuid, p_project uuid",
       "argumentNames": [
@@ -63065,6 +63240,21 @@
     },
     {
       "schema": "public",
+      "name": "project_purchases_paid",
+      "arguments": "p_project_id uuid",
+      "argumentNames": [
+        "p_project_id",
+        "procurement_id",
+        "category",
+        "currency",
+        "origin",
+        "paid",
+        "actuals_as_of"
+      ],
+      "execute": true
+    },
+    {
+      "schema": "public",
       "name": "project_reserved_position",
       "arguments": "p_project_id uuid",
       "argumentNames": [
@@ -63207,6 +63397,17 @@
         "p_org_id",
         "p_holder",
         "p_batch_id"
+      ],
+      "execute": false
+    },
+    {
+      "schema": "public",
+      "name": "purchase_bill_sums",
+      "arguments": "p_procurement_id uuid",
+      "argumentNames": [
+        "p_procurement_id",
+        "net",
+        "bill_count"
       ],
       "execute": false
     },
@@ -70725,6 +70926,32 @@
     },
     {
       "schema": "public",
+      "name": "work_order_cost_amounts_from_finances",
+      "arguments": "p_project_id uuid, p_currency text, p_total numeric, p_labour numeric, p_categories jsonb",
+      "argumentNames": [
+        "p_project_id",
+        "p_currency",
+        "p_total",
+        "p_labour",
+        "p_categories",
+        "source",
+        "record_id",
+        "project_id",
+        "work_order_id",
+        "discipline_id",
+        "occurred_on",
+        "reference",
+        "currency",
+        "amount",
+        "reason",
+        "quantity",
+        "quantity_unit",
+        "person_id"
+      ],
+      "execute": false
+    },
+    {
+      "schema": "public",
       "name": "work_order_cost_amounts_pre_labour",
       "arguments": "p_project_id uuid",
       "argumentNames": [
@@ -70744,6 +70971,31 @@
         "person_id"
       ],
       "execute": false
+    },
+    {
+      "schema": "public",
+      "name": "work_order_cost_amounts_read",
+      "arguments": "p_project_id uuid, p_finances jsonb",
+      "argumentNames": [
+        "p_project_id",
+        "p_finances",
+        "source",
+        "record_id",
+        "project_id",
+        "work_order_id",
+        "discipline_id",
+        "occurred_on",
+        "reference",
+        "currency",
+        "amount",
+        "reason",
+        "quantity",
+        "quantity_unit",
+        "person_id",
+        "labour_class_id",
+        "before_start"
+      ],
+      "execute": true
     },
     {
       "schema": "public",

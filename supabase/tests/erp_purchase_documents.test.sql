@@ -186,7 +186,8 @@ select ok(
                        -- AMENDED BY 3235: a payment request asks whether its net fits the approved amount of the purchase, and a linked ERP bill is one
                        -- of the live bills of that purchase. An ERP purchase takes one bill, so one function asks whether a linked bill exists. Both only
                        -- refuse.
-                       'payment_request_live_bill_net','payment_request_erp_one_bill_refusal',
+                       -- AMENDED BY 3352: purchase_bill_sums does that read now, for payment_request_live_bill_net and for the payment ceiling above.
+                       'purchase_bill_sums','payment_request_erp_one_bill_refusal',
                        -- AMENDED BY 3241: the approval asks the same about the amount. It only refuses and feeds no actuals.
                        'payment_request_assert_bill_fits',
                        -- AMENDED BY 3241: the expense account of a request without an order is named only when the purchase has no linked ERP order. It

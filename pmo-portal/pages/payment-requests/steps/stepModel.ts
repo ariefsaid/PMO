@@ -1,4 +1,6 @@
+import type { StatusNoticeProps } from '@/src/components/blocks/StatusNotice';
 import { formatCurrency, formatNumberExact } from '@/src/lib/format';
+import { toCents } from '@/src/lib/moneyCents';
 import { netOf } from '@/src/lib/vendorWithholding';
 import type { PaymentRequestDetail, PaymentRequestFields, PaymentRequestStep } from '@/src/lib/paymentRequests/contract';
 
@@ -31,7 +33,7 @@ export function requestMoney(request: Pick<PaymentRequestDetail['request'], 'amo
   const amount = request.amount ?? 0;
   const tax = request.tax_amount ?? 0;
   const net = netOf(amount, request.tax_treatment === 'inclusive' ? 'inclusive' : 'exclusive', tax);
-  return { net, tax, total: request.tax_treatment === 'inclusive' ? amount : (Math.round(amount * 100) + Math.round(tax * 100)) / 100 };
+  return { net, tax, total: request.tax_treatment === 'inclusive' ? amount : (toCents(amount) + toCents(tax)) / 100 };
 }
 
 const closedBy = { cancelled: 'cancelled', rejected: 'rejected' } as const;
@@ -50,8 +52,8 @@ export function stepsOfRequest(detail: PaymentRequestDetail): RequestStep[] {
     if (row && (row.status === 'waiting' || row.status === 'returned')) return [{ key, state: row.status, row }];
     return [{ key, state: 'upcoming', row }];
   });
-  const due = Math.round((requestMoney(request).total - (detail.tax_choice?.withheld_amount ?? 0)) * 100);
-  const payment: StepView = closed ? 'cancelled' : request.status !== 'approved' ? 'upcoming' : Math.round(detail.paid_amount * 100) >= due ? 'done' : 'waiting';
+  const due = toCents(requestMoney(request).total - (detail.tax_choice?.withheld_amount ?? 0));
+  const payment: StepView = closed ? 'cancelled' : request.status !== 'approved' ? 'upcoming' : toCents(detail.paid_amount) >= due ? 'done' : 'waiting';
   return [...steps, { key: 'payment', state: payment, row: null }];
 }
 
@@ -107,3 +109,10 @@ export const exactMoney = (value: number, currency: string | null): string => (c
 
 /** The settings card "Steps and people" (`StepSettingsSection`). */
 export const STEP_SETTINGS_PATH = '/administration/accounting#payment-request-steps';
+
+/** How the request page draws a `StatusNotice`: its role, its size and the colours of the step badges. */
+export const STEP_NOTICE = {
+  plain: { tone: 'plain', density: 'roomy', role: 'status', className: 'w-full break-words' },
+  warning: { tone: 'warning', density: 'roomy', foreground: true, role: 'status', className: 'w-full break-words border-hl-badge-warning-line bg-waiting-surface' },
+  error: { tone: 'error', density: 'roomy', foreground: true, role: 'alert', className: 'w-full break-words border-hl-badge-danger-line bg-status-danger-surface' },
+} as const satisfies Record<string, StatusNoticeProps>;

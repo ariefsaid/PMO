@@ -43,7 +43,7 @@ csr_create(jsonb,jsonb,uuid)
 decide_connect_review(uuid,jsonb)
 dispose_account_reconciliation(uuid,text,boolean)
 dsr_save_draft(jsonb)
-dsr_stock_issue_on(uuid)
+~dsr_stock_issue_on(uuid)
 end_contract_rate_assignee(uuid,uuid,date)
 end_contract_rate_line(uuid,uuid,date,integer)
 end_cost_attribution_rule(uuid,date,integer)
@@ -150,8 +150,8 @@ spc_may_prepare(uuid)
 spc_may_read(uuid)
 spc_may_read_rates(uuid)
 stock_issue_cost_lines_scoped_set(uuid[])
-stock_proof_timing_of(uuid)
-stock_reservations_on(uuid)
+~stock_proof_timing_of(uuid)
+~stock_reservations_on(uuid)
 supervisor_may_lend_crew(uuid)
 switch_budget_draft_mode(uuid,text,jsonb,jsonb)
 switch_odoo_ledger_basis(boolean,text)
@@ -218,36 +218,3 @@ worker_effective_crew(uuid,date)
 ~payment_required_document_archive(uuid)
 ~payment_required_document_save(text,text,numeric,text,boolean,integer,uuid)
 ~set_payment_request_settings(boolean,text,integer,bigint,boolean,boolean,boolean,boolean)
-# Daily profit set-up (3276, 3277, 3278): each call works on the id of a row or on a saved value of the caller's own organisation only.
-# The check has no such row to give, so no id of A changes the answer. The test asks with an id of another organisation, and the answer equals the answer for an unknown id.
-# Proven by supabase/tests/3303_daily_profit_rights.test.sql: 'INV-2 an id of another organisation is answered like an id that does not exist' and 'INV-2 such an id reads nothing and writes nothing'.
-archive_fuel_price(uuid)
-cancel_equipment_home_project(uuid)
-cancel_people_home_project(uuid)
-end_equipment_monthly_cost(uuid,date)
-get_equipment_home_projects(uuid)
-get_equipment_monthly_costs(uuid)
-get_people_home_projects(uuid)
-remove_dp_bill_cover(uuid)
-save_dp_bill_cover(jsonb)
-save_equipment_home_project(jsonb)
-save_equipment_monthly_cost(jsonb)
-save_people_home_project(jsonb)
-# Saves a fuel price for the organisation of the login. The check cannot build the price, the date and the currency that the call needs.
-# Proven by supabase/tests/3303_daily_profit_rights.test.sql: 'INV-2 a write goes to the organisation of the login'.
-save_fuel_price(jsonb)
-# Saves the name and mark of a cost group of the organisation of the login. The check cannot build the group key that the call needs.
-# Proven by supabase/tests/3275_setup_writers.test.sql: 'INV-2 that save changes the cost group of its own organisation only'.
-save_daily_cost_group(jsonb)
-# Lists the projects of the organisation of the login for a period. The check cannot build the period that the call needs.
-# Proven by supabase/tests/3292_dp_reads.test.sql: 'REQ-28 each role lists the projects it reads'. The Admin of another organisation lists one project, its own.
-daily_profit_projects(jsonb)
-# Lists the people and machines left out of daily profit, for the organisation of the login and a period that the check cannot build.
-# Proven by supabase/tests/3292_dp_reads.test.sql: 'INV-2 the Admin of another organisation finds none of the people and machines of this one'.
-daily_profit_left_out(jsonb)
-# Sets the working weekdays of the organisation of the login. The check cannot build the weekdays that the call needs.
-# Proven by supabase/tests/3272_working_calendar_without_plan.test.sql: 'INV-2 each organisation keeps its own calendar'.
-set_work_weekdays(smallint[])
-# Lists the claim lines that a spend approval already counts, for the projects of the caller. A person of another organisation gets no line.
-# Proven by supabase/tests/3306_claim_link_in_costs.test.sql: 'another organisation reads no line'.
-claim_lines_in_spend_approval(uuid[])

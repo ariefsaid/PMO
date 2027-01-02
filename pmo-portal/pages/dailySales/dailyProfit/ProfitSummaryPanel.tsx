@@ -2,13 +2,12 @@ import React from 'react';
 import type { TFunction } from 'i18next';
 import { Icon, type IconName } from '@/src/components/blocks/Icon';
 import { ReasonLine } from '@/src/components/blocks/ReasonLine';
+import { TextLink } from '@/src/components/blocks/TextLink';
 import type { DailyProfitPage, ProfitSummary } from '@/src/lib/dailyProfit/contract';
 import { formatDay } from '@/src/lib/format';
 import { dayLabel } from '../dailySalesSummary';
 import { ProfitBars } from './ProfitBars';
 import { TrendBadge, money } from './dailyProfitWords';
-
-export const LINK = 'text-left text-primary-text hover:underline';
 
 const Fact: React.FC<{ label: string; sub?: React.ReactNode; children: React.ReactNode }> = ({ label, sub, children }) => (
   <div className="min-w-0">
@@ -40,7 +39,7 @@ export function periodRows(t: TFunction, s: ProfitSummary, currency: string): Pe
 export const ProfitSummaryPanel: React.FC<{ t: TFunction; page: DailyProfitPage; onView: (view: string) => void }> = ({ t, page, onView }) => {
   const { summary: s, currency } = page;
   const count = (row: PeriodRow) => (row.days && row.days > 0 && row.view
-    ? <button type="button" className={LINK} aria-label={`${row.value}, ${row.label}`} onClick={() => onView(row.view as string)}>{row.value}</button>
+    ? <TextLink className="text-left" aria-label={`${row.value}, ${row.label}`} onClick={() => onView(row.view as string)}>{row.value}</TextLink>
     : row.value);
   return (
     <div className="grid gap-6 border-b px-4 py-4 lg:grid-cols-2">
@@ -94,7 +93,7 @@ export const BesideProfit: React.FC<{ t: TFunction; lines: BesideLine[]; bills: 
               <span className="min-w-0 text-control">
                 <span className="block font-semibold text-foreground tabular-nums">{line.text}</span>
                 <span className="text-muted-foreground">{line.caption}</span>
-                {line.onClick && <>{' '}<button type="button" className={LINK} onClick={line.onClick}>{t('notice.leftOutLink')}</button></>}
+                {line.onClick && <>{' '}<TextLink className="text-left" onClick={line.onClick}>{t('notice.leftOutLink')}</TextLink></>}
               </span>
             </li>
           ))}

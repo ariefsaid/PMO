@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { validateFile, validateFileSignature } from './validateFile';
+import { fileRefusal, validateFile, validateFileSignature } from './validateFile';
 import { MAX_FILE_SIZE_BYTES } from './fileConstants';
 
 describe('validateFile', () => {
@@ -76,5 +76,14 @@ describe('validateFileSignature', () => {
 
   it('leaves types without a signature rule to the name check', async () => {
     expect(await validateFileSignature(bytes('a.csv', 1, 2, 3))).toEqual({ ok: true });
+  });
+});
+
+describe('fileRefusal', () => {
+  it('names the reason, with the limit of the caller', () => {
+    expect(fileRefusal({ name: 'a.PDF', size: 10 }, 10)).toBeNull();
+    expect(fileRefusal({ name: 'a.pdf', size: 11 }, 10)).toBe('size');
+    expect(fileRefusal({ name: 'a.exe', size: 1 }, 10)).toBe('type');
+    expect(fileRefusal({ name: 'pdf', size: 1 }, 10)).toBe('type');
   });
 });

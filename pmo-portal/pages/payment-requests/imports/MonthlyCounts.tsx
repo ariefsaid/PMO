@@ -8,7 +8,7 @@ import { usePaymentRequestCounts } from '@/src/hooks/useProcurementRecords';
 import { formatMonthYearShort, formatNumberWhole, formatPercent } from '@/src/lib/format';
 import type { PaymentRequestCounts } from '@/src/lib/paymentRequests/contract';
 import { shiftMonth } from '@/src/lib/reports/months';
-import { RequestDialog } from './RequestDialog';
+import { FormDialog } from '@/src/components/blocks/dialogs/FormDialog';
 
 /** Supplier payments with and without a request: this month and the two months before it, one read for each month. */
 export function MonthlyCounts({ onClose }: { onClose: () => void }) {
@@ -32,7 +32,7 @@ export function MonthlyCounts({ onClose }: { onClose: () => void }) {
       ) },
   ];
   return (
-    <RequestDialog
+    <FormDialog frame="ruled"
       wide onClose={onClose}
       title={t('paymentRequestsImport:counts.title', 'Monthly counts')}
       description={t('paymentRequestsImport:counts.sub', 'Payments to suppliers with and without a request. Requests from the history import are not counted.')}
@@ -47,6 +47,6 @@ export function MonthlyCounts({ onClose }: { onClose: () => void }) {
             accessibleName={t('paymentRequestsImport:counts.title', 'Monthly counts')} tableId="payment-request-monthly-counts"
           />}
       <p className="text-muted-foreground">{t('paymentRequestsImport:counts.note', 'The last column must be 0. Another number means that a request was paid while a required document was missing.')}</p>
-    </RequestDialog>
+    </FormDialog>
   );
 }

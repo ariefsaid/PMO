@@ -7,6 +7,7 @@ import { Button } from '@/src/components/blocks/ActionButton';
 import { ListState } from '@/src/components/blocks/ListState';
 import { ReasonLine } from '@/src/components/blocks/ReasonLine';
 import { StatusNotice } from '@/src/components/blocks/StatusNotice';
+import { TextLink } from '@/src/components/blocks/TextLink';
 import { ExportAllButton } from '@/src/components/export';
 import { firstContentState } from '@/src/components/shell/firstContentState';
 import type { DrawerTotalRow } from '@/src/components/templates/Drawer';
@@ -35,7 +36,7 @@ import { DayBadge, NotShownText, TrendBadge, money, percent, periodName } from '
 import { DayDrawer } from './DayDrawer';
 import { LeftOutDrawer } from './LeftOutDrawer';
 import { PhoneProfitFilter, PhoneProfitTotal } from './PhoneProfit';
-import { BesideProfit, LINK, ProfitSummaryPanel, besideLines, billLines, periodRows } from './ProfitSummaryPanel';
+import { BesideProfit, ProfitSummaryPanel, besideLines, billLines, periodRows } from './ProfitSummaryPanel';
 
 const DAY_VIEW_WORD: Record<DayView, string> = {
   complete: 'state.complete', loss: 'summary.lossDays', not_complete: 'state.notComplete', no_report: 'state.noReport',
@@ -164,7 +165,7 @@ export const DailyProfitScreen: React.FC = () => {
       {findings.map((finding, index) => (
         <React.Fragment key={finding.view}>
           {index > 0 && !phone && <span aria-hidden="true" className="text-muted-foreground">·</span>}
-          <button type="button" className={`${LINK} text-control${phone ? ' min-h-11' : ''}`} onClick={() => setView(finding.view)}>{t(finding.words, { count: finding.count })}</button>
+          <TextLink className={`text-left text-control${phone ? ' min-h-11' : ''}`} onClick={() => setView(finding.view)}>{t(finding.words, { count: finding.count })}</TextLink>
         </React.Fragment>
       ))}
     </span>
