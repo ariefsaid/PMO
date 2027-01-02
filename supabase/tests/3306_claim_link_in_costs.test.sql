@@ -14,6 +14,16 @@
 --   mut:link_approval_role .. 'a person without approval authority reads no line'
 --   mut:link_wo_bill ........ 'a purchase of another work order: that order has the cost and this one has none'
 --   mut:link_wo_balance ..... 'a purchase paid without a bill: its order names the work order, and the line adds nothing'
+--   mut:link_wo_stock ....... 'goods in stock: the issue carries the purchase and the line adds nothing'
+--   mut:link_wo_stock_none .. 'goods issued without a work order: the work order keeps the claim'
+--   mut:link_wo_moved ....... 'goods moved to another warehouse: the issue carries the purchase'
+--   mut:link_wo_empty ....... 'goods used up before: the later goods of the same item carry another purchase'
+--   mut:link_wo_returned .... 'goods issued and returned: the purchase costs nothing there, so the line counts'
+--   mut:link_wo_as_of ....... 'performance, before the purchase: the line counts'
+--   mut:link_wo_recovered ... 'performance, before the purchase: the line counts'
+--   mut:link_labour_own ..... 'the salary check: a purchase of another category or of an earlier day takes nothing off'
+--   mut:link_line_category .. 'approval, budget line: an open order without a category takes nothing off'
+--   mut:link_line_stock ..... 'approval, budget line: goods in stock are spent on Materials and carry the claim there'
 --   mut:link_wo_none ........ 'a purchase of no work order: the work order counts the line'
 --   mut:link_wo_overlap ..... 'an approved claim on several purchases: the page adds only the line without a purchase'
 --   mut:link_wo_shown ....... 'the record stays in the list without an amount'
@@ -28,7 +38,7 @@
 --   mut:link_used_ratio ..... 'the company dashboard: the share of the budget holds the order once'
 begin;
 create extension if not exists pgtap;
-select plan(89);
+select plan(119);
 
 -- ── fixture ─────────────────────────────────────────────────────────────────────────────────────────
 create function pg_temp.u(k text) returns uuid language sql immutable as $$ select md5('cl3306-' || k)::uuid $$;
@@ -164,17 +174,83 @@ reset role;
 select pg_temp.buy('stockp', 'stock'), pg_temp.claim('stockc', 'stock', '[[1000, "stockp"]]', 'Paid', 'stock1');
 select pg_temp.buy('nocatp', 'nocat', 1000, 'nocat1'), pg_temp.claim('nocatc', 'nocat', '[[1000, "nocatp"]]', 'Paid', 'nocat1', cat => null);
 select pg_temp.buy('yearp', 'year', 1000, 'year1', day => '2025-05-10'), pg_temp.claim('yearc', 'year', '[[1000, "yearp"]]', 'Paid', 'year1');
-insert into stock_documents (id, org_id, number, kind, status, warehouse_id, project_id, work_order_id, procurement_id, occurred_on, created_by, posted_by, posted_at) values
-  (pg_temp.u('rcv'), pg_temp.u('org'), 'rcv', 'receive', 'Posted', pg_temp.u('wh'), null, null, pg_temp.u('stockp'), '2026-05-12', pg_temp.u('fin'), pg_temp.u('fin'), now()),
-  (pg_temp.u('iss'), pg_temp.u('org'), 'iss', 'issue', 'Posted', pg_temp.u('wh'), pg_temp.u('stock'), pg_temp.u('stock1'), null, '2026-05-14', pg_temp.u('fin'), pg_temp.u('fin'), now());
-insert into stock_ledger (org_id, document_id, line_id, item_id, warehouse_id, project_id, kind, qty_delta, value_delta, qty_after, value_after, occurred_on, posted_by)
-values (pg_temp.u('org'), pg_temp.u('iss'), pg_temp.u('issl'), pg_temp.u('item'), pg_temp.u('wh'), pg_temp.u('stock'), 'issue', -1, -1000, 0, 0, '2026-05-14', pg_temp.u('fin'));
+-- one posted stock document of one line. wo: an issue, a return or a count of that work order. src: the issue that a return cites
+create function pg_temp.stock(k text, kind text, item text, qty numeric, val numeric, after_qty numeric, prj text default null, wo text default null, buy text default null,
+                              day date default '2026-05-14', wh text default 'wh', src text default null) returns void language sql as $$
+  insert into stock_documents (id, org_id, number, kind, status, warehouse_id, to_warehouse_id, project_id, work_order_id, procurement_id, occurred_on, created_by, posted_by, posted_at)
+  values (pg_temp.u(k), pg_temp.u('org'), k, kind, 'Posted', pg_temp.u(wh), case when kind = 'transfer' then pg_temp.u('wh2') end, pg_temp.u(prj), pg_temp.u(wo), pg_temp.u(buy), day, pg_temp.u('fin'), pg_temp.u('fin'), now());
+  insert into stock_ledger (org_id, document_id, line_id, item_id, warehouse_id, project_id, source_line_id, kind, qty_delta, value_delta, qty_after, value_after, occurred_on, posted_by)
+  select pg_temp.u('org'), pg_temp.u(k), pg_temp.u(k || 'l'), pg_temp.u(item), pg_temp.u(wh), pg_temp.u(prj), pg_temp.u(src || 'l'), kind, qty, val, after_qty, 0, day, pg_temp.u('fin');
+  insert into stock_ledger (org_id, document_id, line_id, item_id, warehouse_id, kind, qty_delta, value_delta, qty_after, value_after, occurred_on, posted_by)
+  select pg_temp.u('org'), pg_temp.u(k), pg_temp.u(k || 'l'), pg_temp.u(item), pg_temp.u('wh2'), kind, -qty, -val, -qty, 0, day, pg_temp.u('fin') where kind = 'transfer' $$;
+select pg_temp.stock('rcv', 'receive', 'item', 1, 1000, 1, buy => 'stockp', day => '2026-05-12'), pg_temp.stock('iss', 'issue', 'item', -1, -1000, 0, 'stock', 'stock1');
 set local role authenticated;
 select is(pg_temp.cost('stock') || ' ' || pg_temp.wo('stock'), '1000 1000', 'goods in stock: the issue carries the purchase and the line adds nothing');
 select is((select count(*)::int from project_finance_actuals(pg_temp.u('nocat')) where category is null), 0, 'a claim that adds nothing leaves every category known');
 select is((select trim_scale(actuals_to_date) from project_finance_actuals(pg_temp.u('nocat')) where category = 'Materials'), 1000::numeric, 'the category of the purchase holds the cost');
 select is((select coalesce(sum(amount), 0) from project_pmo_paid_by_category(pg_temp.u('year'), '2025-01-01', '2025-12-31')), 1000::numeric, 'the year of the purchase holds the cost');
 select is((select coalesce(sum(amount), 0) from project_pmo_paid_by_category(pg_temp.u('year'), '2026-01-01', '2026-12-31')), 0::numeric, 'the year of the claim holds no second cost');
+
+-- Goods in stock cost when they are issued. A work order counts the purchase only when its goods went to a work order of the project.
+reset role;
+select pg_temp.project(k) from unnest(array['sfree','swait','sother','sret','sgone','smove','splace','sleft']) k;
+select pg_temp.buy(k || 'p', k), pg_temp.claim(k || 'c', k, format('[[1000, "%sp"]]', k)::jsonb, 'Paid', k || '1'), pg_temp.stock(k || 'r', 'receive', k, 1, 1000, 1, buy => k || 'p', day => '2026-05-12')
+  from unnest(array['sfree','swait','sother','sret','sgone','smove','splace']) k;
+select pg_temp.stock('sfreei', 'issue', 'sfree', -1, -1000, 0, 'sfree');
+select pg_temp.stock('sotheri', 'issue', 'sother', -1, -1000, 0, 'sother', 'sother2');
+select pg_temp.stock('sreti', 'issue', 'sret', -1, -1000, 0, 'sret', 'sret1');
+select pg_temp.stock('sretb', 'return', 'sret', 1, 1000, 1, 'sret', 'sret1', src => 'sreti');
+select pg_temp.stock('sgonei', 'issue', 'sgone', -1, -1000, 0, 'sgone');
+select pg_temp.stock('sgoner2', 'receive', 'sgone', 1, 300, 1);
+select pg_temp.stock('sgonei2', 'issue', 'sgone', -1, -300, 0, 'sgone', 'sgone1');
+select pg_temp.stock('smovet', 'transfer', 'smove', -1, -1000, 0);
+select pg_temp.stock('smovei', 'issue', 'smove', -1, -1000, 0, 'smove', 'smove1', wh => 'wh2');
+select pg_temp.stock('splacer2', 'receive', 'splace', 1, 300, 1, wh => 'wh2');
+select pg_temp.stock('splacei', 'issue', 'splace', -1, -300, 0, 'splace', 'splace1', wh => 'wh2');
+select pg_temp.buy('sleftp', 'sleft'), pg_temp.claim('sleftc', 'sleft', '[[1000, "sleftp"]]', 'Submitted', 'sleft1'), pg_temp.stock('sleftr', 'receive', 'sleft', 1, 1000, 1, buy => 'sleftp', day => '2026-05-12');
+create function pg_temp.waiting(k text) returns text language sql as $$
+  select coalesce((select e ->> 'total' from jsonb_array_elements(work_order_cost_left_out(pg_temp.u(k)) -> 'items') e where e ->> 'kind' = 'unapproved_claim'), 'none') $$;
+set local role authenticated;
+select is(pg_temp.wo('sfree') || ', ' || pg_temp.record('sfree', 'sfreec'), '1000, counted 1000', 'goods issued without a work order: the work order keeps the claim');
+select is(pg_temp.cost('sfree') || ', ' || pg_temp.page('sfree'), '1000, 1000, no work order 0', 'goods issued without a work order: the project and the page count the spending once');
+select is(pg_temp.wo('swait') || ', ' || pg_temp.record('swait', 'swaitc'), '1000, counted 1000', 'goods received and not issued: the work order keeps the claim');
+select is(pg_temp.cost('swait') || ', ' || pg_temp.page('swait'), '0, 0, no work order -1000', 'goods received and not issued: project cost keeps its own stock rule, and the page agrees with it');
+select is(pg_temp.wo('sother', 1) || ' ' || pg_temp.wo('sother', 2), '0 1000', 'goods issued to another work order: that order has the cost and this one has none');
+select is(pg_temp.wo('sret'), '1000', 'goods issued and returned: the purchase costs nothing there, so the line counts');
+select is(pg_temp.wo('sgone'), '1300', 'goods used up before: the later goods of the same item carry another purchase');
+select is(pg_temp.wo('smove'), '1000', 'goods moved to another warehouse: the issue carries the purchase');
+select is(pg_temp.wo('splace'), '1300', 'the same item from another warehouse: the goods of this purchase stay there, so the line counts');
+select is(pg_temp.waiting('sleft1'), '1000.00', 'left out: a waiting claim on goods that are not issued brings its cost');
+reset role; select pg_temp.stock('slefti', 'issue', 'sleft', -1, -1000, 0, 'sleft', 'sleft2'); set local role authenticated;
+select is(pg_temp.waiting('sleft1'), 'none', 'left out: a waiting claim on goods that a work order has brings no cost');
+
+-- ── performance on a day before the purchase ────────────────────────────────────────────────────────
+-- The claim is 1,200 on 10 January and the purchase is 1,000 on 10 February, so each figure shows which of the two counts.
+create function pg_temp.ac(prj text, day date, n int default 1) returns text language sql as $$
+  select string_agg(distinct concat_ws(' ', trim_scale((e ->> 'ac')::numeric), e ->> 'ac_status'), ' / ')
+    from (select get_work_order_performance(pg_temp.u(prj), day) union all select work_order_cost_tab_bundle(pg_temp.u(prj), false, true, day) -> 'performance' -> 'data') f(d), jsonb_array_elements(f.d -> 'rows') e
+   where e ->> 'work_order_id' = pg_temp.u(prj || n)::text $$;
+reset role;
+select pg_temp.project(k) from unnest(array['day','daymix','dayshut','dayshut2','daystock']) k;
+select pg_temp.buy('dayp', 'day', 1000, 'day1', day => '2026-02-10'), pg_temp.claim('dayc', 'day', '[[1200, "dayp"]]', 'Paid', 'day1', '2026-01-10');
+select pg_temp.buy('daymixp', 'daymix', 1000, 'daymix1', day => '2026-02-10'), pg_temp.claim('daymixc', 'daymix', '[[1200, "daymixp"], [50, null]]', 'Approved', 'daymix1', '2026-01-10');
+select pg_temp.buy('dayshutp', 'dayshut', 1000, 'dayshut1', day => '2026-02-10'), pg_temp.claim('dayshutc', 'dayshut', '[[1200, "dayshutp"]]', 'Paid', 'dayshut1', '2026-01-10');
+select pg_temp.buy('dayshut2p', 'dayshut2', 1000, 'dayshut22', day => '2026-02-10'), pg_temp.claim('dayshut2c', 'dayshut2', '[[1200, "dayshut2p"]]', 'Paid', 'dayshut21', '2026-01-10');
+update work_orders set status = 'Closed', closed_at = '2026-01-20 08:00+00' where id in (pg_temp.u('dayshut1'), pg_temp.u('dayshut22'));
+select pg_temp.buy('daystockp', 'daystock'), pg_temp.claim('daystockc', 'daystock', '[[1200, "daystockp"]]', 'Paid', 'daystock1', '2026-01-10'),
+       pg_temp.stock('daystockr', 'receive', 'daystock', 1, 1000, 1, buy => 'daystockp', day => '2026-01-05');
+select pg_temp.stock('daystocki', 'issue', 'daystock', -1, -1000, 0, 'daystock', 'daystock1', day => '2026-02-10');
+set local role authenticated;
+select is(pg_temp.ac('day', '2026-01-09'), '0 complete', 'performance, before the claim: nothing counts');
+select is(pg_temp.ac('day', '2026-01-31'), '1200 complete', 'performance, before the purchase: the line counts');
+select is(pg_temp.ac('day', '2026-02-10'), '1000 complete', 'performance, from the day of the purchase: the line adds nothing');
+select is(pg_temp.ac('daymix', '2026-01-31') || ', ' || pg_temp.ac('daymix', '2026-02-10'), '1250 complete, 1050 complete', 'performance, a claim with a free line: the free line counts on both days');
+select is(pg_temp.ac('dayshut', '2026-06-30'), '1200 complete', 'performance, a work order closed before the purchase: the line counts');
+select is(pg_temp.ac('dayshut2', '2026-06-30'), '1200 complete', 'performance, the purchase is on a work order that closed before it: the line counts');
+select is(pg_temp.ac('daystock', '2026-01-31') || ', ' || pg_temp.ac('daystock', '2026-02-10'), '1200 complete, 1000 complete', 'performance, goods in stock: the line counts until the day of the issue');
+select pg_temp.act_as('pm');
+select is(pg_temp.ac('day', '2026-01-31') || ', ' || pg_temp.ac('day', '2026-02-10'), '1200 complete, 1000 complete', 'performance: the Project Manager reads the same figures');
+select pg_temp.act_as('fin');
 
 -- ── a purchase of another work order, or of none ────────────────────────────────────────────────────
 reset role;
@@ -259,6 +335,29 @@ select is(pg_temp.used('free'), 'project 2000, line 2000', 'approval: a claim wi
 select pg_temp.act_as('pm');
 select is(pg_temp.used('open') || '; ' || pg_temp.used('hold'), 'project 1060, line 1060; project 1000, line 1000', 'approval: the Project Manager reads the same figures');
 
+-- A budget line counts the purchases of its own category. A purchase of no category or of another one takes nothing off the claims of this line.
+select pg_temp.act_as('fin');
+reset role;
+select pg_temp.project(k) from unnest(array['lnull','lother','lheld','lpaid','lstock']) k;
+select pg_temp.buy('lnullp', 'lnull', cat => null), pg_temp.claim('lnullc', 'lnull', '[[1000, "lnullp"]]', 'Approved');
+select pg_temp.buy('lotherp', 'lother', cat => 'Labor'), pg_temp.claim('lotherc', 'lother', '[[1000, "lotherp"], [60, null]]', 'Approved');
+select pg_temp.buy('lheldp', 'lheld', st => 'Approved', cat => null), pg_temp.claim('lheldc', 'lheld', '[[1000, "lheldp"]]', 'Approved');
+select pg_temp.buy('lpaidp', 'lpaid', 1000, cat => 'Equipment'), pg_temp.claim('lpaidc', 'lpaid', '[[1200, "lpaidp"]]');
+select pg_temp.buy('lstockp', 'lstock', 1000, cat => 'Labor'), pg_temp.claim('lstockc', 'lstock', '[[1200, "lstockp"]]', 'Approved'),
+       pg_temp.stock('lstockr', 'receive', 'lstock', 1, 1000, 1, buy => 'lstockp', day => '2026-05-12');
+select pg_temp.stock('lstocki', 'issue', 'lstock', -1, -1000, 0, 'lstock');
+set local role authenticated;
+select is(pg_temp.used('lnull'), 'project 1000, line 1000', 'approval, budget line: an open order without a category takes nothing off');
+select is(pg_temp.used('lother'), 'project 1060, line 1060', 'approval, budget line: an open order of another category takes nothing off');
+select is(pg_temp.used('lheld'), 'project 1000, line 1000', 'approval, budget line: an approved request without a category takes nothing off');
+select is(pg_temp.used('lpaid'), 'project 1000, line 1200', 'approval, budget line: a paid purchase of another category takes nothing off');
+select is(pg_temp.used('lstock'), 'project 1000, line 1000', 'approval, budget line: goods in stock are spent on Materials and carry the claim there');
+reset role; select pg_temp.step(k, 'Paid') from unnest(array['lnullc','lotherc','lheldc','lstockc']) k; set local role authenticated;
+select is(concat_ws('; ', pg_temp.used('lnull'), pg_temp.used('lother'), pg_temp.used('lheld'), pg_temp.used('lstock')),
+          'project 1000, line 1000; project 1060, line 1060; project 1000, line 1000; project 1000, line 1000', 'approval, budget line: the payment of the claim changes nothing');
+select pg_temp.act_as('pm');
+select is(pg_temp.used('lnull') || '; ' || pg_temp.used('lstock'), 'project 1000, line 1000; project 1000, line 1000', 'approval, budget line: the Project Manager reads the same figures');
+
 -- ── the cost that is left out, and the salary check ─────────────────────────────────────────────────
 reset role;
 select pg_temp.buy('leftp', 'left', 1000, 'left2'), pg_temp.buy('leftq', 'left'), pg_temp.claim('leftc', 'left', '[[1000, "leftp"]]', 'Submitted', 'left1'),
@@ -271,6 +370,18 @@ select is((select labour_count_double_check('2026-01-01') ->> 'total'), '1080.00
 select is((select (labour_count_double_check('2026-01-01') ->> 'count')::int), 3, 'the salary check counts every record of its list');
 select is((select string_agg(concat_ws(' ', e ->> 'title', e ->> 'amount', e ->> 'counted_with_purchase'), ', ' order by e ->> 'title') from jsonb_array_elements(labour_count_double_check('2026-01-01') -> 'rows') e),
           'labourc 0.00 true, labourd 80.00 false, labourp 1000.00 false', 'the salary check still lists the claim that adds nothing, and says why');
+-- The list holds Labor purchases paid from the start date that do not cost as stock. Only those take a claim off.
+reset role;
+select pg_temp.buy('paym', 'labour', 1000), pg_temp.claim('paymc', 'labour', '[[1000, "paym"]]', cat => 'Labor');
+select pg_temp.buy('payd', 'labour', 1000, day => '2025-05-10', cat => 'Labor'), pg_temp.claim('paydc', 'labour', '[[1000, "payd"]]', cat => 'Labor');
+select pg_temp.buy('pays', 'labour', 1000, cat => 'Labor'), pg_temp.claim('paysc', 'labour', '[[1000, "pays"]]', cat => 'Labor'), pg_temp.stock('paysr', 'receive', 'pays', 1, 1000, 1, buy => 'pays', day => '2026-05-12');
+create function pg_temp.salary(start date) returns text language sql as $$
+  select string_agg(concat_ws(' ', e ->> 'title', e ->> 'amount', e ->> 'counted_with_purchase'), ', ' order by e ->> 'title') from jsonb_array_elements(labour_count_double_check(start) -> 'rows') e where e ->> 'title' like 'pay%' $$;
+set local role authenticated;
+select is(pg_temp.salary('2026-01-01'), 'paydc 1000.00 false, paymc 1000.00 false, paysc 1000.00 false', 'the salary check: a purchase of another category or of an earlier day takes nothing off');
+select is(labour_count_double_check('2026-01-01') ->> 'total', '4080.00', 'the salary check: the total holds those claims');
+select is(pg_temp.salary('2025-01-01'), 'payd 1000.00 false, paydc 0.00 true, paymc 1000.00 false, paysc 1000.00 false', 'the salary check from an earlier day: the purchase is in the list and takes its claim off');
+select is(pg_temp.cost('labour'), '3080', 'project cost keeps its own rule for those purchases');
 
 -- ── who reads what ──────────────────────────────────────────────────────────────────────────────────
 select is((select count(*)::int from claim_lines_in_spend_approval(array[pg_temp.u('link')])), 1, 'Finance reads which line its purchase carries');
