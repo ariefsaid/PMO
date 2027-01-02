@@ -275,7 +275,7 @@ select is(pg_temp.try('f1', pg_temp.takeq('r13')), '23514 PR_REQUESTER_ACTIVE', 
 update profiles set status = 'disabled' where id = pg_temp.i('e2');
 select is((select string_agg(k || ' ' || pg_temp.try(k, pg_temp.takeq('r13')), ', ' order by k) from unnest(array['ad', 'en', 'ex', 'f1', 'fu', 'fx', 'of', 'pa', 'pm']) k),
   'ad 42501 not authorized, en P0002 request not found, ex 42501 not authorized, f1 ok, fu 42501 LIGHT_ACCOUNT, fx 42501 INACTIVE, of P0002 request not found, pa P0002 request not found, pm 42501 not authorized', 'take over: Finance only');
-select pg_temp.ask('f1', pg_temp.takeq('r13'));
+select pg_temp.ask('f1', pg_temp.takeq('r13')) = 'ok' as taken;
 select is((pg_temp.req('r13')).requester_id, pg_temp.i('f1'), 'take over: the caller is the requester');
 select is((select data from payment_request_events where request_id = pg_temp.i('r13') and kind = 'taken_over'), jsonb_build_object('from', pg_temp.i('e2'), 'to', pg_temp.i('f1')), 'take over: the history names both people');
 do $$ begin perform pg_temp.resend('r13'), pg_temp.ask('pm', pg_temp.decide('r13', 'project')); end $$;
