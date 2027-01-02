@@ -56,6 +56,7 @@ insert into step values
   (7, 'removes no line', 'changes payment lists', format('select payment_list_remove(%L)::text', pg_temp.i('n1')), 'ok'),
   (8, 'moves no line', 'changes payment lists', format('select payment_list_move(%L, 1)::text', pg_temp.i('n1')), 'ok'),
   (9, 'sets no date', 'changes payment lists', format('select payment_list_set_date(%L, ''2027-02-01'')::text', pg_temp.i('n1')), 'ok'),
+  (12, 'sets no planned date of a list', 'changes payment lists', format('select payment_list_set_planned_date(%L, ''2027-02-01'')::text', pg_temp.i('l1')), 'ok'),
   (10, 'sends no list', 'sends payment lists', format('select payment_list_send(%L, %L) ->> ''status''', pg_temp.i('l1'), pg_temp.i('ex')), 'sent'),
   (11, 'recalls no list', 'recalls payment lists', format('select payment_list_recall(%L) ->> ''status''', pg_temp.i('l2')), 'recalled');
 select is(pg_temp.try('bo', s.q), '42501 the Billing Officer runs billing steps; Finance ' || s.sentence, 'refused: the Billing Officer ' || s.what) from step s order by s.n;

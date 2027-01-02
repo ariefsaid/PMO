@@ -16,6 +16,7 @@ create function public.payment_list_payable(p_fact jsonb, p_open numeric, p_hold
     'procurement_id', p_fact -> 'procurement_id', 'procurement_code', p_fact -> 'purchase_code', 'project_id', p_fact -> 'project_id', 'project_name', p_project,
     'payment_channel_id', case when p_channels then p_fact ->> 'payment_channel_id' end, 'payment_channel_name', case when p_channels then p_channel end,   -- mut:read_payable_channel
     'invoice_number', p_fact -> 'number', 'invoice_date', p_fact -> 'document_date', 'request_id', p_fact -> 'request_id', 'request_number', p_fact -> 'request_number',
+    'urgent', p_fact -> 'urgent', 'fast_track', p_fact -> 'fast_track', 'tax_open', p_fact -> 'tax_open',                               -- mut:read_handling
     'open_amount', p_open, 'currency', p_fact -> 'currency', 'hold', p_hold)
 $$;
 revoke all on function public.payment_list_payable(jsonb, numeric, text, text, boolean, text) from public, anon, authenticated, service_role;
@@ -150,21 +151,23 @@ begin
        and (v_id is null or (l.created_at, l.id) < (v_at, v_id))
      order by l.created_at desc, l.id desc limit v_limit + 1),
   shown as materialized (select p.* from page p order by p.created_at desc, p.id desc limit v_limit),
-  line as materialized (select x.list_id, (x.line).active as active, (x.line).decision as decision, x.currency, x.amount
+  line as materialized (select x.list_id, (x.line).active as active, (x.line).paid_at as paid_at, x.currency, x.amount
                           from public.payment_list_line_rows(v_org, array(select s.id from shown s)) x),
   sums as materialized (
     select g.list_id, jsonb_agg(jsonb_build_object('currency', g.currency, 'amount', g.amount) order by g.currency) as totals
       from (select l.list_id, l.currency, sum(l.amount) as amount from line l group by 1, 2) g group by g.list_id),
   counts as materialized (
-    select l.list_id, count(*) as lines, count(*) filter (where l.decision = 'pay' and not l.active) as paid from line l group by 1)
+    select l.list_id, count(*) as lines, count(*) filter (where l.paid_at is not null) as paid from line l group by 1)                -- mut:read_paid_count
   select coalesce(jsonb_agg(jsonb_build_object('id', s.id, 'title', s.title, 'status', s.status, 'planned_date', s.planned_date, 'created_at', s.created_at,
-           'sent_at', s.sent_at, 'decided_at', s.decided_at, 'sender_name', n.full_name, 'decider_name', d.full_name,
+           'sent_at', s.sent_at, 'decided_at', s.decided_at, 'created_by_name', m.full_name, 'sender_name', n.full_name, 'decider_name', d.full_name,
+           'decider_role', coalesce(d.built_in_role, d.role::text),
            'line_count', coalesce(k.lines, 0), 'paid_count', coalesce(k.paid, 0), 'totals', coalesce(u.totals, '[]'::jsonb)) order by s.created_at desc, s.id desc), '[]'::jsonb),
          case when (select count(*) from page) > v_limit then (select jsonb_build_object('created_at', z.created_at, 'id', z.id) from shown z order by z.created_at, z.id limit 1) end
     into v_rows, v_next
     from shown s
     left join sums u on u.list_id = s.id
     left join counts k on k.list_id = s.id
+    left join public.profiles m on m.id = s.created_by
     left join public.profiles n on n.id = s.sender_id
     left join public.profiles d on d.id = s.decider_id;
   return jsonb_build_object('rows', v_rows, 'paused', public.payment_request_off_reason(v_org) is not null, 'next_cursor', v_next);
@@ -189,8 +192,9 @@ begin
   select coalesce(jsonb_agg(public.payment_list_payable(r.fact, r.amount - r.paid, h.hold, j.name, v_channels, c.name) || jsonb_build_object(   -- mut:read_line_open
            'id', (r.line).id, 'position', (r.line).position, 'planned_date', (r.line).planned_date, 'decision', (r.line).decision, 'comment', (r.line).comment,
            'active', (r.line).active, 'paid_at', (r.line).paid_at, 'reference', (r.line).reference, 'paid_amount', r.paid,
-           'pay_refusal', case when v_pay and (r.line).active and (r.line).source_kind = 'bill'                                       -- mut:read_detail_refusal
-                            then nullif(split_part(public.payment_list_pay_refusal(v_org, r.procurement_id, (r.line).source_id, v_uid), ':', 1), '') end)
+           'pay_refusal', case when v_pay and (r.line).active then nullif(split_part(case (r.line).source_kind                        -- mut:read_detail_refusal
+                            when 'bill' then public.payment_list_pay_refusal(v_org, r.procurement_id, (r.line).source_id, v_uid)
+                            else public.payment_list_claim_refusal((r.line).source_id, v_uid) end, ':', 1), '') end)                  -- mut:read_detail_claim
            order by (r.line).position, (r.line).created_at, (r.line).id), '[]'::jsonb),                                               -- mut:read_detail_order
          array_agg(distinct (r.fact ->> 'requester_id')::uuid)
     into v_lines, v_requesters
@@ -207,7 +211,8 @@ begin
   return jsonb_build_object(
     'list', to_jsonb(v_list) || jsonb_build_object(
       'created_by_name', (select p.full_name from public.profiles p where p.id = v_list.created_by), 'sender_name', (select p.full_name from public.profiles p where p.id = v_list.sender_id),
-      'decider_name', (select p.full_name from public.profiles p where p.id = v_list.decider_id)),
+      'decider_name', (select p.full_name from public.profiles p where p.id = v_list.decider_id),
+      'decider_role', (select coalesce(p.built_in_role, p.role::text) from public.profiles p where p.id = v_list.decider_id)),
     'lines', v_lines,
     'totals', public.payment_list_totals(v_org, v_list.id),
     'events', coalesce((select jsonb_agg(to_jsonb(e) order by e.at, e.id)

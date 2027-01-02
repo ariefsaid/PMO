@@ -37106,6 +37106,10 @@ export type Database = {
         Args: { p_line_id: string; p_planned_date: string }
         Returns: undefined
       }
+      payment_list_set_planned_date: {
+        Args: { p_list_id: string; p_planned_date: string }
+        Returns: undefined
+      }
       payment_request_assert_no_duplicate_invoice: {
         Args: {
           p_except_request_id?: string

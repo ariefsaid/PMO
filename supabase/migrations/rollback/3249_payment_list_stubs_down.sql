@@ -9,6 +9,7 @@ drop function public.payment_list_decide(uuid, text, text);
 drop function public.payment_list_recall(uuid);
 drop function public.payment_list_send(uuid, uuid);
 drop function public.payment_list_set_date(uuid, date);
+drop function public.payment_list_set_planned_date(uuid, date);
 drop function public.payment_list_move(uuid, integer);
 drop function public.payment_list_remove(uuid);
 drop function public.payment_list_add_items(uuid, jsonb);

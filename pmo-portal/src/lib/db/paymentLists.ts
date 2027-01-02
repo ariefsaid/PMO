@@ -13,6 +13,7 @@ export const removeLine: Lists['remove'] = (lineId) => done(supabase.rpc('paymen
 export const moveLine: Lists['move'] = (lineId, position) => done(supabase.rpc('payment_list_move', { p_line_id: lineId, p_position: position }));
 /** The function takes null to clear the date. The generated types do not say that an argument may be null. */
 export const setLineDate: Lists['setDate'] = (lineId, plannedDate) => done(supabase.rpc('payment_list_set_date', { p_line_id: lineId, p_planned_date: plannedDate as string }));
+export const setListDate: Lists['setPlannedDate'] = (listId, plannedDate) => done(supabase.rpc('payment_list_set_planned_date', { p_list_id: listId, p_planned_date: plannedDate as string }));
 export const sendList: Lists['send'] = (listId, deciderId) => answerOf(supabase.rpc('payment_list_send', { p_list_id: listId, p_decider_id: deciderId }), ['list_id', 'status']);
 export const recallList: Lists['recall'] = (listId) => answerOf(supabase.rpc('payment_list_recall', { p_list_id: listId }), ['list_id', 'status']);
 export const decideLine: Lists['decide'] = (lineId, decision, comment) => answerOf(

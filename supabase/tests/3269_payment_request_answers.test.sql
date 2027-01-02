@@ -42,8 +42,8 @@ insert into t values
   ('context', 'purchase o?, required_documents a, channels a?, fast_track_enabled b, subcontract_capture_required b, default_currency s, paused b'),
   ('detail', 'request o, steps a, documents a, files a, events a, holders a, match_lines a, similar_bills a, order_comparison o?, paid_amount n, paused b, stuck b, may o'),
   ('may', 'edit b, send b, cancel b, decide_step_id s?, record_match_lines b, take_over b, link_order b, move_route b, set_first_payment_tax b, set_reference b'),
-  ('payable', 'source_kind s, source_id s, title s, payee_name s?, procurement_id s?, procurement_code s?, project_id s?, project_name s?, payment_channel_id s?, payment_channel_name s?, invoice_number s?, invoice_date s?, request_id s?, request_number s?, open_amount n, currency s, hold s?'),
-  ('export', 'route s, entity s, id s, number s?, date s?, project_name s?, supplier_name s?, procurement_code s?, request_number s?, invoice_number s?, description s?, amount n?, tax_amount n?, withheld_amount n?, currency s?, status s, requester_name s?, recorded_by_name s?, payment_channel_name s?, accounting_reference s?'),
+  ('payable', 'source_kind s, source_id s, title s, payee_name s?, procurement_id s?, procurement_code s?, project_id s?, project_name s?, payment_channel_id s?, payment_channel_name s?, invoice_number s?, invoice_date s?, request_id s?, request_number s?, open_amount n, currency s, hold s?, urgent b, fast_track b, tax_open b'),
+  ('export', 'route s, entity s, id s, number s?, date s?, project_name s?, supplier_name s?, procurement_code s?, request_number s?, invoice_number s?, description s?, amount n?, tax_amount n?, withheld_amount n?, currency s?, status s, requester_name s?, recorded_by_name s?, payment_channel_name s?, accounting_reference s?, supplier_tax_number s?, budget_category s?, file_names a'),
   ('history row', 'n n, case s, reason s?, warning s?'), ('reference row', 'n n, case s, reason s?');
 create function pg_temp.t(k text) returns text language sql as $$ select spec from t where t.k = $1 $$;
 
@@ -155,9 +155,9 @@ insert into a select 'purchases', pg_temp.call('a4', 'payment_list_add_from_purc
 insert into a select 'again', pg_temp.call('a4', 'payment_list_add_from_purchases(%L, %L)', two, array[pg_temp.i('c1'), pg_temp.i('c5')]::text) from l;
 insert into a select 'items', pg_temp.call('a4', 'payment_list_add_items(%L, %L)', two, jsonb_build_array(jsonb_build_object('source_kind', 'bill', 'source_id', pg_temp.i('e1')))::text) from l;
 select pg_temp.fits(j, 'added n, purchases n, skipped a', 'the answer of adding purchases') from a where k in ('purchases', 'again');
-select pg_temp.rows_fit(j -> 'skipped', 'invoice_id s, procurement_id s, title s, reason s, list_title s?', 'a skipped bill') from a where k = 'again';
+select pg_temp.rows_fit(j -> 'skipped', 'invoice_id s, procurement_id s, title s, number s?, reason s, list_title s?', 'a skipped bill') from a where k = 'again';
 select pg_temp.fits(j, 'added n, skipped a', 'the answer of adding bills') from a where k = 'items';
-select pg_temp.rows_fit(j -> 'skipped', 'source_kind s, source_id s, title s, reason s, list_title s?', 'a skipped bill or claim') from a where k = 'items';
+select pg_temp.rows_fit(j -> 'skipped', 'source_kind s, source_id s, title s, number s?, reason s, list_title s?', 'a skipped bill or claim') from a where k = 'items';
 select pg_temp.as('a4', format('select payment_list_set_date(%L, ''2027-02-01'')', x.id)), pg_temp.as('a4', format('select payment_list_move(%L, 2)', x.id)) from payment_list_lines x where x.source_id = pg_temp.i('e1');
 insert into a select 'send', pg_temp.call('a4', 'payment_list_send(%L, %L)', one, pg_temp.i('a2')::text) from l;
 insert into a select 'send two', pg_temp.call('a4', 'payment_list_send(%L, %L)', two, pg_temp.i('a2')::text) from l;
@@ -173,10 +173,10 @@ insert into a select 'one', pg_temp.call('a4', 'payment_list_detail(%L)', one) f
 insert into a values ('index', pg_temp.call('a4', 'payment_list_index(null, 1)'));
 select pg_temp.fits(j, 'rows a, paused b, next_cursor o?', 'the payment lists') from a where k = 'index';
 select pg_temp.fits(j -> 'next_cursor', 'created_at s, id s', 'the cursor of the payment lists') from a where k = 'index';
-select pg_temp.rows_fit(pg_temp.call('a4', 'payment_list_index()') -> 'rows', 'id s, title s, planned_date s?, status s, created_at s, sent_at s?, decided_at s?, line_count n, paid_count n, totals a, decider_name s?, sender_name s?', 'a payment list');
+select pg_temp.rows_fit(pg_temp.call('a4', 'payment_list_index()') -> 'rows', 'id s, title s, planned_date s?, status s, created_at s, sent_at s?, decided_at s?, line_count n, paid_count n, totals a, created_by_name s?, decider_name s?, decider_role s?, sender_name s?', 'a payment list');
 select pg_temp.rows_fit(pg_temp.call('a4', 'payment_list_index()') #> '{rows,0,totals}', 'currency s, amount n', 'a total of a payment list');
 select pg_temp.fits(j, 'list o, lines a, totals o, events a, decider_choices a, paused b, may o', 'one payment list') from a where k = 'one';
-select pg_temp.fits(j -> 'list', pg_temp.cols('payment_lists') || ', created_by_name s?, decider_name s?, sender_name s?', 'the list of one payment list') from a where k = 'one';
+select pg_temp.fits(j -> 'list', pg_temp.cols('payment_lists') || ', created_by_name s?, decider_name s?, decider_role s?, sender_name s?', 'the list of one payment list') from a where k = 'one';
 select pg_temp.rows_fit(j -> 'lines', pg_temp.t('payable') || ', id s, position n, planned_date s?, decision s?, comment s?, active b, paid_at s?, reference s?, paid_amount n, pay_refusal s?', 'a line') from a where k = 'one';
 select pg_temp.fits(j -> 'totals', 'currencies a, projects a, channels a?', 'the totals') from a where k = 'one';
 select pg_temp.rows_fit(j #> '{totals,currencies}', 'currency s, amount n, paid n', 'a total of a currency') from a where k = 'one';
@@ -238,9 +238,9 @@ create temp table written as
    where p.pronamespace = 'public'::regnamespace and p.proname like any (array['payment\_%', 'set\_payment\_%']) and p.proname not in ('payment_request_log', 'payment_list_log')
   union select 'request', 'event', kind from payment_request_events union select 'list', 'event', kind from payment_list_events;
 select is((select string_agg(distinct proname || ' ' || kind, ', ') from written where part = 'request' and kind <> all (array['created', 'sent', 'sent_again', 'file_added', 'file_replaced', 'file_unlinked', 'match_lines_recorded', 'step_approved',
-  'step_returned', 'step_skipped', 'approved', 'bill_created', 'bill_linked', 'rejected', 'cancelled', 'holders_changed', 'taken_over', 'order_linked', 'route_changed', 'tax_chosen', 'direct_bill_recorded', 'paid', 'imported'])), null, 'each event of a request has a kind of the contract');
+  'step_returned', 'step_skipped', 'approved', 'bill_created', 'bill_linked', 'rejected', 'cancelled', 'holders_changed', 'taken_over', 'order_linked', 'route_changed', 'tax_chosen', 'direct_bill_recorded', 'paid', 'imported', 'bill_sent', 'bill_sent_again'])), null, 'each event of a request has a kind of the contract');
 select is((select string_agg(distinct proname || ' ' || kind, ', ') from written where part = 'list' and kind <> all (array['created', 'line_added', 'line_removed', 'line_moved', 'date_set', 'sent', 'recalled', 'line_decided', 'decided', 'line_paid',
-  'done', 'cancelled'])), null, 'each event of a payment list has a kind of the contract');
+  'done', 'cancelled', 'line_dated', 'rest_moved', 'rest_marked_pay'])), null, 'each event of a payment list has a kind of the contract');
 select ok((select count(distinct kind) from written where part = 'request') >= 8 and (select count(distinct kind) from written where part = 'list') >= 9, 'the kinds were found');
 
 select * from finish();

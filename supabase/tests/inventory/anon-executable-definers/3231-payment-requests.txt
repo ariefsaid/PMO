@@ -18,6 +18,7 @@ payment_list_record_payment
 payment_list_remove
 payment_list_send
 payment_list_set_date
+payment_list_set_planned_date
 payment_request_attach
 payment_request_bill_files
 payment_request_cancel

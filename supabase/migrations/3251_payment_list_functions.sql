@@ -9,9 +9,10 @@
 -- The open amount of a bill is what the supplier still receives: gross less withheld tax and back-charges, less Paid payments. Back-charges are in it
 -- because guard_payment_net_of_deduction (1186) never lets that part be paid. A Paid payment without a bill applies to the oldest bills first.
 -- The requester of a line is the requester of its request. For a bill without a request it is the requester of the purchase, for a claim the claimant.
--- Locks: a list row is locked before its lines change. Additions of one organisation go one after the other, and payment_list_lines_active_uq holds the
+-- Locks: a list row is locked before its lines change. Additions and recalls of one organisation go one after the other, because both make lines active:
+-- payment_list_add_lock comes after the lock of the list row and before the first line. payment_list_lines_active_uq holds the
 -- rule that a bill or a claim is active on one list.
--- New internal parts, closed to every role: payment_list_item_facts, payment_list_lock, payment_list_may_read,
+-- New internal parts, closed to every role: payment_list_item_facts, payment_list_lock, payment_list_add_lock, payment_list_may_read,
 -- payment_list_log, payment_list_finish, payment_list_decider_refusal, payment_list_add_sources, payment_list_close_decision.
 -- drops: payment_list_create(text,date) | "raise exception 'PR_NOT_BUILT: this function is not built yet' using errcode = '0A000';" | the stub body
 -- drops: payment_list_add_from_purchases(uuid,uuid[]) | "raise exception 'PR_NOT_BUILT: this function is not built yet' using errcode = '0A000';" | the stub body
@@ -19,6 +20,7 @@
 -- drops: payment_list_remove(uuid) | "raise exception 'PR_NOT_BUILT: this function is not built yet' using errcode = '0A000';" | the stub body
 -- drops: payment_list_move(uuid,integer) | "raise exception 'PR_NOT_BUILT: this function is not built yet' using errcode = '0A000';" | the stub body
 -- drops: payment_list_set_date(uuid,date) | "raise exception 'PR_NOT_BUILT: this function is not built yet' using errcode = '0A000';" | the stub body
+-- drops: payment_list_set_planned_date(uuid,date) | "raise exception 'PR_NOT_BUILT: this function is not built yet' using errcode = '0A000';" | the stub body
 -- drops: payment_list_send(uuid,uuid) | "raise exception 'PR_NOT_BUILT: this function is not built yet' using errcode = '0A000';" | the stub body
 -- drops: payment_list_recall(uuid) | "raise exception 'PR_NOT_BUILT: this function is not built yet' using errcode = '0A000';" | the stub body
 -- drops: payment_list_decide(uuid,text,text) | "raise exception 'PR_NOT_BUILT: this function is not built yet' using errcode = '0A000';" | the stub body
@@ -43,7 +45,7 @@ revoke all on function public.payment_request_bill_open_amount(uuid) from public
 create function public.payment_list_item_facts(p_org uuid, p_bills uuid[], p_claims uuid[])
  returns table (source_kind text, source_id uuid, procurement_id uuid, purchase_code text, title text, number text, party_name text, project_id uuid,
                 payment_channel_id uuid, currency text, open_amount numeric, state text, requester_id uuid, request_id uuid, request_number text,
-                tax_open boolean, document_date date)
+                tax_open boolean, document_date date, urgent boolean, fast_track boolean)
   language sql stable set search_path = public, pg_temp as $$
   with bill as materialized (
     select i.* from public.procurement_invoices i where i.id = any (p_bills) and i.org_id = p_org),                                   -- mut:pl_facts_bill_org
@@ -54,7 +56,8 @@ create function public.payment_list_item_facts(p_org uuid, p_bills uuid[], p_cla
          case when r.invoice_id is null or p.status in ('Cancelled', 'Rejected') then 'not_live'                                      -- mut:pl_facts_live
               when r.open_amount <= 0 then 'nothing_open' else 'live' end,                                                            -- mut:pl_facts_nothing
          case when q.id is not null then q.requester_id else p.requested_by_id end, q.id, q.number,                                   -- mut:pl_facts_requester
-         coalesce(q.handling = 'fast_track' and q.tax_confirmed_at is null, false), b.invoice_date
+         coalesce(q.handling = 'fast_track' and q.tax_confirmed_at is null, false), b.invoice_date,
+         coalesce(q.handling = 'urgent', false), coalesce(q.handling = 'fast_track', false)
     from bill b
     join public.procurements p on p.id = b.procurement_id
     left join rest r on r.invoice_id = b.id
@@ -64,7 +67,7 @@ create function public.payment_list_item_facts(p_org uuid, p_bills uuid[], p_cla
   select 'claim', e.id, null, null, e.title, e.claim_number, f.full_name, e.project_id, null, e.currency, o.open_amount,
          case when e.status not in ('Approved', 'Paid') or e.imprest_float_id is not null then 'not_live'                              -- mut:pl_facts_claim
               when o.open_amount <= 0 then 'nothing_open' else 'live' end,                        -- paid, or covered by the advance
-         e.claimant_id, null, null, false, e.submitted_at::date
+         e.claimant_id, null, null, false, e.submitted_at::date, false, false
     from public.expense_claims e
    cross join lateral (select case when e.status = 'Approved' then e.amount - case when e.advance_id is null then 0                    -- mut:pl_facts_advance
                  else least(e.amount, greatest(coalesce(public.expense_advance_outstanding(e.advance_id), 0), 0)) end else 0 end as open_amount) o
@@ -88,6 +91,13 @@ begin
   return v;
 end $$;
 revoke all on function public.payment_list_lock(uuid, text[]) from public, anon, authenticated, service_role;
+
+-- One step of an organisation at a time makes lines active: an addition or a recall. Two lists that take the same bills in another order never wait for each other.
+create function public.payment_list_add_lock(p_org uuid) returns void
+  language sql volatile set search_path = public, pg_temp as $$
+  select pg_advisory_xact_lock(hashtextextended('payment-list-add:' || p_org::text, 0));
+$$;
+revoke all on function public.payment_list_add_lock(uuid) from public, anon, authenticated, service_role;
 
 -- Whether the caller reads the list: the rule of the policies of payment_lists (3250).
 create function public.payment_list_may_read(p_list public.payment_lists) returns boolean
@@ -151,7 +161,7 @@ begin
 end $$;
 revoke all on function public.payment_list_decider_refusal(uuid, uuid, uuid, uuid) from public, anon, authenticated, service_role;
 
--- Adds bills and claims in the order of the input. Returns {added, purchases, skipped: [{source_kind, source_id, procurement_id, title, reason, list_title}]}.
+-- Adds bills and claims in the order of the input. Returns {added, purchases, skipped: [{source_kind, source_id, procurement_id, title, number, reason, list_title}]}.
 -- The two functions of the contract take the keys that each answers.
 -- A bill that is on another open list stays there and the answer names that list. The exception is a bill of which a part was paid from a decided
 -- list: its rest moves to this list, where it needs a new decision.
@@ -162,7 +172,7 @@ begin
   if exists (select 1 from unnest(p_kinds, p_ids) s(k, id) where s.k is null or s.k not in ('bill', 'claim') or s.id is null) then
     raise exception 'a line is a bill or a claim with an id' using errcode = '22023';
   end if;
-  perform pg_advisory_xact_lock(hashtextextended('payment-list-add:' || p_org::text, 0));   -- two lists that take the same bills in another order never wait for each other
+  perform public.payment_list_add_lock(p_org);
   select coalesce(max(l.position), 0) into v_pos from public.payment_list_lines l where l.list_id = p_list_id and (l.active or l.decision is not null);
   if v_pos + cardinality(p_ids) > 1000 then raise exception 'a payment list has at most 1000 lines' using errcode = '22023'; end if;   -- one answer carries a whole list
   for f in
@@ -189,7 +199,7 @@ begin
           perform 1 from public.payment_lists p where p.id = v_other.list_id for update;      -- the lock order of a payment: the list, then its line
           if coalesce(public.payment_request_bill_open_amount(f.source_id), 0) <= 0 then v_reason := 'nothing_open'; exit; end if;   -- paid while this call waited
           update public.payment_list_lines set active = false where id = v_other.id and active;
-          perform public.payment_list_log(p_org, v_other.list_id, v_other.id, 'line_removed', null, jsonb_build_object('moved_to', p_list_id));   -- mut:pl_add_rest_event
+          perform public.payment_list_log(p_org, v_other.list_id, v_other.id, 'rest_moved', null, jsonb_build_object('moved_to', p_list_id));   -- mut:pl_add_rest_event
           perform public.payment_list_finish(p_org, v_other.list_id);
         else
           exit;
@@ -209,7 +219,8 @@ begin
       v_line := null;
     else
       v_skipped := v_skipped || jsonb_build_object('source_kind', f.source_kind, 'source_id', f.source_id, 'procurement_id', f.procurement_id, 'title', f.title,
-        'reason', v_reason, 'list_title', v_list);
+        'number', f.number, 'reason', v_reason,                                                                                        -- mut:pl_add_number
+         'list_title', v_list);
     end if;
   end loop;
   return jsonb_build_object('added', v_added, 'purchases', (select count(distinct u) from unnest(v_purchases) u), 'skipped', v_skipped);
@@ -348,7 +359,22 @@ begin
   v_list := public.payment_list_lock((select l.list_id from public.payment_list_lines l where l.id = p_line_id), array['draft', 'recalled']);
   update public.payment_list_lines set planned_date = p_planned_date where id = p_line_id and active;
   if not found then raise exception 'payment list line not found' using errcode = 'P0002'; end if;
-  perform public.payment_list_log(v_list.org_id, v_list.id, p_line_id, 'date_set', null, jsonb_build_object('planned_date', p_planned_date));
+  perform public.payment_list_log(v_list.org_id, v_list.id, p_line_id, 'line_dated', null, jsonb_build_object('planned_date', p_planned_date));
+end $$;
+
+create or replace function public.payment_list_set_planned_date(p_list_id uuid, p_planned_date date) returns void
+  language plpgsql volatile security definer set search_path = public, pg_temp as $$
+declare v_list public.payment_lists;
+begin
+  perform public.assert_not_light();
+  perform public.assert_is_active_member();
+  perform public.assert_feature_on((select public.auth_org_id()), 'procurement');
+  perform public.payment_request_require_on();
+  if (select public.auth_role()) is distinct from 'Finance' then raise exception 'only Finance changes a payment list' using errcode = '42501'; end if;   -- mut:pl_plan_role
+  perform public.payment_request_refuse_billing_officer('changes payment lists');                                       -- mut:pl_plan_billing
+  v_list := public.payment_list_lock(p_list_id, array['draft', 'recalled']);                                                          -- mut:pl_plan_state
+  update public.payment_lists set planned_date = p_planned_date where id = v_list.id;
+  perform public.payment_list_log(v_list.org_id, v_list.id, null, 'date_set', null, jsonb_build_object('planned_date', p_planned_date));
 end $$;
 
 -- ── send and recall ────────────────────────────────────────────────────────────────────────────────
@@ -389,6 +415,7 @@ begin
   if (select public.auth_role()) is distinct from 'Finance' then raise exception 'only Finance recalls a payment list' using errcode = '42501'; end if;   -- mut:pl_recall_role
   perform public.payment_request_refuse_billing_officer('recalls payment lists');                                     -- mut:pl_recall_billing
   v_list := public.payment_list_lock(p_list_id, array['sent']);                                                                       -- mut:pl_recall_state
+  perform public.payment_list_add_lock(v_list.org_id);                                                                                -- mut:pl_recall_lock
   for l in select x.id, x.active from public.payment_list_lines x where x.list_id = v_list.id and x.decision is not null order by x.position loop
     update public.payment_list_lines set decision = null, comment = null where id = l.id;
     if not l.active then
@@ -465,6 +492,7 @@ begin
                                                       array(select c.source_id from marked c where c.source_kind = 'claim')) f
       on f.source_kind = m.source_kind and f.source_id = m.source_id;
   get diagnostics v_marked = row_count;
+  perform public.payment_list_log(v_list.org_id, v_list.id, null, 'rest_marked_pay', null, jsonb_build_object('marked', v_marked));   -- mut:pl_rest_mark
   v_status := public.payment_list_close_decision(v_list);
   return jsonb_build_object('list_id', v_list.id, 'status', v_status, 'marked', v_marked);
 end $$;

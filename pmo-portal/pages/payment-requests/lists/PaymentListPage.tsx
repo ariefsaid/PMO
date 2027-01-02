@@ -23,6 +23,7 @@ import { ListBuild } from './ListBuild';
 import { ListDecide } from './ListDecide';
 import { LIST_TONE, isDraft } from './listModel';
 import { ListPay } from './ListPay';
+import { useDeciderRoleName } from './lineFacts';
 
 const INDEX = '/finance/payment-lists';
 
@@ -30,10 +31,11 @@ const INDEX = '/finance/payment-lists';
 const HolderLine: React.FC<{ detail: PaymentListDetail }> = ({ detail: { list } }) => {
   const { t } = useTranslation('paymentLists');
   const me = useAuth().currentUser?.id;
+  const roleName = useDeciderRoleName();
   const decided = list.decider_name && list.decided_at ? ` ${t('head.decidedBy', { name: list.decider_name, date: formatDay(list.decided_at) })}` : '';
   const proposed = list.sender_name && list.sent_at ? ` ${t('head.proposed', { name: list.sender_name, date: formatDay(list.sent_at) })}` : '';
   if (isDraft(list.status)) return <RecordHolderLine unavailable={list.created_by_name ? t('head.heldByPerson', { name: list.created_by_name }) : t('head.heldByFinance')} next={t('head.nextSend')} />;
-  if (list.status === 'sent') return <RecordHolderLine unavailable={<>{t('head.waitingFor')} <strong className="font-semibold">{list.decider_id === me ? t('head.you') : list.decider_name}</strong>.{proposed}</>} />;
+  if (list.status === 'sent') return <RecordHolderLine unavailable={<>{t('head.waitingFor')} <strong className="font-semibold">{list.decider_id === me ? t('head.you') : list.decider_name}</strong>{list.decider_id !== me && list.decider_role && `, ${roleName(list.decider_role)}`}.{proposed}</>} />;
   if (list.status === 'done') return <RecordHolderLine unavailable={<>{t('head.finished')}{decided}</>} />;
   if (list.status === 'cancelled') return <RecordHolderLine unavailable={t('head.cancelled')} />;
   return <RecordHolderLine unavailable={<>{t('head.heldByFinance')}{decided}</>} />;

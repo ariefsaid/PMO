@@ -18,6 +18,9 @@
 --   mut:pl_read_opm (3251) ....... 'an Operational Manager opens no list'
 --   mut:read_detail_reader ....... 'only a reader opens a list'
 --   mut:read_detail_refusal ...... 'the line says why this person may not pay it'
+--   mut:read_detail_claim ....... 'a claim line says why this person may not pay it'
+--   mut:read_paid_count ......... 'the rest of a bill that moved to another list is not counted as paid'
+--   mut:read_handling ........... 'a line shows that it is urgent, or that it came by the fast track with its tax still open'
 --   mut:read_detail_order ........ 'the lines stand in the order of the list'
 --   mut:read_detail_choices ...... 'the deciders to choose from'
 begin;
@@ -103,7 +106,16 @@ select is(pg_temp.ids(pg_temp.cand('L')), '0e01=100.00 0801=40.00 0e02=200.00 0e
 select is(pg_temp.ids(pg_temp.cand('L', f)), w, 'the picker finds by ' || f) from (values ('two BILLS', '0e01=100.00 0e02=200.00'), ('inv-0e03', '0e03=54.50'), ('req-1', '0e04=80.00'), ('taxi', '0801=40.00'), ('100%', null)) x(f, w);
 select is((select r - 'source_id' - 'procurement_id' - 'project_id' - 'request_id' - 'payment_channel_id' from jsonb_array_elements(pg_temp.cand('L', 'req-1') -> 'rows') r),
   '{"source_kind": "bill", "procurement_code": "PL-0c03", "title": "From a request", "invoice_number": "INV-0e04", "payee_name": "Supplier Alpha", "project_name": "Site 3", "payment_channel_name": null, "currency": "IDR", "open_amount": 80.00,
-    "invoice_date": "2026-01-04", "request_number": "REQ-1", "hold": null, "postponed_by": null, "on_list_title": null}'::jsonb, 'a row says what the bill is');
+    "invoice_date": "2026-01-04", "request_number": "REQ-1", "urgent": false, "fast_track": false, "tax_open": false, "hold": null, "postponed_by": null, "on_list_title": null}'::jsonb, 'a row says what the bill is');
+create function pg_temp.handled(h text, confirmed boolean) returns text language plpgsql as $$
+declare r text; begin
+  set local session_replication_role = replica;
+  update payment_requests set handling = h, handling_reason = 'Site stops', tax_confirmed_at = case when confirmed then now() end where id = pg_temp.i('0901');
+  set local session_replication_role = origin;
+  select concat_ws(' ', x ->> 'urgent', x ->> 'fast_track', x ->> 'tax_open') into r from jsonb_array_elements(pg_temp.cand('L', 'req-1') -> 'rows') x; raise exception using errcode = 'ZZ001', message = r;
+exception when sqlstate 'ZZ001' then return sqlerrm; end $$;
+select is(pg_temp.handled(h, c), w, 'a line shows that it is urgent, or that it came by the fast track with its tax still open: ' || h || ' ' || c) from (values
+  ('urgent', false, 'true false false'), ('fast_track', false, 'false true true'), ('fast_track', true, 'false true false'), ('normal', false, 'false false false')) x(h, c, w);
 select is(pg_temp.run(u, format('select payment_list_candidates(%L)', pg_temp.m('L'))), w, 'only Finance opens the picker: not ' || u) from (values
   ('00a1', '42501'), ('00a2', '42501'), ('00a3', '42501'), ('00a5', '42501'), ('00a8', '42501'), ('00a9', '42501'), ('00b1', 'P0002')) x(u, w);
 set local session_replication_role = replica;
@@ -167,6 +179,16 @@ update payment_requests set requester_id = pg_temp.i('00a6') where id = pg_temp.
 set local session_replication_role = origin;
 select is(split_part(pg_temp.lines(pg_temp.det('00a6', 'L'), 'pay_refusal'), ',', 1), '0e04 PR_PAYER_REQUESTER', 'the line says why this person may not pay it');
 select is(split_part(pg_temp.lines(pg_temp.det('00a4', 'L'), 'pay_refusal'), ',', 1), '0e04 -', 'another Finance person may pay it');
+create function pg_temp.claim_as(u text, claimant text, approver text) returns text language plpgsql as $$
+declare r text; begin
+  set local session_replication_role = replica;
+  update expense_claims set claimant_id = pg_temp.i(claimant), approved_by_id = pg_temp.i(approver) where id = pg_temp.i('0801');
+  set local session_replication_role = origin;
+  select coalesce(x ->> 'pay_refusal', '-') into r from jsonb_array_elements(pg_temp.det(u, 'L') -> 'lines') x where x ->> 'source_kind' = 'claim'; raise exception using errcode = 'ZZ001', message = r;
+exception when sqlstate 'ZZ001' then return sqlerrm; end $$;
+select is(pg_temp.claim_as(u, c, a), w, 'a claim line says why this person may not pay it: ' || w) from (values
+  ('00a6', '00a6', '00a3', 'PR_PAYER_REQUESTER'), ('00a6', '00a5', '00a6', 'PR_PAYER_APPROVER'), ('00a4', '00a5', '00a6', '-'), ('00a2', '00a2', '00a3', '-')) x(u, c, a, w);
+select is((pg_temp.det('00a4', 'L') -> 'list' ->> 'decider_role'), 'Executive', 'the list names the job role of its decider');
 select is(pg_temp.det('00a2', 'L') -> 'may' -> 'pay', 'false', 'the decider does not pay');
 set local session_replication_role = replica;
 update payment_requests set requester_id = pg_temp.i('00a7') where id = pg_temp.i('0901');
@@ -211,9 +233,13 @@ select set_config('request.jwt.claims', '', true);
 update profiles set role = 'Executive', built_in_role = null where id = pg_temp.i('00a2');
 select is(pg_temp.titles(pg_temp.idx('00a4', null, 1)) || ' then ' || pg_temp.titles(pg_temp.idx('00a4', pg_temp.idx('00a4', null, 1) -> 'next_cursor', 1)), 'Next then January', 'the pages hold every list once');
 select is(pg_temp.idx('00a4') -> 'next_cursor', 'null', 'the last page has no cursor');
+select is((select r ->> 'decider_role' from jsonb_array_elements(pg_temp.idx('00a4') -> 'rows') r where r ->> 'title' = 'Next'), null, 'a list without a decider has no job role');
 select is((select r - 'id' - 'created_at' - 'sent_at' - 'decided_at' - 'planned_date' from jsonb_array_elements(pg_temp.idx('00a4') -> 'rows') r where r ->> 'title' = 'January'),
-  '{"title": "January", "status": "ready", "sender_name": "Finance", "decider_name": "Executive", "line_count": 6, "paid_count": 1,
+  '{"title": "January", "status": "ready", "sender_name": "Finance", "created_by_name": "Finance", "decider_name": "Executive", "decider_role": "Executive", "line_count": 6, "paid_count": 1,
     "totals": [{"currency": "IDR", "amount": 470.00}, {"currency": "USD", "amount": 54.50}]}'::jsonb, 'a list shows its people, its lines and its amount for each currency');
+
+select pg_temp.run('00a4', format('select payment_list_add_items(%L, %L)', pg_temp.m('N'), jsonb_build_array(jsonb_build_object('source_kind', 'bill', 'source_id', pg_temp.i('0e01')))));
+select is((select r ->> 'paid_count' from jsonb_array_elements(pg_temp.idx('00a4') -> 'rows') r where r ->> 'title' = 'January'), '1', 'the rest of a bill that moved to another list is not counted as paid');
 
 -- ── more bills than one page ───────────────────────────────────────────────────────────────────────
 set local session_replication_role = replica;

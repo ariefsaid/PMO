@@ -98,7 +98,9 @@
     "tax_chosen": "Withheld tax chosen",
     "direct_bill_recorded": "Bill recorded without a request",
     "paid": "Paid",
-    "imported": "Imported"
+    "imported": "Imported",
+    "bill_sent": "Bill sent to the connected system",
+    "bill_sent_again": "Bill sent again to the connected system"
   },
   "listStatus": {
     "draft": "Draft",
@@ -121,7 +123,10 @@
     "decided": "Every line decided",
     "line_paid": "Payment recorded",
     "done": "Done",
-    "cancelled": "Cancelled"
+    "cancelled": "Cancelled",
+    "line_dated": "Planned date of a line changed",
+    "rest_moved": "Rest of a line moved to another list",
+    "rest_marked_pay": "The rest marked Pay"
   },
   "decision": {
     "pay": "Pay",

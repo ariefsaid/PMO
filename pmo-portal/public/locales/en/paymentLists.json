@@ -17,6 +17,7 @@
   "blockedBy": "{{bill}} of this purchase is on hold",
   "blockedByOther": "Another bill of this purchase is on hold",
   "fastTrack": "Fast track",
+  "urgent": "Urgent",
   "estimated": "Estimated, tax not confirmed",
   "cancel": "Cancel",
   "save": "Save",

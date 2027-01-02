@@ -50,7 +50,7 @@ const AnswerDialog: React.FC<{ answer: Answer; onClose: () => void }> = ({ answe
             <Table aria-label={t('add.left', { count: skipped.length })}>
               <LineHead columns={[{ key: 'bill', label: t('add.bill') }, { key: 'reason', label: t('add.reason'), className: 'w-1/2' }]} />
               <TableBody>
-                {skipped.map((bill) => <TableRow key={bill.invoice_id}><TableCell className={`${LINE_CELL} break-words font-medium`}>{bill.title}</TableCell><TableCell className={LINE_CELL}>{why(bill)}</TableCell></TableRow>)}
+                {skipped.map((bill) => <TableRow key={bill.invoice_id}><TableCell className={`${LINE_CELL} break-words`}><span className="block font-medium">{bill.title}</span>{bill.number && <span className="block text-muted-foreground">{bill.number}</span>}</TableCell><TableCell className={LINE_CELL}>{why(bill)}</TableCell></TableRow>)}
               </TableBody>
             </Table>
           </div>
@@ -102,7 +102,7 @@ export const AddToList: React.FC<AddToListProps> = ({ purchaseIds, onAdded }) =>
               {drafts.length > 0 && <div className="max-h-72 overflow-y-auto">
                 {drafts.map((row) => (
                   <button key={row.id} type="button" disabled={busy} className={ITEM} onClick={() => void add({ id: row.id, title: row.title, count: row.line_count })}>
-                    <span className="min-w-0"><span className="block break-words font-medium">{t('shortTitle', { title: row.title })}</span>{' '}<span className="block break-words text-muted-foreground">{[t('add.draft'), t('bills', { count: row.line_count }), row.sender_name].filter(Boolean).join(' · ')}</span></span>
+                    <span className="min-w-0"><span className="block break-words font-medium">{t('shortTitle', { title: row.title })}</span>{' '}<span className="block break-words text-muted-foreground">{[t('add.draft'), t('bills', { count: row.line_count }), row.sender_name ?? row.created_by_name].filter(Boolean).join(' · ')}</span></span>
                   </button>
                 ))}
               </div>}

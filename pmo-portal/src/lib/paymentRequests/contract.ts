@@ -55,11 +55,14 @@ export type BudgetCategory = Enums<'budget_category'>;
 export const REQUEST_EVENT_KINDS = [
   'created', 'sent', 'sent_again', 'file_added', 'file_replaced', 'file_unlinked', 'match_lines_recorded', 'step_approved', 'step_returned',
   'step_skipped', 'approved', 'bill_created', 'bill_linked', 'rejected', 'cancelled', 'holders_changed', 'taken_over', 'order_linked',
-  'route_changed', 'tax_chosen', 'direct_bill_recorded', 'paid', 'imported',
+  'route_changed', 'tax_chosen', 'direct_bill_recorded', 'paid', 'imported', 'bill_sent', 'bill_sent_again',
 ] as const;
 export type PaymentRequestEventKind = (typeof REQUEST_EVENT_KINDS)[number];
 /** `payment_list_events.kind`. */
-export const LIST_EVENT_KINDS = ['created', 'line_added', 'line_removed', 'line_moved', 'date_set', 'sent', 'recalled', 'line_decided', 'decided', 'line_paid', 'done', 'cancelled'] as const;
+export const LIST_EVENT_KINDS = [
+  'created', 'line_added', 'line_removed', 'line_moved', 'line_dated', 'date_set', 'rest_moved', 'sent', 'recalled', 'line_decided', 'rest_marked_pay',
+  'decided', 'line_paid', 'done', 'cancelled',
+] as const;
 export type PaymentListEventKind = (typeof LIST_EVENT_KINDS)[number];
 
 /** Every refusal code of the epic. The text of each is `refusals:<CODE>` in English and Indonesian. */
@@ -94,7 +97,7 @@ export const CLIENT_FUNCTIONS = {
   },
   paymentLists: {
     create: 'payment_list_create', addFromPurchases: 'payment_list_add_from_purchases', addItems: 'payment_list_add_items',
-    remove: 'payment_list_remove', move: 'payment_list_move', setDate: 'payment_list_set_date', send: 'payment_list_send',
+    remove: 'payment_list_remove', move: 'payment_list_move', setDate: 'payment_list_set_date', setPlannedDate: 'payment_list_set_planned_date', send: 'payment_list_send',
     recall: 'payment_list_recall', decide: 'payment_list_decide', markRestPay: 'payment_list_mark_rest_pay',
     recordPayment: 'payment_list_record_payment', candidates: 'payment_list_candidates', list: 'payment_list_index', get: 'payment_list_detail',
   },
@@ -267,8 +270,8 @@ export interface PaymentRequestErpBillFacts {
 
 export type PaymentListItemInput = { source_kind: PaymentListSourceKind; source_id: string };
 export type PaymentListSkipReason = 'on_other_list' | 'nothing_open' | 'not_live';
-export interface AddFromPurchasesAnswer { added: number; purchases: number; skipped: { invoice_id: string; procurement_id: string; title: string; reason: PaymentListSkipReason; list_title: string | null }[] }
-export interface AddItemsAnswer { added: number; skipped: { source_kind: PaymentListSourceKind; source_id: string; title: string; reason: PaymentListSkipReason; list_title: string | null }[] }
+export interface AddFromPurchasesAnswer { added: number; purchases: number; skipped: { invoice_id: string; procurement_id: string; title: string; number: string | null; reason: PaymentListSkipReason; list_title: string | null }[] }
+export interface AddItemsAnswer { added: number; skipped: { source_kind: PaymentListSourceKind; source_id: string; title: string; number: string | null; reason: PaymentListSkipReason; list_title: string | null }[] }
 export interface ListStatusAnswer { list_id: string; status: PaymentListStatus }
 export interface DecideLineAnswer { line_id: string; list_id: string; status: PaymentListStatus; undecided: number }
 export interface MarkRestPayAnswer extends ListStatusAnswer { marked: number }
@@ -283,6 +286,8 @@ export interface PayableFacts {
   project_id: string | null; project_name: string | null; payment_channel_id: string | null; payment_channel_name: string | null;
   invoice_number: string | null; invoice_date: string | null; request_id: string | null; request_number: string | null;
   open_amount: number; currency: string; hold: PaymentHold;
+  /** `tax_open`: the bill came by the fast track and nobody confirmed its withheld tax, so the amount is an estimate. */
+  urgent: boolean; fast_track: boolean; tax_open: boolean;
 }
 /** `postponed_by` is the title of the last list that marked it Not now. */
 export interface PaymentListCandidate extends PayableFacts { postponed_by: string | null; on_list_title: string | null }
@@ -290,7 +295,9 @@ export type PaymentListCandidateCursor = { invoice_date: string | null; id: stri
 export interface PaymentListCandidatePage { rows: PaymentListCandidate[]; next_cursor: PaymentListCandidateCursor | null }
 export interface CurrencyTotal { currency: string; amount: number }
 export interface PaymentListIndexRow extends Pick<PaymentListRow, 'id' | 'title' | 'planned_date' | 'status' | 'created_at' | 'sent_at' | 'decided_at'> {
-  line_count: number; paid_count: number; totals: CurrencyTotal[]; decider_name: string | null; sender_name: string | null;
+  line_count: number; paid_count: number; totals: CurrencyTotal[]; created_by_name: string | null; decider_name: string | null; sender_name: string | null;
+  /** The job role of the decider: a built-in role, or the access level of a person without one. */
+  decider_role: string | null;
 }
 export type PaymentListCursor = { created_at: string; id: string };
 export interface PaymentListIndexPage { rows: PaymentListIndexRow[]; paused: boolean; next_cursor: PaymentListCursor | null }
@@ -306,7 +313,7 @@ export interface PaymentListTotals {
   channels: (CurrencyTotal & { payment_channel_id: string | null; payment_channel_name: string | null })[] | null;
 }
 export interface PaymentListDetail {
-  list: PaymentListRow & { created_by_name: string | null; decider_name: string | null; sender_name: string | null };
+  list: PaymentListRow & { created_by_name: string | null; decider_name: string | null; decider_role: string | null; sender_name: string | null };
   lines: PaymentListLine[]; totals: PaymentListTotals; events: (PaymentListEventRow & { actor_name: string | null })[];
   /** The people who may decide this list: an Executive or Admin who did not send it and requested none of its payments. */
   decider_choices: PersonName[]; paused: boolean;
@@ -317,12 +324,14 @@ export interface PaymentListDetail {
 
 /** `n` is the row number in the file. A missing entity means `request`. */
 export type AccountingReferenceImportRow = { n: number; request_number: string | null; accounting_reference: string | null; entity?: string | null };
-export const REFERENCE_IMPORT_REASONS = ['number_unknown', 'reference_blank', 'reference_too_long', 'entity_unknown'] as const;
+export const REFERENCE_IMPORT_REASONS = ['number_unknown', 'reference_blank', 'reference_too_long', 'entity_unknown', 'repeated_in_file'] as const;
 export type AccountingReferenceImportReason = (typeof REFERENCE_IMPORT_REASONS)[number];
 export interface AccountingReferenceImportOutcome { n: number; case: 'new' | 'changed' | 'unchanged' | 'refused'; reason: AccountingReferenceImportReason | null }
 export interface PaymentExportRow {
   route: 'request' | 'direct' | 'imported'; entity: AccountingReferenceEntity; id: string; number: string | null; date: string | null; project_name: string | null;
   supplier_name: string | null; procurement_code: string | null; request_number: string | null; invoice_number: string | null; description: string | null;
+  /** The live files of the record itself. */
+  supplier_tax_number: string | null; budget_category: PaymentRequestRow['budget_category']; file_names: string[];
   amount: number | null; tax_amount: number | null; withheld_amount: number | null; currency: string | null; status: string; requester_name: string | null;
   recorded_by_name: string | null; payment_channel_name: string | null; accounting_reference: string | null;
 }
@@ -402,6 +411,8 @@ export interface PaymentListRepository {
   /** The first line has position 1. */
   move(lineId: string, position: number): Promise<void>;
   setDate(lineId: string, plannedDate: string | null): Promise<void>;
+  /** The planned date of the whole list. A line with a date of its own keeps it. */
+  setPlannedDate(listId: string, plannedDate: string | null): Promise<void>;
   send(listId: string, deciderId: string): Promise<ListStatusAnswer>;
   recall(listId: string): Promise<ListStatusAnswer>;
   decide(lineId: string, decision: PaymentListDecision, comment?: string | null): Promise<DecideLineAnswer>;

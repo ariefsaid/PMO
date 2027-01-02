@@ -43,6 +43,12 @@ describe('all payment lists', () => {
     expect(second.getByText('USD 53')).toBeInTheDocument();
   });
 
+  it('names the person who made a list that nobody sent yet', () => {
+    calls.lists = pages([indexRow({ sender_name: null, created_by_name: 'Rina Sari' })]);
+    show('/finance/payment-lists');
+    expect(screen.getByText('12 bills · Rina Sari')).toBeInTheDocument();
+  });
+
   it('makes a list for one planned date and opens it', async () => {
     calls.m.create.mutateAsync.mockResolvedValue('list-9');
     show('/finance/payment-lists');
@@ -92,6 +98,11 @@ describe('one payment list', () => {
     calls.me = 'dewi';
     open(detail('sent', [line(1)], {}, { decider_id: 'dewi', decider_name: 'Dewi Lestari', sender_name: 'Tono Wijaya', sent_at: '2026-11-10T03:00:00Z' }));
     expect(screen.getByTestId('record-holder-line')).toHaveTextContent(/Waiting for you\. Proposed by Tono Wijaya, 10 Nov/);
+  });
+
+  it('names the job role of the decider to everyone else', () => {
+    open(detail('sent', [line(1)], {}, { decider_id: 'dewi', decider_name: 'Dewi Lestari', decider_role: 'Executive', sender_name: 'Tono Wijaya', sent_at: '2026-11-10T03:00:00Z' }));
+    expect(screen.getByTestId('record-holder-line')).toHaveTextContent(/Waiting for Dewi Lestari, Executive\./);
   });
 
   it('recalls a sent list after the person confirms it', async () => {

@@ -57,7 +57,7 @@ export const repositories: Repositories = {
   paymentRequests: lazyRepository(() => import('./vendorWithholdingSlips').then((module) => module.paymentRequestRepository),
     { saveSettings: true, readSettings: true, saveRequiredDocument: true, archiveRequiredDocument: true, list: true, get: true, context: true, saveDraft: true, attach: true, upload: true, fileUrl: true, detach: true, send: true, cancel: true, decide: true, recordMatchLines: true, saveStepPeople: true, refreshHolders: true, takeOver: true, linkOrder: true, moveRoute: true, setFirstPaymentTax: true, fastTrackBills: true, billFiles: true, erpBillFacts: true, importPreview: true, importSave: true, importResult: true }),
   paymentLists: lazyRepository(() => import('./vendorWithholdingSlips').then((module) => module.paymentListRepository),
-    { create: true, addFromPurchases: true, addItems: true, remove: true, move: true, setDate: true, send: true, recall: true, decide: true, markRestPay: true, recordPayment: true, candidates: true, list: true, get: true }),
+    { create: true, addFromPurchases: true, addItems: true, remove: true, move: true, setDate: true, setPlannedDate: true, send: true, recall: true, decide: true, markRestPay: true, recordPayment: true, candidates: true, list: true, get: true }),
   accountingReferences: lazyRepository(() => import('./vendorWithholdingSlips').then((module) => module.accountingReferenceRepository),
     { set: true, importPreview: true, importSave: true, exportRows: true, krCounts: true }),
   supplyRisk: lazyRepository(() => import('./supplyRisk').then((module) => module.supplyRiskRepository),

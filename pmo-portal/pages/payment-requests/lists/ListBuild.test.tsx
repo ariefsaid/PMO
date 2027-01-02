@@ -5,15 +5,15 @@ import { MemoryRouter } from 'react-router';
 import { ToastProvider } from '@/src/components/blocks/Toast';
 import { detail, line, mutationSpies, pages, refusal, shownAlert } from './paymentLists.testkit';
 
-const calls = vi.hoisted(() => ({ m: {} as never as ReturnType<typeof import('./paymentLists.testkit').mutationSpies>, fast: [] as object[] }));
+const calls = vi.hoisted(() => ({ m: {} as never as ReturnType<typeof import('./paymentLists.testkit').mutationSpies> }));
 vi.mock('@/src/hooks/useProcurementRecords', () => ({
-  usePaymentListMutations: () => calls.m, useFastTrackBills: () => ({ data: calls.fast }), usePaymentListCandidates: () => pages([]),
+  usePaymentListMutations: () => calls.m, usePaymentListCandidates: () => pages([]),
 }));
 import { ListBuild } from './ListBuild';
 
 const show = (d = detail('draft', [line(1), line(2), line(3)], { decider_choices: [{ id: 'dewi', name: 'Dewi Lestari' }, { id: 'eka', name: 'Eka Putra' }] })) =>
   render(<MemoryRouter><ToastProvider><ListBuild detail={d} /></ToastProvider></MemoryRouter>);
-beforeEach(() => { calls.m = mutationSpies(); calls.fast = []; });
+beforeEach(() => { calls.m = mutationSpies(); });
 const rowMenu = async (name: string, item: string) => {
   await userEvent.click(screen.getByRole('button', { name }));
   await userEvent.click(await screen.findByRole('menuitem', { name: item }));
@@ -63,11 +63,28 @@ describe('building a payment list', () => {
   it('gives a row its own planned date', async () => {
     show();
     await rowMenu('Actions for Bill 1', 'Change the planned date');
-    const field = await screen.findByLabelText(/Planned date/);
+    const field = within(await screen.findByRole('dialog')).getByLabelText(/Planned date/);
     fireEvent.change(field, { target: { value: '16 Nov 2026' } });
     fireEvent.blur(field);
     await userEvent.click(screen.getByRole('button', { name: 'Save' }));
     expect(calls.m.setDate.mutateAsync).toHaveBeenCalledWith({ lineId: 'l1', plannedDate: '2026-11-16' });
+  });
+
+  const setListDay = (text: string) => { const field = screen.getByRole('textbox', { name: 'Planned date' }); fireEvent.change(field, { target: { value: text } }); fireEvent.blur(field); return field; };
+  it('changes the planned date of the list', () => {
+    show();
+    expect(screen.getByRole('textbox', { name: 'Planned date' })).toHaveValue('12 Nov 2026');
+    setListDay('16 Nov 2026');
+    expect(calls.m.setPlannedDate.mutateAsync).toHaveBeenCalledWith({ listId: 'list-1', plannedDate: '2026-11-16' });
+    setListDay('');
+    expect(calls.m.setPlannedDate.mutateAsync).toHaveBeenLastCalledWith({ listId: 'list-1', plannedDate: null });
+  });
+
+  it('puts the stored date back when the change is refused', async () => {
+    calls.m.setPlannedDate.mutateAsync.mockRejectedValue(refusal('PR_LIST_STATE'));
+    show();
+    const field = setListDay('16 Nov 2026');
+    await waitFor(() => expect(field).toHaveValue('12 Nov 2026'));
   });
 
   it('does not send before a person is chosen, and says why', async () => {
@@ -104,12 +121,20 @@ describe('building a payment list', () => {
   });
 
   it('marks a fast track bill without a chosen tax as an estimate', () => {
-    calls.fast = [{ invoice_id: 'b1', procurement_id: 'p1', request_id: 'r', number: 'PP-1', tax_confirmed: false, estimated_withheld: null, estimated_withheld_type: null }];
-    show();
+    show(detail('draft', [line(1, { fast_track: true, tax_open: true }), line(2), line(3, { fast_track: true })]));
     const first = within(screen.getByTestId('list-line-l1'));
     expect(first.getByText('Fast track')).toBeInTheDocument();
     expect(first.getByText('Estimated, tax not confirmed')).toBeInTheDocument();
     expect(within(screen.getByTestId('list-line-l2')).queryByText('Fast track')).not.toBeInTheDocument();
+    const confirmed = within(screen.getByTestId('list-line-l3'));
+    expect(confirmed.getByText('Fast track')).toBeInTheDocument();
+    expect(confirmed.queryByText('Estimated, tax not confirmed')).not.toBeInTheDocument();
+  });
+
+  it('marks an urgent bill', () => {
+    show(detail('draft', [line(1, { urgent: true }), line(2)]));
+    expect(within(screen.getByTestId('list-line-l1')).getByText('Urgent')).toBeInTheDocument();
+    expect(within(screen.getByTestId('list-line-l2')).queryByText('Urgent')).not.toBeInTheDocument();
   });
 
   it('offers no action to a person who may only read the draft', () => {
