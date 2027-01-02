@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { ALL_ROLES } from './coarseRoles';
+import { visibleNavItems } from '@/src/components/shell/navVisibility';
+import { UserRole } from '@/types';
 import { can, type Action, type Entity, type PolicyContext, type Role } from './policy';
 
 const roles = (action: Action, entity: Entity, rest: Partial<PolicyContext> = {}) =>
@@ -58,6 +60,15 @@ describe('the Billing Officer reads no payment', () => {
 
   it('has no right on a payment list', () => {
     for (const action of ['view', 'create', 'edit', 'send', 'pay'] as const) expect(finance(action, 'paymentList'), action).toBe(false);
+  });
+
+  it('the menu hides the payment lists and keeps the payment requests', () => {
+    const menu = (builtInRoleKey: string) => visibleNavItems({
+      role: UserRole.Finance, realRole: UserRole.Finance, featureEnabled: () => true, canViewStatements: true, userViewsEnabled: true, hasEligibleTimesheets: true, paymentRequestsEnabled: true,
+      may: (action, entity) => finance(action, entity, { builtInRoleKey }),
+    }).map((item) => item.to).filter((to) => to === '/finance/payment-lists' || to === '/payment-requests');
+    expect(menu('finance_officer')).toEqual(['/finance/payment-lists', '/payment-requests']);
+    expect(menu('billing_officer')).toEqual(['/payment-requests']);
   });
 
   it('has the rights of a requester on a payment request, and none of Finance', () => {
