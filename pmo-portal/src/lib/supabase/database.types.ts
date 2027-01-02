@@ -32155,6 +32155,10 @@ export type Database = {
       }
       agent_dispatch_tick: { Args: never; Returns: undefined }
       api_client_request_guard: { Args: never; Returns: undefined }
+      api_connections_renew: {
+        Args: { p_min_age?: string; p_role?: unknown }
+        Returns: boolean
+      }
       apply_billing_step_template_to_work_order: {
         Args: { p_template: string; p_work_order: string }
         Returns: number

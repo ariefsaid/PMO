@@ -42699,6 +42699,16 @@
     },
     {
       "schema": "public",
+      "name": "api_connections_renew",
+      "arguments": "p_role name DEFAULT 'authenticator'::name, p_min_age interval DEFAULT '00:00:20'::interval",
+      "argumentNames": [
+        "p_role",
+        "p_min_age"
+      ],
+      "execute": false
+    },
+    {
+      "schema": "public",
       "name": "append_progress_claim_author",
       "arguments": "",
       "argumentNames": null,
