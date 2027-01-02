@@ -1,5 +1,6 @@
--- Rollback of 3244: my_waiting_decisions is the definition of 3186 again. Roll back 3247 first.
-create or replace function public.my_waiting_decisions()
+-- Rollback of 3244: my_waiting_decisions is the definition of 3186 again, with its five columns. Roll back 3247 first.
+drop function public.my_waiting_decisions();
+create function public.my_waiting_decisions()
   returns table (kind text, record_id uuid, project_id uuid, title text, created_at timestamptz)
   language plpgsql stable security definer set search_path = public, pg_temp as $$
 declare v_org uuid := public.auth_org_id(); v_uid uuid := auth.uid(); v_role user_role := public.auth_role();
@@ -1033,4 +1034,5 @@ begin
   return v_out || jsonb_build_object('failed', v_failed);
 end $$;
 
-drop function public.payment_request_waiting_purchases(uuid[]);
+revoke all on function public.my_waiting_decisions() from public, anon;
+grant execute on function public.my_waiting_decisions() to authenticated, service_role;

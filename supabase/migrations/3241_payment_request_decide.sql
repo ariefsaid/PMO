@@ -548,8 +548,12 @@ begin
       when not public.payment_request_person_may_decide('fast_track', v_uid) then 'not_eligible'
       when public.domain_externally_owned(r.org_id, 'procurement') then 'erp_owned'
       when public.payment_request_purchase_state_refusal(p.id, 'Ordered', r.org_id) is not null then 'purchase_closed'
-      -- The approval also approves the purchase, so it needs a person whom the approval route of the purchase names. An Admin is not bound to the route.
-      when p.status = 'Requested' and (select public.auth_role()) is distinct from 'Admin' and not (v_uid = any (public.payment_request_project_holders(r.id))) then 'needs_purchase_approver' end;   -- mut:pr_fast_blocked_approver
+      -- The approval also approves the purchase, so it needs a person whom transition_procurement accepts: never its requester, and a person of its
+      -- approval route unless that route is open to every approver. An Admin is not bound to the route.
+      when p.status = 'Requested' and (p.requested_by_id = v_uid or ((select public.auth_role()) is distinct from 'Admin' and not exists (
+        select 1 from public.spend_approval_route(p.org_id, p.project_id, p.budget_category, public.procurement_request_amount(p.id), p.currency, p.requested_by_id,
+                                                  v_uid, public.procurement_submitted_at(p.id), p.id) w
+         where w.route = 'flat' or v_uid = any (w.approver_ids)))) then 'needs_purchase_approver' end;                                     -- mut:pr_fast_blocked_approver
   end if;
   if r.handling = 'fast_track' then
     select jsonb_build_object('withheld_type', e.data -> 'withheld_type', 'withheld_amount', case when v_priced then e.data -> 'withheld_amount' end, 'at', e.at, 'by_id', e.actor_id) into v_choice

@@ -58,6 +58,7 @@ do $$ begin perform pg_temp.purchase('p3'), pg_temp.request('r3', 'p3', '{"handl
 select is(pg_temp.blocked(array['ex', 'f1', 'en', 'ad'], 'r3'), 'ad -, en -, ex -, f1 -', 'fast track: no reason while the holder can approve, and none for a person who holds no step');
 select is(pg_temp.blocked(array['ex', 'f1'], 'r4'), 'ex -, f1 needs_purchase_approver', 'fast track: a purchase that waits for its approval needs a person who may approve it');
 select is((select string_agg(k || ' ' || left(pg_temp.try(k, pg_temp.decide('r4', 'fast_track')), 21), ', ' order by k) from unnest(array['ex', 'f1']) k), 'ex approved, f1 42501 approval routin', 'fast track: and the decision answers the same');
+-- A route that is open to every approver names its default approvers only, and accepts the others too: 3269_payment_request_whole_path, 'three: the Executive decides it'.
 update procurements set status = 'Cancelled' where id = pg_temp.i('p3');
 update payment_requests set status = 'waiting' where id = pg_temp.i('r3');
 update payment_request_steps set status = 'waiting' where request_id = pg_temp.i('r3');

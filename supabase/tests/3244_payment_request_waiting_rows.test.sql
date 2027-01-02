@@ -7,6 +7,7 @@
 --   mut:pr_wait_holder .. 'each request waits for the holders of its step' and 'and never for its requester'
 --   mut:pr_wait_list .... 'a list waits for the person it was sent to'
 --   mut:pr_wait_fast .... 'a fast track request comes first'
+--   mut:pr_wait_amount .. the section 'the facts of a waiting request'
 --   mut:pr_one_row_step, pr_one_row_count, pr_one_row_list, pr_one_row_home .. the section 'one row for one decision'
 begin;
 create extension if not exists pgtap;
@@ -74,7 +75,29 @@ update organizations set payment_requests_enabled = true where id = pg_temp.i('o
 -- The purchase page still approves, and that closes the project step.
 select is(pg_temp.ask('pm', format('select transition_procurement(%L, ''Approved'', ''Fine'')::text', pg_temp.i('na'))) || ' ' || pg_temp.steps('ra'), 'ok project done, documents waiting, tax waiting', 'one row: an approval on the purchase page closes the project step');
 select is(pg_temp.seen('pm') || ' / ' || pg_temp.seen('ex'), 'count 1 | list Purchase nf | home Purchase nf / count 1 | list N-rf · Request rf | home N-rf · Request rf', 'one row: and both rows of it are gone');
-select is(has_function_privilege('anon', 'public.payment_request_waiting_purchases(uuid[])', 'execute'), false, 'one row: a visitor does not call the part that names the purchases');
-select is(pg_temp.try('en', format('select payment_request_waiting_purchases(%L::uuid[])::text', array[pg_temp.i('ra'), pg_temp.i('rf')])), '{}', 'one row: it names nothing to a person who holds no step');
+select is(pg_temp.try('ex', 'select string_agg(coalesce(x.purchase_id::text, ''none''), '', '') from my_waiting_decisions() x where x.record_id = ' || quote_literal(pg_temp.i('rf'))), pg_temp.i('nf')::text, 'one row: the request names the purchase that its holder decides with it');
+
+-- ── the facts of a waiting request ─────────────────────────────────────────────────────────────────
+-- The same four facts stand in the list, in the Approvals read and in the Home read. The amount is what the supplier bills, tax included.
+create function pg_temp.facts(u text) returns text language sql as $$
+  select concat_ws(' | ', 'list ' || pg_temp.try(u, 'select string_agg(concat_ws('', '', x.requester_name, coalesce(trim_scale(x.amount)::text, ''no amount''), x.currency, coalesce(x.project_name, ''no project'')), ''; '') from my_waiting_decisions() x where x.kind = ''payment_request'''),
+    'inbox ' || pg_temp.try(u, 'select string_agg(concat_ws('', '', x ->> ''requester_name'', coalesce(trim_scale((x ->> ''amount'')::numeric)::text, ''no amount''), x ->> ''currency'', coalesce(x ->> ''project_name'', ''no project'')), ''; '') from jsonb_array_elements(approvals_inbox() -> ''decisions'') x where x ->> ''kind'' = ''payment_request'''),
+    'home ' || pg_temp.try(u, 'select string_agg(concat_ws('', '', e -> ''row'' ->> ''requesterName'', coalesce(trim_scale((e -> ''row'' ->> ''amount'')::numeric)::text, ''no amount''), e -> ''row'' ->> ''currency'', coalesce(e -> ''row'' ->> ''projectName'', ''no project'')), ''; '') from jsonb_path_query(my_home_needs(), ''strict $.**?(@.kind == "payment_request" && exists(@.row))'') e')) $$;
+update payment_requests set amount = 100, tax_treatment = 'exclusive', tax_amount = 11 where id = pg_temp.i('rf');
+create function pg_temp.same(f text) returns text language sql as $$ select format('list %1$s | inbox %1$s | home %1$s', f) $$;
+select is(pg_temp.facts('ex'), pg_temp.same((select concat_ws(', ', p.full_name, '111', r.currency, j.name) from payment_requests r join profiles p on p.id = r.requester_id join projects j on j.id = r.project_id where r.id = pg_temp.i('rf'))),
+  'facts: the requester, the amount with its tax and the project');
+update payment_requests set amount = 111, tax_treatment = 'inclusive' where id = pg_temp.i('rf');
+select matches(pg_temp.facts('ex'), '^list [^|]*, 111, .* home [^|]*, 111, ', 'facts: an amount that includes its tax is not counted twice');
+-- Without the price right only a person whose decision the request records reads its amount.
+delete from payment_request_readers where request_id = pg_temp.i('rf') and user_id = pg_temp.i('ex') and reason in ('holder', 'decider');
+set local session_replication_role = replica;
+update organizations set hide_prices_from_requesters = true where id = pg_temp.i('org');
+update profiles set built_in_role = 'executive' where id = pg_temp.i('ex');
+delete from built_in_role_capabilities where role_key = 'executive' and capability = 'sees_prices';
+set local session_replication_role = origin;
+select matches(pg_temp.facts('ex'), '^list [^|]*, no amount, .* home [^|]*, no amount, ', 'facts: a person without the price right reads no amount');
+select is(pg_temp.try('pm', 'select count(*) filter (where kind <> ''payment_request'' and num_nonnulls(requester_name, amount, currency, project_name, purchase_id) > 0) from my_waiting_decisions()'), '0', 'facts: the other kinds carry none');
+select is(has_function_privilege('anon', 'public.my_waiting_decisions()', 'execute'), false, 'a visitor does not read the list');
 select * from finish();
 rollback;
