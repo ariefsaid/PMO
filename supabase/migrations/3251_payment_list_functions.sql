@@ -9,7 +9,8 @@
 -- The open amount of a bill is what the supplier still receives: gross less withheld tax and back-charges, less Paid payments. Back-charges are in it
 -- because guard_payment_net_of_deduction (1186) never lets that part be paid. A Paid payment without a bill applies to the oldest bills first.
 -- The requester of a line is the requester of its request. For a bill without a request it is the requester of the purchase, for a claim the claimant.
--- Locks: a list row is locked before its lines change. Two people who add one bill at the same moment meet on payment_list_lines_active_uq.
+-- Locks: a list row is locked before its lines change. Additions of one organisation go one after the other, and payment_list_lines_active_uq holds the
+-- rule that a bill or a claim is active on one list.
 -- New internal parts, closed to every role: payment_list_open_amounts, payment_list_item_facts, payment_list_lock, payment_list_may_read,
 -- payment_list_log, payment_list_finish, payment_list_decider_refusal, payment_list_add_sources, payment_list_close_decision.
 -- drops: payment_list_create(text,date) | "raise exception 'PR_NOT_BUILT: this function is not built yet' using errcode = '0A000';" | the stub body
@@ -188,6 +189,7 @@ begin
   if exists (select 1 from unnest(p_kinds, p_ids) s(k, id) where s.k is null or s.k not in ('bill', 'claim') or s.id is null) then
     raise exception 'a line is a bill or a claim with an id' using errcode = '22023';
   end if;
+  perform pg_advisory_xact_lock(hashtextextended('payment-list-add:' || p_org::text, 0));   -- two lists that take the same bills in another order never wait for each other
   select coalesce(max(l.position), 0) into v_pos from public.payment_list_lines l where l.list_id = p_list_id and (l.active or l.decision is not null);
   if v_pos + cardinality(p_ids) > 1000 then raise exception 'a payment list has at most 1000 lines' using errcode = '22023'; end if;   -- one answer carries a whole list
   for f in
@@ -211,6 +213,8 @@ begin
          where l.org_id = p_org and l.source_kind = f.source_kind and l.source_id = f.source_id and l.active;
         continue when v_other.id is null;                                                 -- the other line ended meanwhile: try again
         if v_other.status = 'ready' and v_other.decision = 'pay' and v_other.payment_id is not null and v_other.list_id <> p_list_id then   -- mut:pl_add_rest
+          perform 1 from public.payment_lists p where p.id = v_other.list_id for update;      -- the lock order of a payment: the list, then its line
+          if coalesce(public.payment_request_bill_open_amount(f.source_id), 0) <= 0 then v_reason := 'nothing_open'; exit; end if;   -- paid while this call waited
           update public.payment_list_lines set active = false where id = v_other.id and active;
           perform public.payment_list_log(p_org, v_other.list_id, v_other.id, 'rest_moved', null, jsonb_build_object('list_id', p_list_id));
           perform public.payment_list_finish(p_org, v_other.list_id);
@@ -218,7 +222,7 @@ begin
           exit;
         end if;
       end loop;
-      if v_line is null then v_reason := 'on_other_list'; v_list := v_other.title; end if;
+      if v_line is null and v_reason is null then v_reason := 'on_other_list'; v_list := v_other.title; end if;
     end if;
     if v_reason is null then
       v_pos := v_pos + 1; v_added := v_added + 1; v_purchases := v_purchases || f.procurement_id;
