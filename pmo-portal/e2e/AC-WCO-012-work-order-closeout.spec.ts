@@ -100,7 +100,10 @@ test('AC-WCO-012 required close-out items are done with documents, then the work
     await page.goto('/projects/' + projectId + '/orders');
     await page.getByRole('row', { name: new RegExp(number) }).getByRole('button', { name: 'Row actions', exact: true }).click();
     await page.getByRole('menuitem', { name: 'Close order' }).click();
+    // Leaving the page before the answer aborts the save.
+    const closed = page.waitForResponse((response) => response.url().includes('/rpc/transition_work_order'));
     await page.getByRole('button', { name: 'Close work order' }).click();
+    expect((await closed).ok()).toBe(true);
     await page.goto('/work-orders/' + workOrderId);
     await openWorkOrderArea(page, 'checks');
     await expect(page.getByTestId('closeout-summary')).toContainText('by ' + profile.data.full_name);
