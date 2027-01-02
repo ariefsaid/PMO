@@ -142,9 +142,10 @@ describe('listProjectCostAmounts', () => {
     h.queue.push({ data: [
       row({ source: 'expense_claim', record_id: 'claim-1', amount: '150000.00', reference: 'EC-1', work_order_id: 'A' }),
       row({ source: 'expense_claim', record_id: 'claim-2', amount: null, reason: 'not-posted', work_order_id: 'A' }),
+      row({ source: 'expense_claim', record_id: 'claim-3', amount: null, reason: 'counted-with-purchase', work_order_id: 'A' }),
     ], error: null });
     const lines = await dal.listProjectCostAmounts('p1');
-    expect(lines.map((l) => [l.source, l.reason, l.amount])).toEqual([['expense_claim', 'counted', '150000.00'], ['expense_claim', 'not-posted', null]]);
+    expect(lines.map((l) => [l.source, l.reason, l.amount])).toEqual([['expense_claim', 'counted', '150000.00'], ['expense_claim', 'not-posted', null], ['expense_claim', 'counted-with-purchase', null]]);
   });
 
   it('marks labour before the start date, and leaves every other row as it was', async () => {

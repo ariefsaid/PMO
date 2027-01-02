@@ -46169,6 +46169,60 @@
     },
     {
       "schema": "public",
+      "name": "claim_line_purchases",
+      "arguments": "p_org uuid, p_projects uuid[]",
+      "argumentNames": [
+        "p_org",
+        "p_projects",
+        "line_id",
+        "claim_id",
+        "procurement_id",
+        "amount",
+        "status"
+      ],
+      "execute": false
+    },
+    {
+      "schema": "public",
+      "name": "claim_lines_in_project_cost",
+      "arguments": "p_projects uuid[], p_statuses text[] DEFAULT ARRAY['Approved'::text, 'Paid'::text]",
+      "argumentNames": [
+        "p_projects",
+        "p_statuses",
+        "line_id",
+        "claim_id",
+        "amount"
+      ],
+      "execute": false
+    },
+    {
+      "schema": "public",
+      "name": "claim_lines_in_spend_approval",
+      "arguments": "p_projects uuid[]",
+      "argumentNames": [
+        "p_projects",
+        "line_id",
+        "in_project_cost",
+        "in_open_order"
+      ],
+      "execute": true
+    },
+    {
+      "schema": "public",
+      "name": "claim_lines_in_work_order_cost",
+      "arguments": "p_project uuid, p_bills uuid[], p_balances uuid[]",
+      "argumentNames": [
+        "p_project",
+        "p_bills",
+        "p_balances",
+        "line_id",
+        "claim_id",
+        "amount"
+      ],
+      "execute": false
+    },
+    {
+      "schema": "public",
       "name": "claim_ops_job_lease",
       "arguments": "p_job text, p_holder uuid, p_ttl interval",
       "argumentNames": [
@@ -46212,6 +46266,17 @@
         "signed_headroom"
       ],
       "execute": false
+    },
+    {
+      "schema": "public",
+      "name": "claims_on_open_orders",
+      "arguments": "p_projects uuid[]",
+      "argumentNames": [
+        "p_projects",
+        "project_id",
+        "amount"
+      ],
+      "execute": true
     },
     {
       "schema": "public",
@@ -48495,6 +48560,17 @@
         "p_projects",
         "p_from",
         "p_to"
+      ],
+      "execute": false
+    },
+    {
+      "schema": "public",
+      "name": "dp_list_after",
+      "arguments": "p_now text[], p_new text[], p_before jsonb",
+      "argumentNames": [
+        "p_now",
+        "p_new",
+        "p_before"
       ],
       "execute": false
     },
