@@ -4,8 +4,8 @@
 -- For one supplier nothing is left out first. So the answers for each supplier together must be the answer for the whole organisation, for every role.
 -- The same rows are also given as fixed figures, and 3372 compares both reads with the earlier bodies.
 -- MUTATION NOTES (break the line tagged in 3380; the named assertion must go red; restore):
---   mut:due_paid_bill (the compare of the amount removed) ....... 'each purchase owes the expected amount', 'the whole organisation is the sum of its suppliers'
---   mut:due_currency (the currency or the state removed) ........ 'each purchase owes the expected amount'
+--   mut:due_paid_bill (the amount or the currency left out) ....... 'each purchase owes the expected amount', 'the whole organisation is the sum of its suppliers'
+--   mut:due_paid_only (the state or a cancelled payment left in)  'each purchase owes the expected amount'
 --   mut:due_linked (the linked documents removed) ............... 'each purchase owes the expected amount'
 --   mut:due_invoiced (the state removed) ........................ 'each purchase owes the expected amount'
 --   the filter on due removed from purchase ..................... 'the plan reads only the purchases that can owe'

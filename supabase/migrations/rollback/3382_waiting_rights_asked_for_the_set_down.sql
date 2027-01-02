@@ -282,3 +282,8 @@ $function$
 ;
 
 drop function public.daily_reports_may_decide(uuid[]);
+
+create or replace function public.payment_request_rank(p_status text, p_handling text) returns integer
+  language sql immutable set search_path = public, pg_temp as $$
+  select case when p_status = 'waiting' and p_handling = 'urgent' then 0 when p_status = 'waiting' and p_handling = 'fast_track' then 1 else 2 end   -- mut:rank
+$$;

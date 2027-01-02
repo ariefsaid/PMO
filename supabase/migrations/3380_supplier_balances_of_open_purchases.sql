@@ -1,8 +1,8 @@
 -- The supplier balances of a whole organisation look in detail only at the purchases that can owe something.
 -- The home list of Finance, Executive and Admin shows the totals of supplier_open_balances. That function added up every bill and every payment of every
 -- purchase twice, and then threw away the purchases without a balance: in a large organisation 16,000 of 18,000. It took the largest part of the home list.
--- A purchase is in the answer when its status is Vendor Invoiced or when it owes something. It owes nothing when each of its bills has one payment that covers
--- the whole bill and no document of the accounting system is linked to it. Those purchases are left out first, with one pass over the bills. A bill that is
+-- A purchase is in the answer when its status is Vendor Invoiced or when it owes something. It owes nothing when each of its bills has one payment of exactly
+-- the whole bill and no document of the accounting system is linked to it. Those purchases are left out first, with one pass over the bills and the payments. A bill that is
 -- paid in parts stays in, and the rest of the function decides as before. For one supplier nothing is left out first, because those purchases are few.
 -- What a bill costs after tax, withheld tax and deductions is now one small function, which both reads ask.
 -- Same rows, same figures, same access: all functions run with the rights of the caller, and create or replace keeps the grants.
@@ -66,12 +66,14 @@ create or replace function public.supplier_open_balances(p_vendor uuid default n
  returns table (procurement_id uuid, currency text, bill_count integer, first_bill_date date, unpaid numeric)
   language sql stable set search_path = public, pg_temp as $$
   with due as (                                                                                               -- read only for the whole organisation (3380)
+    -- A bill owes nothing here when one payment is exactly its whole cost. A payment that is larger leaves the bill in, and the rest of the function decides.
+    -- The payments are a hashed list. A join compared each bill with each payment in a small organisation, as the planner expects one row (3372).
     select i.procurement_id from public.procurement_invoices i
-     where i.org_id = (select public.auth_org_id()) and not exists (                                                                  -- mut:due_paid_bill
-       select 1 from public.payments y
-        where y.invoice_id = i.id and y.currency = i.currency and y.org_id = (select public.auth_org_id()) and y.status = 'Paid'      -- mut:due_currency
-          and coalesce(y.erp_docstatus, 1) <> 2 and y.erp_cancelled_at is null
-          and y.amount >= public.payment_bill_net(i.amount, i.tax_treatment, i.tax_amount, i.withheld_amount, i.deduction_amount))
+     where i.org_id = (select public.auth_org_id())
+       and ((i.id, i.currency, public.payment_bill_net(i.amount, i.tax_treatment, i.tax_amount, i.withheld_amount, i.deduction_amount)) in (          -- mut:due_paid_bill
+         select y.invoice_id, y.currency, y.amount from public.payments y
+          where y.org_id = (select public.auth_org_id()) and y.status = 'Paid'                                                        -- mut:due_paid_only
+            and coalesce(y.erp_docstatus, 1) <> 2 and y.erp_cancelled_at is null and y.invoice_id is not null and y.amount is not null)) is not true
     union all
     select l.procurement_id from public.procurement_erp_links l where l.org_id = (select public.auth_org_id())),                      -- mut:due_linked
   purchase as materialized (

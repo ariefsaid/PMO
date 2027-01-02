@@ -41,6 +41,8 @@ insert into daily_site_reports (id, org_id, project_id, work_order_id, work_date
     from generate_series(1, 40) n, generate_series(1, 8) d;
 insert into daily_site_reports (id, org_id, project_id, work_order_id, work_date, status, author_id, submitted_at)
   select pg_temp.i('odr' || n), pg_temp.i('other'), pg_temp.i('oprj'), pg_temp.i('owo' || n), current_date, 'submitted', pg_temp.i('of'), now() from generate_series(1, 3) n;
+-- The documents step names its people. One is an operational manager, who decides no cost without a project.
+insert into payment_request_step_people (org_id, step, user_id) select pg_temp.i('org'), 'documents', pg_temp.i(k) from unnest(array['om', 'f1', 'pm2']) k;
 -- Ordered purchases that wait for a delivery record: of two people, and one of nobody.
 insert into procurements (id, org_id, title, requested_by_id, status, total_value, currency, project_id)
   select pg_temp.i('del' || n), pg_temp.i('org'), 'Delivery ' || n, pg_temp.i((array['en', 'pm', null])[1 + n % 3]), 'Ordered', 100, 'IDR', pg_temp.i('prj') from generate_series(1, 9) n;
