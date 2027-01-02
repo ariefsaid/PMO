@@ -342,5 +342,27 @@ select is((select count(*)::int from procurements), 0, 'AC-OPM-006 another organ
 select is((select count(*)::int from expense_claims), 0, 'AC-OPM-006 another organisation''s Operational Manager reads none of these expense claims');
 select throws_ok($$select get_project_finances('28410000-0000-0000-0000-0000000000c1')$$, 'P0002', null, 'AC-OPM-006 another organisation''s Operational Manager is refused the money position');
 select throws_ok($$select activate_budget_version('28410000-0000-0000-0000-0000000000f2')$$, '42501', null, 'AC-OPM-006 another organisation''s Operational Manager cannot activate the budget');
+-- AC-OPM-010 a line of an expense claim is the own record of the claimant; the link to a purchase (3280) follows the write rule of the purchase
+reset role;
+select set_config('request.jwt.claims', '', true);
+insert into procurements (id, org_id, project_id, title, requested_by_id, currency) values
+ ('28410000-0000-0000-0000-0000000000d4', '28410000-0000-0000-0000-000000000001', '28410000-0000-0000-0000-0000000000c3', 'Own site pipe', '28410000-0000-0000-0000-0000000000a2', 'IDR');
+insert into expense_claims (id, org_id, kind, claimant_id, project_id, title, amount, status) values
+ ('28410000-0000-0000-0000-0000000000e3', '28410000-0000-0000-0000-000000000001', 'claim', '28410000-0000-0000-0000-0000000000a1', '28410000-0000-0000-0000-0000000000c1', 'Ops trip to site A', 0, 'Draft'),
+ ('28410000-0000-0000-0000-0000000000e4', '28410000-0000-0000-0000-000000000001', 'claim', '28410000-0000-0000-0000-0000000000a1', '28410000-0000-0000-0000-0000000000c3', 'Ops trip to site C', 0, 'Draft');
+create function pg_temp.claim_line(claim text, purchase text) returns int language sql as $$
+  select pg_temp.affected(format('insert into expense_claim_lines (claim_id, expense_date, expense_type, description, amount, procurement_id) values (%L, %L, %L, %L, 5, %L)',
+    '28410000-0000-0000-0000-0000000000' || claim, '2026-11-03', 'Other', 'made-up', '28410000-0000-0000-0000-0000000000' || purchase)) $$;
+set local role authenticated;
+select pg_temp.act('a1');
+select is(pg_temp.claim_line('e3', null), 1, 'AC-OPM-010 the Operational Manager adds a line without a purchase to their own claim on a project they do not manage');
+select throws_ok($$select pg_temp.claim_line('e3', 'd1')$$, '42501', null, 'AC-OPM-010 the Operational Manager does not link their claim line to a purchase of a project they do not manage');
+select throws_ok($$update expense_claim_lines set procurement_id = '28410000-0000-0000-0000-0000000000d1' where claim_id = '28410000-0000-0000-0000-0000000000e3'$$, '42501', null,
+  'AC-OPM-010 nor do they add that link to a saved line');
+select is(pg_temp.affected($q$update expense_claim_lines set amount = 6 where claim_id = '28410000-0000-0000-0000-0000000000e3'$q$), 1, 'AC-OPM-010 a line without a purchase stays theirs to edit');
+select is(pg_temp.affected($q$delete from expense_claim_lines where claim_id = '28410000-0000-0000-0000-0000000000e3'$q$), 1, 'AC-OPM-010 and theirs to delete');
+select is(pg_temp.claim_line('e4', 'd4'), 1, 'AC-OPM-010 the Operational Manager links their claim line to a purchase of the project they manage');
+select is(pg_temp.affected($q$delete from expense_claim_lines where claim_id = '28410000-0000-0000-0000-0000000000e4'$q$), 1, 'AC-OPM-010 and deletes that line again');
+
 select * from finish();
 rollback;

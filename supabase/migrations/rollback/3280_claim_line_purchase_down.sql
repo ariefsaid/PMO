@@ -1,5 +1,9 @@
 -- Rollback of 3280: the link and its guards go. The links that people made are lost. Every line and its amount stay.
 -- Run the rollback of 3290 first: dp_lines_paid_by_purchase reads the link.
+drop trigger if exists zz_opm_spend_guard on public.expense_claim_lines;
+drop policy if exists opm_writes_managed_insert on public.expense_claim_lines;
+drop policy if exists opm_writes_managed_update on public.expense_claim_lines;
+drop policy if exists opm_writes_managed_delete on public.expense_claim_lines;
 drop trigger if exists expense_claims_zz_zcheck_purchases on public.expense_claims;
 drop function if exists public.check_expense_claim_project_purchases();
 drop trigger if exists expense_claim_lines_zz_check_purchase on public.expense_claim_lines;
