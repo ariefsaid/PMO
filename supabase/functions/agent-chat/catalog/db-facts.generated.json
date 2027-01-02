@@ -51889,6 +51889,33 @@
     },
     {
       "schema": "public",
+      "name": "labour_cost_lines",
+      "arguments": "p_projects uuid[] DEFAULT NULL::uuid[], p_workers uuid[] DEFAULT NULL::uuid[], p_from date DEFAULT NULL::date, p_to date DEFAULT NULL::date, p_sources text[] DEFAULT NULL::text[], p_lock_org uuid DEFAULT NULL::uuid",
+      "argumentNames": [
+        "p_projects",
+        "p_workers",
+        "p_from",
+        "p_to",
+        "p_sources",
+        "p_lock_org",
+        "source",
+        "record_id",
+        "project_id",
+        "work_order_id",
+        "discipline_id",
+        "work_date",
+        "class_id",
+        "worker_id",
+        "profile_id",
+        "hours",
+        "amount",
+        "rate_id",
+        "rate_source"
+      ],
+      "execute": false
+    },
+    {
+      "schema": "public",
       "name": "labour_cost_priced_lines",
       "arguments": "p_project_id uuid",
       "argumentNames": [
