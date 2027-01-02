@@ -102,24 +102,25 @@ declare
     select i.procurement_id from public.subcontract_certificates s join public.procurement_invoices i on i.certificate_id = s.id and i.org_id = p_org
      where s.org_id = p_org and s.project_id = any(p_projects) and s.period_start <= p_to and s.period_end >= p_from);
 begin
-  return query
-  with pj as (select p.id, p.currency, o.default_currency as org_currency from public.projects p join public.organizations o on o.id = p.org_id where p.org_id = p_org and p.id = any(p_projects)),
+  -- $1 p_org, $2 p_projects, $3 v_buys, $4 p_from, $5 p_to
+  return query execute $q$
+  with pj as (select p.id, p.currency, o.default_currency as org_currency from public.projects p join public.organizations o on o.id = p.org_id where p.org_id = $1 and p.id = any($2)),
   bill as materialized (
     select b.* from (select x.*, bool_or(x.certificate_id is not null) over (partition by x.procurement_id) as certified
-                       from public.dp_live_bills(p_org, p_projects, v_buys) x where not x.is_posted_elsewhere) b
+                       from public.dp_live_bills($1, $2, $3) x where not x.is_posted_elsewhere) b
      where b.is_subcontract or b.certified
   ), work as materialized (
-    select * from public.dp_certificate_work(p_org, (select array_agg(distinct b.certificate_id) from bill b where b.certificate_id is not null))
+    select * from public.dp_certificate_work($1, (select array_agg(distinct b.certificate_id) from bill b where b.certificate_id is not null))
   ), line as materialized (
-    select * from public.dp_vendor_work(p_org, p_projects, p_from, p_to)
+    select * from public.dp_vendor_work($1, $2, $4, $5)
   ), busy as materialized (   -- the vendors with validated work on a project, on any day, for the bills that no certificate places
     select distinct l.project_id, l.vendor_id from line l where l.validated
     union
     select v.project_id, v.vendor_id          -- and those of them without such work in the period
       from (select array_agg(distinct p.project_id) as projects, array_agg(distinct p.vendor_id) as vendors from public.procurements p
-             where p.org_id = p_org and p.id = any(v_buys) and p.vendor_id is not null and (p.project_id, p.vendor_id) not in (select l.project_id, l.vendor_id from line l where l.validated)
+             where p.org_id = $1 and p.id = any($3) and p.vendor_id is not null and (p.project_id, p.vendor_id) not in (select l.project_id, l.vendor_id from line l where l.validated)
                and (p.id in (select b.procurement_id from bill b where b.certificate_id is null) or (p.is_subcontract and p.id not in (select b.procurement_id from bill b)))) u
-      cross join lateral public.dp_vendor_lines(p_org, u.projects, '-infinity', 'infinity', u.vendors) v where v.validated
+      cross join lateral public.dp_vendor_lines($1, u.projects, '-infinity', 'infinity', u.vendors) v where v.validated
   ), batch as (   -- the live bills of one batch of work replace its estimates with one factor
     select s.batch_id, s.project_id, s.currency, sum(s.pre_tax) as total
       from (select distinct w.batch_id, b.invoice_id, b.project_id, b.currency, b.pre_tax from bill b join work w on w.certificate_id = b.certificate_id where not b.is_foreign) s
@@ -154,12 +155,13 @@ begin
     union all
     -- paid without any bill and without work: no amount before tax is known
     select public.dp_cost_entry(p.project_id, min(y.day), 'subcontractors', pj.currency, pj.currency, pj.org_currency, p_missing => 1)
-      from public.procurements p join pj on pj.id = p.project_id join public.dp_live_payments(p_org, p_projects, v_buys) y on y.procurement_id = p.id
-     where p.org_id = p_org and p.is_subcontract and p.origin is distinct from 'erp_link' and not exists (select 1 from bill b where b.procurement_id = p.id)
+      from public.procurements p join pj on pj.id = p.project_id join public.dp_live_payments($1, $2, $3) y on y.procurement_id = p.id
+     where p.org_id = $1 and p.is_subcontract and p.origin is distinct from 'erp_link' and not exists (select 1 from bill b where b.procurement_id = p.id)
        and not exists (select 1 from busy v where v.project_id = p.project_id and v.vendor_id = p.vendor_id)
      group by p.id, pj.currency, pj.org_currency
   )
-  select f.* from public.dp_cost_fold((select array_agg(x.e) from entry x where (x.e).work_date between p_from and p_to)) f;
+  select f.* from public.dp_cost_fold((select array_agg(x.e) from entry x where (x.e).work_date between $4 and $5)) f
+$q$ using p_org, p_projects, v_buys, p_from, p_to;
 end $$;
 
 revoke all on function public.dp_cost_entry(uuid, date, text, text, text, text, numeric, numeric, numeric, integer), public.dp_cost_fold(public.dp_cost_row[]),

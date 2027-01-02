@@ -171,13 +171,14 @@ create function public.dp_period(p_org uuid, p_projects uuid[], p_from date, p_t
   language plpgsql stable security definer set search_path = public, pg_temp as $$
 #variable_conflict use_column
 begin
-  return query
-  with figures as materialized (select f.* from public.dp_day_rows(p_org, p_projects, least(p_from, p_to - 27), p_to, p_days) f where p_from <= p_to),
-  idle as materialized (select u.* from public.dp_unused_counts(p_org, case when p_days then p_projects else '{}'::uuid[] end, p_from, p_to) u),
+  -- $1 p_org, $2 p_projects, $3 p_from, $4 p_to, $5 p_days, $6 p_pay
+  return query execute $q$
+  with figures as materialized (select f.* from public.dp_day_rows($1, $2, least($3, $4 - 27), $4, $5) f where $3 <= $4),
+  idle as materialized (select u.* from public.dp_unused_counts($1, case when $5 then $2 else '{}'::uuid[] end, $3, $4) u),
   recent as (
     select r.project_id, count(*)::integer as n, avg(r.profit) as average from (
       select f.project_id, f.profit, row_number() over (partition by f.project_id order by f.work_date desc) as rn
-        from figures f where f.counted and f.working and f.work_date >= p_to - 27) r                                -- mut:dpr_trend_days
+        from figures f where f.counted and f.working and f.work_date >= $4 - 27) r                                -- mut:dpr_trend_days
      where r.rn <= 7 group by r.project_id
   ),
   sums as (
@@ -190,29 +191,30 @@ begin
            coalesce(sum(f.fixed + f.variable) filter (where f.state = 'no_report'), 0) as no_report_cost,
            count(*) filter (where f.state = 'not_complete') as not_complete, count(*) filter (where f.cost_incomplete) as incomplete,
            count(*) filter (where f.failed) as failed_days
-      from public.projects p left join figures f on f.project_id = p.id and f.work_date >= p_from
-     where p.org_id = p_org and p.id = any (p_projects) group by p.id, p.currency
+      from public.projects p left join figures f on f.project_id = p.id and f.work_date >= $3
+     where p.org_id = $1 and p.id = any ($2) group by p.id, p.currency
   ),
   day_lists as (                                                                     -- one pass over all projects
-    select f.project_id, jsonb_agg(public.dp_day_json(to_jsonb(f), p_pay, coalesce(i.people, 0), coalesce(i.machines, 0)) order by f.work_date) as days
+    select f.project_id, jsonb_agg(public.dp_day_json(to_jsonb(f), $6, coalesce(i.people, 0), coalesce(i.machines, 0)) order by f.work_date) as days
       from figures f left join idle i on i.project_id = f.project_id and i.work_date = f.work_date
-     where p_days and f.work_date >= p_from group by f.project_id
+     where $5 and f.work_date >= $3 group by f.project_id
   ),
   totals as (                                                                        -- known: no failed day and one currency, else no total at all
-    select s.*, not s.failed and s.currency is not distinct from o.default_currency as known from sums s join public.organizations o on o.id = p_org
+    select s.*, not s.failed and s.currency is not distinct from o.default_currency as known from sums s join public.organizations o on o.id = $1
   )
   select t.project_id,
-         case when p_days then coalesce(l.days, '[]'::jsonb) end,
+         case when $5 then coalesce(l.days, '[]'::jsonb) end,
          jsonb_build_object(
            'revenue', case when t.known then t.revenue end, 'fixed', case when t.known then t.fixed end, 'variable', case when t.known then t.variable end,   -- mut:dpr_partial
            'profit', case when t.known then t.revenue - t.fixed - t.variable end,
            'margin', case when t.known then round((t.revenue - t.fixed - t.variable) / nullif(t.revenue, 0), 4) end,
-           'unused', case when t.known and p_pay then t.unused end,                                                -- mut:dpr_sum_unused
+           'unused', case when t.known and $6 then t.unused end,                                                -- mut:dpr_sum_unused
            'estimateFixed', t.estimate_fixed, 'estimateVariable', t.estimate_variable, 'countedDays', t.counted, 'averageProfit', round(t.average, 2), 'best', case when t.best is not null then jsonb_build_object('date', t.best, 'profit', t.best_profit) end, 'worst', case when t.worst is not null then jsonb_build_object('date', t.worst, 'profit', t.worst_profit) end, 'lossDays', t.losses,
            'noReportDays', t.no_report, 'noReportCost', t.no_report_cost, 'notCompleteDays', t.not_complete, 'costIncompleteDays', t.incomplete, 'failedDays', t.failed_days,
            'trend', jsonb_build_object('state', case when coalesce(r.n, 0) < 7 then 'not_enough' when r.average < 0 then 'negative' else 'positive' end,       -- mut:dpr_trend
                                        'average', case when r.n = 7 then round(r.average, 2) end, 'days', coalesce(r.n, 0)))
-    from totals t left join recent r on r.project_id = t.project_id left join day_lists l on l.project_id = t.project_id;
+    from totals t left join recent r on r.project_id = t.project_id left join day_lists l on l.project_id = t.project_id
+$q$ using p_org, p_projects, p_from, p_to, p_days, p_pay;
 end $$;
 
 -- ── the left-out people that a caller may know of ───────────────────────────────────────────────────

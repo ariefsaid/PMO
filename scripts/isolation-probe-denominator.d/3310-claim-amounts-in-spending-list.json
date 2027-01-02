@@ -1,0 +1,5 @@
+{
+  "definer_functions": [
+    "claim_lines_carried_in_cost(uuid)"
+  ]
+}

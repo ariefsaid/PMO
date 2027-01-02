@@ -27,6 +27,7 @@ delete it.
 | A commit does not go in red | `.githooks/pre-commit` |
 | ADR and migration numbers do not collide | `.claude/hooks/pre-push-collision-gate.sh`, `check:adrs`, `check:migrations` |
 | CI dispatches stay within their cap | `.claude/hooks/ci-e2e-gate.sh` |
+| No browser run in CI before the batch is on `dev` | `scripts/ci-e2e.sh` refuses a branch that holds work which `dev` does not have |
 | Screens are assembled from the library | `npm run check:ui-library` (new hand-built imports and raw tables fail) |
 | A worker's branch joins a batch only when its proof passes | `scripts/accept-work.sh` runs each `Proof:` command and undoes the merge on a red one |
 | A brief's facts come from the tracker, and a decision ticket is not dispatched | `scripts/brief.mjs` |
@@ -47,7 +48,7 @@ delete it.
 |---|---|
 | A redesign visibly follows its reference | The owner approves the target picture before implementation. A fresh `bmad-review` compares it with the working screen |
 | A red test has a named cause before its fix | The reviewer of the diff (`code-review-and-quality`) |
-| Sign-in, permissions, RLS, tenancy and money get a security review | A fresh reviewer on the diff, and the change ships alone |
+| Sign-in, permissions, RLS, tenancy and money get a security review | A fresh reviewer on the diff of each part, before it joins the batch |
 | A role's job has a browser test that does the job | The coordinator arranges test-box proof as the job role |
 | Dropping something from a screen needs the owner's words | The owner, on the keep/move/drop list |
 

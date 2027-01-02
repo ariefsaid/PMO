@@ -46,22 +46,23 @@ begin
     join public.dp_bill_covers c on c.invoice_id = b.invoice_id and c.org_id = p_org and c.group_key = 'fuel' and c.cover_from <= p_to and c.cover_to >= p_from
    where b.has_fuel_days;
 
-  return query
+  -- $1 p_org, $2 p_projects, $3 v_from, $4 v_to, $5 v_bills, $6 v_currency, $7 p_from, $8 p_to
+  return query execute $q$
   with price as materialized (
     select f.starts_on, lead(f.starts_on) over (order by f.starts_on) as next_start, f.price_per_litre, f.currency
-      from public.fuel_prices f where f.org_id = p_org and f.archived_at is null
+      from public.fuel_prices f where f.org_id = $1 and f.archived_at is null
   ),
   burn as materialized (
     select e.project_id, e.work_date as day, e.status = 'Approved' as approved, f.currency, round(e.fuel_litres * f.price_per_litre, 2) as amount
       from public.equipment_usage_entries e
       left join price f on e.work_date >= f.starts_on and (f.next_start is null or e.work_date < f.next_start)
-     where e.org_id = p_org and e.project_id = any (p_projects) and e.work_date between v_from and v_to
+     where e.org_id = $1 and e.project_id = any ($2) and e.work_date between $3 and $4
        and e.status in ('Approved', 'Submitted') and e.archived_at is null and e.fuel_litres > 0
   ),
   bill as materialized (
     select l.invoice_id, l.currency, l.pre_tax, l.project_id, c.cover_from, c.cover_to
-      from public.dp_live_bills(p_org, p_projects, null, v_bills) l
-      join public.dp_bill_covers c on c.invoice_id = l.invoice_id and c.org_id = p_org and c.group_key = 'fuel'
+      from public.dp_live_bills($1, $2, null, $5) l
+      join public.dp_bill_covers c on c.invoice_id = l.invoice_id and c.org_id = $1 and c.group_key = 'fuel'
   ),
   estimate as (select b.project_id, b.day, sum(b.amount) as amount from burn b where b.approved group by 1, 2),
   covered as materialized (
@@ -76,20 +77,20 @@ begin
            public.dp_split_amount(c.pre_tax, array_agg(case when c.bill_estimate > 0 then c.estimate else 1 end order by c.day)) as parts  -- mut:dp_fuel_weight
       from covered c group by c.invoice_id, c.project_id, c.currency, c.pre_tax
   ),
-  bill_day as (select c.project_id, c.day, bool_or(c.currency = v_currency) as own_currency from covered c group by 1, 2),
+  bill_day as (select c.project_id, c.day, bool_or(c.currency = $6) as own_currency from covered c group by 1, 2),
   line as (
     select b.project_id, b.day, case when b.approved and not r.replaced then b.amount end as amount, b.currency, true as estimate,
            case when not b.approved and not r.replaced then b.amount else 0 end as pending,
            not r.replaced and b.amount is null as missing, b.approved as record
       from burn b left join bill_day v on v.project_id = b.project_id and v.day = b.day
-      cross join lateral (select v.day is not null and (v.own_currency or b.currency is distinct from v_currency) as replaced) r
+      cross join lateral (select v.day is not null and (v.own_currency or b.currency is distinct from $6) as replaced) r
     union all
     select s.project_id, u.day, u.part, s.currency, false, 0, false, false
       from split s cross join lateral unnest(s.days, s.parts) u(day, part) where u.part <> 0
   ),
   mine as (
-    select l.*, coalesce(l.currency, v_currency) = v_currency and j.currency = v_currency as counts, coalesce(l.currency, v_currency) as amount_currency
-      from line l join public.projects j on j.id = l.project_id and j.org_id = p_org where l.day between p_from and p_to
+    select l.*, coalesce(l.currency, $6) = $6 and j.currency = $6 as counts, coalesce(l.currency, $6) as amount_currency
+      from line l join public.projects j on j.id = l.project_id and j.org_id = $1 where l.day between $7 and $8
   ),
   other as (
     select o.project_id, o.day, jsonb_object_agg(o.amount_currency, o.amount) as amounts
@@ -101,5 +102,6 @@ begin
          (count(*) filter (where m.missing))::integer, (count(*) filter (where not m.counts and (m.amount is not null or m.pending <> 0)))::integer,
          coalesce(o.amounts, '{}'::jsonb),
          (count(*) filter (where m.record))::integer, 0::numeric, false
-    from mine m left join other o on o.project_id = m.project_id and o.day = m.day group by m.project_id, m.day, o.amounts;
+    from mine m left join other o on o.project_id = m.project_id and o.day = m.day group by m.project_id, m.day, o.amounts
+$q$ using p_org, p_projects, v_from, v_to, v_bills, v_currency, p_from, p_to;
 end $$;

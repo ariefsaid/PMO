@@ -46,7 +46,7 @@ describe('ProcurementBlock (memoised) data contract', () => {
 
     render(
       <QueryClientProvider client={client}>
-        <MemoryRouter><ToastProvider><ProcurementBlock showCreate={false} /></ToastProvider></MemoryRouter>
+        <MemoryRouter><ToastProvider><ProcurementBlock /></ToastProvider></MemoryRouter>
       </QueryClientProvider>,
     );
     expect(await screen.findByText('First purchase')).toBeInTheDocument();
@@ -69,7 +69,7 @@ describe('ProcurementBlock (memoised) data contract', () => {
 
     const tree = (rowFilter?: (r: { id: string }) => boolean) => (
       <QueryClientProvider client={client}>
-        <MemoryRouter><ToastProvider><ProcurementBlock showCreate={false} rowFilter={rowFilter} /></ToastProvider></MemoryRouter>
+        <MemoryRouter><ToastProvider><ProcurementBlock rowFilter={rowFilter} /></ToastProvider></MemoryRouter>
       </QueryClientProvider>
     );
     const { rerender } = render(tree());

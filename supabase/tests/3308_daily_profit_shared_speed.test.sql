@@ -1,15 +1,18 @@
 -- 3308_daily_profit_shared_speed.test.sql — the shared functions of 3308 answer as the definitions before them.
--- Migration under test: 3308. The functions named old_ are the earlier definitions (3202, 1041, 2132, 2046, 3185, 3270), kept here as the reference. Each
+-- Migration under test: 3308. The Finance report read (3144) adds up its cost lines (PACK). The functions named old_ are the earlier definitions (3202, 1041, 2132, 2046, 3185, 3270), kept here as the reference. Each
 -- comparison states how many cases it holds, so that an empty fixture cannot pass. Every name and amount is made up.
 -- MUTATION NOTES (break the rule; the named assertion must go red; restore):
 --   mut:dp_split_rest: leave the rest out, or "w > v_top" becomes ">=" ................. 'SPLIT-1 ...'
 --   mut:vendor_named: leave the vendor condition out .................................. 'LINES-2 ...'
 --   leave "b.rate > 0" out of dsr_line_rate ........................................... 'RATE-1 ...'
 --   give the own rate of a login the rank 2 for an archived people row ................ 'OWN-1 ...'
+--   mut:pack_lines: group by the record too ........................................... 'PACK-1 ...'
+--   mut:pack_unknown: sum the known amounts only ...................................... 'PACK-2 ...'
+--   mut:pack_alone: leave the date and the reference out of a line that stands alone .. 'PACK-4 ...'
 --   mut:rr_pcm_revenue, mut:ds_om_revenue (3295): leave the line out .................. 'RIGHT-1 ...'
 begin;
 create extension if not exists pgtap;
-select plan(13);
+select plan(18);
 
 -- ── the earlier definitions ─────────────────────────────────────────────────────────────────────────
 create function pg_temp.old_labour_own_rate_persons(p_org uuid)
@@ -213,5 +216,49 @@ select is_empty($$select * from rights where listed is distinct from (split_part
 select is((select string_agg(p.proname, ', ') from pg_proc p where p.pronamespace = 'public'::regnamespace
              and p.proname in ('labour_own_rate_persons', 'labour_cost_lines', 'dsr_line_rate', 'dp_split_amount', 'dp_may_read', 'dsr_revenue_projects', 'dp_readable_projects')
              and (has_function_privilege('authenticated', p.oid, 'execute') or has_function_privilege('anon', p.oid, 'execute'))), null, 'RIGHT-4 no client calls an internal function');
+-- ── the cost lines of the Finance report ────────────────────────────────────────────────────────────
+-- Order 1 has three claims, and two purchases of which one is paid in another currency, so that its amount is unknown. Order 2 has one claim.
+set local session_replication_role = replica;
+update organizations set discipline_profit_enabled = true where id = pg_temp.u('org');
+insert into expense_claims (id, org_id, claim_number, kind, project_id, work_order_id, claimant_id, title, amount, currency, budget_category, status, paid_on)
+  select pg_temp.u('x' || n), pg_temp.u('org'), 'DQS-X' || n, 'claim', pg_temp.u('p' || o), pg_temp.u('o' || o), pg_temp.u('eng'), 'Made-up claim ' || n, a, 'IDR', 'Materials', 'Paid', '2026-10-08'
+    from (values (1, 1, 100.10), (2, 1, 200.20), (3, 1, 300.33), (4, 2, 50.00)) x(n, o, a);
+insert into procurements (id, org_id, title, status, total_value, project_id, currency, budget_category, requested_by_id)
+  select pg_temp.u('y' || n), pg_temp.u('org'), 'Made-up purchase ' || n, 'Ordered', 80, pg_temp.u('p1'), 'IDR', 'Materials', pg_temp.u('pm') from generate_series(1, 2) n;
+insert into purchase_orders (id, org_id, procurement_id, work_order_id, po_number, currency, amount, status, date)
+  select pg_temp.u('z' || n), pg_temp.u('org'), pg_temp.u('y' || n), pg_temp.u('o1'), 'DQS-Z' || n, 'IDR', 80, 'Issued', '2026-10-05' from generate_series(1, 2) n;
+insert into payments (id, org_id, procurement_id, status, date, amount, currency) values
+  (pg_temp.u('q1'), pg_temp.u('org'), pg_temp.u('y1'), 'Paid', '2026-10-08', 80, 'IDR'), (pg_temp.u('q2'), pg_temp.u('org'), pg_temp.u('y2'), 'Paid', '2026-10-08', 80, 'USD');
+set local session_replication_role = origin;
+create temp table pack (who text, one jsonb, apart jsonb);
+grant all on pack to authenticated;
+set local role authenticated;
+do $$ declare w text; begin
+  foreach w in array array['Admin', 'Finance', 'Executive', 'pm'] loop
+    perform set_config('request.jwt.claims', jsonb_build_object('sub', md5('dp3308-' || w)::uuid, 'role', 'authenticated')::text, true);
+    insert into pack select w, r.one, public.get_projects_plan_actual_sources(array(select (e ->> 'project_id')::uuid from jsonb_array_elements(r.one -> 'earned') e))
+      from (select public.management_pack_earned_billed() as one) r;
+  end loop;
+end $$;
+reset role;
+create temp view pack_lines as
+  select p.who, s.side, x.key as project, l.value as line,
+         (select jsonb_object_agg(k.key, k.value) from jsonb_each(l.value) k where k.key in ('source', 'work_order_id', 'discipline_id', 'currency', 'reason', 'quantity_unit', 'labour_class_id', 'before_start')) as shared
+    from pack p cross join lateral (values ('one', p.one -> 'sources'), ('apart', p.apart)) s(side, sources)
+   cross join lateral jsonb_each(s.sources) x cross join lateral jsonb_array_elements(x.value #> '{money,data}') l;
+select is((select string_agg(x.who || ' ' || x.side || ' ' || x.n || ' of ' || x.kinds, ', ' order by x.who, x.side) from (
+             select who, side, count(*) as n, count(distinct (project, shared)) as kinds from pack_lines group by who, side) x),
+  'Admin apart 12 of 8, Admin one 8 of 8, Executive apart 12 of 8, Executive one 8 of 8, Finance apart 12 of 8, Finance one 8 of 8, pm apart 10 of 6, pm one 6 of 6',
+  'PACK-1 the report has one cost line for each source, work order, discipline, currency and reason, not one for each record');
+select is((select string_agg((line ->> 'source') || ' ' || coalesce(line ->> 'amount', 'unknown'), ', ' order by line ->> 'source', line ->> 'amount') from pack_lines
+            where who = 'Finance' and side = 'one' and line ->> 'work_order_id' = pg_temp.u('o1')::text and line ->> 'reason' = 'counted'),
+  'expense_claim 600.63, purchase_balance unknown', 'PACK-2 the amounts are added up, and one unknown amount makes the sum unknown');
+select is_empty($$with t as (select who, side, project, shared, case when count(line ->> 'amount') = count(*) then sum((line ->> 'amount')::numeric) end as amount, sum((line ->> 'quantity')::numeric) as quantity from pack_lines group by 1, 2, 3, 4)
+                  (select who, project, shared, amount, quantity from t where side = 'one' except all select who, project, shared, amount, quantity from t where side = 'apart')
+                  union all (select who, project, shared, amount, quantity from t where side = 'apart' except all select who, project, shared, amount, quantity from t where side = 'one')$$,
+  'PACK-3 each sum is the sum of the lines of the project page, for each role');
+select is_empty($$select who, project, shared from pack_lines group by 1, 2, 3 having count(*) filter (where side = 'apart') = 1 and count(distinct line) > 1$$, 'PACK-4 a line that stands alone keeps its record, date and reference');
+select is_empty($$select p.who, a.key from pack p cross join lateral jsonb_each(p.apart) a
+                   where (a.value #- '{money,data}') is distinct from (p.one #> array['sources', a.key] #- '{money,data}')$$, 'PACK-5 every other source is the same answer');
 select * from finish();
 rollback;
