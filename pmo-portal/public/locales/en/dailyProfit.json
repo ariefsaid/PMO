@@ -150,6 +150,10 @@
   "error": {
     "DP_BAD_AMOUNT": "Enter an amount above 0 with at most 2 decimals. A price per litre can have 4.",
     "DP_BAD_DATE": "Enter a date between 2000 and 2100.",
+    "DP_FUEL_PRICE_EXISTS": "A fuel price already applies from that date. Archive the earlier price first, then add the new one.",
+    "DP_FUEL_PRICE_EXISTS_figures": "A fuel price already applies from {{date}}. Archive the earlier price first, then add the new one.",
+    "DP_HOME_NOT_AFTER": "Start must be after the latest home project.",
+    "DP_HOME_NOT_AFTER_figures": "Start must be {{date}} or later.",
     "DP_NOT_FOUND": "This record was not found. It may have been removed; refresh the page.",
     "DP_NOT_FUTURE": "This move has started, so it cannot be cancelled. Move to another project instead.",
     "DP_NOT_OWNED": "This machine is rented. Its cost comes from the rental terms, so it has no monthly cost.",
