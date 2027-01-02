@@ -68,6 +68,7 @@ const EXPECTED_ORGANIZATION_LINKS = [
   'Spend approvals',
   'Purchasing rules',
   'Costs and account mapping',
+  'Payment requests', // the payment request settings, an Admin destination
   'Numbering and project lists',
   'Daily site reports',
   'Work orders',
