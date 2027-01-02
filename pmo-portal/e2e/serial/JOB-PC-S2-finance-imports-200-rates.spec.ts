@@ -155,6 +155,10 @@ test('JOB-PC-S2 Finance sees what happens to each row, saves the good rates and 
   await expect(wizard).toContainText('Nothing is saved yet');
   await expect(count(wizard, 'Refused')).toHaveText(`Refused ${refused.length}`);
   const table = wizard.getByRole('table');
+  // The reason keeps room for its sentence, and stands inside the window.
+  const reasons = table.getByRole('columnheader', { name: /What happens/ });
+  await expect(reasons).toBeInViewport({ ratio: 1 });
+  await expect.poll(async () => (await reasons.boundingBox())!.width).toBeGreaterThanOrEqual(260);
   await wizard.getByRole('combobox', { name: 'Rows per page' }).selectOption('25');
   await count(wizard, 'Refused').click();
   await expect(table.locator('tbody').getByRole('row')).toHaveCount(refused.length);
