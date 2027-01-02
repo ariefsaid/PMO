@@ -1,14 +1,15 @@
 -- Payment requests: one supplier invoice is entered once.
 -- payment_request_assert_no_duplicate_invoice finds every request and every live bill of the organisation with the same supplier and number, in any
 -- letter case, and asks payment_request_duplicate_blocks (3231) for each. That function is the only place of the rule.
---   A supplier is the same when the record is the same, or the name when one side has no record yet.
+--   A supplier is the same when the record is the same, or the name when one side has no record yet. A bill of the same purchase without a supplier
+--   counts as well.
 --   A live bill is not voided and not cancelled in the ERP. An approved request is known by its bill; only while it waits for an ERP bill does it
 --   count itself. An imported request is history and does not count.
 --   The lock is on organisation and number, without the supplier, because a supplier can be a record on one side and a name on the other.
 --   The purchase row is locked before it (the lock order of the epic), so a bill and a send on one purchase cannot wait for each other.
 -- create_procurement_invoice (2953 body, four lines added and one test wrapped in a select) asks it before the insert, so capture_vendor_invoice and capture_subcontract_vendor_invoice
 -- are covered too. It does nothing in an organisation whose payment requests are off, for a blank number, for a purchase with no supplier, and for a
--- row with an import key. ERP mirror rows and the bulk history import do not pass here.
+-- row of a registered import run. ERP mirror rows and the bulk history import do not pass here.
 -- drops: payment_request_assert_no_duplicate_invoice(uuid,uuid,text,text,uuid,text,uuid) | "raise exception 'PR_NOT_BUILT: this function is not built yet' using errcode = '0A000';" | the stub body
 -- drops: payment_request_duplicate_active(uuid) | "raise exception 'PR_NOT_BUILT: this function is not built yet' using errcode = '0A000';" | the stub body
 -- drops: create_procurement_invoice(uuid,procurement_invoice_status,date,text,numeric,text,uuid,timestamptz,text,numeric,numeric,text,integer,integer,text,numeric,text) | "if v_org is distinct from auth_org_id()" | the same test, asked once (check:slow-sql)
@@ -43,7 +44,8 @@ begin
       from public.procurement_invoices i join public.procurements p on p.id = i.procurement_id left join public.companies c on c.id = p.vendor_id
      where i.org_id = p_org and lower(btrim(i.reference_number)) = v_number and i.voided_at is null                                     -- mut:duplicate_live
        and coalesce(i.erp_docstatus, 1) <> 2 and i.erp_cancelled_at is null
-       and (p.vendor_id = p_supplier_id or p_supplier_id is null and lower(btrim(c.name)) = v_name)
+       and (p.vendor_id = p_supplier_id or p_supplier_id is null and lower(btrim(c.name)) = v_name
+            or p.vendor_id is null and i.procurement_id = p_procurement_id)                                                            -- mut:duplicate_no_supplier
   loop
     v_answer := public.payment_request_duplicate_blocks(m.kind, m.state, p_route, coalesce(m.procurement_id = p_procurement_id, false));
     if v_answer = 'allow_event' then
@@ -105,7 +107,8 @@ begin
     raise exception 'a vendor invoice that withholds tax must state the withholding type: pph23 or pph4_2'
       using errcode = 'P0001';
   end if;
-  if p_import_key is null then                                                                           -- 3236: booked history is not checked
+  -- 3236: booked history is not checked. It comes from a run of start_procurement_import_run (0399). A key alone frees nothing.
+  if p_import_key is null or not exists (select 1 from public.procurement_import_runs r where r.id = p_import_batch_id and r.org_id = v_org and r.identity_version = 2) then   -- 3236 mut:direct_bill_import
     perform public.payment_request_assert_no_duplicate_invoice(v_org, (select x.vendor_id from public.procurements x where x.id = p_procurement_id), null,
       p_reference_number, p_procurement_id, 'direct_bill');                                              -- 3236 mut:direct_bill_checked
   end if;                                                                                                -- 3236
