@@ -67,7 +67,7 @@ begin
     select case when d.basis in ('daily', 'hourly') then 'people_day_hour' else 'people_monthly' end as group_key,
            case when a.id is null and d.here > 0 then 'timesheet' else 'attendance' end as kind, case when d.here > 0 then coalesce(a.id, e.id) end as record_id,
            n.name as label, d.here as hours,
-           case when d.basis = 'monthly' then case when not d.is_working then 0 when d.here > 0 then (public.dp_split_amount(d.day_cost, d.hours))[array_position(d.projects, p_project)] else d.day_cost end
+           case when d.basis = 'monthly' then case when not d.is_working then 0 when cardinality(d.projects) > 1 and d.here > 0 then (public.dp_split_amount(d.day_cost, d.hours))[array_position(d.projects, p_project)] else d.day_cost end
                 else round(d.here * d.hourly, 2) end as amount,
            false as is_estimate, d.projects is null as unused, d.basis is null as missing, false as is_foreign, false as info
       from person_days d join public.dp_person_rows(p_org) n on n.person = d.person
@@ -113,7 +113,7 @@ begin
            case when d.is_foreign then null
                 when d.basis = 'hour' then round(d.here * d.rate, 2)
                 when d.basis = 'month' and not d.is_working then 0
-                when d.total is null then d.part
+                when d.total is null or cardinality(d.projects) = 1 then d.part
                 else (public.dp_split_amount(d.part, d.weights))[array_position(d.projects, p_project)] end as amount,
            d.rented and d.basis is not null and d.asset_id not in (select c.asset_id from covered c) as is_estimate,
            d.total is null as unused, d.basis is null as missing, d.basis is not null and d.is_foreign as is_foreign, false as info
