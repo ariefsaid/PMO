@@ -13,7 +13,7 @@ const h = vi.hoisted(() => {
 });
 vi.mock('@/src/lib/supabase/client', () => ({ supabase: { rpc: h.rpc, from: h.from } }));
 import {
-  archivePaymentChannel, getPaymentChannelNames, getPaymentChannelsEnabled, getProcurementPaymentChannel, listPaymentChannels,
+  archivePaymentChannel, getPaymentChannelsEnabled, getProcurementPaymentChannel, listPaymentChannels,
   savePaymentChannel, setPaymentChannelsEnabled, setProcurementPaymentChannel,
 } from './paymentChannels';
 
@@ -54,23 +54,16 @@ describe('payment channel DAL (#2698)', () => {
     await expect(setProcurementPaymentChannel('p1', 'c1')).rejects.toMatchObject({ code: '42501' });
   });
 
-  it('AC-PCH-009 reads one request\'s channel and the names for a list', async () => {
+  it('AC-PCH-009 reads one request\'s channel', async () => {
     h.result.value = { data: { payment_channel_id: 'c1', payment_channel: { name: 'Cash' } }, error: null };
     expect(await getProcurementPaymentChannel('p1')).toEqual({ channelId: 'c1', name: 'Cash' });
-    h.result.value = { data: [{ id: 'p1', payment_channel: { name: 'Cash' } }, { id: 'p2', payment_channel: null }], error: null };
-    expect(await getPaymentChannelNames(['p1', 'p2'])).toEqual({ p1: 'Cash' });
-    h.from.mockClear();
-    expect(await getPaymentChannelNames([])).toEqual({});
-    expect(h.from).not.toHaveBeenCalled();
   });
 
   it('AC-PCH-009 reads request payment-channel labels through the masked procurement view when price hiding is active', async () => {
     setHidePricesActive(true);
     h.result.value = { data: { payment_channel_id: 'c1', payment_channel: { name: 'Cash' } }, error: null };
     await getProcurementPaymentChannel('p1');
-    h.result.value = { data: [{ id: 'p1', payment_channel: { name: 'Cash' } }], error: null };
-    await getPaymentChannelNames(['p1']);
 
-    expect(h.from.mock.calls.map(([table]) => table)).toEqual(['procurements_masked', 'procurements_masked']);
+    expect(h.from.mock.calls.map(([table]) => table)).toEqual(['procurements_masked']);
   });
 });
