@@ -66,6 +66,7 @@ const EXPECTED_ORGANIZATION_LINKS = [
   'Terminology',
   'Document categories', // #2579: an Admin-only destination, shown to this Admin
   'Spend approvals',
+  'Payment requests', // the payment request settings have their own link beside Spend approvals
   'Purchasing rules',
   'Costs and account mapping',
   'Numbering and project lists',
