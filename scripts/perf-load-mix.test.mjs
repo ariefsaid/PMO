@@ -166,3 +166,13 @@ test('shortStatement: a call of a function is named by it, another statement kee
   assert.equal(shortStatement('select a|b from x'), 'select a/b from x');
   assert.equal(shortStatement('x'.repeat(300)).length, 220);
 });
+// The development server mounts each part twice, so a recording of it can hold a call twice that the built app sends once.
+// Then the load counts a cost that no person makes. When the built app itself sends a call twice, correct the app.
+test('no recorded screen sends the same call twice', () => {
+  const fixture = JSON.parse(fs.readFileSync(new URL('./perf/load-mix-routes.json', import.meta.url), 'utf8'));
+  const twice = Object.entries(fixture).flatMap(([screen, { calls }]) => {
+    const keys = calls.map((c) => `${c.method} ${c.path} ${c.body ?? ''}`);
+    return keys.filter((k, i) => keys.indexOf(k) !== i).map((k) => `${screen}: ${k.slice(0, 120)}`);
+  });
+  assert.deepEqual(twice, []);
+});
