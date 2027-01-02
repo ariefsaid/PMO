@@ -364,11 +364,12 @@ test('AC-OCI-100: one user raises project invoices, another approves them, and r
     expect(receipts?.[1]).toMatchObject({ amount: INV_TOTAL, received_amount: INV_TOTAL - 2000, withheld_amount: 2000, withholding_slip_number: `${stamp}-SLIP`, status: 'Paid', sales_invoice_id: invoices[1].id });
 
     await approverPage.goto('/incoming-payments');
+    // A receipt Odoo has paid reads Received on screen (AC-OCI-090); the stored status above stays Paid.
     const plainReceiptRow = approverPage.getByRole('row').filter({ hasText: invoices[0].si_number ?? '' }).first();
-    await expect(plainReceiptRow).toContainText('Paid');
+    await expect(plainReceiptRow).toContainText('Received');
     await expect(plainReceiptRow).toContainText(/111[,.]000/);
     const withheldReceiptRow = approverPage.getByRole('row').filter({ hasText: invoices[1].si_number ?? '' }).first();
-    await expect(withheldReceiptRow).toContainText('Paid');
+    await expect(withheldReceiptRow).toContainText('Received');
     await expect(withheldReceiptRow).toContainText(/111[,.]000/);
     await withheldReceiptRow.click();
     const paymentDrawer = approverPage.getByRole('dialog');
