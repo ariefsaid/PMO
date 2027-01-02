@@ -12,6 +12,7 @@ const NO: PaymentRequestMay = {
 };
 export const detailOf = (over: Partial<Omit<PaymentRequestDetail, 'request' | 'may'>> & { request?: Partial<PaymentRequestDetail['request']>; may?: Partial<PaymentRequestMay> } = {}): PaymentRequestDetail => ({
   steps: [], documents: [], files: [], events: [], holders: [], match_lines: [], similar_bills: [], order_comparison: null, paid_amount: 0, paused: false, stuck: false,
+  references: { request: null, bill: null, payments: [], events: [] },
   ...over,
   request: {
     id: 'r1', org_id: 'o', number: 'R-1', status: 'waiting', origin: 'native', doc_kind: 'rental', description: 'Crane, October', requester_id: 'u-req', requester_name: 'Ada Requester',

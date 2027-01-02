@@ -259,7 +259,7 @@ const RequestRecord: React.FC<{ detail: PaymentRequestDetail }> = ({ detail }) =
             {myStep === 'finance' && <FinanceApproval detail={detail} />}
             <FactsCard phone={phone} title={t('form.invoice', 'Invoice')}>
               <Facts facts={phone ? [...stats.filter((s) => s.figure), ...invoiceFacts, ...stats.filter((s) => !s.figure)] : invoiceFacts} />
-              {may.set_reference && <div className="mt-4 empty:hidden"><ReferenceField entity="request" entityId={request.id} reference={null} canEdit /></div>}
+              {(may.set_reference || detail.references.request !== null) && <div className="mt-4"><ReferenceField entity="request" entityId={request.id} reference={detail.references.request} canEdit={may.set_reference} /></div>}
             </FactsCard>
             {phone ? (
               <>

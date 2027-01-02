@@ -210,7 +210,7 @@ export const paymentRequestKeys = {
   context: (orgId: OrgKey, input: object) => ['payment-requests', orgId, 'context', input] as const,
   fastTrackBills: (orgId: OrgKey) => ['payment-requests', orgId, 'fast-track-bills'] as const,
   billFiles: (orgId: OrgKey, procurementId: string | undefined) => ['payment-requests', orgId, 'bill-files', procurementId] as const,
-  importResult: (orgId: OrgKey, batchId: string | undefined) => ['payment-requests', orgId, 'import-result', batchId] as const,
+  importResult: (orgId: OrgKey, batchId: string | null | undefined) => ['payment-requests', orgId, 'import-result', batchId] as const,
   counts: (orgId: OrgKey, month: string) => ['payment-requests', orgId, 'counts', month] as const,
 };
 export const paymentListKeys = {
@@ -253,9 +253,10 @@ export function usePaymentRequestBillFiles(procurementId: string | undefined, en
   return useQuery({ queryKey: paymentRequestKeys.billFiles(orgId, procurementId), queryFn: () => repositories.paymentRequests.billFiles(procurementId!), enabled: Boolean(orgId && procurementId) && enabled });
 }
 
-export function usePaymentRequestImportResult(batchId: string | undefined, enabled = true) {
+/** Null reads the last import of the organisation. */
+export function usePaymentRequestImportResult(batchId: string | null | undefined, enabled = true) {
   const orgId = useOrgId();
-  return useQuery({ queryKey: paymentRequestKeys.importResult(orgId, batchId), queryFn: () => repositories.paymentRequests.importResult(batchId!), enabled: Boolean(orgId && batchId) && enabled });
+  return useQuery({ queryKey: paymentRequestKeys.importResult(orgId, batchId), queryFn: () => repositories.paymentRequests.importResult(batchId!), enabled: Boolean(orgId) && batchId !== undefined && enabled });
 }
 
 /** `month` is any date of the month, YYYY-MM-DD. */
@@ -292,6 +293,8 @@ function useRefresh(roots: readonly string[]) {
   return () => { for (const root of roots) void qc.invalidateQueries({ queryKey: [root, orgId] }); };
 }
 const REQUEST_ROOTS = ['payment-requests'] as const;
+/** A purchase gives the references of its invoices and payments, so it is read again too. */
+const REFERENCE_ROOTS = ['payment-requests', 'procurement'] as const;
 const DECISION_ROOTS = ['payment-requests', 'waiting-decisions', 'procurement', 'procurements'] as const;
 const LIST_ROOTS = ['payment-lists', 'waiting-decisions'] as const;
 const PAYMENT_ROOTS = ['payment-lists', 'payment-requests', 'procurement', 'procurements', 'expense-claims'] as const;
@@ -345,7 +348,7 @@ export function usePaymentListMutations() {
 }
 
 export function useAccountingReferenceMutations() {
-  const own = { onSuccess: useRefresh(REQUEST_ROOTS) };
+  const own = { onSuccess: useRefresh(REFERENCE_ROOTS) };
   const references = repositories.accountingReferences;
   return {
     set: useMutation({ mutationFn: ({ entity, entityId, reference }: { entity: AccountingReferenceEntity; entityId: string; reference: string }) => references.set(entity, entityId, reference), ...own }),

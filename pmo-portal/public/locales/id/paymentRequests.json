@@ -245,6 +245,16 @@
     "orderLinked": "{{name}} menautkannya ke pesanan",
     "other": "{{name}} mengubah permintaan",
     "paid": "{{name}} mencatat pembayaran",
+    "referenceSet": {
+      "request": "{{name}} mengisi referensi akuntansi permintaan: {{reference}}",
+      "bill": "{{name}} mengisi referensi akuntansi invoice: {{reference}}",
+      "payment": "{{name}} mengisi referensi akuntansi pembayaran: {{reference}}"
+    },
+    "referenceRemoved": {
+      "request": "{{name}} menghapus referensi akuntansi permintaan",
+      "bill": "{{name}} menghapus referensi akuntansi invoice",
+      "payment": "{{name}} menghapus referensi akuntansi pembayaran"
+    },
     "rejected": "{{name}} menolak",
     "replaced": "{{name}} mengganti berkas: {{file}}, versi {{version}}",
     "returned": "{{name}} mengembalikan",
