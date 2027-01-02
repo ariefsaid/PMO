@@ -1,7 +1,8 @@
 // @e2e-isolation: self-isolated — every test owns one organisation with its people, project, supplier, purchase and settings, and deletes that organisation in finally.
 // Payment requests, the steps of the second story, each done by the person who holds the step:
-// 1. The project manager approves, Lina returns the request, Rina replaces the file and sends again, Lina and Dodi check, Tono approves and the invoice exists.
-// 2. Dewi approves a fast track request on a phone. Another Finance user pays and has to choose the tax first.
+// 1. The project manager approves, Dodi checks the tax, Lina returns the request, Rina replaces the file and sends again. Only Lina checks again, Tono
+//    presses Approve twice and one invoice exists.
+// 2. Dewi approves a fast track request on a phone and is not asked for a tax. Another Finance user pays and has to choose the tax first.
 // 3. An Admin names the people of a step, and the named person finds the request in Approvals while the others do not.
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import { expect, test, type Browser, type Page } from '@playwright/test';
@@ -108,6 +109,16 @@ test('the people named for the steps return, correct, check and approve a paymen
     await pm.getByRole('button', { name: 'Approve', exact: true }).first().click();
     await expect.poll(stepIs(s, id, 'project')).toBe('done');
 
+    // Dodi checks the tax first and has to choose it before the check can be finished.
+    const dodi = await as(browser, s.people.dodi);
+    await openFromApprovals(dodi);
+    const taxChecked = dodi.getByRole('button', { name: 'Tax checked' }).first();
+    await expect(taxChecked).toBeDisabled();
+    await dodi.getByText('PPh 23', { exact: true }).click();
+    await taxChecked.click();
+    await expect.poll(stepIs(s, id, 'tax')).toBe('done');
+    const taxDecision = await rowsOf(s, id, 'tax');
+
     // Lina holds the document check.
     const lina = await as(browser, s.people.lina);
     await openFromApprovals(lina);
@@ -129,23 +140,17 @@ test('the people named for the steps return, correct, check and approve a paymen
     await rina.getByRole('button', { name: 'Send again' }).first().click();
     await expect.poll(statusOf(s, id)).toBe('waiting');
     expect(await stepIs(s, id, 'documents')()).toBe('waiting');
+    expect(await rowsOf(s, id, 'tax')).toEqual(taxDecision); // the decision of Dodi stays, with its person, its time and its tax
+    await noRequestWaits(dodi);
 
     await openFromApprovals(lina);
     await lina.getByRole('button', { name: 'Documents complete' }).first().click();
     await expect.poll(stepIs(s, id, 'documents')).toBe('done');
 
-    // Dodi has to choose the tax before the check can be finished.
-    const dodi = await as(browser, s.people.dodi);
-    await openFromApprovals(dodi);
-    const taxChecked = dodi.getByRole('button', { name: 'Tax checked' }).first();
-    await expect(taxChecked).toBeDisabled();
-    await dodi.getByText('PPh 23', { exact: true }).click();
-    await taxChecked.click();
-    await expect.poll(stepIs(s, id, 'tax')).toBe('done');
-
     const tono = await as(browser, s.people.tono);
     await openFromApprovals(tono);
-    await tono.getByRole('button', { name: 'Approve and create invoice' }).first().click();
+    // A double press decides once: one bill.
+    await tono.getByRole('button', { name: 'Approve and create invoice' }).first().dblclick();
     await expect.poll(statusOf(s, id)).toBe('approved');
     const bills = need('bills', await s.db.from('procurement_invoices').select('amount, tax_amount, withheld_amount, withheld_pph_type').eq('payment_request_id', id));
     expect(bills.map((b) => [Number(b.amount), Number(b.tax_amount), Number(b.withheld_amount), b.withheld_pph_type])).toEqual([[1_000_000, 110_000, 20_000, 'pph23']]);
@@ -163,6 +168,9 @@ test('the people named for the steps return, correct, check and approve a paymen
   } finally { await s.remove(); }
 });
 
+/** Every row of one step, with its decision. */
+const rowsOf = async (s: Scene, id: string, step: string) =>
+  need('steps', await s.db.from('payment_request_steps').select('id, status, round, decided_by, decided_at, tax_type, tax_amount').eq('request_id', id).eq('step', step).order('opened_at'));
 const paidAmounts = (s: Scene) => async () => need('payments', await s.db.from('payments').select('amount').eq('procurement_id', s.purchase)).map((p) => Number(p.amount));
 async function recordPayment(page: Page, s: Scene, before: (form: ReturnType<Page['getByTestId']>) => Promise<void>) {
   await page.goto(`/procurement/${s.purchase}`);
@@ -183,6 +191,10 @@ test('an Executive approves a fast track request on a phone, and another Finance
     await openFromApprovals(dewi);
     await expect(dewi.getByText('One check replaces all other steps')).toBeVisible({ timeout: 30_000 });
     await expect(dewi.getByText(/The crane leaves tomorrow/).first()).toBeVisible();
+    // The estimate is text. The person who pays chooses the tax, so the check asks nothing about it.
+    await expect(dewi.getByText('Estimated payment')).toBeVisible();
+    await expect(dewi.getByRole('radio')).toHaveCount(0);
+    await expect(dewi.getByLabel(/Withheld amount/)).toHaveCount(0);
     await dewi.getByRole('button', { name: 'Approve', exact: true }).last().click();
     await expect.poll(statusOf(s, id)).toBe('approved');
 
