@@ -114,7 +114,7 @@
   "DP_BAD_DATE": "Isi tanggal antara tahun 2000 dan 2100.",
   "DP_NOT_FOUND": "Data ini tidak ditemukan. Mungkin sudah dihapus; muat ulang halaman.",
   "DP_NOT_FUTURE": "Perpindahan ini sudah berlaku, jadi tidak dapat dibatalkan. Pindahkan ke proyek lain.",
-  "DP_NOT_OWNED": "Alat ini disewa. Biayanya berasal dari ketentuan sewa, jadi tidak punya biaya bulanan.",
+  "DP_NOT_OWNED": "Mesin ini disewa. Biayanya berasal dari ketentuan sewa, jadi tidak punya biaya bulanan.",
   "DP_PERIOD": "Pilih periode paling lama 366 hari, dengan tanggal awal sebelum tanggal akhir.",
   "DP_ROLE": "Peran Anda tidak dapat melakukan ini. Hubungi administrator Anda.",
   "DP_STALE": "Orang lain baru saja mengubah ini. Periksa nilai barunya, lalu simpan lagi.",

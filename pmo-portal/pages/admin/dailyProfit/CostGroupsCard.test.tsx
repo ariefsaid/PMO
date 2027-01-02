@@ -138,6 +138,12 @@ describe('ledger accounts that are not in daily profit (REQ-44)', () => {
     await waitFor(() => expect(s.saveSettings.mock.calls).toEqual([[{ erpOnlyAccounts: ['5200 - Rent - DC'], erpOnlyAccountsBefore: ['5100 - Travel - DC'] }]]));
     expect(s.saveGroup).not.toHaveBeenCalled();
   });
+  it('focus goes to the add field when the button of a removed account is gone', async () => {
+    serve({ erpConnected: true, accounts: ['5100 - Travel - DC'] });
+    render(card());
+    await userEvent.click(screen.getByRole('button', { name: 'Remove 5100 - Travel - DC' }));
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Add a ledger account' })).toHaveFocus());
+  });
   it('sends the list that the person started from, also when another person changed it meanwhile', async () => {
     serve({ erpConnected: true, accounts: ['5100 - Travel - DC'] });
     const { rerender } = render(card());

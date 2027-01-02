@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Button } from '@/src/components/blocks/ActionButton';
 import { ListState } from '@/src/components/blocks/ListState';
@@ -9,6 +9,7 @@ import { useToast } from '@/src/components/blocks/Toast';
 import { DateField } from '@/src/components/blocks/fields';
 import { CurrencyAmountField } from '@/src/components/blocks/fields/CurrencyAmountField';
 import { FormGrid, type SubmitError } from '@/src/components/blocks/form';
+import { focusAfterRow } from '@/src/components/blocks/form/inlineRow';
 import { focusFirstInvalid } from '@/src/components/blocks/form/focusFirstInvalid';
 import { EntityFormModal } from '@/src/components/templates/EntityFormModal';
 import type { Column } from '@/src/components/templates/table';
@@ -107,7 +108,8 @@ function OwnedCost({ asset, mayWrite }: { asset: Asset; mayWrite: boolean }) {
     return count ? t('dailyProfit:monthlyCost.usedFor', { count, defaultValue_one: 'Used for {{count}} month', defaultValue_other: 'Used for {{count}} months' })
       : t('dailyProfit:monthlyCost.usedForShort', 'Used for less than a month');
   };
-  const add = (size?: 'sm') => <Button variant="outline" size={size} className="max-sm:min-h-11" onClick={() => setAdding(true)}>{t('dailyProfit:monthlyCost.new', 'New cost')}</Button>;
+  const addRef = useRef<HTMLButtonElement>(null);
+  const add = (size?: 'sm') => <Button ref={addRef} variant="outline" size={size} className="max-sm:min-h-11" onClick={() => setAdding(true)}>{t('dailyProfit:monthlyCost.new', 'New cost')}</Button>;
   const columns: Column<MonthlyCostRow>[] = [
     { key: 'amount', header: t('dailyProfit:monthlyCost.columnAmount', 'Cost'), kind: 'primary', rowHeader: true, cell: (r) => <span className="whitespace-nowrap tabular-nums">{perMonth(r)}</span> },
     { key: 'from', header: t('dailyProfit:monthlyCost.columnFrom', 'Start'), cell: (r) => <span className="whitespace-nowrap">{formatDay(r.startsOn)}</span> },
@@ -134,13 +136,13 @@ function OwnedCost({ asset, mayWrite }: { asset: Asset; mayWrite: boolean }) {
             </div>
             <StartHistory<MonthlyCostRow> title={t('dailyProfit:monthlyCost.history', 'Cost history')} rows={rows} columns={columns} tableId="machine-monthly-costs" />
           </div>)}
-      {adding && <CostDialog asset={asset} latest={rows[0]} workingDaysIn={workingDaysIn} onClose={() => setAdding(false)} />}
+      {adding && <CostDialog asset={asset} latest={rows[0]} today={today} workingDaysIn={workingDaysIn} onClose={() => { setAdding(false); focusAfterRow(() => addRef.current); }} />}
     </RecordSection>
   );
 }
 
 /** `latest`: the cost with the latest start, also one that is planned. A new cost starts after it, so no earlier cost is overwritten. */
-function CostDialog({ asset, latest, workingDaysIn, onClose }: { asset: Asset; latest: MonthlyCostRow | undefined; workingDaysIn: (day: string) => number | null; onClose: () => void }) {
+function CostDialog({ asset, latest, today, workingDaysIn, onClose }: { asset: Asset; today: string; latest: MonthlyCostRow | undefined; workingDaysIn: (day: string) => number | null; onClose: () => void }) {
   const { t } = useTranslation();
   const { toast } = useToast();
   const save = useSaveAssetMonthlyCost();
@@ -184,7 +186,9 @@ function CostDialog({ asset, latest, workingDaysIn, onClose }: { asset: Asset; l
           governing={governing} text={currencyText} error={amountError} />
         <DateField required label={t('dailyProfit:monthlyCost.start', 'Starts on')} value={startsOn} onChange={setStartsOn} min={first}
           error={tooEarly && latest && first ? (
-            <span>{t('dailyProfit:monthlyCost.earliest', 'The monthly cost started {{date}}. Earliest {{first}}.', { date: formatDay(latest.startsOn), first: formatDay(first) })}{' '}
+            <span>{latest.startsOn > today
+              ? t('dailyProfit:monthlyCost.earliestPlanned', 'A monthly cost is planned from {{date}}. Earliest {{first}}.', { date: formatDay(latest.startsOn), first: formatDay(first) })
+              : t('dailyProfit:monthlyCost.earliest', 'The monthly cost started {{date}}. Earliest {{first}}.', { date: formatDay(latest.startsOn), first: formatDay(first) })}{' '}
               <Button type="button" size="sm" variant="ghost" className="max-sm:min-h-11" onClick={() => setStartsOn(first)}>{t('dailyProfit:home.useDate', 'Use {{date}}', { date: formatDay(first) })}</Button></span>
           ) : undefined}
           helper={days ? t('dailyProfit:monthlyCost.perDayHint', 'Each working day in {{month}} carries 1/{{days}} of this amount', { month: formatMonthYear(fromIso(startsOn)), days }) : undefined} />

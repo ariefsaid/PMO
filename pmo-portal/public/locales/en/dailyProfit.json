@@ -42,7 +42,7 @@
   "calendar": {
     "daysInRecords": "Records in days",
     "help": "Used for the monthly cost per day and the revenue plan. Applies also when the revenue plan is off.",
-    "hoursHelp": "Attendance recorded in days is divided over projects by hours with this number. Equipment availability counts with it too.",
+    "hoursHelp": "Machine use recorded in days becomes hours with this number, to divide a day over projects. Equipment availability counts with it too.",
     "hoursLoadError": "The hours could not be loaded.",
     "hoursOfDay": "Hours in one day of a record",
     "hoursRange": "Enter more than 0 and at most 24 hours, with at most 2 decimals.",
@@ -204,6 +204,7 @@
     "subcontractors": "Subcontractors"
   },
   "home": {
+    "alreadyCancelled": "This move is already cancelled.",
     "cancelled": "Move cancelled",
     "closedProject": "This project is closed or no longer exists. Choose another project.",
     "columnBy": "Changed by",
@@ -212,6 +213,7 @@
     "columnUntil": "End",
     "current": "Current home project",
     "earliest": "The current home project started {{date}}. Earliest {{first}}.",
+    "earliestPlanned": "A move to {{project}} is planned from {{date}}. Earliest {{first}}. For an earlier date, cancel that move first.",
     "empty": "No home project yet",
     "emptyMachine": "Without a field record and without a home project, the cost of a working day is charged to no project. This machine is on the list of what is not counted.",
     "emptyPerson": "Without a field record and without a home project, the cost of a working day is charged to no project. This person is on the list of what is not counted.",
@@ -356,6 +358,7 @@
     "columnUsed": "Used",
     "current": "Current monthly cost",
     "earliest": "The monthly cost started {{date}}. Earliest {{first}}.",
+    "earliestPlanned": "A monthly cost is planned from {{date}}. Earliest {{first}}.",
     "empty": "No monthly cost yet",
     "emptyBody": "Without a monthly cost, the working days of this machine carry no cost. This machine is on the list of what is not counted.",
     "formTitle": "New monthly cost",

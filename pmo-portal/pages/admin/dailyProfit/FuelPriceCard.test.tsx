@@ -125,6 +125,13 @@ describe('fuel price (REQ-24)', () => {
     await userEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Remove' }));
     await waitFor(() => expect(s.archiveFuelPrice.mock.calls).toEqual([['p1']]));
   });
+  it('focus goes to the new price button when the removed price is gone', async () => {
+    s.archiveFuelPrice.mockImplementation(async () => serve({}, PRICES.slice(1)));
+    render(<FuelPriceCard />);
+    await userEvent.click(price('p2').getByRole('button', { name: /Remove the price/ }));
+    await userEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Remove' }));
+    await waitFor(() => expect(screen.getByRole('button', { name: 'New price' })).toHaveFocus());
+  });
   it('says that fuel has no cost while the price method has no price', () => {
     serve({}, []);
     render(<FuelPriceCard />);
@@ -143,6 +150,12 @@ describe('fuel items in stock (REQ-22, REQ-24)', () => {
     await waitFor(() => expect(s.saveSettings).toHaveBeenLastCalledWith({ fuelItemIds: ['i1', 'i2'], fuelItemIdsBefore: ['i1'] }));
     await userEvent.click(screen.getByRole('button', { name: 'Remove Diesel B35' }));
     await waitFor(() => expect(s.saveSettings).toHaveBeenLastCalledWith({ fuelItemIds: [], fuelItemIdsBefore: ['i1'] }));
+  });
+  it('focus goes to the add field when the button of a removed item is gone', async () => {
+    s.saveSettings.mockImplementation(async () => serve({ fuelItemIds: [] }));
+    render(<FuelPriceCard />);
+    await userEvent.click(screen.getByRole('button', { name: 'Remove Diesel B35' }));
+    await waitFor(() => expect(screen.getByRole('combobox', { name: 'Add a fuel item' })).toHaveFocus());
   });
   it('offers no item that is on the list already', async () => {
     serve({ fuelItemIds: ['i2'] });

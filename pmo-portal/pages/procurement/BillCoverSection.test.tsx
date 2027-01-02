@@ -146,6 +146,23 @@ describe('the days of a bill', () => {
     await waitFor(() => expect(dal.removeBillCover).toHaveBeenCalledWith('c1'));
   });
 
+  it('focus stays in the section after the first days are saved and after the last ones are removed', async () => {
+    const user = userEvent.setup();
+    show();
+    const area = await section();
+    await user.click(await within(area).findByRole('button', { name: /^Isi hari/ }));
+    const dialog = await screen.findByRole('dialog');
+    await pickMachine(user, dialog, /Crane/);
+    dal.billCovers.mockResolvedValue([cover()]);
+    await user.click(within(dialog).getByRole('button', { name: 'Simpan hari' }));
+    await waitFor(() => expect(within(area).getByRole('button', { name: 'Tambah mesin' })).toHaveFocus());
+    dal.billCovers.mockResolvedValue([]);
+    await user.click(within(area).getByRole('button', { name: /Crane|Tindakan|actions/i }));
+    await user.click(await screen.findByRole('menuitem', { name: 'Hapus hari' }));
+    await user.click(within(await screen.findByRole('alertdialog')).getByRole('button', { name: 'Hapus hari' }));
+    await waitFor(() => expect(within(area).getByRole('button', { name: /^Isi hari/ })).toHaveFocus());
+  });
+
   it('keeps the window open and says why when the database refuses', async () => {
     dal.saveBillCover.mockRejectedValue(Object.assign(new Error('DP_PERIOD: too long'), { code: '22023' }));
     const user = userEvent.setup();

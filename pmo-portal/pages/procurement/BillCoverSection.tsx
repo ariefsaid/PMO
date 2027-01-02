@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
 import { EntityFormModal } from '@/src/components/templates/EntityFormModal';
@@ -11,6 +11,7 @@ import { StatusNotice } from '@/src/components/blocks/StatusNotice';
 import { ConfirmDialog } from '@/src/components/blocks/dialogs';
 import { DateField } from '@/src/components/blocks/fields';
 import { FormGrid, type SubmitError } from '@/src/components/blocks/form';
+import { focusAfterRow } from '@/src/components/blocks/form/inlineRow';
 import { focusFirstInvalid } from '@/src/components/blocks/form/focusFirstInvalid';
 import { Button } from '@/src/components/blocks/ActionButton';
 import { Icon } from '@/src/components/blocks/Icon';
@@ -84,6 +85,10 @@ const BillDays: React.FC<{ bill: Bill; canWrite: boolean; period?: Days; fuelDet
   const { remove } = useBillCoverMutations(bill.id);
   const refusal = useRefusalText();
   const [editing, setEditing] = useState<Editing | null>(null);
+  // The first save and the last removal replace the button that was pressed.
+  const addRef = useRef<HTMLButtonElement>(null);
+  const [changes, setChanges] = useState(0);
+  useEffect(() => { if (changes) focusAfterRow(() => addRef.current); }, [changes]);
   const [removing, setRemoving] = useState<BillCoverRow | null>(null);
   const isFuel = fuelDetail !== undefined;
   const title = t('billCover.title', 'Days of this bill');
@@ -122,11 +127,11 @@ const BillDays: React.FC<{ bill: Bill; canWrite: boolean; period?: Days; fuelDet
 
   return (
     <RecordSection data-testid="bill-cover-section" title={title} subline={named ? billName(bill) : undefined} actions={mayAdd
-      ? <Button variant="outline" size="sm" onClick={isFuel ? () => change(covers[0]) : open}>{!isFuel && <Icon name="plus" aria-hidden />}{isFuel ? t('billCover.change', 'Change days') : t('billCover.add', 'Add machine')}</Button> : undefined}>
+      ? <Button ref={addRef} variant="outline" size="sm" onClick={isFuel ? () => change(covers[0]) : open}>{!isFuel && <Icon name="plus" aria-hidden />}{isFuel ? t('billCover.change', 'Change days') : t('billCover.add', 'Add machine')}</Button> : undefined}>
       {refused ? <ListState variant="refused" section={title} /> : <ReadState query={query} section={title} quiet isEmpty={() => false}>
         {() => rows.length === 0 ? (
           <RecordEmptyState icon="cal" title={t('billCover.emptyTitle', 'No billed days yet')} description={canWrite ? empty : `${empty} ${t('billCover.emptyReadOnly', 'You cannot enter them.')}`}
-            action={canWrite ? <Button onClick={open}>{period ? t('billCover.fillPeriod', 'Enter days, {{from}} to {{to}}', { from: formatDay(period.from), to: formatDay(period.to) }) : t('billCover.fill', 'Enter days')}</Button> : undefined} />
+            action={canWrite ? <Button ref={addRef} onClick={open}>{period ? t('billCover.fillPeriod', 'Enter days, {{from}} to {{to}}', { from: formatDay(period.from), to: formatDay(period.to) }) : t('billCover.fill', 'Enter days')}</Button> : undefined} />
         ) : (
           <div className="space-y-3">
             <p className="text-sm text-muted-foreground">{help}</p>
@@ -140,10 +145,10 @@ const BillDays: React.FC<{ bill: Bill; canWrite: boolean; period?: Days; fuelDet
         )}
       </ReadState>}
       {editing && <BillDaysForm key={editing.cover?.id ?? 'new'} bill={bill} poNumber={poNumber} isFuel={isFuel} editing={editing} covers={covers} prefilled={!editing.cover && Boolean(period)}
-        onChangeRow={change} onClose={() => setEditing(null)} />}
+        onChangeRow={change} onClose={() => { setEditing(null); setChanges((n) => n + 1); }} />}
       {removing && <ConfirmDialog open tone="destructive" title={t('billCover.remove', 'Remove days')} confirmLabel={t('billCover.remove', 'Remove days')} loading={remove.isPending}
         description={<RemoveText cover={removing} />} error={remove.error ? refusal(remove.error).headline : undefined}
-        onCancel={() => setRemoving(null)} onConfirm={() => remove.mutate(removing.id, { onSuccess: () => setRemoving(null) })} />}
+        restoreFocusFallback={() => addRef.current} onCancel={() => setRemoving(null)} onConfirm={() => remove.mutate(removing.id, { onSuccess: () => { setRemoving(null); setChanges((n) => n + 1); } })} />}
     </RecordSection>
   );
 };

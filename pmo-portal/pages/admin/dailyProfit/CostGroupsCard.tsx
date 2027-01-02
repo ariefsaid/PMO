@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { usePermission } from '@/src/auth/usePermission';
 import { LedgerAccountPicker } from '@/src/components/accounting/LedgerAccountPicker';
@@ -9,6 +9,7 @@ import { RemovableListItem } from '@/src/components/blocks/FramedList';
 import { ListState } from '@/src/components/blocks/ListState';
 import { SettingRow } from '@/src/components/blocks/SettingRow';
 import { SelectField, TextField } from '@/src/components/blocks/fields';
+import { focusAfterRow } from '@/src/components/blocks/form/inlineRow';
 import { useDailyProfitSetup, useDailyProfitSetupMutations } from '@/src/hooks/useDailyProfitSetup';
 import { useRefusalLine } from '@/src/lib/refusals';
 import type { CostGroupKey, CostGroupSetting, CostMark } from '@/src/lib/dailyProfit/contract';
@@ -30,6 +31,7 @@ const CostGroupsCard: React.FC = () => {
   const saving = useSettingsSaveBusy();
   const [drafts, setDrafts] = useState<Partial<Record<CostGroupKey, { name?: string; mark?: CostMark }>>>({});
   const [accountsDraft, setAccountsDraft] = useState<{ list: string[]; before: string[] } | null>(null);
+  const addAccountRef = useRef<HTMLDivElement>(null);
   const [error, setError] = useState<string>();
 
   const canEdit = may && setup.data?.canEditGroups === true;
@@ -104,12 +106,12 @@ const CostGroupsCard: React.FC = () => {
                     <RemovableListItem key={account}>
                       <span className="min-w-0 flex-1 break-words">{account}</span>
                       <Button variant="ghost" size="sm" className="max-sm:min-h-11" disabled={saving} aria-label={t('costGroups.erpOnly.remove', { account })}
-                        onClick={() => { setError(undefined); setAccounts(accounts.filter((one) => one !== account)); }}>{t('fuel.remove')}</Button>
+                        onClick={() => { setError(undefined); setAccounts(accounts.filter((one) => one !== account)); focusAfterRow(() => addAccountRef.current?.querySelector<HTMLElement>('button, input, [role="combobox"]')); }}>{t('fuel.remove')}</Button>
                     </RemovableListItem>
                   ))}
                 </ul>
               )}
-              <div className="w-full max-w-md">
+              <div ref={addAccountRef} className="w-full max-w-md">
                 <LedgerAccountPicker module="administration" kind="account" label={t('costGroups.erpOnly.add')} value=""
                   onChange={(account) => { if (account && !saving && !accounts.includes(account)) { setError(undefined); setAccounts([...accounts, account]); } }} />
               </div>

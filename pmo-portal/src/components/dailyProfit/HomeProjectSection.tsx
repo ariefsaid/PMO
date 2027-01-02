@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Button } from '@/src/components/blocks/ActionButton';
 import { ListState } from '@/src/components/blocks/ListState';
@@ -8,6 +8,7 @@ import { StatusNotice } from '@/src/components/blocks/StatusNotice';
 import { useToast } from '@/src/components/blocks/Toast';
 import { DateField } from '@/src/components/blocks/fields';
 import { FormGrid, type SubmitError } from '@/src/components/blocks/form';
+import { focusAfterRow } from '@/src/components/blocks/form/inlineRow';
 import { focusFirstInvalid } from '@/src/components/blocks/form/focusFirstInvalid';
 import { ProjectSearchField, type ProjectChoice } from '@/src/components/projects/ProjectSearchField';
 import { EntityFormModal } from '@/src/components/templates/EntityFormModal';
@@ -26,12 +27,11 @@ type Subject = { id: string; name: string; code: string };
 /** The sentences that name the person or the machine. `planned` says where the days before a planned move stay. */
 export interface HomeProjectTexts { empty: string; help: string; planned: (project: string) => string }
 
-/** The refusal of a save or a cancel in words. Each other refusal has its sentence in the refusal texts. */
-function useHomeProjectRefusal(): (err: unknown) => SubmitError {
-  const { t } = useTranslation();
+/** The refusal in words. `notFound` says what is missing: the project of a save, or the move of a cancel. */
+function useHomeProjectRefusal(notFound: string): (err: unknown) => SubmitError {
   const words = useRefusalText();
   return (err) => {
-    if (parseRefusal(err)?.code === 'DP_NOT_FOUND') return { headline: t('dailyProfit:home.closedProject', 'This project is closed or no longer exists. Choose another project.') };
+    if (parseRefusal(err)?.code === 'DP_NOT_FOUND') return { headline: notFound };
     const { headline, detail } = words(err);
     return { headline, detail };
   };
@@ -60,7 +60,8 @@ export function HomeProjectSection({ kind, subject, texts, mayMove, bar = false 
   const today = useOrgToday();
   const q = useHomeProjects(kind, subject.id);
   const { cancel } = useHomeProjectMutations(kind, subject.id);
-  const refusal = useHomeProjectRefusal();
+  const refusal = useHomeProjectRefusal(t('dailyProfit:home.alreadyCancelled', 'This move is already cancelled.'));
+  const moveRef = useRef<HTMLButtonElement>(null);
   const [moving, setMoving] = useState(false);
   const [problem, setProblem] = useState<SubmitError | null>(null);
 
@@ -71,8 +72,13 @@ export function HomeProjectSection({ kind, subject, texts, mayMove, bar = false 
   const nameOf = (r: HomeProjectRow) => r.projectName ?? t('dailyProfit:home.none', 'No project yet');
   /** The last day of a row: the day before the next one starts. The current row has none. */
   const endOf = (r: HomeProjectRow) => { const next = started[started.indexOf(r) - 1]; return next ? addDays(next.startsOn, -1) : null; };
+  const before = (r: HomeProjectRow): HomeProjectRow | undefined => rows[rows.indexOf(r) + 1];
   const changed = (r: HomeProjectRow) => [r.changedBy, formatDay(r.changedAt)].filter(Boolean).join(', ');
   const moveLabel = rows.length ? t('dailyProfit:home.move', 'Move') : t('dailyProfit:home.set', 'Set project');
+
+  /** The pressed button can leave with its row. Focus then goes to the move, also in the bar of a phone. */
+  const [done, setDone] = useState(0);
+  useEffect(() => { if (done) focusAfterRow(() => moveRef.current ?? document.querySelector<HTMLElement>('[data-testid="mobile-decision-bar"] button')); }, [done]);
 
   const undo = async (id: string) => {
     setProblem(null);
@@ -80,10 +86,11 @@ export function HomeProjectSection({ kind, subject, texts, mayMove, bar = false 
       await cancel.mutateAsync(id);
       toast(t('dailyProfit:home.cancelled', 'Move cancelled'), undefined, 'success');
     } catch (err) { setProblem(refusal(err)); }
+    setDone((n) => n + 1);
   };
 
   const moveButton = (size?: 'sm') => mayMove && !inBar
-    ? <Button variant="outline" size={size} className="max-sm:min-h-11" onClick={() => setMoving(true)}>{moveLabel}</Button> : undefined;
+    ? <Button ref={moveRef} variant="outline" size={size} className="max-sm:min-h-11" onClick={() => setMoving(true)}>{moveLabel}</Button> : undefined;
 
   const columns: Column<HomeProjectRow>[] = [
     { key: 'project', header: t('dailyProfit:home.columnProject', 'Project'), kind: 'primary', rowHeader: true, cell: nameOf },
@@ -98,6 +105,7 @@ export function HomeProjectSection({ kind, subject, texts, mayMove, bar = false 
       {q.isPending && <ListState variant="loading" rows={2} />}
       {!q.isPending && q.isError && <ListState variant="error" title={t('dailyProfit:home.loadError', 'The home project could not be loaded.')}
         onRetry={() => void q.refetch()} retryLabel={t('dailyProfit:home.retry', 'Retry')} />}
+      {problem && <StatusNotice role="alert" tone="error" flow className="mb-[var(--space-group)]">{problem.headline} {problem.detail}</StatusNotice>}
       {!q.isPending && !q.isError && (rows.length === 0
         ? <RecordEmptyState icon="folder" title={t('dailyProfit:home.empty', 'No home project yet')}
             description={texts.empty} action={moveButton()} />
@@ -112,13 +120,12 @@ export function HomeProjectSection({ kind, subject, texts, mayMove, bar = false 
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div>
                     <p className="font-medium">{t('dailyProfit:home.futureNote', 'Moves to {{project}} from {{date}}', { project: nameOf(r), date: formatDay(r.startsOn) })}</p>
-                    {current && <p className="text-muted-foreground">{texts.planned(nameOf(current))}</p>}
+                    {before(r) && <p className="text-muted-foreground">{texts.planned(nameOf(before(r)!))}</p>}
                   </div>
                   {mayMove && <Button variant="ghost" size="sm" className="max-sm:min-h-11" loading={cancel.isPending} onClick={() => void undo(r.id)}>{t('dailyProfit:home.undo', 'Cancel')}</Button>}
                 </div>
               </StatusNotice>
             ))}
-            {problem && <StatusNotice role="alert" tone="error" flow>{problem.headline} {problem.detail}</StatusNotice>}
             <p className="text-sm text-muted-foreground">{texts.help}</p>
             {started.length > 0 && <StartHistory<HomeProjectRow> title={t('dailyProfit:home.history', 'History')} rows={started} columns={columns} tableId={`${kind}-home-projects`}
               mobileCardTitle={nameOf}
@@ -130,7 +137,7 @@ export function HomeProjectSection({ kind, subject, texts, mayMove, bar = false 
           </div>)}
       {bar && mayMove && !q.isPending && !q.isError && <MobileDecisionBar label={t('dailyProfit:home.title', 'Home project')}
         actions={[{ key: 'move', label: moveLabel, variant: 'primary', onSelect: () => setMoving(true) }]} />}
-      {moving && <MoveDialog kind={kind} subject={subject} latest={rows[0]} today={today} onClose={() => setMoving(false)} />}
+      {moving && <MoveDialog kind={kind} subject={subject} latest={rows[0]} today={today} onClose={() => { setMoving(false); setDone((n) => n + 1); }} />}
     </RecordSection>
   );
 }
@@ -140,7 +147,7 @@ function MoveDialog({ kind, subject, latest, today, onClose }: { kind: HomeProje
   const { t } = useTranslation();
   const { toast } = useToast();
   const { save } = useHomeProjectMutations(kind, subject.id);
-  const refusal = useHomeProjectRefusal();
+  const refusal = useHomeProjectRefusal(t('dailyProfit:home.closedProject', 'This project is closed or no longer exists. Choose another project.'));
   const [project, setProject] = useState<ProjectChoice | null>(null);
   const [startsOn, setStartsOn] = useState('');
   const [submitError, setSubmitError] = useState<SubmitError | null>(null);
@@ -171,7 +178,9 @@ function MoveDialog({ kind, subject, latest, today, onClose }: { kind: HomeProje
           onChange={(_id, choice) => setProject(choice)} noneLabel={t('dailyProfit:home.projectPlaceholder', 'Choose a project')} />
         <DateField required label={t('dailyProfit:home.formStart', 'Starts on')} value={startsOn} onChange={setStartsOn} min={first}
           error={tooEarly && latest && first ? (
-            <span>{t('dailyProfit:home.earliest', 'The current home project started {{date}}. Earliest {{first}}.', { date: formatDay(latest.startsOn), first: formatDay(first) })}{' '}
+            <span>{latest.startsOn > today
+              ? t('dailyProfit:home.earliestPlanned', 'A move to {{project}} is planned from {{date}}. Earliest {{first}}. For an earlier date, cancel that move first.', { project: latest.projectName, date: formatDay(latest.startsOn), first: formatDay(first) })
+              : t('dailyProfit:home.earliest', 'The current home project started {{date}}. Earliest {{first}}.', { date: formatDay(latest.startsOn), first: formatDay(first) })}{' '}
               <Button type="button" size="sm" variant="ghost" className="max-sm:min-h-11" onClick={() => setStartsOn(first)}>{t('dailyProfit:home.useDate', 'Use {{date}}', { date: formatDay(first) })}</Button></span>
           ) : undefined}
           helper={startsOn && !tooEarly && latest?.projectName ? t('dailyProfit:home.hintBefore', 'Days before {{date}} stay charged to {{project}}', { date: day, project: latest.projectName }) : undefined} />
