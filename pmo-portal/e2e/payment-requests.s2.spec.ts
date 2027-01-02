@@ -259,7 +259,7 @@ test('an Admin names who checks the documents, and the waiting request moves to 
     await expect(dewi.getByRole('heading', { name: 'Steps and people' })).toBeVisible({ timeout: 30_000 });
     await expect(dewi.getByRole('region', { name: 'Steps and people' }).getByText('Only an Admin can change this.')).toBeVisible();
     await expect(dewi.getByRole('button', { name: /^Add a person, / })).toHaveCount(0);
-    await dodi.goto('/administration/setup-workflows');
+    await dodi.goto('/administration/accounting');
     await expect(dodi.getByText("You don't have access.")).toBeVisible({ timeout: 30_000 });
   } finally { await s.remove(); }
 });

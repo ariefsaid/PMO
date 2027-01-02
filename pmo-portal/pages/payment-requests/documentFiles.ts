@@ -37,7 +37,7 @@ export const unlinkedFileIds = (events: PaymentRequestDetail['events']): Readonl
   return typeof id === 'string' ? [id] : [];
 }));
 
-/** The files of a saved request, each with the rows that use it now. An earlier version has no row, and is left out. */
+/** The files of a saved request, each with the rows that use it now. An earlier version has no row: it opens from the version that replaced it (`versionsFrom`). */
 export function filesOfRequest({ documents, files, events }: Pick<PaymentRequestDetail, 'documents' | 'files' | 'events'>): FormFile[] {
   const gone = new Set([...unlinkedFileIds(events), ...files.flatMap((f) => f.replaces_file_id ?? [])]);
   return files.flatMap((saved) => {
@@ -66,19 +66,19 @@ export const linkFile = (files: readonly FormFile[], key: string, document: stri
 export const removeFile = (files: readonly FormFile[], key: string, document: string): FormFile[] =>
   files.map((f) => (f.key === key ? { ...f, documents: f.documents.filter((d) => d !== document) } : f)).filter((f) => f.documents.length > 0);
 
-/** The number of a file in the chain of files that each replaced the one before. The first file is 1. */
-export function versionOf(file: SavedFile, all: readonly SavedFile[]): number {
-  let version = 1;
-  const seen = new Set([file.id]);
-  for (let at = file; at.replaces_file_id && !seen.has(at.replaces_file_id);) {
-    const before = all.find((f) => f.id === at.replaces_file_id);
-    if (!before) return version + 1;
-    seen.add(before.id);
-    version += 1;
-    at = before;
+/** The chain of files that each replaced the one before, from the file with this id back to the first one. */
+export function versionsFrom(id: string | null | undefined, all: readonly SavedFile[]): SavedFile[] {
+  const chain: SavedFile[] = [];
+  for (let at = all.find((f) => f.id === id); at && !chain.includes(at);) {
+    chain.push(at);
+    const before = at.replaces_file_id;
+    at = all.find((f) => f.id === before);
   }
-  return version;
+  return chain;
 }
+
+/** The number of a file in its chain. The first file is 1. */
+export const versionOf = (file: SavedFile, all: readonly SavedFile[]): number => versionsFrom(file.id, all).length;
 
 export interface FileWork {
   uploads: { file: FormFile; documentIds: string[] }[];

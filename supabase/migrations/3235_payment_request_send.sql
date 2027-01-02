@@ -656,6 +656,7 @@ revoke all on function public.payment_request_rank(text, text) from public, anon
 -- p_filter is PaymentRequestListFilter, and procurement_id. search reads the number, the description, the invoice number and the names of the supplier,
 -- the project and the requester. The order is payment_request_rank, then the oldest. The cursor is the last row of the page with the rank it had there,
 -- so the next page starts at that place also when the request is decided in between. The counts cover everything the caller may read.
+-- total is what the supplier asks for: the net amount and its tax.
 create or replace function public.payment_requests_list(p_filter jsonb default '{}', p_cursor jsonb default null, p_limit integer default 200) returns jsonb
   language plpgsql stable security definer set search_path = public, pg_temp as $$
 declare v_org uuid := public.auth_org_id(); v_uid uuid := auth.uid(); v_group text := coalesce(p_filter ->> 'group', 'all'); v_limit integer := coalesce(p_limit, 200);
@@ -700,7 +701,8 @@ begin
         'description', r.description, 'doc_kind', r.doc_kind, 'invoice_number', r.invoice_number, 'supplier_id', r.supplier_id,
         'supplier_name', coalesce(c.name, r.new_supplier_name, r.imported_supplier_name), 'project_id', r.project_id, 'project_name', j.name, 'procurement_id', r.procurement_id,
         'requester_id', r.requester_id, 'requester_name', coalesce(q.full_name, r.imported_requester_name),
-        'amount', case when r.id in (select public.payment_request_priced()) then r.amount end, 'currency', r.currency,                 -- mut:list_prices
+        'total', case when r.id in (select public.payment_request_priced())                                                            -- mut:list_prices
+                   then public.payment_request_net(r.amount, r.tax_treatment, r.tax_amount) + r.tax_amount end, 'currency', r.currency,  -- mut:list_total
         'sent_at', r.sent_at, 'created_at', r.created_at, 'wanted_payment_date', r.wanted_payment_date,
         'waiting', coalesce(x.waiting, '[]'::jsonb), 'stuck', r.status = 'waiting' and coalesce(x.stuck, false),
         'payment_state', case when b.open_amount <= 0 then 'paid' when b.open_amount < b.net_amount then 'part_paid' when b.open_amount is not null then 'unpaid' end)   -- mut:list_paid

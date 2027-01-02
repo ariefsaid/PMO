@@ -95,6 +95,7 @@ describe('one administration settings section', () => {
     expect(settingsGroupForHash('projects', '#org-project-number-pattern')).toBe('projects-numbering');
     expect(ORG_SETTINGS.qsReportRevenue.route).toBe('/administration/projects#projects-site');
     expect(settingsGroupForHash('accounting', '#org-three-way-match')).toBe('accounting-approvals');
+    for (const anchor of ['#payment-request-steps', '#payment-history']) expect(settingsGroupForHash('accounting', anchor)).toBe('accounting-payment-requests');
   });
   it('keeps an unsaved draft when switching between sections', async () => {
     viewport.desktop = true;

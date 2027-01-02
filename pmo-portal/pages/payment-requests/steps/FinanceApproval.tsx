@@ -10,13 +10,15 @@ import { StepNotice } from './stepParts';
 
 export interface FinanceApprovalProps {
   detail: PaymentRequestDetail;
+  /** The page shows the amounts of the project approver with the facts of the invoice. */
+  amountsInFacts?: boolean;
 }
 
 /** The Finance approval: the order comparison and the similar bills. The project approver reads the same amounts. Host: `PaymentRequestPage`. */
-export const FinanceApproval: React.FC<FinanceApprovalProps> = ({ detail }) => {
+export const FinanceApproval: React.FC<FinanceApprovalProps> = ({ detail, amountsInFacts = false }) => {
   const held = heldStep(detail);
   if (held?.step === 'project') {
-    return <>{detail.received_value_missing && detail.request.procurement_id && <NoReceipts procurementId={detail.request.procurement_id} />}<PayAmounts detail={detail} unbilled /></>;
+    return <>{detail.received_value_missing && detail.request.procurement_id && <NoReceipts procurementId={detail.request.procurement_id} />}{!amountsInFacts && <PayAmounts detail={detail} unbilled />}</>;
   }
   if (held?.step !== 'finance') return null;
   return (

@@ -100,7 +100,7 @@ export const PaymentRequestList: React.FC = () => {
   };
   const handlingBadge = (r: PaymentRequestListRow) => r.handling !== 'normal' && <StatusPill variant="warn">{t(`handling.${r.handling}`, r.handling)}</StatusPill>;
   const under = (r: PaymentRequestListRow) => [r.supplier_name, r.number ?? r.invoice_number].filter(Boolean).join(' · ');
-  const amount = (r: PaymentRequestListRow) => (r.amount === null || !r.currency ? '—' : formatCurrency(Number(r.amount), r.currency));
+  const amount = (r: PaymentRequestListRow) => (r.total === null || !r.currency ? '—' : formatCurrency(Number(r.total), r.currency));
 
   const columns: Column<PaymentRequestListRow>[] = [
     {
@@ -113,7 +113,7 @@ export const PaymentRequestList: React.FC = () => {
     { key: 'step', header: t('list.step', 'Step'), cell: stepOf },
     { key: 'waiting', header: t('list.waiting', 'Waiting'), cell: (r) => waited(r) ?? '—' },
     { key: 'wanted', header: t('page.wanted', 'Wanted by'), defaultHidden: true, cell: (r) => (r.wanted_payment_date ? formatDay(r.wanted_payment_date) : '—') },
-    { key: 'amount', header: t('term.amount', 'Amount'), align: 'num', cell: (r) => <span className="tabular-nums">{amount(r)}</span>, exportValue: (r) => Number(r.amount ?? 0), exportType: 'number' },
+    { key: 'amount', header: t('term.amount', 'Amount'), align: 'num', cell: (r) => <span className="tabular-nums">{amount(r)}</span>, exportValue: (r) => Number(r.total ?? 0), exportType: 'number' },
   ];
   const columnVisibility = useColumnVisibility('payment-requests', columns);
 
@@ -151,7 +151,7 @@ export const PaymentRequestList: React.FC = () => {
       title={t('setting.name', 'Payment requests')}
       headerSubtitle={findings.length > 0 ? <span data-testid="request-findings" className="flex flex-wrap items-center gap-x-2">{findings.map((f, i) => <React.Fragment key={i}>{i > 0 && <span aria-hidden className="text-muted-foreground">·</span>}{f}</React.Fragment>)}</span> : undefined}
       exportImport={maySeeFiles ? { content: <><ReferenceImport /><ExportPeriod /></> } : undefined}
-      primaryAction={canCreate && !empty ? <Link to="/payment-requests/new" className={buttonClasses('primary', 'sm')}><Icon name="plus" />{ask}</Link> : undefined}
+      primaryAction={list.isPending ? canAsk && <Button type="button" variant="primary" size="sm" disabled><Icon name="plus" />{ask}</Button> : pages && canCreate && !empty ? <Link to="/payment-requests/new" className={buttonClasses('primary', 'sm')}><Icon name="plus" />{ask}</Link> : undefined}
       banner={<PausedNotice paused={pages?.[0]?.paused ?? false} />}
       forceFrame bodyInset={false}
       viewsConfig={empty ? undefined : {
