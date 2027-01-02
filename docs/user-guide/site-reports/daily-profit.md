@@ -61,6 +61,21 @@ named people with their cost. The HR Officer sees no amount.
 | A bill has no receipt and no payment | Record the receipt or the payment | The bill counts on no day until it is paid |
 | A rental bill covers several machines | Enter the machine and its days on the bill | The rental days stay **Cost incomplete** |
 
+## Set up the costs of a day
+
+| What you set | Where | Who may save it | What it does |
+|---|---|---|---|
+| **Home project** of a person | The record of the person, **Move** | Admin, Finance, HR Officer | A working day without a field record is charged to this project. |
+| **Home project** of a machine | The record of the machine, **Move** | Admin, Project Manager, Equipment Manager | The same rule for a machine. |
+| **Monthly cost** of an owned machine | The record of the machine, **New cost** or **End cost** | Admin, Finance, Project Manager, Equipment Manager, Equipment Officer | The amount is spread over the working days of the month. |
+| **Fuel price** | Administration | Admin, Finance | Litres times the price give the fuel cost, when you choose that method. |
+| **Cost groups of daily profit** and **Working-day calendar** | Administration | Admin | The names and columns of the cost groups, and the days that carry a monthly cost. |
+
+- A move starts after the latest home project of the person or machine. The form offers the first date that it accepts.
+- Choose **No home project** in the move form when a person or a machine leaves for a time.
+- A saved fuel price is never replaced. Archive the earlier price first, then add the new one.
+- The people import and the machine import also accept a home project. A row is saved completely or not at all.
+
 ## Common errors and what to do
 
 - **"Your role does not read daily profit."** — ask an Admin if you need it.
@@ -137,6 +152,21 @@ dan Eksekutif yang melihat nama orang dengan biayanya. Petugas HR tidak melihat 
 | Regu dicatat dengan jumlah orang | Atur dulu tarif harian atau per jam, jika organisasi Anda memakainya | Hari itu tidak menampilkan biaya orang tersebut |
 | Tagihan tanpa penerimaan dan tanpa pembayaran | Catat penerimaan atau pembayarannya | Tagihan tidak masuk hari mana pun sampai dibayar |
 | Tagihan sewa mencakup beberapa mesin | Isi mesin dan harinya pada tagihan | Hari sewa tetap **Biaya belum lengkap** |
+
+## Mengatur biaya per hari
+
+| Yang diatur | Di mana | Siapa yang boleh menyimpan | Kegunaannya |
+|---|---|---|---|
+| **Proyek penempatan** orang | Data orang, **Pindahkan** | Admin, Keuangan, Petugas HR | Hari kerja tanpa catatan lapangan dibebankan ke proyek ini. |
+| **Proyek penempatan** mesin | Data mesin, **Pindahkan** | Admin, Manajer Proyek, Manajer Peralatan | Aturan yang sama untuk mesin. |
+| **Biaya bulanan** mesin milik sendiri | Data mesin, **Biaya baru** atau **Akhiri biaya** | Admin, Keuangan, Manajer Proyek, Manajer Peralatan, Petugas Peralatan | Nilainya dibagi ke hari kerja dalam bulan itu. |
+| **Harga BBM** | Administrasi | Admin, Keuangan | Liter dikali harga menjadi biaya BBM, jika cara itu dipilih. |
+| **Kelompok biaya laba harian** dan **Kalender hari kerja** | Administrasi | Admin | Nama dan kolom kelompok biaya, dan hari yang memikul biaya bulanan. |
+
+- Perpindahan dimulai setelah proyek penempatan terakhir orang atau mesin itu. Formulir menawarkan tanggal pertama yang diterima.
+- Pilih **Tanpa proyek penempatan** di formulir perpindahan jika orang atau mesin keluar untuk sementara.
+- Harga BBM yang tersimpan tidak pernah diganti. Arsipkan dahulu harga sebelumnya, lalu tambahkan yang baru.
+- Impor orang dan impor mesin juga menerima proyek penempatan. Satu baris tersimpan seluruhnya atau tidak sama sekali.
 
 ## Kesalahan umum dan solusinya
 

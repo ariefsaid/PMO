@@ -1626,7 +1626,7 @@ The read-only Finance screen listing what the CLI loaded at go-live (stock per l
 
 **Loss day** (*hari rugi*) — a complete day, with its cost complete, whose profit is below zero.
 
-**Trend of daily profit** (*tren*) — the average profit of the last 7 complete days. It is positive or negative, or "not enough days" when there are fewer than 7.
+**Trend of daily profit** (*tren*) — the average profit of the last 7 complete days, out of the 28 days before the end of the period. It is positive or negative, or "not enough days" when there are fewer than 7.
 
 **Not in daily profit** (*tidak termasuk laba harian*) — project cost that only the connected accounting system holds, on the ledger accounts that an Admin lists. It stands beside the profit with its date and is never in it.
 

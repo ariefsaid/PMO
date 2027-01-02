@@ -247,7 +247,6 @@
         "change": "{{field}}: {{from}} → {{to}}",
         "changed": "{{project}} pays from {{date}}. {{earlier}} pays until {{until}}.",
         "new": "{{project}} pays from {{date}}",
-        "partSaved": "Saved without the home project. {{reason}}",
         "unchanged": "Nothing changes"
       },
       "hintProject": "Optional. The code of the project that pays on a working day without a field record. Blank leaves the home project as it is.",
