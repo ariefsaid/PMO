@@ -1,6 +1,7 @@
 import { BillingReconciliation } from './BillingReconciliation';
 import { ProjectMoneyScopeContext, useMayViewProjectMoney } from '@/src/hooks/useProjectMoneyScope';
 import { useMaySeePrices } from '@/src/hooks/useHidePrices';
+import { safeTrack, trackJobDone, trackJobStarted } from '@/src/lib/analytics';
 import React, { useContext, useEffect, useMemo, useRef, useState } from 'react';
 import type { TFunction } from 'i18next';
 import { useTranslation } from 'react-i18next';
@@ -319,6 +320,7 @@ const WorkOrdersTabInner: React.FC<WorkOrdersTabProps & { onNeedLists: () => voi
   // The order cards use the register; the Contract tab (no cards) needs it only for its claim drawer, BAST form and evidence dialog.
   const documents = useDocuments(projectId, showOrderList || Boolean(claimDrawerFor) || Boolean(bastFor) || Boolean(evidenceFor));
   const [raiseFor, setRaiseFor] = useState<{ claim: ProgressClaimWithInvoice; idempotencyKey: string } | null>(null);
+  useEffect(() => { if (raiseFor) safeTrack(() => trackJobStarted('AR-1', 'CF-FIN-3')); }, [raiseFor]);
   const [withdrawClaimFor, setWithdrawClaimFor] = useState<ProgressClaimWithInvoice | null>(null);
   const claimScopeReady = !lines.isPending && !lines.isError && !boq.isPending && !boq.isError && !claimsQuery.isPending && !claimsQuery.isError;
   // No ERP owns revenue: a claim is made, evidenced, withdrawn and invoiced in PMO by whoever may raise a customer invoice.
@@ -667,6 +669,7 @@ const WorkOrdersTabInner: React.FC<WorkOrdersTabProps & { onNeedLists: () => voi
         });
         toast(t('projectDetail.billing.claims.toast.raised', 'Invoice raised in the ERP'), undefined, 'success');
       }
+      safeTrack(() => trackJobDone('AR-1', 'CF-FIN-3'));
     } catch (err) {
       // #3151: name the stages the invoice waits for, in the screen's language; the server's English sentence is never shown.
       if ((err as { code?: string } | null)?.code === 'billing-stages-incomplete') {
