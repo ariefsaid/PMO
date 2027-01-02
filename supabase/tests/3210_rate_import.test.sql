@@ -72,11 +72,11 @@ begin
     values ('32100000-0000-0000-0000-00000000000a', pg_temp.w(p_code), '32100000-0000-0000-0000-000000000401', '32100000-0000-0000-0000-0000000000d1', '32100000-0000-0000-0000-000000000c01', p_date, 'present', 8, 'roster_tick', now());
   set local session_replication_role = origin;
 end $$;
--- The content of every table of the database, as one line for each table.
+-- The content of every table of the database, as one line for each table. The scheduler writes its own log at any time.
 create function pg_temp.everything() returns table(tbl text, content text) language plpgsql as $$
 begin
   for tbl in select format('%I.%I', n.nspname, c.relname) from pg_class c join pg_namespace n on n.oid = c.relnamespace
-              where c.relkind = 'r' and n.nspname !~ '^(pg_|information_schema)' and has_table_privilege(c.oid, 'select') loop
+              where c.relkind = 'r' and n.nspname !~ '^(pg_|information_schema|cron$)' and has_table_privilege(c.oid, 'select') loop
     execute format('select md5(coalesce(string_agg(x, '','' order by x), '''')) from (select t.xmin || t::text as x from %s t) s', tbl) into content;
     return next;
   end loop;
