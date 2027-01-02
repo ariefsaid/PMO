@@ -15,7 +15,6 @@ import { createClient } from '@supabase/supabase-js';
 import { verifyCallerJwt, JwtVerifyError, jwksFromUrl, type JwksResolver, bearerToken } from '../../../pmo-portal/src/lib/auth/verifyCallerJwt.ts';
 import { hasActiveStanding } from '../_shared/adminOrOperator.ts';
 import { isPrivateOrReservedHost } from '../_shared/erpHostGuard.ts';
-import type { EdgeFunctionName } from '../_shared/errorLog.ts';
 import { fetchWithDeadline, FetchDeadlineError } from '../_shared/fetchWithDeadline.ts';
 import { serveWithErrorReporting } from '../_shared/serveWithErrorReporting.ts';
 
@@ -132,6 +131,5 @@ export async function handlePaymentRequestImportLinksRequest(req: Request): Prom
 }
 
 if (import.meta.main) {
-  // The name joins EDGE_FUNCTION_NAMES in _shared/errorLog.ts together with the deployment settings of this function.
-  serveWithErrorReporting('payment-request-import-links' as string as EdgeFunctionName, handlePaymentRequestImportLinksRequest);
+  serveWithErrorReporting('payment-request-import-links', handlePaymentRequestImportLinksRequest);
 }

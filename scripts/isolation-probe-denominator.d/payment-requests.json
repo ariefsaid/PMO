@@ -169,6 +169,12 @@
       "by_id": "applicable"
     }
   ],
+  "edge_functions": [
+    "payment-request-import-links"
+  ],
+  "buckets": [
+    "payment-request-files"
+  ],
   "definer_functions": [
     "accounting_reference_import_preview(jsonb)",
     "accounting_reference_import_save(jsonb)",

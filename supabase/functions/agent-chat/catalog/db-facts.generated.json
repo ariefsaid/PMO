@@ -23067,63 +23067,63 @@
           "udt_name": "uuid",
           "ordinal": 1,
           "description": null,
-          "select": false
+          "select": true
         },
         {
           "name": "org_id",
           "udt_name": "uuid",
           "ordinal": 2,
           "description": null,
-          "select": false
+          "select": true
         },
         {
           "name": "list_id",
           "udt_name": "uuid",
           "ordinal": 3,
           "description": null,
-          "select": false
+          "select": true
         },
         {
           "name": "line_id",
           "udt_name": "uuid",
           "ordinal": 4,
           "description": null,
-          "select": false
+          "select": true
         },
         {
           "name": "kind",
           "udt_name": "text",
           "ordinal": 5,
           "description": null,
-          "select": false
+          "select": true
         },
         {
           "name": "actor_id",
           "udt_name": "uuid",
           "ordinal": 6,
           "description": null,
-          "select": false
+          "select": true
         },
         {
           "name": "at",
           "udt_name": "timestamptz",
           "ordinal": 7,
           "description": null,
-          "select": false
+          "select": true
         },
         {
           "name": "comment",
           "udt_name": "text",
           "ordinal": 8,
           "description": null,
-          "select": false
+          "select": true
         },
         {
           "name": "data",
           "udt_name": "jsonb",
           "ordinal": 9,
           "description": null,
-          "select": false
+          "select": true
         }
       ]
     },
@@ -23141,98 +23141,98 @@
           "udt_name": "uuid",
           "ordinal": 1,
           "description": null,
-          "select": false
+          "select": true
         },
         {
           "name": "org_id",
           "udt_name": "uuid",
           "ordinal": 2,
           "description": null,
-          "select": false
+          "select": true
         },
         {
           "name": "list_id",
           "udt_name": "uuid",
           "ordinal": 3,
           "description": null,
-          "select": false
+          "select": true
         },
         {
           "name": "source_kind",
           "udt_name": "text",
           "ordinal": 4,
           "description": null,
-          "select": false
+          "select": true
         },
         {
           "name": "source_id",
           "udt_name": "uuid",
           "ordinal": 5,
           "description": null,
-          "select": false
+          "select": true
         },
         {
           "name": "position",
           "udt_name": "int4",
           "ordinal": 6,
           "description": null,
-          "select": false
+          "select": true
         },
         {
           "name": "planned_date",
           "udt_name": "date",
           "ordinal": 7,
           "description": null,
-          "select": false
+          "select": true
         },
         {
           "name": "decision",
           "udt_name": "text",
           "ordinal": 8,
           "description": null,
-          "select": false
+          "select": true
         },
         {
           "name": "comment",
           "udt_name": "text",
           "ordinal": 9,
           "description": null,
-          "select": false
+          "select": true
         },
         {
           "name": "active",
           "udt_name": "bool",
           "ordinal": 10,
           "description": null,
-          "select": false
+          "select": true
         },
         {
           "name": "paid_at",
           "udt_name": "timestamptz",
           "ordinal": 11,
           "description": null,
-          "select": false
+          "select": true
         },
         {
           "name": "payment_id",
           "udt_name": "uuid",
           "ordinal": 12,
           "description": null,
-          "select": false
+          "select": true
         },
         {
           "name": "reference",
           "udt_name": "text",
           "ordinal": 13,
           "description": null,
-          "select": false
+          "select": true
         },
         {
           "name": "created_at",
           "udt_name": "timestamptz",
           "ordinal": 14,
           "description": null,
-          "select": false
+          "select": true
         }
       ]
     },
@@ -23250,84 +23250,84 @@
           "udt_name": "uuid",
           "ordinal": 1,
           "description": null,
-          "select": false
+          "select": true
         },
         {
           "name": "org_id",
           "udt_name": "uuid",
           "ordinal": 2,
           "description": null,
-          "select": false
+          "select": true
         },
         {
           "name": "title",
           "udt_name": "text",
           "ordinal": 3,
           "description": null,
-          "select": false
+          "select": true
         },
         {
           "name": "planned_date",
           "udt_name": "date",
           "ordinal": 4,
           "description": null,
-          "select": false
+          "select": true
         },
         {
           "name": "status",
           "udt_name": "text",
           "ordinal": 5,
           "description": null,
-          "select": false
+          "select": true
         },
         {
           "name": "created_by",
           "udt_name": "uuid",
           "ordinal": 6,
           "description": null,
-          "select": false
+          "select": true
         },
         {
           "name": "decider_id",
           "udt_name": "uuid",
           "ordinal": 7,
           "description": null,
-          "select": false
+          "select": true
         },
         {
           "name": "sender_id",
           "udt_name": "uuid",
           "ordinal": 8,
           "description": null,
-          "select": false
+          "select": true
         },
         {
           "name": "sent_at",
           "udt_name": "timestamptz",
           "ordinal": 9,
           "description": null,
-          "select": false
+          "select": true
         },
         {
           "name": "decided_at",
           "udt_name": "timestamptz",
           "ordinal": 10,
           "description": null,
-          "select": false
+          "select": true
         },
         {
           "name": "created_at",
           "udt_name": "timestamptz",
           "ordinal": 11,
           "description": null,
-          "select": false
+          "select": true
         },
         {
           "name": "updated_at",
           "udt_name": "timestamptz",
           "ordinal": 12,
           "description": null,
-          "select": false
+          "select": true
         }
       ]
     },
@@ -23345,42 +23345,42 @@
           "udt_name": "uuid",
           "ordinal": 1,
           "description": null,
-          "select": false
+          "select": true
         },
         {
           "name": "org_id",
           "udt_name": "uuid",
           "ordinal": 2,
           "description": null,
-          "select": false
+          "select": true
         },
         {
           "name": "document_id",
           "udt_name": "uuid",
           "ordinal": 3,
           "description": null,
-          "select": false
+          "select": true
         },
         {
           "name": "file_id",
           "udt_name": "uuid",
           "ordinal": 4,
           "description": null,
-          "select": false
+          "select": true
         },
         {
           "name": "linked_at",
           "udt_name": "timestamptz",
           "ordinal": 5,
           "description": null,
-          "select": false
+          "select": true
         },
         {
           "name": "unlinked_at",
           "udt_name": "timestamptz",
           "ordinal": 6,
           "description": null,
-          "select": false
+          "select": true
         }
       ]
     },
@@ -23398,56 +23398,56 @@
           "udt_name": "uuid",
           "ordinal": 1,
           "description": null,
-          "select": false
+          "select": true
         },
         {
           "name": "org_id",
           "udt_name": "uuid",
           "ordinal": 2,
           "description": null,
-          "select": false
+          "select": true
         },
         {
           "name": "request_id",
           "udt_name": "uuid",
           "ordinal": 3,
           "description": null,
-          "select": false
+          "select": true
         },
         {
           "name": "required_document_id",
           "udt_name": "uuid",
           "ordinal": 4,
           "description": null,
-          "select": false
+          "select": true
         },
         {
           "name": "name",
           "udt_name": "text",
           "ordinal": 5,
           "description": null,
-          "select": false
+          "select": true
         },
         {
           "name": "note",
           "udt_name": "text",
           "ordinal": 6,
           "description": null,
-          "select": false
+          "select": true
         },
         {
           "name": "tax_document",
           "udt_name": "bool",
           "ordinal": 7,
           "description": null,
-          "select": false
+          "select": true
         },
         {
           "name": "sort",
           "udt_name": "int4",
           "ordinal": 8,
           "description": null,
-          "select": false
+          "select": true
         }
       ]
     },
@@ -23497,56 +23497,56 @@
           "udt_name": "uuid",
           "ordinal": 1,
           "description": null,
-          "select": false
+          "select": true
         },
         {
           "name": "org_id",
           "udt_name": "uuid",
           "ordinal": 2,
           "description": null,
-          "select": false
+          "select": true
         },
         {
           "name": "request_id",
           "udt_name": "uuid",
           "ordinal": 3,
           "description": null,
-          "select": false
+          "select": true
         },
         {
           "name": "kind",
           "udt_name": "text",
           "ordinal": 4,
           "description": null,
-          "select": false
+          "select": true
         },
         {
           "name": "actor_id",
           "udt_name": "uuid",
           "ordinal": 5,
           "description": null,
-          "select": false
+          "select": true
         },
         {
           "name": "at",
           "udt_name": "timestamptz",
           "ordinal": 6,
           "description": null,
-          "select": false
+          "select": true
         },
         {
           "name": "comment",
           "udt_name": "text",
           "ordinal": 7,
           "description": null,
-          "select": false
+          "select": true
         },
         {
           "name": "data",
           "udt_name": "jsonb",
           "ordinal": 8,
           "description": null,
-          "select": false
+          "select": true
         }
       ]
     },
@@ -23564,70 +23564,70 @@
           "udt_name": "uuid",
           "ordinal": 1,
           "description": null,
-          "select": false
+          "select": true
         },
         {
           "name": "org_id",
           "udt_name": "uuid",
           "ordinal": 2,
           "description": null,
-          "select": false
+          "select": true
         },
         {
           "name": "request_id",
           "udt_name": "uuid",
           "ordinal": 3,
           "description": null,
-          "select": false
+          "select": true
         },
         {
           "name": "path",
           "udt_name": "text",
           "ordinal": 4,
           "description": null,
-          "select": false
+          "select": true
         },
         {
           "name": "name",
           "udt_name": "text",
           "ordinal": 5,
           "description": null,
-          "select": false
+          "select": true
         },
         {
           "name": "size",
           "udt_name": "int8",
           "ordinal": 6,
           "description": null,
-          "select": false
+          "select": true
         },
         {
           "name": "mime",
           "udt_name": "text",
           "ordinal": 7,
           "description": null,
-          "select": false
+          "select": true
         },
         {
           "name": "uploaded_by",
           "udt_name": "uuid",
           "ordinal": 8,
           "description": null,
-          "select": false
+          "select": true
         },
         {
           "name": "uploaded_at",
           "udt_name": "timestamptz",
           "ordinal": 9,
           "description": null,
-          "select": false
+          "select": true
         },
         {
           "name": "replaces_file_id",
           "udt_name": "uuid",
           "ordinal": 10,
           "description": null,
-          "select": false
+          "select": true
         }
       ]
     },
@@ -23902,28 +23902,28 @@
           "udt_name": "uuid",
           "ordinal": 1,
           "description": null,
-          "select": false
+          "select": true
         },
         {
           "name": "request_id",
           "udt_name": "uuid",
           "ordinal": 2,
           "description": null,
-          "select": false
+          "select": true
         },
         {
           "name": "user_id",
           "udt_name": "uuid",
           "ordinal": 3,
           "description": null,
-          "select": false
+          "select": true
         },
         {
           "name": "reason",
           "udt_name": "text",
           "ordinal": 4,
           "description": null,
-          "select": false
+          "select": true
         }
       ]
     },
@@ -23966,56 +23966,56 @@
           "udt_name": "uuid",
           "ordinal": 1,
           "description": null,
-          "select": false
+          "select": true
         },
         {
           "name": "fast_track_enabled",
           "udt_name": "bool",
           "ordinal": 2,
           "description": null,
-          "select": false
+          "select": true
         },
         {
           "name": "skip_project_approval",
           "udt_name": "bool",
           "ordinal": 3,
           "description": null,
-          "select": false
+          "select": true
         },
         {
           "name": "documents_check_on",
           "udt_name": "bool",
           "ordinal": 4,
           "description": null,
-          "select": false
+          "select": true
         },
         {
           "name": "tax_check_on",
           "udt_name": "bool",
           "ordinal": 5,
           "description": null,
-          "select": false
+          "select": true
         },
         {
           "name": "number_prefix",
           "udt_name": "text",
           "ordinal": 6,
           "description": null,
-          "select": false
+          "select": true
         },
         {
           "name": "number_width",
           "udt_name": "int4",
           "ordinal": 7,
           "description": null,
-          "select": false
+          "select": true
         },
         {
           "name": "next_number",
           "udt_name": "int8",
           "ordinal": 8,
           "description": null,
-          "select": false
+          "select": true
         }
       ]
     },
@@ -24067,98 +24067,98 @@
           "udt_name": "uuid",
           "ordinal": 1,
           "description": null,
-          "select": false
+          "select": true
         },
         {
           "name": "org_id",
           "udt_name": "uuid",
           "ordinal": 2,
           "description": null,
-          "select": false
+          "select": true
         },
         {
           "name": "request_id",
           "udt_name": "uuid",
           "ordinal": 3,
           "description": null,
-          "select": false
+          "select": true
         },
         {
           "name": "round",
           "udt_name": "int4",
           "ordinal": 4,
           "description": null,
-          "select": false
+          "select": true
         },
         {
           "name": "step",
           "udt_name": "text",
           "ordinal": 5,
           "description": null,
-          "select": false
+          "select": true
         },
         {
           "name": "status",
           "udt_name": "text",
           "ordinal": 6,
           "description": null,
-          "select": false
+          "select": true
         },
         {
           "name": "holder_ids",
           "udt_name": "_uuid",
           "ordinal": 7,
           "description": null,
-          "select": false
+          "select": true
         },
         {
           "name": "opened_at",
           "udt_name": "timestamptz",
           "ordinal": 8,
           "description": null,
-          "select": false
+          "select": true
         },
         {
           "name": "decided_by",
           "udt_name": "uuid",
           "ordinal": 9,
           "description": null,
-          "select": false
+          "select": true
         },
         {
           "name": "decided_at",
           "udt_name": "timestamptz",
           "ordinal": 10,
           "description": null,
-          "select": false
+          "select": true
         },
         {
           "name": "comment",
           "udt_name": "text",
           "ordinal": 11,
           "description": null,
-          "select": false
+          "select": true
         },
         {
           "name": "facts_hash",
           "udt_name": "text",
           "ordinal": 12,
           "description": null,
-          "select": false
+          "select": true
         },
         {
           "name": "tax_type",
           "udt_name": "text",
           "ordinal": 13,
           "description": null,
-          "select": false
+          "select": true
         },
         {
           "name": "tax_amount",
           "udt_name": "numeric",
           "ordinal": 14,
           "description": null,
-          "select": false
+          "select": true
         }
       ]
     },
@@ -24176,294 +24176,294 @@
           "udt_name": "uuid",
           "ordinal": 1,
           "description": null,
-          "select": false
+          "select": true
         },
         {
           "name": "org_id",
           "udt_name": "uuid",
           "ordinal": 2,
           "description": null,
-          "select": false
+          "select": true
         },
         {
           "name": "number",
           "udt_name": "text",
           "ordinal": 3,
           "description": null,
-          "select": false
+          "select": true
         },
         {
           "name": "status",
           "udt_name": "text",
           "ordinal": 4,
           "description": null,
-          "select": false
+          "select": true
         },
         {
           "name": "origin",
           "udt_name": "text",
           "ordinal": 5,
           "description": null,
-          "select": false
+          "select": true
         },
         {
           "name": "requester_id",
           "udt_name": "uuid",
           "ordinal": 6,
           "description": null,
-          "select": false
+          "select": true
         },
         {
           "name": "project_id",
           "udt_name": "uuid",
           "ordinal": 7,
           "description": null,
-          "select": false
+          "select": true
         },
         {
           "name": "procurement_id",
           "udt_name": "uuid",
           "ordinal": 8,
           "description": null,
-          "select": false
+          "select": true
         },
         {
           "name": "purchase_made_by_request",
           "udt_name": "bool",
           "ordinal": 9,
           "description": null,
-          "select": false
+          "select": true
         },
         {
           "name": "supplier_id",
           "udt_name": "uuid",
           "ordinal": 10,
           "description": null,
-          "select": false
+          "select": true
         },
         {
           "name": "new_supplier_name",
           "udt_name": "text",
           "ordinal": 11,
           "description": null,
-          "select": false
+          "select": true
         },
         {
           "name": "doc_kind",
           "udt_name": "text",
           "ordinal": 12,
           "description": null,
-          "select": false
+          "select": true
         },
         {
           "name": "invoice_number",
           "udt_name": "text",
           "ordinal": 13,
           "description": null,
-          "select": false
+          "select": true
         },
         {
           "name": "no_number_kind",
           "udt_name": "text",
           "ordinal": 14,
           "description": null,
-          "select": false
+          "select": true
         },
         {
           "name": "invoice_date",
           "udt_name": "date",
           "ordinal": 15,
           "description": null,
-          "select": false
+          "select": true
         },
         {
           "name": "amount",
           "udt_name": "numeric",
           "ordinal": 16,
           "description": null,
-          "select": false
+          "select": true
         },
         {
           "name": "tax_treatment",
           "udt_name": "text",
           "ordinal": 17,
           "description": null,
-          "select": false
+          "select": true
         },
         {
           "name": "tax_amount",
           "udt_name": "numeric",
           "ordinal": 18,
           "description": null,
-          "select": false
+          "select": true
         },
         {
           "name": "currency",
           "udt_name": "text",
           "ordinal": 19,
           "description": null,
-          "select": false
+          "select": true
         },
         {
           "name": "budget_category",
           "udt_name": "budget_category",
           "ordinal": 20,
           "description": null,
-          "select": false
+          "select": true
         },
         {
           "name": "payment_channel_id",
           "udt_name": "uuid",
           "ordinal": 21,
           "description": null,
-          "select": false
+          "select": true
         },
         {
           "name": "description",
           "udt_name": "text",
           "ordinal": 22,
           "description": null,
-          "select": false
+          "select": true
         },
         {
           "name": "wanted_payment_date",
           "udt_name": "date",
           "ordinal": 23,
           "description": null,
-          "select": false
+          "select": true
         },
         {
           "name": "handling",
           "udt_name": "text",
           "ordinal": 24,
           "description": null,
-          "select": false
+          "select": true
         },
         {
           "name": "handling_reason",
           "udt_name": "text",
           "ordinal": 25,
           "description": null,
-          "select": false
+          "select": true
         },
         {
           "name": "round",
           "udt_name": "int4",
           "ordinal": 26,
           "description": null,
-          "select": false
+          "select": true
         },
         {
           "name": "bill_id",
           "udt_name": "uuid",
           "ordinal": 27,
           "description": null,
-          "select": false
+          "select": true
         },
         {
           "name": "bill_state",
           "udt_name": "text",
           "ordinal": 28,
           "description": null,
-          "select": false
+          "select": true
         },
         {
           "name": "fast_track_checker_id",
           "udt_name": "uuid",
           "ordinal": 29,
           "description": null,
-          "select": false
+          "select": true
         },
         {
           "name": "finance_approver_id",
           "udt_name": "uuid",
           "ordinal": 30,
           "description": null,
-          "select": false
+          "select": true
         },
         {
           "name": "tax_confirmed_at",
           "udt_name": "timestamptz",
           "ordinal": 31,
           "description": null,
-          "select": false
+          "select": true
         },
         {
           "name": "client_request_id",
           "udt_name": "uuid",
           "ordinal": 32,
           "description": null,
-          "select": false
+          "select": true
         },
         {
           "name": "sent_at",
           "udt_name": "timestamptz",
           "ordinal": 33,
           "description": null,
-          "select": false
+          "select": true
         },
         {
           "name": "created_at",
           "udt_name": "timestamptz",
           "ordinal": 34,
           "description": null,
-          "select": false
+          "select": true
         },
         {
           "name": "updated_at",
           "udt_name": "timestamptz",
           "ordinal": 35,
           "description": null,
-          "select": false
+          "select": true
         },
         {
           "name": "import_key",
           "udt_name": "text",
           "ordinal": 36,
           "description": null,
-          "select": false
+          "select": true
         },
         {
           "name": "import_batch_id",
           "udt_name": "uuid",
           "ordinal": 37,
           "description": null,
-          "select": false
+          "select": true
         },
         {
           "name": "imported_at",
           "udt_name": "timestamptz",
           "ordinal": 38,
           "description": null,
-          "select": false
+          "select": true
         },
         {
           "name": "imported_requester_name",
           "udt_name": "text",
           "ordinal": 39,
           "description": null,
-          "select": false
+          "select": true
         },
         {
           "name": "imported_supplier_name",
           "udt_name": "text",
           "ordinal": 40,
           "description": null,
-          "select": false
+          "select": true
         },
         {
           "name": "imported_status",
           "udt_name": "text",
           "ordinal": 41,
           "description": null,
-          "select": false
+          "select": true
         },
         {
           "name": "imported_people",
           "udt_name": "jsonb",
           "ordinal": 42,
           "description": null,
-          "select": false
+          "select": true
         }
       ]
     },
@@ -24481,70 +24481,70 @@
           "udt_name": "uuid",
           "ordinal": 1,
           "description": null,
-          "select": false
+          "select": true
         },
         {
           "name": "org_id",
           "udt_name": "uuid",
           "ordinal": 2,
           "description": null,
-          "select": false
+          "select": true
         },
         {
           "name": "kind",
           "udt_name": "text",
           "ordinal": 3,
           "description": null,
-          "select": false
+          "select": true
         },
         {
           "name": "name",
           "udt_name": "text",
           "ordinal": 4,
           "description": null,
-          "select": false
+          "select": true
         },
         {
           "name": "min_amount",
           "udt_name": "numeric",
           "ordinal": 5,
           "description": null,
-          "select": false
+          "select": true
         },
         {
           "name": "note",
           "udt_name": "text",
           "ordinal": 6,
           "description": null,
-          "select": false
+          "select": true
         },
         {
           "name": "tax_document",
           "udt_name": "bool",
           "ordinal": 7,
           "description": null,
-          "select": false
+          "select": true
         },
         {
           "name": "sort",
           "udt_name": "int4",
           "ordinal": 8,
           "description": null,
-          "select": false
+          "select": true
         },
         {
           "name": "archived_at",
           "udt_name": "timestamptz",
           "ordinal": 9,
           "description": null,
-          "select": false
+          "select": true
         },
         {
           "name": "created_at",
           "udt_name": "timestamptz",
           "ordinal": 10,
           "description": null,
-          "select": false
+          "select": true
         }
       ]
     },
@@ -43601,6 +43601,23 @@
     },
     {
       "schema": "public",
+      "name": "accounting_reference_rows",
+      "arguments": "p_org uuid, p_rows jsonb",
+      "argumentNames": [
+        "p_org",
+        "p_rows",
+        "place",
+        "n",
+        "answer",
+        "reason",
+        "entity_type",
+        "entity_id",
+        "reference"
+      ],
+      "execute": false
+    },
+    {
+      "schema": "public",
       "name": "accounting_reference_set",
       "arguments": "p_entity_type text, p_entity_id uuid, p_reference text",
       "argumentNames": [
@@ -43609,6 +43626,18 @@
         "p_reference"
       ],
       "execute": true
+    },
+    {
+      "schema": "public",
+      "name": "accounting_reference_store",
+      "arguments": "p_org uuid, p_entity_type text, p_entity_id uuid, p_reference text",
+      "argumentNames": [
+        "p_org",
+        "p_entity_type",
+        "p_entity_id",
+        "p_reference"
+      ],
+      "execute": false
     },
     {
       "schema": "public",
@@ -52110,6 +52139,20 @@
     },
     {
       "schema": "public",
+      "name": "guard_payment_request_append_only",
+      "arguments": "",
+      "argumentNames": null,
+      "execute": false
+    },
+    {
+      "schema": "public",
+      "name": "guard_payment_request_link",
+      "arguments": "",
+      "argumentNames": null,
+      "execute": false
+    },
+    {
+      "schema": "public",
       "name": "guard_payment_three_way_hold",
       "arguments": "",
       "argumentNames": null,
@@ -57524,6 +57567,18 @@
     },
     {
       "schema": "public",
+      "name": "payment_list_add_sources",
+      "arguments": "p_org uuid, p_list_id uuid, p_kinds text[], p_ids uuid[]",
+      "argumentNames": [
+        "p_org",
+        "p_list_id",
+        "p_kinds",
+        "p_ids"
+      ],
+      "execute": false
+    },
+    {
+      "schema": "public",
       "name": "payment_list_candidates",
       "arguments": "p_list_id uuid, p_search text DEFAULT NULL::text, p_cursor jsonb DEFAULT NULL::jsonb",
       "argumentNames": [
@@ -57532,6 +57587,15 @@
         "p_cursor"
       ],
       "execute": true
+    },
+    {
+      "schema": "public",
+      "name": "payment_list_close_decision",
+      "arguments": "p_list payment_lists",
+      "argumentNames": [
+        "p_list"
+      ],
+      "execute": false
     },
     {
       "schema": "public",
@@ -57556,12 +57620,46 @@
     },
     {
       "schema": "public",
+      "name": "payment_list_decider_refusal",
+      "arguments": "p_org uuid, p_list_id uuid, p_sender uuid, p_decider uuid",
+      "argumentNames": [
+        "p_org",
+        "p_list_id",
+        "p_sender",
+        "p_decider"
+      ],
+      "execute": false
+    },
+    {
+      "schema": "public",
       "name": "payment_list_detail",
       "arguments": "p_list_id uuid",
       "argumentNames": [
         "p_list_id"
       ],
       "execute": true
+    },
+    {
+      "schema": "public",
+      "name": "payment_list_finish",
+      "arguments": "p_org uuid, p_list_id uuid",
+      "argumentNames": [
+        "p_org",
+        "p_list_id"
+      ],
+      "execute": false
+    },
+    {
+      "schema": "public",
+      "name": "payment_list_holds",
+      "arguments": "p_org uuid, p_bills uuid[]",
+      "argumentNames": [
+        "p_org",
+        "p_bills",
+        "invoice_id",
+        "hold"
+      ],
+      "execute": false
     },
     {
       "schema": "public",
@@ -57575,12 +57673,92 @@
     },
     {
       "schema": "public",
+      "name": "payment_list_item_facts",
+      "arguments": "p_org uuid, p_bills uuid[], p_claims uuid[]",
+      "argumentNames": [
+        "p_org",
+        "p_bills",
+        "p_claims",
+        "source_kind",
+        "source_id",
+        "procurement_id",
+        "purchase_code",
+        "title",
+        "number",
+        "party_name",
+        "project_id",
+        "payment_channel_id",
+        "currency",
+        "open_amount",
+        "state",
+        "requester_id",
+        "request_id",
+        "request_number",
+        "tax_open",
+        "document_date"
+      ],
+      "execute": false
+    },
+    {
+      "schema": "public",
+      "name": "payment_list_line_rows",
+      "arguments": "p_org uuid, p_lists uuid[]",
+      "argumentNames": [
+        "p_org",
+        "p_lists",
+        "list_id",
+        "line",
+        "fact",
+        "procurement_id",
+        "project_id",
+        "payment_channel_id",
+        "currency",
+        "amount",
+        "paid"
+      ],
+      "execute": false
+    },
+    {
+      "schema": "public",
+      "name": "payment_list_lock",
+      "arguments": "p_list_id uuid, p_states text[]",
+      "argumentNames": [
+        "p_list_id",
+        "p_states"
+      ],
+      "execute": false
+    },
+    {
+      "schema": "public",
+      "name": "payment_list_log",
+      "arguments": "p_org uuid, p_list_id uuid, p_line_id uuid, p_kind text, p_comment text DEFAULT NULL::text, p_data jsonb DEFAULT '{}'::jsonb",
+      "argumentNames": [
+        "p_org",
+        "p_list_id",
+        "p_line_id",
+        "p_kind",
+        "p_comment",
+        "p_data"
+      ],
+      "execute": false
+    },
+    {
+      "schema": "public",
       "name": "payment_list_mark_rest_pay",
       "arguments": "p_list_id uuid",
       "argumentNames": [
         "p_list_id"
       ],
       "execute": true
+    },
+    {
+      "schema": "public",
+      "name": "payment_list_may_read",
+      "arguments": "p_list payment_lists",
+      "argumentNames": [
+        "p_list"
+      ],
+      "execute": false
     },
     {
       "schema": "public",
@@ -57591,6 +57769,46 @@
         "p_position"
       ],
       "execute": true
+    },
+    {
+      "schema": "public",
+      "name": "payment_list_open_amounts",
+      "arguments": "p_org uuid, p_purchases uuid[]",
+      "argumentNames": [
+        "p_org",
+        "p_purchases",
+        "invoice_id",
+        "procurement_id",
+        "open_amount",
+        "net_amount"
+      ],
+      "execute": false
+    },
+    {
+      "schema": "public",
+      "name": "payment_list_pay_refusal",
+      "arguments": "p_org uuid, p_procurement_id uuid, p_invoice_id uuid, p_actor uuid",
+      "argumentNames": [
+        "p_org",
+        "p_procurement_id",
+        "p_invoice_id",
+        "p_actor"
+      ],
+      "execute": false
+    },
+    {
+      "schema": "public",
+      "name": "payment_list_payable",
+      "arguments": "p_fact jsonb, p_open numeric, p_hold text, p_project text, p_channels boolean, p_channel text",
+      "argumentNames": [
+        "p_fact",
+        "p_open",
+        "p_hold",
+        "p_project",
+        "p_channels",
+        "p_channel"
+      ],
+      "execute": false
     },
     {
       "schema": "public",
@@ -57644,6 +57862,35 @@
     },
     {
       "schema": "public",
+      "name": "payment_list_totals",
+      "arguments": "p_org uuid, p_list_id uuid",
+      "argumentNames": [
+        "p_org",
+        "p_list_id"
+      ],
+      "execute": false
+    },
+    {
+      "schema": "public",
+      "name": "payment_request_actor_reads",
+      "arguments": "p_request_id uuid",
+      "argumentNames": [
+        "p_request_id"
+      ],
+      "execute": false
+    },
+    {
+      "schema": "public",
+      "name": "payment_request_assert_bill_fits",
+      "arguments": "p_request_id uuid, p_procurement_id uuid",
+      "argumentNames": [
+        "p_request_id",
+        "p_procurement_id"
+      ],
+      "execute": false
+    },
+    {
+      "schema": "public",
       "name": "payment_request_assert_no_duplicate_invoice",
       "arguments": "p_org uuid, p_supplier_id uuid, p_new_supplier_name text, p_invoice_number text, p_procurement_id uuid, p_route text, p_except_request_id uuid DEFAULT NULL::uuid",
       "argumentNames": [
@@ -57654,6 +57901,17 @@
         "p_procurement_id",
         "p_route",
         "p_except_request_id"
+      ],
+      "execute": false
+    },
+    {
+      "schema": "public",
+      "name": "payment_request_assert_tax",
+      "arguments": "p_type text, p_withheld numeric, p_amount numeric",
+      "argumentNames": [
+        "p_type",
+        "p_withheld",
+        "p_amount"
       ],
       "execute": false
     },
@@ -57723,6 +57981,15 @@
     },
     {
       "schema": "public",
+      "name": "payment_request_current_steps",
+      "arguments": "p_request_id uuid",
+      "argumentNames": [
+        "p_request_id"
+      ],
+      "execute": false
+    },
+    {
+      "schema": "public",
       "name": "payment_request_decide",
       "arguments": "p_step_id uuid, p_decision text, p_comment text DEFAULT NULL::text, p_tax_type text DEFAULT NULL::text, p_tax_amount numeric DEFAULT NULL::numeric",
       "argumentNames": [
@@ -57752,6 +58019,35 @@
         "p_request_id"
       ],
       "execute": true
+    },
+    {
+      "schema": "public",
+      "name": "payment_request_detail_checks",
+      "arguments": "p_request_id uuid, p_paused boolean",
+      "argumentNames": [
+        "p_request_id",
+        "p_paused"
+      ],
+      "execute": false
+    },
+    {
+      "schema": "public",
+      "name": "payment_request_direct_bill_event",
+      "arguments": "p_request_id uuid, p_procurement_id uuid",
+      "argumentNames": [
+        "p_request_id",
+        "p_procurement_id"
+      ],
+      "execute": false
+    },
+    {
+      "schema": "public",
+      "name": "payment_request_draft_answer",
+      "arguments": "p_request_id uuid",
+      "argumentNames": [
+        "p_request_id"
+      ],
+      "execute": false
     },
     {
       "schema": "public",
@@ -57792,6 +58088,27 @@
     },
     {
       "schema": "public",
+      "name": "payment_request_follow_documents",
+      "arguments": "p_request_id uuid, p_old_kind text DEFAULT NULL::text, p_old_amount numeric DEFAULT NULL::numeric",
+      "argumentNames": [
+        "p_request_id",
+        "p_old_kind",
+        "p_old_amount"
+      ],
+      "execute": false
+    },
+    {
+      "schema": "public",
+      "name": "payment_request_highest_number",
+      "arguments": "p_org uuid, p_prefix text",
+      "argumentNames": [
+        "p_org",
+        "p_prefix"
+      ],
+      "execute": false
+    },
+    {
+      "schema": "public",
       "name": "payment_request_import_preview",
       "arguments": "p_rows jsonb",
       "argumentNames": [
@@ -57810,6 +58127,27 @@
     },
     {
       "schema": "public",
+      "name": "payment_request_import_rows_judged",
+      "arguments": "p_org uuid, p_rows jsonb, p_batch_id uuid",
+      "argumentNames": [
+        "p_org",
+        "p_rows",
+        "p_batch_id",
+        "place",
+        "n",
+        "answer",
+        "reason",
+        "warning",
+        "source",
+        "request_id",
+        "project_id",
+        "supplier_id",
+        "closed_as"
+      ],
+      "execute": false
+    },
+    {
+      "schema": "public",
       "name": "payment_request_import_save",
       "arguments": "p_rows jsonb, p_batch_id uuid DEFAULT NULL::uuid, p_allowed_hosts text[] DEFAULT '{}'::text[]",
       "argumentNames": [
@@ -57818,6 +58156,20 @@
         "p_allowed_hosts"
       ],
       "execute": true
+    },
+    {
+      "schema": "public",
+      "name": "payment_request_import_store",
+      "arguments": "p_org uuid, p_batch_id uuid, p_source jsonb, p_project_id uuid, p_supplier_id uuid, p_state text",
+      "argumentNames": [
+        "p_org",
+        "p_batch_id",
+        "p_source",
+        "p_project_id",
+        "p_supplier_id",
+        "p_state"
+      ],
+      "execute": false
     },
     {
       "schema": "public",
@@ -57847,6 +58199,48 @@
         "p_procurement_id"
       ],
       "execute": true
+    },
+    {
+      "schema": "public",
+      "name": "payment_request_live_bill_net",
+      "arguments": "p_procurement_id uuid",
+      "argumentNames": [
+        "p_procurement_id"
+      ],
+      "execute": false
+    },
+    {
+      "schema": "public",
+      "name": "payment_request_lock",
+      "arguments": "p_request_id uuid",
+      "argumentNames": [
+        "p_request_id"
+      ],
+      "execute": false
+    },
+    {
+      "schema": "public",
+      "name": "payment_request_log",
+      "arguments": "p_request payment_requests, p_kind text, p_comment text DEFAULT NULL::text, p_data jsonb DEFAULT '{}'::jsonb",
+      "argumentNames": [
+        "p_request",
+        "p_kind",
+        "p_comment",
+        "p_data"
+      ],
+      "execute": false
+    },
+    {
+      "schema": "public",
+      "name": "payment_request_log",
+      "arguments": "p_request_id uuid, p_kind text, p_comment text DEFAULT NULL::text, p_data jsonb DEFAULT '{}'::jsonb",
+      "argumentNames": [
+        "p_request_id",
+        "p_kind",
+        "p_comment",
+        "p_data"
+      ],
+      "execute": false
     },
     {
       "schema": "public",
@@ -57889,10 +58283,106 @@
     },
     {
       "schema": "public",
+      "name": "payment_request_net",
+      "arguments": "p_amount numeric, p_tax_treatment text, p_tax_amount numeric",
+      "argumentNames": [
+        "p_amount",
+        "p_tax_treatment",
+        "p_tax_amount"
+      ],
+      "execute": false
+    },
+    {
+      "schema": "public",
+      "name": "payment_request_notify",
+      "arguments": "p_request_id uuid, p_users uuid[], p_title text, p_body text DEFAULT NULL::text, p_severity text DEFAULT 'info'::text",
+      "argumentNames": [
+        "p_request_id",
+        "p_users",
+        "p_title",
+        "p_body",
+        "p_severity"
+      ],
+      "execute": false
+    },
+    {
+      "schema": "public",
+      "name": "payment_request_notify_stuck",
+      "arguments": "p_request_id uuid",
+      "argumentNames": [
+        "p_request_id"
+      ],
+      "execute": false
+    },
+    {
+      "schema": "public",
       "name": "payment_request_off_reason",
       "arguments": "p_org uuid",
       "argumentNames": [
         "p_org"
+      ],
+      "execute": false
+    },
+    {
+      "schema": "public",
+      "name": "payment_request_on_purchase_closed",
+      "arguments": "",
+      "argumentNames": null,
+      "execute": false
+    },
+    {
+      "schema": "public",
+      "name": "payment_request_open_next",
+      "arguments": "p_request_id uuid, p_reopen boolean DEFAULT false",
+      "argumentNames": [
+        "p_request_id",
+        "p_reopen"
+      ],
+      "execute": false
+    },
+    {
+      "schema": "public",
+      "name": "payment_request_open_step",
+      "arguments": "p_request_id uuid, p_step text",
+      "argumentNames": [
+        "p_request_id",
+        "p_step"
+      ],
+      "execute": false
+    },
+    {
+      "schema": "public",
+      "name": "payment_request_open_steps",
+      "arguments": "p_request_id uuid",
+      "argumentNames": [
+        "p_request_id"
+      ],
+      "execute": false
+    },
+    {
+      "schema": "public",
+      "name": "payment_request_own_open",
+      "arguments": "p_request_id uuid",
+      "argumentNames": [
+        "p_request_id"
+      ],
+      "execute": false
+    },
+    {
+      "schema": "public",
+      "name": "payment_request_path_request",
+      "arguments": "p_path text",
+      "argumentNames": [
+        "p_path"
+      ],
+      "execute": true
+    },
+    {
+      "schema": "public",
+      "name": "payment_request_pay_step",
+      "arguments": "p_procurement_id uuid",
+      "argumentNames": [
+        "p_procurement_id"
       ],
       "execute": false
     },
@@ -57909,6 +58399,23 @@
     },
     {
       "schema": "public",
+      "name": "payment_request_payment_guard",
+      "arguments": "",
+      "argumentNames": null,
+      "execute": false
+    },
+    {
+      "schema": "public",
+      "name": "payment_request_person_may_decide",
+      "arguments": "p_step text, p_user uuid",
+      "argumentNames": [
+        "p_step",
+        "p_user"
+      ],
+      "execute": false
+    },
+    {
+      "schema": "public",
       "name": "payment_request_person_may_hold",
       "arguments": "p_user uuid",
       "argumentNames": [
@@ -57918,10 +58425,44 @@
     },
     {
       "schema": "public",
+      "name": "payment_request_priced",
+      "arguments": "p_request uuid DEFAULT NULL::uuid",
+      "argumentNames": [
+        "p_request"
+      ],
+      "execute": false
+    },
+    {
+      "schema": "public",
       "name": "payment_request_project_holders",
       "arguments": "p_request_id uuid",
       "argumentNames": [
         "p_request_id"
+      ],
+      "execute": false
+    },
+    {
+      "schema": "public",
+      "name": "payment_request_project_skipped",
+      "arguments": "p_request_id uuid",
+      "argumentNames": [
+        "p_request_id"
+      ],
+      "execute": false
+    },
+    {
+      "schema": "public",
+      "name": "payment_request_purchase_event",
+      "arguments": "",
+      "argumentNames": null,
+      "execute": false
+    },
+    {
+      "schema": "public",
+      "name": "payment_request_purchase_has_bill",
+      "arguments": "p_procurement_id uuid",
+      "argumentNames": [
+        "p_procurement_id"
       ],
       "execute": false
     },
@@ -57938,10 +58479,29 @@
     },
     {
       "schema": "public",
+      "name": "payment_request_readable",
+      "arguments": "p_request uuid DEFAULT NULL::uuid",
+      "argumentNames": [
+        "p_request"
+      ],
+      "execute": false
+    },
+    {
+      "schema": "public",
       "name": "payment_request_received_value",
       "arguments": "p_procurement_id uuid",
       "argumentNames": [
         "p_procurement_id"
+      ],
+      "execute": false
+    },
+    {
+      "schema": "public",
+      "name": "payment_request_recompute_holders",
+      "arguments": "p_org uuid, p_request_id uuid DEFAULT NULL::uuid",
+      "argumentNames": [
+        "p_org",
+        "p_request_id"
       ],
       "execute": false
     },
@@ -57962,6 +58522,15 @@
       "arguments": "",
       "argumentNames": null,
       "execute": true
+    },
+    {
+      "schema": "public",
+      "name": "payment_request_refresh_readers",
+      "arguments": "p_request_id uuid",
+      "argumentNames": [
+        "p_request_id"
+      ],
+      "execute": false
     },
     {
       "schema": "public",
@@ -58010,7 +58579,26 @@
     },
     {
       "schema": "public",
+      "name": "payment_request_similar_bills",
+      "arguments": "p_request_id uuid",
+      "argumentNames": [
+        "p_request_id"
+      ],
+      "execute": false
+    },
+    {
+      "schema": "public",
       "name": "payment_request_step_facts",
+      "arguments": "p_request_id uuid, p_step text",
+      "argumentNames": [
+        "p_request_id",
+        "p_step"
+      ],
+      "execute": false
+    },
+    {
+      "schema": "public",
+      "name": "payment_request_step_holders",
       "arguments": "p_request_id uuid, p_step text",
       "argumentNames": [
         "p_request_id",
@@ -58031,10 +58619,29 @@
     },
     {
       "schema": "public",
+      "name": "payment_request_step_team",
+      "arguments": "p_org uuid, p_step text",
+      "argumentNames": [
+        "p_org",
+        "p_step"
+      ],
+      "execute": false
+    },
+    {
+      "schema": "public",
       "name": "payment_request_subcontract_capture_required",
       "arguments": "p_procurement_id uuid",
       "argumentNames": [
         "p_procurement_id"
+      ],
+      "execute": false
+    },
+    {
+      "schema": "public",
+      "name": "payment_request_supplier_has_tax_number",
+      "arguments": "p_company_id uuid",
+      "argumentNames": [
+        "p_company_id"
       ],
       "execute": false
     },
@@ -58046,6 +58653,28 @@
         "p_request_id"
       ],
       "execute": true
+    },
+    {
+      "schema": "public",
+      "name": "payment_request_take_purchase_facts",
+      "arguments": "r payment_requests, p procurements",
+      "argumentNames": [
+        "r",
+        "p"
+      ],
+      "execute": false
+    },
+    {
+      "schema": "public",
+      "name": "payment_request_waiting",
+      "arguments": "p_ids uuid[]",
+      "argumentNames": [
+        "p_ids",
+        "request_id",
+        "waiting",
+        "stuck"
+      ],
+      "execute": false
     },
     {
       "schema": "public",
@@ -61985,6 +62614,20 @@
     {
       "schema": "public",
       "name": "rule_sees_opening_balances",
+      "arguments": "",
+      "argumentNames": null,
+      "execute": true
+    },
+    {
+      "schema": "public",
+      "name": "rule_sees_payment_request_documents",
+      "arguments": "",
+      "argumentNames": null,
+      "execute": true
+    },
+    {
+      "schema": "public",
+      "name": "rule_sees_payment_requests",
       "arguments": "",
       "argumentNames": null,
       "execute": true

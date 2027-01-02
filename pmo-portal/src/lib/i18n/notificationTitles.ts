@@ -56,6 +56,18 @@ export const NOTIFICATION_TITLES: Record<string, string> = {
   'Your material request was refused': 'mrqRefused',
   'Your equipment plan was sent back': 'eqpReturned',
   'Your equipment plan was approved': 'eqpApproved',
+  'Payment request waiting for you': 'paymentRequestWaiting',
+  'Payment request has no approver': 'paymentRequestNoApprover',
+  'Your payment request was returned': 'paymentRequestReturned',
+  'Your payment request was approved': 'paymentRequestApproved',
+  'Your payment request was rejected': 'paymentRequestRejected',
+  'Your payment request was paid': 'paymentRequestPaid',
+  'Your payment request was cancelled with its purchase': 'paymentRequestCancelledWithPurchase',
+  'The route of your payment request changed': 'paymentRequestRouteChanged',
+  'A cancelled payment request left its purchase open': 'paymentRequestPurchaseLeftOpen',
+  'A payment list waits for your decision': 'paymentListWaiting',
+  'A payment list was recalled': 'paymentListRecalled',
+  'A payment list was decided': 'paymentListDecided',
 };
 
 /** The two expense-style nouns the producers use (kind-dependent), in the form each title carries. */

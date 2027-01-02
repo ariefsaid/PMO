@@ -81,7 +81,19 @@
     "mrqReturned": "Permintaan material Anda dikembalikan",
     "mrqRefused": "Permintaan material Anda ditolak",
     "eqpReturned": "Rencana peralatan Anda dikembalikan",
-    "eqpApproved": "Rencana peralatan Anda disetujui"
+    "eqpApproved": "Rencana peralatan Anda disetujui",
+    "paymentRequestWaiting": "Permintaan pembayaran menunggu Anda",
+    "paymentRequestNoApprover": "Permintaan pembayaran tidak punya penyetuju",
+    "paymentRequestReturned": "Permintaan pembayaran Anda dikembalikan",
+    "paymentRequestApproved": "Permintaan pembayaran Anda disetujui",
+    "paymentRequestRejected": "Permintaan pembayaran Anda ditolak",
+    "paymentRequestPaid": "Permintaan pembayaran Anda sudah dibayar",
+    "paymentRequestCancelledWithPurchase": "Permintaan pembayaran Anda dibatalkan bersama pembeliannya",
+    "paymentRequestRouteChanged": "Jalur permintaan pembayaran Anda berubah",
+    "paymentRequestPurchaseLeftOpen": "Permintaan pembayaran yang dibatalkan meninggalkan pembelian yang masih terbuka",
+    "paymentListWaiting": "Daftar pembayaran menunggu keputusan Anda",
+    "paymentListRecalled": "Daftar pembayaran ditarik kembali",
+    "paymentListDecided": "Daftar pembayaran sudah diputuskan"
   },
   "nouns": {
     "expenseClaim": "Klaim biaya",

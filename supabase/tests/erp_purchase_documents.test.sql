@@ -183,7 +183,10 @@ select ok(
                        'purchase_list_page',
                        -- AMENDED BY 3231: the purchase state rule of payment requests asks whether a linked ERP receipt or bill exists, as the gate
                        -- reader procurement_gate_violation above does; it returns no amount to any actuals reader.
-                       'payment_request_purchase_state_refusal'))
+                       'payment_request_purchase_state_refusal',
+                       -- AMENDED BY 3235 and 3241: a payment request compares the linked ERP bills of its purchase with the ordered amount (the net bill
+                       -- total, the fit of a new bill, the send and the link to an order); none of them feeds actuals.
+                       'payment_request_live_bill_net','payment_request_assert_bill_fits','payment_request_send','payment_request_link_order'))
   and not exists (select 1 from pg_views where schemaname = 'public' and definition ilike '%erp_purchase_documents%'
                     and viewname not in ('erp_purchase_documents_linked','erp_purchase_orphans','erp_purchase_orphans_all')),
   'AC-EPR-006 (re-baselined by AC-PFE-005) ERP purchases never feed actuals; only named link/commitment readers and refresh triggers touch the table');

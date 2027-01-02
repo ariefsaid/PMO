@@ -81,7 +81,19 @@
     "mrqReturned": "Your material request was sent back",
     "mrqRefused": "Your material request was refused",
     "eqpReturned": "Your equipment plan was sent back",
-    "eqpApproved": "Your equipment plan was approved"
+    "eqpApproved": "Your equipment plan was approved",
+    "paymentRequestWaiting": "Payment request waiting for you",
+    "paymentRequestNoApprover": "Payment request has no approver",
+    "paymentRequestReturned": "Your payment request was returned",
+    "paymentRequestApproved": "Your payment request was approved",
+    "paymentRequestRejected": "Your payment request was rejected",
+    "paymentRequestPaid": "Your payment request was paid",
+    "paymentRequestCancelledWithPurchase": "Your payment request was cancelled with its purchase",
+    "paymentRequestRouteChanged": "The route of your payment request changed",
+    "paymentRequestPurchaseLeftOpen": "A cancelled payment request left its purchase open",
+    "paymentListWaiting": "A payment list waits for your decision",
+    "paymentListRecalled": "A payment list was recalled",
+    "paymentListDecided": "A payment list was decided"
   },
   "nouns": {
     "expenseClaim": "Expense claim",
