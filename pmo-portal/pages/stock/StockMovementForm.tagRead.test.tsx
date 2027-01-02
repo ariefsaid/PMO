@@ -76,10 +76,21 @@ describe('a receipt whose stock tags could not be read (#3630)', () => {
     renderKind('receive');
     await pickOption(await screen.findByLabelText(/^Warehouse/), /SITE-A/);
     const lines = await linesRegion();
-    expect(await within(lines).findByText('The item list could not be loaded.')).toBeInTheDocument();
+    expect(await within(lines).findByText('The stock tags could not be loaded.')).toBeInTheDocument();
+    expect(within(lines).queryByText('The item list could not be loaded.')).not.toBeInTheDocument();
     expect(within(lines).getByRole('button', { name: /^Retry/ })).toBeEnabled();
     expect(screen.queryByLabelText(/^Unit cost/)).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Receive items' })).toBeDisabled();
+    expect(screen.getByTestId('form-bar-reason')).toHaveTextContent(stockEn.form.receiveBar.tagsFailed);
+  });
+
+  it('a failed item read keeps the item list text, even when the tags failed too', async () => {
+    master.listItems.mockRejectedValue(new Error('offline'));
+    listTags.mockRejectedValue(new Error('offline'));
+    renderKind('receive');
+    await pickOption(await screen.findByLabelText(/^Warehouse/), /SITE-A/);
+    const lines = await linesRegion();
+    expect(await within(lines).findByText('The item list could not be loaded.')).toBeInTheDocument();
     expect(screen.getByTestId('form-bar-reason')).toHaveTextContent(stockEn.form.receiveBar.linesFailed);
   });
 
