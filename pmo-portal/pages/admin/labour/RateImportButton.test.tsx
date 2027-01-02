@@ -20,7 +20,7 @@ vi.mock('@/src/auth/usePermission', async () => {
       (can(action, entity, { realRole: h.role } as never) ? <>{children}</> : null),
   };
 });
-import { RateImportButton } from './RateImportButton';
+import { useRateImport } from './RateImportButton';
 
 /** Planted values: none may reach a log, a report or the address. */
 const AMOUNT = '48731902'; const NAME = 'Zulkarnain Plantedname'; const CODE = 'K-PLANTED-77';
@@ -35,13 +35,17 @@ const answerAll = (_name: string, { p_rows }: { p_rows: Sent[] }) => Promise.res
 });
 
 let client: QueryClient;
+function Import() {
+  const { importButton, importWindow } = useRateImport();
+  return <>{importButton}{importWindow}</>;
+}
 // A rate can change the cost of a project too, once labour is in project cost.
 const ROOTS = ['labour-cost', 'work-order-plan-vs-actual', 'project-finances'];
 const stale = () => ROOTS.filter((key) => client.getQueryState([key, 'org-1'])?.isInvalidated);
 function setup() {
   client = new QueryClient();
   for (const key of ROOTS) client.setQueryData([key, 'org-1'], {});
-  render(<MemoryRouter><QueryClientProvider client={client}><RateImportButton /></QueryClientProvider></MemoryRouter>);
+  render(<MemoryRouter><QueryClientProvider client={client}><Import /></QueryClientProvider></MemoryRouter>);
   return userEvent.setup();
 }
 async function preview(user: ReturnType<typeof userEvent.setup>) {
