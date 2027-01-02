@@ -298,10 +298,11 @@ test('Finance takes an unpaid bill off a decided list, a payment on the purchase
     await addBills(building, ['Withdrawn bill']);
     await expect(lines(building)).toHaveCount(1, { timeout: 20_000 });
 
-    // 5. The Billing Officer reads no payment: no Finance menu, and no list behind its address.
+    // 5. The Billing Officer reads no payment: no menu entry, and no list behind its address. Payment requests stay, as for every account.
+    await expect(paying.getByRole('link', { name: 'Payment lists', exact: true }).first()).toBeVisible();
     const billing = await world.open(world.billing);
-    await expect(billing.getByRole('navigation').first()).toBeVisible({ timeout: 20_000 });
-    await expect(billing.getByRole('link', { name: 'Finance', exact: true })).toHaveCount(0);
+    await expect(billing.getByRole('link', { name: 'Payment requests', exact: true }).first()).toBeVisible({ timeout: 20_000 });
+    await expect(billing.getByRole('link', { name: 'Payment lists', exact: true })).toHaveCount(0);
     for (const address of ['/finance/payment-lists', list]) {
       await billing.goto(address);
       await expect(billing.getByText('Finance is available to Finance, Executive and Admin roles.')).toBeVisible({ timeout: 20_000 });
