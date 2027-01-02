@@ -1,0 +1,145 @@
+{
+  "setting": {
+    "name": "Payment requests",
+    "summary": "Lets members ask Finance to pay a supplier invoice, and puts approved bills on a payment list."
+  },
+  "term": {
+    "request": "Payment request",
+    "requests": "Payment requests",
+    "number": "Request number",
+    "requester": "Requester",
+    "supplier": "Supplier",
+    "project": "Project",
+    "overhead": "Overhead",
+    "description": "Description",
+    "amount": "Amount",
+    "amountBeforeTax": "Amount before tax",
+    "taxAmount": "Tax amount",
+    "invoiceNumber": "Invoice number",
+    "invoiceDate": "Invoice date",
+    "category": "Cost category",
+    "channel": "Payment channel",
+    "wantedDate": "Wanted payment date",
+    "reason": "Reason",
+    "documents": "Documents",
+    "history": "History",
+    "list": "Payment list",
+    "lists": "Payment lists",
+    "plannedDate": "Planned payment date",
+    "bankReference": "Bank reference",
+    "accountingReference": "Accounting reference"
+  },
+  "status": {
+    "draft": "Draft",
+    "waiting": "Waiting for approval",
+    "returned": "Returned",
+    "approved": "Approved",
+    "rejected": "Rejected",
+    "cancelled": "Cancelled",
+    "imported": "Imported"
+  },
+  "handling": {
+    "normal": "Normal",
+    "urgent": "Urgent",
+    "fast_track": "Fast track"
+  },
+  "docKind": {
+    "goods": "Goods",
+    "service": "Service",
+    "rental": "Rental"
+  },
+  "step": {
+    "project": "Project approval",
+    "documents": "Document check",
+    "tax": "Tax check",
+    "finance": "Finance approval",
+    "fast_track": "Fast track check"
+  },
+  "stepStatus": {
+    "waiting": "Waiting",
+    "done": "Done",
+    "skipped": "Skipped",
+    "returned": "Returned",
+    "cancelled": "Cancelled",
+    "not_used": "Not used"
+  },
+  "taxType": {
+    "pph23": "PPh 23",
+    "pph4_2": "PPh 4(2)"
+  },
+  "gate": {
+    "purchase_closed": "The purchase is closed or cancelled.",
+    "awaiting_approval": "The purchase is waiting for its approval.",
+    "gate_approval_before_order": "The purchase needs its approval first.",
+    "gate_request_before_order": "The purchase needs a purchase request first.",
+    "gate_receipt_before_invoice": "The purchase needs a receipt first.",
+    "gate_approval_before_payment": "The purchase must be approved before it is paid."
+  },
+  "event": {
+    "created": "Created",
+    "sent": "Sent for approval",
+    "sent_again": "Sent again",
+    "file_added": "File added",
+    "file_replaced": "File replaced",
+    "file_unlinked": "File removed from a document",
+    "match_lines_recorded": "Items recorded",
+    "step_approved": "Step approved",
+    "step_returned": "Returned with a comment",
+    "step_skipped": "Step skipped",
+    "approved": "Approved",
+    "bill_created": "Bill created",
+    "bill_linked": "Bill linked from the connected system",
+    "rejected": "Rejected",
+    "cancelled": "Cancelled",
+    "holders_changed": "Step moved to other people",
+    "taken_over": "Taken over by Finance",
+    "order_linked": "Moved to another order",
+    "route_changed": "Handling changed",
+    "tax_chosen": "Withheld tax chosen",
+    "direct_bill_recorded": "Bill recorded without a request",
+    "paid": "Paid",
+    "imported": "Imported"
+  },
+  "listStatus": {
+    "draft": "Draft",
+    "sent": "Waiting for a decision",
+    "decided": "Decided",
+    "ready": "Ready to pay",
+    "done": "Done",
+    "recalled": "Recalled",
+    "cancelled": "Cancelled"
+  },
+  "listEvent": {
+    "created": "Created",
+    "line_added": "Line added",
+    "line_removed": "Line removed",
+    "line_moved": "Order changed",
+    "date_set": "Planned date changed",
+    "sent": "Sent for a decision",
+    "recalled": "Recalled",
+    "line_decided": "Line decided",
+    "decided": "Every line decided",
+    "line_paid": "Payment recorded",
+    "done": "Done",
+    "cancelled": "Cancelled"
+  },
+  "decision": {
+    "pay": "Pay",
+    "not_now": "Not now"
+  },
+  "sourceKind": {
+    "bill": "Supplier bill",
+    "claim": "Expense claim"
+  },
+  "paymentState": {
+    "unpaid": "Not paid yet",
+    "part_paid": "Partly paid",
+    "paid": "Paid"
+  },
+  "readerReason": {
+    "requester": "Requester",
+    "holder": "Has an open step",
+    "decider": "Decided on a step",
+    "project_manager": "Project manager"
+  }
+}

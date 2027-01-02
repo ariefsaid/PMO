@@ -25,6 +25,7 @@ import type { OrgDefaultsRepository } from './orgDefaults';
  */
 import type { EquipmentAvailabilityRepository } from './equipmentAvailability';
 import type { RecordHistoryRepository } from './contracts/recordHistory';
+import type { AccountingReferenceRepository, PaymentListRepository, PaymentRequestRepository } from '@/src/lib/paymentRequests/contract';
 import type { ProjectStageRepository } from './contracts/projectStages';
 import type { RateCatalogueRepository } from './contracts/rateCatalogue';
 import type { DailySiteReportRepository } from './contracts/dailySiteReports';
@@ -210,6 +211,9 @@ export interface Repositories {
   integrations: IntegrationsRepository;
   odoo: OdooRepository;
   reports: ReportsRepository;
+  paymentRequests: PaymentRequestRepository;
+  paymentLists: PaymentListRepository;
+  accountingReferences: AccountingReferenceRepository;
   projectMoney: ProjectMoneyRepository;
   projectOverview: ProjectOverviewRepository;
   projectTabs: ProjectTabsRepository;
@@ -219,6 +223,7 @@ export interface Repositories {
 }
 
 export type { CommandIntent } from './contracts/commandIntent';
+export type { AccountingReferenceRepository, PaymentListRepository, PaymentRequestRepository } from '@/src/lib/paymentRequests/contract';
 export type { SubcontractRepository, CaptureSubcontractVendorInvoiceInput } from './contracts/subcontracts';
 export type { SubcontractCertificateRepository } from './contracts/subcontractCertificates';
 export type { FieldChange, HistoryCursor, HistoryEvent, HistoryNameKind, HistoryPage, RecordHistoryRepository } from './contracts/recordHistory';

@@ -96,6 +96,99 @@ export type Database = {
           },
         ]
       }
+      accounting_reference_events: {
+        Row: {
+          actor_id: string | null
+          at: string
+          entity_id: string
+          entity_type: string
+          id: string
+          new_reference: string | null
+          old_reference: string | null
+          org_id: string
+        }
+        Insert: {
+          actor_id?: string | null
+          at?: string
+          entity_id: string
+          entity_type: string
+          id?: string
+          new_reference?: string | null
+          old_reference?: string | null
+          org_id: string
+        }
+        Update: {
+          actor_id?: string | null
+          at?: string
+          entity_id?: string
+          entity_type?: string
+          id?: string
+          new_reference?: string | null
+          old_reference?: string | null
+          org_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "accounting_reference_events_actor_id_fkey"
+            columns: ["actor_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "accounting_reference_events_org_id_fkey"
+            columns: ["org_id"]
+            isOneToOne: false
+            referencedRelation: "organizations"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      accounting_references: {
+        Row: {
+          entity_id: string
+          entity_type: string
+          id: string
+          org_id: string
+          reference: string
+          set_at: string
+          set_by: string | null
+        }
+        Insert: {
+          entity_id: string
+          entity_type: string
+          id?: string
+          org_id: string
+          reference: string
+          set_at?: string
+          set_by?: string | null
+        }
+        Update: {
+          entity_id?: string
+          entity_type?: string
+          id?: string
+          org_id?: string
+          reference?: string
+          set_at?: string
+          set_by?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "accounting_references_org_id_fkey"
+            columns: ["org_id"]
+            isOneToOne: false
+            referencedRelation: "organizations"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "accounting_references_set_by_fkey"
+            columns: ["set_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       agent_attachments: {
         Row: {
           archived_at: string | null
@@ -15298,6 +15391,7 @@ export type Database = {
           module_site_day: boolean
           module_stock: boolean
           name: string
+          payment_requests_enabled: boolean
           pcm_scheduled_reports_enabled: boolean
           performance_band_high: number
           performance_band_low: number
@@ -15377,6 +15471,7 @@ export type Database = {
           module_site_day?: boolean
           module_stock?: boolean
           name: string
+          payment_requests_enabled?: boolean
           pcm_scheduled_reports_enabled?: boolean
           performance_band_high?: number
           performance_band_low?: number
@@ -15456,6 +15551,7 @@ export type Database = {
           module_site_day?: boolean
           module_stock?: boolean
           name?: string
+          payment_requests_enabled?: boolean
           pcm_scheduled_reports_enabled?: boolean
           performance_band_high?: number
           performance_band_low?: number
@@ -16016,6 +16112,1167 @@ export type Database = {
             columns: ["uploaded_by_id"]
             isOneToOne: false
             referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      payment_list_events: {
+        Row: {
+          actor_id: string | null
+          at: string
+          comment: string | null
+          data: Json
+          id: string
+          kind: string
+          line_id: string | null
+          list_id: string
+          org_id: string
+        }
+        Insert: {
+          actor_id?: string | null
+          at?: string
+          comment?: string | null
+          data?: Json
+          id?: string
+          kind: string
+          line_id?: string | null
+          list_id: string
+          org_id: string
+        }
+        Update: {
+          actor_id?: string | null
+          at?: string
+          comment?: string | null
+          data?: Json
+          id?: string
+          kind?: string
+          line_id?: string | null
+          list_id?: string
+          org_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "payment_list_events_actor_id_fkey"
+            columns: ["actor_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "payment_list_events_line_id_fkey"
+            columns: ["line_id"]
+            isOneToOne: false
+            referencedRelation: "payment_list_lines"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "payment_list_events_list_id_fkey"
+            columns: ["list_id"]
+            isOneToOne: false
+            referencedRelation: "payment_lists"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "payment_list_events_org_id_fkey"
+            columns: ["org_id"]
+            isOneToOne: false
+            referencedRelation: "organizations"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      payment_list_lines: {
+        Row: {
+          active: boolean
+          comment: string | null
+          created_at: string
+          decision: string | null
+          id: string
+          list_id: string
+          org_id: string
+          paid_at: string | null
+          payment_id: string | null
+          planned_date: string | null
+          position: number
+          reference: string | null
+          source_id: string
+          source_kind: string
+        }
+        Insert: {
+          active?: boolean
+          comment?: string | null
+          created_at?: string
+          decision?: string | null
+          id?: string
+          list_id: string
+          org_id: string
+          paid_at?: string | null
+          payment_id?: string | null
+          planned_date?: string | null
+          position: number
+          reference?: string | null
+          source_id: string
+          source_kind: string
+        }
+        Update: {
+          active?: boolean
+          comment?: string | null
+          created_at?: string
+          decision?: string | null
+          id?: string
+          list_id?: string
+          org_id?: string
+          paid_at?: string | null
+          payment_id?: string | null
+          planned_date?: string | null
+          position?: number
+          reference?: string | null
+          source_id?: string
+          source_kind?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "payment_list_lines_list_id_fkey"
+            columns: ["list_id"]
+            isOneToOne: false
+            referencedRelation: "payment_lists"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "payment_list_lines_org_id_fkey"
+            columns: ["org_id"]
+            isOneToOne: false
+            referencedRelation: "organizations"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "payment_list_lines_payment_id_fkey"
+            columns: ["payment_id"]
+            isOneToOne: false
+            referencedRelation: "payments"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "payment_list_lines_payment_id_fkey"
+            columns: ["payment_id"]
+            isOneToOne: false
+            referencedRelation: "payments_masked"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      payment_lists: {
+        Row: {
+          created_at: string
+          created_by: string | null
+          decided_at: string | null
+          decider_id: string | null
+          id: string
+          org_id: string
+          planned_date: string | null
+          sender_id: string | null
+          sent_at: string | null
+          status: string
+          title: string
+          updated_at: string
+        }
+        Insert: {
+          created_at?: string
+          created_by?: string | null
+          decided_at?: string | null
+          decider_id?: string | null
+          id?: string
+          org_id: string
+          planned_date?: string | null
+          sender_id?: string | null
+          sent_at?: string | null
+          status?: string
+          title: string
+          updated_at?: string
+        }
+        Update: {
+          created_at?: string
+          created_by?: string | null
+          decided_at?: string | null
+          decider_id?: string | null
+          id?: string
+          org_id?: string
+          planned_date?: string | null
+          sender_id?: string | null
+          sent_at?: string | null
+          status?: string
+          title?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "payment_lists_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "payment_lists_decider_id_fkey"
+            columns: ["decider_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "payment_lists_org_id_fkey"
+            columns: ["org_id"]
+            isOneToOne: false
+            referencedRelation: "organizations"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "payment_lists_sender_id_fkey"
+            columns: ["sender_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      payment_request_document_files: {
+        Row: {
+          document_id: string
+          file_id: string
+          id: string
+          linked_at: string
+          org_id: string
+          unlinked_at: string | null
+        }
+        Insert: {
+          document_id: string
+          file_id: string
+          id?: string
+          linked_at?: string
+          org_id: string
+          unlinked_at?: string | null
+        }
+        Update: {
+          document_id?: string
+          file_id?: string
+          id?: string
+          linked_at?: string
+          org_id?: string
+          unlinked_at?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "payment_request_document_files_document_id_fkey"
+            columns: ["document_id"]
+            isOneToOne: false
+            referencedRelation: "payment_request_documents"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "payment_request_document_files_file_id_fkey"
+            columns: ["file_id"]
+            isOneToOne: false
+            referencedRelation: "payment_request_files"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "payment_request_document_files_org_id_fkey"
+            columns: ["org_id"]
+            isOneToOne: false
+            referencedRelation: "organizations"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      payment_request_documents: {
+        Row: {
+          id: string
+          name: string
+          note: string
+          org_id: string
+          request_id: string
+          required_document_id: string
+          sort: number
+          tax_document: boolean
+        }
+        Insert: {
+          id?: string
+          name: string
+          note?: string
+          org_id: string
+          request_id: string
+          required_document_id: string
+          sort?: number
+          tax_document?: boolean
+        }
+        Update: {
+          id?: string
+          name?: string
+          note?: string
+          org_id?: string
+          request_id?: string
+          required_document_id?: string
+          sort?: number
+          tax_document?: boolean
+        }
+        Relationships: [
+          {
+            foreignKeyName: "payment_request_documents_org_id_fkey"
+            columns: ["org_id"]
+            isOneToOne: false
+            referencedRelation: "organizations"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "payment_request_documents_request_id_fkey"
+            columns: ["request_id"]
+            isOneToOne: false
+            referencedRelation: "payment_requests"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "payment_request_documents_required_document_id_fkey"
+            columns: ["required_document_id"]
+            isOneToOne: false
+            referencedRelation: "payment_required_documents"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      payment_request_erp_release: {
+        Row: {
+          kind: string
+          proved_at: string | null
+          ready: boolean
+        }
+        Insert: {
+          kind: string
+          proved_at?: string | null
+          ready?: boolean
+        }
+        Update: {
+          kind?: string
+          proved_at?: string | null
+          ready?: boolean
+        }
+        Relationships: []
+      }
+      payment_request_events: {
+        Row: {
+          actor_id: string | null
+          at: string
+          comment: string | null
+          data: Json
+          id: string
+          kind: string
+          org_id: string
+          request_id: string
+        }
+        Insert: {
+          actor_id?: string | null
+          at?: string
+          comment?: string | null
+          data?: Json
+          id?: string
+          kind: string
+          org_id: string
+          request_id: string
+        }
+        Update: {
+          actor_id?: string | null
+          at?: string
+          comment?: string | null
+          data?: Json
+          id?: string
+          kind?: string
+          org_id?: string
+          request_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "payment_request_events_actor_id_fkey"
+            columns: ["actor_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "payment_request_events_org_id_fkey"
+            columns: ["org_id"]
+            isOneToOne: false
+            referencedRelation: "organizations"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "payment_request_events_request_id_fkey"
+            columns: ["request_id"]
+            isOneToOne: false
+            referencedRelation: "payment_requests"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      payment_request_files: {
+        Row: {
+          id: string
+          mime: string
+          name: string
+          org_id: string
+          path: string
+          replaces_file_id: string | null
+          request_id: string
+          size: number
+          uploaded_at: string
+          uploaded_by: string | null
+        }
+        Insert: {
+          id?: string
+          mime: string
+          name: string
+          org_id: string
+          path: string
+          replaces_file_id?: string | null
+          request_id: string
+          size: number
+          uploaded_at?: string
+          uploaded_by?: string | null
+        }
+        Update: {
+          id?: string
+          mime?: string
+          name?: string
+          org_id?: string
+          path?: string
+          replaces_file_id?: string | null
+          request_id?: string
+          size?: number
+          uploaded_at?: string
+          uploaded_by?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "payment_request_files_org_id_fkey"
+            columns: ["org_id"]
+            isOneToOne: false
+            referencedRelation: "organizations"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "payment_request_files_replaces_file_id_fkey"
+            columns: ["replaces_file_id"]
+            isOneToOne: false
+            referencedRelation: "payment_request_files"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "payment_request_files_request_id_fkey"
+            columns: ["request_id"]
+            isOneToOne: false
+            referencedRelation: "payment_requests"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "payment_request_files_uploaded_by_fkey"
+            columns: ["uploaded_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      payment_request_import_batches: {
+        Row: {
+          allowed_hosts: string[]
+          created_at: string
+          created_by: string | null
+          id: string
+          org_id: string
+        }
+        Insert: {
+          allowed_hosts?: string[]
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          org_id: string
+        }
+        Update: {
+          allowed_hosts?: string[]
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          org_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "payment_request_import_batches_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "payment_request_import_batches_org_id_fkey"
+            columns: ["org_id"]
+            isOneToOne: false
+            referencedRelation: "organizations"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      payment_request_import_links: {
+        Row: {
+          checked_at: string | null
+          id: string
+          org_id: string
+          reason: string | null
+          request_id: string
+          state: string
+          url: string
+        }
+        Insert: {
+          checked_at?: string | null
+          id?: string
+          org_id: string
+          reason?: string | null
+          request_id: string
+          state?: string
+          url: string
+        }
+        Update: {
+          checked_at?: string | null
+          id?: string
+          org_id?: string
+          reason?: string | null
+          request_id?: string
+          state?: string
+          url?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "payment_request_import_links_org_id_fkey"
+            columns: ["org_id"]
+            isOneToOne: false
+            referencedRelation: "organizations"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "payment_request_import_links_request_id_fkey"
+            columns: ["request_id"]
+            isOneToOne: false
+            referencedRelation: "payment_requests"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      payment_request_import_rows: {
+        Row: {
+          batch_id: string
+          currency: string | null
+          id: string
+          n: number
+          org_id: string
+          outcome: string
+          project_code: string | null
+          reason: string | null
+          request_id: string | null
+          source_amount: number | null
+          source_row_id: string | null
+        }
+        Insert: {
+          batch_id: string
+          currency?: string | null
+          id?: string
+          n: number
+          org_id: string
+          outcome: string
+          project_code?: string | null
+          reason?: string | null
+          request_id?: string | null
+          source_amount?: number | null
+          source_row_id?: string | null
+        }
+        Update: {
+          batch_id?: string
+          currency?: string | null
+          id?: string
+          n?: number
+          org_id?: string
+          outcome?: string
+          project_code?: string | null
+          reason?: string | null
+          request_id?: string | null
+          source_amount?: number | null
+          source_row_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "payment_request_import_rows_batch_id_fkey"
+            columns: ["batch_id"]
+            isOneToOne: false
+            referencedRelation: "payment_request_import_batches"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "payment_request_import_rows_org_id_fkey"
+            columns: ["org_id"]
+            isOneToOne: false
+            referencedRelation: "organizations"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "payment_request_import_rows_request_id_fkey"
+            columns: ["request_id"]
+            isOneToOne: false
+            referencedRelation: "payment_requests"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      payment_request_match_lines: {
+        Row: {
+          item_id: string
+          org_id: string
+          quantity: number
+          rate: number
+          recorded_at: string
+          recorded_by: string | null
+          request_id: string
+        }
+        Insert: {
+          item_id: string
+          org_id: string
+          quantity: number
+          rate: number
+          recorded_at?: string
+          recorded_by?: string | null
+          request_id: string
+        }
+        Update: {
+          item_id?: string
+          org_id?: string
+          quantity?: number
+          rate?: number
+          recorded_at?: string
+          recorded_by?: string | null
+          request_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "payment_request_match_lines_item_id_fkey"
+            columns: ["item_id"]
+            isOneToOne: false
+            referencedRelation: "procurement_items"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "payment_request_match_lines_item_id_fkey"
+            columns: ["item_id"]
+            isOneToOne: false
+            referencedRelation: "procurement_items_masked"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "payment_request_match_lines_org_id_fkey"
+            columns: ["org_id"]
+            isOneToOne: false
+            referencedRelation: "organizations"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "payment_request_match_lines_recorded_by_fkey"
+            columns: ["recorded_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "payment_request_match_lines_request_id_fkey"
+            columns: ["request_id"]
+            isOneToOne: false
+            referencedRelation: "payment_requests"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      payment_request_readers: {
+        Row: {
+          org_id: string
+          reason: string
+          request_id: string
+          user_id: string
+        }
+        Insert: {
+          org_id: string
+          reason: string
+          request_id: string
+          user_id: string
+        }
+        Update: {
+          org_id?: string
+          reason?: string
+          request_id?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "payment_request_readers_org_id_fkey"
+            columns: ["org_id"]
+            isOneToOne: false
+            referencedRelation: "organizations"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "payment_request_readers_request_id_fkey"
+            columns: ["request_id"]
+            isOneToOne: false
+            referencedRelation: "payment_requests"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "payment_request_readers_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      payment_request_release: {
+        Row: {
+          checks_ready: boolean
+          id: boolean
+        }
+        Insert: {
+          checks_ready?: boolean
+          id?: boolean
+        }
+        Update: {
+          checks_ready?: boolean
+          id?: boolean
+        }
+        Relationships: []
+      }
+      payment_request_settings: {
+        Row: {
+          documents_check_on: boolean
+          fast_track_enabled: boolean
+          next_number: number
+          number_prefix: string
+          number_width: number
+          org_id: string
+          skip_project_approval: boolean
+          tax_check_on: boolean
+        }
+        Insert: {
+          documents_check_on?: boolean
+          fast_track_enabled?: boolean
+          next_number?: number
+          number_prefix?: string
+          number_width?: number
+          org_id: string
+          skip_project_approval?: boolean
+          tax_check_on?: boolean
+        }
+        Update: {
+          documents_check_on?: boolean
+          fast_track_enabled?: boolean
+          next_number?: number
+          number_prefix?: string
+          number_width?: number
+          org_id?: string
+          skip_project_approval?: boolean
+          tax_check_on?: boolean
+        }
+        Relationships: [
+          {
+            foreignKeyName: "payment_request_settings_org_id_fkey"
+            columns: ["org_id"]
+            isOneToOne: true
+            referencedRelation: "organizations"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      payment_request_step_people: {
+        Row: {
+          org_id: string
+          step: string
+          user_id: string
+        }
+        Insert: {
+          org_id: string
+          step: string
+          user_id: string
+        }
+        Update: {
+          org_id?: string
+          step?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "payment_request_step_people_org_id_fkey"
+            columns: ["org_id"]
+            isOneToOne: false
+            referencedRelation: "organizations"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "payment_request_step_people_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      payment_request_steps: {
+        Row: {
+          comment: string | null
+          decided_at: string | null
+          decided_by: string | null
+          facts_hash: string | null
+          holder_ids: string[]
+          id: string
+          opened_at: string
+          org_id: string
+          request_id: string
+          round: number
+          status: string
+          step: string
+          tax_amount: number | null
+          tax_type: string | null
+        }
+        Insert: {
+          comment?: string | null
+          decided_at?: string | null
+          decided_by?: string | null
+          facts_hash?: string | null
+          holder_ids?: string[]
+          id?: string
+          opened_at?: string
+          org_id: string
+          request_id: string
+          round: number
+          status?: string
+          step: string
+          tax_amount?: number | null
+          tax_type?: string | null
+        }
+        Update: {
+          comment?: string | null
+          decided_at?: string | null
+          decided_by?: string | null
+          facts_hash?: string | null
+          holder_ids?: string[]
+          id?: string
+          opened_at?: string
+          org_id?: string
+          request_id?: string
+          round?: number
+          status?: string
+          step?: string
+          tax_amount?: number | null
+          tax_type?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "payment_request_steps_decided_by_fkey"
+            columns: ["decided_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "payment_request_steps_org_id_fkey"
+            columns: ["org_id"]
+            isOneToOne: false
+            referencedRelation: "organizations"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "payment_request_steps_request_id_fkey"
+            columns: ["request_id"]
+            isOneToOne: false
+            referencedRelation: "payment_requests"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      payment_requests: {
+        Row: {
+          amount: number | null
+          bill_id: string | null
+          bill_state: string | null
+          budget_category: Database["public"]["Enums"]["budget_category"] | null
+          client_request_id: string | null
+          created_at: string
+          currency: string | null
+          description: string | null
+          doc_kind: string | null
+          fast_track_checker_id: string | null
+          finance_approver_id: string | null
+          handling: string
+          handling_reason: string | null
+          id: string
+          import_batch_id: string | null
+          import_key: string | null
+          imported_at: string | null
+          imported_people: Json | null
+          imported_requester_name: string | null
+          imported_status: string | null
+          imported_supplier_name: string | null
+          invoice_date: string | null
+          invoice_number: string | null
+          new_supplier_name: string | null
+          no_number_kind: string | null
+          number: string | null
+          org_id: string
+          origin: string
+          payment_channel_id: string | null
+          procurement_id: string | null
+          project_id: string | null
+          purchase_made_by_request: boolean
+          requester_id: string | null
+          round: number
+          sent_at: string | null
+          status: string
+          supplier_id: string | null
+          tax_amount: number
+          tax_confirmed_at: string | null
+          tax_treatment: string | null
+          updated_at: string
+          wanted_payment_date: string | null
+        }
+        Insert: {
+          amount?: number | null
+          bill_id?: string | null
+          bill_state?: string | null
+          budget_category?:
+            | Database["public"]["Enums"]["budget_category"]
+            | null
+          client_request_id?: string | null
+          created_at?: string
+          currency?: string | null
+          description?: string | null
+          doc_kind?: string | null
+          fast_track_checker_id?: string | null
+          finance_approver_id?: string | null
+          handling?: string
+          handling_reason?: string | null
+          id?: string
+          import_batch_id?: string | null
+          import_key?: string | null
+          imported_at?: string | null
+          imported_people?: Json | null
+          imported_requester_name?: string | null
+          imported_status?: string | null
+          imported_supplier_name?: string | null
+          invoice_date?: string | null
+          invoice_number?: string | null
+          new_supplier_name?: string | null
+          no_number_kind?: string | null
+          number?: string | null
+          org_id: string
+          origin?: string
+          payment_channel_id?: string | null
+          procurement_id?: string | null
+          project_id?: string | null
+          purchase_made_by_request?: boolean
+          requester_id?: string | null
+          round?: number
+          sent_at?: string | null
+          status?: string
+          supplier_id?: string | null
+          tax_amount?: number
+          tax_confirmed_at?: string | null
+          tax_treatment?: string | null
+          updated_at?: string
+          wanted_payment_date?: string | null
+        }
+        Update: {
+          amount?: number | null
+          bill_id?: string | null
+          bill_state?: string | null
+          budget_category?:
+            | Database["public"]["Enums"]["budget_category"]
+            | null
+          client_request_id?: string | null
+          created_at?: string
+          currency?: string | null
+          description?: string | null
+          doc_kind?: string | null
+          fast_track_checker_id?: string | null
+          finance_approver_id?: string | null
+          handling?: string
+          handling_reason?: string | null
+          id?: string
+          import_batch_id?: string | null
+          import_key?: string | null
+          imported_at?: string | null
+          imported_people?: Json | null
+          imported_requester_name?: string | null
+          imported_status?: string | null
+          imported_supplier_name?: string | null
+          invoice_date?: string | null
+          invoice_number?: string | null
+          new_supplier_name?: string | null
+          no_number_kind?: string | null
+          number?: string | null
+          org_id?: string
+          origin?: string
+          payment_channel_id?: string | null
+          procurement_id?: string | null
+          project_id?: string | null
+          purchase_made_by_request?: boolean
+          requester_id?: string | null
+          round?: number
+          sent_at?: string | null
+          status?: string
+          supplier_id?: string | null
+          tax_amount?: number
+          tax_confirmed_at?: string | null
+          tax_treatment?: string | null
+          updated_at?: string
+          wanted_payment_date?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "payment_requests_bill_id_fkey"
+            columns: ["bill_id"]
+            isOneToOne: false
+            referencedRelation: "procurement_invoices"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "payment_requests_bill_id_fkey"
+            columns: ["bill_id"]
+            isOneToOne: false
+            referencedRelation: "procurement_invoices_masked"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "payment_requests_bill_id_fkey"
+            columns: ["bill_id"]
+            isOneToOne: false
+            referencedRelation: "vendor_withholding_bill_register"
+            referencedColumns: ["invoice_id"]
+          },
+          {
+            foreignKeyName: "payment_requests_fast_track_checker_id_fkey"
+            columns: ["fast_track_checker_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "payment_requests_finance_approver_id_fkey"
+            columns: ["finance_approver_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "payment_requests_import_batch_id_fkey"
+            columns: ["import_batch_id"]
+            isOneToOne: false
+            referencedRelation: "payment_request_import_batches"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "payment_requests_org_id_fkey"
+            columns: ["org_id"]
+            isOneToOne: false
+            referencedRelation: "organizations"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "payment_requests_payment_channel_id_fkey"
+            columns: ["payment_channel_id"]
+            isOneToOne: false
+            referencedRelation: "org_payment_channels"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "payment_requests_procurement_id_fkey"
+            columns: ["procurement_id"]
+            isOneToOne: false
+            referencedRelation: "procurements"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "payment_requests_procurement_id_fkey"
+            columns: ["procurement_id"]
+            isOneToOne: false
+            referencedRelation: "procurements_masked"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "payment_requests_project_id_fkey"
+            columns: ["project_id"]
+            isOneToOne: false
+            referencedRelation: "projects"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "payment_requests_requester_id_fkey"
+            columns: ["requester_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "payment_requests_supplier_id_fkey"
+            columns: ["supplier_id"]
+            isOneToOne: false
+            referencedRelation: "companies"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      payment_required_documents: {
+        Row: {
+          archived_at: string | null
+          created_at: string
+          id: string
+          kind: string
+          min_amount: number | null
+          name: string
+          note: string
+          org_id: string
+          sort: number
+          tax_document: boolean
+        }
+        Insert: {
+          archived_at?: string | null
+          created_at?: string
+          id?: string
+          kind: string
+          min_amount?: number | null
+          name: string
+          note?: string
+          org_id: string
+          sort?: number
+          tax_document?: boolean
+        }
+        Update: {
+          archived_at?: string | null
+          created_at?: string
+          id?: string
+          kind?: string
+          min_amount?: number | null
+          name?: string
+          note?: string
+          org_id?: string
+          sort?: number
+          tax_document?: boolean
+        }
+        Relationships: [
+          {
+            foreignKeyName: "payment_required_documents_org_id_fkey"
+            columns: ["org_id"]
+            isOneToOne: false
+            referencedRelation: "organizations"
             referencedColumns: ["id"]
           },
         ]
@@ -17472,6 +18729,7 @@ export type Database = {
           imported_at: string | null
           invoice_date: string | null
           org_id: string
+          payment_request_id: string | null
           po_id: string | null
           procurement_id: string
           reference_number: string | null
@@ -17517,6 +18775,7 @@ export type Database = {
           imported_at?: string | null
           invoice_date?: string | null
           org_id?: string
+          payment_request_id?: string | null
           po_id?: string | null
           procurement_id: string
           reference_number?: string | null
@@ -17562,6 +18821,7 @@ export type Database = {
           imported_at?: string | null
           invoice_date?: string | null
           org_id?: string
+          payment_request_id?: string | null
           po_id?: string | null
           procurement_id?: string
           reference_number?: string | null
@@ -17600,6 +18860,13 @@ export type Database = {
             columns: ["org_id"]
             isOneToOne: false
             referencedRelation: "organizations"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "procurement_invoices_payment_request_id_fkey"
+            columns: ["payment_request_id"]
+            isOneToOne: false
+            referencedRelation: "payment_requests"
             referencedColumns: ["id"]
           },
           {
@@ -31794,6 +33061,22 @@ export type Database = {
           parent_account: string
         }[]
       }
+      accounting_reference_import_preview: {
+        Args: { p_rows: Json }
+        Returns: Json
+      }
+      accounting_reference_import_save: {
+        Args: { p_rows: Json }
+        Returns: Json
+      }
+      accounting_reference_set: {
+        Args: {
+          p_entity_id: string
+          p_entity_type: string
+          p_reference: string
+        }
+        Returns: undefined
+      }
       activate_budget_version: {
         Args: { version_id: string }
         Returns: undefined
@@ -32875,6 +34158,7 @@ export type Database = {
           imported_at: string | null
           invoice_date: string | null
           org_id: string
+          payment_request_id: string | null
           po_id: string | null
           procurement_id: string
           reference_number: string | null
@@ -32945,6 +34229,7 @@ export type Database = {
           imported_at: string | null
           invoice_date: string | null
           org_id: string
+          payment_request_id: string | null
           po_id: string | null
           procurement_id: string
           reference_number: string | null
@@ -33731,6 +35016,7 @@ export type Database = {
           imported_at: string | null
           invoice_date: string | null
           org_id: string
+          payment_request_id: string | null
           po_id: string | null
           procurement_id: string
           reference_number: string | null
@@ -35594,6 +36880,269 @@ export type Database = {
       mrq_check_work_order_open: {
         Args: { p_work_order: string }
         Returns: undefined
+      }
+      operator_set_payment_request_erp_ready: {
+        Args: { p_kind: string; p_ready: boolean }
+        Returns: undefined
+      }
+      payment_export_rows: {
+        Args: { p_cursor?: Json; p_from: string; p_to: string }
+        Returns: Json
+      }
+      payment_list_add_from_purchases: {
+        Args: { p_list_id: string; p_purchase_ids: string[] }
+        Returns: Json
+      }
+      payment_list_add_items: {
+        Args: { p_items: Json; p_list_id: string }
+        Returns: Json
+      }
+      payment_list_candidates: {
+        Args: { p_cursor?: Json; p_list_id: string; p_search?: string }
+        Returns: Json
+      }
+      payment_list_create: {
+        Args: { p_planned_date?: string; p_title: string }
+        Returns: string
+      }
+      payment_list_decide: {
+        Args: { p_comment?: string; p_decision: string; p_line_id: string }
+        Returns: Json
+      }
+      payment_list_detail: { Args: { p_list_id: string }; Returns: Json }
+      payment_list_index: {
+        Args: { p_cursor?: Json; p_limit?: number }
+        Returns: Json
+      }
+      payment_list_mark_rest_pay: { Args: { p_list_id: string }; Returns: Json }
+      payment_list_move: {
+        Args: { p_line_id: string; p_position: number }
+        Returns: undefined
+      }
+      payment_list_recall: { Args: { p_list_id: string }; Returns: Json }
+      payment_list_record_payment: {
+        Args: {
+          p_amount: number
+          p_date: string
+          p_line_id: string
+          p_reference: string
+        }
+        Returns: Json
+      }
+      payment_list_remove: { Args: { p_line_id: string }; Returns: undefined }
+      payment_list_send: {
+        Args: { p_decider_id: string; p_list_id: string }
+        Returns: Json
+      }
+      payment_list_set_date: {
+        Args: { p_line_id: string; p_planned_date: string }
+        Returns: undefined
+      }
+      payment_request_assert_no_duplicate_invoice: {
+        Args: {
+          p_except_request_id?: string
+          p_invoice_number: string
+          p_new_supplier_name: string
+          p_org: string
+          p_procurement_id: string
+          p_route: string
+          p_supplier_id: string
+        }
+        Returns: undefined
+      }
+      payment_request_attach: {
+        Args: {
+          p_document_ids?: string[]
+          p_mime: string
+          p_name: string
+          p_path: string
+          p_replaces_file_id?: string
+          p_request_id: string
+          p_size: number
+        }
+        Returns: string
+      }
+      payment_request_bill_files: {
+        Args: { p_procurement_id: string }
+        Returns: Json
+      }
+      payment_request_bill_open_amount: {
+        Args: { p_invoice_id: string }
+        Returns: number
+      }
+      payment_request_cancel: {
+        Args: { p_reason?: string; p_request_id: string }
+        Returns: Json
+      }
+      payment_request_channels_shown: {
+        Args: { p_org: string }
+        Returns: boolean
+      }
+      payment_request_context: {
+        Args: {
+          p_amount?: number
+          p_doc_kind?: string
+          p_procurement_id?: string
+          p_project_id?: string
+        }
+        Returns: Json
+      }
+      payment_request_decide: {
+        Args: {
+          p_comment?: string
+          p_decision: string
+          p_step_id: string
+          p_tax_amount?: number
+          p_tax_type?: string
+        }
+        Returns: Json
+      }
+      payment_request_detach_from_document: {
+        Args: { p_document_id: string; p_file_id: string }
+        Returns: undefined
+      }
+      payment_request_detail: { Args: { p_request_id: string }; Returns: Json }
+      payment_request_duplicate_active: {
+        Args: { p_org: string }
+        Returns: boolean
+      }
+      payment_request_duplicate_blocks: {
+        Args: {
+          p_match_kind: string
+          p_match_state: string
+          p_route: string
+          p_same_purchase: boolean
+        }
+        Returns: string
+      }
+      payment_request_erp_bill_facts: {
+        Args: { p_request_id: string }
+        Returns: Json
+      }
+      payment_request_fast_track_bills: { Args: never; Returns: Json }
+      payment_request_import_preview: { Args: { p_rows: Json }; Returns: Json }
+      payment_request_import_result: {
+        Args: { p_batch_id: string }
+        Returns: Json
+      }
+      payment_request_import_save: {
+        Args: { p_allowed_hosts?: string[]; p_batch_id?: string; p_rows: Json }
+        Returns: Json
+      }
+      payment_request_kr_counts: { Args: { p_month: string }; Returns: Json }
+      payment_request_link_erp_bill: {
+        Args: { p_invoice_id: string; p_request_id: string }
+        Returns: undefined
+      }
+      payment_request_link_order: {
+        Args: { p_procurement_id: string; p_request_id: string }
+        Returns: Json
+      }
+      payment_request_make_bill: {
+        Args: { p_request_id: string }
+        Returns: string
+      }
+      payment_request_may_cancel: {
+        Args: { p_request_id: string; p_user: string }
+        Returns: boolean
+      }
+      payment_request_mint_number: { Args: { p_org: string }; Returns: string }
+      payment_request_move_route: {
+        Args: { p_handling: string; p_reason: string; p_request_id: string }
+        Returns: Json
+      }
+      payment_request_off_reason: { Args: { p_org: string }; Returns: string }
+      payment_request_payer_refusal: {
+        Args: {
+          p_actor: string
+          p_invoice_id: string
+          p_procurement_id: string
+        }
+        Returns: string
+      }
+      payment_request_person_may_hold: {
+        Args: { p_user: string }
+        Returns: boolean
+      }
+      payment_request_project_holders: {
+        Args: { p_request_id: string }
+        Returns: string[]
+      }
+      payment_request_purchase_state_refusal: {
+        Args: {
+          p_org: string
+          p_procurement_id: string
+          p_step: Database["public"]["Enums"]["procurement_status"]
+        }
+        Returns: string
+      }
+      payment_request_received_value: {
+        Args: { p_procurement_id: string }
+        Returns: number
+      }
+      payment_request_record_match_lines: {
+        Args: { p_expected?: Json; p_lines: Json; p_request_id: string }
+        Returns: undefined
+      }
+      payment_request_refresh_holders: { Args: never; Returns: Json }
+      payment_request_require_on: { Args: never; Returns: undefined }
+      payment_request_save_draft: {
+        Args: {
+          p_client_request_id?: string
+          p_fields: Json
+          p_request_id?: string
+        }
+        Returns: Json
+      }
+      payment_request_send: { Args: { p_request_id: string }; Returns: Json }
+      payment_request_set_first_payment_tax: {
+        Args: {
+          p_invoice_id: string
+          p_withheld_amount?: number
+          p_withheld_type?: string
+        }
+        Returns: undefined
+      }
+      payment_request_settings_read: { Args: never; Returns: Json }
+      payment_request_step_facts: {
+        Args: { p_request_id: string; p_step: string }
+        Returns: string
+      }
+      payment_request_step_people_save: {
+        Args: {
+          p_expected_user_ids?: string[]
+          p_step: string
+          p_user_ids: string[]
+        }
+        Returns: Json
+      }
+      payment_request_subcontract_capture_required: {
+        Args: { p_procurement_id: string }
+        Returns: boolean
+      }
+      payment_request_take_over: {
+        Args: { p_request_id: string }
+        Returns: undefined
+      }
+      payment_requests_list: {
+        Args: { p_cursor?: Json; p_filter?: Json; p_limit?: number }
+        Returns: Json
+      }
+      payment_required_document_archive: {
+        Args: { p_id: string }
+        Returns: undefined
+      }
+      payment_required_document_save: {
+        Args: {
+          p_id?: string
+          p_kind: string
+          p_min_amount?: number
+          p_name: string
+          p_note?: string
+          p_sort?: number
+          p_tax_document?: boolean
+        }
+        Returns: string
       }
       purchase_list_page: {
         Args: { p_after_created_at?: string; p_after_id?: string; p_filters?: Json }
@@ -41110,6 +42659,19 @@ export type Database = {
         }
         Returns: undefined
       }
+      set_payment_request_settings: {
+        Args: {
+          p_documents_check_on?: boolean
+          p_enabled?: boolean
+          p_fast_track_enabled?: boolean
+          p_next_number?: number
+          p_number_prefix?: string
+          p_number_width?: number
+          p_skip_project_approval?: boolean
+          p_tax_check_on?: boolean
+        }
+        Returns: Json
+      }
       set_safety_targets: { Args: { p_targets: Json }; Returns: undefined }
       set_equipment_working_hours: {
         Args: { p_hours: number }
@@ -41244,6 +42806,7 @@ export type Database = {
           imported_at: string | null
           invoice_date: string | null
           org_id: string
+          payment_request_id: string | null
           po_id: string | null
           procurement_id: string
           reference_number: string | null
@@ -43096,6 +44659,7 @@ export type Database = {
           imported_at: string | null
           invoice_date: string | null
           org_id: string
+          payment_request_id: string | null
           po_id: string | null
           procurement_id: string
           reference_number: string | null
