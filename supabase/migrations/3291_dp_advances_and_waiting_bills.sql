@@ -24,8 +24,9 @@ begin
   return query
   with bill as materialized (
     select b.*, b.is_rental and not b.is_subcontract as rental, b.has_machine_days or b.has_fuel_days as has_days from public.dp_live_bills(p_org, p_projects) b where not b.is_posted_elsewhere
-  ), work as materialized (
-    select distinct w.certificate_id from public.dp_certificate_work(p_org, (select array_agg(distinct b.certificate_id) from bill b where b.certificate_id is not null)) w
+  ), work as materialized (   -- asked only for the certificates of the bills that can have no day, because it prices all the work of a certificate
+    select distinct w.certificate_id from public.dp_certificate_work(p_org, (
+      select array_agg(distinct b.certificate_id) from bill b where b.certificate_id is not null and b.payment_day is null and b.bill_day between p_from and p_to)) w
   ), waits as (
     select b.project_id,
            b.rental and not b.has_days and (b.bill_day between p_from and p_to or b.payment_day between p_from and p_to
