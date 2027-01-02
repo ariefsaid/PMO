@@ -197,7 +197,8 @@ describe('ImportWizard with serverRows', () => {
     await screen.findByRole('alert');
     await user.click(screen.getByRole('button', { name: 'Close' }));
     expect(onClose).not.toHaveBeenCalled();
-    await user.click(await screen.findByRole('button', { name: 'Discard' }));
+    expect(await screen.findByRole('button', { name: 'Keep importing' })).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Leave' }));
     expect(onClose).toHaveBeenCalledWith(true);
   });
 
@@ -207,5 +208,34 @@ describe('ImportWizard with serverRows', () => {
     expect(onClose).not.toHaveBeenCalled();
     await user.click(await screen.findByRole('button', { name: 'Discard' }));
     expect(onClose).toHaveBeenCalledWith(false);
+  });
+
+  it('an answer with an unknown case is a failed check, not a broken page', async () => {
+    const check = vi.fn(decide).mockImplementationOnce(async (rows) => rows.map(({ index }) => ({ index, case: 'Refused' as RowCase, effect: '' })));
+    const { user } = await openPreview(makeDescriptor({ batchSize: 50, check }));
+    await user.click(await screen.findByRole('button', { name: 'Try again' }));
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Save 3 items' })).toBeEnabled());
+  });
+
+  it('a field may be called row, status or effect', async () => {
+    const d = makeDescriptor();
+    await openPreview({ ...d, fields: d.fields.map((f) => (f.key === 'kind' ? { ...f, key: 'status' } : f)) });
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Save 3 items' })).toBeEnabled());
+    expect(screen.getAllByRole('columnheader').map((h) => h.textContent)).toEqual(['Row', 'Status', 'Code', 'Kind', 'Quantity', 'What happens']);
+  });
+
+  it('keeps the rows out of session recordings', async () => {
+    await openPreview(makeDescriptor());
+    expect((await screen.findByText('Code X-9 is not in the list')).closest('[data-ph-mask="true"]')).not.toBeNull();
+  });
+
+  it('continues after two lost connections and counts each row once', async () => {
+    const save = vi.fn(decide).mockRejectedValueOnce(new TypeError('Failed to fetch')).mockRejectedValueOnce(new TypeError('Failed to fetch'));
+    const { user } = await openPreview(makeDescriptor({ save }));
+    await user.click(await screen.findByRole('button', { name: 'Save 3 items' }));
+    await user.click(await screen.findByRole('button', { name: 'Continue the import' }));
+    await user.click(await screen.findByRole('button', { name: 'Continue the import' }));
+    expect((await screen.findByText('New items saved', { selector: 'dt' })).nextElementSibling).toHaveTextContent('2');
+    expect(save).toHaveBeenCalledTimes(5);
   });
 });

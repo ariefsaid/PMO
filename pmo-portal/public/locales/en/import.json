@@ -492,6 +492,8 @@
     "stopped": "The import stopped. Rows that are already saved do not change.",
     "continue": "Continue the import",
     "leaveTitle": "Leave the import unfinished?",
-    "leaveBody": "The rows that are left are not imported. Rows that are already saved stay saved."
+    "leaveBody": "The rows that are left are not imported. Rows that are already saved stay saved.",
+    "leave": "Leave",
+    "stay": "Keep importing"
   }
 }

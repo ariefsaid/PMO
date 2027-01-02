@@ -52,12 +52,12 @@ function planCalls(rows: ServerRow[], { batchSize, groupOf, orderOf }: ServerRow
   return calls;
 }
 
-/** One call. An answer that leaves out a row is a failed call: nothing may be promised about that row. */
+/** One call. An answer that leaves out a row, or names no known case, is a failed call: nothing may be promised about that row. */
 async function ask(send: ServerRows['check'], rows: ServerRow[]): Promise<RowOutcome[]> {
   const answers = new Map((await send(rows)).map((o) => [o.index, o]));
   return rows.map((row) => {
     const answer = answers.get(row.index);
-    if (!answer) throw new Error('The server did not answer every row.');
+    if (!answer || !ROW_CASES.includes(answer.case)) throw new Error('The server did not answer every row.');
     return answer;
   });
 }

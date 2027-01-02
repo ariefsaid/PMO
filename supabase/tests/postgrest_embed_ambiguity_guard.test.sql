@@ -64,6 +64,9 @@ select set_eq(
             -- before adding: the only DAL embed of profiles from it is already qualified
             -- (person:profiles!labour_cost_rates_person_id_fkey, src/lib/db/labourCost.ts). Any future embed must name its constraint.
             ('labour_cost_rates -> profiles'),
+            -- 3201: labour_cost_changes carries actor_id AND person_id, both -> profiles. New table. Checked before adding (src, pages,
+            -- supabase/functions, e2e, scripts): nothing reads it from the browser, so no unqualified embed exists.
+            ('labour_cost_changes -> profiles'),
             -- lane-b (1275, #2671): work_order_revenue_plan carries created_by AND updated_by, both -> profiles. Checked
             -- before adding: nothing reads the table through PostgREST (the reads go through the wrp_* RPCs), so no
             -- embed exists. Any future embed must name its constraint.

@@ -10,10 +10,11 @@ import WorkOrderPlanModal from '../project-detail/WorkOrderPlanModal';
 import { isReadRefusal } from '@/src/lib/isReadRefusal';
 import { formatDayYear, formatQuantityUnit, formatTableMoney } from '@/src/lib/format';
 import { BreakdownTable, type BreakdownTableRow } from '@/src/components/blocks/BreakdownTable';
-import { planVariance, sortCategoryRows, categoryStatus, UNCLASSIFIED_CATEGORY_ID, wholeOrderPlanFigures, categoryBreakdownFromRollup, isPlanPortion, type CategoryBreakdownRow, type CategoryRollupInput } from '@/src/lib/workOrderPlanVsActual';
+import { planVariance, sortCategoryRows, categoryStatus, UNCLASSIFIED_CATEGORY_ID, wholeOrderPlanFigures, categoryBreakdownFromRollup, isPlanPortion, earlierLabour, isEarlierLabour, type EarlierLabour, type CategoryBreakdownRow, type CategoryRollupInput } from '@/src/lib/workOrderPlanVsActual';
 import type { ProjectPlanVsActual } from '@/src/lib/repositories/workOrderFinance';
 import type { CostDiscipline } from '@/src/lib/db/workOrderCosts';
 import { OtherCurrencyNote } from './AreaHelp';
+import { EarlierLabourLine } from '../project-detail/LabourInCost';
 import { LabourByClass } from './LabourByClass';
 import { IdleCostBlock } from './IdleCostBlock';
 import { CostLeftOutBlock } from './CostLeftOutBlock';
@@ -51,11 +52,11 @@ interface Props {
 
 const DATED_LINES_BATCH = 20;
 
-type CategoryBreakdownProps = { workOrderId?: string; currency: string; directPlan: string | null; directActual: string | null; hasRecords: boolean; sharedPlan?: string | null; sharedActual?: string | null; commitmentCount?: number; rows: CategoryBreakdownRow[]; lines?: CostAmountLine[]; links?: Record<string, string>; labels?: Record<string, { person: string; weekStart: string }>; onOpenMachineLedger?: (machine: string) => void; onOpenLedger?: () => void; ledgerGroups?: SourceGroup[] | null; lineCategoryIds?: Readonly<Record<string, string | null>> };
+type CategoryBreakdownProps = { workOrderId?: string; currency: string; directPlan: string | null; directActual: string | null; hasRecords: boolean; sharedPlan?: string | null; sharedActual?: string | null; commitmentCount?: number; rows: CategoryBreakdownRow[]; lines?: CostAmountLine[]; links?: Record<string, string>; labels?: Record<string, { person: string; weekStart: string }>; onOpenMachineLedger?: (machine: string) => void; onOpenLedger?: () => void; ledgerGroups?: SourceGroup[] | null; lineCategoryIds?: Readonly<Record<string, string | null>>; /** This work order's labour before the start date, and that date. */ earlier?: EarlierLabour | null; labourFrom?: string | null };
 
 export const CategoryBreakdown: React.FC<CategoryBreakdownProps> = (props) => <CategoryBreakdownContent key={props.workOrderId} {...props} />;
 
-const CategoryBreakdownContent: React.FC<CategoryBreakdownProps> = ({ currency, directPlan, directActual, rows, hasRecords, sharedPlan, sharedActual, commitmentCount = 0, lines = [], links = {}, labels = {}, onOpenMachineLedger, onOpenLedger, ledgerGroups, lineCategoryIds }) => {
+const CategoryBreakdownContent: React.FC<CategoryBreakdownProps> = ({ currency, directPlan, directActual, rows, hasRecords, sharedPlan, sharedActual, commitmentCount = 0, lines = [], links = {}, labels = {}, onOpenMachineLedger, onOpenLedger, ledgerGroups, lineCategoryIds, earlier = null, labourFrom }) => {
   const { t } = useTranslation(['workOrderPva', 'workOrders']);
   const [openCategories, setOpenCategories] = useState<string[]>([]);
   const [openItems, setOpenItems] = useState<string[]>([]);
@@ -164,11 +165,11 @@ const CategoryBreakdownContent: React.FC<CategoryBreakdownProps> = ({ currency, 
     <Link className="text-primary-text" to="/expenses">{t('categories.openCosts', 'Open costs')} <span aria-hidden>›</span></Link>
   </div>;
   // Nothing recorded: one message and its link, no table of empty rows.
-  if (rows.length === 0 && commitmentCount === 0 && directPlan === null && (sharedActual == null || moneyUnits(sharedActual) === 0n)) return emptyNote;
-  return <>{emptyNote}<BreakdownTable testId="wo-page-pva-categories" caption={t('categories.title', 'Cost by category')} firstColumn={t('categories.category', 'Category')}
+  if (rows.length === 0 && commitmentCount === 0 && directPlan === null && (sharedActual == null || moneyUnits(sharedActual) === 0n)) return <>{emptyNote}<EarlierLabourLine labour={earlier} from={labourFrom} testId="wo-page-pva-earlier-labour" /></>;
+  return <>{emptyNote}<EarlierLabourLine labour={earlier} from={labourFrom} testId="wo-page-pva-earlier-labour">{(cells) => <BreakdownTable testId="wo-page-pva-categories" caption={t('categories.title', 'Cost by category')} firstColumn={t('categories.category', 'Category')}
     columns={['plan', 'actual', 'difference', 'status']} tableId="wo-category-breakdown"
     columnLabels={{ plan: t('col.planShort', 'Plan'), actual: t('col.actualShort', 'Actual'), difference: t('col.difference', 'Difference'), quantity: t('col.quantity', 'Quantity'), status: t('categories.status', 'Status') }}
-    rows={tableRows} /></>;
+    rows={cells ? [...tableRows, { key: 'earlier-labour', band: true, label: cells.title, cells: { actual: cells.amount, status: cells.marker } }] : tableRows} />}</EarlierLabourLine></>;
 };
 
 /**
@@ -220,6 +221,7 @@ export const PlanVsActualSection: React.FC<Props> = ({ workOrderId, query, disci
     return frame(null, <RecordSection title={title} actions={planAction}><p className="text-control text-muted-foreground">{t('pageEmpty', 'No plan or actuals for this work order yet.')}</p>{planModal}</RecordSection>);
   }
   const cur = w.currency;
+  const earlier = earlierLabour(f.lines);
   const byCategory = categoryRollup && categoryRollup.categories.length > 0 ? categoryBreakdownFromRollup(categoryRollup, f.lines) : null;
   const money = (value: string | null, currency = cur) =>
     value === null ? t('unknown', 'Unknown') : formatTableMoney(value, currency) ?? t('unknown', 'Unknown');
@@ -251,7 +253,8 @@ export const PlanVsActualSection: React.FC<Props> = ({ workOrderId, query, disci
     </>,
     <RecordSection title={title} actions={<><ViewToggle semantics="toggle" variant="framed" ariaLabel={t('views.label', 'Cost breakdown view')} value={costView} onChange={setCostView} options={[{ value: 'category', label: t('views.category', 'By category') }, { value: 'discipline', label: t('views.discipline', 'By discipline') }]} />{planAction}</>}>
       {categoryState ? <div hidden={costView !== 'category'}>{categoryState}</div> : <div hidden={costView !== 'category'} className="-mx-[var(--space-content-inset)]"><CategoryBreakdown workOrderId={workOrderId} currency={cur} directPlan={f.plan.direct_budget} directActual={f.direct} hasRecords={f.lines.length > 0} sharedPlan={f.plan.indirect_budget} sharedActual={f.allocated ?? null} commitmentCount={f.lines.filter((line) => line.reason === 'commitment' && ['purchase_request', 'purchase_order', 'goods_receipt'].includes(line.source)).length}
-        lines={f.lines} links={links} labels={labels} onOpenMachineLedger={onOpenMachineLedger} onOpenLedger={onOpenLedger} ledgerGroups={ledgerGroups}
+        earlier={earlier} labourFrom={query.data.labour?.from}
+        lines={f.lines.filter((line) => !isEarlierLabour(line))} links={links} labels={labels} onOpenMachineLedger={onOpenMachineLedger} onOpenLedger={onOpenLedger} ledgerGroups={ledgerGroups}
         rows={categoryRows} lineCategoryIds={breakdown?.lineCategoryIds} /></div>}
       <section hidden={costView !== 'discipline'} data-testid="wo-page-pva-disciplines">
         <h3 className="sr-only">{t('byDiscipline', 'By discipline')}</h3>
@@ -265,7 +268,7 @@ export const PlanVsActualSection: React.FC<Props> = ({ workOrderId, query, disci
       {onOpenLedger && ledgerLineCount > 0 && <p className="-mt-2"><Button variant="ghost" data-testid="wo-cost-ledger-open" className="h-auto min-h-11 justify-start px-0 text-left text-primary-text" onClick={onOpenLedger}>{t('categories.viewAllLedger', { count: ledgerLineCount, defaultValue_one: 'View all {{count}} line in cost ledger', defaultValue_other: 'View all {{count}} lines in cost ledger' })}</Button></p>}
       <CostLeftOutBlock workOrderId={workOrderId} />
       {f.otherCurrency.map((o) => <p key={o.currency} className="mt-3 text-control">{t('otherCurrency', 'Cost in {{currency}}, listed apart', { currency: o.currency })}: <span data-testid={`wo-page-pva-other-${o.currency}`}>{money(o.amount, o.currency)}</span></p>)}
-      {f.labour && f.labour.length > 0 && <LabourByClass labour={f.labour} currency={cur} testId="wo-page-pva-labour" />}
+      {f.labour && f.labour.length > 0 && <LabourByClass labour={f.labour} withEarlier={earlier !== null} currency={cur} testId="wo-page-pva-labour" />}
       <IdleCostBlock projectId={projectId} workOrderId={workOrderId} testId="wo-page-pva-idle" scope={idleScope} />
       {planModal}
     </RecordSection>,

@@ -45,8 +45,15 @@ vi.mock('@/src/auth/usePermission', async () => {
   return { usePermission: () => may, CanWrite: ({ action, entity, children }: { action: never; entity: never; children: React.ReactNode }) => (may(action, entity) ? <>{children}</> : null) };
 });
 vi.mock('@/src/hooks/useOrgCurrency', () => ({ useOrgCurrencyState: () => ({ currency: 'IDR', isResolved: true, isError: false }) }));
+const count = vi.hoisted(() => ({ state: 'off' as 'off' | 'counted' }));
+vi.mock('@/src/lib/repositories/labourInProjectCost', () => ({ labourInProjectCostRepository: {
+  state: async () => ({ state: count.state, from: count.state === 'counted' ? '2026-10-01' : null, changedAt: null, changedBy: null }),
+  effect: async () => ({ currency: 'IDR', fingerprint: 'f', projects: [] }), doubleCheck: async () => ({ count: 0, total: '0', rows: [] }), apply: vi.fn(),
+} }));
+vi.mock('@/src/auth/useAuth', () => ({ useAuth: () => ({ currentUser: { id: 'u1', org_id: 'org1', role: h.role } }) }));
 import LabourCost from './LabourCost';
 
+const client = new QueryClient();
 type User = ReturnType<typeof userEvent.setup>;
 type TabName = 'rates' | 'classes' | 'settings';
 const setup = (tab: TabName = 'settings') => {
@@ -62,7 +69,7 @@ const choose = async (user: User, row: HTMLElement, item: string) => {
 const classRow = (name: string) => within(screen.getByTestId('labour-classes')).getByText(name).closest('li') as HTMLElement;
 const tableRows = (list: 'labour-rates' | 'labour-class-assignments') => within(screen.getByTestId(list)).getAllByRole('row');
 beforeEach(() => {
-  h.role = 'Admin'; h.enabled = false;
+  h.role = 'Admin'; h.enabled = false; count.state = 'off'; client.clear();
   Object.values(h.repo).forEach((f) => f.mockReset().mockResolvedValue(undefined));
 });
 
@@ -103,6 +110,16 @@ describe('AC-LCM-018 labour cost settings', () => {
     const user = setup();
     await user.click(screen.getByRole('checkbox', { name: 'Cost approved hours in money' }));
     await waitFor(() => expect(h.repo.setEnabled).toHaveBeenCalledWith(true));
+  });
+
+  it('turning cost in money off while labour counts in project cost shows the effect first, and saves nothing', async () => {
+    h.enabled = true; count.state = 'counted';
+    const user = setup();
+    await screen.findByText(/^Counted since/);
+    await user.click(screen.getByRole('checkbox', { name: 'Cost approved hours in money' }));
+    expect(await screen.findByTestId('count-labour-effect')).toBeInTheDocument();
+    expect(await screen.findByText('Cost in money is turned off too')).toBeInTheDocument();
+    expect(h.repo.setEnabled).not.toHaveBeenCalled();
   });
 
   it('Finance sees the section and can use the switch', () => {
@@ -235,7 +252,7 @@ describe('AC-LCM-018 labour cost settings', () => {
 
 describe('Administration labour cost drafts', () => {
   const section = (tab: TabName = 'classes') => <MemoryRouter initialEntries={['/?tab=' + tab]}><ToastProvider><SettingsSaveProvider administration>
-    <LabourCost /><SettingsSaveAction />
+    <QueryClientProvider client={client}><LabourCost /></QueryClientProvider><SettingsSaveAction />
   </SettingsSaveProvider></ToastProvider></MemoryRouter>;
 
   async function addGuardRate(user: ReturnType<typeof userEvent.setup>) {

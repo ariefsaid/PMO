@@ -492,6 +492,8 @@
     "stopped": "Impor berhenti. Baris yang sudah tersimpan tidak berubah.",
     "continue": "Lanjutkan impor",
     "leaveTitle": "Tinggalkan impor yang belum selesai?",
-    "leaveBody": "Baris yang tersisa tidak diimpor. Baris yang sudah tersimpan tetap tersimpan."
+    "leaveBody": "Baris yang tersisa tidak diimpor. Baris yang sudah tersimpan tetap tersimpan.",
+    "leave": "Tinggalkan",
+    "stay": "Tetap mengimpor"
   }
 }

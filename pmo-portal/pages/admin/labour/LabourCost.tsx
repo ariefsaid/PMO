@@ -1,5 +1,6 @@
 import React, { useLayoutEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { useNavigate, useSearchParams } from 'react-router';
 import { CanWrite, usePermission } from '@/src/auth/usePermission';
 import { SettingsChangedMark } from '@/src/components/admin/SettingsChangedMark';
 import { Button } from '@/src/components/blocks/ActionButton';
@@ -16,6 +17,7 @@ import { ListPage } from '@/src/components/templates/ListPage';
 import { RecordSectionPicker } from '@/src/components/templates/RecordSectionPicker';
 import { useIsNarrow } from '@/src/hooks/useIsNarrow';
 import { useLabourClassAssignments, useLabourClasses, useLabourCostEnabled, useLabourCostMutations, useLabourRatePeople, useLabourRates } from '@/src/hooks/useLabourCost';
+import { countLabourMoneyOffAddress, readCountLabourView, useLabourCountState } from '@/src/hooks/useLabourInProjectCost';
 import { useOrgCurrencyState } from '@/src/hooks/useOrgCurrency';
 import { useUrlFilters } from '@/src/hooks/useUrlFilters';
 import { classifyMutationError } from '@/src/lib/classifyMutationError';
@@ -25,6 +27,8 @@ import { tabId, tabPanelId } from '@/src/lib/ui/tabIds';
 import LabourClassAssignments from '../LabourClassAssignments';
 import { rateSubject, sameIntervals, useLabourDrafts } from '../useLabourDrafts';
 import { ClassRates } from './ClassRates';
+import CountLabourEffect from './CountLabourEffect';
+import CountLabourSetting from './CountLabourSetting';
 import { LabourClasses } from './LabourClasses';
 import { inOrder, isPeopleView, usePeopleRates } from './PeopleRates';
 import { PersonRates } from './PersonRates';
@@ -50,10 +54,13 @@ export default function LabourCost() {
   const { toast } = useToast();
   const phone = useIsNarrow();
   const url = useUrlFilters(FILTERS);
+  const [params] = useSearchParams();
+  const navigate = useNavigate();
   const enabledQ = useLabourCostEnabled(canView);
   const enabled = enabledQ.data === true;
   const asked = (['rates', 'classes', 'settings'] as const).find((x) => x === url.values.tab) ?? 'people';
   const tab: Tab = enabledQ.data === false ? 'settings' : asked;
+  const countQ = useLabourCountState(canView && tab === 'settings');
   const [rateForm, setRateForm] = useState<{ person?: LabourRatePerson; rate?: LabourPersonRate } | null>(null);
   // The newest rate is on screen and the form waits behind it with its fields.
   const [looking, setLooking] = useState(false);
@@ -116,6 +123,7 @@ export default function LabourCost() {
   }, [rateForm]);
 
   if (!canView) return null;
+  if (readCountLabourView(params)) return <CountLabourEffect canManage={canManage} />;
   const title = t('title', 'Labour cost');
   const canAdd = enabled && live.length > 0;
   const ready = enabledQ.data !== undefined && !enabledQ.isError;
@@ -171,12 +179,15 @@ export default function LabourCost() {
               <div className="flex flex-col items-start gap-1"><Checkbox checked={canManage ? drafts.get('enabled')?.nextEnabled ?? enabled : enabled} disabled={!canManage || saving || m.setEnabled.isPending || drafts.size > Number(switchDraft)}
                 label={t('administration:labourCost.switch', 'Cost approved hours in money')}
                 onChange={(v) => {
-                  if (!shared) m.setEnabled.mutate(v, { onError: fail });
+                  // Labour that counts in project cost stops in the same save, so its effect comes first.
+                  if (!v && countQ.data?.state === 'counted') navigate(countLabourMoneyOffAddress(params));
+                  else if (!shared) m.setEnabled.mutate(v, { onError: fail });
                   else if (switchDraft) draft.remove('enabled');
                   else stage('enabled', { nextEnabled: v, label: t('administration:labourCost.switchRow', 'Labour cost in money'),
                     current: (state) => state.enabled === enabled, write: () => m.applyIfCurrent.mutateAsync({ kind: 'switch', before: enabled, enabled: v }) });
                 }}>{t('administration:labourCost.switch', 'Cost approved hours in money')}</Checkbox><SettingsChangedMark changed={shared && switchDraft} /></div>
             </SettingRow>
+            <CountLabourSetting canManage={canManage} />
           </SettingsSection>}
       </div>
     </ListPage>

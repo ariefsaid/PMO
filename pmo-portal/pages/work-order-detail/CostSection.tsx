@@ -140,7 +140,8 @@ export const CostSection: React.FC<Props> = ({ reasons = {}, labels, links, grou
         const lineMoney = g.moneyByRecord?.[l.recordId];
         const notShown = !lineMoney && (l.source === 'timesheet_entry' || l.source === 'attendance_day' || l.source === 'stock_document'
           || (l.source === 'equipment_usage' && !g.restricted));
-        const state = l.source === 'stock_document' ? stockState(l.recordId) : null;
+        const state = l.source === 'stock_document' ? stockState(l.recordId)
+          : lineMoney?.beforeStart ? t('workOrderPva:reason.beforeStart', 'Not counted in project cost') : null;
         groupRows.push({
           key: `line-${g.source}-${l.recordId}`,
           testId: `cost-line-${l.recordId}`,
