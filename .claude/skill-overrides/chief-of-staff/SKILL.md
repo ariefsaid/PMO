@@ -73,7 +73,7 @@ and release blockers moving. Defer unrelated feature work. Recheck the live issu
    establish the cause of every red, then collect corrections in one push (`docs/burst.md`).
    The release agent merges the exact approved head to `dev` as soon as required CI is green,
    without waiting for coordinator confirmation or general test-box browser proof. A task still
-   red in round 2 comes out of the batch. New journeys still run once in a browser before `dev`.
+   red in round 2 comes out of the batch. New browser journeys do not hold `dev` either.
    After merging, pin the resulting `dev` SHA and run the integrated browser suite on that revision
    and its matching schema. Record browser failures for the next batch; they do not hold a
    CI-green dev merge. Keep protected-change reviews, proof requirements and CI round limits.
