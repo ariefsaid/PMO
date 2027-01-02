@@ -104,6 +104,8 @@ select is(pg_temp.res('00a1')::jsonb -> 'totals', '[{"project_code": "P-1", "cur
   'the totals of the file stand beside the stored totals for each project and currency');
 select pg_temp.sav('00a1', jsonb_build_array(pg_temp.r(0), pg_temp.r(3)), pg_temp.i('0102'));
 select is((select string_agg(t ->> 'stored_amount', ' ') from jsonb_array_elements(pg_temp.res('00a1', '0102')::jsonb -> 'totals') t), '200.00', 'the rows of a file that was imported before hold their stored amounts');
+select is(pg_temp.short(pg_temp.sav('00a1', jsonb_build_array(pg_temp.r(5, '{"source_row_id": "H-0"}'), pg_temp.r(3)), pg_temp.i('0102'))), '6 refused duplicate_in_file, 4 unchanged', 'a later call of the same file does not take a known row under another row number, and the same row sent again stays unchanged');
+select is((select string_agg(t ->> 'stored_amount', ' ') from jsonb_array_elements(pg_temp.res('00a1', '0102')::jsonb -> 'totals') t), '200.00', 'and the stored amount of a known row counts once');
 select is(pg_temp.res(u), '42501', 'only an Admin reads an import: not ' || u) from unnest(array['00a2', '00a3', '00a4', '00a5', '00a8', '00a9']) u;
 select is(pg_temp.res('00a1', '0fff'), 'P0002', 'an unknown import is not found');
 update payment_request_import_batches set created_at = '2026-05-01 03:00+00' where id = pg_temp.i('0101');

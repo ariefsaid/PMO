@@ -27231,6 +27231,13 @@
           "ordinal": 41,
           "description": null,
           "select": true
+        },
+        {
+          "name": "deduction_amount",
+          "udt_name": "numeric",
+          "ordinal": 42,
+          "description": null,
+          "select": true
         }
       ]
     },
@@ -58186,7 +58193,8 @@
       "argumentNames": [
         "p_procurement_ids",
         "procurement_id",
-        "has_held_bill"
+        "has_held_bill",
+        "held_bill"
       ],
       "execute": true
     },
@@ -58232,6 +58240,15 @@
     },
     {
       "schema": "public",
+      "name": "payment_list_add_lock",
+      "arguments": "p_org uuid",
+      "argumentNames": [
+        "p_org"
+      ],
+      "execute": false
+    },
+    {
+      "schema": "public",
       "name": "payment_list_add_sources",
       "arguments": "p_org uuid, p_list_id uuid, p_kinds text[], p_ids uuid[]",
       "argumentNames": [
@@ -58252,6 +58269,16 @@
         "p_cursor"
       ],
       "execute": true
+    },
+    {
+      "schema": "public",
+      "name": "payment_list_claim_refusal",
+      "arguments": "p_claim_id uuid, p_actor uuid",
+      "argumentNames": [
+        "p_claim_id",
+        "p_actor"
+      ],
+      "execute": false
     },
     {
       "schema": "public",
@@ -58360,7 +58387,9 @@
         "request_id",
         "request_number",
         "tax_open",
-        "document_date"
+        "document_date",
+        "urgent",
+        "fast_track"
       ],
       "execute": false
     },
@@ -58457,7 +58486,7 @@
         "open_amount",
         "net_amount"
       ],
-      "execute": false
+      "execute": true
     },
     {
       "schema": "public",
@@ -58521,6 +58550,16 @@
       "arguments": "p_line_id uuid, p_planned_date date",
       "argumentNames": [
         "p_line_id",
+        "p_planned_date"
+      ],
+      "execute": true
+    },
+    {
+      "schema": "public",
+      "name": "payment_list_set_planned_date",
+      "arguments": "p_list_id uuid, p_planned_date date",
+      "argumentNames": [
+        "p_list_id",
         "p_planned_date"
       ],
       "execute": true
@@ -59072,6 +59111,16 @@
     },
     {
       "schema": "public",
+      "name": "payment_request_of_payment",
+      "arguments": "p_procurement_id uuid, p_invoice_id uuid",
+      "argumentNames": [
+        "p_procurement_id",
+        "p_invoice_id"
+      ],
+      "execute": false
+    },
+    {
+      "schema": "public",
       "name": "payment_request_off_reason",
       "arguments": "p_org uuid",
       "argumentNames": [
@@ -59106,6 +59155,13 @@
       "argumentNames": [
         "p_request_id"
       ],
+      "execute": false
+    },
+    {
+      "schema": "public",
+      "name": "payment_request_paid_notice",
+      "arguments": "",
+      "argumentNames": null,
       "execute": false
     },
     {
@@ -67194,6 +67250,27 @@
     {
       "schema": "public",
       "name": "supervisor_task_issue_work_orders",
+      "arguments": "",
+      "argumentNames": null,
+      "execute": true
+    },
+    {
+      "schema": "public",
+      "name": "supplier_open_balances",
+      "arguments": "p_vendor uuid DEFAULT NULL::uuid",
+      "argumentNames": [
+        "p_vendor",
+        "procurement_id",
+        "currency",
+        "bill_count",
+        "first_bill_date",
+        "unpaid"
+      ],
+      "execute": true
+    },
+    {
+      "schema": "public",
+      "name": "supplier_payables",
       "arguments": "",
       "argumentNames": null,
       "execute": true

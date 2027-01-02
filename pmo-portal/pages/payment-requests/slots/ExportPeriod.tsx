@@ -18,6 +18,7 @@ import { useOrgSwitch } from '@/src/hooks/useOrgSwitch';
 import { useOrgToday } from '@/src/hooks/useOrgToday';
 import { paymentRequestKeys, useAccountingReferenceMutations } from '@/src/hooks/useProcurementRecords';
 import { formatMonthYearShort, formatNumberWhole } from '@/src/lib/format';
+import { budgetCategoryLabel } from '@/src/lib/i18n/budgetCategoryLabel';
 import { safeCellText } from '@/src/lib/import/spreadsheetText';
 import { monthEnd } from '@/src/lib/reports/months';
 import type { PaymentExportCursor, PaymentExportRow } from '@/src/lib/paymentRequests/contract';
@@ -44,6 +45,7 @@ function useExportColumns(): Column<PaymentExportRow>[] {
     text('origin', t('paymentRequestsImport:export.col.origin', 'Origin'), (row) => origin[row.route]),
     { key: 'date', header: t('paymentRequestsImport:export.col.date', 'Date'), cell: () => null, exportType: 'date', exportValue: (row) => row.date ?? '' },
     text('supplier', t('paymentRequestsImport:export.col.supplier', 'Supplier'), (row) => row.supplier_name),
+    text('taxNumber', t('paymentRequestsImport:export.col.taxNumber', 'Supplier tax number'), (row) => row.supplier_tax_number),
     text('invoice', t('paymentRequestsImport:export.col.invoice', 'Invoice number'), (row) => row.invoice_number),
     text('request', t('paymentRequestsImport:export.col.request', 'Request number'), (row) => row.request_number),
     text('purchase', t('paymentRequestsImport:export.col.purchase', 'Purchase'), (row) => row.procurement_code),
@@ -53,7 +55,9 @@ function useExportColumns(): Column<PaymentExportRow>[] {
     money('withheld', t('paymentRequestsImport:export.col.withheld', 'Withheld tax'), (row) => row.withheld_amount),
     text('currency', t('paymentRequestsImport:export.col.currency', 'Currency'), (row) => row.currency),
     text('project', t('paymentRequestsImport:export.col.project', 'Project'), (row) => row.project_name),
+    text('category', t('paymentRequestsImport:export.col.category', 'Budget category'), (row) => (row.budget_category ? budgetCategoryLabel(row.budget_category, t) : null)),
     text('reference', t('paymentRequestsImport:export.col.reference', 'Accounting reference'), (row) => row.accounting_reference),
+    text('files', t('paymentRequestsImport:export.col.files', 'Files'), (row) => row.file_names.join(', ')),
   ];
 }
 

@@ -27,7 +27,7 @@ grant execute on function public.payment_list_create(text, date) to authenticate
 -- Built by: DB-3, 3251.
 -- Who: Finance.
 -- Adds every live bill of the purchases that has an open amount and is on no other open list.
--- Returns: {added, purchases, skipped: [{invoice_id, procurement_id, title, reason: 'on_other_list' | 'nothing_open' | 'not_live',
+-- Returns: {added, purchases, skipped: [{invoice_id, procurement_id, title, number, reason: 'on_other_list' | 'nothing_open' | 'not_live',
 --   list_title}]}.
 -- Refuses: PR_OFF, PR_ERP_OWNED, PR_LIST_STATE.
 create function public.payment_list_add_from_purchases(p_list_id uuid, p_purchase_ids uuid[]) returns jsonb
@@ -45,7 +45,7 @@ grant execute on function public.payment_list_add_from_purchases(uuid, uuid[]) t
 -- Built by: DB-3, 3251.
 -- Who: Finance.
 -- Adds the single bills and claims chosen in the picker. p_items is [{source_kind, source_id}].
--- Returns: {added, skipped: [{source_kind, source_id, title, reason, list_title}]}.
+-- Returns: {added, skipped: [{source_kind, source_id, title, number, reason, list_title}]}.
 -- Refuses: PR_OFF, PR_ERP_OWNED, PR_LIST_STATE.
 create function public.payment_list_add_items(p_list_id uuid, p_items jsonb) returns jsonb
   language plpgsql volatile security definer set search_path = public, pg_temp as $$
@@ -109,6 +109,23 @@ begin
 end $$;
 revoke all on function public.payment_list_set_date(uuid, date) from public, anon, authenticated, service_role;
 grant execute on function public.payment_list_set_date(uuid, date) to authenticated;
+
+-- ── payment_list_set_planned_date ─────────────────────────────────────────────────────────────────────────
+-- Built by: DB-3, 3251.
+-- Who: Finance.
+-- Sets or clears the planned date of a list that is not sent.
+-- Returns: nothing.
+-- Refuses: PR_OFF, PR_ERP_OWNED, PR_LIST_STATE.
+create function public.payment_list_set_planned_date(p_list_id uuid, p_planned_date date) returns void
+  language plpgsql volatile security definer set search_path = public, pg_temp as $$
+begin
+  perform public.assert_not_light();
+  perform public.assert_is_active_member();
+  perform public.assert_feature_on((select public.auth_org_id()), 'procurement');
+  raise exception 'PR_NOT_BUILT: this function is not built yet' using errcode = '0A000';
+end $$;
+revoke all on function public.payment_list_set_planned_date(uuid, date) from public, anon, authenticated, service_role;
+grant execute on function public.payment_list_set_planned_date(uuid, date) to authenticated;
 
 -- ── payment_list_send ──────────────────────────────────────────────────────────────────────────────────────
 -- Built by: DB-3, 3251.

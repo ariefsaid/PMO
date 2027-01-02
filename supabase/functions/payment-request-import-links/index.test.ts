@@ -175,7 +175,7 @@ describe('payment-request-import-links: how much it takes', () => {
   it('asks for at most 200 waiting addresses of the batch and says how many remain', async () => {
     const r = await check({ urls: Array.from({ length: 200 }, (_, n) => `https://files.example.com/${n}`), remaining: 40 });
     const read = restCall(r.calls, 'payment_request_import_links', 'GET')[0].url.searchParams;
-    assertEquals([read.get('limit'), read.get('state'), read.get('request.import_batch_id')], ['200', 'eq.pending', `eq.${BATCH}`]);
+    assertEquals([read.get('limit'), read.get('state'), read.get('request.rows.batch_id')], ['200', 'eq.pending', `eq.${BATCH}`]);
     assertEquals(r.body, { checked: 200, reached: 200, not_reached: 0, remaining: 40 });
     assertEquals(Object.keys(r.stored).length, 200);
   });

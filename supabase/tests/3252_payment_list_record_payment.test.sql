@@ -15,6 +15,12 @@
 --   mut:pr_pay_ceiling in 3243 ........ 'bills above the approved amount stop every payment'
 --   mut:pay_over ........... 'a payment above the open amount is refused'
 --   mut:pl_finish_line in 3251 ......... 'a part-paid line stays on the list'
+--   mut:pay_claim_refusal .. 'the claimant does not pay their own claim' and 'the person who approved a claim does not pay it'
+--   mut:pay_claim_acting ... 'the person for whom a stand-in approved a claim does not pay it'
+--   mut:pay_recorder ....... 'a payment of a list stores the person who recorded it'
+--   mut:pay_day ............ 'a claim line keeps the day that the person entered'
+--   mut:pay_notice_once .... 'a payment that was paid before sends no second notice'
+--   mut:pay_of_bill ........ 'a payment of another bill of the purchase sends no notice'
 begin;
 create extension if not exists pgtap;
 select no_plan();
@@ -139,6 +145,7 @@ select is(pg_temp.paid('0e02'), 'none', 'a refused payment leaves no row');
 select is(pg_temp.pay('00a6', 'L', '0e02', 50)::jsonb - 'payment_id', '{"line_open_amount": 150, "list_status": "ready"}', 'a part is paid');
 select is(pg_temp.paid('0e02') || ' | ' || pg_temp.paid('0e01'), 'Paid 50.00 IDR 2026-01-20 TRX-1 | none', 'only the chosen bill is paid');
 select is((select active || ' ' || (paid_at is null) || ' ' || (payment_id is not null) from payment_list_lines where id = pg_temp.line('L', '0e02')), 'true true true', 'a part-paid line stays on the list');
+select is((select recorded_by_id from payments where invoice_id = pg_temp.i('0e02')), pg_temp.i('00a6'), 'a payment of a list stores the person who recorded it');
 select is(pg_temp.pay('00a6', 'L', '0e02', 150.01), '23514 PR_BILL_OVER_OPEN', 'the next payment stops at what is left');
 select is(pg_temp.pay('00a6', 'L', '0e02', 150, '2026-01-21', 'TRX-2')::jsonb - 'payment_id', '{"line_open_amount": 0, "list_status": "ready"}', 'the rest is paid');
 select is((select active || ' ' || (paid_at at time zone 'Asia/Jakarta')::date || ' ' || reference || ' ' || (payment_id = (select id from payments where reference_number = 'TRX-2' and org_id = pg_temp.i('000a'))) from payment_list_lines where id = pg_temp.line('L', '0e02')),
@@ -150,8 +157,22 @@ select is(pg_temp.notes('00a5'), null, 'a bill without a request sends no notice
 -- ── the claim, and the end of the list ─────────────────────────────────────────────────────────────
 select is(pg_temp.pay('00a6', 'L', '0801', 41), '23514 PR_BILL_OVER_OPEN', 'a claim is paid in full and no more: not above');
 select is(pg_temp.pay('00a6', 'L', '0801', 39), '22023', 'a claim is paid in full and no more: not in part');
+create function pg_temp.claim_as(claimant text, approver text, stood_for text default null) returns text language plpgsql as $$
+declare r text; begin
+  set local session_replication_role = replica;
+  update expense_claims set claimant_id = pg_temp.i(claimant), approved_by_id = pg_temp.i(approver) where id = pg_temp.i('0801');
+  if stood_for is not null then
+    insert into audit_events (org_id, actor_id, entity_id, action, detail) values (pg_temp.i('000a'), pg_temp.i(approver), pg_temp.i('0801'), 'expense_claim.approval_route', jsonb_build_object('acting_for', jsonb_build_array(pg_temp.i(stood_for))));
+  end if;
+  set local session_replication_role = origin;
+  r := pg_temp.pay('00a6', 'L', '0801', 40); raise exception using errcode = 'ZZ001', message = r;
+exception when sqlstate 'ZZ001' then return sqlerrm; end $$;
+select is(pg_temp.claim_as('00a6', '00a3'), '42501 PR_PAYER_REQUESTER', 'the claimant does not pay their own claim');
+select is(pg_temp.claim_as('00a5', '00a6'), '42501 PR_PAYER_APPROVER', 'the person who approved a claim does not pay it');
+select is(pg_temp.claim_as('00a5', '00a3', '00a6'), '42501 PR_PAYER_APPROVER', 'the person for whom a stand-in approved a claim does not pay it');
 select is(pg_temp.pay('00a6', 'L', '0801', 40, '2026-01-20', 'TRX-3')::jsonb, '{"payment_id": null, "line_open_amount": 0, "list_status": "ready"}', 'a claim is paid by its own step');
 select is((select status || ' ' || payment_reference || ' ' || (paid_by_id = pg_temp.i('00a6')) from expense_claims where id = pg_temp.i('0801')), 'Paid TRX-3 true', 'the claim is Paid with its reference');
+select is((select (paid_at at time zone 'Asia/Jakarta')::date from payment_list_lines where id = pg_temp.line('L', '0801')), '2026-01-20', 'a claim line keeps the day that the person entered');
 select is(pg_temp.pay('00a1', 'L', '0e01', 100)::jsonb ->> 'list_status', 'done', 'an Admin pays too, and the list is done when every Pay line is paid');
 select is(pg_temp.pay('00a6', 'L', '0e01', 1), '23514 PR_LIST_STATE', 'a done list takes no payment');
 select is((select string_agg(kind, ' ' order by at, id) from payment_list_events where list_id = pg_temp.m('L') and kind in ('line_paid', 'done')), 'line_paid line_paid line_paid line_paid done', 'every payment is in the history');
@@ -164,9 +185,26 @@ select pg_temp.ready('R', array['0c03']);
 select is(pg_temp.pay('00a6', 'R', '0e04', 80), '42501 PR_PAYER_REQUESTER', 'the requester of a request does not pay it');
 select is(pg_temp.pay('00a1', 'R', '0e04', 80), '42501 PR_PAYER_APPROVER', 'the Finance approver of a request does not pay it, also not as an Admin');
 select is(pg_temp.pay('00a4', 'R', '0e04', 30)::jsonb ->> 'line_open_amount', '50.00', 'another Finance person pays a part');
-select is(pg_temp.notes('00a6'), null, 'a part payment sends no notice');
+select is(pg_temp.notes('00a6'), 'Your payment request was paid / payment_request', 'the requester hears of a part payment');
 select is(pg_temp.pay('00a4', 'R', '0e04', 50)::jsonb ->> 'list_status', 'done', 'and then the rest');
-select is(pg_temp.notes('00a6'), 'Your payment request was paid / payment_request', 'the requester of the request hears that it is paid');
+select is(pg_temp.notes('00a6'), 'Your payment request was paid / payment_request; Your payment request was paid / payment_request', 'the requester of the request hears of each payment');
+-- A payment outside a list. p_bill is the bill of the payment, or null for a payment of the purchase.
+create function pg_temp.outside(p_bill text, p_then text default null) returns integer language plpgsql as $$
+declare n integer; v uuid; before integer := (select count(*) from notifications where owner_id = pg_temp.i('00a6')); begin
+  perform pg_temp.act('00a4');
+  set local session_replication_role = replica;
+  insert into procurement_invoices (id, org_id, procurement_id, status, invoice_date, amount, currency, tax_treatment, tax_amount) values (pg_temp.i('0e0f'), pg_temp.i('000a'), pg_temp.i('0c03'), 'Received', '2026-01-05', 5, 'IDR', 'inclusive', 0);
+  delete from payments where procurement_id = pg_temp.i('0c03');
+  set local session_replication_role = origin;
+  insert into payments (org_id, procurement_id, invoice_id, status, date, amount, currency) values (pg_temp.i('000a'), pg_temp.i('0c03'), case when p_bill is not null then pg_temp.i(p_bill) end, 'Scheduled', '2026-01-22', 5, 'IDR') returning id into v;
+  update payments set status = 'Paid' where id = v;
+  if p_then is not null then execute format(p_then, v); end if;
+  select count(*) - before into n from notifications where owner_id = pg_temp.i('00a6'); raise exception using errcode = 'ZZ001', message = n::text;
+exception when sqlstate 'ZZ001' then return sqlerrm::integer; end $$;
+select is(pg_temp.outside('0e04'), 1, 'a payment outside a list sends the notice too');
+select is(pg_temp.outside(null), 1, 'a payment without a bill belongs to the oldest bill of a request');
+select is(pg_temp.outside('0e0f'), 0, 'a payment of another bill of the purchase sends no notice');
+select is(pg_temp.outside('0e04', 'update payments set status = status, amount = 4 where id = %L'), 1, 'a payment that was paid before sends no second notice');
 
 -- The person who approved the amount never pays, also not a second bill of a purchase that is already Paid.
 set local session_replication_role = replica;
@@ -206,6 +244,8 @@ select is(pg_temp.pay('00a6', 'A', '0e09', 50)::jsonb ->> 'list_status', 'done',
 -- ── the lock ───────────────────────────────────────────────────────────────────────────────────────
 select ok((select position('for update' in prosrc) between 1 and position('payment_list_item_facts' in prosrc) from pg_proc where oid = 'public.payment_list_record_payment(uuid,date,text,numeric,numeric)'::regprocedure),
   'the purchase is locked before the open amount is read');
+select is(has_function_privilege(r, 'public.' || f, 'execute'), false, r || ' cannot call the internal part ' || f) from unnest(array['anon', 'authenticated']) r
+ cross join unnest(array['payment_list_claim_refusal(uuid,uuid)', 'payment_request_of_payment(uuid,uuid)', 'payment_request_paid_notice()']) f;
 
 select * from finish();
 rollback;

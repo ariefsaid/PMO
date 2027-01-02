@@ -360,8 +360,8 @@ it('the calendar: the phase read starts while the project list is still on its w
   await waitFor(() => expect(r.phases).toHaveBeenCalledTimes(1));
 });
 
-it('payables: the page finds the invoiced purchases and the accounting purchases already read', async () => {
-  expect(await lateKeys('/finance/payables', 2, () => { useProcurements({ lean: true, status: 'Vendor Invoiced' }); useErpPurchases(); })).toEqual([]);
+it('payables: the page finds the purchases that wait for payment and the accounting purchases already read', async () => {
+  expect(await lateKeys('/finance/payables', 2, () => { useProcurements({ lean: true, payable: true }); useErpPurchases(); })).toEqual([]);
 });
 
 it('receivables: the payments view finds the invoices and payments already read', async () => {

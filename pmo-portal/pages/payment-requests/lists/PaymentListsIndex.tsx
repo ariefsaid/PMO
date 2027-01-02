@@ -37,7 +37,7 @@ export const PaymentListsIndex: React.FC = () => {
   const columns = useMemo<Column<PaymentListIndexRow>[]>(() => [
     {
       key: 'list', header: t('index.list'), kind: 'text', rowHeader: true,
-      cell: (row) => <div className="min-w-0 text-control"><span className="block break-words font-medium">{row.title}</span><span className="block break-words font-normal text-muted-foreground">{[t('bills', { count: row.line_count }), row.sender_name].filter(Boolean).join(' · ')}</span></div>,
+      cell: (row) => <div className="min-w-0 text-control"><span className="block break-words font-medium">{row.title}</span><span className="block break-words font-normal text-muted-foreground">{[t('bills', { count: row.line_count }), row.sender_name ?? row.created_by_name].filter(Boolean).join(' · ')}</span></div>,
     },
     {
       key: 'status', header: t('index.status'), kind: 'status', size: 190,
@@ -68,7 +68,7 @@ export const PaymentListsIndex: React.FC = () => {
           onActivate={(row) => navigate(pathOf(row.id))}
           cardLines={(row) => ({
             name: row.title, status: columns[1].cell(row), value: { content: columns[2].cell(row), label: t('index.amount') },
-            customer: { content: [t('bills', { count: row.line_count }), row.sender_name].filter(Boolean).join(' · '), label: t('index.list') },
+            customer: { content: [t('bills', { count: row.line_count }), row.sender_name ?? row.created_by_name].filter(Boolean).join(' · '), label: t('index.list') },
           })}
           state={loading ? 'loading' : failed ? 'error' : undefined}
           errorTitle={t('index.failed')}

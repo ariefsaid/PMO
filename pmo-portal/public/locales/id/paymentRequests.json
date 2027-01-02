@@ -98,7 +98,9 @@
     "tax_chosen": "Pajak yang dipotong dipilih",
     "direct_bill_recorded": "Invoice dicatat tanpa permintaan",
     "paid": "Dibayar",
-    "imported": "Diimpor"
+    "imported": "Diimpor",
+    "bill_sent": "Invoice dikirim ke sistem yang terhubung",
+    "bill_sent_again": "Invoice dikirim lagi ke sistem yang terhubung"
   },
   "listStatus": {
     "draft": "Draf",
@@ -118,7 +120,10 @@
     "line_decided": "Baris diputuskan",
     "decided": "Semua baris diputuskan",
     "line_paid": "Pembayaran dicatat",
-    "done": "Selesai"
+    "done": "Selesai",
+    "line_dated": "Rencana tanggal baris diubah",
+    "rest_moved": "Sisa baris dipindahkan ke daftar lain",
+    "rest_marked_pay": "Sisanya ditandai Bayar"
   },
   "decision": {
     "pay": "Bayar",

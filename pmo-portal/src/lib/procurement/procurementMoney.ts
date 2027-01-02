@@ -6,6 +6,7 @@ export interface MoneyFigure {
 }
 
 type AmountRow = { amount: number | string | null };
+type ErpState = { erp_docstatus?: number | null; erp_cancelled_at?: string | null };
 type ErpMoneyRow = {
   doctype: string;
   grand_total: number | string | null;
@@ -16,16 +17,17 @@ export interface ProcurementMoneyInput {
   total_value?: number | string | null;
   purchase_requests?: readonly AmountRow[] | null;
   purchase_orders?: readonly AmountRow[] | null;
-  procurement_invoices?: readonly (AmountRow & {
+  procurement_invoices?: readonly (AmountRow & ErpState & {
+    id?: string | null;
     erp_outstanding_amount?: number | string | null;
     voided_at?: string | null;
-    /** #3864: the tax that an `exclusive` amount leaves out. */
+    /** What the supplier receives for the bill beside its amount: read by `supplierUnpaid` and `unpaidWithTax`. */
     tax_treatment?: string | null;
     tax_amount?: number | string | null;
-    /** The tax that is paid to the tax office and not to the supplier. */
     withheld_amount?: number | string | null;
+    deduction_amount?: number | string | null;
   })[] | null;
-  payments?: readonly (AmountRow & { status: string })[] | null;
+  payments?: readonly (AmountRow & ErpState & { status: string; invoice_id?: string | null })[] | null;
   erpDocuments?: readonly ErpMoneyRow[] | null;
 }
 
@@ -146,15 +148,50 @@ export function procurementMoney(input: ProcurementMoneyInput): ProcurementMoney
   };
 }
 
+/** A bill or a payment that the accounting system cancelled no longer counts. */
+const notCancelled = (row: ErpState): boolean => row.erp_docstatus !== 2 && !row.erp_cancelled_at;
+/** A live bill: neither voided in PMO nor cancelled in the accounting system. */
+export const isLiveBill = (bill: ErpState & { voided_at?: string | null }): boolean => !bill.voided_at && notCancelled(bill);
+
 /**
- * Unpaid supplier balance of a procurement waiting for payment — the one figure behind every
- * "owed to suppliers" view (Procurement list, Finance payables, dashboard). With no supplier invoice
- * amount on record the balance is unknown, never zero.
+ * What a purchase still owes its supplier: the one figure behind every "owed to suppliers" view (purchase list, Payables,
+ * dashboard), and the rule of `supplier_open_balances` in the database (3253). It is the open amount of each live bill: the
+ * bill with its exclusive tax, less withheld tax and back-charges, less the Paid payments of that bill. A payment without a
+ * bill, also one that lives in the accounting system, is taken off what is then open. A purchase with only linked bills owes
+ * their outstanding amounts. With no bill, or with an amount missing, the balance is unknown, never zero.
  */
 export function supplierUnpaid(input: ProcurementMoneyInput): MoneyFigure {
-  const money = procurementMoney(input);
-  if (!money.invoiced.unknown && money.invoiced.amount === null) return { amount: null, unknown: true };
-  return money.unpaid;
+  const unknown: MoneyFigure = { amount: null, unknown: true };
+  const bills = (input.procurement_invoices ?? []).filter(isLiveBill);
+  const linked = input.erpDocuments ?? [];
+  const linkedBills = linked.filter((doc) => doc.doctype === 'Purchase Invoice');
+  const sum = (values: readonly (number | string | null | undefined)[]): number | null => {
+    const known = values.map(numeric);
+    return known.some((value) => value === null) ? null : known.reduce<number>((total, value) => total + (value ?? 0), 0);
+  };
+  if (bills.length === 0) {
+    const outstanding = linkedBills.length === 0 ? null : sum(linkedBills.map((doc) => doc.outstanding_amount));
+    return outstanding === null ? unknown : { amount: Math.max(outstanding, 0), unknown: false };
+  }
+  const payments = (input.payments ?? []).filter((payment) => payment.status === 'Paid' && notCancelled(payment));
+  const paid = sum(payments.map((payment) => payment.amount));
+  const linkedPaid = sum(linked.filter((doc) => doc.doctype === 'Payment Entry').map((doc) => doc.grand_total));
+  const linkedBilled = sum(linkedBills.map((doc) => doc.grand_total));
+  if (sum(bills.map((bill) => bill.amount)) === null || paid === null || linkedPaid === null || linkedBilled === null) return unknown;
+
+  const nets = bills.map((bill) => ({
+    id: bill.id,
+    net: (numeric(bill.amount) ?? 0) + (bill.tax_treatment === 'exclusive' ? numeric(bill.tax_amount) ?? 0 : 0)
+      - (numeric(bill.withheld_amount) ?? 0) - (numeric(bill.deduction_amount) ?? 0),
+  }));
+  if (linkedBills.length > 0) {
+    return { amount: Math.max(nets.reduce((total, bill) => total + bill.net, 0) + linkedBilled - paid - linkedPaid, 0), unknown: false };
+  }
+  const paidFor = (billId: string | null | undefined) => payments
+    .filter((payment) => (billId ? payment.invoice_id === billId : !payment.invoice_id))
+    .reduce((total, payment) => total + (numeric(payment.amount) ?? 0), 0);
+  const open = nets.reduce((total, bill) => total + Math.max(bill.net - (bill.id ? paidFor(bill.id) : 0), 0), 0);
+  return { amount: Math.max(open - paidFor(null) - linkedPaid, 0), unknown: false };
 }
 
 /** #3864: what is still owed on a purchase, with the tax of its bills. See `unpaidWithTax`. */
@@ -174,8 +211,7 @@ export interface UnpaidWithTax {
 
 /**
  * #3864: a payment settles a bill with its tax, so the balance after a part payment is the bill plus its tax, less the
- * withheld tax and the payments. `procurementMoney().unpaid` stays before tax: the payables list and the finance hub read
- * it. Null when no bill is recorded or a bill has no amount.
+ * withheld tax and the payments. Null when no bill is recorded or a bill has no amount.
  */
 export function unpaidWithTax(input: ProcurementMoneyInput): UnpaidWithTax | null {
   const money = procurementMoney(input);

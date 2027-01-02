@@ -6,7 +6,7 @@ import { ToastProvider } from '@/src/components/blocks/Toast';
 import { detail, line, mutationSpies, noReply, refusal, rereads, shownAlert } from './paymentLists.testkit';
 
 const calls = vi.hoisted(() => ({ m: {} as never as ReturnType<typeof import('./paymentLists.testkit').mutationSpies>, refetch: null as never as ReturnType<typeof import('./paymentLists.testkit').rereads> }));
-vi.mock('@/src/hooks/useProcurementRecords', () => ({ usePaymentListMutations: () => calls.m, useFastTrackBills: () => ({ data: [] }), usePaymentList: () => ({ refetch: calls.refetch }) }));
+vi.mock('@/src/hooks/useProcurementRecords', () => ({ usePaymentListMutations: () => calls.m, usePaymentList: () => ({ refetch: calls.refetch }) }));
 vi.mock('@/src/auth/useAuth', () => ({ useAuth: () => ({ currentUser: { id: 'dewi', org_id: 'org-1' }, session: { user: { id: 'dewi', last_sign_in_at: 'now' } } }) }));
 import { ListDecide } from './ListDecide';
 

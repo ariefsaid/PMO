@@ -30,6 +30,7 @@ function makeBuilder(resolved: { data: unknown; error: unknown }) {
     eq: mockEq,
     or: mockOr,
     order: () => builder,
+    overrideTypes: () => builder,
     gt: () => builder,
     limit: () => builder,
     then: (resolve: (v: typeof resolved) => void, reject?: (e: unknown) => void) =>
@@ -82,24 +83,37 @@ describe('listProcurements scope', () => {
   });
 });
 
+/** What a screen needs to work out the open amount of a bill. */
+const BILL_MONEY = 'id,amount,tax_treatment,tax_amount,withheld_amount,deduction_amount,erp_docstatus,erp_cancelled_at';
+const PAYMENT_MONEY = 'invoice_id,amount,erp_docstatus,erp_cancelled_at';
+
 describe('listProcurements', () => {
   it('S14: home keeps the masked source and masked money embeds when prices are hidden', async () => {
     setHidePricesActive(true);
-    makeBuilder({ data: [], error: null });
+    rpcSpy.mockReturnValue(makeBuilder({ data: [], error: null }));
     await listProcurements({ homeReadyToPay: true });
-    expect(mockFrom).toHaveBeenCalledWith('procurements_masked');
-    expect(mockSelect.mock.calls.at(-1)![0]).toContain('procurement_invoices:procurement_invoices_masked(amount,invoice_date,voided_at,tax_treatment,tax_amount,withheld_amount)');
-    expect(mockSelect.mock.calls.at(-1)![0]).toContain('payments:payments_masked(amount,status)');
+    expect(rpcSpy).toHaveBeenCalledWith('supplier_payables');
+    expect(mockSelect.mock.calls.at(-1)![0]).toContain(`procurement_invoices:procurement_invoices_masked(${BILL_MONEY},invoice_date,voided_at)`);
+    expect(mockSelect.mock.calls.at(-1)![0]).toContain(`payments:payments_masked(${PAYMENT_MONEY},status)`);
   });
-  it('S14: home reads only vendor-invoiced rows with the card and unpaid inputs', async () => {
-    makeBuilder({ data: [], error: null });
-    await listProcurements({ homeReadyToPay: true });
-    expect(mockEq).toHaveBeenCalledWith('status', 'Vendor Invoiced');
+  it('S14: home reads only the purchases that still owe, with the card and unpaid inputs', async () => {
+    rpcSpy.mockReturnValue(makeBuilder({ data: [{ id: 'paid-in-part', status: 'Paid' }], error: null }));
+    expect(await listProcurements({ homeReadyToPay: true })).toEqual([{ id: 'paid-in-part', status: 'Paid' }]);
+    expect(rpcSpy).toHaveBeenCalledExactlyOnceWith('supplier_payables');
+    expect(mockEq).not.toHaveBeenCalled();
+    expect(mockFrom).not.toHaveBeenCalled();
     const selection = mockSelect.mock.calls.at(-1)![0];
     expect(selection).not.toContain('*');
     expect(selection).not.toMatch(/purchase_requests|purchase_orders|requested_by|open_commitment/);
-    expect(selection).toContain('procurement_invoices(amount,invoice_date,voided_at,tax_treatment,tax_amount,withheld_amount)');
-    expect(selection).toContain('payments(amount,status)');
+    expect(selection).toContain(`procurement_invoices(${BILL_MONEY},invoice_date,voided_at)`);
+    expect(selection).toContain(`payments(${PAYMENT_MONEY},status)`);
+  });
+  it('Payables reads the purchases that still owe in one request, with the lean inputs', async () => {
+    rpcSpy.mockReturnValue(makeBuilder({ data: [], error: null }));
+    await listProcurements({ lean: true, payable: true });
+    expect(rpcSpy).toHaveBeenCalledExactlyOnceWith('supplier_payables');
+    expect(mockFrom).not.toHaveBeenCalled();
+    expect(mockSelect.mock.calls.at(-1)![0]).toContain('project:projects(name,short_name,code,project_manager_id)');
   });
   it('selects procurements joining project/vendor/requester; returns rows (AC-509, FR-DAL-PROC-001)', async () => {
     const rows = [{
@@ -154,8 +168,8 @@ describe('listProcurements', () => {
     expect(sel).toContain('purchase_requests(amount,date,created_at,external_ref)');
     expect(sel).toContain('purchase_orders(amount,date,created_at,external_ref)');
     expect(sel).toContain('receipts:procurement_receipts(receipt_date,created_at)');
-    expect(sel).toContain('procurement_invoices(id,currency,amount,invoice_date,created_at,erp_outstanding_amount,external_ref,voided_at,status,tax_treatment,tax_amount,withheld_amount)');
-    expect(sel).toContain('payments(invoice_id,currency,amount,date,created_at,status)');
+    expect(sel).toContain(`procurement_invoices(${BILL_MONEY},currency,invoice_date,created_at,erp_outstanding_amount,external_ref,voided_at,status)`);
+    expect(sel).toContain(`payments(${PAYMENT_MONEY},currency,date,created_at,status)`);
     expect(sel).toContain('status_events:procurement_status_events(to_status,created_at)');
   });
 
@@ -187,8 +201,8 @@ describe('listProcurements', () => {
     await listProcurements({ lean: true });
     const sel = mockSelect.mock.calls.at(-1)![0] as string;
     expect(sel).toContain('project:projects(name,short_name,code,project_manager_id)');
-    expect(sel).toContain('procurement_invoices(id,currency,amount,invoice_date,created_at,erp_outstanding_amount,external_ref,voided_at,status,tax_treatment,tax_amount,withheld_amount)');
-    expect(sel).toContain('payments(invoice_id,currency,amount,date,created_at,status)');
+    expect(sel).toContain(`procurement_invoices(${BILL_MONEY},currency,invoice_date,created_at,erp_outstanding_amount,external_ref,voided_at,status)`);
+    expect(sel).toContain(`payments(${PAYMENT_MONEY},currency,date,created_at,status)`);
     // No lean reader derives stage age or stage dates, so the stage-event and receipt embeds are not read.
     expect(sel).not.toContain('procurement_status_events');
     expect(sel).not.toContain('procurement_receipts');
@@ -475,7 +489,6 @@ describe('#3635 E03-REQ-04..06: lists take the open commitment from the set read
     makeBuilder({ data: recorded, error: null });
     rpcSpy.mockReset().mockResolvedValue({ data: [], error: null });
     await listProcurements({ lean: true });
-    await listProcurements({ homeReadyToPay: true });
     await listProcurements({ withRefs: true, withSharedDetails: true });
     expect(rpcSpy.mock.calls.filter(([name]) => String(name).startsWith('procurement_open_commitment'))).toEqual([]);
   });

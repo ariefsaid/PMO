@@ -23,7 +23,7 @@ import type { PaymentListDetail, PaymentListLine } from '@/src/lib/paymentReques
 import { parseRefusal, refusalLine, useRefusalText } from '@/src/lib/refusals';
 import { BillPicker } from './BillPicker';
 import { dropPosition, groupLines, lineAmount, sumLines, showsChannels } from './listModel';
-import { useEstimatedBills, useLineAge } from './lineFacts';
+import { useLineAge } from './lineFacts';
 import { BarRows, BillCardFacts, BillCell, FigureCell, LINE_CELL, LINE_TABLE, LineHead, ListDialog, ListNotice, ProjectName } from './listParts';
 import { useRowDrag } from './useRowDrag';
 
@@ -75,7 +75,6 @@ export const ListBuild: React.FC<ListBuildProps> = ({ detail }) => {
   const age = useLineAge();
   const phone = useIsNarrow();
   const mutations = usePaymentListMutations();
-  const estimated = useEstimatedBills(detail.lines);
   const [picking, setPicking] = useState(false);
   const [dating, setDating] = useState<PaymentListLine | null>(null);
   const [spoken, setSpoken] = useState('');
@@ -106,6 +105,13 @@ export const ListBuild: React.FC<ListBuildProps> = ({ detail }) => {
     const position = dropPosition(ids, movedId, anchorId, edge);
     if (line && position !== line.position) void move(line, position);
   });
+  // The field shows the new date at once. A refused change puts the stored date back.
+  const [listDate, setListDate] = useState(list.planned_date ?? '');
+  useEffect(() => setListDate(list.planned_date ?? ''), [list.planned_date]);
+  const saveListDate = async (date: string) => {
+    setListDate(date);
+    try { await mutations.setPlannedDate.mutateAsync({ listId: list.id, plannedDate: date || null }); } catch (err) { setListDate(list.planned_date ?? ''); fail(err); }
+  };
   const remove = async (line: PaymentListLine) => { try { await mutations.remove.mutateAsync({ lineId: line.id }); } catch (err) { fail(err); } };
   const saveDate = async (line: PaymentListLine, plannedDate: string) => {
     try { await mutations.setDate.mutateAsync({ lineId: line.id, plannedDate }); return true; } catch (err) { fail(err); return false; }
@@ -137,6 +143,7 @@ export const ListBuild: React.FC<ListBuildProps> = ({ detail }) => {
   const projects = <BarRows label={t('total.project')} groups={groupLines(lines, 'project')} empty={t('noProject')} />;
   const channelRows = channels && <BarRows label={t('total.channel')} groups={groupLines(lines, 'channel')} empty={t('noChannel')} />;
   const addButton = may.edit && <Button variant="outline" onClick={() => setPicking(true)} className="max-sm:min-h-11 max-sm:w-full"><Icon name="plus" aria-hidden className="size-4" />{t('build.add')}</Button>;
+  const dateField = may.edit && <DateField id="payment-list-planned-date" label={t('create.date')} value={listDate} onChange={(date) => void saveListDate(date)} disabled={mutations.setPlannedDate.isPending} wrapperClassName="max-sm:w-full" className="sm:w-48" />;
   const reason = lines.length === 0 ? t('build.needBill') : people.length === 0 ? t('build.nobody') : !person ? t('build.needPerson') : null;
 
   return (
@@ -147,11 +154,11 @@ export const ListBuild: React.FC<ListBuildProps> = ({ detail }) => {
             <FigureCell testId="total-proposed" label={t('total.proposed')} sums={sums} currency={currency} />
             <DisclosurePanel label={t('total.both')} spacious endArrow className="rounded-none border-0 border-t">{projects}{channelRows}</DisclosurePanel>
           </Card>
-          {addButton}
+          {dateField}{addButton}
           {may.edit && lines.length > 1 && <p className="text-control text-muted-foreground">{t('build.orderHintPhone')}</p>}
           {lines.map((line) => (
             <Card key={line.id} data-testid={`list-line-${line.id}`} className="gap-2 px-4 py-3">
-              <BillCardFacts line={line} lines={lines} estimated={estimated.has(line.source_id)} amount={lineAmount(line)} />
+              <BillCardFacts line={line} lines={lines} amount={lineAmount(line)} />
               <div className="flex items-center gap-2 text-control text-muted-foreground">
                 {may.edit ? <PositionField line={line} last={lines.length} onMove={(position) => void move(line, position)} /> : <span className="tabular-nums">{line.position}</span>}
                 <span className="flex-1">{formatDay(line.planned_date ?? list.planned_date ?? '')}</span>
@@ -169,7 +176,7 @@ export const ListBuild: React.FC<ListBuildProps> = ({ detail }) => {
           </div>
           {may.edit && (
             <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border px-4 py-3 text-control">
-              {addButton}{lines.length > 1 && <span className="text-muted-foreground">{t('build.orderHint')}</span>}
+              <div className="flex flex-wrap items-end gap-3">{dateField}{addButton}</div>{lines.length > 1 && <span className="text-muted-foreground">{t('build.orderHint')}</span>}
             </div>
           )}
           {lines.length === 0 ? <div className="border-t border-border"><ListState variant="empty" icon="inbox" title={t('build.empty')} /></div> : (
@@ -192,7 +199,7 @@ export const ListBuild: React.FC<ListBuildProps> = ({ detail }) => {
                           </span>
                         ) : <span className="tabular-nums">{line.position}</span>}
                       </TableCell>
-                      <TableCell className={LINE_CELL}><BillCell line={line} lines={lines} estimated={estimated.has(line.source_id)} /></TableCell>
+                      <TableCell className={LINE_CELL}><BillCell line={line} lines={lines} /></TableCell>
                       <TableCell className={LINE_CELL}><ProjectName line={line} /></TableCell>
                       <TableCell className={LINE_CELL}>{age(line)}</TableCell>
                       {channels && <TableCell className={LINE_CELL}>{line.payment_channel_name ?? t('noChannel')}</TableCell>}

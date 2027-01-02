@@ -8,7 +8,7 @@ import wordsEn from '@/public/locales/en/paymentRequests.json';
 import wordsId from '@/public/locales/id/paymentRequests.json';
 import {
   CLIENT_FUNCTIONS, DEFAULT_NEXT_NUMBER, DEFAULT_NUMBER_WIDTH, DOC_KINDS, LIST_DECISIONS, LIST_EVENT_KINDS, LIST_SOURCE_KINDS, LIST_STATUSES, NAMED_STEPS,
-  FAST_TRACK_BLOCKS, PURCHASE_GATES, READER_REASONS, REFERENCE_ENTITIES, REFUSAL_CODES, REQUEST_EVENT_KINDS, REQUEST_HANDLINGS, REQUEST_STATUSES, REQUEST_STEPS,
+  FAST_TRACK_BLOCKS, PURCHASE_GATES, READER_REASONS, REFERENCE_ENTITIES, REFERENCE_IMPORT_REASONS, REFUSAL_CODES, REQUEST_EVENT_KINDS, REQUEST_HANDLINGS, REQUEST_STATUSES, REQUEST_STEPS,
   SERVICE_FUNCTIONS, STEP_STATUSES, WITHHELD_TAX_TYPES,
 } from './contract';
 
@@ -24,6 +24,18 @@ const checkOf = (table: string, column: string): string[] => {
   return [...list![1].matchAll(/'(\w+)'/g)].map((m) => m[1]);
 };
 const sorted = (values: readonly string[]) => [...values].sort();
+/** The newest text of every function of the epic, and the part of the ERP dispatch that writes an event of a request. */
+const epic = fs.readdirSync(MIGRATIONS).filter((file) => /^32[3-6]\d_/.test(file)).map((file) => fs.readFileSync(path.join(MIGRATIONS, file), 'utf8')).join('\n').replace(/--.*$/gm, '');
+const dispatch = fs.readFileSync(path.join(MIGRATIONS, '../functions/adapter-dispatch/paymentRequestGuard.ts'), 'utf8');
+const words = (text: string) => [...text.matchAll(/'([a-z]+(?:_[a-z]+)*)'/g)].map((m) => m[1]);
+/** The kinds in the calls of the log function and in the direct inserts of one events table. A kind is one word, or a choice between words. */
+const writtenKinds = (part: 'request' | 'list'): string[] => {
+  const kind = String.raw`((?:case when [^,]*? end)|'\w+')`;
+  const logged = new RegExp(String.raw`payment_${part}_log\((?:[^,()]+,\s*)${part === 'list' ? '{3}' : ''}${kind}`, 'g');
+  const inserted = new RegExp(String.raw`insert into public\.payment_${part}_events \([^)]*\)\s*(?:select|values \()[^;']*?('\w+')`, 'g');
+  const found = [...epic.matchAll(logged), ...epic.matchAll(inserted)].flatMap((m) => words(m[1].replace(/case when .*? then/, '')));
+  return [...new Set([...found, ...(part === 'request' ? [...dispatch.matchAll(/kind: ([^,]*),/g)].flatMap((m) => words(m[1])) : [])])].sort();
+};
 
 describe('the payment request contract agrees with the database', () => {
   it('names every function that a signed-in person may call, and no other', () => {
@@ -58,6 +70,19 @@ describe('the payment request contract agrees with the database', () => {
   it('names every reason that stops a fast track approval', () => {
     const expression = /v_blocked := (case when p_paused[\s\S]*? end;)/.exec(read('3241'))![1];
     expect(sorted(FAST_TRACK_BLOCKS)).toEqual(sorted([...expression.matchAll(/then '(\w+)'/g)].map((m) => m[1])));
+  });
+  it('names every event kind that the database writes', () => {
+    const request = writtenKinds('request');
+    const list = writtenKinds('list');
+    expect(request).toEqual(expect.arrayContaining(['created', 'sent', 'sent_again', 'file_replaced', 'step_approved', 'imported', 'bill_sent', 'bill_sent_again']));
+    expect(list).toEqual(expect.arrayContaining(['created', 'line_added', 'date_set', 'line_dated', 'rest_moved', 'line_decided', 'rest_marked_pay', 'line_paid', 'done']));
+    expect(request.filter((kind) => !(REQUEST_EVENT_KINDS as readonly string[]).includes(kind))).toEqual([]);
+    expect(list.filter((kind) => !(LIST_EVENT_KINDS as readonly string[]).includes(kind))).toEqual([]);
+  });
+
+  it('names every reason of a refused reference, and no other', () => {
+    const judged = epic.split('function public.accounting_reference_rows(')[1].split(' as why')[0].split('judged as (')[1];
+    expect(sorted(REFERENCE_IMPORT_REASONS)).toEqual(sorted([...new Set([...judged.matchAll(/(?:then|else) '(\w+)'/g)].map((m) => m[1]))]));
   });
 
   it('names every purchase gate that the purchase state rule answers', () => {

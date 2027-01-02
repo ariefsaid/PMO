@@ -195,6 +195,7 @@
     "payment_list_remove(uuid,text)",
     "payment_list_send(uuid,uuid)",
     "payment_list_set_date(uuid,date)",
+    "payment_list_set_planned_date(uuid,date)",
     "payment_request_assert_no_duplicate_invoice(uuid,uuid,text,text,uuid,text,uuid)",
     "payment_request_attach(uuid,text,text,bigint,text,uuid[],uuid)",
     "payment_request_bill_files(uuid)",

@@ -43,7 +43,9 @@ export type ProcurementListRow = Omit<ProcurementWithRefs, 'project' | 'pr_refs'
 
 export interface ProcurementListOptions {
   signal?: AbortSignal;
-  /** Home-only narrow Vendor Invoiced read; the Finance and Payables lists keep their full inputs. */
+  /** With `lean`: only the purchases that wait for payment (`supplier_payables`), for Payables and the finance pages. */
+  payable?: boolean;
+  /** Home-only narrow read of the purchases that wait for payment; the Finance and Payables lists keep their full inputs. */
   homeReadyToPay?: boolean;
   /** Only the columns record search or the link dialog show: no commitment or approval-route reads. */
   narrow?: 'search' | 'link';

@@ -68,7 +68,8 @@ select p.org_id, v.pid, 'Received', v.dt, v.amt, p.currency, 'inclusive', 0 from
 insert into payments (org_id, procurement_id, status, amount, currency, date)
 select p.org_id, v.pid, v.st, v.amt, p.currency, current_date from (values
   ('25830000-0000-0000-0000-000000000c03'::uuid,'Paid',400000),
-  ('25830000-0000-0000-0000-000000000c04'::uuid,'Paid',500000)) v(pid, st, amt) join procurements p on p.id = v.pid;
+  ('25830000-0000-0000-0000-000000000c04'::uuid,'Paid',500000),
+  ('25830000-0000-0000-0000-000000000c05'::uuid,'Paid',900000)) v(pid, st, amt) join procurements p on p.id = v.pid;
 
 -- Open orders for exposure (AC-VSR-011): a separate case per order so the money cases above stay clean.
 insert into procurements (id, org_id, title, requested_by_id, project_id, vendor_id, currency, total_value, status) values
@@ -110,6 +111,9 @@ select is((select jsonb_array_length(vendor_supply_risk_suggestion('25830000-000
 reset role; reset request.jwt.claims;
 
 -- AC-VSR-017: case 3 alone, then Scheduled-only, then fully paid.
+insert into payments (org_id, procurement_id, status, amount, currency, date)
+select p.org_id, p.id, 'Paid', v.amt, p.currency, current_date from (values
+  ('25830000-0000-0000-0000-000000000c01'::uuid,1000000), ('25830000-0000-0000-0000-000000000c02'::uuid,2000000)) v(pid, amt) join procurements p on p.id = v.pid;
 update procurements set status = 'Paid' where id in ('25830000-0000-0000-0000-000000000c01','25830000-0000-0000-0000-000000000c02');
 set local request.jwt.claims = '{"sub":"25830000-0000-0000-0000-0000000000a2","role":"authenticated"}';
 set local role authenticated;

@@ -28,7 +28,6 @@ import { parseRefusal, refusalLine, useRefusalText } from '@/src/lib/refusals';
 import { TaxChooser } from '../slots/TaxChooser';
 import { collectStepEntries, paymentTaxKey, useChosenTax, useStepReason } from '../steps/stepEntry';
 import { heldSibling, lineAmount, lineStanding, movedToList, sumLines, showsChannels } from './listModel';
-import { estimatedBills } from './lineFacts';
 import { BillCardFacts, BillCell, FigureCell, LINE_CELL, LINE_TABLE, LineHead, ListDialog, ListNotice, ProjectName } from './listParts';
 
 export interface ListPayProps {
@@ -218,7 +217,6 @@ export const ListPay: React.FC<ListPayProps> = ({ detail }) => {
   const orgId = useAuth().currentUser?.org_id;
   const { recordPayment, remove } = usePaymentListMutations();
   const fast = useFastTrackBills(detail.lines.some((line) => line.source_kind === 'bill'));
-  const estimated = estimatedBills(fast.data);
   // Read again only after a payment that was refused or whose answer was lost.
   const again = usePaymentList(detail.list.id, false);
   const [unsure, setUnsure] = useState<ReadonlySet<string>>(new Set());
@@ -346,7 +344,7 @@ export const ListPay: React.FC<ListPayProps> = ({ detail }) => {
               {groupHead(group)}
               {!closed.has(group.key) && group.lines.map((line) => (
                 <Card key={line.id} data-testid={`list-line-${line.id}`} className="gap-2 px-4 py-3 text-control">
-                  <BillCardFacts line={line} lines={lines} estimated={estimated.has(line.source_id)} amount={lineAmount(line)} />
+                  <BillCardFacts line={line} lines={lines} amount={lineAmount(line)} />
                   <div className="flex items-center gap-2"><div className="min-w-0 flex-1">{state(line)}</div>{menu(line)}</div>
                 </Card>
               ))}
@@ -371,7 +369,7 @@ export const ListPay: React.FC<ListPayProps> = ({ detail }) => {
                     <React.Fragment key={line.id}>
                       <TableRow data-testid={`list-line-${line.id}`} className={openId === line.id ? 'border-b-0' : undefined}>
                         <TableCell className={`${LINE_CELL} tabular-nums text-muted-foreground`}>{line.position}</TableCell>
-                        <TableCell className={LINE_CELL}><BillCell line={line} lines={lines} estimated={estimated.has(line.source_id)} /></TableCell>
+                        <TableCell className={LINE_CELL}><BillCell line={line} lines={lines} /></TableCell>
                         <TableCell className={LINE_CELL}><ProjectName line={line} /></TableCell>
                         {channels && <TableCell className={LINE_CELL}>{line.payment_channel_name ?? t('noChannel')}</TableCell>}
                         <TableCell className={`${LINE_CELL} text-right whitespace-nowrap tabular-nums`}>{formatTableMoney(lineAmount(line), line.currency)}</TableCell>

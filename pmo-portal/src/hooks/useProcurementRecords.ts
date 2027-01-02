@@ -339,6 +339,7 @@ export function usePaymentListMutations() {
     remove: useMutation({ mutationFn: ({ lineId, comment }: { lineId: string; comment?: string }) => lists.remove(lineId, comment), ...own }),
     move: useMutation({ mutationFn: ({ lineId, position }: { lineId: string; position: number }) => lists.move(lineId, position), ...own }),
     setDate: useMutation({ mutationFn: ({ lineId, plannedDate }: { lineId: string; plannedDate: string | null }) => lists.setDate(lineId, plannedDate), ...own }),
+    setPlannedDate: useMutation({ mutationFn: ({ listId, plannedDate }: { listId: string; plannedDate: string | null }) => lists.setPlannedDate(listId, plannedDate), ...own }),
     send: useMutation({ mutationFn: ({ listId, deciderId }: { listId: string; deciderId: string }) => lists.send(listId, deciderId), ...own }),
     recall: useMutation({ mutationFn: (listId: string) => lists.recall(listId), ...own }),
     decide: useMutation({ mutationFn: ({ lineId, decision, comment }: { lineId: string; decision: PaymentListDecision; comment?: string | null }) => lists.decide(lineId, decision, comment), ...own }),

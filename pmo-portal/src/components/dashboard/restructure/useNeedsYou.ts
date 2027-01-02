@@ -23,6 +23,7 @@ import { ON_HAND_STATUSES, INTERNAL_STATUSES } from '@/src/lib/db/projectTransit
 import type { repositories } from '@/src/lib/repositories';
 import type { OverdueInvoiceFact } from '@/src/lib/db/revenue';
 import type { ProcurementWithRefs } from '@/src/lib/db/procurements';
+import { isProcurementReadyToPay } from '@/src/lib/finance/financePosition';
 import { supplierUnpaid } from '@/src/lib/procurement/procurementMoney';
 import type { SupplierPayablesTotal } from '@/src/lib/db/procurements';
 import { useWaitingSteps, useWaitingWorkOrderSteps } from '@/src/hooks/useBillingSteps';
@@ -321,7 +322,7 @@ export function selectOverdueInvoices(rows: OverdueInvoiceFact[] | undefined, or
 
 export function selectSupplierInvoices(rows: ProcurementWithRefs[] | undefined): SupplierInvoiceNeeds | undefined {
   if (!rows) return undefined;
-  const invoiced = rows.filter((row) => row.status === 'Vendor Invoiced');
+  const invoiced = rows.filter(isProcurementReadyToPay);
   const totals = new Map<string, number>();
   let unknownBalances = 0;
   for (const row of invoiced) {

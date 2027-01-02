@@ -15,7 +15,7 @@ import { AddToList } from './AddToList';
 const onAdded = vi.fn();
 const show = () => render(<MemoryRouter><ToastProvider><AddToList purchaseIds={['p1', 'p2']} onAdded={onAdded} /></ToastProvider></MemoryRouter>);
 const choose = async (name: RegExp) => { await userEvent.click(screen.getByRole('button', { name: 'Add to list' })); await userEvent.click(await screen.findByRole('button', { name })); };
-const skipped = [{ invoice_id: 'b', procurement_id: 'p2', title: 'Cable tray', reason: 'on_other_list', list_title: '5 Nov' }, { invoice_id: 'c', procurement_id: 'p2', title: 'Sand', reason: 'nothing_open', list_title: null }];
+const skipped = [{ invoice_id: 'b', procurement_id: 'p2', title: 'Cable tray', number: 'INV-77', reason: 'on_other_list', list_title: '5 Nov' }, { invoice_id: 'c', procurement_id: 'p2', title: 'Sand', number: null, reason: 'nothing_open', list_title: null }];
 beforeEach(() => { calls.m = mutationSpies(); calls.lists = pages([indexRow({ line_count: 12 }), indexRow({ id: 'sent', title: '5 Nov', status: 'sent' })]); calls.detail = undefined; calls.on = true; calls.finance = true; calls.reads.mockClear(); onAdded.mockClear(); });
 
 describe('adding the bills of purchases to a list', () => {
@@ -38,6 +38,7 @@ describe('adding the bills of purchases to a list', () => {
     expect(dialog.getByText('List 12 Nov. Now 14 bills.')).toBeInTheDocument();
     expect(dialog.getByText('2 bills left out')).toBeInTheDocument();
     expect(within(dialog.getByText('Cable tray').closest('tr')!).getByText('Already on list 5 Nov. Finance can take it off that list while it is unpaid.')).toBeInTheDocument();
+    expect(within(dialog.getByText('Cable tray').closest('tr')!).getByText('INV-77')).toBeInTheDocument();
     expect(within(dialog.getByText('Sand').closest('tr')!).getByText('No amount left to pay')).toBeInTheDocument();
     expect(onAdded).toHaveBeenCalled();
   });

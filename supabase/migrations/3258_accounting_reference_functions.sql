@@ -3,7 +3,8 @@
 -- Import: each row is {n, request_number, accounting_reference, entity}. n is the row number in the file and comes back with the answer, and
 -- entity is request (also when it is blank), bill or payment. Every row is answered as {n, case, reason}: case is new, changed, unchanged or refused, and
 -- reason is the reason of a refusal. A bill or a payment is found through its request, which has one live bill. A request without that one record, or with
--- several payments, has no single row to take the reference and answers entity_unknown. A call that is sent again answers unchanged for each saved row.
+-- several payments, has no single row to take the reference and answers entity_unknown. A Paid payment of a request is found by its own payment number too,
+-- so request_number holds the payment number when the request has several payments. A call that is sent again answers unchanged for each saved row.
 -- READS. accounting_reference_targets names the records of a request that take a reference: the request, its live bill and the paid payments of that bill.
 -- payment_request_detail answers their references and every change of them. A purchase gives the references of its bills and its payments as the
 -- computed column procurement_accounting_references, so the purchase page reads them with the purchase. A reader of a request sees the references of its
@@ -65,13 +66,20 @@ begin
     select s.place, q.id,
            (select (array_agg(t.entity_id))[1] from public.accounting_reference_targets(q.id) t where t.entity_type = s.kind having count(*) = 1) as target   -- mut:ar_one_payment
       from source s
-      join public.payment_requests q on q.org_id = p_org and q.number = s.number),                                                    -- mut:ar_rows_org
+      join public.payment_requests q on q.org_id = p_org and q.number = s.number                                                     -- mut:ar_rows_org
+    union all
+    select s.place, (array_agg(y.id))[1], case when count(*) = 1 then (array_agg(y.id))[1] end                                        -- mut:ar_pay_single
+      from source s join public.payments y on y.org_id = p_org and y.pay_number = s.number                                            -- mut:ar_pay_number
+     where s.kind = 'payment' and y.status = 'Paid' and coalesce(y.erp_docstatus, 1) <> 2 and y.erp_cancelled_at is null              -- mut:ar_pay_live
+       and public.payment_request_of_payment(y.procurement_id, y.invoice_id) is not null                                              -- mut:ar_pay_request
+       and not exists (select 1 from public.payment_requests q where q.org_id = p_org and q.number = s.number)
+     group by s.place),
   judged as (
     select s.*, r.target, a.reference as stored,
            case when s.kind not in ('request', 'bill', 'payment') then 'entity_unknown'                                               -- mut:ar_kind
                 when r.id is null then 'number_unknown'                                                                               -- mut:ar_number
                 when r.target is null then 'entity_unknown'                                                                           -- mut:ar_target
-                when row_number() over (partition by s.number, s.kind order by s.place) > 1 then 'repeated_in_file'                       -- mut:ar_repeated
+                when row_number() over (partition by r.target, s.kind order by s.place) > 1 then 'repeated_in_file'                        -- mut:ar_repeated
                 when s.ref = '' then 'reference_blank'                                                                                -- mut:ar_blank
                 when char_length(s.ref) > 60 then 'reference_too_long' end as why                                                     -- mut:ar_long
       from source s left join request r on r.place = s.place

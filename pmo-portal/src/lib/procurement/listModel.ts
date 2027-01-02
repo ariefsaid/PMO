@@ -1,4 +1,5 @@
 import { procurementMoney, supplierUnpaid, type MoneyFigure, type ProcurementMoneyInput, type ProcurementMoneyKind } from './procurementMoney';
+import { isProcurementReadyToPay } from '@/src/lib/finance/financePosition';
 import { stageForStatus, type StageKey } from './stage';
 import type { ProcurementWithRefs } from '@/src/lib/db/procurements';
 export { matchesSearch } from '@/src/lib/procurementSearch';
@@ -47,7 +48,7 @@ export function figureForListRow(
 ): MoneyFigure & { kind: ProcurementMoneyKind | null } {
   const money = moneyForListRow(row, role);
   const unpaid = (): MoneyFigure => (role === REQUEST_ONLY_ROLE ? money.unpaid : supplierUnpaid(row));
-  if (basis === 'pay' && row.status === 'Vendor Invoiced') {
+  if (basis === 'pay' && isProcurementReadyToPay(row)) {
     return { ...unpaid(), kind: 'unpaid' };
   }
   if (basis === 'pay' && row.status === 'Paid') {

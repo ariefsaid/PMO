@@ -143,7 +143,7 @@ describe('history import', () => {
     expect(saves[0].p_allowed_hosts).toEqual(['files.example.test']);
 
     await user.click(within(result).getByRole('button', { name: 'Download refused and left out rows' }));
-    await waitFor(() => expect(h.file).toHaveBeenCalledTimes(1));
+    await waitFor(() => expect(h.file).toHaveBeenCalledTimes(1), { timeout: 20_000 });   // the workbook library loads first
     const ExcelJS = (await import('exceljs')).default;
     const book = new ExcelJS.Workbook();
     await book.xlsx.load(await (h.file.mock.calls[0][0] as Blob).arrayBuffer());

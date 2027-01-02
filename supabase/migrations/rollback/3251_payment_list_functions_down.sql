@@ -47,6 +47,14 @@ begin
   perform public.assert_feature_on((select public.auth_org_id()), 'procurement');
   raise exception 'PR_NOT_BUILT: this function is not built yet' using errcode = '0A000';
 end $$;
+create or replace function public.payment_list_set_planned_date(p_list_id uuid, p_planned_date date) returns void
+  language plpgsql volatile security definer set search_path = public, pg_temp as $$
+begin
+  perform public.assert_not_light();
+  perform public.assert_is_active_member();
+  perform public.assert_feature_on((select public.auth_org_id()), 'procurement');
+  raise exception 'PR_NOT_BUILT: this function is not built yet' using errcode = '0A000';
+end $$;
 create or replace function public.payment_list_send(p_list_id uuid, p_decider_id uuid) returns jsonb
   language plpgsql volatile security definer set search_path = public, pg_temp as $$
 begin
@@ -88,6 +96,7 @@ drop function public.payment_list_source_paid();
 drop function public.payment_list_finish(uuid, uuid);
 drop function public.payment_list_log(uuid, uuid, uuid, text, text, jsonb);
 drop function public.payment_list_may_read(public.payment_lists);
+drop function public.payment_list_add_lock(uuid);
 drop function public.payment_list_lock(uuid, text[]);
 drop function public.payment_list_line_rest(public.payment_list_lines, numeric);
 drop function public.payment_list_item_facts(uuid, uuid[], uuid[]);

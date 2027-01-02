@@ -244,6 +244,7 @@ insert into pr_fn values
   ('payment_list_remove(uuid,text)', 'void', 'client', 'p_line_id p_comment'),
   ('payment_list_move(uuid,integer)', 'void', 'client', 'p_line_id p_position'),
   ('payment_list_set_date(uuid,date)', 'void', 'client', 'p_line_id p_planned_date'),
+  ('payment_list_set_planned_date(uuid,date)', 'void', 'client', 'p_list_id p_planned_date'),
   ('payment_list_send(uuid,uuid)', 'jsonb', 'client', 'p_list_id p_decider_id'),
   ('payment_list_recall(uuid)', 'jsonb', 'client', 'p_list_id'),
   ('payment_list_decide(uuid,text,text)', 'jsonb', 'client', 'p_line_id p_decision p_comment'),

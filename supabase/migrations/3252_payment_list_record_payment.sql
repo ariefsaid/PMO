@@ -6,9 +6,46 @@
 -- The person names the open amount that they saw. A line that changed since is not paid, so the same call twice makes one payment.
 -- A Scheduled payment of the bill is settled with this amount. Only a bill without one gets a new payment.
 -- The line and the history are written before the payment becomes Paid, because that payment ends the line and the list (3251).
--- A claim is paid in full by transition_expense_claim, with its own refusals. It records the day of the organisation as the day of the payment.
+-- A claim is paid in full by transition_expense_claim, with its own refusals. The line keeps the day that the person entered, for a bill and a claim.
+-- Each payment of a bill that becomes Paid sends one notice to the requester of its payment request, from a list or from any other route.
+-- New internal parts, closed to every role: payment_list_claim_refusal, payment_request_of_payment, payment_request_paid_notice.
 -- drops: payment_list_record_payment(uuid,date,text,numeric,numeric) | "raise exception 'PR_NOT_BUILT: this function is not built yet' using errcode = '0A000';" | the stub body
 -- Test: supabase/tests/3252_payment_list_record_payment.test.sql. Rollback: rollback/3252_payment_list_record_payment_down.sql.
+
+-- Why p_actor may not pay this claim now, as CODE: sentence, or null. The detail of a list shows the same answer on the line. The payer is not the claimant, not the person who approved it and not the person for whom a stand-in approved it.
+create function public.payment_list_claim_refusal(p_claim_id uuid, p_actor uuid) returns text
+  language sql stable set search_path = public, pg_temp as $$
+  select case
+    when e.claimant_id = p_actor then 'PR_PAYER_REQUESTER: the claimant does not pay their own expense claim'                          -- mut:pay_claim_refusal
+    when e.approved_by_id = p_actor or exists (
+      select 1 from public.audit_events a where a.entity_id = e.id and a.action = 'expense_claim.approval_route'
+         and coalesce(a.detail -> 'acting_for', '[]'::jsonb) ? p_actor::text)                                                         -- mut:pay_claim_acting
+      then 'PR_PAYER_APPROVER: the person who approved the expense claim does not pay it' end
+    from public.expense_claims e where e.id = p_claim_id
+$$;
+revoke all on function public.payment_list_claim_refusal(uuid, uuid) from public, anon, authenticated, service_role;
+
+-- The payment request of a payment, or null. A payment without a bill belongs to the oldest live bill of its purchase that came from a request.
+create function public.payment_request_of_payment(p_procurement_id uuid, p_invoice_id uuid) returns uuid
+  language sql stable set search_path = public, pg_temp as $$
+  select b.payment_request_id from public.procurement_invoices b
+   where b.procurement_id = p_procurement_id and b.payment_request_id is not null and (b.id = p_invoice_id or p_invoice_id is null)    -- mut:pay_of_bill
+     and b.erp_cancelled_at is null
+   order by b.invoice_date nulls last, b.id limit 1
+$$;
+revoke all on function public.payment_request_of_payment(uuid, uuid) from public, anon, authenticated, service_role;
+
+create function public.payment_request_paid_notice() returns trigger
+  language plpgsql security definer set search_path = public, pg_temp as $$
+begin
+  if tg_op = 'UPDATE' and old.status = 'Paid' then return null; end if;                                                               -- mut:pay_notice_once
+  perform public.notify_workflow_user(q.org_id, q.requester_id, 'Your payment request was paid', null, 'info', 'payment_request', q.id, q.number)
+     from public.payment_requests q where q.id = public.payment_request_of_payment(new.procurement_id, new.invoice_id);
+  return null;
+end $$;
+revoke all on function public.payment_request_paid_notice() from public, anon, authenticated, service_role;
+create trigger payment_request_paid_notice after insert or update of status on public.payments
+  for each row when (new.status = 'Paid') execute function public.payment_request_paid_notice();
 
 create or replace function public.payment_list_record_payment(p_line_id uuid, p_date date, p_reference text, p_amount numeric, p_open_amount numeric) returns jsonb
   language plpgsql volatile security definer set search_path = public, pg_temp as $$
@@ -58,6 +95,8 @@ begin
   end if;
   if v_line.source_kind = 'bill' then
     perform public.payment_request_raise_refusal(public.payment_request_pay_refusal(v_org, v_purchase, v_line.source_id, (select auth.uid())));   -- mut:pay_refusal
+  else
+    perform public.payment_request_raise_refusal(public.payment_list_claim_refusal(v_line.source_id, (select auth.uid())));
   end if;
   -- A claim is paid whole, so its whole open amount stays within the amount of the decision.
   if p_amount > v_rest or v_line.source_kind = 'claim' and v_fact.open_amount > v_rest then                                           -- mut:pay_over
@@ -80,8 +119,7 @@ begin
   end if;
   update public.payment_list_lines
      set payment_id = v_ids[cardinality(v_ids)], reference = v_reference, paid_amount = paid_amount + p_amount,
-         paid_at = case when p_amount < v_rest then null when v_line.source_kind = 'claim' then now()
-                        else p_date::timestamp at time zone coalesce((select o.default_timezone from public.organizations o where o.id = v_org), 'UTC') end
+         paid_at = case when p_amount >= v_rest then p_date::timestamp at time zone coalesce((select o.default_timezone from public.organizations o where o.id = v_org), 'UTC') end   -- mut:pay_day
    where id = v_line.id;
   perform public.payment_list_log(v_org, v_list.id, v_line.id, 'line_paid', null, jsonb_build_object('payment_id', v_ids[cardinality(v_ids)], 'date', p_date, 'reference', v_reference, 'amount', p_amount));
   if v_line.source_kind = 'claim' then
@@ -89,11 +127,9 @@ begin
   else
     -- The payment triggers run here: the hold, the back-charges, the open amount and the end of the line.
     for y in select u.id, u.amount from unnest(v_ids, v_amounts) with ordinality u(id, amount, n) order by u.n loop
-      update public.payments set status = 'Paid', amount = y.amount, date = p_date, reference_number = coalesce(v_reference, reference_number) where id = y.id;
+      update public.payments set status = 'Paid', amount = y.amount, date = p_date, reference_number = coalesce(v_reference, reference_number),
+        recorded_by_id = (select auth.uid()) where id = y.id;                                                                         -- mut:pay_recorder
     end loop;
-  end if;
-  if p_amount >= v_fact.open_amount and v_fact.request_id is not null then
-    perform public.notify_workflow_user(v_org, v_fact.requester_id, 'Your payment request was paid', null, 'info', 'payment_request', v_fact.request_id, v_fact.request_number);
   end if;
   return jsonb_build_object('payment_id', v_ids[cardinality(v_ids)], 'line_open_amount', v_rest - p_amount,
     'list_status', (select p.status from public.payment_lists p where p.id = v_list.id));

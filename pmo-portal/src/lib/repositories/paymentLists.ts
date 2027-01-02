@@ -10,6 +10,7 @@ export const paymentListRepository: PaymentListRepository = {
   remove: (lineId, comment) => wrap(() => dal.removeLine(lineId, comment)),
   move: (lineId, position) => wrap(() => dal.moveLine(lineId, position)),
   setDate: (lineId, plannedDate) => wrap(() => dal.setLineDate(lineId, plannedDate)),
+  setPlannedDate: (listId, plannedDate) => wrap(() => dal.setListDate(listId, plannedDate)),
   send: (listId, deciderId) => wrap(() => dal.sendList(listId, deciderId)),
   recall: (listId) => wrap(() => dal.recallList(listId)),
   decide: (lineId, decision, comment) => wrap(() => dal.decideLine(lineId, decision, comment)),
