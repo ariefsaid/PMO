@@ -26,7 +26,7 @@ import { ISO_DAY } from '@/src/lib/parseDayInput';
 import type { PaymentListDetail, PaymentListLine, RecordListPaymentInput } from '@/src/lib/paymentRequests/contract';
 import { parseRefusal, refusalLine, useRefusalText } from '@/src/lib/refusals';
 import { TaxChooser } from '../slots/TaxChooser';
-import { collectStepEntries, paymentTaxKey, useChosenTax, useStepReason } from '../steps/stepEntry';
+import { paymentTaxKey, useChosenTax, useStepReason, useStepStore } from '../steps/stepEntry';
 import { heldSibling, lineAmount, lineStanding, movedToList, sumLines, showsChannels } from './listModel';
 import { BillCardFacts, BillCell, FigureCell, LINE_CELL, LINE_TABLE, LineHead, ListDialog, ListNotice, ProjectName } from './listParts';
 
@@ -79,6 +79,7 @@ const PayForm: React.FC<PayFormProps> = ({ line, lines, phone, unsure, onClose, 
   if (needsTax) untaxed.current = line.open_amount;
   /** What the supplier still receives: with a tax chosen here, the open amount without any tax less that tax. */
   const open = chosenTax === undefined ? line.open_amount : Math.max(toCents(untaxed.current) - toCents(chosenTax), 0) / 100;
+  const { collectStepEntries } = useStepStore();
   const taxReason = useStepReason(taxKey);
   // While the chooser still reads the bill it has no reason of its own.
   const reason = unsure ? t('pay.checkFirst') : taxReason ?? (needsTax && chosenTax === undefined ? t('pay.taxFirst') : null);

@@ -1,3 +1,4 @@
+import { StepEntryProvider } from '@/pages/payment-requests/steps/stepEntry';
 /**
  * #520 — on a flipped (ERPNext-owned) org the vendor-invoice capture lets the user choose the ERPNext
  * Purchase Taxes and Charges Template; the choice is staged through the confirm to the dispatch.
@@ -31,7 +32,7 @@ vi.mock('@/src/hooks/useOrgFeatures', () => ({
   }),
 }));
 
-import { render, screen, waitFor } from '@testing-library/react';
+import { render as rtlRender, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import React from 'react';
 import { ToastProvider } from '@/src/components/blocks/Toast';
@@ -74,3 +75,5 @@ describe('RecordCaptureForm — ERPNext purchase tax template (#520)', () => {
     expect(templates.list).not.toHaveBeenCalled();
   });
 });
+
+const render: typeof rtlRender = (ui, options) => rtlRender(ui, { ...options, wrapper: StepEntryProvider });

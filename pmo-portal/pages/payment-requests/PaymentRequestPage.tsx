@@ -1,3 +1,4 @@
+import { StepEntryProvider } from './steps/stepEntry';
 import React, { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useNavigate, useParams } from 'react-router';
@@ -51,7 +52,7 @@ import { TaxCheck } from './steps/TaxCheck';
 const LIST = '/payment-requests';
 
 /** `/payment-requests/:id`: one request (`usePaymentRequest`). It hosts the files of `steps/`, `RequestHistory`, `RequiredDocumentRows`, `FileViewer`, `PausedNotice` and `slots/ReferenceField`. Exported from `pages/Procurement.tsx`. */
-export const PaymentRequestPage: React.FC = () => {
+const PaymentRequestPageContent: React.FC = () => {
   const { t } = useTranslation('paymentRequests');
   const navigate = useNavigate();
   const { id } = useParams();
@@ -335,3 +336,5 @@ const RequestRecord: React.FC<{ detail: PaymentRequestDetail }> = ({ detail }) =
     </div>
   );
 };
+
+export const PaymentRequestPage: React.FC = () => <StepEntryProvider><PaymentRequestPageContent /></StepEntryProvider>;

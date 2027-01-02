@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef, useSyncExternalStore } from 'react';
+import { createContext, createElement, useContext, useLayoutEffect, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
 import type { DecideStepInput } from '@/src/lib/paymentRequests/contract';
 
 /**
@@ -15,14 +15,40 @@ export interface StepEntry {
 }
 type Listener = () => void;
 
-const entries = new Map<string, Map<string, StepEntry>>();
-const refusals = new Map<string, { stepId: string; error: unknown }>();
-const listeners = new Set<Listener>();
-const tell = () => { for (const listener of listeners) listener(); };
-const subscribe = (listener: Listener) => { listeners.add(listener); return () => { listeners.delete(listener); }; };
+function createStore() {
+  const entries = new Map<string, Map<string, StepEntry>>();
+  const refusals = new Map<string, { stepId: string; error: unknown }>();
+  const shared = new Map<string, string | number>();
+  const listeners = new Set<Listener>();
+  const tell = () => { for (const listener of listeners) listener(); };
+  const subscribe = (listener: Listener) => { listeners.add(listener); return () => { listeners.delete(listener); }; };
+  const collectStepEntries = async (stepId: string): Promise<Partial<Pick<DecideStepInput, 'seen' | 'comment' | 'taxType' | 'taxAmount'>>> => {
+    const held = [...(entries.get(stepId)?.values() ?? [])];
+    const saved: Partial<Pick<DecideStepInput, 'seen'>> = {};
+    for (const entry of held) Object.assign(saved, await entry.before?.());
+    return Object.assign(saved, ...held.map((entry) => entry.input?.() ?? {}));
+  };
+  const setStepRefusal = (requestId: string, refusal: { stepId: string; error: unknown } | null) => {
+    if (refusal) refusals.set(requestId, refusal);
+    else if (!refusals.delete(requestId)) return;
+    tell();
+  };
+  return { entries, refusals, shared, tell, subscribe, collectStepEntries, setStepRefusal };
+}
+const StepEntryContext = createContext<ReturnType<typeof createStore> | null>(null);
+export function StepEntryProvider({ children }: { children: ReactNode }) {
+  const [store] = useState(createStore);
+  return createElement(StepEntryContext.Provider, { value: store }, children);
+}
+export function useStepStore() {
+  const store = useContext(StepEntryContext);
+  if (!store) throw new Error('Payment step components require StepEntryProvider');
+  return store;
+}
 
 /** Registers a panel for the step. `null` takes it out. */
 export function useStepEntry(stepId: string | null, panel: string, entry: StepEntry | null): void {
+  const { entries, tell } = useStepStore();
   const latest = useRef(entry);
   latest.current = entry;
   const active = stepId !== null && entry !== null;
@@ -38,29 +64,20 @@ export function useStepEntry(stepId: string | null, panel: string, entry: StepEn
       if (held.size === 0) entries.delete(stepId);
       tell();
     };
-  }, [stepId, panel, active, reason]);
+  }, [entries, tell, stepId, panel, active, reason]);
 }
 
 /** The first reason that still holds the decision, or null. */
 export function useStepReason(stepId: string | null): string | null {
+  const { entries, subscribe } = useStepStore();
   return useSyncExternalStore(subscribe, () => (stepId ? [...(entries.get(stepId)?.values() ?? [])].find((entry) => entry.reason !== null)?.reason ?? null : null));
 }
 
-/** Saves what the panels hold, then returns what they send with the approval. */
-export async function collectStepEntries(stepId: string): Promise<Partial<Pick<DecideStepInput, 'seen' | 'comment' | 'taxType' | 'taxAmount'>>> {
-  const held = [...(entries.get(stepId)?.values() ?? [])];
-  const saved: Partial<Pick<DecideStepInput, 'seen'>> = {};
-  for (const entry of held) Object.assign(saved, await entry.before?.());
-  return Object.assign(saved, ...held.map((entry) => entry.input?.() ?? {}));
+/** The last refusal remains available while the provider is mounted. */
+export function useStepRefusal(requestId: string) {
+  const { subscribe, refusals } = useStepStore();
+  return useSyncExternalStore(subscribe, () => refusals.get(requestId) ?? null);
 }
-
-/** The last refusal of a decision on this request. It stays when the page loads again, so the person can read why. */
-export function setStepRefusal(requestId: string, refusal: { stepId: string; error: unknown } | null): void {
-  if (refusal) refusals.set(requestId, refusal);
-  else if (!refusals.delete(requestId)) return;
-  tell();
-}
-export const useStepRefusal = (requestId: string) => useSyncExternalStore(subscribe, () => refusals.get(requestId) ?? null);
 
 /**
  * The payment of a purchase takes the tax of its bills in the same way: one panel for each bill, under the key of the action that pays.
@@ -69,17 +86,20 @@ export const useStepRefusal = (requestId: string) => useSyncExternalStore(subscr
 export const paymentTaxKey = (procurementId: string) => `payment:${procurementId}`;
 export const paidStepTaxKey = (procurementId: string) => `paid:${procurementId}`;
 
-const shared = new Map<string, string | number>();
 /** One value that the payment form and the tax above it both show. It is gone with the part that gave it. */
 function useShare(key: string | null, value: string | number | null): void {
+  const { shared, tell } = useStepStore();
   useLayoutEffect(() => {
     if (key === null || value === null) return undefined;
     shared.set(key, value);
     tell();
     return () => { shared.delete(key); tell(); };
-  }, [key, value]);
+  }, [shared, tell, key, value]);
 }
-const useShared = (key: string | null) => useSyncExternalStore(subscribe, () => (key === null ? undefined : shared.get(key)));
+function useShared(key: string | null) {
+  const { subscribe, shared } = useStepStore();
+  return useSyncExternalStore(subscribe, () => (key === null ? undefined : shared.get(key)));
+}
 
 /** The bill that the open payment form names: '' while it names none, `undefined` without a form. */
 export const useSharePaymentBill = (procurementId: string | null, billId: string) => useShare(procurementId && `bill:${procurementId}`, billId);
@@ -90,6 +110,7 @@ export const useChosenTax = (billId: string | null) => useShared(billId && `tax:
 /** The taxes chosen in the Paid step, for its own text. Only a bill with a chosen tax is in the map. The payment form does not see them. */
 export const paidStepTax = (billId: string) => `paid:${billId}`;
 export function usePaidStepTaxes(billIds: readonly string[]): ReadonlyMap<string, number> {
+  const { subscribe, shared } = useStepStore();
   const taxes = useSyncExternalStore(subscribe, () => billIds.map((id) => shared.get(`tax:${paidStepTax(id)}`) ?? '').join(' ')).split(' ');
   return new Map(billIds.flatMap((id, index) => (taxes[index] ? [[id, Number(taxes[index])] as const] : [])));
 }
