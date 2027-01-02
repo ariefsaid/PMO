@@ -110,9 +110,9 @@ create function pg_temp.ids(j jsonb) returns text language sql as $$ select stri
 insert into made values ('L', pg_temp.run('00a4', $$ select payment_list_create('January') $$)::uuid), ('N', pg_temp.run('00a4', $$ select payment_list_create('Next') $$)::uuid);
 select is(pg_temp.ids(pg_temp.cand('L')), '0e01=100.00 0801=40.00 0e02=200.00 0e03=54.50 0e04=80.00 0e08=80.00 0e09=50.00', 'the picker offers every open bill and approved claim, the oldest first');
 select is(pg_temp.ids(pg_temp.cand('L', f)), w, 'the picker finds by ' || f) from (values ('two BILLS', '0e01=100.00 0e02=200.00'), ('inv-0e03', '0e03=54.50'), ('req-1', '0e04=80.00'), ('taxi', '0801=40.00'), ('100%', null)) x(f, w);
-select is((select r - 'source_id' - 'procurement_id' - 'project_id' - 'request_id' from jsonb_array_elements(pg_temp.cand('L', 'req-1') -> 'rows') r),
-  '{"source_kind": "bill", "purchase_code": "PL-0c03", "title": "From a request", "number": "INV-0e04", "party_name": "Supplier Alpha", "project_code": "P-3", "currency": "IDR", "open_amount": 80.00,
-    "document_date": "2026-01-04", "request_number": "REQ-1", "tax_open": false, "hold": null, "postponed_by": null}'::jsonb, 'a row says what the bill is');
+select is((select r - 'source_id' - 'procurement_id' - 'project_id' - 'request_id' - 'payment_channel_id' from jsonb_array_elements(pg_temp.cand('L', 'req-1') -> 'rows') r),
+  '{"source_kind": "bill", "procurement_code": "PL-0c03", "title": "From a request", "invoice_number": "INV-0e04", "payee_name": "Supplier Alpha", "project_name": "Site 3", "payment_channel_name": null, "currency": "IDR", "open_amount": 80.00,
+    "invoice_date": "2026-01-04", "request_number": "REQ-1", "hold": null, "postponed_by": null, "on_list_title": null}'::jsonb, 'a row says what the bill is');
 select is(pg_temp.run(u, format('select payment_list_candidates(%L)', pg_temp.m('L'))), w, 'only Finance opens the picker: not ' || u) from (values
   ('00a1', '42501'), ('00a2', '42501'), ('00a3', '42501'), ('00a5', '42501'), ('00a8', '42501'), ('00a9', '42501'), ('00b1', 'P0002')) x(u, w);
 set local session_replication_role = replica;
@@ -137,13 +137,13 @@ select pg_temp.run('00a4', format('select payment_list_move(%L, 1)', pg_temp.lin
 create function pg_temp.det(u text, l text) returns jsonb language plpgsql as $$ declare r text := pg_temp.run(u, format('select payment_list_detail(%L)', pg_temp.m(l))); begin return r::jsonb; exception when others then return to_jsonb(r); end $$;
 create function pg_temp.lines(j jsonb, k text) returns text language sql as $$ select string_agg(right(r ->> 'source_id', 4) || ' ' || coalesce(r ->> k, '-'), ', ' order by n) from jsonb_array_elements(j -> 'lines') with ordinality x(r, n) $$;
 create function pg_temp.sums(j jsonb, grp text, label text) returns text language sql as $$
-  select string_agg(concat_ws(' ', r ->> label, r ->> 'currency', (r ->> 'total')::numeric::int, (r ->> 'pay')::numeric::int, (r ->> 'not_now')::numeric::int, (r ->> 'undecided')::numeric::int, (r ->> 'paid')::numeric::int), ', ' order by n)
+  select string_agg(concat_ws(' ', r ->> label, r ->> 'currency', (r ->> 'amount')::numeric::int, (r ->> 'paid')::numeric::int), ', ' order by n)
     from jsonb_array_elements(j -> 'totals' -> grp) with ordinality x(r, n) $$;
 select is(pg_temp.lines(pg_temp.det('00a4', 'L'), 'position'), '0e04 1, 0e01 2, 0e02 3, 0e03 4, 0e09 5, 0801 6', 'the lines stand in the order of the list, and a removed line is in no read');
 select is(pg_temp.lines(pg_temp.det('00a4', 'L'), 'hold'), '0e04 -, 0e01 held, 0e02 sibling_held, 0e03 -, 0e09 -, 0801 -', 'the list says which bill is held');
-select is(pg_temp.sums(pg_temp.det('00a4', 'L'), 'currencies', null), 'IDR 470 0 0 470 0, USD 55 0 0 55 0', 'totals are for each currency and never added');
-select is(pg_temp.sums(pg_temp.det('00a4', 'L'), 'projects', 'project_code'), 'P-1 IDR 340 0 0 340 0, P-2 USD 55 0 0 55 0, P-3 IDR 80 0 0 80 0, IDR 50 0 0 50 0', 'totals are for each project and currency');
-select is(pg_temp.sums(pg_temp.det('00a4', 'L'), 'channels', 'channel_name'), 'Bank one IDR 300 0 0 300 0, Bank two IDR 50 0 0 50 0, Bank two USD 55 0 0 55 0, IDR 120 0 0 120 0', 'totals are for each channel and currency');
+select is(pg_temp.sums(pg_temp.det('00a4', 'L'), 'currencies', null), 'IDR 470 0, USD 55 0', 'totals are for each currency and never added');
+select is(pg_temp.sums(pg_temp.det('00a4', 'L'), 'projects', 'project_name'), 'Site 1 IDR 340, Site 2 USD 55, Site 3 IDR 80, IDR 50', 'totals are for each project and currency');
+select is(pg_temp.sums(pg_temp.det('00a4', 'L'), 'channels', 'payment_channel_name'), 'Bank one IDR 300, Bank two IDR 50, Bank two USD 55, IDR 120', 'totals are for each channel and currency');
 update org_payment_channel_settings set enabled = false where org_id = pg_temp.i('000a');
 select is(pg_temp.det('00a4', 'L') -> 'totals' -> 'channels', 'null', 'channel totals are absent when the organisation uses no channels');
 update org_payment_channel_settings set enabled = true where org_id = pg_temp.i('000a');
@@ -158,7 +158,7 @@ select is((select string_agg(c ->> 'name', ', ') from jsonb_array_elements(pg_te
 select is(pg_temp.det('00a2', 'L') -> 'decider_choices', '[]', 'a person who does not send gets no choices');
 update organizations set payment_requests_enabled = false where id = pg_temp.i('000a');
 select is(pg_temp.det('00a4', 'L') -> 'may' -> 'edit', 'false', 'a list is read and not changed while payment requests are off');
-select is(left(pg_temp.det('00a4', 'L') ->> 'paused', 6), 'PR_OFF', 'paused says why');
+select is(pg_temp.det('00a4', 'L') ->> 'paused' || ' ' || (pg_temp.run('00a4', 'select payment_list_index()')::jsonb ->> 'paused'), 'true true', 'the list and the lists say that nothing can be changed');
 update organizations set payment_requests_enabled = true where id = pg_temp.i('000a');
 delete from org_three_way_match_settings where org_id = pg_temp.i('000a');
 
@@ -167,13 +167,13 @@ select is(pg_temp.det('00a2', 'L') -> 'may' -> 'decide', 'true', 'the decider ma
 select is(pg_temp.det(u, 'L') -> 'may' ->> 'decide', 'false', 'nobody else may: ' || u) from unnest(array['00a1', '00a4', '00a7']) u;
 select is(pg_temp.det('00a6', 'L') -> 'may' -> 'recall', 'true', 'Finance may recall');
 select pg_temp.run('00a2', format('select payment_list_decide(%L, %L, %L)', pg_temp.line('L', '0e02'), 'not_now', 'Later'));
-select is(pg_temp.sums(pg_temp.det('00a4', 'L'), 'currencies', null), 'IDR 470 0 200 270 0, USD 55 0 0 55 0', 'a Not now line keeps its amount');
+select is(pg_temp.sums(pg_temp.det('00a4', 'L'), 'currencies', null), 'IDR 470 0, USD 55 0', 'a Not now line keeps its amount');
 select pg_temp.run('00a2', format('select payment_list_mark_rest_pay(%L)', pg_temp.m('L')));
 select is(pg_temp.lines(pg_temp.det('00a4', 'L'), 'decision'), '0e04 pay, 0e01 pay, 0e02 not_now, 0e03 pay, 0e09 pay, 0801 pay', 'every line shows its decision');
 set local session_replication_role = replica;
 update payment_requests set requester_id = pg_temp.i('00a6') where id = pg_temp.i('0901');
 set local session_replication_role = origin;
-select is(split_part(pg_temp.lines(pg_temp.det('00a6', 'L'), 'pay_refusal'), ',', 1), '0e04 PR_PAYER_REQUESTER: you requested this payment', 'the line says why this person may not pay it');
+select is(split_part(pg_temp.lines(pg_temp.det('00a6', 'L'), 'pay_refusal'), ',', 1), '0e04 PR_PAYER_REQUESTER', 'the line says why this person may not pay it');
 select is(split_part(pg_temp.lines(pg_temp.det('00a4', 'L'), 'pay_refusal'), ',', 1), '0e04 -', 'another Finance person may pay it');
 select is(pg_temp.det('00a2', 'L') -> 'may' -> 'pay', 'false', 'the decider does not pay');
 set local session_replication_role = replica;
@@ -182,21 +182,23 @@ set local session_replication_role = origin;
 select is(split_part(pg_temp.lines(pg_temp.det('00a7', 'L'), 'pay_refusal'), ',', 1), '0e04 -', 'a person who never pays gets no payer answer');
 select pg_temp.run('00a4', format('select payment_list_record_payment(%L, %L, %L, %L)', pg_temp.line('L', '0e01'), '2026-02-01', 'T-1', 30));
 select pg_temp.run('00a4', format('select payment_list_record_payment(%L, %L, %L, %L)', pg_temp.line('L', '0e04'), '2026-02-02', 'T-2', 80));
-select is((select string_agg(right(r ->> 'source_id', 4) || ' ' || concat_ws('/', r ->> 'amount', r ->> 'paid_amount', r ->> 'open_amount', r ->> 'paid_on', r ->> 'reference', r ->> 'active'), ', ' order by n)
+select is((select string_agg(right(r ->> 'source_id', 4) || ' ' || concat_ws('/', r ->> 'paid_amount', r ->> 'open_amount', case when r ->> 'paid_at' is not null then 'has a day' end, r ->> 'reference', r ->> 'active'), ', ' order by n)
              from jsonb_array_elements(pg_temp.det('00a4', 'L') -> 'lines') with ordinality x(r, n) where r ->> 'source_id' in (pg_temp.i('0e01')::text, pg_temp.i('0e02')::text, pg_temp.i('0e04')::text)),
-  '0e04 80/80/0/2026-02-02/T-2/false, 0e01 100.00/30/70.00/T-1/true, 0e02 200.00/0/0/false', 'a paid line keeps its amount and its day, and a part-paid line shows what is left');
-select is(pg_temp.sums(pg_temp.det('00a4', 'L'), 'currencies', null), 'IDR 470 270 200 0 110, USD 55 55 0 0 0', 'the totals follow the payments');
+  '0e04 80/0/has a day/T-2/false, 0e01 30/70.00/T-1/true, 0e02 0/200.00/false', 'a paid line keeps its amount and its day, and a part-paid line shows what is left');
+select is(pg_temp.sums(pg_temp.det('00a4', 'L'), 'currencies', null), 'IDR 470 110, USD 55 0', 'the totals follow the payments');
 
 -- The picker after the decision.
 select is(pg_temp.ids(pg_temp.cand('N')), '0e01=70.00 0e02=200.00 0e08=80.00', 'the picker offers the rest of a part-paid bill and the Not now bill, and no bill that is still on another list');
-select is((select string_agg(right(r ->> 'source_id', 4) || ' ' || coalesce(r -> 'postponed_by' ->> 'title', '-'), ', ' order by r ->> 'source_id') from jsonb_array_elements(pg_temp.cand('N') -> 'rows') r),
+select is((select string_agg(right(r ->> 'source_id', 4) || ' ' || coalesce(r ->> 'postponed_by', '-'), ', ' order by r ->> 'source_id') from jsonb_array_elements(pg_temp.cand('N') -> 'rows') r),
   '0e01 -, 0e02 January, 0e08 -', 'the picker names the list that postponed a bill');
+select is((select string_agg(right(r ->> 'source_id', 4) || ' ' || coalesce(r ->> 'on_list_title', '-'), ', ' order by r ->> 'source_id') from jsonb_array_elements(pg_temp.cand('N') -> 'rows') r),
+  '0e01 January, 0e02 -, 0e08 -', 'the picker names the decided list that holds the rest of a bill');
 insert into made values ('K', pg_temp.run('00a4', $$ select payment_list_create('February') $$)::uuid);
 select pg_temp.run('00a4', format('select payment_list_add_items(%L, %L)', pg_temp.m('K'), jsonb_build_array(jsonb_build_object('source_kind', 'bill', 'source_id', pg_temp.i('0e02')))));
 select pg_temp.run('00a4', format('select payment_list_send(%L, %L)', pg_temp.m('K'), pg_temp.i('00a2')));
 update payment_lists set sent_at = now() + interval '1 day' where id = pg_temp.m('K');
 select pg_temp.run('00a2', format('select payment_list_decide(%L, %L)', pg_temp.line('K', '0e02'), 'not_now'));
-select is((pg_temp.cand('N', 'inv-0e02') -> 'rows' -> 0 -> 'postponed_by' ->> 'title'), 'February', 'the picker names the last list that postponed a bill');
+select is((pg_temp.cand('N', 'inv-0e02') -> 'rows' -> 0 ->> 'postponed_by'), 'February', 'the picker names the last list that postponed a bill');
 delete from payment_lists where id = pg_temp.m('K');
 select is((select string_agg(e ->> 'kind' || ' ' || (e ->> 'actor_name'), ', ') from (select e from jsonb_array_elements(pg_temp.det('00a4', 'L') -> 'events') with ordinality x(e, n) where e ->> 'kind' in ('sent', 'decided') order by n) z),
   'sent Finance, decided Executive', 'the history names the person of each step');
@@ -213,8 +215,8 @@ update profiles set role = 'Executive' where id = pg_temp.i('00a2');
 select is(pg_temp.titles(pg_temp.idx('00a4', null, 1)) || ' then ' || pg_temp.titles(pg_temp.idx('00a4', pg_temp.idx('00a4', null, 1) -> 'next_cursor', 1)), 'Next then January', 'the pages hold every list once');
 select is(pg_temp.idx('00a4') -> 'next_cursor', 'null', 'the last page has no cursor');
 select is((select r - 'id' - 'created_at' - 'sent_at' - 'decided_at' - 'planned_date' from jsonb_array_elements(pg_temp.idx('00a4') -> 'rows') r where r ->> 'title' = 'January'),
-  '{"title": "January", "status": "ready", "created_by_name": "Finance", "sender_name": "Finance", "decider_name": "Executive", "lines": 6, "undecided": 0, "waits_for_me": false,
-    "amounts": [{"currency": "IDR", "total": 470.00, "paid": 110}, {"currency": "USD", "total": 54.50, "paid": 0}]}'::jsonb, 'a list shows its people, its lines and its amount for each currency');
+  '{"title": "January", "status": "ready", "sender_name": "Finance", "decider_name": "Executive", "line_count": 6, "paid_count": 1,
+    "totals": [{"currency": "IDR", "amount": 470.00}, {"currency": "USD", "amount": 54.50}]}'::jsonb, 'a list shows its people, its lines and its amount for each currency');
 
 -- ── more bills than one page ───────────────────────────────────────────────────────────────────────
 set local session_replication_role = replica;

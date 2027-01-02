@@ -92,4 +92,3 @@ drop function public.payment_list_log(uuid, uuid, uuid, text, text, jsonb);
 drop function public.payment_list_may_read(public.payment_lists);
 drop function public.payment_list_lock(uuid, text[]);
 drop function public.payment_list_item_facts(uuid, uuid[], uuid[]);
-drop function public.payment_list_open_amounts(uuid, uuid[]);

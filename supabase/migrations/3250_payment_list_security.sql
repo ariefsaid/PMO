@@ -8,7 +8,7 @@
 create policy payment_lists_select on public.payment_lists for select to authenticated using (
   org_id = (select public.auth_org_id())                                                                                              -- mut:pl_sec_org
   and (select public.is_active_member())                                                                                              -- mut:pl_sec_active
-  and (select public.actor_shown_prices())                                                                                            -- mut:pl_sec_prices
+  and (select public.actor_may_see_prices_now())                                                                                            -- mut:pl_sec_prices
   and ((select public.auth_role()) in ('Finance', 'Executive', 'Admin')                                                               -- mut:pl_sec_role
        or decider_id = (select auth.uid()) or sender_id = (select auth.uid())));                                                      -- mut:pl_sec_named
 -- A line and an event follow their list: the inner read of payment_lists passes the policy above.
