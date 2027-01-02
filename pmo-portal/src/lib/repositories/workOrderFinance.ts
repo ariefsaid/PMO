@@ -10,12 +10,14 @@ import {
   parseCostAmountRows, parsePlanRows, parseSplitRows,
   getDashboardWorkOrderCosts,
   listProjectCostAmounts,
+  listCarriedClaimAmounts,
   listProjectPlanLines,
   setWorkOrderPlan,
   getSharedSplit,
   setSharedSplit,
   clearSharedSplit,
   type PlanChange,
+  type CarriedClaimAmount,
 } from '@/src/lib/db/workOrderFinance';
 import { listProjectWorkOrders } from '@/src/lib/db/workOrders';
 import { parseBillingRows, listWorkOrderBilling, type WorkOrderBillingRow } from '@/src/lib/db/workOrderBilling';
@@ -153,6 +155,8 @@ export const workOrderFinanceRepository = {
     if (isRefused(err)) return [];
     throw err;
   })),
+  /** The part of each paid claim that Spent leaves out, because a counted purchase carries it. A refusal is an error, never an empty list: an empty list would show the whole claim. */
+  carriedClaimAmounts: (projectId: string): Promise<CarriedClaimAmount[]> => wrap(() => listCarriedClaimAmounts(projectId)),
   /** One request; every project still uses the project tab's parsers and rollup. */
   packEarnedBilled: (): Promise<PackEarnedBilled> => wrap(async () => {
     const { rows, names, sources } = await readPackEarnedBilled();

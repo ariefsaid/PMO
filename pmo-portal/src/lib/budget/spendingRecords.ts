@@ -29,6 +29,8 @@ interface SpendingRecordSources {
   purchases: readonly ProcurementWithRefs[];
   /** The project's cost records; used only when Spent is built from PMO's own records. */
   costLines: readonly CostAmountLine[];
+  /** Per claim, the part that a counted purchase carries and Spent leaves out (migration 3310). Used only when Spent is built from PMO's own records. */
+  carriedClaims?: readonly { claim_id: string; amount: string }[];
 }
 
 const path = (root: string, id: string) => `/${root}/${encodeURIComponent(id)}`;
@@ -40,16 +42,24 @@ const sorted = (records: SpendingRecord[]) =>
  * The records of one category that this person can read and open. A supplier invoice or a purchase appears only when the
  * purchase itself is in the person's own purchase list, so nothing here goes past what they can already open.
  */
-export function spendingRecords({ category, pmoBasis, claims, purchases, costLines }: SpendingRecordSources): SpendingRecord[] {
+export function spendingRecords({ category, pmoBasis, claims, purchases, costLines, carriedClaims = [] }: SpendingRecordSources): SpendingRecord[] {
   const inCategory = (value: string | null) => (value || UNCATEGORIZED) === category;
+  // Spent counts a claim without the lines that a counted purchase carries: the list shows the same part, in exact money.
+  const carried = new Map(pmoBasis ? carriedClaims.map((row) => [row.claim_id, moneyUnits(row.amount) ?? 0n]) : []);
   const records: SpendingRecord[] = claims
     // An accounting ledger holds a claim from its approval; PMO's own figure counts it once it is paid.
     .filter((claim) => claim.kind === 'claim' && inCategory(claim.budget_category)
       && (claim.status === 'Paid' || (!pmoBasis && claim.status === 'Approved')))
-    .map((claim) => ({
-      key: `claim:${claim.id}`, kind: 'claim', name: claim.title || claim.claim_number, party: claim.claimant?.full_name ?? null,
-      date: null, amount: Number(claim.amount), currency: claim.currency, href: path('expenses', claim.id),
-    }));
+    .flatMap((claim): SpendingRecord[] => {
+      const taken = carried.get(claim.id);
+      // A claim of which nothing counts is not in Spent, so it is not in the list.
+      const counted = taken === undefined ? null : (moneyUnits(Number(claim.amount).toFixed(2)) ?? 0n) - taken;
+      if (counted === 0n) return [];
+      return [{
+        key: `claim:${claim.id}`, kind: 'claim', name: claim.title || claim.claim_number, party: claim.claimant?.full_name ?? null,
+        date: null, amount: counted === null ? Number(claim.amount) : Number(moneyText(counted)), currency: claim.currency, href: path('expenses', claim.id),
+      }];
+    });
 
   const readable = purchases.filter((purchase) => inCategory(purchase.budget_category));
   if (!pmoBasis) {
