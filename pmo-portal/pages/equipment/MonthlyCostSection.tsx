@@ -53,6 +53,12 @@ function useWorkingDaysIn(enabled: boolean): (day: string) => number | null {
   };
 }
 
+/** Who may save the monthly cost of an owned machine. The record and the daily profit list share this rule. */
+export function useMaySetMachineCost(): boolean {
+  const { realRole, effectiveRole } = useEffectiveRole();
+  return usePermission()('transition', 'equipmentAvailability', { record: { viewOnly: realRole !== effectiveRole, ownership: 'owned' } });
+}
+
 /** The monthly cost of a machine, for daily profit. An owned machine has its own cost; a rented machine reads its rental terms. */
 export function MonthlyCostSection({ asset }: { asset: Asset }) {
   const may = usePermission();

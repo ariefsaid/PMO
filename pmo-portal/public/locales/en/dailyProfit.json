@@ -104,7 +104,7 @@
     "amount": "Amount",
     "and": "{{a}} and {{b}}",
     "capacity": "Unused capacity {{amount}} ({{share}})",
-    "change": "This day changed after it was complete",
+    "change": "This past day changed",
     "changeCause": {
       "bill": "A bill arrived.",
       "record": "A record changed.",
@@ -113,6 +113,7 @@
     },
     "changeHidden": "The amount of the change is not shown for your role.",
     "changeProfit": "Old profit {{old}}, new profit {{new}}.",
+    "countedWithPurchase": "Counted with its purchase",
     "estimateMark": "Estimate",
     "estimateNote": "Estimate, bill not yet here",
     "estimatePart": "with estimates {{amount}}",
@@ -147,9 +148,16 @@
     "waitsReports_other": "{{count}} site reports wait for validation."
   },
   "error": {
+    "DP_BAD_AMOUNT": "Enter an amount above 0 with at most 2 decimals. A price per litre can have 4.",
+    "DP_BAD_DATE": "Enter a date between 2000 and 2100.",
     "DP_NOT_FOUND": "This record was not found. It may have been removed; refresh the page.",
+    "DP_NOT_FUTURE": "This move has started, so it cannot be cancelled. Move to another project instead.",
+    "DP_NOT_OWNED": "This machine is rented. Its cost comes from the rental terms, so it has no monthly cost.",
+    "DP_NO_TERMS": "No rental terms of this machine cover these days. They say which cost this bill replaces. Add the rental terms first, then save again.",
     "DP_PERIOD": "Choose a period of at most 366 days, with the start before the end.",
-    "DP_ROLE": "Your role cannot do this. Ask your administrator."
+    "DP_ROLE": "Your role cannot do this. Ask your administrator.",
+    "DP_STALE": "Someone else changed this meanwhile. Check the new values, then save again.",
+    "DP_VENDOR_WORKER": "This person belongs to a vendor, so they have no home project."
   },
   "fuel": {
     "archive": "Archive",
@@ -291,6 +299,7 @@
     "all": "All {{count}}",
     "columns": {
       "action": "Action",
+      "code": "Code",
       "machine": "Machine",
       "person": "Person",
       "reason": "Reason",
@@ -298,6 +307,11 @@
     },
     "countsOnly": "Your role sees the counts only.",
     "empty": "Everyone and every machine is counted",
+    "export": "Download list",
+    "exportDone": "The file is ready",
+    "exportFailed": "PMO could not write the file.",
+    "exportMachines": "Machines not counted",
+    "exportPeople": "People not counted",
     "footMachines_one": "Showing {{shown}} of {{count}} machine",
     "footMachines_other": "Showing {{shown}} of {{count}} machines",
     "footPeople_one": "Showing {{shown}} of {{count}} person",
@@ -424,8 +438,6 @@
     "exportFailed": "PMO could not read every day, so it wrote no file.",
     "exportFailedTitle": "File not created",
     "exportPlain": "Export",
-    "exportRows_one": "Export {{count}} row",
-    "exportRows_other": "Export {{count}} rows",
     "export_one": "Export {{count}} day",
     "export_other": "Export {{count}} days",
     "filter": "Filter",

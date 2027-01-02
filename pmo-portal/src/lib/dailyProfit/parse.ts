@@ -77,7 +77,7 @@ const change: Check = (v, at) => {
 
 const record = shape({
   groupKey, kind: oneOf('attendance', 'timesheet', 'machine_use', 'stock_issue', 'receipt', 'payment', 'expense', 'progress', 'fuel', 'rent', 'people_total', 'machine_total'),
-  recordId: orNull(text), label: text, hours: orNull(num), amount: orNull(num), isEstimate: flag, unused: flag, missing: flag, foreign: flag,
+  recordId: orNull(text), label: text, hours: orNull(num), amount: orNull(num), isEstimate: flag, unused: flag, missing: flag, foreign: flag, countedWithPurchase: flag,
 });
 
 /** The answer itself, unchanged, once it has passed its check. */

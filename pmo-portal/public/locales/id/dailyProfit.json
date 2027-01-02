@@ -104,7 +104,7 @@
     "amount": "Jumlah",
     "and": "{{a}} dan {{b}}",
     "capacity": "Kapasitas tak terpakai {{amount}} ({{share}})",
-    "change": "Hari ini berubah setelah lengkap",
+    "change": "Hari yang lalu ini berubah",
     "changeCause": {
       "bill": "Tagihan datang.",
       "record": "Catatan berubah.",
@@ -113,6 +113,7 @@
     },
     "changeHidden": "Jumlah perubahan tidak tampil untuk peran Anda.",
     "changeProfit": "Laba lama {{old}}, laba baru {{new}}.",
+    "countedWithPurchase": "Dihitung bersama pembeliannya",
     "estimateMark": "Estimasi",
     "estimateNote": "Estimasi, tagihan belum ada",
     "estimatePart": "termasuk estimasi {{amount}}",
@@ -147,9 +148,16 @@
     "waitsReports_other": "{{count}} laporan lapangan menunggu validasi."
   },
   "error": {
+    "DP_BAD_AMOUNT": "Isi jumlah di atas 0 dengan paling banyak 2 desimal. Harga per liter boleh 4 desimal.",
+    "DP_BAD_DATE": "Isi tanggal antara tahun 2000 dan 2100.",
     "DP_NOT_FOUND": "Data ini tidak ditemukan. Mungkin sudah dihapus; muat ulang halaman.",
+    "DP_NOT_FUTURE": "Perpindahan ini sudah berlaku, jadi tidak dapat dibatalkan. Pindahkan ke proyek lain.",
+    "DP_NOT_OWNED": "Mesin ini disewa. Biayanya berasal dari ketentuan sewa, jadi tidak punya biaya bulanan.",
+    "DP_NO_TERMS": "Tidak ada syarat sewa mesin ini untuk hari-hari tersebut. Syarat itu menentukan biaya yang diganti tagihan ini. Isi syarat sewa dulu, lalu simpan lagi.",
     "DP_PERIOD": "Pilih periode paling lama 366 hari, dengan tanggal awal sebelum tanggal akhir.",
-    "DP_ROLE": "Peran Anda tidak dapat melakukan ini. Hubungi administrator Anda."
+    "DP_ROLE": "Peran Anda tidak dapat melakukan ini. Hubungi administrator Anda.",
+    "DP_STALE": "Orang lain baru saja mengubah ini. Periksa nilai barunya, lalu simpan lagi.",
+    "DP_VENDOR_WORKER": "Orang ini milik vendor, jadi tidak punya proyek penempatan."
   },
   "fuel": {
     "archive": "Arsipkan",
@@ -291,6 +299,7 @@
     "all": "Semua {{count}}",
     "columns": {
       "action": "Tindakan",
+      "code": "Kode",
       "machine": "Mesin",
       "person": "Orang",
       "reason": "Alasan",
@@ -298,6 +307,11 @@
     },
     "countsOnly": "Peran Anda hanya melihat jumlahnya.",
     "empty": "Semua orang dan mesin sudah terhitung",
+    "export": "Unduh daftar",
+    "exportDone": "Berkas siap",
+    "exportFailed": "PMO tidak dapat membuat berkas.",
+    "exportMachines": "Mesin yang tidak dihitung",
+    "exportPeople": "Orang yang tidak dihitung",
     "footMachines_one": "Menampilkan {{shown}} dari {{count}} mesin",
     "footMachines_other": "Menampilkan {{shown}} dari {{count}} mesin",
     "footPeople_one": "Menampilkan {{shown}} dari {{count}} orang",
@@ -424,8 +438,6 @@
     "exportFailed": "PMO tidak dapat membaca setiap hari, jadi tidak ada berkas yang dibuat.",
     "exportFailedTitle": "Berkas tidak dibuat",
     "exportPlain": "Ekspor",
-    "exportRows_one": "Ekspor {{count}} baris",
-    "exportRows_other": "Ekspor {{count}} baris",
     "export_one": "Ekspor {{count}} hari",
     "export_other": "Ekspor {{count}} hari",
     "filter": "Filter",

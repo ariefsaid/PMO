@@ -101,6 +101,7 @@ export interface DayRecord {
   unused: boolean;
   missing: boolean;
   foreign: boolean;
+  countedWithPurchase: boolean; // an expense line whose purchase carries the cost: no amount of its own, and no missing price
 }
 /** A site report of the day. Every status but 'validated' waits for validation. */
 export interface DayReport { id: string; status: 'waiting_check' | 'submitted' | 'returned' | 'validated' }
