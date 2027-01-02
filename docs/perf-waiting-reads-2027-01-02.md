@@ -60,7 +60,7 @@ The cause is the payment request work together with its data. Inside the three r
 |---|---|---|---|
 | `payment_list_open_amounts` | 3235 | Joined the bills and the payments of 11,103 purchases row by row. The planner expected about 10 purchases, because it plans this function before it knows the values. | More than 40 s in the home list |
 | `supplier_open_balances` | 3253 | Joined 18,401 purchases with 9,529 paid purchases row by row, which is 130 million comparisons. | 15 s in the home list |
-| `payment_request_decider` | 3240, 3244 | Worked out the full list of holders for each waiting step: the budget figures of the project, and a check of each person. | 1.6 s of 2.0 s in the waiting list of an Executive, who holds 237 steps. A Finance member holds 1,300 steps and waits longer. |
+| `payment_request_decider` | 3240, 3244 | Worked out the full list of holders for each waiting step: the budget figures of the project, and a check of each person. | 1.6 s of 2.0 s in the waiting list of an Executive, who holds 237 steps. A Finance member holds 1,520 steps and waits longer. |
 | `spend_route_stand_ins` | 2951, also on dev | Prepared its query again for each purchase and each claim, also where the route has no stand-ins. | 0.4 s for 474 rows |
 
 The first two parts are in the home list of Finance, Executive and Admin only. The third part is in all three reads, because all three ask `my_waiting_decisions`.

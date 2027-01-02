@@ -20,7 +20,9 @@
     "payment_request_refresh_readers(uuid)",
     "payment_request_requested_by(uuid,uuid)",
     "payment_request_similar_bills(uuid)",
+    "payment_request_project_holders_many(uuid[])",
     "payment_request_step_holders(uuid,text)",
+    "payment_request_step_holders_many(uuid[],text[])",
     "payment_request_step_seen(uuid,text)",
     "payment_request_step_team(uuid,text)"
   ]
