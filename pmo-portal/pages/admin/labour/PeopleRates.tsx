@@ -40,7 +40,7 @@ export function usePeopleRates({ query, classes, text, canManage, view, search, 
     { key: 'rate', header: t('administration:labourCost.rate', 'Rate'), size: 300, hideable: false, cell: (p) => <div className="flex flex-col items-start gap-1">
       {p.rate && <span>{text.money(p.rate.amount)} {text.basis(p.rate.basis)}</span>}
       {p.rate && p.rate.source !== 'own' && <span className="text-muted-foreground">{text.source(p.rate)}</span>}
-      {(hasUnpriced(p) || !p.rate) && <span className="flex flex-wrap items-center gap-x-3 gap-y-1">
+      {(hasUnpriced(p) || !p.rate) && <span className="flex w-full flex-wrap items-center justify-between gap-x-3 gap-y-1">
         <span className={hasUnpriced(p) ? 'text-warning-foreground' : 'text-muted-foreground'}>{hasUnpriced(p)
           ? t('hoursWaiting', '{{hours}} hours not priced yet', { count: Number(p.unpricedHours), hours: text.number(p.unpricedHours) }) : t('noRate', 'No rate')}</span>
         {canManage && <Button variant="outline" size="sm" className="max-sm:min-h-11" data-set-rate={personKey(p)} aria-label={t('setRateFor', 'Set rate for {{name}}', { name: p.name })}

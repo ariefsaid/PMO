@@ -82,7 +82,7 @@ const GROUPS = {
     'replace_erp_ple_voucher_rows(uuid,text,text,text,jsonb,text[])', 'replace_erp_snapshot(text,uuid,jsonb)', 'sync_erpnext_payment_inflight_bills()',
   ],
   'a counter, a log or a derived row that the database rewrites itself: no person opened a list': [
-    'attendance_generate_timesheet(uuid,date)', 'cus_adjust_plan_line(uuid,uuid,numeric,text)', 'cus_generate_plan(uuid)', 'mrq_sync_step_notifications(uuid)',
+    'attendance_generate_timesheet(uuid,date)', 'cus_adjust_plan_line(uuid,uuid,numeric,text)', 'cus_generate_plan(uuid)', 'labour_cost_days_refresh()', 'mrq_sync_step_notifications(uuid)',
     'payment_request_refresh_readers(uuid)',
     'qcr_evaluate_items(uuid[])', 'rate_limit_hit(text,int,int)', 'record_changes_write()', 'scheduled_report_tick()', 'set_stock_issue_cost_date(date)',
   ],

@@ -462,6 +462,10 @@ insert into public.labour_cost_rates (id, org_id, subject_kind, person_id, class
          'person', profile, 'a6120000-0000-4000-8000-00000000030f', 'hourly', 1, current_date from _iso_a;
 insert into public.labour_cost_changes (id, org_id, kind)
   select 'a6120000-0000-4000-8000-00000000f310', 'a6120000-0000-4000-8000-00000000000a', 'isolation' from _iso_a;
+insert into public.labour_cost_days (org_id, project_id, work_date, amount, hours, unpriced_hours)
+  select 'a6120000-0000-4000-8000-00000000000a', project, current_date, 1, 1, 0 from _iso_a;
+insert into public.labour_cost_days_stale (org_id, first_date, last_date)
+  select 'a6120000-0000-4000-8000-00000000000a', current_date, current_date from _iso_a;
 insert into public.leave_types (id, org_id, name)
   select 'a6120000-0000-4000-8000-000000000311', 'a6120000-0000-4000-8000-00000000000a', 'Isolation leave' from _iso_a;
 insert into public.leave_requests (id, org_id, person_id, leave_type_id, start_date, end_date, entered_by)
