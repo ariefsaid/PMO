@@ -6,6 +6,7 @@
 import { test, expect, type Locator, type Page } from '@playwright/test';
 import { exactly, pickComboboxOption, visibleToast } from './helpers';
 import { need, ok, runId, serviceClient } from './support/jobFixtures';
+import { inDays } from './support/jobJourney';
 import { createJobRoleUser, removeJobOrganization } from './support/jobRoleUser';
 
 test.setTimeout(120_000);
@@ -36,7 +37,7 @@ test.beforeEach(async () => {
     currency: 'USD', total_value: 5000, approved_total_value: 5000,
   }).select('id, title').single());
   ok('purchase request', await db.from('purchase_requests').insert({ org_id: orgId, procurement_id: purchase.id, status: 'Approved' }));
-  ok('receipt', await db.from('procurement_receipts').insert({ org_id: orgId, procurement_id: purchase.id, status: 'Complete', receipt_date: '2026-10-01' }));
+  ok('receipt', await db.from('procurement_receipts').insert({ org_id: orgId, procurement_id: purchase.id, status: 'Complete', receipt_date: inDays(-14) }));
 });
 
 test.afterEach(async () => {
@@ -68,7 +69,7 @@ async function fillInvoice(page: Page, facts: { description: string; number: str
   const fields = form(page);
   await fields.getByLabel(/^Description/).fill(facts.description);
   await fields.getByLabel(/^Invoice number/).fill(facts.number);
-  await fields.getByLabel(/^Invoice date/).fill('2026-10-05');
+  await fields.getByLabel(/^Invoice date/).fill(inDays(-10));
   await fields.getByLabel(/^Amount/).fill(facts.amount);
   await fields.getByLabel(/^Tax treatment/).selectOption('exclusive');
   await fields.getByLabel(/^Tax amount/).fill(facts.tax);

@@ -168,6 +168,9 @@ export type Entity =
   | 'orgPerformanceIndices'
   | 'sharedCostSplit'
   | 'labourCost'
+  | 'personHomeProject'
+  | 'machineHomeProject'
+  | 'machineMonthlyCost'
   | 'vendorTaxDefault'
   | 'supplyRisk'
   | 'orgProjectNumbering'
@@ -351,6 +354,9 @@ const DELIVERY: Role[] = ['Admin', 'Executive', 'Project Manager']; // delivery 
 const MASTER_DATA: Role[] = [...MASTER_DATA_ROLES]; // incl. Finance
 /** #1072: who may approve spend and has the Approvals entry by role: `holds_spend_approval_authority`, rank ≥ Project Manager (ADR-0070). */
 export const APPROVER_ROLES: readonly Role[] = ['Admin', 'Executive', 'Finance', 'Project Manager'];
+/** Who can be named for a step of a payment request, as payment_request_person_may_hold (3231): no light account and no Billing Officer. */
+export const mayHoldPaymentStep = (person: { role: Role; built_in_role?: string | null }): boolean =>
+  APPROVER_ROLES.includes(person.role) && !isLightRoleKey(person.built_in_role) && person.built_in_role !== 'billing_officer';
 const ARCHIVE_ROLES: Role[] = ['Admin', 'Executive'];
 const MONEY_AUTHORITY: Role[] = ['Admin', 'Executive', 'Finance']; // contract_value-on-won SoD
 const CONFIRM_BAST: Role[] = ['Admin', 'Finance']; // BAST confirmation / any-draft withdrawal (DD-CQ-8)
@@ -1563,6 +1569,12 @@ const POLICY: Partial<Record<Entity, Partial<Record<Action, Predicate>>>> = {
   sharedCostSplit: { manage: allow(['Admin', 'Executive', 'Finance']) },
   // #2670: labour cost rates, classes and the switch. Mirrors save_labour_cost_*/RLS of 1250 (Admin, Finance write; Executive also reads). UX ONLY.
   labourCost: { view: allow(['Admin', 'Finance', 'Executive']), manage: allow(['Admin', 'Finance']) },
+  // Daily profit charges a day without a field record to the home project. The record and the left-out list ask the same entry. UX ONLY: the
+  // save functions decide. View-as is view-only.
+  personHomeProject: { set: (role, ctx) => ctx.record?.viewOnly !== true && (has(['Admin', 'Finance'], role) || holds(ctx, 'hr_officer')) },
+  machineHomeProject: { set: (role, ctx) => ctx.record?.viewOnly !== true && equipmentManagerRights(role, ctx) },
+  // The monthly cost of a machine: who runs the machines, the Equipment Officer job role and Finance.
+  machineMonthlyCost: { set: (role, ctx) => ctx.record?.viewOnly !== true && (role === 'Finance' || equipmentManagerRights(role, ctx) || holds(ctx, 'equipment_officer')) },
   /**
    * #2576 work-order sections. UX ONLY — work_order_sections RLS + guard_work_order_section (1095) and
    * set_work_order_plan (1096) are the authority (ADR-0016).

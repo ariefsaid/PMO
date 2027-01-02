@@ -105,7 +105,7 @@ import { RequestPaymentAction } from './payment-requests/slots/RequestPaymentAct
 import { useMayRequestPayment } from './payment-requests/useMayRequestPayment';
 import { PaidBillReference } from './payment-requests/slots/PurchaseReference';
 import { TaxChooser } from './payment-requests/slots/TaxChooser';
-import { collectStepEntries, paidStepTaxKey, useStepReason } from './payment-requests/steps/stepEntry';
+import { paidStepTaxKey, useStepReason, useStepStore, StepEntryProvider } from './payment-requests/steps/stepEntry';
 import { RecordCaptureForm, type CreateRecordInput, type RecordKind } from './procurement/RecordCaptureForm';
 import { DecisionSupportPanel } from '@/src/components/procurement/DecisionSupportPanel';
 import { PANEL_VISIBLE_STATUSES } from '@/src/lib/procurement/computeBudgetSignal';
@@ -402,6 +402,7 @@ const ProcurementDetails: React.FC = () => {
       replace: true,
       state: withTabSwitchNavState(location.state),
     });
+  const { collectStepEntries } = useStepStore();
   const payTaxReason = useStepReason(procurementId ? paidStepTaxKey(procurementId) : null);
   const { pendingConfirm, setPendingConfirm, onActionClick, commitConfirm, recordOrder, supplierSaved, submitVICapture, confirmInFlight } =
     useProcurementDecision(detailQuery.data, mutations, {
@@ -1444,4 +1445,4 @@ const ProcurementDetails: React.FC = () => {
   );
 };
 
-export default ProcurementDetails;
+export default function ProcurementDetailsPage() { return <StepEntryProvider><ProcurementDetails /></StepEntryProvider>; }

@@ -1,3 +1,4 @@
+import { FormDialog } from '@/src/components/blocks/dialogs/FormDialog';
 import React, { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Button } from '@/src/components/blocks/ActionButton';
@@ -9,7 +10,6 @@ import { useOrgToday } from '@/src/hooks/useOrgToday';
 import { formatDay } from '@/src/lib/format';
 import { ISO_DAY } from '@/src/lib/parseDayInput';
 import { refusalLine, useRefusalText } from '@/src/lib/refusals';
-import { ListDialog } from './listParts';
 
 /** A new list needs one thing: the date on which its bills are paid. The date is also its name. */
 export const NewListDialog: React.FC<{ onClose: () => void; onCreated: (list: { id: string; title: string }) => void | Promise<void> }> = ({ onClose, onCreated }) => {
@@ -28,12 +28,12 @@ export const NewListDialog: React.FC<{ onClose: () => void; onCreated: (list: { 
     } catch (err) { setError(refusalLine(refused(err))); setBusy(false); }
   };
   return (
-    <ListDialog title={t('newList')} onClose={onClose} busy={busy} footer={<>
+    <FormDialog title={t('newList')} onClose={onClose} busy={busy} footer={<>
       <Button variant="ghost" onClick={onClose} disabled={busy}>{t('cancel')}</Button>
       <Button onClick={() => void submit()} loading={busy} disabled={!ISO_DAY.test(date)}>{t('create.submit')}</Button>
     </>}>
       <DateField id="payment-list-date" label={t('create.date')} required value={date} onChange={setDate} />
       {error && <StatusNotice tone="error" density="inset" foreground role="alert" icon={<Icon name="alert" aria-hidden className="text-destructive" />} title={t('create.failed')}><p>{error}</p></StatusNotice>}
-    </ListDialog>
+    </FormDialog>
   );
 };

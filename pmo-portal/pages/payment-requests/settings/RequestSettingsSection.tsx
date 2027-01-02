@@ -21,14 +21,13 @@ import { DataTable, type Column } from '@/src/components/templates/table';
 import { useOrgCurrency } from '@/src/hooks/useOrgCurrency';
 import { usePaymentRequestMutations, usePaymentRequestSettings } from '@/src/hooks/useProcurementRecords';
 import { formatCurrency } from '@/src/lib/format';
-import type { PaymentRequestDocKind, PaymentRequestSettings } from '@/src/lib/paymentRequests/contract';
+import { DOC_KINDS, type PaymentRequestDocKind, type PaymentRequestSettings } from '@/src/lib/paymentRequests/contract';
 import { orgSwitchKey } from '@/src/lib/routeQueries/useOrgSwitch';
 import { parseRefusal, useRefusalText } from '@/src/lib/refusals';
 import { RequiredDocumentDialog } from './RequiredDocumentDialog';
 import { numberText, settingsOnScreen, WIDTH_RANGE, type SettingsDraft } from './requestSettings';
 
 type DocumentRow = PaymentRequestSettings['required_documents'][number];
-const KINDS: readonly PaymentRequestDocKind[] = ['goods', 'service', 'rental'];
 
 /** The switch, the request number and the required documents (`usePaymentRequestSettings`). Host: the payment request group of `pages/admin/panels/AccountingLater.tsx`. Its heading has the id `payment-requests`, which is where the settings catalogue links. */
 export const RequestSettingsSection: React.FC = () => {
@@ -98,7 +97,7 @@ export const RequestSettingsSection: React.FC = () => {
     { key: 'from', header: t('documents.from', 'Required from'), align: 'num', cell: (d) => (d.min_amount === null ? <span className="text-muted-foreground">{t('documents.everyAmount', 'Every amount')}</span> : formatCurrency(Number(d.min_amount), currency)) },
     { key: 'tax', header: t('paymentRequests:step.tax', 'Tax check'), cell: (d) => (d.tax_document ? <StatusBadge tone="info" icon={<Icon name="check" aria-hidden />}>{t('documents.taxDocument', 'Tax document')}</StatusBadge> : <span className="text-muted-foreground">—</span>) },
   ];
-  const rows = KINDS.flatMap((kind) => stored.required_documents.filter((d) => d.kind === kind).sort((a, b) => a.sort - b.sort));
+  const rows = DOC_KINDS.flatMap((kind) => stored.required_documents.filter((d) => d.kind === kind).sort((a, b) => a.sort - b.sort));
   const kindName = (kind: PaymentRequestDocKind) => ({ goods: t('paymentRequests:docKind.goods', 'Goods'), service: t('paymentRequests:docKind.service', 'Service'), rental: t('paymentRequests:docKind.rental', 'Rental') })[kind];
   const addLabel = t('documents.add', 'Add a required document');
 

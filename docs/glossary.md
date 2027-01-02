@@ -1631,3 +1631,19 @@ The read-only Finance screen listing what the CLI loaded at go-live (stock per l
 **Not in daily profit** (*tidak termasuk laba harian*) — project cost that only the connected accounting system holds, on the ledger accounts that an Admin lists. It stands beside the profit with its date and is never in it.
 
 **People and machines not counted** (*orang dan mesin belum terhitung*) — people and machines that no day can charge, because a rate, a cost, or both a field record and a home project are missing.
+
+## Payment requests (#3945)
+
+**Payment request** (*permintaan pembayaran*) — a member's request to pay one supplier invoice, with its documents. It starts from a purchase, or it creates a purchase that goes through normal purchase approval. It adds no cost by itself. Its approval makes exactly one **supplier bill**, and that bill holds the cost and the money owed.
+
+**Required document** (*dokumen wajib*) — a document that a payment request needs before it can be sent. An Admin lists the documents for each of three kinds: goods, service and rental. The requester picks the kind on the request. The kind does not depend on the organisation's purchase types.
+
+**Step** and **holder** (*langkah*, *pemegang*) — one check or decision on a payment request, and the people who can do it now. The steps are the project approval, the document check, the tax check and the Finance approval. An Admin names the holders of the last three.
+
+**Fast track** (*jalur cepat*) — the route of a payment that cannot wait. One check by an Executive or a Finance approver replaces the other steps. The required documents stay required. The person who pays chooses the withheld tax before the first payment. An organisation turns it on.
+
+**Payment list** (*daftar pembayaran*) — the unpaid bills and approved expense claims that Finance proposes to pay on one date. The order of the rows is the priority. One named Executive or Admin, the **decider**, marks each line "Pay" or "Not now". The list records no payment by itself.
+
+**Accounting reference** (*referensi akuntansi*) — the number of the entry in the organisation's own books. Finance types it on a request, a bill or a payment, or imports it from a file. PMO does not send it anywhere.
+
+**Imported request** (*permintaan yang diimpor*) — an earlier request that an Admin loads from a file. It is a record only: it adds no cost, no bill and no payment.

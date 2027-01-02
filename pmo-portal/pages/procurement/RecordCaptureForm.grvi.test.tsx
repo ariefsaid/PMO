@@ -1,3 +1,4 @@
+import { StepEntryProvider } from '@/pages/payment-requests/steps/stepEntry';
 /**
  * RecordCaptureForm — Goods Receipt + Supplier Invoice folding (refactor:
  * procurement-detail-dedup). These specs lock the BEHAVIORAL CONTRACT the GR/VI
@@ -39,7 +40,7 @@ beforeEach(() => {
   subcontractPosition.isError = false;
 });
 afterEach(() => resetActiveLocale());
-import { render, screen, waitFor, within } from '@testing-library/react';
+import { render as rtlRender, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import React from 'react';
 import { ToastProvider } from '@/src/components/blocks/Toast';
@@ -345,3 +346,6 @@ describe('RecordCaptureForm — Bahasa capture labels (#2345 row 11)', () => {
     expect(within(pr).getByRole('button', { name: 'Simpan permintaan pembelian' })).toBeInTheDocument();
   });
 });
+
+const render = ((ui: Parameters<typeof rtlRender>[0], options?: Parameters<typeof rtlRender>[1]) =>
+  rtlRender(ui, { ...options, wrapper: StepEntryProvider })) as typeof rtlRender;

@@ -20,6 +20,7 @@ import { useIsNarrow } from '@/src/hooks/useIsNarrow';
 import { useOrgToday } from '@/src/hooks/useOrgToday';
 import type { HomeProjectRow } from '@/src/lib/dailyProfit/contract';
 import { formatDay } from '@/src/lib/format';
+import { ISO_DAY } from '@/src/lib/parseDayInput';
 import { projectDisplayName } from '@/src/lib/projectDisplayName';
 import { parseRefusal, useRefusalText } from '@/src/lib/refusals';
 import { addDays } from '@/src/lib/reports/months';
@@ -28,7 +29,6 @@ type Subject = { id: string; name: string; code: string };
 /** The sentences that name the person or the machine. `planned` says where the days before a planned move stay. */
 export interface HomeProjectTexts { empty: string; help: string; planned: (project: string) => string }
 
-const ISO_DAY = /^\d{4}-\d{2}-\d{2}$/;
 /** The first allowed ISO date carried by `DP_HOME_NOT_AFTER`'s `details` JSON, if present. */
 function refusalFirstDate(err: unknown): string | null {
   if (parseRefusal(err)?.code !== 'DP_HOME_NOT_AFTER') return null;

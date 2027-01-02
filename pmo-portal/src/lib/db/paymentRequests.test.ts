@@ -4,7 +4,8 @@ const h = vi.hoisted(() => ({ rpc: vi.fn(), upload: vi.fn(), remove: vi.fn(), si
 vi.mock('@/src/lib/supabase/client', () => ({ supabase: { rpc: h.rpc, storage: { from: h.from } } }));
 
 import { AppError } from '@/src/lib/appError';
-import { CLIENT_FUNCTIONS, MAX_FILE_BYTES } from '@/src/lib/paymentRequests/contract';
+import { MAX_FILE_BYTES } from '@/src/lib/paymentRequests/contract';
+import { CLIENT_FUNCTIONS } from '@/src/lib/paymentRequests/contractFixtures';
 import { accountingReferenceRepository } from '@/src/lib/repositories/accountingReferences';
 import { paymentListRepository } from '@/src/lib/repositories/paymentLists';
 import { paymentRequestRepository } from '@/src/lib/repositories/paymentRequests';
@@ -122,6 +123,11 @@ describe('a file of a request', () => {
     await expect(requests.upload({ orgId: 'org', requestId: 'req', file: file(MAX_FILE_BYTES + 1) })).rejects.toThrow('PR_FILE_SIZE');
     await expect(requests.upload({ orgId: 'org', requestId: 'req', file: new File(['x'], 'run.exe') })).rejects.toThrow('File type not allowed');
     expect(h.upload).not.toHaveBeenCalled();
+  });
+
+  it('names the type first when a file is above the limit and of another type', async () => {
+    const both = Object.defineProperty(new File(['x'], 'run.exe'), 'size', { value: MAX_FILE_BYTES + 1 });
+    await expect(requests.upload({ orgId: 'org', requestId: 'req', file: both })).rejects.toThrow('File type not allowed (.exe)');
   });
 
   it('signs a link to open one file', async () => {
