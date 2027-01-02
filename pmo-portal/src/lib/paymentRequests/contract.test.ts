@@ -11,7 +11,7 @@ import {
   FAST_TRACK_BLOCKS, PURCHASE_GATES, READER_REASONS, REFERENCE_ENTITIES, REFERENCE_IMPORT_REASONS, REFUSAL_CODES, REQUEST_EVENT_KINDS, REQUEST_HANDLINGS, REQUEST_STATUSES, REQUEST_STEPS,
   STEP_STATUSES, WITHHELD_TAX_TYPES,
 } from './contract';
-import { CLIENT_FUNCTIONS, DEFAULT_NEXT_NUMBER, DEFAULT_NUMBER_WIDTH, SERVICE_FUNCTIONS } from './contract.testkit';
+import { CLIENT_FUNCTIONS, DEFAULT_NEXT_NUMBER, DEFAULT_NUMBER_WIDTH, SERVICE_FUNCTIONS } from './contractFixtures';
 
 const MIGRATIONS = path.join(fileURLToPath(new URL('../../..', import.meta.url)), '../supabase/migrations');
 const read = (...numbers: string[]) => fs.readdirSync(MIGRATIONS).filter((file) => numbers.some((n) => file.startsWith(`${n}_`))).map((file) => fs.readFileSync(path.join(MIGRATIONS, file), 'utf8')).join('\n');

@@ -5,7 +5,7 @@ vi.mock('@/src/lib/supabase/client', () => ({ supabase: { rpc: h.rpc, storage: {
 
 import { AppError } from '@/src/lib/appError';
 import { MAX_FILE_BYTES } from '@/src/lib/paymentRequests/contract';
-import { CLIENT_FUNCTIONS } from '@/src/lib/paymentRequests/contract.testkit';
+import { CLIENT_FUNCTIONS } from '@/src/lib/paymentRequests/contractFixtures';
 import { accountingReferenceRepository } from '@/src/lib/repositories/accountingReferences';
 import { paymentListRepository } from '@/src/lib/repositories/paymentLists';
 import { paymentRequestRepository } from '@/src/lib/repositories/paymentRequests';
