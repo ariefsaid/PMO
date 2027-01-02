@@ -4,6 +4,8 @@ import type { TFunction } from 'i18next';
 import { Button } from '@/src/components/blocks/ActionButton';
 import { Icon } from '@/src/components/blocks/Icon';
 import { ListState } from '@/src/components/blocks/ListState';
+import { DOT_TONE } from '@/src/components/blocks/tone';
+import { Skeleton } from '@/src/components/shadcn/skeleton';
 import { StatusNotice } from '@/src/components/blocks/StatusNotice';
 import { StatusPill, type StatusVariant } from '@/src/components/blocks/StatusPill';
 import { DataTable, type Column } from '@/src/components/templates/table';
@@ -17,7 +19,12 @@ import type { UseImportWizard } from './useImportWizard';
 
 /** The header is row 1 of the file and indexes are 0-based: the row number the person sees in the spreadsheet. */
 const fileRow = (index: number) => index + 2;
-const PAGE_SIZE = 25;
+/** A page that fits the window at desktop height, so its pager stays in view. */
+const PAGE_SIZE = 10;
+const PAGE_SIZES = [PAGE_SIZE, 25, 50, 100];
+/** One two-line row, and the filters, header and pager around the rows: the frame has its height before the check ends. */
+const ROW_PX = 53;
+const CHROME_PX = 140;
 const CASE_VARIANT: Record<RowCase, StatusVariant> = { refused: 'lost', changed: 'warn', new: 'won', unchanged: 'neutral' };
 
 /** LITERAL keys per case: the i18n completeness gate scans for them. */
@@ -39,6 +46,8 @@ export function ServerPreview<Input>({ wiz, descriptor }: StepProps<Input>) {
   const { status, rows, counts, retryCheck } = wiz.server!;
   // A new check can empty the chosen case; its button is then inactive, so the table shows every row.
   const filter = chosen && counts[chosen] > 0 ? chosen : null;
+  const checking = status === 'checking';
+  const frameRows = Math.min(wiz.counts.total, PAGE_SIZE);
   const shown = filter ? rows.filter((row) => row.case === filter) : rows;
   const show = (next: RowCase | null) => { setChosen(next); setPage(1); };
 
@@ -77,21 +86,24 @@ export function ServerPreview<Input>({ wiz, descriptor }: StepProps<Input>) {
     { key: 'effect', header: t('import:server.effect', 'What happens'), kind: 'text', size: 300, exportValue: (row) => row.effect, cell: (row) => <span className={cn('break-words', row.case === 'refused' && 'text-destructive-text', row.case === 'unchanged' && 'text-muted-foreground')}>{row.effect}</span> },
   ];
 
+  // While the check runs the same table holds grey shapes, so nothing moves when the answers come.
+  const waitingRows = Array.from({ length: frameRows }, (_, index): RowOutcome => ({ index, case: 'unchanged', effect: '' }));
+  const waitingColumns = columns.map((col) => ({ ...col, cell: () => <Skeleton className={col.key === fields[0]?.key ? 'h-9 w-full min-w-12' : 'h-4 w-full min-w-8'} /> }));
+
   return (
     <div className="flex flex-col gap-3">
       <NumberReadingQuestion state={wiz.numberReading} />
-      {status === 'failed' && (
-        <ListState
-          variant="error"
-          title={t('import:server.checkFailed', 'The rows could not be checked')}
-          sub={t('import:wizard.nothingSaved', 'Nothing is saved yet')}
-          retryLabel={t('import:match.retry', 'Try again')}
-          onRetry={retryCheck}
-        />
-      )}
-      {(status === 'checking' || status === 'ready') && (
-        // The same height while the check runs and after it: the window does not jump.
-        <div className="flex min-h-[28rem] flex-col gap-3">
+      {status !== 'waiting' && (
+        <div className="flex flex-col gap-3" style={{ minHeight: frameRows * ROW_PX + CHROME_PX }} aria-busy={checking || undefined}>
+          {status === 'failed' ? (
+            <ListState
+              variant="error"
+              title={t('import:server.checkFailed', 'The rows could not be checked')}
+              sub={t('import:wizard.nothingSaved', 'Nothing is saved yet')}
+              retryLabel={t('import:match.retry', 'Try again')}
+              onRetry={retryCheck}
+            />
+          ) : <>
           <div role="group" aria-label={t('import:server.filter', 'Show rows')} className="flex flex-wrap gap-2">
             {[null, ...ROW_CASES].map((kind) => {
               const count = kind ? counts[kind] : rows.length;
@@ -102,9 +114,10 @@ export function ServerPreview<Input>({ wiz, descriptor }: StepProps<Input>) {
                   size="sm"
                   className="touch-target aria-pressed:border-primary aria-pressed:bg-accent"
                   aria-pressed={filter === kind}
-                  disabled={status === 'checking' || count === 0}
+                  disabled={checking || count === 0}
                   onClick={() => show(kind)}
                 >
+                  {kind === 'refused' && count > 0 && <span aria-hidden className={cn('size-1.5 shrink-0 rounded-full', DOT_TONE.danger)} />}
                   {kind ? caseWord(kind, t) : t('import:server.all', 'All')}
                   {status === 'ready' && <> <span className="tabular-nums text-muted-foreground">{formatNumberWhole(count)}</span></>}
                 </Button>
@@ -112,20 +125,21 @@ export function ServerPreview<Input>({ wiz, descriptor }: StepProps<Input>) {
             })}
           </div>
           <DataTable
-            rows={shown}
-            columns={columns}
+            rows={checking ? waitingRows : shown}
+            columns={checking ? waitingColumns : columns}
             rowKey={(row) => String(row.index)}
-            state={status === 'checking' ? 'loading' : undefined}
-            mobileCardTitle={(row) => t('import:preview.rowNumber', 'Row {{n}}', { n: fileRow(row.index) })}
+            sortable={!checking}
+            mobileCardTitle={(row) => checking ? <Skeleton className="h-5 w-20" /> : t('import:preview.rowNumber', 'Row {{n}}', { n: fileRow(row.index) })}
             accessibleName={t('import:preview.tableName', 'Import row preview')}
             tableId={`components-import-importwizard-server-${descriptor.entity.toLowerCase().replace(/[^a-z0-9]+/g, '-')}`}
-            total={status === 'ready' ? shown.length : undefined}
+            total={checking ? undefined : shown.length}
             paginateRows
-            pagination={{ page, pageSize, onPageChange: setPage, onPageSizeChange: (size) => { setPageSize(size); setPage(1); } }}
+            pagination={{ page, pageSize, pageSizes: PAGE_SIZES, onPageChange: setPage, onPageSizeChange: (size) => { setPageSize(size); setPage(1); } }}
             // One left edge (screen rule 1): rows run to the panel edge so the cell text sits on the panel's own inset.
             embedded
             className="-mx-[var(--table-cell-inset)] w-[calc(100%+2*var(--table-cell-inset))] max-w-none text-control"
           />
+          </>}
         </div>
       )}
     </div>
