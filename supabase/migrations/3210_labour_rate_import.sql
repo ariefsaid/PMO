@@ -170,13 +170,13 @@ begin
 end $$;
 revoke all on function public.labour_own_rate_apply(uuid, jsonb, date, boolean) from public, anon, authenticated;
 
--- The history lock for one new rate of each person in p_rates (the input of labour_own_rate_apply). Answers for each worker: the last
--- settled day that the rate would change, or null when only the single check can tell. A worker who is not in the answer changes none.
--- It compares the newest approved days of each person, the people of one month together. That decides almost every row: a rate that
--- changes settled hours changes the last one. A null is for a rate that leaves the last day as it was and has earlier approved days.
+-- The history lock for one new rate of each person in p_rates (the input of labour_own_rate_apply). Answers for each worker whose
+-- rate would change settled hours the last day that it would change. A worker who is not in the answer changes none.
+-- First it compares the newest approved days of each person, the people of one month together: a rate that changes settled hours
+-- almost always changes the last one. Only for the other people it compares all their days from the start date.
 create function public.labour_own_rates_check(p_org uuid, p_rates jsonb) returns jsonb
 language plpgsql security definer set search_path = public, pg_temp as $$
-declare g record; v_out jsonb := '{}'; v_keys uuid[]; v_before jsonb; v_rate jsonb; v_open uuid[];
+declare g record; v_out jsonb := '{}'; v_rates jsonb; v_rate jsonb; v_left jsonb; v_keys uuid[]; v_from date; v_before jsonb; v_found jsonb;
 begin
   for g in
     with asked as materialized (
@@ -189,27 +189,38 @@ begin
         from asked s cross join lateral (select min(r.effective_from) as starts from public.labour_cost_rates r
                                           where r.worker_id = any(s.keys) and r.archived_at is null and r.effective_from > s.start_on) n
     ), days as materialized (
-      select s.rate, public.labour_last_approved_day(p_org, s.keys, s.start_on, s.reach) as last_day from reach s
+      select s.rate, s.start_on, public.labour_last_approved_day(p_org, s.keys, s.start_on, s.reach) as last_day from reach s
     )
-    select jsonb_agg(d.rate) as rates, min(d.last_day) as first_day, max(d.last_day) as last_day
+    select jsonb_agg(d.rate) as rates, min(d.start_on) as start_day, min(d.last_day) as first_day, max(d.last_day) as last_day
       from days d where d.last_day is not null group by date_trunc('month', d.last_day)
   loop
-    v_keys := array(select k from jsonb_array_elements(g.rates) x cross join lateral unnest(public.labour_person_keys(p_org, (x->>'worker_id')::uuid, null)) k);
-    v_before := public.labour_settled_lines(p_org, v_keys, g.first_day, g.last_day);
-    v_open := '{}';
-    begin
-      for v_rate in select x from jsonb_array_elements(g.rates) x loop
-        if public.labour_own_rate_apply(p_org, v_rate, null, false)->>'case' <> 'unchanged' then v_open := v_open || (v_rate->>'worker_id')::uuid; end if;
-      end loop;
-      select v_out || coalesce(jsonb_object_agg(o.worker_id, o.until), '{}') into v_out from (
-        select u.worker_id, max(c.work_date) as until
-          from unnest(v_open) u(worker_id)
-         cross join lateral unnest(public.labour_person_keys(p_org, u.worker_id, null)) k(key)
-          left join public.labour_settled_changes(p_org, v_keys, g.first_day, g.last_day, v_before) c on c.worker_id = k.key
-         group by u.worker_id) o;
-      raise exception using errcode = 'LCM00';                                                         -- undo the trial
-    exception when sqlstate 'LCM00' then null;
-    end;
+    v_rates := g.rates; v_from := g.first_day;
+    loop
+      v_keys := array(select k from jsonb_array_elements(v_rates) x cross join lateral unnest(public.labour_person_keys(p_org, (x->>'worker_id')::uuid, null)) k);
+      v_before := public.labour_settled_lines(p_org, v_keys, v_from, g.last_day);
+      if v_before <> '{}' then
+        v_left := '[]';
+        begin
+          for v_rate in select x from jsonb_array_elements(v_rates) x loop
+            if public.labour_own_rate_apply(p_org, v_rate, null, false)->>'case' <> 'unchanged' then v_left := v_left || v_rate; end if;
+          end loop;
+          select coalesce(jsonb_object_agg(o.worker_id, o.until), '{}') into v_found from (
+            select x->>'worker_id' as worker_id, max(c.work_date) as until
+              from jsonb_array_elements(v_left) x
+             cross join lateral unnest(public.labour_person_keys(p_org, (x->>'worker_id')::uuid, null)) k(key)
+              join public.labour_settled_changes(p_org, v_keys, v_from, g.last_day, v_before) c on c.worker_id = k.key
+             group by 1) o;
+          raise exception using errcode = 'LCM00';                                                       -- undo the trial
+        exception when sqlstate 'LCM00' then null;
+        end;
+        v_out := v_out || v_found;
+        v_rates := v_left;
+      end if;
+      exit when v_from = g.start_day;                                                                    -- mut:all_days
+      select jsonb_agg(x) into v_rates from jsonb_array_elements(v_rates) x where not v_out ? (x->>'worker_id');
+      exit when v_rates is null;
+      v_from := g.start_day;
+    end loop;
   end loop;
   return v_out;
 end $$;

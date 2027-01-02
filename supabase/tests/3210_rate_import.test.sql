@@ -7,8 +7,8 @@
 --   3210: labour_rate_import: drop mut:repeated ........................... 'IMP-103 ...'
 --   3210: labour_rate_import: drop mut:change_kind ........................ 'IMP-220 ...'
 --   3210: labour_rate_import: report the case of the save for a cut rate ... 'IMP-122 ...'
---   3210: labour_rate_import: call labour_own_rate_apply with p_check false always 'IMP-132 ...'
---   3210: labour_own_rates_check: leave out the workers it cannot decide .... 'IMP-132 ...'
+--   3210: labour_rate_import: call labour_own_rate_apply with null, false ...... 'IMP-132 ...'
+--   3210: labour_own_rates_check: always exit at mut:all_days .............. 'IMP-132 ...'
 begin;
 create extension if not exists pgtap;
 select plan(52);
