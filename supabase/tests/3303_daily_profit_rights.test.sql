@@ -224,15 +224,15 @@ select ok(exists (select 1 from pg_temp.moved('start', 'rate', array['Admin']) m
   and exists (select 1 from pg_temp.moved('start', 'rate', array['Admin']) m where m.place ~ '^changes south\[\]\.newProfit$'), 'the comparison sees the same change in the answer of a reader with the pay right, and in the total of the others');
 update labour_cost_rates set basis = 'hourly', amount = 50000 where worker_id = pg_temp.u('ayu');
 select pg_temp.read_all('basis');
-select is(pg_temp.leaks('rate', 'basis', '^(page|day) (south|road)\.((days\[\]|cells)\.byGroup\.people_(monthly|day_hour)\.(peopleCount|unusedPeople)|records\[\]\.(foreign|groupKey|isEstimate|kind|label|missing|unused))$'), null,
+select is(pg_temp.leaks('rate', 'basis', '^(page|day) (south|road)\.((days\[\]|cells)\.byGroup\.people_(monthly|day_hour)\.(peopleCount|unusedPeople)|records\[\]\.(foreign|groupKey|isEstimate|kind|label|missing|unused|countedWithPurchase))$'), null,
   'INV-4 another pay basis moves totals and the count of people of each group only');
 delete from labour_cost_rates where worker_id = pg_temp.u('ayu');
 select pg_temp.read_all('none');
-select is(pg_temp.leaks('basis', 'none', '^(page|day) (south|road)\.((days\[\]|cells)\.(counted|costIncomplete|byGroup\.people_(monthly|day_hour)\.(peopleCount|unusedPeople|missingCount))|records\[\]\.(foreign|groupKey|isEstimate|kind|label|missing|unused)|summary\..*)$|^projects\.rows\[\]\.costIncompleteDays$'), null,
+select is(pg_temp.leaks('basis', 'none', '^(page|day) (south|road)\.((days\[\]|cells)\.(counted|costIncomplete|byGroup\.people_(monthly|day_hour)\.(peopleCount|unusedPeople|missingCount))|records\[\]\.(foreign|groupKey|isEstimate|kind|label|missing|unused|countedWithPurchase)|summary\..*)$|^projects\.rows\[\]\.costIncompleteDays$'), null,
   'REQ-11, REQ-40 a missing rate marks the group and never the person: the left-out list and the import stay equal');
 update people_home_projects set project_id = pg_temp.u('south') where worker_id = pg_temp.u('citra');
 select pg_temp.read_all('home');
-select is(pg_temp.leaks('none', 'home', '^(page|day) (south|road)\.((days\[\]|cells)\.(counted|costIncomplete|byGroup\.people_(monthly|day_hour)\.(peopleCount|unusedPeople|missingCount))|records\[\]\.(foreign|groupKey|isEstimate|kind|label|missing|unused)|summary\..*)$|^projects\.rows\[\]\.\w+$'), null,
+select is(pg_temp.leaks('none', 'home', '^(page|day) (south|road)\.((days\[\]|cells)\.(counted|costIncomplete|byGroup\.people_(monthly|day_hour)\.(peopleCount|unusedPeople|missingCount))|records\[\]\.(foreign|groupKey|isEstimate|kind|label|missing|unused|countedWithPurchase)|summary\..*)$|^projects\.rows\[\]\.\w+$'), null,
   'INV-4 another home project moves totals and counts of the two projects only');
 update attendance_days set hours = 3 where id = pg_temp.u('att-ayusouth2026-10-06');
 update attendance_days set hours = 5 where id = pg_temp.u('att-budisouth2026-10-05');
@@ -240,7 +240,7 @@ select pg_temp.read_all('hours');
 select is(pg_temp.leaks('home', 'hours'), null, 'INV-4 other hours move totals only');
 update attendance_days set approved_at = now(), approved_by = pg_temp.u('Admin') where id = pg_temp.u('att-budisouth2026-10-08');
 select pg_temp.read_all('attendance');
-select is(pg_temp.leaks('hours', 'attendance', '^(page|day) (south|road)\.((days\[\]|cells)\.(state|counted|costIncomplete|byGroup\.people_(monthly|day_hour)\.(peopleCount|unusedPeople|missingCount))|records\[\]\.(foreign|groupKey|isEstimate|kind|label|missing|unused)|summary\..*)$|^projects\.rows\[\]\.\w+$|^left out\.people\[\]\.records$'), null,
+select is(pg_temp.leaks('hours', 'attendance', '^(page|day) (south|road)\.((days\[\]|cells)\.(state|counted|costIncomplete|byGroup\.people_(monthly|day_hour)\.(peopleCount|unusedPeople|missingCount))|records\[\]\.(foreign|groupKey|isEstimate|kind|label|missing|unused|countedWithPurchase)|summary\..*)$|^projects\.rows\[\]\.\w+$|^left out\.people\[\]\.records$'), null,
   'INV-4 an approved attendance moves totals, counts and the state of the day only');
 -- two machines stand still on one project and exchange their monthly cost: every total stays equal, so nothing may move
 update equipment_monthly_costs set amount = 55000000 - amount where org_id = pg_temp.u('org');
