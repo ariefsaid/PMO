@@ -9,7 +9,7 @@
 begin;
 create extension if not exists pgtap;
 create extension if not exists dblink with schema extensions;
-select plan(19);
+select plan(24);
 create function pg_temp.k(tail text) returns uuid language sql immutable as $$ select ('32261000-0000-0000-0000-' || lpad(tail, 12, '0'))::uuid $$;
 select dblink_connect(c, format('dbname=%s user=%s password=postgres host=%s port=%s', current_database(), current_user,
   coalesce(host(inet_server_addr()), 'supabase_db_pmo-portal'), coalesce(inet_server_port(), 5432))) from unnest(array['one', 'two']) c;
@@ -103,6 +103,31 @@ select is(pg_temp.run('one', pg_temp.status('32', 'Approved')), '55P03', 'LCD-10
 select dblink_exec('two', 'commit');
 select pg_temp.run('one', pg_temp.status('32', 'Approved') || '; perform labour_cost_days_refresh()');
 select is(pg_temp.both(), '800.00 of 800.00', 'LCD-105 and then holds them');
+
+-- One snapshot, from before counting starts: an emptied table is marked, and the refresh is refused.
+select pg_temp.run('one', pg_temp.counting(null));
+select dblink_exec('two', 'begin isolation level repeatable read');
+select pg_temp.run('two', 'perform 1 from labour_cost_settings');
+select pg_temp.run('one', pg_temp.counting('2026-01-01') || '; perform labour_cost_days_refresh()');
+select is(pg_temp.run('two', format('truncate labour_class_assignments; if not exists (select 1 from labour_cost_days_stale where org_id = %L) then raise exception ''no mark''; end if', pg_temp.k('a'))), 'done', 'LCD-108 an emptied table is marked, although counting was off');
+select is(pg_temp.run('two', 'perform labour_cost_days_refresh()'), 'the refresh of labour cost needs read committed', 'LCD-109 the refresh is refused with one snapshot');
+select dblink_exec('two', 'rollback');
+
+-- A gate and a preview wait for the lock of a confirm before they hold the row of the setting, so the confirm can go on.
+select pg_temp.run('one', format('set local session_replication_role = replica; update profiles set role = ''Finance'' where id = %L', pg_temp.k('a1')));
+select dblink_exec('one', 'begin');
+select pg_temp.run('one', format('perform labour_count_lock(%L)', pg_temp.k('a')));
+select dblink_exec('two', 'set lock_timeout = 0');
+select dblink_exec('two', 'begin');
+select dblink_exec('two', format('set local request.jwt.claims = %L', json_build_object('sub', pg_temp.k('a1'), 'role', 'authenticated')));
+select dblink_send_query('two', $$select labour_conditional_interval_gate()::text$$);
+select pg_sleep(0.3);
+select is(dblink_is_busy('two'), 1, 'LCD-110 a saved rate waits for a confirm');
+select is(pg_temp.run('one', pg_temp.counting('2026-02-01')), 'done', 'LCD-110 and does not stop it');
+select dblink_exec('one', 'rollback');
+select is((select x from dblink_get_result('two') as t(x text)), pg_temp.k('a')::text, 'LCD-110 and then goes on');
+select count(*) from dblink_get_result('two') as t(x text);
+select dblink_exec('two', 'rollback');
 
 select is(pg_temp.clean(), 'done', 'LCD-106 nothing is left');
 select dblink_disconnect(c) from unnest(array['one', 'two']) c;

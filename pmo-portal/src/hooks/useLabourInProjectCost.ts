@@ -2,6 +2,7 @@ import { useMutation, useQueryClient, type QueryClient } from '@tanstack/react-q
 import { useOrgQuery } from '@/src/hooks/useOrgQuery';
 import { invalidateAfterOrgCostSetting } from '@/src/lib/invalidateOrgSettings';
 import { parseDayInput } from '@/src/lib/parseDayInput';
+import { parseRefusal } from '@/src/lib/refusals';
 import type { LabourCountChange, LabourCountDoubleCheck, LabourCountEffect, LabourCountState } from '@/src/lib/db/labourInProjectCost';
 import { labourInProjectCostRepository as repo } from '@/src/lib/repositories/labourInProjectCost';
 
@@ -36,7 +37,7 @@ const isStateKey = (key: readonly unknown[]) => key[0] === STATE_KEY[0] && key[2
 
 /** Counting became impossible since the state was read (an accounting system, or cost in money off): show that state. */
 const refreshStateWhenBlocked = (qc: QueryClient, error: unknown) => {
-  if (error instanceof Object && 'message' in error && String(error.message).startsWith('LCM_COUNT_BLOCKED')) {
+  if (parseRefusal(error)?.code === 'LCM_COUNT_BLOCKED') {
     void qc.invalidateQueries({ predicate: (q) => isStateKey(q.queryKey) });
   }
 };
