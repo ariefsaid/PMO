@@ -117,4 +117,4 @@ export function stepsAfterResend(detail: PaymentRequestDetail, changes: ResendCh
 export const exactMoney = (value: number, currency: string | null): string => (currency ? formatCurrency(value, currency, { precision: Number.isInteger(value) ? 'whole' : 'minor' }) : formatNumberExact(value));
 
 /** The settings card "Steps and people" (`StepSettingsSection`). */
-export const STEP_SETTINGS_PATH = '/administration/setup-workflows#payment-request-steps';
+export const STEP_SETTINGS_PATH = '/administration/accounting#payment-request-steps';

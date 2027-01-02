@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { currentSteps, decidedTax, heldStep, requestMoney, stepsOfRequest, stepsAfterResend } from './stepModel';
+import { settingsGroupForHash } from '@/src/lib/admin/settingsGroups';
+import { currentSteps, decidedTax, heldStep, requestMoney, STEP_SETTINGS_PATH, stepsOfRequest, stepsAfterResend } from './stepModel';
 import { detailOf, step } from './testDetail';
 
 describe('the steps of a request', () => {
@@ -80,5 +81,13 @@ describe('what repeats after a returned request is sent again', () => {
   it('leaves out a check that is off, and a fast track request repeats its one check', () => {
     expect(stepsAfterResend(detailOf({ request: { status: 'returned' }, steps: [step('project', 'done'), step('documents', 'not_used'), step('tax', 'returned')] }), none).map((r) => r.step)).toEqual(['tax', 'project']);
     expect(stepsAfterResend(detailOf({ request: { status: 'returned', handling: 'fast_track' }, steps: [step('fast_track', 'returned')] }), none).map((r) => r.step)).toEqual(['fast_track']);
+  });
+});
+
+describe('the address of the step settings', () => {
+  it('opens the payment request group of Administration, which holds the card', () => {
+    const [path, anchor] = STEP_SETTINGS_PATH.split('#');
+    expect(path).toBe('/administration/accounting');
+    expect(settingsGroupForHash('accounting', anchor)).toBe('accounting-payment-requests');
   });
 });

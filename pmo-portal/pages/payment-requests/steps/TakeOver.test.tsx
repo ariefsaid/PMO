@@ -38,7 +38,7 @@ describe('TakeOver', () => {
     unmount();
     h.role = 'Admin';
     draw(<TakeOver detail={stuck} />);
-    expect(screen.getByRole('link', { name: 'Open step settings' })).toHaveAttribute('href', '/administration/setup-workflows#payment-request-steps');
+    expect(screen.getByRole('link', { name: 'Open step settings' })).toHaveAttribute('href', '/administration/accounting#payment-request-steps');
   });
 });
 
