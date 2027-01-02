@@ -11,9 +11,11 @@
 --   3283 or 3285 asks dp_split_amount for each row ........................................ 'CALLS-1 ...'
 --   the list asks dp_may_read for each project ............................................ 'CALLS-8 ...'
 --   month_part in 3285 or part in 3282 asks dp_month_part for each row .................... 'CALLS-1 ...'
+--   the large statements of daily profit are static and not dynamic ....................... 'MEM-1 ...'
+--   work_mem = '32MB' on dp_cost_people ................................................... 'MEM-2 ...'
 begin;
 create extension if not exists pgtap;
-select plan(11);
+select plan(13);
 
 create function pg_temp.u(k text) returns uuid language sql immutable as $$ select md5('dp3307-' || k)::uuid $$;
 set local session_replication_role = replica;
@@ -114,5 +116,12 @@ select is((select string_agg(read || ' ' || calls, ', ' order by read) from seen
   'CALLS-7 the lines of people cost are read a fixed number of times, and an opened day does not read them again for the unused people');
 select is((select string_agg(read || ' ' || fn || ' ' || calls, ', ' order by read, fn) from seen where round = 2 and fn in ('dp_may_read', 'dp_readable_projects')),
   'day dp_may_read 1, list dp_readable_projects 1, page dp_may_read 1', 'CALLS-8 the list asks the right to read once for all projects');
+
+-- ── the memory of the connection ────────────────────────────────────────────────────────────────────
+-- Each read ran three times above. What the connection keeps of their statements stays until the connection ends, and a small server has four of them.
+select cmp_ok((select round(sum(m.total_bytes) / 1048576.0, 1) from pg_backend_memory_contexts m where m.name like 'CachedPlan%'), '<=', 7.0,
+  'MEM-1 the connection keeps at most 7 MB of statements and plans after every read');
+select is((select array_agg(c order by c) from pg_proc p cross join lateral unnest(p.proconfig) c where p.oid = 'public.dp_cost_people(uuid,uuid[],date,date)'::regprocedure and c ~ '^(work_mem|hash_mem)'),
+  array['hash_mem_multiplier=4', 'work_mem=512kB'], 'MEM-2 each row set of the cost of people takes at most 512 kB of memory');
 select * from finish();
 rollback;
