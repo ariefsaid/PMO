@@ -1,6 +1,7 @@
 // @e2e-isolation: self-isolated — its own organisation with payment requests on, two Finance users, one Executive, one requester, projects, purchases and received bills; one browser context per person; deletes the organisation and its users in finally.
 // UJ-3 (Finance, Executive). Goal: Finance builds one list of what to pay and sends it, the named person decides each line, and another Finance user records each payment.
 import { test, expect, type Browser, type Locator, type Page } from '@playwright/test';
+import { waitForFonts } from './helpers';
 import { inDays, need, serviceClient, sql } from './support/jobJourney';
 import { jobRoleUser } from './support/jobRole';
 import { removeJobOrganization } from './support/jobRoleUser';
@@ -225,6 +226,7 @@ test('the Executive decides on a phone: targets are 44 pixels high and the total
     const phone = await world.open(world.executive, { width: 390, height: 844 });
     await phone.goto(new URL(building.url()).pathname);
     await expect(lines(phone)).toHaveCount(6, { timeout: 20_000 });
+    await waitForFonts(phone);
     for (const target of [lineOf(phone, 'Phone bill 1').getByRole('radio', { name: 'Pay', exact: true }), phone.getByRole('button', { name: 'Comment on Phone bill 1' }), phone.getByRole('button', { name: 'Send the decision' })]) {
       await expect.poll(async () => Math.round((await target.boundingBox())?.height ?? 0)).toBeGreaterThanOrEqual(44);
     }

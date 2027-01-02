@@ -80,12 +80,11 @@ export const ProjectName: React.FC<{ line: PayableFacts; muted?: boolean }> = ({
 export const FigureCell: React.FC<{ label: string; sums: MoneySum[]; currency: string; of?: number; testId: string; className?: string }> = ({ label, sums, currency, of, testId, className }) => {
   const { t } = useTranslation('paymentLists');
   const [main = { currency, amount: 0, count: 0 }, ...others] = sums;
-  const total = sums.reduce((n, sum) => n + sum.count, 0);
   return (
     <div data-testid={testId} className={cn('min-w-0 px-4 py-3 text-control', className)}>
       <p className="text-muted-foreground">{label}</p>
       <p><Figure tier="tile">{formatTableMoney(main.amount, main.currency)}</Figure></p>
-      <p className="text-muted-foreground">{of === undefined ? t('bills', { count: main.count }) : t('billsOf', { n: total, count: of })}</p>
+      <p className="text-muted-foreground">{of === undefined ? t('bills', { count: main.count }) : t('billsOf', { n: main.count, count: of })}</p>
       {others.map((sum) => <p key={sum.currency}>{`+ ${formatTableMoney(sum.amount, sum.currency, { code: true })}`}<span className="text-muted-foreground">{` · ${t('bills', { count: sum.count })}`}</span></p>)}
     </div>
   );
