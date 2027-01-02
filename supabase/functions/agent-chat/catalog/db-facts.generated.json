@@ -48885,6 +48885,16 @@
     },
     {
       "schema": "public",
+      "name": "dp_readable_projects",
+      "arguments": "p_projects uuid[]",
+      "argumentNames": [
+        "p_projects",
+        "project_id"
+      ],
+      "execute": false
+    },
+    {
+      "schema": "public",
       "name": "dp_require_amount",
       "arguments": "p_value text, p_scale integer, p_below numeric",
       "argumentNames": [
@@ -48956,12 +48966,13 @@
     {
       "schema": "public",
       "name": "dp_unused_counts",
-      "arguments": "p_org uuid, p_projects uuid[], p_from date, p_to date",
+      "arguments": "p_org uuid, p_projects uuid[], p_from date, p_to date, p_people boolean DEFAULT true",
       "argumentNames": [
         "p_org",
         "p_projects",
         "p_from",
         "p_to",
+        "p_people",
         "project_id",
         "work_date",
         "people",
@@ -49483,6 +49494,17 @@
         "p_reason"
       ],
       "execute": true
+    },
+    {
+      "schema": "public",
+      "name": "dsr_revenue_projects",
+      "arguments": "p_projects uuid[], p_daily boolean",
+      "argumentNames": [
+        "p_projects",
+        "p_daily",
+        "project_id"
+      ],
+      "execute": false
     },
     {
       "schema": "public",

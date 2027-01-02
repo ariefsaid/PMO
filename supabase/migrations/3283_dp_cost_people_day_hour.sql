@@ -46,16 +46,21 @@ begin
       from (select l.person, l.work_date, l.project_id, sum(l.hours) as hours, sum(l.amount) as amount, sum(l.priced)::integer as priced, sum(l.unpriced)::integer as unpriced
               from several m join lines l on l.person = m.person and l.work_date = m.work_date group by l.person, l.work_date, l.project_id) x
      group by x.person, x.work_date
+  ), placed as materialized (   -- those days with the cost of the day
+    select h.*, s.basis, c.is_working, case when c.is_last then s.last_part else s.day_part end as day_cost
+      from shared h join spans s on s.person = h.person and h.work_date between s.from_day and s.to_day join cal c on c.day = h.work_date where h.projects && v_projects
+  ), shares as materialized (   -- one split for each amount and set of hours
+    select k.day_cost, k.hours, public.dp_split_amount(k.day_cost, k.hours) as parts
+      from (select distinct p.day_cost, p.hours from placed p where cardinality(p.projects) > 1 and p.day_cost is not null) k
   ), here as (   -- the hours of each person, project and day, with the share of the monthly part
     select l.project_id, l.work_date, l.hours, l.amount, l.priced, l.unpriced, s.basis, c.is_working, case when c.is_last then s.last_part else s.day_part end as part
       from lines l join spans s on s.person = l.person and l.work_date between s.from_day and s.to_day join cal c on c.day = l.work_date
      where l.project_id = any(v_projects) and not exists (select 1 from several m where m.person = l.person and m.work_date = l.work_date)
     union all
-    select x.project_id, h.work_date, x.hours, x.amount, x.priced, x.unpriced, s.basis, c.is_working, x.part
-      from shared h join spans s on s.person = h.person and h.work_date between s.from_day and s.to_day join cal c on c.day = h.work_date
-      cross join lateral (select case when c.is_last then s.last_part else s.day_part end as day_cost) k
-      cross join lateral unnest(h.projects, h.hours, h.amounts, h.priced, h.unpriced, case when cardinality(h.projects) > 1 then public.dp_split_amount(k.day_cost, h.hours) else array[k.day_cost] end) x(project_id, hours, amount, priced, unpriced, part)
-     where h.projects && v_projects and x.project_id = any(v_projects)
+    select x.project_id, h.work_date, x.hours, x.amount, x.priced, x.unpriced, h.basis, h.is_working, x.part
+      from placed h left join shares k on cardinality(h.projects) > 1 and k.day_cost = h.day_cost and k.hours = h.hours
+      cross join lateral unnest(h.projects, h.hours, h.amounts, h.priced, h.unpriced, case when cardinality(h.projects) > 1 then k.parts else array[h.day_cost] end) x(project_id, hours, amount, priced, unpriced, part)
+     where x.project_id = any(v_projects)
   ), sides as (
     -- Each record belongs to one side, by the rate of the day. by_month: the monthly part is the cost, so the amount of the hours is left out. A
     -- person without a rate is missing there on a working day. by_day: a rate by the day or hour, and a day off of a person without a rate.

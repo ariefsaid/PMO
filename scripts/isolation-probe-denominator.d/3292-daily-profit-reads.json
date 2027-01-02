@@ -6,6 +6,6 @@
     "dp_period(uuid,uuid[],date,date,boolean,boolean)",
     "dp_read_days(uuid,jsonb)",
     "dp_read_project(jsonb)",
-    "dp_unused_counts(uuid,uuid[],date,date)"
+    "dp_unused_counts(uuid,uuid[],date,date,boolean)"
   ]
 }
