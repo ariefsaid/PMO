@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { FieldError } from '@/src/components/blocks/form';
+import type { SubmitError } from '@/src/components/blocks/form';
 import { SelectField, TextArea, TextField } from '@/src/components/blocks/fields';
 import { NumberField } from '@/src/components/blocks/fields/NumberField';
 import { Switch } from '@/src/components/blocks/Switch';
@@ -25,7 +25,7 @@ export const RequiredDocumentDialog: React.FC<RequiredDocumentDialogProps> = ({ 
   const { saveRequiredDocument } = usePaymentRequestMutations();
   const first = { kind: document?.kind ?? ('' as PaymentRequestDocKind | ''), name: document?.name ?? '', from: document?.min_amount == null ? '' : formatMoneyInputValue(Number(document.min_amount)), note: document?.note ?? '', tax: document?.tax_document ?? false };
   const [values, setValues] = useState(first);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<SubmitError | null>(null);
   const set = (next: Partial<typeof first>) => { setError(null); setValues((v) => ({ ...v, ...next })); };
   const amount = values.from.trim() === '' ? null : parseMoneyInput(values.from);
   const amountInvalid = values.from.trim() !== '' && (amount === null || amount < 0);
@@ -35,11 +35,11 @@ export const RequiredDocumentDialog: React.FC<RequiredDocumentDialogProps> = ({ 
     try {
       await saveRequiredDocument.mutateAsync({ id: document?.id, kind: values.kind, name: values.name.trim(), minAmount: amount, note: values.note.trim(), taxDocument: values.tax, sort: document && document.kind === values.kind ? document.sort : nextSort(values.kind) });
       onClose();
-    } catch (err) { const { headline, detail } = refusalOf(err); setError(detail || headline); }
+    } catch (err) { const { headline, detail } = refusalOf(err); setError({ headline, detail }); }
   };
   return (
     <EntityFormModal open title={document ? t('dialog.editTitle', 'Edit the required document') : t('documents.add', 'Add a required document')} submitLabel={t('dialog.save', 'Save')} cancelLabel={t('paymentRequests:form.cancel', 'Cancel')}
-      onSubmit={(e) => void submit(e)} onClose={onClose} loading={saveRequiredDocument.isPending} dirty={JSON.stringify(values) !== JSON.stringify(first)} submitDisabled={!values.kind || !values.name.trim() || amountInvalid}>
+      onSubmit={(e) => void submit(e)} onClose={onClose} submitError={error} loading={saveRequiredDocument.isPending} dirty={JSON.stringify(values) !== JSON.stringify(first)} submitDisabled={!values.kind || !values.name.trim() || amountInvalid}>
       <div className="grid gap-4 sm:grid-cols-2">
         <SelectField fullWidth label={t('paymentRequests:form.kind', 'Type')} required value={values.kind} onChange={(kind) => set({ kind: kind as PaymentRequestDocKind })} placeholder={t('paymentRequests:form.choose', 'Choose')}
           options={[{ value: 'goods', label: t('paymentRequests:docKind.goods', 'Goods') }, { value: 'service', label: t('paymentRequests:docKind.service', 'Service') }, { value: 'rental', label: t('paymentRequests:docKind.rental', 'Rental') }]} />
@@ -52,7 +52,6 @@ export const RequiredDocumentDialog: React.FC<RequiredDocumentDialogProps> = ({ 
         <span className="shrink-0 text-control font-medium">{t('documents.taxDocument', 'Tax document')}</span>
         <span id="required-document-tax-help" className="text-control text-muted-foreground">{t('dialog.taxHelp', 'The tax checker reads this file. When it is replaced, the tax check repeats.')}</span>
       </div>
-      {error && <FieldError>{error}</FieldError>}
     </EntityFormModal>
   );
 };
