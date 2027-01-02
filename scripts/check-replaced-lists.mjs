@@ -82,7 +82,7 @@ const GROUPS = {
     'replace_erp_ple_voucher_rows(uuid,text,text,text,jsonb,text[])', 'replace_erp_snapshot(text,uuid,jsonb)', 'sync_erpnext_payment_inflight_bills()',
   ],
   'a counter, a log or a derived row that the database rewrites itself: no person opened a list': [
-    'attendance_generate_timesheet(uuid,date)', 'cus_adjust_plan_line(uuid,uuid,numeric,text)', 'cus_generate_plan(uuid)', 'mrq_sync_step_notifications(uuid)', 'payment_request_follow_documents(uuid,text,numeric)',
+    'attendance_generate_timesheet(uuid,date)', 'cus_adjust_plan_line(uuid,uuid,numeric,text)', 'cus_generate_plan(uuid)', 'mrq_sync_step_notifications(uuid)',
     'payment_request_refresh_readers(uuid)',
     'qcr_evaluate_items(uuid[])', 'rate_limit_hit(text,int,int)', 'record_changes_write()', 'scheduled_report_tick()', 'set_stock_issue_cost_date(date)',
   ],
@@ -96,6 +96,9 @@ const GROUPS = {
   ],
   'replaces a list on an explicit "load template" action: the person asks for the replacement, no opened copy exists': [
     'load_billing_step_template_onto_claim(uuid,uuid)', 'load_billing_step_template_onto_project(uuid,uuid)',
+  ],
+  'the required documents of one payment request, derived from its facts inside the saving function: it deletes a document that no longer applies and has no file, and no person opened a list': [
+    'payment_request_follow_documents(uuid,text,numeric)',
   ],
   'called only by dsr_save_draft, which refuses an older report (DSR_STALE) before it replaces the lines': [
     'dsr_replace_lines(public.daily_site_reports,jsonb)',

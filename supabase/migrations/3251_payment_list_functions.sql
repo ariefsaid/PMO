@@ -89,10 +89,11 @@ begin
 end $$;
 revoke all on function public.payment_list_lock(uuid, text[]) from public, anon, authenticated, service_role;
 
--- Whether the caller reads the list: the rule of the policy payment_lists_select (3250).
+-- Whether the caller reads the list: the rule of the policies of payment_lists (3250).
 create function public.payment_list_may_read(p_list public.payment_lists) returns boolean
   language sql stable set search_path = public, pg_temp as $$
   select coalesce(p_list.org_id = (select public.auth_org_id()) and (select public.is_active_member()) and (select public.actor_may_see_prices_now())
+    and (select public.actor_built_in_role()) is distinct from 'operational_manager'                                                  -- mut:pl_read_opm
     and ((select public.auth_role()) in ('Finance', 'Executive', 'Admin') or (select auth.uid()) in (p_list.decider_id, p_list.sender_id)), false)
 $$;
 revoke all on function public.payment_list_may_read(public.payment_lists) from public, anon, authenticated, service_role;

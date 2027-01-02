@@ -26,6 +26,8 @@ drop policy payment_request_documents_select on public.payment_request_documents
 drop policy opm_no_overhead on public.payment_requests;
 drop policy payment_requests_select on public.payment_requests;
 drop policy payment_request_readers_own on public.payment_request_readers;
+drop function public.rule_sees_payment_request_documents();
+drop function public.rule_sees_payment_requests();
 drop function public.payment_request_priced(uuid);
 drop function public.payment_request_readable(uuid);
 drop index public.payment_request_readers_user, public.payment_request_document_files_file, public.payment_request_document_files_document,

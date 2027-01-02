@@ -1413,7 +1413,3 @@ drop function public.payment_request_actor_reads(uuid);
 drop function public.payment_request_person_may_decide(text, uuid);
 drop function public.payment_request_step_holders(uuid, text);
 drop function public.payment_request_step_team(uuid, text);
-drop index public.payment_request_files_request_idx;
-drop index public.payment_request_steps_waiting_idx;
-drop index public.payment_request_steps_request_idx;
-drop index public.payment_requests_procurement_idx;

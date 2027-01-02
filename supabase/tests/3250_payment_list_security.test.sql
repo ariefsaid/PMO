@@ -6,6 +6,7 @@
 --   mut:pl_sec_prices ...... 'a decider from whom prices are hidden reads nothing'
 --   mut:pl_sec_role ........ 'Finance, Executive and Admin read every list'
 --   mut:pl_sec_named ....... 'a former Executive reads the list that they decide and no other'
+--   mut:pl_sec_opm ......... 'an Operational Manager reads no list, also not one that they decided in an earlier role'
 begin;
 create extension if not exists pgtap;
 select no_plan();
@@ -88,6 +89,11 @@ select is(pg_temp.reads('00a8'), '- | - | 0', 'a field account reads nothing');
 select is(pg_temp.reads('00a9'), '- | - | 0', 'a disabled member reads nothing');
 update profiles set role = 'Engineer' where id = pg_temp.i('00a2');
 select is(pg_temp.reads('00a2'), 'First | 0601 | 1', 'a former Executive reads the list that they decide and no other');
+select pg_temp.act(null);
+update profiles set role = 'Project Manager', built_in_role = 'operational_manager' where id = pg_temp.i('00a2');
+select is(pg_temp.reads('00a2'), '- | - | 0', 'an Operational Manager reads no list, also not one that they decided in an earlier role');
+select pg_temp.act(null);
+update profiles set role = 'Engineer', built_in_role = null where id = pg_temp.i('00a2');
 update organizations set hide_prices_from_requesters = true where id = pg_temp.i('000a');
 select is(pg_temp.reads('00a2'), '- | - | 0', 'a decider from whom prices are hidden reads nothing');
 select is(pg_temp.reads('00a4'), 'First,Second | 0601,0602 | 2', 'Finance still reads every list when prices are hidden from requesters');
