@@ -105,6 +105,7 @@ test('JOB-DP-claim-purchase an Engineer names the purchase that a claim line pai
       await page.setViewportSize({ width: 390, height: 844 });
       await expect(purchaseOf(1)).toContainText(`${run} cable`);
       await noSideScroll(page);
+      await purchaseOf(1).scrollIntoViewIfNeeded();
       await shot('new-claim-390');
       await page.setViewportSize({ width: 1440, height: 900 });
     });
