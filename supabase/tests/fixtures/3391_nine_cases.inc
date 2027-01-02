@@ -64,7 +64,7 @@ begin
       insert into spend_approvers (org_id, project_id, profile_id)
         select pg_temp.i(c), pg_temp.i(c || ' j'), pg_temp.i(c || ' ' || case c when 'stand-in' then 'mg' else r.k end) from special where v_way <> 'organisation';
       insert into spend_approvers (org_id, project_id, profile_id, min_amount)   -- from 10000 the next person decides: with one person alone a limit changes nothing
-        values (pg_temp.i('limit by amount'), case when v_way <> 'organisation' then pg_temp.i('limit by amount j') end, pg_temp.i('limit by amount ' || r.next_k), 10000);
+        select pg_temp.i(c), case when v_way <> 'organisation' then pg_temp.i(c || ' j') end, pg_temp.i(c || ' ' || r.next_k), 10000 from special where c = 'limit by amount';
       insert into approval_stand_ins (org_id, delegator_id, stand_in_id, starts_on, ends_on, created_by, covers_spending, covers_spending_by)
         values (pg_temp.i('stand-in'), pg_temp.i('stand-in mg'), pg_temp.i('stand-in ' || r.k), current_date - 3, current_date + 3, pg_temp.i('stand-in ad'), true, pg_temp.i('stand-in ad'));
       set local session_replication_role = origin;
