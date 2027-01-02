@@ -164,9 +164,9 @@ end $$;
 
 create or replace function public.payment_request_may_cancel(p_request_id uuid, p_user uuid) returns boolean
   language plpgsql stable security definer set search_path = public, pg_temp as $$
-declare r public.payment_requests; v_role text;
+declare r record; v_role text;
 begin
-  select * into r from public.payment_requests x where x.id = p_request_id;
+  select x.org_id, x.requester_id, x.status into r from public.payment_requests x where x.id = p_request_id;
   select p.role::text into v_role from public.profiles p where p.id = p_user and p.org_id = r.org_id and not coalesce(public.is_light_role_key(p.built_in_role), false);
   if v_role is null or not public.is_active_member(p_user) then return false; end if;
   return coalesce((r.requester_id = p_user and r.status in ('draft', 'waiting', 'returned'))                                            -- mut:cancel_requester
@@ -180,10 +180,10 @@ end $$;
 -- An Operational Manager reads no overhead of another person, so that job role never holds an overhead step.
 create or replace function public.payment_request_project_holders(p_request_id uuid) returns uuid[]
   language plpgsql stable security definer set search_path = public, pg_temp as $$
-declare r public.payment_requests; p public.procurements; v_route record; v_ids uuid[] := '{}'; v_net numeric;
+declare r record; p record; v_route record; v_ids uuid[] := '{}'; v_net numeric;
 begin
-  select * into r from public.payment_requests x where x.id = p_request_id;
-  select * into p from public.procurements x where x.id = r.procurement_id and x.org_id = r.org_id;
+  select x.org_id, x.requester_id, x.procurement_id, x.amount, x.tax_treatment, x.tax_amount, x.currency into r from public.payment_requests x where x.id = p_request_id;
+  select x.id, x.org_id, x.project_id, x.status, x.budget_category, x.currency, x.requested_by_id, x.approved_by_id into p from public.procurements x where x.id = r.procurement_id and x.org_id = r.org_id;
   if p.id is null then return '{}'; end if;
   if p.status in ('Draft', 'Requested') then
     select * into v_route from public.spend_approval_route(p.org_id, p.project_id, p.budget_category, public.procurement_request_amount(p.id), p.currency,
@@ -735,7 +735,7 @@ revoke all on function public.payment_request_references(uuid) from public, anon
 
 create or replace function public.payment_request_detail(p_request_id uuid) returns jsonb
   language plpgsql stable security definer set search_path = public, pg_temp as $$
-declare r public.payment_requests; w record; v_uid uuid := auth.uid(); v_paused boolean; v_priced boolean; v_checks jsonb; v_paid numeric;
+declare r public.payment_requests; w record; v_uid uuid := auth.uid(); v_paused boolean; v_priced boolean; v_checks jsonb; v_paid numeric; v_code text; v_title text; v_channel text; v_reads boolean;
 begin
   perform public.assert_not_light();
   perform public.assert_is_active_member();
@@ -746,11 +746,18 @@ begin
   v_priced := exists (select 1 from public.payment_request_priced(r.id));                                                               -- mut:detail_prices
   v_checks := public.payment_request_detail_checks(r.id, v_paused);
   select * into w from public.payment_request_waiting(array[r.id]);
-  if v_priced then
-    select o.net_amount - o.open_amount into v_paid from public.payment_list_open_amounts(r.org_id, array[r.procurement_id]) o where o.invoice_id = r.bill_id;
-    v_paid := coalesce(v_paid, 0);
-  else
+  if r.payment_channel_id is not null then select c.name into v_channel from public.org_payment_channels c where c.id = r.payment_channel_id; end if;
+  select p.code, p.title, coalesce(p.requested_by_id = v_uid or p.project_id is not null and public.auth_role() in ('Admin', 'Executive', 'Project Manager', 'Finance'), false)
+    into v_code, v_title, v_reads from public.procurements p where p.id = r.procurement_id and p.org_id = r.org_id;
+  if not v_reads then   -- a purchase that not every reader of the request may open: the view decides
+    select m.code, m.title into v_code, v_title from public.procurements_masked m where m.id = r.procurement_id;                        -- mut:detail_purchase
+  end if;
+  if not v_priced then
     r.amount := null; r.tax_amount := null;
+  elsif r.bill_id is null then
+    v_paid := 0;   -- only a bill is paid
+  else
+    select coalesce(max(o.net_amount - o.open_amount), 0) into v_paid from public.payment_list_open_amounts(r.org_id, array[r.procurement_id]) o where o.invoice_id = r.bill_id;
   end if;
   return jsonb_build_object(
     'request', to_jsonb(r) || jsonb_build_object(
@@ -761,9 +768,8 @@ begin
       -- The number follows the read rule of company_tax_numbers (2788). Everyone else learns only that there is one.
       'supplier_tax_number', case when public.auth_role() in ('Admin', 'Executive', 'Project Manager', 'Finance') and public.org_feature_enabled(r.org_id, 'crm')   -- mut:detail_tax_number
                                   then public.payment_request_supplier_tax_number(r.supplier_id) end,
-      'payment_channel_name', (select c.name from public.org_payment_channels c where c.id = r.payment_channel_id),
-      'procurement_code', (select m.code from public.procurements_masked m where m.id = r.procurement_id),                              -- mut:detail_purchase
-      'procurement_title', (select m.title from public.procurements_masked m where m.id = r.procurement_id)),
+      'payment_channel_name', v_channel,
+      'procurement_code', v_code, 'procurement_title', v_title),
     'steps', coalesce((select jsonb_agg(to_jsonb(s) || jsonb_build_object('decided_by_name', (select p.full_name from public.profiles p where p.id = s.decided_by), 'seen', v_checks -> 'seen' -> s.id::text)
                          || case when v_priced then '{}'::jsonb else '{"tax_amount": null, "facts_hash": null}'::jsonb end order by s.round, s.opened_at, s.step)
                          from public.payment_request_steps s where s.request_id = r.id), '[]'::jsonb),
