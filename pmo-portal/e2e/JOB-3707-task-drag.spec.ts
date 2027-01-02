@@ -36,9 +36,10 @@ test.beforeEach(async () => {
   for (const [i, letter] of ['A', 'B', 'C', 'D'].entries()) {
     const id = crypto.randomUUID();
     ids.push(id);
+    // Due dates far ahead, so no task turns overdue while this journey stays in use.
     const { error } = await admin.from('tasks').insert({
       id, org_id: ORG_ID, project_id: PROJECT_ID, name: nameOf(letter), status: 'To Do',
-      end_date: `2027-03-0${i + 1}`, assignee_id: letter === 'A' || letter === 'D' ? PM_ID : null,
+      end_date: `2031-03-0${i + 1}`, assignee_id: letter === 'A' || letter === 'D' ? PM_ID : null,
     });
     if (error) throw new Error(`JOB-3707 seed task failed: ${error.message}`);
   }
@@ -96,7 +97,7 @@ test('JOB-3707: a task dropped after a parent with an open subtask shows the lin
   const id = crypto.randomUUID();
   ids.push(id);
   const { error } = await admin.from('tasks').insert({
-    id, org_id: ORG_ID, project_id: PROJECT_ID, name: nameOf('A-sub'), status: 'To Do', end_date: '2027-03-01', parent_task_id: ids[0],
+    id, org_id: ORG_ID, project_id: PROJECT_ID, name: nameOf('A-sub'), status: 'To Do', end_date: '2031-03-01', parent_task_id: ids[0],
   });
   if (error) throw new Error(`JOB-3707 seed subtask failed: ${error.message}`);
   await openTasks(page, 'list');

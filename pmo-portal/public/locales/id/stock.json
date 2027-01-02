@@ -487,6 +487,7 @@
       "enterUnitCost": "Isi biaya satuan dulu",
       "linesLoading": "Barang masih dimuat",
       "linesFailed": "Barang belum termuat",
+      "tagsFailed": "Label stok belum termuat",
       "notKeeper": "Hanya penjaga gudang ini yang dapat memposting",
       "notSaved": "Penerimaan belum tersimpan.",
       "cause": "Koneksi atau server bermasalah."
@@ -496,7 +497,9 @@
       "lines": "Baris",
       "details": "Detail",
       "linesName": "daftar barang",
-      "linesFailed": "Daftar barang tidak dapat dimuat."
+      "linesFailed": "Daftar barang tidak dapat dimuat.",
+      "tagsName": "label stok",
+      "tagsFailed": "Label stok tidak dapat dimuat."
     },
     "warehouse": "Gudang",
     "fromWarehouse": "Dari gudang",

@@ -291,6 +291,9 @@ describe('raise a material request on a section (#2576)', () => {
   });
 
   it('JOB-MRQ-PRIOR: tapping "already requested" lists the earlier requests and the stock already sent', async () => {
+    // A day in the current year shows without its year, so the clock is pinned inside 2026.
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-11-10T05:00:00Z') });
+    onTestFinished(() => { vi.useRealTimers(); });
     h.prior = [{ requestId: 'r9', number: 'MR-009', status: 'approved', quantity: 3, neededBy: '2026-11-20' }];
     render(<MemoryRouter><ToastProvider><MaterialRequestNewPage /></ToastProvider></MemoryRouter>);
     await pick(/^project/i, 'Site Alpha');
