@@ -44,7 +44,8 @@ comment on function public.dp_live_payments(uuid, uuid[], uuid[]) is 'The paid p
 -- The one definition of a live bill: not voided, not cancelled, with an amount. Every cost function, the notices and the day read use it.
 -- p_projects, p_purchases, p_invoices: null means all. is_foreign: the bill is in another currency than its purchase.
 -- is_posted_elsewhere: the accounting system made the purchase, so its cost is not counted here. payment_day: the first payment of the bill,
--- or the first payment of the purchase that names no bill. has_machine_days, has_fuel_days: a person or an hourly check stated the days.
+-- or the first payment of the purchase that names no bill. has_machine_days, has_fuel_days: a person or an hourly check stated the days, and the
+-- group carries the bill. One group carries a bill: the work of its certificate, else the machine, else the fuel under a price per litre.
 create function public.dp_live_bills(p_org uuid, p_invoices uuid[] default null, p_projects uuid[] default null, p_purchases uuid[] default null)
   returns table (invoice_id uuid, procurement_id uuid, project_id uuid, certificate_id uuid, vendor_id uuid, currency text, is_foreign boolean, is_rental boolean,
                  is_subcontract boolean, is_posted_elsewhere boolean, bill_day date, pre_tax numeric, payable numeric, payment_day date, has_machine_days boolean, has_fuel_days boolean)
@@ -64,7 +65,9 @@ begin
          p.origin is not distinct from 'erp_link', coalesce(i.invoice_date, public.org_date(p_org, i.created_at)),
          i.amount - case when i.tax_treatment = 'inclusive' then coalesce(i.tax_amount, 0) else 0 end,                                    -- mut:dp_bill_tax
          i.amount + case when i.tax_treatment = 'inclusive' then 0 else i.tax_amount end - i.withheld_amount,
-         coalesce(own.day, whole.day), coalesce(c.machine, false), coalesce(c.fuel, false)
+         coalesce(own.day, whole.day), i.certificate_id is null and coalesce(c.machine, false),                                              -- mut:dp_bill_one_group
+         i.certificate_id is null and coalesce(c.fuel and not c.machine, false)
+           and exists (select 1 from public.daily_profit_settings s where s.org_id = p_org and s.fuel_method = 'price')                     -- mut:dp_goods_cover_method
     from public.procurements p
     join public.procurement_invoices i on i.procurement_id = p.id and i.org_id = p_org
     left join public.purchase_types t on t.id = p.purchase_type_id and t.org_id = p_org
@@ -149,7 +152,7 @@ begin
      where c.org_id = p_org and c.asset_id = any (v_scope) and c.cover_from <= p_to and c.cover_to >= p_from
     union
     select k.invoice_id from public.hourly_rental_checks k
-     where k.org_id = p_org and k.asset_id = any (v_scope) and k.invoice_id is not null and k.period_from <= p_to and k.period_to >= p_from)) b);
+     where k.org_id = p_org and k.asset_id = any (v_scope) and k.invoice_id is not null and k.period_from <= p_to and k.period_to >= p_from)) b where b.has_machine_days);
   select coalesce(array_agg(distinct s.asset_id), '{}'), least(p_from, min(s.from_day)), greatest(p_to, max(s.to_day)) into v_assets, v_from, v_to from (
     select a.id as asset_id, p_from as from_day, p_to as to_day from unnest(v_scope) a(id)
     union all select c.asset_id, c.cover_from, c.cover_to from public.dp_bill_covers c where c.org_id = p_org and c.invoice_id = any (v_bills) and c.asset_id is not null

@@ -29,8 +29,8 @@ begin
   ), bill as materialized (
     select b.* from public.dp_live_bills(p_org, p_purchases => p_purchases) b where b.currency = v_currency and b.pre_tax <> 0  -- mut:dp_line_currency
   ), machine as materialized (
-    select b.procurement_id, c.asset_id, c.cover_from as from_day, c.cover_to as to_day from bill b join public.dp_bill_covers c on c.invoice_id = b.invoice_id and c.org_id = p_org and c.asset_id is not null
-    union all select b.procurement_id, h.asset_id, h.period_from, h.period_to from bill b join public.hourly_rental_checks h on h.invoice_id = b.invoice_id and h.org_id = p_org
+    select b.procurement_id, c.asset_id, c.cover_from as from_day, c.cover_to as to_day from bill b join public.dp_bill_covers c on c.invoice_id = b.invoice_id and c.org_id = p_org and c.asset_id is not null where b.has_machine_days
+    union all select b.procurement_id, h.asset_id, h.period_from, h.period_to from bill b join public.hourly_rental_checks h on h.invoice_id = b.invoice_id and h.org_id = p_org where b.has_machine_days
   ), work as materialized (
     select w.project_id, w.vendor_id, min(w.work_date) filter (where w.amount <> 0) as cost_day
       from public.dp_vendor_work(p_org, array(select buy.project_id from buy where buy.is_subcontract), '-infinity', 'infinity', array(select buy.vendor_id from buy where buy.is_subcontract)) w
@@ -44,7 +44,7 @@ begin
     select buy.id from buy join work w on w.project_id = buy.project_id and w.vendor_id = buy.vendor_id where buy.is_subcontract and w.cost_day <= p_until  -- mut:dp_line_work
     union all
     select b.procurement_id from bill b join buy on buy.id = b.procurement_id left join placed on placed.certificate_id = b.certificate_id
-     where least(case when v_price and b.has_fuel_days then (select min(k.cover_from) from public.dp_bill_covers k where k.invoice_id = b.invoice_id and k.org_id = p_org and k.group_key = 'fuel') end,
+     where least(case when b.has_fuel_days then (select min(k.cover_from) from public.dp_bill_covers k where k.invoice_id = b.invoice_id and k.org_id = p_org and k.group_key = 'fuel') end,
                  case when b.is_posted_elsewhere then null when b.certificate_id is not null then coalesce(placed.day, b.payment_day) when b.has_machine_days or b.has_fuel_days then null
                       when buy.is_subcontract then case when b.is_foreign or not exists (select 1 from work w where w.project_id = buy.project_id and w.vendor_id = buy.vendor_id) then b.payment_day end  -- mut:dp_line_beside_work
                       when buy.litres then b.bill_day end) <= p_until  -- mut:dp_line_bill_day

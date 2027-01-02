@@ -24,7 +24,6 @@ create function public.dp_goods_cost(p_org uuid, p_projects uuid[], p_purchases 
   language plpgsql stable security definer set search_path = public, pg_temp set plan_cache_mode = force_custom_plan as $$
 #variable_conflict use_column
 declare
-  v_price boolean := coalesce((select s.fuel_method = 'price' from public.daily_profit_settings s where s.org_id = p_org), false);
   v_fuel uuid[] := coalesce((select s.fuel_item_ids from public.daily_profit_settings s where s.org_id = p_org), '{}');
   v_buys uuid[] := public.dp_goods_purchases(p_org, p_projects, p_purchases);
 begin
@@ -41,7 +40,7 @@ begin
   ), billing as materialized (
     select b.procurement_id, bool_or(not b.is_foreign) as billed, bool_or(b.is_foreign) as foreign_billed, sum(b.pre_tax) filter (where not b.is_foreign) as pre_tax,
            sum(b.payable) filter (where not b.is_foreign) as payable, coalesce(bool_and(m.invoice_id is not null) filter (where not b.is_foreign), true) as matched,
-           bool_or(b.certificate_id is not null or b.has_machine_days or (b.has_fuel_days and v_price)) as elsewhere  -- mut:dp_goods_cover_method
+           bool_or(b.certificate_id is not null or b.has_machine_days or b.has_fuel_days) as elsewhere
       from bill b left join (select distinct l.invoice_id from public.procurement_bill_match_lines l where l.org_id = p_org and l.invoice_id in (select x.invoice_id from bill x)) m on m.invoice_id = b.invoice_id
      group by 1
   ), buy as materialized (
