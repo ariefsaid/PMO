@@ -42307,6 +42307,26 @@ export type Database = {
           tagged_to_date: number
         }[]
       }
+      project_finance_actuals_with_labour: {
+        Args: {
+          p_labour_amount: number
+          p_labour_as_of: string
+          p_labour_category: Database["public"]["Enums"]["budget_category"]
+          p_labour_given: boolean
+          p_project_id: string
+        }
+        Returns: {
+          actuals_as_of: string
+          actuals_to_date: number
+          attributed_to_date: number
+          category: Database["public"]["Enums"]["budget_category"]
+          equipment_charge_to_date: number
+          has_rows: boolean
+          mapped: boolean
+          source_sum: number
+          tagged_to_date: number
+        }[]
+      }
       project_invoice_vat_lock_reason: {
         Args: { p_org: string; p_project: string }
         Returns: string
@@ -42475,6 +42495,14 @@ export type Database = {
         Returns: {
           amount: number
           complete: boolean
+        }[]
+      }
+      project_purchases_paid: {
+        Args: { p_project_id: string }
+        Returns: {
+          actuals_as_of: string
+          paid: number
+          procurement_id: string
         }[]
       }
       project_reserved_position: {

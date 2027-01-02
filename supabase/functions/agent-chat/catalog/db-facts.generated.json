@@ -62853,6 +62853,28 @@
     },
     {
       "schema": "public",
+      "name": "project_finance_actuals_with_labour",
+      "arguments": "p_project_id uuid, p_labour_given boolean, p_labour_category budget_category, p_labour_amount numeric, p_labour_as_of timestamp with time zone",
+      "argumentNames": [
+        "p_project_id",
+        "p_labour_given",
+        "p_labour_category",
+        "p_labour_amount",
+        "p_labour_as_of",
+        "category",
+        "mapped",
+        "has_rows",
+        "actuals_to_date",
+        "actuals_as_of",
+        "source_sum",
+        "tagged_to_date",
+        "attributed_to_date",
+        "equipment_charge_to_date"
+      ],
+      "execute": true
+    },
+    {
+      "schema": "public",
       "name": "project_invoice_vat_lock_reason",
       "arguments": "p_org uuid, p_project uuid",
       "argumentNames": [
@@ -63183,6 +63205,18 @@
         "p_project_id",
         "amount",
         "complete"
+      ],
+      "execute": true
+    },
+    {
+      "schema": "public",
+      "name": "project_purchases_paid",
+      "arguments": "p_project_id uuid",
+      "argumentNames": [
+        "p_project_id",
+        "procurement_id",
+        "paid",
+        "actuals_as_of"
       ],
       "execute": true
     },
