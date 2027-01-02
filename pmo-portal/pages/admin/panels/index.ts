@@ -37,6 +37,7 @@ export const SECTION_PANELS: Record<AdministrationSection, PreloadableLazy<Compo
   'document-categories': lazyWithPreload(() => import('./DocumentCategories')),
   'cost-attribution': lazyWithPreload(() => import('./CostAttribution')),
   'labour-cost': lazyWithPreload(() => import('./CostAttribution').then((m) => ({ default: m.LabourCostPanel }))),
+  'fuel-price': lazyWithPreload(() => import('./Projects').then((m) => ({ default: m.FuelPricePanel }))),
   'scheduled-reports': lazyWithPreload(() => import('./ScheduledReports')),
   usage: lazyWithPreload(() => import('./Usage')),
   features: lazyWithPreload(() => import('./Features')),
@@ -57,9 +58,10 @@ export const SECTION_NAMESPACES: Partial<Record<AdministrationSection, readonly 
   'equipment-targets': ['equipment'],
   'cost-attribution': ['labourCost', 'projects', 'refusals'],
   'labour-cost': ['labourCost', 'projects', 'refusals'],
+  'fuel-price': ['dailyProfit', 'refusals'],
   modules: ['finance', 'materialRequests'],
   accounting: ['billingSteps'],
-  projects: ['closeout', 'crews', 'refusals', 'siteReport', 'workInHand', 'workOrderCost', 'workOrderRevenuePlan', 'workOrders'],
+  projects: ['closeout', 'crews', 'dailyProfit', 'refusals', 'siteReport', 'workInHand', 'workOrderCost', 'workOrderRevenuePlan', 'workOrders'],
 };
 
 /** A path segment from `/administration/:section`, or nothing when it is not a section this build has. */

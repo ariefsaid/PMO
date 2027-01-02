@@ -9,6 +9,7 @@ import { BahasaProvider } from '@/test/bahasa';
 
 vi.mock('@/src/auth/impersonation', () => ({ useEffectiveRole: () => ({ realRole: 'Admin' as Role, effectiveRole: 'Admin' as Role }) }));
 vi.mock('@/src/hooks/usePeople', () => ({
+  usePeopleLeftOut: () => ({ data: undefined }),
   usePeoplePage: ({ status }: { status: string }) => {
     const rows = [
       { id: 'p1', code: 'P-0001', name: 'Budi', job_title: null, profile_id: null, archived_at: null },

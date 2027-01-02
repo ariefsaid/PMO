@@ -13,10 +13,12 @@ import { CanWrite, usePermission } from '@/src/auth/usePermission';
 import { useEffectiveRole } from '@/src/auth/impersonation';
 import { AuthContext } from '@/src/auth/AuthContext';
 import { useAuth } from '@/src/auth/useAuth';
-import { usePeople } from '@/src/hooks/usePeople';
+import { usePeople, usePeopleLeftOut } from '@/src/hooks/usePeople';
+import { useOrgToday } from '@/src/hooks/useOrgToday';
 import { useOrgProfilesLoader } from '@/src/hooks/useOrgProfilesLoader';
 import { ImportButton } from '@/src/components/import';
 import { makePeopleImportDescriptor, type ManagerChoice } from '@/src/lib/import';
+import { formatNumberWhole } from '@/src/lib/format';
 import { personLabel } from '@/src/lib/personLabel';
 import { repositories } from '@/src/lib/repositories';
 import { PersonForm, type ManagerMode } from '@/pages/admin/People';
@@ -48,7 +50,7 @@ const PAGE_SIZE = 50;
  * here, so its server page drops into `usePeople`'s place without touching this composition.
  */
 const PeoplePage: React.FC = () => {
-  const { t } = useTranslation();
+  const { t } = useTranslation(['common', 'dailyProfit']);
   const { realRole, effectiveRole } = useEffectiveRole();
   const { currentUser } = useAuth();
   const may = usePermission();
@@ -73,11 +75,14 @@ const PeoplePage: React.FC = () => {
   const managerMode: ManagerMode = !mayManager ? { kind: 'none' } : mayNameSelf ? { kind: 'any' } : { kind: 'others', self: me };
   const canEdit = may('edit', 'person', ctx);
   const canLeave = may('archive', 'person', ctx);
+  const mayHome = may('archive', 'person', ctx) || (realRole === effectiveRole && may('manage', 'labourCost'));
+  const leftOutRead = usePeopleLeftOut(useOrgToday(), may('archive', 'person') || may('view', 'labourCost')).data;
+  const leftOut = leftOutRead?.listed && leftOutRead.count > 0 ? leftOutRead : null;
 
   const importDescriptor = useMemo(
     () => makePeopleImportDescriptor({ people: () => repositories.people.list(), managers: managerChoices,
-      managerRule: { may: mayManager, maySelf: mayNameSelf, self: me } }, t),
-    [t, managerChoices, mayManager, mayNameSelf, me],
+      managerRule: { may: mayManager, maySelf: mayNameSelf, self: me }, ...(mayHome ? { homeProject: { check: repositories.people.checkHomeProjects, apply: repositories.people.applyHomeProjects } } : {}) }, t),
+    [t, managerChoices, mayManager, mayNameSelf, me, mayHome],
   );
 
   useEffect(() => {
@@ -154,6 +159,7 @@ const PeoplePage: React.FC = () => {
     <ListPage
       title={t('shell.nav.people', 'People')}
       count={answered ? rows.length : undefined}
+      headerSubtitle={leftOut ? <span data-testid="people-left-out">{t('dailyProfit:home.leftOutPeople', { count: leftOut.count, n: formatNumberWhole(leftOut.count), defaultValue_one: '{{n}} person not counted in daily profit this month', defaultValue_other: '{{n}} people not counted in daily profit this month' })} <Link className="font-medium text-primary-text underline-offset-2 hover:underline" to="/daily-profit?panel=leftOut">{t('dailyProfit:notice.leftOutLink', 'Show list')}</Link></span> : undefined}
       primaryAction={(
         <CanWrite entity="person" action="create" ctx={ctx}>
           <Button variant="primary" onClick={() => setEditing('new')}><Icon name="plus" />{t('administration:people.add', 'Add person')}</Button>

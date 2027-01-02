@@ -8,7 +8,7 @@ import { ORG_ID, serviceClient } from './support/jobJourney';
  * AC-PIU-002/003/005/008 — the people team uploads today's export. Existing people are matched by their code and
  * updated, new ones added, and the preview names every change before the confirm. A person absent from the file stays.
  * Goal oracle: after the confirm the register shows the new name and the added person; the person not in the file is
- * unchanged; uploading the same file again shows every row as No change.
+ * unchanged; uploading the same file again shows every row as Unchanged.
  */
 test.setTimeout(180_000);
 const db = serviceClient('AC-PIU-002');
@@ -48,11 +48,13 @@ test('AC-PIU-002 an upload updates the matched person, adds the new one, leaves 
   const rows = [[codes.changed, `${run} Ana Putri`, 'Foreman'], [codes.added, `${run} Budi`, '']];
 
   let dialog = await upload(page, rows);
-  await expect(dialog.getByText('Will update')).toBeVisible();
-  await expect(dialog.getByText('New')).toBeVisible();
+  const filter = dialog.getByRole('group', { name: 'Show rows' });
+  await expect(filter.getByRole('button', { name: 'Changed 1' })).toBeVisible({ timeout: 15_000 });
+  await expect(filter.getByRole('button', { name: 'New 1' })).toBeVisible();
   await expect(dialog.getByText(`Display name: ${run} Ana → ${run} Ana Putri`)).toBeVisible();
-  await dialog.getByRole('button', { name: 'Add 1 and update 1' }).click();
-  await expect(dialog.getByTestId('import-result-summary')).toContainText('1 created, 1 updated', { timeout: 20_000 });
+  await dialog.getByRole('button', { name: 'Save 2 rows' }).click();
+  // New, changed, no change, refused.
+  await expect(dialog.getByTestId('import-server-result').locator('dd')).toHaveText(['1', '1', '0', '0'], { timeout: 20_000 });
   await dialog.getByRole('button', { name: 'Done' }).click();
 
   await expect(page.getByRole('row', { name: new RegExp(`${run} Ana Putri`) })).toBeVisible();
@@ -60,6 +62,6 @@ test('AC-PIU-002 an upload updates the matched person, adds the new one, leaves 
   await expect(page.getByRole('row', { name: new RegExp(`${run} Absent`) })).toBeVisible();
 
   dialog = await upload(page, rows);
-  await expect(dialog.getByText('No change').first()).toBeVisible();
-  await expect(dialog.getByRole('button', { name: 'Add 0 and update 0' })).toBeDisabled();
+  await expect(dialog.getByRole('group', { name: 'Show rows' }).getByRole('button', { name: 'Unchanged 2' })).toBeVisible({ timeout: 15_000 });
+  await expect(dialog.getByRole('button', { name: 'Save 0 rows' })).toBeDisabled();
 });

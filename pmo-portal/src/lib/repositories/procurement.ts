@@ -28,6 +28,9 @@ import {
   createReceipt,
   createInvoice,
   captureVendorInvoice,
+  billCovers,
+  saveBillCover,
+  removeBillCover,
   setProcurementInvoiceEfaktur,
   type ProcurementReceiptRow,
   type ProcurementInvoiceRow,
@@ -115,6 +118,9 @@ export const procurementRepository: ProcurementRepository = {
   getNeededBy: (id) => wrap(() => getProcurementNeededBy(id)),
   setNeededBy: (id, neededBy, lines) => wrap(() => setProcurementNeededBy(id, neededBy, lines)),
   captureVendorInvoice: (input) => wrap(() => captureVendorInvoice(input)),
+  billCovers: (procurementId) => wrap(() => billCovers(procurementId)),
+  saveBillCover: (input) => wrap(() => saveBillCover(input)),
+  removeBillCover: (id) => wrap(() => removeBillCover(id)),
   listByVendor: (vendorId, signal) => wrap(() => signal ? listProcurementsByVendor(vendorId, signal) : listProcurementsByVendor(vendorId)),
   get: (id, opts) =>
     wrap(async () => {

@@ -47,7 +47,7 @@ const Notice = ({ title, children, ...props }: React.ComponentProps<typeof Statu
  * The address holds what it shows (`readCountLabourView`). `canManage` is for Admin and Finance.
  */
 export default function CountLabourEffect({ canManage }: { canManage: boolean }) {
-  const { t } = useTranslation('labourCost');
+  const { t } = useTranslation(['labourCost', 'workOrderPva']);
   const navigate = useNavigate();
   const { toast } = useToast();
   const [params] = useSearchParams();
@@ -128,9 +128,10 @@ export default function CountLabourEffect({ canManage }: { canManage: boolean })
   ];
   const recordColumns: Column<LabourCountRecord>[] = [
     { key: 'title', header: t('counting.check.record', 'Record'), kind: 'primary', rowHeader: true, size: 280, primaryTitle: (r) => r.title, cell: (r) => <TwoLineCell title={r.title} subtitle={[r.party,
-      r.kind === 'purchase' ? t('counting.check.purchase', 'Purchase paid {{date}}', { date: formatDay(r.paidOn) }) : t('counting.check.claim', 'Claim paid {{date}}', { date: formatDay(r.paidOn) })].filter(Boolean).join(' · ')} /> },
+      r.kind === 'purchase' ? t('counting.check.purchase', 'Purchase paid {{date}}', { date: formatDay(r.paidOn) }) : t('counting.check.claim', 'Claim paid {{date}}', { date: formatDay(r.paidOn) }),
+      r.countedWithPurchase && t('workOrderPva:reason.countedWithPurchase', 'Counted with its purchase')].filter(Boolean).join(' · ')} /> },
     { key: 'project', header: t('counting.projects.project', 'Project'), kind: 'text', cell: (r) => r.projectName },
-    { key: 'amount', header: t('counting.amount', 'Amount'), kind: 'money', cell: (r) => money(r.amount, currency) },
+    { key: 'amount', header: t('counting.amount', 'Amount'), kind: 'money', cell: (r) => r.countedWithPurchase ? '—' : money(r.amount, currency) },
     { key: 'open', header: <span className="sr-only">{t('counting.check.open', 'Open')}</span>, kind: 'actions', size: 80, cell: (r) => <Link to={r.kind === 'purchase' ? `/procurement/${r.id}` : `/expenses/${r.id}`}
       aria-label={t('counting.check.openLabel', 'Open {{title}}', { title: r.title })} className="touch-target text-primary-text hover:underline">{t('counting.check.open', 'Open')}</Link> },
   ];

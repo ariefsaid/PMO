@@ -21,6 +21,8 @@ vi.mock('./BudgetAccountMap', () => { accountingModules.budgetLoaded = true; ret
 vi.mock('./CostDisciplines', () => ({ default: () => <p>CostDisciplines</p> }));
 vi.mock('./CostCategories', () => ({ default: () => <p>CostCategories</p> }));
 vi.mock('./CostCategoryMapping', () => ({ default: () => <p>CostCategoryMapping</p> }));
+vi.mock('./dailyProfit/CostGroupsCard', () => ({ default: () => <p>CostGroupsCard</p> }));
+vi.mock('./dailyProfit/FuelPriceCard', () => ({ default: () => <p>FuelPriceCard</p> }));
 vi.mock('./DailyReportValidateRoles', () => ({ default: () => <p>DailyReportValidateRoles</p> }));
 vi.mock('./ExpenseAccountMap', () => ({ default: () => <p>ExpenseAccountMap</p> }));
 vi.mock('./IssueClosingReportSettings', () => ({ default: () => <p>IssueClosingReportSettings</p> }));
@@ -93,6 +95,7 @@ describe('one administration settings section', () => {
     expect(settingsGroupForHash('accounting', '#line-planning-heading')).toBe('accounting-orders');
     expect(settingsGroupForHash('accounting', '#spend-approvers')).toBe('accounting-approvals');
     expect(settingsGroupForHash('projects', '#org-project-number-pattern')).toBe('projects-numbering');
+    for (const id of ['daily-profit-cost-groups', 'daily-profit-fuel-cost']) expect(settingsGroupForHash('projects', `#${id}`)).toBe('projects-site');
     expect(ORG_SETTINGS.qsReportRevenue.route).toBe('/administration/projects#projects-site');
     expect(settingsGroupForHash('accounting', '#org-three-way-match')).toBe('accounting-approvals');
   });

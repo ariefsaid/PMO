@@ -359,6 +359,16 @@ describe('Story 5.2 — Category expansion, items, four dated lines, record link
     expect(transferRow.textContent).not.toContain(formatTableMoney('0.00', 'IDR'));
   });
 
+  it.each([['en', 'Counted with its purchase'], ['id', 'Dihitung bersama pembeliannya']] as const)('a claim that adds nothing says so in the plan against actual list (%s)', (lang, words) => {
+    const workOrders = [wo('wo-1')];
+    const lines = [claimLine, amountLine({ source: 'expense_claim', recordId: 'cl-2', reference: 'EXP-1 · Site transport', occurredOn: '2026-11-21', amount: null, reason: 'counted-with-purchase', quantity: null, quantityUnit: null })];
+    const data = { workOrders, plans: [], split: null, rollup: rollupProject({ workOrders, lines, plans: [], split: null, restricted: false }) };
+    render(<I18nextProvider i18n={createI18n(lang)}><MemoryRouter><PlanVsActualSection workOrderId="wo-1" query={{ data, isPending: false, isError: false, refetch: vi.fn() }} disciplines={[]} links={links} /></MemoryRouter></I18nextProvider>);
+    for (const row of [/^wo-category-(?!item|line|more|ledger|direct|subtotal).*$/, /^wo-category-item-/]) for (const el of screen.getAllByTestId(row)) { const b = within(el).queryAllByRole('button')[0]; if (b?.getAttribute('aria-expanded') === 'false') fireEvent.click(b); }
+    expect(screen.getByTestId('wo-category-line-cl-2').textContent).toContain(words);
+    expect(screen.getByTestId('wo-category-line-cl-1').textContent).not.toContain(words);
+  });
+
   it('renders Indonesian expansion labels and machine ledger filter copy, and omits empty plan/diff labels on phone', async () => {
     setActiveLocale({ locale: 'id', numberLocale: 'id-ID', timezone: 'UTC' });
     viewport.desktop = false;

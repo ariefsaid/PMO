@@ -69,6 +69,15 @@ export function useExpenseClaimLines(id: string | undefined) {
   return useQuery({ ...expenseClaimLinesQuery(orgId, id), enabled: Boolean(id) && Boolean(orgId) });
 }
 
+/** The purchases that the lines of a claim name, by id. A purchase that the person cannot open is absent. Every line shares one read. */
+export function useClaimPurchases(ids: readonly string[]) {
+  const key = [...new Set(ids)].sort();
+  return useOrgQuery(['expense-claim-purchases', key], async () => {
+    const { claimPurchaseReads } = await import('@/src/lib/repositories/expenseClaims');
+    return claimPurchaseReads.named(key);
+  }, { enabled: key.length > 0, select: (rows) => new Map(rows.map((row) => [row.id, row])) });
+}
+
 /** The route of ONE Submitted record (detail page). */
 export function useExpenseClaimRoute(id: string | undefined, status: ExpenseClaimStatus | undefined) {
   return useOrgQuery(

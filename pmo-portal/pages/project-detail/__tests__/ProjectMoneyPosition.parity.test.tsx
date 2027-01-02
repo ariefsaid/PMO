@@ -307,6 +307,17 @@ describe('Budget vs actual block carries the snapshot behaviours', () => {
     expect(within(costBlock()).queryByText('At risk')).not.toBeInTheDocument();
   });
 
+  it('OD-DP-2: an open order and its paid claim count once in what is left after open orders', async () => {
+    h.getProjectFinances.mockResolvedValue(reading({ actuals: actuals([{ category: 'Labor', mapped: true, amount: '80.00' }], '80.00') }));
+    h.versions = { data: [activeVersion([['Labor', 100]])], isPending: false, isError: false };
+    h.budgetPosition = position({ ledgerBasis: 'pmo', activeBudgetAmount: '100.00', spent: '80.00', openCommitment: '80.00', consumption: '80.00', usedRatio: '0.8', usedPercent: '80', consumptionVariance: '-20.00' });
+    h.procurements = { data: [{ status: 'Ordered', budget_category: 'Labor', currency: 'USD', open_commitment: 80 }], isPending: false, isError: false };
+    h.committed = { data: 80, commitmentSource: 'pmo' };
+    renderOverviewMoney();
+    expect(await within(costBlock()).findByText(/Left after open orders \$20/)).toBeInTheDocument();
+    expect(within(costBlock()).queryByText(/over once committed orders land/)).not.toBeInTheDocument();
+  });
+
   it('item F: by-category figures are money amounts, never a raw "Nh" hours suffix', async () => {
     h.getProjectFinances.mockResolvedValue(reading({ actuals: actuals([{ category: 'Labor', mapped: true, amount: '10.00' }, { category: 'Materials', mapped: true, amount: '0.10' }]) }));
     h.versions = { data: [activeVersion([['Labor', 100_000], ['Materials', 50_000]])], isPending: false, isError: false };

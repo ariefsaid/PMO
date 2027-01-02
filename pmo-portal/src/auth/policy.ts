@@ -127,6 +127,7 @@ export type Entity =
   | 'rateCatalogue'
   | 'dailySiteReport'
   | 'dailySiteReportRevenue'
+  | 'dailyProfit'
   | 'safetyDay'
   | 'safetyLists'
   | 'quantityChange'
@@ -708,6 +709,8 @@ const POLICY: Partial<Record<Entity, Partial<Record<Action, Predicate>>>> = {
   // 2046: the Project Control Manager reads revenue on every project of its organisation (dsr_may_see_revenue); it writes none.
   // 3185: the Operational Manager reads it too, on this report and on its work order's validated total only (dsr_may_see_daily_revenue).
   dailySiteReportRevenue: { view: (role, ctx) => has(DSR_REVENUE, role) || isOwnProjectPm(role, ctx) || holds(ctx, 'project_control_manager') || holds(ctx, 'operational_manager') || (holds(ctx, 'quantity_surveyor') && ctx.record?.status === 'validated' && ctx.record?.qs_report_revenue_enabled === true) || dsrCheckerRevenue(role, ctx) },
+  // Daily profit: the screen, its menu entry and the item on a project. The database decides for each project (dp_may_read).
+  dailyProfit: { view: (role, ctx) => has(MASTER_DATA, role) || holds(ctx, 'project_control_manager') || holds(ctx, 'operational_manager') },
   /**
    * Daily safety records (#2596, 1410-1414). UX ONLY. Mirrors safety_may_enter: Admin, Engineer, or the project's own PM
    * enter, submit and correct; every active member reads counts; worker names and photos follow OD-DSF-6

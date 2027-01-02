@@ -297,7 +297,8 @@ describe('repositories object shape (ADR-0017 API seam)', () => {
     // ux3551: the server-searched asset picker (searched options, and the by-id naming read).
     expect(Object.keys(repositories.equipment).sort()).toEqual(
       ['acceptAssetMatches', 'approveWeek', 'archiveUsage', 'assignEquipmentToWorkOrder', 'countAssets', 'createAsset', 'deleteAsset', 'endCosting', 'getAsset', 'identitiesByIds', 'listAllocations', 'listAssetMatches', 'listAssets', 'listCosting',
-        'listMaintenance', 'listPendingChanges', 'listPickers', 'listRegister', 'listUsage', 'listUsageTotals', 'listWorkOrderEquipment', 'previewCosting', 'saveCosting', 'saveUsage', 'searchAssetPickerOptions', 'sendEquipmentCommand', 'transitionUsage', 'unassignEquipmentFromWorkOrder', 'updateAsset'].sort(),
+        'listMaintenance', 'listPendingChanges', 'listPickers', 'listRegister', 'listUsage', 'listUsageTotals', 'listWorkOrderEquipment', 'previewCosting', 'saveCosting', 'saveUsage', 'searchAssetPickerOptions', 'sendEquipmentCommand', 'transitionUsage', 'unassignEquipmentFromWorkOrder', 'updateAsset',
+        'applyHomeProjects', 'saveImportRow', 'cancelHomeProject', 'checkHomeProjects', 'endMonthlyCost', 'leftOut', 'listHomeProjects', 'listMonthlyCosts', 'saveHomeProject', 'saveMonthlyCost'].sort(),
     );
   });
 
@@ -391,6 +392,10 @@ describe('repositories object shape (ADR-0017 API seam)', () => {
       // needed-by accessors added with 1124d so purchasing pages stay behind this seam.
       [
         'approveAmount',
+        // The days that a rental or fuel bill covers (daily profit, REQ-26).
+        'billCovers',
+        'removeBillCover',
+        'saveBillCover',
         'captureVendorInvoice',
         'create',
         'createDocument',

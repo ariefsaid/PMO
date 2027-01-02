@@ -28,8 +28,8 @@ export function useNonWorkingDateMutations() {
     qc.invalidateQueries({ queryKey: ['revenue-plan', currentUser?.org_id] }),
   ]);
   return {
-    add: useMutation({ mutationFn: (v: { date: string; label: string }) => repo.addNonWorkingDate(v.date, v.label), onSuccess: invalidate }),
-    replace: useMutation({ mutationFn: (v: { date: string; oldLabel: string | null; createdAt: string; label: string }) => repo.replaceNonWorkingDate(v.date, v.oldLabel, v.createdAt, v.label), onSettled: invalidate }),
-    remove: useMutation({ mutationFn: (v: { date: string; oldLabel: string | null; createdAt: string }) => repo.removeNonWorkingDate(v.date, v.oldLabel, v.createdAt), onSettled: invalidate }),
+    add: useMutation({ mutationFn: (v: { date: string; label: string }) => repo.addNonWorkingDate(v.date, v.label), networkMode: 'always', onSuccess: invalidate }),
+    replace: useMutation({ mutationFn: (v: { date: string; oldLabel: string | null; createdAt: string; label: string }) => repo.replaceNonWorkingDate(v.date, v.oldLabel, v.createdAt, v.label), networkMode: 'always', onSettled: invalidate }),
+    remove: useMutation({ mutationFn: (v: { date: string; oldLabel: string | null; createdAt: string }) => repo.removeNonWorkingDate(v.date, v.oldLabel, v.createdAt), networkMode: 'always', onSettled: invalidate }),
   };
 }

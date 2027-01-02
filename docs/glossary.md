@@ -1601,3 +1601,33 @@ The read-only Finance screen listing what the CLI loaded at go-live (stock per l
 **Contracted rental hours** — The explicit gross hours hired for an invoice period, before proven downtime deductions.
 
 **Billable rental hours** — Contracted rental hours minus proven broken hours, never below zero; separate from recorded working and standby usage.
+
+## Daily profit
+
+**Daily profit** (*laba harian*) — the validated revenue of a day minus the project cost of that day. It is a management figure and not official accounting. It counts cost by day, so it differs from the margin of a work order, which counts cost by record.
+
+**Fixed cost of a day** (*biaya tetap*) — a cost that the project carries on a working day, also when no work happens.
+
+**Variable cost of a day** (*biaya variabel*) — a cost that arises only when something is used, bought or done.
+
+**Cost group** (*kelompok biaya*) — one line of the daily cost, such as subcontractors or fuel. An Admin may rename it and mark it fixed or variable. The mark sets the column only and changes no amount.
+
+**Home project** (*proyek penempatan*) — the project that carries a person or a machine on a working day without a field record. It has a start date, and a move starts a new row.
+
+**Field record** (*catatan lapangan*) — approved attendance or approved timesheet hours of a person, or approved use of a machine, on one project and date. A standby record is a field record.
+
+**Unused capacity** (*kapasitas tak terpakai*) — the part of the fixed cost of a day that comes from people and machines without a field record on that day. "Idle cost" stays the word for lost hours on site reports.
+
+**Complete day** (*hari lengkap*) — a day with an approved daily site report, on which no site report, correction, attendance or machine use of the project waits for approval.
+
+**Cost incomplete** (*biaya belum lengkap*) — the mark of a day with a record that has no price or is in another currency, or with a line of work that has no rate. The day stays out of the best day, worst day, average, loss days and trend.
+
+**Expected profit** (*perkiraan laba*) — the daily profit plus the revenue of work that waits for approval, minus the estimated cost of that work. Only a day that is not complete has it.
+
+**Loss day** (*hari rugi*) — a complete day, with its cost complete, whose profit is below zero.
+
+**Trend of daily profit** (*tren*) — the average profit of the last 7 complete days, out of the 28 days before the end of the period. It is positive or negative, or "not enough days" when there are fewer than 7.
+
+**Not in daily profit** (*tidak termasuk laba harian*) — project cost that only the connected accounting system holds, on the ledger accounts that an Admin lists. It stands beside the profit with its date and is never in it.
+
+**People and machines not counted** (*orang dan mesin belum terhitung*) — people and machines that no day can charge, because a rate, a cost, or both a field record and a home project are missing.
