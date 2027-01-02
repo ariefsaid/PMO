@@ -189,7 +189,7 @@ export const NAV_REGISTRY: readonly NavEntry[] = [
   // #3953: daily sales sits below Site reports. Every member may open it; the server decides who sees money.
   { path: '/daily-sales', module: 'daily-sales', icon: 'cards', label: 'Daily sales', labelKey: 'shell.nav.dailySales', placement: 'Delivery', audience: 'everyone' },
   // Daily profit sits below Daily sales. The server decides who reads a project.
-  { path: '/daily-profit', module: 'daily-profit', icon: 'cards', label: 'Daily profit', labelKey: 'shell.nav.dailyProfit', placement: 'Delivery', audience: MASTER_DATA },
+  { path: '/daily-profit', module: 'daily-profit', icon: 'trending-up', label: 'Daily profit', labelKey: 'shell.nav.dailyProfit', placement: 'Delivery', audience: MASTER_DATA },
   // #3275: the HR group. Leave and Clearance show only where the organisation switched them on.
   { path: '/people', module: 'people', icon: 'user', label: 'People', labelKey: 'shell.nav.people', placement: 'HR', audience: 'everyone',
     detail: { pattern: '/people/:personId', param: 'personId' } },

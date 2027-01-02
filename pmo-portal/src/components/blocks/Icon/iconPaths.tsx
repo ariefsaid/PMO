@@ -1,7 +1,7 @@
 import React from 'react';
 
 /** Selected Lucide SVG geometry, vendored from lucide-static@0.468.0; source mapping: scripts/ui-icon-manifest.json. */
-export const ICON_NAMES = ["grid","pipe","cart","folder","clock","doc","x","plus","help","up","arrow-up","down","check","lock","alert","inbox","refresh","back","chev","cal","dollar","table","cols","cards","export","search","bell","admin","pencil","trash","upload","file","download","eye","eye-off","message","sun","moon","plug","info","dashboard","pipeline","projects","procurement","invoices","payments","reports","expenses","approvals","tasks","companies","contacts","views","menu","circle-check","user","clipboard-check","chart-column","funnel","cloud-upload","sort","equipment","meetings","site-cash","statements"] as const;
+export const ICON_NAMES = ["grid","pipe","cart","folder","clock","doc","x","plus","help","up","arrow-up","down","check","lock","alert","inbox","refresh","back","chev","cal","dollar","table","cols","cards","export","search","bell","admin","pencil","trash","upload","file","download","eye","eye-off","message","sun","moon","plug","info","dashboard","pipeline","projects","procurement","invoices","payments","reports","expenses","approvals","tasks","companies","contacts","views","menu","circle-check","user","clipboard-check","chart-column","funnel","cloud-upload","sort","equipment","meetings","site-cash","statements","trending-up"] as const;
 export type IconName = (typeof ICON_NAMES)[number];
 
 export const ICON_PATHS: Record<IconName, React.ReactNode> = {
@@ -474,6 +474,12 @@ export const ICON_PATHS: Record<IconName, React.ReactNode> = {
       <line x1="14" x2="14" y1="18" y2="11" />
       <line x1="18" x2="18" y1="18" y2="11" />
       <polygon points="12 2 20 7 4 7" />
+    </>
+  ),
+  "trending-up": (
+    <>
+      <path d="M16 7h6v6" />
+      <path d="m22 7-8.5 8.5-5-5L2 17" />
     </>
   ),
 };
