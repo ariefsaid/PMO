@@ -1,4 +1,5 @@
 import React, { useMemo } from 'react';
+import { Combobox, TextField, type ComboboxOption } from '@/src/components/blocks/fields';
 import { WorkOrderListsContext, useWorkOrderListEntries, useWorkOrderTypeEntries, type WorkOrderLists } from '@/src/hooks/useWorkOrderLists';
 
 const LoadedProvider: React.FC<{ children: React.ReactNode; enabled: boolean }> = ({ children, enabled }) => {
@@ -23,4 +24,60 @@ const LoadedProvider: React.FC<{ children: React.ReactNode; enabled: boolean }> 
  */
 export const WorkOrderListsProvider: React.FC<{ children: React.ReactNode; enabled?: boolean }> = ({ children, enabled = true }) => (
   <LoadedProvider enabled={enabled}>{children}</LoadedProvider>
+);
+
+/** The longest short name the database accepts (3183). */
+export const SHORT_NAME_MAX = 40;
+
+interface FieldBinding {
+  id: string;
+  value: string;
+  onChange: (value: string) => void;
+  onBlur?: () => void;
+  error?: React.ReactNode;
+}
+
+interface WorkOrderNameTypeFieldsProps {
+  /** Each screen gives its own words, so this part asks for no locale file of its own. */
+  words: { shortName: string; helper: string; type: string; noType: string };
+  shortName: FieldBinding;
+  /** Left out while the organisation has no type to choose. */
+  type?: FieldBinding & { options: ComboboxOption[]; selected: ComboboxOption | null; valueTag?: React.ReactNode; errorId?: string };
+  disabled?: boolean;
+}
+
+/** The short name and the type of a work order: the draft form and the work order page's dialog show the same two fields (#3952).
+ * It sits beside the lists it draws from because every screen with these fields has this file already. */
+export const WorkOrderNameTypeFields: React.FC<WorkOrderNameTypeFieldsProps> = ({ words, shortName, type, disabled = false }) => (
+  <>
+    <TextField
+      id={shortName.id}
+      label={words.shortName}
+      value={shortName.value}
+      onChange={shortName.onChange}
+      onBlur={shortName.onBlur}
+      error={shortName.error}
+      helper={words.helper}
+      disabled={disabled}
+    />
+    {type && (
+      <Combobox searchSurface="work-order-type-picker" module="workOrders"
+        id={type.id}
+        label={words.type}
+        noun="type"
+        value={type.value || null}
+        selectedOption={type.selected}
+        valueTag={type.valueTag}
+        onChange={type.onChange}
+        clearable={!disabled}
+        onClear={() => type.onChange('')}
+        placeholder={words.noType}
+        loadOptions={() => Promise.resolve(type.options)}
+        error={type.error}
+        errorElsewhere={Boolean(type.errorId)}
+        errorId={type.errorId}
+        disabled={disabled}
+      />
+    )}
+  </>
 );

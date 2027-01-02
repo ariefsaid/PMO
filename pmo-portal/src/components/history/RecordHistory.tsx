@@ -388,6 +388,7 @@ export const RecordHistory: React.FC<RecordHistoryProps> = ({
     }
     return ids;
   }), [pages]);
+  const namesWorkOrderType = useMemo(() => events.some((event) => event.changes.work_order_type_id?.old || event.changes.work_order_type_id?.new), [events]);
   // SUB-G: kind chips only earn their place when the loaded events span two kinds, or a filter is on
   // (a filtered list is one kind by construction, and the chips are the way back to "All"). A caller
   // that owns the one filter row (the Activity drawer) gets no chips here.
@@ -399,7 +400,7 @@ export const RecordHistory: React.FC<RecordHistoryProps> = ({
     return present.size;
   }, [events]);
   const showKindChips = controlledKind === undefined && kindFilters && (kindKey !== 'all' || kindsPresent >= 2);
-  const { refs, roles, nameLookupFailed, firstPageNamesLoading } = useHistoryRefs({ entityType, entityId, enabled: referencesReady && (!deferReferences || afterFirstData), companyIdsByPage, profileIdsByPage, taskIdsByPage, milestoneIdsByPage, workOrderIdsByPage, procurementIdsByPage, budgetVersionIdsByPage, budgetLineIdsByPage, recordIdsByPage });
+  const { refs, roles, nameLookupFailed, firstPageNamesLoading } = useHistoryRefs({ entityType, entityId, enabled: referencesReady && (!deferReferences || afterFirstData), companyIdsByPage, profileIdsByPage, taskIdsByPage, milestoneIdsByPage, workOrderIdsByPage, procurementIdsByPage, budgetVersionIdsByPage, budgetLineIdsByPage, recordIdsByPage, namesWorkOrderType });
   const showLoading = q.isPending || (!deferReferences && firstPageNamesLoading);
   useEffect(() => { onLoadingChange?.(showLoading); }, [onLoadingChange, showLoading]);
   const enumLabel = useHistoryEnumLabel();
