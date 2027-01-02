@@ -91,7 +91,7 @@ case "${1:-}" in
     limit "$size"
     # The first run fills the memory, and its result is not used. When the memory is full for the first time, the server moves
     # a large part to disk at once and stands still for some seconds. That happens once, so it must be over before the measurement.
-    load() { node scripts/perf/load-mix.mjs --users "$users" --url "$(sed -n 's/^API_URL="\(.*\)"/\1/p' <<<"$status")" --db "$stack" "$@"; }
+    load() { node scripts/perf/load-mix.mjs --users "$users" --url "$(sed -n 's/^API_URL="\(.*\)"/\1/p' <<<"$status")" --db "$stack" --without-daily-profit "$@"; }
     memory() { root "echo \"memory $1: \$((\$(cat $group/memory.current) / 1048576)) MB in use, \$((\$(cat $group/memory.swap.current) / 1048576)) MB on disk\""; }
     load --ramp 60 --duration 150 --out "/tmp/limited-warm-up" >/dev/null
     memory "after the warm-up"
