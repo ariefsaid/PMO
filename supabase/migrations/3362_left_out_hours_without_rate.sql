@@ -1,11 +1,11 @@
--- 3312_left_out_hours_without_rate.sql — the list of left-out people names each person with approved hours that have no amount (daily profit, REQ-11).
+-- 3362_left_out_hours_without_rate.sql — the list of left-out people names each person with approved hours that have no amount (daily profit, REQ-11).
 -- A person with at least one approved record without an amount, on a day without a rate by the month, is on the list: no_rate, or no_rate_no_home
 -- without a home project in the period. So an own rate that starts after the first approved hours no longer keeps the person off the list, and an
 -- amount on one record does not hide a record without one.
 -- A rate by the month pays for every kind of record, so a day with one never counts here.
 -- The hours are read for a person without an own rate or a rate by the month on some day, or without a home project on some day. The others are never listed.
 -- The other reasons, the count of records, the arguments and the rights stay.
--- Test: supabase/tests/3312_left_out_hours_without_rate.test.sql and 3284_dp_left_out_people.test.sql. Rollback: rollback/3312_left_out_hours_without_rate_down.sql.
+-- Test: supabase/tests/3362_left_out_hours_without_rate.test.sql and 3284_dp_left_out_people.test.sql. Rollback: rollback/3362_left_out_hours_without_rate_down.sql.
 -- drops: dp_left_out_people(uuid,date,date) | "select s.person, bool_or(s.home_project_id is not null) as homed, bool_or(s.basis is not null) as rated," | every day, not one day, keeps the hours unread
 -- drops: dp_left_out_people(uuid,date,date) | "coalesce(bool_or(s.source = 'own' or s.basis = 'monthly'), false) as firm from spans s" | every day, not one day, keeps the hours unread
 -- drops: dp_left_out_people(uuid,date,date) | "group by s.person having bool_or(s.home_project_id is null) or not coalesce(bool_or(s.source = 'own' or s.basis = 'monthly'), false)" | every day, not one day, keeps the hours unread

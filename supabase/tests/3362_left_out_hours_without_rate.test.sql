@@ -1,4 +1,4 @@
--- 3312_left_out_hours_without_rate.test.sql — one approved record without an amount puts a person on the left-out list. Migration under test: 3312.
+-- 3362_left_out_hours_without_rate.test.sql — one approved record without an amount puts a person on the left-out list. Migration under test: 3312.
 -- October 2026 has 22 working days. The 1st is a Thursday. Every name and amount is made up.
 -- MUTATION NOTES (break the rule; the named assertion must go red; restore):
 --   mut:dpl_every_day ......... 'LFR-001 ...' (bool_or in place of bool_and)
