@@ -65,7 +65,8 @@ test.afterEach(async () => {
   await admin.from('headcount_days').delete().eq('work_order_id', workOrderId);
   await admin.from('work_order_crews').update({ valid_to: inDays(-1) }).eq('crew_id', crewId);
   await admin.from('labour_cost_rates').delete().eq('class_id', classId);
-  await admin.from('labour_cost_classes').update({ archived_at: new Date().toISOString() }).eq('id', classId);
+  // Deleted, not archived: an archived class stays in the seed organisation's list, and the switch in AC-LCM-018 only adds its default classes to an organisation with none.
+  await admin.from('labour_cost_classes').delete().eq('id', classId).throwOnError();
   crewId = '';
 });
 

@@ -30,6 +30,8 @@ test('AC-TREE-001 a project manager builds a group, a task and nested subtasks i
   const subB = `Pour ${uniq()}`;
   const subB1 = `Rebar ${uniq()}`;
   await signIn(page, 'pm@acme.test');
+  // The dates below are in 2027, and a range inside the current year shows without its year: the clock is fixed in 2026.
+  await page.clock.setFixedTime(new Date('2026-12-15T03:00:00Z'));
   await page.goto(`/projects/${projectId}/tasks`);
   await expect(page.getByRole('button', { name: /new task/i }).first()).toBeVisible({ timeout: 20_000 });
 
