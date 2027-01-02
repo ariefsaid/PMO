@@ -62,7 +62,7 @@ describe('import of accounting references', () => {
   });
 
   it('tells in the template that a part payment stands under its own number, and says when one record is there twice', async () => {
-    for (const d of [make(), make('id')]) expect(d.fields.find((f) => f.key === 'requestNumber')?.hint).toMatch(/payment number|nomor pembayaran/);
+    for (const d of [make(), make('id')]) expect(d.fields.find((f) => String(f.key) === 'requestNumber')?.hint).toMatch(/payment number|nomor pembayaran/);
     answers([2, 'new', null], [3, 'refused', 'repeated_in_file']);
     const answer = await make().serverRows!.check([row(0, 'PP-1', 'A-1', 'payment'), row(1, 'PAY-1', 'A-2', 'payment')]);
     expect(answer[1].effect).toBe('Same record as another row in this file');

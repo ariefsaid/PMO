@@ -254,7 +254,7 @@ const BOUNDED_NESTED = {
   ],
   'paged or limited in the query through referencedTable': [
     'equipment_status_days', 'rate_catalogue_rates', 'tasks', 'task_groups', 'work_orders',
-    'agent_runs',
+    'agent_runs', 'payment_request_import_rows',
   ],
 };
 

@@ -101,7 +101,8 @@ export async function handlePaymentRequestImportLinksRequest(req: Request): Prom
 
   const { data: links, error: linksError } = await db.from('payment_request_import_links')
     .select(`id, url, ${REQUEST_OF_ROW}`)
-    .eq('org_id', profile.org_id).eq('state', 'pending').eq('request.rows.batch_id', batchId).order('id').limit(MAX_LINKS);
+    .eq('org_id', profile.org_id).eq('state', 'pending').eq('request.rows.batch_id', batchId).limit(1, { referencedTable: 'request.rows' })
+    .order('id').limit(MAX_LINKS);
   if (linksError) return refuse('READ_FAILED', 'The links could not be read', 500);
 
   const allowed = new Set((batch.allowed_hosts as string[]).map((h) => h.toLowerCase()));
