@@ -1,6 +1,6 @@
 -- The budget line figures of the approval routes need less memory on a database connection (#3778).
 -- One statement read the reserved requests, the open orders, the claims and the claim lines that name a purchase. PostgreSQL prepared it with 4 MB at once.
--- It is now one step for each of them, and the claim lines are read only when one names a purchase. The steps keep no plan. Each is constant text with "using".
+-- It is now one step for each of them, and the claim lines are read only when one names a purchase. Each step is small to prepare.
 -- Same rows, amounts, refusals and access as before.
 -- Proof: supabase/tests/3335_approval_routes_memory.test.sql. Rollback: rollback/3337_budget_line_figures_in_steps_down.sql.
 -- drops: spend_approval_line_figures(uuid[]) | "with g as materialized (" | the same check runs once, before the first read
@@ -51,6 +51,7 @@ declare
   v_org uuid;
   v_erp boolean;
   v_ver jsonb;       -- the Active budget of each project: {project_id, currency}
+  v_ids uuid[];      -- the same projects, so that each read finds their records by index. "(select v_ids)" hides its length, so one plan serves every call
   v_parts jsonb := '[]';   -- one row per project, budget line and source: {project_id, category, amount, foreign_amount}
   v_part jsonb;
   v_linked jsonb;
@@ -62,44 +63,43 @@ begin
   v_ver := (select jsonb_agg(jsonb_build_object('project_id', bv.project_id, 'currency', bv.currency)) from public.budget_versions bv
              where bv.org_id = v_org and bv.project_id = any (p_project_ids) and bv.status = 'Active');
   if v_ver is null then return; end if;
+  v_ids := array(select v.project_id from jsonb_to_recordset(v_ver) v(project_id uuid));
 
   -- Reserved (ADR-0034). The request being decided is 'Requested', so it is never in its own sum. DD-APR-5: each
   -- request counts at least zero, so a negative row that predates the CHECKs cannot make room on the line.
-  execute $q$
+  v_part := (
   select jsonb_agg(to_jsonb(r)) from (
     select pr.project_id, pr.budget_category as category,
            sum(greatest(0, pr.total_value,
              coalesce((select sum(i.amount) from public.procurement_items i where i.procurement_id = pr.id), 0))) as amount,
            bool_or(pr.currency is distinct from v.currency) as foreign_amount
-      from public.procurements pr join jsonb_to_recordset($1) v(project_id uuid, currency text) on v.project_id = pr.project_id
-     where pr.org_id = $2 and pr.budget_category is not null
+      from public.procurements pr join jsonb_to_recordset(v_ver) v(project_id uuid, currency text) on v.project_id = pr.project_id
+     where pr.org_id = v_org and pr.project_id = any ((select v_ids)::uuid[]) and pr.budget_category is not null
        and pr.status in ('Approved','Vendor Quoted','Quote Selected')
-     group by pr.project_id, pr.budget_category) r
-  $q$ into v_part using v_ver, v_org;
+     group by pr.project_id, pr.budget_category) r);
   v_parts := v_parts || coalesce(v_part, '[]');
 
   -- Open orders: what the order total holds beyond recorded spending (0560, 0858).
-  execute $q$
+  v_part := (
   with ord as materialized (
     select pr.id, pr.project_id, pr.budget_category as category, pr.currency is distinct from v.currency as foreign_amount
-      from public.procurements pr join jsonb_to_recordset($1) v(project_id uuid, currency text) on v.project_id = pr.project_id
-     where pr.org_id = $2 and pr.budget_category is not null
+      from public.procurements pr join jsonb_to_recordset(v_ver) v(project_id uuid, currency text) on v.project_id = pr.project_id
+     where pr.org_id = v_org and pr.project_id = any ((select v_ids)::uuid[]) and pr.budget_category is not null
        and pr.status in ('Ordered','Received','Vendor Invoiced','Paid')
   )
   select jsonb_agg(to_jsonb(r)) from (
     select ord.project_id, ord.category, sum(greatest(0, oc.amount)) as amount, bool_or(ord.foreign_amount) as foreign_amount
       from ord left join public.procurement_open_commitments((select array_agg(x.id) from ord x)) oc on oc.procurement_id = ord.id   -- mut:orders_read_once
-     group by ord.project_id, ord.category) r
-  $q$ into v_part using v_ver, v_org;
+     group by ord.project_id, ord.category) r);
   v_parts := v_parts || coalesce(v_part, '[]');
 
   -- 3306: the claim lines whose purchase is reserved, open or spent in the project. With an accounting system there is none.
   v_linked := (select jsonb_agg(to_jsonb(k)) from public.claim_lines_in_spend_approval(p_project_ids) k);
   if v_linked is not null then
-    execute $q$
+    v_linked := (
     with linked as materialized (
       select l.claim_id, l.amount, l.procurement_id, c.budget_category as category, k.in_project_cost, k.in_open_order
-        from jsonb_to_recordset($1) k(line_id uuid, in_project_cost boolean, in_open_order boolean)
+        from jsonb_to_recordset(v_linked) k(line_id uuid, in_project_cost boolean, in_open_order boolean)
         join public.expense_claim_lines l on l.id = k.line_id join public.expense_claims c on c.id = l.claim_id
     ), stocked as materialized (
       select s.purchase_id from public.purchases_costed_as_stock(array(select x.procurement_id from linked x)) s
@@ -113,31 +113,29 @@ begin
                                or (x.category = 'Materials' and x.in_project_cost and g.stock) as on_line) h                        -- mut:link_line_stock
        group by x.claim_id
     )
-    select jsonb_agg(to_jsonb(c)) from carried c
-    $q$ into v_linked using v_linked;
+    select jsonb_agg(to_jsonb(c)) from carried c);
   end if;
 
   -- 0247 (#775, DD-EXP-2): approved and paid expense CLAIMS on this line are spend too. Advances are not: cash in
   -- custody is not cost, and counting it and the claims that settle it would count twice. The claim being decided
   -- is 'Submitted', so it is never in its own sum. A claim whose approval is posted to the ledger (0270) is in the
   -- ledger actual already.
-  execute $q$
+  v_part := (
   select jsonb_agg(to_jsonb(r)) from (
     select c.project_id, c.budget_category as category,
-           coalesce(sum(case when $3 or c.status = 'Approved' then greatest(0, c.amount - coalesce(k.amount, 0))
+           coalesce(sum(case when v_erp or c.status = 'Approved' then greatest(0, c.amount - coalesce(k.amount, 0))
                              else coalesce(k.in_cost, 0) - coalesce(k.amount, 0) end), 0) as amount,   -- mut:link_approval_line
              -- 3112: a paid claim is in the recorded spending already   -- mut:claims_line_once
            bool_or(c.currency is distinct from v.currency) as foreign_amount
-      from public.expense_claims c join jsonb_to_recordset($1) v(project_id uuid, currency text) on v.project_id = c.project_id
-      left join jsonb_to_recordset($4) k(claim_id uuid, amount numeric, in_cost numeric) on k.claim_id = c.id
-     where c.org_id = $2 and c.budget_category is not null
+      from public.expense_claims c join jsonb_to_recordset(v_ver) v(project_id uuid, currency text) on v.project_id = c.project_id
+      left join jsonb_to_recordset(v_linked) k(claim_id uuid, amount numeric, in_cost numeric) on k.claim_id = c.id
+     where c.org_id = v_org and c.project_id = any ((select v_ids)::uuid[]) and c.budget_category is not null
        and c.kind = 'claim' and c.status in ('Approved','Paid')
-       and not ($3 and exists (
+       and not (v_erp and exists (
              select 1 from public.expense_posting_erp_mirror m
               where m.claim_id = c.id and m.posting = 'approval' and m.push_state = 'pushed'
                 and m.erp_cancelled_at is null and coalesce(m.erp_docstatus, 1) <> 2))
-     group by c.project_id, c.budget_category) r
-  $q$ into v_part using v_ver, v_org, v_erp, coalesce(v_linked, '[]');
+     group by c.project_id, c.budget_category) r);
   v_parts := v_parts || coalesce(v_part, '[]');
 
   return query
