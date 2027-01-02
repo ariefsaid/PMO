@@ -6,6 +6,7 @@
  */
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, within, waitFor } from '@testing-library/react';
+import { StepEntryProvider } from '@/pages/payment-requests/steps/stepEntry';
 import userEvent from '@testing-library/user-event';
 import React from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
@@ -204,7 +205,7 @@ function wrap(ui: React.ReactElement) {
   return render(
     <MemoryRouter>
       <QueryClientProvider client={qc}>
-        {ui}
+        <StepEntryProvider>{ui}</StepEntryProvider>
       </QueryClientProvider>
     </MemoryRouter>,
   );

@@ -1,4 +1,5 @@
 import { formatMoneyInputValue, parseTypedMoneyAtScale } from '@/src/lib/format';
+import { toCents } from '@/src/lib/moneyCents';
 import type {
   BudgetCategory, PaymentRequestContext, PaymentRequestDetail, PaymentRequestDocKind, PaymentRequestFields, PaymentRequestHandling, PaymentRequestPurchaseFacts, TaxTreatment,
 } from '@/src/lib/paymentRequests/contract';
@@ -53,7 +54,7 @@ export const isAmount = (text: string): boolean => amountOf(text) !== null;
 export function invoiceTotal(v: Pick<RequestValues, 'amount' | 'taxTreatment' | 'taxAmount'>): number | null {
   const amount = amountOf(v.amount);
   if (amount === null) return null;
-  return v.taxTreatment === 'exclusive' ? Math.round((amount + (amountOf(v.taxAmount) ?? 0)) * 100) / 100 : amount;
+  return v.taxTreatment === 'exclusive' ? (toCents(amount) + toCents(amountOf(v.taxAmount) ?? 0)) / 100 : amount;
 }
 
 /** The documents that this request needs: those of its kind whose minimum amount is reached. */

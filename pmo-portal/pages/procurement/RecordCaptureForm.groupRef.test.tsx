@@ -1,3 +1,4 @@
+import { StepEntryProvider } from '@/pages/payment-requests/steps/stepEntry';
 /**
  * AC-EXT-001 (#769) — the capture form carries the parent group's number for PR / PO / vendor
  * invoice only, trimmed, and hands it to the create path as `externalRef`.
@@ -19,7 +20,7 @@ vi.mock('@/src/hooks/useOrgFeatures', () => ({
   }),
 }));
 
-import { render, screen, waitFor } from '@testing-library/react';
+import { render as rtlRender, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import React from 'react';
 import { ToastProvider } from '@/src/components/blocks/Toast';
@@ -102,3 +103,6 @@ describe('AC-EXT-001 RecordCaptureForm group reference', () => {
     }
   });
 });
+
+const render = ((ui: Parameters<typeof rtlRender>[0], options?: Parameters<typeof rtlRender>[1]) =>
+  rtlRender(ui, { ...options, wrapper: StepEntryProvider })) as typeof rtlRender;

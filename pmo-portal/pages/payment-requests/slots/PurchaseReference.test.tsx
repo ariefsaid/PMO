@@ -9,7 +9,7 @@ vi.mock('@/src/auth/usePermission', async () => {
   const { can } = await vi.importActual<typeof import('@/src/auth/policy')>('@/src/auth/policy');
   return { usePermission: () => (action: never, entity: never) => can(action, entity, { realRole: h.role } as never) };
 });
-import { useSharePaymentBill } from '../steps/stepEntry';
+import { StepEntryProvider, useSharePaymentBill } from '../steps/stepEntry';
 import { PaidBillReference, PurchaseReference } from './PurchaseReference';
 
 const references = [{ entity_type: 'bill' as const, entity_id: 'b1', reference: 'GL-1' }];
@@ -45,7 +45,7 @@ describe('the accounting reference of a record of a purchase', () => {
 describe('the accounting reference in the window that records a payment', () => {
   const Form = ({ bill }: { bill: string }) => { useSharePaymentBill('p1', bill); return null; };
   const open = (bill: string | null, invoiceId: string | null) => render(<QueryClientProvider client={new QueryClient()}>
-    <PaidBillReference purchase={{ id: 'p1', accounting_references: references }} invoiceId={invoiceId} />{bill !== null && <Form bill={bill} />}
+    <StepEntryProvider><PaidBillReference purchase={{ id: 'p1', accounting_references: references }} invoiceId={invoiceId} />{bill !== null && <Form bill={bill} />}</StepEntryProvider>
   </QueryClientProvider>).container;
 
   it('S4-1 shows the reference of the invoice that the form pays', () => {

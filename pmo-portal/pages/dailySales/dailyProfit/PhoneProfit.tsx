@@ -4,9 +4,10 @@ import { Button } from '@/src/components/blocks/ActionButton';
 import { DisclosurePanel } from '@/src/components/blocks/DisclosurePanel';
 import { SelectField } from '@/src/components/blocks/fields/SelectField';
 import { ReasonLine } from '@/src/components/blocks/ReasonLine';
+import { TextLink } from '@/src/components/blocks/TextLink';
 import { ProjectSearchField } from '@/src/components/projects/ProjectSearchField';
 import { Drawer, DrawerTotals, type DrawerTotalRow } from '@/src/components/templates/Drawer';
-import { LINK, type BesideLine } from './ProfitSummaryPanel';
+import type { BesideLine } from './ProfitSummaryPanel';
 
 /** The totals on a phone: closed it is one line, opened it holds the figures, what is open and the lines beside the profit. */
 export const PhoneProfitTotal: React.FC<{ t: TFunction; label: string; amount: React.ReactNode; rows: DrawerTotalRow[]; findings: React.ReactNode; lines?: BesideLine[]; bills?: string[] }> = ({ t, label, amount, rows, findings, lines = [], bills = [] }) => (
@@ -18,7 +19,7 @@ export const PhoneProfitTotal: React.FC<{ t: TFunction; label: string; amount: R
         <div key={line.key} className="text-control">
           <p className="font-semibold tabular-nums">{line.text}</p>
           <p className="text-muted-foreground">{line.caption}</p>
-          {line.onClick && <button type="button" className={`${LINK} min-h-11`} onClick={line.onClick}>{t('notice.leftOutLink')}</button>}
+          {line.onClick && <TextLink className="min-h-11 text-left" onClick={line.onClick}>{t('notice.leftOutLink')}</TextLink>}
         </div>
       ))}
       {bills.map((text) => <ReasonLine key={text}>{text}</ReasonLine>)}

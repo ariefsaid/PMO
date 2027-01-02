@@ -14,7 +14,7 @@ vi.mock('@/src/hooks/useProcurementRecords', () => ({
 vi.mock('@/src/auth/useAuth', () => ({ useAuth: () => ({ currentUser: { id: 'me', org_id: 'o' } }) }));
 import { ToastProvider } from '@/src/components/blocks/Toast';
 import { RecordCaptureForm } from '@/pages/procurement/RecordCaptureForm';
-import { collectStepEntries, paidStepTaxKey, paymentTaxKey, useSharePaymentBill, useStepReason } from '../steps/stepEntry';
+import { useStepStore, paidStepTaxKey, paymentTaxKey, useSharePaymentBill, useStepReason } from '../steps/stepEntry';
 import { draw } from '../steps/testWrap';
 import { FastTrackLabel } from './FastTrackLabel';
 import { MarkPaidBody } from './MarkPaidBody';
@@ -24,6 +24,8 @@ vi.mock('@/src/hooks/useOrgFeatures', () => ({ useOrgFeatures: () => ({ data: { 
 
 const bill = (id: string, extra: object = {}) => ({ id, procurement_id: 'p', payment_request_id: `r-${id}`, reference_number: `N-${id}`, vi_number: `VI-${id}`, amount: 1_000_000, tax_treatment: 'exclusive', tax_amount: 110_000, withheld_amount: 0, withheld_pph_type: null, voided_at: null, invoice_date: '2026-01-02', ...extra });
 const fastBill = (id: string, tax_confirmed = false) => ({ invoice_id: id, procurement_id: 'p', request_id: `r-${id}`, number: `N-${id}`, tax_confirmed, estimated_withheld: 20_000, estimated_withheld_type: 'pph23' });
+let collectStepEntries: ReturnType<typeof useStepStore>['collectStepEntries'];
+const Collect = () => { collectStepEntries = useStepStore().collectStepEntries; return null; };
 const create = vi.fn();
 const use = (invoices: unknown[], payments: unknown[] = []) => { h.detail = { id: 'p', vendor_id: 'v', currency: 'IDR', invoices, payments }; };
 const form = (invoiceId: string | null = 'b1') => draw(<ToastProvider>
@@ -140,7 +142,7 @@ describe('a purchase with more bills', () => {
     h.fast = [fastBill('b1'), fastBill('b2')];
     use([bill('b1'), bill('b2')]);
     const Reason = () => <p data-testid="reason">{useStepReason(paymentTaxKey('p')) ?? 'none'}</p>;
-    draw(<><TaxChooser procurementId="p" invoiceId={null} /><Reason /></>);
+    draw(<><Collect /><TaxChooser procurementId="p" invoiceId={null} /><Reason /></>);
     const none = screen.getAllByRole('radio', { name: 'None' });
     expect(none).toHaveLength(2);
     await userEvent.click(none[0]);
@@ -155,7 +157,7 @@ describe('a purchase with more bills', () => {
 describe('the Paid step of a purchase', () => {
   const payment = (invoice_id: string | null, status: string) => ({ id: `y-${invoice_id}-${status}`, invoice_id, amount: 500_000, status });
   const Reason = () => <p data-testid="reason">{useStepReason(paidStepTaxKey('p')) ?? 'none'}</p>;
-  const paidStep = (invoiceId: string | null = null) => draw(<><TaxChooser procurementId="p" invoiceId={invoiceId} paidStep /><Reason /></>);
+  const paidStep = (invoiceId: string | null = null) => draw(<><Collect /><TaxChooser procurementId="p" invoiceId={invoiceId} paidStep /><Reason /></>);
   beforeEach(() => use([bill('b1', { payment_request_id: null }), bill('b2')]));
 
   it('asks no tax of a bill that this person may not pay, so the direct bill can be paid', () => {

@@ -5,12 +5,16 @@ import { Icon } from '@/src/components/blocks/Icon';
 import {
   overlayBackdropClassName, overlayBackdropStyle, overlayDesktopContainerClassName, overlayFooterClassName,
 } from '@/src/components/blocks/OverlaySurface';
-import { Dialog, DialogDescription, DialogOverlay, DialogPopup, DialogPortal, DialogTitle } from '@/src/components/shadcn/dialog';
+import { Dialog, DialogContent, DialogDescription, DialogOverlay, DialogPopup, DialogPortal, DialogTitle } from '@/src/components/shadcn/dialog';
 import { cn } from '@/src/components/shadcn/cn';
 import { acquireBackgroundInert } from '@/src/lib/ui/backgroundInert';
 
-export interface RequestDialogProps {
-  title: string;
+export interface FormDialogProps {
+  title: React.ReactNode;
+  /** `plain`: a small window without lines. `ruled`: a header with a close button and a footer, each with a line. */
+  frame?: 'plain' | 'ruled';
+  /** The content says the title itself, so only a screen reader hears it. Plain frame only. */
+  titleHidden?: boolean;
   description?: React.ReactNode;
   /** Wide enough for a table. */
   wide?: boolean;
@@ -18,11 +22,22 @@ export interface RequestDialogProps {
   busy?: boolean;
   onClose: () => void;
   footer: React.ReactNode;
-  children: React.ReactNode;
+  children?: React.ReactNode;
 }
 
-/** A centred dialog of the payment request imports and exports: the shared dialog surface with a body that scrolls. The parent mounts it to open it. */
-export function RequestDialog({ title, description, wide = false, busy = false, onClose, footer, children }: RequestDialogProps) {
+/** A centred window with a body that scrolls and its buttons at the end. The parent mounts it to open it. */
+export function FormDialog({ title, description, wide = false, busy = false, onClose, footer, children, frame = 'plain', titleHidden = false }: FormDialogProps) {
+  return frame === 'ruled' ? <RuledDialog title={title} description={description} wide={wide} busy={busy} onClose={onClose} footer={footer}>{children}</RuledDialog> : (
+  <Dialog open onOpenChange={(next) => { if (!next && !busy) onClose(); }}>
+    <DialogContent showCloseButton={false} className={cn('max-h-[calc(100dvh-2rem)] gap-4 p-6 text-control max-sm:p-4', titleHidden ? 'grid-rows-[minmax(0,1fr)_auto]' : 'grid-rows-[auto_minmax(0,1fr)_auto]', wide ? 'sm:max-w-[620px]' : 'sm:max-w-[562px]')}>
+      <DialogTitle className={titleHidden ? 'sr-only' : 'leading-6 font-semibold'}>{title}</DialogTitle>
+      <div className="-mx-6 -my-1 grid min-h-0 content-start gap-4 overflow-y-auto px-6 py-1 max-sm:-mx-4 max-sm:px-4">{children}</div>
+      <div className="flex flex-wrap justify-end gap-2 max-sm:[&>*]:min-h-11 max-sm:[&>*]:flex-1">{footer}</div>
+    </DialogContent>
+  </Dialog>);
+}
+
+function RuledDialog({ title, description, wide = false, busy = false, onClose, footer, children }: FormDialogProps) {
   const { t } = useTranslation('import');
   React.useEffect(() => acquireBackgroundInert(), []);
   return (

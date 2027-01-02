@@ -1,6 +1,7 @@
 import { Button } from '@/src/components/blocks/ActionButton';
 import { NextStepButton } from '@/src/components/blocks/ActionButton/NextStepButton';
 import { ConfirmDialog } from '@/src/components/blocks/dialogs/ConfirmDialog';
+import { FormDialog } from '@/src/components/blocks/dialogs/FormDialog';
 import { ReasonDialog } from '@/src/components/blocks/dialogs/ReasonDialog';
 import { UnsavedChangesDialog } from '@/src/components/blocks/dialogs/UnsavedChangesDialog';
 import { Combobox, type ComboboxOption } from '@/src/components/blocks/fields/Combobox';
@@ -79,6 +80,10 @@ export const controlParts: GalleryPart[] = [
     { state: 'opens', draw: (s) => <Opens s={s}>{(open, close) => <ConfirmDialog open={open} title={s.w.approve} description={<>{s.long} {s.money}</>} confirmLabel={s.w.approve} onConfirm={close} onCancel={close} />}</Opens> },
     { state: 'danger', draw: (s) => <Opens s={s}>{(open, close) => <ConfirmDialog open={open} tone="destructive" title={s.w.remove} description={s.w.helpText} confirmLabel={s.w.remove} onConfirm={close} onCancel={close} />}</Opens> },
     { state: 'error', draw: (s) => <Opens s={s}>{(open, close) => <ConfirmDialog open={open} title={s.w.approve} description={s.w.helpText} error={s.w.errorText} confirmLabel={s.w.approve} confirmDisabled onConfirm={close} onCancel={close} />}</Opens> },
+  ] },
+  { id: 'blocks/dialogs/FormDialog', states: [
+    { state: 'long', draw: (s) => <Opens s={s}>{(open, close) => open && <FormDialog frame="ruled" wide title={s.long} description={s.w.helpText} onClose={close} footer={<Button onClick={close}>{s.w.save}</Button>}>{area(s, s.long)}</FormDialog>}</Opens> },
+    { state: 'opens', draw: (s) => <Opens s={s}>{(open, close) => open && <FormDialog title={s.w.add} onClose={close} footer={<Button onClick={close}>{s.w.save}</Button>}>{text(s, '')}</FormDialog>}</Opens> },
   ] },
   { id: 'blocks/dialogs/ReasonDialog', states: [
     { state: 'opens', draw: (s) => <Opens s={s}>{(open, close) => <ReasonDialog open={open} kind="return" subject={s.w.code} context={s.long} onConfirm={close} onCancel={close} />}</Opens> },

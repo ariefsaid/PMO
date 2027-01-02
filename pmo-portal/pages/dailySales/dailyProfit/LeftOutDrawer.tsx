@@ -6,18 +6,17 @@ import { SelectField } from '@/src/components/blocks/fields/SelectField';
 import { ListState } from '@/src/components/blocks/ListState';
 import { ReasonLine } from '@/src/components/blocks/ReasonLine';
 import { Tabs } from '@/src/components/blocks/Tabs';
+import { TextLink } from '@/src/components/blocks/TextLink';
 import { TwoLineCell } from '@/src/components/blocks/TwoLineCell';
 import { Drawer } from '@/src/components/templates/Drawer';
 import { DataTable, SearchMini, type Column } from '@/src/components/templates/table';
 import { PaginationFooter } from '@/src/components/templates/table/PaginationFooter';
+import { useEffectiveRole } from '@/src/auth/impersonation';
 import { usePermission } from '@/src/auth/usePermission';
 import { ExportAllButton } from '@/src/components/export';
 import { useLeftOut } from '@/src/hooks/useDailyProfit';
 import type { LeftOutList } from '@/src/lib/dailyProfit/contract';
 import { tabId, tabPanelId } from '@/src/lib/ui/tabIds';
-import { useMayMoveMachineHome } from '@/pages/equipment/HomeProjectSection';
-import { useMaySetMachineCost } from '@/pages/equipment/MonthlyCostSection';
-import { useMaySetPersonHome } from '@/pages/people/HomeProjectSection';
 import { leftOutText } from './ProfitSummaryPanel';
 import { periodName } from './dailyProfitWords';
 
@@ -82,7 +81,7 @@ const Rows: React.FC<{ t: TFunction; kind: Kind; rows: readonly Row[]; may: Righ
         />
         <SearchMini type="search" containerClassName="w-60 max-w-full" aria-label={t('leftOut.search')} placeholder={t('leftOut.search')} value={typed} onChange={(event) => setTyped(event.target.value)} />
       </div>
-      {failure && <div className="px-3 pb-2"><ReasonLine>{failure.message} <button type="button" className="text-primary-text hover:underline" onClick={failure.retry}>{t('page.exportAgain')}</button></ReasonLine></div>}
+      {failure && <div className="px-3 pb-2"><ReasonLine>{failure.message} <TextLink onClick={failure.retry}>{t('page.exportAgain')}</TextLink></ReasonLine></div>}
       {shown.length === 0 ? <ListState variant="empty" icon="search" title={t('leftOut.noMatch')} /> : <DataTable tableId={`daily-profit-left-out-${kind}`} embedded cardBelow={640} rows={shown} rowKey={(r) => r.id} columns={columns} accessibleName={t('leftOut.title')} />}
       <PaginationFooter total={rows.length} shown={shown.length} pagination={{ page: 1, pageSize: rows.length, onPageChange: () => {}, fixedSize: true, rangeLabel: () => t(kind === 'people' ? 'leftOut.footPeople' : 'leftOut.footMachines', { shown: shown.length, count: rows.length }) }} />
     </div>
@@ -95,11 +94,15 @@ const Rows: React.FC<{ t: TFunction; kind: Kind; rows: readonly Row[]; may: Righ
  */
 export const LeftOutDrawer: React.FC<{ t: TFunction; from: string; to: string; onClose: () => void }> = ({ t, from, to, onClose }) => {
   const read = useLeftOut(from, to, true);
-  const mayRate = usePermission()('manage', 'labourCost');
-  const mayPersonHome = useMaySetPersonHome();
-  const mayMachineCost = useMaySetMachineCost();
-  const mayMachineHome = useMayMoveMachineHome();
-  const may = useMemo<Rights>(() => ({ rate: mayRate, personHome: mayPersonHome, machineCost: mayMachineCost, machineHome: mayMachineHome }), [mayRate, mayPersonHome, mayMachineCost, mayMachineHome]);
+  const allowed = usePermission();
+  const { realRole, effectiveRole } = useEffectiveRole();
+  const viewOnly = realRole !== effectiveRole;
+  const may = useMemo<Rights>(() => ({
+    rate: allowed('manage', 'labourCost'),
+    personHome: allowed('set', 'personHomeProject', { record: { viewOnly } }),
+    machineCost: allowed('set', 'machineMonthlyCost', { record: { viewOnly } }),
+    machineHome: allowed('set', 'machineHomeProject', { record: { viewOnly } }),
+  }), [allowed, viewOnly]);
   const list: LeftOutList | undefined = read.isError ? undefined : read.data;
   const [picked, setPicked] = useState<Kind>('people');
   const kinds: Kind[] = list ? ([list.peopleListed && 'people', list.machinesListed && 'machines'].filter(Boolean) as Kind[]) : [];

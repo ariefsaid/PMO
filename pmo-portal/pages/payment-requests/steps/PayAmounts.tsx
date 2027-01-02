@@ -5,13 +5,12 @@ import { RecordSection } from '@/src/components/blocks/RecordSection';
 import { useIsNarrow } from '@/src/hooks/useIsNarrow';
 import { useVendorTaxDefault } from '@/src/hooks/useVendorTaxDefault';
 import { formatDay, formatNumberExact } from '@/src/lib/format';
+import { minusMoney } from '@/src/lib/moneyCents';
 import type { PaymentRequestDetail } from '@/src/lib/paymentRequests/contract';
 import { isPphType, suggestWithheld } from '@/src/lib/vendorWithholding';
 import { exactMoney, requestMoney } from './stepModel';
 import { Figures } from './stepParts';
 import { useStepWords } from './stepWords';
-
-const minus = (a: number, b: number) => (Math.round(a * 100) - Math.round(b * 100)) / 100;
 
 /** What will be paid, beside what was ordered, received and billed. `estimate`: no tax check decides the withheld tax before the payment. */
 export const PayAmounts: React.FC<{ detail: PaymentRequestDetail; estimate?: boolean; /** Adds what was received and is not billed yet. */ unbilled?: boolean }> = ({ detail, estimate = false, unbilled = false }) => {
@@ -29,8 +28,8 @@ export const PayAmounts: React.FC<{ detail: PaymentRequestDetail; estimate?: boo
   const taxRow = estimate
     ? { key: 'tax', label: rate ? t('amounts.estimatedTax', 'Estimated {{type}}, {{rate}}%', { type: taxType[rate.type], rate: formatNumberExact(rate.pct) }) : t('amounts.withheld', 'Withheld tax'), value: withheld === null ? t('amounts.notKnown', 'Not known yet') : less(withheld) }
     : decided ? { key: 'tax', label: decided.withheld_type ? t('amounts.taxOfType', '{{type}} withheld', { type: taxType[decided.withheld_type] }) : t('amounts.withheld', 'Withheld tax'), value: less(decided.withheld_amount ?? 0) } : null;
-  const paidAmount = show(minus(money.total, withheld ?? 0));
-  const unbilledRow = order && { key: 'unbilled', label: t('amounts.unbilled', 'Received, not billed yet'), value: show(Math.max(0, minus(order.received_value, order.billed_total)), order.currency) };
+  const paidAmount = show(minusMoney(money.total, withheld ?? 0));
+  const unbilledRow = order && { key: 'unbilled', label: t('amounts.unbilled', 'Received, not billed yet'), value: show(Math.max(0, minusMoney(order.received_value, order.billed_total)), order.currency) };
   const lead = { key: 'total', label: t('amounts.total', 'Invoice total'), value: show(money.total), lead: true };
   // On a phone the amounts start with the invoice total, because the header above them has none.
   const left = narrow && estimate ? [
@@ -56,7 +55,7 @@ export const PayAmounts: React.FC<{ detail: PaymentRequestDetail; estimate?: boo
     { key: 'received', label: t('amounts.received', 'Already received'), value: show(order.received_value, order.currency) },
     { key: 'billed', label: t('amounts.billed', 'Billed before'), value: show(order.billed_total, order.currency) },
     ...(unbilledRow && unbilled ? [unbilledRow] : []),
-    ...(order.approved_total === null ? [] : [{ key: 'left', label: t('amounts.left', 'Left on the order after this'), value: show(minus(minus(order.approved_total, order.billed_total), order.this_request), order.currency), total: true }]),
+    ...(order.approved_total === null ? [] : [{ key: 'left', label: t('amounts.left', 'Left on the order after this'), value: show(minusMoney(minusMoney(order.approved_total, order.billed_total), order.this_request), order.currency), total: true }]),
   ];
   // The holder line says on a wide screen that the approver does not pay. A phone has no holder line for the person who decides.
   const notes = [

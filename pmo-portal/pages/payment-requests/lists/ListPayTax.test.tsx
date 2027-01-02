@@ -1,3 +1,4 @@
+import { StepEntryProvider } from '../steps/stepEntry';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -24,7 +25,7 @@ import { ListPay } from './ListPay';
 
 const purchase = { id: 'p1', vendor_id: 'v', currency: 'IDR', payments: [], invoices: [{ id: 'b1', procurement_id: 'p1', payment_request_id: 'r', reference_number: 'N-1', vi_number: 'VI-1', amount: 1_000_000, tax_treatment: 'exclusive', tax_amount: 110_000, withheld_amount: 0, withheld_pph_type: null, voided_at: null, invoice_date: '2026-11-01' }] };
 const unchosen = () => detail('ready', [line(1, { decision: 'pay', open_amount: 1_110_000, pay_refusal: 'PR_TAX_NOT_CHOSEN' })]);
-const tree = (d: ReturnType<typeof detail>) => <QueryClientProvider client={new QueryClient()}><MemoryRouter><ToastProvider><ListPay detail={d} /></ToastProvider></MemoryRouter></QueryClientProvider>;
+const tree = (d: ReturnType<typeof detail>) => <QueryClientProvider client={new QueryClient()}><MemoryRouter><ToastProvider><StepEntryProvider><ListPay detail={d} /></StepEntryProvider></ToastProvider></MemoryRouter></QueryClientProvider>;
 const save = () => screen.getByRole('button', { name: 'Save payment' });
 const amount = () => (screen.getByRole('textbox', { name: /^Amount/ }) as HTMLInputElement).value.replace(/\D/g, '');
 const show = async () => { const view = render(tree(unchosen())); await userEvent.click(screen.getByRole('button', { name: 'Record payment of Bill 1' })); return view; };

@@ -3,11 +3,11 @@ import { useTranslation } from 'react-i18next';
 import { Undo2Icon } from 'lucide-react';
 import { StepMark } from '@/src/components/blocks/LifecycleStepper';
 import { RecordSection } from '@/src/components/blocks/RecordSection';
+import { StatusNotice } from '@/src/components/blocks/StatusNotice';
 import { formatDecisionDateTime } from '@/src/lib/format';
 import type { PaymentRequestDetail, PaymentRequestFields } from '@/src/lib/paymentRequests/contract';
 import { documentKey, type FormFile } from '../documentFiles';
-import { stepsAfterResend, type ResendStep } from './stepModel';
-import { StepNotice } from './stepParts';
+import { stepsAfterResend, STEP_NOTICE, type ResendStep } from './stepModel';
 import { useStepWords } from './stepWords';
 
 export interface ReturnedFormProps {
@@ -48,9 +48,9 @@ export const ReturnedForm: React.FC<ReturnedFormProps> = ({ detail, form }) => {
   return (
     <div className="mb-[var(--space-panel-gap)] grid w-full gap-[var(--space-panel-gap)]">
       {back && (
-        <StepNotice tone="warning" icon={<Undo2Icon aria-hidden />} title={t('returned.title', '{{name}} returned this request to you', { name: back.decided_by_name ?? words.noName })} end={back.decided_at ? formatDecisionDateTime(new Date(back.decided_at)) : undefined}>
+        <StatusNotice {...STEP_NOTICE.warning} icon={<Undo2Icon aria-hidden />} title={t('returned.title', '{{name}} returned this request to you', { name: back.decided_by_name ?? words.noName })} end={back.decided_at ? formatDecisionDateTime(new Date(back.decided_at)) : undefined}>
           {back.comment && t('returned.quote', '“{{comment}}”', { comment: back.comment })}
-        </StepNotice>)}
+        </StatusNotice>)}
       <RecordSection title={t('returned.after', 'After you send again')}>
         <ul className="grid gap-3 text-control">
           {after.map((step) => (

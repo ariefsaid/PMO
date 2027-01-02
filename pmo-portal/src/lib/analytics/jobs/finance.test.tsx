@@ -25,6 +25,7 @@ import { useApproveBillMatchException } from '@/src/hooks/useThreeWayMatch';
 import AdministrationTerminology from '@/pages/AdministrationTerminology';
 import { ToastProvider } from '@/src/components/blocks/Toast';
 import { SettingsSaveProvider, SettingsSaveAction } from '@/src/components/admin/SettingsSave';
+import { StepEntryProvider } from '@/pages/payment-requests/steps/stepEntry';
 vi.mock('@/src/lib/repositories/threeWayMatch', () => ({ threeWayMatchRepository: { approveException: h.approveException } }));
 vi.unmock('@/src/hooks/useThreeWayMatch');
 vi.mock('@/src/hooks/useStartRecordFolder', () => ({ useStartRecordFolder: () => vi.fn() }));
@@ -217,7 +218,7 @@ describe('AP-2 first payment step', () => {
   it('starts a new attempt after the actual ledger payment form is cancelled and reopened', async () => {
     const { LedgerCaptureRow } = await import('@/pages/procurement/LedgerCaptureRow');
     const capture = vi.spyOn(analyticsClient, 'capture').mockImplementation(() => {});
-    render(<QueryClientProvider client={new QueryClient()}><ToastProvider><LedgerCaptureRow status="Vendor Invoiced" existingTypes={new Set()} onCreate={async () => undefined} canWrite /></ToastProvider></QueryClientProvider>);
+    render(<QueryClientProvider client={new QueryClient()}><ToastProvider><StepEntryProvider><LedgerCaptureRow status="Vendor Invoiced" existingTypes={new Set()} onCreate={async () => undefined} canWrite /></StepEntryProvider></ToastProvider></QueryClientProvider>);
     fireEvent.click(screen.getByTestId('ledger-capture-open'));
     await screen.findByTestId('payment-cancel-btn');
     fireEvent.click(screen.getByTestId('payment-cancel-btn'));
@@ -231,7 +232,7 @@ describe('AP-2 first payment step', () => {
   it('abandons an open ledger capture when its surface unmounts', async () => {
     const { LedgerCaptureRow } = await import('@/pages/procurement/LedgerCaptureRow');
     const capture = vi.spyOn(analyticsClient, 'capture').mockImplementation(() => {});
-    const form = () => <QueryClientProvider client={new QueryClient()}><ToastProvider><LedgerCaptureRow status="Vendor Invoiced" existingTypes={new Set()} onCreate={async () => undefined} canWrite /></ToastProvider></QueryClientProvider>;
+    const form = () => <QueryClientProvider client={new QueryClient()}><ToastProvider><StepEntryProvider><LedgerCaptureRow status="Vendor Invoiced" existingTypes={new Set()} onCreate={async () => undefined} canWrite /></StepEntryProvider></ToastProvider></QueryClientProvider>;
     const view = render(form());
     fireEvent.click(screen.getByTestId('ledger-capture-open'));
     await screen.findByTestId('payment-cancel-btn');
@@ -246,7 +247,7 @@ describe('AP-2 first payment step', () => {
     const { LedgerCaptureRow } = await import('@/pages/procurement/LedgerCaptureRow');
     const capture = vi.spyOn(analyticsClient, 'capture').mockImplementation(() => {});
     const create = vi.fn().mockRejectedValueOnce(new Error('refused')).mockResolvedValueOnce(undefined);
-    render(<QueryClientProvider client={new QueryClient()}><ToastProvider><LedgerCaptureRow status="Vendor Invoiced" existingTypes={new Set()} onCreate={create} canWrite /></ToastProvider></QueryClientProvider>);
+    render(<QueryClientProvider client={new QueryClient()}><ToastProvider><StepEntryProvider><LedgerCaptureRow status="Vendor Invoiced" existingTypes={new Set()} onCreate={create} canWrite /></StepEntryProvider></ToastProvider></QueryClientProvider>);
     fireEvent.click(screen.getByTestId('ledger-capture-open'));
     fireEvent.change(await screen.findByTestId('payment-ref-input'), { target: { value: 'ref' } });
     fireEvent.change(screen.getByTestId('payment-amount-input'), { target: { value: '100' } });

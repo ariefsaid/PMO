@@ -1,3 +1,4 @@
+import { StepEntryProvider } from '@/pages/payment-requests/steps/stepEntry';
 /**
  * AC-OPP-081 / AC-OPP-080 (FR-OPP-093, FR-OPP-044) — on an Odoo-owned org the bill form offers the taxes of the Odoo directory
  * (never ERPNext's template or amounts) and stages the picked ids; the payment form offers the journals, forwards the chosen one,
@@ -59,7 +60,7 @@ import { resetActiveLocale, setActiveLocale } from '@/src/lib/locale/activeLocal
 import { pickCombobox } from '@/src/test/pickCombobox';
 
 // A wrapper (not a wrapped element) so rerender keeps the provider.
-const render = (ui: React.ReactElement) => rtlRender(ui, { wrapper: ({ children }) => <QueryClientProvider client={queryClient}>{children}</QueryClientProvider> });
+const render = (ui: React.ReactElement) => rtlRender(ui, { wrapper: ({ children }) => <QueryClientProvider client={queryClient}><StepEntryProvider>{children}</StepEntryProvider></QueryClientProvider> });
 const odoo = () => setTaskOwnership([{ domain: 'procurement', externalTier: 'odoo' }]);
 const featuresReady = () => { orgFeatures.state = { data: { procurement_full: true }, isLoading: false, isError: false, refetch: vi.fn() }; };
 const featuresOff = () => { orgFeatures.state = { data: { procurement_full: false }, isLoading: false, isError: false, refetch: vi.fn() }; };

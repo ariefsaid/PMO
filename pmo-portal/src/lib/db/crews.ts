@@ -2,6 +2,7 @@ import { supabase } from '@/src/lib/supabase/client';
 import { nullableArg } from './nullableArg';
 import { AppError, toAppError } from '@/src/lib/appError';
 import { fetchAllRowsByKeyset } from '@/src/lib/pagedRead';
+import { ISO_DAY } from '@/src/lib/parseDayInput';
 import type { TablesInsert } from '@/src/lib/supabase/database.types';
 
 /**
@@ -240,7 +241,6 @@ export async function listAllCrewMembers(): Promise<Pick<CrewMemberRow, 'id' | '
   });
 }
 
-const ISO_DAY = /^\d{4}-\d{2}-\d{2}$/;
 const ID_CHUNK = 200;
 
 /** The placements in force on one day (the same rows `listAllCrewMembers` returns, narrowed in the database). */

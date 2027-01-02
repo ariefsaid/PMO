@@ -149,6 +149,7 @@ until their move lands.
 | `Checkbox` | Block | A checked, unchecked or mixed (`'mixed'`) checkbox built on Base UI `Checkbox`, icon-only or with inline copy | A form, filter or table row offers a boolean or select-all choice | `pages/Procurement.tsx` |
 | `FileInput` | Block | A localized file picker that hides the native file input behind a shared button and chosen-file label | A form or dialog lets the user attach one or more files | `pages/ExpenseClaimNew.tsx` |
 | `GateNotice` | Block | A readiness or separation-of-duties notice banner (`blocked` alert or `ready` advisory), full or inline | An action is withheld by a rule or ready to proceed | `pages/ProcurementDetails.tsx` |
+| `TextLink` | Block | A quiet link inside a line of text: a native link with `to`, a button with `onClick`, in the link colour with an underline on hover | A sentence, a caption or a table row names a page to open or an action to run | `pages/dailySales/DailySales.tsx` |
 | `ReasonLine` | Block | One quiet sentence with an information icon, an optional link and an optional close button | An action or a part of the page is missing and the person needs the cause: their role, the state of the record, or a setting and who owns it | `pages/work-order-detail/CloseoutSection.tsx` |
 | `AttentionRow` | Block | A compact framed row pairing a person's details with a status or recovery action | An attention queue needs consistent rows with their actions | `pages/approvals/PushAttentionSection.tsx` |
 | `SlideToConfirm` | Block | A slide that acts only when the thumb reaches the end, with a button for people who cannot slide | A phone act that a stray tap must not trigger, such as a clock-in | `src/components/my/ClockInForm.tsx` |
@@ -159,7 +160,7 @@ until their move lands.
 | `FramedList` | Block | A divided list with a shared boundary | A short group of settings or record rows needs one frame | `pages/admin/OrderJobRolesSection.tsx` |
 | `DecisionOutcomeBanner` | Block | An announced success line after a decision that names the item and the next one, with a dismiss action | A queue decision succeeds and one message must replace the toast | `pages/Approvals.tsx` |
 | `decisionOutcomeContext` | Block | A context and `useDecisionSuccess` hook that route one decision message to the queue banner, or to a toast outside a queue | A decision component reports its success | `pages/approvals/ProcurementApprovalRow.tsx` |
-| `StatusNotice` | Block | A framed neutral, warning or error message with caller-controlled announcement semantics | A status or error needs a short message and optional recovery action | `pages/project-budget/DistributionGrid.tsx` |
+| `StatusNotice` | Block | A framed plain, neutral, warning or error message with caller-controlled announcement semantics. `icon` takes an element and stands before the text. `title` is a bold line above the text. `end` holds a time or a button after the text | A status or error needs a short message and optional recovery action | `pages/project-budget/DistributionGrid.tsx` |
 | `AccessDenied` | Block | A centred page-level access-denied or not-found card with a single Back action | A role reaches a page it cannot open or a record is missing | `src/components/finance/FinanceAccessDenied.tsx` |
 | `HelpPopover` | Block | A `?` trigger button backed by shadcn `Popover` that opens a short explanation | A figure, column or setting needs an interactive help note | `pages/ExecutiveDashboard.tsx` |
 | `ErrBanner` | Block | A destructive-tinted polite status banner with title, supporting line and optional action button | A recoverable problem (such as a returned submission) sits inline in the page flow | `pages/Timesheets.tsx` |
@@ -199,3 +200,4 @@ until their move lands.
 | `DateField` | Block | A locale-aware date entry with a calendar | A form collects a date | `pages/Companies.tsx` |
 | `TimeField` | Block | A locale-aware 24-hour time entry with a clock | A form collects a time | `pages/safetyDays/PermitsPart.tsx` |
 | `MonthField` | Block | A locale-aware month entry with a month grid | A form collects a month | `pages/subcontractCertificates/SubcontractCertificates.tsx` |
+| `FormDialog` | Block | A centred window with a title, a body that scrolls and buttons | A small form or table opens over its page | `pages/payment-requests/lists/NewListDialog.tsx` |

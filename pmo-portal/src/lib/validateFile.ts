@@ -10,23 +10,23 @@ export interface ValidationResult {
   message?: string;
 }
 
+const extensionOf = (name: string): string => `.${name.split('.').pop()?.toLowerCase() ?? ''}`;
+
+/** Why a file cannot be uploaded: it is too large, or its type is not allowed. Null when it can. */
+export function fileRefusal(file: Pick<File, 'name' | 'size'>, maxBytes: number): 'size' | 'type' | null {
+  if (file.size > maxBytes) return 'size';
+  const extension = extensionOf(file.name);
+  return !file.name.includes('.') || DENIED_EXTENSIONS.includes(extension) || !ALLOWED_FILE_TYPES.includes(extension) ? 'type' : null;
+}
+
 /**
  * Client-side preflight validation for document uploads.
  * Uses the shared file constants so the UI and storage bucket stay aligned.
  */
 export function validateFile(file: File): ValidationResult {
-  if (file.size > MAX_FILE_SIZE_BYTES) {
-    return { ok: false, message: `File exceeds ${MAX_FILE_SIZE_MB} MB limit` };
-  }
-
-  const ext = `.${file.name.split('.').pop()?.toLowerCase() ?? ''}`;
-  if (DENIED_EXTENSIONS.includes(ext)) {
-    return { ok: false, message: `File type not allowed (${ext})` };
-  }
-  if (!ALLOWED_FILE_TYPES.includes(ext)) {
-    return { ok: false, message: `File type not allowed (${ext})` };
-  }
-
+  const refusal = fileRefusal(file, MAX_FILE_SIZE_BYTES);
+  if (refusal === 'size') return { ok: false, message: `File exceeds ${MAX_FILE_SIZE_MB} MB limit` };
+  if (refusal === 'type') return { ok: false, message: `File type not allowed (${extensionOf(file.name)})` };
   return { ok: true };
 }
 
@@ -49,7 +49,7 @@ const SIGNATURES: Record<string, readonly number[]> = {
  * executable) is rejected. Complements the name-based `validateFile`.
  */
 export async function validateFileSignature(file: File): Promise<ValidationResult> {
-  const ext = `.${file.name.split('.').pop()?.toLowerCase() ?? ''}`;
+  const ext = extensionOf(file.name);
   const signature = SIGNATURES[ext];
   if (!signature) return { ok: true };
 

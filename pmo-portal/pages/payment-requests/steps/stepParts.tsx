@@ -1,23 +1,7 @@
 import React, { useId } from 'react';
 import { cn } from '@/src/components/shadcn/cn';
 import { ToggleGroup, ToggleGroupItem } from '@/src/components/shadcn/toggle-group';
-import { Icon, type IconName } from '@/src/components/blocks/Icon';
-import { StatusNotice } from '@/src/components/blocks/StatusNotice';
 import { FieldError } from '@/src/components/blocks/form';
-
-const NOTICE_TONE = { plain: '', warning: 'border-hl-badge-warning-line bg-waiting-surface', error: 'border-hl-badge-danger-line bg-status-danger-surface' } as const;
-
-/** One notice of the request page: an icon, a bold line and its sentence, with an optional time at the end. */
-export const StepNotice: React.FC<{ tone?: keyof typeof NOTICE_TONE; icon?: IconName | React.ReactElement; title: React.ReactNode; end?: React.ReactNode; children?: React.ReactNode; className?: string; 'data-testid'?: string }> = ({ tone = 'plain', icon = tone === 'plain' ? 'info' : 'alert', title, end, children, className, 'data-testid': testId }) => (
-  <StatusNotice tone="plain" density="roomy" layout="row" role={tone === 'error' ? 'alert' : 'status'} data-testid={testId} className={cn('w-full', end != null && 'max-sm:flex-wrap', NOTICE_TONE[tone], className)}>
-    <span className={cn('flex h-lh shrink-0 items-center [&_svg]:size-4', tone === 'error' ? 'text-destructive-text' : 'text-muted-foreground')}>{typeof icon === 'string' ? <Icon name={icon as IconName} aria-hidden /> : icon}</span>
-    <div className="min-w-0 flex-1 break-words">
-      <p className="font-semibold text-foreground">{title}</p>
-      {children != null && <div>{children}</div>}
-    </div>
-    {end != null && <span className="shrink-0 text-muted-foreground max-sm:basis-full max-sm:pl-6">{end}</span>}
-  </StatusNotice>
-);
 
 /** A short label over its value. */
 export const Fact: React.FC<{ label: React.ReactNode; children: React.ReactNode }> = ({ label, children }) => (
