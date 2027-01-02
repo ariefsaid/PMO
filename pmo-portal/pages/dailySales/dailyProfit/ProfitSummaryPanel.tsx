@@ -22,6 +22,7 @@ const Loss: React.FC<{ amount: number; currency: string }> = ({ amount, currency
 export interface PeriodRow { key: string; label: string; sub?: React.ReactNode; value: React.ReactNode; days?: number; view?: string }
 
 /** The rows of the period summary, built once from the server summary. No amount is added here. */
+// eslint-disable-next-line react-refresh/only-export-components -- text helper shared with the phone total and the left-out list; HMR-only lint concern
 export function periodRows(t: TFunction, s: ProfitSummary, currency: string): PeriodRow[] {
   const none = <span className="text-muted-foreground">—</span>;
   const amount = (value: number | null) => (value === null ? none : <Loss amount={value} currency={currency} />);
@@ -60,6 +61,7 @@ export const ProfitSummaryPanel: React.FC<{ t: TFunction; page: DailyProfitPage;
 export interface BesideLine { key: 'advances' | 'leftOut' | 'notInDailyProfit'; icon: IconName; text: string; caption: string; onClick?: () => void }
 
 /** The amounts that stand beside the profit and never in it (REQ-11, REQ-39, REQ-44). A line with nothing to say is absent. */
+// eslint-disable-next-line react-refresh/only-export-components -- text helper shared with the phone total and the left-out list; HMR-only lint concern
 export function besideLines(t: TFunction, page: DailyProfitPage, onLeftOut: () => void): BesideLine[] {
   const { advances, leftOut, notInDailyProfit: other, currency } = page;
   return [
@@ -68,9 +70,11 @@ export function besideLines(t: TFunction, page: DailyProfitPage, onLeftOut: () =
     other && { key: 'notInDailyProfit', icon: 'statements', text: t('notice.notInDailyProfit', { amount: money(other.amount, currency) }), caption: t('notice.notInDailyProfitCaption', { date: formatDay(other.asOf) }) },
   ].filter(Boolean) as BesideLine[];
 }
+// eslint-disable-next-line react-refresh/only-export-components -- text helper shared with the phone total and the left-out list; HMR-only lint concern
 export const leftOutText = (t: TFunction, people: number, machines: number) => t('notice.leftOut', { people: t('notice.people', { count: people }), machines: t('notice.machines', { count: machines }) });
 
 /** Bills that no day can count yet, each with its reason. */
+// eslint-disable-next-line react-refresh/only-export-components -- text helper shared with the phone total and the left-out list; HMR-only lint concern
 export function billLines(t: TFunction, { notices }: DailyProfitPage): string[] {
   return [
     notices.rentalBillsWaiting > 0 && t('notice.rentalBillsWaiting', { count: notices.rentalBillsWaiting }),
