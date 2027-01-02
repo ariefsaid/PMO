@@ -191,6 +191,8 @@ export type PaymentRequestListFilter = {
 /** The last row of a page. `rank` is the priority that it had there. */
 export type PaymentRequestListCursor = { rank: number; at: string; id: string };
 export interface WaitingStepOfRequest { step: PaymentRequestStep; opened_at: string; holders: PersonName[] }
+/** How much of the bill of a request is paid. */
+export type PaymentStateOfRequest = 'unpaid' | 'part_paid' | 'paid';
 export interface PaymentRequestListRow {
   id: string; number: string | null; status: PaymentRequestStatus; origin: 'native' | 'imported'; handling: PaymentRequestHandling;
   description: string | null; doc_kind: PaymentRequestDocKind | null; invoice_number: string | null;
@@ -204,7 +206,7 @@ export interface PaymentRequestListRow {
   /** No person may take an open step. */
   stuck: boolean;
   /** Null while the request has no bill. */
-  payment_state: 'unpaid' | 'part_paid' | 'paid' | null;
+  payment_state: PaymentStateOfRequest | null;
 }
 export interface PaymentRequestListPage {
   rows: PaymentRequestListRow[]; counts: Record<PaymentRequestListGroup, number>;
