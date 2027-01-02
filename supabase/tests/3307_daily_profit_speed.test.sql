@@ -11,9 +11,15 @@
 --   3283 or 3285 asks dp_split_amount for each row ........................................ 'CALLS-1 ...'
 --   the list asks dp_may_read for each project ............................................ 'CALLS-8 ...'
 --   month_part in 3285 or part in 3282 asks dp_month_part for each row .................... 'CALLS-1 ...'
+--   "set work_mem" on dp_cost_people or any other dp_ function ............................. 'MEM-1 ...'
 begin;
 create extension if not exists pgtap;
-select plan(11);
+select plan(12);
+
+-- A connection of the small server has about 100 MB. A function that raises work_mem raises it for each sort and hash of every function below it:
+-- with 32 MB the people cost took 127 MB on each read, without it about 20 MB, in the same time.
+select is((select string_agg(p.proname, ', ' order by p.proname) from pg_proc p where p.pronamespace = 'public'::regnamespace and p.proname ~ '^(dp_|daily_profit_)'
+             and array_to_string(p.proconfig, ',') like '%work_mem%'), null, 'MEM-1 no daily profit function raises the memory of the connection');
 
 create function pg_temp.u(k text) returns uuid language sql immutable as $$ select md5('dp3307-' || k)::uuid $$;
 set local session_replication_role = replica;

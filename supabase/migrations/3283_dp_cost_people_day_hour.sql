@@ -16,7 +16,7 @@
 
 create or replace function public.dp_cost_people(p_org uuid, p_projects uuid[], p_from date, p_to date) returns setof public.dp_cost_row
   language plpgsql stable security definer set search_path = public, pg_temp set plan_cache_mode = force_custom_plan
-  set jit = off set work_mem = '32MB' as $$
+  set jit = off as $$   -- no work_mem here: it would hold for every sort of every function below, 127 MB on each read instead of about 20 MB
 declare
   v_projects uuid[] := array(select p.id from public.projects p where p.org_id = p_org and p.id = any(p_projects));
   v_workers uuid[] := public.dp_people_scope(p_org, v_projects, p_from, p_to);
