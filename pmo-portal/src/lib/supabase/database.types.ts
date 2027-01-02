@@ -12073,6 +12073,78 @@ export type Database = {
           },
         ]
       }
+      labour_cost_changes: {
+        Row: {
+          actor_id: string | null
+          at: string
+          detail: Json
+          id: string
+          kind: string
+          org_id: string
+          profile_id: string | null
+          rate_id: string | null
+          worker_id: string | null
+        }
+        Insert: {
+          actor_id?: string | null
+          at?: string
+          detail?: Json
+          id?: string
+          kind: string
+          org_id: string
+          profile_id?: string | null
+          rate_id?: string | null
+          worker_id?: string | null
+        }
+        Update: {
+          actor_id?: string | null
+          at?: string
+          detail?: Json
+          id?: string
+          kind?: string
+          org_id?: string
+          profile_id?: string | null
+          rate_id?: string | null
+          worker_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "labour_cost_changes_actor_id_fkey"
+            columns: ["actor_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "labour_cost_changes_org_id_fkey"
+            columns: ["org_id"]
+            isOneToOne: false
+            referencedRelation: "organizations"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "labour_cost_changes_profile_id_fkey"
+            columns: ["profile_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "labour_cost_changes_worker_id_fkey"
+            columns: ["worker_id"]
+            isOneToOne: false
+            referencedRelation: "people"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "labour_cost_changes_worker_id_fkey"
+            columns: ["worker_id"]
+            isOneToOne: false
+            referencedRelation: "people_directory"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       labour_cost_classes: {
         Row: {
           archived_at: string | null
@@ -12126,6 +12198,7 @@ export type Database = {
           person_id: string | null
           role_key: string | null
           subject_kind: string
+          worker_id: string | null
         }
         Insert: {
           amount: number
@@ -12144,6 +12217,7 @@ export type Database = {
           person_id?: string | null
           role_key?: string | null
           subject_kind: string
+          worker_id?: string | null
         }
         Update: {
           amount?: number
@@ -12162,6 +12236,7 @@ export type Database = {
           person_id?: string | null
           role_key?: string | null
           subject_kind?: string
+          worker_id?: string | null
         }
         Relationships: [
           {
@@ -12190,6 +12265,20 @@ export type Database = {
             columns: ["person_id"]
             isOneToOne: false
             referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "labour_cost_rates_worker_id_fkey"
+            columns: ["worker_id"]
+            isOneToOne: false
+            referencedRelation: "people"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "labour_cost_rates_worker_id_fkey"
+            columns: ["worker_id"]
+            isOneToOne: false
+            referencedRelation: "people_directory"
             referencedColumns: ["id"]
           },
         ]
@@ -36241,6 +36330,7 @@ export type Database = {
           person_id: string | null
           role_key: string | null
           subject_kind: string
+          worker_id: string | null
         }[]
         SetofOptions: {
           from: "*"
@@ -36266,6 +36356,31 @@ export type Database = {
       }
       labour_cost_enabled: { Args: { p_org: string }; Returns: boolean }
       labour_cost_gate: { Args: never; Returns: string }
+      labour_cost_lines: {
+        Args: {
+          p_from?: string
+          p_lock_org?: string
+          p_projects?: string[]
+          p_sources?: string[]
+          p_to?: string
+          p_workers?: string[]
+        }
+        Returns: {
+          amount: number
+          class_id: string
+          discipline_id: string
+          hours: number
+          profile_id: string
+          project_id: string
+          rate_id: string
+          rate_source: string
+          record_id: string
+          source: string
+          work_date: string
+          work_order_id: string
+          worker_id: string
+        }[]
+      }
       labour_cost_priced_lines: {
         Args: { p_project_id: string }
         Returns: {
@@ -36278,6 +36393,39 @@ export type Database = {
           person_id: string
           work_order_id: string
         }[]
+      }
+      labour_own_rate_for: {
+        Args: {
+          p_date: string
+          p_org: string
+          p_profile: string
+          p_worker: string
+        }
+        Returns: {
+          amount: number
+          archived_at: string | null
+          basis: string
+          class_id: string
+          created_at: string
+          created_by: string | null
+          day_hours: number
+          effective_from: string
+          effective_to: string | null
+          id: string
+          month_hours: number
+          org_id: string
+          overtime_multiplier: number
+          person_id: string | null
+          role_key: string | null
+          subject_kind: string
+          worker_id: string | null
+        }[]
+        SetofOptions: {
+          from: "*"
+          to: "labour_cost_rates"
+          isOneToOne: false
+          isSetofReturn: true
+        }
       }
       labour_rate_for: {
         Args: { p_date: string; p_org: string; p_user: string }
@@ -36298,6 +36446,7 @@ export type Database = {
           person_id: string | null
           role_key: string | null
           subject_kind: string
+          worker_id: string | null
         }[]
         SetofOptions: {
           from: "*"
@@ -36316,6 +36465,18 @@ export type Database = {
           p_role: string
         }
         Returns: boolean
+      }
+      labour_record_change: {
+        Args: {
+          p_actor: string
+          p_detail: Json
+          p_kind: string
+          p_org: string
+          p_profile: string
+          p_rate: string
+          p_worker: string
+        }
+        Returns: undefined
       }
       leave_authority: { Args: { p_person_id: string }; Returns: boolean }
       leave_authority_for_request: {

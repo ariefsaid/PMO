@@ -1,0 +1,10 @@
+{
+  "tables": [
+    {"table":"labour_cost_changes","has_org":true,"pk":"id","columns":"*","b_read":"own-org-only","by_id":"applicable"}
+  ],
+  "definer_functions": [
+    "labour_cost_lines(uuid[],uuid[],date,date,text[],uuid)",
+    "labour_own_rate_for(uuid,uuid,uuid,date)",
+    "labour_record_change(uuid,uuid,text,uuid,uuid,uuid,jsonb)"
+  ]
+}
