@@ -631,7 +631,7 @@ const POLICY: Partial<Record<Entity, Partial<Record<Action, Predicate>>>> = {
    * The people who create a work order, as set_work_order_type_short_name (3183) admits them; that function refuses a light account first.
    */
   workOrderNameType: {
-    edit: (role, ctx) => !isLightRoleKey(ctx.builtInRoleKey) && (has(MASTER_DATA, role) || holds(ctx, 'engineer')),
+    edit: (role, ctx) => ctx.activeMember !== false && !isLightRoleKey(ctx.builtInRoleKey) && (has(MASTER_DATA, role) || holds(ctx, 'engineer')),
   },
   /** Bulk work-order import is deliberately narrower than ordinary create: Admin or the project's own PM only. */
   workOrderImport: {

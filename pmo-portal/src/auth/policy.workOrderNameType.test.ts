@@ -22,6 +22,10 @@ const databaseAdmits = (role: Role, key: string | null) =>
   && (levels.includes(role) || jobRoles.some((held) => key === held || (held === 'engineer' && key === 'lead_engineer')));
 
 describe('workOrderNameType.edit (#3952)', () => {
+  it('refuses an inactive member', () => {
+    expect(can('edit', 'workOrderNameType', { realRole: 'Project Manager', activeMember: false })).toBe(false);
+  });
+
   it('reads the rule it is compared with from the migration', () => {
     expect(levels).toEqual(['Admin', 'Executive', 'Project Manager', 'Finance']);
     expect(jobRoles).toEqual(['engineer']);
