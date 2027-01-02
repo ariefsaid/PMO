@@ -8,7 +8,7 @@
 --   3. An id or code of another organisation is DP_NOT_FOUND P0002 in a write, and is left out in a read.
 -- Rules of every internal function (dp_*, daily_profit_settle*): every table is filtered on p_org. It never calls auth_org_id() or
 -- assert_not_light(), because the settle job has no session. No client role may call it. None returns a person's rate beside a project:
--- only dp_person_rate_segments and dp_people_hours name a person, and only dp_cost_people and dp_left_out_people read them.
+-- only dp_person_rate_segments names a person, and only dp_cost_people and dp_left_out_people read them.
 -- Keys: a value that goes in (p) uses snake_case keys. A value that comes out uses the camelCase keys of
 -- pmo-portal/src/lib/dailyProfit/contract.ts, except the four import functions, which use snake_case both ways.
 -- Dates are 'YYYY-MM-DD'. Money is a JSON number in the currency of the organisation with 2 decimals.
@@ -69,10 +69,6 @@ create function public.dp_day_figures(p_org uuid, p_projects uuid[], p_from date
 create function public.dp_person_rate_segments(p_org uuid, p_workers uuid[], p_from date, p_to date)
   returns table (worker_id uuid, valid_from date, valid_to date, basis text, amount numeric, day_hours numeric, month_hours numeric,
                  overtime_multiplier numeric, source text)
-  language plpgsql stable security definer set search_path = public, pg_temp as $$ begin return; end $$;
--- Approved hours of these people on every project. Hours in attendance and in a timesheet count once.
-create function public.dp_people_hours(p_org uuid, p_workers uuid[], p_from date, p_to date)
-  returns table (worker_id uuid, project_id uuid, work_date date, hours numeric)
   language plpgsql stable security definer set search_path = public, pg_temp as $$ begin return; end $$;
 -- reason: no_rate_no_home, no_rate, no_record_no_home or uncharged_days, the first that applies. records: approved field records.
 create function public.dp_left_out_people(p_org uuid, p_from date, p_to date)
@@ -478,7 +474,6 @@ revoke all on function public.dp_revenue_days(uuid, uuid[], date, date) from pub
 revoke all on function public.dp_day_state(uuid, uuid[], date, date) from public, anon, authenticated;
 revoke all on function public.dp_day_figures(uuid, uuid[], date, date) from public, anon, authenticated;
 revoke all on function public.dp_person_rate_segments(uuid, uuid[], date, date) from public, anon, authenticated;
-revoke all on function public.dp_people_hours(uuid, uuid[], date, date) from public, anon, authenticated;
 revoke all on function public.dp_left_out_people(uuid, date, date) from public, anon, authenticated;
 revoke all on function public.dp_left_out_machines(uuid, date, date) from public, anon, authenticated;
 revoke all on function public.dp_unsettled_advances(uuid, uuid) from public, anon, authenticated;
@@ -497,7 +492,6 @@ grant execute on function public.dp_revenue_days(uuid, uuid[], date, date) to se
 grant execute on function public.dp_day_state(uuid, uuid[], date, date) to service_role;
 grant execute on function public.dp_day_figures(uuid, uuid[], date, date) to service_role;
 grant execute on function public.dp_person_rate_segments(uuid, uuid[], date, date) to service_role;
-grant execute on function public.dp_people_hours(uuid, uuid[], date, date) to service_role;
 grant execute on function public.dp_left_out_people(uuid, date, date) to service_role;
 grant execute on function public.dp_left_out_machines(uuid, date, date) to service_role;
 grant execute on function public.dp_unsettled_advances(uuid, uuid) to service_role;

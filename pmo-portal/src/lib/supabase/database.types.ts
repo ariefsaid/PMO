@@ -35401,20 +35401,6 @@ export type Database = {
         }
         Returns: number
       }
-      dp_people_hours: {
-        Args: {
-          p_from: string
-          p_org: string
-          p_to: string
-          p_workers: string[]
-        }
-        Returns: {
-          hours: number
-          project_id: string
-          work_date: string
-          worker_id: string
-        }[]
-      }
       dp_people_places: {
         Args: {
           p_from: string

@@ -156,7 +156,6 @@ insert into dp_fns values
   ('dp_revenue_days(uuid,uuid[],date,date)', 'i', 'TABLE(project_id uuid, work_date date, validated numeric, waiting numeric, foreign_revenue_count integer, no_rate_count integer)'),
   ('dp_day_state(uuid,uuid[],date,date)', 'i', 'TABLE(project_id uuid, work_date date, has_validated boolean, pending_reports integer, pending_attendance integer, pending_timesheets integer, pending_machine_use integer, complete boolean)'),
   ('dp_person_rate_segments(uuid,uuid[],date,date)', 'i', 'TABLE(worker_id uuid, valid_from date, valid_to date, basis text, amount numeric, day_hours numeric, month_hours numeric, overtime_multiplier numeric, source text)'),
-  ('dp_people_hours(uuid,uuid[],date,date)', 'i', 'TABLE(worker_id uuid, project_id uuid, work_date date, hours numeric)'),
   ('dp_day_figures(uuid,uuid[],date,date)', 'i', 'TABLE(project_id uuid, work_date date, working boolean, state text, cost_incomplete boolean, revenue_missing_count integer, failed boolean, revenue_validated numeric, revenue_waiting numeric, fixed numeric, variable numeric, unused numeric, estimate numeric, pending numeric, profit numeric, expected_profit numeric, counted boolean, by_group jsonb)'),
   ('dp_left_out_people(uuid,date,date)', 'i', 'TABLE(id uuid, name text, code text, reason text, records integer)'),
   ('dp_left_out_machines(uuid,date,date)', 'i', 'TABLE(id uuid, name text, code text, reason text, records integer)'),
