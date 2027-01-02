@@ -308,6 +308,8 @@ export function ImportWizard<Input>({ descriptor, onClose, onImportComplete }: I
       open={pendingExit !== null}
       title={wiz.step === 'interrupted' ? t('import:server.leaveTitle', 'Leave the import unfinished?') : undefined}
       description={wiz.step === 'interrupted' ? t('import:server.leaveBody', 'The rows that are left are not imported. Rows that are already saved stay saved.') : undefined}
+      discardLabel={wiz.step === 'interrupted' ? t('import:server.leave', 'Leave') : undefined}
+      keepEditingLabel={wiz.step === 'interrupted' ? t('import:server.stay', 'Keep importing') : undefined}
       onDiscard={() => {
         const exit = pendingExit;
         setPendingExit(null);
@@ -718,7 +720,7 @@ function ResultStep<Input>({ wiz, descriptor }: { wiz: Wiz<Input>; descriptor: I
   const notImported = [
     ...refused.map((v) => ({
       index: v.index, tone: 'refused' as const,
-      reason: descriptor.fields.flatMap((field) => (v.errors[field.key] ? [v.errors[field.key] as string] : [])).join(' '),
+      reason: errorText(v, descriptor.fields),
     })),
     ...[...alreadyThere, ...r.skippedIndexes].map((index) => ({ index, tone: 'skipped' as const, reason: t('import:result.alreadyImported', 'Already imported.') })),
     ...r.failed.map((f) => ({ index: f.index, tone: 'failed' as const, reason: f.reason ? `${t('import:result.notCreated', 'Not created')}: ${f.reason}` : t('import:result.notCreated', 'Not created') })),
