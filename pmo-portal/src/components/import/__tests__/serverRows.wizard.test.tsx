@@ -211,7 +211,7 @@ describe('ImportWizard with serverRows', () => {
   });
 
   it('an answer with an unknown case is a failed check, not a broken page', async () => {
-    const check = vi.fn(decide).mockImplementationOnce(async (rows) => rows.map(({ index }) => ({ index, case: 'Refused' as RowCase, effect: '' })));
+    const check = vi.fn(decide).mockImplementationOnce(async (rows) => rows.map(({ index }) => ({ index, case: 'Refused' as string as RowCase, effect: '' })));
     const { user } = await openPreview(makeDescriptor({ batchSize: 50, check }));
     await user.click(await screen.findByRole('button', { name: 'Try again' }));
     await waitFor(() => expect(screen.getByRole('button', { name: 'Save 3 items' })).toBeEnabled());

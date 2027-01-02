@@ -36396,6 +36396,15 @@ export type Database = {
           work_order_id: string
         }[]
       }
+      labour_hour_price: {
+        Args: {
+          p_amount: number
+          p_basis: string
+          p_day_hours: number
+          p_month_hours: number
+        }
+        Returns: number
+      }
       labour_last_approved_day: {
         Args: { p_from: string; p_keys: string[]; p_org: string; p_to: string }
         Returns: string
@@ -36590,10 +36599,6 @@ export type Database = {
             Database["public"]["Tables"]["labour_cost_rates"]["ComputedFields"]
           >
         }
-        Returns: Json
-      }
-      labour_rate_import: {
-        Args: { p_rows: Json; p_save: boolean }
         Returns: Json
       }
       labour_rate_people: { Args: Record<PropertyKey, never>; Returns: Json }

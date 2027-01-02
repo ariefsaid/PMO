@@ -32,6 +32,13 @@ language sql stable security definer set search_path = public, pg_temp as $$
 $$;
 revoke all on function public.labour_own_rate_persons(uuid) from public, anon, authenticated;
 
+-- The price of one normal hour. It is the only place that holds this formula.
+create function public.labour_hour_price(p_basis text, p_amount numeric, p_day_hours numeric, p_month_hours numeric) returns numeric
+language sql immutable parallel safe as $$
+  select case p_basis when 'hourly' then p_amount when 'daily' then p_amount / p_day_hours else p_amount / p_month_hours end
+$$;
+revoke all on function public.labour_hour_price(text, numeric, numeric, numeric) from public, anon, authenticated;
+
 create function public.labour_cost_lines(p_projects uuid[] default null, p_workers uuid[] default null, p_from date default null,
   p_to date default null, p_sources text[] default null, p_lock_org uuid default null)
 returns table(source text, record_id uuid, project_id uuid, work_order_id uuid, discipline_id uuid, work_date date, class_id uuid,
@@ -129,7 +136,7 @@ begin
   ), priced as materialized (
     -- One rate for each person's day: the own rate, else the role rate (timesheet) or the class rate (attendance).
     select distinct on (x.source, x.person, x.work_date) x.source, x.person, x.work_date, x.until_day, x.rate_source, r.id, r.class_id,
-           case r.basis when 'hourly' then r.amount when 'daily' then r.amount / r.day_hours else r.amount / r.month_hours end as hourly,
+           public.labour_hour_price(r.basis, r.amount, r.day_hours, r.month_hours) as hourly,
            r.overtime_multiplier, r.day_hours
       from (
         select d.source, d.person, d.work_date, d.until_day, 'own'::text as rate_source, o.rank, o.id, o.effective_from                 -- mut:own_first
@@ -168,8 +175,7 @@ begin
   -- 1722: approved head-count lines (docs/specs/guard-headcount.spec.md FR-HC-005), at count x the daily equivalent of the class
   -- rate of the date, no overtime. Hours are PERSON-HOURS (count x the rate's day length). No person. No hours without a rate.
   select 'headcount_day', h.id, w.project_id, h.work_order_id, c.discipline_id, h.work_date, r.class_id, null, null, h.head_count * r.day_hours,
-         round(h.head_count * case r.basis when 'daily' then r.amount when 'hourly' then r.amount * r.day_hours
-                                           else r.amount / r.month_hours * r.day_hours end, 2), r.id, case when r.id is not null then 'class' end
+         round(h.head_count * public.labour_hour_price(r.basis, r.amount, r.day_hours, r.month_hours) * r.day_hours, 2), r.id, case when r.id is not null then 'class' end
     from public.headcount_days h
     join public.work_orders w on w.id = h.work_order_id
     left join public.crews c on c.id = h.crew_id
