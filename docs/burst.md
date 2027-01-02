@@ -70,6 +70,26 @@ Reserve the test box exclusively for timed comparisons as described in
 - No burst in the day before a release.
 - Spare quota goes to work that cannot break a release (friction walks, audits that file issues).
 
+## Which model runs a worker
+
+Tested on 2 January 2027. Start every worker with `orca orchestration worker-start` and the options below.
+Check the budgets first with `orca account list --json` and `agy usage`.
+
+| Model | Options | Use it for |
+|---|---|---|
+| GPT Sol | `--agent codex --model gpt-6.1-sol` | Code and security reviews |
+| GPT Terra | `--agent codex --model gpt-6.1-terra` | Corrections and builds that need judgement |
+| Gemini Neon | `--agent antigravity --model gemini-4-neon-high` | Reviews and hard corrections |
+| Gemini Helium, then Hydrogen | `--agent antigravity --model gemini-helium-high` or `gemini-4-hydrogen-high` | Bounded builds, texts and checks |
+| DeepSeek V4.1 Flash | `--agent opencode2 --model opencode-go/deepseek-v4.1-flash` | Bounded builds with an exact brief, and wide searches |
+| GLM 5.4 | `--agent opencode2 --model opencode-go/glm-5.4` | The same work as DeepSeek |
+
+- Use `opencode2`. The older `opencode` program does not have the OpenCode Go plan and reports an expired key.
+- `opencode2` needs an existing worktree: `--worktree current` or a path.
+- Run at most three workers for each provider at once.
+- When Codex reaches a limit, run `orca account select --agent codex --account system`, then retry the stopped tasks.
+- Treat a DeepSeek finding as a hint. Check it in the code before you act.
+
 ## Worker brief
 Start every worker's brief from these lines, then add the task:
 
