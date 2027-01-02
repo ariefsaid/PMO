@@ -1,4 +1,5 @@
 import { DAILY_SALES_STATUSES, type DailySalesFilter, type DailySalesStatusFilter } from '@/src/lib/dailySales/contract';
+import { ISO_DAY } from '@/src/lib/parseDayInput';
 import { monthStart } from '@/src/lib/reports/months';
 import { monthEnd } from './periodMath';
 
@@ -15,7 +16,6 @@ export interface DailySalesAddress {
 
 /** The largest page number the address may name. */
 export const MAX_PAGE = 200;
-const ISO_DAY = /^\d{4}-\d{2}-\d{2}$/;
 const STATUS_VALUES: readonly string[] = [...DAILY_SALES_STATUSES, 'in_process'];
 
 export const FILTER_KEYS = ['project', 'wo', 'foreman', 'crew', 'status', 'no_rate', 'money_only'] as const;

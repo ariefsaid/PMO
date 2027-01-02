@@ -1,4 +1,5 @@
 import type { ProfitDay, ProjectLine } from '@/src/lib/dailyProfit/contract';
+import { ISO_DAY } from '@/src/lib/parseDayInput';
 import { monthStart } from '@/src/lib/reports/months';
 import { monthEnd } from '../periodMath';
 
@@ -20,8 +21,6 @@ export interface DailyProfitAddress {
   day: string;
   leftOut: boolean;
 }
-
-const ISO_DAY = /^\d{4}-\d{2}-\d{2}$/;
 
 export function readAddress(params: URLSearchParams, today: string): DailyProfitAddress {
   const from = params.get('from') ?? '';

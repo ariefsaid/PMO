@@ -22,15 +22,14 @@ import { useOrgToday } from '@/src/hooks/useOrgToday';
 import { useNonWorkingDates } from '@/src/hooks/useWorkOrderDailyTarget';
 import { useRevenuePlanSettings } from '@/src/hooks/useWorkOrderRevenuePlan';
 import type { MonthlyCostRow } from '@/src/lib/dailyProfit/contract';
-import { formatCurrency, formatDay, formatExactMoney, formatMonthYear, normalizeLocalizedDecimal } from '@/src/lib/format';
-import { getNumberLocale } from '@/src/lib/locale/activeLocale';
+import { formatCurrency, formatDay, formatMonthYear, normalizeLocalizedDecimal } from '@/src/lib/format';
+import { formatRateAmount } from '@/src/lib/rateAmount';
 import { parseRefusal, useRefusalText } from '@/src/lib/refusals';
 import { addDays, monthEnd, monthStart } from '@/src/lib/reports/months';
 import { useEquipmentCurrencyText } from './currencyText';
 import { fromIso } from './equipmentWeek';
 
 type Asset = { id: string; name: string; code: string; ownership?: string | null };
-const exact = (amount: number, currency: string) => formatExactMoney(String(amount), currency, getNumberLocale(), { trimZeroFraction: true }) ?? '—';
 
 /** Whole months from `from` up to and including `last`. */
 function wholeMonths(from: string, last: string): number {
@@ -71,7 +70,7 @@ function RentedCost({ asset, mayOpenTerms }: { asset: Asset; mayOpenTerms: boole
   const q = useRentalTermHistory(asset.id, true);
   const term = (q.data ?? []).find((r) => r.rented_from <= today && (r.rented_to === null || r.rented_to >= today));
   const rate = () => {
-    const amount = exact(term!.rate, term!.currency);
+    const amount = formatRateAmount(String(term!.rate), term!.currency);
     if (term!.basis === 'month') return t('dailyProfit:monthlyCost.perMonth', '{{amount}} per month', { amount });
     return term!.basis === 'day' ? t('dailyProfit:monthlyCost.rentedRateDay', '{{amount}} per day', { amount }) : t('dailyProfit:monthlyCost.rentedRateHour', '{{amount}} per hour', { amount });
   };
@@ -102,7 +101,7 @@ function OwnedCost({ asset, mayWrite }: { asset: Asset; mayWrite: boolean }) {
   const planned = rows.filter((r) => r.startsOn > today);
   const workingDaysIn = useWorkingDaysIn(Boolean(current) || adding);
   const days = workingDaysIn(today);
-  const perMonth = (r: MonthlyCostRow) => t('dailyProfit:monthlyCost.perMonth', '{{amount}} per month', { amount: exact(r.amount, r.currency) });
+  const perMonth = (r: MonthlyCostRow) => t('dailyProfit:monthlyCost.perMonth', '{{amount}} per month', { amount: formatRateAmount(String(r.amount), r.currency) });
   const used = (r: MonthlyCostRow) => {
     if (r.startsOn > today) return t('dailyProfit:monthlyCost.notUsed', 'Not used yet');
     const count = wholeMonths(r.startsOn, r.endsOn !== null && r.endsOn < today ? r.endsOn : today);
@@ -141,7 +140,7 @@ function OwnedCost({ asset, mayWrite }: { asset: Asset; mayWrite: boolean }) {
               <p className="text-base font-semibold tabular-nums text-foreground">{current ? perMonth(current) : t('dailyProfit:monthlyCost.none', 'No monthly cost now')}</p>
               {current && <p>{t('dailyProfit:monthlyCost.since', 'Since {{date}}', { date: formatDay(current.startsOn) })}</p>}
               {current && days && <p>{t('dailyProfit:monthlyCost.perWorkingDay', 'Each working day in {{month}} carries 1/{{days}}: {{amount}}', { month: formatMonthYear(fromIso(today)), days, amount: formatCurrency(current.amount / days, current.currency) })}</p>}
-              {planned.map((r) => <p key={r.id}>{t('dailyProfit:monthlyCost.planned', '{{amount}} per month from {{date}}', { amount: exact(r.amount, r.currency), date: formatDay(r.startsOn) })}</p>)}
+              {planned.map((r) => <p key={r.id}>{t('dailyProfit:monthlyCost.planned', '{{amount}} per month from {{date}}', { amount: formatRateAmount(String(r.amount), r.currency), date: formatDay(r.startsOn) })}</p>)}
             </div>
             <StartHistory<MonthlyCostRow> title={t('dailyProfit:monthlyCost.history', 'Cost history')} rows={rows} columns={columns} tableId="machine-monthly-costs" />
           </div>)}
