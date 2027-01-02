@@ -102,6 +102,13 @@ describe.each(sections)('home project of a $record', ({ record, draw }) => {
     expect(h.save).toHaveBeenCalledWith({ projectId: 'p2', startsOn: '2026-07-02' });
   });
 
+  it('a start before a planned move is refused, and the words say that the move is planned', async () => {
+    answer([row({ id: 'h2', projectName: 'East Plant', startsOn: '2026-11-01' }), row({})]);
+    draw();
+    const dialog = await openMove('20 Oct 2026');
+    expect(within(dialog).getByRole('alert')).toHaveTextContent('A move is planned for 1 Nov. Earliest 2 Nov.');
+  });
+
   it('a planned move is a note on the record that can be cancelled', async () => {
     answer([row({ id: 'h2', projectId: 'p2', projectName: 'East Plant', startsOn: '2026-11-01' }), row({})]);
     draw();
