@@ -226,6 +226,28 @@ export async function waitForFonts(page: Page): Promise<void> {
   });
 }
 
+/**
+ * Follow a list preview's "Open full page" link to the record it names.
+ *
+ * The preview panel slides in from the right for 200 ms (`.drawer-sheet`, index.css). On a busy machine two frames of that
+ * slide can show the same position, so Playwright calls the link stable and presses it while it still moves: the press lands
+ * on the link, the release beside it, and the browser makes no click. No person is that fast. So this waits for the panel's
+ * own slide to end, not for a fixed time, then checks that the record's page opened: the preview repeats the record's title,
+ * so a title alone does not prove that.
+ */
+export async function openFullPage(page: Page, preview: Locator = page.getByRole('dialog')): Promise<void> {
+  const link = preview.getByRole('link', { name: 'Open full page', exact: true });
+  await expect(link).toBeVisible();
+  await expect.poll(() => link.evaluate((el) => {
+    const panel = el.closest('[data-drawer-panel]');
+    if (!panel) throw new Error('The "Open full page" link is not inside a preview panel');
+    return !panel.hasAttribute('data-starting-style') && panel.getAnimations().length === 0;
+  }), { message: 'the preview panel finished its slide' }).toBe(true);
+  const path = await link.getAttribute('href');
+  await link.click();
+  await expect(page).toHaveURL((url) => url.pathname === path, { timeout: 15_000 });
+}
+
 /** Alias for signIn — used by data-layer e2e specs (AC-4xx). */
 export const login = signIn;
 
