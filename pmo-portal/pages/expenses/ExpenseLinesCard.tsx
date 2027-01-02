@@ -20,7 +20,7 @@ import { classifyMutationError } from '@/src/lib/classifyMutationError';
 import { formatCurrency, formatDay, formatMoneyInputValue, parseMoneyInputAtScale } from '@/src/lib/format';
 import type { ExpenseClaimLineRow, ExpenseLineInput, ExpenseType } from '@/src/lib/db/expenseClaims';
 import { expenseTypeLabel } from './expenseLabels';
-import { ExpensePurchaseField, LinePurchase } from './ExpensePurchaseField';
+import { ExpensePurchaseField, LinePurchase } from './ExpenseClaimFormModal';
 import { DateField } from '@/src/components/blocks/fields';
 
 import { DataTable, type Column } from '@/src/components/templates/table';

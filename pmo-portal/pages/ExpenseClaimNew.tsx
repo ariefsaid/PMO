@@ -41,8 +41,7 @@ import { AttributionRefusedError, NO_ATTRIBUTION, workOrderCostRepository, type 
 import { ExpenseFloatCombobox } from './expenses/ExpenseFloatField';
 import { useExpenseFloatSearch } from './expenses/useExpenseFloatSearch';
 import { expenseTypeLabel } from './expenses/expenseLabels';
-import { ExpensePurchaseField } from './expenses/ExpensePurchaseField';
-import { PostingReadinessNote } from './expenses/ExpenseClaimFormModal';
+import { ExpensePurchaseField, PostingReadinessNote } from './expenses/ExpenseClaimFormModal';
 import { useOwnAdvanceOptions } from './expenses/useOwnAdvanceOptions';
 import { AdvanceSearchPicker } from './expenses/ExpenseClaimFormWithChoices';
 import { AdvanceLoadNotice } from './expenses/AdvanceLoadNotice';

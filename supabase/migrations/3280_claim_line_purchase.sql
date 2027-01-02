@@ -62,6 +62,8 @@ create trigger expense_claims_zz_zcheck_purchases before update of project_id on
 -- drops: create_expense_capture(uuid,uuid,jsonb,jsonb) | "or v_line.amount is distinct from v_line_amount then" | the same line, with the purchase of the first line
 -- drops: create_expense_capture(uuid,uuid,jsonb,jsonb) | "insert into public.expense_claim_lines (id, claim_id, expense_date, expense_type, description, amount)" | the same line, with the purchase of the first line
 -- drops: create_expense_capture(uuid,uuid,jsonb,jsonb) | "values (p_line_id, p_claim_id, v_line_date, v_line_type, v_line_description, v_line_amount);" | the same line, with the purchase of the first line
+-- drops: create_expense_capture(uuid,uuid,jsonb,jsonb) | "if v_claim.org_id is distinct from public.auth_org_id()" | the same test, with the caller read once per statement.
+-- drops: create_expense_capture(uuid,uuid,jsonb,jsonb) | "or v_claim.claimant_id is distinct from auth.uid()" | the same test, with the caller read once per statement.
 create or replace function public.create_expense_capture(
   p_claim_id uuid,
   p_line_id uuid,
@@ -152,8 +154,8 @@ begin
   perform pg_advisory_xact_lock(hashtextextended('expense-capture:' || p_claim_id::text, 0));
   select * into v_claim from public.expense_claims where id = p_claim_id for update;
   if found then
-    if v_claim.org_id is distinct from public.auth_org_id()
-       or v_claim.claimant_id is distinct from auth.uid()
+    if v_claim.org_id is distinct from (select public.auth_org_id())
+       or v_claim.claimant_id is distinct from (select auth.uid())
        or v_claim.kind is distinct from 'claim'::public.expense_kind
        or v_claim.status is distinct from 'Draft'::public.expense_claim_status then
       raise exception 'saved claim intent cannot be reused' using errcode = '42501';
