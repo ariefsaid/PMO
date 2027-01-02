@@ -81,9 +81,9 @@ create function pg_temp.choice(u text, k text) returns text language sql as $$
   select concat_ws(' ', pg_temp.part(u, k, '{tax_choice,withheld_type}'), pg_temp.part(u, k, '{tax_choice,withheld_amount}'), pg_temp.part(u, k, '{tax_choice,by_name}'), (pg_temp.part(u, k, '{tax_choice,at}') <> '-')::text) $$;
 select is(pg_temp.part('f1', 'r5', '{tax_choice}'), '-', 'tax choice: none before the tax is chosen');
 select is(pg_temp.ask('ex', pg_temp.decide('r5', 'fast_track')), 'approved', 'tax choice: a fast track bill');
-select pg_temp.ask('f1', format('select payment_request_set_first_payment_tax(%L, ''pph23'', 2)::text', (pg_temp.req('r5')).bill_id)) as first;
+select pg_temp.ask('f1', format('select payment_request_set_first_payment_tax(%L, ''pph23'', 2)::text', (pg_temp.req('r5')).bill_id)) = 'ok' as first;
 select is(pg_temp.choice('f1', 'r5'), 'pph23 2 Person f1 true', 'tax choice: the person who pays a fast track bill');
-select pg_temp.ask('f2', format('select payment_request_set_first_payment_tax(%L, ''pph4_2'', 3)::text', (pg_temp.req('r5')).bill_id)) as second;
+select pg_temp.ask('f2', format('select payment_request_set_first_payment_tax(%L, ''pph4_2'', 3)::text', (pg_temp.req('r5')).bill_id)) = 'ok' as second;
 select is(pg_temp.choice('f1', 'r5'), 'pph4_2 3 Person f2 true', 'tax choice: the last choice counts');
 do $$ begin perform pg_temp.purchase('p6'), pg_temp.request('r6', 'p6', '{"amount":110,"tax":10}'), pg_temp.to_finance('r6', 'pph23', 2); end $$;
 select is(pg_temp.choice('en', 'r6'), 'pph23 2.00 Person f2 true', 'tax choice: the person of the tax check, for every reader');
