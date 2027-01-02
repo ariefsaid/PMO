@@ -3,9 +3,9 @@
 -- after the first step. Same rows, amounts, refusals and access as before. The list had no order of its own; the rows now come in the order in which
 -- the requests are read.
 -- Proof: supabase/tests/3335_approval_routes_memory.test.sql. Rollback: rollback/3339_purchase_approval_routes_in_steps_down.sql.
--- drops: get_procurement_approval_routes(uuid[]) | "where p.id = any (p_ids) and p.status = 'Requested'" | the same rule, now in the step that reads its rows
 -- drops: get_procurement_approval_routes(uuid[]) | "), amt as materialized (" | the same read, now a step of its own
 -- drops: get_procurement_approval_routes(uuid[]) | "select req.*, a.amount, ev.submitted_at" | the same read, now a step of its own
+-- drops: get_procurement_approval_routes(uuid[]) | "else greatest(req.total_value, coalesce(it.total, 0)) end as amount) a" | the same rule, now in the step that reads its rows
 -- drops: get_procurement_approval_routes(uuid[]) | "), pids as materialized (" | the same read, now a step of its own
 -- drops: get_procurement_approval_routes(uuid[]) | "select array(select distinct x.project_id from amt x" | the same read, now a step of its own
 -- drops: get_procurement_approval_routes(uuid[]) | "where v.org_id = x.org_id and v.project_id = x.project_id and v.status = 'Active')) as ids" | the same rule, now in the step that reads its rows
@@ -34,11 +34,11 @@ declare
   v_figures jsonb;   -- project -> its figures
   v_lines jsonb;     -- project and category -> the figures of the budget line
 begin
-  execute $q$
+  v_requests := (
   with req as materialized (
     select p.id, p.org_id, p.project_id, p.budget_category, p.currency, p.requested_by_id, p.total_value
       from public.procurements p
-     where p.id = any ($1) and p.status = 'Requested'
+     where p.id = any (p_ids) and p.status = 'Requested'
   ), it as materialized (
     select i.procurement_id, sum(i.amount) as total, bool_or(i.amount < 0) as has_negative
       from public.procurement_items i
@@ -57,8 +57,7 @@ begin
       left join ev on ev.procurement_id = req.id
       -- Same CASE as procurement_request_amount (0243): a negative header or line is untrustworthy -> NULL.
       cross join lateral (select case when req.total_value < 0 or coalesce(it.has_negative, false) then null
-                                      else greatest(req.total_value, coalesce(it.total, 0)) end as amount) a
-  $q$ into v_requests using p_ids;
+                                      else greatest(req.total_value, coalesce(it.total, 0)) end as amount) a);
   if v_requests is null then return; end if;   -- mut:no_requests_no_work
   v_projects := array(select distinct x.project_id from jsonb_to_recordset(v_requests) x(org_id uuid, project_id uuid, budget_category text, amount numeric)
                   where x.project_id is not null and x.budget_category is not null and x.amount >= 0

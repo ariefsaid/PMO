@@ -1,6 +1,6 @@
 -- The project figures of the approval routes need less memory on a database connection (#3778).
 -- One statement read the positions, the requests, the claims and the recorded spending of both ledger bases. It is now one short step for each of them,
--- and only the reads of the caller's own ledger basis run. The larger steps are prepared for the call and keep no plan. Each is constant text with "using".
+-- and only the reads of the caller's own ledger basis run. Each step is small to prepare, and its plan stays small.
 -- Same rows, amounts, refusals and access as before.
 -- Proof: supabase/tests/3335_approval_routes_memory.test.sql. Rollback: rollback/3336_project_figures_in_steps_down.sql.
 -- drops: spend_route_project_figures_core(uuid[]) | "with g as materialized (" | the same check runs once, before the first read
@@ -9,7 +9,6 @@
 -- drops: spend_route_project_figures_core(uuid[]) | "select pp.* from public.project_budget_positions_with_actuals(p_project_ids, true) pp where (select ok from g)" | the same check runs once, before the first read
 -- drops: spend_route_project_figures_core(uuid[]) | ")," | the same read, now a step of its own
 -- drops: spend_route_project_figures_core(uuid[]) | "carried as materialized (" | the same rule, now in the step that reads its rows
--- drops: spend_route_project_figures_core(uuid[]) | "from public.claim_lines_in_spend_approval(p_project_ids) k join public.expense_claim_lines l on l.id = k.line_id group by l.claim_id" | the same read, now a step of its own
 -- drops: spend_route_project_figures_core(uuid[]) | "'proj_spent', pp.spent::numeric + cl.amount," | the same rule, now in the step that reads its rows
 -- drops: spend_route_project_figures_core(uuid[]) | "'proj_open', case when pp.ledger_basis = 'erp' then cs.open else pp.open_commitment::numeric end," | the caller has one ledger basis, so the function branches once and prepares only that half
 -- drops: spend_route_project_figures_core(uuid[]) | "'proj_reserved', rs.reserved," | the same rule, now in the step that reads its rows
@@ -42,6 +41,7 @@ AS $function$
 declare
   v_org uuid;
   v_pos jsonb;        -- the budget positions of the projects
+  v_ids uuid[];       -- their projects, so that each read finds their records by index. "(select v_ids)" hides its length, so one plan serves every call
   v_erp boolean;      -- an organisation has one ledger basis, so every position has the same one
   v_reserved jsonb;   -- project -> {amount, foreign}
   v_claims jsonb;     -- project -> {amount, foreign}
@@ -50,47 +50,46 @@ begin
   if (public.is_active_member() and public.holds_spend_approval_authority(public.auth_role())) is not true then return; end if;   -- mut:figures_authority
   v_pos := (select jsonb_agg(to_jsonb(pp)) from public.project_budget_positions_with_actuals(p_project_ids, true) pp);
   if v_pos is null then return; end if;
+  v_ids := array(select pp.project_id from jsonb_to_recordset(v_pos) pp(project_id uuid));
   v_org := public.auth_org_id();
   v_erp := v_pos->0->>'ledger_basis' = 'erp';
 
   -- Reserved: the approved requests that are not an order yet.
-  execute $q$
+  v_reserved := (
   select jsonb_object_agg(r.project_id, jsonb_build_object('amount', r.reserved, 'foreign', r.foreign_amount))
     from (select pr.project_id,
                  coalesce(sum(greatest(0, pr.total_value,
                     coalesce((select sum(i.amount) from public.procurement_items i where i.procurement_id = pr.id), 0)))
                     filter (where pr.currency = pp.budget_currency), 0) as reserved,
                  coalesce(bool_or(pr.currency is distinct from pp.budget_currency), false) as foreign_amount
-            from jsonb_to_recordset($1) pp(project_id uuid, budget_currency text)
+            from jsonb_to_recordset(v_pos) pp(project_id uuid, budget_currency text)
             join public.procurements pr on pr.project_id = pp.project_id
-           where pr.org_id = $2
+           where pr.org_id = v_org and pr.project_id = any ((select v_ids)::uuid[])
              and pr.status in ('Approved','Vendor Quoted','Quote Selected')
-           group by pr.project_id) r
-  $q$ into v_reserved using v_pos, v_org;
+           group by pr.project_id) r);
 
   -- The claims that are not in the recorded spending.
-  execute $q$
+  v_claims := (
   with carried as materialized (                   -- 3306: per claim, what its purchases carry here, and the part of it that project cost still holds
     select l.claim_id, sum(l.amount) as amount, coalesce(sum(l.amount) filter (where not k.in_project_cost), 0) as in_cost
-      from public.claim_lines_in_spend_approval($3) k join public.expense_claim_lines l on l.id = k.line_id group by l.claim_id
+      from public.claim_lines_in_spend_approval(p_project_ids) k join public.expense_claim_lines l on l.id = k.line_id group by l.claim_id
   )
   select jsonb_object_agg(r.project_id, jsonb_build_object('amount', r.amount, 'foreign', r.foreign_amount))
     from (select c.project_id,
-                 coalesce(sum(case when $4 or c.status = 'Approved' then greatest(0, c.amount - coalesce(k.amount, 0))
+                 coalesce(sum(case when v_erp or c.status = 'Approved' then greatest(0, c.amount - coalesce(k.amount, 0))
                                 else -coalesce(k.in_cost, 0) end) filter (where c.currency = pp.budget_currency), 0) as amount,   -- mut:link_approval_paid
                    -- 3112: a paid claim is in pp.spent already   -- mut:claims_project_once
                  coalesce(bool_or(c.currency is distinct from pp.budget_currency), false) as foreign_amount
-            from jsonb_to_recordset($1) pp(project_id uuid, budget_currency text)
+            from jsonb_to_recordset(v_pos) pp(project_id uuid, budget_currency text)
             join public.expense_claims c on c.project_id = pp.project_id
             left join carried k on k.claim_id = c.id
-           where c.org_id = $2
+           where c.org_id = v_org and c.project_id = any ((select v_ids)::uuid[])
              and c.kind = 'claim' and c.status in ('Approved','Paid')
-             and not ($4 and exists (
+             and not (v_erp and exists (
                select 1 from public.expense_posting_erp_mirror m
                 where m.claim_id = c.id and m.posting = 'approval' and m.push_state = 'pushed'
                   and m.erp_cancelled_at is null and coalesce(m.erp_docstatus, 1) <> 2))
-           group by c.project_id) r
-  $q$ into v_claims using v_pos, v_org, p_project_ids, v_erp;
+           group by c.project_id) r);
 
   -- Only the half of the caller's own ledger basis is prepared.
   if v_erp then   -- mut:figures_one_half

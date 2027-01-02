@@ -3,7 +3,6 @@
 -- The list now reads the waiting claims, then the figures, then the routes, and a list without a waiting claim stops after the first step.
 -- Same rows, amounts, refusals and access as before. The list had no order of its own; the rows now come in the order in which the claims are read.
 -- Proof: supabase/tests/3335_approval_routes_memory.test.sql. Rollback: rollback/3338_claim_approval_routes_in_steps_down.sql.
--- drops: get_expense_claim_approval_routes(uuid[]) | "return query" | the same read, now a step of its own
 -- drops: get_expense_claim_approval_routes(uuid[]) | "with cl as materialized (" | the same read, now a step of its own
 -- drops: get_expense_claim_approval_routes(uuid[]) | "select c.id, c.org_id, c.claimant_id, c.project_id, c.budget_category, c.amount, c.currency, c.submitted_at," | the same read, now a step of its own
 -- drops: get_expense_claim_approval_routes(uuid[]) | "c.imprest_float_id, c.imprest_month" | the same rule, now in the step that reads its rows
@@ -21,6 +20,7 @@
 -- drops: get_expense_claim_approval_routes(uuid[]) | "left join lf on lf.project_id = c.project_id and lf.category = c.budget_category" | the same read, now a step of its own
 -- drops: get_expense_claim_approval_routes(uuid[]) | "case when pj.project_id is not null and c.budget_category is not null and c.amount >= 0" | the same rule, now in the step that reads its rows
 -- drops: get_expense_claim_approval_routes(uuid[]) | "then pj.figures || coalesce(lf.figures, '{\"other_used\":0,\"foreign\":false}'::jsonb)" | the same rule, now in the step that reads its rows
+-- drops: get_expense_claim_approval_routes(uuid[]) | "from routed b" | the same read, now a step of its own
 -- drops: get_expense_claim_approval_routes(uuid[]) | ";" | the same read, now a step of its own
 
 create or replace function public.get_expense_claim_approval_routes(p_ids uuid[])
@@ -49,7 +49,7 @@ begin
                                  where v.org_id = x.org_id and v.project_id = x.project_id and v.status = 'Active'));
   v_figures := coalesce((select jsonb_object_agg(f.project_id, f.figures) from public.spend_approval_project_figures(v_projects) f), '{}');
   v_lines := coalesce((select jsonb_object_agg(l.project_id || ' ' || l.category, l.figures) from public.spend_approval_line_figures(v_projects) l), '{}');
-  return query execute $q$
+  return query
   with base as materialized (                         -- 3161: read once; the final list names exc several times
     select c.id, c.org_id, c.claimant_id, c.amount, r.route as p_route, r.reason, r.approver_ids, r.line_budget, r.line_used,
            r.stand_ins,                                                                                       -- 2910
@@ -57,13 +57,13 @@ begin
             and c.amount > public.imprest_remaining(c.imprest_float_id, c.imprest_month, c.budget_category)) as exc,
            (select pl.approved_by from public.imprest_plans pl
              where pl.float_id = c.imprest_float_id and pl.month = c.imprest_month and pl.status = 'Approved') as plan_by
-      from jsonb_to_recordset($1) c(id uuid, org_id uuid, claimant_id uuid, project_id uuid, budget_category public.budget_category, amount numeric,
+      from jsonb_to_recordset(v_claims) c(id uuid, org_id uuid, claimant_id uuid, project_id uuid, budget_category public.budget_category, amount numeric,
              currency text, submitted_at timestamptz, imprest_float_id uuid, imprest_month date)
       cross join lateral public.spend_approval_route_from_figures(
              c.org_id, c.project_id, c.budget_category, c.amount, c.currency,
              c.claimant_id, nullif(auth.uid(), c.claimant_id), c.submitted_at,
-             case when $2 ? c.project_id::text and c.budget_category is not null and c.amount >= 0
-                  then ($2->c.project_id::text) || coalesce($3->(c.project_id || ' ' || c.budget_category), '{"other_used":0,"foreign":false}'::jsonb)
+             case when v_figures ? c.project_id::text and c.budget_category is not null and c.amount >= 0
+                  then (v_figures->c.project_id::text) || coalesce(v_lines->(c.project_id || ' ' || c.budget_category), '{"other_used":0,"foreign":false}'::jsonb)
                   else '{}'::jsonb end, null::uuid) r),
   routed as (
     select b.*, case when b.exc then s.ids else b.approver_ids end as ids
@@ -82,6 +82,5 @@ begin
                            order by pf.full_name)
                      from public.profiles pf where pf.id = any (b.ids)), '[]'::jsonb),
          b.amount, b.line_budget, b.line_used, b.exc
-    from routed b
-  $q$ using v_claims, v_figures, v_lines;
+    from routed b;
 end $function$;

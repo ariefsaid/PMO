@@ -1,10 +1,9 @@
 -- The budget positions need less memory on a database connection (#3778). Reading one project kept about 15 MB (20 MB without an accounting system).
 -- One statement held the reads of both ledger bases, and its ratio was copied into each column that uses it. PostgreSQL prepared it with 4 MB at once,
 -- and after a block of that size the process gives much less memory back. Now: 1. the projects and budgets, 2. only the half of the caller's own
--- ledger basis, 3. the result. The larger steps are prepared for the call and keep no plan. Each of them is constant text with "using".
+-- ledger basis, 3. the result. Each step is small to prepare, and its plan stays small.
 -- Same rows, amounts, refusals and access as before. The function had no order of its own; the rows now come in the order of the project id.
 -- Proof: supabase/tests/3335_approval_routes_memory.test.sql. Rollback: rollback/3335_budget_positions_in_steps_down.sql.
--- drops: project_budget_positions_with_actuals(uuid[],boolean) | "return query" | the same read, now a step of its own
 -- drops: project_budget_positions_with_actuals(uuid[],boolean) | "with caller as materialized (" | the same check runs once, before the first read
 -- drops: project_budget_positions_with_actuals(uuid[],boolean) | "select public.auth_org_id() as org_id," | the same read, now a step of its own
 -- drops: project_budget_positions_with_actuals(uuid[],boolean) | "public.auth_role()::text as role," | the same rule, now in the step that reads its rows
@@ -22,7 +21,6 @@
 -- drops: project_budget_positions_with_actuals(uuid[],boolean) | "join caller c on c.org_id = p.org_id" | the same check runs once, before the first read
 -- drops: project_budget_positions_with_actuals(uuid[],boolean) | "where c.active_member" | the same check runs once, before the first read
 -- drops: project_budget_positions_with_actuals(uuid[],boolean) | "and c.role = any(array['Admin','Executive','Project Manager','Finance']::text[])" | the same check runs once, before the first read
--- drops: project_budget_positions_with_actuals(uuid[],boolean) | "and (p_project_ids is null or p.id = any(p_project_ids))" | the same rule, now in the step that reads its rows
 -- drops: project_budget_positions_with_actuals(uuid[],boolean) | "), active_budgets as (" | the same read, now a step of its own
 -- drops: project_budget_positions_with_actuals(uuid[],boolean) | "), pmo_positions as materialized (" | the same read, now a step of its own
 -- drops: project_budget_positions_with_actuals(uuid[],boolean) | "select pp.project_id, pp.spent, pp.spent_complete, pp.committed, pp.committed_complete" | the same read, now a step of its own
@@ -129,6 +127,8 @@ declare
   v_base jsonb;      -- one row per project: its currencies, status and Active budget
   v_ids uuid[];
   v_read uuid[];     -- with an accounting system: the projects that its last reading holds
+  v_short boolean;
+  v_same_currency boolean;
   v_sources jsonb;   -- one or more rows per project: what was spent and ordered
 begin
   if (public.is_active_member() and v_role = any (array['Admin','Executive','Project Manager','Finance']::text[])) is not true then
@@ -143,15 +143,15 @@ begin
                               and m.tombstoned_at is null and m.attrs->>'currency' ~ '^[A-Z]{3}$'
                             order by m.active desc, m.external_id limit 1);
   end if;
-  execute $q$
+  v_base := (
   with projects as materialized (
     select p.id, p.org_id, p.status::text as status, p.archived_at is not null as archived, p.currency as project_currency,
            o.default_currency as org_currency,
-           case when $3 then coalesce($4, o.default_currency) else p.currency end as currency
+           case when v_erp then coalesce(v_company_currency, o.default_currency) else p.currency end as currency
       from public.projects p
       join public.organizations o on o.id = p.org_id
-     where p.org_id = $2
-       and ($1 is null or p.id = any($1))
+     where p.org_id = v_org
+       and (p_project_ids is null or p.id = any(p_project_ids))
   ), active_versions as (
     select distinct on (v.project_id) v.id, v.project_id, v.org_id, v.currency
       from public.budget_versions v
@@ -176,12 +176,11 @@ begin
         on li.budget_version_id = v.id and li.org_id = v.org_id
      group by v.project_id, v.currency
   )
-  select array_agg(p.id order by p.id),
-         jsonb_agg(jsonb_build_object('project_id', p.id, 'status', p.status, 'archived', p.archived, 'project_currency', p.project_currency,
+  select jsonb_agg(jsonb_build_object('project_id', p.id, 'status', p.status, 'archived', p.archived, 'project_currency', p.project_currency,
            'org_currency', p.org_currency, 'currency', p.currency, 'budget_currency', b.budget_currency, 'active_budget_amount', b.active_budget_amount) order by p.id)
-    from projects p left join active_budgets b on b.project_id = p.id
-  $q$ into v_ids, v_base using p_project_ids, v_org, v_erp, v_company_currency;
-  if v_ids is null then return; end if;
+    from projects p left join active_budgets b on b.project_id = p.id);
+  if v_base is null then return; end if;
+  v_ids := array(select p.project_id from jsonb_to_recordset(v_base) p(project_id uuid));
 
   -- 2. What was spent and ordered: from the documents, or from the accounting system. An organisation has one of the two, so the other is never prepared.
   if not v_erp then   -- mut:positions_one_half
@@ -202,26 +201,28 @@ begin
                                where latest.org_id = v_org
                                order by latest.created_at desc, latest.id desc
                                limit 1));
-    execute $q$
+    v_short := coalesce(cardinality(p_project_ids) <= 10, false);
+    v_same_currency := v_base->0->>'org_currency' is not distinct from v_base->0->>'currency';   -- one company, so the same pair for every project
+    v_sources := (
     -- 2789: a short list (a project page, an approval) reads each asked project's actuals; no list or a long one reads
     -- the organisation once. Same rows either way (2789_project_budget_positions_scoped.test.sql).
     -- ponytail: cutoff 10 sits below where one organisation pass beats per-project passes; tune from measurements.
     with erp_actual_rows as materialized (
       select a.project_id, a.category, a.mapped, a.actuals_to_date, a.equipment_charge_to_date
         from public.project_mapped_actuals_all(null) a
-       where not $2 and a.project_id = any ($1)
+       where not v_short and a.project_id = any (v_ids)
       union all
       select p.id, a.category, a.mapped, a.actuals_to_date, a.equipment_charge_to_date
-        from unnest($1) p(id) cross join lateral public.project_mapped_actuals(p.id, null) a
-       where $2
+        from unnest(v_ids) p(id) cross join lateral public.project_mapped_actuals(p.id, null) a
+       where v_short
     ), erp_charge_rows as materialized (
       select c.project_id, c.n, c.amount
         from public.equipment_charge_org_actuals(null) c
-       where not $2 and c.project_id = any ($1)
+       where not v_short and c.project_id = any (v_ids)
       union all
       select p.id, c.n, c.amount
-        from unnest($1) p(id) cross join lateral public.equipment_charge_project_actuals(p.id, null) c
-       where $2
+        from unnest(v_ids) p(id) cross join lateral public.equipment_charge_project_actuals(p.id, null) c
+       where v_short
     ), erp_charges as (
       -- Hire charges are priced in organizations.default_currency; preserve an unknown amount rather than coalescing it.
       select c.project_id,
@@ -238,10 +239,10 @@ begin
                          a.actuals_to_date is null
                          or a.actuals_to_date::text in ('NaN','Infinity','-Infinity')
                        )) > 0
-                    or (a.project_id = any ($3)) is not true
+                    or (a.project_id = any (v_read)) is not true
                     -- Do not relabel an org-currency hire charge as the ERP/company currency.
                     or (coalesce(max(c.charge_count), 0) > 0
-                        and (max(c.charge_amount) is null or not $4))
+                        and (max(c.charge_amount) is null or not v_same_currency))
                   then null::numeric
                   -- project_mapped_actuals_all already includes mapped hire charges. Remove those from its subtotal,
                   -- then add all charges once so categories without an ERP account mapping remain in project consumption.
@@ -249,38 +250,34 @@ begin
                        - coalesce(sum(a.equipment_charge_to_date) filter (where a.mapped), 0::numeric)
                        + coalesce(max(c.charge_amount), 0::numeric)
              end as actual,
-             jsonb_object_agg(a.category::text, jsonb_build_object('mapped', a.mapped, 'amount', a.actuals_to_date)) filter (where $5) as by_category   -- 3161   -- mut:actuals_by_category
+             jsonb_object_agg(a.category::text, jsonb_build_object('mapped', a.mapped, 'amount', a.actuals_to_date)) filter (where p_by_category) as by_category   -- 3161   -- mut:actuals_by_category
         from erp_actual_rows a
         left join erp_charges c on c.project_id = a.project_id
        group by a.project_id
     )
-    select jsonb_agg(to_jsonb(e)) from erp_actuals e
-    $q$ into v_sources
-      using v_ids, coalesce(cardinality(p_project_ids) <= 10, false), v_read,
-            v_base->0->>'org_currency' is not distinct from v_base->0->>'currency',   -- one company, so the same pair for every project
-            p_by_category;
+    select jsonb_agg(to_jsonb(e)) from erp_actuals e);
   end if;
 
   -- 3. One row per project.
-  return query execute $q$
+  return query
   with sources as materialized (
     select s.project_id, max(s.spent) as spent, max(s.committed) as committed, bool_or(s.spent_complete) as spent_complete,
            bool_or(s.committed_complete) as committed_complete, sum(s.on_orders) as on_orders, max(s.actual) as actual,
            (array_agg(s.by_category) filter (where s.by_category is not null))[1] as by_category
-      from jsonb_to_recordset($2) s(project_id uuid, spent numeric, committed numeric, spent_complete boolean, committed_complete boolean,
+      from jsonb_to_recordset(v_sources) s(project_id uuid, spent numeric, committed numeric, spent_complete boolean, committed_complete boolean,
              on_orders numeric, actual numeric, by_category jsonb)
      group by s.project_id
   ), source_positions as materialized (
     select p.project_id,
-           case when $3 then 'erp' else 'pmo' end as ledger_basis,
+           case when v_erp then 'erp' else 'pmo' end as ledger_basis,
            p.currency,
            p.budget_currency,
            p.active_budget_amount,
-           case when $3 then s.actual else s.spent end as spent,
-           case when $3 then null::numeric
+           case when v_erp then s.actual else s.spent end as spent,
+           case when v_erp then null::numeric
                 when s.committed_complete then s.committed
                 else null::numeric end as open_commitment,
-           case when $3 then s.actual
+           case when v_erp then s.actual
                 when s.spent_complete and s.spent is not null
                      and s.committed_complete and s.committed is not null
                   then s.spent + s.committed - coalesce(s.on_orders, 0)
@@ -291,7 +288,7 @@ begin
            s.by_category,
            (p.currency is not null and p.currency = p.project_currency
              and p.budget_currency is not null and p.budget_currency = p.project_currency) as currencies_match
-      from jsonb_to_recordset($1) p(project_id uuid, status text, archived boolean, project_currency text, currency text, budget_currency text, active_budget_amount numeric)
+      from jsonb_to_recordset(v_base) p(project_id uuid, status text, archived boolean, project_currency text, currency text, budget_currency text, active_budget_amount numeric)
       left join sources s on s.project_id = p.project_id
   ), ratios as materialized (
     select s.*,
@@ -319,6 +316,5 @@ begin
               else r.used_ratio >= 0.9 end as at_risk,
          r.by_category
     from ratios r
-   order by r.project_id
-  $q$ using v_base, v_sources, v_erp;
+   order by r.project_id;
 end $function$;
