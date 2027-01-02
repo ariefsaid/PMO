@@ -1,5 +1,6 @@
 import { supabase } from '@/src/lib/supabase/client';
-import { AppError, toAppError } from '@/src/lib/appError';
+import { toAppError } from '@/src/lib/appError';
+import { wireValidator } from '@/src/lib/wireDoc';
 
 /**
  * Labour in project cost: the setting, the effect of a change, the records to check, and the save. Data access only.
@@ -7,6 +8,7 @@ import { AppError, toAppError } from '@/src/lib/appError';
  * Amounts and hours are exact text. An answer with a missing figure is refused, never read as a smaller amount.
  */
 const STATES = ['counted', 'off', 'ledger', 'money_off'] as const;
+const RECORD_KINDS = ['purchase', 'claim'] as const;
 export interface LabourCountState { state: (typeof STATES)[number]; from: string | null; changedAt: string | null; changedBy: string | null }
 
 export interface LabourCountChange { mode: 'on' | 'move' | 'off'; from: string; /** Cost in money is turned off in the same save. */ moneyOff: boolean }
@@ -24,46 +26,55 @@ export interface LabourCountRecord {
 /** `rows` holds at most 200 records; `count` and `total` cover all of them. */
 export interface LabourCountDoubleCheck { count: number; total: string; rows: LabourCountRecord[] }
 
-type Fields = Record<string, unknown>;
-const DECIMAL = /^-?\d+(\.\d+)?$/;
-const refuse = (): never => { throw new AppError('Labour in project cost reading unavailable', 'invalid-labour-count'); };
-const fields = (v: unknown): Fields => (typeof v === 'object' && v !== null && !Array.isArray(v) ? { ...v } : refuse());
-const list = (v: unknown): Fields[] => (Array.isArray(v) ? v.map(fields) : refuse());
-const text = (v: unknown): string => (typeof v === 'string' ? v : refuse());
-const decimal = (v: unknown): string => (DECIMAL.test(text(v)) ? text(v) : refuse());
-const orNull = (read: (v: unknown) => string, v: unknown): string | null => (v === null ? null : read(v));
+const v = wireValidator('Labour in project cost reading unavailable', 'invalid-labour-count');
 
 export async function getLabourCountState(): Promise<LabourCountState> {
   const { data, error } = await supabase.rpc('labour_count_state');
   if (error) throw toAppError(error);
-  const d = fields(data);
-  return { state: STATES.find((s) => s === d.state) ?? refuse(), from: orNull(text, d.from), changedAt: orNull(text, d.changed_at), changedBy: orNull(text, d.changed_by) };
+  const d = v.rec(data, 'response');
+  return {
+    state: v.oneOf(d.state, STATES, 'state'),
+    from: d.from === null ? null : v.text(d.from, 'from'),
+    changedAt: d.changed_at === null ? null : v.text(d.changed_at, 'changed_at'),
+    changedBy: d.changed_by === null ? null : v.text(d.changed_by, 'changed_by'),
+  };
 }
 
 export async function getLabourCountEffect(change: LabourCountChange): Promise<LabourCountEffect> {
   const { data, error } = await supabase.rpc('labour_count_effect', { p_mode: change.mode, p_from: change.from, p_money_off: change.moneyOff });
   if (error) throw toAppError(error);
-  const d = fields(data);
+  const d = v.rec(data, 'response');
   return {
-    currency: text(d.currency), fingerprint: text(d.fingerprint),
-    projects: list(d.projects).map((p) => ({
-      id: text(p.id), name: text(p.name), closed: p.closed === true, archived: p.archived === true, currency: text(p.currency),
-      costNow: orNull(decimal, p.cost_now), labour: orNull(decimal, p.labour), costAfter: orNull(decimal, p.cost_after),
-      leftAfter: orNull(decimal, p.left_after), unpricedHours: decimal(p.unpriced_hours),
-    })),
+    currency: v.text(d.currency, 'currency'), fingerprint: v.text(d.fingerprint, 'fingerprint'),
+    projects: v.arr(d.projects, 'projects').map((item, i) => {
+      const p = v.rec(item, `projects[${i}]`);
+      return {
+        id: v.text(p.id, 'id'), name: v.text(p.name, 'name'), closed: p.closed === true, archived: p.archived === true, currency: v.text(p.currency, 'currency'),
+        costNow: p.cost_now === null ? null : v.decimal(p.cost_now, 'cost_now'),
+        labour: p.labour === null ? null : v.decimal(p.labour, 'labour'),
+        costAfter: p.cost_after === null ? null : v.decimal(p.cost_after, 'cost_after'),
+        leftAfter: p.left_after === null ? null : v.decimal(p.left_after, 'left_after'),
+        unpricedHours: v.decimal(p.unpriced_hours, 'unpriced_hours'),
+      };
+    }),
   };
 }
 
 export async function getLabourCountDoubleCheck(from: string): Promise<LabourCountDoubleCheck> {
   const { data, error } = await supabase.rpc('labour_count_double_check', { p_from: from });
   if (error) throw toAppError(error);
-  const d = fields(data);
+  const d = v.rec(data, 'response');
   return {
-    count: typeof d.count === 'number' ? d.count : refuse(), total: decimal(d.total),
-    rows: list(d.rows).map((r) => ({
-      kind: r.kind === 'purchase' || r.kind === 'claim' ? r.kind : refuse(), id: text(r.id), projectName: text(r.project_name), title: text(r.title),
-      party: orNull(text, r.party), paidOn: orNull(text, r.paid_on), amount: decimal(r.amount),
-    })),
+    count: typeof d.count === 'number' ? d.count : v.fail('count'), total: v.decimal(d.total, 'total'),
+    rows: v.arr(d.rows, 'rows').map((item, i) => {
+      const r = v.rec(item, `rows[${i}]`);
+      return {
+        kind: v.oneOf(r.kind, RECORD_KINDS, 'kind'), id: v.text(r.id, 'id'), projectName: v.text(r.project_name, 'project_name'), title: v.text(r.title, 'title'),
+        party: r.party === null ? null : v.text(r.party, 'party'),
+        paidOn: r.paid_on === null ? null : v.text(r.paid_on, 'paid_on'),
+        amount: v.decimal(r.amount, 'amount'),
+      };
+    }),
   };
 }
 

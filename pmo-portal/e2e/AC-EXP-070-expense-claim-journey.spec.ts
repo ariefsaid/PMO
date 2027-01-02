@@ -10,6 +10,7 @@ import { test, expect } from '@playwright/test';
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import { loadEnv } from 'vite';
 import { signIn, requireServiceRoleKey, pickComboboxOption, exactly } from './helpers';
+import { expectJobEvents, installJobTap } from './support/jobAnalytics';
 import { requireMatchingLocalSupabaseUrls } from '../src/lib/testing/localSupabaseUrl';
 
 const ORG_ID = process.env.E2E_ORG_ID ?? '00000000-0000-0000-0000-000000000001';
@@ -59,6 +60,7 @@ test.afterEach(async () => {
 });
 
 test('AC-EXP-070 a field claim is filed, approved by the project approver, paid by Finance and seen as paid', async ({ page }) => {
+  await installJobTap(page);
   await signIn(page, 'engineer@acme.test');
   await page.goto('/expenses');
   await page.getByTestId('list-page-header').getByRole('link', { name: 'New claim' }).click();
@@ -85,8 +87,10 @@ test('AC-EXP-070 a field claim is filed, approved by the project approver, paid 
   await expect(page.getByRole('row', { name: /Taxi to site/ })).toBeVisible();
   await expect(page.getByRole('row', { name: /Rail fare/ })).toBeVisible();
   await expect(page.getByTestId('lines-total')).toContainText('760');
+  await expectJobEvents(page, 'ENG-8', ['user_job_started']);
   await page.getByRole('button', { name: 'Submit for approval' }).click();
   await expect(page.getByTestId('expense-status')).toHaveAttribute('data-status', 'Submitted', { timeout: 15_000 });
+  await expectJobEvents(page, 'ENG-8', ['user_job_started', 'user_job_done']);
 
   await signIn(page, 'pm@acme.test');
   await page.goto('/expenses');
@@ -110,9 +114,14 @@ test('AC-EXP-070 a field claim is filed, approved by the project approver, paid 
   await page.goto(claimUrl);
   await page.getByRole('button', { name: 'Mark paid' }).click();
   const pay = page.getByRole('dialog');
-  await pay.getByLabel('Payment reference (optional)').fill(`TRF-${Date.now()}`);
+  const reference = `TRF-${Date.now()}`;
+  await pay.getByLabel('Payment reference (optional)').fill(reference);
+  for (const job of ['AP-4', 'CF-FIN-5']) await expectJobEvents(page, job, ['user_job_started']);
   await pay.getByRole('button', { name: 'Mark paid', exact: true }).click();
   await expect(page.getByTestId('expense-status')).toHaveAttribute('data-status', 'Paid', { timeout: 15_000 });
+  for (const job of ['AP-4', 'CF-FIN-5']) await expectJobEvents(page, job, ['user_job_started', 'user_job_done']);
+  // No event of the payment carries its reference, its amount, the claim's title or the person.
+  expect(await page.evaluate(() => JSON.stringify((window as unknown as { __pmoAnalyticsTap: unknown[] }).__pmoAnalyticsTap))).not.toMatch(new RegExp(`${reference}|${tag}|\\b760000\\b|Priya|finance@`));
 
   await signIn(page, 'engineer@acme.test');
   await page.goto(claimUrl);

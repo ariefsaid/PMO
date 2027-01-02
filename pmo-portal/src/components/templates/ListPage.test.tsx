@@ -297,7 +297,10 @@ describe('ListPage template', () => {
 
     it('keeps the group select as narrow as its label, not as wide as its longest option', () => {
       renderPage({ groupConfig: { label: 'Group by', value: 'none', onChange: () => {}, options: [{ value: 'none', label: 'None' }, { value: 'next', label: 'Group by: Next step in the flow' }] } });
-      expect(screen.getByRole('combobox', { name: 'Group by' }).parentElement).toHaveClass('max-w-80');
+      // It follows the chosen option, so nothing caps it below that option's own words.
+      const box = screen.getByRole('combobox', { name: 'Group by' }).parentElement;
+      expect(box).toHaveClass('min-w-fit', 'max-w-full', '[&>select]:field-sizing-content');
+      expect(box).not.toHaveClass('max-w-80');
     });
 
     it('draws search, views menu, filters, group, columns, layout and count in one row', () => {

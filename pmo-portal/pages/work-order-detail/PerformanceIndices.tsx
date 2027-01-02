@@ -4,7 +4,7 @@ import { RecordSection } from '@/src/components/blocks/RecordSection';
 import { Figure } from '@/src/components/blocks/figures';
 import { ListState } from '@/src/components/blocks/ListState';
 import { PerformanceGate } from '@/src/components/performance/PerformanceGate';
-import { formatIsoDay, formatTableMoney } from '@/src/lib/format';
+import { cardFigure, formatIsoDay, formatTableMoney } from '@/src/lib/format';
 import { parseExactCents } from '@/src/lib/exactDecimal';
 import { useProjectPerformance } from '@/src/hooks/useWorkOrderPerformance';
 import { useAreaHelp } from './useAreaHelp';
@@ -83,7 +83,7 @@ export const PerformanceFigures: React.FC<{
       </div>
     );
   };
-  const summaryEntries: PlanFigureEntry[] = workOrderLabels ? [{ key: 'scheduled', label: t('performance.scheduledWork', 'Scheduled work value'), value: performance.pv === null ? null : formatTableMoney(performance.pv, currency), caption: t('performance.scheduledBasis', 'Straight line from start to finish'), state: 'value' }] : [];
+  const summaryEntries: PlanFigureEntry[] = workOrderLabels ? [{ key: 'scheduled', label: t('performance.scheduledWork', 'Scheduled work value'), ...cardFigure(performance.pv, currency), caption: t('performance.scheduledBasis', 'Straight line from start to finish'), state: 'value' }] : [];
   const inStrip = usePlanFigureReport('performance-value', summaryEntries, () => undefined);
   const noRecordedData = performance.ev !== null && performance.ac !== null && parseExactCents(performance.ev) === 0n && parseExactCents(performance.ac) === 0n;
   const cv = noRecordedData ? null : sign(performance.costVariance);

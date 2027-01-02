@@ -15,10 +15,10 @@ vi.mock('@/src/hooks/useWorkOrderRevenuePlan', () => ({ useWorkOrderRevenuePlan:
 vi.mock('@/src/hooks/useWorkOrderDailyTarget', () => ({ useWorkOrderDailyTarget: () => ({ data: { currency: 'USD', month: '2026-12-01', asOf: '2026-12-03', hasTarget: state.dailyHasTarget, mtdTarget: '31.00', monthTarget: '90.00', mtdActual: '0.00', mtdGap: '-31.00', projection: null, projectedGap: null, days: [] }, isPending: false, isError: false, refetch: vi.fn() }) }));
 vi.mock('@/src/hooks/useOrgToday', () => ({ useOrgToday: () => '2026-12-03' }));
 const performance: Performance = { ev: '1.00', pv: '75.00', ac: '1.00', cpi: { state: 'value', value: '1.00', reading: 'within' }, spi: { state: 'value', value: '0.01', reading: 'below' }, costVariance: '0.00', scheduleVariance: '-74.00' };
-function App({ revenue = true, scheduled = true }: { revenue?: boolean; scheduled?: boolean }) {
+function App({ revenue = true, scheduled = true, pv = performance.pv }: { revenue?: boolean; scheduled?: boolean; pv?: string | null }) {
   return <MemoryRouter><PlanFiguresProvider><PlanFiguresStrip />
     {revenue && <RevenuePlanSection workOrderId="w" woLabel="WO" frozen={false} />}
-    {scheduled && <PerformanceFigures performance={performance} currency="USD" bands={{ low: '0.90', high: '1.10' }} idPrefix="wo-page-performance" workOrderLabels />}
+    {scheduled && <PerformanceFigures performance={{ ...performance, pv }} currency="USD" bands={{ low: '0.90', high: '1.10' }} idPrefix="wo-page-performance" workOrderLabels />}
     <DailyTargetView workOrderId="w" monthOnly />
   </PlanFiguresProvider></MemoryRouter>;
 }
@@ -54,6 +54,12 @@ describe('shared plan and target strip', () => {
     const figure = within(await screen.findByTestId('wo-plan-figures')).getByTestId('wo-plan-figure-revenueTotal');
     expect(within(figure).getByText('$97.3B')).toHaveAttribute('title', '$97,271,964,000');
     state.planTotal = '456.00';
+  });
+  it('shows a large scheduled value short, with the full amount on hover', async () => {
+    state.revenueError = false;
+    render(<App pv="97271964000.00" />);
+    const figure = within(await screen.findByTestId('wo-plan-figures')).getByTestId('wo-plan-figure-scheduled');
+    expect(within(figure).getByText('$97.3B')).toHaveAttribute('title', '$97,271,964,000');
   });
   it('keeps loading and unknown amounts distinct and preserves the basis', async () => {
     state.revenueError = false;

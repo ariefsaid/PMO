@@ -39,6 +39,7 @@ describe('workOrderRepository', () => {
     ['get', 'getWorkOrder', ['wo1']],
     ['create', 'createWorkOrder', ['p1', { title: 'WO' }]],
     ['update', 'updateWorkOrder', ['wo1', { title: 'WO2' }]],
+    ['setTypeShortName', 'setTypeShortName', ['wo1', { shortName: 'Jetty' }]],
     ['setValue', 'setWorkOrderValue', [{ id: 'wo1', value: 100 }]],
     ['transition', 'transitionWorkOrder', ['wo1', 'active', { note: 'go' }]],
     ['cancel', 'cancelWorkOrder', ['wo1', 'Client withdrew']],

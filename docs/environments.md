@@ -1,7 +1,5 @@
 # Environments & Supabase CLI hygiene
 
-> "The Director" in this page means the agent session doing the work, acting on the owner's word.
-
 The binding rules live in `CLAUDE.md` (§ Supabase environments). This is the **full reference + registry**.
 Mental model: **one source of truth = `supabase/migrations/` + `seed.sql` (in git); each environment is just a
 different connection target** for that same schema.
@@ -108,9 +106,6 @@ the SAME stack.** This is the #1 parallel-dev footgun; the rules below are bindi
 
 ### CI is the isolated-DB-per-PR pool — parallelize verification THERE, not locally
 
-> This is the **parallel-mode** verification path (`docs/kanna-program.md` §1 — an opt-in transient mode). The
-> **series-default SOP** just uses the single local stack; reach for the pattern below only during a parallel push.
-
 The local stack is ONE shared lock; **CI is not.** PMO is a **public repo ⇒ unlimited free GitHub-Actions
 minutes**, and each PR's `integration` job spins up its **own** Postgres + pgTAP + full e2e on a clean
 runner. So parallel PRs verify **in parallel, in isolation, at zero local RAM** — CI is effectively the
@@ -128,7 +123,7 @@ never `db reset` the single cloud/prod DB).
   signal. Diagnose the failing spec first; only re-run if it's unrelated to the diff.
 
 Render / Cloudflare-free do **not** substitute for the Supabase test stack (a bare Postgres lacks
-Supabase's auth/RLS/storage/pgTAP). Full parallel/serialized-owner operating model: `docs/kanna-program.md` §1.
+Supabase's auth/RLS/storage/pgTAP).
 
 ### RAM / disk cleanup (the stack + browsers are the hogs)
 
@@ -733,13 +728,21 @@ per-deployed-project sign-off is the control.
 
 ## Prod migration state
 
-⛔ **Do not read a number here as current** — `docs/backlog.md` § *Deployment state* holds the four
-commands that are the answer (`git rev-parse origin/{production,main,dev}`, the two `rev-list --count`s,
-`scripts/prod-read.sh -c "select max(version) from supabase_migrations.schema_migrations"`). This section keeps only the rules and the last dated snapshot.
+⛔ **Do not read a number here as current.** Run these four commands for the live state:
+
+```bash
+git fetch -q origin && for b in production main dev; do \
+  printf '%-11s %s %s\n' "$b" "$(git rev-parse --short origin/$b)" "$(git log -1 --format=%cs origin/$b)"; done
+git rev-list --count origin/production..origin/main
+git rev-list --count origin/main..origin/dev
+scripts/prod-read.sh -c "select max(version) from supabase_migrations.schema_migrations"
+```
+
+This section keeps only the rules and the last dated snapshot.
 
 **Snapshot 2026-10-09 (orientation only):** `production` == `main` == `97c00cf7` (**v0.17.0**, tag `v0.17.0`); cloud
 DB at **`0282`** (`0262`–`0282` pushed 2026-10-09 under an explicit owner deploy instruction); all 24 edge functions
-stamped `97c00cf7`. Earlier snapshots and release history: `docs/history.md`.
+stamped `97c00cf7`. Earlier release history is in git log.
 
 ⚑ **After every prod push, run the hosted-grant sweep** (`scripts/ship-prod.sh` runs it) — hosted Supabase grants EXECUTE to `anon` and
 `authenticated` on every `public` function by default; local Docker does not, so a local proof certifies
