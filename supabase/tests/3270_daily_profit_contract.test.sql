@@ -12,7 +12,7 @@
 --   mut:dp_cal_whole_month ..... 'REQ-10 the month counts stay those of the whole month when the period cuts it'
 begin;
 create extension if not exists pgtap;
-select plan(64);
+select plan(66);
 
 -- ── fixture: two organisations, one person for each right ───────────────────────────────────────────
 insert into organizations (id, name, default_currency, default_timezone, built_in_roles_enabled) values
@@ -61,17 +61,16 @@ begin
   execute p_sql into v;
   return v;
 end $$;
--- one call as the signed-in role: 'ok', or the refusal as "sqlstate code"
+-- one call as the signed-in role: 'ok', or the refusal as "sqlstate code". What the call wrote is undone, so each person starts from the same rows
 create function pg_temp.err(p_user text, p_sql text) returns text language plpgsql as $$
 begin
   perform pg_temp.as_user(p_user);
   execute 'set local role authenticated';
   execute p_sql;
-  execute 'reset role';
-  return 'ok';
-exception when others then
-  execute 'reset role';
-  return sqlstate || ' ' || split_part(sqlerrm, ':', 1);
+  raise exception 'undo' using errcode = 'ZZ999';
+exception
+  when sqlstate 'ZZ999' then return 'ok';
+  when others then return sqlstate || ' ' || split_part(sqlerrm, ':', 1);
 end $$;
 create function pg_temp.val(p_user text, p_sql text) returns text language plpgsql as $$
 declare v text;
@@ -89,9 +88,9 @@ begin
   return 'ok';
 exception when others then return sqlstate || ' ' || split_part(sqlerrm, ':', 1);
 end $$;
--- the labels of the people a call admits, in the order of the keys
-create function pg_temp.admitted(p_sql text) returns text language sql as $$
-  select string_agg(w.label, ', ' order by w.k) from who w where pg_temp.err(w.k, p_sql) = 'ok' $$;
+-- the people of one answer of a call, in the order of the keys
+create function pg_temp.admitted(p_sql text, p_answer text default 'ok') returns text language sql as $$
+  select string_agg(w.label, ', ' order by w.k) from who w where pg_temp.err(w.k, p_sql) = p_answer $$;
 create function pg_temp.holds(p_sql text) returns text language sql as $$
   select string_agg(w.label, ', ' order by w.k) from who w where pg_temp.ask(w.k, p_sql) = 'true' $$;
 
@@ -118,8 +117,8 @@ select throws_ok($$insert into equipment_monthly_costs (org_id, asset_id, starts
   '23514', null, 'REQ-05 a monthly cost is above 0');
 select throws_ok($$insert into equipment_monthly_costs (org_id, asset_id, starts_on, ends_on, amount, currency) values ('32700000-0000-0000-0000-00000000000a', '32700000-0000-0000-0000-000000000e01', '2026-10-02', '2026-10-01', 5, 'IDR')$$,
   '23514', null, 'REQ-05 a monthly cost does not end before it starts');
-select lives_ok($$insert into equipment_monthly_costs (org_id, asset_id, starts_on, amount, currency, archived_at) values
-  ('32700000-0000-0000-0000-00000000000a', '32700000-0000-0000-0000-000000000e01', '2026-10-01', 5, 'IDR', now()), ('32700000-0000-0000-0000-00000000000a', '32700000-0000-0000-0000-000000000e01', '2026-10-01', 6, 'IDR', null)$$,
+select lives_ok($$insert into equipment_monthly_costs (id, org_id, asset_id, starts_on, amount, currency, archived_at) values
+  (gen_random_uuid(), '32700000-0000-0000-0000-00000000000a', '32700000-0000-0000-0000-000000000e01', '2026-10-01', 5, 'IDR', now()), ('32700000-0000-0000-0000-000000000802', '32700000-0000-0000-0000-00000000000a', '32700000-0000-0000-0000-000000000e01', '2026-10-01', 6, 'IDR', null)$$,
   'an archived monthly cost leaves its start date free');
 select throws_ok($$insert into equipment_monthly_costs (org_id, asset_id, starts_on, amount, currency) values ('32700000-0000-0000-0000-00000000000a', '32700000-0000-0000-0000-000000000e01', '2026-10-01', 7, 'IDR')$$,
   '23505', null, 'REQ-05 a machine has one live monthly cost for each start date');
@@ -226,34 +225,42 @@ select is(pg_temp.holds($$select public.dp_may_record_bill('32700000-0000-0000-0
 select is(pg_temp.holds($$select public.dp_may_record_bill('32700000-0000-0000-0000-000000000a02')$$), pg_temp.bills('a02'), 'the cover right equals create_procurement_invoice on goods that wait for approval');
 select is(pg_temp.holds($$select public.dp_may_record_bill('32700000-0000-0000-0000-000000000a09')$$), 'Other Admin', 'INV-2 a purchase of another organisation takes no cover');
 
--- each public function: the labels of the people it admits. A field account and a person who left are on no list.
-create temp table dp_rights (fn text primary key, call text, who text);
+-- each public function: the people who get its answer, and the people who hold the right but name a record that their organisation does not have.
+-- Everybody else gets a refusal. A field account and a person who left are on no list.
+insert into fuel_prices (id, org_id, starts_on, price_per_litre, currency) values ('32700000-0000-0000-0000-000000000801', '32700000-0000-0000-0000-00000000000a', '2026-09-01', 5, 'IDR');
+create temp table dp_rights (fn text primary key, call text, who text, not_found text);
 grant select on dp_rights to authenticated;
-insert into dp_rights values
-  ('page',      $$select public.daily_profit_page('{"project_id":"32700000-0000-0000-0000-000000000c01","from":"2026-10-01","to":"2026-10-31"}')$$, 'Admin, Finance, Executive, own PM, PCM, OM'),
-  ('day',       $$select public.daily_profit_day('{"project_id":"32700000-0000-0000-0000-000000000c01","date":"2026-10-14"}')$$, 'Admin, Finance, Executive, own PM, PCM, OM'),
-  ('changes',   $$select public.daily_profit_changes('{"project_id":"32700000-0000-0000-0000-000000000c01","from":"2026-10-01","to":"2026-10-31"}')$$, 'Admin, Finance, Executive, own PM, PCM, OM'),
-  ('setup',     $$select public.get_daily_profit_setup()$$, 'Admin, Finance, Executive, own PM, other PM, PCM, OM, Equipment Manager, Other Admin'),
-  ('covers',    $$select public.get_dp_bill_covers('32700000-0000-0000-0000-000000000b01')$$, 'Admin, Finance, Executive, own PM, other PM, PCM, OM, Equipment Manager, Equipment Officer, Project Administrator'),
-  ('cover',     $$select public.save_dp_bill_cover('{"invoice_id":"32700000-0000-0000-0000-000000000b01","group_key":"fuel","asset_id":null,"cover_from":"2026-10-01","cover_to":"2026-10-31"}')$$, 'Admin, Finance, Executive, own PM, other PM, PCM, OM, Equipment Manager, Equipment Officer, Project Administrator'),
-  ('monthly',   $$select public.save_equipment_monthly_cost('{"asset_id":"32700000-0000-0000-0000-000000000e01","starts_on":"2026-10-01","amount":5,"currency":"IDR"}')$$, 'Admin, Finance, own PM, other PM, Equipment Manager, Equipment Officer, Other Admin'),
-  ('end',       $$select public.end_equipment_monthly_cost('32700000-0000-0000-0000-000000000e01', '2026-10-01')$$, 'Admin, Finance, own PM, other PM, Equipment Manager, Equipment Officer, Other Admin'),
-  ('p home',    $$select public.save_people_home_project('{"worker_id":"32700000-0000-0000-0000-000000000f01","project_id":null,"starts_on":"2026-10-01"}')$$, 'Admin, Finance, HR Officer, Other Admin'),
-  ('e home',    $$select public.save_equipment_home_project('{"asset_id":"32700000-0000-0000-0000-000000000e01","project_id":null,"starts_on":"2026-10-01"}')$$, 'Admin, own PM, other PM, Equipment Manager, Other Admin'),
-  ('fuel',      $$select public.save_fuel_price('{"starts_on":"2026-10-01","price_per_litre":5,"currency":"IDR"}')$$, 'Admin, Finance, Other Admin'),
-  ('fuel off',  $$select public.archive_fuel_price('32700000-0000-0000-0000-000000000e01')$$, 'Admin, Finance, Other Admin'),
-  ('settings',  $$select public.save_daily_profit_settings('{"fuel_method":"stock"}')$$, 'Admin, Finance, Other Admin'),
-  ('accounts',  $$select public.save_daily_profit_settings('{"erp_only_accounts":["5100"]}')$$, 'Admin, Other Admin'),
-  ('group',     $$select public.save_daily_cost_group('{"group_key":"fuel","name":null,"mark":"variable"}')$$, 'Admin, Other Admin'),
-  ('weekdays',  $$select public.set_work_weekdays('{1,2,3,4,5}')$$, 'Admin, Other Admin'),
-  ('p check',   $$select public.people_home_project_check('[]')$$, 'Admin, Finance, own PM, other PM, PCM, OM, HR Officer, Equipment Manager, Other Admin'),
-  ('p apply',   $$select public.people_home_project_apply('[]')$$, 'Admin, Finance, own PM, other PM, PCM, OM, HR Officer, Equipment Manager, Other Admin'),
-  ('e check',   $$select public.equipment_home_project_check('[]')$$, 'Admin, own PM, other PM, Equipment Manager, Other Admin'),
-  ('e apply',   $$select public.equipment_home_project_apply('[]')$$, 'Admin, own PM, other PM, Equipment Manager, Other Admin'),
-  ('list',      $$select public.daily_profit_projects('{"from":"2026-10-01","to":"2026-10-31"}')$$, 'Admin, Finance, Executive, own PM, other PM, PCM, OM, HR Officer, Engineer, Equipment Manager, Equipment Officer, Project Administrator, Other Admin'),
-  ('left out',  $$select public.daily_profit_left_out('{"from":"2026-10-01","to":"2026-10-31"}')$$, 'Admin, Finance, Executive, own PM, other PM, PCM, OM, HR Officer, Engineer, Equipment Manager, Equipment Officer, Project Administrator, Other Admin');
+insert into dp_rights (fn, call, who, not_found) values
+  ('page',      $$select public.daily_profit_page('{"project_id":"32700000-0000-0000-0000-000000000c01","from":"2026-10-01","to":"2026-10-31"}')$$, 'Admin, Finance, Executive, own PM, PCM, OM', null),
+  ('day',       $$select public.daily_profit_day('{"project_id":"32700000-0000-0000-0000-000000000c01","date":"2026-10-14"}')$$, 'Admin, Finance, Executive, own PM, PCM, OM', null),
+  ('changes',   $$select public.daily_profit_changes('{"project_id":"32700000-0000-0000-0000-000000000c01","from":"2026-10-01","to":"2026-10-31"}')$$, 'Admin, Finance, Executive, own PM, PCM, OM', null),
+  ('setup',     $$select public.get_daily_profit_setup()$$, 'Admin, Finance, Executive, own PM, other PM, PCM, OM, Equipment Manager, Other Admin', null),
+  ('covers',    $$select public.get_dp_bill_covers('32700000-0000-0000-0000-000000000b01')$$, 'Admin, Finance, Executive, own PM, other PM, PCM, OM, Equipment Manager, Equipment Officer, Project Administrator', 'Other Admin'),
+  ('cover',     $$select public.save_dp_bill_cover('{"invoice_id":"32700000-0000-0000-0000-000000000b01","group_key":"fuel","asset_id":null,"cover_from":"2026-10-01","cover_to":"2026-10-31"}')$$, 'Admin, Finance, Executive, own PM, other PM, PCM, OM, Equipment Manager, Equipment Officer, Project Administrator', 'Other Admin'),
+  ('monthly',   $$select public.save_equipment_monthly_cost('{"asset_id":"32700000-0000-0000-0000-000000000e01","starts_on":"2026-10-01","amount":5,"currency":"IDR"}')$$, 'Admin, Finance, own PM, other PM, Equipment Manager, Equipment Officer', 'Other Admin'),
+  ('end',       $$select public.end_equipment_monthly_cost('32700000-0000-0000-0000-000000000802', '2026-10-31')$$, 'Admin, Finance, own PM, other PM, Equipment Manager, Equipment Officer', 'Other Admin'),
+  ('p home',    $$select public.save_people_home_project('{"worker_id":"32700000-0000-0000-0000-000000000f01","project_id":null,"starts_on":"2026-10-01"}')$$, 'Admin, Finance, HR Officer', 'Other Admin'),
+  ('e home',    $$select public.save_equipment_home_project('{"asset_id":"32700000-0000-0000-0000-000000000e01","project_id":null,"starts_on":"2026-10-01"}')$$, 'Admin, own PM, other PM, Equipment Manager', 'Other Admin'),
+  ('fuel',      $$select public.save_fuel_price('{"starts_on":"2026-10-01","price_per_litre":5,"currency":"IDR"}')$$, 'Admin, Finance, Other Admin', null),
+  ('fuel off',  $$select public.archive_fuel_price('32700000-0000-0000-0000-000000000801')$$, 'Admin, Finance', 'Other Admin'),
+  ('settings',  $$select public.save_daily_profit_settings('{"fuel_method":"stock"}')$$, 'Admin, Finance, Other Admin', null),
+  ('accounts',  $$select public.save_daily_profit_settings('{"erp_only_accounts":["5100"]}')$$, null, 'Admin, Other Admin'),
+  ('group',     $$select public.save_daily_cost_group('{"group_key":"fuel","name":null,"mark":"variable"}')$$, 'Admin, Other Admin', null),
+  ('weekdays',  $$select public.set_work_weekdays('{1,2,3,4,5}')$$, 'Admin, Other Admin', null),
+  ('p check',   $$select public.people_home_project_check('[]')$$, 'Admin, Finance, own PM, other PM, PCM, OM, HR Officer, Equipment Manager, Other Admin', null),
+  ('p apply',   $$select public.people_home_project_apply('[]')$$, 'Admin, Finance, own PM, other PM, PCM, OM, HR Officer, Equipment Manager, Other Admin', null),
+  ('e check',   $$select public.equipment_home_project_check('[]')$$, 'Admin, own PM, other PM, Equipment Manager, Other Admin', null),
+  ('e apply',   $$select public.equipment_home_project_apply('[]')$$, 'Admin, own PM, other PM, Equipment Manager, Other Admin', null),
+  ('list',      $$select public.daily_profit_projects('{"from":"2026-10-01","to":"2026-10-31"}')$$, 'Admin, Finance, Executive, own PM, other PM, PCM, OM, HR Officer, Engineer, Equipment Manager, Equipment Officer, Project Administrator, Other Admin', null),
+  ('left out',  $$select public.daily_profit_left_out('{"from":"2026-10-01","to":"2026-10-31"}')$$, 'Admin, Finance, Executive, own PM, other PM, PCM, OM, HR Officer, Engineer, Equipment Manager, Equipment Officer, Project Administrator, Other Admin', null);
 select is((select string_agg(fn || ': ' || coalesce(pg_temp.admitted(call), 'nobody'), E'\n') from dp_rights where pg_temp.admitted(call) is distinct from dp_rights.who), null,
   'REQ-28, REQ-29, INV-4 each public function admits exactly the people of its right');
+select is((select string_agg(fn || ': ' || coalesce(pg_temp.admitted(call, 'P0002 DP_NOT_FOUND'), 'nobody'), E'\n') from dp_rights
+            where pg_temp.admitted(call, 'P0002 DP_NOT_FOUND') is distinct from dp_rights.not_found), null,
+  'INV-2 a person with the right who names a record of another organisation finds nothing');
+select is((select string_agg(fn || ' ' || w.label || ' ' || pg_temp.err(w.k, call), E'\n') from dp_rights r, who w
+            where w.label <> all (string_to_array(concat_ws(', ', r.who, r.not_found), ', ')) and w.k not in ('b4', 'b5') and pg_temp.err(w.k, call) <> '42501 DP_ROLE'), null,
+  'INV-4 everybody outside the right gets the coded refusal from every function');
 select is((select string_agg(distinct pg_temp.err('a9', call), ', ') from dp_rights where fn not in ('list', 'left out')), '42501 DP_ROLE', 'a person without the right gets the coded refusal');
 select is((select string_agg(distinct pg_temp.err('b4', call), ', ') from dp_rights), '42501 LIGHT_ACCOUNT', 'a field account is refused by every public function');
 select is((select string_agg(fn, ', ') from dp_rights where pg_temp.err('b5', call) not like '42501 %'), null, 'a person who left is refused by every public function');

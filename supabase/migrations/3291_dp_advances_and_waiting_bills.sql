@@ -23,7 +23,7 @@ create or replace function public.dp_waiting_bills(p_org uuid, p_projects uuid[]
 begin
   return query
   with bill as materialized (
-    select b.*, b.is_rental and not b.is_subcontract as rental, b.has_machine_days or b.has_fuel_days as has_days from public.dp_bills(p_org, p_projects) b
+    select b.*, b.is_rental and not b.is_subcontract as rental, b.has_machine_days or b.has_fuel_days as has_days from public.dp_live_bills(p_org, p_projects) b where not b.is_posted_elsewhere
   ), work as materialized (
     select distinct w.certificate_id from public.dp_certificate_work(p_org, (select array_agg(distinct b.certificate_id) from bill b where b.certificate_id is not null)) w
   ), waits as (

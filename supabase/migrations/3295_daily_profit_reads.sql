@@ -2,18 +2,22 @@
 -- Each read asks for the pay right once and builds its answer for it (REQ-29, INV-4). Without the pay right:
 --   no unused amount leaves the database, of a day, of a group or of the period. The counts of people and machines stay;
 --   a people group is a total per project and day with a head count, and no hours;
---   the left-out list holds no row whose only fault is a missing rate, its count leaves such a row out, and a person without a rate and without
---   a home project reads 'no_home'. The page shows the same count, so nobody learns a number of missing rates by comparing the two.
+--   the left-out list reads no rate at all. It holds each own person who has no home project on any day of the period, with the one reason
+--   'no_home'. The page shows the count of that list, so a change of a rate changes nothing that this reader sees.
+--
+-- A day after today, in the time zone of the organisation, does not count. dp_read_days ends each period at today, and every read takes its
+-- period from it. So a period in progress has no row after today, and a period that starts after today has no day, zero totals, no average and
+-- no trend. A monthly cost is still divided by the working days of its whole month.
 --
 -- Period rules. The totals add every day of the period, because the money was spent. Average, best day, worst day and loss days use counted days
 -- only. When one day could not be read, the totals are null and failedDays says why: no partial sum (REQ-43). A project in another currency than
 -- the organisation has no totals, and it adds nothing to the total of the list.
--- The trend is the average of the last 7 counted working days up to the end of the period. It reads the period, and at least the 28 days before its
+-- The trend is the average of the last 7 counted working days up to the end of the period, or up to today when the period ends later. It reads the period, and at least the 28 days before its
 -- end, so it also works early in a month (REQ-36).
 -- The list holds the readable projects that are on hand or internal and not archived, each readable project with a site report in the period, and
 -- each readable project that the caller named.
 --
--- New internal functions: dp_read_date, dp_read_period, dp_read_project, dp_unused_counts, dp_day_json, dp_period, dp_left_out_seen.
+-- New internal functions: dp_read_date, dp_read_period, dp_read_days, dp_read_project, dp_unused_counts, dp_day_json, dp_period, dp_left_out_seen.
 -- Test: supabase/tests/3292_dp_reads.test.sql. Rollback: rollback/3295_daily_profit_reads_down.sql.
 --
 -- The empty body of 3271 goes:
@@ -63,6 +67,13 @@ begin
   end if;
 end $$;
 
+-- The days of a period that count: none of them is after today. p_to is before p_from when the whole period lies after today.
+create function public.dp_read_days(p_org uuid, p jsonb, out p_from date, out p_to date)
+  language plpgsql stable security definer set search_path = public, pg_temp as $$
+begin
+  select r.p_from, least(r.p_to, public.org_today(p_org)) into p_from, p_to from public.dp_read_period(p) r;       -- mut:dpr_today
+end $$;
+
 -- The project that a read names, when the caller may read it. A missing, malformed or foreign id is the same refusal as a project without the right.
 create function public.dp_read_project(p jsonb) returns uuid
   language plpgsql stable security definer set search_path = public, pg_temp as $$
@@ -77,50 +88,29 @@ end $$;
 
 -- ── people and machines without a field record ──────────────────────────────────────────────────────
 -- How many people paid monthly and how many machines with a monthly cost each home project carries on a working day without a record.
+-- The place and the rate of a day come from dp_person_days (3283) and dp_machine_days (3285), as the cost takes them.
 create function public.dp_unused_counts(p_org uuid, p_projects uuid[], p_from date, p_to date)
   returns table (project_id uuid, work_date date, people integer, machines integer)
-  language plpgsql stable security definer set search_path = public, pg_temp as $$
+  language plpgsql stable security definer set search_path = public, pg_temp set plan_cache_mode = force_custom_plan as $$
 #variable_conflict use_column
-declare v_zone text; v_workers uuid[];
+declare
+  v_workers uuid[] := array(
+    select w.id from public.people w where w.org_id = p_org and w.kind = 'own' and coalesce(w.profile_id, w.id) in (
+      select coalesce(o.profile_id, o.id) from public.people_home_projects h join public.people o on o.id = h.worker_id and o.org_id = p_org
+       where h.org_id = p_org and h.project_id = any (p_projects) and h.starts_on <= p_to));
+  v_assets uuid[] := array(select distinct h.asset_id from public.equipment_home_projects h where h.org_id = p_org and h.project_id = any (p_projects) and h.starts_on <= p_to);
 begin
-  select coalesce(o.default_timezone, 'UTC') into v_zone from public.organizations o where o.id = p_org;
-  v_workers := array(select distinct h.worker_id from public.people_home_projects h join public.people w on w.id = h.worker_id and w.org_id = p_org and w.kind = 'own'
-                      where h.org_id = p_org and h.project_id = any (p_projects) and h.starts_on <= p_to);
   return query
-  with cal as materialized (select c.day from public.org_working_days(p_org, p_from, p_to) c where c.is_working),
-  idle_people as (
-    select h.project_id, cal.day, h.worker_id
-      from (select x.worker_id, x.project_id, x.starts_on, lead(x.starts_on) over (partition by x.worker_id order by x.starts_on) as next_on
-              from public.people_home_projects x where x.org_id = p_org and x.worker_id = any (v_workers)) h
-      join cal on cal.day >= h.starts_on and (h.next_on is null or cal.day < h.next_on)
-      join public.people w on w.id = h.worker_id and (w.archived_at is null or cal.day < (w.archived_at at time zone v_zone)::date)
-      join public.dp_person_rate_segments(p_org, v_workers, p_from, p_to) s
-        on s.worker_id = h.worker_id and s.basis = 'monthly' and cal.day between s.valid_from and coalesce(s.valid_to, 'infinity'::date)
-     where h.project_id = any (p_projects)
-    except
-    select h.project_id, r.work_date, r.worker_id
-      from (select y.worker_id, y.work_date from public.dp_people_hours(p_org, v_workers, p_from, p_to) y where y.hours > 0) r
-      cross join unnest(p_projects) h(project_id)                                                                  -- a record anywhere ends the idle day
-  ),
-  idle_machines as (
-    select h.project_id, cal.day, h.asset_id
-      from (select x.asset_id, x.project_id, x.starts_on, lead(x.starts_on) over (partition by x.asset_id order by x.starts_on) as next_on
-              from public.equipment_home_projects x where x.org_id = p_org
-               and x.asset_id in (select z.asset_id from public.equipment_home_projects z where z.org_id = p_org and z.project_id = any (p_projects))) h
-      join cal on cal.day >= h.starts_on and (h.next_on is null or cal.day < h.next_on)
-      join public.equipment_assets a on a.id = h.asset_id and a.org_id = p_org and (a.in_service_on is null or cal.day >= a.in_service_on)
-       and (a.archived_at is null or cal.day < (a.archived_at at time zone v_zone)::date)
-     where h.project_id = any (p_projects)
-       and case a.ownership
-             when 'owned' then exists (select 1 from public.equipment_monthly_costs m where m.org_id = p_org and m.asset_id = a.id and m.archived_at is null
-                                        and cal.day between m.starts_on and coalesce(m.ends_on, 'infinity'::date))
-             else exists (select 1 from public.equipment_rental_terms t where t.org_id = p_org and t.asset_id = a.id and t.basis = 'month'
-                           and cal.day between t.rented_from and coalesce(t.rented_to, 'infinity'::date)) end
-       and not exists (select 1 from public.equipment_usage_entries u where u.org_id = p_org and u.asset_id = a.id and u.work_date = cal.day
-                        and u.status = 'Approved' and u.archived_at is null and u.quantity > 0)
-  )
-  select x.project_id, x.day, (count(*) filter (where x.person))::integer, (count(*) filter (where not x.person))::integer
-    from (select i.project_id, i.day, true as person from idle_people i union all select m.project_id, m.day, false from idle_machines m) x
+  select x.project_id, x.day, sum(x.people)::integer, sum(x.machines)::integer
+    from (select d.home_project_id as project_id, d.work_date as day, 1 as people, 0 as machines
+            from public.dp_person_days(p_org, v_workers, p_from, p_to) d
+           where d.is_working and d.basis = 'monthly' and d.projects is null and d.home_project_id = any (p_projects)
+          union all
+          select m.home_project_id, m.day, 0, 1
+            from public.dp_machine_days(p_org, v_assets, p_from, p_to) m
+           where m.is_working and m.basis = 'month' and m.home_project_id = any (p_projects)
+             and not exists (select 1 from public.equipment_usage_entries u where u.org_id = p_org and u.asset_id = m.asset_id and u.work_date = m.day
+                              and u.status = 'Approved' and u.archived_at is null and u.quantity > 0)) x
    group by x.project_id, x.day;
 end $$;
 
@@ -149,14 +139,14 @@ create function public.dp_day_json(p_day jsonb, p_pay boolean, p_people integer,
 $$;
 
 -- ── a period of each project ────────────────────────────────────────────────────────────────────────
--- One pass of dp_day_figures gives the days and the summary. days is null unless p_days.
+-- One pass of dp_day_rows gives the days and the summary. days is null unless p_days. Without a day the totals are zero.
 create function public.dp_period(p_org uuid, p_projects uuid[], p_from date, p_to date, p_pay boolean, p_days boolean)
   returns table (project_id uuid, days jsonb, summary jsonb)
   language plpgsql stable security definer set search_path = public, pg_temp as $$
 #variable_conflict use_column
 begin
   return query
-  with figures as materialized (select f.* from public.dp_day_figures(p_org, p_projects, least(p_from, p_to - 27), p_to) f),
+  with figures as materialized (select f.* from public.dp_day_rows(p_org, p_projects, least(p_from, p_to - 27), p_to, p_days) f where p_from <= p_to),
   idle as materialized (select u.* from public.dp_unused_counts(p_org, case when p_days then p_projects else '{}'::uuid[] end, p_from, p_to) u),
   recent as (
     select r.project_id, count(*)::integer as n, avg(r.profit) as average from (
@@ -165,22 +155,22 @@ begin
      where r.rn <= 7 group by r.project_id
   ),
   sums as (
-    select f.project_id, bool_or(f.failed) as failed, coalesce(sum(f.revenue_validated), 0) as revenue, sum(f.fixed) as fixed, sum(f.variable) as variable,
-           sum(f.unused) as unused, sum(f.estimate) as estimate, count(*) filter (where f.counted) as counted, avg(f.profit) filter (where f.counted) as average,
-           (array_agg(jsonb_build_object('date', f.work_date, 'profit', f.profit) order by f.profit desc, f.work_date) filter (where f.counted))[1] as best,
-           (array_agg(jsonb_build_object('date', f.work_date, 'profit', f.profit) order by f.profit, f.work_date) filter (where f.counted))[1] as worst,
+    select p.id as project_id, p.currency, coalesce(bool_or(f.failed), false) as failed, coalesce(sum(f.revenue_validated), 0) as revenue, coalesce(sum(f.fixed), 0) as fixed,
+           coalesce(sum(f.variable), 0) as variable, coalesce(sum(f.unused), 0) as unused, coalesce(sum(f.estimate), 0) as estimate, count(*) filter (where f.counted) as counted, avg(f.profit) filter (where f.counted) as average,
+           (array_agg(f.work_date order by f.profit desc, f.work_date) filter (where f.counted))[1] as best, (array_agg(f.profit order by f.profit desc, f.work_date) filter (where f.counted))[1] as best_profit,
+           (array_agg(f.work_date order by f.profit, f.work_date) filter (where f.counted))[1] as worst, (array_agg(f.profit order by f.profit, f.work_date) filter (where f.counted))[1] as worst_profit,
            count(*) filter (where f.counted and f.profit < 0) as losses, count(*) filter (where f.state = 'no_report') as no_report,
            coalesce(sum(f.fixed + f.variable) filter (where f.state = 'no_report'), 0) as no_report_cost,
            count(*) filter (where f.state = 'not_complete') as not_complete, count(*) filter (where f.cost_incomplete) as incomplete,
            count(*) filter (where f.failed) as failed_days
-      from figures f where f.work_date >= p_from group by f.project_id
+      from public.projects p left join figures f on f.project_id = p.id and f.work_date >= p_from
+     where p.org_id = p_org and p.id = any (p_projects) group by p.id, p.currency
   ),
   totals as (                                                                        -- known: no failed day and one currency, else no total at all
-    select s.*, not s.failed and p.currency is not distinct from o.default_currency as known
-      from sums s join public.projects p on p.id = s.project_id and p.org_id = p_org join public.organizations o on o.id = p_org
+    select s.*, not s.failed and s.currency is not distinct from o.default_currency as known from sums s join public.organizations o on o.id = p_org
   )
   select t.project_id,
-         case when p_days then (select jsonb_agg(public.dp_day_json(to_jsonb(f), p_pay, coalesce(i.people, 0), coalesce(i.machines, 0)) order by f.work_date)
+         case when p_days then (select coalesce(jsonb_agg(public.dp_day_json(to_jsonb(f), p_pay, coalesce(i.people, 0), coalesce(i.machines, 0)) order by f.work_date), '[]'::jsonb)
                                   from figures f left join idle i on i.project_id = f.project_id and i.work_date = f.work_date
                                  where f.project_id = t.project_id and f.work_date >= p_from) end,
          jsonb_build_object(
@@ -188,7 +178,7 @@ begin
            'profit', case when t.known then t.revenue - t.fixed - t.variable end,
            'margin', case when t.known then round((t.revenue - t.fixed - t.variable) / nullif(t.revenue, 0), 4) end,
            'unused', case when t.known and p_pay then t.unused end,                                                -- mut:dpr_sum_unused
-           'estimate', t.estimate, 'countedDays', t.counted, 'averageProfit', round(t.average, 2), 'best', t.best, 'worst', t.worst, 'lossDays', t.losses,
+           'estimate', t.estimate, 'countedDays', t.counted, 'averageProfit', round(t.average, 2), 'best', case when t.best is not null then jsonb_build_object('date', t.best, 'profit', t.best_profit) end, 'worst', case when t.worst is not null then jsonb_build_object('date', t.worst, 'profit', t.worst_profit) end, 'lossDays', t.losses,
            'noReportDays', t.no_report, 'noReportCost', t.no_report_cost, 'notCompleteDays', t.not_complete, 'costIncompleteDays', t.incomplete, 'failedDays', t.failed_days,
            'trend', jsonb_build_object('state', case when coalesce(r.n, 0) < 7 then 'not_enough' when r.average < 0 then 'negative' else 'positive' end,       -- mut:dpr_trend
                                        'average', case when r.n = 7 then round(r.average, 2) end, 'days', coalesce(r.n, 0)))
@@ -196,18 +186,33 @@ begin
 end $$;
 
 -- ── the left-out people that a caller may know of ───────────────────────────────────────────────────
+-- With the pay right: the list of dp_left_out_people. Without it: each own person without a home project on any day of the period, from the days
+-- of dp_people_homes and dp_people_places (3282). No rate and no amount decides or shows anything here. A person who was archived before the period has no day in it.
 create function public.dp_left_out_seen(p_org uuid, p_from date, p_to date, p_pay boolean)
   returns table (id uuid, name text, code text, reason text, records integer)
-  language sql stable security definer set search_path = public, pg_temp as $$
-  select l.id, l.name, l.code, case when l.reason = 'no_rate_no_home' and not p_pay then 'no_home' else l.reason end, l.records     -- mut:dpr_left_reason
-    from public.dp_left_out_people(p_org, p_from, p_to) l
-   where p_pay or l.reason <> 'no_rate'                                                                            -- mut:dpr_left_rate
-$$;
+  language plpgsql stable security definer set search_path = public, pg_temp as $$
+#variable_conflict use_column
+declare v_open uuid[];
+begin
+  if p_pay then
+    return query select l.id, l.name, l.code, l.reason, l.records from public.dp_left_out_people(p_org, p_from, p_to) l;
+    return;
+  end if;
+  v_open := array(
+    select h.person from public.dp_people_homes(p_org, array(select w.id from public.people w where w.org_id = p_org and w.kind = 'own'), p_from, p_to) h
+     group by h.person having bool_and(h.home_project_id is null));                                                -- mut:dpr_left_reason
+  return query                                                                                                     -- mut:dpr_left_rate
+  select r.worker_id, r.name, r.code, 'no_home'::text, d.records
+    from (select x.person, coalesce(sum(cardinality(x.projects)), 0)::integer as records
+            from public.dp_people_places(p_org, array(select w.id from public.people w where w.org_id = p_org and w.kind = 'own' and coalesce(w.profile_id, w.id) = any (v_open)), p_from, p_to) x
+           group by x.person) d
+    join public.dp_person_rows(p_org) r on r.person = d.person;
+end $$;
 
-revoke all on function public.dp_read_date(jsonb, text), public.dp_read_period(jsonb), public.dp_read_project(jsonb), public.dp_unused_counts(uuid, uuid[], date, date),
+revoke all on function public.dp_read_date(jsonb, text), public.dp_read_period(jsonb), public.dp_read_days(uuid, jsonb), public.dp_read_project(jsonb), public.dp_unused_counts(uuid, uuid[], date, date),
   public.dp_day_json(jsonb, boolean, integer, integer), public.dp_period(uuid, uuid[], date, date, boolean, boolean),
   public.dp_left_out_seen(uuid, date, date, boolean) from public, anon, authenticated;
-grant execute on function public.dp_read_date(jsonb, text), public.dp_read_period(jsonb), public.dp_read_project(jsonb), public.dp_unused_counts(uuid, uuid[], date, date),
+grant execute on function public.dp_read_date(jsonb, text), public.dp_read_period(jsonb), public.dp_read_days(uuid, jsonb), public.dp_read_project(jsonb), public.dp_unused_counts(uuid, uuid[], date, date),
   public.dp_day_json(jsonb, boolean, integer, integer), public.dp_period(uuid, uuid[], date, date, boolean, boolean),
   public.dp_left_out_seen(uuid, date, date, boolean) to service_role;
 
@@ -221,7 +226,7 @@ begin
   v_project := public.dp_read_project(p);
   v_org := public.auth_org_id();
   v_pay := public.daily_profit_sees_pay();
-  select r.p_from, r.p_to into v_from, v_to from public.dp_read_period(p) r;
+  select r.p_from, r.p_to into v_from, v_to from public.dp_read_days(v_org, p) r;
   select o.default_currency into v_currency from public.organizations o where o.id = v_org;
   select jsonb_build_object(
     'currency', v_currency,
@@ -249,7 +254,7 @@ begin
   perform public.assert_not_light();
   perform public.assert_is_active_member();
   v_org := public.auth_org_id();
-  select r.p_from, r.p_to into v_from, v_to from public.dp_read_period(p) r;
+  select r.p_from, r.p_to into v_from, v_to from public.dp_read_days(v_org, p) r;
   if jsonb_typeof(p -> 'project_ids') = 'array' and jsonb_array_length(p -> 'project_ids') > 0 then
     v_named := array(select e::uuid from jsonb_array_elements_text(p -> 'project_ids') e where pg_input_is_valid(e, 'uuid'));
   end if;
@@ -289,7 +294,7 @@ begin
   perform public.assert_is_active_member();
   v_org := public.auth_org_id();
   v_pay := public.daily_profit_sees_pay();
-  select r.p_from, r.p_to into v_from, v_to from public.dp_read_period(p) r;
+  select r.p_from, r.p_to into v_from, v_to from public.dp_read_days(v_org, p) r;
   v_people := v_pay or public.dp_may_write_people_home();                                                          -- mut:dpr_left_right
   v_machines := v_pay or public.equipment_manager_rights(public.auth_role()) or public.equipment_can_edit_terms(public.auth_role());
   return (

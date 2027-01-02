@@ -2,7 +2,7 @@
 -- Part 1 (HRS) runs the body of dp_people_hours before 3283, kept here as a function, beside the new one on generated data.
 -- Part 2 (DHR) uses amounts computed by hand. October 2026 has 22 working days. Every name and amount is made up.
 -- MUTATION NOTES (break the rule; the named assertion must go red; restore):
---   mut:dpd_basis ........ 'DHR-004 ...'      mut:dpd_vendor_crew .. 'DHR-006 ...'     mut:dpd_archive ..... 'DHR-008 ...'
+--   mut:dpd_basis ........ 'DHR-004 ...'      mut:dpd_vendor_crew .. 'DHR-006 ...'
 --   mut:dpd_no_rate ...... 'DHR-009 ...'      mut:dpd_wait_once .... 'DHR-012 ...'     mut:dpd_switch ...... 'DHR-001 ...'
 begin;
 create extension if not exists pgtap;

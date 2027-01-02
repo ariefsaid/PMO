@@ -18184,6 +18184,20 @@
           "ordinal": 4,
           "description": null,
           "select": true
+        },
+        {
+          "name": "count_in_project_cost",
+          "udt_name": "bool",
+          "ordinal": 5,
+          "description": null,
+          "select": true
+        },
+        {
+          "name": "count_from",
+          "udt_name": "date",
+          "ordinal": 6,
+          "description": null,
+          "select": true
         }
       ]
     },
@@ -47973,32 +47987,6 @@
     },
     {
       "schema": "public",
-      "name": "dp_bills",
-      "arguments": "p_org uuid, p_projects uuid[]",
-      "argumentNames": [
-        "p_org",
-        "p_projects",
-        "invoice_id",
-        "procurement_id",
-        "project_id",
-        "certificate_id",
-        "vendor_id",
-        "currency",
-        "purchase_currency",
-        "is_foreign",
-        "is_rental",
-        "is_subcontract",
-        "bill_day",
-        "pre_tax",
-        "payable",
-        "payment_day",
-        "has_machine_days",
-        "has_fuel_days"
-      ],
-      "execute": false
-    },
-    {
-      "schema": "public",
       "name": "dp_certificate_work",
       "arguments": "p_org uuid, p_certificates uuid[]",
       "argumentNames": [
@@ -48193,6 +48181,37 @@
     },
     {
       "schema": "public",
+      "name": "dp_day_rows",
+      "arguments": "p_org uuid, p_projects uuid[], p_from date, p_to date, p_groups boolean",
+      "argumentNames": [
+        "p_org",
+        "p_projects",
+        "p_from",
+        "p_to",
+        "p_groups",
+        "project_id",
+        "work_date",
+        "working",
+        "state",
+        "cost_incomplete",
+        "revenue_missing_count",
+        "failed",
+        "revenue_validated",
+        "revenue_waiting",
+        "fixed",
+        "variable",
+        "unused",
+        "estimate",
+        "pending",
+        "profit",
+        "expected_profit",
+        "counted",
+        "by_group"
+      ],
+      "execute": false
+    },
+    {
+      "schema": "public",
       "name": "dp_day_state",
       "arguments": "p_org uuid, p_projects uuid[], p_from date, p_to date",
       "argumentNames": [
@@ -48214,12 +48233,13 @@
     {
       "schema": "public",
       "name": "dp_direct_goods",
-      "arguments": "p_org uuid, p_projects uuid[], p_from date, p_to date",
+      "arguments": "p_org uuid, p_projects uuid[], p_from date, p_to date, p_fuel_only boolean DEFAULT false",
       "argumentNames": [
         "p_org",
         "p_projects",
         "p_from",
-        "p_to"
+        "p_to",
+        "p_fuel_only"
       ],
       "execute": false
     },
@@ -48234,6 +48254,17 @@
         "p_to",
         "amount",
         "as_of"
+      ],
+      "execute": false
+    },
+    {
+      "schema": "public",
+      "name": "dp_goods_purchases",
+      "arguments": "p_org uuid, p_projects uuid[], p_purchases uuid[]",
+      "argumentNames": [
+        "p_org",
+        "p_projects",
+        "p_purchases"
       ],
       "execute": false
     },
@@ -48336,14 +48367,46 @@
     {
       "schema": "public",
       "name": "dp_live_bills",
-      "arguments": "p_org uuid, p_invoices uuid[]",
+      "arguments": "p_org uuid, p_projects uuid[], p_purchases uuid[] DEFAULT NULL::uuid[], p_invoices uuid[] DEFAULT NULL::uuid[]",
       "argumentNames": [
         "p_org",
+        "p_projects",
+        "p_purchases",
         "p_invoices",
         "invoice_id",
         "procurement_id",
+        "project_id",
+        "certificate_id",
+        "vendor_id",
         "currency",
-        "pre_tax"
+        "is_foreign",
+        "is_rental",
+        "is_subcontract",
+        "is_posted_elsewhere",
+        "bill_day",
+        "pre_tax",
+        "payable",
+        "payment_day",
+        "has_machine_days",
+        "has_fuel_days"
+      ],
+      "execute": false
+    },
+    {
+      "schema": "public",
+      "name": "dp_live_payments",
+      "arguments": "p_org uuid, p_projects uuid[], p_purchases uuid[] DEFAULT NULL::uuid[]",
+      "argumentNames": [
+        "p_org",
+        "p_projects",
+        "p_purchases",
+        "payment_id",
+        "procurement_id",
+        "invoice_id",
+        "number",
+        "currency",
+        "amount",
+        "day"
       ],
       "execute": false
     },
@@ -48409,6 +48472,21 @@
     },
     {
       "schema": "public",
+      "name": "dp_people_homes",
+      "arguments": "p_org uuid, p_workers uuid[], p_from date, p_to date",
+      "argumentNames": [
+        "p_org",
+        "p_workers",
+        "p_from",
+        "p_to",
+        "person",
+        "work_date",
+        "home_project_id"
+      ],
+      "execute": false
+    },
+    {
+      "schema": "public",
       "name": "dp_people_hours",
       "arguments": "p_org uuid, p_workers uuid[], p_from date, p_to date",
       "argumentNames": [
@@ -48425,6 +48503,25 @@
     },
     {
       "schema": "public",
+      "name": "dp_people_lines",
+      "arguments": "p_org uuid, p_workers uuid[], p_from date, p_to date",
+      "argumentNames": [
+        "p_org",
+        "p_workers",
+        "p_from",
+        "p_to",
+        "worker_id",
+        "project_id",
+        "work_date",
+        "hours",
+        "amount",
+        "priced",
+        "unpriced"
+      ],
+      "execute": false
+    },
+    {
+      "schema": "public",
       "name": "dp_people_places",
       "arguments": "p_org uuid, p_workers uuid[], p_from date, p_to date",
       "argumentNames": [
@@ -48436,7 +48533,22 @@
         "work_date",
         "home_project_id",
         "projects",
-        "hours"
+        "hours",
+        "amounts",
+        "priced",
+        "unpriced"
+      ],
+      "execute": false
+    },
+    {
+      "schema": "public",
+      "name": "dp_people_scope",
+      "arguments": "p_org uuid, p_projects uuid[], p_from date, p_to date",
+      "argumentNames": [
+        "p_org",
+        "p_projects",
+        "p_from",
+        "p_to"
       ],
       "execute": false
     },
@@ -48454,6 +48566,30 @@
         "project_id",
         "days",
         "summary"
+      ],
+      "execute": false
+    },
+    {
+      "schema": "public",
+      "name": "dp_person_days",
+      "arguments": "p_org uuid, p_workers uuid[], p_from date, p_to date",
+      "argumentNames": [
+        "p_org",
+        "p_workers",
+        "p_from",
+        "p_to",
+        "person",
+        "work_date",
+        "is_working",
+        "home_project_id",
+        "projects",
+        "hours",
+        "amounts",
+        "priced",
+        "unpriced",
+        "basis",
+        "hourly",
+        "day_cost"
       ],
       "execute": false
     },
@@ -48480,6 +48616,19 @@
     },
     {
       "schema": "public",
+      "name": "dp_person_rows",
+      "arguments": "p_org uuid",
+      "argumentNames": [
+        "p_org",
+        "person",
+        "worker_id",
+        "name",
+        "code"
+      ],
+      "execute": false
+    },
+    {
+      "schema": "public",
       "name": "dp_project_takes_homes",
       "arguments": "p_org uuid, p_project uuid",
       "argumentNames": [
@@ -48495,6 +48644,18 @@
       "argumentNames": [
         "p",
         "k"
+      ],
+      "execute": false
+    },
+    {
+      "schema": "public",
+      "name": "dp_read_days",
+      "arguments": "p_org uuid, p jsonb, OUT p_from date, OUT p_to date",
+      "argumentNames": [
+        "p_org",
+        "p",
+        "p_from",
+        "p_to"
       ],
       "execute": false
     },
@@ -48606,13 +48767,39 @@
     },
     {
       "schema": "public",
-      "name": "dp_vendor_work",
-      "arguments": "p_org uuid, p_projects uuid[], p_from date, p_to date",
+      "name": "dp_vendor_lines",
+      "arguments": "p_org uuid, p_projects uuid[], p_from date, p_to date, p_vendors uuid[] DEFAULT NULL::uuid[], p_orders uuid[] DEFAULT NULL::uuid[]",
       "argumentNames": [
         "p_org",
         "p_projects",
         "p_from",
         "p_to",
+        "p_vendors",
+        "p_orders",
+        "line_id",
+        "project_id",
+        "work_date",
+        "vendor_id",
+        "work_order_id",
+        "work_order_line_id",
+        "crew_id",
+        "validated",
+        "quantity",
+        "unit"
+      ],
+      "execute": false
+    },
+    {
+      "schema": "public",
+      "name": "dp_vendor_work",
+      "arguments": "p_org uuid, p_projects uuid[], p_from date, p_to date, p_vendors uuid[] DEFAULT NULL::uuid[], p_orders uuid[] DEFAULT NULL::uuid[]",
+      "argumentNames": [
+        "p_org",
+        "p_projects",
+        "p_from",
+        "p_to",
+        "p_vendors",
+        "p_orders",
         "line_id",
         "project_id",
         "work_date",
@@ -53389,6 +53576,106 @@
     },
     {
       "schema": "public",
+      "name": "labour_count_apply",
+      "arguments": "p_mode text, p_from date, p_fingerprint text, p_money_off boolean",
+      "argumentNames": [
+        "p_mode",
+        "p_from",
+        "p_fingerprint",
+        "p_money_off"
+      ],
+      "execute": true
+    },
+    {
+      "schema": "public",
+      "name": "labour_count_double_check",
+      "arguments": "p_from date",
+      "argumentNames": [
+        "p_from"
+      ],
+      "execute": true
+    },
+    {
+      "schema": "public",
+      "name": "labour_count_effect",
+      "arguments": "p_mode text, p_from date, p_money_off boolean",
+      "argumentNames": [
+        "p_mode",
+        "p_from",
+        "p_money_off"
+      ],
+      "execute": true
+    },
+    {
+      "schema": "public",
+      "name": "labour_count_ledger_connected",
+      "arguments": "",
+      "argumentNames": null,
+      "execute": false
+    },
+    {
+      "schema": "public",
+      "name": "labour_count_lock",
+      "arguments": "p_org uuid",
+      "argumentNames": [
+        "p_org"
+      ],
+      "execute": false
+    },
+    {
+      "schema": "public",
+      "name": "labour_count_state",
+      "arguments": "",
+      "argumentNames": null,
+      "execute": true
+    },
+    {
+      "schema": "public",
+      "name": "labour_count_state_of",
+      "arguments": "p_org uuid",
+      "argumentNames": [
+        "p_org"
+      ],
+      "execute": false
+    },
+    {
+      "schema": "public",
+      "name": "labour_hour_price",
+      "arguments": "p_basis text, p_amount numeric, p_day_hours numeric, p_month_hours numeric",
+      "argumentNames": [
+        "p_basis",
+        "p_amount",
+        "p_day_hours",
+        "p_month_hours"
+      ],
+      "execute": false
+    },
+    {
+      "schema": "public",
+      "name": "labour_last_approved_day",
+      "arguments": "p_org uuid, p_keys uuid[], p_from date, p_to date",
+      "argumentNames": [
+        "p_org",
+        "p_keys",
+        "p_from",
+        "p_to"
+      ],
+      "execute": false
+    },
+    {
+      "schema": "public",
+      "name": "labour_may_be_settled",
+      "arguments": "p_org uuid, p_keys uuid[], p_from date, p_to date",
+      "argumentNames": [
+        "p_org",
+        "p_keys",
+        "p_from",
+        "p_to"
+      ],
+      "execute": false
+    },
+    {
+      "schema": "public",
       "name": "labour_own_person",
       "arguments": "p_org uuid, p_worker uuid, p_profile uuid",
       "argumentNames": [
@@ -53403,10 +53690,12 @@
     {
       "schema": "public",
       "name": "labour_own_rate_apply",
-      "arguments": "p_org uuid, p jsonb",
+      "arguments": "p_org uuid, p jsonb, p_until date DEFAULT NULL::date, p_check boolean DEFAULT true",
       "argumentNames": [
         "p_org",
-        "p"
+        "p",
+        "p_until",
+        "p_check"
       ],
       "execute": false
     },
@@ -53449,14 +53738,25 @@
     {
       "schema": "public",
       "name": "labour_own_rate_put",
-      "arguments": "p_org uuid, p_worker uuid, p_profile uuid, p_rate labour_cost_rates, p_rate_id uuid, p_keep_end boolean",
+      "arguments": "p_org uuid, p_worker uuid, p_profile uuid, p_rate labour_cost_rates, p_rate_id uuid, p_keep_end boolean, p_check boolean",
       "argumentNames": [
         "p_org",
         "p_worker",
         "p_profile",
         "p_rate",
         "p_rate_id",
-        "p_keep_end"
+        "p_keep_end",
+        "p_check"
+      ],
+      "execute": false
+    },
+    {
+      "schema": "public",
+      "name": "labour_own_rates_check",
+      "arguments": "p_org uuid, p_rates jsonb",
+      "argumentNames": [
+        "p_org",
+        "p_rates"
       ],
       "execute": false
     },
@@ -53493,6 +53793,15 @@
     },
     {
       "schema": "public",
+      "name": "labour_project_cost_from",
+      "arguments": "p_org uuid",
+      "argumentNames": [
+        "p_org"
+      ],
+      "execute": false
+    },
+    {
+      "schema": "public",
       "name": "labour_rate_entries",
       "arguments": "p_org uuid, p_as_of date, p_worker uuid DEFAULT NULL::uuid, p_profile uuid DEFAULT NULL::uuid",
       "argumentNames": [
@@ -53519,6 +53828,16 @@
     },
     {
       "schema": "public",
+      "name": "labour_rate_import",
+      "arguments": "p_rows jsonb, p_save boolean",
+      "argumentNames": [
+        "p_rows",
+        "p_save"
+      ],
+      "execute": true
+    },
+    {
+      "schema": "public",
       "name": "labour_rate_input",
       "arguments": "p_org uuid, p jsonb",
       "argumentNames": [
@@ -53539,6 +53858,13 @@
         "p_role",
         "p_from"
       ],
+      "execute": false
+    },
+    {
+      "schema": "public",
+      "name": "labour_rate_login_before",
+      "arguments": "",
+      "argumentNames": null,
       "execute": false
     },
     {
@@ -53615,6 +53941,21 @@
         "p_from",
         "p_to",
         "p_before"
+      ],
+      "execute": false
+    },
+    {
+      "schema": "public",
+      "name": "labour_settled_changes",
+      "arguments": "p_org uuid, p_keys uuid[], p_from date, p_to date, p_before jsonb",
+      "argumentNames": [
+        "p_org",
+        "p_keys",
+        "p_from",
+        "p_to",
+        "p_before",
+        "worker_id",
+        "work_date"
       ],
       "execute": false
     },
@@ -57344,6 +57685,15 @@
     },
     {
       "schema": "public",
+      "name": "org_has_erp_ledger",
+      "arguments": "p_org uuid",
+      "argumentNames": [
+        "p_org"
+      ],
+      "execute": false
+    },
+    {
+      "schema": "public",
       "name": "org_has_feature",
       "arguments": "p_org_id uuid, p_key text",
       "argumentNames": [
@@ -58766,6 +59116,60 @@
         "p_project"
       ],
       "execute": false
+    },
+    {
+      "schema": "public",
+      "name": "project_labour_cost",
+      "arguments": "p_projects uuid[], p_from date, p_to date",
+      "argumentNames": [
+        "p_projects",
+        "p_from",
+        "p_to",
+        "project_id",
+        "category",
+        "amount",
+        "hours",
+        "unpriced_hours",
+        "as_of",
+        "count_from"
+      ],
+      "execute": true
+    },
+    {
+      "schema": "public",
+      "name": "project_labour_cost_core",
+      "arguments": "p_projects uuid[], p_from date, p_to date",
+      "argumentNames": [
+        "p_projects",
+        "p_from",
+        "p_to",
+        "project_id",
+        "category",
+        "amount",
+        "hours",
+        "unpriced_hours",
+        "as_of",
+        "count_from"
+      ],
+      "execute": false
+    },
+    {
+      "schema": "public",
+      "name": "project_labour_cost_scoped",
+      "arguments": "p_projects uuid[], p_from date, p_to date",
+      "argumentNames": [
+        "p_projects",
+        "p_from",
+        "p_to",
+        "project_id",
+        "category",
+        "amount",
+        "hours",
+        "unpriced_hours",
+        "as_of",
+        "count_from"
+      ],
+      "execute": true
     },
     {
       "schema": "public",
@@ -66628,7 +67032,8 @@
         "quantity",
         "quantity_unit",
         "person_id",
-        "labour_class_id"
+        "labour_class_id",
+        "before_start"
       ],
       "execute": true
     },

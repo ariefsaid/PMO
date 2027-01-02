@@ -6,3 +6,4 @@ create or replace function public.dp_day_figures(p_org uuid, p_projects uuid[], 
                  failed boolean, revenue_validated numeric, revenue_waiting numeric, fixed numeric, variable numeric, unused numeric,
                  estimate numeric, pending numeric, profit numeric, expected_profit numeric, counted boolean, by_group jsonb)
   language plpgsql stable security definer set search_path = public, pg_temp as $$ begin return; end $$;
+drop function if exists public.dp_day_rows(uuid, uuid[], date, date, boolean);

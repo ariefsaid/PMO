@@ -14,35 +14,28 @@ create or replace function public.dp_left_out_people(p_org uuid, p_from date, p_
   language plpgsql stable security definer set search_path = public, pg_temp set plan_cache_mode = force_custom_plan as $$
 #variable_conflict use_column
 declare
-  v_zone text := coalesce((select o.default_timezone from public.organizations o where o.id = p_org), 'UTC');
   v_workers uuid[] := array(select w.id from public.people w where w.org_id = p_org and w.kind = 'own');
+  v_open uuid[];
 begin
+  -- A person with a rate and with a home project on every day is never on the list, so the hours of the others only are read.
+  v_open := array(
+    select w.id from public.people w
+     where w.org_id = p_org and w.kind = 'own' and coalesce(w.profile_id, w.id) in (
+       select h.person from public.dp_people_homes(p_org, v_workers, p_from, p_to) h where h.home_project_id is null            -- mut:dpl_open
+       union all
+       select coalesce(u.profile_id, u.id) from public.people u where u.org_id = p_org and u.kind = 'own'
+          and u.id not in (select s.worker_id from public.dp_person_rate_segments(p_org, v_workers, p_from, p_to) s)));         -- mut:dpl_unrated
   return query
-  with who as materialized (
-    select w.id, w.name, w.code, w.archived_at, coalesce(w.profile_id, w.id) as person, (w.archived_at at time zone v_zone)::date as ends_before
-      from public.people w where w.id = any(v_workers)
-  ), lines as (
-    select distinct on (who.person) who.person, who.id, who.name, who.code from who order by who.person, (who.archived_at is null) desc, who.archived_at desc, who.id
-  ), places as materialized (
-    select p.person, p.work_date, p.home_project_id, p.projects from public.dp_people_places(p_org, v_workers, p_from, p_to) p
-  ), rates as materialized (
-    select who.person, s.basis, s.valid_from, least(s.valid_to, who.ends_before - 1) as valid_to
-      from public.dp_person_rate_segments(p_org, v_workers, p_from, p_to) s join who on who.id = s.worker_id
-     where who.ends_before is null or s.valid_from < who.ends_before
-  ), placed as (
-    select p.person, bool_or(p.home_project_id is not null) as homed, coalesce(sum(cardinality(p.projects)), 0)::integer as records from places p group by p.person
-  ), uncharged as (
-    select distinct p.person
-      from places p
-      join public.org_working_days(p_org, p_from, p_to) c on c.day = p.work_date and c.is_working                                         -- mut:dpl_working
-      join rates r on r.person = p.person and p.work_date between r.valid_from and r.valid_to and r.basis = 'monthly'                     -- mut:dpl_monthly
-     where p.projects is null and p.home_project_id is null
-  ), judged as (
-    select l.id, l.name, l.code, d.records,
-           case when l.person not in (select r.person from rates r) then case when d.homed then 'no_rate' else 'no_rate_no_home' end
-                when d.records = 0 and not d.homed then 'no_record_no_home'
-                when l.person in (select u.person from uncharged u) then 'uncharged_days' end as reason
-      from lines l join placed d on d.person = l.person
+  with judged as (
+    select d.person, coalesce(sum(cardinality(d.projects)), 0)::integer as records, bool_or(d.home_project_id is not null) as homed, bool_or(d.basis is not null) as rated,
+           bool_or(d.is_working and d.basis = 'monthly' and d.projects is null and d.home_project_id is null) as uncharged                -- mut:dpl_working, mut:dpl_monthly
+      from public.dp_person_days(p_org, v_open, p_from, p_to) d group by d.person
+  ), named as (
+    select j.person, j.records, case when not j.rated then case when j.homed then 'no_rate' else 'no_rate_no_home' end
+                                     when j.records = 0 and not j.homed then 'no_record_no_home'
+                                     when j.uncharged then 'uncharged_days' end as reason
+      from judged j
   )
-  select j.id, j.name, j.code, j.reason, j.records from judged j where j.reason is not null order by j.name, j.code, j.id;
+  select r.worker_id, r.name, r.code, n.reason, n.records
+    from named n join public.dp_person_rows(p_org) r on r.person = n.person where n.reason is not null order by r.name, r.code, r.worker_id;
 end $$;

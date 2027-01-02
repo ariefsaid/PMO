@@ -4,7 +4,8 @@
 -- fails leaves no partial row: each project gets one row for each group of that function with failed = true (REQ-43). The error text goes to
 -- the log. A statement timeout is not caught, so the whole read then fails.
 --
--- dp_day_figures gives one row per project and day, without any mask. The page, the list, the day and the settle run all read it.
+-- dp_day_rows gives one row per project and day, without any mask. dp_day_figures is the same with the groups. The page, the day and the settle
+-- run read that one. The list reads dp_day_rows without the groups, because it shows none: by_group is then null.
 --   state            complete, not_complete, non_working or no_report, the first that applies. A waiting field record alone leaves a working
 --                    day at no_report.
 --   cost_incomplete  a record without a price or rate, a record in another currency, or work without a rate (REQ-40).
@@ -23,32 +24,31 @@
 
 create or replace function public.dp_cost_core(p_org uuid, p_projects uuid[], p_from date, p_to date) returns setof public.dp_cost_row
   language plpgsql stable security definer set search_path = public, pg_temp as $$
-declare v_rows public.dp_cost_row[]; v_part text; v_error text;
+declare v_part text; v_error text;
 begin
   foreach v_part in array array['people', 'machines', 'fuel', 'subcontract', 'materials', 'expenses'] loop
     begin
       case v_part
-        when 'people'      then v_rows := array(select f from public.dp_cost_people(p_org, p_projects, p_from, p_to) f);
-        when 'machines'    then v_rows := array(select f from public.dp_cost_machines(p_org, p_projects, p_from, p_to) f);
-        when 'fuel'        then v_rows := array(select f from public.dp_cost_fuel(p_org, p_projects, p_from, p_to) f);
-        when 'subcontract' then v_rows := array(select f from public.dp_cost_subcontract(p_org, p_projects, p_from, p_to) f);
-        when 'materials'   then v_rows := array(select f from public.dp_cost_materials(p_org, p_projects, p_from, p_to) f);
-        when 'expenses'    then v_rows := array(select f from public.dp_cost_expenses(p_org, p_projects, p_from, p_to) f);
+        when 'people'      then return query select f.* from public.dp_cost_people(p_org, p_projects, p_from, p_to) f;
+        when 'machines'    then return query select f.* from public.dp_cost_machines(p_org, p_projects, p_from, p_to) f;
+        when 'fuel'        then return query select f.* from public.dp_cost_fuel(p_org, p_projects, p_from, p_to) f;
+        when 'subcontract' then return query select f.* from public.dp_cost_subcontract(p_org, p_projects, p_from, p_to) f;
+        when 'materials'   then return query select f.* from public.dp_cost_materials(p_org, p_projects, p_from, p_to) f;
+        when 'expenses'    then return query select f.* from public.dp_cost_expenses(p_org, p_projects, p_from, p_to) f;
       end case;
     exception when others then                                                                                     -- mut:dpr_failed
       get stacked diagnostics v_error = message_text;
       raise warning 'daily profit: the cost part % failed: %', v_part, v_error;
-      v_rows := array(select row(x.id, null, k.key, null, null, null, null, 0, 0, '{}'::jsonb, 0, null, true)::public.dp_cost_row
+      return query select (row(x.id, null, k.key, null, null, null, null, 0, 0, '{}'::jsonb, 0, null, true)::public.dp_cost_row).*
                         from unnest(p_projects) x(id)
                         cross join unnest(case v_part when 'people' then array['people_monthly', 'people_day_hour']
                                                       when 'machines' then array['machines_monthly', 'machines_day_hour']
-                                                      when 'subcontract' then array['subcontractors'] else array[v_part] end) k(key));
+                                                      when 'subcontract' then array['subcontractors'] else array[v_part] end) k(key);
     end;
-    return query select r.* from unnest(v_rows) r;
   end loop;
 end $$;
 
-create or replace function public.dp_day_figures(p_org uuid, p_projects uuid[], p_from date, p_to date)
+create function public.dp_day_rows(p_org uuid, p_projects uuid[], p_from date, p_to date, p_groups boolean)
   returns table (project_id uuid, work_date date, working boolean, state text, cost_incomplete boolean, revenue_missing_count integer,
                  failed boolean, revenue_validated numeric, revenue_waiting numeric, fixed numeric, variable numeric, unused numeric,
                  estimate numeric, pending numeric, profit numeric, expected_profit numeric, counted boolean, by_group jsonb)
@@ -93,9 +93,9 @@ begin
   day_cost as (
     select c.project_id, c.work_date, sum(c.amount) filter (where m.mark = 'fixed') as fixed, sum(c.amount) filter (where m.mark = 'variable') as variable,
            sum(c.unused) as unused, sum(c.estimate) as estimate, sum(c.pending) as pending, sum(c.missing + c.foreign_n) as gaps,
-           jsonb_object_agg(c.group_key, jsonb_build_object('amount', c.amount, 'unused', c.unused, 'unusedPeople', null, 'unusedMachines', null, 'estimate', c.estimate,
+           jsonb_object_agg(c.group_key, case when p_groups then jsonb_build_object('amount', c.amount, 'unused', c.unused, 'unusedPeople', null, 'unusedMachines', null, 'estimate', c.estimate,
              'missingCount', c.missing, 'foreignCount', c.foreign_n, 'foreign', coalesce(o.j, '[]'::jsonb), 'failed', false,
-             'peopleCount', case when c.group_key in ('people_monthly', 'people_day_hour') then c.records end)) as j
+             'peopleCount', case when c.group_key in ('people_monthly', 'people_day_hour') then c.records end) end) filter (where p_groups) as j
       from cells c join marks m on m.group_key = c.group_key
       left join other_json o on o.project_id = c.project_id and o.work_date = c.work_date and o.group_key = c.group_key
      group by c.project_id, c.work_date
@@ -118,7 +118,7 @@ begin
            r.validated, r.waiting, coalesce(c.gaps, 0) as gaps,
            case when l.fixed then null else coalesce(c.fixed, 0) end as fixed, case when l.variable then null else coalesce(c.variable, 0) end as variable,
            case when l.project_id is null then coalesce(c.unused, 0) end as unused, coalesce(c.estimate, 0) as estimate, coalesce(c.pending, 0) as pending,
-           v_empty || coalesce(c.j, '{}'::jsonb) || coalesce(l.j, '{}'::jsonb) as by_group
+           case when p_groups then v_empty || coalesce(c.j, '{}'::jsonb) || coalesce(l.j, '{}'::jsonb) end as by_group
       from proj x cross join public.org_working_days(p_org, p_from, p_to) cal
       left join day_cost c on c.project_id = x.id and c.work_date = cal.day
       left join lost l on l.project_id = x.id
@@ -138,4 +138,16 @@ begin
          j.state = 'complete' and not j.incomplete and not j.failed,                                               -- mut:dpr_counted
          j.by_group
     from judged j order by j.project_id, j.day;
+end $$;
+revoke all on function public.dp_day_rows(uuid, uuid[], date, date, boolean) from public, anon, authenticated;
+grant execute on function public.dp_day_rows(uuid, uuid[], date, date, boolean) to service_role;
+
+create or replace function public.dp_day_figures(p_org uuid, p_projects uuid[], p_from date, p_to date)
+  returns table (project_id uuid, work_date date, working boolean, state text, cost_incomplete boolean, revenue_missing_count integer,
+                 failed boolean, revenue_validated numeric, revenue_waiting numeric, fixed numeric, variable numeric, unused numeric,
+                 estimate numeric, pending numeric, profit numeric, expected_profit numeric, counted boolean, by_group jsonb)
+  language plpgsql stable security definer set search_path = public, pg_temp as $$
+#variable_conflict use_column
+begin
+  return query select r.* from public.dp_day_rows(p_org, p_projects, p_from, p_to, true) r;
 end $$;

@@ -1,6 +1,7 @@
 -- 3285_dp_cost_machines.sql — daily profit: the machine cost of a day (REQ-06, REQ-12 to REQ-19, REQ-25, REQ-26).
--- dp_cost_machines gets its body. Two internal reads come with it, each the only place of its rule:
---   dp_live_bills    the bills that count, with the amount before tax
+-- dp_cost_machines gets its body. Three internal reads come with it, each the only place of its rule:
+--   dp_live_payments the payments that count, with their day
+--   dp_live_bills    the bills that count, with the amount before tax, the payment day and the days that somebody stated
 --   dp_machine_days  the cost in force and the home project of each machine on each day
 --
 -- Where the cost comes from: a rented machine from its rental term, an owned machine from equipment_monthly_costs.
@@ -18,22 +19,63 @@
 -- projects of a read never change a figure.
 -- A bill in the currency of the organisation replaces every estimate. A bill in another currency replaces only an estimate that is not in
 -- the currency of the organisation, and its amount goes to foreign_amounts.
--- A live bill of a rental purchase without any cover or check adds one missing_count on its first payment day, in machines_monthly.
+-- A paid rental purchase without the days that it covers is marked with the goods that the purchase leaves out, in 3289.
 --
 -- record_count counts machines: one machine counts once for each project, day and group.
 -- Test: supabase/tests/3285_dp_cost_machines.test.sql. Rollback: rollback/3285_dp_cost_machines_down.sql.
 -- drops: dp_cost_machines(uuid,uuid[],date,date) | "begin return; end" | the empty body of 3271 gives way to the real one
 
--- ── the bills that count ────────────────────────────────────────────────────────────────────────────
-create function public.dp_live_bills(p_org uuid, p_invoices uuid[])
-  returns table (invoice_id uuid, procurement_id uuid, currency text, pre_tax numeric)
-  language sql stable security definer set search_path = public, pg_temp as $$
-  select i.id, i.procurement_id, i.currency, i.amount - case when i.tax_treatment = 'inclusive' then coalesce(i.tax_amount, 0) else 0 end  -- mut:dp_bill_tax
-    from public.procurement_invoices i
-   where i.org_id = p_org and i.id = any (p_invoices) and i.amount is not null and i.amount <> 'NaN'::numeric
-     and i.voided_at is null and coalesce(i.erp_docstatus, 1) <> 2 and i.erp_cancelled_at is null  -- mut:dp_bill_live
-$$;
-comment on function public.dp_live_bills(uuid, uuid[]) is 'The bills of a list that are not voided and not cancelled, with the amount before recoverable tax.';
+-- ── the payments and the bills that count ───────────────────────────────────────────────────────────
+-- A payment that left: paid and not cancelled. One without a date counts on the local day on which it was recorded.
+-- p_projects null: of every project. p_purchases null: of every purchase.
+create function public.dp_live_payments(p_org uuid, p_projects uuid[], p_purchases uuid[] default null)
+  returns table (payment_id uuid, procurement_id uuid, invoice_id uuid, number text, currency text, amount numeric, day date)
+  language plpgsql stable security definer set search_path = public, pg_temp set plan_cache_mode = force_custom_plan as $$
+#variable_conflict use_column
+begin
+  return query
+  select y.id, y.procurement_id, y.invoice_id, y.pay_number, y.currency, y.amount, coalesce(y.date, public.org_date(p_org, y.created_at))
+    from public.payments y join public.procurements p on p.id = y.procurement_id and p.org_id = p_org
+   where y.org_id = p_org and y.status = 'Paid' and coalesce(y.erp_docstatus, 1) <> 2 and y.erp_cancelled_at is null
+     and (p_projects is null or p.project_id = any (p_projects)) and (p_purchases is null or p.id = any (p_purchases));
+end $$;
+comment on function public.dp_live_payments(uuid, uuid[], uuid[]) is 'The paid payments of purchases that are not cancelled, with their day.';
+
+-- The one definition of a live bill: not voided, not cancelled, with an amount. Every cost function, the notices and the day read use it.
+-- p_projects, p_purchases, p_invoices: null means all. is_foreign: the bill is in another currency than its purchase.
+-- is_posted_elsewhere: the accounting system made the purchase, so its cost is not counted here. payment_day: the first payment of the bill,
+-- or the first payment of the purchase that names no bill. has_machine_days, has_fuel_days: a person or an hourly check stated the days.
+create function public.dp_live_bills(p_org uuid, p_projects uuid[], p_purchases uuid[] default null, p_invoices uuid[] default null)
+  returns table (invoice_id uuid, procurement_id uuid, project_id uuid, certificate_id uuid, vendor_id uuid, currency text, is_foreign boolean, is_rental boolean,
+                 is_subcontract boolean, is_posted_elsewhere boolean, bill_day date, pre_tax numeric, payable numeric, payment_day date, has_machine_days boolean, has_fuel_days boolean)
+  language plpgsql stable security definer set search_path = public, pg_temp set plan_cache_mode = force_custom_plan as $$
+#variable_conflict use_column
+begin
+  return query
+  with paid as materialized (
+    select y.procurement_id, y.invoice_id, min(y.day) as day from public.dp_live_payments(p_org, p_projects, case when p_invoices is null then p_purchases
+             else array(select i.procurement_id from public.procurement_invoices i where i.org_id = p_org and i.id = any (p_invoices)) end) y group by 1, 2
+  ), covers as materialized (
+    select c.invoice_id, bool_or(c.machine) as machine, bool_or(not c.machine) as fuel
+      from (select x.invoice_id, x.group_key <> 'fuel' as machine from public.dp_bill_covers x where x.org_id = p_org
+            union all select h.invoice_id, true from public.hourly_rental_checks h where h.org_id = p_org and h.invoice_id is not null) c group by 1
+  )
+  select i.id, p.id, p.project_id, i.certificate_id, p.vendor_id, i.currency, i.currency is distinct from p.currency, coalesce(t.is_rental, false), p.is_subcontract,
+         p.origin is not distinct from 'erp_link', coalesce(i.invoice_date, public.org_date(p_org, i.created_at)),
+         i.amount - case when i.tax_treatment = 'inclusive' then coalesce(i.tax_amount, 0) else 0 end,                                    -- mut:dp_bill_tax
+         i.amount + case when i.tax_treatment = 'inclusive' then 0 else i.tax_amount end - i.withheld_amount,
+         coalesce(own.day, whole.day), coalesce(c.machine, false), coalesce(c.fuel, false)
+    from public.procurements p
+    join public.procurement_invoices i on i.procurement_id = p.id and i.org_id = p_org
+    left join public.purchase_types t on t.id = p.purchase_type_id and t.org_id = p_org
+    left join paid own on own.procurement_id = p.id and own.invoice_id = i.id
+    left join paid whole on whole.procurement_id = p.id and whole.invoice_id is null
+    left join covers c on c.invoice_id = i.id
+   where p.org_id = p_org and (p_projects is null or p.project_id = any (p_projects)) and (p_purchases is null or p.id = any (p_purchases))
+     and (p_invoices is null or i.id = any (p_invoices))
+     and i.voided_at is null and i.erp_cancelled_at is null and coalesce(i.erp_docstatus, 1) <> 2 and i.amount is not null and i.amount <> 'NaN'::numeric;  -- mut:dp_bill_live
+end $$;
+comment on function public.dp_live_bills(uuid, uuid[], uuid[], uuid[]) is 'The bills that are not voided and not cancelled, with the amount before recoverable tax, the payment day and the stated days.';
 
 -- ── the cost in force and the home project, per machine and day ─────────────────────────────────────
 -- Days before the in-service date, and from the archive date of the organisation on, are left out. p_assets null means every machine.
@@ -79,13 +121,13 @@ create function public.dp_machine_days(p_org uuid, p_assets uuid[], p_from date,
 $$;
 comment on function public.dp_machine_days(uuid, uuid[], date, date) is 'The cost in force and the home project of each machine on each day of its service. The machine cost and the left-out list read it.';
 
-revoke all on function public.dp_live_bills(uuid, uuid[]) from public, anon, authenticated;
+revoke all on function public.dp_live_payments(uuid, uuid[], uuid[]), public.dp_live_bills(uuid, uuid[], uuid[], uuid[]) from public, anon, authenticated;
 revoke all on function public.dp_machine_days(uuid, uuid[], date, date) from public, anon, authenticated;
-grant execute on function public.dp_live_bills(uuid, uuid[]), public.dp_machine_days(uuid, uuid[], date, date) to service_role;
+grant execute on function public.dp_live_payments(uuid, uuid[], uuid[]), public.dp_live_bills(uuid, uuid[], uuid[], uuid[]), public.dp_machine_days(uuid, uuid[], date, date) to service_role;
 
 -- ── the cost ────────────────────────────────────────────────────────────────────────────────────────
 create or replace function public.dp_cost_machines(p_org uuid, p_projects uuid[], p_from date, p_to date) returns setof public.dp_cost_row
-  language plpgsql stable security definer set search_path = public, pg_temp as $$
+  language plpgsql stable security definer set search_path = public, pg_temp set plan_cache_mode = force_custom_plan as $$
 declare
   v_currency text; v_day_hours numeric; v_scope uuid[]; v_bills uuid[]; v_assets uuid[]; v_from date; v_to date;
 begin
@@ -102,19 +144,20 @@ begin
      where h.project_id = any (p_projects) and h.starts_on <= p_to and (h.next_day is null or h.next_day > p_from)) s;
 
   -- the live bills that cover them in the period, then every machine and day of those bills
-  select array_agg(distinct b.invoice_id) into v_bills from public.dp_live_bills(p_org, array(
+  v_bills := array(select b.invoice_id from public.dp_live_bills(p_org, null, null, array(
     select c.invoice_id from public.dp_bill_covers c
      where c.org_id = p_org and c.asset_id = any (v_scope) and c.cover_from <= p_to and c.cover_to >= p_from
     union
     select k.invoice_id from public.hourly_rental_checks k
-     where k.org_id = p_org and k.asset_id = any (v_scope) and k.invoice_id is not null and k.period_from <= p_to and k.period_to >= p_from)) b;
+     where k.org_id = p_org and k.asset_id = any (v_scope) and k.invoice_id is not null and k.period_from <= p_to and k.period_to >= p_from)) b);
   select coalesce(array_agg(distinct s.asset_id), '{}'), least(p_from, min(s.from_day)), greatest(p_to, max(s.to_day)) into v_assets, v_from, v_to from (
     select a.id as asset_id, p_from as from_day, p_to as to_day from unnest(v_scope) a(id)
     union all select c.asset_id, c.cover_from, c.cover_to from public.dp_bill_covers c where c.org_id = p_org and c.invoice_id = any (v_bills) and c.asset_id is not null
     union all select k.asset_id, k.period_from, k.period_to from public.hourly_rental_checks k where k.org_id = p_org and k.invoice_id = any (v_bills)) s;
 
   return query
-  with used as materialized (                      -- one row per machine, day, project and status
+  with bill as materialized (select b.invoice_id, b.currency, b.pre_tax from public.dp_live_bills(p_org, null, null, v_bills) b),
+  used as materialized (                           -- one row per machine, day, project and status
     select e.asset_id, e.work_date as day, e.project_id, e.status = 'Approved' as approved,
            sum(case when e.unit = 'days' then e.quantity * v_day_hours else e.quantity end) as hours
       from public.equipment_usage_entries e
@@ -123,6 +166,10 @@ begin
      group by 1, 2, 3, 4
   ),
   days as materialized (select * from public.dp_machine_days(p_org, v_assets, v_from, v_to)),
+  month_part as materialized (                     -- the part of a day is the same for each machine with the same amount
+    select k.*, public.dp_month_part(k.rate, k.working_days, k.is_last, k.whole_month) as day_cost
+      from (select distinct d.rate, d.working_days, d.is_last, d.whole_month from days d where d.basis = 'month') k
+  ),
   worked as materialized (
     select u.asset_id, u.day, array_agg(u.project_id order by u.project_id) as projects, array_agg(u.hours order by u.project_id) as hours
       from used u where u.approved group by 1, 2
@@ -137,8 +184,8 @@ begin
            d.basis is null and (w.projects is not null or (d.is_working and s.project_id is not null)) as missing
       from days d
       left join worked w on w.asset_id = d.asset_id and w.day = d.day
-      cross join lateral (select case d.basis when 'month' then public.dp_month_part(d.rate, d.working_days, d.is_last, d.whole_month)
-                                              when 'day' then d.rate end as day_cost) c
+      left join month_part m on d.basis = 'month' and m.rate = d.rate and m.working_days = d.working_days and m.is_last = d.is_last and m.whole_month = d.whole_month
+      cross join lateral (select case d.basis when 'month' then m.day_cost when 'day' then d.rate end as day_cost) c
       cross join lateral (select case when cardinality(w.projects) > 1 and c.day_cost is not null then public.dp_split_amount(c.day_cost, w.hours) end as parts) x
       cross join lateral (select u.project_id, u.hours, u.i::integer as i from unnest(w.projects, w.hours) with ordinality u(project_id, hours, i)
                           union all select d.home_project_id, null, null where w.projects is null) s
@@ -166,12 +213,12 @@ begin
   ),
   part as materialized (
     select u.asset_id, u.day, u.project_id, u.group_key, l.currency, u.part
-      from split s join public.dp_live_bills(p_org, v_bills) l on l.invoice_id = s.invoice_id
+      from split s join bill l on l.invoice_id = s.invoice_id
       cross join lateral unnest(s.assets, s.days, s.projects, s.groups, public.dp_split_amount(l.pre_tax, s.weights)) u(asset_id, day, project_id, group_key, part)
   ),
   bill_day as materialized (                       -- is the estimate of this machine and day replaced
     select v.asset_id, v.day, min(v.group_key) as group_key, bool_or(l.currency = v_currency) as own_currency
-      from covered v join public.dp_live_bills(p_org, v_bills) l on l.invoice_id = v.invoice_id group by 1, 2
+      from covered v join bill l on l.invoice_id = v.invoice_id group by 1, 2
   ),
   cell as materialized (
     select p.*, p.rented and b.day is not null and (b.own_currency or p.currency is distinct from v_currency) as replaced, b.group_key as bill_group,
@@ -199,20 +246,6 @@ begin
     union all
     select p.project_id, p.day, 'machines_day_hour', null, null, null, false, false, p.amount, false, 0
       from pending p where p.currency = v_currency
-    union all
-    -- a rent bill that states no machine and no days: marked on its first payment day, never counted
-    select b.project_id, b.paid_on, 'machines_monthly', null, null, null, false, false, 0, true, 0
-      from (select i.id, pr.project_id,
-                   (select min(y.date) from public.payments y
-                     where y.org_id = p_org and y.procurement_id = pr.id and (y.invoice_id = i.id or y.invoice_id is null) and y.status = 'Paid'
-                       and coalesce(y.erp_docstatus, 1) <> 2 and y.erp_cancelled_at is null) as paid_on
-              from public.procurements pr
-              join public.purchase_types t on t.id = pr.purchase_type_id and t.org_id = p_org and t.is_rental
-              join public.procurement_invoices i on i.procurement_id = pr.id and i.org_id = p_org
-             where pr.org_id = p_org and pr.project_id = any (p_projects) and pr.origin is distinct from 'erp_link'
-               and not exists (select 1 from public.dp_bill_covers c where c.org_id = p_org and c.invoice_id = i.id)
-               and not exists (select 1 from public.hourly_rental_checks k where k.org_id = p_org and k.invoice_id = i.id)) b
-     where b.paid_on between p_from and p_to and exists (select 1 from public.dp_live_bills(p_org, array[b.id]))
   ),
   mine as (                                        -- only amounts in the currency of the organisation, on a project in that currency, count
     select l.*, coalesce(l.currency, v_currency) = v_currency and j.currency = v_currency as counts, coalesce(l.currency, v_currency) as amount_currency,
@@ -232,7 +265,7 @@ begin
          coalesce(sum(m.pending) filter (where m.project_counts), 0),
          (count(*) filter (where m.missing))::integer,
          (count(distinct m.asset_id) filter (where not m.counts and m.amount is not null))::integer,
-         coalesce((select o.amounts from other o where o.project_id = m.project_id and o.day = m.day and o.group_key = m.group_key), '{}'::jsonb),
-         count(distinct m.asset_id)::integer, sum(m.hours), false
-    from mine m group by m.project_id, m.day, m.group_key;
+         coalesce(o.amounts, '{}'::jsonb), count(distinct m.asset_id)::integer, sum(m.hours), false
+    from mine m left join other o on o.project_id = m.project_id and o.day = m.day and o.group_key = m.group_key
+   group by m.project_id, m.day, m.group_key, o.amounts;
 end $$;

@@ -48,5 +48,6 @@ drop function if exists public.dp_period(uuid, uuid[], date, date, boolean, bool
 drop function if exists public.dp_day_json(jsonb, boolean, integer, integer);
 drop function if exists public.dp_unused_counts(uuid, uuid[], date, date);
 drop function if exists public.dp_read_project(jsonb);
+drop function if exists public.dp_read_days(uuid, jsonb);
 drop function if exists public.dp_read_period(jsonb);
 drop function if exists public.dp_read_date(jsonb, text);

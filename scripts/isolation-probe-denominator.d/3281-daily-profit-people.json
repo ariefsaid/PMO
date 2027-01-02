@@ -1,6 +1,11 @@
 {
   "tables": [],
   "definer_functions": [
-    "dp_people_places(uuid,uuid[],date,date)"
+    "dp_people_homes(uuid,uuid[],date,date)",
+    "dp_people_lines(uuid,uuid[],date,date)",
+    "dp_people_places(uuid,uuid[],date,date)",
+    "dp_people_scope(uuid,uuid[],date,date)",
+    "dp_person_days(uuid,uuid[],date,date)",
+    "dp_person_rows(uuid)"
   ]
 }

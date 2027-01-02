@@ -2,9 +2,10 @@
 -- October 2026 has 22 working days. Every name is made up.
 -- MUTATION NOTES (break the rule; the named assertion must go red; restore):
 --   mut:dpl_monthly .... 'LFT-006 ...'      mut:dpl_working .... 'LFT-007 ...'
+--   mut:dpl_open ....... 'LFT-004 ...'      mut:dpl_unrated .... 'LFT-002 no rate, with a home project on every day ...'
 begin;
 create extension if not exists pgtap;
-select plan(14);
+select plan(15);
 
 create function pg_temp.id(p text) returns uuid language sql immutable as $$ select ('32840000-0000-0000-0000-' || lpad(p, 12, '0'))::uuid $$;
 insert into organizations (id, name, default_currency, default_timezone) values (pg_temp.id('a'), 'Left Out Org', 'IDR', 'Asia/Jakarta'), (pg_temp.id('b'), 'Other Org', 'IDR', 'Asia/Jakarta');
@@ -29,13 +30,14 @@ insert into people (id, org_id, kind, code, name, profile_id, archived_at) value
   (pg_temp.id('f13'), pg_temp.id('a'), 'own', 'L-13', 'Came back, former row', pg_temp.id('a01'), '2026-10-10 00:00+00'),
   (pg_temp.id('f14'), pg_temp.id('a'), 'own', 'L-14', 'Came back', pg_temp.id('a01'), null),
   (pg_temp.id('f15'), pg_temp.id('a'), 'own', 'L-15', 'Home ends in October', null, null),
+  (pg_temp.id('f16'), pg_temp.id('a'), 'own', 'L-16', 'Home all the time, no rate', null, null),
   (pg_temp.id('f99'), pg_temp.id('b'), 'own', 'L-99', 'Other', null, null);
 insert into labour_cost_rates (org_id, subject_kind, worker_id, class_id, basis, amount, effective_from)
   select pg_temp.id('a'), 'person', pg_temp.id(x.w), pg_temp.id('e01'), x.b, 100, '2026-01-01'
     from (values ('f03', 'monthly'), ('f04', 'monthly'), ('f05', 'monthly'), ('f06', 'daily'), ('f07', 'monthly'), ('f15', 'monthly')) x(w, b);
 insert into people_home_projects (org_id, worker_id, project_id, starts_on) values
   (pg_temp.id('a'), pg_temp.id('f02'), pg_temp.id('c01'), '2026-10-31'), (pg_temp.id('a'), pg_temp.id('f04'), pg_temp.id('c01'), '2026-01-01'),
-  (pg_temp.id('a'), pg_temp.id('f11'), pg_temp.id('c01'), '2026-11-01'), (pg_temp.id('a'), pg_temp.id('f15'), pg_temp.id('c01'), '2026-01-01'), (pg_temp.id('a'), pg_temp.id('f15'), null, '2026-10-30');
+  (pg_temp.id('a'), pg_temp.id('f11'), pg_temp.id('c01'), '2026-11-01'), (pg_temp.id('a'), pg_temp.id('f15'), pg_temp.id('c01'), '2026-01-01'), (pg_temp.id('a'), pg_temp.id('f15'), null, '2026-10-30'), (pg_temp.id('a'), pg_temp.id('f16'), pg_temp.id('c01'), '2026-01-01');
 insert into attendance_days (org_id, worker_id, work_order_id, project_id, work_date, status, hours, source, submitted_at, approved_at)
   select pg_temp.id('a'), pg_temp.id(x.w), gen_random_uuid(), pg_temp.id('c01'), x.d, 'present', 8, 'roster_tick', now(), now()
     from (values ('f05', date '2026-10-01'), ('f06', date '2026-10-01'), ('f12', date '2026-10-01'), ('f12', date '2026-10-02')) x(w, d)
@@ -49,6 +51,7 @@ create function pg_temp.of(p text) returns text language sql as $$ select string
 select is(pg_temp.of('L-01'), 'no_rate_no_home 0', 'LFT-001 no rate and no home project');
 select is(pg_temp.of('L-11'), 'no_rate_no_home 0', 'LFT-001 a home project that starts after the period does not count');
 select is(pg_temp.of('L-02'), 'no_rate 0', 'LFT-002 no rate, with a home project on one day of the period');
+select is(pg_temp.of('L-16'), 'no_rate 0', 'LFT-002 no rate, with a home project on every day of the period');
 select is(pg_temp.of('L-12'), 'no_rate_no_home 2', 'LFT-003 the records of a person without a rate are counted');
 select is(pg_temp.of('L-03'), 'no_record_no_home 0', 'LFT-004 a rate without a record and a home project');
 select is(pg_temp.of('L-04'), null, 'LFT-005 a person with a rate and a home project is not listed');
