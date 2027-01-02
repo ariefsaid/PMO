@@ -4353,3 +4353,26 @@ Both lists are kept, and nothing copies or synchronises progress between them.
 
 The two Indonesian words stay different because they help tell the lists apart. The claim shows the work order's steps as
 read-only text with a link. It says that this list does not hold the invoice. The work order shows no line about its claims.
+
+## OD-DP-1 — Daily profit is a management figure with one server rule for each total (specification approved by the owner, 2026-12-30)
+
+Daily profit is the validated revenue of a day minus the project cost of that day. It creates no accounting entry, bill or payment.
+It changes no figure of a work order, a project or a statement.
+
+| Rule | Detail |
+|---|---|
+| Who reads it | Admin, Finance, Executive, the Project Control Manager and the Operational Manager read every project. A Project Manager reads the projects they manage. The HR Officer reads no amount. |
+| Pay stays private | Named people, the amount of unused capacity and the amount of a change show only to the readers of the labour cost page. Other readers get totals and counts. The file holds no person for any reader. |
+| Totals | The server adds every total. The screen adds no money of its own. |
+| Which days count | Best day, worst day, average, loss days and trend use complete days with a complete cost only. |
+| A day without a report | It has no profit. Its cost is in the total of the period. |
+| Another currency | The amount stands beside the profit with its rupiah equivalent and rate. It is never added. |
+| Outside the profit | Unsettled advances and the cost that only the accounting system holds stand beside the profit. |
+| Export | The file holds every day of the period and every cost group, whatever the view and the columns on screen. A hidden cell holds "Not shown". It has no total row. |
+
+Two rules follow from the specification. The delivery team chose them on 2027-01-02, and the owner has not confirmed them yet:
+
+| Rule | Detail |
+|---|---|
+| A day that fails to read | The totals of the period read "Not shown". They never show a partial sum. |
+| People and machines not counted | The HR Officer sees only people whose home project is missing. That list never says who has no rate. |

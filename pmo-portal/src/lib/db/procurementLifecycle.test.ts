@@ -26,6 +26,10 @@ import {
   createReceipt,
   createInvoice,
   captureVendorInvoice,
+  billCovers,
+  saveBillCover,
+  removeBillCover,
+  fuelItemIds,
   createQuotation,
   setProcurementInvoiceEfaktur,
   isPreCutoverProcurement,
@@ -542,5 +546,33 @@ describe('isPreCutoverProcurement (FR-ECA-030)', () => {
   it('throws the server error so the caller can fall back to the dispatch gate', async () => {
     makeRpcBuilder({ data: null, error: { message: 'boom', code: '42501' } });
     await expect(isPreCutoverProcurement('proc-1')).rejects.toMatchObject({ code: '42501' });
+  });
+});
+
+describe('the days that a bill covers (daily profit, REQ-26)', () => {
+  const row = { id: 'c1', groupKey: 'machines_monthly', assetId: 'a1', coverFrom: '2026-10-01', coverTo: '2026-10-31' };
+
+  it('reads the days of one bill', async () => {
+    makeRpcBuilder({ data: [row, { ...row, id: 'c2', groupKey: 'fuel', assetId: null }], error: null });
+    await expect(billCovers('i1')).resolves.toEqual([row, { ...row, id: 'c2', groupKey: 'fuel', assetId: null }]);
+    expect(mockRpc).toHaveBeenCalledWith('get_dp_bill_covers', { p_invoice: 'i1' });
+  });
+
+  it('fails on a row that it cannot read, and never shows it as no days', async () => {
+    makeRpcBuilder({ data: [{ ...row, groupKey: 'other' }], error: null });
+    await expect(billCovers('i1')).rejects.toBeInstanceOf(ProcurementError);
+  });
+
+  it('sends the days without an organisation, and keeps the refusal code', async () => {
+    makeRpcBuilder({ data: { id: null }, error: null });
+    await saveBillCover({ invoiceId: 'i1', groupKey: 'fuel', assetId: null, coverFrom: '2026-10-01', coverTo: '2026-10-31' });
+    expect(mockRpc).toHaveBeenCalledWith('save_dp_bill_cover', { p: { invoice_id: 'i1', group_key: 'fuel', asset_id: null, cover_from: '2026-10-01', cover_to: '2026-10-31' } });
+    makeRpcBuilder({ data: null, error: { message: 'DP_ROLE: no right', code: '42501' } });
+    await expect(removeBillCover('c1')).rejects.toMatchObject({ code: '42501', message: 'DP_ROLE: no right' });
+  });
+
+  it('reads the fuel items from the set-up of the daily profit', async () => {
+    makeRpcBuilder({ data: { settings: { fuelItemIds: ['d1'] } }, error: null });
+    await expect(fuelItemIds()).resolves.toEqual(['d1']);
   });
 });

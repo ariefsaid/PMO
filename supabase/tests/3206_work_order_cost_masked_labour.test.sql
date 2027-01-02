@@ -1,9 +1,9 @@
 -- 3206_work_order_cost_masked_labour.test.sql — a masked reader's timesheet money follows the rule of class-priced labour.
 -- Migration under test: 3206. Rule (1933, 2909): one row for each source, work order and discipline, with no class and no quantity;
--- the hours stand in the hours-only rows, for the project's named manager or deputy.
+-- timesheet hours stand in the hours-only rows for every masked reader, crew and head count hours for the project's named manager or deputy.
 -- MUTATION NOTES (break the rule; the named assertion must go red; restore):
 --   3206: restore the class in the masked group ........... 'MSK-001 ...', 'MSK-002 ...'
---   3206: drop `and v_hours` .............................. 'MSK-006 ...'
+--   3206: `(v_hours or l.sheet)` -> `true`, or -> `v_hours` .. 'MSK-006 ...'
 --   3206: leave timesheets out of wo_cost of the idle cost . 'MSK-008 ...'
 begin;
 create extension if not exists pgtap;
@@ -73,8 +73,8 @@ insert into profiles (id, org_id, full_name, email, role, status, built_in_role)
   ('32060000-0000-0000-0000-0000000000a7', '32060000-0000-0000-0000-00000000000a', 'Construction', 'msk-a7@example.com', 'Project Manager', 'active', 'construction_manager'),
   ('32060000-0000-0000-0000-0000000000a8', '32060000-0000-0000-0000-00000000000a', 'Engineer key', 'msk-a8@example.com', 'Engineer', 'active', 'engineer');
 update work_orders set responsible_person_id = '32060000-0000-0000-0000-0000000000a8' where id = '32060000-0000-0000-0000-000000000401';
-create temp table masked as select r from unnest(array['timesheet_entry counted 14000.00 - - - sum', 'timesheet_entry counted 2000.00 - 501 - sum', 'attendance_day counted 3000.00 - 501 - sum']) r;
-select bag_eq($$select pg_temp.rows_of('a7')$$, $$select r from masked$$, 'MSK-006 a manager-level reader not named on the project reads the same money and no hours');
+create temp table masked as select r from unnest(array['timesheet_entry counted 14000.00 - - - sum', 'timesheet_entry counted 2000.00 - 501 - sum', 'attendance_day counted 3000.00 - 501 - sum', 'timesheet_entry hours-only - 10.00 - - sum']) r;
+select bag_eq($$select pg_temp.rows_of('a7')$$, $$select r from masked$$, 'MSK-006 a manager-level reader not named on the project reads the same money and the timesheet hours, and no crew hours');
 select bag_eq($$select pg_temp.rows_of('a8')$$, $$select r from masked$$, 'MSK-006 and so does the engineer of the work order');
 update projects set project_manager_id = null, deputy_manager_id = '32060000-0000-0000-0000-0000000000a2' where id = '32060000-0000-0000-0000-0000000000d1';
 select is((select count(*)::int from pg_temp.rows_of('a2') r where r like '%hours-only%'), 2, 'MSK-007 the deputy reads the hours of both sources');

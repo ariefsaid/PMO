@@ -8,7 +8,7 @@
 --   3204: labour_person_rates: limit 51 .................................. 'RED-124 ...'
 begin;
 create extension if not exists pgtap;
-select plan(32);
+select plan(34);
 
 insert into organizations (id, name, default_currency) values
   ('32040000-0000-0000-0000-00000000000a', 'Read Org', 'IDR'), ('32040000-0000-0000-0000-00000000000b', 'Other Org', 'IDR');
@@ -98,7 +98,7 @@ select pg_temp.act_as('a3');
 create temp table l as select public.labour_rate_people() as j;
 create temp table e as select x->>'name' as name, x as e, ord from l, jsonb_array_elements(j->'people') with ordinality p(x, ord);
 select is((select array(select jsonb_object_keys(j) from l order by 1)), array['as_of', 'people', 'unpriced_hours', 'unpriced_people'], 'RED-100 the keys of the answer');
-select is((select array(select jsonb_object_keys(e) from e where name = 'Ari' order by 1)), array['active', 'class_id', 'code', 'has_login', 'name', 'profile_id', 'rate', 'unpriced_from', 'unpriced_hours', 'unpriced_to', 'version', 'worker_id'], 'RED-100 the keys of a person');
+select is((select array(select jsonb_object_keys(e) from e where name = 'Ari' order by 1)), array['active', 'class_id', 'code', 'has_login', 'name', 'profile_id', 'rate', 'unpriced_from', 'unpriced_hours', 'unpriced_to', 'unpriced_until', 'version', 'worker_id'], 'RED-100 the keys of a person');
 select is((select array(select jsonb_object_keys(e->'rate') from e where name = 'Ari' order by 1)), array['amount', 'basis', 'class_id', 'effective_from', 'id', 'role_key', 'source'], 'RED-100 the keys of a rate');
 select is((select j->>'as_of' from l), public.org_today('32040000-0000-0000-0000-00000000000a')::text, 'RED-101 the day is the day of the organisation');
 select is((select string_agg(concat_ws('/', name, coalesce(right(e->>'worker_id', 3), '-'), coalesce(right(e->>'profile_id', 2), '-'), e->>'code', e->>'has_login', e->>'active'), ', ' order by ord) from e),
@@ -114,6 +114,8 @@ select is((select string_agg(concat_ws(' ', name, e->>'unpriced_hours', e->>'unp
   'Ari 8.00 2026-02-10 2026-02-10, budi 7.50 2026-02-03 2026-03-02, Citra 12.50 2026-02-02 2026-03-10, Eka 6.00 2026-03-02 2026-03-02, Gita 0.00, Yin 6.00 2026-02-02 2026-02-02, Yin 2.00 2026-02-20 2026-02-20, Zed login 0.00',
   'RED-110 the approved hours without a rate of each person, by hand');
 select is((select concat_ws(' ', j->>'unpriced_people', j->>'unpriced_hours') from l), '6 42.00', 'RED-110 and their sum');
+select is((select string_agg(name || ' ' || (e->>'unpriced_until'), ', ' order by ord) from e where e->>'unpriced_until' is not null), 'Ari 2026-03-01, budi 2026-03-01, Citra 2026-03-01',
+  'RED-115 the day before the first hours with a price after them: a rate for the open hours may not reach further');
 select bag_eq($$select coalesce(e->>'worker_id', e->>'profile_id') as who, (e->>'unpriced_hours')::numeric as h, e->>'unpriced_from' as a, e->>'unpriced_to' as z from e where (e->>'unpriced_hours')::numeric > 0$$,
   $$select coalesce(worker_id, profile_id)::text as who, sum(hours) as h, min(work_date)::text as a, max(work_date)::text as z from public.labour_cost_lines() where rate_id is null and source <> 'headcount_day' group by 1$$,
   'RED-111 the same hours as the lines without a rate of labour_cost_lines');
@@ -123,6 +125,21 @@ update labour_cost_settings set enabled = true where org_id = '32040000-0000-000
 select is((select count(*)::int from e where (public.labour_person_rates((e->>'worker_id')::uuid, case when e->>'worker_id' is null then (e->>'profile_id')::uuid end)->'person') - 'email' is distinct from e), 0, 'RED-113 the person read gives the same entry as the list, for everybody');
 select is((select count(*)::int from e where e->>'version' is distinct from public.labour_own_rates_version('32040000-0000-0000-0000-00000000000a',
    public.labour_person_keys('32040000-0000-0000-0000-00000000000a', (e->>'worker_id')::uuid, (e->>'profile_id')::uuid))), 0, 'RED-114 the version of the list is the version that the save compares');
+-- Two logins without a people row: a3 has approved hours and no rate, a2 has approved hours with the role rate of Finance.
+set local session_replication_role = replica;
+insert into timesheets (id, org_id, user_id, week_start_date, status) values
+  ('32040000-0000-0000-0000-000000000706', '32040000-0000-0000-0000-00000000000a', '32040000-0000-0000-0000-0000000000a3', '2026-03-02', 'Approved'),
+  ('32040000-0000-0000-0000-000000000707', '32040000-0000-0000-0000-00000000000a', '32040000-0000-0000-0000-0000000000a2', '2026-03-02', 'Approved');
+insert into timesheet_entries (org_id, timesheet_id, project_id, work_order_id, entry_date, hours)
+  select '32040000-0000-0000-0000-00000000000a', t::uuid, '32040000-0000-0000-0000-0000000000d2', '32040000-0000-0000-0000-000000000402', '2026-03-03', 3
+    from unnest(array['32040000-0000-0000-0000-000000000706', '32040000-0000-0000-0000-000000000707']) t;
+set local session_replication_role = origin;
+select is((select string_agg(right(x->>'profile_id', 2) || ' ' || (x->>'unpriced_hours'), ', ' order by x->>'profile_id') from jsonb_array_elements(public.labour_rate_people()->'people') x where x->>'worker_id' is null),
+  'a3 3.00, a8 0.00', 'RED-116 a login without a people row is in the list while it has hours without a rate, not when the role rate prices them');
+set local session_replication_role = replica;
+delete from timesheet_entries where timesheet_id in ('32040000-0000-0000-0000-000000000706', '32040000-0000-0000-0000-000000000707');
+delete from timesheets where id in ('32040000-0000-0000-0000-000000000706', '32040000-0000-0000-0000-000000000707');
+set local session_replication_role = origin;
 select is((select count(distinct e->>'version')::int from e), 3, 'RED-114 two persons with own rates have a version of their own; the others share the one of no rates');
 
 -- ── one person ──────────────────────────────────────────────────────────────────────────────────────────────

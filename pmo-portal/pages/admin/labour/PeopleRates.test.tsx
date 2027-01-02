@@ -27,7 +27,7 @@ import LabourCost from './LabourCost';
 
 const person = (id: string, name: string, over: Partial<LabourRatePerson> = {}): LabourRatePerson => ({
   workerId: id, profileId: null, name, code: `K-${id}`, hasLogin: false, active: true, classId: 'c1', version: `v-${id}`, rate: null,
-  unpricedHours: '0.00', unpricedFrom: null, unpricedTo: null, ...over,
+  unpricedHours: '0.00', unpricedFrom: null, unpricedTo: null, unpricedUntil: null, ...over,
 });
 const own = { id: 'r1', source: 'own' as const, amount: '38000.00', basis: 'hourly' as const, classId: 'c1', roleKey: null, effectiveFrom: '2026-12-01' };
 const adi = person('w1', 'Adi', { rate: own });
@@ -155,6 +155,28 @@ describe('Labour cost: the rate of one person', () => {
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
     expect(screen.queryByRole('button', { name: 'Set rate for Budi' })).toBeNull();
     await waitFor(() => expect(screen.getByRole('button', { name: 'Set rate for Sari' })).toHaveFocus());
+  });
+
+  it('ends a new rate before later hours that already have a price, and shows a fault in the end date', async () => {
+    repo.people.mockResolvedValue(list([{ ...budi, unpricedUntil: '2026-11-15' }]));
+    repo.savePersonRate.mockResolvedValue({ version: 'v2' });
+    const user = open();
+    await user.click(await setRate('Budi'));
+    const form = within(await screen.findByRole('dialog', { name: 'New rate' }));
+    expect(form.getByText(/^Until 15 Nov/)).toBeVisible();
+    expect(form.queryByText(/^Covers/)).toBeNull();
+    // A later start is another rate: it has no end date of its own.
+    const from = form.getByLabelText(/^Applies from/);
+    await user.clear(from); await user.type(from, '2026-11-16'); await user.tab();
+    expect(form.getByText(/^No end date/)).toBeVisible();
+    await user.click(form.getByRole('button', { name: 'Change' }));
+    const to = form.getByLabelText(/^To/);
+    await user.type(to, '2026-11-20'); await user.tab();
+    await user.clear(from); await user.type(from, '2026-11-25'); await user.tab();
+    await user.type(form.getByLabelText(/^Amount/), '38000');
+    await user.click(form.getByRole('button', { name: 'Save rate' }));
+    expect(to).toHaveAccessibleDescription(/.+/);
+    expect(repo.savePersonRate).not.toHaveBeenCalled();
   });
 
   it('a refused date takes focus, names the first allowed date and takes it with one tap; the other fields stay', async () => {

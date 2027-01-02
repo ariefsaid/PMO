@@ -24,7 +24,7 @@ vi.mock('@/src/hooks/useLabourCost', () => ({
   useLabourClasses: () => ({ data: h.enabled ? h.classes : undefined, isError: false, refetch: async () => ({ data: h.enabled ? h.classes : undefined }) }),
   useLabourRates: () => ({ data: h.enabled ? h.rates : undefined, isError: false, refetch: async () => ({ data: h.enabled ? h.rates : undefined }) }),
   useLabourRatePeople: () => ({ data: h.enabled ? { asOf: '2026-12-01', unpricedPeople: 0, unpricedHours: '0.00', people: [] } : undefined, isError: false, refetch: vi.fn() }),
-  useLabourPersonRates: (key: { workerId: string | null; profileId: string | null } | null) => ({ data: key ? { person: { ...key, name: 'Sam', code: null, hasLogin: true, active: true, classId: null, version: `v-${key.profileId}`, rate: null, unpricedHours: '0', unpricedFrom: null, unpricedTo: null, email: null }, rates: [], changes: [] } : undefined, isError: false, refetch: vi.fn() }),
+  useLabourPersonRates: (key: { workerId: string | null; profileId: string | null } | null) => ({ data: key ? { person: { ...key, name: 'Sam', code: null, hasLogin: true, active: true, classId: null, version: `v-${key.profileId}`, rate: null, unpricedHours: '0', unpricedFrom: null, unpricedTo: null, unpricedUntil: null, email: null }, rates: [], changes: [] } : undefined, isError: false, refetch: vi.fn() }),
   useLabourClassAssignments: () => ({ data: h.assignments, isError: false, refetch: async () => ({ data: h.assignments }) }),
   usePeopleWithoutLogin: () => ({ data: [], isError: false, isPending: false, refetch: vi.fn() }),
   useLabourCostMutations: () => {

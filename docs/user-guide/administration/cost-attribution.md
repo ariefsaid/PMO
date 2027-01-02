@@ -76,6 +76,31 @@ Admin change them. An Executive reads them. **Cost attribution** has a link to t
   that is possible.
 - A vendor's worker has the mark **Not priced**. Their cost comes with the bill of the vendor, so they have no rate.
 
+### Import rates from a list
+
+1. On **Administration → Labour cost**, choose **Import rates**. You can take the template from the first step.
+2. Fill one row for each rate: **Code** of the person, **Rate per** (hour, day or month), **Amount** and **Start date**.
+   The other columns may stay blank. A blank labour class takes the class of the person on the start date.
+3. Choose the file. PMO shows what happens to every row before anything is saved.
+4. Choose **Save … rates**. Rows with a fault are not saved. Download them, correct them and import that file.
+
+- Importing the same file again changes nothing. Its rows show **Already saved**.
+- Two rows with the same person and start date are both refused. Keep the right one.
+
+### Count labour in project cost
+
+This is for organisations that do not record salaries in an accounting system. Finance and
+Admin change it.
+
+1. Open the tab **Settings** and choose the day in **Count hours from**.
+2. Choose **See the effect on projects**. PMO shows the cost of each project now and after, and nothing is saved yet.
+3. Read **Check: maybe the same salaries**. It lists labour that was already paid through a purchase or a claim. If the
+   same people also enter hours, their cost counts twice.
+4. Choose **Count labour in … projects**.
+
+**Stop counting** takes labour out of project cost again, after the same preview. When an accounting system with its own
+ledger is connected, PMO stops counting by itself and tells each Admin.
+
 ## Common errors and what to do
 
 - **"Only Finance and Admin can change cost attribution rules."** — your role reads the list.
@@ -184,6 +209,32 @@ Admin mengubahnya. Eksekutif membacanya. **Alokasi biaya** punya tautan ke halam
 - **"Jam sampai … sudah punya harga."** — tanggal mulainya terlalu awal. Pilih **Pakai …** untuk memakai hari pertama
   yang mungkin.
 - Pekerja vendor bertanda **Tidak bertarif**. Biayanya datang bersama tagihan vendor, jadi mereka tidak punya tarif.
+
+### Impor tarif dari daftar
+
+1. Di **Administrasi → Biaya tenaga kerja**, pilih **Impor tarif**. Templat dapat diambil di langkah pertama.
+2. Isi satu baris untuk setiap tarif: **Kode** orang itu, **Tarif per** (jam, hari, atau bulan), **Jumlah**, dan
+   **Tanggal mulai**. Kolom lain boleh kosong. Kelas yang kosong memakai kelas orang itu pada tanggal mulai.
+3. Pilih filenya. PMO menampilkan apa yang terjadi pada setiap baris sebelum ada yang disimpan.
+4. Pilih **Simpan … tarif**. Baris yang salah tidak disimpan. Unduh baris itu, perbaiki, lalu impor file tersebut.
+
+- Mengimpor file yang sama lagi tidak mengubah apa pun. Barisnya bertanda **Sudah tersimpan**.
+- Dua baris dengan orang dan tanggal mulai yang sama ditolak keduanya. Simpan satu yang benar.
+
+### Hitung tenaga kerja dalam biaya proyek
+
+Ini untuk organisasi yang gajinya tidak dicatat di sistem akuntansi. Keuangan dan Admin
+mengubahnya.
+
+1. Buka tab **Pengaturan** dan pilih tanggal di **Hitung jam mulai tanggal**.
+2. Pilih **Lihat pengaruh ke proyek**. PMO menampilkan biaya setiap proyek sekarang dan sesudahnya. Belum ada yang
+   disimpan.
+3. Baca **Periksa: mungkin gaji yang sama**. Daftar ini memuat tenaga kerja yang sudah dibayar lewat pembelian atau
+   klaim. Jika orangnya juga mengisi jam, biayanya terhitung dua kali.
+4. Pilih **Hitung tenaga kerja di … proyek**.
+
+**Berhenti menghitung** mengeluarkan tenaga kerja dari biaya proyek, setelah pratinjau yang sama. Bila sistem akuntansi
+dengan buku besarnya sendiri terhubung, PMO berhenti menghitung dengan sendirinya dan memberi tahu setiap Admin.
 
 ## Kesalahan umum dan cara mengatasinya
 

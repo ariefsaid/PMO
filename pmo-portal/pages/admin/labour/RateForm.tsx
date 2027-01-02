@@ -61,7 +61,9 @@ export const RateForm: React.FC<RateFormProps> = ({ open, person: fixed, rate, p
   // The first day with hours and no rate: the rate then covers every one of them.
   const firstDay = (p?: LabourRatePerson) => (p && hasUnpriced(p) ? p.unpricedFrom ?? '' : '');
   const [from, setFrom] = useState(rate?.effectiveFrom ?? firstDay(fixed));
-  const [to, setTo] = useState(rate?.effectiveTo ?? '');
+  // Priced hours that come later end the new rate before them, so that it can be saved.
+  const lastDay = (p?: LabourRatePerson) => (p && hasUnpriced(p) ? p.unpricedUntil ?? '' : '');
+  const [to, setTo] = useState(rate ? rate.effectiveTo ?? '' : lastDay(fixed));
   const [unusual, setUnusual] = useState(false);
   // What was on screen when the form opened. A save sends it back, so a change by somebody else is noticed.
   const [version, setVersion] = useState(fixed?.version);
@@ -105,6 +107,11 @@ export const RateForm: React.FC<RateFormProps> = ({ open, person: fixed, rate, p
     const next = listed(key);
     setPicked(key); setVersion(next?.version); setClassId(classFor(next));
     if (firstDay(next)) setFrom(firstDay(next));
+    setTo(lastDay(next));
+  };
+  const startOn = (day: string) => {
+    setFrom(day); setRefused(null);
+    if (!rate && to && to === lastDay(live) && day > to) setTo('');
   };
   const fail = (x: unknown) => {
     const r = parseRefusal(x);
@@ -153,12 +160,12 @@ export const RateForm: React.FC<RateFormProps> = ({ open, person: fixed, rate, p
           options={BASES.map((b) => ({ value: b, label: text.basis(b) }))} />
         <NumberField id="labour-rate-amount" label={t('administration:labourCost.amount', 'Amount')} value={amount} onChange={setAmount} required localeAware prefix={currency} error={amount !== '' ? bad('amount') : undefined} />
         <div className="grid content-start gap-2">
-          <DateField id="labour-rate-from" label={t('startDate', 'Applies from')} required value={from} onChange={(v) => { setFrom(v); setRefused(null); }} helper={covered}
+          <DateField id="labour-rate-from" label={t('startDate', 'Applies from')} required value={from} onChange={startOn} helper={covered}
             error={refused ? t('refusedDate', 'Hours until {{until}} already have a price. Earliest {{first}}.', { until: formatDay(refused.until), first: formatDay(refused.first) }) : undefined} />
-          {refused && <Button type="button" variant="outline" size="sm" className="justify-self-start max-sm:min-h-11" onClick={() => { setFrom(refused.first); setRefused(null); }}>{t('useDate', 'Use {{day}}', { day: formatDay(refused.first) })}</Button>}
+          {refused && <Button type="button" variant="outline" size="sm" className="justify-self-start max-sm:min-h-11" onClick={() => startOn(refused.first)}>{t('useDate', 'Use {{day}}', { day: formatDay(refused.first) })}</Button>}
         </div>
         <SelectField label={t('administration:labourCost.class', 'Class')} value={classId} onChange={setClassId} required options={classes.map((c) => ({ value: c.id, label: c.name }))} />
-        {!unusual ? <div className="col-span-full flex flex-wrap items-center gap-x-3 gap-y-1 text-control text-muted-foreground">
+        {!unusual && problem !== 'dates' ? <div className="col-span-full flex flex-wrap items-center gap-x-3 gap-y-1 text-control text-muted-foreground">
           <span>{[to ? t('usual.until', 'Until {{day}}', { day: formatDay(to) }) : t('usual.noEnd', 'No end date'), t('usual.overtime', 'Overtime ×{{n}}', { n: text.number(overtime) }),
             t('usual.day', '{{n}} hours a day', { n: text.number(dayHours) }), ...(basis === 'monthly' ? [t('usual.month', '{{n}} hours a month', { n: text.number(monthHours) })] : [])].join(' · ')}</span>
           <LinkButton type="button" variant="link" className="h-auto p-0 text-primary-text max-sm:min-h-11" onClick={() => setUnusual(true)}>{t('usual.change', 'Change')}</LinkButton>
