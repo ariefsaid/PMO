@@ -89,8 +89,9 @@
     "changedTitle": "Belum disimpan. Angkanya berubah",
     "changedDetail": "Jam, tarif, atau biaya berubah sejak halaman ini menampilkannya. Periksa lagi sebelum menyimpan.",
     "calculateAgain": "Hitung lagi",
+    "noReply": "Penyimpanan belum dipastikan",
     "notSaved": "Pengaturan belum disimpan",
-    "connectionLost": "Koneksi terputus. Tidak ada proyek yang berubah.",
+    "connectionLost": "Koneksi terputus. PMO tidak tahu apakah sudah tersimpan. Simpan lagi untuk memastikan.",
     "saveAgain": "Simpan lagi",
     "savedCounted": "Tenaga kerja dihitung dalam biaya proyek",
     "savedStopped": "Tenaga kerja tidak lagi dihitung dalam biaya proyek"

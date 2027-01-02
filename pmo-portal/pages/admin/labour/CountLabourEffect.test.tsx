@@ -224,11 +224,11 @@ describe('confirm', () => {
     await waitFor(() => expect(h.repo.apply).toHaveBeenLastCalledWith(expect.objectContaining({ fingerprint: 'f2' })));
   });
 
-  it('connection lost: nothing changed, and "Save again" sends the same figures', async () => {
+  it('connection lost: the save is not confirmed, and "Save again" sends the same figures', async () => {
     h.repo.apply.mockRejectedValueOnce(new TypeError('Failed to fetch'));
     const user = setup();
     await user.click(await screen.findByRole('button', { name: 'Count labour in 4 projects' }));
-    const notice = await findNotice('The setting is not saved');
+    const notice = await findNotice('The save is not confirmed');
     expect(notice).toHaveFocus();
     await user.click(within(notice).getByRole('button', { name: 'Save again' }));
     await waitFor(() => expectAddress('/administration/labour-cost?tab=settings'));

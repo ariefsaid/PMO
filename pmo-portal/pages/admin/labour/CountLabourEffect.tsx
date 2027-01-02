@@ -149,8 +149,8 @@ export default function CountLabourEffect({ canManage }: { canManage: boolean })
         <p>{t('counting.changedDetail', 'Hours, rates or costs changed since this page showed them. Look again before you save.')}</p>
         <Button variant="outline" size="sm" className="mt-2 self-start" onClick={calculateAgain}>{t('counting.calculateAgain', 'Calculate again')}</Button>
       </Notice>
-      : <Notice ref={focusNotice} tabIndex={-1} role="alert" tone="warning" title={t('counting.notSaved', 'The setting is not saved')}>
-        <p>{isNoReplyError(save.error) ? t('counting.connectionLost', 'The connection was lost. No project changed.') : classifyMutationError(save.error).detail}</p>
+      : <Notice ref={focusNotice} tabIndex={-1} role="alert" tone="warning" title={isNoReplyError(save.error) ? t('counting.noReply', 'The save is not confirmed') : t('counting.notSaved', 'The setting is not saved')}>
+        <p>{isNoReplyError(save.error) ? t('counting.connectionLost', 'The connection was lost. PMO does not know if it was saved. Save again to be sure.') : classifyMutationError(save.error).detail}</p>
         <Button variant="outline" size="sm" className="mt-2 self-start" onClick={confirm}>{t('counting.saveAgain', 'Save again')}</Button>
       </Notice>)}
 

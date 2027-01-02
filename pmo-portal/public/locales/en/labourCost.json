@@ -89,8 +89,9 @@
     "changedTitle": "Not saved. The figures changed",
     "changedDetail": "Hours, rates or costs changed since this page showed them. Look again before you save.",
     "calculateAgain": "Calculate again",
+    "noReply": "The save is not confirmed",
     "notSaved": "The setting is not saved",
-    "connectionLost": "The connection was lost. No project changed.",
+    "connectionLost": "The connection was lost. PMO does not know if it was saved. Save again to be sure.",
     "saveAgain": "Save again",
     "savedCounted": "Labour is counted in project cost",
     "savedStopped": "Labour is no longer counted in project cost"
