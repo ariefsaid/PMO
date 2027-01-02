@@ -56,7 +56,7 @@ const NameTypeDialog: React.FC<NameTypePanelProps & { focus: Field; onClose: () 
   const length = [...name].length; // characters, as the database counts them
   const tooLong = attempted && length > SHORT_NAME_MAX;
   const change = {
-    ...((name || null) !== (saved.shortName ?? null) ? { shortName: name || null } : {}),
+    ...(shortName !== (saved.shortName ?? '') && (name || null) !== (saved.shortName ?? null) ? { shortName: name || null } : {}),
     ...(typeId !== saved.typeId ? { workOrderTypeId: typeId } : {}),
   };
   const changed = Object.keys(change).length > 0;

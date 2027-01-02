@@ -206,6 +206,25 @@ describe('the dialog', () => {
     expect(repo.setTypeShortName.mock.calls).toEqual([['w1', sent]]);
   });
 
+  it('leaves an untouched boundary-whitespace name out of a type-only save', async () => {
+    await open({ ...BOTH, short_name: '\u00a0Bay\u00a0' });
+    await openDialog();
+    expect(save()).toBeDisabled();
+    stored = { ...stored, short_name: 'Another name' };
+    await pickOption(typeBox(), 'Civil works');
+    await userEvent.click(save());
+    await waitFor(() => expect(repo.setTypeShortName.mock.calls).toEqual([['w1', { workOrderTypeId: 't-civil' }]]));
+    expect(stored.short_name).toBe('Another name');
+  });
+
+  it('sends null when a boundary-whitespace name is cleared', async () => {
+    await open({ ...BOTH, short_name: '\u00a0Bay\u00a0' });
+    await openDialog();
+    await userEvent.clear(nameBox());
+    await userEvent.click(save());
+    await waitFor(() => expect(repo.setTypeShortName.mock.calls).toEqual([['w1', { shortName: null }]]));
+  });
+
   it('clears the type', async () => {
     await open(BOTH);
     const dialog = await openDialog();
