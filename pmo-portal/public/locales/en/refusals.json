@@ -142,6 +142,7 @@
   "LCM_VENDOR_WORKER": "This person is a vendor's worker. The vendor's bill is the cost, so this person has no rate of their own.",
   "LCM_NO_PERSON": "This person is not in the people list now, so a rate cannot be saved for them.",
   "LCM_RATES_CHANGED": "Somebody else changed the rates of this person. Load the page again, then make your change.",
+  "LCM_LINK_PRICED": "Hours of this person or this login already have a price, and the link would change it. Ask Finance to start the person's own rate after the last priced day, then link again.",
   "LCM_COUNT_BLOCKED": "Labour cannot be counted in project cost now. Cost in money must be on, and no accounting system may be connected.",
   "LCM_COUNT_ON": "Labour is counted in project cost. Stop counting it first, then turn cost in money off.",
   "LCM_EFFECT_CHANGED": "The figures changed while you looked at them. Look at the new figures, then confirm again.",

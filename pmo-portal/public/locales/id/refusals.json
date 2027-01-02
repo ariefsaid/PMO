@@ -142,6 +142,7 @@
   "LCM_VENDOR_WORKER": "Orang ini pekerja vendor. Biayanya adalah tagihan vendor, jadi orang ini tidak punya tarif sendiri.",
   "LCM_NO_PERSON": "Orang ini sekarang tidak ada di daftar orang, jadi tarifnya tidak bisa disimpan.",
   "LCM_RATES_CHANGED": "Ada orang lain yang mengubah tarif orang ini. Muat ulang halaman, lalu lakukan perubahan Anda.",
+  "LCM_LINK_PRICED": "Jam orang ini atau akun ini sudah punya harga, dan tautan ini akan mengubahnya. Minta Keuangan memulai tarif sendiri orang ini setelah hari terakhir yang sudah dihargai, lalu tautkan lagi.",
   "LCM_COUNT_BLOCKED": "Tenaga kerja sekarang tidak bisa dihitung dalam biaya proyek. Biaya dalam uang harus aktif, dan tidak boleh ada sistem akuntansi yang terhubung.",
   "LCM_COUNT_ON": "Tenaga kerja dihitung dalam biaya proyek. Hentikan dulu, lalu matikan biaya dalam uang.",
   "LCM_EFFECT_CHANGED": "Angkanya berubah saat Anda melihatnya. Lihat angka yang baru, lalu konfirmasi lagi.",
