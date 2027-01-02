@@ -1,10 +1,11 @@
 -- Payment requests, second story: who holds each step, and the two Admin functions that name them.
 -- documents, tax and finance: the people named in payment_request_step_people, or the active Finance members while nobody is named. fast_track: the
 -- active Executives and the people of the Finance approval. project: payment_request_project_holders. The requester never holds a step.
+-- An Operational Manager reads no overhead of another person, so that job role holds no step of a request without a project.
 -- Names that no longer pass payment_request_person_may_hold are left out, and they do not bring the default back: the step then has no holder and the
 -- Admins are told.
 -- New internal parts, no client role may call them: payment_request_step_team, payment_request_step_holders, payment_request_person_may_decide, payment_request_actor_reads,
--- payment_request_log, payment_request_notify, payment_request_notify_stuck, payment_request_refresh_readers, payment_request_open_step, payment_request_recompute_holders.
+-- payment_request_notify, payment_request_notify_stuck, payment_request_refresh_readers, payment_request_open_step, payment_request_recompute_holders.
 -- Test: supabase/tests/3240_payment_request_step_people.test.sql. Rollback: rollback/3240_payment_request_step_people_down.sql.
 -- drops: payment_request_step_people_save(text,uuid[],uuid[]) | "raise exception 'PR_NOT_BUILT: this function is not built yet' using errcode = '0A000';" | the stub body
 -- drops: payment_request_refresh_holders() | "raise exception 'PR_NOT_BUILT: this function is not built yet' using errcode = '0A000';" | the stub body
@@ -37,7 +38,9 @@ begin
     when 'fast_track' then public.payment_request_step_team(r.org_id, 'finance')
       || coalesce((select array_agg(p.id) from public.profiles p where p.org_id = r.org_id and p.role = 'Executive' and public.payment_request_person_may_hold(p.id)), '{}')
     else public.payment_request_step_team(r.org_id, p_step) end;
-  return coalesce((select array_agg(distinct u order by u) from unnest(v) u where u is distinct from r.requester_id), '{}');               -- mut:pr_holder_requester
+  return coalesce((select array_agg(distinct u order by u) from unnest(v) u where u is distinct from r.requester_id                         -- mut:pr_holder_requester
+                      and (r.project_id is not null                                                                                         -- mut:pr_holder_overhead
+                           or not exists (select 1 from public.profiles p where p.id = u and p.built_in_role = 'operational_manager'))), '{}');
 end $$;
 revoke all on function public.payment_request_step_holders(uuid, text) from public, anon, authenticated, service_role;
 
@@ -86,13 +89,6 @@ end $$;
 revoke all on function public.payment_request_refresh_readers(uuid) from public, anon, authenticated, service_role;
 
 -- ── history and notices ────────────────────────────────────────────────────────────────────────────
-create function public.payment_request_log(p_request_id uuid, p_kind text, p_comment text default null, p_data jsonb default '{}') returns void
-  language sql volatile security definer set search_path = public, pg_temp as $$
-  insert into public.payment_request_events (org_id, request_id, kind, actor_id, comment, data)
-  select r.org_id, r.id, p_kind, auth.uid(), p_comment, jsonb_strip_nulls(p_data) from public.payment_requests r where r.id = p_request_id
-$$;
-revoke all on function public.payment_request_log(uuid, text, text, jsonb) from public, anon, authenticated, service_role;
-
 create function public.payment_request_notify(p_request_id uuid, p_users uuid[], p_title text, p_body text default null, p_severity text default 'info') returns void
   language plpgsql volatile security definer set search_path = public, pg_temp as $$
 declare r public.payment_requests; v_label text; u uuid;
@@ -124,7 +120,8 @@ begin
   if cardinality(v_holders) = 0 then
     perform public.payment_request_notify_stuck(p_request_id);
   else
-    perform public.payment_request_notify(p_request_id, v_holders, 'Payment request waiting for you');
+    perform public.payment_request_notify(p_request_id, v_holders, 'Payment request waiting for you', null,
+      (select case r.handling when 'normal' then 'info' else 'warning' end from public.payment_requests r where r.id = p_request_id));
   end if;
 end $$;
 revoke all on function public.payment_request_open_step(uuid, text) from public, anon, authenticated, service_role;

@@ -1,6 +1,6 @@
 -- Payment requests, second story: a decision on the purchase reaches its requests.
 -- Approved: the project step of a request that made this purchase is done, and the next steps open. Nothing is done when the requester approved it.
--- Rejected: a request that made this purchase is rejected. Cancelled: every open request on the purchase is cancelled. An approved request stays.
+-- Rejected: a request that made this purchase and waits is rejected. A returned request stays with its requester. Cancelled: every open request on the purchase is cancelled. An approved request stays.
 -- The request functions change the purchase themselves with pmo.payment_request_internal set, and then the trigger does nothing.
 -- It acts only on a request that is still open, so a repeated event changes nothing.
 -- New internal part, no client role may call it: payment_request_purchase_event.
@@ -12,7 +12,7 @@ declare r public.payment_requests; v_step uuid; v_status text;
 begin
   if coalesce(current_setting('pmo.payment_request_internal', true), '') = 'on' then return null; end if;                                   -- mut:pr_event_internal
   for r in select * from public.payment_requests x where x.procurement_id = new.id and x.status in ('waiting', 'returned')                  -- mut:pr_event_open
-              and (new.status = 'Cancelled' or x.purchase_made_by_request) order by x.id for update loop                                    -- mut:pr_event_own
+              and (new.status = 'Cancelled' or x.purchase_made_by_request and (new.status = 'Approved' or x.status = 'waiting')) order by x.id for update loop                                    -- mut:pr_event_own
     if new.status = 'Approved' then
       select s.id into v_step from public.payment_request_current_steps(r.id) s where s.step = 'project' and s.status = 'waiting';
       continue when v_step is null or new.approved_by_id is null or new.approved_by_id is not distinct from r.requester_id;                -- mut:pr_event_requester

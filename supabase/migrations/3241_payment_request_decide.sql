@@ -8,8 +8,8 @@
 -- transition_procurement in the session of the person who decides. The setting pmo.payment_request_internal only keeps the trigger of 3245 from
 -- recording the same step twice. It gives no right.
 -- payment_request_link_order keeps the project approval. The documents check repeats when the kept item lines belonged to the purchase that is left.
--- New internal parts, no client role may call them: payment_request_lock, payment_request_current_steps, payment_request_net,
--- payment_request_live_bill_net, payment_request_project_covered, payment_request_open_next, payment_request_assert_tax,
+-- New internal parts, no client role may call them: payment_request_lock, payment_request_current_steps,
+-- payment_request_project_covered, payment_request_open_next, payment_request_assert_tax,
 -- payment_request_assert_bill_fits, payment_request_similar_bills.
 -- Test: supabase/tests/3241_payment_request_decide.test.sql. Rollback: rollback/3241_payment_request_decide_down.sql.
 -- drops: payment_request_decide(uuid,text,text,text,numeric) | "raise exception 'PR_NOT_BUILT: this function is not built yet' using errcode = '0A000';" | the stub body
@@ -39,21 +39,6 @@ create function public.payment_request_current_steps(p_request_id uuid) returns 
   select distinct on (s.step) s.* from public.payment_request_steps s where s.request_id = p_request_id order by s.step, s.round desc, s.opened_at desc, s.id desc
 $$;
 revoke all on function public.payment_request_current_steps(uuid) from public, anon, authenticated, service_role;
-
--- An amount without the tax that it includes.
-create function public.payment_request_net(p_amount numeric, p_treatment text, p_tax numeric) returns numeric
-  language sql immutable set search_path = public, pg_temp as $$
-  select p_amount - case when p_treatment = 'inclusive' then coalesce(p_tax, 0) else 0 end
-$$;
-revoke all on function public.payment_request_net(numeric, text, numeric) from public, anon, authenticated, service_role;
-
--- The net of the live bills of a purchase: not voided and not cancelled in the ERP.
-create function public.payment_request_live_bill_net(p_procurement_id uuid) returns numeric
-  language sql stable security definer set search_path = public, pg_temp as $$
-  select coalesce(sum(public.payment_request_net(i.amount, i.tax_treatment, i.tax_amount)), 0) from public.procurement_invoices i
-   where i.procurement_id = p_procurement_id and i.voided_at is null and coalesce(i.erp_docstatus, 1) <> 2 and i.erp_cancelled_at is null
-$$;
-revoke all on function public.payment_request_live_bill_net(uuid) from public, anon, authenticated, service_role;
 
 -- ── payment_request_received_value ─────────────────────────────────────────────────────────────────
 -- The received quantity is the one that bill_match_evaluate reads.
@@ -115,8 +100,8 @@ begin
 end $$;
 
 -- ── payment_request_open_next ──────────────────────────────────────────────────────────────────────
--- Opens the steps that are due on the normal route and returns their names. The caller holds the lock of the request.
--- Due is a step that has no row, was returned, was cancelled, or was done on facts that have changed since. not_used is a check that was off when the
+-- Opens the steps that are due and returns their names. The caller holds the lock of the request. A step that waits on the other route is not_used.
+-- Due is a step that has no row, was returned, was cancelled, or was done or skipped on facts that have changed since. not_used is a check that was off when the
 -- checks opened, or a step that the fast track replaced. p_reopen asks for those again: after a project approval and after a move back from the fast
 -- track. Turning a check on or off therefore reaches only the checks that open later.
 create function public.payment_request_open_next(p_request_id uuid, p_reopen boolean default false) returns text[]
@@ -124,19 +109,29 @@ create function public.payment_request_open_next(p_request_id uuid, p_reopen boo
 declare r public.payment_requests; p public.procurements; v_opened text[] := '{}'; v_step text; v_on boolean; v jsonb;
 begin
   select * into r from public.payment_requests where id = p_request_id;
-  if r.status <> 'waiting' or r.handling = 'fast_track' then return v_opened; end if;
+  if r.status <> 'waiting' then return v_opened; end if;
+  update public.payment_request_steps x set status = 'not_used' where x.request_id = r.id and x.status = 'waiting' and (x.step = 'fast_track') <> (r.handling = 'fast_track');  -- mut:pr_other_route
+  if r.handling = 'fast_track' then
+    if exists (select 1 from public.payment_request_steps x where x.request_id = r.id and x.status = 'waiting') then return v_opened; end if;
+    perform public.payment_request_open_step(r.id, 'fast_track');
+    return array['fast_track'];
+  end if;
   -- done, skipped, waiting, off (not_used), or due
   select coalesce(jsonb_object_agg(s.step, case
-           when s.status in ('waiting', 'skipped') then s.status
-           when s.status = 'done' and s.facts_hash = public.payment_request_step_facts(r.id, s.step) then 'done'                             -- mut:pr_facts_reopen
+           when s.status = 'waiting' then s.status
+           when s.status in ('done', 'skipped') and s.facts_hash = public.payment_request_step_facts(r.id, s.step) then s.status            -- mut:pr_facts_reopen
            when s.status = 'not_used' and s.step in ('documents', 'tax') and not p_reopen then 'off'
            else 'due' end), '{}') into v from public.payment_request_current_steps(r.id) s where s.step <> 'fast_track';
 
   if coalesce(v ->> 'project', 'due') = 'due' then
     select * into p from public.procurements x where x.id = r.procurement_id;
     if r.purchase_made_by_request and p.approved_by_id is distinct from r.requester_id and p.approved_by_id is not null
-       and p.status not in ('Draft', 'Requested', 'Rejected', 'Cancelled') then
-      -- The approval of the no-order purchase is the project approval.
+       and p.status not in ('Draft', 'Requested', 'Rejected', 'Cancelled')
+       and not exists (select 1 from public.payment_request_current_steps(r.id) s where s.step = 'project' and s.status in ('done', 'skipped', 'returned'))
+       and (p.total_value, p.project_id, p.vendor_id, p.budget_category, p.currency) is not distinct from
+           (r.amount, r.project_id, r.supplier_id, r.budget_category, r.currency) then                                                      -- mut:pr_purchase_facts
+      -- The approval of the no-order purchase is the project approval, while that purchase still states the facts of the request. A project step that
+      -- was returned or decided on other facts is asked again.
       insert into public.payment_request_steps (org_id, request_id, round, step, status, decided_by, decided_at, facts_hash, opened_at)
       values (r.org_id, r.id, r.round, 'project', 'done', p.approved_by_id, clock_timestamp(), public.payment_request_step_facts(r.id, 'project'), clock_timestamp());
     elsif public.payment_request_project_covered(r.id) then
@@ -272,7 +267,7 @@ begin
   if s.id is null or s.status <> 'waiting' or r.status <> 'waiting' then                                                                    -- mut:pr_decide_state
     raise exception 'PR_BAD_STATE: this step is not waiting' using errcode = '23514'; end if;
   if not (v_uid = any (s.holder_ids) and public.payment_request_person_may_decide(s.step, v_uid)) then                                      -- mut:pr_holder
-    v_break_glass := s.step = 'project' and (select public.auth_role()) = 'Admin';                                                          -- mut:pr_break_glass
+    v_break_glass := s.step = 'project' and (select public.auth_role()) = 'Admin' and public.payment_request_person_may_hold(v_uid);                                                          -- mut:pr_break_glass
     if not v_break_glass then raise exception 'PR_NOT_HOLDER: this step belongs to another person' using errcode = '42501'; end if;
   end if;
   if s.step = 'tax' and p_decision = 'approve' then perform public.payment_request_assert_tax(p_tax_type, p_tax_amount, r.amount);
@@ -392,6 +387,7 @@ begin
   perform public.payment_request_require_on();
   if not public.payment_request_actor_reads(p_request_id) then raise exception 'request not found' using errcode = 'P0002'; end if;
   if (select public.auth_role()) is distinct from 'Finance' then raise exception 'not authorized' using errcode = '42501'; end if;          -- mut:pr_take_role
+  perform public.payment_request_refuse_billing_officer('takes over payment requests');                                                     -- mut:pr_take_billing
   r := public.payment_request_lock(p_request_id);
   if r.status <> 'returned' then raise exception 'PR_BAD_STATE: the request is not returned' using errcode = '23514'; end if;               -- mut:pr_take_state
   if public.is_active_member(r.requester_id) then                                                                                           -- mut:pr_take_active
@@ -413,6 +409,7 @@ begin
   perform public.payment_request_require_on();
   if not public.payment_request_actor_reads(p_request_id) then raise exception 'request not found' using errcode = 'P0002'; end if;
   if (select public.auth_role()) is distinct from 'Finance' then raise exception 'not authorized' using errcode = '42501'; end if;          -- mut:pr_link_role
+  perform public.payment_request_refuse_billing_officer('links orders to payment requests');                                                -- mut:pr_link_billing
   select x.procurement_id into v_old from public.payment_requests x where x.id = p_request_id;
   perform 1 from public.procurements x where x.id in (v_old, p_procurement_id) and x.org_id = (select public.auth_org_id()) order by x.id for update;
   r := public.payment_request_lock(p_request_id);
@@ -463,10 +460,11 @@ end $$;
 -- documents step and to Finance. They warn and never block. At most the 100 oldest.
 create function public.payment_request_similar_bills(p_request_id uuid) returns jsonb
   language sql stable security definer set search_path = public, pg_temp as $$
-  select coalesce(jsonb_agg(jsonb_build_object('invoice_id', b.id, 'procurement_id', b.procurement_id, 'vi_number', b.vi_number, 'amount', b.amount,
-           'currency', b.currency, 'invoice_date', b.invoice_date) order by b.created_at, b.id), '[]')
-    from (select i.* from public.payment_requests r
+  select coalesce(jsonb_agg(jsonb_build_object('kind', 'bill', 'id', b.id, 'procurement_id', b.procurement_id, 'number', b.vi_number, 'supplier_name', b.supplier_name,
+           'invoice_number', b.reference_number, 'invoice_date', b.invoice_date, 'amount', b.amount, 'currency', b.currency) order by b.created_at, b.id), '[]')
+    from (select i.*, c.name as supplier_name from public.payment_requests r
             join public.procurements p on p.vendor_id = r.supplier_id and p.org_id = r.org_id
+            join public.companies c on c.id = p.vendor_id
             join public.procurement_invoices i on i.procurement_id = p.id
            where r.id = p_request_id and r.org_id = (select public.auth_org_id())
              and nullif(btrim(i.reference_number), '') is null and i.amount = r.amount and i.invoice_date = r.invoice_date and i.currency = r.currency

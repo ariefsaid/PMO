@@ -121,12 +121,11 @@ select pg_temp.ready('b4') is not null as ready;
 update payment_requests set currency = 'USD' where id = pg_temp.i('b4');
 select is(pg_temp.try('f3', pg_temp.decide('b4', 'finance')), '23514 PR_CURRENCY', 'bill: the currencies are the same');
 update payment_requests set currency = 'IDR' where id = pg_temp.i('b4');
-set local session_replication_role = replica;
-update procurements set is_subcontract = true where id = pg_temp.i('p-b4');
-set local session_replication_role = origin;
+select pg_temp.subcontract('p-b4');
 select is(pg_temp.try('f3', pg_temp.decide('b4', 'finance')), '23514 PR_SUBCONTRACT_CAPTURE', 'bill: a subcontract bill goes through its own capture');
+select pg_temp.subcontract('p-b4', false);
 set local session_replication_role = replica;
-update procurements set is_subcontract = false, approved_by_id = null where id = pg_temp.i('p-b4');
+update procurements set approved_by_id = null where id = pg_temp.i('p-b4');
 set local session_replication_role = origin;
 select is(pg_temp.try('f3', pg_temp.decide('b4', 'finance')), '23514 PR_GATE: awaiting_approval', 'bill: the purchase has an approver');
 set local session_replication_role = replica;
@@ -166,6 +165,8 @@ select is(pg_temp.ask('pm', pg_temp.decide('r6', 'project')), 'waiting', 'bill: 
 select is((select status || ' ' || (approved_by_id = pg_temp.i('pm')) || ' ' || approved_total_value from procurements where id = pg_temp.i('p6')), 'Approved true 100.00', 'bill: approves its purchase');
 select is(pg_temp.steps('r6'), 'project done, documents waiting, tax waiting', 'bill: and opens the checks once');
 do $$ begin perform pg_temp.purchase('p7', '{"status":"Requested","approver":null,"total":100,"by":"pm"}'), pg_temp.request('r7', 'p7', '{"made":true}'); end $$;
+select is(pg_temp.try('pm', pg_temp.decide('r7', 'project')), '42501 PR_NOT_HOLDER', 'bill: the person who raised the purchase does not hold its approval');
+update payment_request_steps set holder_ids = holder_ids || pg_temp.i('pm') where request_id = pg_temp.i('r7');
 select is(pg_temp.try('pm', pg_temp.decide('r7', 'project')) like '42501 separation of duties%', true, 'bill: the person who raised the purchase does not approve it here either');
 
 -- ── return and send again ──────────────────────────────────────────────────────────────────────────
@@ -311,13 +312,9 @@ insert into payment_request_erp_release (kind, ready) values ('erpnext', true) o
 select pg_temp.bill('d8', 'o8', 1) is not null as billed;
 select is(pg_temp.try('f1', pg_temp.linkq('l2', 'o8')), '23514 PR_ERP_ONE_BILL', 'connected system: an order with a bill takes no second one');
 -- No bill is made here, so these rules are asked by the approval alone.
-set local session_replication_role = replica;
-update procurements set is_subcontract = true where id = pg_temp.i('p-e1');
-set local session_replication_role = origin;
+select pg_temp.subcontract('p-e1');
 select is(pg_temp.try('f3', pg_temp.decide('e1', 'finance')), '23514 PR_SUBCONTRACT_CAPTURE', 'connected system: a subcontract bill goes through its own capture');
-set local session_replication_role = replica;
-update procurements set is_subcontract = false where id = pg_temp.i('p-e1');
-set local session_replication_role = origin;
+select pg_temp.subcontract('p-e1', false);
 update organizations set procurement_gates = '{"receipt_before_invoice": true}' where id = pg_temp.i('org');
 select is(pg_temp.try('f3', pg_temp.decide('e1', 'finance')), '23514 PR_GATE: gate_receipt_before_invoice', 'connected system: the purchase rules of the organisation hold');
 update organizations set procurement_gates = '{}' where id = pg_temp.i('org');
@@ -329,9 +326,18 @@ delete from external_domain_ownership where org_id = pg_temp.i('org');
 do $$ begin perform pg_temp.purchase('p14'), pg_temp.purchase('p15', '{"supplier":"sup2"}'), pg_temp.request('r14', 'p14'), pg_temp.ask('pm', pg_temp.decide('r14', 'project')),
   pg_temp.bill('m1', 'p14', 100, '{"date":"2027-01-01"}'), pg_temp.bill('m2', 'p14', 100, '{"date":"2027-01-01","ref":"INV-7"}'), pg_temp.bill('m3', 'p14', 101, '{"date":"2027-01-01"}'), pg_temp.bill('m4', 'p15', 100, '{"date":"2027-01-01"}'), pg_temp.bill('m5', 'p14', 100, '{"date":"2026-12-31"}'); end $$;
 create function pg_temp.similar(u text) returns text language plpgsql as $$
-declare v text; begin perform pg_temp.act(u); select string_agg(x ->> 'vi_number', ' ') into v from jsonb_array_elements(payment_request_similar_bills(pg_temp.i('r14'))) x; perform pg_temp.act(null); return coalesce(v, '-'); end $$;
+declare v text; begin perform pg_temp.act(u); select string_agg(x ->> 'number', ' ') into v from jsonb_array_elements(payment_request_similar_bills(pg_temp.i('r14'))) x; perform pg_temp.act(null); return coalesce(v, '-'); end $$;
 select is((select string_agg(k || ' ' || pg_temp.similar(k), ', ' order by k) from unnest(array['ad', 'en', 'f1', 'of', 'pm']) k), 'ad -, en -, f1 VI-m1, of -, pm -', 'similar bills: Finance sees the bill without a number that has the supplier, amount and date');
 select is(pg_temp.try('f1', pg_temp.decide('r14', 'documents')), 'waiting', 'similar bills: they never stop a decision');
+-- The screen reads them with the request. A person who is named for the documents check sees them also without the Finance level.
+select pg_temp.ask('ad', format('select payment_request_step_people_save(''documents'', %L::uuid[])', array[pg_temp.i('pm2')]));
+create function pg_temp.shown(u text) returns text language sql as $$
+  select pg_temp.try(u, format('select coalesce((select string_agg(x ->> ''number'', '' '') from jsonb_array_elements(payment_request_detail(%L) -> ''similar_bills'') x), ''-'')', pg_temp.i('r14'))) $$;
+select is((select string_agg(k || ' ' || pg_temp.shown(k), ', ' order by k) from unnest(array['ad', 'en', 'ex', 'f1', 'of', 'pm', 'pm2']) k),
+  'ad -, en -, ex -, f1 VI-m1, of P0002 payment request not found, pm -, pm2 VI-m1', 'similar bills: the request shows them to Finance and to the holder of the documents check');
+select is(pg_temp.try('f1', format('select payment_request_detail(%L) -> ''similar_bills'' -> 0', pg_temp.i('r14')))::jsonb,
+  jsonb_build_object('kind', 'bill', 'id', pg_temp.i('m1'), 'procurement_id', pg_temp.i('p14'), 'number', 'VI-m1', 'supplier_name', 'Supplier One', 'invoice_number', null,
+    'invoice_date', '2027-01-01', 'amount', 100.00, 'currency', 'IDR'), 'similar bills: each has the facts of SimilarBill in contract.ts');
 
 select is((select coalesce(string_agg(p.proname, ', '), '') from pg_proc p where p.pronamespace = 'public'::regnamespace
             and p.proname in ('payment_request_lock', 'payment_request_current_steps', 'payment_request_net', 'payment_request_live_bill_net', 'payment_request_project_covered', 'payment_request_open_next',

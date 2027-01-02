@@ -21,7 +21,6 @@ drop function public.payment_request_recompute_holders(uuid, uuid);
 drop function public.payment_request_open_step(uuid, text);
 drop function public.payment_request_notify_stuck(uuid);
 drop function public.payment_request_notify(uuid, uuid[], text, text, text);
-drop function public.payment_request_log(uuid, text, text, jsonb);
 drop function public.payment_request_refresh_readers(uuid);
 drop function public.payment_request_actor_reads(uuid);
 drop function public.payment_request_person_may_decide(text, uuid);

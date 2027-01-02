@@ -163,6 +163,7 @@ begin
   if p_decider is null or p_decider is not distinct from p_sender then return jsonb_build_object('reason', 'sender'); end if;         -- mut:pl_decider_sender
   if not exists (select 1 from public.profiles p where p.id = p_decider and p.org_id = p_org and p.role in ('Executive', 'Admin')     -- mut:pl_decider_role
                     and not public.is_light_role_key(p.built_in_role))                                                                -- mut:pl_decider_light
+     or public.billing_officer_key_held(p_decider)                                                                                    -- mut:pl_decider_billing
      or not coalesce(public.is_active_member(p_decider), false) then                                                                  -- mut:pl_decider_active
     return jsonb_build_object('reason', 'role');
   end if;
@@ -265,6 +266,7 @@ begin
   perform public.assert_feature_on((select public.auth_org_id()), 'procurement');
   perform public.payment_request_require_on();
   if (select public.auth_role()) is distinct from 'Finance' then raise exception 'only Finance makes a payment list' using errcode = '42501'; end if;   -- mut:pl_create_role
+  perform public.payment_request_refuse_billing_officer('makes payment lists');                                       -- mut:pl_create_billing
   if coalesce(char_length(btrim(p_title)), 0) not between 1 and 120 then
     raise exception 'a payment list needs a title of 1 to 120 characters' using errcode = '22023';
   end if;
@@ -282,6 +284,7 @@ begin
   perform public.assert_feature_on((select public.auth_org_id()), 'procurement');
   perform public.payment_request_require_on();
   if (select public.auth_role()) is distinct from 'Finance' then raise exception 'only Finance changes a payment list' using errcode = '42501'; end if;   -- mut:pl_addp_role
+  perform public.payment_request_refuse_billing_officer('changes payment lists');                                       -- mut:pl_addp_billing
   if coalesce(cardinality(p_purchase_ids), 0) not between 1 and 500 then raise exception 'choose 1 to 500 purchases' using errcode = '22023'; end if;
   v_list := public.payment_list_lock(p_list_id, array['draft', 'recalled']);
   if exists (select 1 from unnest(p_purchase_ids) u(id) where not exists (
@@ -302,6 +305,7 @@ begin
   perform public.assert_feature_on((select public.auth_org_id()), 'procurement');
   perform public.payment_request_require_on();
   if (select public.auth_role()) is distinct from 'Finance' then raise exception 'only Finance changes a payment list' using errcode = '42501'; end if;   -- mut:pl_addi_role
+  perform public.payment_request_refuse_billing_officer('changes payment lists');                                       -- mut:pl_addi_billing
   if p_items is null or jsonb_typeof(p_items) <> 'array' or jsonb_array_length(p_items) not between 1 and 500 then
     raise exception 'choose 1 to 500 bills or claims' using errcode = '22023';
   end if;
@@ -320,6 +324,7 @@ begin
   perform public.assert_feature_on((select public.auth_org_id()), 'procurement');
   perform public.payment_request_require_on();
   if (select public.auth_role()) is distinct from 'Finance' then raise exception 'only Finance changes a payment list' using errcode = '42501'; end if;   -- mut:pl_remove_role
+  perform public.payment_request_refuse_billing_officer('changes payment lists');                                     -- mut:pl_remove_billing
   v_list := public.payment_list_lock((select l.list_id from public.payment_list_lines l where l.id = p_line_id), array['draft', 'recalled']);
   update public.payment_list_lines set active = false where id = p_line_id and active;
   if not found then raise exception 'payment list line not found' using errcode = 'P0002'; end if;
@@ -338,6 +343,7 @@ begin
   perform public.assert_feature_on((select public.auth_org_id()), 'procurement');
   perform public.payment_request_require_on();
   if (select public.auth_role()) is distinct from 'Finance' then raise exception 'only Finance changes a payment list' using errcode = '42501'; end if;   -- mut:pl_move_role
+  perform public.payment_request_refuse_billing_officer('changes payment lists');                                       -- mut:pl_move_billing
   if p_position is null or p_position < 1 then raise exception 'a position is 1 or higher' using errcode = '22023'; end if;
   v_list := public.payment_list_lock((select l.list_id from public.payment_list_lines l where l.id = p_line_id), array['draft', 'recalled']);
   if not exists (select 1 from public.payment_list_lines l where l.id = p_line_id and l.active) then
@@ -362,6 +368,7 @@ begin
   perform public.assert_feature_on((select public.auth_org_id()), 'procurement');
   perform public.payment_request_require_on();
   if (select public.auth_role()) is distinct from 'Finance' then raise exception 'only Finance changes a payment list' using errcode = '42501'; end if;   -- mut:pl_date_role
+  perform public.payment_request_refuse_billing_officer('changes payment lists');                                       -- mut:pl_date_billing
   v_list := public.payment_list_lock((select l.list_id from public.payment_list_lines l where l.id = p_line_id), array['draft', 'recalled']);
   update public.payment_list_lines set planned_date = p_planned_date where id = p_line_id and active;
   if not found then raise exception 'payment list line not found' using errcode = 'P0002'; end if;
@@ -378,6 +385,7 @@ begin
   perform public.assert_feature_on((select public.auth_org_id()), 'procurement');
   perform public.payment_request_require_on();
   if (select public.auth_role()) is distinct from 'Finance' then raise exception 'only Finance sends a payment list' using errcode = '42501'; end if;   -- mut:pl_send_role
+  perform public.payment_request_refuse_billing_officer('sends payment lists');                                         -- mut:pl_send_billing
   v_list := public.payment_list_lock(p_list_id, array['draft', 'recalled']);
   if not exists (select 1 from public.payment_list_lines l where l.list_id = v_list.id and l.active) then                             -- mut:pl_send_empty
     raise exception 'PR_LIST_EMPTY: the payment list has no line' using errcode = '23514';
@@ -403,6 +411,7 @@ begin
   perform public.assert_feature_on((select public.auth_org_id()), 'procurement');
   perform public.payment_request_require_on();
   if (select public.auth_role()) is distinct from 'Finance' then raise exception 'only Finance recalls a payment list' using errcode = '42501'; end if;   -- mut:pl_recall_role
+  perform public.payment_request_refuse_billing_officer('recalls payment lists');                                     -- mut:pl_recall_billing
   v_list := public.payment_list_lock(p_list_id, array['sent']);                                                                       -- mut:pl_recall_state
   for l in select x.id, x.active from public.payment_list_lines x where x.list_id = v_list.id and x.decision is not null order by x.position loop
     update public.payment_list_lines set decision = null, comment = null where id = l.id;

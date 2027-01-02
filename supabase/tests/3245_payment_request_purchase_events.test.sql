@@ -4,6 +4,7 @@
 --   mut:pr_event_internal ... 'the decision on the request writes the project step once'
 --   mut:pr_event_open ....... 'an approved request keeps its state'
 --   mut:pr_event_own ........ 'an existing purchase that is rejected leaves its request alone'
+--                             and 'a returned request is not rejected: it stays with its requester'
 --   mut:pr_event_requester .. 'an approval by the requester does not count as the project approval'
 begin;
 create extension if not exists pgtap;
@@ -37,6 +38,9 @@ select is(pg_temp.notices('en', 'd'), 'Your payment request was cancelled', 'the
 
 do $$ begin perform pg_temp.purchase('p-e', '{"status":"Requested","approver":null}'), pg_temp.request('e', 'p-e'), pg_temp.ask('pm', pg_temp.go('p-e', 'Rejected', 'No')); end $$;
 select is(pg_temp.state('e'), 'waiting: project waiting', 'an existing purchase that is rejected leaves its request alone');
+
+do $$ begin perform pg_temp.made('h'), pg_temp.ask('pm', pg_temp.decide('h', 'project', 'return', 'Which site?')), pg_temp.ask('pm', pg_temp.go('p-h', 'Rejected', 'No')); end $$;
+select is((select status::text from procurements where id = pg_temp.i('p-h')) || ' ' || pg_temp.state('h'), 'Rejected returned: project returned', 'a returned request is not rejected: it stays with its requester');
 
 do $$ begin perform pg_temp.purchase('p-f', '{"status":"Requested","approver":null,"total":100}'), pg_temp.request('f', 'p-f', '{"made":true,"by":"pm"}'), pg_temp.ask('pm', pg_temp.go('p-f', 'Approved')); end $$;
 select is((select status::text from procurements where id = pg_temp.i('p-f')) || ' ' || pg_temp.state('f'), 'Approved waiting: project waiting', 'an approval by the requester does not count as the project approval');

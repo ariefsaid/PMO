@@ -1,6 +1,4 @@
 -- Rollback of 3235: each function is the stub of 3231 again and refuses with PR_NOT_BUILT. Roll back the later migrations of the range first.
-drop trigger zz_payment_request_purchase_closed on public.procurements;
-drop function public.payment_request_on_purchase_closed();
 create or replace function public.payment_request_save_draft(p_fields jsonb, p_request_id uuid default null, p_client_request_id uuid default null) returns jsonb
   language plpgsql volatile security definer set search_path = public, pg_temp as $$
 begin
@@ -101,10 +99,6 @@ drop function public.payment_request_draft_answer(uuid);
 drop function public.payment_request_take_purchase_facts(public.payment_requests, public.procurements);
 drop function public.payment_request_own_open(uuid);
 drop function public.payment_request_follow_documents(uuid, text, numeric);
-drop function public.payment_request_open_steps(uuid);
-drop function public.payment_request_project_skipped(uuid);
-drop function public.payment_request_step_valid(uuid, text);
-drop function public.payment_request_step_holders(uuid, text);
 drop function public.payment_request_live_bill_net(uuid);
 drop function public.payment_request_net(numeric, text, numeric);
-drop function public.payment_request_log(public.payment_requests, text, text, jsonb);
+drop function public.payment_request_log(uuid, text, text, jsonb);

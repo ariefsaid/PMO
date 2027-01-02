@@ -2,7 +2,7 @@
 -- A request moves to the fast track and back, one check approves it, and its withheld tax is chosen before the first payment.
 -- MUTATION NOTES (break the line tagged in 3242; an assertion of the named section must go red; restore):
 --   move ......... mut:pr_move_holder, pr_move_state, pr_move_reason, pr_move_off, pr_move_erp
---   first tax .... mut:pr_first_tax_role, pr_first_tax_org, pr_first_tax_payer, pr_first_tax_fast, pr_first_tax_paid
+--   first tax .... mut:pr_first_tax_role, pr_first_tax_erp, pr_first_tax_org, pr_first_tax_payer, pr_first_tax_fast, pr_first_tax_paid
 --   bills ........ mut:pr_bills_role, pr_bills_estimate, pr_bills_fast, pr_bills_unpaid
 begin;
 create extension if not exists pgtap;
@@ -71,6 +71,23 @@ select is(pg_temp.try('f2', pg_temp.tax((pg_temp.req('r3')).bill_id, 'pph23', 0)
 select is(pg_temp.try('f2', pg_temp.tax((pg_temp.req('r1')).bill_id)), '23514 PR_BAD_STATE', 'first tax: not on a bill of the normal route');
 select pg_temp.bill('d1', 'p3', 5) is not null as billed;
 select is(pg_temp.try('f2', pg_temp.tax(pg_temp.i('d1'))), '23514 PR_BAD_STATE', 'first tax: not on a direct bill');
+-- The switch goes off after the bill was made. The tax is chosen and the bill is paid, by the same people and with the same checks.
+update organizations set payment_requests_enabled = false where id = pg_temp.i('org');
+select is((select string_agg(k || ' ' || pg_temp.try(k, pg_temp.tax((pg_temp.req('r3')).bill_id, 'pph23', 2)), ', ' order by k) from unnest(array['ad', 'en', 'f1', 'f2', 'fu', 'of', 'pm']) k),
+  'ad ok, en 42501 not authorized, f1 42501 PR_PAYER_APPROVER, f2 ok, fu 42501 LIGHT_ACCOUNT, of P0002 bill not found, pm 42501 not authorized', 'first tax, switch off: the same people choose it');
+select is(pg_temp.try('f2', pg_temp.tax((pg_temp.req('r3')).bill_id, 'pph23', 0)) || ', ' || pg_temp.try('f2', pg_temp.tax((pg_temp.req('r1')).bill_id)), '23514 PR_TAX_TYPE, 23514 PR_BAD_STATE', 'first tax, switch off: every other check stays');
+create function pg_temp.tax_then_pay(u text, k text) returns text language plpgsql as $$
+declare v text; begin
+  begin v := pg_temp.ask(u, pg_temp.tax((pg_temp.req(k)).bill_id, 'pph23', 2)) || ' ' || pg_temp.ask(u, pg_temp.pay(k, 50)); raise exception 'undo' using errcode = 'UNDO0';
+  exception when sqlstate 'UNDO0' then return v; end;
+end $$;
+select is(pg_temp.try('f2', pg_temp.pay('r3', 50)) || ' > ' || pg_temp.tax_then_pay('f2', 'r3'), '23514 PR_TAX_NOT_CHOSEN > ok Scheduled', 'first tax, switch off: the bill is paid after the choice');
+insert into external_domain_ownership (org_id, external_tier, domain) values (pg_temp.i('org'), 'erpnext', 'procurement');
+update payment_request_erp_release set ready = false where kind = 'erpnext';
+select is(pg_temp.try('f2', pg_temp.tax((pg_temp.req('r3')).bill_id, 'pph23', 2)), 'P0001 PR_ERP_OWNED', 'first tax, switch off: a connected system that is not released still refuses it');
+update payment_request_erp_release set ready = true where kind = 'erpnext';
+delete from external_domain_ownership where org_id = pg_temp.i('org');
+update organizations set payment_requests_enabled = true where id = pg_temp.i('org');
 select is(pg_temp.ask('f2', pg_temp.tax((pg_temp.req('r3')).bill_id, 'pph4_2', 3)) || ' ' || pg_temp.ask('f2', pg_temp.tax((pg_temp.req('r3')).bill_id, 'pph23', 2)), 'ok ok', 'first tax: it may change while nothing is paid');
 select is((select b.withheld_amount || ' ' || b.withheld_pph_type from procurement_invoices b where b.payment_request_id = pg_temp.i('r3')) || ' ' || ((pg_temp.req('r3')).tax_confirmed_at is not null), '2.00 pph23 true', 'first tax: the bill holds it');
 select is(pg_temp.ask('f2', pg_temp.pay('r3', 50)), 'Scheduled', 'first tax: then the bill is paid');
@@ -92,5 +109,17 @@ update payments set amount = 109 where status = 'Paid' and invoice_id = (pg_temp
 select is(pg_temp.fast('f1'), 'N-r4 false', 'bills: a paid bill leaves the list');
 update organizations set payment_requests_enabled = false where id = pg_temp.i('org');
 select is(pg_temp.fast('f1'), 'N-r4 false', 'bills: the list does not need payment requests to be on');
+
+-- ── a purchase that was approved while its request was on the fast track ─────────────────────────────
+-- Back on the normal route that approval is the project approval, while the purchase still states the facts of the request.
+update organizations set payment_requests_enabled = true where id = pg_temp.i('org');
+do $$ declare k text; begin foreach k in array array['same', 'more'] loop
+  perform pg_temp.purchase('p-' || k, '{"status":"Requested","approver":null,"total":100}'), pg_temp.request('r-' || k, 'p-' || k, '{"made":true,"handling":"fast_track"}'); end loop; end $$;
+set local session_replication_role = replica; update procurements set budget_category = null, total_value = case id when pg_temp.i('p-more') then 120 else 100 end where id in (pg_temp.i('p-same'), pg_temp.i('p-more')); set local session_replication_role = origin;
+select is(pg_temp.ask('pm', format('select transition_procurement(%L, ''Approved'', ''Fine'')::text', pg_temp.i('p-' || k))) || ' ' || pg_temp.try('f1', format('select payment_request_move_route(%L, ''normal'', ''No hurry'') ->> ''handling''', pg_temp.i('r-' || k))), 'ok normal', 'moved back: ' || k)
+  from unnest(array['same', 'more']) k;
+do $$ declare k text; begin foreach k in array array['same', 'more'] loop perform pg_temp.ask('f1', format('select payment_request_move_route(%L, ''normal'', ''No hurry'') ->> ''handling''', pg_temp.i('r-' || k))); end loop; end $$;
+select is(pg_temp.steps('r-same'), 'project done, documents waiting, tax waiting, fast_track not_used', 'moved back: the approval of the purchase counts');
+select is(pg_temp.steps('r-more'), 'project waiting, fast_track not_used', 'moved back: an approval of another amount does not');
 select * from finish();
 rollback;

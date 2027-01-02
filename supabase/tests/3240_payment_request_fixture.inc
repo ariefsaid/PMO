@@ -1,5 +1,5 @@
 -- The data that the files 3240 to 3247 share. Each file reads it inside its own transaction, as the owner of the database, so nothing stays.
--- Two functions of the first story are replaced here by a plain answer, and only while they still refuse with PR_NOT_BUILT.
+-- Every function is the real one. Only the send is replaced by pg_temp.request and pg_temp.resend, so a test can start at any state.
 create function pg_temp.i(s text) returns uuid language sql immutable as $$ select md5('payment-request-3240-' || s)::uuid $$;
 create function pg_temp.act(u text) returns void language sql as $$
   select set_config('request.jwt.claims', case when u is null then '' else json_build_object('sub', pg_temp.i(u), 'role', 'authenticated')::text end, true) $$;
@@ -31,22 +31,6 @@ begin
   perform pg_temp.act(null);
   return v;
 end $$;
-
-do $standin$
-begin
-  if (select prosrc from pg_proc where oid = 'public.payment_request_project_holders(uuid)'::regprocedure) like '%PR_NOT_BUILT%' then
-    create or replace function public.payment_request_project_holders(p_request_id uuid) returns uuid[]
-      language sql stable security definer set search_path = public, pg_temp as $f$
-      select coalesce(array_agg(s.profile_id order by s.profile_id), '{}') from public.payment_requests r
-        join public.spend_approvers s on s.org_id = r.org_id and s.project_id = r.project_id
-       where r.id = p_request_id and public.payment_request_person_may_hold(s.profile_id) $f$;
-  end if;
-  if (select prosrc from pg_proc where oid = 'public.payment_request_subcontract_capture_required(uuid)'::regprocedure) like '%PR_NOT_BUILT%' then
-    create or replace function public.payment_request_subcontract_capture_required(p_procurement_id uuid) returns boolean
-      language sql stable security definer set search_path = public, pg_temp as $f$
-      select p.is_subcontract from public.procurements p where p.id = p_procurement_id $f$;
-  end if;
-end $standin$;
 
 insert into organizations (id, name, default_currency, default_timezone, built_in_roles_enabled) values
   (pg_temp.i('org'), 'Requests Org', 'IDR', 'UTC', true), (pg_temp.i('other'), 'Requests Other', 'IDR', 'UTC', true);
@@ -91,6 +75,19 @@ begin
   set local session_replication_role = origin;
   return pg_temp.i(k);
 end $$;
+-- Turns a purchase into a subcontract with a recorded scope, whose bills go through their own capture. p_on false turns it back.
+create function pg_temp.subcontract(k text, p_on boolean default true) returns void language plpgsql as $$
+begin
+  set local session_replication_role = replica;
+  update procurements set is_subcontract = p_on where id = pg_temp.i(k);
+  delete from purchase_order_lines where po_id = pg_temp.i('po-' || k);
+  delete from purchase_orders where id = pg_temp.i('po-' || k);
+  if p_on then
+    insert into purchase_orders (id, org_id, procurement_id, currency) select pg_temp.i('po-' || k), p.org_id, p.id, p.currency from procurements p where p.id = pg_temp.i(k);
+    insert into purchase_order_lines (id, org_id, po_id, revision, boq_item_id, quantity, rate, unit) select gen_random_uuid(), o.org_id, o.id, 1, gen_random_uuid(), 1, 1, 'm' from purchase_orders o where o.id = pg_temp.i('po-' || k);
+  end if;
+  set local session_replication_role = origin;
+end $$;
 -- A direct bill on a purchase.
 create function pg_temp.bill(k text, p text, a numeric, c jsonb default '{}') returns uuid language plpgsql as $$
 begin
@@ -125,8 +122,7 @@ create function pg_temp.file(k text, d text, f text) returns void language sql a
 -- What a send does with the steps: a new round, then the steps that are due.
 create function pg_temp.open(k text) returns void language plpgsql as $$
 begin
-  if (select handling from payment_requests where id = pg_temp.i(k)) = 'fast_track' then perform payment_request_open_step(pg_temp.i(k), 'fast_track');
-  else perform payment_request_open_next(pg_temp.i(k)); end if;
+  perform payment_request_open_next(pg_temp.i(k));
   perform payment_request_refresh_readers(pg_temp.i(k));
 end $$;
 create function pg_temp.resend(k text) returns void language plpgsql as $$
