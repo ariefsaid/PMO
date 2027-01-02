@@ -337,4 +337,5 @@ describe('ERP-connected bill (amounts sent as fixed rows) — AC-VWH-031', () =>
   });
 });
 
-const render: typeof rtlRender = (ui, options) => rtlRender(ui, { ...options, wrapper: StepEntryProvider });
+const render = ((ui: Parameters<typeof rtlRender>[0], options?: Parameters<typeof rtlRender>[1]) =>
+  rtlRender(ui, { ...options, wrapper: StepEntryProvider })) as typeof rtlRender;

@@ -40,14 +40,14 @@ export const Figures: React.FC<{ rows: readonly { key: string; label: React.Reac
 );
 
 /** One choice out of a few under its label, with its helper and its error. Nothing is chosen until the person chooses. On a phone the buttons share the width and are 44 pixels high. */
-export function ChoiceGroup<T extends string>({ label, required, value, onChange, options, helper, error }: {
-  label: React.ReactNode; required?: boolean; value: T | null; onChange: (next: T) => void; options: readonly { value: T; label: string }[]; helper?: React.ReactNode; error?: React.ReactNode;
+export function ChoiceGroup<T extends string>({ label, required, value, onChange, options, disabled, helper, error }: {
+  label: React.ReactNode; required?: boolean; value: T | null; onChange: (next: T) => void; options: readonly { value: T; label: string }[]; disabled?: boolean; helper?: React.ReactNode; error?: React.ReactNode;
 }) {
   const id = useId();
   return (
     <div className="flex min-w-0 flex-col gap-2 max-sm:w-full">
       <span className="text-control font-semibold text-foreground"><span id={`${id}-label`}>{label}</span>{required && <span aria-hidden className="ml-0.5 text-destructive">*</span>}</span>
-      <ToggleGroup value={value} onValueChange={onChange} aria-labelledby={`${id}-label`} aria-required={required} className="max-sm:w-full"
+      <ToggleGroup value={value} onValueChange={onChange} disabled={disabled} aria-labelledby={`${id}-label`} aria-required={required} className="max-sm:w-full"
         aria-describedby={[helper != null && `${id}-help`, error != null && `${id}-err`].filter(Boolean).join(' ') || undefined}>
         {options.map((option) => <ToggleGroupItem key={option.value} value={option.value} className="max-sm:h-11 max-sm:flex-1">{option.label}</ToggleGroupItem>)}
       </ToggleGroup>
