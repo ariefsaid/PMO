@@ -16,14 +16,16 @@
 create index expense_claim_lines_link_idx on public.expense_claim_lines (claim_id) include (org_id, id, procurement_id, amount) where procurement_id is not null;
 
 -- The claim lines of these projects that name a purchase. Advances are never cost, so only claims.
+-- The purchase has the organisation and the project of the claim now. 3280 refuses a move, and this read asks again: a purchase of another project never removes a cost.
 create function public.claim_line_purchases(p_org uuid, p_projects uuid[])
   returns table(line_id uuid, claim_id uuid, procurement_id uuid, amount numeric, status text)
   language sql stable set search_path = public, pg_temp as $$
   select l.id, l.claim_id, l.procurement_id, l.amount, c.status::text
     from public.expense_claim_lines l join public.expense_claims c on c.id = l.claim_id and c.org_id = p_org
+    join public.procurements pr on pr.id = l.procurement_id and pr.org_id = p_org and pr.project_id = c.project_id   -- mut:link_same_project mut:link_same_org
    where l.org_id = p_org and l.procurement_id is not null and c.project_id = any (p_projects) and c.kind = 'claim'
 $$;
-comment on function public.claim_line_purchases(uuid, uuid[]) is 'The claim lines of these projects that name the purchase they paid. Each cost figure asks its own rule whether that purchase counts.';
+comment on function public.claim_line_purchases(uuid, uuid[]) is 'The claim lines of these projects that name the purchase they paid, while that purchase is on the project of the claim. Each cost figure asks its own rule whether that purchase counts.';
 revoke all on function public.claim_line_purchases(uuid, uuid[]) from public, anon, authenticated;
 grant execute on function public.claim_line_purchases(uuid, uuid[]) to service_role;
 

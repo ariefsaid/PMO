@@ -2,6 +2,7 @@
 -- A line adds nothing when its purchase counts in any work order of the project. A purchase of no work order leaves the line on the work order of the claim.
 -- The cost page then takes the line out of the part without a work order, so that the project total counts the spending once.
 -- A claim of which nothing counts stays in the list without an amount (reason counted-with-purchase). A claim of which a part counts shows that part.
+-- An engineer reads that reason only when they can open each purchase, or read the work order that carries its cost. Otherwise the neutral reason outside-basis. The cost is the same.
 -- Tests: supabase/tests/3306_claim_link_in_costs.test.sql. Rollback: rollback/3309_claim_link_in_work_order_cost_down.sql.
 
 -- The lines that add nothing to work order cost. p_bills and p_balances are the bills and the purchase balances that the cost read counts in a work order,
@@ -237,7 +238,18 @@ begin
     from claim_rows k where not k.counted
   union all
   select 'expense_claim', k.id, p_project_id, k.work_order_id, k.discipline_id, k.on_date, k.claim_number, k.currency,
-         null::text, 'counted-with-purchase', null::numeric, null::text, null::uuid
+         null::text,
+         -- The four roles read the cost of every work order. An engineer does not, so the reason must not tell them of a hidden purchase.
+         case when public.auth_role() in ('Admin', 'Executive', 'Finance', 'Project Manager') or not exists (
+                select 1 from public.expense_claim_lines l
+                 where l.claim_id = k.id and l.org_id = v_org and l.procurement_id is not null
+                   and not exists (select 1 from public.procurements_masked m where m.id = l.procurement_id)                                        -- the purchases that the reader can open
+                   and not exists (select 1 from bill_amounts b where b.procurement_id = l.procurement_id and b.cost is distinct from 0
+                                      and b.work_order_id in (select public.actor_engineer_work_orders()))                                           -- mut:link_hidden_bill
+                   and not exists (select 1 from remainders r where r.id = l.procurement_id and r.cost is distinct from 0
+                                      and r.work_order_id in (select public.actor_engineer_work_orders())))                                          -- mut:link_hidden_balance
+              then 'counted-with-purchase' else 'outside-basis' end,                                                                                 -- mut:link_hidden_reason
+         null::numeric, null::text, null::uuid
     from claim_cost k where k.carried                                                                      -- mut:link_wo_shown
   union all
   select 'other_revenue', md5(p_project_id::text || ':' || coalesce(w.currency, '?'))::uuid,

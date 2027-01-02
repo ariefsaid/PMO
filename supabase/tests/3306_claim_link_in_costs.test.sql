@@ -27,9 +27,14 @@
 --   mut:link_used_risk ...... 'the company dashboard: the order and its claim put no project at risk'
 --   mut:link_used_category .. 'budget left by category: an unpaid order carries its paid claim'
 --   mut:link_used_ratio ..... 'the company dashboard: the share of the budget holds the order once'
+--   mut:link_same_project ... 'a purchase that is on another project now: the claim keeps its cost'
+--   mut:link_same_org ....... 'a purchase of another organisation: the claim keeps its cost'
+--   mut:link_hidden_reason .. 'an engineer reads no purchase reason for a purchase that they cannot open'
+--   mut:link_hidden_bill .... 'a purchase with its bill on a work order of the engineer: the reason names it'
+--   mut:link_hidden_balance . 'a purchase paid without a bill on a work order of the engineer: the reason names it'
 begin;
 create extension if not exists pgtap;
-select plan(97);
+select plan(112);
 
 -- ── fixture ─────────────────────────────────────────────────────────────────────────────────────────
 create function pg_temp.u(k text) returns uuid language sql immutable as $$ select md5('cl3306-' || k)::uuid $$;
@@ -159,6 +164,26 @@ select is(pg_temp.record('two', 'twoc'), 'counted 50', 'the record shows the par
 select is(pg_temp.cost('pair') || ' ' || pg_temp.wo('pair'), '1030 1030', 'each line asks its own purchase, also over two claims');
 select is(pg_temp.cost('zero') || ' ' || pg_temp.wo('zero'), '1000 1000', 'a payment of zero is no cost, so the line counts');
 select is(pg_temp.cost('erp') || ' ' || pg_temp.wo('erp'), '1000 1000', 'a purchase that only the accounting system holds does not count here, so the line counts');
+
+-- ── a purchase that is on another project now ───────────────────────────────────────────────────────
+-- The guards refuse such a move. The reader of the link asks again, so that a purchase of another project never removes a cost.
+reset role;
+select pg_temp.project(k) from unnest(array['away','dest','awayopen','awayorg']) k;
+select pg_temp.buy('awayp', 'away', 1000), pg_temp.claim('awayc', 'away', '[[1000, "awayp"]]', 'Paid', 'away1');
+select pg_temp.buy('awayopenp', 'awayopen'), pg_temp.claim('awayopenc', 'awayopen', '[[1000, "awayopenp"]]', 'Approved');
+select pg_temp.buy('awayorgp', 'awayorg', 1000), pg_temp.claim('awayorgc', 'awayorg', '[[1000, "awayorgp"]]', 'Paid', 'awayorg1');
+set local role authenticated;
+select is(pg_temp.cost('away') || ' ' || pg_temp.wo('away'), '1000 1000', 'before the move: the spending counts once');
+select is(pg_temp.used('awayopen'), 'project 1000, line 1000', 'before the move: the open order carries the claim');
+reset role;
+update procurements set project_id = pg_temp.u('dest') where id in (pg_temp.u('awayp'), pg_temp.u('awayopenp'));
+update procurements set org_id = pg_temp.u('org2') where id = pg_temp.u('awayorgp');
+select is((select count(*)::int from claim_line_purchases(pg_temp.u('org'), array[pg_temp.u('away'), pg_temp.u('awayopen'), pg_temp.u('dest')])), 0, 'a purchase that is on another project now gives no link, on either project');
+select is((select count(*)::int from claim_line_purchases(pg_temp.u('org'), array[pg_temp.u('awayorg')])), 0, 'a purchase of another organisation: the claim keeps its cost');
+set local role authenticated;
+select is(pg_temp.cost('away') || ' ' || pg_temp.wo('away') || ' ' || pg_temp.record('away', 'awayc'), '1000 1000 counted 1000', 'a purchase that is on another project now: the claim keeps its cost');
+select is(pg_temp.cost('dest'), '1000', 'a purchase that is on another project now: that project has the cost of the purchase');
+select is(pg_temp.used('awayopen'), 'project 1000, line 1000', 'an order that is on another project now: the claim keeps its amount in the approval figures');
 
 -- ── goods in stock, categories and years ────────────────────────────────────────────────────────────
 reset role;
@@ -307,6 +332,36 @@ select is((select string_agg(f::regprocedure::text, ', ') from unnest(array['cla
             where has_function_privilege('authenticated', f::regprocedure, 'execute') or has_function_privilege('anon', f::regprocedure, 'execute')), null, 'no client calls the inner functions');
 select ok(not has_function_privilege('anon', 'public.claim_lines_in_spend_approval(uuid[])', 'execute'), 'a visitor calls none of them');
 select ok(not has_function_privilege('anon', 'public.claims_on_open_orders(uuid[])', 'execute'), 'a visitor reads no claim on an order');
+
+-- ── the reason names no purchase that the reader cannot open ────────────────────────────────────────
+-- The engineer works on work order 1 and not on 2. They open their own purchases only. The cost is the same for every reader.
+update organizations set built_in_roles_enabled = true where id = pg_temp.u('org');
+insert into auth.users (id, email) values (pg_temp.u('field'), 'cl3306-field@example.invalid');
+insert into profiles (id, org_id, full_name, email, role, status, built_in_role) values (pg_temp.u('field'), pg_temp.u('org'), 'Made-up Field Engineer', 'cl3306-field@example.invalid', 'Engineer', 'active', 'engineer');
+select pg_temp.project('field');
+update work_orders set responsible_person_id = pg_temp.u('field') where id = pg_temp.u('field1');
+select pg_temp.buy('hidp', 'field', 1000, 'field2'), pg_temp.claim('hidc', 'field', '[[1000, "hidp"]]', 'Paid', 'field1');
+select pg_temp.buy('ownp', 'field', 100, 'field2'), pg_temp.claim('ownc', 'field', '[[100, "ownp"]]', 'Paid', 'field1');
+select pg_temp.buy('herep', 'field', 10, 'field1'), pg_temp.claim('herec', 'field', '[[10, "herep"]]', 'Paid', 'field1');
+select pg_temp.buy('balp', 'field'), pg_temp.claim('balc', 'field', '[[1, "balp"]]', 'Paid', 'field1');
+select pg_temp.claim('mixc', 'field', '[[3, "ownp"], [4, "hidp"]]', 'Paid', 'field1');
+insert into purchase_orders (id, org_id, procurement_id, po_number, status, currency, work_order_id) values (pg_temp.u('balo'), pg_temp.u('org'), pg_temp.u('balp'), 'CL-BAL', 'Draft', 'IDR', pg_temp.u('field1'));
+insert into payments (org_id, procurement_id, status, date, amount, currency) values (pg_temp.u('org'), pg_temp.u('balp'), 'Paid', '2026-05-10', 1, 'IDR');
+update procurements set requested_by_id = pg_temp.u(case when id = pg_temp.u('ownp') then 'field' else 'fin' end) where project_id = pg_temp.u('field');
+create function pg_temp.order_cost() returns numeric language sql as $$
+  select trim_scale(sum(amount::numeric)) from work_order_cost_amounts(pg_temp.u('field')) where work_order_id = pg_temp.u('field1') and reason = 'counted' $$;
+set local role authenticated; select pg_temp.act_as('field');
+select is((select count(*)::int from procurements where id = pg_temp.u('hidp')) || ' ' || (select count(*)::int from work_order_cost_amounts(pg_temp.u('field')) where work_order_id = pg_temp.u('field2')), '0 0', 'the engineer opens neither the purchase nor the cost of its work order');
+select is(pg_temp.record('field', 'hidc'), 'outside-basis no amount', 'an engineer reads no purchase reason for a purchase that they cannot open');
+select is(pg_temp.record('field', 'mixc'), 'outside-basis no amount', 'one purchase of the claim that the engineer cannot open is enough for the neutral reason');
+select is(pg_temp.record('field', 'ownc'), 'counted-with-purchase no amount', 'a purchase that the engineer asked for: the reason names it');
+select is(pg_temp.record('field', 'herec'), 'counted-with-purchase no amount', 'a purchase with its bill on a work order of the engineer: the reason names it');
+select is(pg_temp.record('field', 'balc'), 'counted-with-purchase no amount', 'a purchase paid without a bill on a work order of the engineer: the reason names it');
+select is(pg_temp.order_cost(), 11::numeric, 'the engineer reads the cost of the work order without the claims that add nothing');
+select pg_temp.act_as('fin');
+select is(pg_temp.record('field', 'hidc') || ', ' || pg_temp.order_cost(), 'counted-with-purchase no amount, 11', 'Finance reads the reason of the purchase and the same cost');
+reset role;
+update organizations set built_in_roles_enabled = false where id = pg_temp.u('org');
 
 -- ── an accounting system that holds the ledger ──────────────────────────────────────────────────────
 insert into external_org_bindings (org_id, external_tier, site_url, secret_ref, status) values (pg_temp.u('org'), 'erpnext', 'https://ledger.invalid', 'MADE_UP_NAME', 'active');
