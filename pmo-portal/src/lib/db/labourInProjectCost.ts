@@ -20,6 +20,8 @@ export interface LabourCountEffect { currency: string; fingerprint: string; proj
 
 export interface LabourCountRecord {
   kind: 'purchase' | 'claim'; id: string; projectName: string; title: string; party: string | null; paidOn: string | null; amount: string;
+  /** The claim names a purchase that counts, so it adds nothing here. */
+  countedWithPurchase: boolean;
 }
 /** `rows` holds at most 200 records; `count` and `total` cover all of them. */
 export interface LabourCountDoubleCheck { count: number; total: string; rows: LabourCountRecord[] }
@@ -62,7 +64,7 @@ export async function getLabourCountDoubleCheck(from: string): Promise<LabourCou
     count: typeof d.count === 'number' ? d.count : refuse(), total: decimal(d.total),
     rows: list(d.rows).map((r) => ({
       kind: r.kind === 'purchase' || r.kind === 'claim' ? r.kind : refuse(), id: text(r.id), projectName: text(r.project_name), title: text(r.title),
-      party: orNull(text, r.party), paidOn: orNull(text, r.paid_on), amount: decimal(r.amount),
+      party: orNull(text, r.party), paidOn: orNull(text, r.paid_on), amount: decimal(r.amount), countedWithPurchase: r.counted_with_purchase === true,
     })),
   };
 }

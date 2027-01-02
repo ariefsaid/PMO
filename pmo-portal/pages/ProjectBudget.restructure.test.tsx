@@ -24,6 +24,7 @@ const state = vi.hoisted(() => ({
     usedPercent: null as number | null, atRisk: false,
   },
   procurements: { data: [] as unknown[], isPending: false, isError: false, refetch: vi.fn() },
+  finances: undefined as unknown,
   pushRows: [] as unknown[],
   archiveTargets: { data: [] as unknown[], refetch: vi.fn().mockResolvedValue({ data: [], error: null }) },
   projectionRows: [] as unknown[],
@@ -72,6 +73,7 @@ vi.mock('@/src/hooks/useBudget', () => ({
 vi.mock('@/src/hooks/useProcurements', () => ({ useProjectProcurements: () => state.procurements }));
 vi.mock('@/src/hooks/useBudgetSpendingRecords', () => ({ useBudgetSpendingRecords: () => ({ records: [], time: [], isPending: false, isError: false, refetch: vi.fn() }) }));
 vi.mock('@/src/hooks/useProjectPosition', () => ({ useBudgetPosition: () => state.position }));
+vi.mock('@/src/hooks/useProjectFinances', () => ({ useProjectFinances: () => ({ data: state.finances }) }));
 vi.mock('@/src/hooks/useBudgetUsed', () => ({ useBudgetUsed: () => state.budgetUsed }));
 vi.mock('@/src/hooks/useProfileNames', () => ({ useProfileNames: () => ({ data: [], isPending: false }) }));
 vi.mock('@/src/hooks/useOrgCurrency', () => ({ useOrgCurrency: () => 'USD' }));
@@ -182,6 +184,7 @@ beforeEach(() => {
     budgetComparisonKnown: false, usedPercent: null, atRisk: false,
   };
   state.procurements = { data: [], isPending: false, isError: false, refetch: vi.fn() };
+  state.finances = undefined;
   state.pushRows = [];
   state.archiveTargets = { data: [], refetch: vi.fn().mockResolvedValue({ data: [], error: null }) };
   state.projectionRows = [];
@@ -303,6 +306,33 @@ describe('ProjectBudget Option A', () => {
     expect(row).toHaveTextContent('$70');
     expect(row).toHaveTextContent('30%');
     expect(row).toHaveTextContent('Over budget');
+  });
+
+  describe('a paid claim of an open order (OD-DP-2)', () => {
+    const openOrderAndClaim = (claimsOnOrders?: string) => {
+      state.versions.data = [active() as unknown as BudgetVersionWithItems];
+      Object.assign(state.position, { ledgerBasis: 'pmo', budget: 100, spent: 60, openCommitment: '60.00', consumption: claimsOnOrders ? '60.00' : '120.00', budgetComparisonKnown: true });
+      state.position.rows = [{ category: 'Labor', budget: 100, actual: 60 }];
+      state.procurements.data = [{ status: 'Ordered', budget_category: 'Labor', open_commitment: 60, total_value: 60, currency: 'USD' }];
+      state.finances = { actuals: { categories: [{ category: 'Labor', mapped: true, amount: '60.00', ...(claimsOnOrders ? { claims_on_orders: claimsOnOrders } : {}) }] } };
+      renderPage();
+      const figures = screen.getByRole('region', { name: 'Budget figures' });
+      return { left: within(figures).getByText('Left after open orders').closest('[data-testid="stat-tile"]')!, row: screen.getByRole('row', { name: /Labor/u }) };
+    };
+
+    it('counts once in what is left of the project and of its category', () => {
+      const { left, row } = openOrderAndClaim('60.00');
+      expect(left).toHaveTextContent('$40');
+      expect(row).toHaveTextContent('On track');
+      expect(screen.queryByText(/over after open orders|over budget after open orders/)).not.toBeInTheDocument();
+    });
+
+    it('a claim that names no purchase counts beside the order', () => {
+      const { left, row } = openOrderAndClaim();
+      expect(left).toHaveTextContent('20');
+      expect(row).toHaveTextContent('Over budget');
+      expect(screen.getByText(/Labor is \$20 over budget after open orders/)).toBeInTheDocument();
+    });
   });
 
   it.each([['spending', 130, 0], ['open orders', 30, 80]])('uses the same short over-budget status for %s', (_case, actual, order) => {
