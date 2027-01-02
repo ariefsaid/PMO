@@ -27,6 +27,7 @@ import { Badge, StatusDotProvider, StatusPill } from '@/src/components/blocks/St
 import { Switch } from '@/src/components/blocks/Switch';
 import { SectionNavigation, Tabs } from '@/src/components/blocks/Tabs';
 import { TimesheetGrid, type TimesheetDay } from '@/src/components/blocks/TimesheetGrid';
+import { TextLink } from '@/src/components/blocks/TextLink';
 import { Tooltip } from '@/src/components/blocks/Tooltip';
 import { TwoLineCell } from '@/src/components/blocks/TwoLineCell';
 import { VarianceCell } from '@/src/components/blocks/VarianceCell';
@@ -163,6 +164,10 @@ export const blocksMtoZ: GalleryPart[] = [
   ] },
   { id: 'blocks/Toast', states: [{ state: 'opens', draw: (s) => <ToastButtons s={s} /> }] },
   { id: 'blocks/Tooltip', states: [{ state: 'opens', draw: (s) => <Tooltip content={s.long} title={s.w.help}><Button variant="outline" data-gallery-hover>{s.w.hover}</Button></Tooltip> }] },
+  { id: 'blocks/TextLink', states: [
+    { state: 'variants', draw: (s) => <Stack><span><TextLink to="/">{s.w.open}</TextLink></span><span><TextLink onClick={s.noop}>{s.w.view}</TextLink></span></Stack> },
+    { state: 'long', draw: (s) => <Narrow><TextLink to="/">{s.long}</TextLink></Narrow> },
+  ] },
   { id: 'blocks/TwoLineCell', states: [
     { state: 'basic', draw: (s) => <TwoLineCell title={s.w.itemA} subtitle={s.w.code} /> },
     { state: 'long', draw: (s) => <Narrow><Stack><TwoLineCell title={s.long} subtitle={s.money} /><TwoLineCell title={s.long} titleLines={2} /></Stack></Narrow> },
