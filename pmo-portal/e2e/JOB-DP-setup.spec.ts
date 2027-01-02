@@ -9,6 +9,7 @@ import { test, expect, type Locator, type Page } from '@playwright/test';
 import ExcelJS from 'exceljs';
 import { ORG_ID, cleanupAll, need, ok, ownProject, runId, serviceClient, sqlAsOwner } from './support/jobFixtures';
 import { roleJobUser } from './support/roleJobUser';
+import { orgDay } from './support/orgDay';
 import { exactly, pickComboboxOption } from './helpers';
 
 test.setTimeout(180_000);
@@ -177,8 +178,8 @@ test('JOB-DP-4 an Equipment Manager enters the monthly cost of an owned machine 
   const run = runId('dpe');
   const manager = await roleJobUser(db, 'equipment_manager', runId('dpe-em'));
   // The next 1 November, so the move is always one that has not started.
-  const now = new Date();
-  const november = `1 Nov ${now.getFullYear() + (now.getMonth() >= 9 ? 1 : 0)}`;
+  const [year, month] = (await orgDay()).split('-').map(Number);
+  const november = `1 Nov ${year + (month >= 11 ? 1 : 0)}`;
   try {
     const south = await project(`${run} South Warehouse`);
     const east = await project(`${run} East Plant`);
