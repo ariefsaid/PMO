@@ -493,6 +493,7 @@ cd ~/Coding/frappe-docker-pmo && docker compose -p pmo-erpnext -f pwd.yml exec -
 #    ERPNEXT_BENCH_API_KEY / ERPNEXT_BENCH_API_SECRET  (the Playwright process talks to the bench directly)
 #    LOCAL_BENCH_KEY / LOCAL_BENCH_SECRET              (same pair, forwarded to the served functions for secret_ref 'local-bench')
 #    E2E_INLINE_KEY / E2E_INLINE_SECRET                (same pair, forwarded to the served functions for secret_ref 'e2e-inline'; AC-ENA-040 needs it)
+#    AC_ENA_050_TEST_ONLY_KEY / _SECRET and AC_ENA_051_TEST_ONLY_KEY / _SECRET  (same pair, for those two specs' own secret_ref)
 #    ERPNEXT_SWEEP_SECRET=<any test value>            (spec and served sweep must agree; serve-functions forwards it)
 #    DEMO_ERP_WEBHOOK_SECRET=local-e2e-webhook-secret  (must equal the Vault value seed.sql creates under that name)
 #    ERPNEXT_TEST_FAULTS=1
