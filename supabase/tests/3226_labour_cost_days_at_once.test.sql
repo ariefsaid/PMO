@@ -5,11 +5,12 @@
 -- only finish the work of a mark that is there.
 -- MUTATION NOTES (break the rule; the named assertion must go red; restore):
 --   3226: delete every mark of the organisation (mut:own_marks) ... 'LCD-101 ...'   3226: pg_advisory_xact_lock in mut:refresh_lock ... 'LCD-103 ...'
+--   3220: pg_advisory_xact_lock in mut:lock_no_queue ............. 'LCD-111 ...'   3225: drop mut:effect_lock ........................ 'LCD-110 ...'
 --   3226: drop mut:mark_lock or mut:start_lock ................... 'LCD-104 ...'   3226: drop "for share" ........................... 'LCD-105 ...'
 begin;
 create extension if not exists pgtap;
 create extension if not exists dblink with schema extensions;
-select plan(26);
+select plan(27);
 create function pg_temp.k(tail text) returns uuid language sql immutable as $$ select ('32261000-0000-0000-0000-' || lpad(tail, 12, '0'))::uuid $$;
 select dblink_connect(c, format('dbname=%s user=%s password=postgres host=%s port=%s', current_database(), current_user,
   coalesce(host(inet_server_addr()), 'supabase_db_pmo-portal'), coalesce(inet_server_port(), 5432))) from unnest(array['one', 'two']) c;
@@ -136,17 +137,17 @@ end $$;
 select is(pg_temp.beside(q), 'waits 1, confirm done, then true', 'LCD-110 beside a confirm: ' || q) from (values
   ('labour_conditional_interval_gate()'), ('labour_class_conditional_gate()'), ('labour_count_effect(''move'', ''2026-03-01'', false)')) v(q);
 
--- An entry that waits for its timesheet does not hold the lock of a confirm.
+-- A confirm that waits for a change does not stand in front of other changes. They would wait for it, and it for the first change.
 select dblink_exec('two', 'begin');
-select pg_temp.run('two', format('perform 1 from timesheets where id = %L for update', pg_temp.k('31')));
+select pg_temp.run('two', pg_temp.hours('41', 7));
 select dblink_exec('one', 'set lock_timeout = 0');
-select dblink_send_query('one', pg_temp.hours('41', 7));
+select dblink_send_query('one', format('select labour_count_lock(%L)::text', pg_temp.k('a')));
 select pg_sleep(0.5);
-select is(dblink_is_busy('one'), 1, 'LCD-111 an entry waits for its timesheet');
-select is(pg_try_advisory_lock(hashtextextended('labour_count:' || pg_temp.k('a'), 0)), true, 'LCD-111 and a confirm can go on');
-select pg_advisory_unlock(hashtextextended('labour_count:' || pg_temp.k('a'), 0));
+select is(dblink_is_busy('one'), 1, 'LCD-111 a confirm waits for a change that is not saved');
+select is(pg_try_advisory_lock_shared(hashtextextended('labour_count:' || pg_temp.k('a'), 0)), true, 'LCD-111 and another change goes on');
+select pg_advisory_unlock_shared(hashtextextended('labour_count:' || pg_temp.k('a'), 0));
 select dblink_exec('two', 'rollback');
-select * from dblink_get_result('one') as t(x text);
+select is((select count(*) from dblink_get_result('one') as t(x text)), 1::bigint, 'LCD-111 and then the confirm goes on');
 select * from dblink_get_result('one') as t(x text);
 
 select is(pg_temp.clean(), 'done', 'LCD-106 nothing is left');

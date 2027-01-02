@@ -131,10 +131,6 @@ begin
   end if;
   v_changed := format(v_changed, tg_argv[0]);
   execute format('select array(select distinct c.org_id from (%s) c order by 1)', v_changed) into v_orgs;
-  -- An approval locks its timesheet and then marks. An entry takes the two in the same order, or they stop each other.
-  if tg_table_name = 'timesheet_entries' then
-    execute format('select 1 from public.timesheets t where t.id in (select c.timesheet_id from (%s) c) order by t.id for share', v_changed);   -- mut:sheet_first
-  end if;
   -- The lock of labour_count_lock, shared: a change and the start of counting wait for each other, so the one that is later sees the
   -- other. Changes do not wait for each other.
   if tg_table_name = 'labour_cost_settings' then
