@@ -46,9 +46,10 @@ select ok((select prosecdef and provolatile = 's' and proconfig = array['search_
 select ok(has_function_privilege('authenticated', 'public.my_waiting_decisions()', 'execute') and not has_function_privilege('anon', 'public.my_waiting_decisions()', 'execute'),
   'signed-in people may read the list, and visitors may not');
 
+-- PostgreSQL shows only the first 1,023 characters of a statement. A kind is known by its step there: dr_ok, or the step dr that 3382 puts before it.
 -- In this connection three kinds had a waiting record. The statements of the other kinds were never prepared, so they take no memory.
 select is((select array_agg(k order by k) from unnest('{dr_ok,wo_ok,dl_ok,quantity_change,certificate,transfer_receipt,equipment_plan,stock_writeoff,attendance_decision,order_receiving,check_in}'::text[]) k
-    where exists (select 1 from pg_backend_memory_contexts m where m.name = 'CachedPlanSource' and (m.ident ~ ('with ' || k || ' as ') or m.ident ~ ('select ''' || k || '''::text')))),
+    where exists (select 1 from pg_backend_memory_contexts m where m.name = 'CachedPlanSource' and (m.ident ~ ('(with|,)\s+' || replace(k, '_ok', '') || '(_ok)? as ') or m.ident ~ ('select ''' || k || '''::text')))),
   '{dl_ok,dr_ok,wo_ok}'::text[], 'the connection holds the statements of the three kinds that waited, and of no other kind');
 select * from finish();
 rollback;
