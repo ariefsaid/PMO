@@ -1,6 +1,7 @@
 // @e2e-isolation: self-isolated — unique invite email (Date.now()), admin invites Engineer, edge fn called + profiles row created; skips unless SUPABASE_FUNCTIONS_URL is set (edge runtime is disabled in config.toml).
 import { test, expect, type Page } from '@playwright/test';
 import { pickComboboxOption, signIn } from './helpers';
+import { expectJobEvents, installJobTap } from './support/jobAnalytics';
 
 /**
  * AC-INV-001  Administration › Users › Invite — real cross-stack journey (ops-admin-surface S7
@@ -66,6 +67,7 @@ const EDGE_RUNTIME_SERVED = Boolean(process.env.SUPABASE_FUNCTIONS_URL);
     // Date.now() guarantees a fresh email each run (no DUPLICATE_EMAIL collision with prior runs).
     const email = `ac-inv-001-${Date.now()}@invite.test`;
 
+    await installJobTap(page);
     await signIn(page, 'admin@acme.test');
     await page.goto('/administration');
     await waitReady(page);
@@ -110,6 +112,7 @@ const EDGE_RUNTIME_SERVED = Boolean(process.env.SUPABASE_FUNCTIONS_URL);
     // the test honestly with the real status code. (The primary fix for the 503 churn — Playwright
     // writing artifacts into the edge-runtime's watched tree — is the out-of-worktree `outputDir` in
     // playwright.config.ts; this retry is defence-in-depth for an occasional first-call cold-start.)
+    for (const job of ['ADM-1', 'CF-HR-6']) await expectJobEvents(page, job, ['user_job_started']);
     let response = await submitInvite(page, inviteDialog);
     for (let attempt = 0; attempt < 4 && response.status() === 503; attempt++) {
       await page.waitForTimeout(2500);
@@ -131,5 +134,6 @@ const EDGE_RUNTIME_SERVED = Boolean(process.env.SUPABASE_FUNCTIONS_URL);
     // The cell states the job role and, with the built-in role set on, the access level under it.
     await expect(newRow.getByRole('cell', { name: /^Engineer( Engineer)?$/ })).toBeVisible();
     await expect(newRow.getByText('Active')).toBeVisible();
+    for (const job of ['ADM-1', 'CF-HR-6']) await expectJobEvents(page, job, ['user_job_started', 'user_job_done']);
   },
 );

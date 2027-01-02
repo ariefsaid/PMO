@@ -16,6 +16,7 @@ import { loadEnv } from 'vite';
 import { signIn, pickComboboxOption, requireServiceRoleKey, SEED_PASSWORD } from './helpers';
 import { prepareImprestTopUp, prepareOutOfPlanClaim } from './support/imprestJourneySetup';
 import { orgToday } from './support/jobJourney';
+import { expectJobEvents, installJobTap } from './support/jobAnalytics';
 import { requireMatchingLocalSupabaseUrls } from '../src/lib/testing/localSupabaseUrl';
 
 const ORG_ID = process.env.E2E_ORG_ID ?? '00000000-0000-0000-0000-000000000001';
@@ -343,6 +344,36 @@ test('AC-IMP-090 Finance approves another person top-up request', async ({ page 
   await expect(page.getByRole('button', { name: 'Approve', exact: true })).toHaveCount(0, {
     timeout: 15_000,
   });
+});
+
+test('AC-IMP-090 Finance pays a top-up another person approved', async ({ page }) => {
+  await prepareImprestTopUp(floatId, 'requested');
+  const topUp = need(
+    'top-up',
+    await admin!.from('imprest_replenishments').select('id').eq('float_id', floatId).eq('kind', 'replenishment').single(),
+  );
+  // The custodian asked and the Admin approves, so Finance is the third person and may pay.
+  await rpc(await asUser('admin@acme.test'), 'approve top-up', 'transition_imprest_replenishment', {
+    p_id: topUp.id,
+    p_to: 'Approved',
+  });
+  const reference = `E2E-${Date.now()}`;
+  await installJobTap(page);
+  await signIn(page, 'finance@acme.test');
+  await page.goto(`/imprest/${floatId}`);
+  await page.getByRole('button', { name: 'Pay', exact: true }).click();
+  const pay = page.getByRole('dialog');
+  await pay.getByLabel('Payment reference (optional)').fill(reference);
+  for (const job of ['AP-5', 'CF-FIN-5']) await expectJobEvents(page, job, ['user_job_started']);
+  await pay.getByRole('button', { name: 'Pay', exact: true }).click();
+  await expect(page.getByRole('button', { name: 'Pay', exact: true })).toHaveCount(0, {
+    timeout: 15_000,
+  });
+  for (const job of ['AP-5', 'CF-FIN-5']) await expectJobEvents(page, job, ['user_job_started', 'user_job_done']);
+  // No event of the payment carries its reference, an amount of the float, the project's name or the person.
+  expect(await page.evaluate(() => JSON.stringify((window as unknown as { __pmoAnalyticsTap: unknown[] }).__pmoAnalyticsTap))).not.toMatch(new RegExp(`${reference}|${tag}|\\b(?:500000|5000000)\\b|Priya|finance@`));
+  const paid = need('paid top-up', await admin!.from('imprest_replenishments').select('status').eq('id', topUp.id).single());
+  expect(paid.status).toBe('Paid');
 });
 
 test('AC-IMP-090 Admin pays the approved top-up and sees restored cash with reconciled receipts', async ({
