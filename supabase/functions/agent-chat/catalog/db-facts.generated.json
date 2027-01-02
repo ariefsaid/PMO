@@ -46202,7 +46202,8 @@
       "argumentNames": [
         "p_projects",
         "line_id",
-        "in_project_cost"
+        "in_project_cost",
+        "in_open_order"
       ],
       "execute": true
     },
@@ -46265,6 +46266,17 @@
         "signed_headroom"
       ],
       "execute": false
+    },
+    {
+      "schema": "public",
+      "name": "claims_on_open_orders",
+      "arguments": "p_projects uuid[]",
+      "argumentNames": [
+        "p_projects",
+        "project_id",
+        "amount"
+      ],
+      "execute": true
     },
     {
       "schema": "public",
@@ -48548,6 +48560,17 @@
         "p_projects",
         "p_from",
         "p_to"
+      ],
+      "execute": false
+    },
+    {
+      "schema": "public",
+      "name": "dp_list_after",
+      "arguments": "p_now text[], p_new text[], p_before jsonb",
+      "argumentNames": [
+        "p_now",
+        "p_new",
+        "p_before"
       ],
       "execute": false
     },

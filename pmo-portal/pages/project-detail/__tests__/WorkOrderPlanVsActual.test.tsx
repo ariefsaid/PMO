@@ -257,6 +257,7 @@ describe('WorkOrderPlanVsActual', () => {
         line({ workOrderId: 'A', source: 'equipment_usage', amount: null, reason: 'no-rate', quantity: 6, quantityUnit: 'hours' }),
         line({ workOrderId: 'A', source: 'equipment_usage', amount: null, reason: 'no-rate', quantity: 1, quantityUnit: 'days' }),
         line({ workOrderId: 'A', source: 'purchase_order', amount: null, reason: 'commitment', reference: 'PO-1' }),
+        line({ workOrderId: 'A', source: 'expense_claim', amount: null, reason: 'counted-with-purchase', reference: 'EC-1' }),
       ],
     });
     render(<WorkOrderPlanVsActual projectId="p1" />, { wrapper: MemoryRouter });
@@ -266,6 +267,8 @@ describe('WorkOrderPlanVsActual', () => {
     expect(within(basis).getByText('Equipment days (kept apart)').nextSibling?.textContent).toBe('1');
     expect(within(basis).getByText('Equipment days (kept apart)').closest('dl')).toBeTruthy();
     expect(within(basis).getByText(/Commitment, not summed/)).toBeTruthy();
+    expect(within(basis).getByText('Counted with its purchase')).toBeTruthy();
+    expect(within(basis).queryByText('Not part of project actuals')).toBeNull();
   });
 
   it('AC-WPVA-015 the split action is offered to Finance, not to a Project Manager; an Engineer sees no card', () => {

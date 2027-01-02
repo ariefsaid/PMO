@@ -949,6 +949,9 @@ end $function$;
 -- labour_count_double_check: last definition 3225.
 -- drops: labour_count_double_check(date) | "with found as materialized (" | the same line, without the claim lines that a counted purchase carries.
 -- drops: labour_count_double_check(date) | "select 'claim', c.id, c.project_id, p.name, c.title, null, d.on_day, c.amount" | the same line, without the claim lines that a counted purchase carries.
+-- drops: labour_count_double_check(date) | "case when paid.undated then public.procurement_paid_pre_tax(pr) else public.procurement_paid_pre_tax_between(pr, p_from, null) end as amount" | the same line, and a column after it that says if the record counts with its purchase.
+-- drops: labour_count_double_check(date) | "), known as (select * from found where amount <> 0)" | the same rule, and a claim that counts with its purchase stays in the list.
+-- drops: labour_count_double_check(date) | "'party', r.party, 'paid_on', r.paid_on, 'amount', round(r.amount, 2)::text) order by r.paid_on desc nulls last, r.id)" | the same fields and order, and counted_with_purchase.
 create or replace function public.labour_count_double_check(p_from date) returns jsonb
 language plpgsql stable security definer set search_path = public, pg_temp as $$
 declare v_org uuid := public.labour_cost_gate();
