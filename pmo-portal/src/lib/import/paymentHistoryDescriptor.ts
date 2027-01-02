@@ -157,6 +157,7 @@ export function makePaymentHistoryImportDescriptor(
     entityDisplay: L('paymentRequestsImport:history.entity', 'request history'),
     entityDisplayOne: L('paymentRequestsImport:history.entity', 'request history'),
     maxRows: PAYMENT_IMPORT_MAX_ROWS,
+    allowCsv: true,
     template: {
       version: 1,
       example: {
@@ -185,6 +186,7 @@ export function makePaymentHistoryImportDescriptor(
       F('documentLinks', 'document_links', ['Document links', 'Tautan dokumen'], false, { ...hidden, hint: L('paymentRequestsImport:history.hint.list', 'Put | between two values') }),
     ],
     serverRows: {
+      finishWithoutChanges: true,
       batchSize: ROWS_PER_CALL,
       groupOf: (cells) => (cells.sourceRowId ?? '').trim(),
       check: async (sent) => {
@@ -200,7 +202,7 @@ export function makePaymentHistoryImportDescriptor(
       save: async (sent) => {
         const { batchId, allowedHosts } = session;
         const rows = sent.map(toRow);
-        const saved = await calls.importSave({ rows, batchId, allowedHosts });
+        const saved = rows.length > 0 ? await calls.importSave({ rows, batchId, allowedHosts }) : { rows: [] };
         rows.forEach((row) => session.sent.add(row.n));
         // A repeated key is refused only when the good row with that key is stored first, so the other rows wait for the last call.
         if (session.rows.every((row) => !agreed(row) || session.sent.has(row.n))) {

@@ -4,11 +4,9 @@
  * Goal oracles: Finance types an accounting reference, imports the references of a spreadsheet and gets one file with every row of the period.
  * An Admin loads the requests of the old system from a made-up file, and sees what happened to each row, each project total and each document link.
  */
-import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { test, expect, type Locator, type Page } from '@playwright/test';
 import ExcelJS from 'exceljs';
-import { readCsvGrid } from '../src/lib/import/readCsvGrid';
 import { need, orgToday, serviceClient } from './support/jobJourney';
 import { sqlAsOwner } from './support/jobFixtures';
 import { createJobRoleUser, removeJobOrganization } from './support/jobRoleUser';
@@ -167,8 +165,7 @@ test('JOB-PR-S5 an Admin loads the history of the old system and sees what happe
     await page.getByRole('textbox', { name: /allowed document hosts/i }).fill('files.example.test');
     await page.getByRole('button', { name: 'Next', exact: true }).click();
     const wizard = page.getByRole('dialog', { name: WIZARD });
-    const sample = readCsvGrid(readFileSync(SAMPLE, 'utf8')).rows.map((cells) => cells.map((cell) => cell.text));
-    await wizard.getByLabel(/choose an \.xlsx file/i).setInputFiles(await fileOf(sample));
+    await wizard.getByLabel(/choose an \.xlsx file/i).setInputFiles(SAMPLE);
     await wizard.getByRole('button', { name: 'Next' }).click();
     await expect(wizard.getByText('Project code PRJ-Z does not exist')).toBeVisible({ timeout: 30_000 });
     await expect(wizard.getByText('Left out: invoice INV-204 of this supplier is already entered by hand')).toBeVisible();
@@ -201,9 +198,13 @@ test('JOB-PR-S5 an Admin loads the history of the old system and sees what happe
     await page.getByRole('button', { name: 'Import history' }).click();
     await page.getByRole('textbox', { name: /allowed document hosts/i }).fill('files.example.test');
     await page.getByRole('button', { name: 'Next', exact: true }).click();
-    await wizard.getByLabel(/choose an \.xlsx file/i).setInputFiles(await fileOf(sample));
+    await wizard.getByLabel(/choose an \.xlsx file/i).setInputFiles(SAMPLE);
     await wizard.getByRole('button', { name: 'Next' }).click();
     await expect(wizard.getByText('Project code PRJ-Z does not exist')).toBeVisible({ timeout: 30_000 });
-    await expect(wizard.getByRole('button', { name: /^Load / })).toBeDisabled();
+    await wizard.getByRole('button', { name: 'Load 0 rows' }).click();
+    await wizard.getByRole('button', { name: 'Done' }).click({ timeout: 30_000 });
+    const repeated = page.getByRole('dialog', { name: 'History import finished' });
+    await expect(repeated.getByTestId('history-unchanged')).toContainText('7');
+    await expect(repeated.getByRole('table', { name: 'Total per project' })).toBeVisible();
   } finally { await own.remove(); }
 });

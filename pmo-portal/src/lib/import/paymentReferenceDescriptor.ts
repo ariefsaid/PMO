@@ -4,7 +4,7 @@ import type { ImportDescriptor, RowOutcome, ServerRow } from './types';
 import { keyText, labelOf, makeField } from './importShared';
 
 // second-upload: the database answers "unchanged" for a reference that is already stored, and the wizard does not send that row.
-export const PAYMENT_IMPORT_MAX_ROWS = 5000;
+export const PAYMENT_IMPORT_MAX_ROWS = 20000;
 /** Small enough that an interrupted save keeps most of its progress. The database takes at most 500 rows in one call. */
 const ROWS_PER_CALL = 200;
 /** The words of the file for the record that takes the reference. They are the same in both languages. */
@@ -79,6 +79,7 @@ export function makePaymentReferenceImportDescriptor(
     entityDisplay: L('paymentRequestsImport:reference.entity', 'accounting references'),
     entityDisplayOne: L('paymentRequestsImport:reference.entityOne', 'accounting reference'),
     maxRows: PAYMENT_IMPORT_MAX_ROWS,
+    allowCsv: true,
     template: { version: 1, example: { requestNumber: 'PP-0001', reference: 'ACC-2026-0001', entity: 'request' }, lists: { entity: [...KINDS] } },
     fields: [
       F('requestNumber', L('paymentRequestsImport:reference.field.number', 'Request number'), ['request_number', 'Request number', 'Nomor permintaan', 'No. permintaan'], true, { previewSize: 170 }),

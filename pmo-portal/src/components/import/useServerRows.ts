@@ -148,6 +148,7 @@ export function useServerRows({ serverRows, active, waiting, accepted, refused, 
     let again = run.current !== null;
     if (!run.current) {
       const planned = calls.current.map((rows) => rows.filter((r) => isToSave(ready.outcomes.get(r.index)))).filter((rows) => rows.length > 0);
+      if (planned.length === 0 && server.finishWithoutChanges) planned.push([]);
       run.current = { calls: planned, next: 0, total: planned.flat().length, answers: new Map(), refused: 0 };
     }
     const r = run.current;
