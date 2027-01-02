@@ -86,6 +86,8 @@ case "${1:-}" in
     docker exec -i "$db" psql -U postgres -qX < <(cat scripts/perf/daily-sales-seed.sql scripts/perf/daily-profit-seed.sql) | tail -2
     # 20,000 payment requests with their lists: the load opens those screens too, and stops when the lists are missing.
     docker exec -i "$db" psql -U postgres -qX < scripts/perf/payment-requests-seed.sql > /dev/null
+    # The harder state: named approvers of spending.
+    docker exec -i "$db" psql -h localhost -U supabase_admin -d postgres -qX < scripts/perf/zz-named.sql
     sql -c 'vacuum analyze' 2>/dev/null
     # `supabase status` needs the API container that the limits replace, so read it first.
     status="$(supabase status -o env 2>/dev/null)"
