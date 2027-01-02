@@ -24,4 +24,4 @@ scripts/perf/limited-server.sh free; round free-nobody
 p < scripts/perf/zz-named.sql
 round free-named; inner free-named
 scripts/perf/limited-server.sh pro; round pro-named
-p -c 'truncate public.spend_approvers' ; round pro-nobody
+p -c 'set session_replication_role = replica' -c 'delete from public.spend_approvers'; round pro-nobody
