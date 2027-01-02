@@ -39,6 +39,9 @@ test.skip(!READY, 'AC-SAR-071-gate-off-unassigned: SUPABASE_FUNCTIONS_URL/SUPABA
 
 test.setTimeout(120_000);
 
+/** A bench account that AC-PB-003 uses too. The first spec that needs it makes it. */
+const VAT_ACCOUNT = 'Progress Billing VAT - PSC';
+
 test.describe('AC-SAR-071: require_project_on_si=false allows null projectId -> ERP commits project-less SI + Unassigned rollup', () => {
   test('a null-projectId SI on gate-OFF org -> ERP commits, sales_invoices.project_id=NULL, revenue view Unassigned bucket', async () => {
     const admin = createClient(AUTH_URL, SERVICE_KEY);
@@ -107,9 +110,13 @@ test.describe('AC-SAR-071: require_project_on_si=false allows null projectId -> 
       const templateFilter = encodeURIComponent(JSON.stringify([['company', '=', 'PMO Smoke Co'], ['is_default', '=', 1], ['disabled', '=', 0]]));
       const defaults = await benchGet<Array<{ name: string }>>(`/api/resource/Sales%20Taxes%20and%20Charges%20Template?filters=${templateFilter}`);
       if (!defaults.length) {
+        const accountFilter = encodeURIComponent(JSON.stringify([['name', '=', VAT_ACCOUNT]]));
+        if (!(await benchGet<unknown[]>(`/api/resource/Account?filters=${accountFilter}`)).length) {
+          await benchPost('Account', { account_name: 'Progress Billing VAT', parent_account: 'Duties and Taxes - PSC', company: 'PMO Smoke Co', is_group: 0, account_type: 'Tax' });
+        }
         ownTaxTemplate = (await benchPost<{ name: string }>('Sales Taxes and Charges Template', {
           title: `SAR071 ${suffix}`, company: 'PMO Smoke Co', is_default: 1,
-          taxes: [{ charge_type: 'On Net Total', account_head: 'Progress Billing VAT - PSC', description: 'PPN 12%', rate: 12 }],
+          taxes: [{ charge_type: 'On Net Total', account_head: VAT_ACCOUNT, description: 'PPN 12%', rate: 12 }],
         })).name;
       }
 
