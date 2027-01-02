@@ -157,6 +157,7 @@ test('JOB-PC-S2 Finance sees what happens to each row, saves the good rates and 
   const table = wizard.getByRole('table');
   // The reason keeps room for its sentence, and stands inside the window.
   const reasons = table.getByRole('columnheader', { name: /What happens/ });
+  await waitForFonts(page);
   await expect(reasons).toBeInViewport({ ratio: 1 });
   await waitForFonts(page);
   await expect.poll(async () => (await reasons.boundingBox())!.width).toBeGreaterThanOrEqual(260);

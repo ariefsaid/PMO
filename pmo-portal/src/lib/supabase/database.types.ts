@@ -36573,10 +36573,6 @@ export type Database = {
           isSetofReturn: true
         }
       }
-      labour_rate_import: {
-        Args: { p_rows: Json; p_save: boolean }
-        Returns: Json
-      }
       labour_rate_input: {
         Args: { p: Json; p_org: string }
         Returns: {
