@@ -63245,6 +63245,9 @@
       "argumentNames": [
         "p_project_id",
         "procurement_id",
+        "category",
+        "currency",
+        "origin",
         "paid",
         "actuals_as_of"
       ],
