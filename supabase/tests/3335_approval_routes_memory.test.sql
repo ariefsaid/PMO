@@ -9,7 +9,7 @@
 --   mut:no_claims_no_work, mut:no_requests_no_work . '... no waiting record, no figures'
 begin;
 create extension if not exists pgtap;
-select plan(17);
+select plan(18);
 
 CREATE FUNCTION public._was_3335_actuals(p_project_ids uuid[], p_by_category boolean)
  RETURNS TABLE(project_id uuid, ledger_basis text, currency text, budget_currency text, active_budget_amount text, spent text, open_commitment text, consumption text, complete boolean, used_ratio text, used_percent text, consumption_variance text, risk_eligible boolean, at_risk boolean, actuals_by_category jsonb)
@@ -781,6 +781,7 @@ create or replace function public.spend_approval_project_figures(p_project_ids u
 select set_config('request.jwt.claims', json_build_object('sub', pg_temp.id('YAdmin'), 'role', 'authenticated')::text, true) \g /dev/null
 set local role authenticated;
 select is_empty($$select * from public.get_expense_claim_approval_routes(array[gen_random_uuid()])$$, 'claims: no waiting record, no figures');
+select is_empty($$select * from public.get_procurement_approval_routes(array[gen_random_uuid()])$$, 'purchases: no waiting record, no figures');
 reset role;
 
 -- who may call, and with whose rights
