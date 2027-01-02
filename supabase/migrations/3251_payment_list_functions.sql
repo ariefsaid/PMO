@@ -2,40 +2,30 @@
 -- A list moves draft -> sent -> ready -> done. A recall makes it recalled, which is edited as a draft. The last decision makes it ready.
 -- A list is done when no Pay line has an amount left. A line is:
 --   on the list     active
---   removed         not active and not decided
+--   removed         not active and not decided. Finance also takes an unpaid line out of a ready list, with a comment that the history keeps.
 --   Not now         not active, decision not_now. The bill can go on a later list.
 --   paid            not active, decision pay, paid_at set
---   rest moved      not active, decision pay, no paid_at: a part was paid here, and the rest went on a later list
+--   ended           not active, decision pay, no paid_at: it was paid outside this list, or a part was paid here and the rest went on a later list
+-- A decision is for an amount: the open amount of that moment. The line is payable up to that amount and never above what is still open.
+-- A payment of a bill or a claim ends its line on a ready list in the same transaction, whoever records the payment and where.
 -- The open amount of a bill is what the supplier still receives: gross less withheld tax and back-charges, less Paid payments. Back-charges are in it
 -- because guard_payment_net_of_deduction (1186) never lets that part be paid. A Paid payment without a bill applies to the oldest bills first.
 -- The requester of a line is the requester of its request. For a bill without a request it is the requester of the purchase, for a claim the claimant.
 -- Locks: a list row is locked before its lines change. Additions of one organisation go one after the other, and payment_list_lines_active_uq holds the
 -- rule that a bill or a claim is active on one list.
--- New internal parts, closed to every role: payment_list_item_facts, payment_list_lock, payment_list_may_read,
--- payment_list_log, payment_list_finish, payment_list_decider_refusal, payment_list_add_sources, payment_list_close_decision.
+-- New internal parts, closed to every role: payment_list_item_facts, payment_list_line_rest, payment_list_lock, payment_list_may_read,
+-- payment_list_log, payment_list_finish, payment_list_source_paid, payment_list_decider_refusal, payment_list_add_sources, payment_list_close_decision.
 -- drops: payment_list_create(text,date) | "raise exception 'PR_NOT_BUILT: this function is not built yet' using errcode = '0A000';" | the stub body
 -- drops: payment_list_add_from_purchases(uuid,uuid[]) | "raise exception 'PR_NOT_BUILT: this function is not built yet' using errcode = '0A000';" | the stub body
 -- drops: payment_list_add_items(uuid,jsonb) | "raise exception 'PR_NOT_BUILT: this function is not built yet' using errcode = '0A000';" | the stub body
--- drops: payment_list_remove(uuid) | "raise exception 'PR_NOT_BUILT: this function is not built yet' using errcode = '0A000';" | the stub body
+-- drops: payment_list_remove(uuid,text) | "raise exception 'PR_NOT_BUILT: this function is not built yet' using errcode = '0A000';" | the stub body
 -- drops: payment_list_move(uuid,integer) | "raise exception 'PR_NOT_BUILT: this function is not built yet' using errcode = '0A000';" | the stub body
 -- drops: payment_list_set_date(uuid,date) | "raise exception 'PR_NOT_BUILT: this function is not built yet' using errcode = '0A000';" | the stub body
 -- drops: payment_list_send(uuid,uuid) | "raise exception 'PR_NOT_BUILT: this function is not built yet' using errcode = '0A000';" | the stub body
 -- drops: payment_list_recall(uuid) | "raise exception 'PR_NOT_BUILT: this function is not built yet' using errcode = '0A000';" | the stub body
 -- drops: payment_list_decide(uuid,text,text) | "raise exception 'PR_NOT_BUILT: this function is not built yet' using errcode = '0A000';" | the stub body
 -- drops: payment_list_mark_rest_pay(uuid) | "raise exception 'PR_NOT_BUILT: this function is not built yet' using errcode = '0A000';" | the stub body
--- drops: payment_request_bill_open_amount(uuid) | "raise exception 'PR_NOT_BUILT: this function is not built yet' using errcode = '0A000';" | the stub body
 -- Test: supabase/tests/3251_payment_list_functions.test.sql. Rollback: rollback/3251_payment_list_functions_down.sql.
-
--- ── the open amount ────────────────────────────────────────────────────────────────────────────────
-create or replace function public.payment_request_bill_open_amount(p_invoice_id uuid) returns numeric
-  language plpgsql stable security definer set search_path = public, pg_temp as $$
-begin
-  return (select o.open_amount
-            from public.procurement_invoices i
-           cross join lateral public.payment_list_open_amounts(i.org_id, array[i.procurement_id]) o
-           where i.id = p_invoice_id and o.invoice_id = i.id);
-end $$;
-revoke all on function public.payment_request_bill_open_amount(uuid) from public, anon, authenticated, service_role;
 
 -- ── what a line shows ──────────────────────────────────────────────────────────────────────────────
 -- One row for each bill and claim of the organisation among the ids. An id of another organisation gives no row.
@@ -73,6 +63,13 @@ create function public.payment_list_item_facts(p_org uuid, p_bills uuid[], p_cla
 $$;
 revoke all on function public.payment_list_item_facts(uuid, uuid[], uuid[]) from public, anon, authenticated, service_role;
 
+-- What is left to pay of a line: what is open on its bill or claim, and never more than the amount of the decision less what this list paid.
+create function public.payment_list_line_rest(p_line public.payment_list_lines, p_open numeric) returns numeric
+  language sql immutable set search_path = public, pg_temp as $$
+  select greatest(least(p_open, p_line.decided_amount - p_line.paid_amount), 0)                                                       -- mut:pl_rest_decided
+$$;
+revoke all on function public.payment_list_line_rest(public.payment_list_lines, numeric) from public, anon, authenticated, service_role;
+
 -- ── shared steps ───────────────────────────────────────────────────────────────────────────────────
 -- Locks the list and refuses a state that the step does not take. A list of another organisation is a missing list.
 create function public.payment_list_lock(p_list_id uuid, p_states text[]) returns public.payment_lists
@@ -89,7 +86,7 @@ begin
 end $$;
 revoke all on function public.payment_list_lock(uuid, text[]) from public, anon, authenticated, service_role;
 
--- Whether the caller reads the list: the rule of the policies of payment_lists (3250).
+-- Whether the caller reads the list: the rule of the policies of payment_lists (3250). The Billing Officer is refused by each function with its reason.
 create function public.payment_list_may_read(p_list public.payment_lists) returns boolean
   language sql stable set search_path = public, pg_temp as $$
   select coalesce(p_list.org_id = (select public.auth_org_id()) and (select public.is_active_member()) and (select public.actor_may_see_prices_now())
@@ -106,7 +103,7 @@ create function public.payment_list_log(p_org uuid, p_list_id uuid, p_line_id uu
 $$;
 revoke all on function public.payment_list_log(uuid, uuid, uuid, text, text, jsonb) from public, anon, authenticated, service_role;
 
--- Ends a ready list when nothing is left to pay. A line that was paid outside the list has nothing open and ends here too.
+-- Ends each line of a ready list that has nothing left to pay, and the list with its last line.
 create function public.payment_list_finish(p_org uuid, p_list_id uuid) returns text
   language plpgsql volatile set search_path = public, pg_temp as $$
 declare v_status text;
@@ -115,7 +112,8 @@ begin
     from public.payment_list_item_facts(p_org,
            array(select x.source_id from public.payment_list_lines x where x.list_id = p_list_id and x.active and x.source_kind = 'bill'),
            array(select x.source_id from public.payment_list_lines x where x.list_id = p_list_id and x.active and x.source_kind = 'claim')) f
-   where l.list_id = p_list_id and l.active and l.source_kind = f.source_kind and l.source_id = f.source_id and f.state <> 'live'
+   where l.list_id = p_list_id and l.active and l.source_kind = f.source_kind and l.source_id = f.source_id
+     and (f.state <> 'live' or public.payment_list_line_rest(l, f.open_amount) <= 0)                                                 -- mut:pl_finish_line
      and exists (select 1 from public.payment_lists p where p.id = p_list_id and p.status = 'ready');
   update public.payment_lists p set status = 'done', updated_at = now()
    where p.id = p_list_id and p.status = 'ready'
@@ -125,6 +123,30 @@ begin
   return v_status;
 end $$;
 revoke all on function public.payment_list_finish(uuid, uuid) from public, anon, authenticated, service_role;
+
+-- A payment of a bill or a claim reaches the ready lists that hold it. A payment without a bill applies to the oldest bills of its purchase, so every
+-- line of the purchase is read again. The purchase or the claim is locked by its payment, and then the lists in one order.
+create function public.payment_list_source_paid() returns trigger
+  language plpgsql volatile security definer set search_path = public, pg_temp as $$
+declare v_list uuid; v_purchase uuid := (to_jsonb(new) ->> 'procurement_id')::uuid;
+begin
+  for v_list in
+    select distinct l.list_id from public.payment_list_lines l join public.payment_lists p on p.id = l.list_id
+     where l.org_id = new.org_id and l.active and p.status = 'ready'
+       and case when tg_table_name = 'expense_claims' then l.source_kind = 'claim' and l.source_id = new.id
+                else l.source_kind = 'bill' and l.source_id in (select i.id from public.procurement_invoices i where i.procurement_id = v_purchase) end
+     order by l.list_id
+  loop
+    perform 1 from public.payment_lists p where p.id = v_list for update;
+    perform public.payment_list_finish(new.org_id, v_list);
+  end loop;
+  return null;
+end $$;
+revoke all on function public.payment_list_source_paid() from public, anon, authenticated, service_role;
+create trigger zzz_payment_list_source_paid after insert or update of status, amount on public.payments                               -- mut:pl_ends_payment
+  for each row when (new.status = 'Paid') execute function public.payment_list_source_paid();
+create trigger zzz_payment_list_source_paid after update of status on public.expense_claims                                           -- mut:pl_ends_claim
+  for each row when (new.status = 'Paid' and old.status is distinct from new.status) execute function public.payment_list_source_paid();
 
 -- Why a person may not decide the list, or null. title names the line that they requested.
 create function public.payment_list_decider_refusal(p_org uuid, p_list_id uuid, p_sender uuid, p_decider uuid) returns jsonb
@@ -237,8 +259,7 @@ begin
   perform public.assert_is_active_member();
   perform public.assert_feature_on((select public.auth_org_id()), 'procurement');
   perform public.payment_request_require_on();
-  if (select public.auth_role()) is distinct from 'Finance' then raise exception 'only Finance makes a payment list' using errcode = '42501'; end if;   -- mut:pl_create_role
-  perform public.payment_request_refuse_billing_officer('makes payment lists');                                       -- mut:pl_create_billing
+  perform public.payment_request_require_role(array['Finance'], 'makes payment lists');                                             -- mut:pl_create_role
   if coalesce(char_length(btrim(p_title)), 0) not between 1 and 120 then
     raise exception 'a payment list needs a title of 1 to 120 characters' using errcode = '22023';
   end if;
@@ -255,8 +276,7 @@ begin
   perform public.assert_is_active_member();
   perform public.assert_feature_on((select public.auth_org_id()), 'procurement');
   perform public.payment_request_require_on();
-  if (select public.auth_role()) is distinct from 'Finance' then raise exception 'only Finance changes a payment list' using errcode = '42501'; end if;   -- mut:pl_addp_role
-  perform public.payment_request_refuse_billing_officer('changes payment lists');                                       -- mut:pl_addp_billing
+  perform public.payment_request_require_role(array['Finance'], 'changes payment lists');                                           -- mut:pl_addp_role
   if coalesce(cardinality(p_purchase_ids), 0) not between 1 and 500 then raise exception 'choose 1 to 500 purchases' using errcode = '22023'; end if;
   v_list := public.payment_list_lock(p_list_id, array['draft', 'recalled']);
   if exists (select 1 from unnest(p_purchase_ids) u(id) where not exists (
@@ -278,8 +298,7 @@ begin
   perform public.assert_is_active_member();
   perform public.assert_feature_on((select public.auth_org_id()), 'procurement');
   perform public.payment_request_require_on();
-  if (select public.auth_role()) is distinct from 'Finance' then raise exception 'only Finance changes a payment list' using errcode = '42501'; end if;   -- mut:pl_addi_role
-  perform public.payment_request_refuse_billing_officer('changes payment lists');                                       -- mut:pl_addi_billing
+  perform public.payment_request_require_role(array['Finance'], 'changes payment lists');                                           -- mut:pl_addi_role
   if p_items is null or jsonb_typeof(p_items) <> 'array' or jsonb_array_length(p_items) not between 1 and 500 then
     raise exception 'choose 1 to 500 bills or claims' using errcode = '22023';
   end if;
@@ -291,23 +310,30 @@ begin
     select jsonb_agg(e - 'procurement_id' order by n) from jsonb_array_elements(v_answer -> 'skipped') with ordinality x(e, n)), '[]'::jsonb));
 end $$;
 
-create or replace function public.payment_list_remove(p_line_id uuid) returns void
+create or replace function public.payment_list_remove(p_line_id uuid, p_comment text default null) returns void
   language plpgsql volatile security definer set search_path = public, pg_temp as $$
-declare v_list public.payment_lists;
+declare v_list public.payment_lists; v_comment text := nullif(btrim(p_comment), '');
 begin
   perform public.assert_not_light();
   perform public.assert_is_active_member();
   perform public.assert_feature_on((select public.auth_org_id()), 'procurement');
   perform public.payment_request_require_on();
-  if (select public.auth_role()) is distinct from 'Finance' then raise exception 'only Finance changes a payment list' using errcode = '42501'; end if;   -- mut:pl_remove_role
-  perform public.payment_request_refuse_billing_officer('changes payment lists');                                     -- mut:pl_remove_billing
-  v_list := public.payment_list_lock((select l.list_id from public.payment_list_lines l where l.id = p_line_id), array['draft', 'recalled']);
-  update public.payment_list_lines set active = false where id = p_line_id and active;
+  perform public.payment_request_require_role(array['Finance'], 'changes payment lists');                                           -- mut:pl_remove_role
+  v_list := public.payment_list_lock((select l.list_id from public.payment_list_lines l where l.id = p_line_id), array['draft', 'recalled', 'ready']);
+  if char_length(v_comment) > 1000 then raise exception 'a comment has at most 1000 characters' using errcode = '22023'; end if;
+  if v_list.status = 'ready' then
+    if v_comment is null then raise exception 'PR_COMMENT_REQUIRED: write why the line leaves the list' using errcode = '23514'; end if;   -- mut:pl_remove_comment
+    if exists (select 1 from public.payment_list_lines l where l.id = p_line_id and l.active and l.paid_amount > 0) then              -- mut:pl_remove_unpaid
+      raise exception 'PR_LIST_STATE: a part of this line is paid, so it stays on the list' using errcode = '23514', detail = '{"status": "paid_in_part"}';
+    end if;
+  end if;
+  update public.payment_list_lines set active = false, decision = null, decided_amount = null where id = p_line_id and active;
   if not found then raise exception 'payment list line not found' using errcode = 'P0002'; end if;
   update public.payment_list_lines l set position = s.n
     from (select x.id, row_number() over (order by x.position, x.created_at, x.id) as n from public.payment_list_lines x where x.list_id = v_list.id and x.active) s
    where l.id = s.id and l.position <> s.n;
-  perform public.payment_list_log(v_list.org_id, v_list.id, p_line_id, 'line_removed');
+  perform public.payment_list_log(v_list.org_id, v_list.id, p_line_id, 'line_removed', v_comment);
+  perform public.payment_list_finish(v_list.org_id, v_list.id);                                                                       -- mut:pl_remove_last
 end $$;
 
 create or replace function public.payment_list_move(p_line_id uuid, p_position integer) returns void
@@ -318,8 +344,7 @@ begin
   perform public.assert_is_active_member();
   perform public.assert_feature_on((select public.auth_org_id()), 'procurement');
   perform public.payment_request_require_on();
-  if (select public.auth_role()) is distinct from 'Finance' then raise exception 'only Finance changes a payment list' using errcode = '42501'; end if;   -- mut:pl_move_role
-  perform public.payment_request_refuse_billing_officer('changes payment lists');                                       -- mut:pl_move_billing
+  perform public.payment_request_require_role(array['Finance'], 'changes payment lists');                                           -- mut:pl_move_role
   if p_position is null or p_position < 1 then raise exception 'a position is 1 or higher' using errcode = '22023'; end if;
   v_list := public.payment_list_lock((select l.list_id from public.payment_list_lines l where l.id = p_line_id), array['draft', 'recalled']);
   if not exists (select 1 from public.payment_list_lines l where l.id = p_line_id and l.active) then
@@ -343,8 +368,7 @@ begin
   perform public.assert_is_active_member();
   perform public.assert_feature_on((select public.auth_org_id()), 'procurement');
   perform public.payment_request_require_on();
-  if (select public.auth_role()) is distinct from 'Finance' then raise exception 'only Finance changes a payment list' using errcode = '42501'; end if;   -- mut:pl_date_role
-  perform public.payment_request_refuse_billing_officer('changes payment lists');                                       -- mut:pl_date_billing
+  perform public.payment_request_require_role(array['Finance'], 'changes payment lists');                                           -- mut:pl_date_role
   v_list := public.payment_list_lock((select l.list_id from public.payment_list_lines l where l.id = p_line_id), array['draft', 'recalled']);
   update public.payment_list_lines set planned_date = p_planned_date where id = p_line_id and active;
   if not found then raise exception 'payment list line not found' using errcode = 'P0002'; end if;
@@ -360,8 +384,7 @@ begin
   perform public.assert_is_active_member();
   perform public.assert_feature_on((select public.auth_org_id()), 'procurement');
   perform public.payment_request_require_on();
-  if (select public.auth_role()) is distinct from 'Finance' then raise exception 'only Finance sends a payment list' using errcode = '42501'; end if;   -- mut:pl_send_role
-  perform public.payment_request_refuse_billing_officer('sends payment lists');                                         -- mut:pl_send_billing
+  perform public.payment_request_require_role(array['Finance'], 'sends payment lists');                                             -- mut:pl_send_role
   v_list := public.payment_list_lock(p_list_id, array['draft', 'recalled']);
   if not exists (select 1 from public.payment_list_lines l where l.list_id = v_list.id and l.active) then                             -- mut:pl_send_empty
     raise exception 'PR_LIST_EMPTY: the payment list has no line' using errcode = '23514';
@@ -386,11 +409,10 @@ begin
   perform public.assert_is_active_member();
   perform public.assert_feature_on((select public.auth_org_id()), 'procurement');
   perform public.payment_request_require_on();
-  if (select public.auth_role()) is distinct from 'Finance' then raise exception 'only Finance recalls a payment list' using errcode = '42501'; end if;   -- mut:pl_recall_role
-  perform public.payment_request_refuse_billing_officer('recalls payment lists');                                     -- mut:pl_recall_billing
+  perform public.payment_request_require_role(array['Finance'], 'recalls payment lists');                                           -- mut:pl_recall_role
   v_list := public.payment_list_lock(p_list_id, array['sent']);                                                                       -- mut:pl_recall_state
   for l in select x.id, x.active from public.payment_list_lines x where x.list_id = v_list.id and x.decision is not null order by x.position loop
-    update public.payment_list_lines set decision = null, comment = null where id = l.id;
+    update public.payment_list_lines set decision = null, decided_amount = null, comment = null where id = l.id;
     if not l.active then
       begin
         update public.payment_list_lines set active = true where id = l.id;
@@ -408,7 +430,7 @@ end $$;
 -- ── the decider decides ────────────────────────────────────────────────────────────────────────────
 create or replace function public.payment_list_decide(p_line_id uuid, p_decision text, p_comment text default null) returns jsonb
   language plpgsql volatile security definer set search_path = public, pg_temp as $$
-declare v_list public.payment_lists; v_line public.payment_list_lines; v_why jsonb; v_uid uuid := (select auth.uid()); v_status text; v_comment text := nullif(btrim(p_comment), '');
+declare v_list public.payment_lists; v_line public.payment_list_lines; v_why jsonb; v_uid uuid := (select auth.uid()); v_status text; v_comment text := nullif(btrim(p_comment), ''); v_amount numeric;
 begin
   perform public.assert_not_light();
   perform public.assert_is_active_member();
@@ -417,7 +439,7 @@ begin
   if p_decision is null or p_decision not in ('pay', 'not_now') then raise exception 'a decision is pay or not_now' using errcode = '22023'; end if;
   if char_length(v_comment) > 1000 then raise exception 'a comment has at most 1000 characters' using errcode = '22023'; end if;
   v_list := public.payment_list_lock((select l.list_id from public.payment_list_lines l where l.id = p_line_id),
-                                     array['draft', 'recalled', 'sent', 'decided', 'ready', 'done', 'cancelled']);
+                                     array['draft', 'recalled', 'sent', 'ready', 'done']);
   if not public.payment_list_may_read(v_list) then raise exception 'payment list line not found' using errcode = 'P0002'; end if;     -- mut:pl_decide_reader
   v_why := case when v_uid is distinct from v_list.decider_id then jsonb_build_object('reason', 'other_person')                       -- mut:pl_decide_person
                 else public.payment_list_decider_refusal(v_list.org_id, v_list.id, v_list.sender_id, v_uid) end;                      -- mut:pl_decide_again
@@ -427,14 +449,15 @@ begin
   v_list := public.payment_list_lock(v_list.id, array['sent']);                                                                       -- mut:pl_decide_state
   select * into v_line from public.payment_list_lines l where l.id = p_line_id and (l.active or l.decision is not null);
   if v_line.id is null then raise exception 'payment list line not found' using errcode = 'P0002'; end if;
+  select f.open_amount into v_amount from public.payment_list_item_facts(v_list.org_id,
+    case when v_line.source_kind = 'bill' then array[v_line.source_id] end, case when v_line.source_kind = 'claim' then array[v_line.source_id] end) f;
   begin
-    update public.payment_list_lines set decision = p_decision, comment = v_comment, active = (p_decision = 'pay') where id = v_line.id;   -- mut:pl_decide_not_now
+    update public.payment_list_lines set decision = p_decision, decided_amount = v_amount, comment = v_comment, active = (p_decision = 'pay') where id = v_line.id;   -- mut:pl_decide_not_now
   exception when unique_violation then
     raise exception 'PR_LIST_STATE: the bill or claim is on another list now' using errcode = '23514', detail = '{"status": "on_other_list"}';
   end;
   perform public.payment_list_log(v_list.org_id, v_list.id, v_line.id, 'line_decided', v_comment,
-    jsonb_build_object('decision', p_decision, 'amount', (select f.open_amount from public.payment_list_item_facts(v_list.org_id,
-      case when v_line.source_kind = 'bill' then array[v_line.source_id] end, case when v_line.source_kind = 'claim' then array[v_line.source_id] end) f)));
+    jsonb_build_object('decision', p_decision, 'amount', v_amount));
   v_status := public.payment_list_close_decision(v_list);
   return jsonb_build_object('line_id', v_line.id, 'list_id', v_list.id, 'status', v_status,
     'undecided', (select count(*) from public.payment_list_lines l where l.list_id = v_list.id and l.active and l.decision is null));
@@ -448,7 +471,7 @@ begin
   perform public.assert_is_active_member();
   perform public.assert_feature_on((select public.auth_org_id()), 'procurement');
   perform public.payment_request_require_on();
-  v_list := public.payment_list_lock(p_list_id, array['draft', 'recalled', 'sent', 'decided', 'ready', 'done', 'cancelled']);
+  v_list := public.payment_list_lock(p_list_id, array['draft', 'recalled', 'sent', 'ready', 'done']);
   if not public.payment_list_may_read(v_list) then raise exception 'payment list not found' using errcode = 'P0002'; end if;          -- mut:pl_rest_reader
   v_why := case when v_uid is distinct from v_list.decider_id then jsonb_build_object('reason', 'other_person')                       -- mut:pl_rest_person
                 else public.payment_list_decider_refusal(v_list.org_id, v_list.id, v_list.sender_id, v_uid) end;                      -- mut:pl_rest_again
@@ -456,14 +479,17 @@ begin
     raise exception 'PR_LIST_DECIDER: this person may not decide the payment list' using errcode = '42501', detail = v_why::text;
   end if;
   v_list := public.payment_list_lock(v_list.id, array['sent']);                                                                       -- mut:pl_rest_state
-  with marked as (
-    update public.payment_list_lines set decision = 'pay' where list_id = v_list.id and active and decision is null                   -- mut:pl_rest_empty_only
-    returning id, source_kind, source_id)
+  with fact as materialized (
+    select l.id, f.open_amount from public.payment_list_lines l
+      join public.payment_list_item_facts(v_list.org_id,
+             array(select b.source_id from public.payment_list_lines b where b.list_id = v_list.id and b.active and b.decision is null and b.source_kind = 'bill'),
+             array(select c.source_id from public.payment_list_lines c where c.list_id = v_list.id and c.active and c.decision is null and c.source_kind = 'claim')) f
+        on f.source_kind = l.source_kind and f.source_id = l.source_id
+     where l.list_id = v_list.id and l.active and l.decision is null),                                                                -- mut:pl_rest_empty_only
+  marked as (
+    update public.payment_list_lines l set decision = 'pay', decided_amount = f.open_amount from fact f where l.id = f.id returning l.id, l.decided_amount)
   insert into public.payment_list_events (org_id, list_id, line_id, kind, actor_id, data)                                            -- each line has its own decision, as in payment_list_decide
-  select v_list.org_id, v_list.id, m.id, 'line_decided', v_uid, jsonb_build_object('decision', 'pay', 'amount', f.open_amount)        -- mut:pl_rest_event
-    from marked m join public.payment_list_item_facts(v_list.org_id, array(select b.source_id from marked b where b.source_kind = 'bill'),
-                                                      array(select c.source_id from marked c where c.source_kind = 'claim')) f
-      on f.source_kind = m.source_kind and f.source_id = m.source_id;
+  select v_list.org_id, v_list.id, m.id, 'line_decided', v_uid, jsonb_build_object('decision', 'pay', 'amount', m.decided_amount) from marked m;   -- mut:pl_rest_event
   get diagnostics v_marked = row_count;
   v_status := public.payment_list_close_decision(v_list);
   return jsonb_build_object('list_id', v_list.id, 'status', v_status, 'marked', v_marked);

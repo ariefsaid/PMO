@@ -74,5 +74,4 @@ begin
   return v_row;
 end; $$;
 
-drop function if exists public.payment_request_direct_bill_event(uuid, uuid);
 drop index public.procurement_invoices_reference_number;

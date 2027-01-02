@@ -37,7 +37,7 @@ describe('adding the bills of purchases to a list', () => {
     const dialog = within(await screen.findByRole('dialog', { name: 'Added 2 bills from 2 purchases' }));
     expect(dialog.getByText('List 12 Nov. Now 14 bills.')).toBeInTheDocument();
     expect(dialog.getByText('2 bills left out')).toBeInTheDocument();
-    expect(within(dialog.getByText('Cable tray').closest('tr')!).getByText('Already on list 5 Nov')).toBeInTheDocument();
+    expect(within(dialog.getByText('Cable tray').closest('tr')!).getByText('Already on list 5 Nov. Finance can take it off that list while it is unpaid.')).toBeInTheDocument();
     expect(within(dialog.getByText('Sand').closest('tr')!).getByText('No amount left to pay')).toBeInTheDocument();
     expect(onAdded).toHaveBeenCalled();
   });

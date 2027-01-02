@@ -1,4 +1,4 @@
-// @e2e-isolation: self-isolated — its own organisation with payment requests on, two Finance users, one Executive, one requester, projects, purchases and received bills; one browser context per person; deletes the organisation and its users in finally.
+// @e2e-isolation: self-isolated — its own organisation with payment requests on, two Finance users, one Billing Officer, one Executive, one requester, projects, purchases and received bills; one browser context per person; deletes the organisation and its users in finally.
 // UJ-3 (Finance, Executive). Goal: Finance builds one list of what to pay and sends it, the named person decides each line, and another Finance user records each payment.
 import { test, expect, type Browser, type Locator, type Page } from '@playwright/test';
 import { waitForFonts } from './helpers';
@@ -25,6 +25,7 @@ async function paymentOrg(browser: Browser, bills: Bill[]) {
   const person = (displayName: string, jobRole: string) => jobRoleUser({ service: db, org: org.id, jobRole, displayName });
   const builder = await person('Builder Finance', 'finance_officer');
   const payer = await person('Payer Finance', 'finance_officer');
+  const billing = await person('Billing Officer', 'billing_officer');
   const executive = await person('Deciding Executive', 'executive');
   const requester = await person('Requesting Manager', 'project_manager');
   const project = {} as Record<'Plant' | 'Warehouse', string>;
@@ -49,7 +50,7 @@ async function paymentOrg(browser: Browser, bills: Bill[]) {
   sql(`set session_replication_role = replica;\n${rows.join('\n')}`);
   const contexts: Awaited<ReturnType<Browser['newContext']>>[] = [];
   return {
-    db, org: org.id, builder, payer, executive,
+    db, org: org.id, builder, payer, billing, executive,
     async open(who: typeof builder, viewport = { width: 1440, height: 900 }) {
       const context = await browser.newContext({ viewport });
       contexts.push(context);
@@ -60,7 +61,7 @@ async function paymentOrg(browser: Browser, bills: Bill[]) {
     async remove() {
       for (const context of contexts) await context.close();
       removeJobOrganization(org.id);
-      for (const who of [builder, payer, executive, requester]) await who.cleanup();
+      for (const who of [builder, payer, billing, executive, requester]) await who.cleanup();
     },
   };
 }
@@ -361,5 +362,70 @@ test('a drag, a typed position and the keyboard each give the same order', async
       await expect(page.getByTestId('order-status')).toHaveText(`Order C is now number ${position}.`, { timeout: 20_000 });
     }
     await orderIs(target);
+  } finally { await world.remove(); }
+});
+
+test('Finance takes an unpaid bill off a decided list, a payment on the purchase ends its line, and the Billing Officer sees no list', async ({ browser }) => {
+  const world = await paymentOrg(browser, [
+    { title: 'Withdrawn bill', amounts: [4_000_000], project: 'Plant' }, { title: 'Bill paid elsewhere', amounts: [3_000_000], project: 'Plant' }, { title: 'Last bill', amounts: [2_000_000] },
+  ]);
+  const titles = ['Withdrawn bill', 'Bill paid elsewhere', 'Last bill'];
+  try {
+    const building = await world.open(world.builder);
+    await newList(building, inDays(3));
+    await addBills(building, titles);
+    await sendTo(building, 'Deciding Executive', 3);
+    const list = new URL(building.url()).pathname;
+    const deciding = await world.open(world.executive);
+    await deciding.goto(list);
+    await deciding.getByRole('button', { name: 'Mark the rest Pay' }).click({ timeout: 20_000 });
+    await deciding.getByRole('button', { name: 'Send the decision' }).click();
+    await expect(deciding.getByText('Ready to pay').first()).toBeVisible({ timeout: 20_000 });
+
+    // 1. Finance takes one bill off the decided list. The reason is required and the history keeps it.
+    const paying = await world.open(world.payer);
+    await paying.goto(list);
+    await expect(lines(paying)).toHaveCount(3, { timeout: 20_000 });
+    await lineOf(paying, 'Withdrawn bill').getByRole('button', { name: 'Actions for Withdrawn bill' }).click();
+    await paying.getByRole('menuitem', { name: 'Take off the list' }).click();
+    const dialog = paying.getByRole('dialog', { name: 'Withdrawn bill' });
+    await dialog.getByRole('button', { name: 'Take off the list' }).click();
+    await expect(dialog.getByText('Write why it leaves the list')).toBeVisible();
+    await dialog.getByRole('textbox', { name: /Why does it leave the list/ }).fill('The supplier withdrew it');
+    await dialog.getByRole('button', { name: 'Take off the list' }).click();
+    await expect(lines(paying)).toHaveCount(2, { timeout: 20_000 });
+
+    // 2. The purchase of another line is paid on its own page while the payer has the form open. The line has ended, so nothing is paid twice.
+    await lineOf(paying, 'Bill paid elsewhere').getByRole('button', { name: /^Record payment/ }).click();
+    await paying.getByRole('textbox', { name: /Bank reference/ }).fill('TRF-TWICE');
+    const must = need(WHO);
+    const purchase = must('purchase', await world.db.from('procurements').select('id').eq('org_id', world.org).eq('title', 'Bill paid elsewhere').single()).id;
+    sql(`insert into payments (org_id, procurement_id, invoice_id, status, date, amount, currency) select org_id, procurement_id, id, 'Paid', '${inDays(0)}', amount, currency from procurement_invoices where procurement_id = '${purchase}'`);
+    await paying.getByRole('button', { name: 'Save payment' }).click();
+    await expect(lineOf(paying, 'Bill paid elsewhere')).toContainText('Nothing is left to pay on this list', { timeout: 20_000 });
+    expect(must('payments', await world.db.from('payments').select('id').eq('procurement_id', purchase))).toHaveLength(1);
+
+    // 3. The last payment finishes the list.
+    await lineOf(paying, 'Last bill').getByRole('button', { name: /^Record payment/ }).click();
+    await paying.getByRole('textbox', { name: /Bank reference/ }).fill('TRF-LAST');
+    await paying.getByRole('button', { name: 'Save payment' }).click();
+    await expect(paying.getByText('Done', { exact: true }).first()).toBeVisible({ timeout: 20_000 });
+    const removed = must('events', await world.db.from('payment_list_events').select('comment, actor_id').eq('org_id', world.org).eq('kind', 'line_removed'));
+    expect(removed).toEqual([{ comment: 'The supplier withdrew it', actor_id: world.payer.id }]);
+
+    // 4. The bill is free: the builder puts it on a new list.
+    await newList(building, inDays(10));
+    await addBills(building, ['Withdrawn bill']);
+    await expect(lines(building)).toHaveCount(1, { timeout: 20_000 });
+
+    // 5. The Billing Officer reads no payment: no Finance menu, and no list behind its address.
+    const billing = await world.open(world.billing);
+    await expect(billing.getByRole('navigation').first()).toBeVisible({ timeout: 20_000 });
+    await expect(billing.getByRole('link', { name: 'Finance', exact: true })).toHaveCount(0);
+    for (const address of ['/finance/payment-lists', list]) {
+      await billing.goto(address);
+      await expect(billing.getByText('Finance is available to Finance, Executive and Admin roles.')).toBeVisible({ timeout: 20_000 });
+      await expect(lines(billing)).toHaveCount(0);
+    }
   } finally { await world.remove(); }
 });

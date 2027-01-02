@@ -143,9 +143,9 @@ update org_payment_channel_settings set enabled = true where org_id = pg_temp.i(
 -- ── who opens it, and what they may do ─────────────────────────────────────────────────────────────
 select is(pg_temp.det(u, 'L') #>> '{}', w, 'only a reader opens a list: not ' || u) from (values ('00a3', 'P0002'), ('00a5', 'P0002'), ('00a8', '42501'), ('00a9', '42501'), ('00b1', 'P0002')) x(u, w);
 select is(pg_temp.run('00a4', format('select payment_list_detail(%L)', pg_temp.i('0fff'))), 'P0002', 'an unknown list is not found');
-select is(pg_temp.det('00a4', 'L') -> 'may', '{"edit": true, "send": true, "recall": false, "decide": false, "pay": false}', 'Finance edits and sends a draft');
+select is(pg_temp.det('00a4', 'L') -> 'may', '{"edit": true, "send": true, "recall": false, "decide": false, "pay": false, "remove_line": true}', 'Finance edits and sends a draft');
 select is(pg_temp.det('00a4', 'N') -> 'may' -> 'send', 'false', 'an empty list is not sent');
-select is(pg_temp.det('00a2', 'L') -> 'may', '{"edit": false, "send": false, "recall": false, "decide": false, "pay": false}', 'an Executive reads a draft');
+select is(pg_temp.det('00a2', 'L') -> 'may', '{"edit": false, "send": false, "recall": false, "decide": false, "pay": false, "remove_line": false}', 'an Executive reads a draft');
 select is((select string_agg(c ->> 'name', ', ') from jsonb_array_elements(pg_temp.det('00a4', 'L') -> 'decider_choices') c), 'Admin, Executive', 'the deciders to choose from: not the requester of a line');
 select is(pg_temp.det('00a2', 'L') -> 'decider_choices', '[]', 'a person who does not send gets no choices');
 update organizations set payment_requests_enabled = false where id = pg_temp.i('000a');
@@ -168,12 +168,13 @@ set local session_replication_role = origin;
 select is(split_part(pg_temp.lines(pg_temp.det('00a6', 'L'), 'pay_refusal'), ',', 1), '0e04 PR_PAYER_REQUESTER', 'the line says why this person may not pay it');
 select is(split_part(pg_temp.lines(pg_temp.det('00a4', 'L'), 'pay_refusal'), ',', 1), '0e04 -', 'another Finance person may pay it');
 select is(pg_temp.det('00a2', 'L') -> 'may' -> 'pay', 'false', 'the decider does not pay');
+select is((select string_agg(u || ' ' || (pg_temp.det(u, 'L') -> 'may' ->> 'remove_line'), ', ' order by u) from unnest(array['00a1', '00a2', '00a4']) u), '00a1 false, 00a2 false, 00a4 true', 'only Finance takes a line off a decided list');
 set local session_replication_role = replica;
 update payment_requests set requester_id = pg_temp.i('00a7') where id = pg_temp.i('0901');
 set local session_replication_role = origin;
 select is(split_part(pg_temp.lines(pg_temp.det('00a7', 'L'), 'pay_refusal'), ',', 1), '0e04 -', 'a person who never pays gets no payer answer');
-select pg_temp.run('00a4', format('select payment_list_record_payment(%L, %L, %L, %L)', pg_temp.line('L', '0e01'), '2026-02-01', 'T-1', 30));
-select pg_temp.run('00a4', format('select payment_list_record_payment(%L, %L, %L, %L)', pg_temp.line('L', '0e04'), '2026-02-02', 'T-2', 80));
+select pg_temp.run('00a4', format('select payment_list_record_payment(%L, %L, %L, %L, %L)', pg_temp.line('L', '0e01'), '2026-02-01', 'T-1', 30, 100));
+select pg_temp.run('00a4', format('select payment_list_record_payment(%L, %L, %L, %L, %L)', pg_temp.line('L', '0e04'), '2026-02-02', 'T-2', 80, 80));
 select is((select string_agg(right(r ->> 'source_id', 4) || ' ' || concat_ws('/', r ->> 'paid_amount', r ->> 'open_amount', case when r ->> 'paid_at' is not null then 'has a day' end, r ->> 'reference', r ->> 'active'), ', ' order by n)
              from jsonb_array_elements(pg_temp.det('00a4', 'L') -> 'lines') with ordinality x(r, n) where r ->> 'source_id' in (pg_temp.i('0e01')::text, pg_temp.i('0e02')::text, pg_temp.i('0e04')::text)),
   '0e04 80/0/has a day/T-2/false, 0e01 30/70.00/T-1/true, 0e02 0/200.00/false', 'a paid line keeps its amount and its day, and a part-paid line shows what is left');

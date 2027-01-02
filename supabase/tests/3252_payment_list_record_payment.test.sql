@@ -87,8 +87,11 @@ create function pg_temp.shape(l text) returns text language sql as $$
 create function pg_temp.status(l text) returns text language sql as $$ select status from payment_lists where id = pg_temp.m(l) $$;
 create function pg_temp.notes(u text) returns text language sql as $$ select string_agg(title || ' / ' || (metadata #>> '{entity,type}'), '; ' order by created_at, title) from notifications where owner_id = pg_temp.i(u) $$;
 
-create function pg_temp.pay(u text, l text, s text, amount numeric, d date default '2026-01-20', r text default 'TRX-1') returns text language sql volatile as $$
-  select pg_temp.run(u, format('select payment_list_record_payment(%L, %L, %L, %L)', pg_temp.line(l, s), d, r, amount)) $$;
+-- What is left to pay of a line, as the page shows it. A payment names it, or the amount that the person saw before.
+create function pg_temp.left_to_pay(l text, s text) returns numeric language sql as $$
+  select payment_list_line_rest(x, f.open_amount) from payment_list_lines x cross join lateral payment_list_item_facts(x.org_id, array[x.source_id], array[x.source_id]) f where x.id = pg_temp.line(l, s) $$;
+create function pg_temp.pay(u text, l text, s text, amount numeric, d date default '2026-01-20', r text default 'TRX-1', seen numeric default null) returns text language sql volatile as $$
+  select pg_temp.run(u, format('select payment_list_record_payment(%L, %L, %L, %L, %L)', pg_temp.line(l, s), d, r, amount, coalesce(seen, pg_temp.left_to_pay(l, s)))) $$;
 create function pg_temp.ready(k text, purchases text[], items text default null) returns void language plpgsql as $$
 begin
   insert into made values (k, pg_temp.run('00a4', format('select payment_list_create(%L)', k))::uuid);
@@ -201,9 +204,8 @@ delete from org_three_way_match_settings where org_id = pg_temp.i('000a');
 select is(pg_temp.pay('00a6', 'A', '0e09', 50)::jsonb ->> 'list_status', 'done', 'a bill with a back-charge is paid for the rest, and the list ends');
 
 -- ── the lock ───────────────────────────────────────────────────────────────────────────────────────
-select ok((select position('for update' in prosrc) between 1 and position('payment_list_item_facts' in prosrc) from pg_proc where oid = 'public.payment_list_record_payment(uuid,date,text,numeric)'::regprocedure),
+select ok((select position('for update' in prosrc) between 1 and position('payment_list_item_facts' in prosrc) from pg_proc where oid = 'public.payment_list_record_payment(uuid,date,text,numeric,numeric)'::regprocedure),
   'the purchase is locked before the open amount is read');
-select is(has_function_privilege(r, 'public.payment_list_pay_refusal(uuid,uuid,uuid,uuid)', 'execute'), false, r || ' cannot call the internal part') from unnest(array['anon', 'authenticated']) r;
 
 select * from finish();
 rollback;

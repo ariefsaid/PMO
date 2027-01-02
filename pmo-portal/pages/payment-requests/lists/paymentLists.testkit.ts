@@ -23,7 +23,7 @@ export function line(n: number, over: Partial<PaymentListLine> = {}): PaymentLis
   };
 }
 
-const NO = { edit: false, send: false, recall: false, decide: false, pay: false };
+const NO = { edit: false, send: false, recall: false, decide: false, pay: false, remove_line: false };
 export function detail(status: PaymentListStatus, lines: PaymentListLine[], over: Partial<PaymentListDetail> = {}, list: Partial<PaymentListDetail['list']> = {}): PaymentListDetail {
   return {
     list: {
@@ -31,7 +31,7 @@ export function detail(status: PaymentListStatus, lines: PaymentListLine[], over
       sender_id: null, sent_at: null, decider_id: null, decided_at: null, created_by_name: 'Tono Wijaya', decider_name: null, sender_name: null, ...list,
     } as PaymentListDetail['list'],
     lines, totals: { currencies: [], projects: [], channels: [] }, events: [], decider_choices: [], paused: false,
-    may: { ...NO, ...(status === 'draft' || status === 'recalled' ? { edit: true, send: true } : status === 'sent' ? { decide: true } : { pay: true }) }, ...over,
+    may: { ...NO, ...(status === 'draft' || status === 'recalled' ? { edit: true, send: true, remove_line: true } : status === 'sent' ? { decide: true } : { pay: true, remove_line: status === 'ready' }) }, ...over,
   };
 }
 

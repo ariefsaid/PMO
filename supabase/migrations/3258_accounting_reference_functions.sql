@@ -76,9 +76,7 @@ begin
   perform public.assert_is_active_member();
   perform public.assert_feature_on((select public.auth_org_id()), 'procurement');
   perform public.payment_request_require_on();
-  if coalesce((select public.auth_role())::text, '') not in ('Finance', 'Admin') then                                                 -- mut:ar_set_role
-    raise exception 'only Finance or an Admin sets an accounting reference' using errcode = '42501';
-  end if;
+  perform public.payment_request_require_role(array['Finance', 'Admin'], 'sets accounting references');   -- mut:ar_set_role
   if p_entity_type is null or p_entity_type not in ('request', 'bill', 'payment') then
     raise exception 'an accounting reference belongs to a request, a bill or a payment' using errcode = '22023';
   end if;
@@ -97,9 +95,7 @@ begin
   perform public.assert_not_light();
   perform public.assert_is_active_member();
   perform public.assert_feature_on((select public.auth_org_id()), 'procurement');
-  if coalesce((select public.auth_role())::text, '') not in ('Finance', 'Admin') then                                                 -- mut:ar_preview_role
-    raise exception 'only Finance or an Admin imports accounting references' using errcode = '42501';
-  end if;
+  perform public.payment_request_require_role(array['Finance', 'Admin'], 'imports accounting references');   -- mut:ar_preview_role
   return (select jsonb_agg(jsonb_build_object('n', r.n, 'case', r.answer, 'reason', r.reason) order by r.place)
             from public.accounting_reference_rows((select public.auth_org_id()), p_rows) r);
 end $$;
@@ -112,9 +108,7 @@ begin
   perform public.assert_is_active_member();
   perform public.assert_feature_on((select public.auth_org_id()), 'procurement');
   perform public.payment_request_require_on();
-  if coalesce((select public.auth_role())::text, '') not in ('Finance', 'Admin') then                                                 -- mut:ar_save_role
-    raise exception 'only Finance or an Admin imports accounting references' using errcode = '42501';
-  end if;
+  perform public.payment_request_require_role(array['Finance', 'Admin'], 'imports accounting references');   -- mut:ar_save_role
   for r in select * from public.accounting_reference_rows(v_org, p_rows) x order by x.place loop
     if r.answer in ('new', 'changed') then perform public.accounting_reference_store(v_org, r.entity_type, r.entity_id, r.reference); end if;
     v_answers := v_answers || jsonb_build_object('n', r.n, 'case', r.answer, 'reason', r.reason);

@@ -47,7 +47,7 @@ describe('choosing bills for a list', () => {
     await userEvent.click(screen.getByRole('checkbox', { name: 'Choose Bill 3' }));
     await userEvent.click(screen.getByRole('button', { name: 'Add 2' }));
     const left = within(await screen.findByRole('table', { name: '1 bill left out' }));
-    expect(within(left.getByText('Bill 3').closest('tr')!).getByText('Already on list 19 Nov')).toBeInTheDocument();
+    expect(within(left.getByText('Bill 3').closest('tr')!).getByText('Already on list 19 Nov. Finance can take it off that list while it is unpaid.')).toBeInTheDocument();
     expect(screen.getByText('1 added to the list')).toBeInTheDocument();
     expect(onClose).not.toHaveBeenCalled();
     expect(screen.getByRole('checkbox', { name: 'Choose Bill 1' })).not.toBeChecked();

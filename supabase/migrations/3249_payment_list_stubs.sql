@@ -61,10 +61,11 @@ grant execute on function public.payment_list_add_items(uuid, jsonb) to authenti
 -- ── payment_list_remove ────────────────────────────────────────────────────────────────────────────────────
 -- Built by: DB-3, 3251.
 -- Who: Finance.
--- Takes a line off a draft or recalled list, so the bill can go on another list.
+-- Takes a line off a draft or recalled list, or an unpaid line off a ready list, so the bill can go on another list. A ready list keeps the comment
+--   in its history and is done when this was its last line.
 -- Returns: nothing.
--- Refuses: PR_OFF, PR_ERP_OWNED, PR_LIST_STATE.
-create function public.payment_list_remove(p_line_id uuid) returns void
+-- Refuses: PR_OFF, PR_ERP_OWNED, PR_LIST_STATE, PR_COMMENT_REQUIRED (a ready list without a comment).
+create function public.payment_list_remove(p_line_id uuid, p_comment text default null) returns void
   language plpgsql volatile security definer set search_path = public, pg_temp as $$
 begin
   perform public.assert_not_light();
@@ -72,8 +73,8 @@ begin
   perform public.assert_feature_on((select public.auth_org_id()), 'procurement');
   raise exception 'PR_NOT_BUILT: this function is not built yet' using errcode = '0A000';
 end $$;
-revoke all on function public.payment_list_remove(uuid) from public, anon, authenticated, service_role;
-grant execute on function public.payment_list_remove(uuid) to authenticated;
+revoke all on function public.payment_list_remove(uuid, text) from public, anon, authenticated, service_role;
+grant execute on function public.payment_list_remove(uuid, text) to authenticated;
 
 -- ── payment_list_move ──────────────────────────────────────────────────────────────────────────────────────
 -- Built by: DB-3, 3251.
@@ -182,10 +183,12 @@ grant execute on function public.payment_list_mark_rest_pay(uuid) to authenticat
 -- Built by: DB-3, 3252.
 -- Who: Finance and Admin.
 -- Pays one line, all or a part of it. It never uses the Paid transition of the purchase. The line stays active until nothing is open.
+--   p_open_amount is the open amount of the line that the person saw: a line that changed since is not paid.
+--   A Scheduled payment of the bill is settled, so the bill gets no second one.
 -- Returns: {payment_id, line_open_amount, list_status}. payment_id is null for a claim.
--- Refuses: PR_OFF, PR_ERP_OWNED, PR_LIST_STATE, PR_LIST_NOT_DECIDED, PR_LIST_NOT_PAY, PR_BILL_OVER_OPEN, PR_GATE, PR_PURCHASE_UNKNOWN, the
+-- Refuses: PR_OFF, PR_ERP_OWNED, PR_LIST_STATE, PR_LIST_NOT_DECIDED, PR_LIST_NOT_PAY, PR_LIST_CHANGED, PR_BILL_OVER_OPEN, PR_GATE, PR_PURCHASE_UNKNOWN, the
 --   codes of payment_request_payer_refusal, and every refusal of create_payment or transition_expense_claim.
-create function public.payment_list_record_payment(p_line_id uuid, p_date date, p_reference text, p_amount numeric) returns jsonb
+create function public.payment_list_record_payment(p_line_id uuid, p_date date, p_reference text, p_amount numeric, p_open_amount numeric) returns jsonb
   language plpgsql volatile security definer set search_path = public, pg_temp as $$
 begin
   perform public.assert_not_light();
@@ -193,8 +196,8 @@ begin
   perform public.assert_feature_on((select public.auth_org_id()), 'procurement');
   raise exception 'PR_NOT_BUILT: this function is not built yet' using errcode = '0A000';
 end $$;
-revoke all on function public.payment_list_record_payment(uuid, date, text, numeric) from public, anon, authenticated, service_role;
-grant execute on function public.payment_list_record_payment(uuid, date, text, numeric) to authenticated;
+revoke all on function public.payment_list_record_payment(uuid, date, text, numeric, numeric) from public, anon, authenticated, service_role;
+grant execute on function public.payment_list_record_payment(uuid, date, text, numeric, numeric) to authenticated;
 
 -- ── payment_list_candidates ────────────────────────────────────────────────────────────────────────────────
 -- Built by: DB-3, 3253.
@@ -247,17 +250,3 @@ begin
 end $$;
 revoke all on function public.payment_list_detail(uuid) from public, anon, authenticated, service_role;
 grant execute on function public.payment_list_detail(uuid) to authenticated;
-
--- ── payment_request_bill_open_amount ───────────────────────────────────────────────────────────────────────
--- Built by: DB-3, 3251.
--- Called by: the list functions.
--- Bill gross less withheld tax, less its Paid payments. A Paid payment without a bill applies to the oldest live bills of the purchase
---   first.
--- Returns: the open amount in the currency of the bill.
--- Refuses: none.
-create function public.payment_request_bill_open_amount(p_invoice_id uuid) returns numeric
-  language plpgsql stable security definer set search_path = public, pg_temp as $$
-begin
-  raise exception 'PR_NOT_BUILT: this function is not built yet' using errcode = '0A000';
-end $$;
-revoke all on function public.payment_request_bill_open_amount(uuid) from public, anon, authenticated, service_role;

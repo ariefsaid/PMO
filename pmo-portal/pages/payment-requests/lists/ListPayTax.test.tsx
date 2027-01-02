@@ -39,7 +39,7 @@ describe('the payment of a fast track line', () => {
     expect(amount()).toBe('1090000');
     await userEvent.type(screen.getByRole('textbox', { name: /Bank reference/ }), 'TRF-1');
     await userEvent.click(save());
-    await waitFor(() => expect(calls.m.recordPayment.mutateAsync).toHaveBeenCalledWith(expect.objectContaining({ lineId: 'l1', date: '2026-11-12', reference: 'TRF-1', amount: 1_090_000 })));
+    await waitFor(() => expect(calls.m.recordPayment.mutateAsync).toHaveBeenCalledWith(expect.objectContaining({ lineId: 'l1', date: '2026-11-12', reference: 'TRF-1', amount: 1_090_000, openAmount: 1_090_000 })));
     expect(calls.saveTax).toHaveBeenCalledWith({ invoiceId: 'b1', withheldType: 'pph23', withheldAmount: 20_000 });
     expect(calls.saveTax.mock.invocationCallOrder[0]).toBeLessThan(calls.m.recordPayment.mutateAsync.mock.invocationCallOrder[0]);
   });
@@ -73,7 +73,21 @@ describe('the payment of a fast track line', () => {
     await userEvent.click(screen.getByRole('radio', { name: 'None' }));
     expect(amount()).toBe('1110000');
     await userEvent.click(save());
-    await waitFor(() => expect(calls.m.recordPayment.mutateAsync).toHaveBeenLastCalledWith(expect.objectContaining({ amount: 1_110_000 })));
+    await waitFor(() => expect(calls.m.recordPayment.mutateAsync).toHaveBeenLastCalledWith(expect.objectContaining({ amount: 1_110_000, openAmount: 1_110_000 })));
     expect(calls.saveTax).toHaveBeenLastCalledWith({ invoiceId: 'b1', withheldType: null, withheldAmount: 0 });
+  });
+
+  it('follows the stored line when the decided amount is lower than the bill', async () => {
+    const view = await show();
+    calls.m.recordPayment.mutateAsync.mockRejectedValueOnce(refusal('PR_LIST_CHANGED', { open_amount: '1110000' }));
+    // The bill grew after the decision: also with the tax taken off, the whole decided amount is open.
+    calls.refetch.mockImplementation(async () => { calls.confirmed = true; const now = detail('ready', [line(1, { decision: 'pay', open_amount: 1_110_000 })]); view.rerender(tree(now)); return { data: now }; });
+    await userEvent.click(screen.getByRole('radio', { name: 'PPh 23' }));
+    await userEvent.type(screen.getByRole('textbox', { name: /Bank reference/ }), 'TRF-1');
+    await userEvent.click(save());
+    await shownAlert();
+    expect(amount()).toBe('1110000');
+    await userEvent.click(save());
+    await waitFor(() => expect(calls.m.recordPayment.mutateAsync).toHaveBeenLastCalledWith(expect.objectContaining({ amount: 1_110_000, openAmount: 1_110_000 })));
   });
 });

@@ -1,6 +1,6 @@
 -- Payment lists, third story: the picker, the lists and one list. Each amount is what the supplier still receives after withheld tax.
--- The amount of a line is its open amount while the line is on the list, plus what was paid from it on this list. A Not now line keeps the amount of
--- the day of its decision. A removed line is in no read. Currencies are never added together.
+-- The amount of a line is what is left to pay of it while the line is on the list, plus what was paid from it on this list. A Not now line keeps the
+-- amount of its decision. A removed line is in no read. Currencies are never added together.
 -- hold is held (the three-way match holds this bill), sibling_held (it holds another bill of the purchase, which stops every payment) or null.
 -- No read asks for the switch: a list stays readable, and paused says why nothing can be changed.
 -- New internal parts, closed to every role: payment_list_payable, payment_list_holds, payment_list_line_rows, payment_list_totals.
@@ -35,22 +35,14 @@ create function public.payment_list_line_rows(p_org uuid, p_lists uuid[])
                 amount numeric, paid numeric)
   language sql stable set search_path = public, pg_temp as $$
   with line as materialized (
-    select l from public.payment_list_lines l where l.list_id = any (p_lists) and l.org_id = p_org and (l.active or l.decision is not null)),   -- mut:read_removed
-  paid as materialized (
-    select e.line_id, sum((e.data ->> 'amount')::numeric) as amount from public.payment_list_events e
-     where e.list_id = any (p_lists) and e.kind = 'line_paid' group by e.line_id),
-  postponed as materialized (
-    select distinct on (e.line_id) e.line_id, (e.data ->> 'amount')::numeric as amount from public.payment_list_events e
-     where e.list_id = any (p_lists) and e.kind = 'line_decided' order by e.line_id, e.at desc)
+    select l from public.payment_list_lines l where l.list_id = any (p_lists) and l.org_id = p_org and (l.active or l.decision is not null))   -- mut:read_removed
   select (x.l).list_id, x.l, to_jsonb(f), f.procurement_id, f.project_id, f.payment_channel_id, f.currency,
-         coalesce(p.amount, 0) + case when (x.l).active then f.open_amount when (x.l).decision = 'not_now' then coalesce(n.amount, 0) else 0 end,   -- mut:read_amount
-         coalesce(p.amount, 0)
+         (x.l).paid_amount + case when (x.l).active then public.payment_list_line_rest(x.l, f.open_amount)
+                                  when (x.l).decision = 'not_now' then coalesce((x.l).decided_amount, 0) else 0 end, (x.l).paid_amount       -- mut:read_amount
     from line x
     join public.payment_list_item_facts(p_org, array(select (b.l).source_id from line b where (b.l).source_kind = 'bill'),
                                         array(select (c.l).source_id from line c where (c.l).source_kind = 'claim')) f
       on f.source_kind = (x.l).source_kind and f.source_id = (x.l).source_id
-    left join paid p on p.line_id = (x.l).id
-    left join postponed n on n.line_id = (x.l).id
 $$;
 revoke all on function public.payment_list_line_rows(uuid, uuid[]) from public, anon, authenticated, service_role;
 
@@ -86,7 +78,7 @@ begin
   perform public.assert_not_light();
   perform public.assert_is_active_member();
   perform public.assert_feature_on((select public.auth_org_id()), 'procurement');
-  if (select public.auth_role()) is distinct from 'Finance' then raise exception 'only Finance changes a payment list' using errcode = '42501'; end if;   -- mut:read_cand_role
+  perform public.payment_request_require_role(array['Finance'], 'changes payment lists');                                              -- mut:read_cand_role
   if not exists (select 1 from public.payment_lists l where l.id = p_list_id and public.payment_list_may_read(l)) then                -- mut:read_cand_list
     raise exception 'payment list not found' using errcode = 'P0002';
   end if;
@@ -142,6 +134,7 @@ begin
   perform public.assert_not_light();
   perform public.assert_is_active_member();
   perform public.assert_feature_on((select public.auth_org_id()), 'procurement');
+  perform public.payment_request_refuse_billing_officer('reads payment lists');                                                       -- mut:read_index_billing
   v_every := coalesce((select public.auth_role())::text in ('Finance', 'Executive', 'Admin'), false);                                -- mut:read_index_role
   with page as materialized (
     select l.* from public.payment_lists l
@@ -179,6 +172,7 @@ begin
   perform public.assert_not_light();
   perform public.assert_is_active_member();
   perform public.assert_feature_on((select public.auth_org_id()), 'procurement');
+  perform public.payment_request_refuse_billing_officer('reads payment lists');                                                       -- mut:read_detail_billing
   select * into v_list from public.payment_lists l where l.id = p_list_id and public.payment_list_may_read(l);                        -- mut:read_detail_reader
   if v_list.id is null then raise exception 'payment list not found' using errcode = 'P0002'; end if;
   v_paused := public.payment_request_off_reason(v_org);
@@ -190,7 +184,7 @@ begin
            'id', (r.line).id, 'position', (r.line).position, 'planned_date', (r.line).planned_date, 'decision', (r.line).decision, 'comment', (r.line).comment,
            'active', (r.line).active, 'paid_at', (r.line).paid_at, 'reference', (r.line).reference, 'paid_amount', r.paid,
            'pay_refusal', case when v_pay and (r.line).active and (r.line).source_kind = 'bill'                                       -- mut:read_detail_refusal
-                            then nullif(split_part(public.payment_list_pay_refusal(v_org, r.procurement_id, (r.line).source_id, v_uid), ':', 1), '') end)
+                            then nullif(split_part(public.payment_request_pay_refusal(v_org, r.procurement_id, (r.line).source_id, v_uid), ':', 1), '') end)
            order by (r.line).position, (r.line).created_at, (r.line).id), '[]'::jsonb),                                               -- mut:read_detail_order
          array_agg(distinct (r.fact ->> 'requester_id')::uuid)
     into v_lines, v_requesters
@@ -218,5 +212,6 @@ begin
       'recall', v_paused is null and coalesce(v_role = 'Finance', false) and v_list.status = 'sent',
       'decide', v_paused is null and v_list.status = 'sent' and v_list.decider_id = v_uid
                 and public.payment_list_decider_refusal(v_org, v_list.id, v_list.sender_id, v_uid) is null,
-      'pay', v_pay));
+      'pay', v_pay,
+      'remove_line', v_edit or v_paused is null and coalesce(v_role = 'Finance', false) and v_list.status = 'ready'));                   -- mut:read_detail_remove
 end $$;

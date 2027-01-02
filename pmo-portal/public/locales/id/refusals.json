@@ -718,5 +718,6 @@
   "PR_LIST_DECIDER": "Orang ini tidak dapat memutuskan daftar ini. Pilih Eksekutif atau Admin yang tidak mengirimnya dan tidak meminta pembayaran di dalamnya.",
   "PR_LIST_NOT_DECIDED": "Baris ini belum diputuskan.",
   "PR_LIST_NOT_PAY": "Baris ini ditandai Belum sekarang, sehingga tidak dapat dibayar dari daftar ini.",
+  "PR_LIST_CHANGED": "Jumlah terbuka pada baris ini berubah, sehingga tidak ada yang dibayar. Periksa jumlah baru lalu simpan lagi.",
   "PR_BILL_OVER_OPEN": "Jumlah melebihi sisa yang belum dibayar pada tagihan ini."
 }

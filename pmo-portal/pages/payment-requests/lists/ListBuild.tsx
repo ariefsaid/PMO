@@ -106,7 +106,7 @@ export const ListBuild: React.FC<ListBuildProps> = ({ detail }) => {
     const position = dropPosition(ids, movedId, anchorId, edge);
     if (line && position !== line.position) void move(line, position);
   });
-  const remove = async (line: PaymentListLine) => { try { await mutations.remove.mutateAsync(line.id); } catch (err) { fail(err); } };
+  const remove = async (line: PaymentListLine) => { try { await mutations.remove.mutateAsync({ lineId: line.id }); } catch (err) { fail(err); } };
   const saveDate = async (line: PaymentListLine, plannedDate: string) => {
     try { await mutations.setDate.mutateAsync({ lineId: line.id, plannedDate }); return true; } catch (err) { fail(err); return false; }
   };

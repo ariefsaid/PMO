@@ -23,7 +23,7 @@ begin
   perform public.assert_feature_on((select public.auth_org_id()), 'procurement');
   raise exception 'PR_NOT_BUILT: this function is not built yet' using errcode = '0A000';
 end $$;
-create or replace function public.payment_list_remove(p_line_id uuid) returns void
+create or replace function public.payment_list_remove(p_line_id uuid, p_comment text default null) returns void
   language plpgsql volatile security definer set search_path = public, pg_temp as $$
 begin
   perform public.assert_not_light();
@@ -79,16 +79,15 @@ begin
   perform public.assert_feature_on((select public.auth_org_id()), 'procurement');
   raise exception 'PR_NOT_BUILT: this function is not built yet' using errcode = '0A000';
 end $$;
-create or replace function public.payment_request_bill_open_amount(p_invoice_id uuid) returns numeric
-  language plpgsql stable security definer set search_path = public, pg_temp as $$
-begin
-  raise exception 'PR_NOT_BUILT: this function is not built yet' using errcode = '0A000';
-end $$;
 drop function public.payment_list_close_decision(public.payment_lists);
 drop function public.payment_list_add_sources(uuid, uuid, text[], uuid[]);
 drop function public.payment_list_decider_refusal(uuid, uuid, uuid, uuid);
+drop trigger zzz_payment_list_source_paid on public.expense_claims;
+drop trigger zzz_payment_list_source_paid on public.payments;
+drop function public.payment_list_source_paid();
 drop function public.payment_list_finish(uuid, uuid);
 drop function public.payment_list_log(uuid, uuid, uuid, text, text, jsonb);
 drop function public.payment_list_may_read(public.payment_lists);
 drop function public.payment_list_lock(uuid, text[]);
+drop function public.payment_list_line_rest(public.payment_list_lines, numeric);
 drop function public.payment_list_item_facts(uuid, uuid[], uuid[]);

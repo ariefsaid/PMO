@@ -7,7 +7,7 @@ export const paymentListRepository: PaymentListRepository = {
   create: (title, plannedDate) => wrap(() => dal.createList(title, plannedDate)),
   addFromPurchases: (listId, purchaseIds) => wrap(() => dal.addFromPurchases(listId, purchaseIds)),
   addItems: (listId, items) => wrap(() => dal.addItems(listId, items)),
-  remove: (lineId) => wrap(() => dal.removeLine(lineId)),
+  remove: (lineId, comment) => wrap(() => dal.removeLine(lineId, comment)),
   move: (lineId, position) => wrap(() => dal.moveLine(lineId, position)),
   setDate: (lineId, plannedDate) => wrap(() => dal.setLineDate(lineId, plannedDate)),
   send: (listId, deciderId) => wrap(() => dal.sendList(listId, deciderId)),

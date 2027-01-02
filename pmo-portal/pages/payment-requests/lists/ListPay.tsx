@@ -10,7 +10,9 @@ import { StatusBadge } from '@/src/components/blocks/StatusBadge';
 import { useToast } from '@/src/components/blocks/Toast';
 import { DateField } from '@/src/components/blocks/fields/DateField';
 import { NumberField } from '@/src/components/blocks/fields/NumberField';
+import { TextArea } from '@/src/components/blocks/fields/TextArea';
 import { TextField } from '@/src/components/blocks/fields/TextField';
+import { RowMenu } from '@/src/components/templates/table/RowMenu';
 import { Card } from '@/src/components/shadcn/card';
 import { Table, TableBody, TableCell, TableRow } from '@/src/components/shadcn/table';
 import { useAuth } from '@/src/auth/useAuth';
@@ -27,13 +29,14 @@ import { TaxChooser } from '../slots/TaxChooser';
 import { collectStepEntries, paymentTaxKey, useChosenTax, useStepReason } from '../steps/stepEntry';
 import { heldSibling, lineAmount, lineStanding, movedToList, sumLines, showsChannels } from './listModel';
 import { estimatedBills } from './lineFacts';
-import { BillCardFacts, BillCell, FigureCell, LINE_CELL, LINE_TABLE, LineHead, ListNotice, ProjectName } from './listParts';
+import { BillCardFacts, BillCell, FigureCell, LINE_CELL, LINE_TABLE, LineHead, ListDialog, ListNotice, ProjectName } from './listParts';
 
 export interface ListPayProps {
   detail: PaymentListDetail;
 }
 
 const REFERENCE_MAX = 200;
+const COMMENT_MAX = 1000;
 type Fields = { date: string; reference: string; amount: string };
 type PayField = keyof Fields;
 const isPaid = (line: PaymentListLine) => lineStanding(line) === 'paid';
@@ -46,8 +49,8 @@ interface PayFormProps {
   unsure: boolean;
   onClose: () => void;
   onSave: (input: RecordListPaymentInput) => Promise<void>;
-  /** Reads the list again after a refusal. */
-  onRefused: () => Promise<unknown>;
+  /** Reads the line again after a refusal. Answers null when that read fails. */
+  onRefused: (err: unknown) => Promise<PaymentListLine | null>;
   /** Reads the line again after a lost answer. Answers null when that read fails too. */
   onLost: () => Promise<PaymentListLine | null>;
 }
@@ -100,6 +103,7 @@ const PayForm: React.FC<PayFormProps> = ({ line, lines, phone, unsure, onClose, 
       if (now.paid_amount !== paidAtSave.current) { setFields({ date: today, reference: '', amount: '' }); setTypedAmount(false); }
     }
     setBusy(false);
+    return now;
   };
 
   const submit = async (event?: React.FormEvent) => {
@@ -116,12 +120,15 @@ const PayForm: React.FC<PayFormProps> = ({ line, lines, phone, unsure, onClose, 
     if (first) { focus(first); return; }
     setBusy(true); setFailure(null); setReread(false);
     paidAtSave.current = line.paid_amount;
+    let taxSaved = false;
+    // Once the tax is stored, the line that is read again has it: the amount without tax follows from that line.
+    const withoutTax = (now: PaymentListLine | null) => { if (taxSaved && now && chosenTax !== undefined) untaxed.current = (toCents(now.open_amount) + toCents(chosenTax)) / 100; };
     try {
-      if (taxKey) await collectStepEntries(taxKey);
-      await onSave({ lineId: line.id, date: wholeOnly ? today : fields.date, reference: fields.reference.trim(), amount: amount! });
+      if (taxKey) { await collectStepEntries(taxKey); taxSaved = true; }
+      await onSave({ lineId: line.id, date: wholeOnly ? today : fields.date, reference: fields.reference.trim(), amount: amount!, openAmount: open });
     } catch (err) {
-      if (isNoReplyError(err)) { await check(); return; }
-      await onRefused();
+      if (isNoReplyError(err)) { withoutTax(await check()); return; }
+      withoutTax(await onRefused(err));
       setFailure({ held: Boolean(line.hold) && !parseRefusal(err), text: refusalLine(refused(err)) });
       setBusy(false);
     }
@@ -178,6 +185,32 @@ const RestMoved: React.FC<{ listId: string }> = ({ listId }) => {
   return <span className="block break-words text-muted-foreground">{data ? t('pay.restOn', { list: data.list.title }) : t('pay.restOther')}</span>;
 };
 
+/** Takes an unpaid line off a decided list. The bill is then free for another list, and the history keeps the comment. */
+const TakeOffDialog: React.FC<{ line: PaymentListLine; onClose: () => void; onSave: (comment: string) => Promise<void> }> = ({ line, onClose, onSave }) => {
+  const { t } = useTranslation('paymentLists');
+  const refused = useRefusalText();
+  const id = useId();
+  const [comment, setComment] = useState('');
+  const [missing, setMissing] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [failure, setFailure] = useState<string | null>(null);
+  const submit = async () => {
+    if (!comment.trim()) { setMissing(true); document.getElementById(`${id}-why`)?.focus(); return; }
+    setBusy(true); setFailure(null);
+    try { await onSave(comment.trim()); } catch (err) { setFailure(refusalLine(refused(err))); setBusy(false); }
+  };
+  return (
+    <ListDialog title={line.title} onClose={onClose} busy={busy} footer={<>
+      <Button variant="ghost" onClick={onClose} disabled={busy}>{t('cancel')}</Button>
+      <Button onClick={() => void submit()} loading={busy}>{t('pay.takeOff')}</Button>
+    </>}>
+      {failure && <ListNotice tone="error" icon="alert" title={t('pay.takeFail')}><p>{failure}</p></ListNotice>}
+      <p className="text-muted-foreground">{t('pay.takeText')}</p>
+      <TextArea id={`${id}-why`} label={t('pay.takeWhy')} required rows={2} maxLength={COMMENT_MAX} value={comment} onChange={(value) => { setComment(value); setMissing(false); }} error={missing ? t('pay.takeNeed') : undefined} disabled={busy} />
+    </ListDialog>
+  );
+};
+
 /** The ready and the done state: Finance records the payment of each Pay line. A paid line stays with its date. */
 export const ListPay: React.FC<ListPayProps> = ({ detail }) => {
   const { t } = useTranslation('paymentLists');
@@ -187,13 +220,14 @@ export const ListPay: React.FC<ListPayProps> = ({ detail }) => {
   const phone = useIsNarrow();
   const qc = useQueryClient();
   const orgId = useAuth().currentUser?.org_id;
-  const { recordPayment } = usePaymentListMutations();
+  const { recordPayment, remove } = usePaymentListMutations();
   const fast = useFastTrackBills(detail.lines.some((line) => line.source_kind === 'bill'));
   const estimated = estimatedBills(fast.data);
   // Read again only after a payment that was refused or whose answer was lost.
   const again = usePaymentList(detail.list.id, false);
   const [unsure, setUnsure] = useState<ReadonlySet<string>>(new Set());
   const [openId, setOpenId] = useState<string | null>(null);
+  const [leaving, setLeaving] = useState<PaymentListLine | null>(null);
   const [closed, setClosed] = useState<ReadonlySet<string>>(new Set());
   const focusAfter = useRef<string | null>(null);
   const root = useRef<HTMLDivElement>(null);
@@ -227,6 +261,15 @@ export const ListPay: React.FC<ListPayProps> = ({ detail }) => {
     toast(t('pay.saved'), undefined, 'success');
   };
 
+  /** After a refusal the form stays with the new amount. A line that takes no more payment closes it. */
+  const afterRefusal = async (line: PaymentListLine, err: unknown): Promise<PaymentListLine | null> => {
+    const { data, isError } = await again.refetch();
+    if (!data || isError) return null;
+    const now = data.lines.find((other) => other.id === line.id) ?? null;
+    if (!now || lineStanding(now) !== 'open') { setOpenId(null); toast(t('pay.refused'), refusalLine(refused(err)), 'error'); }
+    return now;
+  };
+
   const readAgain = async (line: PaymentListLine): Promise<PaymentListLine | null> => {
     setUnsure((now) => new Set(now).add(line.id));
     let now: PaymentListLine | undefined;
@@ -242,6 +285,15 @@ export const ListPay: React.FC<ListPayProps> = ({ detail }) => {
     }
     return now ?? null;
   };
+
+  const takeOff = async (line: PaymentListLine, comment: string) => {
+    await remove.mutateAsync({ lineId: line.id, comment });
+    setLeaving(null);
+    toast(t('pay.takeDone', { bill: line.title }), undefined, 'success');
+    root.current?.focus();
+  };
+  const menu = (line: PaymentListLine) => may.remove_line && line.active && line.decision === 'pay' && line.paid_amount <= 0 && openId !== line.id
+    && <RowMenu ariaLabel={t('build.rowMenu', { bill: line.title })} items={[{ label: t('pay.takeOff'), onClick: () => setLeaving(line), danger: true }]} />;
 
   /** What the last column says about a line, and whether the person can record its payment. */
   const state = (line: PaymentListLine): React.ReactNode => {
@@ -283,12 +335,13 @@ export const ListPay: React.FC<ListPayProps> = ({ detail }) => {
       {group.end && <span className="shrink-0 text-muted-foreground">{group.end}</span>}
     </div>
   );
-  const formOf = (line: PaymentListLine) => ({ unsure: unsure.has(line.id), onClose: () => setOpenId(null), onSave: save, onRefused: () => again.refetch(), onLost: () => readAgain(line) });
+  const formOf = (line: PaymentListLine) => ({ unsure: unsure.has(line.id), onClose: () => setOpenId(null), onSave: save, onRefused: (err: unknown) => afterRefusal(line, err), onLost: () => readAgain(line) });
   const openLine = lines.find((line) => line.id === openId);
   const span = channels ? 6 : 5;
 
   return (
     <div ref={root} tabIndex={-1} className="outline-none">
+      {leaving && <TakeOffDialog line={leaving} onClose={() => setLeaving(null)} onSave={(comment) => takeOff(leaving, comment)} />}
       {phone ? (
         <div className="grid gap-3">
           <Card className="gap-0 divide-y divide-border py-0">{figures}</Card>
@@ -298,7 +351,7 @@ export const ListPay: React.FC<ListPayProps> = ({ detail }) => {
               {!closed.has(group.key) && group.lines.map((line) => (
                 <Card key={line.id} data-testid={`list-line-${line.id}`} className="gap-2 px-4 py-3 text-control">
                   <BillCardFacts line={line} lines={lines} estimated={estimated.has(line.source_id)} amount={lineAmount(line)} />
-                  <div>{state(line)}</div>
+                  <div className="flex items-center gap-2"><div className="min-w-0 flex-1">{state(line)}</div>{menu(line)}</div>
                 </Card>
               ))}
             </section>
@@ -326,7 +379,7 @@ export const ListPay: React.FC<ListPayProps> = ({ detail }) => {
                         <TableCell className={LINE_CELL}><ProjectName line={line} /></TableCell>
                         {channels && <TableCell className={LINE_CELL}>{line.payment_channel_name ?? t('noChannel')}</TableCell>}
                         <TableCell className={`${LINE_CELL} text-right whitespace-nowrap tabular-nums`}>{formatTableMoney(lineAmount(line), line.currency)}</TableCell>
-                        <TableCell className={`${LINE_CELL} pl-6`}>{state(line)}</TableCell>
+                        <TableCell className={`${LINE_CELL} pl-6`}><div className="flex items-start justify-between gap-2"><div className="min-w-0">{state(line)}</div>{menu(line)}</div></TableCell>
                       </TableRow>
                       {openId === line.id && <TableRow className="bg-muted/40 hover:bg-muted/40"><TableCell colSpan={span} className="p-0 pt-2 whitespace-normal"><PayForm phone={false} line={line} lines={lines} {...formOf(line)} /></TableCell></TableRow>}
                     </React.Fragment>

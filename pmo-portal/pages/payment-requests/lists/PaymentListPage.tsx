@@ -34,7 +34,6 @@ const HolderLine: React.FC<{ detail: PaymentListDetail }> = ({ detail: { list } 
   if (isDraft(list.status)) return <RecordHolderLine unavailable={list.created_by_name ? t('head.heldByPerson', { name: list.created_by_name }) : t('head.heldByFinance')} next={t('head.nextSend')} />;
   if (list.status === 'sent') return <RecordHolderLine unavailable={<>{t('head.waitingFor')} <strong className="font-semibold">{list.decider_id === me ? t('head.you') : list.decider_name}</strong>.{proposed}</>} />;
   if (list.status === 'done') return <RecordHolderLine unavailable={<>{t('head.finished')}{decided}</>} />;
-  if (list.status === 'cancelled') return <RecordHolderLine unavailable={t('head.cancelled')} />;
   return <RecordHolderLine unavailable={<>{t('head.heldByFinance')}{decided}</>} />;
 };
 
