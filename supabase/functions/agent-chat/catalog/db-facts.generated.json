@@ -47881,6 +47881,47 @@
     },
     {
       "schema": "public",
+      "name": "dp_bills",
+      "arguments": "p_org uuid, p_projects uuid[]",
+      "argumentNames": [
+        "p_org",
+        "p_projects",
+        "invoice_id",
+        "procurement_id",
+        "project_id",
+        "certificate_id",
+        "vendor_id",
+        "currency",
+        "purchase_currency",
+        "is_foreign",
+        "is_rental",
+        "is_subcontract",
+        "bill_day",
+        "pre_tax",
+        "payable",
+        "payment_day",
+        "has_machine_days",
+        "has_fuel_days"
+      ],
+      "execute": false
+    },
+    {
+      "schema": "public",
+      "name": "dp_certificate_work",
+      "arguments": "p_org uuid, p_certificates uuid[]",
+      "argumentNames": [
+        "p_org",
+        "p_certificates",
+        "certificate_id",
+        "batch_id",
+        "line_id",
+        "work_date",
+        "amount"
+      ],
+      "execute": false
+    },
+    {
+      "schema": "public",
       "name": "dp_cost_core",
       "arguments": "p_org uuid, p_projects uuid[], p_from date, p_to date",
       "argumentNames": [
@@ -47893,6 +47934,24 @@
     },
     {
       "schema": "public",
+      "name": "dp_cost_entry",
+      "arguments": "p_project uuid, p_day date, p_group text, p_currency text, p_project_currency text, p_org_currency text, p_amount numeric DEFAULT 0, p_estimate numeric DEFAULT 0, p_pending numeric DEFAULT 0, p_missing integer DEFAULT 0",
+      "argumentNames": [
+        "p_project",
+        "p_day",
+        "p_group",
+        "p_currency",
+        "p_project_currency",
+        "p_org_currency",
+        "p_amount",
+        "p_estimate",
+        "p_pending",
+        "p_missing"
+      ],
+      "execute": false
+    },
+    {
+      "schema": "public",
       "name": "dp_cost_expenses",
       "arguments": "p_org uuid, p_projects uuid[], p_from date, p_to date",
       "argumentNames": [
@@ -47900,6 +47959,15 @@
         "p_projects",
         "p_from",
         "p_to"
+      ],
+      "execute": false
+    },
+    {
+      "schema": "public",
+      "name": "dp_cost_fold",
+      "arguments": "p_rows dp_cost_row[]",
+      "argumentNames": [
+        "p_rows"
       ],
       "execute": false
     },
@@ -48023,6 +48091,18 @@
         "pending_timesheets",
         "pending_machine_use",
         "complete"
+      ],
+      "execute": false
+    },
+    {
+      "schema": "public",
+      "name": "dp_direct_goods",
+      "arguments": "p_org uuid, p_projects uuid[], p_from date, p_to date",
+      "argumentNames": [
+        "p_org",
+        "p_projects",
+        "p_from",
+        "p_to"
       ],
       "execute": false
     },
@@ -48184,6 +48264,27 @@
         "currency",
         "advance_count",
         "outstanding"
+      ],
+      "execute": false
+    },
+    {
+      "schema": "public",
+      "name": "dp_vendor_work",
+      "arguments": "p_org uuid, p_projects uuid[], p_from date, p_to date",
+      "argumentNames": [
+        "p_org",
+        "p_projects",
+        "p_from",
+        "p_to",
+        "line_id",
+        "project_id",
+        "work_date",
+        "vendor_id",
+        "work_order_id",
+        "work_order_line_id",
+        "crew_id",
+        "validated",
+        "amount"
       ],
       "execute": false
     },
