@@ -46,9 +46,10 @@ test('JOB-E9 the equipment manager imports machines from the Equipment screen an
   const dialog = page.getByRole('dialog');
   await dialog.getByLabel(/choose an \.xlsx file/i).setInputFiles({ name: 'equipment.xlsx', mimeType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', buffer });
   await dialog.getByRole('button', { name: /^next$/i }).click();
-  await expect(dialog.getByTestId('import-summary')).toContainText('2 valid', { timeout: 20_000 });
-  await dialog.getByRole('button', { name: /import 2 /i }).click();
-  await expect(dialog.getByTestId('import-result-summary')).toContainText('2 created', { timeout: 30_000 });
+  await expect(dialog.getByRole('group', { name: 'Show rows' }).getByRole('button', { name: 'New 2' })).toBeVisible({ timeout: 20_000 });
+  await dialog.getByRole('button', { name: 'Save 2 rows' }).click();
+  // New, changed, no change, refused.
+  await expect(dialog.getByTestId('import-server-result').locator('dd')).toHaveText(['2', '0', '0', '0'], { timeout: 30_000 });
   await dialog.getByRole('button', { name: /^done$/i }).click();
 
   await expect(page.getByRole('link', { name: `${run}-1` })).toBeVisible();

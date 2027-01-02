@@ -30,14 +30,13 @@ import { dailySalesPhoneRows, dailySalesSummary, dayLabel } from './dailySalesSu
 import { PhoneFilters } from './PhoneFilters';
 import { PhoneTotal } from './PhoneTotal';
 import { PeriodControl } from './PeriodControl';
-import { wholeMonthOf } from './periodMath';
+import { localDate, wholeMonthOf } from './periodMath';
 import { formatMonthYear, formatNumberExact } from '@/src/lib/format';
 
 /** Rows on one screen page. The export reads 1,000 a page. */
 export const DAILY_SALES_PAGE_SIZE = 50;
 
 const rowKey = (r: DailySalesRow) => `${r.report_id}:${r.position}:${r.line_id ?? 'none'}`;
-const localDate = (iso: string) => new Date(Number(iso.slice(0, 4)), Number(iso.slice(5, 7)) - 1, Number(iso.slice(8, 10)));
 
 /**
  * `/daily-sales` (#3953): one row for each progress line of a period, with its money and its state, and the same

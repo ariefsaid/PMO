@@ -307,7 +307,7 @@ select is((select outstanding from dp_unsettled_advances(pg_temp.u('org'), pg_te
   'REQ-39 the same figure as the list of advances by age');
 select pg_temp.claim('e2adv', 'e2', 'advance', 'Paid', '{}', back => 1000, total => 1000), pg_temp.claim('e2app', 'e2', 'advance', 'Approved', '{}', total => 1000);
 select is((select count(*)::int from dp_unsettled_advances(pg_temp.u('org'), pg_temp.u('e2'))), 0, 'REQ-39 a settled advance and an advance that is not paid are not in the figure');
--- Known limit: nothing links a purchase to a claim, so one cost that is entered in both places counts in both groups.
+-- Known limit: a claim line that names no purchase counts beside that purchase. A line that names it counts once (3280).
 select pg_temp.buy('k1b', 'k1'), pg_temp.pay('k1b', '2026-10-05', 2000), pg_temp.claim('k1c', 'k1', 'claim', 'Paid', '{"2026-10-05":2000}');
 select is(pg_temp.got('k1'), '10-05 expenses 2000.00; 10-05 materials 2000.00', 'known limit: one cost entered as a purchase and as an expense counts twice');
 
@@ -338,7 +338,7 @@ select pg_temp.buy('n1b', 'n1'), pg_temp.bill('n1i', 'n1b', '2026-11-02', 500), 
 select is(pg_temp.notice('n1'), '0 rental, 1 without a day', 'REQ-26 a bill without a receipt and a payment is in the notice, and a received or stocked purchase is not');
 select is(has_function_privilege('authenticated', 'public.dp_cost_subcontract(uuid, uuid[], date, date)', 'execute') or has_function_privilege('authenticated', 'public.dp_cost_materials(uuid, uuid[], date, date)', 'execute')
        or has_function_privilege('authenticated', 'public.dp_cost_expenses(uuid, uuid[], date, date)', 'execute') or has_function_privilege('authenticated', 'public.dp_direct_goods(uuid, uuid[], date, date, boolean)', 'execute')
-       or has_function_privilege('authenticated', 'public.dp_goods_purchases(uuid, uuid[], uuid[])', 'execute') or has_function_privilege('authenticated', 'public.dp_vendor_lines(uuid, uuid[], date, date, uuid[], uuid[])', 'execute') or has_function_privilege('authenticated', 'public.dp_certificate_work(uuid, uuid[])', 'execute'), false, 'INV-2 no client calls an internal function');
+       or has_function_privilege('authenticated', 'public.dp_bills(uuid, uuid[])', 'execute') or has_function_privilege('authenticated', 'public.dp_goods_purchases(uuid, uuid[], uuid[])', 'execute') or has_function_privilege('authenticated', 'public.dp_vendor_lines(uuid, uuid[], date, date, uuid[], uuid[])', 'execute') or has_function_privilege('authenticated', 'public.dp_certificate_work(uuid, uuid[])', 'execute'), false, 'INV-2 no client calls an internal function');
 select is(pg_temp.got('all', '2026-10-05', '2026-10-05'), '10-05 materials 900.00', 'the day read and the month read show one figure');
 
 select is((select string_agg(pg_temp.show(m), '; ' order by m.work_date, m.amount) from dp_cost_materials(pg_temp.u('org'), array[pg_temp.u('g2'), pg_temp.u('g11')], '2026-10-01', '2026-10-31') m),

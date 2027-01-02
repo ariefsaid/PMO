@@ -353,4 +353,10 @@ export const FRAME_ICON_PATHS: Partial<Record<IconName, React.ReactNode>> = {
       <path d="m6 6 12 12" />
     </>
   ),
+  "trending-up": (
+    <>
+      <path d="M16 7h6v6" />
+      <path d="m22 7-8.5 8.5-5-5L2 17" />
+    </>
+  ),
 };

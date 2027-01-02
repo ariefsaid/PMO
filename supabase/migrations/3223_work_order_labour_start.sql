@@ -1,6 +1,7 @@
 -- 3223_work_order_labour_start.sql — the labour rows of a work order say whether they are part of project cost (ADR-0120, amendment).
 --   work_order_cost_amounts: before_start is true on a labour row with a work date before the start date of labour in project cost.
---   It is false on every row while labour is not counted. The masked groups of a Project Manager are split by it.
+--   It is false on every row while labour is not counted. A head count without a rate before that date has people times 8 as its quantity.
+--   The masked groups of a Project Manager are split by it.
 --   work_order_cost_amounts_unrounded: the project actual holds labour now, so labour leaves it before "unassigned" is worked out.
 --   A figure that must equal project cost leaves the flagged rows out: work_order_cost_category_rollup, work_order_dashboard_costs (and
 --   project_orders_table, which reads it), project_work_order_panels.
@@ -9,6 +10,7 @@
 -- drops: project_work_order_panels(uuid,boolean,boolean,boolean) | "where d.org_id = public.auth_org_id() and d.archived_at is null" | the same line, with the caller read once
 -- drops: project_work_order_panels(uuid,boolean,boolean,boolean) | "where s.org_id = public.auth_org_id()" | the same line, with the caller read once
 -- drops: work_order_cost_amounts(uuid) | "select l.*, l.source = 'timesheet_entry' as sheet from public.labour_cost_lines(p_projects => array[p_project_id]) l" | the same line with the start of labour in project cost
+-- drops: work_order_cost_amounts(uuid) | "case when l.amount is null then 'no-rate' else 'counted' end, l.hours, 'hours'::text," | the same line, with the hours of a head count without a rate
 -- drops: work_order_cost_amounts(uuid) | "case when v_pm then null::uuid when l.sheet then l.profile_id else l.worker_id end, l.class_id" | the same line with the start of labour in project cost
 -- drops: work_order_cost_amounts(uuid) | "sum(l.amount)::text, 'counted', null::numeric, 'hours'::text, null::uuid, null::uuid" | the same line with the start of labour in project cost
 -- drops: work_order_cost_amounts(uuid) | "group by l.source, l.work_order_id, l.discipline_id" | the same line with the start of labour in project cost
@@ -60,7 +62,9 @@ begin
   -- 1721: the labour lines. Per row, except a masked reader's priced money. Timesheet hours without a rate come from the base read below.
   select l.source, l.record_id, p_project_id, l.work_order_id, l.discipline_id, l.work_date, null::text,
          case when l.amount is null then null::text else v_cur end, l.amount::text,
-         case when l.amount is null then 'no-rate' else 'counted' end, l.hours, 'hours'::text,
+         case when l.amount is null then 'no-rate' else 'counted' end,
+         -- a head count without a rate has no hours: before the start date it shows people times 8, as project cost counts them
+         case when l.early and l.source = 'headcount_day' and l.amount is null then (select h.head_count * 8 from public.headcount_days h where h.id = l.record_id) else l.hours end, 'hours'::text,   -- mut:crowd_hours
          case when v_pm then null::uuid when l.sheet then l.profile_id else l.worker_id end, l.class_id, l.early
     from lines l
    where not v_pm or l.amount is null

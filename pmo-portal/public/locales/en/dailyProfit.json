@@ -33,6 +33,8 @@
     "remove": "Remove days",
     "removeHelp": "The days of {{name}} leave this bill. The cost of those days becomes an estimate again.",
     "save": "Save days",
+    "termsFailed": "The rental terms of {{machine}} could not be read. They say which cost this bill replaces, so nothing is saved until they are read.",
+    "termsMissing": "No rental terms of {{machine}} that you can see cover these days. They say which cost this bill replaces, so nothing is saved without them.",
     "title": "Days of this bill",
     "to": "To",
     "toBeforeFrom": "The last day is before the first day. The earliest is {{day}}.",
@@ -130,7 +132,6 @@
     "lock": "Details of people are not shown for your role. Only the total is shown.",
     "more_one": "Show {{count}} more record",
     "more_other": "Show {{count}} more records",
-    "noCost": "No cost on this day",
     "noPrice": "No price",
     "noReportNote": "No site report of this day is approved yet. The profit shows after that.",
     "openReport": "Open report",
@@ -218,6 +219,7 @@
     "columnUntil": "End",
     "current": "Current home project",
     "earliest": "The current home project started {{date}}. Earliest {{first}}.",
+    "earliestPlanned": "A move is planned for {{date}}. Earliest {{first}}.",
     "empty": "No home project yet",
     "emptyMachine": "Without a field record and without a home project, the cost of a working day is charged to no project. This machine is on the list of what is not counted.",
     "emptyPerson": "Without a field record and without a home project, the cost of a working day is charged to no project. This person is on the list of what is not counted.",
@@ -363,6 +365,7 @@
     "columnUsed": "Used",
     "current": "Current monthly cost",
     "earliest": "The monthly cost started {{date}}. Earliest {{first}}.",
+    "earliestPlanned": "A cost is planned from {{date}}. Earliest {{first}}.",
     "empty": "No monthly cost yet",
     "emptyBody": "Without a monthly cost, the working days of this machine carry no cost. This machine is on the list of what is not counted.",
     "formTitle": "New monthly cost",
@@ -410,7 +413,6 @@
   },
   "page": {
     "addFilterProject": "Project",
-    "asOf": "{{from}} to {{to}}",
     "cannotRead": "Your role does not read daily profit.",
     "chooseProject": "All projects",
     "clearFilters": "Clear filters",
@@ -467,9 +469,9 @@
     "notShown": "Not shown",
     "readFailed": "Daily profit could not be read",
     "readFailedKept": "Your filter and period stay. No figure is shown.",
+    "readFailedLast": "These figures are from {{time}}.",
     "retry": "Try again",
-    "revenueNoRate": "A line of work has no rate",
-    "thisProject": "This project"
+    "revenueNoRate": "A line of work has no rate"
   },
   "summary": {
     "average": "Average daily profit",

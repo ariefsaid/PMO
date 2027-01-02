@@ -311,7 +311,7 @@ describe('the count of machines no daily cost counts', () => {
     renderPage();
     const line = screen.getByTestId('machines-left-out');
     expect(line).toHaveTextContent('1,234 machines not counted in daily profit this month');
-    expect(within(line).getByRole('link', { name: 'Show the list' })).toHaveAttribute('href', '/daily-profit?panel=leftOut');
+    expect(within(line).getByRole('link', { name: 'Show list' })).toHaveAttribute('href', '/daily-profit?panel=leftOut');
   });
   it.each([['nobody is left out', { listed: true, count: 0 }], ['the reader may not open the list', { listed: false, count: 3 }]])('says nothing when %s', (_when, leftOut) => {
     h.leftOut = leftOut;

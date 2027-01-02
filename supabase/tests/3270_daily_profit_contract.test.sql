@@ -169,7 +169,7 @@ insert into dp_fns values
   ('daily_profit_settle(uuid,date,date)', 'i', 'integer'), ('daily_profit_settle_all()', 'i', 'integer'),
   ('daily_profit_sees_pay()', 'i', 'boolean'), ('dp_may_read(uuid)', 'i', 'boolean'), ('dp_may_write_people_home()', 'i', 'boolean'), ('dp_may_record_bill(uuid)', 'i', 'boolean'),
   ('daily_profit_page(jsonb)', 'p', 'jsonb'), ('daily_profit_projects(jsonb)', 'p', 'jsonb'), ('daily_profit_day(jsonb)', 'p', 'jsonb'),
-  ('daily_profit_changes(jsonb)', 'p', 'jsonb'), ('daily_profit_left_out(jsonb)', 'p', 'jsonb'), ('get_daily_profit_setup()', 'p', 'jsonb'),
+  ('daily_profit_left_out(jsonb)', 'p', 'jsonb'), ('get_daily_profit_setup()', 'p', 'jsonb'),
   ('get_people_home_projects(uuid)', 'p', 'jsonb'), ('get_equipment_home_projects(uuid)', 'p', 'jsonb'), ('get_equipment_monthly_costs(uuid)', 'p', 'jsonb'), ('get_dp_bill_covers(uuid)', 'p', 'jsonb'),
   ('save_equipment_monthly_cost(jsonb)', 'p', 'jsonb'), ('end_equipment_monthly_cost(uuid,date)', 'p', 'void'),
   ('save_people_home_project(jsonb)', 'p', 'jsonb'), ('save_equipment_home_project(jsonb)', 'p', 'jsonb'),
@@ -233,7 +233,6 @@ grant select on dp_rights to authenticated;
 insert into dp_rights (fn, call, who, not_found) values
   ('page',      $$select public.daily_profit_page('{"project_id":"32700000-0000-0000-0000-000000000c01","from":"2026-10-01","to":"2026-10-31"}')$$, 'Admin, Finance, Executive, own PM, PCM, OM', null),
   ('day',       $$select public.daily_profit_day('{"project_id":"32700000-0000-0000-0000-000000000c01","date":"2026-10-14"}')$$, 'Admin, Finance, Executive, own PM, PCM, OM', null),
-  ('changes',   $$select public.daily_profit_changes('{"project_id":"32700000-0000-0000-0000-000000000c01","from":"2026-10-01","to":"2026-10-31"}')$$, 'Admin, Finance, Executive, own PM, PCM, OM', null),
   ('setup',     $$select public.get_daily_profit_setup()$$, 'Admin, Finance, Executive, own PM, other PM, PCM, OM, Equipment Manager, Other Admin', null),
   ('covers',    $$select public.get_dp_bill_covers('32700000-0000-0000-0000-000000000b01')$$, 'Admin, Finance, Executive, own PM, other PM, PCM, OM, Equipment Manager, Equipment Officer, Project Administrator', 'Other Admin'),
   ('cover',     $$select public.save_dp_bill_cover('{"invoice_id":"32700000-0000-0000-0000-000000000b01","group_key":"fuel","asset_id":null,"cover_from":"2026-10-01","cover_to":"2026-10-31"}')$$, 'Admin, Finance, Executive, own PM, other PM, PCM, OM, Equipment Manager, Equipment Officer, Project Administrator', 'Other Admin'),
@@ -279,7 +278,7 @@ update organizations set hide_prices_from_requesters = false where id = '3270000
 
 -- ── the answers of the contract ─────────────────────────────────────────────────────────────────────
 select is(pg_temp.val('a1', $$select string_agg(k, ', ' order by k collate "C") from jsonb_object_keys(public.daily_profit_page('{"project_id":"32700000-0000-0000-0000-000000000c01","from":"2026-10-01","to":"2026-10-31"}')) k$$),
-  'advances, currency, days, groups, leftOut, notInDailyProfit, notices, payAccess, projectCurrencyMismatch, summary', 'the page answer has every key of the contract');
+  'advances, currency, days, groups, leftOut, notInDailyProfit, notices, payAccess, projectCurrencyMismatch, projectName, projectStart, summary', 'the page answer has every key of the contract');
 select is(pg_temp.val('a1', $$select public.get_daily_profit_setup() -> 'groups'$$)::jsonb,
   '[{"key":"people_monthly","name":null,"mark":"fixed"},{"key":"machines_monthly","name":null,"mark":"fixed"},{"key":"people_day_hour","name":null,"mark":"variable"},{"key":"machines_day_hour","name":null,"mark":"variable"},{"key":"subcontractors","name":null,"mark":"variable"},{"key":"fuel","name":null,"mark":"variable"},{"key":"materials","name":null,"mark":"variable"},{"key":"expenses","name":null,"mark":"variable"}]'::jsonb,
   'REQ-38 the eight cost groups come back with their start marks when the organisation changed nothing');

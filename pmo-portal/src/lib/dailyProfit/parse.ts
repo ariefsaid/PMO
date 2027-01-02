@@ -1,5 +1,5 @@
 import {
-  COST_GROUP_KEYS, type DailyProfitChange, type DailyProfitDay, type DailyProfitPage, type DailyProfitProjects, type LeftOutList,
+  COST_GROUP_KEYS, type DailyProfitDay, type DailyProfitFile, type DailyProfitPage, type DailyProfitProjects, type LeftOutList,
 } from './contract';
 
 /**
@@ -46,8 +46,8 @@ function dayOf(access: unknown): Check {
   const cell = cellOf(access);
   const day = shape({
     date, working: flag, state: oneOf('complete', 'not_complete', 'no_report', 'non_working'), costIncomplete: flag, revenueMissingCount: num,
-    failed: flag, revenueValidated: orNull(num), revenueWaiting: orNull(num), fixed: orNull(num), variable: orNull(num), unused: unusedOf(access),
-    estimate: num, foreign, profit: orNull(num), margin: orNull(num), expectedProfit: orNull(num), counted: flag,
+    failed: flag, revenueValidated: orNull(num), revenueWaiting: orNull(num), fixed: orNull(num), variable: orNull(num), cost: orNull(num), unused: unusedOf(access),
+    estimate: num, estimateFixed: num, estimateVariable: num, foreign, profit: orNull(num), margin: orNull(num), expectedProfit: orNull(num), pendingCost: orNull(num), counted: flag,
     byGroup: shape(Object.fromEntries(COST_GROUP_KEYS.map((key) => [key, cell]))),
   });
   return (v, at) => {
@@ -57,9 +57,10 @@ function dayOf(access: unknown): Check {
   };
 }
 
+const costGroups = listOf(shape({ key: groupKey, name: orNull(text), mark: oneOf('fixed', 'variable') }));
 const bestOrWorst = orNull(shape({ date, profit: num }));
 const summaryOf = (access: unknown) => shape({
-  revenue: orNull(num), fixed: orNull(num), variable: orNull(num), profit: orNull(num), margin: orNull(num), unused: unusedOf(access), estimate: num,
+  revenue: orNull(num), fixed: orNull(num), variable: orNull(num), profit: orNull(num), margin: orNull(num), unused: unusedOf(access), estimateFixed: num, estimateVariable: num,
   countedDays: num, averageProfit: orNull(num), best: bestOrWorst, worst: bestOrWorst, lossDays: num, noReportDays: num, noReportCost: num,
   notCompleteDays: num, costIncompleteDays: num, failedDays: num, trend: shape({ state: trendWord, average: orNull(num), days: num }),
 });
@@ -68,7 +69,7 @@ const change: Check = (v, at) => {
   shape({ amountsShown: flag })(v, at);
   const amount = (v as { amountsShown: boolean }).amountsShown ? orNull(num) : nothing;
   shape({
-    projectId: text, date, settledAt: text, oldProfit: amount, newProfit: amount,
+    id: text, projectId: text, date, settledAt: text, oldProfit: amount, newProfit: amount,
     causes: listOf(oneOf('bill', 'record', 'revenue', 'setup')), groups: listOf(shape({ key: groupKey, old: num, new: num })),
   })(v, at);
   if (!(v as { amountsShown: boolean }).amountsShown && (v as { groups: unknown[] }).groups.length > 0) fail(`${at}.groups`, 'hidden');
@@ -92,34 +93,35 @@ const accessOf = (value: unknown, at: string): unknown => {
 export function parseDailyProfitPage(data: unknown): DailyProfitPage {
   const access = accessOf(data, 'page');
   return checked(data, 'page', shape({
-    currency: text, projectCurrencyMismatch: flag, groups: listOf(shape({ key: groupKey, name: orNull(text), mark: oneOf('fixed', 'variable') })),
+    projectName: text, projectStart: orNull(date), currency: text, projectCurrencyMismatch: flag, groups: costGroups,
     days: listOf(dayOf(access)), summary: summaryOf(access), leftOut: shape({ people: num, machines: num }),
     advances: orNull(shape({ count: num, outstanding: num })), notInDailyProfit: orNull(shape({ amount: num, asOf: date })),
     notices: shape({ rentalBillsWaiting: num, billsWithoutDay: num }),
   }));
 }
 
-export function parseDailyProfitProjects(data: unknown): DailyProfitProjects {
-  return checked(data, 'projects', shape({
-    currency: text, managedOnly: flag, total: shape({ profit: orNull(num), revenue: orNull(num) }),
-    rows: listOf(shape({
-      projectId: text, projectName: text, profit: orNull(num), margin: orNull(num), revenue: orNull(num), lossDays: num, trend: trendWord,
-      notCompleteDays: num, costIncompleteDays: num,
-    })),
-  }));
+const projectsOf = (more: Record<string, Check>) => shape({
+  currency: text, groups: costGroups, managedOnly: flag, total: shape({ profit: orNull(num), revenue: orNull(num), margin: orNull(num), lossDays: num, notCompleteDays: num }),
+  rows: listOf(shape({
+    projectId: text, projectName: text, profit: orNull(num), margin: orNull(num), revenue: orNull(num), lossDays: num, trend: trendWord,
+    notCompleteDays: num, costIncompleteDays: num, ...more,
+  })),
+});
+export const parseDailyProfitProjects = (data: unknown): DailyProfitProjects => checked(data, 'projects', projectsOf({}));
+
+/** The list with the days of each project. The pay rule holds for each day as on the page. */
+export function parseDailyProfitFile(data: unknown): DailyProfitFile {
+  const access = accessOf(data, 'file');
+  return checked(data, 'file', projectsOf({ days: listOf(dayOf(access)) }));
 }
 
 export function parseDailyProfitDay(data: unknown): DailyProfitDay {
   const access = accessOf(data, 'day');
   return checked(data, 'day', (value, at) => {
-    shape({ date, cells: dayOf(access), records: listOf(record), changes: listOf(change) })(value, at);
+    shape({ date, cells: dayOf(access), records: listOf(record), reports: listOf(shape({ id: text, status: oneOf('waiting_check', 'submitted', 'returned', 'validated') })), changes: listOf(change) })(value, at);
     // Without the pay right a people group is one total row, so no row can name a person.
     if (access === 'total' && (value as DailyProfitDay).records.some((r) => r.groupKey.startsWith('people_') && r.kind !== 'people_total')) fail(`${at}.records`, 'free of person rows');
   });
-}
-
-export function parseDailyProfitChanges(data: unknown): DailyProfitChange[] {
-  return checked(data, 'changes', listOf(change));
 }
 
 export function parseLeftOut(data: unknown): LeftOutList {

@@ -1,5 +1,5 @@
 import type {
-  CostGroupKey, CostMark, DailyProfitChange, DailyProfitDay, DailyProfitFilter, DailyProfitListFilter, DailyProfitPage, DailyProfitProjects,
+  CostGroupKey, CostMark, DailyProfitDay, DailyProfitFile, DailyProfitFilter, DailyProfitListFilter, DailyProfitPage, DailyProfitProjects,
   DailyProfitSetup, LeftOutList,
 } from '@/src/lib/dailyProfit/contract';
 
@@ -7,8 +7,8 @@ import type {
 export interface DailyProfitRepository {
   page(filter: DailyProfitFilter): Promise<DailyProfitPage>;
   projects(filter: DailyProfitListFilter): Promise<DailyProfitProjects>;
+  file(from: string, to: string): Promise<DailyProfitFile>;
   day(projectId: string, date: string): Promise<DailyProfitDay>;
-  changes(filter: DailyProfitFilter): Promise<DailyProfitChange[]>;
   leftOut(from: string, to: string): Promise<LeftOutList>;
 }
 

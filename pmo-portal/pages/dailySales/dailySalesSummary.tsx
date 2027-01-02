@@ -3,9 +3,8 @@ import type { TFunction } from 'i18next';
 import type { ListSummaryConfig, ListSummaryFigure } from '@/src/components/templates/ListPage';
 import { formatCurrency, formatShortMoney, formatWeekdayLongDayMonth } from '@/src/lib/format';
 import { NotShown } from './DailySalesAmounts';
+import { localDate } from './periodMath';
 import type { DailySalesFigure, DailySalesTotalsAnswer } from '@/src/lib/dailySales/contract';
-
-const localDate = (iso: string) => new Date(Number(iso.slice(0, 4)), Number(iso.slice(5, 7)) - 1, Number(iso.slice(8, 10)));
 
 /** "Sat, 31 Oct" for a day heading. */
 export const dayLabel = (iso: string) => formatWeekdayLongDayMonth(localDate(iso));

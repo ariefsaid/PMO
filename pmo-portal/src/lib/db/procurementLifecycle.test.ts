@@ -29,7 +29,6 @@ import {
   billCovers,
   saveBillCover,
   removeBillCover,
-  fuelItemIds,
   createQuotation,
   setProcurementInvoiceEfaktur,
   isPreCutoverProcurement,
@@ -552,15 +551,18 @@ describe('isPreCutoverProcurement (FR-ECA-030)', () => {
 describe('the days that a bill covers (daily profit, REQ-26)', () => {
   const row = { id: 'c1', groupKey: 'machines_monthly', assetId: 'a1', coverFrom: '2026-10-01', coverTo: '2026-10-31' };
 
-  it('reads the days of one bill', async () => {
-    makeRpcBuilder({ data: [row, { ...row, id: 'c2', groupKey: 'fuel', assetId: null }], error: null });
-    await expect(billCovers('i1')).resolves.toEqual([row, { ...row, id: 'c2', groupKey: 'fuel', assetId: null }]);
+  it('reads the days of one bill, and which lines of its purchase are fuel', async () => {
+    const answer = { covers: [row, { ...row, id: 'c2', groupKey: 'fuel', assetId: null }], fuelLineIds: ['line-1'] };
+    makeRpcBuilder({ data: answer, error: null });
+    await expect(billCovers('i1')).resolves.toEqual(answer);
     expect(mockRpc).toHaveBeenCalledWith('get_dp_bill_covers', { p_invoice: 'i1' });
   });
 
   it('fails on a row that it cannot read, and never shows it as no days', async () => {
-    makeRpcBuilder({ data: [{ ...row, groupKey: 'other' }], error: null });
-    await expect(billCovers('i1')).rejects.toBeInstanceOf(ProcurementError);
+    for (const data of [null, [row], { covers: [row] }, { covers: [{ ...row, groupKey: 'other' }], fuelLineIds: [] }]) {
+      makeRpcBuilder({ data, error: null });
+      await expect(billCovers('i1')).rejects.toBeInstanceOf(ProcurementError);
+    }
   });
 
   it('sends the days without an organisation, and keeps the refusal code', async () => {
@@ -569,10 +571,5 @@ describe('the days that a bill covers (daily profit, REQ-26)', () => {
     expect(mockRpc).toHaveBeenCalledWith('save_dp_bill_cover', { p: { invoice_id: 'i1', group_key: 'fuel', asset_id: null, cover_from: '2026-10-01', cover_to: '2026-10-31' } });
     makeRpcBuilder({ data: null, error: { message: 'DP_ROLE: no right', code: '42501' } });
     await expect(removeBillCover('c1')).rejects.toMatchObject({ code: '42501', message: 'DP_ROLE: no right' });
-  });
-
-  it('reads the fuel items from the set-up of the daily profit', async () => {
-    makeRpcBuilder({ data: { settings: { fuelItemIds: ['d1'] } }, error: null });
-    await expect(fuelItemIds()).resolves.toEqual(['d1']);
   });
 });

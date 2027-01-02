@@ -1,4 +1,4 @@
--- Rollback of 3296: daily_profit_day get the bodies of 3271 back, and the internal functions of 3296 go. No table changed.
+-- Rollback of 3296: daily_profit_day and daily_profit_changes get the bodies of 3271 back, and the internal functions of 3296 go. No table changed.
 create or replace function public.daily_profit_day(p jsonb) returns jsonb
   language plpgsql stable security definer set search_path = public, pg_temp as $$
 declare v_org uuid; v_date date;
@@ -23,3 +23,15 @@ begin
     'records', '[]'::jsonb, 'changes', '[]'::jsonb);
 end $$;
 drop function if exists public.dp_day_records(uuid, uuid, date, boolean, jsonb);
+create function public.daily_profit_changes(p jsonb) returns jsonb
+  language plpgsql stable security definer set search_path = public, pg_temp as $$
+begin
+  perform public.assert_not_light();
+  perform public.assert_is_active_member();
+  if not public.dp_may_read((p ->> 'project_id')::uuid) then
+    raise exception 'DP_ROLE: you have no right to read this' using errcode = '42501';
+  end if;
+  return '[]'::jsonb;
+end $$;
+revoke all on function public.daily_profit_changes(jsonb) from public, anon;
+grant execute on function public.daily_profit_changes(jsonb) to authenticated, service_role;

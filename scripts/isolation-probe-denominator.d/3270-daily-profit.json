@@ -75,7 +75,6 @@
   ],
   "definer_functions": [
     "archive_fuel_price(uuid)",
-    "daily_profit_changes(jsonb)",
     "daily_profit_day(jsonb)",
     "daily_profit_left_out(jsonb)",
     "daily_profit_page(jsonb)",
