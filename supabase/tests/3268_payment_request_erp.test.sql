@@ -120,6 +120,11 @@ update payment_requests set finance_approver_id = pg_temp.i('00a2') where id = p
 -- ── payment_request_link_erp_bill ──────────────────────────────────────────────────────────────────
 select pg_temp.act(null);
 set local role service_role;
+-- The dispatch writes who pressed it, as the service role.
+insert into payment_request_events (org_id, request_id, kind, actor_id, data)
+  select pg_temp.i('000a'), pg_temp.i('1001'), k, pg_temp.i('00a1'), '{}' from unnest(array['bill_sent', 'bill_sent_again']) k;
+select is((select count(*)::int from payment_request_events where org_id = pg_temp.i('000a') and request_id = pg_temp.i('1001') and actor_id = pg_temp.i('00a1')
+  and kind like 'bill_sent%'), 2, 'the history names the person who sent the bill and who sent it again');
 select is(pg_temp.link('ffff', '0e01'), 'P0002 payment request not found', 'an unknown request is a missing id');
 select is(pg_temp.link('1001', 'ffff'), '23514 PR_BILL_MISMATCH', 'an unknown bill is not linked');
 select is(pg_temp.link('1003', '0e02'), '23514 PR_BAD_STATE', 'a request that does not wait for a bill is not linked');

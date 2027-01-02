@@ -4,6 +4,7 @@ import { mapErpDocstatus } from '../../../../pmo-portal/src/lib/adapterSeam/erpn
 import { findPmoRecordId, type ExternalRefsLookupClient } from '../../../../pmo-portal/src/lib/adapterSeam/refs.ts';
 import { derivePurchaseOrderStatus, deriveProcurementReceiptStatus } from '../../../../pmo-portal/src/lib/adapterSeam/erpnext/poGrStatus.ts';
 import { derivePiStatus } from '../../../../pmo-portal/src/lib/adapterSeam/erpnext/piStatus.ts';
+import { isPaymentRequestBill } from '../../../../pmo-portal/src/lib/adapterSeam/paymentRequestBill.ts';
 import { recordOutboundLineage, requireOwnOrgLink, resolveLinkOrNull } from './shared.ts';
 import type { ReadModelWriter, ReadModelWriterCtx } from './types.ts';
 
@@ -184,6 +185,13 @@ function enteredPphType(record: Record<string, unknown>, withheld: string | null
     && Number(withheld ?? 0) !== 0 ? entered.pphType as string : null;
 }
 
+/** Link the bill of a payment request to its request. The request id is the record id of the command; no id from a session is used. */
+async function linkPaymentRequestBill(ctx: ReadModelWriterCtx, requestId: string, invoiceId: string): Promise<void> {
+  const { error } = await (ctx.serviceClient as unknown as { rpc(fn: string, args: Record<string, unknown>): PromiseLike<{ error: { message: string; code?: string } | null }> })
+    .rpc('payment_request_link_erp_bill', { p_request_id: requestId, p_invoice_id: invoiceId });
+  if (error) throw new AppError(error.message, error.code);
+}
+
 async function upsertInvoiceMirror(ctx: ReadModelWriterCtx, canonical: PmoRecord, command: AdapterCommand): Promise<void> {
   const outstanding = (canonical.erp_outstanding_amount as string | null | undefined) ?? null;
   const docstatus = canonical.erp_docstatus as number | null | undefined;
@@ -259,6 +267,10 @@ async function upsertInvoiceMirror(ctx: ReadModelWriterCtx, canonical: PmoRecord
       // "unknown".
       tax_amount: piTaxAmount ?? '0.00',
     });
+    // A repeat of a finished write finds the bill already here (23505), and the link may still be missing.
+    if (isPaymentRequestBill(command.record) && (!error || (ctx.isReplay && error.code === '23505'))) {
+      await linkPaymentRequestBill(ctx, String(command.record.id), canonical.id);
+    }
     if (error) throw new AppError(error.message, error.code);
     return;
   }
