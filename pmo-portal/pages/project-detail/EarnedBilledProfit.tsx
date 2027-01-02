@@ -14,6 +14,7 @@ import { useReAskRestricted } from '@/src/hooks/useReAskRestricted';
 import { earnedBilledProfit, projectClaimedRevenue, type Figure } from '@/src/lib/earnedBilledProfit';
 import { disciplineProfit, type ProfitFigure } from '@/src/lib/disciplineProfit';
 import { moneyText as moneyText2, moneyUnits, type ExactMoney } from '@/src/lib/projectFinances';
+import { LabourIncludedNote } from './LabourIncludedNote';
 import { EarnedBilledTable, type EbCell, type EbTableRow } from '@/src/components/finance/EarnedBilledTable';
 
 /**
@@ -169,6 +170,7 @@ const EarnedBilledProfit: React.FC<{ projectId: string }> = ({ projectId }) => {
         <p className="mb-2 text-sm text-muted-foreground">{t('earnedBilled.note', 'Earned is validated daily progress at the contract rate. Billed is claims and invoices, excluding tax.')}</p>
         {body}
         {!profit.restricted && disciplineBody}
+        {!profit.restricted && <LabourIncludedNote labour={pva.data.labour} currency={profit.currencies[0]?.currency ?? null} />}
       </CardPad>
     </Card>
   );

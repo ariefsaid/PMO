@@ -154,6 +154,13 @@ describe('useProjectCommittedSpend (AC-IXD-PROC-W5-2, DD-MONEY-3)', () => {
     expect(getProjectCommittedSpend).toHaveBeenCalledWith('proj-1');
   });
 
+  it.each([[undefined, false], [{ unknown: false }, true], [{ unknown: true }, false]])('says that spending includes labour only from finances this session already holds (%o)', (labour, expected) => {
+    const client = new QueryClient();
+    client.setQueryData(['project-finances', 'org-1', 'proj-1'], { actuals: { labour } });
+    const wrapper = ({ children }: { children: React.ReactNode }) => <QueryClientProvider client={client}>{children}</QueryClientProvider>;
+    expect(renderHook(() => useProjectCommittedSpend('proj-1', true), { wrapper }).result.current.spendingIncludesLabour).toBe(expected);
+  });
+
   it('marks ERP-owned procurement as not tracked in PMO rather than treating zero as all commitments', async () => {
     ownershipState.data = [{ id: 'own-1', orgId: 'org-1', externalTier: 'ERPNext', domain: 'procurement' }];
     const { result } = renderHook(() => useProjectCommittedSpend('proj-1', true), { wrapper: wrap });
