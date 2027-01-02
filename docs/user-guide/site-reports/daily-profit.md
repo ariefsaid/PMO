@@ -123,7 +123,7 @@ dan Eksekutif yang melihat nama orang dengan biayanya. Petugas HR tidak melihat 
 
 | Keadaan | Yang harus dilakukan | Akibat jika tidak |
 |---|---|---|
-| Pembelian dibayar dengan klaim pengeluaran, misalnya dari uang muka | Pilih pembelian itu di **Pembelian** pada baris klaim | Biaya dihitung dua kali, sebagai pembelian dan sebagai pengeluaran |
+| Pembelian dibayar dengan klaim pengeluaran, misalnya dari uang muka | Pilih pembelian itu di **Pembelian** pada rincian klaim | Biaya dihitung dua kali, sebagai pembelian dan sebagai pengeluaran |
 | Barang masuk ke stok | Kaitkan penerimaan stok dengan pembeliannya | Pembelian dihitung, lalu pengeluaran dari stok dihitung lagi |
 | Satu pembelian sebagian untuk stok dan sebagian langsung dipakai | Pisahkan menjadi dua pembelian | Bagian yang langsung dipakai tidak dihitung |
 | Satu pembelian punya beberapa tagihan | Catat setiap tagihan | Biaya terlalu rendah sampai tagihan berikutnya dicatat |

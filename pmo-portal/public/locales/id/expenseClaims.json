@@ -120,7 +120,7 @@
   },
   "purchase": {
     "label": "Pembelian",
-    "help": "Sebutkan pembelian yang dibayar oleh baris ini. Biayanya lalu dihitung satu kali dalam laba harian.",
+    "help": "Sebutkan pembelian yang dibayar oleh rincian ini. Biayanya lalu dihitung satu kali dalam laba harian.",
     "none": "Tanpa pembelian",
     "noun": "pembelian",
     "nounPlural": "pembelian",

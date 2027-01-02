@@ -9,6 +9,7 @@ import { test, expect, type Page } from '@playwright/test';
 import { ORG_ID, need, ownProject, runId, serviceClient, sqlAsOwner } from './support/jobFixtures';
 import { jobRoleUser } from './support/jobRole';
 import { choose } from './support/pickerChoice';
+import { waitForFonts } from './helpers';
 
 test.setTimeout(180_000);
 test.use({ viewport: { width: 1440, height: 900 } });
@@ -44,7 +45,10 @@ test.afterEach(async () => {
     delete from public.projects where id in (${projects});`);
 });
 
-const noSideScroll = async (page: Page) => expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
+const noSideScroll = async (page: Page) => {
+  await waitForFonts(page);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
+};
 
 test('JOB-DP-claim-purchase an Engineer names the purchase that a claim line paid, and daily profit counts the spending once', async ({ page }, info) => {
   const run = runId('dpn');
