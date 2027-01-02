@@ -243,6 +243,12 @@ esac
 # never runs this script, and CI=true keeps the cache gate open there regardless of this variable).
 # Placed AFTER the consent-lane decision above so a consent-lane run also pre-builds dist-consent.
 if [ "${E2E_SERVER:-}" = build ]; then
+  # The build is served over https. GoTrue closes its OAuth consent page without an answer when the stack still announces the
+  # committed http site_url (AC-CTM-017: net::ERR_EMPTY_RESPONSE), so name the setting here. CI and the test box rewrite it.
+  site_url="$(docker exec "${seed_container/_db_/_auth_}" printenv GOTRUE_SITE_URL 2>/dev/null || true)"
+  case "$site_url" in
+    http://*) echo "[e2e-local] WARNING: the stack announces site_url $site_url but this build is https - the command-line sign-in journeys (AC-CTM-017) will fail. Run scripts/lib/slot-auth-config.sh supabase/config.toml $E2E_PORT, then restart the stack" >&2 ;;
+  esac
   export E2E_BUILD_CACHE=1
   echo "[e2e-local] E2E_SERVER=build: pre-building dist before Playwright (webServer then only serves)"
   bash "$REPO/scripts/e2e-build-cache.sh" dist

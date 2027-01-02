@@ -305,7 +305,7 @@ test('AC-822-002: e2e-local reuses an inherited DB lock without re-acquiring it'
  * AC-822-002 test above. `seedQuery` prints the preflight count ("1" = seed org present);
  * `onDbReset` runs when the script invokes `supabase db reset` (the in-hold recovery).
  */
-const spawnE2EUnderDbLock = (dir, { seedQuery, onDbReset, args = [], npx }) => {
+const spawnE2EUnderDbLock = (dir, { seedQuery, onDbReset, args = [], npx, env = {} }) => {
   const scriptsDir = path.join(dir, 'scripts');
   const fakeBin = path.join(dir, 'fake-bin');
   fs.mkdirSync(path.join(scriptsDir, 'lib'), { recursive: true });
@@ -345,11 +345,24 @@ const spawnE2EUnderDbLock = (dir, { seedQuery, onDbReset, args = [], npx }) => {
       PMO_DB_LOCK: path.join(dir, 'db.lock'),
       PMO_DB_LOCK_TIMEOUT: '1',
       E2E_NPX_LOG: log,
+      ...env,
     },
     encoding: 'utf8',
     timeout: 15_000,
   });
 };
+
+// AC-CTM-017: the build lane serves the app over https, and GoTrue drops its consent page without an answer when the stack
+// still announces the committed http site_url. The run must name that setting before the browser meets it.
+test('e2e-local names a stack that announces an http site_url to the https build', () => {
+  const run = (siteUrl, server) => withTemp('pmo-e2e-site-url-', (dir) => spawnE2EUnderDbLock(dir, {
+    seedQuery: `case " $* " in *GOTRUE_SITE_URL*) echo "${siteUrl}";; *) echo 1;; esac`,
+    onDbReset: '', env: { E2E_SERVER: server },
+  }).stderr);
+  assert.match(run('http://127.0.0.1:3000', 'build'), /site_url http:\/\/127\.0\.0\.1:3000.*slot-auth-config\.sh/);
+  assert.doesNotMatch(run('https://127.0.0.1:3000', 'build'), /site_url/);
+  assert.doesNotMatch(run('http://127.0.0.1:3000', 'dev'), /site_url/);
+});
 
 // #2638: a sibling's reset/move between the caller's reset hold and the preflight made a clean
 // reset's run report "seed org missing" and never start Playwright. The preflight must recover
