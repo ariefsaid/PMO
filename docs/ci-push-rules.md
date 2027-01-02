@@ -1,5 +1,13 @@
 # Before you push a branch
 
+The owner's rule (said many times, last on 2 January 2027). Never ask about it and never plan around it:
+
+| Step | CI rounds | Browser tests |
+|---|---|---|
+| 1. One batch to `dev` | At most 3 | None. Do not wait for them and do not start a full CI run on the batch branch |
+| 2. The merged `dev` | None. Use the test box, cloud sessions or the daily run | All, new journeys included. Repairs go to `dev` in one batch |
+| 3. Pull request to `main` | At most 3 | CI runs all. Open it only after step 2 passed |
+
 `scripts/prove.sh` runs the fast checks on your commit and stamps it when every one passes.
 `.githooks/pre-push` refuses a push without the stamp. CI is the full proof (owner, 10 Dec 2026). A
 fourth CI round on one branch is refused without the owner's quoted OK.
@@ -19,7 +27,7 @@ The release agent commissions the full integrated browser suite on a pushed ref 
 merged dev SHA, with matching schema and all applicable browser lanes. Record that ref and
 the result separately from affected checks. Never use the updated `origin/dev` as the diff
 base for post-merge affected proof: that would compare dev with itself and select no checks.
-Run new journeys before dev and the integrated suite after the merge.
+New journeys run with the integrated suite, after the merge.
 
 What CI runs, and when (owner, 30 Dec 2026):
 
@@ -59,7 +67,7 @@ the text, run the failed job again. No new push is needed.
 4. **Merge to `dev` when CI is green** (owner, 11 Dec 2026; clarified 16 Dec 2026). The designated release
    agent owns the exact-head checks and merge, without coordinator confirmation or a general box gate.
    Pin the merged dev SHA and run the integrated browser suite with its matching schema. A browser red
-   goes into the next batch. A new journey still runs once in a browser before `dev`. Protected reviews,
+   goes into the next batch. A new journey runs with them, not before `dev`. Protected reviews,
    proof requirements and round limits remain. Readiness for `main` requires the applicable browser,
    schema and release acceptance evidence; merging to `main` needs the owner's word.
 5. **Red run:** state the root cause from the log or the trace before any fix. A fix that does not explain the
@@ -73,7 +81,7 @@ the text, run the failed job again. No new push is needed.
 7. **One branch open to `dev` at a time.** Only fixes for the pushed batch join the open branch. New work waits for the next batch
    (`docs/burst.md`). The hook refuses a second one without the owner's quoted OK.
 8. **One push per round.** Never push while the branch's CI is running. Batch fixes; no rerun without a change.
-9. **A new test is proven like code:** it has run and passed where CI runs it, or it is not ready.
+9. **A new test is proven like code:** it has run and passed where CI runs it, or it is not ready. A browser test gets this proof on the merged `dev`.
 10. **A skipped test needs a written reason** in `scripts/check-e2e-skips.mjs`. `scripts/e2e-local.sh` checks this after
    each lane, on a Mac and on the test box, and CI checks all lanes together.
 
