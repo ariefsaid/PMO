@@ -48074,6 +48074,43 @@
     },
     {
       "schema": "public",
+      "name": "dp_live_bills",
+      "arguments": "p_org uuid, p_invoices uuid[]",
+      "argumentNames": [
+        "p_org",
+        "p_invoices",
+        "invoice_id",
+        "procurement_id",
+        "currency",
+        "pre_tax"
+      ],
+      "execute": false
+    },
+    {
+      "schema": "public",
+      "name": "dp_machine_days",
+      "arguments": "p_org uuid, p_assets uuid[], p_from date, p_to date",
+      "argumentNames": [
+        "p_org",
+        "p_assets",
+        "p_from",
+        "p_to",
+        "asset_id",
+        "day",
+        "rented",
+        "is_working",
+        "working_days",
+        "is_last",
+        "whole_month",
+        "basis",
+        "rate",
+        "currency",
+        "home_project_id"
+      ],
+      "execute": false
+    },
+    {
+      "schema": "public",
       "name": "dp_may_read",
       "arguments": "p_project uuid",
       "argumentNames": [
