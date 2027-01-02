@@ -22,8 +22,12 @@ update payment_request_steps set opened_at = now() - interval '1 day' where requ
 select is((select string_agg(k || ' ' || pg_temp.waiting(k), '; ' order by k) from unnest(array['ad', 'en', 'ex', 'f1', 'fu', 'of', 'oe', 'pm', 'pm2']) k),
   'ad ok; en ok; ex N-r1 · Request r1; f1 N-r2 · Request r2; fu 42501 LIGHT_ACCOUNT; oe ok; of ok; pm N-r1 · Request r1; pm2 ok', 'each request waits for the holders of its step');
 select is((select count(*)::int from payment_request_steps where request_id = pg_temp.i('r2') and status = 'waiting' and pg_temp.i('f1') = any (holder_ids)), 2, 'f1 holds two open steps of one request, which is one row');
+-- The earlier manager is no approver of the project or of the purchase, so nothing else makes that person a holder (3235).
+set local session_replication_role = replica; update procurements set approved_by_id = pg_temp.i('ex') where id = pg_temp.i('p1'); set local session_replication_role = origin;
+delete from spend_approvers where org_id = pg_temp.i('org') and profile_id = pg_temp.i('pm');
 update projects set project_manager_id = pg_temp.i('pm2') where id = pg_temp.i('prj');
 select is(pg_temp.waiting('pm2') || ' / ' || pg_temp.waiting('pm'), 'N-r1 · Request r1 / ok', 'a new project manager sees the request, and the earlier one does not');
+insert into spend_approvers (org_id, project_id, profile_id) values (pg_temp.i('org'), pg_temp.i('prj'), pg_temp.i('pm'));
 update projects set project_manager_id = pg_temp.i('pm') where id = pg_temp.i('prj');
 update payment_request_steps set holder_ids = holder_ids || pg_temp.i('en') where request_id = pg_temp.i('r2');
 update profiles set role = 'Finance' where id = pg_temp.i('en');
@@ -48,7 +52,7 @@ select pg_temp.ask('f1', pg_temp.decide('r2', 'documents', 'return', 'Not readab
 select is(pg_temp.waiting('f2'), 'N-r3 · Request r3', 'a returned request waits for nobody');
 
 insert into payment_lists (org_id, title, status, created_by, decider_id, sender_id, sent_at) values
-  (pg_temp.i('org'), 'Week 1', 'sent', pg_temp.i('f1'), pg_temp.i('ad'), pg_temp.i('f1'), now()), (pg_temp.i('org'), 'Week 2', 'decided', pg_temp.i('f1'), pg_temp.i('ad'), pg_temp.i('f1'), now()),
+  (pg_temp.i('org'), 'Week 1', 'sent', pg_temp.i('f1'), pg_temp.i('ad'), pg_temp.i('f1'), now()), (pg_temp.i('org'), 'Week 2', 'ready', pg_temp.i('f1'), pg_temp.i('ad'), pg_temp.i('f1'), now()),
   (pg_temp.i('org'), 'Week 3', 'sent', pg_temp.i('f1'), pg_temp.i('f2'), pg_temp.i('f1'), now());
 select is(pg_temp.waiting('ad') || ' / ' || pg_temp.waiting('f2') || ' / ' || pg_temp.waiting('f3'), 'Week 1 / N-r3 · Request r3 / N-r3 · Request r3', 'a list waits for the person it was sent to');
 update organizations set payment_requests_enabled = false where id = pg_temp.i('org');
