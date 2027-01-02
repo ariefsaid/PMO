@@ -5,11 +5,12 @@
 -- only finish the work of a mark that is there.
 -- MUTATION NOTES (break the rule; the named assertion must go red; restore):
 --   3226: delete every mark of the organisation (mut:own_marks) ... 'LCD-101 ...'   3226: pg_advisory_xact_lock in mut:refresh_lock ... 'LCD-103 ...'
+--   3220: pg_advisory_xact_lock in mut:lock_no_queue ............. 'LCD-111 ...'   3225: drop mut:effect_lock ........................ 'LCD-110 ...'
 --   3226: drop mut:mark_lock or mut:start_lock ................... 'LCD-104 ...'   3226: drop "for share" ........................... 'LCD-105 ...'
 begin;
 create extension if not exists pgtap;
 create extension if not exists dblink with schema extensions;
-select plan(19);
+select plan(30);
 create function pg_temp.k(tail text) returns uuid language sql immutable as $$ select ('32261000-0000-0000-0000-' || lpad(tail, 12, '0'))::uuid $$;
 select dblink_connect(c, format('dbname=%s user=%s password=postgres host=%s port=%s', current_database(), current_user,
   coalesce(host(inet_server_addr()), 'supabase_db_pmo-portal'), coalesce(inet_server_port(), 5432))) from unnest(array['one', 'two']) c;
@@ -19,7 +20,7 @@ begin perform dblink_exec(c, 'do $x$ begin ' || q || '; end $x$'); return 'done'
 create function pg_temp.clean() returns text language sql as $$ select pg_temp.run('one', format('declare t regclass; begin set local session_replication_role = replica;
   for t in select a.attrelid::regclass from pg_attribute a join pg_class c on c.oid = a.attrelid where a.attname = ''org_id'' and c.relkind = ''r'' and c.relnamespace = ''public''::regnamespace loop
     execute format(''delete from %%s where org_id = %%L'', t, %1$L); end loop;
-  delete from auth.users where id = %2$L; delete from organizations where id = %1$L; end', pg_temp.k('a'), pg_temp.k('a1'))) $$;
+  delete from auth.users where id in (%2$L, %3$L); delete from organizations where id = %1$L; end', pg_temp.k('a'), pg_temp.k('a1'), pg_temp.k('a2'))) $$;
 select is(pg_temp.clean(), 'done', 'LCD-100 nothing is left of an earlier run');
 select is(pg_temp.run('one', format('set local session_replication_role = replica;
   insert into organizations (id, name, default_currency, default_timezone) values (%1$L, ''Labour days at once'', ''IDR'', ''UTC'');
@@ -103,6 +104,63 @@ select is(pg_temp.run('one', pg_temp.status('32', 'Approved')), '55P03', 'LCD-10
 select dblink_exec('two', 'commit');
 select pg_temp.run('one', pg_temp.status('32', 'Approved') || '; perform labour_cost_days_refresh()');
 select is(pg_temp.both(), '800.00 of 800.00', 'LCD-105 and then holds them');
+
+-- One snapshot, from before counting starts: an emptied table is marked, and the refresh is refused.
+select pg_temp.run('one', pg_temp.counting(null));
+select dblink_exec('two', 'begin isolation level repeatable read');
+select pg_temp.run('two', 'perform 1 from labour_cost_settings');
+select pg_temp.run('one', pg_temp.counting('2026-01-01') || '; perform labour_cost_days_refresh()');
+select is(pg_temp.run('two', format('truncate labour_class_assignments; if not exists (select 1 from labour_cost_days_stale where org_id = %L) then raise exception ''no mark''; end if', pg_temp.k('a'))), 'done', 'LCD-108 an emptied table is marked, although counting was off');
+select is(pg_temp.run('two', 'perform labour_cost_days_refresh()'), 'the refresh of labour cost needs read committed', 'LCD-109 the refresh is refused with one snapshot');
+select dblink_exec('two', 'rollback');
+
+-- A saved rate or class, and a preview, wait for the lock of a confirm before they hold the row of the setting, so the confirm goes on.
+select is(pg_temp.run('one', format('set local session_replication_role = replica; insert into auth.users (id, email) values (%1$L, ''labour-days-2@example.invalid'');
+  insert into profiles (id, org_id, full_name, email, role, status) values (%1$L, %2$L, ''Finance person'', ''labour-days-2@example.invalid'', ''Finance'', ''active'')', pg_temp.k('a2'), pg_temp.k('a'))), 'done', 'LCD-110 a Finance person');
+create function pg_temp.beside(q text) returns text language plpgsql as $$
+declare v_waits int; v_confirm text; v_end text;
+begin
+  perform dblink_exec('one', 'begin');
+  perform pg_temp.run('one', format('perform labour_count_lock(%L)', pg_temp.k('a')));
+  perform dblink_exec('two', 'set lock_timeout = 0');
+  perform dblink_exec('two', 'begin');
+  perform dblink_exec('two', format('set local request.jwt.claims = %L', json_build_object('sub', pg_temp.k('a2'), 'role', 'authenticated')));
+  perform dblink_send_query('two', format('select (%s is not null)::text', q));
+  perform pg_sleep(0.5);
+  v_waits := dblink_is_busy('two');
+  v_confirm := pg_temp.run('one', pg_temp.counting('2026-02-01'));
+  perform dblink_exec('one', 'rollback');
+  select x into v_end from dblink_get_result('two', false) as t(x text);
+  perform * from dblink_get_result('two') as t(x text);
+  perform dblink_exec('two', 'rollback');
+  return format('waits %s, confirm %s, then %s', v_waits, v_confirm, v_end);
+end $$;
+select is(pg_temp.beside(q), 'waits 1, confirm done, then true', 'LCD-110 beside a confirm: ' || q) from (values
+  ('labour_conditional_interval_gate()'), ('labour_class_conditional_gate()'), ('labour_count_effect(''move'', ''2026-03-01'', false)')) v(q);
+
+-- A confirm that waits for a change does not stand in front of other changes. They would wait for it, and it for the first change.
+select dblink_exec('two', 'begin');
+select pg_temp.run('two', pg_temp.hours('41', 7));
+select dblink_exec('one', 'set lock_timeout = 0');
+select dblink_send_query('one', format('select labour_count_lock(%L)::text', pg_temp.k('a')));
+select pg_sleep(0.5);
+select is(dblink_is_busy('one'), 1, 'LCD-111 a confirm waits for a change that is not saved');
+select is(pg_try_advisory_lock_shared(hashtextextended('labour_count:' || pg_temp.k('a'), 0)), true, 'LCD-111 and another change goes on');
+select pg_advisory_unlock_shared(hashtextextended('labour_count:' || pg_temp.k('a'), 0));
+select dblink_exec('two', 'rollback');
+select is((select count(*) from dblink_get_result('one') as t(x text)), 1::bigint, 'LCD-111 and then the confirm goes on');
+select * from dblink_get_result('one') as t(x text);
+
+-- A preview that waited for a change of hours shows figures from after it, not one from before and one from after.
+select dblink_exec('two', 'begin');
+select pg_temp.run('two', pg_temp.hours('41', 8));
+select dblink_exec('one', format('set request.jwt.claims = %L', json_build_object('sub', pg_temp.k('a2'), 'role', 'authenticated')));
+select dblink_send_query('one', $$select string_agg(concat_ws(' ', p->>'cost_now', p->>'labour', p->>'cost_after'), ', ') from jsonb_array_elements(labour_count_effect('move', '2026-02-01', false)->'projects') p$$);
+select pg_sleep(0.5);
+select is(dblink_is_busy('one'), 1, 'LCD-112 a preview waits for a change that is not saved');
+select dblink_exec('two', 'commit');
+select is((select x from dblink_get_result('one') as t(x text)), '1000.00 0.00 1000.00', 'LCD-112 and then shows one state');
+select * from dblink_get_result('one') as t(x text);
 
 select is(pg_temp.clean(), 'done', 'LCD-106 nothing is left');
 select dblink_disconnect(c) from unnest(array['one', 'two']) c;

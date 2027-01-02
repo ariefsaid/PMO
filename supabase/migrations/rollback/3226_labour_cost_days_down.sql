@@ -25,6 +25,36 @@ begin
    group by p.id, p.currency, o.default_currency;
 end $$;
 
+-- the gates of 3030 and 3031
+create or replace function public.labour_class_conditional_gate() returns uuid
+language plpgsql security definer set search_path = public, pg_temp as $$
+declare v_org uuid := public.labour_cost_gate(); v_enabled boolean;
+begin
+  perform public.assert_not_light();
+  perform public.assert_is_active_member();
+  select enabled into v_enabled from public.labour_cost_settings where org_id = v_org for share;
+  if v_enabled is distinct from true then
+    raise exception 'labour settings changed' using errcode = '40001';
+  end if;
+  return v_org;
+end $$;
+
+create or replace function public.labour_conditional_interval_gate() returns uuid
+language plpgsql security definer set search_path = public, pg_temp as $$
+declare v_org uuid := public.labour_cost_gate(); v_enabled boolean;
+begin
+  perform public.assert_not_light();
+  perform public.assert_is_active_member();
+  if current_setting('transaction_isolation') <> 'read committed' then
+    raise exception 'labour conditional writes require read committed' using errcode = '40001';
+  end if;
+  select enabled into v_enabled from public.labour_cost_settings where org_id = v_org for share;
+  if v_enabled is distinct from true then
+    raise exception 'labour settings changed' using errcode = '40001';
+  end if;
+  return v_org;
+end $$;
+
 -- the triggers go with their function
 drop function public.labour_cost_days_mark() cascade;
 drop function public.labour_cost_days_refresh();
