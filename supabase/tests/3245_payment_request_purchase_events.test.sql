@@ -1,8 +1,10 @@
 -- 3245_payment_request_purchase_events.test.sql. Migration under test: 3245.
--- A decision on the purchase itself reaches its requests: approved (3245), rejected and cancelled (payment_request_on_purchase_closed of 3235).
+-- A decision on the purchase itself reaches its requests: approved, rejected and cancelled.
 -- MUTATION NOTES (break the line tagged in 3245; the named assertion must go red; restore):
 --   mut:pr_event_internal ... 'the decision on the request writes the project step once'
---   mut:pr_event_own ........ 'the approval of an existing purchase does not decide its request'
+--   mut:pr_event_open ....... 'an approved request keeps its state'
+--   mut:pr_event_own ........ 'an existing purchase that is rejected leaves its request alone'
+--                             and 'a returned request is not rejected: it stays with its requester'
 --   mut:pr_event_requester .. 'an approval by the requester does not count as the project approval'
 begin;
 create extension if not exists pgtap;
@@ -32,13 +34,13 @@ do $$ begin perform pg_temp.purchase('p-d', '{"total":1000}'), pg_temp.request('
 select is(pg_temp.ask('pm', pg_temp.go('p-d', 'Cancelled')), 'ok', 'an existing purchase is cancelled');
 select is(pg_temp.state('d') || ' / ' || pg_temp.state('d2'), 'cancelled: project cancelled / cancelled: project returned', 'its waiting and returned requests are cancelled');
 select is(pg_temp.state('d3') || ' ' || (select voided_at is null from procurement_invoices where payment_request_id = pg_temp.i('d3')), 'approved: project done, documents done, tax done, finance done true', 'an approved request keeps its state');
-select is(pg_temp.notices('en', 'd'), 'Your payment request was cancelled with its purchase', 'the requester is told');
+select is(pg_temp.notices('en', 'd'), 'Your payment request was cancelled', 'the requester is told');
 
 do $$ begin perform pg_temp.purchase('p-e', '{"status":"Requested","approver":null}'), pg_temp.request('e', 'p-e'), pg_temp.ask('pm', pg_temp.go('p-e', 'Rejected', 'No')); end $$;
 select is(pg_temp.state('e'), 'waiting: project waiting', 'an existing purchase that is rejected leaves its request alone');
 
-do $$ begin perform pg_temp.purchase('p-h', '{"status":"Requested","approver":null}'), pg_temp.request('h', 'p-h'), pg_temp.ask('pm', pg_temp.go('p-h', 'Approved')); end $$;
-select is(pg_temp.state('h'), 'waiting: project waiting', 'the approval of an existing purchase does not decide its request');
+do $$ begin perform pg_temp.made('h'), pg_temp.ask('pm', pg_temp.decide('h', 'project', 'return', 'Which site?')), pg_temp.ask('pm', pg_temp.go('p-h', 'Rejected', 'No')); end $$;
+select is((select status::text from procurements where id = pg_temp.i('p-h')) || ' ' || pg_temp.state('h'), 'Rejected returned: project returned', 'a returned request is not rejected: it stays with its requester');
 
 do $$ begin perform pg_temp.purchase('p-f', '{"status":"Requested","approver":null,"total":100}'), pg_temp.request('f', 'p-f', '{"made":true,"by":"pm"}'), pg_temp.ask('pm', pg_temp.go('p-f', 'Approved')); end $$;
 select is((select status::text from procurements where id = pg_temp.i('p-f')) || ' ' || pg_temp.state('f'), 'Approved waiting: project waiting', 'an approval by the requester does not count as the project approval');

@@ -72,20 +72,6 @@ insert into expense_claims (id, org_id, claimant_id, title, claim_number, curren
   (pg_temp.i('0802'), pg_temp.i('000a'), pg_temp.i('00a5'), 'Lunch',      'EXP-2', 'IDR', 15, 'Submitted', null,              null,              '2026-01-02');
 set local session_replication_role = origin;
 
--- Two parts of other files answer here as their contract says, while this database still holds their stubs.
-do $s$ begin
-  if (select prosrc from pg_proc where oid = 'public.payment_request_payer_refusal(uuid,uuid,uuid)'::regprocedure) like '%PR_NOT_BUILT%' then
-    create or replace function public.payment_request_payer_refusal(p_procurement_id uuid, p_invoice_id uuid, p_actor uuid) returns text
-      language sql stable security definer set search_path = public, pg_temp as $f$
-      select case when q.requester_id = p_actor then 'PR_PAYER_REQUESTER: you requested this payment' when q.finance_approver_id = p_actor then 'PR_PAYER_APPROVER: you approved this payment' end
-        from public.procurement_invoices i join public.payment_requests q on q.id = i.payment_request_id where i.id = p_invoice_id $f$;
-  end if;
-  if (select prosrc from pg_proc where oid = 'public.payment_request_channels_shown(uuid)'::regprocedure) like '%PR_NOT_BUILT%' then
-    create or replace function public.payment_request_channels_shown(p_org uuid) returns boolean
-      language sql stable security definer set search_path = public, pg_temp as $f$ select coalesce((select o.enabled from public.org_payment_channel_settings o where o.org_id = p_org), false) $f$;
-  end if;
-end $s$;
-
 -- A statement of a person, as the client role. The answer of a function is kept as text.
 create function pg_temp.run(u text, q text) returns text language plpgsql as $$
 declare r text; begin
