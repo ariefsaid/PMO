@@ -2,6 +2,7 @@
 -- Who reads a request and its records (REQ-34, INV-1), no client writes a table, and history only grows (INV-7).
 -- MUTATION NOTES (break the line tagged in 3232; the named assertion must go red; restore):
 --   mut:read_active / read_org / read_who / read_overhead .... 'the policy and the function give the same answer for every person'
+--   mut:priced_requester / priced_holder / price_policy .... 'the price policy and the price function give the same answer for every person'
 --   mut:append_only ......... 'an event cannot be changed, also by the database owner'
 --   mut:link_only_ends ...... 'a link that ended stays ended'
 begin;
@@ -42,6 +43,32 @@ select is((select string_agg(w.k || ': ' || pg_temp.fn(w.k), ', ' order by w.k) 
   'the policy and the function give the same answer for every person');
 select is(pg_temp.as(w.k, format('select coalesce(string_agg(right(id::text, 2), '' '' order by id), '''') from %I where id::text like ''32320000%%''', t)), w.ids, t || ' follows the request for: ' || p.name)
   from want w join who p using (k) cross join unnest(array['payment_request_documents', 'payment_request_files', 'payment_request_document_files', 'payment_request_steps', 'payment_request_events']) t order by t, w.k;
+-- ── who reads the amounts when prices are hidden ───────────────────────────────────────────────────
+-- a6 is an Engineer: a holder of e4, a reader of e1 as the manager of its project. ab was a decider of e1.
+update organizations set hide_prices_from_requesters = true where id = pg_temp.i('0a');
+update projects set project_manager_id = pg_temp.i('a6') where id = pg_temp.i('81');
+insert into payment_request_readers (org_id, request_id, user_id, reason) values (pg_temp.i('0a'), pg_temp.i('e1'), pg_temp.i('ab'), 'decider'), (pg_temp.i('0a'), pg_temp.i('e1'), pg_temp.i('a6'), 'project_manager');
+delete from built_in_role_capabilities where role_key = 'project_administrator' and capability = 'sees_prices';
+create temp table priced (k text, ids text);
+insert into priced values ('a1', 'e1 e2 e4'), ('a2', 'e1 e2 e4'), ('a3', ''), ('a4', 'e1 e2 e4'), ('a5', 'e1 e2 e4'), ('a6', 'e4'), ('ab', 'e1'), ('b4', 'e3');
+create function pg_temp.fn_priced(u text) returns text language plpgsql as $$
+declare v text;
+begin
+  perform pg_temp.act(pg_temp.i(u));
+  select coalesce(string_agg(right(x::text, 2), ' ' order by x), '') into v from payment_request_readable() x where x::text like '32320000%' and x in (select payment_request_priced());
+  perform pg_temp.act(null);
+  return v;
+end $$;
+select is((select string_agg(k || ': ' || pg_temp.as(k, 'select coalesce(string_agg(right(id::text, 2), '' '' order by id), '''') from payment_requests where id::text like ''32320000%''') || ' / ' || pg_temp.fn_priced(k), ', ' order by k) from priced),
+  (select string_agg(k || ': ' || ids || ' / ' || ids, ', ' order by k) from priced), 'the price policy and the price function give the same answer for every person');
+select is(pg_temp.as(k, format('select coalesce(string_agg(right(id::text, 2), '' '' order by id), '''') from %I where id::text like ''32320000%%''', t)), ids, t || ' follows the price rule of the request for: ' || k)
+  from priced cross join unnest(array['payment_request_documents', 'payment_request_files', 'payment_request_document_files', 'payment_request_steps', 'payment_request_events']) t where k in ('a5', 'a6', 'ab') order by t, k;
+insert into storage.objects (bucket_id, name) select 'payment-request-files', org_id || '/' || id || '/f/scan.pdf' from payment_requests where id in (pg_temp.i('e1'), pg_temp.i('e4'));
+select is(pg_temp.as(k, 'select coalesce(string_agg(right(split_part(name, ''/'', 2), 2), '' '' order by name), '''') from storage.objects where bucket_id = ''payment-request-files'' and name like ''32320000%'''), w, 'the files in the bucket follow the price rule of the request for: ' || k)
+  from (values ('a4', 'e1 e4'), ('a5', 'e1 e4'), ('a6', 'e4'), ('ab', 'e1')) x(k, w);
+delete from payment_request_readers where request_id = pg_temp.i('e1') and user_id in (pg_temp.i('ab'), pg_temp.i('a6'));
+update organizations set hide_prices_from_requesters = false where id = pg_temp.i('0a');
+
 update projects set project_manager_id = pg_temp.i('a9') where id = pg_temp.i('81');
 select is(pg_temp.as('a3', 'select count(*)::text from payment_requests where id::text like ''32320000%'''), '0', 'a manager who left the project reads its requests no longer');
 select is(pg_temp.as('a9', 'select count(*)::text from payment_requests where id::text like ''32320000%'''), '2', 'the new manager reads them');
