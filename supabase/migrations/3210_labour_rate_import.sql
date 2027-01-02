@@ -184,10 +184,10 @@ begin
         from jsonb_array_elements(p_rates) x(rate)
     ), reach as materialized (
       -- A rate reaches to the next own rate, as in labour_own_rate_put: further when an older rate runs into that one.
-      select s.*, case when not exists (select 1 from public.labour_cost_rates r where r.worker_id = any(s.keys) and r.archived_at is null
+      select s.*, case when not exists (select 1 from public.labour_cost_rates r where r.org_id = p_org and (r.worker_id = any(s.keys) or r.person_id = any(s.keys)) and r.archived_at is null
                                            and r.effective_from < n.starts and coalesce(r.effective_to, 'infinity') >= n.starts) then n.starts - 1 end as reach
         from asked s cross join lateral (select min(r.effective_from) as starts from public.labour_cost_rates r
-                                          where r.worker_id = any(s.keys) and r.archived_at is null and r.effective_from > s.start_on) n
+                                          where r.org_id = p_org and (r.worker_id = any(s.keys) or r.person_id = any(s.keys)) and r.archived_at is null and r.effective_from > s.start_on) n
     ), days as materialized (
       select s.rate, s.start_on, public.labour_last_approved_day(p_org, s.keys, s.start_on, s.reach) as last_day from reach s
     )

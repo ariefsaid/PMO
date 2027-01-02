@@ -4,6 +4,7 @@
 --   and no row comes back. With it every asked project has one row.
 --     hours: every approved hour of the window. unpriced_hours: the part of it without a rate. A head count without a rate has no
 --     day length, so it counts people times 8 hours. as_of: the last day with an hour, null when there is none.
+--     A Project Manager reads whole months: a window of theirs starts on the first day and ends on the last day of its months.
 --     amount: null only when the project has another currency than the organisation, in which the rates are kept.
 -- Proven by supabase/tests/3221_project_labour_cost.test.sql.
 -- Reverse: rollback/3221_project_labour_cost_down.sql.
@@ -37,10 +38,15 @@ create function public.project_labour_cost_scoped(p_projects uuid[], p_from date
 returns table (project_id uuid, category public.budget_category, amount numeric, hours numeric, unpriced_hours numeric,
                as_of timestamptz, count_from date)
 language sql stable security definer set search_path = public, pg_temp as $$
-  select k.* from public.project_labour_cost_core(
-           array(select x.id from unnest(p_projects) as x(id) where public.project_money_in_scope(x.id)), p_from, p_to) k   -- mut:labour_scope
+  select k.* from (select coalesce((select public.auth_role()) = 'Project Manager', false) as months) w
+   cross join lateral public.project_labour_cost_core(
+           array(select x.id from unnest(p_projects) as x(id) where public.project_money_in_scope(x.id)),                                       -- mut:labour_scope
+           case when w.months then date_trunc('month', p_from)::date else p_from end,
+           case when w.months then (date_trunc('month', p_to) + interval '1 month - 1 day')::date else p_to end) k         -- mut:labour_months
    where public.assert_not_light() and (select public.is_active_member())
      and coalesce((select public.auth_role()) in ('Admin', 'Executive', 'Finance', 'Project Manager'), false)   -- mut:labour_role
+     -- the gate again, so that an organisation that does not count labour pays for no scope check of its projects
+     and (select public.labour_project_cost_from((select public.auth_org_id()))) is not null
 $$;
 
 create function public.project_labour_cost(p_projects uuid[], p_from date, p_to date)

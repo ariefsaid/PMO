@@ -1,13 +1,14 @@
 -- 3221_project_labour_cost.test.sql — the approved labour of a project from the start date. Migration under test: 3221.
 -- The expected amounts come from pg_temp.ref_lines() in the seed, which prices each hour from the raw tables with its own formula.
 -- MUTATION NOTES (break the rule; the named assertion must go red; restore):
+--   3221: pass p_from and p_to as asked (mut:labour_months) .... 'PLC-010 ...'
 --   3221: drop mut:labour_gate ......... 'PLC-006 ...'        3221: read the window from p_from only (mut:labour_window) .. 'PLC-002 ...'
 --   3221: drop mut:labour_scope ........ 'PLC-007 a5 ...'     3221: drop mut:labour_role ................................ 'PLC-007 a6 ...'
 --   3221: drop mut:labour_currency ..... 'PLC-001 ...'        3221: count people once in unpriced_hours ................. 'PLC-003 ...'
 \set pfx 3221
 begin;
 create extension if not exists pgtap;
-select plan(33);
+select plan(35);
 \ir fixtures/322x_labour_seed.inc
 create function pg_temp.labour(p_from date default null, p_to date default null) returns setof text language sql stable as $$
   select concat_ws(' ', pg_temp.tail(k.project_id), k.category, coalesce(round(k.amount, 2)::text, 'unknown')) from project_labour_cost(array(select id from projects where org_id = pg_temp.lid('a')), p_from, p_to) k $$;
@@ -59,6 +60,11 @@ select is(pg_temp.seen('a9'), null, 'PLC-007 a9 an offboarded Admin reads nothin
 select is(pg_temp.seen('b1'), null, 'PLC-007 b1 the Admin of another organisation reads nothing');
 select is((select string_agg(r, '|') from pg_temp.as_user('a4', 'select k.amount::text from public.project_labour_cost(array[' || quote_literal(pg_temp.lid('c1')) || ']::uuid[], null, null) k') r),
   (select amount::text from project_labour_cost(array[pg_temp.lid('c1')], null, null)), 'PLC-007 and the Project Manager reads the same amount as the internal read');
+
+create function pg_temp.one_day(u text) returns text language sql as $$
+  select string_agg(r, '|') from pg_temp.as_user(u, 'select k.amount::text from public.project_labour_cost(array[' || quote_literal(pg_temp.lid('c1')) || ']::uuid[], ''2026-10-02'', ''2026-10-02'') k') r $$;
+select is(pg_temp.one_day('a4'), (select amount::text from project_labour_cost(array[pg_temp.lid('c1')], '2026-10-01', '2026-10-31')), 'PLC-010 a Project Manager reads whole months, never one day');
+select is(pg_temp.one_day('a1'), (select amount::text from project_labour_cost(array[pg_temp.lid('c1')], '2026-10-02', '2026-10-02')), 'PLC-010 Admin reads the window as asked');
 
 select is((select string_agg(split_part(f, '(', 1), ' ' order by f) from unnest(array['project_labour_cost_core(uuid[],date,date)', 'project_labour_cost_scoped(uuid[],date,date)', 'project_labour_cost(uuid[],date,date)']) f
             where has_function_privilege('authenticated', f, 'execute')), 'project_labour_cost_scoped project_labour_cost', 'PLC-008 a signed-in person cannot call the core');
