@@ -3,11 +3,11 @@ import type { AdministrationSection } from '@/src/components/shell/navRegistry';
 
 /** The setting groups on the two long setup pages, by job (#1126). The side navigation links to each one. */
 export type SettingsGroupId =
-  | 'accounting-tax' | 'accounting-approvals' | 'accounting-orders' | 'accounting-posting'
+  | 'accounting-tax' | 'accounting-approvals' | 'accounting-payment-requests' | 'accounting-orders' | 'accounting-posting'
   | 'projects-numbering' | 'projects-site' | 'projects-work-orders' | 'projects-issues';
 
 export const SETTINGS_GROUPS: Partial<Record<AdministrationSection, ReadonlyArray<SettingsGroupId>>> = {
-  accounting: ['accounting-tax', 'accounting-approvals', 'accounting-orders', 'accounting-posting'],
+  accounting: ['accounting-tax', 'accounting-approvals', 'accounting-payment-requests', 'accounting-orders', 'accounting-posting'],
   projects: ['projects-numbering', 'projects-site', 'projects-work-orders', 'projects-issues'],
 };
 
@@ -15,6 +15,7 @@ export const settingsGroupLabel = (t: TFunction, id: SettingsGroupId): string =>
   switch (id) {
     case 'accounting-tax': return t('administration:adminShell.settingsGroups.accountingTax', 'Tax and fiscal year');
     case 'accounting-approvals': return t('administration:adminShell.settingsGroups.accountingApprovals', 'Spend approvals');
+    case 'accounting-payment-requests': return t('shell.nav.paymentRequests', 'Payment requests');
     case 'accounting-orders': return t('administration:adminShell.settingsGroups.accountingOrders', 'Purchasing rules');
     case 'accounting-posting': return t('administration:adminShell.settingsGroups.accountingPosting', 'Costs and account mapping');
     case 'projects-numbering': return t('administration:adminShell.settingsGroups.projectsNumbering', 'Numbering and project lists');
@@ -28,6 +29,7 @@ export const settingsGroupLabel = (t: TFunction, id: SettingsGroupId): string =>
 const LEGACY_ANCHORS: Partial<Record<SettingsGroupId, readonly string[]>> = {
   'accounting-tax': ['org-tax-default', 'org-tax-default-select', 'org-fiscal-year', 'org-fiscal-year-heading', 'org-fiscal-year-select', 'withholding-account-heading', 'vendor-tax-accounts-heading', 'down-payment-item-heading'],
   'accounting-approvals': ['spend-approvers', 'procurement-gates-heading', 'org-three-way-match', 'three-way-match-heading', 'org-claim-over-cap', 'org-claim-over-cap-heading', 'work-order-checklist'],
+  'accounting-payment-requests': ['payment-requests', 'payment-request-steps', 'payment-request-history'],
   'accounting-orders': ['org-hide-prices', 'org-hide-prices-heading', 'order-roles-heading', 'po-print-settings-heading', 'payment-channels-heading', 'line-planning-heading', 'order-needed-by-heading'],
   'accounting-posting': ['stock-issue-cost-heading', 'budget-account-map', 'expense-account-map'],
   'projects-numbering': ['org-project-number-pattern', 'org-project-number-pattern-input', 'org-project-classification-heading', 'org-service-lines', 'org-sectors', 'stage-names', 'stage-names-heading'],

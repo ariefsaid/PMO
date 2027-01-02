@@ -58,7 +58,7 @@ export const SECTION_NAMESPACES: Partial<Record<AdministrationSection, readonly 
   'cost-attribution': ['labourCost', 'projects', 'refusals'],
   'labour-cost': ['labourCost', 'projects', 'refusals'],
   modules: ['finance', 'materialRequests'],
-  accounting: ['billingSteps'],
+  accounting: ['billingSteps', 'paymentRequests', 'paymentRequestsSettings', 'paymentRequestsImport', 'refusals'],
   projects: ['closeout', 'crews', 'refusals', 'siteReport', 'workInHand', 'workOrderCost', 'workOrderRevenuePlan', 'workOrders'],
 };
 

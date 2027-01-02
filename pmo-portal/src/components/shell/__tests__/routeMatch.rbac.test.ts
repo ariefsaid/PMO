@@ -17,7 +17,7 @@ describe('modulesForRole (AC-W3-N3 + AC-W3-N4)', () => {
   // ── AC-W3-N3 ─────────────────────────────────────────────────────────────
 
   it('Finance area is navigable to Executive, Finance and Admin; PM and Engineer only the gated billing plan', () => {
-    const destinations = ['/finance', '/finance/billing-board', '/finance/receivables', '/finance/payables', '/finance/reports', '/finance/statements'];
+    const destinations = ['/finance', '/finance/billing-board', '/finance/receivables', '/finance/payables', '/finance/payment-lists', '/finance/reports', '/finance/statements'];
     for (const role of [UserRole.Admin, UserRole.Executive, UserRole.Finance]) {
       expect(modulesForRole(role).filter((module) => module.module.startsWith('finance')).map((module) => module.path)).toEqual(destinations);
     }

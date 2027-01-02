@@ -2545,6 +2545,8 @@
       "navigationMenu": "Menu navigasi"
     },
     "nav": {
+      "paymentLists": "Daftar pembayaran",
+      "paymentRequests": "Permintaan pembayaran",
       "administration": "Administrasi",
       "approvals": "Persetujuan",
       "companies": "Perusahaan",
