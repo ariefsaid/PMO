@@ -41,8 +41,8 @@ const refreshStateWhenBlocked = (qc: QueryClient, error: unknown) => {
   }
 };
 
-export function useLabourCountState() {
-  return useOrgQuery<LabourCountState>(STATE_KEY, repo.state);
+export function useLabourCountState(enabled = true) {
+  return useOrgQuery<LabourCountState>(STATE_KEY, repo.state, { enabled });
 }
 
 /** The effect and the records to check, read together so that the page never shows one without the other. */
