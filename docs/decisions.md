@@ -4399,3 +4399,16 @@ off in its own budget category. The database decides the amount, and the screens
 
 Each figure asks its own rule whether a purchase counts. One database function, `claim_line_purchases`, gives the link to all of them.
 Who can read a figure does not change.
+
+## OD-PAYREQ — Payment requests (owner, 2026-12-30 and 2027-01-02, #3945)
+
+| Topic | Decision |
+|---|---|
+| Who pays | The requester does no approval, check or payment of their own request. The person who gave the Finance approval does not pay it |
+| Direct bills and payments | Turning payment requests on removes no direct route. A Project Administrator keeps recording bills and payments with the same limits, as ruled in #1409 |
+| Required documents | They follow three fixed kinds: goods, service and rental. The requester picks the kind. Purchase types have no effect on it |
+| Rejection | A checker only returns a request. The requester can cancel it. Only the purchase approval can reject |
+| Fast track | One check by an Executive or a Finance approver replaces the steps before the bill, and no check follows after it. It is off until an Admin turns it on. Without an approved order, only a person who may approve that purchase can do it |
+| Payment list | The order of the rows is the priority. The sender and a requester of a bill or claim on the list do not decide that list. Finance can recall a sent list until the decision |
+| History | Imported requests are records only. They add no cost, bill or payment |
+| Connected accounting system | Payment requests stay off for an organisation whose ERPNext or Odoo owns the supplier bills, until the owner opens that route |
