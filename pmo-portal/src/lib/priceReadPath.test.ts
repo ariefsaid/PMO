@@ -22,6 +22,7 @@ describe('AC-004 (#2699) derived-amount functions', () => {
     expect(priceFn('project_committed_spend')).toBe('project_committed_spend_masked');
     expect(priceFn('procurement_open_commitments')).toBe('procurement_open_commitments_masked');
     expect(maskSelection('*, open_commitment:procurement_open_commitment')).toBe('*, open_commitment:procurement_open_commitment_masked');
+    expect(maskSelection('*, accounting_references:procurement_accounting_references')).toBe('*, accounting_references:procurement_accounting_references_masked');
   });
 });
 
