@@ -79,8 +79,8 @@ export async function listProjectCostAmountRows(projectId: string): Promise<Cost
       .order('record_id', { ascending: true }).order('source', { ascending: true })
       // A grouped labour row has no record id: these columns name one group, so two pages never repeat or skip it.
       .order('work_order_id').order('discipline_id').order('labour_class_id').order('reason').order('quantity_unit')
-      // Labour before and after the start date is two groups with the same names: their amount and hours tell them apart.
-      .order('amount').order('quantity').range(from, to));
+      // Labour before and after the start date is two groups with the same names.
+      .order('before_start').range(from, to));
 }
 
 export async function listProjectCostAmounts(projectId: string): Promise<CostAmountLine[]> {
