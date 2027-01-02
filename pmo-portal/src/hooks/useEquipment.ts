@@ -145,15 +145,6 @@ export const useEndCosting = () =>
 export const usePreviewCosting = () =>
   useMutation({ mutationFn: (draft: CostingDraft) => repositories.equipment.previewCosting(draft) });
 
-/** The home projects of one machine, newest start first. */
-export function useAssetHomeProjects(assetId: string) {
-  const orgId = useOrgId();
-  return useQuery({
-    queryKey: ['equipment-home-project', orgId, assetId],
-    queryFn: () => repositories.equipment.listHomeProjects(assetId),
-    enabled: Boolean(orgId && assetId),
-  });
-}
 /** The monthly costs of one owned machine, newest start first. */
 export function useAssetMonthlyCosts(assetId: string) {
   const orgId = useOrgId();
@@ -163,11 +154,6 @@ export function useAssetMonthlyCosts(assetId: string) {
     enabled: Boolean(orgId && assetId),
   });
 }
-const HOME_PROJECT_ROOTS = ['equipment-home-project', 'daily-profit'] as const;
-export const useSaveAssetHomeProject = () =>
-  useEquipmentMutation((input: Parameters<typeof repositories.equipment.saveHomeProject>[0]) => repositories.equipment.saveHomeProject(input), { roots: HOME_PROJECT_ROOTS });
-export const useCancelAssetHomeProject = () =>
-  useEquipmentMutation((id: string) => repositories.equipment.cancelHomeProject(id), { roots: HOME_PROJECT_ROOTS });
 export const useSaveAssetMonthlyCost = () =>
   useEquipmentMutation((input: Parameters<typeof repositories.equipment.saveMonthlyCost>[0]) => repositories.equipment.saveMonthlyCost(input),
     { roots: ['equipment-monthly-cost', 'daily-profit'] });

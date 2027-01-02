@@ -4,13 +4,14 @@ import { Button } from '@/src/components/blocks/ActionButton';
 import { ListState } from '@/src/components/blocks/ListState';
 import { RecordEmptyState } from '@/src/components/blocks/RecordEmptyState';
 import { RecordSection } from '@/src/components/blocks/RecordSection';
+import { StartHistory } from '@/src/components/dailyProfit/HomeProjectSection';
 import { useToast } from '@/src/components/blocks/Toast';
 import { DateField } from '@/src/components/blocks/fields';
 import { CurrencyAmountField } from '@/src/components/blocks/fields/CurrencyAmountField';
 import { FormGrid, type SubmitError } from '@/src/components/blocks/form';
 import { focusFirstInvalid } from '@/src/components/blocks/form/focusFirstInvalid';
 import { EntityFormModal } from '@/src/components/templates/EntityFormModal';
-import { DataTable, type Column } from '@/src/components/templates/table';
+import type { Column } from '@/src/components/templates/table';
 import { useEffectiveRole } from '@/src/auth/impersonation';
 import { usePermission } from '@/src/auth/usePermission';
 import { useAssetMonthlyCosts, useSaveAssetMonthlyCost } from '@/src/hooks/useEquipment';
@@ -19,11 +20,10 @@ import { effectiveCurrency, useGoverningCurrency } from '@/src/hooks/useGovernin
 import { useOrgToday } from '@/src/hooks/useOrgToday';
 import { useNonWorkingDates } from '@/src/hooks/useWorkOrderDailyTarget';
 import { useRevenuePlanSettings } from '@/src/hooks/useWorkOrderRevenuePlan';
-import { classifyMutationError } from '@/src/lib/classifyMutationError';
 import type { MonthlyCostRow } from '@/src/lib/dailyProfit/contract';
 import { formatCurrency, formatDay, formatExactMoney, formatMonthYear, normalizeLocalizedDecimal } from '@/src/lib/format';
 import { getNumberLocale } from '@/src/lib/locale/activeLocale';
-import { parseRefusal } from '@/src/lib/refusals';
+import { parseRefusal, useRefusalText } from '@/src/lib/refusals';
 import { addDays, monthEnd, monthStart } from '@/src/lib/reports/months';
 import { useEquipmentCurrencyText } from './currencyText';
 import { fromIso } from './equipmentWeek';
@@ -132,11 +132,7 @@ function OwnedCost({ asset, mayWrite }: { asset: Asset; mayWrite: boolean }) {
               {current && days && <p>{t('dailyProfit:monthlyCost.perWorkingDay', 'Each working day in {{month}} carries 1/{{days}}: {{amount}}', { month: formatMonthYear(fromIso(today)), days, amount: formatCurrency(current.amount / days, current.currency) })}</p>}
               {planned.map((r) => <p key={r.id}>{t('dailyProfit:monthlyCost.planned', '{{amount}} per month from {{date}}', { amount: exact(r.amount, r.currency), date: formatDay(r.startsOn) })}</p>)}
             </div>
-            <div className="-mx-[var(--space-content-inset)] -mb-[var(--space-content-inset)]">
-              <h3 className="px-[var(--space-content-inset)] pb-2 text-sm font-medium">{t('dailyProfit:monthlyCost.history', 'Cost history')}</h3>
-              <DataTable<MonthlyCostRow> embedded rows={rows} columns={columns} rowKey={(r) => r.id} tableId="machine-monthly-costs"
-                accessibleName={t('dailyProfit:monthlyCost.history', 'Cost history')} />
-            </div>
+            <StartHistory<MonthlyCostRow> title={t('dailyProfit:monthlyCost.history', 'Cost history')} rows={rows} columns={columns} tableId="machine-monthly-costs" />
           </div>)}
       {adding && <CostDialog asset={asset} latest={rows[0]} workingDaysIn={workingDaysIn} onClose={() => setAdding(false)} />}
     </RecordSection>
@@ -148,6 +144,7 @@ function CostDialog({ asset, latest, workingDaysIn, onClose }: { asset: Asset; l
   const { t } = useTranslation();
   const { toast } = useToast();
   const save = useSaveAssetMonthlyCost();
+  const refusal = useRefusalText();
   const currencyText = useEquipmentCurrencyText();
   const governing = useGoverningCurrency({});
   const currency = effectiveCurrency(governing);
@@ -172,13 +169,8 @@ function CostDialog({ asset, latest, workingDaysIn, onClose }: { asset: Asset; l
       toast(t('dailyProfit:monthlyCost.saved', 'Monthly cost saved'), undefined, 'success');
       onClose();
     } catch (err) {
-      const code = parseRefusal(err)?.code;
-      if (code === 'DP_ROLE') setSubmitError({ headline: t('dailyProfit:error.DP_ROLE', 'Your role cannot do this. Ask your administrator.') });
-      else if (code === 'DP_NOT_OWNED') setSubmitError({ headline: t('dailyProfit:error.DP_NOT_OWNED', 'This machine is rented. Its cost comes from the rental terms, so it has no monthly cost.') });
-      else if (code === 'DP_BAD_AMOUNT') setAmountError(t('dailyProfit:monthlyCost.amountInvalid', 'Enter an amount above 0 with at most 2 decimals'));
-      else if (code === 'DP_BAD_DATE') setSubmitError({ headline: t('dailyProfit:error.DP_BAD_DATE', 'Enter a date between 2000 and 2100.') });
-      else if (code === 'DP_NOT_FOUND') setSubmitError({ headline: t('dailyProfit:error.DP_NOT_FOUND', 'This record was not found. It may have been removed; refresh the page.') });
-      else { const c = classifyMutationError(err); setSubmitError({ headline: c.headline, detail: c.detail }); }
+      if (parseRefusal(err)?.code === 'DP_BAD_AMOUNT') setAmountError(t('dailyProfit:monthlyCost.amountInvalid', 'Enter an amount above 0 with at most 2 decimals'));
+      else { const { headline, detail } = refusal(err); setSubmitError({ headline, detail }); }
     }
   };
 

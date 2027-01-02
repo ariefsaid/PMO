@@ -148,15 +148,9 @@
     "waitsReports_other": "{{count}} site reports wait for validation."
   },
   "error": {
-    "DP_BAD_AMOUNT": "Enter an amount above 0 with at most 2 decimals. A price per litre can have 4.",
-    "DP_BAD_DATE": "Enter a date between 2000 and 2100.",
     "DP_NOT_FOUND": "This record was not found. It may have been removed; refresh the page.",
-    "DP_NOT_FUTURE": "Only a move that has not started can be cancelled",
-    "DP_NOT_OWNED": "This machine is rented. Its cost comes from the rental terms, so it has no monthly cost.",
     "DP_PERIOD": "Choose a period of at most 366 days, with the start before the end.",
-    "DP_ROLE": "Your role cannot do this. Ask your administrator.",
-    "DP_STALE": "Someone else changed this. Refresh the page and try again.",
-    "DP_VENDOR_WORKER": "This person belongs to a vendor, so they have no home project."
+    "DP_ROLE": "Your role cannot do this. Ask your administrator."
   },
   "fuel": {
     "badPrice": "Enter a price above 0 with at most 4 decimals.",
@@ -274,7 +268,6 @@
     "moveTitle": "Move home project",
     "moved": "Home project saved",
     "none": "No project yet",
-    "notFuture": "This move has started, so it cannot be cancelled. Move to another project instead.",
     "now": "Now",
     "nowNone": "No home project now",
     "pastTitle": "Days already calculated change",

@@ -9,14 +9,9 @@ import { AppError } from '@/src/lib/appError';
 const h = vi.hoisted(() => ({
   q: {} as Record<string, unknown>, save: vi.fn(), cancel: vi.fn(), realRole: 'Admin', effectiveRole: 'Admin', jobRole: null as string | null, narrow: false,
 }));
-vi.mock('@/src/hooks/usePeople', () => ({
-  usePersonHomeProjects: () => h.q,
-  usePersonHomeProjectMutations: () => ({ save: { mutateAsync: h.save, isPending: false }, cancel: { mutateAsync: h.cancel, isPending: false } }),
-}));
-vi.mock('@/src/hooks/useEquipment', () => ({
-  useAssetHomeProjects: () => h.q,
-  useSaveAssetHomeProject: () => ({ mutateAsync: ({ assetId: _assetId, ...v }: { assetId: string }) => h.save(v), isPending: false }),
-  useCancelAssetHomeProject: () => ({ mutateAsync: h.cancel, isPending: false }),
+vi.mock('@/src/hooks/useHomeProjects', () => ({
+  useHomeProjects: () => h.q,
+  useHomeProjectMutations: () => ({ save: { mutateAsync: h.save, isPending: false }, cancel: { mutateAsync: h.cancel, isPending: false } }),
 }));
 vi.mock('@/src/hooks/useOrgToday', () => ({ useOrgToday: () => '2026-10-14' }));
 vi.mock('@/src/hooks/useIsNarrow', async (original) => ({ ...(await original<object>()), useIsNarrow: () => h.narrow }));

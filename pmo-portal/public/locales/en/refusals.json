@@ -113,7 +113,7 @@
   "DP_BAD_AMOUNT": "Enter an amount above 0 with at most 2 decimals. A price per litre can have 4.",
   "DP_BAD_DATE": "Enter a date between 2000 and 2100.",
   "DP_NOT_FOUND": "This record was not found. It may have been removed; refresh the page.",
-  "DP_NOT_FUTURE": "Only a move that has not started can be cancelled",
+  "DP_NOT_FUTURE": "This move has started, so it cannot be cancelled. Move to another project instead.",
   "DP_NOT_OWNED": "This machine is rented. Its cost comes from the rental terms, so it has no monthly cost.",
   "DP_PERIOD": "Choose a period of at most 366 days, with the start before the end.",
   "DP_ROLE": "Your role cannot do this. Ask your administrator.",
