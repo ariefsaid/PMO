@@ -298,7 +298,7 @@ describe('repositories object shape (ADR-0017 API seam)', () => {
     expect(Object.keys(repositories.equipment).sort()).toEqual(
       ['acceptAssetMatches', 'approveWeek', 'archiveUsage', 'assignEquipmentToWorkOrder', 'countAssets', 'createAsset', 'deleteAsset', 'endCosting', 'getAsset', 'identitiesByIds', 'listAllocations', 'listAssetMatches', 'listAssets', 'listCosting',
         'listMaintenance', 'listPendingChanges', 'listPickers', 'listRegister', 'listUsage', 'listUsageTotals', 'listWorkOrderEquipment', 'previewCosting', 'saveCosting', 'saveUsage', 'searchAssetPickerOptions', 'sendEquipmentCommand', 'transitionUsage', 'unassignEquipmentFromWorkOrder', 'updateAsset',
-        'applyHomeProjects', 'cancelHomeProject', 'checkHomeProjects', 'endMonthlyCost', 'leftOut', 'listHomeProjects', 'listMonthlyCosts', 'saveHomeProject', 'saveMonthlyCost'].sort(),
+        'applyHomeProjects', 'saveImportRow', 'cancelHomeProject', 'checkHomeProjects', 'endMonthlyCost', 'leftOut', 'listHomeProjects', 'listMonthlyCosts', 'saveHomeProject', 'saveMonthlyCost'].sort(),
     );
   });
 

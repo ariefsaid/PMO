@@ -1,8 +1,9 @@
 -- 3280_claim_line_purchase.sql — a line of an expense claim can name the purchase that it paid, and daily profit counts that spending once.
 -- The link is optional. It follows the line: who may write the line may write the link, in the same states of the claim. No new right.
+--   The Operational Manager links only a purchase that they may write: a project that they manage (2952).
 --   The purchase is one of the same organisation and of the project of the claim, and the writer can read it. A wrong one is refused in words.
 --   The project of a claim stays while a line names a purchase. The change is refused, so no link is lost without notice.
---   A purchase that a line names cannot be deleted (foreign key).
+--   A purchase that a line names cannot be deleted (foreign key), and it stays on its project: its cost would leave the project of the claim.
 -- The daily profit rule of such a line is dp_lines_paid_by_purchase (3290).
 -- Test: supabase/tests/3280_claim_line_purchase.test.sql. Rollback: rollback/3280_claim_line_purchase_down.sql.
 
@@ -11,6 +12,17 @@ alter table public.expense_claim_lines add column procurement_id uuid,
 create index expense_claim_lines_procurement_idx on public.expense_claim_lines (org_id, procurement_id) where procurement_id is not null;
 comment on column public.expense_claim_lines.procurement_id is 'The purchase that this line paid. Daily profit then counts the spending once. Null: the line paid no purchase of the app.';
 grant insert (procurement_id), update (procurement_id) on public.expense_claim_lines to authenticated;
+
+-- The line is now keyed to a purchase, so it carries the two rules of every such table (2952): the Operational Manager links only a purchase
+-- that they may write, and no write reaches an overhead purchase that they cannot read. A line without a purchase passes both.
+create policy opm_writes_managed_insert on public.expense_claim_lines as restrictive for insert to authenticated
+  with check ((select public.actor_built_in_role()) is distinct from 'operational_manager' or public.actor_writes_procurement(expense_claim_lines.procurement_id));
+create policy opm_writes_managed_update on public.expense_claim_lines as restrictive for update to authenticated
+  using ((select public.actor_built_in_role()) is distinct from 'operational_manager' or public.actor_writes_procurement(expense_claim_lines.procurement_id))
+  with check ((select public.actor_built_in_role()) is distinct from 'operational_manager' or public.actor_writes_procurement(expense_claim_lines.procurement_id));
+create policy opm_writes_managed_delete on public.expense_claim_lines as restrictive for delete to authenticated
+  using ((select public.actor_built_in_role()) is distinct from 'operational_manager' or public.actor_writes_procurement(expense_claim_lines.procurement_id));
+create trigger zz_opm_spend_guard before insert or update or delete on public.expense_claim_lines for each row execute function public.opm_spend_write_guard();
 
 -- ── the guards ──────────────────────────────────────────────────────────────────────────────────────
 -- Runs as the writer, after the organisation is stamped. The masked view gives the rows that the writer can read, also when prices are hidden.
@@ -54,6 +66,20 @@ end $$;
 revoke all on function public.check_expense_claim_project_purchases() from public, anon, authenticated;
 create trigger expense_claims_zz_zcheck_purchases before update of project_id on public.expense_claims
   for each row execute function public.check_expense_claim_project_purchases();
+
+-- Definer: the person who moves the purchase may not read the claim of another person. The refusal names no claim.
+create function public.check_purchase_project_claim_lines() returns trigger
+  language plpgsql security definer set search_path = public, pg_temp as $$
+begin
+  if new.project_id is distinct from old.project_id
+     and exists (select 1 from public.expense_claim_lines l where l.org_id = old.org_id and l.procurement_id = old.id) then  -- mut:clp_purchase_project
+    raise exception 'EXPL_PURCHASE_MOVE: an expense claim names this purchase; remove the purchase from the claim before you change the project' using errcode = '23514';
+  end if;
+  return new;
+end $$;
+revoke all on function public.check_purchase_project_claim_lines() from public, anon, authenticated;
+create trigger procurements_aa_check_claim_lines before update of project_id on public.procurements
+  for each row execute function public.check_purchase_project_claim_lines();
 
 -- ── the capture function takes the optional purchase of the first line ──────────────────────────────
 -- drops: create_expense_capture(uuid,uuid,jsonb,jsonb) | "or (p_first_line - array['expenseDate','expenseType','description','amount']) <> '{}'::jsonb" | the same line, with the purchase of the first line
