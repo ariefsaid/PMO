@@ -187,3 +187,7 @@ To open real pages on the limited server, run `limited-server.sh free`, do the w
 It prints a table of the requests that repeat, with the count and the code that asks. Use a production build with source
 maps, because the dev server mounts every effect twice. The commands and options are at the top of the script.
 Local stack only. Keep the printed project identifiers to the seeded data.
+
+## Memory of an API connection
+
+`plan-memory.mjs` measures what each read leaves on a database connection. `connection-memory.mjs` runs the real mix on one connection and compares settings, a statement before or after each call, and a new connection after a number of calls. The commands are at the top of each script. Results: `docs/perf-connection-memory-2027-01-02.md`.
