@@ -17341,6 +17341,80 @@
     },
     {
       "schema": "public",
+      "name": "labour_cost_changes",
+      "kind": "r",
+      "description": null,
+      "primaryKey": [
+        "id"
+      ],
+      "columns": [
+        {
+          "name": "id",
+          "udt_name": "uuid",
+          "ordinal": 1,
+          "description": null,
+          "select": true
+        },
+        {
+          "name": "org_id",
+          "udt_name": "uuid",
+          "ordinal": 2,
+          "description": null,
+          "select": true
+        },
+        {
+          "name": "at",
+          "udt_name": "timestamptz",
+          "ordinal": 3,
+          "description": null,
+          "select": true
+        },
+        {
+          "name": "actor_id",
+          "udt_name": "uuid",
+          "ordinal": 4,
+          "description": null,
+          "select": true
+        },
+        {
+          "name": "kind",
+          "udt_name": "text",
+          "ordinal": 5,
+          "description": null,
+          "select": true
+        },
+        {
+          "name": "worker_id",
+          "udt_name": "uuid",
+          "ordinal": 6,
+          "description": null,
+          "select": true
+        },
+        {
+          "name": "profile_id",
+          "udt_name": "uuid",
+          "ordinal": 7,
+          "description": null,
+          "select": true
+        },
+        {
+          "name": "rate_id",
+          "udt_name": "uuid",
+          "ordinal": 8,
+          "description": null,
+          "select": true
+        },
+        {
+          "name": "detail",
+          "udt_name": "jsonb",
+          "ordinal": 9,
+          "description": null,
+          "select": true
+        }
+      ]
+    },
+    {
+      "schema": "public",
       "name": "labour_cost_classes",
       "kind": "r",
       "description": null,
@@ -17510,6 +17584,13 @@
           "name": "created_at",
           "udt_name": "timestamptz",
           "ordinal": 16,
+          "description": null,
+          "select": true
+        },
+        {
+          "name": "worker_id",
+          "udt_name": "uuid",
+          "ordinal": 17,
           "description": null,
           "select": true
         }
@@ -51825,6 +51906,18 @@
     },
     {
       "schema": "public",
+      "name": "labour_own_rate_for",
+      "arguments": "p_org uuid, p_worker uuid, p_profile uuid, p_date date",
+      "argumentNames": [
+        "p_org",
+        "p_worker",
+        "p_profile",
+        "p_date"
+      ],
+      "execute": false
+    },
+    {
+      "schema": "public",
       "name": "labour_rate_for",
       "arguments": "p_org uuid, p_user uuid, p_date date",
       "argumentNames": [
@@ -51845,6 +51938,21 @@
         "p_person",
         "p_role",
         "p_from"
+      ],
+      "execute": false
+    },
+    {
+      "schema": "public",
+      "name": "labour_record_change",
+      "arguments": "p_org uuid, p_actor uuid, p_kind text, p_worker uuid, p_profile uuid, p_rate uuid, p_detail jsonb",
+      "argumentNames": [
+        "p_org",
+        "p_actor",
+        "p_kind",
+        "p_worker",
+        "p_profile",
+        "p_rate",
+        "p_detail"
       ],
       "execute": false
     },
