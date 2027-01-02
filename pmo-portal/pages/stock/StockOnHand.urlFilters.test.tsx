@@ -8,7 +8,7 @@ import i18next from 'i18next';
 import type { Role } from '@/src/auth/AuthContext';
 import { ToastProvider } from '@/src/components/blocks/Toast';
 import stockEn from '@/public/locales/en/stock.json';
-import { addBuilderFilter } from '../__tests__/projectFilterBuilder.helpers';
+import { addBuilderFilter, removeBuilderFilter } from '../__tests__/projectFilterBuilder.helpers';
 import { jobTap, resetJobTap } from '@/src/test/jobTap';
 
 /**
@@ -169,21 +169,39 @@ describe('floor: the balance filters and the item drill still work', () => {
 });
 
 describe('E13 CF-SK-3 job events (partly)', () => {
-  beforeEach(() => { resetJobTap(); reports.onHand.mockResolvedValue([{ ...row, tagName: 'Client supplied' }]); });
+  const both = ['started:CF-SK-3', 'done:CF-SK-3'];
+  const plain = { ...row, itemId: 'i2', itemCode: 'PIPE', itemName: 'Pipe' };
+  beforeEach(() => { resetJobTap(); reports.onHand.mockResolvedValue([{ ...row, tagName: 'Client supplied' }, plain]); });
 
-  it('starts at the opening and finishes at the first use of the tag filter', async () => {
+  it('sends nothing at the opening, and start and done together at the first use of the tag filter', async () => {
     const user = userEvent.setup();
     renderPage('/stock');
     await screen.findByText('CEM');
-    expect(jobTap()).toEqual(['started:CF-SK-3']);
+    expect(jobTap()).toEqual([]);
     await addBuilderFilter(user, 'Tag', { value: 'Client supplied' });
-    expect(jobTap()).toEqual(['started:CF-SK-3', 'done:CF-SK-3']);
+    expect(jobTap()).toEqual(both);
+  });
+
+  it('sends them once for each page visit', async () => {
+    const user = userEvent.setup();
+    const first = renderPage('/stock');
+    await screen.findByText('CEM');
+    await addBuilderFilter(user, 'Tag', { value: 'Client supplied' });
+    await removeBuilderFilter(user, 'Tag');
+    await addBuilderFilter(user, 'Tag', { value: 'Client supplied' });
+    expect(screen.getByTestId('location-probe')).toHaveAttribute('data-search', '?tag=Client+supplied');
+    expect(jobTap()).toEqual(both);
+    first.unmount();
+    renderPage('/stock');
+    await screen.findByText('CEM');
+    await addBuilderFilter(user, 'Tag', { value: 'Client supplied' });
+    expect(jobTap()).toEqual([...both, ...both]);
   });
 
   it('a tag already in the URL is not a use of the filter', async () => {
     renderPage('/stock?tag=Client%20supplied');
     await screen.findByText('CEM');
-    expect(jobTap()).toEqual(['started:CF-SK-3']);
+    expect(jobTap()).toEqual([]);
   });
 
   it('a warehouse change while a tag is already set is not the first use of the tag filter', async () => {
@@ -191,6 +209,32 @@ describe('E13 CF-SK-3 job events (partly)', () => {
     renderPage('/stock?tag=Client%20supplied');
     await screen.findByText('CEM');
     await addBuilderFilter(user, /Warehouse/, { value: /SITE-A/ });
-    expect(jobTap()).toEqual(['started:CF-SK-3']);
+    expect(jobTap()).toEqual([]);
+  });
+
+  it('opening client-supplied material from its name sends start and done together, once', async () => {
+    const user = userEvent.setup();
+    renderPage('/stock');
+    await user.click(await screen.findByRole('link', { name: 'Cement 50kg' }));
+    expect(screen.getByTestId('location-probe')).toHaveAttribute('data-search', '?item=i1');
+    expect(jobTap()).toEqual(both);
+    await addBuilderFilter(user, 'Tag', { value: 'Client supplied' });
+    expect(jobTap()).toEqual(both);
+  });
+
+  it('opening client-supplied material from its row sends start and done together', async () => {
+    const user = userEvent.setup();
+    renderPage('/stock');
+    await user.click(await screen.findByText('70', { exact: false, selector: 'tr:has([data-testid="stock-item-tag"]) span' }));
+    expect(screen.getByTestId('location-probe')).toHaveAttribute('data-search', '?item=i1');
+    expect(jobTap()).toEqual(both);
+  });
+
+  it('opening an ordinary item sends nothing', async () => {
+    const user = userEvent.setup();
+    renderPage('/stock');
+    await user.click(await screen.findByRole('link', { name: 'Pipe' }));
+    expect(screen.getByTestId('location-probe')).toHaveAttribute('data-search', '?item=i2');
+    expect(jobTap()).toEqual([]);
   });
 });

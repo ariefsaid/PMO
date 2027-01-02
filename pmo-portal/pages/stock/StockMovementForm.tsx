@@ -196,11 +196,13 @@ const StockMovementForm: React.FC<{ aboveLines?: React.ReactNode }> = ({ aboveLi
   // items + units. Submit waits for all four.
   const headerError = warehouses.isError || mine.isError;
   const headerPending = warehouses.isPending || mine.isPending;
-  const linesError = items.isError || units.isError;
-  const linesPending = items.isPending || units.isPending;
+  // A receipt also needs the tags: without them client-supplied material would be asked for a cost (#3630). Other kinds never read them.
+  const lineReads = kind === 'receive' ? [items, units, tags] : [items, units];
+  const linesError = lineReads.some((q) => q.isError);
+  const linesPending = lineReads.some((q) => q.isPending);
   const linesSettled = !linesPending && !linesError;
   const retryHeader = () => { for (const q of [warehouses, mine]) if (q.isError) void q.refetch(); };
-  const retryLines = () => { for (const q of [items, units]) if (q.isError) void q.refetch(); };
+  const retryLines = () => { for (const q of lineReads) if (q.isError) void q.refetch(); };
   const canSubmit = may('create', 'stockDocument', { record: { isKeeper: mine.keeps(warehouseId), viewOnly } });
   const needsProject = kind === 'issue' || kind === 'return';
   // #2517: an issue goes to its project's work order; a transfer to a site goes to the work order of that site's project.
