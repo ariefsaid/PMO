@@ -104,6 +104,8 @@ export interface BudgetBoardRow {
   spentText: string | null;
   /** The spent text is a word ("Unknown"), not an amount. */
   spentMuted?: boolean;
+  /** What the spent amount leaves out, in a few words under it. */
+  spentNote?: string;
   committed: number | null;
   committedText: string;
   left: number | null;
@@ -379,9 +381,8 @@ const BudgetBoard: React.FC<BudgetBoardProps> = ({
         },
       },
       moneyColumn('budget', t('projectDetail.budget.budgetBeforeTax', 'Budget'), 130, (row) => row.budgetText === null ? null : <span title={sources.budget}>{row.budgetText}</span>),
-      moneyColumn('spent', t('projectDetail.budget.spent', 'Spent'), 130, (row) => row.spentText === null ? null : row.spentMuted
-        ? <span className="text-muted-foreground">{row.spentText}</span>
-        : <span title={sources.spent}>{row.spentText}</span>),
+      moneyColumn('spent', t('projectDetail.budget.spent', 'Spent'), 140, (row) => row.spentText === null ? null : <span title={row.spentMuted ? undefined : sources.spent} className={row.spentMuted ? 'text-muted-foreground' : undefined}>
+        {row.spentText}{row.spentNote && <span className="block whitespace-normal text-sm text-warning-foreground">{row.spentNote}</span>}</span>),
       moneyColumn('committed', t('projectDetail.budget.committed', 'Committed'), 130, (row) => <span title={sources.committed}>{row.committedText}</span>),
       moneyColumn('left', t('projectDetail.budget.leftAfterSpending', 'Left after spending'), 170, (row) => row.leftText === null ? null
         : <VarianceCell value={row.left} title={sources.left}>{row.leftText}</VarianceCell>),
@@ -543,6 +544,7 @@ const BudgetBoard: React.FC<BudgetBoardProps> = ({
 
   // 390: the job is one category at a time, so each category is a labelled block and the total closes the list.
   const leftLabel = t('projectDetail.budget.leftAfterSpending', 'Left after spending');
+  const spentLabel = t('projectDetail.budget.spent', 'Spent');
   const phoneList = (
     <ul aria-label={tableName} className="flex flex-col divide-y divide-border border-y border-border">
       {shownRows.length === 0 && <li className="p-4 text-sm text-muted-foreground">{emptyMessage}</li>}
@@ -561,7 +563,7 @@ const BudgetBoard: React.FC<BudgetBoardProps> = ({
               [t('projectDetail.budget.committed', 'Committed'), row.committedText],
               [t('projectDetail.budget.leftAfterSpending', 'Left after spending'), row.leftText],
             ] as const).filter(([, value]) => value !== null).map(([label, value]) => (
-              <div key={label} className="flex min-w-0 flex-col items-start"><dt className="text-muted-foreground">{label}</dt><dd className="font-medium tabular-nums">{label === leftLabel ? <VarianceCell value={row.left} className="-ml-1.5">{value}</VarianceCell> : value}</dd></div>
+              <div key={label} className="flex min-w-0 flex-col items-start"><dt className="text-muted-foreground">{label}</dt><dd className="font-medium tabular-nums">{label === leftLabel ? <VarianceCell value={row.left} className="-ml-1.5">{value}</VarianceCell> : value}</dd>{label === spentLabel && row.spentNote && <dd className="text-warning-foreground">{row.spentNote}</dd>}</div>
             ))}
             {row.used !== null && <div className="flex min-w-0 flex-col items-start"><dt className="text-muted-foreground">{t('projectDetail.budget.percentUsed', '% used')}</dt><dd>{usedBadge(row)}</dd></div>}
           </dl>

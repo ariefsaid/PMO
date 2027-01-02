@@ -398,6 +398,7 @@
     "notCompared": "In a different currency: not compared with the budget",
     "budgetUsed": "Budget used",
     "budgetUsedBasis": "Recorded spending, before tax",
+    "budgetUsedBasisLabour": "Spent, including labour",
     "budgetUsedUnknown": "Budget used is unknown or unavailable.",
     "amountUnavailable": "Budget comparison unavailable for these amounts.",
     "currencyUnavailable": "Budget comparison unavailable for these currencies.",

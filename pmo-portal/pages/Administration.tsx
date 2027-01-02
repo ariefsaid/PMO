@@ -61,7 +61,7 @@ const workLinks = (t: TFunction): { key: string; group: NavGroup; path: string; 
 type AccountingGroup = Extract<SettingsGroupId, `accounting-${string}`>;
 const NAV_LAYOUT: Record<NavGroup, readonly string[]> = {
   access: ['users', 'people', 'document-types', 'leave-phone', 'site-clearance', 'work:crewTools'],
-  finance: ['accounting-tax', 'accounting-approvals', 'accounting-posting', 'setup-workflows', 'work:billingPlan', 'work:billingSteps', 'exchange-rates', 'cost-attribution'],
+  finance: ['accounting-tax', 'accounting-approvals', 'accounting-posting', 'setup-workflows', 'work:billingPlan', 'work:billingSteps', 'exchange-rates', 'labour-cost', 'cost-attribution'],
   purchasing: ['purchase-types', 'material-requests', 'stock-receiving', 'accounting-orders'],
   stock: ['stock-transfers'],
   projects: ['projects', 'quantity-limit', 'task-templates'],
@@ -269,7 +269,7 @@ export const AdministrationAllSettingsFrame: React.FC<{ children: React.ReactNod
   const access = {
     isAdminViewer: may('view', 'user'), isFinance: realRole === 'Finance', isOperator,
     canViewPeople: may('view', 'person'), canFx: may('view', 'fxRate'),
-    canManageCostAttribution: may('manage', 'costAttribution'),
+    canManageCostAttribution: may('manage', 'costAttribution'), canViewLabourCost: may('view', 'labourCost'),
     canManageDocumentCategories: may('manage', 'documentCategory'),
     canManageTaskTemplates: may('manage', 'taskTemplate'),
     canManageScheduledReports: may('manage', 'scheduledReport', { record: { viewOnly, pcm_scheduled_reports_enabled: pcmScheduledReportsEnabled } }),
@@ -346,6 +346,7 @@ const Administration: React.FC = () => {
   const isAdminViewer = may('view', 'user');
   const canFx = may('view', 'fxRate');
   const canManageCostAttribution = may('manage', 'costAttribution');
+  const canViewLabourCost = may('view', 'labourCost');
   const canManageDocumentCategories = may('manage', 'documentCategory');
   const canManageTaskTemplates = may('manage', 'taskTemplate');
   const isFinance = realRole === 'Finance';
@@ -370,7 +371,7 @@ const Administration: React.FC = () => {
     },
   });
   const scheduledReportsRoute = sectionEntry?.audience === 'scheduled' && canManageScheduledReports;
-  const access = { isAdminViewer, isFinance, isOperator, canViewPeople, canFx, canManageCostAttribution,
+  const access = { isAdminViewer, isFinance, isOperator, canViewPeople, canFx, canManageCostAttribution, canViewLabourCost,
     canManageDocumentCategories, canManageTaskTemplates, canManageScheduledReports };
   const canEnterAdministration = section !== undefined && canEnterAdministrationSection(section, access);
   const needsOperatorCheck = operatorRoute || (!isAdminViewer && !isFinance && !peopleRoute && !scheduledReportsRoute);
@@ -425,6 +426,12 @@ const Administration: React.FC = () => {
             {t('administration:documentCategories.denied', 'Document categories are managed by an Admin.')}
           </LockedNotice>
         </AdministrationFrame>
+      ) : sectionGate === 'labourCost' && !canViewLabourCost ? (
+        <AdministrationFrame headerFromChild nav={<AdministrationNavigation section={section} sections={navigationSections} isOperator={isOperator} label={label} showAllSettings showAllSettingsLink />}>
+          <LockedNotice title={label(section)}>
+            {t('labourCost:denied', 'Labour cost is open to an Admin, Finance and an Executive.')}
+          </LockedNotice>
+        </AdministrationFrame>
       ) : sectionGate === 'scheduledReports' && !canManageScheduledReports ? (
         <AdministrationFrame headerFromChild nav={<AdministrationNavigation section={section} sections={navigationSections} isOperator={isOperator} label={label} showAllSettings showAllSettingsLink />}>
           <LockedNotice title={label(section)}>
@@ -441,7 +448,7 @@ const Administration: React.FC = () => {
           </LockedNotice>
         </AdministrationFrame>
       ) : (
-        <AdministrationFrame headerFromChild={section === 'users'} nav={<AdministrationNavigation section={section} sections={navigationSections} isOperator={isOperator} label={label} showAllSettings={isAdminViewer} showWorkLinks={isAdminViewer} />}>
+        <AdministrationFrame headerFromChild={section === 'users' || section === 'labour-cost'} nav={<AdministrationNavigation section={section} sections={navigationSections} isOperator={isOperator} label={label} showAllSettings={isAdminViewer} showWorkLinks={isAdminViewer} />}>
           <SectionPanel
             section={section}
             label={label}

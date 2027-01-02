@@ -54,6 +54,7 @@ table or job and on a stale entry. Decision cell starts with `purge, <N days|mon
 | `document-expiry-warnings` | keep: writes one dedupe row per notice (`document_expiry_notices`, removed with its document); notifications fall under `notifications-purge` |
 | `alert-send-log-purge` | keep: purge job, stores no rows |
 | `notifications-purge` | keep: purge job, stores no rows |
+| `labour-cost-days-refresh` | keep: writes the stored labour sum of each project and day, and deletes the marks of changes that it has taken in (3226) |
 | `phone-check-in-position-purge` | keep: purge job, stores no rows (1467) |
 | `checkin-photo-purge-tick` | keep: trigger only, stores no rows; calls the Edge Function `checkin-photo-purge`, which deletes the photo objects through the Storage API (3093) |
 | `agent-dispatch-tick` | keep: trigger only, stores no rows |
