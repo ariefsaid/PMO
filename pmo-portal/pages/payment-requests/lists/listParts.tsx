@@ -3,9 +3,8 @@ import React from 'react';
 import { useTranslation } from 'react-i18next';
 import { LockIcon } from 'lucide-react';
 import { FigureCard } from '@/src/components/blocks/FigureCard';
-import { Icon, type IconName } from '@/src/components/blocks/Icon';
+import { Icon } from '@/src/components/blocks/Icon';
 import { StatusBadge } from '@/src/components/blocks/StatusBadge';
-import { StatusNotice, type StatusNoticeProps } from '@/src/components/blocks/StatusNotice';
 import { cn } from '@/src/components/shadcn/cn';
 import { TableHead, TableHeader, TableRow } from '@/src/components/shadcn/table';
 import { formatTableMoney } from '@/src/lib/format';
@@ -119,11 +118,3 @@ export const LineHead: React.FC<{ columns: { key: string; label: string; width?:
 export const LINE_CELL = 'px-2 py-1.5 text-control whitespace-normal first:pl-4 last:pr-4';
 /** The list tables keep their column widths and scroll inside the card on a narrow screen. */
 export const LINE_TABLE = 'table-fixed min-w-[900px]';
-
-/** A notice with an icon, a headline and its sentence, as every list state draws it. */
-export const ListNotice: React.FC<{ tone: StatusNoticeProps['tone']; icon: IconName; title: string; children?: React.ReactNode; className?: string }> = ({ tone, icon, title, children, className }) => (
-  <StatusNotice tone={tone} layout="row" foreground density="inset" role={tone === 'plain' ? 'status' : 'alert'} className={className}>
-    <Icon name={icon} aria-hidden className={cn('mt-0.5 size-4 shrink-0', tone === 'error' ? 'text-destructive' : 'text-muted-foreground')} />
-    <div className="min-w-0"><p className="font-semibold">{title}</p>{children}</div>
-  </StatusNotice>
-);

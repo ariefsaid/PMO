@@ -146,7 +146,8 @@ const PayablesPage: React.FC = () => {
 
   // #2698: the request's payment channel, beside its payment state. Only where the org switched the feature on.
   const { on: channelsOn } = usePaymentChannelsOn();
-  const channelNames = usePaymentChannelNames(payablesPosition.payables.map((row) => row.procurement.id), channelsOn && canView);
+  const payableRequests = useMemo(() => payablesPosition.payables.map((row) => row.procurement), [payablesPosition.payables]);
+  const channelNames = usePaymentChannelNames(payableRequests, channelsOn && canView);
 
   const columns = useMemo<Column<PayableRow>[]>(() => [
     {

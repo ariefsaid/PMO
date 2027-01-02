@@ -7,6 +7,7 @@ import { Button } from '@/src/components/blocks/ActionButton';
 import { buttonClasses } from '@/src/components/blocks/ActionButton/buttonClasses';
 import { Icon } from '@/src/components/blocks/Icon';
 import { ListState } from '@/src/components/blocks/ListState';
+import { StatusNotice } from '@/src/components/blocks/StatusNotice';
 import { Popover, PopoverContent, PopoverTrigger } from '@/src/components/shadcn/popover';
 import { Separator } from '@/src/components/shadcn/separator';
 import { usePermission } from '@/src/auth/usePermission';
@@ -15,7 +16,6 @@ import { useOrgSwitch } from '@/src/hooks/useOrgSwitch';
 import type { AddFromPurchasesAnswer } from '@/src/lib/paymentRequests/contract';
 import { parseRefusal, refusalLine, useRefusalText } from '@/src/lib/refusals';
 import { isDraft } from '../lists/listModel';
-import { ListNotice } from '../lists/listParts';
 import { NewListDialog } from '../lists/NewListDialog';
 import { SkippedBills } from '../lists/SkippedBills';
 
@@ -42,8 +42,8 @@ const AnswerDialog: React.FC<{ answer: Answer; onClose: () => void }> = ({ answe
   const openLink = <Link to={`/finance/payment-lists/${list.id}`} className={buttonClasses('primary')}>{t('add.open')}</Link>;
   return (
     <FormDialog title={title} titleHidden={all} onClose={onClose} footer={nothing ? <Button onClick={onClose}>{t('close')}</Button> : <><Button variant="ghost" onClick={onClose}>{t('close')}</Button>{openLink}</>}>
-      {all ? <ListNotice tone="plain" icon="check" title={title}><p>{where}</p></ListNotice> : !nothing && <p className="text-muted-foreground">{where}</p>}
-      {held.map((line) => <ListNotice key={line.id} tone="plain" icon="info" title={t('add.heldTitle', { bill: line.title })}><p>{t('add.heldText')}</p></ListNotice>)}
+      {all ? <StatusNotice tone="plain" density="inset" foreground role="status" icon={<Icon name="check" aria-hidden />} title={title}><p>{where}</p></StatusNotice> : !nothing && <p className="text-muted-foreground">{where}</p>}
+      {held.map((line) => <StatusNotice key={line.id} tone="plain" density="inset" foreground role="status" icon={<Icon name="info" aria-hidden />} title={t('add.heldTitle', { bill: line.title })}><p>{t('add.heldText')}</p></StatusNotice>)}
       <SkippedBills heading={!nothing} skipped={skipped.map((bill) => ({ ...bill, id: bill.invoice_id }))} />
     </FormDialog>
   );
@@ -103,7 +103,7 @@ export const AddToList: React.FC<AddToListProps> = ({ purchaseIds, onAdded }) =>
         </PopoverContent>
       </Popover>
       {creating && <NewListDialog onClose={() => setCreating(false)} onCreated={({ id, title }) => add({ id, title, count: 0 })} />}
-      {error && <div className="basis-full"><ListNotice tone="error" icon="alert" title={t('add.notAdded')}><p>{error}</p></ListNotice></div>}
+      {error && <div className="basis-full"><StatusNotice tone="error" density="inset" foreground role="alert" icon={<Icon name="alert" aria-hidden className="text-destructive" />} title={t('add.notAdded')}><p>{error}</p></StatusNotice></div>}
       {answered}
     </>
   );

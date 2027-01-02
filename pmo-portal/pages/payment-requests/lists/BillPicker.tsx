@@ -5,6 +5,7 @@ import { Button } from '@/src/components/blocks/ActionButton';
 import { Checkbox } from '@/src/components/blocks/Checkbox';
 import { Icon } from '@/src/components/blocks/Icon';
 import { ListState } from '@/src/components/blocks/ListState';
+import { StatusNotice } from '@/src/components/blocks/StatusNotice';
 import { Input } from '@/src/components/shadcn/input';
 import { Table, TableBody, TableCell, TableRow } from '@/src/components/shadcn/table';
 import { usePaymentListCandidates, usePaymentListMutations } from '@/src/hooks/useProcurementRecords';
@@ -12,7 +13,7 @@ import { formatTableMoney } from '@/src/lib/format';
 import type { AddItemsAnswer, PaymentListCandidate } from '@/src/lib/paymentRequests/contract';
 import { refusalLine, useRefusalText } from '@/src/lib/refusals';
 import { useLineAge, useLineParty } from './lineFacts';
-import { HoldBadge, LINE_CELL, LineHead, ListNotice } from './listParts';
+import { HoldBadge, LINE_CELL, LineHead } from './listParts';
 import { SkippedBills } from './SkippedBills';
 
 export interface BillPickerProps {
@@ -68,7 +69,7 @@ export const BillPicker: React.FC<BillPickerProps> = ({ listId, onClose }) => {
         <Icon name="search" aria-hidden className="pointer-events-none absolute left-4 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
         <Input type="search" value={search} onChange={(e) => setSearch(e.target.value)} aria-label={t('picker.search')} placeholder={t('picker.search')} autoComplete="off" className="pl-11 max-sm:pl-10 max-sm:pr-2 max-sm:placeholder:text-control" />
       </div>
-      {error && <ListNotice tone="error" icon="alert" title={t('picker.notAdded')}><p>{error}</p></ListNotice>}
+      {error && <StatusNotice tone="error" density="inset" foreground role="alert" icon={<Icon name="alert" aria-hidden className="text-destructive" />} title={t('picker.notAdded')}><p>{error}</p></StatusNotice>}
       {answer && (
         <div role="status" className="grid gap-2">
           <p>{answer.added ? t('picker.added', { count: answer.added }) : t('picker.notAdded')}</p>
