@@ -1,6 +1,6 @@
 -- 3330: my_waiting_decisions runs one statement for each kind, and only when the organisation has a record of that kind waiting.
 -- What can break: a kind that waits is skipped, a kind of another organisation opens the statement, or the order runs by kind and not by time.
--- 2765 and 2795 prove the rules of every kind with one waiting record each, so they also prove that every kind is opened.
+-- 2765 and 2795 prove the rules of each other kind with one waiting record, and 2823 does it for phone check-ins. So every kind is opened in a test.
 begin;
 create extension if not exists pgtap;
 select plan(8);
