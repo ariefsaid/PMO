@@ -5,6 +5,7 @@
 import { randomUUID } from 'node:crypto';
 import { test, expect } from '@playwright/test';
 import { need, ok, runId, serviceClient, sqlAsOwner } from './support/jobFixtures';
+import { inDays } from './support/jobJourney';
 import { exactly, pickComboboxOption } from './helpers';
 import { roleJobUser } from './support/roleJobUser';
 import { keeperOf, makeItem, runSuffix, SEED_PROJECT_ID, userClient } from './support/stockFixture';
@@ -73,7 +74,7 @@ test('JOB-W1 storekeeper records the pickup of client material on the work order
     await expect(rsv).toBeHidden({ timeout: 15_000 });
     await page.getByRole('button', { name: 'Schedule pickup' }).click();
     const schedule = page.getByRole('dialog');
-    await schedule.getByLabel(/Pickup date/).fill('2027-01-20');
+    await schedule.getByLabel(/Pickup date/).fill(inDays(3)); // a pickup still ahead, so the task is not overdue whenever the journey runs
     await schedule.getByRole('combobox', { name: 'Storekeeper', exact: true }).click();
     await page.getByRole('combobox', { name: 'Search storekeepers' }).fill(storekeeperName);
     await page.getByRole('option', { name: storekeeperName, exact: true }).click();

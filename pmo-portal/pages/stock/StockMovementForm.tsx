@@ -196,11 +196,15 @@ const StockMovementForm: React.FC<{ aboveLines?: React.ReactNode }> = ({ aboveLi
   // items + units. Submit waits for all four.
   const headerError = warehouses.isError || mine.isError;
   const headerPending = warehouses.isPending || mine.isPending;
-  const linesError = items.isError || units.isError;
-  const linesPending = items.isPending || units.isPending;
+  // A receipt also needs the tags: without them client-supplied material would be asked for a cost (#3630). Other kinds never read them.
+  const lineReads = kind === 'receive' ? [items, units, tags] : [items, units];
+  const linesError = lineReads.some((q) => q.isError);
+  const linesPending = lineReads.some((q) => q.isPending);
   const linesSettled = !linesPending && !linesError;
+  // Only the tag read failed: say so, not that the item list failed (#3630). A failed item or unit read keeps its own text.
+  const onlyTagsFailed = kind === 'receive' && tags.isError && !items.isError && !units.isError;
   const retryHeader = () => { for (const q of [warehouses, mine]) if (q.isError) void q.refetch(); };
-  const retryLines = () => { for (const q of [items, units]) if (q.isError) void q.refetch(); };
+  const retryLines = () => { for (const q of lineReads) if (q.isError) void q.refetch(); };
   const canSubmit = may('create', 'stockDocument', { record: { isKeeper: mine.keeps(warehouseId), viewOnly } });
   const needsProject = kind === 'issue' || kind === 'return';
   // #2517: an issue goes to its project's work order; a transfer to a site goes to the work order of that site's project.
@@ -226,7 +230,7 @@ const StockMovementForm: React.FC<{ aboveLines?: React.ReactNode }> = ({ aboveLi
       : !warehouseId ? t('form.receiveBar.pickWarehouse')
         : !canSubmit ? t('form.receiveBar.notKeeper')
           : linesPending ? t('form.receiveBar.linesLoading')
-            : linesError ? t('form.receiveBar.linesFailed')
+            : linesError ? (onlyTagsFailed ? t('form.receiveBar.tagsFailed', 'Stock tags have not loaded') : t('form.receiveBar.linesFailed'))
               : receiveMissingStep();
   const movementReason = viewOnly ? t('form.viewOnly')
     : !warehouseId ? t('form.receiveBar.pickWarehouse')
@@ -234,7 +238,7 @@ const StockMovementForm: React.FC<{ aboveLines?: React.ReactNode }> = ({ aboveLi
         : kind === 'transfer' && !toWarehouseId ? t('form.bar.pickDestinationWarehouse')
           : needsProject && !projectId ? t('form.bar.pickProject')
             : linesPending ? t('form.receiveBar.linesLoading')
-              : linesError ? t('form.receiveBar.linesFailed')
+              : linesError ? (onlyTagsFailed ? t('form.receiveBar.tagsFailed', 'Stock tags have not loaded') : t('form.receiveBar.linesFailed'))
                 : lines.map((line) => kind === 'return' && !line.sourceLineId ? t('form.bar.pickIssueLine')
                   : kind !== 'return' && !line.itemId ? t('form.receiveBar.pickItem')
                     : kind === 'issue' && !line.boqItemId ? t('form.bar.pickWorkItem')
@@ -452,7 +456,7 @@ const StockMovementForm: React.FC<{ aboveLines?: React.ReactNode }> = ({ aboveLi
           <FormSection legend={t('form.sections.lines')}>
             <div data-testid="stock-lines-region">
             {linesPending && <StockLinesLoading reserve={MOVEMENT_LINES_RESERVE[kind] ?? MOVEMENT_LINES_RESERVE.receive} section={t('form.sections.linesName')} />}
-            {!linesPending && linesError && <ListState variant="error" section={t('form.sections.linesName')} title={t('form.sections.linesFailed')} retryLabel={t('actions.retry')} onRetry={retryLines} />}
+            {!linesPending && linesError && <ListState variant="error" section={onlyTagsFailed ? t('form.sections.tagsName', 'the stock tags') : t('form.sections.linesName')} title={onlyTagsFailed ? t('form.sections.tagsFailed', 'The stock tags could not be loaded.') : t('form.sections.linesFailed')} retryLabel={t('actions.retry')} onRetry={retryLines} />}
             {linesSettled && <div className="space-y-4">
               {lines.map((l, idx) => {
                 const n = lines.length > 1 ? ` ${idx + 1}` : '';
