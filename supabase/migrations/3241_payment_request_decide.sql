@@ -13,8 +13,38 @@
 -- payment_request_open_steps, which a send calls, opens its steps through payment_request_open_next now, so a send and a decision follow one order.
 -- payment_request_detail_checks gives the detail its keys of this story.
 -- Test: supabase/tests/3241_payment_request_decide.test.sql. Rollback: rollback/3241_payment_request_decide_down.sql.
--- drops: payment_request_open_steps(uuid) | "language plpgsql volatile set search_path" | the body calls payment_request_open_next, and payment_request_step_valid goes with the old body
--- drops: payment_request_detail_checks(uuid,boolean) | "'match_lines', '[]'::jsonb" | the keys have their values now
+-- drops: payment_request_open_steps(uuid) | "declare r public.payment_requests; s public.payment_request_settings; v_open text[]; v_want text[] := '{}'; v_done text[] := '{}'; v_step text; v_ids uuid[]; v_id uuid;" | payment_request_open_next opens the steps now, so a send and a decision follow one order
+-- drops: payment_request_open_steps(uuid) | "select * into s from public.payment_request_settings x where x.org_id = r.org_id;" | payment_request_open_next opens the steps now, so a send and a decision follow one order
+-- drops: payment_request_open_steps(uuid) | "v_open := array(select x.step from public.payment_request_steps x where x.request_id = r.id and x.status = 'waiting');" | payment_request_open_next opens the steps now, so a send and a decision follow one order
+-- drops: payment_request_open_steps(uuid) | "if r.handling = 'fast_track' then" | payment_request_open_next opens the steps now, so a send and a decision follow one order
+-- drops: payment_request_open_steps(uuid) | "v_want := array['fast_track'];" | payment_request_open_next opens the steps now, so a send and a decision follow one order
+-- drops: payment_request_open_steps(uuid) | "elsif 'project' = any (v_open) then" | payment_request_open_next opens the steps now, so a send and a decision follow one order
+-- drops: payment_request_open_steps(uuid) | "null;" | payment_request_open_next opens the steps now, so a send and a decision follow one order
+-- drops: payment_request_open_steps(uuid) | "elsif not public.payment_request_step_valid(r.id, 'project') and not public.payment_request_project_skipped(r.id) then" | payment_request_open_next opens the steps now, so a send and a decision follow one order
+-- drops: payment_request_open_steps(uuid) | "v_want := array['project'];" | payment_request_open_next opens the steps now, so a send and a decision follow one order
+-- drops: payment_request_open_steps(uuid) | "else" | payment_request_open_next opens the steps now, so a send and a decision follow one order
+-- drops: payment_request_open_steps(uuid) | "if not public.payment_request_step_valid(r.id, 'project')" | payment_request_open_next opens the steps now, so a send and a decision follow one order
+-- drops: payment_request_open_steps(uuid) | "and not exists (select 1 from public.payment_request_steps x where x.request_id = r.id and x.round = r.round and x.step = 'project' and x.status = 'skipped') then" | payment_request_open_next opens the steps now, so a send and a decision follow one order
+-- drops: payment_request_open_steps(uuid) | "insert into public.payment_request_steps (org_id, request_id, round, step, status) values (r.org_id, r.id, r.round, 'project', 'skipped');" | payment_request_open_next opens the steps now, so a send and a decision follow one order
+-- drops: payment_request_open_steps(uuid) | "if coalesce(s.documents_check_on, true) and not public.payment_request_step_valid(r.id, 'documents') then v_want := v_want || 'documents'::text; end if;" | payment_request_open_next opens the steps now, so a send and a decision follow one order
+-- drops: payment_request_open_steps(uuid) | "if coalesce(s.tax_check_on, true) and not public.payment_request_step_valid(r.id, 'tax') then v_want := v_want || 'tax'::text; end if;" | payment_request_open_next opens the steps now, so a send and a decision follow one order
+-- drops: payment_request_open_steps(uuid) | "if cardinality(v_want) = 0 and not v_open && array['documents', 'tax'] then v_want := array['finance']; end if;" | payment_request_open_next opens the steps now, so a send and a decision follow one order
+-- drops: payment_request_open_steps(uuid) | "foreach v_step in array v_want loop" | payment_request_open_next opens the steps now, so a send and a decision follow one order
+-- drops: payment_request_open_steps(uuid) | "continue when v_step = any (v_open);" | payment_request_open_next opens the steps now, so a send and a decision follow one order
+-- drops: payment_request_open_steps(uuid) | "v_ids := public.payment_request_step_holders(r.id, v_step);" | payment_request_open_next opens the steps now, so a send and a decision follow one order
+-- drops: payment_request_open_steps(uuid) | "if cardinality(v_ids) = 0 then" | payment_request_open_next opens the steps now, so a send and a decision follow one order
+-- drops: payment_request_open_steps(uuid) | "end if;" | payment_request_open_next opens the steps now, so a send and a decision follow one order
+-- drops: payment_request_open_steps(uuid) | "insert into public.payment_request_steps (org_id, request_id, round, step, holder_ids) values (r.org_id, r.id, r.round, v_step, v_ids);" | payment_request_open_next opens the steps now, so a send and a decision follow one order
+-- drops: payment_request_open_steps(uuid) | "insert into public.payment_request_readers (org_id, request_id, user_id, reason) select r.org_id, r.id, x, 'holder' from unnest(v_ids) x on conflict do nothing;" | payment_request_open_next opens the steps now, so a send and a decision follow one order
+-- drops: payment_request_open_steps(uuid) | "v_done := v_done || v_step;" | payment_request_open_next opens the steps now, so a send and a decision follow one order
+-- drops: payment_request_open_steps(uuid) | "end loop;" | payment_request_open_next opens the steps now, so a send and a decision follow one order
+-- drops: payment_request_open_steps(uuid) | "for v_id in select distinct h from public.payment_request_steps x, unnest(x.holder_ids) h where x.request_id = r.id and x.status = 'waiting' and x.step = any (v_done) loop" | payment_request_open_next opens the steps now, so a send and a decision follow one order
+-- drops: payment_request_open_steps(uuid) | "perform public.notify_workflow_user(r.org_id, v_id, 'Payment request waiting for you', r.description, case r.handling when 'normal' then 'info' else 'warning' end," | payment_request_open_next opens the steps now, so a send and a decision follow one order
+-- drops: payment_request_open_steps(uuid) | "'payment_request', r.id, coalesce(r.number, r.description));" | payment_request_open_next opens the steps now, so a send and a decision follow one order
+-- drops: payment_request_open_steps(uuid) | "end loop;" | payment_request_open_next opens the steps now, so a send and a decision follow one order
+-- drops: payment_request_open_steps(uuid) | "return v_done;" | payment_request_open_next opens the steps now, so a send and a decision follow one order
+-- drops: payment_request_detail_checks(uuid,boolean) | "select jsonb_build_object('match_lines', '[]'::jsonb, 'similar_bills', '[]'::jsonb, 'order_comparison', null," | the keys have their values now
+-- drops: payment_request_detail_checks(uuid,boolean) | "'may', jsonb_build_object('decide_step_id', null, 'record_match_lines', false, 'take_over', false, 'link_order', false, 'move_route', false, 'set_first_payment_tax', false))" | the keys have their values now
 -- drops: payment_request_decide(uuid,text,text,text,numeric) | "raise exception 'PR_NOT_BUILT: this function is not built yet' using errcode = '0A000';" | the stub body
 -- drops: payment_request_record_match_lines(uuid,jsonb,jsonb) | "raise exception 'PR_NOT_BUILT: this function is not built yet' using errcode = '0A000';" | the stub body
 -- drops: payment_request_take_over(uuid) | "raise exception 'PR_NOT_BUILT: this function is not built yet' using errcode = '0A000';" | the stub body
@@ -476,7 +506,7 @@ revoke all on function public.payment_request_similar_bills(uuid) from public, a
 -- may says what the caller may do now. Each function decides again at the write.
 create or replace function public.payment_request_detail_checks(p_request_id uuid, p_paused boolean) returns jsonb
   language plpgsql stable set search_path = public, pg_temp as $$
-declare r public.payment_requests; p public.procurements; v_uid uuid := auth.uid(); v_finance boolean := coalesce(public.auth_role() = 'Finance', false); v_open boolean;
+declare r public.payment_requests; p public.procurements; v_uid uuid := (select auth.uid()); v_finance boolean := coalesce((select public.auth_role()) = 'Finance', false); v_open boolean;
         v_step uuid; v_lines boolean; v_priced boolean; v_net numeric; v_order jsonb;
 begin
   select * into r from public.payment_requests x where x.id = p_request_id;

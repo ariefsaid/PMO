@@ -7,7 +7,14 @@
 -- payment_request_log, payment_request_notify, payment_request_notify_stuck, payment_request_refresh_readers, payment_request_open_step, payment_request_recompute_holders.
 -- Test: supabase/tests/3240_payment_request_step_people.test.sql. Rollback: rollback/3240_payment_request_step_people_down.sql.
 -- drops: payment_request_step_people_save(text,uuid[],uuid[]) | "raise exception 'PR_NOT_BUILT: this function is not built yet' using errcode = '0A000';" | the stub body
--- drops: payment_request_step_holders(uuid,text) | "language plpgsql stable set search_path" | the people of documents, tax and finance come from payment_request_step_team now
+-- drops: payment_request_step_holders(uuid,text) | "declare r public.payment_requests; v_ids uuid[]; v_from text := case p_step when 'fast_track' then 'finance' else p_step end;" | payment_request_step_team gives the people of a check now, with the overhead rule
+-- drops: payment_request_step_holders(uuid,text) | "if p_step = 'project' then return public.payment_request_project_holders(p_request_id); end if;" | payment_request_step_team gives the people of a check now, with the overhead rule
+-- drops: payment_request_step_holders(uuid,text) | "select * into r from public.payment_requests x where x.id = p_request_id;" | payment_request_step_team gives the people of a check now, with the overhead rule
+-- drops: payment_request_step_holders(uuid,text) | "v_ids := array(select s.user_id from public.payment_request_step_people s where s.org_id = r.org_id and s.step = v_from);" | payment_request_step_team gives the people of a check now, with the overhead rule
+-- drops: payment_request_step_holders(uuid,text) | "if cardinality(v_ids) = 0 then v_ids := array(select p.id from public.profiles p where p.org_id = r.org_id and p.role = 'Finance'); end if;" | payment_request_step_team gives the people of a check now, with the overhead rule
+-- drops: payment_request_step_holders(uuid,text) | "if p_step = 'fast_track' then v_ids := v_ids || array(select p.id from public.profiles p where p.org_id = r.org_id and p.role = 'Executive'); end if;" | payment_request_step_team gives the people of a check now, with the overhead rule
+-- drops: payment_request_step_holders(uuid,text) | "return array(select distinct x from unnest(v_ids) x where x is distinct from r.requester_id and public.payment_request_person_may_hold(x)" | payment_request_step_team gives the people of a check now, with the overhead rule
+-- drops: payment_request_step_holders(uuid,text) | "and (r.project_id is not null or not exists (select 1 from public.profiles p where p.id = x and p.built_in_role = 'operational_manager')) order by x);" | payment_request_step_team gives the people of a check now, with the overhead rule
 -- drops: payment_request_refresh_holders() | "raise exception 'PR_NOT_BUILT: this function is not built yet' using errcode = '0A000';" | the stub body
 
 -- ── who holds a step ───────────────────────────────────────────────────────────────────────────────

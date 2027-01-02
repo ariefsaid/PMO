@@ -145,7 +145,8 @@ begin
   v_every := coalesce((select public.auth_role())::text in ('Finance', 'Executive', 'Admin'), false);                                -- mut:read_index_role
   with page as materialized (
     select l.* from public.payment_lists l
-     where l.org_id = v_org and (select public.actor_may_see_prices_now()) and (v_every or v_uid in (l.decider_id, l.sender_id))             -- mut:read_index_org
+     where l.org_id = v_org and (select public.actor_built_in_role()) is distinct from 'operational_manager'                            -- mut:read_index_opm
+       and (select public.actor_may_see_prices_now()) and (v_every or v_uid in (l.decider_id, l.sender_id))             -- mut:read_index_org
        and (v_id is null or (l.created_at, l.id) < (v_at, v_id))
      order by l.created_at desc, l.id desc limit v_limit + 1),
   shown as materialized (select p.* from page p order by p.created_at desc, p.id desc limit v_limit),
