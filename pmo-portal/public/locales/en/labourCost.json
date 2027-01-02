@@ -63,8 +63,7 @@
       "unpriced": "Hours without a rate",
       "hours_one": "{{hours}} hour",
       "hours_other": "{{hours}} hours",
-      "noBudget": "No budget",
-      "empty": "No project has approved hours in this period"
+      "noBudget": "No budget"
     },
     "closed": "Closed",
     "archived": "Archived",

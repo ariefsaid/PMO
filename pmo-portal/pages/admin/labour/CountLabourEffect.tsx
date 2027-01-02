@@ -8,7 +8,7 @@ import { ListState } from '@/src/components/blocks/ListState';
 import { ReasonLine } from '@/src/components/blocks/ReasonLine';
 import { RecordSection } from '@/src/components/blocks/RecordSection';
 import { SettingsSection } from '@/src/components/blocks/SettingsSection';
-import { StatusNotice, type StatusNoticeProps } from '@/src/components/blocks/StatusNotice';
+import { StatusNotice } from '@/src/components/blocks/StatusNotice';
 import { StatusPill } from '@/src/components/blocks/StatusPill';
 import { useToast } from '@/src/components/blocks/Toast';
 import { TwoLineCell } from '@/src/components/blocks/TwoLineCell';
@@ -38,7 +38,7 @@ const signed = (amount: string | null, currency: string, code = false) => {
 };
 /** A failed save is announced and brought into view: the button that sent it stands at the foot of a long page. */
 const focusNotice = (notice: HTMLDivElement | null) => notice?.focus();
-const Notice = ({ title, children, ...props }: Omit<StatusNoticeProps, 'title'> & { title: string }) => (
+const Notice = ({ title, children, ...props }: React.ComponentProps<typeof StatusNotice>) => (
   <StatusNotice density="roomy" {...props}><p className="font-semibold">{title}</p>{children}</StatusNotice>
 );
 

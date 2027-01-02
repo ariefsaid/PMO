@@ -63,8 +63,7 @@
       "unpriced": "Jam tanpa tarif",
       "hours_one": "{{hours}} jam",
       "hours_other": "{{hours}} jam",
-      "noBudget": "Tanpa anggaran",
-      "empty": "Tidak ada proyek dengan jam yang disetujui dalam periode ini"
+      "noBudget": "Tanpa anggaran"
     },
     "closed": "Ditutup",
     "archived": "Diarsipkan",
