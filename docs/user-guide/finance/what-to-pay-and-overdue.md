@@ -9,7 +9,9 @@ what has been waiting too long.
 ## Who can do this
 
 - **Read payables**: Admin, Executive, Finance.
-- **Record a supplier bill or a payment**: Admin, Finance.
+- **Record a supplier bill or a payment**: Admin, Finance. A Project Administrator can also record them
+  on the purchase (see [Record a supplier payment](record-a-supplier-payment.md)).
+- **Put bills on a payment list**: Finance, when payment requests are on.
 - Everyone else sees no payables list.
 
 ## Where to find it
@@ -40,6 +42,13 @@ what has been waiting too long.
    **Export selected**.
 7. To pay one, click the row (or use **Open procurement** in its **⋯** menu), then record the
    payment on the purchase.
+8. To pay several together, tick their rows and choose **Add to list** (see
+   [Make, decide and pay a payment list](make-and-decide-a-payment-list.md)). The button is there when
+   payment requests are on.
+
+With payment requests on, a purchase can carry the label **Fast track**. **Estimated, tax not
+confirmed** then means that Finance still chooses the withheld tax at the payment, so the amount can
+become lower.
 
 The list carries no supplier due date, so the **Invoice age** is how you judge what goes into this
 week's run: the older the invoice, the longer the supplier has waited.
@@ -85,7 +94,9 @@ ini dan melihat tagihan mana yang sudah terlalu lama menunggu.
 ## Siapa yang dapat melakukannya
 
 - **Membaca utang**: Admin, Eksekutif, Keuangan.
-- **Mencatat tagihan supplier atau pembayaran**: Admin, Keuangan.
+- **Mencatat tagihan supplier atau pembayaran**: Admin, Keuangan. Administrator Proyek juga dapat
+  mencatatnya pada pengadaannya (lihat [Mencatat pembayaran supplier](record-a-supplier-payment.md)).
+- **Memasukkan tagihan ke daftar pembayaran**: Keuangan, bila permintaan pembayaran aktif.
 - Peran lain tidak melihat daftar utang.
 
 ## Di mana menemukannya
@@ -118,6 +129,13 @@ ini dan melihat tagihan mana yang sudah terlalu lama menunggu.
    baris lalu **Ekspor pilihan**.
 7. Untuk membayar satu tagihan, klik barisnya (atau **Buka pengadaan** pada menu **⋯**-nya), lalu catat
    pembayarannya pada pengadaan itu.
+8. Untuk membayar beberapa sekaligus, centang barisnya dan pilih **Masukkan ke daftar** (lihat
+   [Membuat, memutuskan, dan membayar daftar pembayaran](make-and-decide-a-payment-list.md)). Tombolnya
+   ada bila permintaan pembayaran aktif.
+
+Bila permintaan pembayaran aktif, sebuah pengadaan dapat berlabel **Jalur cepat**. **Perkiraan, pajak
+belum dipastikan** lalu berarti Keuangan masih memilih pajak yang dipotong saat membayar, sehingga
+jumlahnya dapat menjadi lebih kecil.
 
 Daftar ini tidak memuat tanggal jatuh tempo dari supplier, jadi **Umur invoice** adalah dasar menilai
 apa yang masuk pembayaran minggu ini: makin tua invoice-nya, makin lama supplier menunggu.

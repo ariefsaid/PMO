@@ -9,7 +9,8 @@ attach the supplier's own copy of it.
 ## Who can do this
 
 - **Look up a supplier invoice and its payment**: Admin, Executive, Project Manager, Finance.
-- **Record a missing bill or attach a file**: Admin, Finance.
+- **Record a missing bill or attach a file**: Admin, Finance. A Project Administrator can also record a
+  missing bill on an approved purchase of a project.
 - Engineers do not read supplier invoices or payments.
 
 ## Where to find it
@@ -39,6 +40,10 @@ attach the supplier's own copy of it.
    invoice row.
 7. If the bill is not there at all, record it: in the capture row, choose
    **Capture Supplier invoice** (see [Record a supplier payment](record-a-supplier-payment.md)).
+
+If the invoice came with a payment request, the **Payment requests** card on the purchase shows it. Open
+the request to see which step it waits for (see
+[Ask for a payment](../purchasing/ask-for-payment.md)).
 
 If you do not know which purchase the invoice belongs to, open the supplier from
 **Companies** and read its **Procurement** card — every purchase that names the supplier is listed.
@@ -80,7 +85,8 @@ ada — lalu tempat melampirkan salinan dari supplier.
 ## Siapa yang dapat melakukannya
 
 - **Mencari invoice supplier dan pembayarannya**: Admin, Eksekutif, Manajer Proyek, Keuangan.
-- **Mencatat tagihan yang belum ada atau melampirkan berkas**: Admin, Keuangan.
+- **Mencatat tagihan yang belum ada atau melampirkan berkas**: Admin, Keuangan. Administrator Proyek
+  juga dapat mencatat tagihan yang belum ada pada pengadaan proyek yang sudah disetujui.
 - Engineer tidak membaca invoice supplier maupun pembayarannya.
 
 ## Di mana menemukannya
@@ -110,6 +116,10 @@ ada — lalu tempat melampirkan salinan dari supplier.
    baris invoice itu.
 7. Bila tagihannya sama sekali tidak ada, catat: pada baris pencatatan, pilih
    **Catat Supplier invoice** (lihat [Mencatat pembayaran supplier](record-a-supplier-payment.md)).
+
+Bila invoice itu masuk lewat permintaan pembayaran, kartu **Permintaan pembayaran** pada pengadaannya
+menampilkannya. Buka permintaannya untuk melihat langkah yang ditunggu (lihat
+[Meminta pembayaran](../purchasing/ask-for-payment.md)).
 
 Bila Anda tidak tahu invoice itu milik pengadaan mana, buka suppliernya dari **Perusahaan** dan baca
 kartu **Pengadaan**-nya — setiap pengadaan yang menyebut supplier itu terdaftar di sana.

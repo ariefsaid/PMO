@@ -1,8 +1,8 @@
 # The approvals inbox
 
 One page holds everything that waits for your decision: purchase requests, timesheets, expense
-claims, customer invoices, material requests, leave, site cash, client acceptances, daily reports
-to validate, clock-ins to decide, and more. You see the facts you need beside each item, then
+claims, customer invoices, payment requests, payment lists, material requests, leave, site cash,
+client acceptances, daily reports to validate, clock-ins to decide, and more. You see the facts you need beside each item, then
 approve it or send it back with a reason — without opening each record first.
 
 **Who can do this:** the inbox appears for Admin, Executive, Project Manager and Finance, and for
@@ -45,8 +45,10 @@ sits in the bar at the bottom. An Engineer sees it there only if they can decide
      them to fix and send again.
    - **Reject** (expense claims and leave requests) — in place of **Return**.
    - Customer invoices have **Approve** only.
-6. Some kinds are decided on their own page: material requests, daily reports, deliveries,
-   transfers, quantity changes, certificates, equipment plans, clock-ins and others. The bar then
+6. Some kinds are decided on their own page: payment requests (see
+   [Check and approve a payment request](check-and-approve-a-payment-request.md)), payment lists (see
+   [Make, decide and pay a payment list](../finance/make-and-decide-a-payment-list.md)), material
+   requests, daily reports, deliveries, transfers, quantity changes, certificates, equipment plans, clock-ins and others. The bar then
    reads "The decision is made on the record page." Choose the button after it, such as **Open
    material request**, and decide there.
 7. Many clean timesheets or purchases? Tick their rows, or tick **Select all eligible items** at
@@ -89,7 +91,7 @@ sits in the bar at the bottom. An Engineer sees it there only if they can decide
 # Kotak masuk persetujuan
 
 Satu halaman memuat semua yang menunggu keputusan Anda: permintaan pembelian, lembar waktu,
-pengajuan biaya, invoice pelanggan, permintaan material, cuti, kas lapangan, penerimaan klien
+pengajuan biaya, invoice pelanggan, permintaan pembayaran, daftar pembayaran, permintaan material, cuti, kas lapangan, penerimaan klien
 untuk dikonfirmasi, laporan harian untuk divalidasi, absen masuk yang harus diputuskan, dan
 lainnya. Anda melihat fakta yang dibutuhkan di samping setiap item, lalu menyetujuinya atau
 mengembalikannya dengan alasan — tanpa membuka setiap catatan lebih dulu.
@@ -137,8 +139,11 @@ sesuatu.
      kepadanya untuk diperbaiki dan dikirim lagi.
    - **Tolak** (klaim biaya dan permohonan cuti) — sebagai ganti **Kembalikan**.
    - Invoice klien hanya punya **Setujui**.
-6. Beberapa jenis diputuskan di halamannya sendiri: permintaan material, laporan harian,
-   pengiriman, transfer, perubahan kuantitas, sertifikat, rencana peralatan, absen masuk, dan
+6. Beberapa jenis diputuskan di halamannya sendiri: permintaan pembayaran (lihat
+   [Memeriksa dan menyetujui permintaan pembayaran](check-and-approve-a-payment-request.md)), daftar
+   pembayaran (lihat
+   [Membuat, memutuskan, dan membayar daftar pembayaran](../finance/make-and-decide-a-payment-list.md)),
+   permintaan material, laporan harian, pengiriman, transfer, perubahan kuantitas, sertifikat, rencana peralatan, absen masuk, dan
    lainnya. Bilah lalu berbunyi "Keputusan diambil pada halaman catatan." Pilih tombol sesudahnya,
    seperti **Buka permintaan material**, dan putuskan di sana.
 7. Banyak lembar waktu atau pembelian yang bersih? Centang barisnya, atau centang **Pilih semua

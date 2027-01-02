@@ -68,7 +68,8 @@ the order.
 - The **Money** card shows the request total, and later the order, invoice and payment amounts.
 - Once approved, the request moves on to quotes and the order; see
   [Get quotes and place the order](get-quotes-and-place-the-order.md).
-- After the goods arrive and the supplier invoices, Finance records the invoice and pays it; see
+- After the goods arrive and the supplier invoices, the invoice is recorded and Finance pays it. If your
+  organisation uses payment requests, you can [ask for the payment](ask-for-payment.md) yourself. See
   [Record what arrived](record-what-arrived.md) and
   [Record the supplier invoice](record-the-supplier-invoice.md).
 
@@ -166,7 +167,9 @@ penawaran supplier dan pesanan.
 - Kartu **Nilai** menampilkan total permintaan, lalu nilai pesanan, tagihan, dan pembayaran.
 - Setelah disetujui, permintaan berlanjut ke penawaran dan pesanan; lihat
   [Minta penawaran dan buat pesanan](get-quotes-and-place-the-order.md).
-- Setelah barang datang dan supplier menagih, Keuangan mencatat tagihannya dan membayarnya; lihat
+- Setelah barang datang dan supplier menagih, tagihannya dicatat dan Keuangan membayarnya. Bila
+  organisasi Anda memakai permintaan pembayaran, Anda dapat [meminta pembayarannya](ask-for-payment.md)
+  sendiri. Lihat
   [Catat barang yang datang](record-what-arrived.md) dan
   [Catat invoice supplier](record-the-supplier-invoice.md).
 

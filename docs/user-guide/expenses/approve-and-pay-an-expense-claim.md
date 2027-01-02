@@ -53,6 +53,9 @@ against one.
    - **Payment reference (optional)** — record the transfer or receipt number.
 4. Confirm with **Mark paid**.
 
+If your organisation uses payment requests, Finance can also put approved claims on a
+[payment list](../finance/make-and-decide-a-payment-list.md) and pay them with the supplier bills.
+
 ## What the result looks like
 
 - **Approve**: the claim waits for payment.
@@ -132,6 +135,10 @@ dulu bila klaimnya memakai uang muka.
      muka dipakai lebih dulu dan hanya sisanya dibayar tunai.
    - **Referensi pembayaran (opsional)** — catat nomor transfer atau kuitansinya.
 4. Konfirmasi dengan **Tandai dibayar**.
+
+Bila organisasi Anda memakai permintaan pembayaran, Keuangan juga dapat memasukkan klaim yang disetujui
+ke [daftar pembayaran](../finance/make-and-decide-a-payment-list.md) dan membayarnya bersama tagihan
+supplier.
 
 ## Hasilnya seperti apa
 
