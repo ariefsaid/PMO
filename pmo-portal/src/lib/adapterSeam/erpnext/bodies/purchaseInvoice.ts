@@ -1,6 +1,7 @@
 /**
  * Purchase Invoice `toBody`/`fromDoc` — R9 §1 frozen. `toBody` sends exactly `{company, supplier, items:
- * [{item_code, qty, rate, purchase_order?, po_detail?, description?, project?}], project?, bill_no?, bill_date?, taxes_and_charges?, taxes?}` (#520). `company` is the
+ * [{item_code, qty, rate, purchase_order?, po_detail?, description?, project?}] (a payment request without an order: one line with an
+ * `expense_account` and an `item_name` in place of the `item_code`), project?, bill_no?, bill_date?, taxes_and_charges?, taxes?}` (#520). `company` is the
  * binding's configured company, stated on the body so ERPNext cannot file the bill under the integration user's default company
  * (MR already sends it; the sweep's purchase mirror feed scopes to the same company). ERPNext server-defaults
  * `credit_to`, `posting_date`/`due_date`, and all totals (docs/spikes/2026-07-11-erpnext-pe-mandatory-fields.md §1). `fromDoc` mirrors the header
@@ -31,25 +32,32 @@ export function piBodyCarriesTaxes(rec: Record<string, unknown>): boolean {
     || (rec.taxesFromAmounts === true && Array.isArray(rec.taxes) && typeof rec.taxTemplate !== 'string');
 }
 
+/** A line that names no ERP item: its text, and the account that takes the cost. */
+interface AccountLine { item_name: string; description: string; qty: number; rate: number; expense_account: string }
+const ITEM_NAME_LENGTH = 140; // the size of an ERPNext `Data` field; the description keeps the whole text
+
 /** The bill of a payment request: one line for the net amount of the request, and its taxes stated, so ERPNext adds no default of its own. */
-function paymentRequestLines(rec: PmoRecord, items: PmoLineItem[]): PmoLineItem[] {
+function paymentRequestLines(rec: PmoRecord): Array<PmoLineItem | AccountLine> {
   const request = parsePaymentRequestBill(rec);
   if (!piBodyCarriesTaxes(rec)) throw new AdapterError('commit-rejected', 'payment request bill: its taxes were not resolved');
-  const line = oneBillLine(items, request.amount, 'qty', ['po_item_child_name']);
+  if (request.expenseAccount) {
+    const description = request.description!; // parsed: an account line always has a text
+    return [{ item_name: description.slice(0, ITEM_NAME_LENGTH), description, qty: 1, rate: request.amount, expense_account: request.expenseAccount }];
+  }
+  const line = oneBillLine(requireItems(rec, 'Purchase Invoice'), request.amount, 'qty', ['po_item_child_name']);
   return [request.description ? { ...line, description: request.description } : line];
 }
 
 export function piToBody(rec: PmoRecord, ctx: ErpCtx): unknown {
   const company = requireCompany(ctx.config, 'Purchase Invoice');
-  const purchaseItems = requireItems(rec, 'Purchase Invoice');
-  const items = isPaymentRequestBill(rec) ? paymentRequestLines(rec, purchaseItems) : purchaseItems;
+  const items = isPaymentRequestBill(rec) ? paymentRequestLines(rec) : requireItems(rec, 'Purchase Invoice');
   const reference = rec.referenceNumber ?? rec.reference_number;
   const date = rec.invoiceDate ?? rec.invoice_date;
   return {
     company,
     supplier: ctx.refs.supplier,
     ...(ctx.refs.project ? { project: ctx.refs.project } : {}),
-    items: items.map((i) => ({
+    items: items.map((i) => ('expense_account' in i ? { ...i, ...(ctx.refs.project ? { project: ctx.refs.project } : {}) } : {
       item_code: i.item_code, qty: i.qty, rate: i.rate,
       // ERPNext marks the order (and its receipts) billed only from po_detail; purchase_order alone links nothing.
       ...(ctx.refs.po && i.po_item_child_name ? { purchase_order: ctx.refs.po, po_detail: i.po_item_child_name } : {}),

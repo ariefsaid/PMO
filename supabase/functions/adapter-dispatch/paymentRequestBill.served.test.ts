@@ -30,6 +30,8 @@ const PI_HEADER = { name: ERP_PI, docstatus: 1, grand_total: 300000, total_taxes
 
 interface World {
   facts?: { status: number; body: unknown };
+  /** The purchase was made by the request: one line with its description, which is no ERP item. */
+  ownPurchase?: boolean;
   /** ERPNext refuses the next insert. */
   refuseInsert?: boolean;
   /** The link function fails once. */
@@ -91,7 +93,7 @@ function routes(unexpected: FetchCall[], w: World): MockRoute[] {
       { name: 'DEMO-ITEM', disabled: 0, is_sales_item: 0, is_purchase_item: 1 }, { name: 'FREIGHT', disabled: 0, is_sales_item: 0, is_purchase_item: 1 }] }) },
     { label: 'ERP tax templates (none)', host: ERP_HOST, pathname: '/api/resource/Purchase%20Taxes%20and%20Charges%20Template', response: () => jsonResponse({ data: [] }) },
     // The purchase has two lines worth 1,050,000. The request bills 300,000 of it.
-    { label: 'purchase lines', method: 'GET', pathname: '/rest/v1/procurement_items', response: () => jsonResponse([
+    { label: 'purchase lines', method: 'GET', pathname: '/rest/v1/procurement_items', response: () => jsonResponse(w.ownPurchase ? [{ id: 'i1', name: 'First half', quantity: 1, rate: 300000 }] : [
       { id: 'i1', name: 'DEMO-ITEM', item_code: 'DEMO-ITEM', erp_item_code: 'DEMO-ITEM', quantity: 1, rate: 1000000, unit: 'Unit' },
       { id: 'i2', name: 'FREIGHT', item_code: 'FREIGHT', erp_item_code: 'FREIGHT', quantity: 1, rate: 50000, unit: 'Unit' }]) },
     { label: 'ERP bill list / create', host: ERP_HOST, pathname: '/api/resource/Purchase%20Invoice', response: (call) => {
@@ -135,6 +137,15 @@ describe('the ERP bill of a payment request through the served adapter-dispatch'
     assertEquals(r.links, [{ p_request_id: REQUEST, p_invoice_id: REQUEST }]);
     assertEquals(r.history, [{ org_id: ORG_ID, request_id: REQUEST, kind: 'bill_sent', actor_id: USER_ID, data: {} }]);
     assertEquals(w.invoices.size, 1);
+  });
+
+  it('a request without an order goes to the ERP as one line on the account of the database, without an item', async () => {
+    const w = newWorld({ ownPurchase: true, facts: { status: 200, body: { ...FACTS, expense_account: 'Materials - SC' } } });
+    const r = await press(w, { ...BILL, expenseAccount: 'Chosen by the caller', items: [{ item_code: 'DEMO-ITEM', qty: 9, rate: 9 }] });
+    assertEquals([r.unexpected, r.status], [[], 200], r.body);
+    const [line, ...more] = r.bills[0].items as Array<Record<string, unknown>>;
+    assertEquals([line.item_code, line.item_name, line.qty, line.rate, line.expense_account, more], [undefined, 'First half', 1, 300000, 'Materials - SC', []]);
+    assertEquals(r.links, [{ p_request_id: REQUEST, p_invoice_id: REQUEST }]);
   });
 
   it('a failed command is sent again with the same key and the same amounts, and leaves one bill', async () => {
