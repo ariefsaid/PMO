@@ -250,6 +250,7 @@ begin
 end $function$;
 revoke all on function public.work_order_idle_cost_from_input(uuid, jsonb, jsonb) from public, anon, authenticated;
 
+-- drops: work_order_cost_amounts(uuid) | "where v_pm and v_hours and l.amount is not null" | timesheet hours go to every masked reader, as before; crew and head count hours stay with the named manager and deputy
 -- drops: work_order_cost_amounts(uuid) | "v_pm := public.auth_role() = 'Project Manager' or public.auth_role() not in ('Admin', 'Executive', 'Finance');" | One read of labour_cost_lines gives every labour row; a masked reader's timesheet money follows the rule of 1933.
 -- drops: work_order_cost_amounts(uuid) | "v_hours := public.auth_role() = 'Project Manager'" | One read of labour_cost_lines gives every labour row; a masked reader's timesheet money follows the rule of 1933.
 -- drops: work_order_cost_amounts(uuid) | "and auth.uid() in (p.project_manager_id, p.deputy_manager_id));" | One read of labour_cost_lines gives every labour row; a masked reader's timesheet money follows the rule of 1933.
