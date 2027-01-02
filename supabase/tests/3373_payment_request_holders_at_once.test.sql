@@ -1,4 +1,4 @@
--- 3373: the holders of the waiting steps come from one set function, and the waiting list asks it once.
+-- 3373: the waiting list gets the holders of all its steps from one set function and asks it once. The functions for one request keep their own bodies, and the test compares both.
 -- What can break: a person holds a step that they did not hold, a person is missed, the requester decides their own request, the budget figures of one
 -- project are used for another, or the check of each request comes back.
 -- The bodies of 3235, 3240 and 3244 are kept below for the comparison (_was_3373_*), word for word but for their names and payment_request_decider,

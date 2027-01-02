@@ -77,7 +77,7 @@ Without the payment request data the branch was slower than dev too. Then the ho
 | Migration | What changed |
 |---|---|
 | 3372 | `payment_list_open_amounts` and `supplier_open_balances` add up their parts in one pass. They no longer join them, so a wrong estimate of the planner costs nothing. |
-| 3373 | The rule of the holders takes a set of requests: it checks each person once and reads the figures of all projects once. The functions for one request ask the same rule. |
+| 3373 | The rule of the holders takes a set of requests: it checks each person once and reads the figures of all projects once. The waiting list uses it. The functions for one request keep their own bodies, and every decision asks the approval route. |
 | 3374 | `spend_route_stand_ins` stops before its query when the route can have no stand-ins. |
 | 3375 | The two rights to check a site report keep their plan on a connection. |
 
