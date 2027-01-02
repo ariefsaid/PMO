@@ -1,3 +1,4 @@
+import { formatCurrency } from '@/src/lib/format';
 import { netOf } from '@/src/lib/vendorWithholding';
 import type { PaymentRequestDetail, PaymentRequestFields, PaymentRequestStep } from '@/src/lib/paymentRequests/contract';
 
@@ -110,3 +111,10 @@ export function stepsAfterResend(detail: PaymentRequestDetail, changes: ResendCh
   if (finance && finance.status !== 'not_used' && finance.status !== 'cancelled') list.push({ step: 'finance', repeats: true, reason: { kind: 'unfinished' } });
   return [...list.filter((s) => s.repeats), ...list.filter((s) => !s.repeats)];
 }
+
+/** An amount that a person decides on: the cents show when there are any. */
+export const exactMoney = (value: number, currency: string): string => formatCurrency(value, currency, { precision: Number.isInteger(value) ? 'whole' : 'minor' });
+
+/** The settings card "Steps and people". */
+export const STEP_SETTINGS_ID = 'payment-request-steps';
+export const STEP_SETTINGS_PATH = `/administration/setup-workflows#${STEP_SETTINGS_ID}`;
