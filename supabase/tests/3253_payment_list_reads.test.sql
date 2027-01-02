@@ -1,5 +1,8 @@
 -- 3253_payment_list_reads.test.sql. Migration under test: 3253_payment_list_reads.sql.
 -- The picker, the page of lists and one list with its lines, totals and rights. MUTATION NOTES (break the tagged line in 3253; restore):
+--   mut:read_payable_channel ..... 'and so is the channel of each line'
+--   mut:read_on_list ............. 'the picker names the decided list that holds the rest of a bill'
+--   mut:read_line_open ........... 'a paid line keeps its amount and its day, and a part-paid line shows what is left'
 --   mut:read_sibling ............. 'the picker says which bill is held and which waits for a held bill'
 --   mut:read_removed ............. 'a removed line is in no read'
 --   mut:read_amount .............. 'a Not now line keeps its amount and a part-paid line its full amount'
@@ -69,20 +72,6 @@ insert into expense_claims (id, org_id, claimant_id, title, claim_number, curren
   (pg_temp.i('0802'), pg_temp.i('000a'), pg_temp.i('00a5'), 'Lunch',      'EXP-2', 'IDR', 15, 'Submitted', null,              null,              '2026-01-02');
 set local session_replication_role = origin;
 
--- Two parts of other files answer here as their contract says, while this database still holds their stubs.
-do $s$ begin
-  if (select prosrc from pg_proc where oid = 'public.payment_request_payer_refusal(uuid,uuid,uuid)'::regprocedure) like '%PR_NOT_BUILT%' then
-    create or replace function public.payment_request_payer_refusal(p_procurement_id uuid, p_invoice_id uuid, p_actor uuid) returns text
-      language sql stable security definer set search_path = public, pg_temp as $f$
-      select case when q.requester_id = p_actor then 'PR_PAYER_REQUESTER: you requested this payment' when q.finance_approver_id = p_actor then 'PR_PAYER_APPROVER: you approved this payment' end
-        from public.procurement_invoices i join public.payment_requests q on q.id = i.payment_request_id where i.id = p_invoice_id $f$;
-  end if;
-  if (select prosrc from pg_proc where oid = 'public.payment_request_channels_shown(uuid)'::regprocedure) like '%PR_NOT_BUILT%' then
-    create or replace function public.payment_request_channels_shown(p_org uuid) returns boolean
-      language sql stable security definer set search_path = public, pg_temp as $f$ select coalesce((select o.enabled from public.org_payment_channel_settings o where o.org_id = p_org), false) $f$;
-  end if;
-end $s$;
-
 -- A statement of a person, as the client role. The answer of a function is kept as text.
 create function pg_temp.run(u text, q text) returns text language plpgsql as $$
 declare r text; begin
@@ -146,6 +135,7 @@ select is(pg_temp.sums(pg_temp.det('00a4', 'L'), 'projects', 'project_name'), 'S
 select is(pg_temp.sums(pg_temp.det('00a4', 'L'), 'channels', 'payment_channel_name'), 'Bank one IDR 300, Bank two IDR 50, Bank two USD 55, IDR 120', 'totals are for each channel and currency');
 update org_payment_channel_settings set enabled = false where org_id = pg_temp.i('000a');
 select is(pg_temp.det('00a4', 'L') -> 'totals' -> 'channels', 'null', 'channel totals are absent when the organisation uses no channels');
+select is((select count(*)::int from jsonb_array_elements(pg_temp.det('00a4', 'L') -> 'lines') r where coalesce(r ->> 'payment_channel_id', r ->> 'payment_channel_name') is not null), 0, 'and so is the channel of each line');
 update org_payment_channel_settings set enabled = true where org_id = pg_temp.i('000a');
 
 -- ── who opens it, and what they may do ─────────────────────────────────────────────────────────────

@@ -1,6 +1,7 @@
 -- 3263_payment_request_import_functions.test.sql. Migration under test: 3263_payment_request_import_functions.sql.
 -- An Admin loads earlier requests: each row has an answer, a second save adds nothing, and no figure of the organisation changes.
 -- MUTATION NOTES (break the tagged line in 3263; the named assertion must go red; restore):
+--   mut:im_lists ............ 'the approvers and the links of a row are lists'
 --   mut:im_limit ............ 'a file goes in calls of 1 to 500 rows'
 --   mut:im_repeat / other_call / blank / long / status / date / project / amount / zero / currency / number .. 'every row is answered with its reason'
 --   mut:im_stored ........... 'a second save of the same rows answers unchanged for each'

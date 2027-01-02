@@ -22,10 +22,10 @@ insert into labour_cost_classes (id, org_id, code, name) values ('32050000-0000-
 insert into labour_cost_settings (org_id, enabled) values ('32050000-0000-0000-0000-00000000000a', true);
 insert into people (id, org_id, code, name) select ('32050000-0000-0000-0000-000000000f0' || n)::uuid, '32050000-0000-0000-0000-00000000000a', 'L-' || n, 'P' || n from generate_series(2, 7) n;
 create function pg_temp.id(p text) returns uuid language sql as $$ select ('32050000-0000-0000-0000-' || lpad(p, 12, '0'))::uuid $$;
--- A rate of a login (a..) or of a person (f..).
+-- A rate of a login (a.., b..) or of a person (f..).
 create function pg_temp.rate(p_who text, p_from date, p_to date, p_amount numeric) returns void language sql as $$
   insert into public.labour_cost_rates (org_id, subject_kind, worker_id, person_id, class_id, basis, amount, effective_from, effective_to)
-    values ('32050000-0000-0000-0000-00000000000a', 'person', case when left(p_who, 1) = 'f' then pg_temp.id(p_who) end, case when left(p_who, 1) = 'a' then pg_temp.id(p_who) end, pg_temp.id('e01'), 'hourly', p_amount, p_from, p_to) $$;
+    values ('32050000-0000-0000-0000-00000000000a', 'person', case when left(p_who, 1) = 'f' then pg_temp.id(p_who) end, case when left(p_who, 1) <> 'f' then pg_temp.id(p_who) end, pg_temp.id('e01'), 'hourly', p_amount, p_from, p_to) $$;
 create function pg_temp.sheet(p_login text, p_date date) returns void language plpgsql as $$
 declare v uuid := gen_random_uuid();
 begin

@@ -264,7 +264,6 @@ describe('stop counting', () => {
     expect(screen.queryByText('Less budget is left')).toBeNull();
     expect(screen.queryByText(/maybe the same salaries/)).toBeNull();
     expect(h.repo.doubleCheck).not.toHaveBeenCalled();
-    expect(screen.getByText('Work order cost does not change')).toBeVisible();
     await user.click(confirm);
     await waitFor(() => expect(h.repo.apply).toHaveBeenCalledWith({ mode: 'off', from: '2026-10-01', moneyOff: false, fingerprint: 'f1' }));
   });
@@ -273,7 +272,6 @@ describe('stop counting', () => {
     const user = setup('?count=stop&count-money=off');
     const confirm = await screen.findByRole('button', { name: 'Stop counting in 4 projects' });
     expect(screen.getByText('Cost in money is turned off too')).toBeVisible();
-    expect(screen.queryByText('Work order cost does not change')).toBeNull();
     await user.click(confirm);
     await waitFor(() => expect(h.repo.apply).toHaveBeenCalledWith({ mode: 'off', from: '2026-10-01', moneyOff: true, fingerprint: 'f1' }));
   });

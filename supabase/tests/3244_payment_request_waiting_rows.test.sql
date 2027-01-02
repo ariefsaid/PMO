@@ -7,6 +7,7 @@
 --   mut:pr_wait_holder .. 'each request waits for the holders of its step' and 'and never for its requester'
 --   mut:pr_wait_list .... 'a list waits for the person it was sent to'
 --   mut:pr_wait_fast .... 'a fast track request comes first'
+--   mut:pr_one_row_step, pr_one_row_count, pr_one_row_list, pr_one_row_home .. the section 'one row for one decision'
 begin;
 create extension if not exists pgtap;
 select no_plan();
@@ -42,5 +43,38 @@ insert into payment_lists (org_id, title, status, created_by, decider_id, sender
 select is(pg_temp.waiting('ad') || ' / ' || pg_temp.waiting('f2') || ' / ' || pg_temp.waiting('f3'), 'Week 1 / N-r3 · Request r3 / N-r3 · Request r3', 'a list waits for the person it was sent to');
 update organizations set payment_requests_enabled = false where id = pg_temp.i('org');
 select is(pg_temp.waiting('ad') || ' ' || pg_temp.waiting('ex'), 'ok ok', 'nothing waits while payment requests are off');
+update organizations set payment_requests_enabled = true where id = pg_temp.i('org');
+
+-- ── one row for one decision ───────────────────────────────────────────────────────────────────────
+-- Everything before is closed. na is a no-order request, nf one on the fast track, and their purchases wait for approval by pm or ex.
+update payment_lists set status = 'done' where org_id = pg_temp.i('org');
+update payment_requests set status = 'cancelled' where org_id = pg_temp.i('org');
+update payment_request_steps set status = 'cancelled' where org_id = pg_temp.i('org') and status = 'waiting';
+create function pg_temp.seen(u text) returns text language sql as $$
+  select concat_ws(' | ', 'count ' || pg_temp.try(u, 'select my_waiting_for_you_count()'),
+    'list ' || pg_temp.try(u, 'with i as materialized (select approvals_inbox() b), k as (select x ->> ''title'' as t from i, jsonb_array_elements(b -> ''decisions'') x
+        union all select p ->> ''title'' from i, jsonb_array_elements(b -> ''procurements'') p join lateral (select 1 from jsonb_array_elements(b -> ''procurementRoutes'') r
+          where r ->> ''procurement_id'' = p ->> ''id'' and r -> ''approvers'' @> jsonb_build_array(jsonb_build_object(''id'', auth.uid()))) r on true) select string_agg(t, '', '' order by t) from k'),
+    'home ' || pg_temp.try(u, 'select string_agg(e -> ''row'' ->> ''title'', '', '' order by e -> ''row'' ->> ''title'') from jsonb_path_query(my_home_needs(), ''strict $.**?((@.kind == "payment_request" || @.kind == "procurement") && exists(@.row))'') e')) $$;
+do $$ begin perform pg_temp.purchase('na', '{"status":"Requested","approver":null,"total":100}'), pg_temp.request('ra', 'na', '{"made":true}'); end $$;
+select is(pg_temp.seen('pm'), 'count 1 | list N-ra · Request ra | home N-ra · Request ra', 'one row: the holder of the project step sees the request and not its purchase');
+select is(pg_temp.seen('ex'), 'count 1 | list N-ra · Request ra | home N-ra · Request ra', 'one row: each holder does');
+do $$ begin perform pg_temp.purchase('nf', '{"status":"Requested","approver":null,"total":100}'), pg_temp.request('rf', 'nf', '{"made":true,"handling":"fast_track"}'); end $$;
+select is(pg_temp.seen('ex'), 'count 2 | list N-ra · Request ra, N-rf · Request rf | home N-ra · Request ra, N-rf · Request rf', 'one row: the holder of the fast track step too');
+select is(pg_temp.seen('pm'), 'count 2 | list N-ra · Request ra, Purchase nf | home N-ra · Request ra, Purchase nf', 'one row: a person who sees only the purchase keeps the purchase');
+-- A documents check decides on other things than the purchase, so its holder keeps the purchase.
+update payment_request_steps set holder_ids = array[pg_temp.i('ex')] where request_id = pg_temp.i('ra') and step = 'project';
+insert into payment_request_steps (org_id, request_id, round, step, holder_ids) values (pg_temp.i('org'), pg_temp.i('ra'), 1, 'documents', array[pg_temp.i('pm')]);
+select is(pg_temp.seen('pm'), 'count 3 | list N-ra · Request ra, Purchase na, Purchase nf | home N-ra · Request ra, Purchase na, Purchase nf', 'one row: the holder of a check keeps the purchase');
+update payment_request_steps set status = 'not_used' where request_id = pg_temp.i('ra') and step = 'documents';
+update payment_request_steps set holder_ids = array[pg_temp.i('ex'), pg_temp.i('pm')] where request_id = pg_temp.i('ra') and step = 'project';
+update organizations set payment_requests_enabled = false where id = pg_temp.i('org');
+select is(pg_temp.seen('ex'), 'count 2 | list Purchase na, Purchase nf | home Purchase na, Purchase nf', 'one row: while payment requests are off no request waits, so the purchases do');
+update organizations set payment_requests_enabled = true where id = pg_temp.i('org');
+-- The purchase page still approves, and that closes the project step.
+select is(pg_temp.ask('pm', format('select transition_procurement(%L, ''Approved'', ''Fine'')::text', pg_temp.i('na'))) || ' ' || pg_temp.steps('ra'), 'ok project done, documents waiting, tax waiting', 'one row: an approval on the purchase page closes the project step');
+select is(pg_temp.seen('pm') || ' / ' || pg_temp.seen('ex'), 'count 1 | list Purchase nf | home Purchase nf / count 1 | list N-rf · Request rf | home N-rf · Request rf', 'one row: and both rows of it are gone');
+select is(has_function_privilege('anon', 'public.payment_request_waiting_purchases(uuid[])', 'execute'), false, 'one row: a visitor does not call the part that names the purchases');
+select is(pg_temp.try('en', format('select payment_request_waiting_purchases(%L::uuid[])::text', array[pg_temp.i('ra'), pg_temp.i('rf')])), '{}', 'one row: it names nothing to a person who holds no step');
 select * from finish();
 rollback;

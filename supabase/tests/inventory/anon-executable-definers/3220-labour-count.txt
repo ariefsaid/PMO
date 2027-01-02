@@ -1,0 +1,3 @@
+# Labour in project cost: Admin and Finance save the setting (the gate labour_cost_gate), and the effect read takes its own change back.
+labour_count_apply
+labour_count_effect

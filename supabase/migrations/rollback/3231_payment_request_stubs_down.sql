@@ -20,6 +20,8 @@ drop function public.payment_required_document_save(text, text, numeric, text, b
 drop function public.set_payment_request_settings(boolean, text, integer, bigint, boolean, boolean, boolean, boolean);
 drop function public.payment_request_purchase_state_refusal(uuid, public.procurement_status, uuid);
 drop function public.payment_request_duplicate_blocks(text, text, text, boolean);
+drop function public.payment_request_refuse_billing_officer(text);
 drop function public.payment_request_person_may_hold(uuid);
 drop function public.payment_request_require_on();
 drop function public.payment_request_off_reason(uuid);
+drop function public.payment_request_erp_reason(uuid);

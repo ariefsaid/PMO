@@ -65,9 +65,9 @@ export function makeLabourRateImportDescriptor(currency: string, t?: TFunction, 
   const badBasis = L('labourCost:import.refused.basis', '"Rate per" must be hour, day or month');
   const badAmount = L('labourCost:import.refused.amount', 'Amount is not valid');
   const badStart = L('labourCost:import.refused.start', 'Start date is not valid');
-  const badOvertime = L('labourCost:import.refused.overtime', 'Overtime multiplier must be from 1 to 5');
-  const badDayHours = L('labourCost:import.refused.dayHours', 'Hours per day must be from 1 to 24');
-  const badMonthHours = L('labourCost:import.refused.monthHours', 'Hours per month must be from 1 to 744');
+  const badOvertime = L('labourCost:import.refused.overtime', 'Overtime multiplier must be from 1 to 5, with at most 2 decimals');
+  const badDayHours = L('labourCost:import.refused.dayHours', 'Hours per day must be from 1 to 24, with at most 2 decimals');
+  const badMonthHours = L('labourCost:import.refused.monthHours', 'Hours per month must be from 1 to 744, with at most 2 decimals');
 
   const repeated = (row: string | number) => fill('labourCost:import.refused.repeatedRow', 'Same person and date as row {{row}}. Both rows are refused', { row });
 
@@ -121,6 +121,8 @@ export function makeLabourRateImportDescriptor(currency: string, t?: TFunction, 
 
   const descriptor: ImportDescriptor<LabourRateImportRow> = {
     entity: 'Labour rates',
+    // Calls of ROWS_PER_CALL rows, so a file may hold every person of a large company.
+    maxRows: 5000,
     entityDisplay: L('labourCost:import.entity', 'rates'),
     entityDisplayOne: L('labourCost:import.entityOne', 'rate'),
     template: {

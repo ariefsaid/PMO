@@ -6,6 +6,7 @@
 --   organisation, and saves only when it is the effect that the person confirmed.
 --   save_labour_cost_settings, set_labour_cost_enabled_if_current: cost in money stays on while labour counts.
 -- Proven by supabase/tests/3220_labour_count_setting.test.sql. Reverse: rollback/3220_labour_count_setting_down.sql.
+-- drops: save_labour_cost_settings(boolean) | "on conflict (org_id) do update set enabled = excluded.enabled, updated_at = now(), updated_by = auth.uid();" | the same line, with the caller asked once
 
 alter table public.labour_cost_settings
   add column count_in_project_cost boolean not null default false,

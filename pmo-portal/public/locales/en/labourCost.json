@@ -177,8 +177,7 @@
       "loading": "The figures are being calculated",
       "failed": "The figures could not be read",
       "changed": "Calculate the figures again first",
-      "nothingYet": "Nothing has changed yet",
-      "workOrders": "Work order cost does not change"
+      "nothingYet": "Nothing has changed yet"
     },
     "confirm": {
       "start_one": "Count labour in {{count}} project",
@@ -253,9 +252,9 @@
       "start": "Start date is not valid",
       "classMissing": "Class is not in the file or the people list",
       "classUnknown": "Class \"{{name}}\" does not exist",
-      "overtime": "Overtime multiplier must be from 1 to 5",
-      "dayHours": "Hours per day must be from 1 to 24",
-      "monthHours": "Hours per month must be from 1 to 744",
+      "overtime": "Overtime multiplier must be from 1 to 5, with at most 2 decimals",
+      "dayHours": "Hours per day must be from 1 to 24, with at most 2 decimals",
+      "monthHours": "Hours per month must be from 1 to 744, with at most 2 decimals",
       "settledHours": "Hours until {{until}} already have a price. Earliest {{first}}",
       "other": "This row cannot be saved"
     },
