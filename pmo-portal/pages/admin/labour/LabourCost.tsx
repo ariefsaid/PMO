@@ -169,6 +169,8 @@ export default function LabourCost() {
               <div className="flex flex-col items-start gap-1"><Checkbox checked={canManage ? drafts.get('enabled')?.nextEnabled ?? enabled : enabled} disabled={!canManage || saving || m.setEnabled.isPending || drafts.size > Number(switchDraft)}
                 label={t('administration:labourCost.switch', 'Cost approved hours in money')}
                 onChange={(v) => {
+                  // The page opened here because labour cost is off. Name the tab, so turning it on does not move the page to the people.
+                  url.setFilters({ tab: 'settings' }, { replace: true });
                   if (!shared) m.setEnabled.mutate(v, { onError: fail });
                   else if (switchDraft) draft.remove('enabled');
                   else stage('enabled', { nextEnabled: v, label: t('administration:labourCost.switchRow', 'Labour cost in money'),
