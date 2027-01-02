@@ -45,7 +45,7 @@ comment on function public.dp_live_payments(uuid, uuid[], uuid[]) is 'The paid p
 -- p_projects, p_purchases, p_invoices: null means all. is_foreign: the bill is in another currency than its purchase.
 -- is_posted_elsewhere: the accounting system made the purchase, so its cost is not counted here. payment_day: the first payment of the bill,
 -- or the first payment of the purchase that names no bill. has_machine_days, has_fuel_days: a person or an hourly check stated the days.
-create function public.dp_live_bills(p_org uuid, p_invoices uuid[] default null, p_projects uuid[] default null, p_purchases uuid[] default null)
+create function public.dp_live_bills(p_org uuid, p_projects uuid[], p_purchases uuid[] default null, p_invoices uuid[] default null)
   returns table (invoice_id uuid, procurement_id uuid, project_id uuid, certificate_id uuid, vendor_id uuid, currency text, is_foreign boolean, is_rental boolean,
                  is_subcontract boolean, is_posted_elsewhere boolean, bill_day date, pre_tax numeric, payable numeric, payment_day date, has_machine_days boolean, has_fuel_days boolean)
   language plpgsql stable security definer set search_path = public, pg_temp set plan_cache_mode = force_custom_plan as $$
@@ -144,7 +144,7 @@ begin
      where h.project_id = any (p_projects) and h.starts_on <= p_to and (h.next_day is null or h.next_day > p_from)) s;
 
   -- the live bills that cover them in the period, then every machine and day of those bills
-  v_bills := array(select b.invoice_id from public.dp_live_bills(p_org, array(
+  v_bills := array(select b.invoice_id from public.dp_live_bills(p_org, null, null, array(
     select c.invoice_id from public.dp_bill_covers c
      where c.org_id = p_org and c.asset_id = any (v_scope) and c.cover_from <= p_to and c.cover_to >= p_from
     union
@@ -156,7 +156,7 @@ begin
     union all select k.asset_id, k.period_from, k.period_to from public.hourly_rental_checks k where k.org_id = p_org and k.invoice_id = any (v_bills)) s;
 
   return query
-  with bill as materialized (select b.invoice_id, b.currency, b.pre_tax from public.dp_live_bills(p_org, v_bills) b),
+  with bill as materialized (select b.invoice_id, b.currency, b.pre_tax from public.dp_live_bills(p_org, null, null, v_bills) b),
   used as materialized (                           -- one row per machine, day, project and status
     select e.asset_id, e.work_date as day, e.project_id, e.status = 'Approved' as approved,
            sum(case when e.unit = 'days' then e.quantity * v_day_hours else e.quantity end) as hours

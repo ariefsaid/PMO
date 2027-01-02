@@ -30,16 +30,6 @@ create function public.dp_cost_fold(p_rows public.dp_cost_row[]) returns setof p
    group by r.project_id, r.work_date, r.group_key, f.amounts
 $$;
 
--- The live bills (3285) of the purchases that were not made by the accounting system. The claim lines of 3280 read it.
-create function public.dp_bills(p_org uuid, p_projects uuid[])
-  returns table (invoice_id uuid, procurement_id uuid, project_id uuid, certificate_id uuid, vendor_id uuid, currency text, is_foreign boolean, is_rental boolean,
-                 is_subcontract boolean, bill_day date, pre_tax numeric, payable numeric, payment_day date, has_machine_days boolean, has_fuel_days boolean)
-  language sql stable security definer set search_path = public, pg_temp as $$
-  select b.invoice_id, b.procurement_id, b.project_id, b.certificate_id, b.vendor_id, b.currency, b.is_foreign, b.is_rental, b.is_subcontract, b.bill_day, b.pre_tax, b.payable,
-         b.payment_day, b.has_machine_days, b.has_fuel_days
-    from public.dp_live_bills(p_org, p_projects => p_projects) b where not b.is_posted_elsewhere
-$$;
-
 -- The work lines of vendor crews. validated = false: the report waits for approval. A correction that waits is left out, because the report
 -- that it corrects still counts. p_vendors null: of every vendor. p_orders null: on every work order.
 create function public.dp_vendor_lines(p_org uuid, p_projects uuid[], p_from date, p_to date, p_vendors uuid[] default null, p_orders uuid[] default null)
@@ -113,7 +103,7 @@ begin
   with pj as (select p.id, p.currency, o.default_currency as org_currency from public.projects p join public.organizations o on o.id = p.org_id where p.org_id = p_org and p.id = any(p_projects)),
   bill as materialized (
     select b.* from (select x.*, bool_or(x.certificate_id is not null) over (partition by x.procurement_id) as certified
-                       from public.dp_live_bills(p_org, null, p_projects, v_buys) x where not x.is_posted_elsewhere) b
+                       from public.dp_live_bills(p_org, p_projects, v_buys) x where not x.is_posted_elsewhere) b
      where b.is_subcontract or b.certified
   ), work as materialized (
     select * from public.dp_certificate_work(p_org, (select array_agg(distinct b.certificate_id) from bill b where b.certificate_id is not null))
@@ -170,6 +160,6 @@ begin
 end $$;
 
 revoke all on function public.dp_cost_entry(uuid, date, text, text, text, text, numeric, numeric, numeric, integer), public.dp_cost_fold(public.dp_cost_row[]),
-  public.dp_bills(uuid, uuid[]), public.dp_vendor_lines(uuid, uuid[], date, date, uuid[], uuid[]), public.dp_vendor_work(uuid, uuid[], date, date, uuid[], uuid[]), public.dp_certificate_work(uuid, uuid[]) from public, anon, authenticated;
+  public.dp_vendor_lines(uuid, uuid[], date, date, uuid[], uuid[]), public.dp_vendor_work(uuid, uuid[], date, date, uuid[], uuid[]), public.dp_certificate_work(uuid, uuid[]) from public, anon, authenticated;
 grant execute on function public.dp_cost_entry(uuid, date, text, text, text, text, numeric, numeric, numeric, integer), public.dp_cost_fold(public.dp_cost_row[]),
-  public.dp_bills(uuid, uuid[]), public.dp_vendor_lines(uuid, uuid[], date, date, uuid[], uuid[]), public.dp_vendor_work(uuid, uuid[], date, date, uuid[], uuid[]), public.dp_certificate_work(uuid, uuid[]) to service_role;
+  public.dp_vendor_lines(uuid, uuid[], date, date, uuid[], uuid[]), public.dp_vendor_work(uuid, uuid[], date, date, uuid[], uuid[]), public.dp_certificate_work(uuid, uuid[]) to service_role;
