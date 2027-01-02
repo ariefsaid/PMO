@@ -36815,10 +36815,15 @@ export type Database = {
           project_id: string
         }[]
       }
-      get_projects_plan_actual_sources: {
-        Args: { p_project_ids: string[] }
-        Returns: Json
-      }
+      get_projects_plan_actual_sources:
+        | { Args: { p_project_ids: string[] }; Returns: Json }
+        | {
+            Args: { p_cost_sums: boolean; p_project_ids: string[] }
+            Returns: {
+              project_id: string
+              sources: Json
+            }[]
+          }
       get_purchase_bill_matches: {
         Args: { p_procurement_id: string }
         Returns: Json

@@ -14,6 +14,13 @@ create extension if not exists pgtap;
 select plan(10);
 \ir fixtures/322x_labour_seed.inc
 update organizations set discipline_profit_enabled = true where id in (pg_temp.lid('a'), pg_temp.lid('b'));
+-- Two purchases of c4 without a work order. One is paid in another currency, so that its amount is unknown.
+set local session_replication_role = replica;
+insert into procurements (id, org_id, code, title, status, total_value, project_id, currency, budget_category, requested_by_id)
+  select pg_temp.lid(i), pg_temp.lid('a'), '3311' || i, 'Purchase ' || i, 'Paid', 80, pg_temp.lid('c4'), 'IDR', 'Materials', pg_temp.lid('a6') from unnest(array['66', '67']) i;
+insert into payments (id, org_id, procurement_id, pay_number, date, status, amount, currency) values
+  (pg_temp.lid('79'), pg_temp.lid('a'), pg_temp.lid('66'), 'PAY-79', '2026-10-10', 'Paid', 80, 'IDR'), (pg_temp.lid('7a'), pg_temp.lid('a'), pg_temp.lid('67'), 'PAY-7A', '2026-10-10', 'Paid', 80, 'USD');
+set local session_replication_role = origin;
 
 create or replace function pg_temp.old_report() returns jsonb
 language plpgsql stable security invoker set search_path = public, pg_temp as $$
@@ -79,13 +86,13 @@ select is_empty($$select state, who, refused_now, refused_before from reports wh
   'SUM-1 each person gets the same report as before, with labour counted, not counted and without labour money');
 select is((select string_agg(x.who || ' ' || x.lines || ' to ' || x.sums, ', ' order by x.who) from (
              select r.who, (select count(*) from pg_temp.money(r.lines)) as lines, (select count(*) from pg_temp.money(r.now)) as sums from reports r where r.state = 'counted' and r.now -> 'sources' <> '{}') x),
-  'a1 24 to 22, a2 24 to 22, a3 24 to 22, a4 33 to 33', 'SUM-2 the report has fewer cost lines than there are records');
+  'a1 27 to 24, a2 27 to 24, a3 27 to 24, a4 36 to 35', 'SUM-2 the report has fewer cost lines than there are records');
 select is_empty($$select r.state, r.who, x.source, x.reason from reports r cross join lateral (
       select coalesce(a.source, b.source) as source, coalesce(a.reason, b.reason) as reason, a.total as one, b.total as other, a.hours as one_hours, b.hours as other_hours
-        from (select project, line ->> 'source' as source, line ->> 'reason' as reason, line ->> 'before_start' as early, sum((line ->> 'amount')::numeric) as total, sum((line ->> 'quantity')::numeric) as hours from pg_temp.money(r.now) group by 1, 2, 3, 4) a
-        full join (select project, line ->> 'source' as source, line ->> 'reason' as reason, line ->> 'before_start' as early, sum((line ->> 'amount')::numeric) as total, sum((line ->> 'quantity')::numeric) as hours from pg_temp.money(r.lines) group by 1, 2, 3, 4) b
+        from (select project, line ->> 'source' as source, line ->> 'reason' as reason, line ->> 'before_start' as early, case when count(line ->> 'amount') = count(*) then sum((line ->> 'amount')::numeric) end as total, sum((line ->> 'quantity')::numeric) as hours from pg_temp.money(r.now) group by 1, 2, 3, 4) a
+        full join (select project, line ->> 'source' as source, line ->> 'reason' as reason, line ->> 'before_start' as early, case when count(line ->> 'amount') = count(*) then sum((line ->> 'amount')::numeric) end as total, sum((line ->> 'quantity')::numeric) as hours from pg_temp.money(r.lines) group by 1, 2, 3, 4) b
           using (project, source, reason, early)) x
-     where (x.one, x.one_hours) is distinct from (x.other, x.other_hours)$$, 'SUM-3 each sum of money and of hours is the sum of the records');
+     where (x.one, x.one_hours) is distinct from (x.other, x.other_hours)$$, 'SUM-3 each sum of money and of hours is the sum of the records, and unknown when one amount is unknown');
 select is((select sum((line ->> 'amount')::numeric) from reports r cross join lateral pg_temp.money(r.now) m
             where r.state = 'counted' and r.who = 'a3' and m.project = pg_temp.lid('c1')::text and m.line ->> 'source' in ('timesheet_entry', 'attendance_day', 'headcount_day') and not (m.line ->> 'before_start')::boolean),
   pg_temp.ref('c1'), 'SUM-4 the labour of a project in the report is the approved hours at their rates, from the start date');

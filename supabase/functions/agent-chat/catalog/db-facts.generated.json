@@ -51678,6 +51678,18 @@
     {
       "schema": "public",
       "name": "get_projects_plan_actual_sources",
+      "arguments": "p_project_ids uuid[], p_cost_sums boolean",
+      "argumentNames": [
+        "p_project_ids",
+        "p_cost_sums",
+        "project_id",
+        "sources"
+      ],
+      "execute": true
+    },
+    {
+      "schema": "public",
+      "name": "get_projects_plan_actual_sources",
       "arguments": "p_project_ids uuid[]",
       "argumentNames": [
         "p_project_ids"
