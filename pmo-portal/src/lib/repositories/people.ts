@@ -11,4 +11,10 @@ export const peopleRepository: PeopleRepository = {
   update: (id, input, opened) => wrap(() => dal.updatePerson(id, input, opened)),
   updateFields: (id, input) => wrap(() => dal.updatePersonFields(id, input)),
   markLeft: (id, leftOn) => wrap(() => dal.markPersonLeft(id, leftOn)),
+  listHomeProjects: (personId) => wrap(() => dal.listPersonHomeProjects(personId)),
+  saveHomeProject: (input) => wrap(() => dal.savePersonHomeProject(input)),
+  cancelHomeProject: (id) => wrap(() => dal.cancelPersonHomeProject(id)),
+  checkHomeProjects: (rows) => wrap(() => dal.checkPeopleHomeProjects(rows)),
+  applyHomeProjects: (rows) => wrap(() => dal.applyPeopleHomeProjects(rows)),
+  leftOut: (from, to) => wrap(() => dal.peopleLeftOut(from, to)),
 };

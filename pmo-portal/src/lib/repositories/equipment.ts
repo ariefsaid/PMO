@@ -34,4 +34,12 @@ export const equipmentRepository: EquipmentRepository = {
   listAssetMatches: () => wrap(() => dal.listAssetMatches()),
   acceptAssetMatches: (pairs) => wrap(() => dal.acceptAssetMatches(pairs)),
   sendEquipmentCommand: (operation, record, idempotencyKey) => wrap(() => dal.sendEquipmentCommand(operation, record, idempotencyKey)),
+  listHomeProjects: (assetId) => wrap(() => dal.listAssetHomeProjects(assetId)),
+  saveHomeProject: (input) => wrap(() => dal.saveAssetHomeProject(input)),
+  cancelHomeProject: (id) => wrap(() => dal.cancelAssetHomeProject(id)),
+  listMonthlyCosts: (assetId) => wrap(() => dal.listAssetMonthlyCosts(assetId)),
+  saveMonthlyCost: (input) => wrap(() => dal.saveAssetMonthlyCost(input)),
+  checkHomeProjects: (rows) => wrap(() => dal.checkAssetHomeProjects(rows)),
+  applyHomeProjects: (rows) => wrap(() => dal.applyAssetHomeProjects(rows)),
+  leftOut: (from, to) => wrap(() => dal.machinesLeftOut(from, to)),
 };

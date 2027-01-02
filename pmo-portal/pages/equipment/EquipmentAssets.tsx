@@ -1,7 +1,7 @@
 import { AutoPagedDataTable as DataTable } from '@/src/components/templates/table/AutoPagedDataTable';
 import { RecordNameCell } from '@/src/components/blocks/RecordNameCell';
 import React, { useState } from 'react';
-import { useNavigate } from 'react-router';
+import { Link, useNavigate } from 'react-router';
 import { listCountText } from '@/src/lib/ui/listCount';
 import { useTranslation } from 'react-i18next';
 import { ListPage } from '@/src/components/templates/ListPage';
@@ -16,7 +16,9 @@ import { AssetFormModal } from './AssetFormModal';
 import { EquipmentAssetImport } from './EquipmentAssetImport';
 import { CanWrite, usePermission } from '@/src/auth/usePermission';
 import { useEffectiveRole } from '@/src/auth/impersonation';
-import { useDeleteAsset, useEquipmentAssetPages, useUpdateAsset } from '@/src/hooks/useEquipment';
+import { useDeleteAsset, useEquipmentAssetPages, useMachinesLeftOut, useUpdateAsset } from '@/src/hooks/useEquipment';
+import { useOrgToday } from '@/src/hooks/useOrgToday';
+import { formatNumberWhole } from '@/src/lib/format';
 import { LIST_LIMIT, type EquipmentAssetRow } from '@/src/lib/db/equipment';
 import { classifyMutationError, joinSentences } from '@/src/lib/classifyMutationError';
 import { unitLabel } from './equipmentLabels';
@@ -28,12 +30,14 @@ type Pending = { kind: 'archive' | 'delete'; asset: EquipmentAssetRow } | null;
 
 /** Equipment → Assets: the thin asset reference (FR-EQU-020/022). Archive over delete (ADR-0018); Admin may delete an unused one. */
 const EquipmentAssetsPage: React.FC = () => {
-  const { t } = useTranslation();
+  const { t } = useTranslation(['common', 'dailyProfit']);
   const { toast } = useToast();
   const navigate = useNavigate();
   const may = usePermission();
   const { realRole, effectiveRole } = useEffectiveRole();
   const writeCtx = { record: { viewOnly: realRole !== effectiveRole } }; // view-as is read-only
+  const leftOutRead = useMachinesLeftOut(useOrgToday(), may('view', 'labourCost') || may('transition', 'equipmentAvailability')).data;
+  const leftOut = leftOutRead?.listed && leftOutRead.count > 0 ? leftOutRead : null;
   const { data, total: exactTotal, isPending, isError, hasNextPage, isFetchingNextPage, isFetchNextPageError, fetchNextPage, refetch } = useEquipmentAssetPages({ withTotal: true });
   const update = useUpdateAsset();
   const del = useDeleteAsset();
@@ -97,6 +101,7 @@ const EquipmentAssetsPage: React.FC = () => {
       sectionNavigation={<EquipmentNavigation />}
       title={t('equipment:assets.title', 'Assets')}
       count={matchingTotal}
+      headerSubtitle={leftOut ? <span data-testid="machines-left-out">{t('dailyProfit:home.leftOutMachines', { count: leftOut.count, n: formatNumberWhole(leftOut.count), defaultValue_one: '{{n}} machine not counted in daily profit this month', defaultValue_other: '{{n}} machines not counted in daily profit this month' })} <Link className="font-medium text-primary-text underline-offset-2 hover:underline" to="/daily-profit?panel=leftOut">{t('dailyProfit:notice.leftOutLink', 'Show the list')}</Link></span> : undefined}
       toolbarCount={!hasNextPage && matchingTotal !== undefined && (exactTotal === undefined || exactTotal === loaded.length)
         ? listCountText(t, { shown: rows.length, total: exactTotal ?? loaded.length, noun: t('equipment:assets.countNoun', { count: exactTotal ?? loaded.length, defaultValue_one: 'asset', defaultValue_other: 'assets' }) })
         : undefined}

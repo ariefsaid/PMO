@@ -13,9 +13,11 @@ const h = vi.hoisted(() => ({
   read: 'ok' as 'ok' | 'fail' | 'wait', release: (() => undefined) as () => void,
   loadProfiles: () => (h.read === 'fail' ? Promise.reject(new Error('profiles down')) : h.read === 'wait' ? new Promise<unknown[]>((r) => { h.release = () => r(h.list); }) : Promise.resolve(h.list)),
   list: [{ id: 'u1', full_name: 'Sari Dewi', status: 'active' }, { id: 'u2', full_name: 'Former Boss', status: 'disabled' }, { id: 'u3', full_name: 'Rina Putri', status: 'active' }, { id: 'u4', full_name: '', email: 'new.pm@example.test', status: 'active' }],
+  leftOut: undefined as { listed: boolean; count: number } | undefined, leftOutRead: null as boolean | null,
 }));
 vi.mock('@/src/auth/impersonation', () => ({ useEffectiveRole: () => ({ realRole: h.role as Role, effectiveRole: h.role as Role }) }));
 vi.mock('@/src/hooks/usePeople', () => ({
+  usePeopleLeftOut: (_today: string, enabled: boolean) => { h.leftOutRead = enabled; return { data: enabled ? h.leftOut : undefined }; },
   usePeoplePage: () => h.people,
   usePeopleMutations: () => ({ create: { mutateAsync: h.create }, update: { mutateAsync: h.update }, markLeft: { mutateAsync: h.markLeft, isPending: false } }),
   locatePersonPage: vi.fn().mockResolvedValue(1),
@@ -256,5 +258,26 @@ describe('People register screen', () => {
     await vi.waitFor(() => expect(dialog.getByRole('combobox', { name: /Direct manager/ })).toHaveTextContent('Rina Putri'));
     await user.click(screen.getByRole('button', { name: 'Save person' }));
     expect(h.update).toHaveBeenCalledWith({ id: 'p1', input: expect.objectContaining({ profile_id: null, manager_id: 'u3' }) , opened: expect.objectContaining({ id: 'p1' }) });
+  });
+});
+
+describe('the count of people no daily cost counts', () => {
+  beforeEach(() => { h.role = 'Admin'; h.leftOut = undefined; h.people = { data: { rows: [person()], total: 1 }, isPending: false, isError: false, refetch: vi.fn() }; });
+  it('names the count and links to the list', () => {
+    h.leftOut = { listed: true, count: 1234 };
+    renderPage();
+    const line = screen.getByTestId('people-left-out');
+    expect(line).toHaveTextContent('1,234 people not counted in daily profit this month');
+    expect(within(line).getByRole('link', { name: 'Show the list' })).toHaveAttribute('href', '/daily-profit?panel=leftOut');
+  });
+  it.each([['nobody is left out', { listed: true, count: 0 }], ['the reader may not open the list', { listed: false, count: 3 }]])('says nothing when %s', (_when, leftOut) => {
+    h.leftOut = leftOut;
+    renderPage();
+    expect(screen.queryByTestId('people-left-out')).toBeNull();
+  });
+  it('is not read for a role that cannot open the list', () => {
+    h.role = 'Engineer';
+    renderPage();
+    expect(h.leftOutRead).toBe(false);
   });
 });

@@ -19,12 +19,14 @@ import { useUrlSearchInput } from '@/src/hooks/useListWorkingSet';
 import { CanWrite, usePermission } from '@/src/auth/usePermission';
 import { useEffectiveRole } from '@/src/auth/impersonation';
 import { AuthContext } from '@/src/auth/AuthContext';
-import { locatePersonPage, usePeopleMutations, usePeoplePage } from '@/src/hooks/usePeople';
+import { locatePersonPage, usePeopleLeftOut, usePeopleMutations, usePeoplePage } from '@/src/hooks/usePeople';
+import { useOrgToday } from '@/src/hooks/useOrgToday';
 import { useOrgProfilesLoader } from '@/src/hooks/useOrgProfilesLoader';
 import { PersonDocumentImport } from './PersonDocumentImport';
 import { ImportButton } from '@/src/components/import';
 import { makePeopleImportDescriptor, type ManagerChoice } from '@/src/lib/import';
 import { repositories } from '@/src/lib/repositories';
+import { formatNumberWhole } from '@/src/lib/format';
 import { classifyMutationError } from '@/src/lib/classifyMutationError';
 import { useStaleSaveError } from '@/src/components/blocks/form/staleSave';
 import { MarkLeftDialog } from './MarkLeftDialog';
@@ -134,7 +136,7 @@ export const PersonForm: React.FC<{ person?: PersonListRow; profileNames: Map<st
  *  drawing every row took 53 s on CI and over two minutes on a laptop. The staff view, the search and the page are
  *  all held in the URL, so a shared link and Back return to the same slice of the register. */
 const People: React.FC = () => {
-  const { t } = useTranslation();
+  const { t } = useTranslation(['common', 'dailyProfit']);
   const { realRole, effectiveRole } = useEffectiveRole();
   const may = usePermission();
   const ctx = useMemo(() => ({ record: { viewOnly: realRole !== effectiveRole } }), [realRole, effectiveRole]);
@@ -159,10 +161,13 @@ const People: React.FC = () => {
   const mayManager = may('setManager', 'person', ctx);
   const mayNameSelf = may('setSelfAsManager', 'person', ctx);
   const managerMode: ManagerMode = !mayManager ? { kind: 'none' } : mayNameSelf ? { kind: 'any' } : { kind: 'others', self: me };
+  const mayHome = may('archive', 'person', ctx) || (realRole === effectiveRole && may('manage', 'labourCost'));
+  const leftOutRead = usePeopleLeftOut(useOrgToday(), may('archive', 'person') || may('view', 'labourCost')).data;
+  const leftOut = leftOutRead?.listed && leftOutRead.count > 0 ? leftOutRead : null;
   const importDescriptor = useMemo(
     () => makePeopleImportDescriptor({ people: () => repositories.people.list(), managers: managerChoices,
-      managerRule: { may: mayManager, maySelf: mayNameSelf, self: me } }, t),
-    [t, managerChoices, mayManager, mayNameSelf, me],
+      managerRule: { may: mayManager, maySelf: mayNameSelf, self: me }, ...(mayHome ? { homeProject: { check: repositories.people.checkHomeProjects, apply: repositories.people.applyHomeProjects } } : {}) }, t),
+    [t, managerChoices, mayManager, mayNameSelf, me, mayHome],
   );
   const canEdit = may('edit', 'person', ctx);
   const canLeave = may('archive', 'person', ctx);
@@ -246,6 +251,7 @@ const People: React.FC = () => {
           </CanWrite>
         </div>
       </div>
+      {leftOut && <p data-testid="people-left-out" className="mb-[var(--space-group)] text-sm text-muted-foreground">{t('dailyProfit:home.leftOutPeople', { count: leftOut.count, n: formatNumberWhole(leftOut.count), defaultValue_one: '{{n}} person not counted in daily profit this month', defaultValue_other: '{{n}} people not counted in daily profit this month' })} <Link className="font-medium text-primary-text underline-offset-2 hover:underline" to="/daily-profit?panel=leftOut">{t('dailyProfit:notice.leftOutLink', 'Show the list')}</Link></p>}
       {!q.isPending && !q.isError && (
         <div className="mb-[var(--space-group)]">
           {/* #3257: the search reads the SERVER, across every person — not just the visible page. */}
