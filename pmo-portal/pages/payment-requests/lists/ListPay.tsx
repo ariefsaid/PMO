@@ -1,3 +1,4 @@
+import { FormDialog } from '@/src/components/blocks/dialogs/FormDialog';
 import React, { useEffect, useId, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
@@ -28,7 +29,7 @@ import { parseRefusal, refusalLine, useRefusalText } from '@/src/lib/refusals';
 import { TaxChooser } from '../slots/TaxChooser';
 import { collectStepEntries, paymentTaxKey, useChosenTax, useStepReason } from '../steps/stepEntry';
 import { heldSibling, lineAmount, lineStanding, movedToList, sumLines, showsChannels } from './listModel';
-import { BillCardFacts, BillCell, FigureCell, LINE_CELL, LINE_TABLE, LineHead, ListDialog, ListNotice, ProjectName } from './listParts';
+import { BillCardFacts, BillCell, FigureCell, LINE_CELL, LINE_TABLE, LineHead, ListNotice, ProjectName } from './listParts';
 
 export interface ListPayProps {
   detail: PaymentListDetail;
@@ -192,14 +193,14 @@ const TakeOffDialog: React.FC<{ line: PaymentListLine; onClose: () => void; onSa
     try { await onSave(comment.trim()); } catch (err) { setFailure(refusalLine(refused(err))); setBusy(false); }
   };
   return (
-    <ListDialog title={line.title} onClose={onClose} busy={busy} footer={<>
+    <FormDialog title={line.title} onClose={onClose} busy={busy} footer={<>
       <Button variant="ghost" onClick={onClose} disabled={busy}>{t('cancel')}</Button>
       <Button onClick={() => void submit()} loading={busy}>{t('pay.takeOff')}</Button>
     </>}>
       {failure && <ListNotice tone="error" icon="alert" title={t('pay.takeFail')}><p>{failure}</p></ListNotice>}
       <p className="text-muted-foreground">{t('pay.takeText')}</p>
       <TextArea id={`${id}-why`} label={t('pay.takeWhy')} required rows={2} maxLength={COMMENT_MAX} value={comment} onChange={(value) => { setComment(value); setMissing(false); }} error={missing ? t('pay.takeNeed') : undefined} disabled={busy} />
-    </ListDialog>
+    </FormDialog>
   );
 };
 

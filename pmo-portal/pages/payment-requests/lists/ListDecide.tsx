@@ -1,3 +1,4 @@
+import { FormDialog } from '@/src/components/blocks/dialogs/FormDialog';
 import React, { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { MobileActionBar } from '@/src/components/templates/MobileActionBar';
@@ -19,7 +20,7 @@ import { parseRefusal, refusalLine, useRefusalText } from '@/src/lib/refusals';
 import { DecisionToggle } from './DecisionToggle';
 import { choiceOf, decisionCalls, groupLines, lineAmount, sumLines, type Choice, type Choices, type Decided, isChoices, showsChannels } from './listModel';
 import { useLineAge } from './lineFacts';
-import { BarRows, BillCardFacts, BillCell, FigureCell, LINE_CELL, LINE_TABLE, LineHead, ListDialog, ListNotice, ProjectName } from './listParts';
+import { BarRows, BillCardFacts, BillCell, FigureCell, LINE_CELL, LINE_TABLE, LineHead, ListNotice, ProjectName } from './listParts';
 
 /** The limit of the contract. The compiler holds the number to it, and the page does not load the contract file for one number. */
 const COMMENT_LIMIT: (typeof TEXT_LIMITS)['comment'] = 1000;
@@ -33,7 +34,7 @@ const CommentDialog: React.FC<{ line: PaymentListLine; start: Decided; onClose: 
   const [decision, setDecision] = useState(start.decision);
   const [comment, setComment] = useState(start.comment);
   return (
-    <ListDialog title={line.title} onClose={onClose} footer={<>
+    <FormDialog title={line.title} onClose={onClose} footer={<>
       <Button variant="ghost" onClick={onClose}>{t('cancel')}</Button>
       <Button onClick={() => { onSave({ ...(decision ? { decision } : {}), comment: comment.trim() }); onClose(); }}>{t('save')}</Button>
     </>}>
@@ -41,7 +42,7 @@ const CommentDialog: React.FC<{ line: PaymentListLine; start: Decided; onClose: 
       <div className="flex"><DecisionToggle bill={line.title} value={decision} onChange={setDecision} /></div>
       <TextArea id="payment-line-comment" rows={2} maxLength={COMMENT_LIMIT} value={comment} onChange={setComment}
         label={<>{t('decide.commentField')} <span className="font-normal text-muted-foreground">{t('decide.optional')}</span></>} />
-    </ListDialog>
+    </FormDialog>
   );
 };
 

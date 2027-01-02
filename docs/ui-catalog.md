@@ -199,3 +199,5 @@ until their move lands.
 | `DateField` | Block | A locale-aware date entry with a calendar | A form collects a date | `pages/Companies.tsx` |
 | `TimeField` | Block | A locale-aware 24-hour time entry with a clock | A form collects a time | `pages/safetyDays/PermitsPart.tsx` |
 | `MonthField` | Block | A locale-aware month entry with a month grid | A form collects a month | `pages/subcontractCertificates/SubcontractCertificates.tsx` |
+
+- `FormDialog` provides centred plain and ruled dialog frames.

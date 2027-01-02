@@ -1,3 +1,4 @@
+import { FormDialog } from '@/src/components/blocks/dialogs/FormDialog';
 import React, { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
@@ -14,7 +15,7 @@ import { useOrgSwitch } from '@/src/hooks/useOrgSwitch';
 import type { AddFromPurchasesAnswer } from '@/src/lib/paymentRequests/contract';
 import { parseRefusal, refusalLine, useRefusalText } from '@/src/lib/refusals';
 import { isDraft } from '../lists/listModel';
-import { ListDialog, ListNotice } from '../lists/listParts';
+import { ListNotice } from '../lists/listParts';
 import { NewListDialog } from '../lists/NewListDialog';
 import { SkippedBills } from '../lists/SkippedBills';
 
@@ -40,11 +41,11 @@ const AnswerDialog: React.FC<{ answer: Answer; onClose: () => void }> = ({ answe
   const all = !nothing && skipped.length === 0 && held.length === 0;
   const openLink = <Link to={`/finance/payment-lists/${list.id}`} className={buttonClasses('primary')}>{t('add.open')}</Link>;
   return (
-    <ListDialog title={title} titleHidden={all} onClose={onClose} footer={nothing ? <Button onClick={onClose}>{t('close')}</Button> : <><Button variant="ghost" onClick={onClose}>{t('close')}</Button>{openLink}</>}>
+    <FormDialog title={title} titleHidden={all} onClose={onClose} footer={nothing ? <Button onClick={onClose}>{t('close')}</Button> : <><Button variant="ghost" onClick={onClose}>{t('close')}</Button>{openLink}</>}>
       {all ? <ListNotice tone="plain" icon="check" title={title}><p>{where}</p></ListNotice> : !nothing && <p className="text-muted-foreground">{where}</p>}
       {held.map((line) => <ListNotice key={line.id} tone="plain" icon="info" title={t('add.heldTitle', { bill: line.title })}><p>{t('add.heldText')}</p></ListNotice>)}
       <SkippedBills heading={!nothing} skipped={skipped.map((bill) => ({ ...bill, id: bill.invoice_id }))} />
-    </ListDialog>
+    </FormDialog>
   );
 };
 
