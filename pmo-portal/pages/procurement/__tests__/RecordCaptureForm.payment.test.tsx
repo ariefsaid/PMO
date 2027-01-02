@@ -1,3 +1,4 @@
+import { StepEntryProvider } from '@/pages/payment-requests/steps/stepEntry';
 /**
  * #910 (FR-VPAY-010, AC-VPAY-006) — on a flipped org the payment capture asks only for what PMO
  * owns: the bill (REQUIRED — DD-VPAY-3), the amount (defaulting to the bill's mirrored ERP
@@ -31,7 +32,7 @@ vi.mock('@/src/hooks/useOrgFeatures', () => ({
   }),
 }));
 
-import { render, screen, within, waitFor } from '@testing-library/react';
+import { render as rtlRender, screen, within, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import React from 'react';
 import { ToastProvider } from '@/src/components/blocks/Toast';
@@ -201,3 +202,6 @@ describe('RecordCaptureForm — payment capture on a PMO-NATIVE org (#910 DD-VPA
     expect(onCreate.mock.calls[0][0]).toMatchObject({ invoiceId: null, amount: 500 });
   });
 });
+
+const render = ((ui: Parameters<typeof rtlRender>[0], options?: Parameters<typeof rtlRender>[1]) =>
+  rtlRender(ui, { ...options, wrapper: StepEntryProvider })) as typeof rtlRender;

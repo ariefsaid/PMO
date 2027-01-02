@@ -7,10 +7,11 @@ import refusalsId from '@/public/locales/id/refusals.json';
 import wordsEn from '@/public/locales/en/paymentRequests.json';
 import wordsId from '@/public/locales/id/paymentRequests.json';
 import {
-  CLIENT_FUNCTIONS, DEFAULT_NEXT_NUMBER, DEFAULT_NUMBER_WIDTH, DOC_KINDS, LIST_DECISIONS, LIST_EVENT_KINDS, LIST_SOURCE_KINDS, LIST_STATUSES, NAMED_STEPS,
+  DOC_KINDS, LIST_DECISIONS, LIST_EVENT_KINDS, LIST_SOURCE_KINDS, LIST_STATUSES, NAMED_STEPS,
   FAST_TRACK_BLOCKS, PURCHASE_GATES, READER_REASONS, REFERENCE_ENTITIES, REFERENCE_IMPORT_REASONS, REFUSAL_CODES, REQUEST_EVENT_KINDS, REQUEST_HANDLINGS, REQUEST_STATUSES, REQUEST_STEPS,
-  SERVICE_FUNCTIONS, STEP_STATUSES, WITHHELD_TAX_TYPES,
+  STEP_STATUSES, WITHHELD_TAX_TYPES,
 } from './contract';
+import { CLIENT_FUNCTIONS, DEFAULT_NEXT_NUMBER, DEFAULT_NUMBER_WIDTH, SERVICE_FUNCTIONS } from './contractFixtures';
 
 const MIGRATIONS = path.join(fileURLToPath(new URL('../../..', import.meta.url)), '../supabase/migrations');
 const read = (...numbers: string[]) => fs.readdirSync(MIGRATIONS).filter((file) => numbers.some((n) => file.startsWith(`${n}_`))).map((file) => fs.readFileSync(path.join(MIGRATIONS, file), 'utf8')).join('\n');

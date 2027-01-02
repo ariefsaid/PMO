@@ -1,10 +1,10 @@
--- 3231_payment_request_billing_officer.test.sql. Migrations under test: the Billing Officer lines of 3231, 3235, 3241, 3242 and 3251.
+-- 3231_payment_request_billing_officer.test.sql. Migrations under test: the Billing Officer lines of 3231, 3235, 3241, 3242, 3251 and 3370.
 -- The Billing Officer has the access level of Finance and runs billing steps only (2895). The job role holds no step of a payment request, takes over no
--- request, links no order, moves no route, chooses no tax, and does not create, change, send, recall, decide or pay a payment list. It asks for a
+-- request, links no order, moves no route, chooses no tax, reads no fast track bills, and does not create, change, send, recall, decide or pay a payment list. It asks for a
 -- payment as every member does. Each refusal stands beside the answer that a Finance member gets for the same statement.
 -- MUTATION NOTES (break the line tagged; an assertion of the named section must go red; restore):
 --   steps .... mut:pr_hold_billing (3231), holder_active (3235)
---   refused .. mut:pr_billing_refused (3231), pr_take_billing, pr_link_billing (3241), pr_first_tax_billing (3242), pl_*_billing (3251)
+--   refused .. mut:pr_billing_refused (3231), pr_take_billing, pr_link_billing (3241), pr_first_tax_billing (3242), pl_*_billing (3251), pr_bills_billing (3370)
 begin;
 create extension if not exists pgtap;
 select no_plan();
@@ -58,7 +58,8 @@ insert into step values
   (9, 'sets no date', 'changes payment lists', format('select payment_list_set_date(%L, ''2027-02-01'')::text', pg_temp.i('n1')), 'ok'),
   (12, 'sets no planned date of a list', 'changes payment lists', format('select payment_list_set_planned_date(%L, ''2027-02-01'')::text', pg_temp.i('l1')), 'ok'),
   (10, 'sends no list', 'sends payment lists', format('select payment_list_send(%L, %L) ->> ''status''', pg_temp.i('l1'), pg_temp.i('ex')), 'sent'),
-  (11, 'recalls no list', 'recalls payment lists', format('select payment_list_recall(%L) ->> ''status''', pg_temp.i('l2')), 'recalled');
+  (11, 'recalls no list', 'recalls payment lists', format('select payment_list_recall(%L) ->> ''status''', pg_temp.i('l2')), 'recalled'),
+  (13, 'reads no fast track bills', 'reads the fast track bills', 'select jsonb_array_length(payment_request_fast_track_bills())::text', '1');
 select is(pg_temp.try('bo', s.q), '42501 the Billing Officer runs billing steps; Finance ' || s.sentence, 'refused: the Billing Officer ' || s.what) from step s order by s.n;
 select is(pg_temp.try('f2', s.q), s.finance, 'and Finance does it: ' || s.what) from step s order by s.n;
 select is(pg_temp.try('bo', format('select payment_request_move_route(%L, ''fast_track'', ''Now'') ->> ''handling''', pg_temp.i('r1'))) || ', ' ||

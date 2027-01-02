@@ -1,12 +1,12 @@
 import React, { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { APPROVER_ROLES } from '@/src/auth/policy';
+import { mayHoldPaymentStep } from '@/src/auth/policy';
 import { usePermission } from '@/src/auth/usePermission';
 import { SettingsChangedMark } from '@/src/components/admin/SettingsChangedMark';
 import { useSettingsSaveEntry } from '@/src/components/admin/settingsSaveContext';
 import { Button } from '@/src/components/blocks/ActionButton';
 import { Combobox } from '@/src/components/blocks/fields';
-import { Icon, type IconName } from '@/src/components/blocks/Icon';
+import { Icon } from '@/src/components/blocks/Icon';
 import { ListState } from '@/src/components/blocks/ListState';
 import { SettingRow } from '@/src/components/blocks/SettingRow';
 import { SettingsReadOnlyNotice, SettingsSection } from '@/src/components/blocks/SettingsSection';
@@ -16,18 +16,12 @@ import { cn } from '@/src/components/shadcn/cn';
 import { usePaymentRequestMutations, usePaymentRequestSettings } from '@/src/hooks/useProcurementRecords';
 import { useAssignableProfiles } from '@/src/hooks/useTasks';
 import { toAppError } from '@/src/lib/appError';
-import type { PaymentRequestNamedStep, PaymentRequestSettings, PersonName } from '@/src/lib/paymentRequests/contract';
+import { NAMED_STEPS, type PaymentRequestNamedStep, type PaymentRequestSettings, type PersonName } from '@/src/lib/paymentRequests/contract';
 import { useRefusalLine } from '@/src/lib/refusals';
 
 // This screen shares no module with the request page: a shared module becomes one more script file of the build.
 const STEP_SETTINGS_ID = 'payment-request-steps'; // the anchor that `STEP_SETTINGS_PATH` links to
-const Note: React.FC<{ tone?: 'plain' | 'warning' | 'error'; icon?: IconName; title: string; children?: React.ReactNode }> = ({ tone = 'plain', icon = 'alert', title, children }) => (
-  <StatusNotice tone={tone} density="roomy" layout="row" foreground role={tone === 'error' ? 'alert' : 'status'}>
-    <span className={cn('flex h-lh shrink-0 items-center [&_svg]:size-4', tone === 'error' ? 'text-destructive-text' : 'text-muted-foreground')}><Icon name={icon} aria-hidden /></span>
-    <div className="min-w-0 flex-1 break-words"><p className="font-semibold">{title}</p>{children != null && <div>{children}</div>}</div>
-  </StatusNotice>
-);
-const STEPS: readonly PaymentRequestNamedStep[] = ['documents', 'tax', 'finance'];
+const NOTICE = { density: 'roomy', foreground: true, className: 'break-words' } as const;
 type SwitchKey = 'documents_check_on' | 'tax_check_on' | 'skip_project_approval' | 'fast_track_enabled';
 const INPUT_OF = { documents_check_on: 'documentsCheckOn', tax_check_on: 'taxCheckOn', skip_project_approval: 'skipProjectApproval', fast_track_enabled: 'fastTrackEnabled' } as const;
 const idsOf = (people: readonly PersonName[]) => people.map((person) => person.id);
@@ -67,13 +61,13 @@ const Loaded: React.FC<{ saved: PaymentRequestSettings; title: string }> = ({ sa
   const isOn = (key: SwitchKey) => switches[key] ?? saved[key];
   const peopleOf = (step: PaymentRequestNamedStep) => people[step] ?? saved.step_people[step];
   const changedSwitches = (Object.keys(switches) as SwitchKey[]).filter((key) => switches[key] !== saved[key]);
-  const changedPeople = STEPS.filter((step) => people[step] && !sameIds(people[step], saved.step_people[step]));
+  const changedPeople = NAMED_STEPS.filter((step) => people[step] && !sameIds(people[step], saved.step_people[step]));
   const profileOf = (id: string) => profiles.data?.find((profile) => profile.id === id);
   const inactive = (id: string) => { const profile = profileOf(id); return Boolean(profile && profile.status !== 'active'); };
-  const wrongRole = (id: string) => { const profile = profileOf(id); return Boolean(profile && profile.status === 'active' && !APPROVER_ROLES.includes(profile.role)); };
+  const wrongRole = (id: string) => { const profile = profileOf(id); return Boolean(profile && profile.status === 'active' && !mayHoldPaymentStep(profile)); };
   const asked = (step: PaymentRequestNamedStep) => step === 'finance' || isOn(step === 'documents' ? 'documents_check_on' : 'tax_check_on');
   const skipRefused = isOn('skip_project_approval') && !isOn('documents_check_on') && !isOn('tax_check_on');
-  const blockedPerson = STEPS.some((step) => asked(step) && peopleOf(step).some((person) => wrongRole(person.id)));
+  const blockedPerson = NAMED_STEPS.some((step) => asked(step) && peopleOf(step).some((person) => wrongRole(person.id)));
   const change = () => { setDone(null); setFailed(null); };
 
   const save = async () => {
@@ -121,11 +115,11 @@ const Loaded: React.FC<{ saved: PaymentRequestSettings; title: string }> = ({ sa
     <SettingsSection title={title} id={STEP_SETTINGS_ID} headingId={STEP_SETTINGS_ID} description={t('settings.description', 'Who checks and approves. Only an Admin, Executive, Project Manager or Finance member can be chosen.')}
       notice={!mayChange ? <SettingsReadOnlyNotice>{t('administration:orgSwitch.adminOnly', 'Only an Admin can change this.')}</SettingsReadOnlyNotice> : done && (
         <>
-          <Note icon="check" title={t('settings.savedTitle', 'Saved')}>{t('settings.saved', 'The holders of waiting steps were computed again.')}</Note>
-          {done.stuck > 0 && <Note tone="warning" title={t('settings.stuckTitle', { count: done.stuck, defaultValue_one: '{{count}} request waits without a holder', defaultValue_other: '{{count}} requests wait without a holder' })}>{t('settings.stuck', 'Add another person. These requests open again for the new person.')}</Note>}
+          <StatusNotice {...NOTICE} tone="plain" role="status" icon={<Icon name="check" aria-hidden />} title={t('settings.savedTitle', 'Saved')}>{t('settings.saved', 'The holders of waiting steps were computed again.')}</StatusNotice>
+          {done.stuck > 0 && <StatusNotice {...NOTICE} tone="warning" role="status" icon={<Icon name="alert" aria-hidden />} title={t('settings.stuckTitle', { count: done.stuck, defaultValue_one: '{{count}} request waits without a holder', defaultValue_other: '{{count}} requests wait without a holder' })}>{t('settings.stuck', 'Add another person. These requests open again for the new person.')}</StatusNotice>}
           <p className="text-control text-muted-foreground">{t('settings.decisionsStay', 'Decisions already taken do not change.')}</p>
         </>)}>
-      {STEPS.map((step) => {
+      {NAMED_STEPS.map((step) => {
         const wrong = peopleOf(step).filter((person) => wrongRole(person.id));
         return (
           <div key={step} data-testid={`step-setting-${step}`}>
@@ -134,32 +128,32 @@ const Loaded: React.FC<{ saved: PaymentRequestSettings; title: string }> = ({ sa
               {asked(step) && (
                 <>
                   <People step={nameOf[step]} id={`step-person-${step}`} people={peopleOf(step)} mayChange={mayChange} inactive={inactive} wrong={wrongRole} changed={changedPeople.includes(step)}
-                    candidates={(profiles.data ?? []).filter((profile) => profile.status === 'active' && APPROVER_ROLES.includes(profile.role) && !peopleOf(step).some((person) => person.id === profile.id))
+                    candidates={(profiles.data ?? []).filter((profile) => profile.status === 'active' && mayHoldPaymentStep(profile) && !peopleOf(step).some((person) => person.id === profile.id))
                       .map((profile) => ({ id: profile.id, name: profile.full_name ?? '' })).sort((a, b) => a.name.localeCompare(b.name))}
                     status={profiles.isError ? 'error' : profiles.data ? undefined : 'loading'} onRetry={() => void profiles.refetch()}
                     onChange={(next) => { change(); setPeople((held) => ({ ...held, [step]: next })); }} />
                   <p className="text-control text-muted-foreground">{t('settings.nobody', 'With nobody chosen, every Finance user holds this step.')}</p>
                 </>)}
               {asked(step) && wrong.map((person) => (
-                <Note key={person.id} tone="error" title={t('settings.cannotHoldTitle', '{{name}} cannot hold this step', { name: person.name })}>
+                <StatusNotice key={person.id} {...NOTICE} tone="error" role="alert" icon={<Icon name="alert" aria-hidden />} title={t('settings.cannotHoldTitle', '{{name}} cannot hold this step', { name: person.name })}>
                   {t('settings.cannotHold', 'Their role is not Admin, Executive, Project Manager or Finance. Remove them from the list.')}
-                </Note>))}
-              {failed?.step === step && <Note tone="error" title={t('settings.notSaved', 'Not saved')}>{failed.text}</Note>}
+                </StatusNotice>))}
+              {failed?.step === step && <StatusNotice {...NOTICE} tone="error" role="alert" icon={<Icon name="alert" aria-hidden />} title={t('settings.notSaved', 'Not saved')}>{failed.text}</StatusNotice>}
             </SettingRow>
           </div>);
       })}
       <div data-testid="step-setting-skip">
         <SettingRow label={skip} help={<span id="step-help-skip">{t('settings.skipHelp', 'Skipped when the order is approved and the received value covers the amount of the request.')}</span>}>
           {onOff('skip_project_approval', skip, 'step-help-skip')}
-          {skipRefused ? <Note tone="error" title={t('settings.skipRefusedTitle', 'Cannot be saved yet')}>{t('settings.skipRefused', 'Skipping the project approval needs one of the checks. Turn on the document check or the tax check first.')}</Note>
+          {skipRefused ? <StatusNotice {...NOTICE} tone="error" role="alert" icon={<Icon name="alert" aria-hidden />} title={t('settings.skipRefusedTitle', 'Cannot be saved yet')}>{t('settings.skipRefused', 'Skipping the project approval needs one of the checks. Turn on the document check or the tax check first.')}</StatusNotice>
             : <p className="text-control text-muted-foreground">{t('settings.skipNote', 'Computed from recorded receipt lines. Without receipt lines, the project approval is not skipped.')}</p>}
         </SettingRow>
       </div>
       <div data-testid="step-setting-fast">
         <SettingRow label={fast} help={<span id="step-help-fast">{t('settings.fastHelp', 'One Executive or Finance approver checks, then Finance pays. The requester chooses it with a reason.')}</span>}>
           {onOff('fast_track_enabled', fast, 'step-help-fast', saved.erp_owned)}
-          {saved.erp_owned && <Note icon="lock" title={t('settings.erpTitle', 'Not available for your ERP')}>{t('settings.erp', 'Payments from the ERP do not pass the limits of the fast track.')}</Note>}
-          {failed?.step === 'settings' && <Note tone="error" title={t('settings.notSaved', 'Not saved')}>{failed.text}</Note>}
+          {saved.erp_owned && <StatusNotice {...NOTICE} tone="plain" role="status" icon={<Icon name="lock" aria-hidden />} title={t('settings.erpTitle', 'Not available for your ERP')}>{t('settings.erp', 'Payments from the ERP do not pass the limits of the fast track.')}</StatusNotice>}
+          {failed?.step === 'settings' && <StatusNotice {...NOTICE} tone="error" role="alert" icon={<Icon name="alert" aria-hidden />} title={t('settings.notSaved', 'Not saved')}>{failed.text}</StatusNotice>}
         </SettingRow>
       </div>
     </SettingsSection>

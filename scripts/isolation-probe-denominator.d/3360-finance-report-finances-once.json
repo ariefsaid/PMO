@@ -1,0 +1,6 @@
+{
+  "definer_functions": [
+    "work_order_cost_amounts_from_finances(uuid,text,numeric,numeric,jsonb)",
+    "work_order_cost_amounts_read(uuid,jsonb)"
+  ]
+}

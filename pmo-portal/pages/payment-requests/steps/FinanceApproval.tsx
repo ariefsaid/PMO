@@ -1,12 +1,14 @@
 import type React from 'react';
 import { Link } from 'react-router';
 import { useTranslation } from 'react-i18next';
+import { Icon } from '@/src/components/blocks/Icon';
+import { StatusNotice } from '@/src/components/blocks/StatusNotice';
+import { cn } from '@/src/components/shadcn/cn';
 import type { PaymentRequestDetail } from '@/src/lib/paymentRequests/contract';
 import { MatchLines } from './MatchLines';
 import { PayAmounts } from './PayAmounts';
 import { SimilarBills } from './SimilarBills';
-import { heldStep } from './stepModel';
-import { StepNotice } from './stepParts';
+import { heldStep, STEP_NOTICE } from './stepModel';
 
 export interface FinanceApprovalProps {
   detail: PaymentRequestDetail;
@@ -34,9 +36,9 @@ export const NoReceipts: React.FC<{ detail: PaymentRequestDetail; className?: st
   const procurementId = detail.request.procurement_id;
   if (!detail.received_value_missing || !procurementId) return null;
   return (
-    <StepNotice className={className} title={t('project.noReceiptsTitle', 'Received value not recorded')}>
+    <StatusNotice {...STEP_NOTICE.plain} className={cn(STEP_NOTICE.plain.className, className)} icon={<Icon name="info" aria-hidden />} title={t('project.noReceiptsTitle', 'Received value not recorded')}>
       {t('project.noReceipts', 'The rule that skips the project approval is on, but this order has no receipt lines yet. The project approver still decides.')}{' '}
       <Link to={`/procurement/${procurementId}`} className="font-medium text-primary-text hover:underline">{t('project.recordReceipt', 'Record receipt')}</Link>
-    </StepNotice>
+    </StatusNotice>
   );
 };

@@ -229,7 +229,9 @@ export async function installIdrDashboardFixture(page: Page) {
       ? body.map((row) => ({ ...row, default_currency: 'IDR' }))
       : body && typeof body === 'object' ? { ...body, default_currency: 'IDR' } : body);
   });
-  for (const pattern of ['**/rest/v1/sales_invoice_work_billed?*', '**/rest/v1/sales_invoices?*', '**/rest/v1/rpc/get_management_pack*', '**/rest/v1/procurements?*', '**/rest/v1/procurements_masked?*']) {
+  for (const pattern of ['**/rest/v1/sales_invoice_work_billed?*', '**/rest/v1/sales_invoices?*', '**/rest/v1/rpc/get_management_pack*', '**/rest/v1/procurements?*', '**/rest/v1/procurements_masked?*',
+    // The finance home and Payables read the purchases that wait for payment from this database function.
+    '**/rest/v1/rpc/supplier_payables?*']) {
     await page.route(pattern, (route) => {
       if (route.request().method() !== 'GET' && !/rpc/.test(route.request().url())) return route.fallback();
       return rewriteRead(route, (body) => {
@@ -240,6 +242,7 @@ export async function installIdrDashboardFixture(page: Page) {
             && [null, 'not.in.(Paid,Cancelled)'].includes(url.searchParams.get('status')) && !url.searchParams.has('pmo_native')) return financeInvoiceFixture(scaled);
         if ((url.pathname.endsWith('/procurements') || url.pathname.endsWith('/procurements_masked')) && !url.searchParams.has('project_id')
             && !url.searchParams.has('vendor_id')) return financeProcurementFixture(scaled);
+        if (url.pathname.endsWith('/rpc/supplier_payables')) return financeProcurementFixture(scaled);
         if (url.pathname.endsWith('/rpc/get_management_pack')) return reportFactsFixture(scaled);
         return scaled;
       });

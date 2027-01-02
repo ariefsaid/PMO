@@ -1,12 +1,13 @@
 import type React from 'react';
 import { useTranslation } from 'react-i18next';
 import { useAuth } from '@/src/auth/useAuth';
+import { Icon } from '@/src/components/blocks/Icon';
+import { StatusNotice } from '@/src/components/blocks/StatusNotice';
 import type { FastTrackBlock, PaymentRequestDetail } from '@/src/lib/paymentRequests/contract';
 import { PayAmounts } from './PayAmounts';
 import { SimilarBills } from './SimilarBills';
 import { useStepEntry } from './stepEntry';
-import { currentSteps, heldStep } from './stepModel';
-import { StepNotice } from './stepParts';
+import { currentSteps, heldStep, STEP_NOTICE } from './stepModel';
 import { useStepWords } from './stepWords';
 
 export interface FastTrackProps {
@@ -38,13 +39,13 @@ export const FastTrack: React.FC<FastTrackProps> = ({ detail }) => {
   const reasonBy = moved?.actor_name ?? request.requester_name ?? words.noName;
   return (
     <>
-      <StepNotice tone="warning" title={t('fast.title', 'One check replaces all other steps')}>
+      <StatusNotice {...STEP_NOTICE.warning} icon={<Icon name="alert" aria-hidden />} title={t('fast.title', 'One check replaces all other steps')}>
         {request.handling_reason && t('fast.reason', 'Reason of {{name}}: “{{reason}}”', { name: reasonBy, reason: request.handling_reason })}
-      </StepNotice>
-      {blocked && <StepNotice icon="lock" title={t('fast.blockedTitle', 'You cannot approve this request now')}>{blocked}</StepNotice>}
+      </StatusNotice>
+      {blocked && <StatusNotice {...STEP_NOTICE.plain} icon={<Icon name="lock" aria-hidden />} title={t('fast.blockedTitle', 'You cannot approve this request now')}>{blocked}</StatusNotice>}
       {holds ? <><SimilarBills detail={detail} /><PayAmounts detail={detail} estimate /></>
-        : blocked ? null : me === request.requester_id ? <StepNotice icon="lock" title={t('fast.ownTitle', 'You sent this request')}>{t('fast.own', 'An Executive or another Finance approver checks it.')}</StepNotice>
-          : holders.length > 0 && <StepNotice icon="lock" title={t('fast.otherTitle', '{{names}} checks this request', { names: words.people(holders, undefined) })} />}
+        : blocked ? null : me === request.requester_id ? <StatusNotice {...STEP_NOTICE.plain} icon={<Icon name="lock" aria-hidden />} title={t('fast.ownTitle', 'You sent this request')}>{t('fast.own', 'An Executive or another Finance approver checks it.')}</StatusNotice>
+          : holders.length > 0 && <StatusNotice {...STEP_NOTICE.plain} icon={<Icon name="lock" aria-hidden />} title={t('fast.otherTitle', '{{names}} checks this request', { names: words.people(holders, undefined) })} />}
     </>
   );
 };
