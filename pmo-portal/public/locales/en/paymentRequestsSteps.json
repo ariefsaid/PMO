@@ -119,7 +119,8 @@
     "readAgain": "This request changed. Read it again.",
     "gateReceipt": "Your organisation needs a goods receipt before an invoice. Record the receipt first.",
     "gateApproval": "Purchase {{purchase}} is not approved yet. The invoice can be created after the purchase is approved.",
-    "currency": "The currency of the request ({{request}}) differs from the order ({{order}}). Return it to the requester to correct."
+    "currency": "The currency of the request ({{request}}) differs from the order ({{order}}). Return it to the requester to correct.",
+    "stillHere": "Another person changed this request. Nothing was saved, and what you typed is still here."
   },
   "takeOver": {
     "title": "{{name}} is no longer active",
@@ -231,7 +232,6 @@
     "correct": "Correct the invoice lines",
     "atLeastOne": "Keep at least one invoice line",
     "match": "Match",
-    "unknown": "Checked when the invoice is made",
     "empty": "Not filled in",
     "overReceived": "Exceeds received",
     "overOrdered": "Exceeds order",
@@ -253,7 +253,10 @@
     "heldTitle": "The invoice will be held by the match",
     "held": "You can still finish the check. Payment of this purchase waits until the lines match, or until an Admin or another Finance user approves an exception.",
     "noneTitle": "Without lines, the invoice is made and then held",
-    "none": "An invoice without lines is held by the three-way match, and its payment waits. The approval is not refused."
+    "none": "An invoice without lines is held by the three-way match, and its payment waits. The approval is not refused.",
+    "changedTitle": "Another person saved other invoice lines",
+    "changed": "Your lines are not saved. The new lines replace them when you load them.",
+    "loadNew": "Load the new lines"
   },
   "project": {
     "noReceiptsTitle": "Received value not recorded",

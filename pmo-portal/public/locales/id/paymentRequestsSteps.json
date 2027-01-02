@@ -119,7 +119,8 @@
     "readAgain": "Permintaan ini berubah. Baca lagi.",
     "gateReceipt": "Organisasi Anda membutuhkan penerimaan barang sebelum invoice. Catat penerimaan dulu.",
     "gateApproval": "Pengadaan {{purchase}} belum disetujui. Invoice dapat dibuat setelah pengadaan disetujui.",
-    "currency": "Mata uang permintaan ({{request}}) berbeda dari pesanan ({{order}}). Kembalikan kepada pemohon untuk diperbaiki."
+    "currency": "Mata uang permintaan ({{request}}) berbeda dari pesanan ({{order}}). Kembalikan kepada pemohon untuk diperbaiki.",
+    "stillHere": "Orang lain mengubah permintaan ini. Tidak ada yang tersimpan, dan isian Anda tetap ada di sini."
   },
   "takeOver": {
     "title": "{{name}} tidak aktif lagi",
@@ -231,7 +232,6 @@
     "correct": "Perbaiki baris invoice",
     "atLeastOne": "Sisakan paling sedikit satu baris invoice",
     "match": "Cocok",
-    "unknown": "Diperiksa saat invoice dibuat",
     "empty": "Belum diisi",
     "overReceived": "Melebihi diterima",
     "overOrdered": "Melebihi pesanan",
@@ -253,7 +253,10 @@
     "heldTitle": "Invoice akan ditahan oleh pencocokan",
     "held": "Anda tetap dapat menyelesaikan pemeriksaan. Pembayaran pengadaan ini menunggu sampai cocok atau Admin atau Keuangan lain menyetujui pengecualian.",
     "noneTitle": "Tanpa baris, invoice dibuat lalu ditahan",
-    "none": "Invoice tanpa baris ditahan oleh pencocokan tiga arah dan pembayarannya menunggu. Persetujuan tidak ditolak."
+    "none": "Invoice tanpa baris ditahan oleh pencocokan tiga arah dan pembayarannya menunggu. Persetujuan tidak ditolak.",
+    "changedTitle": "Orang lain menyimpan baris invoice yang berbeda",
+    "changed": "Baris Anda belum tersimpan. Baris baru menggantikannya saat Anda memuatnya.",
+    "loadNew": "Muat baris baru"
   },
   "project": {
     "noReceiptsTitle": "Nilai penerimaan belum dicatat",

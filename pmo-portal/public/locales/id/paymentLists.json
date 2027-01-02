@@ -175,7 +175,6 @@
     "paidHere": "{{paid}} dibayar dari daftar ini",
     "restOn": "Sisanya di daftar {{list}}",
     "restOther": "Sisanya di daftar lain",
-    "ended": "Tidak ada sisa untuk dibayar dari daftar ini",
     "lost": "Koneksi terputus",
     "lostUnknown": "Belum diketahui apakah pembayaran sudah tercatat.",
     "lostNone": "Belum ada pembayaran tercatat untuk baris ini. Isian Anda tetap ada.",

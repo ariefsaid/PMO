@@ -175,7 +175,6 @@
     "paidHere": "{{paid}} paid from this list",
     "restOn": "The rest is on list {{list}}",
     "restOther": "The rest is on another list",
-    "ended": "Nothing is left to pay from this list",
     "lost": "The connection was lost",
     "lostUnknown": "It is not known whether the payment is recorded.",
     "lostNone": "No payment is recorded for this line. What you typed is still here.",

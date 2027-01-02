@@ -37,7 +37,8 @@ export function requestMoney(request: Pick<PaymentRequestDetail['request'], 'amo
 /** The withheld tax that is decided: by the tax check, or by the payer of a fast track bill. Null while it is not decided. */
 export function decidedTax(detail: PaymentRequestDetail): { type: StepRow['tax_type']; amount: number } | null {
   if (detail.request.handling === 'fast_track') {
-    const chosen = detail.events.find((event) => event.kind === 'tax_chosen');
+    // A payer may correct the choice until the first payment. The events come in order, so the last one counts.
+    const chosen = detail.events.filter((event) => event.kind === 'tax_chosen').at(-1);
     if (!chosen) return null;
     return { type: (chosen.data.withheld_type as StepRow['tax_type']) ?? null, amount: Number(chosen.data.withheld_amount ?? 0) };
   }

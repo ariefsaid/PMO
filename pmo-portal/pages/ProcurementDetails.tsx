@@ -104,7 +104,7 @@ import { purchaseActions } from './payment-requests/purchaseRequests';
 import { RequestPaymentAction } from './payment-requests/slots/RequestPaymentAction';
 import { useMayRequestPayment } from './payment-requests/useMayRequestPayment';
 import { TaxChooser } from './payment-requests/slots/TaxChooser';
-import { collectStepEntries, paymentTaxKey, useStepReason } from './payment-requests/steps/stepEntry';
+import { collectStepEntries, paidStepTaxKey, useStepReason } from './payment-requests/steps/stepEntry';
 import { RecordCaptureForm, type CreateRecordInput, type RecordKind } from './procurement/RecordCaptureForm';
 import { DecisionSupportPanel } from '@/src/components/procurement/DecisionSupportPanel';
 import { PANEL_VISIBLE_STATUSES } from '@/src/lib/procurement/computeBudgetSignal';
@@ -400,7 +400,7 @@ const ProcurementDetails: React.FC = () => {
       replace: true,
       state: withTabSwitchNavState(location.state),
     });
-  const payTaxReason = useStepReason(procurementId ? paymentTaxKey(procurementId) : null);
+  const payTaxReason = useStepReason(procurementId ? paidStepTaxKey(procurementId) : null);
   const { pendingConfirm, setPendingConfirm, onActionClick, commitConfirm, recordOrder, supplierSaved, submitVICapture, confirmInFlight } =
     useProcurementDecision(detailQuery.data, mutations, {
       setTab, notesInput, setNotesInput, setMutationError, setShowCreateGR, setShowCreateVI, setShowVICapture, setCaptureKind,
@@ -1385,7 +1385,7 @@ const ProcurementDetails: React.FC = () => {
         description={
           pendingConfirm?.kind === 'transition'
             ? pendingConfirm.to === 'Paid'
-              ? <>{pendingConfirm.description}<div className="mt-4 empty:hidden"><TaxChooser procurementId={p.id} invoiceId={onlyBillId} /></div>{payTaxReason && <p className="text-muted-foreground">{payTaxReason}</p>}</>
+              ? <>{pendingConfirm.description}<div className="mt-4 empty:hidden"><TaxChooser procurementId={p.id} invoiceId={onlyBillId} paidStep /></div>{payTaxReason && <p className="text-muted-foreground">{payTaxReason}</p>}</>
               : pendingConfirm.description
             : pendingConfirm?.kind === 'createGR'
               ? t(
@@ -1416,7 +1416,7 @@ const ProcurementDetails: React.FC = () => {
           setPendingConfirm(null);
         }}
         confirmDisabled={confirmsPaid && payTaxReason !== null}
-        onConfirm={() => void (confirmsPaid ? collectStepEntries(paymentTaxKey(p.id)) : Promise.resolve()).then(() => commitConfirm(), onMutationError)}
+        onConfirm={() => void (confirmsPaid ? collectStepEntries(paidStepTaxKey(p.id)) : Promise.resolve()).then(() => commitConfirm(), onMutationError)}
       />
 
       <ConfirmDialog
