@@ -1,13 +1,15 @@
 -- 3283_dp_cost_people_day_hour.test.sql — people paid by the day or hour, head counts and hours that wait. Migration under test: 3283.
 -- Part 1 (HRS) reads the hours from attendance and timesheets, in a function here, and compares the hours of dp_people_lines with them on generated data.
+-- Part 3 (DHR-022 and later) is November 2026: what waits takes the rate that it has after the approval.
 -- Part 2 (DHR) uses amounts computed by hand. October 2026 has 22 working days. Every name and amount is made up.
 -- MUTATION NOTES (break the rule; the named assertion must go red; restore):
 --   mut:dpd_basis ........ 'DHR-004 ...'      mut:dpd_vendor_crew .. 'DHR-006 ...'
 --   mut:dpd_bare_days .... 'DHR-021 ...'      mut:dpd_bare_waits . 'DHR-018 ...'     mut:dpd_wait_missing . 'DHR-020 ...'
+--   mut:dpd_wait_source .. 'DHR-022 ...', 'DHR-024 ...'     mut:dpd_wait_class .. 'DHR-022 ...', 'DHR-026 ...'     mut:dpd_class_days ... 'DHR-026 ...'
 --   mut:dpd_no_rate ...... 'DHR-009 ...'      mut:dpd_wait_once .... 'DHR-012 ...'     mut:dpd_switch ...... 'DHR-001 ...'
 begin;
 create extension if not exists pgtap;
-select plan(34);
+select plan(44);
 
 create function pg_temp.id(p text) returns uuid language sql immutable as $$ select ('32830000-0000-0000-0000-' || lpad(p, 12, '0'))::uuid $$;
 insert into organizations (id, name, default_currency, default_timezone) values (pg_temp.id('a'), 'Day Hour Org', 'IDR', 'Asia/Jakarta'), (pg_temp.id('b'), 'Other Org', 'IDR', 'Asia/Jakarta');
@@ -181,5 +183,64 @@ select is_empty($$select project_id, work_date, group_key from dh group by 1, 2,
 select is((select sum(amount) || ' ' || sum(pending_amount) || ' ' || sum(missing_count) from generate_series(date '2026-10-01', date '2026-10-31', interval '1 day') d cross join lateral public.dp_cost_people(pg_temp.id('a'), array[pg_temp.id('c01'), pg_temp.id('c02')], d::date, d::date)),
   (select sum(amount) || ' ' || sum(pending_amount) || ' ' || sum(missing_count) from dh where project_id <> pg_temp.id('c04')), 'DHR-016 31 reads of one day equal one read of the month');
 select is((select count(*)::int from public.dp_cost_people(pg_temp.id('b'), array[pg_temp.id('c01')], '2026-10-01', '2026-10-31')), 0, 'DHR-017 another organisation reads nothing');
+-- ── part 3: what waits takes the rate of its kind of record, in November ────────────────────────────
+-- A timesheet takes the own rate, else the role rate. Attendance takes the own rate, else the class rate. One day of 8 hours at 160,000 is 20,000 for an hour.
+set local session_replication_role = replica;
+update profiles set role = 'Finance' where id = pg_temp.id('a27');                       -- a role without a rate
+update profiles set role = 'Project Manager' where id = pg_temp.id('a28');               -- a role with a rate by the month
+insert into people (id, org_id, kind, code, name, profile_id) values
+  (pg_temp.id('801'), pg_temp.id('a'), 'own', 'W-1', 'Role by the hour and a class', pg_temp.id('a21')), (pg_temp.id('802'), pg_temp.id('a'), 'own', 'W-2', 'Role by the hour, no class', pg_temp.id('a25')),
+  (pg_temp.id('803'), pg_temp.id('a'), 'own', 'W-3', 'Class only', pg_temp.id('a27')), (pg_temp.id('804'), pg_temp.id('a'), 'own', 'W-4', 'Role by the month and a class', pg_temp.id('a28')),
+  (pg_temp.id('805'), pg_temp.id('a'), 'own', 'W-5', 'Own rate and a class', pg_temp.id('a29')), (pg_temp.id('806'), pg_temp.id('a'), 'own', 'W-6', 'Changes class', pg_temp.id('a30'));
+insert into labour_cost_rates (org_id, subject_kind, role_key, class_id, basis, amount, effective_from) values
+  (pg_temp.id('a'), 'role', 'Engineer', pg_temp.id('e01'), 'hourly', 40000, '2026-11-01'), (pg_temp.id('a'), 'role', 'Project Manager', pg_temp.id('e01'), 'monthly', 4200000, '2026-11-01');
+insert into labour_cost_rates (org_id, subject_kind, class_id, basis, amount, effective_from) values (pg_temp.id('a'), 'class', pg_temp.id('e02'), 'monthly', 1730000, '2026-11-12');
+insert into labour_cost_rates (org_id, subject_kind, worker_id, class_id, basis, amount, effective_from) values (pg_temp.id('a'), 'person', pg_temp.id('805'), pg_temp.id('e01'), 'hourly', 12345, '2026-01-01');
+insert into labour_class_assignments (org_id, worker_id, class_id, effective_from, effective_to) values
+  (pg_temp.id('a'), pg_temp.id('801'), pg_temp.id('e01'), '2026-01-01', null), (pg_temp.id('a'), pg_temp.id('803'), pg_temp.id('e01'), '2026-01-01', null), (pg_temp.id('a'), pg_temp.id('804'), pg_temp.id('e01'), '2026-01-01', null),
+  (pg_temp.id('a'), pg_temp.id('805'), pg_temp.id('e01'), '2026-01-01', null), (pg_temp.id('a'), pg_temp.id('806'), pg_temp.id('e01'), '2026-01-01', '2026-11-10'), (pg_temp.id('a'), pg_temp.id('806'), pg_temp.id('e02'), '2026-11-11', null);
+create function pg_temp.class_calls() returns bigint language plpgsql as $$   -- how often one read of November asks for the class of a person
+declare v_before bigint; v_after bigint;
+begin
+  select coalesce(sum(s.calls), 0) into v_before from pg_stat_xact_user_functions s where s.funcname = 'labour_class_for';
+  perform count(*) from public.dp_cost_people(pg_temp.id('a'), array[pg_temp.id('c01')], '2026-11-01', '2026-11-30');
+  select coalesce(sum(s.calls), 0) into v_after from pg_stat_xact_user_functions s where s.funcname = 'labour_class_for';
+  return v_after - v_before;
+end $$;
+set local track_functions = 'all';
+create temp table asked (n int, calls bigint);
+select pg_temp.att('801', 'c01', '2026-11-20', 1), pg_temp.sheet('a21', 'c01', '2026-11-13', 2, 'Submitted'), pg_temp.att('805', 'c01', '2026-11-06', 2, false);   -- no attendance waits on a role rate
+insert into asked select 0, pg_temp.class_calls();
+select pg_temp.att('801', 'c01', '2026-11-02', 5, false);
+insert into asked select 1, pg_temp.class_calls();
+select pg_temp.att('801', 'c01', d::date, 1, false) from generate_series(timestamp '2026-11-16', '2026-11-19', interval '1 day') d;
+insert into asked select 5, pg_temp.class_calls();
+select pg_temp.att('802', 'c01', '2026-11-03', 4, false);
+select pg_temp.sheet('a27', 'c01', '2026-11-04', 3, 'Submitted'), pg_temp.att('803', 'c01', '2026-11-25', 3, false);
+select pg_temp.att('804', 'c01', '2026-11-05', 8, false);
+select pg_temp.sheet('a29', 'c01', '2026-11-09', 3, 'Submitted');
+select pg_temp.att('806', 'c01', d::date, 2, false) from generate_series(timestamp '2026-11-10', '2026-11-12', interval '1 day') d;
+create function pg_temp.november() returns table (day int, amount numeric, pending numeric, missing int) language sql as $$
+  select extract(day from c.work_date)::int, c.amount, c.pending_amount, c.missing_count
+    from public.dp_cost_people(pg_temp.id('a'), array[pg_temp.id('c01')], '2026-11-01', '2026-11-30') c where c.group_key = 'people_day_hour' $$;
+create temp table before_it as select * from pg_temp.november();
+update attendance_days set approved_at = now() where org_id = pg_temp.id('a') and work_date >= '2026-11-01';
+update timesheets set status = 'Approved' where org_id = pg_temp.id('a') and week_start_date >= '2026-11-01';
+create temp table after_it as select * from pg_temp.november();
+set local session_replication_role = origin;
+create function pg_temp.both(p_day int) returns text language sql as $$
+  select coalesce((select pending || ' missing ' || missing from before_it where day = p_day), '-') || ' / ' || coalesce((select amount || ' missing ' || missing from after_it where day = p_day), '-') $$;
+select is(pg_temp.both(2), '100000.00 missing 0 / 100000.00 missing 0', 'DHR-022 waiting attendance of a person with a role rate by the hour takes the class rate, before and after the approval');
+select is(pg_temp.both(3), '0 missing 1 / 0 missing 1', 'DHR-023 without a class it has no rate and is missing, before and after the approval');
+select is(pg_temp.both(4), '0 missing 1 / 0 missing 1', 'DHR-024 a class rate never prices a timesheet, before and after the approval');
+select is(pg_temp.both(25), '60000.00 missing 0 / 60000.00 missing 0', 'DHR-024 and it prices the attendance of the same person');
+select is(pg_temp.both(13), '80000.00 missing 0 / 80000.00 missing 0', 'DHR-025 a waiting timesheet takes the role rate');
+select is(pg_temp.both(5), '- / -', 'DHR-025 attendance of a person whose role is paid by the month waits for nothing, also with a class');
+select is(pg_temp.both(6) || ', ' || pg_temp.both(9), '24690.00 missing 0 / 24690.00 missing 0, 37035.00 missing 0 / 37035.00 missing 0', 'DHR-025 an own rate prices both kinds of record');
+select is(pg_temp.both(10) || ', ' || pg_temp.both(11) || ', ' || pg_temp.both(12), '40000.00 missing 0 / 40000.00 missing 0, 0 missing 1 / 0 missing 1, 20000.00 missing 0 / 20000.00 missing 0',
+  'DHR-026 the class of the day decides, also when the class or its rate changes inside the range of the role rate, and a class rate by the month has a price for an hour');
+select is((select string_agg(b.day || ' ' || b.pending || ' ' || coalesce(a.amount::text, '-'), '; ') from before_it b left join after_it a on a.day = b.day where b.day <> 20 and (a.amount, a.missing) is distinct from (b.pending, b.missing)), null,
+  'DHR-027 no day changes its amount or its missing count by the approval');
+select is((select string_agg((a.calls - z.calls)::text, ',' order by a.n) from asked a join asked z on z.n = 0), '0,1,1', 'DHR-028 the class is asked once for a person and a range of days, and not at all when no attendance waits on a role rate');
 select * from finish();
 rollback;
