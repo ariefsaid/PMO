@@ -35454,6 +35454,7 @@ export type Database = {
           slip_id: string
         }[]
       }
+      cost_amount_text: { Args: { p_amount: string }; Returns: string }
       cost_attribution_allocations: {
         Args: {
           p_draft?: Json
@@ -38305,6 +38306,13 @@ export type Database = {
           p_tax_document?: boolean
         }
         Returns: string
+      }
+      plan_actual_sources_read: {
+        Args: { p_cost_sums: boolean; p_project_ids: string[] }
+        Returns: {
+          project_id: string
+          sources: Json
+        }[]
       }
       purchase_list_page: {
         Args: { p_after_created_at?: string; p_after_id?: string; p_filters?: Json }
@@ -46354,6 +46362,50 @@ export type Database = {
           p_work_order: string
         }
         Returns: number
+      }
+      work_order_cost_amounts_from_finances: {
+        Args: {
+          p_categories: Json
+          p_currency: string
+          p_labour: number
+          p_project_id: string
+          p_total: number
+        }
+        Returns: {
+          amount: string
+          currency: string
+          discipline_id: string
+          occurred_on: string
+          person_id: string
+          project_id: string
+          quantity: number
+          quantity_unit: string
+          reason: string
+          record_id: string
+          reference: string
+          source: string
+          work_order_id: string
+        }[]
+      }
+      work_order_cost_amounts_read: {
+        Args: { p_finances: Json; p_project_id: string }
+        Returns: {
+          amount: string
+          before_start: boolean
+          currency: string
+          discipline_id: string
+          labour_class_id: string
+          occurred_on: string
+          person_id: string
+          project_id: string
+          quantity: number
+          quantity_unit: string
+          reason: string
+          record_id: string
+          reference: string
+          source: string
+          work_order_id: string
+        }[]
       }
       work_order_scope_rates: {
         Args: { p_work_order: string }

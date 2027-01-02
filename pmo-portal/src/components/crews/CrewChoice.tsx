@@ -4,6 +4,7 @@ import { Combobox, type ComboboxOption, type ComboboxProps } from '@/src/compone
 import { useCrewAvailability } from '@/src/hooks/useCrews';
 import { useOrgToday } from '@/src/hooks/useOrgToday';
 import { availabilityOf, availabilityState } from '@/src/lib/crewAvailability';
+import { ISO_DAY } from '@/src/lib/parseDayInput';
 import { AvailabilityUnknown, CrewBusy, NoPeoplePlaced } from './CrewAvailability';
 
 export interface CrewChoiceRow { id: string; code: string; name: string }
@@ -41,7 +42,6 @@ const PlainCrewChoice: React.FC<PlainProps> = ({ crews, ...rest }) => {
   return <CrewCombobox {...rest} options={options} loadOptions={() => Promise.resolve(options)} />;
 };
 
-const ISO_DAY = /^\d{4}-\d{2}-\d{2}$/;
 const AvailableCrewChoice: React.FC<PlainProps & { availableOn: NonNullable<CrewChoiceProps['availableOn']> }> = ({ crews, availableOn, ...rest }) => {
   const { t } = useTranslation('crews');
   const today = useOrgToday();
