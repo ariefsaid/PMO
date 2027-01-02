@@ -117,8 +117,9 @@ export const ListBuild: React.FC<ListBuildProps> = ({ detail }) => {
     try { await mutations.send.mutateAsync({ listId: list.id, deciderId: person.id }); toast(t('build.sent', { name: person.name }), undefined, 'success'); }
     catch (err) {
       const refusal = parseRefusal(err);
-      const line = refusal?.code === 'PR_LIST_DECIDER' ? lines.find((l) => l.id === refusal.values.line) : undefined;
-      setNotSent(line ? t('build.deciderLine', { name: person.name, bill: line.title }) : refusalLine(refused(err)));
+      // The database names the line in words: the number and the title of the bill.
+      const bill = refusal?.code === 'PR_LIST_DECIDER' ? refusal.values.line : undefined;
+      setNotSent(bill ? t('build.deciderLine', { name: person.name, bill }) : refusalLine(refused(err)));
     }
     setSending(false);
   };

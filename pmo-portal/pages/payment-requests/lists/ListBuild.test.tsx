@@ -81,11 +81,11 @@ describe('building a payment list', () => {
   });
 
   it('names the line when the chosen person asked for its payment', async () => {
-    calls.m.send.mutateAsync.mockRejectedValue(refusal('PR_LIST_DECIDER', { reason: 'requester', line: 'l2' }));
+    calls.m.send.mutateAsync.mockRejectedValue(refusal('PR_LIST_DECIDER', { reason: 'requester', line: 'INV-2 · Bill 2' }));
     show();
     await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Decided by' }), 'dewi');
     await userEvent.click(screen.getByRole('button', { name: 'Send 3 bills to Dewi' }));
-    expect(await shownAlert()).toHaveTextContent('Dewi Lestari asked for payment of Bill 2. Choose another person, or remove the line.');
+    expect(await shownAlert()).toHaveTextContent('Dewi Lestari asked for payment of INV-2 · Bill 2. Choose another person, or remove the line.');
   });
 
   it('marks a held bill, and the other bill of its purchase as blocked by it', () => {
