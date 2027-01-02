@@ -6,10 +6,11 @@
  * `credit_to`, `posting_date`/`due_date`, and all totals (docs/spikes/2026-07-11-erpnext-pe-mandatory-fields.md §1). `fromDoc` mirrors the header
  * `grand_total`/`outstanding_amount` as the money ORACLE (ADR-0048) — never a Σ of the lines.
  */
-import type { PmoRecord } from '../../contract.ts';
+import { AdapterError, type PmoRecord } from '../../contract.ts';
+import { isPaymentRequestBill, oneBillLine, parsePaymentRequestBill } from '../../paymentRequestBill.ts';
 import type { ErpCtx } from '../doctypeRegistry.ts';
 import { mirrorMoney } from '../moneyShape.ts';
-import { requireCompany, requireItems } from './shared.ts';
+import { requireCompany, requireItems, type PmoLineItem } from './shared.ts';
 
 /** #876: adds two `mirrorMoney` decimal strings (`-?\d+\.\d{2}`) exactly, in integer cents — never a float. */
 function addMoney(a: string, b: string): string {
@@ -30,9 +31,18 @@ export function piBodyCarriesTaxes(rec: Record<string, unknown>): boolean {
     || (rec.taxesFromAmounts === true && Array.isArray(rec.taxes) && typeof rec.taxTemplate !== 'string');
 }
 
+/** The bill of a payment request: one line for the net amount of the request, and its taxes stated, so ERPNext adds no default of its own. */
+function paymentRequestLines(rec: PmoRecord, items: PmoLineItem[]): PmoLineItem[] {
+  const request = parsePaymentRequestBill(rec);
+  if (!piBodyCarriesTaxes(rec)) throw new AdapterError('commit-rejected', 'payment request bill: its taxes were not resolved');
+  const line = oneBillLine(items, request.amount, 'qty', ['po_item_child_name']);
+  return [request.description ? { ...line, description: request.description } : line];
+}
+
 export function piToBody(rec: PmoRecord, ctx: ErpCtx): unknown {
   const company = requireCompany(ctx.config, 'Purchase Invoice');
-  const items = requireItems(rec, 'Purchase Invoice');
+  const purchaseItems = requireItems(rec, 'Purchase Invoice');
+  const items = isPaymentRequestBill(rec) ? paymentRequestLines(rec, purchaseItems) : purchaseItems;
   const reference = rec.referenceNumber ?? rec.reference_number;
   const date = rec.invoiceDate ?? rec.invoice_date;
   return {
