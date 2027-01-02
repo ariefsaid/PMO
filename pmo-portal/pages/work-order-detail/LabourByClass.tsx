@@ -14,8 +14,8 @@ export const LabourByClass: React.FC<{ labour: readonly LabourFigure[]; currency
   const { t } = useTranslation('workOrderPva');
   const classes = useLabourClasses();
   const nameOf = (id: string | null) => (id === null
-    // A Project Manager reads all labour money in one group; beside class rows it is the crew and head count alone.
-    ? labour.length === 1 ? t('labour.allLabourClasses', 'Labour, all classes') : t('labour.allClasses', 'Crew and head count, all classes')
+    // A Project Manager reads all labour money in one group once labour counts; before that it is the crew and head count alone.
+    ? labour.some((l) => l.withTimesheets) ? t('labour.allLabourClasses', 'Labour, all classes') : t('labour.allClasses', 'Crew and head count, all classes')
     : classes.data?.find((c) => c.id === id)?.name ?? t('labour.unknownClass', 'Other class'));
   const title = t('labour.title', 'Labour cost by class');
   const columns: Column<LabourFigure>[] = [

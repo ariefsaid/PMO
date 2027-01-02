@@ -21,7 +21,7 @@ const line = (extra: Partial<CostAmountLine>): CostAmountLine => ({
 const render1 = (lines: CostAmountLine[]) => {
   const workOrders = [wo('A')];
   const d = { workOrders, plans: [], split: null, rollup: rollupProject({ workOrders, lines, plans: [], split: null, restricted: false }) };
-  render(<PlanVsActualSection workOrderId="A" query={{ data: d, isPending: false, isError: false, refetch: vi.fn() }} disciplines={[]} />);
+  return render(<PlanVsActualSection workOrderId="A" query={{ data: d, isPending: false, isError: false, refetch: vi.fn() }} disciplines={[]} />);
 };
 beforeEach(() => { setActiveLocale({ locale: 'en', numberLocale: 'en-US', timezone: 'UTC' }); });
 
@@ -68,5 +68,15 @@ describe('labour cost by class on the work-order page', () => {
     expect(all.textContent).toContain('—');
     expect(all.textContent).toContain(formatTableMoney('1400000.00', 'IDR'));
     expect(screen.getByTestId('wo-page-pva-direct').textContent).toContain(formatTableMoney('2100000.00', 'IDR'));
+  });
+
+  it('names a single group by what it holds: crew and head count as before, all labour once timesheets are in it', () => {
+    const crew = line({ source: 'attendance_day', recordId: null, amount: '440000.00', quantityUnit: 'hours' });
+    const view = render1([crew]);
+    expect(screen.getByText('Crew and head count, all classes')).toBeVisible();
+    view.unmount();
+    render1([crew, line({ source: 'timesheet_entry', recordId: null, amount: '60000.00', quantityUnit: 'hours' })]);
+    expect(screen.getByText('Labour, all classes')).toBeVisible();
+    expect(screen.getByTestId('wo-page-pva-labour-all').textContent).toContain(formatTableMoney('500000.00', 'IDR'));
   });
 });

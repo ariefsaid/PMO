@@ -108,7 +108,7 @@ export interface WorkOrderCategoryBreakdown {
 
 /** #2670: priced labour of one work order for one class, in the work order's currency. */
 /** One class's priced labour; `classId` null = class-priced money a Project Manager reads without class or hours (1933). */
-export interface LabourFigure { classId: string | null; hours: number | null; amount: ExactMoney }
+export interface LabourFigure { classId: string | null; hours: number | null; amount: ExactMoney; /** The group without a class also holds timesheets, not crew and head count alone. */ withTimesheets?: true }
 
 export interface PvaWorkOrder {
   id: string;
@@ -551,12 +551,15 @@ export function rollupProject(input: RollupInput): ProjectRollup {
 
     const labourByClass = new Map<string, { hours: number; cents: bigint }>();
     let unclassed: bigint | null = null;
+    let withTimesheets = false;
     // Every counted hour of the work order, also one before the start date: a class shows the work that was done.
     for (const l of woLines) {
       if (!isLabourSource(l.source) || l.reason !== 'counted' || l.currency !== w.currency) continue;
       if (!l.labourClassId) {
         // A Project Manager's money (1933): no record, no class. Shown as one line with no hours.
-        if (l.recordId === null) unclassed = (unclassed ?? 0n) + (moneyUnits(l.amount) ?? 0n);
+        if (l.recordId !== null) continue;
+        unclassed = (unclassed ?? 0n) + (moneyUnits(l.amount) ?? 0n);
+        withTimesheets ||= l.source === 'timesheet_entry';
         continue;
       }
       const cur = labourByClass.get(l.labourClassId) ?? { hours: 0, cents: 0n };
@@ -566,7 +569,7 @@ export function rollupProject(input: RollupInput): ProjectRollup {
     }
     const labour: LabourFigure[] = [...labourByClass.entries()].sort(([x], [y]) => x.localeCompare(y))
       .map(([classId, v]): LabourFigure => ({ classId, hours: sumHours([v.hours]), amount: moneyText(v.cents) }));
-    if (unclassed !== null) labour.push({ classId: null, hours: null, amount: moneyText(unclassed) });
+    if (unclassed !== null) labour.push({ classId: null, hours: null, amount: moneyText(unclassed), ...(withTimesheets ? { withTimesheets } : {}) });
 
     const comparable = others.length === 0;
     const directMargin = marginOf(w.currency, w.revenue, w.revenueComplete, d, comparable);
