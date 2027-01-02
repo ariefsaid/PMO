@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { act, renderHook, waitFor } from '@testing-library/react';
 import { useImportWizard } from '../useImportWizard';
-import type { ImportDescriptor } from '@/src/lib/import';
+import type { ImportDescriptor, RowCase, RowOutcome, ServerRow, ServerRows } from '@/src/lib/import';
 import { IMPORT_SKIPPED } from '@/src/lib/import/types';
 import { AppError } from '@/src/lib/appError';
 
@@ -517,4 +517,203 @@ it('a read of the existing records that ends after the wizard closed changes not
     process.off('unhandledRejection', onLate);
   }
   expect(late).toEqual([]);
+});
+
+describe('serverRows: the server decides each row', () => {
+  interface Item { code: string; qty: string; note: string }
+  const HEADERS = ['Code', 'Quantity', 'Note'];
+  const SECRET = 'SECRET-CELL';
+  const outcome = (index: number, kind: RowCase, effect = kind): RowOutcome => ({ index, case: kind, effect });
+  const answer = (kind: RowCase) => async (rows: ServerRow[]) => rows.map((r) => outcome(r.index, kind));
+
+  function makeServerDescriptor(over: Partial<ServerRows> = {}): ImportDescriptor<Item> & { serverRows: ServerRows } {
+    return {
+      entity: 'Items',
+      fields: [
+        { key: 'code', label: 'Code', required: true, validate: (r) => (r.trim() ? null : 'Code is required.') },
+        { key: 'qty', label: 'Quantity', required: true, numeric: true, validate: (r) => (/^\d+(\.\d+)?$/.test(r.trim()) ? null : 'Quantity is not a number.') },
+        { key: 'note', label: 'Note', required: false, validate: () => null },
+      ],
+      validateSheet: (rows) => rows.map((row, i) => (rows.some((other, j) => j !== i && other.code && other.code === row.code && other.note === row.note) ? { code: 'Repeated row.' } : {})),
+      toInput: (c) => ({ code: c.code, qty: c.qty, note: c.note }),
+      create: vi.fn(),
+      serverRows: {
+        batchSize: 2,
+        groupOf: (c) => c.code,
+        check: vi.fn(answer('new')),
+        save: vi.fn(answer('new')),
+        confirmLabel: (n) => `Save ${n} items`,
+        resultLabels: { refused: 'Refused', changed: 'Replaced', new: 'Added', unchanged: 'Unchanged' },
+        ...over,
+      },
+    };
+  }
+
+  async function openPreview(descriptor: ImportDescriptor<Item>, rows: string[][], textCells?: boolean[][]) {
+    (parseWorkbook as ReturnType<typeof vi.fn>).mockResolvedValue({ headers: HEADERS, rows, textCells });
+    const hook = renderHook(() => useImportWizard(descriptor));
+    await act(async () => { await hook.result.current.selectFile(file()); });
+    return hook;
+  }
+  const sentIndexes = (fn: unknown) => (fn as ReturnType<typeof vi.fn>).mock.calls.map(([rows]) => (rows as ServerRow[]).map((r) => r.index));
+
+  it('sends only rows the browser check accepts, and keeps the browser reasons', async () => {
+    const d = makeServerDescriptor({ batchSize: 50 });
+    const { result } = await openPreview(d, [['A', '1', ''], ['', '1', ''], ['B', 'many', ''], ['C', '1', ''], ['C', '2', '']]);
+    await waitFor(() => expect(result.current.server?.status).toBe('ready'));
+    expect(sentIndexes(d.serverRows.check)).toEqual([[0]]);
+    expect(result.current.server!.rows.map((r) => [r.index, r.case, r.effect])).toEqual([
+      [1, 'refused', 'Code is required.'], [2, 'refused', 'Quantity is not a number.'],
+      [3, 'refused', 'Repeated row.'], [4, 'refused', 'Repeated row.'], [0, 'new', 'new'],
+    ]);
+    expect(d.serverRows.save).not.toHaveBeenCalled();
+    expect(d.create).not.toHaveBeenCalled();
+  });
+
+  it('never splits a group, gives a large group its own call, orders inside a group, and sends calls one after another', async () => {
+    let open = 0;
+    let most = 0;
+    const d = makeServerDescriptor({
+      orderOf: (c) => c.note,
+      check: vi.fn(async (rows: ServerRow[]) => {
+        open += 1; most = Math.max(most, open);
+        await new Promise((r) => setTimeout(r, 1));
+        open -= 1;
+        return rows.map((r) => outcome(r.index, 'new'));
+      }),
+    });
+    // A: rows 0 and 3 (note order 3, 0). B: 1. C: 2, 4, 5 is larger than the limit of 2. D: 6.
+    const { result } = await openPreview(d, [['A', '1', '2'], ['B', '1', ''], ['C', '1', 'a'], ['A', '1', '1'], ['C', '1', 'b'], ['C', '1', 'c'], ['D', '1', '']]);
+    await waitFor(() => expect(result.current.server?.status).toBe('ready'));
+    expect(sentIndexes(d.serverRows.check)).toEqual([[3, 0], [1], [2, 4, 5], [6]]);
+    expect(most).toBe(1);
+  });
+
+  it('a failed check saves nothing, and Try again runs the check again', async () => {
+    const check = vi.fn().mockRejectedValueOnce(new Error('down')).mockImplementation(answer('changed'));
+    const d = makeServerDescriptor({ check });
+    const { result } = await openPreview(d, [['A', '1', '']]);
+    await waitFor(() => expect(result.current.server?.status).toBe('failed'));
+    await act(async () => { await result.current.commit(); });
+    expect(d.serverRows.save).not.toHaveBeenCalled();
+    expect(result.current.step).toBe('preview');
+    act(() => result.current.server!.retryCheck());
+    await waitFor(() => expect(result.current.server?.status).toBe('ready'));
+    expect(result.current.server!.counts).toEqual({ refused: 0, changed: 1, new: 0, unchanged: 0 });
+  });
+
+  it('an answer that leaves out a row is a failed check', async () => {
+    const d = makeServerDescriptor({ check: vi.fn().mockResolvedValue([]) });
+    const { result } = await openPreview(d, [['A', '1', '']]);
+    await waitFor(() => expect(result.current.server?.status).toBe('failed'));
+  });
+
+  it('saves new and changed rows in the same calls, and the save outcome wins over the check', async () => {
+    const kinds: RowCase[] = ['new', 'unchanged', 'changed', 'refused', 'new'];
+    const d = makeServerDescriptor({
+      check: vi.fn(async (rows: ServerRow[]) => rows.map((r) => outcome(r.index, kinds[r.index]))),
+      save: vi.fn(async (rows: ServerRow[]) => rows.map((r) => (r.index === 4 ? outcome(4, 'refused', 'Closed meanwhile.') : outcome(r.index, kinds[r.index])))),
+    });
+    const { result } = await openPreview(d, [['A', '1', ''], ['B', '1', ''], ['C', '1', ''], ['D', '1', ''], ['E', '1', '']]);
+    await waitFor(() => expect(result.current.server?.status).toBe('ready'));
+    expect(result.current.server!.toSave).toBe(3);
+    await act(async () => { await result.current.commit(); });
+    expect(sentIndexes(d.serverRows.save)).toEqual([[0], [2], [4]]);
+    expect(result.current.step).toBe('result');
+    expect(result.current.progress).toEqual({ done: 3, total: 3 });
+    expect(result.current.server!.counts).toEqual({ refused: 2, changed: 1, new: 1, unchanged: 1 });
+    expect(result.current.server!.rows.find((r) => r.index === 4)).toMatchObject({ case: 'refused', effect: 'Closed meanwhile.' });
+  });
+
+  it('a lost connection stops the save, and Continue sends the failed call again and the rest, without counting a row twice', async () => {
+    const stored = new Set<number>();
+    let calls = 0;
+    const save = vi.fn(async (rows: ServerRow[]) => {
+      calls += 1;
+      const answers = rows.map((r) => outcome(r.index, stored.has(r.index) ? 'unchanged' : 'new'));
+      rows.forEach((r) => stored.add(r.index));
+      if (calls === 2) throw new TypeError('Failed to fetch'); // saved, but the answer was lost
+      return answers;
+    });
+    const d = makeServerDescriptor({ save });
+    const { result } = await openPreview(d, ['A', 'B', 'C', 'D', 'E', 'F'].map((c) => [c, '1', '']));
+    await waitFor(() => expect(result.current.server?.status).toBe('ready'));
+    await act(async () => { await result.current.commit(); });
+    expect(result.current.step).toBe('interrupted');
+    expect(result.current.server!.saved).toBe(2);
+    expect(result.current.server!.toSave).toBe(6);
+    expect(result.current.server!.interruption).toEqual({ connectionLost: true, reason: '' });
+    await act(async () => { await result.current.continueSave(); });
+    expect(sentIndexes(save)).toEqual([[0, 1], [2, 3], [2, 3], [4, 5]]);
+    expect(result.current.step).toBe('result');
+    expect(result.current.server!.saved).toBe(6);
+    expect(result.current.server!.counts).toEqual({ refused: 0, changed: 0, new: 6, unchanged: 0 });
+  });
+
+  it('an unchanged answer to a call that was sent once stays unchanged', async () => {
+    const d = makeServerDescriptor({ save: vi.fn(answer('unchanged')) });
+    const { result } = await openPreview(d, [['A', '1', '']]);
+    await waitFor(() => expect(result.current.server?.status).toBe('ready'));
+    await act(async () => { await result.current.commit(); });
+    expect(result.current.server!.counts).toEqual({ refused: 0, changed: 0, new: 0, unchanged: 1 });
+  });
+
+  it('a refused call gives its reason, not a lost connection', async () => {
+    const d = makeServerDescriptor({ save: vi.fn().mockRejectedValue(new AppError('The period is closed.', 'P0001')) });
+    const { result } = await openPreview(d, [['A', '1', '']]);
+    await waitFor(() => expect(result.current.server?.status).toBe('ready'));
+    await act(async () => { await result.current.commit(); });
+    expect(result.current.server!.interruption).toMatchObject({ connectionLost: false });
+    expect(result.current.server!.interruption!.reason).toContain('The period is closed.');
+  });
+
+  it('waits for the number reading, then checks the chosen number, and checks again when the reading changes', async () => {
+    const d = makeServerDescriptor();
+    const { result } = await openPreview(d, [['A', '1.250', '']], [[true, true, true]]);
+    expect(result.current.server?.status).toBe('waiting');
+    expect(d.serverRows.check).not.toHaveBeenCalled();
+    act(() => result.current.numberReading.setReading('thousands'));
+    await waitFor(() => expect(result.current.server?.status).toBe('ready'));
+    act(() => result.current.numberReading.setReading('decimal'));
+    expect(result.current.server?.status).toBe('checking');
+    await waitFor(() => expect(result.current.server?.status).toBe('ready'));
+    const checked = vi.mocked(d.serverRows.check).mock.calls.map(([rows]) => Number(rows[0].cells.qty));
+    expect(checked).toEqual([1250, 1.25]);
+    expect(result.current.original?.rows[0][1]).toBe('1.250');
+  });
+
+  it('a check that ends after the file was dropped changes nothing', async () => {
+    let finish!: (rows: RowOutcome[]) => void;
+    const d = makeServerDescriptor({ check: vi.fn(() => new Promise<RowOutcome[]>((resolve) => { finish = resolve; })) });
+    const { result } = await openPreview(d, [['A', '1', '']]);
+    await waitFor(() => expect(d.serverRows.check).toHaveBeenCalledTimes(1));
+    act(() => result.current.reset());
+    await act(async () => { finish([outcome(0, 'new')]); });
+    expect(result.current.step).toBe('upload');
+    expect(result.current.server?.rows).toEqual([]);
+  });
+
+  it('reports counts and reason classes only, never a cell value', async () => {
+    const raise = () => Object.assign(new Error(`duplicate ${SECRET}`), { code: '23505' });
+    const check = vi.fn().mockRejectedValueOnce(raise()).mockImplementation(answer('new'));
+    const save = vi.fn()
+      .mockImplementationOnce(async (rows: ServerRow[]) => rows.map((r) => outcome(r.index, 'refused', `${SECRET} is closed`)))
+      .mockRejectedValueOnce(raise())
+      .mockImplementation(answer('new'));
+    const d = makeServerDescriptor({ check, save });
+    const { result } = await openPreview(d, [[SECRET, '1', 'a'], [SECRET, '2', 'b'], ['B', '1', SECRET]]);
+    await waitFor(() => expect(result.current.server?.status).toBe('failed'));
+    act(() => result.current.server!.retryCheck());
+    await waitFor(() => expect(result.current.server?.status).toBe('ready'));
+    await act(async () => { await result.current.commit(); });
+    await act(async () => { await result.current.continueSave(); });
+    expect(result.current.step).toBe('result');
+    expect(analytics.trackBulkImportFailed.mock.calls).toEqual([
+      ['unknown', 'duplicate', 2],    // the check call that failed
+      ['unknown', 'duplicate', 1],    // the save call that failed
+      ['unknown', 'unclassified', 2], // rows refused only at save
+    ]);
+    expect(analytics.trackSaveFailed).not.toHaveBeenCalled();
+    expect(JSON.stringify(analytics.trackBulkImportFailed.mock.calls)).not.toContain(SECRET);
+  });
 });
