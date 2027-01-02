@@ -49,7 +49,7 @@ test('JOB-PU4 two quotes are added, one is chosen, and the order follows the cho
 
   // The order is raised on the chosen quote. Opening its confirmation starts the job and saving it finishes the job.
   await expectJobEvents(page, 'PUR-3', []);
-  await recordOrderWithConfirm(page, vendorNames[1]);
+  await recordOrderWithConfirm(page, vendorNames[1], undefined, () => expectJobEvents(page, 'PUR-3', ['user_job_started']));
   await expect(page.getByTestId('procurement-status-badge')).toHaveAttribute('data-status', 'Ordered', { timeout: 15_000 });
   await expectJobEvents(page, 'PUR-3', ['user_job_started', 'user_job_done']);
   const order = await serviceClient().from('purchase_orders').select('amount').eq('procurement_id', fixture.id).single();
