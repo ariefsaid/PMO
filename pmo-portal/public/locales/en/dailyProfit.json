@@ -132,7 +132,6 @@
     "lock": "Details of people are not shown for your role. Only the total is shown.",
     "more_one": "Show {{count}} more record",
     "more_other": "Show {{count}} more records",
-    "noCost": "No cost on this day",
     "noPrice": "No price",
     "noReportNote": "No site report of this day is approved yet. The profit shows after that.",
     "openReport": "Open report",
@@ -412,7 +411,6 @@
   },
   "page": {
     "addFilterProject": "Project",
-    "asOf": "{{from}} to {{to}}",
     "cannotRead": "Your role does not read daily profit.",
     "chooseProject": "All projects",
     "clearFilters": "Clear filters",
@@ -469,9 +467,9 @@
     "notShown": "Not shown",
     "readFailed": "Daily profit could not be read",
     "readFailedKept": "Your filter and period stay. No figure is shown.",
+    "readFailedLast": "These figures are from {{time}}.",
     "retry": "Try again",
-    "revenueNoRate": "A line of work has no rate",
-    "thisProject": "This project"
+    "revenueNoRate": "A line of work has no rate"
   },
   "summary": {
     "average": "Average daily profit",

@@ -44,8 +44,17 @@ export function readAddress(params: URLSearchParams, today: string): DailyProfit
 
 /** A loss is a day the server counts, with a profit below zero. */
 export const isLoss = (day: ProfitDay) => day.counted && day.profit !== null && day.profit < 0;
-/** A day off with no revenue is one grey row. A day off with revenue is a day with figures. */
-export const isSilentDayOff = (day: ProfitDay) => day.state === 'non_working' && !day.revenueValidated && !day.revenueWaiting && !day.fixed && !day.variable && !day.failed;
+/**
+ * How the profit of a day is drawn. A day off with a known cost has a true profit or loss, and yet it is no loss day, because only a
+ * counted day is one. An open day and a day with an incomplete cost keep a neutral colour, whatever their amount.
+ */
+export function profitKind(day: ProfitDay): 'profit' | 'loss' | 'open' | 'none' {
+  if (day.profit === null || day.failed) return 'none';
+  if (!day.counted && (day.state !== 'non_working' || day.costIncomplete)) return 'open';
+  return day.profit < 0 ? 'loss' : 'profit';
+}
+/** A day off with no revenue is one grey row. A day off with revenue is a day with figures. An amount that is not shown is not zero. */
+export const isSilentDayOff = (day: ProfitDay) => day.state === 'non_working' && !day.revenueValidated && !day.revenueWaiting && day.fixed === 0 && day.variable === 0 && !day.failed;
 
 const DAY_TEST: Record<DayView, (day: ProfitDay) => boolean> = {
   complete: (d) => d.state === 'complete' && !d.costIncomplete && !d.failed,
