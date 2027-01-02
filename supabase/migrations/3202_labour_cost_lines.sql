@@ -94,7 +94,8 @@ begin
      where a.worker_id = any(v_site_people)
        and a.org_id = v_org and a.status = 'present' and a.approved_at is not null and a.timesheet_entry_id is null
        and a.hours + coalesce(a.overtime_hours, 0) > 0 and (p_from is null or a.work_date >= p_from) and (p_to is null or a.work_date <= p_to)
-       and (a.worker_id, a.project_id, a.work_date) not in (select b.id, b.project_id, b.entry_date from booked b)
+       -- not exists: the planner counts a not in again for each person's day, and then reads the attendance of everybody.
+       and not exists (select 1 from booked b where b.id = a.worker_id and b.project_id = a.project_id and b.entry_date = a.work_date)
   ), own as materialized (
     select k.person, k.rank, k.rate_id as id, k.effective_from, k.effective_to from public.labour_own_rate_persons(v_org) k
   ), asked as materialized (
