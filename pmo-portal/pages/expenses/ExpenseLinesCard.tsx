@@ -20,6 +20,7 @@ import { classifyMutationError } from '@/src/lib/classifyMutationError';
 import { formatCurrency, formatDay, formatMoneyInputValue, parseMoneyInputAtScale } from '@/src/lib/format';
 import type { ExpenseClaimLineRow, ExpenseLineInput, ExpenseType } from '@/src/lib/db/expenseClaims';
 import { expenseTypeLabel } from './expenseLabels';
+import { ExpensePurchaseField, LinePurchase } from './ExpensePurchaseField';
 import { DateField } from '@/src/components/blocks/fields';
 
 import { DataTable, type Column } from '@/src/components/templates/table';
@@ -27,6 +28,8 @@ import { DataTable, type Column } from '@/src/components/templates/table';
  *  the claim total is the server's Σ lines — the footer sum here is display, in integer cents. */
 export interface ExpenseLinesCardProps {
   claimId: string;
+  /** The project of the claim: a line can name a purchase of it. Null: an overhead claim names none. */
+  projectId?: string | null;
   lines: ExpenseClaimLineRow[];
   isPending: boolean;
   isError: boolean;
@@ -35,7 +38,7 @@ export interface ExpenseLinesCardProps {
   editable: boolean;
 }
 
-export const ExpenseLinesCard: React.FC<ExpenseLinesCardProps> = ({ claimId, lines, isPending, isError, onRetry, currency, editable }) => {
+export const ExpenseLinesCard: React.FC<ExpenseLinesCardProps> = ({ claimId, projectId, lines, isPending, isError, onRetry, currency, editable }) => {
   const { t } = useTranslation();
   const hold = useHeldFailure(isError, isPending, { identity: claimId });
   const { toast } = useToast();
@@ -43,13 +46,15 @@ export const ExpenseLinesCard: React.FC<ExpenseLinesCardProps> = ({ claimId, lin
   const { addLine, updateLine, removeLine } = useExpenseClaimMutations();
   const [editing, setEditing] = useState<ExpenseClaimLineRow | 'new' | null>(null);
   const [removeTarget, setRemoveTarget] = useState<ExpenseClaimLineRow | null>(null);
+  const purchaseIds = useMemo(() => lines.flatMap((line) => (line.procurement_id ? [line.procurement_id] : [])), [lines]);
   const totalCents = lines.reduce((sum, l) => sum + Math.round(Number(l.amount) * 100), 0);
   // 1168 canvas: date 112 + type 168 + description (the identity column, takes the rest) + amount 168 + row menu 56.
   // The row menu is a fixed lane, so every amount ends on one edge with or without it.
   const columns = useMemo<Column<ExpenseClaimLineRow>[]>(() => [
     { key: 'date', header: t('expenses.lines.columns.date', 'Date'), kind: 'date', size: 112, cell: (line) => formatDay(line.expense_date) },
     { key: 'type', header: t('expenses.lines.columns.type', 'Type'), kind: 'text', size: 168, cell: (line) => expenseTypeLabel(line.expense_type, t) },
-    { key: 'description', header: t('expenses.lines.columns.description', 'Description'), kind: 'primary', cell: (line) => line.description, primaryTitle: (line) => line.description },
+    { key: 'description', header: t('expenses.lines.columns.description', 'Description'), kind: 'primary', cell: (line) => line.description, primaryTitle: (line) => line.description,
+      secondaryCell: (line) => line.procurement_id ? <LinePurchase id={line.procurement_id} ids={purchaseIds} /> : undefined },
     { key: 'amount', header: t('expenses.lines.columns.amount', 'Amount'), kind: 'money', align: 'num', size: 168, cell: (line) => formatCurrency(Number(line.amount), currency, { precision: 'minor' }) },
     ...(editable ? [{
       key: 'actions', header: <span className="sr-only">{t('table.actions', 'Actions')}</span>, kind: 'actions' as const, size: 56, minSize: 56, maxSize: 56,
@@ -64,7 +69,7 @@ export const ExpenseLinesCard: React.FC<ExpenseLinesCardProps> = ({ claimId, lin
         />
       </div>,
     }] : []),
-  ], [currency, editable, t]);
+  ], [currency, editable, purchaseIds, t]);
 
   const confirmRemove = async () => {
     if (!removeTarget) return;
@@ -117,6 +122,10 @@ export const ExpenseLinesCard: React.FC<ExpenseLinesCardProps> = ({ claimId, lin
                 ) : (
                   <div className="px-[var(--panel-inset)] py-3">{body}</div>
                 )}
+                {/* A link of its own under the row: the row itself opens the edit sheet. */}
+                {line.procurement_id && <div className="-mt-2 px-[var(--panel-inset)] pb-1 text-control text-muted-foreground">
+                  <LinePurchase id={line.procurement_id} ids={purchaseIds} className="flex min-h-11 items-center break-words" />
+                </div>}
               </li>
             );
           })}
@@ -148,6 +157,7 @@ export const ExpenseLinesCard: React.FC<ExpenseLinesCardProps> = ({ claimId, lin
         <ExpenseLineFormModal
           initial={editing === 'new' ? null : editing}
           currency={currency}
+          projectId={projectId ?? null}
           onClose={() => setEditing(null)}
           onRemove={isNarrow && editing !== 'new' ? () => { setRemoveTarget(editing); setEditing(null); } : undefined}
           onSubmit={async (input) => {
@@ -171,16 +181,17 @@ export const ExpenseLinesCard: React.FC<ExpenseLinesCardProps> = ({ claimId, lin
   );
 };
 
-interface LineValues { expenseDate: string; expenseType: string; description: string; amount: string }
+interface LineValues { expenseDate: string; expenseType: string; description: string; amount: string; procurementId: string }
 
 const ExpenseLineFormModal: React.FC<{
   initial: ExpenseClaimLineRow | null;
   currency: string;
+  projectId: string | null;
   onClose: () => void;
   /** Phone: a line row is the edit target, so Remove lives inside its edit sheet. */
   onRemove?: () => void;
   onSubmit: (input: ExpenseLineInput) => Promise<void>;
-}> = ({ initial, currency, onClose, onRemove, onSubmit }) => {
+}> = ({ initial, currency, projectId, onClose, onRemove, onSubmit }) => {
   const { t } = useTranslation();
   const validate = useMemo(
     () => (v: LineValues): Partial<Record<keyof LineValues, string>> => {
@@ -199,6 +210,7 @@ const ExpenseLineFormModal: React.FC<{
       expenseType: initial?.expense_type ?? 'Travel',
       description: initial?.description ?? '',
       amount: initial ? formatMoneyInputValue(Number(initial.amount)) : '',
+      procurementId: initial?.procurement_id ?? '',
     },
     validate,
     idPrefix: 'expense-line',
@@ -209,6 +221,7 @@ const ExpenseLineFormModal: React.FC<{
   const typeField = form.fieldProps('expenseType');
   const descField = form.fieldProps('description');
   const amountField = form.fieldProps('amount');
+  const purchaseField = form.fieldProps('procurementId');
   const [saveError, setSaveError] = useState<SubmitError | null>(null);
   const errorSummary = [
     form.errors.expenseDate ? { fieldId: dateField.id, message: form.errors.expenseDate } : null,
@@ -224,6 +237,8 @@ const ExpenseLineFormModal: React.FC<{
         expenseType: v.expenseType as ExpenseType,
         description: v.description.trim(),
         amount: parseMoneyInputAtScale(v.amount, 2) as number,
+        // Written only when it changed, so a line without a purchase is saved as before.
+        ...(v.procurementId !== (initial?.procurement_id ?? '') ? { procurementId: v.procurementId || null } : {}),
       };
       try {
         await onSubmit(input);
@@ -257,6 +272,8 @@ const ExpenseLineFormModal: React.FC<{
             onChange={descField.onChange} onBlur={descField.onBlur} error={descField.error} fullWidth />
           <NumberField id={amountField.id} required prefix={currency} label={t('expenses.lines.amount', 'Amount')}
             value={amountField.value} onChange={amountField.onChange} onBlur={amountField.onBlur} error={amountField.error} />
+          {projectId && <ExpensePurchaseField id={purchaseField.id} projectId={projectId} value={purchaseField.value}
+            onChange={(id) => purchaseField.onChange(id)} className="col-span-full" />}
       </FormGrid>
       {onRemove && (
         <Button type="button" variant="outline" className="mt-3 w-full" onClick={onRemove}

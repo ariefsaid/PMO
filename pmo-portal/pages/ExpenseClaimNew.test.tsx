@@ -25,7 +25,7 @@ import { optionNames, pickOption } from '@/src/test/pickCombobox';
 const floatField = () => screen.findByRole('combobox', { name: 'Charge to site cash' });
 const pickFloat = (name: RegExp = /Cass Custodian/) => pickOption(floatField(), name);
 const pickProject = (id: string) => pickOption(screen.getByRole('combobox', { name: 'Project' }), id === 'p1' ? /North Terminal/ : /Project two/);
-vi.mock('@/src/hooks/useExpenseClaims', () => ({ useExpenseClaims: (...args: unknown[]) => { h.claimsArgs.push(args); return { data: { rows: h.claims } }; }, useExpenseClaimMutations: () => ({ create: { mutateAsync: h.create }, addLine: { mutateAsync: h.addLine }, transition: { mutateAsync: h.transition } }) }));
+vi.mock('@/src/hooks/useExpenseClaims', () => ({ useClaimPurchases: () => ({ isPending: false, data: new Map() }), useExpenseClaims: (...args: unknown[]) => { h.claimsArgs.push(args); return { data: { rows: h.claims } }; }, useExpenseClaimMutations: () => ({ create: { mutateAsync: h.create }, addLine: { mutateAsync: h.addLine }, transition: { mutateAsync: h.transition } }) }));
 vi.mock('@/src/hooks/useImprest', () => ({
   useImprestProcurementLimit: () => ({ data: h.limit }),
   useSetClaimFloat: () => ({ mutateAsync: h.setFloat }),
