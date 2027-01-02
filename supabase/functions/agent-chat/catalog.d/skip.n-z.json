@@ -77,6 +77,10 @@
       "reason": "pii"
     },
     {
+      "table": "people_home_projects",
+      "reason": "settings"
+    },
+    {
       "table": "pipeline_stage_config",
       "reason": "config"
     },

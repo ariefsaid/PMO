@@ -20,6 +20,8 @@ const ENTITY_ROUTE_BASE: Record<string, string> = {
   // #2800: an overdue close-out item opens its work order; an overdue clearance item opens that person's checklist.
   work_order: '/work-orders',
   person_clearance: '/clearance',
+  payment_request: '/payment-requests',
+  payment_list: '/finance/payment-lists',
 };
 
 /** Workflow hand-offs (#788) whose destination is a queue/list page with no `/x/:id` detail route:

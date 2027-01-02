@@ -35,6 +35,9 @@ table or job and on a stale entry. Decision cell starts with `purge, <N days|mon
 | `client_requisition_events` | keep: client requisition history and the reservations and releases the figures are derived from; never edited or deleted (#2585) |
 | `owner_material_reconciliation_events` | keep: material reconciliation step changes retain actor, time and reason for the section record (#3010) |
 | `dsr_events` | keep: site report transition history and return reasons shown on the record (#1522) |
+| `payment_request_events` | keep: payment request history shown on the request (who sent, checked, returned and approved, when and why); audit evidence for a payment (3230) |
+| `payment_list_events` | keep: payment list history shown on the list (who sent, decided and paid, and when); audit evidence for a payment (3248) |
+| `accounting_reference_events` | keep: each change of the accounting reference of a request, bill or payment (3256) |
 | `quantity_change_request_events` | keep: quantity change request transition history, actors and reasons shown on the request (#2578); a change to a billable quantity is audit evidence |
 | `agent_automation_fires` | keep: owner decision pending (#1755); automation fire claims |
 | `procurement_import_runs` | keep: owner decision pending (#1755); import run history |
@@ -74,4 +77,5 @@ table or job and on a stale entry. Decision cell starts with `purge, <N days|mon
 | `done-not-claimed` | keep: trigger only; writes one stamp row and one audit event per notified line (the stamp stays so a line is told once; the audit event is governed by the audit retention rule) |
 | `equipment-downtime-escalation` | keep: trigger only; its rows are the escalation log, listed above (0986) |
 | `tpi-overdue` | keep: trigger only; each notice is a `notifications` row (governed by `notifications-purge`) and one `overdue_notified_at` stamp on the inspection (1134) |
+| `daily-profit-settle` | keep: each night it renews one seal per project and day (`daily_profit_seals`) and writes one row per changed past day (`daily_profit_changes`), the change record shown on the day (3299) |
 | `plan-monthly-ai-allowance` | keep: trigger only, stores no rows (it writes one grant row per org per month, listed above) |

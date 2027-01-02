@@ -1,0 +1,31 @@
+{
+  "definer_functions": [
+    "payment_request_actor_reads(uuid)",
+    "payment_request_assert_bill_fits(uuid,uuid)",
+    "payment_request_bill_push(uuid,boolean)",
+    "payment_request_cancel_unused_purchase(uuid,uuid)",
+    "payment_request_current_steps(uuid)",
+    "payment_request_decider(uuid,text)",
+    "payment_request_keeps_purchase_open(uuid)",
+    "payment_request_lock(uuid)",
+    "payment_request_log(uuid,text,text,jsonb)",
+    "payment_request_notify(uuid,uuid[],text,text,text)",
+    "payment_request_notify_stuck(uuid)",
+    "payment_request_open_next(uuid,boolean)",
+    "payment_request_open_step(uuid,text)",
+    "payment_request_pay_step(uuid,boolean)",
+    "payment_request_purchase_has_bill(uuid)",
+    "payment_request_received_covers(uuid)",
+    "payment_request_received_items(uuid)",
+    "payment_request_recompute_holders(uuid,uuid)",
+    "payment_request_refresh_readers(uuid)",
+    "payment_request_requested_by(uuid,uuid)",
+    "payment_request_require_prices()",
+    "payment_request_require_role(text[],text)",
+    "payment_request_similar_bills(uuid)",
+    "payment_request_step_holders(uuid,text)",
+    "payment_request_step_seen(uuid,text)",
+    "payment_request_step_team(uuid,text)",
+    "payment_request_waiting_decisions(uuid,uuid,user_role)"
+  ]
+}

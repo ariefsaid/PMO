@@ -12,8 +12,10 @@
 # beside that log. .claude/hooks/ci-e2e-gate.sh blocks raw `gh workflow run`.
 #
 # usage: scripts/ci-e2e.sh <branch> [--bugfix-proof "<why>" | --owner-ok "<quote>"] [--full] [--dry-run]
-#        --full: the whole PR-to-main job set (unit, checks, Deno, sharded pgTAP, browser, serial), the one
-#        proof of an integration branch before its PR to dev (#3252)
+#        --full: the whole PR-to-main job set (unit, checks, Deno, sharded pgTAP, browser, serial)
+#
+# Owner, 2 January 2027: dev needs no browser tests. They run on the merged dev, before main. So a branch that
+# holds work which dev does not have is refused. Only hotfix/ branches and --owner-ok pass.
 #        scripts/ci-e2e.sh --self-test
 set -euo pipefail
 
@@ -43,7 +45,12 @@ decide() {
 # main's protection could read them in place of the PR's own run (#3252).
 protected_branch() { case $1 in dev|main|production|refs/heads/dev|refs/heads/main|refs/heads/production) return 0 ;; *) return 1 ;; esac; }
 
+# before_dev <branch> <kind> <files that differ from dev> → exit 0 when the run would come before the merge to dev.
+before_dev() { [ "$2" != owner-ok ] && [[ $1 != hotfix/* ]] && [ "$3" != 0 ]; }
+
 if [ "${1:-}" = --self-test ]; then
+  before_dev batch/0102-x normal 12 && before_dev batch/0102-x bugfix-proof 1 && before_dev batch/0102-x normal "" || { echo "FAIL before_dev refuses a batch"; exit 1; }
+  ! before_dev ci/dev-daily-2027-01-02 normal 0 && ! before_dev batch/0102-x owner-ok 12 && ! before_dev hotfix/x normal 3 || { echo "FAIL before_dev passes dev, owner and hotfix"; exit 1; }
   for b in dev main production refs/heads/dev; do protected_branch "$b" || { echo "FAIL protected_branch $b"; exit 1; }; done
   for b in batch/1201-x chore/dev feature/main-menu devx; do ! protected_branch "$b" || { echo "FAIL protected_branch $b"; exit 1; }; done
   t() { [ "$(decide "$1" "$2" "$3" "$4")" = ok ] && r=ok || r=no; [ "$r" = "$5" ] || { echo "FAIL decide $*"; exit 1; }; }
@@ -76,6 +83,12 @@ while [ $# -gt 0 ]; do
     *) usage ;;
   esac
 done
+
+# The daily branch is dev plus one empty commit, so it differs in 0 files. No answer from GitHub counts as a difference.
+ahead=$(gh api "repos/$REPO/compare/dev...$branch" --jq '.files | length' 2>/dev/null || true)
+if before_dev "$branch" "$kind" "$ahead"; then
+  echo "ci-e2e: refused: $branch holds work that is not on dev. Dev needs no browser tests: open the batch's pull request, merge it, then run the browser tests on the merged dev before main (docs/ci-push-rules.md). Otherwise --owner-ok \"<their words>\"." >&2; exit 2
+fi
 
 coordinator=(node "$SCRIPT_DIR/lib/ci-dispatch-reservations.mjs" coordinate
   --repo "$REPO" --workflow "$WF" --branch "$branch" --kind "$kind" --quote "$quote"

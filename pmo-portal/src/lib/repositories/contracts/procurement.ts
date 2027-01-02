@@ -9,6 +9,8 @@ import type {
   ProcurementInvoiceRow,
   CreateInvoiceInput,
   CaptureVendorInvoiceInput,
+  BillCovers,
+  BillCoverInput,
 } from '@/src/lib/db/procurementLifecycle';
 import type { PurchaseRequestRow, RfqRow, PurchaseOrderRow, PaymentRow } from '@/src/lib/db/procurementRecords';
 import type {
@@ -43,7 +45,9 @@ export type ProcurementListRow = Omit<ProcurementWithRefs, 'project' | 'pr_refs'
 
 export interface ProcurementListOptions {
   signal?: AbortSignal;
-  /** Home-only narrow Vendor Invoiced read; the Finance and Payables lists keep their full inputs. */
+  /** With `lean`: only the purchases that wait for payment (`supplier_payables`), for Payables and the finance pages. */
+  payable?: boolean;
+  /** Home-only narrow read of the purchases that wait for payment; the Finance and Payables lists keep their full inputs. */
   homeReadyToPay?: boolean;
   /** Only the columns record search or the link dialog show: no commitment or approval-route reads. */
   narrow?: 'search' | 'link';
@@ -85,6 +89,10 @@ export interface ProcurementRepository {
    * write — PMO-derived even on an externally-owned org (FR-ENA-101/073) — so it never routes external.
    */
   captureVendorInvoice(input: CaptureVendorInvoiceInput): Promise<ProcurementInvoiceRow>;
+  /** The days that a rental or fuel bill covers (daily profit). PMO-owned in every organisation. */
+  billCovers(procurementId: string): Promise<BillCovers>;
+  saveBillCover(input: BillCoverInput): Promise<void>;
+  removeBillCover(id: string): Promise<void>;
   listByVendor(vendorId: string, signal?: AbortSignal): Promise<ProcurementWithRefs[]>;
   /** `lean` skips the record page's extras (approval route, payment ceiling, plan-purchase context, pre-cutover flag). */
   get(id: string, opts?: { lean?: boolean }): Promise<ProcurementDetail>;

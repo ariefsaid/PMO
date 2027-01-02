@@ -39,6 +39,7 @@ const REQUIRED = {
   'supabase/functions/external-set-company/odoo.projects.test.ts': 'handleSetCompanyRequest',
   'supabase/functions/external-set-company/odoo.config.test.ts': 'handleSetCompanyRequest',
   'supabase/functions/imprest-cash-account/index.test.ts': 'handleImprestCashAccountRequest',
+  'supabase/functions/payment-request-import-links/index.test.ts': 'handlePaymentRequestImportLinksRequest',
   'supabase/functions/external-link/link.test.ts': 'handleLinkRequest',
   'supabase/functions/external-lists/lists.test.ts': 'handleListsRequest',
   'supabase/functions/external-unlink/unlink.test.ts': 'handleUnlinkRequest',

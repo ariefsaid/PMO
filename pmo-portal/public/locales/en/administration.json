@@ -1,4 +1,18 @@
 {
+  "settingItem": {
+    "dailyProfitGroups": {
+      "name": "Cost groups of daily profit",
+      "summary": "Names each cost group and marks it as fixed or variable."
+    },
+    "fuelPrice": {
+      "name": "Fuel price",
+      "summary": "Chooses how fuel cost is counted and sets the price per litre."
+    },
+    "workingCalendar": {
+      "name": "Working-day calendar",
+      "summary": "Sets the working days of the week, the non-working dates and the hours in a working day."
+    }
+  },
   "urlInvalid": "Enter a full web address, for example https://example.com.",
   "purchaseDraftHeld": "Unsaved changes are held until this setting is available again, or you reset them.",
   "printSettingsConflict": "Purchase order print settings changed. Reset to review the latest values.",
@@ -1323,6 +1337,10 @@
     "daysHelp": "Up to 5 values, for example 30, 14, 7.",
     "daysSave": "Save warning days",
     "medicalNotice": "Expiry warnings go to the people team and direct manager. The worker is told after release is approved."
+  },
+  "fuelPrice": {
+    "title": "Fuel price",
+    "denied": "Fuel price is open to an Admin and Finance."
   },
   "labourCost": {
     "title": "Labour cost",

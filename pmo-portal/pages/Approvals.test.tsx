@@ -207,7 +207,7 @@ const LocationProbe = () => {
   const location = useLocation();
   return <output data-testid="approvals-location">{location.pathname}{location.search}</output>;
 };
-const renderPage = (scope: 'all' | 'timesheets' | 'procurement' | 'expense' | 'imprest' = 'timesheets', largeScreen = true) => {
+const renderPage = (scope: 'all' | 'timesheets' | 'procurement' | 'expense' | 'imprest' | 'invoice' = 'timesheets', largeScreen = true) => {
   vi.stubGlobal('matchMedia', vi.fn().mockImplementation(() => ({
     matches: largeScreen,
     addEventListener: vi.fn(),
@@ -614,6 +614,15 @@ describe('S-18 UX-060: phone width renders the unified queue + preview grammar',
     await userEvent.click(within(queue).getByRole('button', { name: /Structural steel/i }));
     const preview = screen.getByTestId('approvals-preview-region');
     expect(within(preview).getByRole('heading', { name: /Structural steel/i })).toBeInTheDocument();
+  });
+
+  it('a payment request and the purchase that it decides stand as one row', () => {
+    procState.data = [{ id: 'pr-1', title: 'Structural steel', status: 'Requested', requested_by_id: 'someone', total_value: 1000, currency: 'EUR' }, { id: 'pr-2', title: 'Crane rental', status: 'Requested', requested_by_id: 'someone', total_value: 1000, currency: 'EUR' }];
+    databaseState.data = [{ kind: 'payment_request', recordId: 'r1', projectId: null, title: 'PP-0001 · Steel bill', createdAt: '2026-01-01T00:00:00Z', requesterName: 'Ada', amount: 1110, currency: 'EUR', projectName: 'Tower A', purchaseId: 'pr-1' }];
+    onTestFinished(() => { databaseState.data = []; procState.data = []; });
+    renderPage('all', true);
+    const rows = [...screen.getByTestId('approvals-queue-list').querySelectorAll('button[data-queue-key]')].map((row) => row.getAttribute('data-queue-key'));
+    expect(rows.sort()).toEqual(['payment_request:r1', 'procurement:pr-2']);
   });
 
   it('selecting a timesheet row previews it in the same preview region with its decision controls', async () => {
@@ -1318,6 +1327,21 @@ describe('E13 PM-2 start on the Approvals page', () => {
     renderPage('procurement');
     await waitFor(() => expect(jobEvents().some((e) => e.properties.job_id === 'PM-2')).toBe(true));
     expect(jobEvents().some((e) => e.properties.job_id === 'CF-AP-4')).toBe(false);
+  });
+
+  it('E13 AR-2 starts once per visit when a PMO invoice waits in the queue', async () => {
+    authState.role = 'Finance';
+    invoiceState.rows = ['1', '2'].map((id) => ({ id, pmo_native: true, status: 'Draft', amount: 10, currency: 'EUR', created_at: '2026-01-01T00:00:00Z', customer_name: `Client ${id}` }));
+    renderPage('invoice');
+    await waitFor(() => expect(jobEvents().filter((e) => e.properties.job_id === 'AR-2')).toEqual([{ event: 'user_job_started', properties: { job_id: 'AR-2' } }]));
+  });
+
+  it('E13 AR-2 does not start for an accounting-system invoice or another queue', async () => {
+    authState.role = 'Finance';
+    invoiceState.rows = [{ id: '1', pmo_native: false, status: 'Draft', amount: 10, currency: 'EUR', created_at: '2026-01-01T00:00:00Z', customer_name: 'Client' }];
+    renderPage('invoice');
+    await waitFor(() => expect(jobEvents().some((e) => e.properties.job_id === 'PM-2')).toBe(true));
+    expect(jobEvents().some((e) => e.properties.job_id === 'AR-2')).toBe(false);
   });
 
   it('opens a fresh executive attempt for the next purchase without counting reselection twice', async () => {

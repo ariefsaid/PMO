@@ -1,4 +1,7 @@
-import { safeTrack, trackJobStarted, trackJobDone } from '@/src/lib/analytics';
+import { useContext, useEffect, useRef, useState } from 'react';
+import { safeTrack } from '@/src/lib/analytics';
+import { createJobAttempt } from '@/src/lib/analytics/jobs';
+import { SettingsSaveContext } from './settingsSaveContext';
 import { useSettingDraft } from './useSettingDraft';
 import { AdminOnlyNotice } from './AdminReadOnlyScope';
 import type { ReactNode } from 'react';
@@ -32,6 +35,15 @@ interface Props {
   children?: ReactNode;
 }
 
+type ModuleJob = ReturnType<typeof createJobAttempt>;
+/** ADM-6: the module switches of one page visit share one attempt. The page's Save provider lives as long as the visit, so it is the key. */
+const visitJobs = new WeakMap<object, ModuleJob>();
+function moduleJobOf(visit: object | undefined): ModuleJob {
+  const job = (visit && visitJobs.get(visit)) ?? createJobAttempt('ADM-6');
+  if (visit) visitJobs.set(visit, job);
+  return job;
+}
+
 /** One organisation switch (#2746, ADR-0121). UX only: the switch's own server write decides (ADR-0016). */
 export function OrgSwitchSetting({ setting, label, helper, title, id, children, deferSave = false, controlPosition, showReadOnlyNotice = true, loadError, onSaved }: Props) {
   const { t } = useTranslation('administration');
@@ -39,10 +51,18 @@ export function OrgSwitchSetting({ setting, label, helper, title, id, children, 
   const q = useOrgSwitch(setting);
   const m = useSetOrgSwitch(setting);
   const isModule = setting.startsWith('module') || setting === 'managementViews';
-  const reportSaved = () => { if (isModule) safeTrack(() => trackJobDone('ADM-6')); };
+  const pageSave = useContext(SettingsSaveContext);
+  const [moduleJob] = useState(() => moduleJobOf(pageSave?.entries));
+  const savedOnPage = useRef(false);
+  // The page Save writes the changed settings one after another: the job is done when it has ended and none of them failed.
+  useEffect(() => {
+    if (!savedOnPage.current || !pageSave || pageSave.saving || pageSave.error) return;
+    savedOnPage.current = false;
+    safeTrack(() => moduleJob.done());
+  });
   const draft = useSettingDraft<boolean>({
     value: q.data, editable: canManage, readFailed: q.isError, busy: m.isPending, clearError: m.reset,
-    save: async (next) => { await m.mutateAsync(next); reportSaved(); },
+    save: async (next) => { await m.mutateAsync(next); savedOnPage.current = isModule; },
   });
   const staged = deferSave && draft.shared;
   const notice = !staged ? null : draft.held ? (
@@ -59,10 +79,10 @@ export function OrgSwitchSetting({ setting, label, helper, title, id, children, 
     : (
       <>
         <SettingSwitch label={label} consequence={helper} controlPosition={controlPosition} mark={staged ? <SettingsChangedMark changed={draft.dirty && canManage} /> : undefined} checked={draft.value ?? q.data} onChange={(next) => {
-          if (isModule) safeTrack(() => trackJobStarted('ADM-6'));
+          if (isModule) safeTrack(() => moduleJob.start());
           if (staged) { draft.stage(next); return; }
           m.reset();
-          if (isModule || onSaved) m.mutate(next, { onSuccess: () => { reportSaved(); onSaved?.(); } });
+          if (isModule || onSaved) m.mutate(next, { onSuccess: () => { if (isModule) safeTrack(() => moduleJob.done()); onSaved?.(); } });
           else m.mutate(next);
         }}
           disabled={draft.disabled} />

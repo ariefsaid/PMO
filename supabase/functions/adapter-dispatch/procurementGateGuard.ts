@@ -1,4 +1,5 @@
 import { capturedPurchaseCapabilities } from '../../../pmo-portal/src/lib/adapterSeam/capabilityMap.ts';
+import { checkPaymentRequestRules } from './paymentRequestGuard.ts';
 /**
  * FR-PFE-010 (#1319): an org's purchase rules (organizations.procurement_gates) for every PMO-authored procurement
  * document that the ERP path would create. Same question the database asks on the transition RPC, record inserts and
@@ -46,12 +47,13 @@ type RpcOnlyClient = Pick<ProcurementGateClient, 'rpc'>;
  * vendor invoice whose recovery probe found nothing, so a new ERP document would be minted). The rules can have changed
  * since the command was queued: `procurement_create_refusal` (0373) re-checks the target step's purchase rule and, for a
  * payment, the payment rule, the recorded actor and the approved amount, under a lock on the purchase. The outbox claim
- * asks the same function for pending and failed rows. Fails closed: an unanswerable check refuses.
+ * asks the same function for pending and failed rows. Then the rules of payment requests (`checkPaymentRequestRules`), which a replay of a pending or
+ * failed row asks as well. Fails closed: an unanswerable check refuses.
  */
 export async function checkQueuedProcurementCreate(
   client: RpcOnlyClient,
   orgId: string,
-  command: { domain: string; operation: string; record: { procurementId?: unknown; erp_doc_kind?: unknown; capturedInvoiceDocumentId?: unknown } },
+  command: { domain: string; operation: string; record: { id?: unknown; paymentRequestId?: unknown; invoiceId?: unknown; procurementId?: unknown; erp_doc_kind?: unknown; capturedInvoiceDocumentId?: unknown } },
   actorUserId: string | null | undefined,
 ): Promise<QueuedCreateCheck> {
   if (command.domain !== 'procurement' || String(command.operation) !== 'create') return { ok: true, message: '' };
@@ -65,5 +67,8 @@ export async function checkQueuedProcurementCreate(
     console.error('[adapter-dispatch] procurement_create_refusal failed:', error);
     return { ok: false, message: 'purchase rule check failed' };
   }
-  return data === null || data === undefined ? { ok: true, message: '' } : { ok: false, message: `purchase rule refused: ${String(data)}` };
+  if (data !== null && data !== undefined) return { ok: false, message: `purchase rule refused: ${String(data)}` };
+  // A create reads no row, so the tier is not asked.
+  const rules = await checkPaymentRequestRules(client as never, orgId, '', actorUserId ?? '', command);
+  return { ok: rules.ok, message: rules.message };
 }

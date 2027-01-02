@@ -82,8 +82,10 @@ case "${1:-}" in
     scripts/lib/net-lock.sh x supabase db reset 2>&1 | tail -1
     # The server sizes were chosen without the large invoice and timesheet sets (#2480); keep the same data.
     docker exec -i "$db" psql -U postgres -qX -v invoices=0 -v timesheet_lines=0 < <(cat scripts/perf/large-org-seed.sql scripts/perf/large-org-field-seed.sql) | tail -2
-    # Contract items and progress lines for those reports, so that the daily sales screen has rows to read (#3953).
-    docker exec -i "$db" psql -U postgres -qX < scripts/perf/daily-sales-seed.sql | tail -2
+    # Contract items and progress lines for those reports, and the costs of each day, so that the daily sales (#3953) and daily profit screens have rows to read.
+    docker exec -i "$db" psql -U postgres -qX < <(cat scripts/perf/daily-sales-seed.sql scripts/perf/daily-profit-seed.sql) | tail -2
+    # 20,000 payment requests with their lists: the load opens those screens too, and stops when the lists are missing.
+    docker exec -i "$db" psql -U postgres -qX < scripts/perf/payment-requests-seed.sql > /dev/null
     sql -c 'vacuum analyze' 2>/dev/null
     # `supabase status` needs the API container that the limits replace, so read it first.
     status="$(supabase status -o env 2>/dev/null)"

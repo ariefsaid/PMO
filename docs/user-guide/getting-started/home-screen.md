@@ -78,8 +78,8 @@ The menu is on the left on a computer. It lists every place your role can open:
   remembers your choice on that device. When you open a page inside a closed group, the group opens:
   - **Delivery** — projects, work orders, procurement, stock, equipment, **Assets**, safety
     summary, site reports, incidents, meetings and **Calendar**.
-  - **My work** — **Timesheets**, **Expenses**, **Site cash**, **Material requests** and
-    **My Tasks**. Which of these you see depends on your role.
+  - **My work** — **Timesheets**, **Expenses**, **Payment requests** when your organisation uses them,
+    **Site cash**, **Material requests** and **My Tasks**. Which of these you see depends on your role.
   - **Sales** — the sales pipeline, companies and contacts.
   - **Finance** — finance pages, for the roles that work with money.
   - **HR** — people, crews, leave, clearance and expiring documents.
@@ -215,8 +215,9 @@ Menu ada di kiri pada komputer. Menu memuat setiap tempat yang bisa dibuka peran
   tertutup, kelompok itu terbuka:
   - **Pelaksanaan** — proyek, perintah kerja, pengadaan, stok, peralatan, **Aset**, ringkasan
     keselamatan, laporan lapangan, insiden, rapat, dan **Kalender**.
-  - **Pekerjaan saya** — **Lembar waktu**, **Biaya**, **Kas lapangan**, **Permintaan material**
-    dan **Tugas Saya**. Mana yang Anda lihat bergantung pada peran Anda.
+  - **Pekerjaan saya** — **Lembar waktu**, **Biaya**, **Permintaan pembayaran** bila organisasi Anda
+    memakainya, **Kas lapangan**, **Permintaan material** dan **Tugas Saya**. Mana yang Anda lihat
+    bergantung pada peran Anda.
   - **Penjualan** — pipeline penjualan, perusahaan, dan kontak.
   - **Keuangan** — halaman keuangan, untuk peran yang mengurus uang.
   - **SDM** — personel, kru, cuti, izin ke lokasi, dan dokumen yang akan kedaluwarsa.

@@ -17,6 +17,7 @@ import { Icon } from '@/src/components/blocks/Icon';
 import { ListState } from '@/src/components/blocks/ListState';
 import { useListStateCopy } from '@/src/components/blocks/useListStateCopy';
 import { ListFilterChips, type ListFilterDef } from './lists/ListFilterChips';
+import { RequestPaymentAction } from './payment-requests/slots/RequestPaymentAction';
 import { useUpdateQuery } from '@/src/hooks/useUrlFilters';
 import { ExportButton } from '@/src/components/export';
 import type { ImportWizardProps } from '@/src/components/import/ImportWizard';
@@ -39,7 +40,7 @@ import { canShowProcurementHeadline, orphanTabRoles, procurementHeadlineKey } fr
 import { useErpOrphans, useErpPurchases } from '@/src/hooks/useErpPurchases';
 import { withLinkedDocuments } from '@/src/lib/procurement/procurementMoney';
 import { useProjects } from '@/src/hooks/useProjects';
-import { trackProcurementDetailOpened, trackFilterApplied, trackEmptyStateSeen } from '@/src/lib/analytics';
+import { safeTrack, trackJobStarted, trackProcurementDetailOpened, trackFilterApplied, trackEmptyStateSeen } from '@/src/lib/analytics';
 import { useProcurementListScope } from '@/src/hooks/useProcurementListScope';
 import { ProcurementBlock } from '@/src/components/procurement';
 import { ProcurementKpiRow, type ProcurementTab } from './procurement/list/ProcurementKpiRow';
@@ -147,6 +148,10 @@ function distinctOptions<T extends string>(entries: Array<{ value: T | null; lab
   }
   return [...options].map(([value, label]) => ({ value, label })).sort((a, b) => a.label.localeCompare(b.label));
 }
+
+const requestPaymentAction = (row: ProcurementWithRefs) => (
+  <RequestPaymentAction procurementId={row.id} projectId={row.project_id} status={row.status} placement="quick-view" />
+);
 
 export interface ProcurementPageProps {
   /** A project's own procurements (#3283): the project tab renders this same list, fixed to one project. */
@@ -603,8 +608,12 @@ export const ProcurementPage: React.FC<ProcurementPageProps> = ({ projectId: fix
     { value: 'board', label: t('view.board', 'Board'), icon: 'cols' },
   ], [t]);
   const newProcurementPath = fixedProjectId ? `/procurement/new?project=${encodeURIComponent(fixedProjectId)}` : '/procurement/new';
+  const startProcurement = () => {
+    if (fixedProjectId) safeTrack(() => trackJobStarted('ENG-3', 'ENG-4'));
+    navigate(newProcurementPath);
+  };
   const primaryAction = canCreate ? (
-    <Button variant="primary" onClick={() => navigate(newProcurementPath)}><Icon name="plus" />{t('newProcurement', 'New procurement')}</Button>
+    <Button variant="primary" onClick={startProcurement}><Icon name="plus" />{t('newProcurement', 'New procurement')}</Button>
   ) : undefined;
 
   useEffect(() => {
@@ -807,7 +816,7 @@ export const ProcurementPage: React.FC<ProcurementPageProps> = ({ projectId: fix
               icon="cart"
               title={ownRequestsOnly ? t('empty.engineer.title', "You haven't raised any procurements yet") : copy.empty(tProcurement('recordPlural', 'procurements'))}
               sub={t('procurement:procurement.empty.scopeNote', 'Purchases recorded only in the accounting system are not listed here.')}
-              action={canCreate ? { label: t('newProcurement', 'New procurement'), onClick: () => navigate(newProcurementPath), create: true } : undefined}
+              action={canCreate ? { label: t('newProcurement', 'New procurement'), onClick: startProcurement, create: true } : undefined}
             />
           )}
 
@@ -833,11 +842,12 @@ export const ProcurementPage: React.FC<ProcurementPageProps> = ({ projectId: fix
 
           {/* Every row the person may list, not the filtered ones: a shared ?open= link opens a purchase the filter hides. */}
           {ready && tab !== 'orphans' && currentView !== 'table' && all.length > 0 && (
-            <ProcurementBlock drawerOnly projectId={fixedProjectId} providedRows={all} providedMayOrder={scopedPurchaseRead ? mayOrder : undefined} />
+            <ProcurementBlock drawerOnly quickViewAction={requestPaymentAction} projectId={fixedProjectId} providedRows={all} providedMayOrder={scopedPurchaseRead ? mayOrder : undefined} />
           )}
 
           {(partialPage || (ready && tab !== 'orphans' && tabRows.length > 0 && currentView === 'table')) && (
             <ProcurementBlock
+              quickViewAction={requestPaymentAction}
               projectId={fixedProjectId}
               providedRows={partialPage ? scopedQuery.loaded : scopedPurchaseRead ? data : undefined}
               partialTotal={partialPage ? scopedQuery.first?.total : undefined}
@@ -848,7 +858,6 @@ export const ProcurementPage: React.FC<ProcurementPageProps> = ({ projectId: fix
               groupOrder={ready && groupByValue !== 'none' ? procurementGroupOrder : undefined}
               groupLabel={ready && groupByValue !== 'none' ? groupHeading : undefined}
               groupHeader={ready && groupByValue !== 'none' && maySeePrices ? groupTotal : undefined}
-              showCreate={false}
               hiddenColumns={fixedProjectId ? undefined : columnVisibility.hiddenColumns}
               summaryExtra={queueTable ? undefined : <>{extraCards}{positionFigures}</>}
               showStageBand={!queueTable}
@@ -881,5 +890,9 @@ export const ProcurementPage: React.FC<ProcurementPageProps> = ({ projectId: fix
     </FigureScope>
   );
 };
+
+export { PaymentRequestList } from './payment-requests/PaymentRequestList';
+export { PaymentRequestForm } from './payment-requests/PaymentRequestForm';
+export { PaymentRequestPage } from './payment-requests/PaymentRequestPage';
 
 export default ProcurementPage;

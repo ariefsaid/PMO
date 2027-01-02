@@ -13,6 +13,7 @@ export interface PositionFigure {
 export interface IdrPosition {
   budget: number | null;
   spent: number | null;
+  /** Open orders, without the paid claims that `spent` holds already (`ordersBesideSpending`). */
   committed: number | null;
   /** Whole percent, spent / budget. Null when either is unknown or the budget is not positive. */
   usedPercent: number | null;
@@ -48,4 +49,22 @@ export function idrPosition(
     usedApproximate,
     left: budget !== null && spent !== null && committed !== null ? Math.round(budget - spent - committed) : null,
   };
+}
+
+const roundCents = (amount: number) => Math.round(amount * 100) / 100;
+
+/**
+ * The part of the spending that an open order holds already, because a paid claim names that order (OD-DP-2).
+ * The database decides it (3306): its budget used holds each purchase once. A ledger has no such part.
+ */
+export function claimsOnOpenOrders(reading: { ledgerBasis: 'erp' | 'pmo' | null; spent: number | string | null; openCommitment: string | null; consumption: string | null } | undefined): number {
+  if (reading?.ledgerBasis !== 'pmo' || reading.spent === null || reading.openCommitment === null || reading.consumption === null) return 0;
+  const held = roundCents(Number(reading.spent) + Number(reading.openCommitment) - Number(reading.consumption));
+  return Number.isFinite(held) ? held : 0;
+}
+
+/** Open orders as a figure beside spending takes them off: without the claims that the spending holds. Unchanged when there are none. */
+export function ordersBesideSpending(openOrders: number | null, claims: number | string | null | undefined): number | null {
+  const held = Number(claims ?? 0);
+  return openOrders === null || held === 0 ? openOrders : roundCents(openOrders - held);
 }

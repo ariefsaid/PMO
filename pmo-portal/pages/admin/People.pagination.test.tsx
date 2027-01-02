@@ -31,6 +31,7 @@ const h = vi.hoisted(() => ({
 
 vi.mock('@/src/auth/impersonation', () => ({ useEffectiveRole: () => ({ realRole: h.role as Role, effectiveRole: h.role as Role }) }));
 vi.mock('@/src/hooks/usePeople', () => ({
+  usePeopleLeftOut: () => ({ data: undefined }),
   usePeoplePage: (input: { status: string; page: number; pageSize: number; search: string }) => {
     h.calls.push(input);
     return { data: h.page, isPlaceholderData: h.placeholder, isPending: h.isPending, isError: false, refetch: h.refetch };

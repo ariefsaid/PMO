@@ -4,7 +4,8 @@ import { BillHoldNotice } from './BillHoldNotice';
 import { parseRefusal, useRefusalText } from '@/src/lib/refusals';
 import { useVendorInvoiceCapture } from './useVendorInvoiceCapture';
 import { PaymentCaptureFields } from './PaymentCaptureFields';
-import { billUnpaidWithTax } from '@/src/lib/procurement/procurementMoney';
+import { billSupplierUnpaid } from '@/src/lib/procurement/procurementMoney';
+import { collectStepEntries, paymentTaxKey, useChosenTax, useSharePaymentBill, useStepReason } from '@/pages/payment-requests/steps/stepEntry';
 import { VendorInvoiceCaptureFields } from './VendorInvoiceCaptureFields';
 /**
  * RecordCaptureForm — inline per-phase capture form for the four new ERP-canonical
@@ -18,15 +19,16 @@ import { VendorInvoiceCaptureFields } from './VendorInvoiceCaptureFields';
  * [PD-5]: predecessor FKs (invoice_id on payment) are inline-OPTIONAL selects defaulting
  * to none — captured by the user, not auto-wired.
  */
-import React, { useState } from 'react';
+import React, { useEffect, useId, useState } from 'react';
 import type { TFunction } from 'i18next';
-import { DateField } from '@/src/components/blocks/fields';
+import { DateField, NumberField, TextField } from '@/src/components/blocks/fields';
 import { useMoneyInputMask } from '@/src/components/blocks/fields';
 import { ConfirmDialog } from '@/src/components/blocks/dialogs';
 import { FieldError } from '@/src/components/blocks/form';
 import { SelectField } from '@/src/components/blocks/fields';
 import { Button } from '@/src/components/blocks/ActionButton';
 import { Icon } from '@/src/components/blocks/Icon';
+import { cn } from '@/src/components/shadcn/cn';
 import { useToast } from '@/src/components/blocks/Toast';
 import { Input } from '@/src/components/shadcn/input';
 import { classifyMutationError } from '@/src/lib/classifyMutationError';
@@ -233,7 +235,7 @@ export const RecordCaptureForm: React.FC<RecordCaptureFormProps> = ({
   hasReceipt = false,
 }) => {
   const { toast } = useToast();
-  const { t } = useTranslation();
+  const { t } = useTranslation(['common', 'paymentRequestsSteps']);
   const refusal = useRefusalText();
   const attributionError = useAttributionErrorText();
   const cfg = kindConfig(kind, t);
@@ -269,7 +271,11 @@ export const RecordCaptureForm: React.FC<RecordCaptureFormProps> = ({
     setAmountError(undefined);
   });
   // [PD-5]: predecessor FK for payment — optional, defaults to none.
-  const [invoiceId, setInvoiceId] = useState<string>('');
+  // The only bill of the purchase is the one a payment request paid for: the payment is for that bill, so nothing is asked.
+  const liveBills = isPayment ? invoices.filter((bill) => !bill.voided_at) : [];
+  const onlyRequestBill = liveBills.length === 1 && liveBills[0].payment_request_id ? liveBills[0].id : '';
+  const [pickedInvoiceId, setInvoiceId] = useState<string>('');
+  const invoiceId = pickedInvoiceId || onlyRequestBill;
   const [submitting, setSubmitting] = useState(false);
   const [formDirty, setFormDirty] = useState(false);
   const [discardOpen, setDiscardOpen] = useState(false);
@@ -330,6 +336,23 @@ export const RecordCaptureForm: React.FC<RecordCaptureFormProps> = ({
   // OQ-VWH-8: the bill amount is never sent on the ERP path (ERPNext totals the items), so it is not asked there.
   const showsAmount = cfg.showAmount && !choosesErpTaxTemplate && !odooBill;
 
+  // A bill that a payment request created: `TaxChooser` above this form shows its tax and holds the choice of a fast track bill.
+  const requestBill = invoices.find((bill) => isPayment && bill.id === invoiceId && bill.payment_request_id) ?? null;
+  const taxKey = requestBill ? paymentTaxKey(requestBill.procurement_id) : null;
+  useSharePaymentBill(isPayment ? invoices[0]?.procurement_id ?? null : null, invoiceId);
+  const taxReason = useStepReason(taxKey);
+  const chosenTax = useChosenTax(requestBill?.id ?? null);
+  const taxReasonId = useId();
+  const [referenceError, setReferenceError] = useState<string | undefined>(undefined);
+  const [amountTyped, setAmountTyped] = useState(false);
+  const erpOutstanding = paymentBillRequired && requestBill?.erp_outstanding_amount != null ? Number(requestBill.erp_outstanding_amount) : null;
+  const supplierReceives = !requestBill || taxReason !== null ? null : erpOutstanding ?? billSupplierUnpaid(requestBill, invoices, payments ?? [], chosenTax);
+  useEffect(() => {
+    if (supplierReceives === null || amountTyped) return;
+    setAmountStr(formatMoneyInputValue(supplierReceives));
+    setAmountError(undefined);
+  }, [supplierReceives, amountTyped]);
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setCaptureError(null);
@@ -346,6 +369,13 @@ export const RecordCaptureForm: React.FC<RecordCaptureFormProps> = ({
       return;
     }
     const parsedAmount = amountParse.amount;
+    if (requestBill) {
+      if (taxReason !== null) return;
+      const noReference = referenceNumber.trim() === '';
+      if (noReference) setReferenceError(t('paymentRequestsSteps:pay.referenceRequired', 'Fill in the bank reference.'));
+      if (!parsedAmount) setAmountError(t('paymentRequestsSteps:pay.amountRequired', 'Fill in the amount.'));
+      if (noReference || !parsedAmount || !date) return;
+    }
     if (isSubcontractInvoice && (!subcontractBill || subcontractBill.lines.length === 0)) return;
 
     // GR/VI confirm-before-commit hand-off (refactor: procurement-detail-dedup).
@@ -426,6 +456,7 @@ export const RecordCaptureForm: React.FC<RecordCaptureFormProps> = ({
         } satisfies CreatePRInput;
       }
 
+      if (taxKey) await collectStepEntries(taxKey);
       await onCreate(input);
       toast(isPayment ? t('procurementDetail.paymentRecorded', 'Payment recorded') : t('procurementDetail.captureRecorded', '{{label}} recorded', { label }), refNum ?? undefined, 'success');
       setFormDirty(false);
@@ -451,7 +482,7 @@ export const RecordCaptureForm: React.FC<RecordCaptureFormProps> = ({
             ),
           }
         : null;
-      const { headline, detail } = odooActionError(err, odooProcurement, t) ?? (parseRefusal(err)?.code === 'ORDER_NEEDS_SUPPLIER' ? refusal(err) : null) ?? paymentConflict ?? threeWayMatchHeldMessage(err, t) ?? classifyMutationError(err);
+      const { headline, detail } = odooActionError(err, odooProcurement, t) ?? (parseRefusal(err)?.code === 'ORDER_NEEDS_SUPPLIER' || (requestBill && parseRefusal(err)) ? refusal(err) : null) ?? paymentConflict ?? threeWayMatchHeldMessage(err, t) ?? classifyMutationError(err);
       setCaptureError({ headline, detail });
       toast(headline, detail, 'warning');
     } finally {
@@ -481,8 +512,20 @@ export const RecordCaptureForm: React.FC<RecordCaptureFormProps> = ({
         </StatusNotice>
       )}
 
+      {requestBill && supplierReceives !== null && (
+        <NumberField id={`${formId}-amount`} label={t('paymentRequestsSteps:pay.now', 'Amount paid now')} required localeAware prefix={currency ?? undefined} value={amountStr}
+          onChange={(next) => { setAmountTyped(true); setAmountStr(next); setAmountError(undefined); }} error={amountError} data-testid={cfg.amountTestId} />
+      )}
+      {requestBill && (
+        <div className="grid gap-4 sm:grid-cols-2">
+          <DateField id={`${formId}-date`} label={cfg.dateLabel} required value={date} onChange={setDate} data-testid={cfg.dateTestId} />
+          <TextField id={`${formId}-ref`} label={cfg.refLabel} required value={referenceNumber} maxLength={64} error={referenceError} data-testid={cfg.refTestId}
+            onChange={(next) => { setReferenceNumber(next); setReferenceError(undefined); }} />
+        </div>
+      )}
+
       {/* Reference number — bounded at 64 chars (NFR-PR-SEC-003) */}
-      <div className="flex flex-col gap-2">
+      {!requestBill && <div className="flex flex-col gap-2">
         <label
           htmlFor={`${formId}-ref`}
           className="text-sm font-semibold text-muted-foreground"
@@ -499,7 +542,7 @@ export const RecordCaptureForm: React.FC<RecordCaptureFormProps> = ({
           data-testid={cfg.refTestId}
           className="h-8 w-full"
         />
-      </div>
+      </div>}
 
       {/* #769: the parent group's own number — PR / PO / vendor invoice only; bounded at 100 chars */}
       {hasGroupRef && (
@@ -525,7 +568,7 @@ export const RecordCaptureForm: React.FC<RecordCaptureFormProps> = ({
       )}
 
       {/* Two-column row: date + status */}
-      <div className="flex flex-wrap gap-3">
+      {!requestBill && <div className="flex flex-wrap gap-3">
         {/* Business date */}
         <DateField
           id={`${formId}-date`}
@@ -553,7 +596,7 @@ export const RecordCaptureForm: React.FC<RecordCaptureFormProps> = ({
             />
           </div>
         )}
-      </div>
+      </div>}
 
       {showsQtyGrid && <ReceiptQuantitiesWithUnits items={items} value={receiptQty} onChange={(next) => { setReceiptQty(next); setReceiptInvalid(undefined); }} invalid={receiptInvalid} />}
 
@@ -601,7 +644,7 @@ export const RecordCaptureForm: React.FC<RecordCaptureFormProps> = ({
           }}
         />
       )}
-      {showsAmount && (
+      {showsAmount && !requestBill && (
         <div className="flex flex-col gap-2">
           <label
             htmlFor={`${formId}-amount`}
@@ -644,7 +687,7 @@ export const RecordCaptureForm: React.FC<RecordCaptureFormProps> = ({
       )}
 
       {/* [PD-5]: predecessor FK for payment — required on a flipped org (DD-VPAY-3), optional otherwise */}
-      {cfg.showInvoiceFk && (
+      {cfg.showInvoiceFk && !onlyRequestBill && (
         <PaymentCaptureFields
           formId={formId}
           invoices={invoices}
@@ -653,11 +696,11 @@ export const RecordCaptureForm: React.FC<RecordCaptureFormProps> = ({
           odooProcurement={odooProcurement}
           invoiceId={invoiceId}
           billError={billError}
-          onSelect={(next) => { setInvoiceId(next); setBillError(undefined); }}
+          onSelect={(next) => { setInvoiceId(next); setBillError(undefined); setAmountTyped(false); setReferenceError(undefined); }}
           onOutstandingAmount={(formatted) => { setAmountStr(formatted); setAmountError(undefined); }}
           billUnpaid={payments ? (billId) => {
             const bill = invoices.find((inv) => inv.id === billId);
-            return bill ? billUnpaidWithTax(bill, invoices, payments) : null;
+            return bill && !bill.payment_request_id ? billSupplierUnpaid(bill, invoices, payments) : null;
           } : undefined}
         />
       )}
@@ -671,7 +714,7 @@ export const RecordCaptureForm: React.FC<RecordCaptureFormProps> = ({
       )}
 
       {/* Action row */}
-      <div className="flex flex-wrap items-center gap-2 pt-1">
+      <div className={cn('flex flex-wrap items-center gap-2 pt-1', requestBill && 'flex-row-reverse')}>
         <Button
           type="submit"
           variant="primary"
@@ -680,7 +723,8 @@ export const RecordCaptureForm: React.FC<RecordCaptureFormProps> = ({
           // #505: a VI cannot be saved until its tax treatment + tax amount are stated.
           // AC-PLN-008 (#1783 item 1): a partial receipt draft under an unavailable entitlement cannot
           // be saved either — the submit-time guard inside handleSubmit is the second half of this rule.
-          disabled={taxIncomplete || (isSubcontractInvoice && !subcontractBill?.lines.length) || receiptBlockedByFeature}
+          aria-describedby={taxReason !== null ? taxReasonId : undefined}
+          disabled={taxReason !== null || taxIncomplete || (isSubcontractInvoice && !subcontractBill?.lines.length) || receiptBlockedByFeature}
           data-testid={cfg.saveTestId}
         >
           {cfg.saveLabel}
@@ -695,6 +739,7 @@ export const RecordCaptureForm: React.FC<RecordCaptureFormProps> = ({
         >
           {t('financeCopy.cancel', 'Cancel')}
         </Button>
+        {taxReason !== null && <p id={taxReasonId} className="mr-auto flex items-center gap-2 text-control text-muted-foreground"><Icon name="info" aria-hidden className="size-4 shrink-0" />{taxReason}</p>}
       </div>
       <ConfirmDialog
         open={discardOpen}

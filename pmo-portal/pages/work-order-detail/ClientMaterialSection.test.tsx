@@ -1,3 +1,4 @@
+import { useEffect, useRef, type ReactNode } from 'react';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -274,15 +275,31 @@ describe('ClientMaterialSection', () => {
     expect(sent).toMatchObject({ taskName: 'Collect client material CSR-1 · WO-42', description: 'Collect 50 BAG Cement (CEM)\nCollect 12 PCS Steel bar (STL)' });
   });
 
-  it('#3853 the request named by the link is marked and brought into view, the others are not', () => {
+  it('#3853 the request named by the link is marked and brought into view, the others are not', async () => {
     h.query = ok({ ...HAND, requisitions: [REQ, { ...REQ, id: 'r2', number: 'CSR-2' }] });
     const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
     render(<ClientMaterialSection workOrderId="w" workOrderNumber="WO-42" projectId="p1" workOrderStatus="Issued" markedRequisitionId="r2" />,
       { wrapper: ({ children }) => <QueryClientProvider client={client}>{children}</QueryClientProvider> });
     expect(screen.getByTestId('csr-CSR-2')).toHaveAttribute('aria-current', 'true');
-    expect(screen.getByTestId('csr-CSR-2')).toHaveFocus();
+    await waitFor(() => expect(screen.getByTestId('csr-CSR-2')).toHaveFocus());
     expect(screen.getByTestId('csr-CSR-1')).not.toHaveAttribute('aria-current');
     expect(screen.getByRole('heading', { name: 'Client material' })).toHaveAttribute('id', 'wo-material-client');
+  });
+
+  it('#3853 the request keeps the reading position when the shell moves to the top of the page after it', async () => {
+    // The request is already read (the link is opened a second time), so the section is complete before the shell's own effect runs.
+    h.query = ok({ ...HAND, requisitions: [REQ, { ...REQ, id: 'r2', number: 'CSR-2' }] });
+    const shellMoved = vi.fn();
+    const Shell = ({ children }: { children: ReactNode }) => {
+      const main = useRef<HTMLElement>(null);
+      useEffect(() => { main.current?.focus(); shellMoved(); }, []);
+      return <main ref={main} tabIndex={-1}>{children}</main>;
+    };
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(<Shell><ClientMaterialSection workOrderId="w" workOrderNumber="WO-42" projectId="p1" workOrderStatus="Issued" markedRequisitionId="r2" /></Shell>,
+      { wrapper: ({ children }) => <QueryClientProvider client={client}>{children}</QueryClientProvider> });
+    expect(shellMoved).toHaveBeenCalledTimes(1);
+    await waitFor(() => expect(screen.getByTestId('csr-CSR-2')).toHaveFocus());
   });
 
   it('shows further storekeepers and keeps the chosen name during a different search', async () => {

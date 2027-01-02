@@ -1744,3 +1744,58 @@ Deno.test({
     assertEquals(updateCalls.filter((c) => c.table === 'sales_invoices').length, 0, 'a payment update never touches the invoice mirror');
   },
 });
+
+// ── The bill of a payment request is linked to its request on the server ──
+
+const requestBill = (operation: 'create' | 'update' = 'create', over: Record<string, unknown> = {}) => ({
+  domain: 'procurement', operation, record: { id: 'req-1', erp_doc_kind: 'purchase-invoice', paymentRequestId: 'req-1', procurementId: 'proc-1', ...over } }) as never;
+const requestBillRow = { id: 'req-1', vi_number: 'ACC-PINV-2026-00900', amount: '100.00', erp_outstanding_amount: '100.00', erp_docstatus: 1, withheld_amount: '0.00' };
+function linkRig(insertError: { code: string; message: string } | null, linkError: { code: string; message: string } | null = null) {
+  const { client, calls } = makeFakeClient();
+  const from = client.from;
+  client.from = (table: string) => {
+    const real = from(table);
+    return { ...real, insert: async (row: unknown) => { await real.insert(row); return { error: insertError as never }; } };
+  };
+  const rpc = client.rpc;
+  client.rpc = (fn: string, args: Record<string, unknown>) => rpc(fn, args).then(() => ({ error: (fn === 'payment_request_link_erp_bill' ? linkError : null) as never }));
+  const write = (command: unknown, isReplay = false) =>
+    getReadModelWriter('procurement').upsert({ serviceClient: client as never, orgId: 'org-1', isReplay } as never, requestBillRow, command as never);
+  return { write, links: () => calls.filter((c) => c.method === 'payment_request_link_erp_bill').map((c) => c.args[0]), calls };
+}
+const codeOf = (write: Promise<void>) => write.then(() => 'no error', (e: { code?: string }) => e.code);
+const LINK = [{ p_request_id: 'req-1', p_invoice_id: 'req-1' }];
+
+Deno.test('the bill of a payment request is linked after its mirror row is written', async () => {
+  const rig = linkRig(null);
+  await rig.write(requestBill());
+  assertEquals(rig.links(), LINK);
+  const order = rig.calls.map((c) => c.method);
+  assert(order.indexOf('insert') < order.indexOf('payment_request_link_erp_bill'), 'the row comes first');
+});
+
+Deno.test('a repeat that finds the bill already written links it again', async () => {
+  const duplicate = { code: '23505', message: 'duplicate key' };
+  const replay = linkRig(duplicate);
+  assertEquals(await codeOf(replay.write(requestBill(), true)), '23505');
+  assertEquals(replay.links(), LINK);
+  const first = linkRig(duplicate);
+  assertEquals(await codeOf(first.write(requestBill())), '23505');
+  assertEquals(first.links(), [], 'a first write that collides is another bill');
+  const broken = linkRig({ code: '23502', message: 'null value' });
+  assertEquals(await codeOf(broken.write(requestBill(), true)), '23502');
+  assertEquals(broken.links(), []);
+});
+
+Deno.test('a link that the database refuses is not hidden, also on a repeat', async () => {
+  const refusal = { code: '23514', message: 'PR_BILL_MISMATCH: x' };
+  assertEquals(await codeOf(linkRig(null, refusal).write(requestBill())), '23514');
+  assertEquals(await codeOf(linkRig({ code: '23505', message: 'duplicate key' }, refusal).write(requestBill(), true)), '23514');
+});
+
+Deno.test('a direct bill is never linked', async () => {
+  const rig = linkRig(null);
+  await rig.write(requestBill('create', { paymentRequestId: undefined }));
+  await rig.write(requestBill('update', { paymentRequestId: undefined }));
+  assertEquals(rig.links(), []);
+});

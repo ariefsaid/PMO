@@ -23,7 +23,7 @@
     "owedUnknownCaption_one": "{{count}} balance unknown",
     "owedUnknownCaption_other": "{{count}} balances unknown",
     "receivablesHint": "Sum of known outstanding balances on open invoices, including tax. Draft and cancelled invoices are excluded.",
-    "payablesHint": "Unpaid supplier invoice balances (invoice amount less payments made), grouped by currency. Unknown balances are counted, not added.",
+    "payablesHint": "Unpaid supplier invoice balances (invoice amount with tax, less withheld tax, back-charges and payments), grouped by currency. Unknown balances are counted, not added.",
     "reportsHint": "Earned revenue minus invoiced revenue through the latest selected month, before tax.",
     "statementsHint": "Net profit from the latest available company profit and loss statement period.",
     "receivableBucketHint": "Known outstanding balances grouped by days past due. Not yet due includes balances due today or later.",

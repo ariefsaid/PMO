@@ -32,6 +32,9 @@ vi.mock('@/src/hooks/useEquipment', () => ({
   useSaveCosting: () => ({ mutateAsync: h.save, isPending: false }),
   useEndCosting: () => ({ mutateAsync: h.end, isPending: false }),
 }));
+// The home project and the monthly cost have their own tests.
+vi.mock('./HomeProjectSection', () => ({ HomeProjectSection: () => null }));
+vi.mock('./MonthlyCostSection', () => ({ MonthlyCostSection: () => null }));
 vi.mock('./ExpiryDocumentsCard', () => ({ ExpiryDocumentsCard: () => null })); // #2542: the documents card has its own test
 vi.mock('@/src/hooks/useProjects', () => ({
   useProjects: () => { throw new Error('the full project list must not be read'); },

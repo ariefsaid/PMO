@@ -102,7 +102,13 @@ export const RAIL_PARENT_FOR_PATH: Record<string, string> = {
   '/projects/work-in-hand': '/projects',
   // #2584: progress certificates are reached from Procurement and belong to it.
   '/subcontract-certificates': '/procurement',
+  // Payment lists are reached from Finance.
+  '/finance/payment-lists': '/finance',
 };
+
+/** The lists whose records open under `<list>/<id>`. A record reads as `<parent> > <list>`. */
+const recordListForPath = (pathname: string): string | undefined =>
+  /^(\/subcontract-certificates|\/finance\/payment-lists)\/[^/]+$/.exec(pathname)?.[1];
 
 /** Finance record routes remain addressable while their list parent is the Receivables area. */
 export function railParentForPath(pathname: string): string | undefined {
@@ -111,7 +117,10 @@ export function railParentForPath(pathname: string): string | undefined {
   if (/^\/(sales-invoices|incoming-payments)\/[^/]+$/.test(pathname)) return '/finance/receivables';
   // A work order's page (and its area tabs), and a safety day (which belongs to its work order), light Work orders only (#2518, #2596, #3282).
   if (/^\/work-orders\/[^/]+(\/[^/]+)?$/.test(pathname) || /^\/safety-days\/[^/]+$/.test(pathname)) return '/work-orders';
-  if (/^\/subcontract-certificates\/[^/]+$/.test(pathname)) return '/procurement';
+  // The payment lists have their own rail entry. Finance stays their parent in the breadcrumb.
+  if (/^\/finance\/payment-lists(\/[^/]+)?$/.test(pathname)) return '/finance/payment-lists';
+  const recordList = recordListForPath(pathname);
+  if (recordList) return RAIL_PARENT_FOR_PATH[recordList];
   if (/^\/stock\/transfers\/[^/]+(\/print)?$/.test(pathname)) return '/stock';
   // #3275: a person's clearance checklist stays inside the Clearance list.
   if (/^\/clearance\/[^/]+$/.test(pathname)) return '/clearance';
@@ -150,6 +159,7 @@ export const CHILD_PAGE_CRUMB: Record<string, { label: string; i18nKey: string }
   '/site-reports/crews': { label: 'Crews on time', i18nKey: 'siteReport:crews.title' }, // i18n-exempt: translated at render
   '/projects/work-in-hand': { label: 'Work in hand', i18nKey: 'workInHand:title' }, // i18n-exempt: translated at render
   '/subcontract-certificates': { label: 'Progress certificates', i18nKey: 'subcontractCertificates:title' }, // i18n-exempt: translated at render
+  '/finance/payment-lists': { label: 'Payment lists', i18nKey: 'paymentRequests:term.lists' }, // i18n-exempt: translated at render
 };
 
 /** Administration breadcrumb labels share the section registry. */
@@ -175,7 +185,7 @@ const administrationBreadcrumbForPath = (
   const sectionKey =
     ADMINISTRATION_SECTION_I18N_KEY[section as keyof typeof ADMINISTRATION_SECTION_I18N_KEY] ??
     ADMINISTRATION_SECTION_I18N_KEY.users;
-  const parentPath = section === 'exchange-rates' || section === 'labour-cost' || section === 'cost-attribution' ? '/administration/exchange-rates' : '/administration/users';
+  const parentPath = section === 'exchange-rates' || section === 'labour-cost' || section === 'fuel-price' || section === 'cost-attribution' ? '/administration/exchange-rates' : '/administration/users';
   return [
     {
       label: parentLabel,
@@ -304,9 +314,9 @@ export function breadcrumbForPath(
     ];
   }
 
-  // A certificate reads as Procurement > Progress certificates; the record header names the certificate itself.
-  if (/^\/subcontract-certificates\/[^/]+$/.test(pathname)) {
-    const list = '/subcontract-certificates';
+  // A certificate reads as Procurement > Progress certificates, and a payment list in the same way; the record header names the record itself.
+  const list = recordListForPath(pathname);
+  if (list) {
     const parent = MODULES.find((m) => m.path === RAIL_PARENT_FOR_PATH[list]);
     if (parent) return [
       { label: parent.label, ...(parent.labelKey ? { i18nKey: parent.labelKey } : {}), href: parent.path, onClick: () => navigate?.(parent.path) },
@@ -499,6 +509,8 @@ export function breadcrumbForPath(
                 ? { label: 'New meeting', i18nKey: 'meetings.form.newTitle' } // i18n-exempt: fallback label is replaced from i18nKey at render
                 : pathname === '/expenses/new'
                   ? { label: 'New expense claim', i18nKey: 'expenses.form.claimTitle' } // i18n-exempt: fallback label is replaced from i18nKey at render
+                  : pathname === '/payment-requests/new'
+                  ? { label: 'New request', i18nKey: 'paymentRequests:form.new' } // i18n-exempt: fallback label is replaced from i18nKey at render
                   : pathname === '/material-requests/new'
                     ? { label: 'New request', i18nKey: 'materialRequests:form.crumb' } // i18n-exempt: fallback label is replaced from i18nKey at render
                     : pathname === '/material-requests/settings'
@@ -557,6 +569,7 @@ export interface RecordLists {
   meetings?: { id: string; title: string }[];
   /** Expense claims resolve from the detail query cache; no additional list read. */
   expenses?: { id: string; claim_number?: string | null; title?: string | null }[];
+  paymentRequests?: { id: string; number: string | null; description: string | null }[];
   /** #1515: site floats resolve from the cached float list; the label is the project name. */
   imprestFloats?: { id: string; name: string }[];
   /** #1519: equipment assets resolve from the cached asset list; the label is the asset name. */
@@ -695,6 +708,12 @@ export function recordLabelForPath(
   if (expenseId) {
     const claim = lists.expenses?.find((item) => item.id === expenseId);
     return claim?.claim_number || claim?.title || undefined;
+  }
+
+  const paymentRequestId = idFrom('/payment-requests');
+  if (paymentRequestId) {
+    const request = lists.paymentRequests?.find((item) => item.id === paymentRequestId);
+    return request?.description || request?.number || undefined;
   }
 
   const equipmentAssetId = idFrom('/equipment/assets');

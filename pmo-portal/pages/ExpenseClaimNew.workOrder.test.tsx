@@ -12,6 +12,7 @@ import { ToastProvider } from '@/src/components/blocks/Toast';
 const h = vi.hoisted(() => ({
   capture: vi.fn(), navigate: vi.fn(), attribute: vi.fn(),
 }));
+vi.mock('./expenses/ExpensePurchaseField', () => ({ ExpensePurchaseField: () => null })); // its own journey: ExpenseClaimNew.purchase.test.tsx
 vi.mock('@/src/auth/usePermission', () => ({ usePermission: () => () => true }));
 vi.mock('@/src/auth/useAuth', () => ({ useAuth: () => ({ currentUser: { id: 'user-1' } }) }));
 vi.mock('./expenses/useOwnAdvanceOptions', () => ({ useOwnAdvanceOptions: () => ({ options: [], isPending: false, isError: false, refetch: vi.fn() }) }));

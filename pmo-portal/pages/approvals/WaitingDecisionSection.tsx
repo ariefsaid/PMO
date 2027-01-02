@@ -9,6 +9,7 @@ import type { WaitingDecisionRow } from '@/src/lib/db/waitingDecisions';
 import { useRowReturn, useRowReturnState } from '@/src/hooks/useRowReturn';
 import { useApprovalSearch } from './ApprovalSearchContext';
 import { matchesApprovalSearch } from './approvalSearch';
+import { PaymentRequestRow } from './PaymentRequestRow';
 
 /**
  * One inbox section for a kind the database lists (`my_waiting_decisions`): daily reports to validate, work orders to issue,
@@ -39,6 +40,7 @@ export const WaitingDecisionSection: React.FC<{ kind: DatabaseListedKind; entrie
             <li key={row.recordId} data-return-row={row.recordId} className="flex min-h-11 flex-wrap items-baseline justify-between gap-x-4 gap-y-1 py-3 first:pt-0 last:pb-0">
               <Link to={meta.href ? meta.href(row.recordId) : '/approvals'} state={returnState} data-return-open="record" onClick={(e) => remember(e, row.recordId, 'record')} className="min-w-0 break-words font-semibold text-primary-text hover:underline">{row.title}</Link>
               <span className="text-control text-muted-foreground">{t('waitingList:since', 'Waiting since {{date}}', { date: formatDay(row.createdAt) })}</span>
+              {kind === 'payment_request' && <PaymentRequestRow row={row} chosen={selectedRecordId === row.recordId} />}
             </li>
           ))}
         </ul>

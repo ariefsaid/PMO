@@ -20,27 +20,28 @@ export async function expectJobEvents(page: Page, id: string, expected: string[]
 /**
  * Press save and hold the job's save request (a POST, or `method`, to `/rest/v1/<path>`) before the server gets it. The jobs have
  * their `starts` before the press (`startsBefore` differs only where the press itself starts the job). While the save waits there
- * is no done; the done follows only once the save is let go.
+ * is no done; the done follows only once the save is let go. With `passFirst`, that many saves go through first and the next is held:
+ * it proves that the done of several saves waits for the last one.
  */
 export async function expectDoneOnlyAfterSave(
   page: Page,
   jobs: string | string[],
   path: string,
   save: () => Promise<void>,
-  { method = 'POST', starts = 1, startsBefore = starts, whileHeld }: { method?: string; starts?: number; startsBefore?: number; whileHeld?: () => Promise<void> } = {},
+  { method = 'POST', starts = 1, startsBefore = starts, passFirst = 0, whileHeld }: { method?: string; starts?: number; startsBefore?: number; passFirst?: number; whileHeld?: () => Promise<void> } = {},
 ): Promise<void> {
   const ids = [jobs].flat();
   const started = Array<string>(starts).fill('user_job_started');
   for (const id of ids) await expectJobEvents(page, id, started.slice(0, startsBefore));
   let release = () => {};
   const gate = new Promise<void>((resolve) => { release = resolve; });
-  let held = 0;
+  let sent = 0;
   await page.route((url) => url.pathname === `/rest/v1/${path}`, async (route) => {
-    if (route.request().method() === method) { held += 1; await gate; }
+    if (route.request().method() === method) { sent += 1; if (sent > passFirst) await gate; }
     await route.continue();
   });
   await save();
-  await expect.poll(() => held, { message: `the save ${method} ${path} is sent`, timeout: 20_000 }).toBeGreaterThan(0);
+  await expect.poll(() => sent, { message: `the save ${method} ${path} is sent`, timeout: 20_000 }).toBeGreaterThan(passFirst);
   for (const id of ids) await expectJobEvents(page, id, started);
   await whileHeld?.();
   release();

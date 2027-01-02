@@ -41,7 +41,7 @@ describe('Finance page reads', () => {
       open('Finance', true);
       await waitFor(() => expect(readLog).toContain('rpc:get_finance_hub_figures'));
       await waitFor(() => expect(readLog).toContain('sales_invoices'));
-      await waitFor(() => expect(readLog).toContain('procurements'));
+      await waitFor(() => expect(readLog).toContain('rpc:supplier_payables'));
       expect(readLog).not.toContain('budget_versions');
       expect(readLog).not.toContain('rpc:my_home_needs');
       release({ data: null, error: { message: 'offline' } });

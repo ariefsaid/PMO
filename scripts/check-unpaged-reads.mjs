@@ -250,11 +250,11 @@ const BOUNDED_NESTED = {
   ],
   'records of one purchase': [
     'procurement_quotations', 'procurement_receipts', 'procurement_invoices', 'purchase_requests', 'rfqs',
-    'purchase_orders', 'payments', 'procurement_status_events',
+    'purchase_orders', 'payments', 'procurement_status_events', 'payment_requests',
   ],
   'paged or limited in the query through referencedTable': [
     'equipment_status_days', 'rate_catalogue_rates', 'tasks', 'task_groups', 'work_orders',
-    'agent_runs',
+    'agent_runs', 'payment_request_import_rows',
   ],
 };
 

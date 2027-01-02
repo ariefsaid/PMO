@@ -176,35 +176,35 @@ $$;
 
 set local role authenticated;
 select pg_temp._as('27950000-0000-0000-0000-0000000000a1');
-select is((select coalesce(array_agg(x::text), '{}') from public.my_waiting_decisions() x),
+select is((select coalesce(array_agg((x.kind, x.record_id, x.project_id, x.title, x.created_at)::text), '{}') from public.my_waiting_decisions() x),
           (select coalesce(array_agg(x::text), '{}') from public.my_waiting_decisions_old_2795() x),
           '2795-01 Admin: the new list equals the 2765 list, row for row and in order');
 select cmp_ok((select count(*) from public.my_waiting_decisions())::int, '>', 0, '2795-02 Admin: the list is not empty, so the comparison is not vacuous');
 select pg_temp._as('27950000-0000-0000-0000-0000000000a2');
-select is((select coalesce(array_agg(x::text), '{}') from public.my_waiting_decisions() x),
+select is((select coalesce(array_agg((x.kind, x.record_id, x.project_id, x.title, x.created_at)::text), '{}') from public.my_waiting_decisions() x),
           (select coalesce(array_agg(x::text), '{}') from public.my_waiting_decisions_old_2795() x),
           '2795-01 Executive: the new list equals the 2765 list, row for row and in order');
 select pg_temp._as('27950000-0000-0000-0000-0000000000a3');
-select is((select coalesce(array_agg(x::text), '{}') from public.my_waiting_decisions() x),
+select is((select coalesce(array_agg((x.kind, x.record_id, x.project_id, x.title, x.created_at)::text), '{}') from public.my_waiting_decisions() x),
           (select coalesce(array_agg(x::text), '{}') from public.my_waiting_decisions_old_2795() x),
           '2795-01 a Project Manager: the new list equals the 2765 list, row for row and in order');
 select cmp_ok((select count(*) from public.my_waiting_decisions())::int, '>', 0, '2795-02 a Project Manager: the list is not empty, so the comparison is not vacuous');
 select pg_temp._as('27950000-0000-0000-0000-0000000000a6');
-select is((select coalesce(array_agg(x::text), '{}') from public.my_waiting_decisions() x),
+select is((select coalesce(array_agg((x.kind, x.record_id, x.project_id, x.title, x.created_at)::text), '{}') from public.my_waiting_decisions() x),
           (select coalesce(array_agg(x::text), '{}') from public.my_waiting_decisions_old_2795() x),
           '2795-01 another Project Manager: the new list equals the 2765 list, row for row and in order');
 select pg_temp._as('27950000-0000-0000-0000-0000000000a4');
-select is((select coalesce(array_agg(x::text), '{}') from public.my_waiting_decisions() x),
+select is((select coalesce(array_agg((x.kind, x.record_id, x.project_id, x.title, x.created_at)::text), '{}') from public.my_waiting_decisions() x),
           (select coalesce(array_agg(x::text), '{}') from public.my_waiting_decisions_old_2795() x),
           '2795-01 Finance: the new list equals the 2765 list, row for row and in order');
 select cmp_ok((select count(*) from public.my_waiting_decisions())::int, '>', 0, '2795-02 Finance: the list is not empty, so the comparison is not vacuous');
 select pg_temp._as('27950000-0000-0000-0000-0000000000a5');
-select is((select coalesce(array_agg(x::text), '{}') from public.my_waiting_decisions() x),
+select is((select coalesce(array_agg((x.kind, x.record_id, x.project_id, x.title, x.created_at)::text), '{}') from public.my_waiting_decisions() x),
           (select coalesce(array_agg(x::text), '{}') from public.my_waiting_decisions_old_2795() x),
           '2795-01 an Engineer: the new list equals the 2765 list, row for row and in order');
 select pg_temp._as('27950000-0000-0000-0000-0000000000b1');
-select is((select count(*) from (select * from public.my_waiting_decisions() except select * from public.my_waiting_decisions_old_2795()) d)::int
-        + (select count(*) from (select * from public.my_waiting_decisions_old_2795() except select * from public.my_waiting_decisions()) d)::int, 0,
+select is((select count(*) from (select kind, record_id, project_id, title, created_at from public.my_waiting_decisions() except select * from public.my_waiting_decisions_old_2795()) d)::int
+        + (select count(*) from (select * from public.my_waiting_decisions_old_2795() except select kind, record_id, project_id, title, created_at from public.my_waiting_decisions()) d)::int, 0,
   '2795-03 a second organisation: the new list and the 2765 list differ in no row, either way');
 select is((select count(*) from public.my_waiting_decisions() where record_id not in ('27950000-0000-0000-0000-0000000000e9', '27950000-0000-0000-0000-0000000000f9', '27950000-0000-0000-0000-0000000000c9'))::int, 0,
   '2795-04 a second-organisation caller is never shown the first organisation''s records');

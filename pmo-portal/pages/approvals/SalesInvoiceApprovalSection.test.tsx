@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen } from '@testing-library/react';
+import { act, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import React from 'react';
 import { ToastProvider } from '@/src/components/blocks/Toast';
@@ -61,6 +61,8 @@ import { SalesInvoiceApprovalSection } from './SalesInvoiceApprovalSection';
 import { SalesInvoiceApprovalPreview } from './SalesInvoiceApprovalRow';
 import { FinanceI18nTestProvider } from '@/test/financeI18nTestProvider';
 import { MemoryRouter } from 'react-router';
+import { trackJobStarted } from '@/src/lib/analytics/jobs';
+import { jobTap, resetJobTap } from '@/src/test/jobTap';
 import { within } from '@testing-library/react';
 
 const draft = (over: Partial<SalesInvoiceRow> = {}): SalesInvoiceRow => ({
@@ -347,6 +349,31 @@ describe('SalesInvoiceApprovalSection (#784)', () => {
     await user.click(screen.getByRole('button', { name: 'Approve invoice' }));
     expect(await findToastAnnouncement('alert', /approver must differ from author/)).toBeInTheDocument();
     expect(screen.getByRole('region', { name: 'Customer invoices awaiting you' })).toHaveTextContent('Site survey');
+  });
+
+  const approveFromQueue = async () => {
+    resetJobTap();
+    trackJobStarted('AR-2'); // the queue page sends the start
+    const user = userEvent.setup();
+    renderSection();
+    await expand(user);
+    await user.click(within(region()).getByRole('button', { name: 'Approve' }));
+    await user.click(screen.getByRole('button', { name: 'Approve invoice' }));
+    expect(h.submit).toHaveBeenCalledTimes(1);
+  };
+  it('E13 AR-2 is done only after the approval saves', async () => {
+    let saved = () => {};
+    h.submit.mockReturnValue(new Promise<void>((resolve) => { saved = resolve; }));
+    await approveFromQueue();
+    expect(jobTap()).toEqual(['started:AR-2']);
+    await act(async () => saved());
+    expect(jobTap()).toEqual(['started:AR-2', 'done:AR-2']);
+  });
+  it('E13 AR-2 a refused approval sends no done', async () => {
+    h.submit.mockRejectedValue(new Error('refused'));
+    await approveFromQueue();
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(jobTap()).toEqual(['started:AR-2']);
   });
 
   it('selectedInvoiceId isolates a single draft when multiple drafts are awaiting approval', () => {

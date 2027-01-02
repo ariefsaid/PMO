@@ -22,6 +22,7 @@ const open: NavVisibility = {
   leaveEnabled: true,
   clearanceEnabled: true,
   safetyEnabled: true,
+  paymentRequestsEnabled: true,
   mayOrderPurchases: false,
   may: () => true,
 };
@@ -96,17 +97,30 @@ describe('navigation registry — presence and gate per entry and viewer role', 
   });
 });
 
+describe('payment requests in the menu', () => {
+  it.each([false, undefined])('hides both entries while the switch reads %s', (paymentRequestsEnabled) => {
+    const paths = railPaths({ paymentRequestsEnabled });
+    expect(paths).not.toContain('/payment-requests');
+    expect(paths).not.toContain('/finance/payment-lists');
+  });
+  it('places the request list after Expenses and the payment lists after Payables', () => {
+    const paths = NAV_REGISTRY.map((entry) => entry.path);
+    expect(paths.indexOf('/payment-requests')).toBe(paths.indexOf('/expenses') + 1);
+    expect(paths.indexOf('/finance/payment-lists')).toBe(paths.indexOf('/finance/payables') + 1);
+  });
+});
+
 // The app-menu audience before this refactor, independent of the registry's audience fields.
 // A = Admin, X = Executive, P = Project Manager, F = Finance, E = Engineer.
 const APP_AUDIENCES: Record<string, string> = {
   '/approvals': 'AXPF', '/': 'AXPFE', '/sales': 'AXPF', '/companies': 'AXPF', '/contacts': 'AXPF',
   '/projects': 'AXPFE', '/work-orders': 'AXPFE', '/procurement': 'AXPFE', '/stock': 'AXPFE',
-  '/equipment': 'AXPFE', '/equipment/assets': 'AXPFE', '/safety': 'AXPFE', '/site-reports': 'AXPFE', '/daily-sales': 'AXPFE',
+  '/equipment': 'AXPFE', '/equipment/assets': 'AXPFE', '/safety': 'AXPFE', '/site-reports': 'AXPFE', '/daily-sales': 'AXPFE', '/daily-profit': 'AXPFE',
   '/people': 'AXPFE', '/crews': 'AXPFE', '/leave': 'AXPFE', '/clearance': 'AXPFE', '/expiring-documents': 'AXPFE',
   '/companies?type=Vendor': 'APF', '/incidents': 'AXPFE', '/meetings': 'AXPFE', '/calendar': 'AXPFE',
   '/finance': 'AXF', '/finance/billing-board': 'AXF', '/finance/billing-plan': 'PE',
-  '/finance/receivables': 'AXF', '/finance/payables': 'AXF', '/finance/reports': 'AXF',
-  '/finance/statements': 'AXF', '/journals': 'AXF', '/timesheets': 'AXPE', '/expenses': 'AXPFE',
+  '/finance/receivables': 'AXF', '/finance/payables': 'AXF', '/finance/payment-lists': 'AXF', '/finance/reports': 'AXF',
+  '/finance/statements': 'AXF', '/journals': 'AXF', '/timesheets': 'AXPE', '/expenses': 'AXPFE', '/payment-requests': 'AXPFE',
   '/imprest': 'AXPF', '/material-requests': 'AXPFE', '/my-tasks': 'APFE', '/views': 'AXPFE',
   '/administration': 'AXPF',
 };

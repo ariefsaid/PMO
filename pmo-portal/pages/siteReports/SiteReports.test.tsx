@@ -11,7 +11,7 @@ const h = vi.hoisted(() => ({
   realRole: 'Finance',
   builtInRole: null as string | null,
   validateRoles: [] as string[],
-  stepsFailed: false,
+  stepsFailed: false, stepsPending: false,
   stepsRefetch: vi.fn(),
   steps: undefined as { checkStep: boolean; enterRoles: string[]; builtInRolesEnabled: boolean } | undefined,
   rows: [] as unknown[],
@@ -24,7 +24,7 @@ const h = vi.hoisted(() => ({
 vi.mock('@/src/hooks/useCrews', () => ({ useCrews: () => ({ data: h.crews }) }));
 vi.mock('@/src/hooks/useDailySiteReports', () => ({
   useDailyReportValidateRoles: () => ({ data: h.validateRoles, isPending: false, isError: false }),
-  useDailyReportSteps: () => ({ data: h.steps, isPending: false, isError: h.stepsFailed, refetch: h.stepsRefetch }),
+  useDailyReportSteps: () => ({ data: h.steps, isPending: h.stepsPending, isError: h.stepsFailed, refetch: h.stepsRefetch }),
   useDailySiteReports: (filter: unknown, page: number) => { h.calls.push([filter, page]); return { data: { rows: h.rows, hasMore: h.hasMore }, isPending: false, isError: h.listError, refetch: vi.fn() }; },
   useDailySiteReportStatusCounts: () => ({ data: h.counts }),
   useDsrValidationQueue: () => ({ data: h.queue, isPending: false, isError: false, refetch: vi.fn() }),
@@ -40,7 +40,7 @@ import { viewMenu } from '@/src/test/pickView';
 const row = (id: string, status: string, crew_name: string | null = null, person_name: string | null = null) => ({ id, work_date: '2026-03-10', work_order_label: `WO ${id}`, author_name: 'Field One', status, crew_name, person_name });
 const renderAt = (url = '/site-reports') => render(<QueryClientTestProvider><MemoryRouter initialEntries={[url]}><SiteReports /></MemoryRouter></QueryClientTestProvider>);
 
-beforeEach(() => { h.queueError = false; h.realRole = 'Finance'; h.builtInRole = null; h.validateRoles = []; h.steps = undefined; h.stepsFailed = false; h.rows = []; h.hasMore = false; h.listError = false; h.queue = []; h.calls.length = 0; h.crews = [{ id: 'c1', code: 'CR-1', name: 'Pipe crew' }]; });
+beforeEach(() => { h.queueError = false; h.realRole = 'Finance'; h.builtInRole = null; h.validateRoles = []; h.steps = undefined; h.stepsFailed = false; h.stepsPending = false; h.rows = []; h.hasMore = false; h.listError = false; h.queue = []; h.calls.length = 0; h.crews = [{ id: 'c1', code: 'CR-1', name: 'Pipe crew' }]; });
 
 describe('site reports list', () => {
   it('lets a reviewer identify and open each report from its row', () => {
@@ -117,6 +117,23 @@ describe('site reports list', () => {
     expect(within(viewMenu(/^Status$/)).queryByRole('option', { name: /Waiting for check/ })).toBeNull();
     expect(within(viewMenu(/^Status$/)).getByRole('option', { name: /All reports/ })).toHaveTextContent('9');
     expect(h.calls.at(-1)).toEqual([{}, 0]);
+  });
+
+  it('REQ-15 until the check settings answer, the list offers no status choices and gives no total that may be wrong', () => {
+    h.stepsPending = true; h.hasMore = true;
+    h.rows = [row('a', 'waiting_check'), row('b', 'draft')];
+    const tree = <QueryClientTestProvider><MemoryRouter initialEntries={['/site-reports']}><SiteReports /></MemoryRouter></QueryClientTestProvider>;
+    const { rerender } = render(tree);
+    // The rows are there; a choice without "Waiting for check", or a total of 9 for 11 reports, would be a wrong answer.
+    expect(screen.getByRole('link', { name: /WO a/ })).toBeInTheDocument();
+    expect(screen.queryByRole('option', { name: /All reports/ })).toBeNull();
+    expect(screen.getAllByRole('group', { name: 'Status loading' }).length).toBeGreaterThan(0);
+    expect(document.body).not.toHaveTextContent(/\b9\b/);
+
+    h.stepsPending = false; h.steps = { checkStep: true, enterRoles: [], builtInRolesEnabled: true };
+    rerender(<QueryClientTestProvider><MemoryRouter initialEntries={['/site-reports']}><SiteReports /></MemoryRouter></QueryClientTestProvider>);
+    expect(within(viewMenu(/^Status$/)).getByRole('option', { name: /Waiting for check/ })).toHaveTextContent('2');
+    expect(within(viewMenu(/^Status$/)).getByRole('option', { name: /All reports/ })).toHaveTextContent('11');
   });
 
   it('REQ-15 when the check settings cannot be read, an old Waiting for check address shows every report', () => {

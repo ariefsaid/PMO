@@ -25,7 +25,8 @@ const h = vi.hoisted(() => ({
 }));
 // The export reads every page of the filter itself: two windows here, of which the screen holds the first.
 vi.mock('@/src/lib/repositories', () => ({
-  repositories: { dailySiteReport: { list: async (_filter: unknown, page: number) => (page === 0 ? { rows: h.rows, hasMore: true } : { rows: [h.rows[0]], hasMore: false }) } },
+  repositories: { dailySiteReport: { list: async (_filter: unknown, page: number) => (page === 0 ? { rows: h.rows, hasMore: true } : { rows: [h.rows[0]], hasMore: false }),
+    steps: async () => ({ checkStep: false, enterRoles: [], checkRoles: [], validateRoles: [], checkerSeesRevenue: false, builtInRolesEnabled: true }) } },
 }));
 vi.mock('@/src/hooks/useCrews', () => ({ useCrews: () => ({ data: h.crews }) }));
 vi.mock('@/src/hooks/useDailySiteReports', async (importOriginal) => ({
@@ -47,6 +48,8 @@ import { viewMenu, pickView } from '@/src/test/pickView';
 const row = (id: string, status: string, crew_name: string | null = null) => ({
   id, work_date: '2026-03-10', work_order_label: `WO ${id}`, author_name: 'Field One', status, crew_name, person_name: null,
 });
+/** The status choices show once the check setting has answered. */
+const statusChoices = () => screen.findByRole('combobox', { name: /^Status$/ });
 const renderPage = (url = '/site-reports') => render(
   <QueryClientTestProvider><MemoryRouter initialEntries={[url]}><SiteReports /></MemoryRouter></QueryClientTestProvider>,
 );
@@ -68,6 +71,7 @@ describe('#3284 the Quantity Surveyor finds, filters and exports on /site-report
     h.rows = [{ ...row('a', 'submitted', 'Pipe crew'), work_date: '2026-03-01' }];
     renderPage();
     expect(screen.queryByTestId('dsr-queue')).toBeNull();
+    await statusChoices();
     const tab = within(viewMenu(/^Status$/)).getByRole('option', { name: /Waiting to validate/ });
     expect(tab).toHaveTextContent('3');
     expect(screen.getByTestId('dsr-waiting')).toHaveTextContent(/\d+ days/);
@@ -79,6 +83,7 @@ describe('#3284 the Quantity Surveyor finds, filters and exports on /site-report
   it('narrows the list by status and by crew, and the read follows the choice', async () => {
     h.rows = [row('a', 'submitted', 'Pipe crew'), row('b', 'draft')];
     renderPage('/site-reports?crew=c1');
+    await statusChoices();
     // The status pills are the block's toggle strip; the crew chip rides the address.
     await pickView(/^Status$/, 'Waiting to validate');
     await waitFor(() => expect(h.calls.at(-1)).toEqual([{ status: 'submitted', crewId: 'c1' }, 0]));

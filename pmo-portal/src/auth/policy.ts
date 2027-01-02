@@ -127,6 +127,7 @@ export type Entity =
   | 'rateCatalogue'
   | 'dailySiteReport'
   | 'dailySiteReportRevenue'
+  | 'dailyProfit'
   | 'safetyDay'
   | 'safetyLists'
   | 'quantityChange'
@@ -138,6 +139,8 @@ export type Entity =
   | 'workOrderAcceptance'
   | 'surveyRecord'
   | 'expenseClaim'
+  | 'paymentRequest'
+  | 'paymentList'
   | 'imprestFloat'
   | 'imprestPlan'
   | 'imprestReplenishment'
@@ -525,6 +528,13 @@ const expiryDocumentRenew: Predicate = (role, ctx) =>
 /** 2895: the Billing Officer job role runs billing steps only; Finance raises, approves and pays (refuse_billing_officer). */
 const notBillingOfficer = (p: Predicate): Predicate => (role, ctx) => !holds(ctx, 'billing_officer') && p(role, ctx);
 const allowUnlessViewOnly = (set: Role[]): Predicate => (role, ctx) => has(set, role) && ctx.record?.viewOnly !== true;
+/** A full, active account that acts as itself: the base of every payment request write (the functions of 3231 to 3267 refuse the rest). */
+const paymentActor = (role: Role | null, ctx: PolicyContext): boolean =>
+  has(ALL, role) && !isLightRoleKey(ctx.builtInRoleKey) && ctx.activeMember !== false && ctx.record?.viewOnly !== true;
+const paymentWriter = (set: Role[]): Predicate => (role, ctx) => paymentActor(role, ctx) && has(set, role);
+const isRequester = (ctx: PolicyContext): boolean => !!ctx.currentUserId && ctx.record?.requester_id === ctx.currentUserId;
+const requestStatusIn = (ctx: PolicyContext, statuses: string[]): boolean => statuses.includes(ctx.record?.status ?? '');
+const ownUnsentRequest: Predicate = (role, ctx) => paymentActor(role, ctx) && isRequester(ctx) && requestStatusIn(ctx, ['draft', 'returned']);
 /** Mirror of migration 3039's write gate: active, non-light Admin only (view-as is view-only). */
 const activeNonLightAdmin: Predicate = (role, ctx) =>
   has(ADMIN, role) && !isLightRoleKey(ctx.builtInRoleKey) && ctx.activeMember !== false && ctx.record?.viewOnly !== true;
@@ -708,6 +718,8 @@ const POLICY: Partial<Record<Entity, Partial<Record<Action, Predicate>>>> = {
   // 2046: the Project Control Manager reads revenue on every project of its organisation (dsr_may_see_revenue); it writes none.
   // 3185: the Operational Manager reads it too, on this report and on its work order's validated total only (dsr_may_see_daily_revenue).
   dailySiteReportRevenue: { view: (role, ctx) => has(DSR_REVENUE, role) || isOwnProjectPm(role, ctx) || holds(ctx, 'project_control_manager') || holds(ctx, 'operational_manager') || (holds(ctx, 'quantity_surveyor') && ctx.record?.status === 'validated' && ctx.record?.qs_report_revenue_enabled === true) || dsrCheckerRevenue(role, ctx) },
+  // Daily profit: the screen, its menu entry and the item on a project. The database decides for each project (dp_may_read).
+  dailyProfit: { view: (role, ctx) => has(MASTER_DATA, role) || holds(ctx, 'project_control_manager') || holds(ctx, 'operational_manager') },
   /**
    * Daily safety records (#2596, 1410-1414). UX ONLY. Mirrors safety_may_enter: Admin, Engineer, or the project's own PM
    * enter, submit and correct; every active member reads counts; worker names and photos follow OD-DSF-6
@@ -993,6 +1005,31 @@ const POLICY: Partial<Record<Entity, Partial<Record<Action, Predicate>>>> = {
           !!ctx.currentUserId &&
           ctx.record?.claimant_id === ctx.currentUserId &&
           (ctx.record?.status === 'Draft' || ctx.record?.status === 'Rejected'))),
+  },
+  /**
+   * Payment requests (3230 to 3267). Visibility only: the database functions decide. A `paused` record belongs to an organisation whose
+   * connected system owns purchases and is not released. `holdsStep` is the server's answer that the person holds an open step.
+   */
+  paymentRequest: {
+    view: (role, ctx) => has(ALL, role) && !isLightRoleKey(ctx.builtInRoleKey) && ctx.activeMember !== false,
+    create: paymentWriter(ALL),
+    edit: ownUnsentRequest,
+    send: ownUnsentRequest,
+    cancel: (role, ctx) => paymentActor(role, ctx) && requestStatusIn(ctx, ['draft', 'waiting', 'returned']) && (
+      isRequester(ctx) || (notBillingOfficer(allow(['Admin', 'Finance']))(role, ctx) && (ctx.record?.status === 'returned' || ctx.record?.paused === true))),
+    decide: notBillingOfficer((role, ctx) => paymentActor(role, ctx) && has([...APPROVER_ROLES], role) && ctx.record?.holdsStep === true && !isRequester(ctx)),
+    reassign: notBillingOfficer(paymentWriter(['Finance'])), // takes over the returned request of a member who is no longer active
+    link: notBillingOfficer(paymentWriter(['Finance'])), // moves the request to its real order
+    manage: paymentWriter(ADMIN),
+  },
+  /** Payment lists (3249): Finance builds and sends, the named Executive or Admin decides, Finance and Admin pay. The Billing Officer reads no payment, so no list. */
+  paymentList: {
+    view: notBillingOfficer((role, ctx) => has(MONEY_AUTHORITY, role) && !isLightRoleKey(ctx.builtInRoleKey) && ctx.activeMember !== false),
+    create: notBillingOfficer(paymentWriter(['Finance'])),
+    edit: notBillingOfficer(paymentWriter(['Finance'])),
+    send: notBillingOfficer(paymentWriter(['Finance'])),
+    decide: (role, ctx) => paymentActor(role, ctx) && has(['Admin', 'Executive'], role) && !!ctx.currentUserId && ctx.record?.decider_id === ctx.currentUserId,
+    pay: notBillingOfficer(paymentWriter(['Admin', 'Finance'])),
   },
   /**
    * Site imprest (#1515, 0422-0424). Floats, plans and replenishments are visible to approval rank (RLS). Status moves

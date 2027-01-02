@@ -74,25 +74,31 @@ describe('sourceLink with property-name keys', () => {
   });
 });
 
-const flags = vi.hoisted(() => ({ clearance: false, leave: false, safety: false, order: false }));
+const flags = vi.hoisted(() => ({ clearance: false, paymentRequests: false, leave: false, safety: false, order: false }));
 vi.mock('@/src/auth/impersonation', () => ({
   useOptionalRealRole: () => 'Admin',
   useEffectiveRole: () => ({ effectiveRole: 'Admin', realRole: 'Admin' }),
 }));
 vi.mock('@/src/auth/usePermission', () => ({ usePermission: () => () => true }));
 vi.mock('@/src/hooks/useOrgFeatures', () => ({ useOrgFeatures: () => ({ data: undefined }) }));
-vi.mock('@/src/hooks/useClearanceMenuOn', () => ({ useClearanceMenuOn: () => flags.clearance }));
+vi.mock('@/src/hooks/useClearanceMenuOn', () => ({ useClearanceMenuOn: () => flags.clearance, useMenuSwitchOn: (key: string) => key === 'paymentRequests' && flags.paymentRequests }));
 vi.mock('@/src/hooks/useLeaveEnabled', () => ({ useLeaveEnabled: () => flags.leave }));
 vi.mock('@/src/hooks/useSafetyMenuOn', () => ({ useSafetyMenuOn: () => flags.safety }));
 vi.mock('@/src/hooks/useOrderJobRoles', () => ({ useMayOrderPurchases: () => flags.order }));
 
 describe('useListPathAccess uses the menu inputs', () => {
-  beforeEach(() => { flags.clearance = false; flags.leave = false; flags.safety = false; flags.order = false; });
+  beforeEach(() => { flags.clearance = false; flags.paymentRequests = false; flags.leave = false; flags.safety = false; flags.order = false; });
   it('offers the clearance list only where the organisation switched clearance on', async () => {
     const { useListPathAccess } = await import('./useListPathAccess');
     expect(renderHook(() => useListPathAccess()).result.current.has('/clearance')).toBe(false);
     flags.clearance = true;
     expect(renderHook(() => useListPathAccess()).result.current.has('/clearance')).toBe(true);
+  });
+  it('offers the payment requests only where the organisation switched them on', async () => {
+    const { useListPathAccess } = await import('./useListPathAccess');
+    expect(renderHook(() => useListPathAccess()).result.current.has('/payment-requests')).toBe(false);
+    flags.paymentRequests = true;
+    expect(renderHook(() => useListPathAccess()).result.current.has('/payment-requests')).toBe(true);
   });
   it('still offers the always-on pages', async () => {
     const { useListPathAccess } = await import('./useListPathAccess');

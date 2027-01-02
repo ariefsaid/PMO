@@ -218,6 +218,7 @@ vi.mock('./admin/BudgetAccountMap', () => ({ default: () => {
 // #775 phase B — proven by its own test (AC-EXP-130); kept off the network here like its BudgetAccountMap sibling.
 vi.mock('./admin/ExpenseAccountMap', () => ({ default: () => <div id="expense-account-map" tabIndex={-1} /> }));
 vi.mock('./admin/CostAttribution', () => ({ default: () => <div id="cost-attribution" tabIndex={-1}>Cost attribution panel</div> }));
+vi.mock('./admin/dailyProfit/FuelPriceCard', () => ({ default: () => <h2>Fuel price card</h2> }));
 vi.mock('./admin/labour/LabourCost', () => ({ default: () => <h1>Labour cost panel</h1> }));
 vi.mock('@/src/components/admin/AgentCostMetrics', () => ({
   AgentCostMetrics: () => <div>Agent cost metrics</div>,
@@ -377,6 +378,7 @@ describe('Administration route-backed shell', () => {
       '/administration/document-types',
       '/administration/exchange-rates',
       '/administration/labour-cost',
+      '/administration/fuel-price',
       '/administration/cost-attribution',
     ]);
     await userEvent.click(within(nav).getByRole('link', { name: 'Cost attribution' }));
@@ -384,6 +386,16 @@ describe('Administration route-backed shell', () => {
     expect(screen.getByRole('link', { name: 'Cost attribution' })).toHaveAttribute('aria-current', 'page');
     expect(screen.queryByTestId('administration-panel-accounting')).not.toBeInTheDocument();
     expect(panelMounts.accounting).toBe(0);
+  });
+
+  it('REQ-24: Finance opens the fuel price from the menu, and sees no other project setting', async () => {
+    renderShell('/administration/exchange-rates', 'Finance');
+    const nav = await screen.findByRole('navigation', { name: 'Administration sections' });
+    await userEvent.click(within(nav).getByRole('link', { name: 'Fuel price' }));
+    const panel = await screen.findByTestId('administration-panel-fuel-price');
+    expect(within(panel).getByText('Fuel price card')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Fuel price' })).toHaveAttribute('aria-current', 'page');
+    expect(screen.queryByTestId('administration-panel-projects')).not.toBeInTheDocument();
   });
 
   it('AC-CAT-017: Finance is still refused the rest of Accounting setup', async () => {
@@ -643,7 +655,7 @@ describe('AC-ADMIA-005 / Task 8 — administration shell navigation semantics', 
     const links = within(nav).getAllByRole('link');
     expect(links.map((l) => l.getAttribute('href'))).toEqual([
       '/administration/users', '/administration/people', '/administration/document-types', '/administration/leave-phone', '/administration/site-clearance', '/crews?view=tools',
-      '/administration/accounting', '/administration/accounting#accounting-approvals', '/administration/accounting#accounting-posting',
+      '/administration/accounting', '/administration/accounting#accounting-approvals', '/administration/accounting#accounting-posting', '/administration/accounting#accounting-payment-requests',
       '/administration/setup-workflows', '/finance/billing-plan', '/finance/billing-board', '/administration/exchange-rates', '/administration/labour-cost', '/administration/cost-attribution',
       '/administration/purchase-types', '/administration/material-requests', '/administration/stock-receiving', '/administration/accounting#accounting-orders',
       '/administration/stock-transfers',
@@ -761,6 +773,7 @@ const SECTION_BEHAVIOUR: Array<{ id: string; nav: Role[]; gate: Role[] }> = [
   { id: 'terminology', nav: ['Admin', 'Executive'], gate: ['Admin', 'Executive'] },
   { id: 'document-categories', nav: ['Admin'], gate: ['Admin'] },
   { id: 'labour-cost', nav: ['Admin', 'Executive', 'Finance'], gate: ['Admin', 'Executive', 'Finance'] },
+  { id: 'fuel-price', nav: ['Finance'], gate: ['Admin', 'Finance'] },
   { id: 'cost-attribution', nav: ['Admin', 'Executive', 'Finance'], gate: ['Admin', 'Executive', 'Finance'] },
   { id: 'scheduled-reports', nav: ['Admin'], gate: ['Admin'] },
   { id: 'usage', nav: [], gate: [] },
@@ -787,7 +800,7 @@ describe('Administration section behavior for each viewer role (#2986)', () => {
       if (gate.includes(role)) {
         await screen.findByTestId(`administration-panel-${id}${id === 'document-categories' ? '-section' : ''}`);
       } else {
-        await screen.findByText(/Administration is an Admin, Executive, or platform Operator area|Exchange rates are available|Document categories are managed|Scheduled reports are managed|Operator-only access/i);
+        await screen.findByText(/Administration is an Admin, Executive, or platform Operator area|Exchange rates are available|Document categories are managed|Fuel price is open to|Scheduled reports are managed|Operator-only access/i);
         expect(screen.queryByTestId(`administration-panel-${id}${id === 'document-categories' ? '-section' : ''}`)).not.toBeInTheDocument();
       }
     }, 10000,
