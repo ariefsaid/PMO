@@ -21,7 +21,6 @@
   "cancel": "Cancel",
   "save": "Save",
   "close": "Close",
-  "retry": "Try again",
   "readFailed": "The payment list could not be loaded",
   "readFailedSub": "The connection or the server has a problem.",
   "notFound": "Payment list not found",
@@ -31,15 +30,13 @@
   "actionFailed": "The change was not saved",
   "index": {
     "empty": "No payment lists yet",
-    "noMatch": "No payment lists match these filters",
     "failed": "Payment lists could not be loaded",
     "table": "Payment lists",
     "list": "List",
     "status": "Status",
     "amount": "Amount",
     "paidOf": "{{paid}} of {{count}} paid",
-    "open": "Open payment list {{title}}",
-    "allStatuses": "All statuses"
+    "open": "Open payment list {{title}}"
   },
   "create": {
     "date": "Planned date",
@@ -146,7 +143,7 @@
     "paidCount": "{{count}} already paid",
     "noComment": "No comment",
     "paidOn": "Paid {{date}}",
-    "ref": "Ref. {{reference}}",
+    "ref": "Reference {{reference}}",
     "part": "{{paid}} paid, {{open}} left",
     "record": "Record payment",
     "recordFor": "Record payment of {{bill}}",
@@ -211,7 +208,6 @@
     "kept": "Your selection stays.",
     "selected": "{{count}} selected · {{total}}",
     "actions": "Selected purchases",
-    "export": "Export selection",
     "foot": "Only unpaid bills go on the list."
   },
   "payables": {

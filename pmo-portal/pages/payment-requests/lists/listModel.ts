@@ -1,5 +1,5 @@
 import { toCents } from '@/src/lib/moneyCents';
-import type { PaymentListDecision, PaymentListLine, PaymentListStatus } from '@/src/lib/paymentRequests/contract';
+import type { PaymentListDecision, PaymentListDetail, PaymentListLine, PaymentListStatus } from '@/src/lib/paymentRequests/contract';
 import type { Tone } from '@/src/components/blocks/tone';
 
 /** What the supplier receives for a line in total: what is still open and what this list paid. */

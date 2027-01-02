@@ -27,7 +27,7 @@ describe('paying a payment list', () => {
     show(ready([line(1, { ...pay, open_amount: 0, paid_amount: 1000, paid_at: '2026-11-12T03:00:00Z', reference: 'TRF-88213' }), line(2, pay)]));
     const row = within(screen.getByTestId('list-line-l1'));
     expect(row.getByText(/^Paid 12 Nov/)).toBeInTheDocument();
-    expect(row.getByText('Ref. TRF-88213')).toBeInTheDocument();
+    expect(row.getByText('Reference TRF-88213')).toBeInTheDocument();
     expect(row.queryByRole('button')).not.toBeInTheDocument();
     expect(screen.getByTestId('total-paid')).toHaveTextContent('IDR 1,000');
     expect(screen.getByTestId('total-to-pay')).toHaveTextContent('IDR 2,000');

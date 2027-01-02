@@ -45,7 +45,7 @@ const PositionField: React.FC<{ line: PaymentListLine; last: number; onMove: (po
       value={text} inputMode="numeric" autoComplete="off" aria-label={t('build.position', { bill: line.title })}
       onChange={(e) => setText(e.target.value)} onFocus={(e) => e.target.select()} onBlur={commit}
       onKeyDown={(e) => { if (e.key === 'Enter') e.currentTarget.blur(); if (e.key === 'Escape') setText(String(line.position)); }}
-      className="w-10 border-transparent bg-transparent px-1 font-medium tabular-nums hover:enabled:border-input focus:bg-card"
+      className="w-10 border-transparent bg-transparent px-1 font-medium tabular-nums hover:enabled:border-input"
     />
   );
 };

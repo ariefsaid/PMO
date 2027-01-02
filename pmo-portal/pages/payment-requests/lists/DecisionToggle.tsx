@@ -8,7 +8,7 @@ import type { PaymentListDecision } from '@/src/lib/paymentRequests/contract';
 /** "Pay" or "Not now" for one bill. The name of the group holds the name of the bill. */
 export const DecisionToggle: React.FC<{ bill: string; value: PaymentListDecision | null; onChange: (value: PaymentListDecision) => void; large?: boolean; disabled?: boolean }> = ({ bill, value, onChange, large = false, disabled }) => {
   const { t } = useTranslation('paymentLists');
-  const size = large ? 'h-[42px]' : undefined;
+  const size = large ? 'h-11' : undefined;
   return (
     <ToggleGroup aria-label={t('decide.group', { bill })} value={value} onValueChange={onChange} disabled={disabled} className={cn(large && 'min-w-0 flex-1')}>
       <ToggleGroupItem value="pay" className={size}>{value === 'pay' && <Icon name="check" aria-hidden />}{t('decide.pay')}</ToggleGroupItem>

@@ -17,7 +17,7 @@ function ToggleGroup<Value extends string>({ className, value, onValueChange, ..
       data-slot="toggle-group"
       value={value}
       onValueChange={(next) => onValueChange(next as Value)}
-      className={cn("inline-flex w-fit items-stretch overflow-hidden rounded-md border border-border bg-card has-focus-visible:ring-3 has-focus-visible:ring-ring/50", className)}
+      className={cn("inline-flex w-fit items-stretch rounded-md has-focus-visible:ring-3 has-focus-visible:ring-ring/50", className)}
       {...props}
     />
   )
@@ -31,10 +31,10 @@ function ToggleGroupItem({ className, tone = "primary", ...props }: Radio.Root.P
     <Radio.Root
       data-slot="toggle-group-item"
       className={cn(
-        "inline-flex h-[30px] min-w-21 border-border [&:not(:first-child)]:border-s flex-1 cursor-pointer items-center justify-center gap-1.5 px-3 text-control font-medium whitespace-nowrap text-foreground outline-none select-none hover:bg-muted focus-visible:underline focus-visible:underline-offset-4 data-disabled:cursor-default data-disabled:opacity-60 [&_svg]:size-4 [&_svg]:shrink-0",
+        "relative -ms-px inline-flex h-8 min-w-21 flex-1 border border-border bg-card first-of-type:ms-0 first-of-type:rounded-s-md last-of-type:rounded-e-md data-checked:z-1 cursor-pointer items-center justify-center gap-1.5 px-3 text-control font-medium whitespace-nowrap text-foreground outline-none select-none hover:bg-muted focus-visible:underline focus-visible:underline-offset-4 data-disabled:cursor-default data-disabled:opacity-60 [&_svg]:size-4 [&_svg]:shrink-0",
         tone === "primary"
-          ? "data-checked:bg-primary data-checked:text-primary-foreground"
-          : "data-checked:bg-foreground data-checked:text-background",
+          ? "data-checked:border-primary data-checked:bg-primary data-checked:text-primary-foreground"
+          : "data-checked:border-foreground data-checked:bg-foreground data-checked:text-background",
         className
       )}
       {...props}

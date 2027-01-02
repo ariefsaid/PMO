@@ -21,7 +21,6 @@
   "cancel": "Batal",
   "save": "Simpan",
   "close": "Tutup",
-  "retry": "Coba lagi",
   "readFailed": "Daftar pembayaran tidak dapat dimuat",
   "readFailedSub": "Koneksi atau server bermasalah.",
   "notFound": "Daftar pembayaran tidak ditemukan",
@@ -31,15 +30,13 @@
   "actionFailed": "Perubahan belum tersimpan",
   "index": {
     "empty": "Belum ada daftar pembayaran",
-    "noMatch": "Tidak ada daftar pembayaran yang cocok",
     "failed": "Daftar pembayaran tidak dapat dimuat",
     "table": "Daftar pembayaran",
     "list": "Daftar",
     "status": "Status",
     "amount": "Jumlah",
     "paidOf": "{{paid}} dari {{count}} dibayar",
-    "open": "Buka daftar pembayaran {{title}}",
-    "allStatuses": "Semua status"
+    "open": "Buka daftar pembayaran {{title}}"
   },
   "create": {
     "date": "Rencana bayar",
@@ -211,7 +208,6 @@
     "kept": "Pilihan Anda tetap ada.",
     "selected": "{{count}} dipilih · {{total}}",
     "actions": "Pembelian terpilih",
-    "export": "Ekspor pilihan",
     "foot": "Hanya tagihan yang belum dilunasi ikut masuk daftar."
   },
   "payables": {
