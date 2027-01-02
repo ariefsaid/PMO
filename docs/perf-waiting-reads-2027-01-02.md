@@ -26,6 +26,7 @@ Each of them holds one of the few API connections while it runs, so every other 
 | The branch without 3336 and the later ones | more than 10,000 | more than 10,000 | more than 10,000 | 2,405 |
 | The branch without 3335 and the later ones | more than 10,000 | more than 10,000 | more than 10,000 | 3,651 |
 | The branch without 3331 and the later ones | more than 10,000 | more than 10,000 | more than 10,000 | 2,585 |
+| The branch without 3330 and the later ones | more than 10,000 | more than 10,000 | more than 10,000 | 3,122 |
 
 **Waiting count (`my_waiting_for_you_count`)**
 
@@ -39,6 +40,7 @@ Each of them holds one of the few API connections while it runs, so every other 
 | The branch without 3336 and the later ones | 6,986 | 2,714 | 1,069 | 2,337 |
 | The branch without 3335 and the later ones | 7,132 | 2,861 | 1,072 | 2,899 |
 | The branch without 3331 and the later ones | 6,716 | 4,355 | 844 | 2,651 |
+| The branch without 3330 and the later ones | 7,101 | 4,353 | 1,084 | 3,843 |
 
 **Approvals page (`approvals_inbox`)**
 
@@ -52,6 +54,7 @@ Each of them holds one of the few API connections while it runs, so every other 
 | The branch without 3336 and the later ones | 6,619 | 2,658 | 992 | 2,814 |
 | The branch without 3335 and the later ones | 6,731 | 3,982 | 974 | 2,777 |
 | The branch without 3331 and the later ones | 9,304 | 3,726 | 1,053 | 2,705 |
+| The branch without 3330 and the later ones | 9,266 | 4,364 | 1,248 | 3,163 |
 
 No rollback of 3330, 3331 or 3335 to 3339 brings back the times of dev. So those changes are not the cause.
 The cause is the payment request work together with its data. Inside the three reads, these parts took the time:
