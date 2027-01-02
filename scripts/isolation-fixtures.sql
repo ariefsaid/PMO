@@ -993,6 +993,21 @@ insert into public.accounting_reference_events (id, org_id, entity_type, entity_
 insert into public.payment_request_import_batches (id, org_id) values ('a6120000-0000-4000-8000-00000000500d', :a) on conflict do nothing;
 insert into public.payment_request_import_rows (id, org_id, batch_id, n, outcome) values ('a6120000-0000-4000-8000-00000000500e', :a, 'a6120000-0000-4000-8000-00000000500d', 1, 'loaded') on conflict do nothing;
 insert into public.payment_request_import_links (id, org_id, request_id, url) values ('a6120000-0000-4000-8000-00000000500f', :a, 'a6120000-0000-4000-8000-000000005002', 'https://example.test/iso') on conflict do nothing;
+-- Daily profit (3270 to 3306): one row of each table that its functions read or change. The moves start far ahead, because only such a move can be cancelled.
+insert into public.fuel_prices (id, org_id, starts_on, price_per_litre, currency) values ('a6120000-0000-4000-8000-000000005101', :a, date '2026-12-01', 1, 'IDR') on conflict do nothing;
+insert into public.people_home_projects (id, org_id, worker_id, project_id, starts_on)
+  values ('a6120000-0000-4000-8000-000000005102', :a, 'a6120000-0000-4000-8000-000000000343', pg_temp.first_id('projects'), date '2100-01-01') on conflict do nothing;
+insert into public.equipment_home_projects (id, org_id, asset_id, project_id, starts_on)
+  values ('a6120000-0000-4000-8000-000000005103', :a, 'a6120000-0000-4000-8000-0000000000f4', pg_temp.first_id('projects'), date '2100-01-01') on conflict do nothing;
+insert into public.equipment_monthly_costs (id, org_id, asset_id, starts_on, amount, currency)
+  values ('a6120000-0000-4000-8000-000000005104', :a, 'a6120000-0000-4000-8000-0000000000f4', date '2026-12-01', 1, 'IDR') on conflict do nothing;
+insert into public.dp_bill_covers (id, org_id, invoice_id, group_key, asset_id, cover_from, cover_to)
+  values ('a6120000-0000-4000-8000-000000005105', :a, 'a6120000-0000-4000-8000-0000000000e5', 'machines_monthly', 'a6120000-0000-4000-8000-0000000000f4', date '2026-12-01', date '2026-12-31') on conflict do nothing;
+-- A claim line that names the purchase it paid, on the project of its claim.
+insert into public.expense_claim_lines (id, org_id, claim_id, expense_date, expense_type, description, amount, procurement_id)
+  select 'a6120000-0000-4000-8000-000000005106', :a, c.id, date '2026-12-01', (enum_range(null::public.expense_type))[1], 'iso', 1, p.id
+    from public.expense_claims c join public.procurements p on p.org_id = c.org_id and p.project_id = c.project_id and p.status = 'Vendor Quoted'
+   where c.org_id = :a and c.kind = 'claim' order by c.id, p.id limit 1 on conflict do nothing;
 select 'ISO-COPY-SKIPPED ' || tbl || ': ' || why from _iso_skipped order by tbl;
 \endif
 
