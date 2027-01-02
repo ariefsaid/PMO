@@ -10,11 +10,6 @@
 -- drops: payment_request_step_people_save(text,uuid[],uuid[]) | "raise exception 'PR_NOT_BUILT: this function is not built yet' using errcode = '0A000';" | the stub body
 -- drops: payment_request_refresh_holders() | "raise exception 'PR_NOT_BUILT: this function is not built yet' using errcode = '0A000';" | the stub body
 
-create index payment_requests_procurement_idx on public.payment_requests (procurement_id) where procurement_id is not null;
-create index payment_request_steps_request_idx on public.payment_request_steps (request_id, step);
-create index payment_request_steps_waiting_idx on public.payment_request_steps (org_id) where status = 'waiting';
-create index payment_request_files_request_idx on public.payment_request_files (request_id);
-
 -- ── who holds a step ───────────────────────────────────────────────────────────────────────────────
 -- The people of documents, tax or finance in this organisation today.
 create function public.payment_request_step_team(p_org uuid, p_step text) returns uuid[]

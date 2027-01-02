@@ -3,7 +3,9 @@ import React from 'react';
 import { cleanup, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import i18next from 'i18next';
+import paymentListsEn from '@/public/locales/en/paymentLists.json';
 import type { FinancePosition } from '@/src/lib/finance/financePosition';
 
 const state = vi.hoisted(() => ({
@@ -22,11 +24,13 @@ const state = vi.hoisted(() => ({
   retryOrgDay: vi.fn(),
   matchOn: false,
   holds: null as Map<string, boolean> | null,
+  fastTrack: [] as Array<{ procurement_id: string; tax_confirmed: boolean }>,
 }));
 
 vi.mock('@/src/auth/usePermission', () => ({
   // The page's own gate: finance.view, which the role inventory denies to Engineer; billMatch.view backs the hold read.
-  usePermission: () => (action: string, entity: string) => state.role !== 'Engineer' && (entity === 'finance' || entity === 'billMatch') && action === 'view',
+  usePermission: () => (action: string, entity: string) => state.role !== 'Engineer' && (entity === 'finance' || entity === 'billMatch') && action === 'view'
+    || state.role === 'Finance' && entity === 'paymentList' && action === 'create',
 }));
 // C11: the channel reads lost their no-provider fallback, so these url/state suites pin them off explicitly
 // (the payables channel columns themselves are proven by PayablesPage.paymentChannel.test.tsx).
@@ -34,6 +38,10 @@ vi.mock('@/src/hooks/usePaymentChannels', () => ({
   usePaymentChannelsOn: () => ({ on: false }),
   usePaymentChannelNames: () => ({ data: undefined }),
 }));
+vi.mock('@/src/hooks/useProcurementRecords', () => ({
+  useFastTrackBills: () => ({ data: state.fastTrack }), usePaymentListMutations: () => ({}), usePaymentLists: () => ({}), usePaymentList: () => ({}),
+}));
+vi.mock('@/src/hooks/useOrgSwitch', () => ({ useOrgSwitch: () => ({ data: true }) }));
 vi.mock('@/src/hooks/useThreeWayMatch', () => ({
   useThreeWayMatchOn: () => ({ on: state.matchOn }),
   usePayablesHoldStates: () => ({ data: state.holds }),
@@ -51,7 +59,7 @@ vi.mock('@/src/hooks/useProcurements', () => ({
         amount: amount === null ? null : (amount / 100),
         erp_outstanding_amount: amount === null ? null : (amount / 100),
         status: (procurement.procurement_invoices as Array<{ status?: string }> | undefined)?.[0]?.status ?? 'Received',
-      }],
+      }, ...(procurement.procurement_invoices ?? []).slice(1)],
     })) ?? [],
     isPending: false,
     isError: false,
@@ -146,6 +154,7 @@ function renderPage(role = 'Finance', position: FinancePosition = payablesFixtur
   );
 }
 
+beforeAll(() => i18next.addResourceBundle('en', 'paymentLists', paymentListsEn, true, true));
 beforeEach(() => {
   state.position = payablesFixture();
   state.financePending = false;
@@ -155,6 +164,7 @@ beforeEach(() => {
   state.orgDayPending = false;
   state.orgDayError = false;
   state.erpDocuments = [];
+  state.fastTrack = [];
   state.matchOn = false;
   state.holds = null;
   state.exportXlsx.mockClear();
@@ -452,8 +462,7 @@ describe('Payables page', () => {
     cleanup();
     renderPage();
     await user.click(screen.getByRole('checkbox', { name: /Select supplier invoice/ }));
-    await user.click(screen.getByRole('button', { name: /export & import/i }));
-    await user.click(await screen.findByRole('button', { name: 'Export selected' }));
+    await user.click(screen.getByRole('button', { name: 'Export selected' }));
     expect(state.exportXlsx).toHaveBeenCalledTimes(1);
     expect(state.exportXlsx.mock.calls[0][0]).toHaveLength(1);
   });
@@ -470,11 +479,23 @@ describe('Payables page', () => {
     renderPage('Finance', { ...base, payables: [base.payables[0], second] });
 
     await user.click(screen.getByRole('checkbox', { name: 'Select all rows' }));
-    await user.click(screen.getByRole('button', { name: /export & import/i }));
-    await user.click(await screen.findByRole('button', { name: 'Export selected' }));
+    await user.click(screen.getByRole('button', { name: 'Export selected' }));
 
     expect(state.exportXlsx).toHaveBeenCalledTimes(1);
     expect(state.exportXlsx.mock.calls[0][0]).toHaveLength(2);
+  });
+
+  it('puts the selection in place of the search and the filters, with its number and its total', async () => {
+    const user = userEvent.setup();
+    renderPage('Finance');
+    expect(screen.getByRole('searchbox', { name: 'Search payables' })).toBeInTheDocument();
+    await user.click(screen.getByRole('checkbox', { name: 'Select all rows' }));
+    const bar = screen.getByRole('group', { name: 'Selected purchases' });
+    expect(bar).toHaveTextContent(/^1 selected · IDR/);
+    expect(screen.queryByRole('searchbox', { name: 'Search payables' })).not.toBeInTheDocument();
+    expect(screen.getByText('Only unpaid bills go on the list.')).toBeInTheDocument();
+    await user.click(screen.getByRole('checkbox', { name: 'Select all rows' }));
+    expect(screen.getByRole('searchbox', { name: 'Search payables' })).toBeInTheDocument();
   });
 
   it('exports every visible payable row from Export', async () => {
@@ -715,8 +736,24 @@ describe('#3232 payables bill status — column and filter', () => {
     });
 
     expect(screen.getByRole('row', { name: /Bumi Rental/ })).toHaveTextContent('Held');
+    expect(screen.getByRole('row', { name: /Bumi Rental/ })).toHaveTextContent('Held by the match');
     expect(screen.getByRole('row', { name: /Cahaya Works/ })).toHaveTextContent('Scheduled');
     expect(screen.getByRole('row', { name: /Sinar Supplier/ })).toHaveTextContent('Awaiting payment');
+  });
+
+  it('says that the other bills of a held purchase wait too', () => {
+    state.holds = new Map([['p-held', true]]);
+    const bill = { invoice_date: '2026-06-10', amount: 2_000_000, erp_outstanding_amount: null, status: null };
+    renderPage('Finance', rowWith(payablesFixture(), 'p-held', 'Bumi Rental', [bill, bill]));
+    expect(screen.getByRole('row', { name: /Bumi Rental/ })).toHaveTextContent('One bill is on hold. The other bills of this purchase are blocked');
+  });
+
+  it('marks the amount of a fast track purchase as an estimate until its tax is confirmed', () => {
+    state.fastTrack = [{ procurement_id: 'p-fast', tax_confirmed: false }, { procurement_id: 'p-done', tax_confirmed: true }];
+    const base = payablesFixture();
+    renderPage('Finance', { ...base, payables: [...rowWith(base, 'p-fast', 'Bumi Rental').payables, ...rowWith(base, 'p-done', 'Sinar Supplier').payables] });
+    expect(screen.getByRole('row', { name: /Bumi Rental/ })).toHaveTextContent('Estimated, tax not confirmed');
+    expect(screen.getByRole('row', { name: /Sinar Supplier/ })).not.toHaveTextContent('Estimated');
   });
 
   it('filters to one status from the Status chip, which owns its value in the URL', async () => {

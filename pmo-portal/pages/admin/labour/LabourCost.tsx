@@ -33,7 +33,7 @@ import { LabourClasses } from './LabourClasses';
 import { inOrder, isPeopleView, usePeopleRates } from './PeopleRates';
 import { PersonRates } from './PersonRates';
 import { RateForm } from './RateForm';
-import { RateImportButton } from './RateImportButton';
+import { useRateImport } from './RateImportButton';
 import { hasUnpriced, keyOf, personKey, useRateText } from './rateText';
 
 /**
@@ -103,6 +103,7 @@ export default function LabourCost() {
   const blocked = (key: string) => saving || switchDraft || drafts.has(key);
 
   const open = (p: LabourRatePerson) => url.setFilters({ person: personKey(p) });
+  const { importButton, importWindow } = useRateImport();
   const addRate = { label: t('administration:labourCost.addRate', 'Add rate'), onClick: () => setRateForm({}), create: true };
   const view = isPeopleView(url.values.view) ? url.values.view : 'all';
   const { list, table } = usePeopleRates({
@@ -138,13 +139,15 @@ export default function LabourCost() {
   const show = (next: Tab) => url.setFilters({ tab: next === 'people' ? '' : next, page: '' });
 
   return <div data-testid="labour-cost-settings">
+    {importWindow}
     <ListPage title={title} {...(ready && tab === 'people' ? list : {})}
       headerSubtitle={<>
         {unpriced && <LinkButton variant="link" className="h-auto shrink justify-start p-0 text-left whitespace-normal text-primary-text max-sm:min-h-11" onClick={() => url.setFilters({ tab: '', view: 'unpriced', q: '', class: '', page: '' })}>
           {t('finding', '{{people}} people have {{hours}} hours without a rate', { count: waiting.unpricedPeople, people: waiting.unpricedPeople, hours: text.number(waiting.unpricedHours) })}</LinkButton>}
         {!canManage && <SettingsReadOnlyNotice>{t('readOnly', 'Only Admin or Finance can change rates.')}</SettingsReadOnlyNotice>}
       </>}
-      besidePrimaryAction={enabledQ.data !== false && <RateImportButton />}
+      headerActionBesideOnPhone={false}
+      besidePrimaryAction={enabledQ.data !== false && importButton}
       primaryAction={enabledQ.data !== false && <CanWrite entity="labourCost" action="manage">
         <Button variant="primary" disabled={!canAdd || saving || switchDraft} onClick={addRate.onClick}><Icon name="plus" />{addRate.label}</Button>
       </CanWrite>}
@@ -198,7 +201,8 @@ export default function LabourCost() {
       onNewRate={(person) => { if (looking) setLooking(false); else setRateForm({ person }); }} onEdit={(person, rate) => { setLooking(false); setRateForm({ person, rate }); }}
       onChangeClass={(person) => { setClassFor(person.workerId); url.setFilters({ person: '', tab: 'classes', page: '' }); }} />}
 
-    {rateForm && <RateForm key={rateForm.rate?.id ?? (rateForm.person ? personKey(rateForm.person) : 'new')} open={!looking} person={rateForm.person} rate={rateForm.rate} people={peopleQ.data?.people ?? []} classes={live} rates={ratesQ} text={text}
+    {/* Its key differs from the panel's: two parts beside each other with one key are drawn twice. */}
+    {rateForm && <RateForm key={`rate:${rateForm.rate?.id ?? (rateForm.person ? personKey(rateForm.person) : 'new')}`} open={!looking} person={rateForm.person} rate={rateForm.rate} people={peopleQ.data?.people ?? []} classes={live} rates={ratesQ} text={text}
       currency={currency.isResolved ? currency.currency : undefined} shared={shared} refusals={refusals} saving={m.savePersonRate.isPending || m.saveRate.isPending}
       onClose={() => setRateForm(null)} onSeeLatest={(person) => { setLooking(true); open(person); }}
       onSavePerson={async (input, person, version) => {

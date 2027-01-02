@@ -37,7 +37,7 @@ interface World {
 }
 
 /** Runs the handler once. `opened` holds the addresses that were requested, `stored` the patch of each link id. */
-async function check(world: World, body: unknown = { batch_id: BATCH }, sub: string | null = 'admin-1') {
+async function check(world: World, body: unknown = { batch_id: BATCH }, sub: string | null = 'admin-1', token?: string) {
   const links = (world.urls ?? []).map((url, n) => ({ id: `link-${n}`, url }));
   const opened: FetchCall[] = [];
   const routes: MockRoute[] = [
@@ -54,7 +54,7 @@ async function check(world: World, body: unknown = { batch_id: BATCH }, sub: str
     Deno.resolveDns = lookup; // the kit puts its own lookup in place for the run and restores the real one after it
     const request = sub === null
       ? new Request('http://edge.test/links', { method: 'POST', body: JSON.stringify(body) })
-      : createAuthedRequest('http://edge.test/links', body, await auth.mintJwt({ sub }));
+      : createAuthedRequest('http://edge.test/links', body, token ?? await auth.mintJwt({ sub }));
     const res = await handlePaymentRequestImportLinksRequest(request);
     const stored: Record<string, Record<string, unknown>> = {};
     for (const call of restCall(calls, 'payment_request_import_links', 'PATCH')) {
@@ -69,6 +69,14 @@ describe('payment-request-import-links: who may check', () => {
   it('refuses a caller with no token', async () => {
     const r = await check({ urls: ['https://files.example.com/a.pdf'] }, undefined, null);
     assertEquals([r.status, r.cors, r.opened.length], [401, '*', 0]);
+  });
+  it('checks the sign-in itself: a forged, an expired and a foreign token read nothing', async () => {
+    const foreign = await createJwtAuthority(env.SUPABASE_URL);
+    const tokens = { forged: await foreign.mintJwt({ sub: 'admin-1' }), expired: await auth.mintJwt({ sub: 'admin-1', expSeconds: -3600 }), audience: await auth.mintJwt({ sub: 'admin-1', aud: 'other' }), text: 'not-a-token' };
+    for (const [name, token] of Object.entries(tokens)) {
+      const r = await check({ urls: ['https://files.example.com/a.pdf'] }, undefined, 'admin-1', token);
+      assertEquals([name, r.status, r.body.error, r.opened.length, r.calls.length], [name, 401, 'UNAUTHORIZED', 0, 0]);
+    }
   });
   for (const role of ['Executive', 'Project Manager', 'Finance', 'Engineer']) {
     it(`refuses ${role}`, async () => {
