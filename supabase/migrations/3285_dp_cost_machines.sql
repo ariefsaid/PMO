@@ -44,7 +44,8 @@ comment on function public.dp_live_payments(uuid, uuid[], uuid[]) is 'The paid p
 -- The one definition of a live bill: not voided, not cancelled, with an amount. Every cost function, the notices and the day read use it.
 -- p_projects, p_purchases, p_invoices: null means all. is_foreign: the bill is in another currency than its purchase.
 -- is_posted_elsewhere: the accounting system made the purchase, so its cost is not counted here. payment_day: the first payment of the bill,
--- or the first payment of the purchase that names no bill. has_machine_days, has_fuel_days: a person or an hourly check stated the days.
+-- or the first payment of the purchase that names no bill. has_machine_days, has_fuel_days: a person or an hourly check stated the days, and the
+-- group carries the bill. One group carries a bill: the work of its certificate, else the machine, else the fuel under a price per litre.
 create function public.dp_live_bills(p_org uuid, p_projects uuid[], p_purchases uuid[] default null, p_invoices uuid[] default null)
   returns table (invoice_id uuid, procurement_id uuid, project_id uuid, certificate_id uuid, vendor_id uuid, currency text, is_foreign boolean, is_rental boolean,
                  is_subcontract boolean, is_posted_elsewhere boolean, bill_day date, pre_tax numeric, payable numeric, payment_day date, has_machine_days boolean, has_fuel_days boolean)
@@ -64,7 +65,9 @@ begin
          p.origin is not distinct from 'erp_link', coalesce(i.invoice_date, public.org_date(p_org, i.created_at)),
          i.amount - case when i.tax_treatment = 'inclusive' then coalesce(i.tax_amount, 0) else 0 end,                                    -- mut:dp_bill_tax
          i.amount + case when i.tax_treatment = 'inclusive' then 0 else i.tax_amount end - i.withheld_amount,
-         coalesce(own.day, whole.day), coalesce(c.machine, false), coalesce(c.fuel, false)
+         coalesce(own.day, whole.day), i.certificate_id is null and coalesce(c.machine, false),                                              -- mut:dp_bill_one_group
+         i.certificate_id is null and coalesce(c.fuel and not c.machine, false)
+           and exists (select 1 from public.daily_profit_settings s where s.org_id = p_org and s.fuel_method = 'price')                     -- mut:dp_goods_cover_method
     from public.procurements p
     join public.procurement_invoices i on i.procurement_id = p.id and i.org_id = p_org
     left join public.purchase_types t on t.id = p.purchase_type_id and t.org_id = p_org
@@ -95,20 +98,21 @@ create function public.dp_machine_days(p_org uuid, p_assets uuid[], p_from date,
      where a.org_id = p_org and (p_assets is null or a.id = any (p_assets))
   ),
   cost as materialized (
-    select t.asset_id, t.basis, t.rate, t.currency, t.rented_from as from_day, coalesce(t.rented_to, 'infinity'::date) as to_day
+    select t.asset_id, t.basis, t.rate, t.currency, t.rented_from as from_day, coalesce(t.rented_to, 'infinity'::date) as to_day, true as rented
       from public.equipment_rental_terms t join asset a on a.id = t.asset_id and a.rented where t.org_id = p_org
     union all
-    -- a row ends at the latest on the day before the next row starts
+    -- a row ends at the latest on the day before the next row starts, and before the first rent of a machine that was owned until then
     select c.asset_id, 'month', c.amount, c.currency, c.starts_on,
-           least(coalesce(c.ends_on, 'infinity'::date), coalesce(lead(c.starts_on) over (partition by c.asset_id order by c.starts_on) - 1, 'infinity'::date))
-      from public.equipment_monthly_costs c join asset a on a.id = c.asset_id and not a.rented where c.org_id = p_org and c.archived_at is null
+           least(coalesce(c.ends_on, 'infinity'::date), coalesce(lead(c.starts_on) over (partition by c.asset_id order by c.starts_on) - 1, 'infinity'::date),
+                 coalesce((select min(t.rented_from) from public.equipment_rental_terms t where t.asset_id = a.id and t.org_id = p_org and a.rented) - 1, 'infinity'::date)), false  -- mut:dp_owned_before_rent
+      from public.equipment_monthly_costs c join asset a on a.id = c.asset_id where c.org_id = p_org and c.archived_at is null
   ),
   home as materialized (
     select h.asset_id, h.project_id, h.starts_on as from_day, lead(h.starts_on) over (partition by h.asset_id order by h.starts_on) as next_day
       from public.equipment_home_projects h join asset a on a.id = h.asset_id where h.org_id = p_org
   ),
   days as (
-    select a.id as asset_id, c.day, a.rented, c.is_working, c.working_days_in_month, c.is_last_working_day, k.basis, k.rate, k.currency, h.project_id,
+    select a.id as asset_id, c.day, coalesce(k.rented, a.rented) as rented, c.is_working, c.working_days_in_month, c.is_last_working_day, k.basis, k.rate, k.currency, h.project_id,
            count(*) filter (where c.is_working and k.basis = 'month')
              over (partition by a.id, date_trunc('month', c.day::timestamp), k.basis, k.rate, k.currency) = c.working_days_in_month as whole_month
       from asset a
@@ -149,7 +153,7 @@ begin
      where c.org_id = p_org and c.asset_id = any (v_scope) and c.cover_from <= p_to and c.cover_to >= p_from
     union
     select k.invoice_id from public.hourly_rental_checks k
-     where k.org_id = p_org and k.asset_id = any (v_scope) and k.invoice_id is not null and k.period_from <= p_to and k.period_to >= p_from)) b);
+     where k.org_id = p_org and k.asset_id = any (v_scope) and k.invoice_id is not null and k.period_from <= p_to and k.period_to >= p_from)) b where b.has_machine_days);
   select coalesce(array_agg(distinct s.asset_id), '{}'), least(p_from, min(s.from_day)), greatest(p_to, max(s.to_day)) into v_assets, v_from, v_to from (
     select a.id as asset_id, p_from as from_day, p_to as to_day from unnest(v_scope) a(id)
     union all select c.asset_id, c.cover_from, c.cover_to from public.dp_bill_covers c where c.org_id = p_org and c.invoice_id = any (v_bills) and c.asset_id is not null

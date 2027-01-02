@@ -41,8 +41,9 @@ begin
   end if;
 
   select coalesce(array_agg(b.invoice_id), '{}'), least(p_from, min(c.cover_from)), greatest(p_to, max(c.cover_to)) into v_bills, v_from, v_to
-    from public.dp_live_bills(p_org, p_projects) b
-    join public.dp_bill_covers c on c.invoice_id = b.invoice_id and c.org_id = p_org and c.group_key = 'fuel' and c.cover_from <= p_to and c.cover_to >= p_from;
+    from public.dp_live_bills(p_org, p_projects => p_projects) b
+    join public.dp_bill_covers c on c.invoice_id = b.invoice_id and c.org_id = p_org and c.group_key = 'fuel' and c.cover_from <= p_to and c.cover_to >= p_from
+   where b.has_fuel_days;
 
   return query
   with price as materialized (
