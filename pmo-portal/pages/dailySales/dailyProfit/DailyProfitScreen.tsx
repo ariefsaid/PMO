@@ -57,7 +57,7 @@ function projectFigures(t: TFunction, page: DailyProfitPage): ListSummaryFigure[
   });
   const estimate = (amount: number) => amount > 0 && t('summary.estimatePart', { amount: money(amount, currency) });
   const capacity = s.unused && s.fixed ? t('summary.capacityPart', { amount: money(s.unused, currency), share: percent(s.unused / s.fixed) }) : false;
-  const parts = (...texts: (string | false)[]) => { const shown = texts.filter(Boolean); return shown.length > 0 ? shown.map((text) => <span key={String(text)} className="block">{text}</span>) : undefined; };
+  const parts = (...texts: (string | false)[]) => { const shown = texts.filter(Boolean); return shown.length > 0 ? shown.map((text) => <span key={String(text)} className="block whitespace-normal">{text}</span>) : undefined; };
   return [
     figure('profit', t('cols.profit'), s.profit, s.margin === null ? undefined : t('summary.marginOf', { share: percent(s.margin) }), { iconName: 'circle-check', iconTone: (s.profit ?? 0) < 0 ? 'danger' : 'positive' }, (s.profit ?? 0) < 0),
     figure('revenue', t('cols.revenue'), s.revenue, t('summary.validated'), { iconName: 'chart-column', iconTone: 'info' }),

@@ -13,7 +13,6 @@ import {
   type CreateInvoiceInput,
   type CaptureVendorInvoiceInput,
 } from '@/src/lib/repositories';
-import type { BillCoverInput } from '@/src/lib/db/procurementLifecycle';
 import { useOrgQuery } from '@/src/hooks/useOrgQuery';
 import { routeDomainWrite } from '@/src/lib/adapterSeam/ownershipCache';
 import {
@@ -302,7 +301,7 @@ export function useBillCoverMutations(invoiceId: string) {
     return queryClient.invalidateQueries({ queryKey: [BILL_COVERS, orgId, invoiceId] });
   };
   return {
-    save: useMutation<void, Error, Omit<BillCoverInput, 'invoiceId'>>({ mutationFn: (input) => repositories.procurement.saveBillCover({ ...input, invoiceId }), onSuccess }),
+    save: useMutation<void, Error, Omit<Parameters<typeof repositories.procurement.saveBillCover>[0], 'invoiceId'>>({ mutationFn: (input) => repositories.procurement.saveBillCover({ ...input, invoiceId }), onSuccess }),
     remove: useMutation<void, Error, string>({ mutationFn: (id) => repositories.procurement.removeBillCover(id), onSuccess }),
   };
 }
