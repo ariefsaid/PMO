@@ -870,7 +870,8 @@ const ProcurementDetails: React.FC = () => {
   const cancelAction = actionFor('Cancelled');
   const menuLabel = t('procurementRecord:moreActions', 'More procurement actions');
   // "Request payment" and the direct supplier invoice: one is filled, the other leads the menu (`purchaseActions`).
-  const actionPlan = purchaseActions({ mayAsk: paymentRequest.allowed, recordsInvoice: role === 'Finance' || role === 'Admin', main: mainAction?.to });
+  // Finance and the Admin are the two that work on a recorded invoice of a purchase, so for them the direct invoice stays the filled action.
+  const actionPlan = purchaseActions({ mayAsk: paymentRequest.allowed, recordsInvoice: may('record_efaktur', 'procurementInvoice'), main: mainAction?.to });
   const moreMenuItems: RecordMenuItem[] = [
     ...(actionPlan.first === 'request' ? [{ key: 'request-payment', testId: 'request-payment', label: t('paymentRequests:form.title', 'Request payment'), onSelect: () => navigate(`/payment-requests/new?purchase=${p.id}`), dividerAfter: true }] : []),
     ...(actionPlan.first === 'step' && mainAction ? [{ key: 'record-invoice', label: mainAction.label, onSelect: clickMainAction, dividerAfter: true }] : []),

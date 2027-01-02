@@ -252,7 +252,6 @@
     "sent": "{{name}} mengirim permintaan",
     "sentAgain": "{{name}} mengirim ulang",
     "skipped": "Persetujuan proyek dilewati: nilai yang diterima mencukupi",
-    "system": "PMO",
     "takenOver": "{{name}} mengambil alih permintaan",
     "taxChosen": "{{name}} memilih pajak yang dipotong",
     "files_one": "{{count}} dokumen",

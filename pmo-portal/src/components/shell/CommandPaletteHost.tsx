@@ -2,7 +2,7 @@ import { useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router';
 import { CommandPalette, type PaletteItem } from './CommandPalette';
-import { useMenuSwitchOn } from '@/src/hooks/useMenuSwitchOn';
+import { useMenuSwitchOn } from '@/src/hooks/useClearanceMenuOn';
 import { modulesForRoleWithOperator } from './routeMatch';
 import { useRecordSearch } from '@/src/hooks/useRecordSearch';
 import { usePermission } from '@/src/auth/usePermission';

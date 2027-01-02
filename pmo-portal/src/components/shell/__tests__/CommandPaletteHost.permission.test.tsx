@@ -5,7 +5,7 @@ import { MemoryRouter } from 'react-router';
 
 const gate = vi.hoisted(() => ({ admit: false, reports: false }));
 const menuSwitch = vi.hoisted(() => ({ on: false }));
-vi.mock('@/src/hooks/useMenuSwitchOn', () => ({ useMenuSwitchOn: () => menuSwitch.on }));
+vi.mock('@/src/hooks/useClearanceMenuOn', () => ({ useMenuSwitchOn: () => menuSwitch.on }));
 vi.mock('@/src/auth/usePermission', () => ({
   usePermission: () => (action: string, entity: string) =>
     entity === 'scheduledReport' ? gate.reports : !(action === 'view' && entity === 'billingPlan') || gate.admit,

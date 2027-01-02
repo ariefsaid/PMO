@@ -252,7 +252,6 @@
     "sent": "{{name}} sent the request",
     "sentAgain": "{{name}} sent it again",
     "skipped": "Project approval skipped: what was received covers the amount",
-    "system": "PMO",
     "takenOver": "{{name}} took over the request",
     "taxChosen": "{{name}} chose the withheld tax",
     "files_one": "{{count}} document",

@@ -11,7 +11,7 @@ export interface RequestHistoryProps {
 }
 
 function sentence({ event, step, again, replaced }: HistoryEntry, t: TFunction): string {
-  const name = event.actor_name ?? t('history.system', 'PMO');
+  const name = event.actor_name ?? 'PMO';
   switch (event.kind) {
     case 'sent': case 'sent_again': return again || event.kind === 'sent_again' ? t('history.sentAgain', '{{name}} sent it again', { name }) : t('history.sent', '{{name}} sent the request', { name });
     case 'file_added': case 'file_replaced': return t('history.replaced', '{{name}} replaced a file: {{file}}, version {{version}}', { name, file: replaced[0]?.name, version: replaced[0]?.version });
