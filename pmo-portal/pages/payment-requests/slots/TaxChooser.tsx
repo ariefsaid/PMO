@@ -12,7 +12,8 @@ import { paymentTaxKey, useShareChosenTax, usePaymentBill, useStepEntry } from '
 import { exactMoney } from '../steps/stepModel';
 import { Figures, StepNotice } from '../steps/stepParts';
 import { useStepWords } from '../steps/stepWords';
-import { useWithheldTax, WithheldTaxFields } from '../steps/withheldTax';
+import { useWithheldTax } from '../steps/useWithheldTax';
+import { WithheldTaxFields } from '../steps/withheldTax';
 
 export interface TaxChooserProps {
   procurementId: string;
