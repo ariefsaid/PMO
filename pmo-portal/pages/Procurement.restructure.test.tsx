@@ -410,7 +410,7 @@ describe('Procurement list restructure', () => {
 
     const payTotal = screen.getByTestId('summary-total-unpaid');
     expect(payTotal).toHaveTextContent('$300');
-    expect(payTotal).toHaveAttribute('title', expect.stringMatching(/unpaid balance/i));
+    expect(payTotal).toHaveAttribute('title', expect.stringMatching(/what is still open/i));
   });
 
   it('L6/F11 + O7: tabs own the counts and the money for their scope; the tiles carry only the figures no tab owns', () => {
