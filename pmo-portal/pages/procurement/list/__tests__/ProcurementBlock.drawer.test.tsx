@@ -355,6 +355,13 @@ describe('#2054 the drawer alone, for the Board and Grouped views', () => {
     expect(screen.getByRole('region', { name: 'Procurement stages' })).toBeInTheDocument();
   });
 
+  it('shows the action of its host for the purchase that is open, before the link to the full page', () => {
+    renderBlock('/procurement?open=p-1', <ProcurementBlock drawerOnly providedRows={procState.data as ProcurementWithRefs[]} quickViewAction={(purchase) => <button type="button">{`Ask for ${purchase.id}`}</button>} />);
+    const drawer = within(screen.getByRole('dialog', { name: 'Inverters' }));
+    const action = drawer.getByRole('button', { name: 'Ask for p-1' });
+    expect(action.compareDocumentPosition(drawer.getByRole('link', { name: 'Open full page' })) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
   it('asks for nothing while it is closed, and for the order right once a purchase is open', () => {
     const { unmount } = renderBlock('/procurement', host());
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
