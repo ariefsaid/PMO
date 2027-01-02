@@ -1,3 +1,4 @@
+import { StatusBadge } from '@/src/components/blocks/StatusBadge';
 import { Avatar } from '@/src/components/blocks/Avatar';
 import React, {
   useCallback,
@@ -47,6 +48,8 @@ export interface ComboboxOption {
   wrapLabel?: boolean;
   /** Optional non-truncating labels shown as separate badges in the option row. */
   badges?: string[];
+  /** Use the neutral status badge for state labels. */
+  neutralBadges?: boolean;
   /** In the closed field only: the name, then ` · sub` in grey on the same line, cut at the end (the name stays). */
   inlineSub?: boolean;
   /** Optional 2-letter avatar for the chip/row. */
@@ -632,7 +635,9 @@ export const Combobox: React.FC<ComboboxProps> = ({
                           <div className="min-w-0 flex-1">
                             <div className="flex min-w-0 flex-wrap items-center gap-1.5">
                               <span className="min-w-0 flex-1 break-words">{opt.label}</span>
-                              {opt.badges.map((badge) => (
+                              {opt.badges.map((badge) => opt.neutralBadges ? (
+                                <StatusBadge key={badge}>{badge}</StatusBadge>
+                              ) : (
                                 <span
                                   key={badge}
                                   className="shrink-0 whitespace-nowrap rounded-full bg-warning/10 px-1.5 py-0.5 text-control font-medium leading-snug text-warning-foreground"

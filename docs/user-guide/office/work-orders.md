@@ -65,7 +65,9 @@ A work order can carry a **Short name** (up to 40 characters) and a **Type**. Bo
 3. The work order page shows both in the header, after the client reference.
 4. An archived type stays on the work orders that already hold it. A new work order does not offer it.
 
-The people who can create or edit a draft work order can set both. An Admin keeps the list of types in **Administration** → **Project setup** → **Work orders** → **Work order types**. Choose **Add**, then **Save changes**. **Archive** a type to retire it.
+The people who can create or edit a draft work order can set both. An Admin, Executive, Project Manager, Finance member or site engineer can change both later on the work order page, including after issue and when the work order is closed or cancelled, using **Change** in **Short name and type**. **History** shows the old and new values.
+
+An Admin keeps the list of types in **Administration** → **Project setup** → **Work orders** → **Work order types**. Choose **Add**, then **Save changes**. **Archive** a type to retire it.
 
 ## What the result looks like
 

@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Link, useLocation } from 'react-router';
+import { useLocation } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import { RecordSection } from '@/src/components/blocks/RecordSection';
 import { WarehouseField } from '@/src/components/stock/WarehouseField';
@@ -9,6 +9,8 @@ import { usePermission } from '@/src/auth/usePermission';
 import { WorkOrderListsProvider } from '@/src/components/WorkOrderListsProvider';
 import { useWorkOrderLists } from '@/src/hooks/useWorkOrderLists';
 import { useDsrStockMutations, useDsrStockSettings, useSiteLocations } from '@/src/hooks/useDsrStockIssue';
+import { NameTypePanel, type NameTypeValues } from './NameTypePanel';
+import { PlacementRow } from './PlacementRow';
 
 interface SiteLocationSectionProps {
   workOrderId: string;
@@ -19,18 +21,9 @@ interface SiteLocationSectionProps {
   /** The radius of the check-in area in metres; null while no area is set. */
   checkInRadius?: number | null;
   status?: string;
+  /** #3952: the short name and the type, shown in a panel of their own above the places. */
+  nameType?: NameTypeValues;
 }
-
-/** One place of the work order: its name, its value and, when it is set on another screen, the way there. */
-const PlacementRow: React.FC<{ label: string; to?: string | null; linkText?: string; children: React.ReactNode }> = ({ label, to, linkText, children }) => (
-  <div className="grid gap-x-4 gap-y-1 border-t border-border py-3 first:border-t-0 first:pt-0 last:pb-0 sm:grid-cols-[7.5rem_minmax(0,1fr)]">
-    <dt className="text-muted-foreground">{label}</dt>
-    <dd className="flex min-w-0 items-start justify-between gap-3 text-foreground">
-      <div className="min-w-0 flex-1">{children}</div>
-      {to && <Link to={to} aria-label={`${linkText}: ${label}`} className="shrink-0 font-medium text-primary-text hover:underline">{linkText}</Link>}
-    </dd>
-  </div>
-);
 
 /**
  * #2676: the work order's site location, where validated daily reports take material from. Shown only while the organisation's setting is on.
@@ -103,7 +96,10 @@ const SiteLocationBody: React.FC<SiteLocationSectionProps> = ({ workOrderId, pro
   );
 };
 
-/** The area and group lists are read with the panel, so a page that never reaches it never asks for them. */
-export const SiteLocationSection: React.FC<SiteLocationSectionProps> = (props) => (
-  <WorkOrderListsProvider><SiteLocationBody {...props} /></WorkOrderListsProvider>
+/** The area, group and type lists are read once, with these two panels, so a page that never reaches them never asks for them. */
+export const SiteLocationSection: React.FC<SiteLocationSectionProps> = ({ nameType, ...props }) => (
+  <WorkOrderListsProvider>
+    {nameType && <NameTypePanel workOrderId={props.workOrderId} projectId={props.projectId} {...nameType} />}
+    <SiteLocationBody {...props} />
+  </WorkOrderListsProvider>
 );

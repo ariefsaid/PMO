@@ -1,5 +1,5 @@
 import { formatDay } from '@/src/lib/format';
-import { describe, it, expect, vi, beforeEach, type MockInstance } from 'vitest';
+import { describe, it, expect, vi, afterEach, beforeEach, type MockInstance } from 'vitest';
 import { act, render, screen, within, waitFor } from '@testing-library/react';
 import { MemoryRouter, Route, Routes, useLocation, useNavigate } from 'react-router';
 import userEvent from '@testing-library/user-event';
@@ -389,6 +389,63 @@ describe('WorkOrderDetail', () => {
     const header = screen.getByTestId('record-header');
     expect(within(header).getByTestId('wo-short-name')).toHaveTextContent('Short name Jetty fab');
     expect(within(header).getByTestId('wo-type')).toHaveTextContent('Type Fabrication');
+  });
+
+  describe('#3952 changing the short name and the type after issue', () => {
+    const named = { ...WO, short_name: 'Jetty fab', work_order_type_id: 't-fab', type_label: 'Fabrication' };
+    let listRead: MockInstance<typeof workOrderListRepository.list>;
+    let typeRead: MockInstance<typeof workOrderListRepository.types>;
+    beforeEach(() => {
+      h.orgId = 'o1';
+      listRead = vi.spyOn(workOrderListRepository, 'list').mockImplementation(async (kind) => (kind === 'area' ? [{ id: 'a1', code: 'N', name: 'North yard', description: null, archived_at: null }] : []) as never);
+      typeRead = vi.spyOn(workOrderListRepository, 'types').mockResolvedValue([{ id: 't-fab', label: 'Fabrication', archived_at: null }] as never);
+    });
+    afterEach(() => { listRead.mockRestore(); typeRead.mockRestore(); });
+
+    it('is the card directly above the places on the first tab, and the types are read once', async () => {
+      h.wo = q(named);
+      await renderPage();
+      const panel = await screen.findByTestId('wo-name-type');
+      const places = await screen.findByTestId('wo-site-location');
+      const cards = [...document.querySelectorAll('[data-testid="wo-area-scope"] [data-slot="card"]')];
+      expect(cards.slice(0, 2)).toEqual([panel, places]);
+      expect(panel).toHaveTextContent('Short nameJetty fab');
+      expect(panel).toHaveTextContent('TypeFabrication');
+      expect(typeRead).toHaveBeenCalledTimes(1);
+    });
+
+    it('reads no type before the first tab is opened', async () => {
+      h.wo = q(named);
+      await renderPage('documents');
+      expect(typeRead).not.toHaveBeenCalled();
+      expect(screen.queryByTestId('wo-name-type')).toBeNull();
+    });
+
+    it('a save updates the header', async () => {
+      const actualRecord = await vi.importActual<typeof import('@/src/hooks/useWorkOrderRecord')>('@/src/hooks/useWorkOrderRecord');
+      const { repositories } = await vi.importActual<typeof import('@/src/lib/repositories')>('@/src/lib/repositories');
+      let current: Record<string, unknown> = { ...named, org_id: 'o1' };
+      const get = vi.spyOn(repositories.workOrder, 'get').mockImplementation(async () => current as never);
+      const write = vi.spyOn(repositories.workOrder, 'setTypeShortName').mockImplementation(async (_id, v) => { current = { ...current, short_name: v.shortName }; });
+      const previous = vi.mocked(useWorkOrder).getMockImplementation()!;
+      vi.mocked(useWorkOrder).mockImplementation(actualRecord.useWorkOrder);
+      try {
+        await renderPage();
+        const header = () => within(screen.getByTestId('record-header')).getByTestId('wo-short-name');
+        await waitFor(() => expect(header()).toHaveTextContent('Short name Jetty fab'));
+        await userEvent.click(await screen.findByRole('button', { name: 'Change: Short name' }));
+        const dialog = await screen.findByRole('dialog');
+        await userEvent.clear(within(dialog).getByRole('textbox'));
+        await userEvent.type(within(dialog).getByRole('textbox'), 'Tank farm');
+        await userEvent.click(within(dialog).getByRole('button', { name: 'Save' }));
+        await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+        expect(header()).toHaveTextContent('Short name Tank farm');
+        expect(write.mock.calls).toEqual([['w1', { shortName: 'Tank farm' }]]);
+      } finally {
+        vi.mocked(useWorkOrder).mockImplementation(previous);
+        get.mockRestore(); write.mockRestore();
+      }
+    });
   });
 
   it('#3952 a work order without the new values shows neither', async () => {
