@@ -1,17 +1,14 @@
 import type { TFunction } from 'i18next';
 import { TEXT_LIMITS, type AccountingReferenceImportOutcome, type AccountingReferenceImportRow, type AccountingReferenceRepository } from '@/src/lib/paymentRequests/contract';
 import type { ImportDescriptor, RowOutcome, ServerRow } from './types';
-import { keyText, labelOf, makeField } from './importShared';
+import { fillOf, keyText, labelOf, makeField, orNull, PAYMENT_IMPORT_ROWS_PER_CALL } from './importShared';
 
 // second-upload: the database answers "unchanged" for a reference that is already stored, and the wizard does not send that row.
 export const PAYMENT_IMPORT_MAX_ROWS = 20000;
-/** Small enough that an interrupted save keeps most of its progress. The database takes at most 500 rows in one call. */
-const ROWS_PER_CALL = 200;
 /** The words of the file for the record that takes the reference. They are the same in both languages. */
 const KINDS = ['request', 'bill', 'payment'] as const;
 type Kind = (typeof KINDS)[number];
 
-const orNull = (raw: string | undefined) => (raw ?? '').trim() || null;
 /** A blank kind is a request. Null is a word that the file may not use. */
 const kindOf = (raw: string | null | undefined): Kind | null => KINDS.find((kind) => kind === (keyText(raw) || 'request')) ?? null;
 const groupOf = (number: string | null | undefined, entity: string | null | undefined) => `${keyText(number)}|${keyText(entity) || 'request'}`;
@@ -26,7 +23,7 @@ export function makePaymentReferenceImportDescriptor(
   calls: Pick<AccountingReferenceRepository, 'importPreview' | 'importSave'>, t?: TFunction,
 ): ImportDescriptor<AccountingReferenceImportRow> {
   const L = labelOf(t);
-  const fill = (key: string, english: string, values: Record<string, string | number>) => (t ? String(t(key, english, values)) : english);
+  const fill = fillOf(t);
   const kindWord = (kind: Kind) => ({
     request: L('paymentRequestsImport:kind.request', 'Request'),
     bill: L('paymentRequestsImport:kind.bill', 'Invoice'),
@@ -88,7 +85,7 @@ export function makePaymentReferenceImportDescriptor(
         { previewSize: 120, hint: L('paymentRequestsImport:reference.hint.kind', 'request, bill or payment. Blank means request.') }),
     ],
     serverRows: {
-      batchSize: ROWS_PER_CALL,
+      batchSize: PAYMENT_IMPORT_ROWS_PER_CALL,
       groupOf: (cells) => groupOf(cells.requestNumber, cells.entity),
       check: decide(calls.importPreview),
       save: decide(calls.importSave),
