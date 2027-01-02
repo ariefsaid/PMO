@@ -103,10 +103,10 @@ begin
   ), monthly as (
     select d.person, d.work_date, x.project_id, x.hours, x.part, 0::numeric as unused
       from days d cross join lateral unnest(d.projects, d.hours, public.dp_split_amount(d.daily, d.hours)) x(project_id, hours, part)
-     where d.is_working and (d.basis is null or d.basis = 'monthly')                                                                       -- mut:dpp_working
+     where d.is_working and (d.basis is null or d.basis = 'monthly') and d.projects && v_projects                                          -- mut:dpp_working
     union all
     select d.person, d.work_date, d.home_project_id, 0, d.daily, d.daily
-      from days d where d.is_working and (d.basis is null or d.basis = 'monthly') and d.projects is null and d.home_project_id is not null
+      from days d where d.is_working and (d.basis is null or d.basis = 'monthly') and d.projects is null and d.home_project_id = any(v_projects)
   ), parts as (
     select m.project_id, m.work_date, 'people_monthly'::text as group_key, m.part, m.unused, 0::numeric as pending, 1 as people, m.hours from monthly m
   )
