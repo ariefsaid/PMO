@@ -50058,6 +50058,15 @@
     },
     {
       "schema": "public",
+      "name": "dp_currency_sum",
+      "arguments": "p_parts jsonb[]",
+      "argumentNames": [
+        "p_parts"
+      ],
+      "execute": false
+    },
+    {
+      "schema": "public",
       "name": "dp_day_figures",
       "arguments": "p_org uuid, p_projects uuid[], p_from date, p_to date",
       "argumentNames": [
@@ -50638,6 +50647,27 @@
         "day_part",
         "last_part",
         "source"
+      ],
+      "execute": false
+    },
+    {
+      "schema": "public",
+      "name": "dp_placed_work",
+      "arguments": "p_org uuid, p_projects uuid[], p_from date, p_to date, p_certificates uuid[]",
+      "argumentNames": [
+        "p_org",
+        "p_projects",
+        "p_from",
+        "p_to",
+        "p_certificates",
+        "certificate_id",
+        "batch_id",
+        "line_id",
+        "project_id",
+        "work_date",
+        "vendor_id",
+        "validated",
+        "amount"
       ],
       "execute": false
     },
