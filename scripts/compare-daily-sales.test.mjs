@@ -388,3 +388,10 @@ test('the columns the tool knows are the columns the app writes', () => {
   assert.ok(written.size > 15);
   assert.deepEqual([...DAILY_SALES_COLUMNS].sort(), [...written].sort());
 });
+
+test('one reason cannot explain two apostrophe-related names', () => {
+  const rows = (names) => names.map((name, i) => ({ row: i + 1, values: { name, amount: 1 } }));
+  const { differences } = compareRows(rows(['=x', "'=x"]), [], ['name'], ['amount']);
+  const result = explain(differences, [{ row: 2, line: "'=x", field: 'amount', reason: 'Checked' }]);
+  assert.equal(result.withoutReason, 1);
+});
