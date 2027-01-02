@@ -12,17 +12,19 @@ const h = vi.hoisted(() => ({
   role: 'Admin' as string,
   users: [{ id: 'u1', full_name: 'Sam', email: 's@example.com', role: 'Engineer' }, { id: 'u2', full_name: 'Pat', email: 'p@example.com', role: 'Finance' }] as Array<{ id: string; full_name: string | null; email: string | null; role: string }>,
   enabled: false,
-  assignments: [{ id: 'a1', workerId: 'w1', workerName: 'Budi', classId: 'c1', effectiveFrom: '2026-10-01', effectiveTo: null as string | null }],
+  assignments: [{ id: 'a1', workerId: 'w1', workerName: 'Budi', vendor: false, classId: 'c1', effectiveFrom: '2026-10-01', effectiveTo: null as string | null }],
   classes: [{ id: 'c1', code: 'direct', name: 'Direct', archivedAt: null }, { id: 'c2', code: 'guard', name: 'Guard', archivedAt: null }],
-  rates: [{ id: 'r1', subjectKind: 'role', personId: null, personName: null, roleKey: 'Engineer' as string | null, classId: 'c1', basis: 'hourly', amount: '50000.00',
+  rates: [{ id: 'r1', subjectKind: 'role', personId: null, workerId: null, roleKey: 'Engineer' as string | null, classId: 'c1', basis: 'hourly', amount: '50000.00',
     overtimeMultiplier: '1.50', dayHours: '8.00', monthHours: '173.00', effectiveFrom: '2026-11-01', effectiveTo: null }],
-  repo: { applyInterval: vi.fn(), applyIfCurrent: vi.fn(), setEnabled: vi.fn(), renameClass: vi.fn(), addClass: vi.fn(), archiveClass: vi.fn(), saveRate: vi.fn(), endRate: vi.fn(), archiveRate: vi.fn(),
+  repo: { applyInterval: vi.fn(), applyIfCurrent: vi.fn(), setEnabled: vi.fn(), renameClass: vi.fn(), addClass: vi.fn(), archiveClass: vi.fn(), saveRate: vi.fn(), savePersonRate: vi.fn(), endRate: vi.fn(), archiveRate: vi.fn(),
     saveAssignment: vi.fn(), endAssignment: vi.fn(), archiveAssignment: vi.fn() },
 }));
 vi.mock('@/src/hooks/useLabourCost', () => ({
   useLabourCostEnabled: () => ({ data: h.enabled, isError: false, refetch: async () => ({ data: h.enabled }) }),
   useLabourClasses: () => ({ data: h.enabled ? h.classes : undefined, isError: false, refetch: async () => ({ data: h.enabled ? h.classes : undefined }) }),
   useLabourRates: () => ({ data: h.enabled ? h.rates : undefined, isError: false, refetch: async () => ({ data: h.enabled ? h.rates : undefined }) }),
+  useLabourRatePeople: () => ({ data: h.enabled ? { asOf: '2026-12-01', unpricedPeople: 0, unpricedHours: '0.00', people: [] } : undefined, isError: false, refetch: vi.fn() }),
+  useLabourPersonRates: (key: { workerId: string | null; profileId: string | null } | null) => ({ data: key ? { person: { ...key, name: 'Sam', code: null, hasLogin: true, active: true, classId: null, version: `v-${key.profileId}`, rate: null, unpricedHours: '0', unpricedFrom: null, unpricedTo: null, email: null }, rates: [], changes: [] } : undefined, isError: false, refetch: vi.fn() }),
   useLabourClassAssignments: () => ({ data: h.assignments, isError: false, refetch: async () => ({ data: h.assignments }) }),
   usePeopleWithoutLogin: () => ({ data: [], isError: false, isPending: false, refetch: vi.fn() }),
   useLabourCostMutations: () => {
@@ -31,7 +33,7 @@ vi.mock('@/src/hooks/useLabourCost', () => ({
       applyInterval: wrap(h.repo.applyInterval),
       applyIfCurrent: wrap(h.repo.applyIfCurrent),
       setEnabled: wrap(h.repo.setEnabled), addClass: wrap(h.repo.addClass), renameClass: wrap(h.repo.renameClass), archiveClass: wrap(h.repo.archiveClass),
-      saveRate: wrap(h.repo.saveRate), endRate: wrap(h.repo.endRate), archiveRate: wrap(h.repo.archiveRate),
+      saveRate: wrap(h.repo.saveRate), savePersonRate: wrap(h.repo.savePersonRate), endRate: wrap(h.repo.endRate), archiveRate: wrap(h.repo.archiveRate),
       saveAssignment: wrap(h.repo.saveAssignment), endAssignment: wrap(h.repo.endAssignment), archiveAssignment: wrap(h.repo.archiveAssignment),
     };
   },
@@ -39,29 +41,45 @@ vi.mock('@/src/hooks/useLabourCost', () => ({
 vi.mock('@/src/hooks/useUsers', () => ({ useUsers: () => ({ data: h.users, isError: false, refetch: vi.fn() }) }));
 vi.mock('@/src/auth/usePermission', async () => {
   const { can } = await vi.importActual<typeof import('@/src/auth/policy')>('@/src/auth/policy');
-  return { usePermission: () => (action: never, entity: never) => can(action, entity, { realRole: h.role } as never) };
+  const may = (action: never, entity: never) => can(action, entity, { realRole: h.role } as never);
+  return { usePermission: () => may, CanWrite: ({ action, entity, children }: { action: never; entity: never; children: React.ReactNode }) => (may(action, entity) ? <>{children}</> : null) };
 });
-import LabourCostSettings from './LabourCostSettings';
+vi.mock('@/src/hooks/useOrgCurrency', () => ({ useOrgCurrencyState: () => ({ currency: 'IDR', isResolved: true, isError: false }) }));
+import LabourCost from './LabourCost';
 
-const setup = () => {
-  render(<QueryClientProvider client={new QueryClient()}><ToastProvider><LabourCostSettings /></ToastProvider></QueryClientProvider>);
+type User = ReturnType<typeof userEvent.setup>;
+type TabName = 'rates' | 'classes' | 'settings';
+const setup = (tab: TabName = 'settings') => {
+  render(<MemoryRouter initialEntries={['/?tab=' + tab]}><QueryClientProvider client={new QueryClient()}><ToastProvider><LabourCost /></ToastProvider></QueryClientProvider></MemoryRouter>);
   return userEvent.setup();
 };
+const go = (user: User, name: 'Class and role rates' | 'Classes' | 'Settings') => user.click(screen.getByRole('tab', { name }));
+/** Every row keeps its actions in its own menu. */
+const choose = async (user: User, row: HTMLElement, item: string) => {
+  await user.click(within(row).getByRole('button', { name: /^(Row actions|Actions for)/ }));
+  await user.click(await screen.findByRole('menuitem', { name: item }));
+};
+const classRow = (name: string) => within(screen.getByTestId('labour-classes')).getByText(name).closest('li') as HTMLElement;
+const tableRows = (list: 'labour-rates' | 'labour-class-assignments') => within(screen.getByTestId(list)).getAllByRole('row');
 beforeEach(() => {
   h.role = 'Admin'; h.enabled = false;
   Object.values(h.repo).forEach((f) => f.mockReset().mockResolvedValue(undefined));
 });
 
 describe('AC-LCM-018 labour cost settings', () => {
-  it('draws the switch, the classes and the rates as settings sections', () => {
+  it('opens on the people and keeps the class and role rates, the classes and the switch on their own tabs', async () => {
     h.enabled = true;
-    setup();
-    const sections = Array.from(document.querySelectorAll<HTMLElement>('[data-settings-section]'));
-    expect(sections.length).toBeGreaterThanOrEqual(3);
-    expect(within(sections[0]).getByText('Labour cost')).toBeInTheDocument();
-    expect(within(sections[0]).getByRole('checkbox', { name: 'Cost approved hours in money' })).toBeInTheDocument();
+    render(<MemoryRouter><QueryClientProvider client={new QueryClient()}><ToastProvider><LabourCost /></ToastProvider></QueryClientProvider></MemoryRouter>);
+    const user = userEvent.setup();
+    expect(screen.getAllByRole('tab').map((x) => x.textContent)).toEqual(["People's rates", 'Class and role rates', 'Classes', 'Settings']);
+    expect(screen.getByRole('tab', { name: "People's rates" })).toHaveAttribute('aria-selected', 'true');
+    await go(user, 'Class and role rates');
+    expect(screen.getByTestId('labour-rates')).toBeInTheDocument();
+    await go(user, 'Classes');
     expect(within(screen.getByTestId('labour-classes')).getByText('Guard').closest('[data-settings-section]')).not.toBeNull();
-    expect(screen.getByTestId('labour-rates').closest('[data-settings-section]')).not.toBeNull();
+    expect(screen.getByTestId('labour-class-assignments')).toBeInTheDocument();
+    await go(user, 'Settings');
+    expect(screen.getByRole('checkbox', { name: 'Cost approved hours in money' }).closest('[data-settings-section]')).not.toBeNull();
   });
 
   it('the switch is named and labelled on screen: its accessible name is the visible text beside the box', () => {
@@ -73,8 +91,10 @@ describe('AC-LCM-018 labour cost settings', () => {
     expect(screen.getByText('Cost approved hours in money')).toBeVisible();
   });
 
-  it('is OFF by default: the switch is unchecked and no classes or rates show', () => {
-    setup();
+  it('is OFF by default: the switch is unchecked and the page opens on Settings, the other tabs are absent', () => {
+    setup('rates');
+    expect(screen.getAllByRole('tab').map((x) => x.textContent)).toEqual(['Settings']);
+    expect(screen.queryByRole('button', { name: 'Add rate' })).toBeNull();
     expect(screen.getByRole('checkbox', { name: 'Cost approved hours in money' })).not.toBeChecked();
     expect(screen.queryByTestId('labour-rates')).toBeNull();
   });
@@ -97,21 +117,26 @@ describe('AC-LCM-018 labour cost settings', () => {
     expect(screen.queryByTestId('labour-cost-settings')).toBeNull();
   });
 
-  it('an Executive reads the section but cannot change it', () => {
+  it('an Executive reads the section but cannot change it', async () => {
     h.role = 'Executive'; h.enabled = true;
-    setup();
+    const user = setup();
     expect(screen.getByRole('checkbox', { name: 'Cost approved hours in money' })).toBeDisabled();
     expect(screen.queryByRole('button', { name: 'Add rate' })).toBeNull();
+    expect(screen.getByText('Only Admin or Finance can change rates.')).toBeVisible();
+    await go(user, 'Class and role rates');
     expect(screen.getByText('Engineer')).toBeVisible();
+    expect(screen.queryByRole('button', { name: 'Row actions' })).toBeNull();
   });
 
   it('lists classes and rates when on, and renames a class', async () => {
     h.enabled = true;
-    const user = setup();
+    const user = setup('classes');
     expect(within(screen.getByTestId('labour-classes')).getByText('Guard')).toBeVisible();
+    await go(user, 'Class and role rates');
     expect(within(screen.getByTestId('labour-rates')).getByText('Engineer')).toBeVisible();
-    expect(within(screen.getByTestId('labour-rates')).getByRole('columnheader', { name: 'Rate' })).toBeVisible();
-    await user.click(screen.getByRole('button', { name: 'Rename Guard' }));
+    expect(within(screen.getByTestId('labour-rates')).getByRole('columnheader', { name: /^Rate/ })).toBeVisible();
+    await go(user, 'Classes');
+    await choose(user, classRow('Guard'), 'Rename');
     const dialog = screen.getByRole('dialog');
     const name = within(dialog).getByLabelText(/Name/);
     await user.clear(name); await user.type(name, 'Site guard');
@@ -131,9 +156,10 @@ describe('AC-LCM-018 labour cost settings', () => {
     expect(screen.getByRole('option', { name: /nobody@example.com/ })).not.toHaveTextContent('u4');
     await user.click(screen.getByRole('option', { name: /Sam.*s2@example.com · Finance/ }));
     await user.type(within(dialog).getByLabelText(/^Amount/), '60000');
-    await user.type(within(dialog).getByLabelText(/^From/), '2026-12-01');
+    await user.type(within(dialog).getByLabelText(/^Applies from/), '2026-12-01');
     await user.click(within(dialog).getByRole('button', { name: 'Save rate' }));
-    await waitFor(() => expect(h.repo.saveRate).toHaveBeenCalledWith(expect.objectContaining({ subjectKind: 'person', personId: 'u3', amount: '60000', effectiveFrom: '2026-12-01' })));
+    await waitFor(() => expect(h.repo.savePersonRate).toHaveBeenCalledWith(expect.objectContaining({ input: expect.objectContaining({ personId: 'u3', workerId: null, amount: '60000', effectiveFrom: '2026-12-01' }), version: 'v-u3' })));
+    expect(h.repo.saveRate).not.toHaveBeenCalled();
   });
 
   it('#3560 the optional empty choice clears the person and the save stays blocked', async () => {
@@ -147,7 +173,7 @@ describe('AC-LCM-018 labour cost settings', () => {
     await user.click(within(dialog).getByRole('button', { name: /clear/i }));
     expect(within(dialog).getByRole('combobox', { name: /^Person/ })).toHaveTextContent('Choose a person');
     await user.type(within(dialog).getByLabelText(/^Amount/), '60000');
-    await user.type(within(dialog).getByLabelText(/^From/), '2026-12-01');
+    await user.type(within(dialog).getByLabelText(/^Applies from/), '2026-12-01');
     expect(within(dialog).getByRole('button', { name: 'Save rate' })).toBeDisabled();
   });
 
@@ -156,10 +182,13 @@ describe('AC-LCM-018 labour cost settings', () => {
     const user = setup();
     await user.click(screen.getByRole('button', { name: 'Add rate' }));
     const dialog = screen.getByRole('dialog');
+    expect(within(dialog).queryByLabelText(/^Amount/)).toBeNull();
+    await user.selectOptions(within(dialog).getByLabelText(/^Applies to/), 'role');
     await user.selectOptions(within(dialog).getByLabelText(/^Role/), 'Finance');
+    await user.click(within(dialog).getByRole('button', { name: 'Change' }));
     await user.type(within(dialog).getByLabelText(/^Amount/), '75000');
     await user.clear(within(dialog).getByLabelText(/Overtime multiplier/)); await user.type(within(dialog).getByLabelText(/Overtime multiplier/), '2');
-    await user.type(within(dialog).getByLabelText(/^From/), '2026-12-01');
+    await user.type(within(dialog).getByLabelText(/^Applies from/), '2026-12-01');
     await user.click(within(dialog).getByRole('button', { name: 'Save rate' }));
     await waitFor(() => expect(h.repo.saveRate).toHaveBeenCalledWith(expect.objectContaining({
       subjectKind: 'role', roleKey: 'Finance', classId: 'c1', basis: 'hourly', amount: '75000', overtimeMultiplier: '2', effectiveFrom: '2026-12-01',
@@ -176,18 +205,19 @@ describe('AC-LCM-018 labour cost settings', () => {
     expect(within(dialog).queryByLabelText(/^Person/)).toBeNull();
     await user.selectOptions(within(dialog).getByLabelText(/^Class/), 'c2');
     await user.type(within(dialog).getByLabelText(/^Amount/), '40000');
-    await user.type(within(dialog).getByLabelText(/^From/), '2026-12-01');
+    await user.type(within(dialog).getByLabelText(/^Applies from/), '2026-12-01');
     await user.click(within(dialog).getByRole('button', { name: 'Save rate' }));
     await waitFor(() => expect(h.repo.saveRate).toHaveBeenCalledWith(expect.objectContaining({ subjectKind: 'class', classId: 'c2', amount: '40000', effectiveFrom: '2026-12-01' })));
   });
 
-  it('AC-NLL-014 a class rate is listed as applying to people with no login in that class, and the crew member classes follow', () => {
+  it('AC-NLL-014 a class rate is listed as applying to people with no login in that class, and the crew member classes stand on the next tab', async () => {
     h.enabled = true;
-    h.rates = [...h.rates, { id: 'r2', subjectKind: 'class', personId: null, personName: null, roleKey: null, classId: 'c2', basis: 'daily', amount: '400000.00',
+    h.rates = [...h.rates, { id: 'r2', subjectKind: 'class', personId: null, workerId: null, roleKey: null, classId: 'c2', basis: 'daily', amount: '400000.00',
       overtimeMultiplier: '1.00', dayHours: '8.00', monthHours: '173.00', effectiveFrom: '2026-11-01', effectiveTo: null }];
-    setup();
+    const user = setup('rates');
     const classRow = within(screen.getByTestId('labour-rates')).getByText('People with no login in this class').closest('tr') as HTMLElement;
     expect(within(classRow).getByText('Guard')).toBeVisible();
+    await go(user, 'Classes');
     expect(screen.getByRole('heading', { name: 'Crew member classes' })).toBeVisible();
     h.rates = h.rates.slice(0, 1);
   });
@@ -195,17 +225,17 @@ describe('AC-LCM-018 labour cost settings', () => {
   it('shows the refusal reason when a rate would change priced hours', async () => {
     h.enabled = true;
     h.repo.archiveRate.mockRejectedValue(Object.assign(new Error('LCM_RATE_LOCKED: hours are already priced by this rate'), { code: '23514' }));
-    const user = setup();
+    const user = setup('rates');
     const rateRow = within(screen.getByTestId('labour-rates')).getByText('Engineer').closest('tr') as HTMLElement;
-    await user.click(within(rateRow).getByRole('button', { name: 'Archive' }));
+    await choose(user, rateRow, 'Archive');
     await user.click(screen.getByRole('button', { name: 'Archive rate' }));
     await waitFor(() => expect(screen.getAllByText(/would change hours already priced/i).length).toBeGreaterThan(0));
   });
 });
 
 describe('Administration labour cost drafts', () => {
-  const section = () => <MemoryRouter><ToastProvider><SettingsSaveProvider administration>
-    <LabourCostSettings /><SettingsSaveAction />
+  const section = (tab: TabName = 'classes') => <MemoryRouter initialEntries={['/?tab=' + tab]}><ToastProvider><SettingsSaveProvider administration>
+    <LabourCost /><SettingsSaveAction />
   </SettingsSaveProvider></ToastProvider></MemoryRouter>;
 
   async function addGuardRate(user: ReturnType<typeof userEvent.setup>) {
@@ -214,7 +244,7 @@ describe('Administration labour cost drafts', () => {
     await user.selectOptions(dialog.getByLabelText(/^Applies to/), 'class');
     await user.selectOptions(dialog.getByLabelText(/^Class/), 'c2');
     await user.type(dialog.getByLabelText(/^Amount/), '40000');
-    await user.type(dialog.getByLabelText(/^From/), '2026-12-01');
+    await user.type(dialog.getByLabelText(/^Applies from/), '2026-12-01');
     await user.click(dialog.getByRole('button', { name: 'Apply change' }));
   }
 
@@ -222,7 +252,7 @@ describe('Administration labour cost drafts', () => {
     h.enabled = true;
     const user = userEvent.setup();
     render(section());
-    const archive = () => user.click(screen.getByRole('button', { name: 'Archive Guard' }));
+    const archive = () => choose(user, classRow('Guard'), 'Archive');
     if (archiveFirst) await archive();
     await addGuardRate(user);
     if (!archiveFirst) await archive();
@@ -289,8 +319,9 @@ describe('Administration labour cost drafts', () => {
     await user.selectOptions(dialog.getByLabelText(/^Applies to/), 'class');
     const amount = dialog.getByLabelText(/^Amount/);
     await user.type(amount, label.source.includes('Amount') ? typed : '60000');
+    await user.click(dialog.getByRole('button', { name: 'Change' }));
     if (!label.source.includes('Amount')) { const f = dialog.getByLabelText(label); await user.clear(f); await user.type(f, typed); }
-    await user.type(dialog.getByLabelText(/^From/), '2026-12-01');
+    await user.type(dialog.getByLabelText(/^Applies from/), '2026-12-01');
     const save = dialog.getByRole('button', { name: 'Save rate' });
     expect(save).toBeEnabled();
     expect(save.closest('form')).toHaveAttribute('novalidate');
@@ -309,7 +340,8 @@ describe('Administration labour cost drafts', () => {
     const dialog = within(screen.getByRole('dialog'));
     await user.selectOptions(dialog.getByLabelText(/^Applies to/), 'class');
     await user.type(dialog.getByLabelText(/^Amount/), '60000');
-    await user.type(dialog.getByLabelText(/^From/), '2026-12-10');
+    await user.type(dialog.getByLabelText(/^Applies from/), '2026-12-10');
+    await user.click(dialog.getByRole('button', { name: 'Change' }));
     await user.type(dialog.getByLabelText(/^To/), '2026-12-01');
     const save = dialog.getByRole('button', { name: 'Save rate' });
     expect(save).toBeEnabled();
@@ -323,7 +355,7 @@ describe('Administration labour cost drafts', () => {
     h.repo.applyIfCurrent.mockRejectedValueOnce(Object.assign(new Error('labour class changed'), { code: '40001' }));
     const user = userEvent.setup();
     render(section());
-    await user.click(screen.getByRole('button', { name: 'Rename Guard' }));
+    await choose(user, classRow('Guard'), 'Rename');
     const dialog = within(screen.getByRole('dialog'));
     await user.type(dialog.getByLabelText(/Name/), ' A');
     await user.click(dialog.getByRole('button', { name: 'Apply change' }));
@@ -339,7 +371,7 @@ describe('Administration labour cost drafts', () => {
   it('stages the switch and lets Finance reset or save it', async () => {
     h.role = 'Finance';
     const user = userEvent.setup();
-    render(section());
+    render(section('settings'));
     const box = screen.getByRole('checkbox');
     await user.click(box);
     expect(h.repo.setEnabled).not.toHaveBeenCalled();
@@ -358,8 +390,9 @@ describe('Administration labour cost drafts', () => {
     h.repo.applyInterval.mockRejectedValueOnce(Object.assign(new Error('locked'), { code: '23514' }));
     const user = userEvent.setup();
     render(section());
-    await user.click(screen.getByRole('button', { name: 'Archive Guard' }));
-    await user.click(within(screen.getByTestId('labour-rates')).getByRole('button', { name: 'Archive' }));
+    await choose(user, classRow('Guard'), 'Archive');
+    await go(user, 'Class and role rates');
+    await choose(user, tableRows('labour-rates')[1], 'Archive');
     await user.click(screen.getByRole('button', { name: 'Archive rate' }));
     expect(h.repo.archiveClass).not.toHaveBeenCalled();
     expect(h.repo.archiveRate).not.toHaveBeenCalled();
@@ -380,11 +413,11 @@ describe('Administration labour cost drafts', () => {
     h.rates = [original[0], { ...original[0], id: 'r2', effectiveFrom: '2026-12-01' }];
     try {
       const user = userEvent.setup();
-      render(section());
+      render(section('rates'));
       const rows = within(screen.getByTestId('labour-rates')).getAllByRole('row');
-      await user.click(within(rows[1]).getByRole('button', { name: 'Archive' }));
+      await choose(user, rows[1], 'Archive');
       await user.click(screen.getByRole('button', { name: 'Archive rate' }));
-      await user.click(within(rows[2]).getByRole('button', { name: 'Archive' }));
+      await choose(user, rows[2], 'Archive');
       await user.click(screen.getByRole('button', { name: 'Archive rate' }));
       expect(screen.getByText(/These changes overlap/)).toBeVisible();
       expect(screen.getByRole('button', { name: 'Save changes' })).toBeDisabled();
@@ -407,7 +440,7 @@ describe('Administration labour cost drafts', () => {
       render(section());
       const rows = within(screen.getByTestId('labour-class-assignments')).getAllByRole('row');
       const archive = async (row: HTMLElement) => {
-        await user.click(within(row).getByRole('button', { name: /Archive/ }));
+        await choose(user, row, 'Archive');
         await user.click(screen.getByRole('button', { name: 'Archive class' }));
       };
       await archive(rows[1]);
@@ -417,7 +450,8 @@ describe('Administration labour cost drafts', () => {
       expect(h.repo.applyInterval).not.toHaveBeenCalled();
       await user.click(screen.getAllByRole('button', { name: 'Undo' })[0]);
       await archive(rows[3]);
-      await user.click(within(screen.getByTestId('labour-rates')).getByRole('button', { name: 'Archive' }));
+      await go(user, 'Class and role rates');
+      await choose(user, tableRows('labour-rates')[1], 'Archive');
       await user.click(screen.getByRole('button', { name: 'Archive rate' }));
       expect(screen.getByRole('button', { name: 'Save changes' })).toBeEnabled();
       await user.click(screen.getByRole('button', { name: 'Save changes' }));
@@ -425,7 +459,8 @@ describe('Administration labour cost drafts', () => {
       expect(h.repo.applyInterval).toHaveBeenCalledWith(expect.objectContaining({ kind: 'rate', action: 'archive' }));
       expect(h.repo.applyInterval).toHaveBeenCalledWith(expect.objectContaining({ kind: 'assignment', action: 'archive', row: expect.objectContaining({ id: 'a2' }) }));
       expect(h.repo.applyInterval).toHaveBeenCalledWith(expect.objectContaining({ kind: 'assignment', action: 'archive', row: expect.objectContaining({ id: 'a3' }) }));
-      await archive(rows[1]);
+      await go(user, 'Classes');
+      await archive(tableRows('labour-class-assignments')[1]);
       expect(screen.getByRole('button', { name: 'Save changes' })).toBeEnabled();
       await user.click(screen.getByRole('button', { name: 'Save changes' }));
       await waitFor(() => expect(h.repo.applyInterval).toHaveBeenCalledTimes(4));
@@ -433,14 +468,13 @@ describe('Administration labour cost drafts', () => {
   });
 
   it.each([
-    ['a class assignment', 'End Budi', /Last day in this class/, '2026-09-01'],
-    ['a rate', 'End', /Last day of this rate/, '2026-10-01'],
-  ])('ending %s before it started: the browser does not stop the press, the message is at the date, focus is there and nothing is sent', async (_what, endName, label, typed) => {
+    ['a class assignment', 'classes', 'labour-class-assignments', /Last day in this class/, '2026-09-01'],
+    ['a rate', 'rates', 'labour-rates', /Last day of this rate/, '2026-10-01'],
+  ] as const)('ending %s before it started: the browser does not stop the press, the message is at the date, focus is there and nothing is sent', async (_what, tab, list, label, typed) => {
     h.enabled = true;
     const user = userEvent.setup();
-    render(section());
-    const openers = screen.getAllByRole('button', { name: endName });
-    await user.click(openers[0]);
+    render(section(tab));
+    await choose(user, tableRows(list)[1], 'End');
     const dialog = within(screen.getByRole('dialog'));
     const last = dialog.getByLabelText(label);
     await user.type(last, typed);
@@ -458,7 +492,7 @@ describe('Administration labour cost drafts', () => {
     h.enabled = true;
     const user = userEvent.setup();
     render(section());
-    await user.click(screen.getByRole('button', { name: 'End Budi' }));
+    await choose(user, tableRows('labour-class-assignments')[1], 'End');
     const dialog = screen.getByRole('dialog');
     await user.type(within(dialog).getByLabelText(/Last day/), '2026-11-30');
     await user.click(within(dialog).getByRole('button', { name: 'End' }));
@@ -474,7 +508,7 @@ describe('Administration labour cost drafts', () => {
     h.enabled = true;
     const user = userEvent.setup();
     const view = render(section());
-    await user.click(screen.getByRole('button', { name: 'Archive Guard' }));
+    await choose(user, classRow('Guard'), 'Archive');
     h.role = 'Engineer';
     view.rerender(section());
     expect(screen.getByRole('button', { name: 'Save changes' })).toBeDisabled();
