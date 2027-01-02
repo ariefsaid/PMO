@@ -113,6 +113,7 @@
   "DP_BAD_AMOUNT": "Isi jumlah di atas 0 dengan paling banyak 2 desimal. Harga per liter boleh 4 desimal.",
   "DP_BAD_DATE": "Isi tanggal antara tahun 2000 dan 2100.",
   "DP_NOT_FOUND": "Data ini tidak ditemukan. Mungkin sudah dihapus; muat ulang halaman.",
+  "DP_NOT_FUTURE": "Hanya perpindahan yang belum mulai yang bisa dibatalkan",
   "DP_NOT_OWNED": "Alat ini disewa. Biayanya berasal dari ketentuan sewa, jadi tidak punya biaya bulanan.",
   "DP_PERIOD": "Pilih periode paling lama 366 hari, dengan tanggal awal sebelum tanggal akhir.",
   "DP_ROLE": "Peran Anda tidak dapat melakukan ini. Hubungi administrator Anda.",
