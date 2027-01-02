@@ -7,6 +7,7 @@
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import { expect, test, type Browser, type Page } from '@playwright/test';
 import { need, ok, serviceClient, sqlAsOwner } from './support/jobFixtures';
+import { inDays } from './support/jobJourney';
 import { jobRoleUser } from './support/jobRole';
 import { removeJobOrganization } from './support/jobRoleUser';
 import { openPurchaseMenu } from './helpers';
@@ -62,7 +63,7 @@ async function sentRequest(s: Scene, handling: 'normal' | 'fast_track'): Promise
   const rina = createClient(process.env.SUPABASE_URL!, process.env.VITE_SUPABASE_ANON_KEY!, { auth: { persistSession: false } });
   ok('sign in', await rina.auth.signInWithPassword({ email: s.people.rina.email, password: s.people.rina.password }));
   const draft = need('draft', await rina.rpc('payment_request_save_draft', { p_fields: {
-    procurement_id: s.purchase, doc_kind: 'rental', invoice_number: `INV-${crypto.randomUUID().slice(0, 6)}`, invoice_date: '2026-12-01', amount: 1_000_000,
+    procurement_id: s.purchase, doc_kind: 'rental', invoice_number: `INV-${crypto.randomUUID().slice(0, 6)}`, invoice_date: inDays(-30), amount: 1_000_000,
     tax_treatment: 'exclusive', tax_amount: 110_000, currency: 'IDR', description: DESCRIPTION, handling, handling_reason: handling === 'fast_track' ? 'The crane leaves tomorrow' : null,
   } })) as { id: string; documents: { id: string }[] };
   const path = `${s.org}/${draft.id}/${crypto.randomUUID()}/handover.pdf`;
@@ -84,7 +85,11 @@ const openFromApprovals = async (page: Page) => {
   const row = page.getByText(new RegExp(`· ${DESCRIPTION}$`)).first();
   await expect(row).toBeVisible({ timeout: 30_000 });
   await row.click();
-  await expect(page.getByTestId('payment-request-facts').first()).toContainText(/Rina · Steps project .*1,110,000/);
+  // The chosen request shows each fact under its name.
+  const facts = page.getByTestId('payment-request-facts').first();
+  for (const [name, value] of [['Requested by', /^Rina$/], ['Amount', /^IDR\s1,110,000$/], ['Project', /^Steps project \w+$/]] as const) {
+    await expect(facts.getByText(name, { exact: true }).locator('xpath=following-sibling::dd[1]')).toHaveText(value);
+  }
   await page.getByRole('link', { name: /^Open payment request/ }).first().click();
 };
 const noRequestWaits = async (page: Page) => {
@@ -215,6 +220,14 @@ test('an Executive approves a fast track request on a phone, and another Finance
       await expect(form.getByLabel(/Amount paid now/)).toHaveValue(/1[.,]090[.,]000/);
     });
     await expect.poll(paidAmounts(s), { timeout: 30_000 }).toEqual([1_090_000]);
+    // The recorded payment is scheduled. The step of the purchase pays it: one payment, for the amount after the tax.
+    await budi.goto(`/procurement/${s.purchase}`);
+    await budi.getByTestId('record-header').getByRole('button', { name: 'Record payment', exact: true }).click();
+    const confirm = budi.getByRole('dialog', { name: 'Mark as Paid?' });
+    await expect(confirm).toContainText(/1,090,000/);
+    await confirm.getByRole('button', { name: 'Mark as Paid', exact: true }).click();
+    await expect(budi.getByTestId('procurement-status-badge')).toHaveAttribute('data-status', 'Paid', { timeout: 30_000 });
+    expect(need('payments', await s.db.from('payments').select('status, amount').eq('procurement_id', s.purchase)).map((p) => [p.status, Number(p.amount)])).toEqual([['Paid', 1_090_000]]);
     // The withheld tax goes to the state, so nothing is left unpaid to the supplier.
     await budi.goto(`/procurement/${s.purchase}`);
     const money = budi.getByTestId('procurement-money-summary');
