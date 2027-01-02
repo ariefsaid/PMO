@@ -518,9 +518,17 @@ create function public.payment_request_waiting(p_ids uuid[]) returns table (requ
 $$;
 revoke all on function public.payment_request_waiting(uuid[]) from public, anon, authenticated, service_role;
 
+-- The priority of a request: 0 urgent, 1 fast track, 2 every other one. Only a request that waits has a priority. The request list and the Approvals
+-- (my_waiting_decisions, 3244) both order by it, and then from the oldest.
+create function public.payment_request_rank(p_status text, p_handling text) returns integer
+  language sql immutable set search_path = public, pg_temp as $$
+  select case when p_status = 'waiting' and p_handling = 'urgent' then 0 when p_status = 'waiting' and p_handling = 'fast_track' then 1 else 2 end   -- mut:rank
+$$;
+revoke all on function public.payment_request_rank(text, text) from public, anon, authenticated, service_role;
+
 -- p_filter is PaymentRequestListFilter, and procurement_id. search reads the number, the description, the invoice number and the names of the supplier,
--- the project and the requester. Urgent requests that wait come first, then the newest. The cursor is the last row of the page. The counts cover
--- everything the caller may read.
+-- the project and the requester. The order is payment_request_rank, then the oldest. The cursor is the last row of the page with the rank it had there,
+-- so the next page starts at that place also when the request is decided in between. The counts cover everything the caller may read.
 create or replace function public.payment_requests_list(p_filter jsonb default '{}', p_cursor jsonb default null, p_limit integer default 200) returns jsonb
   language plpgsql stable security definer set search_path = public, pg_temp as $$
 declare v_org uuid := public.auth_org_id(); v_uid uuid := auth.uid(); v_group text := coalesce(p_filter ->> 'group', 'all'); v_limit integer := coalesce(p_limit, 200);
@@ -531,7 +539,7 @@ begin
   perform public.assert_not_light();
   perform public.assert_is_active_member();
   perform public.assert_feature_on((select public.auth_org_id()), 'procurement');
-  if v_limit not between 1 and 1000 or v_group not in ('all', 'mine', 'waiting_for_me', 'returned', 'done')
+  if v_limit not between 1 and 1000 or not p_cursor ?& array['rank', 'at', 'id'] or v_group not in ('all', 'mine', 'waiting_for_me', 'returned', 'done')
      or exists (select 1 from jsonb_object_keys(coalesce(p_filter, '{}'::jsonb)) k
                  where k not in ('group', 'search', 'project_id', 'procurement_id', 'supplier_id', 'requester_id', 'handling', 'status')) then
     raise exception 'unknown filter or limit' using errcode = '22023';
@@ -539,7 +547,7 @@ begin
   with w as materialized (
     select s.request_id, bool_or(v_uid = any (s.holder_ids)) as me from public.payment_request_steps s where s.org_id = v_org and s.status = 'waiting' group by s.request_id
   ), a as materialized (
-    select r.id, r.requester_id, r.status, r.handling, r.project_id, r.procurement_id, r.supplier_id, (r.status = 'waiting' and r.handling = 'urgent')::int as urgent,   -- mut:list_urgent
+    select r.id, r.requester_id, r.status, r.handling, r.project_id, r.procurement_id, r.supplier_id, public.payment_request_rank(r.status, r.handling) as rank,   -- mut:list_rank
            coalesce(r.sent_at, r.created_at) as at, r.status = 'waiting' and coalesce(w.me, false) as waiting_for_me
       from public.payment_requests r left join w on w.request_id = r.id
      where r.org_id = v_org and r.id in (select public.payment_request_readable())                                                      -- mut:list_readers
@@ -554,10 +562,9 @@ begin
                left join public.profiles q on q.id = r.requester_id
               where r.id = a.id and position(v_find in lower(concat_ws(' ', r.number, r.description, r.invoice_number, coalesce(c.name, r.new_supplier_name, r.imported_supplier_name),
                                                                        j.name, coalesce(q.full_name, r.imported_requester_name)))) > 0))
-       and (p_cursor is null or (a.urgent, a.at, a.id) < (coalesce((select z.urgent from a z where z.id = (p_cursor ->> 'id')::uuid), 0),   -- mut:list_cursor
-                                                          (p_cursor ->> 'at')::timestamptz, (p_cursor ->> 'id')::uuid))
-     order by a.urgent desc, a.at desc, a.id desc limit v_limit + 1
-  ), shown as materialized (select * from page order by urgent desc, at desc, id desc limit v_limit),
+       and (p_cursor is null or (a.rank, a.at, a.id) > ((p_cursor ->> 'rank')::int, (p_cursor ->> 'at')::timestamptz, (p_cursor ->> 'id')::uuid))   -- mut:list_cursor
+     order by a.rank, a.at, a.id limit v_limit + 1
+  ), shown as materialized (select * from page order by rank, at, id limit v_limit),
   step as materialized (select x.* from public.payment_request_waiting(array(select s.id from shown s)) x),
   bill as materialized (
     select o.* from public.payment_list_open_amounts(v_org, array(select distinct r.procurement_id from shown s join public.payment_requests r on r.id = s.id where r.bill_id is not null)) o)
@@ -570,13 +577,13 @@ begin
         'sent_at', r.sent_at, 'created_at', r.created_at, 'wanted_payment_date', r.wanted_payment_date,
         'waiting', coalesce(x.waiting, '[]'::jsonb), 'stuck', r.status = 'waiting' and coalesce(x.stuck, false),
         'payment_state', case when b.open_amount <= 0 then 'paid' when b.open_amount < b.net_amount then 'part_paid' when b.open_amount is not null then 'unpaid' end)   -- mut:list_paid
-        order by s.urgent desc, s.at desc, s.id desc)
+        order by s.rank, s.at, s.id)
       from shown s join public.payment_requests r on r.id = s.id left join step x on x.request_id = s.id left join public.profiles q on q.id = r.requester_id
       left join public.projects j on j.id = r.project_id left join public.companies c on c.id = r.supplier_id left join bill b on b.invoice_id = r.bill_id), '[]'::jsonb),
     'counts', (select jsonb_build_object('all', count(*), 'mine', count(*) filter (where a.requester_id = v_uid), 'waiting_for_me', count(*) filter (where a.waiting_for_me),
         'returned', count(*) filter (where a.status = 'returned'), 'done', count(*) filter (where a.status in ('approved', 'rejected', 'cancelled', 'imported'))) from a),
     'next_cursor', case when (select count(*) from page) > v_limit then
-        (select jsonb_build_object('at', s.at, 'id', s.id) from shown s order by s.urgent, s.at, s.id limit 1) end)
+        (select jsonb_build_object('rank', s.rank, 'at', s.at, 'id', s.id) from shown s order by s.rank desc, s.at desc, s.id desc limit 1) end)
     into v_out;
   return v_out || jsonb_build_object('paused', public.payment_request_off_reason(v_org) is not null);
 end $$;
