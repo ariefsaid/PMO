@@ -9,6 +9,12 @@
 -- Rights: the two new functions run with the rights of the caller, like the functions that they come from. A signed-in person can call
 -- project_finance_actuals_with_labour with a labour figure of their own. It then changes one category of their own answer, by the figure that they wrote.
 -- Nothing is stored, no other person reads it, and the refusals come first. They learn nothing that project_finance_actuals does not tell them.
+-- Compared old with new as executive, finance, administrator, project manager and engineer, with labour off, counted and stale: no row, figure, text or refusal
+-- differs, on 517 projects of one organisation and on 6 made-up projects of two organisations. The cost lines never stated an order between two bills or two
+-- purchases. That order can differ, as it already did between two calls of the old function when the database changed its plan.
+-- Measured over the API, Finance report, 517 projects, median of 5 calls after 1 warm call, old and new in turn on one machine, two rounds:
+--   labour counted ... 5.44 s to 4.72 s, and 4.52 s to 4.24 s.   labour stale ... 8.00 s to 6.98 s, and 5.86 s to 4.72 s.
+-- The goal of 3.5 s with labour counted is not reached. The largest remaining part is labour_cost_lines, about 1.15 s. Peak memory of one connection: 41 MB.
 -- Test: supabase/tests/3385_project_finances_labour_and_paid_once.test.sql. Rollback: rollback/3385_project_finances_labour_and_paid_once_down.sql.
 -- drops: get_project_finances(uuid) | "'unpriced_hours', k.unpriced_hours::text, 'unknown', k.amount is null))" | the labour row goes to the spending too, which then does not read it again
 -- drops: get_project_finances(uuid) | "into v_labour from public.project_labour_cost(array[p_project_id], null, null) k;" | the labour row goes to the spending too, which then does not read it again
