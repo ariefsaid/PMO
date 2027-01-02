@@ -43,7 +43,7 @@ const context = (over: Partial<PaymentRequestContext> = {}): PaymentRequestConte
   purchase, channels: null, fast_track_enabled: false, subcontract_capture_required: false, default_currency: 'USD', paused: false,
   required_documents: [{ id: 'd1', kind: 'rental', name: 'Supplier invoice', min_amount: null, note: '', tax_document: false, sort: 1 }, { id: 'd2', kind: 'rental', name: 'Tax invoice', min_amount: 3000, note: '', tax_document: true, sort: 2 }], ...over,
 });
-const may: PaymentRequestDetail['may'] = { edit: false, send: false, cancel: false, decide_step_id: null, record_match_lines: false, take_over: false, link_order: false, move_route: false, set_first_payment_tax: false, set_reference: false };
+const may: PaymentRequestDetail['may'] = { edit: false, send: false, cancel: false, decide_step_id: null, record_match_lines: false, take_over: false, link_order: false, move_route: false, set_first_payment_tax: false, set_reference: false, fast_track_blocked: null };
 const detail = (request: Partial<PaymentRequestDetail['request']>, over: Partial<PaymentRequestDetail> = {}) => ({
   request: {
     id: 'r1', number: 'PR-0001', status: 'waiting', handling: 'normal', description: 'Crane rental', round: 1, requester_id: 'me', requester_name: 'Me', project_id: 'p', project_name: 'North', supplier_id: 's', supplier_name: 'Lift Co',
