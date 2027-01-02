@@ -2,6 +2,7 @@ import { supabase } from '@/src/lib/supabase/client';
 import { AppError, assertWriteLanded, toAppError } from '@/src/lib/appError';
 import { dispatchDomainCommand } from '@/src/lib/adapterSeam/dispatchClient';
 import { fetchAllPages } from '@/src/lib/pagedRead';
+import { assertWritableCurrency } from '@/src/lib/currencyWrite';
 import { likeAny } from '@/src/lib/postgrestLike';
 import type { AdapterOperation, CommandResult } from '@/src/lib/adapterSeam/contract';
 import type { HomeProjectImportAnswer, HomeProjectImportRow, HomeProjectRow, MonthlyCostRow } from '@/src/lib/dailyProfit/contract';
@@ -437,15 +438,29 @@ export async function endAssetMonthlyCost(id: string, endsOn: string): Promise<v
   const { error } = await supabase.rpc('end_equipment_monthly_cost', { p_id: id, p_ends_on: endsOn });
   fail(error);
 }
+const importAnswers = (data: unknown) => listWith<HomeProjectImportAnswer>(data, 'index', 'case', 'reason', 'earlier_project', 'ends_on', 'first_allowed');
 async function importHomeProjects(call: 'equipment_home_project_check' | 'equipment_home_project_apply', rows: HomeProjectImportRow[]): Promise<HomeProjectImportAnswer[]> {
   const { data, error } = await supabase.rpc(call, { p_rows: rows.map((row) => ({ ...row })) });
   fail(error);
-  return listWith<HomeProjectImportAnswer>(data, 'index', 'case', 'reason', 'earlier_project', 'ends_on', 'first_allowed');
+  return importAnswers(data);
 }
 /** One answer for each row, in the order sent. Writes nothing. At most 500 rows. */
 export const checkAssetHomeProjects = (rows: HomeProjectImportRow[]) => importHomeProjects('equipment_home_project_check', rows);
 /** Checks again and saves each new or changed row. A row that is already saved comes back as unchanged. */
 export const applyAssetHomeProjects = (rows: HomeProjectImportRow[]) => importHomeProjects('equipment_home_project_apply', rows);
+/** `rental` holds the first terms of a rented machine; its rate is exact decimal text. Null for an owned machine. */
+export interface AssetImportRow {
+  code: string; name: string; default_unit: 'hours' | 'days';
+  rental: { vendor_id: string; rate: string; basis: 'day' | 'month'; currency: string; rented_from: string; rented_to: string | null } | null;
+}
+/** One import row with a home project: the new machine and the home project are saved together. A refused home project saves neither, and `id` is null. */
+export async function saveAssetImportRow(machine: AssetImportRow, row: HomeProjectImportRow): Promise<{ id: string | null; home: HomeProjectImportAnswer }> {
+  if (machine.rental) assertWritableCurrency(machine.rental.currency);
+  const { data, error } = await supabase.rpc('equipment_import_row_save', { p_machine: { ...machine }, p_row: { ...row } });
+  fail(error);
+  const [answer] = listWith<{ id: string | null; home: HomeProjectImportAnswer }>([data], 'id', 'home');
+  return { id: answer.id, home: importAnswers([answer.home])[0] };
+}
 /** How many machines no daily cost counts in a period. `listed`: this reader may open the rows. */
 export async function machinesLeftOut(from: string, to: string): Promise<{ count: number; listed: boolean }> {
   const { data, error } = await supabase.rpc('daily_profit_left_out', { p: { from, to } });
