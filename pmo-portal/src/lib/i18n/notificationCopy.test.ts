@@ -83,6 +83,14 @@ describe('notification wording', () => {
     expect(notificationTitle(row, t)).toBe(title);
     expect(notificationBody(row, t, lng)).toBe(`${start} ${formatIsoDay('2026-12-03')}.`);
   });
+  it.each([['en', 'Labour is no longer counted in project cost', 'PMO had counted labour since'], ['id', 'Tenaga kerja tidak lagi dihitung dalam biaya proyek', 'PMO menghitung tenaga kerja sejak']])(
+    'labour that stops counting has its title and its text in one language (%s)', async (lng, title, part) => {
+      const inst = i18next.createInstance();
+      await inst.use(orgTermsPlugin).init({ lng, fallbackLng: 'en', ns: ['notifications'], defaultNS: 'notifications', interpolation: { escapeValue: false }, resources: { en: { notifications: en }, id: { notifications: id } } });
+      const row = { title: 'Labour is no longer counted in project cost', body: null, message_key: 'labourCountAutoOff', message_params: { count_from: '2026-10-01' } };
+      expect(notificationTitle(row, inst.t.bind(inst))).toBe(title);
+      expect(notificationBody(row, inst.t.bind(inst), lng)).toContain(`${part} ${formatIsoDay('2026-10-01')}.`);
+    });
   it('#3850 an expiry warning stored before the template keeps its text', async () => {
     const inst = i18next.createInstance();
     await inst.use(orgTermsPlugin).init({ lng: 'id', fallbackLng: 'en', ns: ['notifications'], defaultNS: 'notifications', interpolation: { escapeValue: false }, resources: { en: { notifications: en }, id: { notifications: id } } });
