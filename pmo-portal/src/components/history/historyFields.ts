@@ -24,7 +24,7 @@ export const FIELD_KINDS: Record<string, Record<string, HistoryKind>> = {
   work_order: {
     project_id: 'ref', wo_number: 'text', client_po_number: 'text', title: 'text', currency: 'text', tax_template: 'text',
     status: 'enum', tax_treatment: 'enum', order_value: 'money', tax_amount: 'money', tax_rate: 'number',
-    order_date: 'date', start_date: 'date', end_date: 'date',
+    order_date: 'date', start_date: 'date', end_date: 'date', short_name: 'text', work_order_type_id: 'ref',
   },
   procurement: {
     code: 'text', title: 'text', pr_number: 'text', po_number: 'text', currency: 'text', project_id: 'ref',
@@ -60,7 +60,7 @@ export function fieldKind(entityType: string, column: string): HistoryKind {
 }
 
 /** Where a resolvable ref column's display name comes from. */
-export type RefSource = 'profiles' | 'companies' | 'tasks' | 'milestones' | 'procurements' | 'projects';
+export type RefSource = 'profiles' | 'companies' | 'tasks' | 'milestones' | 'procurements' | 'projects' | 'workOrderTypes';
 
 /**
  * Ref column → the list that names it: people and companies from the org lists, milestone / procurement /
@@ -81,6 +81,7 @@ export const REF_SOURCE: Record<string, RefSource> = {
   milestone_id: 'milestones',
   procurement_id: 'procurements',
   parent_task_id: 'tasks',
+  work_order_type_id: 'workOrderTypes',
 };
 
 /**
