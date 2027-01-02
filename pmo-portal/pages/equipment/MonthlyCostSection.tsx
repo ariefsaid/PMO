@@ -54,6 +54,7 @@ function useWorkingDaysIn(enabled: boolean): (day: string) => number | null {
 }
 
 /** Who may save the monthly cost of an owned machine. The record and the daily profit list share this rule. */
+// eslint-disable-next-line react-refresh/only-export-components -- hook co-located with its section and shared with the daily profit list; HMR-only lint concern
 export function useMaySetMachineCost(): boolean {
   const { realRole, effectiveRole } = useEffectiveRole();
   return usePermission()('transition', 'equipmentAvailability', { record: { viewOnly: realRole !== effectiveRole, ownership: 'owned' } });

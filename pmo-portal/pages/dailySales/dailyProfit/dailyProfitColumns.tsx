@@ -1,3 +1,4 @@
+/* eslint-disable react-refresh/only-export-components -- the column builders stand beside the cells they draw; HMR-only lint concern */
 import React from 'react';
 import type { TFunction } from 'i18next';
 import { Button } from '@/src/components/blocks/ActionButton';
