@@ -42,6 +42,8 @@ import FxEquivalent from './FxEquivalent';
 import { formatDateOnly } from '@/src/lib/format';
 
 beforeEach(() => {
+  // The organisation day is 12 Oct 2026, and a day in the current year shows without its year.
+  vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-10-12T05:00:00Z') });
   h.user = { currentUser: { org_id: 'org-1' } };
   h.currency = { currency: 'IDR', isResolved: true, isError: false };
   h.orgDay = { day: '2026-10-12', isPending: false, isError: false, retry: vi.fn() };
@@ -57,7 +59,7 @@ beforeEach(() => {
   h.dayArgs.mockReset();
   h.currencyRetry.mockReset();
 });
-afterEach(() => cleanup());
+afterEach(() => { cleanup(); vi.useRealTimers(); });
 const D09 = formatDateOnly('2026-10-09');
 const D13 = formatDateOnly('2026-10-13');
 
