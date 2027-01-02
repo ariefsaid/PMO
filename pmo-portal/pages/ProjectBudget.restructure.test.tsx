@@ -76,7 +76,10 @@ vi.mock('@/src/hooks/useProjectPosition', () => ({ useBudgetPosition: () => stat
 vi.mock('@/src/hooks/useProjectFinances', () => ({ useProjectFinances: () => ({ data: state.finances }) }));
 vi.mock('@/src/hooks/useBudgetUsed', () => ({ useBudgetUsed: () => state.budgetUsed }));
 vi.mock('@/src/hooks/useProfileNames', () => ({ useProfileNames: () => ({ data: [], isPending: false }) }));
-vi.mock('@/src/hooks/useOrgCurrency', () => ({ useOrgCurrency: () => 'USD' }));
+vi.mock('@/src/hooks/useOrgCurrency', () => ({
+  useOrgCurrency: () => 'USD',
+  useOrgCurrencyState: () => ({ currency: 'USD', isResolved: true, isError: false }),
+}));
 vi.mock('@/src/hooks/useErpnextBinding', () => ({ useErpnextBinding: (enabled?: boolean) => { state.bindingEnabled(enabled); return { data: enabled === false ? undefined : state.binding, isPending: false }; } }));
 vi.mock('@/src/auth/useAuth', () => ({ useAuth: () => ({ currentUser: { id: 'u1', org_id: 'org-1' } }) }));
 vi.mock('@/src/auth/impersonation', () => ({
