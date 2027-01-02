@@ -13,6 +13,7 @@ import type { Database } from '../src/lib/supabase/database.types';
 import { login, requireServiceRoleKey } from './helpers';
 import { e2eDbContainer } from './support/jobFixtures';
 import { inDays, orgToday } from './support/jobJourney';
+import { expectJobEvents, installJobTap } from './support/jobAnalytics';
 
 const SUPABASE_URL = process.env.SUPABASE_URL ?? process.env.VITE_SUPABASE_URL ?? 'http://127.0.0.1:54321';
 const ORG_ID = process.env.E2E_ORG_ID ?? '00000000-0000-0000-0000-000000000001';
@@ -128,6 +129,7 @@ test('AC-BUPOT-020 #961 open-case-scroll opens, scrolls, and focuses the linked 
   try {
     await seed(admin);
     await login(page, 'finance@acme.test');
+    await installJobTap(page);
     await openDocuments(page, ids.caseA);
     const rowA = page.locator('tr').filter({ hasText: viA });
     await expect(rowA).toBeVisible();
@@ -144,8 +146,12 @@ test('AC-BUPOT-020 #961 open-case-scroll opens, scrolls, and focuses the linked 
     await expect(secondBill).toBeVisible({ timeout: 20_000 });
     await secondBill.check();
     await expect(capture.getByText(/(?:Selection|Pilihan).*50[.,]000/i)).toBeVisible();
+    await expectJobEvents(page, 'AP-3', ['user_job_started']);
     await capture.getByRole('button', { name: localized('Record bukti potong', 'Catat bukti potong') }).click();
     await expect(rowA.getByText(localizedExact('Slipped', 'Sudah dipotong'))).toBeVisible({ timeout: 20_000 });
+    await expectJobEvents(page, 'AP-3', ['user_job_started', 'user_job_done']);
+    // No event of the job carries the slip or bill number, the vendor, a tax amount or the person.
+    expect(await page.evaluate(() => JSON.stringify((window as unknown as { __pmoAnalyticsTap: unknown[] }).__pmoAnalyticsTap))).not.toMatch(new RegExp(`${suffix}|\\b(?:50000|100000)\\b|Priya|finance@`));
     await rowA.getByRole('button', { name: localized('View bukti potong', 'Lihat bukti potong') }).click();
 
     await expect(page.getByLabel(localized('Bukti potong details', 'Detail bukti potong'))).toBeVisible({ timeout: 20_000 });

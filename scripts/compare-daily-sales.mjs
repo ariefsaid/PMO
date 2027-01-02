@@ -213,7 +213,11 @@ function readOptions(argv) {
   if (!/^[1-9]\d{0,5}$/.test(values['checked-heading-row'])) problems.push('--checked-heading-row is a row number');
   if (values['checked-separator'].length !== 1 || /["\r\n]/.test(values['checked-separator'])) problems.push('--checked-separator is one character');
   const real = (file) => { try { return fs.realpathSync(file); } catch { return path.resolve(file); } };
-  if (values.out && ['app', 'checked', 'columns', 'reasons'].some((o) => values[o] && real(values[o]) === real(values.out))) {
+  const sameFile = (a, b) => {
+    if (real(a) === real(b)) return true;
+    try { const x = fs.statSync(a), y = fs.statSync(b); return x.dev === y.dev && x.ino === y.ino; } catch { return false; }
+  };
+  if (values.out && ['app', 'checked', 'columns', 'reasons'].some((o) => values[o] && sameFile(values[o], values.out))) {
     problems.push('--out names an input file: choose another name');
   }
   if (problems.length > 0) throw new InputError(problems);

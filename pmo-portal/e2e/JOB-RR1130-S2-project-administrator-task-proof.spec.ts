@@ -4,6 +4,7 @@ import { test, expect } from '@playwright/test';
 import { dropProject, need, ok, ORG_ID, ownProject, runId, serviceClient } from './support/jobFixtures';
 import { roleJobUser } from './support/roleJobUser';
 import { pickComboboxOption } from './helpers';
+import { expectJobEvents, installJobTap } from './support/jobAnalytics';
 
 test.setTimeout(150_000);
 const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==', 'base64');
@@ -32,14 +33,17 @@ test('JOB-RR1130-S2 a Project Administrator creates a work-order task that needs
     taskId = need('task', await db.from('tasks').select('id').eq('project_id', projectId).eq('name', taskName).single()).id as string;
     expect((await db.from('tasks').select('work_order_id').eq('id', taskId).single()).data?.work_order_id).toBe(woId);
 
+    await installJobTap(page);
     await cm.signIn(page);
     await page.goto(`/projects/${projectId}/tasks?open=${taskId}`);
     const done = page.getByRole('button', { name: /mark done/i });
     await expect(done).toBeDisabled({ timeout: 20_000 });
     await page.getByTestId('proof-photo-input').setInputFiles({ name: 'cep.png', mimeType: 'image/png', buffer: PNG });
     await expect(page.getByText('cep.png')).toBeVisible({ timeout: 20_000 });
+    await expectJobEvents(page, 'CF-PM-6', ['user_job_started']);
     await done.click();
     await expect.poll(async () => (await db.from('tasks').select('status').eq('id', taskId).single()).data?.status, { timeout: 15_000 }).toBe('Done');
+    await expectJobEvents(page, 'CF-PM-6', ['user_job_started', 'user_job_done']);
   } finally {
     if (taskId) {
       const { data: proofs } = await db.from('task_proofs').select('file_path').eq('task_id', taskId);

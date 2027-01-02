@@ -755,6 +755,13 @@ const ApprovalsPageBody: React.FC = () => {
     [filteredQueueItems, urlPage, pageSize],
   );
   const visibleQueueItems = paginatedQueue.items;
+  const cfAp4Started = useRef(false);
+  const hasVisibleTimesheet = visibleQueueItems.some((item) => item.kind === 'timesheets');
+  useEffect(() => {
+    if (cfAp4Started.current || !hasVisibleTimesheet) return;
+    cfAp4Started.current = true;
+    safeTrack(() => trackJobStarted('CF-AP-4'));
+  }, [hasVisibleTimesheet]);
   const queueGroups = useMemo(() => groupDecisionQueuePage(visibleQueueItems, filteredQueueItems), [visibleQueueItems, filteredQueueItems]);
   // Only what the person folded or opened by hand. Without it every group is open, and on a phone only the first one.
   const [foldedByHand, setFoldedByHand] = useState<Partial<Record<Urgency, boolean>>>({});

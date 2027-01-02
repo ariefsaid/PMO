@@ -8,6 +8,7 @@ import { test, expect } from '@playwright/test';
 import { pickComboboxOption, exactly } from './helpers';
 import { ok, runId, serviceClient, sqlAsOwner } from './support/jobFixtures';
 import { confirmPost } from './support/jobStock';
+import { expectJobEvents, installJobTap } from './support/jobAnalytics';
 import { roleJobUser } from './support/roleJobUser';
 import { keeperOf, makeItem, makeWarehouse, postReceive, runSuffix, userClient } from './support/stockFixture';
 
@@ -35,6 +36,7 @@ test('JOB-W7 storekeeper saves a count with a 3-unit variance and material coord
     receiptId = await postReceive(admin, central.id, item.id, '50', '25');
 
     // 1. Storekeeper records the physical count (47 vs 50) with a reason and saves a draft.
+    await installJobTap(page);
     await storekeeper.signIn(page);
     await page.goto('/stock/new/count');
     await pickComboboxOption(page, page, /^Warehouse/, exactly(central.name), central.code);
@@ -44,10 +46,13 @@ test('JOB-W7 storekeeper saves a count with a 3-unit variance and material coord
     await page.getByLabel(/^Counted/).fill('47');
     await expect(page.getByTestId('variance-1')).toContainText(/[−-]3/);
     await page.getByLabel(/^Reason/).fill('Three units damaged in store');
+    for (const job of ['STO-4', 'CF-SK-6']) await expectJobEvents(page, job, ['user_job_started']);
     await page.getByRole('button', { name: 'Save draft' }).click();
     await expect(page).toHaveURL(/\/stock\/documents\/[0-9a-f-]{36}$/, { timeout: 20_000 });
     const documentUrl = new URL(page.url()).pathname;
     countDocId = documentUrl.split('/').pop() ?? '';
+
+    for (const job of ['STO-4', 'CF-SK-6']) await expectJobEvents(page, job, ['user_job_started', 'user_job_done']);
 
     // Separation of duties: the author cannot post a count with variance.
     await expect(page.getByText('Draft', { exact: true }).first()).toBeVisible({ timeout: 15_000 });

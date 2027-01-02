@@ -75,6 +75,7 @@ describe('#3428 startup graph', () => {
     const last = codeSplittingGroups().at(-1)!;
     expect((last.name as (file: string) => string | null)('/app/other.ts')).toBe('first');
     expect((last.name as (file: string) => string | null)('/app/look.css')).toBeNull();
+    expect(last).toMatchObject({ includeDependenciesRecursively: false }); // or it would take in files that other pages load
   });
 
   /** Twenty pages; `uses` says how many of them import each module. */
