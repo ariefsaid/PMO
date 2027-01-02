@@ -21,6 +21,8 @@ vi.mock('./BudgetAccountMap', () => { accountingModules.budgetLoaded = true; ret
 vi.mock('./CostDisciplines', () => ({ default: () => <p>CostDisciplines</p> }));
 vi.mock('./CostCategories', () => ({ default: () => <p>CostCategories</p> }));
 vi.mock('./CostCategoryMapping', () => ({ default: () => <p>CostCategoryMapping</p> }));
+vi.mock('./dailyProfit/CostGroupsCard', () => ({ default: () => <p>CostGroupsCard</p> }));
+vi.mock('./dailyProfit/FuelPriceCard', () => ({ default: () => <p>FuelPriceCard</p> }));
 vi.mock('./DailyReportValidateRoles', () => ({ default: () => <p>DailyReportValidateRoles</p> }));
 vi.mock('./ExpenseAccountMap', () => ({ default: () => <p>ExpenseAccountMap</p> }));
 vi.mock('./IssueClosingReportSettings', () => ({ default: () => <p>IssueClosingReportSettings</p> }));

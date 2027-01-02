@@ -15,9 +15,10 @@
 -- drops: work_order_cost_amounts(uuid) | "null::text, 'hours-only', sum(l.hours), 'hours'::text, null::uuid, null::uuid" | the same line with the start of labour in project cost
 -- drops: work_order_cost_amounts(uuid) | "group by l.source, l.work_order_id" | the same line with the start of labour in project cost
 -- drops: work_order_cost_amounts(uuid) | "b.amount, b.reason, b.quantity, b.quantity_unit, b.person_id, null::uuid" | the same line with the start of labour in project cost
--- drops: work_order_cost_amounts_unrounded(uuid) | "v_actual := (v_fin->>'total')::numeric;" | the same line with the start of labour in project cost
 -- drops: work_order_cost_category_rollup(uuid) | "and c.currency is not distinct from v_currency" | the same line with the start of labour in project cost
 -- drops: work_order_dashboard_costs(uuid[]) | "where c.reason in ('counted', 'unresolved-direct') and c.work_order_id is not null" | the same line with the start of labour in project cost
+-- drops: project_work_order_panels(uuid,boolean,boolean,boolean) | "where d.org_id = public.auth_org_id() and d.archived_at is null" | the same line, with the caller asked once
+-- drops: project_work_order_panels(uuid,boolean,boolean,boolean) | "where s.org_id = public.auth_org_id()" | the same line, with the caller asked once
 drop function public.work_order_cost_amounts(uuid);
 
 CREATE OR REPLACE FUNCTION public.work_order_cost_amounts(p_project_id uuid)
@@ -74,10 +75,11 @@ begin
   union all
   -- 2909: the project manager's (or deputy's) crew hours on those lines, one row per source and work order, with no money,
   -- class, discipline, record, date or person (reason 'hours-only', never summed as cost), so their crew hours are complete.
+  -- Timesheet hours go to every masked reader, as before: they read those hours until now.
   select l.source, null::uuid, p_project_id, l.work_order_id, null::uuid, null::date, null::text, null::text,
          null::text, 'hours-only', sum(l.hours), 'hours'::text, null::uuid, null::uuid, l.early       -- mut:hours_only_no_money
     from lines l
-   where v_pm and v_hours and l.amount is not null
+   where v_pm and (v_hours or l.sheet) and l.amount is not null                                     -- mut:hours_of_sheets
    group by l.source, l.work_order_id, l.early
   union all
   select b.source, b.record_id, b.project_id, b.work_order_id, b.discipline_id, b.occurred_on, b.reference, b.currency,
@@ -111,7 +113,8 @@ begin
   end if;
   v_fin := public.get_project_finances(p_project_id)->'actuals';
   -- 3223: the labour inside the project actual has its own rows, so the part without a work order is worked out without it.
-  v_actual := (v_fin->>'total')::numeric - coalesce((v_fin->'labour'->>'amount')::numeric, 0);                            -- mut:unassigned_labour
+  v_actual := (v_fin->>'total')::numeric;
+  v_actual := v_actual - coalesce((v_fin->'labour'->>'amount')::numeric, 0);   -- mut:unassigned_labour
   v_currency := v_fin->>'currency';
   v_erp := public.org_reads_erp_ledger();
 

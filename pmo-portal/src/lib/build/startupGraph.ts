@@ -20,7 +20,8 @@ export const SMALL_SHARED = [
   '/src/components/blocks/useListStateCopy.ts', '/src/components/blocks/Marked.tsx', '/src/components/admin/SwitchState.tsx',
   '/src/hooks/useOpenParam.ts', '/src/components/blocks/SectionHeader.tsx', '/pages/work-order-detail/materialSections.ts',
   '/src/lib/ui/metaLine.tsx', '/pages/work-order-detail/planApproval.ts', '/src/lib/billingStages.ts', '/src/components/blocks/LateText.tsx', '/src/lib/ui/readStateModel.ts',
-  '/pages/equipment/equipmentWeek.ts', '/src/components/dashboard/restructure/currencyOrder.ts', '/src/lib/tasks/taskPriorityLabel.ts',
+  '/pages/equipment/equipmentWeek.ts', '/src/components/dashboard/restructure/currencyOrder.ts', '/src/lib/tasks/taskPriorityLabel.ts', '/src/lib/moveItem.ts',
+  '/src/lib/ui/recordMenuOpener.ts',
 ];
 /**
  * #3617: the route table (appRoutes.tsx) and what it imports statically, less the startup set. Every signed-in page

@@ -7,6 +7,7 @@ const h = vi.hoisted(() => ({ check: vi.fn(), save: vi.fn() }));
 vi.mock('@/src/lib/repositories/labourRateImport', () => ({ labourRateImportRepository: h }));
 import { makeLabourRateImportDescriptor } from '../labourRateDescriptor';
 import { autoMap } from '../autoMap';
+import { parsePastedRows } from '../parsePaste';
 import { rowToCells, validateRows } from '../validateRows';
 import { setActiveLocale } from '@/src/lib/locale/activeLocale';
 import type { LabourRateImportAnswer } from '@/src/lib/db/labourRateImport';
@@ -52,6 +53,11 @@ describe('import of labour rates: the file', () => {
     for (const headers of [EN, ID]) expect(Object.values(autoMap(headers, make('id').fields))).toEqual([0, 1, 2, 3, 4, 5, 6, 7]);
   });
 
+  it('takes a file for 1,000 people', () => {
+    const text = [EN, ...Array.from({ length: 1000 }, (_, i) => [`K-${i}`, 'hour', '34000', '2026-12-01', '', '', '', ''])].map((row) => row.join('\t')).join('\n');
+    expect(parsePastedRows(text, make().maxRows).rows).toHaveLength(1000);
+  });
+
   it.each(['en', 'id'] as const)('the example of the template is a valid row (%s)', (lng) => {
     const d = make(lng);
     expect(errorsOf(KEYS.map((key) => d.template!.example[key]), lng)).toEqual({});
@@ -86,11 +92,12 @@ describe('import of labour rates: the file', () => {
     [3, '01/12/2026', 'Start date is not valid'],
     [3, '2026-02-30', 'Start date is not valid'],
     [3, '46357', 'Start date is not valid'],
-    [5, '0.9', 'Overtime multiplier must be from 1 to 5'],
-    [5, '5.1', 'Overtime multiplier must be from 1 to 5'],
-    [5, 'x', 'Overtime multiplier must be from 1 to 5'],
-    [6, '25', 'Hours per day must be from 1 to 24'],
-    [7, '745', 'Hours per month must be from 1 to 744'],
+    [5, '0.9', 'Overtime multiplier must be from 1 to 5, with at most 2 decimals'],
+    [5, '5.1', 'Overtime multiplier must be from 1 to 5, with at most 2 decimals'],
+    [5, '1.255', 'Overtime multiplier must be from 1 to 5, with at most 2 decimals'],
+    [5, 'x', 'Overtime multiplier must be from 1 to 5, with at most 2 decimals'],
+    [6, '25', 'Hours per day must be from 1 to 24, with at most 2 decimals'],
+    [7, '745', 'Hours per month must be from 1 to 744, with at most 2 decimals'],
   ])('refuses column %i with "%s"', (at, value, message) => {
     expect(Object.values(errorsOf(but(at, value)))).toEqual([message]);
   });
@@ -171,9 +178,9 @@ describe('import of labour rates: what happens', () => {
     [{ case: 'refused', reason: 'bad_start' }, 'Start date is not valid', 'Tanggal mulai tidak valid'],
     [{ case: 'refused', reason: 'class_missing' }, 'Class is not in the file or the people list', 'Kelas belum ada di file dan di daftar personel'],
     [{ case: 'refused', reason: 'class_unknown' }, 'Class "Guard" does not exist', 'Kelas "Guard" tidak ada'],
-    [{ case: 'refused', reason: 'bad_overtime' }, 'Overtime multiplier must be from 1 to 5', 'Pengali lembur harus dari 1 sampai 5'],
-    [{ case: 'refused', reason: 'bad_day_hours' }, 'Hours per day must be from 1 to 24', 'Jam per hari harus dari 1 sampai 24'],
-    [{ case: 'refused', reason: 'bad_month_hours' }, 'Hours per month must be from 1 to 744', 'Jam per bulan harus dari 1 sampai 744'],
+    [{ case: 'refused', reason: 'bad_overtime' }, 'Overtime multiplier must be from 1 to 5, with at most 2 decimals', 'Pengali lembur harus dari 1 sampai 5, dengan paling banyak 2 desimal'],
+    [{ case: 'refused', reason: 'bad_day_hours' }, 'Hours per day must be from 1 to 24, with at most 2 decimals', 'Jam per hari harus dari 1 sampai 24, dengan paling banyak 2 desimal'],
+    [{ case: 'refused', reason: 'bad_month_hours' }, 'Hours per month must be from 1 to 744, with at most 2 decimals', 'Jam per bulan harus dari 1 sampai 744, dengan paling banyak 2 desimal'],
     [{ case: 'refused', reason: 'settled_hours', detail: { priced_until: '2026-11-23', first_allowed: '2026-11-24' } }, 'Hours until 23 Nov already have a price. Earliest 24 Nov', 'Jam sampai 23 Nov sudah punya harga. Paling awal 24 Nov'],
     [{ case: 'refused', reason: 'something_new' }, 'This row cannot be saved', 'Baris ini tidak dapat disimpan'],
     [{ case: 'refused', reason: null }, 'This row cannot be saved', 'Baris ini tidak dapat disimpan'],

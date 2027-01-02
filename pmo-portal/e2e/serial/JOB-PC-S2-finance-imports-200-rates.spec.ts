@@ -6,7 +6,7 @@
  */
 import { test, expect, type Locator, type Page } from '@playwright/test';
 import ExcelJS from 'exceljs';
-import { signIn } from '../helpers';
+import { signIn, waitForFonts } from '../helpers';
 import { jobRoleUser } from '../support/jobRole';
 import { sqlAsOwner } from '../support/jobFixtures';
 import { inDays, need, ORG_ID, serviceClient } from '../support/jobJourney';
@@ -134,9 +134,9 @@ test('JOB-PC-S2 Finance sees what happens to each row, saves the good rates and 
     { code: start.code, row: row(start.code, { 3: 'next month' }), reason: 'Start date is not valid' },
     { code: noClass.code, row: row(noClass.code, { 4: '' }), reason: 'Class is not in the file or the people list' },
     { code: wrongClass.code, row: row(wrongClass.code, { 4: `Nobody ${run}` }), reason: `Class "Nobody ${run}" does not exist` },
-    { code: overtime.code, row: row(overtime.code, { 5: 6 }), reason: 'Overtime multiplier must be from 1 to 5' },
-    { code: dayHours.code, row: row(dayHours.code, { 6: 25 }), reason: 'Hours per day must be from 1 to 24' },
-    { code: monthHours.code, row: row(monthHours.code, { 7: 745 }), reason: 'Hours per month must be from 1 to 744' },
+    { code: overtime.code, row: row(overtime.code, { 5: 6 }), reason: 'Overtime multiplier must be from 1 to 5, with at most 2 decimals' },
+    { code: dayHours.code, row: row(dayHours.code, { 6: 25 }), reason: 'Hours per day must be from 1 to 24, with at most 2 decimals' },
+    { code: monthHours.code, row: row(monthHours.code, { 7: 745 }), reason: 'Hours per month must be from 1 to 744, with at most 2 decimals' },
     { code: settled.code, row: row(settled.code), reason: 'already have a price. Earliest' },
   ];
   const valid = [
@@ -157,6 +157,7 @@ test('JOB-PC-S2 Finance sees what happens to each row, saves the good rates and 
   const table = wizard.getByRole('table');
   // The reason keeps room for its sentence, and stands inside the window.
   const reasons = table.getByRole('columnheader', { name: /What happens/ });
+  await waitForFonts(page);
   await expect(reasons).toBeInViewport({ ratio: 1 });
   await expect.poll(async () => (await reasons.boundingBox())!.width).toBeGreaterThanOrEqual(260);
   await wizard.getByRole('combobox', { name: 'Rows per page' }).selectOption('25');

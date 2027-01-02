@@ -21,7 +21,7 @@ import { MODULES, type ModuleDef } from './modules';
  * never sees a Navigate item for a module the rail hides from them.
  */
 export function modulesForRole(role: UserRole): ModuleDef[] {
-  const visible = MODULES.filter((m) => !m.hidden && (!m.roles || m.roles.includes(role)));
+  const visible = MODULES.filter((m) => !m.roles || m.roles.includes(role));
   if (role === UserRole.ProjectManager) return visible.map((module) => module.module === 'administration' ? { ...module, path: '/administration/people' } : module);
   if (role !== UserRole.Finance) return visible;
   return visible.map((module) =>
