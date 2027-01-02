@@ -58,7 +58,7 @@ function readAmount(cell, form, noAmount) {
 
 const keyText = (cell) => (typeof cell === 'number' ? numberText(cell) ?? String(cell) : String(cell).trim());
 /** The name of a line. A bar inside a value is written as \| so that two different keys never get the same name. */
-const nameOf = (parts) => parts.map((p) => p.replaceAll('|', '\\|')).join(' | ');
+const nameOf = (parts) => parts.map((p) => p.replaceAll('\\', '\\\\').replaceAll('|', '\\|').replace(/^'/, "\\'")).join(' | ');
 
 /** Read one side: a map from the line name to its amounts. Problems are added to `problems`. */
 function readSide(side, rows, keyColumns, comparedColumns, form, noAmount, problems) {
@@ -150,8 +150,9 @@ export function explain(differences, reasons = []) {
   const explained = differences.map((d) => {
     // The list writes a name that starts like a formula with an apostrophe before it. A reasons file made from it has that form.
     const entry = given.get(JSON.stringify([d.line, d.field])) ?? given.get(JSON.stringify([`'${d.line}`, d.field]));
-    if (entry) used.add(entry);
-    return { ...d, reason: entry && !isBlankReason(entry.reason) ? entry.reason : NO_REASON };
+    const available = entry && !used.has(entry) ? entry : null;
+    if (available) used.add(available);
+    return { ...d, reason: available && !isBlankReason(available.reason) ? available.reason : NO_REASON };
   });
   return {
     explained,

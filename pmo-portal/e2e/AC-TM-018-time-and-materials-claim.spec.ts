@@ -2,6 +2,7 @@
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import { expect, test, type Route } from '@playwright/test';
 import { prepareTmJourney } from './support/tmJourneySetup';
+import { expectJobEvents, installJobTap } from './support/jobAnalytics';
 import { localePatch } from './support/profile-override';
 import { randomUUID } from 'node:crypto';
 import { requireMatchingLocalSupabaseUrls } from '../src/lib/testing/localSupabaseUrl';
@@ -502,6 +503,7 @@ test('AC-TM-018 Finance drafts the signed-off claim invoice in PMO', async ({ pa
   const serviceClient = admin!;
   const billingUrl = `/projects/${projectId}/billing`;
   await prepareTmJourney('signedOff', { projectId, engineerId, weekStart, documentId, itemCode });
+  await installJobTap(page);
   await login(page, FINANCE_EMAIL);
   await page.goto(billingUrl);
   const signedOffClaims = page.locator('section[aria-labelledby="tm-claims-heading"]');
@@ -511,9 +513,13 @@ test('AC-TM-018 Finance drafts the signed-off claim invoice in PMO', async ({ pa
   await claimRow.getByRole('button', { name: 'Create invoice' }).click();
   const invoiceDialog = page.getByRole('dialog', { name: "Create this claim's invoice?" });
   await expect(invoiceDialog).toContainText('A draft invoice is created in PMO from this claim.');
+  for (const job of ['AR-1', 'CF-FIN-3']) await expectJobEvents(page, job, ['user_job_started']);
   await invoiceDialog.getByRole('button', { name: 'Create invoice' }).click();
   await expect(visibleToast(page, 'Invoice drafted in PMO')).toBeVisible({ timeout: 15_000 });
   await expect(claimRow).toContainText('Invoiced · Draft', { timeout: 15_000 });
+  for (const job of ['AR-1', 'CF-FIN-3']) await expectJobEvents(page, job, ['user_job_started', 'user_job_done']);
+  // No event of the invoice carries its amount, the client, the project or a person.
+  expect(await page.evaluate(() => JSON.stringify((window as unknown as { __pmoAnalyticsTap: unknown[] }).__pmoAnalyticsTap))).not.toMatch(new RegExp(`${HOURS * RATE}|${projectName}|${ENGINEER_NAME}|Priya|finance@`));
   await expect(claimRow.getByRole('button', { name: 'Create invoice' })).toHaveCount(0);
 
   // Oracle: the invoice shows the approved units and rate, and carries the claim's id and total.

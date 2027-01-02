@@ -2,6 +2,7 @@
 /** AC-STK-035 — goal: an Engineer who sees a low item in Stock can ask for it from there, and cancelling lands back on Stock. */
 import { test, expect } from '@playwright/test';
 import { signIn } from './helpers';
+import { expectJobEvents, installJobTap } from './support/jobAnalytics';
 import { makeItem, makeWarehouse, postReceive, runSuffix, userClient } from './support/stockFixture';
 
 test.setTimeout(120_000);
@@ -18,6 +19,7 @@ async function lowItem() {
 }
 
 async function openRequest(page: import('@playwright/test').Page, code: string) {
+  await installJobTap(page);
   await signIn(page, 'engineer@acme.test');
   await page.goto('/stock');
   await page.getByRole('combobox', { name: 'Views' }).selectOption('below');
@@ -35,10 +37,12 @@ test('AC-STK-035: an Engineer requests a purchase for a low item from Stock and 
   await expect(price).toHaveValue('');
   await price.fill('30');
   await price.press('Enter');
+  await expectJobEvents(page, 'ENG-6', ['user_job_started']);
   await page.getByRole('button', { name: 'Save draft' }).click();
   await expect(page).toHaveURL(/\/procurement\/[0-9a-f-]{36}/, { timeout: 20_000 });
   // The record opens on Timeline: check the record itself, on its Line items tab.
   await expect(page.getByRole('heading', { level: 1 })).toContainText(item.code);
+  await expectJobEvents(page, 'ENG-6', ['user_job_started', 'user_job_done']);
   await page.getByRole('tab', { name: /^line items/i }).click();
   const lines = page.getByTestId('procurement-tabpanel-items');
   await expect(lines.getByText(item.name).first()).toBeVisible();
