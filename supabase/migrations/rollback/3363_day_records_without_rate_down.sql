@@ -1,4 +1,4 @@
--- Rollback of 3313: dp_day_records gets the body of 3296 back. No table changed.
+-- Rollback of 3363: dp_day_records gets the body of 3296 back. No table changed.
 create or replace function public.dp_day_records(p_org uuid, p_project uuid, p_date date, p_pay boolean, p_groups jsonb) returns jsonb
   language plpgsql stable security definer set search_path = public, pg_temp set plan_cache_mode = force_custom_plan as $$
 #variable_conflict use_column

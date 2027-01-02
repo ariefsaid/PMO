@@ -1,5 +1,5 @@
 -- 3361_finance_report_with_labour.test.sql — the Finance report gives the same figures after its cost lines are added up before they become JSON.
--- Migration under test: 3311. old_report is the report of 3308, kept here as the reference: it reads each cost line and adds them up afterwards.
+-- Migration under test: 3361. old_report is the report of 3308, kept here as the reference: it reads each cost line and adds them up afterwards.
 -- The organisation has timesheets, attendance and head counts around 1 October 2026, paid purchases and a claim. Every name and amount is made up.
 -- MUTATION NOTES (break the rule; the named assertion must go red; restore):
 --   mut:pack_lines: group without before_start ......................... 'SUM-1 ...', 'SUM-2 ...'
@@ -17,7 +17,7 @@ update organizations set discipline_profit_enabled = true where id in (pg_temp.l
 -- Two purchases of c4 without a work order. One is paid in another currency, so that its amount is unknown.
 set local session_replication_role = replica;
 insert into procurements (id, org_id, code, title, status, total_value, project_id, currency, budget_category, requested_by_id)
-  select pg_temp.lid(i), pg_temp.lid('a'), '3311' || i, 'Purchase ' || i, 'Paid', 80, pg_temp.lid('c4'), 'IDR', 'Materials', pg_temp.lid('a6') from unnest(array['66', '67']) i;
+  select pg_temp.lid(i), pg_temp.lid('a'), '3361' || i, 'Purchase ' || i, 'Paid', 80, pg_temp.lid('c4'), 'IDR', 'Materials', pg_temp.lid('a6') from unnest(array['66', '67']) i;
 insert into payments (id, org_id, procurement_id, pay_number, date, status, amount, currency) values
   (pg_temp.lid('79'), pg_temp.lid('a'), pg_temp.lid('66'), 'PAY-79', '2026-10-10', 'Paid', 80, 'IDR'), (pg_temp.lid('7a'), pg_temp.lid('a'), pg_temp.lid('67'), 'PAY-7A', '2026-10-10', 'Paid', 80, 'USD');
 set local session_replication_role = origin;

@@ -1,4 +1,4 @@
--- 3363_day_records_without_rate.test.sql — the records of a day follow the cost of the day when a rate does not fit. Migration under test: 3313.
+-- 3363_day_records_without_rate.test.sql — the records of a day follow the cost of the day when a rate does not fit. Migration under test: 3363.
 -- Each case has its own day in October 2026. Hana has an own rate by the hour and a record on most days.
 -- Days 1 and 2 need two records with a rate: a single record without an amount takes the rest of the group, which would hide a wrong price beside it.
 -- Every name and amount is made up.

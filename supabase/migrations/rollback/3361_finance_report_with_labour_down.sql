@@ -1,4 +1,4 @@
--- Rollback of 3311: puts back the definitions before it. No table changed.
+-- Rollback of 3361: puts back the definitions before it. No table changed.
 begin;
 -- project_plan_actual_sources of 3042, with the billing of every work order (3118)
 create or replace function public.project_plan_actual_sources(p_project_ids uuid[])

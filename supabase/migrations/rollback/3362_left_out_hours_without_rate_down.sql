@@ -1,4 +1,4 @@
--- Rollback of 3312: dp_left_out_people gets the body of 3284 back. No table changed.
+-- Rollback of 3362: dp_left_out_people gets the body of 3284 back. No table changed.
 create or replace function public.dp_left_out_people(p_org uuid, p_from date, p_to date)
   returns table (id uuid, name text, code text, reason text, records integer)
   language plpgsql stable security definer set search_path = public, pg_temp set plan_cache_mode = force_custom_plan as $$

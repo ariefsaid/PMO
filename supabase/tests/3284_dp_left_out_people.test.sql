@@ -1,5 +1,5 @@
--- 3284_dp_left_out_people.test.sql — the people that the daily cost leaves out. Migrations under test: 3284 and 3312.
--- 3312 changed the rule behind LFT-013 and the own rate of LFT-014: one approved record without an amount is enough, and an own rate on some days of
+-- 3284_dp_left_out_people.test.sql — the people that the daily cost leaves out. Migrations under test: 3284 and 3362.
+-- 3362 changed the rule behind LFT-013 and the own rate of LFT-014: one approved record without an amount is enough, and an own rate on some days of
 -- the period does not pay for the other days. So L-23 and L-27 are on the list.
 -- October 2026 has 22 working days. Every name is made up.
 -- MUTATION NOTES (break the rule; the named assertion must go red; restore):
