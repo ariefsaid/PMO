@@ -485,6 +485,7 @@ describe('a day opened (REQ-37)', () => {
   it('shows the change of a past day with its cause and both profits (REQ-27)', async () => {
     await openOne();
     const panel = await openDay();
+    expect(panel).toHaveTextContent('This past day changed');
     expect(panel).toHaveTextContent('A bill arrived.');
     expect(panel).toHaveTextContent('Old profit −IDR 14,000,000, new profit −IDR 13,500,000.');
   });

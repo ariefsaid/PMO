@@ -104,7 +104,7 @@
     "amount": "Amount",
     "and": "{{a}} and {{b}}",
     "capacity": "Unused capacity {{amount}} ({{share}})",
-    "change": "This day changed after it was complete",
+    "change": "This past day changed",
     "changeCause": {
       "bill": "A bill arrived.",
       "record": "A record changed.",

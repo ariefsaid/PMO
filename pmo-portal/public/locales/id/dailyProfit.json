@@ -104,7 +104,7 @@
     "amount": "Jumlah",
     "and": "{{a}} dan {{b}}",
     "capacity": "Kapasitas tak terpakai {{amount}} ({{share}})",
-    "change": "Hari ini berubah setelah lengkap",
+    "change": "Hari yang lalu ini berubah",
     "changeCause": {
       "bill": "Tagihan datang.",
       "record": "Catatan berubah.",
