@@ -13,7 +13,7 @@ vi.mock('@/src/hooks/useProcurementRecords', () => ({
 vi.mock('@/src/auth/useAuth', () => ({ useAuth: () => ({ currentUser: { id: 'me', org_id: 'o' } }) }));
 import { ToastProvider } from '@/src/components/blocks/Toast';
 import { RecordCaptureForm } from '@/pages/procurement/RecordCaptureForm';
-import { collectStepEntries, paymentTaxKey, useStepReason } from '../steps/stepEntry';
+import { collectStepEntries, paidStepTaxKey, paymentTaxKey, useSharePaymentBill, useStepReason } from '../steps/stepEntry';
 import { draw } from '../steps/testWrap';
 import { FastTrackLabel } from './FastTrackLabel';
 import { TaxChooser } from './TaxChooser';
@@ -36,7 +36,7 @@ beforeEach(() => { vi.clearAllMocks(); h.role = 'Finance'; h.pending = false; h.
 describe('the tax at the first payment of a fast track bill', () => {
   it('chooses nothing, shows the rate of the supplier, and keeps the save inactive with its reason', () => {
     form();
-    expect(screen.getAllByRole('radio').some((radio) => (radio as HTMLInputElement).checked)).toBe(false);
+    for (const radio of screen.getAllByRole('radio')) expect(radio).not.toBeChecked();
     expect(screen.getByText(/Supplier rate: PPh 23, 2%/)).toBeInTheDocument();
     expect(saveButton()).toBeDisabled();
     expect(saveButton()).toHaveAccessibleDescription('Choose the withheld tax');
@@ -136,6 +136,55 @@ describe('a purchase with more bills', () => {
     expect(screen.getByTestId('reason')).toHaveTextContent('none');
     await act(async () => { await collectStepEntries(paymentTaxKey('p')); });
     expect(h.save.mock.calls.map(([input]) => input.invoiceId)).toEqual(['b1', 'b2']);
+  });
+});
+
+describe('the Paid step of a purchase', () => {
+  const payment = (invoice_id: string | null, status: string) => ({ id: `y-${invoice_id}-${status}`, invoice_id, amount: 500_000, status });
+  const Reason = () => <p data-testid="reason">{useStepReason(paidStepTaxKey('p')) ?? 'none'}</p>;
+  const paidStep = (invoiceId: string | null = null) => draw(<><TaxChooser procurementId="p" invoiceId={invoiceId} paidStep /><Reason /></>);
+  beforeEach(() => use([bill('b1', { payment_request_id: null }), bill('b2')]));
+
+  it('asks no tax of a bill that this person may not pay, so the direct bill can be paid', () => {
+    h.fast = [{ ...fastBill('b2'), may_choose_tax: false }];
+    paidStep();
+    expect(screen.queryByRole('radio')).not.toBeInTheDocument();
+    expect(screen.getByTestId('reason')).toHaveTextContent('none');
+  });
+  it('asks the tax of a bill that it pays and that this person may pay, and saves it', async () => {
+    h.fast = [{ ...fastBill('b2'), may_choose_tax: true }];
+    paidStep();
+    expect(screen.getByTestId('reason')).toHaveTextContent('Choose the withheld tax');
+    await userEvent.click(screen.getByRole('radio', { name: 'None' }));
+    await act(async () => { await collectStepEntries(paidStepTaxKey('p')); });
+    expect(h.save).toHaveBeenCalledWith({ invoiceId: 'b2', withheldType: null, withheldAmount: 0 });
+  });
+  it.each([
+    ['only the direct bill has a planned payment', [payment('b1', 'Scheduled')], 0],
+    ['the planned payment covers the whole purchase', [payment(null, 'Scheduled')], 1],
+    ['every payment is made', [payment('b1', 'Paid')], 0],
+  ])('pays the planned payments when the purchase has payments: %s', (_name, payments, groups) => {
+    h.fast = [fastBill('b2')];
+    use([bill('b1', { payment_request_id: null }), bill('b2')], payments);
+    paidStep();
+    expect(screen.queryAllByRole('radiogroup')).toHaveLength(groups);
+  });
+  it('does not wait for the tax of the bill that an open payment form names', () => {
+    use([bill('b1', { payment_request_id: null }), bill('b2')], [payment('b1', 'Scheduled')]);
+    h.fast = [fastBill('b2')];
+    const Form = () => { useSharePaymentBill('p', 'b2'); return <TaxChooser procurementId="p" invoiceId={null} />; };
+    draw(<><Form /><TaxChooser procurementId="p" invoiceId={null} paidStep /><Reason /></>);
+    expect(screen.getAllByRole('radiogroup')).toHaveLength(1);
+    expect(screen.getByTestId('reason')).toHaveTextContent('none');
+  });
+});
+
+describe('the payment form of a bill that this person may not pay', () => {
+  it('asks no tax and shows none as decided', () => {
+    h.fast = [{ ...fastBill('b1'), may_choose_tax: false }];
+    form();
+    expect(screen.queryByRole('radio')).not.toBeInTheDocument();
+    expect(screen.queryByText('Withheld tax')).not.toBeInTheDocument();
   });
 });
 

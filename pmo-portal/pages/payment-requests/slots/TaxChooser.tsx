@@ -5,9 +5,9 @@ import { Button } from '@/src/components/blocks/ActionButton';
 import { useFastTrackBills, usePaymentRequestMutations } from '@/src/hooks/useProcurementRecords';
 import { useProcurementDetail } from '@/src/hooks/useProcurementDetail';
 import type { ProcurementDetail, ProcurementInvoiceRow } from '@/src/lib/db/procurementLifecycle';
-import type { WithheldTaxType } from '@/src/lib/paymentRequests/contract';
+import type { FastTrackBill, WithheldTaxType } from '@/src/lib/paymentRequests/contract';
 import { billUnpaidWithTax } from '@/src/lib/procurement/procurementMoney';
-import { paymentTaxKey, useShareChosenTax, usePaymentBill, useStepEntry } from '../steps/stepEntry';
+import { paidStepTaxKey, paymentTaxKey, useShareChosenTax, usePaymentBill, useStepEntry } from '../steps/stepEntry';
 import { exactMoney } from '../steps/stepModel';
 import { Figures, StepNotice } from '../steps/stepParts';
 import { useStepWords } from '../steps/stepWords';
@@ -17,16 +17,25 @@ export interface TaxChooserProps {
   procurementId: string;
   /** Null while the purchase has more than one bill: the payment form names the bill, and without a form every bill that needs a tax asks for it. */
   invoiceId: string | null;
+  /** The Paid step of the purchase asks, not a payment form: only the bills that the step pays count. */
+  paidStep?: boolean;
 }
 
+/** `may_choose_tax` is the answer of the database whether this person may pay the bill. Without an answer the save itself decides. */
+type PayerBill = FastTrackBill & { may_choose_tax?: boolean };
+
+/** What the Paid step pays (`payment_request_pay_step`): the planned payments, or every bill when the purchase has no payment yet. A payment without a bill covers them all. */
+const paidByStep = (purchase: ProcurementDetail, bill: ProcurementInvoiceRow): boolean =>
+  purchase.payments.length === 0 || purchase.payments.some((payment) => payment.status === 'Scheduled' && (payment.invoice_id === null || payment.invoice_id === bill.id));
+
 /** The withheld tax of a fast track bill, chosen before its first payment (`setFirstPaymentTax`). Hosts: the payment form and the Paid confirmation of `pages/ProcurementDetails.tsx`. */
-export const TaxChooser: React.FC<TaxChooserProps> = ({ procurementId, invoiceId }) => {
+export const TaxChooser: React.FC<TaxChooserProps> = ({ procurementId, invoiceId, paidStep = false }) => {
   const { data: purchase } = useProcurementDetail(procurementId);
-  const requestBills = (purchase?.invoices ?? []).filter((bill) => bill.payment_request_id && !bill.voided_at);
-  return purchase && requestBills.length > 0 ? <RequestBillTax purchase={purchase} requestBills={requestBills} invoiceId={invoiceId} /> : null;
+  const requestBills = (purchase?.invoices ?? []).filter((bill) => bill.payment_request_id && !bill.voided_at && (!paidStep || (purchase && paidByStep(purchase, bill))));
+  return purchase && requestBills.length > 0 ? <RequestBillTax purchase={purchase} requestBills={requestBills} invoiceId={invoiceId} paidStep={paidStep} /> : null;
 };
 
-const RequestBillTax: React.FC<{ purchase: ProcurementDetail; requestBills: ProcurementInvoiceRow[]; invoiceId: string | null }> = ({ purchase, requestBills, invoiceId }) => {
+const RequestBillTax: React.FC<{ purchase: ProcurementDetail; requestBills: ProcurementInvoiceRow[]; invoiceId: string | null; paidStep: boolean }> = ({ purchase, requestBills, invoiceId, paidStep }) => {
   const { t } = useTranslation('paymentRequestsSteps');
   const procurementId = purchase.id;
   const formBill = usePaymentBill(procurementId);
@@ -34,12 +43,17 @@ const RequestBillTax: React.FC<{ purchase: ProcurementDetail; requestBills: Proc
   const fast = useFastTrackBills(mayPay);
   // A tax that was saved here stays open until the payment is saved too, so the person can still correct it.
   const opened = useRef(new Set<string>());
-  const named = formBill ?? invoiceId;
+  const named = paidStep ? invoiceId : formBill ?? invoiceId;
+  const taxKey = (paidStep ? paidStepTaxKey : paymentTaxKey)(procurementId);
+  const rowOf = (bill: ProcurementInvoiceRow): PayerBill | undefined => fast.data?.find((row) => row.invoice_id === bill.id);
+  const lacksTax = (bill: ProcurementInvoiceRow) => rowOf(bill)?.tax_confirmed === false;
+  const mayChoose = (bill: ProcurementInvoiceRow) => rowOf(bill)?.may_choose_tax !== false;
   const checking = mayPay && fast.isPending;
-  useStepEntry(checking ? paymentTaxKey(procurementId) : null, 'read', checking ? { reason: t('pay.reading', 'Checking the tax of this invoice') } : null);
+  useStepEntry(checking ? taxKey : null, 'read', checking ? { reason: t('pay.reading', 'Checking the tax of this invoice') } : null);
 
   if (checking) return null;
-  const shown = named === null ? requestBills.filter((bill) => fast.data?.some((row) => row.invoice_id === bill.id && !row.tax_confirmed) || opened.current.has(bill.id)) : requestBills.filter((bill) => bill.id === named);
+  // A bill whose tax is open for another person shows nothing: this person may not choose, and nothing is decided.
+  const shown = requestBills.filter((bill) => (named === null ? lacksTax(bill) || opened.current.has(bill.id) : bill.id === named) && !(lacksTax(bill) && !mayChoose(bill)));
   const paidOf = (bill: ProcurementInvoiceRow) => {
     const total = billUnpaidWithTax(bill, purchase.invoices, []) ?? 0;
     return { total, paid: total - (billUnpaidWithTax(bill, purchase.invoices, purchase.payments) ?? 0) };
@@ -49,12 +63,11 @@ const RequestBillTax: React.FC<{ purchase: ProcurementDetail; requestBills: Proc
       {fast.isError && <StepNotice tone="warning" title={t('pay.readError', 'The tax of this invoice could not be read')} end={<Button variant="outline" size="sm" onClick={() => void fast.refetch()}>{t('pay.retry', 'Try again')}</Button>} />}
       {shown.map((bill) => {
         const { total, paid } = paidOf(bill);
-        const row = fast.data?.find((other) => other.invoice_id === bill.id);
-        const asks = paid === 0 && ((row && !row.tax_confirmed) || opened.current.has(bill.id));
+        const asks = paid === 0 && mayChoose(bill) && (lacksTax(bill) || opened.current.has(bill.id));
         const props = { bill, total, currency: purchase.currency ?? '' };
         if (!asks) return <DecidedTax key={bill.id} {...props} paid={paid} />;
         opened.current.add(bill.id);
-        return <ChooseTax key={bill.id} {...props} procurementId={procurementId} supplierId={purchase.vendor_id} named={shown.length > 1} />;
+        return <ChooseTax key={bill.id} {...props} taxKey={taxKey} sharesTax={!paidStep} supplierId={purchase.vendor_id} named={shown.length > 1} />;
       })}
     </div>
   );
@@ -81,22 +94,22 @@ const WithheldLabel: React.FC<{ type: WithheldTaxType | null }> = ({ type }) => 
   return <>{type ? t('pay.withheldType', 'Tax withheld, {{type}}', { type: taxType[type] }) : t('tax.type', 'Withheld tax')}</>;
 };
 
-const ChooseTax: React.FC<BillTaxProps & { procurementId: string; supplierId: string | null; named: boolean }> = ({ bill, total, currency, procurementId, supplierId, named }) => {
+const ChooseTax: React.FC<BillTaxProps & { taxKey: string; /** The payment form below shows what the supplier receives. */ sharesTax: boolean; supplierId: string | null; named: boolean }> = ({ bill, total, currency, taxKey, sharesTax, supplierId, named }) => {
   const { t } = useTranslation('paymentRequestsSteps');
   const { setFirstPaymentTax } = usePaymentRequestMutations();
   const limit = Number(bill.amount ?? 0);
   const net = bill.tax_treatment === 'inclusive' ? limit - Number(bill.tax_amount ?? 0) : limit;
   const tax = useWithheldTax({ net, limit, supplierId });
   const reasons = { choice: t('tax.chooseFirst', 'Choose the withheld tax'), amount: t('tax.fillFirst', 'Fill in the withheld amount'), above: t('pay.lowerTax', 'Lower the withheld tax') };
-  useShareChosenTax(bill.id, tax.value?.amount ?? null);
-  useStepEntry(paymentTaxKey(procurementId), bill.id, {
+  useShareChosenTax(sharesTax ? bill.id : null, tax.value?.amount ?? null);
+  useStepEntry(taxKey, bill.id, {
     reason: tax.missing && reasons[tax.missing],
     before: async () => { if (tax.value) await setFirstPaymentTax.mutateAsync({ invoiceId: bill.id, withheldType: tax.value.type, withheldAmount: tax.value.amount }); },
   });
   return (
     <div className="flex flex-col gap-4">
       {named && <p className="text-control font-semibold text-foreground">{bill.reference_number ?? bill.vi_number}</p>}
-      <WithheldTaxFields tax={tax} net={net} currency={currency} id={`payment-tax-${bill.id}`} hint />
+      <WithheldTaxFields tax={tax} net={net} currency={currency} id={`payment-tax-${bill.id}${sharesTax ? '' : '-paid'}`} hint />
       {tax.value && <Figures rows={[
         { key: 'total', label: t('amounts.total', 'Invoice total'), value: exactMoney(total, currency) },
         ...(tax.value.type ? [{ key: 'withheld', label: <WithheldLabel type={tax.value.type} />, value: `−${exactMoney(tax.value.amount, currency)}` }] : []),
