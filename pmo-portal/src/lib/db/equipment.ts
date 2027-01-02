@@ -411,9 +411,9 @@ export async function listAssetHomeProjects(assetId: string): Promise<HomeProjec
   fail(error);
   return listWith<HomeProjectRow>(data, 'id', 'projectId', 'projectName', 'startsOn', 'changedBy', 'changedAt');
 }
-/** A new move: the server refuses a day that has one already (`id` null), so nobody replaces the move of another person. */
+/** A new move: the server refuses a start that is not after the latest row unless the project and start match a saved row. */
 export async function saveAssetHomeProject(input: AssetHomeProjectInput): Promise<void> {
-  const { error } = await supabase.rpc('save_equipment_home_project', { p: { asset_id: input.assetId, project_id: input.projectId, starts_on: input.startsOn, id: null } });
+  const { error } = await supabase.rpc('save_equipment_home_project', { p: { asset_id: input.assetId, project_id: input.projectId, starts_on: input.startsOn } });
   fail(error);
 }
 /** Only a move that has not started yet. */

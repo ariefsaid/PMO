@@ -8,19 +8,20 @@
 --   mut:dp_monthly_owned ......... 'REQ-06 a rented machine takes no monthly cost'
 --   mut:dp_home_vendor ........... 'REQ-07 a vendor worker has no home project'
 --   mut:dp_home_closed ........... 'REQ-07 an archived, lost or declined project is no home project'
+--   mut:dp_home_after ............ 'REQ-07 a start not after the latest home project is refused with the first allowed date'
 --   mut:dp_cancel_future ......... 'REQ-08 a move that has started cannot be cancelled'
 --   mut:dp_home_read ............. 'INV-4 the home projects of a person follow the rule of reading the person'
 --   mut:dp_fuel_prices_shown ..... 'a reader whose prices are hidden gets no fuel price'
 --   mut:dp_bill_pa_project ....... 'REQ-26 the people who state the days of a bill are the people who may record it'
 --   mut:dp_bill_opm_spend ........ 'an Operational Manager reads no cover of a purchase without a project'
---   mut:dp_stale_cost, mut:dp_stale_home, mut:dp_stale_fuel, mut:dp_stale_cover .. 'a save that would replace a row which the form did not show is refused as changed'
+--   mut:dp_stale_cost, mut:dp_stale_fuel, mut:dp_stale_cover .. 'a save that would replace a row which the form did not show is refused as changed'
 --   mut:dp_list_items, mut:dp_list_accounts .. 'two people who change one list both keep their change'
 --   mut:dp_bill_one_machine ...... 'REQ-26 another group does not add a second row of the machine'
 --   mut:dp_import_right .......... 'INV-4 a Project Manager imports people and no home project, in the check'
 --   mut:dp_import_after .......... 'REQ-09 each import reason'
 begin;
 create extension if not exists pgtap;
-select plan(119);
+select plan(124);
 
 -- ── fixture: two organisations, one person for each right ───────────────────────────────────────────
 insert into organizations (id, name, default_currency, default_timezone, built_in_roles_enabled) values
@@ -96,6 +97,19 @@ when others then
   execute 'reset role';
   return sqlstate || ' ' || case when p_words then sqlerrm else split_part(sqlerrm, ':', 1) end;
 end $$;
+create function pg_temp.call_detail(p_user text, p_sql text) returns text language plpgsql as $$
+declare v_detail text;
+begin
+  perform pg_temp.as_user(p_user);
+  execute 'set local role authenticated';
+  execute p_sql;
+  execute 'reset role';
+  return 'ok';
+exception when others then
+  get stacked diagnostics v_detail = pg_exception_detail;
+  execute 'reset role';
+  return sqlstate || ' ' || split_part(sqlerrm, ':', 1) || coalesce(' ' || (nullif(v_detail, '')::jsonb ->> 'date'), '');
+end $$;
 create function pg_temp.val(p_user text, p_sql text) returns text language plpgsql as $$
 declare v text;
 begin
@@ -115,6 +129,12 @@ create function pg_temp.cost(p_user text, p_start text, p_amount text, p_asset t
   select pg_temp.call(p_user, format('select public.save_equipment_monthly_cost(%L)', jsonb_build_object('asset_id', pg_temp.id(p_asset), 'starts_on', p_start, 'amount', p_amount, 'currency', p_currency))) $$;
 create function pg_temp.home(p_user text, p_kind text, p_subject text, p_project text, p_start text) returns text language sql as $$
   select pg_temp.call(p_user, format('select public.save_%s_home_project(%L)', p_kind,
+    jsonb_build_object(case p_kind when 'people' then 'worker_id' else 'asset_id' end, pg_temp.id(p_subject), 'project_id', pg_temp.id(p_project), 'starts_on', p_start))) $$;
+create function pg_temp.home_detail(p_user text, p_kind text, p_subject text, p_project text, p_start text) returns text language sql as $$
+  select pg_temp.call_detail(p_user, format('select public.save_%s_home_project(%L)', p_kind,
+    jsonb_build_object(case p_kind when 'people' then 'worker_id' else 'asset_id' end, pg_temp.id(p_subject), 'project_id', pg_temp.id(p_project), 'starts_on', p_start))) $$;
+create function pg_temp.home_id(p_user text, p_kind text, p_subject text, p_project text, p_start text) returns text language sql as $$
+  select pg_temp.val(p_user, format('select public.save_%s_home_project(%L) ->> ''id''', p_kind,
     jsonb_build_object(case p_kind when 'people' then 'worker_id' else 'asset_id' end, pg_temp.id(p_subject), 'project_id', pg_temp.id(p_project), 'starts_on', p_start))) $$;
 
 -- ── who may write, for every write function ─────────────────────────────────────────────────────────
@@ -203,18 +223,41 @@ select is((select string_agg(distinct a.action || ' ' || (select string_agg(k, '
   'equipment_monthly_cost.end asset_id,ends_on,starts_on; equipment_monthly_cost.save asset_id,ends_on,starts_on', 'each write is in the audit log, without an amount');
 
 -- ── home projects ───────────────────────────────────────────────────────────────────────────────────
+delete from people_home_projects; delete from equipment_home_projects;
+select is(has_function_privilege('anon', 'public.dp_home_start_check(uuid, text, uuid, uuid, date, jsonb)', 'execute') || ' ' ||
+          has_function_privilege('authenticated', 'public.dp_home_start_check(uuid, text, uuid, uuid, date, jsonb)', 'execute'),
+  'false false', 'dp_home_start_check is internal');
 select is(pg_temp.home('a8', 'people', 'f01', 'c01', '2026-10-01') || ' ' || pg_temp.home('a8', 'people', 'f01', 'c02', '2026-11-01') || ' ' || pg_temp.home('a2', 'people', 'f01', null, '2026-12-01'), 'ok ok ok', 'REQ-07 the HR Officer and Finance set the home project of a person');
 select is((select string_agg(h.starts_on || ' ' || coalesce(p.code, '-'), ', ' order by h.starts_on) from people_home_projects h left join projects p on p.id = h.project_id where h.worker_id = pg_temp.id('f01')::uuid),
   '2026-10-01 DPS-1, 2026-11-01 DPS-2, 2026-12-01 -', 'REQ-08 a move keeps the earlier home project, and a move to no project ends it');
-select is(pg_temp.home('a1', 'people', 'f01', 'c01', '2026-12-01'), 'ok', 'REQ-07 the same start again');
-select is(pg_temp.val('a8', $$select string_agg(concat_ws(' ', x ->> 'startsOn', x ->> 'projectName', x ->> 'changedBy', (x ? 'id')::text, (x ? 'changedAt')::text, (x ->> 'projectId') is not null), ', ' order by n)
+select is(
+  pg_temp.home_detail('a1', 'people', 'f01', 'c01', '2026-12-01') || ', ' ||
+  pg_temp.home_detail('a1', 'people', 'f01', 'c02', '2026-10-01') || ', ' ||
+  pg_temp.home_detail('a1', 'people', 'f01', 'c01', '2026-11-15'),
+  '23514 DP_HOME_NOT_AFTER 2026-12-02, 23514 DP_HOME_NOT_AFTER 2026-12-02, 23514 DP_HOME_NOT_AFTER 2026-12-02',
+  'REQ-07 a start not after the latest home project is refused with the first allowed date');
+create temp table before_repeat_home as select count(*) as a from audit_events;
+select is(
+  (pg_temp.home_id('a1', 'people', 'f01', null, '2026-12-01') = (select id::text from people_home_projects where worker_id = pg_temp.id('f01')::uuid and starts_on = '2026-12-01'))::text || ' ' ||
+  (pg_temp.home_id('a1', 'people', 'f01', 'c01', '2026-10-01') = (select id::text from people_home_projects where worker_id = pg_temp.id('f01')::uuid and starts_on = '2026-10-01'))::text || ' ' ||
+  ((select count(*) from audit_events) = (select a from before_repeat_home))::text,
+  'true true true',
+  'REQ-07 the same project and start as any saved row is accepted and changes nothing');
+select is(pg_temp.home('a1', 'people', 'f01', 'c01', '2026-12-02'), 'ok', 'REQ-07 a move on the first allowed date is accepted');
+select is(pg_temp.val('a8', $$select string_agg(concat_ws(' ', x ->> 'startsOn', coalesce(x ->> 'projectName', '-'), x ->> 'changedBy', (x ? 'id')::text, (x ? 'changedAt')::text, (x ->> 'projectId') is not null), ', ' order by n)
     from jsonb_array_elements(public.get_people_home_projects('32750000-0000-0000-0000-000000000f01')) with ordinality j(x, n)$$),
-  '2026-12-01 Warehouse South Admin true true t, 2026-11-01 Harbour Road HR Officer true true t, 2026-10-01 Warehouse South HR Officer true true t', 'REQ-07 the same start replaces the project, and the rows come back newest first with who changed them');
+  '2026-12-02 Warehouse South Admin true true t, 2026-12-01 - Finance true true f, 2026-11-01 Harbour Road HR Officer true true t, 2026-10-01 Warehouse South HR Officer true true t', 'REQ-07 the rows come back newest first with who changed them');
 select is(pg_temp.home('a8', 'people', 'f03', 'c01', '2026-10-01'), '23514 DP_VENDOR_WORKER', 'REQ-07 a vendor worker has no home project');
 select is((select string_agg(pg_temp.home('a1', k, s, p, '2026-10-01'), ', ') from (values ('people', 'f02'), ('equipment', 'e01')) x(k, s), unnest(array['c03', 'c04', 'c05']) p),
   'P0002 DP_NOT_FOUND, P0002 DP_NOT_FOUND, P0002 DP_NOT_FOUND, P0002 DP_NOT_FOUND, P0002 DP_NOT_FOUND, P0002 DP_NOT_FOUND', 'REQ-07 an archived, lost or declined project is no home project');
 select is((select string_agg(distinct pg_temp.home('a1', k, s, 'c01', d), ', ') from (values ('people', 'f02'), ('equipment', 'e01')) x(k, s), unnest(array['1999-12-31', '2101-01-01', '2026-02-30', '', null]) d), '23514 DP_BAD_DATE', 'REQ-07 a start is a real date from 2000 to 2100');
 select is(pg_temp.home('b1', 'equipment', 'e01', 'c01', '2026-10-01') || ' ' || pg_temp.home('a4', 'equipment', 'e01', 'c02', '2026-11-01') || ' ' || pg_temp.home('b1', 'equipment', 'e02', 'c01', '2026-10-01'), 'ok ok ok', 'REQ-07 the Equipment Manager and a Project Manager without a job role set the home project of a machine, owned or rented');
+select is(
+  pg_temp.home_detail('b1', 'equipment', 'e01', 'c01', '2026-11-01') || ', ' ||
+  pg_temp.home_detail('b1', 'equipment', 'e01', 'c02', '2026-10-15') || ', ' ||
+  (pg_temp.home_id('b1', 'equipment', 'e01', 'c01', '2026-10-01') = (select id::text from equipment_home_projects where asset_id = pg_temp.id('e01')::uuid and starts_on = '2026-10-01'))::text,
+  '23514 DP_HOME_NOT_AFTER 2026-11-02, 23514 DP_HOME_NOT_AFTER 2026-11-02, true',
+  'REQ-07 the same start-date rule holds for a machine');
 select is(pg_temp.val('a9', $$select string_agg(x ->> 'startsOn' || ' ' || (x ->> 'projectName'), ', ' order by n) from jsonb_array_elements(public.get_equipment_home_projects('32750000-0000-0000-0000-000000000e01')) with ordinality j(x, n)$$),
   '2026-11-01 Harbour Road, 2026-10-01 Warehouse South', 'REQ-08 every member reads the home projects of a machine');
 select is(pg_temp.readers($$select public.get_equipment_home_projects('32750000-0000-0000-0000-000000000e01')$$), 'Admin, Finance, Executive, PM, PCM, OM, HR Officer, Engineer, Equipment Manager, Equipment Officer, Project Administrator', 'INV-2 who reads the home projects of a machine');
@@ -375,8 +418,6 @@ select is((select string_agg(distinct pg_temp.call('a1', format('select public.%
 delete from people_home_projects; delete from equipment_home_projects; delete from equipment_monthly_costs; delete from fuel_prices; delete from dp_bill_covers; delete from daily_profit_settings; delete from daily_cost_groups;
 create temp table forms (fn text primary key, p jsonb, tbl text, shown text);
 insert into forms values
-  ('save_people_home_project', jsonb_build_object('worker_id', pg_temp.id('f01'), 'project_id', pg_temp.id('c01'), 'starts_on', '2027-04-01'), 'people_home_projects', 'project_id'),
-  ('save_equipment_home_project', jsonb_build_object('asset_id', pg_temp.id('e01'), 'project_id', pg_temp.id('c01'), 'starts_on', '2027-04-01'), 'equipment_home_projects', 'project_id'),
   ('save_equipment_monthly_cost', jsonb_build_object('asset_id', pg_temp.id('e01'), 'starts_on', '2027-04-01', 'amount', 5, 'currency', 'IDR'), 'equipment_monthly_costs', 'amount'),
   ('save_fuel_price', jsonb_build_object('starts_on', '2027-04-01', 'price_per_litre', 5, 'currency', 'IDR'), 'fuel_prices', 'price_per_litre'),
   ('save_dp_bill_cover', jsonb_build_object('invoice_id', pg_temp.id('b01'), 'group_key', 'machines_monthly', 'asset_id', pg_temp.id('e02'), 'cover_from', '2026-09-01', 'cover_to', '2026-09-30'), 'dp_bill_covers', 'cover_to');
@@ -394,6 +435,13 @@ select is((select string_agg(f.fn || ' ' || pg_temp.saved(f.fn, f.shown), ', ') 
 select is((select string_agg(distinct pg_temp.form(fn, jsonb_build_object('id', pg_temp.id('fff')) || pg_temp.second(fn)), ', ') from forms), '40001 DP_STALE', 'a save on another row than the one shown is refused as changed');
 select is((select string_agg(distinct pg_temp.form(f.fn, jsonb_build_object('id', s.id) || pg_temp.second(f.fn)), ', ') from forms f join first_saved s using (fn)), 'ok', 'a save on the row that the form shows is taken');
 select is((select string_agg(f.fn, ', ') from forms f join first_saved s using (fn) where pg_temp.saved(f.fn, f.shown) = s.v or pg_temp.saved(f.fn, 'id') <> s.id), null, 'it changes that row and adds none');
+-- home projects never replace a saved row: a second save on the same start with another project gets DP_HOME_NOT_AFTER
+select is(
+  pg_temp.home('a1', 'people', 'f01', 'c01', '2027-04-01') || ' ' || pg_temp.home('a1', 'equipment', 'e01', 'c01', '2027-04-01') || ', ' ||
+  pg_temp.home_detail('a1', 'people', 'f01', 'c02', '2027-04-01') || ', ' || pg_temp.home_detail('a1', 'equipment', 'e01', 'c02', '2027-04-01') || ', ' ||
+  (select count(*) from people_home_projects where project_id = pg_temp.id('c01')::uuid) || ' ' || (select count(*) from equipment_home_projects where project_id = pg_temp.id('c01')::uuid),
+  'ok ok, 23514 DP_HOME_NOT_AFTER 2027-04-02, 23514 DP_HOME_NOT_AFTER 2027-04-02, 1 1',
+  'a second home project save on the same start with another project is refused and leaves the first row intact');
 -- a list: each person sends the list that the card showed, so both changes stay
 set local session_replication_role = replica;
 insert into stock_items (id, org_id, code, name, unit_id) select pg_temp.id('61' || n)::uuid, pg_temp.id('00a')::uuid, 'DPS-G' || n, 'Fuel ' || n, gen_random_uuid() from generate_series(1, 3) n;

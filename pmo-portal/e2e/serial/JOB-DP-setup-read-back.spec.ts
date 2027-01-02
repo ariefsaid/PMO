@@ -197,7 +197,7 @@ test('JOB-DP-7 an HR Officer plans and cancels a move on a phone in Indonesian, 
       const dialog = await openMove();
       ok('move of another person', await db.from('people_home_projects').insert({ ...org, worker_id: worker, project_id: south.id, starts_on: planned }));
       await dialog.getByRole('button', { name: 'Simpan perpindahan' }).click();
-      await expect(dialog.getByTestId('entity-modal-save-error')).toContainText('Orang lain baru saja mengubah ini');
+      await expect(dialog.getByTestId('entity-modal-save-error')).toContainText('Tanggal mulai harus');
       await expect(dialog.getByText(new RegExp(`Perpindahan ke ${run} South Warehouse direncanakan mulai`))).toBeVisible();
       expect(await homes()).toEqual([[south.id, '2026-07-01'], [south.id, planned]]);
     });
