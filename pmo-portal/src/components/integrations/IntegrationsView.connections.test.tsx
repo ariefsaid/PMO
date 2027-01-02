@@ -134,6 +134,8 @@ describe('Admin view (write controls visible)', () => {
     });
 
     it('AC-PLC-005: dates connection instants on the viewer-timezone calendar day', async () => {
+      // A day in the current year shows without its year, so the clock is pinned inside 2026.
+      vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-06-20T05:00:00Z') });
       const current = vi.mocked(useIntegrations)();
       vi.mocked(useIntegrations).mockReturnValue({
         ...current,
@@ -155,6 +157,7 @@ describe('Admin view (write controls visible)', () => {
         expect(screen.queryByText('14 Jun')).not.toBeInTheDocument();
       } finally {
         resetActiveLocale();
+        vi.useRealTimers();
       }
     });
 
