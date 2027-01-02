@@ -13,6 +13,7 @@ export interface PositionFigure {
 export interface IdrPosition {
   budget: number | null;
   spent: number | null;
+  /** Open orders, without the paid claims that `spent` holds already (`ordersBesideSpending`). */
   committed: number | null;
   /** Whole percent, spent / budget. Null when either is unknown or the budget is not positive. */
   usedPercent: number | null;

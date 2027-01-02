@@ -33858,6 +33858,7 @@ export type Database = {
         Args: { p_projects: string[] }
         Returns: {
           amount: number
+          category: Database["public"]["Enums"]["budget_category"]
           project_id: string
         }[]
       }
