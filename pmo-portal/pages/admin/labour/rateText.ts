@@ -2,7 +2,7 @@ import { useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useRoleLabels } from '@/src/hooks/useRoleLabels';
 import { formatDay, formatDayRange, formatNumberMax2 } from '@/src/lib/format';
-import { formatRateAmount } from '@/src/lib/import/labourRateDescriptor';
+import { formatRateAmount } from '@/src/lib/rateAmount';
 import type { LabourClass, LabourPersonKey, LabourRatePerson, RateBasis, RateSource } from '@/src/lib/db/labourCost';
 
 /** One name for a person everywhere on the page: the people list row, or the login where there is none. */

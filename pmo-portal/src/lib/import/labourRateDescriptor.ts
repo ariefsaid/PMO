@@ -2,9 +2,9 @@ import type { TFunction } from 'i18next';
 import { validateRateInput, type LabourRateInput, type RateBasis } from '@/src/lib/db/labourCost';
 import type { LabourRateImportAnswer, LabourRateImportRow } from '@/src/lib/db/labourRateImport';
 import { labourRateImportRepository } from '@/src/lib/repositories/labourRateImport';
-import { formatDay, formatExactMoney, parseNeutralMoneyInputAtScale } from '@/src/lib/format';
-import { getNumberLocale } from '@/src/lib/locale/activeLocale';
+import { formatDay, parseNeutralMoneyInputAtScale } from '@/src/lib/format';
 import { parseDayInput } from '@/src/lib/parseDayInput';
+import { formatRateAmount } from '@/src/lib/rateAmount';
 import type { ImportDescriptor, RowOutcome, ServerRow } from './types';
 import { keyText, labelOf, makeField } from './importShared';
 
@@ -22,11 +22,6 @@ const BASIS_WORDS: Record<string, RateBasis> = {
 const basisOf = (raw: string): RateBasis | null => (Object.hasOwn(BASIS_WORDS, keyText(raw)) ? BASIS_WORDS[keyText(raw)] : null);
 
 const isDay = (s: string) => parseDayInput(s) === s;
-
-/** Formats a labour rate amount with trailing zero cents trimmed, falling back to the raw text. */
-export function formatRateAmount(amount: string, currency: string, code = false): string {
-  return formatExactMoney(amount, currency, getNumberLocale(), { trimZeroFraction: true, ...(code ? { currencyDisplay: 'code' as const } : {}) }) ?? amount;
-}
 
 /** The cell as plain decimal text, or null when it cannot be read with certainty. */
 const numberText = (raw: string): string | null => {
