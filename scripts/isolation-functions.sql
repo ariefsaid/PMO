@@ -167,9 +167,17 @@ declare i int; k text; v text; o jsonb; ids text[]; begin
 end $$;
 
 -- A reads its cost in the ledger of its ERP, and then a function of PMO's own cost answers nothing. The second try of such a function takes the ledger away for a moment.
+-- Only the bindings that are active now go away, and their ids are kept. The put-back sets exactly those ids to active, so a binding that was disconnected stays so.
+create temp table _led (id uuid primary key) on commit drop;
 create function pg_temp.ledger(p_status text) returns void language plpgsql as $$ begin
   set local session_replication_role = replica;
-  update public.external_org_bindings set status = p_status where org_id = pg_temp.a() and status in ('active', 'disconnected') and activated_at is not null;
+  if p_status = 'disconnected' then
+    with t as (update public.external_org_bindings set status = 'disconnected' where org_id = pg_temp.a() and status = 'active' and activated_at is not null returning id)
+      insert into _led select id from t on conflict do nothing;
+  else
+    update public.external_org_bindings set status = 'active' where id in (select id from _led);
+    delete from _led;
+  end if;
   set local session_replication_role = origin;
   update _held set h = pg_temp.holds(relname) where relname = 'external_org_bindings';
 end $$;
