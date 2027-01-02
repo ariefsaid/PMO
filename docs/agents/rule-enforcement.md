@@ -27,6 +27,7 @@ delete it.
 | A commit does not go in red | `.githooks/pre-commit` |
 | ADR and migration numbers do not collide | `.claude/hooks/pre-push-collision-gate.sh`, `check:adrs`, `check:migrations` |
 | CI dispatches stay within their cap | `.claude/hooks/ci-e2e-gate.sh` |
+| No browser run in CI before the batch is on `dev` | `scripts/ci-e2e.sh` refuses a branch that holds work which `dev` does not have |
 | Screens are assembled from the library | `npm run check:ui-library` (new hand-built imports and raw tables fail) |
 | A worker's branch joins a batch only when its proof passes | `scripts/accept-work.sh` runs each `Proof:` command and undoes the merge on a red one |
 | A brief's facts come from the tracker, and a decision ticket is not dispatched | `scripts/brief.mjs` |
