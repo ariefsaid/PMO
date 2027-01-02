@@ -739,7 +739,7 @@ commands that are the answer (`git rev-parse origin/{production,main,dev}`, the 
 
 **Snapshot 2026-10-09 (orientation only):** `production` == `main` == `97c00cf7` (**v0.17.0**, tag `v0.17.0`); cloud
 DB at **`0282`** (`0262`–`0282` pushed 2026-10-09 under an explicit owner deploy instruction); all 24 edge functions
-stamped `97c00cf7`. Earlier snapshots and release history: `docs/history.md`.
+stamped `97c00cf7`. Earlier release history is in git log.
 
 ⚑ **After every prod push, run the hosted-grant sweep** (`scripts/ship-prod.sh` runs it) — hosted Supabase grants EXECUTE to `anon` and
 `authenticated` on every `public` function by default; local Docker does not, so a local proof certifies
