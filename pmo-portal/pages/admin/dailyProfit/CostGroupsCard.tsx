@@ -10,7 +10,7 @@ import { ListState } from '@/src/components/blocks/ListState';
 import { SettingRow } from '@/src/components/blocks/SettingRow';
 import { SelectField, TextField } from '@/src/components/blocks/fields';
 import { focusAfterRow } from '@/src/components/blocks/form/inlineRow';
-import { useDailyProfitSetup, useDailyProfitSetupMutations } from '@/src/hooks/useDailyProfitSetup';
+import { useDailyProfitSetup, useDailyProfitSetupMutations, useInvalidateDailyProfit } from '@/src/hooks/useDailyProfitSetup';
 import { useRefusalLine } from '@/src/lib/refusals';
 import type { CostGroupKey, CostGroupSetting, CostMark } from '@/src/lib/dailyProfit/contract';
 
@@ -26,7 +26,8 @@ const CostGroupsCard: React.FC = () => {
   const { t } = useTranslation('dailyProfit');
   const may = usePermission()('manage', 'revenuePlanSettings');
   const setup = useDailyProfitSetup(may);
-  const { saveGroup, saveSettings } = useDailyProfitSetupMutations();
+  const { saveGroup, saveSettings } = useDailyProfitSetupMutations({ deferInvalidate: true });
+  const invalidateDailyProfit = useInvalidateDailyProfit();
   const refusal = useRefusalLine();
   const saving = useSettingsSaveBusy();
   const [drafts, setDrafts] = useState<Partial<Record<CostGroupKey, { name?: string; mark?: CostMark }>>>({});
@@ -59,12 +60,23 @@ const CostGroupsCard: React.FC = () => {
     save: async () => {
       setError(undefined);
       try {
-        for (const group of changed) {
-          await saveGroup.mutateAsync(group);
-          setDrafts(({ [group.key]: _saved, ...rest }) => rest);
+        const results = await Promise.allSettled(changed.map((group) => saveGroup.mutateAsync(group)));
+        const saved = changed.filter((_, i) => results[i].status === 'fulfilled').map((group) => group.key);
+        if (saved.length > 0) {
+          setDrafts((all) => {
+            const next = { ...all };
+            for (const key of saved) delete next[key];
+            return next;
+          });
         }
-        if (accountsChanged) { await saveSettings.mutateAsync({ erpOnlyAccounts: accounts, erpOnlyAccountsBefore: accountsDraft.before }); setAccountsDraft(null); }
+        const failed = results.find((r): r is PromiseRejectedResult => r.status === 'rejected');
+        if (failed) throw failed.reason;
+        if (accountsChanged) {
+          await saveSettings.mutateAsync({ erpOnlyAccounts: accounts, erpOnlyAccountsBefore: accountsDraft.before });
+          setAccountsDraft(null);
+        }
       } catch (err) { setError(refusal(err)); throw err; }
+      finally { if (count > 0) await invalidateDailyProfit(); }
     },
   } : null);
 

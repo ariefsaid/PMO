@@ -12,7 +12,7 @@ vi.mock('@/src/hooks/useOrgId', () => ({ useOrgId: () => 'o1' }));
 vi.mock('@/src/lib/repositories/dailyProfit', () => ({ dailyProfitRepository: h.repo }));
 vi.mock('@/src/lib/repositories/dailyProfitSetup', () => ({ dailyProfitSetupRepository: h.setup }));
 import { useDailyProfitDay, useDailyProfitPage, useDailyProfitProjects, useLeftOut } from './useDailyProfit';
-import { useDailyProfitSetup, useDailyProfitSetupMutations } from './useDailyProfitSetup';
+import { useDailyProfitSetup, useDailyProfitSetupMutations, useInvalidateDailyProfit } from './useDailyProfitSetup';
 
 const PERIOD = { from: '2026-10-01', to: '2026-10-31' };
 const FILTER = { projectId: 'p-a', ...PERIOD };
@@ -67,6 +67,19 @@ describe('daily profit hooks', () => {
     const { result } = renderHook(() => ({ page: useDailyProfitPage(FILTER), setup: useDailyProfitSetup(), save: useDailyProfitSetupMutations() }), { wrapper: wrapper() });
     await waitFor(() => expect(result.current.page.data && result.current.setup.data).toBeTruthy());
     await act(() => result.current.save.saveGroup.mutateAsync({ key: 'fuel', name: null, mark: 'fixed' }));
+    await waitFor(() => expect([h.repo.page.mock.calls.length, h.setup.setup.mock.calls.length]).toEqual([2, 2]));
+  });
+
+  it('waits for one refresh when deferInvalidate is on', async () => {
+    const { result } = renderHook(() => ({
+      page: useDailyProfitPage(FILTER), setup: useDailyProfitSetup(),
+      save: useDailyProfitSetupMutations({ deferInvalidate: true }), invalidate: useInvalidateDailyProfit(),
+    }), { wrapper: wrapper() });
+    await waitFor(() => expect(result.current.page.data && result.current.setup.data).toBeTruthy());
+    await act(() => result.current.save.saveGroup.mutateAsync({ key: 'fuel', name: null, mark: 'fixed' }));
+    await act(() => result.current.save.saveGroup.mutateAsync({ key: 'expenses', name: 'Camp', mark: 'variable' }));
+    expect([h.repo.page.mock.calls.length, h.setup.setup.mock.calls.length]).toEqual([1, 1]);
+    await act(() => result.current.invalidate());
     await waitFor(() => expect([h.repo.page.mock.calls.length, h.setup.setup.mock.calls.length]).toEqual([2, 2]));
   });
 });
