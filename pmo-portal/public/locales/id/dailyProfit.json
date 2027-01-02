@@ -247,7 +247,6 @@
         "change": "{{field}}: {{from}} → {{to}}",
         "changed": "{{project}} menanggung biaya mulai {{date}}. {{earlier}} menanggung biaya sampai {{until}}.",
         "new": "{{project}} menanggung biaya mulai {{date}}",
-        "partSaved": "Tersimpan tanpa proyek penempatan. {{reason}}",
         "unchanged": "Tidak ada yang berubah"
       },
       "hintProject": "Opsional. Kode proyek yang menanggung biaya pada hari kerja tanpa catatan lapangan. Kosong berarti proyek penempatan tidak berubah.",
