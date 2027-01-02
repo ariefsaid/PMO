@@ -523,7 +523,7 @@ describe('serverRows: the server decides each row', () => {
   interface Item { code: string; qty: string; note: string }
   const HEADERS = ['Code', 'Quantity', 'Note'];
   const SECRET = 'SECRET-CELL';
-  const outcome = (index: number, kind: RowCase, effect = kind): RowOutcome => ({ index, case: kind, effect });
+  const outcome = (index: number, kind: RowCase, effect: string = kind): RowOutcome => ({ index, case: kind, effect });
   const answer = (kind: RowCase) => async (rows: ServerRow[]) => rows.map((r) => outcome(r.index, kind));
 
   function makeServerDescriptor(over: Partial<ServerRows> = {}): ImportDescriptor<Item> & { serverRows: ServerRows } {
