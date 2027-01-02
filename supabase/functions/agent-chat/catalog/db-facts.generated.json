@@ -52357,6 +52357,16 @@
     },
     {
       "schema": "public",
+      "name": "expense_claim_payer_exclusion",
+      "arguments": "p_claim_id uuid, p_actor uuid",
+      "argumentNames": [
+        "p_claim_id",
+        "p_actor"
+      ],
+      "execute": false
+    },
+    {
+      "schema": "public",
       "name": "expense_posting_actor_check",
       "arguments": "p_org_id uuid, p_mirror_id uuid",
       "argumentNames": [
@@ -63252,6 +63262,17 @@
         "p_org_id",
         "p_holder",
         "p_batch_id"
+      ],
+      "execute": false
+    },
+    {
+      "schema": "public",
+      "name": "purchase_bill_sums",
+      "arguments": "p_procurement_id uuid",
+      "argumentNames": [
+        "p_procurement_id",
+        "net",
+        "bill_count"
       ],
       "execute": false
     },

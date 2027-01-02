@@ -37454,6 +37454,13 @@ export type Database = {
         Returns: string
       }
       expense_advance_outstanding: { Args: { p_id: string }; Returns: number }
+      expense_claim_payer_exclusion: {
+        Args: {
+          p_actor: string
+          p_claim_id: string
+        }
+        Returns: string
+      }
       expense_posting_actor_check: {
         Args: { p_mirror_id: string; p_org_id: string }
         Returns: undefined
@@ -38231,6 +38238,15 @@ export type Database = {
         Args: { p_request_id: string }
         Returns: string[]
       }
+      payment_request_project_holders_many: {
+        Args: {
+          p_request_ids: string[]
+        }
+        Returns: {
+          holder_ids: string[]
+          request_id: string
+        }[]
+      }
       payment_request_purchase_state_refusal: {
         Args: {
           p_org: string
@@ -38270,6 +38286,17 @@ export type Database = {
       payment_request_step_facts: {
         Args: { p_request_id: string; p_step: string }
         Returns: string
+      }
+      payment_request_step_holders_many: {
+        Args: {
+          p_request_ids: string[]
+          p_steps: string[]
+        }
+        Returns: {
+          holder_ids: string[]
+          request_id: string
+          step: string
+        }[]
       }
       payment_request_step_people_save: {
         Args: {
@@ -38312,6 +38339,15 @@ export type Database = {
         Returns: {
           project_id: string
           sources: Json
+        }[]
+      }
+      purchase_bill_sums: {
+        Args: {
+          p_procurement_id: string
+        }
+        Returns: {
+          bill_count: number
+          net: number
         }[]
       }
       purchase_list_page: {
