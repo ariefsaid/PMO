@@ -104,7 +104,7 @@ select is((select work_order_id from procurements where id = '31120000-0000-0000
 reset role;
 
 -- The guard for this kind of fault: every reader of what PMO paid on a project reads the claims and the issued stock too.
-select is((select coalesce(string_agg(x.f, ', '), '') from unnest(array['project_finance_actuals_with_labour(uuid,boolean,public.budget_category,numeric,timestamptz)', 'project_pmo_spent_position(uuid)', 'project_pmo_paid_by_category(uuid,date,date)', 'project_pmo_positions(uuid[])']) x(f)
+select is((select coalesce(string_agg(x.f, ', '), '') from unnest(array['project_finance_actuals(uuid)', 'project_pmo_spent_position(uuid)', 'project_pmo_paid_by_category(uuid,date,date)', 'project_pmo_positions(uuid[])']) x(f)
             where not (select p.prosrc like '%project_paid_claims(%' and p.prosrc like '%stock_issue_cost_lines%' and p.prosrc like '%equipment_charge_%' from pg_proc p where p.oid = ('public.' || x.f)::regprocedure)),
           '', 'the four readers hold the same parts');
 select is((select coalesce(string_agg(p.proname, ', ' order by p.proname), '') from pg_proc p where p.pronamespace = 'public'::regnamespace
