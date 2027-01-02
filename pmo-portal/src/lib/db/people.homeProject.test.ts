@@ -14,11 +14,13 @@ describe('home project of a person (REQ-07 to REQ-09)', () => {
     expect(await listPersonHomeProjects('w1')).toHaveLength(1);
     expect(h.calls).toEqual([['get_people_home_projects', { p_worker: 'w1' }]]);
   });
-  it('saves one move, cancels one, and never names the organisation', async () => {
+  it('saves one move, saves no home project (null), cancels one, and never names the organisation', async () => {
     await savePersonHomeProject({ personId: 'w1', projectId: 'p2', startsOn: '2026-11-01' });
+    await savePersonHomeProject({ personId: 'w1', projectId: null, startsOn: '2026-12-01' });
     await cancelPersonHomeProject('h2');
     expect(h.calls).toEqual([
       ['save_people_home_project', { p: { worker_id: 'w1', project_id: 'p2', starts_on: '2026-11-01' } }],
+      ['save_people_home_project', { p: { worker_id: 'w1', project_id: null, starts_on: '2026-12-01' } }],
       ['cancel_people_home_project', { p_id: 'h2' }],
     ]);
   });

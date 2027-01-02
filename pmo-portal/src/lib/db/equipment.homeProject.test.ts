@@ -16,11 +16,13 @@ describe('home project and monthly cost of a machine (REQ-05 to REQ-09)', () => 
     expect(await listAssetMonthlyCosts('a1')).toEqual([]);
     expect(h.calls).toEqual([['get_equipment_home_projects', { p_asset: 'a1' }], ['get_equipment_monthly_costs', { p_asset: 'a1' }]]);
   });
-  it('saves one move, and cancels one', async () => {
+  it('saves one move, saves no home project (null), and cancels one', async () => {
     await saveAssetHomeProject({ assetId: 'a1', projectId: 'p2', startsOn: '2026-11-01' });
+    await saveAssetHomeProject({ assetId: 'a1', projectId: null, startsOn: '2026-12-01' });
     await cancelAssetHomeProject('h2');
     expect(h.calls).toEqual([
       ['save_equipment_home_project', { p: { asset_id: 'a1', project_id: 'p2', starts_on: '2026-11-01' } }],
+      ['save_equipment_home_project', { p: { asset_id: 'a1', project_id: null, starts_on: '2026-12-01' } }],
       ['cancel_equipment_home_project', { p_id: 'h2' }],
     ]);
   });

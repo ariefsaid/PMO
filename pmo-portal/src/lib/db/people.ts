@@ -176,7 +176,7 @@ function listWith<T extends object>(data: unknown, ...keys: Array<keyof T & stri
   return whole(data) ? data : malformed();
 }
 const malformed = (): never => { throw new AppError('The answer of the server is not complete.', 'invalid-answer'); };
-export interface PersonHomeProjectInput { personId: string; projectId: string; startsOn: string }
+export interface PersonHomeProjectInput { personId: string; projectId: string | null; startsOn: string }
 /** Newest start first. A reader without the right to this person gets no row. */
 export async function listPersonHomeProjects(personId: string): Promise<HomeProjectRow[]> {
   const { data, error } = await supabase.rpc('get_people_home_projects', { p_worker: personId });
