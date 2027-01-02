@@ -12,11 +12,14 @@
 --
 -- Without the pay right (REQ-29, INV-4): dp_day_records does not read people at all. Each people group is one people_total row without hours. A machine
 -- without a field record keeps its name and loses its amount. The text of an expense line, which may name a person, stays out. The correction
--- notes lose both profits and their groups, whatever daily_profit_changes returned.
+-- notes lose both profits and their groups: the log holds totals that include pay.
 --
 -- The place, the rate and the day part come from dp_person_days (3282) and dp_machine_days (3285), the live bills and payments from 3285, the
 -- vendor work from dp_vendor_work (3288) and the purchases of goods from dp_goods_purchases (3289). So a record follows the rules of the cost.
 -- A day after today has no figures, as on the page: the read refuses it with DP_BAD_DATE.
+--
+-- changes holds the corrections of the day after it was settled, newest first, each with its id. It is the one read of that log, so the function
+-- daily_profit_changes of 3271 goes. reports holds the reports of the day with their state: the ones that dp_day_state counts, without a replaced one.
 --
 -- New internal function: dp_day_records.
 -- Test: supabase/tests/3292_dp_reads.test.sql. Rollback: rollback/3296_daily_profit_day_read_down.sql.
@@ -219,7 +222,7 @@ grant execute on function public.dp_day_records(uuid, uuid, date, boolean, jsonb
 
 create or replace function public.daily_profit_day(p jsonb) returns jsonb
   language plpgsql stable security definer set search_path = public, pg_temp as $$
-declare v_org uuid; v_project uuid; v_date date; v_later boolean; v_pay boolean; v_day jsonb; v_changes jsonb;
+declare v_org uuid; v_project uuid; v_date date; v_later boolean; v_pay boolean; v_day jsonb;
 begin
   perform public.assert_not_light();
   perform public.assert_is_active_member();
@@ -228,17 +231,22 @@ begin
   v_pay := public.daily_profit_sees_pay();
   select r.p_from, r.p_to < r.p_from into v_date, v_later from public.dp_read_days(v_org, jsonb_build_object('from', public.dp_read_date(p, 'date'), 'to', p -> 'date')) r;
   if v_later then raise exception 'DP_BAD_DATE: a day after today has no figures' using errcode = '23514'; end if;  -- mut:dpr_day_today
-  select to_jsonb(f) into v_day from public.dp_day_figures(v_org, array[v_project], v_date, v_date) f;
-  v_changes := public.daily_profit_changes(jsonb_build_object('project_id', v_project, 'from', v_date, 'to', v_date));
-  if not v_pay then                                                                                                -- mut:dpr_changes_mask
-    select coalesce(jsonb_agg(c.value || '{"oldProfit": null, "newProfit": null, "groups": [], "amountsShown": false}'::jsonb order by c.ordinality), '[]'::jsonb)
-      into v_changes from jsonb_array_elements(v_changes) with ordinality c;
-  end if;
+  select to_jsonb(f) into v_day from public.dp_day_rows(v_org, array[v_project], v_date, v_date, true) f;
   return jsonb_build_object(
     'date', v_date,
     'payAccess', case when v_pay then 'full' else 'total' end,
     'cells', (select public.dp_day_json(v_day, v_pay, coalesce(max(u.people), 0), coalesce(max(u.machines), 0))
                 from public.dp_unused_counts(v_org, array[v_project], v_date, v_date) u),
     'records', public.dp_day_records(v_org, v_project, v_date, v_pay, v_day -> 'by_group'),
-    'changes', v_changes);
+    'reports', (select coalesce(jsonb_agg(jsonb_build_object('id', d.id, 'status', d.status) order by d.submitted_at, d.id), '[]'::jsonb)
+                  from public.daily_site_reports d
+                 where d.org_id = v_org and d.project_id = v_project and d.work_date = v_date and d.archived_at is null and d.superseded_at is null
+                   and d.status in ('waiting_check', 'submitted', 'returned', 'validated')),
+    'changes', (select coalesce(jsonb_agg(jsonb_build_object(
+                         'id', c.id, 'projectId', c.project_id, 'date', c.work_date, 'settledAt', c.settled_at, 'causes', to_jsonb(c.causes), 'amountsShown', v_pay,
+                         'oldProfit', case when v_pay then c.old_profit end, 'newProfit', case when v_pay then c.new_profit end,                  -- mut:dpr_changes_mask
+                         'groups', case when v_pay then c.groups else '[]'::jsonb end) order by c.settled_at desc, c.id), '[]'::jsonb)
+                  from public.daily_profit_changes c where c.org_id = v_org and c.project_id = v_project and c.work_date = v_date));
 end $$;
+
+drop function public.daily_profit_changes(jsonb);
