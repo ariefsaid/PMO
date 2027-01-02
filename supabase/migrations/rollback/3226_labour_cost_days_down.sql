@@ -28,6 +28,7 @@ end $$;
 -- the triggers go with their function
 drop function public.labour_cost_days_mark() cascade;
 drop function public.labour_cost_days_refresh();
+drop index if exists public.timesheet_entries_org_date_idx;
 drop function public.labour_cost_day_lines(uuid, uuid[], date, date);
 drop table public.labour_cost_days_stale;
 drop table public.labour_cost_days;

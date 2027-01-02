@@ -49,6 +49,9 @@ alter table public.labour_cost_days_stale enable row level security;
 alter table public.labour_cost_days_stale force row level security;
 revoke all on public.labour_cost_days, public.labour_cost_days_stale from public, anon, authenticated;
 
+-- A stale week and the refresh read the entries of some dates. Without this index each of them reads the entries of all years.
+create index timesheet_entries_org_date_idx on public.timesheet_entries (org_id, entry_date);
+
 -- Not a security definer and without a set clause, so that PostgreSQL puts its text into the statement that reads it.
 create function public.labour_cost_day_lines(p_org uuid, p_projects uuid[], p_from date, p_to date)
 returns table (project_id uuid, work_date date, amount numeric, hours numeric)
