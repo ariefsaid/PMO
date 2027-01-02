@@ -155,7 +155,7 @@ export const ExportPeriod: React.FC = () => {
   if (!on) return null;
   const menu = [
     ...(may('view', 'paymentList') ? [{ icon: <ChartColumnIcon />, label: t('paymentRequestsImport:counts.title', 'Monthly counts'), onClick: () => setOpen('counts') }] : []),
-    ...(may('manage', 'paymentRequest') ? [{ icon: <ClockIcon />, label: t('paymentRequestsImport:history.menu', 'Import history'), onClick: () => void navigate('/administration/setup-workflows#payment-history') }] : []),
+    ...(may('manage', 'paymentRequest') ? [{ icon: <ClockIcon />, label: t('paymentRequestsImport:history.menu', 'Import history'), onClick: () => void navigate('/administration/accounting#payment-history') }] : []),
   ];
   return (
     <>
