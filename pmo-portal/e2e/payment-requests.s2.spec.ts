@@ -189,7 +189,7 @@ test('an Executive approves a fast track request on a phone, and another Finance
     const budi = await as(browser, s.people.budi);
     await budi.goto('/finance/payables');
     await expect(budi.getByText('Fast track', { exact: true }).first()).toBeVisible({ timeout: 30_000 });
-    await expect(budi.getByText('Estimated', { exact: true }).first()).toBeVisible();
+    await expect(budi.getByText('Estimated, tax not confirmed', { exact: true }).first()).toBeVisible();
     await recordPayment(budi, s, async (form) => {
       await expect(form.getByTestId('payment-save-btn')).toBeDisabled();
       await expect(form.getByTestId('payment-save-btn')).toHaveAccessibleDescription('Choose the withheld tax');
@@ -216,7 +216,7 @@ test('an Admin names who checks the documents, and the waiting request moves to 
     await openFromApprovals(dodi); // nobody is named, so every Finance user holds the checks
 
     const admin = await as(browser, s.people.admin);
-    await admin.goto('/administration/setup-workflows#payment-request-steps');
+    await admin.goto('/administration/accounting#payment-request-steps');
     for (const [step, name] of [['documents', 'Lina'], ['tax', 'Lina']] as const) {
       const row = admin.getByTestId(`step-setting-${step}`);
       await row.getByRole('button', { name: /^Add a person, / }).click({ timeout: 30_000 });
@@ -234,11 +234,11 @@ test('an Admin names who checks the documents, and the waiting request moves to 
 
     // An Executive opens the page and changes nothing. Finance does not open it.
     const dewi = await as(browser, s.people.dewi);
-    await dewi.goto('/administration/setup-workflows#payment-request-steps');
+    await dewi.goto('/administration/accounting#payment-request-steps');
     await expect(dewi.getByRole('heading', { name: 'Steps and people' })).toBeVisible({ timeout: 30_000 });
     await expect(dewi.getByText('Only an Admin can change this.').first()).toBeVisible();
     await expect(dewi.getByRole('button', { name: /^Add a person, / })).toHaveCount(0);
-    await dodi.goto('/administration/setup-workflows');
+    await dodi.goto('/administration/accounting');
     await expect(dodi.getByText("You don't have access.")).toBeVisible({ timeout: 30_000 });
   } finally { await s.remove(); }
 });
