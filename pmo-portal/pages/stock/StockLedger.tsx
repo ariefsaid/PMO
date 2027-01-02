@@ -1,7 +1,7 @@
 import { lookupRecovery } from '@/src/lib/lookupRecovery';
 import { WithheldPrice } from '@/src/components/blocks/figures';
 import { useMaySeePrices } from '@/src/hooks/useHidePrices';
-import React, { useDeferredValue, useEffect, useMemo, useState } from 'react';
+import React, { useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
 import { safeTrack, trackJobDone, trackJobStarted } from '@/src/lib/analytics';
 import { Link, useSearchParams } from 'react-router';
 import { useTranslation } from 'react-i18next';
@@ -138,8 +138,13 @@ const StockLedger: React.FC<{ projectId?: string; embedded?: boolean }> = ({ pro
   const currency = useStockCurrency();
   const loc = getNumberLocale();
   const [params, setParams] = useSearchParams();
-  // STO-6 and CF-SK-4 (partly): the screen opening starts the job; the first item filter set finishes it.
-  useEffect(() => { safeTrack(() => trackJobStarted('STO-6', 'CF-SK-4')); }, []);
+  // STO-6 and CF-SK-4 (partly): the first item filter sends start and done together, once for each page visit.
+  const itemHistorySeen = useRef(false);
+  const trackItemHistorySeen = () => {
+    if (itemHistorySeen.current) return;
+    itemHistorySeen.current = true;
+    safeTrack(() => { trackJobStarted('STO-6', 'CF-SK-4'); trackJobDone('STO-6', 'CF-SK-4'); });
+  };
   const itemId = params.get('item') ?? '';
   const warehouseId = params.get('warehouse') ?? '';
   const from = params.get('from') ?? '';
@@ -288,7 +293,7 @@ const StockLedger: React.FC<{ projectId?: string; embedded?: boolean }> = ({ pro
         ariaLabel: t('ledger.search', 'Search document or item'),
         module: 'stock', searchSurface: 'stock-ledger', resultCount: total,
       }}
-      filterBuilder={<ListFilterChips defs={filterDefs} values={filterValues} onChange={(next) => { if (next.item && next.item !== filterValues.item) safeTrack(() => trackJobDone('STO-6', 'CF-SK-4')); setParams((p) => {
+      filterBuilder={<ListFilterChips defs={filterDefs} values={filterValues} onChange={(next) => { if (next.item && next.item !== filterValues.item) trackItemHistorySeen(); setParams((p) => {
         const n = new URLSearchParams(p);
         for (const key of ['item', 'warehouse', 'from', 'to', 'document'] as const) {
           const value = next[key] ?? '';

@@ -35,39 +35,42 @@ begin
     select s.* from public.dp_person_spans(p_org, v_workers, p_from, p_to) s
   ), lines as materialized (
     select who.person, l.work_date, l.project_id, l.hours, l.amount, l.priced, l.unpriced from public.dp_people_lines(p_org, v_workers, p_from, p_to) l join who on who.id = l.worker_id
-  ), worked as materialized (   -- one row for each person and day. Nearly every day has one record, so only the other days are put together by project
-    select l.person, l.work_date, count(*) as n, any_value(l.project_id) as project_id, sum(l.hours) as hours, sum(l.amount) as amount, sum(l.priced)::integer as priced, sum(l.unpriced)::integer as unpriced
-      from lines l group by l.person, l.work_date
-  ), placed as materialized (
-    select w.*, s.basis, c.is_working, case when c.is_last then s.last_part else s.day_part end as day_cost
-      from worked w join spans s on s.person = w.person and w.work_date between s.from_day and s.to_day join cal c on c.day = w.work_date
+  ), several as materialized (   -- the days of a person with more than one record. Nearly every day has one, and its record needs no putting together
+    select l.person, l.work_date from lines l group by l.person, l.work_date having count(*) > 1
   ), shared as (
     select x.person, x.work_date, array_agg(x.project_id order by x.project_id) as projects, array_agg(x.hours order by x.project_id) as hours,
            array_agg(x.amount order by x.project_id) as amounts, array_agg(x.priced order by x.project_id) as priced, array_agg(x.unpriced order by x.project_id) as unpriced
       from (select l.person, l.work_date, l.project_id, sum(l.hours) as hours, sum(l.amount) as amount, sum(l.priced)::integer as priced, sum(l.unpriced)::integer as unpriced
-              from lines l join worked w on w.person = l.person and w.work_date = l.work_date and w.n > 1 group by l.person, l.work_date, l.project_id) x
+              from several m join lines l on l.person = m.person and l.work_date = m.work_date group by l.person, l.work_date, l.project_id) x
      group by x.person, x.work_date
   ), here as (   -- the hours of each person, project and day, with the share of the monthly part
-    select p.person, p.work_date, p.project_id, p.hours, p.amount, p.priced, p.unpriced, p.basis, p.is_working, p.day_cost as part from placed p where p.n = 1
+    select l.project_id, l.work_date, l.hours, l.amount, l.priced, l.unpriced, s.basis, c.is_working, case when c.is_last then s.last_part else s.day_part end as part
+      from lines l join spans s on s.person = l.person and l.work_date between s.from_day and s.to_day join cal c on c.day = l.work_date
+     where l.project_id = any(v_projects) and not exists (select 1 from several m where m.person = l.person and m.work_date = l.work_date)
     union all
-    select p.person, p.work_date, x.project_id, x.hours, x.amount, x.priced, x.unpriced, p.basis, p.is_working, x.part
-      from placed p join shared h on h.person = p.person and h.work_date = p.work_date
-      cross join lateral unnest(h.projects, h.hours, h.amounts, h.priced, h.unpriced, case when cardinality(h.projects) > 1 then public.dp_split_amount(p.day_cost, h.hours) else array[p.day_cost] end) x(project_id, hours, amount, priced, unpriced, part)
-     where p.n > 1 and h.projects && v_projects
+    select x.project_id, h.work_date, x.hours, x.amount, x.priced, x.unpriced, s.basis, c.is_working, x.part
+      from shared h join spans s on s.person = h.person and h.work_date between s.from_day and s.to_day join cal c on c.day = h.work_date
+      cross join lateral (select case when c.is_last then s.last_part else s.day_part end as day_cost) k
+      cross join lateral unnest(h.projects, h.hours, h.amounts, h.priced, h.unpriced, case when cardinality(h.projects) > 1 then public.dp_split_amount(k.day_cost, h.hours) else array[k.day_cost] end) x(project_id, hours, amount, priced, unpriced, part)
+     where h.projects && v_projects and x.project_id = any(v_projects)
+  ), sides as (
+    -- Each record belongs to one side, by the rate of the day. by_month: the monthly part is the cost, so the amount of the hours is left out. A
+    -- person without a rate is missing there on a working day. by_day: a rate by the day or hour, and a day off of a person without a rate.
+    -- A day off of a person paid by the month adds nothing.
+    select h.project_id, h.work_date, z.by_month, count(*) as people, sum(h.hours) as hours, sum(h.part) as part, count(h.part) as parts,
+           sum(h.amount) as amount, sum(h.priced) as priced, sum(h.unpriced) as unpriced
+      from here h cross join lateral (select case when h.is_working and (h.basis is null or h.basis = 'monthly') then true                          -- mut:dpp_working
+                                                  when h.basis in ('daily', 'hourly') or h.basis is null then false end as by_month) z              -- mut:dpd_basis, mut:dpd_no_rate
+     where z.by_month is not null group by h.project_id, h.work_date, z.by_month
   ), monthly as (
-    select h.project_id, h.work_date, count(*) as people, sum(h.part) as part, 0::numeric as unused, count(h.part) as priced, count(*) - count(h.part) as missing, sum(h.hours) as hours
-      from here h where h.is_working and (h.basis is null or h.basis = 'monthly') and h.project_id = any(v_projects) group by h.project_id, h.work_date       -- mut:dpp_working
+    select d.project_id, d.work_date, d.people, d.part, 0::numeric as unused, d.parts as priced, d.people - d.parts as missing, d.hours from sides d where d.by_month
     union all
     select s.home_project_id, c.day, count(*), sum(x.day_cost), sum(x.day_cost), count(x.day_cost), count(*) - count(x.day_cost), 0
       from spans s join cal c on c.is_working and c.day between s.from_day and s.to_day cross join lateral (select case when c.is_last then s.last_part else s.day_part end as day_cost) x
-     where (s.basis is null or s.basis = 'monthly') and s.home_project_id = any(v_projects) and not exists (select 1 from worked w where w.person = s.person and w.work_date = c.day)
+     where (s.basis is null or s.basis = 'monthly') and s.home_project_id = any(v_projects) and not exists (select 1 from lines l where l.person = s.person and l.work_date = c.day)
      group by s.home_project_id, c.day
   ), day_lines as (
-    -- The hours of a person whose rate of the day is by the day or hour, with their amount in people cost. The hours of a person paid by the
-    -- month are left out, because the monthly part is that cost. So are hours without a rate on a working day: they are missing there already.
-    select h.project_id, h.work_date, count(*) as people, sum(h.amount) as amount, sum(h.hours) as hours, sum(h.priced) as priced, sum(h.unpriced) as unpriced
-      from here h
-     where h.project_id = any(v_projects) and (h.basis in ('daily', 'hourly') or (h.basis is null and not h.is_working)) group by h.project_id, h.work_date   -- mut:dpd_basis, mut:dpd_no_rate
+    select d.project_id, d.work_date, d.people, d.amount, d.hours, d.priced, d.unpriced from sides d where not d.by_month
     union all
     select l.project_id, l.work_date, count(distinct l.profile_id), sum(l.amount), sum(l.hours), count(l.amount), count(*) - count(l.amount)
       from public.labour_cost_lines(p_projects => v_projects, p_workers => v_bare, p_from => p_from, p_to => p_to, p_sources => array['timesheet_entry'], p_lock_org => p_org) l

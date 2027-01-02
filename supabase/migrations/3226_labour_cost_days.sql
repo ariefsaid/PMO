@@ -9,6 +9,7 @@
 --   labour_cost_days_mark: the trigger that marks the dates, on each table that labour_cost_lines and its functions read. The list is below.
 --   labour_cost_days_refresh: a job runs it every minute.
 -- A load that runs without triggers must add a mark for the whole range by itself.
+-- The mark is written at the end of each statement: a row trigger that reads the cost inside the changing statement still reads the old sum.
 -- The list of triggers leaves out what cannot change an answer:
 --   a new person, crew, work order, login or timesheet has no hours yet, and one with hours or rates cannot be deleted (foreign keys);
 --   labour_cost_classes is read by its id only; the currency, the start date and a ledger are read by the core itself, at each call.
@@ -123,11 +124,17 @@ declare
 begin
   if tg_op = 'TRUNCATE' then
     insert into public.labour_cost_days_stale (org_id, first_date, last_date)
-      select s.org_id, '-infinity', 'infinity' from public.labour_cost_settings s where s.count_in_project_cost;
+      select o.id, '-infinity', 'infinity' from public.organizations o
+       where current_setting('transaction_isolation') <> 'read committed'                                                 -- mut:truncate_snapshot
+          or exists (select 1 from public.labour_cost_settings s where s.org_id = o.id and s.count_in_project_cost);
     return null;
   end if;
   v_changed := format(v_changed, tg_argv[0]);
   execute format('select array(select distinct c.org_id from (%s) c order by 1)', v_changed) into v_orgs;
+  -- An approval locks its timesheet and then marks. An entry takes the two in the same order, or they stop each other.
+  if tg_table_name = 'timesheet_entries' then
+    execute format('select 1 from public.timesheets t where t.id in (select c.timesheet_id from (%s) c) order by t.id for share', v_changed);   -- mut:sheet_first
+  end if;
   -- The lock of labour_count_lock, shared: a change and the start of counting wait for each other, so the one that is later sees the
   -- other. Changes do not wait for each other.
   if tg_table_name = 'labour_cost_settings' then
@@ -160,10 +167,11 @@ begin
           left join public.timesheet_entries e on e.timesheet_id = c.id where c.status = ''Approved'' group by c.id, c.org_id, c.week_start_date'),
     -- An entry counts when its timesheet is approved. The timesheet is locked whatever its status is, so of an approval and a change of
     -- its hours at the same time the later one sees the other. The test of the status stays outside: inside it would run before the lock.
-    -- Without a timesheet the entry goes away together with it, and the status is not known any more.
+    -- Without a timesheet the entry goes away together with it, and the status is not known any more. An entry outside the week marks
+    -- always: when the same statement takes the approval back, the mark of the timesheet no longer finds the old date.
     ('timesheet_entries', '{insert,update,delete}', 'id, org_id, timesheet_id, project_id, entry_date, hours',
        'select c.org_id, c.entry_date, c.entry_date from changed c
-         where coalesce((select t.status from public.timesheets t where t.id = c.timesheet_id for share), ''Approved'') = ''Approved'''),
+         where coalesce((select t.status = ''Approved'' or c.entry_date not between t.week_start_date and t.week_start_date + 6 from public.timesheets t where t.id = c.timesheet_id for share), true)'),
     ('attendance_days', '{insert,update,delete}', 'id, org_id, worker_id, project_id, work_date, hours, overtime_hours, status = ''present'' and approved_at is not null and timesheet_entry_id is null as counts',
        'select org_id, work_date, work_date from changed where counts'),
     ('headcount_days', '{insert,update,delete}', 'id, org_id, work_order_id, crew_id, class_id, work_date, head_count, approved_at is not null as counts',
@@ -190,6 +198,40 @@ begin
   end loop;
 end $$;
 
+-- ── one order of locks ────────────────────────────────────────────────────────────────────────────────────
+-- A saved rate or class takes the lock of labour_count_lock in its mark. The gates lock the row of the setting, so they take the lock
+-- first, as a confirm does. In the other order the two stop each other. The rest is the body of 3030 and of 3031.
+create or replace function public.labour_class_conditional_gate() returns uuid
+language plpgsql security definer set search_path = public, pg_temp as $$
+declare v_org uuid := public.labour_cost_gate(); v_enabled boolean;
+begin
+  perform public.assert_not_light();
+  perform public.assert_is_active_member();
+  perform pg_advisory_xact_lock_shared(hashtextextended('labour_count:' || v_org::text, 0));                            -- mut:gate_lock
+  select enabled into v_enabled from public.labour_cost_settings where org_id = v_org for share;
+  if v_enabled is distinct from true then
+    raise exception 'labour settings changed' using errcode = '40001';
+  end if;
+  return v_org;
+end $$;
+
+create or replace function public.labour_conditional_interval_gate() returns uuid
+language plpgsql security definer set search_path = public, pg_temp as $$
+declare v_org uuid := public.labour_cost_gate(); v_enabled boolean;
+begin
+  perform public.assert_not_light();
+  perform public.assert_is_active_member();
+  if current_setting('transaction_isolation') <> 'read committed' then
+    raise exception 'labour conditional writes require read committed' using errcode = '40001';
+  end if;
+  perform pg_advisory_xact_lock_shared(hashtextextended('labour_count:' || v_org::text, 0));                            -- mut:gate_lock
+  select enabled into v_enabled from public.labour_cost_settings where org_id = v_org for share;
+  if v_enabled is distinct from true then
+    raise exception 'labour settings changed' using errcode = '40001';
+  end if;
+  return v_org;
+end $$;
+
 -- ── the refresh ────────────────────────────────────────────────────────────────────────────────────────────
 -- It reads the marks first and deletes only these, so a change that commits while it runs stays marked. An organisation that another run
 -- works on is skipped. After 20 seconds it starts no other organisation: the next run does, the oldest mark first.
@@ -201,6 +243,13 @@ declare
   v_from date;
   v_to date;
 begin
+  -- With one snapshot it would miss hours that are saved meanwhile and still delete their mark.
+  if current_setting('transaction_isolation') <> 'read committed' then                                                   -- mut:refresh_snapshot
+    raise exception 'the refresh of labour cost needs read committed' using errcode = '0A000';
+  end if;
+  -- An organisation that does not count labour needs no marks: counting starts with a mark for the whole range.
+  delete from public.labour_cost_days_stale m
+   where not exists (select 1 from public.labour_cost_settings s where s.org_id = m.org_id and s.count_in_project_cost);  -- mut:idle_marks
   for v_org in
     select m.org_id from public.labour_cost_days_stale m join public.labour_cost_settings s on s.org_id = m.org_id and s.count_in_project_cost
      group by m.org_id order by min(m.id)

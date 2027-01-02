@@ -48614,7 +48614,8 @@
         "p_from",
         "p_to",
         "person",
-        "work_date",
+        "from_day",
+        "to_day",
         "home_project_id"
       ],
       "execute": false
@@ -48683,6 +48684,25 @@
         "p_projects",
         "p_from",
         "p_to"
+      ],
+      "execute": false
+    },
+    {
+      "schema": "public",
+      "name": "dp_people_worked",
+      "arguments": "p_org uuid, p_workers uuid[], p_from date, p_to date",
+      "argumentNames": [
+        "p_org",
+        "p_workers",
+        "p_from",
+        "p_to",
+        "person",
+        "work_date",
+        "projects",
+        "hours",
+        "amounts",
+        "priced",
+        "unpriced"
       ],
       "execute": false
     },
@@ -48758,6 +48778,26 @@
         "worker_id",
         "name",
         "code"
+      ],
+      "execute": false
+    },
+    {
+      "schema": "public",
+      "name": "dp_person_spans",
+      "arguments": "p_org uuid, p_workers uuid[], p_from date, p_to date",
+      "argumentNames": [
+        "p_org",
+        "p_workers",
+        "p_from",
+        "p_to",
+        "person",
+        "from_day",
+        "to_day",
+        "home_project_id",
+        "basis",
+        "hourly",
+        "day_part",
+        "last_part"
       ],
       "execute": false
     },

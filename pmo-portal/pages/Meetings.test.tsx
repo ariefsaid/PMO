@@ -517,7 +517,9 @@ describe('Meetings — states', () => {
 });
 
 describe('AC-PLC-005: meeting occurrence follows the profile timezone', () => {
-  afterEach(() => resetActiveLocale());
+  // A day in the current year shows without its year, so the clock is pinned inside 2026.
+  beforeEach(() => { vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-06-20T05:00:00Z') }); });
+  afterEach(() => { vi.useRealTimers(); resetActiveLocale(); });
 
   it('shows the occurrence wall time and day in the viewer timezone', () => {
     listState.data = [{ ...seed[0], occurred_at: '2026-06-14T23:30:00Z' }];

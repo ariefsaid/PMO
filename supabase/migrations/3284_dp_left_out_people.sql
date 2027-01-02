@@ -23,8 +23,10 @@ begin
     select s.person, bool_or(s.home_project_id is not null) as homed, bool_or(s.basis is not null) as rated from spans s
      group by s.person having bool_or(s.home_project_id is null) or not bool_or(s.basis is not null)                                     -- mut:dpl_open, mut:dpl_unrated
   ), worked as materialized (
-    select w.person, w.work_date, cardinality(w.projects) as n
-      from public.dp_people_worked(p_org, array(select w.id from public.people w join open on open.person = coalesce(w.profile_id, w.id) where w.org_id = p_org and w.kind = 'own'), p_from, p_to) w
+    select coalesce(w.profile_id, w.id) as person, l.work_date, count(distinct l.project_id) as n
+      from public.dp_people_lines(p_org, array(select o.id from public.people o join open on open.person = coalesce(o.profile_id, o.id) where o.org_id = p_org and o.kind = 'own'), p_from, p_to) l
+      join public.people w on w.id = l.worker_id and w.org_id = p_org
+     group by 1, 2
   ), uncharged as materialized (
     select distinct s.person from spans s join public.org_working_days(p_org, p_from, p_to) c on c.is_working and c.day between s.from_day and s.to_day                     -- mut:dpl_working
      where s.basis = 'monthly' and s.home_project_id is null                                                                             -- mut:dpl_monthly
