@@ -22,7 +22,7 @@
 --   mut:dp_import_after .......... 'REQ-09 each import reason'
 begin;
 create extension if not exists pgtap;
-select plan(130);
+select plan(131);
 
 -- ── fixture: two organisations, one person for each right ───────────────────────────────────────────
 insert into organizations (id, name, default_currency, default_timezone, built_in_roles_enabled) values
@@ -261,6 +261,13 @@ select is(
   'REQ-07 the same start-date rule holds for a machine');
 select is(pg_temp.val('a9', $$select string_agg(x ->> 'startsOn' || ' ' || (x ->> 'projectName'), ', ' order by n) from jsonb_array_elements(public.get_equipment_home_projects('32750000-0000-0000-0000-000000000e01')) with ordinality j(x, n)$$),
   '2026-11-01 Harbour Road, 2026-10-01 Warehouse South', 'REQ-08 every member reads the home projects of a machine');
+select is(
+  pg_temp.home('b1', 'equipment', 'e01', null, '2026-12-01') || ', ' ||
+  pg_temp.home_detail('b1', 'equipment', 'e01', 'c01', '2026-12-01') || ', ' ||
+  (pg_temp.home_id('b1', 'equipment', 'e01', null, '2026-12-01') = (select id::text from equipment_home_projects where asset_id = pg_temp.id('e01')::uuid and starts_on = '2026-12-01'))::text || ', ' ||
+  pg_temp.val('a9', $$select string_agg(x ->> 'startsOn' || ' ' || coalesce(x ->> 'projectName', '-'), ', ' order by n) from jsonb_array_elements(public.get_equipment_home_projects('32750000-0000-0000-0000-000000000e01')) with ordinality j(x, n)$$),
+  'ok, 23514 DP_HOME_NOT_AFTER 2026-12-02, true, 2026-12-01 -, 2026-11-01 Harbour Road, 2026-10-01 Warehouse South',
+  'REQ-08 a machine can move to no home project from a date under the same start rule');
 select is(pg_temp.readers($$select public.get_equipment_home_projects('32750000-0000-0000-0000-000000000e01')$$), 'Admin, Finance, Executive, PM, PCM, OM, HR Officer, Engineer, Equipment Manager, Equipment Officer, Project Administrator', 'INV-2 who reads the home projects of a machine');
 -- worker one is the Engineer. Worker two is nobody's own row.
 insert into people_home_projects (org_id, worker_id, project_id, starts_on) values (pg_temp.id('00a')::uuid, pg_temp.id('f02')::uuid, pg_temp.id('c01')::uuid, '2026-10-01');

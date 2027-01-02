@@ -402,7 +402,7 @@ function listWith<T extends object>(data: unknown, ...keys: Array<keyof T & stri
   return whole(data) ? data : malformed();
 }
 const malformed = (): never => { throw new AppError('The answer of the server is not complete.', 'invalid-answer'); };
-export interface AssetHomeProjectInput { assetId: string; projectId: string; startsOn: string }
+export interface AssetHomeProjectInput { assetId: string; projectId: string | null; startsOn: string }
 /** `amount` is exact decimal text: a typed amount never passes through a number. */
 export interface AssetMonthlyCostInput { assetId: string; startsOn: string; amount: string; currency: string }
 /** Newest start first. */

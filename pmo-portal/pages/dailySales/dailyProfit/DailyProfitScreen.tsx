@@ -35,7 +35,7 @@ import { DayBadge, NotShownText, TrendBadge, money, percent, periodName } from '
 import { DayDrawer } from './DayDrawer';
 import { LeftOutDrawer } from './LeftOutDrawer';
 import { PhoneProfitFilter, PhoneProfitTotal } from './PhoneProfit';
-import { BesideProfit, LINK, ProfitSummaryPanel, besideLines, billLines } from './ProfitSummaryPanel';
+import { BesideProfit, LINK, ProfitSummaryPanel, besideLines, billLines, periodRows } from './ProfitSummaryPanel';
 
 const DAY_VIEW_WORD: Record<DayView, string> = {
   complete: 'state.complete', loss: 'summary.lossDays', not_complete: 'state.notComplete', no_report: 'state.noReport',
@@ -172,8 +172,8 @@ export const DailyProfitScreen: React.FC = () => {
 
   // The file holds every day of the period for each project it covers, whatever the view and the columns on screen (REQ-42). The days
   // of one project are on screen. Side by side one read at the click brings the days of every project; a failed read means no file.
-  const periodDays = Math.round((Date.parse(to) - Date.parse(from)) / 86_400_000) + 1;
-  const exportCount = page ? days.length : projects.length * periodDays;
+  // A project that starts in the middle of the period has fewer days, so the list button names no count.
+  const exportCount = page ? days.length : projects.length;
   const readExport = async (): Promise<ExportDay[]> => {
     if (page) return exportDaysOf(page.projectName, page.currency, page.days);
     const file = await dailyProfitRepository.file(from, to);
@@ -189,7 +189,7 @@ export const DailyProfitScreen: React.FC = () => {
       hasRows={fresh && exportCount > 0}
       disabled={!online || read.isError}
       entity={t('page.title')}
-      label={!fresh || read.isError ? t('page.exportPlain') : t(page ? 'page.export' : 'page.exportRows', { count: exportCount })}
+      label={!fresh || read.isError ? t('page.exportPlain') : page ? t('page.export', { count: exportCount }) : t('page.exportPlain')}
       busyLabel={t('page.exportBusy')}
       onFailure={setFailure}
       describeError={() => t('page.exportFailed')}
@@ -219,11 +219,7 @@ export const DailyProfitScreen: React.FC = () => {
     const profit = page ? page.summary.profit : list?.total.profit ?? null;
     const short = profit === null ? <NotShownText t={t} /> : <span className={profit < 0 ? 'text-destructive-text' : undefined}>{formatShortMoney(profit, currency)}</span>;
     const rows: DrawerTotalRow[] = figures.map((f) => ({ label: <>{f.label}{f.sub && <span className="block">{f.sub}</span>}</>, value: f.value }));
-    if (s) {
-      rows.push({ label: t('summary.average'), value: s.averageProfit === null ? '—' : money(s.averageProfit, currency) });
-      if (s.worst) rows.push({ label: `${t('summary.worst')}, ${dayLabel(s.worst.date)}`, value: money(s.worst.profit, currency) });
-      rows.push({ label: t('summary.lossDays'), value: t('summary.days', { count: s.lossDays }) }, { label: t('summary.trend'), value: <TrendBadge t={t} state={s.trend.state} /> });
-    }
+    if (s) rows.push(...periodRows(t, s, currency).map((row) => ({ label: <>{row.label}{row.sub && <span className="block">{row.sub}</span>}</>, value: row.value })));
     return <PhoneProfitTotal t={t} label={figures[0].label} amount={short} rows={rows} findings={findingLine} lines={beside} bills={bills} />;
   };
   const summary = !showFigures ? undefined : phone ? phoneTotal() : { exceptions: figures, oneLineCaptions: true, summaryLabel: t('page.total') };
