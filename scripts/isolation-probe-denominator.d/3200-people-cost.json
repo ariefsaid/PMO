@@ -1,8 +1,8 @@
 {
   "tables": [
     {"table":"labour_cost_changes","has_org":true,"pk":"id","columns":"*","b_read":"own-org-only","by_id":"applicable"},
-    {"table":"labour_cost_days","has_org":true,"pk":"project_id","columns":"*","b_read":"own-org-only","by_id":"applicable"},
-    {"table":"labour_cost_days_stale","has_org":true,"pk":"id","columns":"*","b_read":"own-org-only","by_id":"applicable"}
+    {"table":"labour_cost_days","has_org":true,"pk":"project_id","columns":"*","b_read":"none","by_id":"n/a: no API role has table privileges"},
+    {"table":"labour_cost_days_stale","has_org":true,"pk":"id","columns":"*","b_read":"none","by_id":"n/a: no API role has table privileges"}
   ],
   "definer_functions": [
     "labour_cost_days_refresh()",
