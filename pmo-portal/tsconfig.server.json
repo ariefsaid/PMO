@@ -24,7 +24,6 @@
     "../supabase/functions/_shared/version.ts",
     "../supabase/functions/adapter-dispatch/moneyOutboxDeps.ts",
     "pages/payment-requests/lists/paymentLists.testkit.ts",
-    "pages/payment-requests/steps/moveRoute.tsx",
     "pages/payment-requests/steps/testDetail.ts",
     "pages/payment-requests/steps/testWrap.tsx",
     "pages/stock/onHandPageDouble.ts",

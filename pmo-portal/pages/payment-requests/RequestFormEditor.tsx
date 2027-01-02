@@ -432,7 +432,7 @@ export const RequestFormEditor: React.FC<RequestFormEditorProps> = ({ context, p
             </div>
             <HandlingField value={values.handling} fastTrack={context?.fast_track_enabled === true || values.handling === 'fast_track'} disabled={locked || busy !== null} error={errorOf('handling')} onChange={(v) => set('handling', v)} />
             {values.handling !== 'normal' && <TextArea label={labels.handlingReason} required maxLength={TEXT_LIMITS.comment} value={values.handlingReason} onChange={(v) => set('handlingReason', v)} error={errorOf('handlingReason')}
-              helper={values.handling === 'urgent' ? t('form.urgentHelp', 'It stands first in every queue. Every check still runs.') : t('form.fastHelp', 'One check by Finance or an Executive replaces the other steps.')} />}
+              helper={values.handling === 'urgent' ? t('form.urgentHelp', 'It stands first in every queue. Every check still runs.') : t('form.fastHelp', 'One Executive or Finance approver checks this request, then Finance pays it.')} />}
           </fieldset>
         </FormSection>}
       </RecordStack>

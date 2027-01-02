@@ -93,12 +93,12 @@ describe('a refused decision', () => {
   it('names the gate of the purchase and opens the purchase', async () => {
     await refuse('PR_GATE: gate_receipt_before_invoice');
     expect(await screen.findByRole('alert')).toHaveTextContent('Cannot approve yet');
-    expect(screen.getByRole('alert')).toHaveTextContent('Your organisation needs a goods receipt before an invoice. Record the receipt first.');
+    expect(screen.getByRole('alert')).toHaveTextContent('Your organisation requires a goods receipt before an invoice. Record the receipt first.');
     expect(screen.getByRole('link', { name: 'Open purchase' })).toHaveAttribute('href', '/procurement/pr1');
   });
   it('says that the purchase is not approved', async () => {
     await refuse('PR_GATE: awaiting_approval');
-    expect(await screen.findByRole('alert')).toHaveTextContent('Purchase Crane is not approved yet. The invoice can be created after the purchase is approved.');
+    expect(await screen.findByRole('alert')).toHaveTextContent('Purchase Crane is not approved yet. The invoice can be created only after the purchase is approved.');
   });
   it('says that this person does not hold the step any more', async () => {
     await refuse('PR_NOT_HOLDER: not yours');
