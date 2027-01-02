@@ -3,7 +3,8 @@
 -- that an imported record was requested), the date of a bill and the date of a payment. A date that is empty is the day of entry. A request that was never
 -- sent, a closed bill and a payment that is not Paid are not in the export.
 -- route is request for a record that came through a payment request, direct for a bill or payment without one, and imported for a record of the history.
--- A payment without a bill has the route of its purchase. A page has 1000 rows and the cursor of the last row reaches the next ones.
+-- A payment without a bill has the route of its purchase. A page has 1000 rows and the cursor {date, entity, id} of the last row reaches the next ones.
+-- description is the text of the request, or the title of the purchase for a bill and a payment. requester_name is the person who asked for it.
 -- payment_request_kr_counts counts the payments of one month that came through a request and the direct ones. A request of the history is not counted.
 -- drops: payment_export_rows(date,date,jsonb) | "raise exception 'PR_NOT_BUILT: this function is not built yet' using errcode = '0A000';" | the stub body
 -- drops: payment_request_kr_counts(date) | "raise exception 'PR_NOT_BUILT: this function is not built yet' using errcode = '0A000';" | the stub body
@@ -11,7 +12,7 @@
 
 create or replace function public.payment_export_rows(p_from date, p_to date, p_cursor jsonb default null) returns jsonb
   language plpgsql stable security definer set search_path = public, pg_temp as $$
-declare v_org uuid := (select public.auth_org_id()); v_date date := (p_cursor ->> 'date')::date; v_kind integer := (p_cursor ->> 'kind')::integer; v_id uuid := (p_cursor ->> 'id')::uuid;
+declare v_org uuid := (select public.auth_org_id()); v_date date := (p_cursor ->> 'date')::date; v_kind integer := array_position(array['request', 'bill', 'payment'], p_cursor ->> 'entity'); v_id uuid := (p_cursor ->> 'id')::uuid;
         v_zone text; v_rows jsonb; v_next jsonb;
 begin
   perform public.assert_not_light();
@@ -38,40 +39,39 @@ begin
   shown as materialized (select g.*, row_number() over (order by g.d, g.kind, g.id) as n from page g order by g.d, g.kind, g.id limit 1000),
   fact as (
     select s.n, 'request' as entity, s.id, s.d, case when q.status = 'imported' then 'imported' else 'request' end as route, q.number as request_number,            -- mut:ex_imported
-           q.number, q.invoice_number, q.invoice_date, q.status, q.procurement_id, q.supplier_id, coalesce(c.name, q.new_supplier_name, q.imported_supplier_name) as supplier_name,
-           q.project_id, q.budget_category, q.amount, q.tax_treatment, q.tax_amount, null::numeric as withheld_amount, q.currency, null::text as payment_reference,
-           array(select f.name from public.payment_request_files f where f.request_id = q.id
-                    and not exists (select 1 from public.payment_request_files r where r.replaces_file_id = f.id) order by f.uploaded_at, f.id) as files
+           q.number, q.invoice_number, q.status, q.procurement_id, coalesce(c.name, q.new_supplier_name, q.imported_supplier_name) as supplier_name,
+           q.project_id, q.description, q.amount, q.tax_amount, null::numeric as withheld_amount, q.currency, q.payment_channel_id, q.requester_id,
+           q.imported_requester_name, null::uuid as recorded_by
       from shown s join public.payment_requests q on q.id = s.id left join public.companies c on c.id = q.supplier_id where s.kind = 1
     union all
     select s.n, 'bill', s.id, s.d, case when i.payment_request_id is not null then 'request' else 'direct' end, q.number,             -- mut:ex_direct
-           i.vi_number, i.reference_number, i.invoice_date, i.status::text, i.procurement_id, p.vendor_id, c.name, p.project_id, p.budget_category,
-           i.amount, i.tax_treatment, i.tax_amount, i.withheld_amount, i.currency, null,
-           array(select coalesce(f.title, f.ms_item_name, regexp_replace(f.file_path, '^.*/', '')) from public.procurement_invoice_files f where f.invoice_id = i.id and f.archived_at is null order by f.created_at, f.id)
+           i.vi_number, i.reference_number, i.status::text, i.procurement_id, c.name, p.project_id, p.title,
+           i.amount, i.tax_amount, i.withheld_amount, i.currency, p.payment_channel_id, coalesce(q.requester_id, p.requested_by_id), q.imported_requester_name, null
       from shown s join public.procurement_invoices i on i.id = s.id join public.procurements p on p.id = i.procurement_id
       left join public.companies c on c.id = p.vendor_id left join public.payment_requests q on q.id = i.payment_request_id where s.kind = 2
     union all
     select s.n, 'payment', s.id, s.d, case when q.id is not null then 'request' else 'direct' end, q.number,
-           y.pay_number, i.reference_number, i.invoice_date, y.status, y.procurement_id, p.vendor_id, c.name, p.project_id, p.budget_category,
-           y.amount, null, null, null, y.currency, y.reference_number,
-           array(select coalesce(f.title, f.ms_item_name, regexp_replace(f.file_path, '^.*/', '')) from public.payment_files f where f.payment_id = y.id and f.archived_at is null order by f.created_at, f.id)
+           y.pay_number, i.reference_number, y.status, y.procurement_id, c.name, p.project_id, p.title,
+           y.amount, null, null, y.currency, p.payment_channel_id, coalesce(q.requester_id, p.requested_by_id), q.imported_requester_name, y.recorded_by_id
       from shown s join public.payments y on y.id = s.id join public.procurements p on p.id = y.procurement_id
       left join public.procurement_invoices i on i.id = y.invoice_id left join public.companies c on c.id = p.vendor_id
-      left join lateral (select r.id, r.number from public.payment_requests r join public.procurement_invoices b on b.payment_request_id = r.id
+      left join lateral (select r.id, r.number, r.requester_id, r.imported_requester_name from public.payment_requests r join public.procurement_invoices b on b.payment_request_id = r.id
                           where b.procurement_id = y.procurement_id and (b.id = y.invoice_id or y.invoice_id is null) and b.erp_cancelled_at is null            -- mut:ex_no_bill
                           order by b.invoice_date nulls last, b.id limit 1) q on true
      where s.kind = 3)
-  select coalesce(jsonb_agg(jsonb_build_object('entity', f.entity, 'id', f.id, 'date', f.d, 'route', f.route, 'request_number', f.request_number, 'number', f.number,
-           'invoice_number', f.invoice_number, 'invoice_date', f.invoice_date, 'status', f.status, 'purchase_code', p.code, 'supplier_name', f.supplier_name,
-           'supplier_tax_number', (select t.tax_number from public.company_tax_numbers t where t.company_id = f.supplier_id and t.org_id = v_org limit 1),
-           'project_code', j.code, 'project_name', j.name, 'category', f.budget_category, 'amount', f.amount, 'tax_treatment', f.tax_treatment, 'tax_amount', f.tax_amount,
-           'withheld_amount', f.withheld_amount, 'currency', f.currency, 'payment_reference', f.payment_reference, 'accounting_reference', a.reference,
-           'file_names', to_jsonb(f.files)) order by f.n), '[]'::jsonb),
-         case when (select count(*) from page) > 1000 then (select jsonb_build_object('date', z.d, 'kind', z.kind, 'id', z.id) from shown z where z.n = 1000) end
+  select coalesce(jsonb_agg(jsonb_build_object('route', f.route, 'entity', f.entity, 'id', f.id, 'number', f.number, 'date', f.d, 'project_name', j.name,
+           'supplier_name', f.supplier_name, 'procurement_code', p.code, 'request_number', f.request_number, 'invoice_number', f.invoice_number, 'description', f.description,
+           'amount', f.amount, 'tax_amount', f.tax_amount, 'withheld_amount', f.withheld_amount, 'currency', f.currency, 'status', f.status,
+           'requester_name', coalesce(q.full_name, f.imported_requester_name), 'recorded_by_name', w.full_name,
+           'payment_channel_name', case when public.payment_request_channels_shown(v_org) then c.name end, 'accounting_reference', a.reference) order by f.n), '[]'::jsonb),
+         case when (select count(*) from page) > 1000 then (select jsonb_build_object('date', z.d, 'entity', (array['request', 'bill', 'payment'])[z.kind], 'id', z.id) from shown z where z.n = 1000) end
     into v_rows, v_next
     from fact f
     left join public.procurements p on p.id = f.procurement_id
     left join public.projects j on j.id = f.project_id
+    left join public.profiles q on q.id = f.requester_id
+    left join public.profiles w on w.id = f.recorded_by
+    left join public.org_payment_channels c on c.id = f.payment_channel_id
     left join public.accounting_references a on a.org_id = v_org and a.entity_type = f.entity and a.entity_id = f.id;
   return jsonb_build_object('rows', v_rows, 'next_cursor', v_next);
 end $$;

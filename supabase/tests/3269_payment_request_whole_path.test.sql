@@ -33,6 +33,11 @@ create function pg_temp.files(u text, p_k text) returns text language sql as $$
 create function pg_temp.line(u text, p_k text) returns jsonb language sql as $$
   select x from jsonb_array_elements(pg_temp.as(u, format('select payment_list_detail(%L)::text', pg_temp.r('list')))::jsonb -> 'lines') x where x ->> 'request_id' = pg_temp.g(p_k) $$;
 
+-- What the detail says that a person may do now: the keys that are true, and decide with the step that the person holds.
+create function pg_temp.may(u text, p_k text) returns text language sql as $$
+  select coalesce(string_agg(case key when 'decide_step_id' then 'decide ' || (select s.step from payment_request_steps s where s.id::text = value #>> '{}') else key end, ', ' order by key), 'nothing')
+    from jsonb_each(pg_temp.as(u, format('select (payment_request_detail(%L) -> ''may'')::text', pg_temp.r(p_k)))::jsonb) where value not in ('false', 'null') $$;
+
 -- The organisation: an Admin lists the documents. The supplier has a tax number. The purchases of the fixture that wait for somebody are closed, so that each
 -- number below counts this path only.
 select is(pg_temp.as('a1', format('select (payment_required_document_save(%L, %L) is not null)::text', 'goods', n)), 'true', 'set-up: the Admin asks for ' || n) from unnest(array['Supplier invoice', 'Delivery note']) n;
@@ -48,6 +53,7 @@ select matches(pg_temp.send('a5', pg_temp.r('one')), '^[0-9]{4}$', 'one: and sen
 select is((select status::text || ' ' || total_value::int || ' ' || right(requested_by_id::text, 2) from procurements where id = pg_temp.fact(pg_temp.r('one'), 'procurement_id')::uuid), 'Requested 1000 a5', 'one: the send made the purchase');
 select is(pg_temp.steps('one'), 'project waiting a3', 'one: the project manager decides first');
 select is(pg_temp.waits('a3') || ', ' || pg_temp.waits('a4'), 'payment_request 1, nothing 1', 'one: one row waits for the project manager, and Finance, who may approve the purchase, keeps that row');
+select is(pg_temp.may('a3', 'one') || ' / ' || pg_temp.may('a5', 'one') || ' / ' || pg_temp.may('a4', 'one'), 'decide project / cancel / link_order, set_reference', 'one: each person is offered what they may do');
 select is(pg_temp.decide('a5', 'one', 'project') || ', ' || pg_temp.decide('a4', 'one', 'project'), '42501 PR_SELF:, 42501 PR_NOT_HOLDER:', 'one: nobody else decides it');
 select is(pg_temp.decide('a3', 'one', 'project', 'return', 'The amount is too high'), 'returned', 'one: the project manager returns it');
 select is(pg_temp.as('a5', format('select payment_request_save_draft(''{"amount": 900}'', %L) ->> ''status''', pg_temp.r('one'))), 'returned', 'one: the requester corrects the amount');
@@ -61,6 +67,8 @@ select is(pg_temp.decide('aa', 'one', 'tax', 'return', 'Which service is this?')
 select matches(pg_temp.send('a5', pg_temp.r('one')), '^[0-9]{4}$', 'one: the requester answers and sends it unchanged');
 select is(pg_temp.steps('one'), 'tax waiting a4,aa', 'one: only the returned check is asked again');
 select is(pg_temp.decide('aa', 'one', 'tax', 'approve', null, 'pph23', 18), 'waiting', 'one: the tax is withheld');
+select is((select string_agg(e.kind, ', ' order by e.at, e.id) from payment_request_events e where e.request_id = pg_temp.r('one') and e.kind in ('sent', 'sent_again', 'step_returned', 'step_approved')),
+  'sent, step_returned, sent_again, step_approved, step_approved, step_returned, sent_again, step_approved', 'one: the history names each of them');
 select is(pg_temp.steps('one'), 'tax done, finance waiting a4,aa', 'one: Finance decides last');
 select is(pg_temp.decide('a4', 'one', 'finance'), 'approved', 'one: Finance approves');
 select is((select count(*) || ' ' || sum(i.amount)::int from procurement_invoices i where i.id = pg_temp.fact(pg_temp.r('one'), 'bill_id')::uuid), '1 900', 'one: the approval made one bill');
@@ -86,10 +94,13 @@ select is(pg_temp.send('a5', pg_temp.r('more')), '23514 PR_ABOVE_APPROVED:', 'tw
 select pg_temp.keep('three', pg_temp.draft('a6', '{"amount": 200, "invoice_number": "PATH-4"}')::text), pg_temp.files('a6', 'three');
 select matches(pg_temp.send('a6', pg_temp.r('three')), '^[0-9]{4}$', 'three: another member sends a request');
 select is(pg_temp.as('a4', format('select payment_request_move_route(%L, ''fast_track'', ''The supplier stops work'') ->> ''handling''', pg_temp.r('three'))), 'fast_track', 'three: Finance moves it to the fast track');
+select is(pg_temp.may('a2', 'three') || ' / ' || pg_temp.may('a3', 'three'), 'decide fast_track, move_route / nothing', 'three: the Executive decides it or moves it back');
 select is(pg_temp.steps('three'), 'fast_track waiting a2,a4,aa, project not_used', 'three: one decision is left');
 select is(pg_temp.waits('a2') || ', ' || pg_temp.waits('a3'), 'payment_request 1, nothing 1', 'three: the Executive sees the request once, and the project manager still sees the purchase');
 select is(pg_temp.decide('a4', 'three', 'fast_track'), 'approved', 'three: one person approves');
 update organizations set payment_requests_enabled = false where id = pg_temp.i('0a');
+select is(pg_temp.may('aa', 'three') || ' / ' || pg_temp.may('a1', 'three') || ' / ' || pg_temp.may('a4', 'three') || ' / ' || pg_temp.may('a6', 'three'), 'set_first_payment_tax / set_first_payment_tax / nothing / nothing',
+  'three: while payment requests are off, a person who may pay the bill chooses its tax and nothing else is offered');
 select is(pg_temp.as('aa', format('select payment_request_set_first_payment_tax(%L, ''pph23'', 4)::text', pg_temp.fact(pg_temp.r('three'), 'bill_id'))), '', 'three: the tax is chosen while payment requests are off');
 update organizations set payment_requests_enabled = true where id = pg_temp.i('0a');
 
@@ -119,9 +130,9 @@ select is((select string_agg(k || ' ' || case when pg_temp.line('aa', k) is null
 create function pg_temp.pay(u text, p_k text) returns text language sql as $$
   select pg_temp.as(u, format('select (payment_list_record_payment(%L, ''2027-01-08'', %L, %s) is not null)::text', x ->> 'id', 'TRF-' || p_k, x ->> 'open_amount')) from pg_temp.line(u, p_k) x $$;
 select is(pg_temp.pay('aa', 'one') || ' ' || pg_temp.pay('a4', 'two') || ' ' || pg_temp.pay('aa', 'three'), 'true true true', 'list: the three lines are paid');
-select is((select string_agg(concat_ws(' ', k, x ->> 'paid_on', x ->> 'reference', (x ->> 'paid_amount')::numeric::int, (x ->> 'open_amount')::numeric::int, (x ->> 'payment_id' is not null)::text), ', ' order by k)
+select is((select string_agg(concat_ws(' ', k, left(x ->> 'paid_at', 10), x ->> 'reference', (x ->> 'paid_amount')::numeric::int, (x ->> 'open_amount')::numeric::int, (select y.status from payments y where y.id = (select l.payment_id from payment_list_lines l where l.id = (x ->> 'id')::uuid))), ', ' order by k)
              from unnest(array['one', 'two', 'three']) k, pg_temp.line('aa', k) x),
-  'one 2027-01-08 TRF-one 882 0 true, three 2027-01-08 TRF-three 196 0 true, two 2027-01-08 TRF-two 400 0 true', 'list: each line shows its payment, which is the amount without the withheld tax');
+  'one 2027-01-08 TRF-one 882 0 Paid, three 2027-01-08 TRF-three 196 0 Paid, two 2027-01-08 TRF-two 400 0 Paid', 'list: each line shows its payment, which is the amount without the withheld tax');
 select is((select status from payment_lists where id = pg_temp.r('list')), 'done', 'list: and the list is done');
 select is((select string_agg(pg_temp.told('Your payment request was paid', pg_temp.r(k)), ' ' order by k) from unnest(array['one', 'two', 'three']) k), 'a5 a6 a5', 'list: each requester hears it once');
 select is(pg_temp.as('a5', format('select payment_request_detail(%L) ->> ''paid_amount''', pg_temp.r('one')))::numeric::int, 882, 'list: and reads it on the request');

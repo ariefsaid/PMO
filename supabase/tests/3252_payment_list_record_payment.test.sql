@@ -125,7 +125,7 @@ update organizations set payment_requests_enabled = true where id = pg_temp.i('0
 -- Finance is never in the group from whom prices are hidden, so the reader rule is shown with the function that answers it.
 create or replace function pg_temp.hidden() returns text language plpgsql as $$
 declare r text; begin
-  create or replace function public.actor_shown_prices() returns boolean language sql stable security definer set search_path = public, pg_temp as 'select false';
+  create or replace function public.actor_may_see_prices_now() returns boolean language sql stable security definer set search_path = public, pg_temp as 'select false';
   r := pg_temp.pay('00a6', 'L', '0e01', 10); raise exception using errcode = 'ZZ001', message = r;
 exception when sqlstate 'ZZ001' then return sqlerrm; end $$;
 select is(pg_temp.hidden(), 'P0002', 'a person from whom prices are hidden finds no line');

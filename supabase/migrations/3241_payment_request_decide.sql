@@ -278,7 +278,7 @@ begin
     if v_comment is null then raise exception 'PR_COMMENT_REQUIRED: write what must change' using errcode = '23514'; end if;                -- mut:pr_return_comment
     update public.payment_request_steps set status = 'returned', decided_by = v_uid, decided_at = clock_timestamp(), comment = v_comment where id = s.id;
     update public.payment_requests set status = 'returned', updated_at = now() where id = r.id;
-    perform public.payment_request_log(r.id, 'returned', v_comment, jsonb_build_object('step', s.step, 'round', s.round, 'break_glass', nullif(v_break_glass, false)));
+    perform public.payment_request_log(r.id, 'step_returned', v_comment, jsonb_build_object('step', s.step, 'round', s.round, 'break_glass', nullif(v_break_glass, false)));
     perform public.payment_request_notify(r.id, array[r.requester_id], 'Your payment request was returned', v_comment, 'warning');
   else
     if s.step = 'tax' and v_comment is null

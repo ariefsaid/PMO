@@ -6,6 +6,9 @@
 -- Test: supabase/tests/3242_payment_request_fast_track.test.sql. Rollback: rollback/3242_payment_request_fast_track_down.sql.
 -- drops: payment_request_move_route(uuid,text,text) | "raise exception 'PR_NOT_BUILT: this function is not built yet' using errcode = '0A000';" | the stub body
 -- drops: payment_request_set_first_payment_tax(uuid,text,numeric) | "raise exception 'PR_NOT_BUILT: this function is not built yet' using errcode = '0A000';" | the stub body
+-- drops: payment_request_detail_checks(uuid,boolean) | "language sql stable set search_path = public, pg_temp as $$" | the body of 3235 answers no check
+-- drops: payment_request_detail_checks(uuid,boolean) | "select jsonb_build_object('match_lines', '[]'::jsonb, 'similar_bills', '[]'::jsonb, 'order_comparison', null," | each key now has its value
+-- drops: payment_request_detail_checks(uuid,boolean) | "'may', jsonb_build_object('decide_step_id', null, 'record_match_lines', false, 'take_over', false, 'link_order', false, 'move_route', false, 'set_first_payment_tax', false))" | the rules of the writes
 -- drops: payment_request_fast_track_bills() | "raise exception 'PR_NOT_BUILT: this function is not built yet' using errcode = '0A000';" | the stub body
 
 -- ── payment_request_move_route ─────────────────────────────────────────────────────────────────────
@@ -32,7 +35,7 @@ begin
       raise exception 'PR_FAST_ERP: the fast track is not available while a connected system owns purchases' using errcode = '23514'; end if;
   end if;
   update public.payment_requests set handling = p_handling, handling_reason = case when p_handling <> 'normal' then v_reason end, updated_at = now() where id = r.id;
-  perform public.payment_request_log(r.id, 'route_moved', v_reason, jsonb_build_object('from', r.handling, 'to', p_handling));
+  perform public.payment_request_log(r.id, 'route_changed', v_reason, jsonb_build_object('from', r.handling, 'to', p_handling));
   v_opened := public.payment_request_open_next(r.id, true);
   perform public.payment_request_notify(r.id, array[r.requester_id], 'The route of your payment request changed', v_reason);
   perform public.payment_request_refresh_readers(r.id);
@@ -69,7 +72,7 @@ begin
   perform public.payment_request_assert_tax(p_withheld_type, p_withheld_amount, i.amount);
   update public.procurement_invoices set withheld_amount = coalesce(p_withheld_amount, 0), withheld_pph_type = p_withheld_type where id = i.id;
   update public.payment_requests set tax_confirmed_at = now(), updated_at = now() where id = r.id;
-  perform public.payment_request_log(r.id, 'first_payment_tax_set', null,
+  perform public.payment_request_log(r.id, 'tax_chosen', null,
     jsonb_build_object('invoice_id', i.id, 'withheld_type', p_withheld_type, 'withheld_amount', coalesce(p_withheld_amount, 0)));
 end $$;
 
@@ -103,4 +106,44 @@ begin
                                       and coalesce(y.erp_docstatus, 1) <> 2 and y.erp_cancelled_at is null), 0)
                          < i.amount + case when i.tax_treatment = 'exclusive' then coalesce(i.tax_amount, 0) else 0 end - coalesce(i.withheld_amount, 0)  -- mut:pr_bills_unpaid
                    order by i.created_at, i.id limit 1001) b);
+end $$;
+
+-- ── payment_request_detail_checks ──────────────────────────────────────────────────────────────────
+-- The keys of PaymentRequestDetail that belong to the checks. may says what the caller may do now, by the conditions of the write functions of 3241 and
+-- of this file, and each write decides again. While payment requests are paused only the tax of a fast track bill can be chosen.
+create or replace function public.payment_request_detail_checks(p_request_id uuid, p_paused boolean) returns jsonb
+  language plpgsql stable set search_path = public, pg_temp as $$
+declare r public.payment_requests; p public.procurements; v_uid uuid := auth.uid(); v_role text := (select public.auth_role())::text; v_finance boolean; v_erp boolean; v_step uuid; v_lines text; v_why text;
+begin
+  select * into r from public.payment_requests x where x.id = p_request_id;
+  select * into p from public.procurements x where x.id = r.procurement_id;
+  v_finance := v_role = 'Finance' and not public.billing_officer_key_held(v_uid);                                                           -- mut:pr_may_billing
+  v_erp := public.domain_externally_owned(r.org_id, 'procurement');
+  select s.id into v_step from public.payment_request_current_steps(r.id) s
+   where r.status = 'waiting' and s.status = 'waiting' and not p_paused and r.requester_id is distinct from v_uid                           -- mut:pr_may_decide
+     and v_uid = any (s.holder_ids) and public.payment_request_person_may_decide(s.step, v_uid)
+   order by array_position(array['fast_track', 'project', 'documents', 'tax', 'finance'], s.step) limit 1;
+  select case when coalesce((select c.status from public.payment_request_current_steps(r.id) c where c.step = 'documents'), 'not_used') = 'not_used'
+              then 'finance' else 'documents' end into v_lines;
+  v_why := case when r.bill_id is not null then public.payment_request_payer_refusal(r.procurement_id, r.bill_id, v_uid) end;
+  return jsonb_build_object(
+    'match_lines', coalesce((select jsonb_agg(to_jsonb(m) order by m.item_id) from public.payment_request_match_lines m where m.request_id = r.id
+                               and exists (select 1 from public.payment_request_priced(r.id))), '[]'::jsonb),                               -- mut:pr_detail_lines
+    'similar_bills', public.payment_request_similar_bills(r.id),                                                                            -- mut:pr_detail_similar
+    'order_comparison', null,
+    'may', jsonb_build_object(
+      'decide_step_id', v_step,
+      'record_match_lines', not p_paused and r.status = 'waiting' and p.id is not null and not v_erp and not coalesce(p.is_subcontract or p.record_only, false)
+        and public.purchase_match_on(p.id) and public.payment_request_person_may_decide(v_lines, v_uid)
+        and exists (select 1 from public.payment_request_current_steps(r.id) c where c.step = v_lines and c.status = 'waiting' and v_uid = any (c.holder_ids)),
+      'take_over', coalesce(v_finance, false) and not p_paused and r.status = 'returned' and not coalesce(public.is_active_member(r.requester_id), false),
+      'link_order', coalesce(v_finance, false) and not p_paused and r.status in ('waiting', 'returned') and r.purchase_made_by_request,
+      'move_route', not p_paused and r.status = 'waiting' and coalesce(v_uid = any (public.payment_request_step_holders(r.id, 'fast_track')), false)
+        and (r.handling = 'fast_track' or not v_erp and coalesce((select st.fast_track_enabled from public.payment_request_settings st where st.org_id = r.org_id), false)),
+      'set_first_payment_tax', r.handling = 'fast_track' and r.bill_id is not null and coalesce(v_finance or v_role = 'Admin', false)
+        and not public.billing_officer_key_held(v_uid) and public.payment_request_erp_reason(r.org_id) is null and (v_why is null or v_why like 'PR\_TAX\_NOT\_CHOSEN%')
+        and exists (select 1 from public.procurement_invoices i where i.id = r.bill_id and i.voided_at is null and coalesce(i.erp_docstatus, 1) <> 2 and i.erp_cancelled_at is null
+                       and not exists (select 1 from public.payments y where y.procurement_id = i.procurement_id
+                                          and (y.invoice_id = i.id or (y.invoice_id is null and y.created_at >= i.created_at))
+                                          and coalesce(y.status, '') not in ('Cancelled', 'Void') and coalesce(y.erp_docstatus, 1) <> 2 and y.erp_cancelled_at is null))));
 end $$;

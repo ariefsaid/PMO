@@ -62,6 +62,8 @@ select is(pg_temp.try('bo', s.q), '42501 the Billing Officer runs billing steps;
 select is(pg_temp.try('f2', s.q), s.finance, 'and Finance does it: ' || s.what) from step s order by s.n;
 select is(pg_temp.try('bo', format('select payment_request_move_route(%L, ''fast_track'', ''Now'') ->> ''handling''', pg_temp.i('r1'))) || ', ' ||
           pg_temp.try('f2', format('select payment_request_move_route(%L, ''fast_track'', ''Now'') ->> ''handling''', pg_temp.i('r1'))), '42501 PR_NOT_HOLDER, fast_track', 'refused: the Billing Officer moves no route');
+select is((select string_agg(k || ': ' || coalesce((select string_agg(key, ', ' order by key) from jsonb_each(pg_temp.try(k, format('select (payment_request_detail(%L) -> ''may'')::text', pg_temp.i('r2')))::jsonb)
+             where value = 'true' and key in ('take_over', 'link_order', 'move_route', 'set_first_payment_tax')), 'none'), ' / ' order by k) from unnest(array['bo', 'f2']) k), 'bo: none / f2: link_order, move_route', 'refused: and the detail does not offer it');
 create function pg_temp.why(u text, q text) returns text language plpgsql as $$
 declare d text; begin perform pg_temp.act(u); execute q; return null;
 exception when others then get stacked diagnostics d = pg_exception_detail; perform pg_temp.act(null); return d; end $$;
