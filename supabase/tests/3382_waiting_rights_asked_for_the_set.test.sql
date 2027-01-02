@@ -8,10 +8,11 @@
 --   offset 0 removed, or distinct removed ........................ 'each project is asked once'
 --   mut:pr_holder_requester, pr_holder_overhead .................. 'each step has the holders of the earlier body'
 --   requester_id left out of the group ........................... 'each step has the holders of the earlier body'
+--   mut:dl_no_requester (a plain = on the requester) .............. 'the waiting list has the same rows in the same order'
 --   mut:bo_key_held .............................................. 'the billing officer key is held by the same people'
 begin;
 create extension if not exists pgtap;
-select plan(13);
+select plan(14);
 \ir 3240_payment_request_fixture.inc
 \ir fixtures/3382_earlier_bodies.inc
 create temp table rights as select f, r, has_function_privilege(r, f, 'execute') as may from unnest(array['anon', 'authenticated', 'service_role']) r,
@@ -40,6 +41,9 @@ insert into daily_site_reports (id, org_id, project_id, work_order_id, work_date
     from generate_series(1, 40) n, generate_series(1, 8) d;
 insert into daily_site_reports (id, org_id, project_id, work_order_id, work_date, status, author_id, submitted_at)
   select pg_temp.i('odr' || n), pg_temp.i('other'), pg_temp.i('oprj'), pg_temp.i('owo' || n), current_date, 'submitted', pg_temp.i('of'), now() from generate_series(1, 3) n;
+-- Ordered purchases that wait for a delivery record: of two people, and one of nobody.
+insert into procurements (id, org_id, title, requested_by_id, status, total_value, currency, project_id)
+  select pg_temp.i('del' || n), pg_temp.i('org'), 'Delivery ' || n, pg_temp.i((array['en', 'pm', null])[1 + n % 3]), 'Ordered', 100, 'IDR', pg_temp.i('prj') from generate_series(1, 9) n;
 set local session_replication_role = origin;
 -- Requests of three people on each project and without one. Their steps are equal in groups.
 create temp table made as select row_number() over ()::int as n, pr, req, st from unnest(array['prj', 'prj2', null]) pr, unnest(array['en', 'pm', 'f1', 'om']) req, unnest(array['Requested', 'Approved']) st, generate_series(1, 3);
@@ -84,6 +88,7 @@ select is((select string_agg(k, ', ') from seen where waits is distinct from wai
 -- The comparison is about something. 40 work orders with seven submitted reports: each person misses the days where they are a part of the report.
 select is((select string_agg(k || ' ' || reports_wait, ', ' order by k) from seen where k in ('ad', 'f1', 'f2', 'pm', 'pm2', 'ss', 's2', 'pc', 'en', 'oa', 'of')), 'ad 240, en 80, f1 200, f2 280, oa 3, of 0, pc 280, pm 160, pm2 280, s2 0, ss 32',
   'each person has the reports that wait for them, without their own, entered, checked and led ones');
+select is((select count(*) from regexp_matches((select waits from seen where k = 'ad'), '\(delivery_record,', 'g')), 9::bigint, 'an ordered purchase without a requester waits for a delivery record too');
 select is((select string_agg(distinct keys, ', ') from seen where k = 'ad'), 'bo', 'an active billing officer holds the key, and one who is not active does not');
 select cmp_ok((select count(distinct holder_ids) from (select pg_temp.act('ad')) a, public._was_3382_holders(array(select request_id from step order by 1, step), array(select step from step order by request_id, 1))), '>', 8::bigint, 'the steps have many different lists of people');
 

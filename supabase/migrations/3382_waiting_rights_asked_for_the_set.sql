@@ -2,9 +2,10 @@
 -- my_waiting_decisions asked daily_report_may_decide for each work order with a waiting report. The answer depends on the project, except for a site supervisor,
 -- so 300 work orders of 30 projects asked the same question ten times. A Project Manager or an Executive paid most, because their own right is looked up last.
 -- The rule now lives in daily_reports_may_decide, which takes a set and asks each project once. daily_report_may_decide asks it for one report, so there is one rule.
+-- The list also compared each ordered purchase with each requester, 390,000 pairs in a large organisation. It now looks the requester up.
 -- payment_request_step_holders_many worked out the list of people for each request. Requests with the same step, the same requester and the same kind of cost
 -- have the same people, so each list is now made once.
--- The check of each person asked for the job role of a billing officer before it looked whether the person has that role at all. The order is now turned round.
+-- The check of each person asked for the job role of a billing officer before it looked whether the person has that role at all. The order is now turned round, and the plan is kept.
 -- These reads feed the home list, the waiting count and the Approvals page. Same rows, same order, same rights. No client role may call the new function.
 -- Proof: supabase/tests/3382_waiting_rights_asked_for_the_set.test.sql. Rollback: rollback/3382_waiting_rights_asked_for_the_set_down.sql.
 -- drops: billing_officer_key_held(uuid) | "select coalesce(public.holds_job_role(p_user, 'billing_officer')" | the same two conditions in the other order
@@ -21,6 +22,7 @@
 -- drops: my_waiting_decisions() | "with dr_ok as materialized (" | the same groups, now asked as one set
 -- drops: my_waiting_decisions() | "from (select distinct on (d.project_id, d.work_order_id, (d.author_id is not distinct from v_uid), coalesce(d.foreman_person_id = any(v_persons), false), (v_uid = any (d.entered_by_ids || d.checked_by_ids)))" | the same groups, now asked as one set
 -- drops: my_waiting_decisions() | "where public.daily_report_may_decide(g.id)" | the same groups, now asked as one set
+-- drops: my_waiting_decisions() | "join dl_ok on dl_ok.requester is not distinct from pr.requested_by_id" | the same pairs, found by a hash and not by comparing each purchase with each requester
 -- drops: payment_request_step_holders_many(uuid[],text[]) | "select w.*, t.ids from w join team t on t.org_id = w.org_id and t.step is not distinct from w.step" | the same people, worked out once for equal requests
 -- drops: payment_request_step_holders_many(uuid[],text[]) | "select w.*, h.holder_ids from w join project h on h.request_id = w.id where w.step = 'project')" | the same people, worked out once for equal requests
 -- drops: payment_request_step_holders_many(uuid[],text[]) | "select b.id, b.step, coalesce((select array_agg(distinct u order by u) from unnest(b.ids) u where u is distinct from b.requester_id" | the same people, worked out once for equal requests
@@ -145,7 +147,7 @@ begin
   select 'delivery_record'::text, pr.id, pr.project_id, pr.title::text, pr.updated_at
     from public.procurements pr
     left join public.projects p on p.id = pr.project_id
-    join dl_ok on dl_ok.requester is not distinct from pr.requested_by_id
+    join dl_ok on coalesce(dl_ok.requester::text, '') = coalesce(pr.requested_by_id::text, '')   -- an equality can be hashed; a purchase without a requester keeps its own group   -- mut:dl_no_requester
    where pr.org_id = v_org and pr.status = 'Ordered'
      and (v_role <> 'Project Manager' or pr.requested_by_id = v_uid or p.project_manager_id = v_uid)
   ) as x(kind, record_id, project_id, title, created_at);
@@ -310,11 +312,12 @@ end $function$
 
 CREATE OR REPLACE FUNCTION public.billing_officer_key_held(p_user uuid)
  RETURNS boolean
- LANGUAGE sql
+ LANGUAGE plpgsql
  STABLE SECURITY DEFINER
  SET search_path TO 'pg_catalog', 'public', 'pg_temp'
 AS $function$
-  select coalesce(exists (select 1 from public.profiles p where p.id = p_user and p.built_in_role = 'billing_officer')              -- mut:bo_key_held
-                  and public.holds_job_role(p_user, 'billing_officer'), false)
-$function$
+begin   -- plpgsql keeps the plan for the connection; the same text in language sql was planned again for each statement that asks (3382)
+  return coalesce(exists (select 1 from public.profiles p where p.id = p_user and p.built_in_role = 'billing_officer')              -- mut:bo_key_held
+                  and public.holds_job_role(p_user, 'billing_officer'), false);
+end $function$
 ;
