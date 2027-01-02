@@ -49,7 +49,7 @@ named people with their cost. The HR Officer sees no amount.
 
 | Situation | What to do | What happens if you do not |
 |---|---|---|
-| A purchase is paid in cash from an advance | Enter it once: as a purchase or as an expense, not both | The cost counts twice |
+| A purchase is paid with an expense claim, for example from an advance | Choose the purchase in **Purchase** on the line of the claim | The cost counts twice, as a purchase and as an expense |
 | Goods arrive in stock | Link the stock receipt to its purchase | The purchase counts, and the issue from stock counts again |
 | One purchase is partly for stock and partly used directly | Split it into two purchases | The part used directly does not count |
 | A purchase has several bills | Record every bill | The cost is too low until the next bill is recorded |
@@ -123,7 +123,7 @@ dan Eksekutif yang melihat nama orang dengan biayanya. Petugas HR tidak melihat 
 
 | Keadaan | Yang harus dilakukan | Akibat jika tidak |
 |---|---|---|
-| Pembelian dibayar tunai dari uang muka | Isi sekali: sebagai pembelian atau sebagai pengeluaran, jangan keduanya | Biaya dihitung dua kali |
+| Pembelian dibayar dengan klaim pengeluaran, misalnya dari uang muka | Pilih pembelian itu di **Pembelian** pada baris klaim | Biaya dihitung dua kali, sebagai pembelian dan sebagai pengeluaran |
 | Barang masuk ke stok | Kaitkan penerimaan stok dengan pembeliannya | Pembelian dihitung, lalu pengeluaran dari stok dihitung lagi |
 | Satu pembelian sebagian untuk stok dan sebagian langsung dipakai | Pisahkan menjadi dua pembelian | Bagian yang langsung dipakai tidak dihitung |
 | Satu pembelian punya beberapa tagihan | Catat setiap tagihan | Biaya terlalu rendah sampai tagihan berikutnya dicatat |
