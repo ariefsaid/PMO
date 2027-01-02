@@ -11,7 +11,9 @@ import { acquireBackgroundInert } from '@/src/lib/ui/backgroundInert';
 
 export interface FormDialogProps {
   title: React.ReactNode;
-  frame?: "plain" | "ruled";
+  /** `plain`: a small window without lines. `ruled`: a header with a close button and a footer, each with a line. */
+  frame?: 'plain' | 'ruled';
+  /** The content says the title itself, so only a screen reader hears it. Plain frame only. */
   titleHidden?: boolean;
   description?: React.ReactNode;
   /** Wide enough for a table. */
@@ -23,9 +25,9 @@ export interface FormDialogProps {
   children?: React.ReactNode;
 }
 
-/** A centred dialog of the payment request imports and exports: the shared dialog surface with a body that scrolls. The parent mounts it to open it. */
-export function FormDialog({ title, description, wide = false, busy = false, onClose, footer, children, frame = "plain", titleHidden = false }: FormDialogProps) {
-  return frame === "ruled" ? <RuledDialog title={title} description={description} wide={wide} busy={busy} onClose={onClose} footer={footer}>{children}</RuledDialog> : (
+/** A centred window with a body that scrolls and its buttons at the end. The parent mounts it to open it. */
+export function FormDialog({ title, description, wide = false, busy = false, onClose, footer, children, frame = 'plain', titleHidden = false }: FormDialogProps) {
+  return frame === 'ruled' ? <RuledDialog title={title} description={description} wide={wide} busy={busy} onClose={onClose} footer={footer}>{children}</RuledDialog> : (
   <Dialog open onOpenChange={(next) => { if (!next && !busy) onClose(); }}>
     <DialogContent showCloseButton={false} className={cn('max-h-[calc(100dvh-2rem)] gap-4 p-6 text-control max-sm:p-4', titleHidden ? 'grid-rows-[minmax(0,1fr)_auto]' : 'grid-rows-[auto_minmax(0,1fr)_auto]', wide ? 'sm:max-w-[620px]' : 'sm:max-w-[562px]')}>
       <DialogTitle className={titleHidden ? 'sr-only' : 'leading-6 font-semibold'}>{title}</DialogTitle>
