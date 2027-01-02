@@ -61,5 +61,5 @@ export type {
   ExpenseKind,
   ExpenseLineInput,
 } from '@/src/lib/db/expenseClaims';
-export type { WorkOrderInput, WorkOrderPatch, WorkOrderStatus, SetWorkOrderValueInput } from '@/src/lib/db/workOrders';
+export type { WorkOrderInput, WorkOrderPatch, WorkOrderNameTypeInput, WorkOrderStatus, SetWorkOrderValueInput } from '@/src/lib/db/workOrders';
 export type { ProjectMoneyRead } from '@/src/lib/db/projectMoney';
