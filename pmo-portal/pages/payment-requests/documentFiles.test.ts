@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { PaymentRequestDetail } from '@/src/lib/paymentRequests/contract';
 import { MAX_FILE_BYTES } from '@/src/lib/paymentRequests/contract';
-import { addFiles, fileProblem, filesOfRequest, fileWork, linkFile, removeFile, replaceFile, OTHER_FILES, versionOf } from './documentFiles';
+import { addFiles, fileProblem, filesOfRequest, fileWork, linkFile, removeFile, replaceFile, OTHER_FILES, versionOf, versionsFrom } from './documentFiles';
 
 const file = (name: string) => new File(['x'], name);
 const saved = (id: string, replaces: string | null = null): PaymentRequestDetail['files'][number] => ({
@@ -63,5 +63,13 @@ describe('the files of the request form', () => {
   it('REQ-17 counts the versions of a file', () => {
     const all = [saved('f1'), saved('f2', 'f1'), saved('f3', 'f2')];
     expect(all.map((f) => versionOf(f, all))).toEqual([1, 2, 3]);
+  });
+
+  it('REQ-21 finds every stored version of a file, and ends on a chain that is not whole', () => {
+    const all = [saved('f1'), saved('f2', 'f1'), saved('f3', 'f2')];
+    expect(versionsFrom('f3', all).map((f) => f.id)).toEqual(['f3', 'f2', 'f1']);
+    expect(versionsFrom(undefined, all)).toEqual([]);
+    expect(versionsFrom('f1', [saved('f1', 'gone')]).map((f) => f.id)).toEqual(['f1']);
+    expect(versionsFrom('f1', [saved('f1', 'f2'), saved('f2', 'f1')]).map((f) => f.id)).toEqual(['f1', 'f2']);
   });
 });

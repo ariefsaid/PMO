@@ -46,6 +46,8 @@ export const valuesOfRequest = (r: PaymentRequestDetail['request']): RequestValu
 });
 
 const amountOf = (text: string): number | null => parseTypedMoneyAtScale(text);
+/** Whether a typed amount is a number with at most two decimals. */
+export const isAmount = (text: string): boolean => amountOf(text) !== null;
 
 /** What the supplier's document asks for, tax included. Null while the amount is not readable. */
 export function invoiceTotal(v: Pick<RequestValues, 'amount' | 'taxTreatment' | 'taxAmount'>): number | null {

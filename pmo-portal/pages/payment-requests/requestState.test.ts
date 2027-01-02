@@ -6,7 +6,7 @@ import { groupOfRequest, orderRequests, requestBadge } from './requestState';
 const t = ((key: string) => key.replace('paymentRequests:', '')) as unknown as TFunction;
 const row = (id: string, over: Partial<PaymentRequestListRow> = {}): PaymentRequestListRow => ({
   id, number: id, status: 'waiting', origin: 'native', handling: 'normal', description: id, doc_kind: 'goods', invoice_number: null, supplier_id: null, supplier_name: null, project_id: null, project_name: null,
-  procurement_id: null, requester_id: null, requester_name: null, amount: 1, currency: 'IDR', sent_at: '2026-11-01T00:00:00Z', created_at: '2026-11-01T00:00:00Z', wanted_payment_date: null,
+  procurement_id: null, requester_id: null, requester_name: null, total: 1, currency: 'IDR', sent_at: '2026-11-01T00:00:00Z', created_at: '2026-11-01T00:00:00Z', wanted_payment_date: null,
   waiting: [{ step: 'tax', opened_at: '2026-11-02T00:00:00Z', holders: [{ id: 'other', name: 'Other' }] }], stuck: false, payment_state: null, ...over,
 });
 const mine = (day: number) => [{ step: 'tax' as const, opened_at: `2026-11-0${day}T00:00:00Z`, holders: [{ id: 'me', name: 'Me' }] }];

@@ -174,7 +174,9 @@
     "version": "versi {{version}}",
     "view": "Lihat",
     "viewFile": "Lihat {{file}}",
-    "wrongType": "Jenis berkas {{file}} tidak dapat dilampirkan."
+    "wrongType": "Jenis berkas {{file}} tidak dapat dilampirkan.",
+    "viewVersion": "Lihat versi {{version}}",
+    "notUploaded": "Gagal diunggah"
   },
   "form": {
     "aboveText": "Minta persetujuan jumlah baru di pengadaan, lalu kirim lagi. Draf ini tersimpan.",
@@ -230,7 +232,15 @@
     "title": "Minta pembayaran",
     "total": "Total invoice",
     "urgentHelp": "Muncul paling atas di setiap antrean. Semua pemeriksaan tetap berjalan.",
-    "new": "Permintaan baru"
+    "new": "Permintaan baru",
+    "badAmount": "Isi jumlah dengan paling banyak 2 angka desimal",
+    "checkAgain": "Periksa lagi",
+    "newSupplierReturned": "{{name}} belum terdaftar. Pilih datanya setelah Keuangan mendaftarkannya.",
+    "save": "Simpan",
+    "savedReturned": "Perubahan tersimpan",
+    "unknownTitle": "Belum diketahui apakah permintaan sudah terkirim",
+    "unknownText": "Koneksi terputus sebelum jawaban diterima. Isian dan berkas Anda masih ada di perangkat ini.",
+    "captureLines": "Pengadaan ini memakai baris pekerjaan dan revisi."
   },
   "history": {
     "approvedDocuments": "{{name}}: dokumen lengkap",
@@ -245,7 +255,7 @@
     "directBill": "{{name}} mencatat invoice supplier tanpa permintaan ini",
     "empty": "Belum ada kejadian.",
     "imported": "{{name}} mengimpor permintaan",
-    "newVersion": "{{file}} versi {{version}}",
+    "newVersion": "{{file}} diganti dengan versi {{version}}",
     "orderLinked": "{{name}} menautkannya ke pesanan",
     "other": "{{name}} mengubah permintaan",
     "paid": "{{name}} mencatat pembayaran",
@@ -269,7 +279,8 @@
     "takenOver": "{{name}} mengambil alih permintaan",
     "taxChosen": "{{name}} memilih pajak yang dipotong",
     "files_one": "{{count}} dokumen",
-    "files_other": "{{count}} dokumen"
+    "files_other": "{{count}} dokumen",
+    "viewBefore": "Lihat {{file}}, versi {{version}}"
   },
   "list": {
     "clear": "Hapus semua filter",
@@ -346,7 +357,10 @@
     "vat": "PPN",
     "waitsFor": "{{step}}: menunggu",
     "waitsForYou": "Menunggu Anda: {{step}}, sejak {{date}}.",
-    "wanted": "Diminta dibayar"
+    "wanted": "Diminta dibayar",
+    "holderWaits": "Menunggu {{names}}, sejak {{date}}",
+    "steps": "Langkah",
+    "ownTextOthers": "{{name}} atau pemeriksa lain yang memeriksanya."
   },
   "paused": {
     "text": "Invoice supplier organisasi ini dimiliki sistem yang terhubung. Anda dapat membaca permintaan. Keuangan dapat membatalkan yang masih berjalan.",
