@@ -54,6 +54,8 @@ begin
   end if;
 
   begin
+    -- The lock before the row, as a confirm takes them. It goes away together with the change.
+    perform public.labour_count_lock(v_org);                                                                             -- mut:effect_lock
     update public.labour_cost_settings set count_in_project_cost = v_to is not null, count_from = v_to where org_id = v_org;
     select coalesce(jsonb_object_agg(x.project_id, x.spent), '{}') into v_after from public.project_pmo_positions(v_ids) x;
     if p_mode <> 'off' then

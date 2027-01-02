@@ -314,7 +314,6 @@ const BudgetBoard: React.FC<BudgetBoardProps> = ({
   const sourcesKey = Object.values(sources).join('\u0000');
   const money = 'text-right tabular-nums';
   const moneyHeader = 'text-right [&>div]:justify-end';
-  const hasSpentNote = allRows.some((row) => row.spentNote);
   const columns = useMemo<ColumnDef<DataGridFeatures, GridRow>[]>(() => {
     const moneyColumn = (
       id: 'budget' | 'spent' | 'committed' | 'left',
@@ -382,7 +381,7 @@ const BudgetBoard: React.FC<BudgetBoardProps> = ({
         },
       },
       moneyColumn('budget', t('projectDetail.budget.budgetBeforeTax', 'Budget'), 130, (row) => row.budgetText === null ? null : <span title={sources.budget}>{row.budgetText}</span>),
-      moneyColumn('spent', t('projectDetail.budget.spent', 'Spent'), hasSpentNote ? 210 : 130, (row) => row.spentText === null ? null : <span title={row.spentMuted ? undefined : sources.spent} className={row.spentMuted ? 'text-muted-foreground' : undefined}>
+      moneyColumn('spent', t('projectDetail.budget.spent', 'Spent'), 140, (row) => row.spentText === null ? null : <span title={row.spentMuted ? undefined : sources.spent} className={row.spentMuted ? 'text-muted-foreground' : undefined}>
         {row.spentText}{row.spentNote && <span className="block whitespace-normal text-sm text-warning-foreground">{row.spentNote}</span>}</span>),
       moneyColumn('committed', t('projectDetail.budget.committed', 'Committed'), 130, (row) => <span title={sources.committed}>{row.committedText}</span>),
       moneyColumn('left', t('projectDetail.budget.leftAfterSpending', 'Left after spending'), 170, (row) => row.leftText === null ? null
@@ -421,7 +420,7 @@ const BudgetBoard: React.FC<BudgetBoardProps> = ({
       },
     ];
     // eslint-disable-next-line react-hooks/exhaustive-deps -- the cell helpers read only t and the source texts
-  }, [t, sourcesKey, hasSpentNote]);
+  }, [t, sourcesKey]);
 
   // A column with nothing in it (spending unknown for every category and for the total) is left out.
   const visibility = useMemo<ColumnVisibilityState>(() => {
