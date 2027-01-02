@@ -1,7 +1,7 @@
 import { ReturnedBanner } from '@/src/components/blocks/ReturnedBanner';
 import { projectDisplayName } from '@/src/lib/projectDisplayName';
 import React, { useState } from 'react';
-import { Link, useNavigate, useParams } from 'react-router';
+import { useNavigate, useParams } from 'react-router';
 import { useQueueBack } from '@/src/hooks/useRowReturn';
 import { useTranslation } from 'react-i18next';
 import { FollowUpTaskButton } from '@/src/components/tasks/FollowUpTaskButton';
@@ -14,6 +14,7 @@ import { RecordStack } from '@/src/components/blocks/RecordSection';
 import { tabId, tabPanelId } from '@/src/lib/ui/tabIds';
 import { ActivityPanel } from '@/src/components/blocks/ActivityPanel';
 import { ActivityTimeline, ActivityTimelineItem } from '@/src/components/blocks/ActivityTimeline';
+import { TextLink } from '@/src/components/blocks/TextLink';
 import { useToast } from '@/src/components/blocks/Toast';
 import { StatusPill } from '@/src/components/blocks/StatusPill';
 import { Figure } from '@/src/components/blocks/figures';
@@ -147,7 +148,7 @@ const ExpenseClaimDetail: React.FC = () => {
   const money = (v: number) => formatCurrency(v, claim.currency, { precision: 'minor' });
   // Keep the total visible beside the decision before the reader reaches the lines.
   const projectValue = claim.project_id
-    ? <Link to={`/projects/${claim.project_id}`} className="text-primary-text hover:underline" title={claim.project?.name}>{claim.project ? projectDisplayName(claim.project) : '—'}</Link>
+    ? <TextLink to={`/projects/${claim.project_id}`} title={claim.project?.name}>{claim.project ? projectDisplayName(claim.project) : '—'}</TextLink>
     : t('expenses.overhead', 'Overhead');
   const stats: PageStat[] = [
     { label: t('expenses.detail.amount', 'Amount'), value: <span data-testid="expense-amount">{money(amount)}</span>, figure: true },
@@ -219,9 +220,7 @@ const ExpenseClaimDetail: React.FC = () => {
       >
         {claim.advance_id && (
           <p>
-            <Link to={`/expenses/${claim.advance_id}`} className="text-primary-text hover:underline">
-              {t('expenses.detail.linkedAdvance', 'Settles a cash advance')}
-            </Link>
+            <TextLink to={`/expenses/${claim.advance_id}`}>{t('expenses.detail.linkedAdvance', 'Settles a cash advance')}</TextLink>
           </p>
         )}
         {claim.purpose && <p className="text-foreground">{claim.purpose}</p>}

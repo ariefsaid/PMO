@@ -2,52 +2,10 @@
 -- my_waiting_decisions asked payment_request_decider for each waiting step of the caller. Each answer worked out the full list of holders: the people of
 -- the step with the check of each person, and for a project step the budget figures of the project. A Finance member with 1,520 waiting steps paid for
 -- it 1,520 times, in the home list, in the waiting count and on the Approvals page.
--- The rule of the holders now lives in two functions that take a set of requests. They check each person once, read the figures of all projects at once and
--- find the people of a step once. payment_request_step_holders and payment_request_project_holders ask the same functions for one request, so there is one rule.
--- Same holders, same rows, same rights. No client role may call the new functions.
+-- Two new functions take a set of requests. They check each person once, read the figures of all projects at once and find the people of a step once.
+-- They serve the waiting list only, so they show who waits. payment_request_step_holders and payment_request_project_holders stay as they were. Every
+-- decision still asks payment_request_step_holders, which asks spend_approval_route. Same rows, same rights. No client role may call the new functions.
 -- Proof: supabase/tests/3373_payment_request_holders_at_once.test.sql. Rollback: rollback/3373_payment_request_holders_at_once_down.sql.
--- drops: payment_request_project_holders(uuid) | "declare r record; p record; v_route record; v_ids uuid[] := '{}'; v_net numeric;" | the rule moved to payment_request_project_holders_many, which this function asks for one request
--- drops: payment_request_project_holders(uuid) | "begin" | the rule moved to payment_request_project_holders_many, which this function asks for one request
--- drops: payment_request_project_holders(uuid) | "select x.org_id, x.requester_id, x.procurement_id, x.amount, x.tax_treatment, x.tax_amount, x.currency into r from public.payment_requests x where x.id = p_request_id;" | the rule moved to payment_request_project_holders_many, which this function asks for one request
--- drops: payment_request_project_holders(uuid) | "select x.id, x.org_id, x.project_id, x.status, x.budget_category, x.currency, x.requested_by_id, x.approved_by_id into p from public.procurements x where x.id = r.procurement_id and x.org_id = r.org_id;" | the rule moved to payment_request_project_holders_many, which this function asks for one request
--- drops: payment_request_project_holders(uuid) | "if p.id is null then return '{}'; end if;" | the rule moved to payment_request_project_holders_many, which this function asks for one request
--- drops: payment_request_project_holders(uuid) | "if p.status in ('Draft', 'Requested') then" | the rule moved to payment_request_project_holders_many, which this function asks for one request
--- drops: payment_request_project_holders(uuid) | "select * into v_route from public.spend_approval_route(p.org_id, p.project_id, p.budget_category, public.procurement_request_amount(p.id), p.currency," | the rule moved to payment_request_project_holders_many, which this function asks for one request
--- drops: payment_request_project_holders(uuid) | "p.requested_by_id, p_procurement => p.id);" | the rule moved to payment_request_project_holders_many, which this function asks for one request
--- drops: payment_request_project_holders(uuid) | "v_ids := coalesce(v_route.approver_ids, '{}');" | the rule moved to payment_request_project_holders_many, which this function asks for one request
--- drops: payment_request_project_holders(uuid) | "if v_route.route = 'flat' and cardinality(v_ids) = 0 then" | the rule moved to payment_request_project_holders_many, which this function asks for one request
--- drops: payment_request_project_holders(uuid) | "v_ids := array(select x.id from public.profiles x where x.org_id = p.org_id and x.role in ('Project Manager', 'Finance', 'Executive'));" | the rule moved to payment_request_project_holders_many, which this function asks for one request
--- drops: payment_request_project_holders(uuid) | "end if;" | the rule moved to payment_request_project_holders_many, which this function asks for one request
--- drops: payment_request_project_holders(uuid) | "else" | the rule moved to payment_request_project_holders_many, which this function asks for one request
--- drops: payment_request_project_holders(uuid) | "v_net := public.payment_request_net(r.amount, r.tax_treatment, r.tax_amount);" | the rule moved to payment_request_project_holders_many, which this function asks for one request
--- drops: payment_request_project_holders(uuid) | "v_ids := coalesce(public.purchase_default_approver_ids(p.org_id, p.project_id, p.id, r.requester_id), '{}')" | the rule moved to payment_request_project_holders_many, which this function asks for one request
--- drops: payment_request_project_holders(uuid) | "|| array(select a.profile_id from public.spend_approvers_for_amount(p.org_id, p.project_id, v_net, r.currency) a)" | the rule moved to payment_request_project_holders_many, which this function asks for one request
--- drops: payment_request_project_holders(uuid) | "|| array_remove(array[p.approved_by_id, (select j.project_manager_id from public.projects j where j.id = p.project_id)], null);" | the rule moved to payment_request_project_holders_many, which this function asks for one request
--- drops: payment_request_project_holders(uuid) | "end if;" | the rule moved to payment_request_project_holders_many, which this function asks for one request
--- drops: payment_request_project_holders(uuid) | "v_ids := array(select x.id from public.profiles x" | the rule moved to payment_request_project_holders_many, which this function asks for one request
--- drops: payment_request_project_holders(uuid) | "where x.id = any (v_ids) and x.org_id = r.org_id and x.id is distinct from r.requester_id and x.id is distinct from" | the rule moved to payment_request_project_holders_many, which this function asks for one request
--- drops: payment_request_project_holders(uuid) | "case when p.status in ('Draft', 'Requested') then p.requested_by_id end" | the rule moved to payment_request_project_holders_many, which this function asks for one request
--- drops: payment_request_project_holders(uuid) | "and public.holds_spend_approval_authority(x.role) and public.payment_request_person_may_hold(x.id)" | the rule moved to payment_request_project_holders_many, which this function asks for one request
--- drops: payment_request_project_holders(uuid) | "and (p.project_id is not null or x.built_in_role is distinct from 'operational_manager')" | the rule moved to payment_request_project_holders_many, which this function asks for one request
--- drops: payment_request_project_holders(uuid) | "order by x.id);" | the rule moved to payment_request_project_holders_many, which this function asks for one request
--- drops: payment_request_project_holders(uuid) | "if cardinality(v_ids) = 0 and p.status in ('Draft', 'Requested') then" | the rule moved to payment_request_project_holders_many, which this function asks for one request
--- drops: payment_request_project_holders(uuid) | "v_ids := array(select x.id from public.profiles x where x.org_id = r.org_id and x.role = 'Admin' and x.id is distinct from r.requester_id" | the rule moved to payment_request_project_holders_many, which this function asks for one request
--- drops: payment_request_project_holders(uuid) | "and x.id is distinct from p.requested_by_id and public.payment_request_person_may_hold(x.id) order by x.id);" | the rule moved to payment_request_project_holders_many, which this function asks for one request
--- drops: payment_request_project_holders(uuid) | "end if;" | the rule moved to payment_request_project_holders_many, which this function asks for one request
--- drops: payment_request_project_holders(uuid) | "return v_ids;" | the rule moved to payment_request_project_holders_many, which this function asks for one request
--- drops: payment_request_project_holders(uuid) | "end" | the rule moved to payment_request_project_holders_many, which this function asks for one request
--- drops: payment_request_step_holders(uuid,text) | "declare r record; v uuid[];" | the rule moved to payment_request_step_holders_many, which this function asks for one step
--- drops: payment_request_step_holders(uuid,text) | "begin" | the rule moved to payment_request_step_holders_many, which this function asks for one step
--- drops: payment_request_step_holders(uuid,text) | "select x.org_id, x.requester_id, x.project_id into r from public.payment_requests x where id = p_request_id;" | the rule moved to payment_request_step_holders_many, which this function asks for one step
--- drops: payment_request_step_holders(uuid,text) | "v := case p_step" | the rule moved to payment_request_step_holders_many, which this function asks for one step
--- drops: payment_request_step_holders(uuid,text) | "when 'project' then public.payment_request_project_holders(p_request_id)" | the rule moved to payment_request_step_holders_many, which this function asks for one step
--- drops: payment_request_step_holders(uuid,text) | "when 'fast_track' then public.payment_request_step_team(r.org_id, 'finance')" | the rule moved to payment_request_step_holders_many, which this function asks for one step
--- drops: payment_request_step_holders(uuid,text) | "|| coalesce((select array_agg(p.id) from public.profiles p where p.org_id = r.org_id and p.role = 'Executive' and public.payment_request_person_may_hold(p.id)), '{}')" | the rule moved to payment_request_step_holders_many, which this function asks for one step
--- drops: payment_request_step_holders(uuid,text) | "else public.payment_request_step_team(r.org_id, p_step) end;" | the rule moved to payment_request_step_holders_many, which this function asks for one step
--- drops: payment_request_step_holders(uuid,text) | "return coalesce((select array_agg(distinct u order by u) from unnest(v) u where u is distinct from r.requester_id" | the rule moved to payment_request_step_holders_many, which this function asks for one step
--- drops: payment_request_step_holders(uuid,text) | "and (r.project_id is not null" | the rule moved to payment_request_step_holders_many, which this function asks for one step
--- drops: payment_request_step_holders(uuid,text) | "or not exists (select 1 from public.profiles p where p.id = u and p.built_in_role = 'operational_manager'))), '{}');" | the rule moved to payment_request_step_holders_many, which this function asks for one step
--- drops: payment_request_step_holders(uuid,text) | "end" | the rule moved to payment_request_step_holders_many, which this function asks for one step
 -- drops: payment_request_waiting_decisions(uuid,uuid,user_role) | "if not exists (select 1 from public.payment_request_steps s where s.org_id = p_org and s.status = 'waiting' and p_uid = any (s.holder_ids)) then return; end if;" | the steps of the caller are read once, and the set function says which of them the caller still holds
 -- drops: payment_request_waiting_decisions(uuid,uuid,user_role) | "with held as materialized (" | the steps of the caller are read once, and the set function says which of them the caller still holds
 -- drops: payment_request_waiting_decisions(uuid,uuid,user_role) | "select s.request_id, min(s.opened_at) filter (where public.payment_request_decider(s.request_id, s.step) = 'holder') as opened_at," | the steps of the caller are read once, and the set function says which of them the caller still holds
@@ -115,11 +73,6 @@ begin
     from picked k;
 end $$;
 
-create or replace function public.payment_request_project_holders(p_request_id uuid) returns uuid[]
-  language sql stable security definer set search_path = public, pg_temp as $$
-  select coalesce((select h.holder_ids from public.payment_request_project_holders_many(array[p_request_id]) h), '{}')
-$$;
-
 -- Every step: the people who hold it now, less the requester. One row for each pair of a request and a step.
 create function public.payment_request_step_holders_many(p_request_ids uuid[], p_steps text[])
  returns table (request_id uuid, step text, holder_ids uuid[])
@@ -146,11 +99,6 @@ begin
                            or not exists (select 1 from public.profiles p where p.id = u and p.built_in_role = 'operational_manager'))), '{}')
     from base b;
 end $$;
-
-create or replace function public.payment_request_step_holders(p_request_id uuid, p_step text) returns uuid[]
-  language sql stable security definer set search_path = public, pg_temp as $$
-  select coalesce((select h.holder_ids from public.payment_request_step_holders_many(array[p_request_id], array[p_step]) h), '{}')
-$$;
 
 create or replace function public.payment_request_waiting_decisions(p_org uuid, p_uid uuid, p_role user_role)
   returns table (kind text, record_id uuid, project_id uuid, title text, created_at timestamptz,
@@ -195,4 +143,5 @@ begin
    where h.opened_at is not null;
 end $$;
 
-revoke all on function public.payment_request_project_holders_many(uuid[]), public.payment_request_step_holders_many(uuid[], text[]) from public, anon, authenticated, service_role;
+revoke all on function public.payment_request_project_holders_many(uuid[]) from public, anon, authenticated, service_role;
+revoke all on function public.payment_request_step_holders_many(uuid[], text[]) from public, anon, authenticated, service_role;

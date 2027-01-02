@@ -48628,6 +48628,15 @@
     },
     {
       "schema": "public",
+      "name": "cost_amount_text",
+      "arguments": "p_amount text",
+      "argumentNames": [
+        "p_amount"
+      ],
+      "execute": false
+    },
+    {
+      "schema": "public",
       "name": "cost_attribution_allocations",
       "arguments": "p_org_id uuid, p_draft jsonb DEFAULT NULL::jsonb, p_exclude_rule_key uuid DEFAULT NULL::uuid, p_project_id uuid DEFAULT NULL::uuid, p_equipment_draft jsonb DEFAULT NULL::jsonb",
       "argumentNames": [
@@ -52345,6 +52354,16 @@
         "p_id"
       ],
       "execute": true
+    },
+    {
+      "schema": "public",
+      "name": "expense_claim_payer_exclusion",
+      "arguments": "p_claim_id uuid, p_actor uuid",
+      "argumentNames": [
+        "p_claim_id",
+        "p_actor"
+      ],
+      "execute": false
     },
     {
       "schema": "public",
@@ -61804,6 +61823,18 @@
     },
     {
       "schema": "public",
+      "name": "plan_actual_sources_read",
+      "arguments": "p_project_ids uuid[], p_cost_sums boolean",
+      "argumentNames": [
+        "p_project_ids",
+        "p_cost_sums",
+        "project_id",
+        "sources"
+      ],
+      "execute": true
+    },
+    {
+      "schema": "public",
       "name": "plan_ai_credit_unit_usd",
       "arguments": "",
       "argumentNames": null,
@@ -63231,6 +63262,17 @@
         "p_org_id",
         "p_holder",
         "p_batch_id"
+      ],
+      "execute": false
+    },
+    {
+      "schema": "public",
+      "name": "purchase_bill_sums",
+      "arguments": "p_procurement_id uuid",
+      "argumentNames": [
+        "p_procurement_id",
+        "net",
+        "bill_count"
       ],
       "execute": false
     },
@@ -70749,6 +70791,32 @@
     },
     {
       "schema": "public",
+      "name": "work_order_cost_amounts_from_finances",
+      "arguments": "p_project_id uuid, p_currency text, p_total numeric, p_labour numeric, p_categories jsonb",
+      "argumentNames": [
+        "p_project_id",
+        "p_currency",
+        "p_total",
+        "p_labour",
+        "p_categories",
+        "source",
+        "record_id",
+        "project_id",
+        "work_order_id",
+        "discipline_id",
+        "occurred_on",
+        "reference",
+        "currency",
+        "amount",
+        "reason",
+        "quantity",
+        "quantity_unit",
+        "person_id"
+      ],
+      "execute": false
+    },
+    {
+      "schema": "public",
       "name": "work_order_cost_amounts_pre_labour",
       "arguments": "p_project_id uuid",
       "argumentNames": [
@@ -70768,6 +70836,31 @@
         "person_id"
       ],
       "execute": false
+    },
+    {
+      "schema": "public",
+      "name": "work_order_cost_amounts_read",
+      "arguments": "p_project_id uuid, p_finances jsonb",
+      "argumentNames": [
+        "p_project_id",
+        "p_finances",
+        "source",
+        "record_id",
+        "project_id",
+        "work_order_id",
+        "discipline_id",
+        "occurred_on",
+        "reference",
+        "currency",
+        "amount",
+        "reason",
+        "quantity",
+        "quantity_unit",
+        "person_id",
+        "labour_class_id",
+        "before_start"
+      ],
+      "execute": true
     },
     {
       "schema": "public",
