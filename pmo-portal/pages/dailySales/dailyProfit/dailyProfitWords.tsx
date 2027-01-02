@@ -1,3 +1,4 @@
+/* eslint-disable react-refresh/only-export-components -- the words and badges of a day are shared by the daily profit screens; HMR-only lint concern */
 import React from 'react';
 import type { TFunction } from 'i18next';
 import { StatusBadge } from '@/src/components/blocks/StatusBadge';

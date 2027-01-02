@@ -4,6 +4,7 @@ import { useEffectiveRole } from '@/src/auth/impersonation';
 import { usePermission } from '@/src/auth/usePermission';
 
 /** Who may move the home project of a machine: who runs the machines. The record and the daily profit list share this rule. */
+// eslint-disable-next-line react-refresh/only-export-components -- hook co-located with its section and shared with the daily profit list; HMR-only lint concern
 export function useMayMoveMachineHome(): boolean {
   const { realRole, effectiveRole } = useEffectiveRole();
   return usePermission()('configure', 'equipmentAvailability', { record: { viewOnly: realRole !== effectiveRole } });
