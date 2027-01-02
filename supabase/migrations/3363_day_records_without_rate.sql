@@ -5,8 +5,11 @@
 -- hourly of dp_person_days is the own rate, else the role rate, else the class rate. So attendance without an own rate asks for the class rate of the day.
 -- A timesheet wins over attendance on one project and day, as in people cost, and then the record keeps the price of the timesheet.
 -- Before this, a rate that did not fit priced the record, the records did not add up, and every amount of the group was hidden.
+-- On a day off, dp_cost_people (3283) counts a person without any rate with the people paid by the day or hour. The record now lies in the same group,
+-- so the list names the person. Before this, the record had no group and the list left it out.
 -- The record of a person paid by the month, the other groups, the arguments and the rights stay.
 -- Test: supabase/tests/3363_day_records_without_rate.test.sql. Rollback: rollback/3363_day_records_without_rate_down.sql.
+-- drops: dp_day_records(uuid,uuid,date,boolean,jsonb) | "select case when d.basis in ('daily', 'hourly') then 'people_day_hour' else 'people_monthly' end as group_key," | a day off of a person without a rate belongs to the other group
 -- drops: dp_day_records(uuid,uuid,date,boolean,jsonb) | "select d.*, d.hours[array_position(d.projects, p_project)] as here" | the record also takes priced and unpriced of its project
 -- drops: dp_day_records(uuid,uuid,date,boolean,jsonb) | "from public.dp_person_days(p_org, v_workers, p_date, p_date) d where cardinality(v_workers) > 0" | the record also takes priced and unpriced of its project
 -- drops: dp_day_records(uuid,uuid,date,boolean,jsonb) | "else round(d.here * d.hourly, 2) end as amount," | a record without a fitting rate has no amount, and attendance takes the class rate
@@ -55,7 +58,7 @@ begin
       from (select distinct c.class_id from classed c) k cross join lateral public.labour_class_rate_for(p_org, k.class_id, p_date) r
   ),
   person_records as (
-    select case when d.basis in ('daily', 'hourly') then 'people_day_hour' else 'people_monthly' end as group_key,
+    select case when d.basis in ('daily', 'hourly') or (d.basis is null and not d.is_working) then 'people_day_hour' else 'people_monthly' end as group_key,   -- mut:dpr_day_off
            case when a.id is null and d.here > 0 then 'timesheet' else 'attendance' end as kind, case when d.here > 0 then coalesce(a.id, e.id) end as record_id,
            n.name as label, d.here as hours,
            case when d.basis = 'monthly' then case when not d.is_working then 0 when cardinality(d.projects) > 1 and d.here > 0 then (public.dp_split_amount(d.day_cost, d.hours))[array_position(d.projects, p_project)] else d.day_cost end
