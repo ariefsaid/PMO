@@ -1,4 +1,4 @@
--- 3299_daily_profit_settle_job_and_changes_read.sql — daily profit: the nightly run over every organisation, and the read of the changes (REQ-27).
+-- 3299_daily_profit_settle_job_and_changes_read.sql — daily profit: the nightly run over every organisation (REQ-27).
 --
 -- daily_profit_settle_all settles each organisation from its first day to its own yesterday, one calendar month at a time, so a bill that arrives
 -- much later is still recorded. The first day is that of its first validated report or its first seal. A day before the first validated report
@@ -8,17 +8,12 @@
 -- The job runs at 19:15 UTC, which is 02:15 in Jakarta. It sets its own time limit: the limit of the database is made for a request of a person,
 -- and one run over all organisations would lose every organisation when it ends there.
 --
--- daily_profit_changes gives the changes of one project in a period. The record holds totals that include pay, so a reader without the pay right
--- gets the cause and the date, and no amount (INV-4).
+-- daily_profit_day (3296) reads the changes that a run records.
 --
 -- Test: supabase/tests/3298_daily_profit_settle.test.sql. Rollback: rollback/3299_daily_profit_settle_job_and_changes_read_down.sql.
 --
--- The empty bodies of 3271 go:
+-- The empty body of 3271 goes:
 -- drops: daily_profit_settle_all() | "begin return 0; end" | the empty answer is replaced by the run
--- drops: daily_profit_changes(jsonb) | "if not public.dp_may_read((p ->> 'project_id')::uuid) then" | dp_read_project asks the same right and refuses a malformed id
--- drops: daily_profit_changes(jsonb) | "raise exception 'DP_ROLE: you have no right to read this' using errcode = '42501';" | dp_read_project raises it
--- drops: daily_profit_changes(jsonb) | "end if;" | dp_read_project raises it
--- drops: daily_profit_changes(jsonb) | "return '[]'::jsonb;" | the empty answer is replaced by the changes
 
 create or replace function public.daily_profit_settle_all() returns integer
   language plpgsql security definer set search_path = public, pg_temp as $$
@@ -49,22 +44,3 @@ begin
 end $$;
 
 select cron.schedule('daily-profit-settle', '15 19 * * *', $$set statement_timeout = '1h'; select public.daily_profit_settle_all()$$);
-
-create or replace function public.daily_profit_changes(p jsonb) returns jsonb
-  language plpgsql stable security definer set search_path = public, pg_temp as $$
-declare v_project uuid; v_pay boolean; v_from date; v_to date;
-begin
-  perform public.assert_not_light();
-  perform public.assert_is_active_member();
-  v_project := public.dp_read_project(p);                                                                               -- mut:dpc_right
-  v_pay := public.daily_profit_sees_pay();                                                                              -- mut:dpc_pay
-  select r.p_from, r.p_to into v_from, v_to from public.dp_read_period(p) r;
-  return (
-    select coalesce(jsonb_agg(jsonb_build_object(
-             'projectId', c.project_id, 'date', c.work_date, 'settledAt', c.settled_at,
-             'oldProfit', case when v_pay then c.old_profit end, 'newProfit', case when v_pay then c.new_profit end, 'amountsShown', v_pay,
-             'causes', to_jsonb(c.causes), 'groups', case when v_pay then c.groups else '[]'::jsonb end)
-             order by c.settled_at desc, c.work_date desc, c.id), '[]'::jsonb)
-      from public.daily_profit_changes c
-     where c.org_id = (select public.auth_org_id()) and c.project_id = v_project and c.work_date between v_from and v_to);
-end $$;

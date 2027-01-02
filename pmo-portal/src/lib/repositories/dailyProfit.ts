@@ -9,7 +9,7 @@ import type { DailyProfitRepository } from './contracts/dailyProfit';
 export const dailyProfitRepository: DailyProfitRepository = {
   page: (filter) => wrap(() => dal.dailyProfitPage(filter)),
   projects: (filter) => wrap(() => dal.dailyProfitProjects(filter)),
+  file: (from, to) => wrap(() => dal.dailyProfitFile(from, to)),
   day: (projectId, date) => wrap(() => dal.dailyProfitDay(projectId, date)),
-  changes: (filter) => wrap(() => dal.dailyProfitChanges(filter)),
   leftOut: (from, to) => wrap(() => dal.dailyProfitLeftOut(from, to)),
 };

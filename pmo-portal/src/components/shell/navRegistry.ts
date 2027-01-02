@@ -188,8 +188,9 @@ export const NAV_REGISTRY: readonly NavEntry[] = [
     detail: { pattern: '/site-reports/:reportId', param: 'reportId' } },
   // #3953: daily sales sits below Site reports. Every member may open it; the server decides who sees money.
   { path: '/daily-sales', module: 'daily-sales', icon: 'cards', label: 'Daily sales', labelKey: 'shell.nav.dailySales', placement: 'Delivery', audience: 'everyone' },
-  // Daily profit sits below Daily sales. The server decides who reads a project.
-  { path: '/daily-profit', module: 'daily-profit', icon: 'cards', label: 'Daily profit', labelKey: 'shell.nav.dailyProfit', placement: 'Delivery', audience: MASTER_DATA },
+  // Daily profit sits below Daily sales. Two job roles read it at any access level, so the permission decides and not the audience.
+  { path: '/daily-profit', module: 'daily-profit', icon: 'trending-up', label: 'Daily profit', labelKey: 'shell.nav.dailyProfit', placement: 'Delivery', audience: 'everyone',
+    permission: ['view', 'dailyProfit'], paletteChecksPermission: true },
   // #3275: the HR group. Leave and Clearance show only where the organisation switched them on.
   { path: '/people', module: 'people', icon: 'user', label: 'People', labelKey: 'shell.nav.people', placement: 'HR', audience: 'everyone',
     detail: { pattern: '/people/:personId', param: 'personId' } },

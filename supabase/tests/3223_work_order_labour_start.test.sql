@@ -5,7 +5,7 @@
 \set pfx 3223
 begin;
 create extension if not exists pgtap;
-select plan(29);
+select plan(31);
 \ir fixtures/322x_labour_seed.inc
 update organizations set performance_indices_enabled = true where id = pg_temp.lid('a');
 insert into idle_cost_settings (org_id, enabled) values (pg_temp.lid('a'), true) on conflict (org_id) do update set enabled = excluded.enabled;
@@ -56,6 +56,12 @@ select pg_temp.take(true);
 select pg_temp.act_as('a1');
 select is(pg_temp.ids('c1'), '40 44 51', 'WLS-002 Admin: the labour rows before the start date are flagged, with and without a rate. The day itself and every later day is not');
 select is((select count(*)::text from work_order_cost_amounts(pg_temp.lid('c1'))), (select amount from unassigned where source = 'all rows'), 'WLS-002 no row joins and none goes');
+-- a head count without a rate has no hours of its own
+create function pg_temp.crowd() returns text language sql volatile as $$ select concat_ws(' ', reason, before_start, coalesce(quantity::text, '-'), quantity_unit) from work_order_cost_amounts(pg_temp.lid('c1')) where record_id = pg_temp.lid('5b') $$;
+select is(pg_temp.crowd(), 'no-rate f - hours', 'WLS-010 a head count without a rate from the start date on: no quantity, as before');
+select pg_temp.count_from('2026-10-08');
+select is(pg_temp.crowd(), 'no-rate t 32 hours', 'WLS-010 before the start date: 4 people times 8 hours, as project cost counts them');
+select pg_temp.count_from('2026-10-01');
 select pg_temp.act_as('a4');
 select bag_eq($$select concat_ws(' ', source, pg_temp.tail(work_order_id), coalesce(pg_temp.tail(discipline_id), '-'), reason, coalesce(amount, '-'), coalesce(quantity::text, '-'), before_start,
     case when num_nonnulls(record_id, occurred_on, person_id, labour_class_id) > 0 then 'named' else 'sum' end)

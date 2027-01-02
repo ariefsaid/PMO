@@ -9,12 +9,11 @@ import { cn } from '@/src/components/shadcn/cn';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/src/components/shadcn/table';
 import { Drawer, DrawerTotals, type DrawerTotalRow } from '@/src/components/templates/Drawer';
 import { useDailyProfitDay } from '@/src/hooks/useDailyProfit';
-import { useDailySalesPage } from '@/src/hooks/useDailySales';
 import { useIsDesktop } from '@/src/hooks/useIsDesktop';
 import type { CostGroupSetting, DailyProfitDay, DayRecord, GroupCell, ProfitDay } from '@/src/lib/dailyProfit/contract';
 import { formatDecisionDateTime, formatTableMoney } from '@/src/lib/format';
 import { dayLabel } from '../dailySalesSummary';
-import { isLoss, isSilentDayOff } from './dailyProfitAddress';
+import { isSilentDayOff, profitKind } from './dailyProfitAddress';
 import { DayBadge, LossBadge, groupName, money, peopleAndMachines, percent } from './dailyProfitWords';
 import { LINK } from './ProfitSummaryPanel';
 
@@ -22,13 +21,6 @@ import { LINK } from './ProfitSummaryPanel';
 const FIRST_RECORDS = 5;
 /** An amount with its currency code, so two currencies on one line cannot be mistaken. */
 const withCode = (amount: number, currency: string) => formatTableMoney(amount, currency, { code: true }) ?? '—';
-
-/** The reports of the day, from the read of the daily sales page: where "Open report" goes, and how many wait for validation. */
-function useReportsOfDay(projectId: string, date: string) {
-  const rows = useDailySalesPage({ from: date, to: date, project_ids: [projectId] }, 50, 0).data?.rows ?? [];
-  const reports = new Map(rows.map((row) => [row.report_id, row.status]));
-  return { ids: [...reports.keys()], waiting: [...reports.values()].filter((status) => status !== 'validated').length };
-}
 
 const Subtle: React.FC<{ children: React.ReactNode; warn?: boolean }> = ({ children, warn }) => <span className={cn('block text-control', warn ? 'text-warning-foreground' : 'text-muted-foreground')}>{children}</span>;
 const Mark: React.FC<{ children: React.ReactNode; warn?: boolean }> = ({ children, warn }) => <span className={cn('ms-2 whitespace-nowrap text-control font-normal', warn ? 'text-warning-foreground' : 'text-muted-foreground')}>{children}</span>;
@@ -105,23 +97,23 @@ function GroupTable({ t, answer, groups, currency, onRetry }: { t: TFunction; an
   const wide = useIsDesktop(640);
   const { cells: day, records } = answer;
   const pay = answer.payAccess === 'full';
-  const cost = (day.fixed ?? 0) + (day.variable ?? 0);
   const amountOf = (g: CostGroupSetting) => day.byGroup[g.key].amount ?? 0;
   const top = Math.max(...groups.map(amountOf));
-  const cells = Object.values(day.byGroup);
-  const idle = peopleAndMachines(t, cells.reduce((n, c) => n + (c.unusedPeople ?? 0), 0), cells.reduce((n, c) => n + (c.unusedMachines ?? 0), 0));
+  // Only a monthly cost runs on a day without a record, so these two groups hold every unused person and machine.
+  const idle = peopleAndMachines(t, day.byGroup.people_monthly.unusedPeople ?? 0, day.byGroup.machines_monthly.unusedMachines ?? 0);
   const capacity = pay
     ? (day.unused ?? 0) > 0 && [t('day.capacity', { amount: money(day.unused ?? 0, currency), share: percent(day.fixed ? (day.unused ?? 0) / day.fixed : 0) }), idle && t('day.unusedCounts', { list: idle })].filter(Boolean).join(', ')
     : idle && t('day.unusedCounts', { list: idle });
-  const side = (mark: CostGroupSetting['mark'], part: React.ReactNode) => (
+  const estimate = (amount: number) => amount > 0 && t('day.estimatePart', { amount: money(amount, currency) });
+  const side = (mark: CostGroupSetting['mark'], parts: (string | false)[]) => (
     <TableBody>
       <TableRow className="bg-muted/50 hover:bg-muted/50">
-        <TableHead scope="rowgroup" colSpan={wide ? 2 : 1} className="h-auto whitespace-normal py-2 font-semibold text-foreground">{t(`cols.${mark}`)}{part && <span className="block text-control font-normal text-muted-foreground">{part}</span>}</TableHead>
+        <TableHead scope="rowgroup" colSpan={wide ? 2 : 1} className="h-auto whitespace-normal py-2 font-semibold text-foreground">{t(`cols.${mark}`)}{parts.filter(Boolean).map((part) => <span key={String(part)} className="block text-control font-normal text-muted-foreground">{part}</span>)}</TableHead>
         <TableCell className="text-right align-top font-semibold tabular-nums">{day[mark] === null ? t('state.notShown') : money(day[mark] ?? 0, currency)}</TableCell>
         {wide && <TableCell />}
       </TableRow>
       {groups.filter((g) => g.mark === mark).sort((a, b) => amountOf(b) - amountOf(a)).map((group) => (
-        <GroupRows key={group.key} t={t} group={group} cell={day.byGroup[group.key]} records={records.filter((r) => r.groupKey === group.key)} cost={day.failed ? 0 : cost} largest={!day.failed && top > 0 && amountOf(group) === top} pay={pay} currency={currency} wide={wide} onRetry={onRetry} />
+        <GroupRows key={group.key} t={t} group={group} cell={day.byGroup[group.key]} records={records.filter((r) => r.groupKey === group.key)} cost={day.failed ? 0 : day.cost ?? 0} largest={!day.failed && top > 0 && amountOf(group) === top} pay={pay} currency={currency} wide={wide} onRetry={onRetry} />
       ))}
     </TableBody>
   );
@@ -131,8 +123,8 @@ function GroupTable({ t, answer, groups, currency, onRetry }: { t: TFunction; an
         <TableHeader className="max-sm:sr-only">
           <TableRow className="hover:bg-transparent"><TableHead>{t('day.group')}</TableHead>{wide && <TableHead>{t('day.kind')}</TableHead>}<TableHead className="text-right">{t('day.amount')}</TableHead>{wide && <TableHead className="text-right">{t('day.share')}</TableHead>}</TableRow>
         </TableHeader>
-        {side('fixed', capacity)}
-        {side('variable', day.estimate > 0 && t('day.estimatePart', { amount: money(day.estimate, currency) }))}
+        {side('fixed', [capacity, estimate(day.estimateFixed)])}
+        {side('variable', [estimate(day.estimateVariable)])}
       </Table>
     </div>
   );
@@ -140,25 +132,24 @@ function GroupTable({ t, answer, groups, currency, onRetry }: { t: TFunction; an
 
 /** What the day still waits for, or why it has no profit (REQ-33, REQ-34). */
 function OpenDay({ t, day, currency, waiting }: { t: TFunction; day: ProfitDay; currency: string; waiting: number }) {
-  const cost = (day.fixed ?? 0) + (day.variable ?? 0);
+  const hidden = t('state.notShown');
   const box = (rows: DrawerTotalRow[], text: string) => (
     <div className="space-y-3 rounded-card border border-border p-4"><DrawerTotals rows={rows} /><p className="text-control text-muted-foreground">{text}</p></div>
   );
   if (day.state === 'not_complete' && day.expectedProfit !== null) {
-    const pending = (day.revenueValidated ?? 0) + (day.revenueWaiting ?? 0) - cost - day.expectedProfit;
     return box([
-      { label: t('day.profitSoFar'), value: day.profit === null ? '—' : money(day.profit, currency) },
-      { label: t('cols.revenueWaiting'), value: day.revenueWaiting === null ? '—' : `+${money(day.revenueWaiting, currency)}` },
-      { label: t('day.pendingCost'), value: money(-pending, currency) },
+      { label: t('day.profitSoFar'), value: day.profit !== null ? money(day.profit, currency) : day.revenueValidated === null ? '—' : hidden },
+      { label: t('cols.revenueWaiting'), value: day.revenueWaiting === null ? hidden : `+${money(day.revenueWaiting, currency)}` },
+      { label: t('day.pendingCost'), value: day.pendingCost === null ? hidden : money(-day.pendingCost, currency) },
       { label: t('cols.expected'), value: money(day.expectedProfit, currency), strong: true },
     ], [waiting > 0 && t('day.waitsReports', { count: waiting }), t('day.waits')].filter(Boolean).join(' '));
   }
   if (day.state === 'no_report') {
     return box([
       { label: t('cols.revenue'), value: '—' },
-      { label: t('cols.fixed'), value: day.fixed === null ? t('state.notShown') : money(day.fixed, currency) },
-      { label: t('cols.variable'), value: day.variable === null ? t('state.notShown') : money(day.variable, currency) },
-      { label: t('day.silentTotal'), value: day.failed ? t('state.notShown') : money(cost, currency), strong: true },
+      { label: t('cols.fixed'), value: day.fixed === null ? hidden : money(day.fixed, currency) },
+      { label: t('cols.variable'), value: day.variable === null ? hidden : money(day.variable, currency) },
+      { label: t('day.silentTotal'), value: day.failed || day.cost === null ? hidden : money(day.cost, currency), strong: true },
     ], t('day.noReportNote'));
   }
   return null;
@@ -180,15 +171,15 @@ function ForeignCost({ t, day, currency }: { t: TFunction; day: ProfitDay; curre
   );
 }
 
-function DayBody({ t, answer, groups, currency, waiting, onRetry }: { t: TFunction; answer: DailyProfitDay; groups: readonly CostGroupSetting[]; currency: string; waiting: number; onRetry: () => void }) {
+function DayBody({ t, answer, groups, currency, onRetry }: { t: TFunction; answer: DailyProfitDay; groups: readonly CostGroupSetting[]; currency: string; onRetry: () => void }) {
   const day = answer.cells;
-  const loss = isLoss(day);
+  const loss = profitKind(day) === 'loss';
+  const waiting = answer.reports.filter((report) => report.status !== 'validated').length;
   const hidden = t('state.notShown');
-  const cost = day.fixed === null || day.variable === null ? hidden : money(day.fixed + day.variable, currency);
-  const noProfit = day.failed || (day.profit === null && day.state === 'complete') ? hidden : '—';
+  const noProfit = day.failed || day.state === 'complete' || (day.state === 'not_complete' && day.revenueValidated !== null) ? hidden : '—';
   const figures: [string, string, boolean][] = [
     [t('cols.revenue'), day.revenueValidated === null ? '—' : money(day.revenueValidated, currency), false],
-    [t('cols.cost'), cost, false],
+    [t('cols.cost'), day.cost === null ? hidden : money(day.cost, currency), false],
     [t('cols.profit'), day.failed || day.profit === null ? noProfit : money(day.profit, currency), loss],
     [t('cols.margin'), day.failed || day.state === 'not_complete' || day.margin === null ? '—' : percent(day.margin), loss],
   ];
@@ -200,7 +191,7 @@ function DayBody({ t, answer, groups, currency, waiting, onRetry }: { t: TFuncti
         ))}
       </dl>
       {answer.changes.map((change) => (
-        <StatusNotice key={change.settledAt} tone="neutral" density="inset" foreground>
+        <StatusNotice key={change.id} tone="neutral" density="inset" foreground>
           <p className="font-semibold">{t('day.change')}</p>
           <p className="text-muted-foreground">
             {formatDecisionDateTime(new Date(change.settledAt))}. {change.causes.map((cause) => t(`day.changeCause.${cause}`)).join(' ')}{' '}
@@ -220,14 +211,14 @@ function DayBody({ t, answer, groups, currency, waiting, onRetry }: { t: TFuncti
 /** A day opened over the table (REQ-37). It reads nothing before it opens, and its address is the day. */
 export const DayDrawer: React.FC<{ t: TFunction; projectId: string; projectName: string; date: string; groups: readonly CostGroupSetting[]; currency: string; onClose: () => void }> = ({ t, projectId, projectName, date, groups, currency, onClose }) => {
   const read = useDailyProfitDay(projectId, date, true);
-  const reports = useReportsOfDay(projectId, date);
   const phone = !useIsDesktop(640);
   const answer = read.isError ? undefined : read.data;
   const day = answer?.cells;
+  const reports = answer?.reports ?? [];
   const retry = () => void read.refetch();
-  const reportLink = reports.ids.length === 0 ? null : (
-    <Link className={LINK} to={reports.ids.length === 1 ? `/site-reports/${reports.ids[0]}` : `/daily-sales?project=${encodeURIComponent(projectId)}&from=${date}&to=${date}`}>
-      {reports.ids.length === 1 ? t('day.openReport') : t('day.openReports', { count: reports.ids.length })}
+  const reportLink = reports.length === 0 ? null : (
+    <Link className={LINK} to={reports.length === 1 ? `/site-reports/${reports[0].id}` : `/daily-sales?project=${encodeURIComponent(projectId)}&from=${date}&to=${date}`}>
+      {reports.length === 1 ? t('day.openReport') : t('day.openReports', { count: reports.length })}
     </Link>
   );
   return (
@@ -250,7 +241,7 @@ export const DayDrawer: React.FC<{ t: TFunction; projectId: string; projectName:
     >
       {read.isPending ? <ListState variant="loading" rows={6} />
         : !answer ? <ListState variant="error" title={t('day.readFailed')} retryLabel={t('state.retry')} onRetry={retry} retrying={read.isFetching} />
-          : <DayBody t={t} answer={answer} groups={groups} currency={currency} waiting={reports.waiting} onRetry={retry} />}
+          : <DayBody t={t} answer={answer} groups={groups} currency={currency} onRetry={retry} />}
     </Drawer>
   );
 };

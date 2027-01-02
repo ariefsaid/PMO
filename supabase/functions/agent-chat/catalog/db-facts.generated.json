@@ -14272,7 +14272,7 @@
         {
           "name": "procurement_id",
           "udt_name": "uuid",
-          "ordinal": 10,
+          "ordinal": 9,
           "description": "The purchase that this line paid. Daily profit then counts the spending once. Null: the line paid no purchase of the app.",
           "select": true
         }
@@ -47694,15 +47694,6 @@
     },
     {
       "schema": "public",
-      "name": "daily_profit_changes",
-      "arguments": "p jsonb",
-      "argumentNames": [
-        "p"
-      ],
-      "execute": true
-    },
-    {
-      "schema": "public",
       "name": "daily_profit_day",
       "arguments": "p jsonb",
       "argumentNames": [
@@ -48008,6 +47999,31 @@
     },
     {
       "schema": "public",
+      "name": "dp_bills",
+      "arguments": "p_org uuid, p_projects uuid[]",
+      "argumentNames": [
+        "p_org",
+        "p_projects",
+        "invoice_id",
+        "procurement_id",
+        "project_id",
+        "certificate_id",
+        "vendor_id",
+        "currency",
+        "is_foreign",
+        "is_rental",
+        "is_subcontract",
+        "bill_day",
+        "pre_tax",
+        "payable",
+        "payment_day",
+        "has_machine_days",
+        "has_fuel_days"
+      ],
+      "execute": false
+    },
+    {
+      "schema": "public",
       "name": "dp_certificate_work",
       "arguments": "p_org uuid, p_certificates uuid[]",
       "argumentNames": [
@@ -48227,7 +48243,9 @@
         "profit",
         "expected_profit",
         "counted",
-        "by_group"
+        "by_group",
+        "estimate_fixed",
+        "estimate_variable"
       ],
       "execute": false
     },
@@ -48415,12 +48433,12 @@
     {
       "schema": "public",
       "name": "dp_live_bills",
-      "arguments": "p_org uuid, p_projects uuid[], p_purchases uuid[] DEFAULT NULL::uuid[], p_invoices uuid[] DEFAULT NULL::uuid[]",
+      "arguments": "p_org uuid, p_invoices uuid[] DEFAULT NULL::uuid[], p_projects uuid[] DEFAULT NULL::uuid[], p_purchases uuid[] DEFAULT NULL::uuid[]",
       "argumentNames": [
         "p_org",
+        "p_invoices",
         "p_projects",
         "p_purchases",
-        "p_invoices",
         "invoice_id",
         "procurement_id",
         "project_id",

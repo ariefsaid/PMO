@@ -12636,6 +12636,77 @@ export type Database = {
           },
         ]
       }
+      labour_cost_days: {
+        Row: {
+          amount: number
+          hours: number
+          org_id: string
+          project_id: string
+          unpriced_hours: number
+          work_date: string
+        }
+        Insert: {
+          amount: number
+          hours: number
+          org_id: string
+          project_id: string
+          unpriced_hours: number
+          work_date: string
+        }
+        Update: {
+          amount?: number
+          hours?: number
+          org_id?: string
+          project_id?: string
+          unpriced_hours?: number
+          work_date?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "labour_cost_days_org_id_fkey"
+            columns: ["org_id"]
+            isOneToOne: false
+            referencedRelation: "organizations"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "labour_cost_days_project_id_fkey"
+            columns: ["project_id"]
+            isOneToOne: false
+            referencedRelation: "projects"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      labour_cost_days_stale: {
+        Row: {
+          first_date: string
+          id: number
+          last_date: string
+          org_id: string
+        }
+        Insert: {
+          first_date: string
+          id?: never
+          last_date: string
+          org_id: string
+        }
+        Update: {
+          first_date?: string
+          id?: never
+          last_date?: string
+          org_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "labour_cost_days_stale_org_id_fkey"
+            columns: ["org_id"]
+            isOneToOne: false
+            referencedRelation: "organizations"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       labour_cost_rates: {
         Row: {
           amount: number
@@ -34978,7 +35049,6 @@ export type Database = {
           standard_id: string
         }[]
       }
-      daily_profit_changes: { Args: { p: Json }; Returns: Json }
       daily_profit_day: { Args: { p: Json }; Returns: Json }
       daily_profit_left_out: { Args: { p: Json }; Returns: Json }
       daily_profit_page: { Args: { p: Json }; Returns: Json }
@@ -37281,6 +37351,21 @@ export type Database = {
           worker_id: string
         }[]
       }
+      labour_cost_day_lines: {
+        Args: {
+          p_from: string
+          p_org: string
+          p_projects: string[]
+          p_to: string
+        }
+        Returns: {
+          amount: number
+          hours: number
+          project_id: string
+          work_date: string
+        }[]
+      }
+      labour_cost_days_refresh: { Args: never; Returns: undefined }
       labour_cost_enabled: { Args: { p_org: string }; Returns: boolean }
       labour_cost_gate: { Args: never; Returns: string }
       labour_cost_lines: {

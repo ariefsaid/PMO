@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { COST_GROUP_KEYS, type DailyProfitPage } from './contract';
-import { parseDailyProfitChanges, parseDailyProfitDay, parseDailyProfitPage, parseDailyProfitProjects, parseLeftOut } from './parse';
+import { parseDailyProfitDay, parseDailyProfitFile, parseDailyProfitPage, parseDailyProfitProjects, parseLeftOut } from './parse';
 import * as sample from './sampleAnswers';
 
 /** An answer comes as one jsonb value, so each sample takes the same way: to JSON and back. */
@@ -20,12 +20,12 @@ describe('daily profit answers', () => {
     for (const page of Object.values(PAGES)) expect(parseDailyProfitPage(sent(page))).toEqual(page);
     for (const day of [sample.SAMPLE_PROFIT_DAY, sample.SAMPLE_PROFIT_DAY_TOTAL]) expect(parseDailyProfitDay(sent(day))).toEqual(day);
     for (const list of [sample.SAMPLE_PROFIT_PROJECTS, sample.SAMPLE_PROFIT_PROJECTS_MANAGED, sample.SAMPLE_PROFIT_PROJECTS_EMPTY]) expect(parseDailyProfitProjects(sent(list))).toEqual(list);
-    for (const changes of [sample.SAMPLE_PROFIT_CHANGES, sample.SAMPLE_PROFIT_CHANGES_TOTAL, []]) expect(parseDailyProfitChanges(sent(changes))).toEqual(changes);
+    expect(parseDailyProfitFile(sent(sample.SAMPLE_PROFIT_FILE))).toEqual(sample.SAMPLE_PROFIT_FILE);
     for (const list of [sample.SAMPLE_LEFT_OUT, sample.SAMPLE_LEFT_OUT_PEOPLE_ONLY]) expect(parseLeftOut(sent(list))).toEqual(list);
   });
 
   it('refuses an unknown shape', () => {
-    for (const parse of [parseDailyProfitPage, parseDailyProfitDay, parseDailyProfitProjects, parseDailyProfitChanges, parseLeftOut]) {
+    for (const parse of [parseDailyProfitPage, parseDailyProfitDay, parseDailyProfitProjects, parseDailyProfitFile, parseLeftOut]) {
       for (const value of [null, undefined, 'text', 5, {}]) expect(() => parse(value)).toThrow(/malformed/);
     }
   });
@@ -47,8 +47,10 @@ describe('daily profit answers', () => {
     expect(() => parseDailyProfitPage(pageWith(['days', 0, 'byGroup', 'machines_monthly', 'unused'], 5))).toThrow(/not hidden/);
     expect(() => parseDailyProfitPage(pageWith(['summary', 'unused'], 0))).toThrow(/not hidden/);
     expect(() => parseDailyProfitDay({ ...sample.SAMPLE_PROFIT_DAY_TOTAL, records: sample.SAMPLE_PROFIT_DAY.records })).toThrow(/person rows/);
-    expect(() => parseDailyProfitChanges([{ ...sample.SAMPLE_PROFIT_CHANGES_TOTAL[0], oldProfit: 1 }])).toThrow(/not hidden/);
-    expect(() => parseDailyProfitChanges([{ ...sample.SAMPLE_PROFIT_CHANGES[0], amountsShown: false, oldProfit: null, newProfit: null }])).toThrow(/groups is not hidden/);
+    expect(() => parseDailyProfitFile({ ...sample.SAMPLE_PROFIT_FILE, payAccess: 'total' })).toThrow(/unused is not hidden/);
+    const withChange = (change: object) => ({ ...sample.SAMPLE_PROFIT_DAY_TOTAL, changes: [change] });
+    expect(() => parseDailyProfitDay(withChange({ ...sample.SAMPLE_PROFIT_CHANGES_TOTAL[0], oldProfit: 1 }))).toThrow(/not hidden/);
+    expect(() => parseDailyProfitDay(withChange({ ...sample.SAMPLE_PROFIT_CHANGES[0], amountsShown: false, oldProfit: null, newProfit: null }))).toThrow(/groups is not hidden/);
   });
 
   it('REQ-43 refuses a profit on a day with a part that could not be read', () => {

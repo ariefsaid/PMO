@@ -101,7 +101,7 @@ describe('navigation registry — presence and gate per entry and viewer role', 
 const APP_AUDIENCES: Record<string, string> = {
   '/approvals': 'AXPF', '/': 'AXPFE', '/sales': 'AXPF', '/companies': 'AXPF', '/contacts': 'AXPF',
   '/projects': 'AXPFE', '/work-orders': 'AXPFE', '/procurement': 'AXPFE', '/stock': 'AXPFE',
-  '/equipment': 'AXPFE', '/equipment/assets': 'AXPFE', '/safety': 'AXPFE', '/site-reports': 'AXPFE', '/daily-sales': 'AXPFE', '/daily-profit': 'AXPF',
+  '/equipment': 'AXPFE', '/equipment/assets': 'AXPFE', '/safety': 'AXPFE', '/site-reports': 'AXPFE', '/daily-sales': 'AXPFE', '/daily-profit': 'AXPFE',
   '/people': 'AXPFE', '/crews': 'AXPFE', '/leave': 'AXPFE', '/clearance': 'AXPFE', '/expiring-documents': 'AXPFE',
   '/companies?type=Vendor': 'APF', '/incidents': 'AXPFE', '/meetings': 'AXPFE', '/calendar': 'AXPFE',
   '/finance': 'AXF', '/finance/billing-board': 'AXF', '/finance/billing-plan': 'PE',

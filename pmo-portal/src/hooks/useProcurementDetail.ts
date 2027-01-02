@@ -293,11 +293,6 @@ export function useBillCovers(invoiceId: string) {
   return useOrgQuery([BILL_COVERS, invoiceId], () => repositories.procurement.billCovers(invoiceId));
 }
 
-/** The stock items that the organisation named as fuel. A caller who may not read the set-up gets an error, which means "not known". */
-export function useFuelItemIds(enabled: boolean) {
-  return useOrgQuery([BILL_COVERS, 'fuel-items'], () => repositories.procurement.fuelItemIds(), { enabled, staleness: 'session' });
-}
-
 /** Saves or removes the days of a bill. The daily profit of those days changes with it. */
 export function useBillCoverMutations(invoiceId: string) {
   const queryClient = useQueryClient();
