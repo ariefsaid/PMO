@@ -35,7 +35,8 @@ export function useHomeProjectMutations(kind: HomeProjectKind, id: string) {
   const qc = useQueryClient();
   const orgId = useAuth().currentUser?.org_id;
   const reread = () => qc.invalidateQueries({ queryKey: ['home-project', orgId, kind, id] });
-  const after = { onSuccess: () => { void qc.invalidateQueries({ queryKey: ['daily-profit'] }); return reread(); }, onError: () => void reread() };
+  // Without a connection a save fails at once with its own message. It does not wait to be sent later.
+  const after = { networkMode: 'always' as const, onSuccess: () => { void qc.invalidateQueries({ queryKey: ['daily-profit'] }); return reread(); }, onError: () => void reread() };
   return {
     save: useMutation({ mutationFn: (move: HomeProjectMove) => CALLS[kind].save(id, move), ...after }),
     cancel: useMutation({ mutationFn: (row: string) => CALLS[kind].cancel(row), ...after }),

@@ -5,30 +5,12 @@
  */
 import { test, expect, type Page } from '@playwright/test';
 import { pinEnglishLocale, signIn } from '../helpers';
-import { ORG_ID, need, ok, runId, serviceClient } from '../support/jobFixtures';
+import { withOwnSettings } from '../support/dailyProfitSettings';
+import { ORG_ID, need, runId, serviceClient } from '../support/jobFixtures';
 import { orgToday } from '../support/jobJourney';
 
 test.setTimeout(120_000);
 const db = serviceClient('JOB-DP calendar without plan');
-/** The settings this file writes, each a table with the organisation in `org_id`. */
-const TABLES = ['org_revenue_plan_settings', 'org_non_working_dates', 'daily_cost_groups', 'daily_profit_settings', 'fuel_prices'];
-
-/** Runs the journey on empty settings with the plan off, and gives the organisation its own settings back. */
-async function withOwnSettings(journey: () => Promise<void>) {
-  const kept = await Promise.all(TABLES.map(async (table) => [table, need(table, await db.from(table).select('*').eq('org_id', ORG_ID))] as const));
-  const hours = need('hours', await db.from('organizations').select('equipment_working_hours').eq('id', ORG_ID).single()).equipment_working_hours as number;
-  const clear = async () => { for (const table of TABLES) ok(`clear ${table}`, await db.from(table).delete().eq('org_id', ORG_ID)); };
-  try {
-    await clear();
-    ok('plan off', await db.from('org_revenue_plan_settings').insert({ org_id: ORG_ID, enabled: false, working_weekdays: [1, 2, 3, 4, 5] }));
-    ok('hours', await db.from('organizations').update({ equipment_working_hours: 8 }).eq('id', ORG_ID));
-    await journey();
-  } finally {
-    await clear();
-    for (const [table, rows] of kept) if (rows.length > 0) ok(`restore ${table}`, await db.from(table).insert(rows));
-    ok('restore hours', await db.from('organizations').update({ equipment_working_hours: hours }).eq('id', ORG_ID));
-  }
-}
 
 /** The days of this month of the organisation, as `YYYY-MM-DD`, that fall on one of the weekdays (0 = Sunday). */
 function monthDays(weekdays: number[]): string[] {
@@ -45,7 +27,7 @@ const openSetup = async (page: Page, anchor: string) => {
 };
 
 test('the Admin sets the calendar and a cost group while the revenue plan is off', async ({ page }) => {
-  await withOwnSettings(async () => {
+  await withOwnSettings(db, async () => {
     const run = runId('CAL');
     const closed = monthDays([1, 2, 3, 4, 5])[0];
     await pinEnglishLocale(page);
@@ -98,7 +80,7 @@ test('the Admin sets the calendar and a cost group while the revenue plan is off
 
 test('the Admin prices fuel per litre on a phone, and a second price keeps the first', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
-  await withOwnSettings(async () => {
+  await withOwnSettings(db, async () => {
     const item = need('stock item', await db.from('stock_items').select('id, name').eq('org_id', ORG_ID).is('archived_at', null).order('name').limit(1).single());
     await pinEnglishLocale(page);
     await signIn(page, 'admin@acme.test');

@@ -88,11 +88,12 @@ export function useEquipmentAllocations(q: { assetId?: string; projectId?: strin
 
 
 /** Every write refreshes every equipment read plus the project's finances: one set of facts on screens that sit side by side. */
-function useEquipmentMutation<A, R>(fn: (a: A) => Promise<R>, opts: { roots?: readonly string[]; deferInvalidate?: boolean; onError?: (qc: QueryClient) => void } = {}) {
+function useEquipmentMutation<A, R>(fn: (a: A) => Promise<R>, opts: { roots?: readonly string[]; deferInvalidate?: boolean; onError?: (qc: QueryClient) => void; networkMode?: 'always' } = {}) {
   const qc = useQueryClient();
   const roots = opts.roots ?? EQUIPMENT_QUERY_ROOTS;
   return useMutation({
     mutationFn: fn,
+    networkMode: opts.networkMode,
     onError: () => opts.onError?.(qc),
     onSuccess: () => {
       if (opts.deferInvalidate) return;
@@ -157,7 +158,7 @@ export function useAssetMonthlyCosts(assetId: string) {
 }
 export const useSaveAssetMonthlyCost = () =>
   useEquipmentMutation((input: Parameters<typeof repositories.equipment.saveMonthlyCost>[0]) => repositories.equipment.saveMonthlyCost(input),
-    { roots: ['equipment-monthly-cost', 'daily-profit'], onError: (qc) => void qc.invalidateQueries({ queryKey: ['equipment-monthly-cost'] }) });
+    { roots: ['equipment-monthly-cost', 'daily-profit'], networkMode: 'always', onError: (qc) => void qc.invalidateQueries({ queryKey: ['equipment-monthly-cost'] }) });
 /** The machines no daily cost counts in the month of `today`, the period the left-out list opens with. It sits under the daily profit key, so a new home project counts again. */
 export function useMachinesLeftOut(today: string, enabled: boolean) {
   const from = monthStart(today);

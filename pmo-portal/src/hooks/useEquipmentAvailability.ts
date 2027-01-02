@@ -95,7 +95,7 @@ export function useChangeRentalRate() {
 
 export function useEquipmentWorkingHours() {
   const qc = useQueryClient();
-  return useMutation({ mutationFn: repositories.equipmentAvailability.setWorkingHours, onSuccess: () => refreshAvailability(qc) });
+  return useMutation({ mutationFn: repositories.equipmentAvailability.setWorkingHours, networkMode: 'always', onSuccess: () => refreshAvailability(qc) });
 }
 
 export function useRentalCheck() {
