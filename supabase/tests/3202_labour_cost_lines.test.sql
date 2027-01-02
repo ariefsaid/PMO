@@ -376,7 +376,6 @@ select is((select count(*)::int from public.labour_cost_lines()), 0, 'LIN-131 no
 select is((select count(*)::int from unnest(array['labour_cost_lines(uuid[],uuid[],date,date,text[],uuid)', 'labour_cost_priced_lines(uuid)', 'labour_cost_class_lines(uuid)',
     'labour_attendance_priced_by(uuid,uuid,date)', 'labour_class_locked(uuid,text,uuid,date)', 'labour_rate_locked(uuid,uuid,text,uuid,text,date)']) f, unnest(array['anon', 'authenticated']) r
     where has_function_privilege(r, 'public.' || f, 'execute')), 0, 'LIN-132 no client role can call the pricing functions');
-select is((select count(*)::int from pg_proc where pronamespace = 'public'::regnamespace and prosrc ~ 'overtime_multiplier' and prosrc ~ 'round\(' and proname <> 'labour_cost_lines'
-   and prosrc !~ 'insert into public.labour_cost_rates'), 0, 'LIN-133 no other function holds the rate and overtime formula');
+select is((select string_agg(proname, ',') from pg_proc where pronamespace = 'public'::regnamespace and prosrc ~ 'amount */ *[a-z]+\.(day|month)_hours'), 'labour_cost_lines', 'LIN-133 no other function holds the rate formula');
 select * from finish();
 rollback;

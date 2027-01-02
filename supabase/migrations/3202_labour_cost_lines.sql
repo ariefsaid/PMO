@@ -12,6 +12,25 @@
 -- Proven by supabase/tests/3202_labour_cost_lines.test.sql, with the bodies before this migration as the reference.
 -- Reverse: supabase/migrations/rollback/3202_labour_cost_lines_down.sql.
 
+-- labour_own_rate_for for a whole organisation: each own rate with every person it can price (a people row or a login). The lowest
+-- rank wins, then the newest start, in the order of labour_own_rate_for.
+create function public.labour_own_rate_persons(p_org uuid)
+returns table(person uuid, rank integer, rate_id uuid, effective_from date, effective_to date)
+language sql stable security definer set search_path = public, pg_temp as $$
+  select k.person, k.rank, r.id, r.effective_from, r.effective_to
+    from public.labour_cost_rates r
+   cross join lateral (
+     select r.worker_id as person, 0 as rank where r.worker_id is not null
+     union all select r.person_id, 1 where r.person_id is not null
+     union all select w.profile_id, case when w.archived_at is null then 2 else 3 end
+                 from public.people w where w.id = r.worker_id and w.profile_id is not null
+     union all select o.id, case when w.archived_at is null then 2 else 3 end
+                 from public.people w join public.people o on o.profile_id = w.profile_id and o.id <> w.id where w.id = r.worker_id
+     union all select o.id, 4 from public.people o where o.profile_id = r.person_id) k
+   where r.org_id = p_org and r.subject_kind = 'person' and r.archived_at is null
+$$;
+revoke all on function public.labour_own_rate_persons(uuid) from public, anon, authenticated;
+
 create function public.labour_cost_lines(p_projects uuid[] default null, p_workers uuid[] default null, p_from date default null,
   p_to date default null, p_sources text[] default null, p_lock_org uuid default null)
 returns table(source text, record_id uuid, project_id uuid, work_order_id uuid, discipline_id uuid, work_date date, class_id uuid,
@@ -71,18 +90,7 @@ begin
   ), days as materialized (
     select distinct l.source, l.person, l.work_date from lines l
   ), own as materialized (
-    -- labour_own_rate_for, for all the days at once: the same keys in the same order.
-    select k.person, k.rank, r.id, r.effective_from, r.effective_to
-      from public.labour_cost_rates r
-     cross join lateral (
-       select r.worker_id as person, 0 as rank where r.worker_id is not null
-       union all select r.person_id, 1 where r.person_id is not null
-       union all select w.profile_id, case when w.archived_at is null then 2 else 3 end
-                   from public.people w where w.id = r.worker_id and w.profile_id is not null
-       union all select o.id, case when w.archived_at is null then 2 else 3 end
-                   from public.people w join public.people o on o.profile_id = w.profile_id and o.id <> w.id where w.id = r.worker_id
-       union all select o.id, 4 from public.people o where o.profile_id = r.person_id) k
-     where r.org_id = v_org and r.subject_kind = 'person' and r.archived_at is null
+    select k.person, k.rank, k.rate_id as id, k.effective_from, k.effective_to from public.labour_own_rate_persons(v_org) k
   ), classed as materialized (
     -- labour_class_for, for all the days at once: the newest class assignment in force on each day.
     select distinct on (d.person, d.work_date) d.person, d.work_date, a.class_id
