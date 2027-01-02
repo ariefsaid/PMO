@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNumberReading, type ExtraGrid, type NumberReadingState } from './useNumberReading';
+import { useServerRows, type ServerRowsState } from './useServerRows';
 import { checkTemplateMarker } from '@/src/lib/import/templateVersion';
 import {
   autoMap,
@@ -19,12 +20,14 @@ import {
   type ImportResult,
   type Mapping,
   type ParsedSheet,
+  type RowOutcome,
   type RowValidation,
+  type ServerRow,
 } from '@/src/lib/import';
 import { classifyMutationError, trackBatchSaveFailed } from '@/src/lib/classifyMutationError';
 import type { AnalyticsModule, FrictionClass } from '@/src/lib/classifyMutationError';
 
-export type WizardStep = 'upload' | 'mapping' | 'preview' | 'committing' | 'result';
+export type WizardStep = 'upload' | 'mapping' | 'preview' | 'committing' | 'interrupted' | 'result';
 
 /** Progress while committing: how many of the valid rows have been attempted. */
 export interface CommitProgress {
@@ -37,6 +40,8 @@ export interface UseImportWizard {
   fileName: string | null;
   /** The sheet with the file's number reading applied (see `numberReading`): the preview rows and the commit read this. */
   parsed: ParsedSheet | null;
+  /** The sheet as the file has it, before the number reading: the refused-rows file gives these cells back. */
+  original: ParsedSheet | null;
   /** The once-per-file question about dotted numbers ("1.250"); the import waits while `pending`. */
   numberReading: NumberReadingState;
   mapping: Mapping;
@@ -56,6 +61,8 @@ export interface UseImportWizard {
   parsing: boolean;
   progress: CommitProgress;
   result: ImportResult | null;
+  /** With `serverRows`: what the server says about each row. null for every other import. */
+  server: ServerRowsState | null;
   selectFile: (file: File) => Promise<void>;
   /** Rows pasted from a spreadsheet: the same parse → map → validate path as an upload. */
   selectPaste: (text: string) => void;
@@ -65,6 +72,8 @@ export interface UseImportWizard {
   retryExisting: () => void;
   back: () => void;
   commit: () => Promise<void>;
+  /** With `serverRows`, after an interrupted save: send the calls that are left. */
+  continueSave: () => Promise<void>;
   reset: () => void;
 }
 
@@ -80,6 +89,9 @@ export interface UseImportWizard {
 
 /** The fields a person's file supplies: `internal` ones are filled by the wizard (the folded second sheet). */
 const userFields = <Input,>(fields: ImportField<Input>[]) => fields.filter((f) => !f.internal);
+
+/** Every error of a row in plain words, in field order. */
+export const errorText = <Input,>(v: RowValidation, fields: ImportField<Input>[]): string => fields.flatMap((f) => v.errors[f.key] ?? []).join(' ');
 
 /**
  * Fold the file's second sheet onto its first-sheet rows (FR-WOI-002): each child row is matched to a parent row by the
@@ -172,8 +184,10 @@ export function useImportWizard<Input>(descriptor: ImportDescriptor<Input>): Use
   const [progress, setProgress] = useState<CommitProgress>({ done: 0, total: 0 });
   const [result, setResult] = useState<ImportResult | null>(null);
 
-  const existingKeys = descriptor.existingKeys;
-  const matchExisting = descriptor.matchExisting;
+  // The server's own check supersedes a read of the existing records.
+  const serverRows = descriptor.serverRows;
+  const existingKeys = serverRows ? undefined : descriptor.existingKeys;
+  const matchExisting = serverRows ? undefined : descriptor.matchExisting;
   const [existing, setExisting] = useState<{ status: 'loading' | 'ready' | 'failed'; keys: ReadonlySet<string>; records: ReadonlyMap<string, unknown> } | null>(null);
   const existingStatus = existingKeys || matchExisting ? (existing?.status ?? 'loading') : 'none';
 
@@ -216,6 +230,23 @@ export function useImportWizard<Input>(descriptor: ImportDescriptor<Input>): Use
     );
   }, [parsed, descriptor.fields, descriptor.validateRow, descriptor.validateSheet, descriptor.extraSheet, mapping, existingKeys, matchExisting, existing, numberReading.pending, numberReading.ambiguous, numberReading.extraMarks, t]);
 
+  const accepted = useMemo<ServerRow[]>(
+    () => (serverRows && parsed ? validation.filter((v) => v.valid).map((v) => ({ index: v.index, cells: rowToCells(parsed.rows[v.index], descriptor.fields, mapping) })) : []),
+    [serverRows, parsed, validation, descriptor.fields, mapping],
+  );
+  const refusedHere = useMemo<RowOutcome[]>(
+    () => (serverRows ? validation.filter((v) => !v.valid).map((v) => ({ index: v.index, case: 'refused', effect: errorText(v, descriptor.fields) })) : []),
+    [serverRows, validation, descriptor.fields],
+  );
+  const { state: server, save: saveServerRows, reset: resetServerRows } = useServerRows({
+    serverRows,
+    active: step === 'preview' && parsed !== null,
+    waiting: numberReading.pending,
+    accepted,
+    refused: refusedHere,
+    module: descriptor.entity.toLowerCase() as AnalyticsModule,
+  });
+
   const allRequiredMapped = useMemo(
     () => userFields(descriptor.fields).every((f) => !f.required || mapping[f.key] != null),
     [descriptor.fields, mapping],
@@ -243,7 +274,8 @@ export function useImportWizard<Input>(descriptor: ImportDescriptor<Input>): Use
     setResult(null);
     existingGeneration.current++;
     setExisting(null);
-  }, [setParsed]);
+    resetServerRows();
+  }, [setParsed, resetServerRows]);
 
   const loadExisting = useCallback(() => {
     if (!existingKeys && !matchExisting) return;
@@ -347,8 +379,17 @@ export function useImportWizard<Input>(descriptor: ImportDescriptor<Input>): Use
     setStep((s) => (s === 'preview' && !mappingSkipped ? 'mapping' : 'upload'));
   }, [mappingSkipped]);
 
+  const continueSave = useCallback(async () => {
+    setStep('committing');
+    setStep((await saveServerRows()) ? 'result' : 'interrupted');
+  }, [saveServerRows]);
+
   const commit = useCallback(async () => {
     if (!parsed || numberReading.pending) return;
+    if (server) {
+      if (server.status === 'ready' && server.toSave > 0) await continueSave();
+      return;
+    }
     // Only VALID rows are sent — invalid rows were excluded at validate (dry-run oracle).
     // An update cannot be previewed, so not confirmed, without the records it would change.
     if (matchExisting && existing?.status !== 'ready') return;
@@ -422,12 +463,13 @@ export function useImportWizard<Input>(descriptor: ImportDescriptor<Input>): Use
 
     setResult({ created, updated, skipped, skippedIndexes, failed });
     setStep('result');
-  }, [parsed, numberReading.pending, validation, descriptor, mapping, matchExisting, existing, counts, alreadyCount]);
+  }, [parsed, numberReading.pending, validation, descriptor, mapping, matchExisting, existing, counts, alreadyCount, server, continueSave]);
 
   return {
     step,
     fileName,
     parsed,
+    original: fileSheet,
     numberReading,
     mapping,
     validation,
@@ -438,8 +480,9 @@ export function useImportWizard<Input>(descriptor: ImportDescriptor<Input>): Use
     existingStatus,
     parseError,
     parsing,
-    progress,
+    progress: server ? { done: server.answered, total: server.toSave } : progress,
     result,
+    server,
     selectFile,
     selectPaste,
     setFieldMapping,
@@ -447,6 +490,7 @@ export function useImportWizard<Input>(descriptor: ImportDescriptor<Input>): Use
     retryExisting: loadExisting,
     back,
     commit,
+    continueSave,
     reset,
   };
 }
