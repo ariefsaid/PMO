@@ -191,6 +191,14 @@ async function send(requester: Who, purchaseId: string | null, fields: Json = {}
   return { id, purchaseId: sent.procurement_id, invoiceNumber };
 }
 
+/** The text of a waiting step as the person who decides it reads it. The decision sends it back (migration 3239). */
+async function stepSeen(who: Who, requestId: string, stepId: string): Promise<string> {
+  const detail = (await call(people[who], 'payment_request_detail', { p_request_id: requestId })) as { steps: { id: string; seen: string | null }[] };
+  const seen = detail.steps.find((s) => s.id === stepId)?.seen;
+  expect(seen, `${who} may decide the step`).toEqual(expect.any(String));
+  return seen!;
+}
+
 /** Every step up to the Finance approval: the project manager, the Finance checks, then the named approver. */
 async function approve(request: Sent, financeApprover: 'finance' | 'exec', withheld?: { type: string; amount: number }): Promise<void> {
   for (let turn = 0; turn < 4; turn += 1) {
@@ -198,7 +206,7 @@ async function approve(request: Sent, financeApprover: 'finance' | 'exec', withh
     for (const step of waiting) {
       const who: Who = step.step === 'project' ? 'pm' : step.step === 'finance' ? financeApprover : 'finance';
       await call(people[who], 'payment_request_decide', {
-        p_step_id: step.id, p_decision: 'approve', p_comment: 'Checked against the order',
+        p_step_id: step.id, p_decision: 'approve', p_seen: await stepSeen(who, request.id, step.id as string), p_comment: 'Checked against the order',
         ...(step.step === 'tax' && withheld ? { p_tax_type: withheld.type, p_tax_amount: withheld.amount } : {}),
       });
     }
