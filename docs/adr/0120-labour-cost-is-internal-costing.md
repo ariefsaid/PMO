@@ -14,6 +14,9 @@ date: 2026-11-21
    a class) prices Approved timesheet hours. Nothing is paid, posted or sent to the ledger.
 2. **Outside the ledger.** Priced labour adds to a work order's direct cost and to the project's shared cost. It never
    alters ledger-based project actuals, project finances or project margin (the equipment hire charge is the precedent).
+   - **AMENDMENT (2026-12-30, owner).** Labour joins project cost where pay does not come from a connected accounting
+     system. It counts once the organisation switches it on, from the start date it sets. Labour before that date
+     stays in the work order's hours and performance, and outside every cost total. Ledger-based actuals are unchanged.
 3. **One pricing authority, in the database.** `work_order_cost_amounts` (the one money read) prices labour; the client
    rolls up and never recomputes. The 1113 outer wrapper is renamed `work_order_cost_amounts_pre_labour` and a new wrapper
    of the same name adds a `labour_class_id` column; the inner readers (`_unpriced`, `_unrounded`) are untouched.
@@ -25,4 +28,16 @@ date: 2026-11-21
 
 ## Consequences
 Rates are wage-sensitive: Admin, Finance and Executive read them; a Project Manager sees amounts, never a rate or a person.
-Project margin excludes labour until a later decision brings it into the ledger view.
+Project margin excludes labour until a later decision brings it into the ledger view. The amendment of 2026-12-30 to
+point 2 is that decision for organisations whose pay does not come from a connected accounting system.
+
+## Amendment, 30 December 2026: an own rate names a person in the people list (3200 to 3206)
+- A person rate is an **own rate**. It names a person in the people list, so a person without a login can have one. A login
+  without a people row keeps its rate on the login until it is linked.
+- An own rate comes first. Without one, a timesheet takes the role rate and attendance takes the class rate. Head counts keep the class rate.
+- A vendor's worker has no labour cost. The vendor's bill is the cost.
+- `labour_cost_lines` is the one function that prices an hour. Every other read and every history lock uses it.
+- A change is refused only when it alters an approved hour that has a price, for timesheets and for attendance. The refusal names
+  the first date that is free.
+- `labour_cost_changes` records who changed a rate or the switch, and when. It never holds an amount.
+- A Project Manager sees timesheet money as one row for each source, work order and discipline, without class or hours.

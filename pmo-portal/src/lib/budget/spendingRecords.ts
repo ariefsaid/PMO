@@ -1,6 +1,7 @@
 import type { ExpenseClaimListRow } from '@/src/lib/db/expenseClaims';
 import type { ProcurementWithRefs } from '@/src/lib/db/procurements';
-import type { CostAmountLine } from '@/src/lib/workOrderPlanVsActual';
+import { moneyText, moneyUnits } from '@/src/lib/projectFinances';
+import { isLabourSource, type CostAmountLine } from '@/src/lib/workOrderPlanVsActual';
 import { UNCATEGORIZED } from './budgetModel';
 
 export type SpendingRecordKind = 'claim' | 'invoice' | 'purchase' | 'stock' | 'time';
@@ -117,11 +118,32 @@ export function timeCostRecords(costLines: readonly CostAmountLine[], workOrders
   return sorted([...totals.values()]);
 }
 
+/** The labour part of Spent for one work order; `id` null = hours with no work order, `href` null = a work order this person cannot open. */
+export interface LabourSpendingRow { id: string | null; name: string | null; href: string | null; amount: number }
+export interface LabourSpending { amount: number; currency: string | null; orders: LabourSpendingRow[] }
+
+/**
+ * Labour in project cost, by work order, largest first, then the hours with no work order. It names no person, no class and no
+ * rate. Every counted row is in one of the parts, so the parts add up to the labour in Spent for every reader.
+ */
+export function labourSpending(costLines: readonly CostAmountLine[], workOrders: readonly { id: string; wo_number: string | null; title: string }[]): LabourSpending {
+  const names = new Map(workOrders.map((order) => [order.id, [order.wo_number, order.title].filter(Boolean).join(' · ')]));
+  const counted = costLines.filter((line) => isLabourSource(line.source) && line.reason === 'counted' && !line.beforeStart);
+  const cents = new Map<string | null, bigint>();
+  for (const line of counted) cents.set(line.workOrderId, (cents.get(line.workOrderId) ?? 0n) + (moneyUnits(line.amount) ?? 0n));
+  const amountOf = (units: bigint) => Number(moneyText(units));
+  const orders = [...cents].map(([id, units]): LabourSpendingRow => {
+    const name = id === null ? null : names.get(id) ?? null;
+    return { id, name, href: id !== null && name !== null ? path('work-orders', id) : null, amount: amountOf(units) };
+  }).sort((a, b) => Number(a.id === null) - Number(b.id === null) || b.amount - a.amount || (a.id ?? '').localeCompare(b.id ?? ''));
+  return { amount: amountOf([...cents.values()].reduce((sum, units) => sum + units, 0n)), currency: counted[0]?.currency ?? null, orders };
+}
+
 /**
  * What part of Spent the listed records do not explain. `null` when that cannot be stated in one currency;
  * 0 when they explain all of it.
  */
-export function unexplainedSpending(spent: number | null, currency: string, records: readonly SpendingRecord[]): number | null {
+export function unexplainedSpending(spent: number | null, currency: string, records: readonly Pick<SpendingRecord, 'amount' | 'currency'>[]): number | null {
   if (spent === null || records.some((record) => record.currency !== currency)) return null;
   const rest = Math.round((spent - records.reduce((sum, record) => sum + record.amount, 0)) * 100) / 100;
   return rest === 0 ? 0 : rest;

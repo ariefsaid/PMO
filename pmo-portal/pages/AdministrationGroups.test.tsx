@@ -7,7 +7,7 @@ import { administrationNavigationSections, canEnterAdministrationSection, type A
 
 const viewport = vi.hoisted(() => ({ desktop: true }));
 vi.mock('@/src/hooks/useIsDesktop', () => ({ useIsDesktop: () => viewport.desktop }));
-const admin: AdministrationAccess = { isAdminViewer: true, isFinance: false, isOperator: false, canViewPeople: true, canFx: true, canManageCostAttribution: true, canManageDocumentCategories: true, canManageTaskTemplates: true, canManageScheduledReports: true };
+const admin: AdministrationAccess = { isAdminViewer: true, isFinance: false, isOperator: false, canViewPeople: true, canFx: true, canManageCostAttribution: true, canViewLabourCost: true, canManageDocumentCategories: true, canManageTaskTemplates: true, canManageScheduledReports: true };
 const finance: AdministrationAccess = { ...admin, isAdminViewer: false, isFinance: true, canManageDocumentCategories: false, canManageTaskTemplates: false, canManageScheduledReports: false };
 function Location() { return <span data-testid="location">{useLocation().pathname}{useLocation().search}</span>; }
 function mount(access: AdministrationAccess, entry = '/administration/people', section: string = 'people') {
@@ -64,7 +64,7 @@ describe('Administration groups and entry gates', () => {
   });
   it('keeps Finance section and direct-entry gates and hides admin work links', () => {
     viewport.desktop = true; mount(finance);
-    expect(administrationNavigationSections(finance)).toEqual(['people', 'document-types', 'exchange-rates', 'cost-attribution']);
+    expect(administrationNavigationSections(finance)).toEqual(['people', 'document-types', 'exchange-rates', 'labour-cost', 'cost-attribution']);
     expect(canEnterAdministrationSection('accounting', finance)).toBe(false);
     expect(canEnterAdministrationSection('stock-transfers', finance)).toBe(false);
     expect(canEnterAdministrationSection('stock-receiving', finance)).toBe(false);
@@ -93,6 +93,7 @@ describe('Administration groups and entry gates', () => {
       ['Billing target and steps', '/finance/billing-plan'],
       ['Billing steps', '/finance/billing-board'],
       ['exchange-rates', '/administration/exchange-rates'],
+      ['labour-cost', '/administration/labour-cost'],
       ['cost-attribution', '/administration/cost-attribution'],
     ].map((row) => row[0] === 'setup-workflows' ? ['Work order import and opening balances', row[1]] : row));
     expect(groupLinks('Purchasing').map((row) => row[1])).toEqual([

@@ -12073,6 +12073,78 @@ export type Database = {
           },
         ]
       }
+      labour_cost_changes: {
+        Row: {
+          actor_id: string | null
+          at: string
+          detail: Json
+          id: string
+          kind: string
+          org_id: string
+          profile_id: string | null
+          rate_id: string | null
+          worker_id: string | null
+        }
+        Insert: {
+          actor_id?: string | null
+          at?: string
+          detail?: Json
+          id?: string
+          kind: string
+          org_id: string
+          profile_id?: string | null
+          rate_id?: string | null
+          worker_id?: string | null
+        }
+        Update: {
+          actor_id?: string | null
+          at?: string
+          detail?: Json
+          id?: string
+          kind?: string
+          org_id?: string
+          profile_id?: string | null
+          rate_id?: string | null
+          worker_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "labour_cost_changes_actor_id_fkey"
+            columns: ["actor_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "labour_cost_changes_org_id_fkey"
+            columns: ["org_id"]
+            isOneToOne: false
+            referencedRelation: "organizations"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "labour_cost_changes_profile_id_fkey"
+            columns: ["profile_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "labour_cost_changes_worker_id_fkey"
+            columns: ["worker_id"]
+            isOneToOne: false
+            referencedRelation: "people"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "labour_cost_changes_worker_id_fkey"
+            columns: ["worker_id"]
+            isOneToOne: false
+            referencedRelation: "people_directory"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       labour_cost_classes: {
         Row: {
           archived_at: string | null
@@ -12108,6 +12180,77 @@ export type Database = {
           },
         ]
       }
+      labour_cost_days: {
+        Row: {
+          amount: number
+          hours: number
+          org_id: string
+          project_id: string
+          unpriced_hours: number
+          work_date: string
+        }
+        Insert: {
+          amount: number
+          hours: number
+          org_id: string
+          project_id: string
+          unpriced_hours: number
+          work_date: string
+        }
+        Update: {
+          amount?: number
+          hours?: number
+          org_id?: string
+          project_id?: string
+          unpriced_hours?: number
+          work_date?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "labour_cost_days_org_id_fkey"
+            columns: ["org_id"]
+            isOneToOne: false
+            referencedRelation: "organizations"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "labour_cost_days_project_id_fkey"
+            columns: ["project_id"]
+            isOneToOne: false
+            referencedRelation: "projects"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      labour_cost_days_stale: {
+        Row: {
+          first_date: string
+          id: number
+          last_date: string
+          org_id: string
+        }
+        Insert: {
+          first_date: string
+          id?: never
+          last_date: string
+          org_id: string
+        }
+        Update: {
+          first_date?: string
+          id?: never
+          last_date?: string
+          org_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "labour_cost_days_stale_org_id_fkey"
+            columns: ["org_id"]
+            isOneToOne: false
+            referencedRelation: "organizations"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       labour_cost_rates: {
         Row: {
           amount: number
@@ -12126,7 +12269,10 @@ export type Database = {
           person_id: string | null
           role_key: string | null
           subject_kind: string
+          worker_id: string | null
+          labour_rate_observed: Json | null
         }
+        ComputedFields: "labour_rate_observed"
         Insert: {
           amount: number
           archived_at?: string | null
@@ -12144,6 +12290,7 @@ export type Database = {
           person_id?: string | null
           role_key?: string | null
           subject_kind: string
+          worker_id?: string | null
         }
         Update: {
           amount?: number
@@ -12162,6 +12309,7 @@ export type Database = {
           person_id?: string | null
           role_key?: string | null
           subject_kind?: string
+          worker_id?: string | null
         }
         Relationships: [
           {
@@ -12192,22 +12340,42 @@ export type Database = {
             referencedRelation: "profiles"
             referencedColumns: ["id"]
           },
+          {
+            foreignKeyName: "labour_cost_rates_worker_id_fkey"
+            columns: ["worker_id"]
+            isOneToOne: false
+            referencedRelation: "people"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "labour_cost_rates_worker_id_fkey"
+            columns: ["worker_id"]
+            isOneToOne: false
+            referencedRelation: "people_directory"
+            referencedColumns: ["id"]
+          },
         ]
       }
       labour_cost_settings: {
         Row: {
+          count_from: string | null
+          count_in_project_cost: boolean
           enabled: boolean
           org_id: string
           updated_at: string
           updated_by: string | null
         }
         Insert: {
+          count_from?: string | null
+          count_in_project_cost?: boolean
           enabled?: boolean
           org_id?: string
           updated_at?: string
           updated_by?: string | null
         }
         Update: {
+          count_from?: string | null
+          count_in_project_cost?: boolean
           enabled?: boolean
           org_id?: string
           updated_at?: string
@@ -36241,6 +36409,7 @@ export type Database = {
           person_id: string | null
           role_key: string | null
           subject_kind: string
+          worker_id: string | null
         }[]
         SetofOptions: {
           from: "*"
@@ -36264,8 +36433,48 @@ export type Database = {
           worker_id: string
         }[]
       }
+      labour_cost_day_lines: {
+        Args: {
+          p_from: string
+          p_org: string
+          p_projects: string[]
+          p_to: string
+        }
+        Returns: {
+          amount: number
+          hours: number
+          project_id: string
+          work_date: string
+        }[]
+      }
+      labour_cost_days_refresh: { Args: never; Returns: undefined }
       labour_cost_enabled: { Args: { p_org: string }; Returns: boolean }
       labour_cost_gate: { Args: never; Returns: string }
+      labour_cost_lines: {
+        Args: {
+          p_from?: string
+          p_lock_org?: string
+          p_projects?: string[]
+          p_sources?: string[]
+          p_to?: string
+          p_workers?: string[]
+        }
+        Returns: {
+          amount: number
+          class_id: string
+          discipline_id: string
+          hours: number
+          profile_id: string
+          project_id: string
+          rate_id: string
+          rate_source: string
+          record_id: string
+          source: string
+          work_date: string
+          work_order_id: string
+          worker_id: string
+        }[]
+      }
       labour_cost_priced_lines: {
         Args: { p_project_id: string }
         Returns: {
@@ -36279,6 +36488,149 @@ export type Database = {
           work_order_id: string
         }[]
       }
+      labour_hour_price: {
+        Args: {
+          p_amount: number
+          p_basis: string
+          p_day_hours: number
+          p_month_hours: number
+        }
+        Returns: number
+      }
+      labour_last_approved_day: {
+        Args: { p_from: string; p_keys: string[]; p_org: string; p_to: string }
+        Returns: string
+      }
+      labour_may_be_settled: {
+        Args: { p_from: string; p_keys: string[]; p_org: string; p_to: string }
+        Returns: boolean
+      }
+      labour_own_person: {
+        Args: { p_org: string; p_profile: string; p_worker: string }
+        Returns: {
+          profile_id: string
+          worker_id: string
+        }[]
+      }
+      labour_own_rate_apply: {
+        Args: { p: Json; p_check?: boolean; p_org: string; p_until?: string }
+        Returns: Json
+      }
+      labour_own_rate_close: {
+        Args: {
+          p_end: string
+          r: Omit<
+            Database["public"]["Tables"]["labour_cost_rates"]["Row"],
+            Database["public"]["Tables"]["labour_cost_rates"]["ComputedFields"]
+          >
+        }
+        Returns: string
+      }
+      labour_count_apply: {
+        Args: {
+          p_fingerprint: string
+          p_from: string
+          p_mode: string
+          p_money_off: boolean
+        }
+        Returns: undefined
+      }
+      labour_count_double_check: { Args: { p_from: string }; Returns: Json }
+      labour_count_effect: {
+        Args: { p_from: string; p_mode: string; p_money_off: boolean }
+        Returns: Json
+      }
+      labour_count_lock: { Args: { p_org: string }; Returns: undefined }
+      labour_count_state: { Args: Record<PropertyKey, never>; Returns: Json }
+      labour_count_state_of: { Args: { p_org: string }; Returns: string }
+      labour_own_rate_for: {
+        Args: {
+          p_date: string
+          p_org: string
+          p_profile: string
+          p_worker: string
+        }
+        Returns: {
+          amount: number
+          archived_at: string | null
+          basis: string
+          class_id: string
+          created_at: string
+          created_by: string | null
+          day_hours: number
+          effective_from: string
+          effective_to: string | null
+          id: string
+          month_hours: number
+          org_id: string
+          overtime_multiplier: number
+          person_id: string | null
+          role_key: string | null
+          subject_kind: string
+          worker_id: string | null
+        }[]
+        SetofOptions: {
+          from: "*"
+          to: "labour_cost_rates"
+          isOneToOne: false
+          isSetofReturn: true
+        }
+      }
+      labour_own_rate_persons: {
+        Args: { p_org: string }
+        Returns: {
+          effective_from: string
+          effective_to: string
+          person: string
+          rank: number
+          rate_id: string
+        }[]
+      }
+      labour_own_rate_put: {
+        Args: {
+          p_check: boolean
+          p_keep_end: boolean
+          p_org: string
+          p_profile: string
+          p_rate: Omit<
+            Database["public"]["Tables"]["labour_cost_rates"]["Row"],
+            Database["public"]["Tables"]["labour_cost_rates"]["ComputedFields"]
+          >
+          p_rate_id: string
+          p_worker: string
+        }
+        Returns: Json
+      }
+      labour_own_rates_check: {
+        Args: { p_org: string; p_rates: Json }
+        Returns: Json
+      }
+      labour_own_rates_version: {
+        Args: { p_keys: string[]; p_org: string }
+        Returns: string
+      }
+      labour_person_keys: {
+        Args: { p_org: string; p_profile: string; p_worker: string }
+        Returns: string[]
+      }
+      labour_person_rates: {
+        Args: { p_profile: string; p_worker: string }
+        Returns: Json
+      }
+      labour_rate_entries: {
+        Args: {
+          p_as_of: string
+          p_org: string
+          p_profile?: string
+          p_worker?: string
+        }
+        Returns: {
+          entry: Json
+          hours: number
+          name: string
+        }[]
+      }
+      labour_project_cost_from: { Args: { p_org: string }; Returns: string }
       labour_rate_for: {
         Args: { p_date: string; p_org: string; p_user: string }
         Returns: {
@@ -36298,12 +36650,45 @@ export type Database = {
           person_id: string | null
           role_key: string | null
           subject_kind: string
+          worker_id: string | null
         }[]
         SetofOptions: {
           from: "*"
           to: "labour_cost_rates"
           isOneToOne: false
           isSetofReturn: true
+        }
+      }
+      labour_rate_import: {
+        Args: { p_rows: Json; p_save: boolean }
+        Returns: Json
+      }
+      labour_rate_input: {
+        Args: { p: Json; p_org: string }
+        Returns: {
+          amount: number
+          archived_at: string | null
+          basis: string
+          class_id: string
+          created_at: string
+          created_by: string | null
+          day_hours: number
+          effective_from: string
+          effective_to: string | null
+          id: string
+          month_hours: number
+          org_id: string
+          overtime_multiplier: number
+          person_id: string | null
+          role_key: string | null
+          subject_kind: string
+          worker_id: string | null
+        }
+        SetofOptions: {
+          from: "*"
+          to: "labour_cost_rates"
+          isOneToOne: true
+          isSetofReturn: false
         }
       }
       labour_rate_locked: {
@@ -36316,6 +36701,69 @@ export type Database = {
           p_role: string
         }
         Returns: boolean
+      }
+      labour_rate_observed: {
+        Args: {
+          r: Omit<
+            Database["public"]["Tables"]["labour_cost_rates"]["Row"],
+            Database["public"]["Tables"]["labour_cost_rates"]["ComputedFields"]
+          >
+        }
+        Returns: Json
+      }
+      labour_rate_people: { Args: Record<PropertyKey, never>; Returns: Json }
+      labour_rate_read_gate: {
+        Args: Record<PropertyKey, never>
+        Returns: string
+      }
+      labour_rates_version: {
+        Args: {
+          p_rates: Database["public"]["Tables"]["labour_cost_rates"]["Row"][]
+        }
+        Returns: string
+      }
+      labour_record_change: {
+        Args: {
+          p_actor: string
+          p_detail: Json
+          p_kind: string
+          p_org: string
+          p_profile: string
+          p_rate: string
+          p_worker: string
+        }
+        Returns: undefined
+      }
+      labour_refuse_settled: {
+        Args: { p_first: string; p_until: string }
+        Returns: undefined
+      }
+      labour_settled_changed: {
+        Args: {
+          p_before: Json
+          p_from: string
+          p_keys: string[]
+          p_org: string
+          p_to: string
+        }
+        Returns: string
+      }
+      labour_settled_changes: {
+        Args: {
+          p_before: Json
+          p_from: string
+          p_keys: string[]
+          p_org: string
+          p_to: string
+        }
+        Returns: {
+          work_date: string
+          worker_id: string
+        }[]
+      }
+      labour_settled_lines: {
+        Args: { p_from: string; p_keys: string[]; p_org: string; p_to: string }
+        Returns: Json
       }
       leave_authority: { Args: { p_person_id: string }; Returns: boolean }
       leave_authority_for_request: {
@@ -38434,6 +38882,7 @@ export type Database = {
         Args: { p_org_id: string }
         Returns: boolean
       }
+      org_has_erp_ledger: { Args: { p_org: string }; Returns: boolean }
       org_has_feature: {
         Args: { p_key: string; p_org_id: string }
         Returns: boolean
@@ -39184,6 +39633,42 @@ export type Database = {
       project_invoice_vat_lock_reason: {
         Args: { p_org: string; p_project: string }
         Returns: string
+      }
+      project_labour_cost: {
+        Args: { p_from: string; p_projects: string[]; p_to: string }
+        Returns: {
+          amount: number
+          as_of: string
+          category: Database["public"]["Enums"]["budget_category"]
+          count_from: string
+          hours: number
+          project_id: string
+          unpriced_hours: number
+        }[]
+      }
+      project_labour_cost_core: {
+        Args: { p_from: string; p_projects: string[]; p_to: string }
+        Returns: {
+          amount: number
+          as_of: string
+          category: Database["public"]["Enums"]["budget_category"]
+          count_from: string
+          hours: number
+          project_id: string
+          unpriced_hours: number
+        }[]
+      }
+      project_labour_cost_scoped: {
+        Args: { p_from: string; p_projects: string[]; p_to: string }
+        Returns: {
+          amount: number
+          as_of: string
+          category: Database["public"]["Enums"]["budget_category"]
+          count_from: string
+          hours: number
+          project_id: string
+          unpriced_hours: number
+        }[]
       }
       project_line_earned: {
         Args: { p_as_at?: string; p_project_id: string }
@@ -40683,6 +41168,10 @@ export type Database = {
       save_labour_assignment_if_current: { Args: { p: Json; p_expected: Json }; Returns: string }
       end_labour_assignment_if_current: { Args: { p_end: string; p_expected: Json; p_expected_intervals: Json }; Returns: undefined }
       archive_labour_assignment_if_current: { Args: { p_expected: Json; p_expected_intervals: Json }; Returns: undefined }
+      save_labour_person_rate: {
+        Args: { p: Json; p_version: string }
+        Returns: Json
+      }
       save_labour_rate_if_current: { Args: { p: Json; p_expected: Json }; Returns: string }
       end_labour_rate_if_current: { Args: { p_end: string; p_expected: Json; p_expected_intervals: Json }; Returns: undefined }
       archive_labour_rate_if_current: { Args: { p_expected: Json; p_expected_intervals: Json }; Returns: undefined }
@@ -43229,6 +43718,7 @@ export type Database = {
         Args: { p_project_id: string }
         Returns: {
           amount: string
+          before_start: boolean
           currency: string
           discipline_id: string
           labour_class_id: string

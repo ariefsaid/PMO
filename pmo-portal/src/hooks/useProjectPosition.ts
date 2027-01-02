@@ -56,12 +56,16 @@ export function useBudgetPosition(project: ProjectWithRefs, enabled = true, opti
         budgets.set(category.category, 0);
       }
     }
+    // Labour in project cost with no Labor budget still gets its row, also while none of its hours has a rate.
+    if (actuals?.labour && (Number(actuals.labour.hours) > 0 || actuals.labour.unknown) && !budgets.has('Labor')) budgets.set('Labor', 0);
     // #2066: the finances read names the currency its figures are really in (the Odoo company's on that ledger).
     // `rows` compare a figure only in the project currency; `spendRows` carry it in its own currency for the Budget tab.
     const spendCurrency = actuals?.currency ?? null;
     const same = spendCurrency === project.currency;
     const spendRows = [...budgets.keys()].map((category) => {
       const a = actuals?.categories.find((c) => c.category === category);
+      // Labour that counts but has no amount yet is nothing spent, not an unmapped category.
+      if (!a && category === 'Labor' && actuals?.labour) return { category, actual: 0 };
       return { category, actual: a?.mapped && a.amount !== null ? Number(a.amount) : null };
     });
     const rows: CategoryPosition[] = [...budgets.entries()].map(([category, budget], i) => ({ category, budget, actual: same ? spendRows[i].actual : null }));
@@ -94,6 +98,8 @@ export function useBudgetPosition(project: ProjectWithRefs, enabled = true, opti
       hasBudget: Boolean(active), canSeeActual, rows, budget, spent, displaySpent,
       ledgerBasis: budgetPosition?.ledgerBasis ?? null,
       spendRows, spendCurrency,
+      /** Labour inside the Labor category's spending; absent while the organisation does not count it. */
+      labour: actuals?.labour,
       // Spending is read but in another currency than the project's: stated as such, never as "not linked" or compared.
       currencyDiffers: spendCurrency !== null && !same && spendRows.some((r) => r.actual !== null),
       budgetAvailable: budgetPosition?.activeBudgetAmount != null && budgetPosition.budgetCurrency === project.currency,

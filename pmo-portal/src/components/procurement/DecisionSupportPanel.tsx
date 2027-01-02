@@ -331,7 +331,7 @@ export const DecisionSupportPanel: React.FC<DecisionSupportPanelProps> = ({
         <span>{formatNumberExact(budgetUsedPct)}%</span>{' '}<span>{formatCurrency(Number(reading?.spent), budgetCurrency)}</span>
       </span>
     ),
-    sub: t('decisionSupport.budgetUsedBasis', 'Recorded spending, before tax'),
+    sub: committed.spendingIncludesLabour ? t('decisionSupport.budgetUsedBasisLabour', 'Spent, including labour') : t('decisionSupport.budgetUsedBasis', 'Recorded spending, before tax'),
   } : budgetUsedReadFailed ? {
     key: 'budgetUsed',
     label: t('decisionSupport.budgetUsed', 'Budget used'),

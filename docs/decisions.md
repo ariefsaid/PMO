@@ -182,6 +182,10 @@ Feature: budget editing + accurate dashboard spend/margin. Schema has BOTH heade
 onward). Explicitly **excludes** `Draft/Requested/Approved/Vendor Quoted/Quote Selected` (not yet
 committed), `Rejected`, and `Cancelled`.
 - **Labor excluded** (consistent with OD-TS — timesheets are payroll/utilization, not project cost).
+- **AMENDMENT (2026-12-30, owner — labour joins project cost).** Where pay does not come from a connected accounting
+  system, and the organisation counts labour, project cost includes approved hours times rate from the start date the
+  organisation set. Hours without a rate and hours before that date are shown beside the cost and never added to it
+  (ADR-0120, point 2). Everywhere else the exclusion above stands.
 - **Project-level total** for MVP. Per-category roll-up into `budget_line_items.actual_amount` (mapping
   procurement spend → budget category) is a later refinement, not MVP.
 - Before the procurement-write module ships, `spent` reads 0/seed for a project with no committed

@@ -159,10 +159,49 @@ export interface ImportDescriptor<Input> {
     /** Under the disabled button when any row is not valid. */
     blocked: string;
   };
+  /**
+   * OPTIONAL server-decided rows: the server says what happens to each row, at preview and again at save. Supersedes
+   * `existingKeys`, `matchExisting` and `allOrNothing`; `toInput` and `create` are not called.
+   */
+  serverRows?: ServerRows;
   /** Mapped cells → the entity's create `Input` (trims, casts; emits NO org_id). */
   toInput: (cells: Record<string, string>) => Input;
   /** The entity's existing create repository fn. RLS stamps org_id + gates the role. */
   create: (input: Input) => Promise<unknown>;
+}
+
+export type RowCase = 'refused' | 'changed' | 'new' | 'unchanged';
+
+/** One row as the server receives it: cells keyed by field key, with the file's number reading applied. */
+export interface ServerRow { index: number; cells: Record<string, string> }
+
+export interface RowOutcome {
+  /** Data row index in the file (0-based), as sent. */
+  index: number;
+  case: RowCase;
+  /** "What happens", already in the reader's language. The reason for a refused row. */
+  effect: string;
+  /** What to show for a field: a looked-up name, or (`standard`) the value used for an empty cell. */
+  display?: Record<string, { text: string; standard?: boolean }>;
+}
+
+export interface ServerRows {
+  /** Rows per call, at most. Only a group larger than this goes over it, in a call of its own. */
+  batchSize: number;
+  /** Rows of one group stay in one call, in file order. */
+  groupOf: (cells: Record<string, string>) => string;
+  /** Order inside a group, compared as plain text; equal values keep the file order. */
+  orderOf?: (cells: Record<string, string>) => string;
+  /** Writes nothing. Must answer every row it is sent. */
+  check: (rows: ServerRow[]) => Promise<RowOutcome[]>;
+  /**
+   * Returns what really happened to each row, and must answer every row it is sent. A call that failed is sent
+   * again on "Continue the import", so a row that is already saved must come back as `unchanged`.
+   */
+  save: (rows: ServerRow[]) => Promise<RowOutcome[]>;
+  /** The confirm button: "Save 169 rates". */
+  confirmLabel: (count: number) => string;
+  resultLabels: Record<RowCase, string>;
 }
 
 /** One field an update would change, in the reader's words. */

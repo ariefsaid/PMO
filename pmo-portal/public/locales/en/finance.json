@@ -1407,6 +1407,25 @@
     "amount": "Amount",
     "showAll": "Show all records",
     "allYears": "The records are listed for all years together.",
-    "open": "See the records"
+    "open": "See the records",
+    "labour": {
+      "loadFailed": "Project cost could not be loaded",
+      "loadFailedSub": "Labour is not read yet, so the amount is not shown.",
+      "title": "Approved hours, since {{date}}",
+      "unknown": "Unknown",
+      "basis": "Hours times rate. Not the salary that was paid.",
+      "otherCurrency": "Rates are in {{rates}}, project in {{project}}. Labour is not added.",
+      "noWorkOrder": "No work order",
+      "unpriced_one": "{{hours}} hour has no rate yet.",
+      "unpriced_other": "{{hours}} hours have no rate yet.",
+      "openPeople": "See the people without a rate",
+      "unpricedOther_one": "{{hours}} hour has no rate yet. Finance fills in the rate.",
+      "unpricedOther_other": "{{hours}} hours have no rate yet. Finance fills in the rate.",
+      "notCounted": "Not counted yet",
+      "paid": "Paid",
+      "rowUnpriced_one": "{{hours}} hour without a rate, not counted",
+      "rowUnpriced_other": "{{hours}} hours without a rate, not counted",
+      "rowUnknown": "Labour is not added: its rates are in another currency"
+    }
   }
 }

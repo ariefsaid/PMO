@@ -1410,6 +1410,25 @@
     "amount": "Jumlah",
     "showAll": "Tampilkan semua catatan",
     "allYears": "Catatan ditampilkan untuk semua tahun sekaligus.",
-    "open": "Lihat catatan"
+    "open": "Lihat catatan",
+    "labour": {
+      "loadFailed": "Biaya proyek tidak dapat dimuat",
+      "loadFailedSub": "Tenaga kerja belum terbaca, jadi jumlahnya tidak ditampilkan.",
+      "title": "Jam yang disetujui, sejak {{date}}",
+      "unknown": "Belum diketahui",
+      "basis": "Jam dikali tarif. Bukan gaji yang dibayar.",
+      "otherCurrency": "Tarif dalam {{rates}}, proyek dalam {{project}}. Tenaga kerja tidak dijumlahkan.",
+      "noWorkOrder": "Tanpa perintah kerja",
+      "unpriced_one": "{{hours}} jam belum punya tarif.",
+      "unpriced_other": "{{hours}} jam belum punya tarif.",
+      "openPeople": "Lihat orang tanpa tarif",
+      "unpricedOther_one": "{{hours}} jam belum punya tarif. Keuangan mengisi tarifnya.",
+      "unpricedOther_other": "{{hours}} jam belum punya tarif. Keuangan mengisi tarifnya.",
+      "notCounted": "Belum dihitung",
+      "paid": "Dibayar",
+      "rowUnpriced_one": "{{hours}} jam tanpa tarif, belum dihitung",
+      "rowUnpriced_other": "{{hours}} jam tanpa tarif, belum dihitung",
+      "rowUnknown": "Tenaga kerja tidak dijumlahkan: tarifnya dalam mata uang lain"
+    }
   }
 }
