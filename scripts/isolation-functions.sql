@@ -127,12 +127,59 @@ create function pg_temp.line(state text, answer text) returns text language sql 
 -- The answer with the tables of A that changed: a function can write and answer nothing.
 create function pg_temp.ask(f _fn, vals text[], who uuid) returns text language sql as $$ select pg_temp.line(c.state, c.answer) || coalesce('|changed ' || c.touched, '') from pg_temp.call(f, vals, who, f.writes) c $$;
 
+-- The second try, only for a function that the search below leaves pending. It builds each argument from the names that the function uses:
+--   an id or a list of ids : the rows of A in the table that a column of that name points to (p_asset and asset_id are the same name).
+--   a jsonb                : a period of a year and every key that the text reads from it. A key that the text treats as optional stays away.
+--                            A key that is no id gets a value that fits the column of that name in a table that the function names.
+--   another list           : one value of its type.
+-- Without p_real each id is the unknown id. An id key without a table gives null: then the function stays pending.
+create function pg_temp.ids(f _fn, p_name text, p_real boolean) returns text[] language sql as $$
+  select case when p_real then array(select id::text from _ids where tbl = q.tbl order by n limit 200) else array['b0000000-0000-4000-8000-00000000dead'] end
+  from (select r.relname tbl from pg_constraint k join pg_attribute a on a.attrelid = k.conrelid and a.attnum = k.conkey[1] join pg_class c on c.oid = k.conrelid join pg_class r on r.oid = k.confrelid
+    where k.contype = 'f' and cardinality(k.conkey) = 1 and a.attname = regexp_replace(regexp_replace(p_name, '^p_', ''), '(_ids?|s)$', '') || '_id' and r.relname in (select tbl from _ids)
+    group by 1 order by bool_or(c.relname in (select w from _words where oid = f.oid)) desc, count(*) desc, 1 limit 1) q $$;
+create function pg_temp.made(f _fn, vals text[], p_real boolean) returns text[] language plpgsql as $$
+declare i int; k text; v text; o jsonb; ids text[]; begin
+  for i in 1..f.pronargs loop
+    if f.types[i-1] in ('uuid'::regtype, 'uuid[]'::regtype) then
+      ids := pg_temp.ids(f, f.names[i], p_real);
+      if ids is not null then vals[i] := case when f.types[i-1] = 'uuid'::regtype then ids[1] else ids::text end; end if;
+    elsif f.types[i-1] = 'jsonb'::regtype then
+      o := jsonb_build_object('from', current_date - 364, 'to', current_date);
+      for k in select distinct m[1] from regexp_matches(f.prosrc, format('\m%s\s*->>?\s*''([a-z_]+)''', f.names[i]), 'g') m where f.prosrc !~ format('\m%s\s*\?\s*''%s''', f.names[i], m[1]) loop
+        if k ~ '_ids?$' then
+          ids := pg_temp.ids(f, k, p_real);
+          if ids is null then return null; end if;
+          o := o || jsonb_build_object(k, case when k ~ '_id$' then to_jsonb(ids[1]) else to_jsonb(ids) end);
+        else
+          select case k when 'currency' then 'IDR' else coalesce((select (regexp_match(pg_get_constraintdef(c.oid), '''([a-z_]+)'''))[1] from pg_constraint c
+              where c.conrelid = a.attrelid and c.contype = 'c' and c.conkey = array[a.attnum] order by c.conname limit 1), pg_temp.first_value(a.atttypid)) end into v
+            from pg_attribute a join _tables t on t.oid = a.attrelid where a.attname = k and t.relname in (select w from _words where oid = f.oid) order by t.relname limit 1;
+          if found then o := o || jsonb_build_object(k, v); end if;
+        end if;
+      end loop;
+      vals[i] := o::text;
+    elsif vals[i] is null and i <= f.pronargs - f.pronargdefaults then
+      vals[i] := (select '{' || pg_temp.first_value(typelem) || '}' from pg_type where oid = f.types[i-1] and typcategory = 'A');
+    end if;
+  end loop;
+  return vals;
+end $$;
+
+-- A reads its cost in the ledger of its ERP, and then a function of PMO's own cost answers nothing. The second try of such a function takes the ledger away for a moment.
+create function pg_temp.ledger(p_status text) returns void language plpgsql as $$ begin
+  set local session_replication_role = replica;
+  update public.external_org_bindings set status = p_status where org_id = pg_temp.a() and status in ('active', 'disconnected') and activated_at is not null;
+  set local session_replication_role = origin;
+  update _held set h = pg_temp.holds(relname) where relname = 'external_org_bindings';
+end $$;
+
 create temp table _result (sig text, callable boolean, verdict text, why text, vals text[], b_answer text) on commit drop;
 do $$
 declare
   a_user constant uuid := 'a6120000-0000-4000-8000-0000000000a1'; b_user constant uuid := 'a6120000-0000-4000-8000-0000000000b1';
   unknown constant text := 'b0000000-0000-4000-8000-00000000dead';
-  f _fn; r record; c record; vals text[]; try text[]; none text[]; idpos int[]; cur text; a0 text; b0 text; b1 text; got text; round int; i int; reached boolean; v text; w text; seeker uuid;
+  f _fn; r record; c record; vals text[]; try text[]; none text[]; idpos int[]; cur text; a0 text; b0 text; b1 text; got text; round int; i int; reached boolean; has_id boolean; ledger boolean; v text; w text; seeker uuid;
 begin
   for f in select * from _fn where not callable order by sig loop
     -- No right to call it: the call itself must say so. The arguments hold values, because a call with only nulls may never run.
@@ -191,15 +238,26 @@ begin
         end loop;
       end loop;
     end loop;
-    b0 := pg_temp.ask(f, none, b_user);
-    r := pg_temp.call(f, vals, b_user, true); b1 := pg_temp.line(r.state, r.answer);
-    v := 'pending'; w := b1;
-    if r.touched is not null then v := 'fault'; w := 'changed ' || r.touched;
-    elsif exists (select 1 from regexp_matches(coalesce(r.answer, ''), '[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}', 'g') m join _ids on _ids.id = m[1]::uuid where position(m[1] in vals::text) = 0)
-      then v := 'fault'; w := 'returned an id of A';
-    elsif r.state = '42501' then v := 'refused';
-    elsif cardinality(idpos) = 0 then if r.state = 'ok' then v := 'own'; end if;
-    elsif reached and (b1 = b0 or r.state = 'P0002') then v := 'refused'; end if;
+    has_id := cardinality(idpos) > 0; ledger := false;
+    for attempt in 1..2 loop
+      b0 := pg_temp.ask(f, none, b_user);
+      r := pg_temp.call(f, vals, b_user, true); b1 := pg_temp.line(r.state, r.answer);
+      v := 'pending'; w := b1;
+      if r.touched is not null then v := 'fault'; w := 'changed ' || r.touched;
+      elsif exists (select 1 from regexp_matches(coalesce(r.answer, ''), '[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}', 'g') m join _ids on _ids.id = m[1]::uuid where position(m[1] in vals::text) = 0)
+        then v := 'fault'; w := 'returned an id of A';
+      elsif r.state = '42501' then v := 'refused';
+      elsif not has_id then if r.state = 'ok' then v := 'own'; end if;
+      elsif reached and (b1 = b0 or r.state = 'P0002') then v := 'refused'; end if;
+      exit when v <> 'pending' or attempt = 2;
+      try := pg_temp.made(f, vals, true); none := pg_temp.made(f, none, false);
+      exit when try is null or try = vals;
+      vals := try; has_id := vals <> none;
+      ledger := f.prosrc ~ 'org_reads_erp_ledger';
+      if ledger then perform pg_temp.ledger('disconnected'); end if;
+      reached := has_id and pg_temp.ask(f, vals, a_user) <> pg_temp.ask(f, none, a_user);
+    end loop;
+    if ledger then perform pg_temp.ledger('active'); end if;
     insert into _result values (f.sig, true, v, w, vals, b1);
   end loop;
 
