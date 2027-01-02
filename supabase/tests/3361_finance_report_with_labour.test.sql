@@ -8,7 +8,7 @@
 --   give the report the cost lines and not the sums .................... 'SUM-1 ...', 'SUM-2 ...'
 --   "security definer" on the new function ............................. 'RIGHT-1 ...'
 --   give project_plan_actual_sources the sums .......................... 'ROWS-1 ...'
-\set pfx 3311
+\set pfx 3361
 begin;
 create extension if not exists pgtap;
 select plan(10);
@@ -105,8 +105,8 @@ select is((select string_agg(coalesce(who, 'nobody') || ' ' || coalesce(refused_
 select is((select count(*) from reports r cross join lateral pg_temp.money(r.now) m where r.who = 'a4' and m.line ->> 'amount' is not null
              and m.line ->> 'source' in ('timesheet_entry', 'attendance_day', 'headcount_day') and (m.line ->> 'person_id' is not null or m.line ->> 'record_id' is not null or m.line ->> 'labour_class_id' is not null or m.line ->> 'quantity' is not null)),
   0::bigint, 'RIGHT-2 a Project Manager gets labour money without a person, a record, a class or hours');
-select is((select string_agg(r, ' ') from unnest(array['anon', 'authenticated', 'service_role']) r where has_function_privilege(r, 'public.get_projects_plan_actual_sources(uuid[], boolean)', 'execute'))
-          || (select case when p.prosecdef then ' definer' else ' invoker' end from pg_proc p where p.oid = 'public.get_projects_plan_actual_sources(uuid[], boolean)'::regprocedure),
+select is((select string_agg(r, ' ') from unnest(array['anon', 'authenticated', 'service_role']) r where has_function_privilege(r, 'public.plan_actual_sources_read(uuid[], boolean)', 'execute'))
+          || (select case when p.prosecdef then ' definer' else ' invoker' end from pg_proc p where p.oid = 'public.plan_actual_sources_read(uuid[], boolean)'::regprocedure),
   'authenticated service_role invoker', 'RIGHT-3 only signed-in people call the new function, and it runs with their rights');
 
 -- ── the other reader ────────────────────────────────────────────────────────────────────────────────
@@ -114,6 +114,6 @@ select pg_temp.act_as('a3');
 select is((select count(*) from public.project_plan_actual_sources(array[pg_temp.lid('c1')]) s cross join lateral jsonb_array_elements(s.sources #> '{money,data}') l),
   (select count(*) from public.work_order_cost_amounts(pg_temp.lid('c1'))), 'ROWS-1 the page of a project still gets one line for each record');
 select results_eq($$select project_id, sources from public.project_plan_actual_sources(array[pg_temp.lid('c1'), pg_temp.lid('c2')])$$,
-  $$select project_id, sources from public.get_projects_plan_actual_sources(array[pg_temp.lid('c1'), pg_temp.lid('c2')], false)$$, 'ROWS-2 and both functions give that answer');
+  $$select project_id, sources from public.plan_actual_sources_read(array[pg_temp.lid('c1'), pg_temp.lid('c2')], false)$$, 'ROWS-2 and both functions give that answer');
 select * from finish();
 rollback;

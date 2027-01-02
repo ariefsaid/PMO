@@ -101,5 +101,5 @@ begin
                ) q)) else s.sources end), '{}'::jsonb)
         from public.project_plan_actual_sources(v_ids) s));
 end $$;
-drop function public.get_projects_plan_actual_sources(uuid[], boolean);
+drop function public.plan_actual_sources_read(uuid[], boolean);
 commit;
