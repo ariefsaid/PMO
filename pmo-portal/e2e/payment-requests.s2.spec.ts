@@ -84,7 +84,7 @@ const openFromApprovals = async (page: Page) => {
   const row = page.getByText(new RegExp(`· ${DESCRIPTION}$`)).first();
   await expect(row).toBeVisible({ timeout: 30_000 });
   await row.click();
-  await expect(page.getByTestId('payment-request-facts').first()).toContainText(/Rina · Steps project .*1,110,000/);
+  await expect(page.getByTestId('payment-request-facts').first()).toContainText(/Rina.*1,110,000.*Steps project /);
   await page.getByRole('link', { name: /^Open payment request/ }).first().click();
 };
 const noRequestWaits = async (page: Page) => {
