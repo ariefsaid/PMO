@@ -50,11 +50,13 @@ export const Breadcrumb: React.FC<BreadcrumbProps> = ({ parts, className }) => {
   const canOpen = (href: string | undefined): boolean => canOpenBreadcrumbParent(href, realRole);
   // Pending/not-found crumbs carry shared shell vocabulary keys that routeMatch attaches
   // dynamically (object properties), which catalogue extraction cannot see — so resolve those
-  // two through the literal t() references below (same parser-visible pattern as Rail's
+  // through the literal t() references below (same parser-visible pattern as Rail's
   // staticNavLabels). Every other crumb localizes through its own attached key.
   const STATE_CRUMBS: Record<string, string> = {
     'shell.breadcrumb.recordLoading': t('shell.breadcrumb.recordLoading', 'Loading…'),
     'shell.breadcrumb.recordNotFound': t('shell.breadcrumb.recordNotFound', 'Not found'),
+    // The New procurement page: this crumb is the only user of its key.
+    'projectDetail.procurement.newRequest': t('projectDetail.procurement.newRequest', 'New procurement'),
   };
   const filteredModule = typeof window === 'undefined'
     ? undefined
@@ -70,7 +72,7 @@ export const Breadcrumb: React.FC<BreadcrumbProps> = ({ parts, className }) => {
       const onIncident = typeof window !== 'undefined' && /^\/incidents\/[^/]+$/.test(window.location.pathname) && part === visibleParts[visibleParts.length - 1];
       return onIncident ? t(`incidents:type.${part.label}`, part.label) : part.label;
     }
-    // The two state crumbs come from the pre-resolved literal references above;
+    // These crumbs come from the pre-resolved literal references above;
     // every other crumb localizes through its own attached key.
     return STATE_CRUMBS[part.i18nKey] ?? t(part.i18nKey, part.label);
   };
