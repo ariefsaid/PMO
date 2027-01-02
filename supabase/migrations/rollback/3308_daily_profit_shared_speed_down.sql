@@ -224,10 +224,6 @@ AS $function$
           where p.id = p_project and p.org_id = (select public.auth_org_id()))
         and public.actor_holds_job_role('operational_manager')), false)                                -- mut:ds_om_revenue
 $function$;
-create or replace function public.dp_may_read(p_project uuid) returns boolean
-  language sql stable security definer set search_path = public, pg_temp as $$
-  select coalesce(public.dsr_may_see_daily_revenue(p_project) and (select public.actor_shown_prices()), false)  -- mut:dp_read_prices
-$$;
 create or replace function public.dp_split_amount(p_amount numeric, p_weights numeric[]) returns numeric[]
   language sql immutable set search_path = public, pg_temp as $$
   with w as (select u.i, coalesce(u.w, 0) as w from unnest(p_weights) with ordinality u(w, i)),

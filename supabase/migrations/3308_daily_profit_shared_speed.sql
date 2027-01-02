@@ -6,11 +6,10 @@
 --   dsr_line_amount           (1041) without its settings it is a part of the query, not a call for each line. Each name in it has its schema.
 --   dsr_line_rate             (2132) the same rules as one query, which becomes a part of the query that asks. Every caller runs as the owner.
 --   dp_split_amount           (3270) one loop over the weights. The largest weight, and the first of equal ones, takes the rest.
---   dsr_may_see_revenue (2046), dsr_may_see_daily_revenue (3185), dp_may_read (3270) ask their one project from dsr_revenue_projects and
---                             dp_readable_projects (3295), which answer for a set. The rule of each right stands in one place.
+--   dsr_may_see_revenue (2046) and dsr_may_see_daily_revenue (3185) ask their one project from dsr_revenue_projects (3295), which answers for a set.
+--                             The rule of both rights stands in one place. dp_may_read (3270) stays and asks dsr_may_see_daily_revenue.
 -- Test: supabase/tests/3308_daily_profit_shared_speed.test.sql, and the call counts in 3307. Rollback: rollback/3308_daily_profit_shared_speed_down.sql.
 --
--- drops: dp_may_read(uuid) | "select coalesce(public.dsr_may_see_daily_revenue(p_project) and (select public.actor_shown_prices()), false)" | The rule stands in dp_readable_projects (3295).
 -- drops: dp_split_amount(numeric,numeric[]) | "with w as (select u.i, coalesce(u.w, 0) as w from unnest(p_weights) with ordinality u(w, i))," | The same split in one loop.
 -- drops: dp_split_amount(numeric,numeric[]) | "t as (select sum(w.w) as total, (array_agg(w.i order by w.w desc, w.i))[1] as largest from w)," | The same split in one loop.
 -- drops: dp_split_amount(numeric,numeric[]) | "parts as (select w.i, round(p_amount * w.w / t.total, 2) as part, w.i = t.largest as takes_rest from w cross join t where t.total > 0)" | The same split in one loop.
@@ -298,8 +297,4 @@ $$;
 create or replace function public.dsr_may_see_daily_revenue(p_project uuid) returns boolean
   language sql stable security definer set search_path = public, pg_temp as $$
   select exists (select 1 from public.dsr_revenue_projects(array[p_project], true))
-$$;
-create or replace function public.dp_may_read(p_project uuid) returns boolean
-  language sql stable security definer set search_path = public, pg_temp as $$
-  select exists (select 1 from public.dp_readable_projects(array[p_project]))
 $$;
