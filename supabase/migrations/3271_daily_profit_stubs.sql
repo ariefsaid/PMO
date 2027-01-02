@@ -467,32 +467,92 @@ begin
 end $$;
 
 -- ── grants ──────────────────────────────────────────────────────────────────────────────────────────
-revoke all on function public.dp_cost_people(uuid, uuid[], date, date), public.dp_cost_machines(uuid, uuid[], date, date), public.dp_cost_fuel(uuid, uuid[], date, date),
-  public.dp_cost_subcontract(uuid, uuid[], date, date), public.dp_cost_materials(uuid, uuid[], date, date), public.dp_cost_expenses(uuid, uuid[], date, date),
-  public.dp_cost_core(uuid, uuid[], date, date), public.dp_revenue_days(uuid, uuid[], date, date), public.dp_day_state(uuid, uuid[], date, date),
-  public.dp_day_figures(uuid, uuid[], date, date), public.dp_person_rate_segments(uuid, uuid[], date, date), public.dp_people_hours(uuid, uuid[], date, date),
-  public.dp_left_out_people(uuid, date, date), public.dp_left_out_machines(uuid, date, date), public.dp_unsettled_advances(uuid, uuid),
-  public.dp_erp_only_total(uuid, uuid, date, date), public.dp_waiting_bills(uuid, uuid[], date, date),
-  public.daily_profit_settle(uuid, date, date), public.daily_profit_settle_all() from public, anon, authenticated;
-grant execute on function public.dp_cost_people(uuid, uuid[], date, date), public.dp_cost_machines(uuid, uuid[], date, date), public.dp_cost_fuel(uuid, uuid[], date, date),
-  public.dp_cost_subcontract(uuid, uuid[], date, date), public.dp_cost_materials(uuid, uuid[], date, date), public.dp_cost_expenses(uuid, uuid[], date, date),
-  public.dp_cost_core(uuid, uuid[], date, date), public.dp_revenue_days(uuid, uuid[], date, date), public.dp_day_state(uuid, uuid[], date, date),
-  public.dp_day_figures(uuid, uuid[], date, date), public.dp_person_rate_segments(uuid, uuid[], date, date), public.dp_people_hours(uuid, uuid[], date, date),
-  public.dp_left_out_people(uuid, date, date), public.dp_left_out_machines(uuid, date, date), public.dp_unsettled_advances(uuid, uuid),
-  public.dp_erp_only_total(uuid, uuid, date, date), public.dp_waiting_bills(uuid, uuid[], date, date),
-  public.daily_profit_settle(uuid, date, date), public.daily_profit_settle_all() to service_role;
+revoke all on function public.dp_cost_people(uuid, uuid[], date, date) from public, anon, authenticated;
+revoke all on function public.dp_cost_machines(uuid, uuid[], date, date) from public, anon, authenticated;
+revoke all on function public.dp_cost_fuel(uuid, uuid[], date, date) from public, anon, authenticated;
+revoke all on function public.dp_cost_subcontract(uuid, uuid[], date, date) from public, anon, authenticated;
+revoke all on function public.dp_cost_materials(uuid, uuid[], date, date) from public, anon, authenticated;
+revoke all on function public.dp_cost_expenses(uuid, uuid[], date, date) from public, anon, authenticated;
+revoke all on function public.dp_cost_core(uuid, uuid[], date, date) from public, anon, authenticated;
+revoke all on function public.dp_revenue_days(uuid, uuid[], date, date) from public, anon, authenticated;
+revoke all on function public.dp_day_state(uuid, uuid[], date, date) from public, anon, authenticated;
+revoke all on function public.dp_day_figures(uuid, uuid[], date, date) from public, anon, authenticated;
+revoke all on function public.dp_person_rate_segments(uuid, uuid[], date, date) from public, anon, authenticated;
+revoke all on function public.dp_people_hours(uuid, uuid[], date, date) from public, anon, authenticated;
+revoke all on function public.dp_left_out_people(uuid, date, date) from public, anon, authenticated;
+revoke all on function public.dp_left_out_machines(uuid, date, date) from public, anon, authenticated;
+revoke all on function public.dp_unsettled_advances(uuid, uuid) from public, anon, authenticated;
+revoke all on function public.dp_erp_only_total(uuid, uuid, date, date) from public, anon, authenticated;
+revoke all on function public.dp_waiting_bills(uuid, uuid[], date, date) from public, anon, authenticated;
+revoke all on function public.daily_profit_settle(uuid, date, date) from public, anon, authenticated;
+revoke all on function public.daily_profit_settle_all() from public, anon, authenticated;
+grant execute on function public.dp_cost_people(uuid, uuid[], date, date) to service_role;
+grant execute on function public.dp_cost_machines(uuid, uuid[], date, date) to service_role;
+grant execute on function public.dp_cost_fuel(uuid, uuid[], date, date) to service_role;
+grant execute on function public.dp_cost_subcontract(uuid, uuid[], date, date) to service_role;
+grant execute on function public.dp_cost_materials(uuid, uuid[], date, date) to service_role;
+grant execute on function public.dp_cost_expenses(uuid, uuid[], date, date) to service_role;
+grant execute on function public.dp_cost_core(uuid, uuid[], date, date) to service_role;
+grant execute on function public.dp_revenue_days(uuid, uuid[], date, date) to service_role;
+grant execute on function public.dp_day_state(uuid, uuid[], date, date) to service_role;
+grant execute on function public.dp_day_figures(uuid, uuid[], date, date) to service_role;
+grant execute on function public.dp_person_rate_segments(uuid, uuid[], date, date) to service_role;
+grant execute on function public.dp_people_hours(uuid, uuid[], date, date) to service_role;
+grant execute on function public.dp_left_out_people(uuid, date, date) to service_role;
+grant execute on function public.dp_left_out_machines(uuid, date, date) to service_role;
+grant execute on function public.dp_unsettled_advances(uuid, uuid) to service_role;
+grant execute on function public.dp_erp_only_total(uuid, uuid, date, date) to service_role;
+grant execute on function public.dp_waiting_bills(uuid, uuid[], date, date) to service_role;
+grant execute on function public.daily_profit_settle(uuid, date, date) to service_role;
+grant execute on function public.daily_profit_settle_all() to service_role;
 
-revoke all on function public.daily_profit_page(jsonb), public.daily_profit_projects(jsonb), public.daily_profit_day(jsonb), public.daily_profit_changes(jsonb),
-  public.daily_profit_left_out(jsonb), public.get_daily_profit_setup(), public.get_people_home_projects(uuid), public.get_equipment_home_projects(uuid),
-  public.get_equipment_monthly_costs(uuid), public.get_dp_bill_covers(uuid), public.save_equipment_monthly_cost(jsonb), public.end_equipment_monthly_cost(uuid, date),
-  public.save_people_home_project(jsonb), public.save_equipment_home_project(jsonb), public.save_fuel_price(jsonb), public.archive_fuel_price(uuid),
-  public.save_daily_profit_settings(jsonb), public.save_daily_cost_group(jsonb), public.save_dp_bill_cover(jsonb), public.remove_dp_bill_cover(uuid),
-  public.set_work_weekdays(smallint[]), public.people_home_project_check(jsonb), public.people_home_project_apply(jsonb),
-  public.equipment_home_project_check(jsonb), public.equipment_home_project_apply(jsonb) from public, anon;
-grant execute on function public.daily_profit_page(jsonb), public.daily_profit_projects(jsonb), public.daily_profit_day(jsonb), public.daily_profit_changes(jsonb),
-  public.daily_profit_left_out(jsonb), public.get_daily_profit_setup(), public.get_people_home_projects(uuid), public.get_equipment_home_projects(uuid),
-  public.get_equipment_monthly_costs(uuid), public.get_dp_bill_covers(uuid), public.save_equipment_monthly_cost(jsonb), public.end_equipment_monthly_cost(uuid, date),
-  public.save_people_home_project(jsonb), public.save_equipment_home_project(jsonb), public.save_fuel_price(jsonb), public.archive_fuel_price(uuid),
-  public.save_daily_profit_settings(jsonb), public.save_daily_cost_group(jsonb), public.save_dp_bill_cover(jsonb), public.remove_dp_bill_cover(uuid),
-  public.set_work_weekdays(smallint[]), public.people_home_project_check(jsonb), public.people_home_project_apply(jsonb),
-  public.equipment_home_project_check(jsonb), public.equipment_home_project_apply(jsonb) to authenticated, service_role;
+revoke all on function public.daily_profit_page(jsonb) from public, anon;
+revoke all on function public.daily_profit_projects(jsonb) from public, anon;
+revoke all on function public.daily_profit_day(jsonb) from public, anon;
+revoke all on function public.daily_profit_changes(jsonb) from public, anon;
+revoke all on function public.daily_profit_left_out(jsonb) from public, anon;
+revoke all on function public.get_daily_profit_setup() from public, anon;
+revoke all on function public.get_people_home_projects(uuid) from public, anon;
+revoke all on function public.get_equipment_home_projects(uuid) from public, anon;
+revoke all on function public.get_equipment_monthly_costs(uuid) from public, anon;
+revoke all on function public.get_dp_bill_covers(uuid) from public, anon;
+revoke all on function public.save_equipment_monthly_cost(jsonb) from public, anon;
+revoke all on function public.end_equipment_monthly_cost(uuid, date) from public, anon;
+revoke all on function public.save_people_home_project(jsonb) from public, anon;
+revoke all on function public.save_equipment_home_project(jsonb) from public, anon;
+revoke all on function public.save_fuel_price(jsonb) from public, anon;
+revoke all on function public.archive_fuel_price(uuid) from public, anon;
+revoke all on function public.save_daily_profit_settings(jsonb) from public, anon;
+revoke all on function public.save_daily_cost_group(jsonb) from public, anon;
+revoke all on function public.save_dp_bill_cover(jsonb) from public, anon;
+revoke all on function public.remove_dp_bill_cover(uuid) from public, anon;
+revoke all on function public.set_work_weekdays(smallint[]) from public, anon;
+revoke all on function public.people_home_project_check(jsonb) from public, anon;
+revoke all on function public.people_home_project_apply(jsonb) from public, anon;
+revoke all on function public.equipment_home_project_check(jsonb) from public, anon;
+revoke all on function public.equipment_home_project_apply(jsonb) from public, anon;
+grant execute on function public.daily_profit_page(jsonb) to authenticated, service_role;
+grant execute on function public.daily_profit_projects(jsonb) to authenticated, service_role;
+grant execute on function public.daily_profit_day(jsonb) to authenticated, service_role;
+grant execute on function public.daily_profit_changes(jsonb) to authenticated, service_role;
+grant execute on function public.daily_profit_left_out(jsonb) to authenticated, service_role;
+grant execute on function public.get_daily_profit_setup() to authenticated, service_role;
+grant execute on function public.get_people_home_projects(uuid) to authenticated, service_role;
+grant execute on function public.get_equipment_home_projects(uuid) to authenticated, service_role;
+grant execute on function public.get_equipment_monthly_costs(uuid) to authenticated, service_role;
+grant execute on function public.get_dp_bill_covers(uuid) to authenticated, service_role;
+grant execute on function public.save_equipment_monthly_cost(jsonb) to authenticated, service_role;
+grant execute on function public.end_equipment_monthly_cost(uuid, date) to authenticated, service_role;
+grant execute on function public.save_people_home_project(jsonb) to authenticated, service_role;
+grant execute on function public.save_equipment_home_project(jsonb) to authenticated, service_role;
+grant execute on function public.save_fuel_price(jsonb) to authenticated, service_role;
+grant execute on function public.archive_fuel_price(uuid) to authenticated, service_role;
+grant execute on function public.save_daily_profit_settings(jsonb) to authenticated, service_role;
+grant execute on function public.save_daily_cost_group(jsonb) to authenticated, service_role;
+grant execute on function public.save_dp_bill_cover(jsonb) to authenticated, service_role;
+grant execute on function public.remove_dp_bill_cover(uuid) to authenticated, service_role;
+grant execute on function public.set_work_weekdays(smallint[]) to authenticated, service_role;
+grant execute on function public.people_home_project_check(jsonb) to authenticated, service_role;
+grant execute on function public.people_home_project_apply(jsonb) to authenticated, service_role;
+grant execute on function public.equipment_home_project_check(jsonb) to authenticated, service_role;
+grant execute on function public.equipment_home_project_apply(jsonb) to authenticated, service_role;
