@@ -82,3 +82,8 @@ export const usePaymentBill = (procurementId: string) => useShared(`bill:${procu
 /** The tax chosen for a bill and not saved yet. */
 export const useShareChosenTax = (billId: string, amount: number | null) => useShare(`tax:${billId}`, amount);
 export const useChosenTax = (billId: string | null) => useShared(billId && `tax:${billId}`) as number | undefined;
+/** The same for several bills: only a bill with a chosen tax is in the map. */
+export function useChosenTaxes(billIds: readonly string[]): ReadonlyMap<string, number> {
+  const taxes = useSyncExternalStore(subscribe, () => billIds.map((id) => shared.get(`tax:${id}`) ?? '').join(' ')).split(' ');
+  return new Map(billIds.flatMap((id, index) => (taxes[index] ? [[id, Number(taxes[index])] as const] : [])));
+}

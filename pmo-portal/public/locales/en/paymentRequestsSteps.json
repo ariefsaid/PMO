@@ -9,7 +9,8 @@
     "lowerTax": "Lower the withheld tax",
     "referenceRequired": "Fill in the bank reference.",
     "amountRequired": "Fill in the amount.",
-    "now": "Amount paid now"
+    "now": "Amount paid now",
+    "amountAfterTax": "Choose the withheld tax. It decides the amount that the supplier receives."
   },
   "amounts": {
     "total": "Invoice total",

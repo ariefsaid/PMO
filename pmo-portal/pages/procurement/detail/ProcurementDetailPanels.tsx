@@ -281,16 +281,25 @@ export const ProcurementMoneySummary: React.FC<ProcurementMoneySummaryProps> = (
     erpDocuments: linkedDocuments.map((doc) => ({ doctype: doc.doctype, grand_total: doc.grandTotal, outstanding_amount: doc.outstanding })),
   };
   const money = procurementMoney(moneyInput);
-  // #3864: the Unpaid figure is what the next payment settles: the bills with the tax of an exclusive-tax bill, less the payments.
+  // #3864: the Unpaid figure is what the next payment settles: the bills with the tax of an exclusive-tax bill, less the withheld tax and the payments.
   // A voided bill is not owed, so it leaves this figure with its tax. The other figures read the bills as they did before.
   const owed = unpaidWithTax({
     ...moneyInput,
     procurement_invoices: procurement.invoices.map((row) => ({
-      amount: row.amount, voided_at: row.voided_at, tax_treatment: row.tax_treatment, tax_amount: row.tax_amount,
+      amount: row.amount, voided_at: row.voided_at, tax_treatment: row.tax_treatment, tax_amount: row.tax_amount, withheld_amount: row.withheld_amount,
     })),
   });
   const unpaidAmount = owed && !money.unpaid.unknown ? owed.amount : money.unpaid.amount;
   const unpaidTaxed = owed !== null && owed.breakdown && owed.tax > 0;
+  // One whole sentence for each shape of the sum, so that a translator can reorder it.
+  const unpaidSum = () => {
+    if (!owed?.breakdown || (owed.tax <= 0 && owed.withheld <= 0)) return null;
+    const show = (value: number) => formatCurrency(value, procurement.currency);
+    const values = { net: show(owed.net), tax: show(owed.tax), withheld: show(owed.withheld), paid: show(owed.paid) };
+    if (owed.withheld <= 0) return owed.paid > 0 ? t('money.unpaidSum', 'Before tax {{net}} + tax {{tax}} − paid {{paid}}', values) : t('money.unpaidSumNoPaid', 'Before tax {{net}} + tax {{tax}}', values);
+    if (owed.tax <= 0) return owed.paid > 0 ? t('money.unpaidSumInvoicedWithheld', 'Invoiced {{net}} − withheld tax {{withheld}} − paid {{paid}}', values) : t('money.unpaidSumInvoicedWithheldNoPaid', 'Invoiced {{net}} − withheld tax {{withheld}}', values);
+    return owed.paid > 0 ? t('money.unpaidSumWithheld', 'Before tax {{net}} + tax {{tax}} − withheld tax {{withheld}} − paid {{paid}}', values) : t('money.unpaidSumWithheldNoPaid', 'Before tax {{net}} + tax {{tax}} − withheld tax {{withheld}}', values);
+  };
   const requestedStartedLater = procurement.purchase_requests.length === 0 && (
     procurement.purchase_orders.length + procurement.invoices.length + procurement.payments.length + linkedDocuments.length > 0
   );
@@ -366,13 +375,7 @@ export const ProcurementMoneySummary: React.FC<ProcurementMoneySummaryProps> = (
                     </Figure>
                   </p>
                   {kind === 'paid' && billTax > 0 && (figure.amount ?? 0) > 0 && <p className="mt-0.5 text-control text-muted-foreground" data-testid="money-paid-tax">{t('money.paidIncludesTax', 'Includes {{tax}} tax', { tax: formatCurrency(billTax, procurement.currency) })}</p>}
-                  {kind === 'unpaid' && unpaidTaxed && owed && (
-                    <p className="mt-0.5 text-control text-muted-foreground" data-testid="money-unpaid-sum">
-                      {owed.paid > 0
-                        ? t('money.unpaidSum', 'Before tax {{net}} + tax {{tax}} − paid {{paid}}', { net: formatCurrency(owed.net, procurement.currency), tax: formatCurrency(owed.tax, procurement.currency), paid: formatCurrency(owed.paid, procurement.currency) })
-                        : t('money.unpaidSumNoPaid', 'Before tax {{net}} + tax {{tax}}', { net: formatCurrency(owed.net, procurement.currency), tax: formatCurrency(owed.tax, procurement.currency) })}
-                    </p>
-                  )}
+                  {kind === 'unpaid' && unpaidSum() && <p className="mt-0.5 text-control text-muted-foreground" data-testid="money-unpaid-sum">{unpaidSum()}</p>}
                   {kind === 'unpaid' && nextDueDate && <p className={`mt-0.5 text-control ${overdueDays > 0 ? 'font-medium text-destructive' : 'text-muted-foreground'}`}>
                     {overdueDays > 0
                       ? t('money.overdue', { defaultValue: 'Overdue {{days}} days · due {{date}}', days: overdueDays, date: showDate(nextDueDate) })

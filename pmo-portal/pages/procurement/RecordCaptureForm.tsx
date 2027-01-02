@@ -4,7 +4,7 @@ import { BillHoldNotice } from './BillHoldNotice';
 import { parseRefusal, useRefusalText } from '@/src/lib/refusals';
 import { useVendorInvoiceCapture } from './useVendorInvoiceCapture';
 import { PaymentCaptureFields } from './PaymentCaptureFields';
-import { billUnpaidWithTax } from '@/src/lib/procurement/procurementMoney';
+import { billSupplierUnpaid } from '@/src/lib/procurement/procurementMoney';
 import { collectStepEntries, paymentTaxKey, useChosenTax, useSharePaymentBill, useStepReason } from '@/pages/payment-requests/steps/stepEntry';
 import { VendorInvoiceCaptureFields } from './VendorInvoiceCaptureFields';
 /**
@@ -346,8 +346,7 @@ export const RecordCaptureForm: React.FC<RecordCaptureFormProps> = ({
   const [referenceError, setReferenceError] = useState<string | undefined>(undefined);
   const [amountTyped, setAmountTyped] = useState(false);
   const erpOutstanding = paymentBillRequired && requestBill?.erp_outstanding_amount != null ? Number(requestBill.erp_outstanding_amount) : null;
-  const unpaid = requestBill ? billUnpaidWithTax(requestBill, invoices, payments ?? []) : null;
-  const supplierReceives = !requestBill || taxReason !== null || unpaid === null ? null : erpOutstanding ?? Math.max(unpaid - (chosenTax ?? Number(requestBill.withheld_amount ?? 0)), 0);
+  const supplierReceives = !requestBill || taxReason !== null ? null : erpOutstanding ?? billSupplierUnpaid(requestBill, invoices, payments ?? [], chosenTax);
   useEffect(() => {
     if (supplierReceives === null || amountTyped) return;
     setAmountStr(formatMoneyInputValue(supplierReceives));
@@ -701,7 +700,7 @@ export const RecordCaptureForm: React.FC<RecordCaptureFormProps> = ({
           onOutstandingAmount={(formatted) => { setAmountStr(formatted); setAmountError(undefined); }}
           billUnpaid={payments ? (billId) => {
             const bill = invoices.find((inv) => inv.id === billId);
-            return bill && !bill.payment_request_id ? billUnpaidWithTax(bill, invoices, payments) : null;
+            return bill && !bill.payment_request_id ? billSupplierUnpaid(bill, invoices, payments) : null;
           } : undefined}
         />
       )}

@@ -9,7 +9,8 @@
     "lowerTax": "Kurangi pajak dipotong",
     "referenceRequired": "Isi referensi bank.",
     "amountRequired": "Isi jumlah.",
-    "now": "Jumlah dibayar sekarang"
+    "now": "Jumlah dibayar sekarang",
+    "amountAfterTax": "Pilih pajak dipotong. Pajak itu menentukan jumlah yang diterima supplier."
   },
   "amounts": {
     "total": "Total invoice",

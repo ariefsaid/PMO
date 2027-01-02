@@ -28,7 +28,7 @@ export type ProcurementWithRefs = ProcurementRow & {
   purchase_requests?: Pick<Tables<'purchase_requests'>, 'amount' | 'date' | 'created_at' | 'external_ref'>[];
   purchase_orders?: Pick<Tables<'purchase_orders'>, 'amount' | 'date' | 'created_at' | 'external_ref'>[];
   receipts?: Pick<Tables<'procurement_receipts'>, 'receipt_date' | 'created_at'>[];
-  procurement_invoices?: (Pick<Tables<'procurement_invoices'>, 'amount' | 'invoice_date' | 'created_at' | 'erp_outstanding_amount' | 'external_ref'> & { id?: string; currency?: string | null; voided_at?: string | null; status?: Tables<'procurement_invoices'>['status'] | null })[];
+  procurement_invoices?: (Pick<Tables<'procurement_invoices'>, 'amount' | 'invoice_date' | 'created_at' | 'erp_outstanding_amount' | 'external_ref'> & Partial<Pick<Tables<'procurement_invoices'>, 'tax_treatment' | 'tax_amount' | 'withheld_amount'>> & { id?: string; currency?: string | null; voided_at?: string | null; status?: Tables<'procurement_invoices'>['status'] | null })[];
   payments?: (Pick<Tables<'payments'>, 'amount' | 'date' | 'created_at' | 'status'> & { invoice_id?: string | null; currency?: string | null })[];
 };
 
@@ -53,7 +53,7 @@ const PROCUREMENT_LIST_DETAILS = [
   'purchase_requests(amount,date,created_at,external_ref)',
   'purchase_orders(amount,date,created_at,external_ref)',
   'receipts:procurement_receipts(receipt_date,created_at)',
-  'procurement_invoices(id,currency,amount,invoice_date,created_at,erp_outstanding_amount,external_ref,voided_at,status)',
+  'procurement_invoices(id,currency,amount,invoice_date,created_at,erp_outstanding_amount,external_ref,voided_at,status,tax_treatment,tax_amount,withheld_amount)',
   'payments(invoice_id,currency,amount,date,created_at,status)',
 ].join(', ');
 
@@ -72,7 +72,7 @@ const SELECT_LEAN_DETAILS =
   `*, project:projects(name,short_name,code,project_manager_id), vendor:companies(name), requested_by:profiles!procurements_requested_by_id_fkey(full_name), ${LEAN_DETAILS}`;
 
 /** Home's ready-to-pay table: no project, request, order, route or header-detail payload. */
-const SELECT_HOME_READY_TO_PAY = 'id,title,status,currency,vendor:companies(name),procurement_invoices(amount,invoice_date,voided_at),payments(amount,status)';
+const SELECT_HOME_READY_TO_PAY = 'id,title,status,currency,vendor:companies(name),procurement_invoices(amount,invoice_date,voided_at,tax_treatment,tax_amount,withheld_amount),payments(amount,status)';
 
 /** Record search and the link dialog read only these columns: no commitments, no approval routes, no money. */
 const NARROW_SELECT = { search: 'id,title,code,pr_number', link: 'id,title,status,currency,project_id,vendor:companies(name)' } as const;

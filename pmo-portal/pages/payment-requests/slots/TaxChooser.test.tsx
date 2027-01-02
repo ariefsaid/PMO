@@ -16,6 +16,7 @@ import { RecordCaptureForm } from '@/pages/procurement/RecordCaptureForm';
 import { collectStepEntries, paymentTaxKey, useStepReason } from '../steps/stepEntry';
 import { draw } from '../steps/testWrap';
 import { FastTrackLabel } from './FastTrackLabel';
+import { MarkPaidBody } from './MarkPaidBody';
 import { TaxChooser } from './TaxChooser';
 
 vi.mock('@/src/hooks/useOrgFeatures', () => ({ useOrgFeatures: () => ({ data: { procurement: true }, isLoading: false, isError: false, refetch: vi.fn() }) }));
@@ -164,5 +165,30 @@ describe('FastTrackLabel', () => {
     draw(<FastTrackLabel procurementId="p" />);
     expect(screen.getByText('Fast track')).toBeInTheDocument();
     expect(screen.queryByText('Estimated')).not.toBeInTheDocument();
+  });
+});
+
+describe('the text of Mark as Paid', () => {
+  const confirm = (invoiceId: string | null = 'b1') => draw(<><div data-testid="body"><MarkPaidBody purchase={h.detail as never} /></div><TaxChooser procurementId="p" invoiceId={invoiceId} /></>);
+  const body = () => screen.getByTestId('body').textContent?.replace(/\u00a0/g, ' ');
+  it('names no amount before the tax is chosen, and then what the supplier receives', async () => {
+    confirm();
+    expect(body()).toBe('Choose the withheld tax. It decides the amount that the supplier receives.');
+    await userEvent.click(screen.getByRole('radio', { name: 'PPh 23' }));
+    expect(body()).toBe('Record IDR 1,090,000 as paid? This records payment evidence; it does not transfer funds.');
+    await userEvent.click(screen.getByRole('radio', { name: 'None' }));
+    expect(body()).toContain('Record IDR 1,110,000 as paid?');
+  });
+  it('adds the bills of one purchase, each with its own tax', async () => {
+    h.fast = [fastBill('b1'), fastBill('b2', true)];
+    use([bill('b1'), bill('b2', { withheld_amount: 15_000 })]);
+    confirm(null);
+    await userEvent.click(screen.getByRole('radio', { name: 'PPh 23' }));
+    expect(body()).toContain('Record IDR 2,185,000 as paid?');
+  });
+  it('a purchase without a payment request names the amount at once', () => {
+    use([bill('b1', { payment_request_id: null, withheld_amount: 20_000 })]);
+    confirm();
+    expect(body()).toContain('Record IDR 1,090,000 as paid?');
   });
 });
