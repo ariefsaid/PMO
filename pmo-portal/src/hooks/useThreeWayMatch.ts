@@ -69,12 +69,12 @@ export function useApproveBillMatchException() {
   });
 }
 
-/** #3232: the payables list's one read — which purchases' bills the match holds (2878). Disabled while the match is off
+/** #3232: the payables list's one read: the purchases that the match holds, with the number of the bill on hold. Disabled while the match is off
  *  or the list is empty; each purchase's answer is the gate's own, so this never re-derives the rule in the browser. */
 export function usePayablesHoldStates(procurementIds: readonly string[], enabled: boolean) {
   const orgId = useAuth().currentUser?.org_id;
   const idsKey = [...procurementIds].sort().join(',');
-  return useQuery<Map<string, boolean>>({
+  return useQuery<Map<string, string>>({
     queryKey: ['payables-bill-hold', orgId, idsKey],
     queryFn: () => threeWayMatchRepository.payablesHold(procurementIds),
     enabled: enabled && Boolean(orgId) && procurementIds.length > 0,

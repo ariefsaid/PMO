@@ -55,7 +55,9 @@ partial delivery. The purchase then waits for the supplier's invoice.
 - The **Timeline** panel lists the receipt with its date, delivery note number and status.
 - Stock on hand goes up for the received items, valued at the order cost, when the counts are
   posted on the receiving screen.
-- The purchase now waits for the supplier's invoice: **Record supplier invoice**, for Finance.
+- The purchase now waits for the supplier's invoice: **Record supplier invoice**, for Finance. If your
+  organisation uses payment requests, other members see **Request payment** (see
+  [Ask for a payment](ask-for-payment.md)).
   See [Record the supplier invoice](record-the-supplier-invoice.md).
 
 ## Common errors and what to do
@@ -137,7 +139,8 @@ ini penerimaan sebagian. Pembelian lalu menunggu invoice supplier.
 - Stok bertambah untuk barang yang diterima, dinilai dengan biaya pesanan, saat jumlahnya
   diposting di layar penerimaan.
 - Pembelian kini menunggu invoice supplier: **Catat invoice supplier**, untuk Keuangan. Lihat
-  [Catat invoice supplier](record-the-supplier-invoice.md).
+  [Catat invoice supplier](record-the-supplier-invoice.md). Bila organisasi Anda memakai permintaan
+  pembayaran, anggota lain melihat **Minta pembayaran** (lihat [Meminta pembayaran](ask-for-payment.md)).
 
 ## Kesalahan umum dan cara mengatasinya
 

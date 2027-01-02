@@ -32,7 +32,7 @@ insert into public.procurements (id, org_id, title, requested_by_id, currency, t
   ('28140000-0000-0000-0000-0000000000e4', '28140000-0000-0000-0000-00000000000a', 'P4', '28140000-0000-0000-0000-0000000000a1', 'USD', 800, 'Draft'),
   -- P5 100.10 invoiced less 150 Paid less a 10 accounting payment: never below zero (0), 119 days old: overdue.
   ('28140000-0000-0000-0000-0000000000e5', '28140000-0000-0000-0000-00000000000a', 'P5', '28140000-0000-0000-0000-0000000000a1', 'USD', 100, 'Draft'),
-  -- P6 not waiting for payment: left out.
+  -- P6 cancelled: left out, also with a live bill.
   ('28140000-0000-0000-0000-0000000000e6', '28140000-0000-0000-0000-00000000000a', 'P6', '28140000-0000-0000-0000-0000000000a1', 'IDR', 70, 'Draft'),
   -- P7 only a cancelled accounting invoice: the browser never reads it, so no invoice at all: unknown.
   ('28140000-0000-0000-0000-0000000000e7', '28140000-0000-0000-0000-00000000000a', 'P7', '28140000-0000-0000-0000-0000000000a1', 'IDR', 70, 'Draft'),
@@ -62,7 +62,7 @@ alter table public.procurement_invoices disable trigger user;
 update public.procurement_invoices set voided_at = now(), erp_cancelled_at = now(), void_reason = 'test void' where id = '28140000-0000-0000-0000-0000000000c3';
 alter table public.procurement_invoices enable trigger user;
 alter table public.procurements disable trigger user;
-update public.procurements set status = case when title = 'P6' then 'Ordered' else 'Vendor Invoiced' end::public.procurement_status
+update public.procurements set status = case when title = 'P6' then 'Cancelled' else 'Vendor Invoiced' end::public.procurement_status
  where id::text like '28140000-%';
 alter table public.procurements enable trigger user;
 

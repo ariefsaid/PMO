@@ -18,7 +18,7 @@ const rows = [
   purchase('e3', 'IDR', 'Vendor Invoiced', []),
   purchase('e4', 'USD', 'Vendor Invoiced', []),
   purchase('e5', 'USD', 'Vendor Invoiced', [bill(100.10, '2026-08-01')], [{ amount: 150, status: 'Paid' }]),
-  purchase('e6', 'IDR', 'Ordered', [bill(70, '2026-01-01')]),
+  purchase('e6', 'IDR', 'Cancelled', [bill(70, '2026-01-01')]),
   purchase('e7', 'IDR', 'Vendor Invoiced', []),
 ];
 // The browser's accounting read keeps submitted documents only, so P7's cancelled invoice never arrives.

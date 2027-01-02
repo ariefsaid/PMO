@@ -102,7 +102,8 @@ test('--without-daily-profit takes the daily profit screens out of the mix and l
   assert.equal(o.dailyProfit, false);
   const roles = mixRoles(o);
   assert.ok(!Object.values(roles).some((r) => Object.keys(r.screens).some((k) => k.includes('daily-profit'))));
-  assert.deepEqual(roles.executive.screens, { 'exec-home': 3, 'exec-reports': 1, 'exec-work-orders': 1, 'exec-daily-sales': 1 });
+  assert.deepEqual(roles.executive.screens, { 'exec-home': 3, 'exec-reports': 1, 'exec-work-orders': 1, 'exec-daily-sales': 1,
+    'exec-payment-lists': 1, 'exec-payment-list': 1, 'exec-payables': 1, 'exec-payment-requests': 1, 'exec-payment-request': 1 });
   assert.deepEqual(roles.field_user, ROLES.field_user);
   assert.deepEqual(mixRoles(parseArgs([])), ROLES);
 });

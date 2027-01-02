@@ -46,6 +46,7 @@ import type { TFunction } from 'i18next';
 import type { ProcurementGates } from '@/src/lib/db/orgs';
 import { useProcurementRecordMutations } from '@/src/hooks/useProcurementRecords';
 import { useSubcontractMutations } from '@/src/hooks/useSubcontract';
+import { PurchaseReference } from '@/pages/payment-requests/slots/PurchaseReference';
 import { usePermission } from '@/src/auth/usePermission';
 import type { LedgerRow } from '@/src/lib/db/procurementLedger';
 import type { ProcurementDetail } from '@/src/lib/db/procurementLifecycle';
@@ -105,14 +106,17 @@ const LedgerHeader: React.FC<{ translationKey: string; fallback: string }> = ({ 
               : t('procurementLedger.file', 'File');
   return <>{value || fallback}</>;
 };
-/** The record's own external reference; a payment adds the supplier bill it pays under it (stored link only). */
-const ExternalRefCell: React.FC<{ row: LedgerRow }> = ({ row }) => {
+const REFERENCE_KIND: Partial<Record<LedgerRow['type'], 'bill' | 'payment'>> = { Invoice: 'bill', Payment: 'payment' };
+/** The record's own external reference; a payment adds the supplier bill it pays under it (stored link only). A bill and a payment add their accounting reference. */
+const ExternalRefCell: React.FC<{ row: LedgerRow; purchase: ProcurementDetail }> = ({ row, purchase }) => {
   const { t } = useTranslation(['procurementRecord']);
   const bill = row.paidBill?.kind === 'named' ? t('procurementRecord:timeline.paysBill', { defaultValue: 'Pays bill {{bill}}', bill: row.paidBill.label })
     : row.paidBill?.kind === 'unavailable' ? t('procurementRecord:timeline.paysBillUnavailable', 'Bill not available to show') : null;
   // The bare marker lets the table drop the column when no record carries one (screen rules: no all-blank column).
-  if (!row.externalRef && !bill) return <>—</>;
-  return <>{row.externalRef && <span className="record-id">{row.externalRef}</span>}{bill && <span className="block text-sm text-muted-foreground">{bill}</span>}</>;
+  const kind = REFERENCE_KIND[row.type];
+  const reference = kind && <PurchaseReference purchase={purchase} entity={kind} entityId={row.recordId} />;
+  if (!row.externalRef && !bill) return <>—{reference}</>;
+  return <>{row.externalRef && <span className="record-id">{row.externalRef}</span>}{bill && <span className="block text-sm text-muted-foreground">{bill}</span>}{reference}</>;
 };
 const LedgerTypeLabel: React.FC<{ type: LedgerRow['type'] }> = ({ type }) => {
   const { t } = useTranslation();
@@ -208,7 +212,7 @@ const STATIC_COLUMNS: Column<LedgerRow>[] = [
     key: 'externalRef',
     size: 120,
     header: <LedgerHeader translationKey="procurementLedger.externalRef" fallback="External ref" />,
-    cell: (row) => <ExternalRefCell row={row} />,
+    cell: () => null,
   },
   {
     key: 'groupRef',
@@ -546,8 +550,9 @@ export const ProcurementLedger: React.FC<ProcurementLedgerProps> = ({
   }), [t, canWriteWithholdingSlip, coverageQuery, invoices, onRecordWithholdingSlip, onSetVendor, onViewWithholdingSlip, onWithholdingHistory, withholdingCoverage, vendorMissing]);
 
   const columns = useMemo<Column<LedgerRow>[]>(
-    () => [...STATIC_COLUMNS.slice(0, 6).map((column) => column.key === 'efaktur' && !rows.some((row) => row.efakturNumber || row.efakturDate) ? { ...column, colClassName: 'hidden' } : column), amountColumn, withholdingColumn, ...STATIC_COLUMNS.slice(6), fileColumn],
-    [amountColumn, withholdingColumn, fileColumn, rows],
+    () => [...STATIC_COLUMNS.slice(0, 6).map((column) => column.key === 'efaktur' && !rows.some((row) => row.efakturNumber || row.efakturDate) ? { ...column, colClassName: 'hidden' }
+      : column.key === 'externalRef' ? { ...column, cell: (row: LedgerRow) => <ExternalRefCell row={row} purchase={detail} /> } : column), amountColumn, withholdingColumn, ...STATIC_COLUMNS.slice(6), fileColumn],
+    [amountColumn, withholdingColumn, fileColumn, rows, detail],
   );
 
   // The set of record types already present in the ledger — drives the capture

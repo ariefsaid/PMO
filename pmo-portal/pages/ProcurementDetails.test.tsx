@@ -105,7 +105,10 @@ vi.mock('@/pages/procurement/SubcontractLinesSection', () => ({ SubcontractLines
 // than left to a real query. ⚑ At LINE-START — inside a neighbouring vi.mock it parses as a
 // syntax error and hides every real error beneath it.
 vi.mock('@/src/hooks/useOrgCurrency', () => ({ useOrgCurrency: () => 'USD' }));
+const fastTrack = vi.hoisted(() => ({ bills: [] as unknown[], saveTax: vi.fn() }));
 vi.mock('@/src/hooks/useProcurementRecords', () => ({
+  useFastTrackBills: () => ({ data: fastTrack.bills, isPending: false, isError: false, refetch: vi.fn() }),
+  usePaymentRequestMutations: () => ({ setFirstPaymentTax: { mutateAsync: fastTrack.saveTax } }),
   useProcurementRecordMutations: () => ({
     createPurchaseRequest: { mutateAsync: vi.fn(), isPending: false },
     createRfq: { mutateAsync: vi.fn(), isPending: false },
@@ -2663,6 +2666,45 @@ describe('AP-2 real payment page boundaries', () => {
       await waitFor(() => expect(ap2Test.transition).toHaveBeenCalledTimes(2));
       await waitFor(() => expect(events()).toEqual([['user_job_started', { job_id: 'AP-2' }], ['user_job_done', { job_id: 'AP-2', duration_ms: expect.any(Number) }]]));
     }
+  });
+});
+
+describe('the Paid step of a purchase with a direct bill and a fast track bill', () => {
+  const bill = (id: string, payment_request_id: string | null) => ({ id, procurement_id: 'proc-001', payment_request_id, vi_number: id, reference_number: id, amount: 1000, tax_amount: 0, tax_treatment: 'exclusive', withheld_amount: 0, withheld_pph_type: null, voided_at: null, status: 'Received', invoice_date: '2026-06-02', created_at: '2026-06-02T00:00:00Z', org_id: 'org-1' });
+  const markPaid = async (may_choose_tax: boolean) => {
+    fastTrack.bills = [{ invoice_id: 'b2', procurement_id: 'proc-001', request_id: 'r2', number: 'R-2', tax_confirmed: false, estimated_withheld: null, estimated_withheld_type: null, may_choose_tax }];
+    renderPage();
+    await userEvent.click(within(screen.getByTestId('record-header')).getByRole('button', { name: 'Record payment' }));
+    const dialog = await screen.findByRole('dialog');
+    return { dialog, confirm: within(dialog).getByRole('button', { name: 'Mark as Paid' }) };
+  };
+  beforeEach(() => {
+    ap2Test.realMutations = true;
+    ap2Test.transition.mockReset().mockResolvedValue(undefined);
+    fastTrack.saveTax.mockReset().mockResolvedValue(undefined);
+    vi.spyOn(repositories.procurement, 'transition').mockImplementation((...args) => ap2Test.transition(...args));
+    detailState.isPending = false;
+    detailState.isError = false;
+    detailState.data = { ...baseProcurement, status: 'Vendor Invoiced', requested_by_id: 'u-other', approved_by_id: 'u-someone-else', invoices: [bill('b1', null), bill('b2', 'r2')], payments: [] };
+    mockEffectiveRole = 'Finance';
+  });
+  afterEach(() => { ap2Test.realMutations = false; fastTrack.bills = []; vi.restoreAllMocks(); });
+
+  it('needs no tax from a person who may not pay the fast track bill', async () => {
+    const { dialog, confirm } = await markPaid(false);
+    expect(within(dialog).queryByRole('radio')).not.toBeInTheDocument();
+    await userEvent.click(confirm);
+    await waitFor(() => expect(ap2Test.transition).toHaveBeenCalledWith('proc-001', 'Paid', undefined));
+    expect(fastTrack.saveTax).not.toHaveBeenCalled();
+  });
+  it('saves the tax first when the person may pay the fast track bill', async () => {
+    const { dialog, confirm } = await markPaid(true);
+    expect(confirm).toBeDisabled();
+    await userEvent.click(within(dialog).getByRole('radio', { name: 'None' }));
+    await userEvent.click(confirm);
+    await waitFor(() => expect(ap2Test.transition).toHaveBeenCalled());
+    expect(fastTrack.saveTax).toHaveBeenCalledWith({ invoiceId: 'b2', withheldType: null, withheldAmount: 0 });
+    expect(fastTrack.saveTax.mock.invocationCallOrder[0]).toBeLessThan(ap2Test.transition.mock.invocationCallOrder[0]);
   });
 });
 

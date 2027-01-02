@@ -1,0 +1,55 @@
+{
+  "dialog": {
+    "editTitle": "Ubah dokumen wajib",
+    "from": "Wajib mulai dari jumlah (opsional)",
+    "fromInvalid": "Isi jumlah nol atau lebih.",
+    "name": "Nama dokumen",
+    "note": "Catatan untuk pemohon (opsional)",
+    "save": "Simpan",
+    "taxHelp": "Pemeriksa pajak membaca berkas ini. Jika diganti, pemeriksaan pajak diulang."
+  },
+  "documents": {
+    "add": "Tambah dokumen wajib",
+    "archive": "Arsipkan",
+    "archiveText": "Permintaan {{kind}} berikutnya tidak lagi membutuhkan dokumen ini. Permintaan yang sudah dikirim tetap memakainya.",
+    "archiveTitle": "Arsipkan {{name}}?",
+    "archived": "Dokumen diarsipkan",
+    "count_one": "{{count}} dokumen",
+    "count_other": "{{count}} dokumen",
+    "edit": "Ubah",
+    "empty": "Belum ada dokumen wajib",
+    "emptyText": "Permintaan bisa dikirim tanpa berkas. Tambahkan yang wajib untuk tiap jenis.",
+    "everyAmount": "Semua jumlah",
+    "from": "Wajib mulai dari",
+    "help": "Dokumen yang harus ada di setiap permintaan, menurut jenisnya. Permintaan yang sudah dikirim tidak berubah jika daftar ini diubah.",
+    "name": "Dokumen",
+    "note": "Catatan untuk pemohon",
+    "taxDocument": "Dokumen pajak",
+    "taxHelp": "Tandai dokumen yang dibaca pemeriksa pajak. Jika berkasnya diganti, pemeriksaan pajak diulang. Jika tidak ada yang ditandai, mengganti berkas tidak pernah mengulang pemeriksaan pajak.",
+    "taxTitle": "Pemeriksaan pajak.",
+    "title": "Dokumen wajib"
+  },
+  "loadFailed": "Pengaturan tidak dapat dimuat",
+  "loadFailedText": "Perubahan Anda tetap tersimpan.",
+  "number": {
+    "example": "Contoh:",
+    "exampleNote": "Nomor pertama tidak dapat diturunkan setelah ada nomor yang terpakai.",
+    "first": "Nomor pertama",
+    "help": "Nomor dibuat saat permintaan dikirim pertama kali. Tanpa celah.",
+    "nextInvalid": "Nomor pertama adalah bilangan bulat mulai dari 1.",
+    "prefix": "Awalan",
+    "prefixInvalid": "Awalan terlalu panjang.",
+    "used": "Nomor pertama tidak boleh di bawah {{lowest}}. Nomor {{number}} sudah dipakai.",
+    "width": "Lebar angka",
+    "widthInvalid": "Lebar angka adalah bilangan bulat dari {{min}} sampai {{max}}."
+  },
+  "switch": {
+    "erpText": "Invoice supplier organisasi ini dibuat di ERP. Permintaan pembayaran menunggu bukti bahwa ERP Anda mendukungnya.",
+    "erpTitle": "Tidak tersedia untuk ERP Anda",
+    "help": "Anggota meminta pembayaran dengan dokumen wajib. Mencatat invoice langsung tetap bisa seperti sekarang.",
+    "notReadyText": "Pemeriksaan dan persetujuan permintaan belum tersedia. Coba lagi setelah rilis berikutnya.",
+    "notReadyTitle": "Belum bisa diaktifkan",
+    "off": "Nonaktif",
+    "on": "Aktif"
+  }
+}

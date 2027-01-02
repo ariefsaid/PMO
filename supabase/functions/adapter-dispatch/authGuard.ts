@@ -11,6 +11,7 @@
 //     IN THAT DOMAIN → public.actor_authorization_state(orgId, userId) + moneyWriteRolesForDomain(domain)
 // (c) command.domain matches KIND_DOMAIN[erp_doc_kind] → rejects cross-domain kinds (e.g. domain:'procurement' with erp_doc_kind:'incoming-payment')
 import { BILLING_OFFICER_REFUSAL, actorIsBillingOfficer, billingOfficerAllowedCommand } from './billingOfficerGuard.ts';
+import { checkPaymentRequestRules } from './paymentRequestGuard.ts';
 import { KIND_DOMAIN } from '../../../pmo-portal/src/lib/adapterSeam/erpnext/feedKinds.ts';
 import { EQUIPMENT_KIND_DOMAIN } from '../../../pmo-portal/src/lib/adapterSeam/odoo/assets/kinds.ts';
 import { ERPNEXT_TIER } from '../../../pmo-portal/src/lib/adapterSeam/erpnext/adapter.ts';
@@ -257,6 +258,10 @@ export async function checkOutboxReplayAuthorization(
     if (!billingOfficerAllowedCommand(candidate.domain, candidate.operation, payload) && await actorIsBillingOfficer(client, candidate.actorUserId)) {
       return { ok: false, status: 403, message: `outbox row ${candidate.id} not replayed — ${BILLING_OFFICER_REFUSAL}` };
     }
+    // The stored actor may have requested or approved a payment request of this purchase since the command was stored, the purchase may have another
+    // bill by now, and the release of the ERP may be taken back.
+    const rules = await checkPaymentRequestRules(client as never, orgId, candidate.tier ?? ERPNEXT_TIER, candidate.actorUserId, { domain: candidate.domain, operation: candidate.operation, record: payload });
+    if (!rules.ok) return { ok: false, status: rules.status, message: `outbox row ${candidate.id} not replayed — ${rules.message}` };
     return result;
   }
   return {

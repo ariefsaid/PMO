@@ -6,7 +6,7 @@ import { formatDay, parseNeutralMoneyInputAtScale } from '@/src/lib/format';
 import { parseDayInput } from '@/src/lib/parseDayInput';
 import { formatRateAmount } from '@/src/lib/rateAmount';
 import type { ImportDescriptor, RowOutcome, ServerRow } from './types';
-import { keyText, labelOf, makeField } from './importShared';
+import { fillOf, keyText, labelOf, makeField, orNull } from './importShared';
 
 // second-upload: the database answers "unchanged" for a rate that is already saved, and the wizard does not send that row.
 type Cells = Record<string, string>;
@@ -36,7 +36,6 @@ const formAccepts = (key: FigureKey, raw: string) => {
   const text = numberText(raw);
   return text !== null && validateRateInput({ ...ACCEPTED, [key]: text }) === null;
 };
-const orNull = (raw: string | undefined) => (raw ?? '').trim() || null;
 
 /** Call only for a row whose cells passed the field checks. */
 const toRow = ({ index, cells }: ServerRow): LabourRateImportRow => ({
@@ -52,7 +51,7 @@ const toRow = ({ index, cells }: ServerRow): LabourRateImportRow => ({
  */
 export function makeLabourRateImportDescriptor(currency: string, t?: TFunction, roleName: (key: string) => string = (key) => key): ImportDescriptor<LabourRateImportRow> {
   const L = labelOf(t);
-  const fill = (key: string, english: string, values: Record<string, string | number>) => (t ? String(t(key, english, values)) : english);
+  const fill = fillOf(t);
 
   const money = (amount: string) => formatRateAmount(amount, currency);
   const rateText = (amount: string, basis: RateBasis) => {

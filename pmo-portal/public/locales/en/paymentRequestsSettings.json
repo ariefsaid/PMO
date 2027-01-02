@@ -1,0 +1,55 @@
+{
+  "dialog": {
+    "editTitle": "Edit the required document",
+    "from": "Required from amount (optional)",
+    "fromInvalid": "Type an amount of zero or more.",
+    "name": "Document name",
+    "note": "Note for the requester (optional)",
+    "save": "Save",
+    "taxHelp": "The tax checker reads this file. When it is replaced, the tax check repeats."
+  },
+  "documents": {
+    "add": "Add a required document",
+    "archive": "Archive",
+    "archiveText": "The next requests for {{kind}} no longer need this document. Requests that were sent keep it.",
+    "archiveTitle": "Archive {{name}}?",
+    "archived": "Document archived",
+    "count_one": "{{count}} document",
+    "count_other": "{{count}} documents",
+    "edit": "Edit",
+    "empty": "No required documents yet",
+    "emptyText": "A request can be sent without files. Add what each kind needs.",
+    "everyAmount": "Every amount",
+    "from": "Required from",
+    "help": "The documents that every request needs, by kind. A request that was sent does not change when this list changes.",
+    "name": "Document",
+    "note": "Note for the requester",
+    "taxDocument": "Tax document",
+    "taxHelp": "Mark the documents that the tax checker reads. When such a file is replaced, the tax check repeats. With no marked document, a new file never repeats the tax check.",
+    "taxTitle": "Tax check.",
+    "title": "Required documents"
+  },
+  "loadFailed": "The settings could not be loaded",
+  "loadFailedText": "Your changes are kept.",
+  "number": {
+    "example": "Example:",
+    "exampleNote": "The first number cannot go down once a number is in use.",
+    "first": "First number",
+    "help": "The number is made when a request is sent for the first time. No gaps.",
+    "nextInvalid": "The first number is a whole number from 1.",
+    "prefix": "Prefix",
+    "prefixInvalid": "The prefix is too long.",
+    "used": "The first number cannot be below {{lowest}}. Number {{number}} is in use.",
+    "width": "Digits",
+    "widthInvalid": "Digits is a whole number from {{min}} to {{max}}."
+  },
+  "switch": {
+    "erpText": "The supplier invoices of this organisation are made in the ERP. Payment requests wait for proof that your ERP supports them.",
+    "erpTitle": "Not available for your ERP",
+    "help": "Members ask for a payment with the required documents. Recording an invoice directly stays possible, as today.",
+    "notReadyText": "The checks and approvals of a request are not available yet. Try again after the next release.",
+    "notReadyTitle": "Cannot be turned on yet",
+    "off": "Off",
+    "on": "On"
+  }
+}

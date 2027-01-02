@@ -13,7 +13,9 @@
     "transfer_receipt": "Transfer stok untuk diterima ({{count}})",
     "work_order_issue": "Perintah kerja untuk diterbitkan ({{count}})",
     "work_order_acceptance": "BAST klien untuk dikonfirmasi ({{count}})",
-    "order_receiving": "Kelebihan penerimaan untuk disetujui ({{count}})"
+    "order_receiving": "Kelebihan penerimaan untuk disetujui ({{count}})",
+    "payment_request": "Permintaan pembayaran untuk diperiksa ({{count}})",
+    "payment_list": "Daftar pembayaran untuk diputuskan ({{count}})"
   },
   "scope": {
     "leave": "Permohonan cuti",
@@ -30,7 +32,9 @@
     "stock_writeoff": "Penghapusan stok untuk diposting",
     "attendance_decision": "Kehadiran untuk diputuskan",
     "work_order_acceptance": "BAST klien untuk dikonfirmasi",
-    "order_receiving": "Kelebihan penerimaan untuk disetujui"
+    "order_receiving": "Kelebihan penerimaan untuk disetujui",
+    "payment_request": "Permintaan pembayaran",
+    "payment_list": "Daftar pembayaran"
   },
   "since": "Menunggu sejak {{date}}",
   "bast": {

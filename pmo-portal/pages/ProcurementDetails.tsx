@@ -99,6 +99,13 @@ import { RecordHistory } from '@/src/components/history/RecordHistory';
 import { ProcurementOverview } from './procurement/ProcurementOverview';
 import { PanelCard } from '@/src/components/blocks/PanelCard';
 import { handleInlineRowKeys } from '@/src/components/blocks/form/inlineRow';
+import { PurchaseRequests } from './payment-requests/PurchaseRequests';
+import { purchaseActions } from './payment-requests/purchasePayState';
+import { RequestPaymentAction } from './payment-requests/slots/RequestPaymentAction';
+import { useMayRequestPayment } from './payment-requests/useMayRequestPayment';
+import { PaidBillReference } from './payment-requests/slots/PurchaseReference';
+import { TaxChooser } from './payment-requests/slots/TaxChooser';
+import { collectStepEntries, paidStepTaxKey, useStepReason } from './payment-requests/steps/stepEntry';
 import { RecordCaptureForm, type CreateRecordInput, type RecordKind } from './procurement/RecordCaptureForm';
 import { DecisionSupportPanel } from '@/src/components/procurement/DecisionSupportPanel';
 import { PANEL_VISIBLE_STATUSES } from '@/src/lib/procurement/computeBudgetSignal';
@@ -194,7 +201,7 @@ const ItemsTabWithStock: React.FC<Omit<ItemsTabProps, 'stockItems'>> = (props) =
 };
 
 const ProcurementDetails: React.FC = () => {
-  const { t } = useTranslation(['common', 'waitingList', 'walkMoney', 'procurement', 'approvalInbox']);
+  const { t } = useTranslation(['common', 'waitingList', 'walkMoney', 'procurement', 'approvalInbox', 'paymentRequests']);
   const { procurementId, tab: tabParam } = useParams<{ procurementId: string; tab?: string }>();
   // Active tab from the URL :tab param (deep-linkable, role-invariant default Overview).
   const tab = tabFromParam(tabParam);
@@ -241,6 +248,10 @@ const ProcurementDetails: React.FC = () => {
   const linkedDocs = linkedErpQuery.data ?? [];
   // The purchase rules explain a blocked first step in the Documents tab's ledger; no other tab shows them.
   const gates = useProcurementGates(tab === 'files' && afterFirstData).data;
+  const purchaseRead = detailQuery.data;
+  const paymentRequest = useMayRequestPayment(purchaseRead ? {
+    status: purchaseRead.status, approved: purchaseRead.approved_by_id !== null, hasRequest: Boolean(purchaseRead.pr_number) || (purchaseRead.purchase_requests?.length ?? 0) > 0, hasReceipt: (purchaseRead.receipts?.length ?? 0) > 0,
+  } : null, afterFirstData);
   const poSettingsQuery = usePurchaseOrderSettings({ enabled: tab === 'overview' });
   const mutations = useProcurementMutations(procurementId ?? '');
   const crud = useProcurementCrudMutations(procurementId ?? '');
@@ -391,6 +402,7 @@ const ProcurementDetails: React.FC = () => {
       replace: true,
       state: withTabSwitchNavState(location.state),
     });
+  const payTaxReason = useStepReason(procurementId ? paidStepTaxKey(procurementId) : null);
   const { pendingConfirm, setPendingConfirm, onActionClick, commitConfirm, recordOrder, supplierSaved, submitVICapture, confirmInFlight } =
     useProcurementDecision(detailQuery.data, mutations, {
       setTab, notesInput, setNotesInput, setMutationError, setShowCreateGR, setShowCreateVI, setShowVICapture, setCaptureKind,
@@ -861,9 +873,14 @@ const ProcurementDetails: React.FC = () => {
   ];
   const cancelAction = actionFor('Cancelled');
   const menuLabel = t('procurementRecord:moreActions', 'More procurement actions');
+  // "Request payment" and the direct supplier invoice: one is filled, the other leads the menu (`purchaseActions`).
+  // Finance and the Admin are the two that work on a recorded invoice of a purchase, so for them the direct invoice stays the filled action.
+  const actionPlan = purchaseActions({ mayAsk: paymentRequest.allowed, recordsInvoice: may('record_efaktur', 'procurementInvoice'), main: mainAction?.to });
   const moreMenuItems: RecordMenuItem[] = [
-    ...recordMenuItems,
-    ...(mainAction && poPrintEnabled && primaryPo ? [{ key: 'print-po', label: t('procurement:purchaseOrderPrint.printAction', 'Print purchase order'), onSelect: () => navigate(`/procurement/${p.id}/purchase-orders/${primaryPo.id}/print`), testId: 'print-purchase-order' }] : []),
+    ...(actionPlan.first === 'request' ? [{ key: 'request-payment', testId: 'request-payment', label: t('paymentRequests:form.title', 'Request payment'), onSelect: () => navigate(`/payment-requests/new?purchase=${p.id}`), dividerAfter: true }] : []),
+    ...(actionPlan.first === 'step' && mainAction ? [{ key: 'record-invoice', label: mainAction.label, onSelect: clickMainAction, dividerAfter: true }] : []),
+    ...recordMenuItems.filter((item) => !(actionPlan.first === 'step' && item.key === 'record-vendor_invoice')),
+    ...((mainAction || actionPlan.filled === 'request') && poPrintEnabled && primaryPo ? [{ key: 'print-po', label: t('procurement:purchaseOrderPrint.printAction', 'Print purchase order'), onSelect: () => navigate(`/procurement/${p.id}/purchase-orders/${primaryPo.id}/print`), testId: 'print-purchase-order' }] : []),
     ...(canEditHeader ? [{ key: 'edit-header', testId: 'edit-header', label: t('procurementRecord:editDetails', 'Edit details'), onSelect: () => setHeaderEditOpen(true) }] : []),
     { key: 'history', label: t('procurementRecord:timeline.fullHistory', 'Full history'), onSelect: () => { setHistoryOpen(true); setTab('overview'); } },
     ...secondaryTransitionActions.map((action) => ({ key: `to-${action.to}`, label: action.label, onSelect: () => onActionClick(action) })),
@@ -1012,7 +1029,8 @@ const ProcurementDetails: React.FC = () => {
         name={p.title}
         status={<span data-testid="procurement-status-badge" data-status={p.status}><ProcurementStatusPill status={p.status} /></span>}
         meta={metaLine([p.code && <span className="record-id">{p.code}</span>, ...meta], 'record-meta')}
-        primaryAction={mainAction ? <Button variant="primary" size="sm" disabled={(mainAction.to === 'Requested' && p.items.length === 0) || (mainAction.to === 'Paid' && payGate.block !== null)} onClick={(event) => { setDecisionAnchor(event.currentTarget); clickMainAction(); }}><Icon name={mainActionIcon(mainAction.to)} />{mainAction.label}</Button>
+        primaryAction={actionPlan.filled === 'request' ? <RequestPaymentAction procurementId={p.id} projectId={p.project_id} status={p.status} placement="record" />
+          : mainAction ? <Button variant="primary" size="sm" disabled={(mainAction.to === 'Requested' && p.items.length === 0) || (mainAction.to === 'Paid' && payGate.block !== null)} onClick={(event) => { setDecisionAnchor(event.currentTarget); clickMainAction(); }}><Icon name={mainActionIcon(mainAction.to)} />{mainAction.label}</Button>
           : poPrintEnabled && primaryPo ? <Button variant="primary" size="sm" data-testid="print-purchase-order-inline" onClick={() => navigate(`/procurement/${p.id}/purchase-orders/${primaryPo.id}/print`)}>{t('procurement:purchaseOrderPrint.printAction', 'Print purchase order')}</Button> : undefined}
         menuItems={[...moreMenuItems.filter((item) => !item.danger), ...(followUp ? [{ key: 'follow-up', ...followUp }] : []), ...moreMenuItems.filter((item) => item.danger)]}
         menuLabel={menuLabel}
@@ -1026,6 +1044,8 @@ const ProcurementDetails: React.FC = () => {
   // actions, the supplier risk note, the follow-up task action, and what the accounting system has not settled.
   // A flat band between the facts and the tabs, with no border or corners of its own (the record header picture).
   const stageRow = <div data-testid="procurement-stage-row" className="px-4 pb-3"><StageTrackerWithReceived procurement={p} linkedDocuments={linkedDocs} isEngineer={isEngineer} mayReadQuantities={!isEngineer || mayOrderByRole} /></div>;
+  const confirmsPaid = pendingConfirm?.kind === 'transition' && pendingConfirm.to === 'Paid';
+  const onlyBillId = p.invoices?.length === 1 ? p.invoices[0].id : null;
   const procurementBand = (
     <div data-testid="procurement-band" className="mb-4 flex flex-col gap-4 empty:hidden">
       {decidesHere && decisionAside && (
@@ -1128,6 +1148,7 @@ const ProcurementDetails: React.FC = () => {
         aria-labelledby={tabId('procurement-detail', tab)}
         data-testid={`procurement-tabpanel-${tab}`}
       >
+        {tab === 'overview' && paymentRequest.on && <div className="mb-[var(--space-panel-gap)]"><PurchaseRequests requests={p.payment_requests ?? []} opensLater={!paymentRequest.allowed && ['Requested', 'Approved', 'Vendor Quoted', 'Quote Selected', 'Ordered', 'Draft'].includes(p.status)} /></div>}
         {tab === 'overview' && <ProcurementOverview p={p} detailRows={detailRows} onAddLine={canEditItems ? () => setTab('items') : undefined}>
           {historyOpen && <RecordSection data-testid="procurement-full-history" title={t('procurementRecord:timeline.fullHistory', 'Full history')} actions={<Button variant="outline" size="sm" onClick={() => setHistoryOpen(false)}>{t('procurementRecord:close', 'Close')}</Button>}><RecordHistory entityType="procurement" entityId={p.id} includeChildren hideAmounts={!maySeePrices} /></RecordSection>}
         </ProcurementOverview>}
@@ -1245,6 +1266,7 @@ const ProcurementDetails: React.FC = () => {
       </div>
 
       {captureKind && <RecordSection className="mt-[var(--space-section)]" data-testid="procurement-record-capture" title={recordKindLabels[captureKind]} actions={<Button variant="outline" size="sm" onClick={() => guardCaptureLeave(closeCapture)}>{t('procurementRecord:close', 'Close')}</Button>}>
+        {captureKind === 'payment' && <><TaxChooser procurementId={p.id} invoiceId={onlyBillId} /><PaidBillReference purchase={p} invoiceId={onlyBillId} /></>}
         <RecordCaptureForm
           kind={captureKind}
           onCreate={createCapturedRecord}
@@ -1366,7 +1388,9 @@ const ProcurementDetails: React.FC = () => {
         }
         description={
           pendingConfirm?.kind === 'transition'
-            ? pendingConfirm.description
+            ? pendingConfirm.to === 'Paid'
+              ? <>{pendingConfirm.description}<div className="mt-4 empty:hidden"><TaxChooser procurementId={p.id} invoiceId={onlyBillId} paidStep /><PaidBillReference purchase={p} invoiceId={onlyBillId} /></div>{payTaxReason && <p className="text-muted-foreground">{payTaxReason}</p>}</>
+              : pendingConfirm.description
             : pendingConfirm?.kind === 'createGR'
               ? t(
                   'procurementDetail.confirm.grBody',
@@ -1395,7 +1419,8 @@ const ProcurementDetails: React.FC = () => {
           if (pendingConfirm?.kind === 'transition' && pendingConfirm.to === 'Paid') safeTrack(() => cancelJobStarted('AP-2'));
           setPendingConfirm(null);
         }}
-        onConfirm={() => void commitConfirm()}
+        confirmDisabled={confirmsPaid && payTaxReason !== null}
+        onConfirm={() => void (confirmsPaid ? collectStepEntries(paidStepTaxKey(p.id)) : Promise.resolve()).then(() => commitConfirm(), onMutationError)}
       />
 
       <ConfirmDialog

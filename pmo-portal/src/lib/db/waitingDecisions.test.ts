@@ -33,6 +33,7 @@ function rawRow(recordId: string, kind: 'daily_report' | 'delivery_record' = 'da
     project_id: 'project-1',
     title: `Waiting ${recordId}`,
     created_at: '2026-01-01T00:00:00.000Z',
+    requester_name: 'Ada', amount: 111, currency: 'IDR', project_name: 'Tower A', purchase_id: 'purchase-1',
   };
 }
 
@@ -62,6 +63,7 @@ describe('listWaitingDecisions pagination (#1122)', () => {
     expect(new Set(rows.map((row) => row.recordId)).size).toBe(rows.length);
     expect(rows.at(-1)).toEqual({
       kind: 'delivery_record', recordId: last.record_id, projectId: last.project_id, title: last.title, createdAt: last.created_at,
+      requesterName: 'Ada', amount: 111, currency: 'IDR', projectName: 'Tower A', purchaseId: 'purchase-1',
     });
   });
 

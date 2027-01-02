@@ -45,3 +45,8 @@ export const vendorWithholdingSlipsRepository: VendorWithholdingSlipsRepository 
   readBillContexts: (input) => wrap(() => dal.readBillContexts(input)),
   get: (slipId) => wrap(() => dal.getSlip(slipId)),
 };
+
+// Payment requests, lists and references load with this file, not as three files of their own: the build is at its limit of script files.
+export { paymentRequestRepository } from './paymentRequests';
+export { paymentListRepository } from './paymentLists';
+export { accountingReferenceRepository } from './accountingReferences';

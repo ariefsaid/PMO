@@ -147,10 +147,12 @@ describe('#3793 functions that return money rows are read past the 1,000-row cap
     const ids = many((id) => ({ id })).map((r) => String(r.id));
     h.tables.get_procurement_approval_routes = ids.map((id) => ({ procurement_id: id, route: 'x', reason: 'x', approvers: [], request_amount: 1 }));
     h.tables.get_expense_claim_approval_routes = ids.map((id) => ({ claim_id: id, route: 'x', reason: 'x', approvers: [], request_amount: 1 }));
-    h.tables.payables_bill_hold = ids.map((id) => ({ procurement_id: id, has_held_bill: true }));
+    h.tables.payables_bill_hold = ids.map((id) => ({ procurement_id: id, has_held_bill: true, held_bill: 'INV-7' }));
     expect((await attachApprovalRoutes(ids.map((id) => ({ id, status: 'Requested' })))).filter((r) => r.approvalRoute)).toHaveLength(1500);
     expect(await getExpenseClaimRoutes(ids)).toHaveLength(1500);
-    expect((await getPayablesBillHold(ids)).size).toBe(1500);
+    const holds = await getPayablesBillHold(ids);
+    expect(holds.size).toBe(1500);
+    expect(holds.get(ids[0])).toBe('INV-7');
   });
 
   it('a refusal still reads as restricted, and a page that fails rejects the read', async () => {

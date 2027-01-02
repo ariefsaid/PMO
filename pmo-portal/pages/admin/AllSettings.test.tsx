@@ -32,6 +32,14 @@ describe('AllSettings (AC-OSM-033)', () => {
     for (const key of orgSettingKeys) expect(links.some((a) => a.getAttribute('href') === ORG_SETTINGS[key].route)).toBe(true);
   });
 
+  it.each([[true, 'On'], [false, 'Off']] as const)('always lists payment requests, and says %s as %s', (on, word) => {
+    h.switches = { paymentRequests: on };
+    view();
+    const link = screen.getByRole('link', { name: 'Payment requests' });
+    expect(link).toHaveAttribute('href', '/administration/accounting#payment-requests');
+    expect(within(link.closest('li') as HTMLElement).getByText(word)).toBeInTheDocument();
+  });
+
   it('shows On or Off for a switch read through the module, and nothing while it is unread', () => {
     h.switches = { modulePeopleCrews: true, moduleSiteDay: false };
     view();

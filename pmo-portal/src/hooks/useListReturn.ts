@@ -1,5 +1,5 @@
-import { useCallback, useEffect } from 'react';
-import { useLocation, useNavigate } from 'react-router';
+import { useCallback, useContext, useEffect } from 'react';
+import { UNSAFE_DataRouterContext, useLocation, useNavigate } from 'react-router';
 import {
   canCaptureFromList,
   createListReturnContext,
@@ -174,7 +174,7 @@ export function useListReturn({
 }: UseListReturnOptions): UseListReturnResult {
   const location = useLocation();
   const navigate = useNavigate();
-  const path = `${location.pathname}${location.search}`;
+  const dataRouter = useContext(UNSAFE_DataRouterContext)?.router;
 
   const openRecord = useCallback(
     (recordPath: string, owner: ReturnListName = list, options: OpenRecordOptions = {}): boolean => {
@@ -198,6 +198,11 @@ export function useListReturn({
         return false;
       }
 
+      // React draws an address change as a transition, so a search that just settled can be in the address and not yet in
+      // `location`. Remember the address itself, or Back loses that search (AC-LRC-013; same cause as useUpdateQuery).
+      const live = dataRouter?.state.location;
+      const entry = live?.pathname === location.pathname ? live : location;
+      const path = `${entry.pathname}${entry.search}`;
       const main = scrollElement();
       const offset =
         main && Number.isFinite(main.scrollTop) && main.scrollTop >= 0 ? main.scrollTop : undefined;
@@ -208,11 +213,11 @@ export function useListReturn({
       const context = createListReturnContext(list, returnPath, offset, options.focusTarget ?? focused);
       if (!context) return false;
       // Browser Back to an address that differs from the return path reopens a side panel, and the panel takes the focus.
-      if (offset !== undefined) saveEntryScroll(location.key, path, offset, returnPath === path ? context.focusTarget : undefined);
-      navigate(destination, { state: withListReturnContext({ ...location.state, ...options.state }, context) });
+      if (offset !== undefined) saveEntryScroll(entry.key, path, offset, returnPath === path ? context.focusTarget : undefined);
+      navigate(destination, { state: withListReturnContext({ ...entry.state, ...options.state }, context) });
       return true;
     },
-    [list, location.key, location.state, navigate, path],
+    [dataRouter, list, location, navigate],
   );
 
   const returnToList = useCallback(

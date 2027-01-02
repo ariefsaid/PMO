@@ -20,7 +20,7 @@ export const threeWayMatchRepository = {
   saveSettings: (input: { enabled: boolean; quantityTolerancePct: number; amountTolerancePct: number }): Promise<ThreeWayMatchSettings> => wrap(() => setThreeWayMatchSettings(input)),
   saveSettingsGuarded: (input: GuardedThreeWayMatchSettingsWrite): Promise<ThreeWayMatchSettings> => wrap(() => setThreeWayMatchSettingsGuarded(input)),
   heldCount: (): Promise<number> => wrap(() => getThreeWayMatchHeldCount()),
-  payablesHold: (procurementIds: readonly string[]): Promise<Map<string, boolean>> => wrap(() => getPayablesBillHold(procurementIds)),
+  payablesHold: (procurementIds: readonly string[]): Promise<Map<string, string>> => wrap(() => getPayablesBillHold(procurementIds)),
   orderedItems: (procurementId: string): Promise<OrderedItem[]> => wrap(() => listOrderedItems(procurementId)),
   recordedLines: (kind: 'receipt' | 'bill', id: string): Promise<MatchLineInput[]> => wrap(() => getRecordedMatchLines(kind, id)),
   recordReceiptLines: (receiptId: string, lines: Array<{ itemId: string; quantity: number }>, opened?: readonly MatchLineInput[]): Promise<void> => wrap(() => recordReceiptMatchLines(receiptId, lines, opened)),

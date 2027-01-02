@@ -48,6 +48,7 @@ async function dispatch(kind: keyof typeof RECORDS | 'purchase-order', answer: (
     supabaseRpc('actor_holds_job_role', () => jsonResponse(false)),
     supabaseRpc('billing_officer_key_held', () => jsonResponse(false)),
     supabaseRpc('pre_cutover_procurement', () => jsonResponse(false)),
+    supabaseRpc('payment_request_erp_bill_refusal', () => jsonResponse(null)), // no payment request on this purchase
     supabaseRpc('linked_step_state', (call) => { checks.push(call.bodyJson); return answer(); }),
   ];
   return await withFetchMock(routes, async ({ calls }) => {

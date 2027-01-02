@@ -6,7 +6,7 @@ import { useOrgCurrency } from '@/src/hooks/useOrgCurrency';
 import { useFxOrgDay } from '@/src/hooks/useFxOrgDay';
 import type { ProcurementWithRefs } from '@/src/lib/db/procurements';
 import { formatCurrency, formatMoneyLines } from '@/src/lib/format';
-import { calendarAgeDays, supplierInvoiceDate } from '@/src/lib/finance/financePosition';
+import { calendarAgeDays, isProcurementReadyToPay, supplierInvoiceDate } from '@/src/lib/finance/financePosition';
 import { shownAmount, totalsByCurrency, type CurrencyTotal, type ProcurementListRole } from '@/src/lib/procurement/listModel';
 
 export type ProcurementTab = 'needs-you' | 'all' | 'orphans';
@@ -42,7 +42,7 @@ export const ProcurementKpiRow = React.memo(function ProcurementKpiRow({ rows, r
   const home = useOrgCurrency();
   const organizationDay = useFxOrgDay(true);
   const engineer = role === 'Engineer';
-  const unpaidRows = rows.filter((row) => row.status === 'Vendor Invoiced');
+  const unpaidRows = rows.filter(isProcurementReadyToPay);
   const oldestInvoice = unpaidRows
     .map((row) => supplierInvoiceDate(row))
     .filter((value): value is string => Boolean(value))
@@ -70,7 +70,7 @@ export const ProcurementKpiRow = React.memo(function ProcurementKpiRow({ rows, r
       totalsByCurrency(unpaidRows, role, 'pay'),
       calendarAgeDays(oldestInvoice, organizationDay.day) === null ? undefined : t('kpi.invoiceAge', { count: calendarAgeDays(oldestInvoice, organizationDay.day)!, defaultValue_one: 'Invoice age {{count}} day', defaultValue_other: 'Invoice age {{count}} days' }),
       'unpaid',
-      t('money.pay', 'Supplier invoices use the unpaid balance; paid procurements contribute zero. Kept in each procurement currency.'),
+      t('money.pay', 'Each supplier invoice counts its unpaid balance, also when the procurement has the status Paid. Totals stay separate by currency.'),
     )]),
     tile(t('kpi.ordered', 'Ordered, not invoiced'), orderedRows.length, totalsByCurrency(orderedRows, role, 'most-real'), undefined, 'ordered',
       engineer ? t('money.engineer', 'Request amount only. Supplier invoice and payment amounts are not shown.') : t('money.mostReal', 'Most real amount per procurement: paid, then supplier invoice, then purchase order, then request. Summed by currency.')),

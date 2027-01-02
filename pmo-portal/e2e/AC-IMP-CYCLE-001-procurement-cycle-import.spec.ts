@@ -29,7 +29,7 @@ import { dirname } from 'node:path';
 import { test, expect, type Page, type TestInfo } from '@playwright/test';
 import ExcelJS from 'exceljs';
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
-import { login, requireServiceRoleKey } from './helpers';
+import { login, requireServiceRoleKey, openFullPage } from './helpers';
 import { requireMatchingLocalSupabaseUrls } from '../src/lib/testing/localSupabaseUrl';
 
 test.setTimeout(180_000);
@@ -585,7 +585,7 @@ test(
     // ── GOAL ORACLE 2 (F18): records actually landed — verify via detail page ─
     // Open this run's full case by clicking its row in the list.
     await page.getByRole('button', { name: `Open ${fullTitle}` }).click();
-    await page.getByRole('dialog').getByRole('link', { name: 'Open full page' }).click();
+    await openFullPage(page);
 
     // Wait for the detail page to load
     await page.waitForURL(/\/procurement\//, { timeout: 20_000 });
@@ -603,7 +603,7 @@ test(
     await page.goto('/procurement?view=table');
     await waitIndexReady(page);
     await page.getByRole('button', { name: `Open ${invoiceTitle}` }).click();
-    await page.getByRole('dialog').getByRole('link', { name: 'Open full page' }).click();
+    await openFullPage(page);
     await page.waitForURL(/\/procurement\//, { timeout: 20_000 });
 
     // Navigate to the Files tab

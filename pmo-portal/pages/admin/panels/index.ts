@@ -63,7 +63,7 @@ export const SECTION_NAMESPACES: Partial<Record<AdministrationSection, readonly 
   'labour-cost': ['labourCost', 'projects', 'refusals', 'workOrderPva'],
   'fuel-price': PROJECT_SETUP_NAMESPACES,
   modules: ['finance', 'materialRequests'],
-  accounting: ['billingSteps'],
+  accounting: ['billingSteps', 'paymentRequests', 'paymentRequestsSettings', 'paymentRequestsSteps', 'paymentRequestsImport', 'import', 'refusals'],
   projects: PROJECT_SETUP_NAMESPACES,
 };
 

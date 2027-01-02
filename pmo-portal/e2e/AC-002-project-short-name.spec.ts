@@ -1,7 +1,7 @@
 // @e2e-isolation: self-isolated — creates a uniquely named Lead project and deletes only its exact contractual-name prefix in the seed org.
 import { createClient } from '@supabase/supabase-js';
 import { test, expect } from '@playwright/test';
-import { openProjectEdit, login, pickComboboxOption, requireServiceRoleKey, stubErpProjectSync } from './helpers';
+import { openProjectEdit, login, pickComboboxOption, requireServiceRoleKey, stubErpProjectSync, openFullPage } from './helpers';
 
 const SEED_ORG = '00000000-0000-0000-0000-000000000001';
 const NAME_PREFIX = 'E2E short-name ';
@@ -76,7 +76,7 @@ test('AC-002 #1325: create, find, edit, reload and clear a project alias without
     // match the substring too. The card itself carries the deal name as its accessible name.
     const openDeal = page.getByRole('button', { name: initialAlias, exact: true });
     await openDeal.click();
-    await page.getByRole('dialog').getByRole('link', { name: 'Open full page' }).click();
+    await openFullPage(page);
     await expect(page).toHaveURL(/\/projects\/[0-9a-f-]{36}$/u);
     await openProjectEdit(page);
     const editDialog = page.getByRole('dialog');

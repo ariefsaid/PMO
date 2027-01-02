@@ -78,15 +78,24 @@ test('JOB-3853 a storekeeper reads what to collect on the pickup task and opens 
     await expect(request).toContainText('Open');
 
     // 4. One press opens that request, marked and in view among the work order's requests.
+    // The stock section above answers just after the page has started to move to the request: its table must not push the request away.
+    const row = mine.getByTestId(`csr-${wanted.number}`);
+    await mine.route(/\/rpc\/get_work_order_stock_balance/, async (route) => { await row.and(mine.locator(':focus')).waitFor(); await route.continue(); });
     await request.getByRole('link', { name: 'Open request' }).click();
     await expect(mine).toHaveURL((url) => url.pathname === `/work-orders/${order.id}/material` && url.searchParams.get('csr') === wanted.id);
-    const row = mine.getByTestId(`csr-${wanted.number}`);
     await expect(row).toHaveAttribute('aria-current', 'true', { timeout: 20_000 });
-    await expect(row).toBeInViewport();
+    await expect(mine.getByTestId('wo-stock').getByText(cement.name).first()).toBeVisible({ timeout: 20_000 });
+    await expect(row).toBeInViewport({ ratio: 1 });
     await expect(mine.locator('[data-testid^="csr-"][aria-current="true"]')).toHaveCount(1);
 
     // 5. The tab's own link row names the two open requests.
     await expect(mine.getByRole('navigation', { name: 'Sections of this tab' }).getByRole('button', { name: 'Client material · 2 open' })).toBeVisible();
+
+    // 6. Back to the task and the same press again: everything is already read, and the request is in view again.
+    await mine.goBack();
+    await request.getByRole('link', { name: 'Open request' }).click();
+    await expect(row).toBeFocused({ timeout: 20_000 });
+    await expect(row).toBeInViewport({ ratio: 1 });
   } finally {
     await managerContext.close();
     await storekeeperContext.close();
