@@ -198,5 +198,72 @@
     "saveAgain": "Save again",
     "savedCounted": "Labour is counted in project cost",
     "savedStopped": "Labour is no longer counted in project cost"
+  },
+  "import": {
+    "button": "Import rates",
+    "entity": "rates",
+    "entityOne": "rate",
+    "save_one": "Save {{count}} rate",
+    "save_other": "Save {{count}} rates",
+    "field": {
+      "code": "Code",
+      "basis": "Rate per",
+      "amount": "Amount",
+      "start": "Start date",
+      "class": "Labour class",
+      "overtime": "Overtime multiplier",
+      "dayHours": "Hours per day",
+      "monthHours": "Hours per month"
+    },
+    "hint": {
+      "code": "The code of the person in the people list.",
+      "basis": "hour, day or month",
+      "amount": "Above 0, with at most 2 decimals.",
+      "start": "Year-month-day, for example 2026-12-01.",
+      "class": "Blank means the class of the person on the start date.",
+      "overtime": "From 1 to 5. Blank means 1.",
+      "dayHours": "From 1 to 24. Blank means 8.",
+      "monthHours": "From 1 to 744. Blank means 173."
+    },
+    "basis": {
+      "hourly": "hour",
+      "daily": "day",
+      "monthly": "month"
+    },
+    "rate": {
+      "hourly": "{{amount}} per hour",
+      "daily": "{{amount}} per day",
+      "monthly": "{{amount}} per month"
+    },
+    "effect": {
+      "ends": "{{rate}} ends {{date}}",
+      "replacesClass": "Replaces the class rate {{name}}",
+      "replacesRole": "Replaces the role rate {{name}}",
+      "replacesOwn": "Replaces the current rate",
+      "first": "First rate",
+      "unchanged": "Already saved"
+    },
+    "refused": {
+      "codeMissing": "Code is missing",
+      "unknownPerson": "Code {{code}} is not in the people list",
+      "vendorWorker": "This person works for a vendor. The vendor's bill is the cost",
+      "repeatedRow": "Same person and date as row {{row}}. Both rows are refused",
+      "basis": "\"Rate per\" must be hour, day or month",
+      "amount": "Amount is not valid",
+      "start": "Start date is not valid",
+      "classMissing": "Class is not in the file or the people list",
+      "classUnknown": "Class \"{{name}}\" does not exist",
+      "overtime": "Overtime multiplier must be from 1 to 5",
+      "dayHours": "Hours per day must be from 1 to 24",
+      "monthHours": "Hours per month must be from 1 to 744",
+      "settledHours": "Hours until {{until}} already have a price. Earliest {{first}}",
+      "other": "This row cannot be saved"
+    },
+    "result": {
+      "new": "New rates saved",
+      "changed": "Rates replaced",
+      "unchanged": "Unchanged",
+      "refused": "Refused"
+    }
   }
 }

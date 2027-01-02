@@ -86,6 +86,12 @@ describe('ImportWizard with serverRows', () => {
     expect(d.serverRows.save).not.toHaveBeenCalled();
   });
 
+  it('keeps "What happens" in view when the columns of the import are wider than the window', async () => {
+    await openPreview(makeDescriptor());
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Save 3 items' })).toBeEnabled());
+    expect(screen.getByRole('columnheader', { name: /What happens/ })).toHaveAttribute('data-pinned', 'end');
+  });
+
   it('filters by case; a count of zero stays visible and inactive', async () => {
     const { user } = await openPreview(makeDescriptor(), { rows: ROWS.slice(0, 4) });
     await waitFor(() => expect(filter(/^All 4$/)).toHaveAttribute('aria-pressed', 'true'));

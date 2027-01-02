@@ -33,6 +33,7 @@ import { LabourClasses } from './LabourClasses';
 import { inOrder, isPeopleView, usePeopleRates } from './PeopleRates';
 import { PersonRates } from './PersonRates';
 import { RateForm } from './RateForm';
+import { RateImportButton } from './RateImportButton';
 import { hasUnpriced, keyOf, personKey, useRateText } from './rateText';
 
 /**
@@ -143,6 +144,7 @@ export default function LabourCost() {
           {t('finding', '{{people}} people have {{hours}} hours without a rate', { count: waiting.unpricedPeople, people: waiting.unpricedPeople, hours: text.number(waiting.unpricedHours) })}</LinkButton>}
         {!canManage && <SettingsReadOnlyNotice>{t('readOnly', 'Only Admin or Finance can change rates.')}</SettingsReadOnlyNotice>}
       </>}
+      besidePrimaryAction={enabledQ.data !== false && <RateImportButton />}
       primaryAction={enabledQ.data !== false && <CanWrite entity="labourCost" action="manage">
         <Button variant="primary" disabled={!canAdd || saving || switchDraft} onClick={addRate.onClick}><Icon name="plus" />{addRate.label}</Button>
       </CanWrite>}
