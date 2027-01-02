@@ -61,6 +61,7 @@ const EarnedSection: React.FC = () => {
     { key: 'marginEarned', label: t('earnedBilled.col.marginEarned', 'Margin on earned') },
     { key: 'marginBilled', label: t('earnedBilled.col.marginBilled', 'Margin on billed') },
   ];
+  const labourCounts = Object.values(read.data.rollups).some((project) => !(project instanceof Error) && project.labour !== undefined && !project.labour.unknown && !project.rollup.restricted);
   const tableRows: EbTableRow[] = rows.map((r) => {
     const project = read.data.rollups[r.projectId];
     const label = read.data.names[r.projectId] ?? r.projectId;
@@ -83,6 +84,7 @@ const EarnedSection: React.FC = () => {
       <CardPad className="pt-0">
         <p className="mb-2 text-sm text-muted-foreground">{t('earnedBilled.packNote', 'Earned is validated daily progress to date; cost and billed are the project tab\'s figures, so they agree.')}</p>
         <EarnedBilledTable caption={title} firstColumn={t('earnedBilled.col.project', 'Project')} columns={columns} rows={tableRows} />
+        {labourCounts && <p className="mt-2 text-sm text-muted-foreground" data-testid="labour-included">{t('labourIncluded.words', 'Cost includes labour, hours times rate.')}</p>}
       </CardPad>
     </Card>
   );

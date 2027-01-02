@@ -146,7 +146,7 @@ export function buildRoutes(id) {
     '/site-reports/crews', '/quantity-changes', '/crews', '/people', '/leave', '/clearance', '/subcontract-certificates',
     '/administration/users', '/administration/people', '/administration/clearance', '/administration/integrations',
     '/administration/accounting', '/administration/projects', '/administration/credits', '/administration/exchange-rates',
-    '/administration/cost-attribution', '/administration/usage', '/administration/features', '/administration/terminology',
+    '/administration/labour-cost', '/administration/cost-attribution', '/administration/usage', '/administration/features', '/administration/terminology',
     '/administration/modules', '/administration/plan', '/administration/document-types', '/administration/document-categories',
     '/administration/scheduled-reports', '/administration/all-settings',
     '/administration', '/administration/email-notifications', '/administration/equipment-plan', '/administration/equipment-targets',

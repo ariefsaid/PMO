@@ -24,7 +24,7 @@ import { useProfileNames } from '@/src/hooks/useProfileNames';
 import { useProjectProcurements } from '@/src/hooks/useProcurements';
 import { useErpnextBinding } from '@/src/hooks/useErpnextBinding';
 import { budgetCategoryLabel } from '@/src/lib/i18n/budgetCategoryLabel';
-import { formatDay, formatTableMoney } from '@/src/lib/format';
+import { formatDay, formatNumberExact, formatTableMoney } from '@/src/lib/format';
 import { formatBudgetAmount, formatBudgetTile } from './project-detail/budget/budgetMoney';
 import { classifyMutationError } from '@/src/lib/classifyMutationError';
 import { formatExactCents, parseExactCents } from '@/src/lib/exactDecimal';
@@ -565,7 +565,10 @@ const ProjectBudget: React.FC<ProjectBudgetProps> = ({ projectId, project }) => 
   // #2066: every figure carries its own currency (the Odoo spend in the Odoo company's, the budget in its version's, commitments in the project's); Left needs all three equal.
   const spendCurrency = position.spendCurrency ?? project.currency;
   const compatibleBasis = selectedCurrency === spendCurrency && spendCurrency === project.currency;
-  const enrichedRows = summaryRows.map((row) => {
+  // Labour that cannot be added (its rates are in another currency) leaves the category's spending unknown, never a part of it.
+  const labourUnknown = (row: Pick<BudgetSummaryRow, 'category'>) => row.category === 'Labor' && canSeeActuals && position.labour?.unknown === true;
+  const enrichedRows = summaryRows.map((summary) => {
+    const row = labourUnknown(summary) ? { ...summary, spent: null } : summary;
     const actualKnown = canSeeActuals && row.spent !== null;
     const projectBasisKnown = position.ledgerBasis === 'pmo' || position.ledgerBasis === 'erp';
     const basisFiguresKnown = actualKnown && projectBasisKnown;
@@ -901,6 +904,10 @@ const ProjectBudget: React.FC<ProjectBudgetProps> = ({ projectId, project }) => 
     ...(canWrite ? [{ label: t('projectDetail.budget.adjustInDraft', 'Adjust in a draft'), onClick: adjustInDraft }] : []),
     { label: t('projectDetail.budget.exportCategory', 'Export category'), onClick: () => exportRows([row], `Budget_${row.category}`) },
   ];
+  const unpricedHours = Number(position.labour?.unpriced_hours ?? 0);
+  const labourNote = position.labour?.unknown ? t('budgetRecords.labour.rowUnknown', 'Labour is not added: its rates are in another currency')
+    : unpricedHours > 0 ? t('budgetRecords.labour.rowUnpriced', { count: unpricedHours, hours: formatNumberExact(unpricedHours), defaultValue_one: '{{hours}} hour without a rate, not counted', defaultValue_other: '{{hours}} hours without a rate, not counted' })
+      : undefined;
   const boardRows: BudgetBoardRow[] = displayRows.map((row) => {
     const remainder = isNotSplitRow(row);
     return {
@@ -914,8 +921,9 @@ const ProjectBudget: React.FC<ProjectBudgetProps> = ({ projectId, project }) => 
       budgetText: remainder ? null : formatBudget(row.budget),
       spent: canSeeActuals ? row.spent : null,
       spentText: canSeeActuals && row.spent !== null ? formatSpent(row.spent)
-        : canSeeActuals && row.category === UNCATEGORIZED && position.uncategorized ? t('projectDetail.budget.spentUnknown', 'Unknown') : null,
+        : labourUnknown(row) || (canSeeActuals && row.category === UNCATEGORIZED && position.uncategorized) ? t('projectDetail.budget.spentUnknown', 'Unknown') : null,
       spentMuted: !(canSeeActuals && row.spent !== null),
+      spentNote: row.category === 'Labor' && canSeeActuals ? labourNote : undefined,
       committed: canSeeCommitments ? row.committed : null,
       committedText: canSeeCommitments ? formatAmount(row.committed) : '—',
       left: row.left,
@@ -1307,7 +1315,7 @@ const ProjectBudget: React.FC<ProjectBudgetProps> = ({ projectId, project }) => 
           <dl className="grid grid-cols-2 gap-3 text-sm">
             {[
               [t('projectDetail.budget.budgetBeforeTax', 'Budget'), formatBudget(selectedCategory.budget), t('projectDetail.budget.budgetSource', 'Source: selected budget version line items before tax, grouped by category.')],
-              [t('projectDetail.budget.spent', 'Spent'), canSeeActuals ? formatSpent(selectedCategory.spent) : '—', actualSource],
+              [t('projectDetail.budget.spent', 'Spent'), labourUnknown(selectedCategory) ? t('projectDetail.budget.spentUnknown', 'Unknown') : canSeeActuals ? formatSpent(selectedCategory.spent) : '—', actualSource],
               [t('projectDetail.budget.committed', 'Committed'), canSeeCommitments ? formatAmount(selectedCategory.committed) : '—', t('projectDetail.budget.committedSource', 'Source: ordered, received, supplier-invoiced and paid procurement totals in the project currency, including those with no budget category.')],
               [t('projectDetail.budget.leftAfterSpending', 'Left after spending'), formatAmount(selectedCategory.left), categoryLeftFormula],
             ].map(([label, value, source]) => <div key={label}><dt className="text-muted-foreground">{label}</dt><dd className="mt-1 font-semibold tabular-nums"><Tooltip content={source}><span tabIndex={0}>{value}</span></Tooltip></dd></div>)}

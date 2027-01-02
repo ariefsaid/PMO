@@ -35,10 +35,10 @@ describe('validateRateInput (#2670, mirrors save_labour_cost_rate; the database 
 const h = vi.hoisted(() => {
   type Res = { data: unknown; error: unknown };
   const results: Res[] = [];
-  const calls: Record<string, unknown[]> = { from: [], rpc: [], select: [], insert: [], update: [], eq: [], is: [], order: [], limit: [], range: [], maybeSingle: [] };
+  const calls: Record<string, unknown[]> = { from: [], rpc: [], select: [], insert: [], update: [], eq: [], neq: [], is: [], order: [], limit: [], range: [], maybeSingle: [] };
   const next = (): Res => (results.length ? (results.shift() as Res) : { data: null, error: null });
   const builder: Record<string, unknown> = {};
-  for (const m of ['select', 'insert', 'update', 'eq', 'is', 'order', 'limit', 'range'] as const) {
+  for (const m of ['select', 'insert', 'update', 'eq', 'neq', 'is', 'order', 'limit', 'range'] as const) {
     builder[m] = (...a: unknown[]) => { calls[m].push(a.length <= 1 ? a[0] : a); return builder; };
   }
   builder.maybeSingle = () => Promise.resolve(next());
@@ -51,8 +51,8 @@ vi.mock('@/src/lib/supabase/client', () => ({ supabase: { from: h.from, rpc: h.r
 
 import {
   applyLabourInterval, applyLabourChangeIfCurrent, addLabourClass, archiveLabourClassAssignment, archiveLabourRate, endLabourClassAssignment, endLabourRate, getLabourCostEnabled,
-  listLabourClassAssignments, listLabourClasses, listLabourRates, listPeopleWithoutLogin, renameLabourClass,
-  saveLabourClassAssignment, saveLabourRate, setLabourClassArchived, setLabourCostEnabled, validateAssignmentInput,
+  getLabourPersonRates, getLabourRatePeople, listLabourClassAssignments, listLabourClasses, listLabourRates, listPeopleWithoutLogin, renameLabourClass,
+  saveLabourClassAssignment, saveLabourPersonRate, saveLabourRate, setLabourClassArchived, setLabourCostEnabled, validateAssignmentInput,
 } from './labourCost';
 import { beforeEach, vi } from 'vitest';
 import { AppError } from '@/src/lib/appError';
@@ -106,12 +106,12 @@ describe('labour cost IO (#2670)', () => {
       data: [{
         id: 'r1', subject_kind: 'role', person_id: null, role_key: 'Engineer', class_id: 'c1', basis: 'monthly',
         amount: '50000.00', overtime_multiplier: '1.5', day_hours: '8', month_hours: '173', effective_from: '2026-11-01',
-        effective_to: null, person: null,
+        effective_to: null,
       }],
       error: null,
     });
     await expect(listLabourRates()).resolves.toEqual([{
-      id: 'r1', subjectKind: 'role', personId: null, personName: null, roleKey: 'Engineer', classId: 'c1', basis: 'monthly',
+      id: 'r1', subjectKind: 'role', personId: null, workerId: null, roleKey: 'Engineer', classId: 'c1', basis: 'monthly',
       amount: '50000.00', overtimeMultiplier: '1.5', dayHours: '8', monthHours: '173', effectiveFrom: '2026-11-01', effectiveTo: null,
     }]);
     expect(h.calls.is).toContainEqual(['archived_at', null]);
@@ -119,16 +119,10 @@ describe('labour cost IO (#2670)', () => {
     expect(h.calls.range).toContainEqual([0, 999]);
   });
 
-  it('listLabourRates keeps the person name beside a person-scoped rate', async () => {
-    h.push({
-      data: [{
-        id: 'r2', subject_kind: 'person', person_id: 'u1', role_key: null, class_id: 'c2', basis: 'hourly',
-        amount: '50000', overtime_multiplier: '2', day_hours: '8', month_hours: '173', effective_from: '2026-11-01',
-        effective_to: '2026-12-31', person: { full_name: 'Ani' },
-      }],
-      error: null,
-    });
-    await expect(listLabourRates()).resolves.toMatchObject([{ personId: 'u1', personName: 'Ani', subjectKind: 'person', roleKey: null, effectiveTo: '2026-12-31' }]);
+  it('listLabourRates leaves out the rates of one person: they are read with that person', async () => {
+    h.push({ data: [], error: null });
+    await listLabourRates();
+    expect(h.calls.neq).toEqual([['subject_kind', 'person']]);
   });
 
   it('saveLabourRate refuses a client-side invalid rate before any call, and maps the valid one onto the p argument', async () => {
@@ -167,9 +161,11 @@ describe('labour cost IO (#2670)', () => {
 
 describe('labour class assignments IO (no-login-labour-cost)', () => {
   it('AC-NLL-010 lists live assignments newest first with the person\'s name, paged', async () => {
-    h.push({ data: [{ id: 'a1', worker_id: 'w1', class_id: 'c1', effective_from: '2026-11-01', effective_to: null, worker: { name: 'Budi' } }], error: null });
+    h.push({ data: [{ id: 'a1', worker_id: 'w1', class_id: 'c1', effective_from: '2026-11-01', effective_to: null, worker: { name: 'Budi', kind: 'own' } },
+      { id: 'a2', worker_id: 'w2', class_id: 'c1', effective_from: '2026-11-01', effective_to: null, worker: { name: 'Adi', kind: 'vendor' } }], error: null });
     await expect(listLabourClassAssignments()).resolves.toEqual([
-      { id: 'a1', workerId: 'w1', workerName: 'Budi', classId: 'c1', effectiveFrom: '2026-11-01', effectiveTo: null },
+      { id: 'a1', workerId: 'w1', workerName: 'Budi', vendor: false, classId: 'c1', effectiveFrom: '2026-11-01', effectiveTo: null },
+      { id: 'a2', workerId: 'w2', workerName: 'Adi', vendor: true, classId: 'c1', effectiveFrom: '2026-11-01', effectiveTo: null },
     ]);
     expect(h.calls.from).toEqual(['labour_class_assignments']);
     expect(h.calls.is).toContainEqual(['archived_at', null]);
@@ -179,6 +175,7 @@ describe('labour class assignments IO (no-login-labour-cost)', () => {
   it('AC-NLL-010 the person picker lists live people with no login, by name, paged', async () => {
     h.push({ data: [{ id: 'w1', name: 'Budi', code: 'P-0001' }], error: null });
     await expect(listPeopleWithoutLogin()).resolves.toEqual([{ id: 'w1', name: 'Budi', code: 'P-0001' }]);
+    expect(h.calls.eq).toContainEqual(['kind', 'own']); // a vendor's worker is never offered a class
     expect(h.calls.from).toEqual(['people']);
     expect(h.calls.is).toEqual(expect.arrayContaining([['profile_id', null], ['archived_at', null]]));
     expect(h.calls.order).toContainEqual(['name', { ascending: true }]);
@@ -227,11 +224,11 @@ it('compares the original switch and class values, including archive precision',
 });
 
 it('guards rate writes with exact text and every overlapping interval of the same subject', async () => {
-  const row = { ...base, id: 'r', subjectKind: 'role' as const, roleKey: 'Engineer', personId: null, personName: null,
+  const row = { ...base, id: 'r', subjectKind: 'role' as const, roleKey: 'Engineer', personId: null, workerId: null,
     amount: '50000.00', effectiveTo: '2026-11-30' };
   const next = { ...row, id: 's', classId: 'c2', effectiveFrom: '2026-12-01', effectiveTo: null };
   const observed = [row, next, { ...row, id: 'other', roleKey: 'Admin' }];
-  const expected = { id: 'r', subject_kind: 'role', role_key: 'Engineer', person_id: null, class_id: 'c1', basis: 'hourly',
+  const expected = { id: 'r', subject_kind: 'role', role_key: 'Engineer', person_id: null, worker_id: null, class_id: 'c1', basis: 'hourly',
     amount: '50000.00', overtime_multiplier: '1.5', day_hours: '8', month_hours: '173', effective_from: '2026-11-01', effective_to: '2026-11-30' };
   await applyLabourInterval({ kind: 'rate', action: 'save', input: { ...base, effectiveTo: row.effectiveTo }, observed });
   await applyLabourInterval({ kind: 'rate', action: 'archive', row, observed });
@@ -244,7 +241,7 @@ it('guards rate writes with exact text and every overlapping interval of the sam
 });
 
 it('guards crew writes without sending display names or narrowing an open interval', async () => {
-  const row = { id: 'a', workerId: 'w', workerName: 'Name', classId: 'c', effectiveFrom: '2026-01-01', effectiveTo: null };
+  const row = { id: 'a', workerId: 'w', workerName: 'Name', vendor: false, classId: 'c', effectiveFrom: '2026-01-01', effectiveTo: null };
   const observed = [row, { ...row, id: 'b', workerId: 'other' }];
   const expected = { id: 'a', worker_id: 'w', class_id: 'c', effective_from: '2026-01-01', effective_to: null };
   await applyLabourInterval({ kind: 'assignment', action: 'save', input: row, observed });
@@ -256,4 +253,65 @@ it('guards crew writes without sending display names or narrowing an open interv
     ['end_labour_assignment_if_current', { p_expected: expected, p_end: '2026-11-01', p_expected_intervals: [expected] }],
     ['archive_labour_assignment_if_current', { p_expected: expected, p_expected_intervals: [expected] }],
   ]);
+});
+
+describe('own rate for every person', () => {
+  const person = { worker_id: 'w1', profile_id: null, name: 'Budi', code: 'K-0088', has_login: false, active: true, class_id: 'c1', version: 'v1',
+    rate: { id: 'r1', source: 'class', amount: '35000.00', basis: 'hourly', class_id: 'c1', role_key: null, effective_from: '2026-10-01' },
+    unpriced_hours: '40.00', unpriced_from: '2026-11-18', unpriced_to: '2026-11-23', unpriced_until: '2026-11-25' };
+  const mapped = { workerId: 'w1', profileId: null, name: 'Budi', code: 'K-0088', hasLogin: false, active: true, classId: 'c1', version: 'v1',
+    rate: { id: 'r1', source: 'class', amount: '35000.00', basis: 'hourly', classId: 'c1', roleKey: null, effectiveFrom: '2026-10-01' },
+    unpricedHours: '40.00', unpricedFrom: '2026-11-18', unpricedTo: '2026-11-23', unpricedUntil: '2026-11-25' };
+  const rate = { id: 'r2', source: 'own', subject_kind: 'person', worker_id: 'w1', person_id: null, role_key: null, class_id: 'c1', basis: 'hourly', amount: '38000.00',
+    overtime_multiplier: '1.50', day_hours: '8.00', month_hours: '173.00', effective_from: '2026-03-01', effective_to: '2026-11-30', priced_hours: '1284.00', priced_until: '2026-11-23' };
+
+  it('reads the people list in one call and keeps amounts and hours as text', async () => {
+    h.push({ data: { as_of: '2026-12-01', unpriced_people: 1, unpriced_hours: '40.00', people: [person, { ...person, worker_id: null, profile_id: 'u1', rate: null }, { ...person, class_id: null }] }, error: null });
+    await expect(getLabourRatePeople()).resolves.toEqual({ asOf: '2026-12-01', unpricedPeople: 1, unpricedHours: '40.00',
+      people: [mapped, { ...mapped, workerId: null, profileId: 'u1', rate: null }, mapped] });
+    expect(h.calls.rpc).toEqual(['labour_rate_people']);
+  });
+
+  it('reads one person by the people register, or by the login when the register does not hold them', async () => {
+    h.push({ data: { person: { ...person, email: 'b@example.com' }, rates: [rate],
+      changes: [{ at: '2026-11-27T07:05:00Z', actor: 'Tono', kind: 'added', effective_from: '2026-12-01', effective_to: null }] }, error: null });
+    await expect(getLabourPersonRates({ workerId: 'w1', profileId: 'u1' })).resolves.toEqual({
+      person: { ...mapped, email: 'b@example.com' },
+      rates: [{ id: 'r2', source: 'own', subjectKind: 'person', workerId: 'w1', personId: null, roleKey: null, classId: 'c1', basis: 'hourly', amount: '38000.00',
+        overtimeMultiplier: '1.50', dayHours: '8.00', monthHours: '173.00', effectiveFrom: '2026-03-01', effectiveTo: '2026-11-30', pricedHours: '1284.00', pricedUntil: '2026-11-23' }],
+      changes: [{ at: '2026-11-27T07:05:00Z', actor: 'Tono', kind: 'added', effectiveFrom: '2026-12-01', effectiveTo: null }],
+    });
+    h.push({ data: { person: { ...person, email: null }, rates: [], changes: [] }, error: null });
+    await getLabourPersonRates({ workerId: null, profileId: 'u1' });
+    expect(h.calls.rpc).toEqual([['labour_person_rates', { p_worker: 'w1', p_profile: null }], ['labour_person_rates', { p_worker: null, p_profile: 'u1' }]]);
+  });
+
+  it('saves a person rate with the version that was on screen, and checks the values first', async () => {
+    const input: LabourRateInput = { ...base, subjectKind: 'person', roleKey: null, workerId: 'w1', personId: null };
+    await expect(saveLabourPersonRate({ ...input, workerId: null }, 'v1')).rejects.toMatchObject({ code: 'validation' });
+    expect(h.rpc).not.toHaveBeenCalled();
+    h.push({ data: { case: 'new', rate_id: 'r9', ended_rate_id: 'r2', ended_on: '2026-10-31', version: 'v2' }, error: null });
+    await saveLabourPersonRate(input, 'v1');
+    h.push({ data: { case: 'changed', rate_id: 'r9', version: 'v3' }, error: null });
+    await saveLabourPersonRate(input, 'v2', 'r9');
+    const p = { worker_id: 'w1', class_id: 'c1', basis: 'hourly', amount: '50000', overtime_multiplier: '1.5', day_hours: '8', month_hours: '173', effective_from: '2026-11-01', effective_to: null };
+    expect(h.calls.rpc).toEqual([['save_labour_person_rate', { p, p_version: 'v1' }], ['save_labour_person_rate', { p: { ...p, rate_id: 'r9' }, p_version: 'v2' }]]);
+    await saveLabourPersonRate({ ...input, workerId: null, personId: 'u1' }, 'v1');
+    expect(h.calls.rpc.at(-1)).toEqual(['save_labour_person_rate', { p: expect.objectContaining({ person_id: 'u1' }), p_version: 'v1' }]);
+    expect((h.calls.rpc.at(-1) as [string, { p: object }])[1].p).not.toHaveProperty('worker_id');
+  });
+
+  it('a refused date keeps the figures of the refusal', async () => {
+    h.push({ data: null, error: { code: '23514', message: 'LCM_RATE_LOCKED: hours are priced', details: '{"priced_until":"2026-11-23","first_allowed":"2026-11-24"}' } });
+    await expect(saveLabourPersonRate({ ...base, subjectKind: 'person', workerId: 'w1' }, 'v1')).rejects.toMatchObject({ code: '23514', details: expect.stringContaining('first_allowed') });
+  });
+
+  it('ends a person rate against every own rate of that person, whichever record holds it', async () => {
+    const own = { ...base, id: 'r', subjectKind: 'person' as const, roleKey: null, personId: null, workerId: 'w1', effectiveTo: null };
+    const login = { ...own, id: 's', workerId: null, personId: 'u1', effectiveFrom: '2026-12-01' };
+    await applyLabourInterval({ kind: 'rate', action: 'end', row: own, endDate: '2026-11-30', observed: [login, own] });
+    const [, args] = h.calls.rpc[0] as [string, { p_expected: object; p_expected_intervals: { id: string }[] }];
+    expect(args.p_expected).toMatchObject({ id: 'r', worker_id: 'w1', person_id: null });
+    expect(args.p_expected_intervals.map((r) => r.id)).toEqual(['s', 'r']);
+  });
 });

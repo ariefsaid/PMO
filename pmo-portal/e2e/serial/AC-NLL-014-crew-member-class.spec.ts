@@ -2,6 +2,7 @@
 import { test, expect } from '@playwright/test';
 import { createClient } from '@supabase/supabase-js';
 import { signIn, requireServiceRoleKey } from '../helpers';
+import { formatDay } from '../../src/lib/format';
 import { openWorkOrderArea } from '../support/workOrderArea';
 
 // AC-NLL-014 (labour cost for crew members with no login): Finance adds a class rate, gives a person with no login a
@@ -36,23 +37,24 @@ test('AC-NLL-014 Finance adds a class rate and gives a crew member with no login
   await admin.from('labour_cost_classes').upsert({ org_id: ORG_ID, code: 'direct', name: 'Direct' }, { onConflict: 'org_id,code', ignoreDuplicates: true }).throwOnError();
 
   await signIn(page, 'finance@acme.test');
-  await page.goto('/administration/cost-attribution');
+  await page.goto('/administration/labour-cost?tab=rates');
   const section = page.getByTestId('labour-cost-settings');
   // The section renders after its first read; on a cold dev server that read started ~5 s after navigation (wave-run trace),
   // so the page-ready wait is explicit. The goal assertion is unchanged.
-  await expect(section.getByRole('checkbox', { name: 'Cost approved hours in money' })).toBeChecked({ timeout: 20_000 });
+  await expect(section.getByTestId('labour-rates')).toBeVisible({ timeout: 20_000 });
 
   await section.getByRole('button', { name: 'Add rate' }).click();
   const rate = page.getByRole('dialog', { name: 'Add rate' });
   await rate.getByLabel(/^Applies to/).selectOption('class');
   await rate.getByLabel('Amount').fill('40000');
-  await rate.getByLabel(/^From/).fill('2031-02-01');
+  await rate.getByLabel(/^Applies from/).fill('2031-02-01');
   await rate.getByRole('button', { name: 'Apply change' }).click();
   await expect(rate).toBeHidden();
   await page.getByRole('button', { name: 'Save changes', exact: true }).click();
   await expect(page.getByRole('button', { name: 'Reset', exact: true })).toBeHidden();
-  await expect(section.getByTestId('labour-rates').getByRole('row').filter({ hasText: '2031-02-01' })).toContainText('People with no login in this class');
+  await expect(section.getByTestId('labour-rates').getByRole('row').filter({ hasText: formatDay('2031-02-01') })).toContainText('People with no login in this class');
 
+  await section.getByRole('tab', { name: 'Classes', exact: true }).click();
   await section.getByRole('button', { name: 'Assign a class' }).click();
   const assign = page.getByRole('dialog', { name: 'Assign a class' });
   await assign.getByRole('combobox', { name: /Person/ }).click();
@@ -65,7 +67,8 @@ test('AC-NLL-014 Finance adds a class rate and gives a crew member with no login
   const row = section.getByTestId('labour-class-assignments').getByRole('row').filter({ hasText: personName });
   await expect(row).toBeVisible();
 
-  await row.getByRole('button', { name: `End ${personName}` }).click();
+  await row.getByRole('button', { name: 'Row actions' }).click();
+  await page.getByRole('menuitem', { name: 'End', exact: true }).click();
   const end = page.getByRole('dialog', { name: 'End this class' });
   await end.getByLabel(/Last day/).fill('2031-12-31');
   await end.getByRole('button', { name: 'End', exact: true }).click();
@@ -73,7 +76,7 @@ test('AC-NLL-014 Finance adds a class rate and gives a crew member with no login
   await page.getByRole('button', { name: 'Save changes', exact: true }).click();
   await expect(page.getByRole('button', { name: 'Reset', exact: true })).toBeHidden();
   await page.reload();
-  await expect(page.getByTestId('labour-class-assignments').getByRole('row').filter({ hasText: personName })).not.toContainText('open');
+  await expect(page.getByTestId('labour-class-assignments').getByRole('row').filter({ hasText: personName })).toContainText(formatDay('2031-12-31').slice(0, 6));
 });
 
 test('AC-NLL-014 the work-order page shows approved no-login attendance as labour cost in its class', async ({ page }) => {

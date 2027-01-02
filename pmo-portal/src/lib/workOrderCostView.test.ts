@@ -145,3 +145,16 @@ describe('buildCategoryItems configured categories', () => {
     expect(unclassified.flatMap((item) => item.lines.map((l) => l.recordId))).toEqual(['cl-1']);
   });
 });
+
+describe('labour before the start date in the cost ledger', () => {
+  const lines = [ln('timesheet_entry', 'a', null, 1), ln('timesheet_entry', 'b', null, 1)];
+  const money = { timesheet_entry: { a: { amount: 100, currency: 'IDR' }, b: { amount: 40, currency: 'IDR', beforeStart: true } } };
+  it('keeps its own amount on its line and stays out of every total', () => {
+    const [group] = buildCostView(lines, money);
+    expect([group.total, group.totals, group.disciplines[0].total]).toEqual([{ amount: 100, currency: 'IDR' }, [{ amount: 100, currency: 'IDR' }], { amount: 100, currency: 'IDR' }]);
+    expect(group.moneyByRecord?.b.amount).toBe(40);
+  });
+  it('stays in the cost of its day, which measures the work and not the project cost', () => {
+    expect(buildDailyCost(buildCostView(lines, money), 'IDR').days['2026-01-01'].labour).toBe(140);
+  });
+});

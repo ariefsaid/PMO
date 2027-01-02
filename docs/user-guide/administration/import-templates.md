@@ -27,6 +27,7 @@ Each list carries its own **Import** button:
 - **Assets** (in the menu) — **Import**.
 - **People** (under **HR** in the menu) — **Import people**; a person's own page imports their documents.
 - **Crews** — **Import crews** and **Import crew members**.
+- **Administration → Labour cost** — **Import rates** for the cost rate of each person (Finance and Admin).
 - **Companies** and **Contacts** — **Import**.
 
 ## Steps
@@ -131,6 +132,7 @@ Setiap daftar membawa tombol **Impor**-nya sendiri:
 - **Aset** (di menu) — **Impor**.
 - **Personel** (di grup **SDM** pada menu) — **Impor personel**; halaman orangnya sendiri mengimpor dokumennya.
 - **Kru** — **Impor kru** dan **Impor anggota kru**.
+- **Administrasi → Biaya tenaga kerja** — **Impor tarif** untuk tarif biaya setiap orang (Keuangan dan Admin).
 - **Perusahaan** dan **Kontak** — **Impor**.
 
 ## Langkah-langkah

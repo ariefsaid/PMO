@@ -36,7 +36,8 @@
       "preview": "Tinjau sebelum mengimpor",
       "committing": "Mengimpor…",
       "result": "Impor selesai",
-      "resultPartial": "Sebagian baris tidak diimpor"
+      "resultPartial": "Sebagian baris tidak diimpor",
+      "interrupted": "Impor belum selesai"
     },
     "subtitle": {
       "upload": "Unggah file .xlsx (hingga {{max}} baris).",
@@ -46,7 +47,8 @@
       "result": "Begini hasilnya."
     },
     "importButton_one": "Impor {{count}} {{entity}}",
-    "importButton_other": "Impor {{count}} {{entity}}"
+    "importButton_other": "Impor {{count}} {{entity}}",
+    "nothingSaved": "Belum ada yang disimpan"
   },
   "upload": {
     "chooseFile": "Pilih file .xlsx",
@@ -463,5 +465,35 @@
     "problemZero": "\"{{value}}\" ditulis dengan koma desimal. Tulis titik desimal: {{decimal}}.",
     "problemMachine": "\"{{value}}\" bukan jumlah. Tulis angka dengan digit, seperti 1250.5.",
     "mixedNote": "Berkas ini memakai titik dan koma. Pilihan Anda membaca semuanya dengan cara yang sama."
+  },
+  "server": {
+    "case": {
+      "refused": "Ditolak",
+      "changed": "Berubah",
+      "new": "Baru",
+      "unchanged": "Tidak berubah"
+    },
+    "all": "Semua",
+    "filter": "Tampilkan baris",
+    "effect": "Yang terjadi",
+    "standard": "standar",
+    "rowCount_one": "{{count}} baris",
+    "rowCount_other": "{{count}} baris",
+    "checking": "Memeriksa baris…",
+    "checkFailed": "Baris tidak dapat diperiksa",
+    "nothingToSave": "Tidak ada baris yang baru atau berubah.",
+    "save": "Simpan",
+    "chooseAgain": "Pilih file lagi",
+    "downloadRefused": "Unduh baris ditolak",
+    "downloadRefusedCount_one": "Unduh {{count}} baris ditolak",
+    "downloadRefusedCount_other": "Unduh {{count}} baris ditolak",
+    "savedOf": "{{saved}} dari {{total}} baris tersimpan",
+    "connectionLost": "Koneksi terputus. Lanjutkan, atau impor file yang sama lagi nanti. Baris yang sudah tersimpan tidak berubah.",
+    "stopped": "Impor berhenti. Baris yang sudah tersimpan tidak berubah.",
+    "continue": "Lanjutkan impor",
+    "leaveTitle": "Tinggalkan impor yang belum selesai?",
+    "leaveBody": "Baris yang tersisa tidak diimpor. Baris yang sudah tersimpan tetap tersimpan.",
+    "leave": "Tinggalkan",
+    "stay": "Tetap mengimpor"
   }
 }

@@ -1,0 +1,9 @@
+# The own labour rate of a person. Each proof is in the named pgTAP file.
+# save_labour_person_rate (3203) refuses unless the caller is an active Admin or Finance of the org (labour_cost_gate) and not a
+# light account: 3203_labour_own_rate_writers.test.sql (WRT-001, WRT-002).
+# labour_rate_people and labour_person_rates (3204) refuse unless the caller is an active Admin, Finance or Executive of the org
+# (labour_rate_read_gate) and not a light account: 3204_labour_rate_reads.test.sql (RED-001, RED-002).
+save_labour_person_rate
+labour_rate_people
+labour_person_rates
+labour_rate_import

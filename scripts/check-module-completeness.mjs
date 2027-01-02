@@ -102,6 +102,7 @@ export const CORE_ROUTES = {
   '/administration/accounting': 'administration — core',
   '/administration/projects': 'administration — core',
   '/administration/credits': 'administration — core',
+  '/administration/labour-cost': 'administration — core',
   '/administration/cost-attribution': 'administration — core',
   '/administration/usage': 'administration — core',
   '/administration/features': 'administration — core',
