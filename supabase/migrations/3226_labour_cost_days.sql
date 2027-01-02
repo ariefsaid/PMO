@@ -8,6 +8,7 @@
 --     true answer at every moment, also in the transaction that made the change. It never depends on the refresh.
 --   labour_cost_days_mark: the trigger that marks the dates, on each table that labour_cost_lines and its functions read. The list is below.
 --   labour_cost_days_refresh: a job runs it every minute.
+-- A load that runs without triggers must add a mark for the whole range by itself.
 -- The list of triggers leaves out what cannot change an answer:
 --   a new person, crew, work order, login or timesheet has no hours yet, and one with hours or rates cannot be deleted (foreign keys);
 --   labour_cost_classes is read by its id only; the currency, the start date and a ledger are read by the core itself, at each call.
@@ -120,12 +121,24 @@ declare
                                else '(select %1$s from old_rows except select %1$s from new_rows) union all (select %1$s from new_rows except select %1$s from old_rows)' end;
   v_orgs uuid[];
 begin
+  if tg_op = 'TRUNCATE' then
+    insert into public.labour_cost_days_stale (org_id, first_date, last_date)
+      select s.org_id, '-infinity', 'infinity' from public.labour_cost_settings s where s.count_in_project_cost;
+    return null;
+  end if;
   v_changed := format(v_changed, tg_argv[0]);
   execute format('select array(select distinct c.org_id from (%s) c order by 1)', v_changed) into v_orgs;
   -- The lock of labour_count_lock, shared: a change and the start of counting wait for each other, so the one that is later sees the
   -- other. Changes do not wait for each other.
-  perform pg_advisory_xact_lock_shared(hashtextextended('labour_count:' || o::text, 0)) from unnest(v_orgs) o;              -- mut:mark_lock
-  v_orgs := array(select s.org_id from public.labour_cost_settings s where s.org_id = any (v_orgs) and s.count_in_project_cost);   -- mut:mark_counting
+  if tg_table_name = 'labour_cost_settings' then
+    perform public.labour_count_lock(o) from unnest(v_orgs) o;                                                            -- mut:start_lock
+  else
+    perform pg_advisory_xact_lock_shared(hashtextextended('labour_count:' || o::text, 0)) from unnest(v_orgs) o;          -- mut:mark_lock
+  end if;
+  -- A transaction with one snapshot cannot see that counting started after it began, so it always marks.
+  if current_setting('transaction_isolation') = 'read committed' then                                                    -- mut:mark_snapshot
+    v_orgs := array(select s.org_id from public.labour_cost_settings s where s.org_id = any (v_orgs) and s.count_in_project_cost);   -- mut:mark_counting
+  end if;
   if v_orgs = '{}' then return null; end if;
   execute format('with changed as (%s) insert into public.labour_cost_days_stale (org_id, first_date, last_date)
                   select x.org_id, min(x.first_date), max(x.last_date) from (%s) x(org_id, first_date, last_date) where x.org_id = any ($1) group by x.org_id',
@@ -141,14 +154,16 @@ declare
   v_event text;
 begin
   for t in select * from (values
-    -- the hours. An entry lies in the week of its timesheet (0172).
+    -- the hours. An entry lies in the week of its timesheet (0172), but an entry from before that rule can lie outside it.
     ('timesheets', '{update,delete}'::text[], 'id, org_id, user_id, week_start_date, status',
-       'select org_id, week_start_date, week_start_date + 6 from changed where status = ''Approved'''),
+       'select c.org_id, least(c.week_start_date, min(e.entry_date)), greatest(c.week_start_date + 6, max(e.entry_date)) from changed c
+          left join public.timesheet_entries e on e.timesheet_id = c.id where c.status = ''Approved'' group by c.id, c.org_id, c.week_start_date'),
     -- An entry counts when its timesheet is approved. The timesheet is locked whatever its status is, so of an approval and a change of
     -- its hours at the same time the later one sees the other. The test of the status stays outside: inside it would run before the lock.
+    -- Without a timesheet the entry goes away together with it, and the status is not known any more.
     ('timesheet_entries', '{insert,update,delete}', 'id, org_id, timesheet_id, project_id, entry_date, hours',
        'select c.org_id, c.entry_date, c.entry_date from changed c
-         where (select t.status from public.timesheets t where t.id = c.timesheet_id for share) = ''Approved'''),
+         where coalesce((select t.status from public.timesheets t where t.id = c.timesheet_id for share), ''Approved'') = ''Approved'''),
     ('attendance_days', '{insert,update,delete}', 'id, org_id, worker_id, project_id, work_date, hours, overtime_hours, status = ''present'' and approved_at is not null and timesheet_entry_id is null as counts',
        'select org_id, work_date, work_date from changed where counts'),
     ('headcount_days', '{insert,update,delete}', 'id, org_id, work_order_id, crew_id, class_id, work_date, head_count, approved_at is not null as counts',
@@ -171,6 +186,7 @@ begin
         v_event, t.source, case v_event when 'insert' then 'new table as new_rows' when 'delete' then 'old table as old_rows' else 'old table as old_rows new table as new_rows' end,
         t.columns, t.dates);
     end loop;
+    execute format('create trigger labour_cost_days_mark_truncate after truncate on public.%I for each statement execute function public.labour_cost_days_mark()', t.source);
   end loop;
 end $$;
 
@@ -196,7 +212,9 @@ begin
     -- a row that stays the same is not written again
     with fresh as materialized (
       select l.project_id, l.work_date, coalesce(sum(l.amount), 0) as amount, coalesce(sum(l.hours), 0) as hours, coalesce(sum(l.hours) filter (where l.amount is null), 0) as unpriced_hours
-        from public.labour_cost_day_lines(v_org, null, v_from, v_to) l group by l.project_id, l.work_date
+        from public.labour_cost_day_lines(v_org, null, v_from, v_to) l
+        join public.projects p on p.id = l.project_id and p.org_id = v_org                                                -- mut:own_projects
+       group by l.project_id, l.work_date
     ), gone as (
       delete from public.labour_cost_days d
        where d.org_id = v_org and d.work_date between v_from and v_to

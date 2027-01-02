@@ -8,7 +8,7 @@
 \set pfx 3226
 begin;
 create extension if not exists pgtap;
-select plan(95);
+select plan(99);
 \ir fixtures/322x_labour_seed.inc
 -- More rows. Login a4 has two people records with an own rate: the live one (fa) wins, and the archived one (fb) starts later, so an archive
 -- of fa changes the rate. fc has attendance and no rate, and no login yet. 38 is a draft of a6. 5d is a head count without approval.
@@ -94,6 +94,8 @@ select is(pg_temp.try(s), 'changed right, refreshed right 0', 'LCD-011 ' || n) f
   ('timesheets update: approval by the manager', format($$select set_config('request.jwt.claims', '{"sub":"%s","role":"authenticated"}', true); select transition_timesheet(%L, 'Approved')$$, pg_temp.lid('a4'), pg_temp.lid('34'))),
   ('timesheets update: the approval is taken back', format($$select transition_timesheet(%L, 'Draft', 'again')$$, pg_temp.lid('31'))),
   ('timesheets update: another person', pg_temp.set_row('timesheets', '32', format('user_id = %L', pg_temp.lid('a8')))),
+  ('timesheets update: the approval is taken back, with an entry outside its week', pg_temp.set_row('timesheet_entries', '41', 'entry_date = ''2026-12-20''') || format($$; select labour_cost_days_refresh(); select transition_timesheet(%L, 'Draft', 'again')$$, pg_temp.lid('31'))),
+  ('timesheets delete: with an entry outside its week', pg_temp.set_row('timesheet_entries', '4a', 'entry_date = ''2027-06-20''') || format('; select labour_cost_days_refresh(); delete from timesheets where id = %L', pg_temp.lid('37'))),
   ('timesheets delete: with its entries', format('delete from timesheets where id = %L', pg_temp.lid('37'))),
   ('timesheet_entries insert: on an approved timesheet', format($$insert into timesheet_entries (org_id, timesheet_id, project_id, work_order_id, entry_date, hours) values (%L, %L, %L, %L, '2026-11-11', 5)$$, pg_temp.lid('a'), pg_temp.lid('36'), pg_temp.lid('c2'), pg_temp.lid('e5'))),
   ('timesheet_entries update: hours', pg_temp.set_row('timesheet_entries', '43', 'hours = 11')),
@@ -163,6 +165,24 @@ select is(pg_temp.try(s), 'changed right, refreshed right 0', 'LCD-015 ' || n) f
   ('profiles update: role', pg_temp.set_row('profiles', 'a6', 'role = ''Executive''')),
   ('crews update: vendor', pg_temp.set_row('crews', 'd2', format('kind = ''vendor'', vendor_company_id = %L', pg_temp.lid('c9')))),
   ('work_orders update: project', pg_temp.set_row('work_orders', 'e1', format('project_id = %L', pg_temp.lid('c2'))))) v(n, s);
+
+select is(pg_temp.try('truncate labour_class_assignments'), 'changed right, refreshed right 0', 'LCD-016 a table that is emptied');
+-- An hour on a project of another organisation is no cost of that organisation.
+insert into projects (id, org_id, code, pmo_project_number, name, status, currency, tax_treatment)
+  values (pg_temp.lid('c8'), pg_temp.lid('b'), '3226c8', '3226c8', 'Project c8', 'Ongoing Project', 'IDR', 'exclusive');
+insert into labour_cost_days (org_id, project_id, work_date, amount, hours, unpriced_hours) values (pg_temp.lid('b'), pg_temp.lid('c8'), '2026-10-02', 5, 1, 0);
+create function pg_temp.foreign_day() returns text language plpgsql as $$
+declare v text; begin
+  begin
+    set local session_replication_role = replica;
+    update timesheet_entries set project_id = pg_temp.lid('c8') where id = pg_temp.lid('43');
+    set local session_replication_role = origin;
+    insert into labour_cost_days_stale (org_id, first_date, last_date) values (pg_temp.lid('a'), '-infinity', 'infinity');
+    perform labour_cost_days_refresh();
+    v := (select string_agg(pg_temp.tail(org_id) || ' ' || round(amount, 2), ', ') from labour_cost_days where project_id = pg_temp.lid('c8'));
+    raise exception using errcode = 'LCD00'; exception when sqlstate 'LCD00' then null; end;
+  return v; end $$;
+select is(pg_temp.foreign_day(), 'b 5.00', 'LCD-017 the refresh writes only projects of its own organisation');
 
 -- ── what marks nothing ─────────────────────────────────────────────────────────────────────────────────────
 create function pg_temp.marked(p_sql text) returns bigint language plpgsql as $$

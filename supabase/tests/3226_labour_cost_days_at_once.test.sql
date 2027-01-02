@@ -5,11 +5,11 @@
 -- only finish the work of a mark that is there.
 -- MUTATION NOTES (break the rule; the named assertion must go red; restore):
 --   3226: delete every mark of the organisation (mut:own_marks) ... 'LCD-101 ...'   3226: pg_advisory_xact_lock in mut:refresh_lock ... 'LCD-103 ...'
---   3226: drop mut:mark_lock ...................................... 'LCD-104 ...'   3226: drop "for share" ........................... 'LCD-105 ...'
+--   3226: drop mut:mark_lock or mut:start_lock ................... 'LCD-104 ...'   3226: drop "for share" ........................... 'LCD-105 ...'
 begin;
 create extension if not exists pgtap;
 create extension if not exists dblink with schema extensions;
-select plan(18);
+select plan(19);
 create function pg_temp.k(tail text) returns uuid language sql immutable as $$ select ('32261000-0000-0000-0000-' || lpad(tail, 12, '0'))::uuid $$;
 select dblink_connect(c, format('dbname=%s user=%s password=postgres host=%s port=%s', current_database(), current_user,
   coalesce(host(inet_server_addr()), 'supabase_db_pmo-portal'), coalesce(inet_server_port(), 5432))) from unnest(array['one', 'two']) c;
@@ -42,7 +42,7 @@ create function pg_temp.both() returns text language sql volatile as $$
 create function pg_temp.hours(p_id text, p_hours numeric) returns text language sql as $$ select format('update timesheet_entries set hours = %s where id = %L', p_hours, pg_temp.k(p_id)) $$;
 create function pg_temp.status(p_id text, p_status text) returns text language sql as $$ select format('update timesheets set status = %L where id = %L', p_status, pg_temp.k(p_id)) $$;
 create function pg_temp.counting(p_from date) returns text language sql as
-  $$ select format('perform labour_count_lock(%1$L); update labour_cost_settings set count_in_project_cost = %2$L, count_from = %3$L where org_id = %1$L', pg_temp.k('a'), p_from is not null, p_from) $$;
+  $$ select format('update labour_cost_settings set count_in_project_cost = %2$L, count_from = %3$L where org_id = %1$L', pg_temp.k('a'), p_from is not null, p_from) $$;
 select is(pg_temp.both(), '100.00 of 100.00', 'LCD-100 the first refresh');
 select dblink_exec(c, 'set lock_timeout = ''300ms''') from unnest(array['one', 'two']) c;
 
@@ -85,6 +85,16 @@ select dblink_exec('two', 'commit');
 select pg_temp.run('one', pg_temp.counting('2026-01-01'));
 select pg_temp.run('one', 'perform labour_cost_days_refresh()');
 select is(pg_temp.both(), '600.00 of 600.00', 'LCD-104 and then holds it');
+
+-- A transaction with one snapshot, from before counting starts.
+select pg_temp.run('one', pg_temp.counting(null));
+select dblink_exec('two', 'begin isolation level repeatable read');
+select pg_temp.run('two', 'perform 1 from labour_cost_settings');
+select pg_temp.run('one', pg_temp.counting('2026-01-01') || '; perform labour_cost_days_refresh()');
+select pg_temp.run('two', pg_temp.hours('41', 7));
+select dblink_exec('two', 'commit');
+select is(pg_temp.both(), '700.00 of 700.00', 'LCD-107 its change is marked, although it saw counting off');
+select pg_temp.run('one', pg_temp.hours('41', 6) || '; perform labour_cost_days_refresh()');
 
 -- An approval while the hours of that timesheet change.
 select dblink_exec('two', 'begin');
