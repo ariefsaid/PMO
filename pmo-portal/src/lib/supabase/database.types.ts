@@ -4743,6 +4743,198 @@ export type Database = {
           },
         ]
       }
+      daily_cost_groups: {
+        Row: {
+          group_key: string
+          mark: string
+          name: string | null
+          org_id: string
+          updated_at: string
+          updated_by: string | null
+        }
+        Insert: {
+          group_key: string
+          mark: string
+          name?: string | null
+          org_id?: string
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Update: {
+          group_key?: string
+          mark?: string
+          name?: string | null
+          org_id?: string
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "daily_cost_groups_org_id_fkey"
+            columns: ["org_id"]
+            isOneToOne: false
+            referencedRelation: "organizations"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "daily_cost_groups_updated_by_fkey"
+            columns: ["updated_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      daily_profit_changes: {
+        Row: {
+          causes: string[]
+          groups: Json
+          id: string
+          new_profit: number | null
+          old_profit: number | null
+          org_id: string
+          project_id: string
+          settled_at: string
+          work_date: string
+        }
+        Insert: {
+          causes: string[]
+          groups?: Json
+          id?: string
+          new_profit?: number | null
+          old_profit?: number | null
+          org_id: string
+          project_id: string
+          settled_at?: string
+          work_date: string
+        }
+        Update: {
+          causes?: string[]
+          groups?: Json
+          id?: string
+          new_profit?: number | null
+          old_profit?: number | null
+          org_id?: string
+          project_id?: string
+          settled_at?: string
+          work_date?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "daily_profit_changes_org_id_fkey"
+            columns: ["org_id"]
+            isOneToOne: false
+            referencedRelation: "organizations"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "daily_profit_changes_project_id_fkey"
+            columns: ["project_id"]
+            isOneToOne: false
+            referencedRelation: "projects"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      daily_profit_seals: {
+        Row: {
+          complete: boolean
+          fixed: number | null
+          groups: Json
+          org_id: string
+          profit: number | null
+          profit_shown: boolean
+          project_id: string
+          revenue: number | null
+          sealed_at: string
+          variable: number | null
+          work_date: string
+        }
+        Insert: {
+          complete: boolean
+          fixed?: number | null
+          groups?: Json
+          org_id: string
+          profit?: number | null
+          profit_shown: boolean
+          project_id: string
+          revenue?: number | null
+          sealed_at?: string
+          variable?: number | null
+          work_date: string
+        }
+        Update: {
+          complete?: boolean
+          fixed?: number | null
+          groups?: Json
+          org_id?: string
+          profit?: number | null
+          profit_shown?: boolean
+          project_id?: string
+          revenue?: number | null
+          sealed_at?: string
+          variable?: number | null
+          work_date?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "daily_profit_seals_org_id_fkey"
+            columns: ["org_id"]
+            isOneToOne: false
+            referencedRelation: "organizations"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "daily_profit_seals_project_id_fkey"
+            columns: ["project_id"]
+            isOneToOne: false
+            referencedRelation: "projects"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      daily_profit_settings: {
+        Row: {
+          erp_only_accounts: string[]
+          fuel_item_ids: string[]
+          fuel_method: string
+          org_id: string
+          updated_at: string
+          updated_by: string | null
+        }
+        Insert: {
+          erp_only_accounts?: string[]
+          fuel_item_ids?: string[]
+          fuel_method?: string
+          org_id?: string
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Update: {
+          erp_only_accounts?: string[]
+          fuel_item_ids?: string[]
+          fuel_method?: string
+          org_id?: string
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "daily_profit_settings_org_id_fkey"
+            columns: ["org_id"]
+            isOneToOne: true
+            referencedRelation: "organizations"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "daily_profit_settings_updated_by_fkey"
+            columns: ["updated_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       daily_site_reports: {
         Row: {
           archived_at: string | null
@@ -5197,6 +5389,85 @@ export type Database = {
             columns: ["work_order_id"]
             isOneToOne: false
             referencedRelation: "work_orders"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      dp_bill_covers: {
+        Row: {
+          asset_id: string | null
+          cover_from: string
+          cover_to: string
+          created_at: string
+          created_by: string | null
+          group_key: string
+          id: string
+          invoice_id: string
+          org_id: string
+        }
+        Insert: {
+          asset_id?: string | null
+          cover_from: string
+          cover_to: string
+          created_at?: string
+          created_by?: string | null
+          group_key: string
+          id?: string
+          invoice_id: string
+          org_id?: string
+        }
+        Update: {
+          asset_id?: string | null
+          cover_from?: string
+          cover_to?: string
+          created_at?: string
+          created_by?: string | null
+          group_key?: string
+          id?: string
+          invoice_id?: string
+          org_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "dp_bill_covers_asset_id_fkey"
+            columns: ["asset_id"]
+            isOneToOne: false
+            referencedRelation: "equipment_assets"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "dp_bill_covers_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "dp_bill_covers_invoice_id_fkey"
+            columns: ["invoice_id"]
+            isOneToOne: false
+            referencedRelation: "procurement_invoices"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "dp_bill_covers_invoice_id_fkey"
+            columns: ["invoice_id"]
+            isOneToOne: false
+            referencedRelation: "procurement_invoices_masked"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "dp_bill_covers_invoice_id_fkey"
+            columns: ["invoice_id"]
+            isOneToOne: false
+            referencedRelation: "vendor_withholding_bill_register"
+            referencedColumns: ["invoice_id"]
+          },
+          {
+            foreignKeyName: "dp_bill_covers_org_id_fkey"
+            columns: ["org_id"]
+            isOneToOne: false
+            referencedRelation: "organizations"
             referencedColumns: ["id"]
           },
         ]
@@ -6386,6 +6657,126 @@ export type Database = {
           },
           {
             foreignKeyName: "equipment_escalation_log_org_id_fkey"
+            columns: ["org_id"]
+            isOneToOne: false
+            referencedRelation: "organizations"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      equipment_home_projects: {
+        Row: {
+          asset_id: string
+          created_at: string
+          created_by: string | null
+          id: string
+          org_id: string
+          project_id: string | null
+          starts_on: string
+        }
+        Insert: {
+          asset_id: string
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          org_id?: string
+          project_id?: string | null
+          starts_on: string
+        }
+        Update: {
+          asset_id?: string
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          org_id?: string
+          project_id?: string | null
+          starts_on?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "equipment_home_projects_asset_id_fkey"
+            columns: ["asset_id"]
+            isOneToOne: false
+            referencedRelation: "equipment_assets"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "equipment_home_projects_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "equipment_home_projects_org_id_fkey"
+            columns: ["org_id"]
+            isOneToOne: false
+            referencedRelation: "organizations"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "equipment_home_projects_project_id_fkey"
+            columns: ["project_id"]
+            isOneToOne: false
+            referencedRelation: "projects"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      equipment_monthly_costs: {
+        Row: {
+          amount: number
+          archived_at: string | null
+          asset_id: string
+          created_at: string
+          created_by: string | null
+          currency: string
+          ends_on: string | null
+          id: string
+          org_id: string
+          starts_on: string
+        }
+        Insert: {
+          amount: number
+          archived_at?: string | null
+          asset_id: string
+          created_at?: string
+          created_by?: string | null
+          currency: string
+          ends_on?: string | null
+          id?: string
+          org_id?: string
+          starts_on: string
+        }
+        Update: {
+          amount?: number
+          archived_at?: string | null
+          asset_id?: string
+          created_at?: string
+          created_by?: string | null
+          currency?: string
+          ends_on?: string | null
+          id?: string
+          org_id?: string
+          starts_on?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "equipment_monthly_costs_asset_id_fkey"
+            columns: ["asset_id"]
+            isOneToOne: false
+            referencedRelation: "equipment_assets"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "equipment_monthly_costs_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "equipment_monthly_costs_org_id_fkey"
             columns: ["org_id"]
             isOneToOne: false
             referencedRelation: "organizations"
@@ -10346,6 +10737,54 @@ export type Database = {
         Relationships: [
           {
             foreignKeyName: "external_sync_watermarks_org_id_fkey"
+            columns: ["org_id"]
+            isOneToOne: false
+            referencedRelation: "organizations"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      fuel_prices: {
+        Row: {
+          archived_at: string | null
+          created_at: string
+          created_by: string | null
+          currency: string
+          id: string
+          org_id: string
+          price_per_litre: number
+          starts_on: string
+        }
+        Insert: {
+          archived_at?: string | null
+          created_at?: string
+          created_by?: string | null
+          currency: string
+          id?: string
+          org_id?: string
+          price_per_litre: number
+          starts_on: string
+        }
+        Update: {
+          archived_at?: string | null
+          created_at?: string
+          created_by?: string | null
+          currency?: string
+          id?: string
+          org_id?: string
+          price_per_litre?: number
+          starts_on?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "fuel_prices_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "fuel_prices_org_id_fkey"
             columns: ["org_id"]
             isOneToOne: false
             referencedRelation: "organizations"
@@ -16234,6 +16673,72 @@ export type Database = {
             columns: ["vendor_company_id"]
             isOneToOne: false
             referencedRelation: "companies"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      people_home_projects: {
+        Row: {
+          created_at: string
+          created_by: string | null
+          id: string
+          org_id: string
+          project_id: string | null
+          starts_on: string
+          worker_id: string
+        }
+        Insert: {
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          org_id?: string
+          project_id?: string | null
+          starts_on: string
+          worker_id: string
+        }
+        Update: {
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          org_id?: string
+          project_id?: string | null
+          starts_on?: string
+          worker_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "people_home_projects_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "people_home_projects_org_id_fkey"
+            columns: ["org_id"]
+            isOneToOne: false
+            referencedRelation: "organizations"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "people_home_projects_project_id_fkey"
+            columns: ["project_id"]
+            isOneToOne: false
+            referencedRelation: "projects"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "people_home_projects_worker_id_fkey"
+            columns: ["worker_id"]
+            isOneToOne: false
+            referencedRelation: "people"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "people_home_projects_worker_id_fkey"
+            columns: ["worker_id"]
+            isOneToOne: false
+            referencedRelation: "people_directory"
             referencedColumns: ["id"]
           },
         ]
@@ -32157,6 +32662,7 @@ export type Database = {
       }
       archive_document_category: { Args: { p_id: string }; Returns: undefined }
       archive_equipment_usage: { Args: { p_id: string }; Returns: undefined }
+      archive_fuel_price: { Args: { p_id: string }; Returns: undefined }
       archive_labour_class_assignment: {
         Args: { p_id: string }
         Returns: undefined
@@ -34353,6 +34859,17 @@ export type Database = {
           standard_id: string
         }[]
       }
+      daily_profit_changes: { Args: { p: Json }; Returns: Json }
+      daily_profit_day: { Args: { p: Json }; Returns: Json }
+      daily_profit_left_out: { Args: { p: Json }; Returns: Json }
+      daily_profit_page: { Args: { p: Json }; Returns: Json }
+      daily_profit_projects: { Args: { p: Json }; Returns: Json }
+      daily_profit_sees_pay: { Args: never; Returns: boolean }
+      daily_profit_settle: {
+        Args: { p_from: string; p_org: string; p_to: string }
+        Returns: number
+      }
+      daily_profit_settle_all: { Args: never; Returns: number }
       daily_report_may_decide: { Args: { p_record: string }; Returns: boolean }
       daily_sales_page: { Args: { p: Json }; Returns: Json }
       daily_sales_totals: { Args: { p: Json }; Returns: Json }
@@ -34424,6 +34941,279 @@ export type Database = {
       domain_owned_by_tier: {
         Args: { p_domain: string; p_org_id: string; p_tier: string }
         Returns: boolean
+      }
+      dp_cost_core: {
+        Args: {
+          p_from: string
+          p_org: string
+          p_projects: string[]
+          p_to: string
+        }
+        Returns: Database["public"]["CompositeTypes"]["dp_cost_row"][]
+        SetofOptions: {
+          from: "*"
+          to: "dp_cost_row"
+          isOneToOne: false
+          isSetofReturn: true
+        }
+      }
+      dp_cost_expenses: {
+        Args: {
+          p_from: string
+          p_org: string
+          p_projects: string[]
+          p_to: string
+        }
+        Returns: Database["public"]["CompositeTypes"]["dp_cost_row"][]
+        SetofOptions: {
+          from: "*"
+          to: "dp_cost_row"
+          isOneToOne: false
+          isSetofReturn: true
+        }
+      }
+      dp_cost_fuel: {
+        Args: {
+          p_from: string
+          p_org: string
+          p_projects: string[]
+          p_to: string
+        }
+        Returns: Database["public"]["CompositeTypes"]["dp_cost_row"][]
+        SetofOptions: {
+          from: "*"
+          to: "dp_cost_row"
+          isOneToOne: false
+          isSetofReturn: true
+        }
+      }
+      dp_cost_groups: {
+        Args: { p_org: string }
+        Returns: {
+          group_key: string
+          mark: string
+          name: string
+          sort: number
+        }[]
+      }
+      dp_cost_machines: {
+        Args: {
+          p_from: string
+          p_org: string
+          p_projects: string[]
+          p_to: string
+        }
+        Returns: Database["public"]["CompositeTypes"]["dp_cost_row"][]
+        SetofOptions: {
+          from: "*"
+          to: "dp_cost_row"
+          isOneToOne: false
+          isSetofReturn: true
+        }
+      }
+      dp_cost_materials: {
+        Args: {
+          p_from: string
+          p_org: string
+          p_projects: string[]
+          p_to: string
+        }
+        Returns: Database["public"]["CompositeTypes"]["dp_cost_row"][]
+        SetofOptions: {
+          from: "*"
+          to: "dp_cost_row"
+          isOneToOne: false
+          isSetofReturn: true
+        }
+      }
+      dp_cost_people: {
+        Args: {
+          p_from: string
+          p_org: string
+          p_projects: string[]
+          p_to: string
+        }
+        Returns: Database["public"]["CompositeTypes"]["dp_cost_row"][]
+        SetofOptions: {
+          from: "*"
+          to: "dp_cost_row"
+          isOneToOne: false
+          isSetofReturn: true
+        }
+      }
+      dp_cost_subcontract: {
+        Args: {
+          p_from: string
+          p_org: string
+          p_projects: string[]
+          p_to: string
+        }
+        Returns: Database["public"]["CompositeTypes"]["dp_cost_row"][]
+        SetofOptions: {
+          from: "*"
+          to: "dp_cost_row"
+          isOneToOne: false
+          isSetofReturn: true
+        }
+      }
+      dp_day_figures: {
+        Args: {
+          p_from: string
+          p_org: string
+          p_projects: string[]
+          p_to: string
+        }
+        Returns: {
+          by_group: Json
+          cost_incomplete: boolean
+          counted: boolean
+          estimate: number
+          expected_profit: number
+          failed: boolean
+          fixed: number
+          pending: number
+          profit: number
+          project_id: string
+          revenue_missing_count: number
+          revenue_validated: number
+          revenue_waiting: number
+          state: string
+          unused: number
+          variable: number
+          work_date: string
+          working: boolean
+        }[]
+      }
+      dp_day_state: {
+        Args: {
+          p_from: string
+          p_org: string
+          p_projects: string[]
+          p_to: string
+        }
+        Returns: {
+          complete: boolean
+          has_validated: boolean
+          pending_attendance: number
+          pending_machine_use: number
+          pending_reports: number
+          pending_timesheets: number
+          project_id: string
+          work_date: string
+        }[]
+      }
+      dp_erp_only_total: {
+        Args: { p_from: string; p_org: string; p_project: string; p_to: string }
+        Returns: {
+          amount: number
+          as_of: string
+        }[]
+      }
+      dp_left_out_machines: {
+        Args: { p_from: string; p_org: string; p_to: string }
+        Returns: {
+          code: string
+          id: string
+          name: string
+          reason: string
+          records: number
+        }[]
+      }
+      dp_left_out_people: {
+        Args: { p_from: string; p_org: string; p_to: string }
+        Returns: {
+          code: string
+          id: string
+          name: string
+          reason: string
+          records: number
+        }[]
+      }
+      dp_may_read: { Args: { p_project: string }; Returns: boolean }
+      dp_may_record_bill: { Args: { p_procurement: string }; Returns: boolean }
+      dp_may_write_people_home: { Args: never; Returns: boolean }
+      dp_month_part: {
+        Args: {
+          p_is_last: boolean
+          p_monthly: number
+          p_whole_month: boolean
+          p_working_days: number
+        }
+        Returns: number
+      }
+      dp_people_hours: {
+        Args: {
+          p_from: string
+          p_org: string
+          p_to: string
+          p_workers: string[]
+        }
+        Returns: {
+          hours: number
+          project_id: string
+          work_date: string
+          worker_id: string
+        }[]
+      }
+      dp_person_rate_segments: {
+        Args: {
+          p_from: string
+          p_org: string
+          p_to: string
+          p_workers: string[]
+        }
+        Returns: {
+          amount: number
+          basis: string
+          day_hours: number
+          month_hours: number
+          overtime_multiplier: number
+          source: string
+          valid_from: string
+          valid_to: string
+          worker_id: string
+        }[]
+      }
+      dp_revenue_days: {
+        Args: {
+          p_from: string
+          p_org: string
+          p_projects: string[]
+          p_to: string
+        }
+        Returns: {
+          foreign_revenue_count: number
+          no_rate_count: number
+          project_id: string
+          validated: number
+          waiting: number
+          work_date: string
+        }[]
+      }
+      dp_split_amount: {
+        Args: { p_amount: number; p_weights: number[] }
+        Returns: number[]
+      }
+      dp_unsettled_advances: {
+        Args: { p_org: string; p_project: string }
+        Returns: {
+          advance_count: number
+          currency: string
+          outstanding: number
+        }[]
+      }
+      dp_waiting_bills: {
+        Args: {
+          p_from: string
+          p_org: string
+          p_projects: string[]
+          p_to: string
+        }
+        Returns: {
+          bills_without_day: number
+          project_id: string
+          rental_bills_waiting: number
+        }[]
       }
       dsr_assert_may_check: {
         Args: {
@@ -34683,6 +35473,10 @@ export type Database = {
         }
         Returns: Json
       }
+      end_equipment_monthly_cost: {
+        Args: { p_ends_on: string; p_id: string }
+        Returns: undefined
+      }
       end_equipment_rental_term: {
         Args: { p_id: string; p_to: string }
         Returns: undefined
@@ -34851,6 +35645,8 @@ export type Database = {
           work_units: number
         }[]
       }
+      equipment_home_project_apply: { Args: { p_rows: Json }; Returns: Json }
+      equipment_home_project_check: { Args: { p_rows: Json }; Returns: Json }
       equipment_manager_rights: {
         Args: { p_role: Database["public"]["Enums"]["user_role"] }
         Returns: boolean
@@ -35321,8 +36117,12 @@ export type Database = {
         }[]
       }
       get_built_in_roles_enabled: { Args: never; Returns: boolean }
+      get_daily_profit_setup: { Args: never; Returns: Json }
       get_daily_report_steps: { Args: never; Returns: Json }
+      get_dp_bill_covers: { Args: { p_invoice: string }; Returns: Json }
       get_dsr_validation_route: { Args: { p_report_id: string }; Returns: Json }
+      get_equipment_home_projects: { Args: { p_asset: string }; Returns: Json }
+      get_equipment_monthly_costs: { Args: { p_asset: string }; Returns: Json }
       get_equipment_plan_approval_route: {
         Args: { p_plan_id: string }
         Returns: Json
@@ -35545,6 +36345,7 @@ export type Database = {
           unknown_count: number
         }[]
       }
+      get_people_home_projects: { Args: { p_worker: string }; Returns: Json }
       get_phone_check_in_supervisor_role: { Args: never; Returns: string }
       get_pm_dashboard_projects: { Args: never; Returns: Json }
       get_pmo_fiscal_calendar: { Args: { p_project_id: string }; Returns: Json }
@@ -38492,6 +39293,16 @@ export type Database = {
           run_count: number
         }[]
       }
+      org_working_days: {
+        Args: { p_from: string; p_org: string; p_to: string }
+        Returns: {
+          day: string
+          is_last_working_day: boolean
+          is_working: boolean
+          label: string
+          working_days_in_month: number
+        }[]
+      }
       organization_id_by_name: { Args: { p_name: string }; Returns: string }
       organizations_rename_duplicate_names: { Args: never; Returns: undefined }
       outbox_failed_retry_due: {
@@ -38559,6 +39370,8 @@ export type Database = {
         }[]
       }
       payment_channel_on: { Args: { p_org: string }; Returns: boolean }
+      people_home_project_apply: { Args: { p_rows: Json }; Returns: Json }
+      people_home_project_check: { Args: { p_rows: Json }; Returns: Json }
       person_clearance_due: {
         Args: never
         Returns: {
@@ -40216,6 +41029,7 @@ export type Database = {
         Args: { p_reason: string; p_stage: string }
         Returns: undefined
       }
+      remove_dp_bill_cover: { Args: { p_id: string }; Returns: undefined }
       rename_document_category: {
         Args: { p_id: string; p_name: string }
         Returns: undefined
@@ -40629,7 +41443,12 @@ export type Database = {
       }
       save_contract_rate_line: { Args: { p_line: Json }; Returns: Json }
       save_cost_attribution_rule: { Args: { p_rule: Json }; Returns: Json }
+      save_daily_cost_group: { Args: { p: Json }; Returns: undefined }
+      save_daily_profit_settings: { Args: { p: Json }; Returns: undefined }
+      save_dp_bill_cover: { Args: { p: Json }; Returns: Json }
       save_equipment_costing: { Args: { p_setting: Json }; Returns: Json }
+      save_equipment_home_project: { Args: { p: Json }; Returns: Json }
+      save_equipment_monthly_cost: { Args: { p: Json }; Returns: Json }
       save_equipment_plan: {
         Args: {
           p_expected_lines?: Json
@@ -40662,6 +41481,7 @@ export type Database = {
       }
       save_equipment_rental_term: { Args: { p_term: Json }; Returns: string }
       save_equipment_usage: { Args: { p_entry: Json }; Returns: Json }
+      save_fuel_price: { Args: { p: Json }; Returns: Json }
       save_idle_cost_scope: { Args: { p_scope: string }; Returns: undefined }
       save_idle_cost_setting: {
         Args: { p_enabled: boolean }
@@ -40721,6 +41541,7 @@ export type Database = {
           isSetofReturn: false
         }
       }
+      save_people_home_project: { Args: { p: Json }; Returns: Json }
       save_procurement_line_planning: {
         Args: { p_attribution?: Json; p_order?: Json; p_planning: Json }
         Returns: boolean
@@ -41781,6 +42602,7 @@ export type Database = {
         }
         Returns: undefined
       }
+      set_work_weekdays: { Args: { p_weekdays: number[] }; Returns: undefined }
       settle_connect_run: {
         Args: { p_org_id: string; p_tier: string }
         Returns: undefined
@@ -43700,7 +44522,21 @@ export type Database = {
       work_order_status: "Draft" | "Issued" | "Closed" | "Cancelled"
     }
     CompositeTypes: {
-      [_ in never]: never
+      dp_cost_row: {
+        project_id: string | null
+        work_date: string | null
+        group_key: string | null
+        amount: number | null
+        unused_amount: number | null
+        estimate_amount: number | null
+        pending_amount: number | null
+        missing_count: number | null
+        foreign_count: number | null
+        foreign_amounts: Json | null
+        record_count: number | null
+        hours: number | null
+        failed: boolean | null
+      }
     }
   }
 }
