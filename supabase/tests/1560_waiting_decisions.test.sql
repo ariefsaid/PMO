@@ -187,11 +187,18 @@ reset role;
 reset role;
 select is(has_function_privilege('anon', 'public.my_waiting_decisions()', 'execute'), false, 'AC-WAIT-015 anon cannot run the list');
 select is(has_function_privilege('authenticated', 'public.my_decision_standing()', 'execute'), true, 'AC-WAIT-016 a signed-in person can ask their standing');
+-- The payment request kinds are answered by payment_request_waiting_decisions (3244). Its source counts only while my_waiting_decisions reads it.
+create temp table _answering as
+  select string_agg(p.prosrc, E'\n') as src
+    from pg_proc p
+   where p.oid = 'public.my_waiting_decisions()'::regprocedure
+      or (p.oid = 'public.payment_request_waiting_decisions(uuid, uuid, user_role)'::regprocedure
+          and position('from public.payment_request_waiting_decisions(' in (select m.prosrc from pg_proc m where m.oid = 'public.my_waiting_decisions()'::regprocedure)) > 0);
 select is((select array_agg(k order by k) from unnest(array['attendance_decision','certificate','check_in','daily_report','delivery_record','equipment_plan','order_receiving','payment_list','payment_request','quantity_change','stock_writeoff','transfer_receipt','work_order_issue']) k
-            where position('''' || k || '''::text' in (select prosrc from pg_proc where proname = 'my_waiting_decisions')) > 0),
+            where position('''' || k || '''::text' in (select src from _answering)) > 0),
   array['attendance_decision','certificate','check_in','daily_report','delivery_record','equipment_plan','order_receiving','payment_list','payment_request','quantity_change','stock_writeoff','transfer_receipt','work_order_issue'],
   'AC-WAIT-017 the function answers for exactly the enumerated kinds; a new kind must be added here and to the inbox registry');
-select is((select count(*)::int from regexp_matches((select prosrc from pg_proc where proname = 'my_waiting_decisions'), '''[a-z_]+''::text', 'g')), 13,
+select is((select count(*)::int from regexp_matches((select src from _answering), '''[a-z_]+''::text', 'g')), 13,
   'AC-WAIT-018 and no kind is answered that the enumeration does not name');
 select * from finish();
 rollback;
