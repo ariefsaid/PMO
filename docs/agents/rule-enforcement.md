@@ -47,7 +47,7 @@ delete it.
 |---|---|
 | A redesign visibly follows its reference | The owner approves the target picture before implementation. A fresh `bmad-review` compares it with the working screen |
 | A red test has a named cause before its fix | The reviewer of the diff (`code-review-and-quality`) |
-| Sign-in, permissions, RLS, tenancy and money get a security review | A fresh reviewer on the diff, and the change ships alone |
+| Sign-in, permissions, RLS, tenancy and money get a security review | A fresh reviewer on the diff of each part, before it joins the batch |
 | A role's job has a browser test that does the job | The coordinator arranges test-box proof as the job role |
 | Dropping something from a screen needs the owner's words | The owner, on the keep/move/drop list |
 
