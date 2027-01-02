@@ -5,7 +5,7 @@
 -- MUTATION NOTES (break the tagged line; the named assertion must go red; restore):
 --   mut:dp_fuel_direct ...... 'FUEL-1 ...', 'FUEL-2 ...'          mut:dp_bill_live ........ 'BILL-1 ...' (the docstatus and the erp_cancelled_at part; a voided bill always has erp_cancelled_at)
 --   mut:dpr_left_rate ....... 'LEFT-3 ...'                        mut:dpr_left_reason ..... 'LEFT-1 ...'
---   mut:dpr_line_linked ..... 'LINE-1 ...'
+--   mut:dp_line_shown ....... 'LINE-1 ...'
 --   mut:dpr_today ........... 'DAY-1 ...' to 'DAY-7 ...'          mut:dpr_day_today ....... 'DAY-8 ...'
 begin;
 create extension if not exists pgtap;
@@ -94,13 +94,13 @@ select is(pg_temp.october(array['f1', 'f2', 'f3', 'f4', 'f5']), 'f1 materials 50
 select is((select trim_scale(sum(r.amount)) from dp_cost_fuel(pg_temp.u('org'), array[pg_temp.u('f6')], '2026-10-01', '2026-10-31') r), 330::numeric, 'FUEL-6 price method: the litres carry the cost');
 select pg_temp.method('stock');
 
--- a claim line that names a purchase with a cost adds nothing (3280), so the records of the day leave it out too
+-- a claim line that names a purchase with a cost adds nothing (3290), so the day names it without an amount
 insert into expense_claims (id, org_id, title, kind, claimant_id, project_id, currency, amount, status, approved_at) values (pg_temp.u('ec'), pg_temp.u('org'), 'Made-up claim', 'claim', pg_temp.u('pm'), pg_temp.u('f4'), 'IDR', 75, 'Approved', '2026-10-06');
 insert into expense_claim_lines (id, org_id, claim_id, expense_date, expense_type, description, amount, procurement_id) values
   (pg_temp.u('el1'), pg_temp.u('org'), pg_temp.u('ec'), '2026-10-05', 'Travel', 'Made-up fare', 25, null), (pg_temp.u('el2'), pg_temp.u('org'), pg_temp.u('ec'), '2026-10-05', 'Travel', 'Made-up goods', 50, pg_temp.u('b4'));
-select is((select string_agg((r ->> 'groupKey') || ' ' || (r ->> 'kind') || ' ' || trim_scale((r ->> 'amount')::numeric), ', ' order by r ->> 'groupKey', r ->> 'kind') from jsonb_array_elements(
-    pg_temp.call('admin', format($q$select public.daily_profit_day('{"project_id":"%s","date":"2026-10-05"}') -> 'records'$q$, pg_temp.u('f4')))::jsonb) r where r ->> 'groupKey' = 'expenses'), 'expenses expense 25',
-  'LINE-1 a claim line whose purchase has a cost is no record of the day, and no rest corrects it');
+select is((select string_agg((r ->> 'groupKey') || ' ' || (r ->> 'kind') || ' ' || coalesce(trim_scale((r ->> 'amount')::numeric)::text, 'no amount'), ', ' order by (r ->> 'amount')::numeric nulls last) from jsonb_array_elements(
+    pg_temp.call('admin', format($q$select public.daily_profit_day('{"project_id":"%s","date":"2026-10-05"}') -> 'records'$q$, pg_temp.u('f4')))::jsonb) r where r ->> 'groupKey' = 'expenses'), 'expenses expense 25, expenses expense no amount',
+  'LINE-1 a claim line whose purchase has a cost is named without an amount, and no rest corrects it');
 
 -- ── 2 a rental without its days ─────────────────────────────────────────────────────────────────────
 select pg_temp.project(k) from unnest(array['r1', 'r2', 'r3', 'r4']) k;
@@ -182,7 +182,7 @@ update procurement_invoices set voided_at = now(), erp_cancelled_at = now(), voi
 update procurement_invoices set erp_cancelled_at = now() where id = pg_temp.u('gone');
 update procurement_invoices set erp_docstatus = 2 where id = pg_temp.u('stat');
 set local session_replication_role = origin;
-select is((select array_agg(b.invoice_id) from dp_live_bills(pg_temp.u('org'), p_projects => array[pg_temp.u('f6')]) b), array[pg_temp.u('live')], 'BILL-1 a voided, a cancelled and an empty bill are not live');
+select is((select array_agg(b.invoice_id) from dp_live_bills(pg_temp.u('org'), array[pg_temp.u('f6')]) b), array[pg_temp.u('live')], 'BILL-1 a voided, a cancelled and an empty bill are not live');
 select is((select string_agg(p.proname, ', ' order by p.proname) from pg_proc p where p.pronamespace = 'public'::regnamespace and p.prosrc ~ 'voided_at'
             and p.proname ~ '^(dp_cost_|dp_direct_goods|dp_goods_|dp_waiting_|dp_day_|dp_period|dp_live_|dp_unsettled_|daily_profit_(page|day|projects|left_out)$)'), 'dp_live_bills', 'BILL-2 one function decides which bills are live');
 select is((select string_agg(p.proname, ', ' order by p.proname) from pg_proc p where p.pronamespace = 'public'::regnamespace and p.prosrc ~ 'public\.payments'

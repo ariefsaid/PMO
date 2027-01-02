@@ -91,7 +91,7 @@ begin
       select b.invoice_id, b.asset_id from public.dp_bill_covers b where b.org_id = p_org and b.asset_id = any (v_assets) and p_date between b.cover_from and b.cover_to
       union all
       select h.invoice_id, h.asset_id from public.hourly_rental_checks h where h.org_id = p_org and h.asset_id = any (v_assets) and p_date between h.period_from and h.period_to) k
-     where k.invoice_id in (select l.invoice_id from public.dp_live_bills(p_org, array(
+     where k.invoice_id in (select l.invoice_id from public.dp_live_bills(p_org, null, null, array(
              select b.invoice_id from public.dp_bill_covers b where b.org_id = p_org and b.asset_id = any (v_assets) and p_date between b.cover_from and b.cover_to
              union select h.invoice_id from public.hourly_rental_checks h where h.org_id = p_org and h.asset_id = any (v_assets) and p_date between h.period_from and h.period_to)) l)
   ),
@@ -173,7 +173,6 @@ begin
            c.currency <> v_currency or v_foreign as is_foreign, l.id in (select public.dp_lines_paid_by_purchase(p_org, array[p_project], p_date, p_date)) as info  -- mut:dp_line_shown. Its purchase carries the spending (3290)
       from public.expense_claims c join public.expense_claim_lines l on l.claim_id = c.id and l.org_id = p_org
      where c.org_id = p_org and c.project_id = p_project and c.kind = 'claim' and c.status in ('Approved', 'Paid') and l.expense_date = p_date
-       and l.id <> all (array(select public.dp_lines_paid_by_purchase(p_org, array[p_project], p_date, p_date)))                    -- mut:dpr_line_linked. 3280: the records of the purchase carry the spending
   ),
   raw as materialized (
     select row_number() over () as n, r.* from (
