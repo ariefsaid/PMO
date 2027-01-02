@@ -83,7 +83,7 @@ const Rows: React.FC<{ t: TFunction; kind: Kind; rows: readonly Row[]; may: Righ
         <SearchMini type="search" containerClassName="w-60 max-w-full" aria-label={t('leftOut.search')} placeholder={t('leftOut.search')} value={typed} onChange={(event) => setTyped(event.target.value)} />
       </div>
       {failure && <div className="px-3 pb-2"><ReasonLine>{failure.message} <button type="button" className="text-primary-text hover:underline" onClick={failure.retry}>{t('page.exportAgain')}</button></ReasonLine></div>}
-      {shown.length === 0 ? <ListState variant="empty" icon="search" title={t('leftOut.noMatch')} /> : <DataTable embedded cardBelow={640} rows={shown} rowKey={(r) => r.id} columns={columns} accessibleName={t('leftOut.title')} />}
+      {shown.length === 0 ? <ListState variant="empty" icon="search" title={t('leftOut.noMatch')} /> : <DataTable tableId={`daily-profit-left-out-${kind}`} embedded cardBelow={640} rows={shown} rowKey={(r) => r.id} columns={columns} accessibleName={t('leftOut.title')} />}
       <PaginationFooter total={rows.length} shown={shown.length} pagination={{ page: 1, pageSize: rows.length, onPageChange: () => {}, fixedSize: true, rangeLabel: () => t(kind === 'people' ? 'leftOut.footPeople' : 'leftOut.footMachines', { shown: shown.length, count: rows.length }) }} />
     </div>
   );

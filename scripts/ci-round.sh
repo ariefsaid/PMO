@@ -26,15 +26,15 @@ decide() {
     echo ok; return
   fi
   [ "$2" != none ] || { echo "this commit has no proof stamp: run scripts/prove.sh (the fast checks; it stamps the commit when all pass). A hotfix/ branch may instead push with the owner's words, HOTFIX_OK=\"<their words>\""; return; }
-  # Sign-in and permission code ships alone, with a security review (CLAUDE.md). A scripted move once
+  # Sign-in and permission code joins a batch only after its own security review (CLAUDE.md). A scripted move once
   # rewrote src/auth/ files on a batch branch unnoticed (#3478).
   if [ -n "${7:-}" ] && [ -z "$4" ]; then
-    echo "this batch branch changes sign-in or permission code ($7): that ships alone, as its own PR with a security review. Move it out, or push with the owner's OK, CI_ROUND_OK=\"<their words>\""; return
+    echo "this batch branch changes sign-in or permission code ($7): it joins a batch only after its own security review. Move it out, or push with the owner's OK, CI_ROUND_OK=\"<their words>\""; return
   fi
   # Batching (owner, 2026-12-06): one branch open to dev at a time. A branch that is not yet a pull
   # request may not be pushed while another one is open; its commits belong on that branch.
   if [ -n "${5:-}" ] && [ -z "$4" ]; then
-    echo "a pull request to dev is already open from '$5': add these commits to that branch (docs/burst.md). A change that must ship alone needs the owner's OK, CI_ROUND_OK=\"<their words>\""; return
+    echo "a pull request to dev is already open from '$5': add these commits to that branch (docs/burst.md). A second branch needs the owner's OK, CI_ROUND_OK=\"<their words>\""; return
   fi
   if [ "$3" -ge "$MAX_ROUNDS" ] && [ -z "$4" ]; then
     echo "$3 CI rounds already on this branch (limit $MAX_ROUNDS): the next needs the owner's OK, CI_ROUND_OK=\"<their words>\""; return

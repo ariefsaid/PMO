@@ -14,7 +14,7 @@ PMO supports contract- and project-based organisations. The React 19, Vite and T
 - Work in a dedicated worktree from `origin/dev`. Never edit in the shared checkout. After a merge to `dev`, update it with `git merge --ff-only origin/dev`. Use subagents for independent searches or genuinely parallel work.
 - Read the code, write the failing test and implement the correction. Fix failures in the app. Change a test expectation only when the intended behaviour changes.
 - Follow [docs/burst.md](docs/burst.md) for batches and parallel delivery. Group features and fixes locally on `batch/<date>-<topic>`. Keep one open delivery branch. Push once per proven round. A pushed batch takes only its fixes. Queue new work for the next batch.
-- Ship sign-in, permissions, RLS, tenancy and money changes as separate PRs with a security review of the diff and `CI_ROUND_OK="<owner's words>" git push ...`.
+- Ship sign-in, permissions, RLS, tenancy and money changes in the same batch as the other work, to save CI minutes. Each such part needs its own security review before it joins the batch. A fresh reviewer then reads these files once more on the joined batch. Join each part with its own merge commit, so that it can come out alone. Name the reviews in the PR text.
 - Push documentation-only changes directly to `dev` under the release rules. Never bypass hooks or add attribution lines to commits or PRs.
 - Write issues, PRs and documentation in plain, complete sentences. Use one idea per sentence and tables for comparisons.
 

@@ -36,13 +36,16 @@ test('an Admin holds two changes, stays and saves them together', async ({ page 
   await expectJobEvents(page, 'ADM-6', ['user_job_started']);
   await second.click();
   await expect(page.getByText('2 unsaved changes')).toBeVisible();
+  await expectJobEvents(page, 'ADM-6', ['user_job_started']);
   const before = await admin.from('organizations').select('management_views_enabled,module_people_crews').eq('id', orgId).single();
   expect(before.data).toEqual(original);
   await page.getByRole('link', { name: 'Users', exact: true }).click();
   await expect(page.getByRole('alertdialog')).toBeVisible();
   await page.getByRole('button', { name: 'Stay on this page' }).click();
-  // JOB-E13 ADM-6: each staged switch sends its start; the one done waits for the save.
-  await expectDoneOnlyAfterSave(page, 'ADM-6', 'organizations', () => page.getByRole('button', { name: 'Save changes' }).click(), { method: 'PATCH', starts: 2 });
+  // JOB-E13 ADM-6: both switches are one job. The first save goes through, the second is held: no done until it is let go.
+  await expectDoneOnlyAfterSave(page, 'ADM-6', 'organizations', () => page.getByRole('button', { name: 'Save changes' }).click(), {
+    method: 'PATCH', passFirst: 1,
+  });
   await expect(page.getByRole('listitem').getByText('Changes saved', { exact: true })).toBeVisible();
   await expect(page.getByText('2 unsaved changes')).toBeHidden();
   await page.reload();

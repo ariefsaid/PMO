@@ -5,17 +5,17 @@ import { moneyText, moneyUnits } from './projectFinances';
 import { rollupProject, type CostReason, type ProjectRollup, type PvaWorkOrder, type SplitPercent } from './workOrderPlanVsActual';
 
 /**
- * The Finance report reads cost sums, not cost rows (migration 3300). The sums go through the parser and the roll-up of the
+ * The Finance report reads cost sums, not cost rows (management_pack_earned_billed, migration 3308). The sums go through the parser and the roll-up of the
  * project page, so every figure of the report must be the figure of the rows. Made-up data.
  */
 vi.mock('@/src/lib/supabase/client', () => ({ supabase: {} }));
 
-type KeyPart = 'source' | 'project_id' | 'work_order_id' | 'discipline_id' | 'currency' | 'reason' | 'quantity_unit' | 'labour_class_id' | 'before_start' | 'no amount';
-/** The grouping of `project_plan_actual_sources` in 3300. */
-const KEY: readonly KeyPart[] = ['source', 'project_id', 'work_order_id', 'discipline_id', 'currency', 'reason', 'quantity_unit', 'labour_class_id', 'before_start', 'no amount'];
-const part = (row: CostAmountRow, key: KeyPart) => (key === 'no amount' ? row.amount === null : row[key] ?? null);
+type KeyPart = 'source' | 'project_id' | 'work_order_id' | 'discipline_id' | 'currency' | 'reason' | 'quantity_unit' | 'labour_class_id' | 'before_start';
+/** The grouping of the cost lines in 3308. */
+const KEY: readonly KeyPart[] = ['source', 'project_id', 'work_order_id', 'discipline_id', 'currency', 'reason', 'quantity_unit', 'labour_class_id', 'before_start'];
+const part = (row: CostAmountRow, key: KeyPart) => row[key] ?? null;
 
-/** The rows as the database groups them: one record id of the group, no date, reference or person. `without` leaves one part out of the key. */
+/** The rows as the database groups them: one record id of the group, no date, reference or person, and no amount when one of them is unknown. `without` leaves one part out of the key. */
 function grouped(rows: readonly CostAmountRow[], without?: KeyPart): CostAmountRow[] {
   const groups = new Map<string, CostAmountRow[]>();
   for (const row of rows) {
@@ -27,7 +27,7 @@ function grouped(rows: readonly CostAmountRow[], without?: KeyPart): CostAmountR
     const quantities = own.flatMap((r) => (r.quantity === null ? [] : [Number(r.quantity)]));
     return {
       ...own[0], record_id: own.map((r) => r.record_id).filter((id) => id !== null).sort()[0] ?? null, occurred_on: null, reference: null, person_id: null,
-      amount: amounts.length ? moneyText(amounts.reduce((a, b) => a + b, 0n)) : null,
+      amount: amounts.length === own.length ? moneyText(amounts.reduce((a, b) => a + b, 0n)) : null,
       quantity: quantities.length ? quantities.reduce((a, b) => a + b, 0) : null,
     };
   });
@@ -125,7 +125,6 @@ describe('each part of the key that a figure needs', () => {
     ['currency', row(bill), row({ ...bill, currency: 'USD' })],
     ['reason', row({ amount: '10.00' }), row({ amount: '10.00', reason: 'unassigned' })],
     ['before_start', row({ ...labour, ...bill }), row({ ...labour, ...bill, before_start: true })],
-    ['no amount', row(bill), row({ ...bill, amount: null })],
   ];
   it.each(pairs)('without "%s" a figure changes', (key, one, other) => {
     expect(money(roll(grouped([one, other]), SPLIT))).toEqual(money(roll([one, other], SPLIT)));

@@ -49,7 +49,7 @@ const RouteProbe = () => {
 const renderBlock = (path = '/procurement', projectId?: string) => render(
   <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } })}>
     <MemoryRouter initialEntries={[path]}><ToastProvider><Routes>
-      <Route path="/procurement" element={<><RouteProbe /><ProcurementBlock showCreate={false} projectId={projectId} /></>} />
+      <Route path="/procurement" element={<><RouteProbe /><ProcurementBlock projectId={projectId} /></>} />
       <Route path="/procurement/:procurementId" element={<RouteProbe />} />
       <Route path="*" element={<RouteProbe />} />
     </Routes></ToastProvider></MemoryRouter>
