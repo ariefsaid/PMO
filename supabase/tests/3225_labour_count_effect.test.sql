@@ -86,6 +86,6 @@ insert into expense_claims (org_id, kind, claim_number, claimant_id, project_id,
   select pg_temp.lid('a'), 'claim', 'EC-M' || i, pg_temp.lid('a6'), pg_temp.lid('c2'), 'Labor', 'Many', 1.01, 'IDR', 'Paid', '2026-12-01', '2026-12-01' from generate_series(1, 250) i;
 set local session_replication_role = origin;
 select is((select (j->>'count') || ' ' || jsonb_array_length(j->'rows') || ' ' || (j->>'total') from labour_count_double_check('2026-10-01') j), '254 200 323154.87', 'LCE-008 at most 200 rows, with the true number and total');
-select is((select string_agg(k, ' ' order by k) from jsonb_object_keys(labour_count_double_check('2026-10-01')->'rows'->0) k), 'amount id kind paid_on party project_id project_name title', 'LCE-008 the columns of the contract');
+select is((select string_agg(k, ' ' order by k) from jsonb_object_keys(labour_count_double_check('2026-10-01')->'rows'->0) k), 'amount counted_with_purchase id kind paid_on party project_id project_name title', 'LCE-008 the columns of the contract');
 select * from finish();
 rollback;
