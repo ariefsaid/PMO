@@ -101,6 +101,7 @@ import { PanelCard } from '@/src/components/blocks/PanelCard';
 import { handleInlineRowKeys } from '@/src/components/blocks/form/inlineRow';
 import { RequestPaymentAction } from './payment-requests/slots/RequestPaymentAction';
 import { TaxChooser } from './payment-requests/slots/TaxChooser';
+import { collectStepEntries, paymentTaxKey, useStepReason } from './payment-requests/steps/stepEntry';
 import { RecordCaptureForm, type CreateRecordInput, type RecordKind } from './procurement/RecordCaptureForm';
 import { DecisionSupportPanel } from '@/src/components/procurement/DecisionSupportPanel';
 import { PANEL_VISIBLE_STATUSES } from '@/src/lib/procurement/computeBudgetSignal';
@@ -392,6 +393,7 @@ const ProcurementDetails: React.FC = () => {
       replace: true,
       state: withTabSwitchNavState(location.state),
     });
+  const payTaxReason = useStepReason(procurementId ? paymentTaxKey(procurementId) : null);
   const { pendingConfirm, setPendingConfirm, onActionClick, commitConfirm, recordOrder, supplierSaved, submitVICapture, confirmInFlight } =
     useProcurementDecision(detailQuery.data, mutations, {
       setTab, notesInput, setNotesInput, setMutationError, setShowCreateGR, setShowCreateVI, setShowVICapture, setCaptureKind,
@@ -1027,6 +1029,7 @@ const ProcurementDetails: React.FC = () => {
   // actions, the supplier risk note, the follow-up task action, and what the accounting system has not settled.
   // A flat band between the facts and the tabs, with no border or corners of its own (the record header picture).
   const stageRow = <div data-testid="procurement-stage-row" className="px-4 pb-3"><StageTrackerWithReceived procurement={p} linkedDocuments={linkedDocs} isEngineer={isEngineer} mayReadQuantities={!isEngineer || mayOrderByRole} /></div>;
+  const confirmsPaid = pendingConfirm?.kind === 'transition' && pendingConfirm.to === 'Paid';
   const onlyBillId = p.invoices?.length === 1 ? p.invoices[0].id : null;
   const procurementBand = (
     <div data-testid="procurement-band" className="mb-4 flex flex-col gap-4 empty:hidden">
@@ -1399,7 +1402,8 @@ const ProcurementDetails: React.FC = () => {
           if (pendingConfirm?.kind === 'transition' && pendingConfirm.to === 'Paid') safeTrack(() => cancelJobStarted('AP-2'));
           setPendingConfirm(null);
         }}
-        onConfirm={() => void commitConfirm()}
+        confirmDisabled={confirmsPaid && payTaxReason !== null}
+        onConfirm={() => void (confirmsPaid ? collectStepEntries(paymentTaxKey(p.id)) : Promise.resolve()).then(() => commitConfirm(), onMutationError)}
       />
 
       <ConfirmDialog
