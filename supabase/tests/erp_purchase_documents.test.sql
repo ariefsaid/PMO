@@ -180,7 +180,10 @@ select ok(
                        'get_supplier_payables_totals',
                        -- AMENDED BY 3023: the scoped purchase page reads the linked ERP document view for stage dates and totals; a stable
                        -- caller-scoped read that writes nothing and never feeds actuals.
-                       'purchase_list_page'))
+                       'purchase_list_page',
+                       -- AMENDED BY 3231: the purchase state rule of payment requests asks whether a linked ERP receipt or bill exists, as the gate
+                       -- reader procurement_gate_violation above does; it returns no amount to any actuals reader.
+                       'payment_request_purchase_state_refusal'))
   and not exists (select 1 from pg_views where schemaname = 'public' and definition ilike '%erp_purchase_documents%'
                     and viewname not in ('erp_purchase_documents_linked','erp_purchase_orphans','erp_purchase_orphans_all')),
   'AC-EPR-006 (re-baselined by AC-PFE-005) ERP purchases never feed actuals; only named link/commitment readers and refresh triggers touch the table');

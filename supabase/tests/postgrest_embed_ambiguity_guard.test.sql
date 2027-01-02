@@ -110,6 +110,12 @@ select set_eq(
             ('journal_entries -> profiles'),
             -- 0970: people has profile_id and manager_id; the expiry DAL uses an RPC, not a profiles embed.
             ('people -> profiles'),
+            -- 3230: payment_requests carries requester_id, fast_track_checker_id and finance_approver_id, all -> profiles. New table: nothing
+            -- embeds it through PostgREST (the screens read it through functions). Any future embed must name its constraint.
+            ('payment_requests -> profiles'),
+            -- 3248: payment_lists carries created_by, decider_id and sender_id, all -> profiles. New table: nothing embeds it through
+            -- PostgREST (the screens read it through functions). Any future embed must name its constraint.
+            ('payment_lists -> profiles'),
             -- 1176 (#2578): quantity_change_requests carries author_id, submitted_by, approved_by, returned_by, withdrawn_by,
             -- sent_by and decided_by, all -> profiles. Checked before adding: the only embeds of profiles from it
             -- (pmo-portal/src/lib/db/quantityChanges.ts) are qualified with !quantity_change_requests_author_id_fkey and
