@@ -223,9 +223,9 @@ const PRELOAD_RULES: PreloadRule[] = [
     // /sales/:id redirects to /projects/:projectId — start that download now.
     { path: '/sales/:opportunityId', chunks: [ProjectDetail, OverviewContent], namespaces: OVERVIEW_NAMESPACES },
     { path: '/procurement', chunks: [ProcurementPage], namespaces: ['procurement', 'procurementList', 'commonPages', 'ui', 'dashboard', 'home', 'status'] },
-    { path: '/payment-requests/new', chunks: [PaymentRequestNewPage], namespaces: ['paymentRequests'] },
-    { path: '/payment-requests/:id', chunks: [PaymentRequestRecordPage], namespaces: ['paymentRequests', 'paymentRequestsSteps', 'paymentRequestsImport'] },
-    { path: '/payment-requests', chunks: [PaymentRequestsPage], namespaces: ['paymentRequests'] },
+    { path: '/payment-requests/new', chunks: [PaymentRequestNewPage], namespaces: ['paymentRequests', 'commonPages'] },
+    { path: '/payment-requests/:id', chunks: [PaymentRequestRecordPage], namespaces: ['paymentRequests', 'commonPages', 'paymentRequestsSteps', 'paymentRequestsImport'] },
+    { path: '/payment-requests', chunks: [PaymentRequestsPage], namespaces: ['paymentRequests', 'commonPages'] },
     { path: '/procurement/new', chunks: [ProcurementCreate], namespaces: ['procurementCreate', 'purchaseTypes'] },
     { path: '/procurement/:procurementId/purchase-orders/:orderId/print', chunks: [PurchaseOrderPrintPage], namespaces: ['procurement'], dataCode: purchaseCode },
     { path: '/procurement/:procurementId/:tab', chunks: [ProcurementDetails], namespaces: ['procurement', 'procurementCreate', 'procurementRecord', 'purchaseTypes', 'equipment', 'commonPages', 'waitingList', 'workOrderCost', 'approvalInbox'], dataCode: purchaseCode },
