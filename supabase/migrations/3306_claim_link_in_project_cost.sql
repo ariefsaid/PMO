@@ -5,6 +5,7 @@
 --   claim_line_purchases .......... the link, one read for all the projects. Every figure uses it.
 --   claim_lines_in_project_cost ... project cost asks its own purchase rule: paid, or received into stock that costs when it is issued.
 --   claim_lines_in_spend_approval . the approval figures ask theirs: project cost, an approved request or an open order.
+--                                   One budget line asks for the purchases of that line only. The salary check asks for the purchases in its own list.
 --   claims_on_open_orders ......... spending and open orders together (budget used, budget left, a project at risk): the part of the spending that an open
 --                                   order holds already. Spending alone keeps that part until the purchase is paid.
 -- With a connected accounting system that holds the ledger the link removes nothing, because the ledger decides what it holds.
@@ -226,9 +227,21 @@ begin
     select ord.project_id, ord.category, sum(greatest(0, oc.amount)) as amount, bool_or(ord.foreign_amount) as foreign_amount
       from ord left join public.procurement_open_commitments((select array_agg(x.id) from ord x)) oc on oc.procurement_id = ord.id   -- mut:orders_read_once
      group by ord.project_id, ord.category
-  ), carried as materialized (                         -- 3306: per claim, what its purchases carry here, and the part of it that project cost still holds
-    select l.claim_id, sum(l.amount) as amount, coalesce(sum(l.amount) filter (where not k.in_project_cost), 0) as in_cost
-      from public.claim_lines_in_spend_approval(p_project_ids) k join public.expense_claim_lines l on l.id = k.line_id group by l.claim_id
+  ), linked as materialized (                          -- 3306: the claim lines whose purchase is reserved, open or spent in the project
+    select l.claim_id, l.amount, l.procurement_id, c.budget_category as category, k.in_project_cost, k.in_open_order
+      from public.claim_lines_in_spend_approval(p_project_ids) k
+      join public.expense_claim_lines l on l.id = k.line_id join public.expense_claims c on c.id = l.claim_id
+  ), stocked as materialized (
+    select s.purchase_id from public.purchases_costed_as_stock(array(select x.procurement_id from linked x)) s
+  ), carried as materialized (
+    -- Per claim, what the purchases of this budget line carry. A purchase is on the line of its own category; goods in stock are spent on Materials.
+    -- The recorded spending left out every line that project cost left out (in_cost), also for a purchase of another budget line.
+    select x.claim_id, coalesce(sum(x.amount) filter (where h.on_line), 0) as amount, coalesce(sum(x.amount) filter (where x.in_project_cost), 0) as in_cost
+      from linked x left join public.procurements pr on pr.id = x.procurement_id
+     cross join lateral (select pr.id in (select s.purchase_id from stocked s) as stock) g
+     cross join lateral (select (pr.budget_category = x.category and (x.in_open_order or not x.in_project_cost or not g.stock))   -- mut:link_line_category
+                             or (x.category = 'Materials' and x.in_project_cost and g.stock) as on_line) h                        -- mut:link_line_stock
+     group by x.claim_id
   ), claims as (
     -- 0247 (#775, DD-EXP-2): approved and paid expense CLAIMS on this line are spend too. Advances are not: cash in
     -- custody is not cost, and counting it and the claims that settle it would count twice. The claim being decided
@@ -236,7 +249,7 @@ begin
     -- ledger actual already.
     select c.project_id, c.budget_category as category,
            coalesce(sum(case when g.erp or c.status = 'Approved' then greatest(0, c.amount - coalesce(k.amount, 0))
-                             else -coalesce(k.in_cost, 0) end), 0) as amount,   -- mut:link_approval_line
+                             else coalesce(k.in_cost, 0) - coalesce(k.amount, 0) end), 0) as amount,   -- mut:link_approval_line
              -- 3112: a paid claim is in the recorded spending already   -- mut:claims_line_once
            bool_or(c.currency is distinct from v.currency) as foreign_amount
       from public.expense_claims c join v on v.project_id = c.project_id left join carried k on k.claim_id = c.id, g
@@ -959,9 +972,7 @@ begin
   perform public.assert_not_light();
   if p_from is null then raise exception 'a start date is required' using errcode = '22023'; end if;
   return (
-    with carried as materialized (                 -- 3306: what a counted purchase carries is not in project cost a second time
-      select k.claim_id, sum(k.amount) as amount from public.claim_lines_in_project_cost(array(select x.id from public.projects x where x.org_id = v_org), array['Paid']) k group by k.claim_id
-    ), found as materialized (
+    with bought as materialized (
       select 'purchase'::text as kind, pr.id, pr.project_id, p.name as project_name, pr.title, v.name as party, paid.on_day as paid_on,
              case when paid.undated then public.procurement_paid_pre_tax(pr) else public.procurement_paid_pre_tax_between(pr, p_from, null) end as amount,
              false as with_purchase
@@ -975,6 +986,12 @@ begin
                               and y.erp_cancelled_at is null and (y.date is null or y.date >= p_from)) paid                 -- mut:double_window
        where pr.org_id = v_org and pr.budget_category = 'Labor' and pr.origin is distinct from 'erp_link' and paid.n > 0
          and not public.purchase_costs_as_stock(pr.id)
+    ), carried as materialized (                   -- 3306: only a purchase in this list takes a claim line off, so that the list holds the amount once
+      select k.claim_id, sum(k.amount) as amount from public.claim_line_purchases(v_org, array(select x.id from public.projects x where x.org_id = v_org)) k
+       where k.status = 'Paid' and not public.org_reads_erp_ledger() and k.procurement_id in (select b.id from bought b where b.amount <> 0)   -- mut:link_labour_own
+       group by k.claim_id
+    ), found as materialized (
+      select b.* from bought b
       union all
       select 'claim', c.id, c.project_id, p.name, c.title, null, d.on_day, c.amount - coalesce(k.amount, 0),   -- mut:link_labour_check
              k.amount is not null and k.amount = c.amount
