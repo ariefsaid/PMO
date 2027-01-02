@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
 # Content-addressed bundles: include the actual build environment and command (consent differs).
+# COMPONENT_GALLERY decides whether the bundle holds the gallery page (pmo-portal/src/lib/build/componentGallery.ts).
 set -euo pipefail
 out=$1
 shift
@@ -8,7 +9,7 @@ shift
 if [ "${CI:-}" != "true" ] && [ "${E2E_BUILD_CACHE:-}" != "1" ]; then
   exec npx vite build --outDir "$out" "$@"
 fi
-key=$( { git rev-parse HEAD; if [ -f .env.local ]; then cat .env.local; fi; env | sort | sed -n '/^VITE_/p'; printf '%s\n' "$out" "$*"; } | sha256sum | cut -d' ' -f1)
+key=$( { git rev-parse HEAD; if [ -f .env.local ]; then cat .env.local; fi; env | sort | sed -n -e '/^VITE_/p' -e '/^COMPONENT_GALLERY=/p'; printf '%s\n' "$out" "$*"; } | sha256sum | cut -d' ' -f1)
 # RUNNER_TEMP exists only in CI; the test box exports a per-slot TMPDIR (~/tmp/s$k), so honor it
 # before falling back to /tmp — box caches stay per-slot and off the shared /tmp.
 cache_dir="${RUNNER_TEMP:-${TMPDIR:-/tmp}}/pmo-e2e-builds/$key"
