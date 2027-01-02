@@ -18,6 +18,8 @@ export interface DocumentRowFile {
   detail?: string;
   state?: 'ready' | 'uploading' | 'failed';
   canView?: boolean;
+  /** The stored versions before this one. The menu of the file opens each of them. */
+  earlier?: readonly { key: string; version: number }[];
 }
 export interface DocumentRow { id: string; name: string; note: string | null; files: DocumentRowFile[] }
 
@@ -64,12 +66,13 @@ export const DocumentRows: React.FC<DocumentRowsProps> = ({ rows, others = [], c
 
   const menu = (documentId: string, file: DocumentRowFile, canRemove = true) => [
     ...(file.canView ? [{ key: 'view', label: t('documents.view', 'View'), onSelect: () => onView(file.key) }] : []),
+    ...(file.earlier ?? []).map((old) => ({ key: `view-${old.key}`, label: t('documents.viewVersion', 'View version {{version}}', { version: old.version }), onSelect: () => onView(old.key) })),
     ...(canRemove ? [{ key: 'replace', label: t('documents.replace', 'Replace'), onSelect: () => choose(pick.current, documentId, file.key) }] : []),
     ...(documentId === OTHER_FILES ? [] : [{ key: 'add', label: t('documents.add', 'Add a file'), onSelect: () => choose(pick.current, documentId) }]),
     ...(documentId === OTHER_FILES ? [] : rows.filter((other) => other.id !== documentId && !other.files.some((f) => f.key === file.key))
       .map((other) => ({ key: `use-${other.id}`, label: t('documents.useFor', 'Use for {{document}}', { document: other.name }), onSelect: () => onUseFor(other.id, file.key) }))),
     ...(canRemove ? [{ key: 'remove', label: t('documents.remove', 'Remove'), onSelect: () => onRemove(documentId, file.key), danger: true }] : []),
-  ].map((item) => ({ ...item, disabled: busy && item.key !== 'view' }));
+  ].map((item) => ({ ...item, disabled: busy && !item.key.startsWith('view') }));
   const fileMenu = (documentId: string, file: DocumentRowFile, canRemove = true) => (
     <RecordMenu ariaLabel={t('documents.menuFor', 'Actions for {{file}}', { file: file.name })} items={menu(documentId, file, canRemove)} triggerClassName="shrink-0" />
   );
@@ -138,7 +141,7 @@ export const DocumentRows: React.FC<DocumentRowsProps> = ({ rows, others = [], c
             <div className="flex items-center gap-3">
               <Icon name="file" aria-hidden className={cn('size-4 shrink-0 text-muted-foreground', canEdit && 'mx-0.5')} />
               <div className="flex min-w-0 flex-1 text-sm text-foreground">{fileLine(file)}</div>
-              {canEdit && file.canRemove ? fileMenu(OTHER_FILES, file) : file.canView && viewLink(file)}
+              {canEdit && (file.canRemove || file.earlier?.length) ? fileMenu(OTHER_FILES, file, file.canRemove ?? false) : file.canView && viewLink(file)}
             </div>
             {failedLines([file])}
           </li>

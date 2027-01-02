@@ -2,12 +2,15 @@ import type React from 'react';
 import { useTranslation } from 'react-i18next';
 import type { TFunction } from 'i18next';
 import type { PaymentRequestDetail } from '@/src/lib/paymentRequests/contract';
+import { Button as LinkButton } from '@/src/components/shadcn/button';
 import { formatDay, formatInstantTime } from '@/src/lib/format';
 import { versionOf } from './documentFiles';
 import { historyOf, type HistoryEntry } from './requestHistoryEntries';
 
 export interface RequestHistoryProps {
   detail: PaymentRequestDetail;
+  /** Shows a stored file in the place that the page chose. */
+  onView: (file: PaymentRequestDetail['files'][number]) => void;
 }
 
 function sentence({ event, step, again, replaced }: HistoryEntry, t: TFunction): string {
@@ -36,8 +39,8 @@ function sentence({ event, step, again, replaced }: HistoryEntry, t: TFunction):
   }
 }
 
-/** The events of one request, newest first. */
-export const RequestHistory: React.FC<RequestHistoryProps> = ({ detail }) => {
+/** The events of one request, newest first. The entry of a replaced file opens the file that was replaced. */
+export const RequestHistory: React.FC<RequestHistoryProps> = ({ detail, onView }) => {
   const { t } = useTranslation('paymentRequests');
   const entries = historyOf(detail, (file) => versionOf(file, detail.files));
   if (entries.length === 0) return <p className="px-[var(--space-content-inset)] pb-4 text-sm text-muted-foreground">{t('history.empty', 'Nothing has happened yet.')}</p>;
@@ -48,7 +51,12 @@ export const RequestHistory: React.FC<RequestHistoryProps> = ({ detail }) => {
           <time dateTime={entry.event.at} className="text-control text-muted-foreground">{formatDay(entry.event.at)} {formatInstantTime(entry.event.at)}</time>
           <p className="font-medium text-foreground">{sentence(entry, t)}</p>
           {entry.files > 0 && <p className="text-foreground">{t('history.files', { count: entry.files, defaultValue_one: '{{count}} document', defaultValue_other: '{{count}} documents' })}</p>}
-          {(entry.event.kind === 'sent' || entry.event.kind === 'sent_again') && entry.replaced.map((r) => <p key={r.name} className="break-words text-foreground">{t('history.newVersion', '{{file}} is version {{version}}', { file: r.name, version: r.version })}</p>)}
+          {(entry.event.kind === 'sent' || entry.event.kind === 'sent_again') && entry.replaced.map((r, i) => <p key={i} className="break-words text-foreground">{t('history.newVersion', '{{file}} is version {{version}}', { file: r.name, version: r.version })}</p>)}
+          {entry.replaced.map(({ before }) => before && (
+            <LinkButton key={before.file.id} type="button" variant="link" size="sm" className="h-auto max-w-full justify-start whitespace-normal break-words px-0 py-0 text-start text-primary-text max-sm:min-h-11" onClick={() => onView(before.file)}>
+              {t('history.viewBefore', 'View {{file}}, version {{version}}', { file: before.file.name, version: before.version })}
+            </LinkButton>
+          ))}
           {entry.event.comment && <p className="break-words text-foreground">“{entry.event.comment}”</p>}
         </li>
       ))}

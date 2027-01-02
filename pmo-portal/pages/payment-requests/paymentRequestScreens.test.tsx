@@ -8,7 +8,7 @@ import { ToastProvider } from '@/src/components/blocks/Toast';
 import type { PaymentRequestContext, PaymentRequestDetail, PaymentRequestListPage, PaymentRequestListRow } from '@/src/lib/paymentRequests/contract';
 
 const session = vi.hoisted(() => ({ may: new Set<string>() }));
-const api = vi.hoisted(() => ({ list: vi.fn(), get: vi.fn(), context: vi.fn(), saveDraft: vi.fn(), send: vi.fn(), cancel: vi.fn(), upload: vi.fn(), attach: vi.fn(), detach: vi.fn() }));
+const api = vi.hoisted(() => ({ list: vi.fn(), get: vi.fn(), context: vi.fn(), saveDraft: vi.fn(), send: vi.fn(), cancel: vi.fn(), upload: vi.fn(), attach: vi.fn(), detach: vi.fn(), fileUrl: vi.fn() }));
 vi.mock('@/src/lib/repositories', () => ({ repositories: { paymentRequests: api } }));
 vi.mock('@/src/auth/useAuth', () => ({ useAuth: () => ({ currentUser: { id: 'me', org_id: 'o' } }) }));
 vi.mock('@/src/auth/usePermission', () => ({ usePermission: () => (action: string) => session.may.has(action) }));
@@ -33,7 +33,7 @@ const refusal = (code: string, values: Record<string, unknown> = {}) => Object.a
 
 const row = (over: Partial<PaymentRequestListRow>): PaymentRequestListRow => ({
   id: 'r1', number: 'PR-0001', status: 'waiting', origin: 'native', handling: 'normal', description: 'Crane rental', doc_kind: 'rental', invoice_number: 'A/1', supplier_id: 's', supplier_name: 'Lift Co',
-  project_id: 'p', project_name: 'North', procurement_id: 'b', requester_id: 'x', requester_name: 'Rina', amount: 1000, currency: 'USD', sent_at: '2026-11-03T00:00:00Z', created_at: '2026-11-03T00:00:00Z', wanted_payment_date: null,
+  project_id: 'p', project_name: 'North', procurement_id: 'b', requester_id: 'x', requester_name: 'Rina', total: 1110, currency: 'USD', sent_at: '2026-11-03T00:00:00Z', created_at: '2026-11-03T00:00:00Z', wanted_payment_date: null,
   waiting: [{ step: 'project', opened_at: '2026-11-03T00:00:00Z', holders: [{ id: 'me', name: 'Me' }] }], stuck: false, payment_state: null, ...over,
 });
 const page = (rows: PaymentRequestListRow[], over: Partial<PaymentRequestListPage> = {}): PaymentRequestListPage => ({ rows, counts: { all: rows.length, mine: 0, waiting_for_me: 0, returned: 0, done: 0 } as PaymentRequestListPage['counts'], paused: false, next_cursor: null, ...over });
@@ -48,11 +48,30 @@ const detail = (request: Partial<PaymentRequestDetail['request']>, over: Partial
   request: {
     id: 'r1', number: 'PR-0001', status: 'waiting', handling: 'normal', description: 'Crane rental', round: 1, requester_id: 'me', requester_name: 'Me', project_id: 'p', project_name: 'North', supplier_id: 's', supplier_name: 'Lift Co',
     procurement_id: 'b', procurement_title: 'Crane', purchase_made_by_request: false, doc_kind: 'rental', invoice_number: 'A/1', invoice_date: '2026-10-31', amount: 1000, tax_treatment: 'exclusive', tax_amount: 110, currency: 'USD',
-    budget_category: 'Equipment', sent_at: '2026-11-03T00:00:00Z', created_at: '2026-11-02T00:00:00Z', ...request,
+    budget_category: 'Equipment', no_number_kind: null, new_supplier_name: null, payment_channel_id: null, wanted_payment_date: null, handling_reason: null, sent_at: '2026-11-03T00:00:00Z', created_at: '2026-11-02T00:00:00Z', ...request,
   },
   steps: [], documents: [], files: [], events: [], holders: [{ step: 'project', opened_at: '2026-11-03T00:00:00Z', holders: [{ id: 'b', name: 'Budi' }] }], match_lines: [], similar_bills: [], order_comparison: null,
   paid_amount: 0, paused: false, stuck: false, may, ...over,
 }) as unknown as PaymentRequestDetail;
+
+const file = (id: string, over: Partial<PaymentRequestDetail['files'][number]> = {}) => ({ id, name: `${id}.pdf`, path: `o/r1/${id}/a.pdf`, mime: 'application/pdf', size: 1, uploaded_at: '2026-11-02T00:00:00Z', uploaded_by: 'me', uploaded_by_name: 'Me', replaces_file_id: null, ...over }) as PaymentRequestDetail['files'][number];
+const event = (kind: string, at: string, data: object = {}, over: object = {}) => ({ id: `${kind}-${at}`, kind, actor_id: 'me', actor_name: 'Me', at, comment: null, data, ...over }) as unknown as PaymentRequestDetail['events'][number];
+/** A request that Lina returned at the document check. The project step is done, and f1 serves the supplier invoice. */
+const returned = (request: Partial<PaymentRequestDetail['request']> = {}, over: Partial<PaymentRequestDetail> = {}) => detail({ status: 'returned', ...request }, {
+  holders: [], may: { ...may, edit: true, send: true, cancel: true }, files: [file('f1')],
+  documents: [{ id: 'rd1', required_document_id: 'd1', name: 'Supplier invoice', note: '', tax_document: false, sort: 1, file_ids: ['f1'] }] as unknown as PaymentRequestDetail['documents'],
+  steps: [
+    { id: 's1', step: 'project', status: 'done', round: 1, opened_at: '2026-11-03T00:00:00Z', decided_at: '2026-11-03T05:00:00Z', decided_by_name: 'Budi', comment: null },
+    { id: 's2', step: 'documents', status: 'returned', round: 1, opened_at: '2026-11-03T05:00:00Z', decided_at: '2026-11-04T05:00:00Z', decided_by_name: 'Lina', comment: 'No stamp on the record' },
+    { id: 's3', step: 'tax', status: 'not_used', round: 1, opened_at: '2026-11-03T05:00:00Z', decided_at: null, decided_by_name: null, comment: null },
+  ] as unknown as PaymentRequestDetail['steps'],
+  events: [event('sent', '2026-11-03T00:00:00Z')], ...over,
+});
+const lostAnswer = () => new TypeError('Failed to fetch');
+const choose = async (button: HTMLElement, name: string) => {
+  await userEvent.click(button);
+  await userEvent.upload(screen.getByTestId('request-file-input'), new File(['x'], name, { type: 'application/pdf' }), { applyAccept: false });
+};
 
 beforeEach(() => {
   vi.resetAllMocks(); localStorage.clear(); sessionStorage.clear(); onlineManager.setOnline(true);
@@ -74,6 +93,13 @@ describe('the request list', () => {
     expect(api.list).toHaveBeenCalledTimes(1);
     await userEvent.click(within(screen.getByTestId('request-findings')).getByRole('button', { name: '1 waits for you' }));
     expect(router.state.location.search).toContain('view=waiting_for_me');
+  });
+
+  it('REQ-02 shows the amount with its tax', async () => {
+    api.list.mockResolvedValue(page([row({ total: 1110 })]));
+    open('/payment-requests');
+    const shown = await screen.findByRole('row', { name: /Crane rental/ });
+    expect(shown).toHaveTextContent('1,110');
   });
 
   it('an empty list offers one way to start, and hides it from a person who may not ask', async () => {
@@ -185,6 +211,46 @@ describe('the request form', () => {
     await waitFor(() => expect(api.send).toHaveBeenCalledTimes(1));
   });
 
+  it('a send that was stored and whose answer was lost opens the sent request with its number', async () => {
+    api.send.mockImplementation(async () => { api.get.mockResolvedValue(detail({ number: 'PR-0042' })); throw lostAnswer(); });
+    await fill(); await attach('Supplier invoice'); await send();
+    expect(await screen.findByTestId('payment-request-record')).toHaveTextContent('PR-0042');
+    expect(screen.queryByText('Not sent yet')).toBeNull();
+    expect(api.send).toHaveBeenCalledTimes(1);
+  });
+
+  it('a send that did not arrive offers "Send again", which sends the same request', async () => {
+    api.get.mockResolvedValue(detail({ status: 'draft', number: null, round: 0 }, { may: { ...may, edit: true, send: true } }));
+    api.send.mockRejectedValueOnce(lostAnswer());
+    await fill(); await attach('Supplier invoice'); await send();
+    await userEvent.click(within(await screen.findByTestId('request-problem')).getByRole('button', { name: 'Send again' }));
+    await waitFor(() => expect(api.send).toHaveBeenCalledTimes(2));
+    expect(api.saveDraft.mock.calls[1][1]).toMatchObject({ requestId: 'r1' });
+    expect(api.upload).toHaveBeenCalledTimes(1);
+  });
+
+  it('while nobody knows whether the request was sent, it offers a check and no second send', async () => {
+    api.get.mockRejectedValue(lostAnswer());
+    api.send.mockRejectedValue(lostAnswer());
+    await fill(); await attach('Supplier invoice'); await send();
+    const problem = await screen.findByTestId('request-problem');
+    expect(problem).toHaveTextContent('It is not known whether the request was sent');
+    expect(screen.queryByRole('button', { name: 'Send again' })).toBeNull();
+    fireEvent.change(screen.getByLabelText(/^Description/), { target: { value: 'Another text' } });
+    expect(screen.getByRole('button', { name: 'Send request' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Save draft' })).toBeDisabled();
+    api.get.mockResolvedValue(detail({ number: 'PR-0042' }));
+    await userEvent.click(within(problem).getByRole('button', { name: 'Check again' }));
+    expect(await screen.findByTestId('payment-request-record')).toHaveTextContent('PR-0042');
+    expect(api.send).toHaveBeenCalledTimes(1);
+  });
+
+  it('an amount with too many decimals says so', async () => {
+    await fill('10.123');
+    fireEvent.blur(screen.getByLabelText(/^Amount/));
+    expect(screen.getAllByText('Enter an amount with at most 2 decimal places').length).toBeGreaterThan(0);
+  });
+
   it('REQ-37 a purchase that subcontract capture records cannot be sent from here', async () => {
     api.context.mockResolvedValue(context({ subcontract_capture_required: true }));
     open('/payment-requests/new?purchase=b');
@@ -243,11 +309,11 @@ describe('the request page', () => {
   });
 
   it('a cancelled purchase and a rejection say who and why', async () => {
-    const event = (kind: string, data: object, comment: string | null) => [{ id: 'e', kind, actor_name: 'Budi', at: '2026-11-06T00:00:00Z', comment, data }] as unknown as PaymentRequestDetail['events'];
-    api.get.mockResolvedValue(detail({ status: 'cancelled' }, { holders: [], events: event('cancelled', { reason: 'purchase_cancelled' }, null) }));
+    const closing = (kind: string, data: object, comment: string | null) => [event(kind, '2026-11-06T00:00:00Z', data, { actor_id: null, actor_name: 'Budi', comment })];
+    api.get.mockResolvedValue(detail({ status: 'cancelled' }, { holders: [], events: closing('cancelled', { reason: 'purchase_cancelled' }, null) }));
     open('/payment-requests/r1');
     expect(await screen.findByText(/Budi cancelled/)).toBeInTheDocument();
-    api.get.mockResolvedValue(detail({ status: 'rejected' }, { holders: [], events: event('rejected', {}, 'Use the order') }));
+    api.get.mockResolvedValue(detail({ status: 'rejected' }, { holders: [], events: closing('rejected', {}, 'Use the order') }));
     open('/payment-requests/r1');
     expect(await screen.findByText(/This request is closed/)).toHaveTextContent('“Use the order”');
   });
@@ -257,5 +323,131 @@ describe('the request page', () => {
     open('/payment-requests/r1');
     await screen.findByTestId('payment-request-form');
     expect(screen.getByLabelText(/^Description/)).toHaveValue('Crane rental');
+  });
+
+  it('REQ-21 the history entry of a replaced file opens the file that was replaced', async () => {
+    api.fileUrl.mockReturnValue(new Promise(() => {}));
+    api.get.mockResolvedValue(detail({}, {
+      files: [file('f1', { name: 'first.pdf' }), file('f2', { name: 'second.pdf', replaces_file_id: 'f1' }), file('f3', { name: 'third.pdf', replaces_file_id: 'f2' })],
+      events: [
+        event('file_added', '2026-11-02T00:00:00Z', { file_id: 'f1', name: 'first.pdf' }), event('file_replaced', '2026-11-02T01:00:00Z', { file_id: 'f2', name: 'second.pdf', replaces_file_id: 'f1' }),
+        event('sent', '2026-11-03T00:00:00Z'), event('file_replaced', '2026-11-04T00:00:00Z', { file_id: 'f3', name: 'third.pdf', replaces_file_id: 'f2' }),
+      ],
+    }));
+    open('/payment-requests/r1');
+    await userEvent.click(await screen.findByRole('button', { name: 'View second.pdf, version 2' }));
+    expect(screen.getByTestId('request-file-viewer')).toHaveAccessibleName('second.pdf');
+    expect(api.fileUrl).toHaveBeenLastCalledWith('o/r1/f2/a.pdf');
+    await userEvent.click(screen.getByRole('button', { name: 'View first.pdf, version 1' }));
+    expect(screen.getByTestId('request-file-viewer')).toHaveAccessibleName('first.pdf');
+  });
+});
+
+describe('the page of a returned request', () => {
+  const type = (label: RegExp, value: string) => fireEvent.change(screen.getByLabelText(label), { target: { value } });
+  const bar = () => within(screen.getByTestId('form-bar'));
+  const sendAgain = () => bar().getByRole('button', { name: 'Send again' });
+  const after = () => within(screen.getByRole('region', { name: 'After you send again' })).getAllByRole('listitem').map((li) => li.textContent);
+  const show = async (held: PaymentRequestDetail) => { api.get.mockResolvedValue(held); open('/payment-requests/r1'); await screen.findByTestId('payment-request-form'); };
+
+  it('has one editor: a changed invoice number is saved, sent, and stays the same', async () => {
+    let held = returned();
+    api.get.mockImplementation(async () => held);
+    api.saveDraft.mockImplementation(async (fields) => { held = { ...held, request: { ...held.request, ...fields } }; return { id: 'r1', status: 'returned', updated_at: '', documents: held.documents }; });
+    api.send.mockImplementation(async () => { held = detail({ ...held.request, status: 'waiting', round: 2 }); return { id: 'r1', number: 'PR-0001', status: 'waiting', round: 2, procurement_id: 'b' }; });
+    open('/payment-requests/r1');
+    await screen.findByText('Lina returned this request to you');
+    expect(screen.getByText('“No stamp on the record”')).toBeInTheDocument();
+    for (const label of [/^Invoice number/, /^Amount/, /^Description/]) expect(screen.getAllByLabelText(label)).toHaveLength(1);
+    expect(screen.getAllByTestId('form-bar')).toHaveLength(1);
+    expect(screen.getAllByTestId('request-document-row')).toHaveLength(1);
+    type(/^Invoice number/, 'B/2');
+    await userEvent.click(bar().getByRole('button', { name: 'Save' }));
+    await waitFor(() => expect(api.saveDraft).toHaveBeenCalledTimes(1));
+    await waitFor(() => expect(sendAgain()).toBeEnabled());
+    expect(screen.getByLabelText(/^Invoice number/)).toHaveValue('B/2');
+    await userEvent.click(sendAgain());
+    const record = await screen.findByTestId('payment-request-record');
+    expect(record).toHaveTextContent('B/2');
+    expect(record).toHaveTextContent('PR-0001');
+    expect(api.saveDraft.mock.calls.map(([fields]) => fields.invoice_number)).toEqual(['B/2', 'B/2']);
+    expect(api.send).toHaveBeenCalledTimes(1);
+  });
+
+  it('REQ-17 the checks that run again follow what stands in the form', async () => {
+    await show(returned());
+    expect(after()).toEqual(['Document checkNot finished', 'Project approval stays validRepeated if you change the amount']);
+    await userEvent.click(screen.getByRole('button', { name: 'Actions for f1.pdf' }));
+    await choose(await screen.findByRole('menuitem', { name: 'Replace' }), 'stamped.pdf');
+    expect(after()).toContain('Document checkSupplier invoice changed');
+    type(/^Amount/, '1200');
+    expect(after()[0]).toMatch(/^Project approvalYou changed what it checks/);
+  });
+
+  it('REQ-17 a file that was saved after the last send counts as changed', async () => {
+    await show(returned({}, { files: [file('f1', { uploaded_at: '2026-11-04T06:00:00Z' })] }));
+    expect(after()).toContain('Document checkSupplier invoice changed');
+  });
+
+  it('REQ-09 the fast track needs a reason, and a refusal stands at its field', async () => {
+    api.context.mockResolvedValue(context({ fast_track_enabled: true }));
+    await show(returned());
+    await userEvent.click(await screen.findByRole('button', { name: /^fast.track$/i }));
+    expect(after()).toEqual(['Fast track checkNot finished']);
+    expect(sendAgain()).toHaveAccessibleDescription('Reason is missing');
+    type(/^Reason/, 'The crane leaves');
+    api.send.mockRejectedValue(refusal('PR_FAST_OFF'));
+    await userEvent.click(sendAgain());
+    await waitFor(() => expect(screen.getByRole('group', { name: 'Handling' })).toHaveAccessibleDescription(/The fast track is off/));
+  });
+
+  it.each([['PR_REASON_REQUIRED', 'Urgent', /^Reason/], ['PR_NEEDS_SUPPLIER', null, /^Supplier/]])('%s stands at its field', async (code, handling, field) => {
+    await show(returned({ purchase_made_by_request: true, handling: handling ? 'urgent' : 'normal', handling_reason: handling ? 'Stops' : null }));
+    api.context.mockResolvedValue(context({ purchase: null }));
+    api.send.mockRejectedValue(refusal(code));
+    await waitFor(() => expect(sendAgain()).toBeEnabled());
+    await userEvent.click(sendAgain());
+    await waitFor(() => expect(screen.getByLabelText(field)).toHaveAttribute('aria-invalid', 'true'));
+  });
+
+  it('a supplier without a record says when its record can be chosen', async () => {
+    api.context.mockResolvedValue(context({ purchase: null }));
+    await show(returned({ purchase_made_by_request: true, supplier_id: null, supplier_name: null, new_supplier_name: 'New Lift' }));
+    expect(screen.getByText('New Lift is not registered yet. Choose its record after Finance registers it.')).toBeInTheDocument();
+  });
+
+  it('REQ-21 an earlier version of a file opens from the menu of the file', async () => {
+    api.fileUrl.mockReturnValue(new Promise(() => {}));
+    await show(returned({}, {
+      files: [file('f0', { name: 'first.pdf' }), file('f1', { name: 'second.pdf', replaces_file_id: 'f0' })],
+    }));
+    await userEvent.click(screen.getByRole('button', { name: 'Actions for second.pdf' }));
+    await userEvent.click(await screen.findByRole('menuitem', { name: 'View version 1' }));
+    expect(screen.getByTestId('request-file-viewer')).toHaveAccessibleName('first.pdf');
+  });
+
+  it('a second press sends nothing until the page shows the sent request', async () => {
+    await show(returned());
+    await waitFor(() => expect(sendAgain()).toBeEnabled());
+    let answer: (held: PaymentRequestDetail) => void = () => {};
+    api.send.mockImplementation(async () => { api.get.mockReturnValue(new Promise((done) => { answer = done; })); return { id: 'r1', number: 'PR-0001', status: 'waiting', round: 2, procurement_id: 'b' }; });
+    await userEvent.click(sendAgain());
+    await waitFor(() => expect(api.send).toHaveBeenCalledTimes(1));
+    await screen.findAllByText('Request sent');
+    fireEvent.submit(screen.getByTestId('payment-request-form'));
+    await new Promise((done) => setTimeout(done, 20));
+    expect(api.saveDraft).toHaveBeenCalledTimes(1);
+    answer(detail({ round: 2 }));
+    expect(await screen.findByTestId('payment-request-record')).toBeInTheDocument();
+    expect(api.send).toHaveBeenCalledTimes(1);
+  });
+
+  it('a lost answer of the send opens the sent request', async () => {
+    await show(returned());
+    await waitFor(() => expect(sendAgain()).toBeEnabled());
+    api.send.mockImplementation(async () => { api.get.mockResolvedValue(detail({ round: 2 })); throw lostAnswer(); });
+    await userEvent.click(sendAgain());
+    expect(await screen.findByTestId('payment-request-record')).toBeInTheDocument();
+    expect((await screen.findAllByText('Request sent')).length).toBeGreaterThan(0);
   });
 });

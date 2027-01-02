@@ -106,8 +106,8 @@ const EditRequest: React.FC<{ detail: PaymentRequestDetail; onSaved: () => Promi
     <>
       <RequestFormEditor context={context.data} detail={detail} title={returned ? nameOf(detail, t('form.title', 'Request payment')) : t('form.title', 'Request payment')}
         action={cancel.item && <RecordMenu items={[cancel.item]} ariaLabel={t('page.actions', 'Actions of the request')} />}
-        top={returned ? <ReturnedForm detail={detail} /> : undefined}
-        onCancel={() => navigate(LIST)} onSaved={() => void onSaved()} onSent={() => void onSaved()} />
+        top={returned ? (form) => <ReturnedForm detail={detail} form={form} /> : undefined}
+        onCancel={() => navigate(LIST)} onSaved={onSaved} onSent={onSaved} />
       {cancel.dialog}
     </>
   );
@@ -189,6 +189,7 @@ const RequestRecord: React.FC<{ detail: PaymentRequestDetail }> = ({ detail }) =
     ...(request.payment_channel_name ? [{ label: t('term.channel', 'Payment channel'), value: request.payment_channel_name }] : []),
   ];
   const documents = <RequiredDocumentRows documents={detail.documents} files={detail.files} requestId={request.id} canEdit={false} onView={setViewed} />;
+  const history = <RequestHistory detail={detail} onView={setViewed} />;
 
   const notice = (tone: 'plain' | 'warning', icon: IconName, title: string, text: React.ReactNode, action?: React.ReactNode) => (
     <div className="mb-4 flex flex-wrap items-center gap-3">
@@ -223,7 +224,7 @@ const RequestRecord: React.FC<{ detail: PaymentRequestDetail }> = ({ detail }) =
         items={[{ value: 'overview', label: t('page.overview', 'Overview') }]} value="overview" onChange={() => {}} ariaLabel={t('page.overview', 'Overview')} idBase="payment-request"
         sideFrom="compact"
         sideTop={viewed ? <FileViewer file={viewed} onClose={() => setViewed(null)} /> : undefined}
-        sidePanel={phone ? undefined : <RecordSection flush title={t('term.history', 'History')}><RequestHistory detail={detail} /></RecordSection>}
+        sidePanel={phone ? undefined : <RecordSection flush title={t('term.history', 'History')}>{history}</RecordSection>}
         beforeTabs={<PausedNotice paused={detail.paused} />}
         header={(
           <RecordHeader
@@ -264,7 +265,7 @@ const RequestRecord: React.FC<{ detail: PaymentRequestDetail }> = ({ detail }) =
             {phone ? (
               <>
                 <DisclosurePanel endArrow spacious label={t('term.documents', 'Documents')} trailing={<span className="text-sm text-muted-foreground">{detail.documents.length}</span>}><div className="-mx-4 mt-2">{documents}</div></DisclosurePanel>
-                <DisclosurePanel endArrow spacious label={t('term.history', 'History')} trailing={<span className="text-sm text-muted-foreground">{historyOf(detail, () => 1).length}</span>}><div className="-mx-4 mt-2"><RequestHistory detail={detail} /></div></DisclosurePanel>
+                <DisclosurePanel endArrow spacious label={t('term.history', 'History')} trailing={<span className="text-sm text-muted-foreground">{historyOf(detail, () => 1).length}</span>}><div className="-mx-4 mt-2">{history}</div></DisclosurePanel>
               </>
             ) : <RecordSection flush title={t('term.documents', 'Documents')}>{documents}</RecordSection>}
             {phone && asker && <p className="text-sm text-muted-foreground">{asker}</p>}
