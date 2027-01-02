@@ -37,10 +37,10 @@ const Mark: React.FC<{ children: React.ReactNode; warn?: boolean }> = ({ childre
 const recordRank = (r: DayRecord) => (r.unused ? 0 : r.missing || r.foreign ? 1 : 2);
 const ordered = (records: DayRecord[]) => [...records].sort((a, b) => recordRank(a) - recordRank(b) || (b.amount ?? 0) - (a.amount ?? 0));
 
-function RecordRow({ t, record, currency }: { t: TFunction; record: DayRecord; currency: string }) {
+function RecordRow({ t, record, currency, wide }: { t: TFunction; record: DayRecord; currency: string; wide: boolean }) {
   return (
     <TableRow className="hover:bg-transparent">
-      <TableCell colSpan={2} className="ps-8 whitespace-normal">
+      <TableCell colSpan={wide ? 2 : 1} className="ps-8 whitespace-normal">
         <span className="block break-words">{record.label}{record.unused && <Mark warn>{t('day.unusedMark')}</Mark>}</span>
         {record.hours !== null && <Subtle>{t('day.hours', { count: record.hours })}</Subtle>}
         {record.isEstimate && <Subtle warn>{t('day.estimateNote')}</Subtle>}
@@ -48,15 +48,15 @@ function RecordRow({ t, record, currency }: { t: TFunction; record: DayRecord; c
       <TableCell className="text-right align-top tabular-nums">
         {record.missing ? <span className="text-warning-foreground">{t('day.noPrice')}</span> : record.foreign ? <span className="text-muted-foreground">{t('day.foreignOut')}</span> : record.amount === null ? '—' : money(record.amount, currency)}
       </TableCell>
-      <TableCell className="max-sm:hidden" />
+      {wide && <TableCell />}
     </TableRow>
   );
 }
 
-interface GroupRowsProps { t: TFunction; group: CostGroupSetting; cell: GroupCell; records: DayRecord[]; cost: number; largest: boolean; pay: boolean; currency: string; onRetry: () => void }
+interface GroupRowsProps { t: TFunction; group: CostGroupSetting; cell: GroupCell; records: DayRecord[]; cost: number; largest: boolean; pay: boolean; currency: string; wide: boolean; onRetry: () => void }
 
 /** One cost group with its mark, its amount and its share, and the records behind it. People stay one total without the pay right. */
-function GroupRows({ t, group, cell, records, cost, largest, pay, currency, onRetry }: GroupRowsProps) {
+function GroupRows({ t, group, cell, records, cost, largest, pay, currency, wide, onRetry }: GroupRowsProps) {
   const [all, setAll] = useState(false);
   const people = cell.peopleCount !== null;
   const closed = people && !pay;
@@ -73,27 +73,27 @@ function GroupRows({ t, group, cell, records, cost, largest, pay, currency, onRe
           {cell.estimate > 0 && <Mark warn>{t('day.estimateMark')}</Mark>}
           {cell.missingCount > 0 && <Subtle warn>{t('state.noPrice', { count: cell.missingCount })}</Subtle>}
           {cell.foreignCount > 0 && <Subtle warn>{t('state.foreignRecords', { count: cell.foreignCount })}</Subtle>}
-          <span className="block text-control font-normal text-muted-foreground sm:hidden">{[t(`marks.${group.mark}`), cost > 0 && cell.amount ? percent(cell.amount / cost) : null].filter(Boolean).join(' · ')}</span>
+          {!wide && <span className="block text-control font-normal text-muted-foreground">{[t(`marks.${group.mark}`), cost > 0 && cell.amount ? percent(cell.amount / cost) : null].filter(Boolean).join(' · ')}</span>}
         </TableHead>
-        <TableCell className="align-top text-muted-foreground max-sm:hidden">{t(`marks.${group.mark}`)}</TableCell>
+        {wide && <TableCell className="align-top text-muted-foreground">{t(`marks.${group.mark}`)}</TableCell>}
         <TableCell className="text-right align-top font-medium tabular-nums">
           {cell.failed
             ? <span className="flex flex-col items-end gap-1 text-destructive-text">{t('state.failedRead')}<Button type="button" variant="outline" size="sm" onClick={onRetry}>{t('state.retry')}</Button></span>
             : cell.amount === null ? t('state.notShown') : money(cell.amount, currency)}
         </TableCell>
-        <TableCell className="text-right align-top tabular-nums max-sm:hidden">{cost > 0 && cell.amount ? percent(cell.amount / cost) : '—'}</TableCell>
+        {wide && <TableCell className="text-right align-top tabular-nums">{cost > 0 && cell.amount ? percent(cell.amount / cost) : '—'}</TableCell>}
       </TableRow>
       {closed && (cell.peopleCount ?? 0) > 0 && (
         <TableRow className="hover:bg-transparent">
-          <TableCell colSpan={4} className="whitespace-normal ps-8 text-muted-foreground">
+          <TableCell colSpan={wide ? 4 : 2} className="whitespace-normal ps-8 text-muted-foreground">
             <span className="flex items-start gap-2"><span className="flex h-lh items-center"><Icon name="lock" aria-hidden className="size-4" /></span>{t('day.lock')}</span>
             <span className="block">{[t('notice.people', { count: cell.peopleCount ?? 0 }), unused && t('day.unusedCounts', { list: unused })].filter(Boolean).join('. ')}</span>
           </TableCell>
         </TableRow>
       )}
-      {shown.map((record, index) => <RecordRow key={`${record.kind}-${record.recordId ?? ''}-${index}`} t={t} record={record} currency={currency} />)}
+      {shown.map((record, index) => <RecordRow key={`${record.kind}-${record.recordId ?? ''}-${index}`} t={t} record={record} currency={currency} wide={wide} />)}
       {list.length > FIRST_RECORDS && (
-        <TableRow className="hover:bg-transparent"><TableCell colSpan={4} className="ps-8"><button type="button" aria-expanded={all} className={cn(LINK, 'min-h-6')} onClick={() => setAll((v) => !v)}>{all ? t('day.less') : t('day.more', { count: list.length - FIRST_RECORDS })}</button></TableCell></TableRow>
+        <TableRow className="hover:bg-transparent"><TableCell colSpan={wide ? 4 : 2} className="ps-8"><button type="button" aria-expanded={all} className={cn(LINK, 'min-h-6')} onClick={() => setAll((v) => !v)}>{all ? t('day.less') : t('day.more', { count: list.length - FIRST_RECORDS })}</button></TableCell></TableRow>
       )}
     </>
   );
@@ -101,6 +101,8 @@ function GroupRows({ t, group, cell, records, cost, largest, pay, currency, onRe
 
 /** The cost groups, fixed first and then variable, each side with its total. The largest group stands first in its side. */
 function GroupTable({ t, answer, groups, currency, onRetry }: { t: TFunction; answer: DailyProfitDay; groups: readonly CostGroupSetting[]; currency: string; onRetry: () => void }) {
+  // A phone has two columns: the mark and the share stand under the name of the group.
+  const wide = useIsDesktop(640);
   const { cells: day, records } = answer;
   const pay = answer.payAccess === 'full';
   const cost = (day.fixed ?? 0) + (day.variable ?? 0);
@@ -114,12 +116,12 @@ function GroupTable({ t, answer, groups, currency, onRetry }: { t: TFunction; an
   const side = (mark: CostGroupSetting['mark'], part: React.ReactNode) => (
     <TableBody>
       <TableRow className="bg-muted/50 hover:bg-muted/50">
-        <TableHead scope="rowgroup" colSpan={2} className="h-auto whitespace-normal py-2 font-semibold text-foreground">{t(`cols.${mark}`)}{part && <span className="block text-control font-normal text-muted-foreground">{part}</span>}</TableHead>
+        <TableHead scope="rowgroup" colSpan={wide ? 2 : 1} className="h-auto whitespace-normal py-2 font-semibold text-foreground">{t(`cols.${mark}`)}{part && <span className="block text-control font-normal text-muted-foreground">{part}</span>}</TableHead>
         <TableCell className="text-right align-top font-semibold tabular-nums">{day[mark] === null ? t('state.notShown') : money(day[mark] ?? 0, currency)}</TableCell>
-        <TableCell className="max-sm:hidden" />
+        {wide && <TableCell />}
       </TableRow>
       {groups.filter((g) => g.mark === mark).sort((a, b) => amountOf(b) - amountOf(a)).map((group) => (
-        <GroupRows key={group.key} t={t} group={group} cell={day.byGroup[group.key]} records={records.filter((r) => r.groupKey === group.key)} cost={day.failed ? 0 : cost} largest={!day.failed && top > 0 && amountOf(group) === top} pay={pay} currency={currency} onRetry={onRetry} />
+        <GroupRows key={group.key} t={t} group={group} cell={day.byGroup[group.key]} records={records.filter((r) => r.groupKey === group.key)} cost={day.failed ? 0 : cost} largest={!day.failed && top > 0 && amountOf(group) === top} pay={pay} currency={currency} wide={wide} onRetry={onRetry} />
       ))}
     </TableBody>
   );
@@ -127,7 +129,7 @@ function GroupTable({ t, answer, groups, currency, onRetry }: { t: TFunction; an
     <div data-testid="daily-profit-day-groups" className="overflow-hidden rounded-card border border-border">
       <Table className="text-sm">
         <TableHeader className="max-sm:sr-only">
-          <TableRow className="hover:bg-transparent"><TableHead>{t('day.group')}</TableHead><TableHead className="max-sm:hidden">{t('day.kind')}</TableHead><TableHead className="text-right">{t('day.amount')}</TableHead><TableHead className="text-right max-sm:hidden">{t('day.share')}</TableHead></TableRow>
+          <TableRow className="hover:bg-transparent"><TableHead>{t('day.group')}</TableHead>{wide && <TableHead>{t('day.kind')}</TableHead>}<TableHead className="text-right">{t('day.amount')}</TableHead>{wide && <TableHead className="text-right">{t('day.share')}</TableHead>}</TableRow>
         </TableHeader>
         {side('fixed', capacity)}
         {side('variable', day.estimate > 0 && t('day.estimatePart', { amount: money(day.estimate, currency) }))}

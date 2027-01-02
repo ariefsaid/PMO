@@ -42,7 +42,7 @@ const Rows: React.FC<{ t: TFunction; kind: Kind; rows: readonly Row[] }> = ({ t,
   return (
     <div className="rounded-card border border-border">
       <div className="flex flex-wrap items-center gap-2 border-b p-3">
-        <SelectField compact inline hideLabel label={t('leftOut.view')} value={reason} onChange={setReason}
+        <SelectField compact inline hideLabel wrapperClassName="min-w-0 max-w-full" className="max-w-full" label={t('leftOut.view')} value={reason} onChange={setReason}
           options={[{ value: '', label: t('leftOut.all', { count: rows.length }) }, ...reasons.map((key) => ({ value: key, label: `${t(`leftOut.reason.${key}`)} ${rows.filter((r) => r.reason === key).length}` }))]} />
         <SearchMini type="search" containerClassName="w-60 max-w-full" aria-label={t('leftOut.search')} placeholder={t('leftOut.search')} value={typed} onChange={(event) => setTyped(event.target.value)} />
       </div>
