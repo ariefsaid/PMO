@@ -1,3 +1,4 @@
+import React from 'react';
 import { act, fireEvent, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -54,6 +55,16 @@ describe('the tax at the first payment of a fast track bill', () => {
     expect(h.save.mock.invocationCallOrder[0]).toBeLessThan(create.mock.invocationCallOrder[0]);
     expect(create).toHaveBeenCalledWith(expect.objectContaining({ invoiceId: 'b1', amount: 1_090_000, referenceNumber: 'TRF-1' }));
   });
+  it('fills the withheld amount when the supplier rate arrives after the choice', async () => {
+    h.rate = null;
+    const Late = () => { const [, draw] = React.useReducer((n: number) => n + 1, 0); return <><button onClick={draw}>rate arrives</button><TaxChooser procurementId="p" invoiceId="b1" /></>; };
+    draw(<Late />);
+    await userEvent.click(screen.getByRole('radio', { name: 'PPh 23' }));
+    expect(screen.getByLabelText(/Withheld amount/)).toHaveValue('');
+    h.rate = { pphType: 'pph23', pphRate: 2 };
+    await userEvent.click(screen.getByRole('button', { name: 'rate arrives' }));
+    expect((screen.getByLabelText(/Withheld amount/) as HTMLInputElement).value.replace(/\D/g, '')).toBe('20000');
+  });
   it('a lower amount that the person typed stays when the tax changes', async () => {
     form();
     await userEvent.click(screen.getByRole('radio', { name: 'PPh 23' }));
@@ -106,9 +117,10 @@ describe('a bill whose tax is decided', () => {
   });
   it('with an earlier payment shows what was paid and what remains for the supplier', () => {
     h.fast = [fastBill('b1', true)];
-    use([bill('b1', { withheld_amount: 20_000, withheld_pph_type: 'pph23' })], [{ id: 'y', invoice_id: 'b1', amount: 300_000, status: 'Paid' }]);
+    use([bill('b1', { withheld_amount: 20_000, withheld_pph_type: 'pph23' })], [{ id: 'y', invoice_id: 'b1', amount: 300_000, status: 'Paid', date: '2026-01-09' }]);
     form();
     expect(screen.getByText('Already paid')).toBeInTheDocument();
+    expect(screen.getByText(/^recorded .*Jan/)).toBeInTheDocument();
     expect(screen.getByText('Left for the supplier')).toBeInTheDocument();
     expect(amountNow().value.replace(/\D/g, '')).toBe('790000');
   });

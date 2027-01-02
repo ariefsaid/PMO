@@ -16,10 +16,12 @@ export interface RequiredDocumentRowsProps {
   canEdit: boolean;
   /** Shows a file in the place that the page chose. Without it the file opens under the rows. */
   onView?: (file: PaymentRequestDetail['files'][number]) => void;
+  /** The file that stands open in that place. */
+  openFileId?: string;
 }
 
 /** One row for each required document, with its files. While the request can change, each change goes to the server at once. */
-export const RequiredDocumentRows: React.FC<RequiredDocumentRowsProps> = ({ documents, files, requestId, canEdit, onView }) => {
+export const RequiredDocumentRows: React.FC<RequiredDocumentRowsProps> = ({ documents, files, requestId, canEdit, onView, openFileId }) => {
   const { t } = useTranslation('paymentRequests');
   const { toast } = useToast();
   const refusalOf = useRefusalText();
@@ -45,7 +47,7 @@ export const RequiredDocumentRows: React.FC<RequiredDocumentRowsProps> = ({ docu
 
   return (
     <>
-      <DocumentRows canEdit={canEdit} busy={upload.isPending || attach.isPending || detach.isPending}
+      <DocumentRows canEdit={canEdit} openKey={openFileId} busy={upload.isPending || attach.isPending || detach.isPending}
         rows={documents.map((d) => ({ id: d.id, name: d.name, note: d.note, files: [...d.file_ids.flatMap((id) => saved(id) ?? []).map(rowFile), ...failedOf(d.id)] }))}
         others={[...files.filter((f) => !used.has(f.id) && !older.has(f.id)).map(rowFile), ...failedOf(OTHER_FILES)]}
         onView={(key) => { const file = saved(key); if (file) (onView ?? setViewed)(file); }}

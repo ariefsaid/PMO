@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { TextArea } from '@/src/components/blocks/fields';
+import { TextField } from '@/src/components/blocks/fields';
 import { RecordSection } from '@/src/components/blocks/RecordSection';
 import { TEXT_LIMITS, type PaymentRequestDetail } from '@/src/lib/paymentRequests/contract';
 import { useStepEntry } from './stepEntry';
@@ -47,7 +47,7 @@ const TaxPanel: React.FC<{ detail: PaymentRequestDetail; stepId: string }> = ({ 
           { key: 'withheld', label: t('amounts.withheld', 'Withheld tax'), value: withheld === null ? '—' : withheld === 0 ? show(0) : `−${show(withheld)}` },
           { key: 'paid', label: t('amounts.paid', 'Paid to supplier'), value: withheld === null ? '—' : show((Math.round(money.total * 100) - Math.round(withheld * 100)) / 100), total: true },
         ]} />
-        <TextArea rows={1} maxLength={TEXT_LIMITS.comment} required={noNumber} value={comment} onChange={setComment} placeholder={t('tax.commentPlaceholder', 'The requester can read it')}
+        <TextField maxLength={TEXT_LIMITS.comment} required={noNumber} value={comment} onChange={setComment} placeholder={t('tax.commentPlaceholder', 'The requester can read it')}
           label={noNumber ? t('tax.comment', 'Comment') : <>{t('tax.comment', 'Comment')} <span className="font-normal text-muted-foreground">{t('tax.optional', '(optional)')}</span></>} />
       </div>
     </RecordSection>

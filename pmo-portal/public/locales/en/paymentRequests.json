@@ -176,7 +176,9 @@
     "viewFile": "View {{file}}",
     "wrongType": "{{file}} has a file type that cannot be attached.",
     "viewVersion": "View version {{version}}",
-    "notUploaded": "Not uploaded"
+    "notUploaded": "Not uploaded",
+    "open": "Open now",
+    "enlarge": "Enlarge"
   },
   "form": {
     "aboveText": "Ask for approval of the new amount in the purchase, then send again. This draft is saved.",
@@ -190,7 +192,7 @@
     "currency": "Currency",
     "duplicate": "Invoice {{invoice}} of {{supplier}} is already recorded or requested.",
     "duplicateIn": "Invoice {{invoice}} of {{supplier}} is already in",
-    "fastHelp": "One check by Finance or an Executive replaces the other steps.",
+    "fastHelp": "One Executive or Finance approver checks this request, then Finance pays it.",
     "handling": "Handling",
     "invoice": "Invoice",
     "kind": "Type",
@@ -280,7 +282,9 @@
     "taxChosen": "{{name}} chose the withheld tax",
     "files_one": "{{count}} document",
     "files_other": "{{count}} documents",
-    "viewBefore": "View {{file}}, version {{version}}"
+    "viewBefore": "View {{file}}, version {{version}}",
+    "sentFast": "{{name}} sent it on the fast track",
+    "noTax": "No withheld tax"
   },
   "list": {
     "clear": "Clear all filters",
@@ -356,11 +360,19 @@
     "untitled": "Request without a description",
     "vat": "VAT",
     "waitsFor": "{{step}}: waiting for",
-    "waitsForYou": "Waiting for you: {{step}}, since {{date}}.",
     "wanted": "Wanted by",
     "holderWaits": "Waiting for {{names}}, since {{date}}",
     "steps": "Steps",
-    "ownTextOthers": "{{name}} or another checker checks it."
+    "ownTextOthers": "{{name}} or another checker checks it.",
+    "waitsForLead": "Waiting for",
+    "you": "you",
+    "orOthers": " or {{names}}",
+    "forStep": " for the {{step}}",
+    "cannotPay": "After you approve, you cannot record its payment.",
+    "alsoLines": "The document check is off, so you also enter the invoice lines.",
+    "filledIn": "Filled in by the requester",
+    "erpTitle": "The invoice is being created in the ERP",
+    "erpText": "The invoice links itself to this request when it is ready. The payment waits for it."
   },
   "paused": {
     "text": "A connected system owns supplier invoices in this organisation. You can read requests. Finance can cancel the open ones.",
@@ -372,6 +384,10 @@
   },
   "state": {
     "checked": "Checked by Finance",
-    "waitingPayment": "Waiting for payment"
+    "waitingPayment": "Waiting for payment",
+    "waitingCheck": "Waiting for a check",
+    "waitingYou": "Waiting for you",
+    "creatingInvoice": "Creating the invoice",
+    "paused": "Paused"
   }
 }

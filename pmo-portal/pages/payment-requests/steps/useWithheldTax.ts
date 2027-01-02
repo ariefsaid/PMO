@@ -25,12 +25,14 @@ export interface WithheldTax {
 export function useWithheldTax({ net, limit, supplierId }: { net: number; limit: number; supplierId: string | null }): WithheldTax {
   const saved = useVendorTaxDefault(supplierId);
   const [choice, setChoice] = useState<WithheldChoice | null>(null);
-  const [draft, setDraft] = useState('');
+  const [typed, setDraft] = useState<string | null>(null);
   const rate = saved && isPphType(saved.pphType) && saved.pphRate ? { type: saved.pphType, pct: saved.pphRate, amount: suggestWithheld(net, saved.pphRate) } : null;
   const choose = (next: WithheldChoice) => {
     setChoice(next);
-    setDraft(rate?.type === next ? formatMoneyInputValue(rate.amount) : '');
+    setDraft(null);
   };
+  // The rate can arrive after the choice: it fills the amount until the person types one.
+  const draft = typed ?? (rate && rate.type === choice ? formatMoneyInputValue(rate.amount) : '');
   const amount = draft.trim() === '' ? null : parseMoneyInputAtScale(draft, 2);
   const missing = choice === null ? 'choice' : choice === 'none' ? null : amount === null || amount <= 0 ? 'amount' : amount > limit ? 'above' : null;
   const value = missing !== null || choice === null ? null : choice === 'none' ? { type: null, amount: 0 } : { type: choice, amount: amount as number };

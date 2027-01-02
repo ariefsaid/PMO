@@ -188,7 +188,10 @@ select ok(
                        -- refuse.
                        'payment_request_live_bill_net','payment_request_erp_one_bill_refusal',
                        -- AMENDED BY 3241: the approval asks the same about the amount. It only refuses and feeds no actuals.
-                       'payment_request_assert_bill_fits'))
+                       'payment_request_assert_bill_fits',
+                       -- AMENDED BY 3241: the expense account of a request without an order is named only when the purchase has no linked ERP order. It
+                       -- reads whether one exists and no amount.
+                       'payment_request_erp_account'))
   and not exists (select 1 from pg_views where schemaname = 'public' and definition ilike '%erp_purchase_documents%'
                     and viewname not in ('erp_purchase_documents_linked','erp_purchase_orphans','erp_purchase_orphans_all')),
   'AC-EPR-006 (re-baselined by AC-PFE-005) ERP purchases never feed actuals; only named link/commitment readers and refresh triggers touch the table');

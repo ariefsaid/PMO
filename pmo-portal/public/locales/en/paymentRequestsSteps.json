@@ -10,12 +10,12 @@
     "referenceRequired": "Fill in the bank reference.",
     "amountRequired": "Fill in the amount.",
     "now": "Amount paid now",
-    "amountAfterTax": "Choose the withheld tax. It decides the amount that the supplier receives."
+    "amountAfterTax": "Choose the withheld tax. It decides the amount that the supplier receives.",
+    "recordedOn": "recorded {{date}}"
   },
   "amounts": {
     "total": "Invoice total",
     "paid": "Paid to supplier",
-    "estimated": "Estimated",
     "estimatedTax": "Estimated {{type}}, {{rate}}%",
     "withheld": "Withheld tax",
     "notKnown": "Not known yet",
@@ -33,7 +33,10 @@
     "unknownNote": "This supplier has no rate. Finance chooses the tax at the payment.",
     "beforeTaxNote": "The order and the receipts are counted before tax.",
     "title": "What will be paid",
-    "chosenBy": "Withheld tax chosen by {{name}}, {{date}}"
+    "chosenBy": "Withheld tax chosen by {{name}}, {{date}}",
+    "cannotPay": "After you approve, you cannot record its payment.",
+    "wanted": "Wanted by",
+    "invoice": "Invoice amount"
   },
   "tax": {
     "none": "None",
@@ -132,10 +135,11 @@
     "decidedBy": "{{name}} decided this step first",
     "changedTitle": "This request changed while you read it",
     "changed": "The page shows the new state. Nothing was saved.",
-    "readAgain": "This request changed. Read it again.",
-    "gateReceipt": "Your organisation needs a goods receipt before an invoice. Record the receipt first.",
-    "gateApproval": "Purchase {{purchase}} is not approved yet. The invoice can be created after the purchase is approved.",
+    "gateReceipt": "Your organisation requires a goods receipt before an invoice. Record the receipt first.",
+    "gateApproval": "Purchase {{purchase}} is not approved yet. The invoice can be created only after the purchase is approved.",
     "currency": "The currency of the request ({{request}}) differs from the order ({{order}}). Return it to the requester to correct.",
+    "currencyTitle": "It cannot be approved yet",
+    "readAgain": "This request changed. Read it again.",
     "stillHere": "Another person changed this request. Nothing was saved, and what you typed is still here."
   },
   "takeOver": {
@@ -175,7 +179,7 @@
     "decided": "{{name}}, {{date}}",
     "payment": "Payment",
     "paid": "Paid",
-    "waitsForErp": "Waiting for the invoice from the ERP",
+    "waitsForErp": "Waiting for the invoice to be created in the ERP",
     "waitsForFinance": "Waiting for Finance since {{date}}",
     "skipped": "Not needed: the order is approved and already received",
     "returnedBy": "Returned by {{name}}, {{date}}",

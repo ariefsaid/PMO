@@ -5,6 +5,7 @@ import type { AccountingReferenceChange, PaymentRequestDetail } from '@/src/lib/
 import { Button as LinkButton } from '@/src/components/shadcn/button';
 import { formatDay, formatInstantTime } from '@/src/lib/format';
 import { versionOf } from './documentFiles';
+import { exactMoney } from './steps/stepModel';
 import { factOf, historyOf, type EventEntry } from './requestHistoryEntries';
 
 export interface RequestHistoryProps {
@@ -13,10 +14,10 @@ export interface RequestHistoryProps {
   onView: (file: PaymentRequestDetail['files'][number]) => void;
 }
 
-function sentence({ event, step, again, replaced }: EventEntry, t: TFunction): string {
+function sentence({ event, step, again, fast, replaced }: EventEntry, t: TFunction): string {
   const name = event.actor_name ?? 'PMO';
   switch (event.kind) {
-    case 'sent': case 'sent_again': return again || event.kind === 'sent_again' ? t('history.sentAgain', '{{name}} sent it again', { name }) : t('history.sent', '{{name}} sent the request', { name });
+    case 'sent': case 'sent_again': return again || event.kind === 'sent_again' ? t('history.sentAgain', '{{name}} sent it again', { name }) : fast ? t('history.sentFast', '{{name}} sent it on the fast track', { name }) : t('history.sent', '{{name}} sent the request', { name });
     case 'file_added': case 'file_replaced': return t('history.replaced', '{{name}} replaced a file: {{file}}, version {{version}}', { name, file: replaced[0]?.name, version: replaced[0]?.version });
     case 'step_approved':
       return step === 'project' ? t('history.approvedProject', '{{name}} approved it for the project', { name }) : step === 'documents' ? t('history.approvedDocuments', '{{name}}: documents complete', { name })
@@ -70,6 +71,9 @@ export const RequestHistory: React.FC<RequestHistoryProps> = ({ detail, onView }
                 {t('history.viewBefore', 'View {{file}}, version {{version}}', { file: before.file.name, version: before.version })}
               </LinkButton>
             ))}
+            {entry.tax && <p className="text-foreground">{entry.tax.type ? [t(`taxType.${entry.tax.type}`, entry.tax.type), entry.tax.amount !== null && exactMoney(entry.tax.amount, detail.request.currency)].filter(Boolean).join(', ') : t('history.noTax', 'No withheld tax')}</p>}
+            {/* While the check waits, the notice above the amounts quotes the reason. */}
+            {entry.fast && entry.fastReason && detail.request.status !== 'waiting' && <p className="break-words text-foreground">“{entry.fastReason}”</p>}
             {entry.event.comment && <p className="break-words text-foreground">“{entry.event.comment}”</p>}
           </>)}
         </li>

@@ -10,15 +10,13 @@ import { StepNotice } from './stepParts';
 
 export interface FinanceApprovalProps {
   detail: PaymentRequestDetail;
-  /** The page shows the amounts of the project approver with the facts of the invoice. */
-  amountsInFacts?: boolean;
 }
 
 /** The Finance approval: the order comparison and the similar bills. The project approver reads the same amounts. Host: `PaymentRequestPage`. */
-export const FinanceApproval: React.FC<FinanceApprovalProps> = ({ detail, amountsInFacts = false }) => {
+export const FinanceApproval: React.FC<FinanceApprovalProps> = ({ detail }) => {
   const held = heldStep(detail);
   if (held?.step === 'project') {
-    return <>{detail.received_value_missing && detail.request.procurement_id && <NoReceipts procurementId={detail.request.procurement_id} />}{!amountsInFacts && <PayAmounts detail={detail} unbilled />}</>;
+    return <PayAmounts detail={detail} unbilled />;
   }
   if (held?.step !== 'finance') return null;
   return (
@@ -31,10 +29,12 @@ export const FinanceApproval: React.FC<FinanceApprovalProps> = ({ detail, amount
 };
 
 /** The project approval could be skipped, but the purchase has no receipt lines to compute it from. */
-const NoReceipts: React.FC<{ procurementId: string }> = ({ procurementId }) => {
+export const NoReceipts: React.FC<{ detail: PaymentRequestDetail; className?: string }> = ({ detail, className }) => {
   const { t } = useTranslation('paymentRequestsSteps');
+  const procurementId = detail.request.procurement_id;
+  if (!detail.received_value_missing || !procurementId) return null;
   return (
-    <StepNotice title={t('project.noReceiptsTitle', 'Received value not recorded')}>
+    <StepNotice className={className} title={t('project.noReceiptsTitle', 'Received value not recorded')}>
       {t('project.noReceipts', 'The rule that skips the project approval is on, but this order has no receipt lines yet. The project approver still decides.')}{' '}
       <Link to={`/procurement/${procurementId}`} className="font-medium text-primary-text hover:underline">{t('project.recordReceipt', 'Record receipt')}</Link>
     </StepNotice>

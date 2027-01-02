@@ -10,12 +10,12 @@
     "referenceRequired": "Isi referensi bank.",
     "amountRequired": "Isi jumlah.",
     "now": "Jumlah dibayar sekarang",
-    "amountAfterTax": "Pilih pajak dipotong. Pajak itu menentukan jumlah yang diterima supplier."
+    "amountAfterTax": "Pilih pajak dipotong. Pajak itu menentukan jumlah yang diterima supplier.",
+    "recordedOn": "dicatat {{date}}"
   },
   "amounts": {
     "total": "Total invoice",
     "paid": "Dibayar ke supplier",
-    "estimated": "Perkiraan",
     "estimatedTax": "Perkiraan {{type}}, {{rate}}%",
     "withheld": "Pajak dipotong",
     "notKnown": "Belum diketahui",
@@ -33,7 +33,10 @@
     "unknownNote": "Supplier ini belum punya tarif. Keuangan memilih pajaknya saat membayar.",
     "beforeTaxNote": "Pesanan dan penerimaan dihitung sebelum pajak.",
     "title": "Yang akan dibayar",
-    "chosenBy": "Pajak dipotong dipilih oleh {{name}}, {{date}}"
+    "chosenBy": "Pajak dipotong dipilih oleh {{name}}, {{date}}",
+    "cannotPay": "Setelah menyetujui, Anda tidak dapat mencatat pembayarannya.",
+    "wanted": "Diminta dibayar",
+    "invoice": "Jumlah invoice"
   },
   "tax": {
     "none": "Tidak ada",
@@ -132,10 +135,11 @@
     "decidedBy": "{{name}} lebih dulu memutuskan langkah ini",
     "changedTitle": "Permintaan ini berubah saat Anda membacanya",
     "changed": "Halaman menampilkan keadaan terbaru. Tidak ada yang tersimpan.",
-    "readAgain": "Permintaan ini berubah. Baca lagi.",
-    "gateReceipt": "Organisasi Anda membutuhkan penerimaan barang sebelum invoice. Catat penerimaan dulu.",
-    "gateApproval": "Pengadaan {{purchase}} belum disetujui. Invoice dapat dibuat setelah pengadaan disetujui.",
+    "gateReceipt": "Organisasi Anda mewajibkan penerimaan barang sebelum invoice. Catat penerimaan dulu.",
+    "gateApproval": "Pengadaan {{purchase}} belum disetujui. Invoice baru dapat dibuat setelah pengadaan disetujui.",
     "currency": "Mata uang permintaan ({{request}}) berbeda dari pesanan ({{order}}). Kembalikan kepada pemohon untuk diperbaiki.",
+    "currencyTitle": "Belum bisa disetujui",
+    "readAgain": "Permintaan ini berubah. Baca lagi.",
     "stillHere": "Orang lain mengubah permintaan ini. Tidak ada yang tersimpan, dan isian Anda tetap ada di sini."
   },
   "takeOver": {
@@ -175,7 +179,7 @@
     "decided": "{{name}}, {{date}}",
     "payment": "Pembayaran",
     "paid": "Dibayar",
-    "waitsForErp": "Menunggu invoice dari ERP",
+    "waitsForErp": "Menunggu invoice dibuat di ERP",
     "waitsForFinance": "Menunggu Keuangan sejak {{date}}",
     "skipped": "Tidak perlu: pesanan disetujui dan sudah diterima",
     "returnedBy": "Dikembalikan {{name}}, {{date}}",
