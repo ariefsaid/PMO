@@ -1,5 +1,6 @@
 import { ImportParseError, MAX_IMPORT_ROWS, type ParsedSheet } from './types';
-import { readWorkbookGrid } from './readWorkbookGrid';
+import { readWorkbookGrid, type WorkbookGrid } from './readWorkbookGrid';
+import { readCsvGrid } from './readCsvGrid';
 
 /**
  * Parse an `.xlsx` ArrayBuffer into the legacy headers + trimmed string rows contract.
@@ -7,10 +8,21 @@ import { readWorkbookGrid } from './readWorkbookGrid';
  * deliberately preserves the original first-row/header, blank-row and size behavior.
  */
 export async function parseWorkbook(buf: ArrayBuffer, maxRows: number = MAX_IMPORT_ROWS): Promise<ParsedSheet> {
-  // The preflight cap includes the header and remains bounded independently of the descriptor.
-  // Keep the default 2,000-row preflight for existing importers while allowing large catalogues.
-  const preflightRows = Math.min(5001, Math.max(2000, maxRows + 1));
+  // The preflight cap includes the header and follows the descriptor limit.
+  const preflightRows = Math.max(2000, maxRows + 1);
   const grid = await readWorkbookGrid(buf, { maxRows: preflightRows, maxColumns: 100 });
+  return projectGrid(grid, maxRows);
+}
+
+export function parseCsv(buf: ArrayBuffer, maxRows: number = MAX_IMPORT_ROWS): ParsedSheet {
+  if (buf.byteLength > 5 * 1024 * 1024) throw new ImportParseError('fileTooLarge', 'File exceeds 5 MiB.');
+  const grid = readCsvGrid(new TextDecoder('utf-8', { fatal: true }).decode(buf));
+  if (grid.rows.length > Math.max(2000, maxRows + 1)) throw new ImportParseError('too_many_rows', 'Too many worksheet rows.');
+  if (grid.rows.some((row) => row.length > 100)) throw new ImportParseError('too_many_columns', 'Too many worksheet columns.');
+  return projectGrid(grid, maxRows, true);
+}
+
+function projectGrid(grid: WorkbookGrid, maxRows: number, csv = false): ParsedSheet {
   const headers = (grid.rows[0] ?? []).map(cell => cell.text);
   const rows: string[][] = [];
   const textCells: boolean[][] = [];
@@ -21,7 +33,7 @@ export async function parseWorkbook(buf: ArrayBuffer, maxRows: number = MAX_IMPO
     });
     if (cells.some(value => value !== '')) {
       rows.push(cells);
-      textCells.push(headers.map((_, index) => row[index]?.isText === true));
+      textCells.push(headers.map((_, index) => csv || row[index]?.isText === true));
     }
   }
   if (rows.length === 0) throw new ImportParseError('empty', 'The sheet has no data rows to import.');

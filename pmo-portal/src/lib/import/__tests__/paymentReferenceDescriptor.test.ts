@@ -76,3 +76,7 @@ describe('import of accounting references', () => {
     expect(d.toInput(cells)).toEqual({ n: 2, request_number: 'PP-0001', accounting_reference: 'ACC-2026-0001', entity: 'request' });
   });
 });
+
+it('allows 20,000 accounting reference rows', () => {
+  expect(make().maxRows).toBe(20000);
+});

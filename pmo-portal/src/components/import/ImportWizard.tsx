@@ -272,7 +272,7 @@ export function ImportWizard<Input>({ descriptor, onClose, onImportComplete }: I
                     {t('import:wizard.next', 'Next')}
                   </Button>
                 )}
-                {wiz.step === 'preview' && descriptor.serverRows && <ServerConfirm wiz={wiz} confirmLabel={descriptor.serverRows.confirmLabel} />}
+                {wiz.step === 'preview' && descriptor.serverRows && <ServerConfirm wiz={wiz} confirmLabel={descriptor.serverRows.confirmLabel} finishWithoutChanges={descriptor.serverRows.finishWithoutChanges} />}
                 {wiz.step === 'preview' && !server && (
                   <Button
                     variant="primary"
@@ -348,14 +348,14 @@ function ServerFooterActions({ wiz, entity }: { wiz: Wiz<unknown>; entity: strin
 const SERVER_BLOCKED_ID = 'import-server-blocked';
 
 /** The confirm of a server preview; while it is inactive, the reason stands beside it. */
-function ServerConfirm({ wiz, confirmLabel }: { wiz: Wiz<unknown>; confirmLabel: (count: number) => string }) {
+function ServerConfirm({ wiz, confirmLabel, finishWithoutChanges }: { wiz: Wiz<unknown>; confirmLabel: (count: number) => string; finishWithoutChanges?: boolean }) {
   const { t } = useTranslation('import');
   const numberWords = useNumberReadingWords();
   const { status, toSave } = wiz.server!;
   const blocked = status === 'waiting' ? numberWords.blocked
     : status === 'checking' ? t('import:server.checking', 'Checking the rows…')
     : status === 'failed' ? t('import:server.checkFailed', 'The rows could not be checked')
-    : toSave === 0 ? t('import:server.nothingToSave', 'No row is new or changed.')
+    : toSave === 0 && !finishWithoutChanges ? t('import:server.nothingToSave', 'No row is new or changed.')
     : null;
   return (
     <>
@@ -391,14 +391,14 @@ function UploadStep<Input>({ wiz, descriptor, maxRows }: { wiz: Wiz<Input>; desc
         className="flex flex-col items-center justify-center gap-2 rounded-card border border-dashed border-border bg-card px-4 py-8 text-center focus-within:ring-2 focus-within:ring-ring"
       >
         <Icon name="upload" className="size-6 text-muted-foreground" />
-        <span className="text-control font-semibold text-foreground">{t('import:upload.chooseFile', 'Choose an .xlsx file')}</span>
+        <span className="text-control font-semibold text-foreground">{t('import:upload.chooseFile', 'Choose an .xlsx file')}{descriptor.allowCsv ? ' / .csv' : ''}</span>
         <span className="text-control text-muted-foreground">
           {t('import:upload.headersNote', 'The first row must be column headers. Up to {{max}} rows.', { max: maxRows })}
         </span>
         <FileInput
           id={inputId}
-          accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
-          aria-label={t('import:upload.chooseFile', 'Choose an .xlsx file')}
+          accept={descriptor.allowCsv ? ".xlsx,.csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,text/csv" : ".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"}
+          aria-label={`${t('import:upload.chooseFile', 'Choose an .xlsx file')}${descriptor.allowCsv ? ' / .csv' : ''}`}
           className="sr-only"
           onChange={(e) => {
             const f = e.target.files?.[0];

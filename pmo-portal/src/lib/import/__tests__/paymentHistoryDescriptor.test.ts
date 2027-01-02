@@ -146,3 +146,27 @@ describe('import of earlier requests: the save', () => {
     expect(newHistoryImportSession([]).batchId).not.toBe(session.batchId);
   });
 });
+
+it('stores every row of a history file with no new rows in the same batch', async () => {
+  const session = newHistoryImportSession([], 'batch-repeat');
+  const d = make(session);
+  const rows = sample(d).slice(0, 2);
+  d.validateSheet!(rows.map((row) => row.cells));
+  calls.importPreview.mockResolvedValue(rows.map((row) => ({ n: row.index + 2, case: 'unchanged', reason: null, warning: null })));
+  await d.serverRows!.check(rows);
+  expect(d.serverRows!.finishWithoutChanges).toBe(true);
+  await d.serverRows!.save([]);
+  expect(calls.importSave).toHaveBeenCalledWith(expect.objectContaining({ batchId: 'batch-repeat', rows: expect.arrayContaining([expect.objectContaining({ n: 2 }), expect.objectContaining({ n: 3 })]) }));
+});
+
+it.each([
+  ['date_unreadable', { requestedOn: 'bad date' }, 'Date cannot be read: Date requested. Write year-month-day, for example 2026-03-02', 'Tanggal tidak terbaca: Tanggal diajukan. Tulis tahun-bulan-hari, misalnya 2026-03-02'],
+  ['amount_invalid', { amount: 'twelve' }, 'Amount is not valid', 'Jumlah tidak sah'],
+])('explains %s in English and Indonesian', async (reason, cells, english, indonesian) => {
+  calls.importPreview.mockResolvedValue([{ n: 2, case: 'refused', reason, warning: null }]);
+  for (const [language, expected] of [['en', english], ['id', indonesian]] as const) {
+    const d = make(undefined, language);
+    const [first] = sample(d);
+    expect((await d.serverRows!.check([{ ...first, cells: { ...first.cells, ...cells } }]))[0].effect).toBe(expected);
+  }
+});

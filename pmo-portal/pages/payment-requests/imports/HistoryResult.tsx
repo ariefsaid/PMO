@@ -167,6 +167,7 @@ const NOTE_TONE: Partial<Record<ResultRow['outcome'], string>> = { refused: 'tex
 
 function ResultBody({ result, counts, session, links }: { result: PaymentHistoryImportResult; counts: ReturnType<typeof historyCounts>; session: HistoryImportSession; links: LinkCheck }) {
   const { t } = useTranslation('paymentRequestsImport');
+  const [page, setPage] = useState(1);
   const { label, effect, overhead } = paymentHistoryWords(t);
   const source = new Map(session.rows.map((row) => [row.n, row]));
   const from = (row: ResultRow): PaymentHistoryImportRow | undefined => source.get(row.n);
@@ -238,6 +239,7 @@ function ResultBody({ result, counts, session, links }: { result: PaymentHistory
           mobileCardTitle={(row) => row.number} accessibleName={t('paymentRequestsImport:history.dead.title', 'Document links that were not reached')} tableId="payment-history-links" /> : null)}
       {section(t('paymentRequestsImport:history.every', 'Every row in the file'), null,
         <DataTable rows={result.rows} columns={rowColumns} rowKey={(row) => String(row.n)} sortable={false} paginateRows
+          total={result.rows.length} pagination={{ page, pageSize: 10, onPageChange: setPage }}
           mobileCardTitle={(row) => t('paymentRequestsImport:history.rowNumber', 'Row {{n}}', { n: row.n })} accessibleName={t('paymentRequestsImport:history.every', 'Every row in the file')} tableId="payment-history-rows" />)}
     </div>
   );

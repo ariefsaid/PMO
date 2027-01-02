@@ -4,6 +4,11 @@ import type { ImportField } from './types';
 type Cells = Record<string, string>;
 
 export const labelOf = (t: TFunction | undefined) => (key: string, fallback: string) => (t ? String(t(key, fallback)) : fallback);
+export const fillOf = (t: TFunction | undefined) => (key: string, fallback: string, values: Record<string, string | number>) => (t ? String(t(key, fallback, values)) : fallback);
+export const orNull = (raw: string | undefined) => (raw ?? '').trim() || null;
+
+/** Small calls retain progress when a payment import is interrupted. */
+export const PAYMENT_IMPORT_ROWS_PER_CALL = 200;
 
 /** Field with a validator that only checks one cell; its aliases carry the other language's label. */
 export function makeField<Input>(

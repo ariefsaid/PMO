@@ -97,6 +97,8 @@ describe('history import', () => {
     const figure = (id: string) => within(result).getByTestId(id).textContent;
     expect(['records', 'drafts', 'unchanged', 'refused', 'left-out'].map((key) => figure(`history-${key}`))).toEqual(['History records6', 'Drafts to send1', 'Unchanged0', 'Refused4', 'Left out1']);
 
+    const rowTable = within(result).getByRole('table', { name: 'Every row in the file' });
+    expect(within(rowTable).getAllByRole('row')).toHaveLength(11);
     const totals = within(within(result).getByRole('table', { name: 'Total per project' })).getAllByRole('row').slice(1);
     expect(totals[0]).toHaveTextContent('H-0006 refused');
     // An amount of 0 makes no difference, and the row is still named.
@@ -105,6 +107,9 @@ describe('history import', () => {
     expect(within(result).getByText('4 addresses checked. 3 reached. 1 not reached. Each address stays on its request.')).toBeInTheDocument();
     expect(within(result).getByText('Host is not allowed')).toBeInTheDocument();
     expect(within(result).getByText('Left out: invoice INV-204 of this supplier is already entered by hand')).toBeInTheDocument();
+
+    await user.click(within(result).getByRole('button', { name: 'Next page' }));
+    expect(within(rowTable).getByText('OLD-0200')).toBeInTheDocument();
 
     const saves = h.rpc.mock.calls.filter(([name]) => name === 'payment_request_import_save').map(([, args]) => args);
     expect(saves.map((args) => args.p_rows.map((row: Sent) => row.n))).toEqual([[2, 3, 4, 5, 11, 12, 13], [6, 7, 8, 9, 10]]);
