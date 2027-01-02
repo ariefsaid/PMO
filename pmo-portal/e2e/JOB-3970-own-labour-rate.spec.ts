@@ -85,6 +85,53 @@ test('finance sets an own rate for a person without a login', async ({ page }) =
   }
 });
 
+test("finance sees that a vendor's worker has a class and no labour cost", async ({ page }) => {
+  const who = 'vendor labour class';
+  const db = serviceClient(who);
+  const must = need(who);
+  const org = must('organisation', await db.from('organizations').insert({
+    name: `Vendor class ${crypto.randomUUID()}`, default_currency: 'USD', built_in_roles_enabled: true,
+  }).select('id').single());
+  const finance = await createJobRoleUser(db, org.id, 'finance_manager');
+  try {
+    const project = must('project', await db.from('projects').insert({ org_id: org.id, name: 'Piling job', status: 'Ongoing Project', currency: 'USD' }).select('id').single());
+    const wo = must('work order', await db.from('work_orders').insert({
+      org_id: org.id, project_id: project.id, title: 'Pile cap', status: 'Issued', order_value: 90_000, tax_treatment: 'exclusive', tax_amount: 0, currency: 'USD',
+    }).select('id').single());
+    const crew = must('crew', await db.from('crews').insert({ org_id: org.id, code: 'C-1', name: 'Crew one' }).select('id').single());
+    const labourClass = must('labour class', await db.from('labour_cost_classes').insert({ org_id: org.id, code: 'site', name: 'Site crew' }).select('id').single());
+    must('labour switch', await db.from('labour_cost_settings').upsert({ org_id: org.id, enabled: true }).select('org_id'));
+    must('class rate', await db.from('labour_cost_rates').insert({ org_id: org.id, subject_kind: 'class', class_id: labourClass.id, basis: 'hourly', amount: 50, effective_from: inDays(-60) }).select('id'));
+    // The same class and the same day for an own worker and for a vendor's worker.
+    for (const [kind, code, name] of [['own', 'K-1', 'Own Welder'], ['vendor', 'V-1', 'Vendor Welder']] as const) {
+      const worker = must(name, await db.from('people').insert({ org_id: org.id, kind, code, name }).select('id').single());
+      must('class of a person', await db.from('labour_class_assignments').insert({ org_id: org.id, worker_id: worker.id, class_id: labourClass.id, effective_from: inDays(-60) }).select('id'));
+      must('approved day', await db.from('attendance_days').insert({
+        org_id: org.id, worker_id: worker.id, work_order_id: wo.id, project_id: project.id, crew_id: crew.id, work_date: inDays(-15), status: 'present', hours: 8, overtime_hours: 0,
+        source: 'roster_tick', submitted_at: new Date().toISOString(), approved_at: new Date().toISOString(),
+      }).select('id'));
+    }
+
+    await finance.signIn(page);
+    await page.goto('/administration/labour-cost');
+    await expect(page.getByRole('row').filter({ hasText: 'Own Welder' })).toBeVisible({ timeout: 30_000 });
+    await expect(page.getByText('Vendor Welder')).toHaveCount(0);
+
+    await page.getByTestId('labour-cost-settings').getByRole('tab', { name: 'Classes', exact: true }).click();
+    const classes = page.getByTestId('labour-class-assignments');
+    await expect(classes.getByRole('row').filter({ hasText: 'Vendor Welder' })).toContainText('Not priced');
+    await expect(classes.getByRole('row').filter({ hasText: 'Own Welder' })).not.toContainText('Not priced');
+
+    // Eight hours at 50 for the own worker only.
+    const block = await labourCost(page, wo.id);
+    await expect(block).toContainText('400', { timeout: 30_000 });
+    await expect(block).not.toContainText('800');
+  } finally {
+    removeJobOrganization(org.id);
+    await finance.remove();
+  }
+});
+
 test('a project manager does not get to labour cost', async ({ page }) => {
   const db = serviceClient('labour cost access');
   const org = need('labour cost access')('organisation', await db.from('organizations').insert({
