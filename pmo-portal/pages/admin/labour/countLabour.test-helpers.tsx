@@ -38,6 +38,7 @@ export function resetRepo(repo: Repo) {
   repo.apply.mockImplementation(() => new Promise<void>((resolve) => { setTimeout(resolve, 20); }));
 }
 
+// eslint-disable-next-line react-refresh/only-export-components -- a test helper; no hot reload in tests
 const Address = () => { const { pathname, search } = useLocation(); return <output data-testid="address">{pathname + search}</output>; };
 export const expectAddress = (address: string) => expect(screen.getByTestId('address').textContent).toBe(address);
 /** The toast region is an alert too, and it is empty until a toast comes. */
