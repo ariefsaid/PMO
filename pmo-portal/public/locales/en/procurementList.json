@@ -51,7 +51,7 @@
   },
   "money": {
     "mostReal": "Most real amount per procurement: paid amount, otherwise supplier invoice, otherwise purchase order, otherwise purchase request. Totals stay separate by currency.",
-    "pay": "Each supplier invoice counts what is still open, also when the procurement has the status Paid. Totals stay separate by currency.",
+    "pay": "Each supplier invoice counts its unpaid balance, also when the procurement has the status Paid. Totals stay separate by currency.",
     "engineer": "Request amount only. Supplier invoice and payment amounts are not shown.",
     "partialNotRecorded_one": "{{count}} more has no amount recorded",
     "partialNotRecorded_other": "{{count}} more have no amount recorded",

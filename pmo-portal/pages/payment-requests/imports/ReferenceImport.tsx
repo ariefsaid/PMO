@@ -1,17 +1,22 @@
-import React, { useMemo, useState } from 'react';
+import React, { Suspense, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { CanWrite } from '@/src/auth/usePermission';
 import { Button } from '@/src/components/blocks/ActionButton';
-import { ImportWizard } from '@/src/components/import';
+import type { ImportWizardProps } from '@/src/components/import/ImportWizard';
 import { useOrgSwitch } from '@/src/hooks/useOrgSwitch';
 import { useAccountingReferenceMutations } from '@/src/hooks/useProcurementRecords';
+import { lazyWithPreload } from '@/src/lib/lazyWithPreload';
+import type { AccountingReferenceImportRow } from '@/src/lib/paymentRequests/contract';
 import { makePaymentReferenceImportDescriptor } from '@/src/lib/import/paymentReferenceDescriptor';
+
+// The purchase list and the request list share one file, so the wizard loads when somebody opens it.
+const ImportWizard = lazyWithPreload<React.ComponentType<ImportWizardProps<AccountingReferenceImportRow>>>(() => import('@/src/components/import/ImportWizard').then((module) => ({ default: module.ImportWizard })));
 
 function ReferenceWizard({ onClose }: { onClose: () => void }) {
   const { t } = useTranslation('paymentRequestsImport');
   const { importPreview: { mutateAsync: importPreview }, importSave: { mutateAsync: importSave } } = useAccountingReferenceMutations();
   const descriptor = useMemo(() => makePaymentReferenceImportDescriptor({ importPreview, importSave }, t), [importPreview, importSave, t]);
-  return <ImportWizard descriptor={descriptor} onClose={onClose} />;
+  return <Suspense fallback={null}><ImportWizard descriptor={descriptor} onClose={onClose} /></Suspense>;
 }
 
 /** The import of accounting references. Host: the header of `PaymentRequestList`. */
