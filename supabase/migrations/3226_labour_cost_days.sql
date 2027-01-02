@@ -48,6 +48,10 @@ alter table public.labour_cost_days force row level security;
 alter table public.labour_cost_days_stale enable row level security;
 alter table public.labour_cost_days_stale force row level security;
 revoke all on public.labour_cost_days, public.labour_cost_days_stale from public, anon, authenticated;
+create policy light_account_deny_select on public.labour_cost_days as restrictive for select to authenticated
+  using ((select public.actor_is_light()) is not true);
+create policy light_account_deny_select on public.labour_cost_days_stale as restrictive for select to authenticated
+  using ((select public.actor_is_light()) is not true);
 
 -- A stale week and the refresh read the entries of some dates. Without this index each of them reads the entries of all years.
 create index timesheet_entries_org_date_idx on public.timesheet_entries (org_id, entry_date);
