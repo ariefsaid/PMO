@@ -55,7 +55,7 @@ export function StartHistory<T extends { id: string }>({ title, ...table }: { ti
   return (
     <div className="-mx-[var(--space-content-inset)] -mb-[var(--space-content-inset)]">
       <h3 className="px-[var(--space-content-inset)] pb-2 text-sm font-medium">{title}</h3>
-      <DataTable<T> embedded rowKey={(r) => r.id} accessibleName={title} {...table} />
+      <DataTable<T> tableId={table.tableId} embedded rowKey={(r) => r.id} accessibleName={title} {...table} />
     </div>
   );
 }
