@@ -224,7 +224,7 @@ grant execute on function public.dp_day_records(uuid, uuid, date, boolean, jsonb
 -- random_page_cost: the tables are in memory, so an index lookup costs about as much as a page of a scan. It changes the plan and no figure.
 create or replace function public.daily_profit_day(p jsonb) returns jsonb
   language plpgsql stable security definer set search_path = public, pg_temp set random_page_cost = 1.1 as $$
-declare v_org uuid; v_project uuid; v_date date; v_later boolean; v_pay boolean; v_day jsonb;
+declare v_org uuid; v_project uuid; v_date date; v_later boolean; v_pay boolean; v_day jsonb; v_records jsonb; v_listed boolean;
 begin
   perform public.assert_not_light();
   perform public.assert_is_active_member();
@@ -234,12 +234,17 @@ begin
   select r.p_from, r.p_to < r.p_from into v_date, v_later from public.dp_read_days(v_org, jsonb_build_object('from', public.dp_read_date(p, 'date'), 'to', p -> 'date')) r;
   if v_later then raise exception 'DP_BAD_DATE: a day after today has no figures' using errcode = '23514'; end if;  -- mut:dpr_day_today
   select to_jsonb(f) into v_day from public.dp_day_rows(v_org, array[v_project], v_date, v_date, true) f;
+  v_records := public.dp_day_records(v_org, v_project, v_date, v_pay, v_day -> 'by_group');
+  -- with the pay right the records already list each unused person, so the count comes from them and the people are not read once more
+  v_listed := v_pay and not (v_day -> 'by_group' -> 'people_monthly' ->> 'failed')::boolean;
   return jsonb_build_object(
     'date', v_date,
     'payAccess', case when v_pay then 'full' else 'total' end,
-    'cells', (select public.dp_day_json(v_day, v_pay, coalesce(max(u.people), 0), coalesce(max(u.machines), 0))
-                from public.dp_unused_counts(v_org, array[v_project], v_date, v_date) u),
-    'records', public.dp_day_records(v_org, v_project, v_date, v_pay, v_day -> 'by_group'),
+    'cells', (select public.dp_day_json(v_day, v_pay, case when v_listed then (
+                         select count(*)::integer from jsonb_array_elements(v_records) r where r ->> 'groupKey' = 'people_monthly' and (r ->> 'unused')::boolean and not (r ->> 'missing')::boolean)
+                       else coalesce(max(u.people), 0) end, coalesce(max(u.machines), 0))
+                from public.dp_unused_counts(v_org, array[v_project], v_date, v_date, not v_listed) u),
+    'records', v_records,
     'reports', (select coalesce(jsonb_agg(jsonb_build_object('id', d.id, 'status', d.status) order by d.submitted_at, d.id), '[]'::jsonb)
                   from public.daily_site_reports d
                  where d.org_id = v_org and d.project_id = v_project and d.work_date = v_date and d.archived_at is null and d.superseded_at is null

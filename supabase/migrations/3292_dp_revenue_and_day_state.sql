@@ -36,14 +36,17 @@ begin
        and d.status in ('waiting_check', 'submitted', 'returned', 'validated')
        and not (d.supersedes_id is not null and d.status <> 'validated')                                           -- mut:dpr_correction
   ),
+  rates as materialized (                                                          -- the rate is looked up once for each distinct input, and only for a line that waits
+    select k.*, r.rate from (select distinct x.work_order_line_id, x.sub_stage, x.variant_id, x.work_date, x.area_id from lines x where x.earns and not x.is_validated and not x.is_foreign) k
+      cross join lateral public.dsr_line_rate(k.work_order_line_id, k.sub_stage, k.variant_id, k.work_date, k.area_id) r
+  ),
   priced as (
     select x.project_id, x.work_date, x.is_validated, x.earns, x.is_foreign,
            case when not x.earns then 0 when x.is_foreign then null when x.is_validated then x.frozen_amount
                 else public.dsr_line_amount(x.quantity, lr.rate) end as amount
       from lines x
-      -- offset 0 keeps the condition below the function, so the rate is looked up only for a line that waits
-      left join lateral (select r.rate from public.dsr_line_rate(x.work_order_line_id, x.sub_stage, x.variant_id, x.work_date, x.area_id) r
-                          where x.earns and not x.is_validated and not x.is_foreign offset 0) lr on true
+      left join rates lr on x.earns and not x.is_validated and not x.is_foreign and lr.work_order_line_id = x.work_order_line_id and lr.work_date = x.work_date
+           and lr.sub_stage is not distinct from x.sub_stage and lr.variant_id is not distinct from x.variant_id and lr.area_id is not distinct from x.area_id
   )
   select x.project_id, x.work_date,
          sum(coalesce(x.amount, 0)) filter (where x.is_validated), sum(coalesce(x.amount, 0)) filter (where not x.is_validated),

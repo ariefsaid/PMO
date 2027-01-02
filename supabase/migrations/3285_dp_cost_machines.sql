@@ -179,21 +179,28 @@ begin
     select u.asset_id, u.day, array_agg(u.project_id order by u.project_id) as projects, array_agg(u.hours order by u.project_id) as hours
       from used u where u.approved group by 1, 2
   ),
-  -- who carries a machine on a day: the projects of its records, else its home project (null: nobody), with the cost from the term
-  place as materialized (
-    select d.asset_id, d.day, d.rented, d.basis, d.currency, w.projects is null as unused, s.project_id, coalesce(s.hours, 0) as hours,
-           case when w.projects is null then 1 else s.hours / sum(s.hours) over (partition by d.asset_id, d.day) end as share,
-           case d.basis when 'month' then case when d.is_working then coalesce(x.parts[s.i], c.day_cost) end
-                        when 'day' then case when w.projects is not null then coalesce(x.parts[s.i], c.day_cost) end
-                        when 'hour' then case when w.projects is not null then round(d.rate * s.hours, 2) end end as cost,
-           d.basis is null and (w.projects is not null or (d.is_working and s.project_id is not null)) as missing
+  costed as materialized (                         -- each machine and day with the cost of the day
+    select d.*, w.projects, w.hours, case d.basis when 'month' then m.day_cost when 'day' then d.rate end as day_cost
       from days d
       left join worked w on w.asset_id = d.asset_id and w.day = d.day
       left join month_part m on d.basis = 'month' and m.rate = d.rate and m.working_days = d.working_days and m.is_last = d.is_last and m.whole_month = d.whole_month
-      cross join lateral (select case d.basis when 'month' then m.day_cost when 'day' then d.rate end as day_cost) c
-      cross join lateral (select case when cardinality(w.projects) > 1 and c.day_cost is not null then public.dp_split_amount(c.day_cost, w.hours) end as parts) x
-      cross join lateral (select u.project_id, u.hours, u.i::integer as i from unnest(w.projects, w.hours) with ordinality u(project_id, hours, i)
-                          union all select d.home_project_id, null, null where w.projects is null) s
+  ),
+  shares as materialized (                         -- many machines and days have the same cost and hours, so each split is made once
+    select k.day_cost, k.hours, public.dp_split_amount(k.day_cost, k.hours) as parts
+      from (select distinct c.day_cost, c.hours from costed c where cardinality(c.projects) > 1 and c.day_cost is not null) k
+  ),
+  -- who carries a machine on a day: the projects of its records, else its home project (null: nobody), with the cost from the term
+  place as materialized (
+    select d.asset_id, d.day, d.rented, d.basis, d.currency, d.projects is null as unused, s.project_id, coalesce(s.hours, 0) as hours,
+           case when d.projects is null then 1 else s.hours / sum(s.hours) over (partition by d.asset_id, d.day) end as share,
+           case d.basis when 'month' then case when d.is_working then coalesce(x.parts[s.i], d.day_cost) end
+                        when 'day' then case when d.projects is not null then coalesce(x.parts[s.i], d.day_cost) end
+                        when 'hour' then case when d.projects is not null then round(d.rate * s.hours, 2) end end as cost,
+           d.basis is null and (d.projects is not null or (d.is_working and s.project_id is not null)) as missing
+      from costed d
+      left join shares x on cardinality(d.projects) > 1 and x.day_cost = d.day_cost and x.hours = d.hours
+      cross join lateral (select u.project_id, u.hours, u.i::integer as i from unnest(d.projects, d.hours) with ordinality u(project_id, hours, i)
+                          union all select d.home_project_id, null, null where d.projects is null) s
   ),
   covered as materialized (                        -- each bill, machine and day once, whichever source names it
     select s.invoice_id, s.asset_id, g.d::date as day, min(s.group_key) as group_key
