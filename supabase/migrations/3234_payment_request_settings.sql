@@ -32,17 +32,17 @@ begin
     'enabled', (select o.payment_requests_enabled from public.organizations o where o.id = v_org),
     'ready', coalesce((select r.checks_ready from public.payment_request_release r), false),
     'erp_owned', public.domain_externally_owned(v_org, 'procurement'),
-    'erp_ready', public.domain_externally_owned(v_org, 'procurement')
-                 and not exists (select 1 from public.external_domain_ownership x left join public.payment_request_erp_release r on r.kind = x.external_tier
-                                  where x.org_id = v_org and x.domain = 'procurement' and not coalesce(r.ready, false)),
+    'erp_ready', not exists (select 1 from public.external_domain_ownership x left join public.payment_request_erp_release r on r.kind = x.external_tier
+                                  where x.org_id = v_org and x.domain = 'procurement' and not coalesce(r.ready, false)),   -- mut:settings_erp_ready
     'number_prefix', coalesce(s.number_prefix, ''), 'number_width', coalesce(s.number_width, 4), 'next_number', coalesce(s.next_number, 1),
-    'number_used', exists (select 1 from public.payment_requests r where r.org_id = v_org and r.number is not null),
+    'number_used', public.payment_request_highest_number(v_org, coalesce(s.number_prefix, '')),                                        -- mut:settings_number_used
     'skip_project_approval', coalesce(s.skip_project_approval, false), 'documents_check_on', coalesce(s.documents_check_on, true),
     'tax_check_on', coalesce(s.tax_check_on, true), 'fast_track_enabled', coalesce(s.fast_track_enabled, false),
     'required_documents', coalesce((select jsonb_agg(jsonb_build_object('id', d.id, 'kind', d.kind, 'name', d.name, 'min_amount', d.min_amount, 'note', d.note,
                                              'tax_document', d.tax_document, 'sort', d.sort) order by d.kind, d.sort, d.name, d.id)
                                       from public.payment_required_documents d where d.org_id = v_org and d.archived_at is null), '[]'::jsonb),
-    'step_people', (select jsonb_object_agg(k.step, coalesce((select jsonb_agg(p.user_id order by p.user_id) from public.payment_request_step_people p
+    'step_people', (select jsonb_object_agg(k.step, coalesce((select jsonb_agg(jsonb_build_object('id', p.user_id, 'name', f.full_name) order by f.full_name, p.user_id)
+                                                                from public.payment_request_step_people p join public.profiles f on f.id = p.user_id
                                                                where p.org_id = v_org and p.step = k.step), '[]'::jsonb))
                       from unnest(array['documents', 'tax', 'finance']) k(step)));
 end $$;

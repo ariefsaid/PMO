@@ -18,12 +18,15 @@ drop policy payment_required_documents_select on public.payment_required_documen
 drop policy payment_request_settings_select on public.payment_request_settings;
 drop policy payment_request_document_files_select on public.payment_request_document_files;
 drop policy payment_request_events_select on public.payment_request_events;
+drop policy price_hidden_deny on public.payment_request_steps;
+drop policy price_hidden_deny on public.payment_requests;
 drop policy payment_request_steps_select on public.payment_request_steps;
 drop policy payment_request_files_select on public.payment_request_files;
 drop policy payment_request_documents_select on public.payment_request_documents;
 drop policy opm_no_overhead on public.payment_requests;
 drop policy payment_requests_select on public.payment_requests;
 drop policy payment_request_readers_own on public.payment_request_readers;
+drop function public.payment_request_priced(uuid);
 drop function public.payment_request_readable(uuid);
 drop index public.payment_request_readers_user, public.payment_request_document_files_file, public.payment_request_document_files_document,
   public.payment_request_files_request, public.payment_request_events_request, public.payment_request_steps_waiting, public.payment_request_steps_request,

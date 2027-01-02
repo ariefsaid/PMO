@@ -80,15 +80,15 @@ insert into companies (id, org_id, name, type) values (pg_temp.i('0f02'), pg_tem
 set local session_replication_role = origin;
 -- A row of the file: the given cells over a complete row.
 create function pg_temp.r(i int, c jsonb default '{}') returns jsonb language sql as $$
-  select jsonb_build_object('index', i, 'source_row_id', 'H-' || i, 'request_number', 'OLD-' || i, 'status', 'Paid', 'requested_on', '2026-03-02', 'requester_name', 'Person One', 'supplier_name', 'Supplier Alpha',
+  select jsonb_build_object('n', i + 1, 'source_row_id', 'H-' || i, 'request_number', 'OLD-' || i, 'status', 'Paid', 'requested_on', '2026-03-02', 'requester_name', 'Person One', 'supplier_name', 'Supplier Alpha',
     'amount', '100', 'currency', 'IDR', 'description', 'Rental of lifting equipment') || c $$;
 create function pg_temp.pre(u text, rows jsonb) returns text language sql volatile as $$ select pg_temp.run(u, format('select payment_request_import_preview(%L)', rows)) $$;
 create function pg_temp.sav(u text, rows jsonb, b uuid default pg_temp.i('0101'), h text[] default '{}') returns text language sql volatile as $$ select pg_temp.run(u, format('select payment_request_import_save(%L, %L, %L)', rows, b, h)) $$;
 create function pg_temp.short(j text) returns text language sql as $$
-  select string_agg((a ->> 'index') || ' ' || (a ->> 'case') || coalesce(' ' || (a ->> 'code'), ''), ', ' order by n)
+  select string_agg((a ->> 'n') || ' ' || (a ->> 'case') || coalesce(' ' || (a ->> 'reason'), '') || coalesce(' ' || (a ->> 'warning'), ''), ', ' order by n)
     from jsonb_array_elements(case when jsonb_typeof(j::jsonb) = 'object' then j::jsonb -> 'rows' else j::jsonb end) with ordinality x(a, n) $$;
 create function pg_temp.res(u text, b text default '0101') returns text language sql volatile as $$ select pg_temp.run(u, format('select payment_request_import_result(%L)', pg_temp.i(b))) $$;
-select pg_temp.sav('00a1', jsonb_build_array(pg_temp.r(0, '{"project_code": "P-1", "document_links": "https://files.example.test/a.pdf|https://10.0.0.1/b.pdf|https://files.example.test/c.pdf"}'), pg_temp.r(1, '{"project_code": "P-1", "amount": "50.25"}'),
+select pg_temp.sav('00a1', jsonb_build_array(pg_temp.r(0, '{"project_code": "P-1", "document_links": ["https://files.example.test/a.pdf", "https://10.0.0.1/b.pdf", "https://files.example.test/c.pdf"]}'), pg_temp.r(1, '{"project_code": "P-1", "amount": "50.25"}'),
   pg_temp.r(2, '{"project_code": "P-1", "currency": "USD"}'), pg_temp.r(3), pg_temp.r(4, '{"project_code": "P-7", "amount": "30"}'), pg_temp.r(5, '{"project_code": "P-1", "status": "Open", "invoice_number": "HAND-1", "amount": "20"}')));
 update payment_request_import_links set state = 'reached', checked_at = now() where url like '%/a.pdf';
 update payment_request_import_links set state = 'not_reached', reason = 'private_address', checked_at = now() where url like '%/b.pdf';
@@ -96,9 +96,8 @@ select is((select string_agg(concat_ws(' ', r ->> 'n', r ->> 'source_row_id', r 
   '1 H-0 loaded, 2 H-1 loaded, 3 H-2 loaded, 4 H-3 loaded, 5 H-4 refused project_unknown no request, 6 H-5 left_out already_entered no request', 'every source row is loaded or has its reason');
 select is(pg_temp.res('00a1')::jsonb -> 'links', jsonb_build_array(jsonb_build_object('request_id', (select id from payment_requests where number = 'OLD-0' and org_id = pg_temp.i('000a')), 'number', 'OLD-0', 'url', 'https://10.0.0.1/b.pdf', 'reason', 'private_address')),
   'a link that did not open is listed with its address and its reason');
-select is(pg_temp.res('00a1')::jsonb -> 'links_pending', '1', 'a link that waits for its check is counted');
-select is(pg_temp.res('00a1')::jsonb -> 'totals', '[{"project_code": "P-1", "currency": "IDR", "source_amount": 170.25, "stored_amount": 150.25, "not_loaded_amount": 20.00}, {"project_code": "P-1", "currency": "USD", "source_amount": 100.00, "stored_amount": 100.00, "not_loaded_amount": 0},
-  {"project_code": "P-7", "currency": "IDR", "source_amount": 30.00, "stored_amount": 0, "not_loaded_amount": 30.00}, {"project_code": null, "currency": "IDR", "source_amount": 100.00, "stored_amount": 100.00, "not_loaded_amount": 0}]',
+select is(pg_temp.res('00a1')::jsonb -> 'totals', '[{"project_code": "P-1", "currency": "IDR", "source_amount": 170.25, "stored_amount": 150.25}, {"project_code": "P-1", "currency": "USD", "source_amount": 100.00, "stored_amount": 100.00},
+  {"project_code": "P-7", "currency": "IDR", "source_amount": 30.00, "stored_amount": 0}, {"project_code": null, "currency": "IDR", "source_amount": 100.00, "stored_amount": 100.00}]',
   'the totals of the file stand beside the stored totals for each project and currency');
 select pg_temp.sav('00a1', jsonb_build_array(pg_temp.r(0), pg_temp.r(3)), pg_temp.i('0102'));
 select is((select string_agg(t ->> 'stored_amount', ' ') from jsonb_array_elements(pg_temp.res('00a1', '0102')::jsonb -> 'totals') t), '200.00', 'the rows of a file that was imported before hold their stored amounts');
@@ -107,7 +106,7 @@ select is(pg_temp.res('00a1', '0fff'), 'P0002', 'an unknown import is not found'
 update profiles set role = 'Admin' where id = pg_temp.i('00b1');
 select is(pg_temp.res('00b1'), 'P0002', 'an import of another organisation is not found');
 update organizations set payment_requests_enabled = false where id = pg_temp.i('000a');
-select is(pg_temp.res('00a1')::jsonb -> 'links_pending', '1', 'the result stays readable while payment requests are off');
+select is(jsonb_array_length(pg_temp.res('00a1')::jsonb -> 'rows'), 6, 'the result stays readable while payment requests are off');
 
 select * from finish();
 rollback;

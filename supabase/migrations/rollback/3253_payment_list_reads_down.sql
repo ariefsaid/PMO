@@ -26,3 +26,4 @@ end $$;
 drop function public.payment_list_totals(uuid, uuid);
 drop function public.payment_list_line_rows(uuid, uuid[]);
 drop function public.payment_list_holds(uuid, uuid[]);
+drop function public.payment_list_payable(jsonb, numeric, text, text, boolean, text);

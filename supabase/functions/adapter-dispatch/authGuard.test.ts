@@ -36,6 +36,10 @@ function fakeClient(opts: {
    * the role; set `false` to prove the binding gate itself refuses a non-employing org.
    */
   hasActiveBinding?: boolean;
+  /** What payment_request_payer_refusal answers: null lets the payment go on. */
+  payer?: { data?: unknown; error: { code: string; message: string } | null };
+  /** Collects what the payer guard asked. */
+  payerAsked?: unknown[];
 }): AuthorizationClient {
   const actorId = opts.actorId ?? 'user-1';
   return {
@@ -52,6 +56,11 @@ function fakeClient(opts: {
       if (fn === 'actor_authorization_state') {
         if (args.p_user_id !== actorId) return { data: { role: null, active: false }, error: null };
         return { data: { role: opts.role, active: opts.active ?? opts.role !== null }, error: null };
+      }
+      if (fn === 'actor_holds_job_role' || fn === 'billing_officer_key_held') return { data: false, error: null };
+      if (fn === 'payment_request_payer_refusal') {
+        opts.payerAsked?.push(args);
+        return (opts.payer ?? { data: null, error: null }) as { data: unknown; error: { code: string; message: string } | null };
       }
       return { data: null, error: { code: 'P0001', message: `unknown rpc: ${fn}` } };
     },
@@ -655,4 +664,47 @@ Deno.test('#1508 the stock-document kind is refused under another domain, and an
   const client = fakeClient({ domainOwned: true, role: 'Admin', ownedPairs: ['inventory:odoo', 'procurement:odoo'] });
   assertEquals((await checkCommandAuthorization(client, 'org-1', 'user-1', { domain: 'procurement', record: { erp_doc_kind: 'stock-document' } } as never)).ok, false);
   assertEquals((await checkCommandAuthorization(client, 'org-1', 'user-1', { domain: 'inventory', record: { erp_doc_kind: 'payment' } } as never)).ok, false);
+});
+
+// ── Payment requests: the person who requested or approved a request never pays its bill, also when a stored payment is replayed ──
+
+const paymentRow = {
+  id: 'ob-pay', state: 'pending', domain: 'procurement', operation: 'create', pmoRecordId: 'pay-1', actorUserId: 'user-1',
+  payload: { id: 'pay-1', erp_doc_kind: 'payment', procurementId: 'proc-1', invoiceId: 'inv-1' } as Record<string, unknown>,
+};
+
+Deno.test('a replayed payment asks for its stored actor, its purchase and its bill, and goes on when nothing refuses it', async () => {
+  const payerAsked: unknown[] = [];
+  const res = await checkOutboxReplayAuthorization(fakeClient({ domainOwned: true, role: 'Finance', payerAsked }), 'org-1', paymentRow);
+  assertEquals(res.ok, true, res.message);
+  assertEquals(payerAsked, [{ p_procurement_id: 'proc-1', p_invoice_id: 'inv-1', p_actor: 'user-1' }]);
+});
+
+for (const role of ['Finance', 'Admin']) {
+  for (const code of ['PR_PAYER_REQUESTER', 'PR_PAYER_APPROVER']) {
+    for (const state of ['pending', 'failed']) {
+      Deno.test(`a replayed ${state} payment of ${role} is refused on ${code}`, async () => {
+        const res = await checkOutboxReplayAuthorization(
+          fakeClient({ domainOwned: true, role, payer: { data: `${code}: a sentence`, error: null } }), 'org-1', { ...paymentRow, state });
+        assertEquals([res.ok, res.status], [false, 403]);
+        assert(res.message.includes('ob-pay') && res.message.includes(code), res.message);
+      });
+    }
+  }
+}
+
+Deno.test('a replayed payment is refused when the payer check fails or gives no answer', async () => {
+  for (const payer of [{ data: null, error: { code: '0A000', message: 'PR_NOT_BUILT' } }, { error: null }]) {
+    const res = await checkOutboxReplayAuthorization(fakeClient({ domainOwned: true, role: 'Finance', payer }), 'org-1', paymentRow);
+    assertEquals([res.ok, res.status], [false, 422]);
+  }
+});
+
+Deno.test('the payer check runs for no other replay, and not for money that is already in the ERP', async () => {
+  const payerAsked: unknown[] = [];
+  const client = fakeClient({ domainOwned: true, role: 'Finance', payerAsked });
+  for (const row of [pendingRow, { ...paymentRow, state: 'committed' }, { ...paymentRow, payload: { ...paymentRow.payload, erp_doc_kind: 'purchase-invoice' } }]) {
+    assertEquals((await checkOutboxReplayAuthorization(client, 'org-1', row)).ok, true);
+  }
+  assertEquals(payerAsked, []);
 });

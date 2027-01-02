@@ -5,12 +5,14 @@
 --   the normal route . mut:pr_both_checks, pr_check_off, pr_return_comment, pr_tax_pair, pr_no_tax_number, pr_finance_last
 --   the one bill ..... mut:pr_one_bill, pr_missing_document, pr_needs_supplier, pr_second_person, pr_gate, pr_currency, pr_subcontract, pr_inv6_approval, pr_inv6_amount, pr_decide_closed
 --   return ........... mut:pr_facts_reopen, pr_facts_tax_file
---   received ......... mut:pr_received_live, pr_skip_setting, pr_skip_approved, pr_skip_bills, pr_skip_requests
+--   received ......... mut:pr_received_live. payment_request_project_skipped is in 3235: skip_setting, skip_approved, skip_others
 --   match lines ...... mut:pr_lines_state, pr_lines_holder, pr_lines_match_off, pr_lines_item, pr_lines_changed
 --   take over ........ mut:pr_take_role, pr_take_state, pr_take_active
 --   link order ....... mut:pr_link_role, pr_link_state, pr_link_org, pr_link_mismatch, pr_link_approved, pr_link_erp_one
 --   similar bills .... mut:pr_similar_viewer
--- mut:pr_lock_purchase is proved by scripts/test-payment-request-decision-concurrency.sh.
+--   prices ........... mut:pr_order_prices, pr_lines_prices. pr_order_own: 'the order comparison leaves the own bill out'
+--   the send ......... mut:pr_send_no_approver: 'a request that nobody can decide is refused' (3235). mut:pr_may_decide: 'the detail names the step that the caller may decide' (3269)
+-- mut:pr_lock_purchase is proved by scripts/test-payment-request-concurrency.sh.
 begin;
 create extension if not exists pgtap;
 select no_plan();
@@ -122,11 +124,11 @@ update payment_requests set currency = 'USD' where id = pg_temp.i('b4');
 select is(pg_temp.try('f3', pg_temp.decide('b4', 'finance')), '23514 PR_CURRENCY', 'bill: the currencies are the same');
 update payment_requests set currency = 'IDR' where id = pg_temp.i('b4');
 set local session_replication_role = replica;
-update procurements set is_subcontract = true where id = pg_temp.i('p-b4');
+select pg_temp.subcontract('p-b4', true);
 set local session_replication_role = origin;
 select is(pg_temp.try('f3', pg_temp.decide('b4', 'finance')), '23514 PR_SUBCONTRACT_CAPTURE', 'bill: a subcontract bill goes through its own capture');
 set local session_replication_role = replica;
-update procurements set is_subcontract = false, approved_by_id = null where id = pg_temp.i('p-b4');
+select pg_temp.subcontract('p-b4', false); update procurements set approved_by_id = null where id = pg_temp.i('p-b4');
 set local session_replication_role = origin;
 select is(pg_temp.try('f3', pg_temp.decide('b4', 'finance')), '23514 PR_GATE: awaiting_approval', 'bill: the purchase has an approver');
 set local session_replication_role = replica;
@@ -166,7 +168,7 @@ select is(pg_temp.ask('pm', pg_temp.decide('r6', 'project')), 'waiting', 'bill: 
 select is((select status || ' ' || (approved_by_id = pg_temp.i('pm')) || ' ' || approved_total_value from procurements where id = pg_temp.i('p6')), 'Approved true 100.00', 'bill: approves its purchase');
 select is(pg_temp.steps('r6'), 'project done, documents waiting, tax waiting', 'bill: and opens the checks once');
 do $$ begin perform pg_temp.purchase('p7', '{"status":"Requested","approver":null,"total":100,"by":"pm"}'), pg_temp.request('r7', 'p7', '{"made":true}'); end $$;
-select is(pg_temp.try('pm', pg_temp.decide('r7', 'project')) like '42501 separation of duties%', true, 'bill: the person who raised the purchase does not approve it here either');
+select is(pg_temp.try('pm', pg_temp.decide('r7', 'project')), '42501 PR_NOT_HOLDER', 'bill: the person who raised the purchase does not approve it here either');
 
 -- ── return and send again ──────────────────────────────────────────────────────────────────────────
 do $$ begin perform pg_temp.purchase('p8'), pg_temp.request('r8', 'p8'), pg_temp.ask('pm', pg_temp.decide('r8', 'project')), pg_temp.ask('f2', pg_temp.decide('r8', 'tax')); end $$;
@@ -215,7 +217,7 @@ select is(payment_request_received_value(pg_temp.i('p1')), 0::numeric, 'received
 select pg_temp.request('r10', 'p10', '{"amount":400}') is not null as request;
 select is(pg_temp.steps('r10'), 'project waiting', 'received: the setting is off, so the project approval stays');
 update payment_request_settings set skip_project_approval = true where org_id = pg_temp.i('org');
-select is(payment_request_project_covered(pg_temp.i('r10')), true, 'received: 400 received covers 400');
+select is(payment_request_project_skipped(pg_temp.i('r10')), true, 'received: 400 received covers 400');
 update payment_requests set status = 'cancelled' where id = pg_temp.i('r10');
 select pg_temp.request('r11', 'p10', '{"amount":300}') is not null as request;
 select is(pg_temp.steps('r11'), 'project skipped, documents waiting, tax waiting', 'received: a covered request skips the project approval');
@@ -223,13 +225,16 @@ select is(pg_temp.events('r11'), 'step_skipped', 'received: and its history says
 select pg_temp.request('r12', 'p10', '{"amount":101}') is not null as request;
 select is(pg_temp.steps('r12'), 'project waiting', 'received: another open request takes its part first');
 update payment_requests set amount = 100 where id = pg_temp.i('r12');
-select is(payment_request_project_covered(pg_temp.i('r12')), true, 'received: the part that is left is covered');
+select is(payment_request_project_skipped(pg_temp.i('r12')), true, 'received: the part that is left is covered');
+update payment_requests set currency = 'USD' where id = pg_temp.i('r12');
+select is(payment_request_project_skipped(pg_temp.i('r12')), false, 'received: a request in another currency skips nothing');
+update payment_requests set currency = 'IDR' where id = pg_temp.i('r12');
 select pg_temp.bill('d10', 'p10', 1) is not null as billed;
-select is(payment_request_project_covered(pg_temp.i('r12')), false, 'received: a live bill takes its part too');
+select is(payment_request_project_skipped(pg_temp.i('r12')), false, 'received: a live bill takes its part too');
 delete from procurement_invoices where id = pg_temp.i('d10');
 set local session_replication_role = replica;
 update procurements set approved_by_id = null where id = pg_temp.i('p10');
-select is(payment_request_project_covered(pg_temp.i('r12')), false, 'received: an unapproved purchase skips nothing');
+select is(payment_request_project_skipped(pg_temp.i('r12')), false, 'received: an unapproved purchase skips nothing');
 update procurements set approved_by_id = pg_temp.i('pm') where id = pg_temp.i('p10');
 set local session_replication_role = origin;
 update payment_request_settings set skip_project_approval = false where org_id = pg_temp.i('org');
@@ -312,11 +317,11 @@ select pg_temp.bill('d8', 'o8', 1) is not null as billed;
 select is(pg_temp.try('f1', pg_temp.linkq('l2', 'o8')), '23514 PR_ERP_ONE_BILL', 'connected system: an order with a bill takes no second one');
 -- No bill is made here, so these rules are asked by the approval alone.
 set local session_replication_role = replica;
-update procurements set is_subcontract = true where id = pg_temp.i('p-e1');
+select pg_temp.subcontract('p-e1', true);
 set local session_replication_role = origin;
 select is(pg_temp.try('f3', pg_temp.decide('e1', 'finance')), '23514 PR_SUBCONTRACT_CAPTURE', 'connected system: a subcontract bill goes through its own capture');
 set local session_replication_role = replica;
-update procurements set is_subcontract = false where id = pg_temp.i('p-e1');
+select pg_temp.subcontract('p-e1', false);
 set local session_replication_role = origin;
 update organizations set procurement_gates = '{"receipt_before_invoice": true}' where id = pg_temp.i('org');
 select is(pg_temp.try('f3', pg_temp.decide('e1', 'finance')), '23514 PR_GATE: gate_receipt_before_invoice', 'connected system: the purchase rules of the organisation hold');
@@ -329,13 +334,32 @@ delete from external_domain_ownership where org_id = pg_temp.i('org');
 do $$ begin perform pg_temp.purchase('p14'), pg_temp.purchase('p15', '{"supplier":"sup2"}'), pg_temp.request('r14', 'p14'), pg_temp.ask('pm', pg_temp.decide('r14', 'project')),
   pg_temp.bill('m1', 'p14', 100, '{"date":"2027-01-01"}'), pg_temp.bill('m2', 'p14', 100, '{"date":"2027-01-01","ref":"INV-7"}'), pg_temp.bill('m3', 'p14', 101, '{"date":"2027-01-01"}'), pg_temp.bill('m4', 'p15', 100, '{"date":"2027-01-01"}'), pg_temp.bill('m5', 'p14', 100, '{"date":"2026-12-31"}'); end $$;
 create function pg_temp.similar(u text) returns text language plpgsql as $$
-declare v text; begin perform pg_temp.act(u); select string_agg(x ->> 'vi_number', ' ') into v from jsonb_array_elements(payment_request_similar_bills(pg_temp.i('r14'))) x; perform pg_temp.act(null); return coalesce(v, '-'); end $$;
+declare v text; begin perform pg_temp.act(u); select string_agg(x ->> 'number', ' ') into v from jsonb_array_elements(payment_request_similar_bills(pg_temp.i('r14'))) x; perform pg_temp.act(null); return coalesce(v, '-'); end $$;
 select is((select string_agg(k || ' ' || pg_temp.similar(k), ', ' order by k) from unnest(array['ad', 'en', 'f1', 'of', 'pm']) k), 'ad -, en -, f1 VI-m1, of -, pm -', 'similar bills: Finance sees the bill without a number that has the supplier, amount and date');
 select is(pg_temp.try('f1', pg_temp.decide('r14', 'documents')), 'waiting', 'similar bills: they never stop a decision');
+-- The prices of the purchase stay hidden from a holder who may not see prices. The amounts of the request and its item lines do not.
+insert into procurement_items (id, org_id, procurement_id, name, quantity, rate) select pg_temp.i('hp-item'), pg_temp.i('org'), (pg_temp.req('r14')).procurement_id, 'Pipe', 1, 50;
+insert into payment_request_match_lines (org_id, request_id, item_id, quantity, rate, recorded_by) values (pg_temp.i('org'), pg_temp.i('r14'), pg_temp.i('hp-item'), 1, 50, pg_temp.i('f1'));
+update payment_request_steps set holder_ids = holder_ids || array[pg_temp.i('e2')] where request_id = pg_temp.i('r14') and step = 'documents';
+do $$ begin perform payment_request_refresh_readers(pg_temp.i('r14')); end $$;
+update projects set project_manager_id = pg_temp.i('fu') where id = (pg_temp.req('r14')).project_id;
+update profiles set built_in_role = null where id = pg_temp.i('fu');
+create function pg_temp.hidden(u text) returns text language plpgsql as $$
+declare d jsonb; begin perform pg_temp.act(u); d := payment_request_detail(pg_temp.i('r14')); perform pg_temp.act(null);
+  return concat_ws(' ', 'amount', coalesce(d #>> '{request,amount}', '-'), 'line', coalesce(d #>> '{match_lines,0,rate}', '-'), 'similar', jsonb_array_length(d -> 'similar_bills'), coalesce(d #>> '{similar_bills,0,amount}', '-'), 'order', coalesce(d #>> '{order_comparison,approved_total}', '-')); end $$;
+select is(pg_temp.hidden('e2'), 'amount 100.00 line 50 similar 1 100.00 order 1000.00', 'prices: a holder reads the order and the similar bill while prices are not hidden');
+update organizations set hide_prices_from_requesters = true where id = pg_temp.i('org');
+select is(pg_temp.hidden('e2'), 'amount 100.00 line 50 similar 1 - order -', 'prices: a holder who may not see prices reads the amounts of the request only');
+select is(pg_temp.hidden('en'), 'amount 100.00 line 50 similar 0 - order -', 'prices: so does the requester');
+select is(pg_temp.hidden('fu'), 'amount - line - similar 0 - order -', 'prices: another reader who may not see prices reads no amount');
+select is(pg_temp.hidden('f1'), 'amount 100.00 line 50 similar 1 100.00 order 1000.00', 'prices: Finance reads all of them');
+update organizations set hide_prices_from_requesters = false where id = pg_temp.i('org');
 
 select is((select coalesce(string_agg(p.proname, ', '), '') from pg_proc p where p.pronamespace = 'public'::regnamespace
-            and p.proname in ('payment_request_lock', 'payment_request_current_steps', 'payment_request_net', 'payment_request_live_bill_net', 'payment_request_project_covered', 'payment_request_open_next',
+            and p.proname in ('payment_request_lock', 'payment_request_current_steps', 'payment_request_net', 'payment_request_live_bill_net', 'payment_request_open_next',
                               'payment_request_assert_tax', 'payment_request_assert_bill_fits', 'payment_request_similar_bills')
             and (has_function_privilege('authenticated', p.oid, 'execute') or has_function_privilege('anon', p.oid, 'execute') or has_function_privilege('service_role', p.oid, 'execute'))), '', 'no role calls an internal part');
+select is((select x #>> '{order_comparison,billed_total}' || ' ' || (x #>> '{order_comparison,this_request}') from (select pg_temp.act('f1'), payment_request_detail(pg_temp.i('r1')) as x) y), '0.00 100.00', 'the order comparison leaves the own bill out');
+select pg_temp.act(null);
 select * from finish();
 rollback;

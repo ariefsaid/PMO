@@ -32,7 +32,7 @@ begin
   end if;
   update public.payment_requests set handling = p_handling, handling_reason = case when p_handling <> 'normal' then v_reason end, updated_at = now() where id = r.id;
   update public.payment_request_steps set status = 'not_used' where request_id = r.id and status = 'waiting';
-  perform public.payment_request_log(r.id, 'route_moved', v_reason, jsonb_build_object('from', r.handling, 'to', p_handling));
+  perform public.payment_request_log(r.id, 'route_changed', v_reason, jsonb_build_object('from', r.handling, 'to', p_handling));
   if p_handling = 'fast_track' then
     perform public.payment_request_open_step(r.id, 'fast_track');
     v_opened := array['fast_track'];
@@ -72,7 +72,7 @@ begin
   perform public.payment_request_assert_tax(p_withheld_type, p_withheld_amount, i.amount);
   update public.procurement_invoices set withheld_amount = coalesce(p_withheld_amount, 0), withheld_pph_type = p_withheld_type where id = i.id;
   update public.payment_requests set tax_confirmed_at = now(), updated_at = now() where id = r.id;
-  perform public.payment_request_log(r.id, 'first_payment_tax_set', null,
+  perform public.payment_request_log(r.id, 'tax_chosen', null,
     jsonb_build_object('invoice_id', i.id, 'withheld_type', p_withheld_type, 'withheld_amount', coalesce(p_withheld_amount, 0)));
 end $$;
 

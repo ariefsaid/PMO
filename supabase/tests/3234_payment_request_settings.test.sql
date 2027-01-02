@@ -3,6 +3,8 @@
 -- mut:settings_admin goes red only together with mut:settings_read_admin, because the answer is read through that function.
 -- MUTATION NOTES (break the line tagged in 3234; the named assertion must go red; restore):
 --   mut:settings_read_admin / settings_admin / document_admin / archive_admin .... '<function> refuses: <person>'
+--   mut:settings_number_used .. 'number_used is the highest counter value in use' (3269)
+--   mut:settings_erp_ready .... 'the section tells that an ERP owns purchases and is not ready'
 --   mut:number_used ......... 'the next number at a number in use is refused'
 --   mut:skip_needs_checks ... 'the skip rule needs a check'
 --   mut:fast_erp ............ 'the fast track cannot go on while an ERP owns purchases'
