@@ -50,3 +50,9 @@ it('keeps every other category as it is, and the time cost apart while labour is
   expect(renderHook(() => useBudgetSpendingRecords('p1', 'Labor', true)).result.current.time).toEqual([]);
   expect(renderHook(() => useBudgetSpendingRecords('p1', 'Materials', true)).result.current.labour).toBeNull();
 });
+
+it('keeps the labour amount of the project finances when the cost rows are not readable for this person', () => {
+  h.labour = { from: '2026-10-01', amount: '105.00', hours: '20', unpriced_hours: '0', unknown: false };
+  h.lines = [];
+  expect(renderHook(() => useBudgetSpendingRecords('p1', 'Labor', true)).result.current.labour).toMatchObject({ amount: 105, orders: [], earlier: null });
+});

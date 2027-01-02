@@ -39,7 +39,8 @@ export function useBudgetSpendingRecords(projectId: string, category: string, pm
   const time = useMemo(() => (wantsTime ? timeCostRecords(costs.data ?? [], workOrders.data ?? []) : []), [wantsTime, costs.data, workOrders.data]);
   const labour = useMemo(() => (counted ? {
     from: counted.from, unknown: counted.unknown, unpricedHours: Number(counted.unpriced_hours),
-    ...labourSpending(costs.data ?? [], workOrders.data ?? []), earlier: earlierLabour(costs.data ?? []),
+    // The amount inside Spent is the finances' own; the cost rows only split it by work order.
+    ...labourSpending(costs.data ?? [], workOrders.data ?? []), amount: Number(counted.amount ?? 0), earlier: earlierLabour(costs.data ?? []),
   } : null), [counted, costs.data, workOrders.data]);
   return {
     records,
