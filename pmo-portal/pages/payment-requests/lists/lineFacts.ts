@@ -1,7 +1,7 @@
 import { useTranslation } from 'react-i18next';
 import { useFastTrackBills } from '@/src/hooks/useProcurementRecords';
 import { useOrgToday } from '@/src/hooks/useOrgToday';
-import type { PayableFacts, PaymentListLine } from '@/src/lib/paymentRequests/contract';
+import type { FastTrackBill, PayableFacts, PaymentListLine } from '@/src/lib/paymentRequests/contract';
 
 /** What a list, its picker and its phone cards say about one bill or claim. */
 const DAY_MS = 86_400_000;
@@ -12,10 +12,13 @@ export function useLineAge(): (line: Pick<PayableFacts, 'invoice_date'>) => stri
   return (line) => (line.invoice_date ? t('days', { count: Math.max(0, Math.round((Date.parse(today) - Date.parse(line.invoice_date.slice(0, 10))) / DAY_MS)) }) : '');
 }
 
+/** The fast track bills that have no confirmed tax. */
+export const estimatedBills = (bills: readonly FastTrackBill[] | undefined): ReadonlySet<string> => new Set((bills ?? []).filter((bill) => !bill.tax_confirmed).map((bill) => bill.invoice_id));
+
 /** The bills of this list that came by the fast track and have no confirmed tax: their amount is an estimate. */
 export function useEstimatedBills(lines: readonly PaymentListLine[]): ReadonlySet<string> {
   const bills = useFastTrackBills(lines.some((line) => line.source_kind === 'bill'));
-  return new Set((bills.data ?? []).filter((bill) => !bill.tax_confirmed).map((bill) => bill.invoice_id));
+  return estimatedBills(bills.data);
 }
 
 /**
