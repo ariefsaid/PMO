@@ -2,7 +2,7 @@
 
 This file lists open debts and follow-ups that are still true in the code and that no GitHub issue holds.
 The current plan, roadmap and active work live in the pinned GitHub issue #1571 ("Roadmap: vision, the maps, and what's next").
-Past status blocks, release notes and finished work stay in git history (`git show 949fc8d718:docs/backlog.md`).
+Past status blocks, release notes and finished work stay in git history (`git show 6a55c851ee:docs/backlog.md`).
 
 ## Open debts and follow-ups
 
@@ -11,12 +11,18 @@ Past status blocks, release notes and finished work stay in git history (`git sh
 - **Stuck `running` rows in `agent_runs` and swallowed status-write errors.** `setRunStatus` in `supabase/functions/agent-chat/persistence.ts` logs and swallows write errors. No reaper exists for runs left in `running` after a crash or disconnect.
 - **No frontend surface for Executive profile-editing widening.** Migration `0179_profiles_hierarchy_write.sql` allows Executives to edit lower-ranked profiles in the database. `pmo-portal/src/auth/policy.ts` still sets `user.edit` to `Admin` only.
 - **No fiscal-year or effective-date history on `budget_category_account_map`.** `supabase/migrations/0137_budget_push_seam.sql` keys the table on `(org_id, category)` and `(org_id, erp_account)`. `supabase/migrations/0246_budget_account_map_multi.sql` adds `is_push_target` without adding a fiscal-year or effective-date column. Editing the map therefore changes how prior years' actuals group by category.
-- **`org_usage_summary()` has no `is_operator()` gate.** `supabase/migrations/0086_usage_summary_cache_cols.sql` filters only by `org_id = public.auth_org_id()` and `public.is_active_member()`. `supabase/migrations/0210_service_only_definers_execute_grants.sql` revokes execute from `public` and `anon`, so `authenticated` callers can still invoke it.
 - **Legacy `procurement_quotations.file_url` column remains.** `supabase/migrations/0028_procurement_files.sql` left `file_url` in place from `0001_init_schema.sql`. `pmo-portal/src/lib/supabase/database.types.ts` still includes the column.
 - **Duplicate procurement transition map.** `LEGAL_TRANSITIONS` in `pmo-portal/src/lib/db/procurementLifecycle.ts` mirrors the transition map inside `transition_procurement()` in SQL. No automated test asserts that the two maps stay equal.
 - **Duplicate dashboard status-set literals in SQL.** Migrations such as `supabase/migrations/0009_dashboard_margin.sql` repeat the on-hand status list (`Won, Pending KoM`, `Ongoing Project`, `On Hold`, `Close Out`). Extracting a shared helper avoids drift if the status list changes.
-- **Browser-side signed URL creation.** `pmo-portal/src/lib/attachments.ts` calls `createSignedUrl` from the client with fixed expiries in `pmo-portal/src/lib/fileConstants.ts` (`SIGNED_URL_EXPIRY_SECONDS = 3600`, `OFFICE_PREVIEW_URL_SECONDS = 300`). Moving signing to a server endpoint would enforce a server-side maximum lifetime.
 - **Missing direct tests for two local infra scripts.** `scripts/parallel-infra.test.mjs` does not test `scripts/with-erpnext-lock.sh` or `scripts/supabase-start-lean.sh`.
+
+## Open owner decisions
+
+Database comments and tests refer to the first two. Their detail is held privately, because this repository is public.
+
+- **Width of the procurement receipt workflow.** Does a receipt need a second confirmation step? The present rule is deliberate, and tests pin it.
+- **Integrity of the `incoming_payments` copy.** Does it get its own change, or is the present state accepted?
+- **Analytics opt-out.** How long must a person's choice last when the browser clears its storage?
 
 ## OPEN feature tracks
 

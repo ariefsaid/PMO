@@ -12,7 +12,7 @@ making agents slower and less reliable. These were deleted deliberately. Do not 
 | `docs/evidence/` | Proof screenshots from the November build rounds. Tests still write here; the folder is ignored. |
 | `.claude/agents/`, `.codex/agents/`, `adws/`, `justfile` | The role roster and the old build factory. |
 | `docs/director-playbook.md`, `factory-workflow.md`, `orca-dispatch.md`, `orca-model-launch.md`, `qa-portfolio.md`, `design-workflow.md`, `cloud-session-rules.md`, `product-expectations.md`, `kanna-program.md`, `docs/archive/`, `docs/superpowers/`, `docs/owner-digests/` | Process rules for orchestrating agents. |
-| `docs/history.md` | Archive of finished work from June to October 2026, with old orders and model rules. Read it with `git show 949fc8d718:docs/history.md`. |
+| `docs/history.md` | Archive of finished work from June to October 2026, with old orders and model rules. Read it with `git show 6a55c851ee:docs/history.md`. |
 
 Older docs, ADRs and code comments may still cite these paths. Every file is in git at the last
 commit before the cut:
