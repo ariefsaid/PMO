@@ -167,7 +167,7 @@ insert into a select 'rest', pg_temp.call('a2', 'payment_list_mark_rest_pay(%L)'
 select pg_temp.fits(j, 'list_id s, status s', 'the answer of: ' || k) from a where k in ('send', 'recall');
 select pg_temp.fits(j, 'line_id s, list_id s, status s, undecided n', 'the answer of a decision') from a where k = 'decide';
 select pg_temp.fits(j, 'list_id s, status s, marked n', 'the answer of Mark the rest Pay') from a where k = 'rest';
-insert into a select 'paid', pg_temp.call('a4', 'payment_list_record_payment(%L, ''2027-01-05'', ''TRX'', 40)', x.id::text) from payment_list_lines x where x.source_id = pg_temp.i('e1') and x.active;
+insert into a select 'paid', pg_temp.call('a4', 'payment_list_record_payment(%L, ''2027-01-05'', ''TRX'', 40, %L)', x.id::text, payment_request_bill_open_amount(x.source_id)::text) from payment_list_lines x where x.source_id = pg_temp.i('e1') and x.active;
 select pg_temp.fits(j, 'payment_id s?, line_open_amount n, list_status s', 'the answer of a payment') from a where k = 'paid';
 insert into a select 'one', pg_temp.call('a4', 'payment_list_detail(%L)', one) from l;
 insert into a values ('index', pg_temp.call('a4', 'payment_list_index(null, 1)'));
@@ -183,7 +183,7 @@ select pg_temp.rows_fit(j #> '{totals,currencies}', 'currency s, amount n, paid 
 select pg_temp.rows_fit(j #> '{totals,projects}', 'currency s, amount n, project_id s?, project_name s?', 'a total of a project') from a where k = 'one';
 select pg_temp.rows_fit(j #> '{totals,channels}', 'currency s, amount n, payment_channel_id s?, payment_channel_name s?', 'a total of a channel') from a where k = 'one';
 select pg_temp.rows_fit(j -> 'events', pg_temp.cols('payment_list_events') || ', actor_name s?', 'an event of a list') from a where k = 'one';
-select pg_temp.fits(j -> 'may', 'edit b, send b, recall b, decide b, pay b', 'what the caller may do with a list') from a where k = 'one';
+select pg_temp.fits(j -> 'may', 'edit b, send b, recall b, decide b, pay b, remove_line b', 'what the caller may do with a list') from a where k = 'one';
 select pg_temp.rows_fit(pg_temp.call('a4', 'payment_list_detail(%L)', two) -> 'decider_choices', pg_temp.t('name'), 'a person who may decide') from l;
 select is(pg_temp.call('a4', 'payment_request_detail(%L)', waiting::text) ->> 'paid_amount', '40.00', 'the detail shows what was paid') from r;
 select is(pg_temp.call('a4', 'payment_requests_list(''{"search": "A-1"}'')') #>> '{rows,0,payment_state}', 'part_paid', 'the list shows a part payment');
