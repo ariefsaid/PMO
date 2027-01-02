@@ -441,8 +441,8 @@ begin
     select coalesce(jsonb_agg(jsonb_build_object('key', r.kind || ':' || r.record_id,
       'kind', r.kind, 'createdAt', r.created_at, 'row', jsonb_build_object(
       'kind', r.kind, 'recordId', r.record_id, 'projectId', r.project_id,
-      'title', r.title, 'createdAt', r.created_at, 'requesterName', r.requester_name, 'amount', r.amount,
-      'currency', r.currency, 'projectName', r.project_name, 'purchaseId', r.purchase_id))), '[]'),
+      'title', r.title, 'createdAt', r.created_at) || case when r.kind = 'payment_request' then jsonb_build_object('requesterName', r.requester_name,
+      'amount', r.amount, 'currency', r.currency, 'projectName', r.project_name, 'purchaseId', r.purchase_id) else '{}' end)), '[]'),
       coalesce(array_agg(r.purchase_id) filter (where r.purchase_id is not null), '{}') into v_part, v_asked
     from public.my_waiting_decisions() r;
     v_entries := v_entries || v_part;
