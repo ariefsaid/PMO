@@ -61,6 +61,12 @@ begin
 end $$;
 revoke all on function public.payment_request_priced(uuid) from public, anon, authenticated, service_role;
 
+-- The projects that the caller manages, for the policy below. It runs as the caller, once for each read (3097).
+create function public.rule_managed_projects() returns setof uuid language plpgsql stable security invoker set search_path = public, pg_temp as $$
+begin return query select p.id from public.projects p where p.project_manager_id = (select auth.uid()); end $$;
+revoke all on function public.rule_managed_projects() from public, anon;
+grant execute on function public.rule_managed_projects() to authenticated;
+
 -- ── policies ───────────────────────────────────────────────────────────────────────────────────────
 create policy payment_request_readers_own on public.payment_request_readers for select to authenticated
   using (org_id = (select public.auth_org_id()) and (select public.is_active_member()) and user_id = (select auth.uid()));
@@ -70,7 +76,7 @@ create policy payment_requests_select on public.payment_requests for select to a
          and (requester_id = (select auth.uid())
               or (select public.auth_role()) in ('Admin', 'Executive', 'Finance')
               or id in (select x.request_id from public.payment_request_readers x where x.user_id = (select auth.uid()) and x.reason <> 'project_manager')
-              or project_id in (select p.id from public.projects p where p.project_manager_id = (select auth.uid()))));
+              or project_id in (select public.rule_managed_projects())));
 create policy opm_no_overhead on public.payment_requests as restrictive for select to authenticated
   using ((select public.actor_built_in_role()) is distinct from 'operational_manager' or project_id is not null or requester_id = (select auth.uid()));
 

@@ -11,3 +11,4 @@ drop policy opm_no_overhead on public.payment_lists;
 drop policy payment_list_events_select on public.payment_list_events;
 drop policy payment_list_lines_select on public.payment_list_lines;
 drop policy payment_lists_select on public.payment_lists;
+drop function public.rule_sees_payment_lists();
