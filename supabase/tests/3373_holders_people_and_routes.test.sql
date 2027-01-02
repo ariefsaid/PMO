@@ -69,12 +69,15 @@ select is((select string_agg(k || ' ' || pg_temp.rows_of(k), ', ' order by k) fr
 
 -- ── one project, another category, another currency ────────────────────────────────────────────────
 -- Project six has approvers pm and ex, and 600 for Materials and 600 for Labor. An approved purchase uses 500 of Labor, so 300 fits Materials and not Labor.
--- A purchase in dollars fits no budget in rupiah. The route within the budget names the approvers, and above it the manager pm2 stands in for the Admins.
+-- A purchase in dollars fits no budget in rupiah. Within the budget the approvers of the project decide, and above it the seniors: f3 for an amount below
+-- 10,000, and f1 above it. An amount in another currency goes to the highest level.
 select pg_temp.act(null);
 set local session_replication_role = replica;
 insert into projects (id, org_id, name, code, status, project_manager_id, currency, pmo_project_number) values
   (pg_temp.i('prj6'), pg_temp.i('org'), 'Project Six', 'PR3373-6', 'Ongoing Project', pg_temp.i('pm2'), 'IDR', 'PR3373-6');
 insert into spend_approvers (org_id, project_id, profile_id) values (pg_temp.i('org'), pg_temp.i('prj6'), pg_temp.i('pm')), (pg_temp.i('org'), pg_temp.i('prj6'), pg_temp.i('ex'));
+insert into spend_approvers (org_id, project_id, profile_id, min_amount) values (pg_temp.i('org'), null, pg_temp.i('f3'), 0), (pg_temp.i('org'), null, pg_temp.i('f1'), 10000);
+insert into spend_approval_settings (org_id, tiers_enabled) values (pg_temp.i('org'), true) on conflict (org_id) do update set tiers_enabled = true;
 insert into budget_versions (id, org_id, project_id, version, status, currency, name, activated_at) values (pg_temp.i('bv6'), pg_temp.i('org'), pg_temp.i('prj6'), 1, 'Active', 'IDR', 'Budget', now() - interval '9 days');
 insert into budget_line_items (id, org_id, budget_version_id, category, description, budgeted_amount) values
   (pg_temp.i('bl6m'), pg_temp.i('org'), pg_temp.i('bv6'), 'Materials', 'Materials', 600), (pg_temp.i('bl6l'), pg_temp.i('org'), pg_temp.i('bv6'), 'Labor', 'Labor', 600);
@@ -92,7 +95,7 @@ select pg_temp.act('ex');
 create function pg_temp.routes(ks text[]) returns text language sql as $$
   select string_agg(k || ': ' || pg_temp.names(h.holder_ids), ', ' order by k) from unnest(ks) k
     join public.payment_request_project_holders_many((select array_agg(pg_temp.i('r' || x) order by o) from unnest(ks) with ordinality u(x, o))) h on h.request_id = pg_temp.i('r' || k) $$;
-select is(pg_temp.routes(array['cm', 'cl', 'cd']), 'cd: pm2, cl: pm2, cm: ex pm', 'each request keeps its own route: Materials fits the budget, Labor and the dollars do not');
+select is(pg_temp.routes(array['cm', 'cl', 'cd']), 'cd: f1, cl: f3, cm: ex pm', 'each request keeps its own route: Materials fits the budget, Labor does not, and the dollars go to the highest level');
 select is(pg_temp.routes(array['cd', 'cl', 'cm']), pg_temp.routes(array['cm', 'cl', 'cd']), 'the order of the set changes no route');
 select is((select string_agg(k || ': ' || r.reason, ', ' order by k) from unnest(array['cm', 'cl', 'cd']) k join procurements p on p.id = pg_temp.i(k)
     cross join lateral public.spend_approval_route(p.org_id, p.project_id, p.budget_category, p.total_value, p.currency, p.requested_by_id, p_procurement => p.id) r),
