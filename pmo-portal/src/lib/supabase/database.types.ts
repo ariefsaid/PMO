@@ -36572,6 +36572,10 @@ export type Database = {
         }
         Returns: Json
       }
+      labour_rate_import: {
+        Args: { p_rows: Json; p_save: boolean }
+        Returns: Json
+      }
       labour_rate_people: { Args: Record<PropertyKey, never>; Returns: Json }
       labour_rate_read_gate: {
         Args: Record<PropertyKey, never>

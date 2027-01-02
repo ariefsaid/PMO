@@ -48,9 +48,9 @@ const toRow = ({ index, cells }: ServerRow): LabourRateImportRow => ({
 /**
  * Import of the own cost rate of each person. This file reads the cells and refuses what cannot be read with certainty.
  * `labour_rate_import` decides the rest of each row, at preview and at save. An imported amount, name or code never leaves
- * the screen for a log, a report or an address.
+ * the screen for a log, a report or an address. `roleName` gives the name on screen of a role that the database names by its key.
  */
-export function makeLabourRateImportDescriptor(currency: string, t?: TFunction): ImportDescriptor<LabourRateImportRow> {
+export function makeLabourRateImportDescriptor(currency: string, t?: TFunction, roleName: (key: string) => string = (key) => key): ImportDescriptor<LabourRateImportRow> {
   const L = labelOf(t);
   const fill = (key: string, english: string, values: Record<string, string | number>) => (t ? String(t(key, english, values)) : english);
 
@@ -92,7 +92,7 @@ export function makeLabourRateImportDescriptor(currency: string, t?: TFunction):
     if (a.ended) return fill('labourCost:import.effect.ends', '{{rate}} ends {{date}}', { rate: rateText(a.ended.amount, a.ended.basis), date: formatDay(a.ended.on) });
     if (a.case === 'changed') return L('labourCost:import.effect.replacesOwn', 'Replaces the current rate');
     if (a.replaces?.source === 'class') return fill('labourCost:import.effect.replacesClass', 'Replaces the class rate {{name}}', { name: a.replaces.name });
-    if (a.replaces) return fill('labourCost:import.effect.replacesRole', 'Replaces the role rate {{name}}', { name: a.replaces.name });
+    if (a.replaces) return fill('labourCost:import.effect.replacesRole', 'Replaces the role rate {{name}}', { name: roleName(a.replaces.name) });
     return L('labourCost:import.effect.first', 'First rate');
   };
   const toOutcome = (a: LabourRateImportAnswer, sent: LabourRateImportRow): RowOutcome => ({
