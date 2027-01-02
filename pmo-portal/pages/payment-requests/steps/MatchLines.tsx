@@ -3,9 +3,11 @@ import { useTranslation } from 'react-i18next';
 import { draftsOfLines, readMatchDrafts, useMatchLineError, type MatchLineDraft, type MatchLineDrafts } from '@/pages/procurement/matchLineDraft';
 import { Button } from '@/src/components/blocks/ActionButton';
 import { NumberField } from '@/src/components/blocks/fields';
+import { Icon } from '@/src/components/blocks/Icon';
 import { ListState } from '@/src/components/blocks/ListState';
 import { RecordSection } from '@/src/components/blocks/RecordSection';
 import { StatusBadge } from '@/src/components/blocks/StatusBadge';
+import { StatusNotice } from '@/src/components/blocks/StatusNotice';
 import { SheetFigure, SheetLine, SheetLines } from '@/src/components/templates/FormLines';
 import { useSheetLayout } from '@/src/components/templates/sheetLayout';
 import { useThreeWayMatchSettings } from '@/src/hooks/useMatchSettingsAndLines';
@@ -16,8 +18,7 @@ import type { MatchLineInput, PaymentRequestDetail } from '@/src/lib/paymentRequ
 import { threeWayMatchRepository } from '@/src/lib/repositories/threeWayMatch';
 import { checkMatch, type LineResult, type OrderedLine } from './matchRules';
 import { setStepRefusal, useStepEntry } from './stepEntry';
-import { requestMoney, type HeldStep } from './stepModel';
-import { StepNotice } from './stepParts';
+import { requestMoney, STEP_NOTICE, type HeldStep } from './stepModel';
 
 const COLUMNS = 'minmax(0,1fr) 3.5rem 5rem 6.625rem 7.875rem';
 const CARD_COLUMNS = 'minmax(0,1fr) minmax(0,1fr)';
@@ -102,9 +103,9 @@ export const MatchLines: React.FC<{ detail: PaymentRequestDetail; held: HeldStep
   return (
     <>
       {ready && changedByOther && (
-        <StepNotice tone="warning" title={t('lines.changedTitle', 'Another person saved other invoice lines')} end={<Button variant="outline" size="sm" onClick={loadNew}>{t('lines.loadNew', 'Load the new lines')}</Button>}>
+        <StatusNotice {...STEP_NOTICE.warning} icon={<Icon name="alert" aria-hidden />} title={t('lines.changedTitle', 'Another person saved other invoice lines')} end={<Button variant="outline" size="sm" onClick={loadNew}>{t('lines.loadNew', 'Load the new lines')}</Button>}>
           {t('lines.changed', 'Your lines are not saved. The new lines replace them when you load them.')}
-        </StepNotice>)}
+        </StatusNotice>)}
       <RecordSection title={t('lines.title', 'Invoice lines')} flush data-testid="request-match-lines"
         subline={t('lines.help', 'Filled in from the supplier invoice. Compared with the order and the receipts, like an invoice that is recorded directly.')}
         footer={ready && items.length > 0 ? (
@@ -137,13 +138,13 @@ export const MatchLines: React.FC<{ detail: PaymentRequestDetail; held: HeldStep
                 </SheetLines>}
       </RecordSection>
       {ready && check.filled > 0 && check.held && (
-        <StepNotice tone="warning" title={t('lines.heldTitle', 'The invoice will be held by the match')}>
+        <StatusNotice {...STEP_NOTICE.warning} icon={<Icon name="alert" aria-hidden />} title={t('lines.heldTitle', 'The invoice will be held by the match')}>
           {t('lines.held', 'You can still finish the check. Payment of this purchase waits until the lines match, or until an Admin or another Finance user approves an exception.')}
-        </StepNotice>)}
+        </StatusNotice>)}
       {ready && check.filled === 0 && !invalid && notes === 'finance' && (
-        <StepNotice tone="warning" title={t('lines.noneTitle', 'Without lines, the invoice is made and then held')}>
+        <StatusNotice {...STEP_NOTICE.warning} icon={<Icon name="alert" aria-hidden />} title={t('lines.noneTitle', 'Without lines, the invoice is made and then held')}>
           {t('lines.none', 'An invoice without lines is held by the three-way match, and its payment waits. The approval is not refused.')}
-        </StepNotice>)}
+        </StatusNotice>)}
     </>
   );
 };

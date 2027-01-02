@@ -1,6 +1,7 @@
 import React from 'react';
 import { describe, expect, it } from 'vitest';
 import { render, screen } from '@testing-library/react';
+import { Card } from '@/src/components/shadcn/card';
 import { StatusNotice } from './StatusNotice';
 
 describe('StatusNotice', () => {
@@ -91,4 +92,51 @@ describe('StatusNotice', () => {
     expect(screen.getByRole('status', { name: 'Unavailable' })).toContainElement(screen.getByRole('button', { name: 'Retry' }));
   });
 
+  const html = (element: React.ReactElement) => {
+    const { container, unmount } = render(element);
+    const result = container.innerHTML;
+    unmount();
+    return result;
+  };
+
+  it.each([
+    [{ tone: 'warning' }, 'gap-0 rounded-md border px-3 py-2 text-sm ring-0 border-warning/40 bg-warning/12 text-warning-foreground'],
+    [{ tone: 'plain', density: 'inset', flow: true }, 'gap-0 border px-3 py-2 ring-0 overflow-visible rounded-lg p-3 text-control border-border bg-card text-foreground block overflow-visible'],
+    [{ tone: 'error', subtle: true }, 'gap-0 rounded-md border px-3 py-2 text-sm ring-0 block overflow-visible border-destructive/25 bg-destructive/[0.04] text-destructive-text'],
+    [{ tone: 'neutral', density: 'roomy', layout: 'row', foreground: true, className: 'mb-3' }, 'gap-0 border ring-0 overflow-visible rounded-lg px-3.5 py-3 text-control border-border bg-muted/40 text-foreground flex-row items-start gap-2.5 mb-3'],
+  ] as const)('draws only the frame and its content without an icon, a title or an end: %j', (props, classes) => {
+    const content = <><span aria-hidden>•</span>Checking access<button>Retry</button></>;
+    expect(html(<StatusNotice {...props} role="status" aria-label="State" data-testid="frame">{content}</StatusNotice>))
+      .toBe(html(<Card className={classes} role="status" aria-label="State" data-testid="frame">{content}</Card>));
+  });
+
+  it('puts the icon first, then the title over the text, then the end', () => {
+    render(<StatusNotice tone="warning" density="roomy" foreground role="status" icon={<svg data-testid="icon" aria-hidden />} title="Order changed" end={<button>Retry</button>}><p>Read it again.</p></StatusNotice>);
+    const notice = screen.getByRole('status');
+    const [icon, body, end] = [...notice.children];
+    expect(notice.children).toHaveLength(3);
+    expect(notice).toHaveClass('flex-row', 'items-start', 'gap-2.5', 'max-sm:flex-wrap');
+    expect(icon).toContainElement(screen.getByTestId('icon'));
+    expect(icon).toHaveClass('h-lh', 'text-muted-foreground');
+    expect([...body.children].map((part) => part.textContent)).toEqual(['Order changed', 'Read it again.']);
+    expect(screen.getByText('Order changed')).toHaveClass('font-semibold');
+    expect(end).toContainElement(screen.getByRole('button', { name: 'Retry' }));
+    expect(notice).not.toHaveAttribute('title');
+  });
+
+  it('gives the icon of an error the error colour and does not wrap a notice without an end', () => {
+    render(<StatusNotice tone="error" role="alert" icon={<svg aria-hidden />} title="Not saved" />);
+    const notice = screen.getByRole('alert');
+    expect(notice.firstElementChild).toHaveClass('text-destructive-text');
+    expect(notice).not.toHaveClass('max-sm:flex-wrap');
+    expect(notice).toHaveTextContent(/^Not saved$/);
+  });
+
+  it('puts a title alone above the content of a stacked notice', () => {
+    render(<StatusNotice tone="warning" role="status" title="Less budget is left"><p>A higher approver may be needed.</p><button>Retry</button></StatusNotice>);
+    const notice = screen.getByRole('status');
+    expect([...notice.children].map((part) => part.tagName)).toEqual(['P', 'P', 'BUTTON']);
+    expect(notice).not.toHaveClass('flex-row');
+    expect(notice.firstElementChild).toHaveClass('font-semibold');
+  });
 });

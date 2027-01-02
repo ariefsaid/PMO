@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { StatusNotice } from '@/src/components/blocks/StatusNotice';
 import { MobileActionBar } from '@/src/components/templates/MobileActionBar';
 import { Button } from '@/src/components/blocks/ActionButton';
 import { Icon } from '@/src/components/blocks/Icon';
@@ -19,7 +20,7 @@ import { parseRefusal, refusalLine, useRefusalText } from '@/src/lib/refusals';
 import { DecisionToggle } from './DecisionToggle';
 import { choiceOf, decisionCalls, groupLines, lineAmount, sumLines, type Choice, type Choices, type Decided, isChoices, showsChannels } from './listModel';
 import { useLineAge } from './lineFacts';
-import { BarRows, BillCardFacts, BillCell, FigureCell, LINE_CELL, LINE_TABLE, LineHead, ListDialog, ListNotice, ProjectName } from './listParts';
+import { BarRows, BillCardFacts, BillCell, FigureCell, LINE_CELL, LINE_TABLE, LineHead, ListDialog, ProjectName } from './listParts';
 
 /** The limit of the contract. The compiler holds the number to it, and the page does not load the contract file for one number. */
 const COMMENT_LIMIT: (typeof TEXT_LIMITS)['comment'] = 1000;
@@ -111,12 +112,12 @@ export const ListDecide: React.FC<ListDecideProps> = ({ detail }) => {
   const readDecision = (line: PaymentListLine) => { const { decision } = of(line); return decision === 'pay' ? t('decide.pay') : decision === 'not_now' ? t('decide.notNow') : t('decide.undecided'); };
   const reason = open.length ? t('decide.left', { count: open.length }) : null;
   const notice = !may.decide
-    ? <ListNotice tone="plain" icon="lock" title={t('decide.only', { name: list.decider_name ?? '' })}><p>{t('decide.canRead')}</p></ListNotice>
+    ? <StatusNotice tone="plain" density="inset" foreground role="status" icon={<Icon name="lock" aria-hidden />} title={t('decide.only', { name: list.decider_name ?? '' })}><p>{t('decide.canRead')}</p></StatusNotice>
     : failure && (
-      <ListNotice tone={failure.lost ? 'warning' : 'error'} icon="alert" title={t('decide.notSent')}>
+      <StatusNotice tone={failure.lost ? 'warning' : 'error'} density="inset" foreground role="alert" icon={<Icon name="alert" aria-hidden className={failure.lost ? undefined : 'text-destructive'} />} title={t('decide.notSent')}>
         <p>{failure.lost ? t('decide.offline') : `${failure.text} ${t('decide.kept')}`}</p>
         {failure.lost && <Button variant="outline" className="mt-2 max-sm:min-h-11" onClick={() => void send()}><Icon name="refresh" aria-hidden className="size-4" />{t('decide.again')}</Button>}
-      </ListNotice>
+      </StatusNotice>
     );
 
   return (
