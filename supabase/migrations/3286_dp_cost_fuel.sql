@@ -99,7 +99,7 @@ begin
   select m.project_id, m.day, 'fuel'::text, coalesce(sum(m.amount) filter (where m.counts), 0), 0::numeric,
          coalesce(sum(m.amount) filter (where m.counts and m.estimate), 0), coalesce(sum(m.pending) filter (where m.project_counts), 0),
          (count(*) filter (where m.missing))::integer, (count(*) filter (where not m.counts and m.amount is not null))::integer,
-         coalesce((select o.amounts from other o where o.project_id = m.project_id and o.day = m.day), '{}'::jsonb),
+         coalesce(o.amounts, '{}'::jsonb),
          (count(*) filter (where m.record))::integer, 0::numeric, false
-    from mine m group by m.project_id, m.day;
+    from mine m left join other o on o.project_id = m.project_id and o.day = m.day group by m.project_id, m.day, o.amounts;
 end $$;

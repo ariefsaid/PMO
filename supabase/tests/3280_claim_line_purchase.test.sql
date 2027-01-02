@@ -1,6 +1,6 @@
 -- 3280_claim_line_purchase.test.sql — a line of an expense claim names the purchase that it paid, and daily profit counts that spending once.
 -- Migrations under test: 3280 (the link and its guards), 3289 (dp_goods_cost), 3290 (dp_lines_paid_by_purchase, and dp_cost_expenses leaves such lines out)
--- and 3296 (the opened day leaves such a line out).
+-- and 3296 (the opened day shows such a line without an amount).
 -- MUTATION NOTES (break the rule in the migration; the named assertion must go red; restore):
 --   mut:clp_read ............. 'a claimant whose prices are hidden names a purchase that they can read'
 --   mut:clp_project .......... 'a purchase of another project is refused in words'

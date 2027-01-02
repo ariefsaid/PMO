@@ -1,16 +1,20 @@
 -- 3282_dp_cost_people_fixed.sql — the place and the rate of each person on each day (daily profit). The monthly part of a day is here.
---   dp_people_homes: the home project of each person on each day before the archive date. It reads no hours and no rate. person is the login,
+-- A home project and a rate hold for many days, so both are found once for each range of days on which nothing changes, never once for each day.
+--   dp_people_homes: the home project of each person as date ranges, before the archive date. It reads no hours and no rate. person is the login,
 --     or the people row without one, so a login with a former and a live people row is one person.
---   dp_people_places: those days with the projects with approved hours.
---     amounts, priced and unpriced are those of dp_people_lines (3281), in the order of projects.
+--   dp_person_spans: those ranges with the rate. day_part is the part of a monthly amount that a working day carries, and last_part is the part
+--     of the last working day of the month. hourly is the price of one normal hour of a person paid by the day or hour. basis null: no rate.
+--   dp_people_worked: the projects with approved hours of each person and day, in the order of projects. amounts, priced and unpriced are those
+--     of dp_people_lines (3281).
+--   dp_people_places: each day of each person with the home project and the projects with approved hours.
 --   dp_person_rows: the people row that stands for a person: the live row first, else the newest former one. Every list of people uses it.
 --   dp_people_scope: who can cost a project something.
---   dp_person_days: the places with the rate of the day. A monthly amount is divided by the working days of the month.
+--   dp_person_days: the days of dp_person_spans with the projects with approved hours.
 -- All are internal. Each names a person, so no client role may call them.
--- Test: supabase/tests/3281_dp_cost_people.test.sql. Rollback: rollback/3282_dp_cost_people_fixed_down.sql.
+-- Test: supabase/tests/3281_dp_cost_people.test.sql and 3307_daily_profit_speed.test.sql. Rollback: rollback/3282_dp_cost_people_fixed_down.sql.
 
 create function public.dp_people_homes(p_org uuid, p_workers uuid[], p_from date, p_to date)
-  returns table (person uuid, work_date date, home_project_id uuid)
+  returns table (person uuid, from_day date, to_day date, home_project_id uuid)
   language plpgsql stable security definer set search_path = public, pg_temp set plan_cache_mode = force_custom_plan as $$
 #variable_conflict use_column
 declare v_zone text := coalesce((select o.default_timezone from public.organizations o where o.id = p_org), 'UTC');
@@ -19,22 +23,38 @@ begin
   with who as materialized (
     select w.id, coalesce(w.profile_id, w.id) as person, (w.archived_at at time zone v_zone)::date as ends_before
       from public.people w where w.org_id = p_org and w.id = any(p_workers) and w.kind = 'own'
-  ), days as materialized (
-    select g.d::date as day from generate_series(p_from::timestamp, p_to::timestamp, interval '1 day') g(d)
-  ), present as (
-    select distinct who.person, days.day from who join days on who.ends_before is null or days.day < who.ends_before                     -- mut:dpp_archive
-  ), moves as (
+  ), moves as materialized (
     select who.person, h.project_id, h.starts_on, who.ends_before
       from public.people_home_projects h join who on who.id = h.worker_id
      where h.org_id = p_org and h.starts_on <= p_to
+  ), cuts as (   -- the days on which a home project starts or a people row ends
+    select who.person, p_from as day from who
+    union select m.person, m.starts_on from moves m where m.starts_on > p_from
+    union select who.person, who.ends_before from who where who.ends_before > p_from and who.ends_before <= p_to
+  ), ranges as materialized (
+    select c.person, c.day as from_day, coalesce(lead(c.day) over (partition by c.person order by c.day) - 1, p_to) as to_day from cuts c where p_from <= p_to
   ), home as (
-    select distinct on (m.person, d.day) m.person, d.day, m.project_id
-      from moves m join days d on d.day >= m.starts_on and (m.ends_before is null or d.day < m.ends_before)
-     order by m.person, d.day, m.starts_on desc, m.project_id                                                                            -- mut:dpp_home_latest
-  )
-  select p.person, p.day, h.project_id from present p left join home h on h.person = p.person and h.day = p.day;
+    select distinct on (r.person, r.from_day) r.person, r.from_day, m.project_id
+      from ranges r join moves m on m.person = r.person and m.starts_on <= r.from_day and (m.ends_before is null or r.from_day < m.ends_before)
+     order by r.person, r.from_day, m.starts_on desc, m.project_id                                                                       -- mut:dpp_home_latest
+  ), present as (select who.person, max(coalesce(who.ends_before, 'infinity'::date)) as gone_on from who group by who.person)
+  select r.person, r.from_day, r.to_day, h.project_id
+    from ranges r join present p on p.person = r.person and r.from_day < p.gone_on                                                       -- mut:dpp_archive
+    left join home h on h.person = r.person and h.from_day = r.from_day;
 end $$;
-comment on function public.dp_people_homes(uuid, uuid[], date, date) is 'The home project of each person on each day before the archive date. Internal.';
+comment on function public.dp_people_homes(uuid, uuid[], date, date) is 'The home project of each person as date ranges before the archive date. Internal.';
+
+create function public.dp_people_worked(p_org uuid, p_workers uuid[], p_from date, p_to date)
+  returns table (person uuid, work_date date, projects uuid[], hours numeric[], amounts numeric[], priced integer[], unpriced integer[])
+  language sql stable as $$
+  select x.person, x.work_date, array_agg(x.project_id order by x.project_id), array_agg(x.hours order by x.project_id),
+         array_agg(x.amount order by x.project_id), array_agg(x.priced order by x.project_id), array_agg(x.unpriced order by x.project_id)
+    from (select coalesce(w.profile_id, w.id) as person, r.work_date, r.project_id, sum(r.hours) as hours, sum(r.amount) as amount, sum(r.priced)::integer as priced, sum(r.unpriced)::integer as unpriced
+            from public.dp_people_lines(p_org, p_workers, p_from, p_to) r join public.people w on w.id = r.worker_id and w.org_id = p_org and w.kind = 'own'
+           group by coalesce(w.profile_id, w.id), r.work_date, r.project_id) x
+   group by x.person, x.work_date
+$$;
+comment on function public.dp_people_worked(uuid, uuid[], date, date) is 'The projects with approved hours of each person and day. It names a person and an amount. Internal.';
 
 create function public.dp_people_places(p_org uuid, p_workers uuid[], p_from date, p_to date)
   returns table (person uuid, work_date date, home_project_id uuid, projects uuid[], hours numeric[], amounts numeric[], priced integer[], unpriced integer[])
@@ -42,20 +62,14 @@ create function public.dp_people_places(p_org uuid, p_workers uuid[], p_from dat
 #variable_conflict use_column
 begin
   return query
-  with worked as (
-    select x.person, x.work_date, array_agg(x.project_id order by x.project_id) as projects, array_agg(x.hours order by x.project_id) as hours,
-           array_agg(x.amount order by x.project_id) as amounts, array_agg(x.priced order by x.project_id) as priced, array_agg(x.unpriced order by x.project_id) as unpriced
-      from (select coalesce(w.profile_id, w.id) as person, r.work_date, r.project_id, sum(r.hours) as hours, sum(r.amount) as amount, sum(r.priced)::integer as priced, sum(r.unpriced)::integer as unpriced
-              from public.dp_people_lines(p_org, p_workers, p_from, p_to) r join public.people w on w.id = r.worker_id and w.org_id = p_org and w.kind = 'own'
-             group by coalesce(w.profile_id, w.id), r.work_date, r.project_id) x
-     group by x.person, x.work_date
-  )
-  select h.person, h.work_date, h.home_project_id, w.projects, w.hours, w.amounts, w.priced, w.unpriced
-    from public.dp_people_homes(p_org, p_workers, p_from, p_to) h left join worked w on w.person = h.person and w.work_date = h.work_date;
+  select h.person, g.d::date, h.home_project_id, w.projects, w.hours, w.amounts, w.priced, w.unpriced
+    from public.dp_people_homes(p_org, p_workers, p_from, p_to) h
+    cross join lateral generate_series(h.from_day::timestamp, h.to_day::timestamp, interval '1 day') g(d)
+    left join public.dp_people_worked(p_org, p_workers, p_from, p_to) w on w.person = h.person and w.work_date = g.d::date;
 end $$;
 comment on function public.dp_people_places(uuid, uuid[], date, date) is 'Where the day of each person goes: the projects with approved hours and the home project. It names a person and an amount. Internal.';
-revoke all on function public.dp_people_homes(uuid, uuid[], date, date), public.dp_people_places(uuid, uuid[], date, date) from public, anon, authenticated;
-grant execute on function public.dp_people_homes(uuid, uuid[], date, date), public.dp_people_places(uuid, uuid[], date, date) to service_role;
+revoke all on function public.dp_people_homes(uuid, uuid[], date, date), public.dp_people_worked(uuid, uuid[], date, date), public.dp_people_places(uuid, uuid[], date, date) from public, anon, authenticated;
+grant execute on function public.dp_people_homes(uuid, uuid[], date, date), public.dp_people_worked(uuid, uuid[], date, date), public.dp_people_places(uuid, uuid[], date, date) to service_role;
 
 create function public.dp_person_rows(p_org uuid) returns table (person uuid, worker_id uuid, name text, code text)
   language sql stable security definer set search_path = public, pg_temp as $$
@@ -90,12 +104,10 @@ begin
     select o.id from hit join public.people w on w.id = hit.id join public.people o on o.profile_id = w.profile_id and o.org_id = p_org);      -- mut:dpp_siblings
 end $$;
 
--- The days of dp_people_places with the rate of the day: hourly is the price of one normal hour of a person paid by the day or hour, and
--- day_cost is the part of the monthly amount that the day carries. basis null: no rate. A person is a login, or a people row without one.
+-- The ranges of dp_people_homes with the rate, cut at each month, because the part of a day depends on the working days of the month.
 -- The cost, the records of a day, the unused people and the left-out list read it, so the rate of a day has one definition.
-create function public.dp_person_days(p_org uuid, p_workers uuid[], p_from date, p_to date)
-  returns table (person uuid, work_date date, is_working boolean, home_project_id uuid, projects uuid[], hours numeric[], amounts numeric[],
-                 priced integer[], unpriced integer[], basis text, hourly numeric, day_cost numeric)
+create function public.dp_person_spans(p_org uuid, p_workers uuid[], p_from date, p_to date)
+  returns table (person uuid, from_day date, to_day date, home_project_id uuid, basis text, hourly numeric, day_part numeric, last_part numeric)
   language plpgsql stable security definer set search_path = public, pg_temp set plan_cache_mode = force_custom_plan as $$
 #variable_conflict use_column
 declare
@@ -107,37 +119,58 @@ begin
   with who as materialized (
     select w.id, coalesce(w.profile_id, w.id) as person, (w.archived_at at time zone v_zone)::date as ends_before
       from public.people w where w.org_id = p_org and w.id = any(p_workers) and w.kind = 'own'
-  ), cal as materialized (
-    select c.day, c.is_working, c.working_days_in_month, c.is_last_working_day, date_trunc('month', c.day::timestamp) as month
+  ), cal as materialized (   -- upto: the working days from the first month up to this day
+    select c.day, c.is_working, c.working_days_in_month, date_trunc('month', c.day::timestamp)::date as month, count(*) filter (where c.is_working) over (order by c.day) as upto
       from public.org_working_days(p_org, v_month_from, v_month_to) c
   ), segments as materialized (
-    select s.worker_id, s.valid_from, s.valid_to, s.basis, s.amount, s.day_hours, s.month_hours from public.dp_person_rate_segments(p_org, p_workers, v_month_from, v_month_to) s
-  ), rated as materialized (
-    -- one rate for each person and day of the whole months, so that the remainder does not depend on the period
-    select distinct on (who.person, c.day) who.person, c.day, c.month, c.is_working, c.working_days_in_month, c.is_last_working_day, s.basis, s.amount, s.day_hours, s.month_hours
-      from who
-      join segments s on s.worker_id = who.id
-      join cal c on c.day between s.valid_from and s.valid_to and (who.ends_before is null or c.day < who.ends_before)
-     order by who.person, c.day, who.ends_before, who.id
+    select who.person, who.id, who.ends_before, s.valid_from, s.valid_to, s.basis, s.amount, s.day_hours, s.month_hours
+      from public.dp_person_rate_segments(p_org, p_workers, v_month_from, v_month_to) s join who on who.id = s.worker_id
+  ), cuts as (   -- whole months, so that the remainder does not depend on the period
+    select w.person, m.month as day from (select distinct who.person from who) w cross join (select distinct cal.month from cal) m
+    union select s.person, s.valid_from from segments s
+    union select s.person, s.valid_to + 1 from segments s where s.valid_to < v_month_to
+    union select who.person, who.ends_before from who where who.ends_before between v_month_from and v_month_to
+  ), ranges as materialized (
+    select c.person, c.day as from_day, coalesce(lead(c.day) over (partition by c.person order by c.day) - 1, v_month_to) as to_day from cuts c
+  ), rated as (
+    select distinct on (r.person, r.from_day) r.person, r.from_day, s.basis, s.amount, s.day_hours, s.month_hours
+      from ranges r join segments s on s.person = r.person and r.from_day between s.valid_from and s.valid_to and (s.ends_before is null or r.from_day < s.ends_before)
+     order by r.person, r.from_day, s.ends_before, s.id
+  ), counted as materialized (
+    select r.person, r.from_day, r.to_day, a.month, a.working_days_in_month as working_days, t.basis, t.amount, t.day_hours, t.month_hours,
+           b.upto - a.upto + a.is_working::integer as worked_days
+      from ranges r join cal a on a.day = r.from_day join cal b on b.day = r.to_day left join rated t on t.person = r.person and t.from_day = r.from_day
   ), whole as (
     -- the months in which one monthly amount covers every working day
-    select r.person, r.month from rated r where r.is_working and r.basis = 'monthly'
-     group by r.person, r.month having count(*) = max(r.working_days_in_month) and min(r.amount) = max(r.amount)                            -- mut:dpp_whole
+    select c.person, c.month from counted c where c.worked_days > 0 and c.basis = 'monthly'
+     group by c.person, c.month having sum(c.worked_days) = max(c.working_days) and min(c.amount) = max(c.amount)                          -- mut:dpp_whole
   ), judged as materialized (
-    select r.*, w.person is not null as whole from rated r left join whole w on w.person = r.person and w.month = r.month where r.day between p_from and p_to
+    select c.*, w.person is not null as whole from counted c left join whole w on w.person = c.person and w.month = c.month where c.from_day <= p_to and c.to_day >= p_from
   ), part as materialized (   -- the part of a day is the same for everybody with the same amount, so it is computed once
-    select k.*, public.dp_month_part(k.amount, k.working_days_in_month, k.is_last_working_day, k.whole) as day_cost
-      from (select distinct j.amount, j.working_days_in_month, j.is_last_working_day, j.whole from judged j where j.basis = 'monthly') k
+    select k.*, public.dp_month_part(k.amount, k.working_days, false, k.whole) as day_part, public.dp_month_part(k.amount, k.working_days, true, k.whole) as last_part
+      from (select distinct j.amount, j.working_days, j.whole from judged j where j.basis = 'monthly') k
   )
-  select p.person, p.work_date, c.is_working, p.home_project_id, p.projects, p.hours, p.amounts, p.priced, p.unpriced, r.basis,
-         case when r.basis in ('daily', 'hourly') then public.labour_hour_price(r.basis, r.amount, r.day_hours, r.month_hours) end,
-         m.day_cost
-    from public.dp_people_places(p_org, p_workers, p_from, p_to) p
-    join cal c on c.day = p.work_date
-    left join judged r on r.person = p.person and r.day = p.work_date
-    left join part m on r.basis = 'monthly' and m.amount = r.amount and m.working_days_in_month = r.working_days_in_month
-     and m.is_last_working_day = r.is_last_working_day and m.whole = r.whole;
+  select h.person, greatest(h.from_day, j.from_day), least(h.to_day, j.to_day), h.home_project_id, j.basis,
+         case when j.basis in ('daily', 'hourly') then public.labour_hour_price(j.basis, j.amount, j.day_hours, j.month_hours) end, m.day_part, m.last_part
+    from public.dp_people_homes(p_org, p_workers, p_from, p_to) h
+    join judged j on j.person = h.person and j.from_day <= h.to_day and j.to_day >= h.from_day
+    left join part m on j.basis = 'monthly' and m.amount = j.amount and m.working_days = j.working_days and m.whole = j.whole;
+end $$;
+comment on function public.dp_person_spans(uuid, uuid[], date, date) is 'The home project and the rate of each person as date ranges. It names a person and a rate. Internal.';
+
+create function public.dp_person_days(p_org uuid, p_workers uuid[], p_from date, p_to date)
+  returns table (person uuid, work_date date, is_working boolean, home_project_id uuid, projects uuid[], hours numeric[], amounts numeric[],
+                 priced integer[], unpriced integer[], basis text, hourly numeric, day_cost numeric)
+  language plpgsql stable security definer set search_path = public, pg_temp set plan_cache_mode = force_custom_plan as $$
+#variable_conflict use_column
+begin
+  return query
+  select s.person, c.day, c.is_working, s.home_project_id, w.projects, w.hours, w.amounts, w.priced, w.unpriced, s.basis, s.hourly,
+         case when c.is_last_working_day then s.last_part else s.day_part end
+    from public.dp_person_spans(p_org, p_workers, p_from, p_to) s
+    join public.org_working_days(p_org, p_from, p_to) c on c.day between s.from_day and s.to_day
+    left join public.dp_people_worked(p_org, p_workers, p_from, p_to) w on w.person = s.person and w.work_date = c.day;
 end $$;
 comment on function public.dp_person_days(uuid, uuid[], date, date) is 'The place and the rate of each person on each day. It names a person and a rate. Internal.';
-revoke all on function public.dp_people_scope(uuid, uuid[], date, date), public.dp_person_days(uuid, uuid[], date, date) from public, anon, authenticated;
-grant execute on function public.dp_people_scope(uuid, uuid[], date, date), public.dp_person_days(uuid, uuid[], date, date) to service_role;
+revoke all on function public.dp_people_scope(uuid, uuid[], date, date), public.dp_person_spans(uuid, uuid[], date, date), public.dp_person_days(uuid, uuid[], date, date) from public, anon, authenticated;
+grant execute on function public.dp_people_scope(uuid, uuid[], date, date), public.dp_person_spans(uuid, uuid[], date, date), public.dp_person_days(uuid, uuid[], date, date) to service_role;

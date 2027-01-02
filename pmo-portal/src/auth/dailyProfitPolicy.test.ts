@@ -1,14 +1,14 @@
 import { expect, it } from 'vitest';
 import { UserRole } from '@/types';
-import { visibleNavItems, type NavVisibility } from '@/src/components/shell/Rail';
+import { visibleNavItems } from '@/src/components/shell/Rail';
 import { modulesForRole } from '@/src/components/shell/routeMatch';
 import { can, type PolicyContext } from './policy';
 
 // REQ-28: who reads daily profit. The screen, its menu entry and the item on a project ask this one rule. UX only: dp_may_read decides for each project.
 const reads = (realRole: PolicyContext['realRole'], builtInRoleKey: string | null = null) => can('view', 'dailyProfit', { realRole, builtInRoleKey });
 const inMenu = (role: UserRole, builtInRoleKey: string | null) => visibleNavItems({
-  role, realRole: role, featureEnabled: () => true, may: (action, entity) => can(action, entity, { realRole: role, builtInRoleKey }),
-} as NavVisibility).some((item) => item.to === '/daily-profit');
+  role, realRole: role, featureEnabled: () => true, canViewStatements: true, userViewsEnabled: true, hasEligibleTimesheets: false, may: (action, entity) => can(action, entity, { realRole: role, builtInRoleKey }),
+}).some((item) => item.to === '/daily-profit');
 
 it.each(['Admin', 'Executive', 'Finance', 'Project Manager'] as const)('REQ-28 a %s reads daily profit and has the menu entry', (role) => {
   expect(reads(role)).toBe(true);

@@ -28,6 +28,7 @@
 -- drops: daily_profit_day(jsonb) | "declare v_org uuid; v_date date;" | the empty answer is replaced by the figures
 -- drops: daily_profit_day(jsonb) | "if not public.dp_may_read((p ->> 'project_id')::uuid) then" | the empty answer is replaced by the figures
 -- drops: daily_profit_day(jsonb) | "raise exception 'DP_ROLE: you have no right to read this' using errcode = '42501';" | the empty answer is replaced by the figures
+-- drops: daily_profit_day(jsonb) | "end if;" | the empty answer is replaced by the figures
 -- drops: daily_profit_day(jsonb) | "v_date := (p ->> 'date')::date;" | the empty answer is replaced by the figures
 -- drops: daily_profit_day(jsonb) | "'payAccess', case when public.daily_profit_sees_pay() then 'full' else 'total' end," | the empty answer is replaced by the figures
 -- drops: daily_profit_day(jsonb) | "'cells', (select jsonb_build_object(" | the empty answer is replaced by the figures
@@ -214,8 +215,8 @@ begin
   )
   select coalesce(jsonb_agg(jsonb_build_object('groupKey', s.group_key, 'kind', s.kind, 'recordId', s.record_id, 'label', s.label, 'hours', s.hours,
            'amount', case when p_pay or not s.unused then s.amount end,                                            -- mut:dpr_unused_machine
-           'isEstimate', s.is_estimate, 'unused', s.unused, 'missing', s.missing, 'foreign', s.is_foreign)
-           order by g.sort, s.n >= 1000000, s.amount desc nulls last, s.label, s.record_id), '[]'::jsonb)
+           'isEstimate', s.is_estimate, 'unused', s.unused, 'missing', s.missing, 'foreign', s.is_foreign, 'countedWithPurchase', s.kind = 'expense' and s.n = 1000001)
+           order by g.sort, s.n >= 1000000, case when p_pay or not s.unused then s.amount end desc nulls last, s.label, s.record_id), '[]'::jsonb)   -- mut:dpr_machine_order
     from settled s join public.dp_cost_groups(p_org) g on g.group_key = s.group_key);
 end $$;
 revoke all on function public.dp_day_records(uuid, uuid, date, boolean, jsonb) from public, anon, authenticated;

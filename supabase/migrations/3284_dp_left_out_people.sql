@@ -13,23 +13,27 @@ create or replace function public.dp_left_out_people(p_org uuid, p_from date, p_
   returns table (id uuid, name text, code text, reason text, records integer)
   language plpgsql stable security definer set search_path = public, pg_temp set plan_cache_mode = force_custom_plan as $$
 #variable_conflict use_column
-declare
-  v_workers uuid[] := array(select w.id from public.people w where w.org_id = p_org and w.kind = 'own');
-  v_open uuid[];
+declare v_workers uuid[] := array(select w.id from public.people w where w.org_id = p_org and w.kind = 'own');
 begin
-  -- A person with a rate and with a home project on every day is never on the list, so the hours of the others only are read.
-  v_open := array(
-    select w.id from public.people w
-     where w.org_id = p_org and w.kind = 'own' and coalesce(w.profile_id, w.id) in (
-       select h.person from public.dp_people_homes(p_org, v_workers, p_from, p_to) h where h.home_project_id is null            -- mut:dpl_open
-       union all
-       select coalesce(u.profile_id, u.id) from public.people u where u.org_id = p_org and u.kind = 'own'
-          and u.id not in (select s.worker_id from public.dp_person_rate_segments(p_org, v_workers, p_from, p_to) s)));         -- mut:dpl_unrated
   return query
-  with judged as (
-    select d.person, coalesce(sum(cardinality(d.projects)), 0)::integer as records, bool_or(d.home_project_id is not null) as homed, bool_or(d.basis is not null) as rated,
-           bool_or(d.is_working and d.basis = 'monthly' and d.projects is null and d.home_project_id is null) as uncharged                -- mut:dpl_working, mut:dpl_monthly
-      from public.dp_person_days(p_org, v_open, p_from, p_to) d group by d.person
+  with spans as materialized (
+    select s.* from public.dp_person_spans(p_org, v_workers, p_from, p_to) s
+  ), open as materialized (
+    -- A person with a rate and with a home project on every day is never on the list, so the hours of the others only are read.
+    select s.person, bool_or(s.home_project_id is not null) as homed, bool_or(s.basis is not null) as rated from spans s
+     group by s.person having bool_or(s.home_project_id is null) or not bool_or(s.basis is not null)                                     -- mut:dpl_open, mut:dpl_unrated
+  ), worked as materialized (
+    select w.person, w.work_date, cardinality(w.projects) as n
+      from public.dp_people_worked(p_org, array(select w.id from public.people w join open on open.person = coalesce(w.profile_id, w.id) where w.org_id = p_org and w.kind = 'own'), p_from, p_to) w
+  ), uncharged as materialized (
+    select distinct s.person from spans s join public.org_working_days(p_org, p_from, p_to) c on c.is_working and c.day between s.from_day and s.to_day                     -- mut:dpl_working
+     where s.basis = 'monthly' and s.home_project_id is null                                                                             -- mut:dpl_monthly
+       and not exists (select 1 from worked w where w.person = s.person and w.work_date = c.day)
+  ), recorded as materialized (
+    select w.person, sum(w.n)::integer as n from worked w group by w.person
+  ), judged as (
+    select o.person, o.homed, o.rated, coalesce(r.n, 0) as records, u.person is not null as uncharged
+      from open o left join recorded r on r.person = o.person left join uncharged u on u.person = o.person
   ), named as (
     select j.person, j.records, case when not j.rated then case when j.homed then 'no_rate' else 'no_rate_no_home' end
                                      when j.records = 0 and not j.homed then 'no_record_no_home'
