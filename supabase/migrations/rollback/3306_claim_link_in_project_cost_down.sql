@@ -1,0 +1,858 @@
+-- Rollback of 3306: puts back the definitions before it. Run the rollback of 3309 first. No row changed.
+begin;
+-- project_paid_claims_core of 3112
+create or replace function public.project_paid_claims_core(p_projects uuid[], p_from date, p_to date)
+  returns table(project_id uuid, category public.budget_category, amount numeric, as_of timestamptz)
+  language sql stable set search_path = public, pg_temp as $$
+  select c.project_id, c.budget_category,
+         case when bool_or(c.currency is distinct from p.currency) then null::numeric else sum(c.amount) end,
+         max(coalesce(c.paid_on::timestamp at time zone 'UTC', c.paid_at))
+    from public.expense_claims c
+    join public.projects p on p.id = c.project_id and p.org_id = c.org_id
+    join public.organizations o on o.id = c.org_id
+    -- a claim paid before 0423 may hold only the time of payment; with neither, it counts in every window, as a payment does
+    cross join lateral (select coalesce(c.paid_on, (c.paid_at at time zone o.default_timezone)::date) as on_day) d
+   where c.org_id = (select public.auth_org_id()) and c.project_id = any (p_projects)
+     and c.kind = 'claim' and c.status = 'Paid'
+     and (d.on_day is null or ((p_from is null or d.on_day >= p_from) and (p_to is null or d.on_day <= p_to)))
+   group by c.project_id, c.budget_category
+$$;
+
+-- spend_route_project_figures_core of 3161
+create or replace function public.spend_route_project_figures_core(p_project_ids uuid[])
+ RETURNS TABLE(project_id uuid, figures jsonb)
+ LANGUAGE plpgsql
+ STABLE
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+#variable_conflict use_column
+begin
+  return query
+  with g as materialized (
+    select public.is_active_member() and public.holds_spend_approval_authority(public.auth_role()) as ok
+  ), pos as materialized (
+    select pp.* from public.project_budget_positions_with_actuals(p_project_ids, true) pp where (select ok from g)
+  )
+  select pp.project_id,
+         jsonb_build_object(
+           'basis', pp.ledger_basis,
+           'ledger_currency', pp.currency,
+           'budget_currency', pp.budget_currency,
+           'proj_budget', pp.active_budget_amount::numeric,
+           'proj_spent', pp.spent::numeric + cl.amount,
+           'proj_open', case when pp.ledger_basis = 'erp' then cs.open else pp.open_commitment::numeric end,
+           'proj_reserved', rs.reserved,
+           'proj_foreign', coalesce(cs.foreign_amount, false) or rs.foreign_amount or cl.foreign_amount,
+           'recorded', coalesce(pp.actuals_by_category, rec.by_category, '{}'::jsonb))
+    from pos pp
+    left join lateral (
+      select coalesce(sum(c.amount) filter (where c.currency = pp.budget_currency), 0) as open,
+             coalesce(bool_or(c.currency is distinct from pp.budget_currency and c.amount <> 0), false) as foreign_amount
+        from public.project_committed_spend(pp.project_id) c
+       where pp.ledger_basis = 'erp') cs on true
+    cross join lateral (
+      select coalesce(sum(greatest(0, pr.total_value,
+                    coalesce((select sum(i.amount) from public.procurement_items i where i.procurement_id = pr.id), 0)))
+                    filter (where pr.currency = pp.budget_currency), 0) as reserved,
+             coalesce(bool_or(pr.currency is distinct from pp.budget_currency), false) as foreign_amount
+        from public.procurements pr
+       where pr.org_id = (select public.auth_org_id()) and pr.project_id = pp.project_id
+         and pr.status in ('Approved','Vendor Quoted','Quote Selected')) rs
+    cross join lateral (
+      select coalesce(sum(greatest(0, c.amount)) filter (where c.currency = pp.budget_currency
+                       and (pp.ledger_basis = 'erp' or c.status = 'Approved')), 0) as amount,   -- 3112: a paid claim is in pp.spent already   -- mut:claims_project_once
+             coalesce(bool_or(c.currency is distinct from pp.budget_currency), false) as foreign_amount
+        from public.expense_claims c
+       where c.org_id = (select public.auth_org_id()) and c.project_id = pp.project_id
+         and c.kind = 'claim' and c.status in ('Approved','Paid')
+         and not (pp.ledger_basis = 'erp' and exists (
+           select 1 from public.expense_posting_erp_mirror m
+            where m.claim_id = c.id and m.posting = 'approval' and m.push_state = 'pushed'
+              and m.erp_cancelled_at is null and coalesce(m.erp_docstatus, 1) <> 2))) cl
+    left join lateral (
+      select jsonb_object_agg(a.category::text, jsonb_build_object('mapped', a.mapped, 'amount', a.actuals_to_date)) as by_category
+        from public.project_finance_actuals(pp.project_id) a
+       where pp.ledger_basis = 'pmo' and a.category is not null) rec on true
+  ;
+end $function$;
+
+-- spend_approval_line_figures of 3175
+create or replace function public.spend_approval_line_figures(p_project_ids uuid[])
+ RETURNS TABLE(project_id uuid, category budget_category, figures jsonb)
+ LANGUAGE plpgsql
+ STABLE
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+#variable_conflict use_column
+begin
+  if p_project_ids = '{}' then return; end if;   -- mut:no_projects_no_work
+  return query
+  with g as materialized (
+    select public.is_active_member() and public.holds_spend_approval_authority(public.auth_role()) as ok,
+           public.auth_org_id() as org_id,
+           public.org_reads_erp_ledger() as erp
+  ), v as materialized (
+    select bv.project_id, bv.currency from public.budget_versions bv, g
+     where g.ok and bv.org_id = g.org_id and bv.project_id = any (p_project_ids) and bv.status = 'Active'
+  ), reserved as (
+    -- Reserved (ADR-0034). The request being decided is 'Requested', so it is never in its own sum. DD-APR-5: each
+    -- request counts at least zero, so a negative row that predates the CHECKs cannot make room on the line.
+    select pr.project_id, pr.budget_category as category,
+           sum(greatest(0, pr.total_value,
+             coalesce((select sum(i.amount) from public.procurement_items i where i.procurement_id = pr.id), 0))) as amount,
+           bool_or(pr.currency is distinct from v.currency) as foreign_amount
+      from public.procurements pr join v on v.project_id = pr.project_id, g
+     where pr.org_id = g.org_id and pr.budget_category is not null
+       and pr.status in ('Approved','Vendor Quoted','Quote Selected')
+     group by pr.project_id, pr.budget_category
+  ), ord as materialized (
+    select pr.id, pr.project_id, pr.budget_category as category, pr.currency is distinct from v.currency as foreign_amount
+      from public.procurements pr join v on v.project_id = pr.project_id, g
+     where pr.org_id = g.org_id and pr.budget_category is not null
+       and pr.status in ('Ordered','Received','Vendor Invoiced','Paid')
+  ), open_orders as (
+    -- Open orders: what the order total holds beyond recorded spending (0560, 0858).
+    select ord.project_id, ord.category, sum(greatest(0, oc.amount)) as amount, bool_or(ord.foreign_amount) as foreign_amount
+      from ord left join public.procurement_open_commitments((select array_agg(x.id) from ord x)) oc on oc.procurement_id = ord.id   -- mut:orders_read_once
+     group by ord.project_id, ord.category
+  ), claims as (
+    -- 0247 (#775, DD-EXP-2): approved and paid expense CLAIMS on this line are spend too. Advances are not: cash in
+    -- custody is not cost, and counting it and the claims that settle it would count twice. The claim being decided
+    -- is 'Submitted', so it is never in its own sum. A claim whose approval is posted to the ledger (0270) is in the
+    -- ledger actual already.
+    select c.project_id, c.budget_category as category,
+           coalesce(sum(greatest(0, c.amount)) filter (where g.erp or c.status = 'Approved'), 0) as amount,   -- 3112: a paid claim is in the recorded spending already   -- mut:claims_line_once
+           bool_or(c.currency is distinct from v.currency) as foreign_amount
+      from public.expense_claims c join v on v.project_id = c.project_id, g
+     where c.org_id = g.org_id and c.budget_category is not null
+       and c.kind = 'claim' and c.status in ('Approved','Paid')
+       and not (g.erp and exists (
+             select 1 from public.expense_posting_erp_mirror m
+              where m.claim_id = c.id and m.posting = 'approval' and m.push_state = 'pushed'
+                and m.erp_cancelled_at is null and coalesce(m.erp_docstatus, 1) <> 2))
+     group by c.project_id, c.budget_category
+  ), keys as (
+    select k.project_id, k.category from reserved k
+    union select k.project_id, k.category from open_orders k
+    union select k.project_id, k.category from claims k
+  )
+  select k.project_id, k.category,
+         jsonb_build_object('other_used', coalesce(r.amount, 0) + coalesce(o.amount, 0) + coalesce(c.amount, 0),
+                            'foreign', coalesce(r.foreign_amount, false) or coalesce(o.foreign_amount, false)
+                                       or coalesce(c.foreign_amount, false))
+    from keys k
+    left join reserved r on r.project_id = k.project_id and r.category = k.category
+    left join open_orders o on o.project_id = k.project_id and o.category = k.category
+    left join claims c on c.project_id = k.project_id and c.category = k.category
+  ;
+end $function$;
+
+-- project_budget_positions_with_actuals of 3161
+create or replace function public.project_budget_positions_with_actuals(p_project_ids uuid[], p_by_category boolean)
+ RETURNS TABLE(project_id uuid, ledger_basis text, currency text, budget_currency text, active_budget_amount text, spent text, open_commitment text, consumption text, complete boolean, used_ratio text, used_percent text, consumption_variance text, risk_eligible boolean, at_risk boolean, actuals_by_category jsonb)
+ LANGUAGE plpgsql
+ STABLE
+ SET search_path TO 'public', 'pg_catalog'
+AS $function$
+#variable_conflict use_column
+begin
+  return query
+  with caller as materialized (
+    select public.auth_org_id() as org_id,
+           public.auth_role()::text as role,
+           public.is_active_member() as active_member,
+           public.org_reads_erp_ledger() as uses_erp
+  ), projects as materialized (
+    select p.id, p.org_id, p.status::text as status, p.archived_at, p.currency as project_currency,
+           o.default_currency as org_currency,
+           case when c.uses_erp then coalesce(
+             (select m.attrs->>'currency'
+                from public.external_master_records m
+               where m.org_id = p.org_id and m.external_tier = 'odoo' and m.kind = 'company'
+                 and m.tombstoned_at is null and m.attrs->>'currency' ~ '^[A-Z]{3}$'
+               order by m.active desc, m.external_id limit 1),
+             o.default_currency)
+             else p.currency end as currency,
+           c.uses_erp
+      from public.projects p
+      join caller c on c.org_id = p.org_id
+      join public.organizations o on o.id = p.org_id
+     where c.active_member
+       and c.role = any(array['Admin','Executive','Project Manager','Finance']::text[])
+       and (p_project_ids is null or p.id = any(p_project_ids))
+  ), active_versions as (
+    select distinct on (v.project_id) v.id, v.project_id, v.org_id, v.currency
+      from public.budget_versions v
+      join projects p on p.id = v.project_id and p.org_id = v.org_id
+     where v.status = 'Active'
+     order by v.project_id, v.version desc, v.created_at desc, v.id desc
+  ), active_budgets as (
+    select v.project_id,
+           v.currency as budget_currency,
+           case when count(li.id) filter (
+                        where li.id is not null
+                          and (li.budgeted_amount is null
+                               or li.budgeted_amount::text in ('NaN','Infinity','-Infinity'))
+                      ) > 0 then null::numeric
+                else coalesce(sum(li.budgeted_amount) filter (
+                               where li.id is not null
+                                 and li.budgeted_amount::text not in ('NaN','Infinity','-Infinity')
+                             ), 0::numeric)
+           end as active_budget_amount
+      from active_versions v
+      left join public.budget_line_items li
+        on li.budget_version_id = v.id and li.org_id = v.org_id
+     group by v.project_id, v.currency
+  ), pmo_positions as materialized (
+    select pp.project_id, pp.spent, pp.spent_complete, pp.committed, pp.committed_complete
+      from public.project_pmo_positions(
+        (select coalesce(array_agg(p.id), '{}'::uuid[]) from projects p)
+      ) pp
+     where exists (select 1 from projects p where not p.uses_erp)
+  ), erp_enabled as materialized (
+    select true as enabled from projects p where p.uses_erp limit 1
+  ), erp_per_project as materialized (
+    -- 2789: a short list (a project page, an approval) reads each asked project's actuals; no list or a long one reads
+    -- the organisation once. Same rows either way (2789_project_budget_positions_scoped.test.sql).
+    -- ponytail: cutoff 10 sits below where one organisation pass beats per-project passes; tune from measurements.
+    select coalesce(cardinality(p_project_ids) <= 10, false) as yes
+  ), erp_actual_rows as materialized (
+    select a.project_id, a.category, a.mapped, a.actuals_to_date, a.equipment_charge_to_date
+      from erp_enabled e
+      cross join lateral public.project_mapped_actuals_all(null) a
+      join projects p on p.id = a.project_id and p.uses_erp
+     where not (select yes from erp_per_project)
+    union all
+    select p.id, a.category, a.mapped, a.actuals_to_date, a.equipment_charge_to_date
+      from erp_enabled e
+      cross join projects p
+      cross join lateral public.project_mapped_actuals(p.id, null) a
+     where p.uses_erp and (select yes from erp_per_project)
+  ), erp_charge_rows as materialized (
+    select c.project_id, c.n, c.amount
+      from erp_enabled e
+      cross join lateral public.equipment_charge_org_actuals(null) c
+      join projects p on p.id = c.project_id and p.uses_erp
+     where not (select yes from erp_per_project)
+    union all
+    select p.id, c.n, c.amount
+      from erp_enabled e
+      cross join projects p
+      cross join lateral public.equipment_charge_project_actuals(p.id, null) c
+     where p.uses_erp and (select yes from erp_per_project)
+  ), erp_charges as (
+    -- Hire charges are priced in organizations.default_currency; preserve an unknown amount rather than coalescing it.
+    select c.project_id,
+           sum(c.n)::bigint as charge_count,
+           case when count(*) filter (where c.amount is null
+                       or c.amount::text in ('NaN','Infinity','-Infinity')) > 0 then null::numeric
+                else sum(c.amount) end as charge_amount
+      from erp_charge_rows c
+     group by c.project_id
+  ), erp_ledger_readings as materialized (
+    -- ERP actual snapshots contain only populated project readings. With no row for the project,
+    -- the current model cannot distinguish an authoritative empty ledger from an absent reading;
+    -- treat absence as unknown even when an internal charge has an as-of timestamp.
+    select distinct s.project_id
+      from erp_enabled e
+      cross join lateral (
+        select latest.snapshot_id
+          from public.erp_actuals_snapshot latest
+         where latest.org_id = (select org_id from caller)
+         order by latest.created_at desc, latest.id desc
+         limit 1
+      ) generation
+      join public.erp_actuals_snapshot s
+        on s.org_id = (select org_id from caller) and s.snapshot_id = generation.snapshot_id
+      join projects p on p.id = s.project_id and p.uses_erp
+  ), erp_actuals as (
+    select a.project_id,
+           case when count(*) filter (where a.mapped) = 0
+                  or count(*) filter (where a.mapped and (
+                       a.actuals_to_date is null
+                       or a.actuals_to_date::text in ('NaN','Infinity','-Infinity')
+                     )) > 0
+                  or bool_or(l.project_id is not null) is not true
+                  -- Do not relabel an org-currency hire charge as the ERP/company currency.
+                  or (coalesce(max(c.charge_count), 0) > 0
+                      and (max(c.charge_amount) is null or p.org_currency is distinct from p.currency))
+                then null::numeric
+                -- project_mapped_actuals_all already includes mapped hire charges. Remove those from its subtotal,
+                -- then add all charges once so categories without an ERP account mapping remain in project consumption.
+                else sum(a.actuals_to_date) filter (where a.mapped)
+                     - coalesce(sum(a.equipment_charge_to_date) filter (where a.mapped), 0::numeric)
+                     + coalesce(max(c.charge_amount), 0::numeric)
+           end as actual
+      from erp_actual_rows a
+      join projects p on p.id = a.project_id and p.uses_erp
+      left join erp_ledger_readings l on l.project_id = a.project_id
+      left join erp_charges c on c.project_id = a.project_id
+     group by a.project_id, p.org_currency, p.currency
+  ), erp_by_category as (                          -- 3161: the same rows by category, for the approval routes   -- mut:actuals_by_category
+    select a.project_id,
+           jsonb_object_agg(a.category::text, jsonb_build_object('mapped', a.mapped, 'amount', a.actuals_to_date)) as by_category
+      from erp_actual_rows a
+     where p_by_category
+     group by a.project_id
+  ), gathered as (                                 -- one row per project from each source, then one total: no list is joined to another
+    select p.id as project_id, p.uses_erp, p.currency, p.status, p.archived_at, p.project_currency,
+           null::text as budget_currency, null::numeric as active_budget_amount,
+           null::numeric as spent, null::numeric as committed, null::boolean as spent_complete, null::boolean as committed_complete,
+           null::numeric as actual, null::jsonb as by_category
+      from projects p
+    union all
+    select b.project_id, null, null, null, null, null, b.budget_currency, b.active_budget_amount, null, null, null, null, null, null from active_budgets b
+    union all
+    select pp.project_id, null, null, null, null, null, null, null, pp.spent, pp.committed, pp.spent_complete, pp.committed_complete, null, null
+      from pmo_positions pp
+    union all
+    select ea.project_id, null, null, null, null, null, null, null, null, null, null, null, ea.actual, null from erp_actuals ea
+    union all
+    select ec.project_id, null, null, null, null, null, null, null, null, null, null, null, null, ec.by_category from erp_by_category ec
+  ), project_facts as (
+    select f.project_id, bool_or(f.uses_erp) as uses_erp, max(f.currency) as currency, max(f.status) as status,
+           max(f.archived_at) as archived_at, max(f.project_currency) as project_currency, max(f.budget_currency) as budget_currency,
+           max(f.active_budget_amount) as active_budget_amount, max(f.spent) as spent, max(f.committed) as committed,
+           bool_or(f.spent_complete) as spent_complete, bool_or(f.committed_complete) as committed_complete, max(f.actual) as actual,
+           (array_agg(f.by_category) filter (where f.by_category is not null))[1] as by_category
+      from gathered f
+     group by f.project_id
+  ), source_positions as (
+    select p.project_id,
+           case when p.uses_erp then 'erp' else 'pmo' end as ledger_basis,
+           p.currency,
+           p.budget_currency,
+           p.active_budget_amount,
+           case when p.uses_erp then p.actual else p.spent end as spent,
+           case when p.uses_erp then null::numeric
+                when p.committed_complete then p.committed
+                else null::numeric end as open_commitment,
+           case when p.uses_erp then p.actual
+                when p.spent_complete and p.spent is not null
+                     and p.committed_complete and p.committed is not null
+                  then p.spent + p.committed
+                else null::numeric end as consumption,
+           p.status,
+           p.archived_at,
+           p.project_currency,
+           p.by_category,
+           (p.currency is not null and p.currency = p.project_currency
+             and p.budget_currency is not null and p.budget_currency = p.project_currency) as currencies_match
+      from project_facts p
+  ), ratios as (
+    select s.*,
+           s.consumption is not null as complete,
+           case when s.consumption is not null and s.active_budget_amount > 0 and s.currencies_match
+                then s.consumption / s.active_budget_amount end as used_ratio,
+           (s.archived_at is null and s.status = any(public.active_delivery_project_statuses())) as risk_eligible
+      from source_positions s
+  )
+  select r.project_id,
+         r.ledger_basis,
+         r.currency,
+         r.budget_currency,
+         r.active_budget_amount::text,
+         r.spent::text,
+         r.open_commitment::text,
+         r.consumption::text,
+         r.complete,
+         r.used_ratio::text,
+         case when r.used_ratio is null then null::text else round(r.used_ratio * 100)::text end as used_percent,
+         case when r.used_ratio is null then null::text else (r.consumption - r.active_budget_amount)::text end as consumption_variance,
+         r.risk_eligible,
+         case when not r.risk_eligible then false
+              when r.used_ratio is null then null
+              else r.used_ratio >= 0.9 end as at_risk,
+         r.by_category
+    from ratios r
+  ;
+end $function$;
+
+-- project_list_health of 2840
+create or replace function public.project_list_health()
+returns jsonb
+language sql stable security invoker set search_path = public, pg_temp as $$
+  with caller as materialized (
+    select public.auth_org_id() org_id, public.auth_role()::text role,
+           public.is_active_member() active, public.actor_money_scoped() money_scoped,
+           public.org_reads_erp_ledger() erp, public.actor_shown_prices() shown, public.actor_is_light() light
+  ), money_projects as materialized (
+    select public.actor_money_projects() id where (select money_scoped from caller)
+  ), visible as materialized (
+    select p.id, p.currency
+    from public.projects p cross join caller c
+    where c.active and p.org_id = c.org_id and p.archived_at is null
+      and (p.status::text = any(public.on_hand_project_statuses()) or p.status::text = 'Internal Project')
+  ), scoped as materialized (
+    select p.* from visible p cross join caller c
+    where c.role in ('Admin','Executive','Project Manager','Finance')
+      and (not c.money_scoped or p.id in (select id from money_projects))
+      and c.light is not true and c.shown
+  ), scoped_ids as materialized (
+    select coalesce(array_agg(id), '{}'::uuid[]) ids from scoped
+  ), pmo_rows as materialized (
+    -- Document-basis organisations: the spending positions are read once and feed both the ranking facts and
+    -- the availability verdict (a caller whose prices are hidden has an empty scope, so reads none of it).
+    select pp.* from caller c cross join lateral public.project_pmo_positions((select ids from scoped_ids)) pp
+    where not c.erp
+  ), availability as materialized (
+    -- Accounting-ledger organisations keep the definer availability read; a field account is never sent to it.
+    select a.* from caller c cross join lateral public.project_list_money_availability((select ids from scoped_ids)) a
+    where c.erp and c.light is not true
+    union all
+    select s.id, exists (select 1 from public.budget_versions v where v.project_id = s.id and v.status = 'Active'
+                           and v.org_id = (select org_id from caller)),
+      coalesce(coalesce(pp.spent_complete, true) and pp.spent::text ~ '^-?[0-9]+([.][0-9]{1,2})?$' and s.currency ~ '^[A-Z]{3}$', false),
+      false
+    from scoped s left join pmo_rows pp on pp.project_id = s.id
+    where not (select erp from caller)
+  ), milestone_signal as (
+    -- A milestone has a delivery signal when it carries an input percentage or any live leaf task belongs to it,
+    -- directly or through a live task group. Two existence probes replace the OR join that fanned every
+    -- milestone out to all of its tasks.
+    select m.id, m.project_id, m.weight,
+      (m.input_pct is not null
+       or exists (select 1 from public.tasks t where t.milestone_id = m.id and t.archived_at is null
+         and not exists (select 1 from public.tasks child where child.parent_task_id = t.id
+           and child.archived_at is null and child.tombstoned_at is null))
+       or exists (select 1 from public.task_groups g join public.tasks t on t.task_group_id = g.id
+         where g.milestone_id = m.id and g.archived_at is null and t.archived_at is null
+         and not exists (select 1 from public.tasks child where child.parent_task_id = t.id
+           and child.archived_at is null and child.tombstoned_at is null))) has_signal
+    from public.project_milestones m join visible p on p.id = m.project_id
+  ), delivery as (
+    select project_id, bool_or(has_signal) and sum(weight) <> 0 has_delivery
+    from milestone_signal group by project_id
+  ), positions as materialized (
+    -- Accounting-ledger organisations keep the full positions engine. Document-basis organisations need five of
+    -- its fields: read the same pieces directly (the latest Active budget version and its amount, the document
+    -- spending position) and apply the engine's used-ratio and risk rule.
+    select x.project_id, x.currency, x.budget_currency, x.at_risk, x.spent, x.active_budget_amount
+    from caller c cross join lateral public.project_budget_positions((select ids from scoped_ids)) x
+    where c.erp
+    union all
+    select s.id, s.currency, ab.budget_currency,
+      case when not s.eligible then false when r.ratio is null then null else r.ratio >= 0.9 end,
+      pp.spent::text, ab.amount::text
+    from (select p.id, p.currency, (p.archived_at is null and p.status::text = any(public.active_delivery_project_statuses())) eligible
+          from public.projects p join scoped sp on sp.id = p.id where not (select erp from caller)) s
+    left join lateral (
+      select v.currency budget_currency,
+        case when count(li.id) filter (where li.id is not null and (li.budgeted_amount is null
+               or li.budgeted_amount::text in ('NaN','Infinity','-Infinity'))) > 0 then null::numeric
+          else coalesce(sum(li.budgeted_amount) filter (where li.id is not null
+               and li.budgeted_amount::text not in ('NaN','Infinity','-Infinity')), 0::numeric) end amount
+      from (select v2.id, v2.currency from public.budget_versions v2
+            where v2.project_id = s.id and v2.status = 'Active' and v2.org_id = (select org_id from caller)
+            order by v2.version desc, v2.created_at desc, v2.id desc limit 1) v
+      left join public.budget_line_items li on li.budget_version_id = v.id and li.org_id = (select org_id from caller)
+      group by v.currency) ab on true
+    left join pmo_rows pp on pp.project_id = s.id
+    left join lateral (select case when pp.spent_complete and pp.spent is not null and pp.committed_complete and pp.committed is not null
+        and ab.amount > 0 and s.currency is not null and ab.budget_currency = s.currency
+        then (pp.spent + pp.committed) / ab.amount end ratio) r on true
+  ), active_budget as (
+    select v.project_id,
+           count(li.id) filter (where li.budgeted_amount is null or li.budgeted_amount::text in ('NaN','Infinity','-Infinity')) = 0 readable,
+           sum(li.budgeted_amount) amount
+    from public.budget_versions v
+    join scoped p on p.id = v.project_id
+    left join public.budget_line_items li on li.budget_version_id = v.id and li.org_id = v.org_id
+    where v.status = 'Active'
+    group by v.project_id
+  ), facts as (
+  select p.id, x.currency, x.budget_currency,
+         coalesce(x.currency = p.currency and x.budget_currency = p.currency and x.at_risk, false) at_risk,
+         coalesce(b.readable and b.amount <> 0 and x.currency = p.currency and x.budget_currency = p.currency
+           and case when x.spent ~ '^-?[0-9]+(\.[0-9]{1,2})?$'
+             and x.active_budget_amount ~ '^-?[0-9]+(\.[0-9]{1,2})?$'
+             then case when x.active_budget_amount::numeric > 0
+             then round(x.spent::numeric / x.active_budget_amount::numeric * 100) > 100
+                  and abs(round(x.spent::numeric / x.active_budget_amount::numeric * 100)) <= 9007199254740991
+             else false end else false end, false) over_budget
+         ,coalesce(b.readable and b.amount <> 0 and x.currency = p.currency and x.budget_currency = p.currency
+           and case when x.spent ~ '^-?[0-9]+([.][0-9]{1,2})?$'
+             and x.active_budget_amount ~ '^-?[0-9]+([.][0-9]{1,2})?$'
+             then case when x.active_budget_amount::numeric > 0
+               then abs(round(x.spent::numeric / x.active_budget_amount::numeric * 100)) <= 9007199254740991
+               else false end else false end, false) has_budget_used
+  from scoped p join positions x on x.project_id = p.id
+  left join active_budget b on b.project_id = p.id
+  )
+  select coalesce(jsonb_object_agg(v.id, jsonb_build_object('currency', f.currency, 'budget_currency', f.budget_currency,
+    'at_risk', coalesce(f.at_risk, false), 'over_budget', coalesce(f.over_budget, false),
+    'has_budget', coalesce(a.has_budget, false), 'has_budget_used', coalesce(f.has_budget_used, false), 'has_actual', coalesce(a.has_actual, false),
+    'restricted', coalesce(a.restricted, false), 'has_delivery', coalesce(d.has_delivery, false))), '{}'::jsonb)
+  from visible v left join facts f on f.id = v.id
+  left join availability a on a.project_id = v.id left join delivery d on d.project_id = v.id
+$$;
+
+-- get_executive_dashboard of 3115
+create or replace function public.get_executive_dashboard()
+ RETURNS json
+ LANGUAGE plpgsql
+ STABLE
+ SET search_path TO 'public'
+AS $function$
+begin
+  return (
+  with flag as materialized (                         -- 0656: the org's ledger basis is read once, not once per project and column
+    select public.org_reads_erp_ledger() as erp,
+           coalesce(public.holds_spend_approval_authority(public.auth_role()), false) as holds
+  ),
+  pma as materialized (                               -- 0376: one org-wide actuals read; 0656: only when the ledger is the basis
+    select * from public.project_mapped_actuals_all(null) where (select erp from flag)
+  ),
+  pma_p as (
+    select project_id, count(*) as n, bool_and(mapped and actuals_to_date is not null) as all_ok,
+      sum(actuals_to_date) as actual_sum,
+      (count(*) filter (where mapped and actuals_to_date is not null))::int as cov_count,
+      (count(*) filter (where mapped))::int as cov_total
+    from pma group by project_id
+  ),
+  pmo as materialized (                               -- 0770: the PMO spent/committed positions for every project in one pass, not one call per project
+    select * from public.project_pmo_positions(coalesce((select array_agg(x.id) from public.projects x where x.archived_at is null), '{}')) where not (select erp from flag)
+  ),
+  av as (                                             -- latest Active budget version per project (its currency)
+    select distinct on (v.project_id) v.project_id, v.currency as budget_currency
+    from public.budget_versions v where v.status = 'Active'
+    order by v.project_id, v.version desc, v.created_at desc, v.id desc
+  ),
+  ab as (
+    select v.project_id, sum(li.budgeted_amount) as active_budget
+    from public.budget_versions v join public.budget_line_items li on li.budget_version_id = v.id
+    where v.status = 'Active' group by v.project_id
+  ),
+  cat_cov as (                                        -- Active-budget categories vs. mapped, read ledger categories
+    select r.project_id, count(r.category) as n, count(ok.category) as n_ok
+    from (select distinct v.project_id, li.category
+            from public.budget_versions v join public.budget_line_items li on li.budget_version_id = v.id
+           where v.status = 'Active') r
+    left join (select project_id, category from pma where mapped and actuals_to_date is not null) ok
+      on ok.project_id = r.project_id and ok.category = r.category
+    group by r.project_id
+  ),
+  active as (
+    select * from public.projects where status = 'Ongoing Project' and archived_at is null
+  ),
+  billed_work as materialized (
+    select si.project_id,si.currency,sum(w.net+w.recovery) as revenue,
+      count(*) filter(where w.net is null or w.recovery is null
+        or w.net::text in ('NaN','Infinity','-Infinity')
+        or w.recovery::text in ('NaN','Infinity','-Infinity'))::int as missing_work
+    from public.sales_invoice_work_billed w
+    join public.sales_invoices si on si.id=w.id and si.org_id=w.org_id
+    where si.org_id=(select public.auth_org_id()) and si.status in ('Submitted','Unpaid','Paid')
+      and coalesce(si.erp_docstatus,1)<>2 and si.erp_cancelled_at is null and not w.is_down_payment
+    group by si.project_id,si.currency
+  ),
+  project_money_raw as (
+    select p.id, p.org_id, p.name, p.status, p.currency, p.contract_value,
+      case when p.tax_treatment = 'inclusive' then p.contract_value - coalesce(p.tax_amount, 0) else p.contract_value end as contract_net,
+      ab.active_budget, av.budget_currency, (av.project_id is not null) as has_active,
+      case when f.erp then o.default_currency else p.currency end as actual_currency,
+      case when not f.erp then pmo.spent_complete
+        -- 0381 (#1374): no Active budget → the project header's rule: every cost category mapped and read.
+        when av.project_id is null then (coalesce(pp.n, 0) > 0 and pp.all_ok) and f.holds
+        else coalesce(cc.n > 0 and cc.n = cc.n_ok, false) end as actual_complete,
+      case when f.erp then (case when o.default_currency = p.currency then pp.actual_sum else null end)
+           else pmo.spent end as actual,
+      case when f.erp then null else pmo.committed end as committed,
+      case when f.erp then true else coalesce(pmo.committed_complete, false) end as committed_complete,
+      case when f.erp then coalesce(pp.cov_count, 0) else 1 end as actual_coverage_count,
+      case when f.erp then coalesce(pp.cov_total, 0) else 1 end as actual_coverage_total,
+      f.erp as ledger_owned
+    from public.projects p
+    cross join flag f
+    left join public.organizations o on o.id = p.org_id
+    left join av on av.project_id = p.id
+    left join ab on ab.project_id = p.id
+    left join pma_p pp on pp.project_id = p.id
+    left join cat_cov cc on cc.project_id = p.id
+    left join pmo on pmo.project_id = p.id
+    where p.archived_at is null
+  ),
+  project_money as (
+    select r.*,
+      case when b.project_id is null or coalesce(b.missing_work,0)>0 or r.actual is null or not r.actual_complete or r.actual_currency <> r.currency then null
+        else coalesce(b.revenue,0)-r.actual
+      end as realized_margin,
+      case when b.project_id is null or coalesce(b.missing_work,0)>0 or r.actual is null or not r.actual_complete or r.actual_currency <> r.currency then null
+        else coalesce(b.revenue,0)
+      end as known_billed_revenue
+    from project_money_raw r left join billed_work b on b.project_id=r.id and b.currency=r.currency   -- one row per project and currency
+  ),
+  on_hand as (
+    select p.* from project_money p where p.status::text=any(public.on_hand_project_statuses())
+  ),
+  on_hand_currency as (
+    select currency, sum(contract_net) as contract_value,
+      sum(actual) filter(where actual_currency=currency and actual_complete) as actual_known,
+      sum(contract_net - actual) filter(where actual_currency=currency and actual_complete) as contract_remaining,
+      sum(actual_coverage_count) as actual_coverage_count,
+      sum(actual_coverage_total) as actual_coverage_total,
+      count(*) filter (where actual is not null and actual_complete and actual_currency=currency) as actual_project_count,
+      count(*) as actual_project_total,
+      sum(realized_margin) as realized_margin_known,
+      sum(known_billed_revenue) as known_billed_revenue,
+      count(*) filter (where actual is null or not actual_complete or actual_currency<>currency or realized_margin is null) as unknown_projects
+    from on_hand group by currency
+  ),
+  pipeline as (
+    select p.*, coalesce((select c.win_probability from public.pipeline_stage_config c where c.status=p.status),0) as win_prob,
+      ab.active_budget
+    from public.projects p left join ab on ab.project_id = p.id
+    where p.status::text=any(public.pipeline_project_statuses()) and p.archived_at is null
+  ),
+  pipeline_currency as (
+    select currency, sum(contract_value) as total_value,
+      sum(contract_value*go_probability*get_probability) as weighted_value,
+      sum(case when active_budget > 0 then contract_value-active_budget else null end) as forecast_margin,
+      count(*) filter(where active_budget is null or active_budget<=0) as no_active_budget
+    from pipeline group by currency
+  ),
+  active_currency as (select currency,sum(contract_value) as contract_value from active group by currency),
+  delivery_risk_basis as (
+    select p.* from project_money_raw p
+    where p.status::text = any(public.active_delivery_project_statuses())
+  ),
+  delivery_risk_summary as (
+    select count(*)::int as active_delivery_projects,
+      count(*) filter (where actual is not null and actual_complete and actual_currency=currency)::int as active_delivery_actual_project_count,
+      count(*)::int as active_delivery_actual_project_total,
+      coalesce(sum(actual_coverage_count),0)::int as active_delivery_actual_coverage_count,
+      coalesce(sum(actual_coverage_total),0)::int as active_delivery_actual_coverage_total,
+      count(*) filter (where active_budget is null or active_budget <= 0
+        or not actual_complete or actual is null
+        or not committed_complete
+        or actual_currency is distinct from budget_currency
+        or actual_currency is distinct from currency)::int as risk_unchecked_projects
+    from delivery_risk_basis
+  ),
+  attention as (
+    select count(*)::int as n from project_money_raw r
+    where r.status::text=any(public.active_delivery_project_statuses())
+      and r.has_active and r.budget_currency = r.currency and r.actual_complete and r.committed_complete
+      -- 0700: budget consumption. A PMO-basis figure is spent + open commitment (one order total, never twice);
+      -- a ledger org keeps its ledger Actual. A NULL either side leaves the ratio NULL, i.e. not at risk.
+      and (case when r.ledger_owned then r.actual else r.actual + r.committed end)
+        / nullif(r.active_budget,0) >= 0.9
+  ),
+  -- 0732 (#1418): the attention ranking. "Today" is the org-local day (0441's inline rule), so an item is overdue
+  -- on the same calendar day every screen calls it overdue.
+  org_day as materialized (
+    select public.org_today(public.auth_org_id()) as today
+  ),
+  -- Overdue tasks: the whats_overdue rule (agent-chat/overdue.ts) — open status, end_date before today, live row,
+  -- and a leaf (#2807): a parent's own status and due date feed no figure.
+  overdue_task_counts as (
+    select t.project_id, count(*)::int as n
+    from public.tasks t cross join org_day d
+    where t.status in ('To Do','In Progress','Blocked')
+      and t.end_date is not null and t.end_date < d.today
+      and t.tombstoned_at is null and t.archived_at is null
+      and not exists (select 1 from public.tasks c where c.parent_task_id = t.id and c.archived_at is null and c.tombstoned_at is null)
+    group by t.project_id
+  ),
+  -- Milestone progress as get_project_milestones derives it (#2807: leaves only; archived tasks excluded).
+  milestone_progress as (
+    select m.id, m.project_id, m.target_date,
+      coalesce(m.input_pct,
+               count(t.id) filter (where t.status = 'Done') * 100.0 / nullif(count(t.id), 0),
+               0) as effective_pct,
+      count(t.id)::int as task_count
+    from public.project_milestones m
+    left join lateral (
+      select t.id, t.status from public.tasks t
+      where t.milestone_id = m.id and t.archived_at is null
+        and not exists (select 1 from public.tasks c where c.parent_task_id = t.id and c.archived_at is null and c.tombstoned_at is null)
+      union
+      select t.id, t.status from public.task_groups g
+      join public.tasks t on t.task_group_id = g.id
+      where g.milestone_id = m.id and g.archived_at is null and t.archived_at is null
+        and not exists (select 1 from public.tasks c where c.parent_task_id = t.id and c.archived_at is null and c.tombstoned_at is null)
+    ) t on true
+    where m.target_date is not null
+    group by m.id
+  ),
+  -- Overdue milestone: the project-detail rule — target date past, effective % under 100, and the phase started.
+  overdue_milestone_counts as (
+    select mp.project_id, count(*)::int as n
+    from milestone_progress mp cross join org_day d
+    where mp.target_date < d.today
+      and mp.effective_pct < 100
+      and (mp.effective_pct > 0 or mp.task_count > 0)
+    group by mp.project_id
+  ),
+  -- Overdue client invoices: the AR due-date rule (revenueDisplay.deriveArDueDate) over the open, unpaired rows.
+  invoice_due as (
+    select si.project_id,
+      case when si.received_date is not null then si.received_date + coalesce(c.erp_payment_terms_days, 30)
+           when si.erp_due_date is not null then si.erp_due_date
+           else si.invoice_date + coalesce(c.erp_payment_terms_days, 30) end as due_date
+    from public.sales_invoices si
+    left join public.companies c on c.id = si.customer_id and c.org_id = si.org_id
+    where si.status in ('Submitted','Unpaid') and si.paired_erp_invoice_id is null
+      -- 3115: a credit note or a settled balance (zero or below) is never overdue; an unknown balance still counts.
+      and (si.erp_outstanding_amount is null or round(si.erp_outstanding_amount, 2) > 0)
+      -- 3115: a balance that is only retention still held is not due (#2625), the same rule as my_home_needs. The ERP invoice reads the retention of its paired PMO claim.
+      and not exists (select 1 from public.claim_retention cr
+        where cr.org_id = si.org_id and cr.held > 0 and round(cr.held, 2) >= round(si.erp_outstanding_amount, 2)
+          and cr.claim_id = coalesce((select pmo.id from public.sales_invoices pmo where pmo.paired_erp_invoice_id = si.id and pmo.org_id = si.org_id limit 1), si.id))
+  ),
+  overdue_invoice_counts as (
+    select i.project_id, count(*)::int as n
+    from invoice_due i cross join org_day d
+    where i.project_id is not null and i.due_date is not null and i.due_date < d.today
+    group by i.project_id
+  ),
+  -- Waiting approvals: the project-scoped pending queues (a Requested procurement, a Submitted expense claim).
+  approval_queue as (
+    select q.project_id, sum(q.n)::int as n from (
+      select pr.project_id, count(*) as n from public.procurements pr
+       where pr.status = 'Requested' and pr.project_id is not null
+       group by pr.project_id
+      union all
+      select ec.project_id, count(*) as n from public.expense_claims ec
+       where ec.status = 'Submitted' and ec.project_id is not null
+       group by ec.project_id
+    ) q group by q.project_id
+  ),
+  -- The active population the screen lists (the active delivery set — the FE's ACTIVE_PROJECT_STATUSES, so Close
+  -- Out is NOT in it), with each signal and the budget-consumption ratio on the same guards as the at-risk rule
+  -- (null when it cannot be compared).
+  attention_basis as (
+    select p.id,
+      coalesce(ot.n, 0) as overdue_tasks,
+      coalesce(om.n, 0) as overdue_milestones,
+      coalesce(oi.n, 0) as overdue_invoices,
+      coalesce(aq.n, 0) as waiting_approvals,
+      case when p.has_active and p.active_budget > 0
+             and p.budget_currency = p.currency
+             and p.actual_currency = p.currency
+             and p.actual_complete and p.committed_complete
+           then (case when p.ledger_owned then p.actual else p.actual + p.committed end) / p.active_budget
+      end as budget_used_ratio
+    from project_money p
+    left join overdue_task_counts ot on ot.project_id = p.id
+    left join overdue_milestone_counts om on om.project_id = p.id
+    left join overdue_invoice_counts oi on oi.project_id = p.id
+    left join approval_queue aq on aq.project_id = p.id
+    where p.status::text = any(public.active_delivery_project_statuses())
+  ),
+  attention_scored as (
+    select b.*, (b.overdue_tasks + b.overdue_milestones + b.overdue_invoices) as overdue_items
+    from attention_basis b
+  ),
+  attention_ranked as (
+    select s.*,
+      (case when s.overdue_items > 0 then 1 else 0 end)
+      + (case when s.budget_used_ratio > 1 then 1 else 0 end)
+      + (case when s.waiting_approvals > 0 then 1 else 0 end) as attention_signals
+    from attention_scored s
+  )
+  select json_build_object(
+    'active_projects',(select count(*) from active),
+    'total_contract_value',case when (select count(*) from active_currency)<=1
+      then (select sum(contract_value) from active_currency) else null end,
+    'total_contract_value_by_currency',coalesce((select json_object_agg(currency,contract_value) from active_currency),'{}'::json),
+    'on_hand_value',case when (select count(*) from on_hand_currency)<=1
+      then (select sum(contract_value) from on_hand_currency) else null end,
+    'on_hand_value_by_currency',coalesce((select json_agg(to_jsonb(c) order by currency) from on_hand_currency c),'[]'::json),
+    'on_hand_contract_remaining',case when (select count(*) from on_hand_currency)<=1
+      then (select sum(contract_remaining) from on_hand_currency) else null end,
+    'on_hand_margin',case when (select count(*) from on_hand_currency)=0 then 0
+      when (select count(*) from on_hand_currency)=1
+      then (select case when contract_value<>0 then contract_remaining/contract_value else null end from on_hand_currency)
+      else null end,
+    'on_hand_realized_margin',case when (select count(*) from on_hand_currency)<=1 then (select sum(realized_margin_known) from on_hand_currency) else null end,
+    'on_hand_realized_margin_by_currency',coalesce((select json_agg(json_build_object('currency',currency,'known_amount',realized_margin_known,'known_billed_revenue',known_billed_revenue,'unknown_projects',unknown_projects) order by currency) from on_hand_currency),'[]'::json),
+    'on_hand_actual_known',case when (select count(*) from on_hand_currency)<=1 then (select actual_known from on_hand_currency) else null end,
+    'on_hand_actual_project_count',coalesce((select sum(actual_project_count) from on_hand_currency),0),
+    'on_hand_actual_project_total',coalesce((select sum(actual_project_total) from on_hand_currency),0),
+    'on_hand_actual_coverage_count',coalesce((select sum(actual_coverage_count) from on_hand_currency),0),
+    'on_hand_actual_coverage_total',coalesce((select sum(actual_coverage_total) from on_hand_currency),0),
+    'pipeline_total_value',case when (select count(*) from pipeline_currency)<=1 then (select sum(total_value) from pipeline_currency) else null end,
+    'pipeline_total_value_by_currency',coalesce((select json_agg(to_jsonb(c) order by currency) from pipeline_currency c),'[]'::json),
+    'pipeline_weighted_value',case when (select count(*) from pipeline_currency)=0 then 0 when (select count(*) from pipeline_currency)=1 then (select sum(weighted_value) from pipeline_currency) else null end,
+    'pipeline_projected_margin',case when (select count(*) from pipeline_currency)=0 then 0 when (select count(*) from pipeline_currency)=1 and (select no_active_budget from pipeline_currency)=0 then (select sum(forecast_margin)/nullif(sum(total_value),0) from pipeline_currency) else null end,
+    'projects_at_risk',(select n from attention),
+    'active_delivery_projects',(select active_delivery_projects from delivery_risk_summary),
+    'active_delivery_actual_project_count',(select active_delivery_actual_project_count from delivery_risk_summary),
+    'active_delivery_actual_project_total',(select active_delivery_actual_project_total from delivery_risk_summary),
+    'active_delivery_actual_coverage_count',(select active_delivery_actual_coverage_count from delivery_risk_summary),
+    'active_delivery_actual_coverage_total',(select active_delivery_actual_coverage_total from delivery_risk_summary),
+    'risk_unchecked_projects',(select risk_unchecked_projects from delivery_risk_summary),
+    'projects_by_status',coalesce((select json_agg(json_build_object('status',status,'count',c) order by status)
+      from (select status,count(*) c from public.projects where archived_at is null group by status) s),'[]'::json),
+    'procurements_by_status',coalesce((select json_agg(json_build_object('status',status,'count',c) order by status)
+      from (select status,count(*) c from public.procurements group by status) s),'[]'::json),
+    'top_projects',coalesce((select json_agg(t order by t.contract_value desc) from (
+      select p.id,p.name,coalesce(nullif(btrim(c.short_name),''),c.name) as client_name,
+        p.contract_value,p.currency,p.active_budget as budget,p.budget_currency,p.actual as spent,
+        p.committed,p.committed_complete,
+        p.actual_currency,p.actual_complete,p.actual_coverage_count,p.actual_coverage_total,p.realized_margin,p.status
+      from project_money p left join public.companies c on c.id=(select pr.client_id from public.projects pr where pr.id=p.id)
+      where p.status::text = any(public.on_hand_project_statuses()) or p.status::text = 'Internal Project'
+      order by p.contract_value desc limit 5
+    ) t),'[]'::json),
+    -- 0732 (#1418): the same project fields as top_projects, in attention order, over the whole active population.
+    'attention_projects',coalesce((select json_agg(t) from (
+      select p.id,p.name,coalesce(nullif(btrim(c.short_name),''),c.name) as client_name,
+        p.contract_value,p.currency,p.active_budget as budget,p.budget_currency,p.actual as spent,
+        p.committed,p.committed_complete,
+        p.actual_currency,p.actual_complete,p.actual_coverage_count,p.actual_coverage_total,p.realized_margin,p.status,
+        r.overdue_items,r.overdue_tasks,r.overdue_milestones,r.overdue_invoices,r.waiting_approvals,
+        coalesce(r.budget_used_ratio > 1, false) as over_budget,r.budget_used_ratio,r.attention_signals
+      from attention_ranked r
+      join project_money p on p.id = r.id
+      left join public.projects pr on pr.id = r.id
+      left join public.companies c on c.id = pr.client_id and c.org_id = pr.org_id
+      order by r.attention_signals desc, r.overdue_items desc, r.waiting_approvals desc,
+        r.budget_used_ratio desc nulls last, p.contract_value desc nulls last, r.id
+      limit 5
+    ) t),'[]'::json)
+  ));
+end $function$;
+
+-- labour_count_double_check of 3225
+create or replace function public.labour_count_double_check(p_from date) returns jsonb
+language plpgsql stable security definer set search_path = public, pg_temp as $$
+declare v_org uuid := public.labour_cost_gate();
+begin
+  perform public.assert_not_light();
+  if p_from is null then raise exception 'a start date is required' using errcode = '22023'; end if;
+  return (
+    with found as materialized (
+      select 'purchase'::text as kind, pr.id, pr.project_id, p.name as project_name, pr.title, v.name as party, paid.on_day as paid_on,
+             case when paid.undated then public.procurement_paid_pre_tax(pr) else public.procurement_paid_pre_tax_between(pr, p_from, null) end as amount
+        from public.procurements pr
+        join public.projects p on p.id = pr.project_id and p.org_id = v_org and p.currency = pr.currency
+        join public.organizations o on o.id = v_org and o.default_currency = p.currency
+        left join public.companies v on v.id = pr.vendor_id and v.org_id = v_org
+       cross join lateral (select count(*) as n, bool_or(y.date is null) as undated, max(y.date) as on_day
+                             from public.payments y
+                            where y.procurement_id = pr.id and y.org_id = v_org and y.status = 'Paid' and coalesce(y.erp_docstatus, 1) <> 2
+                              and y.erp_cancelled_at is null and (y.date is null or y.date >= p_from)) paid                 -- mut:double_window
+       where pr.org_id = v_org and pr.budget_category = 'Labor' and pr.origin is distinct from 'erp_link' and paid.n > 0
+         and not public.purchase_costs_as_stock(pr.id)
+      union all
+      select 'claim', c.id, c.project_id, p.name, c.title, null, d.on_day, c.amount
+        from public.expense_claims c
+        join public.projects p on p.id = c.project_id and p.org_id = v_org and p.currency = c.currency
+        join public.organizations o on o.id = v_org and o.default_currency = p.currency
+       cross join lateral (select coalesce(c.paid_on, (c.paid_at at time zone o.default_timezone)::date) as on_day) d
+       where c.org_id = v_org and c.kind = 'claim' and c.status = 'Paid' and c.budget_category = 'Labor' and (d.on_day is null or d.on_day >= p_from)
+    ), known as (select * from found where amount <> 0)
+    select jsonb_build_object('count', (select count(*) from known), 'total', (select round(coalesce(sum(amount), 0), 2)::text from known),
+      'rows', coalesce((select jsonb_agg(jsonb_build_object('kind', r.kind, 'id', r.id, 'project_id', r.project_id, 'project_name', r.project_name, 'title', r.title,
+                                                            'party', r.party, 'paid_on', r.paid_on, 'amount', round(r.amount, 2)::text) order by r.paid_on desc nulls last, r.id)
+                          from (select * from known order by paid_on desc nulls last, id limit 200) r), '[]')));
+end $$;
+
+drop function if exists public.claims_on_open_orders(uuid[]);
+drop function if exists public.claim_lines_in_spend_approval(uuid[]);
+drop index if exists public.expense_claim_lines_link_idx;
+drop function if exists public.claim_lines_in_project_cost(uuid[],text[]);
+drop function if exists public.claim_line_purchases(uuid, uuid[]);
+commit;

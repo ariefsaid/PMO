@@ -68,6 +68,8 @@ Open the project, then the **Budget** tab.
   in the rate.
 - **Labour before** the start date is a separate line with its hours and amount. It is not
   counted in project cost, so no total changes. The work order cost tables show the same line.
+- When a line of an expense claim names the purchase that it paid, project cost counts the spending once. The amount of
+  the purchase counts, also when the claim is higher or lower.
 - **Forecast** (a view beside **Budget vs actual**, available when an accounting system is
   connected or the project's own paid purchases are used) adds, per financial year, the **Cost
   to finish** the manager estimates and the **Forecast final**.
@@ -182,6 +184,8 @@ Buka proyek, lalu tab **Anggaran**.
 - **Tenaga kerja sebelum** tanggal mulai adalah baris tersendiri dengan jam dan jumlahnya. Baris
   ini tidak dihitung dalam biaya proyek, jadi tidak ada total yang berubah. Tabel biaya perintah
   kerja memuat baris yang sama.
+- Bila satu baris klaim biaya menyebut pembelian yang dibayarnya, biaya proyek menghitung pengeluaran
+  itu satu kali. Yang dihitung adalah jumlah pembelian, juga bila klaimnya lebih besar atau lebih kecil.
 - **Proyeksi** (tampilan di samping **Anggaran vs aktual**, tersedia bila sistem akuntansi
   terhubung atau pembelian yang sudah dibayar di PMO dipakai) menambahkan, per tahun fiskal,
   **Biaya penyelesaian** yang diestimasi manajer dan **Proyeksi akhir**.
