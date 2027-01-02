@@ -48008,6 +48008,31 @@
     },
     {
       "schema": "public",
+      "name": "dp_day_json",
+      "arguments": "p_day jsonb, p_pay boolean, p_people integer, p_machines integer",
+      "argumentNames": [
+        "p_day",
+        "p_pay",
+        "p_people",
+        "p_machines"
+      ],
+      "execute": false
+    },
+    {
+      "schema": "public",
+      "name": "dp_day_records",
+      "arguments": "p_org uuid, p_project uuid, p_date date, p_pay boolean, p_groups jsonb",
+      "argumentNames": [
+        "p_org",
+        "p_project",
+        "p_date",
+        "p_pay",
+        "p_groups"
+      ],
+      "execute": false
+    },
+    {
+      "schema": "public",
       "name": "dp_day_state",
       "arguments": "p_org uuid, p_projects uuid[], p_from date, p_to date",
       "argumentNames": [
@@ -48074,6 +48099,23 @@
     },
     {
       "schema": "public",
+      "name": "dp_left_out_seen",
+      "arguments": "p_org uuid, p_from date, p_to date, p_pay boolean",
+      "argumentNames": [
+        "p_org",
+        "p_from",
+        "p_to",
+        "p_pay",
+        "id",
+        "name",
+        "code",
+        "reason",
+        "records"
+      ],
+      "execute": false
+    },
+    {
+      "schema": "public",
       "name": "dp_may_read",
       "arguments": "p_project uuid",
       "argumentNames": [
@@ -48127,6 +48169,23 @@
     },
     {
       "schema": "public",
+      "name": "dp_period",
+      "arguments": "p_org uuid, p_projects uuid[], p_from date, p_to date, p_pay boolean, p_days boolean",
+      "argumentNames": [
+        "p_org",
+        "p_projects",
+        "p_from",
+        "p_to",
+        "p_pay",
+        "p_days",
+        "project_id",
+        "days",
+        "summary"
+      ],
+      "execute": false
+    },
+    {
+      "schema": "public",
       "name": "dp_person_rate_segments",
       "arguments": "p_org uuid, p_workers uuid[], p_from date, p_to date",
       "argumentNames": [
@@ -48143,6 +48202,36 @@
         "month_hours",
         "overtime_multiplier",
         "source"
+      ],
+      "execute": false
+    },
+    {
+      "schema": "public",
+      "name": "dp_read_date",
+      "arguments": "p jsonb, k text",
+      "argumentNames": [
+        "p",
+        "k"
+      ],
+      "execute": false
+    },
+    {
+      "schema": "public",
+      "name": "dp_read_period",
+      "arguments": "p jsonb, OUT p_from date, OUT p_to date",
+      "argumentNames": [
+        "p",
+        "p_from",
+        "p_to"
+      ],
+      "execute": false
+    },
+    {
+      "schema": "public",
+      "name": "dp_read_project",
+      "arguments": "p jsonb",
+      "argumentNames": [
+        "p"
       ],
       "execute": false
     },
@@ -48184,6 +48273,22 @@
         "currency",
         "advance_count",
         "outstanding"
+      ],
+      "execute": false
+    },
+    {
+      "schema": "public",
+      "name": "dp_unused_counts",
+      "arguments": "p_org uuid, p_projects uuid[], p_from date, p_to date",
+      "argumentNames": [
+        "p_org",
+        "p_projects",
+        "p_from",
+        "p_to",
+        "project_id",
+        "work_date",
+        "people",
+        "machines"
       ],
       "execute": false
     },

@@ -1,0 +1,9 @@
+{
+  "definer_functions": [
+    "dp_day_records(uuid,uuid,date,boolean,jsonb)",
+    "dp_left_out_seen(uuid,date,date,boolean)",
+    "dp_period(uuid,uuid[],date,date,boolean,boolean)",
+    "dp_read_project(jsonb)",
+    "dp_unused_counts(uuid,uuid[],date,date)"
+  ]
+}
