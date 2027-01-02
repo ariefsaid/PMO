@@ -22,7 +22,7 @@
 --   mut:dp_import_after .......... 'REQ-09 each import reason'
 begin;
 create extension if not exists pgtap;
-select plan(131);
+select plan(133);
 
 -- ── fixture: two organisations, one person for each right ───────────────────────────────────────────
 insert into organizations (id, name, default_currency, default_timezone, built_in_roles_enabled) values
@@ -356,6 +356,8 @@ select is((select coalesce(name, 'app name') || ' ' || mark from dp_cost_groups(
 select is(pg_temp.grp('{"group_key":"lunch","name":null,"mark":"fixed"}') || ', ' || pg_temp.grp('{"group_key":"fuel","name":null,"mark":"red"}') || ', ' || pg_temp.grp(jsonb_build_object('group_key', 'fuel', 'name', repeat('x', 61), 'mark', 'fixed')),
   'P0002 DP_NOT_FOUND, 22023 a cost group is fixed or variable, 22023 the name of a cost group has at most 60 characters', 'REQ-38 another key, mark or a long name is refused');
 select is((select string_agg(distinct action, ', ') from audit_events where org_id = pg_temp.id('00a')::uuid and action ~ '^(fuel_price|daily_)'), 'daily_cost_group.save, daily_profit_settings.save, fuel_price.archive, fuel_price.save', 'each setting is in the audit log');
+select is(pg_temp.call('c1', $$select public.save_daily_cost_group('{"group_key":"fuel","name":"Other fuel","mark":"fixed"}')$$), 'ok', 'INV-2 the Admin of another organisation saves a cost group');
+select is((select coalesce(name, 'app name') || ' ' || mark from dp_cost_groups(pg_temp.id('00a')::uuid) where group_key = 'fuel') || ', ' || (select name || ' ' || mark from dp_cost_groups(pg_temp.id('00b')::uuid) where group_key = 'fuel'), 'app name variable, Other fuel fixed', 'INV-2 that save changes the cost group of its own organisation only');
 
 -- ── the days that a bill covers ─────────────────────────────────────────────────────────────────────
 delete from dp_bill_covers;
