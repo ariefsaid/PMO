@@ -11,7 +11,6 @@
 create function public.labour_rate_read_gate() returns uuid
 language plpgsql stable security definer set search_path = public, pg_temp as $$
 begin
-  perform public.assert_not_light();
   if not public.is_active_member() or public.auth_role() is null or public.auth_role() not in ('Admin', 'Finance', 'Executive') then
     raise exception 'not authorized' using errcode = '42501';
   end if;
@@ -119,8 +118,11 @@ revoke all on function public.labour_rate_entries(uuid, date, uuid, uuid) from p
 
 create function public.labour_rate_people() returns jsonb
 language plpgsql stable security definer set search_path = public, pg_temp as $$
-declare v_org uuid := public.labour_rate_read_gate(); v_today date := public.org_today(v_org);
+declare v_org uuid; v_today date;
 begin
+  perform public.assert_not_light();
+  v_org := public.labour_rate_read_gate();
+  v_today := public.org_today(v_org);
   return (select jsonb_build_object('as_of', v_today, 'unpriced_people', count(*) filter (where e.hours > 0), 'unpriced_hours', round(coalesce(sum(e.hours), 0), 2)::text,
                                     'people', coalesce(jsonb_agg(e.entry order by lower(e.name), e.entry->>'code', e.entry->>'worker_id', e.entry->>'profile_id'), '[]'))
             from public.labour_rate_entries(v_org, v_today) e);
@@ -131,8 +133,10 @@ grant execute on function public.labour_rate_people() to authenticated, service_
 -- One person, by people row or by login. A login with a people row answers as that person. Former people can be read.
 create function public.labour_person_rates(p_worker uuid, p_profile uuid) returns jsonb
 language plpgsql stable security definer set search_path = public, pg_temp as $$
-declare v_org uuid := public.labour_rate_read_gate(); w public.people%rowtype; v_login uuid := p_profile; v_keys uuid[]; v_person jsonb;
+declare v_org uuid; w public.people%rowtype; v_login uuid := p_profile; v_keys uuid[]; v_person jsonb;
 begin
+  perform public.assert_not_light();
+  v_org := public.labour_rate_read_gate();
   if num_nonnulls(p_worker, p_profile) <> 1 then raise exception 'give a worker or a login' using errcode = '22023'; end if;
   select * into w from public.people x where x.org_id = v_org and (x.id = p_worker or x.profile_id = p_profile)
    order by (x.archived_at is null) desc, x.archived_at desc, x.id limit 1;

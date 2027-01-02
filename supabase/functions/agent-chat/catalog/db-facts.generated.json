@@ -53179,6 +53179,13 @@
     },
     {
       "schema": "public",
+      "name": "labour_rate_login_link",
+      "arguments": "",
+      "argumentNames": null,
+      "execute": false
+    },
+    {
+      "schema": "public",
       "name": "labour_rate_observed",
       "arguments": "r labour_cost_rates",
       "argumentNames": [

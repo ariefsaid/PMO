@@ -84,7 +84,7 @@ export function ServerPreview<Input>({ wiz, descriptor }: StepProps<Input>) {
         );
       },
     })),
-    { key: '$effect', header: t('import:server.effect', 'What happens'), kind: 'text', size: 300, exportValue: (row) => row.effect, cell: (row) => <span className={cn('break-words', row.case === 'refused' && 'text-destructive-text', row.case === 'unchanged' && 'text-muted-foreground')}>{row.effect}</span> },
+    { key: '$effect', stickyEnd: true, header: t('import:server.effect', 'What happens'), kind: 'text', size: 300, minSize: 260, exportValue: (row) => row.effect, cell: (row) => <span className={cn('break-words', row.case === 'refused' && 'text-destructive-text', row.case === 'unchanged' && 'text-muted-foreground')}>{row.effect}</span> },
   ];
 
   // While the check runs the same table holds grey shapes, so nothing moves when the answers come.

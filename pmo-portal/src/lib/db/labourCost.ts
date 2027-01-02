@@ -296,21 +296,21 @@ const toPerson = (p: PersonJson): LabourRatePerson => ({
 });
 
 /** The generated types do not describe the JSON these functions answer with, so the shape is named here. */
-async function jsonRpc<T>(name: string, args?: Record<string, unknown>): Promise<T> {
-  const { data, error } = await (supabase.rpc as unknown as (n: string, a?: Record<string, unknown>) => Promise<{ data: T; error: unknown }>)(name, args);
+async function answerOf<T>(call: PromiseLike<{ data: unknown; error: unknown }>): Promise<T> {
+  const { data, error } = await call;
   if (error) throw toAppError(error);
-  return data;
+  return data as T;
 }
 
 /** Everyone PMO can price, with the rate that applies today and the approved hours that have none. */
 export async function getLabourRatePeople(): Promise<LabourRatePeople> {
-  const d = await jsonRpc<PeopleJson>('labour_rate_people');
+  const d = await answerOf<PeopleJson>(supabase.rpc('labour_rate_people'));
   return { asOf: d.as_of, unpricedPeople: d.unpriced_people, unpricedHours: d.unpriced_hours, people: d.people.map(toPerson) };
 }
 
 /** One person's rates with the hours each one priced, and who changed them (never an amount). */
 export async function getLabourPersonRates(key: LabourPersonKey): Promise<LabourPersonRates> {
-  const d = await jsonRpc<PersonRatesJson>('labour_person_rates', { p_worker: key.workerId, p_profile: key.workerId ? null : key.profileId });
+  const d = await answerOf<PersonRatesJson>(supabase.rpc('labour_person_rates', { p_worker: key.workerId as string, p_profile: (key.workerId ? null : key.profileId) as string }));
   return {
     person: { ...toPerson(d.person), email: d.person.email },
     rates: d.rates.map((r) => ({
@@ -327,7 +327,7 @@ export async function saveLabourPersonRate(i: LabourRateInput, version: string, 
   const problem = validateRateInput(i);
   if (problem) throw new AppError(problem, 'validation');
   const { subject_kind: _kind, role_key: _role, person_id: _person, ...values } = rateValues(i);
-  await jsonRpc('save_labour_person_rate', {
+  await answerOf(supabase.rpc('save_labour_person_rate', {
     p: { ...values, ...(i.workerId ? { worker_id: i.workerId } : { person_id: i.personId }), ...(rateId ? { rate_id: rateId } : {}) }, p_version: version,
-  });
+  }));
 }

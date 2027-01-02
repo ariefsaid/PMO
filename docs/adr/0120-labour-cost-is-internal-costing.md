@@ -30,3 +30,14 @@ date: 2026-11-21
 Rates are wage-sensitive: Admin, Finance and Executive read them; a Project Manager sees amounts, never a rate or a person.
 Project margin excludes labour until a later decision brings it into the ledger view. The amendment of 2026-12-30 to
 point 2 is that decision for organisations whose pay does not come from a connected accounting system.
+
+## Amendment, 30 December 2026: an own rate names a person in the people list (3200 to 3206)
+- A person rate is an **own rate**. It names a person in the people list, so a person without a login can have one. A login
+  without a people row keeps its rate on the login until it is linked.
+- An own rate comes first. Without one, a timesheet takes the role rate and attendance takes the class rate. Head counts keep the class rate.
+- A vendor's worker has no labour cost. The vendor's bill is the cost.
+- `labour_cost_lines` is the one function that prices an hour. Every other read and every history lock uses it.
+- A change is refused only when it alters an approved hour that has a price, for timesheets and for attendance. The refusal names
+  the first date that is free.
+- `labour_cost_changes` records who changed a rate or the switch, and when. It never holds an amount.
+- A Project Manager sees timesheet money as one row for each source, work order and discipline, without class or hours.
