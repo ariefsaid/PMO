@@ -7,7 +7,7 @@
 --   4. any other rest is one row with recordId null: a bill that changed an estimate, or cost that no single record carries;
 --   5. hours of people paid by the day or hour are priced without overtime. When those amounts do not add up to the group, none is shown.
 -- A group with nothing to say has no record, and a group that could not be read has none. Litres on a machine, while fuel costs come from stock,
--- come back as a record without an amount, for information.
+-- come back as a record without an amount, for information. So does an expense line whose purchase carries the spending (countedWithPurchase).
 -- A label is text from the records: a name, an item, a machine, a document number. It is never a translated word.
 --
 -- Without the pay right (REQ-29, INV-4): dp_day_records does not read people at all. Each people group is one people_total row without hours. A machine
@@ -170,7 +170,7 @@ begin
     select 'expenses' as group_key, 'expense' as kind, l.id as record_id,
            concat_ws(' · ', c.claim_number, l.expense_type::text, case when p_pay then l.description end) as label, null::numeric as hours,   -- mut:dpr_expense_text
            case when c.currency = v_currency and not v_foreign then l.amount end as amount, false as is_estimate, false as unused, false as missing,
-           c.currency <> v_currency or v_foreign as is_foreign, false as info
+           c.currency <> v_currency or v_foreign as is_foreign, l.id in (select public.dp_lines_paid_by_purchase(p_org, array[p_project], p_date, p_date)) as info  -- mut:dp_line_shown. Its purchase carries the spending (3290)
       from public.expense_claims c join public.expense_claim_lines l on l.claim_id = c.id and l.org_id = p_org
      where c.org_id = p_org and c.project_id = p_project and c.kind = 'claim' and c.status in ('Approved', 'Paid') and l.expense_date = p_date
   ),
@@ -210,7 +210,7 @@ begin
   )
   select coalesce(jsonb_agg(jsonb_build_object('groupKey', s.group_key, 'kind', s.kind, 'recordId', s.record_id, 'label', s.label, 'hours', s.hours,
            'amount', case when p_pay or not s.unused then s.amount end,                                            -- mut:dpr_unused_machine
-           'isEstimate', s.is_estimate, 'unused', s.unused, 'missing', s.missing, 'foreign', s.is_foreign)
+           'isEstimate', s.is_estimate, 'unused', s.unused, 'missing', s.missing, 'foreign', s.is_foreign, 'countedWithPurchase', s.kind = 'expense' and s.n = 1000001)
            order by g.sort, s.n >= 1000000, s.amount desc nulls last, s.label, s.record_id), '[]'::jsonb)
     from settled s join public.dp_cost_groups(p_org) g on g.group_key = s.group_key);
 end $$;
