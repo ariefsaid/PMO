@@ -1,0 +1,10 @@
+{
+  "definer_functions": [
+    "cancel_equipment_home_project(uuid)",
+    "cancel_people_home_project(uuid)",
+    "dp_home_answer(uuid,text,uuid)",
+    "dp_home_import_cases(uuid,text,jsonb,boolean,boolean)",
+    "dp_home_rows(uuid,text,uuid)",
+    "dp_project_takes_homes(uuid,uuid)"
+  ]
+}
