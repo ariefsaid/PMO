@@ -7,14 +7,14 @@
 --   mut:pay_undecided ...... 'a sent list is not paid'
 --   mut:pay_not_now ........ 'a Not now line is not paid'
 --   mut:pay_state .......... 'a paid line takes no second payment'
---   mut:pay_claim_over / claim_full .... 'a claim is paid in full and no more'
---   mut:pay_refusal / payer .. 'the requester of a request does not pay it'
---   mut:pay_gate / allowed ... 'a purchase that is not ready for payment is refused'
---   mut:pay_approver ....... 'the person who approved the amount does not pay, also not a second bill'
---   mut:pay_currency ....... 'a bill in another currency than its purchase is refused'
---   mut:pay_ceiling ........ 'bills above the approved amount stop every payment'
+--   mut:pay_over / pay_claim_full .... 'a claim is paid in full and no more'
+--   mut:pay_refusal, and pr_pay_payer in 3243 .. 'the requester of a request does not pay it'
+--   mut:pr_pay_gate / pr_pay_allowed in 3243 ... 'a purchase that is not ready for payment is refused'
+--   mut:pr_pay_approver in 3243 ....... 'the person who approved the amount does not pay, also not a second bill'
+--   mut:pr_pay_currency in 3243 ....... 'a bill in another currency than its purchase is refused'
+--   mut:pr_pay_ceiling in 3243 ........ 'bills above the approved amount stop every payment'
 --   mut:pay_over ........... 'a payment above the open amount is refused'
---   mut:pay_active ......... 'a part-paid line stays on the list'
+--   mut:pl_finish_line in 3251 ......... 'a part-paid line stays on the list'
 begin;
 create extension if not exists pgtap;
 select no_plan();

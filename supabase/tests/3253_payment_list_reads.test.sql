@@ -20,6 +20,7 @@
 --   mut:read_detail_refusal ...... 'the line says why this person may not pay it'
 --   mut:read_detail_order ........ 'the lines stand in the order of the list'
 --   mut:read_detail_choices ...... 'the deciders to choose from'
+--   mut:read_detail_remove ... 'only Finance takes a line off a decided list'. The read_*_billing lines are in 3250_payment_list_billing_officer.
 begin;
 create extension if not exists pgtap;
 select no_plan();
