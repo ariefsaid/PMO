@@ -78,3 +78,12 @@ describe('validateFileSignature', () => {
     expect(await validateFileSignature(bytes('a.csv', 1, 2, 3))).toEqual({ ok: true });
   });
 });
+
+describe('fileRefusal', () => {
+  it('names the reason, with the limit of the caller', () => {
+    expect(fileRefusal({ name: 'a.PDF', size: 10 }, 10)).toBeNull();
+    expect(fileRefusal({ name: 'a.pdf', size: 11 }, 10)).toBe('size');
+    expect(fileRefusal({ name: 'a.exe', size: 1 }, 10)).toBe('type');
+    expect(fileRefusal({ name: 'pdf', size: 1 }, 10)).toBe('type');
+  });
+});

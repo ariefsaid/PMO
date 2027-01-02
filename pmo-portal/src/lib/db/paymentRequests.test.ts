@@ -4,7 +4,8 @@ const h = vi.hoisted(() => ({ rpc: vi.fn(), upload: vi.fn(), remove: vi.fn(), si
 vi.mock('@/src/lib/supabase/client', () => ({ supabase: { rpc: h.rpc, storage: { from: h.from } } }));
 
 import { AppError } from '@/src/lib/appError';
-import { CLIENT_FUNCTIONS, MAX_FILE_BYTES } from '@/src/lib/paymentRequests/contract';
+import { MAX_FILE_BYTES } from '@/src/lib/paymentRequests/contract';
+import { CLIENT_FUNCTIONS } from '@/src/lib/paymentRequests/contract.testkit';
 import { accountingReferenceRepository } from '@/src/lib/repositories/accountingReferences';
 import { paymentListRepository } from '@/src/lib/repositories/paymentLists';
 import { paymentRequestRepository } from '@/src/lib/repositories/paymentRequests';

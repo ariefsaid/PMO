@@ -33,7 +33,6 @@ import { PausedNotice } from './PausedNotice';
 import { RequestFormEditor } from './RequestFormEditor';
 import { RequestHistory } from './RequestHistory';
 import { RequiredDocumentRows } from './RequiredDocumentRows';
-import { invoiceTotal } from './requestForm';
 import { pageBadge } from './requestState';
 import { ReferenceField } from './slots/ReferenceField';
 import { DocumentCheck } from './steps/DocumentCheck';
@@ -43,7 +42,7 @@ import { useMoveRoute } from './steps/moveRoute';
 import { LinkOrder } from './steps/LinkOrder';
 import { ReturnedForm } from './steps/ReturnedForm';
 import { StepActions } from './steps/StepActions';
-import { heldStep, STEP_SETTINGS_PATH } from './steps/stepModel';
+import { heldStep, requestMoney, STEP_SETTINGS_PATH } from './steps/stepModel';
 import { StepStrip } from './steps/StepStrip';
 import { TakeOver } from './steps/TakeOver';
 import { TaxCheck } from './steps/TaxCheck';
@@ -165,10 +164,8 @@ const RequestRecord: React.FC<{ detail: PaymentRequestDetail }> = ({ detail }) =
   const name = nameOf(detail, t('page.untitled', 'Request without a description'));
   const currency = request.currency ?? '';
   const money = (value: number | null) => (value === null || !currency ? '—' : formatCurrency(value, currency));
-  const amount = request.amount === null ? null : Number(request.amount);
-  const tax = Number(request.tax_amount ?? 0);
-  const inclusive = request.tax_treatment === 'inclusive';
-  const total = amount === null ? null : invoiceTotal({ amount: String(amount), taxAmount: String(tax), taxTreatment: inclusive ? 'inclusive' : 'exclusive' }) ?? (inclusive ? amount : amount + tax);
+  const invoice = requestMoney(request);
+  const total = request.amount === null ? null : invoice.total;
   const nobody = detail.stuck;
   const myStep = heldStep(detail)?.step;
   // The bill waits for the connected system. When that system refused it or made another amount, `StepMessages` says so.
@@ -216,9 +213,9 @@ const RequestRecord: React.FC<{ detail: PaymentRequestDetail }> = ({ detail }) =
     { label: t('term.invoiceDate', 'Invoice date'), value: request.invoice_date ? formatDay(request.invoice_date) : '—' },
     // The amounts of a check stand in its own card. That card has no tax for the project approver on a phone.
     ...(myStep && myStep !== 'documents' ? [] : [
-      { label: t('page.beforeTax', 'Before tax'), value: money(amount === null ? null : inclusive ? Math.round((amount - tax) * 100) / 100 : amount) },
+      { label: t('page.beforeTax', 'Before tax'), value: money(request.amount === null ? null : invoice.net) },
     ]),
-    ...(myStep && myStep !== 'documents' && !(phone && myStep === 'project') ? [] : [{ label: t('page.vat', 'VAT'), value: money(tax) }]),
+    ...(myStep && myStep !== 'documents' && !(phone && myStep === 'project') ? [] : [{ label: t('page.vat', 'VAT'), value: money(invoice.tax) }]),
     { label: t('term.category', 'Budget category'), value: request.budget_category ? budgetCategoryLabel(request.budget_category, t) : '—' },
     ...(request.payment_channel_name ? [{ label: t('term.channel', 'Payment channel'), value: request.payment_channel_name }] : []),
   ];

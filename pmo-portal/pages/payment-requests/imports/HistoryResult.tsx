@@ -16,6 +16,7 @@ import { isValidCalendarDate } from '@/src/lib/export/cellType';
 import { formatCurrency, formatDay, formatNumberWhole } from '@/src/lib/format';
 import { buildFailedRowsWorkbook } from '@/src/lib/import/failedRowsFile';
 import { historyStateOf, paymentHistoryWords, willLoad, type HistoryImportSession } from '@/src/lib/import/paymentHistoryDescriptor';
+import { minusMoney } from '@/src/lib/moneyCents';
 import type { PaymentHistoryImportResult, PaymentHistoryImportRow } from '@/src/lib/paymentRequests/contract';
 import { checkPaymentRequestImportLinks } from '@/src/lib/repositories/paymentRequestImportLinks';
 import { RequestDialog } from './RequestDialog';
@@ -180,7 +181,7 @@ function ResultBody({ result, counts, session, links }: { result: PaymentHistory
     ? t('paymentRequestsImport:history.totals.refused', '{{key}} refused', { key: row.source_row_id ?? row.n })
     : t('paymentRequestsImport:history.totals.leftOut', '{{key}} left out', { key: row.source_row_id ?? row.n }))).join(', ');
   const money = (amount: number, total: Total) => <span className="whitespace-nowrap tabular-nums">{formatCurrency(amount, total.currency, { precision: Number.isInteger(amount) ? 'whole' : 'minor' })}</span>;
-  const gap = (total: Total) => Math.round((total.source_amount - total.stored_amount) * 100) / 100;
+  const gap = (total: Total) => minusMoney(total.source_amount, total.stored_amount);
   const totalColumns: Column<Total>[] = [
     { key: 'project', header: label.project_code, kind: 'primary', cell: (row) => row.project_code ?? overhead },
     { key: 'source', header: t('paymentRequestsImport:history.totals.source', 'Amount in the file'), kind: 'money', align: 'num', cell: (row) => money(row.source_amount, row) },

@@ -16,7 +16,7 @@ import { cn } from '@/src/components/shadcn/cn';
 import { usePaymentRequestMutations, usePaymentRequestSettings } from '@/src/hooks/useProcurementRecords';
 import { useAssignableProfiles } from '@/src/hooks/useTasks';
 import { toAppError } from '@/src/lib/appError';
-import type { PaymentRequestNamedStep, PaymentRequestSettings, PersonName } from '@/src/lib/paymentRequests/contract';
+import { NAMED_STEPS, type PaymentRequestNamedStep, type PaymentRequestSettings, type PersonName } from '@/src/lib/paymentRequests/contract';
 import { useRefusalLine } from '@/src/lib/refusals';
 
 // This screen shares no module with the request page: a shared module becomes one more script file of the build.
@@ -27,7 +27,6 @@ const Note: React.FC<{ tone?: 'plain' | 'warning' | 'error'; icon?: IconName; ti
     <div className="min-w-0 flex-1 break-words"><p className="font-semibold">{title}</p>{children != null && <div>{children}</div>}</div>
   </StatusNotice>
 );
-const STEPS: readonly PaymentRequestNamedStep[] = ['documents', 'tax', 'finance'];
 type SwitchKey = 'documents_check_on' | 'tax_check_on' | 'skip_project_approval' | 'fast_track_enabled';
 const INPUT_OF = { documents_check_on: 'documentsCheckOn', tax_check_on: 'taxCheckOn', skip_project_approval: 'skipProjectApproval', fast_track_enabled: 'fastTrackEnabled' } as const;
 const idsOf = (people: readonly PersonName[]) => people.map((person) => person.id);
@@ -67,13 +66,13 @@ const Loaded: React.FC<{ saved: PaymentRequestSettings; title: string }> = ({ sa
   const isOn = (key: SwitchKey) => switches[key] ?? saved[key];
   const peopleOf = (step: PaymentRequestNamedStep) => people[step] ?? saved.step_people[step];
   const changedSwitches = (Object.keys(switches) as SwitchKey[]).filter((key) => switches[key] !== saved[key]);
-  const changedPeople = STEPS.filter((step) => people[step] && !sameIds(people[step], saved.step_people[step]));
+  const changedPeople = NAMED_STEPS.filter((step) => people[step] && !sameIds(people[step], saved.step_people[step]));
   const profileOf = (id: string) => profiles.data?.find((profile) => profile.id === id);
   const inactive = (id: string) => { const profile = profileOf(id); return Boolean(profile && profile.status !== 'active'); };
   const wrongRole = (id: string) => { const profile = profileOf(id); return Boolean(profile && profile.status === 'active' && !APPROVER_ROLES.includes(profile.role)); };
   const asked = (step: PaymentRequestNamedStep) => step === 'finance' || isOn(step === 'documents' ? 'documents_check_on' : 'tax_check_on');
   const skipRefused = isOn('skip_project_approval') && !isOn('documents_check_on') && !isOn('tax_check_on');
-  const blockedPerson = STEPS.some((step) => asked(step) && peopleOf(step).some((person) => wrongRole(person.id)));
+  const blockedPerson = NAMED_STEPS.some((step) => asked(step) && peopleOf(step).some((person) => wrongRole(person.id)));
   const change = () => { setDone(null); setFailed(null); };
 
   const save = async () => {
@@ -125,7 +124,7 @@ const Loaded: React.FC<{ saved: PaymentRequestSettings; title: string }> = ({ sa
           {done.stuck > 0 && <Note tone="warning" title={t('settings.stuckTitle', { count: done.stuck, defaultValue_one: '{{count}} request waits without a holder', defaultValue_other: '{{count}} requests wait without a holder' })}>{t('settings.stuck', 'Add another person. These requests open again for the new person.')}</Note>}
           <p className="text-control text-muted-foreground">{t('settings.decisionsStay', 'Decisions already taken do not change.')}</p>
         </>)}>
-      {STEPS.map((step) => {
+      {NAMED_STEPS.map((step) => {
         const wrong = peopleOf(step).filter((person) => wrongRole(person.id));
         return (
           <div key={step} data-testid={`step-setting-${step}`}>

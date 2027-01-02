@@ -2,7 +2,7 @@ import React from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, renderHook, waitFor } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { CLIENT_FUNCTIONS } from '@/src/lib/paymentRequests/contract';
+import { CLIENT_FUNCTIONS } from '@/src/lib/paymentRequests/contract.testkit';
 
 const calls = vi.hoisted(() => [] as [string, unknown[]][]);
 const session = vi.hoisted(() => ({ orgId: 'org-1' as string | undefined }));
