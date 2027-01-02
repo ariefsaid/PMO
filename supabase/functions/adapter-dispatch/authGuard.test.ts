@@ -40,6 +40,10 @@ function fakeClient(opts: {
   payer?: { data?: unknown; error: { code: string; message: string } | null };
   /** Collects what the payer guard asked. */
   payerAsked?: unknown[];
+  /** What payment_request_erp_bill_refusal answers: null lets the bill go on. */
+  bill?: { data?: unknown; error: { code: string; message: string } | null };
+  /** Collects what the bill rule asked. */
+  billAsked?: unknown[];
 }): AuthorizationClient {
   const actorId = opts.actorId ?? 'user-1';
   return {
@@ -61,6 +65,10 @@ function fakeClient(opts: {
       if (fn === 'payment_request_payer_refusal') {
         opts.payerAsked?.push(args);
         return (opts.payer ?? { data: null, error: null }) as { data: unknown; error: { code: string; message: string } | null };
+      }
+      if (fn === 'payment_request_erp_bill_refusal') {
+        opts.billAsked?.push(args);
+        return (opts.bill ?? { data: null, error: null }) as { data: unknown; error: { code: string; message: string } | null };
       }
       return { data: null, error: { code: 'P0001', message: `unknown rpc: ${fn}` } };
     },
@@ -698,6 +706,32 @@ Deno.test('a replayed payment is refused when the payer check fails or gives no 
     const res = await checkOutboxReplayAuthorization(fakeClient({ domainOwned: true, role: 'Finance', payer }), 'org-1', paymentRow);
     assertEquals([res.ok, res.status], [false, 422]);
   }
+});
+
+Deno.test('a replayed change of a payment asks the same rules, and one that cannot be read is held', async () => {
+  const res = await checkOutboxReplayAuthorization(fakeClient({ domainOwned: true, role: 'Finance' }), 'org-1', { ...paymentRow, operation: 'update' });
+  assertEquals([res.ok, res.status], [false, 422]);
+  assert(res.message.includes('payment-request-payer-check-failed'), res.message);
+});
+
+// A queued bill waits for the next run, so the rules are asked again before it can make a new ERP document.
+const billRow = { ...paymentRow, id: 'ob-bill', pmoRecordId: 'req-1', payload: { id: 'req-1', erp_doc_kind: 'purchase-invoice', procurementId: 'proc-1', paymentRequestId: 'req-1' } as Record<string, unknown> };
+for (const state of ['pending', 'failed']) {
+  for (const code of ['PR_ERP_OWNED', 'PR_ERP_ONE_BILL']) {
+    Deno.test(`a replayed ${state} bill is refused on ${code}`, async () => {
+      const billAsked: unknown[] = [];
+      const res = await checkOutboxReplayAuthorization(
+        fakeClient({ domainOwned: true, role: 'Finance', billAsked, bill: { data: `${code}: a sentence`, error: null } }), 'org-1', { ...billRow, state });
+      assertEquals([res.ok, res.status], [false, 422]);
+      assert(res.message.includes('ob-bill') && res.message.includes(code), res.message);
+      assertEquals(billAsked, [{ p_org_id: 'org-1', p_creates: true, p_record_id: 'req-1', p_key: null, p_procurement_id: 'proc-1', p_payment_request_id: 'req-1' }]);
+    });
+  }
+}
+Deno.test('a replayed bill goes on when nothing refuses it, and is held when the rule gives no answer', async () => {
+  assertEquals((await checkOutboxReplayAuthorization(fakeClient({ domainOwned: true, role: 'Finance' }), 'org-1', billRow)).ok, true);
+  assertEquals((await checkOutboxReplayAuthorization(fakeClient({ domainOwned: true, role: 'Finance', bill: { error: null } }), 'org-1', billRow)).ok, false);
+  assertEquals((await checkOutboxReplayAuthorization(fakeClient({ domainOwned: true, role: 'Finance', bill: { data: 'PR_ERP_ONE_BILL: x', error: null } }), 'org-1', { ...billRow, state: 'committed' })).ok, true);
 });
 
 Deno.test('the payer check runs for no other replay, and not for money that is already in the ERP', async () => {

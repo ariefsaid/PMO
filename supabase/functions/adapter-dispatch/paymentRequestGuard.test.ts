@@ -1,8 +1,9 @@
-// The payer guard of payment requests, and the preparation of the ERP bill of an approved request.
-// payment_request_payer_refusal is a test double here: another part of the epic writes its body.
+// The payer guard of payment requests, the rules for each payment and bill command, and the preparation of the ERP bill of an approved request.
+// The functions of the database are test doubles here: their bodies have pgTAP tests.
 import { describe, it } from '@std/testing/bdd';
-import { assertEquals, assertStringIncludes } from '@std/assert';
-import { enforcePaymentRequestPayer, preparePaymentRequestBill, type PaymentRequestClient } from './paymentRequestGuard.ts';
+import { assertEquals, assertRejects, assertStringIncludes } from '@std/assert';
+import { AppError } from '../../../pmo-portal/src/lib/appError.ts';
+import { checkPaymentRequestRules, enforcePaymentRequestPayer, preparePaymentRequestBill, type PaymentRequestClient } from './paymentRequestGuard.ts';
 
 const ORG = '11111111-1111-4111-8111-111111111111';
 const ACTOR = '22222222-2222-4222-8222-222222222222';
@@ -59,6 +60,126 @@ describe('enforcePaymentRequestPayer', () => {
   }
 });
 
+describe('checkPaymentRequestRules', () => {
+  const PAYMENT = '66666666-6666-4666-8666-666666666666';
+  const OTHER_PURCHASE = '77777777-7777-4777-8777-777777777777';
+  const OTHER_BILL = '88888888-8888-4888-8888-888888888888';
+  interface World {
+    operation: string; record?: Record<string, unknown>; kind?: string; domain?: string; tier?: string; key?: string;
+    payer?: (args: Record<string, unknown>) => string | null; approver?: unknown; bill?: Answer;
+    /** The rows that each table answers. */
+    rows?: Record<string, unknown>;
+  }
+  const ask = async (w: World) => {
+    const asked: Array<[string, Record<string, unknown>]> = [];
+    const filters: unknown[] = [];
+    const rows: Record<string, unknown> = { payments: { procurement_id: PURCHASE, invoice_id: INVOICE }, ...w.rows };
+    const client = {
+      rpc: (fn: string, args: Record<string, unknown>) => {
+        asked.push([fn, args]);
+        if (fn === 'payment_request_payer_refusal') return Promise.resolve({ data: w.payer?.(args) ?? null, error: null });
+        if (fn === 'procurement_amount_approver') return Promise.resolve({ data: 'approver' in w ? w.approver : false, error: null });
+        return Promise.resolve(w.bill ?? { data: null, error: null });
+      },
+      from: (table: string) => {
+        const answer = () => Promise.resolve({ data: rows[table] ?? null, error: null });
+        const query = { select: () => query, eq: (column: string, value: unknown) => { filters.push([table, column, value]); return query; },
+          in: () => ({ limit: answer }), maybeSingle: answer };
+        return query;
+      },
+    };
+    const record = { id: PAYMENT, erp_doc_kind: w.kind ?? 'payment', ...w.record };
+    const result = await checkPaymentRequestRules(client as never, ORG, w.tier ?? 'erpnext', ACTOR,
+      { domain: w.domain ?? 'procurement', operation: w.operation, record, idempotencyKey: w.key }, 20);
+    return { result, asked, filters };
+  };
+  const PAYS: Array<[string, string, Record<string, unknown>]> = [
+    ['a create', 'create', { procurementId: PURCHASE, invoiceId: INVOICE }], ['an update', 'update', {}], ['a submit', 'transition', { verb: 'submit' }],
+    ['an amend', 'transition', { verb: 'amend' }], ['a verb that is not known', 'transition', { verb: 'settle' }], ['a transition without a verb', 'transition', {}],
+  ];
+
+  for (const [what, operation, record] of PAYS) {
+    it(`the person who requested or approved the bill is refused: ${what} of a payment`, async () => {
+      for (const code of ['PR_PAYER_REQUESTER', 'PR_PAYER_APPROVER']) {
+        const { result } = await ask({ operation, record, payer: (a) => a.p_invoice_id === INVOICE && a.p_procurement_id === PURCHASE && a.p_actor === ACTOR ? `${code}: a sentence` : null });
+        assertEquals(result, { ok: false, status: 403, message: `${code}: a sentence` });
+      }
+    });
+    it(`another person goes on: ${what} of a payment`, async () => {
+      assertEquals((await ask({ operation, record })).result.ok, true);
+    });
+  }
+  // The create asks the person rule in enforcePaymentGate, and the claim of its stored command asks it again.
+  for (const [what, operation, record] of PAYS.slice(1)) {
+    it(`the approver of the purchase is refused: ${what} of a payment`, async () => {
+      const { result, asked } = await ask({ operation, record, approver: true });
+      assertEquals(result, { ok: false, status: 403, message: 'separation of duties: approver cannot pay own procurement' });
+      assertEquals(asked[0], ['procurement_amount_approver', { p_proc: PURCHASE, p_uid: ACTOR }]);
+    });
+    it(`an unreadable person rule refuses: ${what} of a payment`, async () => {
+      assertEquals((await ask({ operation, record, approver: null })).result, { ok: false, status: 422, message: 'payment-request-payer-check-failed' });
+    });
+  }
+  it('a cancel gives no money out, so it asks nothing', async () => {
+    const { result, asked } = await ask({ operation: 'transition', record: { verb: 'cancel' }, payer: () => 'PR_PAYER_REQUESTER: x', approver: true });
+    assertEquals([result.ok, asked], [true, []]);
+  });
+  it('a change of a payment is asked for the stored payment of the organisation', async () => {
+    const { filters } = await ask({ operation: 'update' });
+    assertEquals(filters, [['payments', 'org_id', ORG], ['payments', 'id', PAYMENT]]);
+    assertEquals((await ask({ operation: 'update', rows: { payments: null } })).result, { ok: false, status: 422, message: 'payment-request-payer-check-failed' });
+  });
+  it('a change that names another purchase or bill is asked for both', async () => {
+    const forOther = (a: Record<string, unknown>) => a.p_invoice_id === OTHER_BILL ? 'PR_PAYER_REQUESTER: x' : null;
+    assertEquals((await ask({ operation: 'update', record: { invoiceId: OTHER_BILL }, payer: forOther })).result.status, 403);
+    const { asked } = await ask({ operation: 'update', record: { procurementId: OTHER_PURCHASE } });
+    assertEquals(asked.map(([fn, a]) => [fn, a.p_proc ?? a.p_procurement_id, a.p_invoice_id]), [
+      ['procurement_amount_approver', PURCHASE, undefined], ['payment_request_payer_refusal', PURCHASE, INVOICE],
+      ['procurement_amount_approver', OTHER_PURCHASE, undefined], ['payment_request_payer_refusal', OTHER_PURCHASE, null]]);
+  });
+  it('a change that names bills of the ERP is asked for each of them', async () => {
+    const record = { references: [{ reference_doctype: 'Purchase Invoice', reference_name: 'PINV-2' }] };
+    const rows = { external_refs: [{ external_record_id: 'PINV-2', pmo_record_id: OTHER_BILL }], procurement_invoices: [{ id: OTHER_BILL, procurement_id: OTHER_PURCHASE }] };
+    const forOther = (a: Record<string, unknown>) => a.p_invoice_id === OTHER_BILL && a.p_procurement_id === OTHER_PURCHASE ? 'PR_PAYER_APPROVER: x' : null;
+    assertEquals((await ask({ operation: 'update', record, rows, payer: forOther })).result.status, 403);
+    assertEquals((await ask({ operation: 'update', record, rows })).result.ok, true);
+    for (const missing of [{ external_refs: [] }, { procurement_invoices: [] }]) {
+      assertEquals((await ask({ operation: 'update', record, rows: { ...rows, ...missing } })).result, { ok: false, status: 422, message: 'payment-request-payer-check-failed' });
+    }
+    assertEquals((await ask({ operation: 'update', record: { references: 'PINV-2' }, rows })).result.ok, false);
+  });
+
+  const BILLS: Array<[string, string, Record<string, unknown>, boolean]> = [
+    ['a create', 'create', {}, true], ['an update', 'update', {}, false], ['an amend', 'transition', { verb: 'amend' }, false], ['a verb that is not known', 'transition', { verb: 'rewrite' }, false],
+  ];
+  for (const [what, operation, record, creates] of BILLS) {
+    it(`the database decides about ${what} of a bill`, async () => {
+      const refused = await ask({ operation, kind: 'purchase-invoice', key: 'key-1', record: { ...record, procurementId: PURCHASE }, bill: { data: 'PR_BILL_LINKED: a sentence', error: null } });
+      assertEquals(refused.result, { ok: false, status: 422, message: 'PR_BILL_LINKED: a sentence' });
+      assertEquals(refused.asked, [['payment_request_erp_bill_refusal', { p_org_id: ORG, p_creates: creates, p_record_id: PAYMENT, p_key: 'key-1', p_procurement_id: PURCHASE, p_payment_request_id: null }]]);
+      assertEquals((await ask({ operation, kind: 'purchase-invoice', record })).result.ok, true);
+    });
+  }
+  it('a bill of a request names its request', async () => {
+    const { asked } = await ask({ operation: 'create', kind: 'purchase-invoice', record: { paymentRequestId: REQUEST, procurementId: PURCHASE } });
+    assertEquals(asked[0][1].p_payment_request_id, REQUEST);
+  });
+  for (const verb of ['cancel', 'submit']) {
+    it(`a ${verb} of a bill changes no fact of it, so it asks nothing`, async () => {
+      const { result, asked } = await ask({ operation: 'transition', kind: 'purchase-invoice', record: { verb }, bill: { data: 'PR_BILL_LINKED: x', error: null } });
+      assertEquals([result.ok, asked], [true, []]);
+    });
+  }
+  it('an unreadable bill rule refuses', async () => {
+    for (const bill of [{ data: null, error: { message: 'x' } }, { data: false, error: null }, { error: null } as Answer]) {
+      assertEquals((await ask({ operation: 'create', kind: 'purchase-invoice', bill })).result, { ok: false, status: 422, message: 'payment-request-check-failed' });
+    }
+  });
+  it('another command asks nothing', async () => {
+    for (const w of [{ kind: 'goods-receipt' }, { kind: 'purchase-order' }, { domain: 'revenue' }]) assertEquals((await ask({ operation: 'create', ...w })).asked, []);
+  });
+});
+
 describe('preparePaymentRequestBill', () => {
   const FACTS = {
     request_id: REQUEST, procurement_id: PURCHASE, amount: 100, tax_treatment: 'exclusive', tax_amount: 11, withheld_type: 'pph23', withheld_amount: 2,
@@ -109,23 +230,27 @@ describe('preparePaymentRequestBill', () => {
   });
   it('the command carries the facts of the database, whatever the caller sent', async () => {
     const { result, command, log } = await run({ record: { id: REQUEST, erp_doc_kind: 'purchase-invoice', paymentRequestId: REQUEST, procurementId: PURCHASE, amount: 999999, supplier: 'x', items: [1], taxTemplate: 'T' } });
-    assertEquals(result, { ok: true, status: 200, message: '' });
+    assertEquals(result.ok, true);
     assertEquals(command.record, TRUTH as never);
     assertEquals(log.asked, [['payment_request_erp_bill_facts', { p_request_id: REQUEST }]]);
   });
-  it('the history names the person who pressed it', async () => {
-    const { log } = await run();
-    assertEquals(log.events, [{ org_id: ORG, request_id: REQUEST, kind: 'bill_sent', actor_id: ACTOR, data: {} }]);
-    assertEquals((await run({ stored: saved() })).log.events, [{ org_id: ORG, request_id: REQUEST, kind: 'bill_sent_again', actor_id: ACTOR, data: {} }]);
+  it('the preparation writes no history, and the history names the person who pressed it', async () => {
+    const { result, log } = await run();
+    assertEquals(log.events, []);
+    await result.recordPress!('bill_sent');
+    await result.recordPress!('bill_sent_again');
+    assertEquals(log.events, ['bill_sent', 'bill_sent_again'].map((kind) => ({ org_id: ORG, request_id: REQUEST, kind, actor_id: ACTOR, data: {} })));
   });
   it('a press that the history cannot record is refused', async () => {
-    assertEquals((await run({ eventError: true })).result, { ok: false, status: 422, message: 'payment-request-check-failed' });
+    const { result } = await run({ eventError: true });
+    const error = await assertRejects(() => result.recordPress!('bill_sent'), AppError, 'payment-request-check-failed');
+    assertEquals(error.code, 'commit-rejected');
   });
   it('a stored command is continued as it was stored', async () => {
     const stored = saved();
     const { result, log } = await run({ stored });
     assertEquals(result.ok, true);
-    assertEquals(result.stored, stored.payload);
+    assertEquals([result.stored, result.storedState], [stored.payload, 'failed']);
     assertEquals(log.filters, [['external_command_outbox', 'org_id', ORG], ['external_command_outbox', 'domain', 'procurement'], ['external_command_outbox', 'pmo_record_id', REQUEST], ['external_command_outbox', 'idempotency_key', REQUEST]]);
   });
   for (const [why, stored] of [
@@ -198,7 +323,7 @@ describe('preparePaymentRequestBill', () => {
       const stored = { ...saved({ external_tier: 'odoo' }), payload: { ...base, taxAmounts: { ...TRUTH.taxAmounts, taxIds: ['11', '12'] }, taxIds: ['11', '12'] } };
       const { result } = await run({ tier: 'odoo', record: { ...record, taxAmounts: undefined }, stored });
       assertEquals(result.ok, true);
-      assertEquals(result.stored, stored.payload);
+      assertEquals([result.stored, result.storedState], [stored.payload, 'failed']);
     });
   });
 });
