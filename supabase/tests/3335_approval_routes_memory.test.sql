@@ -9,7 +9,7 @@
 --   mut:no_claims_no_work, mut:no_requests_no_work . '... no waiting record, no figures'
 begin;
 create extension if not exists pgtap;
-select plan(16);
+select plan(17);
 
 CREATE FUNCTION public._was_3335_actuals(p_project_ids uuid[], p_by_category boolean)
  RETURNS TABLE(project_id uuid, ledger_basis text, currency text, budget_currency text, active_budget_amount text, spent text, open_commitment text, consumption text, complete boolean, used_ratio text, used_percent text, consumption_variance text, risk_eligible boolean, at_risk boolean, actuals_by_category jsonb)
@@ -774,6 +774,14 @@ select is(pg_temp.runs('YAdmin', 'Yp1', ledger), 0::bigint, 'without an accounti
 select is(pg_temp.runs('ZAdmin', 'Zp1', documents), 0::bigint, 'with an accounting system the document reads do not run') from _half;
 select is(pg_temp.runs('ZAdmin', 'Zp1', ledger), 2::bigint, 'with an accounting system each ledger read runs once for one project') from _half;
 select is(pg_temp.runs('YAdmin', 'Yp1', documents), 3::bigint, 'without an accounting system each document read runs once for one project') from _half;
+
+-- a list without a waiting record asks for no figures
+create or replace function public.spend_approval_project_figures(p_project_ids uuid[]) returns table (project_id uuid, figures jsonb)
+  language plpgsql stable as $$ begin raise exception 'figures were asked for'; end $$;
+select set_config('request.jwt.claims', json_build_object('sub', pg_temp.id('YAdmin'), 'role', 'authenticated')::text, true) \g /dev/null
+set local role authenticated;
+select is_empty($$select * from public.get_expense_claim_approval_routes(array[gen_random_uuid()])$$, 'claims: no waiting record, no figures');
+reset role;
 
 -- who may call, and with whose rights
 select is((select string_agg(proname, ', ' order by proname) from pg_proc where pronamespace = 'public'::regnamespace and (prosecdef or has_function_privilege('anon', oid, 'execute') or not has_function_privilege('authenticated', oid, 'execute'))
