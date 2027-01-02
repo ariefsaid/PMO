@@ -9,6 +9,9 @@
 --     which hours count, overtime and rounding are decided in one place. p_lock_org names the organisation, because the settle run has no
 --     session, and reads the lines whatever the labour money switch of work orders says.
 -- All are internal. They name a person, so no client role may call them.
+-- The large statements of daily profit run as "return query execute ... using". A static statement of a plpgsql function leaves its parsed text and its
+-- plan in the connection for the life of the connection, and a small server has no memory for that. The text is constant and every value is a
+-- parameter. The comment above each statement names the parameters. Test: supabase/tests/3307_daily_profit_speed.test.sql.
 -- Test: supabase/tests/3281_dp_cost_people.test.sql. Rollback: rollback/3281_dp_person_rate_segments_and_hours_down.sql.
 -- drops: dp_person_rate_segments(uuid,uuid[],date,date) | "begin return; end" | The empty contract body of 3271.
 
@@ -18,20 +21,21 @@ create or replace function public.dp_person_rate_segments(p_org uuid, p_workers 
   language plpgsql stable security definer set search_path = public, pg_temp set plan_cache_mode = force_custom_plan as $$
 #variable_conflict use_column
 begin
-  return query
+  -- $1 p_org, $2 p_workers, $3 p_from, $4 p_to
+  return query execute $q$
   with who as materialized (
     select w.id, w.profile_id, pr.role::text as role_key
-      from public.people w left join public.profiles pr on pr.id = w.profile_id and pr.org_id = p_org
-     where w.org_id = p_org and w.id = any(p_workers)
+      from public.people w left join public.profiles pr on pr.id = w.profile_id and pr.org_id = $1
+     where w.org_id = $1 and w.id = any($2)
   ), held as materialized (
     select a.worker_id, a.class_id, a.effective_from, a.effective_to
       from public.labour_class_assignments a join who on who.id = a.worker_id
-     where a.org_id = p_org and a.archived_at is null
+     where a.org_id = $1 and a.archived_at is null
   ), own_rates as materialized (   -- read once: its dates are cuts, and it gives the own rate of each cut
-    select o.person, o.rank, o.rate_id, o.effective_from, o.effective_to from public.labour_own_rate_persons(p_org) o join who on who.id = o.person
+    select o.person, o.rank, o.rate_id, o.effective_from, o.effective_to from public.labour_own_rate_persons($1) o join who on who.id = o.person
   ), rates as materialized (   -- the rates of a role or a class
     select r.subject_kind, r.role_key, r.class_id, r.effective_from, r.effective_to
-      from public.labour_cost_rates r where r.org_id = p_org and r.archived_at is null and r.subject_kind in ('role', 'class')
+      from public.labour_cost_rates r where r.org_id = $1 and r.archived_at is null and r.subject_kind in ('role', 'class')
   ), spans as (
     -- every rate that can apply to the person, with its dates
     select o.person, o.effective_from, o.effective_to from own_rates o
@@ -41,10 +45,10 @@ begin
     union all select held.worker_id, held.effective_from, held.effective_to from held
   ), cuts as (
     select distinct c.person, c.cut from (
-      select who.id as person, p_from as cut from who
+      select who.id as person, $3 as cut from who
       union all select spans.person, spans.effective_from from spans
-      union all select spans.person, spans.effective_to + 1 from spans where spans.effective_to < p_to) c
-     where c.cut between p_from and p_to
+      union all select spans.person, spans.effective_to + 1 from spans where spans.effective_to < $4) c
+     where c.cut between $3 and $4
   ), own as materialized (
     -- labour_own_rate_for for all the days at once: the lowest rank, then the newest start
     select distinct on (c.person, c.cut) c.person, c.cut, o.rate_id
@@ -53,16 +57,16 @@ begin
      order by c.person, c.cut, o.rank, o.effective_from desc, o.rate_id
   ), classed as materialized (
     select c.person, c.cut, a.class_id
-      from cuts c left join own o on o.person = c.person and o.cut = c.cut cross join lateral public.labour_class_for(p_org, c.person, c.cut) a
+      from cuts c left join own o on o.person = c.person and o.cut = c.cut cross join lateral public.labour_class_for($1, c.person, c.cut) a
      where o.rate_id is null and c.person in (select held.worker_id from held)
   ), class_rates as materialized (   -- asked once for each class and day, not once for each person
-    select k.class_id, k.cut, r.id from (select distinct d.class_id, d.cut from classed d) k cross join lateral public.labour_class_rate_for(p_org, k.class_id, k.cut) r
+    select k.class_id, k.cut, r.id from (select distinct d.class_id, d.cut from classed d) k cross join lateral public.labour_class_rate_for($1, k.class_id, k.cut) r
   ), role_rates as materialized (   -- asked once for each role and day: only the role of the login decides it
     select k.role_key, k.cut, r.id
       from (select who.role_key, c.cut, (array_agg(who.profile_id order by who.profile_id))[1] as login
               from cuts c join who on who.id = c.person left join own o on o.person = c.person and o.cut = c.cut
              where o.rate_id is null and who.role_key is not null group by who.role_key, c.cut) k
-      cross join lateral public.labour_rate_for(p_org, k.login, k.cut) r where r.subject_kind = 'role'
+      cross join lateral public.labour_rate_for($1, k.login, k.cut) r where r.subject_kind = 'role'
   ), found as materialized (
     select c.person, c.cut, coalesce(o.rate_id, y.id, z.id) as rate_id, case when o.rate_id is not null then 'own' when y.id is not null then 'role' when z.id is not null then 'class' end as source
       from cuts c join who on who.id = c.person
@@ -77,12 +81,13 @@ begin
     -- neighbours with the same rate are one range
     select m.*, sum(case when m.same then 0 else 1 end) over (partition by m.person order by m.cut) as run
       from (select won.*, won.rate_id is not distinct from lag(won.rate_id) over w and lag(won.cut) over w is not null as same,
-                   coalesce(lead(won.cut) over w - 1, p_to) as until
+                   coalesce(lead(won.cut) over w - 1, $4) as until
               from won window w as (partition by won.person order by won.cut)) m
   )
   select r.person, min(r.cut), max(r.until), r.basis, r.amount, r.day_hours, r.month_hours, r.overtime_multiplier, r.source
     from runs r where r.rate_id is not null
-   group by r.person, r.run, r.rate_id, r.basis, r.amount, r.day_hours, r.month_hours, r.overtime_multiplier, r.source;
+   group by r.person, r.run, r.rate_id, r.basis, r.amount, r.day_hours, r.month_hours, r.overtime_multiplier, r.source
+$q$ using p_org, p_workers, p_from, p_to;
 end $$;
 
 -- One row for each record. amount is null without a rate, and then unpriced is 1, else priced is 1. It is stable without settings, so that it

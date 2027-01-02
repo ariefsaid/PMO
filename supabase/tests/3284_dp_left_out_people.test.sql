@@ -2,10 +2,11 @@
 -- October 2026 has 22 working days. Every name is made up.
 -- MUTATION NOTES (break the rule; the named assertion must go red; restore):
 --   mut:dpl_monthly .... 'LFT-006 ...'      mut:dpl_working .... 'LFT-007 ...'
+--   mut:dpl_unpriced ... 'LFT-012 ...'     mut:dpl_firm ....... 'LFT-012 ...', 'LFT-014 ...'
 --   mut:dpl_open ....... 'LFT-004 ...'      mut:dpl_unrated .... 'LFT-002 no rate, with a home project on every day ...'
 begin;
 create extension if not exists pgtap;
-select plan(15);
+select plan(23);
 
 create function pg_temp.id(p text) returns uuid language sql immutable as $$ select ('32840000-0000-0000-0000-' || lpad(p, 12, '0'))::uuid $$;
 insert into organizations (id, name, default_currency, default_timezone) values (pg_temp.id('a'), 'Left Out Org', 'IDR', 'Asia/Jakarta'), (pg_temp.id('b'), 'Other Org', 'IDR', 'Asia/Jakarta');
@@ -63,5 +64,31 @@ select is(concat_ws(' ', pg_temp.of('L-08'), pg_temp.of('L-09'), pg_temp.of('L-9
 select is(pg_temp.of('L-10'), 'no_rate_no_home 0', 'LFT-009 a person who left inside the period is listed');
 select is((select string_agg(code || ' ' || name || ' ' || (id = pg_temp.id('f14')), '; ') from lft where code in ('L-13', 'L-14')), 'L-14 Came back true', 'LFT-010 a person with a former and a live row is one line, under the live row');
 select is((select count(*)::int from public.dp_left_out_people(pg_temp.id('b'), '2026-10-01', '2026-10-31')), 1, 'LFT-011 another organisation lists its own people only');
+-- a role or a class rate that does not price the approved hours of the person
+set local session_replication_role = replica;
+insert into auth.users (id, email) select pg_temp.id('a1' || n), 'dpl-1' || n || '@example.com' from generate_series(1, 7) n;
+insert into profiles (id, org_id, full_name, email, role, status)
+  select pg_temp.id('a1' || n), pg_temp.id('a'), 'Login 1' || n, 'dpl-1' || n || '@example.com', (case n when 2 then 'Finance' when 4 then 'Executive' else 'Project Manager' end)::user_role, 'active' from generate_series(1, 7) n;
+insert into people (id, org_id, kind, code, name, profile_id) select pg_temp.id('f2' || n), pg_temp.id('a'), 'own', 'L-2' || n, 'Person 2' || n, pg_temp.id('a1' || n) from generate_series(1, 7) n;
+insert into labour_cost_rates (org_id, subject_kind, role_key, class_id, basis, amount, effective_from) values
+  (pg_temp.id('a'), 'role', 'Project Manager', pg_temp.id('e01'), 'hourly', 100, '2026-01-01'), (pg_temp.id('a'), 'role', 'Executive', pg_temp.id('e01'), 'monthly', 100, '2026-01-01');
+insert into labour_cost_rates (org_id, subject_kind, class_id, basis, amount, effective_from) values (pg_temp.id('a'), 'class', pg_temp.id('e01'), 'daily', 100, '2026-01-01');
+insert into labour_cost_rates (org_id, subject_kind, worker_id, class_id, basis, amount, effective_from) values (pg_temp.id('a'), 'person', pg_temp.id('f27'), pg_temp.id('e01'), 'daily', 100, '2026-10-20');
+insert into labour_class_assignments (org_id, worker_id, class_id, effective_from) values (pg_temp.id('a'), pg_temp.id('f22'), pg_temp.id('e01'), '2026-01-01');
+insert into people_home_projects (org_id, worker_id, project_id, starts_on) select pg_temp.id('a'), pg_temp.id('f2' || n), pg_temp.id('c01'), '2026-01-01' from unnest(array[1, 5]) n;
+insert into attendance_days (org_id, worker_id, work_order_id, project_id, work_date, status, hours, source, submitted_at, approved_at)
+  select pg_temp.id('a'), pg_temp.id('f2' || n), gen_random_uuid(), pg_temp.id('c01'), '2026-10-01', 'present', 8, 'roster_tick', now(), now() from unnest(array[1, 3, 4, 7]) n;
+insert into timesheets (id, org_id, user_id, week_start_date, status) select pg_temp.id('71' || n), pg_temp.id('a'), pg_temp.id('a1' || n), '2026-10-05', 'Approved' from unnest(array[2, 3]) n;
+insert into timesheet_entries (org_id, timesheet_id, project_id, entry_date, hours) select pg_temp.id('a'), pg_temp.id('71' || n), pg_temp.id('c01'), '2026-10-06', 8 from unnest(array[2, 3]) n;
+set local session_replication_role = origin;
+insert into lft select * from public.dp_left_out_people(pg_temp.id('a'), '2026-10-01', '2026-10-31') l where l.code like 'L-2%';
+select is(pg_temp.of('L-21'), 'no_rate 1', 'LFT-012 approved attendance of a person with a role rate by the hour and without a class has no rate');
+select is(pg_temp.of('L-22'), 'no_rate_no_home 1', 'LFT-012 an approved timesheet of a person with a class rate only has no rate');
+select is(pg_temp.of('L-23'), null, 'LFT-013 a person with an amount on one of the approved hours is not listed');
+select is(pg_temp.of('L-24'), 'uncharged_days 1', 'LFT-014 a rate by the month pays for every kind of record, so the reason is the days that nobody carries');
+select is(pg_temp.of('L-25'), null, 'LFT-014 a person with a role rate and a home project, and without approved hours, is not listed');
+select is(pg_temp.of('L-26'), 'no_record_no_home 0', 'LFT-014 without a home project the reason stays as it is');
+select is(pg_temp.of('L-27'), null, 'LFT-014 an own rate on some days of the period keeps a person off the list');
+select is((select string_agg(code, ',' order by code) from public.dp_left_out_people(pg_temp.id('a'), '2026-10-01', '2026-10-31') l where l.code < 'L-20'), (select string_agg(code, ',' order by code) from lft where code < 'L-20'), 'LFT-015 the lines of the other people stay');
 select * from finish();
 rollback;
