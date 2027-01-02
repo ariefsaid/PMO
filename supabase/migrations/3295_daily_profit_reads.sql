@@ -12,8 +12,8 @@
 -- Period rules. The totals add every day of the period, because the money was spent. Average, best day, worst day and loss days use counted days
 -- only. When one day could not be read, the totals are null and failedDays says why: no partial sum (REQ-43). A project in another currency than
 -- the organisation has no totals, and it adds nothing to the total of the list.
--- The trend is the average of the last 7 counted working days up to the end of the period, or up to today when the period ends later. It reads the period, and at least the 28 days before its
--- end, so it also works early in a month (REQ-36).
+-- The trend is the average of the last 7 counted working days of the 28 days up to the end of the period, or up to today when the period ends later. The start of
+-- the period changes nothing, so one end date gives one answer, also early in a month (REQ-36).
 -- The list holds the readable projects that are on hand or internal and not archived, each readable project with a site report in the period, and
 -- each readable project that the caller named.
 -- With "days": true the list also gives the days of each project and the pay right of the reader. The export asks for it, and the
@@ -155,7 +155,7 @@ begin
   recent as (
     select r.project_id, count(*)::integer as n, avg(r.profit) as average from (
       select f.project_id, f.profit, row_number() over (partition by f.project_id order by f.work_date desc) as rn
-        from figures f where f.counted and f.working) r
+        from figures f where f.counted and f.working and f.work_date >= p_to - 27) r                                -- mut:dpr_trend_days
      where r.rn <= 7 group by r.project_id
   ),
   sums as (

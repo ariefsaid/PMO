@@ -8,6 +8,7 @@
 --   mut:dpr_failed .......... 'REQ-43 a cost function that fails'                     mut:dpr_state ........... 'REQ-33 the state of each day of October'
 --   mut:dpr_incomplete ...... 'REQ-40 work without a rate'                            mut:dpr_expected ........ 'REQ-34 the expected profit'
 --   mut:dpr_counted ......... 'REQ-32 average, best, worst and loss days'             mut:dpr_partial ......... 'REQ-43 no period total'
+--   mut:dpr_trend_days ...... 'REQ-36 the trend looks back 28 days'
 --   mut:dpr_trend ........... 'REQ-36'                                                mut:dpr_right ........... 'REQ-28 who reads'
 --   mut:dpr_list_right ...... 'REQ-41 a Project Manager lists the projects'           mut:dpr_left_rate / dpr_left_reason ... 'the HR Officer finds who has no home project ...'
 --   mut:dpr_left_right ...... 'INV-4 a Project Manager gets the counts of the left-out list only'
@@ -204,7 +205,7 @@ select is(pg_temp.oct('01', 'margin') || ' ' || coalesce(pg_temp.oct('09', 'marg
 select is((select j -> 'summary' -> 'trend' from oct), '{"state": "negative", "average": -10.00, "days": 7}'::jsonb, 'REQ-36 the last 7 complete working days average below zero');
 select is(pg_temp.page('00a1', '1001', '2026-10-20', '2026-10-23') -> 'summary' -> 'trend', '{"state": "positive", "average": 60.00, "days": 7}'::jsonb, 'REQ-36 the trend looks back before the start of a short period');
 select is(pg_temp.page('00a1', '1001', '2026-10-20', '2026-10-22') -> 'summary' -> 'trend', '{"state": "not_enough", "average": null, "days": 6}'::jsonb, 'REQ-36 six days are not enough');
-select is((pg_temp.page('00a1', '1001', '2026-11-10', '2026-11-20') -> 'summary' -> 'trend' ->> 'days') || ' ' || (pg_temp.page('00a1', '1001', '2026-10-01', '2026-11-20') -> 'summary' -> 'trend' ->> 'days'), '2 7', 'REQ-36 a short period looks back 28 days from its end, and a long period reads all its days');
+select is((pg_temp.page('00a1', '1001', '2026-11-10', '2026-11-20') -> 'summary' -> 'trend' ->> 'days') || ' ' || (pg_temp.page('00a1', '1001', '2026-10-01', '2026-11-20') -> 'summary' -> 'trend' ->> 'days'), '2 2', 'REQ-36 the trend looks back 28 days from the end, whatever the start of the period is');
 select is(pg_temp.oct('15', 'foreign')::jsonb, '[{"currency": "SGD", "amount": 7.00, "equivalent": null, "rate": null, "rateDate": null}, {"currency": "USD", "amount": 1200.00, "equivalent": 18000000.00, "rate": 15000.000000, "rateDate": "2026-10-13"}]'::jsonb,
   'REQ-40 another currency stands apart with the latest rate at or before the day, and without one the equivalent is unknown');
 select is(pg_temp.val('00a1', $q$select rate || ' ' || rate_date from public.fx_rate_on('USD', 'IDR', '2026-10-15')$q$), '15000.000000 2026-10-13', 'REQ-40 the rate equals fx_rate_on');
