@@ -213,7 +213,7 @@ describe('ImportWizard with serverRows', () => {
 
   it('a field may be called row, status or effect', async () => {
     const d = makeDescriptor();
-    await openPreview({ ...d, fields: d.fields.map((f) => (f.key === 'kind' ? { ...f, key: 'status' } : f)) });
+    await openPreview({ ...d, fields: d.fields.map((f) => (f.key === 'kind' ? { ...f, key: 'status' as string as typeof f.key } : f)) });
     await waitFor(() => expect(screen.getByRole('button', { name: 'Save 3 items' })).toBeEnabled());
     expect(screen.getAllByRole('columnheader').map((h) => h.textContent)).toEqual(['Row', 'Status', 'Code', 'Kind', 'Quantity', 'What happens']);
   });
