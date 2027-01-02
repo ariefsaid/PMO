@@ -2,8 +2,9 @@ import type { TFunction } from 'i18next';
 import { validateRateInput, type LabourRateInput, type RateBasis } from '@/src/lib/db/labourCost';
 import type { LabourRateImportAnswer, LabourRateImportRow } from '@/src/lib/db/labourRateImport';
 import { labourRateImportRepository } from '@/src/lib/repositories/labourRateImport';
-import { formatDay, formatExactMoney, parseNeutralMoneyInputAtScale } from '@/src/lib/format';
-import { getNumberLocale } from '@/src/lib/locale/activeLocale';
+import { formatDay, parseNeutralMoneyInputAtScale } from '@/src/lib/format';
+import { parseDayInput } from '@/src/lib/parseDayInput';
+import { formatRateAmount } from '@/src/lib/rateAmount';
 import type { ImportDescriptor, RowOutcome, ServerRow } from './types';
 import { fillOf, keyText, labelOf, makeField, orNull } from './importShared';
 
@@ -20,8 +21,7 @@ const BASIS_WORDS: Record<string, RateBasis> = {
 };
 const basisOf = (raw: string): RateBasis | null => (Object.hasOwn(BASIS_WORDS, keyText(raw)) ? BASIS_WORDS[keyText(raw)] : null);
 
-const ISO = /^\d{4}-\d{2}-\d{2}$/;
-const isDay = (s: string) => ISO.test(s) && !Number.isNaN(Date.parse(`${s}T00:00:00Z`)) && new Date(`${s}T00:00:00Z`).toISOString().slice(0, 10) === s;
+const isDay = (s: string) => parseDayInput(s) === s;
 
 /** The cell as plain decimal text, or null when it cannot be read with certainty. */
 const numberText = (raw: string): string | null => {
@@ -53,7 +53,7 @@ export function makeLabourRateImportDescriptor(currency: string, t?: TFunction, 
   const L = labelOf(t);
   const fill = fillOf(t);
 
-  const money = (amount: string) => formatExactMoney(amount, currency, getNumberLocale(), { trimZeroFraction: true }) ?? amount;
+  const money = (amount: string) => formatRateAmount(amount, currency);
   const rateText = (amount: string, basis: RateBasis) => {
     const values = { amount: money(amount) };
     if (basis === 'hourly') return fill('labourCost:import.rate.hourly', '{{amount}} per hour', values);

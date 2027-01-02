@@ -634,7 +634,9 @@ export const ListPage: React.FC<ListPageProps> = ({
         <NativeSelect
           id="list-page-group-by"
           size="sm"
-          className={cnMerge('max-w-80 [&>select]:text-ellipsis', groupConfig.className)}
+          // As wide as the chosen option, so a long choice is read whole and an unchosen long one takes no room.
+          // The padding is the view select's, which stands in the same row.
+          className={cnMerge('min-w-fit max-w-full [&>select]:field-sizing-content [&>select]:pl-2.5 [&>select]:pr-7 [&>select]:text-ellipsis', groupConfig.className)}
           aria-label={groupConfig.label}
           value={groupConfig.value}
           onChange={(e) => groupConfig.onChange(e.target.value)}
