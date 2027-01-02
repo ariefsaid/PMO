@@ -439,6 +439,8 @@ _Avoid_: "live connection" unqualified — always name the leg.
 
 **Discipline** — an entry in the organisation's own list of trades or engineering disciplines (for example civil, mechanical, electrical) that a cost can name. The Admin keeps the list on the **Cost disciplines** screen (*disiplin biaya*) and archives rather than deletes (#2623).
 
+**Own rate** (*tarif sendiri*) — the labour cost rate of one person in the people list, with a start date. It prices the person's approved timesheet and attendance hours before the rate of their role or class. A person has at most one own rate on a day. A vendor's worker has none, because the vendor's bill is the cost (ADR-0120).
+
 **Direct cost** (of a work order) — the counted cost records that name the work order, in its own currency: vendor bills pre-tax, posted stock issues and returns at stock-ledger value, and approved equipment usage at a hire rate. Purchase requests, orders and receipts are commitments and never add to it; hours with no rate are carried as hours (#2519).
 
 **Shared cost** — counted cost records of a project that name no work order; split over the project's work orders by their share of direct cost unless Finance saves a custom split, and shown as "Not assigned" when there is no work order to carry it (#2519).
