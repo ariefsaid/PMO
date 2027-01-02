@@ -152,10 +152,12 @@ export const RateForm: React.FC<RateFormProps> = ({ open, person: fixed, rate, p
         <SelectField label={t('administration:labourCost.basisLabel', 'Rate is')} value={basis} onChange={(v) => setBasis(v as RateBasis)}
           options={BASES.map((b) => ({ value: b, label: text.basis(b) }))} />
         <NumberField id="labour-rate-amount" label={t('administration:labourCost.amount', 'Amount')} value={amount} onChange={setAmount} required localeAware prefix={currency} error={amount !== '' ? bad('amount') : undefined} />
-        <DateField id="labour-rate-from" label={t('startDate', 'Applies from')} required value={from} onChange={(v) => { setFrom(v); setRefused(null); }} helper={covered}
-          error={refused ? t('refusedDate', 'Hours until {{until}} already have a price. Earliest {{first}}.', { until: formatDay(refused.until), first: formatDay(refused.first) }) : undefined} />
+        <div className="grid content-start gap-2">
+          <DateField id="labour-rate-from" label={t('startDate', 'Applies from')} required value={from} onChange={(v) => { setFrom(v); setRefused(null); }} helper={covered}
+            error={refused ? t('refusedDate', 'Hours until {{until}} already have a price. Earliest {{first}}.', { until: formatDay(refused.until), first: formatDay(refused.first) }) : undefined} />
+          {refused && <Button type="button" variant="outline" size="sm" className="justify-self-start max-sm:min-h-11" onClick={() => { setFrom(refused.first); setRefused(null); }}>{t('useDate', 'Use {{day}}', { day: formatDay(refused.first) })}</Button>}
+        </div>
         <SelectField label={t('administration:labourCost.class', 'Class')} value={classId} onChange={setClassId} required options={classes.map((c) => ({ value: c.id, label: c.name }))} />
-        {refused && <div className="col-span-full"><Button type="button" variant="outline" size="sm" className="max-sm:min-h-11" onClick={() => { setFrom(refused.first); setRefused(null); }}>{t('useDate', 'Use {{day}}', { day: formatDay(refused.first) })}</Button></div>}
         {!unusual ? <div className="col-span-full flex flex-wrap items-center gap-x-3 gap-y-1 text-control text-muted-foreground">
           <span>{[to ? t('usual.until', 'Until {{day}}', { day: formatDay(to) }) : t('usual.noEnd', 'No end date'), t('usual.overtime', 'Overtime ×{{n}}', { n: text.number(overtime) }),
             t('usual.day', '{{n}} hours a day', { n: text.number(dayHours) }), ...(basis === 'monthly' ? [t('usual.month', '{{n}} hours a month', { n: text.number(monthHours) })] : [])].join(' · ')}</span>

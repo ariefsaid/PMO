@@ -13,7 +13,8 @@ import { useLabourCostMutations, useLabourPersonRates } from '@/src/hooks/useLab
 import { useOrgToday } from '@/src/hooks/useOrgToday';
 import { classifyMutationError } from '@/src/lib/classifyMutationError';
 import type { LabourPersonKey, LabourPersonRate, LabourRateEvent, LabourRatePerson } from '@/src/lib/db/labourCost';
-import { formatDay, formatInstantDate, formatInstantTime } from '@/src/lib/format';
+import { formatCalendarDayInTimeZone, formatDay, formatInstantTime } from '@/src/lib/format';
+import { getActiveLocale } from '@/src/lib/locale/activeLocale';
 import { parseRefusal, useRefusalText } from '@/src/lib/refusals';
 import { ArchiveRateDialog, EndRateDialog } from './rateDialogs';
 import { hasUnpriced, type RateText } from './rateText';
@@ -84,7 +85,7 @@ export const PersonRates: React.FC<{
           {hasUnpriced(person) && <p className="mt-1 text-control text-warning-foreground">{t('hoursWaiting', '{{hours}} hours not priced yet', { count: Number(person.unpricedHours), hours: text.number(person.unpricedHours) })}</p>}
           <dl className="mt-4 grid gap-2 text-control">
             {person.rate && <div className="flex justify-between gap-4"><dt className="text-muted-foreground">{t('since', 'Applies since')}</dt><dd>{formatDay(person.rate.effectiveFrom)}</dd></div>}
-            <div className="flex justify-between gap-4"><dt className="text-muted-foreground">{t('administration:labourCost.class', 'Class')}</dt>
+            <div className="flex items-center justify-between gap-4"><dt className="text-muted-foreground">{t('administration:labourCost.class', 'Class')}</dt>
               <dd className="flex flex-wrap items-center justify-end gap-x-3">{text.className(classId) || t('noClass', 'None yet')}
                 {canManage && person.workerId && !person.hasLogin && <LinkButton variant="link" className="h-auto p-0 text-primary-text max-sm:min-h-11" onClick={() => onChangeClass(person)}>{t('changeClass', 'Change class')}</LinkButton>}</dd></div>
             {current && <div className="flex justify-between gap-4"><dt className="text-muted-foreground">{t('overtime', 'Overtime')}</dt>
@@ -101,7 +102,7 @@ export const PersonRates: React.FC<{
         </DrawerSection>
         {query.data!.changes.length > 0 && <DrawerSection title={t('changes', 'Changes')}>
           <ul className="grid gap-2 text-control" data-testid="labour-rate-changes">{query.data!.changes.map((c, i) => <li key={`${c.at}-${i}`} className="flex gap-3">
-            <span className="w-32 shrink-0 text-muted-foreground">{formatInstantDate(c.at)} {formatInstantTime(c.at)}</span><span className="min-w-0">{changeText(t, c)}</span>
+            <span className="w-32 shrink-0 text-muted-foreground">{formatDay(formatCalendarDayInTimeZone(new Date(c.at), getActiveLocale().timezone))} {formatInstantTime(c.at)}</span><span className="min-w-0">{changeText(t, c)}</span>
           </li>)}</ul>
         </DrawerSection>}
       </>}
