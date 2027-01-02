@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Button } from '@/src/components/blocks/ActionButton';
+import { Checkbox } from '@/src/components/blocks/Checkbox';
 import { ListState } from '@/src/components/blocks/ListState';
 import { RecordEmptyState } from '@/src/components/blocks/RecordEmptyState';
 import { RecordSection } from '@/src/components/blocks/RecordSection';
@@ -81,7 +82,7 @@ export function HomeProjectSection({ kind, subject, texts, mayMove, bar = false 
   const planned = rows.filter((r) => r.startsOn > today);
   const started = rows.slice(planned.length);
   const current = started[0];
-  const nameOf = (r: HomeProjectRow) => r.projectName ?? t('dailyProfit:home.none', 'No project yet');
+  const nameOf = (r: HomeProjectRow) => r.projectName ?? t('dailyProfit:home.none', 'No home project');
   /** The last day of a row: the day before the next one starts. The current row has none. */
   const endOf = (r: HomeProjectRow) => { const next = started[started.indexOf(r) - 1]; return next ? addDays(next.startsOn, -1) : null; };
   const before = (r: HomeProjectRow): HomeProjectRow | undefined => rows[rows.indexOf(r) + 1];
@@ -131,14 +132,16 @@ export function HomeProjectSection({ kind, subject, texts, mayMove, bar = false 
               <StatusNotice key={r.id} role="status" tone="neutral" foreground flow>
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div>
-                    <p className="font-medium">{t('dailyProfit:home.futureNote', 'Moves to {{project}} from {{date}}', { project: nameOf(r), date: formatDay(r.startsOn) })}</p>
-                    {before(r) && <p className="text-muted-foreground">{texts.planned(nameOf(before(r)!))}</p>}
+                    <p className="font-medium">{r.projectId
+                      ? t('dailyProfit:home.futureNote', 'Moves to {{project}} from {{date}}', { project: nameOf(r), date: formatDay(r.startsOn) })
+                      : t('dailyProfit:home.futureNoteNone', 'No home project from {{date}}', { date: formatDay(r.startsOn) })}</p>
+                    {before(r)?.projectName && <p className="text-muted-foreground">{texts.planned(before(r)!.projectName!)}</p>}
                   </div>
                   {mayMove && <Button variant="ghost" size="sm" className="max-sm:min-h-11" loading={cancel.isPending} onClick={() => void undo(r.id)}>{t('dailyProfit:home.undo', 'Cancel')}</Button>}
                 </div>
               </StatusNotice>
             ))}
-            <p className="text-sm text-muted-foreground">{texts.help}</p>
+            <p className="text-sm text-muted-foreground">{current?.projectId ? texts.help : texts.empty}</p>
             {started.length > 0 && <StartHistory<HomeProjectRow> title={t('dailyProfit:home.history', 'History')} rows={started} columns={columns} tableId={`${kind}-home-projects`}
               mobileCardTitle={nameOf}
               mobileCardDetails={(r) => { const end = endOf(r); return <div className="text-sm text-muted-foreground">
@@ -161,6 +164,7 @@ function MoveDialog({ kind, subject, rows, today, onClose }: { kind: HomeProject
   const { save } = useHomeProjectMutations(kind, subject.id);
   const refusal = useHomeProjectRefusal(t('dailyProfit:home.closedProject', 'This project is closed or no longer exists. Choose another project.'));
   const [project, setProject] = useState<ProjectChoice | null>(null);
+  const [noProject, setNoProject] = useState(false);
   const [startsOn, setStartsOn] = useState('');
   const [serverFirst, setServerFirst] = useState<string | null>(null);
   const [submitError, setSubmitError] = useState<SubmitError | null>(null);
@@ -168,17 +172,20 @@ function MoveDialog({ kind, subject, rows, today, onClose }: { kind: HomeProject
   const latest = rows[0];
   const latestFirst = latest ? addDays(latest.startsOn, 1) : undefined;
   const first = serverFirst && (!latestFirst || serverFirst > latestFirst) ? serverFirst : latestFirst;
-  const sameAsSaved = Boolean(project && startsOn && rows.some((r) => r.startsOn === startsOn && r.projectId === project.id));
+  const chosen = Boolean(project || noProject);
+  const chosenProjectId = noProject ? null : project?.id;
+  const sameAsSaved = Boolean(chosen && startsOn && rows.some((r) => r.startsOn === startsOn && r.projectId === chosenProjectId));
   const tooEarly = Boolean(!sameAsSaved && first && startsOn && startsOn < first);
   const day = formatDay(startsOn);
+  const noProjectLabel = t('dailyProfit:home.none', 'No home project');
   const pickDate = (d: string) => { setStartsOn(d); setServerFirst(null); setSubmitError(null); };
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
     setSubmitError(null);
-    if (!project || !startsOn) return;
+    if (!chosen || !startsOn) return;
     if (tooEarly) { focusFirstInvalid(); return; }
     try {
-      await save.mutateAsync({ projectId: project.id, startsOn });
+      await save.mutateAsync({ projectId: noProject ? null : project!.id, startsOn });
       toast(t('dailyProfit:home.moved', 'Home project saved'), undefined, 'success');
       onClose();
     } catch (err) {
@@ -192,27 +199,36 @@ function MoveDialog({ kind, subject, rows, today, onClose }: { kind: HomeProject
     <EntityFormModal open appValidates onClose={onClose} onSubmit={(e) => void submit(e)}
       title={latest ? t('dailyProfit:home.moveTitle', 'Move home project') : t('dailyProfit:home.setTitle', 'Set home project')}
       submitLabel={latest ? t('dailyProfit:home.save', 'Save move') : t('dailyProfit:home.saveFirst', 'Save home project')}
-      submitDisabled={!project || !startsOn} loading={save.isPending} dirty={Boolean(project || startsOn)} submitError={submitError}>
+      submitDisabled={!chosen || !startsOn} loading={save.isPending} dirty={Boolean(chosen || startsOn)} submitError={submitError}>
       <p className="mb-[var(--space-group)] text-sm"><span className="font-medium">{subject.name}</span> <span className="text-muted-foreground">{subject.code}</span></p>
       <FormGrid>
-        <ProjectSearchField required label={t('dailyProfit:home.formProject', 'New home project')} value={project?.id ?? ''} selected={project}
-          onChange={(_id, choice) => setProject(choice)} noneLabel={t('dailyProfit:home.projectPlaceholder', 'Choose a project')} />
+        <div className="flex flex-col gap-2">
+          <ProjectSearchField required={!noProject} disabled={noProject} label={t('dailyProfit:home.formProject', 'New home project')} value={project?.id ?? ''} selected={project}
+            onChange={(_id, choice) => { setProject(choice); if (choice) setNoProject(false); }} noneLabel={t('dailyProfit:home.projectPlaceholder', 'Choose a project')} />
+          <Checkbox checked={noProject} label={noProjectLabel} onChange={(checked) => { setNoProject(checked); if (checked) setProject(null); }}>
+            {noProjectLabel}
+          </Checkbox>
+        </div>
         <DateField required label={t('dailyProfit:home.formStart', 'Starts on')} value={startsOn}
           onChange={(v) => { setStartsOn(v); if (serverFirst && v >= serverFirst) setServerFirst(null); }} min={first}
           error={tooEarly && first ? (
             <span>{latest && latestFirst === first
               ? (latest.startsOn > today
-                ? t('dailyProfit:home.earliestPlanned', 'A move to {{project}} is planned from {{date}}. Earliest {{first}}. For an earlier date, cancel that move first.', { project: latest.projectName, date: formatDay(latest.startsOn), first: formatDay(first) })
+                ? (latest.projectName
+                  ? t('dailyProfit:home.earliestPlanned', 'A move to {{project}} is planned from {{date}}. Earliest {{first}}. For an earlier date, cancel that move first.', { project: latest.projectName, date: formatDay(latest.startsOn), first: formatDay(first) })
+                  : t('dailyProfit:home.earliestPlannedNone', 'No home project is planned from {{date}}. Earliest {{first}}. For an earlier date, cancel that move first.', { date: formatDay(latest.startsOn), first: formatDay(first) }))
                 : t('dailyProfit:home.earliest', 'The current home project started {{date}}. Earliest {{first}}.', { date: formatDay(latest.startsOn), first: formatDay(first) }))
               : null}
               <Button type="button" size="sm" variant="outline" className="mt-2 flex text-foreground max-sm:min-h-11" onClick={() => pickDate(first)}>{t('dailyProfit:home.useDate', 'Use {{date}}', { date: formatDay(first) })}</Button></span>
           ) : undefined}
           helper={startsOn && !tooEarly && latest?.projectName ? t('dailyProfit:home.hintBefore', 'Days before {{date}} stay charged to {{project}}', { date: day, project: latest.projectName }) : undefined} />
       </FormGrid>
-      {project && startsOn && startsOn < today && !tooEarly && (
+      {chosen && startsOn && startsOn < today && !tooEarly && (
         <StatusNotice role="status" tone="warning" flow className="mt-[var(--space-group)]">
           <p className="font-medium">{t('dailyProfit:home.pastTitle', 'Days already calculated change')}</p>
-          <p>{t('dailyProfit:home.pastWarning', 'From {{date}}, working days without a field record move to {{project}}. The profit of working days since {{date}} is calculated again and noted.', { date: day, project: projectDisplayName(project) })}</p>
+          <p>{noProject
+            ? t('dailyProfit:home.pastWarningNone', 'From {{date}}, working days without a field record are charged to no project. The profit of working days since {{date}} is calculated again and noted.', { date: day })
+            : t('dailyProfit:home.pastWarning', 'From {{date}}, working days without a field record move to {{project}}. The profit of working days since {{date}} is calculated again and noted.', { date: day, project: projectDisplayName(project!) })}</p>
         </StatusNotice>
       )}
     </EntityFormModal>

@@ -42,18 +42,17 @@ create function public.dp_home_start_check(
   language plpgsql stable security definer set search_path = public, pg_temp as $$
 declare
   v_existing_id uuid;
-  v_matched boolean := false;
   v_latest date;
 begin
   if p_starts is not null then
-    select h.id, true into v_existing_id, v_matched
+    select h.id into v_existing_id
       from (select r.id, r.project_id, r.starts_on from public.dp_home_rows(p_org, p_kind, p_subject) r
             union all
             select null::uuid, (e ->> 'project_id')::uuid, (e ->> 'starts_on')::date
               from jsonb_array_elements(coalesce(p_extra, '[]'::jsonb)) e) h
      where h.starts_on = p_starts and h.project_id is not distinct from p_project
      order by h.id nulls last limit 1;
-    if v_matched then
+    if found then
       return query select 'unchanged'::text, v_existing_id, null::date;
       return;
     end if;

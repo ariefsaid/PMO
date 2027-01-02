@@ -4,7 +4,7 @@ import { useAuth } from '@/src/auth/useAuth';
 
 /** Whose home project it is. Both follow the same rules, in two tables. */
 export type HomeProjectKind = 'person' | 'machine';
-export interface HomeProjectMove { projectId: string; startsOn: string }
+export interface HomeProjectMove { projectId: string | null; startsOn: string }
 
 const CALLS = {
   person: {

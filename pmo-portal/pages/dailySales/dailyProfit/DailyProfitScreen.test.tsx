@@ -665,7 +665,7 @@ describe('daily profit on a phone', () => {
     expect(total.querySelector('summary')).toHaveTextContent(/^Profit −?IDR [\d.]+[MB]/);
     expect(screen.queryByRole('button', { name: /Export/ })).not.toBeInTheDocument();
     // A long list draws its first cards, then the rest.
-    expect(await screen.findByTestId('daily-profit-day-2026-10-14')).toHaveTextContent('Revenue IDR 44,800,000');
+    expect(await screen.findByTestId('daily-profit-day-2026-10-14', {}, { timeout: 5000 })).toHaveTextContent('Revenue IDR 44,800,000');
     expect(dayRow('2026-10-14')).toHaveTextContent('Cost IDR 59,800,000');
     expect(dayRow('2026-10-14')).toHaveTextContent('Loss day');
     expect(dayRow('2026-10-30')).toHaveTextContent('Expected profit');

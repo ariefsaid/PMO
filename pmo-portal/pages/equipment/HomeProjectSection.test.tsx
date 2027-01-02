@@ -21,8 +21,8 @@ vi.mock('@/src/auth/AuthContext', async () => {
   return { AuthContext: createContext({ get currentUser() { return { id: 'me', org_id: 'o1', built_in_role: h.jobRole }; } }) };
 });
 vi.mock('@/src/components/projects/ProjectSearchField', () => ({
-  ProjectSearchField: ({ label, onChange }: { label: string; onChange: (id: string, p: unknown) => void }) => (
-    <button type="button" onClick={() => onChange('p2', { id: 'p2', name: 'East Plant' })}>{label}</button>),
+  ProjectSearchField: ({ label, disabled, onChange }: { label: string; disabled?: boolean; onChange: (id: string, p: unknown) => void }) => (
+    <button type="button" disabled={disabled} onClick={() => onChange('p2', { id: 'p2', name: 'East Plant' })}>{label}</button>),
 }));
 
 import { HomeProjectSection as PersonSection } from '@/pages/people/HomeProjectSection';
@@ -188,6 +188,38 @@ describe.each(sections)('home project of a $record', ({ record, draw }) => {
     await userEvent.click(within(dialog).getByRole('button', { name: 'Save move' }));
     expect(h.save).toHaveBeenCalledWith({ projectId: 'p2', startsOn: '2026-01-01' });
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+  });
+
+  it('offers an explicit "No home project" choice that saves projectId null with the same start-date rule', async () => {
+    draw();
+    await userEvent.click(within(section()).getByRole('button', { name: 'Move' }));
+    const dialog = screen.getByRole('dialog', { name: 'Move home project' });
+    await userEvent.click(within(dialog).getByRole('checkbox', { name: 'No home project' }));
+    expect(within(dialog).getByRole('button', { name: 'New home project' })).toBeDisabled();
+    const field = within(dialog).getByLabelText(/Starts on/);
+    await userEvent.type(field, '1 Jul 2026');
+    await userEvent.tab();
+    expect(within(dialog).getByRole('alert')).toHaveTextContent('The current home project started 1 Jul. Earliest 2 Jul.');
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Use 2 Jul' }));
+    expect(within(dialog).getByText('Days already calculated change')).toBeInTheDocument();
+    expect(dialog).toHaveTextContent('working days without a field record are charged to no project');
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Save move' }));
+    expect(h.save).toHaveBeenCalledWith({ projectId: null, startsOn: '2026-07-02' });
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+  });
+
+  it('shows a row with no home project in the timeline and as a planned move with its words', () => {
+    answer([
+      row({ id: 'h3', projectId: null, projectName: null, startsOn: '2026-12-01' }),
+      row({ id: 'h2', projectId: null, projectName: null, startsOn: '2026-09-01' }),
+      row({ id: 'h1', projectId: 'p1', projectName: 'South Warehouse', startsOn: '2026-07-01' }),
+    ]);
+    draw();
+    expect(within(section()).getByText('No home project from 1 Dec')).toBeInTheDocument();
+    const rowInHistory = within(section()).getByRole('row', { name: /No home project/ });
+    expect(rowInHistory).toHaveTextContent('1 Sep');
+    expect(rowInHistory).toHaveTextContent('Now');
+    expect(within(section()).getByRole('row', { name: /South Warehouse/ })).toHaveTextContent('31 Aug');
   });
 
   it('without a home project it says what that means and offers one action', async () => {
