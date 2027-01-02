@@ -30,6 +30,10 @@ import { usePayablesPagePosition } from '@/src/hooks/usePayablesPagePosition';
 import { usePayablesHoldStates, useThreeWayMatchOn } from '@/src/hooks/useThreeWayMatch';
 import { payablesBillStatus, type PayablesBillStatus } from '@/src/lib/finance/financePosition';
 import { NewVendorBillDialog } from './NewVendorBillDialog';
+import { AddToList } from '../payment-requests/slots/AddToList';
+import { ExportPeriod } from '../payment-requests/slots/ExportPeriod';
+import { FastTrackLabel } from '../payment-requests/slots/FastTrackLabel';
+import { ReferenceImport } from '../payment-requests/imports/ReferenceImport';
 import { usePermission } from '@/src/auth/usePermission';
 import { QueueClientCell } from './receivables/InvoiceQueueGrid';
 
@@ -186,7 +190,7 @@ const PayablesPage: React.FC = () => {
       cell: (row) => {
         const status = statusOf(row);
         const variant = status === 'held' ? 'lost' : status === 'scheduled' ? 'warn' : 'neutral';
-        return <StatusPill variant={variant}>{billStatusWord(t, status)}</StatusPill>;
+        return <><StatusPill variant={variant}>{billStatusWord(t, status)}</StatusPill><FastTrackLabel procurementId={row.procurement.id} /></>;
       },
       exportValue: (row) => billStatusWord(t, statusOf(row)),
     },
@@ -375,6 +379,9 @@ const PayablesPage: React.FC = () => {
           <>
             <Button variant="outline" loading={busy} disabled={isPending || isError || agePending || ageError} onClick={() => void exportXlsx(sortedRows, columns, 'Payables')}>{t('financeHub:hub.export', 'Export')}</Button>
             {selectedKeys.size > 0 && <Button variant="outline" loading={busy} disabled={isPending || isError || agePending || ageError} onClick={() => void exportXlsx(payablesPosition.payables.filter((row) => selectedKeys.has(row.procurement.id)), columns, 'Payables')}>{t('financeHub:hub.exportSelected', 'Export selected')}</Button>}
+            <AddToList purchaseIds={[...selectedKeys]} onAdded={() => setSelectedKeys(new Set())} />
+            <ExportPeriod />
+            <ReferenceImport />
           </>
         ),
       }}
@@ -435,5 +442,8 @@ const PayablesPage: React.FC = () => {
     </FigureScope>
   );
 };
+
+export { PaymentListsIndex } from '../payment-requests/lists/PaymentListsIndex';
+export { PaymentListPage } from '../payment-requests/lists/PaymentListPage';
 
 export default PayablesPage;
