@@ -53,9 +53,25 @@ describe('payment requests (the database functions decide; this hides what they 
   });
 });
 
+describe('the Billing Officer reads no payment', () => {
+  const finance = (action: Action, entity: Entity, rest: Partial<PolicyContext> = {}) => can(action, entity, { realRole: 'Finance', currentUserId: 'me', builtInRoleKey: 'billing_officer', ...rest });
+
+  it('has no right on a payment list', () => {
+    for (const action of ['view', 'create', 'edit', 'send', 'pay'] as const) expect(finance(action, 'paymentList'), action).toBe(false);
+  });
+
+  it('has the rights of a requester on a payment request, and none of Finance', () => {
+    for (const action of ['view', 'create'] as const) expect(finance(action, 'paymentRequest'), action).toBe(true);
+    for (const action of ['reassign', 'link'] as const) expect(finance(action, 'paymentRequest'), action).toBe(false);
+    expect(finance('decide', 'paymentRequest', { record: { requester_id: 'other', holdsStep: true } })).toBe(false);
+    expect(finance('cancel', 'paymentRequest', { record: { requester_id: 'other', status: 'returned' } })).toBe(false);
+    expect(finance('cancel', 'paymentRequest', { record: { ...mine, status: 'returned' } })).toBe(true);
+  });
+});
+
 describe('payment lists', () => {
   it('Finance builds and sends; Finance, Executive and Admin read; Finance and Admin pay', () => {
-    for (const action of ['create', 'edit', 'send', 'cancel'] as const) expect(roles(action, 'paymentList')).toEqual(['Finance']);
+    for (const action of ['create', 'edit', 'send'] as const) expect(roles(action, 'paymentList')).toEqual(['Finance']);
     expect(roles('view', 'paymentList')).toEqual(['Admin', 'Executive', 'Finance']);
     expect(roles('pay', 'paymentList')).toEqual(['Admin', 'Finance']);
   });

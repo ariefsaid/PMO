@@ -718,5 +718,6 @@
   "PR_LIST_DECIDER": "This person cannot decide this list. Choose an Executive or Admin who did not send it and requested none of its payments.",
   "PR_LIST_NOT_DECIDED": "This line is not decided yet.",
   "PR_LIST_NOT_PAY": "This line is marked Not now, so it cannot be paid from this list.",
+  "PR_LIST_CHANGED": "The open amount of this line changed, so nothing was paid. Check the new amount and save again.",
   "PR_BILL_OVER_OPEN": "The amount is more than what is still open on this bill."
 }

@@ -74,7 +74,7 @@ begin
 end $$;
 
 -- ── payment_request_fast_track_bills ───────────────────────────────────────────────────────────────
--- Unpaid: the paid payments of the bill are below its amount with tax less the withheld tax, and no later payment covers the whole purchase.
+-- Unpaid: the bill has an open amount by the rule of payment_list_open_amounts.
 -- The estimate is the default rate of the supplier on the net, as suggestWithheld in vendorWithholding.ts.
 create or replace function public.payment_request_fast_track_bills() returns jsonb
   language plpgsql stable security definer set search_path = public, pg_temp as $$
@@ -94,13 +94,8 @@ begin
                          public.payment_request_net(i.amount, i.tax_treatment, i.tax_amount) as net
                     from public.payment_requests r
                     join public.procurement_invoices i on i.payment_request_id = r.id
+                    join lateral (select o.open_amount from public.payment_list_open_amounts(v_org, array[i.procurement_id]) o where o.invoice_id = i.id) o on o.open_amount > 0   -- mut:pr_bills_unpaid
                     left join public.companies c on c.id = r.supplier_id
                    where r.org_id = v_org and r.handling = 'fast_track' and r.status = 'approved'                                           -- mut:pr_bills_fast
-                     and i.voided_at is null and coalesce(i.erp_docstatus, 1) <> 2 and i.erp_cancelled_at is null
-                     and not exists (select 1 from public.payments y where y.procurement_id = i.procurement_id and y.invoice_id is null and y.status = 'Paid'
-                                        and y.created_at >= i.created_at and coalesce(y.erp_docstatus, 1) <> 2 and y.erp_cancelled_at is null)
-                     and coalesce((select sum(y.amount) from public.payments y where y.invoice_id = i.id and y.status = 'Paid'
-                                      and coalesce(y.erp_docstatus, 1) <> 2 and y.erp_cancelled_at is null), 0)
-                         < i.amount + case when i.tax_treatment = 'exclusive' then coalesce(i.tax_amount, 0) else 0 end - coalesce(i.withheld_amount, 0)  -- mut:pr_bills_unpaid
                    order by i.created_at, i.id limit 1001) b);
 end $$;

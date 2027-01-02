@@ -85,7 +85,7 @@ describe('payment request writes', () => {
 
   it.each([
     ['create', { title: 't', plannedDate: null }, ['t', null]], ['addFromPurchases', { listId: 'l', purchaseIds: ['p'] }, ['l', ['p']]], ['addItems', { listId: 'l', items: [] }, ['l', []]],
-    ['remove', 'n', ['n']], ['move', { lineId: 'n', position: 2 }, ['n', 2]], ['setDate', { lineId: 'n', plannedDate: null }, ['n', null]], ['send', { listId: 'l', deciderId: 'u' }, ['l', 'u']],
+    ['remove', { lineId: 'n', comment: 'Withdrawn' }, ['n', 'Withdrawn']], ['move', { lineId: 'n', position: 2 }, ['n', 2]], ['setDate', { lineId: 'n', plannedDate: null }, ['n', null]], ['send', { listId: 'l', deciderId: 'u' }, ['l', 'u']],
     ['recall', 'l', ['l']], ['decide', { lineId: 'n', decision: 'pay' }, ['n', 'pay', undefined]], ['markRestPay', 'l', ['l']], ['recordPayment', { lineId: 'n' }, [{ lineId: 'n' }]],
   ] as const)('a list write calls paymentLists.%s and refreshes the lists', async (method, input, args) => {
     const refreshed = await write(() => hooks.usePaymentListMutations()[method] as never, input);

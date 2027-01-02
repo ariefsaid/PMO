@@ -16354,10 +16354,12 @@ export type Database = {
           active: boolean
           comment: string | null
           created_at: string
+          decided_amount: number | null
           decision: string | null
           id: string
           list_id: string
           org_id: string
+          paid_amount: number
           paid_at: string | null
           payment_id: string | null
           planned_date: string | null
@@ -16370,10 +16372,12 @@ export type Database = {
           active?: boolean
           comment?: string | null
           created_at?: string
+          decided_amount?: number | null
           decision?: string | null
           id?: string
           list_id: string
           org_id: string
+          paid_amount?: number
           paid_at?: string | null
           payment_id?: string | null
           planned_date?: string | null
@@ -16386,10 +16390,12 @@ export type Database = {
           active?: boolean
           comment?: string | null
           created_at?: string
+          decided_amount?: number | null
           decision?: string | null
           id?: string
           list_id?: string
           org_id?: string
+          paid_amount?: number
           paid_at?: string | null
           payment_id?: string | null
           planned_date?: string | null
@@ -37093,11 +37099,15 @@ export type Database = {
           p_amount: number
           p_date: string
           p_line_id: string
+          p_open_amount: number
           p_reference: string
         }
         Returns: Json
       }
-      payment_list_remove: { Args: { p_line_id: string }; Returns: undefined }
+      payment_list_remove: {
+        Args: { p_comment?: string; p_line_id: string }
+        Returns: undefined
+      }
       payment_list_send: {
         Args: { p_decider_id: string; p_list_id: string }
         Returns: Json

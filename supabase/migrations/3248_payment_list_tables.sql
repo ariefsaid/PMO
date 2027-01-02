@@ -9,7 +9,7 @@ create table public.payment_lists (
   org_id       uuid not null references public.organizations(id) on delete cascade,
   title        text not null check (char_length(btrim(title)) between 1 and 120),
   planned_date date,
-  status       text not null default 'draft' check (status in ('draft', 'sent', 'decided', 'ready', 'done', 'recalled', 'cancelled')),
+  status       text not null default 'draft' check (status in ('draft', 'sent', 'ready', 'done', 'recalled')),
   created_by   uuid references public.profiles(id),
   decider_id   uuid references public.profiles(id),
   sender_id    uuid references public.profiles(id),
@@ -17,7 +17,7 @@ create table public.payment_lists (
   decided_at   timestamptz,
   created_at   timestamptz not null default now(),
   updated_at   timestamptz not null default now(),
-  constraint payment_lists_sent check (status not in ('sent', 'decided', 'ready', 'done') or (decider_id is not null and sender_id is not null and sent_at is not null)),
+  constraint payment_lists_sent check (status not in ('sent', 'ready', 'done') or (decider_id is not null and sender_id is not null and sent_at is not null)),
   constraint payment_lists_other_decider check (decider_id is distinct from sender_id or decider_id is null)
 );
 
@@ -31,6 +31,8 @@ create table public.payment_list_lines (
   position     integer not null check (position >= 1),
   planned_date date,
   decision     text check (decision in ('pay', 'not_now')),       -- null: not decided
+  decided_amount numeric,                                         -- the open amount at the decision; no payment of the line goes above it
+  paid_amount  numeric not null default 0,                        -- what this list paid of the line
   comment      text check (char_length(comment) <= 1000),
   active       boolean not null default true,
   paid_at      timestamptz,

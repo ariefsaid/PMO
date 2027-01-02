@@ -23381,44 +23381,58 @@
           "select": true
         },
         {
+          "name": "decided_amount",
+          "udt_name": "numeric",
+          "ordinal": 9,
+          "description": null,
+          "select": true
+        },
+        {
+          "name": "paid_amount",
+          "udt_name": "numeric",
+          "ordinal": 10,
+          "description": null,
+          "select": true
+        },
+        {
           "name": "comment",
           "udt_name": "text",
-          "ordinal": 9,
+          "ordinal": 11,
           "description": null,
           "select": true
         },
         {
           "name": "active",
           "udt_name": "bool",
-          "ordinal": 10,
+          "ordinal": 12,
           "description": null,
           "select": true
         },
         {
           "name": "paid_at",
           "udt_name": "timestamptz",
-          "ordinal": 11,
+          "ordinal": 13,
           "description": null,
           "select": true
         },
         {
           "name": "payment_id",
           "udt_name": "uuid",
-          "ordinal": 12,
+          "ordinal": 14,
           "description": null,
           "select": true
         },
         {
           "name": "reference",
           "udt_name": "text",
-          "ordinal": 13,
+          "ordinal": 15,
           "description": null,
           "select": true
         },
         {
           "name": "created_at",
           "udt_name": "timestamptz",
-          "ordinal": 14,
+          "ordinal": 16,
           "description": null,
           "select": true
         }
@@ -58327,6 +58341,16 @@
     },
     {
       "schema": "public",
+      "name": "payment_list_line_rest",
+      "arguments": "p_line payment_list_lines, p_open numeric",
+      "argumentNames": [
+        "p_line",
+        "p_open"
+      ],
+      "execute": false
+    },
+    {
+      "schema": "public",
       "name": "payment_list_line_rows",
       "arguments": "p_org uuid, p_lists uuid[]",
       "argumentNames": [
@@ -58412,18 +58436,6 @@
     },
     {
       "schema": "public",
-      "name": "payment_list_pay_refusal",
-      "arguments": "p_org uuid, p_procurement_id uuid, p_invoice_id uuid, p_actor uuid",
-      "argumentNames": [
-        "p_org",
-        "p_procurement_id",
-        "p_invoice_id",
-        "p_actor"
-      ],
-      "execute": false
-    },
-    {
-      "schema": "public",
       "name": "payment_list_payable",
       "arguments": "p_fact jsonb, p_open numeric, p_hold text, p_project text, p_channels boolean, p_channel text",
       "argumentNames": [
@@ -58448,21 +58460,23 @@
     {
       "schema": "public",
       "name": "payment_list_record_payment",
-      "arguments": "p_line_id uuid, p_date date, p_reference text, p_amount numeric",
+      "arguments": "p_line_id uuid, p_date date, p_reference text, p_amount numeric, p_open_amount numeric",
       "argumentNames": [
         "p_line_id",
         "p_date",
         "p_reference",
-        "p_amount"
+        "p_amount",
+        "p_open_amount"
       ],
       "execute": true
     },
     {
       "schema": "public",
       "name": "payment_list_remove",
-      "arguments": "p_line_id uuid",
+      "arguments": "p_line_id uuid, p_comment text DEFAULT NULL::text",
       "argumentNames": [
-        "p_line_id"
+        "p_line_id",
+        "p_comment"
       ],
       "execute": true
     },
@@ -58485,6 +58499,13 @@
         "p_planned_date"
       ],
       "execute": true
+    },
+    {
+      "schema": "public",
+      "name": "payment_list_source_paid",
+      "arguments": "",
+      "argumentNames": null,
+      "execute": false
     },
     {
       "schema": "public",
@@ -58840,6 +58861,15 @@
     },
     {
       "schema": "public",
+      "name": "payment_request_keeps_purchase_open",
+      "arguments": "p_procurement_id uuid",
+      "argumentNames": [
+        "p_procurement_id"
+      ],
+      "execute": false
+    },
+    {
+      "schema": "public",
       "name": "payment_request_kr_counts",
       "arguments": "p_month date",
       "argumentNames": [
@@ -59025,10 +59055,23 @@
     },
     {
       "schema": "public",
-      "name": "payment_request_pay_step",
-      "arguments": "p_procurement_id uuid",
+      "name": "payment_request_pay_refusal",
+      "arguments": "p_org uuid, p_procurement_id uuid, p_invoice_id uuid, p_actor uuid",
       "argumentNames": [
-        "p_procurement_id"
+        "p_org",
+        "p_procurement_id",
+        "p_invoice_id",
+        "p_actor"
+      ],
+      "execute": false
+    },
+    {
+      "schema": "public",
+      "name": "payment_request_pay_step",
+      "arguments": "p_procurement_id uuid, p_every_bill boolean",
+      "argumentNames": [
+        "p_procurement_id",
+        "p_every_bill"
       ],
       "execute": false
     },
@@ -59110,6 +59153,15 @@
         "p_procurement_id",
         "p_step",
         "p_org"
+      ],
+      "execute": false
+    },
+    {
+      "schema": "public",
+      "name": "payment_request_raise_refusal",
+      "arguments": "p_why text",
+      "argumentNames": [
+        "p_why"
       ],
       "execute": false
     },
@@ -59201,6 +59253,23 @@
       "name": "payment_request_require_on",
       "arguments": "",
       "argumentNames": null,
+      "execute": false
+    },
+    {
+      "schema": "public",
+      "name": "payment_request_require_prices",
+      "arguments": "",
+      "argumentNames": null,
+      "execute": false
+    },
+    {
+      "schema": "public",
+      "name": "payment_request_require_role",
+      "arguments": "p_roles text[], p_step text",
+      "argumentNames": [
+        "p_roles",
+        "p_step"
+      ],
       "execute": false
     },
     {

@@ -333,7 +333,7 @@ export function usePaymentListMutations() {
     create: useMutation({ mutationFn: ({ title, plannedDate }: { title: string; plannedDate?: string | null }) => lists.create(title, plannedDate), ...own }),
     addFromPurchases: useMutation({ mutationFn: ({ listId, purchaseIds }: { listId: string; purchaseIds: readonly string[] }) => lists.addFromPurchases(listId, purchaseIds), ...own }),
     addItems: useMutation({ mutationFn: ({ listId, items }: { listId: string; items: readonly PaymentListItemInput[] }) => lists.addItems(listId, items), ...own }),
-    remove: useMutation({ mutationFn: (lineId: string) => lists.remove(lineId), ...own }),
+    remove: useMutation({ mutationFn: ({ lineId, comment }: { lineId: string; comment?: string }) => lists.remove(lineId, comment), ...own }),
     move: useMutation({ mutationFn: ({ lineId, position }: { lineId: string; position: number }) => lists.move(lineId, position), ...own }),
     setDate: useMutation({ mutationFn: ({ lineId, plannedDate }: { lineId: string; plannedDate: string | null }) => lists.setDate(lineId, plannedDate), ...own }),
     send: useMutation({ mutationFn: ({ listId, deciderId }: { listId: string; deciderId: string }) => lists.send(listId, deciderId), ...own }),

@@ -103,11 +103,9 @@
   "listStatus": {
     "draft": "Draft",
     "sent": "Waiting for a decision",
-    "decided": "Decided",
     "ready": "Ready to pay",
     "done": "Done",
-    "recalled": "Recalled",
-    "cancelled": "Cancelled"
+    "recalled": "Recalled"
   },
   "listEvent": {
     "created": "Created",
@@ -120,8 +118,7 @@
     "line_decided": "Line decided",
     "decided": "Every line decided",
     "line_paid": "Payment recorded",
-    "done": "Done",
-    "cancelled": "Cancelled"
+    "done": "Done"
   },
   "decision": {
     "pay": "Pay",

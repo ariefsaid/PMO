@@ -39,7 +39,7 @@ export function groupLines(all: readonly PaymentListLine[], by: 'project' | 'cha
     .map(([key, g]) => ({ key, name: g.name, currency: g.currency, amount: g.cents / 100, share: largest.get(g.currency) ? (g.cents / largest.get(g.currency)!) * 100 : 0 }));
 }
 
-export const LIST_TONE: Record<PaymentListStatus, Tone> = { draft: 'neutral', recalled: 'neutral', sent: 'warning', decided: 'warning', ready: 'warning', done: 'positive', cancelled: 'neutral' };
+export const LIST_TONE: Record<PaymentListStatus, Tone> = { draft: 'neutral', recalled: 'neutral', sent: 'warning', ready: 'warning', done: 'positive' };
 /** Finance can still change these. */
 export const isDraft = (status: PaymentListStatus): boolean => status === 'draft' || status === 'recalled';
 

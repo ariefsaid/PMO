@@ -10,7 +10,9 @@ import { StatusBadge } from '@/src/components/blocks/StatusBadge';
 import { useToast } from '@/src/components/blocks/Toast';
 import { DateField } from '@/src/components/blocks/fields/DateField';
 import { NumberField } from '@/src/components/blocks/fields/NumberField';
+import { TextArea } from '@/src/components/blocks/fields/TextArea';
 import { TextField } from '@/src/components/blocks/fields/TextField';
+import { RowMenu } from '@/src/components/templates/table/RowMenu';
 import { Card } from '@/src/components/shadcn/card';
 import { Table, TableBody, TableCell, TableRow } from '@/src/components/shadcn/table';
 import { useAuth } from '@/src/auth/useAuth';
@@ -25,16 +27,17 @@ import { parseRefusal, refusalLine, useRefusalText } from '@/src/lib/refusals';
 import { TaxChooser } from '../slots/TaxChooser';
 import { heldSibling, lineAmount, sumLines, showsChannels } from './listModel';
 import { useEstimatedBills } from './lineFacts';
-import { BillCardFacts, BillCell, FigureCell, LINE_CELL, LINE_TABLE, LineHead, ListNotice, ProjectName } from './listParts';
+import { BillCardFacts, BillCell, FigureCell, LINE_CELL, LINE_TABLE, LineHead, ListDialog, ListNotice, ProjectName } from './listParts';
 
 export interface ListPayProps {
   detail: PaymentListDetail;
 }
 
 const REFERENCE_MAX = 200;
+const COMMENT_MAX = 1000;
 type Fields = { date: string; reference: string; amount: string };
 type PayField = keyof Fields;
-const isPaid = (line: PaymentListLine) => line.open_amount <= 0 && line.paid_amount > 0;
+const isPaid = (line: PaymentListLine) => Boolean(line.paid_at) && line.paid_amount > 0;
 
 /** The fields of one payment: in the row on a wide screen, in a sheet on a phone. */
 const PayForm: React.FC<{ line: PaymentListLine; lines: readonly PaymentListLine[]; phone: boolean; onClose: () => void; onSave: (input: RecordListPaymentInput) => Promise<void> }> = ({ line, lines, phone, onClose, onSave }) => {
@@ -73,7 +76,7 @@ const PayForm: React.FC<{ line: PaymentListLine; lines: readonly PaymentListLine
     const first = (['date', 'reference', 'amount'] as const).find((field) => wrong[field]);
     if (first) { focus(first); return; }
     setBusy(true); setFailure(null);
-    try { await onSave({ lineId: line.id, date: fields.date, reference: fields.reference.trim(), amount: amount! }); }
+    try { await onSave({ lineId: line.id, date: fields.date, reference: fields.reference.trim(), amount: amount!, openAmount: line.open_amount }); }
     catch (err) {
       const lost = isNoReplyError(err);
       setFailure({ lost, held: Boolean(line.hold) && !lost && !parseRefusal(err), text: refusalLine(refused(err)) });
@@ -114,6 +117,32 @@ const PayForm: React.FC<{ line: PaymentListLine; lines: readonly PaymentListLine
   );
 };
 
+/** Takes an unpaid line off a decided list. The bill is then free for another list, and the history keeps the comment. */
+const TakeOffDialog: React.FC<{ line: PaymentListLine; onClose: () => void; onSave: (comment: string) => Promise<void> }> = ({ line, onClose, onSave }) => {
+  const { t } = useTranslation('paymentLists');
+  const refused = useRefusalText();
+  const id = useId();
+  const [comment, setComment] = useState('');
+  const [missing, setMissing] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [failure, setFailure] = useState<string | null>(null);
+  const submit = async () => {
+    if (!comment.trim()) { setMissing(true); document.getElementById(`${id}-why`)?.focus(); return; }
+    setBusy(true); setFailure(null);
+    try { await onSave(comment.trim()); } catch (err) { setFailure(refusalLine(refused(err))); setBusy(false); }
+  };
+  return (
+    <ListDialog title={line.title} onClose={onClose} busy={busy} footer={<>
+      <Button variant="ghost" onClick={onClose} disabled={busy}>{t('cancel')}</Button>
+      <Button onClick={() => void submit()} loading={busy}>{t('pay.takeOff')}</Button>
+    </>}>
+      {failure && <ListNotice tone="error" icon="alert" title={t('pay.takeFail')}><p>{failure}</p></ListNotice>}
+      <p className="text-muted-foreground">{t('pay.takeText')}</p>
+      <TextArea id={`${id}-why`} label={t('pay.takeWhy')} required rows={2} maxLength={COMMENT_MAX} value={comment} onChange={(value) => { setComment(value); setMissing(false); }} error={missing ? t('pay.takeNeed') : undefined} disabled={busy} />
+    </ListDialog>
+  );
+};
+
 /** The ready and the done state: Finance records the payment of each Pay line. A paid line stays with its date. */
 export const ListPay: React.FC<ListPayProps> = ({ detail }) => {
   const { t } = useTranslation('paymentLists');
@@ -123,10 +152,11 @@ export const ListPay: React.FC<ListPayProps> = ({ detail }) => {
   const phone = useIsNarrow();
   const qc = useQueryClient();
   const orgId = useAuth().currentUser?.org_id;
-  const { recordPayment } = usePaymentListMutations();
+  const { recordPayment, remove } = usePaymentListMutations();
   const estimated = useEstimatedBills(detail.lines);
   const fast = useFastTrackBills(detail.lines.some((line) => line.source_kind === 'bill'));
   const [openId, setOpenId] = useState<string | null>(null);
+  const [leaving, setLeaving] = useState<PaymentListLine | null>(null);
   const [closed, setClosed] = useState<ReadonlySet<string>>(new Set());
   const focusAfter = useRef<string | null>(null);
   const root = useRef<HTMLDivElement>(null);
@@ -152,7 +182,17 @@ export const ListPay: React.FC<ListPayProps> = ({ detail }) => {
   });
 
   const save = async (input: RecordListPaymentInput) => {
-    await recordPayment.mutateAsync(input);
+    try { await recordPayment.mutateAsync(input); }
+    catch (err) {
+      // The line is another one than the person saw. It is read again, and the form stays with the new amount while the line takes a payment.
+      const code = parseRefusal(err)?.code;
+      if (code === 'PR_LIST_CHANGED' || code === 'PR_LIST_STATE') {
+        await qc.refetchQueries({ queryKey: paymentListKeys.all(orgId), type: 'active' });
+        const now = qc.getQueryData<PaymentListDetail>(paymentListKeys.detail(orgId, detail.list.id));
+        if (now && !now.lines.some((line) => line.id === input.lineId && line.active)) { setOpenId(null); toast(t('pay.refused'), refusalLine(refused(err)), 'error'); return; }
+      }
+      throw err;
+    }
     // The save already started the read of this list. The form waits for it, so the row goes straight to its paid state.
     await qc.refetchQueries({ queryKey: paymentListKeys.all(orgId), type: 'active' }, { cancelRefetch: false });
     focusAfter.current = input.lineId;
@@ -160,11 +200,21 @@ export const ListPay: React.FC<ListPayProps> = ({ detail }) => {
     toast(t('pay.saved'), undefined, 'success');
   };
 
+  const takeOff = async (line: PaymentListLine, comment: string) => {
+    await remove.mutateAsync({ lineId: line.id, comment });
+    setLeaving(null);
+    toast(t('pay.takeDone', { bill: line.title }), undefined, 'success');
+    root.current?.focus();
+  };
+  const menu = (line: PaymentListLine) => may.remove_line && line.active && line.decision === 'pay' && line.paid_amount <= 0 && openId !== line.id
+    && <RowMenu ariaLabel={t('build.rowMenu', { bill: line.title })} items={[{ label: t('pay.takeOff'), onClick: () => setLeaving(line), danger: true }]} />;
+
   /** What the last column says about a line, and whether the person can record its payment. */
   const state = (line: PaymentListLine): React.ReactNode => {
     if (line.decision !== 'pay') return <span className="break-words text-muted-foreground">{line.comment || t('pay.noComment')}</span>;
     if (isPaid(line)) return <><StatusBadge tone="positive">{t('pay.paidOn', { date: formatDay(line.paid_at) })}</StatusBadge>{line.reference && <span className="block break-words text-muted-foreground">{t('pay.ref', { reference: line.reference })}</span>}</>;
     const part = line.paid_amount > 0 && <span className="block text-muted-foreground">{t('pay.part', { paid: formatTableMoney(line.paid_amount, line.currency), open: formatTableMoney(line.open_amount, line.currency) })}</span>;
+    if (!line.active) return <><span className="break-words text-muted-foreground">{t('pay.ended')}</span>{part}</>;
     if (!may.pay) return <><span className="text-muted-foreground">{t('pay.unpaid')}</span>{part}</>;
     if (openId === line.id) return <span className="text-muted-foreground">{t('pay.filling')}</span>;
     if (line.pay_refusal && line.pay_refusal !== 'PR_TAX_NOT_CHOSEN') {
@@ -200,6 +250,7 @@ export const ListPay: React.FC<ListPayProps> = ({ detail }) => {
 
   return (
     <div ref={root} tabIndex={-1} className="outline-none">
+      {leaving && <TakeOffDialog line={leaving} onClose={() => setLeaving(null)} onSave={(comment) => takeOff(leaving, comment)} />}
       {phone ? (
         <div className="grid gap-3">
           <Card className="gap-0 divide-y divide-border py-0">{figures}</Card>
@@ -209,7 +260,7 @@ export const ListPay: React.FC<ListPayProps> = ({ detail }) => {
               {!closed.has(group.key) && group.lines.map((line) => (
                 <Card key={line.id} data-testid={`list-line-${line.id}`} className="gap-2 px-4 py-3 text-control">
                   <BillCardFacts line={line} lines={lines} estimated={estimated.has(line.source_id)} amount={lineAmount(line)} />
-                  <div>{state(line)}</div>
+                  <div className="flex items-center gap-2"><div className="min-w-0 flex-1">{state(line)}</div>{menu(line)}</div>
                 </Card>
               ))}
             </section>
@@ -237,7 +288,7 @@ export const ListPay: React.FC<ListPayProps> = ({ detail }) => {
                         <TableCell className={LINE_CELL}><ProjectName line={line} /></TableCell>
                         {channels && <TableCell className={LINE_CELL}>{line.payment_channel_name ?? t('noChannel')}</TableCell>}
                         <TableCell className={`${LINE_CELL} text-right whitespace-nowrap tabular-nums`}>{formatTableMoney(lineAmount(line), line.currency)}</TableCell>
-                        <TableCell className={`${LINE_CELL} pl-6`}>{state(line)}</TableCell>
+                        <TableCell className={`${LINE_CELL} pl-6`}><div className="flex items-start justify-between gap-2"><div className="min-w-0">{state(line)}</div>{menu(line)}</div></TableCell>
                       </TableRow>
                       {openId === line.id && <TableRow className="bg-muted/40 hover:bg-muted/40"><TableCell colSpan={span} className="p-0 pt-2 whitespace-normal"><PayForm phone={false} line={line} lines={lines} onClose={() => setOpenId(null)} onSave={save} /></TableCell></TableRow>}
                     </React.Fragment>
