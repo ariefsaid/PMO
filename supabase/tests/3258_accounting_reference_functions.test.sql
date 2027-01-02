@@ -191,6 +191,8 @@ select is(pg_temp.buy('00a4', '0c01') || ', ' || pg_temp.buy('00a4', '0c05'), 'b
 select is(pg_temp.buy('00a5', '0c01'), 'none', 'a bill without a request shows its reference to nobody else');
 select is(pg_temp.run('00b1', format('select procurement_accounting_references(jsonb_populate_record(null::procurements, %L))', jsonb_build_object('id', pg_temp.i('0c03')))), '[]', 'a purchase of another organisation gives no reference');
 select is((pg_temp.run(u, format('select count(*) from procurements where id = %L', pg_temp.i('0c03')))), '0', 'a person who is refused by the function reads no purchase: ' || u) from unnest(array['00a8', '00a9']) u;
+select is(pg_temp.run('00a8', format('select %s(jsonb_populate_record(null::%I, %L))', fn, src, jsonb_build_object('id', pg_temp.i('0c03')))), '42501', 'a field account is refused by the column itself: ' || fn)
+  from (values ('procurement_accounting_references', 'procurements'), ('procurement_accounting_references_masked', 'procurements_masked')) x(fn, src);
 set local session_replication_role = replica;
 update payments set erp_cancelled_at = now() where id = pg_temp.i('0d04');
 select is(pg_temp.req('00a4') -> 'payments', '[]', 'a payment that was taken back is no payment of the request');
