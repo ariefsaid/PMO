@@ -1,3 +1,4 @@
+import { StepEntryProvider } from '@/pages/payment-requests/steps/stepEntry';
 /**
  * #3864: the supplier payment form calls its reference a bank reference, and a picked PMO bill starts the amount at what
  * it still owes with its tax. The saved reference is the one typed: nothing about how it is stored changes.
@@ -12,7 +13,7 @@ vi.mock('@/src/hooks/useOrgFeatures', () => ({
   useOrgFeatures: () => ({ data: { procurement: true, procurement_full: true }, isLoading: false, isError: false, error: null, refetch: vi.fn() }),
 }));
 
-import { render, screen } from '@testing-library/react';
+import { render as rtlRender, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import React from 'react';
 import { ToastProvider } from '@/src/components/blocks/Toast';
@@ -73,3 +74,5 @@ describe('RecordCaptureForm: supplier payment (#3864)', () => {
     expect(amount).toHaveValue('500,000');
   });
 });
+
+const render: typeof rtlRender = (ui, options) => rtlRender(ui, { ...options, wrapper: StepEntryProvider });

@@ -5,7 +5,7 @@ import { parseRefusal, useRefusalText } from '@/src/lib/refusals';
 import { useVendorInvoiceCapture } from './useVendorInvoiceCapture';
 import { PaymentCaptureFields } from './PaymentCaptureFields';
 import { billSupplierUnpaid } from '@/src/lib/procurement/procurementMoney';
-import { collectStepEntries, paymentTaxKey, useChosenTax, useSharePaymentBill, useStepReason } from '@/pages/payment-requests/steps/stepEntry';
+import { paymentTaxKey, useChosenTax, useSharePaymentBill, useStepReason, useStepStore } from '@/pages/payment-requests/steps/stepEntry';
 import { VendorInvoiceCaptureFields } from './VendorInvoiceCaptureFields';
 /**
  * RecordCaptureForm — inline per-phase capture form for the four new ERP-canonical
@@ -340,6 +340,7 @@ export const RecordCaptureForm: React.FC<RecordCaptureFormProps> = ({
   const requestBill = invoices.find((bill) => isPayment && bill.id === invoiceId && bill.payment_request_id) ?? null;
   const taxKey = requestBill ? paymentTaxKey(requestBill.procurement_id) : null;
   useSharePaymentBill(isPayment ? invoices[0]?.procurement_id ?? null : null, invoiceId);
+  const { collectStepEntries } = useStepStore();
   const taxReason = useStepReason(taxKey);
   const chosenTax = useChosenTax(requestBill?.id ?? null);
   const taxReasonId = useId();

@@ -1,3 +1,4 @@
+import { StepEntryProvider } from '@/pages/payment-requests/steps/stepEntry';
 /** Every status a PR/RFQ capture form offers must be in the DB check domain (migration 0035). */
 import { describe, it, expect, vi } from 'vitest';
 vi.mock('@/src/hooks/useOrgTaxDefault', async (orig) => {
@@ -14,7 +15,7 @@ vi.mock('@/src/hooks/useOrgFeatures', () => ({
   }),
 }));
 
-import { render, screen } from '@testing-library/react';
+import { render as rtlRender, screen } from '@testing-library/react';
 import { ToastProvider } from '@/src/components/blocks/Toast';
 import { RecordCaptureForm } from './RecordCaptureForm';
 
@@ -35,3 +36,5 @@ describe('RecordCaptureForm status options match the DB domain', () => {
     expect(values).toEqual([...domain]);
   });
 });
+
+const render: typeof rtlRender = (ui, options) => rtlRender(ui, { ...options, wrapper: StepEntryProvider });

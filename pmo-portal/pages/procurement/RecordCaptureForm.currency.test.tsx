@@ -1,3 +1,4 @@
+import { StepEntryProvider } from '@/pages/payment-requests/steps/stepEntry';
 /**
  * RecordCaptureForm — the amount is entered in the PURCHASE's currency (the server stamps the record with it, 0373),
  * so the amount field names that currency. No conversion happens; a purchase in USD takes its amount in USD.
@@ -19,7 +20,7 @@ vi.mock('@/src/hooks/useOrgFeatures', () => ({
   }),
 }));
 
-import { render, screen } from '@testing-library/react';
+import { render as rtlRender, screen } from '@testing-library/react';
 import React from 'react';
 import { ToastProvider } from '@/src/components/blocks/Toast';
 import { RecordCaptureForm } from './RecordCaptureForm';
@@ -47,3 +48,5 @@ describe('RecordCaptureForm — the amount names the purchase currency', () => {
     expect(screen.getByLabelText(/^Amount \(optional\)$/)).toBeInTheDocument();
   });
 });
+
+const render: typeof rtlRender = (ui, options) => rtlRender(ui, { ...options, wrapper: StepEntryProvider });

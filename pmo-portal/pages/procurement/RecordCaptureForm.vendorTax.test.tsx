@@ -1,3 +1,4 @@
+import { StepEntryProvider } from '@/pages/payment-requests/steps/stepEntry';
 /**
  * #876 slice 2 (OD-VWH-1, DD-VWH-13..17) — the "Record supplier invoice" form starts from the vendor's default tax
  * treatment, keeps every amount editable, labels each pre-filled amount with its rate and base, and stages exactly what
@@ -35,7 +36,7 @@ vi.mock('@/src/hooks/useOrgFeatures', () => ({
   }),
 }));
 
-import { render, screen, waitFor, within } from '@testing-library/react';
+import { render as rtlRender, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import React from 'react';
 import { ToastProvider } from '@/src/components/blocks/Toast';
@@ -335,3 +336,5 @@ describe('ERP-connected bill (amounts sent as fixed rows) — AC-VWH-031', () =>
     await waitFor(() => expect(screen.getAllByTestId('vi-tax-suggested-from')[0].textContent).toMatch(/^Default supplier 11% dari /));
   });
 });
+
+const render: typeof rtlRender = (ui, options) => rtlRender(ui, { ...options, wrapper: StepEntryProvider });

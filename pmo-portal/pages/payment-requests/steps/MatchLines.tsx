@@ -15,7 +15,7 @@ import { formatNumberExact } from '@/src/lib/format';
 import type { MatchLineInput, PaymentRequestDetail } from '@/src/lib/paymentRequests/contract';
 import { threeWayMatchRepository } from '@/src/lib/repositories/threeWayMatch';
 import { checkMatch, type LineResult, type OrderedLine } from './matchRules';
-import { setStepRefusal, useStepEntry } from './stepEntry';
+import { useStepEntry, useStepStore } from './stepEntry';
 import { requestMoney, type HeldStep } from './stepModel';
 import { StepNotice } from './stepParts';
 
@@ -29,6 +29,7 @@ const sameLines = (a: readonly MatchLineInput[], b: readonly MatchLineInput[]) =
  * approver when that check is off. They are saved with the approval and never stop it: an invoice that differs is made and then held.
  */
 export const MatchLines: React.FC<{ detail: PaymentRequestDetail; held: HeldStep; /** The Finance approver sees why empty lines still pass. */ notes?: 'documents' | 'finance' }> = ({ detail, held: { id: stepId, seen }, notes = 'documents' }) => {
+  const { setStepRefusal } = useStepStore();
   const { t } = useTranslation(['paymentRequestsSteps', 'procurement']);
   const { request } = detail;
   const procurementId = request.procurement_id as string;

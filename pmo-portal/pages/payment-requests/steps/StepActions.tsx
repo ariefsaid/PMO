@@ -1,4 +1,4 @@
-import React, { useEffect, useId, useState } from 'react';
+import React, { useId, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useQueryClient } from '@tanstack/react-query';
 import { Button } from '@/src/components/blocks/ActionButton';
@@ -10,7 +10,7 @@ import { useOrgId } from '@/src/hooks/useOrgId';
 import { paymentRequestKeys, usePaymentRequestMutations } from '@/src/hooks/useProcurementRecords';
 import { TEXT_LIMITS, type PaymentRequestDetail, type PaymentRequestStep } from '@/src/lib/paymentRequests/contract';
 import { parseRefusal, useRefusalLine } from '@/src/lib/refusals';
-import { collectStepEntries, setStepRefusal, useStepReason } from './stepEntry';
+import { useStepReason, useStepStore } from './stepEntry';
 import { heldStep } from './stepModel';
 
 export interface StepActionsProps {
@@ -27,12 +27,12 @@ export const StepActions: React.FC<StepActionsProps> = ({ detail }) => {
   const reasonId = useId();
   const { decide } = usePaymentRequestMutations();
   const held = heldStep(detail);
+  const { collectStepEntries, setStepRefusal } = useStepStore();
   const reason = useStepReason(held?.id ?? null);
   const [working, setWorking] = useState<'approve' | 'return' | null>(null);
   const [returning, setReturning] = useState(false);
   const [returnError, setReturnError] = useState<string | null>(null);
   const requestId = detail.request.id;
-  useEffect(() => () => setStepRefusal(requestId, null), [requestId]);
   if (!held) return null;
 
   const makesInvoice = t('actions.finance', 'Approve and create invoice');

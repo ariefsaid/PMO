@@ -1,3 +1,4 @@
+import { StepEntryProvider } from '../steps/stepEntry';
 import React, { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate, useParams } from 'react-router';
@@ -105,7 +106,7 @@ const ListRecord: React.FC<{ detail: PaymentListDetail; onBack: () => void }> = 
 };
 
 /** `/finance/payment-lists/:id`: one payment list (`usePaymentList`). It hosts `ListBuild`, `ListDecide` and `ListPay`. Exported from `pages/finance/PayablesPage.tsx`. */
-export const PaymentListPage: React.FC = () => {
+const PaymentListPageContent: React.FC = () => {
   const { t } = useTranslation('paymentLists');
   const { id } = useParams();
   const navigate = useNavigate();
@@ -121,3 +122,5 @@ export const PaymentListPage: React.FC = () => {
     />
   );
 };
+
+export const PaymentListPage: React.FC = () => <StepEntryProvider><PaymentListPageContent /></StepEntryProvider>;

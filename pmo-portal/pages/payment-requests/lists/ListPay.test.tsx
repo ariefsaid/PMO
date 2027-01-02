@@ -1,3 +1,4 @@
+import { StepEntryProvider } from '../steps/stepEntry';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -18,7 +19,7 @@ import { ListPay } from './ListPay';
 
 const pay = { decision: 'pay' } as const;
 const ready = (lines = [line(1, pay), line(2, pay), line(3, { decision: 'not_now', comment: 'Next week', active: false })], over = {}) => detail('ready', lines, over);
-const tree = (d: ReturnType<typeof ready>) => <QueryClientProvider client={new QueryClient()}><MemoryRouter><ToastProvider><ListPay detail={d} /></ToastProvider></MemoryRouter></QueryClientProvider>;
+const tree = (d: ReturnType<typeof ready>) => <QueryClientProvider client={new QueryClient()}><MemoryRouter><ToastProvider><StepEntryProvider><ListPay detail={d} /></StepEntryProvider></ToastProvider></MemoryRouter></QueryClientProvider>;
 const show = (d = ready()) => render(tree(d));
 const open = (bill: string) => userEvent.click(screen.getByRole('button', { name: `Record payment of ${bill}` }));
 beforeEach(() => { calls.m = mutationSpies(); calls.fast = []; calls.fastReads = 0; calls.other = {}; calls.refetch = rereads(() => undefined); });
