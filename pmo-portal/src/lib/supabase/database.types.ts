@@ -37159,6 +37159,7 @@ export type Database = {
         Args: {
           p_comment?: string
           p_decision: string
+          p_seen: string
           p_step_id: string
           p_tax_amount?: number
           p_tax_type?: string
@@ -37249,8 +37250,8 @@ export type Database = {
         Returns: number
       }
       payment_request_record_match_lines: {
-        Args: { p_expected?: Json; p_lines: Json; p_request_id: string }
-        Returns: undefined
+        Args: { p_lines: Json; p_request_id: string; p_seen: string }
+        Returns: string
       }
       payment_request_refresh_holders: { Args: never; Returns: Json }
       payment_request_require_on: { Args: never; Returns: undefined }

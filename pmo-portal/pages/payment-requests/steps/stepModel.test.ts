@@ -55,6 +55,13 @@ describe('what repeats after a returned request is sent again', () => {
     const rows = stepsAfterResend(detailOf({ request: { status: 'returned' }, steps }), none);
     expect(rows.map((r) => [r.step, r.repeats])).toEqual([['documents', true], ['tax', true], ['project', false]]);
   });
+  it('repeats the project approval and the tax check when the tax of the invoice changes', () => {
+    const done = [step('project', 'done'), step('documents', 'done'), step('tax', 'done'), step('finance', 'returned')];
+    for (const fields of [{ tax_amount: 9 }, { tax_treatment: 'inclusive' as const }]) {
+      const rows = stepsAfterResend(detailOf({ request: { status: 'returned' }, steps: done }), { fields, replacedDocuments: [] });
+      expect(rows.map((r) => [r.step, r.repeats])).toEqual([['project', true], ['tax', true], ['finance', true], ['documents', false]]);
+    }
+  });
   it('repeats the project approval and both checks when the amount changes', () => {
     const done = [step('project', 'done'), step('documents', 'done'), step('tax', 'done'), step('finance', 'returned')];
     const detail = detailOf({ request: { status: 'returned' }, steps: done });

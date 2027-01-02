@@ -4,7 +4,8 @@ import type { PaymentRequestDetail, PaymentRequestMay, PaymentRequestStep } from
 type Step = PaymentRequestDetail['steps'][number];
 export const step = (name: PaymentRequestStep, status: Step['status'], over: Partial<Step> = {}): Step => ({
   id: `s-${name}`, org_id: 'o', request_id: 'r1', round: 1, step: name, status, holder_ids: [], opened_at: '2026-11-03T02:00:00Z',
-  decided_by: null, decided_by_name: null, decided_at: null, comment: null, facts_hash: null, tax_type: null, tax_amount: null, ...over,
+  decided_by: null, decided_by_name: null, decided_at: null, comment: null, facts_hash: null, tax_type: null, tax_amount: null,
+  seen: status === 'waiting' ? `seen-${name}` : null, ...over,
 });
 const NO: PaymentRequestMay = {
   edit: false, send: false, cancel: false, decide_step_id: null, record_match_lines: false, take_over: false, link_order: false, move_route: false,

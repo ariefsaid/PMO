@@ -15,7 +15,7 @@ import type { MatchLineInput, PaymentRequestDetail } from '@/src/lib/paymentRequ
 import { threeWayMatchRepository } from '@/src/lib/repositories/threeWayMatch';
 import { checkMatch, type LineResult, type OrderedLine } from './matchRules';
 import { useStepEntry } from './stepEntry';
-import { requestMoney } from './stepModel';
+import { requestMoney, type HeldStep } from './stepModel';
 import { StepNotice } from './stepParts';
 
 const COLUMNS = 'minmax(0,1fr) 4rem 5rem 7rem 8rem';
@@ -28,7 +28,7 @@ const sameLines = (a: readonly MatchLineInput[], b: readonly MatchLineInput[]) =
  * The lines of the supplier's invoice against the order and the receipts. The holder of the document check fills them, or the Finance
  * approver when that check is off. They are saved with the approval and never stop it: an invoice that differs is made and then held.
  */
-export const MatchLines: React.FC<{ detail: PaymentRequestDetail; stepId: string; /** The Finance approver sees why empty lines still pass. */ notes?: 'documents' | 'finance' }> = ({ detail, stepId, notes = 'documents' }) => {
+export const MatchLines: React.FC<{ detail: PaymentRequestDetail; held: HeldStep; /** The Finance approver sees why empty lines still pass. */ notes?: 'documents' | 'finance' }> = ({ detail, held: { id: stepId, seen }, notes = 'documents' }) => {
   const { t } = useTranslation(['paymentRequestsSteps', 'procurement']);
   const { request } = detail;
   const procurementId = request.procurement_id as string;
@@ -76,9 +76,10 @@ export const MatchLines: React.FC<{ detail: PaymentRequestDetail; stepId: string
     reason: invalid ? t('lines.correct', 'Correct the invoice lines') : cleared ? t('lines.atLeastOne', 'Keep at least one invoice line') : null,
     before: async () => {
       // An untouched form saves nothing, and neither do lines that are still empty.
-      if (lines.length === 0 || sameLines(lines, savedRef.current)) return;
-      await recordMatchLines.mutateAsync({ requestId: request.id, lines, expected: savedRef.current });
+      if (lines.length === 0 || sameLines(lines, savedRef.current)) return undefined;
+      const now = await recordMatchLines.mutateAsync({ requestId: request.id, lines, seen });
       savedRef.current = lines;
+      return { seen: now };
     },
   });
 

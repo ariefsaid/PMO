@@ -84,7 +84,7 @@ create function pg_temp.fact(r uuid, k text) returns text language sql as $$ sel
 create function pg_temp.returned(r uuid) returns void language plpgsql as $$
 declare s record; v text;
 begin
-  select x.id, right(x.holder_ids[1]::text, 2) as u into s from payment_request_steps x where x.request_id = r and x.status = 'waiting' order by array_position(array['project', 'documents', 'tax', 'finance', 'fast_track'], x.step) limit 1;
-  v := pg_temp.as(s.u, format('select payment_request_decide(%L, ''return'', ''Look again'')->>''status''', s.id));
+  select x.id, payment_request_step_seen(r, x.step) as seen, right(x.holder_ids[1]::text, 2) as u into s from payment_request_steps x where x.request_id = r and x.status = 'waiting' order by array_position(array['project', 'documents', 'tax', 'finance', 'fast_track'], x.step) limit 1;
+  v := pg_temp.as(s.u, format('select payment_request_decide(%L, ''return'', %L, ''Look again'')->>''status''', s.id, s.seen));
   if v is distinct from 'returned' then raise exception 'the return was refused: %', v; end if;
 end $$;

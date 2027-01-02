@@ -16,7 +16,7 @@ select is((select count(*) from audit_events) - (select a from kept), (select co
 select is((select count(*) from audit_events a join on_before o on o.id = a.org_id where a.detail::text like '%payment_requests_enabled%' and a.created_at = now()) >= 2, true, 'rollback: that names the switch');
 select is((select row((select count(*) from payment_requests), (select count(*) from payment_request_steps), (select count(*) from payment_request_events), (select count(*) from procurement_invoices))::text), (select row(r, s, e, b)::text from kept), 'rollback: the requests, their history and their bills stay');
 select is((select string_agg(tgname, ', ') from pg_trigger where tgname in ('payment_request_payment_guard', 'payment_request_purchase_event')), null, 'rollback: both triggers are gone');
-select is((select prosrc like '%PR_NOT_BUILT%' from pg_proc where oid = 'public.payment_request_decide(uuid,text,text,text,numeric)'::regprocedure), true, 'rollback: a decision is refused again');
+select is((select prosrc like '%PR_NOT_BUILT%' from pg_proc where oid = 'public.payment_request_decide(uuid,text,text,text,text,numeric)'::regprocedure), true, 'rollback: a decision is refused again');
 select is(pg_temp.try('f1', format('select (create_payment(%L, %L, null, null, null, 100)).status', pg_temp.i('p1'), (pg_temp.req('r1')).bill_id)), 'Scheduled', 'rollback: the bill that was made is paid as any bill');
 select is(pg_temp.try('f1', format('select transition_procurement(%L, ''Paid'')::text', pg_temp.i('p1'))), 'ok', 'rollback: and its purchase takes the Paid step');
 select is(pg_temp.try('f1', 'select count(*) from my_waiting_decisions()'), '0', 'rollback: the waiting list answers');

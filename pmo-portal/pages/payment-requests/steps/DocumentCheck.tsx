@@ -17,7 +17,7 @@ export const DocumentCheck: React.FC<DocumentCheckProps> = ({ detail }) => {
     <>
       <SimilarBills detail={detail} />
       <RequiredDocumentRows documents={detail.documents} files={detail.files} requestId={detail.request.id} canEdit={false} />
-      {detail.may.record_match_lines && detail.request.procurement_id && <MatchLines key={held.id} detail={detail} stepId={held.id} />}
+      {detail.may.record_match_lines && detail.request.procurement_id && <MatchLines key={held.id} detail={detail} held={held} />}
     </>
   );
 };

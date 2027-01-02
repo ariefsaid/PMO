@@ -116,6 +116,7 @@
     "decidedBy": "{{name}} decided this step first",
     "changedTitle": "This request changed while you read it",
     "changed": "The page shows the new state. Nothing was saved.",
+    "readAgain": "This request changed. Read it again.",
     "gateReceipt": "Your organisation needs a goods receipt before an invoice. Record the receipt first.",
     "gateApproval": "Purchase {{purchase}} is not approved yet. The invoice can be created after the purchase is approved.",
     "currency": "The currency of the request ({{request}}) differs from the order ({{order}}). Return it to the requester to correct."

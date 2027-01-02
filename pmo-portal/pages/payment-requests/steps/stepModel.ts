@@ -18,10 +18,11 @@ export function currentSteps(steps: readonly StepRow[]): Map<PaymentRequestStep,
   return latest;
 }
 
+/** A step with the text that its decision sends back. */
+export type HeldStep = StepRow & { seen: string };
 /** The step that this person may decide now, or null. */
-export function heldStep(detail: PaymentRequestDetail): StepRow | null {
-  const id = detail.may.decide_step_id;
-  return id ? detail.steps.find((row) => row.id === id) ?? null : null;
+export function heldStep(detail: PaymentRequestDetail): HeldStep | null {
+  return detail.steps.find((row): row is HeldStep => row.id === detail.may.decide_step_id && row.seen !== null) ?? null;
 }
 
 export interface RequestMoney { net: number; tax: number; total: number }
@@ -81,7 +82,7 @@ export type RepeatReason = { kind: 'document'; name: string } | { kind: 'facts' 
 export interface ResendStep { step: PaymentRequestStep; repeats: boolean; reason: RepeatReason }
 
 const FACTS: Record<'project' | 'documents' | 'tax', readonly (keyof PaymentRequestFields)[]> = {
-  project: ['procurement_id', 'amount', 'currency', 'supplier_id', 'new_supplier_name', 'budget_category'],
+  project: ['procurement_id', 'amount', 'currency', 'supplier_id', 'new_supplier_name', 'budget_category', 'tax_treatment', 'tax_amount'],
   documents: ['invoice_number', 'invoice_date', 'amount'],
   tax: ['amount', 'tax_treatment', 'tax_amount', 'supplier_id', 'new_supplier_name'],
 };

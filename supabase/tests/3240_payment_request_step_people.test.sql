@@ -5,7 +5,8 @@
 --   mut:pr_holder_requester . 'the requester is never a holder'
 --   mut:pr_reader_held ...... 'a person who holds or held a step is a reader, and the person whom the Admin took off a waiting step is not'
 --   mut:pr_holder_overhead .. 'a named Operational Manager does not hold the check of an overhead request' (3235_payment_request_send.test.sql)
---   mut:pr_fast_eligible .... 'a Finance member who is not named for the Finance approval may not do the fast track check'
+--   mut:pr_holder_now ....... 'a Finance member who is not named for the Finance approval does not decide the fast track check'
+--   mut:pr_break_glass ...... 'an Admin decides the project step as break-glass, and no other step'
 --   mut:pr_stuck_once ....... 'the Admin hears once that a step has no holder'
 --   mut:pr_people_admin ..... 'only an Admin names the people of a step'
 --   mut:pr_people_changed ... 'a save from an older copy is refused'
@@ -54,10 +55,18 @@ select is(pg_temp.ask('ad', 'select payment_request_refresh_holders()'), 'P0001 
 update organizations set payment_requests_enabled = true where id = pg_temp.i('org');
 select is((select count(*)::int from audit_events where org_id = pg_temp.i('org') and action = 'payment_request.step_people'), 1, 'a save writes an audit event');
 
--- Fast track: who may still do the check.
+-- As what each person decides a step now.
+create function pg_temp.deciders(s text) returns text language plpgsql as $$
+declare p record; v text; begin
+  for p in select k from person where job is distinct from 'field_user' order by k loop
+    perform pg_temp.act(p.k);
+    v := concat_ws(', ', nullif(v, ''), p.k || ' ' || payment_request_decider(pg_temp.i('r1'), s));
+  end loop;
+  perform pg_temp.act(null); return v;
+end $$;
 select pg_temp.ask('ad', pg_temp.save('finance', '{f3}'));
-select is((select string_agg(k, ' ' order by k) from person where payment_request_person_may_decide('fast_track', pg_temp.i(k))), 'ex f3 oe of',
-  'a Finance member who is not named for the Finance approval may not do the fast track check');
+select is(pg_temp.deciders('fast_track'), 'ex holder, f3 holder', 'a Finance member who is not named for the Finance approval does not decide the fast track check');
+select is(pg_temp.deciders('project') || ' / ' || pg_temp.deciders('documents'), 'ad break_glass, ex holder, pm holder / f2 holder', 'an Admin decides the project step as break-glass, and no other step');
 
 -- ── holders follow the people ──────────────────────────────────────────────────────────────────────
 select pg_temp.ask('pm', pg_temp.decide('r1', 'project'));
@@ -82,7 +91,7 @@ select is((select count(*)::int from payment_request_step_people where step = 'd
 -- ── no client role writes the table or calls an internal part ──────────────────────────────────────
 select is(pg_temp.ask('ad', format('insert into payment_request_step_people values (%L, ''tax'', %L)', pg_temp.i('org'), pg_temp.i('f1'))), '42501 permission denied for table payment_request_step_people', 'an Admin does not write the table');
 select is((select coalesce(string_agg(p.proname, ', '), '') from pg_proc p where p.pronamespace = 'public'::regnamespace
-            and p.proname in ('payment_request_step_team', 'payment_request_step_holders', 'payment_request_person_may_decide', 'payment_request_actor_reads', 'payment_request_log', 'payment_request_notify',
+            and p.proname in ('payment_request_step_team', 'payment_request_step_holders', 'payment_request_decider', 'payment_request_actor_reads', 'payment_request_log', 'payment_request_notify',
                               'payment_request_notify_stuck', 'payment_request_refresh_readers', 'payment_request_open_step', 'payment_request_recompute_holders')
             and (has_function_privilege('authenticated', p.oid, 'execute') or has_function_privilege('anon', p.oid, 'execute') or has_function_privilege('service_role', p.oid, 'execute'))), '', 'no role calls an internal part');
 select * from finish();

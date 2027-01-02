@@ -7,8 +7,10 @@
 --   mut:duplicate_case ....... 'the letter case and the spaces do not count'
 --   mut:duplicate_name ....... 'a supplier without a record is known by its name'
 --   mut:duplicate_live ....... 'a voided bill does not count'
+--   mut:duplicate_no_supplier  'a bill of the same purchase without a supplier counts'
 --   mut:duplicate_named ...... 'the refusal names the request only to a reader'
 --   mut:direct_bill_checked .. 'a direct bill for an invoice that a request holds is refused'
+--   mut:direct_bill_import ... 'an import key that a person gives frees nothing'
 begin;
 create extension if not exists pgtap;
 select no_plan();
@@ -62,14 +64,26 @@ select is(pg_temp.ask('ERP-1', 'request'), 'ignore', 'a bill cancelled in the ER
 select is((select string_agg(pg_temp.detail(k, format('select payment_request_assert_no_duplicate_invoice(%L, %L, null, ''KW/Jan-7'', null, ''request'')', pg_temp.i('0a'), pg_temp.i('d1')))::text, ' ' order by k) from unnest(array['a4', 'a5', 'a6']) k),
   '{"number": "N-KW/Jan-7"} {"number": "N-KW/Jan-7"}', 'the refusal names the request only to a reader');
 
+-- A purchase without a supplier: its own bills count for a request on it, and the bills of another such purchase do not.
+set local session_replication_role = replica;
+update procurements set vendor_id = null where id in (pg_temp.i('c3'), pg_temp.i('c5'));
+set local session_replication_role = origin;
+select pg_temp.bill('NS-1', pg_temp.i('c3')) is not null as billed;
+select is(pg_temp.ask('ns-1', 'request', pg_temp.i('c3')) || ' ' || pg_temp.ask('ns-1', 'request', pg_temp.i('c5')), 'block ignore', 'a bill of the same purchase without a supplier counts');
+
 -- ── a bill that is recorded without a request ──────────────────────────────────────────────────────
-create function pg_temp.direct(u text, p_number text, c text default 'c1', p_key text default null) returns text language sql as $$
-  select pg_temp.as(u, format('select (create_procurement_invoice(%L, ''Received'', ''2027-01-02'', %L, 1, p_import_key => %L, p_tax_treatment => ''inclusive'', p_tax_amount => 0)).reference_number', pg_temp.i(c), p_number, p_key)) $$;
+create function pg_temp.direct(u text, p_number text, c text default 'c1', p_key text default null, p_batch uuid default null) returns text language sql as $$
+  select pg_temp.as(u, format('select (create_procurement_invoice(%L, ''Received'', ''2027-01-02'', %L, 1, p_import_key => %L, p_import_batch_id => %L, p_tax_treatment => ''inclusive'', p_tax_amount => 0)).reference_number', pg_temp.i(c), p_number, p_key, p_batch)) $$;
 select is(pg_temp.direct('a4', 'kw/jan-7'), '23514 PR_DUPLICATE_INVOICE:', 'a direct bill for an invoice that a request holds is refused');
 select is(pg_temp.direct('a4', 'FREE-1'), 'FREE-1', 'a direct bill for another invoice is accepted');
 select is(pg_temp.direct('a4', 'free-1'), '23514 PR_DUPLICATE_INVOICE:', 'a second direct bill for it is refused');
 select is(pg_temp.direct('a4', null), null, 'a direct bill without a number is accepted');
-select is(pg_temp.direct('a1', 'KW/Jan-7', 'c1', 'import:1') !~ 'PR_DUPLICATE', true, 'the history import keeps its own rule');
+select is(pg_temp.direct('a1', 'KW/Jan-7', 'c1', 'import:1') || ' ' || pg_temp.direct('a1', 'KW/Jan-7', 'c1', 'import:1', gen_random_uuid()), '23514 PR_DUPLICATE_INVOICE: 23514 PR_DUPLICATE_INVOICE:', 'an import key that a person gives frees nothing');
+create temp table run as select pg_temp.as('a1', 'select start_procurement_import_run()')::uuid as id, gen_random_uuid() as other;
+insert into procurement_import_runs (id, org_id, identity_version) select other, pg_temp.i('0b'), 2 from run;
+select is(pg_temp.direct('a1', 'KW/Jan-7', 'c1', 'import:1', other), '23514 PR_DUPLICATE_INVOICE:', 'nor does an import run of another organisation') from run;
+select is(pg_temp.direct('a1', 'KW/Jan-7', 'c1', null, id), '23514 PR_DUPLICATE_INVOICE:', 'nor does a run without a key') from run;
+select is(pg_temp.direct('a1', 'KW/Jan-7', 'c1', 'import:1', id), 'KW/Jan-7', 'the history import keeps its own rule') from run;
 select is(pg_temp.direct(p.k, 'WHO-' || p.k), '42501 ' || case when p.job = 'field_user' then 'LIGHT_ACCOUNT:' when p.status = 'active' then 'not' else 'your' end, 'the rights on a bill are unchanged, refused: ' || p.name)
   from who p where p.k in ('a5', 'a6', 'a7', 'a8', 'ae', 'b1', 'b4') order by p.k;
 select is(pg_temp.as(u, format('select payment_request_assert_no_duplicate_invoice(%L, null, ''x'', ''y'', null, ''request'')::text', pg_temp.i('0a'))), '42501 permission', 'no client calls the check: ' || u) from unnest(array['a1', 'a4', 'a5']) u;

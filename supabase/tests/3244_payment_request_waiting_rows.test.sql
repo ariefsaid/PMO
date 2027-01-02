@@ -4,9 +4,10 @@
 --   mut:pr_wait_off ..... 'nothing waits while payment requests are off'
 --   mut:pr_wait_decide .. 'a holder who lost the role sees nothing'
 --   mut:pr_wait_status .. 'a returned request waits for nobody'
---   mut:pr_wait_holder .. 'each request waits for the holders of its step' and 'and never for its requester'
+--   mut:pr_wait_holder .. 'the list follows the holders that the step names, so a new project manager waits for the refresh'
 --   mut:pr_wait_list .... 'a list waits for the person it was sent to'
 --   mut:pr_wait_fast .... 'a fast track request comes first'
+--   mut:pr_one_row_approves . 'one row: a purchase that the request does not approve keeps its own row'
 --   mut:pr_one_row_step, pr_one_row_count, pr_one_row_list, pr_one_row_home .. the section 'one row for one decision'
 begin;
 create extension if not exists pgtap;
@@ -20,6 +21,11 @@ update payment_request_steps set opened_at = now() - interval '1 day' where requ
 select is((select string_agg(k || ' ' || pg_temp.waiting(k), '; ' order by k) from unnest(array['ad', 'en', 'ex', 'f1', 'fu', 'of', 'oe', 'pm', 'pm2']) k),
   'ad ok; en ok; ex N-r1 · Request r1; f1 N-r2 · Request r2; fu 42501 LIGHT_ACCOUNT; oe ok; of ok; pm N-r1 · Request r1; pm2 ok', 'each request waits for the holders of its step');
 select is((select count(*)::int from payment_request_steps where request_id = pg_temp.i('r2') and status = 'waiting' and pg_temp.i('f1') = any (holder_ids)), 2, 'f1 holds two open steps of one request, which is one row');
+update projects set project_manager_id = pg_temp.i('pm2') where id = pg_temp.i('prj');
+create temp table before_refresh as select pg_temp.waiting('pm2') as list, pg_temp.ask('ad', 'select payment_request_refresh_holders() ->> ''updated''') as updated;
+select is((select list from before_refresh) || ' / ' || pg_temp.waiting('pm2'), 'ok / N-r1 · Request r1', 'the list follows the holders that the step names, so a new project manager waits for the refresh');
+update projects set project_manager_id = pg_temp.i('pm') where id = pg_temp.i('prj');
+select pg_temp.ask('ad', 'select payment_request_refresh_holders()') is not null as refreshed;
 update payment_request_steps set holder_ids = holder_ids || pg_temp.i('en') where request_id = pg_temp.i('r2');
 update profiles set role = 'Finance' where id = pg_temp.i('en');
 select is(pg_temp.waiting('en'), 'ok', 'and never for its requester');
@@ -62,11 +68,18 @@ select is(pg_temp.seen('ex'), 'count 1 | list N-ra · Request ra | home N-ra · 
 do $$ begin perform pg_temp.purchase('nf', '{"status":"Requested","approver":null,"total":100}'), pg_temp.request('rf', 'nf', '{"made":true,"handling":"fast_track"}'); end $$;
 select is(pg_temp.seen('ex'), 'count 2 | list N-ra · Request ra, N-rf · Request rf | home N-ra · Request ra, N-rf · Request rf', 'one row: the holder of the fast track step too');
 select is(pg_temp.seen('pm'), 'count 2 | list N-ra · Request ra, Purchase nf | home N-ra · Request ra, Purchase nf', 'one row: a person who sees only the purchase keeps the purchase');
+-- The decision on a request approves only the purchase that the request made for its own amount. Another purchase keeps its own row.
+do $$ begin perform pg_temp.purchase('nt', '{"status":"Requested","approver":null,"total":250}'), pg_temp.request('rt', 'nt', '{"made":true}'), pg_temp.purchase('no', '{"status":"Requested","approver":null,"total":100}'), pg_temp.request('ro', 'no'); end $$;
+select is(pg_temp.seen('ex'), 'count 6 | list N-ra · Request ra, N-rf · Request rf, N-ro · Request ro, N-rt · Request rt, Purchase no, Purchase nt | home N-ra · Request ra, N-rf · Request rf, N-ro · Request ro, N-rt · Request rt, Purchase no, Purchase nt', 'one row: a purchase that the request does not approve keeps its own row');
+set local session_replication_role = replica; update procurements set status = 'Cancelled' where id in (pg_temp.i('nt'), pg_temp.i('no')); set local session_replication_role = origin;
+update payment_requests set status = 'cancelled' where id in (pg_temp.i('rt'), pg_temp.i('ro'));
 -- A documents check decides on other things than the purchase, so its holder keeps the purchase.
 update payment_request_steps set holder_ids = array[pg_temp.i('ex')] where request_id = pg_temp.i('ra') and step = 'project';
 insert into payment_request_steps (org_id, request_id, round, step, holder_ids) values (pg_temp.i('org'), pg_temp.i('ra'), 1, 'documents', array[pg_temp.i('pm')]);
+insert into payment_request_step_people (org_id, step, user_id) values (pg_temp.i('org'), 'documents', pg_temp.i('pm'));
 select is(pg_temp.seen('pm'), 'count 3 | list N-ra · Request ra, Purchase na, Purchase nf | home N-ra · Request ra, Purchase na, Purchase nf', 'one row: the holder of a check keeps the purchase');
 update payment_request_steps set status = 'not_used' where request_id = pg_temp.i('ra') and step = 'documents';
+delete from payment_request_step_people where org_id = pg_temp.i('org');
 update payment_request_steps set holder_ids = array[pg_temp.i('ex'), pg_temp.i('pm')] where request_id = pg_temp.i('ra') and step = 'project';
 update organizations set payment_requests_enabled = false where id = pg_temp.i('org');
 select is(pg_temp.seen('ex'), 'count 2 | list Purchase na, Purchase nf | home Purchase na, Purchase nf', 'one row: while payment requests are off no request waits, so the purchases do');

@@ -327,7 +327,8 @@ grant execute on function public.payment_requests_list(jsonb, jsonb, integer) to
 -- Who: a reader of the request.
 -- Everything the request page shows, in one value. It does not need the switch to be on.
 -- Returns: PaymentRequestDetail: {request, steps, documents, files, events, holders, match_lines, similar_bills, order_comparison,
---   paid_amount, paused, stuck, may}. order_comparison is null when the caller may not see prices.
+--   paid_amount, paused, stuck, may}. order_comparison is null when the caller may not see prices. A waiting step has seen for a person who may
+--   decide it: the text that payment_request_decide takes as p_seen.
 -- Refuses: none of its own. Not a reader: P0002.
 create function public.payment_request_detail(p_request_id uuid) returns jsonb
   language plpgsql stable security definer set search_path = public, pg_temp as $$

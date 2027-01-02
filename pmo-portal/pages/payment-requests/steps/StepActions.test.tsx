@@ -1,6 +1,7 @@
 import React from 'react';
-import { screen, waitFor } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { QueryClient } from '@tanstack/react-query';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const h = vi.hoisted(() => ({ decide: vi.fn(), narrow: false }));
@@ -26,7 +27,7 @@ describe('StepActions', () => {
   it.each([['project', 'Approve'], ['documents', 'Documents complete'], ['tax', 'Tax checked'], ['finance', 'Approve and create invoice'], ['fast_track', 'Approve and create invoice']] as const)('names the decision of the %s step', async (name, label) => {
     draw(<StepActions detail={waiting(name)} />);
     await userEvent.click(screen.getByRole('button', { name: label }));
-    await waitFor(() => expect(h.decide).toHaveBeenCalledWith({ stepId: `s-${name}`, decision: 'approve' }));
+    await waitFor(() => expect(h.decide).toHaveBeenCalledWith({ stepId: `s-${name}`, decision: 'approve', seen: `seen-${name}` }));
   });
   it('shows nothing to a person who may not decide', () => {
     draw(<StepActions detail={detailOf({ steps: [step('documents', 'waiting')] })} />);
@@ -40,7 +41,24 @@ describe('StepActions', () => {
     expect(confirm()).toBeDisabled();
     await userEvent.type(screen.getByLabelText(/Comment for the requester/), 'No stamp');
     await userEvent.click(confirm());
-    await waitFor(() => expect(h.decide).toHaveBeenCalledWith({ stepId: 's-documents', decision: 'return', comment: 'No stamp' }));
+    await waitFor(() => expect(h.decide).toHaveBeenCalledWith({ stepId: 's-documents', decision: 'return', seen: 'seen-documents', comment: 'No stamp' }));
+  });
+  it('a request that changed is read again, and the typed comment stays for the next try', async () => {
+    h.decide.mockRejectedValueOnce(Object.assign(new Error('PR_CHANGED: This request changed. Read it again.'), { code: '23514' }));
+    const load = vi.spyOn(QueryClient.prototype, 'invalidateQueries');
+    const view = draw(<StepActions detail={waiting('documents')} />);
+    await userEvent.click(screen.getByRole('button', { name: 'Return' }));
+    const dialog = within(await screen.findByRole('dialog'));
+    await userEvent.type(dialog.getByLabelText(/Comment for the requester/), 'No stamp');
+    await userEvent.click(dialog.getByRole('button', { name: 'Return' }));
+    expect(await dialog.findByText('This request changed. Read it again.')).toBeInTheDocument();
+    expect(load).toHaveBeenCalledWith({ queryKey: ['payment-requests', 'o'] });
+    expect(dialog.getByLabelText(/Comment for the requester/)).toHaveValue('No stamp');
+    view.rerender(<StepActions detail={{ ...waiting('documents'), steps: [step('documents', 'waiting', { seen: 'seen-now' })] }} />);
+    expect(dialog.getByLabelText(/Comment for the requester/)).toHaveValue('No stamp');
+    await userEvent.click(dialog.getByRole('button', { name: 'Return' }));
+    await waitFor(() => expect(h.decide).toHaveBeenLastCalledWith({ stepId: 's-documents', decision: 'return', seen: 'seen-now', comment: 'No stamp' }));
+    load.mockRestore();
   });
   it('waits for the panel of the step: the reason stands beside the inactive action', async () => {
     draw(<><Panel entry={{ reason: 'Choose the withheld tax' }} /><StepActions detail={waiting('tax')} /></>);
@@ -54,7 +72,7 @@ describe('StepActions', () => {
     h.decide.mockImplementation(async () => { order.push('decide'); return {}; });
     draw(<><Panel entry={{ reason: null, before: async () => { order.push('lines'); }, input: () => ({ taxType: 'pph23', taxAmount: 20, comment: null }) }} /><StepActions detail={waiting('tax')} /></>);
     await userEvent.click(screen.getByRole('button', { name: 'Tax checked' }));
-    await waitFor(() => expect(h.decide).toHaveBeenCalledWith({ stepId: 's-tax', decision: 'approve', taxType: 'pph23', taxAmount: 20, comment: null }));
+    await waitFor(() => expect(h.decide).toHaveBeenCalledWith({ stepId: 's-tax', decision: 'approve', seen: 'seen-tax', taxType: 'pph23', taxAmount: 20, comment: null }));
     expect(order).toEqual(['lines', 'decide']);
   });
   it('on a phone the decision is in the bottom bar', () => {
@@ -86,6 +104,10 @@ describe('a refused decision', () => {
     await refuse('PR_NOT_HOLDER: not yours');
     expect(await screen.findByText('You no longer hold this step')).toBeInTheDocument();
     expect(screen.getByText(/nothing was saved/)).toBeInTheDocument();
+  });
+  it('says that the request changed', async () => {
+    await refuse('PR_CHANGED: This request changed. Read it again.');
+    expect(await screen.findByText('This request changed while you read it')).toBeInTheDocument();
   });
   it('names both currencies when they differ', async () => {
     const detail = detailOf({ request: { currency: 'USD' }, steps: [step('finance', 'waiting')], may: { decide_step_id: 's-finance' }, order_comparison: { approved_total: 1, billed_total: 0, received_value: 0, this_request: 0, currency: 'IDR' } });

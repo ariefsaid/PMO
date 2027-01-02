@@ -223,7 +223,8 @@ export interface SimilarBill { kind: 'request' | 'bill'; id: string; procurement
 export interface OrderComparison { approved_total: number | null; billed_total: number; received_value: number; this_request: number; currency: string }
 export interface PaymentRequestDetail {
   request: PaymentRequestRow & { requester_name: string | null; project_name: string | null; supplier_name: string | null; supplier_has_tax_number: boolean | null; payment_channel_name: string | null; procurement_code: string | null; procurement_title: string | null };
-  steps: (PaymentRequestStepRow & { decided_by_name: string | null })[];
+  /** `seen` names the values that a waiting step decides on. Only a person who may decide the step gets it. The decision sends it back. */
+  steps: (PaymentRequestStepRow & { decided_by_name: string | null; seen: string | null })[];
   /** `file_ids` are the live links only. */
   documents: (PaymentRequestDocumentRow & { file_ids: string[] })[];
   /** Every file, the replaced ones too. */
@@ -250,7 +251,8 @@ export interface PaymentRequestMay {
 // ── steps ───────────────────────────────────────────────────────────────────────────────────────────────────
 
 /** `taxType` and `taxAmount` belong to the tax step only. */
-export interface DecideStepInput { stepId: string; decision: 'approve' | 'return'; comment?: string | null; taxType?: WithheldTaxType | null; taxAmount?: number | null }
+/** `seen` is the text of the step on the page. Another text now refuses the decision with PR_CHANGED. */
+export interface DecideStepInput { stepId: string; decision: 'approve' | 'return'; seen: string; comment?: string | null; taxType?: WithheldTaxType | null; taxAmount?: number | null }
 export interface DecideStepAnswer { request_id: string; status: PaymentRequestStatus; bill_id: string | null; bill_state: 'to_push' | 'done' | null; opened_steps: PaymentRequestStep[] }
 export type MatchLineInput = { item_id: string; quantity: number; rate: number };
 export interface RefreshHoldersAnswer { updated: number; stuck_request_ids: string[] }
@@ -379,12 +381,14 @@ export interface PaymentRequestRepository {
   send(id: string): Promise<SendRequestAnswer>;
   cancel(id: string, reason?: string | null): Promise<CancelRequestAnswer>;
   decide(input: DecideStepInput): Promise<DecideStepAnswer>;
-  recordMatchLines(requestId: string, lines: readonly MatchLineInput[], expected?: readonly MatchLineInput[] | null): Promise<void>;
+  /** Returns the `seen` of the step with these lines, for the decision that follows. */
+  recordMatchLines(requestId: string, lines: readonly MatchLineInput[], seen: string): Promise<string>;
   saveStepPeople(step: PaymentRequestNamedStep, userIds: readonly string[], expectedUserIds?: readonly string[] | null): Promise<StepPeopleAnswer>;
   refreshHolders(): Promise<RefreshHoldersAnswer>;
   takeOver(id: string): Promise<void>;
   linkOrder(id: string, procurementId: string): Promise<LinkOrderAnswer>;
   moveRoute(id: string, handling: PaymentRequestHandling, reason: string): Promise<MoveRouteAnswer>;
+  /** Allowed while payment requests are off, so that a fast track bill can still be paid. */
   setFirstPaymentTax(invoiceId: string, withheldType: WithheldTaxType | null, withheldAmount: number): Promise<void>;
   fastTrackBills(): Promise<FastTrackBill[]>;
   billFiles(procurementId: string): Promise<RequestBillFile[]>;
