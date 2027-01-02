@@ -16,5 +16,4 @@ export const paymentChannelRepository = {
   archive: (id: string, archived: boolean): Promise<void> => wrap(() => db.archivePaymentChannel(id, archived)),
   setOnRequest: (procurementId: string, channelId: string | null): Promise<void> => wrap(() => db.setProcurementPaymentChannel(procurementId, channelId)),
   onRequest: (procurementId: string): Promise<ProcurementPaymentChannel> => wrap(() => db.getProcurementPaymentChannel(procurementId)),
-  namesFor: (procurementIds: readonly string[]): Promise<Record<string, string>> => wrap(() => db.getPaymentChannelNames(procurementIds)),
 };

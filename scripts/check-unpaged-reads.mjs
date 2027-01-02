@@ -292,7 +292,6 @@ const ALLOWLIST = {
   'pmo-portal/src/lib/adapterSeam/erpnext/dispatchRevenue.ts :: contract_rate_lines #1': 'bounded: one current rate per line key of one claim (500 lines at most)',
   'pmo-portal/src/lib/adapterSeam/refs.ts :: external_refs #1': 'bounded: .in(id) over one group of ids',
   'pmo-portal/src/lib/adapterSeam/refs.ts :: external_refs #2': 'bounded: ids of one record and its lines (200 lines at most)',
-  "pmo-portal/src/lib/db/paymentChannels.ts :: priceSource('procurements') #1": 'bounded: .in(id) over the listed purchases',
   'pmo-portal/src/lib/db/procurementFiles.ts :: FILE_TABLE_BY_PHASE[phase] #2': 'bounded: files of at most BY_IDS_CHUNK parent records',
   "pmo-portal/src/lib/db/vendorWithholdingSlips.ts :: priceSource('procurements') #1": 'bounded: .in(id) over one page of bills',
   'pmo-portal/src/lib/db/workOrderCostMoney.ts :: TABLE[source] #1': 'bounded: .in(id) over one group of ids (CHUNK, 200)',
