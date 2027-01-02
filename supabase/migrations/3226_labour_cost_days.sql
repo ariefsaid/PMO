@@ -14,13 +14,14 @@
 --   Its plans are made for the given arguments (force_custom_plan), as in labour_cost_lines.
 -- Proven by supabase/tests/3226_labour_cost_days.test.sql and 3226_labour_cost_days_at_once.test.sql.
 -- Reverse: rollback/3226_labour_cost_days_down.sql.
--- drops: project_labour_cost_core(uuid[],date,date) | "case when p.currency is distinct from o.default_currency and count(l.record_id) > 0 then null::numeric          -- mut:labour_currency" | a day row says that there was a line
+-- drops: project_labour_cost_core(uuid[],date,date) | "case when p.currency is distinct from o.default_currency and count(l.record_id) > 0 then null::numeric" | a day row says that there was a line
 -- drops: project_labour_cost_core(uuid[],date,date) | "else coalesce(sum(l.amount), 0) end," | the sums come from the day rows
 -- drops: project_labour_cost_core(uuid[],date,date) | "coalesce(sum(u.hours), 0), coalesce(sum(u.hours) filter (where l.amount is null), 0)," | labour_cost_day_lines holds this rule now
 -- drops: project_labour_cost_core(uuid[],date,date) | "max(l.work_date)::timestamp at time zone 'UTC', v_from" | the last day comes from the day rows
--- drops: project_labour_cost_core(uuid[],date,date) | "left join public.labour_cost_lines(p_projects => p_projects, p_from => greatest(p_from, v_from), p_to => p_to) l on l.project_id = p.id   -- mut:labour_window" | the day rows, and labour_cost_lines for the stale dates
+-- drops: project_labour_cost_core(uuid[],date,date) | "left join public.labour_cost_lines(p_projects => p_projects, p_from => greatest(p_from, v_from), p_to => p_to) l on l.project_id = p.id" | the day rows, and labour_cost_lines for the stale dates
 -- drops: project_labour_cost_core(uuid[],date,date) | "left join public.headcount_days h on l.source = 'headcount_day' and l.hours is null and h.id = l.record_id" | labour_cost_day_lines holds this rule now
 -- drops: project_labour_cost_core(uuid[],date,date) | "cross join lateral (select coalesce(l.hours, h.head_count * 8) as hours) u" | labour_cost_day_lines holds this rule now
+-- drops: project_labour_cost_core(uuid[],date,date) | "where p.org_id = v_org and p.id = any (p_projects)" | the same line, last in the statement
 -- drops: project_labour_cost_core(uuid[],date,date) | "group by p.id, p.currency, o.default_currency;" | the rows are added up before the join
 
 create table public.labour_cost_days (
@@ -136,10 +137,11 @@ begin
     -- the hours. An entry lies in the week of its timesheet (0172).
     ('timesheets', '{update,delete}'::text[], 'id, org_id, user_id, week_start_date, status',
        'select org_id, week_start_date, week_start_date + 6 from changed where status = ''Approved'''),
-    -- An entry counts when its timesheet is approved. The row is locked, so an approval at the same time is seen by one of the two.
+    -- An entry counts when its timesheet is approved. The timesheet is locked whatever its status is, so of an approval and a change of
+    -- its hours at the same time the later one sees the other. The test of the status stays outside: inside it would run before the lock.
     ('timesheet_entries', '{insert,update,delete}', 'id, org_id, timesheet_id, project_id, entry_date, hours',
-       'select c.org_id, c.entry_date, c.entry_date from changed c where exists
-          (select 1 from (select t.status from public.timesheets t where t.id = c.timesheet_id for share) s where s.status = ''Approved'')'),
+       'select c.org_id, c.entry_date, c.entry_date from changed c
+         where (select t.status from public.timesheets t where t.id = c.timesheet_id for share) = ''Approved'''),
     ('attendance_days', '{insert,update,delete}', 'id, org_id, worker_id, project_id, work_date, hours, overtime_hours, status = ''present'' and approved_at is not null and timesheet_entry_id is null as counts',
        'select org_id, work_date, work_date from changed where counts'),
     ('headcount_days', '{insert,update,delete}', 'id, org_id, work_order_id, crew_id, class_id, work_date, head_count, approved_at is not null as counts',
