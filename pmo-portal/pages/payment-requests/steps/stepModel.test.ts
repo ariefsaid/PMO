@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { currentSteps, heldStep, requestMoney, stepsOfRequest, stepsAfterResend } from './stepModel';
+import { currentSteps, decidedTax, heldStep, requestMoney, stepsOfRequest, stepsAfterResend } from './stepModel';
 import { detailOf, step } from './testDetail';
 
 describe('the steps of a request', () => {
@@ -26,6 +26,16 @@ describe('the steps of a request', () => {
     expect(last(0)).toBe('waiting');
     expect(last(1089)).toBe('waiting');
     expect(last(1090)).toBe('done');
+  });
+  it('the tax of a fast track request is the latest choice, and the request is paid in full with it', () => {
+    const chosen = (at: string, withheld_type: string | null, withheld_amount: number) => ({ id: at, kind: 'tax_chosen', at, data: { withheld_type, withheld_amount } }) as never;
+    const detail = (paid_amount: number) => detailOf({
+      request: { status: 'approved', handling: 'fast_track' }, steps: [step('fast_track', 'done')], paid_amount,
+      events: [chosen('2026-11-05T00:00:00Z', 'pph23', 20), chosen('2026-11-06T00:00:00Z', 'pph4_2', 100)],
+    });
+    expect(decidedTax(detail(0))).toEqual({ type: 'pph4_2', amount: 100 });
+    expect(stepsOfRequest(detail(1009)).at(-1)?.state).toBe('waiting');
+    expect(stepsOfRequest(detail(1010)).at(-1)?.state).toBe('done');
   });
   it('a cancelled request closes its open steps', () => {
     const detail = detailOf({ request: { status: 'cancelled' }, steps: [step('project', 'cancelled')] });
