@@ -1,6 +1,7 @@
 -- 3206_work_order_cost_masked_labour.sql — a masked reader's timesheet money follows the rule of class-priced labour (1933, 2909).
 --   work_order_cost_amounts: timesheet money for a masked reader is one row per source, work order and discipline, with no class and
---   no quantity. The hours stand in the hours-only rows, for the same readers as before: the project's named manager or deputy.
+--   no quantity. The hours stand in the hours-only rows, for the same readers as before: timesheet hours for every masked reader,
+--   crew and head count hours for the project's named manager or deputy.
 --   Rows of Admin, Finance and Executive do not change. The read calls labour_cost_lines once.
 --   work_order_idle_cost, work_order_idle_cost_from_input: the average labour cost of an hour reads labour_cost_lines for every
 --   source, because a masked cost read carries no timesheet hours now. The same figures as before, for every role.
@@ -59,10 +60,11 @@ begin
   union all
   -- 2909: the project manager's (or deputy's) crew hours on those lines, one row per source and work order, with no money,
   -- class, discipline, record, date or person (reason 'hours-only', never summed as cost), so their crew hours are complete.
+  -- Timesheet hours go to every masked reader, as before: they read those hours until now.
   select l.source, null::uuid, p_project_id, l.work_order_id, null::uuid, null::date, null::text, null::text,
          null::text, 'hours-only', sum(l.hours), 'hours'::text, null::uuid, null::uuid                -- mut:hours_only_no_money
     from lines l
-   where v_pm and v_hours and l.amount is not null
+   where v_pm and (v_hours or l.sheet) and l.amount is not null                                     -- mut:hours_of_sheets
    group by l.source, l.work_order_id
   union all
   select b.source, b.record_id, b.project_id, b.work_order_id, b.discipline_id, b.occurred_on, b.reference, b.currency,

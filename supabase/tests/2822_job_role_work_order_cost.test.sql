@@ -113,8 +113,8 @@ select is((select count(*)::int from eng_cost where work_order_id is distinct fr
 select is((select count(*)::int from eng_cost where source = 'timesheet_entry' and (person_id is not null or record_id is not null or occurred_on is not null)), 0,
   'AC-RR-004 the engineer''s labour rows carry no person, record or date (masked as a Project Manager''s read is)');
 select is((select count(*)::int from eng_cost where source = 'timesheet_entry'),
-          (select count(*)::int from pm_cost where source = 'timesheet_entry' and reason <> 'hours-only' and work_order_id = '28220000-0000-0000-0000-000000000a01'),
-  'AC-RR-004 the engineer''s labour is the same summed rows a Project Manager reads (without the hours-only rows of the project''s manager)');
+          (select count(*)::int from pm_cost where source = 'timesheet_entry' and work_order_id = '28220000-0000-0000-0000-000000000a01'),
+  'AC-RR-004 the engineer''s labour is the same summed rows a Project Manager reads (one per class)');
 select is((select sum(amount::numeric) from eng_cost where source = 'timesheet_entry'),
           (select sum(amount::numeric) from fin_cost where source = 'timesheet_entry' and work_order_id = '28220000-0000-0000-0000-000000000a01'),
   'AC-RR-004 the summed labour equals what Finance reads for that work order');

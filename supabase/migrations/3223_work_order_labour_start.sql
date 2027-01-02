@@ -74,10 +74,11 @@ begin
   union all
   -- 2909: the project manager's (or deputy's) crew hours on those lines, one row per source and work order, with no money,
   -- class, discipline, record, date or person (reason 'hours-only', never summed as cost), so their crew hours are complete.
+  -- Timesheet hours go to every masked reader, as before: they read those hours until now.
   select l.source, null::uuid, p_project_id, l.work_order_id, null::uuid, null::date, null::text, null::text,
          null::text, 'hours-only', sum(l.hours), 'hours'::text, null::uuid, null::uuid, l.early       -- mut:hours_only_no_money
     from lines l
-   where v_pm and v_hours and l.amount is not null
+   where v_pm and (v_hours or l.sheet) and l.amount is not null                                     -- mut:hours_of_sheets
    group by l.source, l.work_order_id, l.early
   union all
   select b.source, b.record_id, b.project_id, b.work_order_id, b.discipline_id, b.occurred_on, b.reference, b.currency,
