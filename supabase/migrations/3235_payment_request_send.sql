@@ -1,0 +1,694 @@
+-- Payment requests: a member saves, sends, follows and cancels a request.
+-- SEND checks every rule in one transaction: the facts, the supplier, the handling, the purchase, the required documents and the supplier invoice
+-- number. Then it makes the purchase when the request has none, takes the number, opens the first steps, adds the readers and tells the holders.
+-- A failure anywhere leaves no purchase, no number and no step.
+-- THE PURCHASE LEADS. A request on a purchase takes project, supplier and currency from that purchase, at every save and every send. The one
+-- exception is the purchase that the request made itself and that still waits for approval: when its facts change, the next send cancels it and
+-- makes a new one, so the approvers decide on the new facts by the normal route.
+-- INV-6. The purchase needs a recorded approval, and its approved amount covers the net amount of its live bills plus the net amount of the request.
+-- A purchase that the request makes is for the request amount.
+-- STEPS. payment_request_open_steps opens the next step of a request from its history: project, then documents and tax together, then finance; or
+-- the fast track alone. A step stays valid while the facts it was decided on are the same (payment_request_step_facts). Facts that cannot be read
+-- count as changed, and a received value that cannot be read skips nothing.
+-- LOCKS. The purchase row first, then the request row. The request row is locked FOR NO KEY UPDATE, so another session can still add an event to it.
+-- pmo.payment_request_internal is 'on' while a function of this epic changes a purchase. The trigger on procurements then does nothing, because
+-- the function records the result itself. The setting gives no right.
+-- Text in the history of a system step is a code in data.reason, never a sentence, so the screen can word it.
+-- Event kinds written here: created, sent, file_added, file_unlinked, cancelled, rejected.
+-- drops: payment_request_save_draft(jsonb,uuid,uuid) | "raise exception 'PR_NOT_BUILT: this function is not built yet' using errcode = '0A000';" | the stub body
+-- drops: payment_request_attach(uuid,text,text,bigint,text,uuid[],uuid) | "raise exception 'PR_NOT_BUILT: this function is not built yet' using errcode = '0A000';" | the stub body
+-- drops: payment_request_detach_from_document(uuid,uuid) | "raise exception 'PR_NOT_BUILT: this function is not built yet' using errcode = '0A000';" | the stub body
+-- drops: payment_request_send(uuid) | "raise exception 'PR_NOT_BUILT: this function is not built yet' using errcode = '0A000';" | the stub body
+-- drops: payment_request_cancel(uuid,text) | "raise exception 'PR_NOT_BUILT: this function is not built yet' using errcode = '0A000';" | the stub body
+-- drops: payment_requests_list(jsonb,jsonb,integer) | "raise exception 'PR_NOT_BUILT: this function is not built yet' using errcode = '0A000';" | the stub body
+-- drops: payment_request_detail(uuid) | "raise exception 'PR_NOT_BUILT: this function is not built yet' using errcode = '0A000';" | the stub body
+-- drops: payment_request_context(uuid,uuid,text,numeric) | "raise exception 'PR_NOT_BUILT: this function is not built yet' using errcode = '0A000';" | the stub body
+-- drops: payment_request_may_cancel(uuid,uuid) | "raise exception 'PR_NOT_BUILT: this function is not built yet' using errcode = '0A000';" | the stub body
+-- drops: payment_request_channels_shown(uuid) | "raise exception 'PR_NOT_BUILT: this function is not built yet' using errcode = '0A000';" | the stub body
+-- drops: payment_request_subcontract_capture_required(uuid) | "raise exception 'PR_NOT_BUILT: this function is not built yet' using errcode = '0A000';" | the stub body
+-- drops: payment_request_project_holders(uuid) | "raise exception 'PR_NOT_BUILT: this function is not built yet' using errcode = '0A000';" | the stub body
+-- Test: supabase/tests/3235_payment_request_send.test.sql. Rollback: rollback/3235_payment_request_send_down.sql.
+
+-- ── small internal parts ───────────────────────────────────────────────────────────────────────────
+create function public.payment_request_log(p_request public.payment_requests, p_kind text, p_comment text default null, p_data jsonb default '{}') returns void
+  language sql volatile set search_path = public, pg_temp as $$
+  insert into public.payment_request_events (org_id, request_id, kind, actor_id, comment, data) values (p_request.org_id, p_request.id, p_kind, auth.uid(), p_comment, p_data)
+$$;
+revoke all on function public.payment_request_log(public.payment_requests, text, text, jsonb) from public, anon, authenticated, service_role;
+
+-- The amount before tax: what counts against an approved amount.
+create function public.payment_request_net(p_amount numeric, p_tax_treatment text, p_tax_amount numeric) returns numeric
+  language sql immutable set search_path = public, pg_temp as $$
+  select case when p_tax_treatment = 'inclusive' then p_amount - coalesce(p_tax_amount, 0) else p_amount end                            -- mut:net
+$$;
+revoke all on function public.payment_request_net(numeric, text, numeric) from public, anon, authenticated, service_role;
+
+-- The net amount of the live bills of a purchase: the sum of procurement_payment_within_ceiling (2953), without voided bills and for every caller.
+create function public.payment_request_live_bill_net(p_procurement_id uuid) returns numeric
+  language sql stable set search_path = public, pg_temp as $$
+  select coalesce((select sum(public.payment_request_net(i.amount, i.tax_treatment, i.tax_amount)) from public.procurement_invoices i
+                    where i.procurement_id = p_procurement_id and i.amount is not null and i.voided_at is null                          -- mut:live_bill
+                      and coalesce(i.erp_docstatus, 1) <> 2 and i.erp_cancelled_at is null
+                      and not (i.vi_number is not null and exists (
+                        select 1 from public.procurement_invoices n where n.procurement_id = i.procurement_id and n.erp_amended_from = i.vi_number
+                           and coalesce(n.erp_docstatus, 1) <> 2 and n.erp_cancelled_at is null))), 0)
+       + coalesce((select sum(coalesce(d.net_total, d.grand_total)) from public.procurement_erp_links l
+                     join public.erp_purchase_documents d on d.id = l.erp_purchase_document_id
+                    where l.procurement_id = p_procurement_id and d.erp_doctype = 'Purchase Invoice' and d.erp_docstatus = 1), 0)
+$$;
+revoke all on function public.payment_request_live_bill_net(uuid) from public, anon, authenticated, service_role;
+
+create or replace function public.payment_request_channels_shown(p_org uuid) returns boolean
+  language plpgsql stable security definer set search_path = public, pg_temp as $$
+begin
+  return public.payment_channel_on(p_org);
+end $$;
+
+create or replace function public.payment_request_subcontract_capture_required(p_procurement_id uuid) returns boolean
+  language plpgsql stable security definer set search_path = public, pg_temp as $$
+begin
+  return exists (select 1 from public.procurements p where p.id = p_procurement_id and p.is_subcontract)                                -- mut:capture_required
+     and (exists (select 1 from public.purchase_order_revisions r where r.procurement_id = p_procurement_id)
+          or exists (select 1 from public.purchase_order_lines l join public.purchase_orders o on o.id = l.po_id where o.procurement_id = p_procurement_id));
+end $$;
+
+create or replace function public.payment_request_may_cancel(p_request_id uuid, p_user uuid) returns boolean
+  language plpgsql stable security definer set search_path = public, pg_temp as $$
+declare r public.payment_requests; v_role text;
+begin
+  select * into r from public.payment_requests x where x.id = p_request_id;
+  select p.role::text into v_role from public.profiles p where p.id = p_user and p.org_id = r.org_id and not coalesce(public.is_light_role_key(p.built_in_role), false);
+  if v_role is null or not public.is_active_member(p_user) then return false; end if;
+  return coalesce((r.requester_id = p_user and r.status in ('draft', 'waiting', 'returned'))                                            -- mut:cancel_requester
+               or (v_role in ('Finance', 'Admin')
+                   and (r.status = 'returned' or r.status = 'waiting' and public.payment_request_off_reason(r.org_id) is not null)), false);  -- mut:cancel_finance
+end $$;
+
+-- ── who holds a step ───────────────────────────────────────────────────────────────────────────────
+-- A purchase that still waits for approval is decided by its own approval route, so the holders are the persons of that route. On an approved
+-- purchase the spending is already decided: the default approvers, the approvers for the amount, the recorded approver and the Project Manager.
+-- An Operational Manager reads no overhead of another person, so that job role never holds an overhead step.
+create or replace function public.payment_request_project_holders(p_request_id uuid) returns uuid[]
+  language plpgsql stable security definer set search_path = public, pg_temp as $$
+declare r public.payment_requests; p public.procurements; v_route record; v_ids uuid[] := '{}'; v_net numeric;
+begin
+  select * into r from public.payment_requests x where x.id = p_request_id;
+  select * into p from public.procurements x where x.id = r.procurement_id and x.org_id = r.org_id;
+  if p.id is null then return '{}'; end if;
+  if p.status in ('Draft', 'Requested') then
+    select * into v_route from public.spend_approval_route(p.org_id, p.project_id, p.budget_category, public.procurement_request_amount(p.id), p.currency,
+                                 p.requested_by_id, p_procurement => p.id);
+    v_ids := coalesce(v_route.approver_ids, '{}');
+    if v_route.route = 'flat' and cardinality(v_ids) = 0 then
+      v_ids := array(select x.id from public.profiles x where x.org_id = p.org_id and x.role in ('Project Manager', 'Finance', 'Executive'));
+    end if;
+  else
+    v_net := public.payment_request_net(r.amount, r.tax_treatment, r.tax_amount);
+    v_ids := coalesce(public.purchase_default_approver_ids(p.org_id, p.project_id, p.id, r.requester_id), '{}')
+      || array(select a.profile_id from public.spend_approvers_for_amount(p.org_id, p.project_id, v_net, r.currency) a)
+      || array_remove(array[p.approved_by_id, (select j.project_manager_id from public.projects j where j.id = p.project_id)], null);
+  end if;
+  v_ids := array(select x.id from public.profiles x
+                  where x.id = any (v_ids) and x.org_id = r.org_id and x.id is distinct from r.requester_id and x.id is distinct from
+                        case when p.status in ('Draft', 'Requested') then p.requested_by_id end                                         -- mut:holder_not_requester
+                    and public.holds_spend_approval_authority(x.role) and public.is_active_member(x.id)                                 -- mut:holder_active
+                    and (p.project_id is not null or x.built_in_role is distinct from 'operational_manager')                            -- mut:holder_overhead
+                    and not coalesce(public.is_light_role_key(x.built_in_role), false) order by x.id);
+  if cardinality(v_ids) = 0 and p.status in ('Draft', 'Requested') then
+    v_ids := array(select x.id from public.profiles x where x.org_id = r.org_id and x.role = 'Admin' and x.id is distinct from r.requester_id
+                      and x.id is distinct from p.requested_by_id and public.is_active_member(x.id) order by x.id);
+  end if;
+  return v_ids;
+end $$;
+
+-- The holders of one step. Nobody is named for a step: the active Finance members. The requester never holds a step.
+create function public.payment_request_step_holders(p_request_id uuid, p_step text) returns uuid[]
+  language plpgsql stable set search_path = public, pg_temp as $$
+declare r public.payment_requests; v_ids uuid[]; v_from text := case p_step when 'fast_track' then 'finance' else p_step end;
+begin
+  if p_step = 'project' then return public.payment_request_project_holders(p_request_id); end if;
+  select * into r from public.payment_requests x where x.id = p_request_id;
+  v_ids := array(select s.user_id from public.payment_request_step_people s where s.org_id = r.org_id and s.step = v_from);
+  if cardinality(v_ids) = 0 then v_ids := array(select p.id from public.profiles p where p.org_id = r.org_id and p.role = 'Finance'); end if;
+  if p_step = 'fast_track' then v_ids := v_ids || array(select p.id from public.profiles p where p.org_id = r.org_id and p.role = 'Executive'); end if;
+  return array(select distinct x from unnest(v_ids) x where x is distinct from r.requester_id and public.payment_request_person_may_hold(x)   -- mut:check_holder
+                  and (r.project_id is not null or not exists (select 1 from public.profiles p where p.id = x and p.built_in_role = 'operational_manager')) order by x);  -- mut:check_overhead
+end $$;
+revoke all on function public.payment_request_step_holders(uuid, text) from public, anon, authenticated, service_role;
+
+-- ── the next step ──────────────────────────────────────────────────────────────────────────────────
+-- Whether the last decision of a step still holds.
+create function public.payment_request_step_valid(p_request_id uuid, p_step text) returns boolean
+  language plpgsql stable set search_path = public, pg_temp as $$
+declare s public.payment_request_steps;
+begin
+  select * into s from public.payment_request_steps x where x.request_id = p_request_id and x.step = p_step and x.status not in ('not_used', 'cancelled')
+   order by x.round desc, x.opened_at desc, x.decided_at desc nulls last limit 1;
+  if s.status is distinct from 'done' or s.facts_hash is null then return false; end if;
+  return coalesce(s.facts_hash = public.payment_request_step_facts(p_request_id, p_step), false);                                       -- mut:facts_changed
+exception when feature_not_supported then return false;   -- the facts cannot be read: the step is decided again
+end $$;
+revoke all on function public.payment_request_step_valid(uuid, text) from public, anon, authenticated, service_role;
+
+-- Whether the approved order and its recorded receipt already cover the request, so nobody has to approve the spending again (REQ-12).
+create function public.payment_request_project_skipped(p_request_id uuid) returns boolean
+  language plpgsql stable set search_path = public, pg_temp as $$
+declare r public.payment_requests; v_open numeric;
+begin
+  select * into r from public.payment_requests x where x.id = p_request_id;
+  if not coalesce((select s.skip_project_approval from public.payment_request_settings s where s.org_id = r.org_id), false)             -- mut:skip_setting
+     or not exists (select 1 from public.procurements p where p.id = r.procurement_id and p.approved_by_id is not null
+                       and p.status not in ('Draft', 'Requested', 'Rejected', 'Cancelled')) then return false; end if;
+  v_open := public.payment_request_received_value(r.procurement_id) - public.payment_request_live_bill_net(r.procurement_id)
+          - coalesce((select sum(public.payment_request_net(o.amount, o.tax_treatment, o.tax_amount)) from public.payment_requests o
+                       where o.procurement_id = r.procurement_id and o.id <> r.id and o.status in ('waiting', 'returned')), 0);         -- mut:skip_others
+  return coalesce(public.payment_request_net(r.amount, r.tax_treatment, r.tax_amount) <= v_open, false);
+exception when feature_not_supported then return false;   -- the received value cannot be read: the approval is asked
+end $$;
+revoke all on function public.payment_request_project_skipped(uuid) from public, anon, authenticated, service_role;
+
+-- Opens the steps that come next for a waiting request, with their holders, readers and notices. Returns the steps it opened.
+create function public.payment_request_open_steps(p_request_id uuid) returns text[]
+  language plpgsql volatile set search_path = public, pg_temp as $$
+declare r public.payment_requests; s public.payment_request_settings; v_open text[]; v_want text[] := '{}'; v_done text[] := '{}'; v_step text; v_ids uuid[]; v_id uuid;
+begin
+  select * into r from public.payment_requests x where x.id = p_request_id;
+  select * into s from public.payment_request_settings x where x.org_id = r.org_id;
+  update public.payment_request_steps x set status = 'not_used' where x.request_id = r.id and x.status = 'waiting' and (x.step = 'fast_track') <> (r.handling = 'fast_track');
+  v_open := array(select x.step from public.payment_request_steps x where x.request_id = r.id and x.status = 'waiting');
+  if r.handling = 'fast_track' then
+    v_want := array['fast_track'];
+  elsif 'project' = any (v_open) then
+    null;
+  elsif not public.payment_request_step_valid(r.id, 'project') and not public.payment_request_project_skipped(r.id) then
+    v_want := array['project'];
+  else
+    if not public.payment_request_step_valid(r.id, 'project')
+       and not exists (select 1 from public.payment_request_steps x where x.request_id = r.id and x.round = r.round and x.step = 'project' and x.status = 'skipped') then
+      insert into public.payment_request_steps (org_id, request_id, round, step, status) values (r.org_id, r.id, r.round, 'project', 'skipped');
+    end if;
+    if coalesce(s.documents_check_on, true) and not public.payment_request_step_valid(r.id, 'documents') then v_want := v_want || 'documents'::text; end if;
+    if coalesce(s.tax_check_on, true) and not public.payment_request_step_valid(r.id, 'tax') then v_want := v_want || 'tax'::text; end if;
+    if cardinality(v_want) = 0 and not v_open && array['documents', 'tax'] then v_want := array['finance']; end if;
+  end if;
+  foreach v_step in array v_want loop
+    continue when v_step = any (v_open);
+    v_ids := public.payment_request_step_holders(r.id, v_step);
+    if cardinality(v_ids) = 0 then                                                                                                      -- mut:no_approver
+      raise exception 'PR_NO_APPROVER: no other person can decide the step %', v_step using errcode = '23514', detail = jsonb_build_object('step', v_step)::text;
+    end if;
+    insert into public.payment_request_steps (org_id, request_id, round, step, holder_ids) values (r.org_id, r.id, r.round, v_step, v_ids);
+    insert into public.payment_request_readers (org_id, request_id, user_id, reason) select r.org_id, r.id, x, 'holder' from unnest(v_ids) x on conflict do nothing;
+    v_done := v_done || v_step;
+  end loop;
+  for v_id in select distinct h from public.payment_request_steps x, unnest(x.holder_ids) h where x.request_id = r.id and x.status = 'waiting' and x.step = any (v_done) loop
+    perform public.notify_workflow_user(r.org_id, v_id, 'Payment request waiting for you', r.description, case r.handling when 'normal' then 'info' else 'warning' end,
+      'payment_request', r.id, coalesce(r.number, r.description));
+  end loop;
+  return v_done;
+end $$;
+revoke all on function public.payment_request_open_steps(uuid) from public, anon, authenticated, service_role;
+
+-- ── required documents ─────────────────────────────────────────────────────────────────────────────
+-- A draft follows the settings: rows that no longer apply go with their links, and their files stay with the request. A request that was sent
+-- keeps its rows. It gains only the documents that its new kind or amount asks for and its old ones did not.
+create function public.payment_request_follow_documents(p_request_id uuid, p_old_kind text default null, p_old_amount numeric default null) returns void
+  language plpgsql volatile set search_path = public, pg_temp as $$
+declare r public.payment_requests;
+begin
+  select * into r from public.payment_requests x where x.id = p_request_id;
+  if r.round = 0 then
+    delete from public.payment_request_documents x where x.request_id = r.id and not exists (
+      select 1 from public.payment_required_documents d where d.id = x.required_document_id and d.archived_at is null and d.kind = r.doc_kind
+         and (d.min_amount is null or d.min_amount <= r.amount));
+    update public.payment_request_documents x set name = d.name, note = d.note, tax_document = d.tax_document, sort = d.sort
+      from public.payment_required_documents d where x.request_id = r.id and d.id = x.required_document_id;
+  end if;
+  insert into public.payment_request_documents (org_id, request_id, required_document_id, name, note, tax_document, sort)
+  select r.org_id, r.id, d.id, d.name, d.note, d.tax_document, d.sort from public.payment_required_documents d
+   where d.org_id = r.org_id and d.archived_at is null and d.kind = r.doc_kind and (d.min_amount is null or d.min_amount <= r.amount)   -- mut:document_applies
+     and (r.round = 0 or not (d.kind is not distinct from p_old_kind and (d.min_amount is null or d.min_amount <= p_old_amount)))      -- mut:document_frozen
+  on conflict (request_id, required_document_id) do nothing;
+end $$;
+revoke all on function public.payment_request_follow_documents(uuid, text, numeric) from public, anon, authenticated, service_role;
+
+-- The own request of the caller, locked, while its facts may change. Another person gets the answer of a missing id.
+create function public.payment_request_own_open(p_request_id uuid) returns public.payment_requests
+  language plpgsql volatile set search_path = public, pg_temp as $$
+declare r public.payment_requests;
+begin
+  select * into r from public.payment_requests x
+   where x.id = p_request_id and x.org_id = (select public.auth_org_id()) and x.requester_id = (select auth.uid()) for no key update;   -- mut:own_request
+  if r.id is null then raise exception 'payment request not found' using errcode = 'P0002'; end if;
+  if r.status not in ('draft', 'returned') then                                                                                         -- mut:own_state
+    raise exception 'PR_BAD_STATE: the request is %', r.status using errcode = '23514', detail = jsonb_build_object('status', r.status)::text;
+  end if;
+  return r;
+end $$;
+revoke all on function public.payment_request_own_open(uuid) from public, anon, authenticated, service_role;
+
+-- Project, supplier and currency of the purchase, written over those of the request. Raises PR_CURRENCY when the request states another currency.
+create function public.payment_request_take_purchase_facts(r public.payment_requests, p public.procurements) returns public.payment_requests
+  language plpgsql stable set search_path = public, pg_temp as $$
+begin
+  if p.id is null or (r.purchase_made_by_request and p.status = 'Requested') then return r; end if;
+  r.project_id := p.project_id;                                                                                                         -- mut:purchase_project
+  if p.vendor_id is not null then r.supplier_id := p.vendor_id; r.new_supplier_name := null; end if;                                    -- mut:purchase_supplier
+  r.currency := coalesce(r.currency, p.currency);
+  if r.currency is distinct from p.currency then                                                                                        -- mut:purchase_currency
+    raise exception 'PR_CURRENCY: the request and its purchase must have the same currency' using errcode = '23514',
+      detail = jsonb_build_object('request', r.currency, 'purchase', p.currency)::text;
+  end if;
+  return r;
+end $$;
+revoke all on function public.payment_request_take_purchase_facts(public.payment_requests, public.procurements) from public, anon, authenticated, service_role;
+
+-- ── save ───────────────────────────────────────────────────────────────────────────────────────────
+create or replace function public.payment_request_save_draft(p_fields jsonb, p_request_id uuid default null, p_client_request_id uuid default null) returns jsonb
+  language plpgsql volatile security definer set search_path = public, pg_temp as $$
+declare v_org uuid := public.auth_org_id(); v_uid uuid := auth.uid(); o public.payment_requests; r public.payment_requests; p public.procurements;
+begin
+  perform public.assert_not_light();
+  perform public.assert_is_active_member();
+  perform public.assert_feature_on((select public.auth_org_id()), 'procurement');
+  perform public.payment_request_require_on();
+  if jsonb_typeof(p_fields) is distinct from 'object' or exists (select 1 from jsonb_object_keys(p_fields) k where k <> all (array[
+       'project_id', 'procurement_id', 'supplier_id', 'new_supplier_name', 'doc_kind', 'invoice_number', 'no_number_kind', 'invoice_date', 'amount', 'tax_treatment',
+       'tax_amount', 'currency', 'budget_category', 'payment_channel_id', 'description', 'wanted_payment_date', 'handling', 'handling_reason'])) then  -- mut:save_fields
+    raise exception 'unknown payment request field' using errcode = '22023';
+  end if;
+  if p_request_id is not null then
+    o := public.payment_request_own_open(p_request_id);
+  else
+    select * into o from public.payment_requests x where x.org_id = v_org and x.client_request_id = p_client_request_id;
+    if o.id is not null then                                                                                                            -- mut:save_retry
+      if o.requester_id is distinct from v_uid then raise exception 'payment request not found' using errcode = 'P0002'; end if;
+      return public.payment_request_draft_answer(o.id);
+    end if;
+    o.id := gen_random_uuid(); o.org_id := v_org; o.status := 'draft'; o.origin := 'native'; o.requester_id := v_uid; o.purchase_made_by_request := false;
+    o.tax_amount := 0; o.handling := 'normal'; o.round := 0; o.client_request_id := p_client_request_id; o.created_at := now(); o.updated_at := now();
+  end if;
+  r := jsonb_populate_record(o, p_fields);
+  r.new_supplier_name := nullif(btrim(r.new_supplier_name), ''); r.invoice_number := nullif(btrim(r.invoice_number), '');
+  r.no_number_kind := nullif(btrim(r.no_number_kind), ''); r.description := nullif(btrim(r.description), '');
+  r.handling_reason := nullif(btrim(r.handling_reason), ''); r.handling := coalesce(r.handling, 'normal'); r.tax_amount := coalesce(r.tax_amount, 0);
+  if r.procurement_id is distinct from o.procurement_id then
+    if o.purchase_made_by_request then                                                                                                  -- mut:save_own_purchase
+      raise exception 'PR_BAD_STATE: this request made its own purchase' using errcode = '23514';
+    end if;
+    if r.procurement_id is not null and not exists (select 1 from public.procurements_masked m where m.id = r.procurement_id) then     -- mut:save_reads_purchase
+      raise exception 'purchase not found' using errcode = 'P0002';
+    end if;
+  end if;
+  if r.procurement_id is not null then
+    select * into p from public.procurements x where x.id = r.procurement_id and x.org_id = v_org;
+    if p_request_id is null and not p_fields ? 'budget_category' then r.budget_category := p.budget_category; end if;
+    if p_request_id is null and not p_fields ? 'payment_channel_id' then r.payment_channel_id := p.payment_channel_id; end if;
+    r := public.payment_request_take_purchase_facts(r, p);
+  end if;
+  if r.supplier_id is not null then r.new_supplier_name := null; end if;
+  if r.currency is null and p_request_id is null then select x.default_currency into r.currency from public.organizations x where x.id = v_org; end if;
+  if not public.payment_request_channels_shown(v_org) then r.payment_channel_id := null; end if;                                        -- mut:channels_off
+  if r.supplier_id is not null and not exists (select 1 from public.companies c where c.id = r.supplier_id and c.org_id = v_org)
+     or r.project_id is not null and not exists (select 1 from public.projects j where j.id = r.project_id and j.org_id = v_org)
+     or r.payment_channel_id is distinct from o.payment_channel_id and r.payment_channel_id is not null
+        and not exists (select 1 from public.org_payment_channels c where c.id = r.payment_channel_id and c.org_id = v_org) then        -- mut:save_refs
+    raise exception 'supplier, project or payment channel not found' using errcode = 'P0002';
+  end if;
+  r.updated_at := clock_timestamp();
+  if p_request_id is null then
+    insert into public.payment_requests select r.* on conflict (org_id, client_request_id) do nothing;
+    if not found then
+      select * into o from public.payment_requests x where x.org_id = v_org and x.client_request_id = p_client_request_id and x.requester_id = v_uid;
+      if o.id is null then raise exception 'payment request not found' using errcode = 'P0002'; end if;
+      return public.payment_request_draft_answer(o.id);
+    end if;
+    insert into public.payment_request_readers (org_id, request_id, user_id, reason) values (v_org, r.id, v_uid, 'requester');
+    perform public.payment_request_log(r, 'created');
+  else
+    update public.payment_requests x set project_id = r.project_id, procurement_id = r.procurement_id, supplier_id = r.supplier_id, new_supplier_name = r.new_supplier_name,
+           doc_kind = r.doc_kind, invoice_number = r.invoice_number, no_number_kind = r.no_number_kind, invoice_date = r.invoice_date, amount = r.amount,
+           tax_treatment = r.tax_treatment, tax_amount = r.tax_amount, currency = r.currency, budget_category = r.budget_category, payment_channel_id = r.payment_channel_id,
+           description = r.description, wanted_payment_date = r.wanted_payment_date, handling = r.handling, handling_reason = r.handling_reason, updated_at = r.updated_at
+     where x.id = r.id;
+  end if;
+  perform public.payment_request_follow_documents(r.id, o.doc_kind, o.amount);
+  return public.payment_request_draft_answer(r.id);
+end $$;
+
+create function public.payment_request_draft_answer(p_request_id uuid) returns jsonb
+  language sql stable set search_path = public, pg_temp as $$
+  select jsonb_build_object('id', r.id, 'status', r.status, 'updated_at', r.updated_at, 'documents', coalesce((
+           select jsonb_agg(jsonb_build_object('id', d.id, 'required_document_id', d.required_document_id, 'name', d.name, 'note', d.note,
+                              'tax_document', d.tax_document, 'sort', d.sort) order by d.sort, d.name, d.id)
+             from public.payment_request_documents d where d.request_id = r.id), '[]'::jsonb))
+    from public.payment_requests r where r.id = p_request_id
+$$;
+revoke all on function public.payment_request_draft_answer(uuid) from public, anon, authenticated, service_role;
+
+-- ── files ──────────────────────────────────────────────────────────────────────────────────────────
+-- A replacement takes the place of the older file in the named documents, or in all of its documents when none is named. So one file that serves
+-- two documents can be replaced in one and stay in the other.
+create or replace function public.payment_request_attach(p_request_id uuid, p_path text, p_name text, p_size bigint, p_mime text, p_document_ids uuid[] default '{}', p_replaces_file_id uuid default null) returns uuid
+  language plpgsql volatile security definer set search_path = public, pg_temp as $$
+declare r public.payment_requests; v_object storage.objects; v_file uuid; v_docs uuid[] := coalesce(p_document_ids, '{}'); v_size bigint; v_limit bigint;
+begin
+  perform public.assert_not_light();
+  perform public.assert_is_active_member();
+  perform public.assert_feature_on((select public.auth_org_id()), 'procurement');
+  perform public.payment_request_require_on();
+  r := public.payment_request_own_open(p_request_id);
+  select * into v_object from storage.objects x where x.bucket_id = 'payment-request-files' and x.name = p_path and not x.is_delete_marker limit 1;
+  if split_part(coalesce(p_path, ''), '/', 1) is distinct from r.org_id::text or public.payment_request_path_request(p_path) is distinct from r.id   -- mut:attach_path
+     or v_object.id is null then                                                                                                        -- mut:attach_exists
+    raise exception 'PR_FILE_PATH: the file is not in the folder of this request' using errcode = '23514';
+  end if;
+  v_size := coalesce((v_object.metadata ->> 'size')::bigint, p_size);
+  select b.file_size_limit into v_limit from storage.buckets b where b.id = 'payment-request-files';
+  if v_size is null or v_size <= 0 or v_size > v_limit then raise exception 'PR_FILE_SIZE: the file is too large' using errcode = '23514'; end if;   -- mut:attach_size
+  if exists (select 1 from unnest(v_docs) x where not exists (select 1 from public.payment_request_documents d where d.id = x and d.request_id = r.id))   -- mut:attach_document
+     or p_replaces_file_id is not null and not exists (select 1 from public.payment_request_files f where f.id = p_replaces_file_id and f.request_id = r.id) then
+    raise exception 'document or file not found' using errcode = 'P0002';
+  end if;
+  select f.id into v_file from public.payment_request_files f where f.org_id = r.org_id and f.path = p_path;
+  if v_file is null then
+    insert into public.payment_request_files (org_id, request_id, path, name, size, mime, uploaded_by, replaces_file_id)
+    values (r.org_id, r.id, p_path, p_name, v_size, p_mime, auth.uid(), p_replaces_file_id) returning id into v_file;
+    perform public.payment_request_log(r, 'file_added', null, jsonb_strip_nulls(jsonb_build_object('file_id', v_file, 'name', p_name, 'replaces_file_id', p_replaces_file_id)));
+  end if;
+  if p_replaces_file_id is not null and p_replaces_file_id <> v_file then
+    if cardinality(v_docs) = 0 then
+      v_docs := array(select l.document_id from public.payment_request_document_files l where l.file_id = p_replaces_file_id and l.unlinked_at is null);
+    end if;
+    update public.payment_request_document_files l set unlinked_at = now()
+     where l.file_id = p_replaces_file_id and l.unlinked_at is null and l.document_id = any (v_docs);                                   -- mut:replace_named_only
+  end if;
+  insert into public.payment_request_document_files (org_id, document_id, file_id) select distinct r.org_id, x, v_file from unnest(v_docs) x
+  on conflict (document_id, file_id) where unlinked_at is null do nothing;
+  return v_file;
+end $$;
+
+create or replace function public.payment_request_detach_from_document(p_document_id uuid, p_file_id uuid) returns void
+  language plpgsql volatile security definer set search_path = public, pg_temp as $$
+declare r public.payment_requests;
+begin
+  perform public.assert_not_light();
+  perform public.assert_is_active_member();
+  perform public.assert_feature_on((select public.auth_org_id()), 'procurement');
+  perform public.payment_request_require_on();
+  r := public.payment_request_own_open((select d.request_id from public.payment_request_documents d where d.id = p_document_id));
+  update public.payment_request_document_files l set unlinked_at = now() where l.document_id = p_document_id and l.file_id = p_file_id and l.unlinked_at is null;
+  if not found then raise exception 'file link not found' using errcode = 'P0002'; end if;
+  perform public.payment_request_log(r, 'file_unlinked', null, jsonb_build_object('file_id', p_file_id, 'document_id', p_document_id));
+end $$;
+
+-- ── send ───────────────────────────────────────────────────────────────────────────────────────────
+create or replace function public.payment_request_send(p_request_id uuid) returns jsonb
+  language plpgsql volatile security definer set search_path = public, pg_temp as $$
+declare v_org uuid := public.auth_org_id(); v_uid uuid := auth.uid(); r public.payment_requests; p public.procurements; v_purchase uuid; v_reason text; v_missing text;
+        v_net numeric; v_steps text[]; v_new uuid; v_replaced uuid;
+begin
+  perform public.assert_not_light();
+  perform public.assert_is_active_member();
+  perform public.assert_feature_on((select public.auth_org_id()), 'procurement');
+  perform public.payment_request_require_on();
+  -- The purchase row first, then the request row.
+  select x.procurement_id into v_purchase from public.payment_requests x where x.id = p_request_id and x.org_id = v_org and x.requester_id = v_uid;
+  select * into p from public.procurements x where x.id = v_purchase for update;
+  r := public.payment_request_own_open(p_request_id);
+  if r.procurement_id is distinct from v_purchase then raise exception 'PR_BAD_STATE: the purchase of the request changed' using errcode = '23514'; end if;
+  if r.procurement_id is not null and p.id is null then raise exception 'PR_PURCHASE_UNKNOWN: the purchase is missing' using errcode = '23514'; end if;
+  r := public.payment_request_take_purchase_facts(r, p);
+
+  v_net := public.payment_request_net(r.amount, r.tax_treatment, r.tax_amount);
+  v_missing := case when r.doc_kind is null then 'doc_kind' when r.amount is null then 'amount' when r.tax_treatment is null then 'tax_treatment'
+                    when not v_net > 0 then 'tax_amount' when r.currency is null then 'currency' when r.description is null then 'description'  -- mut:send_net
+                    when r.invoice_number is null and r.no_number_kind is null then 'no_number_kind'                                    -- mut:send_no_number
+                    when r.invoice_number is null and r.invoice_date is null then 'invoice_date' end;
+  if v_missing is not null then                                                                                                         -- mut:send_incomplete
+    raise exception 'PR_INCOMPLETE: % is missing', v_missing using errcode = '23514', detail = jsonb_build_object('field', v_missing)::text;
+  end if;
+  if r.supplier_id is null and r.new_supplier_name is null then raise exception 'PR_NEEDS_SUPPLIER: the request has no supplier' using errcode = '23514'; end if;
+  if r.handling <> 'normal' and r.handling_reason is null then raise exception 'PR_REASON_REQUIRED: urgent and fast track need a reason' using errcode = '23514'; end if;  -- mut:send_reason
+  if r.handling = 'fast_track' and (public.domain_externally_owned(v_org, 'procurement')
+       or not coalesce((select s.fast_track_enabled from public.payment_request_settings s where s.org_id = v_org), false)) then       -- mut:send_fast_off
+    raise exception 'PR_FAST_OFF: the fast track is off' using errcode = '23514';
+  end if;
+
+  if p.id is not null and not (r.purchase_made_by_request and p.status = 'Requested') then
+    v_reason := public.payment_request_purchase_state_refusal(p.id, 'Vendor Invoiced', v_org);                                          -- mut:send_state
+    if v_reason is null and (p.status = 'Draft' or p.approved_by_id is null or p.approved_total_value is null) then v_reason := 'PR_GATE: awaiting_approval'; end if;  -- mut:send_approved
+    if v_reason is not null then raise exception '%', v_reason using errcode = '23514'; end if;
+    if public.payment_request_subcontract_capture_required(p.id) then                                                                   -- mut:send_capture
+      raise exception 'PR_SUBCONTRACT_CAPTURE: record this bill through subcontract capture' using errcode = '23514';
+    end if;
+    if not public.payment_request_live_bill_net(p.id) + v_net <= p.approved_total_value then                                            -- mut:send_above
+      raise exception 'PR_ABOVE_APPROVED: the bills of the purchase would be above its approved amount' using errcode = '23514',
+        detail = jsonb_build_object('procurement_id', p.id)::text;
+    end if;
+    if public.domain_externally_owned(v_org, 'procurement')
+       and (exists (select 1 from public.procurement_invoices i where i.procurement_id = p.id and i.voided_at is null and coalesce(i.erp_docstatus, 1) <> 2 and i.erp_cancelled_at is null)
+            or exists (select 1 from public.procurement_erp_links l join public.erp_purchase_documents d on d.id = l.erp_purchase_document_id
+                        where l.procurement_id = p.id and d.erp_doctype = 'Purchase Invoice' and d.erp_docstatus = 1)
+            or exists (select 1 from public.payment_requests x where x.procurement_id = p.id and x.id <> r.id
+                          and (x.status in ('waiting', 'returned') or x.status = 'approved' and x.bill_id is null))) then               -- mut:send_erp_one
+      raise exception 'PR_ERP_ONE_BILL: the purchase takes one bill in the connected system' using errcode = '23514';
+    end if;
+  end if;
+
+  perform public.payment_request_follow_documents(r.id, r.doc_kind, r.amount);
+  select d.name into v_missing from public.payment_request_documents d
+   where d.request_id = r.id and not exists (select 1 from public.payment_request_document_files l where l.document_id = d.id and l.unlinked_at is null)
+   order by d.sort, d.name, d.id limit 1;
+  if v_missing is not null then                                                                                                         -- mut:send_document
+    raise exception 'PR_MISSING_DOCUMENT: %', v_missing using errcode = '23514', detail = jsonb_build_object('document', v_missing)::text;
+  end if;
+  perform public.payment_request_assert_no_duplicate_invoice(v_org, r.supplier_id, r.new_supplier_name, r.invoice_number, r.procurement_id, 'request', r.id);  -- mut:send_duplicate
+
+  -- The purchase of a request that has none, or that changed while its own purchase still waited.
+  if p.id is null or (r.purchase_made_by_request and p.status = 'Requested'
+       and (p.total_value, p.project_id, p.vendor_id, p.budget_category, p.currency) is distinct from (r.amount, r.project_id, r.supplier_id, r.budget_category, r.currency)) then
+    perform set_config('pmo.payment_request_internal', 'on', true);
+    if p.id is not null then
+      perform public.transition_procurement(p.id, 'Cancelled', null);
+      v_replaced := p.id;
+    end if;
+    v_new := gen_random_uuid();
+    insert into public.procurements (id, org_id, requested_by_id, title, project_id, vendor_id, budget_category, currency, payment_channel_id)
+    values (v_new, v_org, v_uid, r.description, r.project_id, r.supplier_id, r.budget_category, r.currency, r.payment_channel_id);
+    insert into public.procurement_items (org_id, procurement_id, name, quantity, rate) values (v_org, v_new, r.description, 1, r.amount);
+    perform public.transition_procurement(v_new, 'Requested', null);                                                                    -- mut:send_purchase_approval
+    perform set_config('pmo.payment_request_internal', '', true);
+    r.procurement_id := v_new; r.purchase_made_by_request := true;
+  end if;
+
+  if r.number is null then r.number := public.payment_request_mint_number(v_org); end if;                                               -- mut:send_keeps_number
+  update public.payment_requests x set status = 'waiting', number = r.number, round = x.round + 1, sent_at = coalesce(x.sent_at, now()), procurement_id = r.procurement_id,
+         purchase_made_by_request = r.purchase_made_by_request, project_id = r.project_id, supplier_id = r.supplier_id, new_supplier_name = r.new_supplier_name,
+         currency = r.currency, updated_at = clock_timestamp()
+   where x.id = r.id returning * into r;
+  v_steps := public.payment_request_open_steps(r.id);
+  perform public.payment_request_log(r, 'sent', null, jsonb_strip_nulls(jsonb_build_object('round', r.round, 'steps', to_jsonb(v_steps), 'handling', r.handling,
+    'handling_reason', r.handling_reason, 'replaced_procurement_id', v_replaced)));
+  return jsonb_build_object('id', r.id, 'number', r.number, 'status', r.status, 'round', r.round, 'procurement_id', r.procurement_id);
+end $$;
+
+-- ── cancel ─────────────────────────────────────────────────────────────────────────────────────────
+-- It works while the organisation is paused, so it does not call payment_request_require_on.
+create or replace function public.payment_request_cancel(p_request_id uuid, p_reason text default null) returns jsonb
+  language plpgsql volatile security definer set search_path = public, pg_temp as $$
+declare v_org uuid := public.auth_org_id(); r public.payment_requests; p public.procurements; v_purchase uuid; v_result text := 'none'; v_id uuid;
+begin
+  perform public.assert_not_light();
+  perform public.assert_is_active_member();
+  perform public.assert_feature_on((select public.auth_org_id()), 'procurement');
+  select x.procurement_id into v_purchase from public.payment_requests x where x.id = p_request_id and x.org_id = v_org;
+  select * into p from public.procurements x where x.id = v_purchase for update;
+  select * into r from public.payment_requests x where x.id = p_request_id and x.id in (select public.payment_request_readable(p_request_id)) for no key update;  -- mut:cancel_reads
+  if r.id is null then raise exception 'payment request not found' using errcode = 'P0002'; end if;
+  if r.status not in ('draft', 'waiting', 'returned') or r.procurement_id is distinct from v_purchase then                              -- mut:cancel_state
+    raise exception 'PR_BAD_STATE: the request is %', r.status using errcode = '23514', detail = jsonb_build_object('status', r.status)::text;
+  end if;
+  if not public.payment_request_may_cancel(r.id, auth.uid()) then raise exception 'not authorized' using errcode = '42501'; end if;     -- mut:cancel_who
+  if r.purchase_made_by_request and p.id is not null then
+    v_result := 'kept';
+    if p.status not in ('Rejected', 'Cancelled') and p.po_number is null
+       and not exists (select 1 from public.purchase_orders x where x.procurement_id = p.id) and not exists (select 1 from public.procurement_receipts x where x.procurement_id = p.id)
+       and not exists (select 1 from public.procurement_invoices x where x.procurement_id = p.id) and not exists (select 1 from public.payments x where x.procurement_id = p.id)
+       and not exists (select 1 from public.procurement_erp_links x where x.procurement_id = p.id)                                      -- mut:cancel_used_purchase
+       and not exists (select 1 from public.payment_requests x where x.procurement_id = p.id and x.id <> r.id and x.status in ('waiting', 'returned', 'approved')) then
+      begin
+        perform set_config('pmo.payment_request_internal', 'on', true);
+        perform public.transition_procurement(p.id, 'Cancelled', null);
+        v_result := 'cancelled';
+      exception when insufficient_privilege or raise_exception or check_violation then null;   -- the caller may not cancel this purchase: it stays
+      end;
+      perform set_config('pmo.payment_request_internal', '', true);
+    end if;
+  end if;
+  update public.payment_request_steps x set status = 'cancelled' where x.request_id = r.id and x.status = 'waiting';                    -- mut:cancel_steps
+  update public.payment_requests x set status = 'cancelled', updated_at = clock_timestamp() where x.id = r.id;
+  perform public.payment_request_log(r, 'cancelled', nullif(btrim(p_reason), ''), jsonb_build_object('purchase', v_result));
+  if v_result = 'kept' and p.status not in ('Rejected', 'Cancelled') then
+    foreach v_id in array public.payment_request_project_holders(r.id) loop
+      perform public.notify_workflow_user(v_org, v_id, 'A cancelled payment request left its purchase open', p.title, 'info', 'procurement_case', p.id, p.title);
+    end loop;
+  end if;
+  return jsonb_build_object('id', r.id, 'status', 'cancelled', 'purchase', v_result);
+end $$;
+
+-- ── a purchase that closes ─────────────────────────────────────────────────────────────────────────
+-- A rejected purchase rejects the waiting request that made it. A cancelled purchase cancels every open request on it. It runs under the lock of
+-- the purchase, on the expected state only, and also for the ERP feed, so it calls nothing that the service role may not call.
+create function public.payment_request_on_purchase_closed() returns trigger
+  language plpgsql set search_path = public, pg_temp as $$
+declare v record; v_to text := case new.status when 'Rejected' then 'rejected' else 'cancelled' end;
+begin
+  if coalesce(current_setting('pmo.payment_request_internal', true), '') = 'on' then return null; end if;                               -- mut:trigger_internal
+  for v in update public.payment_requests r set status = v_to, updated_at = clock_timestamp()
+            where r.procurement_id = new.id and r.org_id = new.org_id and r.bill_id is null
+              and (v_to = 'rejected' and r.purchase_made_by_request and r.status = 'waiting' or v_to = 'cancelled' and r.status in ('waiting', 'returned'))  -- mut:trigger_which
+            returning r.* loop
+    update public.payment_request_steps s set status = 'cancelled' where s.request_id = v.id and s.status = 'waiting';
+    insert into public.payment_request_events (org_id, request_id, kind, actor_id, comment, data)
+    values (v.org_id, v.id, v_to, auth.uid(), left(case when v_to = 'rejected' then nullif(btrim(new.rejection_notes), '') end, 1000), jsonb_build_object('reason', 'purchase_' || v_to));
+    if v_to = 'rejected' then
+      perform public.notify_workflow_user(v.org_id, v.requester_id, 'Your payment request was rejected', v.description, 'warning', 'payment_request', v.id, v.number);
+    else
+      perform public.notify_workflow_user(v.org_id, v.requester_id, 'Your payment request was cancelled with its purchase', v.description, 'warning', 'payment_request', v.id, v.number);
+    end if;
+  end loop;
+  return null;
+end $$;
+revoke all on function public.payment_request_on_purchase_closed() from public, anon, authenticated, service_role;
+create trigger zz_payment_request_purchase_closed after update of status on public.procurements
+  for each row when (new.status in ('Rejected', 'Cancelled') and old.status is distinct from new.status) execute function public.payment_request_on_purchase_closed();
+
+-- ── reads ──────────────────────────────────────────────────────────────────────────────────────────
+-- p_filter: {group: all | mine | waiting_for_me | returned | done, project_id, procurement_id, supplier_id}. Urgent requests that wait come first,
+-- then the newest. The counts cover everything the caller may read.
+create or replace function public.payment_requests_list(p_filter jsonb default '{}', p_cursor jsonb default null, p_limit integer default 200) returns jsonb
+  language plpgsql stable security definer set search_path = public, pg_temp as $$
+declare v_org uuid := public.auth_org_id(); v_uid uuid := auth.uid(); v_group text := coalesce(p_filter ->> 'group', 'all'); v_limit integer := coalesce(p_limit, 200);
+        v_project uuid := (p_filter ->> 'project_id')::uuid; v_purchase uuid := (p_filter ->> 'procurement_id')::uuid; v_supplier uuid := (p_filter ->> 'supplier_id')::uuid; v_out jsonb;
+begin
+  perform public.assert_not_light();
+  perform public.assert_is_active_member();
+  perform public.assert_feature_on((select public.auth_org_id()), 'procurement');
+  if v_limit not between 1 and 1000 or v_group not in ('all', 'mine', 'waiting_for_me', 'returned', 'done')
+     or exists (select 1 from jsonb_object_keys(coalesce(p_filter, '{}'::jsonb)) k where k not in ('group', 'project_id', 'procurement_id', 'supplier_id')) then
+    raise exception 'unknown filter or limit' using errcode = '22023';
+  end if;
+  with w as materialized (
+    select s.request_id, bool_or(v_uid = any (s.holder_ids)) as me, min(s.opened_at) as since, array_agg(s.step order by s.step) as steps
+      from public.payment_request_steps s where s.org_id = v_org and s.status = 'waiting' group by s.request_id
+  ), a as materialized (
+    select r.id, r.requester_id, r.status, r.project_id, r.procurement_id, r.supplier_id, (r.status = 'waiting' and r.handling = 'urgent')::int as urgent,   -- mut:list_urgent
+           coalesce(r.sent_at, r.created_at) as at, r.status = 'waiting' and coalesce(w.me, false) as waiting_for_me
+      from public.payment_requests r left join w on w.request_id = r.id
+     where r.org_id = v_org and r.id in (select public.payment_request_readable())                                                      -- mut:list_readers
+  ), page as materialized (
+    select a.* from a
+     where case v_group when 'mine' then a.requester_id = v_uid when 'waiting_for_me' then a.waiting_for_me when 'returned' then a.status = 'returned'
+                        when 'done' then a.status in ('approved', 'rejected', 'cancelled', 'imported') else true end
+       and (v_project is null or a.project_id = v_project) and (v_purchase is null or a.procurement_id = v_purchase) and (v_supplier is null or a.supplier_id = v_supplier)
+       and (p_cursor is null or (a.urgent, a.at, a.id) < ((p_cursor ->> 'urgent')::int, (p_cursor ->> 'at')::timestamptz, (p_cursor ->> 'id')::uuid))
+     order by a.urgent desc, a.at desc, a.id desc limit v_limit + 1
+  ), shown as (select * from page order by urgent desc, at desc, id desc limit v_limit)
+  select jsonb_build_object(
+    'rows', coalesce((select jsonb_agg(jsonb_build_object('id', r.id, 'number', r.number, 'status', r.status, 'origin', r.origin, 'handling', r.handling,
+        'requester_id', r.requester_id, 'requester_name', q.full_name, 'project_id', r.project_id, 'project_name', j.name, 'procurement_id', r.procurement_id,
+        'supplier_id', r.supplier_id, 'supplier_name', coalesce(c.name, r.new_supplier_name), 'invoice_number', r.invoice_number, 'doc_kind', r.doc_kind,
+        'amount', r.amount, 'tax_treatment', r.tax_treatment, 'tax_amount', r.tax_amount, 'currency', r.currency, 'description', r.description,
+        'wanted_payment_date', r.wanted_payment_date, 'sent_at', r.sent_at, 'created_at', r.created_at, 'updated_at', r.updated_at, 'bill_id', r.bill_id,
+        'steps', coalesce(to_jsonb(w.steps), '[]'::jsonb), 'waiting_since', w.since, 'waiting_for_me', s.waiting_for_me,
+        'holders', coalesce((select jsonb_agg(distinct h.full_name) from public.payment_request_steps x cross join unnest(x.holder_ids) i(id) join public.profiles h on h.id = i.id
+                              where x.request_id = r.id and x.status = 'waiting'), '[]'::jsonb)) order by s.urgent desc, s.at desc, s.id desc)
+      from shown s join public.payment_requests r on r.id = s.id left join w on w.request_id = s.id left join public.profiles q on q.id = r.requester_id
+      left join public.projects j on j.id = r.project_id left join public.companies c on c.id = r.supplier_id), '[]'::jsonb),
+    'counts', (select jsonb_build_object('all', count(*), 'mine', count(*) filter (where a.requester_id = v_uid), 'waiting_for_me', count(*) filter (where a.waiting_for_me),
+        'returned', count(*) filter (where a.status = 'returned'), 'done', count(*) filter (where a.status in ('approved', 'rejected', 'cancelled', 'imported'))) from a),
+    'next_cursor', case when (select count(*) from page) > v_limit then
+        (select jsonb_build_object('urgent', s.urgent, 'at', s.at, 'id', s.id) from shown s order by s.urgent, s.at, s.id limit 1) end)
+    into v_out;
+  return v_out || jsonb_build_object('paused', public.payment_request_off_reason(v_org) is not null);
+end $$;
+
+create or replace function public.payment_request_detail(p_request_id uuid) returns jsonb
+  language plpgsql stable security definer set search_path = public, pg_temp as $$
+declare r public.payment_requests; v_uid uuid := auth.uid(); v_paused boolean;
+begin
+  perform public.assert_not_light();
+  perform public.assert_is_active_member();
+  perform public.assert_feature_on((select public.auth_org_id()), 'procurement');
+  select x.* into r from public.payment_requests x where x.id in (select public.payment_request_readable(p_request_id));                -- mut:detail_reader
+  if r.id is null then raise exception 'payment request not found' using errcode = 'P0002'; end if;
+  v_paused := public.payment_request_off_reason(r.org_id) is not null;
+  return jsonb_build_object(
+    'request', to_jsonb(r) - array['org_id', 'client_request_id', 'import_key', 'import_batch_id'] || jsonb_build_object(
+      'requester_name', (select p.full_name from public.profiles p where p.id = r.requester_id),
+      'project_name', (select p.name from public.projects p where p.id = r.project_id),
+      'supplier_name', coalesce((select c.name from public.companies c where c.id = r.supplier_id), r.new_supplier_name),
+      'payment_channel_name', (select c.name from public.org_payment_channels c where c.id = r.payment_channel_id),
+      'purchase', (select jsonb_build_object('id', m.id, 'code', m.code, 'title', m.title, 'status', m.status, 'pr_number', m.pr_number, 'po_number', m.po_number)
+                     from public.procurements_masked m where m.id = r.procurement_id)),
+    'steps', coalesce((select jsonb_agg(to_jsonb(s) - array['org_id', 'request_id', 'facts_hash'] || jsonb_build_object(
+                         'decided_by_name', (select p.full_name from public.profiles p where p.id = s.decided_by)) order by s.round, s.opened_at, s.step)
+                         from public.payment_request_steps s where s.request_id = r.id), '[]'::jsonb),
+    'documents', coalesce((select jsonb_agg(jsonb_build_object('id', d.id, 'required_document_id', d.required_document_id, 'name', d.name, 'note', d.note,
+                             'tax_document', d.tax_document, 'sort', d.sort, 'file_ids', coalesce((select jsonb_agg(l.file_id order by l.linked_at, l.id)
+                               from public.payment_request_document_files l where l.document_id = d.id and l.unlinked_at is null), '[]'::jsonb)) order by d.sort, d.name, d.id)
+                             from public.payment_request_documents d where d.request_id = r.id), '[]'::jsonb),
+    'files', coalesce((select jsonb_agg(to_jsonb(f) - array['org_id', 'request_id'] || jsonb_build_object(
+                         'uploaded_by_name', (select p.full_name from public.profiles p where p.id = f.uploaded_by)) order by f.uploaded_at, f.id)
+                         from public.payment_request_files f where f.request_id = r.id), '[]'::jsonb),
+    'events', coalesce((select jsonb_agg(to_jsonb(e) - array['org_id', 'request_id'] || jsonb_build_object(
+                          'actor_name', (select p.full_name from public.profiles p where p.id = e.actor_id)) order by e.at, e.id)
+                          from public.payment_request_events e where e.request_id = r.id), '[]'::jsonb),
+    'holders', coalesce((select jsonb_agg(jsonb_build_object('step_id', s.id, 'step', s.step, 'user_id', p.id, 'name', p.full_name, 'since', s.opened_at) order by s.step, p.full_name, p.id)
+                           from public.payment_request_steps s cross join unnest(s.holder_ids) h(id) join public.profiles p on p.id = h.id
+                          where s.request_id = r.id and s.status = 'waiting' and public.payment_request_person_may_hold(p.id)), '[]'::jsonb),
+    'match_lines', '[]'::jsonb, 'similar_bills', '[]'::jsonb, 'order_comparison', null,
+    'paid_amount', coalesce((select sum(y.amount) from public.payments y where y.invoice_id = r.bill_id and y.status = 'Paid'), 0),
+    'paused', v_paused,
+    'stuck', r.status = 'waiting' and exists (select 1 from public.payment_request_steps s where s.request_id = r.id and s.status = 'waiting'
+               and not exists (select 1 from unnest(s.holder_ids) h(id) where public.payment_request_person_may_hold(h.id))),           -- mut:detail_stuck
+    'may', jsonb_build_object('edit', r.requester_id = v_uid and r.status in ('draft', 'returned') and not v_paused,
+                              'send', r.requester_id = v_uid and r.status in ('draft', 'returned') and not v_paused,
+                              'cancel', public.payment_request_may_cancel(r.id, v_uid)));
+end $$;
+
+create or replace function public.payment_request_context(p_procurement_id uuid default null, p_project_id uuid default null, p_doc_kind text default null, p_amount numeric default null) returns jsonb
+  language plpgsql stable security definer set search_path = public, pg_temp as $$
+declare v_org uuid := public.auth_org_id(); v_purchase jsonb;
+begin
+  perform public.assert_not_light();
+  perform public.assert_is_active_member();
+  perform public.assert_feature_on((select public.auth_org_id()), 'procurement');
+  if p_procurement_id is not null then
+    select jsonb_build_object('id', m.id, 'code', m.code, 'title', m.title, 'status', m.status, 'pr_number', m.pr_number, 'po_number', m.po_number, 'project_id', m.project_id,
+             'project_name', j.name, 'supplier_id', m.vendor_id, 'supplier_name', c.name, 'currency', m.currency, 'budget_category', m.budget_category,
+             'payment_channel_id', case when public.payment_request_channels_shown(v_org) then p.payment_channel_id end, 'approved_amount', m.approved_total_value,
+             'billed_amount', case when public.actor_may_see_prices_now() then public.payment_request_live_bill_net(m.id) end)          -- mut:context_prices
+      into v_purchase
+      from public.procurements_masked m join public.procurements p on p.id = m.id left join public.projects j on j.id = m.project_id left join public.companies c on c.id = m.vendor_id
+     where m.id = p_procurement_id;                                                                                                     -- mut:context_reads
+    if v_purchase is null then raise exception 'purchase not found' using errcode = 'P0002'; end if;
+  end if;
+  if p_project_id is not null and not exists (select 1 from public.projects j where j.id = p_project_id and j.org_id = v_org) then
+    raise exception 'project not found' using errcode = 'P0002';
+  end if;
+  return jsonb_build_object(
+    'purchase', v_purchase,
+    'required_documents', coalesce((select jsonb_agg(jsonb_build_object('id', d.id, 'kind', d.kind, 'name', d.name, 'min_amount', d.min_amount, 'note', d.note,
+                                      'tax_document', d.tax_document, 'sort', d.sort) order by d.kind, d.sort, d.name, d.id)
+                                      from public.payment_required_documents d where d.org_id = v_org and d.archived_at is null
+                                       and (p_doc_kind is null or d.kind = p_doc_kind) and (p_amount is null or d.min_amount is null or d.min_amount <= p_amount)), '[]'::jsonb),
+    'channels', case when public.payment_request_channels_shown(v_org) then coalesce((select jsonb_agg(jsonb_build_object('id', c.id, 'name', c.name) order by lower(c.name), c.id)
+                                      from public.org_payment_channels c where c.org_id = v_org and c.archived_at is null), '[]'::jsonb) end,
+    'fast_track_enabled', not public.domain_externally_owned(v_org, 'procurement')
+                          and coalesce((select s.fast_track_enabled from public.payment_request_settings s where s.org_id = v_org), false),
+    'subcontract_capture_required', public.payment_request_subcontract_capture_required(p_procurement_id),
+    'default_currency', (select o.default_currency from public.organizations o where o.id = v_org),
+    'paused', public.payment_request_off_reason(v_org) is not null);
+end $$;
