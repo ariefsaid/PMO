@@ -162,8 +162,7 @@ begin
 end $$;
 create or replace function public.dsr_line_amount(p_quantity numeric, p_rate numeric) returns numeric
 language sql immutable set search_path = public, pg_temp as $$ select round(p_quantity * p_rate, 2) $$;
-drop function public.dsr_line_rate(uuid, text, uuid, date);
-create function public.dsr_line_rate(p_work_order_line uuid, p_sub_stage text, p_variant uuid, p_as_of date, p_area uuid default null)
+create or replace function public.dsr_line_rate(p_work_order_line uuid, p_sub_stage text, p_variant uuid, p_as_of date, p_area uuid default null)
 returns table (rate numeric, rate_id uuid, source text)
 language plpgsql stable security definer set search_path = public, pg_temp as $$
 declare b record; v_variant uuid; v_rate record; v_weight numeric; v_wfrom date; v_area uuid; v_area_rate numeric;
