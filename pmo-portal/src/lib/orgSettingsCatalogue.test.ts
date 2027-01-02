@@ -87,7 +87,9 @@ describe('organisation settings catalogue (#2746)', () => {
     const names = derived();
     expect(names).toEqual(expect.arrayContaining([
       'useHidePricesEnabled', 'useEquipmentPlanSettings', 'labour_cost_settings', 'organizations.crew_loans_enabled', 'organizations.attendance_target_rate',
+      'organizations.payment_requests_enabled', 'payment_request_settings',
     ]));
+    expect(ORG_SETTINGS.paymentRequests.covers).toEqual(expect.arrayContaining(['organizations.payment_requests_enabled', 'payment_request_settings']));
     expect(names.length).toBeGreaterThan(40);
   });
 

@@ -56516,7 +56516,12 @@
         "record_id",
         "project_id",
         "title",
-        "created_at"
+        "created_at",
+        "requester_name",
+        "amount",
+        "currency",
+        "project_name",
+        "purchase_id"
       ],
       "execute": true
     },
@@ -58617,6 +58622,16 @@
     },
     {
       "schema": "public",
+      "name": "payment_request_bill_push",
+      "arguments": "p_request_id uuid, p_priced boolean",
+      "argumentNames": [
+        "p_request_id",
+        "p_priced"
+      ],
+      "execute": false
+    },
+    {
+      "schema": "public",
       "name": "payment_request_cancel",
       "arguments": "p_request_id uuid, p_reason text DEFAULT NULL::text",
       "argumentNames": [
@@ -58755,6 +58770,15 @@
         "p_match_state",
         "p_route",
         "p_same_purchase"
+      ],
+      "execute": false
+    },
+    {
+      "schema": "public",
+      "name": "payment_request_erp_account",
+      "arguments": "r payment_requests",
+      "argumentNames": [
+        "r"
       ],
       "execute": false
     },
@@ -59215,6 +59239,17 @@
     },
     {
       "schema": "public",
+      "name": "payment_request_received_items",
+      "arguments": "p_procurement_id uuid",
+      "argumentNames": [
+        "p_procurement_id",
+        "item_id",
+        "quantity"
+      ],
+      "execute": false
+    },
+    {
+      "schema": "public",
       "name": "payment_request_received_value",
       "arguments": "p_procurement_id uuid",
       "argumentNames": [
@@ -59420,6 +59455,15 @@
     },
     {
       "schema": "public",
+      "name": "payment_request_supplier_tax_number",
+      "arguments": "p_company_id uuid",
+      "argumentNames": [
+        "p_company_id"
+      ],
+      "execute": false
+    },
+    {
+      "schema": "public",
       "name": "payment_request_take_over",
       "arguments": "p_request_id uuid",
       "argumentNames": [
@@ -59448,15 +59492,6 @@
         "stuck"
       ],
       "execute": false
-    },
-    {
-      "schema": "public",
-      "name": "payment_request_waiting_purchases",
-      "arguments": "p_request_ids uuid[]",
-      "argumentNames": [
-        "p_request_ids"
-      ],
-      "execute": true
     },
     {
       "schema": "public",

@@ -10,6 +10,7 @@
 -- Who: the person who gave the Finance approval, and an Admin who sends the bill again. It gives no right to approve or to pay.
 -- The answer starts a bill, so it also needs payment_request_require_on: no bill is created while the ERP kind is not released.
 -- The withheld tax is the one of the last finished tax check. Without a finished check nothing is withheld.
+-- expense_account is the account of the one line when the request has no order (payment_request_erp_account, 3235), and null otherwise.
 create or replace function public.payment_request_erp_bill_facts(p_request_id uuid) returns jsonb
   language plpgsql stable security definer set search_path = public, pg_temp as $$
 declare
@@ -39,7 +40,7 @@ begin
    where s.request_id = r.id and s.step = 'tax' and s.status = 'done' order by s.round desc, s.decided_at desc nulls last limit 1;
   return jsonb_build_object('request_id', r.id, 'procurement_id', r.procurement_id, 'amount', r.amount, 'tax_treatment', r.tax_treatment,
     'tax_amount', r.tax_amount, 'withheld_type', t.tax_type, 'withheld_amount', coalesce(t.tax_amount, 0), 'invoice_number', r.invoice_number,
-    'invoice_date', r.invoice_date, 'currency', r.currency, 'description', r.description);
+    'invoice_date', r.invoice_date, 'currency', r.currency, 'description', r.description, 'expense_account', public.payment_request_erp_account(r));
 end $$;
 
 -- ── payment_request_link_erp_bill ──────────────────────────────────────────────────────────────────────────

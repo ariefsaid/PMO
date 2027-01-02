@@ -8,15 +8,15 @@ export const step = (name: PaymentRequestStep, status: Step['status'], over: Par
   seen: status === 'waiting' ? `seen-${name}` : null, ...over,
 });
 const NO: PaymentRequestMay = {
-  edit: false, send: false, cancel: false, decide_step_id: null, record_match_lines: false, take_over: false, link_order: false, move_route: false,
+  edit: false, send: false, cancel: false, decide_step_id: null, fast_track_blocked: null, record_match_lines: false, take_over: false, link_order: false, move_route: false,
   set_first_payment_tax: false, set_reference: false,
 };
 export const detailOf = (over: Partial<Omit<PaymentRequestDetail, 'request' | 'may'>> & { request?: Partial<PaymentRequestDetail['request']>; may?: Partial<PaymentRequestMay> } = {}): PaymentRequestDetail => ({
-  steps: [], documents: [], files: [], events: [], holders: [], match_lines: [], similar_bills: [], order_comparison: null, paid_amount: 0, paused: false, stuck: false,
+  steps: [], documents: [], files: [], events: [], holders: [], match_lines: [], received_items: [], similar_bills: [], order_comparison: null, bill_push: null, tax_choice: null, received_value_missing: false, paid_amount: 0, paused: false, stuck: false,
   ...over,
   request: {
     id: 'r1', org_id: 'o', number: 'R-1', status: 'waiting', origin: 'native', doc_kind: 'rental', description: 'Crane, October', requester_id: 'u-req', requester_name: 'Ada Requester',
-    project_id: 'p1', project_name: 'East plant', supplier_id: 'v1', supplier_name: 'Crane Supplier', supplier_has_tax_number: true, new_supplier_name: null,
+    project_id: 'p1', project_name: 'East plant', supplier_id: 'v1', supplier_name: 'Crane Supplier', supplier_has_tax_number: true, supplier_tax_number: '01.234.567.8-901.000', new_supplier_name: null,
     procurement_id: 'pr1', procurement_code: 'C-1', procurement_title: 'Crane', purchase_made_by_request: false, invoice_number: 'INV-1', no_number_kind: null, invoice_date: '2026-10-31',
     amount: 1000, tax_treatment: 'exclusive', tax_amount: 110, currency: 'IDR', budget_category: null, payment_channel_id: null, payment_channel_name: null,
     wanted_payment_date: null, handling: 'normal', handling_reason: null, round: 1, sent_at: '2026-11-03T02:00:00Z', created_at: '2026-11-03T02:00:00Z', updated_at: '2026-11-03T02:00:00Z',

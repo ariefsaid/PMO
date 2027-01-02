@@ -3,16 +3,22 @@
 -- read this one function. Urgent requests come first, fast track requests next (payment_request_rank, 3235). Both kinds are empty while payment requests are off in the organisation.
 -- ONE ROW FOR ONE DECISION. A request without an order makes a purchase, and both wait for the same approver. A person who holds the waiting project step
 -- or fast track step of the request sees the request only, when that decision approves the purchase too (payment_request_approves_purchase). A person
--- who sees only the purchase keeps the purchase. payment_request_waiting_purchases
--- names those purchases, as the caller and under row security, and the count (3118), the Home list (3180) and the Approvals list (2911) leave them out.
+-- who sees only the purchase keeps the purchase. The row of the request names that purchase (purchase_id), and the count (3118), the Home list (3180),
+-- the Approvals list (2911) and the Approvals page leave it out.
+-- changes, so the function is dropped and made again with the same grants. The other kinds leave the new columns null.
 -- Test: supabase/tests/3244_payment_request_waiting_rows.test.sql. Rollback: rollback/3244_payment_request_waiting_rows_down.sql.
 -- drops: my_waiting_decisions() | "order by waiting.created_at asc nulls last, waiting.kind asc, waiting.record_id asc;" | the urgent and the fast track requests come first; the rest keeps its order
--- drops: my_waiting_for_you_count() | "v_total := v_total + (select count(*) from public.my_waiting_decisions());" | the same read, which now also gives the ids of the payment requests
+-- drops: my_waiting_decisions() | "select waiting.kind, waiting.record_id, waiting.project_id, waiting.title, waiting.created_at" | the same columns, and five more for a payment request
+-- drops: my_waiting_for_you_count() | "v_total := v_total + (select count(*) from public.my_waiting_decisions());" | the same read, which now also gives the purchases to leave out
+-- drops: my_home_needs(user_role,boolean) | "'title', r.title, 'createdAt', r.created_at))), '[]') into v_part" | the same row with the facts of a request, and the purchases to leave out
+-- drops: approvals_inbox(user_role) | "select coalesce(jsonb_agg(to_jsonb(r)), '[]') into v_part from public.my_waiting_decisions() r;" | the same read, which now also gives the purchases to leave out
 -- drops: approvals_inbox(user_role) | "into v_part, v_ids;" | the same line with the purchases to leave out
 -- drops: approvals_inbox(user_role) | "v_window date := ((now() at time zone 'UTC')::date - 90);" | the 90 days end on the day of the organisation, as check-org-today requires
 
-create or replace function public.my_waiting_decisions()
-  returns table (kind text, record_id uuid, project_id uuid, title text, created_at timestamptz)
+drop function public.my_waiting_decisions();
+create function public.my_waiting_decisions()
+  returns table (kind text, record_id uuid, project_id uuid, title text, created_at timestamptz,
+                 requester_name text, amount numeric, currency text, project_name text, purchase_id uuid)
   language plpgsql stable security definer set search_path = public, pg_temp as $$
 declare v_org uuid := public.auth_org_id(); v_uid uuid := auth.uid(); v_role user_role := public.auth_role();
   v_persons uuid[] := (select coalesce(array_agg(pe.id), '{}'::uuid[]) from public.people pe where pe.profile_id = v_uid);   -- the caller's own person ids, read once
@@ -49,7 +55,8 @@ begin
              order by pr.requested_by_id, pr.id) g
      where public.delivery_record_may_decide(g.id)
   )
-  select waiting.kind, waiting.record_id, waiting.project_id, waiting.title, waiting.created_at
+  select waiting.kind, waiting.record_id, waiting.project_id, waiting.title, waiting.created_at,
+         asked.requester_name, asked.amount, asked.currency, asked.project_name, asked.purchase_id
     from (
   -- daily_report
   select 'daily_report'::text, d.id, d.project_id,
@@ -174,24 +181,27 @@ begin
    where pl.org_id = v_org and pl.status = 'sent' and pl.decider_id = v_uid and v_role in ('Executive', 'Admin')                            -- mut:pr_wait_list
      and public.payment_request_off_reason(v_org) is null
     ) as waiting(kind, record_id, project_id, title, created_at)
+    left join lateral (
+      -- 3244: what the row of a payment request shows, and the purchase that its project step or fast track step decides together with it
+      select pf.full_name as requester_name, q.currency, pj.name as project_name,
+             case when q.id in (select public.payment_request_priced())                                                                        -- mut:pr_wait_amount
+                  then q.amount + case when q.tax_treatment = 'exclusive' then coalesce(q.tax_amount, 0) else 0 end end as amount,
+             case when exists (select 1 from public.payment_request_steps s where s.request_id = q.id and s.status = 'waiting'
+                                  and s.step in ('project', 'fast_track') and v_uid = any (s.holder_ids))                                      -- mut:pr_one_row_step
+                    and public.payment_request_approves_purchase(q.purchase_made_by_request, p.total_value, q.amount) then q.procurement_id end as purchase_id   -- mut:pr_one_row_approves
+        from public.payment_requests q
+        left join public.profiles pf on pf.id = q.requester_id
+        left join public.projects pj on pj.id = q.project_id
+        left join public.procurements p on p.id = q.procurement_id
+       where waiting.kind = 'payment_request' and q.id = waiting.record_id
+    ) asked on true
    order by coalesce((select public.payment_request_rank(f.status, f.handling) from public.payment_requests f where waiting.kind = 'payment_request' and f.id = waiting.record_id),
                      public.payment_request_rank(null, null)),                                                                              -- mut:pr_wait_rank
             waiting.created_at asc nulls last, waiting.kind asc, waiting.record_id asc;
 end; $$;
 
--- ── one row for one decision ───────────────────────────────────────────────────────────────────────
--- p_request_ids are the payment requests that my_waiting_decisions() gives the caller. Returns the purchases that the caller approves through the
--- project step or the fast track step of those.
-create function public.payment_request_waiting_purchases(p_request_ids uuid[]) returns uuid[]
-  language sql stable security invoker set search_path = public, pg_temp as $$
-  select coalesce(array_agg(distinct q.procurement_id), '{}') from public.payment_requests q
-    join public.payment_request_steps s on s.request_id = q.id
-    join public.procurements p on p.id = q.procurement_id and public.payment_request_approves_purchase(q.purchase_made_by_request, p.total_value, q.amount)  -- mut:pr_one_row_approves
-   where q.id = any (p_request_ids) and q.procurement_id is not null and s.status = 'waiting' and s.step in ('project', 'fast_track')         -- mut:pr_one_row_step
-     and (select auth.uid()) = any (s.holder_ids)
-$$;
-revoke all on function public.payment_request_waiting_purchases(uuid[]) from public, anon, service_role;
-grant execute on function public.payment_request_waiting_purchases(uuid[]) to authenticated;
+revoke all on function public.my_waiting_decisions() from public, anon;
+grant execute on function public.my_waiting_decisions() to authenticated, service_role;
 
 CREATE OR REPLACE FUNCTION public.my_waiting_for_you_count()
  RETURNS integer
@@ -206,7 +216,6 @@ declare
   v_rev_tier text;
   v_total integer := 0;
   v_decisions integer;
-  v_requests uuid[];      -- 3244: the payment requests that wait for the viewer
   v_asked uuid[];         -- 3244: the purchases that the viewer decides through such a request
 begin
   -- A light account or an inactive member sees no waiting list (1209, 2765): the reads behind the
@@ -225,9 +234,8 @@ begin
   -- the eleven database-listed kinds (daily_report, work_order_issue, delivery_record,
   -- transfer_receipt, quantity_change, certificate, equipment_plan, check_in, stock_writeoff,
   -- attendance_decision, order_receiving)
-  select count(*), array_agg(d.record_id) filter (where d.kind = 'payment_request') into v_decisions, v_requests from public.my_waiting_decisions() d;
+  select count(*), coalesce(array_agg(d.purchase_id) filter (where d.purchase_id is not null), '{}') into v_decisions, v_asked from public.my_waiting_decisions() d;
   v_total := v_total + v_decisions;
-  v_asked := public.payment_request_waiting_purchases(v_requests);
 
   -- client acceptance (BAST): Admin/Finance on a Draft acceptance of an Issued work order; the
   -- preparer waits unless they are the sole active member — the RPC's own rule, counted not restated
@@ -432,10 +440,11 @@ begin
     select coalesce(jsonb_agg(jsonb_build_object('key', r.kind || ':' || r.record_id,
       'kind', r.kind, 'createdAt', r.created_at, 'row', jsonb_build_object(
       'kind', r.kind, 'recordId', r.record_id, 'projectId', r.project_id,
-      'title', r.title, 'createdAt', r.created_at))), '[]') into v_part
+      'title', r.title, 'createdAt', r.created_at) || case when r.kind = 'payment_request' then jsonb_build_object('requesterName', r.requester_name,
+      'amount', r.amount, 'currency', r.currency, 'projectName', r.project_name, 'purchaseId', r.purchase_id) else '{}' end)), '[]'),
+      coalesce(array_agg(r.purchase_id) filter (where r.purchase_id is not null), '{}') into v_part, v_asked
     from public.my_waiting_decisions() r;
     v_entries := v_entries || v_part;
-    v_asked := public.payment_request_waiting_purchases(array(select (e -> 'row' ->> 'recordId')::uuid from jsonb_array_elements(v_part) e where e ->> 'kind' = 'payment_request'));
   exception when others then v_failed := v_failed || '"database"'::jsonb; end;
 
   begin
@@ -903,9 +912,8 @@ begin
 
   -- ── kinds that are already database functions: their rows, untouched ───────────────────────
   begin
-    select coalesce(jsonb_agg(to_jsonb(r)), '[]') into v_part from public.my_waiting_decisions() r;
+    select coalesce(jsonb_agg(to_jsonb(r)), '[]'), coalesce(array_agg(r.purchase_id) filter (where r.purchase_id is not null), '{}') into v_part, v_asked from public.my_waiting_decisions() r;
     v_out := v_out || jsonb_build_object('decisions', v_part);
-    v_asked := public.payment_request_waiting_purchases(array(select (e ->> 'record_id')::uuid from jsonb_array_elements(v_part) e where e ->> 'kind' = 'payment_request'));
   exception when others then v_failed := v_failed || '"decisions"'::jsonb; end;
 
   begin

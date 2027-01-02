@@ -19,7 +19,6 @@ import { checkMatch, type LineResult, type OrderedLine } from './matchRules';
 import { setStepRefusal, useStepEntry } from './stepEntry';
 import { requestMoney, type HeldStep } from './stepModel';
 import { StepNotice } from './stepParts';
-import { useReceivedQuantities } from './useReceivedQuantities';
 
 const COLUMNS = 'minmax(0,1fr) 4rem 5rem 7rem 8rem';
 const CARD_COLUMNS = 'minmax(0,1fr) minmax(0,1fr)';
@@ -39,7 +38,6 @@ export const MatchLines: React.FC<{ detail: PaymentRequestDetail; held: HeldStep
   const settings = useThreeWayMatchSettings();
   const { recordMatchLines } = usePaymentRequestMutations();
   const layout = useSheetLayout(COLUMNS, 160);
-  const received = useReceivedQuantities(procurementId);
   const errorOf = useMatchLineError();
   const recorded = useMemo(() => detail.match_lines.map(({ item_id, quantity, rate }) => ({ item_id, quantity, rate })), [detail.match_lines]);
   // The draft of this person: every field as the page showed it at the first key, and the saved lines it started from. Null until then, so
@@ -52,9 +50,9 @@ export const MatchLines: React.FC<{ detail: PaymentRequestDetail; held: HeldStep
     const before = [...(earlier.data?.values() ?? [])].flatMap((match) => match.lines);
     return (ordered.data ?? []).map((item) => {
       const mine = before.filter((line) => line.itemId === item.id);
-      return { id: item.id, name: item.name, ordered: Number(item.quantity), orderRate: Number(item.rate), received: mine.length ? Number(mine[0].received) : received.data?.get(item.id) ?? 0, billedBefore: Math.max(0, ...mine.map((line) => Number(line.billedToDate))) };
+      return { id: item.id, name: item.name, ordered: Number(item.quantity), orderRate: Number(item.rate), received: detail.received_items.find((row) => row.item_id === item.id)?.quantity ?? 0, billedBefore: Math.max(0, ...mine.map((line) => Number(line.billedToDate))) };
     });
-  }, [ordered.data, earlier.data, received.data]);
+  }, [ordered.data, earlier.data, detail.received_items]);
   const rows = draft?.rows ?? draftsOfLines(ordered.data ?? [], recorded.map((line) => ({ itemId: line.item_id, quantity: line.quantity, rate: line.rate })));
   const { lines: typed, problems } = readMatchDrafts(items, rows);
   const entries = Object.fromEntries(typed.map((line) => [line.itemId, { quantity: line.quantity, rate: line.rate }]));
@@ -84,8 +82,8 @@ export const MatchLines: React.FC<{ detail: PaymentRequestDetail; held: HeldStep
       case 'differs': return <StatusBadge tone="danger">{line.reason === 'over_received' ? t('lines.overReceived', 'Exceeds received') : line.reason === 'over_ordered' ? t('lines.overOrdered', 'Exceeds order') : t('lines.priceVariance', 'Rate above order')}</StatusBadge>;
     }
   };
-  const failed = ordered.isError || earlier.isError || settings.isError || received.isError;
-  const loading = ordered.isPending || earlier.isPending || settings.isPending || received.isPending;
+  const failed = ordered.isError || earlier.isError || settings.isError;
+  const loading = ordered.isPending || earlier.isPending || settings.isPending;
   const ready = !failed && !loading;
   const set = (item: OrderedLine, patch: Partial<MatchLineDraft>) => setDraft((held) => {
     const now = held ?? { rows, opened: recorded, read: recorded, seen };
@@ -117,7 +115,7 @@ export const MatchLines: React.FC<{ detail: PaymentRequestDetail; held: HeldStep
               : check.amountDiffers ? <span className="flex items-center gap-2 font-medium text-destructive-text"><Icon name="alert" aria-hidden className="size-4" />{t('lines.amountDiffers', 'The lines do not add up to the amount before tax')}</span>
                 : allMatch ? <span className="flex items-center gap-2 text-foreground"><Icon name="check" aria-hidden className="size-4 text-success" />{t('lines.allMatch', 'All lines match')}</span> : null}
           </div>) : undefined}>
-        {failed ? <ListState variant="error" title={t('lines.loadError', 'The lines of the purchase could not be loaded.')} onRetry={() => { void ordered.refetch(); void earlier.refetch(); void settings.refetch(); received.refetch(); }} />
+        {failed ? <ListState variant="error" title={t('lines.loadError', 'The lines of the purchase could not be loaded.')} onRetry={() => { void ordered.refetch(); void earlier.refetch(); void settings.refetch(); }} />
           : loading ? <ListState variant="loading" rows={3} />
             : items.length === 0 ? <p className="px-4 pb-4 text-control text-muted-foreground">{t('lines.noItems', 'This purchase has no ordered items to compare with.')}</p>
               : <SheetLines layout={layout} columns={COLUMNS} cardColumns={CARD_COLUMNS} heads={[{ label: t('lines.item', 'Item') }, { label: receivedLabel, numeric: true }, { label: billed, numeric: true }, { label: rateLabel, numeric: true }, { label: null }]}>

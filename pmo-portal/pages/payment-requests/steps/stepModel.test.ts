@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { settingsGroupForHash } from '@/src/lib/admin/settingsGroups';
-import { currentSteps, decidedTax, heldStep, requestMoney, STEP_SETTINGS_PATH, stepsOfRequest, stepsAfterResend } from './stepModel';
+import { currentSteps, heldStep, requestMoney, STEP_SETTINGS_PATH, stepsOfRequest, stepsAfterResend } from './stepModel';
 import { detailOf, step } from './testDetail';
 
 describe('the steps of a request', () => {
@@ -22,21 +22,12 @@ describe('the steps of a request', () => {
     expect(currentSteps(steps).get('documents')?.id).toBe('c');
   });
   it('the payment waits after the approval and is done when nothing is left to pay', () => {
-    const steps = [step('finance', 'done', { decided_at: '2026-11-05T00:00:00Z', tax_amount: null }), step('tax', 'done', { tax_type: 'pph23', tax_amount: 20 })];
-    const last = (paid: number) => stepsOfRequest(detailOf({ request: { status: 'approved' }, steps, paid_amount: paid })).at(-1)?.state;
+    const steps = [step('finance', 'done', { decided_at: '2026-11-05T00:00:00Z' }), step('tax', 'done')];
+    const tax_choice = { withheld_type: 'pph23', withheld_amount: 20, at: '2026-11-04T00:00:00Z', by_id: 'u-2', by_name: 'Lina' } as const;
+    const last = (paid: number) => stepsOfRequest(detailOf({ request: { status: 'approved' }, steps, tax_choice, paid_amount: paid })).at(-1)?.state;
     expect(last(0)).toBe('waiting');
     expect(last(1089)).toBe('waiting');
     expect(last(1090)).toBe('done');
-  });
-  it('the tax of a fast track request is the latest choice, and the request is paid in full with it', () => {
-    const chosen = (at: string, withheld_type: string | null, withheld_amount: number) => ({ id: at, kind: 'tax_chosen', at, data: { withheld_type, withheld_amount } }) as never;
-    const detail = (paid_amount: number) => detailOf({
-      request: { status: 'approved', handling: 'fast_track' }, steps: [step('fast_track', 'done')], paid_amount,
-      events: [chosen('2026-11-05T00:00:00Z', 'pph23', 20), chosen('2026-11-06T00:00:00Z', 'pph4_2', 100)],
-    });
-    expect(decidedTax(detail(0))).toEqual({ type: 'pph4_2', amount: 100 });
-    expect(stepsOfRequest(detail(1009)).at(-1)?.state).toBe('waiting');
-    expect(stepsOfRequest(detail(1010)).at(-1)?.state).toBe('done');
   });
   it('a cancelled request closes its open steps', () => {
     const detail = detailOf({ request: { status: 'cancelled' }, steps: [step('project', 'cancelled')] });

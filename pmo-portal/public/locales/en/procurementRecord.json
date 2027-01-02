@@ -181,7 +181,11 @@
     },
     "budgetLeft": "Left in budget {{left}}",
     "budgetLeftUnknown": "Budget left not known yet",
-    "otherCurrenciesExcluded": " · Other currencies excluded from comparison"
+    "otherCurrenciesExcluded": " · Other currencies excluded from comparison",
+    "unpaidSumWithheld": "Before tax {{net}} + tax {{tax}} − withheld tax {{withheld}} − paid {{paid}}",
+    "unpaidSumWithheldNoPaid": "Before tax {{net}} + tax {{tax}} − withheld tax {{withheld}}",
+    "unpaidSumInvoicedWithheld": "Invoiced {{net}} − withheld tax {{withheld}} − paid {{paid}}",
+    "unpaidSumInvoicedWithheldNoPaid": "Invoiced {{net}} − withheld tax {{withheld}}"
   },
   "timeline": {
     "filterLabel": "Timeline filter",

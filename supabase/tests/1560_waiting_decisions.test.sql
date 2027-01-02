@@ -86,12 +86,12 @@ select ok((select bool_and(
                       lag(created_at) over (order by ordinality) as prior_created_at,
                       lag(kind) over (order by ordinality) as prior_kind,
                       lag(record_id) over (order by ordinality) as prior_record_id
-                 from public.my_waiting_decisions() with ordinality as waiting(kind, record_id, project_id, title, created_at, ordinality)
+                 from public.my_waiting_decisions() with ordinality as waiting(kind, record_id, project_id, title, created_at, requester_name, amount, currency, project_name, purchase_id, ordinality)
              ) ordered
             where prior_created_at is not null),
   '#1122: every row has a strict timestamp, kind and record-id order');
 select is((select array_agg(kind || ':' || record_id::text order by ordinality)
-             from public.my_waiting_decisions() with ordinality as waiting(kind, record_id, project_id, title, created_at, ordinality)
+             from public.my_waiting_decisions() with ordinality as waiting(kind, record_id, project_id, title, created_at, requester_name, amount, currency, project_name, purchase_id, ordinality)
             where ordinality between 501 and 502),
   array['daily_report:15600000-0000-0000-0000-0000000001f5', 'delivery_record:15600000-0000-0000-0000-000000000602'],
   '#1122: timestamp ties are ordered by kind and then record id, including a later UNION kind');

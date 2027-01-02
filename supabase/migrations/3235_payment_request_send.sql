@@ -96,11 +96,16 @@ create function public.payment_list_open_amounts(p_org uuid, p_purchases uuid[])
 $$;
 revoke all on function public.payment_list_open_amounts(uuid, uuid[]) from public, anon, authenticated, service_role;
 
--- Whether the record of the supplier has a tax number: the one that the company page keeps, or the one that a connected system sent.
+-- The tax number of a supplier: the one that the company page keeps, or else the one that a connected system sent. Null without one.
+create function public.payment_request_supplier_tax_number(p_company_id uuid) returns text
+  language sql stable set search_path = public, pg_temp as $$
+  select coalesce((select nullif(btrim(t.tax_number), '') from public.company_tax_numbers t where t.company_id = p_company_id),
+                  (select nullif(btrim(c.erp_tax_id), '') from public.companies c where c.id = p_company_id))
+$$;
+revoke all on function public.payment_request_supplier_tax_number(uuid) from public, anon, authenticated, service_role;
 create function public.payment_request_supplier_has_tax_number(p_company_id uuid) returns boolean
   language sql stable set search_path = public, pg_temp as $$
-  select exists (select 1 from public.company_tax_numbers t where t.company_id = p_company_id)
-      or exists (select 1 from public.companies c where c.id = p_company_id and nullif(btrim(c.erp_tax_id), '') is not null)
+  select public.payment_request_supplier_tax_number(p_company_id) is not null
 $$;
 revoke all on function public.payment_request_supplier_has_tax_number(uuid) from public, anon, authenticated, service_role;
 
@@ -394,6 +399,31 @@ begin
   perform public.payment_request_log(r.id, 'file_unlinked', null, jsonb_build_object('file_id', p_file_id, 'document_id', p_document_id));
 end $$;
 
+-- ── the account of a bill without an order ─────────────────────────────────────────────────────────
+-- While an ERP owns purchases, a request without an order becomes one bill there. Its line names no item, so it needs the expense account of the
+-- budget category: the push account of budget_category_account_map, which the budget push uses too. The send and the bill facts (3268) ask here.
+-- Null: the bill needs no account, because PMO makes it or the purchase has an item to bill.
+create function public.payment_request_erp_account(r public.payment_requests) returns text
+  language plpgsql stable set search_path = public, pg_temp as $$
+declare v_account text;
+begin
+  if not public.domain_externally_owned(r.org_id, 'procurement')                                                                        -- mut:erp_account_owned
+     or (r.procurement_id is not null and not r.purchase_made_by_request)                                                               -- mut:erp_account_purchase
+     or exists (select 1 from public.purchase_orders o where o.procurement_id = r.procurement_id)                                       -- mut:erp_account_order
+     or exists (select 1 from public.procurement_erp_links l join public.erp_purchase_documents d on d.id = l.erp_purchase_document_id
+                 where l.procurement_id = r.procurement_id and d.erp_doctype = 'Purchase Order' and d.erp_docstatus = 1) then                -- mut:erp_account_link
+    return null;
+  end if;
+  select m.erp_account into v_account from public.budget_category_account_map m
+   where m.org_id = r.org_id and m.category = r.budget_category and m.is_push_target;                                                   -- mut:erp_account_push
+  if v_account is null then
+    raise exception 'PR_ERP_NO_ACCOUNT: the budget category % has no account in the connected system', coalesce(r.budget_category::text, '(none)') using errcode = '23514',
+      detail = jsonb_strip_nulls(jsonb_build_object('category', r.budget_category))::text;
+  end if;
+  return v_account;
+end $$;
+revoke all on function public.payment_request_erp_account(public.payment_requests) from public, anon, authenticated, service_role;
+
 -- ── send ───────────────────────────────────────────────────────────────────────────────────────────
 create or replace function public.payment_request_send(p_request_id uuid) returns jsonb
   language plpgsql volatile security definer set search_path = public, pg_temp as $$
@@ -453,6 +483,7 @@ begin
       raise exception 'PR_ERP_ONE_BILL: the purchase takes one bill in the connected system' using errcode = '23514';
     end if;
   end if;
+  perform public.payment_request_erp_account(r);                                                                                        -- mut:send_erp_account
 
   perform public.payment_request_assert_no_duplicate_invoice(v_org, r.supplier_id, r.new_supplier_name, r.invoice_number, r.procurement_id, 'request', r.id);  -- mut:send_duplicate
 
@@ -470,7 +501,13 @@ begin
     insert into public.procurements (id, org_id, requested_by_id, title, project_id, vendor_id, budget_category, currency, payment_channel_id)
     values (v_new, v_org, v_uid, r.description, r.project_id, r.supplier_id, r.budget_category, r.currency, r.payment_channel_id);
     insert into public.procurement_items (org_id, procurement_id, name, quantity, rate) values (v_org, v_new, r.description, 1, r.amount);
-    perform public.transition_procurement(v_new, 'Requested', null);                                                                    -- mut:send_purchase_approval
+    if public.domain_externally_owned(v_org, 'procurement') then                                                                        -- mut:send_erp_request
+      -- The purchase requests of this organisation are documents of its ERP (0098), so this purchase takes its number and its state without one.
+      update public.procurements set status = 'Requested', pr_number = public.next_procurement_doc_number(v_org, 'PR'), updated_at = now() where id = v_new;
+      insert into public.procurement_status_events (procurement_id, org_id, from_status, to_status, actor_id) values (v_new, v_org, 'Draft', 'Requested', v_uid);
+    else
+      perform public.transition_procurement(v_new, 'Requested', null);                                                                  -- mut:send_purchase_approval
+    end if;
     perform set_config('pmo.payment_request_internal', '', true);
     r.procurement_id := v_new; r.purchase_made_by_request := true;
   elsif r.purchase_made_by_request and p.vendor_id is null and r.supplier_id is not null then                                           -- mut:send_own_supplier
@@ -648,8 +685,9 @@ end $$;
 -- The keys of PaymentRequestDetail that belong to the second story: nobody decides a step yet.
 create function public.payment_request_detail_checks(p_request_id uuid, p_paused boolean) returns jsonb
   language sql stable set search_path = public, pg_temp as $$
-  select jsonb_build_object('match_lines', '[]'::jsonb, 'similar_bills', '[]'::jsonb, 'order_comparison', null, 'seen', '{}'::jsonb,
-    'may', jsonb_build_object('decide_step_id', null, 'record_match_lines', false, 'take_over', false, 'link_order', false, 'move_route', false, 'set_first_payment_tax', false))
+  select jsonb_build_object('match_lines', '[]'::jsonb, 'received_items', '[]'::jsonb, 'similar_bills', '[]'::jsonb, 'order_comparison', null,
+    'bill_push', null, 'tax_choice', null, 'received_value_missing', false, 'seen', '{}'::jsonb,
+    'may', jsonb_build_object('decide_step_id', null, 'fast_track_blocked', null, 'record_match_lines', false, 'take_over', false, 'link_order', false, 'move_route', false, 'set_first_payment_tax', false))
 $$;
 revoke all on function public.payment_request_detail_checks(uuid, boolean) from public, anon, authenticated, service_role;
 
@@ -678,6 +716,9 @@ begin
       'project_name', (select p.name from public.projects p where p.id = r.project_id),
       'supplier_name', coalesce((select c.name from public.companies c where c.id = r.supplier_id), r.new_supplier_name, r.imported_supplier_name),
       'supplier_has_tax_number', case when r.supplier_id is not null then public.payment_request_supplier_has_tax_number(r.supplier_id) end,
+      -- The number follows the read rule of company_tax_numbers (2788). Everyone else learns only that there is one.
+      'supplier_tax_number', case when public.auth_role() in ('Admin', 'Executive', 'Project Manager', 'Finance') and public.org_feature_enabled(r.org_id, 'crm')   -- mut:detail_tax_number
+                                  then public.payment_request_supplier_tax_number(r.supplier_id) end,
       'payment_channel_name', (select c.name from public.org_payment_channels c where c.id = r.payment_channel_id),
       'procurement_code', (select m.code from public.procurements_masked m where m.id = r.procurement_id),                              -- mut:detail_purchase
       'procurement_title', (select m.title from public.procurements_masked m where m.id = r.procurement_id)),
@@ -694,7 +735,8 @@ begin
                                select jsonb_object_agg(k, null) from unnest(array['amount', 'tax_amount', 'withheld_amount', 'lines']) k where e.data ? k), '{}'::jsonb)) end order by e.at, e.id)   -- mut:detail_event_prices
                           from public.payment_request_events e where e.request_id = r.id), '[]'::jsonb),
     'holders', coalesce(w.waiting, '[]'::jsonb),
-    'match_lines', v_checks -> 'match_lines', 'similar_bills', v_checks -> 'similar_bills', 'order_comparison', v_checks -> 'order_comparison',
+    'match_lines', v_checks -> 'match_lines', 'received_items', v_checks -> 'received_items', 'similar_bills', v_checks -> 'similar_bills', 'order_comparison', v_checks -> 'order_comparison',
+    'bill_push', v_checks -> 'bill_push', 'tax_choice', v_checks -> 'tax_choice', 'received_value_missing', v_checks -> 'received_value_missing',
     'paid_amount', v_paid, 'paused', v_paused, 'stuck', r.status = 'waiting' and coalesce(w.stuck, false),
     'may', (v_checks -> 'may') || jsonb_build_object(
       'edit', r.requester_id is not distinct from v_uid and r.status in ('draft', 'returned') and not v_paused,

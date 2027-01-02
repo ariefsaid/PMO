@@ -88,7 +88,7 @@ describe('listProcurements', () => {
     makeBuilder({ data: [], error: null });
     await listProcurements({ homeReadyToPay: true });
     expect(mockFrom).toHaveBeenCalledWith('procurements_masked');
-    expect(mockSelect.mock.calls.at(-1)![0]).toContain('procurement_invoices:procurement_invoices_masked(amount,invoice_date,voided_at)');
+    expect(mockSelect.mock.calls.at(-1)![0]).toContain('procurement_invoices:procurement_invoices_masked(amount,invoice_date,voided_at,tax_treatment,tax_amount,withheld_amount)');
     expect(mockSelect.mock.calls.at(-1)![0]).toContain('payments:payments_masked(amount,status)');
   });
   it('S14: home reads only vendor-invoiced rows with the card and unpaid inputs', async () => {
@@ -98,7 +98,7 @@ describe('listProcurements', () => {
     const selection = mockSelect.mock.calls.at(-1)![0];
     expect(selection).not.toContain('*');
     expect(selection).not.toMatch(/purchase_requests|purchase_orders|requested_by|open_commitment/);
-    expect(selection).toContain('procurement_invoices(amount,invoice_date,voided_at)');
+    expect(selection).toContain('procurement_invoices(amount,invoice_date,voided_at,tax_treatment,tax_amount,withheld_amount)');
     expect(selection).toContain('payments(amount,status)');
   });
   it('selects procurements joining project/vendor/requester; returns rows (AC-509, FR-DAL-PROC-001)', async () => {
@@ -154,7 +154,7 @@ describe('listProcurements', () => {
     expect(sel).toContain('purchase_requests(amount,date,created_at,external_ref)');
     expect(sel).toContain('purchase_orders(amount,date,created_at,external_ref)');
     expect(sel).toContain('receipts:procurement_receipts(receipt_date,created_at)');
-    expect(sel).toContain('procurement_invoices(id,currency,amount,invoice_date,created_at,erp_outstanding_amount,external_ref,voided_at,status)');
+    expect(sel).toContain('procurement_invoices(id,currency,amount,invoice_date,created_at,erp_outstanding_amount,external_ref,voided_at,status,tax_treatment,tax_amount,withheld_amount)');
     expect(sel).toContain('payments(invoice_id,currency,amount,date,created_at,status)');
     expect(sel).toContain('status_events:procurement_status_events(to_status,created_at)');
   });
@@ -187,7 +187,7 @@ describe('listProcurements', () => {
     await listProcurements({ lean: true });
     const sel = mockSelect.mock.calls.at(-1)![0] as string;
     expect(sel).toContain('project:projects(name,short_name,code,project_manager_id)');
-    expect(sel).toContain('procurement_invoices(id,currency,amount,invoice_date,created_at,erp_outstanding_amount,external_ref,voided_at,status)');
+    expect(sel).toContain('procurement_invoices(id,currency,amount,invoice_date,created_at,erp_outstanding_amount,external_ref,voided_at,status,tax_treatment,tax_amount,withheld_amount)');
     expect(sel).toContain('payments(invoice_id,currency,amount,date,created_at,status)');
     // No lean reader derives stage age or stage dates, so the stage-event and receipt embeds are not read.
     expect(sel).not.toContain('procurement_status_events');

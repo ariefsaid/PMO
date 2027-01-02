@@ -3,11 +3,9 @@ import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-const h = vi.hoisted(() => ({ items: vi.fn(), matches: vi.fn(), settings: vi.fn(), record: vi.fn(), decide: vi.fn(), rows: vi.fn(), lines: vi.fn(), received: vi.fn(), purchase: { receipts: [] as unknown[], purchase_orders: [] as unknown[] } }));
+const h = vi.hoisted(() => ({ items: vi.fn(), matches: vi.fn(), settings: vi.fn(), record: vi.fn(), decide: vi.fn(), rows: vi.fn() }));
 vi.mock('@/src/auth/useAuth', () => ({ useAuth: () => ({ currentUser: { id: 'u-me', org_id: 'o' } }) }));
-vi.mock('@/src/lib/repositories/threeWayMatch', () => ({ threeWayMatchRepository: { orderedItems: h.items, purchaseBillMatches: h.matches, settings: h.settings, recordedLines: h.lines } }));
-vi.mock('@/src/lib/repositories/orderReceiving', () => ({ orderReceivingRepository: { read: h.received } }));
-vi.mock('@/src/hooks/useProcurementDetail', () => ({ useProcurementDetail: () => ({ data: h.purchase, isPending: false, isError: false, refetch: vi.fn() }) }));
+vi.mock('@/src/lib/repositories/threeWayMatch', () => ({ threeWayMatchRepository: { orderedItems: h.items, purchaseBillMatches: h.matches, settings: h.settings } }));
 vi.mock('../RequiredDocumentRows', () => ({ RequiredDocumentRows: (props: unknown) => { h.rows(props); return <div>documents</div>; } }));
 vi.mock('@/src/hooks/useProcurementRecords', () => ({
   paymentRequestKeys: { all: () => ['payment-requests', 'o'] },
@@ -20,7 +18,7 @@ import { detailOf, step } from './testDetail';
 import { draw } from './testWrap';
 import type { PaymentRequestDetail } from '@/src/lib/paymentRequests/contract';
 
-const checking = (over: Parameters<typeof detailOf>[0] = {}): PaymentRequestDetail => detailOf({ steps: [step('documents', 'waiting')], ...over, may: { decide_step_id: 's-documents', record_match_lines: true, ...over.may } });
+const checking = (over: Parameters<typeof detailOf>[0] = {}): PaymentRequestDetail => detailOf({ steps: [step('documents', 'waiting')], received_items: [{ item_id: 'i1', quantity: 12 }, { item_id: 'i2', quantity: 0 }], ...over, may: { decide_step_id: 's-documents', record_match_lines: true, ...over.may } });
 const both = (detail: PaymentRequestDetail) => draw(<><StepActions detail={detail} /><DocumentCheck detail={detail} /></>);
 
 describe('DocumentCheck', () => {
@@ -28,9 +26,7 @@ describe('DocumentCheck', () => {
     vi.clearAllMocks();
     h.items.mockResolvedValue([{ id: 'i1', name: 'Crane hour', quantity: '40', rate: '100' }, { id: 'i2', name: 'Diesel', quantity: '10', rate: '5' }]);
     h.settings.mockResolvedValue({ enabled: true, quantityTolerancePct: '0', amountTolerancePct: '1' });
-    h.matches.mockResolvedValue(new Map([['b1', { lines: [{ itemId: 'i1', received: '12', billedToDate: '2' }] }]]));
-    h.purchase = { receipts: [], purchase_orders: [] };
-    h.lines.mockResolvedValue([]); h.received.mockResolvedValue(null);
+    h.matches.mockResolvedValue(new Map([['b1', { lines: [{ itemId: 'i1', received: '5', billedToDate: '2' }] }]]));
     h.record.mockResolvedValue('seen-with-lines'); h.decide.mockResolvedValue({});
   });
 
@@ -49,6 +45,7 @@ describe('DocumentCheck', () => {
     const row = within(await screen.findByTestId('request-match-line-i1'));
     expect(row.getByText('Ordered 40 · billed 2')).toBeInTheDocument();
     expect(row.getByText('12')).toBeInTheDocument();
+    expect(within(screen.getByTestId('request-match-line-i2')).getByText('0')).toBeInTheDocument();
     await userEvent.type(row.getByLabelText('Billed, Crane hour'), '10');
     expect(row.getByText('Match')).toBeInTheDocument();
     await userEvent.type(row.getByLabelText('Billed, Crane hour'), '0');
@@ -118,10 +115,9 @@ const later = (over: Parameters<typeof checking>[0]) => { const detail = checkin
 describe('lines that another person saves while a person types', () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    h.purchase = { receipts: [], purchase_orders: [] };
     h.items.mockResolvedValue([{ id: 'i1', name: 'Crane hour', quantity: '40', rate: '100' }, { id: 'i2', name: 'Diesel', quantity: '10', rate: '5' }]);
     h.settings.mockResolvedValue({ enabled: true, quantityTolerancePct: '0', amountTolerancePct: '1' });
-    h.matches.mockResolvedValue(new Map()); h.lines.mockResolvedValue([]); h.received.mockResolvedValue(null);
+    h.matches.mockResolvedValue(new Map());
     h.record.mockResolvedValue('seen-with-lines'); h.decide.mockResolvedValue({});
   });
   const billed = (name: string) => screen.getByLabelText(`Billed, ${name}`);
@@ -182,35 +178,5 @@ describe('lines that another person saves while a person types', () => {
     await approve();
     await waitFor(() => expect(h.decide).toHaveBeenCalledTimes(2));
     expect(h.record).toHaveBeenCalledTimes(1);
-  });
-});
-
-describe('the received quantity before any invoice has lines', () => {
-  const live = (id: string, over = {}) => ({ id, erp_docstatus: null, erp_cancelled_at: null, ...over });
-  beforeEach(() => {
-    vi.clearAllMocks();
-    h.items.mockResolvedValue([{ id: 'i1', name: 'Crane hour', quantity: '40', rate: '100' }, { id: 'i2', name: 'Diesel', quantity: '10', rate: '5' }]);
-    h.settings.mockResolvedValue({ enabled: true, quantityTolerancePct: '0', amountTolerancePct: '1' });
-    h.matches.mockResolvedValue(new Map()); h.received.mockResolvedValue(null);
-    h.lines.mockImplementation(async (_kind: string, id: string) => ({ g1: [{ itemId: 'i1', quantity: '12' }], g2: [{ itemId: 'i1', quantity: '3.5' }], gone: [{ itemId: 'i1', quantity: '90' }] })[id] ?? []);
-    h.purchase = { receipts: [live('g1'), live('g2'), live('gone', { erp_docstatus: 2 }), live('gone', { erp_cancelled_at: '2026-11-01T00:00:00Z' })], purchase_orders: [] };
-  });
-  const row = async (id: string) => within(await screen.findByTestId(`request-match-line-${id}`));
-  it('is the sum of the receipts that count, and the line is compared with it', async () => {
-    draw(<DocumentCheck detail={checking()} />);
-    const crane = await row('i1');
-    expect(crane.getByText('15.5')).toBeInTheDocument();
-    await userEvent.type(crane.getByLabelText('Billed, Crane hour'), '15');
-    expect(crane.getByText('Match')).toBeInTheDocument();
-    await userEvent.type(crane.getByLabelText('Billed, Crane hour'), '9');
-    expect(crane.getByText('Exceeds received')).toBeInTheDocument();
-    expect((await row('i2')).getByText('0')).toBeInTheDocument();
-  });
-  it('is what the order receiving counts when the organisation uses it, so a reversed receipt does not count', async () => {
-    h.purchase = { ...h.purchase, purchase_orders: [{ id: 'po1' }] };
-    h.received.mockResolvedValue({ purchaser: true, requests: [], lines: [{ id: 'i1', name: 'Crane hour', received: '12' }, { id: 'i2', name: 'Diesel', received: '0' }] });
-    draw(<DocumentCheck detail={checking()} />);
-    expect((await row('i1')).getByText('12')).toBeInTheDocument();
-    expect(h.received).toHaveBeenCalledWith('po1');
   });
 });

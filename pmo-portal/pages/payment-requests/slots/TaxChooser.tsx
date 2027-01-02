@@ -7,7 +7,7 @@ import { useProcurementDetail } from '@/src/hooks/useProcurementDetail';
 import type { ProcurementDetail, ProcurementInvoiceRow } from '@/src/lib/db/procurementLifecycle';
 import type { FastTrackBill, WithheldTaxType } from '@/src/lib/paymentRequests/contract';
 import { billUnpaidWithTax } from '@/src/lib/procurement/procurementMoney';
-import { paidStepTaxKey, paymentTaxKey, useShareChosenTax, usePaymentBill, useStepEntry } from '../steps/stepEntry';
+import { paidStepTax, paidStepTaxKey, paymentTaxKey, useShareChosenTax, usePaymentBill, useStepEntry } from '../steps/stepEntry';
 import { exactMoney } from '../steps/stepModel';
 import { Figures, StepNotice } from '../steps/stepParts';
 import { useStepWords } from '../steps/stepWords';
@@ -67,7 +67,7 @@ const RequestBillTax: React.FC<{ purchase: ProcurementDetail; requestBills: Proc
         const props = { bill, total, currency: purchase.currency ?? '' };
         if (!asks) return <DecidedTax key={bill.id} {...props} paid={paid} />;
         opened.current.add(bill.id);
-        return <ChooseTax key={bill.id} {...props} taxKey={taxKey} sharesTax={!paidStep} supplierId={purchase.vendor_id} named={shown.length > 1} />;
+        return <ChooseTax key={bill.id} {...props} taxKey={taxKey} paidStep={paidStep} supplierId={purchase.vendor_id} named={shown.length > 1} />;
       })}
     </div>
   );
@@ -94,14 +94,14 @@ const WithheldLabel: React.FC<{ type: WithheldTaxType | null }> = ({ type }) => 
   return <>{type ? t('pay.withheldType', 'Tax withheld, {{type}}', { type: taxType[type] }) : t('tax.type', 'Withheld tax')}</>;
 };
 
-const ChooseTax: React.FC<BillTaxProps & { taxKey: string; /** The payment form below shows what the supplier receives. */ sharesTax: boolean; supplierId: string | null; named: boolean }> = ({ bill, total, currency, taxKey, sharesTax, supplierId, named }) => {
+const ChooseTax: React.FC<BillTaxProps & { taxKey: string; /** The payment form or the Paid confirmation shows what the supplier receives. */ paidStep: boolean; supplierId: string | null; named: boolean }> = ({ bill, total, currency, taxKey, paidStep, supplierId, named }) => {
   const { t } = useTranslation('paymentRequestsSteps');
   const { setFirstPaymentTax } = usePaymentRequestMutations();
   const limit = Number(bill.amount ?? 0);
   const net = bill.tax_treatment === 'inclusive' ? limit - Number(bill.tax_amount ?? 0) : limit;
   const tax = useWithheldTax({ net, limit, supplierId });
   const reasons = { choice: t('tax.chooseFirst', 'Choose the withheld tax'), amount: t('tax.fillFirst', 'Fill in the withheld amount'), above: t('pay.lowerTax', 'Lower the withheld tax') };
-  useShareChosenTax(sharesTax ? bill.id : null, tax.value?.amount ?? null);
+  useShareChosenTax(paidStep ? paidStepTax(bill.id) : bill.id, tax.value?.amount ?? null);
   useStepEntry(taxKey, bill.id, {
     reason: tax.missing && reasons[tax.missing],
     before: async () => { if (tax.value) await setFirstPaymentTax.mutateAsync({ invoiceId: bill.id, withheldType: tax.value.type, withheldAmount: tax.value.amount }); },
@@ -109,7 +109,7 @@ const ChooseTax: React.FC<BillTaxProps & { taxKey: string; /** The payment form 
   return (
     <div className="flex flex-col gap-4">
       {named && <p className="text-control font-semibold text-foreground">{bill.reference_number ?? bill.vi_number}</p>}
-      <WithheldTaxFields tax={tax} net={net} currency={currency} id={`payment-tax-${bill.id}${sharesTax ? '' : '-paid'}`} hint />
+      <WithheldTaxFields tax={tax} net={net} currency={currency} id={`payment-tax-${bill.id}${paidStep ? '-paid' : ''}`} hint />
       {tax.value && <Figures rows={[
         { key: 'total', label: t('amounts.total', 'Invoice total'), value: exactMoney(total, currency) },
         ...(tax.value.type ? [{ key: 'withheld', label: <WithheldLabel type={tax.value.type} />, value: `−${exactMoney(tax.value.amount, currency)}` }] : []),

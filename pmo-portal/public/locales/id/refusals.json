@@ -695,6 +695,8 @@
   "PR_CURRENCY": "Permintaan dan pembeliannya harus memakai mata uang yang sama.",
   "PR_NO_APPROVER": "Tidak ada orang lain yang dapat menyetujui permintaan ini. Minta Admin menunjuk seseorang di pengaturan.",
   "PR_ERP_ONE_BILL": "Pembelian ini sudah memiliki tagihan di sistem yang terhubung, dan hanya dapat memiliki satu.",
+  "PR_ERP_NO_ACCOUNT": "Permintaan ini tidak memiliki pesanan, dan kategori anggarannya belum memiliki akun di sistem yang terhubung. Minta Admin menambahkannya.",
+  "PR_ERP_NO_ACCOUNT_figures": "Permintaan ini tidak memiliki pesanan, dan kategori anggaran {{category}} belum memiliki akun di sistem yang terhubung. Minta Admin menambahkannya.",
   "PR_FILE_PATH": "Berkas tidak dapat ditambahkan ke permintaan ini. Unggah kembali.",
   "PR_FILE_SIZE": "Berkas terlalu besar. Pilih berkas yang lebih kecil.",
   "PR_SELF": "Anda membuat permintaan ini, sehingga orang lain yang memutuskannya.",

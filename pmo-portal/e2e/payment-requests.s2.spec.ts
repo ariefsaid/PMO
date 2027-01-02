@@ -84,6 +84,7 @@ const openFromApprovals = async (page: Page) => {
   const row = page.getByText(new RegExp(`· ${DESCRIPTION}$`)).first();
   await expect(row).toBeVisible({ timeout: 30_000 });
   await row.click();
+  await expect(page.getByTestId('payment-request-facts').first()).toContainText(/Rina · Steps project .*1,110,000/);
   await page.getByRole('link', { name: /^Open payment request/ }).first().click();
 };
 const noRequestWaits = async (page: Page) => {
@@ -214,6 +215,11 @@ test('an Executive approves a fast track request on a phone, and another Finance
       await expect(form.getByLabel(/Amount paid now/)).toHaveValue(/1[.,]090[.,]000/);
     });
     await expect.poll(paidAmounts(s), { timeout: 30_000 }).toEqual([1_090_000]);
+    // The withheld tax goes to the state, so nothing is left unpaid to the supplier.
+    await budi.goto(`/procurement/${s.purchase}`);
+    const money = budi.getByTestId('procurement-money-summary');
+    await expect(money).toContainText('1,090,000', { timeout: 30_000 });
+    await expect(money).not.toContainText('Unpaid');
     const bill = need('bill', await s.db.from('procurement_invoices').select('withheld_amount, withheld_pph_type').eq('payment_request_id', id).single());
     expect([Number(bill.withheld_amount), bill.withheld_pph_type]).toEqual([20_000, 'pph23']);
   } finally { await s.remove(); }

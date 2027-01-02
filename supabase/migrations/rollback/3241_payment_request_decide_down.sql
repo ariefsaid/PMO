@@ -53,6 +53,8 @@ begin
   raise exception 'PR_NOT_BUILT: this function is not built yet' using errcode = '0A000';
 end $$;
 
+drop function public.payment_request_bill_push(uuid, boolean);
+drop function public.payment_request_received_items(uuid);
 drop function public.payment_request_similar_bills(uuid);
 drop function public.payment_request_step_seen(uuid, text);
 drop function public.payment_request_approves_purchase(boolean, numeric, numeric);
@@ -67,6 +69,7 @@ drop function public.payment_request_lock(uuid);
 
 create or replace function public.payment_request_detail_checks(p_request_id uuid, p_paused boolean) returns jsonb
   language sql stable set search_path = public, pg_temp as $$
-  select jsonb_build_object('match_lines', '[]'::jsonb, 'similar_bills', '[]'::jsonb, 'order_comparison', null, 'seen', '{}'::jsonb,
-    'may', jsonb_build_object('decide_step_id', null, 'record_match_lines', false, 'take_over', false, 'link_order', false, 'move_route', false, 'set_first_payment_tax', false))
+  select jsonb_build_object('match_lines', '[]'::jsonb, 'received_items', '[]'::jsonb, 'similar_bills', '[]'::jsonb, 'order_comparison', null,
+    'bill_push', null, 'tax_choice', null, 'received_value_missing', false, 'seen', '{}'::jsonb,
+    'may', jsonb_build_object('decide_step_id', null, 'fast_track_blocked', null, 'record_match_lines', false, 'take_over', false, 'link_order', false, 'move_route', false, 'set_first_payment_tax', false))
 $$;

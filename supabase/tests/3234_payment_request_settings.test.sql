@@ -1,8 +1,8 @@
 -- 3234_payment_request_settings.test.sql. Migration under test: 3234_payment_request_settings.sql.
 -- The Admin turns payment requests on, sets the number and the rules, and names the required documents (REQ-01, REQ-02, REQ-21 settings part).
--- mut:settings_admin goes red only together with mut:settings_read_admin, because the answer is read through that function.
 -- MUTATION NOTES (break the line tagged in 3234; the named assertion must go red; restore):
---   mut:settings_read_admin / settings_admin / document_admin / archive_admin .... '<function> refuses: <person>'
+--   mut:settings_read_role .... 'payment_request_settings_read refuses: <person>' and 'an Executive reads the settings that the Admin reads'
+--   mut:settings_admin / document_admin / archive_admin .... '<function> refuses: <person>'
 --   mut:settings_number_used .. 'number_used is the highest counter value in use' (3269)
 --   mut:settings_erp_ready .... 'the section tells that an ERP owns purchases and is not ready'
 --   mut:number_used ......... 'the next number at a number in use is refused'
@@ -26,7 +26,12 @@ insert into call values
   ('payment_required_document_save', 'select (payment_required_document_save(''goods'', ''x'') is not null)::text'),
   ('payment_required_document_archive', format('select ''true'' from payment_required_document_archive(%L)', pg_temp.i('f1')));
 select is(pg_temp.as(p.k, c.q), '42501 ' || case when p.job = 'field_user' then 'LIGHT_ACCOUNT:' when p.status = 'active' then 'not' else 'your' end, c.f || ' refuses: ' || p.name)
-  from call c cross join who p where p.role <> 'Admin' order by c.f, p.k;
+  from call c cross join who p where p.role <> 'Admin' and not (c.f = 'payment_request_settings_read' and p.role = 'Executive') order by c.f, p.k;
+-- An Admin and an Executive open the setup page in Administration, so both read the settings. Only an Admin saves.
+select is(pg_temp.as('a2', 'select payment_request_settings_read()::text'), pg_temp.as('a1', 'select payment_request_settings_read()::text'), 'an Executive reads the settings that the Admin reads');
+update profiles set status = 'disabled' where id = pg_temp.i('a2');
+select is(pg_temp.as('a2', 'select payment_request_settings_read()::text'), '42501 your', 'an Executive who left reads no settings');
+update profiles set status = 'active' where id = pg_temp.i('a2');
 select is(pg_temp.as('a1', c.q), 'true', c.f || ' answers the Admin') from call c order by c.f;
 insert into org_features (org_id, feature_key, enabled) values (pg_temp.i('0a'), 'procurement', false) on conflict (org_id, feature_key) do update set enabled = false;
 select is(pg_temp.as('a1', c.q), 'P0001 feature_off', c.f || ' needs the purchasing feature') from call c order by c.f;

@@ -36,8 +36,7 @@ const TaxPanel: React.FC<{ detail: PaymentRequestDetail; stepId: string }> = ({ 
     <RecordSection title={t('tax.title', 'Withheld tax')} data-testid="tax-check">
       <div className="grid gap-4">
         <dl className="flex flex-wrap gap-x-10 gap-y-3">
-          {/* The read says whether the supplier has a tax number. The number itself stands on the supplier's page. */}
-          <Fact label={t('tax.supplierNumber', 'Supplier tax number')}>{noNumber ? t('tax.noNumber', 'None on record') : request.supplier_has_tax_number ? t('tax.hasNumber', 'On record') : t('tax.unknownNumber', 'Not known')}</Fact>
+          <Fact label={t('tax.supplierNumber', 'Supplier tax number')}>{request.supplier_tax_number ?? (noNumber ? t('tax.noNumber', 'None on record') : request.supplier_has_tax_number ? t('tax.hasNumber', 'On record') : t('tax.unknownNumber', 'Not known'))}</Fact>
           <Fact label={t('amounts.net', 'Before tax')}>{show(money.net)}</Fact>
           <Fact label={t('amounts.vat', 'VAT')}>{show(money.tax)}</Fact>
         </dl>

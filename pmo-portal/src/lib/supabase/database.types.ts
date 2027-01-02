@@ -39756,10 +39756,15 @@ export type Database = {
       my_waiting_decisions: {
         Args: never
         Returns: {
+          amount: number
           created_at: string
+          currency: string
           kind: string
           project_id: string
+          project_name: string
+          purchase_id: string
           record_id: string
+          requester_name: string
           title: string
         }[]
       }

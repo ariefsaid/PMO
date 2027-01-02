@@ -28,7 +28,12 @@ describe('the command of a payment request bill', () => {
     expect(paymentRequestBillCommand(facts, ['7', '9']).taxAmounts.taxIds).toEqual(['7', '9']);
     expect('taxIds' in paymentRequestBillCommand(facts).taxAmounts).toBe(false);
   });
+  it('carries the expense account only when the facts name one', () => {
+    expect(paymentRequestBillCommand({ ...facts, expense_account: 'Materials - SC' }).expenseAccount).toBe('Materials - SC');
+    expect('expenseAccount' in paymentRequestBillCommand({ ...facts, expense_account: null })).toBe(false);
+  });
   it.each([
+    ['an expense account without a name', { expense_account: ' ' }], ['a line on an account without a text', { expense_account: 'Materials - SC', description: null }],
     ['no purchase', { procurement_id: null }], ['an amount of zero', { amount: 0 }], ['a negative amount', { amount: -1 }], ['an amount that is not a number', { amount: Number.NaN }],
     ['three decimals', { amount: 1.005 }], ['a tax that takes the whole amount', { tax_treatment: 'inclusive', tax_amount: 100 }], ['a negative tax', { tax_amount: -1 }],
     ['a withheld tax above the net amount', { withheld_amount: 101 }], ['a withheld tax without its type', { withheld_type: null }], ['an unknown type', { withheld_type: 'pph21' }],

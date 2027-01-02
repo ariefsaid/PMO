@@ -2,6 +2,7 @@
   "definer_functions": [
     "payment_request_actor_reads(uuid)",
     "payment_request_assert_bill_fits(uuid,uuid)",
+    "payment_request_bill_push(uuid,boolean)",
     "payment_request_cancel_unused_purchase(uuid,uuid)",
     "payment_request_current_steps(uuid)",
     "payment_request_decider(uuid,text)",
@@ -17,6 +18,7 @@
     "payment_request_project_covered(uuid)",
     "payment_request_purchase_has_bill(uuid)",
     "payment_request_received_covers(uuid)",
+    "payment_request_received_items(uuid)",
     "payment_request_recompute_holders(uuid,uuid)",
     "payment_request_refresh_readers(uuid)",
     "payment_request_refuse_billing_officer(text)",

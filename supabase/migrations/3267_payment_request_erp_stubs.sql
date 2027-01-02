@@ -11,8 +11,8 @@
 -- Who: the person who gave the Finance approval.
 -- The facts that the push command carries. The request id is the command key, so a retry gives the same ERP document.
 -- Returns: PaymentRequestErpBillFacts: {request_id, procurement_id, amount, tax_treatment, tax_amount, withheld_type, withheld_amount,
---   invoice_number, invoice_date, currency, description}.
--- Refuses: PR_NOT_HOLDER, PR_BAD_STATE (the request does not wait for a bill).
+--   invoice_number, invoice_date, currency, description, expense_account (the account of the one line of a request without an order)}.
+-- Refuses: PR_NOT_HOLDER, PR_BAD_STATE (the request does not wait for a bill), PR_ERP_NO_ACCOUNT (as the send).
 create function public.payment_request_erp_bill_facts(p_request_id uuid) returns jsonb
   language plpgsql stable security definer set search_path = public, pg_temp as $$
 begin

@@ -273,6 +273,8 @@ grant execute on function public.payment_request_detach_from_document(uuid, uuid
 --   {document}), PR_DUPLICATE_INVOICE (details {number} when the caller may read that request), PR_ABOVE_APPROVED, PR_GATE,
 --   PR_PURCHASE_UNKNOWN, PR_SUBCONTRACT_CAPTURE, PR_NEEDS_SUPPLIER, PR_REASON_REQUIRED (urgent or fast track), PR_FAST_OFF, PR_CURRENCY,
 --   PR_ERP_ONE_BILL. PR_NO_APPROVER (details {step}) is the answer of the call with the status 400, so the notice to the Admins stays.
+--   PR_ERP_NO_ACCOUNT (an ERP owns purchases, the request has no order and its budget category has no
+--   account; details {category}).
 create function public.payment_request_send(p_request_id uuid) returns jsonb
   language plpgsql volatile security definer set search_path = public, pg_temp as $$
 begin
@@ -327,9 +329,9 @@ grant execute on function public.payment_requests_list(jsonb, jsonb, integer) to
 -- Built by: DB-1, 3235 (DB-2 adds the keys of the second story).
 -- Who: a reader of the request.
 -- Everything the request page shows, in one value. It does not need the switch to be on.
--- Returns: PaymentRequestDetail: {request, steps, documents, files, events, holders, match_lines, similar_bills, order_comparison,
---   paid_amount, paused, stuck, may}. order_comparison is null when the caller may not see prices. A waiting step has seen for a person who may
---   decide it: the text that payment_request_decide takes as p_seen.
+-- Returns: PaymentRequestDetail: {request, steps, documents, files, events, holders, match_lines, received_items, similar_bills,
+--   order_comparison, bill_push, tax_choice, received_value_missing, paid_amount, paused, stuck, may}. order_comparison is null when the caller may not see prices.
+--   A waiting step has seen for a person who may decide it: the text that payment_request_decide takes as p_seen.
 -- Refuses: none of its own. Not a reader: P0002.
 create function public.payment_request_detail(p_request_id uuid) returns jsonb
   language plpgsql stable security definer set search_path = public, pg_temp as $$
@@ -362,11 +364,11 @@ grant execute on function public.payment_request_context(uuid, uuid, text, numer
 
 -- ── payment_request_settings_read ──────────────────────────────────────────────────────────────────────────
 -- Built by: DB-1, 3234.
--- Who: Admin.
+-- Who: Admin and Executive, the roles that open the setup page in Administration. Only an Admin saves.
 -- The settings section in one value.
 -- Returns: PaymentRequestSettings: {enabled, ready, erp_owned, erp_ready, number_prefix, number_width, next_number, number_used,
 --   skip_project_approval, documents_check_on, tax_check_on, fast_track_enabled, required_documents, step_people}.
--- Refuses: none of its own. Not Admin: 42501.
+-- Refuses: none of its own. Another role: 42501.
 create function public.payment_request_settings_read() returns jsonb
   language plpgsql stable security definer set search_path = public, pg_temp as $$
 begin

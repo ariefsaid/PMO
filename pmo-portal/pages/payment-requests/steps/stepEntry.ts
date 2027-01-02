@@ -87,3 +87,9 @@ export const usePaymentBill = (procurementId: string) => useShared(`bill:${procu
 /** The tax chosen for a bill and not saved yet, for the payment form. */
 export const useShareChosenTax = (billId: string | null, amount: number | null) => useShare(billId && `tax:${billId}`, amount);
 export const useChosenTax = (billId: string | null) => useShared(billId && `tax:${billId}`) as number | undefined;
+/** The taxes chosen in the Paid step, for its own text. Only a bill with a chosen tax is in the map. The payment form does not see them. */
+export const paidStepTax = (billId: string) => `paid:${billId}`;
+export function usePaidStepTaxes(billIds: readonly string[]): ReadonlyMap<string, number> {
+  const taxes = useSyncExternalStore(subscribe, () => billIds.map((id) => shared.get(`tax:${paidStepTax(id)}`) ?? '').join(' ')).split(' ');
+  return new Map(billIds.flatMap((id, index) => (taxes[index] ? [[id, Number(taxes[index])] as const] : [])));
+}

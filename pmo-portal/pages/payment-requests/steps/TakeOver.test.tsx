@@ -11,8 +11,10 @@ import { TakeOver } from './TakeOver';
 import { LinkOrder } from './LinkOrder';
 import { detailOf, step } from './testDetail';
 import { draw } from './testWrap';
+import type { PaymentRequestDetail } from '@/src/lib/paymentRequests/contract';
 
-beforeEach(() => { vi.clearAllMocks(); h.me = 'u-me'; h.role = 'Finance'; h.takeOver.mockResolvedValue({}); h.linkOrder.mockResolvedValue({}); h.orders = []; });
+const pushed = (push: Partial<NonNullable<PaymentRequestDetail['bill_push']>>) => detailOf({ request: { status: 'approved', bill_state: 'to_push' }, bill_push: { state: 'waiting', message: null, request_total: null, bill_total: null, ...push } });
+beforeEach(() => { vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-11-06T02:00:00Z') }); vi.clearAllMocks(); h.me = 'u-me'; h.role = 'Finance'; h.takeOver.mockResolvedValue({}); h.linkOrder.mockResolvedValue({}); h.orders = []; });
 
 describe('TakeOver', () => {
   it('lets Finance take over the returned request of a person who left', async () => {
@@ -39,6 +41,25 @@ describe('TakeOver', () => {
     h.role = 'Admin';
     draw(<TakeOver detail={stuck} />);
     expect(screen.getByRole('link', { name: 'Open step settings' })).toHaveAttribute('href', '/administration/accounting#payment-request-steps');
+  });
+  it('a bill that the connected system did not make shows the message of that system', () => {
+    draw(<TakeOver detail={pushed({ state: 'not_created', message: 'Supplier is disabled' })} />);
+    expect(screen.getByRole('alert')).toHaveTextContent('The ERP did not create the invoice“Supplier is disabled” The Finance approver or an Admin sends it again.');
+  });
+  it('a bill with another amount shows both amounts, or only the fact without the price right', () => {
+    const { unmount } = draw(<TakeOver detail={pushed({ state: 'amount_differs', request_total: 1090, bill_total: 1190 })} />);
+    expect(screen.getByRole('alert').textContent?.replace(/\s/g, ' ')).toBe('The invoice in the ERP has another amountRequest: IDR 1,090. ERP: IDR 1,190. Both after withheld tax.');
+    unmount();
+    draw(<TakeOver detail={pushed({ state: 'amount_differs' })} />);
+    expect(screen.getByRole('alert')).toHaveTextContent(/^The invoice in the ERP has another amount$/);
+  });
+  it('an approved fast track request names who chose the tax, and when', () => {
+    const paid = (withheld_amount: number | null) => detailOf({ request: { status: 'approved', handling: 'fast_track', bill_state: 'done' }, tax_choice: { withheld_type: 'pph23', withheld_amount, at: '2026-11-05T02:00:00Z', by_id: 'u-2', by_name: 'Dodi' } });
+    const { unmount } = draw(<TakeOver detail={paid(20)} />);
+    expect(screen.getByRole('status').textContent?.replace(/\s/g, ' ')).toBe('PPh 23 withheld: IDR 20Withheld tax chosen by Dodi, 5 Nov');
+    unmount();
+    draw(<TakeOver detail={paid(null)} />);
+    expect(screen.getByRole('status')).toHaveTextContent('PPh 23 withheldWithheld tax chosen by Dodi');
   });
 });
 

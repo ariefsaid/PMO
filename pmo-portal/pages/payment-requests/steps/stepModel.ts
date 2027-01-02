@@ -34,18 +34,6 @@ export function requestMoney(request: Pick<PaymentRequestDetail['request'], 'amo
   return { net, tax, total: request.tax_treatment === 'inclusive' ? amount : (Math.round(amount * 100) + Math.round(tax * 100)) / 100 };
 }
 
-/** The withheld tax that is decided: by the tax check, or by the payer of a fast track bill. Null while it is not decided. */
-export function decidedTax(detail: PaymentRequestDetail): { type: StepRow['tax_type']; amount: number } | null {
-  if (detail.request.handling === 'fast_track') {
-    // A payer may correct the choice until the first payment. The events come in order, so the last one counts.
-    const chosen = detail.events.filter((event) => event.kind === 'tax_chosen').at(-1);
-    if (!chosen) return null;
-    return { type: (chosen.data.withheld_type as StepRow['tax_type']) ?? null, amount: Number(chosen.data.withheld_amount ?? 0) };
-  }
-  const row = currentSteps(detail.steps).get('tax');
-  return row?.status === 'done' ? { type: row.tax_type, amount: row.tax_amount ?? 0 } : null;
-}
-
 const closedBy = { cancelled: 'cancelled', rejected: 'rejected' } as const;
 
 /** Every step of the request in order, the payment last. A check that is off is absent. */
@@ -62,7 +50,7 @@ export function stepsOfRequest(detail: PaymentRequestDetail): RequestStep[] {
     if (row && (row.status === 'waiting' || row.status === 'returned')) return [{ key, state: row.status, row }];
     return [{ key, state: 'upcoming', row }];
   });
-  const due = Math.round((requestMoney(request).total - (decidedTax(detail)?.amount ?? 0)) * 100);
+  const due = Math.round((requestMoney(request).total - (detail.tax_choice?.withheld_amount ?? 0)) * 100);
   const payment: StepView = closed ? 'cancelled' : request.status !== 'approved' ? 'upcoming' : Math.round(detail.paid_amount * 100) >= due ? 'done' : 'waiting';
   return [...steps, { key: 'payment', state: payment, row: null }];
 }

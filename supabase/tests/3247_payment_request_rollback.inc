@@ -17,8 +17,9 @@ drop trigger payment_request_manager_event on public.projects;
 drop function public.payment_request_manager_event();
 drop trigger payment_request_purchase_event on public.procurements;
 drop function public.payment_request_purchase_event();
--- Rollback of 3244: my_waiting_decisions is the definition of 3186 again. Roll back 3247 first.
-create or replace function public.my_waiting_decisions()
+-- Rollback of 3244: my_waiting_decisions is the definition of 3186 again, with its five columns. Roll back 3247 first.
+drop function public.my_waiting_decisions();
+create function public.my_waiting_decisions()
   returns table (kind text, record_id uuid, project_id uuid, title text, created_at timestamptz)
   language plpgsql stable security definer set search_path = public, pg_temp as $$
 declare v_org uuid := public.auth_org_id(); v_uid uuid := auth.uid(); v_role user_role := public.auth_role();
@@ -1052,7 +1053,8 @@ begin
   return v_out || jsonb_build_object('failed', v_failed);
 end $$;
 
-drop function public.payment_request_waiting_purchases(uuid[]);
+revoke all on function public.my_waiting_decisions() from public, anon;
+grant execute on function public.my_waiting_decisions() to authenticated, service_role;
 -- Rollback of 3243: the trigger on payments goes with its function, transition_procurement is the definition of 2953 again
 -- and procurement_evidenced_step the one of 0868.
 -- Roll back 3247 first. Bills and payments stay.
@@ -1404,6 +1406,8 @@ begin
   raise exception 'PR_NOT_BUILT: this function is not built yet' using errcode = '0A000';
 end $$;
 
+drop function public.payment_request_bill_push(uuid, boolean);
+drop function public.payment_request_received_items(uuid);
 drop function public.payment_request_similar_bills(uuid);
 drop function public.payment_request_step_seen(uuid, text);
 drop function public.payment_request_approves_purchase(boolean, numeric, numeric);
@@ -1418,8 +1422,9 @@ drop function public.payment_request_lock(uuid);
 
 create or replace function public.payment_request_detail_checks(p_request_id uuid, p_paused boolean) returns jsonb
   language sql stable set search_path = public, pg_temp as $$
-  select jsonb_build_object('match_lines', '[]'::jsonb, 'similar_bills', '[]'::jsonb, 'order_comparison', null, 'seen', '{}'::jsonb,
-    'may', jsonb_build_object('decide_step_id', null, 'record_match_lines', false, 'take_over', false, 'link_order', false, 'move_route', false, 'set_first_payment_tax', false))
+  select jsonb_build_object('match_lines', '[]'::jsonb, 'received_items', '[]'::jsonb, 'similar_bills', '[]'::jsonb, 'order_comparison', null,
+    'bill_push', null, 'tax_choice', null, 'received_value_missing', false, 'seen', '{}'::jsonb,
+    'may', jsonb_build_object('decide_step_id', null, 'fast_track_blocked', null, 'record_match_lines', false, 'take_over', false, 'link_order', false, 'move_route', false, 'set_first_payment_tax', false))
 $$;
 -- Rollback of 3240: the two functions refuse again and the internal parts go. The named people stay in payment_request_step_people. Roll back 3247 to 3241 first.
 create or replace function public.payment_request_step_people_save(p_step text, p_user_ids uuid[], p_expected_user_ids uuid[] default null) returns jsonb

@@ -8,7 +8,7 @@ import wordsEn from '@/public/locales/en/paymentRequests.json';
 import wordsId from '@/public/locales/id/paymentRequests.json';
 import {
   CLIENT_FUNCTIONS, DEFAULT_NEXT_NUMBER, DEFAULT_NUMBER_WIDTH, DOC_KINDS, LIST_DECISIONS, LIST_EVENT_KINDS, LIST_SOURCE_KINDS, LIST_STATUSES, NAMED_STEPS,
-  PURCHASE_GATES, READER_REASONS, REFERENCE_ENTITIES, REFUSAL_CODES, REQUEST_EVENT_KINDS, REQUEST_HANDLINGS, REQUEST_STATUSES, REQUEST_STEPS,
+  FAST_TRACK_BLOCKS, PURCHASE_GATES, READER_REASONS, REFERENCE_ENTITIES, REFUSAL_CODES, REQUEST_EVENT_KINDS, REQUEST_HANDLINGS, REQUEST_STATUSES, REQUEST_STEPS,
   SERVICE_FUNCTIONS, STEP_STATUSES, WITHHELD_TAX_TYPES,
 } from './contract';
 
@@ -55,6 +55,11 @@ describe('the payment request contract agrees with the database', () => {
     expect(sorted(REFUSAL_CODES)).toEqual(sorted([...new Set([...stubs.matchAll(/\bPR_[A-Z]+(?:_[A-Z]+)*\b/g)].map((m) => m[0]))]));
   });
 
+  it('names every reason that stops a fast track approval', () => {
+    const expression = /v_blocked := (case when p_paused[\s\S]*? end;)/.exec(read('3241'))![1];
+    expect(sorted(FAST_TRACK_BLOCKS)).toEqual(sorted([...expression.matchAll(/then '(\w+)'/g)].map((m) => m[1])));
+  });
+
   it('names every purchase gate that the purchase state rule answers', () => {
     expect(sorted(PURCHASE_GATES)).toEqual(sorted([...new Set([...stubs.matchAll(/'PR_GATE: (\w+)'/g)].map((m) => m[1]))]));
   });
@@ -73,5 +78,13 @@ describe('the payment request words, in English and Indonesian', () => {
     for (const [group, values] of Object.entries(expected)) {
       expect(Object.keys((words as unknown as Record<string, Record<string, string>>)[group]).sort(), group).toEqual(sorted(values));
     }
+  });
+
+  it('the Indonesian words are Supplier, invoice and Biasa', () => {
+    const folder = fileURLToPath(new URL('../../../public/locales/id', import.meta.url));
+    const files = fs.readdirSync(folder).filter((file) => /^paymentRequests.*\.json$/.test(file));
+    expect(files).toContain('paymentRequests.json');
+    const lines = files.flatMap((file) => fs.readFileSync(path.join(folder, file), 'utf8').split('\n').map((line) => `${file}: ${line.trim()}`));
+    expect(lines.filter((line) => /\b(?:pemasok|tagihan)\b/i.test(line) || line.includes('"Normal"'))).toEqual([]);
   });
 });

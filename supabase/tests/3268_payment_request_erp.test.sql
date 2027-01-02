@@ -6,6 +6,10 @@
 --   mut:erp_facts_admin .... 'an Admin gets the facts to send the bill again'
 --   mut:erp_facts_org ...... 'an Admin of another organisation gets a missing id'
 --   mut:erp_facts_state .... 'an Admin is refused before the Finance approval', 'an Admin is refused after the bill exists'
+--   mut:erp_account_order .. 'with an order the bill takes the item of the order'
+--   mut:erp_account_link ... 'and so it does with a linked order of the connected system'
+--   mut:erp_account_purchase 'the approver gets the facts of the request, with the withheld tax of the last check'
+--   mut:erp_account_owned .. 'PMO makes its own bill without an account of a connected system'
 --   mut:erp_link_repeat .... 'a repeat of the same link changes nothing'
 --   mut:erp_link_state ..... 'a request that does not wait for a bill is not linked'
 --   mut:erp_link_purchase .. 'a bill of another purchase is not linked'
@@ -93,9 +97,9 @@ select pg_temp.act(pg_temp.i('00a2'));
 set local role authenticated;
 select is(public.payment_request_erp_bill_facts(pg_temp.i('1001')), jsonb_build_object('request_id', pg_temp.i('1001'), 'procurement_id', pg_temp.i('0c01'), 'amount', 100.00,
   'tax_treatment', 'exclusive', 'tax_amount', 11.00, 'withheld_type', 'pph23', 'withheld_amount', 2.00, 'invoice_number', 'INV-1', 'invoice_date', '2026-12-01', 'currency', 'IDR',
-  'description', 'First half of the pumps'), 'the approver gets the facts of the request, with the withheld tax of the last check');
+  'description', 'First half of the pumps', 'expense_account', null), 'the approver gets the facts of the request, with the withheld tax of the last check');
 select is(public.payment_request_erp_bill_facts(pg_temp.i('1002')) - array['request_id', 'procurement_id', 'description', 'invoice_number', 'invoice_date', 'currency'],
-  '{"amount": 111.00, "tax_treatment": "inclusive", "tax_amount": 11.00, "withheld_type": null, "withheld_amount": 0}'::jsonb, 'a request without a tax check withholds nothing');
+  '{"amount": 111.00, "tax_treatment": "inclusive", "tax_amount": 11.00, "withheld_type": null, "withheld_amount": 0, "expense_account": null}'::jsonb, 'a request without a tax check withholds nothing');
 select pg_temp.act(pg_temp.i('00a1'));
 select is(pg_temp.facts('1001'), 'ok', 'an Admin gets the facts to send the bill again');
 select is(pg_temp.facts('1002'), 'ok', 'an Admin who is the requester may send it again too');
@@ -116,6 +120,30 @@ set local role authenticated;
 select is(pg_temp.facts('1001') || ', ' || pg_temp.facts('1002'), 'P0002 payment request not found, P0002 payment request not found', 'an Admin of another organisation gets a missing id');
 reset role;
 update payment_requests set finance_approver_id = pg_temp.i('00a2') where id = pg_temp.i('1002');
+
+-- The purchase that a request made itself has no item of the connected system, so its bill goes to the account of the budget category.
+create function pg_temp.account() returns text language plpgsql as $$
+begin return coalesce(public.payment_request_erp_bill_facts(pg_temp.i('1002')) ->> 'expense_account', 'none'); exception when others then return sqlstate || ' ' || split_part(sqlerrm, ':', 1); end $$;
+update payment_requests set purchase_made_by_request = true, budget_category = 'Materials' where id = pg_temp.i('1002');
+select pg_temp.act(pg_temp.i('00a2'));
+select is(pg_temp.account(), '23514 PR_ERP_NO_ACCOUNT', 'no bill is made while the category has no account');
+insert into budget_category_account_map (org_id, category, erp_account, is_push_target) values (pg_temp.i('000a'), 'Materials', 'Materials account', true);
+select is(pg_temp.account(), 'Materials account', 'the bill of a request without an order names the push account of the category');
+set local session_replication_role = replica;
+insert into purchase_orders (id, org_id, procurement_id, currency) values (pg_temp.i('0d02'), pg_temp.i('000a'), pg_temp.i('0c02'), 'IDR');
+set local session_replication_role = origin;
+select is(pg_temp.account(), 'none', 'with an order the bill takes the item of the order');
+delete from purchase_orders where id = pg_temp.i('0d02');
+set local session_replication_role = replica;
+insert into erp_purchase_documents (id, org_id, erp_doctype, erp_name, erp_docstatus, erp_modified) values (pg_temp.i('0d03'), pg_temp.i('000a'), 'Purchase Order', 'PO-1', 1, '2026-12-01');
+insert into procurement_erp_links (org_id, procurement_id, erp_purchase_document_id) values (pg_temp.i('000a'), pg_temp.i('0c02'), pg_temp.i('0d03'));
+set local session_replication_role = origin;
+select is(pg_temp.account(), 'none', 'and so it does with a linked order of the connected system');
+delete from procurement_erp_links where erp_purchase_document_id = pg_temp.i('0d03');
+update external_domain_ownership set domain = 'companies' where org_id = pg_temp.i('000a');
+select is(pg_temp.account(), 'none', 'PMO makes its own bill without an account of a connected system');
+update external_domain_ownership set domain = 'procurement' where org_id = pg_temp.i('000a');
+update payment_requests set purchase_made_by_request = false where id = pg_temp.i('1002');
 
 -- ── payment_request_link_erp_bill ──────────────────────────────────────────────────────────────────
 select pg_temp.act(null);

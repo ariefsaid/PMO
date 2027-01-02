@@ -2,25 +2,27 @@ import { screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-const h = vi.hoisted(() => ({ admin: true, narrow: false, move: vi.fn(), rate: null as unknown, me: 'u-me', skip: false }));
+const h = vi.hoisted(() => ({ admin: true, narrow: false, move: vi.fn(), rate: null as unknown, me: 'u-me' }));
 vi.mock('@/src/hooks/useIsNarrow', () => ({ useIsNarrow: () => h.narrow }));
 vi.mock('@/src/auth/usePermission', () => ({ usePermission: () => () => h.admin }));
 vi.mock('@/src/auth/useAuth', () => ({ useAuth: () => ({ currentUser: { id: h.me, org_id: 'o' } }) }));
 vi.mock('@/src/hooks/useVendorTaxDefault', () => ({ useVendorTaxDefault: () => h.rate }));
 vi.mock('./MatchLines', () => ({ MatchLines: ({ notes }: { notes: string }) => <div>lines for {notes}</div> }));
-vi.mock('@/src/hooks/useProcurementRecords', () => ({ usePaymentRequestSettings: (on: boolean) => ({ data: on ? { skip_project_approval: h.skip } : undefined }), usePaymentRequestMutations: () => ({ moveRoute: { mutateAsync: h.move, isPending: false } }) }));
+vi.mock('@/src/hooks/useProcurementRecords', () => ({ paymentRequestKeys: { all: () => ['payment-requests', 'o'] }, usePaymentRequestMutations: () => ({ decide: { mutateAsync: vi.fn() }, moveRoute: { mutateAsync: h.move, isPending: false } }) }));
 import { FinanceApproval } from './FinanceApproval';
 import { FastTrack } from './FastTrack';
+import { StepActions } from './StepActions';
 import { useMoveRoute } from './moveRoute';
 import { detailOf, step } from './testDetail';
 import { draw } from './testWrap';
 import type { PaymentRequestDetail } from '@/src/lib/paymentRequests/contract';
 
 const order = { approved_total: 2000, billed_total: 300, received_value: 1500, this_request: 1000, currency: 'IDR' };
-const finance = (over: Parameters<typeof detailOf>[0] = {}) => detailOf({ steps: [step('tax', 'done', { tax_type: 'pph23', tax_amount: 20 }), step('finance', 'waiting')], order_comparison: order, ...over, may: { decide_step_id: 's-finance', ...over.may } });
+const chosen = { withheld_type: 'pph23', withheld_amount: 20, at: '2026-11-05T02:00:00Z', by_id: 'u-2', by_name: 'Lina' } as const;
+const finance = (over: Parameters<typeof detailOf>[0] = {}) => detailOf({ steps: [step('tax', 'done', { tax_type: 'pph23', tax_amount: 20 }), step('finance', 'waiting')], tax_choice: chosen, order_comparison: order, ...over, may: { decide_step_id: 's-finance', ...over.may } });
 const valueOf = (label: string) => screen.getByText(label).nextSibling?.textContent?.replace(/\s/g, ' ');
 
-beforeEach(() => { vi.clearAllMocks(); h.rate = null; h.narrow = false; h.me = 'u-me'; h.skip = false; h.move.mockResolvedValue({}); });
+beforeEach(() => { vi.clearAllMocks(); h.rate = null; h.narrow = false; h.me = 'u-me'; h.move.mockResolvedValue({}); });
 
 describe('FinanceApproval', () => {
   it('compares the request with the order, the receipts and the earlier bills, before tax', () => {
@@ -35,8 +37,12 @@ describe('FinanceApproval', () => {
     expect(valueOf('Left on the order after this')).toBe('IDR 700');
     expect(screen.getByText('The order and the receipts are counted before tax.')).toBeInTheDocument();
   });
+  it('names the person and the day of the tax choice', () => {
+    draw(<FinanceApproval detail={finance()} />);
+    expect(screen.getByText(/Withheld tax chosen by Lina, 5 Nov/)).toBeInTheDocument();
+  });
   it('names no withheld tax when the tax check is off', () => {
-    draw(<FinanceApproval detail={finance({ steps: [step('tax', 'not_used'), step('finance', 'waiting')] })} />);
+    draw(<FinanceApproval detail={finance({ steps: [step('tax', 'not_used'), step('finance', 'waiting')], tax_choice: null })} />);
     expect(screen.queryByText(/withheld/)).not.toBeInTheDocument();
     expect(valueOf('Paid to supplier')).toBe('IDR 1,110');
   });
@@ -56,12 +62,11 @@ describe('FinanceApproval', () => {
     expect(valueOf('Received, not billed yet')).toBe('IDR 1,200');
   });
   it('says that the value of the receipts is not recorded, only while the skip rule is on', () => {
-    const none = finance({ steps: [step('project', 'waiting')], may: { decide_step_id: 's-project' }, order_comparison: { ...order, received_value: 0 } });
-    const { unmount } = draw(<FinanceApproval detail={none} />);
+    const project = { steps: [step('project', 'waiting')], may: { decide_step_id: 's-project' } };
+    const { unmount } = draw(<FinanceApproval detail={finance({ ...project, order_comparison: { ...order, received_value: 0 } })} />);
     expect(screen.queryByText('Received value not recorded')).not.toBeInTheDocument();
     unmount();
-    h.skip = true;
-    draw(<FinanceApproval detail={none} />);
+    draw(<FinanceApproval detail={finance({ ...project, received_value_missing: true, order_comparison: null })} />);
     expect(screen.getByText('Received value not recorded')).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Record receipt' })).toHaveAttribute('href', '/procurement/pr1');
   });
@@ -101,6 +106,20 @@ describe('FastTrack', () => {
   it('names who can check to another approver', () => {
     draw(<FastTrack detail={fast()} />);
     expect(screen.getByText('Tono checks this request')).toBeInTheDocument();
+  });
+  it.each([
+    ['purchase_waiting', /Approve the purchase first/], ['needs_purchase_approver', /Its purchase is not approved yet/], ['purchase_closed', /Its purchase was rejected or cancelled/], ['erp_owned', /ERP owns purchases/],
+    ['not_eligible', /Your role or the step settings changed/], ['paused', /Payment requests are paused/], ['own_request', /You sent this request/],
+  ] as const)('tells the holder why an approval is not possible: %s', (fast_track_blocked, reason) => {
+    draw(<FastTrack detail={fast({ may: { fast_track_blocked } })} />);
+    expect(screen.getByText('You cannot approve this request now').parentElement).toHaveTextContent(reason);
+    expect(screen.queryByText('Tono checks this request')).not.toBeInTheDocument();
+  });
+  it('the approval waits while a reason stands, and the return stays possible', () => {
+    const detail = fast({ may: { decide_step_id: 's-fast_track', fast_track_blocked: 'needs_purchase_approver' } });
+    draw(<><StepActions detail={detail} /><FastTrack detail={detail} /></>);
+    expect(screen.getByRole('button', { name: 'Approve and create invoice' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Return' })).toBeEnabled();
   });
   it('is absent on a request with the normal steps', () => {
     const { container } = draw(<FastTrack detail={finance()} />);
