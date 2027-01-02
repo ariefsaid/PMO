@@ -2,6 +2,8 @@ import React, { useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import { usePermission } from '@/src/auth/usePermission';
 import { Button } from '@/src/components/blocks/ActionButton';
+import { Icon } from '@/src/components/blocks/Icon';
+import { StatusNotice } from '@/src/components/blocks/StatusNotice';
 import { cn } from '@/src/components/shadcn/cn';
 import { useFastTrackBills, usePaymentRequestMutations } from '@/src/hooks/useProcurementRecords';
 import { useProcurementDetail } from '@/src/hooks/useProcurementDetail';
@@ -10,8 +12,8 @@ import type { FastTrackBill, WithheldTaxType } from '@/src/lib/paymentRequests/c
 import { formatDay } from '@/src/lib/format';
 import { billUnpaidWithTax } from '@/src/lib/procurement/procurementMoney';
 import { paidStepTax, paidStepTaxKey, paymentTaxKey, useShareChosenTax, usePaymentBill, useStepEntry } from '../steps/stepEntry';
-import { exactMoney } from '../steps/stepModel';
-import { Figures, StepNotice } from '../steps/stepParts';
+import { exactMoney, STEP_NOTICE } from '../steps/stepModel';
+import { Figures } from '../steps/stepParts';
 import { useStepWords } from '../steps/stepWords';
 import { useWithheldTax } from '../steps/useWithheldTax';
 import { WithheldTaxFields } from '../steps/withheldTax';
@@ -65,7 +67,7 @@ const RequestBillTax: React.FC<{ purchase: ProcurementDetail; requestBills: Proc
   };
   return (
     <div className={cn('flex flex-col gap-4 empty:hidden', !inRow && 'pb-3')}>
-      {fast.isError && <StepNotice tone="warning" title={t('pay.readError', 'The tax of this invoice could not be read')} end={<Button variant="outline" size="sm" onClick={() => void fast.refetch()}>{t('pay.retry', 'Try again')}</Button>} />}
+      {fast.isError && <StatusNotice {...STEP_NOTICE.warning} icon={<Icon name="alert" aria-hidden />} title={t('pay.readError', 'The tax of this invoice could not be read')} end={<Button variant="outline" size="sm" onClick={() => void fast.refetch()}>{t('pay.retry', 'Try again')}</Button>} />}
       {shown.map((bill) => {
         const { total, paid } = paidOf(bill);
         const asks = paid === 0 && mayChoose(bill) && (lacksTax(bill) || opened.current.has(bill.id));

@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
 import { useQueryClient } from '@tanstack/react-query';
 import { ChevronDown } from 'lucide-react';
+import { StatusNotice } from '@/src/components/blocks/StatusNotice';
 import { Drawer } from '@/src/components/templates/Drawer';
 import { Button } from '@/src/components/blocks/ActionButton';
 import { Icon } from '@/src/components/blocks/Icon';
@@ -28,7 +29,7 @@ import { parseRefusal, refusalLine, useRefusalText } from '@/src/lib/refusals';
 import { TaxChooser } from '../slots/TaxChooser';
 import { collectStepEntries, paymentTaxKey, useChosenTax, useStepReason } from '../steps/stepEntry';
 import { heldSibling, lineAmount, lineStanding, movedToList, sumLines, showsChannels } from './listModel';
-import { BillCardFacts, BillCell, FigureCell, LINE_CELL, LINE_TABLE, LineHead, ListDialog, ListNotice, ProjectName } from './listParts';
+import { BillCardFacts, BillCell, FigureCell, LINE_CELL, LINE_TABLE, LineHead, ListDialog, ProjectName } from './listParts';
 
 export interface ListPayProps {
   detail: PaymentListDetail;
@@ -131,20 +132,20 @@ const PayForm: React.FC<PayFormProps> = ({ line, lines, phone, unsure, onClose, 
 
   const held = line.hold === 'held' ? line : heldSibling(line, lines);
   const alert = unsure && !busy ? (
-    <ListNotice tone="warning" icon="alert" title={t('pay.lost')}>
+    <StatusNotice tone="warning" density="inset" foreground role="alert" icon={<Icon name="alert" aria-hidden />} title={t('pay.lost')}>
       <p>{t('pay.lostUnknown')}</p>
       <Button variant="outline" className="mt-2 max-sm:min-h-11" onClick={() => void check()}><Icon name="refresh" aria-hidden className="size-4" />{t('pay.checkAgain')}</Button>
-    </ListNotice>
+    </StatusNotice>
   ) : reread ? (
-    <ListNotice tone="warning" icon="alert" title={t('pay.lost')}>
+    <StatusNotice tone="warning" density="inset" foreground role="alert" icon={<Icon name="alert" aria-hidden />} title={t('pay.lost')}>
       <p>{line.paid_amount > 0 ? t('pay.lostPart', { paid: formatTableMoney(line.paid_amount, line.currency), open: formatTableMoney(line.open_amount, line.currency) }) : t('pay.lostNone')}</p>
-    </ListNotice>
+    </StatusNotice>
   ) : failure && (failure.held ? (
-    <ListNotice tone="warning" icon="alert" title={t('pay.heldTitle')}>
+    <StatusNotice tone="warning" density="inset" foreground role="alert" icon={<Icon name="alert" aria-hidden />} title={t('pay.heldTitle')}>
       <p>{held ? t('pay.heldText', { bill: held.invoice_number ?? held.title }) : t('pay.heldTextOther')}{line.procurement_id && <>{' '}<Link to={`/procurement/${line.procurement_id}/files`} className="font-medium text-primary-text underline-offset-4 hover:underline">{t('pay.review')}</Link></>}</p>
       <p>{t('pay.kept')}</p>
-    </ListNotice>
-  ) : <ListNotice tone="error" icon="alert" title={t('pay.refused')}><p>{failure.text}</p><p>{t('pay.kept')}</p></ListNotice>);
+    </StatusNotice>
+  ) : <StatusNotice tone="error" density="inset" foreground role="alert" icon={<Icon name="alert" aria-hidden className="text-destructive" />} title={t('pay.refused')}><p>{failure.text}</p><p>{t('pay.kept')}</p></StatusNotice>);
   const buttons = <>
     <Button variant={phone ? 'outline' : 'ghost'} onClick={onClose} disabled={busy} className={phone ? 'min-h-11' : undefined}>{t('cancel')}</Button>
     <Button onClick={() => void submit()} loading={busy} disabled={reason !== null} aria-describedby={reason ? `${id}-why` : undefined} className={phone ? 'min-h-11' : undefined}>{t('pay.submit')}</Button>
@@ -196,7 +197,7 @@ const TakeOffDialog: React.FC<{ line: PaymentListLine; onClose: () => void; onSa
       <Button variant="ghost" onClick={onClose} disabled={busy}>{t('cancel')}</Button>
       <Button onClick={() => void submit()} loading={busy}>{t('pay.takeOff')}</Button>
     </>}>
-      {failure && <ListNotice tone="error" icon="alert" title={t('pay.takeFail')}><p>{failure}</p></ListNotice>}
+      {failure && <StatusNotice tone="error" density="inset" foreground role="alert" icon={<Icon name="alert" aria-hidden className="text-destructive" />} title={t('pay.takeFail')}><p>{failure}</p></StatusNotice>}
       <p className="text-muted-foreground">{t('pay.takeText')}</p>
       <TextArea id={`${id}-why`} label={t('pay.takeWhy')} required rows={2} maxLength={COMMENT_MAX} value={comment} onChange={(value) => { setComment(value); setMissing(false); }} error={missing ? t('pay.takeNeed') : undefined} disabled={busy} />
     </ListDialog>
